@@ -90,6 +90,12 @@ public sealed partial class SessionController
     public event Action<string, string, string?>? LandSettingsRequested;
 
     /// <summary>
+    /// Asks for Settings on <paramref name="page"/>, landing on <paramref name="section"/> (and <paramref name="row"/> in
+    /// it): onboarding's "Set them up in Keys &amp; modes ›" (WO-108).
+    /// </summary>
+    public void RequestSettingsLanding(string page, string section, string? row = null) => LandSettingsRequested?.Invoke(page, section, row);
+
+    /// <summary>
     /// Where the dictation stands: whether one is recording or being processed, hands-free or held, in which mode, which
     /// one is current, and whether its text is pasted (see <see cref="DictationSession"/>).
     /// </summary>
@@ -394,6 +400,17 @@ public sealed partial class SessionController
     {
         if (State != SessionPhase.Recording || Mode != RecordingMode.Ask || _session.HandsFree) return;
         CarryOut(_session.AskUp(at));
+    }
+
+    /// <summary>
+    /// Another key went down with Ask's key, a modifier on its own, held (WO-105): soon after its press a key combination
+    /// (Right Ctrl + C), and the question stops as if it never started.
+    /// </summary>
+    public void AskOtherKeyPressed(double at)
+    {
+        var effects = _session.AskOtherKey(at);
+        if (effects.Count > 0) Note("question cancelled — another key was pressed with Ask's key (treated as a key combo)");
+        CarryOut(effects);
     }
 
     /// <summary>The tray panel's Ask tile: a question recorded hands-free, ended by the Ask shortcut or the capsule's ↑.</summary>

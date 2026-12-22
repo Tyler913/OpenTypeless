@@ -498,13 +498,16 @@ def report(errors, live_errors, live, not_key=()):
              f"data the dark ones have); {len(normal)} scenarios, {each} images each: every Settings "
              "page at the one-column size, at the size the app opens at (1180 × 760, `default-*`), at the minimum "
              "(`narrow-*`) and wide (`wide-*`, on Windows at least 1400 px at 1x), each captured after resizing one "
-             "window; Models with clean-up on a provider that has no key, the pipeline's "
-             "warning beside a step that is set up (`warning-*`); in English and German the long pages scrolled to their end too "
-             "(`bottom-*`), each checked to differ from its first screen; finding a setting, the search with its "
-             "results (`search-*`) and General landed on a row far down (`landed-*`, checked to differ from its first "
-             "screen); in German and French the Shortcut page's links at the minimum size, the disclosure's header "
-             "at the top (`links-*`), checked the same way against the page's `narrow-*` picture; in English Providers, "
-             "Vocabulary & Style and Apps wide with far more in their lists than anyone starts with (`crowded-*`), "
+             "window, with every fold closed as a user first sees it (as `layout.txt` measures the columns), and the "
+             "sidebar checked to fit over its status chip (`sidebar.txt`); the pages are Home, History, Keys & modes, "
+             "Recording & text, Words, Style, Apps, AI providers and General; AI providers with clean-up on a provider "
+             "that has no key, the pipeline's warning beside a step that is set up (`warning-*`); in English and German "
+             "the long pages scrolled to their end too, their folds open (`bottom-*`), each checked to differ from its "
+             "first screen; finding a setting, the search with its results (`search-*`) and Recording & text landed on "
+             "Microphone › Input device in the middle of the page (`landed-*`, checked to differ from its first screen "
+             "and its end); in German and French General's links at the minimum size, the fold open and its header "
+             "at the top (`links-*`), checked the same way against the page's `narrow-*` picture; in English Words, Apps "
+             "and AI providers wide with far more in their lists than anyone starts with (`crowded-*`), "
              f"so every list is seen bounded; in {LIGHT_USED} History wide on a dictation of about 3,000 characters that "
              "clean-up rewrote, its first screen, its comparison at the end and the comparison after Next "
              "(`history-long-*`), and in German at the minimum, its summary at the top (`narrow-de-history-long`), then a "
@@ -524,8 +527,8 @@ def report(errors, live_errors, live, not_key=()):
                  "`hud-answer-live.png` the Ask card in its own real panel, never key (WO-90); "
                  "`popover-live.png` is the real panel under a status item; `search-"
                  f"{LIVE_LANGUAGE}.png` is a query typed into the real window's search field while it has the focus, "
-                 f"`landed-{LIVE_LANGUAGE}.png` that window landed on Preferences › Language (checked to differ "
-                 "from General's first screen), and Home and History are also taken from the real window resized to "
+                 f"`landed-{LIVE_LANGUAGE}.png` that window landed on Microphone › Input device (checked to differ "
+                 "from Recording & text's first screen), and Home and History are also taken from the real window resized to "
                  "its minimum and wide (`narrow-*`, `wide-*`), and every page at the size the window opens at, 1180 × "
                  f"760 (`opening-*`, the README's pictures); {LIGHT_USED_LIVE} has the sample data, so History "
                  "and Home are seen in use in light. The app leaves any of these out, reported missing here, rather "
@@ -639,7 +642,7 @@ def main():
             # The long pages scrolled to their end too (`bottom-*`).
             arguments.append("--bottom")
         if has_links(language, live):
-            # The Shortcut page's links at the minimum size, the disclosure's header at the top (`links-*`).
+            # General's links (WO-105) at the minimum size, the disclosure's header at the top (`links-*`).
             arguments.append("--links")
         if has_crowded(language, live):
             # The pages with lists that grow with the user's data, wide with far more in them (`crowded-*`, WO-51).

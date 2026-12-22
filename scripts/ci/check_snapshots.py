@@ -11,7 +11,7 @@ checked too, so a page that pushes its window taller than it was sized fails.
 The long Settings pages are also captured scrolled to their end (`bottom-*`, at the default size, in English and German,
 not in a live run), and each must differ from the page's first screen, so a capture that didn't scroll fails.
 
-The Shortcut page's links are also captured at the minimum size with the disclosure's header at the top (`links-*`, in
+General's links are also captured at the minimum size with the disclosure's header at the top (`links-*`, in
 German and French, not in a live run): the header and its rows at the narrowest width, in the two longest languages.
 Each must be as wide as the page's `narrow-*` picture and differ from it, so a capture that didn't scroll fails.
 
@@ -41,6 +41,11 @@ The column rule (WO-101): each off-screen run writes `layout.txt`, a line per se
 (`<picture>\t<twoColumn|single>\t<left>\t<right>`, its two columns' heights). A two-column page fails when it isn't in
 two columns there, or when its taller column is over COLUMN_RATIO_MAX times its shorter; a single page fails when it was
 laid out in two columns.
+
+The sidebar fits (WO-103): each off-screen run writes `sidebar.txt`, a line per picture with the settings sidebar in it
+(`<picture>\t<lastRowBottom>\t<footerTop>`, from the picture's top: where its last row ends and where the status chip
+under it starts). A picture fails when its last row ends below the footer's top, or wasn't drawn (`none`), at any size and
+in any language; so does a run whose file is missing or lacks a page's `narrow-*` picture. Not in a live run.
 
 Every Settings page is also captured at the size the app really opens at, 1180 × 760 (`default-<lang>-<page>`, before
 its `settings-*` picture, not in a live run; WO-55): the two columns the owner sees first. Its width is checked as
@@ -150,11 +155,11 @@ BOTTOM_LANGUAGES = ("en", "de")
 # the scroll to count: an unscrolled capture of the same page differs by a fraction of this (a caret, a hover).
 BOTTOM_DIFFERENCE = 2.0
 
-# The Shortcut page's links, at the minimum size, scrolled so the disclosure's header (and its count) is at the top
-# (`links-<lang>.png`, right after `narrow-<lang>-keys.png`), in these languages, light and dark, not live: German
+# General's links (on Keys & modes until WO-105), at the minimum size, scrolled so the disclosure's header (and its count) is at the top
+# (`links-<lang>.png`, right after `narrow-<lang>-general.png`), in these languages, light and dark, not live: German
 # and French are where a summary or a link would first run out of room (WO-19 R3). Checked against the page's
 # `narrow-*` picture as `bottom-*` is against `settings-*`: the same size, and different by BOTTOM_DIFFERENCE.
-LINKS_PAGE = "keys"
+LINKS_PAGE = "general"
 LINKS_LANGUAGES = ("de", "fr")
 
 # The pages whose lists grow with the user's data (WO-51), captured wide with far more in them than anyone starts with
@@ -198,6 +203,9 @@ SWITCHED_ON_PICTURES = {"keys": "shortcut-ask-set", "history": "history-question
 SYNC_KEPT_PAGE = "general"
 SYNC_KEPT_PICTURE = "general-sync-kept"
 POPOVER_ASK = "ask"
+# Then, in English, Keys & modes wide with Translate's options open under its row in Modes (WO-105).
+MODES_OPEN_PAGE = "keys"
+MODES_OPEN_PICTURE = "keys-modes-open-en.png"
 # Then Words wide with made-up snippets whose texts hold variables, shown as tokens, one open in its editor with the
 # variables listed, scrolled to the page's end (`words-snippets-<lang>.png`, WO-94). Every off-screen scenario.
 SNIPPETS_PAGE = "words"
@@ -228,14 +236,14 @@ def has_history_long(language, live=False, used=False):
 
 
 def has_links(language, live=False):
-    """Whether a scenario of `language` captures the Shortcut page's links at the minimum size (`links-*`)."""
+    """Whether a scenario of `language` captures General's links at the minimum size (`links-*`)."""
     return not live and language in LINKS_LANGUAGES
 
 
 def settings_pictures(language, page, live=False, used=False):
     """A page's Settings pictures, in reading order: the size the app opens at (`default-*`, off screen), the
     one-column size, scrolled to its end (the long pages, in English
-    and German), then the minimum (and for the Shortcut page in German and French, its links there), then wide (Home,
+    and German), then the minimum (and for General in German and French, its links there), then wide (Home,
     History), then Models with its warning (`warning-*`).
 
     A `--live` run captures the real window at the size it opens at, and Home and History also at the minimum and wide
@@ -265,6 +273,8 @@ def settings_pictures(language, page, live=False, used=False):
         names += [f"{name}-{language}.png" for name in HISTORY_THREAD_PICTURES]
     if not live and page in SWITCHED_ON_PICTURES:
         names.append(f"{SWITCHED_ON_PICTURES[page]}-{language}.png")
+        if page == MODES_OPEN_PAGE and language == "en":
+            names.append(MODES_OPEN_PICTURE)
     if not live and page == SYNC_KEPT_PAGE:
         names.append(f"{SYNC_KEPT_PICTURE}-{language}.png")
     if not live and page == SNIPPETS_PAGE:
@@ -495,7 +505,7 @@ def bottom_errors(directory, language, live=False):
 
 
 def links_errors(directory, language, live=False):
-    """`links-*` that isn't the Shortcut page scrolled to its links at the minimum size: another size than the page's
+    """`links-*` that isn't General scrolled to its links at the minimum size: another size than the page's
     `narrow-*` picture, or differing from it by less than BOTTOM_DIFFERENCE on average (a capture that didn't scroll).
     A picture that is missing or can't be read is left to `check`."""
     if not has_links(language, live):
@@ -674,7 +684,7 @@ def check(directory, language, live=False, platform=None, used=False):
             + bottom_errors(directory, language, live) + links_errors(directory, language, live)
             + landed_errors(directory, language, live) + warning_errors(directory, language, live)
             + crowded_errors(sizes, language, live) + history_long_errors(directory, language, live, used)
-            + layout_errors(directory, language, live))
+            + layout_errors(directory, language, live) + sidebar_errors(directory, language, live))
 
 
 def read_layout(directory):
@@ -724,6 +734,52 @@ def layout_errors(directory, language, live=False):
                               "make it single (WO-101) or balance its sections")
         elif right > 0:
             errors.append(f"{picture}: a single page laid out in two columns ({left:.0f} and {right:.0f})")
+    return errors
+
+
+SIDEBAR_FILE = "sidebar.txt"
+
+
+def read_sidebar(directory):
+    """`sidebar.txt` (WO-103) as {picture: (lastRowBottom or None, footerTop)}; None when the file isn't there. The last
+    row's bottom is None where the line says `none` (the row wasn't drawn). A line that doesn't parse is left out."""
+    path = Path(directory) / SIDEBAR_FILE
+    if not path.is_file():
+        return None
+    sidebar = {}
+    for line in path.read_text(encoding="utf-8-sig", errors="replace").splitlines():
+        columns = [column.strip() for column in line.split("\t")]
+        if len(columns) != 3:
+            continue
+        try:
+            bottom = None if columns[1] == "none" else float(columns[1])
+            sidebar[columns[0]] = (bottom, float(columns[2]))
+        except ValueError:
+            continue
+    return sidebar
+
+
+def sidebar_errors(directory, language, live=False):
+    """The sidebar fits (WO-103): a picture whose last row ends below the footer's top (the status chip), or wasn't
+    drawn; the file missing, or without a page's `narrow-*` picture (the minimum size, where it's tightest). Not in a
+    live run, which writes none."""
+    if live:
+        return []
+    sidebar = read_sidebar(directory)
+    if sidebar is None:
+        return [f"missing {SIDEBAR_FILE}: the snapshot run writes where the sidebar's last row and its footer are (WO-103)"]
+    errors = []
+    for page in PAGES:
+        picture = f"narrow-{language}-{page}.png"
+        if picture not in sidebar:
+            errors.append(f"{SIDEBAR_FILE}: no line for {picture}")
+    for picture, (bottom, footer) in sorted(sidebar.items()):
+        if bottom is None:
+            errors.append(f"{picture}: the sidebar's last row wasn't drawn ({SIDEBAR_FILE}): the pages don't fit over "
+                          "the status chip")
+        elif bottom > footer:
+            errors.append(f"{picture}: the sidebar's last row ends at {bottom:.0f}, under the status chip at "
+                          f"{footer:.0f} ({SIDEBAR_FILE}): the pages don't fit at this size")
     return errors
 
 

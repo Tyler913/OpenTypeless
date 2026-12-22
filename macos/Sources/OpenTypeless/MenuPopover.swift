@@ -20,6 +20,9 @@ struct MenuPopoverView: View {
     /// Opens the settings window on a page; it closes the panel itself, at once, first (WO-28).
     let openSettings: (SettingsPage?) -> Void
     let close: () -> Void
+    /// Opens the settings window landed on a setting (WO-104: Ask's "Set a key", a Fix), as Home's tiles and Fix land;
+    /// it closes the panel itself first, as `openSettings` does. With none given, the page alone opens.
+    var openSettingsAt: ((SettingsAnchor) -> Void)? = nil
     /// Snapshots only (`UISnapshots`): the state to draw instead of the controller's, held still as with Reduce Motion,
     /// so CI sees the recording and processing looks. Nil in the app.
     var snapshotState: SessionController.State? = nil
@@ -112,41 +115,58 @@ struct MenuPopoverView: View {
         return L("今天", "Today") + " · " + summary
     }
 
-    /// Ask across the panel (WO-98), then the four modes, two by two (round 9): Translate, Edit selection and Live
-    /// preview switch on and off with a click; Clean-up opens its strengths. A tile that's on stands on the soft selection with its glyph filled; the glyph is
-    /// in its page's hue, the only colour on it.
+    /// Ask across the panel (WO-98), then the modes with a switch and Clean-up, two by two (round 9): Home's modes, in
+    /// Home's order (`HomeMode.panel`, WO-106: one list for both). Edit selection, Translate and Live preview switch on
+    /// and off with a click; Clean-up opens its strengths. A tile that's on stands on the soft selection with its glyph
+    /// filled; the glyph is in its page's hue, the only colour on it.
     private var modes: some View {
-        VStack(spacing: Space.s) {
+        let tiles = HomeMode.panel.filter(\.switches).map(PanelTile.mode) + [.cleanUp]
+        return VStack(spacing: Space.s) {
             askTile
-            HStack(spacing: Space.s) {
-                PanelModeTile(title: HomeMode.translate.title, caption: translationCaption, symbol: HomeMode.translate.symbol,
-                              page: HomeMode.translate.page, isOn: settings.translationEnabled) {
-                    settings.translationEnabled.toggle()
+            ForEach(Array(stride(from: 0, to: tiles.count, by: 2)), id: \.self) { start in
+                HStack(spacing: Space.s) {
+                    ForEach(tiles[start..<min(start + 2, tiles.count)], id: \.self) { tile in
+                        panelTile(tile)
+                    }
                 }
-                PanelModeTile(title: HomeMode.editSelection.title,
-                              caption: settings.hotkey.displayName + " + " + settings.commandChord.keyCap,
-                              symbol: HomeMode.editSelection.symbol, page: HomeMode.editSelection.page,
-                              isOn: settings.commandModeEnabled) {
-                    settings.commandModeEnabled.toggle()
-                }
+                // Each row as tall as its taller tile, when a title takes two lines.
+                .fixedSize(horizontal: false, vertical: true)
             }
-            // Each row as tall as its taller tile, when a title takes two lines.
-            .fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: Space.s) {
-                PanelModeTile(title: HomeMode.livePreview.title, caption: HomeMode.livePreview.fixedCaption ?? "",
-                              symbol: HomeMode.livePreview.symbol, page: HomeMode.livePreview.page,
-                              isOn: settings.livePreview) {
-                    settings.livePreview.toggle()
-                }
-                cleanUpTile
+        }
+    }
+
+    /// A tile under Ask: a mode's switch, or Clean-up's strengths.
+    private enum PanelTile: Hashable {
+        case mode(HomeMode)
+        case cleanUp
+    }
+
+    @ViewBuilder private func panelTile(_ tile: PanelTile) -> some View {
+        switch tile {
+        case .cleanUp:
+            cleanUpTile
+        case .mode(let mode):
+            let setting = mode.setting(settings)
+            PanelModeTile(title: mode.title, caption: panelCaption(mode), symbol: mode.symbol, page: mode.page,
+                          isOn: setting?.wrappedValue ?? false) {
+                if let setting { setting.wrappedValue.toggle() }
             }
-            .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    /// A switch's caption: Translate's keys and language, Edit selection's chord, a mode's fixed line.
+    private func panelCaption(_ mode: HomeMode) -> String {
+        switch mode {
+        case .translate: return translationCaption
+        case .editSelection: return settings.hotkey.displayName + " + " + settings.commandChord.keyCap
+        default: return mode.fixedCaption ?? ""
         }
     }
 
     /// Ask, across the panel above the switches (WO-98: a mode, not a hidden shortcut): its keys, and a click asks
     /// hands-free, the recording ending with the Ask key or the capsule's ↑ and the answer in its card (see
-    /// `SessionController.askRequested`). With no key yet, "Set a key ›" opens the Shortcut page, where Ask's row is.
+    /// `SessionController.askRequested`). With no key yet, "Set a key" lands on Ask's row in Keys & modes, as Home's
+    /// tile does (WO-104).
     /// Never "on": it's an action, so it keeps the off fill.
     private var askTile: some View {
         let action = ShortcutAction.ask
@@ -157,7 +177,7 @@ struct MenuPopoverView: View {
                 close()
                 controller.askRequested()
             } else {
-                openSettings(.keys)
+                openLanded(HomeMode.anchor(.ask))
             }
         }
         .disabled(keys != nil && state != .idle)
@@ -237,6 +257,11 @@ struct MenuPopoverView: View {
         }
     }
 
+    /// Opens the settings window landed on `anchor`; the page alone where the panel was given no way to land.
+    private func openLanded(_ anchor: SettingsAnchor) {
+        if let openSettingsAt { openSettingsAt(anchor) } else { openSettings(anchor.page) }
+    }
+
     private var hasRecent: Bool { history.records.contains { !$0.outputText.isEmpty } }
 
     @ViewBuilder private var warnings: some View {
@@ -248,7 +273,10 @@ struct MenuPopoverView: View {
                     // an ink button (round 9b judge: a grey card with a grey mini button read as disabled; Windows shows
                     // its warning bar).
                     Banner(symbol: "exclamationmark.triangle.fill", color: Brand.warning, text: item.text) {
-                        Button(L("设置", "Fix")) { openSettings(item.page) }
+                        // Lands on the setting that fixes it, as Home's Fix does (WO-104).
+                        Button(L("设置", "Fix")) {
+                            if let anchor = item.anchor { openLanded(anchor) } else { openSettings(item.page) }
+                        }
                             .buttonStyle(InkButtonStyle(prominent: false, large: false))
                             .fixedSize()
                     }

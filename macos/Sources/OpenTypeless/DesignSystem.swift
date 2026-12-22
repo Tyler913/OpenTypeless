@@ -893,6 +893,9 @@ struct CardRow<Trailing: View>: View {
     var detailBelow = false
     /// The line's tooltip, when it isn't the line itself (the sync row's full folder path, WO-89).
     var detailHelp: String? = nil
+    /// The line under the title wraps to as many lines as it takes, never cut (a mode's line on Keys & modes, 3.16.0),
+    /// rather than two with the rest in its tooltip.
+    var wrapsDetail = false
     @ViewBuilder var trailing: Trailing
     @Environment(\.settingsCards) private var onSheet
     @Environment(\.settingsLanding) private var landing
@@ -928,7 +931,7 @@ struct CardRow<Trailing: View>: View {
         Text(subtitle)
             .textStyle(.detail)
             .foregroundStyle(Sheet.secondary)
-            .lineLimit(detailBelow ? Self.detailBelowLines : 2)
+            .lineLimit(wrapsDetail ? nil : (detailBelow ? Self.detailBelowLines : 2))
             .truncationMode(.tail)
             .fixedSize(horizontal: false, vertical: true)
             .fitProbe(subtitle, .detail)
@@ -1432,6 +1435,9 @@ struct KeyCap: View {
         Text(text)
             .font(.system(size: large ? 17 : 12, weight: .semibold, design: .rounded)) // token-exempt: keycap glyph
             .foregroundStyle(.primary)
+            // A key's name on one line at its own width, whatever the row offers ("F / n" in a squeezed chord).
+            .lineLimit(1)
+            .fixedSize()
             .padding(.horizontal, large ? 14 : 7)
             .frame(minWidth: large ? 44 : 22, minHeight: large ? 38 : 22)
             .background {

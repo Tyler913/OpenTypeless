@@ -16,7 +16,7 @@ namespace OpenTypeless.UI;
 /// <summary>
 /// <c>OpenTypeless.exe --snapshot-ui &lt;dir&gt;</c> shows every settings page (in Chinese and English) wide, at the
 /// size the window opens at (1180 × 760, WO-55), at the one-column size (with <c>--bottom</c>, the long ones scrolled
-/// to their end too) and at the minimum (with <c>--links</c>, the Shortcut page scrolled to its links there too), the
+/// to their end too) and at the minimum (with <c>--links</c>, General scrolled to its links there too), the
 /// onboarding,
 /// the tray popover, the Scratchpad and each HUD state, and saves them as PNGs, for checking the UI without clicking through it.
 /// <c>--lang en|zh|ja|…</c> renders one language only; <c>--demo</c> treats permissions as granted (pair it with
@@ -120,7 +120,8 @@ public static class UISnapshots
                         {
                             await CaptureScrolledToEnd(window, Path.Combine(directory, $"bottom-{name}.png"), sizes);
                         }
-                        if (prefix == "narrow" && links && page == SettingsPage.Keys)
+                        // General's links (WO-105; they were on Keys & modes).
+                        if (prefix == "narrow" && links && page == SettingsPage.General)
                         {
                             await CaptureLinks(window, Path.Combine(directory, $"links-{language.RawValue()}.png"), sizes);
                         }
@@ -197,7 +198,7 @@ public static class UISnapshots
                     await Capture((FrameworkElement)busy.Content, Path.Combine(directory, $"popover-{language.RawValue()}-{name}.png"));
                     busy.Dismiss();
                 }
-                // WO-84: the panel's Ask tile with its key, which says "Set a key ›" without one (WO-98; put back after).
+                // WO-84: the panel's Ask tile with its key, which says "Set a key" without one (WO-98; put back after).
                 var askBefore = settings.Shortcut(ShortcutAction.Ask);
                 settings.SetShortcut(ShortcutAction.Ask, SampleAskShortcut);
                 try
@@ -294,6 +295,9 @@ public static class UISnapshots
             await File.WriteAllLinesAsync(Path.Combine(directory, "trimmed.txt"), Trimmed);
             // Each settings page's layout at the size the window opens at (WO-101), "<picture>\t<layout>\t<left>\t<right>".
             await File.WriteAllLinesAsync(Path.Combine(directory, "layout.txt"), Layout);
+            // Where the sidebar's last page ends and its footer starts in each settings picture (WO-103),
+            // "<picture>\t<lastRowBottom>\t<footerTop>": check_snapshots.py fails a picture whose pages run under the chip.
+            await File.WriteAllLinesAsync(Path.Combine(directory, "sidebar.txt"), Sidebar);
             Console.WriteLine($"{Trimmed.Count} trimmed text(s) in trimmed.txt");
             // Every wrapped text a line broke inside a word (WO-63), "<picture>\t<text>\t<word>"; empty when none is.
             await File.WriteAllLinesAsync(Path.Combine(directory, "wordbreaks.txt"), WordBreaks);
@@ -321,6 +325,8 @@ public static class UISnapshots
     private static async Task CaptureScrolledToEnd(SettingsWindow window, string path, List<string> log)
     {
         var root = (FrameworkElement)window.Content;
+        // The folds open for the page's end (WO-104), so what's in them is seen there; closed again after it.
+        using var folds = await OpenFolds(root);
         var scroller = Descendant<PageBase>(root)?.Content as ScrollViewer;
         if (scroller != null)
         {
@@ -343,7 +349,29 @@ public static class UISnapshots
     }
 
     /// <summary>
-    /// <c>--links</c> (run_snapshots.py passes it in the German and French scenarios): the Shortcut page at the minimum
+    /// Opens the page's folds that the snapshots keep closed but for the pictures taken to show what's inside (WO-104:
+    /// every other picture, and layout.txt, has them closed, as a user first sees them): General's Links (WO-105). Closed
+    /// again when the result is disposed. As macOS's <c>SnapshotFolds</c>.
+    /// </summary>
+    private static async Task<IDisposable> OpenFolds(FrameworkElement root)
+    {
+        if (Descendant<GeneralPage>(root)?.LinksFold is not { IsOpen: false } fold) return new Closer(null);
+        fold.IsOpen = true;
+        root.UpdateLayout();
+        await Task.Delay(200);
+        return new Closer(fold);
+    }
+
+    private sealed class Closer(FoldGroup? fold) : IDisposable
+    {
+        public void Dispose()
+        {
+            if (fold != null) fold.IsOpen = false;
+        }
+    }
+
+    /// <summary>
+    /// <c>--links</c> (run_snapshots.py passes it in the German and French scenarios): General (WO-105) at the minimum
     /// size, scrolled so the links' Expander (its header with the count, then the first rows) is at the top, captured to
     /// <paramref name="path"/> (WO-19 R3: the header and a row at the narrowest width, in the longest languages), then
     /// scrolled back. check_snapshots.py checks it differs from the page's <c>narrow-*</c> picture.
@@ -351,10 +379,13 @@ public static class UISnapshots
     private static async Task CaptureLinks(SettingsWindow window, string path, List<string> log)
     {
         var root = (FrameworkElement)window.Content;
+        // Open for this picture alone (WO-104).
+        using var folds = await OpenFolds(root);
         var scroller = Descendant<PageBase>(root)?.Content as ScrollViewer;
         // The links fold under one row since WO-32 (a FoldGroup, as on the Models page); an Expander before that.
+        // General's own Links fold first (WO-105: the page may hold other folds above it).
         FrameworkElement? expander = scroller == null ? null
-            : (FrameworkElement?)Descendant<FoldGroup>(scroller) ?? Descendant<Expander>(scroller);
+            : (FrameworkElement?)Descendant<GeneralPage>(root)?.LinksFold ?? (FrameworkElement?)Descendant<FoldGroup>(scroller) ?? Descendant<Expander>(scroller);
         if (scroller?.Content is UIElement content && expander != null)
         {
             // Where the Expander starts in the scrolled content, less a little room above it, as far as the page scrolls.
@@ -647,9 +678,8 @@ public static class UISnapshots
                 + $"{focused?.GetType().Name ?? "nothing"} “{focusedName}”, {verdict} (“{expected}”)");
     }
 
-    /// <summary>The Ask shortcut the WO-84 pictures set: Ctrl + Alt + Space.</summary>
-    private static readonly OpenTypeless.Input.Hotkey SampleAskShortcut =
-        new(0x20, OpenTypeless.Input.HotkeyModifiers.Control | OpenTypeless.Input.HotkeyModifiers.Alt, false, "Space");
+    /// <summary>The Ask shortcut the WO-84 pictures set: Right Ctrl, one of Ask's Common keys (WO-105), as a click on it sets it.</summary>
+    private static readonly OpenTypeless.Input.Hotkey SampleAskShortcut = OpenTypeless.Input.Hotkey.RightControl;
 
     /// <summary>
     /// The sync row's folder and status in <c>general-sync-on-&lt;lang&gt;.png</c> (WO-84), in place of
@@ -661,7 +691,8 @@ public static class UISnapshots
     /// <summary>
     /// WO-84: what the Ask and sync features look like once switched on, which no other picture shows. Each is set
     /// through the app's own settings (and put back) or a snapshot flag; nothing is asked, recorded or synced.
-    /// <c>shortcut-ask-set-&lt;lang&gt;.png</c>: the Shortcut page with Ask on Ctrl + Alt + Space, its line under the title.
+    /// <c>shortcut-ask-set-&lt;lang&gt;.png</c>: Keys &amp; modes with Ask on Right Ctrl, set as Common keys sets it (WO-105).
+    /// <c>keys-modes-open-&lt;lang&gt;.png</c> (English): Keys &amp; modes with Translate's fold open (WO-105).
     /// <c>history-question-&lt;lang&gt;.png</c>: History on a sample question (never saved), its badge and Answer section.
     /// <c>general-sync-on-&lt;lang&gt;.png</c>: General with the sync row on a sample OneDrive folder, synced 2 min ago.
     /// (The panel's Ask tile, <c>popover-&lt;lang&gt;-ask.png</c>, is taken with the other panels.)
@@ -684,6 +715,24 @@ public static class UISnapshots
         finally
         {
             settings.SetShortcut(ShortcutAction.Ask, askBefore);
+        }
+        if (language == AppLanguage.En)
+        {
+            ShortcutPage.OpenModeInSnapshots = HomeMode.Translate;
+            try
+            {
+                window.Navigate(SettingsPage.Home);
+                await Task.Delay(300);
+                window.Navigate(SettingsPage.Keys);
+                await Task.Delay(900);
+                var modesName = $"keys-modes-open-{language.RawValue()}.png";
+                log.Add($"{modesName}: window {window.AppWindow.Size.Width} × {window.AppWindow.Size.Height} px");
+                await Capture((FrameworkElement)window.Content, Path.Combine(directory, modesName));
+            }
+            finally
+            {
+                ShortcutPage.OpenModeInSnapshots = null;
+            }
         }
 
         // A made-up question and answer, as the card showed it (no request), first in History and never saved.
@@ -1048,6 +1097,27 @@ public static class UISnapshots
     /// <summary>layout.txt's lines (WO-101): each settings page at the size the window opens at, as <see cref="RecordLayout"/> found it.</summary>
     private static readonly List<string> Layout = [];
 
+    /// <summary>sidebar.txt's lines (WO-103), one per picture of the settings window, as <see cref="RecordSidebar"/> found it.</summary>
+    private static readonly List<string> Sidebar = [];
+
+    /// <summary>
+    /// The sidebar in <paramref name="root"/>, if it holds one: "<c>&lt;picture&gt;\t&lt;lastRowBottom&gt;\t&lt;footerTop&gt;</c>",
+    /// in DIPs from the picture's top, the last page's item (its whole row) and the pane footer (the status chip's row).
+    /// An item that isn't laid out (scrolled away, never realised) is "none", which check_snapshots.py fails too.
+    /// </summary>
+    private static void RecordSidebar(FrameworkElement root, string picture)
+    {
+        if (Descendants<NavigationView>(root).FirstOrDefault() is not { } nav || nav.PaneFooter is not FrameworkElement footer) return;
+        var last = nav.MenuItems.OfType<NavigationViewItem>().LastOrDefault();
+        double? Top(FrameworkElement element) => element.XamlRoot != null && element.ActualHeight > 0
+            ? element.TransformToVisual(root).TransformPoint(new Windows.Foundation.Point(0, 0)).Y
+            : null;
+        var footerTop = Top(footer);
+        if (footerTop is null) return;
+        var bottom = last != null && Top(last) is { } top ? (top + last.ActualHeight).ToString("0") : "none";
+        Sidebar.Add($"{picture}\t{bottom}\t{footerTop:0}");
+    }
+
     /// <summary>
     /// The page's declared layout and its two columns' heights as laid out (<see cref="SheetColumns.ColumnHeights"/>),
     /// "<c>&lt;picture&gt;\t&lt;twoColumn|single&gt;\t&lt;left&gt;\t&lt;right&gt;</c>"; a page laid out in one column
@@ -1207,6 +1277,7 @@ public static class UISnapshots
         if (bitmap.PixelWidth == 0 || bitmap.PixelHeight == 0)
             throw new InvalidOperationException($"The UI rendered no pixels: {path}");
         AuditTrimmed(element, Path.GetFileName(path));
+        RecordSidebar(element, Path.GetFileName(path));
         var pixels = (await bitmap.GetPixelsAsync()).ToArray();
         if (popups && element.XamlRoot is { } xamlRoot)
         {

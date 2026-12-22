@@ -1,5 +1,5 @@
 {
-  "_comment": "The settings window's pages since 3.15 (WO-100), shared by the macOS and Windows core tests. pages: every page's raw value, in the sidebar's order. links: what opentypeless://settings?page=… opens (the page's raw value; null: the window opens on the page it showed last). moves: every entry of the 3.14 settings index (page, page/Section or page/Section/Row, in English, on its platform) and where it is now; each new key must be in SettingsIndex on that platform, so no setting was lost in the regrouping.",
+  "_comment": "The settings window's pages since 3.15 (WO-100), shared by the macOS and Windows core tests. pages: every page's raw value, in the sidebar's order. links: what opentypeless://settings?page=… opens (the page's raw value; null: the window opens on the page it showed last). moves: every entry of the 3.14 settings index (page, page/Section or page/Section/Row, in English, on its platform) and where it is now; each new key must be in SettingsIndex on that platform, so no setting was lost in the regrouping. WO-105 (3.16): the 3.15 keys of the rows Keys & modes, Recording & text and General moved are listed too, with where they are now (the modes' rows in Modes, their options under the mode's name, Links and About & diagnostics on General, Press Return in Finish and send). \"renamed\": the row or section is under another title now (otherwise only its page changed).",
   "pages": [
     "home",
     "history",
@@ -145,13 +145,15 @@
     },
     {
       "old": "general/Inserting text/Press Return after inserting",
-      "new": "recording/Inserting text/Press Return after inserting",
-      "platform": "macOS"
+      "new": "keys/Finish and send/Press Return after inserting",
+      "platform": "macOS",
+      "renamed": true
     },
     {
       "old": "general/Inserting text/Press Enter after inserting",
-      "new": "recording/Inserting text/Press Enter after inserting",
-      "platform": "windows"
+      "new": "keys/Finish and send/Press Enter after inserting",
+      "platform": "windows",
+      "renamed": true
     },
     {
       "old": "general/Inserting text/Say “new line” for a line break",
@@ -175,8 +177,9 @@
     },
     {
       "old": "general/While recording/Live preview (beta)",
-      "new": "keys/Live preview/Live preview (beta)",
-      "platform": "both"
+      "new": "keys/Modes/Live preview",
+      "platform": "both",
+      "renamed": true
     },
     {
       "old": "general/While recording/Capsule position",
@@ -260,8 +263,9 @@
     },
     {
       "old": "general/Updates/Diagnostics",
-      "new": "general/Updates/Diagnostics",
-      "platform": "both"
+      "new": "general/About & diagnostics/Diagnostics",
+      "platform": "both",
+      "renamed": true
     },
     {
       "old": "shortcut",
@@ -280,8 +284,9 @@
     },
     {
       "old": "shortcut/Dictation shortcut/Ask",
-      "new": "keys/Dictation shortcut/Ask",
-      "platform": "both"
+      "new": "keys/Modes/Ask",
+      "platform": "both",
+      "renamed": true
     },
     {
       "old": "shortcut/How it works",
@@ -290,18 +295,21 @@
     },
     {
       "old": "shortcut/Edit selected text by voice",
-      "new": "keys/Edit selected text by voice",
-      "platform": "both"
+      "new": "keys/Modes/Edit selection",
+      "platform": "both",
+      "renamed": true
     },
     {
       "old": "shortcut/Edit selected text by voice/Command mode",
-      "new": "keys/Edit selected text by voice/Command mode",
-      "platform": "both"
+      "new": "keys/Modes/Edit selection",
+      "platform": "both",
+      "renamed": true
     },
     {
       "old": "shortcut/Edit selected text by voice/Switch key",
-      "new": "keys/Edit selected text by voice/Switch key",
-      "platform": "both"
+      "new": "keys/Edit selection/Switch key",
+      "platform": "both",
+      "renamed": true
     },
     {
       "old": "shortcut/Finish and send",
@@ -320,12 +328,12 @@
     },
     {
       "old": "shortcut/Links",
-      "new": "keys/Links",
+      "new": "general/Links",
       "platform": "both"
     },
     {
       "old": "shortcut/Links/Let links start dictation",
-      "new": "keys/Links/Let links start dictation",
+      "new": "general/Links/Let links start dictation",
       "platform": "both"
     },
     {
@@ -380,28 +388,33 @@
     },
     {
       "old": "style/Translation",
-      "new": "keys/Translation",
-      "platform": "both"
+      "new": "keys/Modes/Translate",
+      "platform": "both",
+      "renamed": true
     },
     {
       "old": "style/Translation/Translation mode",
-      "new": "keys/Translation/Translation mode",
-      "platform": "both"
+      "new": "keys/Modes/Translate",
+      "platform": "both",
+      "renamed": true
     },
     {
       "old": "style/Translation/Translate into",
-      "new": "keys/Translation/Translate into",
-      "platform": "both"
+      "new": "keys/Translate/Translate into",
+      "platform": "both",
+      "renamed": true
     },
     {
       "old": "style/Translation/Language",
-      "new": "keys/Translation/Language",
-      "platform": "both"
+      "new": "keys/Translate/Language",
+      "platform": "both",
+      "renamed": true
     },
     {
       "old": "style/Translation/Switch key",
-      "new": "keys/Translation/Switch key",
-      "platform": "both"
+      "new": "keys/Translate/Switch key",
+      "platform": "both",
+      "renamed": true
     },
     {
       "old": "apps",
@@ -552,6 +565,94 @@
       "old": "models/Spending/Limit",
       "new": "ai/Spending/Limit",
       "platform": "both"
+    },
+    {
+      "old": "keys/Dictation shortcut/Ask",
+      "new": "keys/Modes/Ask",
+      "platform": "both",
+      "renamed": true
+    },
+    {
+      "old": "keys/Edit selected text by voice",
+      "new": "keys/Modes/Edit selection",
+      "platform": "both",
+      "renamed": true
+    },
+    {
+      "old": "keys/Edit selected text by voice/Command mode",
+      "new": "keys/Modes/Edit selection",
+      "platform": "both",
+      "renamed": true
+    },
+    {
+      "old": "keys/Edit selected text by voice/Switch key",
+      "new": "keys/Edit selection/Switch key",
+      "platform": "both",
+      "renamed": true
+    },
+    {
+      "old": "keys/Translation",
+      "new": "keys/Modes/Translate",
+      "platform": "both",
+      "renamed": true
+    },
+    {
+      "old": "keys/Translation/Translation mode",
+      "new": "keys/Modes/Translate",
+      "platform": "both",
+      "renamed": true
+    },
+    {
+      "old": "keys/Translation/Translate into",
+      "new": "keys/Translate/Translate into",
+      "platform": "both",
+      "renamed": true
+    },
+    {
+      "old": "keys/Translation/Language",
+      "new": "keys/Translate/Language",
+      "platform": "both",
+      "renamed": true
+    },
+    {
+      "old": "keys/Translation/Switch key",
+      "new": "keys/Translate/Switch key",
+      "platform": "both",
+      "renamed": true
+    },
+    {
+      "old": "keys/Live preview",
+      "new": "keys/Modes/Live preview",
+      "platform": "both",
+      "renamed": true
+    },
+    {
+      "old": "keys/Live preview/Live preview (beta)",
+      "new": "keys/Modes/Live preview",
+      "platform": "both",
+      "renamed": true
+    },
+    {
+      "old": "keys/Links",
+      "new": "general/Links",
+      "platform": "both"
+    },
+    {
+      "old": "keys/Links/Let links start dictation",
+      "new": "general/Links/Let links start dictation",
+      "platform": "both"
+    },
+    {
+      "old": "recording/Inserting text/Press Return after inserting",
+      "new": "keys/Finish and send/Press Return after inserting",
+      "platform": "macOS",
+      "renamed": true
+    },
+    {
+      "old": "recording/Inserting text/Press Enter after inserting",
+      "new": "keys/Finish and send/Press Enter after inserting",
+      "platform": "windows",
+      "renamed": true
     }
   ]
 }

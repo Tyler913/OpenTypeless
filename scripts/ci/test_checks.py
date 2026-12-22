@@ -21,8 +21,8 @@ from PIL import Image
 from check_gate import failures
 from check_snapshots import (BOTTOM_DIFFERENCE, BOTTOM_LANGUAGES, BOTTOM_PAGES, CLOSE_BUTTON, CROWDED_PAGES,
                              LINKS_LANGUAGES, NOT_KEY, bottom_errors, check, expected_files, find_pictures, inventory, is_red, landed_errors,
-                             LAYOUT_FILE, layout_errors, links_errors, PAGES, SINGLE_PAGES, TWO_COLUMN_PAGES,
-                             warning_errors)
+                             LAYOUT_FILE, layout_errors, links_errors, PAGES, SIDEBAR_FILE, sidebar_errors,
+                             SINGLE_PAGES, TWO_COLUMN_PAGES, warning_errors)
 import check_version
 from coverage_summary import dotnet_rows, swift_rows
 import dictation_audio
@@ -102,6 +102,16 @@ def write_layout(directory, language, lines=None):
     (Path(directory) / LAYOUT_FILE).write_text("".join(line + "\n" for line in lines), encoding="utf-8")
 
 
+def write_sidebar(directory, language, lines=None):
+    """`sidebar.txt` as the apps write it (WO-103): every settings page at every size, its last row over the status chip;
+    or `lines` in its place."""
+    if lines is None:
+        lines = [f"{size}-{language}-{page}.png\t{bottom}\t{footer}"
+                 for size, bottom, footer in (("wide", 470, 928), ("default", 470, 688), ("narrow", 449, 459))
+                 for page in PAGES]
+    (Path(directory) / SIDEBAR_FILE).write_text("".join(line + "\n" for line in lines), encoding="utf-8")
+
+
 def scenario_pictures():
     """How many pictures the off-screen scenarios write in all, each from its own language (WO-19 note 4; German
     and French take the links too)."""
@@ -117,6 +127,7 @@ class SnapshotChecks(unittest.TestCase):
         for name in expected_files("en"):
             picture(name).save(self.directory / name)
         write_layout(self.directory, "en")
+        write_sidebar(self.directory, "en")
 
     def as_live(self):
         """The folder as a live run leaves it: no `narrow-*` or `wide-*` pictures but Home's and History's, no
@@ -223,9 +234,9 @@ class SnapshotChecks(unittest.TestCase):
         # with snippets' variables (`style-snippets-en.png`, WO-94), off screen only; 71 with a follow-up's answer card
         # (`hud-answer-followup.png`, WO-88); 72 with a follow-up being recorded over the answer
         # (`hud-answer-followup-listening.png`, WO-96); 76 with nine pages (WO-100: General split in two, Vocabulary &
-        # Style in two, Providers and Models in one).
-        self.assertEqual(len(expected_files("en")), 76)
-        switched_on = {"shortcut-ask-set-en.png", "history-question-en.png", "general-sync-on-en.png", "popover-en-ask.png",
+        # Style in two, Providers and Models in one); 77 with Translate's options open in Modes (WO-105).
+        self.assertEqual(len(expected_files("en")), 77)
+        switched_on = {"shortcut-ask-set-en.png", "keys-modes-open-en.png", "history-question-en.png", "general-sync-on-en.png", "popover-en-ask.png",
                        "general-sync-kept-en.png", "words-snippets-en.png"}
         self.assertTrue(switched_on <= expected_files("en"))
         resized = {name for name in expected_files("en")
@@ -370,7 +381,7 @@ class SnapshotChecks(unittest.TestCase):
     def test_every_page_at_the_minimum_and_home_and_history_wide_right_after_their_page(self):
         for language in ("en", "zh", "de", "fr"):
             names = inventory(language)
-            # The Shortcut page's links picture sits between its minimum and its wide one (see the links test).
+            # General's links picture sits between its minimum and its wide one (see the links test).
             names = [n for n in names if not n.startswith("links-")]
             for page in PAGES:
                 at = names.index(f"settings-{language}-{page}.png")
@@ -558,7 +569,7 @@ class SnapshotChecks(unittest.TestCase):
         self.assertEqual(bottom_errors(self.directory, "en", live=True), [])
 
     def test_the_links_at_the_minimum_must_be_the_page_scrolled_to_them(self):
-        # WO-19 R3: the Shortcut page's links at the minimum size, right after its `narrow-*` picture, in German and
+        # WO-19 R3: General's links (WO-105; they were on Keys & modes) at the minimum size, right after its `narrow-*` picture, in German and
         # French off screen only.
         self.assertEqual(LINKS_LANGUAGES, ("de", "fr"))
         for language in ("en", "zh", "de", "fr"):
@@ -566,29 +577,30 @@ class SnapshotChecks(unittest.TestCase):
             links = [n for n in names if n.startswith("links-")]
             self.assertEqual(links, [f"links-{language}.png"] if language in LINKS_LANGUAGES else [], language)
             if links:
-                self.assertEqual(names[names.index(f"narrow-{language}-keys.png") + 1], links[0])
+                self.assertEqual(names[names.index(f"narrow-{language}-general.png") + 1], links[0])
             self.assertFalse([n for n in inventory(language, live=True) if n.startswith("links-")], language)
         with tempfile.TemporaryDirectory() as temp:
             directory = Path(temp)
             for name in expected_files("fr"):
                 picture(name).save(directory / name)
             write_layout(directory, "fr")
+            write_sidebar(directory, "fr")
             # A pair that differs passes, on both platforms; so does what Windows writes (inside an 860 DIP frame).
             for platform in ("macos", "windows"):
                 self.assertEqual(check(directory, "fr", platform=platform), [])
             self.assertEqual(links_errors(directory, "fr"), [])
             links = directory / "links-fr.png"
             # The same picture as the page at its minimum: the capture didn't scroll.
-            picture("narrow-fr-keys.png").save(links)
+            picture("narrow-fr-general.png").save(links)
             errors = check(directory, "fr")
             self.assertEqual(len(errors), 1, errors)
-            self.assertTrue(errors[0].startswith("links-fr.png: differs from narrow-fr-keys.png by 0.00"), errors)
+            self.assertTrue(errors[0].startswith("links-fr.png: differs from narrow-fr-general.png by 0.00"), errors)
             # Another size than the page at its minimum (the default size): the width check and the pair check say so.
-            picture("settings-fr-keys.png").save(links)
+            picture("settings-fr-general.png").save(links)
             errors = check(directory, "fr", platform="windows")
             self.assertEqual(len(errors), 2, errors)
             self.assertTrue(errors[0].startswith("links-fr.png: 960 px wide, not the minimum"), errors)
-            self.assertIn("not the size of narrow-fr-keys.png", errors[1])
+            self.assertIn("not the size of narrow-fr-general.png", errors[1])
             # macOS: as tall as the minimum window too.
             picture("links-fr.png", height=660).save(links)
             self.assertIn("links-fr.png: 660 px tall, not 540 ", " ".join(check(directory, "fr", platform="macos")))
@@ -697,6 +709,7 @@ class SnapshotChecks(unittest.TestCase):
             for name in expected_files("fr"):
                 picture(name).save(directory / name)
             write_layout(directory, "fr")
+            write_sidebar(directory, "fr")
             picture("bottom-fr-recording.png").save(directory / "landed-fr.png")
             picture("bottom-fr-recording.png").save(directory / "bottom-fr-recording.png")
             self.assertEqual(landed_errors(directory, "fr"), [])
@@ -759,6 +772,39 @@ class SnapshotChecks(unittest.TestCase):
         self.assertEqual(layout_errors(self.directory, "en"),
                          ["missing layout.txt: the snapshot run writes each settings page's columns there (WO-101)"])
         self.assertEqual(layout_errors(self.directory, "en", live=True), [])
+
+    def test_the_sidebar_fits_over_its_footer_at_every_size(self):
+        # WO-103: every picture's last row over the status chip passes, even touching it; one row under it, one not
+        # drawn, a page's narrow picture missing and no sidebar.txt at all fail. A live run writes none.
+        self.assertEqual(sidebar_errors(self.directory, "en"), [])
+        lines = [f"{size}-en-{page}.png\t449\t459" for size in ("default", "narrow") for page in PAGES]
+        lines.append("search-en.png\t459\t459")
+        write_sidebar(self.directory, "en", lines)
+        self.assertEqual(sidebar_errors(self.directory, "en"), [])
+        lines[-1] = "search-en.png\t460\t459"
+        lines[len(PAGES)] = f"narrow-en-{PAGES[0]}.png\tnone\t459"
+        write_sidebar(self.directory, "en", lines)
+        errors = sidebar_errors(self.directory, "en")
+        self.assertEqual(len(errors), 2, errors)
+        self.assertTrue(errors[0].startswith(f"narrow-en-{PAGES[0]}.png: the sidebar's last row wasn't drawn"), errors)
+        self.assertTrue(errors[1].startswith("search-en.png: the sidebar's last row ends at 460, under the status chip "
+                                             "at 459"), errors)
+        self.assertIn(errors[1], check(self.directory, "en"))
+        write_sidebar(self.directory, "en", [line for line in lines if not line.startswith("narrow-en-general.png")])
+        self.assertIn("sidebar.txt: no line for narrow-en-general.png", sidebar_errors(self.directory, "en"))
+        (self.directory / SIDEBAR_FILE).unlink()
+        self.assertEqual(sidebar_errors(self.directory, "en"),
+                         ["missing sidebar.txt: the snapshot run writes where the sidebar's last row and its footer are "
+                          "(WO-103)"])
+        self.assertEqual(sidebar_errors(self.directory, "en", live=True), [])
+        # Both apps write it, measured from probes on the sidebar's last row and its footer.
+        swift = (ROOT / "macos/Sources/OpenTypeless/UISnapshots.swift").read_text()
+        cs = (ROOT / "windows/src/OpenTypeless/UI/UISnapshots.cs").read_text()
+        self.assertIn('"sidebar.txt"', swift)
+        self.assertIn('"sidebar.txt"', cs)
+        window = (ROOT / "macos/Sources/OpenTypeless/SettingsWindow.swift").read_text()
+        self.assertIn("SidebarProbe(part: .lastRow)", window)
+        self.assertIn("SidebarProbe(part: .footer)", window)
 
     def test_the_old_page_names_still_land_and_the_readme_keeps_its_picture(self):
         # WO-100: every old page name maps to a page both apps have; the live run also writes the README's
@@ -1131,6 +1177,7 @@ class SnapshotProcessChecks(unittest.TestCase):
     def write_inventory(directory, language, live, key=True, used=False):
         if not live:
             write_layout(directory, language)
+            write_sidebar(directory, language)
         for name in inventory(language, live=live, used=used):
             # At a quarter scale (the checks read the scale from the default-size picture): full-size pages in every
             # scenario of every run would make these tests ten times slower.

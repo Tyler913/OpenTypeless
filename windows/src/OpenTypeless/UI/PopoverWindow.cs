@@ -36,6 +36,8 @@ public sealed class PopoverWindow : Window
 
     private readonly SessionController _controller;
     private readonly Action<SettingsPage?> _openSettings;
+    /// <summary>Opens the settings window landed on a setting (WO-104: Ask's "Set a key", a Fix), as Home's tiles and Fix land.</summary>
+    private readonly Action<SettingsAnchor>? _openSettingsAt;
     private readonly Action _quit;
     private readonly AppSettings _settings = AppSettings.Shared;
     private readonly HistoryStore _history = HistoryStore.Shared;
@@ -79,10 +81,12 @@ public sealed class PopoverWindow : Window
 
     private SessionPhase State => SnapshotState ?? _controller.State;
 
-    public PopoverWindow(SessionController controller, Action<SettingsPage?> openSettings, Action quit)
+    public PopoverWindow(SessionController controller, Action<SettingsPage?> openSettings, Action quit,
+                         Action<SettingsAnchor>? openSettingsAt = null)
     {
         _controller = controller;
         _openSettings = openSettings;
+        _openSettingsAt = openSettingsAt;
         _quit = quit;
         Title = "OpenTypeless";
         Hwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
@@ -504,8 +508,9 @@ public sealed class PopoverWindow : Window
     }
 
     /// <summary>
-    /// Ask across the panel (WO-98), then the four modes, two by two (round 9, as on macOS): Translate, Edit selection
-    /// and Live preview switch on and off with a click; Clean-up opens its strengths. A tile that's on stands on the soft
+    /// Ask across the panel (WO-98), then the modes with a switch and Clean-up, two by two (round 9, as on macOS): Home's
+    /// modes in Home's order (WO-106). Edit selection, Translate and Live preview switch on and off with a click; Clean-up
+    /// opens its strengths. A tile that's on stands on the soft
     /// selection with its glyph filled; the glyph is in its page's hue, the only colour on it.
     /// </summary>
     private FrameworkElement Modes()
@@ -513,13 +518,13 @@ public sealed class PopoverWindow : Window
         var grid = new Grid { ColumnSpacing = Space.S, RowSpacing = Space.S };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        // Ask's row; the tiles' rows are added as they're placed.
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
         // Ask (WO-98: a mode, not a hidden shortcut): its keys, and a click asks hands-free, the recording ending with the
         // Ask key or the capsule's ↑ and the answer in its card (see SessionController.AskRequested). With no key yet,
-        // "Set a key ›" opens the Shortcut page, where Ask's row is. Never "on": it's an action, so it keeps the off fill.
+        // "Set a key" lands on Ask's row in Keys & modes, as Home's tile does (WO-104). Never "on": it's an action, so it
+        // keeps the off fill.
         var askKeys = _settings.Shortcut(ShortcutAction.Ask);
         var ask = ModeTile(HomeMode.Ask.Title(), askKeys?.DisplayName ?? HomeModes.SetAKey, HomeMode.Ask.Glyph(),
                            HomeMode.Ask.Page(), false, toggles: false);
@@ -528,41 +533,23 @@ public sealed class PopoverWindow : Window
         {
             Dismiss();
             if (askKeys is not null) _controller.AskRequested();
-            else _openSettings(SettingsPage.Keys);
+            else OpenLanded(HomeMode.Ask.Anchor());
         };
         Grid.SetColumnSpan(ask, 2);
         grid.Children.Add(ask);
 
-        var languageId = _settings.TranslationLanguage == AppSettings.OtherTranslationLanguage
-            ? _settings.TranslationOtherLanguage : _settings.TranslationLanguage;
-        // The keys first, as Home and Edit selection show them (WO-70), then the language named in the app's language
-        // ("Right Alt + Shift → Englisch", "→ 英语"; round 9b judge); the keys alone when no language is set.
-        var translationKeys = _settings.Hotkey.DisplayName + " + " + _settings.TranslationChord.KeyCap();
-        var translationCaption = TypelessCore.TranslationTarget.From(languageId) is { } target
-            ? translationKeys + " → " + LanguageName(target) : translationKeys;
-        var translate = ModeTile(HomeMode.Translate.Title(), translationCaption, HomeMode.Translate.Glyph(),
-                                 HomeMode.Translate.Page(), _settings.TranslationEnabled);
-        translate.Click += (_, _) =>
+        // Home's modes with a switch, in Home's order (HomePage.PanelModes, WO-106: one list for both).
+        var tiles = new List<Button>();
+        foreach (var mode in HomePage.PanelModes.Where(m => m.Switches()))
         {
-            _settings.TranslationEnabled = !_settings.TranslationEnabled;
-            Render(force: false);
-        };
-
-        var edit = ModeTile(HomeMode.EditSelection.Title(), _settings.Hotkey.DisplayName + " + " + _settings.CommandChord.KeyCap(),
-                            HomeMode.EditSelection.Glyph(), HomeMode.EditSelection.Page(), _settings.CommandModeEnabled);
-        edit.Click += (_, _) =>
-        {
-            _settings.CommandModeEnabled = !_settings.CommandModeEnabled;
-            Render(force: false);
-        };
-
-        var preview = ModeTile(HomeMode.LivePreview.Title(), HomeMode.LivePreview.FixedCaption() ?? "",
-                               HomeMode.LivePreview.Glyph(), HomeMode.LivePreview.Page(), _settings.LivePreview);
-        preview.Click += (_, _) =>
-        {
-            _settings.LivePreview = !_settings.LivePreview;
-            Render(force: false);
-        };
+            var tile = ModeTile(mode.Title(), PanelCaption(mode), mode.Glyph(), mode.Page(), HomePage.ModeOn(mode, _settings));
+            tile.Click += (_, _) =>
+            {
+                HomePage.SetMode(mode, !HomePage.ModeOn(mode, _settings), _settings);
+                Render(force: false);
+            };
+            tiles.Add(tile);
+        }
 
         // Clean-up: its strength, and a menu of the four in place of a switch.
         var strength = _settings.PolishStrength;
@@ -583,14 +570,32 @@ public sealed class PopoverWindow : Window
         }
         cleanUp.Flyout = menu;
 
-        Button[] tiles = [translate, edit, preview, cleanUp];
-        for (var i = 0; i < tiles.Length; i++)
+        tiles.Add(cleanUp);
+        for (var i = 0; i < tiles.Count; i++)
         {
+            if (grid.RowDefinitions.Count < 2 + i / 2) grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             Grid.SetColumn(tiles[i], i % 2);
             Grid.SetRow(tiles[i], 1 + i / 2);
             grid.Children.Add(tiles[i]);
         }
         return grid;
+    }
+
+    /// <summary>A switch's caption: Translate's keys and language, Edit selection's chord, a mode's fixed line. As macOS.</summary>
+    private string PanelCaption(HomeMode mode)
+    {
+        if (mode == HomeMode.Translate)
+        {
+            var languageId = _settings.TranslationLanguage == AppSettings.OtherTranslationLanguage
+                ? _settings.TranslationOtherLanguage : _settings.TranslationLanguage;
+            // The keys first, as Home and Edit selection show them (WO-70), then the language named in the app's language
+            // ("Right Alt + Shift → Englisch", "→ 英语"; round 9b judge); the keys alone when no language is set.
+            var translationKeys = _settings.Hotkey.DisplayName + " + " + _settings.TranslationChord.KeyCap();
+            return TypelessCore.TranslationTarget.From(languageId) is { } target
+                ? translationKeys + " → " + LanguageName(target) : translationKeys;
+        }
+        if (mode == HomeMode.EditSelection) return _settings.Hotkey.DisplayName + " + " + _settings.CommandChord.KeyCap();
+        return mode.FixedCaption() ?? "";
     }
 
     /// <summary>
@@ -815,6 +820,13 @@ public sealed class PopoverWindow : Window
         return text;
     }
 
+    /// <summary>Opens the settings window landed on <paramref name="anchor"/>; the page alone where the panel was given no way to land.</summary>
+    private void OpenLanded(SettingsAnchor anchor)
+    {
+        if (_openSettingsAt is { } open) open(anchor);
+        else _openSettings(anchor.Page);
+    }
+
     private FrameworkElement? Warnings()
     {
         var items = SetupIssues.Current(_settings);
@@ -829,7 +841,9 @@ public sealed class PopoverWindow : Window
             fix.Click += (_, _) =>
             {
                 Dismiss();
-                _openSettings(page);
+                // Lands on the setting that fixes it, as Home's Fix does (WO-104).
+                if (SetupIssues.Anchor(_settings, page) is { } anchor) OpenLanded(anchor);
+                else _openSettings(page);
             };
             stack.Children.Add(SetupNotice(text, fix));
         }

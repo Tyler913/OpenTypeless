@@ -14,16 +14,21 @@ using TypelessCore;
 namespace OpenTypeless.UI;
 
 /// <summary>
-/// Keys &amp; modes (WO-100; it was Shortcut): the dictation key, Ask beside it, the other shortcuts and edit-by-voice on
-/// the left; how it works, Finish and send and the links on the right; then the other modes, Translation (its chord and
-/// language, from Vocabulary &amp; Style) and Live preview (from General), each under whichever column ends higher. Two
-/// columns (WO-101), one on a narrow window. As macOS' <c>ShortcutPage</c>.
+/// Keys &amp; modes (WO-100; it was Shortcut). WO-105: the left column is the keys and the modes, the family Home shows
+/// (one name each, Home's): the dictation key, then Modes, a row per mode with its glyph, a line of what it does, its keys
+/// and its switch, its options folded under it. The right column is how the key works, Finish and send (the send key and
+/// Press Enter together) and the other shortcuts. Links went to General. Two columns (WO-101), one on a narrow window. As
+/// macOS' <c>ShortcutPage</c>.
 /// </summary>
 public sealed class ShortcutPage : PageBase
 {
-    /// <summary>Translation, kept across renders (its pickers keep their state); taken out of the old columns before each.</summary>
+    /// <summary>Translate's options, kept across renders (its pickers and field keep their state); taken out of the old row before each.</summary>
     private readonly TranslationSection _translation = new();
-    private SheetColumns? _columns;
+    private readonly SettingsWindow _window;
+    /// <summary>The modes whose fold is open, kept while the page rebuilds itself; none at first (the snapshots open <see cref="OpenModeInSnapshots"/>).</summary>
+    private readonly HashSet<HomeMode> _openFolds = [];
+    /// <summary>The mode whose fold the snapshots open (<c>keys-modes-open-&lt;lang&gt;.png</c>); null: every fold closed, as at first.</summary>
+    internal static HomeMode? OpenModeInSnapshots;
     private readonly AppSettings _settings = AppSettings.Shared;
     private readonly HotkeyRecorder _recorder;
     /// <summary>Records the actions' shortcuts; <see cref="_recordingAction"/> says whose.</summary>
@@ -40,6 +45,8 @@ public sealed class ShortcutPage : PageBase
 
     public ShortcutPage(SettingsWindow window) : base(SettingsPage.Keys)
     {
+        _window = window;
+        if (OpenModeInSnapshots is { } open) _openFolds.Add(open);
         _recorder = new HotkeyRecorder(() => Win32.GetForegroundWindow() == window.Hwnd);
         _recorder.Changed += Render;
         _actionRecorder = new HotkeyRecorder(() => Win32.GetForegroundWindow() == window.Hwnd) { AllowsModifierOnly = false };
@@ -77,57 +84,59 @@ public sealed class ShortcutPage : PageBase
 
     private void OnSettingsChanged(object? sender, PropertyChangedEventArgs e)
     {
+        // Not the other language's name: a page drawn again on every letter typed would take the field's focus away.
         if (e.PropertyName is nameof(AppSettings.Hotkey) or nameof(AppSettings.Shortcuts) or nameof(AppSettings.TranslationEnabled)
-            or nameof(AppSettings.TranslationLanguage) or nameof(AppSettings.TranslationOtherLanguage) or nameof(AppSettings.TranslationChord)
-            or nameof(AppSettings.CommandModeEnabled) or nameof(AppSettings.CommandChord))
+            or nameof(AppSettings.TranslationLanguage) or nameof(AppSettings.TranslationChord) or nameof(AppSettings.CommandModeEnabled)
+            or nameof(AppSettings.CommandChord) or nameof(AppSettings.LivePreview))
         {
             DispatcherQueue.TryEnqueue(Render);
         }
     }
 
     /// <summary>
-    /// Command mode: on or off, and the key that, pressed while the dictation shortcut is held, makes the recording an
-    /// instruction for the text selected in the app in front (see <see cref="SelectionCommand"/>).
+    /// Edit selection's options (its fold, WO-105): the key that, pressed while the dictation shortcut is held, makes the
+    /// recording an instruction for the text selected in the app in front (see <see cref="SelectionCommand"/>), then what
+    /// the mode does.
     /// </summary>
-    private CardSection CommandModeSection()
+    private StackPanel CommandModeOptions()
     {
         var key = _settings.CommandChord.Label();
-        var section = new CardSection
-        {
-            Title = L("用语音编辑选中的文字", "Edit selected text by voice"),
-            Help = L($"选中任意应用里的文字，按住听写快捷键时再按一下 {key}，说出怎么改（“正式一点”“翻译成英文”“修正语法”），松开后选中的文字就会被替换，可以用撤销恢复。问关于它的问题（“这是什么意思”），答案会显示并复制。没有选中文字时什么都不会改；密码框和终端不会被读取。",
-                     $"Select text in any app, hold the dictation shortcut and press {key} too, and say how to change it (“more formal”, “translate to English”, “fix the grammar”): when you let go, the selection is replaced, and Undo brings it back. Ask about it (“what does this mean”) and the answer is shown and copied. Nothing changes when no text is selected; password fields and terminals are never read.")
-                   + "\n\n" + L("想问任何问题（选没选中文字都行），用「提问」，它有自己的按键。",
-                                  "To ask about anything, selected or not, use Ask (its own key)."),
-        };
-        var enabled = new ToggleSwitch { IsOn = _settings.CommandModeEnabled, OnContent = "", OffContent = "", MinWidth = 0 };
-        enabled.Toggled += (_, _) => _settings.CommandModeEnabled = enabled.IsOn;
-        section.Body.Add(new CardRow
-        {
-            Glyph = Glyphs.Wand, Title = L("编辑模式", "Command mode"),
-            Trailing = enabled,
-        });
-        if (!_settings.CommandModeEnabled) return section;
         var chords = TranslationChords.All;
         var chord = new ComboBox { Width = ShortPickerWidth };
         foreach (var option in chords) chord.Items.Add(option.Label());
         chord.SelectedIndex = Math.Max(0, Array.IndexOf(chords, _settings.CommandChord));
         chord.SelectionChanged += (_, _) => _settings.CommandChord = chords[Math.Max(0, chord.SelectedIndex)];
-        section.Body.Add(new CardDivider());
-        section.Body.Add(new CardRow
+        var options = ModeFold();
+        options.Children.Add(new CardDivider { Inset = 0 });
+        options.Children.Add(new CardRow
         {
-            Glyph = Glyphs.Shift, Title = L("切换键", "Switch key"),
-            Subtitle = _settings.CommandChordClashes ? L("和翻译模式的切换键相同，请换一个", "Translation mode uses this key too — pick another") : null,
+            Title = L("切换键", "Switch key"),
+            Subtitle = _settings.CommandChordClashes ? L("和「翻译」的切换键相同，请换一个", "Translate uses this key too — pick another") : null,
             Help = L("按住听写快捷键时按下它（左右两边都可以）", "Pressed while you hold the dictation shortcut (either side)"),
-            // What the key makes, in keys: the dictation key and this one ("Right Alt + Ctrl"), as on macOS.
-            Trailing = new StackPanel
-            {
-                Orientation = Orientation.Horizontal, Spacing = Sheet.ControlGap,
-                Children = { new Chord([.. _settings.Hotkey.KeyCaps, _settings.CommandChord.KeyCap()]) { VerticalAlignment = VerticalAlignment.Center }, chord },
-            },
+            Trailing = chord,
         });
-        return section;
+        options.Children.Add(new CardDivider { Inset = 0 });
+        options.Children.Add(ModeHelp(
+            L($"选中任意应用里的文字，按住听写快捷键时再按一下 {key}，说出怎么改（“正式一点”“翻译成英文”“修正语法”），松开后选中的文字就会被替换，可以用撤销恢复。问关于它的问题（“这是什么意思”），答案会显示并复制。没有选中文字时什么都不会改；密码框和终端不会被读取。",
+              $"Select text in any app, hold the dictation shortcut and press {key} too, and say how to change it (“more formal”, “translate to English”, “fix the grammar”): when you let go, the selection is replaced, and Undo brings it back. Ask about it (“what does this mean”) and the answer is shown and copied. Nothing changes when no text is selected; password fields and terminals are never read.")
+            + "\n\n" + L("想问任何问题（选没选中文字都行），用「提问」，它有自己的按键。",
+                           "To ask about anything, selected or not, use Ask (its own key).")));
+        return options;
     }
+
+    /// <summary>What a mode does, said in full at the end of its fold (WO-105: it was its section's "?"). As macOS' <c>ModeHelp</c>.</summary>
+    internal static TextBlock ModeHelp(string text)
+    {
+        var help = Ui.Text(text, TextRole.Detail, Sheet.SecondaryBrush, wrap: true);
+        help.Margin = new Thickness(0, Space.S, 0, Space.S);
+        return help;
+    }
+
+    /// <summary>A mode's fold: its rows, set in to where the mode's name starts (<see cref="ModeTextInset"/>).</summary>
+    internal static StackPanel ModeFold() => new() { Padding = new Thickness(ModeTextInset, 0, 0, 0) };
+
+    /// <summary>Where a mode's name starts in its row: past its glyph and the gap. Its fold's rows, and Ask's Common keys, are set in by it.</summary>
+    internal const double ModeTextInset = IconSize.Large + Space.M;
 
     /// <summary>A warning when the dictation hotkey takes the send key's presses (see <see cref="SendKeys.IsTakenByHotkey"/>).</summary>
     private string? SendKeyWarning()
@@ -147,25 +156,22 @@ public sealed class ShortcutPage : PageBase
     private void Render()
     {
         var hotkey = _settings.Hotkey;
-        // Translation's section stays the same object: out of the old columns before they go.
-        _columns?.Last.Remove(_translation.Section);
+        // Translate's options stay the same object: out of the old row before it goes.
+        (_translation.Fold.Parent as Panel)?.Children.Remove(_translation.Fold);
         Body.Children.Clear();
         _keyChip = null;
         _held = false;
-        var columns = _columns = new SheetColumns();
+        var columns = new SheetColumns();
 
         // A refused shortcut or a clash: flat banners (a 1 px outline in the warning's colour, no fill) under the section
         // they're about, as macOS' (round 11a: the InfoBar was the loudest thing on the page).
         columns.Left.Add(DictationSection(hotkey));
         if (_recorder.Message is { } message) columns.Left.Add(new Banner(Glyphs.Warning, Tint.Orange, message));
+        columns.Left.Add(ModesSection(hotkey));
         // Ask's refusals under the section its row is in (WO-98), the other actions' under theirs.
         var askRecording = _recordingAction == ShortcutAction.Ask;
         if (askRecording && _actionRecorder.Message is { } askMessage) columns.Left.Add(new Banner(Glyphs.Warning, Tint.Orange, askMessage));
         var actionShortcuts = ShortcutActions.All.Select(_settings.Shortcut).OfType<Hotkey>().ToList();
-        // The AltGr notes only where a layout has AltGr (WO-67: they showed on a US layout, where they're not true).
-        columns.Left.Add(ActionsSection(actionShortcuts.Any(shortcut => shortcut.BlocksAltGr) && KeyboardLayouts.AnyHasAltGr()));
-        if (!askRecording && _actionRecorder.Message is { } actionMessage) columns.Left.Add(new Banner(Glyphs.Warning, Tint.Orange, actionMessage));
-        columns.Left.Add(CommandModeSection());
         if (hotkey.ShadowsCommonShortcut || actionShortcuts.Any(shortcut => shortcut.ShadowsCommonShortcut))
         {
             columns.Left.Add(new Banner(Glyphs.Warning, Tint.Orange,
@@ -174,30 +180,265 @@ public sealed class ShortcutPage : PageBase
 
         columns.Right.Add(UsageSection(hotkey));
         columns.Right.Add(SendSection());
-        columns.Right.Add(LinksSection());
-        // The other modes (WO-100): under whichever column ends higher, last in one column.
-        columns.Last.Add(_translation.Section);
-        columns.Last.Add(LivePreviewSection());
+        // The AltGr notes only where a layout has AltGr (WO-67: they showed on a US layout, where they're not true).
+        columns.Right.Add(ActionsSection(actionShortcuts.Any(shortcut => shortcut.BlocksAltGr) && KeyboardLayouts.AnyHasAltGr()));
+        if (!askRecording && _actionRecorder.Message is { } actionMessage) columns.Right.Add(new Banner(Glyphs.Warning, Tint.Orange, actionMessage));
         UseColumns(columns);
     }
 
     /// <summary>
-    /// Live preview, a mode (WO-100; it was under General's While recording): the words in the capsule as you speak, from
-    /// Windows speech recognition. As macOS' <c>livePreviewSection</c>.
+    /// The modes as Home lists them, under Home's names (<see cref="HomeModes"/>), but Dictate, which is the section above:
+    /// Ask, Edit selection, Translate, Live preview, and Learn my style as a link to Style, where it's set. Each mode's
+    /// options are folded under its row. As macOS' <c>modesSection</c>.
     /// </summary>
-    private CardSection LivePreviewSection()
+    private CardSection ModesSection(Hotkey hotkey)
     {
-        var section = new CardSection { Title = L("实时预览", "Live preview") };
-        section.Body.Add(new CardRow
-        {
-            Glyph = Glyphs.Eye, Title = L("实时预览（测试版）", "Live preview (beta)"),
-            Subtitle = L("说话时在录音条里显示识别到的文字", "Show words in the capsule as you speak"),
-            Help = L("说话时在录音条上方显示识别到的文字，由 Windows 语音识别提供：需要安装对应语言的语音包，并在「隐私和安全性 → 语音」里打开在线语音识别（语音会发送给微软识别），它使用默认麦克风。只是预览：插入的文字仍然来自语音转文字服务商。",
-                     "Shows what you're saying above the capsule as you talk, recognised by Windows speech recognition. It needs the language's speech pack and online speech recognition on under Privacy & security → Speech (your voice is then sent to Microsoft to recognise), and listens to the default microphone. Only a preview: the inserted text still comes from your speech-to-text provider."),
-            Trailing = GeneralPage.Toggle(_settings.LivePreview, on => _settings.LivePreview = on),
-        });
+        var section = new CardSection { Title = HomeModes.SectionTitle };
+        section.Body.Add(AskRow());
+        // One click to a key for Ask, as for the dictation key (WO-105), set in under Ask's name.
+        var common = new CardRow { Title = L("常用按键", "Common keys"), Trailing = AskPresetPicker(hotkey) };
+        common.Margin = new Thickness(ModeTextInset, 0, 0, 0);
+        section.Body.Add(common);
+        section.Body.Add(ModeRow(HomeMode.EditSelection,
+            L("选中文字，按住按键说出怎么改", "Select text, hold the keys and say how to change it"),
+            trailing: new Chord([.. hotkey.KeyCaps, _settings.CommandChord.KeyCap()]) { VerticalAlignment = VerticalAlignment.Center },
+            on: _settings.CommandModeEnabled, setOn: on => _settings.CommandModeEnabled = on, fold: CommandModeOptions()));
+        _translation.Update();
+        section.Body.Add(ModeRow(HomeMode.Translate,
+            L("说任何语言，插入的是翻译", "Speak any language; the translation goes in"),
+            trailing: TranslateChord(hotkey),
+            on: _settings.TranslationEnabled, setOn: on => _settings.TranslationEnabled = on, fold: _translation.Fold));
+        section.Body.Add(ModeRow(HomeMode.LivePreview,
+            L("测试版：说话时在录音条里显示识别到的文字", "Beta: show words in the capsule as you speak"),
+            help: L("说话时在录音条上方显示识别到的文字，由 Windows 语音识别提供：需要安装对应语言的语音包，并在「隐私和安全性 → 语音」里打开在线语音识别（语音会发送给微软识别），它使用默认麦克风。只是预览：插入的文字仍然来自语音转文字服务商。",
+                    "Shows what you're saying above the capsule as you talk, recognised by Windows speech recognition. It needs the language's speech pack and online speech recognition on under Privacy & security → Speech (your voice is then sent to Microsoft to recognise), and listens to the default microphone. Only a preview: the inserted text still comes from your speech-to-text provider."),
+            on: _settings.LivePreview, setOn: on => _settings.LivePreview = on));
+        // Set on Style, with what it learned (WO-100): a link there, not a second switch.
+        section.Body.Add(ModeRow(HomeMode.LearnStyle, L("从你发出的文字中学习", "From what you send"),
+            trailing: Sheet.Link(L("在「风格」页 ›", "On Style ›"), () => _window.Land(HomeMode.LearnStyle.Anchor()))));
         return section;
     }
+
+    /// <summary>Translate's keys and the language they give ("Right Alt + Shift → English"), as Home's tile says it.</summary>
+    private UIElement TranslateChord(Hotkey hotkey)
+    {
+        var arrow = Ui.Icon(Glyphs.ArrowRight, IconSize.Small, Ui.Secondary);
+        arrow.VerticalAlignment = VerticalAlignment.Center;
+        var target = Ui.Text(_translation.Target, TextRole.Detail, Sheet.SecondaryBrush);
+        target.VerticalAlignment = VerticalAlignment.Center;
+        target.MaxLines = 1;
+        string[] keys = [.. hotkey.KeyCaps, _settings.TranslationChord.KeyCap()];
+        var chord = new StackPanel
+        {
+            Orientation = Orientation.Horizontal, Spacing = Space.XS, VerticalAlignment = VerticalAlignment.Center,
+            Children = { new Chord(keys) { VerticalAlignment = VerticalAlignment.Center }, arrow, target },
+        };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(chord, string.Join(" + ", keys) + ", " + _translation.Target);
+        return chord;
+    }
+
+    /// <summary>
+    /// A mode's row (WO-105, as macOS' <c>ModeRow</c>): its glyph in the hue of its Home tile, its name as Home shows it
+    /// with a line of what it does (its "?" with the rest), and at its end its keys, its switch and, for a mode with
+    /// options, a chevron that opens them in a fold under the row, set in to the name. Turning the switch on opens the
+    /// fold; so does a landing on a row in it (<see cref="RevealForLanding"/>). A landing on the mode's own row (Home's
+    /// tile) lights the row.
+    /// </summary>
+    private StackPanel ModeRow(HomeMode mode, string line, string? help = null, UIElement? trailing = null,
+                               bool? on = null, Action<bool>? setOn = null, StackPanel? fold = null)
+    {
+        var end = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Sheet.ControlGap, VerticalAlignment = VerticalAlignment.Center };
+        if (trailing != null) end.Children.Add(trailing);
+        if (on is { } isOn && setOn != null)
+        {
+            end.Children.Add(GeneralPage.Toggle(isOn, value =>
+            {
+                if (value && fold != null) _openFolds.Add(mode);
+                setOn(value);
+            }));
+        }
+        var open = fold != null && _openFolds.Contains(mode);
+        if (fold != null) end.Children.Add(FoldChevron(mode, fold, open));
+        // The line wraps whole (a sheet row's line has no line limit), and the keys, switch and chevron keep their own
+        // size: a horizontal StackPanel in the row's Auto column, measured at its own width; where the name can't have its
+        // room beside them they go under it (CardRow.MeasureOverride). As macOS' ModeRow (3.16.0: "F / n" and cut lines there).
+        var row = new CardRow { Title = mode.Title(), Subtitle = line, Help = help, Trailing = end };
+        var glyph = Ui.Icon(ModeGlyph(mode), IconSize.Medium, PageHue.Brush(mode.Page()));
+        glyph.Width = IconSize.Large;
+        glyph.VerticalAlignment = VerticalAlignment.Center;
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(glyph, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+        var head = new Grid
+        {
+            ColumnSpacing = Space.M,
+            ColumnDefinitions =
+            {
+                new ColumnDefinition { Width = GridLength.Auto },
+                new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
+            },
+        };
+        head.Children.Add(glyph);
+        Grid.SetColumn(row, 1);
+        head.Children.Add(row);
+        var holder = new StackPanel { Children = { head } };
+        if (fold != null)
+        {
+            fold.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+            // Translate's fold is kept across renders (TranslationSection.Fold): it leaves the row it was last put in first,
+            // as a XAML element has one parent and adding it to a second throws (0x800F1000, the app's crash in CI). That
+            // row is remembered rather than read from FrameworkElement.Parent, which is null until the page is in a window's
+            // tree (the page renders before that, and the crash outlived a Parent check); the visual parent is asked too.
+            if (_foldHolders.TryGetValue(fold, out var previous)) previous.Children.Remove(fold);
+            if (Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(fold) is Panel visual) visual.Children.Remove(fold);
+            if (fold.Parent is Panel logical) logical.Children.Remove(fold);
+            holder.Children.Add(fold);
+            if (fold == _translation.Fold) _foldHolders[fold] = holder;
+            _foldPanels[mode] = fold;
+        }
+        return holder;
+    }
+
+    /// <summary>The chevron that opens and closes a mode's fold, turning as a disclosure's does (as <see cref="FoldGroup"/>'s).</summary>
+    private Button FoldChevron(HomeMode mode, StackPanel fold, bool open)
+    {
+        var glyph = Ui.Icon(Glyphs.ChevronRight, IconSize.Regular, Ui.Secondary);
+        var turn = new RotateTransform { Angle = open ? 90 : 0 };
+        glyph.RenderTransformOrigin = new Windows.Foundation.Point(0.5, 0.5);
+        glyph.RenderTransform = turn;
+        var chevron = new Button
+        {
+            Content = glyph,
+            // Pulled out by its padding, so the chevron ends on the column's edge with every other control (round 11a).
+            Padding = new Thickness(Space.S),
+            Margin = new Thickness(0, 0, -Space.S, 0),
+            MinWidth = 0,
+            MinHeight = 0,
+            Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+            BorderThickness = new Thickness(0),
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(chevron, L($"{mode.Title()}的选项", $"{mode.Title()} options"));
+        void Show(bool shown)
+        {
+            turn.Angle = shown ? 90 : 0;
+            fold.Visibility = shown ? Visibility.Visible : Visibility.Collapsed;
+            ToolTipService.SetToolTip(chevron, shown ? L("收起", "Collapse") : L("展开", "Expand"));
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(chevron, shown ? L("已展开", "Expanded") : L("已收起", "Collapsed"));
+        }
+        Show(open);
+        chevron.Click += (_, _) =>
+        {
+            var shown = !_openFolds.Contains(mode);
+            if (shown) _openFolds.Add(mode);
+            else _openFolds.Remove(mode);
+            Show(shown);
+        };
+        return chevron;
+    }
+
+    /// <summary>A mode's glyph, as its Home tile draws it.</summary>
+    private static string ModeGlyph(HomeMode mode) => mode.Glyph();
+
+    /// <summary>The titles of the rows in each mode's fold, so a landing on one opens it.</summary>
+    private static readonly Dictionary<HomeMode, string[]> FoldRows = new()
+    {
+        [HomeMode.EditSelection] = [L("切换键", "Switch key")],
+        [HomeMode.Translate] = [L("翻译成", "Translate into"), L("语言", "Language"), L("切换键", "Switch key")],
+    };
+
+    /// <summary>The folds as drawn last, by mode, so a landing finds its row in one.</summary>
+    private readonly Dictionary<HomeMode, StackPanel> _foldPanels = [];
+
+    /// <summary>The row each fold was last put in, so a fold kept across renders can leave it first (see <see cref="ModeRow"/>).</summary>
+    private readonly Dictionary<StackPanel, StackPanel> _foldHolders = [];
+
+    /// <summary>
+    /// A landing on a row in a fold (search, a deep link), which names the mode as the row's section (the settings index's
+    /// "keys/Translate/Switch key": two folds have a Switch key): the fold opens, and the row is lit, brought to the middle
+    /// and focused, as <see cref="PageBase.Land"/> does a section's row.
+    /// </summary>
+    protected override bool LandOnOwn(string section, string? row)
+    {
+        if (row == null) return false;
+        var mode = FoldRows.Keys.FirstOrDefault(m => m.Title() == section && FoldRows[m].Contains(row));
+        if (!FoldRows.ContainsKey(mode) || mode.Title() != section) return false;
+        if (!_openFolds.Contains(mode))
+        {
+            _openFolds.Add(mode);
+            Render();
+        }
+        UpdateLayout();
+        if (!_foldPanels.TryGetValue(mode, out var fold)) return false;
+        var target = fold.Children.OfType<CardRow>().FirstOrDefault(r => r.Title == row && r.Visibility == Visibility.Visible);
+        if (target == null) return false;
+        target.Land(UISnapshots.Active);
+        if (!UISnapshots.Active) target.TrailingControl?.Focus(FocusState.Programmatic);
+        target.StartBringIntoView(new BringIntoViewOptions
+        {
+            VerticalAlignmentRatio = 0.5,
+            AnimationDesired = !Motion.Reduced && !UISnapshots.Active,
+        });
+        return true;
+    }
+
+    /// <summary>
+    /// Ask (WO-98: a mode beside dictation): its key as a chip, Record and Clear always in sight before it, as the
+    /// dictation key's are.
+    /// </summary>
+    private StackPanel AskRow()
+    {
+        var recording = _actionRecorder.IsRecording && _recordingAction == ShortcutAction.Ask;
+        var shortcut = _settings.Shortcut(ShortcutAction.Ask);
+        var end = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Sheet.ControlGap, VerticalAlignment = VerticalAlignment.Center };
+        if (recording)
+        {
+            end.Children.Add(Sheet.Link(L("取消", "Cancel"), _actionRecorder.Stop));
+        }
+        else
+        {
+            end.Children.Add(Named(Sheet.Link(L("录制", "Record"), () => Record(ShortcutAction.Ask)), L("录制快捷键", "Record shortcut")));
+            if (shortcut != null)
+            {
+                end.Children.Add(Named(Sheet.Link(L("清除", "Clear"), () => _settings.SetShortcut(ShortcutAction.Ask, null)), L("清除快捷键", "Clear shortcut")));
+            }
+        }
+        end.Children.Add(ActionChip(ShortcutAction.Ask, shortcut, recording));
+        return ModeRow(HomeMode.Ask, ShortcutAction.Ask.RowLine() ?? "", ShortcutAction.Ask.Subtitle(), end);
+    }
+
+    /// <summary>
+    /// The ready-made keys for Ask (WO-105), as the dictation key's: Right Ctrl · Right Shift · Right Alt, leaving out the
+    /// one the dictation key is. One click sets it; none is selected while Ask has another key, or none.
+    /// </summary>
+    private SegmentedChoice AskPresetPicker(Hotkey hotkey)
+    {
+        var presets = AskPresets.Where(key => key != hotkey).ToArray();
+        var current = _settings.Shortcut(ShortcutAction.Ask);
+        var picker = new SegmentedChoice(presets.Select(key => key.DisplayName).ToList(),
+                                         current == null ? -1 : Array.IndexOf(presets, current), L("常用按键", "Common keys"))
+        {
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        picker.SelectionChanged = index =>
+        {
+            if (index < 0 || index >= presets.Length || presets[index] == _settings.Shortcut(ShortcutAction.Ask)) return;
+            _actionRecorder.Stop();
+            _recordingAction = ShortcutAction.Ask;
+            if (_settings.Shortcuts.Conflict(presets[index].Chord, ShortcutAction.Ask, _settings.Hotkey.Chord, Hotkey.VK_ESCAPE) is { } conflict)
+            {
+                _actionRecorder.Message = conflict.Message();
+                Render();
+            }
+            else
+            {
+                _actionRecorder.Message = null;
+                _settings.SetShortcut(ShortcutAction.Ask, presets[index]);
+            }
+        };
+        return picker;
+    }
+
+    /// <summary>Ask's ready-made keys (WO-105): the dictation key's.</summary>
+    private static readonly Hotkey[] AskPresets = [Hotkey.RightControl, Hotkey.RightShift, Hotkey.RightAlt];
 
     /// <summary>
     /// The dictation key as the section's first row (round 11: the round 9 hero flattened): its keys as a chip that opens
@@ -237,9 +478,6 @@ public sealed class ShortcutPage : PageBase
         section.Body.Add(ShortcutRow(L("开始听写", "Start dictating"), null, null, links, true,
                                      recording ? RecordingChip() : KeyMenu(hotkey)));
         section.Body.Add(new CardRow { Title = L("常用按键", "Common keys"), Trailing = PresetPicker(hotkey) });
-        // Ask is a mode beside dictation (WO-98), not one of the More shortcuts: its key and what it does, after the
-        // dictation key's own rows.
-        section.Body.Add(ActionRow(ShortcutAction.Ask));
         return section;
     }
 
@@ -259,7 +497,7 @@ public sealed class ShortcutPage : PageBase
         {
             if (index < 0 || index >= presets.Length || presets[index] == _settings.Hotkey) return;
             _recorder.Stop();
-            _settings.Hotkey = presets[index];
+            SetHotkey(presets[index]);
         };
         return picker;
     }
@@ -280,7 +518,7 @@ public sealed class ShortcutPage : PageBase
             {
                 if (key == _settings.Hotkey) return;
                 _recorder.Stop();
-                _settings.Hotkey = key;
+                SetHotkey(key);
             };
             flyout.Items.Add(item);
         }
@@ -305,19 +543,30 @@ public sealed class ShortcutPage : PageBase
     private void RecordHotkey()
     {
         _actionRecorder.Stop();
-        _recorder.OnRecorded = recorded =>
-        {
-            if (!recorded.IsModifierOnly && _settings.Shortcuts.ActionFor(recorded.Chord.KeyCode, recorded.Chord.Modifiers) is { } taken)
-            {
-                _recorder.Message = new ShortcutConflict.Action(taken).Message();
-                Render();
-            }
-            else
-            {
-                _settings.Hotkey = recorded;
-            }
-        };
+        _recorder.OnRecorded = SetHotkey;
         _recorder.Start();
+    }
+
+    /// <summary>
+    /// Makes <paramref name="hotkey"/> the dictation key, unless an action's shortcut is the same keys (Ask's may be a
+    /// modifier on its own, WO-105): that action would never fire, and the reason is shown instead.
+    /// </summary>
+    private void SetHotkey(Hotkey hotkey)
+    {
+        var shortcuts = _settings.Shortcuts;
+        ShortcutAction? taken = hotkey.IsModifierOnly
+            ? shortcuts.AskModifierKey == hotkey.KeyCode ? (ShortcutAction?)ShortcutAction.Ask : null
+            : shortcuts.ActionFor(hotkey.Chord.KeyCode, hotkey.Chord.Modifiers);
+        if (taken is { } action)
+        {
+            _recorder.Message = new ShortcutConflict.Action(action).Message();
+            Render();
+        }
+        else
+        {
+            _recorder.Message = null;
+            _settings.Hotkey = hotkey;
+        }
     }
 
     /// <summary>
@@ -489,7 +738,7 @@ public sealed class ShortcutPage : PageBase
     }
 
     /// <summary>
-    /// Finish and send: the four choices side by side (as Models sets its clean-up strengths and macOS its segmented
+    /// Finish and send (WO-105: the send key, then Press Enter after inserting): the four choices side by side (as Models sets its clean-up strengths and macOS its segmented
     /// control): Off · Enter · Shift + Enter · Ctrl + Enter. macOS: Off · ↩ · ⇧↩ · ⌘↩.
     /// </summary>
     private CardSection SendSection()
@@ -516,6 +765,16 @@ public sealed class ShortcutPage : PageBase
                               "Only pressed once the text is pasted into the app you were dictating in: not when it only goes to the clipboard, after Esc, or once the screen locks."),
             Trailing = sendPicker,
         });
+        // WO-105: one job, one place. Press Enter after inserting (from Recording & text), which the send key takes over
+        // from when a recording ends with it, and the row says so.
+        send.Body.Add(new CardRow
+        {
+            Glyph = Glyphs.Enter, Title = L("插入后自动回车", "Press Enter after inserting"),
+            Subtitle = L("用发送键结束时，改为按发送键", "When you end with the send key, it's pressed instead"),
+            Help = L("文字粘贴进去后自动按一次回车，在聊天框或给 AI 写提示词时直接发送。文字只复制到剪贴板时不会按。",
+                     "Presses Enter once the text is pasted, so a chat message or AI prompt is sent right away. Not pressed when the text only goes to the clipboard."),
+            Trailing = GeneralPage.Toggle(_settings.PressEnterAfterInsert, on => _settings.PressEnterAfterInsert = on),
+        });
         return send;
     }
 
@@ -528,117 +787,6 @@ public sealed class ShortcutPage : PageBase
         ShortcutAction.UndoLastInsertion => Glyphs.Enter,
         ShortcutAction.Ask => Glyphs.Help,
         _ => Glyphs.Page,
-    };
-
-    /// <summary>Whether the links' list is open, kept while the page rebuilds itself; closed at first (open in the UI snapshots, so CI sees it).</summary>
-    private bool _linksOpen = UISnapshots.Active;
-
-    /// <summary>How long a copy button shows its ✓ (the shared motion.feedback token, as on macOS).</summary>
-    private static readonly TimeSpan CopiedFeedback = Motion.Feedback;
-
-    /// <summary>
-    /// opentypeless:// links (see <see cref="AppLink"/>): whether they may start a dictation, and under it, on the same
-    /// card, folded away under one row (WO-32: a <see cref="FoldGroup"/>, as the Models page folds its groups and macOS
-    /// folds these), each link with what it does, to copy into a launcher, a script or a Stream Deck.
-    /// </summary>
-    private FrameworkElement LinksSection()
-    {
-        var section = new CardSection
-        {
-            Title = L("链接", "Links"),
-            Help = L("在启动器、脚本、Stream Deck 或“运行”对话框里打开这些链接，OpenTypeless 就会做对应的事。",
-                     "Open these links from a launcher, a script, a Stream Deck or the Run dialog, and OpenTypeless does what they say."),
-        };
-        var allowed = new ToggleSwitch { IsOn = _settings.LinksStartDictation, OnContent = "", OffContent = "", MinWidth = 0 };
-        allowed.Toggled += (_, _) => _settings.LinksStartDictation = allowed.IsOn;
-        section.Body.Add(new CardRow
-        {
-            Glyph = Glyphs.Microphone, Title = L("允许链接开始听写", "Let links start dictation"),
-            Help = L("打开后，链接可以开始听写，也可以粘贴、撤销或重做上一条。任何网页都能放这样的链接，所以默认关闭；停止、取消、草稿本和设置始终可用。",
-                     "Lets links start a dictation, and paste, undo or redo the last one. Any web page can offer such a link, so it's off until you turn it on. Stop, cancel, Scratchpad and Settings always work."),
-            Trailing = allowed,
-        });
-
-        // The fold's header as a row: an icon, the title, and before its chevron how many links are inside.
-        var count = Ui.Text(AppLink.Examples.Length.ToString(System.Globalization.CultureInfo.CurrentCulture), TextRole.Body, Ui.Secondary);
-        count.VerticalAlignment = VerticalAlignment.Center;
-        var header = new CardRow { Glyph = Glyphs.Code, Title = L("用于启动器和脚本的链接", "Links for launchers and scripts") };
-        var fold = new FoldGroup(header, new ContentControl { Content = count, IsTabStop = false, VerticalAlignment = VerticalAlignment.Center });
-        foreach (var link in AppLink.Examples) fold.Add(LinkRow(link));
-        // The fold's chevron button has 8 px of padding round its glyph: pulled out by that much, so the chevron ends on
-        // the column's edge with the copy buttons and every other control (round 11a).
-        if (header.Trailing is FrameworkElement end) end.Margin = new Thickness(0, 0, -Space.S, 0);
-        fold.IsOpen = _linksOpen;
-        fold.OpenChanged = open => _linksOpen = open;
-        section.Body.Add(new CardDivider());
-        section.Body.Add(fold);
-        return section;
-    }
-
-    /// <summary>
-    /// A link: what it does, the link under it (monospaced, selectable, wrapping anywhere it must), and its copy button,
-    /// named after what it does so Narrator tells the ten apart.
-    /// </summary>
-    private static Grid LinkRow(string link)
-    {
-        var summary = Summary(link);
-        // A sheet's row (round 11): the summary in the row title's size, the link in the description's.
-        var url = Ui.Text(link, TextRole.Detail, Sheet.SecondaryBrush, wrap: true);
-        url.FontFamily = new FontFamily("Cascadia Mono,Consolas");
-        url.IsTextSelectionEnabled = true;
-        var texts = new StackPanel
-        {
-            Spacing = 2, VerticalAlignment = VerticalAlignment.Center,
-            Children = { Ui.Text(summary, TextRole.RowTitle, Sheet.PrimaryBrush, wrap: true), url },
-        };
-        var glyph = Ui.Icon(Glyphs.Copy, IconSize.Regular, Ui.Secondary);
-        // Borderless (round 9): ten bordered boxes down the list were the heaviest thing on the page.
-        // No padding on its right: the glyph ends on the column's edge, as every other control (round 11a: 15 px short).
-        var copy = new Button { Content = glyph, Padding = new Thickness(Space.S, Space.S, 0, Space.S), VerticalAlignment = VerticalAlignment.Center };
-        Borderless(copy);
-        ToolTipService.SetToolTip(copy, L("复制链接", "Copy link"));
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(copy, L($"复制链接：{summary}", $"Copy link: {summary}"));
-        copy.Click += async (_, _) =>
-        {
-            TextInserter.CopyToClipboard(link);
-            Ui.SetGlyph(glyph, Glyphs.CheckMark);
-            await Task.Delay(CopiedFeedback);
-            Ui.SetGlyph(glyph, Glyphs.Copy);
-        };
-        // No inset of its own: the fold sets its rows in (Sheet.FoldIndent), and they end at the column's edge.
-        var row = new Grid
-        {
-            Padding = new Thickness(0, Sheet.RowVerticalPadding, 0, Sheet.RowVerticalPadding), // spacing-exempt: the sheet's 5
-            MinHeight = Sheet.RowMinHeight,
-            ColumnSpacing = Space.L,
-            ColumnDefinitions =
-            {
-                new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
-                new ColumnDefinition { Width = GridLength.Auto },
-            },
-        };
-        row.Children.Add(texts);
-        Grid.SetColumn(copy, 1);
-        row.Children.Add(copy);
-        return row;
-    }
-
-    /// <summary>What <paramref name="link"/> does, in a few words.</summary>
-    internal static string Summary(string link) => AppLink.Parse(link) switch
-    {
-        AppLink.Start => L("开始听写", "Start dictating"),
-        AppLink.Toggle => L("开始或结束听写", "Start or finish dictating"),
-        AppLink.Stop => L("结束听写并插入", "Finish and insert"),
-        AppLink.Cancel => L("取消听写", "Cancel the dictation"),
-        AppLink.PasteLast => ShortcutAction.PasteLastDictation.Title(),
-        AppLink.UndoLast => ShortcutAction.UndoLastInsertion.Title(),
-        AppLink.RedoLast { Choice: RedoChoice.CleanUp cleanUp } =>
-            L($"用「{cleanUp.Strength.DisplayName()}」重新整理上一条", $"Clean up the last dictation again: {cleanUp.Strength.DisplayName()}"),
-        AppLink.RedoLast { Choice: RedoChoice.Translate translate } =>
-            L($"把上一条翻译成{translate.Target.DisplayName}", $"Translate the last dictation into {translate.Target.DisplayName}"),
-        AppLink.Scratchpad => L("打开草稿本", "Open the Scratchpad"),
-        AppLink.Settings => L("打开设置", "Open Settings"),
-        _ => link,
     };
 
     /// <summary>
@@ -687,18 +835,6 @@ public sealed class ShortcutPage : PageBase
         return chip;
     }
 
-    /// <summary>A button drawn as its content alone, at rest and under the pointer: a key, a ✕, a copy glyph.</summary>
-    private static void Borderless(Button button)
-    {
-        var transparent = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
-        button.Background = transparent;
-        button.BorderThickness = new Thickness(0);
-        button.Resources["ButtonBackgroundPointerOver"] = transparent;
-        button.Resources["ButtonBackgroundPressed"] = transparent;
-        button.Resources["ButtonBorderBrushPointerOver"] = transparent;
-        button.Resources["ButtonBorderBrushPressed"] = transparent;
-    }
-
     /// <summary>The page's pickers' width (round 9 §4.0: short choices).</summary>
     private const double ShortPickerWidth = 160;
 
@@ -707,6 +843,8 @@ public sealed class ShortcutPage : PageBase
     {
         _recorder.Stop();
         _recordingAction = action;
+        // Ask's key may be a modifier on its own (WO-105), held like the dictation key; the others fire as they go down.
+        _actionRecorder.AllowsModifierOnly = action.AllowsModifierOnly();
         _actionRecorder.OnRecorded = recorded =>
         {
             if (_settings.Shortcuts.Conflict(recorded.Chord, action, _settings.Hotkey.Chord, Hotkey.VK_ESCAPE) is { } conflict)

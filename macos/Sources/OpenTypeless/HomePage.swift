@@ -23,14 +23,22 @@ struct HomePage: View {
     /// Whether the page opened before the first dictation. The box to try the key in then stays while the page is up,
     /// so the words of a first dictation into it stay in sight as the figures appear under it.
     @State private var openedEmpty: Bool?
+    /// Whether the window is wide (`HistoryWidth.wideWindow`, WO-106): Home then drops its 960 column.
+    @State private var wide = false
 
     var body: some View {
         let ledger = usage.ledger
         let today = CalendarDay(Date())
         let wpm = min(300, max(10, settings.typingWordsPerMinute))
 
-        // One page frame with History (WO-39): the same centred column, the same width, the title at the same place.
-        PageScaffold(page: .home, maxWidth: PageFrame.maxWidth, showsTitle: false) {
+        // One page frame with History (WO-39): the same centred column, the same width, the title at the same place. In a
+        // window wider than History's `HistoryWidth.wideWindow` (WO-106) Home drops that column as History does: the hero,
+        // the figures, the modes and the rest stand in a centred column of at most `PageFrame.wideMaxWidth`: the modes'
+        // tiles share the cards' edges (3.16.0: across the page's width they stood outside them and, six across, cut
+        // German and French), as many across as each gets its `minCell`. Measured as a flag that changes only across the
+        // threshold, not with a `GeometryReader`, so a live resize doesn't work out the figures again on every frame
+        // (WO-109's lesson).
+        PageScaffold(page: .home, maxWidth: wide ? nil : PageFrame.maxWidth, showsTitle: false) {
             VStack(alignment: .leading, spacing: Space.l) {
                 if ledger.isEmpty {
                     StageBand {
@@ -57,7 +65,12 @@ struct HomePage: View {
                 }
                 ModesRow(settings: settings, navigation: navigation, legend: !ledger.isEmpty)
             }
+            // Filling the column, its content on the leading edge as before; centred in a wide window.
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: wide ? PageFrame.wideMaxWidth : .infinity)
+            .frame(maxWidth: .infinity)
         }
+        .onGeometryChange(for: Bool.self) { HistoryWidth.isWide(page: $0.size.width) } action: { self.wide = $0 }
         .onAppear { if openedEmpty == nil { openedEmpty = usage.ledger.isEmpty } }
         .task { prices.refreshIfStale(maxAge: 60 * 60) }
     }
@@ -147,8 +160,35 @@ struct HomePage: View {
 /// pages doesn't move it.
 enum PageFrame {
     static let maxWidth: CGFloat = 960
+    /// Home's column in a wide window (WO-106): the hero, the figures and the modes at most this wide, centred.
+    static let wideMaxWidth: CGFloat = 1200
     /// Under this content width Home's tiles go two by two, and the 30-day bars move under the hero figure.
     static let narrow: CGFloat = 760
+}
+
+extension HomeMode {
+    /// The menu-bar panel's modes (WO-106): Home's list, in Home's order, less Dictate (the key itself, said at the
+    /// panel's head) and Learn my style (it learns over days: nothing to switch on the way to a dictation). The panel
+    /// adds Clean-up after them, a quick switch of its strength: not a mode, but the one setting that changes every
+    /// dictation's text, so it's the one a user flips on the way to one ("Polished for this mail").
+    static var panel: [HomeMode] { allCases.filter { $0 != .dictate && $0 != .learnStyle } }
+
+    /// The setting a mode's switch is: the same property its row binds; none for Dictate and Ask (their key is the
+    /// setting). Home's tiles and the panel's.
+    @MainActor func setting(_ settings: AppSettings) -> Binding<Bool>? {
+        switch self {
+        case .dictate, .ask: return nil
+        case .translate: return Binding(get: { settings.translationEnabled }, set: { settings.translationEnabled = $0 })
+        case .editSelection: return Binding(get: { settings.commandModeEnabled }, set: { settings.commandModeEnabled = $0 })
+        case .livePreview: return Binding(get: { settings.livePreview }, set: { settings.livePreview = $0 })
+        case .learnStyle:
+            // As the row does when it's turned off: what was kept for learning goes.
+            return Binding(get: { settings.learnStyle }, set: { on in
+                settings.learnStyle = on
+                if !on { StyleLearner.shared.switchedOff() }
+            })
+        }
+    }
 }
 
 /// What still stands between the user and a dictation, the page that fixes it, and where on that page (the row a Fix
@@ -791,7 +831,7 @@ private struct SpendDetails: View {
 /// The six modes (round 9 §4.2; WO-98: Dictate and Ask too, the family the Shortcut page sets) under their title, a
 /// section title as Recent's and Activity's are (round 9b: a grey caption outside any card read as an orphan): each
 /// tile's switch is the setting itself, and the rest of the tile (its "›") lands on that setting's row, as settings search
-/// does. Ask without a key says "Set a key ›" and lands on the row that sets one. In use, the dictation key's legend
+/// does. Ask without a key says "Set a key" and lands on the row that sets one. In use, the dictation key's legend
 /// follows in one line (WO-98: the three-part legend is the Shortcut page's How it works, shown in full once).
 private struct ModesRow: View {
     @ObservedObject var settings: AppSettings
@@ -800,12 +840,15 @@ private struct ModesRow: View {
     var legend = false
 
     var body: some View {
+        // Every tile one width, the narrowest that keeps each title and caption whole on two lines (3.16.0).
+        let minCell = ModeTile.minWidth(titles: HomeMode.allCases.map(\.title),
+                                        captions: HomeMode.allCases.map { self.caption($0) })
         VStack(alignment: .leading, spacing: Space.s) {
             Text(HomeMode.sectionTitle)
                 .textStyle(.headline)
                 .foregroundStyle(.primary)
                 .accessibilityAddTraits(.isHeader)
-            TileGrid(minCell: ModeTile.minWidth(titles: HomeMode.allCases.map(\.title))) {
+            TileGrid(minCell: minCell) {
                 ForEach(HomeMode.allCases, id: \.self) { mode in
                     ModeTile(title: mode.title, caption: caption(mode), page: mode.page, symbol: symbol(mode),
                              isOn: binding(mode)) {
@@ -843,7 +886,7 @@ private struct ModesRow: View {
         mode == .translate ? "character.bubble" : mode.symbol
     }
 
-    /// "Hold Fn" for Dictate, Ask's keys (or "Set a key ›"), "Fn + ⇧ → English" for Translate (the language once
+    /// "Hold Fn" for Dictate, Ask's keys (or "Set a key"), "Fn + ⇧ → English" for Translate (the language once
     /// translation is on), "Fn + ⌃" for Edit selection, the fixed line for the others.
     private func caption(_ mode: HomeMode) -> String {
         if let fixed = mode.fixedCaption { return fixed }
@@ -861,20 +904,9 @@ private struct ModesRow: View {
         }
     }
 
-    /// The setting the switch is: the same property its row binds; none for Dictate and Ask.
+    /// The setting the switch is: the same property its row binds; none for Dictate and Ask. The panel's too (WO-106).
     private func binding(_ mode: HomeMode) -> Binding<Bool>? {
-        switch mode {
-        case .dictate, .ask: return nil
-        case .translate: return $settings.translationEnabled
-        case .editSelection: return $settings.commandModeEnabled
-        case .livePreview: return $settings.livePreview
-        case .learnStyle:
-            // As the row does when it's turned off: what was kept for learning goes.
-            return Binding(get: { settings.learnStyle }, set: { on in
-                settings.learnStyle = on
-                if !on { StyleLearner.shared.switchedOff() }
-            })
-        }
+        mode.setting(settings)
     }
 
     /// The row the tile lands on (the settings index's titles).
@@ -884,22 +916,15 @@ private struct ModesRow: View {
 }
 
 extension HomeMode {
-    /// The settings row a mode's tile lands on (the settings index's titles). Ask's is beside Start dictating (WO-98).
+    /// The settings row a mode's tile lands on (the settings index's titles): each mode's own row in Keys & modes' Modes
+    /// (WO-105), under the name the tile shows; Dictate's is Start dictating.
     static func anchor(_ mode: HomeMode) -> SettingsAnchor {
         switch mode {
         case .dictate:
             return SettingsAnchor(page: .keys, section: L("听写快捷键", "Dictation shortcut"),
                                   row: L("开始听写", "Start dictating"))
-        case .ask:
-            return SettingsAnchor(page: .keys, section: L("听写快捷键", "Dictation shortcut"), row: ShortcutAction.ask.title)
-        case .translate:
-            return SettingsAnchor(page: .keys, section: L("翻译", "Translation"), row: L("翻译模式", "Translation mode"))
-        case .editSelection:
-            return SettingsAnchor(page: .keys, section: L("用语音编辑选中的文字", "Edit selected text by voice"),
-                                  row: L("编辑模式", "Command mode"))
-        case .livePreview:
-            return SettingsAnchor(page: .keys, section: L("实时预览", "Live preview"),
-                                  row: L("实时预览（测试版）", "Live preview (beta)"))
+        case .ask, .editSelection, .translate, .livePreview:
+            return SettingsAnchor(page: .keys, section: HomeMode.sectionTitle, row: mode.title)
         case .learnStyle:
             return SettingsAnchor(page: .style, section: L("写作风格", "Writing style"),
                                   row: L("学习我的写作风格", "Learn my writing style"))

@@ -40,6 +40,7 @@ import Testing
         case "action": effects = session.actionPressed(try #require(ShortcutAction(rawValue: step["action"] as! String)))
         case "askDown": effects = session.askDown()
         case "askUp": effects = session.askUp(at: time())
+        case "askOtherKey": effects = session.askOtherKey(at: time())
         case "askRequested": effects = session.askRequested()
         case "startRequested": effects = session.startRequested()
         case "selectionRefused": effects = session.selectionRefused(generation: step["generation"] as! Int)

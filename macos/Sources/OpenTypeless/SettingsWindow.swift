@@ -60,18 +60,14 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         return SettingsPage(rawValue: page)
     }
 
-    /// The sidebar, top to bottom (WO-100): what you come back to look at; then Dictation, how it behaves; AI, the
-    /// services behind it; and App, the app itself. Each group but the first under its label (`groupTitle(_:)`).
-    static let groups: [[SettingsPage]] = [[.home, .history], [.keys, .recording, .words, .style, .apps], [.ai], [.general]]
+    /// The sidebar, top to bottom (WO-100, WO-103): what you come back to look at; then Dictation, how it behaves; then
+    /// the services behind it and the app itself. Only Dictation has a label (`groupTitle(_:)`): the last group stands
+    /// apart by the group gap alone, as System Settings separates its groups, so the list fits at the minimum size.
+    static let groups: [[SettingsPage]] = [[.home, .history], [.keys, .recording, .words, .style, .apps], [.ai, .general]]
 
-    /// The label over the sidebar's group `index` (`groups`); nil for the first.
+    /// The label over the sidebar's group `index` (`groups`); nil for the first and the last.
     static func groupTitle(_ index: Int) -> String? {
-        switch index {
-        case 1: return L("听写", "Dictation")
-        case 2: return L("AI", "AI")
-        case 3: return L("本软件", "App")
-        default: return nil
-        }
+        index == 1 ? L("听写", "Dictation") : nil
     }
 }
 
@@ -300,7 +296,7 @@ struct SettingsDetailView: View {
     @ViewBuilder private var page: some View {
         switch navigation.page {
         case .home: HomePage(settings: settings, navigation: navigation, controller: controller)
-        case .keys: ShortcutPage(settings: settings)
+        case .keys: ShortcutPage(settings: settings, navigation: navigation)
         case .recording: GeneralPage(settings: settings, part: .recording)
         case .words: StylePage(settings: settings, part: .words)
         case .style: StylePage(settings: settings, part: .style)
@@ -349,8 +345,8 @@ struct SettingsSidebar: View {
             get: { navigation.page },
             set: { if let page = $0 { navigation.page = page } }
         )) {
-            // In groups (WO-100): Home and History, then Dictation, AI and App, each under its small label, as System
-            // Settings names its own groups.
+            // In groups (WO-100, WO-103): Home and History; Dictation under its small label; then AI providers and
+            // General, apart by the group gap alone, as System Settings separates its groups.
             ForEach(Array(SettingsPage.groups.enumerated()), id: \.offset) { index, group in
                 let first = index == 0
                 if first || !searching {
@@ -381,6 +377,8 @@ struct SettingsSidebar: View {
                             }
                         }
                         .padding(.vertical, Space.xs)
+                        // The snapshots' sidebar.txt (WO-103): where the last page's row ends.
+                        .background { if UISnapshots.active && page == SettingsPage.groups.last?.last { SidebarProbe(part: .lastRow) } }
                         .modifier(SelectedRowInk(isSelected: page == current))
                         .listItemTint(.monochrome)
                         .listRowBackground(SidebarSelection(isSelected: page == current))
@@ -401,14 +399,18 @@ struct SettingsSidebar: View {
         .scrollContentBackground(.hidden)
         .background(Surface.sidebar.ignoresSafeArea())
         // The status chip and, under it, the app's version and its links (3.0: About moved here from General, as open
-        // source apps keep it), pinned 12 from the sidebar's foot.
+        // source apps keep it), pinned 8 from the sidebar's foot. On the sidebar's own surface (WO-103), so a row the
+        // list scrolls under it is hidden rather than drawn through the chip.
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            VStack(spacing: Space.s) {
+            VStack(spacing: Space.xs) {
                 SidebarStatusChip(status: status, navigation: navigation)
                 SidebarAbout()
             }
+            .background { if UISnapshots.active { SidebarProbe(part: .footer) } }
             .padding(.horizontal, SidebarSelection.inset)
-            .padding(.bottom, Space.m)
+            .padding(.bottom, Space.s)
+            .frame(maxWidth: .infinity)
+            .background(Surface.sidebar.ignoresSafeArea())
         }
         .id(settings.appLanguage)
     }
@@ -422,6 +424,28 @@ struct SettingsSidebar: View {
             .padding(.bottom, Space.s)
             .listRowInsets(EdgeInsets())
             .selectionDisabled()
+    }
+
+    /// A result's "Page › Section" as it's drawn (WO-104): a line breaks only after " › ", never inside the page's name
+    /// ("Recording & / text › Microphone" was three lines). Non-breaking spaces and hyphens in the name, word joiners
+    /// between its letters where they are Chinese, Japanese or Korean (which break anywhere), and a non-breaking space
+    /// before the "›". The section may still wrap. VoiceOver reads `path` as it is.
+    static func wrappingPath(_ result: SettingsIndex.Result) -> String {
+        let page = unbroken(result.pageTitle)
+        switch result.entry.kind {
+        case .row: return page + "\u{00A0}› " + (result.sectionTitle ?? "")
+        case .section: return page
+        case .page: return ""
+        }
+    }
+
+    /// `text` with no place a line may break.
+    static func unbroken(_ text: String) -> String {
+        let joined = text.replacingOccurrences(of: " ", with: "\u{00A0}").replacingOccurrences(of: "-", with: "\u{2011}")
+        let breaksAnywhere = joined.unicodeScalars.contains { scalar in
+            scalar.properties.isIdeographic || (0x3040...0x30FF).contains(scalar.value) || (0xAC00...0xD7AF).contains(scalar.value)
+        }
+        return breaksAnywhere ? joined.map { String($0) }.joined(separator: "\u{2060}") : joined
     }
 
     /// How far in from the row's edges the sidebar lays out an inset-less row's content (measured in the snapshots: the
@@ -449,7 +473,7 @@ struct SettingsSidebar: View {
                                 .fontWeight(selected ? TextStyle.headline.weight : nil)
                                 .lineLimit(2)
                             if !result.path.isEmpty {
-                                Text(result.path)
+                                Text(Self.wrappingPath(result))
                                     .textStyle(.caption)
                                     .foregroundStyle(.secondary)
                                     .lineLimit(2)
@@ -463,6 +487,7 @@ struct SettingsSidebar: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .background { if UISnapshots.active && index == results.count - 1 { SidebarProbe(part: .lastRow) } }
                 .modifier(SelectedRowInk(isSelected: selected))
                 .listItemTint(.monochrome)
                 .listRowBackground(SidebarSelection(isSelected: selected))
@@ -477,8 +502,9 @@ struct SettingsSidebar: View {
     private func header(current: SettingsPage) -> some View {
         HStack(spacing: Space.s) {
             AppTile(size: SidebarMetrics.appTile)
-            Text("OpenTypeless").textStyle(.title3)
-            Spacer()
+            // Its whole width (WO-103): at the minimum size the name was cut to "OpenTypel…".
+            Text("OpenTypeless").textStyle(.title3).fixedSize()
+            Spacer(minLength: 0)
         }
         // The sidebar keeps its own row margin even with zero insets (the tile sat 10 pt right of the row icons at
         // Space.l, WO-09 review K3), so 6 pt more lines the tile's left edge up with the icons'.
@@ -492,6 +518,27 @@ struct SettingsSidebar: View {
         .selectionDisabled()
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// Marks where the sidebar's last row and its footer are, for the snapshots' sidebar.txt (WO-103): an empty AppKit view
+/// behind each, which `UISnapshots` finds in the hosting view and measures. Drawn only in a snapshot run.
+struct SidebarProbe: NSViewRepresentable {
+    enum Part { case lastRow, footer }
+    let part: Part
+
+    func makeNSView(context: Context) -> Marker {
+        let marker = Marker()
+        marker.part = part
+        return marker
+    }
+
+    func updateNSView(_ marker: Marker, context: Context) {
+        marker.part = part
+    }
+
+    final class Marker: NSView {
+        var part = Part.lastRow
     }
 }
 
@@ -638,7 +685,7 @@ private struct SidebarAbout: View {
                         url: ProjectLinks.releases) {
                 Image(systemName: "newspaper").font(.icon(IconSize.small))
             }
-            SidebarLink(title: L("报告问题", "Report an issue"), help: L("先在「更新」里复制诊断信息", "Copy diagnostics first, under Updates"),
+            SidebarLink(title: L("报告问题", "Report an issue"), help: L("先在「关于与诊断」里复制诊断信息", "Copy diagnostics first, under About & diagnostics"),
                         url: ProjectLinks.newIssue) {
                 Image(systemName: "text.bubble").font(.icon(IconSize.small))
             }
@@ -1274,9 +1321,14 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     /// The panel's Settings, History and Fix (WO-28): the panel goes at once, without its fade, and the window opens on
     /// the next turn of the run loop, once the panel's window has given up the key status. The app delegate and CI's
     /// flicker burst (`FlickerBurst`) both open it through here, so CI records the path a click takes.
-    func showFromPopover(_ page: SettingsPage?, closing popover: StatusPopover) {
+    /// With `anchor` (WO-104: Ask's "Set a key", a Fix), it lands there instead of on the page's first setup issue.
+    func showFromPopover(_ page: SettingsPage?, landingOn anchor: SettingsAnchor? = nil, closing popover: StatusPopover) {
         popover.closeAtOnce()
-        DispatchQueue.main.async { [weak self] in self?.show(page: page, from: .popover) }
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.show(page: page, landsOnIssue: anchor == nil, from: .popover)
+            if let anchor { self.navigation.land(on: anchor) }
+        }
     }
 
     /// The settings window, once made (CI's flicker burst watches it).

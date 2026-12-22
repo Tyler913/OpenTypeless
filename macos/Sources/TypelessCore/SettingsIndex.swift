@@ -68,9 +68,12 @@ public enum SettingsIndex {
         public let sectionTitle: String?
         /// The row's title (nil for a page or a section).
         public let rowTitle: String?
+        /// The title the result shows in place of the row's, where the row's own would read as another result
+        /// (`resultTitles`, WO-104); nil for most. The landing still matches the row by its own title.
+        public let shownTitle: String?
 
-        /// What the result shows as its title: the row's, the section's or the page's.
-        public var title: String { rowTitle ?? sectionTitle ?? pageTitle }
+        /// What the result shows as its title: its own (`shownTitle`), the row's, the section's or the page's.
+        public var title: String { shownTitle ?? rowTitle ?? sectionTitle ?? pageTitle }
 
         /// Where it is, under the title: "Page › Section" for a row, the page for a section, nothing for a page.
         public var path: String {
@@ -112,26 +115,24 @@ public enum SettingsIndex {
         section("home", ("模式", "Modes"), "modes, dictate, translate, edit selection, live preview, 模式", .both),
         row("home", ("模式", "Modes"), ("提问", "Ask"), "question, answer, assistant, 问题, 回答", .both),
         page("history", ("历史记录", "History"), "past dictations, transcripts, recordings, transcribe files, 记录, 转写文件, 录音", .both),
-        page("keys", ("按键与模式", "Keys & modes"), "shortcut, shortcuts, keyboard, keys, modes, 快捷键, 按键, 模式", .both),
+        page("keys", ("按键与模式", "Keys & modes"), "shortcut, shortcuts, keyboard, keys, modes, ask, translate, edit selection, 快捷键, 按键, 模式", .both),
         section("keys", ("听写快捷键", "Dictation shortcut"), "hotkey, push to talk, hold, 热键, 按住", .both),
         row("keys", ("听写快捷键", "Dictation shortcut"), ("开始听写", "Start dictating"), "record, key, preset, reset, 录制, 按键", .both),
-        row("keys", ("听写快捷键", "Dictation shortcut"), ("提问", "Ask"), "question, answer, assistant, 问题, 回答", .both),
+        section("keys", ("模式", "Modes"), "modes, ask, translate, edit selection, live preview, 模式", .both),
+        row("keys", ("模式", "Modes"), ("提问", "Ask"), "question, answer, assistant, common keys, 问题, 回答", .both),
+        row("keys", ("模式", "Modes"), ("编辑选中文字", "Edit selection"), "command mode, edit selected text by voice, command, selection, rewrite, 编辑模式, 用语音编辑选中的文字, 编辑", .both),
+        row("keys", ("编辑选中文字", "Edit selection"), ("切换键", "Switch key"), "modifier, key, command mode, 切换", .both),
+        row("keys", ("模式", "Modes"), ("翻译", "Translate"), "translation mode, translation, translate, language, 翻译模式, 翻译", .both),
+        row("keys", ("翻译", "Translate"), ("翻译成", "Translate into"), "target language, 目标语言", .both),
+        row("keys", ("翻译", "Translate"), ("语言", "Language"), "translation language, 语言", .both),
+        row("keys", ("翻译", "Translate"), ("切换键", "Switch key"), "modifier, key, translation mode, 切换", .both),
+        row("keys", ("模式", "Modes"), ("实时预览", "Live preview"), "preview, live text, capsule, beta, 预览", .both),
         section("keys", ("用法", "How it works"), "hold, tap, hands-free, toggle, esc, 免手持, 轻点", .both),
-        section("keys", ("用语音编辑选中的文字", "Edit selected text by voice"), "command, selection, rewrite, 编辑", .both),
-        row("keys", ("用语音编辑选中的文字", "Edit selected text by voice"), ("编辑模式", "Command mode"), "command, edit, 编辑", .both),
-        row("keys", ("用语音编辑选中的文字", "Edit selected text by voice"), ("切换键", "Switch key"), "modifier, key, 切换", .both),
-        section("keys", ("翻译", "Translation"), "translate, language, 翻译", .both),
-        row("keys", ("翻译", "Translation"), ("翻译模式", "Translation mode"), "translate, 翻译", .both),
-        row("keys", ("翻译", "Translation"), ("翻译成", "Translate into"), "target language, 目标语言", .both),
-        row("keys", ("翻译", "Translation"), ("语言", "Language"), "translation language, 语言", .both),
-        row("keys", ("翻译", "Translation"), ("切换键", "Switch key"), "modifier, key, 切换", .both),
-        section("keys", ("实时预览", "Live preview"), "preview, live text, capsule, 预览", .both),
-        row("keys", ("实时预览", "Live preview"), ("实时预览（测试版）", "Live preview (beta)"), "preview, live text, 预览", .both),
-        section("keys", ("说完即发送", "Finish and send"), "send, enter, submit, 发送", .both),
+        section("keys", ("说完即发送", "Finish and send"), "send, enter, return, submit, 发送, 回车", .both),
         row("keys", ("说完即发送", "Finish and send"), ("发送键", "Send key"), "send, enter, submit, 发送", .both),
+        row("keys", ("说完即发送", "Finish and send"), ("插入后自动回车", "Press Return after inserting"), "enter, press enter, send, 回车", .macOS),
+        row("keys", ("说完即发送", "Finish and send"), ("插入后自动回车", "Press Enter after inserting"), "return, press return, send, 回车", .windows),
         section("keys", ("更多快捷键", "More shortcuts"), "paste last, undo, scratchpad, cancel, hotkey, 粘贴, 撤销", .both),
-        section("keys", ("链接", "Links"), "url, scheme, automation, 链接", .both),
-        row("keys", ("链接", "Links"), ("允许链接开始听写", "Let links start dictation"), "url, automation, shortcuts app, 链接", .both),
         page("recording", ("录音与文字", "Recording & text"), "recording, insert, paste, permissions, 录音, 插入", .both),
         section("recording", ("权限", "Permissions"), "privacy, access, 隐私", .both),
         row("recording", ("权限", "Permissions"), ("麦克风", "Microphone"), "mic, permission, 麦克风权限", .both),
@@ -141,8 +142,6 @@ public enum SettingsIndex {
         row("recording", ("插入文字", "Inserting text"), ("恢复剪贴板", "Restore clipboard"), "clipboard, paste, 剪贴板", .both),
         row("recording", ("插入文字", "Inserting text"), ("没有地方输入时存进草稿本", "Save to Scratchpad when there's nowhere to type"), "scratchpad, notes, 草稿", .both),
         row("recording", ("插入文字", "Inserting text"), ("贴合前后文", "Fit to surrounding text"), "spacing, capitals, punctuation, 空格, 大小写", .both),
-        row("recording", ("插入文字", "Inserting text"), ("插入后自动回车", "Press Return after inserting"), "enter, press enter, send, 回车", .macOS),
-        row("recording", ("插入文字", "Inserting text"), ("插入后自动回车", "Press Enter after inserting"), "return, press return, send, 回车", .windows),
         row("recording", ("插入文字", "Inserting text"), ("说“换行”另起一行", "Say “new line” for a line break"), "newline, paragraph, 换行", .both),
         section("recording", ("麦克风", "Microphone"), "mic, input, audio, 话筒", .both),
         row("recording", ("麦克风", "Microphone"), ("输入设备", "Input device"), "mic, input, device, 设备", .both),
@@ -207,7 +206,10 @@ public enum SettingsIndex {
         row("general", ("设置文件", "Settings file"), ("同步文件夹", "Sync folder"), "sync, icloud, onedrive, dropbox, other computer, 同步, 云盘", .both),
         section("general", ("更新", "Updates"), "update, version, upgrade, 版本, 升级", .both),
         row("general", ("更新", "Updates"), ("自动检查更新", "Check automatically"), "auto update, updates, 更新", .both),
-        row("general", ("更新", "Updates"), ("诊断信息", "Diagnostics"), "log, bug report, debug, 日志, 诊断", .both)
+        section("general", ("链接", "Links"), "url, scheme, automation, opentypeless, 链接", .both),
+        row("general", ("链接", "Links"), ("允许链接开始听写", "Let links start dictation"), "url, automation, shortcuts app, 链接", .both),
+        section("general", ("关于与诊断", "About & diagnostics"), "about, version, log, diagnostics, 关于, 版本, 日志", .both),
+        row("general", ("关于与诊断", "About & diagnostics"), ("诊断信息", "Diagnostics"), "log, bug report, debug, 日志, 诊断", .both)
     ]
 
     /// The settings matching `query` in the UI's `language`, best first, at most `limit`, on `platform`.
@@ -237,9 +239,19 @@ public enum SettingsIndex {
         entries.first { $0.kind == .page && $0.page == page }?.pageTitle
     }
 
+    /// What a result shows as its title where its row's title alone would read the same as another result's (WO-104):
+    /// the permission rows, which "mic" found as a second plain "Microphone" beside the Microphone section. By the
+    /// entry's `key`; the page keeps the row's own title. The Windows index has the same.
+    public static let resultTitles: [String: Title] = [
+        "recording/Permissions/Microphone": Title("麦克风权限", "Microphone permission"),
+        "recording/Permissions/Accessibility": Title("辅助功能权限", "Accessibility permission"),
+        "recording/Permissions/Keyboard & paste": Title("键盘与粘贴权限", "Keyboard & paste permission"),
+    ]
+
     static func result(_ entry: Entry, language: AppLanguage) -> Result {
         Result(entry: entry, pageTitle: pageTitle(entry.page)?.text(in: language) ?? entry.page,
-               sectionTitle: entry.section?.text(in: language), rowTitle: entry.row?.text(in: language))
+               sectionTitle: entry.section?.text(in: language), rowTitle: entry.row?.text(in: language),
+               shownTitle: resultTitles[entry.key]?.text(in: language))
     }
 
     /// 0 a row's title starts with the query, 1 a word of it does, 2 a section's title matches, 3 an extra word does,

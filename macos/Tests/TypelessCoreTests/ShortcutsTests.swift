@@ -32,6 +32,19 @@ import Testing
         #expect(KeyChord(keyCode: 54, modifiers: command, isModifierOnly: true).modifiers == 0)
     }
 
+    @Test func asksKeyCanBeAModifierOnItsOwn() {
+        let rightCommand = KeyChord(keyCode: 54, isModifierOnly: true)
+        let map = ShortcutMap([.ask: rightCommand, .pasteLastDictation: KeyChord(keyCode: 61, isModifierOnly: true)])
+        #expect(map.chords == [.ask: rightCommand])
+        #expect(map.askModifierKey == 54)
+        // It never fires as an action's key going down: the monitor reads it from the modifiers' own events.
+        #expect(map.action(keyCode: 54, modifiers: 0) == nil)
+        #expect(ShortcutMap([.ask: pasteChord]).askModifierKey == nil)
+        #expect(ShortcutMap().conflict(rightCommand, for: .ask, dictation: fn, escapeKeyCode: 53) == nil)
+        #expect(ShortcutMap().conflict(rightCommand, for: .ask, dictation: rightCommand, escapeKeyCode: 53) == .dictation)
+        #expect(ShortcutMap().conflict(rightCommand, for: .openScratchpad, dictation: fn, escapeKeyCode: 53) == .modifierOnly)
+    }
+
     @Test func shortcutsThatClashAreRefused() {
         let map = ShortcutMap()
         #expect(map.conflict(pasteChord, for: .pasteLastDictation, dictation: fn, escapeKeyCode: 53) == nil)

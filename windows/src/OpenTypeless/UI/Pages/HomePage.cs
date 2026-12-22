@@ -68,6 +68,8 @@ public sealed class HomePage : PageBase
     private bool _stale;
     /// <summary>The Recent card as drawn, to replace alone when only it changed; null when there's none.</summary>
     private Border? _recentCard;
+    /// <summary>Whether the page is laid out for a wide window (WO-106); null before the first fit.</summary>
+    private bool? _wide;
     /// <summary>The mode tiles as drawn, whose switches and captions follow the settings in place.</summary>
     private readonly Dictionary<HomeMode, ModeTile> _modeTiles = new();
     /// <summary>True while the mode switches are set from the settings, so their Toggled doesn't write them back.</summary>
@@ -80,6 +82,12 @@ public sealed class HomePage : PageBase
     /// a wide window, so a page's title stands at the same place on both and switching pages doesn't move it.
     /// </summary>
     internal const double FrameWidth = 960 + 2 * 36;
+    /// <summary>
+    /// Home's column in a window wider than History's <see cref="HistoryPage.WideWindow"/> (WO-106): the frame goes, the
+    /// hero, the figures, the modes and the rest stand at most this wide, centred, the mode tiles as many across as each
+    /// gets its least width (3 × 2 here). As macOS' <c>PageFrame.wideMaxWidth</c>.
+    /// </summary>
+    internal const double WideMaxWidth = 1200;
     /// <summary>Under this page width the tiles go two by two and the 30-day bars move under the hero figure.</summary>
     internal const double NarrowWidth = 760;
     /// <summary>The stage band's least height.</summary>
@@ -112,7 +120,27 @@ public sealed class HomePage : PageBase
             Render();
         };
         Render();
+        // Only a crossing of the wide window's width lays the page out again (WO-106).
+        SizeChanged += (_, _) => FitWidth();
         _prices.RefreshIfStale(TimeSpan.FromHours(1));
+    }
+
+    /// <summary>
+    /// The page's frame for the window's width (WO-106): in a window wider than <see cref="HistoryPage.WideWindow"/>, no
+    /// frame; every part, the modes too, at most <see cref="WideMaxWidth"/>, centred (an element's own MaxWidth centres it
+    /// in the stack), so the mode tiles share the cards' edges (3.16.0: across the page's width they stood outside them).
+    /// Else the 960 frame, as before. <paramref name="force"/> after a redraw, whose new parts have no width of their own yet.
+    /// </summary>
+    private void FitWidth(bool force = false)
+    {
+        var wide = XamlRoot is { } root && root.Size.Width > HistoryPage.WideWindow;
+        if (!force && wide == _wide) return;
+        _wide = wide;
+        if (Body.Parent is FrameworkElement frame) frame.MaxWidth = wide ? double.PositiveInfinity : FrameWidth;
+        foreach (var child in Body.Children)
+        {
+            if (child is FrameworkElement part) part.MaxWidth = wide ? WideMaxWidth : double.PositiveInfinity;
+        }
     }
 
     protected override void OnClosed()
@@ -185,6 +213,7 @@ public sealed class HomePage : PageBase
         Body.Children.RemoveAt(index);
         Body.Children.Insert(index, card);
         _recentCard = card;
+        FitWidth(force: true);
         return true;
     }
 
@@ -272,6 +301,7 @@ public sealed class HomePage : PageBase
             if (at < Body.Children.Count && Body.Children[at] == item) at++;
             else Body.Children.Insert(at++, item);
         }
+        FitWidth(force: true);
     }
 
     private void Draw(List<UIElement> body)
@@ -1036,7 +1066,7 @@ public sealed class HomePage : PageBase
     /// The six modes (round 9 §4.2; WO-98: Dictate and Ask too, the family the Shortcut page sets) under their title, a
     /// section title as Recent's and Activity's are (round 9b: a grey caption outside any card read as an orphan): each
     /// tile's switch is the setting itself, and the rest of the tile (its "›") lands on that setting's row, as settings
-    /// search does. Ask without a key says "Set a key ›" and lands on the row that sets one. In use
+    /// search does. Ask without a key says "Set a key" and lands on the row that sets one. In use
     /// (<paramref name="legend"/>), the dictation key's legend follows in one line (WO-98: the three-part legend is the
     /// Shortcut page's How it works, shown in full once). As macOS' ModesRow.
     /// </summary>
@@ -1063,7 +1093,7 @@ public sealed class HomePage : PageBase
         var row = new StackPanel
         {
             Spacing = Space.S,
-            Children = { caption, TileGrid(tiles, Body.ActualWidth, ModeTile.MinWidth(HomeModes.All.Select(mode => mode.Title()))) },
+            Children = { caption, TileGrid(tiles, Body.ActualWidth, ModeTile.MinWidth(HomeModes.All.Select(mode => mode.Title()), HomeModes.All.Select(ModeCaption))) },
         };
         if (legend) row.Children.Add(LegendLine());
         return row;
@@ -1123,26 +1153,37 @@ public sealed class HomePage : PageBase
         }
     }
 
-    /// <summary>The setting a mode's switch is: the same property its row sets.</summary>
-    private bool ModeOn(HomeMode mode) => mode switch
+    /// <summary>
+    /// The menu-bar panel's modes (WO-106): Home's list, in Home's order, less Dictate (the key itself, said at the panel's
+    /// head) and Learn my style (it learns over days: nothing to switch on the way to a dictation). The panel adds
+    /// Clean-up after them, a quick switch of its strength. As macOS' <c>HomeMode.panel</c>.
+    /// </summary>
+    internal static readonly HomeMode[] PanelModes = HomeModes.All.Where(m => m is not (HomeMode.Dictate or HomeMode.LearnStyle)).ToArray();
+
+    private bool ModeOn(HomeMode mode) => ModeOn(mode, _settings);
+
+    private void SetMode(HomeMode mode, bool on) => SetMode(mode, on, _settings);
+
+    /// <summary>The setting a mode's switch is: the same property its row sets. Home's tiles and the panel's (WO-106).</summary>
+    internal static bool ModeOn(HomeMode mode, AppSettings settings) => mode switch
     {
-        HomeMode.Translate => _settings.TranslationEnabled,
-        HomeMode.EditSelection => _settings.CommandModeEnabled,
-        HomeMode.LivePreview => _settings.LivePreview,
-        _ => _settings.LearnStyle,
+        HomeMode.Translate => settings.TranslationEnabled,
+        HomeMode.EditSelection => settings.CommandModeEnabled,
+        HomeMode.LivePreview => settings.LivePreview,
+        _ => settings.LearnStyle,
     };
 
-    private void SetMode(HomeMode mode, bool on)
+    internal static void SetMode(HomeMode mode, bool on, AppSettings settings)
     {
-        if (ModeOn(mode) == on) return;
+        if (ModeOn(mode, settings) == on) return;
         switch (mode)
         {
-            case HomeMode.Translate: _settings.TranslationEnabled = on; break;
-            case HomeMode.EditSelection: _settings.CommandModeEnabled = on; break;
-            case HomeMode.LivePreview: _settings.LivePreview = on; break;
+            case HomeMode.Translate: settings.TranslationEnabled = on; break;
+            case HomeMode.EditSelection: settings.CommandModeEnabled = on; break;
+            case HomeMode.LivePreview: settings.LivePreview = on; break;
             default:
                 // As the row does when it's turned off: what was kept for learning goes.
-                _settings.LearnStyle = on;
+                settings.LearnStyle = on;
                 if (!on) StyleLearner.Shared.SwitchedOff();
                 break;
         }

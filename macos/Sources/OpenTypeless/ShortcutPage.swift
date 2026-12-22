@@ -113,6 +113,8 @@ final class HotkeyRecorder: ObservableObject {
 
 struct ShortcutPage: View {
     @ObservedObject var settings: AppSettings
+    /// For Learn my style's "On Style ›" (WO-105): it lands there.
+    @ObservedObject var navigation: SettingsNavigation
     @StateObject private var recorder = HotkeyRecorder()
     /// Records the actions' shortcuts; `recordingAction` says whose.
     @StateObject private var actionRecorder = HotkeyRecorder()
@@ -137,29 +139,26 @@ struct ShortcutPage: View {
     }
 
     var body: some View {
-        // Round 11: a quiet sheet in two columns. Left, the shortcuts: a row for each, its keys as a chip at the end and
-        // Record / Reset / Clear as quiet text before it; the edit-by-voice key under them. Right, how the key works and
-        // the options. Then the other modes (WO-100): Translation and Live preview, each under the column that ends
-        // higher. One column below `Sheet.twoColumnsFrom`, left first. No hero: the dictation key is the first row.
+        // Round 11: a quiet sheet in two columns. WO-105: the left column is the keys and the modes, the family Home shows
+        // (one name each, Home's): the dictation key, then Modes, a row per mode with its glyph, a line of what it does,
+        // its keys and its switch, its options folded under it. The right column is how the key works, Finish and send
+        // (the send key and Press Return together) and the other shortcuts. Links went to General. One column below
+        // `Sheet.twoColumnsFrom`, left first. No hero: the dictation key is the first row.
         PageScaffold(page: .keys, wide: true) {
             SheetColumns {
                 dictationSection
                 if let message = recorder.message { warning(message) }
+                modesSection
                 // Ask's refusals under the section its row is in (WO-98), the other actions' under theirs.
                 if recordingAction == .ask, let message = actionRecorder.message { warning(message) }
-                actionsSection
-                if recordingAction != .ask, let message = actionRecorder.message { warning(message) }
-                CommandModeSection(settings: settings)
                 if shadowsCommonShortcut {
                     warning(L("这个组合会在所有应用里覆盖同名的系统快捷键。", "This combination overrides the same shortcut in every app."))
                 }
             } right: {
                 usageSection
                 sendSection
-                LinksSection(settings: settings)
-            } last: {
-                TranslationSection(settings: settings)
-                LivePreviewSection(settings: settings)
+                actionsSection
+                if recordingAction != .ask, let message = actionRecorder.message { warning(message) }
             }
         }
         .onAppear {
@@ -223,10 +222,6 @@ struct ShortcutPage: View {
                         .buttonStyle(SheetLinkButtonStyle())
                 }
             }
-            // Ask is a mode beside dictation (WO-98), not one of the More shortcuts: its key and what it does, after the
-            // dictation key's own rows.
-            CardDivider()
-            actionRow(.ask)
         }
     }
 
@@ -240,7 +235,7 @@ struct ShortcutPage: View {
             set: { index in
                 guard choices.indices.contains(index), choices[index] != settings.hotkey else { return }
                 recorder.stop()
-                settings.hotkey = choices[index]
+                setHotkey(choices[index])
             })
         return Menu {
             Picker(L("听写快捷键", "Dictation shortcut"), selection: chosen) {
@@ -281,7 +276,7 @@ struct ShortcutPage: View {
             set: { index in
                 guard presets.indices.contains(index), presets[index] != settings.hotkey else { return }
                 recorder.stop()
-                settings.hotkey = presets[index]
+                setHotkey(presets[index])
             })
         // The sheet's own segments, as Send key's below (round 11b): the system's segmented picker drew a grey selection.
         return SheetSegmented(L("常用按键", "Common keys"), selection: chosen, options: Array(presets.indices)) { index in
@@ -294,14 +289,24 @@ struct ShortcutPage: View {
     private func recordHotkey() {
         actionRecorder.stop()
         recorder.onRecorded = { recorded in
-            if !recorded.isModifierOnly,
-               let taken = settings.shortcutMap.action(keyCode: recorded.chord.keyCode, modifiers: recorded.chord.modifiers) {
-                recorder.message = ShortcutConflict.action(taken).message
-            } else {
-                settings.hotkey = recorded
-            }
+            self.setHotkey(recorded)
         }
         recorder.start()
+    }
+
+    /// Makes `hotkey` the dictation key, unless an action's shortcut is the same keys (Ask's key may be a modifier on its
+    /// own, WO-105): that action would never fire, and the reason is shown instead.
+    private func setHotkey(_ hotkey: Hotkey) {
+        let map = settings.shortcutMap
+        let taken = hotkey.isModifierOnly
+            ? (map.askModifierKey == hotkey.keyCode ? ShortcutAction.ask : nil)
+            : map.action(keyCode: hotkey.chord.keyCode, modifiers: hotkey.chord.modifiers)
+        if let taken {
+            recorder.message = ShortcutConflict.action(taken).message
+        } else {
+            recorder.message = nil
+            settings.hotkey = hotkey
+        }
     }
 
     /// The actions with a shortcut of their own, a row each, as the dictation key's. Ask is beside Start dictating.
@@ -318,6 +323,183 @@ struct ShortcutPage: View {
 
     /// The actions under More shortcuts: every one but Ask, which is a mode of its own (WO-98).
     private static let moreActions = ShortcutAction.allCases.filter { $0 != .ask }
+
+    // MARK: The modes (left, WO-105)
+
+    /// The modes as Home lists them, under Home's names (`HomeMode`), but Dictate, which is the section above: Ask, Edit
+    /// selection, Translate, Live preview, and Learn my style as a link to Style, where it's set. Each mode's options are
+    /// folded under its row.
+    private var modesSection: some View {
+        let hotkey = settings.hotkey
+        return CardSection(title: HomeMode.sectionTitle) {
+            askRow
+            CardDivider()
+            // One click to a key for Ask, as for the dictation key (WO-105), set in under Ask's name.
+            CardRow(title: L("常用按键", "Common keys")) { askPresetPicker }
+                .padding(.leading, ModeRowMetrics.textInset)
+            CardDivider()
+            ModeRow(mode: .editSelection,
+                    line: L("选中文字，按住按键说出怎么改", "Select text, hold the keys and say how to change it"),
+                    isOn: $settings.commandModeEnabled, foldRows: [L("切换键", "Switch key")]) {
+                Chord(keys: hotkey.keyCaps + [settings.commandChord.keyCap])
+            } fold: {
+                commandModeOptions
+            }
+            CardDivider()
+            ModeRow(mode: .translate,
+                    line: L("说任何语言，插入的是翻译", "Speak any language; the translation goes in"),
+                    isOn: $settings.translationEnabled,
+                    foldRows: [L("翻译成", "Translate into"), L("语言", "Language"), L("切换键", "Switch key")]) {
+                Chord(keys: hotkey.keyCaps + [settings.translationChord.keyCap], result: translationTarget)
+            } fold: {
+                translationOptions
+            }
+            CardDivider()
+            ModeRow(mode: .livePreview,
+                    line: L("测试版：说话时在录音条里显示识别到的文字", "Beta: show words in the capsule as you speak"),
+                    help: L("说话时在录音条上方显示识别到的文字，由这台 Mac 本地识别。只是预览：插入的文字仍然来自语音转文字服务商。第一次使用会下载对应语言的语音模型。",
+                            "Shows what you're saying above the capsule as you talk, recognised on this Mac. Only a preview: the inserted text still comes from your speech-to-text provider. The first time, macOS downloads a speech model for your language."),
+                    isOn: $settings.livePreview) {
+                EmptyView()
+            } fold: {
+                EmptyView()
+            }
+            CardDivider()
+            // Set on Style, with what it learned (WO-100): a link there, not a second switch.
+            ModeRow(mode: .learnStyle, line: L("从你发出的文字中学习", "From what you send")) {
+                Button(L("在「风格」页 ›", "On Style ›")) { navigation.land(on: HomeMode.anchor(.learnStyle)) }
+                    .buttonStyle(SheetLinkButtonStyle(style: .body))
+                    .fixedSize()
+            } fold: {
+                EmptyView()
+            }
+        }
+    }
+
+    /// Ask (WO-98: a mode beside dictation): its key as a chip, Record and Clear always in sight before it, as the
+    /// dictation key's are.
+    private var askRow: some View {
+        let recording = actionRecorder.isRecording && recordingAction == .ask
+        let shortcut = settings.shortcut(for: .ask)
+        return ModeRow(mode: .ask, line: ShortcutAction.ask.rowLine ?? "", help: ShortcutAction.ask.subtitle) {
+            HStack(spacing: Sheet.controlGap) {
+                if recording {
+                    Button(L("取消", "Cancel")) { actionRecorder.stop() }
+                        .buttonStyle(SheetLinkButtonStyle())
+                } else {
+                    Button(L("录制", "Record")) { record(.ask) }
+                        .buttonStyle(SheetLinkButtonStyle())
+                        .accessibilityLabel(L("录制快捷键", "Record shortcut"))
+                    if shortcut != nil {
+                        Button(L("清除", "Clear")) { settings.setShortcut(nil, for: .ask) }
+                            .buttonStyle(SheetLinkButtonStyle())
+                            .accessibilityLabel(L("清除快捷键", "Clear shortcut"))
+                    }
+                }
+                ShortcutChip(caps: shortcut?.keyCaps, recording: recording) {
+                    if recording { actionRecorder.stop() } else { record(.ask) }
+                }
+            }
+        } fold: {
+            EmptyView()
+        }
+    }
+
+    /// The ready-made keys for Ask (WO-105), as the dictation key's: right ⌘ · right ⌥ · right ⌃, leaving out the one the
+    /// dictation key is. One click sets it; none is selected while Ask has another key, or none.
+    private var askPresetPicker: some View {
+        let presets = Self.askPresets.filter { $0 != settings.hotkey }
+        let chosen = Binding<Int>(
+            get: { presets.firstIndex(of: settings.shortcut(for: .ask) ?? .fn) ?? -1 },
+            set: { index in
+                guard presets.indices.contains(index) else { return }
+                actionRecorder.stop()
+                recordingAction = .ask
+                if let conflict = settings.shortcutMap.conflict(presets[index].chord, for: .ask, dictation: settings.hotkey.chord,
+                                                                escapeKeyCode: 53) {
+                    actionRecorder.message = conflict.message
+                } else {
+                    actionRecorder.message = nil
+                    settings.setShortcut(presets[index], for: .ask)
+                }
+            })
+        return SheetSegmented(L("常用按键", "Common keys"), selection: chosen, options: Array(presets.indices)) { index in
+            presets[index].displayName
+        }
+        .fixedSize()
+    }
+
+    /// Ask's ready-made keys: the dictation key's, without Fn (the emoji picker's key, and the dictation key's default).
+    static let askPresets: [Hotkey] = [.rightCommand, .rightOption, .rightControl]
+
+    /// Edit selection's options (its fold): the key pressed with the dictation key, then what the mode does.
+    @ViewBuilder private var commandModeOptions: some View {
+        let chord = settings.commandChord
+        CardRow(title: L("切换键", "Switch key"),
+                subtitle: settings.commandChordClashes ? L("和「翻译」的切换键相同，请换一个", "Translate uses this key too — pick another") : nil,
+                help: L("按住听写快捷键时按下它（左右两边都可以）", "Pressed while you hold the dictation shortcut (either side)")) {
+            SheetPopUp(title: L("切换键", "Switch key"), selection: $settings.commandChord, value: chord.label) {
+                ForEach(TranslationChord.allCases, id: \.self) { Text($0.label).tag($0) }
+            }
+        }
+        CardDivider()
+        ModeHelp(text: L("选中任意应用里的文字，按住听写快捷键时再按一下 \(chord.label)，说出怎么改（“正式一点”“翻译成英文”“修正语法”），松开后选中的文字就会被替换，可以用撤销恢复。问关于它的问题（“这是什么意思”），答案会显示并复制。没有选中文字时什么都不会改；密码框和终端不会被读取。",
+                         "Select text in any app, hold the dictation shortcut and press \(chord.label) too, and say how to change it (“more formal”, “translate to English”, “fix the grammar”): when you let go, the selection is replaced, and Undo brings it back. Ask about it (“what does this mean”) and the answer is shown and copied. Nothing changes when no text is selected; password fields and terminals are never read.")
+                     + "\n\n" + L("想问任何问题（选没选中文字都行），用「提问」，它有自己的按键。",
+                                   "To ask about anything, selected or not, use Ask (its own key)."))
+    }
+
+    /// Translate's options (its fold): the language translations go into (one typed in for Other…), the key pressed with
+    /// the dictation key, then what the mode does.
+    @ViewBuilder private var translationOptions: some View {
+        CardRow(title: L("翻译成", "Translate into")) {
+            SheetPopUp(title: L("翻译成", "Translate into"), selection: $settings.translationLanguage, value: chosenLanguage) {
+                ForEach(TranslationLanguage.allCases, id: \.self) { Text($0.nativeName).tag($0.rawValue) }
+                Text(L("其他…", "Other…")).tag(AppSettings.otherTranslationLanguage)
+            }
+        }
+        if settings.translationLanguage == AppSettings.otherTranslationLanguage {
+            CardDivider()
+            CardRow(title: L("语言", "Language"),
+                    help: L("用它的名字，比如 Italiano、繁體中文、Tiếng Việt",
+                            "By its name: Italiano, 繁體中文, Tiếng Việt…")) {
+                TextField(L("语言", "Language"), text: $settings.translationOtherLanguage, prompt: Text(L("语言", "Language")))
+                    .labelsHidden()
+                    .multilineTextAlignment(.leading)
+                    .sheetField()
+                    // As the model ID field: 180 from the default window up, down to 140 below it.
+                    .containerRelativeFrame(.horizontal) { page, _ in
+                        CGFloat(WindowLayout.fieldWidth(pageWidth: page, minimum: 140, maximum: 180))
+                    }
+            }
+        }
+        CardDivider()
+        CardRow(title: L("切换键", "Switch key"),
+                help: L("按住听写快捷键时按下它（左右两边都可以）",
+                        "Pressed while you hold the dictation shortcut (either side)")) {
+            SheetPopUp(title: L("切换键", "Switch key"), selection: $settings.translationChord, value: settings.translationChord.label) {
+                ForEach(TranslationChord.allCases, id: \.self) { Text($0.label).tag($0) }
+            }
+        }
+        CardDivider()
+        ModeHelp(text: L("说什么语言都可以，插入的是翻译。只需一次模型请求，和整理一样快；翻译不可用时，会改为插入整理后的原文。",
+                         "Speak in any language; what goes in is the translation. It takes one model request, as quick as a clean-up. When the translation can't be used, the cleaned-up original goes in instead."))
+    }
+
+    /// The language chosen in Translate into's pop-up, by its own name; Other… for one typed in.
+    private var chosenLanguage: String {
+        if settings.translationLanguage == AppSettings.otherTranslationLanguage { return L("其他…", "Other…") }
+        return TranslationLanguage(rawValue: settings.translationLanguage)?.nativeName ?? settings.translationLanguage
+    }
+
+    /// The language translations go into, by its own name; another language by the name typed for it.
+    private var translationTarget: String {
+        if settings.translationLanguage == AppSettings.otherTranslationLanguage {
+            let name = settings.translationOtherLanguage.trimmingCharacters(in: .whitespaces)
+            return name.isEmpty ? L("其他…", "Other…") : name
+        }
+        return TranslationLanguage(rawValue: settings.translationLanguage)?.nativeName ?? settings.translationLanguage
+    }
 
     /// An action and its shortcut (Raycast's and Superwhisper's recorders): the keys as a chip, or a dim "Not set"; a
     /// click on it, or Record, records a new one ("Press the new shortcut…" on an amber edge, Esc or a second click to
@@ -349,7 +531,8 @@ struct ShortcutPage: View {
     private func record(_ action: ShortcutAction) {
         recorder.stop()
         recordingAction = action
-        actionRecorder.allowsModifierOnly = false
+        // Ask's key may be a modifier on its own (WO-105), held like the dictation key; the others fire as they go down.
+        actionRecorder.allowsModifierOnly = action.allowsModifierOnly
         actionRecorder.onRecorded = { recorded in
             if let conflict = settings.shortcutMap.conflict(recorded.chord, for: action, dictation: settings.hotkey.chord,
                                                             escapeKeyCode: 53) {
@@ -396,6 +579,8 @@ struct ShortcutPage: View {
         }
     }
 
+    /// Finish and send (WO-105: one job, one place): the send key, then Press Return after inserting (from Recording &
+    /// text), which the send key takes over from while one is set, and the row says so.
     private var sendSection: some View {
         CardSection(title: L("说完即发送", "Finish and send"), footer: sendKeyWarning) {
             CardRow(icon: "paperplane", title: L("发送键", "Send key"),
@@ -410,6 +595,12 @@ struct ShortcutPage: View {
                                spoken: { $0.title }) { Self.sendKeyFace($0) }
                 .help(settings.sendKey.title)
             }
+            CardDivider()
+            CardRow(icon: "return", title: L("插入后自动回车", "Press Return after inserting"),
+                    subtitle: L("用发送键结束时，改为按发送键", "When you end with the send key, it's pressed instead"),
+                    help: L("文字粘贴进去后自动按一次回车，在聊天框或给 AI 写提示词时直接发送。文字只复制到剪贴板时不会按。",
+                            "Presses Return once the text is pasted, so a chat message or AI prompt is sent right away. Not pressed when the text only goes to the clipboard."),
+                    isOn: $settings.pressEnterAfterInsert)
         }
     }
 
@@ -471,8 +662,9 @@ private struct ShortcutRow<Chip: View>: View {
 struct LinksSection: View {
     @ObservedObject var settings: AppSettings
     @State private var copied: String?
-    /// The links' list, closed until opened (open in the UI snapshots, so CI sees it).
-    @State private var linksOpen = UISnapshots.active
+    /// The links' list, closed until opened. In the UI snapshots, closed too, as a user first sees it, but for the
+    /// picture that shows it (`links-*` of General, where the section is since WO-105; `SnapshotFolds`, WO-104).
+    @State private var linksOpen = false
     @Environment(\.settingsCards) private var onSheet
     /// How long a copy button shows its ✓ (the shared motion.feedback token, as Windows').
     private static let copiedFeedback: TimeInterval = Motion.feedback
@@ -528,6 +720,10 @@ struct LinksSection: View {
                 .padding(.leading, onSheet ? FoldIndent.rows : RowMetrics.textInset)
                 .padding(.trailing, onSheet ? 0 : RowMetrics.inset)
             }
+        }
+        // The snapshots open it for the pictures that show it, and close it again (WO-104).
+        .onReceive(SnapshotFolds.shared.$open) { open in
+            if UISnapshots.active, linksOpen != open { linksOpen = open }
         }
     }
 
@@ -590,34 +786,136 @@ struct LinksSection: View {
     }
 }
 
-/// Command mode: on or off, and the key that, pressed while the dictation shortcut is held, makes the recording an
-/// instruction for the text selected in the app in front (see `SelectionCommand`).
-private struct CommandModeSection: View {
-    @ObservedObject var settings: AppSettings
+/// A mode's row in Keys & modes' Modes section (WO-105): its glyph in the hue of its Home tile, its name as Home shows it
+/// with a line of what it does (its "?" with the rest), and at its end its keys, its switch and, for a mode with options,
+/// a chevron that opens them in a fold under the row, set in to the name. Turning the switch on opens the fold; so does a
+/// landing on a row in it (search, a deep link), which names the mode as the row's section. A landing on the mode's own
+/// row (Home's tile) lights the row.
+private struct ModeRow<Trailing: View, Fold: View>: View {
+    let mode: HomeMode
+    let line: String
+    var help: String?
+    var isOn: Binding<Bool>?
+    /// The titles of the rows in the fold, so a landing on one opens it; nil for a mode with no fold.
+    var foldRows: [String]?
+    let trailing: Trailing
+    let fold: Fold
+    @State private var open: Bool
+    @Environment(\.settingsLanding) private var landing
+
+    init(mode: HomeMode, line: String, help: String? = nil, isOn: Binding<Bool>? = nil, foldRows: [String]? = nil,
+         @ViewBuilder trailing: () -> Trailing, @ViewBuilder fold: () -> Fold) {
+        self.mode = mode
+        self.line = line
+        self.help = help
+        self.isOn = isOn
+        self.foldRows = foldRows
+        self.trailing = trailing()
+        self.fold = fold()
+        _open = State(initialValue: foldRows != nil && ModeRowMetrics.openInSnapshots == mode)
+    }
 
     var body: some View {
-        let chord = settings.commandChord
-        CardSection(title: L("用语音编辑选中的文字", "Edit selected text by voice"),
-                    help: L("选中任意应用里的文字，按住听写快捷键时再按一下 \(chord.label)，说出怎么改（“正式一点”“翻译成英文”“修正语法”），松开后选中的文字就会被替换，可以用撤销恢复。问关于它的问题（“这是什么意思”），答案会显示并复制。没有选中文字时什么都不会改；密码框和终端不会被读取。",
-                            "Select text in any app, hold the dictation shortcut and press \(chord.label) too, and say how to change it (“more formal”, “translate to English”, “fix the grammar”): when you let go, the selection is replaced, and Undo brings it back. Ask about it (“what does this mean”) and the answer is shown and copied. Nothing changes when no text is selected; password fields and terminals are never read.")
-                        + "\n\n" + L("想问任何问题（选没选中文字都行），用「提问」，它有自己的按键。",
-                                      "To ask about anything, selected or not, use Ask (its own key).")) {
-            CardRow(icon: "wand.and.stars", title: L("编辑模式", "Command mode"), isOn: $settings.commandModeEnabled)
-            if settings.commandModeEnabled {
-                CardDivider()
-                CardRow(icon: "shift", title: L("切换键", "Switch key"),
-                        subtitle: settings.commandChordClashes ? L("和翻译模式的切换键相同，请换一个", "Translation mode uses this key too — pick another") : nil,
-                        help: L("按住听写快捷键时按下它（左右两边都可以）", "Pressed while you hold the dictation shortcut (either side)")) {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: Space.m) {
+                Image(systemName: ModeRowMetrics.symbol(mode))
+                    .symbolVariant(.none)
+                    .font(.icon(IconSize.medium))
+                    .foregroundStyle(PageHue.color(mode.page))
+                    .frame(width: IconSize.large)
+                    .accessibilityHidden(true)
+                // The line wraps whole, and the keys, switch and chevron keep their own size (3.16.0: "Fn" stood as
+                // "F / n" and the lines were cut in German and French); where the name can't have its room beside them,
+                // they go under it (`RowLayout`).
+                CardRow(title: mode.title, subtitle: line, help: help, wrapsDetail: true) {
                     HStack(spacing: Sheet.controlGap) {
-                        // What the key makes, in keys: the dictation key and this one ("Fn + ⌃").
-                        Chord(keys: settings.hotkey.keyCaps + [chord.keyCap])
-                        SheetPopUp(title: L("切换键", "Switch key"), selection: $settings.commandChord, value: chord.label) {
-                            ForEach(TranslationChord.allCases, id: \.self) { Text($0.label).tag($0) }
-                        }
+                        trailing
+                        if let isOn { RowSwitch(title: mode.title, isOn: isOn) }
+                        if foldRows != nil { chevron }
                     }
+                    .fixedSize()
                 }
             }
+            if open, foldRows != nil {
+                CardDivider()
+                // Its rows are found under the mode's name (the settings index's "keys/Translate/Switch key"): two
+                // folds have a Switch key.
+                VStack(alignment: .leading, spacing: 0) { fold }
+                    .padding(.leading, ModeRowMetrics.textInset)
+                    .environment(\.landingSection, mode.title)
+            }
         }
+        .onChange(of: isOn?.wrappedValue) { _, on in
+            guard on == true, foldRows != nil, !open else { return }
+            withAnimation(Motion.reduced ? nil : Motion.quick) { open = true }
+        }
+        .onAppear { openForLanding() }
+        .onChange(of: landing?.serial) { openForLanding() }
+    }
+
+    /// The chevron that opens and closes the fold, turning as a disclosure's does.
+    private var chevron: some View {
+        Button {
+            withAnimation(Motion.reduced ? nil : Motion.quick) { open.toggle() }
+        } label: {
+            Image(systemName: "chevron.right")
+                .font(.icon(IconSize.small, weight: .semibold))
+                .foregroundStyle(.secondary)
+                .rotationEffect(.degrees(open ? 90 : 0))
+                .frame(width: IconSize.medium, height: IconSize.medium)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(open ? L("收起", "Collapse") : L("展开", "Expand"))
+        .accessibilityLabel(L("\(mode.title)的选项", "\(mode.title) options"))
+        .accessibilityValue(open ? L("已展开", "Expanded") : L("已收起", "Collapsed"))
+    }
+
+    /// A landing on a row in the fold (its section is the mode's name) opens it, before the page scrolls to the row.
+    private func openForLanding() {
+        guard let row = landing?.anchor.row, landing?.anchor.section == mode.title, foldRows?.contains(row) == true else { return }
+        open = true
+    }
+}
+
+/// What the mode rows share (WO-105).
+enum ModeRowMetrics {
+    /// Where a mode's name starts: past its glyph and the gap. Its fold's rows, and Ask's Common keys, are set in by it.
+    static let textInset: CGFloat = IconSize.large + Space.m
+
+    /// The mode whose fold the snapshots open (`keys-modes-open-<lang>.png`); nil: every fold closed, as at first.
+    nonisolated(unsafe) static var openInSnapshots: HomeMode?
+
+    /// The row's glyph: the tile's (Translate's outline bubble, as Home draws it).
+    static func symbol(_ mode: HomeMode) -> String {
+        mode == .translate ? "character.bubble" : mode.symbol
+    }
+}
+
+/// What a mode does, said in full at the end of its fold (WO-105: it was the section's "?"): the detail size, secondary,
+/// wrapping, on the rows' vertical rhythm.
+private struct ModeHelp: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .textStyle(.detail)
+            .foregroundStyle(Sheet.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.vertical, RowMetrics.sheetVerticalPadding)
+    }
+}
+
+extension View {
+    /// A one-line text field on a sheet (round 11 §2), as Style's: plain text on the control fill, 26 tall, the
+    /// control's corners, no border.
+    fileprivate func sheetField() -> some View {
+        textFieldStyle(.plain)
+            .textStyle(.body)
+            .padding(.horizontal, Space.s)
+            .frame(height: Sheet.controlHeight)
+            .background(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).fill(Sheet.controlFill))
     }
 }
 

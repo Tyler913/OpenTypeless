@@ -54,10 +54,12 @@ public static class SettingsIndex
     /// <param name="PageTitle">The page's title.</param>
     /// <param name="SectionTitle">The section's title (null for a page).</param>
     /// <param name="RowTitle">The row's title (null for a page or a section).</param>
-    public sealed record Result(Entry Entry, string PageTitle, string? SectionTitle, string? RowTitle)
+    /// <param name="ShownTitle">The title the result shows in place of the row's, where the row's own would read as
+    /// another result (<see cref="ResultTitles"/>, WO-104); null for most. The landing still matches the row by its own title.</param>
+    public sealed record Result(Entry Entry, string PageTitle, string? SectionTitle, string? RowTitle, string? ShownTitle = null)
     {
-        /// <summary>What the result shows as its title: the row's, the section's or the page's.</summary>
-        public string Title => RowTitle ?? SectionTitle ?? PageTitle;
+        /// <summary>What the result shows as its title: its own (<see cref="ShownTitle"/>), the row's, the section's or the page's.</summary>
+        public string Title => ShownTitle ?? RowTitle ?? SectionTitle ?? PageTitle;
 
         /// <summary>Where it is, under the title: "Page › Section" for a row, the page for a section, nothing for a page.</summary>
         public string Path => Entry.Kind switch
@@ -89,26 +91,24 @@ public static class SettingsIndex
         Section("home", ("模式", "Modes"), "modes, dictate, translate, edit selection, live preview, 模式", Platform.Both),
         Row("home", ("模式", "Modes"), ("提问", "Ask"), "question, answer, assistant, 问题, 回答", Platform.Both),
         Page("history", ("历史记录", "History"), "past dictations, transcripts, recordings, transcribe files, 记录, 转写文件, 录音", Platform.Both),
-        Page("keys", ("按键与模式", "Keys & modes"), "shortcut, shortcuts, keyboard, keys, modes, 快捷键, 按键, 模式", Platform.Both),
+        Page("keys", ("按键与模式", "Keys & modes"), "shortcut, shortcuts, keyboard, keys, modes, ask, translate, edit selection, 快捷键, 按键, 模式", Platform.Both),
         Section("keys", ("听写快捷键", "Dictation shortcut"), "hotkey, push to talk, hold, 热键, 按住", Platform.Both),
         Row("keys", ("听写快捷键", "Dictation shortcut"), ("开始听写", "Start dictating"), "record, key, preset, reset, 录制, 按键", Platform.Both),
-        Row("keys", ("听写快捷键", "Dictation shortcut"), ("提问", "Ask"), "question, answer, assistant, 问题, 回答", Platform.Both),
+        Section("keys", ("模式", "Modes"), "modes, ask, translate, edit selection, live preview, 模式", Platform.Both),
+        Row("keys", ("模式", "Modes"), ("提问", "Ask"), "question, answer, assistant, common keys, 问题, 回答", Platform.Both),
+        Row("keys", ("模式", "Modes"), ("编辑选中文字", "Edit selection"), "command mode, edit selected text by voice, command, selection, rewrite, 编辑模式, 用语音编辑选中的文字, 编辑", Platform.Both),
+        Row("keys", ("编辑选中文字", "Edit selection"), ("切换键", "Switch key"), "modifier, key, command mode, 切换", Platform.Both),
+        Row("keys", ("模式", "Modes"), ("翻译", "Translate"), "translation mode, translation, translate, language, 翻译模式, 翻译", Platform.Both),
+        Row("keys", ("翻译", "Translate"), ("翻译成", "Translate into"), "target language, 目标语言", Platform.Both),
+        Row("keys", ("翻译", "Translate"), ("语言", "Language"), "translation language, 语言", Platform.Both),
+        Row("keys", ("翻译", "Translate"), ("切换键", "Switch key"), "modifier, key, translation mode, 切换", Platform.Both),
+        Row("keys", ("模式", "Modes"), ("实时预览", "Live preview"), "preview, live text, capsule, beta, 预览", Platform.Both),
         Section("keys", ("用法", "How it works"), "hold, tap, hands-free, toggle, esc, 免手持, 轻点", Platform.Both),
-        Section("keys", ("用语音编辑选中的文字", "Edit selected text by voice"), "command, selection, rewrite, 编辑", Platform.Both),
-        Row("keys", ("用语音编辑选中的文字", "Edit selected text by voice"), ("编辑模式", "Command mode"), "command, edit, 编辑", Platform.Both),
-        Row("keys", ("用语音编辑选中的文字", "Edit selected text by voice"), ("切换键", "Switch key"), "modifier, key, 切换", Platform.Both),
-        Section("keys", ("翻译", "Translation"), "translate, language, 翻译", Platform.Both),
-        Row("keys", ("翻译", "Translation"), ("翻译模式", "Translation mode"), "translate, 翻译", Platform.Both),
-        Row("keys", ("翻译", "Translation"), ("翻译成", "Translate into"), "target language, 目标语言", Platform.Both),
-        Row("keys", ("翻译", "Translation"), ("语言", "Language"), "translation language, 语言", Platform.Both),
-        Row("keys", ("翻译", "Translation"), ("切换键", "Switch key"), "modifier, key, 切换", Platform.Both),
-        Section("keys", ("实时预览", "Live preview"), "preview, live text, capsule, 预览", Platform.Both),
-        Row("keys", ("实时预览", "Live preview"), ("实时预览（测试版）", "Live preview (beta)"), "preview, live text, 预览", Platform.Both),
-        Section("keys", ("说完即发送", "Finish and send"), "send, enter, submit, 发送", Platform.Both),
+        Section("keys", ("说完即发送", "Finish and send"), "send, enter, return, submit, 发送, 回车", Platform.Both),
         Row("keys", ("说完即发送", "Finish and send"), ("发送键", "Send key"), "send, enter, submit, 发送", Platform.Both),
+        Row("keys", ("说完即发送", "Finish and send"), ("插入后自动回车", "Press Return after inserting"), "enter, press enter, send, 回车", Platform.MacOS),
+        Row("keys", ("说完即发送", "Finish and send"), ("插入后自动回车", "Press Enter after inserting"), "return, press return, send, 回车", Platform.Windows),
         Section("keys", ("更多快捷键", "More shortcuts"), "paste last, undo, scratchpad, cancel, hotkey, 粘贴, 撤销", Platform.Both),
-        Section("keys", ("链接", "Links"), "url, scheme, automation, 链接", Platform.Both),
-        Row("keys", ("链接", "Links"), ("允许链接开始听写", "Let links start dictation"), "url, automation, shortcuts app, 链接", Platform.Both),
         Page("recording", ("录音与文字", "Recording & text"), "recording, insert, paste, permissions, 录音, 插入", Platform.Both),
         Section("recording", ("权限", "Permissions"), "privacy, access, 隐私", Platform.Both),
         Row("recording", ("权限", "Permissions"), ("麦克风", "Microphone"), "mic, permission, 麦克风权限", Platform.Both),
@@ -118,8 +118,6 @@ public static class SettingsIndex
         Row("recording", ("插入文字", "Inserting text"), ("恢复剪贴板", "Restore clipboard"), "clipboard, paste, 剪贴板", Platform.Both),
         Row("recording", ("插入文字", "Inserting text"), ("没有地方输入时存进草稿本", "Save to Scratchpad when there's nowhere to type"), "scratchpad, notes, 草稿", Platform.Both),
         Row("recording", ("插入文字", "Inserting text"), ("贴合前后文", "Fit to surrounding text"), "spacing, capitals, punctuation, 空格, 大小写", Platform.Both),
-        Row("recording", ("插入文字", "Inserting text"), ("插入后自动回车", "Press Return after inserting"), "enter, press enter, send, 回车", Platform.MacOS),
-        Row("recording", ("插入文字", "Inserting text"), ("插入后自动回车", "Press Enter after inserting"), "return, press return, send, 回车", Platform.Windows),
         Row("recording", ("插入文字", "Inserting text"), ("说“换行”另起一行", "Say “new line” for a line break"), "newline, paragraph, 换行", Platform.Both),
         Section("recording", ("麦克风", "Microphone"), "mic, input, audio, 话筒", Platform.Both),
         Row("recording", ("麦克风", "Microphone"), ("输入设备", "Input device"), "mic, input, device, 设备", Platform.Both),
@@ -184,7 +182,10 @@ public static class SettingsIndex
         Row("general", ("设置文件", "Settings file"), ("同步文件夹", "Sync folder"), "sync, icloud, onedrive, dropbox, other computer, 同步, 云盘", Platform.Both),
         Section("general", ("更新", "Updates"), "update, version, upgrade, 版本, 升级", Platform.Both),
         Row("general", ("更新", "Updates"), ("自动检查更新", "Check automatically"), "auto update, updates, 更新", Platform.Both),
-        Row("general", ("更新", "Updates"), ("诊断信息", "Diagnostics"), "log, bug report, debug, 日志, 诊断", Platform.Both),
+        Section("general", ("链接", "Links"), "url, scheme, automation, opentypeless, 链接", Platform.Both),
+        Row("general", ("链接", "Links"), ("允许链接开始听写", "Let links start dictation"), "url, automation, shortcuts app, 链接", Platform.Both),
+        Section("general", ("关于与诊断", "About & diagnostics"), "about, version, log, diagnostics, 关于, 版本, 日志", Platform.Both),
+        Row("general", ("关于与诊断", "About & diagnostics"), ("诊断信息", "Diagnostics"), "log, bug report, debug, 日志, 诊断", Platform.Both),
     ];
 
     /// <summary>
@@ -220,8 +221,21 @@ public static class SettingsIndex
     public static Title? PageTitleOf(string page) =>
         Entries.FirstOrDefault(e => e.Kind == Kind.Page && e.Page == page)?.PageTitle;
 
+    /// <summary>
+    /// What a result shows as its title where its row's title alone would read the same as another result's (WO-104): the
+    /// permission rows, which "mic" found as a second plain "Microphone" beside the Microphone section. By the entry's
+    /// <see cref="Entry.Key"/>; the page keeps the row's own title. The macOS index has the same.
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, Title> ResultTitles = new Dictionary<string, Title>
+    {
+        ["recording/Permissions/Microphone"] = new Title("麦克风权限", "Microphone permission"),
+        ["recording/Permissions/Accessibility"] = new Title("辅助功能权限", "Accessibility permission"),
+        ["recording/Permissions/Keyboard & paste"] = new Title("键盘与粘贴权限", "Keyboard & paste permission"),
+    };
+
     internal static Result ResultFor(Entry entry, AppLanguage language) =>
-        new(entry, PageTitleOf(entry.Page)?.Text(language) ?? entry.Page, entry.SectionTitle?.Text(language), entry.RowTitle?.Text(language));
+        new(entry, PageTitleOf(entry.Page)?.Text(language) ?? entry.Page, entry.SectionTitle?.Text(language), entry.RowTitle?.Text(language),
+            ResultTitles.TryGetValue(entry.Key, out var shown) ? shown.Text(language) : null);
 
     /// <summary>0 a row's title starts with the query, 1 a word of it does, 2 a section's title matches, 3 an extra word does, 4 a page's title does; null no match.</summary>
     private static int? Rank(Entry entry, string needle, bool anywhere, AppLanguage language)

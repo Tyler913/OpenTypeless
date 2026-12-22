@@ -70,7 +70,8 @@ public partial class App : Application
         AppLog.ShowCopied = () => _controller.Hud.Show(new HudPhase.Copied(), 1.6);
         _tray = new TrayIcon();
         TextInserter.ClipboardOwner = _tray.Hwnd;
-        _popover = new PopoverWindow(_controller, page => ShowSettings(page, SettingsOpenSource.Popover), Quit);
+        _popover = new PopoverWindow(_controller, page => ShowSettings(page, SettingsOpenSource.Popover), Quit,
+                                     anchor => ShowSettingsAt(anchor, SettingsOpenSource.Popover));
         _trayMenu = new TrayMenu(_controller, page => ShowSettings(page, SettingsOpenSource.Menu), Quit);
         _tray.Clicked += rect => _popover.Toggle(rect);
         // The secondary click (and Shift+F10 or the Menu key) shows the command menu; an open panel closes first.
@@ -98,6 +99,7 @@ public partial class App : Application
         _hotkey.OnSendKey = _controller.SendKeyPressed;
         _hotkey.OnAskPress = _controller.AskPressed;
         _hotkey.OnAskRelease = _controller.AskReleased;
+        _hotkey.OnAskOtherKey = _controller.AskOtherKeyPressed;
         _hotkey.OnAction = action => _controller.Perform(action, _settings.Shortcut(action));
         _hotkey.Start();
 
@@ -231,6 +233,13 @@ public partial class App : Application
     {
         _settingsWindow ??= new SettingsWindow(_controller);
         _settingsWindow.Show(page, from: from);
+    }
+
+    /// <summary>The settings window landed on <paramref name="anchor"/> (WO-104: the tray panel's Fix and Ask's "Set a key").</summary>
+    private void ShowSettingsAt(SettingsAnchor anchor, SettingsOpenSource from)
+    {
+        _settingsWindow ??= new SettingsWindow(_controller);
+        _settingsWindow.Show(anchor, from);
     }
 
     private void Quit()

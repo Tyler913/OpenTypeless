@@ -362,13 +362,32 @@ struct ModeTile: View {
     /// The "›" and the gap before it.
     private static let chevronWidth: CGFloat = IconSize.small + Space.m
 
-    /// The narrowest a tile keeps each of `titles` whole on at most two lines (WO-63), for `TileGrid`'s columns: the
-    /// tile's insets, glyph, gaps, "›" and switch, and of the widest title its widest word or a little over half of it.
-    static func minWidth(titles: [String]) -> CGFloat {
-        let font = NSFont.systemFont(ofSize: TextStyle.headline.size, weight: .semibold)
-        func width(_ text: String) -> CGFloat { ceil((text as NSString).size(withAttributes: [.font: font]).width) }
-        let text = titles.map { max(width(RowFit.widestWord($0)), ceil(width($0) * 0.55)) }.max() ?? 0
-        return Space.l * 2 + IconSize.hero + Space.m * 2 + chevronWidth + switchWidth + text
+    /// The narrowest a tile keeps each of `titles` and `captions` whole on at most two lines, never broken inside a word
+    /// (WO-63; 3.16.0: German and French were cut at six across), for `TileGrid`'s columns: the tile's insets, glyph,
+    /// the four gaps (glyph, text, the spacer, "›", switch), "›" and switch, and the widest two-line width of a title in
+    /// `headline` or a caption in `caption` (`twoLineWidth`). A tile without a switch is measured as one with it, so the
+    /// six stay one width. Windows: `ModeTile.MinWidth`.
+    static func minWidth(titles: [String], captions: [String]) -> CGFloat {
+        let headline = NSFont.systemFont(ofSize: TextStyle.headline.size, weight: .semibold)
+        let small = NSFont.systemFont(ofSize: TextStyle.caption.size)
+        let title = titles.map { twoLineWidth($0, font: headline) }.max() ?? 0
+        let caption = captions.map { twoLineWidth($0, font: small) }.max() ?? 0
+        return Space.l * 2 + IconSize.hero + Space.m * 3 + chevronWidth + switchWidth + max(title, caption)
+    }
+
+    /// The narrowest width that holds `text` on at most two lines without breaking a word: of every cut at a space, the
+    /// wider of its two lines, the least of them (a text with no space: all of it), with a point or two for rounding.
+    static func twoLineWidth(_ text: String, font: NSFont) -> CGFloat {
+        func width(_ line: String) -> CGFloat { ceil((line as NSString).size(withAttributes: [.font: font]).width) }
+        let words = text.split(separator: " ").map(String.init)
+        guard words.count > 1 else { return width(text) + 2 }
+        var best = CGFloat.greatestFiniteMagnitude
+        for cut in 1..<words.count {
+            let first = words[..<cut].joined(separator: " ")
+            let second = words[cut...].joined(separator: " ")
+            best = min(best, max(width(first), width(second)))
+        }
+        return best + 2
     }
 }
 
@@ -405,7 +424,7 @@ enum HomeMode: CaseIterable {
     var switches: Bool { self != .dictate && self != .ask }
 
     /// Ask's caption while it has no key: the tile then lands on the row that sets one.
-    static var setAKey: String { L("设置按键 ›", "Set a key ›") }
+    static var setAKey: String { L("设置按键", "Set a key") }
 
     var page: SettingsPage {
         switch self {
@@ -495,6 +514,8 @@ struct Chord: View {
                 Text(result).textStyle(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
         }
+        // Never squeezed: a key cap's letters don't wrap ("F / n"), the language isn't cut.
+        .fixedSize()
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(keys.joined(separator: " + ") + (result.map { ", \($0)" } ?? ""))
     }

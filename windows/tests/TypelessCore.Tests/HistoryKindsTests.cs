@@ -83,4 +83,52 @@ public class HistoryKindsTests
         Assert.Equal(201, turns.Count);
         Assert.True(clock.ElapsedMilliseconds < 250, $"{clock.ElapsedMilliseconds} ms");
     }
+    private sealed record Item(string Id, HistoryKind Kind);
+
+    /// <summary>
+    /// WO-109: History's list is worked out once per change. 60 refreshes with nothing changed count no kinds and filter
+    /// nothing, over 10,000 records. A new chip filters again without counting; a change to the records counts again; a
+    /// search's new finds filter again. As macOS (aResizeDoesNoCounting).
+    /// </summary>
+    [Fact]
+    public void ARefreshWithNothingChangedDoesNoCounting()
+    {
+        var records = Enumerable.Range(0, 10_000)
+            .Select(i => new Item($"r{i}", i % 7 == 0 ? HistoryKind.Question : i % 11 == 0 ? HistoryKind.Translation : HistoryKind.Dictation))
+            .ToList();
+        var memo = new HistoryListMemo<Item>(r => r.Id, r => r.Kind);
+        var shown = memo.Update(records, 1, null, null);
+        Assert.Equal((1, 1), (memo.Countings, memo.Filterings));
+        Assert.Equal(10_000, shown.Records.Count);
+        for (var i = 0; i < 60; i++) shown = memo.Update(records, 1, null, null);
+        Assert.Equal((1, 1), (memo.Countings, memo.Filterings));
+        Assert.True(shown.Contains("r9999"));
+        Assert.Equal(42, shown.PositionOf("r42"));
+
+        // A chip: filtered again, not counted again; then 60 refreshes of it.
+        for (var i = 0; i < 60; i++) shown = memo.Update(records, 1, null, HistoryKind.Question);
+        Assert.Equal((1, 2), (memo.Countings, memo.Filterings));
+        Assert.Equal(HistoryKind.Question, shown.Kind);
+        Assert.Equal(shown.Counts[HistoryKind.Question], shown.Records.Count);
+        Assert.Equal("r7", shown.Record("r7")?.Id);
+        Assert.False(shown.Contains("r1"));
+
+        // A search's finds, under the chip.
+        var found = new HashSet<string> { "r7", "r1" };
+        shown = memo.Update(records, 1, found, HistoryKind.Question);
+        shown = memo.Update(records, 1, found, HistoryKind.Question);
+        Assert.Equal((1, 3), (memo.Countings, memo.Filterings));
+        Assert.Equal(["r7"], shown.Records.Select(r => r.Id));
+
+        // A new record: counted and filtered again.
+        records.Insert(0, new Item("new", HistoryKind.Question));
+        shown = memo.Update(records, 2, null, HistoryKind.Question);
+        Assert.Equal((2, 4), (memo.Countings, memo.Filterings));
+        Assert.Equal("new", shown.Records[0].Id);
+
+        // The chip's last record gone: All, as HistoryKinds.Effective.
+        shown = memo.Update(records.Where(r => r.Kind != HistoryKind.Question).ToList(), 3, null, HistoryKind.Question);
+        Assert.Null(shown.Kind);
+        Assert.False(shown.Counts.ContainsKey(HistoryKind.Question));
+    }
 }

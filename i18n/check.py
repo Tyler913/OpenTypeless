@@ -174,8 +174,15 @@ def arguments(src, i):
     return args
 
 
+# The settings index's result titles (WO-104) are written `Title("中文", "English")` in its two files and shown through the
+# same table as L(…), so they count as calls too.
+INDEX_FILES = ("SettingsIndex.swift", "SettingsIndex.cs")
+INDEX_TITLE = re.compile(r'(?<![\w.])Title\(\s*"([^"\\]*)"\s*,\s*"([^"\\]*)"\s*\)')
+
+
 def scan():
-    """Yields (path, line, zh, en) for every L(…) call; zh/en are None when an argument isn't a plain literal."""
+    """Yields (path, line, zh, en) for every L(…) call (and the settings index's `Title("…", "…")`); zh/en are None when
+    an argument isn't a plain literal."""
     for base, swift in (("macos/Sources", True), ("windows/src", False)):
         for folder, _, files in os.walk(os.path.join(ROOT, base)):
             for name in sorted(files):
@@ -183,6 +190,9 @@ def scan():
                 if not name.endswith(".swift" if swift else ".cs") or path == swift_table.TARGET:
                     continue
                 src = open(path, encoding="utf-8").read()
+                if name in INDEX_FILES and "TypelessCore" in path:
+                    for match in INDEX_TITLE.finditer(src):
+                        yield os.path.relpath(path, ROOT), src.count("\n", 0, match.start()) + 1, match[1], match[2]
                 for match in re.finditer(r"(?<![\w.])L\(", src):
                     line_start = src.rfind("\n", 0, match.start()) + 1
                     if "//" in src[line_start:match.start()] or re.match(r"L\((_ )?\w+ zh", src[match.start():]):

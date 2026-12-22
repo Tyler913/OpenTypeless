@@ -902,7 +902,8 @@ public sealed class OnboardingWindow : Window
 
     /// <summary>
     /// The last step (round 9 §4.11): no tile (step 1 has it), the title and where the app waits, then the three gestures
-    /// of the dictation key as cards, each drawn as the key itself.
+    /// of the dictation key as cards, each drawn as the key itself. Under them, one line that hands over to the other modes
+    /// (WO-108): Ask, Translate and Edit selection, each by its glyph and name, and a link to Keys &amp; modes' Modes.
     /// </summary>
     private FrameworkElement DoneStep()
     {
@@ -934,7 +935,73 @@ public sealed class OnboardingWindow : Window
             gestures.Children.Add(card);
         }
         panel.Children.Add(gestures);
+        panel.Children.Add(MoreModes());
         return panel;
+    }
+
+    /// <summary>
+    /// "More: Ask · Translate · Edit selection — set them up in Keys &amp; modes ›" on one line; where a language makes it
+    /// too long for the step, the link goes under the modes (as macOS' <c>ViewThatFits</c>).
+    /// </summary>
+    private FrameworkElement MoreModes()
+    {
+        var names = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S, VerticalAlignment = VerticalAlignment.Center };
+        names.Children.Add(Ui.Text(L("更多：", "More:"), TextRole.Caption, foreground: Ui.Secondary));
+        HomeMode[] modes = [HomeMode.Ask, HomeMode.Translate, HomeMode.EditSelection];
+        for (var i = 0; i < modes.Length; i++)
+        {
+            if (i > 0) names.Children.Add(Ui.Text("·", TextRole.Caption, foreground: Ui.Secondary));
+            var glyph = Ui.Icon(modes[i].Glyph(), IconSize.Small, PageHue.Brush(modes[i].Page()));
+            glyph.VerticalAlignment = VerticalAlignment.Center;
+            names.Children.Add(new StackPanel
+            {
+                Orientation = Orientation.Horizontal, Spacing = Space.XS,
+                Children = { glyph, Ui.Text(modes[i].Title(), TextRole.Caption) },
+            });
+        }
+        var link = new HyperlinkButton
+        {
+            Padding = new Thickness(0),
+            Content = Ui.Text(L("在「按键与模式」中设置 ›", "Set them up in Keys & modes ›"), TextRole.Caption),
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        foreach (var state in new[] { "", "PointerOver", "Pressed" })
+        {
+            link.Resources["HyperlinkButtonForeground" + state] = Brand.InkBrush;
+        }
+        link.Click += (_, _) =>
+        {
+            // The guide closes, as Start dictating closes it, and Settings opens on Keys & modes' Modes: after the window
+            // that closing opens (Home, or the page with a setup issue), so it's the one shown.
+            var queue = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
+            Close();
+            queue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low,
+                             () => _controller.RequestSettingsLanding("keys", HomeModes.SectionTitle));
+        };
+        var dash = Ui.Text("—", TextRole.Caption, foreground: Ui.Secondary);
+        dash.VerticalAlignment = VerticalAlignment.Center;
+        var line = new StackPanel
+        {
+            Orientation = Orientation.Horizontal, Spacing = Space.S, HorizontalAlignment = HorizontalAlignment.Center,
+            Children = { names, dash, link },
+        };
+        // One line where it fits; the link under the modes where it doesn't.
+        line.SizeChanged += (_, _) =>
+        {
+            if (line.Parent is not FrameworkElement holder || holder.ActualWidth <= 0) return;
+            names.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
+            link.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
+            dash.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
+            var oneLine = names.DesiredSize.Width + dash.DesiredSize.Width + link.DesiredSize.Width + 2 * Space.S;
+            var fits = oneLine <= holder.ActualWidth;
+            var orientation = fits ? Orientation.Horizontal : Orientation.Vertical;
+            if (line.Orientation == orientation) return;
+            line.Orientation = orientation;
+            line.Spacing = fits ? Space.S : Space.XS;
+            dash.Visibility = fits ? Visibility.Visible : Visibility.Collapsed;
+            names.HorizontalAlignment = link.HorizontalAlignment = HorizontalAlignment.Center;
+        };
+        return line;
     }
 
     /// <summary>One gesture of the dictation key, on a card about 160 × 120: the key as it's used, its name, a line under it.</summary>

@@ -311,6 +311,8 @@ public sealed class HistoryStore
 
     private readonly List<DictationRecord> _records = new();
     public IReadOnlyList<DictationRecord> Records => _records;
+    /// <summary>Bumped whenever <see cref="Records"/> changes at all, so History's list is worked out again only then (WO-109).</summary>
+    public int Revision { get; private set; }
 
     /// <summary>How many records there are of each kind, for History's filter chips (WO-99).</summary>
     public Dictionary<HistoryKind, int> KindCounts() => HistoryKinds.Counts(_records.Select(r => r.Kind));
@@ -358,6 +360,7 @@ public sealed class HistoryStore
         var record = new DictationRecord { Id = id, Date = now, ChunkLayout = TypelessCore.Chunker.Layout };
         Directory.CreateDirectory(record.Folder);
         _records.Insert(0, record);
+        Revision++;
         Save(record);
         Changed?.Invoke();
         return record.Copy();
@@ -370,10 +373,12 @@ public sealed class HistoryStore
     public Action ShowSnapshotSample(DictationRecord record)
     {
         _records.Insert(0, record);
+        Revision++;
         Changed?.Invoke();
         return () =>
         {
             _records.RemoveAll(r => r.Id == record.Id);
+            Revision++;
             Changed?.Invoke();
         };
     }
@@ -383,6 +388,7 @@ public sealed class HistoryStore
         var stored = record.Copy();
         var index = _records.FindIndex(r => r.Id == record.Id);
         if (index >= 0) _records[index] = stored; else _records.Insert(0, stored);
+        Revision++;
         Save(stored);
         Changed?.Invoke();
         if (record.Status is DictationStatus.Done or DictationStatus.PolishFailed) ApplyRetention();
@@ -396,6 +402,7 @@ public sealed class HistoryStore
     {
         RecordingPlayer.Shared.Stop(record.Id);
         _records.RemoveAll(r => r.Id == record.Id);
+        Revision++;
         // A save still waiting would write the record back into a folder of its own.
         AppDataWrites.Queue.Cancel(record.Folder);
         try { Directory.Delete(record.Folder, recursive: true); } catch { /* already gone */ }
@@ -433,6 +440,7 @@ public sealed class HistoryStore
     {
         RecordingPlayer.Shared.Stop(record.Id);
         _records.RemoveAll(r => r.Id == record.Id);
+        Revision++;
         // A save still waiting would write the record back into a folder of its own.
         AppDataWrites.Queue.Cancel(record.Folder);
         _audioSizes.Remove(record.Id);
@@ -466,6 +474,7 @@ public sealed class HistoryStore
         {
             var index = _records.FindIndex(r => r.Date < record.Date);
             _records.Insert(index < 0 ? _records.Count : index, record);
+            Revision++;
         }
         // What a save cancelled by the delete would have written.
         Save(record);
@@ -554,6 +563,7 @@ public sealed class HistoryStore
             var records = Adopt(Read(first, sessions));
             records.Sort((a, b) => b.Date.CompareTo(a.Date));
             _records.AddRange(records);
+            Revision++;
             others = rest;
         }
         var firstPage = Milliseconds(started);
@@ -587,12 +597,14 @@ public sealed class HistoryStore
                 // Both newest first: the older ones almost all come after, so this is a merge, not a sort.
                 var inOrder = _records.Count == 0 || more.Count == 0 || more[0].Date <= _records[^1].Date;
                 _records.AddRange(more);
+                Revision++;
                 if (!inOrder)
                 {
                     // Stable, as macOS's sort: records with the same time keep their order.
                     var sorted = _records.OrderByDescending(r => r.Date).ToList();
                     _records.Clear();
                     _records.AddRange(sorted);
+                    Revision++;
                 }
             }
         }
@@ -704,7 +716,11 @@ public sealed class HistoryStore
         }
         _records.Clear();
         _records.AddRange(kept);
-        if (changed) Changed?.Invoke();
+        if (changed)
+        {
+            Revision++;
+            Changed?.Invoke();
+        }
     }
 
     private long AudioBytes(DictationRecord record)

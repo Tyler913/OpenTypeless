@@ -155,7 +155,7 @@ struct OnboardingView: View {
                     case .welcome: WelcomeStep()
                     case .provider: ProviderStep(settings: settings, provider: $provider, onDevice: $onDevice, key: $key, save: saveKey)
                     case .tryIt: TryStep(settings: settings, controller: controller, addKey: { go(.provider) }, next: { go(.done) })
-                    case .done: DoneStep(settings: settings)
+                    case .done: DoneStep(settings: settings, openModes: openModes)
                     }
                 }
                 .frame(maxWidth: .infinity)
@@ -201,6 +201,14 @@ struct OnboardingView: View {
         .padding(.horizontal, 28)
         .padding(.bottom, Space.xl)
         .frame(height: 76)
+    }
+
+    /// The last step's "Set them up in Keys & modes ›" (WO-108): the guide closes, as Start dictating closes it, and
+    /// Settings opens on Keys & modes' Modes (the `.openSettings` notification, as the capsule's links open a page).
+    private func openModes() {
+        finish()
+        NotificationCenter.default.post(name: .openSettings, object: nil,
+                                        userInfo: ["page": SettingsPage.keys.rawValue, "section": HomeMode.sectionTitle])
     }
 
     /// The provider step's Continue: the key for the chosen provider, or recognition on this Mac.
@@ -781,9 +789,14 @@ private struct TryStep: View {
 // MARK: - Done
 
 /// The last step (round 9 §4.11): no tile (step 1 has it), the title and where the app waits, then the three gestures
-/// of the dictation key as cards, each drawn as the key itself.
+/// of the dictation key as cards, each drawn as the key itself. Under them, one line that hands over to the other modes
+/// (WO-108): Ask, Translate and Edit selection, each by its glyph and name, and a link to Keys & modes' Modes.
 private struct DoneStep: View {
     @ObservedObject var settings: AppSettings
+    let openModes: () -> Void
+
+    /// The modes the line names, in that order.
+    private static let modes: [HomeMode] = [.ask, .translate, .editSelection]
 
     var body: some View {
         VStack(spacing: Space.xxl) {
@@ -812,8 +825,52 @@ private struct DoneStep: View {
             // The three cards as tall as the tallest (WO-54: Hold to talk wraps to three lines, the others two): each
             // fills the row's height, and the row is as tall as its tallest card.
             .fixedSize(horizontal: false, vertical: true)
+            moreModes
         }
         .padding(.horizontal, 44)
+    }
+
+    /// "More: Ask · Translate · Edit selection — set them up in Keys & modes ›" on one line; where a language makes it
+    /// too long, the link goes under the modes.
+    private var moreModes: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: Space.s) {
+                modeNames
+                Text("—").textStyle(.caption).foregroundStyle(.secondary).accessibilityHidden(true)
+                link
+            }
+            VStack(spacing: Space.xs) {
+                modeNames
+                link
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private var modeNames: some View {
+        HStack(spacing: Space.s) {
+            Text(L("更多：", "More:")).textStyle(.caption).foregroundStyle(.secondary)
+            ForEach(Array(Self.modes.enumerated()), id: \.element) { index, mode in
+                if index > 0 { Text("·").textStyle(.caption).foregroundStyle(.secondary).accessibilityHidden(true) }
+                HStack(spacing: Space.xs) {
+                    Image(systemName: ModeRowMetrics.symbol(mode))
+                        .font(.icon(IconSize.small))
+                        .foregroundStyle(PageHue.color(mode.page))
+                        .accessibilityHidden(true)
+                    Text(mode.title).textStyle(.caption).lineLimit(1)
+                }
+                .fixedSize()
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var link: some View {
+        Button(L("在「按键与模式」中设置 ›", "Set them up in Keys & modes ›"), action: openModes)
+            .buttonStyle(.link)
+            .font(TextStyle.caption.font())
+            .lineLimit(1)
+            .fixedSize()
     }
 }
 

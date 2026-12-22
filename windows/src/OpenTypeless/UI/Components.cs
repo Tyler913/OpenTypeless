@@ -224,7 +224,8 @@ public sealed class ModeTile : UserControl
         var name = Ui.Text(title, TextRole.Headline);
         // Two lines (WO-63): even "Learn my style" was cut at 1180, and German and French titles at every size.
         name.MaxLines = 2;
-        name.TextWrapping = TextWrapping.Wrap;
+        // Between words only (3.16.0: "Übersetze / n"); MinWidth keeps every title whole on two lines.
+        name.TextWrapping = TextWrapping.WrapWholeWords;
         name.TextTrimming = TextTrimming.CharacterEllipsis;
         _caption.MaxLines = 2;
         _caption.TextWrapping = TextWrapping.WrapWholeWords;
@@ -282,16 +283,38 @@ public sealed class ModeTile : UserControl
     private const double ChevronWidth = IconSize.Small + Space.M;
 
     /// <summary>
-    /// The narrowest a tile keeps each of <paramref name="titles"/> whole on at most two lines (WO-63), for Home's
-    /// columns: the card's insets and border, the glyph, the gaps, the "›" and the switch, and of the widest title its
-    /// widest word or a little over half of it. macOS: <c>ModeTile.minWidth(titles:)</c>.
+    /// The narrowest a tile keeps each of <paramref name="titles"/> and <paramref name="captions"/> whole on at most two
+    /// lines, never broken inside a word (WO-63; 3.16.0: German and French were cut at six across), for Home's columns:
+    /// the card's insets and border, the glyph, the gaps, the "›" and the switch, and the widest two-line width of a title
+    /// in <see cref="TextRole.Headline"/> or a caption in <see cref="TextRole.Caption"/> (<see cref="TwoLineWidth"/>). A
+    /// tile without a switch is measured as one with it, so the six stay one width. macOS: <c>ModeTile.minWidth(titles:captions:)</c>.
     /// </summary>
-    public static double MinWidth(IEnumerable<string> titles)
+    public static double MinWidth(IEnumerable<string> titles, IEnumerable<string> captions)
     {
-        var like = Ui.Text("", TextRole.Headline);
-        var text = titles.Select(title => Math.Max(TextFit.Width(like, TypelessCore.RowFit.WidestWord(title)), Math.Ceiling(TextFit.Width(like, title) * 0.55)))
-            .DefaultIfEmpty(0).Max();
-        return Space.L * 2 + 2 + IconSize.Large + Space.M * 2 + ChevronWidth + SwitchWidth + Math.Ceiling(text);
+        var headline = Ui.Text("", TextRole.Headline);
+        var small = Ui.Text("", TextRole.Caption);
+        var title = titles.Select(text => TwoLineWidth(headline, text)).DefaultIfEmpty(0).Max();
+        var caption = captions.Select(text => TwoLineWidth(small, text)).DefaultIfEmpty(0).Max();
+        return Space.L * 2 + 2 + IconSize.Large + Space.M * 2 + ChevronWidth + SwitchWidth + Math.Max(title, caption);
+    }
+
+    /// <summary>
+    /// The narrowest width that holds <paramref name="text"/> on at most two lines without breaking a word: of every cut
+    /// at a space, the wider of its two lines, the least of them (a text with no space: all of it), with a pixel or two
+    /// for rounding. macOS: <c>ModeTile.twoLineWidth</c>.
+    /// </summary>
+    internal static double TwoLineWidth(TextBlock like, string text)
+    {
+        var words = text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (words.Length < 2) return Math.Ceiling(TextFit.Width(like, text)) + 2;
+        var best = double.MaxValue;
+        for (var cut = 1; cut < words.Length; cut++)
+        {
+            var first = Math.Ceiling(TextFit.Width(like, string.Join(' ', words[..cut])));
+            var second = Math.Ceiling(TextFit.Width(like, string.Join(' ', words[cut..])));
+            best = Math.Min(best, Math.Max(first, second));
+        }
+        return best + 2;
     }
 
     /// <summary>
@@ -344,7 +367,7 @@ public static class HomeModes
     public static string SectionTitle => L("模式", "Modes");
 
     /// <summary>Ask's caption while it has no key: the tile then lands on the row that sets one.</summary>
-    public static string SetAKey => L("设置按键 ›", "Set a key ›");
+    public static string SetAKey => L("设置按键", "Set a key");
 
     public static string Title(this HomeMode mode) => mode switch
     {
@@ -384,17 +407,15 @@ public static class HomeModes
         _ => Glyphs.Wand,
     };
 
-    /// <summary>The settings row a mode's tile lands on (the settings index's titles). Ask's is beside Start dictating (WO-98).</summary>
+    /// <summary>
+    /// The settings row a mode's tile lands on (the settings index's titles): each mode's own row in Keys &amp; modes'
+    /// Modes (WO-105), under the name the tile shows; Dictate's is Start dictating.
+    /// </summary>
     public static SettingsAnchor Anchor(this HomeMode mode) => mode switch
     {
         HomeMode.Dictate => new SettingsAnchor(SettingsPage.Keys, L("听写快捷键", "Dictation shortcut"), L("开始听写", "Start dictating")),
-        HomeMode.Ask => new SettingsAnchor(SettingsPage.Keys, L("听写快捷键", "Dictation shortcut"), L("提问", "Ask")),
-        HomeMode.Translate => new SettingsAnchor(SettingsPage.Keys, L("翻译", "Translation"), L("翻译模式", "Translation mode")),
-        HomeMode.EditSelection => new SettingsAnchor(SettingsPage.Keys, L("用语音编辑选中的文字", "Edit selected text by voice"),
-                                                     L("编辑模式", "Command mode")),
-        HomeMode.LivePreview => new SettingsAnchor(SettingsPage.Keys, L("实时预览", "Live preview"),
-                                                   L("实时预览（测试版）", "Live preview (beta)")),
-        _ => new SettingsAnchor(SettingsPage.Style, L("写作风格", "Writing style"), L("学习我的写作风格", "Learn my writing style")),
+        HomeMode.LearnStyle => new SettingsAnchor(SettingsPage.Style, L("写作风格", "Writing style"), L("学习我的写作风格", "Learn my writing style")),
+        _ => new SettingsAnchor(SettingsPage.Keys, SectionTitle, mode.Title()),
     };
 }
 

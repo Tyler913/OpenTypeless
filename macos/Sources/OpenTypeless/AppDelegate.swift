@@ -43,6 +43,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         hotkey.onSendKey = { [weak self] in self?.controller.sendKeyPressed() }
         hotkey.onAskPress = { [weak self] time in self?.controller.askPressed(at: time) }
         hotkey.onAskRelease = { [weak self] time in self?.controller.askReleased(at: time) }
+        hotkey.onAskOtherKey = { [weak self] time in self?.controller.askOtherKeyPressed(at: time) }
         hotkey.onAction = { [weak self] action in
             guard let self else { return }
             self.controller.perform(action, shortcut: self.settings.shortcut(for: action))
@@ -284,7 +285,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         popover = StatusPopover(rootView: MenuPopoverView(
             controller: controller,
             openSettings: { [weak self] page in self?.openSettingsFromPopover(page) },
-            close: { [weak self] in self?.popover.close() }
+            close: { [weak self] in self?.popover.close() },
+            openSettingsAt: { [weak self] anchor in
+                guard let self else { return }
+                self.settingsWindow.showFromPopover(anchor.page, landingOn: anchor, closing: self.popover)
+            }
         ))
     }
 

@@ -59,6 +59,11 @@ public sealed class HotkeyMonitor
     /// <summary>The Ask shortcut went down, and was let go of (see <see cref="ShortcutAction.Ask"/>), by the key event's own time.</summary>
     public Action<double>? OnAskPress;
     public Action<double>? OnAskRelease;
+    /// <summary>
+    /// Another key went down while Ask's key, a modifier on its own (Right Ctrl…, WO-105), was held: a key combination
+    /// with it (Right Ctrl + C), by the key event's own time (see <see cref="DictationSession.AskOtherKey"/>).
+    /// </summary>
+    public Action<double>? OnAskOtherKey;
     /// <summary>The send key went down while recording (see <see cref="RecordingSendKey"/>).</summary>
     public Action? OnSendKey;
 
@@ -428,6 +433,36 @@ public sealed class HotkeyMonitor
         if (_isSuspended) return down && KeepsFromApp(vk, repeat);
 
         var time = HotkeyPress.TickTime(info.time, Environment.TickCount64);
+        // Ask's key, a modifier on its own (WO-105), held like a modifier-only hotkey: its press starts a question, its
+        // release (read above) ends it, and it's let through, as such a hotkey is. With the hotkey held it's a mode chord,
+        // if it's one, as before. Not AltGr's made-up Left Ctrl.
+        if (Shortcuts.AskModifierKey is { } askKey && vk == askKey && vk != hotkey.KeyCode
+            && !(_isDown && ModeChordKeys.Contains(vk)) && info.scanCode != AltGrControlScanCode)
+        {
+            var askHotkey = new Hotkey(askKey, HotkeyModifiers.None, true);
+            if (down && _askHeldKey != vk)
+            {
+                _askHeldKey = vk;
+                HotkeyLog.Debug($"ask key down{(injected ? " (injected)" : "")}");
+                Services.AppLog.Info("hotkey", "ask press");
+                // Alt and Win act on their own release (menu bar / Start menu): masked as the hotkey's are (see above).
+                if (askHotkey.NeedsMenuMask) Win32.PostThreadMessage(_threadId, WM_SEND_MENU_MASK, 0, 0);
+                Fire(OnAskPress, time, "shortcut.ask.press");
+            }
+            else if (up && askHotkey.NeedsMenuMask)
+            {
+                SendMenuMask();
+            }
+            return false;
+        }
+        // Ask's key, a modifier on its own, held: another key from the keyboard makes a combination with it, not a question.
+        if (down && !repeat && !injected && _askHeldKey >= 0 && vk != _askHeldKey && IsModifier(_askHeldKey) && !IsModifier(vk)
+            && info.scanCode != AltGrControlScanCode)
+        {
+            HotkeyLog.Debug($"combo key (vk {vk}) with Ask's key");
+            Services.AppLog.Info("hotkey", "other key with Ask's key held");
+            Fire(OnAskOtherKey, time, "shortcut.ask.other");
+        }
         if (hotkey.IsModifierOnly)
         {
             if (vk == hotkey.KeyCode)

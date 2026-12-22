@@ -2647,13 +2647,14 @@ final class SessionController: ObservableObject {
             }
             text = result.text
         }
-        // The text it had, kept as its earlier version (WO-136), as every redo keeps it.
-        let earlier = record.outputText
+        // The text it had, kept as its newest earlier version (WO-142), as every redo keeps it, with what made it.
+        let earlier = record.currentVersion(label: record.currentLabel(strength: dictation.effectiveStrength))
         // The vocabulary's pairs, as a dictation puts them in (see polishAndDeliver).
         let written = text
         text = VocabularyEntry.replace(text, pairs: settings.vocabularyReplacements).text
         record.polishedText = choice == .cleanUp(.off) ? nil : layout.around(text)
         record.translation = choice.translationTarget
+        record.versionLabel = Self.redoLabel(choice, mode: redoMode, dictation: dictation)
         if let redoMode {
             // Redone as a mode (WO-136), it's that mode's now: its chip shows, and a retry runs it again.
             record.mode = CustomModes.recordMode
@@ -2670,10 +2671,41 @@ final class SessionController: ObservableObject {
         let expanded = SnippetExpander.expand(text, with: settings.snippets, variables: snippetVariables()).text
         let shown = record.polishedText == nil ? written : text
         record.insertedText = expanded.unicodeScalars.elementsEqual(shown.unicodeScalars) ? nil : layout.around(expanded)
-        if !earlier.unicodeScalars.elementsEqual(record.outputText.unicodeScalars) { record.redoneFrom = earlier }
+        if !earlier.text.unicodeScalars.elementsEqual(record.outputText.unicodeScalars) { record.keep(earlier) }
         history.update(record)
         TextInserter.copyToClipboard(expanded)
         note("redo \(saved.id) → copied")
+        showRedoNotice(.copied)
+    }
+
+    /// The label of the text a redo by `choice` makes (WO-142): the mode's name, the translation, "As said" or the
+    /// clean-up's strength.
+    private static func redoLabel(_ choice: RedoChoice, mode: CustomMode?, dictation: DictationSettings) -> String {
+        switch choice {
+        case let .cleanUp(strength):
+            return RedoVersions.label(modeName: nil, translation: nil, asSaid: strength == .off, strength: strength)
+        case let .translate(target):
+            return RedoVersions.label(modeName: nil, translation: target, asSaid: false, strength: dictation.effectiveStrength)
+        case .mode:
+            return RedoVersions.label(modeName: mode?.name, translation: nil, asSaid: false, strength: dictation.effectiveStrength)
+        }
+    }
+
+    /// "Use this version" (WO-142): the entry's earlier version at `index` becomes its text again, as it was made, and the
+    /// text it had goes in as the newest version. It's copied, as a redo's result is, and never pasted. Nothing is sent.
+    func useVersion(_ index: Int, of saved: DictationRecord) {
+        // A redo still out would write over it when its answer comes.
+        guard !redoing else { return }
+        guard var record = history.records.first(where: { $0.id == saved.id }) else { return }
+        let dictation = settings.dictationSettings(profileID: record.profileID, recommendation: record.recommendation)
+        let current = record.currentVersion(label: record.currentLabel(strength: dictation.effectiveStrength))
+        guard let used = RedoVersions.use(index, of: record.versions, current: current) else { return }
+        record.restore(used.chosen)
+        record.earlierVersions = used.versions
+        record.redoneFrom = nil
+        history.update(record)
+        TextInserter.copyToClipboard(record.outputText)
+        note("version \(index + 1) of \(record.id) put back → copied")
         showRedoNotice(.copied)
     }
 

@@ -36,6 +36,26 @@ public static class RedoVersions
 {
     /// <summary>At most this many earlier versions per entry.</summary>
     public const int Limit = 3;
+    /// <summary>History shows a version's text in at most this many lines, then "Show all" (<see cref="Folds"/>).</summary>
+    public const int FoldedLines = 6;
+    /// <summary>About how many characters a line of a version's text holds in History's detail column, for <see cref="Folds"/>.</summary>
+    public const int CharactersPerLine = 70;
+
+    /// <summary>
+    /// Whether History folds a version's <paramref name="text"/> at <see cref="FoldedLines"/> behind "Show all": its lines,
+    /// each counted as the lines it wraps to at <see cref="CharactersPerLine"/>, are more than <see cref="FoldedLines"/>.
+    /// An estimate on the long side; a text it leaves whole is never cut.
+    /// </summary>
+    public static bool Folds(string text)
+    {
+        var lines = 0;
+        foreach (var paragraph in text.Split('\n'))
+        {
+            lines += Math.Max(1, (TextMetrics.CharacterCount(paragraph) + CharactersPerLine - 1) / CharactersPerLine);
+            if (lines > FoldedLines) return true;
+        }
+        return false;
+    }
 
     /// <summary>
     /// <paramref name="versions"/> with <paramref name="earlier"/> put first: a version with the same text (ordinal) goes,

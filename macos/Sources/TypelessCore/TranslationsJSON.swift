@@ -10039,6 +10039,33 @@ extension Translations {
     "ru": "Эта расшифровка слишком длинная для режима (не больше примерно 60 000 символов)",
     "fr": "Cette transcription est trop longue pour un mode (environ 60 000 caractères au maximum)",
     "de": "Dieses Transkript ist zu lang für einen Modus (höchstens etwa 60.000 Zeichen)"
+  },
+  "Earlier versions · {0}": {
+    "ja": "以前のバージョン · {0}",
+    "ko": "이전 버전 · {0}",
+    "es": "Versiones anteriores · {0}",
+    "pt": "Versões anteriores · {0}",
+    "ru": "Прежние версии · {0}",
+    "fr": "Versions précédentes · {0}",
+    "de": "Frühere Versionen · {0}"
+  },
+  "Use this version": {
+    "ja": "このバージョンを使う",
+    "ko": "이 버전 사용",
+    "es": "Usar esta versión",
+    "pt": "Usar esta versão",
+    "ru": "Использовать эту версию",
+    "fr": "Utiliser cette version",
+    "de": "Diese Version verwenden"
+  },
+  "Show all": {
+    "ja": "すべて表示",
+    "ko": "모두 보기",
+    "es": "Mostrar todo",
+    "pt": "Mostrar tudo",
+    "ru": "Показать всё",
+    "fr": "Tout afficher",
+    "de": "Alles anzeigen"
   }
 }
 

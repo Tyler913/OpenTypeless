@@ -63,6 +63,15 @@ import Testing
         }
     }
 
+    @Test func foldedAtSixLines() throws {
+        let cases = try Self.file()
+        #expect(cases["foldedLines"] as! Int == RedoVersions.foldedLines)
+        #expect(cases["charactersPerLine"] as! Int == RedoVersions.charactersPerLine)
+        for item in cases["folds"] as! [[String: Any]] {
+            #expect(RedoVersions.folds(item["text"] as! String) == item["folds"] as! Bool, "\(item["name"] as! String)")
+        }
+    }
+
     @Test func labels() {
         let german = TranslationTarget(.german)
         inLanguage(.en) {

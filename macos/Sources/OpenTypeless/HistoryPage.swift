@@ -1067,7 +1067,10 @@ private struct HistoryDetail: View {
     var docked = false
     @State private var showSpoken = false
     @State private var showRaw = false
-    @State private var showRedone = false
+    /// The earlier versions a Redo kept (WO-142): open from the start in the snapshots, so they show them.
+    @State private var showVersions = UISnapshots.active
+    /// The versions whose whole text shows, past `RedoVersions.foldedLines`, by their place in the list.
+    @State private var unfoldedVersions: Set<Int> = []
     /// Open from the start in the snapshots, so they show what clean-up changed.
     @State private var showChanges = UISnapshots.active
     @State private var cleanupView = CleanupView.changes
@@ -1222,9 +1225,11 @@ private struct HistoryDetail: View {
                             if record.insertedText != nil {
                                 disclosure(L("快捷短语替换前", "Before snippets"), text: record.finalText, isExpanded: $showSpoken)
                             }
-                            // The version a Redo replaced (WO-136).
-                            if let earlier = record.redoneFrom, !earlier.isEmpty {
-                                disclosure(L("重新整理前", "Before the redo"), text: earlier, isExpanded: $showRedone)
+                            // The texts Redo replaced (WO-142, WO-136's "Before the redo" among them), newest first.
+                            let versions = record.versions
+                            if !versions.isEmpty {
+                                disclosure(L("较早的版本 · \(versions.count)", "Earlier versions · \(versions.count)"),
+                                           isExpanded: $showVersions) { earlierVersions(versions) }
                             }
                             if CleanupComparisons.applies(to: record) {
                                 disclosure(RedoMenu.changesTitle(record), isExpanded: $showChanges) { cleanupChanges(proxy) }
@@ -1492,6 +1497,54 @@ private struct HistoryDetail: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// The earlier versions (WO-142), each in a light box: what made it and when, its text (folded at
+    /// `RedoVersions.foldedLines` behind "Show all"), and Copy and Use this version under it. Use this version swaps it
+    /// with the text the entry has, and copies it; nothing is pasted or sent.
+    private func earlierVersions(_ versions: [EarlierVersion]) -> some View {
+        VStack(alignment: .leading, spacing: Space.s) {
+            ForEach(Array(versions.enumerated()), id: \.offset) { index, version in
+                earlierVersion(version, index: index)
+            }
+        }
+    }
+
+    private func earlierVersion(_ version: EarlierVersion, index: Int) -> some View {
+        let folded = RedoVersions.folds(version.text) && !unfoldedVersions.contains(index)
+        return VStack(alignment: .leading, spacing: Space.xs) {
+            // The label and the time it was replaced, as one line that wraps whole if it must.
+            Text(version.at.map { version.label + " · " + $0.shortStamp } ?? version.label)
+                .textStyle(.headline)
+                .foregroundStyle(Sheet.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+            Text(version.text)
+                .textStyle(.body)
+                .foregroundStyle(Sheet.primary)
+                .textSelection(.enabled)
+                .lineLimit(folded ? RedoVersions.foldedLines : nil)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            HStack(spacing: Space.m) {
+                Button(L("复制", "Copy")) { TextInserter.copyToClipboard(version.text) }
+                    .buttonStyle(SheetLinkButtonStyle())
+                    .disabled(version.text.isEmpty)
+                Button(L("使用这个版本", "Use this version")) {
+                    unfoldedVersions = []
+                    controller.useVersion(index, of: record)
+                }
+                .buttonStyle(SheetLinkButtonStyle())
+                if folded {
+                    Button(L("显示全部", "Show all")) { unfoldedVersions.insert(index) }
+                        .buttonStyle(SheetLinkButtonStyle())
+                }
+            }
+            .padding(.top, Space.xs)
+        }
+        .padding(Space.m)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).fill(Sheet.controlFill))
     }
 
     /// A form of the text in a light box: selectable, and secondary to the text that went in.

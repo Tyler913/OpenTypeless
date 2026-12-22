@@ -40,6 +40,22 @@ public struct EarlierVersion: Codable, Equatable, Sendable {
 public enum RedoVersions {
     /// At most this many earlier versions per entry.
     public static let limit = 3
+    /// History shows a version's text in at most this many lines, then "Show all" (`folds`).
+    public static let foldedLines = 6
+    /// About how many characters a line of a version's text holds in History's detail column, for `folds`.
+    public static let charactersPerLine = 70
+
+    /// Whether History folds a version's `text` at `foldedLines` behind "Show all": its lines, each counted as the lines it
+    /// wraps to at `charactersPerLine`, are more than `foldedLines`. An estimate on the long side; a text it leaves whole
+    /// is never cut.
+    public static func folds(_ text: String) -> Bool {
+        var lines = 0
+        for paragraph in text.split(separator: "\n", omittingEmptySubsequences: false) {
+            lines += max(1, (paragraph.count + charactersPerLine - 1) / charactersPerLine)
+            if lines > foldedLines { return true }
+        }
+        return false
+    }
 
     /// `versions` with `earlier` put first: a version with the same text (scalar by scalar) goes, so it's kept once, as
     /// the newest; so does one whose text is `current`'s, the text the entry has now. A blank `earlier` isn't kept. At

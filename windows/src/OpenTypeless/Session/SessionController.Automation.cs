@@ -257,13 +257,14 @@ public sealed partial class SessionController
             }
             text = result.Text;
         }
-        // The text it had, kept as its earlier version (WO-136), as every redo keeps it.
-        var earlier = record.OutputText;
+        // The text it had, kept as its newest earlier version (WO-142), as every redo keeps it, with what made it.
+        var earlier = record.CurrentVersion(record.CurrentLabel(dictation.EffectiveStrength));
         // The vocabulary's pairs, as a dictation puts them in (see PolishAndDeliver).
         var written = text;
         text = VocabularyEntry.Replace(text, _settings.VocabularyReplacements).Text;
         record.PolishedText = choice is RedoChoice.CleanUp { Strength: PolishStrength.Off } ? null : layout.Around(text);
         record.Translation = choice.TranslatesInto;
+        record.VersionLabel = RedoLabel(choice, redoMode, dictation);
         if (redoMode != null)
         {
             // Redone as a mode (WO-136), it's that mode's now: its chip shows, and a retry runs it again.
@@ -282,10 +283,44 @@ public sealed partial class SessionController
         // Copied, so a {cursor} has nowhere to go; the clipboard is read before the copy replaces it.
         var expanded = SnippetExpander.Expand(text, _settings.Snippets, SnippetVariablesNow()).Text;
         record.InsertedText = expanded == (record.PolishedText == null ? written : text) ? null : layout.Around(expanded);
-        if (!string.Equals(earlier, record.OutputText, StringComparison.Ordinal)) record.RedoneFrom = earlier;
+        if (!string.Equals(earlier.Text, record.OutputText, StringComparison.Ordinal)) record.Keep(earlier);
         _history.Update(record);
         TextInserter.CopyToClipboard(expanded);
         Note($"redo {saved.Id} → copied");
+        ShowRedoNotice(new HudPhase.Copied());
+    }
+
+    /// <summary>
+    /// The label of the text a redo by <paramref name="choice"/> makes (WO-142): the mode's name, the translation, "As
+    /// said" or the clean-up's strength.
+    /// </summary>
+    private static string RedoLabel(RedoChoice choice, CustomMode? mode, DictationSettings dictation) => choice switch
+    {
+        RedoChoice.CleanUp cleanUp => RedoVersions.Label(null, null, cleanUp.Strength == PolishStrength.Off, cleanUp.Strength),
+        RedoChoice.Translate translate => RedoVersions.Label(null, translate.Target, false, dictation.EffectiveStrength),
+        _ => RedoVersions.Label(mode?.Name, null, false, dictation.EffectiveStrength),
+    };
+
+    /// <summary>
+    /// "Use this version" (WO-142): the entry's earlier version at <paramref name="index"/> becomes its text again, as it
+    /// was made, and the text it had goes in as the newest version. It's copied, as a redo's result is, and never pasted.
+    /// Nothing is sent.
+    /// </summary>
+    public void UseVersion(int index, DictationRecord saved)
+    {
+        // A redo still out would write over it when its answer comes.
+        if (Redoing) return;
+        if (_history.Records.FirstOrDefault(r => r.Id == saved.Id) is not { } found) return;
+        var record = found.Copy();
+        var dictation = _settings.DictationSettingsForProfile(record.ProfileId, record.Recommendation);
+        var current = record.CurrentVersion(record.CurrentLabel(dictation.EffectiveStrength));
+        if (RedoVersions.Use(index, record.Versions, current) is not { } used) return;
+        record.Restore(used.Chosen);
+        record.EarlierVersions = used.Versions;
+        record.RedoneFrom = null;
+        _history.Update(record);
+        TextInserter.CopyToClipboard(record.OutputText);
+        Note($"version {index + 1} of {record.Id} put back → copied");
         ShowRedoNotice(new HudPhase.Copied());
     }
 

@@ -65,6 +65,18 @@ public class RedoVersionTests : EnglishUi
     }
 
     [Fact]
+    public void FoldedAtSixLines()
+    {
+        var cases = File("redo-version-cases.json");
+        Assert.Equal(RedoVersions.FoldedLines, (int)cases["foldedLines"]!);
+        Assert.Equal(RedoVersions.CharactersPerLine, (int)cases["charactersPerLine"]!);
+        foreach (var item in cases["folds"]!.AsArray())
+        {
+            Assert.True((bool)item!["folds"]! == RedoVersions.Folds((string)item["text"]!), (string)item["name"]!);
+        }
+    }
+
+    [Fact]
     public void Labels()
     {
         var german = new TranslationTarget(TranslationLanguage.German);

@@ -403,6 +403,9 @@ Version: **3.18.0** (new feature: your own modes; UI fixes).
 Merged with `MultilineTextBoxTests`' AppsPage exception removed (WO-135 fixes it) and the ink gate on for Windows too.
 A's WO-126 self-test proved the side check on the first run (its line showed in macOS `clipped.txt`, scoped to
 onboarding-4) and is reverted; the `onboarding-fr-4.png` allowance, stale on both apps after WO-134, is deleted. The
-first run was green on every job; the perf build took 98 s (it was 253 s).
+first run was green on every job; the perf build took 98 s (it was 253 s). The run after the clean-up (29d889c2) was
+green except macOS arm64, which got no runner twice (0 steps, cancelled after 15 minutes); arm64 built the same app code
+green on 17c41508. Checked in the pictures: Windows' long answer is drawn, the sample Outlook profile reads "Email
+reply · …" in the seeded scenarios, the German badge reads "Förmliche…", and Home's modes fill the wide column.
 
 Version: **3.19.0** (new features: a mode per app, redo as a mode; UI fixes).

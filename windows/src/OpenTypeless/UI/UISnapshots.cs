@@ -259,6 +259,12 @@ public static class UISnapshots
             await Task.Delay(600);
             await CaptureHud((FrameworkElement)hud.Window.Content, Path.Combine(directory, "hud-nosound" + ".png"), false);
             hud.Show(new HudPhase.Hidden());
+            // WO-115: the last second of a hands-free pause: the ring closing round ↑, and "Finishing…" in the preview's place.
+            hud.Show(new HudPhase.Recording());
+            hud.Model.ShowFinishing(0.6);
+            await Task.Delay(600);
+            await CaptureHud((FrameworkElement)hud.Window.Content, Path.Combine(directory, "hud-finishing" + ".png"), false);
+            hud.Show(new HudPhase.Hidden());
             // WO-75: a question's answer in its card, with Insert, Copy and Open in Scratchpad (made-up text, no request).
             var ask = controller.AskCard;
             ask.Begin("What's the git command to undo the last commit?", null, null);

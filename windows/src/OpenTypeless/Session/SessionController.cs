@@ -179,6 +179,12 @@ public sealed partial class SessionController
     private readonly HashSet<string> _keptInBackground = new();
     private CancellationTokenSource? _processing;
     private DispatcherQueueTimer? _maxDurationTimer;
+    /// <summary>
+    /// Ends a hands-free dictation after the pause chosen in Recording &amp; text (WO-115, see <see cref="SilenceStop"/>):
+    /// fed from the sink's handler, under its lock; null while the setting is Off and between dictations. The UI thread
+    /// only compares it, to know that what it hears from it is about this dictation.
+    /// </summary>
+    private SilenceWatch? _silenceWatch;
     /// <summary>Keeps the connections warm while recording (see <see cref="WarmConnections"/>).</summary>
     private DispatcherQueueTimer? _warmTimer;
     private readonly Preconnector _preconnector = new();
@@ -415,6 +421,37 @@ public sealed partial class SessionController
 
     /// <summary>The tray panel's Ask tile: a question recorded hands-free, ended by the Ask shortcut or the capsule's ↑.</summary>
     public void AskRequested() => CarryOut(_session.AskRequested(), reason: "a question started");
+
+    /// <summary>
+    /// Where the pause after the speech stands (WO-115, see <see cref="SilenceWatch"/>), for <paramref name="watch"/>'s
+    /// dictation. Only a hands-free dictation (plain or translated; never a held one, a question or an edit) shows
+    /// "Finishing…" in its last second and then stops, as a second tap would: clean-up, insert, the send key and History
+    /// as usual.
+    /// </summary>
+    private void SilenceChanged(SilenceWatch.Status status, SilenceWatch watch)
+    {
+        if (watch != _silenceWatch || State != SessionPhase.Recording) return;
+        if (!_session.HandsFree || Mode is not (RecordingMode.Dictation or RecordingMode.Translate))
+        {
+            Hud.Model.ShowFinishing(null);
+            return;
+        }
+        switch (status)
+        {
+            case SilenceWatch.Status.Finishing finishing:
+                Hud.Model.ShowFinishing(finishing.Ring);
+                break;
+            case SilenceWatch.Status.Stop:
+                var effects = _session.FinishRequested();
+                if (effects.Count == 0) return;
+                Note(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"stop (silence {watch.Seconds:0.0} s)"));
+                CarryOut(effects);
+                break;
+            default:
+                Hud.Model.ShowFinishing(null);
+                break;
+        }
+    }
 
     /// <summary>The capsule's ↑ was clicked: the recording ends as letting go of the key (or the second tap, hands-free) would.</summary>
     public void FinishPressed()
@@ -788,12 +825,19 @@ public sealed partial class SessionController
             });
             _preview.Start(dictation.Language);
         }
+        // "End hands-free after a pause" (WO-115): Off, the default, watches nothing.
+        var pause = _settings.HandsFreePause;
+        var silence = pause > 0 ? new SilenceWatch(pause) : null;
         // Starts with the pre-roll when the microphone was already running.
         var preRoll = _sink.Begin(samples =>
         {
             writer.Append(samples);
             pipeline.Append(samples);
             counter.Add(samples.Length);
+            if (silence == null) return;
+            var before = silence.CurrentStatus;
+            var status = silence.Append(samples);
+            if (status != before) _dispatcher.TryEnqueue(() => SilenceChanged(status, silence));
         });
         _preRollSeconds = AudioFormat.Seconds(preRoll);
         try
@@ -820,6 +864,7 @@ public sealed partial class SessionController
         _writer = writer;
         _pipeline = pipeline;
         _counter = counter;
+        _silenceWatch = silence;
         _dictationSettings = dictation;
         AppLog.Info("session", $"start {record.Id}, " + (_settings.SpeechEngine == SpeechEngine.OnDevice ? "on this PC" : $"{_settings.SttProvider.RawValue()} {_settings.SttModel}"));
         if (dictation.ProfileName is { } profileName) Note($"app profile: {profileName}");
@@ -990,6 +1035,8 @@ public sealed partial class SessionController
     {
         _maxDurationTimer?.Stop();
         _maxDurationTimer = null;
+        _silenceWatch = null;
+        Hud.Model.ShowFinishing(null);
         _warmTimer?.Stop();
         _warmTimer = null;
         _outputMute.Restore();

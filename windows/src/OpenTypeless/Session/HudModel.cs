@@ -36,6 +36,8 @@ public sealed class HudModel
     public event Action? PreviewChanged;
     public event Action? BadgeChanged;
     public event Action? SilentDeviceChanged;
+    /// <summary>Raised when <see cref="Finishing"/> changes.</summary>
+    public event Action? FinishingChanged;
     /// <summary>The capsule's ✕, and its ■ while the text is on its way: the same as Esc.</summary>
     public event Action? CancelRequested;
     /// <summary>The capsule's ↑: ends the recording as letting go of the key would.</summary>
@@ -133,6 +135,25 @@ public sealed class HudModel
 
     /// <summary>For the UI snapshots: the "No sound" line as it shows.</summary>
     internal void ShowSilentDevice(string device) => SilentDevice = device;
+
+    /// <summary>"Finishing…", the line the capsule shows in the last second of a hands-free pause. The same text as macOS.</summary>
+    public static string FinishingText => L("即将结束…", "Finishing…");
+
+    /// <summary>
+    /// The last second of a hands-free pause (WO-115, see <see cref="SilenceStop"/>): how far the closing ring round ↑ has
+    /// got (0…1) while the line above (or below) the capsule says "Finishing…"; null otherwise, and the capsule is as it
+    /// always was. Set through <see cref="ShowFinishing"/>.
+    /// </summary>
+    public double? Finishing { get; private set; }
+
+    /// <summary>The closing ring at <paramref name="ring"/> (0…1) with "Finishing…", or (null) neither: speaking again, or the recording is over.</summary>
+    public void ShowFinishing(double? ring)
+    {
+        double? value = ring is { } progress ? Math.Clamp(progress, 0, 1) : null;
+        if (Finishing == value) return;
+        Finishing = value;
+        FinishingChanged?.Invoke();
+    }
 
     private string? _badge;
     /// <summary>The mode the dictation is in, when it isn't plain dictation ("→ EN" for a translation into English).</summary>

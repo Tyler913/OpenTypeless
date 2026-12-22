@@ -234,8 +234,9 @@ class SnapshotChecks(unittest.TestCase):
         # with snippets' variables (`style-snippets-en.png`, WO-94), off screen only; 71 with a follow-up's answer card
         # (`hud-answer-followup.png`, WO-88); 72 with a follow-up being recorded over the answer
         # (`hud-answer-followup-listening.png`, WO-96); 76 with nine pages (WO-100: General split in two, Vocabulary &
-        # Style in two, Providers and Models in one); 77 with Translate's options open in Modes (WO-105).
-        self.assertEqual(len(expected_files("en")), 77)
+        # Style in two, Providers and Models in one); 77 with Translate's options open in Modes (WO-105); 78 with the
+        # capsule's last second of a hands-free pause (`hud-finishing.png`, WO-115).
+        self.assertEqual(len(expected_files("en")), 78)
         switched_on = {"shortcut-ask-set-en.png", "keys-modes-open-en.png", "history-question-en.png", "general-sync-on-en.png", "popover-en-ask.png",
                        "general-sync-kept-en.png", "words-snippets-en.png"}
         self.assertTrue(switched_on <= expected_files("en"))
@@ -250,8 +251,9 @@ class SnapshotChecks(unittest.TestCase):
                          | {"popover-live.png", "hud-glass.png", "hud-answer-live.png"})
         self.assertEqual(set(inventory("en", live=True)), expected_files("en", live=True))
         # No name twice (44 with `hud-answer-live.png`, WO-90; 45 with `hud-answer-followup.png`, WO-88; 46 with
-        # `hud-answer-followup-listening.png`, WO-96; 49 with nine pages and the README's `opening-en-models.png`, WO-100).
-        self.assertEqual(len(inventory("en", live=True)), 49)
+        # `hud-answer-followup-listening.png`, WO-96; 49 with nine pages and the README's `opening-en-models.png`, WO-100;
+        # 50 with `hud-finishing.png`, WO-115).
+        self.assertEqual(len(inventory("en", live=True)), 50)
         self.assertTrue({"search-en.png", "landed-en.png"} <= expected_files("en", live=True))
         # A live run without the real panel fails; with it, it passes; the panel in an off-screen run is unexpected.
         # (The live Settings windows are key: see test_live_settings_windows_must_be_key.)
@@ -735,7 +737,9 @@ class SnapshotChecks(unittest.TestCase):
         rows = re.findall(r'row\("recording", \("[^"]+", "([^"]+)"\), \("[^"]+", "([^"]+)"\), "[^"]*", \.(?:both|macOS)\)',
                           index)
         at = rows.index((mac[2], mac[4]))
-        self.assertGreaterEqual(at, len(rows) // 2, "the row is on the page's first screen or near it")
+        # At least as many rows before it as after it, near enough (WO-115's row in While recording, after it, made
+        # 14 rows: Input device is the 7th, with 6 before it and 7 after).
+        self.assertGreaterEqual(at, (len(rows) - 1) // 2, "the row is on the page's first screen or near it")
         self.assertGreaterEqual(len(rows) - at - 1, 6, "the row is so near the end that centring it is clamped")
 
     def test_the_column_rule_holds_at_the_size_the_app_opens_at(self):
@@ -828,6 +832,16 @@ class SnapshotChecks(unittest.TestCase):
             text = (ROOT / path).read_text()
             self.assertIn('"hud-nosound"', text, path)
             self.assertGreater(text.index('"hud-nosound"'), text.index('"hud-top"'), path)
+
+    def test_finishing_capsule_is_pictured_by_both_apps(self):
+        # WO-115: the capsule's last second of a hands-free pause (the ring round ↑ and "Finishing…"), in every
+        # language, en and de included; both apps take it after "No sound".
+        for language in ("en", "zh", "de"):
+            self.assertIn("hud-finishing.png", inventory(language))
+        for path in ("macos/Sources/OpenTypeless/UISnapshots.swift", "windows/src/OpenTypeless/UI/UISnapshots.cs"):
+            text = (ROOT / path).read_text()
+            self.assertIn('"hud-finishing"', text, path)
+            self.assertGreater(text.index('"hud-finishing"'), text.index('"hud-nosound"'), path)
 
     def test_answer_card_is_pictured_by_both_apps(self):
         # WO-75: a question's answer card, after the capsule's pictures, in every language, with made-up text.
@@ -1242,7 +1256,7 @@ class SnapshotProcessChecks(unittest.TestCase):
                 self.assertEqual(len(live_runs), 3 * live)
                 for command in live_runs:
                     self.assertEqual(command[command.index("--lang") + 1], "en")
-                    self.assertEqual(len(list(Path(command[2]).glob("*.png"))), 49)
+                    self.assertEqual(len(list(Path(command[2]).glob("*.png"))), 50)
                 self.assertEqual({Path(c[2]).name for c in live_runs},
                                  {"en-light-live", "en-dark-live", "en-light-used-live"} if live else set())
                 summary = (out / "summary.md").read_text(encoding="utf-8")

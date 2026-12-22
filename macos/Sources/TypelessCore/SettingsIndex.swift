@@ -151,6 +151,7 @@ public enum SettingsIndex {
         row("recording", ("录音时", "While recording"), ("提示音", "Sounds"), "beep, chime, sound effects, 声音", .both),
         row("recording", ("录音时", "While recording"), ("其他声音", "Other audio"), "mute, silence, music, lower, duck, volume, pause, 静音, 音量, 暂停", .both),
         row("recording", ("录音时", "While recording"), ("录音条位置", "Capsule position"), "hud, overlay, position, 位置", .both),
+        row("recording", ("录音时", "While recording"), ("停顿后结束免手持录音", "End hands-free after a pause"), "auto stop, silence, stop talking, hands free, 自动结束, 停顿", .both),
         row("recording", ("录音时", "While recording"), ("单次最长录音", "Maximum recording"), "limit, length, duration, 时长", .both),
         page("words", ("词汇", "Words"), "vocabulary, vocabulary & style, dictionary, names, terms, snippets, 词汇与风格, 词汇表, 名词, 短语", .both),
         section("words", ("专有名词 / 词汇表", "Vocabulary"), "dictionary, words, names, terms, jargon, 词汇, 名词", .both),

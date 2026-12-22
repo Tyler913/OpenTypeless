@@ -353,6 +353,17 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
         set => SetValue("maxRecordingMinutes", Math.Clamp(value, 1, 60));
     }
 
+    /// <summary>
+    /// "End hands-free after a pause" (WO-115, see <see cref="SilenceStop"/>): the seconds of silence after which a
+    /// hands-free dictation ends by itself, as a second tap would; 0, the default, is Off. A value this version doesn't
+    /// offer is Off too.
+    /// </summary>
+    public int HandsFreePause
+    {
+        get => SilenceStop.Choice(GetInt("handsFreePause", 0));
+        set => SetValue("handsFreePause", SilenceStop.Choice(value));
+    }
+
     public HistoryRetention HistoryRetention
     {
         get => Enum.TryParse<HistoryRetention>(GetString("historyRetention", ""), ignoreCase: true, out var value) ? value : HistoryRetention.Month;

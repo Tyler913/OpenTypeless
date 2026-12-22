@@ -140,6 +140,19 @@ struct GeneralPage: View {
                 }
             }
             CardDivider()
+            // WO-115: a hands-free dictation ends by itself once you stop talking (see `SilenceStop`). Off by default.
+            CardRow(icon: "pause.circle", title: L("停顿后结束免手持录音", "End hands-free after a pause"),
+                    subtitle: L("你不再说话时自动结束并插入文字", "Stops and inserts when you stop talking"),
+                    help: L("只用于免手持录音（轻按一下快捷键开始的录音），不影响按住说话、提问和编辑选中文字。从你说出第一句话后开始计时；最后一秒录音条显示“即将结束…”，这时再说话就会继续录音。按 Esc 仍会取消整段听写。",
+                            "Only for hands-free dictation (started with a tap on the shortcut), never for hold-to-talk, Ask or Edit selection. The pause counts from the first thing you say; in its last second the capsule shows “Finishing…”, and speaking again keeps recording. Esc still cancels the whole dictation.")) {
+                SheetPopUp(title: L("停顿后结束免手持录音", "End hands-free after a pause"),
+                           selection: Binding(get: { SilenceStop.choice(self.settings.handsFreePause) },
+                                              set: { self.settings.handsFreePause = $0 }),
+                           value: SilenceStop.title(SilenceStop.choice(settings.handsFreePause))) {
+                    ForEach(SilenceStop.choices, id: \.self) { Text(SilenceStop.title($0)).tag($0) }
+                }
+            }
+            CardDivider()
             CardRow(icon: "timer", title: L("单次最长录音", "Maximum recording"),
                     help: L("到时间会自动结束并处理", "Stops and processes automatically at the limit")) {
                 SheetNumberField(title: L("单次最长录音", "Maximum recording"), value: $settings.maxRecordingMinutes,

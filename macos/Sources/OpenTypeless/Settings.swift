@@ -63,6 +63,10 @@ final class AppSettings: ObservableObject {
     /// The choice next to `muteWhileRecording` (see `OtherAudio.stored`); "" before there was a menu.
     @AppStorage("otherAudio") private var otherAudioChoice: String = ""
     @AppStorage("maxRecordingMinutes") var maxRecordingMinutes: Int = 20
+    /// "End hands-free after a pause" (WO-115, see `SilenceStop`): the seconds of silence after which a hands-free
+    /// dictation ends by itself, as a second tap would; 0, the default, is Off. Read through `SilenceStop.choice`, so a
+    /// value this version doesn't offer is Off too.
+    @AppStorage("handsFreePause") var handsFreePause: Int = 0
     @AppStorage("historyRetention") var historyRetention: HistoryRetention = .month
     /// Look for a new release once a day and download it in the background (see Updater).
     @AppStorage("autoCheckUpdates") var autoCheckUpdates: Bool = true

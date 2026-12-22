@@ -281,6 +281,12 @@ enum UISnapshots {
         model.growsDown = false
         model.showSilentDevice("MacBook Pro Microphone")
         try saveHUD("hud-nosound", height: 124)
+        // WO-115: the last second of a hands-free pause: the ring closing round ↑, and "Finishing…" in the preview's place.
+        // As tall as the "No sound" picture: the line has the notices' padding.
+        model.stopWatchingSound()
+        model.showFinishing(0.6)
+        try saveHUD("hud-finishing", height: 124)
+        model.showFinishing(nil)
         // WO-75: a question's answer in its card, with Insert, Copy and Open in Scratchpad (made-up text, no request).
         let ask = AskCardModel()
         ask.question = "What's the git command to undo the last commit?"

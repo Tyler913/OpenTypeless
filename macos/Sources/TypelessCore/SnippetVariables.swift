@@ -107,6 +107,45 @@ public enum SnippetVariables {
         return segments
     }
 
+    /// How many characters a snippet's one-line preview shows, at most, before "…".
+    public static let previewLimit = 60
+
+    /// The pieces of a one-line preview (see `segments`) showing at most `limit` characters, then "…" (WO-97). A cut falls
+    /// before a variable, never inside it: a token shows whole or not at all (only a first one longer than the limit
+    /// shows whole, so a preview never starts with "…"). Spaces before the "…" go. The same as the Windows app's, with
+    /// shared cases in `testdata/snippet-variable-cases.json` (`previewCuts`).
+    public static func previewSegments(_ line: String, limit: Int = previewLimit) -> [(text: String, isVariable: Bool)] {
+        let all = segments(line)
+        guard all.reduce(0, { $0 + $1.text.count }) > limit else { return all }
+        var shown: [(text: String, isVariable: Bool)] = []
+        var used = 0
+        for segment in all {
+            let length = segment.text.count
+            if used + length <= limit {
+                shown.append(segment)
+                used += length
+                continue
+            }
+            if segment.isVariable {
+                if shown.isEmpty { shown.append(segment) }
+            } else if limit > used {
+                shown.append((text: String(segment.text.prefix(limit - used)), isVariable: false))
+            }
+            break
+        }
+        if let last = shown.last, !last.isVariable {
+            shown[shown.count - 1].text = String(last.text.reversed().drop(while: { $0.isWhitespace }).reversed()) + "…"
+        } else {
+            shown.append((text: "…", isVariable: false))
+        }
+        return shown
+    }
+
+    /// The one-line preview's text, cut as `previewSegments` cuts it.
+    public static func previewText(_ line: String, limit: Int = previewLimit) -> String {
+        previewSegments(line, limit: limit).map(\.text).joined()
+    }
+
     // MARK: Inside
 
     /// The expansion with its variables put in, and `marker` where its first `{cursor}` is.

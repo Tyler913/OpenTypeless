@@ -9148,6 +9148,15 @@ extension Translations {
     "ru": "Показать первый вопрос",
     "fr": "Afficher la première question",
     "de": "Erste Frage anzeigen"
+  },
+  "Insert {0}": {
+    "ja": "{0} を挿入",
+    "ko": "{0} 삽입",
+    "es": "Insertar {0}",
+    "pt": "Inserir {0}",
+    "ru": "Вставить {0}",
+    "fr": "Insérer {0}",
+    "de": "{0} einfügen"
   }
 }
 

@@ -686,6 +686,22 @@ public sealed class SetupChecklist : UserControl
             Foreground = Brand.InkBrush,
         };
         AutomationProperties.SetAccessibilityView(ring, AccessibilityView.Raw);
+        // Its track (WO-97), as macOS draws it: a second ring, full, in the tile's subtle colour under the value, so
+        // "2 of 4" sits beside a ring half done, not a half-arc that looks clipped.
+        var track = new ProgressRing
+        {
+            IsActive = true,
+            IsIndeterminate = false,
+            Minimum = 0,
+            Maximum = 1,
+            Value = 1,
+            Width = RingSide,
+            Height = RingSide,
+        };
+        track.Loaded += (_, _) => track.Foreground = Brand.TileBrush(Brand.ThemeOf(track));
+        track.ActualThemeChanged += (_, _) => track.Foreground = Brand.TileBrush(Brand.ThemeOf(track));
+        AutomationProperties.SetAccessibilityView(track, AccessibilityView.Raw);
+        var rings = new Grid { Width = RingSide, Height = RingSide, VerticalAlignment = VerticalAlignment.Center, Children = { track, ring } };
         var head = new Grid
         {
             ColumnSpacing = Space.S,
@@ -698,10 +714,10 @@ public sealed class SetupChecklist : UserControl
             },
         };
         Grid.SetColumn(count, 1);
-        Grid.SetColumn(ring, 2);
+        Grid.SetColumn(rings, 2);
         head.Children.Add(title);
         head.Children.Add(count);
-        head.Children.Add(ring);
+        head.Children.Add(rings);
         var stack = new StackPanel { Children = { head } };
         foreach (var item in items) stack.Children.Add(Row(item));
         Content = stack;

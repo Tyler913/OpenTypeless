@@ -1,5 +1,5 @@
 {
-  "comment": "WO-142: the earlier versions a Redo keeps on a History entry (RedoVersions): newest first, at most limit, the oldest dropped; a text already kept goes, so it's kept once, as the newest; one equal to the entry's text now isn't kept; a blank one isn't kept. loaded: an entry an older version wrote with redoneFrom (WO-136) reads it as one version with the label given (\"Before the redo\"). use: Use this version takes the version out and pushes the entry's text as the newest. Texts are compared scalar by scalar (é precomposed and e + ́ are two texts). folds: whether History shows a version's text folded at foldedLines behind Show all (each line counted as the lines it wraps to at charactersPerLine characters). Both apps run these.",
+  "comment": "WO-142: the earlier versions a Redo keeps on a History entry (RedoVersions): newest first, at most limit, the oldest dropped; a text already kept goes, so it's kept once, as the newest; one equal to the entry's text now isn't kept; a blank one isn't kept. loaded: an entry an older version wrote with redoneFrom (WO-136) reads it as one version with the label given (\"Before the redo\"). use: Use this version takes the version out and pushes the entry's text as the newest. Texts are compared scalar by scalar (é precomposed and e + ́ are two texts). folds: whether History shows a version's text folded at foldedLines behind Show all (each line counted as the lines it wraps to at charactersPerLine characters). Both apps run these. retranscribe (WO-147): before a file's new transcript replaces its text, the text it had (current) is kept as its newest version when it isn't blank and isn't the new transcript (RedoVersions.keptBeforeRetranscribe); expected is versions after the push, with the new transcript as the entry's text. unfold (WO-150): History keys an unfolded version by when it was replaced and its text (RedoVersions.unfoldKey); same says whether two versions get one key. scrolls (WO-150): whether a version's whole text sits in a box of scrollLines that scrolls, counted as folds counts.",
   "limit": 3,
   "push": [
     {
@@ -475,6 +475,250 @@
       "name": "CJK by characters",
       "text": "会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会",
       "folds": false
+    }
+  ],
+  "retranscribe": [
+    {
+      "name": "a mode's notes are kept",
+      "current": {
+        "text": "Meeting notes\n- Budget approved\n- Launch moves to May",
+        "label": "Meeting notes"
+      },
+      "versions": [],
+      "newTranscript": "so the budget is approved and launch moves to may",
+      "kept": true,
+      "expected": [
+        {
+          "text": "Meeting notes\n- Budget approved\n- Launch moves to May",
+          "label": "Meeting notes"
+        }
+      ]
+    },
+    {
+      "name": "a plain transcript equal to the new one isn't",
+      "current": {
+        "text": "so the budget is approved and launch moves to may",
+        "label": "As said"
+      },
+      "versions": [],
+      "newTranscript": "so the budget is approved and launch moves to may",
+      "kept": false,
+      "expected": []
+    },
+    {
+      "name": "a blank text isn't kept",
+      "current": {
+        "text": " \n ",
+        "label": "As said"
+      },
+      "versions": [],
+      "newTranscript": "so the budget is approved and launch moves to may",
+      "kept": false,
+      "expected": []
+    },
+    {
+      "name": "an empty text isn't kept",
+      "current": {
+        "text": "",
+        "label": "As said"
+      },
+      "versions": [],
+      "newTranscript": "so the budget is approved and launch moves to may",
+      "kept": false,
+      "expected": []
+    },
+    {
+      "name": "a transcript that differs is kept",
+      "current": {
+        "text": "so the budget is approved",
+        "label": "As said"
+      },
+      "versions": [],
+      "newTranscript": "so the budget is approved and launch moves to may",
+      "kept": true,
+      "expected": [
+        {
+          "text": "so the budget is approved",
+          "label": "As said"
+        }
+      ]
+    },
+    {
+      "name": "a fourth version drops the oldest",
+      "current": {
+        "text": "Meeting notes\n- Budget approved\n- Launch moves to May",
+        "label": "Meeting notes"
+      },
+      "versions": [
+        {
+          "text": "C",
+          "label": "Email reply"
+        },
+        {
+          "text": "B",
+          "label": "Clean-up · Standard"
+        },
+        {
+          "text": "A",
+          "label": "As said"
+        }
+      ],
+      "newTranscript": "so the budget is approved and launch moves to may",
+      "kept": true,
+      "expected": [
+        {
+          "text": "Meeting notes\n- Budget approved\n- Launch moves to May",
+          "label": "Meeting notes"
+        },
+        {
+          "text": "C",
+          "label": "Email reply"
+        },
+        {
+          "text": "B",
+          "label": "Clean-up · Standard"
+        }
+      ]
+    },
+    {
+      "name": "a kept version equal to the new transcript goes",
+      "current": {
+        "text": "Meeting notes\n- Budget approved\n- Launch moves to May",
+        "label": "Meeting notes"
+      },
+      "versions": [
+        {
+          "text": "so the budget is approved and launch moves to may",
+          "label": "As said"
+        }
+      ],
+      "newTranscript": "so the budget is approved and launch moves to may",
+      "kept": true,
+      "expected": [
+        {
+          "text": "Meeting notes\n- Budget approved\n- Launch moves to May",
+          "label": "Meeting notes"
+        }
+      ]
+    },
+    {
+      "name": "the same notes kept before are kept once",
+      "current": {
+        "text": "Meeting notes\n- Budget approved\n- Launch moves to May",
+        "label": "Meeting notes"
+      },
+      "versions": [
+        {
+          "text": "A",
+          "label": "As said"
+        },
+        {
+          "text": "Meeting notes\n- Budget approved\n- Launch moves to May",
+          "label": "Meeting notes"
+        }
+      ],
+      "newTranscript": "so the budget is approved and launch moves to may",
+      "kept": true,
+      "expected": [
+        {
+          "text": "Meeting notes\n- Budget approved\n- Launch moves to May",
+          "label": "Meeting notes"
+        },
+        {
+          "text": "A",
+          "label": "As said"
+        }
+      ]
+    }
+  ],
+  "unfold": [
+    {
+      "name": "the same text at two times gives two keys",
+      "a": {
+        "text": "Hi Sam,",
+        "at": "2026-12-22T10:00:00Z"
+      },
+      "b": {
+        "text": "Hi Sam,",
+        "at": "2026-12-22T10:05:00Z"
+      },
+      "same": false
+    },
+    {
+      "name": "the same text at the same time is one key",
+      "a": {
+        "text": "Hi Sam,",
+        "at": "2026-12-22T10:00:00Z"
+      },
+      "b": {
+        "text": "Hi Sam,",
+        "at": "2026-12-22T10:00:00Z"
+      },
+      "same": true
+    },
+    {
+      "name": "two texts at the same time give two keys",
+      "a": {
+        "text": "Hi Sam,",
+        "at": "2026-12-22T10:00:00Z"
+      },
+      "b": {
+        "text": "Hi Sam.",
+        "at": "2026-12-22T10:00:00Z"
+      },
+      "same": false
+    },
+    {
+      "name": "an older version's, with no time",
+      "a": {
+        "text": "Hi Sam,",
+        "at": null
+      },
+      "b": {
+        "text": "Hi Sam,",
+        "at": null
+      },
+      "same": true
+    },
+    {
+      "name": "no time and a time",
+      "a": {
+        "text": "Hi Sam,",
+        "at": null
+      },
+      "b": {
+        "text": "Hi Sam,",
+        "at": "2026-12-22T10:00:00Z"
+      },
+      "same": false
+    }
+  ],
+  "scrollLines": 16,
+  "scrolls": [
+    {
+      "name": "a short text",
+      "text": "Tell Sam the meeting moved.",
+      "scrolls": false
+    },
+    {
+      "name": "sixteen full lines",
+      "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "scrolls": false
+    },
+    {
+      "name": "seventeen lines",
+      "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "scrolls": true
+    },
+    {
+      "name": "one long paragraph past sixteen lines",
+      "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "scrolls": true
+    },
+    {
+      "name": "folded but under sixteen lines",
+      "text": "line\nline\nline\nline\nline\nline\nline\nline\nline\nline",
+      "scrolls": false
     }
   ]
 }

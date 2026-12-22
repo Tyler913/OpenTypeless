@@ -49,12 +49,42 @@ public enum RedoVersions {
     /// wraps to at `charactersPerLine`, are more than `foldedLines`. An estimate on the long side; a text it leaves whole
     /// is never cut.
     public static func folds(_ text: String) -> Bool {
+        lines(text, past: foldedLines)
+    }
+
+    /// History shows a version's whole text ("Show all") in a box this many lines high at most, which then scrolls inside
+    /// (`scrolls`, WO-150): a file's version can be 60,000 characters.
+    public static let scrollLines = 16
+
+    /// Whether History shows `text`, unfolded, in a box of `scrollLines` that scrolls (WO-150): it's estimated at more
+    /// lines than that, as `folds` counts them. Below that, "Show all" just unfolds it.
+    public static func scrolls(_ text: String) -> Bool {
+        lines(text, past: scrollLines)
+    }
+
+    /// Whether `text` is estimated at more than `limit` lines, each paragraph counted as the lines it wraps to at
+    /// `charactersPerLine`.
+    private static func lines(_ text: String, past limit: Int) -> Bool {
         var lines = 0
         for paragraph in text.split(separator: "\n", omittingEmptySubsequences: false) {
             lines += max(1, (paragraph.count + charactersPerLine - 1) / charactersPerLine)
-            if lines > foldedLines { return true }
+            if lines > limit { return true }
         }
         return false
+    }
+
+    /// What History keys an unfolded version by (WO-150): when it was replaced and its text, so a redo, which moves every
+    /// version down one, never unfolds another one. The same text kept at two times gives two keys.
+    public static func unfoldKey(_ version: EarlierVersion) -> String {
+        let at = version.at.map { String(Int64(($0.timeIntervalSince1970 * 1000).rounded())) } ?? "-"
+        return at + "\n" + version.text
+    }
+
+    /// Whether re-transcribing a file keeps the text it has, `current`, as its newest earlier version before the new
+    /// transcript replaces it (WO-147): when it isn't blank and isn't the new transcript itself (scalar by scalar). A
+    /// mode's notes from an hour of audio are kept so; a plain transcript the same as the new one isn't.
+    public static func keptBeforeRetranscribe(current: String, newTranscript: String) -> Bool {
+        !current.allSatisfy(\.isWhitespace) && !same(current, newTranscript)
     }
 
     /// `versions` with `earlier` put first: a version with the same text (scalar by scalar) goes, so it's kept once, as

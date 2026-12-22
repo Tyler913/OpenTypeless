@@ -1069,8 +1069,12 @@ private struct HistoryDetail: View {
     @State private var showRaw = false
     /// The earlier versions a Redo kept (WO-142): open from the start in the snapshots, so they show them.
     @State private var showVersions = UISnapshots.active
-    /// The versions whose whole text shows, past `RedoVersions.foldedLines`, by their place in the list.
-    @State private var unfoldedVersions: Set<Int> = []
+    /// The versions whose whole text shows, past `RedoVersions.foldedLines`, by `RedoVersions.unfoldKey` (WO-150): when
+    /// each was replaced and its text, so a redo, which moves every version down one, never unfolds another one.
+    @State private var unfoldedVersions: Set<String> = []
+    /// A redo is running (`SessionController.redoing`): Use this version is dimmed until it's done (WO-150), as it would
+    /// do nothing.
+    @State private var redoRunning = false
     /// Open from the start in the snapshots, so they show what clean-up changed.
     @State private var showChanges = UISnapshots.active
     @State private var cleanupView = CleanupView.changes
@@ -1078,6 +1082,8 @@ private struct HistoryDetail: View {
     @State private var savingRecording = false
     @State private var savedRecording = false
     @State private var saveFailure: String?
+    /// Why the subtitles couldn't be saved (WO-153), shown in an alert.
+    @State private var subtitleFailure: String?
     /// A long comparison's place, for the bar's "‹ 2 of 5 ›" (WO-93). Held, not observed: the bar's own view observes it.
     @State private var navigation = ChangeNavigation()
 
@@ -1290,6 +1296,11 @@ private struct HistoryDetail: View {
         } message: {
             Text(saveFailure ?? "")
         }
+        .alert(L("无法导出字幕", "Couldn't export the subtitles"), isPresented: Binding(get: { subtitleFailure != nil }, set: { if !$0 { subtitleFailure = nil } })) {
+            Button(L("好", "OK")) {}
+        } message: {
+            Text(subtitleFailure ?? "")
+        }
     }
 
     /// The action bar: "‹ 2 of 5 ›" while a long comparison shows, the actions, a divider and Delete, centred under the
@@ -1372,7 +1383,7 @@ private struct HistoryDetail: View {
                 .modifier(ActionLabel(labelled: labelled, name: L("重新转写", "Re-transcribe"),
                                       help: L("完成后复制到剪贴板", "Copies the result to the clipboard")))
             }
-            if RedoMenu.applies(to: record) || RedoMenu.appliesAsMode(to: record) || record.hasAudio {
+            if RedoMenu.showsMore(record, modesOn: AppSettings.shared.customModes.contains(where: \.isOn)) {
                 moreMenu
             }
         }
@@ -1392,8 +1403,24 @@ private struct HistoryDetail: View {
                 // A transcribed file: As a mode › only (WO-145).
                 RedoModeChoices(record: record, controller: controller)
             }
+            if RedoMenu.offersSubtitles(record) {
+                // A transcribed file's subtitles (WO-153), from its transcript, timed by its chunks.
+                Menu(L("导出字幕", "Export subtitles")) {
+                    Section(L("来自转写原文", "From the transcript")) {
+                        Button("SRT…") { exportSubtitles(.srt) }
+                        Button("VTT…") { exportSubtitles(.vtt) }
+                    }
+                }
+                .disabled(!RedoMenu.exportsSubtitles(record))
+                // A file transcribed before 3.21.0 kept no times: this says how to get them.
+                if !RedoMenu.exportsSubtitles(record) {
+                    Button(L("重新转写这个文件后才能导出字幕", "Re-transcribe this file to export subtitles")) {}
+                        .disabled(true)
+                }
+            }
             if record.hasAudio && (RedoMenu.applies(to: record)
-                || (RedoMenu.appliesAsMode(to: record) && AppSettings.shared.customModes.contains(where: \.isOn))) {
+                || (RedoMenu.appliesAsMode(to: record) && AppSettings.shared.customModes.contains(where: \.isOn))
+                || RedoMenu.offersSubtitles(record)) {
                 Divider()
             }
             if record.hasAudio {
@@ -1438,6 +1465,23 @@ private struct HistoryDetail: View {
 
     private func revealRecording() {
         NSWorkspace.shared.activateFileViewerSelecting([record.audioURL])
+    }
+
+    /// Saves a transcribed file's subtitles where the user chooses (WO-153), under the file's own name: cues from its
+    /// transcript, never a mode's rewrite, timed by its chunks, made and written off the main thread.
+    private func exportSubtitles(_ format: Subtitles.Format) {
+        let times = record.chunkTimes ?? []
+        let texts = record.chunkTexts
+        let name = Exports.fileName(Subtitles.fileStem(record.sourceName), extension: format.fileExtension)
+        Exports.chooseDestination(name: name, type: Exports.subtitleType(format)) { url in
+            Task {
+                let failure = await Exports.write(to: url) {
+                    let cues = Subtitles.cues(chunks: times, texts: texts)
+                    return Data((format == .srt ? Subtitles.srt(cues) : Subtitles.vtt(cues)).utf8)
+                }
+                if let failure { subtitleFailure = failure }
+            }
+        }
     }
 
     /// Copies the recording (16 kHz mono WAV) to where the user chooses.
@@ -1512,10 +1556,21 @@ private struct HistoryDetail: View {
                 earlierVersion(version, index: index)
             }
         }
+        // A redo or Use this version changes the list: nothing stays unfolded (WO-150).
+        .onChange(of: versions.count) { unfoldedVersions = [] }
+        .onReceive(controller.$redoing) { redoRunning = $0 }
     }
 
+    /// How high a version's whole text sits at most before it scrolls inside its box (WO-150): `RedoVersions.scrollLines`
+    /// lines of body text.
+    private static let versionScrollHeight: CGFloat = 17 * CGFloat(RedoVersions.scrollLines)
+
     private func earlierVersion(_ version: EarlierVersion, index: Int) -> some View {
-        let folded = RedoVersions.folds(version.text) && !unfoldedVersions.contains(index)
+        let key = RedoVersions.unfoldKey(version)
+        let unfolded = unfoldedVersions.contains(key)
+        let folded = RedoVersions.folds(version.text) && !unfolded
+        // Shown in full, a long version scrolls in a box of its own rather than growing the detail by its whole text.
+        let scrolls = unfolded && RedoVersions.scrolls(version.text)
         return VStack(alignment: .leading, spacing: Space.xs) {
             // The label and the time it was replaced, as one line that wraps whole if it must.
             Text(version.at.map { version.label + " · " + $0.shortStamp } ?? version.label)
@@ -1523,13 +1578,14 @@ private struct HistoryDetail: View {
                 .foregroundStyle(Sheet.secondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
-            Text(version.text)
-                .textStyle(.body)
-                .foregroundStyle(Sheet.primary)
-                .textSelection(.enabled)
-                .lineLimit(folded ? RedoVersions.foldedLines : nil)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            if scrolls {
+                ScrollView(.vertical) {
+                    versionText(version.text, folded: false)
+                }
+                .frame(height: Self.versionScrollHeight)
+            } else {
+                versionText(version.text, folded: folded)
+            }
             HStack(spacing: Space.m) {
                 Button(L("复制", "Copy")) { TextInserter.copyToClipboard(version.text) }
                     .buttonStyle(SheetLinkButtonStyle())
@@ -1539,8 +1595,11 @@ private struct HistoryDetail: View {
                     controller.useVersion(index, of: record)
                 }
                 .buttonStyle(SheetLinkButtonStyle())
+                // A redo still out would write over it, so it would do nothing (WO-150): dimmed, and the tooltip says why.
+                .disabled(redoRunning)
+                .help(redoRunning ? L("请等重新整理完成", "Wait for the redo to finish") : "")
                 if folded {
-                    Button(L("显示全部", "Show all")) { unfoldedVersions.insert(index) }
+                    Button(L("显示全部", "Show all")) { unfoldedVersions.insert(key) }
                         .buttonStyle(SheetLinkButtonStyle())
                 }
             }
@@ -1549,6 +1608,17 @@ private struct HistoryDetail: View {
         .padding(Space.m)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).fill(Sheet.controlFill))
+    }
+
+    /// A version's text: selectable, folded at `RedoVersions.foldedLines` when `folded`.
+    private func versionText(_ text: String, folded: Bool) -> some View {
+        Text(text)
+            .textStyle(.body)
+            .foregroundStyle(Sheet.primary)
+            .textSelection(.enabled)
+            .lineLimit(folded ? RedoVersions.foldedLines : nil)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     /// A form of the text in a light box: selectable, and secondary to the text that went in.
@@ -2486,6 +2556,25 @@ enum RedoMenu {
     static func applies(to record: DictationRecord) -> Bool {
         (record.status == .done || record.status == .polishFailed) && !record.isFile && !record.isRequest
             && !record.rawText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    /// Whether History's More menu (⋯) shows for the record (WO-150): a dictation's redo choices, a transcribed file's
+    /// As a mode › while one of the speaker's modes is on (`modesOn`), or the recording's items. Never an empty menu: a
+    /// file with no saved audio while no mode is on has none. As Windows' (`fileModes.Count > 0 || HasAudio`).
+    static func showsMore(_ record: DictationRecord, modesOn: Bool) -> Bool {
+        applies(to: record) || (appliesAsMode(to: record) && modesOn) || offersSubtitles(record) || record.hasAudio
+    }
+
+    /// Whether a transcribed file's More menu has Export subtitles › (WO-153): one that finished with a transcript and
+    /// kept where its chunks are (`chunkTimes`). The cues come from the transcript, never from a mode's rewrite.
+    static func exportsSubtitles(_ record: DictationRecord) -> Bool {
+        appliesAsMode(to: record) && !(record.chunkTimes ?? []).isEmpty
+    }
+
+    /// Whether the More menu shows Export subtitles ›: enabled when `exportsSubtitles`; dimmed, with "Re-transcribe this
+    /// file to export subtitles" under it, for a file transcribed before 3.21.0 whose recording is still there.
+    static func offersSubtitles(_ record: DictationRecord) -> Bool {
+        exportsSubtitles(record) || (appliesAsMode(to: record) && record.hasAudio)
     }
 
     /// A transcribed file that finished with a transcript (WO-145): its More menu has As a mode › only.

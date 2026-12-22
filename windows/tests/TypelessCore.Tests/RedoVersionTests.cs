@@ -77,6 +77,76 @@ public class RedoVersionTests : EnglishUi
     }
 
     [Fact]
+    public void KeptBeforeARetranscribe()
+    {
+        var cases = File("redo-version-cases.json")["retranscribe"]!.AsArray();
+        Assert.True(cases.Count >= 4);
+        foreach (var item in cases)
+        {
+            var name = (string)item!["name"]!;
+            var current = Version(item["current"]);
+            var transcript = (string)item["newTranscript"]!;
+            var kept = RedoVersions.KeptBeforeRetranscribe(current.Text, transcript);
+            Assert.True((bool)item["kept"]! == kept, name);
+            var versions = Versions(item["versions"])!;
+            // As FileTranscriber does it: kept with the new transcript as the entry's text.
+            var result = kept ? RedoVersions.Push(current, versions, transcript) : versions;
+            Assert.True(Shown(Versions(item["expected"])!).SequenceEqual(Shown(result)), name);
+        }
+    }
+
+    [Fact]
+    public void AModesTextIsVersionOneAfterARetranscribe()
+    {
+        // A file run as a mode, then transcribed again: the mode's text is version 1, and Use this version puts it back
+        // with the mode's fields, so its chip shows again.
+        var notes = new EarlierVersion
+        {
+            Text = "Meeting notes\n- Budget approved", Label = "Meeting notes", At = new DateTimeOffset(2026, 12, 22, 10, 0, 0, TimeSpan.Zero),
+            PolishedText = "Meeting notes\n- Budget approved", Mode = CustomModes.RecordMode, CustomModeName = "Meeting notes", CustomModeId = "mode-notes",
+        };
+        const string transcript = "so the budget is approved";
+        Assert.True(RedoVersions.KeptBeforeRetranscribe(notes.Text, transcript));
+        var versions = RedoVersions.Push(notes, [], transcript);
+        Assert.Equal(notes, Assert.Single(versions));
+        var asSaid = new EarlierVersion { Text = transcript, Label = "As said", At = new DateTimeOffset(2026, 12, 22, 11, 0, 0, TimeSpan.Zero) };
+        var used = RedoVersions.Use(0, versions, asSaid);
+        Assert.NotNull(used);
+        Assert.Equal(notes, used!.Value.Chosen);
+        Assert.Equal(CustomModes.RecordMode, used.Value.Chosen.Mode);
+        Assert.Equal("Meeting notes", used.Value.Chosen.CustomModeName);
+        Assert.Equal(asSaid, Assert.Single(used.Value.Versions));
+    }
+
+    [Fact]
+    public void UnfoldedByTimeAndText()
+    {
+        static EarlierVersion Dated(JsonNode? node) => new()
+        {
+            Text = (string)node!["text"]!,
+            At = node["at"]?.GetValueKind() == JsonValueKind.String
+                ? DateTimeOffset.Parse((string)node["at"]!, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal)
+                : null,
+        };
+        foreach (var item in File("redo-version-cases.json")["unfold"]!.AsArray())
+        {
+            var same = RedoVersions.UnfoldKey(Dated(item!["a"])) == RedoVersions.UnfoldKey(Dated(item["b"]));
+            Assert.True((bool)item["same"]! == same, (string)item["name"]!);
+        }
+    }
+
+    [Fact]
+    public void ScrollsPastSixteenLines()
+    {
+        var cases = File("redo-version-cases.json");
+        Assert.Equal(RedoVersions.ScrollLines, (int)cases["scrollLines"]!);
+        foreach (var item in cases["scrolls"]!.AsArray())
+        {
+            Assert.True((bool)item!["scrolls"]! == RedoVersions.Scrolls((string)item["text"]!), (string)item["name"]!);
+        }
+    }
+
+    [Fact]
     public void Labels()
     {
         var german = new TranslationTarget(TranslationLanguage.German);

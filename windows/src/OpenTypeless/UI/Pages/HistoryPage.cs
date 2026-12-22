@@ -1530,8 +1530,24 @@ public sealed class HistoryPage : PageBase
             content.IsTextSelectionEnabled = true;
             var copy = Sheet.Link(L("复制", "Copy"), () => TextInserter.CopyToClipboard(version.Text));
             copy.IsEnabled = version.Text.Length > 0;
-            var use = Sheet.Link(L("使用这个版本", "Use this version"), () => _controller.UseVersion(index, record));
-            var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.M, Margin = new Thickness(0, Space.XS, 0, 0), Children = { copy, use } };
+            var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.M, Children = { copy } };
+            // Said in place of the row for a moment when Use this version is clicked while a redo runs (WO-150): the redo
+            // would write over it, and Redoing has no change event to dim the button by.
+            var wait = Ui.Text(L("请等重新整理完成", "Wait for the redo to finish"), TextRole.Detail, Sheet.SecondaryBrush, wrap: true);
+            wait.Visibility = Visibility.Collapsed;
+            var use = Sheet.Link(L("使用这个版本", "Use this version"), () =>
+            {
+                if (_controller.Redoing)
+                {
+                    _ = SayWaitForTheRedo(actions, wait);
+                    return;
+                }
+                _controller.UseVersion(index, record);
+            });
+            actions.Children.Add(use);
+            // One cell, so the row is as high as before while the note is hidden.
+            var actionRow = new Grid { Margin = new Thickness(0, Space.XS, 0, 0), Children = { actions, wait } };
+            var body = new StackPanel { Spacing = Space.XS, Children = { heading, content, actionRow } };
             if (folds)
             {
                 Button? showAll = null;
@@ -1539,13 +1555,46 @@ public sealed class HistoryPage : PageBase
                 {
                     content.MaxLines = 0;
                     content.TextTrimming = TextTrimming.None;
+                    // Shown in full, a long version scrolls in a box of its own rather than growing the detail by its whole
+                    // text (WO-150): a file's can be 60,000 characters.
+                    if (RedoVersions.Scrolls(version.Text) && body.Children.IndexOf(content) is var place and >= 0)
+                    {
+                        body.Children.RemoveAt(place);
+                        body.Children.Insert(place, new ScrollViewer
+                        {
+                            Content = content,
+                            MaxHeight = VersionScrollHeight,
+                            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                        });
+                    }
                     if (showAll != null) showAll.Visibility = Visibility.Collapsed;
                 });
                 actions.Children.Add(showAll);
             }
-            list.Children.Add(Box(new StackPanel { Spacing = Space.XS, Children = { heading, content, actions } }));
+            list.Children.Add(Box(body));
         }
         return list;
+    }
+
+    /// <summary>
+    /// How high a version's whole text sits at most before it scrolls inside its box (WO-150):
+    /// <see cref="RedoVersions.ScrollLines"/> lines of body text.
+    /// </summary>
+    private const double VersionScrollHeight = 20 * RedoVersions.ScrollLines;
+
+    /// <summary>
+    /// "Wait for the redo to finish" in place of a version's row of actions for two seconds (WO-150): Use this version was
+    /// clicked while a redo runs, and does nothing then. The detail is drawn again once the redo's answer is in.
+    /// </summary>
+    private static async Task SayWaitForTheRedo(FrameworkElement actions, FrameworkElement wait)
+    {
+        if (wait.Visibility == Visibility.Visible) return;
+        actions.Visibility = Visibility.Collapsed;
+        wait.Visibility = Visibility.Visible;
+        await Task.Delay(TimeSpan.FromSeconds(2));
+        wait.Visibility = Visibility.Collapsed;
+        actions.Visibility = Visibility.Visible;
     }
 
     /// <summary>A form of the text in a light box: selectable, and secondary to the text that went in.</summary>
@@ -2706,7 +2755,9 @@ public sealed class HistoryPage : PageBase
         // A transcribed file: As a mode › only (WO-145), while one of the speaker's modes is on.
         var fileModes = !active && !redoes && RedoMenu.AppliesAsMode(record)
             ? RedoMenu.ModeItems(record, _controller).ToList() : [];
-        if (redoes || fileModes.Count > 0 || record.HasAudio)
+        // A transcribed file's subtitles (WO-153), from its transcript, timed by its chunks.
+        var subtitles = !active && RedoMenu.OffersSubtitles(record);
+        if (redoes || fileModes.Count > 0 || subtitles || record.HasAudio)
         {
             // More (⋯, round 9b): Clean up again › and Translate into › (they copy the result), then showing the recording
             // in File Explorer and saving a copy of it, as on macOS. An icon in both tiers; a check for a moment once the
@@ -2722,7 +2773,11 @@ public sealed class HistoryPage : PageBase
                 foreach (var item in RedoMenu.Items(record, _controller)) menu.Items.Add(item);
             }
             foreach (var item in fileModes) menu.Items.Add(item);
-            if ((redoes || fileModes.Count > 0) && record.HasAudio) menu.Items.Add(new MenuFlyoutSeparator());
+            if (subtitles)
+            {
+                foreach (var item in RedoMenu.SubtitleItems(record, format => _ = ExportSubtitles(record, format))) menu.Items.Add(item);
+            }
+            if ((redoes || fileModes.Count > 0 || subtitles) && record.HasAudio) menu.Items.Add(new MenuFlyoutSeparator());
             if (record.HasAudio)
             {
                 var reveal = new MenuFlyoutItem { Text = L("在文件资源管理器中显示录音", "Show recording in File Explorer") };
@@ -3051,6 +3106,23 @@ public sealed class HistoryPage : PageBase
     }
 
     private static void RevealRecording(DictationRecord record) => Process.Start("explorer.exe", $"/select,\"{record.AudioPath}\"");
+
+    /// <summary>
+    /// Saves a transcribed file's subtitles where the user chooses (WO-153), under the file's own name: cues from its
+    /// transcript, never a mode's rewrite, timed by its chunks, made and written off the UI thread. UTF-8 with no BOM.
+    /// </summary>
+    private async Task ExportSubtitles(DictationRecord record, Subtitles.Format format)
+    {
+        var times = record.ChunkTimes ?? new List<ChunkTime>();
+        var texts = new Dictionary<int, string>(record.ChunkTexts);
+        await Exports.Save(this, _window.Hwnd, Subtitles.FileStem(record.SourceName), format == Subtitles.Format.Srt ? "SRT" : "WebVTT",
+                           Subtitles.Extension(format), () =>
+                           {
+                               var cues = Subtitles.Cues(times, texts);
+                               return new System.Text.UTF8Encoding(false).GetBytes(format == Subtitles.Format.Srt ? Subtitles.Srt(cues) : Subtitles.Vtt(cues));
+                           },
+                           L("无法导出字幕", "Couldn't export the subtitles"));
+    }
 
     /// <summary>Copies the recording (16 kHz mono WAV) to where the user chooses; <paramref name="showSaved"/> shows a check for a moment.</summary>
     private async Task SaveRecording(DictationRecord record, Action<bool> showSaved)

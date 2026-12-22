@@ -111,6 +111,8 @@ public sealed class TranscriptionPipeline
     private int? _tailIndex;
     /// <summary>Which route answered each chunk that was transcribed (true: the backup).</summary>
     private readonly Dictionary<int, bool> _answeredByBackup = new();
+    /// <summary>Where each chunk cut so far is in the recording, in seconds, by its index (WO-153). Under the lock.</summary>
+    private readonly Dictionary<int, (double Start, double End)> _positions = new();
 
     /// <summary>How long the speaker has to be quiet before the audio so far is transcribed ahead of time.</summary>
     public const double PauseSeconds = 0.3;
@@ -232,6 +234,7 @@ public sealed class TranscriptionPipeline
         {
             if (_finished || _cancelled) return;
             ready = _chunker.Append(samples);
+            foreach (var chunk in ready) NotePosition(chunk);
             if (_speculate)
             {
                 var before = _speculation;
@@ -263,6 +266,7 @@ public sealed class TranscriptionPipeline
             _finished = true;
             tail = _chunker.Finish();
             _tailIndex = tail?.Index;
+            if (tail != null) NotePosition(tail);
             if (_speculation is { } speculation)
             {
                 // Only silence since the pause (the key's click aside): the speculative answer is the tail's.
@@ -304,6 +308,20 @@ public sealed class TranscriptionPipeline
         lock (_lock) _cancelled = true;
         _cancellation.Cancel();
     }
+
+    /// <summary>
+    /// Where each chunk cut so far is in the recording: its start and end in seconds, by its index, as the chunker cut it
+    /// (before any silence is trimmed off what's sent). A file's subtitles are timed by them (WO-153). Positions only:
+    /// nothing about the audio changes.
+    /// </summary>
+    public Dictionary<int, (double Start, double End)> ChunkTimes()
+    {
+        lock (_lock) return new Dictionary<int, (double Start, double End)>(_positions);
+    }
+
+    /// <summary>Notes where <paramref name="chunk"/> is in the recording. Under the lock.</summary>
+    private void NotePosition(AudioChunk chunk) =>
+        _positions[chunk.Index] = (chunk.StartTime, AudioFormat.Seconds(chunk.StartSample + chunk.Samples.Length));
 
     /// <summary>Per-chunk transcripts so far (for saving progress / history).</summary>
     public Dictionary<int, string> CompletedTranscripts()

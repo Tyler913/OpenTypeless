@@ -32,6 +32,39 @@ public static class RedoMenu
         record.IsFile && HasTranscript(record) && !CustomModes.FitsFile(record.RawText) ? CustomModes.FileTooLong : null;
 
     /// <summary>
+    /// Whether a transcribed file's More menu has Export subtitles › (WO-153): one that finished with a transcript and kept
+    /// where its chunks are (<see cref="DictationRecord.ChunkTimes"/>). The cues come from the transcript, never from a
+    /// mode's rewrite. As macOS'.
+    /// </summary>
+    public static bool ExportsSubtitles(DictationRecord record) => AppliesAsMode(record) && record.ChunkTimes is { Count: > 0 };
+
+    /// <summary>
+    /// Whether the More menu shows Export subtitles ›: enabled when <see cref="ExportsSubtitles"/>; dimmed, with
+    /// "Re-transcribe this file to export subtitles" under it, for a file transcribed before 3.21.0 whose recording is
+    /// still there.
+    /// </summary>
+    public static bool OffersSubtitles(DictationRecord record) => ExportsSubtitles(record) || (AppliesAsMode(record) && record.HasAudio);
+
+    /// <summary>
+    /// "Export subtitles ›" with "From the transcript", SRT… and VTT…, which call <paramref name="export"/>; dimmed with the
+    /// reason under it for a file that kept no times (WO-153).
+    /// </summary>
+    public static IEnumerable<MenuFlyoutItemBase> SubtitleItems(DictationRecord record, Action<Subtitles.Format> export)
+    {
+        var exports = ExportsSubtitles(record);
+        var menu = new MenuFlyoutSubItem { Text = L("导出字幕", "Export subtitles"), IsEnabled = exports };
+        menu.Items.Add(new MenuFlyoutItem { Text = L("来自转写原文", "From the transcript"), IsEnabled = false });
+        foreach (var format in new[] { Subtitles.Format.Srt, Subtitles.Format.Vtt })
+        {
+            var item = new MenuFlyoutItem { Text = format == Subtitles.Format.Srt ? "SRT…" : "VTT…" };
+            item.Click += (_, _) => export(format);
+            menu.Items.Add(item);
+        }
+        if (exports) return [menu];
+        return [menu, new MenuFlyoutItem { Text = L("重新转写这个文件后才能导出字幕", "Re-transcribe this file to export subtitles"), IsEnabled = false }];
+    }
+
+    /// <summary>
     /// The title of the comparison of what went in with the transcript: "What “Email reply” changed" for a custom mode's
     /// record (WO-136, the name it was made with), "What clean-up changed" for any other. As macOS'.
     /// </summary>

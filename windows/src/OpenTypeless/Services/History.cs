@@ -53,6 +53,12 @@ public sealed class DictationRecord
     /// </summary>
     [JsonPropertyName("chunkLayout")][JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? ChunkLayout { get; set; }
     /// <summary>
+    /// Where each chunk is in a transcribed file's recording (WO-153), so its transcript can be exported as subtitles; null
+    /// for a dictation, and for a file transcribed before 3.21.0 (re-transcribing it gives it them). Replaced whole, never
+    /// changed in place, so a copy can share it.
+    /// </summary>
+    [JsonPropertyName("chunkTimes")][JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public List<ChunkTime>? ChunkTimes { get; set; }
+    /// <summary>
     /// The language hint those chunks were transcribed with ("" auto-detect; null before it was saved): a retry with
     /// another one sends them again (see <see cref="TypelessCore.DictationSettings.ReusesTranscripts"/>).
     /// </summary>

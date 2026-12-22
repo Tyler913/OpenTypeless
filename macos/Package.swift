@@ -32,8 +32,18 @@ let package = Package(
                 .linkedFramework("Carbon"),
             ]
         ),
+        // The big test target isn't optimised in a release build: only scripts/perf.sh builds the tests in release, to
+        // run the performance budgets below, and whole-module optimisation of these 75 files took most of its 4-5
+        // minutes (WO-117). Debug builds (scripts/test.sh) are unchanged.
         .testTarget(
             name: "TypelessCoreTests",
+            dependencies: ["TypelessCore"],
+            swiftSettings: swiftSettings + [.unsafeFlags(["-Onone"], .when(configuration: .release))]
+        ),
+        // The performance budgets (scripts/perf.sh), on their own so a release build optimises only them and
+        // TypelessCore, which they measure. In a debug build (scripts/test.sh) the suite is there and skips its budgets.
+        .testTarget(
+            name: "TypelessCorePerfTests",
             dependencies: ["TypelessCore"],
             swiftSettings: swiftSettings
         ),

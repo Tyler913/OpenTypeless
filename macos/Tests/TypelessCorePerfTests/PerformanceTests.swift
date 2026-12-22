@@ -9,8 +9,12 @@ import Testing
 /// does too, and puts the results on the run's summary page). The inputs are sized so that work growing faster than
 /// the input takes seconds instead of milliseconds, and budgets leave a wide margin for slow, shared CI machines.
 /// The Windows suite (windows/tests/TypelessCore.Tests/PerformanceTests.cs) checks the same cases with the same numbers.
-/// Speech-to-text is answered by `MockOpenRouter`, which the pipeline tests also set: run this suite on its own
-/// (`scripts/perf.sh` filters for it).
+/// Speech-to-text is answered by this target's own `MockOpenRouter` (below).
+///
+/// WO-117: a test target of its own (`TypelessCorePerfTests`), depending on TypelessCore only, so a release build
+/// optimises just this file and the code it measures; the big `TypelessCoreTests` target is built without optimisation in
+/// release (Package.swift). `scripts/perf.sh` runs only this target; `scripts/test.sh` runs it with the rest, skipped
+/// without `OPENTYPELESS_PERF`.
 @Suite(.enabled(if: Performance.isEnabled), .serialized)
 struct PerformanceTests {
     /// The audio thread's work for each 40 ms block of a 20-minute dictation: hand the samples on through the sink,
@@ -295,3 +299,48 @@ enum Performance {
         return (0..<count).map { i in i % period < pause ? 0 : Int16(8000 * sin(Double(i) * 0.3)) }
     }
 }
+
+/// A fake speech-to-text server, copied from TypelessCoreTests' (PipelineTests.swift), which this target can't see: it
+/// answers each request with what `handler` returns.
+final class MockOpenRouter: URLProtocol {
+    nonisolated(unsafe) static var handler: ((URLRequest, Data) -> (Int, Data))?
+
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func stopLoading() {}
+
+    override func startLoading() {
+        // URLSession starts loading a request even when it was cancelled first (a dropped speculative tail, say). A server
+        // never sees such a request.
+        guard task?.state == .running else { return }
+        var body = request.httpBody ?? Data()
+        if body.isEmpty, let stream = request.httpBodyStream {
+            stream.open()
+            var buffer = [UInt8](repeating: 0, count: 65536)
+            while stream.hasBytesAvailable {
+                let n = stream.read(&buffer, maxLength: buffer.count)
+                if n <= 0 { break }
+                body.append(buffer, count: n)
+            }
+            stream.close()
+        }
+        let (status, data) = Self.handler!(request, body)
+        let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: data)
+        client?.urlProtocolDidFinishLoading(self)
+    }
+
+    static func session() -> URLSession {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [MockOpenRouter.self]
+        return URLSession(configuration: config)
+    }
+}
+
+// The XCTest-style shims this file uses, copied from TypelessCoreTests' (CoreTests.swift).
+func XCTAssertEqual<T: Equatable>(_ a: T, _ b: T, sourceLocation: SourceLocation = #_sourceLocation) {
+    #expect(a == b, sourceLocation: sourceLocation)
+}
+func XCTAssertTrue(_ v: Bool, sourceLocation: SourceLocation = #_sourceLocation) { #expect(v, sourceLocation: sourceLocation) }
+func XCTAssertNil<T>(_ v: T?, sourceLocation: SourceLocation = #_sourceLocation) { #expect(v == nil, sourceLocation: sourceLocation) }

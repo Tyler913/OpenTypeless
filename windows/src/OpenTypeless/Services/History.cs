@@ -147,6 +147,8 @@ public sealed class DictationRecord
 
     /// <summary>Transcribed from a file rather than dictated: never pasted, and not in the Home page's dictation totals.</summary>
     [JsonIgnore] public bool IsFile => Source == RecordSource.File;
+    /// <summary>What History's filter chips file it under (WO-99): a dictation, question, edit, translation or file.</summary>
+    [JsonIgnore] public HistoryKind Kind => HistoryKinds.Of(Mode, IsFile);
 
     [JsonIgnore] public string Folder => Path.Combine(AppPaths.Sessions, Id);
     [JsonIgnore] public string AudioPath => Path.Combine(Folder, "audio.wav");
@@ -309,6 +311,17 @@ public sealed class HistoryStore
 
     private readonly List<DictationRecord> _records = new();
     public IReadOnlyList<DictationRecord> Records => _records;
+
+    /// <summary>How many records there are of each kind, for History's filter chips (WO-99).</summary>
+    public Dictionary<HistoryKind, int> KindCounts() => HistoryKinds.Counts(_records.Select(r => r.Kind));
+
+    /// <summary>
+    /// The Ask conversation <paramref name="record"/> is in, oldest first (WO-99): its first question and the follow-ups
+    /// that point to it; empty for a record in none.
+    /// </summary>
+    public List<DictationRecord> Conversation(DictationRecord record) => record.IsAsk
+        ? AskThreads.Conversation(record.Id, record.AskThread, _records, r => r.Id, r => r.AskThread, r => r.Date)
+        : [];
 
     private readonly DispatcherQueueTimer? _retentionTimer;
     /// <summary>

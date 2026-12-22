@@ -507,7 +507,8 @@ def report(errors, live_errors, live, not_key=()):
              "Vocabulary & Style and Apps wide with far more in their lists than anyone starts with (`crowded-*`), "
              f"so every list is seen bounded; in {LIGHT_USED} History wide on a dictation of about 3,000 characters that "
              "clean-up rewrote, its first screen, its comparison at the end and the comparison after Next "
-             "(`history-long-*`), and in German at the minimum, its summary at the top (`narrow-de-history-long`). "
+             "(`history-long-*`), and in German at the minimum, its summary at the top (`narrow-de-history-long`), then a "
+             "three-turn Ask conversation and the Questions chip on (`history-conversation`, `history-filter-questions`). "
              "This does not test clicks or compare visual baselines. A contact sheet per scenario "
              "(`contact-<scenario>.png`) is at the root of the snapshots artifact.\n\n")
     text += ("\n".join(f"- {error}" for error in errors) if errors

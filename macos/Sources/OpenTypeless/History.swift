@@ -165,6 +165,8 @@ struct DictationRecord: Codable, Identifiable, Equatable {
 
     /// Transcribed from a file rather than dictated: never pasted, and not in the Home page's dictation totals.
     var isFile: Bool { source == .file }
+    /// What History's filter chips file it under (WO-99): a dictation, question, edit, translation or file.
+    var kind: HistoryKind { HistoryKind.of(mode: mode, isFile: isFile) }
 
     var folder: URL { AppPaths.sessions.appendingPathComponent(id, isDirectory: true) }
     var audioURL: URL { folder.appendingPathComponent("audio.wav") }
@@ -286,6 +288,17 @@ final class HistoryStore: ObservableObject {
     func showSnapshotSample(_ record: DictationRecord) -> () -> Void {
         records.insert(record, at: 0)
         return { [weak self] in self?.records.removeAll { $0.id == record.id } }
+    }
+
+    /// How many records there are of each kind, for History's filter chips (WO-99).
+    func kindCounts() -> [HistoryKind: Int] { HistoryKinds.counts(records.lazy.map(\.kind)) }
+
+    /// The Ask conversation `record` is in, oldest first (WO-99): its first question and the follow-ups that point to it;
+    /// empty for a record in none.
+    func conversation(of record: DictationRecord) -> [DictationRecord] {
+        guard record.isAsk else { return [] }
+        return AskThreads.conversation(of: record.id, thread: record.askThread, in: records, id: \.id, thread: \.askThread,
+                                       date: \.date)
     }
 
     func update(_ record: DictationRecord) {

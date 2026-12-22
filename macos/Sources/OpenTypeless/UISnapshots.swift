@@ -142,6 +142,7 @@ enum UISnapshots {
                 try captureHistoryLong(language: language, controller: controller, dir: dir)
                 try captureHistoryDeleted(language: language, controller: controller, dir: dir)
                 try captureHistoryLongNarrow(controller: controller, dir: dir)
+                try captureHistoryConversation(language: language, controller: controller, dir: dir)
             }
             if live {
                 // From the real window (WO-26), best effort: a picture that can't be taken is left out and reported
@@ -694,6 +695,59 @@ enum UISnapshots {
         navigation.page = .history
         try save(NSHostingView(rootView: settingsView(navigation, controller: controller)),
                  sizes: [(settingsMinimum, nil), (settingsMinimum, dir.appendingPathComponent("narrow-de-history-long.png"))])
+    }
+
+    /// The filter chip History opens with in a snapshot (`history-filter-questions-<lang>.png`, WO-99); nil for All.
+    nonisolated(unsafe) static var historyKindFilter: HistoryKind?
+
+    /// A made-up conversation of three questions (WO-99), oldest first, as History saves one: the follow-ups point to the
+    /// first by `askThread`. Never asked, never saved. The same on Windows.
+    static func sampleConversation(now: Date = Date()) -> [DictationRecord] {
+        let turns: [(question: String, answer: String, seconds: Double)] = [
+            ("What's the git command to see the last five commits on one line each?",
+             "git log --oneline -5\nEach line is a commit's short hash and its message.", 3.1),
+            ("How do I see what changed in the second one?",
+             "git show HEAD~1\nThis prints that commit's message and its changes.", 2.4),
+            ("And only the names of the files?",
+             "git show --name-only HEAD~1\nThis lists the files the commit changed, without the changes.", 1.8),
+        ]
+        var records: [DictationRecord] = []
+        for (index, turn) in turns.enumerated() {
+            var record = DictationRecord(id: "snapshot-ask-\(index + 1)", date: now.addingTimeInterval(Double(index - 3) * 60))
+            record.status = .done
+            record.duration = turn.seconds
+            record.mode = AskCommand.recordMode
+            record.rawText = turn.question
+            record.answer = turn.answer
+            record.askThread = index == 0 ? nil : "snapshot-ask-1"
+            records.append(record)
+        }
+        return records
+    }
+
+    /// WO-99 (with `--history-long`, en-light-used): `history-conversation-<lang>.png`, History wide on the second turn of
+    /// a made-up three-turn conversation, its "Conversation" under the answer; then `history-filter-questions-<lang>.png`,
+    /// History with the Questions chip on, on the newest question. Nothing is asked or saved. As Windows.
+    private static func captureHistoryConversation(language: AppLanguage, controller: SessionController, dir: URL) throws {
+        let turns = sampleConversation()
+        // Oldest first, each put first in History, so the newest ends on top.
+        let removals = turns.map { HistoryStore.shared.showSnapshotSample($0) }
+        historySelection = turns[1].id
+        defer {
+            historySelection = nil
+            historyKindFilter = nil
+            for remove in removals.reversed() { remove() }
+        }
+        let conversation = SettingsNavigation()
+        conversation.page = .history
+        try save(NSHostingView(rootView: settingsView(conversation, controller: controller)), size: settingsWide,
+                 to: dir.appendingPathComponent("history-conversation-\(language.rawValue).png"))
+        historySelection = nil
+        historyKindFilter = .question
+        let filtered = SettingsNavigation()
+        filtered.page = .history
+        try save(NSHostingView(rootView: settingsView(filtered, controller: controller)), size: settingsWide,
+                 to: dir.appendingPathComponent("history-filter-questions-\(language.rawValue).png"))
     }
 
     /// History shows "Deleted dictation · Undo" over its detail as if one had just been deleted (`history-deleted-<lang>`,

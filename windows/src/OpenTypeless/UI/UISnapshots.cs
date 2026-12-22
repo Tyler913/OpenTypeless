@@ -147,6 +147,10 @@ public static class UISnapshots
                     await CaptureHistoryLong(window, directory, language, sizes);
                     await CaptureHistoryDeleted(window, directory, language, sizes);
                     await CaptureHistoryLongNarrow(window, directory, sizes);
+                    // WO-99: a conversation and the Questions chip, wide again.
+                    window.AppWindow.Move(new Windows.Graphics.PointInt32(area.X, area.Y));
+                    window.AppWindow.Resize(new Windows.Graphics.SizeInt32((int)Math.Round(longWidth * scale), (int)Math.Round(longHeight * scale)));
+                    await CaptureHistoryConversation(window, directory, language, sizes);
                 }
                 // WO-84: Ask and sync switched on, wide.
                 {
@@ -793,6 +797,80 @@ public static class UISnapshots
     /// Set and read on the UI thread only.
     /// </summary>
     public static string? HistorySelection { get; private set; }
+
+    /// <summary>
+    /// The filter chip History opens with in a snapshot (<c>history-filter-questions-&lt;lang&gt;.png</c>, WO-99); null for
+    /// All. Set and read on the UI thread only.
+    /// </summary>
+    public static HistoryKind? HistoryKindFilter { get; private set; }
+
+    /// <summary>
+    /// A made-up conversation of three questions (WO-99), oldest first, as History saves one: the follow-ups point to the
+    /// first by AskThread. Never asked, never saved. The same on macOS.
+    /// </summary>
+    internal static List<DictationRecord> SampleConversation()
+    {
+        (string Question, string Answer, double Seconds)[] turns =
+        [
+            ("What's the git command to see the last five commits on one line each?",
+             "git log --oneline -5\nEach line is a commit's short hash and its message.", 3.1),
+            ("How do I see what changed in the second one?",
+             "git show HEAD~1\nThis prints that commit's message and its changes.", 2.4),
+            ("And only the names of the files?",
+             "git show --name-only HEAD~1\nThis lists the files the commit changed, without the changes.", 1.8),
+        ];
+        var now = DateTimeOffset.Now;
+        return turns.Select((turn, index) => new DictationRecord
+        {
+            Id = $"snapshot-ask-{index + 1}",
+            Date = now.AddMinutes(index - 3),
+            Status = DictationStatus.Done,
+            Duration = turn.Seconds,
+            Mode = AskCommand.RecordMode,
+            RawText = turn.Question,
+            Answer = turn.Answer,
+            AskThread = index == 0 ? null : "snapshot-ask-1",
+        }).ToList();
+    }
+
+    /// <summary>
+    /// WO-99 (with <c>--history-long</c>, en-light-used): <c>history-conversation-&lt;lang&gt;.png</c>, History wide on the
+    /// second turn of a made-up three-turn conversation, its "Conversation" under the answer; then
+    /// <c>history-filter-questions-&lt;lang&gt;.png</c>, History with the Questions chip on, on the newest question.
+    /// Nothing is asked or saved. As macOS.
+    /// </summary>
+    private static async Task CaptureHistoryConversation(SettingsWindow window, string directory, AppLanguage language, List<string> log)
+    {
+        var turns = SampleConversation();
+        // Oldest first, each put first in History, so the newest ends on top.
+        var removals = turns.Select(turn => HistoryStore.Shared.ShowSnapshotSample(turn)).ToList();
+        HistorySelection = turns[1].Id;
+        try
+        {
+            window.Navigate(SettingsPage.Home);
+            await Task.Delay(300);
+            window.Navigate(SettingsPage.History);
+            await Task.Delay(1200);
+            var conversationName = $"history-conversation-{language.RawValue()}.png";
+            log.Add($"{conversationName}: window {window.AppWindow.Size.Width} × {window.AppWindow.Size.Height} px");
+            await Capture((FrameworkElement)window.Content, Path.Combine(directory, conversationName));
+            HistorySelection = null;
+            HistoryKindFilter = HistoryKind.Question;
+            window.Navigate(SettingsPage.Home);
+            await Task.Delay(300);
+            window.Navigate(SettingsPage.History);
+            await Task.Delay(1200);
+            var filterName = $"history-filter-questions-{language.RawValue()}.png";
+            log.Add($"{filterName}: window {window.AppWindow.Size.Width} × {window.AppWindow.Size.Height} px");
+            await Capture((FrameworkElement)window.Content, Path.Combine(directory, filterName));
+        }
+        finally
+        {
+            HistorySelection = null;
+            HistoryKindFilter = null;
+            for (var i = removals.Count - 1; i >= 0; i--) removals[i]();
+        }
+    }
 
     /// <summary>
     /// <c>--history-long</c> (WO-64; run_snapshots.py passes it in en-light-used, whose data has a dictation of about

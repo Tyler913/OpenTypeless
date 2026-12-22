@@ -10174,6 +10174,15 @@ extension Translations {
     "ru": "Не удалось экспортировать субтитры",
     "fr": "Impossible d’exporter les sous-titres",
     "de": "Untertitel konnten nicht exportiert werden"
+  },
+  "In {0}: {1}": {
+    "ja": "{0} では: {1}",
+    "ko": "{0}에서: {1}",
+    "es": "En {0}: {1}",
+    "pt": "Em {0}: {1}",
+    "ru": "В {0}: {1}",
+    "fr": "Dans {0} : {1}",
+    "de": "In {0}: {1}"
   }
 }
 

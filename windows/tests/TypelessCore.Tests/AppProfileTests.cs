@@ -127,6 +127,45 @@ public class AppProfileTests
     }
 
     [Fact]
+    public void FrontModeFollowsSharedCases()
+    {
+        // WO-154: the panel's "In Outlook: Email reply", only for an app whose profile's mode runs.
+        var section = Cases()["frontMode"]!;
+        var modes = CustomModes.Decode(section["available"]).Modes;
+        var profiles = section["profiles"]!.AsArray().Select(p => AppProfile.FromJson(p)!).ToList();
+        var cases = section["cases"]!.AsArray();
+        Assert.True(cases.Count >= 5);
+        foreach (var node in cases)
+        {
+            var name = (string)node!["name"]!;
+            var line = AppProfile.FrontMode(profiles, modes, (string?)node["app"]);
+            Assert.True(line?.AppName == (string?)node["appName"], name + ": " + line?.AppName);
+            Assert.True(line?.Mode.Id == (string?)node["mode"], name);
+        }
+        Assert.Null(AppProfile.FrontMode([], modes, "olk.exe"));
+    }
+
+    [Fact]
+    public void PanelModesFollowSharedCases()
+    {
+        // WO-154: the modes the panel's Your modes tile lists, by slot, at most six.
+        foreach (var node in Cases()["panelModes"]!["cases"]!.AsArray())
+        {
+            var name = (string)node!["name"]!;
+            var modes = CustomModes.Decode(node["modes"]).Modes;
+            var slots = new Dictionary<int, string>();
+            foreach (var (key, value) in node["slots"]!.AsObject())
+            {
+                if (int.TryParse(key, out var slot)) slots[slot] = (string)value!;
+            }
+            var rows = PanelModeList.Rows(modes, slots);
+            var expected = node["expected"]!.AsArray().Select(id => (string)id!).ToList();
+            Assert.True(expected.SequenceEqual(rows.Select(m => m.Id)), name + ": " + string.Join(", ", rows.Select(m => m.Id)));
+            Assert.True(rows.Count <= CustomModes.Limit, name);
+        }
+    }
+
+    [Fact]
     public void StoredStrengthFollowsSharedCases()
     {
         foreach (var node in Cases()["stored"]!.AsArray())

@@ -144,7 +144,9 @@ import Testing
                 back.add(part)
                 return Self.answer("alone: " + part)
             }
-            let came = await back.wait(for: part, seconds: 10)
+            // 30 s: only how long a starved runner may take to schedule the request on its own (3.18.0's first Intel run:
+            // none of the three went out within 10 s while the whole suite ran beside it); it returns as soon as it's in.
+            let came = await back.wait(for: part, seconds: 30)
             #expect(came, "the request on its own never came back")
             try await Task.sleep(nanoseconds: 100_000_000)
             return Self.answer(part)

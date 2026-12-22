@@ -179,6 +179,15 @@ extension Exports {
     static func subtitleType(_ format: Subtitles.Format) -> UTType {
         UTType(filenameExtension: format.fileExtension) ?? .plainText
     }
+
+    /// The type the save dialog offers for text with timestamps (WO-162): plain text, or Markdown as the History export
+    /// names it.
+    static func timestampedType(_ format: Subtitles.TextFormat) -> UTType {
+        switch format {
+        case .text: return .plainText
+        case .markdown: return UTType(filenameExtension: "md", conformingTo: .plainText) ?? .plainText
+        }
+    }
 }
 
 extension HistoryExport.Format {

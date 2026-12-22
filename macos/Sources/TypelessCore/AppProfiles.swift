@@ -376,4 +376,28 @@ public enum PanelModeList {
         }
         return Array(sorted.map(\.element).prefix(CustomModes.limit))
     }
+
+    /// The screen height (points on macOS, DIPs on Windows) from which the tile lists every row (WO-160).
+    public static let fullHeight: Double = 900
+    /// The screen height from which it lists `middleRows`; below it, `fewestRows`.
+    public static let middleHeight: Double = 800
+    public static let middleRows = 4
+    public static let fewestRows = 3
+
+    /// How many of `count` listed modes the tile shows on a screen whose visible height is `screenHeight` (WO-160), and
+    /// how many it leaves to its "+ N more" row (which lands on Keys & modes › Modes): all of them from `fullHeight`,
+    /// `middleRows` from `middleHeight`, `fewestRows` below it, and never more than `count`. `more` is 0 when all show.
+    public static func shown(count: Int, screenHeight: Double) -> (rows: Int, more: Int) {
+        let listed = max(0, count)
+        let limit: Int
+        if screenHeight >= fullHeight {
+            limit = listed
+        } else if screenHeight >= middleHeight {
+            limit = middleRows
+        } else {
+            limit = fewestRows
+        }
+        let rows = min(listed, limit)
+        return (rows: rows, more: listed - rows)
+    }
 }

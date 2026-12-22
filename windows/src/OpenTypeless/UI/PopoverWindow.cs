@@ -268,9 +268,33 @@ public sealed class PopoverWindow : Window
             _settings.CustomModes.Count, YourModesKey(), FrontLine() ?? "");
     }
 
-    /// <summary>The Your modes tile's rows as a key for <see cref="RenderKey"/>: each mode's ID, name and keys.</summary>
-    private string YourModesKey() => string.Join("|", PanelModeList.Rows(_settings.CustomModes, _settings.CustomModeSlots)
-        .Select(listed => listed.Id + ":" + listed.Name + ":" + string.Join("+", ModeKeys(listed) ?? Array.Empty<string>())));
+    /// <summary>
+    /// The Your modes tile's rows as a key for <see cref="RenderKey"/>: each mode's ID, name and keys, and how many the
+    /// screen shows (WO-160).
+    /// </summary>
+    private string YourModesKey()
+    {
+        var listed = PanelModeList.Rows(_settings.CustomModes, _settings.CustomModeSlots);
+        var shownRows = PanelModeList.Shown(listed.Count, ScreenHeightDips()).Rows;
+        return shownRows + "#" + string.Join("|", listed
+            .Select(mode => mode.Id + ":" + mode.Name + ":" + string.Join("+", ModeKeys(mode) ?? Array.Empty<string>())));
+    }
+
+    /// <summary>The screen height the snapshots list the modes for (WO-160): all 3 sample modes show.</summary>
+    private const double SnapshotScreenHeight = 1080;
+
+    /// <summary>
+    /// The visible height, in DIPs, of the work area of the monitor the panel opens on (the tray icon's, as
+    /// <see cref="Place"/> takes it), for <see cref="PanelModeList.Shown"/> (WO-160); 1080 in the snapshots.
+    /// </summary>
+    private double ScreenHeightDips()
+    {
+        if (UISnapshots.Active) return SnapshotScreenHeight;
+        var center = new Win32.POINT { X = (_anchor.Left + _anchor.Right) / 2, Y = (_anchor.Top + _anchor.Bottom) / 2 };
+        var (work, _, scale) = WindowHelpers.MonitorAt(center);
+        var height = work.Bottom - work.Top;
+        return height > 0 && scale > 0 ? height / scale : PanelModeList.FullHeight;
+    }
 
     /// <summary>The caps of the key of <paramref name="listed"/>'s slot, as Keys &amp; modes shows them; null with no key.</summary>
     private IReadOnlyList<string>? ModeKeys(CustomMode listed)
@@ -289,9 +313,7 @@ public sealed class PopoverWindow : Window
     /// </summary>
     private string? FrontLine()
     {
-        var front = UISnapshots.Active ? SnapshotFrontApp : _appBefore;
-        if (front is null) return null;
-        if (AppProfile.FrontMode(_settings.AppProfiles, _settings.CustomModes, front) is not { } line) return null;
+        if (FrontMode() is not { } line) return null;
         var app = line.AppName;
         var mode = line.Mode.Name;
         return L($"在「{app}」里：{mode}", $"In {app}: {mode}");
@@ -646,6 +668,16 @@ public sealed class PopoverWindow : Window
         return grid;
     }
 
+    /// <summary>
+    /// What the dictation key runs in the app that was in front as the panel opened (WO-154), when its profile's mode runs;
+    /// null otherwise. The line over the rows names it (<see cref="FrontLine"/>), and its row has the dot (WO-160).
+    /// </summary>
+    private AppProfile.FrontModeLine? FrontMode()
+    {
+        var front = UISnapshots.Active ? SnapshotFrontApp : _appBefore;
+        return front is null ? null : AppProfile.FrontMode(_settings.AppProfiles, _settings.CustomModes, front);
+    }
+
     /// <summary>Keys &amp; modes › Modes › Your modes, where the tile lands (WO-125).</summary>
     private static SettingsAnchor YourModesAnchor => new(SettingsPage.Keys, HomeModes.SectionTitle, L("你的模式", "Your modes"));
 
@@ -654,7 +686,10 @@ public sealed class PopoverWindow : Window
     /// modes' hue (a click opens Keys &amp; modes › Modes, as the tile with none does), then "In Outlook: Email reply" when the
     /// app in front runs a mode (<see cref="FrontLine"/>), then one row a mode, in its key's slot order: its name cut
     /// whole-word as the capsule's badge is, and its keys (or "Not set"), a click landing on the mode's row in Keys &amp;
-    /// modes. As tall as its rows, of which there are at most <see cref="CustomModes.Limit"/>. As macOS' YourModesList.
+    /// modes. As tall as its rows, of which there are at most <see cref="CustomModes.Limit"/>. WO-160: the rows the
+    /// screen has room for (<see cref="PanelModeList.Shown"/>), then "+ N more" landing on Keys &amp; modes › Modes, as the
+    /// title does; the row of the mode the front line names has a small dot in Keys &amp; modes' hue in the glyph's column,
+    /// so it adds no height. As macOS' YourModesList.
     /// </summary>
     private FrameworkElement YourModesList(string title, List<CustomMode> listed)
     {
@@ -683,6 +718,7 @@ public sealed class PopoverWindow : Window
         };
         stack.Children.Add(header);
 
+        var frontMode = FrontMode();
         if (FrontLine() is { } front)
         {
             // Under the title, at the rows' text edge: what the app in front runs, on up to two lines.
@@ -694,9 +730,11 @@ public sealed class PopoverWindow : Window
         }
 
         var rows = new StackPanel { Spacing = 1 };
-        foreach (var mode in listed)
+        var (shownRows, moreRows) = PanelModeList.Shown(listed.Count, ScreenHeightDips());
+        foreach (var mode in listed.Take(shownRows))
         {
             var keys = ModeKeys(mode);
+            var isMarked = frontMode is not null && frontMode.Mode.Id == mode.Id;
             var name = Ui.Text(CustomModes.Badge(mode.Name), TextRole.Body);
             name.TextTrimming = TextTrimming.CharacterEllipsis;
             name.VerticalAlignment = VerticalAlignment.Center;
@@ -705,15 +743,29 @@ public sealed class PopoverWindow : Window
                 : Ui.Text(L("未设置", "Not set"), TextRole.Caption, Ui.Secondary);
             trailing.VerticalAlignment = VerticalAlignment.Center;
             var rowGrid = ListRowGrid();
+            if (isMarked)
+            {
+                // The glyph's column: the dot for the mode the app in front runs.
+                rowGrid.Children.Add(new Microsoft.UI.Xaml.Shapes.Ellipse
+                {
+                    Width = MarkDot,
+                    Height = MarkDot,
+                    Fill = hue,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center,
+                });
+            }
             Grid.SetColumn(name, 1);
             rowGrid.Children.Add(name);
             Grid.SetColumn(trailing, 2);
             rowGrid.Children.Add(trailing);
             var row = ListRowButton(rowGrid);
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(row, mode.Name);
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetItemStatus(row,
-                keys is not null ? string.Join(" + ", keys) : L("未设置", "Not set"));
-            ToolTipService.SetToolTip(row, mode.Name);
+            var keyText = keys is not null ? string.Join(" + ", keys) : L("未设置", "Not set");
+            var markedApp = frontMode?.AppName ?? "";
+            var runsHere = L($"在「{markedApp}」里运行", $"Runs in {markedApp}");
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetItemStatus(row, isMarked ? runsHere + ", " + keyText : keyText);
+            ToolTipService.SetToolTip(row, isMarked ? mode.Name + " · " + runsHere : mode.Name);
             var anchor = new SettingsAnchor(SettingsPage.Keys, HomeModes.SectionTitle, mode.Name);
             row.Click += (_, _) =>
             {
@@ -722,9 +774,34 @@ public sealed class PopoverWindow : Window
             };
             rows.Children.Add(row);
         }
+        if (moreRows > 0)
+        {
+            // "+ 2 more", at the rows' text edge: the modes the screen had no room for.
+            var moreCount = LocalNumbers.Current.Count(moreRows);
+            var moreLabel = L($"还有 {moreCount} 个", $"+ {moreCount} more");
+            var moreText = Ui.Text(moreLabel, TextRole.Caption, Ui.Secondary);
+            moreText.TextTrimming = TextTrimming.CharacterEllipsis;
+            moreText.VerticalAlignment = VerticalAlignment.Center;
+            var moreGrid = ListRowGrid();
+            Grid.SetColumn(moreText, 1);
+            Grid.SetColumnSpan(moreText, 2);
+            moreGrid.Children.Add(moreText);
+            var moreRow = ListRowButton(moreGrid);
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(moreRow, moreLabel);
+            ToolTipService.SetToolTip(moreRow, L("在「按键与模式」里设置", "Set in Keys & modes"));
+            moreRow.Click += (_, _) =>
+            {
+                Dismiss();
+                OpenLanded(YourModesAnchor);
+            };
+            rows.Children.Add(moreRow);
+        }
         stack.Children.Add(rows);
         return Module(stack);
     }
+
+    /// <summary>The side of the dot on the row of the mode the app in front runs (WO-160), as macOS'.</summary>
+    private const double MarkDot = 6;
 
     /// <summary>A row of the Your modes list: the glyph's column (16 wide, empty under the title), the text, the keys.</summary>
     private static Grid ListRowGrid()

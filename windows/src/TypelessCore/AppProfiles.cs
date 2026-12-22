@@ -393,4 +393,26 @@ public static class PanelModeList
             .Take(CustomModes.Limit)
             .ToList();
     }
+
+    /// <summary>The screen height (DIPs; points on macOS) from which the tile lists every row (WO-160).</summary>
+    public const double FullHeight = 900;
+    /// <summary>The screen height from which it lists <see cref="MiddleRows"/>; below it, <see cref="FewestRows"/>.</summary>
+    public const double MiddleHeight = 800;
+    public const int MiddleRows = 4;
+    public const int FewestRows = 3;
+
+    /// <summary>
+    /// How many of <paramref name="count"/> listed modes the tile shows on a screen whose visible height is
+    /// <paramref name="screenHeight"/> (WO-160), and how many it leaves to its "+ N more" row (which lands on Keys &amp;
+    /// modes › Modes): all of them from <see cref="FullHeight"/>, <see cref="MiddleRows"/> from <see cref="MiddleHeight"/>,
+    /// <see cref="FewestRows"/> below it, and never more than <paramref name="count"/>. <c>More</c> is 0 when all show.
+    /// As macOS'.
+    /// </summary>
+    public static (int Rows, int More) Shown(int count, double screenHeight)
+    {
+        var listed = Math.Max(0, count);
+        var limit = screenHeight >= FullHeight ? listed : screenHeight >= MiddleHeight ? MiddleRows : FewestRows;
+        var rows = Math.Min(listed, limit);
+        return (rows, listed - rows);
+    }
 }

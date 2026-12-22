@@ -159,6 +159,22 @@ import Testing
         }
     }
 
+    /// WO-160: how many of the listed modes the panel shows by the screen's height, and how many "+ N more" counts.
+    @Test func panelShownFollowsSharedCases() throws {
+        let section = try Self.cases()["panelShown"] as! [String: Any]
+        let cases = section["cases"] as! [[String: Any]]
+        #expect(cases.count >= 15)
+        for item in cases {
+            let count = (item["count"] as! NSNumber).intValue
+            let height = (item["screenHeight"] as! NSNumber).doubleValue
+            let shown = PanelModeList.shown(count: count, screenHeight: height)
+            let name = "\(count) at \(height)"
+            #expect(shown.rows == (item["rows"] as! NSNumber).intValue, "\(name)")
+            #expect(shown.more == (item["more"] as! NSNumber).intValue, "\(name)")
+            #expect(shown.rows + shown.more == count, "\(name)")
+        }
+    }
+
     @Test func storedStrengthFollowsSharedCases() throws {
         for item in try Self.cases()["stored"] as! [[String: Any]] {
             let actual = PolishStrength.stored(enabled: item["enabled"] as? Bool, level: item["level"] as? String)

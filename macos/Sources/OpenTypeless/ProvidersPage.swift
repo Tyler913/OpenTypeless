@@ -16,6 +16,9 @@ final class ProvidersModel: ObservableObject {
     @Published var expanded: Set<ProviderID> = []
     @Published var shown: Set<ProviderID> = []
     @Published var justAdded: ProviderID?
+    /// Add a provider's list, folded by default (WO-107: the title's Add provider adds directly). Open in the crowded
+    /// snapshot, so CI sees the bounded list; a landing on the section opens it.
+    @Published var addOpen = false
 
     /// OpenRouter always (the one we recommend), then every provider set up or shown since the page opened, and those
     /// just removed whose Undo still stands, in their place.
@@ -121,11 +124,21 @@ struct ProvidersPage: View {
                 addRows(available.filter { $0.group == .local }, afterFirst: true)
             }
             // The cloud providers not set up yet, a row each with Add, in the Add menu's order; what each does under its name.
+            // Folded under one row with their count (WO-107), since the title's Add provider adds them too.
             let cloud = available.filter { $0.group != .local }
             if !cloud.isEmpty {
                 CardSection(title: UiLines.addProvider) {
-                    BoundedList(items: cloud, searchPrompt: Self.searchPrompt, searchKey: Self.searchText) { id in
-                        AddProviderRow(id: id) { model.add(id, settings: settings) }
+                    FoldRow(icon: "plus.circle", title: Self.moreTitle(cloud.count), summary: Self.moreSummary(cloud),
+                            isOpen: $model.addOpen) {
+                        EmptyView()
+                    }
+                    if model.addOpen {
+                        CardDivider()
+                        BoundedList(items: cloud, searchPrompt: Self.searchPrompt, searchKey: Self.searchText) { id in
+                            AddProviderRow(id: id) { model.add(id, settings: settings) }
+                        }
+                        // Set in by the fold's indent, as every folded group's rows.
+                        .padding(.leading, FoldIndent.rows)
                     }
                 }
             }
@@ -133,6 +146,7 @@ struct ProvidersPage: View {
         .onAppear {
             // The crowded snapshot (WO-51) lists more as if they'd been added; nothing is saved.
             model.shown = Set(ProviderID.allCases.filter(settings.isSetUp)).union(UISnapshots.crowdedProviders)
+            if !UISnapshots.crowdedProviders.isEmpty { model.addOpen = true }
             // Open only what needs a key now: a provider a step uses that has none (round 11: a quiet list).
             model.expanded = Set([settings.sttProvider, settings.polishProvider].filter { settings.isInUse($0) && !settings.isConfigured($0) })
             openForLanding()
@@ -152,6 +166,17 @@ struct ProvidersPage: View {
     @Environment(\.settingsLanding) private var landing
 
     static var yourProvidersTitle: String { L("你的服务商", "Your providers") }
+
+    /// Add a provider's fold (WO-107): "14 more providers".
+    static func moreTitle(_ count: Int) -> String {
+        count == 1 ? L("另有 1 个服务商", "1 more provider") : L("另有 \(count) 个服务商", "\(count) more providers")
+    }
+
+    /// The fold's line while it's closed: the first few names ("OpenAI · Groq · Gemini · …").
+    static func moreSummary(_ ids: [ProviderID]) -> String {
+        let names = ids.prefix(3).map(\.displayName)
+        return (names + (ids.count > 3 ? ["…"] : [])).joined(separator: " · ")
+    }
 
     /// What a list's search field finds a provider by: its name, what it does and its identifier.
     static func searchText(_ id: ProviderID) -> String {
@@ -200,8 +225,10 @@ struct ProvidersPage: View {
         }
     }
 
-    /// A landing on a provider (Home's Fix, the steps' Add key: the provider's name as the section) opens its row.
+    /// A landing on a provider (Home's Fix, the steps' Add key: the provider's name as the section) opens its row; one on
+    /// Add a provider (search) opens its fold.
     private func openForLanding() {
+        if let anchor = landing?.anchor, anchor.page == .ai, anchor.section == UiLines.addProvider { model.addOpen = true }
         guard let anchor = landing?.anchor, anchor.page == .ai,
               let id = ProviderID.allCases.first(where: { $0.displayName == anchor.section }) else { return }
         model.shown.insert(id)

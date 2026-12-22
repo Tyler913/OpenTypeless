@@ -37,6 +37,11 @@ public sealed class ProvidersPage : PageBase
     private BoundedList? _yourList;
     private SheetColumns? _columns;
     private CardSection? _addSection;
+    /// <summary>
+    /// Add a provider's list, folded by default (WO-107: the title's Add provider adds directly). Open in the crowded
+    /// snapshot, so CI sees the bounded list; a landing on the section opens it. As macOS.
+    /// </summary>
+    private bool _addOpen = UISnapshots.CrowdedProviders.Count > 0;
 
     /// <summary>What the "?" by AI providers' title says (WO-100): how the providers' keys work, under the steps that use them.</summary>
     internal static string Help => L("填写 API Key。语音转文字和文字整理可以使用不同的服务商。",
@@ -83,6 +88,14 @@ public sealed class ProvidersPage : PageBase
 
     private static string YourProvidersTitle => L("你的服务商", "Your providers");
 
+    /// <summary>Add a provider's fold (WO-107): "14 more providers". As macOS.</summary>
+    private static string MoreTitle(int count) =>
+        count == 1 ? L("另有 1 个服务商", "1 more provider") : L($"另有 {count} 个服务商", $"{count} more providers");
+
+    /// <summary>The fold's line while it's closed: the first few names ("OpenAI · Groq · Gemini · …").</summary>
+    private static string MoreSummary(List<ProviderId> ids) =>
+        string.Join(" · ", ids.Take(3).Select(id => id.DisplayName()).Concat(ids.Count > 3 ? ["…"] : Array.Empty<string>()));
+
     /// <summary>A provider list's search field's placeholder (WO-51).</summary>
     private static string SearchPrompt => L("搜索服务商", "Search providers");
 
@@ -95,6 +108,13 @@ public sealed class ProvidersPage : PageBase
     /// </summary>
     protected override bool RevealForLanding(string section, string? row)
     {
+        // Add a provider (search): its fold opens (WO-107).
+        if (row == null && section == UiLines.AddProvider && !_addOpen && _addSection != null)
+        {
+            _addOpen = true;
+            RefreshAddSection();
+            return true;
+        }
         if (row != null || ProviderIdExtensions.All.Cast<ProviderId?>().FirstOrDefault(p => p!.Value.DisplayName() == section) is not { } id) return false;
         if (_shown.Contains(id) && _expanded.Contains(id)) return false;
         _shown.Add(id);
@@ -170,7 +190,15 @@ public sealed class ProvidersPage : PageBase
         var add = new CardSection { Title = UiLines.AddProvider };
         var addList = new BoundedList(SearchPrompt);
         foreach (var id in cloud) addList.Add(AddRow(id), SearchText(id));
-        add.Body.Add(addList);
+        // Folded under one row with their count (WO-107), since the title's Add provider adds them too.
+        var fold = new FoldGroup(new CardRow { Glyph = Glyphs.Add, Title = MoreTitle(cloud.Count) })
+        {
+            Summary = MoreSummary(cloud),
+        };
+        fold.Add(addList);
+        fold.IsOpen = _addOpen;
+        fold.OpenChanged = open => _addOpen = open;
+        add.Body.Add(fold);
         return add;
     }
 

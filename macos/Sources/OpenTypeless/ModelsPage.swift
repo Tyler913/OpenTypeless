@@ -873,6 +873,37 @@ private struct PriceRow: View {
 
 /// The monthly spending limit: off by default; when on, a reminder in the capsule as this month's spend nears it and
 /// when it reaches it (see `SpendLimit`). It never stops a dictation.
+/// AI providers' spend line under its title (WO-107): "This month $0.41 · No limit ›", or "This month · Limit $5, $0.41
+/// used ›" while a limit is set; it lands on Spending, the page's last section. The month's figure is Home's "This month"
+/// (`UsageStore`'s ledger). Not shown before the first priced dictation: there's nothing to say yet. As Windows'
+/// `ModelsPage.SpendLine`.
+struct SpendSummaryLine: View {
+    @ObservedObject var settings: AppSettings
+    @ObservedObject var navigation: SettingsNavigation
+    @ObservedObject var usage = UsageStore.shared
+
+    var body: some View {
+        if usage.ledger.totals().cost > 0 {
+            Button(Self.text(month: usage.ledger.month(CalendarDay(Date())).cost, limit: settings.activeSpendLimit)) {
+                navigation.land(on: Self.anchor)
+            }
+            .buttonStyle(SheetLinkButtonStyle())
+            .help(L("查看花费和每月上限", "See the spending and the monthly limit"))
+            .accessibilityHint(L("查看花费和每月上限", "See the spending and the monthly limit"))
+        }
+    }
+
+    /// Where it lands: Spending, the section of the limit.
+    static var anchor: SettingsAnchor { SettingsAnchor(page: .ai, section: L("花费", "Spending")) }
+
+    static func text(month: Double, limit: Double?) -> String {
+        let spent = UsageFormat.spend(month)
+        guard let limit else { return L("本月 \(spent) · 未设上限 ›", "This month \(spent) · No limit ›") }
+        let cap = UsageFormat.spend(limit)
+        return L("本月 · 上限 \(cap)，已用 \(spent) ›", "This month · Limit \(cap), \(spent) used ›")
+    }
+}
+
 struct SpendLimitSection: View {
     @ObservedObject var settings: AppSettings
     @ObservedObject var usage = UsageStore.shared

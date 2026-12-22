@@ -24,7 +24,7 @@ PICTURES = [
     ("history.png", "macos", "en-dark-live/opening-en-history.png", 1600, None),
     ("history-windows.png", "windows", "en-dark/wide-en-history.png", 1600, None),
     ("models.png", "macos", "en-dark-live/opening-en-models.png", 1600, None),
-    ("vocabulary.png", "macos", "en-dark-live/opening-en-style.png", 1600, None),
+    ("vocabulary.png", "macos", "en-dark-live/opening-en-words.png", 1600, None),
     ("menu-bar.png", "macos", "en-dark-live/popover-live.png", 720, None),
     ("tray-windows.png", "windows", "en-dark/popover-en.png", 720, None),
     ("recording.png", "macos", "en-dark-live/hud-preview.png", 840, None),

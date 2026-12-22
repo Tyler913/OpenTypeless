@@ -256,8 +256,9 @@ public sealed class AskCardWindow : Window
     /// <summary>Between the capsule's window and the card.</summary>
     private const double GapDips = 8;
     /// <summary>
-    /// A long answer's fade (WO-122): this tall at the top while it's scrolled away from its start, and at the bottom while
-    /// there's more below, so a line half out of view fades rather than being cut flat. None on an answer that fits.
+    /// A long answer's fade (WO-122, WO-130): this tall at the top while it's scrolled away from its start, and at the
+    /// bottom while there's more below, so a line half out of view fades rather than being cut flat. None on an answer
+    /// that fits.
     /// </summary>
     private const double FadeDips = 12;
     /// <summary>From the taskbar, without a capsule to go over: the capsule's own inset plus its height.</summary>
@@ -285,6 +286,15 @@ public sealed class AskCardWindow : Window
         VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
         MinHeight = LineDips * AskCommand.VisibleLines, MaxHeight = LineDips * AskCommand.MaxLines,
     };
+    /// <summary>
+    /// The answer's scroll view with its two fades over it (WO-130): the scroll view's own cell, so the fades sit on its
+    /// edges. Shown and hidden in the scroll view's place.
+    /// </summary>
+    private readonly Grid _answerHost = new();
+    /// <summary>The fades over the answer's top and bottom edges (WO-130): the card's fill running out to clear, so the
+    /// line under one fades into the card. Never hit: scrolling and clicks go to the answer under them.</summary>
+    private readonly Microsoft.UI.Xaml.Shapes.Rectangle _fadeTop = FadeOverlay(VerticalAlignment.Top);
+    private readonly Microsoft.UI.Xaml.Shapes.Rectangle _fadeBottom = FadeOverlay(VerticalAlignment.Bottom);
     private readonly Grid _buttons = new() { ColumnSpacing = Space.S };
     private (RectInt32 Rect, bool GrowsDown)? _anchor;
     private bool _visible;
@@ -296,9 +306,9 @@ public sealed class AskCardWindow : Window
     private bool _hasAnswer;
     /// <summary>Where the answer's scroll view last was, to tell the user scrolling up from the answer growing.</summary>
     private double _lastOffset, _lastScrollable;
-    /// <summary>The answer's own colour (its theme's text, or dimmed while a follow-up is heard), which its fade runs out
-    /// of; null until it's read again (the theme or the dimming changed).</summary>
-    private Windows.UI.Color? _answerInk;
+    /// <summary>The card's fill the fades run out of; null until it's read again (the theme or the card's fill
+    /// changed).</summary>
+    private Windows.UI.Color? _fill;
     private AppLanguage _language;
 
     public nint Hwnd { get; }
@@ -331,6 +341,9 @@ public sealed class AskCardWindow : Window
         _followUp.Visibility = Visibility.Collapsed;
         _answer.IsTextSelectionEnabled = false;
         _scroll.Content = _answer;
+        _answerHost.Children.Add(_scroll);
+        _answerHost.Children.Add(_fadeTop);
+        _answerHost.Children.Add(_fadeBottom);
         _scroll.ViewChanged += (_, e) =>
         {
             Fade();
@@ -346,8 +359,11 @@ public sealed class AskCardWindow : Window
         _canvas.ActualThemeChanged += (_, _) =>
         {
             _backdrop.SetTheme(_canvas.ActualTheme);
-            Recolor();
+            Refill();
         };
+        // The card's fill can be set after it's built (the snapshot tool paints its backdrop's colour there while it
+        // draws the card): the fades follow it.
+        _card.RegisterPropertyChangedCallback(Panel.BackgroundProperty, (_, _) => Refill());
     }
 
     /// <summary>The card's rows, in the app's language: built again when it changed since.</summary>
@@ -399,7 +415,7 @@ public sealed class AskCardWindow : Window
         _waiting.Children.Add(new ProgressRing { IsActive = true, Width = IconSize.Medium, Height = IconSize.Medium });
         _waiting.Children.Add(Ui.Text(L("正在回答…", "Answering…"), TextRole.Body, Ui.Secondary));
         _card.Children.Add(_waiting);
-        _card.Children.Add(_scroll);
+        _card.Children.Add(_answerHost);
 
         _buttons.Children.Clear();
         _buttons.ColumnDefinitions.Clear();
@@ -448,7 +464,7 @@ public sealed class AskCardWindow : Window
     {
         var waiting = answer.Length == 0 && !done;
         _waiting.Visibility = waiting ? Visibility.Visible : Visibility.Collapsed;
-        _scroll.Visibility = waiting ? Visibility.Collapsed : Visibility.Visible;
+        _answerHost.Visibility = waiting ? Visibility.Collapsed : Visibility.Visible;
         var follow = _hasAnswer && _followsEnd;
         ShowAnswer(answer);
         _hasAnswer = answer.Length > 0;
@@ -547,61 +563,81 @@ public sealed class AskCardWindow : Window
         }
     }
 
-    /// <summary>The answer's colour changed (the theme, or a follow-up's dimming): read again, and the fade drawn in it.</summary>
-    private void Recolor()
+    /// <summary>The answer's colour changed (a follow-up's dimming): always a plain brush (WO-130), the theme's text or
+    /// the secondary one while dimmed. WinUI maps a text brush per line box, so a gradient there can't be the fade.</summary>
+    private void Recolor() => Plain();
+
+    /// <summary>The card's fill changed (the theme, or its background): the fades read it again.</summary>
+    private void Refill()
     {
-        _answerInk = null;
+        _fill = null;
         Fade();
     }
 
+    /// <summary>One of the answer's two fades (WO-130): <see cref="FadeDips"/> tall at the scroll view's top or bottom,
+    /// hidden until the answer runs past that edge.</summary>
+    private static Microsoft.UI.Xaml.Shapes.Rectangle FadeOverlay(VerticalAlignment edge) => new()
+    {
+        Height = FadeDips, VerticalAlignment = edge, HorizontalAlignment = HorizontalAlignment.Stretch,
+        IsHitTestVisible = false, Visibility = Visibility.Collapsed,
+    };
+
     /// <summary>
     /// Fades the answer's top edge while it's scrolled away from its start, and its bottom edge while there's more below
-    /// (WO-122), each over <see cref="FadeDips"/>: its text's colour as a gradient in the text's own coordinates, moved
-    /// with the scroll offset, running out to clear at the scroll view's edges. An answer that fits, or one at its start
-    /// with nothing below, keeps its plain colour. (XAML has no opacity mask; the text's own brush is the fade.)
+    /// (WO-122), each over <see cref="FadeDips"/>. The answer keeps its plain brush; the fade is two overlays on the
+    /// scroll view's edges (WO-130), each a vertical gradient from the card's fill to the same colour at alpha 0. The card
+    /// has no fill of its own (Mica is behind it, outside the XAML tree), so its fill is read from its background when it
+    /// has one and is otherwise Mica's base colour for the theme (its fallback, SolidBackgroundFillColorBase). An answer
+    /// that fits, or one at its start with nothing below, shows neither.
     /// </summary>
     private void Fade()
     {
-        if (_answerInk is null)
-        {
-            // The colour the answer has without a fade: its theme's text colour, or the secondary one while dimmed. Read
-            // once it's in the card's window, where its theme is known.
-            Plain();
-            if (_answer.XamlRoot is null || _answer.Foreground is not Microsoft.UI.Xaml.Media.SolidColorBrush plain) return;
-            var ink = plain.Color;
-            ink.A = (byte)Math.Round(ink.A * Math.Clamp(plain.Opacity, 0, 1));
-            _answerInk = ink;
-        }
-        var color = _answerInk.Value;
         var height = _answer.ActualHeight;
         var offset = _scroll.VerticalOffset;
         var visible = _scroll.ViewportHeight;
-        var top = offset > 0.5;
-        var bottom = offset + visible < height - 0.5;
-        if (height <= 0 || visible <= 0 || (!top && !bottom))
+        var top = height > 0 && visible > 0 && offset > 0.5;
+        var bottom = height > 0 && visible > 0 && offset + visible < height - 0.5;
+        if ((top || bottom) && _fill is null)
         {
-            Plain();
-            return;
+            _fill = CardFill();
+            _fadeTop.Fill = FadeBrush(_fill.Value, towardBottom: true);
+            _fadeBottom.Fill = FadeBrush(_fill.Value, towardBottom: false);
         }
-        var clear = color;
-        clear.A = 0;
-        var gradient = new Microsoft.UI.Xaml.Media.LinearGradientBrush
-        {
-            MappingMode = Microsoft.UI.Xaml.Media.BrushMappingMode.Absolute,
-            StartPoint = new Windows.Foundation.Point(0, 0),
-            EndPoint = new Windows.Foundation.Point(0, height),
-        };
-        var start = offset / height;
-        var end = Math.Min(1, (offset + visible) / height);
-        var fade = Math.Min(FadeDips, visible / 2) / height;
-        gradient.GradientStops.Add(new Microsoft.UI.Xaml.Media.GradientStop { Color = top ? clear : color, Offset = start });
-        gradient.GradientStops.Add(new Microsoft.UI.Xaml.Media.GradientStop { Color = color, Offset = top ? start + fade : start });
-        gradient.GradientStops.Add(new Microsoft.UI.Xaml.Media.GradientStop { Color = color, Offset = bottom ? end - fade : end });
-        gradient.GradientStops.Add(new Microsoft.UI.Xaml.Media.GradientStop { Color = bottom ? clear : color, Offset = end });
-        _answer.Foreground = gradient;
+        _fadeTop.Visibility = top ? Visibility.Visible : Visibility.Collapsed;
+        _fadeBottom.Visibility = bottom ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    /// <summary>The answer in its plain colour, without a fade.</summary>
+    /// <summary>The card's fill, opaque: its background's colour if it's a plain one, otherwise Mica's base colour in the
+    /// card's theme (the colour the snapshot tool draws its backdrop in, too).</summary>
+    private Windows.UI.Color CardFill()
+    {
+        if (_card.Background is Microsoft.UI.Xaml.Media.SolidColorBrush solid && solid.Color.A > 0)
+        {
+            var color = solid.Color;
+            color.A = 255;
+            return color;
+        }
+        var level = _canvas.ActualTheme == ElementTheme.Dark ? (byte)32 : (byte)243;
+        return Windows.UI.Color.FromArgb(255, level, level, level);
+    }
+
+    /// <summary>A vertical gradient from <paramref name="fill"/> at the scroll view's edge to clear toward the answer:
+    /// <paramref name="towardBottom"/> for the top fade (opaque at its top), otherwise the bottom one (opaque at its
+    /// bottom).</summary>
+    private static Microsoft.UI.Xaml.Media.LinearGradientBrush FadeBrush(Windows.UI.Color fill, bool towardBottom)
+    {
+        var clear = fill;
+        clear.A = 0;
+        var brush = new Microsoft.UI.Xaml.Media.LinearGradientBrush
+        {
+            StartPoint = new Windows.Foundation.Point(0, 0), EndPoint = new Windows.Foundation.Point(0, 1),
+        };
+        brush.GradientStops.Add(new Microsoft.UI.Xaml.Media.GradientStop { Color = towardBottom ? fill : clear, Offset = 0 });
+        brush.GradientStops.Add(new Microsoft.UI.Xaml.Media.GradientStop { Color = towardBottom ? clear : fill, Offset = 1 });
+        return brush;
+    }
+
+    /// <summary>The answer in its plain colour: the theme's text, or the secondary one while a follow-up is heard.</summary>
     private void Plain()
     {
         if (_listening) _answer.Foreground = Ui.Secondary;

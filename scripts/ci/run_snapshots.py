@@ -35,7 +35,7 @@ the option, the two files stay report only.
 Both apps also write `squeezed.txt` and `clipped.txt` in every off-screen scenario (WO-113): every wrapped text of 3
 lines or more in a block under 160 px / pt wide, and every text clipped without an ellipsis (narrower than its text, or
 out past the picture's left or right edge). They're listed under "Squeezed text" and "Clipped text"; an off-screen
-scenario that ends cleanly without them fails, and with `--baseline` a new line in either fails as a new cut does.
+scenario that draws its pictures without them fails, and with `--baseline` a new line in either fails as a new cut does.
 
 `--flicker` (the macOS Apple silicon run, WO-36) also opens the settings window from the real menu-bar panel in a few
 more runs of the app (`--flicker`: FlickerBurst.swift), with the fix and with 2.14.1's behaviour
@@ -755,7 +755,8 @@ def main():
             for name, found_lines in ((SQUEEZED, squeezed), (CLIPPED, clipped)):
                 entries = read_audit(directory, name)
                 found_lines.append((scenario, entries))
-                if entries is None and not process_errors:
+                # Required once the app has drawn the scenario's pictures (a run that drew none fails on its inventory).
+                if entries is None and not process_errors and any(directory.glob("*.png")):
                     found.append(f"{scenario}: missing {name} (the app writes it, empty when nothing is "
                                  f"{'squeezed' if name == SQUEEZED else 'clipped'})")
         if windows:

@@ -830,47 +830,109 @@ private struct DoneStep: View {
         .padding(.horizontal, 44)
     }
 
-    /// "More: Ask · Translate · Edit selection — set them up in Keys & modes ›" on one line; where a language makes it
-    /// too long, the link goes under the modes.
+    /// "More: Ask · Translate · Edit selection — set them up in Keys & modes ›" (WO-112): one line where it fits; where
+    /// a language makes it longer than the step's text width, it wraps, centred, between whole pieces ("More: Ask",
+    /// "· Translate", "· Edit selection —", the link), so it's never wider than the step. The link wraps inside itself
+    /// only if it alone is wider than the step, and its "›" stays with its last word.
     private var moreModes: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: Space.s) {
-                modeNames
-                Text("—").textStyle(.caption).foregroundStyle(.secondary).accessibilityHidden(true)
-                link
+        CenteredFlow(spacing: Space.s, lineSpacing: Space.xs) {
+            ForEach(Array(Self.modes.enumerated()), id: \.element) { index, mode in
+                HStack(spacing: Space.s) {
+                    if index == 0 {
+                        Text(L("更多：", "More:")).textStyle(.caption).foregroundStyle(.secondary)
+                    } else {
+                        Text("·").textStyle(.caption).foregroundStyle(.secondary).accessibilityHidden(true)
+                    }
+                    HStack(spacing: Space.xs) {
+                        Image(systemName: ModeRowMetrics.symbol(mode))
+                            .font(.icon(IconSize.small))
+                            .foregroundStyle(PageHue.color(mode.page))
+                            .accessibilityHidden(true)
+                        Text(mode.title).textStyle(.caption).lineLimit(1)
+                    }
+                    if index == Self.modes.count - 1 {
+                        Text("—").textStyle(.caption).foregroundStyle(.secondary).accessibilityHidden(true)
+                    }
+                }
+                .fixedSize()
+                .accessibilityElement(children: .combine)
             }
-            VStack(spacing: Space.xs) {
-                modeNames
-                link
-            }
+            link
         }
         .frame(maxWidth: .infinity)
     }
 
-    private var modeNames: some View {
-        HStack(spacing: Space.s) {
-            Text(L("更多：", "More:")).textStyle(.caption).foregroundStyle(.secondary)
-            ForEach(Array(Self.modes.enumerated()), id: \.element) { index, mode in
-                if index > 0 { Text("·").textStyle(.caption).foregroundStyle(.secondary).accessibilityHidden(true) }
-                HStack(spacing: Space.xs) {
-                    Image(systemName: ModeRowMetrics.symbol(mode))
-                        .font(.icon(IconSize.small))
-                        .foregroundStyle(PageHue.color(mode.page))
-                        .accessibilityHidden(true)
-                    Text(mode.title).textStyle(.caption).lineLimit(1)
-                }
-                .fixedSize()
-            }
-        }
-        .accessibilityElement(children: .combine)
-    }
-
     private var link: some View {
-        Button(L("在「按键与模式」中设置 ›", "Set them up in Keys & modes ›"), action: openModes)
+        // A no-break space before "›", so it never starts a line on its own.
+        Button(L("在「按键与模式」中设置 ›", "Set them up in Keys & modes ›").replacingOccurrences(of: " ›", with: "\u{00A0}›"),
+               action: openModes)
             .buttonStyle(.link)
             .font(TextStyle.caption.font())
-            .lineLimit(1)
-            .fixedSize()
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// Pieces laid out in rows, each row centred, a new row starting where the next piece doesn't fit (the onboarding's
+/// last line, WO-112). A piece wider than the whole width is offered that width, so it wraps inside itself.
+private struct CenteredFlow: Layout {
+    var spacing: CGFloat
+    var lineSpacing: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        arrange(width: proposal.width ?? .infinity, subviews: subviews).size
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let laid = arrange(width: bounds.width, subviews: subviews)
+        for (subview, frame) in zip(subviews, laid.frames) {
+            subview.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY),
+                          proposal: ProposedViewSize(frame.size))
+        }
+    }
+
+    /// Each piece's frame, and the size of them all.
+    private func arrange(width: CGFloat, subviews: Subviews) -> (frames: [CGRect], size: CGSize) {
+        var sizes: [CGSize] = []
+        for subview in subviews {
+            var size = subview.sizeThatFits(.unspecified)
+            if width.isFinite, size.width > width {
+                size = subview.sizeThatFits(ProposedViewSize(width: width, height: nil))
+                size.width = min(size.width, width)
+            }
+            sizes.append(size)
+        }
+        var rows: [[Int]] = []
+        var x: CGFloat = 0
+        for (index, size) in sizes.enumerated() {
+            if rows.isEmpty || (x > 0 && x + size.width > width) {
+                rows.append([])
+                x = 0
+            }
+            rows[rows.count - 1].append(index)
+            x += size.width + spacing
+        }
+        var rowWidths: [CGFloat] = []
+        for row in rows {
+            let pieces = row.map { sizes[$0].width }.reduce(0, +)
+            rowWidths.append(pieces + spacing * CGFloat(max(row.count - 1, 0)))
+        }
+        let widest = rowWidths.max() ?? 0
+        let total = width.isFinite ? width : widest
+        var frames = [CGRect](repeating: .zero, count: sizes.count)
+        var y: CGFloat = 0
+        for (rowIndex, row) in rows.enumerated() {
+            let height = row.map { sizes[$0].height }.max() ?? 0
+            var left = max(0, (total - rowWidths[rowIndex]) / 2)
+            for index in row {
+                let size = sizes[index]
+                frames[index] = CGRect(x: left, y: y + (height - size.height) / 2, width: size.width, height: size.height)
+                left += size.width + spacing
+            }
+            y += height + lineSpacing
+        }
+        let height = rows.isEmpty ? 0 : y - lineSpacing
+        return (frames, CGSize(width: total, height: height))
     }
 }
 

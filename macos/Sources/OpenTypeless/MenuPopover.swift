@@ -184,32 +184,18 @@ struct MenuPopoverView: View {
         .fixedSize(horizontal: false, vertical: true)
     }
 
-    /// "Fn + ⇧ → English": the keys first, as Home and Edit selection show them (WO-70), then where a translation goes,
+    /// "Fn + ⇧ → Englisch": the keys first, as Home and Edit selection show them (WO-70), then where a translation goes,
     /// whether the mode is on or off (the tile's fill says which), the language named in the app's language
-    /// ("→ Englisch", "→ 英语"; round 9b judge). The keys alone when no language is set.
+    /// ("→ Englisch", "→ 英语"; round 9b judge), one name with Keys & modes and Links (WO-111:
+    /// `TranslationTarget.localizedName`). The target is one unbreakable run and "→" stays with it, so a line breaks only
+    /// inside the keys ("Fn + ⇧ / → Englisch", never "Fn + ⇧ → / Englisch"; `TranslationTarget.chordCaption`). The keys
+    /// alone when no language is set.
     private var translationCaption: String {
         let keys = settings.hotkey.displayName + " + " + settings.translationChord.keyCap
         let id = settings.translationLanguage == AppSettings.otherTranslationLanguage
             ? settings.translationOtherLanguage : settings.translationLanguage
         guard let target = TranslationTarget(id) else { return keys }
-        return keys + " → " + Self.languageName(target)
-    }
-
-    /// A listed language by its name in the app's language; one typed in, as it was typed. The same names on Windows
-    /// (`PopoverWindow.LanguageName`).
-    static func languageName(_ target: TranslationTarget) -> String {
-        guard let language = target.language else { return target.displayName }
-        switch language {
-        case .english: return L("英语", "English")
-        case .chinese: return L("简体中文", "Simplified Chinese")
-        case .japanese: return L("日语", "Japanese")
-        case .korean: return L("韩语", "Korean")
-        case .spanish: return L("西班牙语", "Spanish")
-        case .french: return L("法语", "French")
-        case .german: return L("德语", "German")
-        case .portuguese: return L("葡萄牙语", "Portuguese")
-        case .russian: return L("俄语", "Russian")
-        }
+        return TranslationTarget.chordCaption(keys: keys, into: target.localizedName())
     }
 
     /// Clean-up's tile: its strength, and a menu of the four (Off, Light, Standard, Polished) in place of a switch.

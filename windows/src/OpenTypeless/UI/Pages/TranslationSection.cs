@@ -27,14 +27,33 @@ internal sealed class TranslationSection
 
     public TranslationSection()
     {
-        string[] codes = [.. TranslationLanguages.All.Select(l => l.Code()), AppSettings.OtherTranslationLanguage];
-        var language = new ComboBox { Width = ShortPickerWidth };
-        foreach (var option in TranslationLanguages.All) language.Items.Add(option.NativeName());
-        language.Items.Add(L("其他…", "Other…"));
-        language.SelectedIndex = Math.Max(0, Array.IndexOf(codes, _settings.TranslationLanguage));
-        language.SelectionChanged += (_, _) => _settings.TranslationLanguage = codes[Math.Max(0, language.SelectedIndex)];
+        // A pop-up (as macOS' SheetPopUp): closed, the language in the app's language, as the chord, Links and the panel
+        // name it (WO-111: "Anglais", "Englisch"); its list, each language in its own name, as system language menus show
+        // them. Filled as it opens, with the setting as it is then.
+        _language.HorizontalContentAlignment = HorizontalAlignment.Left;
+        Ui.Label(_language, L("翻译成", "Translate into"));
+        var languages = new MenuFlyout();
+        languages.Opening += (_, _) =>
+        {
+            languages.Items.Clear();
+            string[] codes = [.. TranslationLanguages.All.Select(l => l.Code()), AppSettings.OtherTranslationLanguage];
+            string[] names = [.. TranslationLanguages.All.Select(l => l.NativeName()), L("其他…", "Other…")];
+            for (var index = 0; index < codes.Length; index++)
+            {
+                var code = codes[index];
+                var item = new ToggleMenuFlyoutItem { Text = names[index], IsChecked = code == _settings.TranslationLanguage };
+                item.Click += (_, _) =>
+                {
+                    _settings.TranslationLanguage = code;
+                    ShowLanguage();
+                };
+                languages.Items.Add(item);
+            }
+        };
+        _language.Flyout = languages;
+        ShowLanguage();
         Fold.Children.Add(new CardDivider { Inset = 0 });
-        Fold.Children.Add(new CardRow { Glyph = Glyphs.Globe, Title = L("翻译成", "Translate into"), Trailing = language });
+        Fold.Children.Add(new CardRow { Glyph = Glyphs.Globe, Title = L("翻译成", "Translate into"), Trailing = _language });
 
         // The language's name, only for another language.
         var otherName = StylePage.SheetBox(new TextBox { Text = _settings.TranslationOtherLanguage, Width = 180, PlaceholderText = L("语言", "Language") });
@@ -80,14 +99,45 @@ internal sealed class TranslationSection
         if (e.PropertyName is nameof(AppSettings.TranslationLanguage)) _dispatcher.TryEnqueue(Update);
     }
 
-    /// <summary>Shows the language's name row only for another language.</summary>
+    /// <summary>Shows the language's name row only for another language, and the pop-up's closed value.</summary>
     public void Update()
     {
         var other = _settings.TranslationLanguage == AppSettings.OtherTranslationLanguage;
         foreach (var element in _otherLanguage) element.Visibility = other ? Visibility.Visible : Visibility.Collapsed;
+        ShowLanguage();
     }
 
-    /// <summary>The language translations go into, by its own name; another language by the name typed for it.</summary>
+    /// <summary>Translate into's pop-up.</summary>
+    private readonly DropDownButton _language = new() { Width = ShortPickerWidth };
+
+    /// <summary>
+    /// The pop-up's closed value: the chosen language in the app's language, with a capital as it stands alone
+    /// ("Anglais"; WO-111); Other… for one typed in. The same on macOS (<c>chosenLanguage</c>).
+    /// </summary>
+    private void ShowLanguage()
+    {
+        var code = _settings.TranslationLanguage;
+        string shown;
+        if (code == AppSettings.OtherTranslationLanguage)
+        {
+            shown = L("其他…", "Other…");
+        }
+        else if (TranslationLanguages.All.Where(l => l.Code() == code).Select(l => (TranslationLanguage?)l).FirstOrDefault() is { } chosen)
+        {
+            var name = chosen.LocalizedName();
+            shown = name.Length > 0 ? char.ToUpper(name[0], Localization.Resolved.Culture()) + name[1..] : name;
+        }
+        else
+        {
+            shown = code;
+        }
+        if (!Equals(_language.Content, shown)) _language.Content = shown;
+    }
+
+    /// <summary>
+    /// The language translations go into, in the app's language (WO-111: "→ Englisch", as the panel and Links say it);
+    /// another language by the name typed for it.
+    /// </summary>
     public string Target
     {
         get
@@ -100,7 +150,7 @@ internal sealed class TranslationSection
             }
             foreach (var language in TranslationLanguages.All)
             {
-                if (language.Code() == code) return language.NativeName();
+                if (language.Code() == code) return language.LocalizedName();
             }
             return code;
         }

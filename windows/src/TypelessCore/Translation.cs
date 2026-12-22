@@ -64,6 +64,39 @@ public static class TranslationLanguages
         TranslationLanguage.Russian => WritingScript.Cyrillic,
         _ => WritingScript.Latin,
     };
+
+    /// <summary>
+    /// Its name in the UI language (WO-111), as a sentence or a chord says it: English is "anglais" in French, "Englisch"
+    /// in German, "英语" in Chinese. Picker lists keep <see cref="NativeName"/>. The same table on macOS
+    /// (<c>TranslationLanguage.localizedName(in:)</c>); both test suites read testdata/translation-name-cases.json.
+    /// </summary>
+    public static string LocalizedName(this TranslationLanguage language) => language.LocalizedName(Localization.Resolved);
+
+    /// <summary>Its name in the UI language <paramref name="ui"/>.</summary>
+    public static string LocalizedName(this TranslationLanguage language, AppLanguage ui)
+    {
+        if (!LocalizedNames.TryGetValue(ui == AppLanguage.System ? AppLanguage.En : ui, out var names)) names = LocalizedNames[AppLanguage.En];
+        var index = Array.IndexOf(All, language);
+        return index >= 0 && index < names.Length ? names[index] : language.NativeName();
+    }
+
+    /// <summary>
+    /// Each UI language's names for the listed languages, in <see cref="All"/>'s order (English, Simplified Chinese,
+    /// Japanese, Korean, Spanish, French, German, Portuguese, Russian), lower-case where the language writes them so
+    /// inside a sentence.
+    /// </summary>
+    private static readonly Dictionary<AppLanguage, string[]> LocalizedNames = new()
+    {
+        [AppLanguage.En] = ["English", "Simplified Chinese", "Japanese", "Korean", "Spanish", "French", "German", "Portuguese", "Russian"],
+        [AppLanguage.Zh] = ["英语", "简体中文", "日语", "韩语", "西班牙语", "法语", "德语", "葡萄牙语", "俄语"],
+        [AppLanguage.Ja] = ["英語", "簡体字中国語", "日本語", "韓国語", "スペイン語", "フランス語", "ドイツ語", "ポルトガル語", "ロシア語"],
+        [AppLanguage.Ko] = ["영어", "중국어(간체)", "일본어", "한국어", "스페인어", "프랑스어", "독일어", "포르투갈어", "러시아어"],
+        [AppLanguage.Es] = ["inglés", "chino simplificado", "japonés", "coreano", "español", "francés", "alemán", "portugués", "ruso"],
+        [AppLanguage.Pt] = ["inglês", "chinês simplificado", "japonês", "coreano", "espanhol", "francês", "alemão", "português", "russo"],
+        [AppLanguage.Fr] = ["anglais", "chinois simplifié", "japonais", "coréen", "espagnol", "français", "allemand", "portugais", "russe"],
+        [AppLanguage.De] = ["Englisch", "vereinfachtes Chinesisch", "Japanisch", "Koreanisch", "Spanisch", "Französisch", "Deutsch", "Portugiesisch", "Russisch"],
+        [AppLanguage.Ru] = ["английский", "китайский (упрощённый)", "японский", "корейский", "испанский", "французский", "немецкий", "португальский", "русский"],
+    };
 }
 
 /// <summary>
@@ -107,8 +140,41 @@ public sealed record TranslationTarget
     /// <summary>How the prompt names it.</summary>
     public string PromptName => Language?.PromptName() ?? Id;
 
-    /// <summary>How Settings and History name it.</summary>
+    /// <summary>How Settings' and History's lists name it: a listed language in its own name.</summary>
     public string DisplayName => Language?.NativeName() ?? Id;
+
+    /// <summary>
+    /// How a sentence, a chord and the panel name it (WO-111): a listed language in the UI language
+    /// (<see cref="TranslationLanguages.LocalizedName(TranslationLanguage, AppLanguage)"/>), another as it was typed.
+    /// </summary>
+    public string LocalizedName() => LocalizedName(Localization.Resolved);
+
+    /// <summary>Its name in the UI language <paramref name="ui"/>.</summary>
+    public string LocalizedName(AppLanguage ui) => Language is { } language ? language.LocalizedName(ui) : Id;
+
+    /// <summary>
+    /// <paramref name="name"/> as one run a line never breaks inside (WO-111: the panel broke "英 / 语"): its spaces made
+    /// no-break spaces, and a word joiner (U+2060) between two characters where one is Chinese, Japanese or Korean.
+    /// </summary>
+    public static string Unbreakable(string name)
+    {
+        var result = new StringBuilder(name.Length * 2);
+        Rune? previous = null;
+        foreach (var rune in name.EnumerateRunes())
+        {
+            var current = Rune.IsWhiteSpace(rune) ? new Rune(0x00A0) : rune;
+            if (previous is { } before && (RowFit.IsIdeographic(before.Value) || RowFit.IsIdeographic(current.Value))) result.Append('\u2060');
+            result.Append(current.ToString());
+            previous = current;
+        }
+        return result.ToString();
+    }
+
+    /// <summary>
+    /// A chord and where it translates into, as the panel's tile says it: "Right Alt + Shift → Englisch", the arrow kept
+    /// with the target (a no-break space) and the target one unbreakable run, so a line may break only inside the keys.
+    /// </summary>
+    public static string ChordCaption(string keys, string name) => keys + " →\u00A0" + Unbreakable(name);
 
     /// <summary>What the recording capsule shows while it records or processes a translation.</summary>
     public string Badge => "→ " + (Language?.Badge() ?? Prefix(Id, 10));

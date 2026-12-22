@@ -283,6 +283,10 @@ private struct FitProbeModifier: ViewModifier {
         .onChange(of: self.hiddenByAncestor) { _, hidden in
             FitProbe.show(self.token, !hidden)
         }
+        // WO-118's deliberate test, off unless OPENTYPELESS_FITPROBE_SELFTEST=1. REMOVE BEFORE MERGING.
+        .overlay(alignment: .leading) {
+            FitProbeSelfTest(anchor: self.text)
+        }
     }
 
     @ViewBuilder private func styled(_ text: Text) -> some View {
@@ -290,6 +294,25 @@ private struct FitProbeModifier: ViewModifier {
             text.textStyle(style)
         } else {
             text
+        }
+    }
+}
+
+/// WO-118's deliberate test (REMOVE BEFORE MERGING): with OPENTYPELESS_FITPROBE_SELFTEST=1, in a snapshot run, the
+/// last onboarding step's English "More:" gets a 900-wide `Text` with `.fixedSize()` beside it, in the 640-wide window.
+/// Its frame crosses the window's right edge, so `clipped.txt` must list it ("onboarding-en-4.png", "WO-118 self-test:
+/// …", "out of 0…640: …"): proof that the side check sees a probe on screen. Draws nothing otherwise.
+private struct FitProbeSelfTest: View {
+    static let isOn = ProcessInfo.processInfo.environment["OPENTYPELESS_FITPROBE_SELFTEST"] == "1"
+    static let line = "WO-118 self-test: a 900-wide line in a 640-wide window"
+    let anchor: String
+
+    var body: some View {
+        if Self.isOn, self.anchor == "More:" {
+            Text(Self.line).textStyle(.caption).lineLimit(1)
+                .frame(width: 900, alignment: .leading)
+                .fixedSize()
+                .fitProbe(Self.line, .caption)
         }
     }
 }

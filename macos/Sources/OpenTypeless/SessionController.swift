@@ -179,6 +179,16 @@ final class SessionController: ObservableObject {
     private var modeRequestsAhead = 0
     /// Whether this dictation's log says already that no more start ahead of time (WO-155).
     private var modeRequestsAheadCapped = false
+    /// WO-152: the recording whose mode takes a context (the selection or the clipboard), set as it starts; nil for any
+    /// other, and for a retry or a redo, which send none.
+    private var modeContextRecord: String?
+    /// WO-152: the selection read as that recording started, for a mode that takes it (nil when there was none).
+    private var modeSelectionRead: Task<String?, Never>?
+    /// What `modeSelectionRead` found, once it's in: a pause before then starts the mode's request without it (and release
+    /// drops that request, its context being different).
+    private var modeSelection: String?
+    /// WO-152: the clipboard's text as the key was let go of, for a mode that takes it (nil when it had none).
+    private var modeClipboard: String?
     /// A long dictation's settled parts, cleaned up while the speaker is still talking (see EarlyPolish).
     private var earlyPolish: EarlyPolish?
     /// Where the early clean-up's requests are built and sent (see `settledChanged`): a long dictation's request keys take
@@ -769,6 +779,8 @@ final class SessionController: ObservableObject {
         // WO-155: this dictation's own count of the mode's requests started ahead of time.
         modeRequestsAhead = 0
         modeRequestsAheadCapped = false
+        // WO-152: set again below when this recording's mode takes a context.
+        dropModeContext()
         let counter = SampleCounter()
         // A warm recorder on another input (the choice changed) is reopened on the right one.
         if recorder.isRecording, openDeviceUID != chosenDeviceUID { recorder.stop() }
@@ -865,6 +877,17 @@ final class SessionController: ObservableObject {
             self.record?.customModeID = custom.id
             if let started = self.record { history.update(started) }
             note("mode “\(custom.name)” (custom\(profileMode != nil ? ", from app profile" : ""))")
+            // WO-152: the context the mode takes, only when it's turned on for this mode. The selection is read now, while
+            // the app it's in is in front; the clipboard as the key is let go of.
+            if custom.context == .selection || custom.context == .clipboard {
+                modeContextRecord = record.id
+                if custom.context == .selection {
+                    let modeKey = keyMode != nil
+                        ? session.customSlot.flatMap { ShortcutAction.customMode($0) }.flatMap { self.settings.shortcut(for: $0) }
+                        : nil
+                    readModeSelection(releasing: modeKey ?? settings.hotkey)
+                }
+            }
         }
         lastError = nil
         hud.model.resetLevels()
@@ -1082,6 +1105,10 @@ final class SessionController: ObservableObject {
         record.status = .processing
         history.update(record)
         self.record = record
+        // WO-152: a mode that takes the clipboard as context reads it now, as the key is let go of.
+        if modeContextRecord == record.id, settings.customMode(id: record.customModeID)?.context == .clipboard {
+            modeClipboard = NSPasteboard.general.string(forType: .string)
+        }
         session.processing()
         AppLog.info("session", String(format: "stop %@ after %.1fs", record.id, record.duration))
         // Where the text should go: if another app is in front by the time it's ready, it goes to the clipboard.
@@ -1262,10 +1289,13 @@ final class SessionController: ObservableObject {
         var customFailed = record.isCustom && custom == nil
         if let custom, !layout.body.allSatisfy(\.isWhitespace) {
             stopCursorContextRead()
+            // WO-152: the context the mode takes, of this recording only (a retry sends none). Never logged.
+            var modeContextText = ""
+            if modeContextRecord == record.id { modeContextText = await releasedModeContext(for: custom) }
             // WO-144: the mode's request started while the speaker paused, when it's for this very transcript, mode and
             // instruction (see `ModeSpeculation.reuses`); otherwise it's dropped, and billed if it's in.
             let released = ModeSpeculation(transcript: layout.text, modeID: custom.id, instruction: custom.instruction,
-                                           translation: translation?.id)
+                                           translation: translation?.id, context: modeContextText)
             var adopted: SpeculativeMode?
             if let speculative = speculativeMode {
                 let same = speculative.layout == layout
@@ -1307,7 +1337,7 @@ final class SessionController: ObservableObject {
                         running.cancel()
                     }
                 } else {
-                    outcome = try await customAnswer(layout.body, mode: custom, dictation: dictation,
+                    outcome = try await customAnswer(layout.body, mode: custom, dictation: dictation, context: modeContextText,
                                                      onPartial: onPolishPartial(expected: layout.body))
                 }
                 ledger.add(outcome)
@@ -1812,9 +1842,10 @@ final class SessionController: ObservableObject {
     /// The answer to `body` by custom mode `mode` (WO-124, see `CustomModes.run`): one request, hedged with the backup
     /// route, the instruction in its own prompt (`CustomModePrompt`). Neither the cursor's surroundings nor the speaker's
     /// style preferences go with it: the instruction is the speaker's own.
-    private func customAnswer(_ body: String, mode: CustomMode, dictation: DictationSettings,
+    /// `context`: the selection or the clipboard the mode takes (WO-152), "" for none, as a redo sends.
+    private func customAnswer(_ body: String, mode: CustomMode, dictation: DictationSettings, context: String = "",
                               onPartial: (@Sendable (String) -> Void)? = nil) async throws -> SegmentedPolishResult {
-        let routes = try customRoutes(mode: mode, dictation: dictation)
+        let routes = try customRoutes(mode: mode, dictation: dictation, context: context)
         return try await CustomModes.run(transcript: body, primary: routes.primary, backup: routes.backup, onPartial: onPartial)
     }
 
@@ -1822,12 +1853,13 @@ final class SessionController: ObservableObject {
     /// mode's instruction (`CustomModes.route`). The one function for every mode's request (WO-144): a dictation's at
     /// release, the one started while the speaker paused, and a redo's, so a request taken over is the one release would
     /// have sent. What else the request carries for `dictation` goes on in `dressed`, for both routes.
-    private func customRoutes(mode: CustomMode, dictation: DictationSettings) throws -> (primary: PolishRoute, backup: PolishRoute?) {
+    private func customRoutes(mode: CustomMode, dictation: DictationSettings,
+                              context: String = "") throws -> (primary: PolishRoute, backup: PolishRoute?) {
         guard let endpoint = settings.polishEndpoint, settings.isConfigured(settings.polishProvider) else {
             throw APIError.missingAPIKey(settings.polishProvider.displayName)
         }
         func dressed(_ base: PolishRoute) -> PolishRoute {
-            CustomModes.route(base, instruction: mode.instruction, appPreferences: dictation.appPreferences)
+            CustomModes.route(base, instruction: mode.instruction, appPreferences: dictation.appPreferences, context: context)
         }
         let primary = dressed(route(endpoint, model: settings.polishModel, instructions: "", translation: nil,
                                     spokenLanguage: dictation.language))
@@ -2070,7 +2102,10 @@ final class SessionController: ObservableObject {
             return
         }
         let next = transcript.map { laidOutTranscript($0) }
-        let key = next.map { ModeSpeculation(transcript: $0.text, modeID: custom.id, instruction: custom.instruction) }
+        // WO-152: with the context it has by now: one that comes in later makes release send the mode again.
+        let modeContextText = speculativeModeContext(for: custom)
+        let key = next.map { ModeSpeculation(transcript: $0.text, modeID: custom.id, instruction: custom.instruction,
+                                             context: modeContextText) }
         if let next, let key, let out = speculativeMode, out.layout == next,
            ModeSpeculation.reuses(speculated: out.key, released: key) { return }
         if speculativeMode != nil, transcript == nil { note("mode request started ahead of time dropped (speaker went on)") }
@@ -2098,7 +2133,7 @@ final class SessionController: ObservableObject {
         let task = Task { [weak self] () async throws -> SegmentedPolishResult in
             guard let self else { throw APIError.cancelled }
             do {
-                let result = try await self.customAnswer(body, mode: custom, dictation: dictation,
+                let result = try await self.customAnswer(body, mode: custom, dictation: dictation, context: modeContextText,
                                                          onPartial: { partials.send($0) })
                 outcome.result = result
                 if !result.fallbacks.isEmpty {
@@ -2137,6 +2172,71 @@ final class SessionController: ObservableObject {
         guard let speculative = speculativeMode else { return }
         speculativeMode = nil
         if let result = speculative.outcome.result { discardedPolishes.append(result) } else { speculative.task.cancel() }
+    }
+
+    // MARK: - A mode's context (WO-152)
+
+    /// A mode that takes the selection as context reads it as its recording starts, while the app it's in is in front, as
+    /// an edit's is read (`SelectedText`, the keys let go of before ⌘C). Unlike an edit's, none (or one that can't be read:
+    /// a password field, a terminal, too long) never stops the recording: the mode runs without it.
+    private func readModeSelection(releasing keys: Hotkey) {
+        let front = NSWorkspace.shared.frontmostApplication
+        let timeout = TimeInterval(max(1, settings.maxRecordingMinutes) * 60 + 10)
+        let recordID = record?.id
+        modeSelection = nil
+        modeSelectionRead?.cancel()
+        modeSelectionRead = Task { [weak self] () -> String? in
+            guard let place = await SelectedText.Place.front(front) else { return nil }
+            let read = await SelectedText.read(at: place, releasing: keys, releaseTimeout: timeout)
+            guard case let .selection(text, _) = read else { return nil }
+            if let self, self.record?.id == recordID { self.modeSelection = text }
+            return text
+        }
+    }
+
+    /// The context `mode`'s request takes at release (WO-152): the selection read as the recording started, or the
+    /// clipboard's text now, whichever the mode has turned on (`CustomModes.contextText`). The log says which and how
+    /// long, never what.
+    private func releasedModeContext(for mode: CustomMode) async -> String {
+        switch mode.context {
+        case .selection?:
+            let reading = modeSelectionRead
+            let selection = await reading?.value
+            let text = CustomModes.contextText(for: mode, selection: selection, clipboard: nil)
+            note(text.isEmpty ? "mode context: no selection read → the mode runs without it"
+                              : "mode context: the selection (\(text.count) characters)")
+            return text
+        case .clipboard?:
+            let text = CustomModes.contextText(for: mode, selection: nil, clipboard: modeClipboard)
+            note(text.isEmpty ? "mode context: no text on the clipboard → the mode runs without it"
+                              : "mode context: the clipboard (\(text.count) characters)")
+            return text
+        default:
+            return ""
+        }
+    }
+
+    /// The context a mode's request started at a pause takes (WO-152): the selection, once it's in, or the clipboard's
+    /// text now. "" for a recording whose mode takes none.
+    private func speculativeModeContext(for mode: CustomMode) -> String {
+        guard let recordID = modeContextRecord, recordID == record?.id else { return "" }
+        switch mode.context {
+        case .selection?:
+            return CustomModes.contextText(for: mode, selection: modeSelection, clipboard: nil)
+        case .clipboard?:
+            return CustomModes.contextText(for: mode, selection: nil, clipboard: NSPasteboard.general.string(forType: .string))
+        default:
+            return ""
+        }
+    }
+
+    /// Ends the recording's mode context: a selection still being read is no longer waited for.
+    private func dropModeContext() {
+        modeSelectionRead?.cancel()
+        modeSelectionRead = nil
+        modeSelection = nil
+        modeClipboard = nil
+        modeContextRecord = nil
     }
 
     /// The chunks that are final so far say `settled`: sends a long dictation's parts that are settled by now with the
@@ -3188,6 +3288,7 @@ final class SessionController: ObservableObject {
         stopCursorContextRead()
         cursorContext = nil
         contextSent = ContextSent()
+        dropModeContext()
     }
 
     // MARK: - Misc

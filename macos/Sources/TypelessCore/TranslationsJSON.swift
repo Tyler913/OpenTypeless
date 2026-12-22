@@ -10093,6 +10093,42 @@ extension Translations {
     "ru": "Ответ «{0}» оказался слишком длинным для одного запроса — для длинного файла лучше подходит режим, который делает краткое изложение",
     "fr": "La réponse de « {0} » était trop longue pour une seule requête — sur un long fichier, un mode qui résume fonctionne mieux",
     "de": "Die Antwort von „{0}“ war zu lang für eine Anfrage – für eine lange Datei eignet sich ein zusammenfassender Modus am besten"
+  },
+  "Nothing": {
+    "ja": "なし",
+    "ko": "없음",
+    "es": "Nada",
+    "pt": "Nada",
+    "ru": "Ничего",
+    "fr": "Rien",
+    "de": "Nichts"
+  },
+  "Selected text": {
+    "ja": "選択したテキスト",
+    "ko": "선택한 텍스트",
+    "es": "Texto seleccionado",
+    "pt": "Texto selecionado",
+    "ru": "Выделенный текст",
+    "fr": "Texte sélectionné",
+    "de": "Ausgewählter Text"
+  },
+  "Clipboard": {
+    "ja": "クリップボード",
+    "ko": "클립보드",
+    "es": "Portapapeles",
+    "pt": "Área de transferência",
+    "ru": "Буфер обмена",
+    "fr": "Presse-papiers",
+    "de": "Zwischenablage"
+  },
+  "The selected text or the clipboard's text goes to the clean-up provider with the instruction, as reference. It's read as you dictate; a redo sends none.": {
+    "ja": "選択したテキストまたはクリップボードのテキストは、参考として指示と一緒に整形プロバイダーに送られます。読み取るのは音声入力のときで、やり直しでは送られません。",
+    "ko": "선택한 텍스트나 클립보드의 텍스트가 참고용으로 지시와 함께 다듬기 제공업체에 전송됩니다. 받아쓰는 순간에 읽으며, 다시 실행할 때는 보내지 않습니다.",
+    "es": "El texto seleccionado o el del portapapeles va al proveedor de limpieza con la instrucción, como referencia. Se lee mientras dictas; al rehacer no se envía.",
+    "pt": "O texto selecionado ou o da área de transferência vai para o provedor de limpeza com a instrução, como referência. Ele é lido enquanto você dita; ao refazer, não é enviado.",
+    "ru": "Выделенный текст или текст из буфера обмена отправляется поставщику очистки вместе с инструкцией, как справка. Он читается, пока вы диктуете; при повторе ничего не отправляется.",
+    "fr": "Le texte sélectionné ou celui du presse-papiers va au fournisseur de nettoyage avec l’instruction, comme référence. Il est lu pendant que vous dictez ; une reprise n’en envoie pas.",
+    "de": "Der ausgewählte Text oder der Text in der Zwischenablage geht mit der Anweisung als Referenz an deinen Bereinigungsanbieter. Er wird beim Diktieren gelesen; beim Wiederholen wird keiner gesendet."
   }
 }
 

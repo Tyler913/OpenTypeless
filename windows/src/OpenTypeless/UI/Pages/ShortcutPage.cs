@@ -420,6 +420,14 @@ public sealed class ShortcutPage : PageBase
             Children = { head, EditorFade.Around(instructionBox), problem },
         });
         fold.Children.Add(new CardDivider { Inset = 0 });
+        // WO-152: what the mode takes as context, one row under the instruction.
+        fold.Children.Add(new CardRow
+        {
+            Title = L("上下文", "Context"),
+            Help = ContextHelp,
+            Trailing = ContextBox(id, custom.Context),
+        });
+        fold.Children.Add(new CardDivider { Inset = 0 });
         if (action is { } key)
         {
             var end = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Sheet.ControlGap, VerticalAlignment = VerticalAlignment.Center };
@@ -450,6 +458,51 @@ public sealed class ShortcutPage : PageBase
         delete.HorizontalAlignment = HorizontalAlignment.Left;
         fold.Children.Add(new Grid { MinHeight = Sheet.RowMinHeight, Children = { delete } });
         return fold;
+    }
+
+    /// <summary>The choices of a mode's Context row (WO-152), in order.</summary>
+    private static readonly ModeContext[] ContextChoices = [ModeContext.None, ModeContext.Selection, ModeContext.Clipboard];
+
+    /// <summary>A mode's context's name in its fold's pop-up (WO-152). As macOS' <c>CustomModeText.contextName</c>.</summary>
+    internal static string ContextName(ModeContext context) => context switch
+    {
+        ModeContext.Selection => L("选中的文字", "Selected text"),
+        ModeContext.Clipboard => L("剪贴板", "Clipboard"),
+        _ => L("无", "Nothing"),
+    };
+
+    /// <summary>The Context row's help (WO-152): where the text goes, and when it's read.</summary>
+    private static string ContextHelp =>
+        L("选中的文字或剪贴板里的文字会和指令一起发给整理服务商，只作参考。它在你听写时读取，重新整理时不发送。",
+          "The selected text or the clipboard's text goes to the clean-up provider with the instruction, as reference. It's read as you dictate; a redo sends none.");
+
+    /// <summary>
+    /// The Context row's pop-up (WO-152): Nothing, Selected text or Clipboard, saved as it's chosen ("Nothing" as none, as
+    /// a mode from before it), without drawing the page again.
+    /// </summary>
+    private ComboBox ContextBox(string id, ModeContext? current)
+    {
+        var box = new ComboBox { Width = 200, VerticalAlignment = VerticalAlignment.Center };
+        foreach (var choice in ContextChoices) box.Items.Add(ContextName(choice));
+        box.SelectedIndex = Math.Max(0, Array.IndexOf(ContextChoices, current ?? ModeContext.None));
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(box, L("上下文", "Context"));
+        box.SelectionChanged += (_, _) =>
+        {
+            if (_settings.CustomModeById(id) is not { } mode) return;
+            var chosen = ContextChoices[Math.Max(0, box.SelectedIndex)];
+            ModeContext? context = chosen == ModeContext.None ? null : chosen;
+            if (mode.Context == context) return;
+            _savingMode = true;
+            try
+            {
+                _settings.UpdateCustomMode(mode with { Context = context });
+            }
+            finally
+            {
+                _savingMode = false;
+            }
+        };
+        return box;
     }
 
     /// <summary>The last row: New mode, whose fold offers the starters and a blank mode; with 6 modes, "6 of 6 modes", off.</summary>

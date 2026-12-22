@@ -433,7 +433,7 @@ struct ShortcutPage: View {
                                  set: { self.settings.setCustomMode(id, on: $0) })
         return ModeRow(title: custom.name, symbol: "sparkles", page: .keys, line: CustomModeText.firstLine(custom.instruction),
                        cutsLine: true, isOn: isOn,
-                       foldRows: [L("名称", "Name"), L("指令", "Instruction"), L("按键", "Key")],
+                       foldRows: [L("名称", "Name"), L("指令", "Instruction"), L("上下文", "Context"), L("按键", "Key")],
                        family: customFamily.member(custom.id), opens: madeModeID == custom.id || ModeRowMetrics.openCustomInSnapshots == custom.name) {
             ShortcutChip(caps: shortcut?.keyCaps, recording: recording) {
                 if recording { self.actionRecorder.stop() } else if let action { self.record(action) }
@@ -1261,10 +1261,26 @@ enum CustomModeText {
     /// The instruction editor's lines (WO-137): 4 at least, growing with the text as it wraps at the editor's width to 12,
     /// then its own scroller.
     static let editorLines: ClosedRange<Int> = 4...12
+
+    /// A mode's context's name in its fold's pop-up (WO-152). As Windows'.
+    static func contextName(_ context: ModeContext) -> String {
+        switch context {
+        case .nothing: return L("无", "Nothing")
+        case .selection: return L("选中的文字", "Selected text")
+        case .clipboard: return L("剪贴板", "Clipboard")
+        }
+    }
+
+    /// The Context row's help (WO-152): where the text goes, and when it's read.
+    static var contextHelp: String {
+        L("选中的文字或剪贴板里的文字会和指令一起发给整理服务商，只作参考。它在你听写时读取，重新整理时不发送。",
+          "The selected text or the clipboard's text goes to the clean-up provider with the instruction, as reference. It's read as you dictate; a redo sends none.")
+    }
 }
 
 /// A custom mode's fold (WO-125): its name with a counter from 20 / 24, its instruction in an editor that grows with its
-/// text from 4 to 12 lines (WO-137) with a counter from 1,200 / 1,500, its key (`key`, as Ask's), and Delete, which the card's foot can undo. A change is kept as it's
+/// text from 4 to 12 lines (WO-137) with a counter from 1,200 / 1,500, what it takes as context (WO-152: nothing, the
+/// selected text or the clipboard), its key (`key`, as Ask's), and Delete, which the card's foot can undo. A change is kept as it's
 /// typed while the mode is valid (`CustomModes.validate`); otherwise the reason shows under the field, and the mode stays as
 /// it was.
 private struct CustomModeFold<Key: View, KeyProblem: View>: View {
@@ -1275,6 +1291,7 @@ private struct CustomModeFold<Key: View, KeyProblem: View>: View {
     let keyProblem: KeyProblem
     @State private var name: String
     @State private var instruction: String
+    @State private var context: ModeContext
     @State private var problem: CustomModes.Problem?
 
     init(settings: AppSettings, mode: CustomMode, delete: @escaping () -> Void, @ViewBuilder key: () -> Key,
@@ -1286,6 +1303,7 @@ private struct CustomModeFold<Key: View, KeyProblem: View>: View {
         self.keyProblem = problem()
         _name = State(initialValue: mode.name)
         _instruction = State(initialValue: mode.instruction)
+        _context = State(initialValue: mode.context ?? .nothing)
     }
 
     var body: some View {
@@ -1325,6 +1343,16 @@ private struct CustomModeFold<Key: View, KeyProblem: View>: View {
             }
             .padding(.vertical, RowMetrics.sheetVerticalPadding)
             CardDivider()
+            // WO-152: one row, under the instruction.
+            CardRow(title: L("上下文", "Context"), help: CustomModeText.contextHelp) {
+                SheetPopUp(title: L("上下文", "Context"), selection: $context, value: CustomModeText.contextName(context)) {
+                    ForEach(ModeContext.allCases, id: \.self) { choice in
+                        Text(CustomModeText.contextName(choice)).tag(choice)
+                    }
+                }
+            }
+            .onChange(of: context) { self.saveContext() }
+            CardDivider()
             CardRow(title: L("按键", "Key"), subtitle: L("按住说话，松开后运行这个模式", "Hold to speak; let go to run the mode")) { key }
             keyProblem
             CardDivider()
@@ -1335,6 +1363,14 @@ private struct CustomModeFold<Key: View, KeyProblem: View>: View {
             }
             .frame(minHeight: RowMetrics.sheetMinHeight)
         }
+    }
+
+    /// Keeps the context chosen (WO-152); "Nothing" is kept as none, as a mode from before it.
+    private func saveContext() {
+        guard var changed = settings.customMode(id: mode.id) else { return }
+        changed.context = context == .nothing ? nil : context
+        guard changed != settings.customMode(id: mode.id) else { return }
+        _ = settings.updateCustomMode(changed)
     }
 
     /// Keeps the name and instruction typed, when they make a mode; says why not otherwise.

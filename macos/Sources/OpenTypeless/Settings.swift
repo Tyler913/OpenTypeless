@@ -303,8 +303,10 @@ final class AppSettings: ObservableObject {
         guard let index = customModes.firstIndex(where: { $0.id == mode.id }),
               CustomModes.validate(name: mode.name, instruction: mode.instruction, existing: customModes,
                                    editing: mode.id) == nil else { return false }
+        // Its context (WO-152) is kept as it's given; "nothing" is kept as none.
         customModes[index] = CustomMode(id: mode.id, name: CustomModes.trimmedName(mode.name),
-                                        instruction: CustomModes.trimmedInstruction(mode.instruction), isOn: mode.isOn)
+                                        instruction: CustomModes.trimmedInstruction(mode.instruction), isOn: mode.isOn,
+                                        context: mode.context == .nothing ? nil : mode.context)
         saveCustomModes()
         return true
     }

@@ -5,7 +5,8 @@ then fails a scenario on a cut that its baseline didn't have (check_snapshots.py
 
 The folder is the base branch's (a pull request's `GITHUB_BASE_REF`), else `main`; `TRIM_BASELINE_FOLDER` overrides
 both. When none of them has a folder for the platform (a main run whose macOS job got no runner, before WO-140 kept
-the last one), the newest `pr-*` folder that has one stands in, by its SOURCE.txt `time`, and the line says so
+the last one), the newest `pr-*` folder that has one stands in, by the platform's own time in its SOURCE.txt (WO-151:
+`macos <commit> <run> <time>`; the folder's `time` when the line has none), and the line says so
 ("compared with ci-screenshots/pr-122/macos (commit …), main had none", WO-140). The run's own pull request's folder
 never does: it would hide a cut that an earlier push of the same pull request made.
 
@@ -69,6 +70,18 @@ def source_time(text):
     return 0
 
 
+def platform_time(text, platform):
+    """When a SOURCE.txt's platform folder was made (WO-151): the time on its own line (`macos <commit> <run> <time>`),
+    else the folder's `time` (a line written before WO-151, or a folder written before WO-140), else 0."""
+    for line in text.splitlines():
+        words = line.split()
+        if words and words[0] == platform:
+            if len(words) >= 4 and words[3].isdigit():
+                return int(words[3])
+            break
+    return source_time(text)
+
+
 def source_line(text, platform):
     """What a SOURCE.txt says about the platform's folder, as "commit …, run …": its own line (`macos <commit> <run>`,
     WO-140), else the folder's `commit` and `run` lines (a folder written before WO-140), else "no SOURCE.txt"."""
@@ -96,11 +109,17 @@ def pull_request_folders(paths, platform, skip):
     return found
 
 
-def newest(candidates, sources):
-    """Of the folders, the one whose SOURCE.txt (`sources[folder]`) has the latest time; ties go to the higher name."""
+def newest(candidates, sources, platform=None):
+    """Of the folders, the one whose SOURCE.txt (`sources[folder]`) has the latest time for the platform (its own line's,
+    WO-151, else the folder's; the folder's alone without a platform); ties go to the higher name."""
     if not candidates:
         return None
-    return max(candidates, key=lambda folder: (source_time(sources.get(folder, "")), folder))
+
+    def when(folder):
+        text = sources.get(folder, "")
+        return platform_time(text, platform) if platform else source_time(text)
+
+    return max(candidates, key=lambda folder: (when(folder), folder))
 
 
 def fetch(output, platform):
@@ -135,7 +154,7 @@ def fetch(output, platform):
         count = write(folder)
         return f"compared with {BRANCH}/{folder}/{platform} ({source_line(source(folder), platform)}): {count} files"
     candidates = [folder for folder in pull_request_folders(paths, platform, own_folder()) if folder not in tried]
-    fallback = newest(candidates, {folder: source(folder) for folder in candidates})
+    fallback = newest(candidates, {folder: source(folder) for folder in candidates}, platform)
     if fallback:
         count = write(fallback)
         return (f"compared with {BRANCH}/{fallback}/{platform} ({source_line(source(fallback), platform)}), "

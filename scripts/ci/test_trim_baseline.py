@@ -112,8 +112,10 @@ class PushThePicturesChecks(unittest.TestCase):
         source = files["main/SOURCE.txt"].splitlines()
         self.assertEqual(source[:2], ["commit newsha", "run 222"])
         self.assertTrue(source[2].startswith("time "))
-        # A folder written before WO-140 has no platform lines: the kept platform takes the folder's commit and run.
-        self.assertEqual(source[3:], ["macos oldsha 111", "windows newsha 222"])
+        now = source[2][5:]
+        # A folder written before WO-140 has no platform lines: the kept platform takes the folder's commit, run and
+        # (WO-151) time; the replaced one this run's.
+        self.assertEqual(source[3:], ["macos oldsha 111 100", f"windows newsha 222 {now}"])
         self.assertIn("Kept main/macos (oldsha 111)", self.output)
 
     def test_a_kept_platform_keeps_its_own_line(self):
@@ -123,8 +125,25 @@ class PushThePicturesChecks(unittest.TestCase):
             "main/windows/en-light/trimmed.txt": "mid windows\n",
         }, quiet_env())
         files = self.push({"windows/en-light/trimmed.txt": "new windows\n"})
-        self.assertEqual(files["main/SOURCE.txt"].splitlines()[3:], ["macos oldsha 111", "windows newsha 222"])
+        source = files["main/SOURCE.txt"].splitlines()
+        # A platform line written before WO-151 has no time: it takes the folder's old one, not this run's.
+        self.assertEqual(source[3:], ["macos oldsha 111 200", f"windows newsha 222 {source[2][5:]}"])
         self.assertEqual(files["main/macos/en-light/trimmed.txt"], "old macos\n")
+
+    def test_a_kept_platform_keeps_its_own_time(self):
+        # WO-151: the folder's time is this run's, but the kept platform's line keeps the time its pictures were made.
+        make_branch(self.origin, {
+            "main/SOURCE.txt": "commit midsha\nrun 150\ntime 300\nmacos oldsha 111 120\nwindows midsha 150 300\n",
+            "main/macos/en-light/trimmed.txt": "old macos\n",
+            "main/windows/en-light/trimmed.txt": "mid windows\n",
+        }, quiet_env())
+        files = self.push({"windows/en-light/trimmed.txt": "new windows\n"})
+        source = files["main/SOURCE.txt"].splitlines()
+        now = source[2][5:]
+        self.assertNotEqual(now, "120")
+        self.assertEqual(source[3:], ["macos oldsha 111 120", f"windows newsha 222 {now}"])
+        self.assertIn("Kept main/macos (oldsha 111)", self.output)
+        self.assertEqual(trim_baseline.platform_time(files["main/SOURCE.txt"], "macos"), 120)
 
     def test_a_run_with_both_platforms_replaces_both(self):
         make_branch(self.origin, {
@@ -138,7 +157,9 @@ class PushThePicturesChecks(unittest.TestCase):
         files = self.push({"macos/en-light/trimmed.txt": "new macos\n", "windows/en-light/trimmed.txt": "new windows\n"})
         self.assertEqual(files["main/macos/en-light/trimmed.txt"], "new macos\n")
         self.assertNotIn("main/macos/en-light/stale.txt", files)
-        self.assertEqual(files["main/SOURCE.txt"].splitlines()[3:], ["macos newsha 222", "windows newsha 222"])
+        source = files["main/SOURCE.txt"].splitlines()
+        now = source[2][5:]
+        self.assertEqual(source[3:], [f"macos newsha 222 {now}", f"windows newsha 222 {now}"])
         self.assertEqual(files["pr-7/macos/en-light/trimmed.txt"], "pr macos\n")  # other folders untouched
 
     def test_a_new_folder_with_one_platform_has_only_that_platform(self):
@@ -147,7 +168,8 @@ class PushThePicturesChecks(unittest.TestCase):
         files = self.push({"macos/en-light/trimmed.txt": "pr macos\n"}, folder="pr-9")
         self.assertEqual(files["pr-9/macos/en-light/trimmed.txt"], "pr macos\n")
         self.assertFalse(any(path.startswith("pr-9/windows/") for path in files))
-        self.assertEqual(files["pr-9/SOURCE.txt"].splitlines()[3:], ["macos newsha 222"])
+        source = files["pr-9/SOURCE.txt"].splitlines()
+        self.assertEqual(source[3:], [f"macos newsha 222 {source[2][5:]}"])
         self.assertEqual(files["main/windows/en-light/trimmed.txt"], "old windows\n")
 
 
@@ -207,6 +229,21 @@ class TrimBaselineFallbackChecks(unittest.TestCase):
         self.assertEqual((self.output / "en-light" / "trimmed.txt").read_text(encoding="utf-8"), "newer pr\n")
         self.assertEqual((self.output / "de-dark" / "wordbreaks.txt").read_text(encoding="utf-8"), "a break\n")
 
+    def test_the_fallback_goes_by_the_platforms_own_time(self):
+        # WO-151: pr-130's folder is newer (a later Windows run), but its macOS pictures were kept from an older run;
+        # pr-122's macOS pictures are the newest, so they're the baseline.
+        self.checkout({
+            "main/SOURCE.txt": "commit mainsha\nrun 1\ntime 500\n",
+            "main/windows/en-light/trimmed.txt": "main windows\n",
+            "pr-122/SOURCE.txt": "commit newmac\nrun 7\ntime 300\nmacos newmac 7 300\nwindows newmac 7 300\n",
+            "pr-122/macos/en-light/trimmed.txt": "newer macos\n",
+            "pr-130/SOURCE.txt": "commit winsha\nrun 9\ntime 900\nmacos oldmac 3 100\nwindows winsha 9 900\n",
+            "pr-130/macos/en-light/trimmed.txt": "older macos\n",
+        }, GITHUB_BASE_REF="main")
+        line = trim_baseline.fetch(self.output, "macos")
+        self.assertEqual(line, "compared with ci-screenshots/pr-122/macos (commit newmac, run 7), main had none: 1 files")
+        self.assertEqual((self.output / "en-light" / "trimmed.txt").read_text(encoding="utf-8"), "newer macos\n")
+
     def test_the_runs_own_pull_request_is_never_its_baseline(self):
         self.checkout({
             "main/SOURCE.txt": "commit mainsha\nrun 1\ntime 500\n",
@@ -246,7 +283,25 @@ class TrimBaselineUnitChecks(unittest.TestCase):
     def test_newest_goes_by_source_time(self):
         sources = {"pr-9": "time 300\n", "pr-10": "time 200\n", "pr-11": "no time\n"}
         self.assertEqual(trim_baseline.newest(["pr-9", "pr-10", "pr-11"], sources), "pr-9")
+        self.assertEqual(trim_baseline.newest(["pr-9", "pr-10", "pr-11"], sources, "macos"), "pr-9")
         self.assertIsNone(trim_baseline.newest([], sources))
+
+    def test_newest_prefers_the_platforms_own_time(self):
+        # WO-151: the folder that's newer overall loses to the one whose platform is newer.
+        sources = {"pr-1": "time 900\nmacos a 1 100\nwindows b 2 900\n", "pr-2": "time 400\nmacos c 3 400\n"}
+        self.assertEqual(trim_baseline.newest(["pr-1", "pr-2"], sources, "macos"), "pr-2")
+        self.assertEqual(trim_baseline.newest(["pr-1", "pr-2"], sources, "windows"), "pr-1")
+        self.assertEqual(trim_baseline.newest(["pr-1", "pr-2"], sources), "pr-1")  # by the folder's time alone
+
+    def test_platform_time_reads_every_format(self):
+        # WO-151's line, WO-140's line without a time, a folder from before WO-140, and nothing.
+        self.assertEqual(trim_baseline.platform_time("time 9\nmacos a 1 5\n", "macos"), 5)
+        self.assertEqual(trim_baseline.platform_time("time 9\nmacos a 1\n", "macos"), 9)
+        self.assertEqual(trim_baseline.platform_time("commit a\nrun 1\ntime 9\n", "macos"), 9)
+        self.assertEqual(trim_baseline.platform_time("time 9\nmacos a 1 later\n", "macos"), 9)
+        self.assertEqual(trim_baseline.platform_time("", "macos"), 0)
+        # The summary still names the platform's commit and run, whatever follows them.
+        self.assertEqual(trim_baseline.source_line("time 9\nmacos a 1 5\n", "macos"), "commit a, run 1")
 
     def test_pull_request_folders_need_the_platforms_cut_lines(self):
         paths = ["pr-1/macos/en/trimmed.txt", "pr-1/macos/en/a.png", "pr-2/windows/en/trimmed.txt",

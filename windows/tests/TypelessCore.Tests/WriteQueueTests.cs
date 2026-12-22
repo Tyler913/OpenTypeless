@@ -7,6 +7,13 @@ namespace TypelessCore.Tests;
 /// </summary>
 public class WriteQueueTests
 {
+    /// <summary>
+    /// How long a test lets <see cref="WriteQueue.Flush"/> wait: the app's 2 s is for quitting, and a busy CI runner's
+    /// thread pool took longer to start the worker (3.18.0's en-US run: FlushWritesEverythingToDisk). It returns as soon
+    /// as the writes are done.
+    /// </summary>
+    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
+
     /// <summary>What the queue wrote, in order.</summary>
     private sealed class Recorder
     {
@@ -68,7 +75,7 @@ public class WriteQueueTests
         queue.Enqueue(Path.Combine(folder, "gate"), Bytes("g"));
         foreach (var text in new[] { "first", "second", "third" }) queue.Enqueue(Path.Combine(folder, "session.json"), Bytes(text));
         gate.Set();
-        Assert.True(queue.Flush());
+        Assert.True(queue.Flush(Patience));
         Assert.Equal(new[] { "third" }, recorder.Texts("session.json"));
     }
 
@@ -86,7 +93,7 @@ public class WriteQueueTests
         queue.Enqueue(Path.Combine(kept, "record.json"), Bytes("kept"));
         queue.Cancel(deleted);
         gate.Set();
-        Assert.True(queue.Flush());
+        Assert.True(queue.Flush(Patience));
         Assert.Empty(recorder.Texts("session.json"));
         // A folder whose name only starts the same isn't under it.
         Assert.Equal(new[] { "kept" }, recorder.Texts("record.json"));
@@ -103,7 +110,7 @@ public class WriteQueueTests
             foreach (var name in names) queue.Enqueue(Path.Combine(folder, name), Bytes(name));
             // A record's folder that isn't there yet is made, as History's saves always did.
             queue.Enqueue(Path.Combine(folder, "20261211-101500-AB12", "session.json"), Bytes("record"));
-            Assert.True(queue.Flush());
+            Assert.True(queue.Flush(Patience));
             Assert.Equal(0, queue.PendingCount);
             foreach (var name in names) Assert.Equal(name, File.ReadAllText(Path.Combine(folder, name)));
             Assert.Equal("record", File.ReadAllText(Path.Combine(folder, "20261211-101500-AB12", "session.json")));
@@ -123,12 +130,12 @@ public class WriteQueueTests
         var folder = Path.Combine(Path.GetTempPath(), "writequeue-" + Guid.NewGuid().ToString("N"));
         queue.Enqueue(Path.Combine(folder, "bad.json"), Bytes("x"));
         queue.Enqueue(Path.Combine(folder, "good.json"), Bytes("y"));
-        Assert.True(queue.Flush());
+        Assert.True(queue.Flush(Patience));
         Assert.Equal(new[] { "bad.json" }, recorder.Failures);
         Assert.Equal(new[] { "good.json" }, recorder.Names);
         // And later writes still go through.
         queue.Enqueue(Path.Combine(folder, "good.json"), Bytes("z"));
-        Assert.True(queue.Flush());
+        Assert.True(queue.Flush(Patience));
         Assert.Equal(new[] { "y", "z" }, recorder.Texts("good.json"));
     }
 
@@ -143,7 +150,7 @@ public class WriteQueueTests
             ledger.AddDictation(new DateOnly(2026, 12, 11), 12, 4);
             var queue = new WriteQueue();
             ledger.Save(file, queue);
-            Assert.True(queue.Flush());
+            Assert.True(queue.Flush(Patience));
             Assert.Equal(ledger.ToJson(), File.ReadAllText(file));
         }
         finally { Directory.Delete(folder, recursive: true); }

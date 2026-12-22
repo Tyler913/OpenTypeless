@@ -82,7 +82,8 @@ jobs:
         # WO-117: the budgets are their own test target, and only it and TypelessCore are optimised, so the release build
         # ("release build: … s" in the log) is expected under 150 s (it was 265 s in 3.16.0 and 304 s in 3.17.0, when it
         # optimised every test file), then about a minute of measuring.
-        timeout-minutes: 6
+        # 10, not 6, until a run shows the new build time: the old build alone took 5 minutes.
+        timeout-minutes: 10
         run: scripts/perf.sh
 
       # Releases are signed with a stable self-signed certificate (see scripts/create-release-cert.sh): an installed

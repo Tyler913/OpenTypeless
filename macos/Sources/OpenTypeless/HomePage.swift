@@ -508,8 +508,8 @@ private struct TileGrid: Layout {
     var spacing: CGFloat = Space.l
     /// The narrowest a tile may be more than two across; 0 for no floor.
     var minCell: CGFloat = 0
-    /// The widest a tile may be (WO-125, 16b's item 7): past it, the grid keeps its tiles at this width, centred in the
-    /// column. Infinity for no cap.
+    /// The widest a tile may be (WO-125, 16b's item 7): past it, the grid keeps its tiles at this width, from the
+    /// column's left edge. Infinity for no cap.
     var maxCell: CGFloat = .infinity
 
     /// Home's cap on a mode tile's width (WO-125); Windows: `HomePage.TileMaxWidth`.
@@ -541,10 +541,10 @@ private struct TileGrid: Layout {
         min(maxCell, rawCell(width, columns: columns))
     }
 
-    /// Where the first column starts: the grid centred in the width once its tiles are capped.
+    /// Where the first column starts: the column's left edge, under the "Modes" header, also once the tiles are capped
+    /// (3.18.0's first pictures: centred, the grid stood apart from its header and the cards above).
     private func inset(_ width: CGFloat, columns: Int) -> CGFloat {
-        let used = cellWidth(width, columns: columns) * CGFloat(columns) + spacing * CGFloat(columns - 1)
-        return max(0, (width - used) / 2)
+        0
     }
 
     private func rowHeights(width: CGFloat, subviews: Subviews) -> [CGFloat] {

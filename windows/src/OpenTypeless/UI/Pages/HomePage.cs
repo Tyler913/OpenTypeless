@@ -742,7 +742,7 @@ public sealed class HomePage : PageBase
     }
 
     /// <summary>The tiles in <see cref="TileColumns"/> columns, laid out again as the page's width changes.</summary>
-    /// <summary>Home's cap on a mode tile's width (WO-125, 16b's item 7): past it, the grid is centred in the column. As macOS' <c>TileGrid.widest</c>.</summary>
+    /// <summary>Home's cap on a mode tile's width (WO-125, 16b's item 7): past it, the grid keeps to the column's left edge. As macOS' <c>TileGrid.widest</c>.</summary>
     internal const double TileMaxWidth = 320;
 
     private static Grid TileGrid(IReadOnlyList<FrameworkElement> tiles, double startWidth, double minCell = 0, double maxCell = double.PositiveInfinity)
@@ -758,9 +758,10 @@ public sealed class HomePage : PageBase
             shown = columns;
             if (!double.IsPositiveInfinity(maxCell))
             {
-                // The tiles at most maxCell wide, the grid centred where the column is wider.
+                // The tiles at most maxCell wide, the grid on the column's left edge under the "Modes" header where the
+                // column is wider (3.18.0's first pictures: centred, it stood apart from its header and the cards).
                 grid.MaxWidth = maxCell * columns + Space.L * (columns - 1);
-                grid.HorizontalAlignment = HorizontalAlignment.Center;
+                grid.HorizontalAlignment = HorizontalAlignment.Left;
             }
             grid.ColumnDefinitions.Clear();
             grid.RowDefinitions.Clear();

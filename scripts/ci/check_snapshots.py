@@ -11,7 +11,7 @@ checked too, so a page that pushes its window taller than it was sized fails.
 The long Settings pages are also captured scrolled to their end (`bottom-*`, at the default size, in English and German,
 not in a live run), and each must differ from the page's first screen, so a capture that didn't scroll fails.
 
-The Shortcut page's links are also captured at the minimum size with the disclosure's header at the top (`links-*`, in
+General's links are also captured at the minimum size with the disclosure's header at the top (`links-*`, in
 German and French, not in a live run): the header and its rows at the narrowest width, in the two longest languages.
 Each must be as wide as the page's `narrow-*` picture and differ from it, so a capture that didn't scroll fails.
 
@@ -150,11 +150,11 @@ BOTTOM_LANGUAGES = ("en", "de")
 # the scroll to count: an unscrolled capture of the same page differs by a fraction of this (a caret, a hover).
 BOTTOM_DIFFERENCE = 2.0
 
-# The Shortcut page's links, at the minimum size, scrolled so the disclosure's header (and its count) is at the top
-# (`links-<lang>.png`, right after `narrow-<lang>-keys.png`), in these languages, light and dark, not live: German
+# General's links (on Keys & modes until WO-105), at the minimum size, scrolled so the disclosure's header (and its count) is at the top
+# (`links-<lang>.png`, right after `narrow-<lang>-general.png`), in these languages, light and dark, not live: German
 # and French are where a summary or a link would first run out of room (WO-19 R3). Checked against the page's
 # `narrow-*` picture as `bottom-*` is against `settings-*`: the same size, and different by BOTTOM_DIFFERENCE.
-LINKS_PAGE = "keys"
+LINKS_PAGE = "general"
 LINKS_LANGUAGES = ("de", "fr")
 
 # The pages whose lists grow with the user's data (WO-51), captured wide with far more in them than anyone starts with
@@ -198,6 +198,9 @@ SWITCHED_ON_PICTURES = {"keys": "shortcut-ask-set", "history": "history-question
 SYNC_KEPT_PAGE = "general"
 SYNC_KEPT_PICTURE = "general-sync-kept"
 POPOVER_ASK = "ask"
+# Then, in English, Keys & modes wide with Translate's options open under its row in Modes (WO-105).
+MODES_OPEN_PAGE = "keys"
+MODES_OPEN_PICTURE = "keys-modes-open-en.png"
 # Then Words wide with made-up snippets whose texts hold variables, shown as tokens, one open in its editor with the
 # variables listed, scrolled to the page's end (`words-snippets-<lang>.png`, WO-94). Every off-screen scenario.
 SNIPPETS_PAGE = "words"
@@ -228,14 +231,14 @@ def has_history_long(language, live=False, used=False):
 
 
 def has_links(language, live=False):
-    """Whether a scenario of `language` captures the Shortcut page's links at the minimum size (`links-*`)."""
+    """Whether a scenario of `language` captures General's links at the minimum size (`links-*`)."""
     return not live and language in LINKS_LANGUAGES
 
 
 def settings_pictures(language, page, live=False, used=False):
     """A page's Settings pictures, in reading order: the size the app opens at (`default-*`, off screen), the
     one-column size, scrolled to its end (the long pages, in English
-    and German), then the minimum (and for the Shortcut page in German and French, its links there), then wide (Home,
+    and German), then the minimum (and for General in German and French, its links there), then wide (Home,
     History), then Models with its warning (`warning-*`).
 
     A `--live` run captures the real window at the size it opens at, and Home and History also at the minimum and wide
@@ -265,6 +268,8 @@ def settings_pictures(language, page, live=False, used=False):
         names += [f"{name}-{language}.png" for name in HISTORY_THREAD_PICTURES]
     if not live and page in SWITCHED_ON_PICTURES:
         names.append(f"{SWITCHED_ON_PICTURES[page]}-{language}.png")
+        if page == MODES_OPEN_PAGE and language == "en":
+            names.append(MODES_OPEN_PICTURE)
     if not live and page == SYNC_KEPT_PAGE:
         names.append(f"{SYNC_KEPT_PICTURE}-{language}.png")
     if not live and page == SNIPPETS_PAGE:
@@ -495,7 +500,7 @@ def bottom_errors(directory, language, live=False):
 
 
 def links_errors(directory, language, live=False):
-    """`links-*` that isn't the Shortcut page scrolled to its links at the minimum size: another size than the page's
+    """`links-*` that isn't General scrolled to its links at the minimum size: another size than the page's
     `narrow-*` picture, or differing from it by less than BOTTOM_DIFFERENCE on average (a capture that didn't scroll).
     A picture that is missing or can't be read is left to `check`."""
     if not has_links(language, live):

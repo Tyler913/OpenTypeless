@@ -119,6 +119,44 @@ import Testing
         }
     }
 
+    /// WO-164: how History draws a version, from one walk, the same as Windows'.
+    @Test func displayedFromOneWalk() throws {
+        let formatter = ISO8601DateFormatter()
+        let items = try Self.file()["display"] as! [[String: Any]]
+        #expect(items.count >= 8)
+        var keys: Set<String> = []
+        for item in items {
+            let name = item["name"] as! String
+            let text = String(repeating: item["unit"] as! String, count: item["times"] as! Int)
+            let at = (item["at"] as? String).flatMap { formatter.date(from: $0) }
+            let version = EarlierVersion(text: text, label: "", at: at)
+            let display = RedoVersions.display(version)
+            #expect(display.key == item["key"] as! String, "\(name): \(display.key)")
+            #expect(display.folds == item["folds"] as! Bool, "\(name)")
+            #expect(display.scrolls == item["scrolls"] as! Bool, "\(name)")
+            #expect(display.preview.count == item["previewLength"] as! Int, "\(name)")
+            // The same as the walks it replaces, and a prefix of the text.
+            #expect(RedoVersions.folds(text) == display.folds, "\(name)")
+            #expect(RedoVersions.scrolls(text) == display.scrolls, "\(name)")
+            #expect(text.hasPrefix(display.preview), "\(name)")
+            keys.insert(display.key)
+        }
+        // Every case's key is its own: the same text at two times, and the same time with another text, are two.
+        #expect(keys.count == items.count)
+    }
+
+    @Test func aPreviewIsBounded() {
+        let bound = (RedoVersions.foldedLines + 1) * RedoVersions.charactersPerLine
+        let texts = [String(repeating: "x", count: 60_000), String(repeating: "line\n", count: 10_000),
+                     String(repeating: String(repeating: "y", count: 71) + "\n", count: 900),
+                     String(repeating: "会议", count: 30_000), "", "\n\n\n"]
+        for text in texts {
+            let display = RedoVersions.display(EarlierVersion(text: text, label: ""))
+            #expect(display.preview.count <= bound)
+            #expect(text.hasPrefix(display.preview))
+        }
+    }
+
     @Test func scrollsPastSixteenLines() throws {
         let cases = try Self.file()
         #expect(cases["scrollLines"] as! Int == RedoVersions.scrollLines)

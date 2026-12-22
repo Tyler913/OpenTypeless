@@ -135,6 +135,57 @@ public class RedoVersionTests : EnglishUi
         }
     }
 
+    /// <summary>One of the <c>display</c> cases' versions: its unit repeated, at its time (WO-164).</summary>
+    private static EarlierVersion Displayed(JsonNode item) => new()
+    {
+        Text = string.Concat(Enumerable.Repeat((string)item["unit"]!, (int)item["times"]!)),
+        Label = "",
+        At = item["at"]?.GetValueKind() == JsonValueKind.String
+            ? DateTimeOffset.Parse((string)item["at"]!, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal)
+            : null,
+    };
+
+    [Fact]
+    public void DisplayedFromOneWalk()
+    {
+        var items = File("redo-version-cases.json")["display"]!.AsArray();
+        Assert.True(items.Count >= 8);
+        var keys = new HashSet<string>();
+        foreach (var item in items)
+        {
+            var name = (string)item!["name"]!;
+            var version = Displayed(item);
+            var display = RedoVersions.Display(version);
+            Assert.True((string)item["key"]! == display.Key, name + ": " + display.Key);
+            Assert.True((bool)item["folds"]! == display.Folds, name);
+            Assert.True((bool)item["scrolls"]! == display.Scrolls, name);
+            Assert.True((int)item["previewLength"]! == Graphemes.Count(display.Preview), name);
+            // The same as the walks it replaces, and a prefix of the text.
+            Assert.True(RedoVersions.Folds(version.Text) == display.Folds, name);
+            Assert.True(RedoVersions.Scrolls(version.Text) == display.Scrolls, name);
+            Assert.StartsWith(display.Preview, version.Text, StringComparison.Ordinal);
+            keys.Add(display.Key);
+        }
+        // Every case's key is its own: the same text at two times, and the same time with another text, are two.
+        Assert.Equal(items.Count, keys.Count);
+    }
+
+    [Fact]
+    public void APreviewIsBounded()
+    {
+        var bound = (RedoVersions.FoldedLines + 1) * RedoVersions.CharactersPerLine;
+        foreach (var text in new[] { new string('x', 60_000), string.Concat(Enumerable.Repeat("line\n", 10_000)),
+                                     string.Concat(Enumerable.Repeat(new string('y', 71) + "\n", 900)),
+                                     string.Concat(Enumerable.Repeat("会议", 30_000)), "", "\n\n\n" })
+        {
+            var display = RedoVersions.Display(new EarlierVersion { Text = text, Label = "" });
+            Assert.True(Graphemes.Count(display.Preview) <= bound);
+            Assert.StartsWith(display.Preview, text, StringComparison.Ordinal);
+            // A folded version's preview reaches past its folded lines, so the line limit still ends it with "…".
+            if (display.Folds) Assert.True(RedoVersions.Folds(display.Preview + "\n") || Graphemes.Count(display.Preview) == bound);
+        }
+    }
+
     [Fact]
     public void ScrollsPastSixteenLines()
     {

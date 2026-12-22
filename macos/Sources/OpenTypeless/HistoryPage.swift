@@ -1069,8 +1069,9 @@ private struct HistoryDetail: View {
     @State private var showRaw = false
     /// The earlier versions a Redo kept (WO-142): open from the start in the snapshots, so they show them.
     @State private var showVersions = UISnapshots.active
-    /// The versions whose whole text shows, past `RedoVersions.foldedLines`, by `RedoVersions.unfoldKey` (WO-150): when
-    /// each was replaced and its text, so a redo, which moves every version down one, never unfolds another one.
+    /// The versions whose whole text shows, past `RedoVersions.foldedLines`, by `RedoVersions.display(_:).key` (WO-150,
+    /// WO-164): when each was replaced and its text's length and hash, so a redo, which moves every version down one,
+    /// never unfolds another one.
     @State private var unfoldedVersions: Set<String> = []
     /// A redo is running (`SessionController.redoing`): Use this version is dimmed until it's done (WO-150), as it would
     /// do nothing.
@@ -1635,11 +1636,14 @@ private struct HistoryDetail: View {
     private static let versionScrollHeight: CGFloat = 17 * CGFloat(RedoVersions.scrollLines)
 
     private func earlierVersion(_ version: EarlierVersion, index: Int) -> some View {
-        let key = RedoVersions.unfoldKey(version)
+        // One walk of the text that stops early, and a key that doesn't hold it (WO-164): a file's version can be 60,000
+        // characters.
+        let display = RedoVersions.display(version)
+        let key = display.key
         let unfolded = unfoldedVersions.contains(key)
-        let folded = RedoVersions.folds(version.text) && !unfolded
+        let folded = display.folds && !unfolded
         // Shown in full, a long version scrolls in a box of its own rather than growing the detail by its whole text.
-        let scrolls = unfolded && RedoVersions.scrolls(version.text)
+        let scrolls = unfolded && display.scrolls
         return VStack(alignment: .leading, spacing: Space.xs) {
             // The label and the time it was replaced, as one line that wraps whole if it must.
             Text(version.at.map { version.label + " · " + $0.shortStamp } ?? version.label)
@@ -1653,7 +1657,8 @@ private struct HistoryDetail: View {
                 }
                 .frame(height: Self.versionScrollHeight)
             } else {
-                versionText(version.text, folded: folded)
+                // Folded, only the start is laid out; the line limit still ends it with "…". Copy takes the whole text.
+                versionText(folded ? display.preview : version.text, folded: folded)
             }
             HStack(spacing: Space.m) {
                 Button(L("复制", "Copy")) { TextInserter.copyToClipboard(version.text) }

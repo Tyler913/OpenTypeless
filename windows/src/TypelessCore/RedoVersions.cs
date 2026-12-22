@@ -84,6 +84,134 @@ public static class RedoVersions
         (version.At is { } at ? at.ToUnixTimeMilliseconds().ToString(System.Globalization.CultureInfo.InvariantCulture) : "-") + "\n" + version.Text;
 
     /// <summary>
+    /// How History draws a version (WO-164), from one walk of its text that stops early: a long version is 60,000
+    /// characters, and there are 3.
+    /// </summary>
+    /// <param name="Key">
+    /// What History keys an unfolded version by: when it was replaced (in ms, "-" when unknown), its UTF-8 length and a 64-bit
+    /// FNV-1a hash of its UTF-8, as "1766397600000:42:9f3a…". The same text at two times gives two keys.
+    /// </param>
+    /// <param name="Folds">As <see cref="Folds(string)"/>.</param>
+    /// <param name="Scrolls">As <see cref="Scrolls(string)"/>.</param>
+    /// <param name="Preview">
+    /// What a folded version draws: the shortest prefix that covers <see cref="FoldedLines"/> + 1 whole estimated lines, at
+    /// most (<see cref="FoldedLines"/> + 1) × <see cref="CharactersPerLine"/> characters, cut at a character; the whole text
+    /// when that's shorter. The line limit still cuts it, with "…".
+    /// </param>
+    public sealed record VersionDisplay(string Key, bool Folds, bool Scrolls, string Preview);
+
+    /// <summary>
+    /// How History draws <paramref name="version"/> (WO-164): its key, whether it folds and scrolls (as <see cref="Folds"/>
+    /// and <see cref="Scrolls"/> count, but stopping once past <see cref="ScrollLines"/>), and its folded preview.
+    /// Characters are <see cref="Graphemes"/> (macOS' <c>Character</c>s); "\n" or "\r\n" ends a line. As macOS', checked by
+    /// <c>testdata/redo-version-cases.json</c>.
+    /// </summary>
+    public static VersionDisplay Display(EarlierVersion version)
+    {
+        var text = version.Text;
+        var at = version.At is { } time ? time.ToUnixTimeMilliseconds().ToString(System.Globalization.CultureInfo.InvariantCulture) : "-";
+        var (hash, length) = Fnv1a(text);
+        var key = at + ":" + length.ToString(System.Globalization.CultureInfo.InvariantCulture) + ":"
+                  + hash.ToString("x16", System.Globalization.CultureInfo.InvariantCulture);
+        var previewLines = FoldedLines + 1;
+        var previewLimit = previewLines * CharactersPerLine;
+        var completed = 0;
+        var characters = 0;
+        var count = 0;
+        var offset = 0;
+        var previewEnd = -1;
+        var past = false;
+        foreach (var character in Graphemes.Of(text))
+        {
+            var start = offset;
+            offset += character.Length;
+            var newline = character is "\n" or "\r\n";
+            if (newline)
+            {
+                completed += Math.Max(1, (characters + CharactersPerLine - 1) / CharactersPerLine);
+                characters = 0;
+            }
+            else
+            {
+                characters++;
+            }
+            count++;
+            if (previewEnd < 0)
+            {
+                if (newline)
+                {
+                    if (completed >= previewLines || count >= previewLimit) previewEnd = start;
+                }
+                else if (completed + characters / CharactersPerLine >= previewLines || count >= previewLimit)
+                {
+                    previewEnd = offset;
+                }
+            }
+            if (completed + (characters + CharactersPerLine - 1) / CharactersPerLine > ScrollLines)
+            {
+                past = true;
+                break;
+            }
+        }
+        var lines = past ? ScrollLines + 1 : completed + Math.Max(1, (characters + CharactersPerLine - 1) / CharactersPerLine);
+        var preview = previewEnd >= 0 ? text[..previewEnd] : text;
+        return new VersionDisplay(key, lines > FoldedLines, lines > ScrollLines, preview);
+    }
+
+    /// <summary>
+    /// The 64-bit FNV-1a hash of <paramref name="text"/>'s UTF-8 and its length in bytes, encoded on the way (a lone
+    /// surrogate as U+FFFD, as <see cref="System.Text.Encoding.UTF8"/> and Swift write it), with no copy of the text.
+    /// </summary>
+    // Optimised from the first call: History draws its first detail with it, before tiered JIT would get to it.
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
+    private static (ulong Hash, int Length) Fnv1a(string text)
+    {
+        const ulong prime = 0x100000001b3UL;
+        var hash = 0xcbf29ce484222325UL;
+        var length = 0;
+        for (var i = 0; i < text.Length; i++)
+        {
+            int value = text[i];
+            if (char.IsHighSurrogate(text[i]) && i + 1 < text.Length && char.IsLowSurrogate(text[i + 1]))
+            {
+                value = char.ConvertToUtf32(text[i], text[i + 1]);
+                i++;
+            }
+            else if (char.IsSurrogate(text[i]))
+            {
+                value = 0xFFFD;
+            }
+            if (value < 0x80)
+            {
+                hash = (hash ^ (ulong)value) * prime;
+                length += 1;
+            }
+            else if (value < 0x800)
+            {
+                hash = (hash ^ (ulong)(0xC0 | value >> 6)) * prime;
+                hash = (hash ^ (ulong)(0x80 | value & 0x3F)) * prime;
+                length += 2;
+            }
+            else if (value < 0x10000)
+            {
+                hash = (hash ^ (ulong)(0xE0 | value >> 12)) * prime;
+                hash = (hash ^ (ulong)(0x80 | value >> 6 & 0x3F)) * prime;
+                hash = (hash ^ (ulong)(0x80 | value & 0x3F)) * prime;
+                length += 3;
+            }
+            else
+            {
+                hash = (hash ^ (ulong)(0xF0 | value >> 18)) * prime;
+                hash = (hash ^ (ulong)(0x80 | value >> 12 & 0x3F)) * prime;
+                hash = (hash ^ (ulong)(0x80 | value >> 6 & 0x3F)) * prime;
+                hash = (hash ^ (ulong)(0x80 | value & 0x3F)) * prime;
+                length += 4;
+            }
+        }
+        return (hash, length);
+    }
+
+    /// <summary>
     /// Whether re-transcribing a file keeps the text it has, <paramref name="current"/>, as its newest earlier version
     /// before the new transcript replaces it (WO-147): when it isn't blank and isn't the new transcript itself (ordinal). A
     /// mode's notes from an hour of audio are kept so; a plain transcript the same as the new one isn't.

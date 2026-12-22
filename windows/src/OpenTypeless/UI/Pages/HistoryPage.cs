@@ -1517,7 +1517,9 @@ public sealed class HistoryPage : PageBase
             var heading = Ui.Text(version.At is { } at ? version.Label + " · " + Formatting.ShortStamp(at) : version.Label,
                                   TextRole.Headline, Sheet.SecondaryBrush, wrap: true);
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(heading, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level4);
-            var folds = RedoVersions.Folds(version.Text);
+            // One walk of the text that stops early (WO-164): a file's version can be 60,000 characters, and there are 3.
+            var display = RedoVersions.Display(version);
+            var folds = display.Folds;
             var content = new TextBlock
             {
                 TextWrapping = TextWrapping.Wrap,
@@ -1526,7 +1528,8 @@ public sealed class HistoryPage : PageBase
             };
             Ui.Style(content, TextRole.Body);
             content.Foreground = Sheet.PrimaryBrush;
-            content.Text = version.Text;
+            // Folded, only the start is laid out; the line limit still ends it with "…". Copy takes the whole text.
+            content.Text = folds ? display.Preview : version.Text;
             content.IsTextSelectionEnabled = true;
             var copy = Sheet.Link(L("复制", "Copy"), () => TextInserter.CopyToClipboard(version.Text));
             copy.IsEnabled = version.Text.Length > 0;
@@ -1555,9 +1558,10 @@ public sealed class HistoryPage : PageBase
                 {
                     content.MaxLines = 0;
                     content.TextTrimming = TextTrimming.None;
+                    content.Text = version.Text;
                     // Shown in full, a long version scrolls in a box of its own rather than growing the detail by its whole
                     // text (WO-150): a file's can be 60,000 characters.
-                    if (RedoVersions.Scrolls(version.Text) && body.Children.IndexOf(content) is var place and >= 0)
+                    if (display.Scrolls && body.Children.IndexOf(content) is var place and >= 0)
                     {
                         body.Children.RemoveAt(place);
                         body.Children.Insert(place, new ScrollViewer

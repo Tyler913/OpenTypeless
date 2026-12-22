@@ -33,21 +33,59 @@ public enum CustomModes {
     public static let badgeWordMinimum = 6
     /// A custom mode's History entry's `mode`: it counts as a dictation (`HistoryKind.of`), and is billed as a clean-up.
     public static let recordMode = "custom"
-    /// A transcribed file's transcript a mode runs on (WO-145) has at most this many characters (about an hour of
-    /// speech): one request on the whole of it, whose answer `CustomModePrompt.maxTokens` still caps.
-    public static let fileTranscriptLimit = 60_000
+    /// A transcribed file's transcript a mode runs on (WO-145) has at most this many tokens, by `tokenEstimate` (WO-149):
+    /// one request on the whole of it, which many fast models' context windows still take. About 96,000 English characters
+    /// (90 minutes of speech) or 24,000 Chinese ones.
+    public static let fileTokenLimit = 24_000
+    /// `fileTokenLimit` as an approximate count of English characters (four a token). `fitsFile` goes by tokens, so a
+    /// Chinese transcript's limit is a quarter of this.
+    public static let fileTranscriptLimit = fileTokenLimit * 4
 
-    /// Whether a mode can run on a transcribed file's `transcript` (WO-145): one with some text and at most
-    /// `fileTranscriptLimit` characters, counted as the speaker reads them (a Chinese character, an emoji or an accented
-    /// letter is one), trimmed.
-    public static func fitsFile(_ transcript: String) -> Bool {
-        let trimmed = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
-        return !trimmed.isEmpty && trimmed.count <= fileTranscriptLimit
+    /// About how many tokens `text` is (WO-149): a CJK character (an ideograph, kana, hangul or CJK punctuation, as
+    /// `TranscriptJoiner.isCJK` has them) is one; any other run of Unicode scalars between them is a quarter token a
+    /// scalar, rounded up for the run. The same as Windows'.
+    public static func tokenEstimate(_ text: String) -> Int {
+        var tokens = 0
+        var run = 0
+        for scalar in text.unicodeScalars {
+            if TranscriptJoiner.isCJK(scalar) {
+                tokens += (run + 3) / 4 + 1
+                run = 0
+            } else {
+                run += 1
+            }
+        }
+        return tokens + (run + 3) / 4
     }
 
-    /// Why a mode can't run on a file's transcript that's too long, as the menu says it.
+    /// Whether a mode can run on a transcribed file's `transcript` (WO-145): one with some text, trimmed, and at most
+    /// `fileTokenLimit` tokens by `tokenEstimate` (WO-149).
+    public static func fitsFile(_ transcript: String) -> Bool {
+        let trimmed = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
+        return !trimmed.isEmpty && tokenEstimate(trimmed) <= fileTokenLimit
+    }
+
+    /// Why a mode can't run on a file's transcript that's too long, as the menu says it, in the speaker's terms.
     public static var fileTooLong: String {
-        L("这段转写太长，模式最多处理约 60,000 个字", "This transcript is too long for a mode (about 60,000 characters at most)")
+        L("这段转写太长，模式最多处理约 90 分钟的英语或 24,000 个汉字",
+          "This transcript is too long for a mode (about 90 minutes of English or 24,000 Chinese characters at most)")
+    }
+
+    /// A mode's whole request's cap, in seconds (WO-149): long enough for its longest answer
+    /// (`CustomModePrompt.maxTokens`) at 40 tokens a second, plus 30, and at most 300. Every mode's request has it, a
+    /// dictation's included; for a short dictation it's more than the clean-up's own cap, never less.
+    public static func totalTimeout(transcript: String) -> Double {
+        min(300, 30 + Double(CustomModePrompt.maxTokens(transcript: transcript)) / 40)
+    }
+
+    /// What a redo as the mode `modeName` says when its answer can't go in (WO-149): on a file whose answer was cut off,
+    /// that it was too long for one request and what works better; otherwise that it couldn't run.
+    public static func redoFailure(modeName: String, isFile: Bool, fallback: PolishFallback?) -> String {
+        if isFile, fallback == .truncated {
+            return L("“\(modeName)”的结果太长，一次请求写不完——长文件最适合用做总结的模式",
+                     "“\(modeName)”'s answer was too long for one request — a mode that summarises works best on a long file")
+        }
+        return L("未能运行“\(modeName)”，记录没有改动", "Couldn't run “\(modeName)” — the entry is unchanged")
     }
 
     /// Whether a History entry's `mode` is a custom mode's.
@@ -252,9 +290,12 @@ public enum CustomModes {
         let start = ProcessInfo.processInfo.systemUptime
         let policy = RetryPolicy(maxAttempts: 2, retriesTimeouts: false)
         let answer: HedgedPolishResult
+        // WO-149: its own cap, by the answer it may write.
+        let total = totalTimeout(transcript: transcript)
         do {
             answer = try await policy.run { _ in
-                try await HedgedPolish.run(transcript: transcript, primary: primary, backup: backup, onPartial: onPartial)
+                try await HedgedPolish.run(transcript: transcript, primary: primary, backup: backup, totalTimeout: total,
+                                           onPartial: onPartial)
             }
         } catch {
             throw APIError.from(error)

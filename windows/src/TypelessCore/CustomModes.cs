@@ -55,24 +55,71 @@ public static class CustomModes
     /// </summary>
     public const string RecordMode = "custom";
     /// <summary>
-    /// A transcribed file's transcript a mode runs on (WO-145) has at most this many characters (about an hour of speech):
-    /// one request on the whole of it, whose answer <see cref="CustomModePrompt.MaxTokens"/> still caps.
+    /// A transcribed file's transcript a mode runs on (WO-145) has at most this many tokens, by <see cref="TokenEstimate"/>
+    /// (WO-149): one request on the whole of it, which many fast models' context windows still take. About 96,000 English
+    /// characters (90 minutes of speech) or 24,000 Chinese ones.
     /// </summary>
-    public const int FileTranscriptLimit = 60_000;
+    public const int FileTokenLimit = 24_000;
+    /// <summary>
+    /// <see cref="FileTokenLimit"/> as an approximate count of English characters (four a token). <see cref="FitsFile"/>
+    /// goes by tokens, so a Chinese transcript's limit is a quarter of this.
+    /// </summary>
+    public const int FileTranscriptLimit = FileTokenLimit * 4;
 
     /// <summary>
-    /// Whether a mode can run on a transcribed file's <paramref name="transcript"/> (WO-145): one with some text and at most
-    /// <see cref="FileTranscriptLimit"/> characters, counted as the speaker reads them (a Chinese character, an emoji or an
-    /// accented letter is one), trimmed.
+    /// About how many tokens <paramref name="text"/> is (WO-149): a CJK character (an ideograph, kana, hangul or CJK
+    /// punctuation, as <see cref="TranscriptJoiner.IsCJK"/> has them) is one; any other run of Unicode scalars between them
+    /// is a quarter token a scalar, rounded up for the run. The same as macOS'.
+    /// </summary>
+    public static int TokenEstimate(string text)
+    {
+        var tokens = 0;
+        var run = 0;
+        foreach (var rune in text.EnumerateRunes())
+        {
+            if (TranscriptJoiner.IsCJK(rune))
+            {
+                tokens += (run + 3) / 4 + 1;
+                run = 0;
+            }
+            else
+            {
+                run++;
+            }
+        }
+        return tokens + (run + 3) / 4;
+    }
+
+    /// <summary>
+    /// Whether a mode can run on a transcribed file's <paramref name="transcript"/> (WO-145): one with some text, trimmed,
+    /// and at most <see cref="FileTokenLimit"/> tokens by <see cref="TokenEstimate"/> (WO-149).
     /// </summary>
     public static bool FitsFile(string transcript)
     {
         var trimmed = transcript.Trim();
-        return trimmed.Length > 0 && (trimmed.Length <= FileTranscriptLimit || TextMetrics.CharacterCount(trimmed) <= FileTranscriptLimit);
+        return trimmed.Length > 0 && TokenEstimate(trimmed) <= FileTokenLimit;
     }
 
-    /// <summary>Why a mode can't run on a file's transcript that's too long, as the menu says it.</summary>
-    public static string FileTooLong => L("这段转写太长，模式最多处理约 60,000 个字", "This transcript is too long for a mode (about 60,000 characters at most)");
+    /// <summary>Why a mode can't run on a file's transcript that's too long, as the menu says it, in the speaker's terms.</summary>
+    public static string FileTooLong => L("这段转写太长，模式最多处理约 90 分钟的英语或 24,000 个汉字",
+                                          "This transcript is too long for a mode (about 90 minutes of English or 24,000 Chinese characters at most)");
+
+    /// <summary>
+    /// A mode's whole request's cap, in seconds (WO-149): long enough for its longest answer
+    /// (<see cref="CustomModePrompt.MaxTokens"/>) at 40 tokens a second, plus 30, and at most 300. Every mode's request has
+    /// it, a dictation's included; for a short dictation it's more than the clean-up's own cap, never less.
+    /// </summary>
+    public static double TotalTimeout(string transcript) => Math.Min(300, 30 + CustomModePrompt.MaxTokens(transcript) / 40.0);
+
+    /// <summary>
+    /// What a redo as the mode <paramref name="modeName"/> says when its answer can't go in (WO-149): on a file whose answer
+    /// was cut off, that it was too long for one request and what works better; otherwise that it couldn't run.
+    /// </summary>
+    public static string RedoFailure(string modeName, bool isFile, PolishFallback? fallback) =>
+        isFile && fallback == PolishFallback.Truncated
+            ? L($"“{modeName}”的结果太长，一次请求写不完——长文件最适合用做总结的模式",
+                $"“{modeName}”'s answer was too long for one request — a mode that summarises works best on a long file")
+            : L($"未能运行“{modeName}”，记录没有改动", $"Couldn't run “{modeName}” — the entry is unchanged");
 
     /// <summary>
     /// At most this many of a mode's requests start ahead of time in one dictation (WO-155): a mode's answer is long, and a
@@ -303,7 +350,10 @@ public static class CustomModes
         HedgedPolishResult answer;
         try
         {
-            answer = await policy.Run((_, ct) => HedgedPolish.Run(transcript, primary, backup, cancellationToken: ct, onPartial: onPartial),
+            // WO-149: its own cap, by the answer it may write.
+            var total = TotalTimeout(transcript);
+            answer = await policy.Run((_, ct) => HedgedPolish.Run(transcript, primary, backup, cancellationToken: ct, onPartial: onPartial,
+                                                                  totalTimeout: total),
                                       cancellationToken: cancellationToken).ConfigureAwait(false);
         }
         catch (Exception error)

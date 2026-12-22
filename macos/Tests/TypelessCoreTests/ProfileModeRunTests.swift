@@ -9,6 +9,8 @@ final class ProfileModeServer: URLProtocol {
     nonisolated(unsafe) static var systems: [String] = []
     /// How many requests from now on are refused (a 401, which isn't asked again) before it answers (WO-148).
     nonisolated(unsafe) static var failures = 0
+    /// The answer's finish reason: "length" says it was cut off (WO-149).
+    nonisolated(unsafe) static var finishReason = "stop"
     static let lock = NSLock()
 
     override class func canInit(with request: URLRequest) -> Bool { true }
@@ -29,11 +31,11 @@ final class ProfileModeServer: URLProtocol {
         }
         let json = (try? JSONSerialization.jsonObject(with: body) as? [String: Any]) ?? [:]
         let system = (json["messages"] as? [[String: Any]])?.first { $0["role"] as? String == "system" }?["content"] as? String
-        let (answer, refused) = Self.lock.withLock { () -> (String, Bool) in
+        let (answer, refused, finish) = Self.lock.withLock { () -> (String, Bool, String) in
             Self.systems.append(system ?? "")
-            guard Self.failures > 0 else { return (Self.text, false) }
+            guard Self.failures > 0 else { return (Self.text, false, Self.finishReason) }
             Self.failures -= 1
-            return (Self.text, true)
+            return (Self.text, true, Self.finishReason)
         }
         if refused {
             let response = HTTPURLResponse(url: request.url!, statusCode: 401, httpVersion: nil, headerFields: nil)!
@@ -43,17 +45,18 @@ final class ProfileModeServer: URLProtocol {
             return
         }
         let escaped = answer.replacingOccurrences(of: "\"", with: "\\\"")
-        let data = Data("data: {\"choices\":[{\"delta\":{\"content\":\"\(escaped)\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n".utf8)
+        let data = Data("data: {\"choices\":[{\"delta\":{\"content\":\"\(escaped)\"},\"finish_reason\":\"\(finish)\"}]}\n\ndata: [DONE]\n\n".utf8)
         let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: data)
         client?.urlProtocolDidFinishLoading(self)
     }
 
-    static func reset(text: String, failures: Int = 0) {
+    static func reset(text: String, failures: Int = 0, finishReason: String = "stop") {
         lock.withLock {
             self.text = text
             self.failures = failures
+            self.finishReason = finishReason
             systems = []
         }
     }
@@ -235,6 +238,28 @@ final class ProfileModeServer: URLProtocol {
         #expect(versions.map(\.text) == ["Tell Sam the meeting moved."])
         // Past the limit, the menu says why and nothing runs.
         #expect(!CustomModes.fitsFile(String(repeating: "x", count: CustomModes.fileTranscriptLimit + 1)))
+    }
+
+    /// WO-149: a file redone as a mode whose answer is cut off: nothing goes in, the record stays as it was, and the redo
+    /// says the answer was too long for one request, not just that the mode couldn't run.
+    @Test func aFileWhoseAnswerIsCutOffSaysWhy() async throws {
+        let transcript = Array(repeating: Self.transcript, count: 200).joined(separator: " ")
+        #expect(CustomModes.fitsFile(transcript))
+        ProfileModeServer.reset(text: "Hi Sam, the meeting has", finishReason: "length")
+        let outcome = try await CustomModes.run(transcript: transcript,
+                                                primary: CustomModes.route(ProfileModeServer.route(), instruction: Self.email.instruction),
+                                                backup: nil)
+        #expect(outcome.text.isEmpty)
+        let part = try #require(outcome.parts.first)
+        #expect(outcome.parts.count == 1)
+        #expect(part.fallback == .truncated)
+        // runRedo's test for "nothing goes in": the record is left as it was.
+        #expect(outcome.fallbacks.count >= outcome.parts.count)
+        let message = CustomModes.redoFailure(modeName: Self.email.name, isFile: true, fallback: part.fallback)
+        #expect(message.contains(Self.email.name))
+        #expect(message != CustomModes.redoFailure(modeName: Self.email.name, isFile: false, fallback: part.fallback))
+        #expect(CustomModes.redoFailure(modeName: Self.email.name, isFile: false, fallback: part.fallback)
+                == CustomModes.redoFailure(modeName: Self.email.name, isFile: true, fallback: .failed))
     }
 
     /// WO-142: redone twice (a clean-up again, then as a mode), the dictation's original output is still the second

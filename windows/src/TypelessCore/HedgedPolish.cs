@@ -44,8 +44,10 @@ public static class HedgedPolish
 
     public static async Task<HedgedPolishResult> Run(string transcript, PolishRoute primary, PolishRoute? backup,
                                                      double hedgeDelay = DefaultHedgeDelay, CancellationToken cancellationToken = default,
-                                                     Action<string>? onPartial = null)
+                                                     Action<string>? onPartial = null, double? totalTimeout = null)
     {
+        // totalTimeout: each route's whole request's cap, passed on to ApiClient.Polish (null: its own, by the transcript's
+        // length); a mode's request has its own (WO-149, CustomModes.TotalTimeout).
         PolishRoute[] routes = backup is null ? [primary] : [primary, backup];
         var clock = Stopwatch.StartNew();
         var events = Channel.CreateUnbounded<Event>();
@@ -75,7 +77,7 @@ public static class HedgedPolish
                         // Only the stream that answered first is passed on.
                         Interlocked.CompareExchange(ref leader, index + 1, 0);
                         if (Volatile.Read(ref leader) == index + 1) onPartial?.Invoke(text);
-                    }, cancellationToken: cancel.Token).ConfigureAwait(false);
+                    }, totalTimeout: totalTimeout, cancellationToken: cancel.Token).ConfigureAwait(false);
                     events.Writer.TryWrite(new Event.Finished(index, result, null));
                 }
                 catch (Exception error)

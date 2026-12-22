@@ -2825,8 +2825,9 @@ final class SessionController: ObservableObject {
             guard result.fallbacks.count < result.parts.count else {
                 history.update(record)
                 let modeName = redoMode?.name ?? ""
+                // WO-149: a file's answer cut off says why, and what works better.
                 showRedoNotice(.error(redoMode != nil
-                    ? L("未能运行“\(modeName)”，记录没有改动", "Couldn't run “\(modeName)” — the entry is unchanged")
+                    ? CustomModes.redoFailure(modeName: modeName, isFile: saved.isFile, fallback: result.parts.first?.fallback)
                     : choice.isTranslation ? L("未能翻译，记录没有改动", "Couldn't translate — the entry is unchanged")
                                            : L("未能整理，记录没有改动", "Couldn't clean up — the entry is unchanged")))
                 return

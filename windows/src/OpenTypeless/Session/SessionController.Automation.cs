@@ -256,8 +256,9 @@ public sealed partial class SessionController
             {
                 _history.Update(record);
                 var modeName = redoMode?.Name ?? "";
+                // WO-149: a file's answer cut off says why, and what works better.
                 ShowRedoNotice(new HudPhase.Error(redoMode != null
-                    ? L($"未能运行“{modeName}”，记录没有改动", $"Couldn't run “{modeName}” — the entry is unchanged")
+                    ? CustomModes.RedoFailure(modeName, saved.IsFile, result.Parts.Count > 0 ? result.Parts[0].Fallback : null)
                     : choice is RedoChoice.Translate
                         ? L("未能翻译，记录没有改动", "Couldn't translate — the entry is unchanged")
                         : L("未能整理，记录没有改动", "Couldn't clean up — the entry is unchanged")));

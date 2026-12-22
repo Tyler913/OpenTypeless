@@ -49,8 +49,11 @@ public enum HedgedPolish {
         primary: PolishRoute,
         backup: PolishRoute?,
         hedgeDelay: Double = defaultHedgeDelay,
+        totalTimeout: Double? = nil,
         onPartial: (@Sendable (String) -> Void)? = nil
     ) async throws -> HedgedPolishResult {
+        // `totalTimeout`: each route's whole request's cap, passed on to `APIClient.polish` (nil: its own, by the
+        // transcript's length); a mode's request has its own (WO-149, `CustomModes.totalTimeout`).
         let routes = [primary] + (backup.map { [$0] } ?? [])
         let start = ProcessInfo.processInfo.systemUptime
         let (events, continuation) = AsyncStream<Event>.makeStream()
@@ -65,7 +68,7 @@ public enum HedgedPolish {
             tasks[index] = Task {
                 do {
                     let result = try await route.client.polish(
-                        transcript: transcript, options: route.options,
+                        transcript: transcript, options: route.options, totalTimeout: totalTimeout,
                         onPartial: { text in
                             streamed.set(index, text)
                             if firstToken.mark(index) { continuation.yield(.firstToken(index)) }

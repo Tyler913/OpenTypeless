@@ -20,6 +20,8 @@ public class ProfileModeRunTests
     private sealed class Server : HttpMessageHandler
     {
         public string Text { get; set; } = "ok";
+        /// <summary>The answer's finish reason: "length" says it was cut off (WO-149).</summary>
+        public string FinishReason { get; set; } = "stop";
         private readonly List<string> _system = new();
         private int _failures;
 
@@ -56,7 +58,8 @@ public class ProfileModeRunTests
                     Content = new ByteArrayContent(Encoding.UTF8.GetBytes("{\"error\":{\"message\":\"refused\"}}")), RequestMessage = request,
                 };
             }
-            var data = "data: {\"choices\":[{\"delta\":{\"content\":" + JsonSerializer.Serialize(Text) + "},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n";
+            var data = "data: {\"choices\":[{\"delta\":{\"content\":" + JsonSerializer.Serialize(Text) + "},\"finish_reason\":"
+                       + JsonSerializer.Serialize(FinishReason) + "}]}\n\ndata: [DONE]\n\n";
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(Encoding.UTF8.GetBytes(data)), RequestMessage = request };
         }
 
@@ -227,6 +230,28 @@ public class ProfileModeRunTests
         Assert.Equal("Tell Sam the meeting moved.", Assert.Single(versions).Text);
         // Past the limit, the menu says why and nothing runs.
         Assert.False(CustomModes.FitsFile(new string('x', CustomModes.FileTranscriptLimit + 1)));
+    }
+
+    /// <summary>
+    /// WO-149: a file redone as a mode whose answer is cut off: nothing goes in, the record stays as it was, and the redo
+    /// says the answer was too long for one request, not just that the mode couldn't run.
+    /// </summary>
+    [Fact]
+    public async Task AFileWhoseAnswerIsCutOffSaysWhy()
+    {
+        var transcript = string.Join(" ", Enumerable.Repeat(Transcript, 200));
+        Assert.True(CustomModes.FitsFile(transcript));
+        var server = new Server { Text = "Hi Sam, the meeting has", FinishReason = "length" };
+        var outcome = await CustomModes.Run(transcript, CustomModes.Route(server.Route(), Email.Instruction), null);
+        Assert.Equal("", outcome.Text);
+        var part = Assert.Single(outcome.Parts);
+        Assert.Equal(PolishFallback.Truncated, part.Fallback);
+        // RunRedo's test for "nothing goes in": the record is left as it was.
+        Assert.True(outcome.Fallbacks.Count >= outcome.Parts.Count);
+        var message = CustomModes.RedoFailure(Email.Name, true, part.Fallback);
+        Assert.Contains(Email.Name, message);
+        Assert.NotEqual(CustomModes.RedoFailure(Email.Name, false, part.Fallback), message);
+        Assert.Equal(CustomModes.RedoFailure(Email.Name, false, part.Fallback), CustomModes.RedoFailure(Email.Name, true, PolishFallback.Failed));
     }
 
     /// <summary>

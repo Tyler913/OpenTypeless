@@ -1,5 +1,5 @@
 {
-  "comment": "WO-124: the speaker's own modes (CustomModes): what makes a mode (validate: trimming, duplicates without regard to case, length limits, the 7th refused), the capsule's badge for long and CJK names (WO-134: cut at the last space, or failing one the last hyphen, that keeps at least badgeWordMinimum characters; otherwise at a character), the first free key slot, and what's kept of a saved or imported list (at most 6). Shared by macos/Tests/TypelessCoreTests/CustomModeTests.swift and windows/tests/TypelessCore.Tests/CustomModeTests.cs. WO-144: speculation says whether release takes over a mode's request started while the speaker paused (the same laid-out transcript, scalar by scalar, mode and instruction, and no translation chord), speculationSpend when one may start (not near the spend limit). WO-145: fileTranscripts, whether a mode can run on a transcribed file's transcript (at most fileTranscriptLimit characters, trimmed, CJK, emoji and an accented letter one each); each transcript is before + unit × count + after. WO-148: a speculation case with a state (running, answered, errored, cancelled) also says whether release adopts it: only one still out or answered. WO-155: speculationSpend's started is how many this dictation started ahead of time already: at most speculationLimit (3).",
+  "comment": "WO-124: the speaker's own modes (CustomModes): what makes a mode (validate: trimming, duplicates without regard to case, length limits, the 7th refused), the capsule's badge for long and CJK names (WO-134: cut at the last space, or failing one the last hyphen, that keeps at least badgeWordMinimum characters; otherwise at a character), the first free key slot, and what's kept of a saved or imported list (at most 6). Shared by macos/Tests/TypelessCoreTests/CustomModeTests.swift and windows/tests/TypelessCore.Tests/CustomModeTests.cs. WO-144: speculation says whether release takes over a mode's request started while the speaker paused (the same laid-out transcript, scalar by scalar, mode and instruction, and no translation chord), speculationSpend when one may start (not near the spend limit). WO-145: fileTranscripts, whether a mode can run on a transcribed file's transcript (at most fileTranscriptLimit characters, trimmed, CJK, emoji and an accented letter one each); each transcript is before + unit × count + after. WO-148: a speculation case with a state (running, answered, errored, cancelled) also says whether release adopts it: only one still out or answered. WO-155: speculationSpend's started is how many this dictation started ahead of time already: at most speculationLimit (3). WO-149: fileTranscripts give each transcript's tokenEstimate (a CJK character one token, any other run of scalars a quarter token each, rounded up) and whether it fits fileTokenLimit tokens, trimmed; fileTranscriptLimit is that limit in English characters (4 a token). modeTimeout: a mode's request's whole cap, min(300, 30 + maxTokens / 40) seconds.",
   "limit": 6,
   "nameLimit": 24,
   "instructionLimit": 1500,
@@ -397,70 +397,133 @@
       "dropped": 0
     }
   ],
-  "fileTranscriptLimit": 60000,
+  "fileTokenLimit": 24000,
+  "fileTranscriptLimit": 96000,
   "fileTranscripts": [
     {
-      "name": "under the limit",
+      "name": "English at the limit (96,000 letters, 24,000 tokens)",
       "before": "",
       "unit": "a",
-      "count": 59999,
+      "count": 96000,
       "after": "",
+      "tokenEstimate": 24000,
       "fits": true
     },
     {
-      "name": "at the limit",
+      "name": "English over the limit",
       "before": "",
       "unit": "a",
-      "count": 60000,
+      "count": 96001,
       "after": "",
+      "tokenEstimate": 24001,
+      "fits": false
+    },
+    {
+      "name": "English words under the limit",
+      "before": "",
+      "unit": "tell sam the meeting moved ",
+      "count": 3500,
+      "after": "",
+      "tokenEstimate": 23625,
       "fits": true
     },
     {
-      "name": "over the limit",
+      "name": "English words over the limit",
       "before": "",
-      "unit": "a",
-      "count": 60001,
+      "unit": "tell sam the meeting moved ",
+      "count": 3600,
       "after": "",
+      "tokenEstimate": 24300,
       "fits": false
     },
     {
       "name": "white space at the ends isn't counted",
       "before": "  ",
       "unit": "a",
-      "count": 60000,
+      "count": 96000,
       "after": "\n",
+      "tokenEstimate": 24001,
       "fits": true
     },
     {
-      "name": "CJK at the limit, by characters",
+      "name": "CJK at the limit, a token a character",
       "before": "",
       "unit": "会",
-      "count": 60000,
+      "count": 24000,
       "after": "",
+      "tokenEstimate": 24000,
       "fits": true
     },
     {
       "name": "CJK over the limit",
       "before": "",
       "unit": "会",
-      "count": 60001,
+      "count": 24001,
       "after": "",
+      "tokenEstimate": 24001,
       "fits": false
     },
     {
-      "name": "emoji count one each",
+      "name": "CJK that was under 3.20.0's 60,000 characters is over now",
       "before": "",
-      "unit": "👍",
+      "unit": "会",
       "count": 60000,
       "after": "",
+      "tokenEstimate": 60000,
+      "fits": false
+    },
+    {
+      "name": "mixed text: each run of Latin rounded up",
+      "before": "Meeting: ",
+      "unit": "会议 notes ",
+      "count": 5999,
+      "after": "",
+      "tokenEstimate": 23999,
       "fits": true
     },
     {
-      "name": "an accented letter written as two scalars is one",
+      "name": "mixed text over the limit",
+      "before": "Meeting: ",
+      "unit": "会议 notes ",
+      "count": 6000,
+      "after": "",
+      "tokenEstimate": 24003,
+      "fits": false
+    },
+    {
+      "name": "kana and hangul are a token each",
+      "before": "Hello, ",
+      "unit": "こんにちは안녕하세요",
+      "count": 1,
+      "after": " world",
+      "tokenEstimate": 14,
+      "fits": true
+    },
+    {
+      "name": "an emoji is a quarter token, as a letter",
+      "before": "",
+      "unit": "👍",
+      "count": 96000,
+      "after": "",
+      "tokenEstimate": 24000,
+      "fits": true
+    },
+    {
+      "name": "an emoji with a skin tone is two scalars",
+      "before": "",
+      "unit": "👍🏽",
+      "count": 48001,
+      "after": "",
+      "tokenEstimate": 24001,
+      "fits": false
+    },
+    {
+      "name": "an accented letter written as two scalars",
       "before": "",
       "unit": "é",
-      "count": 60000,
+      "count": 48000,
       "after": "",
+      "tokenEstimate": 24000,
       "fits": true
     },
     {
@@ -469,7 +532,31 @@
       "unit": " ",
       "count": 3,
       "after": "\n",
+      "tokenEstimate": 1,
       "fits": false
+    }
+  ],
+  "modeTimeout": [
+    {
+      "name": "a 20-character dictation",
+      "unit": "a",
+      "count": 20,
+      "maxTokens": 1024,
+      "seconds": 55.6
+    },
+    {
+      "name": "2,000 characters",
+      "unit": "a",
+      "count": 2000,
+      "maxTokens": 6000,
+      "seconds": 180.0
+    },
+    {
+      "name": "60,000 characters",
+      "unit": "a",
+      "count": 60000,
+      "maxTokens": 8192,
+      "seconds": 234.8
     }
   ],
   "speculation": [

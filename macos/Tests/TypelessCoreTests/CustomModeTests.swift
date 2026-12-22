@@ -55,14 +55,30 @@ import Testing
     @Test func aModeOnAFile() throws {
         let cases = try Self.file("custom-mode-cases.json")
         #expect(cases["fileTranscriptLimit"] as! Int == CustomModes.fileTranscriptLimit)
+        #expect(cases["fileTokenLimit"] as! Int == CustomModes.fileTokenLimit)
         for item in cases["fileTranscripts"] as! [[String: Any]] {
             let name = item["name"] as! String
             let text = (item["before"] as! String) + String(repeating: item["unit"] as! String, count: item["count"] as! Int)
                 + (item["after"] as! String)
+            #expect(CustomModes.tokenEstimate(text) == item["tokenEstimate"] as! Int, "\(name)")
             #expect(CustomModes.fitsFile(text) == item["fits"] as! Bool, "\(name)")
         }
         // Its answer is capped as any mode's is.
         #expect(CustomModePrompt.maxTokens(transcript: String(repeating: "a", count: CustomModes.fileTranscriptLimit)) == 8_192)
+        // WO-149: a mode's request's whole cap follows the answer it may write.
+        for item in cases["modeTimeout"] as! [[String: Any]] {
+            let name = item["name"] as! String
+            let text = String(repeating: item["unit"] as! String, count: item["count"] as! Int)
+            #expect(CustomModePrompt.maxTokens(transcript: text) == item["maxTokens"] as! Int, "\(name)")
+            let seconds = (item["seconds"] as! NSNumber).doubleValue
+            #expect(abs(CustomModes.totalTimeout(transcript: text) - seconds) < 1e-9, "\(name)")
+        }
+        // Never less than the clean-up's own cap.
+        for count in [1, 20, 400, 700, 1_000, 2_000, 5_000, 60_000, 200_000] {
+            let text = String(repeating: "a", count: count)
+            #expect(CustomModes.totalTimeout(transcript: text) >= APIClient.polishTimeout(for: text), "\(count)")
+            #expect(CustomModes.totalTimeout(transcript: text) <= 300)
+        }
     }
 
     @Test func aModeStartedAheadOfTime() throws {

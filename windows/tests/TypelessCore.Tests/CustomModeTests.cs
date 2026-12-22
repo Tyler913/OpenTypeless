@@ -85,14 +85,31 @@ public class CustomModeTests
     {
         var cases = File("custom-mode-cases.json");
         Assert.Equal(CustomModes.FileTranscriptLimit, (int)cases["fileTranscriptLimit"]!);
+        Assert.Equal(CustomModes.FileTokenLimit, (int)cases["fileTokenLimit"]!);
         foreach (var item in cases["fileTranscripts"]!.AsArray())
         {
             var name = (string)item!["name"]!;
             var text = (string)item["before"]! + string.Concat(Enumerable.Repeat((string)item["unit"]!, (int)item["count"]!)) + (string)item["after"]!;
+            Assert.True((int)item["tokenEstimate"]! == CustomModes.TokenEstimate(text), name + ": " + CustomModes.TokenEstimate(text));
             Assert.True((bool)item["fits"]! == CustomModes.FitsFile(text), name);
         }
         // Its answer is capped as any mode's is.
         Assert.Equal(8_192, CustomModePrompt.MaxTokens(new string('a', CustomModes.FileTranscriptLimit)));
+        // WO-149: a mode's request's whole cap follows the answer it may write.
+        foreach (var item in cases["modeTimeout"]!.AsArray())
+        {
+            var name = (string)item!["name"]!;
+            var text = string.Concat(Enumerable.Repeat((string)item["unit"]!, (int)item["count"]!));
+            Assert.True((int)item["maxTokens"]! == CustomModePrompt.MaxTokens(text), name);
+            Assert.True(Math.Abs((double)item["seconds"]! - CustomModes.TotalTimeout(text)) < 1e-9, name + ": " + CustomModes.TotalTimeout(text));
+        }
+        // Never less than the clean-up's own cap.
+        foreach (var count in new[] { 1, 20, 400, 700, 1_000, 2_000, 5_000, 60_000, 200_000 })
+        {
+            var text = new string('a', count);
+            Assert.True(CustomModes.TotalTimeout(text) >= ApiClient.PolishTimeout(text), count.ToString());
+            Assert.True(CustomModes.TotalTimeout(text) <= 300);
+        }
     }
 
     [Fact]

@@ -10049,14 +10049,14 @@ extension Translations {
     "fr": "Nettoyage · {0}",
     "de": "Bereinigung · {0}"
   },
-  "This transcript is too long for a mode (about 60,000 characters at most)": {
-    "ja": "この文字起こしはモードには長すぎます（最大約 60,000 文字）",
-    "ko": "이 전사는 모드로 처리하기에 너무 깁니다(최대 약 60,000자)",
-    "es": "Esta transcripción es demasiado larga para un modo (unos 60.000 caracteres como máximo)",
-    "pt": "Esta transcrição é longa demais para um modo (cerca de 60.000 caracteres no máximo)",
-    "ru": "Эта расшифровка слишком длинная для режима (не больше примерно 60 000 символов)",
-    "fr": "Cette transcription est trop longue pour un mode (environ 60 000 caractères au maximum)",
-    "de": "Dieses Transkript ist zu lang für einen Modus (höchstens etwa 60.000 Zeichen)"
+  "This transcript is too long for a mode (about 90 minutes of English or 24,000 Chinese characters at most)": {
+    "ja": "この文字起こしはモードには長すぎます（最大で英語約 90 分、または中国語 24,000 字）",
+    "ko": "이 전사는 모드로 처리하기에 너무 깁니다(최대 영어 약 90분 또는 중국어 24,000자)",
+    "es": "Esta transcripción es demasiado larga para un modo (como máximo unos 90 minutos en inglés o 24.000 caracteres chinos)",
+    "pt": "Esta transcrição é longa demais para um modo (no máximo cerca de 90 minutos em inglês ou 24.000 caracteres chineses)",
+    "ru": "Эта расшифровка слишком длинная для режима (не больше примерно 90 минут на английском или 24 000 китайских иероглифов)",
+    "fr": "Cette transcription est trop longue pour un mode (au maximum environ 90 minutes en anglais ou 24 000 caractères chinois)",
+    "de": "Dieses Transkript ist zu lang für einen Modus (höchstens etwa 90 Minuten Englisch oder 24.000 chinesische Zeichen)"
   },
   "Earlier versions · {0}": {
     "ja": "以前のバージョン · {0}",
@@ -10084,6 +10084,15 @@ extension Translations {
     "ru": "Показать всё",
     "fr": "Tout afficher",
     "de": "Alles anzeigen"
+  },
+  "“{0}”'s answer was too long for one request — a mode that summarises works best on a long file": {
+    "ja": "「{0}」の結果は 1 回のリクエストには長すぎました。長いファイルには要約するモードが最適です",
+    "ko": "“{0}”의 결과가 한 번의 요청에 담기에는 너무 깁니다. 긴 파일에는 요약하는 모드가 가장 잘 맞습니다",
+    "es": "La respuesta de «{0}» era demasiado larga para una sola solicitud; con un archivo largo funciona mejor un modo que resuma",
+    "pt": "A resposta de “{0}” ficou longa demais para uma só solicitação; em um arquivo longo, um modo que resume funciona melhor",
+    "ru": "Ответ «{0}» оказался слишком длинным для одного запроса — для длинного файла лучше подходит режим, который делает краткое изложение",
+    "fr": "La réponse de « {0} » était trop longue pour une seule requête — sur un long fichier, un mode qui résume fonctionne mieux",
+    "de": "Die Antwort von „{0}“ war zu lang für eine Anfrage – für eine lange Datei eignet sich ein zusammenfassender Modus am besten"
   }
 }
 

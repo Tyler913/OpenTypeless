@@ -1070,7 +1070,7 @@ public sealed class HomePage : PageBase
     /// The six modes (round 9 §4.2; WO-98: Dictate and Ask too, the family the Shortcut page sets) under their title, a
     /// section title as Recent's and Activity's are (round 9b: a grey caption outside any card read as an orphan): each
     /// tile's switch is the setting itself, and the rest of the tile (its "›") lands on that setting's row, as settings
-    /// search does. Ask without a key says "Set a key ›" and lands on the row that sets one. In use
+    /// search does. Ask without a key says "Set a key" and lands on the row that sets one. In use
     /// (<paramref name="legend"/>), the dictation key's legend follows in one line (WO-98: the three-part legend is the
     /// Shortcut page's How it works, shown in full once). As macOS' ModesRow.
     /// </summary>

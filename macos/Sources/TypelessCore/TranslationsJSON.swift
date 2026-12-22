@@ -6584,14 +6584,14 @@ extension Translations {
     "fr": "Signaler un problème",
     "de": "Problem melden"
   },
-  "Copy diagnostics first, under Updates": {
-    "ja": "先に「アップデート」で診断情報をコピー",
-    "ko": "먼저 '업데이트'에서 진단 정보를 복사하세요",
-    "es": "Copia antes el diagnóstico, en Actualizaciones",
-    "pt": "Copie antes o diagnóstico, em Atualizações",
-    "ru": "Сначала скопируйте диагностику в разделе «Обновления»",
-    "fr": "Copiez d’abord le diagnostic, sous Mises à jour",
-    "de": "Zuerst unter „Updates“ die Diagnose kopieren"
+  "Copy diagnostics first, under About & diagnostics": {
+    "ja": "先に「情報と診断」で診断情報をコピー",
+    "ko": "먼저 '정보 및 진단'에서 진단 정보를 복사하세요",
+    "es": "Copia antes el diagnóstico, en Acerca de y diagnóstico",
+    "pt": "Copie antes o diagnóstico, em Sobre e diagnóstico",
+    "ru": "Сначала скопируйте диагностику в разделе «О программе и диагностика»",
+    "fr": "Copiez d’abord le diagnostic, sous À propos et diagnostic",
+    "de": "Zuerst unter „Info & Diagnose“ die Diagnose kopieren"
   },
   "Backup when slow or failing": {
     "ja": "遅いときや失敗時の予備",

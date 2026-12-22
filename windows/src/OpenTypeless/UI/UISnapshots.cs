@@ -198,7 +198,7 @@ public static class UISnapshots
                     await Capture((FrameworkElement)busy.Content, Path.Combine(directory, $"popover-{language.RawValue()}-{name}.png"));
                     busy.Dismiss();
                 }
-                // WO-84: the panel's Ask tile with its key, which says "Set a key ›" without one (WO-98; put back after).
+                // WO-84: the panel's Ask tile with its key, which says "Set a key" without one (WO-98; put back after).
                 var askBefore = settings.Shortcut(ShortcutAction.Ask);
                 settings.SetShortcut(ShortcutAction.Ask, SampleAskShortcut);
                 try
@@ -385,7 +385,7 @@ public static class UISnapshots
         // The links fold under one row since WO-32 (a FoldGroup, as on the Models page); an Expander before that.
         // General's own Links fold first (WO-105: the page may hold other folds above it).
         FrameworkElement? expander = scroller == null ? null
-            : (FrameworkElement?)Descendant<GeneralPage>(root)?.LinksFold ?? Descendant<FoldGroup>(scroller) ?? Descendant<Expander>(scroller);
+            : (FrameworkElement?)Descendant<GeneralPage>(root)?.LinksFold ?? (FrameworkElement?)Descendant<FoldGroup>(scroller) ?? Descendant<Expander>(scroller);
         if (scroller?.Content is UIElement content && expander != null)
         {
             // Where the Expander starts in the scrolled content, less a little room above it, as far as the page scrolls.

@@ -505,7 +505,7 @@ def report(errors, live_errors, live, not_key=()):
              "the long pages scrolled to their end too, their folds open (`bottom-*`), each checked to differ from its "
              "first screen; finding a setting, the search with its results (`search-*`) and Recording & text landed on "
              "Microphone › Input device in the middle of the page (`landed-*`, checked to differ from its first screen "
-             "and its end); in German and French Keys & modes' links at the minimum size, the fold open and its header "
+             "and its end); in German and French General's links at the minimum size, the fold open and its header "
              "at the top (`links-*`), checked the same way against the page's `narrow-*` picture; in English Words, Apps "
              "and AI providers wide with far more in their lists than anyone starts with (`crowded-*`), "
              f"so every list is seen bounded; in {LIGHT_USED} History wide on a dictation of about 3,000 characters that "
@@ -642,7 +642,7 @@ def main():
             # The long pages scrolled to their end too (`bottom-*`).
             arguments.append("--bottom")
         if has_links(language, live):
-            # The Shortcut page's links at the minimum size, the disclosure's header at the top (`links-*`).
+            # General's links (WO-105) at the minimum size, the disclosure's header at the top (`links-*`).
             arguments.append("--links")
         if has_crowded(language, live):
             # The pages with lists that grow with the user's data, wide with far more in them (`crowded-*`, WO-51).

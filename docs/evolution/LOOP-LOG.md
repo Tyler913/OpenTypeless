@@ -316,3 +316,23 @@ independent of runner speed after the first CI run (macOS x64 freezes ~28 s; the
 three batches ship as one release.
 
 Version: **3.15.0** (UI regrouping, fixes).
+
+## 3.16.0: Judge 16a fixes and structure
+
+3.15.0 merged as PR 118 (Dec 22). Judge 16a scored 3.15.0 at macOS 8.88 / Windows 8.68 (`reviews/round-16a-judge.md`,
+orders in `work-orders/round-18.md`, batches A and B shipped together in one CI run).
+
+| Order | What changed | Kind |
+|---|---|---|
+| WO-103 | The sidebar fits at the minimum size: one quiet "Dictation" group label, shorter rows and footer, the footer on the sidebar's surface; CI checks `sidebar.txt` (last row over the status chip) | UI fix/CI |
+| WO-104 | Panel's Ask "Set a key" and Fix land on their row; search titles the permission rows ("Microphone permission"); the result path never breaks inside a page name; snapshots measure folds closed (Links open only for `links-*`); History's follow-up chip and "in all" foot | fix |
+| WO-105 | Keys & modes has one Modes section (Ask, Edit selection, Translate, Live preview, Learn my style, options folded under each row); Finish and send gathers the send keys; General gains Links and About & diagnostics; Ask may be a lone right-hand modifier | UI |
+| WO-106 | Home uses a wide window (centred 1200 column, modes 6 × 1 across); the menu-bar panel's tiles are Home's list in Home's order | UI |
+| WO-107 | AI providers is shorter: a spend line under the title linking to Spending, "Add a provider" folded with its count | UI |
+| WO-108 | Onboarding's last step points to the other modes ("More: Ask · Translate · Edit selection", set up in Keys & modes) | UI |
+| WO-109 | History counts and filters once per change, not per redraw (`HistoryListMemo`, both apps) | performance |
+
+Merged with the Links fold kept on General (WO-105) and closed by default in the snapshots (WO-104); the sidebar's
+"Report an issue" tooltip now points to About & diagnostics.
+
+Version: **3.16.0** (UI changes and fixes).

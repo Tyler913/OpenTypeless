@@ -4,7 +4,8 @@ import TypelessCore
 
 /// Whether the settings pages' folds are open in a snapshot (WO-104): closed in every picture, and in layout.txt, as a
 /// user first sees them, but in the ones taken to show what's inside, a long page scrolled to its end (`bottom-*`) and
-/// the links at the minimum size (`links-*`). The folds that follow it: General's Links (`LinksSection`, WO-105).
+/// the links at the minimum size (`links-*`). The folds that follow it: General's Links (`LinksSection`, moved there
+/// from Keys & modes by WO-105). General isn't one of the `bottomPages`, so today it opens only for `links-*`.
 @MainActor
 final class SnapshotFolds: ObservableObject {
     static let shared = SnapshotFolds()

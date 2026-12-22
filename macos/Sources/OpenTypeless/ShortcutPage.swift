@@ -663,7 +663,7 @@ struct LinksSection: View {
     @ObservedObject var settings: AppSettings
     @State private var copied: String?
     /// The links' list, closed until opened. In the UI snapshots, closed too, as a user first sees it, but for the
-    /// pictures that show it (`bottom-*`, `links-*`; `SnapshotFolds`, WO-104).
+    /// picture that shows it (`links-*` of General, where the section is since WO-105; `SnapshotFolds`, WO-104).
     @State private var linksOpen = false
     @Environment(\.settingsCards) private var onSheet
     /// How long a copy button shows its ✓ (the shared motion.feedback token, as Windows').

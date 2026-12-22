@@ -21,7 +21,7 @@ internal sealed class LinksSection
     /// </summary>
     private bool _linksOpen;
 
-    /// <summary>The links' fold as last built, for the UI snapshots' <c>bottom-*</c> and <c>links-*</c> pictures (WO-104).</summary>
+    /// <summary>The links' fold as last built, for the UI snapshots' <c>links-*</c> pictures (WO-104; General isn't a <c>bottom-*</c> page).</summary>
     internal FoldGroup? Fold { get; private set; }
 
     private readonly AppSettings _settings = AppSettings.Shared;

@@ -604,7 +604,7 @@ public sealed partial class SettingsWindow : Window
                 AboutLink(Ui.Icon(Glyphs.News, IconSize.Regular, Ui.Secondary), L("所有版本", "All releases"),
                           L("每个版本及其改动", "Every version and what changed"), ProjectLinks.Releases),
                 AboutLink(Ui.Icon(Glyphs.Message, IconSize.Regular, Ui.Secondary), L("报告问题", "Report an issue"),
-                          L("先在「更新」里复制诊断信息", "Copy diagnostics first, under Updates"), ProjectLinks.NewIssue),
+                          L("先在「关于与诊断」里复制诊断信息", "Copy diagnostics first, under About & diagnostics"), ProjectLinks.NewIssue),
             },
         };
         var line = new Grid

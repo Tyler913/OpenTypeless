@@ -685,7 +685,7 @@ private struct SidebarAbout: View {
                         url: ProjectLinks.releases) {
                 Image(systemName: "newspaper").font(.icon(IconSize.small))
             }
-            SidebarLink(title: L("报告问题", "Report an issue"), help: L("先在「更新」里复制诊断信息", "Copy diagnostics first, under Updates"),
+            SidebarLink(title: L("报告问题", "Report an issue"), help: L("先在「关于与诊断」里复制诊断信息", "Copy diagnostics first, under About & diagnostics"),
                         url: ProjectLinks.newIssue) {
                 Image(systemName: "text.bubble").font(.icon(IconSize.small))
             }

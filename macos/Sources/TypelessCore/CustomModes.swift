@@ -217,10 +217,12 @@ public enum CustomModes {
 
     /// `route` as a mode's request goes (WO-144): with the mode's `instruction`. The request started while the speaker
     /// pauses, the one sent at release and a redo's all go through here, so a request taken over at release is the one
-    /// release would have sent.
-    public static func route(_ route: PolishRoute, instruction: String) -> PolishRoute {
+    /// release would have sent. `appPreferences` are the profile's own preferences for the app it's spoken in (WO-141,
+    /// "" for none), sent after the instruction as data.
+    public static func route(_ route: PolishRoute, instruction: String, appPreferences: String = "") -> PolishRoute {
         var dressed = route
         dressed.options.customInstruction = instruction
+        dressed.options.customAppPreferences = appPreferences.isEmpty ? nil : appPreferences
         return dressed
     }
 

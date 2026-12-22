@@ -409,3 +409,27 @@ green on 17c41508. Checked in the pictures: Windows' long answer is drawn, the s
 reply · …" in the seeded scenarios, the German badge reads "Förmliche…", and Home's modes fill the wide column.
 
 Version: **3.19.0** (new features: a mode per app, redo as a mode; UI fixes).
+
+## 3.20.0: Kept versions, modes on files, a mode ahead of time, and judge 18a fixes
+
+3.19.0 merged as PR 122 (Dec 22). Judge 18a scored 3.19.0 at macOS 9.30 / Windows 9.18 (`reviews/round-18a-judge.md`,
+orders in `work-orders/round-22.md`, batch reports in `reports/round-22{a,b,c}.md`). Batches A, B and C ship together.
+
+| Order | What changed | Kind |
+|---|---|---|
+| WO-137 | A mode's instruction box grows with its text, 4 to 12 lines; Windows fades and pads its edges | UI |
+| WO-138 | Onboarding's last step names Your modes (a link to Keys & modes › Your modes) and sits centred above its button | UI |
+| WO-139 | Home's Activity grid sits under its title and sizes from the card's height as well as its width | UI |
+| WO-140 | The screenshots job replaces only the platforms it has; the cut baseline falls back to the newest `pr-*` folder | fix (CI) |
+| WO-141 | Under a mode, Apps says what runs and what applies "If the mode can't run"; the app's preferences go with the mode as data | fix + UI |
+| WO-142 | Redo keeps up to 3 earlier versions, each with Copy and "Use this version"; old `redoneFrom` records load | feature |
+| WO-143 | List previews join after a comma or colon with a space ("Hi Dana, Thanks…") | fix |
+| WO-144 | A mode's request starts when the speaker pauses; if it fails, the clean-up starts at once | performance |
+| WO-145 | Run one of your modes on a transcribed file (up to 60,000 characters) | feature |
+| WO-146 | New pictures `apps-mode-en.png` and `history-redone-en.png`, with an ink band | CI |
+
+Merged with WO-141's preferences wired into the one place every mode's request is built (`CustomModes.route(…,
+appPreferences:)`, from `customRoutes`' `dressed`), with a test on both apps that they ride after the instruction and that
+a profile with none sends the same message as before.
+
+Version: **3.20.0** (new features: kept versions, modes on files; UI fixes; performance).

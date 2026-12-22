@@ -136,6 +136,26 @@ final class ProfileModeServer: URLProtocol {
         #expect(!ModeSpeculation.reuses(speculated: at, released: went))
     }
 
+    /// WO-141 at the merge: the app's own preferences ride on `CustomModes.route`, after the instruction, and a profile
+    /// with none sends the system message it sent before.
+    @Test func theAppsPreferencesGoWithItsMode() async throws {
+        ProfileModeServer.reset(text: "Hi Sam, the meeting has moved to Thursday.")
+        _ = try await CustomModes.run(transcript: Self.transcript,
+                                      primary: CustomModes.route(ProfileModeServer.route(), instruction: Self.email.instruction,
+                                                                 appPreferences: "Sign off with Best, Dana"), backup: nil)
+        _ = try await CustomModes.run(transcript: Self.transcript,
+                                      primary: CustomModes.route(ProfileModeServer.route(), instruction: Self.email.instruction,
+                                                                 appPreferences: ""), backup: nil)
+        let messages = ProfileModeServer.systemMessages
+        try #require(messages.count == 2)
+        #expect(messages[0].contains("<app_preferences>"))
+        #expect(messages[0].contains("Sign off with Best, Dana"))
+        let closed = try #require(messages[0].range(of: "</instruction>"))
+        let opened = try #require(messages[0].range(of: "<app_preferences>"))
+        #expect(closed.lowerBound < opened.lowerBound)
+        #expect(!messages[1].contains("<app_preferences>"))
+    }
+
     /// WO-145: a transcribed file's record redone as slot 1's mode sends the instruction once, its text is the answer, and
     /// its transcript stays as it was.
     @Test func aFileRedoneAsSlotOnesMode() async throws {

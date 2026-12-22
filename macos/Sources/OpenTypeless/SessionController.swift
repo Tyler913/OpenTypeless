@@ -1813,7 +1813,7 @@ final class SessionController: ObservableObject {
             throw APIError.missingAPIKey(settings.polishProvider.displayName)
         }
         func dressed(_ base: PolishRoute) -> PolishRoute {
-            CustomModes.route(base, instruction: mode.instruction)
+            CustomModes.route(base, instruction: mode.instruction, appPreferences: dictation.appPreferences)
         }
         let primary = dressed(route(endpoint, model: settings.polishModel, instructions: "", translation: nil,
                                     spokenLanguage: dictation.language))

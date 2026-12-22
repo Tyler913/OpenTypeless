@@ -2021,7 +2021,7 @@ public sealed partial class SessionController
         {
             throw ApiException.MissingApiKey(_settings.PolishProvider.DisplayName());
         }
-        PolishRoute Dressed(PolishRoute route) => CustomModes.Route(route, mode.Instruction);
+        PolishRoute Dressed(PolishRoute route) => CustomModes.Route(route, mode.Instruction, dictation.AppPreferences);
         var primary = Dressed(Route(endpoint, _settings.PolishModel, "", null, spokenLanguage: dictation.Language));
         var backup = _settings.PolishBackupEndpoint is { } backupEndpoint
             ? Dressed(Route(backupEndpoint, _settings.PolishBackupModel, "", null, spokenLanguage: dictation.Language))

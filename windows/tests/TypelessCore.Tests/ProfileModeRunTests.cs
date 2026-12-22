@@ -112,6 +112,25 @@ public class ProfileModeRunTests
     }
 
     /// <summary>
+    /// WO-141 at the merge: the app's own preferences ride on <see cref="CustomModes.Route"/>, after the instruction, and
+    /// a profile with none sends the system message it sent before.
+    /// </summary>
+    [Fact]
+    public async Task TheAppsPreferencesGoWithItsMode()
+    {
+        var server = new Server { Text = "Hi Sam, the meeting has moved to Thursday." };
+        await CustomModes.Run(Transcript, CustomModes.Route(server.Route(), Email.Instruction, "Sign off with Best, Dana"), null);
+        await CustomModes.Run(Transcript, CustomModes.Route(server.Route(), Email.Instruction, ""), null);
+        var messages = server.SystemMessages;
+        Assert.Equal(2, messages.Count);
+        Assert.Contains("<app_preferences>", messages[0]);
+        Assert.Contains("Sign off with Best, Dana", messages[0]);
+        Assert.True(messages[0].IndexOf("</instruction>", StringComparison.Ordinal)
+                    < messages[0].IndexOf("<app_preferences>", StringComparison.Ordinal));
+        Assert.DoesNotContain("<app_preferences>", messages[1]);
+    }
+
+    /// <summary>
     /// WO-145: a transcribed file's record redone as slot 1's mode sends the instruction once, its text is the answer, and
     /// its transcript stays as it was.
     /// </summary>

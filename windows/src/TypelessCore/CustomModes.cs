@@ -260,10 +260,15 @@ public static class CustomModes
     /// <summary>
     /// <paramref name="route"/> as a mode's request goes (WO-144): with the mode's <paramref name="instruction"/>. The
     /// request started while the speaker pauses, the one sent at release and a redo's all go through here, so a request
-    /// taken over at release is the one release would have sent.
+    /// taken over at release is the one release would have sent. <paramref name="appPreferences"/> are the profile's own
+    /// preferences for the app it's spoken in (WO-141, "" for none), sent after the instruction as data.
     /// </summary>
-    public static PolishRoute Route(PolishRoute route, string instruction) =>
-        route with { Options = route.Options with { CustomInstruction = instruction } };
+    public static PolishRoute Route(PolishRoute route, string instruction, string appPreferences = "") =>
+        route with { Options = route.Options with
+        {
+            CustomInstruction = instruction,
+            CustomAppPreferences = string.IsNullOrEmpty(appPreferences) ? null : appPreferences,
+        } };
 
     /// <summary>
     /// Why a mode's answer can't go in: none came back, or it was cut off. Anything else is the speaker's to judge: the

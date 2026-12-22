@@ -1140,6 +1140,40 @@ class CutGateChecks(unittest.TestCase):
                          ["onboarding-en-4.png: new text clipped (clipped.txt; allow it in trim-allow.txt with a reason "
                           "if meant): A line wider than its window"])
 
+    def test_a_frame_in_another_pages_scope_is_not_a_clip_one_in_this_pages_scope_is(self):
+        # WO-126: macOS names a side clip's page or step ("scope=keys"). SwiftUI keeps pages and steps that aren't drawn
+        # laid out (3.18.0: the Keys page's texts in narrow-de-history-long, the next step's in onboarding-en-1), so a
+        # side clip of another scope than the picture's isn't one; a line of the picture's own scope that crosses the
+        # edge is. Windows' lines have no scope column and count as before.
+        scope = check_snapshots.picture_scope
+        self.assertEqual(scope("narrow-de-history-long.png"), "history")
+        self.assertEqual(scope("onboarding-en-1.png"), "onboarding-1")
+        self.assertEqual(scope("default-zh-keys.png"), "keys")
+        self.assertEqual(scope("crowded-en-words-undo.png"), "words")
+        self.assertEqual(scope("keys-custom-modes-full-en.png"), "keys")
+        self.assertEqual(scope("shortcut-ask-set-de.png"), "keys")
+        self.assertEqual(scope("landed-fr.png"), "recording")
+        self.assertEqual(scope("providers-removed-en.png"), "ai")
+        self.assertIsNone(scope("hud-answer-long.png"))
+        self.assertIsNone(scope("search-de.png"))
+        self.write(self.before)
+        (self.before / "clipped.txt").write_text("", encoding="utf-8")
+        other_page = ("narrow-de-history-long.png", "Diktiertaste", "out of 0…860: 640…1120", "scope=keys")
+        other_step = ("onboarding-en-1.png", "Choose how you talk to the AI", "out of 0…640: 400…900",
+                      "scope=onboarding-2")
+        this_page = ("narrow-de-history-long.png", "Verlauf durchsuchen", "out of 0…860: 300…900", "scope=history")
+        unscoped = ("hud-error.png", "Microphone access needed", "out of 0…420: 20…460")
+        (self.now / "clipped.txt").write_text("".join("\t".join(line) + "\n" for line in (other_page, other_step)),
+                                              encoding="utf-8")
+        self.assertEqual(check_snapshots.new_cut_errors(self.now, self.before, allowed=[]), [])
+        (self.now / "clipped.txt").write_text(
+            "".join("\t".join(line) + "\n" for line in (other_page, other_step, this_page, unscoped)), encoding="utf-8")
+        errors = check_snapshots.new_cut_errors(self.now, self.before, allowed=[])
+        self.assertEqual(len(errors), 2, errors)
+        self.assertTrue(errors[0].startswith("hud-error.png: new text clipped"), errors)
+        self.assertTrue(errors[1].startswith("narrow-de-history-long.png: new text clipped"), errors)
+        self.assertIn("Verlauf durchsuchen", errors[1])
+
     def test_the_repositorys_allow_list_parses_and_says_why(self):
         allowed = check_snapshots.read_allow()
         self.assertTrue(all(reason for _, _, reason in allowed))

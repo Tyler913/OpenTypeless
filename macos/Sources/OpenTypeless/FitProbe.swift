@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 import TypelessCore
 
@@ -58,13 +59,34 @@ enum FitProbe {
     nonisolated(unsafe) private static var broken: [String] = []
     nonisolated(unsafe) private static var squeezed: [String] = []
     nonisolated(unsafe) private static var clipped: [String] = []
-    /// Where each probed text is in its hosting view, kept apart from its entry: a frame can come before the text's
-    /// first placement or after it, and either keeps the other.
-    nonisolated(unsafe) private static var frames: [ObjectIdentifier: CGRect] = [:]
-    /// WO-118: whether each probed text is in the visible hierarchy: true from its `onAppear` to its `onDisappear`, and
-    /// false under an ancestor marked `.fitProbeHidden(true)`. Only a shown text takes part in the side check. Kept
-    /// across `reset()` (a hosting view moved to another window doesn't appear again), and forgotten with the view.
-    nonisolated(unsafe) private static var shown: [ObjectIdentifier: Bool] = [:]
+    /// Where each probed text is in its hosting view, and the page or step it's part of (WO-126), kept apart from its
+    /// entry: a frame can come before the text's first placement or after it, and either keeps the other.
+    nonisolated(unsafe) private static var frames: [ObjectIdentifier: (frame: CGRect, scope: Scope?)] = [:]
+
+    /// WO-126: the page or onboarding step a probed text is part of, set by the view that hosts it
+    /// (`.fitProbeScope(_:)`: Settings' detail view, the onboarding step), nil outside one (the sidebar, the HUD, the
+    /// panel). SwiftUI keeps pages and steps that aren't drawn laid out, at the size they last had (WO-118's
+    /// onAppear/onDisappear couldn't tell them apart), and a hosting view captured earlier can lay itself out again
+    /// later (a change of the UI language rebuilds every Settings view). So a probe doesn't say whether it appeared, but
+    /// which page or step it belongs to, and a picture says which one it shows (`scope(ofPicture:)`).
+    struct Scope: Equatable {
+        let name: String
+        /// The view that set the scope: one per page or step shown, so the same page in another hosting view (an
+        /// earlier picture's, laid out again at its own size) is told apart by its window.
+        let host: Host
+
+        static func == (lhs: Scope, rhs: Scope) -> Bool {
+            lhs.name == rhs.name && lhs.host === rhs.host
+        }
+    }
+
+    /// A scope's host (WO-126): a plain view in the page's or step's background, for the window it's in. SwiftUI
+    /// `@State` of the view that sets the scope, so it goes with that view. A picture is taken of a window that's
+    /// ordered in, and every earlier picture's window has been ordered out (`UISnapshots.save`, `captureLanded`), so
+    /// only the picture's own page has a visible window.
+    final class Host: @unchecked Sendable {
+        weak var view: NSView?
+    }
 
     /// A squeezed text (WO-113): this many lines or more, in a frame narrower than this (the same numbers as Windows).
     static let squeezedLines = 3
@@ -82,21 +104,61 @@ enum FitProbe {
         }
     }
 
-    /// Where a probed text is in its hosting view, as it's laid out again.
-    static func place(_ token: Token, _ frame: CGRect) {
-        frames[ObjectIdentifier(token)] = frame
+    /// Where a probed text is in its hosting view, as it's laid out again, and the page or step it's part of (WO-126).
+    static func place(_ token: Token, _ frame: CGRect, scope: Scope?) {
+        frames[ObjectIdentifier(token)] = (frame, scope)
     }
 
-    /// Whether a probed text is shown (WO-118): its view appeared, or disappeared, or an ancestor hid it.
-    static func show(_ token: Token, _ isShown: Bool) {
-        shown[ObjectIdentifier(token)] = isShown
+    /// A probed text's page or step, when it changes after its frame was placed (WO-126).
+    static func rescope(_ token: Token, _ scope: Scope?) {
+        let id = ObjectIdentifier(token)
+        if let placed = frames[id] { frames[id] = (placed.frame, scope) }
     }
 
     /// Forgets a probed text's frame along with its entry, once its view is gone.
     static func forget(_ id: ObjectIdentifier) {
         entries[id] = nil
         frames[id] = nil
-        shown[id] = nil
+    }
+
+    /// The pages a picture's name can name (WO-126): `SettingsPage`'s ids.
+    static let pages = Set(SettingsPage.allCases.map(\.id))
+    /// Pictures named after what they show rather than after a page (WO-126): their first word, and the page.
+    static let pictureAliases = ["landed": "recording", "links": "general", "providers": "ai", "shortcut": "keys"]
+    /// Pictures whose page is their third word, after the language: `default-en-keys.png`, `narrow-de-history-long.png`.
+    static let sizedPrefixes: Set<String> = ["default", "settings", "wide", "narrow", "bottom", "crowded", "warning",
+                                             "opening"]
+
+    /// WO-126: the page or step `picture` shows, the scope its probes must have to take part in the side check, or nil
+    /// for a picture of no page (the HUD, the panel, the Scratchpad, search's results), which checks only probes with
+    /// no scope. The same table as check_snapshots.py's `picture_scope`:
+    /// - `onboarding-<lang>-<n>.png`: `onboarding-<n>`;
+    /// - `<size>-<lang>-<page>….png` (`default`, `settings`, `wide`, `narrow`, `bottom`, `crowded`, `warning`): the page;
+    /// - `<page>-….png` (`history-long-en.png`, `keys-custom-modes-en.png`, `general-sync-on-en.png`): the page;
+    /// - `landed-*` Recording & text, `links-*` General, `providers-removed-*` AI providers, `shortcut-ask-set-*` Keys.
+    static func scope(ofPicture picture: String) -> String? {
+        let stem = picture.hasSuffix(".png") ? String(picture.dropLast(4)) : picture
+        let words = stem.split(separator: "-", omittingEmptySubsequences: false).map(String.init)
+        guard let first = words.first else { return nil }
+        if first == "onboarding" {
+            return words.count == 3 ? "onboarding-\(words[2])" : nil
+        }
+        if sizedPrefixes.contains(first) {
+            return words.count >= 3 && pages.contains(words[2]) ? words[2] : nil
+        }
+        if pages.contains(first) { return first }
+        return pictureAliases[first]
+    }
+
+    /// WO-126: the frame of a probed text that takes part in the side check of a picture of `pictureScope`
+    /// (`scope(ofPicture:)`), or nil. A text with no scope always does. One with a scope does only in a picture of that
+    /// page or step, and only while its page or step is in a visible window: the same page in an earlier picture's
+    /// hosting view (ordered out, but laid out again when the UI language changes) is at that picture's size.
+    @MainActor static func sideFrame(_ id: ObjectIdentifier, pictureScope: String?, width: CGFloat?) -> CGRect? {
+        guard width != nil, let placed = frames[id] else { return nil }
+        guard let owner = placed.scope else { return placed.frame }
+        guard owner.name == pictureScope, owner.host.view?.window?.isVisible == true else { return nil }
+        return placed.frame
     }
 
     /// Forgets what the last hosting view placed: called before a new one is laid out, so a view that was released
@@ -129,8 +191,8 @@ enum FitProbe {
 
     /// Why `entry` is clipped without an ellipsis (WO-113), or nil: one line narrower than its text that isn't already
     /// counted as trimmed, or a frame that runs past the left or right edge of a picture `width` wide. Not the top or
-    /// bottom: a page scrolls, so a text below the fold is only further down. `frame` nil: no side check (a text that
-    /// isn't shown, WO-118).
+    /// bottom: a page scrolls, so a text below the fold is only further down. `frame` nil: no side check (a text of
+    /// another page or step than the picture's, WO-126).
     static func clip(_ entry: Entry, frame: CGRect?, width: CGFloat?) -> String? {
         if entry.width > 0, lines(entry) <= 1, !isTrimmed(entry), entry.oneLine.width > entry.width + clipSlack {
             return "ideal \(Int(entry.oneLine.width.rounded())) > frame \(Int(entry.width.rounded()))"
@@ -154,12 +216,13 @@ enum FitProbe {
     /// Adds every probed text that `picture` shows cut off or broken inside a word, squeezed or clipped (WO-113), once
     /// per text, and writes the lists again (a run that stops halfway still leaves what it found). `width`: the
     /// picture's width, for a text out past its sides; nil checks no sides.
-    static func audit(picture: String, width: CGFloat? = nil) {
+    @MainActor static func audit(picture: String, width: CGFloat? = nil) {
         guard recording else { return }
         var seenTrimmed = Set<String>()
         var seenBroken = Set<String>()
         var seenSqueezed = Set<String>()
         var seenClipped = Set<String>()
+        let pictureScope = scope(ofPicture: picture)
         for (id, item) in entries.sorted(by: { $0.value.order < $1.value.order }) {
             let entry = item.entry
             let text = entry.text.replacingOccurrences(of: "\n", with: " ").trimmingCharacters(in: .whitespaces)
@@ -175,18 +238,16 @@ enum FitProbe {
             if isSqueezed(entry), seenSqueezed.insert(text).inserted {
                 squeezed.append("\(picture)\t\(text)\t\(lines(entry))\t\(Int(entry.width.rounded()))")
             }
-            // The picture's sides only for a text that is shown (WO-118): SwiftUI keeps pages and onboarding steps that
-            // aren't shown laid out, at the size they last had, so their frames reach past a picture they aren't in
-            // (3.17.0's first run: Words' rows in search-de, the next onboarding step in onboarding-en-1). A text that has
-            // disappeared, or is under a hidden ancestor, has no frame here; one wholly outside the picture is no clip
-            // either (`crossesSide`).
-            // 3.18.0's first run: onAppear/onDisappear didn't tell them apart either (onboarding-en-1 still listed the next
-            // step's texts, narrow-de-history-long the Keys page's), so the sides stay off on macOS until a page can say
-            // which of its views are on screen; Windows checks them. The one-line check below still runs.
-            let frame: CGRect? = nil
-            _ = shown[id]
+            // The picture's sides only for a text of the page or step the picture shows (WO-126): SwiftUI keeps pages and
+            // onboarding steps that aren't drawn laid out, at the size they last had, so their frames reach past a
+            // picture they aren't in (3.17.0: Words' rows in search-de; 3.18.0: onboarding-en-1, and
+            // narrow-de-history-long the Keys page's texts). A frame wholly outside the picture is no clip either
+            // (`crossesSide`). A side clip names its text's scope in a fourth column, which check_snapshots.py holds to
+            // the same table.
+            let frame = sideFrame(id, pictureScope: pictureScope, width: width)
             if let why = clip(entry, frame: frame, width: width), seenClipped.insert(text).inserted {
-                clipped.append("\(picture)\t\(text)\t\(why)")
+                let owner = why.hasPrefix("out of ") ? frames[id]?.scope?.name : nil
+                clipped.append("\(picture)\t\(text)\t\(why)" + (owner.map { "\tscope=\($0)" } ?? ""))
             }
         }
         write()
@@ -256,8 +317,8 @@ private struct FitProbeModifier: ViewModifier {
     let style: TextStyle?
     let expected: Bool
     @State private var token = FitProbe.Token()
-    /// An ancestor that isn't shown (`.fitProbeHidden(true)`), WO-118.
-    @Environment(\.fitProbeHidden) private var hiddenByAncestor
+    /// The page or step the text is part of (WO-126), nil outside one.
+    @Environment(\.fitProbeScope) private var scope
 
     func body(content: Content) -> some View {
         let word = RowFit.widestWord(self.text)
@@ -275,17 +336,11 @@ private struct FitProbeModifier: ViewModifier {
         .onGeometryChange(for: CGRect.self) { proxy in
             proxy.frame(in: .global)
         } action: { frame in
-            FitProbe.place(self.token, frame)
+            FitProbe.place(self.token, frame, scope: self.scope)
         }
-        // Whether it's in the visible hierarchy, for the side check (WO-118).
-        .onAppear {
-            FitProbe.show(self.token, !self.hiddenByAncestor)
-        }
-        .onDisappear {
-            FitProbe.show(self.token, false)
-        }
-        .onChange(of: self.hiddenByAncestor) { _, hidden in
-            FitProbe.show(self.token, !hidden)
+        // A scope that comes after the frame keeps it (WO-126).
+        .onChange(of: self.scope) { _, scope in
+            FitProbe.rescope(self.token, scope)
         }
     }
 
@@ -298,26 +353,54 @@ private struct FitProbeModifier: ViewModifier {
     }
 }
 
-/// WO-118: whether an ancestor of a probed text isn't shown, though SwiftUI keeps it laid out (a page or a step drawn
-/// at opacity 0, kept for a transition). Set with `.fitProbeHidden(_:)`.
-private struct FitProbeHiddenKey: EnvironmentKey {
-    static let defaultValue = false
+/// WO-126: the page or onboarding step the probed texts under a view are part of (`FitProbe.Scope`), nil by default.
+/// Set with `.fitProbeScope(_:)`.
+private struct FitProbeScopeKey: EnvironmentKey {
+    static let defaultValue: FitProbe.Scope? = nil
 }
 
 extension EnvironmentValues {
-    var fitProbeHidden: Bool {
-        get { self[FitProbeHiddenKey.self] }
-        set { self[FitProbeHiddenKey.self] = newValue }
+    var fitProbeScope: FitProbe.Scope? {
+        get { self[FitProbeScopeKey.self] }
+        set { self[FitProbeScopeKey.self] = newValue }
+    }
+}
+
+/// Sets the scope (WO-126), with a plain view behind its content for the window it's in, so the same page laid out in
+/// an earlier picture's hosting view is told apart from the one in the picture.
+private struct FitProbeScopeModifier: ViewModifier {
+    let name: String
+    @State private var host = FitProbe.Host()
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.fitProbeScope, FitProbe.Scope(name: self.name, host: self.host))
+            .background(FitProbeHostView(host: self.host).accessibilityHidden(true))
+    }
+}
+
+/// The scope's host view (WO-126): draws nothing, takes no events, and is as large as what it's behind.
+private struct FitProbeHostView: NSViewRepresentable {
+    let host: FitProbe.Host
+
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        self.host.view = view
+        return view
+    }
+
+    func updateNSView(_ nsView: NSView, context: Context) {
+        self.host.view = nsView
     }
 }
 
 extension View {
-    /// Marks this view's probed texts as not shown while `hidden` (WO-118): a page or step SwiftUI keeps laid out at
-    /// opacity 0. They're still checked for trims and word breaks, but not against the picture's sides. Outside a
-    /// snapshot run it changes nothing.
-    @ViewBuilder func fitProbeHidden(_ hidden: Bool) -> some View {
+    /// Names the page or onboarding step this view hosts (WO-126): `SettingsPage.id`, or `onboarding-<n>` for the
+    /// guide's n-th step, as the pictures name them (`FitProbe.scope(ofPicture:)`). Its probed texts then take part in
+    /// the side check only in a picture of that page or step. Outside a snapshot run it changes nothing.
+    @ViewBuilder func fitProbeScope(_ name: String) -> some View {
         if FitProbe.recording {
-            environment(\.fitProbeHidden, hidden)
+            modifier(FitProbeScopeModifier(name: name))
         } else {
             self
         }

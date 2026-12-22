@@ -864,11 +864,43 @@ def wholly_outside(why):
     return not (right > 0 and left < width)
 
 
+# WO-126: the page or step a picture shows, the same table as FitProbe.scope(ofPicture:). macOS writes a side clip's
+# text's own page or step in a fourth column ("scope=keys"), and a side clip of another page or step than the
+# picture's isn't a clip: SwiftUI keeps pages and onboarding steps that aren't drawn laid out.
+SCOPE_ALIASES = {"landed": "recording", "links": "general", "providers": "ai", "shortcut": "keys"}
+SCOPE_SIZED = ("default", "settings", "wide", "narrow", "bottom", "crowded", "warning", "opening")
+SCOPE_COLUMN = "scope="
+
+
+def picture_scope(picture):
+    """WO-126: the page or onboarding step `picture` shows, or None for a picture of no page (the HUD, the panel, the
+    Scratchpad, search's results). `onboarding-<lang>-<n>.png` is `onboarding-<n>`; `<size>-<lang>-<page>….png` its
+    page; `<page>-….png` its page; `landed-*`, `links-*`, `providers-removed-*` and `shortcut-ask-set-*` the page they're
+    on."""
+    stem = picture[:-4] if picture.endswith(".png") else picture
+    words = stem.split("-")
+    first = words[0]
+    if first == "onboarding":
+        return f"onboarding-{words[2]}" if len(words) == 3 else None
+    if first in SCOPE_SIZED:
+        return words[2] if len(words) >= 3 and words[2] in PAGES else None
+    if first in PAGES:
+        return first
+    return SCOPE_ALIASES.get(first)
+
+
+def out_of_scope(picture, columns):
+    """WO-126: whether a clipped.txt line's columns name a scope (`scope=<page or step>`) other than its picture's."""
+    scope = next((column[len(SCOPE_COLUMN):] for column in columns[3:] if column.startswith(SCOPE_COLUMN)), None)
+    return scope is not None and scope != picture_scope(picture)
+
+
 def unexpected_cuts(directory):
     """A scenario's cuts nobody meant, by file: {file name: {(picture, text)}}. `trimmed.txt` lines tagged `expected`
     (a dictation's preview, WO-72) are left out; every `wordbreaks.txt`, `squeezed.txt` and `clipped.txt` line counts,
-    except a side clip whose frame is wholly outside the picture (WO-118: something not drawn there). A file that isn't
-    there is left out of the result, so it's never compared."""
+    except a side clip whose frame is wholly outside the picture (WO-118: something not drawn there) or whose text is of
+    another page or step than the picture's (WO-126). A file that isn't there is left out of the result, so it's never
+    compared."""
     cuts = {}
     for name in CUT_FILES:
         path = Path(directory) / name
@@ -882,7 +914,7 @@ def unexpected_cuts(directory):
             picture, text = columns[0], columns[1] if len(columns) > 1 else ""
             if name == TRIMMED_FILE and len(columns) > 2 and columns[2] == "expected":
                 continue
-            if name == CLIPPED_FILE and len(columns) > 2 and wholly_outside(columns[2]):
+            if name == CLIPPED_FILE and len(columns) > 2 and (wholly_outside(columns[2]) or out_of_scope(picture, columns)):
                 continue
             found.add((picture, text))
         cuts[name] = found

@@ -55,6 +55,33 @@ public class SubtitleTests
     }
 
     [Fact]
+    public void TimestampedText()
+    {
+        var cases = Cases();
+        Assert.Equal(Subtitles.ParagraphSeconds, (int)cases["paragraphSeconds"]!);
+        var items = cases["timestamped"]!.AsArray();
+        Assert.True(items.Count >= 7);
+        foreach (var item in items)
+        {
+            var name = (string)item!["name"]!;
+            var chunks = item["chunks"]!.AsArray()
+                .Select(c => new ChunkTime { Index = (int)c!["index"]!, Start = (double)c["start"]!, End = (double)c["end"]! }).ToList();
+            var texts = item["texts"]!.AsObject().ToDictionary(p => int.Parse(p.Key, System.Globalization.CultureInfo.InvariantCulture), p => (string)p.Value!);
+            var cues = Subtitles.Cues(chunks, texts);
+            var title = (string)item["title"]!;
+            var text = Subtitles.Timestamped(cues, Subtitles.TextFormat.Text, title);
+            var markdown = Subtitles.Timestamped(cues, Subtitles.TextFormat.Markdown, title);
+            Assert.True((string)item["text"]! == text, name);
+            Assert.True((string)item["markdown"]! == markdown, name);
+            Assert.DoesNotContain('\r', text);
+            Assert.DoesNotContain('\r', markdown);
+        }
+        Assert.Equal("txt", Subtitles.Extension(Subtitles.TextFormat.Text));
+        Assert.Equal("md", Subtitles.Extension(Subtitles.TextFormat.Markdown));
+        Assert.Equal("01:02:03", Subtitles.Clock(3_723_999));
+    }
+
+    [Fact]
     public void GraphemesCountAsSwiftDoes()
     {
         foreach (var item in Cases()["graphemes"]!.AsArray())

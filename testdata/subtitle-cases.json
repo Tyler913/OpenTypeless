@@ -1,5 +1,5 @@
 {
-  "comment": "WO-153: subtitles from a transcribed file's chunks (Subtitles). cues: each chunk's transcript (texts, by chunk index; a chunk with no text or only spaces has none) is cut at sentence ends (. ! ? … 。！？, closing quotes and brackets going with the sentence) into cues of at most maxLines lines of lineLimit characters, or cjkLineLimit when more than half its characters are Chinese, Japanese or Korean (Chinese and Japanese split by characters, Korean at spaces; punctuation never starts a line). Spaces collapse to one. Each cue's time is its share of its chunk's time by characters, in whole milliseconds (integer arithmetic), then (WO-159, in this order): a cue whose share is under minMilliseconds joins the next cue of its chunk (the chunk's last cue, the one before it) when their words re-flowed fit in maxLines lines, and the shares are taken again, until none can join; each cue starts no earlier than its share's start and the cue before's end (never overlapping) and ends at its share's end or minMilliseconds after its start, whichever is later, at most maxMilliseconds after its start; it ends no more than minMilliseconds after its chunk's end, less floorMilliseconds for each later cue of the chunk; and it is never shorter than floorMilliseconds (the floor wins where both can't hold). Characters are user-perceived characters as Swift counts them (Unicode 15.1, an Indic conjunct like क्ष is one; a ZWJ emoji and a flag are one); a sentence end or closer is tested on a character's first scalar, so ?︎ (with U+FE0E) ends a sentence. expected: start and end in milliseconds and the text, lines joined by \\n. srt and vtt: the exact files, \\n line ends, no BOM (SRT turns --> in the text into ->, WebVTT writes & < > as entities). stems: the name subtitles are saved under, without the extension. Both apps give these byte for byte. graphemes: user-perceived characters as both apps count them (Swift's Character; Windows' Graphemes, .NET text elements with Unicode 15.1's GB9c added).",
+  "comment": "WO-153: subtitles from a transcribed file's chunks (Subtitles). cues: each chunk's transcript (texts, by chunk index; a chunk with no text or only spaces has none) is cut at sentence ends (. ! ? … 。！？, closing quotes and brackets going with the sentence) into cues of at most maxLines lines of lineLimit characters, or cjkLineLimit when more than half its characters are Chinese, Japanese or Korean (Chinese and Japanese split by characters, Korean at spaces; punctuation never starts a line). Spaces collapse to one. Each cue's time is its share of its chunk's time by characters, in whole milliseconds (integer arithmetic), then (WO-159, in this order): a cue whose share is under minMilliseconds joins the next cue of its chunk (the chunk's last cue, the one before it) when their words re-flowed fit in maxLines lines, and the shares are taken again, until none can join; each cue starts no earlier than its share's start and the cue before's end (never overlapping) and ends at its share's end or minMilliseconds after its start, whichever is later, at most maxMilliseconds after its start; it ends no more than minMilliseconds after its chunk's end, less floorMilliseconds for each later cue of the chunk; and it is never shorter than floorMilliseconds (the floor wins where both can't hold). Characters are user-perceived characters as Swift counts them (Unicode 15.1, an Indic conjunct like क्ष is one; a ZWJ emoji and a flag are one); a sentence end or closer is tested on a character's first scalar, so ?︎ (with U+FE0E) ends a sentence. expected: start and end in milliseconds and the text, lines joined by \\n. srt and vtt: the exact files, \\n line ends, no BOM (SRT turns --> in the text into ->, WebVTT writes & < > as entities). stems: the name subtitles are saved under, without the extension. Both apps give these byte for byte. graphemes: user-perceived characters as both apps count them (Swift's Character; Windows' Graphemes, .NET text elements with Unicode 15.1's GB9c added). timestamped (WO-162): the cues of chunks and texts as text with a timestamp before each paragraph; a paragraph starts at a new chunk, or after a cue ending a sentence once it spans paragraphSeconds (first cue's start to that cue's end); \"[hh:mm:ss] \" is its first cue's start cut down to the second, then its cues' lines joined by a space (none next to a Chinese or Japanese character). text: paragraphs with a blank line between, \"\" with none. markdown: \"# title\", then a blank line and \"**[hh:mm:ss]** text\" for each, with \\ ` * _ [ ] # escaped by \\.",
   "lineLimit": 42,
   "cjkLineLimit": 16,
   "maxLines": 2,
@@ -756,6 +756,131 @@
       "name": "a skin-tone emoji",
       "text": "👍🏽",
       "count": 1
+    }
+  ],
+  "paragraphSeconds": 30,
+  "timestamped": [
+    {
+      "name": "one chunk",
+      "title": "Standup",
+      "chunks": [
+        {
+          "index": 0,
+          "start": 0,
+          "end": 12
+        }
+      ],
+      "texts": {
+        "0": "Good morning, everyone. Let's start with the budget for the next quarter."
+      },
+      "text": "[00:00:00] Good morning, everyone. Let's start with the budget for the next quarter.\n",
+      "markdown": "# Standup\n\n**[00:00:00]** Good morning, everyone. Let's start with the budget for the next quarter.\n"
+    },
+    {
+      "name": "a 70-s chunk split at a sentence after 30 s",
+      "title": "Interview",
+      "chunks": [
+        {
+          "index": 0,
+          "start": 0,
+          "end": 70
+        }
+      ],
+      "texts": {
+        "0": "This is sentence number one of the long answer, said slowly. This is sentence number two of the long answer, said slowly. This is sentence number three of the long answer, said slowly. This is sentence number four of the long answer, said slowly. This is sentence number five of the long answer, said slowly. This is sentence number six of the long answer, said slowly. This is sentence number seven of the long answer, said slowly. This is sentence number eight of the long answer, said slowly. This is sentence number nine of the long answer, said slowly. This is sentence number ten of the long answer, said slowly. This is sentence number eleven of the long answer, said slowly. This is sentence number twelve of the long answer, said slowly."
+      },
+      "text": "[00:00:00] This is sentence number one of the long answer, said slowly. This is sentence number two of the long answer, said slowly. This is sentence number three of the long answer, said slowly. This is sentence number four of the long answer, said slowly. This is sentence number five of the long answer, said slowly. This is sentence number six of the long answer, said slowly.\n\n[00:00:34] This is sentence number seven of the long answer, said slowly. This is sentence number eight of the long answer, said slowly. This is sentence number nine of the long answer, said slowly. This is sentence number ten of the long answer, said slowly. This is sentence number eleven of the long answer, said slowly. This is sentence number twelve of the long answer, said slowly.\n",
+      "markdown": "# Interview\n\n**[00:00:00]** This is sentence number one of the long answer, said slowly. This is sentence number two of the long answer, said slowly. This is sentence number three of the long answer, said slowly. This is sentence number four of the long answer, said slowly. This is sentence number five of the long answer, said slowly. This is sentence number six of the long answer, said slowly.\n\n**[00:00:34]** This is sentence number seven of the long answer, said slowly. This is sentence number eight of the long answer, said slowly. This is sentence number nine of the long answer, said slowly. This is sentence number ten of the long answer, said slowly. This is sentence number eleven of the long answer, said slowly. This is sentence number twelve of the long answer, said slowly.\n"
+    },
+    {
+      "name": "two chunks",
+      "title": "Call",
+      "chunks": [
+        {
+          "index": 0,
+          "start": 0,
+          "end": 20.5
+        },
+        {
+          "index": 1,
+          "start": 20.5,
+          "end": 35
+        }
+      ],
+      "texts": {
+        "0": "We shipped the release on Monday. The feedback so far is good.",
+        "1": "Next we look at the crash reports from the weekend."
+      },
+      "text": "[00:00:00] We shipped the release on Monday. The feedback so far is good.\n\n[00:00:20] Next we look at the crash reports from the weekend.\n",
+      "markdown": "# Call\n\n**[00:00:00]** We shipped the release on Monday. The feedback so far is good.\n\n**[00:00:20]** Next we look at the crash reports from the weekend.\n"
+    },
+    {
+      "name": "past an hour",
+      "title": "Podcast",
+      "chunks": [
+        {
+          "index": 0,
+          "start": 3599.6,
+          "end": 3610
+        },
+        {
+          "index": 1,
+          "start": 3725.25,
+          "end": 3731
+        }
+      ],
+      "texts": {
+        "0": "And that brings us to the end of the hour.",
+        "1": "Thanks for listening."
+      },
+      "text": "[00:59:59] And that brings us to the end of the hour.\n\n[01:02:05] Thanks for listening.\n",
+      "markdown": "# Podcast\n\n**[00:59:59]** And that brings us to the end of the hour.\n\n**[01:02:05]** Thanks for listening.\n"
+    },
+    {
+      "name": "Markdown escaping",
+      "title": "Notes_v2 #1",
+      "chunks": [
+        {
+          "index": 0,
+          "start": 0,
+          "end": 9
+        }
+      ],
+      "texts": {
+        "0": "Use *bold* and _this_ [link] #tag `code` and a back\\slash."
+      },
+      "text": "[00:00:00] Use *bold* and _this_ [link] #tag `code` and a back\\slash.\n",
+      "markdown": "# Notes\\_v2 \\#1\n\n**[00:00:00]** Use \\*bold\\* and \\_this\\_ \\[link\\] \\#tag \\`code\\` and a back\\\\slash.\n"
+    },
+    {
+      "name": "CJK",
+      "title": "会议",
+      "chunks": [
+        {
+          "index": 0,
+          "start": 0,
+          "end": 9
+        },
+        {
+          "index": 1,
+          "start": 9,
+          "end": 15
+        }
+      ],
+      "texts": {
+        "0": "今天的会议改到下午三点，地点还是在三楼的大会议室。请大家准时参加。",
+        "1": "谢谢大家。"
+      },
+      "text": "[00:00:00] 今天的会议改到下午三点，地点还是在三楼的大会议室。请大家准时参加。\n\n[00:00:09] 谢谢大家。\n",
+      "markdown": "# 会议\n\n**[00:00:00]** 今天的会议改到下午三点，地点还是在三楼的大会议室。请大家准时参加。\n\n**[00:00:09]** 谢谢大家。\n"
+    },
+    {
+      "name": "no cues",
+      "title": "Empty",
+      "chunks": [],
+      "texts": {},
+      "text": "",
+      "markdown": "# Empty\n"
     }
   ]
 }

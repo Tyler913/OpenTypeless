@@ -189,6 +189,94 @@ public enum Subtitles {
         return text
     }
 
+    /// The text exports with timestamps (WO-162): plain text, or Markdown.
+    public enum TextFormat: Sendable {
+        case text, markdown
+
+        /// "txt" or "md".
+        public var fileExtension: String {
+            switch self {
+            case .text: return "txt"
+            case .markdown: return "md"
+            }
+        }
+    }
+
+    /// A paragraph of the timed text ends at a sentence end once it spans this many seconds (WO-162).
+    public static let paragraphSeconds = 30
+
+    /// The transcript as text with a timestamp before each paragraph (WO-162), from `cues`. A paragraph starts at a new
+    /// chunk, or after a cue that ends a sentence once the paragraph spans `paragraphSeconds` or more (from its first
+    /// cue's start to that cue's end). Each is "[hh:mm:ss] " (its first cue's start, cut down to the second) and its cues'
+    /// text, lines and cues joined by a space (none next to a Chinese or Japanese character).
+    /// `.text`: the paragraphs with a blank line between, "" with none.
+    /// `.markdown`: "# `title`", then each paragraph as "**[hh:mm:ss]** text" after a blank line, with \ ` * _ [ ] #
+    /// escaped by "\". "\n" line ends, no BOM. Byte for byte as Windows'.
+    public static func timestamped(cues: [SubtitleCue], format: TextFormat, title: String) -> String {
+        var paragraphs: [(start: Int, text: String)] = []
+        var start = 0
+        var text = ""
+        var previous = ""
+        var chunk = 0
+        for cue in cues {
+            if !text.isEmpty, cue.chunk != chunk {
+                paragraphs.append((start: start, text: text))
+                text = ""
+            }
+            if text.isEmpty { start = cue.start }
+            for piece in cue.text.split(separator: "\n") {
+                let line = String(piece)
+                if !text.isEmpty, spaced(previous, line) { text += " " }
+                text += line
+                previous = line
+            }
+            chunk = cue.chunk
+            if cue.endsSentence, cue.end - start >= paragraphSeconds * 1000, !text.isEmpty {
+                paragraphs.append((start: start, text: text))
+                text = ""
+            }
+        }
+        if !text.isEmpty { paragraphs.append((start: start, text: text)) }
+        var result = ""
+        switch format {
+        case .text:
+            for (i, paragraph) in paragraphs.enumerated() {
+                if i > 0 { result += "\n" }
+                result += "[" + clock(paragraph.start) + "] " + paragraph.text + "\n"
+            }
+        case .markdown:
+            result = "# " + escapeMarkdown(title) + "\n"
+            for paragraph in paragraphs {
+                result += "\n**[" + clock(paragraph.start) + "]** " + escapeMarkdown(paragraph.text) + "\n"
+            }
+        }
+        return result
+    }
+
+    /// "01:02:03": hours (two digits at least), minutes and seconds, cut down to the second.
+    public static func clock(_ milliseconds: Int) -> String {
+        let value = max(0, milliseconds)
+        return pad(value / 3_600_000, 2) + ":" + pad(value / 60_000 % 60, 2) + ":" + pad(value / 1000 % 60, 2)
+    }
+
+    /// Whether a space goes between `before` and `after`: not next to a Chinese or Japanese character.
+    private static func spaced(_ before: String, _ after: String) -> Bool {
+        guard let last = before.last, let first = after.first else { return false }
+        return !breaksAnywhere(last) && !breaksAnywhere(first)
+    }
+
+    private static let markdownSpecials: Set<Unicode.Scalar> = ["\\", "`", "*", "_", "[", "]", "#"]
+
+    /// `text` with Markdown's \ ` * _ [ ] # escaped by "\".
+    public static func escapeMarkdown(_ text: String) -> String {
+        var result = String.UnicodeScalarView()
+        for scalar in text.unicodeScalars {
+            if markdownSpecials.contains(scalar) { result.append("\\") }
+            result.append(scalar)
+        }
+        return String(result)
+    }
+
     /// "01:02:03,456": hours (two digits at least), minutes, seconds, then `separator` and milliseconds.
     public static func timestamp(_ milliseconds: Int, separator: String) -> String {
         let value = max(0, milliseconds)

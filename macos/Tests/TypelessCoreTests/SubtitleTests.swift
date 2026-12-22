@@ -55,6 +55,34 @@ import Testing
         }
     }
 
+    /// WO-162: the transcript as text and Markdown with timestamps, byte for byte as Windows'.
+    @Test func timestampedText() throws {
+        let cases = try Self.cases()
+        #expect(cases["paragraphSeconds"] as! Int == Subtitles.paragraphSeconds)
+        let items = cases["timestamped"] as! [[String: Any]]
+        #expect(items.count >= 7)
+        for item in items {
+            let name = item["name"] as! String
+            let chunks = (item["chunks"] as! [[String: Any]]).map { chunk in
+                ChunkTime(index: chunk["index"] as! Int, start: (chunk["start"] as! NSNumber).doubleValue,
+                          end: (chunk["end"] as! NSNumber).doubleValue)
+            }
+            var texts: [Int: String] = [:]
+            for (key, value) in item["texts"] as! [String: Any] { texts[Int(key)!] = value as? String }
+            let cues = Subtitles.cues(chunks: chunks, texts: texts)
+            let title = item["title"] as! String
+            let text = Subtitles.timestamped(cues: cues, format: .text, title: title)
+            let markdown = Subtitles.timestamped(cues: cues, format: .markdown, title: title)
+            #expect(Array(text.utf8) == Array((item["text"] as! String).utf8), "\(name)")
+            #expect(Array(markdown.utf8) == Array((item["markdown"] as! String).utf8), "\(name)")
+            #expect(!text.utf8.contains(13))
+            #expect(!markdown.utf8.contains(13))
+        }
+        #expect(Subtitles.TextFormat.text.fileExtension == "txt")
+        #expect(Subtitles.TextFormat.markdown.fileExtension == "md")
+        #expect(Subtitles.clock(3_723_999) == "01:02:03")
+    }
+
     /// WO-159: Swift's `Character` counts these as Windows' `Graphemes` does (Unicode 15.1: an Indic conjunct is one).
     @Test func graphemesCountAsWindowsDoes() throws {
         for item in try Self.cases()["graphemes"] as! [[String: Any]] {

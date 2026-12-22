@@ -192,6 +192,95 @@ public static class Subtitles
         return text.ToString();
     }
 
+    /// <summary>The text exports with timestamps (WO-162): plain text, or Markdown.</summary>
+    public enum TextFormat { Text, Markdown }
+
+    /// <summary>"txt" or "md".</summary>
+    public static string Extension(TextFormat format) => format == TextFormat.Text ? "txt" : "md";
+
+    /// <summary>A paragraph of the timed text ends at a sentence end once it spans this many seconds (WO-162).</summary>
+    public const int ParagraphSeconds = 30;
+
+    /// <summary>
+    /// The transcript as text with a timestamp before each paragraph (WO-162), from <see cref="Cues"/>. A paragraph starts
+    /// at a new chunk, or after a cue that ends a sentence once the paragraph spans <see cref="ParagraphSeconds"/> or more
+    /// (from its first cue's start to that cue's end). Each is "[hh:mm:ss] " (its first cue's start, cut down to the
+    /// second) and its cues' text, lines and cues joined by a space (none next to a Chinese or Japanese character).
+    /// <see cref="TextFormat.Text"/>: the paragraphs with a blank line between, "" with none.
+    /// <see cref="TextFormat.Markdown"/>: "# <paramref name="title"/>", then each paragraph as "**[hh:mm:ss]** text" after
+    /// a blank line, with <c>\ ` * _ [ ] #</c> escaped by "\". "\n" line ends, no BOM. Byte for byte as macOS'.
+    /// </summary>
+    public static string Timestamped(IReadOnlyList<SubtitleCue> cues, TextFormat format, string title)
+    {
+        var paragraphs = new List<(long Start, string Text)>();
+        long start = 0;
+        var text = new StringBuilder();
+        var previous = "";
+        var chunk = 0;
+        void Close()
+        {
+            if (text.Length > 0) paragraphs.Add((start, text.ToString()));
+            text.Clear();
+        }
+        foreach (var cue in cues)
+        {
+            if (text.Length > 0 && cue.Chunk != chunk) Close();
+            if (text.Length == 0) start = cue.Start;
+            foreach (var line in cue.Text.Split('\n'))
+            {
+                if (line.Length == 0) continue;
+                if (text.Length > 0 && Spaced(previous, line)) text.Append(' ');
+                text.Append(line);
+                previous = line;
+            }
+            chunk = cue.Chunk;
+            if (cue.EndsSentence && cue.End - start >= ParagraphSeconds * 1000L) Close();
+        }
+        Close();
+        var result = new StringBuilder();
+        if (format == TextFormat.Text)
+        {
+            for (var i = 0; i < paragraphs.Count; i++)
+            {
+                if (i > 0) result.Append('\n');
+                result.Append('[').Append(Clock(paragraphs[i].Start)).Append("] ").Append(paragraphs[i].Text).Append('\n');
+            }
+            return result.ToString();
+        }
+        result.Append("# ").Append(EscapeMarkdown(title)).Append('\n');
+        foreach (var paragraph in paragraphs)
+        {
+            result.Append('\n').Append("**[").Append(Clock(paragraph.Start)).Append("]** ").Append(EscapeMarkdown(paragraph.Text)).Append('\n');
+        }
+        return result.ToString();
+    }
+
+    /// <summary>"01:02:03": hours (two digits at least), minutes and seconds, cut down to the second.</summary>
+    public static string Clock(long milliseconds)
+    {
+        var value = Math.Max(0, milliseconds);
+        return Pad(value / 3_600_000, 2) + ":" + Pad(value / 60_000 % 60, 2) + ":" + Pad(value / 1000 % 60, 2);
+    }
+
+    /// <summary>Whether a space goes between <paramref name="before"/> and <paramref name="after"/>: not next to a Chinese or Japanese character.</summary>
+    private static bool Spaced(string before, string after)
+    {
+        if (before.Length == 0 || after.Length == 0) return false;
+        return !BreaksAnywhere(Characters(before).Last()) && !BreaksAnywhere(Characters(after).First());
+    }
+
+    /// <summary><paramref name="text"/> with Markdown's <c>\ ` * _ [ ] #</c> escaped by "\".</summary>
+    public static string EscapeMarkdown(string text)
+    {
+        var result = new StringBuilder(text.Length);
+        foreach (var c in text)
+        {
+            if (c is '\\' or '`' or '*' or '_' or '[' or ']' or '#') result.Append('\\');
+            result.Append(c);
+        }
+        return result.ToString();
+    }
+
     /// <summary>"01:02:03,456": hours (two digits at least), minutes, seconds, then <paramref name="separator"/> and milliseconds.</summary>
     public static string Timestamp(long milliseconds, char separator)
     {

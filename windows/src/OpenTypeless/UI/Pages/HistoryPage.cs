@@ -41,7 +41,8 @@ public sealed class HistoryPage : PageBase
     /// History's width (WO-99): in a window wider than <see cref="WideWindow"/> the page drops the sheets' frame, the list
     /// is <see cref="WideListWidth"/> and the detail the rest, its text at most <see cref="DetailTextWidth"/> wide. As macOS.
     /// </summary>
-    private const double WideWindow = 1300, WideListWidth = 340, DetailTextWidth = 760;
+    internal const double WideWindow = 1300;
+    private const double WideListWidth = 340, DetailTextWidth = 760;
     /// <summary>The detail's column with its padding: the text at most <see cref="DetailTextWidth"/> wide.</summary>
     private const double DetailColumn = DetailTextWidth + 2 * Space.L;
     /// <summary>A filter chip's height (WO-99), as macOS.</summary>

@@ -23,41 +23,55 @@ struct HomePage: View {
     /// Whether the page opened before the first dictation. The box to try the key in then stays while the page is up,
     /// so the words of a first dictation into it stay in sight as the figures appear under it.
     @State private var openedEmpty: Bool?
+    /// Whether the window is wide (`HistoryWidth.wideWindow`, WO-106): Home then drops its 960 column.
+    @State private var wide = false
 
     var body: some View {
         let ledger = usage.ledger
         let today = CalendarDay(Date())
         let wpm = min(300, max(10, settings.typingWordsPerMinute))
 
-        // One page frame with History (WO-39): the same centred column, the same width, the title at the same place.
-        PageScaffold(page: .home, maxWidth: PageFrame.maxWidth, showsTitle: false) {
+        // One page frame with History (WO-39): the same centred column, the same width, the title at the same place. In a
+        // window wider than History's `HistoryWidth.wideWindow` (WO-106) Home drops that column as History does: the hero,
+        // the figures and the rest stand in a centred column of at most `PageFrame.wideMaxWidth`, and the modes take the
+        // page's width, so their six tiles go across in one row once each gets its `minCell`. Measured as a flag that changes
+        // only across the threshold, not with a `GeometryReader`, so a live resize doesn't work out the figures again on
+        // every frame (WO-109's lesson).
+        PageScaffold(page: .home, maxWidth: wide ? nil : PageFrame.maxWidth, showsTitle: false) {
             VStack(alignment: .leading, spacing: Space.l) {
-                if ledger.isEmpty {
-                    StageBand {
-                        FirstRunStage(settings: settings, items: checklist(ledger: ledger))
-                    }
-                } else {
-                    // What still stands in the way of a dictation, each with the page that fixes it (before the first
-                    // dictation the checklist says it).
-                    ForEach(SetupIssue.current(settings: settings, permissions: permissions)) { issue in
-                        Banner(symbol: "exclamationmark.triangle.fill", color: Brand.warning, text: issue.text) {
-                            Button(L("设置", "Fix")) { fix(issue) }
-                                .controlSize(.small)
+                VStack(alignment: .leading, spacing: Space.l) {
+                    if ledger.isEmpty {
+                        StageBand {
+                            FirstRunStage(settings: settings, items: checklist(ledger: ledger))
+                        }
+                    } else {
+                        // What still stands in the way of a dictation, each with the page that fixes it (before the first
+                        // dictation the checklist says it).
+                        ForEach(SetupIssue.current(settings: settings, permissions: permissions)) { issue in
+                            Banner(symbol: "exclamationmark.triangle.fill", color: Brand.warning, text: issue.text) {
+                                Button(L("设置", "Fix")) { fix(issue) }
+                                    .controlSize(.small)
+                            }
                         }
                     }
+                    // Before the first dictation: somewhere to try the key right here, and what it does.
+                    if ledger.isEmpty || openedEmpty == true {
+                        TryItCard(hotkey: settings.hotkey.displayName, controller: controller)
+                    }
+                    if ledger.isEmpty {
+                        DictationTips(layout: .columns)
+                    } else {
+                        inUse(ledger: ledger, today: today, wpm: wpm)
+                    }
                 }
-                // Before the first dictation: somewhere to try the key right here, and what it does.
-                if ledger.isEmpty || openedEmpty == true {
-                    TryItCard(hotkey: settings.hotkey.displayName, controller: controller)
-                }
-                if ledger.isEmpty {
-                    DictationTips(layout: .columns)
-                } else {
-                    inUse(ledger: ledger, today: today, wpm: wpm)
-                }
+                // Filling the column, its content on the leading edge as before; centred in a wide window.
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxWidth: wide ? PageFrame.wideMaxWidth : .infinity)
+                .frame(maxWidth: .infinity)
                 ModesRow(settings: settings, navigation: navigation, legend: !ledger.isEmpty)
             }
         }
+        .onGeometryChange(for: Bool.self) { HistoryWidth.isWide(page: $0.size.width) } action: { self.wide = $0 }
         .onAppear { if openedEmpty == nil { openedEmpty = usage.ledger.isEmpty } }
         .task { prices.refreshIfStale(maxAge: 60 * 60) }
     }
@@ -147,8 +161,35 @@ struct HomePage: View {
 /// pages doesn't move it.
 enum PageFrame {
     static let maxWidth: CGFloat = 960
+    /// Home's column in a wide window (WO-106): the hero and the figures at most this wide, centred.
+    static let wideMaxWidth: CGFloat = 1200
     /// Under this content width Home's tiles go two by two, and the 30-day bars move under the hero figure.
     static let narrow: CGFloat = 760
+}
+
+extension HomeMode {
+    /// The menu-bar panel's modes (WO-106): Home's list, in Home's order, less Dictate (the key itself, said at the
+    /// panel's head) and Learn my style (it learns over days: nothing to switch on the way to a dictation). The panel
+    /// adds Clean-up after them, a quick switch of its strength: not a mode, but the one setting that changes every
+    /// dictation's text, so it's the one a user flips on the way to one ("Polished for this mail").
+    static var panel: [HomeMode] { allCases.filter { $0 != .dictate && $0 != .learnStyle } }
+
+    /// The setting a mode's switch is: the same property its row binds; none for Dictate and Ask (their key is the
+    /// setting). Home's tiles and the panel's.
+    @MainActor func setting(_ settings: AppSettings) -> Binding<Bool>? {
+        switch self {
+        case .dictate, .ask: return nil
+        case .translate: return Binding(get: { settings.translationEnabled }, set: { settings.translationEnabled = $0 })
+        case .editSelection: return Binding(get: { settings.commandModeEnabled }, set: { settings.commandModeEnabled = $0 })
+        case .livePreview: return Binding(get: { settings.livePreview }, set: { settings.livePreview = $0 })
+        case .learnStyle:
+            // As the row does when it's turned off: what was kept for learning goes.
+            return Binding(get: { settings.learnStyle }, set: { on in
+                settings.learnStyle = on
+                if !on { StyleLearner.shared.switchedOff() }
+            })
+        }
+    }
 }
 
 /// What still stands between the user and a dictation, the page that fixes it, and where on that page (the row a Fix
@@ -861,20 +902,9 @@ private struct ModesRow: View {
         }
     }
 
-    /// The setting the switch is: the same property its row binds; none for Dictate and Ask.
+    /// The setting the switch is: the same property its row binds; none for Dictate and Ask. The panel's too (WO-106).
     private func binding(_ mode: HomeMode) -> Binding<Bool>? {
-        switch mode {
-        case .dictate, .ask: return nil
-        case .translate: return $settings.translationEnabled
-        case .editSelection: return $settings.commandModeEnabled
-        case .livePreview: return $settings.livePreview
-        case .learnStyle:
-            // As the row does when it's turned off: what was kept for learning goes.
-            return Binding(get: { settings.learnStyle }, set: { on in
-                settings.learnStyle = on
-                if !on { StyleLearner.shared.switchedOff() }
-            })
-        }
+        mode.setting(settings)
     }
 
     /// The row the tile lands on (the settings index's titles).

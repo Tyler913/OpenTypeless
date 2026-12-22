@@ -216,10 +216,31 @@ jobs:
           url="https://github.com/$REPO.git"
           if git fetch -q --depth 1 "$url" ci-screenshots; then git checkout -q --detach FETCH_HEAD; fi
           git checkout -q --orphan next
-          rm -rf "$FOLDER"
+          # WO-140: only the platforms this run has pictures of are replaced. A platform whose job made none (a macOS
+          # job that got no runner) keeps its last pictures, so the cut-line baseline survives; SOURCE.txt says, one
+          # line per platform, which commit and run each folder is from.
           mkdir -p "$FOLDER"
-          cp -R ../shots/. "$FOLDER/"
-          printf 'commit %s\nrun %s\ntime %s\n' "$SHA" "$GITHUB_RUN_ID" "$(date -u +%s)" > "$FOLDER/SOURCE.txt"
+          previous=$(cat "$FOLDER/SOURCE.txt" 2>/dev/null || true)
+          platforms=""
+          for platform in macos windows; do
+            if [ -d "../shots/$platform" ]; then
+              rm -rf "${FOLDER:?}/$platform"
+              cp -R "../shots/$platform" "$FOLDER/$platform"
+              platforms+="$platform $SHA $GITHUB_RUN_ID"$'\n'
+            elif [ -d "$FOLDER/$platform" ]; then
+              kept=$(printf '%s\n' "$previous" | sed -n "s/^$platform //p" | head -n 1)
+              if [ -z "$kept" ]; then
+                commit=$(printf '%s\n' "$previous" | sed -n 's/^commit //p' | head -n 1)
+                run=$(printf '%s\n' "$previous" | sed -n 's/^run //p' | head -n 1)
+                kept="${commit:-unknown} ${run:-unknown}"
+              fi
+              platforms+="$platform $kept"$'\n'
+              echo "Kept $FOLDER/$platform ($kept): this run made no $platform pictures."
+            fi
+          done
+          find "$FOLDER" -mindepth 1 -maxdepth 1 ! -name macos ! -name windows -exec rm -rf {} +
+          { printf 'commit %s\nrun %s\ntime %s\n' "$SHA" "$GITHUB_RUN_ID" "$(date -u +%s)"; printf '%s' "$platforms"; } \
+            > "$FOLDER/SOURCE.txt"
           # The six most recent folders stay.
           for dir in */; do
             dir=${dir%/}

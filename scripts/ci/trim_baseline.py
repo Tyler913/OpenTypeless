@@ -4,8 +4,13 @@ from the ci-screenshots branch, for one platform, into `<output>/<scenario>/`. r
 then fails a scenario on a cut that its baseline didn't have (check_snapshots.py `new_cut_errors`).
 
 The folder is the base branch's (a pull request's `GITHUB_BASE_REF`), else `main`; `TRIM_BASELINE_FOLDER` overrides
-both. The branch holds about a gigabyte of pictures, so only its tree is fetched (`--filter=blob:none`), and git fetches
-the few text files it shows. Never fails: with no branch, no folder or no network, it writes nothing and says so, and
+both. When none of them has a folder for the platform (a main run whose macOS job got no runner, before WO-140 kept
+the last one), the newest `pr-*` folder that has one stands in, by its SOURCE.txt `time`, and the line says so
+("compared with ci-screenshots/pr-122/macos (commit …), main had none", WO-140). The run's own pull request's folder
+never does: it would hide a cut that an earlier push of the same pull request made.
+
+The branch holds about a gigabyte of pictures, so only its tree is fetched (`--filter=blob:none`), and git fetches the
+few text files it shows. Never fails: with no branch, no folder or no network, it writes nothing and says so, and
 the gate passes as on a first run.
 
     python3 scripts/ci/trim_baseline.py <output> macos|windows
@@ -45,6 +50,59 @@ def wanted(paths, folder, platform):
     return found
 
 
+def own_folder():
+    """The ci-screenshots folder of the run's own pull request (`refs/pull/<n>/merge` → `pr-<n>`), or None."""
+    parts = os.environ.get("GITHUB_REF", "").split("/")
+    if len(parts) >= 3 and parts[:2] == ["refs", "pull"] and parts[2].isdigit():
+        return f"pr-{parts[2]}"
+    return None
+
+
+def source_time(text):
+    """A SOURCE.txt's `time` (seconds since 1970), 0 when it has none."""
+    for line in text.splitlines():
+        if line.startswith("time "):
+            try:
+                return int(line[5:].strip())
+            except ValueError:
+                return 0
+    return 0
+
+
+def source_line(text, platform):
+    """What a SOURCE.txt says about the platform's folder, as "commit …, run …": its own line (`macos <commit> <run>`,
+    WO-140), else the folder's `commit` and `run` lines (a folder written before WO-140), else "no SOURCE.txt"."""
+    commit = run = None
+    for line in text.splitlines():
+        words = line.split()
+        if len(words) >= 2 and words[0] == platform:
+            return f"commit {words[1]}" + (f", run {words[2]}" if len(words) > 2 else "")
+        if len(words) == 2 and words[0] == "commit" and commit is None:
+            commit = words[1]
+        if len(words) == 2 and words[0] == "run" and run is None:
+            run = words[1]
+    if commit is None:
+        return "no SOURCE.txt"
+    return f"commit {commit}" + (f", run {run}" if run else "")
+
+
+def pull_request_folders(paths, platform, skip):
+    """The `pr-*` folders of the branch's `paths` that have the platform's cut lines, but not `skip`."""
+    found = []
+    for path in paths:
+        name = path.split("/", 1)[0]
+        if name.startswith("pr-") and name != skip and name not in found and wanted([path], name, platform):
+            found.append(name)
+    return found
+
+
+def newest(candidates, sources):
+    """Of the folders, the one whose SOURCE.txt (`sources[folder]`) has the latest time; ties go to the higher name."""
+    if not candidates:
+        return None
+    return max(candidates, key=lambda folder: (source_time(sources.get(folder, "")), folder))
+
+
 def fetch(output, platform):
     """Writes the baseline, and returns what happened, in a line."""
     fetched = git("fetch", "-q", "--depth", "1", "--filter=blob:none", "origin", f"refs/heads/{BRANCH}")
@@ -54,10 +112,13 @@ def fetch(output, platform):
     if listed.returncode != 0:
         return f"couldn't list {BRANCH}: the gate passes as on a first run"
     paths = listed.stdout.splitlines()
-    for folder in folders():
+
+    def source(folder):
+        shown = git("show", f"FETCH_HEAD:{folder}/SOURCE.txt")
+        return shown.stdout if shown.returncode == 0 else ""
+
+    def write(folder):
         files = wanted(paths, folder, platform)
-        if not files:
-            continue
         for path, scenario, name in files:
             shown = git("show", f"FETCH_HEAD:{path}")
             if shown.returncode != 0:
@@ -65,9 +126,22 @@ def fetch(output, platform):
             target = Path(output) / scenario / name
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(shown.stdout, encoding="utf-8")
-        source = git("show", f"FETCH_HEAD:{folder}/SOURCE.txt").stdout.split("\n", 1)[0].strip()
-        return f"compared with {BRANCH}/{folder}/{platform} ({source or 'no SOURCE.txt'}): {len(files)} files"
-    return f"no folder of {', '.join(folders())} on {BRANCH} has {platform} cut lines: the gate passes as on a first run"
+        return len(files)
+
+    tried = folders()
+    for folder in tried:
+        if not wanted(paths, folder, platform):
+            continue
+        count = write(folder)
+        return f"compared with {BRANCH}/{folder}/{platform} ({source_line(source(folder), platform)}): {count} files"
+    candidates = [folder for folder in pull_request_folders(paths, platform, own_folder()) if folder not in tried]
+    fallback = newest(candidates, {folder: source(folder) for folder in candidates})
+    if fallback:
+        count = write(fallback)
+        return (f"compared with {BRANCH}/{fallback}/{platform} ({source_line(source(fallback), platform)}), "
+                f"{', '.join(tried)} had none: {count} files")
+    return (f"no folder of {', '.join(tried)} or any pull request on {BRANCH} has {platform} cut lines: the gate "
+            "passes as on a first run")
 
 
 def main():

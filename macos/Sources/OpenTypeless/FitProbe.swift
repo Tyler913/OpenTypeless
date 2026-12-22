@@ -61,6 +61,10 @@ enum FitProbe {
     /// Where each probed text is in its hosting view, kept apart from its entry: a frame can come before the text's
     /// first placement or after it, and either keeps the other.
     nonisolated(unsafe) private static var frames: [ObjectIdentifier: CGRect] = [:]
+    /// WO-118: whether each probed text is in the visible hierarchy: true from its `onAppear` to its `onDisappear`, and
+    /// false under an ancestor marked `.fitProbeHidden(true)`. Only a shown text takes part in the side check. Kept
+    /// across `reset()` (a hosting view moved to another window doesn't appear again), and forgotten with the view.
+    nonisolated(unsafe) private static var shown: [ObjectIdentifier: Bool] = [:]
 
     /// A squeezed text (WO-113): this many lines or more, in a frame narrower than this (the same numbers as Windows).
     static let squeezedLines = 3
@@ -83,10 +87,16 @@ enum FitProbe {
         frames[ObjectIdentifier(token)] = frame
     }
 
+    /// Whether a probed text is shown (WO-118): its view appeared, or disappeared, or an ancestor hid it.
+    static func show(_ token: Token, _ isShown: Bool) {
+        shown[ObjectIdentifier(token)] = isShown
+    }
+
     /// Forgets a probed text's frame along with its entry, once its view is gone.
     static func forget(_ id: ObjectIdentifier) {
         entries[id] = nil
         frames[id] = nil
+        shown[id] = nil
     }
 
     /// Forgets what the last hosting view placed: called before a new one is laid out, so a view that was released
@@ -119,16 +129,26 @@ enum FitProbe {
 
     /// Why `entry` is clipped without an ellipsis (WO-113), or nil: one line narrower than its text that isn't already
     /// counted as trimmed, or a frame that runs past the left or right edge of a picture `width` wide. Not the top or
-    /// bottom: a page scrolls, so a text below the fold is only further down.
+    /// bottom: a page scrolls, so a text below the fold is only further down. `frame` nil: no side check (a text that
+    /// isn't shown, WO-118).
     static func clip(_ entry: Entry, frame: CGRect?, width: CGFloat?) -> String? {
         if entry.width > 0, lines(entry) <= 1, !isTrimmed(entry), entry.oneLine.width > entry.width + clipSlack {
             return "ideal \(Int(entry.oneLine.width.rounded())) > frame \(Int(entry.width.rounded()))"
         }
-        if let frame, let width, width > 0, frame.width > 0,
-           frame.minX < -clipSlack || frame.maxX > width + clipSlack {
+        if let frame, let width, crossesSide(minX: frame.minX, maxX: frame.maxX, width: width) {
             return "out of 0…\(Int(width.rounded())): \(Int(frame.minX.rounded()))…\(Int(frame.maxX.rounded()))"
         }
         return nil
+    }
+
+    /// WO-118: whether a frame from `minX` to `maxX` is cut by a side of a picture `width` wide. It must be in the
+    /// picture (some of it between 0 and `width`) and reach past an edge by more than `clipSlack`. A frame wholly outside
+    /// belongs to something not drawn there (a step sliding away, a page kept laid out at its last size), so it isn't a
+    /// clip; one that crosses an edge is. check_snapshots.py's `wholly_outside` drops the former from either app.
+    static func crossesSide(minX: CGFloat, maxX: CGFloat, width: CGFloat) -> Bool {
+        guard width > 0, maxX > minX else { return false }
+        let inPicture = maxX > 0 && minX < width
+        return inPicture && (minX < -clipSlack || maxX > width + clipSlack)
     }
 
     /// Adds every probed text that `picture` shows cut off or broken inside a word, squeezed or clipped (WO-113), once
@@ -140,7 +160,7 @@ enum FitProbe {
         var seenBroken = Set<String>()
         var seenSqueezed = Set<String>()
         var seenClipped = Set<String>()
-        for (_, item) in entries.sorted(by: { $0.value.order < $1.value.order }) {
+        for (id, item) in entries.sorted(by: { $0.value.order < $1.value.order }) {
             let entry = item.entry
             let text = entry.text.replacingOccurrences(of: "\n", with: " ").trimmingCharacters(in: .whitespaces)
             guard !text.isEmpty else { continue }
@@ -155,10 +175,13 @@ enum FitProbe {
             if isSqueezed(entry), seenSqueezed.insert(text).inserted {
                 squeezed.append("\(picture)\t\(text)\t\(lines(entry))\t\(Int(entry.width.rounded()))")
             }
-            // Only the one-line check here, not the picture's sides: SwiftUI keeps pages and onboarding steps that aren't
-            // shown laid out, at the size they last had, so their frames reach past a picture they aren't in (3.17.0's
-            // first run: Words' rows in search-de, the next onboarding step in onboarding-en-1). Windows checks the sides.
-            if let why = clip(entry, frame: nil, width: width), seenClipped.insert(text).inserted {
+            // The picture's sides only for a text that is shown (WO-118): SwiftUI keeps pages and onboarding steps that
+            // aren't shown laid out, at the size they last had, so their frames reach past a picture they aren't in
+            // (3.17.0's first run: Words' rows in search-de, the next onboarding step in onboarding-en-1). A text that has
+            // disappeared, or is under a hidden ancestor, has no frame here; one wholly outside the picture is no clip
+            // either (`crossesSide`).
+            let frame = shown[id] == true ? frames[id] : nil
+            if let why = clip(entry, frame: frame, width: width), seenClipped.insert(text).inserted {
                 clipped.append("\(picture)\t\(text)\t\(why)")
             }
         }
@@ -229,6 +252,8 @@ private struct FitProbeModifier: ViewModifier {
     let style: TextStyle?
     let expected: Bool
     @State private var token = FitProbe.Token()
+    /// An ancestor that isn't shown (`.fitProbeHidden(true)`), WO-118.
+    @Environment(\.fitProbeHidden) private var hiddenByAncestor
 
     func body(content: Content) -> some View {
         let word = RowFit.widestWord(self.text)
@@ -248,6 +273,16 @@ private struct FitProbeModifier: ViewModifier {
         } action: { frame in
             FitProbe.place(self.token, frame)
         }
+        // Whether it's in the visible hierarchy, for the side check (WO-118).
+        .onAppear {
+            FitProbe.show(self.token, !self.hiddenByAncestor)
+        }
+        .onDisappear {
+            FitProbe.show(self.token, false)
+        }
+        .onChange(of: self.hiddenByAncestor) { _, hidden in
+            FitProbe.show(self.token, !hidden)
+        }
     }
 
     @ViewBuilder private func styled(_ text: Text) -> some View {
@@ -259,7 +294,31 @@ private struct FitProbeModifier: ViewModifier {
     }
 }
 
+/// WO-118: whether an ancestor of a probed text isn't shown, though SwiftUI keeps it laid out (a page or a step drawn
+/// at opacity 0, kept for a transition). Set with `.fitProbeHidden(_:)`.
+private struct FitProbeHiddenKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    var fitProbeHidden: Bool {
+        get { self[FitProbeHiddenKey.self] }
+        set { self[FitProbeHiddenKey.self] = newValue }
+    }
+}
+
 extension View {
+    /// Marks this view's probed texts as not shown while `hidden` (WO-118): a page or step SwiftUI keeps laid out at
+    /// opacity 0. They're still checked for trims and word breaks, but not against the picture's sides. Outside a
+    /// snapshot run it changes nothing.
+    @ViewBuilder func fitProbeHidden(_ hidden: Bool) -> some View {
+        if FitProbe.recording {
+            environment(\.fitProbeHidden, hidden)
+        } else {
+            self
+        }
+    }
+
     /// Records whether this text, `text` in `style`, is cut off or broken inside a word in a snapshot (`FitProbe`).
     /// Put it after the text's own line limit and `fixedSize`, and before any `layoutPriority`. Outside a snapshot run it
     /// changes nothing. `style` nil: the font the text inherits. `expected`: the text is meant to be cut (a dictation's

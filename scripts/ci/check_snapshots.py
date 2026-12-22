@@ -815,10 +815,47 @@ WHAT = {
 }
 
 
+# How far past the picture's edge a frame may reach before it's clipped: rounding (FitProbe.clipSlack, UISnapshots.cs'
+# ClipSlack).
+CLIP_SLACK = 1
+# A side clip's reason in clipped.txt: "out of 0…624: -31…12" (the picture's width, then the frame's left and right).
+# Windows may write a minus sign (U+2212) for the hyphen.
+OUT_OF = re.compile(r"out of 0…(-?\d+): ([-−]?\d+)…([-−]?\d+)")
+
+
+def side_frame(why):
+    """The (width, left, right) of a side clip's reason ("out of 0…624: -31…12"), or None for another reason."""
+    match = OUT_OF.fullmatch(why.strip())
+    if not match:
+        return None
+    width, left, right = (int(value.replace("−", "-")) for value in match.groups())
+    return width, left, right
+
+
+def crosses_side(left, right, width, slack=CLIP_SLACK):
+    """WO-118, the rule of FitProbe.crossesSide: a frame from `left` to `right` is cut by a side of a picture `width`
+    wide when some of it is in the picture and it reaches past an edge by more than `slack`. A frame wholly outside
+    belongs to something not drawn there (a step sliding away, a page kept laid out at its last size)."""
+    if width <= 0 or right <= left:
+        return False
+    in_picture = right > 0 and left < width
+    return in_picture and (left < -slack or right > width + slack)
+
+
+def wholly_outside(why):
+    """Whether a clipped.txt reason is a side clip whose frame is wholly outside the picture: not a clip (WO-118)."""
+    frame = side_frame(why)
+    if frame is None:
+        return False
+    width, left, right = frame
+    return not (right > 0 and left < width)
+
+
 def unexpected_cuts(directory):
     """A scenario's cuts nobody meant, by file: {file name: {(picture, text)}}. `trimmed.txt` lines tagged `expected`
-    (a dictation's preview, WO-72) are left out; every `wordbreaks.txt`, `squeezed.txt` and `clipped.txt` line counts.
-    A file that isn't there is left out of the result, so it's never compared."""
+    (a dictation's preview, WO-72) are left out; every `wordbreaks.txt`, `squeezed.txt` and `clipped.txt` line counts,
+    except a side clip whose frame is wholly outside the picture (WO-118: something not drawn there). A file that isn't
+    there is left out of the result, so it's never compared."""
     cuts = {}
     for name in CUT_FILES:
         path = Path(directory) / name
@@ -831,6 +868,8 @@ def unexpected_cuts(directory):
             columns = [column.strip() for column in line.split("\t")]
             picture, text = columns[0], columns[1] if len(columns) > 1 else ""
             if name == TRIMMED_FILE and len(columns) > 2 and columns[2] == "expected":
+                continue
+            if name == CLIPPED_FILE and len(columns) > 2 and wholly_outside(columns[2]):
                 continue
             found.add((picture, text))
         cuts[name] = found

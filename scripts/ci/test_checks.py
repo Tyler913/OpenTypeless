@@ -1086,6 +1086,36 @@ class CutGateChecks(unittest.TestCase):
         (self.now / "clipped.txt").write_text("\t".join(clipped) + "\n", encoding="utf-8")
         self.assertEqual(check_snapshots.new_cut_errors(self.now, None, allowed=[]), [])
 
+    def test_a_frame_wholly_outside_the_picture_is_not_a_clip_one_crossing_the_edge_is(self):
+        # WO-118: the macOS side check is back for texts on screen. A frame wholly outside the picture belongs to
+        # something not drawn there (the next onboarding step sliding in, a page kept laid out at its last size).
+        self.assertFalse(check_snapshots.crosses_side(700, 1180, 640))
+        self.assertFalse(check_snapshots.crosses_side(-520, -40, 640))
+        self.assertFalse(check_snapshots.crosses_side(-520, 0, 640))
+        self.assertFalse(check_snapshots.crosses_side(640, 900, 640))
+        # One that crosses an edge is clipped, on either side; within the slack it's rounding.
+        self.assertTrue(check_snapshots.crosses_side(100, 1000, 640))
+        self.assertTrue(check_snapshots.crosses_side(-31, 12, 624))
+        self.assertTrue(check_snapshots.crosses_side(-40, 700, 640))
+        self.assertFalse(check_snapshots.crosses_side(-1, 641, 640))
+        self.assertFalse(check_snapshots.crosses_side(20, 620, 640))
+        self.assertEqual(check_snapshots.side_frame("out of 0…624: −31…655"), (624, -31, 655))
+        self.assertIsNone(check_snapshots.side_frame("ideal 182 > frame 140"))
+        self.assertTrue(check_snapshots.wholly_outside("out of 0…640: 700…1180"))
+        self.assertFalse(check_snapshots.wholly_outside("out of 0…640: 100…1000"))
+        self.assertFalse(check_snapshots.wholly_outside("ideal 182 > frame 140"))
+        # In the gate: a line wholly outside never counts, one crossing the edge fails.
+        self.write(self.before)
+        (self.before / "clipped.txt").write_text("", encoding="utf-8")
+        outside = ("onboarding-en-1.png", "Choose how you talk to the AI", "out of 0…640: 712…1188")
+        crossing = ("onboarding-en-4.png", "A line wider than its window", "out of 0…640: 100…1000")
+        (self.now / "clipped.txt").write_text("\t".join(outside) + "\n", encoding="utf-8")
+        self.assertEqual(check_snapshots.new_cut_errors(self.now, self.before, allowed=[]), [])
+        (self.now / "clipped.txt").write_text("\t".join(outside) + "\n" + "\t".join(crossing) + "\n", encoding="utf-8")
+        self.assertEqual(check_snapshots.new_cut_errors(self.now, self.before, allowed=[]),
+                         ["onboarding-en-4.png: new text clipped (clipped.txt; allow it in trim-allow.txt with a reason "
+                          "if meant): A line wider than its window"])
+
     def test_the_repositorys_allow_list_parses_and_says_why(self):
         allowed = check_snapshots.read_allow()
         self.assertTrue(all(reason for _, _, reason in allowed))

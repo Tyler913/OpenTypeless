@@ -896,6 +896,8 @@ struct CardRow<Trailing: View>: View {
     /// The line under the title wraps to as many lines as it takes, never cut (a mode's line on Keys & modes, 3.16.0),
     /// rather than two with the rest in its tooltip.
     var wrapsDetail = false
+    /// The line under the title is one line, cut with "…" (a custom mode's instruction, WO-125): a cut the probes expect.
+    var cutsDetail = false
     @ViewBuilder var trailing: Trailing
     @Environment(\.settingsCards) private var onSheet
     @Environment(\.settingsLanding) private var landing
@@ -933,10 +935,10 @@ struct CardRow<Trailing: View>: View {
         Text(subtitle)
             .textStyle(.detail)
             .foregroundStyle(Sheet.secondary)
-            .lineLimit(wrapsDetail ? nil : (detailBelow ? Self.detailBelowLines : 2))
+            .lineLimit(cutsDetail ? 1 : wrapsDetail ? nil : (detailBelow ? Self.detailBelowLines : 2))
             .truncationMode(.tail)
             .fixedSize(horizontal: false, vertical: true)
-            .fitProbe(subtitle, .detail)
+            .fitProbe(subtitle, .detail, expected: cutsDetail)
             .help(detailHelp ?? subtitle)
     }
 

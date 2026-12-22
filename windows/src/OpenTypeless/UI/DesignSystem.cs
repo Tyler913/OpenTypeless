@@ -2002,6 +2002,23 @@ public sealed class CardRow : UserControl
     /// <summary>How many lines the line under the title and the control may take (<see cref="DetailBelow"/>, WO-89).</summary>
     public const int DetailBelowLines = 3;
 
+    /// <summary>
+    /// The line under the title is one line, cut with "…" (a custom mode's instruction, WO-125), a cut the trim audit
+    /// expects (<see cref="TrimAudit.Expected"/>). Set once, when the row is made.
+    /// </summary>
+    public bool CutsLine
+    {
+        get => _subtitle.MaxLines == 1;
+        init
+        {
+            if (!value) return;
+            _subtitle.TextWrapping = TextWrapping.NoWrap;
+            _subtitle.MaxLines = 1;
+            _subtitle.TextTrimming = TextTrimming.CharacterEllipsis;
+            TrimAudit.Expected(_subtitle);
+        }
+    }
+
     private bool _detailBelow;
 
     /// <summary>

@@ -265,7 +265,10 @@ public sealed class HomePage : PageBase
     /// </summary>
     private void OnSettingsChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e) => DispatcherQueue.TryEnqueue(() =>
     {
-        if (IssuesKey() != _issuesShown || e.PropertyName is null or nameof(AppSettings.Hotkey))
+        // The speaker's own modes (WO-125) are tiles of their own: made, deleted, renamed or turned on or off, the grid is
+        // drawn again.
+        if (IssuesKey() != _issuesShown || e.PropertyName is null or nameof(AppSettings.Hotkey) or nameof(AppSettings.CustomModes)
+            or nameof(AppSettings.CustomModeSlots))
         {
             Render();
             return;
@@ -275,6 +278,12 @@ public sealed class HomePage : PageBase
             or nameof(AppSettings.CommandModeEnabled) or nameof(AppSettings.CommandChord)
             or nameof(AppSettings.LivePreview) or nameof(AppSettings.LearnStyle) or nameof(AppSettings.Shortcuts))
         {
+            // A custom mode's tile says its key (WO-125): drawn again when the keys change.
+            if (e.PropertyName == nameof(AppSettings.Shortcuts) && _settings.CustomModes.Any(m => m.IsOn))
+            {
+                Render();
+                return;
+            }
             UpdateModes();
             return;
         }
@@ -712,17 +721,31 @@ public sealed class HomePage : PageBase
     internal static int TileColumns(int count, double width, double minCell)
     {
         if (count <= 2 || width < NarrowWidth) return Math.Max(1, Math.Min(2, count));
-        // Only counts that leave no row short: 6 → 6, 3; 4 → 4; 5 → 5.
-        for (var columns = count; columns >= 3; columns--)
+        if (count <= 6)
         {
-            if (count % columns != 0) continue;
+            // Only counts that leave no row short: 6 → 6, 3; 4 → 4; 5 → 5.
+            for (var columns = count; columns >= 3; columns--)
+            {
+                if (count % columns != 0) continue;
+                if (minCell <= 0 || (width - Space.L * (columns - 1)) / columns >= minCell) return columns;
+            }
+            return 2;
+        }
+        // With the speaker's own modes (WO-125: 7 to 12 tiles), 6, 4 or 3 across, a row short only at three: 12 → 6, 4, 3;
+        // 8 → 4, 3; the others 3. As macOS' TileGrid.
+        foreach (var columns in new[] { 6, 4, 3 })
+        {
+            if (count % columns != 0 && columns != 3) continue;
             if (minCell <= 0 || (width - Space.L * (columns - 1)) / columns >= minCell) return columns;
         }
         return 2;
     }
 
     /// <summary>The tiles in <see cref="TileColumns"/> columns, laid out again as the page's width changes.</summary>
-    private static Grid TileGrid(IReadOnlyList<FrameworkElement> tiles, double startWidth, double minCell = 0)
+    /// <summary>Home's cap on a mode tile's width (WO-125, 16b's item 7): past it, the grid is centred in the column. As macOS' <c>TileGrid.widest</c>.</summary>
+    internal const double TileMaxWidth = 320;
+
+    private static Grid TileGrid(IReadOnlyList<FrameworkElement> tiles, double startWidth, double minCell = 0, double maxCell = double.PositiveInfinity)
     {
         var grid = new Grid { ColumnSpacing = Space.L, RowSpacing = Space.L };
         foreach (var tile in tiles) grid.Children.Add(tile);
@@ -733,6 +756,12 @@ public sealed class HomePage : PageBase
             var columns = TileColumns(tiles.Count, width, minCell);
             if (columns == shown) return;
             shown = columns;
+            if (!double.IsPositiveInfinity(maxCell))
+            {
+                // The tiles at most maxCell wide, the grid centred where the column is wider.
+                grid.MaxWidth = maxCell * columns + Space.L * (columns - 1);
+                grid.HorizontalAlignment = HorizontalAlignment.Center;
+            }
             grid.ColumnDefinitions.Clear();
             grid.RowDefinitions.Clear();
             for (var c = 0; c < columns; c++) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -1083,13 +1112,31 @@ public sealed class HomePage : PageBase
             _modeTiles[mode] = tile;
             tiles.Add(tile);
         }
+        // WO-125: each of the speaker's own modes that's on is a tile after the built-ins, in the same grid.
+        var custom = _settings.CustomModes.Where(m => m.IsOn).ToList();
+        foreach (var mode in custom)
+        {
+            var name = mode.Name;
+            tiles.Add(new ModeTile(name, CustomCaption(mode), SettingsPage.Keys,
+                                   () => _window.Land(new SettingsAnchor(SettingsPage.Keys, HomeModes.SectionTitle, name)), Glyphs.Sparkle));
+        }
+        var minCell = ModeTile.MinWidth(HomeModes.All.Select(mode => mode.Title()).Concat(custom.Select(m => m.Name)),
+                                        HomeModes.All.Select(ModeCaption).Concat(custom.Select(CustomCaption)));
         var row = new StackPanel
         {
             Spacing = Space.S,
-            Children = { caption, TileGrid(tiles, Body.ActualWidth, ModeTile.MinWidth(HomeModes.All.Select(mode => mode.Title()), HomeModes.All.Select(ModeCaption))) },
+            Children = { caption, TileGrid(tiles, Body.ActualWidth, minCell, Math.Max(TileMaxWidth, minCell)) },
         };
         if (legend) row.Children.Add(LegendLine());
         return row;
+    }
+
+    /// <summary>A custom mode's tile's caption: "Hold Right Ctrl + Alt + 1", or "Set a key" while its slot has none (WO-125).</summary>
+    private string CustomCaption(CustomMode mode)
+    {
+        var action = _settings.SlotOf(mode.Id) is { } slot ? ShortcutActions.CustomMode(slot) : null;
+        if (action is not { } bound || _settings.Shortcut(bound) is not { } key) return HomeModes.SetAKey;
+        return L($"按住 {key.DisplayName}", $"Hold {key.DisplayName}");
     }
 
     /// <summary>

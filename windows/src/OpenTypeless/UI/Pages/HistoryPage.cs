@@ -189,7 +189,9 @@ public sealed class HistoryPage : PageBase
     /// While the list and the detail go one at a time (WO-114), whether the detail is the one shown: a row clicked shows
     /// it, "‹ History", Esc or Alt+Left the list again. A snapshot shows the detail.
     /// </summary>
-    private bool _detailAlone = UISnapshots.Active;
+    // A snapshot opens on the detail at the minimum size, as a click on an entry does; narrow-en-history-list.png (WO-125)
+    // on the list.
+    private bool _detailAlone = UISnapshots.Active && !UISnapshots.HistoryListAlone;
     /// <summary>"‹ History" at the detail's top-left while it's shown alone (WO-114).</summary>
     private readonly HyperlinkButton _back = new() { Padding = new Thickness(0), MinHeight = 0, Visibility = Visibility.Collapsed };
     /// <summary>
@@ -857,11 +859,15 @@ public sealed class HistoryPage : PageBase
         });
     }
 
-    /// <summary>What a search looks in: what went in, the clean-up, the transcript and a file's name, each once.</summary>
+    /// <summary>
+    /// What a search looks in: what went in, the clean-up, the transcript, a file's name and a custom mode's (WO-125),
+    /// each once.
+    /// </summary>
     private static HistorySearchIndex.Document SearchDocument(DictationRecord record)
     {
-        var texts = new List<string>(4);
-        foreach (var text in new[] { record.OutputText, record.FinalText, record.RawText, record.SourceName ?? "" })
+        var texts = new List<string>(5);
+        var modeName = record.IsCustom ? record.CustomModeName ?? "" : "";
+        foreach (var text in new[] { record.OutputText, record.FinalText, record.RawText, record.SourceName ?? "", modeName })
         {
             if (text.Length > 0 && !texts.Contains(text)) texts.Add(text);
         }
@@ -2364,6 +2370,8 @@ public sealed class HistoryPage : PageBase
                 }
             }
         }
+        // The custom mode it ran (WO-125), by the name it had then.
+        if (record.IsCustom && record.CustomModeName is { } mode) chips.Add((mode, Glyphs.Sparkle));
         if (record.ProfileName is { } profile) chips.Add((profile, Glyphs.AllApps));
         if (AppCategories.From(record.Recommendation) is { } kind)
         {

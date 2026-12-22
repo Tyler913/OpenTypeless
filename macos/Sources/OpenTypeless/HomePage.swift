@@ -508,18 +508,43 @@ private struct TileGrid: Layout {
     var spacing: CGFloat = Space.l
     /// The narrowest a tile may be more than two across; 0 for no floor.
     var minCell: CGFloat = 0
+    /// The widest a tile may be (WO-125, 16b's item 7): past it, the grid keeps its tiles at this width, centred in the
+    /// column. Infinity for no cap.
+    var maxCell: CGFloat = .infinity
+
+    /// Home's cap on a mode tile's width (WO-125); Windows: `HomePage.TileMaxWidth`.
+    static let widest: CGFloat = 320
 
     private func columns(_ width: CGFloat, count: Int) -> Int {
         guard count > 2, width >= PageFrame.narrow else { return max(1, min(2, count)) }
         // Only counts that leave no row short: 6 → 6, 3; 4 → 4; 5 → 5.
-        for columns in stride(from: count, through: 3, by: -1) where count % columns == 0 {
-            if minCell <= 0 || cellWidth(width, columns: columns) >= minCell { return columns }
+        if count <= 6 {
+            for columns in stride(from: count, through: 3, by: -1) where count % columns == 0 {
+                if minCell <= 0 || rawCell(width, columns: columns) >= minCell { return columns }
+            }
+            return 2
+        }
+        // With the speaker's own modes (WO-125: 7 to 12 tiles), 6, 4 or 3 across, a row short only at three: 12 → 6, 4,
+        // 3; 8 → 4, 3; the others 3.
+        for columns in [6, 4, 3] where count % columns == 0 || columns == 3 {
+            if minCell <= 0 || rawCell(width, columns: columns) >= minCell { return columns }
         }
         return 2
     }
 
-    private func cellWidth(_ width: CGFloat, columns: Int) -> CGFloat {
+    /// The width a tile would have with `columns` across the whole width.
+    private func rawCell(_ width: CGFloat, columns: Int) -> CGFloat {
         max(0, (width - spacing * CGFloat(columns - 1)) / CGFloat(columns))
+    }
+
+    private func cellWidth(_ width: CGFloat, columns: Int) -> CGFloat {
+        min(maxCell, rawCell(width, columns: columns))
+    }
+
+    /// Where the first column starts: the grid centred in the width once its tiles are capped.
+    private func inset(_ width: CGFloat, columns: Int) -> CGFloat {
+        let used = cellWidth(width, columns: columns) * CGFloat(columns) + spacing * CGFloat(columns - 1)
+        return max(0, (width - used) / 2)
     }
 
     private func rowHeights(width: CGFloat, subviews: Subviews) -> [CGFloat] {
@@ -546,13 +571,14 @@ private struct TileGrid: Layout {
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         let count = columns(bounds.width, count: subviews.count)
         let cell = cellWidth(bounds.width, columns: count)
+        let left = bounds.minX + inset(bounds.width, columns: count)
         let heights = rowHeights(width: bounds.width, subviews: subviews)
         var y = bounds.minY
         for index in subviews.indices {
             let row = index / count
             let column = index % count
             if column == 0, row > 0 { y += heights[row - 1] + spacing }
-            subviews[index].place(at: CGPoint(x: bounds.minX + CGFloat(column) * (cell + spacing), y: y), anchor: .topLeading,
+            subviews[index].place(at: CGPoint(x: left + CGFloat(column) * (cell + spacing), y: y), anchor: .topLeading,
                                   proposal: ProposedViewSize(width: cell, height: heights[row]))
         }
     }
@@ -874,18 +900,25 @@ private struct ModesRow: View {
 
     var body: some View {
         // Every tile one width, the narrowest that keeps each title and caption whole on two lines (3.16.0).
-        let minCell = ModeTile.minWidth(titles: HomeMode.allCases.map(\.title),
-                                        captions: HomeMode.allCases.map { self.caption($0) })
+        // WO-125: each of the speaker's own modes that's on is a tile after the built-ins, in the same grid.
+        let custom = settings.customModes.filter(\.isOn)
+        let minCell = ModeTile.minWidth(titles: HomeMode.allCases.map(\.title) + custom.map(\.name),
+                                        captions: HomeMode.allCases.map { self.caption($0) } + custom.map { self.caption($0) })
         VStack(alignment: .leading, spacing: Space.s) {
             Text(HomeMode.sectionTitle)
                 .textStyle(.headline)
                 .foregroundStyle(.primary)
                 .accessibilityAddTraits(.isHeader)
-            TileGrid(minCell: minCell) {
+            TileGrid(minCell: minCell, maxCell: max(TileGrid.widest, minCell)) {
                 ForEach(HomeMode.allCases, id: \.self) { mode in
                     ModeTile(title: mode.title, caption: caption(mode), page: mode.page, symbol: symbol(mode),
                              isOn: binding(mode)) {
                         navigation.land(on: anchor(mode))
+                    }
+                }
+                ForEach(custom) { mode in
+                    ModeTile(title: mode.name, caption: caption(mode), page: .keys, symbol: "sparkles") {
+                        navigation.land(on: SettingsAnchor(page: .keys, section: HomeMode.sectionTitle, row: mode.name))
                     }
                 }
             }
@@ -910,6 +943,14 @@ private struct ModesRow: View {
             .fixedSize()
         }
         .padding(.top, Space.xs)
+    }
+
+    /// A custom mode's tile's caption: "Hold ⌃⌥1", or "Set a key" while its slot has none (WO-125).
+    private func caption(_ mode: CustomMode) -> String {
+        guard let key = settings.slot(of: mode.id).flatMap({ ShortcutAction.customMode($0) }).flatMap({ settings.shortcut(for: $0) }) else {
+            return HomeMode.setAKey
+        }
+        return L("按住 \(key.displayName)", "Hold \(key.displayName)")
     }
 
     /// The tile's glyph: the outline set at one size. Translate's own symbol ("translate") is a filled glyph half as wide

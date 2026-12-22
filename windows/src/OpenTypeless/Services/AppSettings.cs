@@ -1155,6 +1155,30 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
     public void ShowSampleAppProfiles(IEnumerable<AppProfile> profiles) => _sampleProfiles = profiles.ToList();
 
     /// <summary>
+    /// For the UI snapshots (WO-125): these modes in place of the speaker's, bound to slots 1, 2, … with
+    /// <paramref name="keys"/> (null: no key). They're stored settings (in the scenario's own data folder), so the action
+    /// returned puts the modes, their slots and the slots' keys back. As macOS' <c>showSnapshotModes</c>.
+    /// </summary>
+    public Action ShowSnapshotModes(IReadOnlyList<CustomMode> modes, IReadOnlyList<Hotkey?> keys)
+    {
+        var savedModes = CustomModes;
+        var savedSlots = CustomModeSlots;
+        var actions = Enumerable.Range(1, TypelessCore.CustomModes.Limit)
+            .Select(slot => ShortcutActions.CustomMode(slot)).OfType<ShortcutAction>().ToList();
+        var savedKeys = actions.Select(Shortcut).ToList();
+        var shown = modes.Take(TypelessCore.CustomModes.Limit).ToList();
+        var slots = new Dictionary<int, string>();
+        for (var index = 0; index < shown.Count; index++) slots[index + 1] = shown[index].Id;
+        SaveCustomModes(shown, slots);
+        for (var index = 0; index < actions.Count; index++) SetShortcut(actions[index], index < keys.Count ? keys[index] : null);
+        return () =>
+        {
+            SaveCustomModes(savedModes, savedSlots);
+            for (var index = 0; index < actions.Count; index++) SetShortcut(actions[index], savedKeys[index]);
+        };
+    }
+
+    /// <summary>
     /// For the UI snapshots' crowded pictures (WO-51): far more terms, learned terms, snippets and apps than anyone starts
     /// with. The apps are samples (never saved); the rest are stored settings (in the scenario's own data folder), so the
     /// action returned puts them back once the pictures are taken. As macOS' <c>showCrowdedSamples</c>.

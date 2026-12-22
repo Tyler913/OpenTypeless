@@ -716,6 +716,27 @@ final class AppSettings: ObservableObject {
         appProfiles = profiles
     }
 
+    /// For the UI snapshots (WO-125): shows these modes in place of the speaker's, bound to slots 1, 2, … with `keys`
+    /// (nil: no key). The modes are never saved, so a run that stops halfway leaves none behind; the slots' keys are
+    /// stored settings, and the closure returned puts them back, and the modes.
+    func showSnapshotModes(_ modes: [CustomMode], keys: [Hotkey?]) -> () -> Void {
+        let savedModes = customModes
+        let savedSlots = customModeSlots
+        let actions = (1...CustomModes.limit).compactMap { ShortcutAction.customMode($0) }
+        let savedKeys = actions.map { self.shortcut(for: $0) }
+        let shown = Array(modes.prefix(CustomModes.limit))
+        var slots: [Int: String] = [:]
+        for (index, mode) in shown.enumerated() { slots[index + 1] = mode.id }
+        customModes = shown
+        customModeSlots = slots
+        for (index, action) in actions.enumerated() { setShortcut(index < keys.count ? keys[index] : nil, for: action) }
+        return { [self] in
+            customModes = savedModes
+            customModeSlots = savedSlots
+            for (index, action) in actions.enumerated() { setShortcut(savedKeys[index], for: action) }
+        }
+    }
+
     /// For the UI snapshots' crowded pictures (WO-51): far more terms, learned terms, snippets and apps than anyone starts
     /// with, shown in place of the saved ones; the learned terms, snippets and apps aren't saved. The vocabulary is a
     /// stored setting, so the closure returned puts it back (and the rest) once the pictures are taken.

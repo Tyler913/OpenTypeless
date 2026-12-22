@@ -31,6 +31,12 @@ enum UISnapshots {
     static func run(outputDirectory: String) throws {
         active = true
         AppSettings.shared.showSampleAppProfiles(sampleAppProfiles)
+        // WO-125: the seeded scenarios (dark, en-light-used: the ones with a key) have the sample modes on every page
+        // (Keys & modes, Home's tiles, the panel's "Your modes · 3"); the first-run ones have none but in their own
+        // pictures (`captureCustomModes`). Never saved.
+        let restoreModes = seededRun && !live
+            ? AppSettings.shared.showSnapshotModes(sampleModes, keys: sampleModeKeys) : nil
+        defer { restoreModes?() }
         // `--demo`: pretend permissions are granted (pair with OPENTYPELESS_SUPPORT_DIR pointing at sample history).
         Permissions.assumeGranted = CommandLine.arguments.contains("--demo")
         // `--dark`: dark appearance whatever the system uses, so README screenshots match each other.
@@ -165,11 +171,14 @@ enum UISnapshots {
             if !live { try captureAskAndSync(language: language, controller: controller, dir: dir) }
             // WO-94: snippets with variables, in every scenario that lists the pages.
             if !live { try captureSnippetVariables(language: language, controller: controller, dir: dir) }
+            // WO-125: the speaker's own modes in Keys & modes, in every scenario that lists the pages.
+            if !live { try captureCustomModes(language: language, controller: controller, dir: dir) }
             if historyLong {
                 try captureHistoryLong(language: language, controller: controller, dir: dir)
                 try captureHistoryDeleted(language: language, controller: controller, dir: dir)
                 try captureHistoryLongNarrow(controller: controller, dir: dir)
                 try captureHistoryConversation(language: language, controller: controller, dir: dir)
+                try captureHistoryCustom(language: language, controller: controller, dir: dir)
             }
             if live {
                 // From the real window (WO-26), best effort: a picture that can't be taken is left out and reported
@@ -287,6 +296,12 @@ enum UISnapshots {
         model.showFinishing(0.6)
         try saveHUD("hud-finishing", height: 124)
         model.showFinishing(nil)
+        // WO-125: a custom mode recording, its badge the long German sample name capped (`CustomModes.badge`).
+        model.phase = .recording
+        model.preview = ""
+        model.badge = CustomModes.badge(sampleModes[2].name)
+        try saveHUD("hud-custom")
+        model.badge = nil
         // WO-75: a question's answer in its card, with Insert, Copy and Open in Scratchpad (made-up text, no request).
         let ask = AskCardModel()
         ask.question = "What's the git command to undo the last commit?"
@@ -471,24 +486,38 @@ enum UISnapshots {
         let navigation = SettingsNavigation()
         navigation.page = .recording
         navigation.land(on: landedAnchor)
+        try captureLanded(navigation, controller: controller, size: settingsDefault,
+                          to: dir.appendingPathComponent("landed-\(language.rawValue).png"))
+    }
+
+    /// Settings landed on `anchor` as a search lands, at `size`, off screen: the page scrolled to the row, its highlight
+    /// held. `landed-<lang>.png`, and the custom modes' pictures (WO-125).
+    private static func captureLanded(on anchor: SettingsAnchor, controller: SessionController, size: NSSize, to url: URL) throws {
+        let navigation = SettingsNavigation()
+        navigation.page = anchor.page
+        navigation.land(on: anchor)
+        try captureLanded(navigation, controller: controller, size: size, to: url)
+    }
+
+    /// Settings with `navigation`, just landed, at `size`, off screen, once the page has scrolled to the row.
+    private static func captureLanded(_ navigation: SettingsNavigation, controller: SessionController, size: NSSize, to url: URL) throws {
         let serial = navigation.landing?.serial ?? 0
         LandingProbe.centred = 0
         FitProbe.reset()
         let view = NSHostingView(rootView: settingsView(navigation, controller: controller))
-        let window = NSWindow(contentRect: NSRect(origin: NSPoint(x: -10000, y: -10000), size: settingsDefault),
+        let window = NSWindow(contentRect: NSRect(origin: NSPoint(x: -10000, y: -10000), size: size),
                               styleMask: [.borderless], backing: .buffered, defer: false)
         window.isOpaque = false
         window.backgroundColor = .clear
         window.contentView = view
         window.orderFrontRegardless()
         defer { window.orderOut(nil) }
-        view.frame = NSRect(origin: .zero, size: settingsDefault)
+        view.frame = NSRect(origin: .zero, size: size)
         // The page scrolls 0.15 s after it appears, the row's probe 0.3 s after the row does.
         settle(view)
         settle(view)
-        let name = "landed-\(language.rawValue).png"
-        reachLanding(serial, in: pageScrollView(in: view), name: name) { settle(view) }
-        try writeBitmap(of: view, to: dir.appendingPathComponent(name))
+        reachLanding(serial, in: pageScrollView(in: view), name: url.lastPathComponent) { settle(view) }
+        try writeBitmap(of: view, to: url)
     }
 
     /// `--live`: `landed-<lang>.png` from the real Settings window (WO-26), landed on the same row as the off-screen
@@ -822,6 +851,108 @@ enum UISnapshots {
         navigation.page = .history
         try save(NSHostingView(rootView: settingsView(navigation, controller: controller)), size: settingsWide,
                  to: dir.appendingPathComponent("history-deleted-\(language.rawValue).png"))
+    }
+
+    /// The sample modes (WO-125): what a speaker might make, in their own languages (data, so not translated). The third
+    /// has the longest name a mode can have, 24 characters, so the HUD's badge is capped and rows cut it if anything does.
+    static let sampleModes: [CustomMode] = [
+        CustomMode(id: "snapshot-mode-email", name: "Email reply", instruction: """
+            Turn what I said into a reply email: a greeting, short paragraphs and a sign-off.
+            Keep my points in their order, in a friendly, professional tone. Don't add facts I didn't say, and keep every name, date and number exactly as I said them.
+            If I mention an attachment, say it's attached. If I ask a question, put it in its own paragraph near the end.
+            Sign off with “Best,” and my first name.
+            """),
+        CustomMode(id: "snapshot-mode-notes", name: "Notes de réunion",
+                   instruction: "Transforme ce que j’ai dit en notes de réunion : résumé, décisions, puis actions (qui, quoi, quand)."),
+        CustomMode(id: "snapshot-mode-formal", name: "Förmliche E-Mail-Antwort",
+                   instruction: "Schreib das Gesagte als förmliche E-Mail-Antwort: Anrede, kurze Absätze, Grußformel. Behalte jeden Punkt."),
+    ]
+
+    /// The sample modes' keys: ⌃⌥1, ⌃⌥2 and ⌃⌥3.
+    static let sampleModeKeys: [Hotkey?] = [(Int64(18), "1"), (Int64(19), "2"), (Int64(20), "3")].map { key in
+        Optional(Hotkey(keyCode: key.0, modifiers: CGEventFlags([.maskControl, .maskAlternate]).rawValue,
+                        isModifierOnly: false, keyLabel: key.1))
+    }
+
+    /// Six modes, the most there can be (`keys-custom-modes-full-en.png`): the samples and three more, without keys.
+    static let fullModes: [CustomMode] = sampleModes + [
+        CustomMode(id: "snapshot-mode-bullets", name: "Bullet notes",
+                   instruction: "Turn what I said into short bullet points, one a line, each starting with “- ”."),
+        CustomMode(id: "snapshot-mode-commit", name: "Commit message",
+                   instruction: "Turn what I said into a Git commit message: a summary line, a blank line, then the body."),
+        CustomMode(id: "snapshot-mode-prompt", name: "Prompt for an AI",
+                   instruction: "Turn what I said into a clear prompt for an AI assistant. Don't answer it.", isOn: false),
+    ]
+
+    /// A run with sample data and a key (run_snapshots.py's seeded scenarios: dark, and en-light-used).
+    static var seededRun: Bool { !(ProcessInfo.processInfo.environment["OPENROUTER_API_KEY"] ?? "").isEmpty }
+
+    /// WO-125: the speaker's own modes in Keys & modes › Modes, landed on as a search lands (the page scrolled to the
+    /// row, its highlight held), with the sample modes where the scenario has none of its own. As Windows.
+    /// - `keys-custom-modes-<lang>.png` at the size the window opens at, and `narrow-<lang>-keys-custom-modes.png` at the
+    ///   minimum: the three modes' rows (each instruction's first line cut to one line), and New mode, landed on.
+    /// - English: `keys-custom-mode-edit-en.png`, Email reply's fold open on its long instruction, and
+    ///   `keys-custom-modes-full-en.png`, six modes and "6 of 6 modes".
+    private static func captureCustomModes(language: AppLanguage, controller: SessionController, dir: URL) throws {
+        let settings = AppSettings.shared
+        let restore = settings.customModes.isEmpty ? settings.showSnapshotModes(sampleModes, keys: sampleModeKeys) : nil
+        defer { restore?() }
+        let yours = SettingsAnchor(page: .keys, section: HomeMode.sectionTitle, row: L("你的模式", "Your modes"))
+        try captureLanded(on: yours, controller: controller, size: settingsOpening,
+                          to: dir.appendingPathComponent("keys-custom-modes-\(language.rawValue).png"))
+        try captureLanded(on: yours, controller: controller, size: settingsMinimum,
+                          to: dir.appendingPathComponent("narrow-\(language.rawValue)-keys-custom-modes.png"))
+        guard language == .en else { return }
+        let email = sampleModes[0]
+        let restoreEmail = settings.customMode(id: email.id) == nil ? settings.showSnapshotModes(sampleModes, keys: sampleModeKeys) : nil
+        ModeRowMetrics.openCustomInSnapshots = email.name
+        do {
+            defer {
+                ModeRowMetrics.openCustomInSnapshots = nil
+                restoreEmail?()
+            }
+            try captureLanded(on: SettingsAnchor(page: .keys, section: HomeMode.sectionTitle, row: email.name),
+                              controller: controller, size: settingsOpening,
+                              to: dir.appendingPathComponent("keys-custom-mode-edit-\(language.rawValue).png"))
+        }
+        let restoreFull = settings.showSnapshotModes(fullModes, keys: sampleModeKeys)
+        defer { restoreFull() }
+        try captureLanded(on: yours, controller: controller, size: settingsOpening,
+                          to: dir.appendingPathComponent("keys-custom-modes-full-\(language.rawValue).png"))
+    }
+
+    /// Set for `narrow-en-history-list.png` (WO-125): History at its minimum opens on its list, not on the detail.
+    nonisolated(unsafe) static var historyListAlone = false
+
+    /// WO-125 (with `--history-long`, en-light-used): `history-custom-<lang>.png`, History wide on a made-up dictation in
+    /// the sample mode Email reply, its chip with the mode's name; then `narrow-<lang>-history-list.png`, History at its
+    /// minimum on its list (17a issue 7). Nothing is run or saved. As Windows.
+    private static func captureHistoryCustom(language: AppLanguage, controller: SessionController, dir: URL) throws {
+        var record = DictationRecord(id: "snapshot-custom", date: Date().addingTimeInterval(-60))
+        record.status = .done
+        record.duration = 6.2
+        record.mode = CustomModes.recordMode
+        record.customModeName = sampleModes[0].name
+        record.customModeID = sampleModes[0].id
+        record.rawText = "tell Dana thanks for the draft I'll send comments by Friday and can we move the call to Monday"
+        record.polishedText = "Hi Dana,\n\nThanks for the draft. I'll send my comments by Friday.\n\nCould we move our call to Monday?\n\nBest,\nSam"
+        let removeRecord = HistoryStore.shared.showSnapshotSample(record)
+        historySelection = record.id
+        defer {
+            historySelection = nil
+            removeRecord()
+        }
+        let history = SettingsNavigation()
+        history.page = .history
+        try save(NSHostingView(rootView: settingsView(history, controller: controller)), size: settingsWide,
+                 to: dir.appendingPathComponent("history-custom-\(language.rawValue).png"))
+        historySelection = nil
+        historyListAlone = true
+        defer { historyListAlone = false }
+        let list = SettingsNavigation()
+        list.page = .history
+        try save(NSHostingView(rootView: settingsView(list, controller: controller)),
+                 sizes: [(settingsMinimum, nil), (settingsMinimum, dir.appendingPathComponent("narrow-\(language.rawValue)-history-list.png"))])
     }
 
     /// The sync row's folder and status in `general-sync-on-<lang>.png` (WO-84), in place of `FolderSync`'s: a folder

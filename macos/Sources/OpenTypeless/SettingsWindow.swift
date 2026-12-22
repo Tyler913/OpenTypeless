@@ -195,7 +195,9 @@ final class SettingsSearch: ObservableObject {
 
     /// The settings matching the query, in the UI language, best first.
     var results: [SettingsIndex.Result] {
-        SettingsIndex.search(query, language: AppLanguage.resolved, platform: .macOS)
+        // Each of the speaker's own modes by its name too (WO-125).
+        SettingsIndex.search(query, language: AppLanguage.resolved, platform: .macOS,
+                             modes: AppSettings.shared.customModes.map(\.name))
     }
 
     func clear() { query = "" }

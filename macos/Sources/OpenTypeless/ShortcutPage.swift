@@ -124,6 +124,10 @@ struct ShortcutPage: View {
     /// The Modes card's chord rows (Ask's, Edit selection's, Translate's and the custom modes'), which stack their keys
     /// together or not at all (WO-123).
     @StateObject private var modeFamily = RowFamily()
+    /// Undo for a deleted mode of the speaker's own (WO-125), in the Modes card's foot.
+    @ObservedObject private var undo = UndoFootModel.keys
+    /// The mode just made: its row opens its fold (WO-125).
+    @State private var madeModeID: String?
 
     /// A warning when the dictation hotkey takes the send key's presses (see `SendKey.isTaken`).
     private var sendKeyWarning: String? {
@@ -152,7 +156,8 @@ struct ShortcutPage: View {
                 dictationSection
                 if let message = recorder.message { warning(message) }
                 modesSection
-                // Ask's refusals under the section its row is in (WO-98), the other actions' under theirs.
+                // Ask's refusals under the section its row is in (WO-98), the other actions' under theirs. A custom mode's
+                // are said in its fold's Key row (WO-125).
                 if recordingAction == .ask, let message = actionRecorder.message { warning(message) }
                 if shadowsCommonShortcut {
                     warning(L("这个组合会在所有应用里覆盖同名的系统快捷键。", "This combination overrides the same shortcut in every app."))
@@ -161,9 +166,10 @@ struct ShortcutPage: View {
                 usageSection
                 sendSection
                 actionsSection
-                if recordingAction != .ask, let message = actionRecorder.message { warning(message) }
+                if recordingAction?.isHeld != true, let message = actionRecorder.message { warning(message) }
             }
         }
+        .undoFootKeys(undo)
         .onAppear {
             held.hotkey = settings.hotkey
             held.start()
@@ -334,7 +340,9 @@ struct ShortcutPage: View {
     /// folded under its row.
     private var modesSection: some View {
         let hotkey = settings.hotkey
-        return CardSection(title: HomeMode.sectionTitle) {
+        return CardSection(title: HomeMode.sectionTitle,
+                           help: L("你自己的模式按你写的指令改写你说的话：按住它的按键说话，松开后结果插入到光标处。指令会和你说的话一起发给整理模型。",
+                                   "A mode of your own rewrites what you say as your instruction asks: hold its key and speak, and the result goes in at the cursor. The instruction is sent with what you say to the clean-up model.")) {
             askRow
             CardDivider()
             // One click to a key for Ask, as for the dictation key (WO-105), set in under Ask's name.
@@ -378,6 +386,114 @@ struct ShortcutPage: View {
             } fold: {
                 EmptyView()
             }
+            // WO-125: the speaker's own modes, after the built-ins, in the order they were made; then New mode.
+            ForEach(settings.customModes) { custom in
+                CardDivider()
+                customModeRow(custom)
+            }
+            CardDivider()
+            newModeRow
+            UndoFoot(model: undo, list: Self.modesUndoList)
+        }
+    }
+
+    // MARK: The speaker's own modes (WO-125)
+
+    /// The name of the modes' list for its Undo foot.
+    private static let modesUndoList = "modes"
+
+    /// A custom mode's row, in WO-123's layout: `sparkles` in the page's hue, the name, the instruction's first line cut
+    /// to one line, the key's chip, the switch and the chevron. Its fold has the name, the instruction, the key and Delete.
+    private func customModeRow(_ custom: CustomMode) -> some View {
+        let action = settings.slot(of: custom.id).flatMap { ShortcutAction.customMode($0) }
+        let recording = action != nil && actionRecorder.isRecording && recordingAction == action
+        let shortcut = action.flatMap { settings.shortcut(for: $0) }
+        let id = custom.id
+        let isOn = Binding<Bool>(get: { self.settings.customMode(id: id)?.isOn ?? false },
+                                 set: { self.settings.setCustomMode(id, on: $0) })
+        return ModeRow(title: custom.name, symbol: "sparkles", page: .keys, line: CustomModeText.firstLine(custom.instruction),
+                       cutsLine: true, isOn: isOn,
+                       foldRows: [L("名称", "Name"), L("指令", "Instruction"), L("按键", "Key")],
+                       family: modeFamily.member(custom.id), opens: madeModeID == custom.id || ModeRowMetrics.openCustomInSnapshots == custom.name) {
+            ShortcutChip(caps: shortcut?.keyCaps, recording: recording) {
+                if recording { self.actionRecorder.stop() } else if let action { self.record(action) }
+            }
+        } fold: {
+            CustomModeFold(settings: settings, mode: custom, delete: { self.deleteMode(custom) }) {
+                if let action { modeKeyControls(action, shortcut: shortcut, recording: recording) }
+            } problem: {
+                if recording, let message = actionRecorder.message { Text(message).textStyle(.detail).foregroundStyle(Brand.warning) }
+            }
+        }
+        .id(custom.id)
+    }
+
+    /// A custom mode's key in its fold, as Ask's: Record and Clear before the chip.
+    @ViewBuilder
+    private func modeKeyControls(_ action: ShortcutAction, shortcut: Hotkey?, recording: Bool) -> some View {
+        HStack(spacing: Sheet.controlGap) {
+            if recording {
+                Button(L("取消", "Cancel")) { self.actionRecorder.stop() }
+                    .buttonStyle(SheetLinkButtonStyle())
+            } else {
+                Button(L("录制", "Record")) { self.record(action) }
+                    .buttonStyle(SheetLinkButtonStyle())
+                    .accessibilityLabel(L("录制快捷键", "Record shortcut"))
+                if shortcut != nil {
+                    Button(L("清除", "Clear")) { self.settings.setShortcut(nil, for: action) }
+                        .buttonStyle(SheetLinkButtonStyle())
+                        .accessibilityLabel(L("清除快捷键", "Clear shortcut"))
+                }
+            }
+            ShortcutChip(caps: shortcut?.keyCaps, recording: recording) {
+                if recording { self.actionRecorder.stop() } else { self.record(action) }
+            }
+        }
+        .fixedSize()
+    }
+
+    /// The last row: New mode, whose fold offers the starters and a blank mode; with 6 modes, "6 of 6 modes", off.
+    private var newModeRow: some View {
+        let count = settings.customModes.count
+        let full = count >= CustomModes.limit
+        let title = full ? L("\(count) / \(CustomModes.limit) 个模式", "\(count) of \(CustomModes.limit) modes") : L("新建模式", "New mode")
+        return ModeRow(title: title, symbol: "plus", page: .keys,
+                       line: full ? CustomModes.Problem.full.message : L("从示例开始，或从空白开始", "Start from an example, or a blank one"),
+                       foldRows: full ? nil : [L("示例", "Starters")]) {
+            EmptyView()
+        } fold: {
+            NewModeFold(names: settings.customModes.map(\.name)) { name, instruction in
+                self.makeMode(name: name, instruction: instruction)
+            }
+        }
+        .opacity(full ? 0.55 : 1)
+        .allowsHitTesting(!full)
+        // "Your modes" in settings search lands here, on the card's own modes (WO-125).
+        .modifier(LandingTarget(landing: navigation.landing?.anchor.row == L("你的模式", "Your modes") ? navigation.landing : nil,
+                                scrollID: SettingsLanding.rowScrollID))
+        .id("newMode-\(full)")
+    }
+
+    /// Makes a mode from a starter (or a blank one), under a name no other mode has, and opens its fold.
+    private func makeMode(name: String, instruction: String) {
+        let taken = Set(settings.customModes.map { CustomModes.trimmedName($0.name).lowercased() })
+        var unique = name
+        var number = 2
+        while taken.contains(unique.lowercased()), number < 100 {
+            unique = "\(name) \(number)"
+            number += 1
+        }
+        guard let made = settings.addCustomMode(name: unique, instruction: instruction) else { return }
+        withAnimation(Motion.reduced ? nil : Motion.quick) { madeModeID = made.id }
+    }
+
+    /// Deletes a mode, with Undo in the card's foot, as Words' rows are undone.
+    private func deleteMode(_ custom: CustomMode) {
+        actionRecorder.stop()
+        guard let removed = settings.deleteCustomMode(custom.id) else { return }
+        let store = settings
+        undo.offer(UndoNotes.removed(custom.name), in: Self.modesUndoList) {
+            _ = store.restoreCustomMode(removed)
         }
     }
 
@@ -547,12 +663,32 @@ struct ShortcutPage: View {
         actionRecorder.onRecorded = { recorded in
             if let conflict = settings.recordedShortcutMap.conflict(recorded.chord, for: action, dictation: settings.hotkey.chord,
                                                             escapeKeyCode: 53) {
-                actionRecorder.message = conflict.message
+                actionRecorder.message = self.message(for: conflict, recording: action)
             } else {
                 settings.setShortcut(recorded, for: action)
             }
         }
         actionRecorder.start()
+    }
+
+    /// What a refused key says: a custom mode's, in its fold's Key row, by whose key it is ("Already Ask's key", WO-125);
+    /// an action's taken by a custom mode, by the mode's name; the rest as before.
+    private func message(for conflict: ShortcutConflict, recording action: ShortcutAction) -> String {
+        let named: (ShortcutAction) -> String = { other in
+            other.customSlot.flatMap { self.settings.customMode(slot: $0)?.name } ?? other.title
+        }
+        if action.customSlot != nil {
+            switch conflict {
+            case .dictation: return L("已是听写的按键", "Already the dictation key")
+            case .action(.ask): return L("已是「提问」的按键", "Already Ask's key")
+            case let .action(other): return L("已是「\(named(other))」的按键", "Already “\(named(other))”'s key")
+            case .modifierOnly, .escape: return conflict.message
+            }
+        }
+        if case let .action(other) = conflict, other.customSlot != nil {
+            return L("已被「\(named(other))」使用，请换一个。", "Already used by “\(named(other))” — pick another.")
+        }
+        return conflict.message
     }
 
     /// The symbol an action's row would lead with: not drawn on a sheet, kept for search and VoiceOver (Windows: the same
@@ -824,8 +960,14 @@ struct LinksSection: View {
 /// landing on a row in it (search, a deep link), which names the mode as the row's section. A landing on the mode's own
 /// row (Home's tile) lights the row.
 private struct ModeRow<Trailing: View, Fold: View>: View {
-    let mode: HomeMode
+    /// The mode's name, glyph and the page whose hue the glyph takes: a built-in's from `HomeMode`, a custom mode's its
+    /// own name and `sparkles` (WO-125).
+    let title: String
+    let symbol: String
+    let page: SettingsPage
     let line: String
+    /// The line is one line, cut with "…" (a custom mode's instruction); otherwise it wraps whole.
+    var cutsLine = false
     var help: String?
     var isOn: Binding<Bool>?
     /// The titles of the rows in the fold, so a landing on one opens it; nil for a mode with no fold.
@@ -840,15 +982,27 @@ private struct ModeRow<Trailing: View, Fold: View>: View {
 
     init(mode: HomeMode, line: String, help: String? = nil, isOn: Binding<Bool>? = nil, foldRows: [String]? = nil,
          family: RowFamilyMember? = nil, @ViewBuilder trailing: () -> Trailing, @ViewBuilder fold: () -> Fold) {
-        self.mode = mode
+        self.init(title: mode.title, symbol: ModeRowMetrics.symbol(mode), page: mode.page, line: line, help: help,
+                  isOn: isOn, foldRows: foldRows, family: family, opens: ModeRowMetrics.openInSnapshots == mode,
+                  trailing: trailing, fold: fold)
+    }
+
+    /// `opens`: the fold is open at first (the snapshots', or a mode just made).
+    init(title: String, symbol: String, page: SettingsPage, line: String, cutsLine: Bool = false, help: String? = nil,
+         isOn: Binding<Bool>? = nil, foldRows: [String]? = nil, family: RowFamilyMember? = nil, opens: Bool = false,
+         @ViewBuilder trailing: () -> Trailing, @ViewBuilder fold: () -> Fold) {
+        self.title = title
+        self.symbol = symbol
+        self.page = page
         self.line = line
+        self.cutsLine = cutsLine
         self.help = help
         self.isOn = isOn
         self.foldRows = foldRows
         self.family = family
         self.trailing = trailing()
         self.fold = fold()
-        _open = State(initialValue: foldRows != nil && ModeRowMetrics.openInSnapshots == mode)
+        _open = State(initialValue: foldRows != nil && opens)
     }
 
     var body: some View {
@@ -856,10 +1010,10 @@ private struct ModeRow<Trailing: View, Fold: View>: View {
             // The glyph centres on the name and line (`rowText`), also when the keys, switch and chevron stack under the
             // line (WO-110), not on the whole row.
             HStack(alignment: .rowText, spacing: Space.m) {
-                Image(systemName: ModeRowMetrics.symbol(mode))
+                Image(systemName: symbol)
                     .symbolVariant(.none)
                     .font(.icon(IconSize.medium))
-                    .foregroundStyle(PageHue.color(mode.page))
+                    .foregroundStyle(PageHue.color(page))
                     .frame(width: IconSize.large)
                     .accessibilityHidden(true)
                 // The line wraps whole, and the keys, switch and chevron keep their own size (3.16.0: "Fn" stood as
@@ -869,12 +1023,12 @@ private struct ModeRow<Trailing: View, Fold: View>: View {
                 // WO-123: stacked, the keys stay at the text's edge and the switch and chevron go to the row's trailing
                 // edge (`ControlsSpread`), in one column with every other switch in the card; a switch with no fold
                 // keeps the chevron's room after it, so it ends where the others do.
-                CardRow(title: mode.title, subtitle: line, help: help, wrapsDetail: true) {
+                CardRow(title: title, subtitle: line, help: help, wrapsDetail: !cutsLine, cutsDetail: cutsLine) {
                     ControlsSpread(gap: Sheet.controlGap) {
                         HStack(spacing: Sheet.controlGap) { trailing }
                             .fixedSize()
                         HStack(spacing: Sheet.controlGap) {
-                            if let isOn { RowSwitch(title: mode.title, isOn: isOn) }
+                            if let isOn { RowSwitch(title: title, isOn: isOn) }
                             if foldRows != nil {
                                 chevron
                             } else if isOn != nil {
@@ -895,7 +1049,7 @@ private struct ModeRow<Trailing: View, Fold: View>: View {
                 // folds have a Switch key.
                 VStack(alignment: .leading, spacing: 0) { fold }
                     .padding(.leading, ModeRowMetrics.textInset)
-                    .environment(\.landingSection, mode.title)
+                    .environment(\.landingSection, title)
             }
         }
         .onChange(of: isOn?.wrappedValue) { _, on in
@@ -923,13 +1077,13 @@ private struct ModeRow<Trailing: View, Fold: View>: View {
         }
         .buttonStyle(.plain)
         .help(open ? L("收起", "Collapse") : L("展开", "Expand"))
-        .accessibilityLabel(L("\(mode.title)的选项", "\(mode.title) options"))
+        .accessibilityLabel(L("\(title)的选项", "\(title) options"))
         .accessibilityValue(open ? L("已展开", "Expanded") : L("已收起", "Collapsed"))
     }
 
     /// A landing on a row in the fold (its section is the mode's name) opens it, before the page scrolls to the row.
     private func openForLanding() {
-        guard let row = landing?.anchor.row, landing?.anchor.section == mode.title, foldRows?.contains(row) == true else { return }
+        guard let row = landing?.anchor.row, landing?.anchor.section == title, foldRows?.contains(row) == true else { return }
         open = true
     }
 }
@@ -941,6 +1095,8 @@ enum ModeRowMetrics {
 
     /// The mode whose fold the snapshots open (`keys-modes-open-<lang>.png`); nil: every fold closed, as at first.
     nonisolated(unsafe) static var openInSnapshots: HomeMode?
+    /// The custom mode, by name, whose fold the snapshots open (`keys-custom-mode-edit-en.png`, WO-125); nil: none.
+    nonisolated(unsafe) static var openCustomInSnapshots: String?
 
     /// The row's glyph: the tile's (Translate's outline bubble, as Home draws it).
     static func symbol(_ mode: HomeMode) -> String {
@@ -1054,5 +1210,151 @@ private final class HeldKeyWatcher: ObservableObject {
     private func poll() {
         let down = hotkey.isModifierOnly && hotkey.isHeld(in: CGEventSource.flagsState(.hidSystemState))
         if down != isHeld { isHeld = down }
+    }
+}
+
+// MARK: - The speaker's own modes (WO-125)
+
+/// What a custom mode's row and fold say about its text.
+enum CustomModeText {
+    /// The instruction's first line that has something on it: the row's line, cut to one line where it's drawn.
+    static func firstLine(_ instruction: String) -> String {
+        instruction.split(whereSeparator: \.isNewline)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .first { !$0.isEmpty } ?? ""
+    }
+
+    /// "20 / 24": shown once `count` reaches `from`, so a short name or instruction has no number beside it.
+    static func counter(_ count: Int, limit: Int, from: Int) -> String? {
+        guard count >= from else { return nil }
+        let numbers = LocalNumbers.current
+        return "\(numbers.count(count)) / \(numbers.count(limit))"
+    }
+
+    /// The instruction editor's lines: 4 at first, growing with the text to 8, then its own scroller.
+    static func editorLines(_ text: String) -> Int {
+        let lines = text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).count
+        return min(8, max(4, lines + 1))
+    }
+}
+
+/// A custom mode's fold (WO-125): its name with a counter from 20 / 24, its instruction in a 4–8-line editor with a counter
+/// from 1,200 / 1,500, its key (`key`, as Ask's), and Delete, which the card's foot can undo. A change is kept as it's
+/// typed while the mode is valid (`CustomModes.validate`); otherwise the reason shows under the field, and the mode stays as
+/// it was.
+private struct CustomModeFold<Key: View, KeyProblem: View>: View {
+    @ObservedObject var settings: AppSettings
+    let mode: CustomMode
+    let delete: () -> Void
+    let key: Key
+    let keyProblem: KeyProblem
+    @State private var name: String
+    @State private var instruction: String
+    @State private var problem: CustomModes.Problem?
+
+    init(settings: AppSettings, mode: CustomMode, delete: @escaping () -> Void, @ViewBuilder key: () -> Key,
+         @ViewBuilder problem: () -> KeyProblem) {
+        self.settings = settings
+        self.mode = mode
+        self.delete = delete
+        self.key = key()
+        self.keyProblem = problem()
+        _name = State(initialValue: mode.name)
+        _instruction = State(initialValue: mode.instruction)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            CardRow(title: L("名称", "Name")) {
+                HStack(spacing: Sheet.controlGap) {
+                    if let counter = CustomModeText.counter(name.count, limit: CustomModes.nameLimit, from: 20) {
+                        Text(counter).textStyle(.detail, numeric: true).foregroundStyle(Sheet.secondary)
+                    }
+                    TextField("", text: $name)
+                        .sheetField()
+                        .frame(width: 200)
+                        .accessibilityLabel(L("名称", "Name"))
+                        .onChange(of: name) { self.save() }
+                }
+                .fixedSize()
+            }
+            CardDivider()
+            VStack(alignment: .leading, spacing: Space.xs) {
+                HStack(spacing: Sheet.controlGap) {
+                    Text(L("指令", "Instruction")).textStyle(.rowTitle).foregroundStyle(Sheet.primary)
+                    Spacer(minLength: 0)
+                    if let counter = CustomModeText.counter(instruction.count, limit: CustomModes.instructionLimit, from: 1_200) {
+                        Text(counter).textStyle(.detail, numeric: true).foregroundStyle(Sheet.secondary)
+                    }
+                }
+                NoteEditor(text: $instruction,
+                           placeholder: L("例如：把我说的话写成一封回复邮件", "For example: turn what I said into a reply email"),
+                           height: CGFloat(CustomModeText.editorLines(instruction)) * 17 + 2 * Space.s)
+                    .accessibilityLabel(L("指令", "Instruction"))
+                    .onChange(of: instruction) { self.save() }
+                if let problem {
+                    Text(problem.message).textStyle(.detail).foregroundStyle(Brand.warning)
+                }
+            }
+            .padding(.vertical, RowMetrics.sheetVerticalPadding)
+            CardDivider()
+            CardRow(title: L("按键", "Key"), subtitle: L("按住说话，松开后运行这个模式", "Hold to speak; let go to run the mode")) { key }
+            keyProblem
+            CardDivider()
+            HStack(spacing: 0) {
+                Button(L("删除模式", "Delete mode")) { self.delete() }
+                    .buttonStyle(SheetLinkButtonStyle())
+                Spacer(minLength: 0)
+            }
+            .frame(minHeight: RowMetrics.sheetMinHeight)
+        }
+    }
+
+    /// Keeps the name and instruction typed, when they make a mode; says why not otherwise.
+    private func save() {
+        problem = CustomModes.validate(name: name, instruction: instruction, existing: settings.customModes, editing: mode.id)
+        guard problem == nil, var changed = settings.customMode(id: mode.id) else { return }
+        changed.name = name
+        changed.instruction = instruction
+        _ = settings.updateCustomMode(changed)
+    }
+}
+
+/// New mode's fold (WO-125): the six starters as chips, and Blank. A click makes the mode, which opens its own fold.
+private struct NewModeFold: View {
+    /// The names the modes have now: a starter taken already is still offered, made under a number.
+    let names: [String]
+    let make: (String, String) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.s) {
+            ChipFlow {
+                ForEach(CustomModes.starters, id: \.name) { starter in
+                    chip(starter.name, symbol: "sparkles") { self.make(starter.name, starter.instruction) }
+                }
+                chip(L("空白", "Blank"), symbol: "plus") {
+                    self.make(L("我的模式", "My mode"), L("把我说的话整理好。", "Tidy up what I said."))
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.vertical, RowMetrics.sheetVerticalPadding)
+    }
+
+    private func chip(_ title: String, symbol: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: Space.xs) {
+                Image(systemName: symbol)
+                    .font(.icon(IconSize.small, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                Text(title).textStyle(.body).lineLimit(1)
+            }
+            .padding(.horizontal, Space.m)
+            .frame(height: StyleChipMetrics.height)
+            .background(Capsule().fill(Sheet.controlFill))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(L("新建「\(title)」", "New “\(title)”"))
     }
 }

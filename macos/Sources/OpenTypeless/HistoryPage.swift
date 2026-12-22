@@ -40,7 +40,9 @@ struct HistoryPage: View {
     @State private var panesWidth: CGFloat = 10_000
     /// While the list and the detail go one at a time (WO-114), whether the detail is the one shown: a row clicked (or
     /// Return) shows it, "‹ History", Esc or ⌘[ the list again. A snapshot shows the detail.
-    @State private var detailAlone = UISnapshots.active
+    /// A snapshot opens on the detail at the minimum size, as a click on an entry does; `narrow-en-history-list.png`
+    /// (WO-125) on the list.
+    @State private var detailAlone = UISnapshots.active && !UISnapshots.historyListAlone
 
     var body: some View {
         // Counted and filtered once per change, not once per redraw (WO-109): the page sits in a `GeometryReader`, so a
@@ -1605,6 +1607,8 @@ private struct HistoryDetail: View {
                 }
             }
         }
+        // The custom mode it ran (WO-125), by the name it had then.
+        if record.isCustom, let mode = record.customModeName { chips.append((mode, "sparkles", nil)) }
         if let profile = record.profileName { chips.append((profile, "app.badge", nil)) }
         if let kind = record.recommendation.flatMap(AppCategory.init(rawValue:)) {
             chips.append((L("推荐设置：\(kind.strength.displayName)", "Recommended: \(kind.strength.displayName)"), "wand.and.stars", nil))
@@ -2087,10 +2091,12 @@ private enum CleanupView: Hashable {
         }
     }
 
-    /// What a search looks in: what went in, the clean-up, the transcript and a file's name, each once.
+    /// What a search looks in: what went in, the clean-up, the transcript, a file's name and a custom mode's (WO-125),
+    /// each once.
     nonisolated static func document(_ record: DictationRecord) -> HistorySearchIndex.Document {
         var texts: [String] = []
-        for text in [record.outputText, record.finalText, record.rawText, record.sourceName ?? ""]
+        let modeName = record.isCustom ? record.customModeName ?? "" : ""
+        for text in [record.outputText, record.finalText, record.rawText, record.sourceName ?? "", modeName]
         where !text.isEmpty && !texts.contains(text) {
             texts.append(text)
         }

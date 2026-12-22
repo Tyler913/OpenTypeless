@@ -9691,5 +9691,185 @@
     "ru": "{0} из своих режимов в файле не импортированы: их может быть не больше {1}.",
     "fr": "{0} des modes perso du fichier n’ont pas été importés : vous pouvez en avoir {1} au plus.",
     "de": "{0} der eigenen Modi aus der Datei wurden nicht importiert: Du kannst höchstens {1} haben."
+  },
+  "A mode of your own rewrites what you say as your instruction asks: hold its key and speak, and the result goes in at the cursor. The instruction is sent with what you say to the clean-up model.": {
+    "ja": "自分のモードは、話した内容を指示どおりに書き換えます。キーを押したまま話すと、結果がカーソル位置に入ります。指示は話した内容と一緒にクリーンアップ用モデルに送られます。",
+    "ko": "나만의 모드는 말한 내용을 지시대로 바꿔 씁니다. 키를 누른 채 말하면 결과가 커서 위치에 들어갑니다. 지시는 말한 내용과 함께 정리 모델로 전송됩니다.",
+    "es": "Un modo propio reescribe lo que dices como pide tu instrucción: mantén su tecla y habla, y el resultado se inserta en el cursor. La instrucción se envía con lo que dices al modelo de limpieza.",
+    "pt": "Um modo seu reescreve o que você diz como sua instrução pede: segure a tecla e fale, e o resultado entra no cursor. A instrução é enviada com o que você diz ao modelo de limpeza.",
+    "ru": "Свой режим переписывает сказанное так, как просит ваша инструкция: удерживайте его клавишу и говорите, и результат вставится у курсора. Инструкция отправляется модели очистки вместе со сказанным.",
+    "fr": "Un mode à vous réécrit ce que vous dites comme le demande votre instruction : maintenez sa touche et parlez, le résultat s’insère au curseur. L’instruction est envoyée avec ce que vous dites au modèle de nettoyage.",
+    "de": "Ein eigener Modus schreibt das Gesagte so um, wie deine Anweisung es verlangt: Halte seine Taste und sprich, das Ergebnis wird am Cursor eingefügt. Die Anweisung wird mit dem Gesagten an das Bereinigungsmodell gesendet."
+  },
+  "Already Ask's key": {
+    "ja": "すでに「質問」のキーです",
+    "ko": "이미 질문 키입니다",
+    "es": "Ya es la tecla de Preguntar",
+    "pt": "Já é a tecla de Perguntar",
+    "ru": "Уже клавиша «Вопроса»",
+    "fr": "Déjà la touche de Demander",
+    "de": "Schon die Taste von Fragen"
+  },
+  "Already the dictation key": {
+    "ja": "すでに音声入力のキーです",
+    "ko": "이미 받아쓰기 키입니다",
+    "es": "Ya es la tecla de dictado",
+    "pt": "Já é a tecla de ditado",
+    "ru": "Уже клавиша диктовки",
+    "fr": "Déjà la touche de dictée",
+    "de": "Schon die Diktiertaste"
+  },
+  "Already “{0}”'s key": {
+    "ja": "すでに「{0}」のキーです",
+    "ko": "이미 “{0}”의 키입니다",
+    "es": "Ya es la tecla de «{0}»",
+    "pt": "Já é a tecla de “{0}”",
+    "ru": "Уже клавиша «{0}»",
+    "fr": "Déjà la touche de « {0} »",
+    "de": "Schon die Taste von „{0}“"
+  },
+  "Blank": {
+    "ja": "空白",
+    "ko": "빈 모드",
+    "es": "En blanco",
+    "pt": "Em branco",
+    "ru": "Пустой",
+    "fr": "Vide",
+    "de": "Leer"
+  },
+  "Delete mode": {
+    "ja": "モードを削除",
+    "ko": "모드 삭제",
+    "es": "Eliminar modo",
+    "pt": "Excluir modo",
+    "ru": "Удалить режим",
+    "fr": "Supprimer le mode",
+    "de": "Modus löschen"
+  },
+  "For example: turn what I said into a reply email": {
+    "ja": "例：話した内容を返信メールにする",
+    "ko": "예: 말한 내용을 답장 이메일로 만들기",
+    "es": "Por ejemplo: convierte lo que dije en un correo de respuesta",
+    "pt": "Por exemplo: transforme o que eu disse em um e-mail de resposta",
+    "ru": "Например: преврати сказанное в ответное письмо",
+    "fr": "Par exemple : transforme ce que j’ai dit en e-mail de réponse",
+    "de": "Zum Beispiel: Mach aus dem Gesagten eine Antwort-E-Mail"
+  },
+  "Hold to speak; let go to run the mode": {
+    "ja": "押したまま話し、離すとモードを実行",
+    "ko": "누른 채 말하고, 떼면 모드 실행",
+    "es": "Mantén para hablar; suelta para ejecutar el modo",
+    "pt": "Segure para falar; solte para executar o modo",
+    "ru": "Удерживайте, чтобы говорить; отпустите, чтобы запустить режим",
+    "fr": "Maintenez pour parler ; relâchez pour lancer le mode",
+    "de": "Halten zum Sprechen; loslassen, um den Modus auszuführen"
+  },
+  "Instruction": {
+    "ja": "指示",
+    "ko": "지시",
+    "es": "Instrucción",
+    "pt": "Instrução",
+    "ru": "Инструкция",
+    "fr": "Instruction",
+    "de": "Anweisung"
+  },
+  "Key": {
+    "ja": "キー",
+    "ko": "키",
+    "es": "Tecla",
+    "pt": "Tecla",
+    "ru": "Клавиша",
+    "fr": "Touche",
+    "de": "Taste"
+  },
+  "My mode": {
+    "ja": "マイモード",
+    "ko": "내 모드",
+    "es": "Mi modo",
+    "pt": "Meu modo",
+    "ru": "Мой режим",
+    "fr": "Mon mode",
+    "de": "Mein Modus"
+  },
+  "Name": {
+    "ja": "名前",
+    "ko": "이름",
+    "es": "Nombre",
+    "pt": "Nome",
+    "ru": "Название",
+    "fr": "Nom",
+    "de": "Name"
+  },
+  "New mode": {
+    "ja": "新しいモード",
+    "ko": "새 모드",
+    "es": "Nuevo modo",
+    "pt": "Novo modo",
+    "ru": "Новый режим",
+    "fr": "Nouveau mode",
+    "de": "Neuer Modus"
+  },
+  "New “{0}”": {
+    "ja": "新しい「{0}」",
+    "ko": "새 “{0}”",
+    "es": "Nuevo «{0}»",
+    "pt": "Novo “{0}”",
+    "ru": "Новый «{0}»",
+    "fr": "Nouveau « {0} »",
+    "de": "Neu: „{0}“"
+  },
+  "Set in Keys & modes": {
+    "ja": "「キーとモード」で設定",
+    "ko": "키와 모드에서 설정",
+    "es": "Configurar en Teclas y modos",
+    "pt": "Definir em Teclas e modos",
+    "ru": "Настраивается в «Клавиши и режимы»",
+    "fr": "À régler dans Touches et modes",
+    "de": "In „Tasten & Modi“ festlegen"
+  },
+  "Start from an example, or a blank one": {
+    "ja": "例から始めるか、空白から始めます",
+    "ko": "예시로 시작하거나 빈 모드로 시작하세요",
+    "es": "Empieza con un ejemplo o con uno en blanco",
+    "pt": "Comece com um exemplo ou com um em branco",
+    "ru": "Начните с примера или с пустого",
+    "fr": "Partez d’un exemple ou d’un mode vide",
+    "de": "Beginne mit einem Beispiel oder leer"
+  },
+  "Starters": {
+    "ja": "例",
+    "ko": "예시",
+    "es": "Ejemplos",
+    "pt": "Exemplos",
+    "ru": "Примеры",
+    "fr": "Exemples",
+    "de": "Beispiele"
+  },
+  "Tidy up what I said.": {
+    "ja": "話した内容を整えて。",
+    "ko": "말한 내용을 다듬어 줘.",
+    "es": "Ordena lo que dije.",
+    "pt": "Organize o que eu disse.",
+    "ru": "Приведи в порядок сказанное.",
+    "fr": "Mets en forme ce que j’ai dit.",
+    "de": "Bring das Gesagte in Ordnung."
+  },
+  "Your modes": {
+    "ja": "自分のモード",
+    "ko": "내 모드",
+    "es": "Tus modos",
+    "pt": "Seus modos",
+    "ru": "Ваши режимы",
+    "fr": "Vos modes",
+    "de": "Deine Modi"
+  },
+  "{0} of {1} modes": {
+    "ja": "{1} 個中 {0} 個のモード",
+    "ko": "모드 {1}개 중 {0}개",
+    "es": "{0} de {1} modos",
+    "pt": "{0} de {1} modos",
+    "ru": "{0} из {1} режимов",
+    "fr": "{0} modes sur {1}",
+    "de": "{0} von {1} Modi"
   }
 }

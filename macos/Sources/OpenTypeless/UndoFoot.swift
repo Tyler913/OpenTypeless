@@ -115,6 +115,8 @@ final class UndoFootModel: ObservableObject {
     static let style = UndoFootModel()
     /// Apps' Undo (its profiles), for as long as the app runs.
     static let apps = UndoFootModel()
+    /// Keys & modes' Undo (its own modes, WO-125), for as long as the app runs.
+    static let keys = UndoFootModel()
 
     @Published private var stack = PendingDeletes<Pending>(lifetime: UndoableRemovals.lifetime)
     private var expiry: DispatchWorkItem?

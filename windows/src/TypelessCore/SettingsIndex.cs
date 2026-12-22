@@ -54,10 +54,12 @@ public static class SettingsIndex
     /// <param name="PageTitle">The page's title.</param>
     /// <param name="SectionTitle">The section's title (null for a page).</param>
     /// <param name="RowTitle">The row's title (null for a page or a section).</param>
-    public sealed record Result(Entry Entry, string PageTitle, string? SectionTitle, string? RowTitle)
+    /// <param name="ShownTitle">The title the result shows in place of the row's, where the row's own would read as
+    /// another result (<see cref="ResultTitles"/>, WO-104); null for most. The landing still matches the row by its own title.</param>
+    public sealed record Result(Entry Entry, string PageTitle, string? SectionTitle, string? RowTitle, string? ShownTitle = null)
     {
-        /// <summary>What the result shows as its title: the row's, the section's or the page's.</summary>
-        public string Title => RowTitle ?? SectionTitle ?? PageTitle;
+        /// <summary>What the result shows as its title: its own (<see cref="ShownTitle"/>), the row's, the section's or the page's.</summary>
+        public string Title => ShownTitle ?? RowTitle ?? SectionTitle ?? PageTitle;
 
         /// <summary>Where it is, under the title: "Page › Section" for a row, the page for a section, nothing for a page.</summary>
         public string Path => Entry.Kind switch
@@ -220,8 +222,21 @@ public static class SettingsIndex
     public static Title? PageTitleOf(string page) =>
         Entries.FirstOrDefault(e => e.Kind == Kind.Page && e.Page == page)?.PageTitle;
 
+    /// <summary>
+    /// What a result shows as its title where its row's title alone would read the same as another result's (WO-104): the
+    /// permission rows, which "mic" found as a second plain "Microphone" beside the Microphone section. By the entry's
+    /// <see cref="Entry.Key"/>; the page keeps the row's own title. The macOS index has the same.
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, Title> ResultTitles = new Dictionary<string, Title>
+    {
+        ["recording/Permissions/Microphone"] = new Title("麦克风权限", "Microphone permission"),
+        ["recording/Permissions/Accessibility"] = new Title("辅助功能权限", "Accessibility permission"),
+        ["recording/Permissions/Keyboard & paste"] = new Title("键盘与粘贴权限", "Keyboard & paste permission"),
+    };
+
     internal static Result ResultFor(Entry entry, AppLanguage language) =>
-        new(entry, PageTitleOf(entry.Page)?.Text(language) ?? entry.Page, entry.SectionTitle?.Text(language), entry.RowTitle?.Text(language));
+        new(entry, PageTitleOf(entry.Page)?.Text(language) ?? entry.Page, entry.SectionTitle?.Text(language), entry.RowTitle?.Text(language),
+            ResultTitles.TryGetValue(entry.Key, out var shown) ? shown.Text(language) : null);
 
     /// <summary>0 a row's title starts with the query, 1 a word of it does, 2 a section's title matches, 3 an extra word does, 4 a page's title does; null no match.</summary>
     private static int? Rank(Entry entry, string needle, bool anywhere, AppLanguage language)

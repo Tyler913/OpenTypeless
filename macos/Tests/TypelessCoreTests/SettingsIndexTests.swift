@@ -24,6 +24,9 @@ import Testing
             for platform in platforms {
                 let results = SettingsIndex.search(item["query"] as! String, language: language, platform: platform)
                 #expect(results.first?.entry.key == item["first"] as? String, "\(name) on \(platform)")
+                if let title = item["title"] as? String {
+                    #expect(results.first?.title == title, "\(name) on \(platform)")
+                }
                 if let count = item["count"] as? Int {
                     #expect(results.count == count, "\(name) on \(platform): \(results.map(\.entry.key))")
                 }
@@ -36,10 +39,12 @@ import Testing
 
     @Test func resultsAreInTheUILanguageWithTheirPlace() {
         let english = SettingsIndex.search("mic", language: .en).first
-        #expect(english?.title == "Microphone")
+        // The permission row shows as what it is (WO-104), beside the Microphone section; it lands by its own title.
+        #expect(english?.title == "Microphone permission")
+        #expect(english?.rowTitle == "Microphone")
         #expect(english?.path == "Recording & text › Permissions")
         let chinese = SettingsIndex.search("mic", language: .zh).first
-        #expect(chinese?.title == "麦克风")
+        #expect(chinese?.title == "麦克风权限")
         #expect(chinese?.path == "录音与文字 › 权限")
         let section = SettingsIndex.search("snippets", language: .en).first
         #expect(section?.title == "Snippets")

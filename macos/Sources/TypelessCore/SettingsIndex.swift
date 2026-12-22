@@ -68,9 +68,12 @@ public enum SettingsIndex {
         public let sectionTitle: String?
         /// The row's title (nil for a page or a section).
         public let rowTitle: String?
+        /// The title the result shows in place of the row's, where the row's own would read as another result
+        /// (`resultTitles`, WO-104); nil for most. The landing still matches the row by its own title.
+        public let shownTitle: String?
 
-        /// What the result shows as its title: the row's, the section's or the page's.
-        public var title: String { rowTitle ?? sectionTitle ?? pageTitle }
+        /// What the result shows as its title: its own (`shownTitle`), the row's, the section's or the page's.
+        public var title: String { shownTitle ?? rowTitle ?? sectionTitle ?? pageTitle }
 
         /// Where it is, under the title: "Page › Section" for a row, the page for a section, nothing for a page.
         public var path: String {
@@ -237,9 +240,19 @@ public enum SettingsIndex {
         entries.first { $0.kind == .page && $0.page == page }?.pageTitle
     }
 
+    /// What a result shows as its title where its row's title alone would read the same as another result's (WO-104):
+    /// the permission rows, which "mic" found as a second plain "Microphone" beside the Microphone section. By the
+    /// entry's `key`; the page keeps the row's own title. The Windows index has the same.
+    public static let resultTitles: [String: Title] = [
+        "recording/Permissions/Microphone": Title("麦克风权限", "Microphone permission"),
+        "recording/Permissions/Accessibility": Title("辅助功能权限", "Accessibility permission"),
+        "recording/Permissions/Keyboard & paste": Title("键盘与粘贴权限", "Keyboard & paste permission"),
+    ]
+
     static func result(_ entry: Entry, language: AppLanguage) -> Result {
         Result(entry: entry, pageTitle: pageTitle(entry.page)?.text(in: language) ?? entry.page,
-               sectionTitle: entry.section?.text(in: language), rowTitle: entry.row?.text(in: language))
+               sectionTitle: entry.section?.text(in: language), rowTitle: entry.row?.text(in: language),
+               shownTitle: resultTitles[entry.key]?.text(in: language))
     }
 
     /// 0 a row's title starts with the query, 1 a word of it does, 2 a section's title matches, 3 an extra word does,

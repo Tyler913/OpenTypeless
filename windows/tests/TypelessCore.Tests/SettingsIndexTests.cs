@@ -38,7 +38,8 @@ public class SettingsIndexTests
                 // Every case that fails is listed, not only the first.
                 if (results.FirstOrDefault()?.Entry.Key != (string?)node["first"]
                     || node["count"] is { } count && results.Count != (int)count
-                    || node["minCount"] is { } least && results.Count < (int)least)
+                    || node["minCount"] is { } least && results.Count < (int)least
+                    || node["title"] is { } title && results.FirstOrDefault()?.Title != (string?)title)
                 {
                     failures.Add($"{name} on {on} ({results.Count}): {keys}");
                 }
@@ -51,10 +52,12 @@ public class SettingsIndexTests
     public void ResultsAreInTheUILanguageWithTheirPlace()
     {
         var english = SettingsIndex.Search("mic", AppLanguage.En)[0];
-        Assert.Equal("Microphone", english.Title);
+        // The permission row shows as what it is (WO-104), beside the Microphone section; it lands by its own title.
+        Assert.Equal("Microphone permission", english.Title);
+        Assert.Equal("Microphone", english.RowTitle);
         Assert.Equal("Recording & text › Permissions", english.Path);
         var chinese = SettingsIndex.Search("mic", AppLanguage.Zh)[0];
-        Assert.Equal("麦克风", chinese.Title);
+        Assert.Equal("麦克风权限", chinese.Title);
         Assert.Equal("录音与文字 › 权限", chinese.Path);
         var section = SettingsIndex.Search("snippets", AppLanguage.En)[0];
         Assert.Equal("Snippets", section.Title);

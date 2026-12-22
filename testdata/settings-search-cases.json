@@ -1,11 +1,12 @@
 {
-  "_comment": "Settings search (SettingsIndex.search / SettingsIndex.Search), shared by the macOS and Windows core tests. Each case: the query, the UI language, the platform where it matters (otherwise both), the expected first result as page/Section/Row in English (null: nothing found), and the number of results (count) or the least (minCount).",
+  "_comment": "Settings search (SettingsIndex.search / SettingsIndex.Search), shared by the macOS and Windows core tests. Each case: the query, the UI language, the platform where it matters (otherwise both), the expected first result as page/Section/Row in English (null: nothing found), the title it shows where the case names one (title), and the number of results (count) or the least (minCount).",
   "cases": [
     {
       "name": "A prefix of a row's title",
       "query": "mic",
       "language": "en",
       "first": "recording/Permissions/Microphone",
+      "title": "Microphone permission",
       "count": 5
     },
     {
@@ -27,6 +28,7 @@
       "query": "Mik",
       "language": "de",
       "first": "recording/Permissions/Microphone",
+      "title": "Mikrofonberechtigung",
       "count": 4
     },
     {
@@ -168,6 +170,7 @@
       "language": "en",
       "platform": "macOS",
       "first": "recording/Permissions/Accessibility",
+      "title": "Accessibility permission",
       "count": 1
     },
     {
@@ -176,6 +179,7 @@
       "language": "en",
       "platform": "windows",
       "first": "recording/Permissions/Keyboard & paste",
+      "title": "Keyboard & paste permission",
       "count": 1
     },
     {

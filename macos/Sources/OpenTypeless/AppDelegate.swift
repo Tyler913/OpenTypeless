@@ -32,6 +32,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         OutputMute.restoreLeftover()
         setUpMainMenu()
         setUpStatusItem()
+        _ = PanelFrontApp.shared // WO-160: the panel's "In Mail: …" follows the app in front from launch, not first open.
 
         hotkey.hotkey = settings.hotkey
         hotkey.shortcuts = settings.shortcutMap

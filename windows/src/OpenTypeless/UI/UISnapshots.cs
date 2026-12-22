@@ -168,6 +168,13 @@ public static class UISnapshots
                     await CaptureHistoryConversation(window, directory, language, sizes);
                     // WO-125: a custom mode's chip, wide, then History's list at the minimum.
                     await CaptureHistoryCustom(window, directory, language, sizes);
+                    // WO-146: a record redone twice, wide; then Apps with a mode chosen, at the size the window opens at.
+                    window.AppWindow.Move(new Windows.Graphics.PointInt32(area.X, area.Y));
+                    window.AppWindow.Resize(new Windows.Graphics.SizeInt32((int)Math.Round(longWidth * scale), (int)Math.Round(longHeight * scale)));
+                    await CaptureHistoryRedone(window, directory, language, sizes);
+                    var (_, openingWidth, openingHeight) = SettingsSizes.First(size => size.Prefix == "default");
+                    window.AppWindow.Resize(new Windows.Graphics.SizeInt32((int)Math.Round(openingWidth * scale), (int)Math.Round(openingHeight * scale)));
+                    await CaptureAppsMode(window, directory, language, sizes);
                 }
                 // WO-84: Ask and sync switched on, wide.
                 {
@@ -878,6 +885,79 @@ public static class UISnapshots
             HistoryListAlone = false;
             HistorySelection = null;
             removeRecord();
+        }
+    }
+
+    /// <summary>
+    /// WO-146 (with <c>--history-long</c>, en-light-used): <c>history-redone-&lt;lang&gt;.png</c>, History wide on a made-up
+    /// dictation redone twice, a clean-up again and then Email reply over it, with "Earlier versions · 2" open (WO-142):
+    /// each with its label, its time, Copy and Use this version. Nothing is run or saved. As macOS.
+    /// </summary>
+    private static async Task CaptureHistoryRedone(SettingsWindow window, string directory, AppLanguage language, List<string> log)
+    {
+        var now = DateTimeOffset.Now;
+        const string light = "Tell Sam the launch moved to Thursday, and ask whether the slides can be ready by Wednesday.";
+        const string standard = "Tell Sam the launch moved to Thursday and ask if the slides can be ready by Wednesday.";
+        var record = new DictationRecord
+        {
+            Id = "snapshot-redone",
+            Date = now.AddSeconds(-300),
+            Status = DictationStatus.Done,
+            Duration = 5.4,
+            Mode = CustomModes.RecordMode,
+            CustomModeName = SampleModes[0].Name,
+            CustomModeId = SampleModes[0].Id,
+            RawText = "tell Sam the launch moved to Thursday and ask if the slides can be ready by Wednesday",
+            PolishedText = "Hi Sam,\n\nThe launch has moved to Thursday. Could the slides be ready by Wednesday?\n\nBest,\nDana",
+            VersionLabel = SampleModes[0].Name,
+            EarlierVersions =
+            [
+                new EarlierVersion { Text = light, Label = RedoVersions.Label(null, null, false, PolishStrength.Light), At = now.AddSeconds(-60), PolishedText = light },
+                new EarlierVersion { Text = standard, Label = RedoVersions.Label(null, null, false, PolishStrength.Standard), At = now.AddSeconds(-120), PolishedText = standard },
+            ],
+        };
+        var removeRecord = HistoryStore.Shared.ShowSnapshotSample(record);
+        HistorySelection = record.Id;
+        try
+        {
+            window.Navigate(SettingsPage.Home);
+            await Task.Delay(300);
+            window.Navigate(SettingsPage.History);
+            await Task.Delay(1200);
+            var name = $"history-redone-{language.RawValue()}.png";
+            log.Add($"{name}: window {window.AppWindow.Size.Width} × {window.AppWindow.Size.Height} px");
+            await Capture((FrameworkElement)window.Content, Path.Combine(directory, name));
+        }
+        finally
+        {
+            HistorySelection = null;
+            removeRecord();
+        }
+    }
+
+    /// <summary>
+    /// WO-146 (with <c>--history-long</c>, en-light-used): <c>apps-mode-&lt;lang&gt;.png</c>, the Apps page at the size the
+    /// window opens at with Outlook first and open, its Mode on Email reply (WO-135), so the fold under a mode shows. The
+    /// sample profiles in another order for this picture alone.
+    /// </summary>
+    private static async Task CaptureAppsMode(SettingsWindow window, string directory, AppLanguage language, List<string> log)
+    {
+        var samples = SampleAppProfiles;
+        AppSettings.Shared.ShowSampleAppProfiles(samples.Where(p => p.Id == "sample-outlook").Concat(samples.Where(p => p.Id != "sample-outlook")));
+        try
+        {
+            window.Navigate(SettingsPage.Home);
+            await Task.Delay(300);
+            window.Navigate(SettingsPage.Apps);
+            await Task.Delay(1200);
+            var name = $"apps-mode-{language.RawValue()}.png";
+            log.Add($"{name}: window {window.AppWindow.Size.Width} × {window.AppWindow.Size.Height} px, "
+                    + $"client {window.AppWindow.ClientSize.Width} × {window.AppWindow.ClientSize.Height} px");
+            await Capture((FrameworkElement)window.Content, Path.Combine(directory, name));
+        }
+        finally
+        {
+            AppSettings.Shared.ShowSampleAppProfiles(SampleAppProfiles);
         }
     }
 

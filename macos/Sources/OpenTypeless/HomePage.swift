@@ -919,7 +919,7 @@ private struct ModesRow: View {
         mode == .translate ? "character.bubble" : mode.symbol
     }
 
-    /// "Hold Fn" for Dictate, Ask's keys (or "Set a key"), "Fn + ⇧ → English" for Translate (the language once
+    /// "Hold Fn" for Dictate, Ask's keys (or "Set a key"), "Fn + ⇧ → English" for Translate (the language, localised, once
     /// translation is on), "Fn + ⌃" for Edit selection, the fixed line for the others.
     private func caption(_ mode: HomeMode) -> String {
         if let fixed = mode.fixedCaption { return fixed }
@@ -931,7 +931,8 @@ private struct ModesRow: View {
             return settings.shortcut(for: .ask)?.displayName ?? HomeMode.setAKey
         case .translate:
             let chord = key + " + " + settings.translationChord.keyCap
-            return settings.translationTarget.map { chord + " → " + $0.displayName } ?? chord
+            // The target named in the app's language and kept whole, as the panel and Keys & modes name it (WO-111).
+            return settings.translationTarget.map { TranslationTarget.chordCaption(keys: chord, into: $0.localizedName()) } ?? chord
         default:
             return key + " + " + settings.commandChord.keyCap
         }

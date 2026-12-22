@@ -1195,7 +1195,9 @@ public sealed class HomePage : PageBase
         if (mode == HomeMode.Translate)
         {
             var chord = key + " + " + _settings.TranslationChord.KeyCap();
-            return _settings.TranslationTarget is { } target ? chord + " → " + target.DisplayName : chord;
+            // The target named in the app's language and kept whole, as the panel and Keys & modes name it (WO-111).
+            return _settings.TranslationTarget is { } target
+                ? TypelessCore.TranslationTarget.ChordCaption(chord, target.LocalizedName()) : chord;
         }
         return key + " + " + _settings.CommandChord.KeyCap();
     }

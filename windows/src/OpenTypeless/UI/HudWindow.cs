@@ -243,6 +243,13 @@ public sealed class HudWindow : Window
     /// </summary>
     private const double PreviewDips = 26;
     /// <summary>
+    /// "Finishing…" (WO-122): a notice of its own above the capsule (below it when the capsule hangs from its top), this
+    /// tall and this far from it, as macOS shows it, so the capsule keeps its height and its buttons don't move. The
+    /// window takes both, cut to the two shapes (<see cref="Shape"/>); the capsule and the notice together are at most
+    /// <see cref="MaxHeightDips"/>.
+    /// </summary>
+    private const double FinishingDips = 28, FinishingGapDips = 8;
+    /// <summary>
     /// From the taskbar (as it always was) or the top of the work area to the capsule; from the line being typed into;
     /// and kept clear inside the work area near the text cursor.
     /// </summary>
@@ -430,10 +437,25 @@ public sealed class HudWindow : Window
         _noSoundShown = ShowsNoSound;
         _finishingShown = ShowsFinishing;
         FrameworkElement? line = null;
+        _finishingNotice = null;
         if (_finishingShown)
         {
-            // The last second of a hands-free pause (WO-115): in the preview's place for that second, in the notices' style.
-            line = FinishingRow();
+            // The last second of a hands-free pause (WO-115): a notice of its own (WO-122), on the side the preview takes
+            // (above the capsule, below it when the capsule hangs from its top), the capsule keeping its height and place.
+            var notice = _finishingNotice = new Border
+            {
+                Height = FinishingDips, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+                Padding = new Thickness(8, 0, 8, 0), Child = FinishingRow(),
+            };
+            var both = new Grid();
+            both.RowDefinitions.Add(new RowDefinition { Height = new GridLength(GrowsDown ? HeightDips : FinishingDips) });
+            both.RowDefinitions.Add(new RowDefinition { Height = new GridLength(FinishingGapDips) });
+            both.RowDefinitions.Add(new RowDefinition { Height = new GridLength(GrowsDown ? FinishingDips : HeightDips) });
+            Grid.SetRow(row, GrowsDown ? 0 : 2);
+            Grid.SetRow(notice, GrowsDown ? 2 : 0);
+            both.Children.Add(notice);
+            both.Children.Add(row);
+            _root.Children.Add(both);
         }
         else if (ShowsPreview)
         {
@@ -453,7 +475,7 @@ public sealed class HudWindow : Window
             stack.Children.Add(GrowsDown ? line : row);
             _root.Children.Add(stack);
         }
-        else
+        else if (!_finishingShown)
         {
             _root.Children.Add(row);
         }
@@ -491,7 +513,7 @@ public sealed class HudWindow : Window
         }
         else
         {
-            _bars.SetColor(Ui.Primary is SolidColorBrush primary ? primary.Color : _root.ActualTheme == ElementTheme.Light ? Colors.Black : Colors.White);
+            _bars.SetColor(LevelColor());
             _bars.SetScale(WindowHelpers.Scale(Hwnd));
             // A new recording starts from its own levels, not from the end of the previous one.
             _bars.SetLevels(HudModel.Waveform(_model.Levels), animated: false);
@@ -523,8 +545,9 @@ public sealed class HudWindow : Window
         }
         else if (_model.Finishing is { } finishing)
         {
-            // ↑, with a ring closing round it in the last second of a hands-free pause (WO-115).
-            _finishRing = new ProgressArc(ButtonDips, Palette.Of(Tint.Accent));
+            // ↑, with a ring closing round it in the last second of a hands-free pause (WO-115), in the level bars' colour
+            // (WO-122: the accent is ink, a thin dark line on the grey button), 2 wide, in both themes.
+            _finishRing = new ProgressArc(ButtonDips, LevelColor());
             _finishRing.SetProgress(finishing);
             var arrow = Ui.Icon(Glyphs.ArrowUp, 12, Ui.Primary);
             arrow.HorizontalAlignment = HorizontalAlignment.Center;
@@ -540,6 +563,10 @@ public sealed class HudWindow : Window
         row.Children.Add(send);
         return row;
     }
+
+    /// <summary>The level bars' colour while recording: the text's primary colour in the capsule's theme.</summary>
+    private Color LevelColor() =>
+        Ui.Primary is SolidColorBrush primary ? primary.Color : _root.ActualTheme == ElementTheme.Light ? Colors.Black : Colors.White;
 
     /// <summary>A round button: dims while pressed, and acts on a click without activating the capsule.</summary>
     private static Grid CircleButton(string label, Brush fill, FrameworkElement icon, Action action)
@@ -616,6 +643,8 @@ public sealed class HudWindow : Window
     /// <summary>The last second of a hands-free pause, while recording: the ring round ↑ and "Finishing…" (WO-115).</summary>
     private bool ShowsFinishing => _model.Phase is HudPhase.Recording && _model.Finishing != null;
     private bool _finishingShown;
+    /// <summary>"Finishing…"'s notice while it shows (WO-122), measured for the window's shape.</summary>
+    private Border? _finishingNotice;
 
     private void OnFinishingChanged()
     {
@@ -851,7 +880,8 @@ public sealed class HudWindow : Window
     private void Resize()
     {
         _previewShown = ShowsPreview;
-        var heightDips = _previewShown || _noSoundShown || _finishingShown ? HeightDips + PreviewDips : HeightDips;
+        var heightDips = _finishingShown ? HeightDips + FinishingGapDips + FinishingDips
+            : _previewShown || _noSoundShown ? HeightDips + PreviewDips : HeightDips;
         // Unbounded height, so a notice that wraps reports all of its lines.
         _root.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
         var contentWidth = _root.DesiredSize.Width;
@@ -879,7 +909,9 @@ public sealed class HudWindow : Window
         _moved = false;
         _placed = rect;
         WindowHelpers.PlaceClient(this, rect);
-        Shape(width, height, scale);
+        // "Finishing…"'s notice, as wide as it measured (about 130 before XAML can measure), never wider than the window.
+        var noticeDips = _finishingNotice is { } notice ? (notice.DesiredSize.Width > 1 ? Math.Ceiling(notice.DesiredSize.Width) : 130) : 0;
+        Shape(width, height, scale, (int)Math.Round(Math.Min(noticeDips, widthDips) * scale));
         _glow.Follow(_placed, scale);
     }
 
@@ -890,27 +922,52 @@ public sealed class HudWindow : Window
     internal bool HangsDown => GrowsDown;
     /// <summary>Anchored anew: placed even at the same spot, as a capsule shown again always was.</summary>
     private bool _moved;
-    private (int Width, int Height, int Diameter) _shape;
+    private (int Width, int Height, int Diameter, int Notice, bool GrowsDown) _shape;
 
     /// <summary>
     /// Cuts the window to the capsule: its client area (<paramref name="width"/> × <paramref name="height"/> physical
-    /// pixels) with corners of <see cref="CornerDips"/>.
+    /// pixels) with corners of <see cref="CornerDips"/>. With "Finishing…" (<paramref name="notice"/> pixels wide, 0
+    /// without), the capsule at its usual height on its anchored side and the notice's own capsule, centred, on the
+    /// other, with the gap between them cut away (WO-122).
     /// </summary>
-    private void Shape(int width, int height, double scale)
+    private void Shape(int width, int height, double scale, int notice)
     {
-        var diameter = Math.Min(height, (int)Math.Round(2 * CornerDips * scale));
-        if (_shape == (width, height, diameter)) return;
-        _shape = (width, height, diameter);
+        var capsuleHeight = notice > 0 ? Math.Min(height, (int)Math.Round(HeightDips * scale)) : height;
+        var diameter = Math.Min(capsuleHeight, (int)Math.Round(2 * CornerDips * scale));
+        var growsDown = GrowsDown;
+        if (_shape == (width, height, diameter, notice, growsDown)) return;
+        _shape = (width, height, diameter, notice, growsDown);
         // A window region is in window coordinates, which start at the frame, not the client area.
         Win32.GetWindowRect(Hwnd, out var window);
         var client = new Win32.POINT();
         Win32.ClientToScreen(Hwnd, ref client);
         var x = client.X - window.Left;
         var y = client.Y - window.Top;
-        var region = Win32.CreateRoundRectRgn(x, y, x + width + 1, y + height + 1, diameter, diameter);
+        var capsuleTop = notice > 0 && !growsDown ? height - capsuleHeight : 0;
+        var region = Win32.CreateRoundRectRgn(x, y + capsuleTop, x + width + 1, y + capsuleTop + capsuleHeight + 1, diameter, diameter);
+        if (notice > 0 && region != 0)
+        {
+            var noticeHeight = Math.Min(height - capsuleHeight, (int)Math.Round(FinishingDips * scale));
+            var noticeTop = growsDown ? height - noticeHeight : 0;
+            var noticeLeft = (width - notice) / 2;
+            var noticeRegion = Win32.CreateRoundRectRgn(x + noticeLeft, y + noticeTop, x + noticeLeft + notice + 1, y + noticeTop + noticeHeight + 1,
+                                                        noticeHeight, noticeHeight);
+            if (noticeRegion != 0)
+            {
+                CombineRgn(region, region, noticeRegion, RgnOr);
+                Win32.DeleteObject(noticeRegion);
+            }
+        }
         // Once set, the region belongs to the window (which frees the one it had); only a refused one is ours to free.
         if (region != 0 && Win32.SetWindowRgn(Hwnd, region, true) == 0) Win32.DeleteObject(region);
     }
+
+    /// <summary>Joins two regions into the first (the capsule and "Finishing…"'s notice, WO-122).</summary>
+    [System.Runtime.InteropServices.DllImport("gdi32.dll")]
+    private static extern int CombineRgn(nint destination, nint first, nint second, int mode);
+
+    /// <summary>CombineRgn's union.</summary>
+    private const int RgnOr = 2;
 
     private double EstimatedWidth() => _model.Phase switch
     {

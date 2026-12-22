@@ -186,7 +186,8 @@ public sealed class ScratchpadWindow : Window
             },
             ColumnDefinitions =
             {
-                // The list 240 wide (round 9 §4.12), the editor on a card beside it.
+                // The list 256 wide (round 9 §4.12's 240, WO-122: Segoe's semibold title is wider than macOS', so at 240
+                // "Call Sam back about the contract." wrapped in its 216 column), the editor on a card beside it.
                 new ColumnDefinition { Width = new GridLength(ListWidth) },
                 new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
             },
@@ -688,8 +689,11 @@ public sealed class ScratchpadWindow : Window
     /// <summary>The widest the editor's text gets, and the least room beside it (round 9 §4.12: 32), in DIPs.</summary>
     private const double TextColumn = 720, MinInset = Space.XXL;
 
-    /// <summary>The list's width, and a note's row height (round 9 §4.12).</summary>
-    private const double ListWidth = 240, RowHeight = 56;
+    /// <summary>
+    /// The list's width, and a note's row height (round 9 §4.12). A note's title wraps at the row's width less its
+    /// Space.M a side (WO-122): 232, so a title of about 34 characters takes one line, as macOS' in its 240 sidebar.
+    /// </summary>
+    private const double ListWidth = 256, RowHeight = 56;
 
     /// <summary>The editor's left and right padding for a pane <paramref name="width"/> wide: the text at most 720, centred.</summary>
     internal static double EditorInset(double width) => Math.Max(MinInset, Math.Floor((width - TextColumn) / 2));

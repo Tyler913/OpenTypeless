@@ -255,6 +255,11 @@ public sealed class AskCardWindow : Window
     private const double CloseGlyph = 12;
     /// <summary>Between the capsule's window and the card.</summary>
     private const double GapDips = 8;
+    /// <summary>
+    /// A long answer's fade (WO-122): this tall at the top while it's scrolled away from its start, and at the bottom while
+    /// there's more below, so a line half out of view fades rather than being cut flat. None on an answer that fits.
+    /// </summary>
+    private const double FadeDips = 12;
     /// <summary>From the taskbar, without a capsule to go over: the capsule's own inset plus its height.</summary>
     private const double BottomDips = 28 + 44 + 8;
 
@@ -291,6 +296,9 @@ public sealed class AskCardWindow : Window
     private bool _hasAnswer;
     /// <summary>Where the answer's scroll view last was, to tell the user scrolling up from the answer growing.</summary>
     private double _lastOffset, _lastScrollable;
+    /// <summary>The answer's own colour (its theme's text, or dimmed while a follow-up is heard), which its fade runs out
+    /// of; null until it's read again (the theme or the dimming changed).</summary>
+    private Windows.UI.Color? _answerInk;
     private AppLanguage _language;
 
     public nint Hwnd { get; }
@@ -323,13 +331,23 @@ public sealed class AskCardWindow : Window
         _followUp.Visibility = Visibility.Collapsed;
         _answer.IsTextSelectionEnabled = false;
         _scroll.Content = _answer;
-        _scroll.ViewChanged += (_, e) => { if (!e.IsIntermediate) FollowScrolled(); };
+        _scroll.ViewChanged += (_, e) =>
+        {
+            Fade();
+            if (!e.IsIntermediate) FollowScrolled();
+        };
+        _scroll.SizeChanged += (_, _) => Fade();
+        _answer.SizeChanged += (_, _) => Fade();
         AutomationProperties.SetName(_card, L("答案", "Answer"));
         _canvas.Children.Add(_card);
         Content = _canvas;
         Build();
         _card.SizeChanged += (_, _) => Place();
-        _canvas.ActualThemeChanged += (_, _) => _backdrop.SetTheme(_canvas.ActualTheme);
+        _canvas.ActualThemeChanged += (_, _) =>
+        {
+            _backdrop.SetTheme(_canvas.ActualTheme);
+            Recolor();
+        };
     }
 
     /// <summary>The card's rows, in the app's language: built again when it changed since.</summary>
@@ -475,7 +493,7 @@ public sealed class AskCardWindow : Window
         _listening = true;
         SetFollowUp(firstQuestion, number);
         _about.Visibility = Visibility.Collapsed;
-        _answer.Foreground = Ui.Secondary;
+        Recolor();
         foreach (var button in _buttons.Children.OfType<Button>()) button.IsEnabled = false;
         Hear(heard);
     }
@@ -496,7 +514,7 @@ public sealed class AskCardWindow : Window
         _listening = false;
         _question.Text = _questionText;
         _question.ClearValue(TextBlock.ForegroundProperty);
-        _answer.ClearValue(TextBlock.ForegroundProperty);
+        Recolor();
         foreach (var button in _buttons.Children.OfType<Button>()) button.IsEnabled = true;
     }
 
@@ -527,6 +545,67 @@ public sealed class AskCardWindow : Window
             if (lines[index].IsCommand) run.FontFamily = new Microsoft.UI.Xaml.Media.FontFamily(MonospaceFamily);
             block.Inlines.Add(run);
         }
+    }
+
+    /// <summary>The answer's colour changed (the theme, or a follow-up's dimming): read again, and the fade drawn in it.</summary>
+    private void Recolor()
+    {
+        _answerInk = null;
+        Fade();
+    }
+
+    /// <summary>
+    /// Fades the answer's top edge while it's scrolled away from its start, and its bottom edge while there's more below
+    /// (WO-122), each over <see cref="FadeDips"/>: its text's colour as a gradient in the text's own coordinates, moved
+    /// with the scroll offset, running out to clear at the scroll view's edges. An answer that fits, or one at its start
+    /// with nothing below, keeps its plain colour. (XAML has no opacity mask; the text's own brush is the fade.)
+    /// </summary>
+    private void Fade()
+    {
+        if (_answerInk is null)
+        {
+            // The colour the answer has without a fade: its theme's text colour, or the secondary one while dimmed. Read
+            // once it's in the card's window, where its theme is known.
+            Plain();
+            if (_answer.XamlRoot is null || _answer.Foreground is not Microsoft.UI.Xaml.Media.SolidColorBrush plain) return;
+            var ink = plain.Color;
+            ink.A = (byte)Math.Round(ink.A * Math.Clamp(plain.Opacity, 0, 1));
+            _answerInk = ink;
+        }
+        var color = _answerInk.Value;
+        var height = _answer.ActualHeight;
+        var offset = _scroll.VerticalOffset;
+        var visible = _scroll.ViewportHeight;
+        var top = offset > 0.5;
+        var bottom = offset + visible < height - 0.5;
+        if (height <= 0 || visible <= 0 || (!top && !bottom))
+        {
+            Plain();
+            return;
+        }
+        var clear = color;
+        clear.A = 0;
+        var gradient = new Microsoft.UI.Xaml.Media.LinearGradientBrush
+        {
+            MappingMode = Microsoft.UI.Xaml.Media.BrushMappingMode.Absolute,
+            StartPoint = new Windows.Foundation.Point(0, 0),
+            EndPoint = new Windows.Foundation.Point(0, height),
+        };
+        var start = offset / height;
+        var end = Math.Min(1, (offset + visible) / height);
+        var fade = Math.Min(FadeDips, visible / 2) / height;
+        gradient.GradientStops.Add(new Microsoft.UI.Xaml.Media.GradientStop { Color = top ? clear : color, Offset = start });
+        gradient.GradientStops.Add(new Microsoft.UI.Xaml.Media.GradientStop { Color = color, Offset = top ? start + fade : start });
+        gradient.GradientStops.Add(new Microsoft.UI.Xaml.Media.GradientStop { Color = color, Offset = bottom ? end - fade : end });
+        gradient.GradientStops.Add(new Microsoft.UI.Xaml.Media.GradientStop { Color = bottom ? clear : color, Offset = end });
+        _answer.Foreground = gradient;
+    }
+
+    /// <summary>The answer in its plain colour, without a fade.</summary>
+    private void Plain()
+    {
+        if (_listening) _answer.Foreground = Ui.Secondary;
+        else _answer.ClearValue(TextBlock.ForegroundProperty);
     }
 
     /// <summary>Scrolls a long answer to its end: while it streams (WO-90), and for the UI snapshot of one

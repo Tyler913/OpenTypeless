@@ -290,6 +290,7 @@ public sealed class PopoverWindow : Window
     private string? FrontLine()
     {
         var front = UISnapshots.Active ? SnapshotFrontApp : _appBefore;
+        if (front is null) return null;
         if (AppProfile.FrontMode(_settings.AppProfiles, _settings.CustomModes, front) is not { } line) return null;
         var app = line.AppName;
         var mode = line.Mode.Name;

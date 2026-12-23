@@ -257,7 +257,7 @@ public class PerformanceTests
     /// <summary>
     /// History's detail with a file's three kept versions of 60,000 characters each (WO-164), drawn on the UI thread on
     /// every update: each version's key, whether it folds and scrolls, and its folded preview, from one walk that stops
-    /// early.
+    /// early. The budget is one frame at 60 Hz (WO-176; the Mac's suite has the same case).
     /// </summary>
     [PerformanceFact]
     public void DrawingThreeLongVersions()
@@ -272,7 +272,7 @@ public class PerformanceTests
             })
             .ToList();
         var previews = 0;
-        Performance.Measure("History: three 60,000-character versions drawn", budget: 5, () =>
+        Performance.Measure("History: three 60,000-character versions drawn", budget: 16, () =>
         {
             previews = 0;
             foreach (var version in versions) previews += RedoVersions.Display(version).Preview.Length;

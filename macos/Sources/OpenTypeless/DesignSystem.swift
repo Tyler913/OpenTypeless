@@ -1891,6 +1891,8 @@ struct SheetPopUp<Value: Hashable, Options: View>: View {
         .buttonStyle(SheetButtonStyle(popUp: true))
         .menuIndicator(.hidden)
         .fixedSize()
+        // The value alone, without the chevron after it (`SheetButtonStyle`'s padding and gap), for the ink check (WO-176).
+        .textRect(shown, insets: EdgeInsets(top: 0, leading: 10, bottom: 0, trailing: 2 * Space.s + IconSize.small))
         .help(value)
         .accessibilityLabel(title)
         .accessibilityValue(value)

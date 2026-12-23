@@ -1524,7 +1524,7 @@ enum UISnapshots {
             throw failure("PNG encoding failed for \(url.lastPathComponent)")
         }
         try data.write(to: url)
-        FitProbe.audit(picture: url.lastPathComponent, width: view.bounds.width)
+        FitProbe.audit(picture: url.lastPathComponent, width: view.bounds.width, height: view.bounds.height)
         recordSidebar(in: view, picture: url.lastPathComponent, dir: url.deletingLastPathComponent())
     }
 

@@ -3,7 +3,8 @@
 
 One exception, the owner's choice (Dec 22, 2026): the macOS arm64 build may be missing when GitHub never gave it a
 runner ("The job was not acquired by Runner…", the job cancelled after 15 minutes with no step run) and it's the only
-thing missing. The Intel job builds and tests the same code. An arm64 job that ran and failed, or was cancelled by hand
+thing missing. The Intel job builds and tests the same code, and checks the performance budgets with 2.5 times the limits
+(WO-176); the run's summary says that only it ran. An arm64 job that ran and failed, or was cancelled by hand
 or by a newer push, still fails the gate, and so does anything GitHub's API doesn't answer. Release tags don't come
 through here: release.yml needs both Macs.
 """
@@ -14,6 +15,8 @@ import subprocess
 ARM64 = "macOS / Build (arm64)"
 INTEL = "macOS / Build (x64)"
 NO_RUNNER = "The job was not acquired by Runner"
+ONLY_INTEL = ("GitHub had no arm64 Mac for this run, so its build and live pictures were not checked, and performance only "
+              "on the Intel Mac, with limits 2.5 times the real budgets. Everything else passed, the Intel Mac included.")
 
 
 def failures(needs):
@@ -76,8 +79,10 @@ def main():
             print(f"Couldn't ask GitHub why macOS didn't finish: {error}")
             missing = False
         if missing:
-            print("::warning title=No macOS arm64 runner::GitHub had no arm64 Mac for this run, so its build, live "
-                  "pictures and performance budgets were not checked. Everything else passed, the Intel Mac included.")
+            print(f"::warning title=No macOS arm64 runner::{ONLY_INTEL}")
+            if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
+                with open(summary, "a", encoding="utf-8") as file:
+                    file.write(f"### Only the Intel Mac ran\n\n{ONLY_INTEL}\n")
             return
     if errors:
         raise SystemExit("CI gate failed:\n" + "\n".join(errors))

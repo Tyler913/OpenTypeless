@@ -1726,6 +1726,7 @@ private struct HistoryDetail: View {
             .textSelection(.enabled)
             .lineLimit(folded ? RedoVersions.foldedLines : nil)
             .fixedSize(horizontal: false, vertical: true)
+            .textRect(text)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 

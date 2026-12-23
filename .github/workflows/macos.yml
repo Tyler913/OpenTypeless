@@ -1,5 +1,5 @@
-# Builds the macOS app natively for Apple silicon and for Intel, each on its own runner: runs the tests (and, once,
-# the performance budgets, except for a release tag), then packages the app as a disk image and a zip, checks them and
+# Builds the macOS app natively for Apple silicon and for Intel, each on its own runner: runs the tests (and
+# the performance budgets, except for a release tag; Intel's are 2.5 times as wide), then packages the app as a disk image and a zip, checks them and
 # renders the UI from the packaged app (download both from the run's Artifacts).
 #
 # The long steps have their own time limits, at least twice their longest recent runs, so a hung step fails in minutes
@@ -74,16 +74,20 @@ jobs:
       # Time budgets for the work that runs while you dictate and on the main thread, in a release build like the
       # app's (PerfBench/Tests/PerformanceTests/PerformanceTests.swift). The timings and the build's time are on the run's
       # summary page.
-      # Once is enough, on the Apple silicon runner (the Intel one is slower hardware, not slower code). Not for a
-      # release tag: the pull request that changed the code already met them, and a timing flake mustn't block a
-      # release.
+      # The real budgets are the Apple silicon runner's. WO-176: the Intel one, slower hardware rather than slower code,
+      # measures too, with every limit times 2.5, so a run whose arm64 job got no runner (check_gate.py) still has a
+      # table, and work that grew several times over still fails. Not for a release tag: the pull request that changed
+      # the code already met them, and a timing flake mustn't block a release.
       - name: Performance
-        if: matrix.arch == 'arm64' && !startsWith(github.ref, 'refs/tags/')
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
         # WO-128: the budgets are built in their own bench package (PerfBench), whose release build compiles only
         # TypelessCore and the budgets ("release build: … s" in the log, expected under 150 s; 253 s in 3.18.0, when
         # `swift build -c release --build-tests` also built the app and TypelessCoreTests), then about a minute of
-        # measuring. 6 minutes: even 3.18.0's build and its measuring fitted in that.
-        timeout-minutes: 6
+        # measuring. 6 minutes: even 3.18.0's build and its measuring fitted in that. Intel compiles at about half the
+        # speed, so 10.
+        timeout-minutes: ${{ matrix.arch == 'arm64' && 6 || 10 }}
+        env:
+          OPENTYPELESS_PERF_SCALE: ${{ matrix.arch == 'arm64' && '1' || '2.5' }}
         run: scripts/perf.sh
 
       # Releases are signed with a stable self-signed certificate (see scripts/create-release-cert.sh): an installed
@@ -163,10 +167,16 @@ jobs:
           # On Apple silicon, also a capture through the window server (real Liquid Glass, key windows). Best effort,
           # except that a titled window captured while not key fails the step (run_snapshots.py). And the sidebar
           # recorded frame by frame as Settings opens from the menu-bar panel (WO-36, report only).
+          # Not on Intel (WO-176), for its time: the off-screen scenarios alone take about 10 of this step's 15 minutes
+          # there (run 51197357557), against about 20 s a scenario on Apple silicon. The three live ones would add about
+          # 4, or 3 more for one that hangs, so a slow runner would end this required step, or the job at its 35 minutes
+          # (the tests alone can take over 10), over pictures that are only best effort. When the arm64 job gets no
+          # runner, check_gate.py says that no live picture was taken.
           # WO-91: the previous run's cut lines (the base branch's folder on ci-screenshots); a text cut off or broken
           # inside a word that they didn't have fails the step, unless scripts/ci/trim-allow.txt allows it. Every
           # squeezed or clipped line fails unless it's allowed there, whether the baseline has it or not (WO-127).
-          # WO-127's ink check is on: the HUD's answers and the instruction box must have ink in their band.
+          # WO-127's ink check is on: the HUD's answers must have ink in their band, and the texts looked for by name
+          # (WO-176: a mode's instruction and its rows' values, an earlier version) where the app says it drew them.
           python ../scripts/ci/trim_baseline.py "$RUNNER_TEMP/trim-baseline" macos
           python ../scripts/ci/run_snapshots.py "$app/Contents/MacOS/OpenTypeless" "$RUNNER_TEMP/snapshots" --baseline "$RUNNER_TEMP/trim-baseline" --ink-gate ${{ matrix.arch == 'arm64' && '--live --flicker' || '' }}
 

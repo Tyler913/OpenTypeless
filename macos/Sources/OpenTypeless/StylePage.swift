@@ -490,6 +490,8 @@ struct NoteEditor: View {
             .modifier(EditorEdgeFade(enabled: fadesEdges))
             .padding(inset)
             .modifier(EditorHeight(height: currentHeight, fitLines: fitLines, text: text, style: style, inset: inset))
+            // Its first line, for the snapshots' ink check (WO-176).
+            .textRect(text, insets: EdgeInsets(top: inset, leading: inset, bottom: 0, trailing: inset), line: Space.xl)
             .background(field.fill(fill))
             .overlay(alignment: .topLeading) {
                 if text.isEmpty && !placeholder.isEmpty {

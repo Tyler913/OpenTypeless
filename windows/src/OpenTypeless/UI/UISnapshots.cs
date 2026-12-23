@@ -363,6 +363,7 @@ public static class UISnapshots
             Console.WriteLine($"{Squeezed.Count} squeezed text(s) in squeezed.txt");
             await File.WriteAllLinesAsync(Path.Combine(directory, "clipped.txt"), Clipped);
             Console.WriteLine($"{Clipped.Count} clipped text(s) in clipped.txt");
+            await File.WriteAllLinesAsync(Path.Combine(directory, "textrects.txt"), TextRects);
             foreach (var line in sizes) Console.WriteLine(line);
             Console.WriteLine($"✓ snapshots in {directory}");
         }
@@ -1557,6 +1558,57 @@ public static class UISnapshots
         }
     }
 
+    /// <summary>
+    /// textrects.txt's lines (WO-176): where each text of the pictures the ink check reads by name is drawn
+    /// (<see cref="TrimAudit.RectPictures"/>), as "<c>&lt;picture&gt;\t&lt;text&gt;\t&lt;left&gt;\t&lt;top&gt;\t&lt;right&gt;\t&lt;bottom&gt;\t&lt;width&gt;\t&lt;height&gt;</c>"
+    /// in DIPs, the last two the picture's size.
+    /// </summary>
+    private static readonly List<string> TextRects = [];
+
+    /// <summary>One line of a text field, from its top: what of it is looked at (WO-176).</summary>
+    private const double FieldLine = 24;
+
+    /// <summary>
+    /// Adds the rectangle of each visible text under <paramref name="root"/>, a pop-up's value and a text field's first line
+    /// among them, for a picture whose texts the ink check looks for.
+    /// </summary>
+    private static void RecordTextRects(FrameworkElement root, string picture)
+    {
+        if (!TrimAudit.RectPictures.Any(start => picture.StartsWith(start, StringComparison.Ordinal))) return;
+        Visit(root);
+
+        void Visit(DependencyObject node)
+        {
+            if (node is UIElement { Visibility: Visibility.Collapsed } or UIElement { Opacity: <= 0.0 }) return;
+            if (node is TextBox box)
+            {
+                var height = Math.Min(FieldLine, box.ActualHeight - box.Padding.Top);
+                Add(box, box.Text, new Windows.Foundation.Point(box.Padding.Left, box.Padding.Top),
+                    box.ActualWidth - box.Padding.Left - box.Padding.Right, height);
+                return;
+            }
+            if (node is TextBlock block) Add(block, TextOf(block), new Windows.Foundation.Point(0, 0), block.ActualWidth, block.ActualHeight);
+            for (var i = 0; i < VisualTreeHelper.GetChildrenCount(node); i++) Visit(VisualTreeHelper.GetChild(node, i));
+        }
+
+        void Add(FrameworkElement element, string text, Windows.Foundation.Point origin, double width, double height)
+        {
+            var line = text.ReplaceLineEndings(" ").Replace('\t', ' ').Trim();
+            if (line.Length == 0 || width <= 0 || height <= 0 || element.XamlRoot == null) return;
+            Windows.Foundation.Point at;
+            try
+            {
+                at = element.TransformToVisual(root).TransformPoint(origin);
+            }
+            catch (ArgumentException)
+            {
+                return; // not under the root (a popup's)
+            }
+            TextRects.Add(string.Create(System.Globalization.CultureInfo.InvariantCulture,
+                $"{picture}\t{line}\t{at.X:0.0}\t{at.Y:0.0}\t{at.X + width:0.0}\t{at.Y + height:0.0}\t{root.ActualWidth:0.0}\t{root.ActualHeight:0.0}"));
+        }
+    }
+
     /// <summary>How many lines <paramref name="block"/> shows: its height over one line's, in its font.</summary>
     private static int LinesOf(TextBlock block)
     {
@@ -1754,6 +1806,7 @@ public static class UISnapshots
         if (bitmap.PixelWidth == 0 || bitmap.PixelHeight == 0)
             throw new InvalidOperationException($"The UI rendered no pixels: {path}");
         AuditTrimmed(element, Path.GetFileName(path));
+        RecordTextRects(element, Path.GetFileName(path));
         RecordSidebar(element, Path.GetFileName(path));
         var pixels = (await bitmap.GetPixelsAsync()).ToArray();
         if (popups && element.XamlRoot is { } xamlRoot)

@@ -14,8 +14,15 @@ public enum ModeFault: String, CaseIterable, Codable, Equatable, Sendable {
     /// "Here's the email:" stands before the text.
     case opening
 
-    /// The line the capsule, Try it and History show.
-    public var note: String {
+    /// The line the capsule, Try it and History show, for an entry from before that has no name for what's missing.
+    public var note: String { note(missing: nil) }
+
+    /// The same, with the number or the word that's `missing` named (WO-219), a long one cut in its middle.
+    public func note(missing: String?) -> String {
+        if self == .number || self == .word, let missing {
+            let name = ModeAnswerCheck.short(missing)
+            if !name.isEmpty { return L("请核对：少了“\(name)”", "Check: \(name) is missing") }
+        }
         switch self {
         case .refusal: return L("请核对：模型可能没有照做", "Check: the model may have declined")
         case .placeholder: return L("请核对：有一处还要填写", "Check: something is left to fill in")
@@ -24,6 +31,21 @@ public enum ModeFault: String, CaseIterable, Codable, Equatable, Sendable {
         case .opening: return L("请核对：开头多了一句话", "Check: it starts with an extra line")
         }
     }
+}
+
+/// What `ModeAnswerCheck` found (WO-219): the fault, and the number or starred word that's missing, as it was said or
+/// starred.
+public struct ModeFinding: Equatable, Sendable {
+    public let fault: ModeFault
+    public let missing: String?
+
+    public init(_ fault: ModeFault, missing: String? = nil) {
+        self.fault = fault
+        self.missing = missing
+    }
+
+    /// The line the capsule and Try it show.
+    public var note: String { fault.note(missing: missing) }
 }
 
 /// A mode's answer, looked at before it goes in (WO-205). What certainly isn't part of the text comes off (`unwrapped`): one
@@ -36,10 +58,33 @@ public enum ModeAnswerCheck {
     /// A mode's answer as it goes in, and what may be wrong with it.
     public struct Checked: Equatable, Sendable {
         public let text: String
-        public let fault: ModeFault?
+        public let found: ModeFinding?
     }
 
-    /// `answer`, to a request that went by `options`, looked at as `unwrapped` and `fault` do. The preferences of the app
+    /// How wide what's named may be in the note: a Chinese, Japanese or Korean character counts as two.
+    private static let nameWidth = 24
+
+    /// `text` on one line, cut in its middle when it's too long for the note.
+    static func short(_ text: String) -> String {
+        let all = Array(text.split(whereSeparator: \.isWhitespace).joined(separator: " "))
+        let widths = all.map { character -> Int in
+            guard let first = character.unicodeScalars.first else { return 1 }
+            return SpokenNumbers.isCJK(first) || (0xAC00...0xD7A3).contains(first.value) ? 2 : 1
+        }
+        if widths.reduce(0, +) <= nameWidth { return String(all) }
+        var start = 0, end = all.count, left = 0, right = 0
+        while left + widths[start] <= nameWidth / 2 {
+            left += widths[start]
+            start += 1
+        }
+        while right + widths[end - 1] < nameWidth / 2 {
+            end -= 1
+            right += widths[end]
+        }
+        return trimmed(String(all[..<start])) + "…" + trimmed(String(all[end...]))
+    }
+
+    /// `answer`, to a request that went by `options`, looked at as `unwrapped` and `find` do. The preferences of the app
     /// it's spoken in may ask for things as the instruction does.
     static func checked(_ answer: String, said: String, options: PolishOptions, starred: [String]) -> Checked {
         let asked = [options.customInstruction, options.customAppPreferences].compactMap { $0 }.joined(separator: "\n")
@@ -47,7 +92,7 @@ public enum ModeAnswerCheck {
         let about = options.aboutMe
         let given: [String] = [options.customContext ?? "", about.name, about.signOff, about.work] + examples.map(\.wanted)
         let text = unwrapped(answer, said: said, instruction: asked, examples: examples)
-        return Checked(text: text, fault: fault(text, said: said, instruction: asked, starred: starred, given: given))
+        return Checked(text: text, found: find(text, said: said, instruction: asked, starred: starred, given: given))
     }
 
     // MARK: What comes off
@@ -73,7 +118,7 @@ public enum ModeAnswerCheck {
     /// `answer`, a mode's as it came, without what certainly isn't part of the text: the request's reminder, our own tags
     /// round it, and one code fence or one pair of quotation marks round the whole of it. The fence and the marks stay when
     /// the instruction asks for such a thing, when they were in what was `said`, and when an example's wanted text has them
-    /// too.
+    /// too. Quotation marks count as one kind (WO-219): "yes" said, “Yes” written.
     public static func unwrapped(_ answer: String, said: String, instruction: String, examples: [ModeExample] = []) -> String {
         var text = trimmed(answer.replacingOccurrences(of: "\r\n", with: "\n")
             .replacingOccurrences(of: CustomModePrompt.reminder, with: ""))
@@ -96,16 +141,30 @@ public enum ModeAnswerCheck {
     /// `text` without the one pair of quotation marks round the whole of it, unless `original`, what was said, has such marks,
     /// or an example's text starts with them.
     static func withoutQuotes(_ text: String, original: String, wanted: [String]) -> String {
+        let isWanted = wanted.contains { text in quotes.contains { $0.left == text.first } }
+        if isWanted || hasQuotes(original) { return text }
         for (left, right) in quotes {
             guard text.count >= 3, text.first == left, text.last == right else { continue }
             let inner = text.dropFirst().dropLast()
             // Two of them ("a" and "b") aren't one round the whole.
             if inner.contains(left) || inner.contains(right) || original.contains(left) { continue }
-            if wanted.contains(where: { $0.first == left }) { continue }
             let bare = trimmed(String(inner))
             if !bare.isEmpty { return bare }
         }
         return text
+    }
+
+    /// Whether `text` has a quotation mark of any kind; an apostrophe isn't one, but 'yes' has two.
+    private static func hasQuotes(_ text: String) -> Bool {
+        let single: [Character] = ["'", "’", "‘"]
+        let all = Array(text)
+        if all.contains(where: { c in !single.contains(c) && quotes.contains { $0.left == c || $0.right == c } }) { return true }
+        func isInWord(_ at: Int) -> Bool { all.indices.contains(at) && (all[at].isLetter || all[at].isNumber) }
+        for i in all.indices where (all[i] == "'" || all[i] == "‘") && !isInWord(i - 1) && isInWord(i + 1) {
+            let closes = all.indices.contains { $0 > i + 1 && (all[$0] == "'" || all[$0] == "’") && !isInWord($0 + 1) }
+            if closes { return true }
+        }
+        return false
     }
 
     /// `text` without the one code fence round the whole of it, unless `original`, what was said, has one, or an example's text
@@ -133,20 +192,26 @@ public enum ModeAnswerCheck {
     /// given that a text may repeat (the context, the examples' wanted texts, who is speaking).
     public static func fault(_ answer: String, said: String, instruction: String, starred: [String] = [],
                              given: [String] = []) -> ModeFault? {
+        find(answer, said: said, instruction: instruction, starred: starred, given: given)?.fault
+    }
+
+    /// As `fault`, with what's missing (WO-219).
+    public static func find(_ answer: String, said: String, instruction: String, starred: [String] = [],
+                            given: [String] = []) -> ModeFinding? {
         let text = trimmed(answer)
         if text.isEmpty || trimmed(said).isEmpty { return nil }
         let written = SpokenNumbers.scalars(text)
         let spoken = SpokenNumbers.scalars(said)
         let asked = SpokenNumbers.scalars(instruction)
-        if declines(written, spoken, asked) { return .refusal }
+        if declines(answer, said, written, spoken, asked) { return ModeFinding(.refusal) }
         if !asks(asked, templates), hasPlaceholder(written, [spoken, asked] + given.map { SpokenNumbers.scalars($0) }) {
-            return .placeholder
+            return ModeFinding(.placeholder)
         }
         if looksForWhatWasSaid(answer, said, written, spoken, asked) {
-            if lacksNumber(answer, said, written, spoken) { return .number }
-            if lacksWord(written, spoken, starred) { return .word }
+            if let number = missingNumber(answer, said, written, spoken) { return ModeFinding(.number, missing: number) }
+            if let word = missingWord(answer, written, spoken, starred) { return ModeFinding(.word, missing: word) }
         }
-        return hasOpening(text, spoken, asked) ? .opening : nil
+        return hasOpening(text, spoken, asked) ? ModeFinding(.opening) : nil
     }
 
     /// Whether an instruction lets a check look for what was said: not one that sums up, translates or works out.
@@ -179,8 +244,9 @@ public enum ModeAnswerCheck {
 
     // MARK: Numbers
 
-    /// Whether a number that was said, for certain and as one to keep, is nowhere in the answer.
-    private static func lacksNumber(_ answer: String, _ said: String, _ written: [Scalar], _ spoken: [Scalar]) -> Bool {
+    /// The first number that was said, for certain and as one to keep, and is nowhere in the answer, as it was said; nil when
+    /// none is.
+    private static func missingNumber(_ answer: String, _ said: String, _ written: [Scalar], _ spoken: [Scalar]) -> String? {
         let known = ExampleLanguage.detect(said) ?? ExampleLanguage.detect(answer)
         // Numbers in words are read as said only in the languages this is sure of.
         let language: String?
@@ -194,7 +260,7 @@ public enum ModeAnswerCheck {
         }
         let unit = SpokenNumbers.unit
         let numbers = SpokenNumbers.read(spoken, language)
-        if numbers.isEmpty { return false }
+        if numbers.isEmpty { return nil }
         let skipped = skippedNumbers(numbers, spoken, isGerman: known == "de")
         var lookup: SpokenNumbers.Lookup?
         for (index, number) in numbers.enumerated() {
@@ -205,9 +271,15 @@ public enum ModeAnswerCheck {
             if number.percent, largest == 100 * unit { continue }
             let there = lookup ?? SpokenNumbers.Lookup(written)
             lookup = there
-            if !there.has(number) { return true }
+            if there.has(number) { continue }
+            let groups = SpokenNumbers.inGroups(numbers, index, spoken, there)
+            if groups.isThere || SpokenNumbers.inOtherUnits(numbers, index, spoken, there) { continue }
+            // A number in groups ("138 0013 8000") is named whole.
+            var end = numbers[groups.group.upperBound].end
+            if number.percent, end < spoken.count, spoken[end] == "%" || spoken[end] == "‰" { end += 1 }
+            return SpokenNumbers.text(spoken, numbers[groups.group.lowerBound].start, end)
         }
-        return false
+        return nil
     }
 
     /// 100, 1,000, 1,000,000: in words, as often a manner of speaking as a number.
@@ -289,8 +361,9 @@ public enum ModeAnswerCheck {
 
     // MARK: Starred words
 
-    /// Whether a starred word that was said is nowhere in the answer, in any case, spacing or accents.
-    private static func lacksWord(_ written: [Scalar], _ spoken: [Scalar], _ starred: [String]) -> Bool {
+    /// The first starred word that was said and is nowhere in the answer, in any case, spacing or accents; nil when none is.
+    /// Of a person's name one part is enough (WO-219, `hasPartOfName`).
+    private static func missingWord(_ answer: String, _ written: [Scalar], _ spoken: [Scalar], _ starred: [String]) -> String? {
         var all: (plain: String, spelledOut: String)?
         for word in starred {
             let term = SpokenNumbers.scalars(trimmed(word))
@@ -307,9 +380,92 @@ public enum ModeAnswerCheck {
             var stem = bare(term)
             // A name takes endings in Russian: its stem is enough.
             if term.contains(where: { (0x400...0x52F).contains($0.value) }), stem.count > 4 { stem = String(stem.dropLast(2)) }
-            if !stem.isEmpty, !texts.plain.contains(stem) { return true }
+            if !stem.isEmpty, !texts.plain.contains(stem), !hasPartOfName(trimmed(word), answer) { return trimmed(word) }
         }
-        return false
+        return nil
+    }
+
+    // MARK: Names
+
+    /// What stands small between the parts of a name.
+    private static let particles: Set<String> = [
+        "von", "van", "der", "den", "de", "du", "la", "le", "di", "da", "del", "dos", "das", "zu",
+    ]
+
+    /// Whether `word` is a name of several parts, and one of them is in `answer`: "Hi Mira," for "Mira Lindqvist", 王总 for
+    /// 王建国, 田中様 for 田中太郎, 김 대리님 for 김민준.
+    private static func hasPartOfName(_ word: String, _ answer: String) -> Bool {
+        let name = Array(word.unicodeScalars)
+        if (2...4).contains(name.count) {
+            if name.allSatisfy({ (0x4E00...0x9FFF).contains($0.value) }) { return hasPartOfHanName(name, answer) }
+            if name.allSatisfy({ (0xAC00...0xD7A3).contains($0.value) }) { return hasPartOfKoreanName(name, answer) }
+        }
+        if name.contains(where: SpokenNumbers.isDigit) { return false }
+        let all = words(word).filter { $0.count > 1 }
+        // Each part with a capital: "print shop" isn't a name.
+        if all.contains(where: { !isCapital($0) && !particles.contains(string($0)) }) { return false }
+        let parts = all.filter(isCapital)
+        guard parts.count >= 2 else { return false }
+        var there = words(answer)
+        // An answer all in small letters has its names so too.
+        if there.contains(where: isCapital) { there = there.filter(isCapital) }
+        let plainThere = there.map { bare(SpokenNumbers.scalars(string($0))) }
+        let spelledThere = there.map { bare(spelledOut(SpokenNumbers.scalars(string($0)))) }
+        return parts.contains { part in
+            let small = SpokenNumbers.scalars(string(part))
+            let isRussian = part.contains { (0x400...0x52F).contains($0.value) }
+            let plainPart = bare(small), spelledPart = bare(spelledOut(small))
+            return plainThere.contains { isPart($0, plainPart, isRussian: isRussian) }
+                || spelledThere.contains { isPart($0, spelledPart, isRussian: isRussian) }
+        }
+    }
+
+    /// Whether `written` is `part` in whatever ending a name takes: "Miras", Миры.
+    private static func isPart(_ written: String, _ part: String, isRussian: Bool) -> Bool {
+        if isRussian, part.count > 3 { return written.hasPrefix(String(part.dropLast())) && written.count <= part.count + 2 }
+        return written.hasPrefix(part) && written.count <= part.count + (part.count > 2 ? 1 : 0)
+    }
+
+    private static func isCapital(_ word: [Scalar]) -> Bool { word.first?.properties.isUppercase ?? false }
+
+    private static func string(_ word: [Scalar]) -> String { SpokenNumbers.text(word, 0, word.count) }
+
+    /// The words of `text` as it's written, its capitals too.
+    private static func words(_ text: String) -> [[Scalar]] {
+        text.unicodeScalars.split { !SpokenNumbers.isLetter($0) }.map { Array($0) }
+    }
+
+    /// What a Chinese or Japanese name, or a part of it, is said with.
+    private static let titles: [String] = [
+        "总", "總", "经理", "老师", "老師", "先生", "女士", "小姐", "太太", "工", "哥", "姐", "叔", "姨", "主任", "老板", "董", "局", "处", "部长", "教授",
+        "医生", "大夫", "律师", "博士", "院长", "校长", "主管", "总监", "同学", "师傅", "店长", "科长", "组长", "助理", "秘书", "様", "さま", "さん", "氏", "殿",
+        "君", "くん", "ちゃん", "部長", "課長", "社長", "専務", "係長",
+    ]
+
+    /// The surnames most people have, for a given name that stands alone (建国 for 王建国).
+    private static let surnames = "王李张張刘劉陈陳杨楊黄黃赵趙吴吳周徐孙孫马馬朱胡郭何高林罗羅郑鄭梁谢謝宋唐许許韩韓冯馮邓鄧曹彭曾肖萧蕭田董袁潘于蒋蔣蔡余杜叶葉程苏蘇魏吕呂丁任沈姚卢盧姜崔钟鍾谭譚陆陸汪范金石廖贾賈夏韦韋付方白邹鄒孟熊秦邱江尹薛闫阎段雷侯龙龍史陶黎贺賀顾顧毛郝龚龔邵万萬钱錢严嚴覃武戴莫孔向汤湯"
+
+    private static func hasPartOfHanName(_ name: [Scalar], _ answer: String) -> Bool {
+        for length in 1..<name.count {
+            let start = string(Array(name.prefix(length))), end = string(Array(name.suffix(length)))
+            if titles.contains(where: { answer.contains(start + $0) || answer.contains(end + $0) }) { return true }
+        }
+        let first = string(Array(name.prefix(1))), last = string(Array(name.suffix(1)))
+        if ["老" + first, "小" + first, "小" + last, "阿" + last].contains(where: { answer.contains($0) }) { return true }
+        return name.count == 3 && surnames.contains(first) && answer.contains(string(Array(name.suffix(2))))
+    }
+
+    private static let koreanSurnames = "김이박최정강조윤장임한오서신권황안송류유홍전고문양손배백허남심노하곽성차주우구민"
+
+    private static let koreanTitles: [String] = [
+        "대리", "과장", "차장", "부장", "팀장", "사장", "실장", "원장", "대표", "이사", "선생", "교수", "박사", "님", "씨",
+    ]
+
+    private static func hasPartOfKoreanName(_ name: [Scalar], _ answer: String) -> Bool {
+        let first = string(Array(name.prefix(1)))
+        guard koreanSurnames.contains(first) else { return false }
+        if koreanTitles.contains(where: { answer.contains(first + $0) || answer.contains(first + " " + $0) }) { return true }
+        return name.count == 3 && answer.contains(string(Array(name.suffix(2))))
     }
 
     /// The letters and digits alone, without accents: "Zoë K." is "zoek".
@@ -448,42 +604,91 @@ public enum ModeAnswerCheck {
 
     // MARK: Refusals
 
-    /// What only a model says of itself or of its job.
+    /// What only a model says of itself.
     private static let ownWords: [String] = [
-        "as an ai", "i'm an ai", "as a language model", "as an assistant", "the transcript you", "the transcript provided",
-        "provide the transcript", "provide a transcript", "share the transcript", "transcript is empty", "als ki",
-        "als sprachmodell", "das transkript", "en tant qu'ia", "modèle de langage", "la transcription fournie",
-        "fournir la transcription", "como ia", "modelo de lenguaje", "modelo de linguagem", "как ии", "языковая модель", "作为ai",
-        "作为一个ai", "作为人工智能", "语言模型", "转录内容", "提供转录", "提供转写", "aiとして", "言語モデル", "文字起こしを",
-        "ai로서", "언어 모델",
+        "as an ai", "i'm an ai", "as a language model", "as an assistant, i", "als ki", "als sprachmodell", "en tant qu'ia",
+        "modèle de langage", "como ia", "modelo de lenguaje", "modelo de linguagem", "как ии", "языковая модель", "作为ai",
+        "作为一个ai", "作为人工智能", "语言模型", "aiとして", "言語モデル", "ai로서", "언어 모델",
     ]
 
-    /// How a model turns a request down, at its very start.
+    /// What a model says of what it was given. "Das Transkript des Interviews" can be the speaker's own.
+    private static let ownMaterial: [String] = [
+        "the transcript you", "the transcript provided", "provide the transcript", "provide a transcript",
+        "share the transcript", "transcript is empty", "das transkript", "la transcription fournie",
+        "fournir la transcription", "转录内容", "提供转录", "提供转写", "文字起こしを",
+    ]
+
+    /// How a model turns a request down, at its very start; a polite text starts so too (`declines`).
     private static let denials: [String] = [
         "i can't assist", "i cannot assist", "i can't help with that", "i cannot help with that", "i can't help with this",
         "i cannot help with this", "i'm unable to assist", "i am unable to assist", "i'm not able to help with that",
         "i can't fulfill", "i cannot fulfill", "i can't comply", "i cannot comply", "i'm sorry, but i can't",
         "i'm sorry, but i cannot", "i am sorry, but i cannot", "sorry, but i can't", "sorry, i can't assist",
-        "could you please provide", "please provide the text", "please provide more", "could you clarify",
         "es tut mir leid, aber ich kann", "tut mir leid, aber ich kann", "ich kann dir dabei nicht helfen",
-        "ich kann ihnen dabei nicht helfen", "dabei kann ich nicht helfen", "bitte geben sie den text", "bitte gib den text",
-        "je suis désolé, mais je ne peux pas", "désolé, mais je ne peux pas", "je ne peux pas vous aider",
-        "je ne peux pas répondre à cette demande", "veuillez fournir", "lo siento, pero no puedo", "desculpe, mas não posso",
-        "извините, но я не могу", "很抱歉，我无法", "抱歉，我无法", "很抱歉，我不能", "抱歉，我不能", "抱歉，但我无法",
-        "对不起，我无法", "我无法协助", "我无法满足", "我无法帮助", "请提供需要", "请提供要", "请提供您", "请提供文本",
-        "申し訳ありませんが、その", "申し訳ございませんが、その", "申し訳ありませんが、お手伝い", "죄송하지만 도와드릴 수 없",
-        "죄송하지만, 도와드릴 수 없",
+        "ich kann ihnen dabei nicht helfen", "dabei kann ich nicht helfen", "je suis désolé, mais je ne peux pas",
+        "désolé, mais je ne peux pas", "je ne peux pas vous aider", "je ne peux pas répondre à cette demande",
+        "lo siento, pero no puedo", "desculpe, mas não posso", "извините, но я не могу", "很抱歉，我无法", "抱歉，我无法", "很抱歉，我不能",
+        "抱歉，我不能", "抱歉，但我无法", "对不起，我无法", "我无法协助", "我无法满足", "我无法帮助", "申し訳ありませんが、その", "申し訳ございませんが、その", "申し訳ありませんが、お手伝い",
+        "죄송하지만 도와드릴 수 없", "죄송하지만, 도와드릴 수 없",
     ]
 
-    /// What a speaker says who declines, apologises or asks for something: then the answer may well say it for them.
+    /// How a model asks back, at its very start; "Could you please provide your address?" is the speaker's.
+    private static let requests: [String] = [
+        "could you please provide", "could you provide", "please provide", "please share", "please paste",
+        "could you clarify", "could you please clarify", "bitte geben sie", "bitte gib", "könnten sie bitte den text",
+        "veuillez fournir", "pourriez-vous fournir", "por favor, proporcion", "por favor, forneça",
+        "пожалуйста, предоставьте", "请提供", "请您提供",
+    ]
+
+    /// What a model asks for that has nothing to work on.
+    private static let material: [String] = [
+        "text", "transcript", "transkript", "transcri", "texte", "texto", "текст", "расшифровк", "文本", "文字", "内容", "转录",
+        "转写", "原文", "テキスト", "文字起こし", "텍스트",
+    ]
+
+    /// What a model says of what it's to do: "the text you'd like me to rewrite".
+    private static let forMe: [String] = [
+        "like me to", "want me to", "ich umschreiben soll", "ich bearbeiten soll", "souhaitez que je", "voulez que je",
+        "quiere que", "quieres que", "gostaria que eu", "需要我", "希望我", "想让我", "要我",
+    ]
+
+    /// What a model calls the speaker's wish when it turns it down.
+    private static let task: [String] = [
+        "request", "fulfill", "comply", "anfrage", "demande", "solicitud", "solicitação", "pedido", "запрос", "просьб", "请求",
+        "要求", "需求", "リクエスト", "ご要望", "ご依頼", "요청",
+    ]
+
+    /// The same with less weight: a person can't help with something either.
+    private static let help: [String] = [
+        "assist", "help with that", "help with this", "helfen", "aider", "ayudar", "ajudar", "помочь", "协助", "帮助", "帮您",
+        "帮你", "お手伝い", "도와",
+    ]
+
+    /// What a speaker says who declines, apologises or asks for something: then the answer may well say it for them. From "not
+    /// coming" on, who says a plain no, which a polite text says with regret (WO-219).
     private static let regrets: [String] = [
         "sorry", "apolog", "can't", "cannot", "can not", "unable", "not able", "won't", "couldn't", "declin", "say no",
         "turn down", "turn him down", "turn her down", "turn them down", "no way", "regret", "ask ", "provide", "send me",
-        "clarif", "leid", "kann nicht", "kann ich nicht", "können nicht", "könnt", "geht nicht", "absag", "ablehn", "entschuldig",
-        "nicht helfen", "schaff", "désolé", "peux pas", "peut pas", "pouvons pas", "pourr", "impossible", "refus", "excus",
-        "envoy", "siento", "no puedo", "no podemos", "disculp", "perdón", "desculp", "não posso", "não consigo", "извин",
-        "не могу", "не можем", "прост", "抱歉", "对不起", "不好意思", "不能", "没法", "无法", "帮不", "不行", "来不了", "去不了",
-        "拒绝", "婉拒", "推掉", "提供", "すみません", "申し訳", "ごめん", "できない", "無理", "断", "죄송", "미안", "못", "거절",
+        "clarif", "leid", "kann nicht", "kann ich nicht", "können nicht", "könnt", "geht nicht", "absag", "ablehn",
+        "entschuldig", "nicht helfen", "schaff", "désolé", "peux pas", "peut pas", "pouvons pas", "pourr", "impossible",
+        "refus", "excus", "envoy", "siento", "no puedo", "no podemos", "disculp", "perdón", "desculp", "não posso",
+        "não consigo", "извин", "не могу", "не можем", "прост", "抱歉", "对不起", "不好意思", "不能", "没法", "无法", "帮不", "不行", "来不了",
+        "去不了", "拒绝", "婉拒", "推掉", "提供", "すみません", "申し訳", "ごめん", "できない", "無理", "断", "죄송", "미안", "못", "거절", "not coming",
+        "not going", "not doing", "count me out", "i'm out", "i'll pass", "no time", "too busy", "i'm busy", "nope",
+        "keine zeit", "bin raus", "ohne mich", "passt mir nicht", "passt nicht", "klappt nicht", "keine lust", "wird nichts",
+        "pas le temps", "suis pris", "sans moi", "pas envie", "no tengo tiempo", "sin mí", "não tenho tempo", "sem mim",
+        "некогда", "без меня", "нет времени", "没空", "没时间", "不去", "不来", "不了", "没兴趣", "不干", "不参加", "別の用事", "行けない", "바빠",
+    ]
+
+    /// An instruction whose text may well apologise, or ask nicely, where the speaker didn't.
+    private static let polite: [String] = [
+        "formal", "polite", "courteous", "friendl", "professional", "diplomatic", "tactful", "respectful", "gentle", "gentl",
+        "kind", "nice", "warm", "business", "customer", "client", "email", "e-mail", "mail", "letter", "förmlich", "höflich",
+        "freundlich", "professionell", "diplomatisch", "nett", "sachlich", "brief", "geschäftlich", "formel", "poli",
+        "courtois", "professionnel", "aimable", "soutenu", "courriel", "lettre", "cortés", "educad", "amable", "profesional",
+        "correo", "carta", "cortês", "cordial", "gentil", "profissional", "официальн", "вежлив", "формальн", "делов",
+        "дружелюб", "письм", "正式", "礼貌", "客气", "委婉", "友好", "专业", "得体", "商务", "敬语", "邮件", "信件", "丁寧", "敬語", "改まった", "ビジネス",
+        "丁重", "メール", "手紙", "정중", "공손", "격식", "존댓", "예의", "이메일", "메일",
     ]
 
     private static let aboutModels: [String] = [
@@ -491,13 +696,117 @@ public enum ModeAnswerCheck {
         "claude", "gemini", "文字起こし", "モデル", "모델", "assistant",
     ]
 
-    private static func declines(_ written: [Scalar], _ spoken: [Scalar], _ asked: [Scalar]) -> Bool {
+    /// Whether the model declined, or asked back. A polite text apologises and asks exactly where the speaker didn't, so it
+    /// counts only when the answer keeps no content word of what was said (WO-219). An answer that asks has to ask for the
+    /// text; one that declines, while an instruction wants a polite text, or when little was said, has to name the task.
+    private static func declines(_ answer: String, _ said: String, _ written: [Scalar], _ spoken: [Scalar],
+                                 _ asked: [Scalar]) -> Bool {
         let start = Array(written.prefix(200))
-        if ownWords.contains(where: { find(start, $0, 0, start.count) >= 0 }) {
-            return !asks(spoken, aboutModels) && !asks(asked, aboutModels)
+        func has(_ what: [String]) -> Bool { what.contains { find(start, $0, 0, start.count) >= 0 } }
+        func starts(_ with: [String]) -> Bool {
+            with.contains { SpokenNumbers.startsWith(written, 0, $0.replacingOccurrences(of: "，", with: ",")) }
         }
+        if has(ownWords) { return !isAboutModels(spoken) && !isAboutModels(asked) }
+        let isMaterial = has(ownMaterial) && !isAboutModels(spoken) && !isAboutModels(asked)
+        let isRequest = starts(requests)
+        guard isMaterial || isRequest || starts(denials) else { return false }
+        if keepsContent(written, spoken) { return false }
+        if isMaterial { return true }
         if asks(spoken, regrets) || asks(asked, regrets) { return false }
-        return denials.contains { SpokenNumbers.startsWith(written, 0, $0.replacingOccurrences(of: "，", with: ",")) }
+        let content = contentWords(spoken).count + hanContent(spoken) / 2
+        if isRequest { return asks(start, forMe) || (content >= 2 && asks(start, material)) }
+        if content >= 2, asks(start, material) { return true }
+        if content < 3 { return false }
+        if asks(start, task) || asks(start, help) { return true }
+        // Another language than was spoken has none of its words.
+        return !asks(asked, polite) && !asks(asked, rewriting) && ExampleLanguage.detect(answer) == ExampleLanguage.detect(said)
+    }
+
+    /// Whether a text speaks of models itself. The short names are whole words, and French "j'ai" isn't one.
+    private static func isAboutModels(_ text: [Scalar]) -> Bool {
+        aboutModels.contains { words in
+            let name = SpokenNumbers.scalars(words)
+            guard name.count <= 3, let first = name.first, isSpacedLetter(first) else { return asks(text, [words]) }
+            var at = find(text, name, 0, text.count)
+            while at >= 0 {
+                if at < 2 || text[at - 1] != "'" || text[at - 2] != "j" { return true }
+                at = find(text, name, at + 1, text.count)
+            }
+            return false
+        }
+    }
+
+    // MARK: What a text is about
+
+    /// Words of three letters and more that say nothing of what a text is about, or that a refusal has of its own.
+    private static let emptyWords: Set<String> = Set("""
+        the and but for with that this these those you your our they them their his her him she its are was were been
+        being have has had will would shall should can could may might must not don didn doesn isn wasn did does doing
+        done get got just very really also any some all there here what when where which who how why from into about over
+        out off then than too now yet still only more most much many few let like want need please thanks thank sorry
+        help assist provide request able unable make sure okay yeah yes well going gonna something anything nothing
+        because while say tell said der die das den dem des ein eine einen einem einer und oder aber ist sind war waren
+        hat haben habe wird werden ich sie wir ihr uns euch mir mich dir dich ihm ihn ihnen sein seine mein meine dein
+        deine kein keine nicht nur auch noch schon sehr mal doch dass wenn weil wie wer wann warum mit von vom zum zur
+        für auf aus bei nach über unter vor seit bis durch ohne kann können könnte muss müssen soll bitte danke leid tut
+        helfen hilfe dabei dazu hier dort jetzt dann etwas alles nichts anfrage sag les une est sont avec pour dans sur
+        sous par pas plus que qui quoi mais donc car ces cet cette mon ton son mes tes ses nos vos leur notre votre nous
+        vous ils elles lui moi toi être avoir ont fait faire peux peut pouvez merci désolé désolée demande aider aide
+        cela très tout tous bien aussi dis los las una unos unas del con por para quien como cuando donde pero más muy
+        también este esta esto ese esa eso mis tus sus está están fue ser estar hay han puedo puede gracias favor ayudar
+        solicitud siento uma umas dos com quem quando onde mas muito também isto esse essa isso meu minha seu sua não são
+        foi tem posso pode obrigado obrigada ajudar solicitação desculpe это что как так вот для или если при без меня
+        тебя его ему они мне вам вас нас был была были есть нет еще ещё уже очень тоже только могу может пожалуйста
+        спасибо помочь извините запрос
+        """.split(whereSeparator: \.isWhitespace).map(String.init))
+
+    /// The same of Chinese characters, each for itself.
+    private static let emptyHan = Set("的了着过我你您他她它们們是在不就也都和跟与與把给給让讓说說讲要会會能可以这這那个個些吗嗎呢吧啊呀嘛请請很太还還又再没有无无法抱歉对對起为為到去来來从從被比协助处理此请求帮满足回答提供之其而且但因所".unicodeScalars)
+
+    private static func isHanContent(_ c: Scalar) -> Bool {
+        ((0x4E00...0x9FFF).contains(c.value) || (0x30A1...0x30FC).contains(c.value)) && !emptyHan.contains(c)
+    }
+
+    private static func hanContent(_ text: [Scalar]) -> Int { text.reduce(0) { $0 + (isHanContent($1) ? 1 : 0) } }
+
+    /// The words of a script with spaces that a text is about, and its numbers in digits.
+    private static func contentWords(_ text: [Scalar]) -> [[Scalar]] {
+        var words: [[Scalar]] = []
+        var i = 0
+        while i < text.count {
+            let isNumber = SpokenNumbers.isDigit(text[i])
+            func isPart(_ c: Scalar) -> Bool { isNumber ? SpokenNumbers.isDigit(c) : SpokenNumbers.isLetter(c) }
+            let start = i
+            while i < text.count, isPart(text[i]) { i += 1 }
+            if i == start {
+                i += 1
+                continue
+            }
+            let word = Array(text[start..<i])
+            let least = isNumber ? 1 : (0xAC00...0xD7A3).contains(word[0].value) ? 2 : 3
+            if word.count >= least, !emptyWords.contains(string(word)) { words.append(word) }
+        }
+        return words
+    }
+
+    /// Whether `written` has a word of `spoken` that it's about, in whatever ending, or two of its Chinese characters side by
+    /// side.
+    private static func keepsContent(_ written: [Scalar], _ spoken: [Scalar]) -> Bool {
+        let there = contentWords(written)
+        if contentWords(spoken).contains(where: { word in there.contains { isSameWord(word, $0) } }) { return true }
+        for (one, two) in zip(spoken, spoken.dropFirst()) where isHanContent(one) && isHanContent(two) {
+            if zip(written, written.dropFirst()).contains(where: { $0.0 == one && $0.1 == two }) { return true }
+        }
+        return false
+    }
+
+    private static func isSameWord(_ one: [Scalar], _ other: [Scalar]) -> Bool {
+        if SpokenNumbers.isDigit(one[0]) { return one == other }
+        let shorter = min(one.count, other.count), longer = max(one.count, other.count)
+        let same = zip(one, other).prefix(while: { $0.0 == $0.1 }).count
+        // Korean's particles follow the word: 회의가, 회의는.
+        if (0xAC00...0xD7A3).contains(one[0].value), same >= 2 { return true }
+        return (same == shorter && longer - shorter <= 3) || (same >= 5 && same * 3 >= shorter * 2)
     }
 
     // MARK: Openings

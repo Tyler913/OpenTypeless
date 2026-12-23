@@ -35,13 +35,31 @@ public class ModeAnswerCheckTests : EnglishUi
         {
             var (answer, said, instruction) = (Text(item!, "answer"), Text(item!, "said"), Text(item!, "instruction"));
             if (ModeAnswerCheck.Unwrapped(answer, said, instruction) != answer) wrong.Add(Text(item!, "name") + ": changed");
-            var fault = ModeAnswerCheck.Fault(answer, said, instruction, Strings(item!, "starred"), Strings(item!, "given"))?.RawValue();
-            if (fault != (string?)item!["fault"]) wrong.Add($"{Text(item, "name")}: {fault ?? "nothing"}");
+            var found = ModeAnswerCheck.Find(answer, said, instruction, Strings(item!, "starred"), Strings(item!, "given"));
+            if (found?.Fault.RawValue() != (string?)item!["fault"]) wrong.Add($"{Text(item, "name")}: {found?.Fault.RawValue() ?? "nothing"} {found?.Missing}");
+            // What's missing is named as it was said or starred (WO-219).
+            else if (item["missing"] is { } missing && found?.Missing != (string)missing!) wrong.Add($"{Text(item, "name")}: names {found?.Missing}");
+            else if ((found?.Fault is ModeFault.Number or ModeFault.Word) != (found?.Missing != null)) wrong.Add($"{Text(item, "name")}: a name for nothing");
         }
         Assert.True(wrong.Count == 0, string.Join("\n", wrong));
         var four = cases.Where(item => Text(item!, "lang") is "en" or "zh" or "de" or "fr").ToList();
         Assert.True(four.Count >= 60);
         Assert.True(four.Count(item => item!["fault"] is null) * 2 >= four.Count);
+    }
+
+    /// <summary>WO-219: the note names the number or the word, a long one cut in its middle.</summary>
+    [Fact]
+    public void TheNoteNamesWhatsMissing()
+    {
+        foreach (var item in Cases()["notes"]!.AsArray())
+        {
+            Assert.Equal(Text(item!, "short"), ModeAnswerCheck.Short(Text(item!, "missing")));
+            Assert.Equal($"Check: {Text(item!, "short")} is missing", ModeFault.Number.Note(Text(item!, "missing")));
+        }
+        Assert.Equal("Check: Mira is missing", new ModeFinding(ModeFault.Word, "Mira").Note);
+        // An entry from before has no name, and the other faults have none.
+        Assert.Equal("Check: a number is missing", ModeFault.Number.Note());
+        Assert.Equal(ModeFault.Refusal.Note(), ModeFault.Refusal.Note("45"));
     }
 
     [Fact]

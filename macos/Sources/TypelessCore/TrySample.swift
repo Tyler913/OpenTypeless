@@ -60,9 +60,11 @@ public enum Trial {
         public let cost: Double?
         /// What may be wrong with a mode's answer (WO-205).
         public let fault: ModeFault?
+        /// The number or word that fault is about (WO-219).
+        public let missing: String?
 
         public init(text: String, model: String?, provider: ProviderID?, seconds: Double, isPartial: Bool = false,
-                    cost: Double? = nil, fault: ModeFault? = nil) {
+                    cost: Double? = nil, fault: ModeFault? = nil, missing: String? = nil) {
             self.text = text
             self.model = model
             self.provider = provider
@@ -70,6 +72,7 @@ public enum Trial {
             self.isPartial = isPartial
             self.cost = cost
             self.fault = fault
+            self.missing = missing
         }
     }
 
@@ -102,7 +105,7 @@ public enum Trial {
             return .failed(problem(result.parts.first))
         }
         return .answered(Answer(text: result.text, model: used.model, provider: used.provider, seconds: result.totalSeconds,
-                                isPartial: !result.fallbacks.isEmpty, cost: cost, fault: result.fault))
+                                isPartial: !result.fallbacks.isEmpty, cost: cost, fault: result.fault, missing: result.missing))
     }
 
     /// Why no part of an answer can be used: the request's error, or what was wrong with the text.

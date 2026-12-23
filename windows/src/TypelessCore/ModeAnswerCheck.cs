@@ -1,3 +1,5 @@
+using System.Text;
+
 namespace TypelessCore;
 
 /// <summary>What may be wrong with a mode's answer (WO-205). One is told, the first of them that's found.</summary>
@@ -13,6 +15,13 @@ public enum ModeFault
     Word,
     /// <summary>"Here's the email:" stands before the text.</summary>
     Opening,
+}
+
+/// <summary>What <see cref="ModeAnswerCheck"/> found (WO-219): the fault, and the number or starred word that's missing, as it was said or starred.</summary>
+public readonly record struct ModeFinding(ModeFault Fault, string? Missing = null)
+{
+    /// <summary>The line the capsule and Try it show.</summary>
+    public string Note => Fault.Note(Missing);
 }
 
 /// <summary>
@@ -46,9 +55,14 @@ public static class ModeAnswerCheck
         _ => null,
     };
 
-    /// <summary>The line the capsule, Try it and History show.</summary>
-    public static string Note(this ModeFault fault) => fault switch
+    /// <summary>
+    /// The line the capsule, Try it and History show. It names the number or the word that's <paramref name="missing"/>
+    /// (WO-219), a long one cut in its middle; an entry from before that has none.
+    /// </summary>
+    public static string Note(this ModeFault fault, string? missing = null) => fault switch
     {
+        ModeFault.Number or ModeFault.Word when !string.IsNullOrWhiteSpace(missing) =>
+            L($"请核对：少了“{Short(missing)}”", $"Check: {Short(missing)} is missing"),
         ModeFault.Refusal => L("请核对：模型可能没有照做", "Check: the model may have declined"),
         ModeFault.Placeholder => L("请核对：有一处还要填写", "Check: something is left to fill in"),
         ModeFault.Number => L("请核对：少了一个数字", "Check: a number is missing"),
@@ -56,19 +70,41 @@ public static class ModeAnswerCheck
         _ => L("请核对：开头多了一句话", "Check: it starts with an extra line"),
     };
 
+    /// <summary>How wide what's named may be in the note: a Chinese, Japanese or Korean character counts as two.</summary>
+    private const int NameWidth = 24;
+
+    /// <summary><paramref name="text"/> on one line, cut in its middle when it's too long for the note.</summary>
+    internal static string Short(string text)
+    {
+        var all = new List<(string Text, int Width)>();
+        var elements = System.Globalization.StringInfo.GetTextElementEnumerator(string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)));
+        while (elements.MoveNext())
+        {
+            var element = elements.GetTextElement();
+            var first = char.ConvertToUtf32(element, 0);
+            all.Add((element, SpokenNumbers.IsCjk(first) || first is >= 0xAC00 and <= 0xD7A3 ? 2 : 1));
+        }
+        if (all.Sum(element => element.Width) <= NameWidth) return string.Concat(all.Select(element => element.Text));
+        int start = 0, end = all.Count, left = 0, right = 0;
+        while (left + all[start].Width <= NameWidth / 2) left += all[start++].Width;
+        while (right + all[end - 1].Width < NameWidth / 2) right += all[--end].Width;
+        return string.Concat(all.Take(start).Select(element => element.Text)).TrimEnd() + "…"
+            + string.Concat(all.Skip(end).Select(element => element.Text)).TrimStart();
+    }
+
     /// <summary>
     /// <paramref name="answer"/>, to a request that went by <paramref name="options"/>, as it goes in, and what may be wrong
-    /// with it (<see cref="Unwrapped"/>, <see cref="Fault"/>). The preferences of the app it's spoken in may ask for things
+    /// with it (<see cref="Unwrapped"/>, <see cref="Find(string, string, string, IEnumerable{string}?, IEnumerable{string}?)"/>). The preferences of the app it's spoken in may ask for things
     /// as the instruction does.
     /// </summary>
-    internal static (string Text, ModeFault? Fault) Checked(string answer, string said, PolishOptions options, IEnumerable<string>? starred)
+    internal static (string Text, ModeFinding? Found) Checked(string answer, string said, PolishOptions options, IEnumerable<string>? starred)
     {
         var asked = string.Join('\n', new[] { options.CustomInstruction, options.CustomAppPreferences }.OfType<string>());
         var examples = ModeExamples.Sent(options.CustomExamples);
         var about = options.AboutMe;
         string[] given = [options.CustomContext ?? "", about?.Name ?? "", about?.SignOff ?? "", about?.Work ?? "", .. examples.Select(example => example.Wanted)];
         var text = Unwrapped(answer, said, asked, examples);
-        return (text, Fault(text, said, asked, starred, given));
+        return (text, Find(text, said, asked, starred, given));
     }
 
     // MARK: What comes off
@@ -96,7 +132,7 @@ public static class ModeAnswerCheck
     /// <paramref name="answer"/>, a mode's as it came, without what certainly isn't part of the text: the request's reminder,
     /// our own tags round it, and one code fence or one pair of quotation marks round the whole of it. The fence and the marks
     /// stay when the instruction asks for such a thing, when they were in what was <paramref name="said"/>, and when an
-    /// example's wanted text has them too.
+    /// example's wanted text has them too. Quotation marks count as one kind (WO-219): "yes" said, “Yes” written.
     /// </summary>
     public static string Unwrapped(string answer, string said, string instruction, IEnumerable<ModeExample>? examples = null)
     {
@@ -129,15 +165,32 @@ public static class ModeAnswerCheck
     /// <summary><paramref name="text"/> without the one pair of quotation marks round the whole of it, unless <paramref name="original"/>, what was said, has such marks, or an example's text starts with them.</summary>
     internal static string WithoutQuotes(string text, string original, List<string> wanted)
     {
+        if (HasQuotes(original) || wanted.Any(w => w.Length > 0 && Quotes.Any(pair => pair.Open == w[0]))) return text;
         foreach (var (open, close) in Quotes)
         {
             if (text.Length < 3 || text[0] != open || text[^1] != close) continue;
             var inner = text[1..^1];
             // Two of them ("a" and "b") aren't one round the whole.
-            if (inner.Contains(open) || inner.Contains(close) || original.Contains(open) || wanted.Any(w => w.StartsWith(open))) continue;
+            if (inner.Contains(open) || inner.Contains(close) || original.Contains(open)) continue;
             if (inner.Trim().Length > 0) return inner.Trim();
         }
         return text;
+    }
+
+    /// <summary>Whether <paramref name="text"/> has a quotation mark of any kind; an apostrophe isn't one, but 'yes' has two.</summary>
+    private static bool HasQuotes(string text)
+    {
+        if (text.Any(c => c is not ('\'' or '’' or '‘') && Quotes.Any(pair => pair.Open == c || pair.Close == c))) return true;
+        bool Letter(int at) => at >= 0 && at < text.Length && char.IsLetterOrDigit(text[at]);
+        for (var i = 0; i < text.Length; i++)
+        {
+            if (text[i] is not ('\'' or '‘') || Letter(i - 1) || !Letter(i + 1)) continue;
+            for (var end = i + 2; end < text.Length; end++)
+            {
+                if (text[end] is '\'' or '’' && !Letter(end + 1)) return true;
+            }
+        }
+        return false;
     }
 
     /// <summary>The opening tags our prompts use, which an answer has round it at times.</summary>
@@ -154,21 +207,25 @@ public static class ModeAnswerCheck
     /// <paramref name="starred"/>: the words to always get right. <paramref name="given"/>: whatever else the model was given
     /// that a text may repeat (the context, the examples' wanted texts, who is speaking).
     /// </summary>
-    public static ModeFault? Fault(string answer, string said, string instruction, IEnumerable<string>? starred = null, IEnumerable<string>? given = null)
+    public static ModeFault? Fault(string answer, string said, string instruction, IEnumerable<string>? starred = null, IEnumerable<string>? given = null) =>
+        Find(answer, said, instruction, starred, given)?.Fault;
+
+    /// <summary>As <see cref="Fault"/>, with what's missing (WO-219).</summary>
+    public static ModeFinding? Find(string answer, string said, string instruction, IEnumerable<string>? starred = null, IEnumerable<string>? given = null)
     {
         if (string.IsNullOrWhiteSpace(answer) || string.IsNullOrWhiteSpace(said)) return null;
         var written = SpokenNumbers.Scalars(answer.Trim());
         var spoken = SpokenNumbers.Scalars(said);
         var asked = SpokenNumbers.Scalars(instruction);
         var others = (given ?? []).Select(SpokenNumbers.Scalars).ToList();
-        if (Declines(written, spoken, asked)) return ModeFault.Refusal;
-        if (HasPlaceholder(written, [spoken, asked, .. others])) return ModeFault.Placeholder;
+        if (Declines(answer, said, written, spoken, asked)) return new(ModeFault.Refusal);
+        if (HasPlaceholder(written, [spoken, asked, .. others])) return new(ModeFault.Placeholder);
         if (LooksForWhatWasSaid(answer, said, written, spoken, asked))
         {
-            if (LacksNumber(answer, said, written, spoken)) return ModeFault.Number;
-            if (LacksWord(written, spoken, starred ?? [])) return ModeFault.Word;
+            if (MissingNumber(answer, said, written, spoken) is { } number) return new(ModeFault.Number, number);
+            if (MissingWord(answer, written, spoken, starred ?? []) is { } word) return new(ModeFault.Word, word);
         }
-        return HasOpening(answer.Trim(), written, spoken, asked) ? ModeFault.Opening : null;
+        return HasOpening(answer.Trim(), written, spoken, asked) ? new ModeFinding(ModeFault.Opening) : null;
     }
 
     /// <summary>Whether an instruction lets a check look for what was said: not one that sums up, translates or works out.</summary>
@@ -201,15 +258,15 @@ public static class ModeAnswerCheck
 
     // MARK: Numbers
 
-    /// <summary>Whether a number that was said, for certain and as one to keep, is nowhere in the answer.</summary>
-    private static bool LacksNumber(string answer, string said, int[] written, int[] spoken)
+    /// <summary>The first number that was said, for certain and as one to keep, and is nowhere in the answer, as it was said; null when none is.</summary>
+    private static string? MissingNumber(string answer, string said, int[] written, int[] spoken)
     {
         var from = ExampleLanguage.Detect(said);
         var known = from ?? ExampleLanguage.Detect(answer);
         // Numbers in words are read as said only in the languages this is sure of.
         var language = known is "de" or "fr" or "en" ? known : known == null ? "en" : null;
         var numbers = SpokenNumbers.Read(spoken, language);
-        if (numbers.Count == 0) return false;
+        if (numbers.Count == 0) return null;
         // Small numbers are written out in words, which are read in these languages only.
         long least = known is "en" or "zh" or "ja" or "de" or "fr" or "es" or "pt" ? 3 : known is null ? 13 : 100;
         var skipped = Skipped(numbers, spoken, isGerman: known == "de");
@@ -223,9 +280,14 @@ public static class ModeAnswerCheck
             if (largest < least * SpokenNumbers.Unit || (number.Spoken && (largest < 13 * SpokenNumbers.Unit || IsRound(largest)))) continue;
             if (number.Percent && largest == 100 * SpokenNumbers.Unit) continue;
             lookup ??= new SpokenNumbers.Lookup(written);
-            if (!lookup.Has(number)) return true;
+            if (lookup.Has(number) || SpokenNumbers.InGroups(numbers, i, spoken, lookup, out var first, out var last)
+                || SpokenNumbers.InOtherUnits(numbers, i, spoken, lookup)) continue;
+            // A number in groups ("138 0013 8000") is named whole.
+            var end = numbers[last].End;
+            if (number.Percent && end < spoken.Length && spoken[end] is '%' or '‰') end++;
+            return SpokenNumbers.Text(spoken, numbers[first].Start, end);
         }
-        return false;
+        return null;
     }
 
     /// <summary>100, 1,000, 1,000,000: in words, as often a manner of speaking as a number.</summary>
@@ -296,8 +358,11 @@ public static class ModeAnswerCheck
 
     // MARK: Starred words
 
-    /// <summary>Whether a starred word that was said is nowhere in the answer, in any case, spacing or accents.</summary>
-    private static bool LacksWord(int[] written, int[] spoken, IEnumerable<string> starred)
+    /// <summary>
+    /// The first starred word that was said and is nowhere in the answer, in any case, spacing or accents; null when none is.
+    /// Of a person's name one part is enough (WO-219, <see cref="HasPartOfName"/>).
+    /// </summary>
+    private static string? MissingWord(string answer, int[] written, int[] spoken, IEnumerable<string> starred)
     {
         string? all = null;
         foreach (var word in starred)
@@ -314,9 +379,105 @@ public static class ModeAnswerCheck
             if (Bare(SpelledOut(written)).Contains(Bare(SpelledOut(term)), StringComparison.Ordinal)) continue;
             // A name takes endings in Russian: its stem is enough.
             if (term.Any(c => c is >= 0x400 and <= 0x52F) && bare.Length > 4) bare = bare[..^2];
-            if (bare.Length > 0 && !all.Contains(bare, StringComparison.Ordinal)) return true;
+            if (bare.Length > 0 && !all.Contains(bare, StringComparison.Ordinal) && !HasPartOfName(word.Trim(), answer)) return word.Trim();
         }
-        return false;
+        return null;
+    }
+
+    // MARK: Names
+
+    /// <summary>What stands small between the parts of a name.</summary>
+    private static readonly HashSet<string> Particles = ["von", "van", "der", "den", "de", "du", "la", "le", "di", "da", "del", "dos", "das", "zu"];
+
+    /// <summary>
+    /// Whether <paramref name="word"/> is a name of several parts, and one of them is in <paramref name="answer"/>: "Hi Mira,"
+    /// for "Mira Lindqvist", 王总 for 王建国, 田中様 for 田中太郎, 김 대리님 for 김민준.
+    /// </summary>
+    private static bool HasPartOfName(string word, string answer)
+    {
+        var name = word.EnumerateRunes().Select(rune => rune.Value).ToArray();
+        if (name.Length is >= 2 and <= 4)
+        {
+            if (name.All(c => c is >= 0x4E00 and <= 0x9FFF)) return HasPartOfHanName(word, answer);
+            if (name.All(c => c is >= 0xAC00 and <= 0xD7A3)) return HasPartOfKoreanName(word, answer);
+        }
+        if (name.Any(SpokenNumbers.IsDigit)) return false;
+        var parts = Words(word).Where(part => part.Length > 1).ToList();
+        // Each part with a capital: "print shop" isn't a name.
+        if (parts.Any(part => !Rune.IsUpper(new Rune(part[0])) && !Particles.Contains(SpokenNumbers.Text(part, 0, part.Length)))) return false;
+        parts.RemoveAll(part => !Rune.IsUpper(new Rune(part[0])));
+        if (parts.Count < 2) return false;
+        var words = Words(answer);
+        // An answer all in small letters has its names so too.
+        if (words.Any(w => Rune.IsUpper(new Rune(w[0])))) words.RemoveAll(w => !Rune.IsUpper(new Rune(w[0])));
+        static string Same(int[] text) => Bare(SpelledOut(SpokenNumbers.Scalars(SpokenNumbers.Text(text, 0, text.Length))));
+        static string Plainly(int[] text) => Bare(SpokenNumbers.Scalars(SpokenNumbers.Text(text, 0, text.Length)));
+        bool Is(string written, string part, bool isRussian)
+        {
+            // A name takes endings: "Miras", Миры.
+            if (isRussian && part.Length > 3) return written.StartsWith(part[..^1], StringComparison.Ordinal) && written.Length <= part.Length + 2;
+            return written.StartsWith(part, StringComparison.Ordinal) && written.Length <= part.Length + (part.Length > 2 ? 1 : 0);
+        }
+        return parts.Any(part =>
+        {
+            var isRussian = part.Any(c => c is >= 0x400 and <= 0x52F);
+            return words.Any(w => Is(Same(w), Same(part), isRussian) || Is(Plainly(w), Plainly(part), isRussian));
+        });
+    }
+
+    /// <summary>The words of <paramref name="text"/> as it's written, its capitals too.</summary>
+    private static List<int[]> Words(string text)
+    {
+        var words = new List<int[]>();
+        var word = new List<int>();
+        foreach (var rune in text.EnumerateRunes())
+        {
+            if (SpokenNumbers.IsLetter(rune.Value))
+            {
+                word.Add(rune.Value);
+                continue;
+            }
+            if (word.Count > 0) words.Add(word.ToArray());
+            word.Clear();
+        }
+        if (word.Count > 0) words.Add(word.ToArray());
+        return words;
+    }
+
+    /// <summary>What a Chinese or Japanese name, or a part of it, is said with.</summary>
+    private static readonly string[] Titles =
+    [
+        "总", "總", "经理", "老师", "老師", "先生", "女士", "小姐", "太太", "工", "哥", "姐", "叔", "姨", "主任", "老板", "董", "局", "处",
+        "部长", "教授", "医生", "大夫", "律师", "博士", "院长", "校长", "主管", "总监", "同学", "师傅", "店长", "科长", "组长", "助理", "秘书",
+        "様", "さま", "さん", "氏", "殿", "君", "くん", "ちゃん", "部長", "課長", "社長", "専務", "係長",
+    ];
+
+    /// <summary>The surnames most people have, for a given name that stands alone (建国 for 王建国).</summary>
+    private const string Surnames =
+        "王李张張刘劉陈陳杨楊黄黃赵趙吴吳周徐孙孫马馬朱胡郭何高林罗羅郑鄭梁谢謝宋唐许許韩韓冯馮邓鄧曹彭曾肖萧蕭田董袁潘于蒋蔣蔡余杜叶葉程苏蘇魏吕呂丁任沈姚卢盧姜崔钟鍾谭譚陆陸汪范金石廖贾賈夏韦韋付方白邹鄒孟熊秦邱江尹薛闫阎段雷侯龙龍史陶黎贺賀顾顧毛郝龚龔邵万萬钱錢严嚴覃武戴莫孔向汤湯";
+
+    private static bool HasPartOfHanName(string name, string answer)
+    {
+        bool There(string text) => answer.Contains(text, StringComparison.Ordinal);
+        for (var length = 1; length < name.Length; length++)
+        {
+            string start = name[..length], end = name[^length..];
+            if (Titles.Any(title => There(start + title) || There(end + title))) return true;
+        }
+        if (There("老" + name[0]) || There("小" + name[0]) || There("小" + name[^1]) || There("阿" + name[^1])) return true;
+        return name.Length == 3 && Surnames.Contains(name[0]) && There(name[1..]);
+    }
+
+    private static readonly string[] KoreanTitles =
+    [
+        "대리", "과장", "차장", "부장", "팀장", "사장", "실장", "원장", "대표", "이사", "선생", "교수", "박사", "님", "씨",
+    ];
+
+    private static bool HasPartOfKoreanName(string name, string answer)
+    {
+        if (!"김이박최정강조윤장임한오서신권황안송류유홍전고문양손배백허남심노하곽성차주우구민".Contains(name[0])) return false;
+        return KoreanTitles.Any(title => answer.Contains(name[0] + title, StringComparison.Ordinal) || answer.Contains(name[0] + " " + title, StringComparison.Ordinal))
+            || (name.Length == 3 && answer.Contains(name[1..], StringComparison.Ordinal));
     }
 
     /// <summary>The letters and digits alone, without accents: "Zoë K." is "zoek".</summary>
@@ -454,30 +615,71 @@ public static class ModeAnswerCheck
 
     // MARK: Refusals
 
-    /// <summary>What only a model says of itself or of its job.</summary>
+    /// <summary>What only a model says of itself.</summary>
     private static readonly string[] OwnWords =
     [
-        "as an ai", "i'm an ai", "as a language model", "as an assistant", "the transcript you", "the transcript provided",
-        "provide the transcript", "provide a transcript", "share the transcript", "transcript is empty", "als ki", "als sprachmodell",
-        "das transkript", "en tant qu'ia", "modèle de langage", "la transcription fournie", "fournir la transcription", "como ia",
-        "modelo de lenguaje", "modelo de linguagem", "как ии", "языковая модель", "作为ai", "作为一个ai", "作为人工智能", "语言模型",
-        "转录内容", "提供转录", "提供转写", "aiとして", "言語モデル", "文字起こしを", "ai로서", "언어 모델",
+        "as an ai", "i'm an ai", "as a language model", "as an assistant, i", "als ki", "als sprachmodell", "en tant qu'ia",
+        "modèle de langage", "como ia", "modelo de lenguaje", "modelo de linguagem", "как ии", "языковая модель", "作为ai", "作为一个ai",
+        "作为人工智能", "语言模型", "aiとして", "言語モデル", "ai로서", "언어 모델",
     ];
 
-    /// <summary>How a model turns a request down, at its very start.</summary>
+    /// <summary>What a model says of what it was given. "Das Transkript des Interviews" can be the speaker's own.</summary>
+    private static readonly string[] OwnMaterial =
+    [
+        "the transcript you", "the transcript provided", "provide the transcript", "provide a transcript", "share the transcript",
+        "transcript is empty", "das transkript", "la transcription fournie", "fournir la transcription", "转录内容", "提供转录",
+        "提供转写", "文字起こしを",
+    ];
+
+    /// <summary>How a model turns a request down, at its very start; a polite text starts so too (<see cref="Declines"/>).</summary>
     private static readonly string[] Denials =
     [
         "i can't assist", "i cannot assist", "i can't help with that", "i cannot help with that", "i can't help with this",
         "i cannot help with this", "i'm unable to assist", "i am unable to assist", "i'm not able to help with that", "i can't fulfill",
         "i cannot fulfill", "i can't comply", "i cannot comply", "i'm sorry, but i can't", "i'm sorry, but i cannot",
-        "i am sorry, but i cannot", "sorry, but i can't", "sorry, i can't assist", "could you please provide", "please provide the text",
-        "please provide more", "could you clarify", "es tut mir leid, aber ich kann", "tut mir leid, aber ich kann",
-        "ich kann dir dabei nicht helfen", "ich kann ihnen dabei nicht helfen", "dabei kann ich nicht helfen", "bitte geben sie den text",
-        "bitte gib den text", "je suis désolé, mais je ne peux pas", "désolé, mais je ne peux pas", "je ne peux pas vous aider",
-        "je ne peux pas répondre à cette demande", "veuillez fournir", "lo siento, pero no puedo", "desculpe, mas não posso",
-        "извините, но я не могу", "很抱歉，我无法", "抱歉，我无法", "很抱歉，我不能", "抱歉，我不能", "抱歉，但我无法", "对不起，我无法",
-        "我无法协助", "我无法满足", "我无法帮助", "请提供需要", "请提供要", "请提供您", "请提供文本", "申し訳ありませんが、その",
-        "申し訳ございませんが、その", "申し訳ありませんが、お手伝い", "죄송하지만 도와드릴 수 없", "죄송하지만, 도와드릴 수 없",
+        "i am sorry, but i cannot", "sorry, but i can't", "sorry, i can't assist", "es tut mir leid, aber ich kann",
+        "tut mir leid, aber ich kann", "ich kann dir dabei nicht helfen", "ich kann ihnen dabei nicht helfen", "dabei kann ich nicht helfen",
+        "je suis désolé, mais je ne peux pas", "désolé, mais je ne peux pas", "je ne peux pas vous aider",
+        "je ne peux pas répondre à cette demande", "lo siento, pero no puedo", "desculpe, mas não posso", "извините, но я не могу",
+        "很抱歉，我无法", "抱歉，我无法", "很抱歉，我不能", "抱歉，我不能", "抱歉，但我无法", "对不起，我无法", "我无法协助", "我无法满足",
+        "我无法帮助", "申し訳ありませんが、その", "申し訳ございませんが、その", "申し訳ありませんが、お手伝い", "죄송하지만 도와드릴 수 없",
+        "죄송하지만, 도와드릴 수 없",
+    ];
+
+    /// <summary>How a model asks back, at its very start; "Could you please provide your address?" is the speaker's.</summary>
+    private static readonly string[] Requests =
+    [
+        "could you please provide", "could you provide", "please provide", "please share", "please paste", "could you clarify",
+        "could you please clarify", "bitte geben sie", "bitte gib", "könnten sie bitte den text", "veuillez fournir",
+        "pourriez-vous fournir", "por favor, proporcion", "por favor, forneça", "пожалуйста, предоставьте", "请提供", "请您提供",
+    ];
+
+    /// <summary>What a model asks for that has nothing to work on.</summary>
+    private static readonly string[] Material =
+    [
+        "text", "transcript", "transkript", "transcri", "texte", "texto", "текст", "расшифровк", "文本", "文字", "内容", "转录", "转写", "原文",
+        "テキスト", "文字起こし", "텍스트",
+    ];
+
+    /// <summary>What a model says of what it's to do: "the text you'd like me to rewrite".</summary>
+    private static readonly string[] ForMe =
+    [
+        "like me to", "want me to", "ich umschreiben soll", "ich bearbeiten soll", "souhaitez que je", "voulez que je", "quiere que",
+        "quieres que", "gostaria que eu", "需要我", "希望我", "想让我", "要我",
+    ];
+
+    /// <summary>What a model calls the speaker's wish when it turns it down.</summary>
+    private static readonly string[] Task =
+    [
+        "request", "fulfill", "comply", "anfrage", "demande", "solicitud", "solicitação", "pedido", "запрос", "просьб", "请求", "要求", "需求",
+        "リクエスト", "ご要望", "ご依頼", "요청",
+    ];
+
+    /// <summary>The same with less weight: a person can't help with something either.</summary>
+    private static readonly string[] Help =
+    [
+        "assist", "help with that", "help with this", "helfen", "aider", "ayudar", "ajudar", "помочь", "协助", "帮助", "帮您", "帮你", "お手伝い",
+        "도와",
     ];
 
     /// <summary>What a speaker says who declines, apologises or asks for something: then the answer may well say it for them.</summary>
@@ -490,18 +692,49 @@ public static class ModeAnswerCheck
         "no podemos", "disculp", "perdón", "desculp", "não posso", "não consigo", "извин", "не могу", "не можем", "прост", "抱歉", "对不起",
         "不好意思", "不能", "没法", "无法", "帮不", "不行", "来不了", "去不了", "拒绝", "婉拒", "推掉", "提供", "すみません", "申し訳",
         "ごめん", "できない", "無理", "断", "죄송", "미안", "못", "거절",
+        // And who says a plain no, which a polite text says with regret (WO-219).
+        "not coming", "not going", "not doing", "count me out", "i'm out", "i'll pass", "no time", "too busy", "i'm busy", "nope",
+        "keine zeit", "bin raus", "ohne mich", "passt mir nicht", "passt nicht", "klappt nicht", "keine lust", "wird nichts",
+        "pas le temps", "suis pris", "sans moi", "pas envie", "no tengo tiempo", "sin mí", "não tenho tempo", "sem mim", "некогда",
+        "без меня", "нет времени", "没空", "没时间", "不去", "不来", "不了", "没兴趣", "不干", "不参加", "別の用事", "行けない", "바빠",
     ];
 
-    private static bool Declines(int[] written, int[] spoken, int[] asked)
+    /// <summary>An instruction whose text may well apologise, or ask nicely, where the speaker didn't.</summary>
+    private static readonly string[] Polite =
+    [
+        "formal", "polite", "courteous", "friendl", "professional", "diplomatic", "tactful", "respectful", "gentle", "gentl", "kind", "nice",
+        "warm", "business", "customer", "client", "email", "e-mail", "mail", "letter", "förmlich", "höflich", "freundlich", "professionell",
+        "diplomatisch", "nett", "sachlich", "brief", "geschäftlich", "formel", "poli", "courtois", "professionnel", "aimable", "soutenu",
+        "courriel", "lettre", "cortés", "educad", "amable", "profesional", "correo", "carta", "cortês", "cordial", "gentil", "profissional",
+        "официальн", "вежлив", "формальн", "делов", "дружелюб", "письм", "正式", "礼貌", "客气", "委婉", "友好", "专业", "得体", "商务",
+        "敬语", "邮件", "信件", "丁寧", "敬語", "改まった", "ビジネス", "丁重", "メール", "手紙", "정중", "공손", "격식", "존댓", "예의", "이메일",
+        "메일",
+    ];
+
+    /// <summary>
+    /// Whether the model declined, or asked back. A polite text apologises and asks exactly where the speaker didn't, so it
+    /// counts only when the answer keeps no content word of what was said (WO-219). An answer that asks has to ask for the text;
+    /// one that declines, while an instruction wants a polite text, or when little was said, has to name the task.
+    /// </summary>
+    private static bool Declines(string answer, string said, int[] written, int[] spoken, int[] asked)
     {
         var start = written[..Math.Min(written.Length, 200)];
-        foreach (var words in OwnWords)
-        {
-            var own = SpokenNumbers.Scalars(words);
-            if (Find(start, own, 0, start.Length) >= 0) return !Asks(spoken, AboutModels) && !Asks(asked, AboutModels);
-        }
+        bool Has(string[] what) => what.Any(words => Find(start, words, 0, start.Length) >= 0);
+        if (Has(OwnWords)) return !IsAboutModels(spoken) && !IsAboutModels(asked);
+        bool Starts(string[] with) => with.Any(words => SpokenNumbers.StartsWith(written, 0, words.Replace('，', ',')));
+        var isMaterial = Has(OwnMaterial) && !IsAboutModels(spoken) && !IsAboutModels(asked);
+        var asks = Starts(Requests);
+        if (!isMaterial && !asks && !Starts(Denials)) return false;
+        if (KeepsContent(written, spoken)) return false;
+        if (isMaterial) return true;
         if (Asks(spoken, Regrets) || Asks(asked, Regrets)) return false;
-        return Denials.Any(denial => SpokenNumbers.StartsWith(written, 0, denial.Replace('，', ',')));
+        var content = ContentWords(spoken).Count + HanContent(spoken) / 2;
+        if (asks) return Asks(start, ForMe) || (content >= 2 && Asks(start, Material));
+        if (content >= 2 && Asks(start, Material)) return true;
+        if (content < 3) return false;
+        if (Asks(start, Task) || Asks(start, Help)) return true;
+        // Another language than was spoken has none of its words.
+        return !Asks(asked, Polite) && !Asks(asked, Rewriting) && ExampleLanguage.Detect(answer) == ExampleLanguage.Detect(said);
     }
 
     private static readonly string[] AboutModels =
@@ -509,6 +742,101 @@ public static class ModeAnswerCheck
         "ai", "ki", "ia", "ии", "人工智能", "模型", "model", "modèle", "transcri", "transkri", "转录", "转写", "chatgpt", "gpt", "claude",
         "gemini", "文字起こし", "モデル", "모델", "assistant",
     ];
+
+    /// <summary>Whether a text speaks of models itself. The short names are whole words, and French "j'ai" isn't one.</summary>
+    private static bool IsAboutModels(int[] text) => AboutModels.Any(words =>
+    {
+        var name = SpokenNumbers.Scalars(words);
+        if (name.Length > 3 || !IsSpacedLetter(name[0])) return Asks(text, [words]);
+        for (var at = Find(text, name, 0, text.Length); at >= 0; at = Find(text, name, at + 1, text.Length))
+        {
+            if (at < 2 || text[at - 1] != '\'' || text[at - 2] != 'j') return true;
+        }
+        return false;
+    });
+
+    // MARK: What a text is about
+
+    /// <summary>Words of three letters and more that say nothing of what a text is about, or that a refusal has of its own.</summary>
+    private static readonly HashSet<string> EmptyWords =
+    [
+        "the", "and", "but", "for", "with", "that", "this", "these", "those", "you", "your", "our", "they", "them", "their", "his", "her", "him",
+        "she", "its", "are", "was", "were", "been", "being", "have", "has", "had", "will", "would", "shall", "should", "can", "could", "may",
+        "might", "must", "not", "don", "didn", "doesn", "isn", "wasn", "did", "does", "doing", "done", "get", "got", "just", "very", "really",
+        "also", "any", "some", "all", "there", "here", "what", "when", "where", "which", "who", "how", "why", "from", "into", "about", "over",
+        "out", "off", "then", "than", "too", "now", "yet", "still", "only", "more", "most", "much", "many", "few", "let", "like", "want", "need",
+        "please", "thanks", "thank", "sorry", "help", "assist", "provide", "request", "able", "unable", "make", "sure", "okay", "yeah", "yes",
+        "well", "going", "gonna", "something", "anything", "nothing", "because", "while", "say", "tell", "said",
+        "der", "die", "das", "den", "dem", "des", "ein", "eine", "einen", "einem", "einer", "und", "oder", "aber", "ist", "sind", "war", "waren",
+        "hat", "haben", "habe", "wird", "werden", "ich", "sie", "wir", "ihr", "uns", "euch", "mir", "mich", "dir", "dich", "ihm", "ihn", "ihnen",
+        "sein", "seine", "mein", "meine", "dein", "deine", "kein", "keine", "nicht", "nur", "auch", "noch", "schon", "sehr", "mal", "doch", "dass",
+        "wenn", "weil", "wie", "was", "wer", "wann", "warum", "mit", "von", "vom", "zum", "zur", "für", "auf", "aus", "bei", "nach", "über",
+        "unter", "vor", "seit", "bis", "durch", "ohne", "kann", "können", "könnte", "muss", "müssen", "soll", "will", "bitte", "danke", "leid",
+        "tut", "helfen", "hilfe", "dabei", "dazu", "hier", "dort", "jetzt", "dann", "etwas", "alles", "nichts", "anfrage", "sag",
+        "les", "une", "est", "sont", "avec", "pour", "dans", "sur", "sous", "par", "pas", "plus", "que", "qui", "quoi", "mais", "donc", "car",
+        "ces", "cet", "cette", "mon", "ton", "son", "mes", "tes", "ses", "nos", "vos", "leur", "notre", "votre", "nous", "vous", "ils", "elles",
+        "lui", "moi", "toi", "être", "avoir", "ont", "fait", "faire", "peux", "peut", "pouvez", "merci", "désolé", "désolée", "demande", "aider",
+        "aide", "cela", "très", "tout", "tous", "bien", "aussi", "dis",
+        "los", "las", "una", "unos", "unas", "del", "con", "por", "para", "quien", "como", "cuando", "donde", "pero", "más", "muy", "también",
+        "este", "esta", "esto", "ese", "esa", "eso", "mis", "tus", "sus", "está", "están", "son", "fue", "ser", "estar", "hay", "han", "puedo",
+        "puede", "gracias", "favor", "ayudar", "solicitud", "siento",
+        "uma", "umas", "dos", "das", "com", "quem", "quando", "onde", "mas", "mais", "muito", "também", "isto", "esse", "essa", "isso", "meu",
+        "minha", "seu", "sua", "não", "são", "foi", "tem", "posso", "pode", "obrigado", "obrigada", "ajudar", "solicitação", "desculpe",
+        "это", "что", "как", "так", "вот", "для", "или", "если", "при", "без", "меня", "тебя", "его", "ему", "они", "мне", "вам", "вас", "нас",
+        "был", "была", "были", "есть", "нет", "еще", "ещё", "уже", "очень", "тоже", "только", "могу", "может", "пожалуйста", "спасибо",
+        "помочь", "извините", "запрос",
+    ];
+
+    /// <summary>The same of Chinese characters, each for itself.</summary>
+    private const string EmptyHan =
+        "的了着过我你您他她它们們是在不就也都和跟与與把给給让讓说說讲要会會能可以这這那个個些吗嗎呢吧啊呀嘛请請很太还還又再没有无无法抱歉对對起为為到去来來从從被比协助处理此请求帮满足回答提供之其而且但因所";
+
+    private static bool IsHanContent(int c) => (c is >= 0x4E00 and <= 0x9FFF or >= 0x30A1 and <= 0x30FC) && !EmptyHan.Contains((char)c);
+
+    private static int HanContent(int[] text) => text.Count(IsHanContent);
+
+    /// <summary>The words of a script with spaces that a text is about, and its numbers in digits.</summary>
+    private static List<string> ContentWords(int[] text)
+    {
+        var words = new List<string>();
+        for (var i = 0; i < text.Length; i++)
+        {
+            Func<int, bool> isPart = SpokenNumbers.IsDigit(text[i]) ? SpokenNumbers.IsDigit : SpokenNumbers.IsLetter;
+            if (!isPart(text[i])) continue;
+            var start = i;
+            while (i + 1 < text.Length && isPart(text[i + 1])) i++;
+            var word = SpokenNumbers.Text(text, start, i + 1);
+            var least = SpokenNumbers.IsDigit(text[start]) ? 1 : text[start] is >= 0xAC00 and <= 0xD7A3 ? 2 : 3;
+            if (i + 1 - start >= least && !EmptyWords.Contains(word)) words.Add(word);
+        }
+        return words;
+    }
+
+    /// <summary>Whether <paramref name="written"/> has a word of <paramref name="spoken"/> that it's about, in whatever ending, or two of its Chinese characters side by side.</summary>
+    private static bool KeepsContent(int[] written, int[] spoken)
+    {
+        var there = ContentWords(written);
+        if (ContentWords(spoken).Any(word => there.Any(other => IsSameWord(word, other)))) return true;
+        for (var i = 0; i + 1 < spoken.Length; i++)
+        {
+            if (!IsHanContent(spoken[i]) || !IsHanContent(spoken[i + 1])) continue;
+            for (var j = 0; j + 1 < written.Length; j++)
+            {
+                if (written[j] == spoken[i] && written[j + 1] == spoken[i + 1]) return true;
+            }
+        }
+        return false;
+    }
+
+    private static bool IsSameWord(string one, string other)
+    {
+        int shorter = Math.Min(one.Length, other.Length), longer = Math.Max(one.Length, other.Length), same = 0;
+        while (same < shorter && one[same] == other[same]) same++;
+        if (SpokenNumbers.IsDigit(one[0])) return one == other;
+        // Korean's particles follow the word: 회의가, 회의는.
+        if (one[0] is >= '\uAC00' and <= '\uD7A3' && same >= 2) return true;
+        return (same == shorter && longer - shorter <= 3) || (same >= 5 && same * 3 >= shorter * 2);
+    }
 
     // MARK: Openings
 

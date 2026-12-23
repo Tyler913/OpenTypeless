@@ -41,6 +41,8 @@ public struct SegmentedPolishResult: Sendable {
     public internal(set) var earlyParts = 0
     /// What may be wrong with a mode's answer, which goes in all the same (WO-205, see `ModeAnswerCheck`); a mode's only.
     public internal(set) var fault: ModeFault? = nil
+    /// The number or starred word `fault` is about, as it was said (WO-219); shown and kept in History, never logged.
+    public internal(set) var missing: String? = nil
 
     /// Every answer that came back, used or not, for pricing.
     public var answers: [HedgedPolishResult] {

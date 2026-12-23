@@ -676,10 +676,10 @@ public static class CustomModes
         }
         if (cancellationToken.IsCancellationRequested) throw ApiException.Cancelled();
         var unusable = Fallback(answer.Result);
-        var (text, fault) = unusable == null ? ModeAnswerCheck.Checked(answer.Result.Text, transcript, primary.Options, starred) : ("", null);
+        var (text, found) = unusable == null ? ModeAnswerCheck.Checked(answer.Result.Text, transcript, primary.Options, starred) : ("", null);
         if (text.Length == 0) unusable ??= PolishFallback.Failed;
         var part = new SegmentedPolishResult.Part(transcript, answer, unusable, null);
-        return new SegmentedPolishResult(text, [part], answer.FirstTokenSeconds, clock.Elapsed.TotalSeconds) { Fault = fault };
+        return new SegmentedPolishResult(text, [part], answer.FirstTokenSeconds, clock.Elapsed.TotalSeconds) { Fault = found?.Fault, Missing = found?.Missing };
     }
 }
 

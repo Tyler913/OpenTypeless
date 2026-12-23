@@ -597,7 +597,7 @@ public enum CustomModes {
         }
         if Task.isCancelled { throw APIError.cancelled }
         var unusable = fallback(answer.result)
-        var checked = ModeAnswerCheck.Checked(text: "", fault: nil)
+        var checked = ModeAnswerCheck.Checked(text: "", found: nil)
         if unusable == nil {
             checked = ModeAnswerCheck.checked(answer.result.text, said: transcript, options: primary.options, starred: starred)
             if checked.text.isEmpty { unusable = .failed }
@@ -605,7 +605,8 @@ public enum CustomModes {
         let part = SegmentedPolishResult.Part(transcript: transcript, answer: answer, fallback: unusable, error: nil)
         var result = SegmentedPolishResult(text: checked.text, parts: [part], firstTokenSeconds: answer.firstTokenSeconds,
                                            totalSeconds: ProcessInfo.processInfo.systemUptime - start)
-        result.fault = checked.fault
+        result.fault = checked.found?.fault
+        result.missing = checked.found?.missing
         return result
     }
 }

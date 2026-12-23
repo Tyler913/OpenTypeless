@@ -3,8 +3,12 @@ import Testing
 @testable import TypelessCore
 
 /// A fake clean-up provider for a custom mode's run (WO-124): it keeps each request's body, and answers with `text`, or
-/// fails while `fails` is set. Separate from the other mock servers, so it can't race their tests.
+/// fails while `fails` is set; a model with a `Behaviour` answers as that says instead (WO-165). Separate from the other
+/// mock servers, so it can't race their tests.
 final class CustomModeServer: URLProtocol {
+    /// How long a model waits before it answers at all, with which status, and what.
+    struct Behaviour { var delay: Double = 0; var status = 200; var text = "ok" }
+    nonisolated(unsafe) static var behaviours: [String: Behaviour] = [:]
     nonisolated(unsafe) static var text = "ok"
     nonisolated(unsafe) static var fails = false
     nonisolated(unsafe) static var bodies: [[String: Any]] = []
@@ -12,7 +16,8 @@ final class CustomModeServer: URLProtocol {
 
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
-    override func stopLoading() {}
+    override func stopLoading() { Self.lock.withLock { stopped = true } }
+    private var stopped = false
 
     override func startLoading() {
         var body = request.httpBody ?? Data()
@@ -27,27 +32,39 @@ final class CustomModeServer: URLProtocol {
             stream.close()
         }
         let json = (try? JSONSerialization.jsonObject(with: body) as? [String: Any]) ?? [:]
-        let (answer, failing) = Self.lock.withLock { () -> (String, Bool) in
+        let behaviour = Self.lock.withLock { () -> Behaviour in
             Self.bodies.append(json)
-            return (Self.text, Self.fails)
+            return Self.behaviours[json["model"] as? String ?? ""] ?? Behaviour(status: Self.fails ? 400 : 200, text: Self.text)
         }
-        let escaped = answer.replacingOccurrences(of: "\"", with: "\\\"")
-        let data = failing
+        guard behaviour.delay > 0 else { return respond(behaviour) }
+        DispatchQueue.global().asyncAfter(deadline: .now() + behaviour.delay) { [self] in
+            guard !Self.lock.withLock({ self.stopped }) else { return }
+            self.respond(behaviour)
+        }
+    }
+
+    private func respond(_ behaviour: Behaviour) {
+        let escaped = behaviour.text.replacingOccurrences(of: "\"", with: "\\\"")
+        let data = behaviour.status != 200
             ? Data(#"{"error":{"message":"upstream down"}}"#.utf8)
             : Data("data: {\"choices\":[{\"delta\":{\"content\":\"\(escaped)\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n".utf8)
-        let response = HTTPURLResponse(url: request.url!, statusCode: failing ? 400 : 200, httpVersion: nil, headerFields: nil)!
+        let response = HTTPURLResponse(url: request.url!, statusCode: behaviour.status, httpVersion: nil, headerFields: nil)!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: data)
         client?.urlProtocolDidFinishLoading(self)
     }
 
-    static func reset(text: String, fails: Bool) {
+    static func reset(text: String, fails: Bool, behaviours: [String: Behaviour] = [:]) {
         lock.withLock {
             self.text = text
             self.fails = fails
+            self.behaviours = behaviours
             bodies = []
         }
     }
+
+    /// The model each request asked for, in order.
+    static var models: [String] { lock.withLock { bodies.map { $0["model"] as? String ?? "" } } }
 
     static var systemMessages: [String] {
         lock.withLock {
@@ -117,5 +134,89 @@ final class CustomModeServer: URLProtocol {
         let cleanUp = try await SegmentedPolish.run(transcript: Self.transcript, primary: CustomModeServer.route("m"), backup: nil)
         #expect(cleanUp.text == "Tell Sam the meeting moved to Thursday.")
         #expect(CustomModeServer.systemMessages.allSatisfy { !$0.contains("<instruction>") })
+    }
+
+    // MARK: A mode's own model, and the backup (WO-165)
+
+    static let own = CustomMode(id: "notes", name: "Meeting notes", instruction: instruction, model: "own",
+                                modelProvider: "openrouter")
+    static let plain = CustomMode(id: "notes", name: "Meeting notes", instruction: instruction)
+
+    /// What the mode's request is, as the session makes it from the clean-up's routes.
+    private func run(_ mode: CustomMode, deadline: Double? = nil) async throws -> SegmentedPolishResult {
+        let routes = CustomModes.routes(primary: CustomModeServer.route("clean"), backup: CustomModeServer.route("backup"), mode: mode)
+        return try await CustomModes.run(transcript: Self.transcript, primary: routes.primary, backup: routes.backup,
+                                         deadline: deadline)
+    }
+
+    /// The mode's own model takes 2 s to its first token: its answer goes in, and the backup is never asked.
+    @Test func aModesOwnModelIsWaitedFor() async throws {
+        CustomModeServer.reset(text: "", fails: false, behaviours: ["own": .init(delay: 2, text: "Notes: Thursday."),
+                                                                    "backup": .init(text: "B")])
+        let outcome = try await run(Self.own)
+        #expect(outcome.text == "Notes: Thursday.")
+        #expect(CustomModeServer.models == ["own"])
+        #expect(outcome.billed.map(\.model) == ["own"])
+        var notices = ModeBackupNotices()
+        let told = notices.notice(for: Self.own, provider: .openrouter, answer: outcome)
+        #expect(told == nil)
+    }
+
+    /// The mode's own model fails: the backup answers at once, and the primary is asked once. A provider doesn't bill a
+    /// request it refused, so only the answer is counted.
+    @Test func theBackupAnswersWhenTheModesOwnModelFails() async throws {
+        for status in [500, 404] {
+            CustomModeServer.reset(text: "", fails: false, behaviours: ["own": .init(status: status),
+                                                                        "backup": .init(text: "Notes: Thursday.")])
+            let outcome = try await run(Self.own)
+            #expect(outcome.text == "Notes: Thursday.", "\(status)")
+            #expect(CustomModeServer.models == ["own", "backup"], "\(status)")
+            #expect(outcome.billed.map(\.model) == ["backup"], "\(status)")
+            // Said once a mode, for as long as the app runs.
+            var notices = ModeBackupNotices()
+            let first = inLanguage(.en) { notices.notice(for: Self.own, provider: .openrouter, answer: outcome) }
+            #expect(first == "“Meeting notes” ran on the backup model: its own didn't answer")
+            let second = notices.notice(for: Self.own, provider: .openrouter, answer: outcome)
+            #expect(second == nil)
+            var other = Self.own
+            other.id = "other"
+            let another = notices.notice(for: other, provider: .openrouter, answer: outcome)
+            #expect(another != nil)
+            // Not for a mode on the clean-up's model, nor one whose model is another provider's.
+            var fresh = ModeBackupNotices()
+            let onCleanUps = fresh.notice(for: Self.plain, provider: .openrouter, answer: outcome)
+            let elsewhere = fresh.notice(for: Self.own, provider: .openai, answer: outcome)
+            #expect(onCleanUps == nil && elsewhere == nil)
+        }
+    }
+
+    /// The mode's own model misses its first-token deadline: the backup answers, and the primary, which read the prompt, is
+    /// counted once.
+    @Test func theBackupAnswersWhenTheModesOwnModelMissesItsDeadline() async throws {
+        CustomModeServer.reset(text: "", fails: false, behaviours: ["own": .init(delay: 60),
+                                                                    "backup": .init(text: "Notes: Thursday.")])
+        let outcome = try await run(Self.own, deadline: 1)
+        #expect(outcome.text == "Notes: Thursday.")
+        #expect(CustomModeServer.models == ["own", "backup"])
+        #expect(outcome.billed.map(\.model) == ["backup", "own"])
+        #expect(outcome.billed.last?.usage?.estimated == true)
+        #expect((outcome.billed.last?.usage?.inputTokens ?? 0) > 100)
+    }
+
+    /// A mode on the clean-up's model, a short transcript, and a primary that takes 2 s: the backup starts at 0.55 s, as the
+    /// clean-up's does.
+    @Test func aModeWithoutItsOwnModelRacesTheBackup() async throws {
+        CustomModeServer.reset(text: "", fails: false, behaviours: ["clean": .init(delay: 2, text: "A"),
+                                                                    "backup": .init(delay: 0.1, text: "B")])
+        let start = ProcessInfo.processInfo.systemUptime
+        async let running = run(Self.plain)
+        while CustomModeServer.models.count < 2, ProcessInfo.processInfo.systemUptime - start < 5 {
+            try await Task.sleep(nanoseconds: 5_000_000)
+        }
+        let started = ProcessInfo.processInfo.systemUptime - start
+        let outcome = try await running
+        #expect(CustomModeServer.models == ["clean", "backup"])
+        #expect(started > 0.5 && started < 1.9, "\(started)")
+        #expect(outcome.text == "B")
     }
 }

@@ -1,5 +1,5 @@
 {
-  "comment": "WO-124: the speaker's own modes (CustomModes): what makes a mode (validate: trimming, duplicates without regard to case, length limits, the 7th refused), the capsule's badge for long and CJK names (WO-134: cut at the last space, or failing one the last hyphen, that keeps at least badgeWordMinimum characters; otherwise at a character), the first free key slot, and what's kept of a saved or imported list (at most 6). Shared by macos/Tests/TypelessCoreTests/CustomModeTests.swift and windows/tests/TypelessCore.Tests/CustomModeTests.cs. WO-144: speculation says whether release takes over a mode's request started while the speaker paused (the same laid-out transcript, scalar by scalar, mode and instruction, and no translation chord), speculationSpend when one may start (not near the spend limit). WO-145: fileTranscripts, whether a mode can run on a transcribed file's transcript (at most fileTranscriptLimit characters, trimmed, CJK, emoji and an accented letter one each); each transcript is before + unit × count + after. WO-148: a speculation case with a state (running, answered, errored, cancelled) also says whether release adopts it: only one still out or answered. WO-155: speculationSpend's started is how many this dictation started ahead of time already: at most speculationLimit (3). WO-149: fileTranscripts give each transcript's tokenEstimate (a CJK character one token, any other run of scalars a quarter token each, rounded up) and whether it fits fileTokenLimit tokens, trimmed; fileTranscriptLimit is that limit in English characters (4 a token). modeTimeout: a mode's request's whole cap, min(300, 30 + maxTokens / 40) seconds. WO-152: speculation compares the context too; modeContext is how a mode's context is saved. WO-157: speculationSpend's contextReady (absent: true) is whether the context the mode takes is in: none starts while it isn't, and that doesn't count toward the limit. WO-158: modeFirstToken, a mode's request's first-token deadline, min(45, 10 + tokenEstimate / 1000) seconds in integer division (each transcript is unit × count); redoFailure, which message a redo as a mode gives (tookTooLong: a file whose request timed out; tooLong: a file whose answer was cut off; couldntRun: anything else). WO-161: modeModel, how a mode's own model is saved and which model each route asks for; speculation compares the model too. WO-166: modelProvider, the provider a mode's model was chosen from: whether the model applies with the clean-up's provider, and what a list read from Settings or a file 3.21.0 wrote is given.",
+  "comment": "WO-124: the speaker's own modes (CustomModes): what makes a mode (validate: trimming, duplicates without regard to case, length limits, the 7th refused), the capsule's badge for long and CJK names (WO-134: cut at the last space, or failing one the last hyphen, that keeps at least badgeWordMinimum characters; otherwise at a character), the first free key slot, and what's kept of a saved or imported list (at most 6). Shared by macos/Tests/TypelessCoreTests/CustomModeTests.swift and windows/tests/TypelessCore.Tests/CustomModeTests.cs. WO-144: speculation says whether release takes over a mode's request started while the speaker paused (the same laid-out transcript, scalar by scalar, mode and instruction, and no translation chord), speculationSpend when one may start (not near the spend limit). WO-145: fileTranscripts, whether a mode can run on a transcribed file's transcript (at most fileTranscriptLimit characters, trimmed, CJK, emoji and an accented letter one each); each transcript is before + unit × count + after. WO-148: a speculation case with a state (running, answered, errored, cancelled) also says whether release adopts it: only one still out or answered. WO-155: speculationSpend's started is how many this dictation started ahead of time already: at most speculationLimit (3). WO-149: fileTranscripts give each transcript's tokenEstimate (a CJK character one token, any other run of scalars a quarter token each, rounded up) and whether it fits fileTokenLimit tokens, trimmed; fileTranscriptLimit is that limit in English characters (4 a token). modeTimeout: a mode's request's whole cap, min(300, 30 + maxTokens / 40) seconds. WO-152: speculation compares the context too; modeContext is how a mode's context is saved. WO-157: speculationSpend's contextReady (absent: true) is whether the context the mode takes is in: none starts while it isn't, and that doesn't count toward the limit. WO-158: modeFirstToken, a mode's request's first-token deadline, min(45, 10 + tokenEstimate / 1000) seconds in integer division (each transcript is unit × count); redoFailure, which message a redo as a mode gives (tookTooLong: a file whose request timed out; tooLong: a file whose answer was cut off; couldntRun: anything else). WO-161: modeModel, how a mode's own model is saved and which model each route asks for; speculation compares the model too. WO-165: hedgeDelay, how long a mode's request runs before the backup joins it, min(5, 0.55 + max(0, tokenEstimate - 1000) / 4000) seconds (each transcript is unit × count); modeFirstToken's ownModel (absent: false) is a mode whose own model applies: 20 seconds at least, and no race. WO-166: modelProvider, the provider a mode's model was chosen from: whether the model applies with the clean-up's provider, and what a list read from Settings or a file 3.21.0 wrote is given.",
   "limit": 6,
   "nameLimit": 24,
   "instructionLimit": 1500,
@@ -1109,6 +1109,68 @@
       "count": 60000,
       "tokenEstimate": 60000,
       "seconds": 45
+    },
+    {
+      "name": "WO-165: its own model, a 20-character dictation",
+      "unit": "a",
+      "count": 20,
+      "tokenEstimate": 5,
+      "ownModel": true,
+      "seconds": 20
+    },
+    {
+      "name": "WO-165: its own model, 3,999 Latin characters",
+      "unit": "a",
+      "count": 3999,
+      "tokenEstimate": 1000,
+      "ownModel": true,
+      "seconds": 20
+    },
+    {
+      "name": "WO-165: its own model, the file limit: today's is longer",
+      "unit": "a",
+      "count": 96000,
+      "tokenEstimate": 24000,
+      "ownModel": true,
+      "seconds": 34
+    },
+    {
+      "name": "WO-165: its own model, 60,000 CJK characters: the cap",
+      "unit": "会",
+      "count": 60000,
+      "tokenEstimate": 60000,
+      "ownModel": true,
+      "seconds": 45
+    }
+  ],
+  "hedgeDelay": [
+    {
+      "name": "nothing",
+      "unit": "a",
+      "count": 0,
+      "tokenEstimate": 0,
+      "seconds": 0.55
+    },
+    {
+      "name": "1,000 tokens: still the clean-up's",
+      "unit": "a",
+      "count": 4000,
+      "tokenEstimate": 1000,
+      "seconds": 0.55
+    },
+    {
+      "name": "3,000 tokens",
+      "unit": "a",
+      "count": 12000,
+      "tokenEstimate": 3000,
+      "seconds": 1.05
+    },
+    {
+      "name": "24,000 tokens: the cap",
+      "unit": "a",
+      "count": 96000,
+      "tokenEstimate": 24000,
+      "seconds": 5
     }
   ],
   "redoFailure": [

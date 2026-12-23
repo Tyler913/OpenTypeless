@@ -159,6 +159,48 @@ final class MockChatServer: URLProtocol {
                                                  backup: nil, hedgeDelay: 0.05)
         #expect(outcome.result.text == "A")
     }
+
+    /// WO-165: with no hedge delay there's no race: a slow primary is waited for, and only its failure starts the backup.
+    @Test func withoutAHedgeDelayOnlyAFailureStartsTheBackup() async throws {
+        MockChatServer.reset(["primary": .init(delay: 1.5, text: "A"), "backup": .init(text: "B")])
+        let waited = try await HedgedPolish.run(transcript: "x", primary: MockChatServer.route("primary"),
+                                                backup: MockChatServer.route("backup"), hedgeDelay: nil)
+        #expect(waited.result.text == "A")
+        #expect(MockChatServer.lock.withLock { MockChatServer.requested } == ["primary"])
+        #expect(waited.cancelled.isEmpty)
+        MockChatServer.reset(["primary": .init(status: 503), "backup": .init(text: "B")])
+        let meter = RequestMeter()
+        let answered = try await HedgedPolish.run(transcript: "x", primary: MockChatServer.route("primary"),
+                                                  backup: MockChatServer.route("backup"), hedgeDelay: nil, meter: meter)
+        #expect(answered.result.text == "B")
+        #expect(answered.usedBackup)
+        #expect(answered.cancelled.isEmpty)
+        #expect(meter.billed.map(\.model) == ["backup"])
+        // A missed first-token deadline is billed at the estimate, once; in a race it isn't, as before.
+        MockChatServer.reset(["primary": .init(delay: 60), "backup": .init(text: "B")])
+        let missed = try await HedgedPolish.run(transcript: "x", primary: MockChatServer.route("primary"),
+                                                backup: MockChatServer.route("backup"), hedgeDelay: nil, firstTokenTimeout: 0.5)
+        #expect(missed.result.text == "B")
+        #expect(missed.cancelled.map(\.model) == ["primary"])
+    }
+
+    /// WO-167: a stopped call's requests are noted at the estimate a cancelled race uses, one for each that was out.
+    @Test func aStoppedCallIsMetered() async throws {
+        MockChatServer.reset(["primary": .init(delay: 60), "backup": .init(delay: 60)])
+        let meter = RequestMeter()
+        let primary = MockChatServer.route("primary"), backup = MockChatServer.route("backup")
+        let running = Task {
+            try await HedgedPolish.run(transcript: "x", primary: primary, backup: backup, hedgeDelay: 0.1, meter: meter)
+        }
+        let start = ProcessInfo.processInfo.systemUptime
+        while MockChatServer.lock.withLock({ MockChatServer.requested.count }) < 2, ProcessInfo.processInfo.systemUptime - start < 10 {
+            try await Task.sleep(nanoseconds: 5_000_000)
+        }
+        running.cancel()
+        _ = await running.result
+        #expect(meter.billed.map(\.model) == ["primary", "backup"])
+        #expect(meter.billed.allSatisfy { $0.usage?.estimated == true && ($0.usage?.inputTokens ?? 0) > 1000 })
+    }
 }
 
 @Suite struct PolishMetricsTests {

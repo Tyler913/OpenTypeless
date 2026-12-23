@@ -135,6 +135,8 @@ public sealed partial class SessionController
 
     /// <summary>A redo is under way: one at a time.</summary>
     public bool Redoing { get; private set; }
+    /// <summary>WO-165: the modes that have said, since the app started, that the backup answered for their own model.</summary>
+    private readonly ModeBackupNotices _modeBackupNotices = new();
 
     /// <summary>"Redo last dictation" (a link): the newest finished dictation (see <see cref="LastDictation.Redoable"/>).</summary>
     public void RedoLast(RedoChoice choice)
@@ -305,6 +307,11 @@ public sealed partial class SessionController
         TextInserter.CopyToClipboard(expanded);
         Note($"redo {saved.Id} → copied");
         ShowRedoNotice(new HudPhase.Copied());
+        // WO-165: as after a dictation in the mode.
+        if (redoMode != null && result != null && _modeBackupNotices.Notice(redoMode, _settings.PolishProvider, result) is { } told)
+        {
+            Hud.ShowWhenFree(new HudPhase.Error(told), 3);
+        }
     }
 
     /// <summary>

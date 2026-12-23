@@ -10229,6 +10229,15 @@ extension Translations {
     "fr": "« {0} » a mis trop de temps à commencer à répondre — réessayez ou choisissez un modèle de nettoyage plus rapide",
     "de": "„{0}“ hat zu lange gebraucht, um mit der Antwort zu beginnen – versuch es noch einmal oder wähle ein schnelleres Bereinigungsmodell"
   },
+  "“{0}” ran on the backup model: its own didn't answer": {
+    "ja": "「{0}」は予備のモデルで実行されました。このモードのモデルから回答がありませんでした",
+    "ko": "“{0}”을(를) 예비 모델로 실행했습니다. 이 모드의 모델이 답하지 않았습니다",
+    "es": "«{0}» usó el modelo de reserva: el suyo no respondió",
+    "pt": "“{0}” usou o modelo reserva: o modelo dele não respondeu",
+    "ru": "«{0}» выполнен резервной моделью: собственная не ответила",
+    "fr": "« {0} » a utilisé le modèle de secours : le sien n’a pas répondu",
+    "de": "„{0}“ lief mit dem Ersatzmodell: das eigene hat nicht geantwortet"
+  },
   "Same as clean-up ({0})": {
     "ja": "整形と同じ（{0}）",
     "ko": "다듬기와 같음({0})",

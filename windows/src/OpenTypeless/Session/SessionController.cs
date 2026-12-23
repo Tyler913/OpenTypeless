@@ -1740,6 +1740,12 @@ public sealed partial class SessionController
             var delivery = await Deliver(layout.Around(text), notice, generation, dictation, token, watchEdits: !translated,
                                          caret: snippetResult.CaretFromEnd > 0 ? (expanded, snippetResult.CaretFromEnd) : default((string, int)?));
             if (record.Timing != null) record.Timing.Delivery = delivery;
+            // WO-165: the backup answered for the mode's own model: said after what the capsule says about the text itself.
+            if (custom != null && !customFailed && polished != null && !token.IsCancellationRequested
+                && _modeBackupNotices.Notice(custom, _settings.PolishProvider, polished) is { } told)
+            {
+                Hud.ShowWhenFree(new HudPhase.Error(told), 3);
+            }
         }
         // Esc came before the text was in place (or while it went in): Cancel has kept the record as cancelled, and so
         // it stays, now with its clean-up.
@@ -2068,7 +2074,7 @@ public sealed partial class SessionController
 
     /// <summary>
     /// The answer to <paramref name="body"/> by custom mode <paramref name="mode"/> (WO-124, see <see cref="CustomModes.Run"/>):
-    /// one request, hedged with the backup route, the instruction in its own prompt (<see cref="CustomModePrompt"/>).
+    /// one request, with the backup route behind it, the instruction in its own prompt (<see cref="CustomModePrompt"/>).
     /// Neither the cursor's surroundings nor the speaker's style preferences go with it: the instruction is the speaker's own.
     /// </summary>
     /// <remarks><paramref name="context"/>: the selection or the clipboard the mode takes (WO-152), "" for none, as a redo sends.</remarks>

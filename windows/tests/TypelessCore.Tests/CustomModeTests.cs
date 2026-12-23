@@ -156,13 +156,36 @@ public class CustomModeTests
             var name = (string)item!["name"]!;
             var text = string.Concat(Enumerable.Repeat((string)item["unit"]!, (int)item["count"]!));
             Assert.True((int)item["tokenEstimate"]! == CustomModes.TokenEstimate(text), name + ": " + CustomModes.TokenEstimate(text));
-            Assert.True((double)item["seconds"]! == CustomModes.FirstTokenTimeout(text), name + ": " + CustomModes.FirstTokenTimeout(text));
+            var seconds = CustomModes.FirstTokenTimeout(text, ownModel: item["ownModel"] is { } own && (bool)own);
+            Assert.True((double)item["seconds"]! == seconds, name + ": " + seconds);
         }
+        Assert.Contains(cases, item => item!["ownModel"] is { } own && (bool)own);
         // Never under the clean-up's own, never over 45.
         foreach (var count in new[] { 0, 1, 3_999, 4_000, 200_000, 1_000_000 })
         {
             var seconds = CustomModes.FirstTokenTimeout(new string('a', count));
             Assert.InRange(seconds, ApiClient.PolishFirstTokenTimeout, 45);
+        }
+    }
+
+    /// <summary>WO-165: how long a mode's request runs before the backup joins it (custom-mode-cases.json "hedgeDelay").</summary>
+    [Fact]
+    public void AModesHedgeDelay()
+    {
+        var cases = File("custom-mode-cases.json")["hedgeDelay"]!.AsArray();
+        Assert.Equal([0, 1_000, 3_000, 24_000], cases.Select(item => (int)item!["tokenEstimate"]!));
+        foreach (var item in cases)
+        {
+            var name = (string)item!["name"]!;
+            var text = string.Concat(Enumerable.Repeat((string)item["unit"]!, (int)item["count"]!));
+            Assert.True((int)item["tokenEstimate"]! == CustomModes.TokenEstimate(text), name + ": " + CustomModes.TokenEstimate(text));
+            Assert.True(Math.Abs((double)item["seconds"]! - CustomModes.HedgeDelay(text)) < 1e-9, name + ": " + CustomModes.HedgeDelay(text));
+            Assert.Equal(CustomModes.HedgeDelay(text), CustomModes.HedgeDelay((int)item["tokenEstimate"]!));
+        }
+        // Never before the clean-up's own backup, never after 5 s.
+        foreach (var tokens in new[] { 0, 1, 999, 1_001, 18_800, 1_000_000 })
+        {
+            Assert.InRange(CustomModes.HedgeDelay(tokens), HedgedPolish.DefaultHedgeDelay, 5);
         }
     }
 

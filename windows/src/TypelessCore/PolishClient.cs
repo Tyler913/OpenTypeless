@@ -386,7 +386,10 @@ public sealed partial class ApiClient
                                            double firstTokenTimeout = PolishFirstTokenTimeout)
     {
         // An edit streams out its selection rewritten, so that is what takes time.
-        var limits = new StreamLimits(idleTimeout, totalTimeout ?? PolishTimeout((options.Selection ?? "") + transcript), firstTokenTimeout);
+        // Nothing at all may come before the first word (a provider that sends no keep-alive comments), so the idle timeout
+        // never cuts a first-token deadline longer than the clean-up's short (WO-165): a mode's can be longer than it.
+        var idle = firstTokenTimeout > PolishFirstTokenTimeout ? Math.Max(idleTimeout, firstTokenTimeout) : idleTimeout;
+        var limits = new StreamLimits(idle, totalTimeout ?? PolishTimeout((options.Selection ?? "") + transcript), firstTokenTimeout);
         var bareKey = BareKey(options.Model);
         if (BareOnly.ContainsKey(bareKey))
             return await StreamPolish(transcript, options, false, limits, onPartial, cancellationToken).ConfigureAwait(false);

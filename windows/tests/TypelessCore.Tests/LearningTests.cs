@@ -127,6 +127,47 @@ public class HedgedPolishTests
             HedgedPolish.Run("x", server.Route("primary"), server.Route("backup"), hedgeDelay: 0.1, cancellationToken: cancel.Token));
         Assert.True(ApiException.From(error).IsCancelled);
     }
+
+    /// <summary>WO-165: with no hedge delay there's no race: a slow primary is waited for, and only its failure starts the backup.</summary>
+    [Fact]
+    [Trait("Category", "Timing")]
+    public async Task WithoutAHedgeDelayOnlyAFailureStartsTheBackup()
+    {
+        var server = new MockChatServer(new() { ["primary"] = new(Delay: 1.5, Text: "A"), ["backup"] = new(Text: "B") });
+        var waited = await HedgedPolish.Run("x", server.Route("primary"), server.Route("backup"), hedgeDelay: null);
+        Assert.Equal("A", waited.Result.Text);
+        Assert.Equal(["primary"], server.Requested);
+        Assert.Empty(waited.Cancelled ?? []);
+        var failing = new MockChatServer(new() { ["primary"] = new(Status: 503), ["backup"] = new(Text: "B") });
+        var meter = new RequestMeter();
+        var answered = await HedgedPolish.Run("x", failing.Route("primary"), failing.Route("backup"), hedgeDelay: null, meter: meter);
+        Assert.Equal("B", answered.Result.Text);
+        Assert.True(answered.UsedBackup);
+        Assert.Empty(answered.Cancelled ?? []);
+        Assert.Equal(["backup"], meter.Billed.Select(b => b.Model));
+        // A missed first-token deadline is billed at the estimate, once; in a race it isn't, as before.
+        var late = new MockChatServer(new() { ["primary"] = new(Delay: 60), ["backup"] = new(Text: "B") });
+        var missed = await HedgedPolish.Run("x", late.Route("primary"), late.Route("backup"), hedgeDelay: null, firstTokenTimeout: 0.5);
+        Assert.Equal("B", missed.Result.Text);
+        Assert.Equal("primary", Assert.Single(missed.Cancelled ?? []).Model);
+    }
+
+    /// <summary>WO-167: a stopped call's requests are noted at the estimate a cancelled race uses, one for each that was out.</summary>
+    [Fact]
+    [Trait("Category", "Timing")]
+    public async Task AStoppedCallIsMetered()
+    {
+        var server = new MockChatServer(new() { ["primary"] = new(Delay: 60), ["backup"] = new(Delay: 60) });
+        var meter = new RequestMeter();
+        using var cancel = new CancellationTokenSource();
+        var running = HedgedPolish.Run("x", server.Route("primary"), server.Route("backup"), hedgeDelay: 0.1, cancellationToken: cancel.Token, meter: meter);
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        while (server.Requested.Count < 2 && clock.Elapsed.TotalSeconds < 10) await Task.Delay(5);
+        cancel.Cancel();
+        await Assert.ThrowsAnyAsync<Exception>(() => running);
+        Assert.Equal(["primary", "backup"], meter.Billed.Select(b => b.Model));
+        Assert.All(meter.Billed, b => Assert.True(b.Usage is { Estimated: true, InputTokens: > 1000 }));
+    }
 }
 
 public class PolishMetricsTests

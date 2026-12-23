@@ -126,12 +126,34 @@ import Testing
             let name = item["name"] as! String
             let text = String(repeating: item["unit"] as! String, count: item["count"] as! Int)
             #expect(CustomModes.tokenEstimate(text) == item["tokenEstimate"] as! Int, "\(name)")
-            #expect(CustomModes.firstTokenTimeout(transcript: text) == (item["seconds"] as! NSNumber).doubleValue, "\(name)")
+            let seconds = CustomModes.firstTokenTimeout(transcript: text, ownModel: item["ownModel"] as? Bool ?? false)
+            #expect(seconds == (item["seconds"] as! NSNumber).doubleValue, "\(name)")
         }
+        #expect(cases.contains { $0["ownModel"] as? Bool == true })
         // Never under the clean-up's own, never over 45.
         for count in [0, 1, 3_999, 4_000, 200_000, 1_000_000] {
             let seconds = CustomModes.firstTokenTimeout(transcript: String(repeating: "a", count: count))
             #expect(seconds >= APIClient.polishFirstTokenTimeout && seconds <= 45, "\(count)")
+        }
+    }
+
+    /// WO-165: how long a mode's request runs before the backup joins it (custom-mode-cases.json "hedgeDelay").
+    @Test func aModesHedgeDelay() throws {
+        let cases = try Self.file("custom-mode-cases.json")["hedgeDelay"] as! [[String: Any]]
+        #expect(cases.map { $0["tokenEstimate"] as! Int } == [0, 1_000, 3_000, 24_000])
+        for item in cases {
+            let name = item["name"] as! String
+            let text = String(repeating: item["unit"] as! String, count: item["count"] as! Int)
+            let tokens = item["tokenEstimate"] as! Int
+            #expect(CustomModes.tokenEstimate(text) == tokens, "\(name)")
+            let delay = CustomModes.hedgeDelay(transcript: text)
+            #expect(abs(delay - (item["seconds"] as! NSNumber).doubleValue) < 1e-9, "\(name)")
+            #expect(delay == CustomModes.hedgeDelay(tokens: tokens), "\(name)")
+        }
+        // Never before the clean-up's own backup, never after 5 s.
+        for tokens in [0, 1, 999, 1_001, 18_800, 1_000_000] {
+            let delay = CustomModes.hedgeDelay(tokens: tokens)
+            #expect(delay >= HedgedPolish.defaultHedgeDelay && delay <= 5, "\(tokens)")
         }
     }
 

@@ -177,6 +177,8 @@ final class SessionController: ObservableObject {
     /// WO-155: how many of the mode's requests this dictation started ahead of time (at most
     /// `CustomModes.speculationLimit`); reset as a recording starts, not by a mode switch.
     private var modeRequestsAhead = 0
+    /// WO-165: the modes that have said, since the app started, that the backup answered for their own model.
+    private var modeBackupNotices = ModeBackupNotices()
     /// Whether this dictation's log says already that no more start ahead of time (WO-155).
     private var modeRequestsAheadCapped = false
     /// WO-152: the recording whose mode takes a context (the selection or the clipboard), set as it starts; nil for any
@@ -1553,6 +1555,11 @@ final class SessionController: ObservableObject {
             record.timing?.delivery = await deliver(layout.around(text), notice: notice, generation: generation,
                                                     dictation: dictation, watchEdits: !translated,
                                                     caret: snippetResult.caretFromEnd > 0 ? (expanded: expanded, fromEnd: snippetResult.caretFromEnd) : nil)
+            // WO-165: the backup answered for the mode's own model: said after what the capsule says about the text itself.
+            if let custom, !customFailed, let polished, !Task.isCancelled,
+               let told = modeBackupNotices.notice(for: custom, provider: settings.polishProvider, answer: polished) {
+                hud.showWhenFree(.error(told), autoHideAfter: 3)
+            }
         }
         // Esc came before the text was in place (or while it went in): `cancel` has kept the record as cancelled, and
         // so it stays, now with its clean-up.
@@ -1850,8 +1857,8 @@ final class SessionController: ObservableObject {
         return try await AskCommand.run(question: question, primary: primary, backup: backup, onPartial: onPartial)
     }
 
-    /// The answer to `body` by custom mode `mode` (WO-124, see `CustomModes.run`): one request, hedged with the backup
-    /// route, the instruction in its own prompt (`CustomModePrompt`). Neither the cursor's surroundings nor the speaker's
+    /// The answer to `body` by custom mode `mode` (WO-124, see `CustomModes.run`): one request, with the backup route
+    /// behind it, the instruction in its own prompt (`CustomModePrompt`). Neither the cursor's surroundings nor the speaker's
     /// style preferences go with it: the instruction is the speaker's own.
     /// `context`: the selection or the clipboard the mode takes (WO-152), "" for none, as a redo sends.
     private func customAnswer(_ body: String, mode: CustomMode, dictation: DictationSettings, context: String = "",
@@ -3013,6 +3020,11 @@ final class SessionController: ObservableObject {
         TextInserter.copyToClipboard(expanded)
         note("redo \(saved.id) → copied")
         showRedoNotice(.copied)
+        // WO-165: as after a dictation in the mode.
+        if let redoMode, let result,
+           let told = modeBackupNotices.notice(for: redoMode, provider: settings.polishProvider, answer: result) {
+            hud.showWhenFree(.error(told), autoHideAfter: 3)
+        }
     }
 
     /// The label of the text a redo by `choice` makes (WO-142): the mode's name, the translation, "As said" or the

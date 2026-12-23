@@ -127,9 +127,28 @@ public enum CustomModes {
     /// A mode's request's first-token deadline, in seconds (WO-158): the clean-up's 10, plus a second for every whole
     /// 1,000 tokens of `transcript` (`tokenEstimate`, integer division), and at most 45. A long file's prompt can take a
     /// queued or reasoning model a while to start answering; a dictation under 1,000 tokens keeps exactly 10.
-    public static func firstTokenTimeout(transcript: String) -> Double {
-        Double(min(45, 10 + tokenEstimate(transcript) / 1_000))
+    /// `ownModel` (WO-165): the mode's own model was chosen, and may think first, so it has `ownModelFirstToken` at least.
+    public static func firstTokenTimeout(transcript: String, ownModel: Bool = false) -> Double {
+        let seconds = Double(min(45, 10 + tokenEstimate(transcript) / 1_000))
+        return ownModel ? max(ownModelFirstToken, seconds) : seconds
     }
+
+    /// The least a mode's own model has until its first token, in seconds (WO-165).
+    public static let ownModelFirstToken: Double = 20
+
+    /// How long a mode's request on `transcript` runs alone before the backup joins it, in seconds (WO-165): the clean-up's
+    /// 0.55 up to 1,000 tokens, then more, since a long prompt starts slowly at any provider, and at most 5. A mode whose
+    /// own model applies has no such race (see `run`).
+    public static func hedgeDelay(transcript: String) -> Double { hedgeDelay(tokens: tokenEstimate(transcript)) }
+
+    /// `hedgeDelay(transcript:)` for a prompt of `tokens` tokens.
+    static func hedgeDelay(tokens: Int) -> Double {
+        min(5, HedgedPolish.defaultHedgeDelay + Double(max(0, tokens - 1_000)) / promptTokensPerSecond)
+    }
+
+    /// How many tokens of a long prompt a provider reads in a second before its first token, for `hedgeDelay`. An estimate
+    /// (WO-165), not a measurement: only the 0.55 s was measured, on short prompts.
+    static let promptTokensPerSecond: Double = 4_000
 
     /// What a redo as the mode `modeName` says when its answer can't go in (WO-149): on a file whose request timed out
     /// (`timedOut`, WO-158), that it took too long to start and what to try; on a file whose answer was cut off, that it
@@ -443,12 +462,17 @@ public enum CustomModes {
 
     /// The answer to `transcript` with the routes' instruction (their options' `customInstruction`, which must be set):
     /// one request on the whole transcript, never in parts (the instruction may restructure it), hedged between the routes
-    /// and sent a second time after a transient failure, as a clean-up is. The result has one part; its text is empty and
-    /// its fallback says why when the answer can't go in. Throws when no answer came back.
+    /// (after `hedgeDelay`) and sent a second time after a transient failure, as a clean-up is. The mode's own model
+    /// (`PolishOptions.customOwnModel`) isn't raced: the speaker chose it, and it may think first, so the backup only
+    /// answers once it has failed (WO-165). The result has one part; its text is empty and its fallback says why when the
+    /// answer can't go in. Throws when no answer came back. `deadline`: the first-token deadline, for a test;
+    /// `firstTokenTimeout`'s otherwise. `meter`: told what each request is billed at, for a run that's stopped (WO-167).
     public static func run(
         transcript: String,
         primary: PolishRoute,
         backup: PolishRoute?,
+        deadline: Double? = nil,
+        meter: RequestMeter? = nil,
         onPartial: (@Sendable (String) -> Void)? = nil
     ) async throws -> SegmentedPolishResult {
         let start = ProcessInfo.processInfo.systemUptime
@@ -456,11 +480,14 @@ public enum CustomModes {
         let answer: HedgedPolishResult
         // WO-149: its own cap, by the answer it may write; WO-158: its own first-token deadline, by its prompt.
         let total = totalTimeout(transcript: transcript)
-        let firstToken = firstTokenTimeout(transcript: transcript)
+        let ownModel = primary.options.customOwnModel
+        let firstToken = deadline ?? firstTokenTimeout(transcript: transcript, ownModel: ownModel)
+        let delay: Double? = ownModel ? nil : hedgeDelay(transcript: transcript)
         do {
             answer = try await policy.run { _ in
-                try await HedgedPolish.run(transcript: transcript, primary: primary, backup: backup, totalTimeout: total,
-                                           firstTokenTimeout: firstToken, onPartial: onPartial)
+                try await HedgedPolish.run(transcript: transcript, primary: primary, backup: backup, hedgeDelay: delay,
+                                           totalTimeout: total, firstTokenTimeout: firstToken, meter: meter,
+                                           onPartial: onPartial)
             }
         } catch {
             throw APIError.from(error)
@@ -471,6 +498,24 @@ public enum CustomModes {
         let part = SegmentedPolishResult.Part(transcript: transcript, answer: answer, fallback: unusable, error: nil)
         return SegmentedPolishResult(text: text, parts: [part], firstTokenSeconds: answer.firstTokenSeconds,
                                      totalSeconds: ProcessInfo.processInfo.systemUptime - start)
+    }
+}
+
+/// Which modes have said that the backup answered for their own model (WO-165): once each for as long as the app runs, so
+/// an outage doesn't say it at every dictation. As Windows'.
+public struct ModeBackupNotices: Equatable, Sendable {
+    private var told: Set<String> = []
+
+    public init() {}
+
+    /// The notice for `mode`'s `answer`, with `provider` as the clean-up's: nil when the mode has no model of its own there,
+    /// when that model answered (the backup may be the same one), and once it has been said for this mode.
+    public mutating func notice(for mode: CustomMode, provider: ProviderID, answer: SegmentedPolishResult) -> String? {
+        guard let own = CustomModes.model(of: mode, provider: provider),
+              let backup = answer.answers.first(where: { $0.usedBackup }),
+              backup.provider != provider || backup.model != own, told.insert(mode.id).inserted else { return nil }
+        return L("“\(mode.name)”用了备用模型：它自己的模型没有回答",
+                 "“\(mode.name)” ran on the backup model: its own didn't answer")
     }
 }
 

@@ -162,9 +162,34 @@ public static class CustomModes
     /// A mode's request's first-token deadline, in seconds (WO-158): the clean-up's 10, plus a second for every whole 1,000
     /// tokens of <paramref name="transcript"/> (<see cref="TokenEstimate"/>, integer division), and at most 45. A long
     /// file's prompt can take a queued or reasoning model a while to start answering; a dictation under 1,000 tokens keeps
-    /// exactly 10.
+    /// exactly 10. <paramref name="ownModel"/> (WO-165): the mode's own model was chosen, and may think first, so it has
+    /// <see cref="OwnModelFirstToken"/> at least.
     /// </summary>
-    public static double FirstTokenTimeout(string transcript) => Math.Min(45, 10 + TokenEstimate(transcript) / 1_000);
+    public static double FirstTokenTimeout(string transcript, bool ownModel = false)
+    {
+        double seconds = Math.Min(45, 10 + TokenEstimate(transcript) / 1_000);
+        return ownModel ? Math.Max(OwnModelFirstToken, seconds) : seconds;
+    }
+
+    /// <summary>The least a mode's own model has until its first token, in seconds (WO-165).</summary>
+    public const double OwnModelFirstToken = 20;
+
+    /// <summary>
+    /// How long a mode's request on <paramref name="transcript"/> runs alone before the backup joins it, in seconds
+    /// (WO-165): the clean-up's 0.55 up to 1,000 tokens, then more, since a long prompt starts slowly at any provider, and
+    /// at most 5. A mode whose own model applies has no such race (see <see cref="Run"/>).
+    /// </summary>
+    public static double HedgeDelay(string transcript) => HedgeDelay(TokenEstimate(transcript));
+
+    /// <summary><see cref="HedgeDelay(string)"/> for a prompt of <paramref name="tokens"/> tokens.</summary>
+    internal static double HedgeDelay(int tokens) =>
+        Math.Min(5, HedgedPolish.DefaultHedgeDelay + Math.Max(0, tokens - 1_000) / PromptTokensPerSecond);
+
+    /// <summary>
+    /// How many tokens of a long prompt a provider reads in a second before its first token, for <see cref="HedgeDelay(string)"/>.
+    /// An estimate (WO-165), not a measurement: only the 0.55 s was measured, on short prompts.
+    /// </summary>
+    internal const double PromptTokensPerSecond = 4_000;
 
     /// <summary>
     /// What a redo as the mode <paramref name="modeName"/> says when its answer can't go in (WO-149): on a file whose
@@ -533,12 +558,17 @@ public static class CustomModes
     /// <summary>
     /// The answer to <paramref name="transcript"/> with the routes' instruction (their options'
     /// <see cref="PolishOptions.CustomInstruction"/>, which must be set): one request on the whole transcript, never in
-    /// parts (the instruction may restructure it), hedged between the routes and sent a second time after a transient
-    /// failure, as a clean-up is. The result has one part; its text is empty and its fallback says why when the answer
-    /// can't go in. Throws when no answer came back.
+    /// parts (the instruction may restructure it), hedged between the routes (after <see cref="HedgeDelay(string)"/>) and
+    /// sent a second time after a transient failure, as a clean-up is. The mode's own model
+    /// (<see cref="PolishOptions.CustomOwnModel"/>) isn't raced: the speaker chose it, and it may think first, so the backup
+    /// only answers once it has failed (WO-165). The result has one part; its text is empty and its fallback says why when
+    /// the answer can't go in. Throws when no answer came back.
     /// </summary>
+    /// <param name="deadline">The first-token deadline, for a test; <see cref="FirstTokenTimeout"/>'s otherwise.</param>
+    /// <param name="meter">Told what each request is billed at, for a run that's stopped (WO-167).</param>
     public static async Task<SegmentedPolishResult> Run(string transcript, PolishRoute primary, PolishRoute? backup,
-                                                        Action<string>? onPartial = null, CancellationToken cancellationToken = default)
+                                                        Action<string>? onPartial = null, CancellationToken cancellationToken = default,
+                                                        double? deadline = null, RequestMeter? meter = null)
     {
         var clock = Stopwatch.StartNew();
         var policy = new RetryPolicy(MaxAttempts: 2, RetriesTimeouts: false);
@@ -547,9 +577,11 @@ public static class CustomModes
         {
             // WO-149: its own cap, by the answer it may write; WO-158: its own first-token deadline, by its prompt.
             var total = TotalTimeout(transcript);
-            var firstToken = FirstTokenTimeout(transcript);
-            answer = await policy.Run((_, ct) => HedgedPolish.Run(transcript, primary, backup, cancellationToken: ct, onPartial: onPartial,
-                                                                  totalTimeout: total, firstTokenTimeout: firstToken),
+            var ownModel = primary.Options.CustomOwnModel;
+            var firstToken = deadline ?? FirstTokenTimeout(transcript, ownModel);
+            double? delay = ownModel ? null : HedgeDelay(transcript);
+            answer = await policy.Run((_, ct) => HedgedPolish.Run(transcript, primary, backup, delay, ct, onPartial, totalTimeout: total,
+                                                                  firstTokenTimeout: firstToken, meter: meter),
                                       cancellationToken: cancellationToken).ConfigureAwait(false);
         }
         catch (Exception error)
@@ -561,6 +593,28 @@ public static class CustomModes
         var part = new SegmentedPolishResult.Part(transcript, answer, unusable, null);
         return new SegmentedPolishResult(unusable == null ? answer.Result.Text.Trim() : "", [part], answer.FirstTokenSeconds,
                                          clock.Elapsed.TotalSeconds);
+    }
+}
+
+/// <summary>
+/// Which modes have said that the backup answered for their own model (WO-165): once each for as long as the app runs, so an
+/// outage doesn't say it at every dictation. UI thread only. As macOS'.
+/// </summary>
+public sealed class ModeBackupNotices
+{
+    private readonly HashSet<string> _told = [];
+
+    /// <summary>
+    /// The notice for <paramref name="mode"/>'s <paramref name="answer"/>, with <paramref name="provider"/> as the
+    /// clean-up's: null when the mode has no model of its own there, when that model answered (the backup may be the same
+    /// one), and once it has been said for this mode.
+    /// </summary>
+    public string? Notice(CustomMode mode, ProviderId provider, SegmentedPolishResult answer)
+    {
+        if (CustomModes.Model(mode, provider) is not { } own || answer.Answers.FirstOrDefault(a => a.UsedBackup) is not { } backup
+            || (backup.Provider == provider && backup.Model == own) || !_told.Add(mode.Id)) return null;
+        return L($"“{mode.Name}”用了备用模型：它自己的模型没有回答",
+                 $"“{mode.Name}” ran on the backup model: its own didn't answer");
     }
 }
 

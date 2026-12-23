@@ -323,7 +323,10 @@ extension APIClient {
         onPartial: (@Sendable (String) -> Void)? = nil
     ) async throws -> PolishResult {
         // An edit streams out its selection rewritten, so that is what takes time.
-        let limits = StreamLimits(idle: idleTimeout,
+        // Nothing at all may come before the first word (a provider that sends no keep-alive comments), so the idle
+        // timeout never cuts a first-token deadline longer than the clean-up's short (WO-165): a mode's can be longer.
+        let idle = firstTokenTimeout > Self.polishFirstTokenTimeout ? max(idleTimeout, firstTokenTimeout) : idleTimeout
+        let limits = StreamLimits(idle: idle,
                                   total: totalTimeout ?? Self.polishTimeout(for: (options.selection ?? "") + transcript),
                                   firstToken: firstTokenTimeout)
         let bareKey = Self.bareKey(endpoint.baseURL, options.model)

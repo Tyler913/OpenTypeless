@@ -80,13 +80,14 @@ public static class Glyphs
     public const string Placement    = "\uE048"; // panel_bottom
     public const string Play         = "\uE049"; // play
     public const string Pause        = "\uE04A"; // pause
+    public const string Compose      = "\uE04B"; // compose
 
     // Windows' own symbol font (Segoe Fluent Icons), not Assets/Fonts/FluentIcons.ttf: draw these in a FontIcon
     // with no FontFamily set.
     public const string Undo         = "\uE7A7"; // Segoe Fluent Icons: Undo
 
     internal const char First = '\uE000';
-    internal const char Last = '\uE04A';
+    internal const char Last = '\uE04B';
     internal const int Size16 = 0x100;
     internal const int Size24 = 0x200;
     internal const int Filled = 0x400;

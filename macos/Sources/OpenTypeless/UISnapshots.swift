@@ -229,21 +229,16 @@ enum UISnapshots {
                 let scratchpad = ScratchpadWindowController.makeWindow(store: store, model: model)
                 scratchpad.center()
                 try showAndCapture(scratchpad, to: scratchpadURL)
-            } else if captureScratchpadWindow(store: store, model: model, to: scratchpadURL) {
-                // WO-55: the real window, its title bar and toolbar (New note, Copy, Delete) in the picture.
             } else {
-                // The window's two panes side by side, built like the settings pages above: the split view
-                // controller's own view, moved into another window, drew nothing but a gradient. The sidebar at the
-                // width the window opens with (`makeWindow`'s minimumThickness). Only when the window server
-                // couldn't capture the real window.
-                let view = HStack(spacing: 0) {
-                    ScratchpadSidebar(store: store, model: model).frame(width: ScratchpadMetrics.sidebar)
-                    Divider()
-                    ScratchpadDetail(store: store, model: model)
-                }
-                .background(Color(nsColor: .windowBackgroundColor))
-                .environment(\.controlActiveState, .key)
-                try save(NSHostingView(rootView: view), size: NSSize(width: 780, height: 520), to: scratchpadURL)
+                try captureScratchpad(store: store, model: model, to: scratchpadURL)
+            }
+            // WO-185: a dozen notes, searched, the one with the match on its third line selected.
+            if language == .en, !live {
+                let many = ScratchpadStore.sampleToSearch()
+                let searching = ScratchpadModel()
+                searching.query = ScratchpadStore.sampleQuery
+                searching.selection = many.notes.notes[2].id
+                try captureScratchpad(store: many, model: searching, to: dir.appendingPathComponent("scratchpad-search-en.png"))
             }
 
             let popover = MenuPopoverView(controller: controller, openSettings: { _ in }, close: {})
@@ -1236,6 +1231,22 @@ enum UISnapshots {
             throw failure("PNG encoding failed for \(url.lastPathComponent)")
         }
         try data.write(to: url)
+    }
+
+    /// The Scratchpad's real window, its title bar and toolbar (New note, Copy, Delete) in the picture (WO-55); when the
+    /// window server can't capture it, its two panes side by side, built like the settings pages: the split view
+    /// controller's own view, moved into another window, drew nothing but a gradient. The sidebar at the width the window
+    /// opens with (`makeWindow`'s minimumThickness).
+    private static func captureScratchpad(store: ScratchpadStore, model: ScratchpadModel, to url: URL) throws {
+        if captureScratchpadWindow(store: store, model: model, to: url) { return }
+        let view = HStack(spacing: 0) {
+            ScratchpadSidebar(store: store, model: model).frame(width: ScratchpadMetrics.sidebar)
+            Divider()
+            ScratchpadDetail(store: store, model: model)
+        }
+        .background(Color(nsColor: .windowBackgroundColor))
+        .environment(\.controlActiveState, .key)
+        try save(NSHostingView(rootView: view), size: NSSize(width: 780, height: 520), to: url)
     }
 
     /// The off-screen run's Scratchpad picture (WO-55): the real window (`ScratchpadWindowController.makeWindow`) with its

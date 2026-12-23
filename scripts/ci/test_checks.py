@@ -267,8 +267,8 @@ class SnapshotChecks(unittest.TestCase):
         # (WO-125: `keys-custom-modes-en.png`, `narrow-en-keys-custom-modes.png`, `keys-custom-mode-edit-en.png`,
         # `keys-custom-modes-full-en.png`, off screen only, and `hud-custom.png`); 85 with a mode's editor at the minimum
         # and its model's picker (`narrow-en-keys-mode-editor.png`, WO-170, `keys-mode-model-picker-en.png`, WO-171).
-        # Round 26, batch C: the onboarding's try step without its permissions (WO-183).
-        batch_c = {"onboarding-en-3-permission.png"}
+        # Round 26, batch C: the onboarding's try step without its permissions (WO-183), the Scratchpad searched (WO-185).
+        batch_c = {"onboarding-en-3-permission.png", "scratchpad-search-en.png"}
         self.assertTrue(batch_c <= expected_files("en"))
         self.assertEqual(len(expected_files("en") - batch_c), 85)
         switched_on = {"shortcut-ask-set-en.png", "keys-modes-open-en.png", "history-question-en.png", "general-sync-on-en.png", "popover-en-ask.png",

@@ -77,5 +77,51 @@
     { "name": "not an object", "now": "2026-11-07T12:00:00Z", "json": "[{\"id\":\"a\",\"text\":\"x\"}]", "listed": null },
     { "name": "no list of notes", "now": "2026-11-07T12:00:00Z", "json": "{\"notes\":{\"a\":\"x\"}}", "listed": null },
     { "name": "nothing at all", "now": "2026-11-07T12:00:00Z", "json": "", "listed": null }
-  ]
+  ],
+  "days": [
+    { "name": "a minute ago", "now": "2026-11-07T09:30:00Z", "modified": "2026-11-07T09:29:00Z", "zone": "UTC", "day": "today" },
+    { "name": "the first second of today", "now": "2026-11-07T09:30:00Z", "modified": "2026-11-07T00:00:00Z", "zone": "UTC", "day": "today" },
+    { "name": "the last second before midnight", "now": "2026-11-07T00:00:00Z", "modified": "2026-11-06T23:59:59Z", "zone": "UTC", "day": "yesterday" },
+    { "name": "just before midnight, a minute later", "now": "2026-11-07T00:00:30Z", "modified": "2026-11-06T23:59:30Z", "zone": "UTC", "day": "yesterday" },
+    { "name": "the first second of yesterday", "now": "2026-11-07T23:59:59Z", "modified": "2026-11-06T00:00:00Z", "zone": "UTC", "day": "yesterday" },
+    { "name": "the day before yesterday, less than 48 hours ago", "now": "2026-11-07T09:30:00Z", "modified": "2026-11-05T23:59:59Z", "zone": "UTC", "day": "week" },
+    { "name": "a week ago to the day", "now": "2026-11-07T09:30:00Z", "modified": "2026-10-31T00:00:00Z", "zone": "UTC", "day": "week" },
+    { "name": "the second before that", "now": "2026-11-07T09:30:00Z", "modified": "2026-10-30T23:59:59Z", "zone": "UTC", "day": "earlier" },
+    { "name": "last year", "now": "2026-11-07T09:30:00Z", "modified": "2025-11-07T09:30:00Z", "zone": "UTC", "day": "earlier" },
+    { "name": "over New Year", "now": "2027-01-01T08:00:00Z", "modified": "2026-12-31T20:00:00Z", "zone": "UTC", "day": "yesterday" },
+    { "name": "a clock set ahead", "now": "2026-11-07T09:30:00Z", "modified": "2026-11-08T09:30:00Z", "zone": "UTC", "day": "today" },
+    { "name": "one UTC day, two in Shanghai", "now": "2026-11-07T17:00:00Z", "modified": "2026-11-07T15:00:00Z", "zone": "Asia/Shanghai", "day": "yesterday" },
+    { "name": "two UTC days, one in Shanghai", "now": "2026-11-07T01:00:00Z", "modified": "2026-11-06T17:00:00Z", "zone": "Asia/Shanghai", "day": "today" },
+    { "name": "two UTC days, one in Los Angeles", "now": "2026-11-07T06:00:00Z", "modified": "2026-11-06T18:00:00Z", "zone": "America/Los_Angeles", "day": "today" },
+    { "name": "a day of 25 hours, clocks put back", "now": "2026-11-02T05:30:00Z", "modified": "2026-11-01T04:30:00Z", "zone": "America/New_York", "day": "yesterday" },
+    { "name": "a day of 23 hours, clocks put forward", "now": "2026-03-09T04:30:00Z", "modified": "2026-03-08T05:30:00Z", "zone": "America/New_York", "day": "yesterday" },
+    { "name": "a week with the clocks put forward in it", "now": "2026-03-13T12:00:00Z", "modified": "2026-03-06T05:00:00Z", "zone": "America/New_York", "day": "week" }
+  ],
+  "search": {
+    "notes": [
+      { "id": "cafe", "text": "Lunch places\n- Crème brûlée at the Café Noir\n- Noodles" },
+      { "id": "menu", "text": "会议纪要\n\n下周三发布新版本\n请王明准备演示" },
+      { "id": "wide", "text": "Ｗｉ‑Ｆｉ　password\n１２３４ ａｂｃ" },
+      { "id": "long", "text": "Standup\nWe agreed that the launch review moves to Thursday afternoon, and that Sam brings the demo laptop" },
+      { "id": "title", "text": "Send the weekly update to the team and mention the new launch date" },
+      { "id": "spread", "text": "Call Sam\nback tomorrow" },
+      { "id": "zhlong", "text": "周报\n这一周我们主要完成了登录页面的重新设计以及离线识别的性能优化，下周准备发布测试版本" }
+    ],
+    "queries": [
+      { "name": "blank", "query": "   ", "hits": null },
+      { "name": "accents, in the list's order", "query": "creme brulee", "hits": [{ "id": "cafe", "line": "- Crème brûlée at the Café Noir" }] },
+      { "name": "typed with accents, found without", "query": "nôodles", "hits": [{ "id": "cafe", "line": "- Noodles" }] },
+      { "name": "case", "query": "CAFÉ noir", "hits": [{ "id": "cafe", "line": "- Crème brûlée at the Café Noir" }] },
+      { "name": "full width in the note", "query": "1234 abc", "hits": [{ "id": "wide", "line": "１２３４ ａｂｃ" }] },
+      { "name": "full width typed", "query": "Ｓｔａｎｄｕｐ", "hits": [{ "id": "long", "line": null }] },
+      { "name": "Chinese, on the note's third line", "query": "发布新版本", "hits": [{ "id": "menu", "line": "下周三发布新版本" }] },
+      { "name": "Chinese, far into its line", "query": "性能优化", "hits": [{ "id": "zhlong", "line": "…的重新设计以及离线识别的性能优化，下周准备发布测试版本" }] },
+      { "name": "far into its line, from a word's start", "query": "Thursday", "hits": [{ "id": "long", "line": "…moves to Thursday afternoon, and that Sam brings the demo laptop" }] },
+      { "name": "the title shows it", "query": "weekly update", "hits": [{ "id": "title", "line": null }] },
+      { "name": "too far into the title to be sure it shows", "query": "launch", "hits": [{ "id": "long", "line": "We agreed that the launch review moves to Thursday afternoon, and that Sam bring" }, { "id": "title", "line": "…the new launch date" }] },
+      { "name": "over a line break", "query": "sam back", "hits": [{ "id": "spread", "line": null }] },
+      { "name": "several notes", "query": "sam", "hits": [{ "id": "long", "line": "…and that Sam brings the demo laptop" }, { "id": "spread", "line": null }] },
+      { "name": "nothing", "query": "quarterly", "hits": [] }
+    ]
+  }
 }

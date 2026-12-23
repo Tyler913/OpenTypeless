@@ -10498,6 +10498,42 @@ extension Translations {
     "ru": "Приложения в меню громкости",
     "fr": "Les applis du menu du volume",
     "de": "Apps im Lautstärkemenü"
+  },
+  "Previous 7 days": {
+    "ja": "過去 7 日間",
+    "ko": "지난 7일",
+    "es": "7 días anteriores",
+    "pt": "7 dias anteriores",
+    "ru": "Предыдущие 7 дней",
+    "fr": "7 jours précédents",
+    "de": "Letzte 7 Tage"
+  },
+  "Search notes": {
+    "ja": "メモを検索",
+    "ko": "메모 검색",
+    "es": "Buscar notas",
+    "pt": "Buscar notas",
+    "ru": "Поиск заметок",
+    "fr": "Rechercher une note",
+    "de": "Notizen suchen"
+  },
+  "No notes match “{0}”": {
+    "ja": "「{0}」に一致するメモはありません",
+    "ko": "‘{0}’와(과) 일치하는 메모가 없습니다",
+    "es": "Ninguna nota coincide con «{0}»",
+    "pt": "Nenhuma nota corresponde a “{0}”",
+    "ru": "Нет заметок по запросу «{0}»",
+    "fr": "Aucune note ne correspond à « {0} »",
+    "de": "Keine Notiz passt zu „{0}“"
+  },
+  "1 word": {
+    "ja": "1 語",
+    "ko": "1단어",
+    "es": "1 palabra",
+    "pt": "1 palavra",
+    "ru": "Слов: 1",
+    "fr": "1 mot",
+    "de": "1 Wort"
   }
 }
 

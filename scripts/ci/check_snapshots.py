@@ -377,6 +377,8 @@ def inventory(language, live=False, used=False):
             + [f"popover-{language}.png", f"popover-{language}-recording.png", f"popover-{language}-processing.png"]
             + ([] if live else [f"popover-{language}-{POPOVER_ASK}.png"])
             + [f"scratchpad-{language}.png"]
+            # WO-185: twelve notes, searched.
+            + (["scratchpad-search-en.png"] if language == "en" and not live else [])
             + [f"hud-{state}.png" for state in HUD_STATES]
             + (["popover-live.png", "hud-glass.png", "hud-answer-live.png"] if live else []))
 

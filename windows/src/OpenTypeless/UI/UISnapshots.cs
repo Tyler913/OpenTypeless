@@ -264,6 +264,16 @@ public static class UISnapshots
                 await Task.Delay(900);
                 await Capture((FrameworkElement)scratchpad.Content, Path.Combine(directory, $"scratchpad-{language.RawValue()}.png"));
                 scratchpad.CloseForExit();
+                // WO-185: a dozen notes, searched, the one with the match on its third line selected.
+                if (language == AppLanguage.En)
+                {
+                    var searched = new ScratchpadWindow(ScratchpadStore.SampleToSearch());
+                    searched.Show(startNote: false);
+                    searched.ShowSearch(ScratchpadStore.SampleQuery, 2);
+                    await Task.Delay(900);
+                    await Capture((FrameworkElement)searched.Content, Path.Combine(directory, "scratchpad-search-en.png"));
+                    searched.CloseForExit();
+                }
             }
 
             var hud = controller.Hud;

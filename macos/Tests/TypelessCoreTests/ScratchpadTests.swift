@@ -38,6 +38,60 @@ import Testing
         }
     }
 
+    @Test func dayGroupsFollowSharedCases() throws {
+        var seen = Set<ScratchpadDay>()
+        for item in try Self.cases()["days"] as! [[String: Any]] {
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = try #require(TimeZone(identifier: item["zone"] as! String))
+            let day = ScratchpadDay.of(date(item["modified"] as! String), now: date(item["now"] as! String), calendar: calendar)
+            #expect(day.rawValue == item["day"] as! String, "\(item)")
+            seen.insert(day)
+        }
+        #expect(seen == Set(ScratchpadDay.allCases))
+    }
+
+    @Test func notesAreGroupedNewestDayFirstAndEmptyGroupsLeftOut() throws {
+        let now = date("2026-11-07T09:30:00Z")
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "UTC"))
+        let notes = [("a", 1.0), ("b", 2), ("c", 24 * 3), ("d", 24 * 30)].map { id, hours in
+            ScratchpadNote(id: id, text: id, created: now, modified: now.addingTimeInterval(-hours * 3600))
+        }
+        let groups = Scratchpad.groups(notes, now: now, calendar: calendar)
+        #expect(groups.map(\.day) == [.today, .week, .earlier])
+        #expect(groups.first?.notes.map(\.id) == ["a", "b"])
+        #expect(Scratchpad.groups([], now: now, calendar: calendar).isEmpty)
+    }
+
+    @Test func searchFollowsSharedCases() throws {
+        let cases = try Self.cases()["search"] as! [String: Any]
+        let now = date("2026-11-07T09:30:00Z")
+        let notes = (cases["notes"] as! [[String: Any]]).map {
+            ScratchpadNote(id: $0["id"] as! String, text: $0["text"] as! String, created: now, modified: now)
+        }
+        var search = ScratchpadSearch()
+        for item in cases["queries"] as! [[String: Any]] {
+            let name = item["name"] as! String
+            let hits = search.hits(item["query"] as! String, in: notes)
+            guard let expected = item["hits"] as? [[String: Any]] else {
+                #expect(hits == nil, "\(name)")
+                continue
+            }
+            let found = try #require(hits, "\(name)")
+            #expect(found.map(\.note.id) == expected.map { $0["id"] as! String }, "\(name)")
+            #expect(found.map(\.line) == expected.map { $0["line"] as? String }, "\(name)")
+        }
+    }
+
+    @Test func searchFollowsAnEditedNote() {
+        let now = date("2026-11-07T09:30:00Z")
+        var note = ScratchpadNote(id: "a", text: "Milk", created: now, modified: now)
+        var search = ScratchpadSearch()
+        #expect(search.hits("milk", in: [note])?.count == 1)
+        note.text = "Eggs"
+        #expect(search.hits("milk", in: [note])?.isEmpty == true)
+    }
+
     @Test func filesAreReadAsSharedCasesSay() throws {
         for item in try Self.cases()["files"] as! [[String: Any]] {
             let name = item["name"] as! String

@@ -1729,13 +1729,13 @@ public sealed class BoundedList : UserControl
     /// <summary>The fade over an edge with more rows past it.</summary>
     public const double EdgeFade = 24; // metric: list.edgeFade
 
-    /// <summary>Past this many rows, <see cref="Set"/>'s are made as they come near what can be seen (WO-190).</summary>
+    /// <summary>Past this many rows, those given as a <see cref="LazyRow"/> are made as they come near what can be seen (WO-190).</summary>
     public const int LazyFrom = 60; // metric: list.lazyFrom
 
     /// <summary>
-    /// A row of <see cref="Set"/>'s: <paramref name="Id"/> its own, <paramref name="Drawn"/> all that it shows (as long as
-    /// that's the same, the row that's there stays), <paramref name="Height"/> about how tall it is, whose room it has until
-    /// <paramref name="Make"/> makes it.
+    /// A row not made yet (<see cref="Set"/>, <see cref="Add(LazyRow, string)"/>): <paramref name="Id"/> its own,
+    /// <paramref name="Drawn"/> all that it shows (as long as that's the same, <see cref="Set"/> leaves the row that's there),
+    /// <paramref name="Height"/> about how tall it is, whose room it has until <paramref name="Make"/> makes it.
     /// </summary>
     public sealed record LazyRow(string Id, string Drawn, double Height, Func<UIElement> Make);
 
@@ -1746,7 +1746,7 @@ public sealed class BoundedList : UserControl
         public Grid Holder { get; } = holder;
         public Rectangle Line { get; } = line;
         public string Key { get; } = key;
-        /// <summary>What it's made from, for one of <see cref="Set"/>'s.</summary>
+        /// <summary>What it's made from, for a row that's made when it's needed.</summary>
         public LazyRow? Lazy { get; set; }
 
         /// <summary>
@@ -1887,10 +1887,25 @@ public sealed class BoundedList : UserControl
     {
         CardRow.UseSheetLook(row);
         var line = Hairline();
-        var holder = new Grid { Children = { row, line } };
+        Add(new Entry(row, new Grid { Children = { row, line } }, line, searchKey));
+    }
+
+    /// <summary>
+    /// A row at the end that's made only as it comes near what can be seen (WO-208), once the list holds more than
+    /// <see cref="LazyFrom"/>: for a list with a search field of its own. In a shorter one all of them are made as it's laid
+    /// out, so a page adds those with <see cref="Add(UIElement, string)"/>.
+    /// </summary>
+    public void Add(LazyRow row, string searchKey)
+    {
+        var line = Hairline();
+        Add(new Entry(null, new Grid { MinHeight = row.Height, Children = { line } }, line, searchKey) { Lazy = row });
+    }
+
+    private void Add(Entry entry)
+    {
         var searched = Searching;
-        _entries.Add(new Entry(row, holder, line, searchKey));
-        _rows.Children.Insert(_rows.Children.Count - 1, holder);
+        _entries.Add(entry);
+        _rows.Children.Insert(_rows.Children.Count - 1, entry.Holder);
         // The first row has no line over it and shows the list, and the search field comes over all of them. Any other is
         // shown as it is, a line over it; the cut follows as it's laid out.
         if (_entries.Count == 1 || _query.Trim().Length > 0 || _only != null || Searching != searched) Apply(_query);
@@ -1966,7 +1981,7 @@ public sealed class BoundedList : UserControl
     /// </summary>
     private void MakeInView()
     {
-        if (_only == null || !_entries.Exists(entry => entry.Row == null)) return;
+        if (!_entries.Exists(entry => entry.Row == null)) return;
         if (_entries.Count <= LazyFrom)
         {
             foreach (var entry in _entries) Make(entry);

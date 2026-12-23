@@ -1257,12 +1257,14 @@ public sealed partial class SessionController
     /// <summary>
     /// How long a warm microphone goes on delivering after the key is released. The capture thread hands its audio over
     /// in blocks: the one with the last syllable would otherwise land in the pre-roll and be thrown away. (A cold
-    /// recorder delivers everything it has as it stops.)
+    /// recorder delivers everything it has as it stops.) Counted from the release: what the UI thread does meanwhile (the
+    /// record saved, the capsule drawn) is part of it, not on top of it (WO-208).
     /// </summary>
     private static readonly TimeSpan ReleaseTail = TimeSpan.FromMilliseconds(100);
 
     private void FinishRecording()
     {
+        var released = Stopwatch.GetTimestamp();
         if (State != SessionPhase.Recording || _record is not { } record || _pipeline is not { } pipeline
             || _dictationSettings is not { } dictation) return;
         // WO-208: what the user waits for goes out first, the moment the audio is complete; the recording's file, the
@@ -1320,10 +1322,10 @@ public sealed partial class SessionController
         {
             try
             {
-                if (waitsForTail)
+                if (waitsForTail && ReleaseTail - Stopwatch.GetElapsedTime(released) is var tail && tail > TimeSpan.Zero)
                 {
                     // Cancelled meanwhile: Cancel stopped the capture itself.
-                    try { await Task.Delay(ReleaseTail, processing.Token); } catch (OperationCanceledException) { return; }
+                    try { await Task.Delay(tail, processing.Token); } catch (OperationCanceledException) { return; }
                 }
                 // Then the stop sound, which the microphone would have picked up (and muting would have cut off).
                 if (warm) StopCapture(SendLastChunk);

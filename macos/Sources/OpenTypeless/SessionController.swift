@@ -1137,12 +1137,14 @@ final class SessionController: ObservableObject {
         silenceWarmMicrophoneIfLocked()
     }
 
-    /// How long capture goes on after the key is released, in nanoseconds. The microphone hands its audio over a block
+    /// How long capture goes on after the key is released, in seconds. The microphone hands its audio over a block
     /// at a time: the block with the last syllable would otherwise be cut off when the tap is removed or, with a warm
-    /// microphone, land in the pre-roll and be thrown away.
-    private static let releaseTail: UInt64 = 100_000_000
+    /// microphone, land in the pre-roll and be thrown away. Counted from the release: what the main thread does meanwhile
+    /// (the record saved, the capsule drawn) is part of it, not on top of it (WO-208).
+    private static let releaseTail: TimeInterval = 0.1
 
     private func finishRecording() {
+        let releasedAt = ProcessInfo.processInfo.systemUptime
         guard state == .recording, var record, let pipeline, let dictation = dictationSettings else { return }
         record.duration = counter.seconds
         if DictationSession.isAccidental(recordedSeconds: record.duration - preRollSeconds) {
@@ -1179,7 +1181,8 @@ final class SessionController: ObservableObject {
         let released = record
         let generation = self.generation
         processingTask = Task { [weak self] in
-            if waitsForTail { try? await Task.sleep(nanoseconds: SessionController.releaseTail) }
+            let tail = SessionController.releaseTail - (ProcessInfo.processInfo.systemUptime - releasedAt)
+            if waitsForTail, tail > 0 { try? await Task.sleep(nanoseconds: UInt64(tail * 1_000_000_000)) }
             // Cancelled meanwhile: `cancel` stopped the capture itself.
             guard let self, !Task.isCancelled else { return }
             // Then the stop sound, which the microphone would have picked up (and muting would have cut off). What the user

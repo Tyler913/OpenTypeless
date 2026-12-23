@@ -61,6 +61,9 @@ public sealed partial class SettingsWindow : Window
 
     public nint Hwnd { get; }
 
+    /// <summary>The models a mode's picker has listed (WO-171), kept while the window is open.</summary>
+    internal ModelLists ModelLists { get; } = new();
+
     public SettingsWindow(SessionController controller)
     {
         _controller = controller;
@@ -191,6 +194,7 @@ public sealed partial class SettingsWindow : Window
         AppWindow.Hide();
         _pageRequest++; // a page a click asked for just before isn't built for a hidden window
         SetPage(null); // lets pages stop timers and recorders, like SwiftUI's onDisappear
+        ModelLists.Forget();
         ClearSearch();
     }
 

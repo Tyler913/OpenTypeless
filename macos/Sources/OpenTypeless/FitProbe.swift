@@ -63,11 +63,13 @@ enum FitProbe {
     /// been audited when it was placed there, kept apart from its entry: a frame can come before the text's first
     /// placement or after it, and either keeps the other.
     nonisolated(unsafe) private static var frames: [ObjectIdentifier: (frame: CGRect, scope: Scope?, audits: Int)] = [:]
-    /// WO-176: where the texts that must be seen are drawn, for the pictures whose names start so (check_snapshots.py's
-    /// INK_TEXTS; the same as Windows' `TrimAudit.RectPictures`). `textrects.txt` gets every probed text of the page
-    /// (`.fitProbe`) and every marked one (`.textRect`) that's in them, and what every picture's contrast is measured of
-    /// (WO-223, `Measured`, in a ninth column), as "picture, text, left, top, right, bottom, width, height" in points from the top left; the check looks for ink there.
-    static let rectPictures = ["keys-custom-mode-edit-", "keys-custom-mode-context-", "history-redone-", "onboarding-", "default-en-recording"]
+    /// WO-176: where the texts are drawn that must be seen (check_snapshots.py's INK_TEXTS) or stand on one line (its
+    /// ONE_LINE, WO-223), for the pictures whose names start so; the same as Windows' `TrimAudit.RectPictures`.
+    /// `textrects.txt` gets every probed text of the page (`.fitProbe`) and every marked one (`.textRect`) that's in them,
+    /// and in every picture what its contrast is measured of (WO-223, `Measured`, in a ninth column), as "picture, text,
+    /// left, top, right, bottom, width, height" in points from the top left.
+    static let rectPictures = ["keys-custom-mode-edit-", "keys-custom-mode-context-", "history-redone-", "onboarding-", "default-en-recording",
+                               "popover-", "keys-custom-modes-full-"]
     nonisolated(unsafe) private static var rects: [String] = []
     /// What check_snapshots.py measures the drawn contrast of, in every picture it's in (WO-223).
     enum Measured: String {

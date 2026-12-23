@@ -3249,7 +3249,8 @@ public sealed class ChipPanel : Panel
 
 /// <summary>
 /// Keyboard key caps, e.g. [Right Ctrl] or [Alt] [Space]: solid keys, a face with a hairline round it and a lip under
-/// it, the same as on macOS. High contrast keeps the system's colours.
+/// it, the same as on macOS. High contrast keeps the system's colours. Three keys or more ("Ctrl" "Alt" "3") stand closer
+/// round their words, so the name beside them keeps its line (WO-223: "Förmliche E-Mail-Antwort" in the panel).
 /// </summary>
 public sealed class KeyCaps : UserControl
 {
@@ -3273,6 +3274,7 @@ public sealed class KeyCaps : UserControl
         var theme = _drawnIn = Brand.ThemeOf(this);
         var highContrast = Brand.HighContrast;
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = _large ? Space.S : Space.XS, HorizontalAlignment = HorizontalAlignment.Center };
+        var isTight = !_large && _caps.Count > 2;
         foreach (var cap in _caps)
         {
             var label = new TextBlock
@@ -3287,9 +3289,9 @@ public sealed class KeyCaps : UserControl
             Ui.StyleFont(label, TextRole.Headline);
             var face = new Border
             {
-                MinWidth = _large ? 44 : 24,
+                MinWidth = _large ? 44 : isTight ? 20 : 24,
                 MinHeight = _large ? 38 : 24,
-                Padding = new Thickness(_large ? 14 : 7, 0, _large ? 14 : 7, 0),
+                Padding = new Thickness(_large ? 14 : isTight ? 4 : 7, 0, _large ? 14 : isTight ? 4 : 7, 0),
                 CornerRadius = new CornerRadius(Radius.Keycap),
                 Background = highContrast ? Palette.Theme("ControlFillColorDefaultBrush") : Brand.Brush(KeyCapColors.Face, theme),
                 BorderBrush = highContrast ? Palette.Theme("ControlStrongStrokeColorDefaultBrush") : KeyCapColors.Brush(KeyCapColors.Border, theme),

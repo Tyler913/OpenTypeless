@@ -1755,6 +1755,38 @@ class InkChecks(unittest.TestCase):
             self.assertRegex((sources / "FitProbe.swift").read_text(encoding="utf-8"), rf"(?m)^        case {mark}$")
             self.assertIn(f"measured: .{mark})", (sources / "DesignSystem.swift").read_text(encoding="utf-8"))
 
+    def test_what_has_room_for_one_line_stands_on_one(self):
+        # WO-223: the panel's "Fn + ⇧ → Englisch" was measured with 8 points the tile didn't have, and took two lines.
+        def errors(*lines):
+            (folder / check_snapshots.TEXT_RECTS_FILE).write_text(
+                "".join(f"{picture}\t{text}\t48\t100\t140\t{100 + height}\t340\t513\n" for picture, text, height in lines),
+                encoding="utf-8")
+            return check_snapshots.one_line_errors(folder)
+
+        translate, name = "Fn + ⇧ → Englisch", "Förmliche E-Mail-Antwort"
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            self.assertEqual(check_snapshots.one_line_errors(folder), [])  # an app that wrote no rectangles
+            self.assertEqual(errors(("popover-de.png", "Übersetzen", 17), ("popover-de.png", translate, 14)), [])
+            self.assertEqual(errors(("popover-de.png", "+ Shift → Englisch", 16)), [])
+            self.assertEqual(errors(("popover-de.png", translate, 28)),
+                             [f"popover-de.png: “{translate}” is 28 tall, over 22: on two lines, with room for one"])
+            self.assertEqual(len(check(folder, "de")) - len([e for e in check(folder, "de") if "over 22" not in e]), 1)
+            self.assertIn("isn't in the picture", errors(("popover-de.png", "Übersetzen", 17))[0])
+            modes, page = "popover-en-modes.png", "keys-custom-modes-full-en.png"
+            self.assertEqual(errors((modes, "→ English", 14), (modes, name, 17), (page, name, 20)), [])
+            self.assertEqual([e.split(":")[0] for e in errors((modes, "→ English", 14), (modes, name, 40), (page, name, 40))],
+                             [modes, page])
+            # The same text where it has no such room, and a picture that isn't in the table.
+            self.assertEqual(errors(("narrow-en-keys-custom-modes.png", name, 40), ("default-en-recording.png", "a → b", 40)), [])
+        # Both apps write those pictures' rectangles (their lists are the same, above), and the made-up mode has the name.
+        swift = (ROOT / "macos/Sources/OpenTypeless/FitProbe.swift").read_text(encoding="utf-8")
+        starts = tuple(re.findall(r'"([^"]+)"', re.search(r"rectPictures = \[(.*?)\]", swift, re.S).group(1)))
+        for picture, _, _ in check_snapshots.ONE_LINE:
+            self.assertTrue(picture.replace("*", "en").startswith(starts), picture)
+        for path in ("macos/Sources/OpenTypeless/UISnapshots.swift", "windows/src/OpenTypeless/UI/UISnapshots.cs"):
+            self.assertIn(name, (ROOT / path).read_text(encoding="utf-8"), path)
+
     def test_a_try_on_the_device_changes_no_setting(self):
         # WO-183: "Try on this Mac / PC" only sets the session's own flag, and leaving the step or closing takes it back.
         swift = (ROOT / "macos/Sources/OpenTypeless/Onboarding.swift").read_text()

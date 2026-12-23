@@ -103,6 +103,9 @@ The prompts (WO-223, macOS): what an empty field says is quieter than something 
 picture `textrects.txt` has the prompts it shows ("prompt" in a ninth column); in each one's rectangle the strongest ink
 is PROMPT_MIN to PROMPT_MAX to the field's fill. The colour in the code says nothing: SwiftUI drew another. A "?" ("help"
 in that column) is at least HELP_MIN.
+
+One line (WO-223): the texts that have the room for one line and once took two (ONE_LINE), by the height of their
+rectangles in `textrects.txt`: the panel's "Fn + ⇧ → Englisch", and a mode's name in the panel and on Keys & modes.
 """
 import argparse
 import fnmatch
@@ -790,7 +793,7 @@ def check(directory, language, live=False, platform=None, used=False):
             + layout_errors(directory, language, live) + sidebar_errors(directory, language, live)
             + panel_height_errors(sizes, language, live) + onboarding_title_errors(directory, language)
             + number_box_errors(directory) + tall_row_errors(directory) + prompt_errors(directory)
-            + help_errors(directory))
+            + help_errors(directory) + one_line_errors(directory))
 
 
 def read_layout(directory):
@@ -1135,6 +1138,13 @@ PROMPT_MARK = "prompt"
 # A "?" beside a title (WO-223): one was 1.4:1.
 HELP_MIN = 3
 HELP_MARK = "help"
+# Texts drawn on one line (WO-223): the pictures, what's in the text, and the most points or DIPs its rectangle is tall. A
+# caption's line is 14 (macOS) or 16 (Windows), a row title's 17 or 20: between one line of it and two.
+ONE_LINE = (
+    ("popover-*.png", "→", 22),
+    ("popover-en-modes.png", "Förmliche E-Mail-Antwort", 30),
+    ("keys-custom-modes-full-en.png", "Förmliche E-Mail-Antwort", 30),
+)
 # Settings rows laid out taller than their text needs (WO-184, Windows): `<picture>\t<row>\t<DIPs>`, empty when none is.
 TALL_ROWS_FILE = "rows.txt"
 
@@ -1158,6 +1168,33 @@ def ink_share(path, band):
             break
     inked = sum(count for value, count in enumerate(histogram) if abs(value - median) >= INK_CONTRAST)
     return inked / total
+
+
+def one_line_results(directory):
+    """WO-223: [(picture, text, height, limit)] of each ONE_LINE text in `textrects.txt`, in points or DIPs; the height is
+    None where the app wrote the picture's texts and that one isn't among them."""
+    path = Path(directory) / TEXT_RECTS_FILE
+    texts = {}
+    if path.is_file():
+        for line in path.read_text(encoding="utf-8-sig", errors="replace").splitlines():
+            columns = line.split("\t")
+            try:
+                texts.setdefault(columns[0], []).append((columns[1].strip(), float(columns[5]) - float(columns[3])))
+            except (ValueError, IndexError):
+                continue
+    results = []
+    for pattern, part, limit in ONE_LINE:
+        for picture in fnmatch.filter(texts, pattern):
+            found = [(picture, text, height, limit) for text, height in texts[picture] if part in text]
+            results += found or [(picture, part, None, limit)]
+    return results
+
+
+def one_line_errors(directory):
+    """WO-223: one error for each ONE_LINE text that takes two lines, or that isn't where it should be."""
+    return [f"{picture}: “{text}” " + ("isn't in the picture: its words changed (ONE_LINE)" if height is None
+                                       else f"is {height:.0f} tall, over {limit}: on two lines, with room for one")
+            for picture, text, height, limit in one_line_results(directory) if height is None or height > limit]
 
 
 def read_text_rects(directory, mark=None):

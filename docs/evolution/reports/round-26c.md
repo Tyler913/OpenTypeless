@@ -46,8 +46,9 @@ the first run of the pictures. No new picture has been seen yet.*
 - "Edited 23:57 · 128 words". A note without words shows no length.
 - Windows: New note is over the list with a pencil on a sheet. The glyph (`compose`) was added to the app's icon font with
   `make-icon-font.py`; without it, the script gives the previous font byte for byte.
-- Windows: **the editor is now a `RichEditBox`** (`NoteEditor.cs`), because a `TextBox` has no line height to set. Lines are
-  24 apart, as on macOS (1.6 of the 15 px text). It takes and gives plain text only.
+- Windows: the editor is behind `NoteEditor.cs`, still a plain `TextBox`. A `RichEditBox` could set lines 24 apart as
+  macOS does, but it was taken out at the merge: it changes typing, undo, paste and input methods in the one place people
+  write by hand, and nobody could try it here. Windows' lines stay about 20 apart.
 - Windows: the list keeps its rows and touches only those that change.
 - New picture `scratchpad-search-en` on both apps, with twelve notes.
 

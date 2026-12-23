@@ -19,6 +19,12 @@ public static class Program
             return await Cli.Transcribe(args[transcribe + 1], polish: !args.Contains("--no-polish"),
                                         realtime: args.Contains("--realtime"), chunksOnly: args.Contains("--chunks-only"));
         }
+        var measure = Array.IndexOf(args, "--measure-dictation");
+        if (measure >= 0 && measure + 1 < args.Length)
+        {
+            var runs = Array.IndexOf(args, "--runs");
+            return await Cli.MeasureDictation(args[measure + 1], runs >= 0 && runs + 1 < args.Length && int.TryParse(args[runs + 1], out var count) ? count : 30);
+        }
         if (args.Contains("--download-model")) return await Cli.DownloadModel();
         var polishText = Array.IndexOf(args, "--polish-text");
         if (polishText >= 0 && polishText + 1 < args.Length) return await Cli.PolishText(args[polishText + 1]);
@@ -31,6 +37,9 @@ public static class Program
                   Full pipeline on an audio file (WAV, MP3, M4A, WMA, FLAC…); --realtime feeds audio at speaking speed.
               OpenTypeless.Cli --transcribe-file <audio> --chunks-only
                   Shows where the chunker cuts.
+              OpenTypeless.Cli --measure-dictation <audio> [--runs 30]
+                  Dictates a short recording over and over and prints when each was let go of and when its text was ready,
+                  a line of JSON each (scripts/ci/run_measurements.py).
               OpenTypeless.Cli --download-model
                   Downloads the on-device speech model (as Settings → AI providers does) and checks it.
               OpenTypeless.Cli --polish-text <file>
@@ -224,20 +233,8 @@ public static class Cli
         var polishStart = Stopwatch.StartNew();
         try
         {
-            var backupEndpoint = settings.PolishBackupEndpoint;
-            List<ModelInfo>? models = null;
-            if ((polishEndpoint.Id == ProviderId.OpenRouter || backupEndpoint?.Id == ProviderId.OpenRouter)
-                && settings.Endpoint(ProviderId.OpenRouter) is { } openRouter)
-            {
-                try { models = await new ApiClient(openRouter).ListModels(); } catch { }
-            }
-            PolishRoute Route(ProviderEndpoint endpoint, string model) => new(new ApiClient(endpoint), new PolishOptions(
-                model, settings.DictationVocabulary, settings.ExtraInstructions,
-                endpoint.Id == ProviderId.OpenRouter ? models?.FirstOrDefault(m => m.Id == model) : null,
-                Misheard: settings.MisheardHints,
-                Host: endpoint.Id == ProviderId.OpenRouter ? settings.OpenRouterHost(model) : null));
-            var outcome = await SegmentedPolish.Run(raw, Route(polishEndpoint, settings.PolishModel.Trim()),
-                                                    backupEndpoint is null ? null : Route(backupEndpoint, settings.PolishBackupModel.Trim()));
+            var (primary, backup) = await Routes(settings, polishEndpoint);
+            var outcome = await SegmentedPolish.Run(raw, primary, backup);
             Log($"⏱  Clean-up took {polishStart.Elapsed.TotalSeconds:0.0} s (first token {outcome.FirstTokenSeconds:0.00} s, "
                 + $"{(outcome.UsedBackup ? "backup " : "")}{outcome.Model}), {outcome.Parts.Count} part(s)");
             for (var i = 0; i < outcome.Parts.Count; i++)
@@ -256,6 +253,62 @@ public static class Cli
         {
             Log($"❌ Clean-up failed: {error.Message}");
             return 3;
+        }
+    }
+
+    /// <summary>The clean-up's model and its backup, as the app sets them up.</summary>
+    private static async Task<(PolishRoute Primary, PolishRoute? Backup)> Routes(AppSettings settings, ProviderEndpoint polishEndpoint)
+    {
+        var backupEndpoint = settings.PolishBackupEndpoint;
+        List<ModelInfo>? models = null;
+        if ((polishEndpoint.Id == ProviderId.OpenRouter || backupEndpoint?.Id == ProviderId.OpenRouter)
+            && settings.Endpoint(ProviderId.OpenRouter) is { } openRouter)
+        {
+            try { models = await new ApiClient(openRouter).ListModels(); } catch { }
+        }
+        PolishRoute Route(ProviderEndpoint endpoint, string model) => new(new ApiClient(endpoint), new PolishOptions(
+            model, settings.DictationVocabulary, settings.ExtraInstructions,
+            endpoint.Id == ProviderId.OpenRouter ? models?.FirstOrDefault(m => m.Id == model) : null,
+            Misheard: settings.MisheardHints,
+            Host: endpoint.Id == ProviderId.OpenRouter ? settings.OpenRouterHost(model) : null));
+        return (Route(polishEndpoint, settings.PolishModel.Trim()),
+                backupEndpoint is null ? null : Route(backupEndpoint, settings.PolishBackupModel.Trim()));
+    }
+
+    /// <summary>
+    /// <c>--measure-dictation &lt;audio&gt; [--runs 30]</c>: how long a dictation keeps its user waiting outside the
+    /// providers (WO-208, see <see cref="DictationBench"/>). A line of JSON per dictation on standard output.
+    /// </summary>
+    public static async Task<int> MeasureDictation(string path, int runs)
+    {
+        var settings = AppSettings.Shared;
+        if (settings.SttEndpoint is not { } sttEndpoint || settings.PolishEndpoint is not { } polishEndpoint)
+        {
+            Log("❌ A provider's base URL is invalid");
+            return 1;
+        }
+        var folder = Directory.CreateTempSubdirectory("opentypeless-measure-");
+        try
+        {
+            var samples = await AudioLoader.Load(path);
+            var (primary, backup) = await Routes(settings, polishEndpoint);
+            var setup = new DictationBench.Setup(
+                new ApiClient(sttEndpoint),
+                new TranscriptionOptions(settings.SttModel, settings.SttLanguage.Length == 0 ? null : settings.SttLanguage, settings.DictationVocabulary),
+                primary, backup, settings.SpokenLayoutCommands, settings.VocabularyReplacements, settings.Snippets,
+                Localization.Resolved.RawValue());
+            Log($"⏱  {runs} dictations of {AudioFormat.Seconds(samples.Length):0.0} s after one to warm up");
+            await DictationBench.Measure(samples, runs, folder.FullName, setup, Console.WriteLine);
+            return 0;
+        }
+        catch (Exception error)
+        {
+            Log($"❌ Measuring failed: {error.Message}");
+            return 2;
+        }
+        finally
+        {
+            try { folder.Delete(recursive: true); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
         }
     }
 

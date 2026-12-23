@@ -324,6 +324,43 @@ public class LatencyTests
         }
     }
 
+    /// <summary>
+    /// WO-208: what the budgets are measured with dictates as the app does, once to warm up and then once per line, the
+    /// release stamped before the last of the audio is sent and the text after the last of the clean-up.
+    /// </summary>
+    [Fact]
+    public async Task TheBenchPrintsALineForEachDictationAfterTheFirst()
+    {
+        var transcriptions = new List<double>();
+        MockOpenRouter.Handler = (request, _) =>
+        {
+            if (request.RequestUri!.AbsolutePath.EndsWith("/chat/completions", StringComparison.Ordinal))
+                return (200, MockOpenRouter.Utf8("data: {\"choices\":[{\"delta\":{\"content\":\"Hello, Jon.\"}}]}\n\ndata: [DONE]\n\n"));
+            lock (MockOpenRouter.Lock) transcriptions.Add(DictationBench.Now);
+            return (200, MockOpenRouter.Utf8("""{"text":"hello jon"}"""));
+        };
+        var folder = Directory.CreateTempSubdirectory("opentypeless-bench-");
+        try
+        {
+            var setup = new DictationBench.Setup(Client(), new TranscriptionOptions("m"), new PolishRoute(Client(), new PolishOptions("p")), null,
+                                                 SpokenLayout: true, [new Correction("Jon", "John")], [], "en");
+            var lines = new List<string>();
+            await DictationBench.Measure(Tone(1), 2, folder.FullName, setup, lines.Add, realtime: false);
+
+            Assert.Equal(2, lines.Count);
+            Assert.Equal(3, transcriptions.Count);
+            for (var i = 0; i < lines.Count; i++)
+            {
+                var line = JsonNode.Parse(lines[i])!;
+                Assert.Equal("hello jon", (string)line["raw"]!);
+                Assert.Equal("Hello, John.", (string)line["text"]!);
+                Assert.InRange(transcriptions[i + 1], (double)line["released"]!, (double)line["ready"]!);
+            }
+            Assert.Empty(folder.GetFiles());
+        }
+        finally { folder.Delete(recursive: true); }
+    }
+
     /// <summary>Waits for something another thread does, and fails when it doesn't come.</summary>
     private static async Task Until(Func<bool> done)
     {

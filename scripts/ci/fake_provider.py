@@ -8,6 +8,11 @@ arrived, like a real model. A chunk cut through a word, a chunk sent twice or a 
 It also behaves like a real provider in the ways that have broken the apps before: the first transcription request
 fails with 503 (the apps must retry), and the clean-up streams as server-sent events over chunked transfer encoding in
 a few bytes at a time, so multi-byte characters arrive split across reads.
+
+For run_measurements.py, which times what the apps do around it (WO-208), it does neither (`measuring=True`): each event
+goes out whole and the stream ends right behind the last token, so nothing of the server's is in the numbers. Every
+request is stamped either way, by the clock the apps' own stamps use: when it was all here, when its answer went out,
+and when the last token did.
 """
 import base64
 import io
@@ -27,6 +32,11 @@ POLISH_PREFIX = "【整理】"
 POLISH_SUFFIX = "。"
 # Bytes per write of the streamed clean-up: small and odd, so UTF-8 characters (3 bytes for CJK) straddle writes.
 STREAM_PIECE = 5
+
+
+def now():
+    """The machine's monotonic clock: what the apps' DictationBench stamps with too, on both platforms."""
+    return time.perf_counter()
 
 
 def polished(transcript):
@@ -73,11 +83,12 @@ def transcribe(samples):
 class Server(ThreadingHTTPServer):
     daemon_threads = True
 
-    def __init__(self, fail_first_transcription=True):
+    def __init__(self, measuring=False):
         super().__init__(("127.0.0.1", 0), Handler)
         self.lock = threading.Lock()
         self.log = []
-        self.fail_next_transcription = fail_first_transcription
+        self.measuring = measuring
+        self.fail_next_transcription = not measuring
 
     @property
     def base_url(self):
@@ -112,6 +123,8 @@ class Server(ThreadingHTTPServer):
 
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
+    # An answer goes out in several small writes; without this the last could wait 40 ms for the app's ACK.
+    disable_nagle_algorithm = True
     server: Server
 
     def log_message(self, *_):
@@ -141,7 +154,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
-        entry = {"method": "POST", "path": self.path, "time": time.monotonic()}
+        entry = {"method": "POST", "path": self.path, "time": now()}
         self.server.record(entry)
         if not self.authorized(entry):
             return
@@ -175,6 +188,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         entry["text"] = transcribe(samples)
         entry["status"] = 200
+        entry["answered"] = now()
         self.send_json(200, {"text": entry["text"], "usage": {"seconds": entry["seconds"], "cost": 0.0001}})
 
     def completion(self, request, entry):
@@ -191,14 +205,28 @@ class Handler(BaseHTTPRequestHandler):
         events = [{"choices": [{"delta": {"content": text[i:i + 6]}}]} for i in range(0, len(text), 6)]
         events.append({"choices": [{"delta": {}, "finish_reason": "stop"}],
                        "usage": {"prompt_tokens": 400, "completion_tokens": 60, "cost": 0.0002}})
-        stream = b"".join(f"data: {json.dumps(e, ensure_ascii=False)}\n\n".encode() for e in events) + b"data: [DONE]\n\n"
+        events = [f"data: {json.dumps(e, ensure_ascii=False)}\n\n".encode() for e in events]
+        # What follows the last token: how it finished, with the usage, and the stream's end.
+        tokens, rest = events[:-1], events[-1] + b"data: [DONE]\n\n"
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream; charset=utf-8")
         self.send_header("Transfer-Encoding", "chunked")
         self.end_headers()
-        for i in range(0, len(stream), STREAM_PIECE):
-            piece = stream[i:i + STREAM_PIECE]
-            self.wfile.write(f"{len(piece):x}\r\n".encode() + piece + b"\r\n")
-            self.wfile.flush()
-            time.sleep(0.002)
+        if self.server.measuring:
+            for index, token in enumerate(tokens):
+                if index == len(tokens) - 1:
+                    entry["last_token"] = now()
+                self.write_piece(token)
+                if index < len(tokens) - 1:
+                    time.sleep(0.002)
+            self.write_piece(rest)
+        else:
+            stream = b"".join(tokens) + rest
+            for i in range(0, len(stream), STREAM_PIECE):
+                self.write_piece(stream[i:i + STREAM_PIECE])
+                time.sleep(0.002)
         self.wfile.write(b"0\r\n\r\n")
+
+    def write_piece(self, piece):
+        self.wfile.write(f"{len(piece):x}\r\n".encode() + piece + b"\r\n")
+        self.wfile.flush()

@@ -267,6 +267,39 @@ extension PipelineTests {
         #expect(text == "[\(sent.all.first ?? -1)]")
     }
 
+    /// WO-208: what the budgets are measured with dictates as the app does, once to warm up and then once per line, the
+    /// release stamped before the last of the audio is sent and the text after the last of the clean-up.
+    @Test func theBenchPrintsALineForEachDictationAfterTheFirst() async throws {
+        let transcriptions = Recorded<Double>()
+        MockOpenRouter.delay = nil
+        MockOpenRouter.handler = { request, _ in
+            if request.url?.path.hasSuffix("/chat/completions") == true {
+                return (200, Data("data: {\"choices\":[{\"delta\":{\"content\":\"Hello, Jon.\"}}]}\n\ndata: [DONE]\n\n".utf8))
+            }
+            transcriptions.add(DictationBench.now)
+            return (200, Data(#"{"text":"hello jon"}"#.utf8))
+        }
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("opentypeless-bench-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let setup = DictationBench.Setup(client: client(), options: .init(model: "m"),
+                                         primary: PolishRoute(client: client(), options: PolishOptions(model: "p")), backup: nil,
+                                         spokenLayout: true, replacements: [Correction(heard: "Jon", corrected: "John")],
+                                         snippets: [], language: "en")
+        var lines: [String] = []
+        try await DictationBench.measure(LatencyAudio.tone(1), runs: 2, folder: folder, setup: setup, realtime: false) { lines.append($0) }
+
+        #expect(lines.count == 2)
+        #expect(transcriptions.all.count == 3)
+        for (line, sent) in zip(lines, transcriptions.all.dropFirst()) {
+            let run = try JSONDecoder().decode(DictationBench.Run.self, from: Data(line.utf8))
+            #expect(run.raw == "hello jon")
+            #expect(run.text == "Hello, John.")
+            #expect(run.released <= sent && sent <= run.ready)
+        }
+        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).isEmpty)
+    }
+
     @Test func releaseWhileTheSpeculationIsOutWaitsForIt() async throws {
         let sent = answerWithSampleCounts(delay: 0.5)
         defer { MockOpenRouter.delay = nil }

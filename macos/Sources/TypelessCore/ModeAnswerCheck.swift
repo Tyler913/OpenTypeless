@@ -241,6 +241,11 @@ public enum ModeAnswerCheck {
                 if let next, next.digits.count == 1, gap == 1 { skipped.insert(i) }
                 if i > 0, numbers[i - 1].digits.count == 1, number.start - numbers[i - 1].end == 1 { skipped.insert(i) }
             }
+            // "10 to 5" may be 4:50.
+            if small, let next, gap == 4, follows(spoken, number.end, "to"), let hour = next.readings.first?.max(), hour <= 12 * unit {
+                skipped.insert(i)
+                skipped.insert(i + 1)
+            }
             // "24/7", "fifty-fifty".
             if let next, gap <= 1, isPair(number, 24, next, 7) || isPair(number, 50, next, 50) {
                 skipped.insert(i)

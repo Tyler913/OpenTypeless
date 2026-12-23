@@ -257,6 +257,12 @@ public static class ModeAnswerCheck
             // "4 0 1 7": digits read out one by one.
             if (number.Digits.Length == 1 && ((next is { Digits.Length: 1 } && gap == 1)
                                               || (i > 0 && numbers[i - 1].Digits.Length == 1 && number.Start - numbers[i - 1].End == 1))) skipped.Add(i);
+            // "10 to 5" may be 4:50.
+            if (small && next is { Readings.Count: > 0 } && gap == 4 && Follows(spoken, number.End, "to") && next.Readings[0].Max() <= 12 * SpokenNumbers.Unit)
+            {
+                skipped.Add(i);
+                skipped.Add(i + 1);
+            }
             // "24/7", "fifty-fifty".
             if (next != null && gap <= 1 && Pair(number, 24, next, 7) | Pair(number, 50, next, 50))
             {

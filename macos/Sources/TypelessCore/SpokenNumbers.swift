@@ -789,6 +789,12 @@ enum SpokenNumbers {
             var i = 0
             while i < text.count {
                 if SpokenNumbers.isDigit(text[i]) { written.unicodeScalars.append(text[i]) }
+                // 三成 is 30 %.
+                if text[i] == "成", i > 0 {
+                    let before = text[i - 1]
+                    let tenths = SpokenNumbers.isDigit(before) ? Int64(before.value - 0x30) : SpokenNumbers.hanDigit(before)
+                    if tenths > 0 { found.insert(tenths * 10 * unit) }
+                }
                 if SpokenNumbers.isLetter(text[i]) {
                     let start = i
                     while i + 1 < text.count, SpokenNumbers.isLetter(text[i + 1]) { i += 1 }

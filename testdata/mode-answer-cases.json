@@ -1191,6 +1191,174 @@
       "said": "월요일까지 의자 15개랑 큰 방이 필요해요",
       "answer": "월요일까지 의자 열다섯 개와 큰 방이 필요합니다.",
       "fault": null
+    },
+    {
+      "name": "ten to five",
+      "lang": "en",
+      "instruction": "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.",
+      "said": "we'll be there at 10 to 5 so please wait",
+      "answer": "We will arrive at 4:50, so please wait.",
+      "fault": null
+    },
+    {
+      "name": "a quarter past",
+      "lang": "en",
+      "instruction": "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.",
+      "said": "call me at quarter past 7 tomorrow",
+      "answer": "Please call me at 7:15 tomorrow.",
+      "fault": null
+    },
+    {
+      "name": "a range in words",
+      "lang": "en",
+      "instruction": "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.",
+      "said": "we need like 10 to 15 people for this",
+      "answer": "We require between ten and fifteen people for this.",
+      "fault": null
+    },
+    {
+      "name": "an age",
+      "lang": "en",
+      "instruction": "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.",
+      "said": "she is in her 30s and has 2 kids",
+      "answer": "She is in her thirties and has two children.",
+      "fault": null
+    },
+    {
+      "name": "half a percent",
+      "lang": "en",
+      "instruction": "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.",
+      "said": "our revenue went up by 0.5 percent",
+      "answer": "Our revenue increased by half a percent.",
+      "fault": null
+    },
+    {
+      "name": "a room read out",
+      "lang": "en",
+      "instruction": "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.",
+      "said": "i'm in room 3 0 5 on the 3rd floor",
+      "answer": "I am in room 305 on the third floor.",
+      "fault": null
+    },
+    {
+      "name": "twelve hundred",
+      "lang": "en",
+      "instruction": "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.",
+      "said": "there were 1200 guests at the event yesterday",
+      "answer": "There were twelve hundred guests at yesterday's event.",
+      "fault": null
+    },
+    {
+      "name": "hours as days",
+      "lang": "en",
+      "instruction": "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.",
+      "said": "it takes 48 hours to dry before painting",
+      "answer": "It must dry for two days before painting.",
+      "fault": null
+    },
+    {
+      "name": "三点一刻",
+      "lang": "zh",
+      "instruction": "把我说的话改写得更正式、更礼貌，像写给客户或上级。保留意思和每个细节。",
+      "said": "我们三点一刻在楼下见",
+      "answer": "我们于三点十五分在楼下见面。",
+      "fault": null
+    },
+    {
+      "name": "两年半",
+      "lang": "zh",
+      "instruction": "把我说的话改写得更正式、更礼貌，像写给客户或上级。保留意思和每个细节。",
+      "said": "这个项目花了两年半的时间",
+      "answer": "该项目历时两年六个月。",
+      "fault": null
+    },
+    {
+      "name": "三成",
+      "lang": "zh",
+      "instruction": "把我说的话改写得更正式、更礼貌，像写给客户或上级。保留意思和每个细节。",
+      "said": "大概有百分之三十的人没来",
+      "answer": "约三成人员未到场。",
+      "fault": null
+    },
+    {
+      "name": "年份",
+      "lang": "zh",
+      "instruction": "把我说的话改写得更正式、更礼貌，像写给客户或上级。保留意思和每个细节。",
+      "said": "我2019年毕业的",
+      "answer": "本人于二〇一九年毕业。",
+      "fault": null
+    },
+    {
+      "name": "少了合同金额",
+      "lang": "zh",
+      "instruction": "把我说的话改写得更正式、更礼貌，像写给客户或上级。保留意思和每个细节。",
+      "said": "合同金额是48000，下周签",
+      "answer": "合同将于下周签署。",
+      "fault": "number"
+    },
+    {
+      "name": "Viertel vor acht",
+      "lang": "de",
+      "instruction": "Formuliere, was ich gesagt habe, förmlicher und höflicher, wie für einen Kunden oder eine Vorgesetzte. Behalte den Sinn und jedes Detail.",
+      "said": "wir treffen uns um viertel vor acht am Bahnhof",
+      "answer": "Wir treffen uns um 7:45 Uhr am Bahnhof.",
+      "fault": null
+    },
+    {
+      "name": "14 Tage sind zwei Wochen",
+      "lang": "de",
+      "instruction": "Formuliere, was ich gesagt habe, förmlicher und höflicher, wie für einen Kunden oder eine Vorgesetzte. Behalte den Sinn und jedes Detail.",
+      "said": "das dauert 14 Tage und kostet 300 Euro",
+      "answer": "Dies dauert zwei Wochen und kostet dreihundert Euro.",
+      "fault": null
+    },
+    {
+      "name": "Millionen ausgeschrieben",
+      "lang": "de",
+      "instruction": "Formuliere, was ich gesagt habe, förmlicher und höflicher, wie für einen Kunden oder eine Vorgesetzte. Behalte den Sinn und jedes Detail.",
+      "said": "wir haben 1,5 Millionen Umsatz gemacht",
+      "answer": "Wir haben einen Umsatz von 1.500.000 Euro erzielt.",
+      "fault": null
+    },
+    {
+      "name": "halb neun",
+      "lang": "de",
+      "instruction": "Formuliere, was ich gesagt habe, förmlicher und höflicher, wie für einen Kunden oder eine Vorgesetzte. Behalte den Sinn und jedes Detail.",
+      "said": "ich komme erst um halb neun",
+      "answer": "Ich werde erst um 8:30 Uhr eintreffen.",
+      "fault": null
+    },
+    {
+      "name": "midi et demi",
+      "lang": "fr",
+      "instruction": "Réécris ce que j’ai dit dans un registre plus formel et poli, comme pour un client ou un supérieur. Garde le sens et chaque détail.",
+      "said": "on se voit à midi et demi devant la mairie",
+      "answer": "Retrouvons-nous à 12 h 30 devant la mairie.",
+      "fault": null
+    },
+    {
+      "name": "mille deux cents",
+      "lang": "fr",
+      "instruction": "Réécris ce que j’ai dit dans un registre plus formel et poli, comme pour un client ou un supérieur. Garde le sens et chaque détail.",
+      "said": "ça coûte mille deux cents euros par mois",
+      "answer": "Le coût s'élève à 1 200 € par mois.",
+      "fault": null
+    },
+    {
+      "name": "quatre-vingts",
+      "lang": "fr",
+      "instruction": "Réécris ce que j’ai dit dans un registre plus formel et poli, comme pour un client ou un supérieur. Garde le sens et chaque détail.",
+      "said": "il y a quatre-vingts personnes inscrites",
+      "answer": "80 personnes sont inscrites.",
+      "fault": null
+    },
+    {
+      "name": "nombre de pages perdu",
+      "lang": "fr",
+      "instruction": "Réécris ce que j’ai dit dans un registre plus formel et poli, comme pour un client ou un supérieur. Garde le sens et chaque détail.",
+      "said": "le contrat fait 64 pages et il faut le signer demain",
+      "answer": "Le contrat doit être signé demain et compte de nombreuses pages.",
+      "fault": "number"
     }
   ],
   "instructions": [

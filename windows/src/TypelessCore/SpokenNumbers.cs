@@ -761,6 +761,8 @@ internal static class SpokenNumbers
             for (var i = 0; i < text.Length; i++)
             {
                 if (IsDigit(text[i])) digits.Append((char)text[i]);
+                // 三成 is 30 %.
+                if (text[i] == '成' && i > 0 && Tenths(text[i - 1]) is > 0 and var tenths) _values.Add(tenths * 10 * Unit);
                 if (!IsLetter(text[i])) continue;
                 var start = i;
                 while (i + 1 < text.Length && IsLetter(text[i + 1])) i++;
@@ -787,6 +789,8 @@ internal static class SpokenNumbers
             if (_half) _values.UnionWith([Unit, Unit / 2, 30 * Unit, 50 * Unit, 6 * Unit]);
             if (_quarter) _values.UnionWith([Unit / 4, 3 * Unit / 4, 3 * Unit, 4 * Unit, 15 * Unit, 25 * Unit, 45 * Unit, 75 * Unit]);
         }
+
+        private static long Tenths(int c) => IsDigit(c) ? c - '0' : HanDigit(c);
 
         /// <summary>How many of one unit make another, so "90 minutes" is there in "1.5 hours".</summary>
         private static readonly long[] Ratios = [7, 12, 24, 60, 100, 1000];

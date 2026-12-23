@@ -137,8 +137,7 @@ public sealed class TrayMenu
         if (_host != null) return _host;
         _root = new Grid { Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent) };
         var host = new Window { Title = "OpenTypeless", Content = _root };
-        WindowHelpers.MakeFloating(host);
-        if (host.AppWindow.Presenter is OverlappedPresenter presenter) presenter.SetBorderAndTitleBar(false, false);
+        WindowHelpers.MakeFloating(host, border: false);
         WindowHelpers.AddExtendedStyle(WinRT.Interop.WindowNative.GetWindowHandle(host), Win32.WS_EX_TOOLWINDOW);
         host.AppWindow.Closing += (_, e) =>
         {

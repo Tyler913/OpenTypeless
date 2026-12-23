@@ -532,4 +532,10 @@ the structure (`work-orders/round-28.md`). Batch reports: `reports/round-27{a,b,
 WO-197's 10 to 30 s in CI were the snapshot run's own: a stack sample showed it tearing down dozens of finished pages at
 once. The app didn't stall there.
 
+The first CI runs found a crash that wasn't new, only met for the first time. Every time the recording capsule's window or the
+tray menu's was made, the Windows App SDK released a part of its title bar twice, because the window's title bar was taken off
+in two steps (`SetBorderAndTitleBar(true, false)`, then `(false, false)`). The write to freed memory mostly went unnoticed; here
+it ended the app as it quit. It's one step now, and CI runs a scenario with page heap on (`run_snapshots.py --page-heap`),
+which stops at such a write wherever it is.
+
 Version: **3.23.0** (new features and a clearer structure; no setting is gone).

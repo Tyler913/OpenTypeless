@@ -60,6 +60,7 @@ import os
 from pathlib import Path
 from platform import machine
 import random
+import re
 import shutil
 import subprocess
 import sys
@@ -446,6 +447,10 @@ q
 """
 
 
+# The scenario `--page-heap` runs: it makes every kind of window, the capsule's and the panel's included.
+PAGE_HEAP = "en-light"
+
+
 def debugger():
     """The Windows SDK's console debugger for this architecture, or None."""
     folder = Path(os.environ.get("ProgramFiles(x86)", "C:/Program Files (x86)")) / "Windows Kits/10/Debuggers"
@@ -462,10 +467,10 @@ def managed_debugging(folder):
     return Path.home() / ".dotnet/sos/sos.dll"
 
 
-def run_under_debugger(scenario, command, env, output, cdb, timeout=420):
+def run_under_debugger(scenario, command, env, output, cdb, timeout=540):
     """Runs a scenario whose app ended on its own once more under `cdb`, for the stack it ended from: a native crash as it
     exits leaves no dump on a runner, and no line in any log. For the log alone (`debugger-<scenario>.txt` in `output`, its
-    end printed); it never changes the verdict. Its pictures and its data are thrown away.
+    end printed); its pictures and its data are thrown away. Returns the exception it stopped at ("c0000005"), or None.
 
     Full page heap is on for this run alone: each block of memory has pages of its own, and none once it's freed, so what
     writes to memory that isn't its own stops there and then, not wherever the damage is met later."""
@@ -498,10 +503,12 @@ def run_under_debugger(scenario, command, env, output, cdb, timeout=420):
         written = [path.name for path in sorted(pictures.glob("*.png"), key=lambda path: path.stat().st_mtime)]
     text = log.read_text(encoding="utf-8", errors="replace")
     lines = [line for line in text.splitlines() if line.strip() and not line.startswith("ModLoad:")]
+    stopped = re.search(r"^== stopped$.*?ExceptionCode: ([0-9a-f]{8})", text, re.MULTILINE | re.DOTALL)
     print(f"{scenario}: run again under the debugger ({log.name}), {len(written)} pictures drawn, the last ones "
           f"{', '.join(written[-3:]) or 'none'}:", flush=True)
     for line in lines[-320:]:
         print(f"    {line[:240]}", flush=True)
+    return stopped.group(1) if stopped else None
 
 
 def app_not_key(directory, *logs):
@@ -871,6 +878,9 @@ def main():
                         help="the previous run's cut lines, a folder per scenario (trim_baseline.py): a scenario fails on "
                              "an unexpected cut its baseline didn't have (WO-91), and on any squeezed or clipped line "
                              "trim-allow.txt doesn't allow (WO-127)")
+    parser.add_argument("--page-heap", action="store_true",
+                        help=f"also run {PAGE_HEAP} once more under the debugger with page heap on (Windows), and fail when "
+                             "it touches memory that isn't its own")
     parser.add_argument("--ink-gate", action="store_true",
                         help="fail a scenario whose answer or instruction picture has a blank band, or a named text that is blank or "
                              "missing (WO-127, WO-176)")
@@ -890,6 +900,7 @@ def main():
     live_hung = False
     windows = is_windows(executable)
     debugged = False
+    page_heap_run = None
     trimmed = []  # (scenario, entries or None, wide window line or None), Windows only (WO-55)
     word_breaks = []  # (scenario, entries or None), Windows only (WO-63)
     mac_trimmed = []  # the same from the macOS off-screen scenarios (WO-66)
@@ -986,6 +997,8 @@ def main():
             if windows and not debugged and (cdb := debugger()):
                 debugged = True
                 run_under_debugger(scenario, [str(executable), *arguments], env, output, cdb)
+        if scenario == PAGE_HEAP:
+            page_heap_run = ([str(executable), *arguments], env)
         if not live and args.baseline:
             # WO-91: a text cut off or broken inside a word that the previous run's pictures didn't have fails.
             cuts = [f"{scenario}: {error}" for error in new_cut_errors(directory, args.baseline / scenario)]
@@ -1021,6 +1034,10 @@ def main():
             write_contact_sheet(directory, language, live, output / f"contact-{scenario}.png", used)
         except OSError as error:  # a review aid: never a reason to fail the run
             print(f"{scenario}: no contact sheet ({error})", flush=True)
+    if args.page_heap and page_heap_run and not debugged and not hung and (cdb := debugger()):
+        # What a run survives by luck: a write to memory that was freed says nothing until something else has it.
+        if stopped := run_under_debugger(PAGE_HEAP, *page_heap_run, output, cdb):
+            errors.append(f"{PAGE_HEAP}: stopped at {stopped} with page heap on (debugger-{PAGE_HEAP}.txt)")
     text = report(errors, live_errors, args.live, not_key)
     text += "\n\n" + times_report(times, times_gated())
     if args.baseline:

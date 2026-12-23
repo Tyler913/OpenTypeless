@@ -1924,6 +1924,23 @@ class SnapshotProcessChecks(unittest.TestCase):
             self.assertFalse([argument for argument in again[0] if str(out) in str(argument)])
             self.assertIn("== stopped", (out / f"debugger-{first}.txt").read_text(encoding="utf-8"))
 
+    def test_page_heap_run_fails_only_where_the_app_stopped(self):
+        for stops in (False, True):
+            with tempfile.TemporaryDirectory() as directory:
+                out = Path(directory) / "run" / "snapshots"
+
+                def run(command, **options):
+                    if command[0] == "cdb":
+                        options["stdout"].write(b"(1.2): C++ EH exception - code e06d7363 (first chance)\n")
+                        if stops:
+                            options["stdout"].write(b"== stopped\nLast event\n   ExceptionCode: c0000005 (Access violation)\n")
+                    return subprocess.CompletedProcess(command, 0)
+
+                with patch.object(run_snapshots, "debugger", return_value="cdb"):
+                    self.run_main(out, run, "--page-heap", check_result=lambda *_, **__: [], executable=out.parent / "OpenTypeless.exe")
+                summary = (out / "summary.md").read_text(encoding="utf-8")
+                self.assertEqual("stopped at c0000005 with page heap on" in summary, stops)
+
     def run_main(self, out, run, *flags, check_result=None, environ=None, executable=None):
         """run_snapshots.main() with the app replaced by `run` (subprocess.run's stand-in); returns the exit code."""
         out.parent.mkdir(parents=True, exist_ok=True)

@@ -74,11 +74,17 @@ public sealed class ActiveMicaBackdrop : SystemBackdrop
 public static class WindowHelpers
 {
     /// <summary>A chrome-less, always-on-top window that doesn't appear in the taskbar or Alt+Tab.</summary>
-    public static void MakeFloating(Window window)
+    /// <param name="window">The window, just made.</param>
+    /// <param name="border">
+    /// Whether it keeps its thin border. Said here, once: taking the border off a window whose title bar is gone already has the
+    /// Windows App SDK (1.8) release a part of that title bar twice, which writes to memory that isn't its own any more, and
+    /// the app may crash much later (seen with page heap on; scripts/ci/run_snapshots.py --page-heap).
+    /// </param>
+    public static void MakeFloating(Window window, bool border = true)
     {
         if (window.AppWindow.Presenter is OverlappedPresenter presenter)
         {
-            presenter.SetBorderAndTitleBar(true, false);
+            presenter.SetBorderAndTitleBar(border, false);
             presenter.IsResizable = false;
             presenter.IsMaximizable = false;
             presenter.IsMinimizable = false;

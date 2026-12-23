@@ -156,6 +156,50 @@ import Testing
         #expect(english == "“Meeting notes” took too long to start answering — try again, or choose a faster clean-up model")
     }
 
+    /// WO-166: the provider a mode's model was chosen from: where the model applies, what a list read is given, and what
+    /// Settings keeps of an edit (custom-mode-cases.json "modelProvider").
+    @Test func aModesModelBelongsToItsProvider() throws {
+        let section = try Self.file("custom-mode-cases.json")["modelProvider"] as! [String: Any]
+        func provider(_ raw: Any?) throws -> ProviderID { try #require(ProviderID(rawValue: raw as! String)) }
+        func with(_ object: Any?) -> CustomMode {
+            let item = object as! [String: Any]
+            return CustomMode(id: "x", name: "X", instruction: "Do it.", model: item["model"] as? String,
+                              modelProvider: item["modelProvider"] as? String)
+        }
+        for item in section["applies"] as! [[String: Any]] {
+            let name = item["name"] as! String
+            let id = try provider(item["provider"])
+            let model = CustomModes.model(of: with(item), provider: id)
+            #expect(model == item["applies"] as? String, "\(name)")
+            // And the request to that provider asks for it, or for the clean-up's.
+            let endpoint = ProviderEndpoint(id: id, baseURL: URL(string: "https://example.invalid/v1")!, apiKey: "k")
+            let clean = PolishRoute(client: APIClient(endpoint: endpoint), options: PolishOptions(model: "clean"))
+            let sent = CustomModes.routes(primary: clean, backup: nil, mode: with(item)).primary
+            #expect(sent.options.model == model ?? "clean", "\(name)")
+            #expect(sent.options.customOwnModel == (model != nil), "\(name)")
+        }
+        let loaded = section["loaded"] as! [String: Any]
+        let read = CustomModes.decode(try JSONSerialization.data(withJSONObject: loaded["saved"]!))
+        #expect(read.dropped == 0)
+        let named = CustomModes.withModelProviders(read.modes, provider: try provider(loaded["provider"]))
+        let expected = loaded["modes"] as! [[String: Any]]
+        #expect(named.map(\.model) == expected.map { $0["model"] as? String })
+        #expect(named.map(\.modelProvider) == expected.map { $0["modelProvider"] as? String })
+        // Read again, with another provider by then: as they were, and an unknown provider is written back as it is.
+        let again = CustomModes.decode(CustomModes.encode(named)).modes
+        #expect(again == named)
+        #expect(CustomModes.withModelProviders(again, provider: .groq) == named)
+        for item in section["updated"] as! [[String: Any]] {
+            let kept = CustomModes.updated(with(item["mode"]), was: with(item["was"]), provider: try provider(item["provider"]))
+            #expect(kept == with(item["kept"]), "\(item["name"] as! String)")
+        }
+        // Chosen in the editor, and back to the clean-up's.
+        let plain = CustomMode(id: "x", name: "X", instruction: "Do it.")
+        let chosen = CustomModes.choosing(" big ", from: .openai, for: plain)
+        #expect(chosen.model == "big" && chosen.modelProvider == "openai")
+        #expect(CustomModes.choosing(nil, from: .openai, for: chosen) == plain)
+    }
+
     /// WO-161: a mode's own model, saved and read back as Windows does, and the model each route asks for
     /// (custom-mode-cases.json "modeModel").
     @Test func aModesModel() throws {

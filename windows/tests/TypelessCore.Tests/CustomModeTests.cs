@@ -192,6 +192,49 @@ public class CustomModeTests
         }
     }
 
+    /// <summary>
+    /// WO-166: the provider a mode's model was chosen from: where the model applies, what a list read is given, and what
+    /// Settings keeps of an edit (custom-mode-cases.json "modelProvider").
+    /// </summary>
+    [Fact]
+    public void AModesModelBelongsToItsProvider()
+    {
+        var section = File("custom-mode-cases.json")["modelProvider"]!;
+        static ProviderId Provider(JsonNode? node) => Enum.GetValues<ProviderId>().Single(id => id.RawValue() == (string)node!);
+        static CustomMode With(JsonNode? node) => new("x", "X", "Do it.", Model: Text(node!["model"]), ModelProvider: Text(node["modelProvider"]));
+        foreach (var item in section["applies"]!.AsArray())
+        {
+            var name = (string)item!["name"]!;
+            var mode = With(item);
+            var model = CustomModes.Model(mode, Provider(item["provider"]));
+            Assert.True(Text(item["applies"]) == model, name + ": " + model);
+            // And the request to that provider asks for it, or for the clean-up's.
+            var client = new ApiClient(new ProviderEndpoint(Provider(item["provider"]), new Uri("https://example.invalid/v1"), "k"));
+            var (primary, _) = CustomModes.Routes(new PolishRoute(client, new PolishOptions("clean")), null, mode);
+            Assert.True((model ?? "clean") == primary.Options.Model, name + ": " + primary.Options.Model);
+            Assert.True((model != null) == primary.Options.CustomOwnModel, name);
+        }
+        var loaded = section["loaded"]!;
+        var (modes, dropped) = CustomModes.Decode(JsonNode.Parse(loaded["saved"]!.ToJsonString()));
+        Assert.Equal(0, dropped);
+        var named = CustomModes.WithModelProviders(modes, Provider(loaded["provider"]));
+        Assert.Equal(loaded["modes"]!.AsArray().Select(m => (Text(m!["model"]), Text(m["modelProvider"]))),
+                     named.Select(m => (m.Model, m.ModelProvider)));
+        // Read again, with another provider by then: as they were, and an unknown provider is written back as it is.
+        var again = CustomModes.Decode(JsonNode.Parse(CustomModes.Encode(named).ToJsonString())).Modes;
+        Assert.Equal(named, again);
+        Assert.Equal(named, CustomModes.WithModelProviders(again, ProviderId.Groq));
+        foreach (var item in section["updated"]!.AsArray())
+        {
+            var kept = CustomModes.Updated(With(item!["mode"]), With(item["was"]), Provider(item["provider"]));
+            Assert.True(With(item["kept"]) == kept, (string)item["name"]! + ": " + kept.Model + ", " + kept.ModelProvider);
+        }
+        // Chosen in the editor, and back to the clean-up's.
+        var chosen = CustomModes.Choosing(" big ", ProviderId.OpenAI, new CustomMode("x", "X", "Do it."));
+        Assert.Equal(("big", "openai"), (chosen.Model, chosen.ModelProvider));
+        Assert.Equal(new CustomMode("x", "X", "Do it."), CustomModes.Choosing(null, ProviderId.OpenAI, chosen));
+    }
+
     /// <summary>WO-161: a mode's own model, saved and read back as macOS does, and the model each route asks for (custom-mode-cases.json "modeModel").</summary>
     [Fact]
     public void AModesModel()

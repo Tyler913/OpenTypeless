@@ -1,5 +1,5 @@
 {
-  "comment": "WO-124: the speaker's own modes (CustomModes): what makes a mode (validate: trimming, duplicates without regard to case, length limits, the 7th refused), the capsule's badge for long and CJK names (WO-134: cut at the last space, or failing one the last hyphen, that keeps at least badgeWordMinimum characters; otherwise at a character), the first free key slot, and what's kept of a saved or imported list (at most 6). Shared by macos/Tests/TypelessCoreTests/CustomModeTests.swift and windows/tests/TypelessCore.Tests/CustomModeTests.cs. WO-144: speculation says whether release takes over a mode's request started while the speaker paused (the same laid-out transcript, scalar by scalar, mode and instruction, and no translation chord), speculationSpend when one may start (not near the spend limit). WO-145: fileTranscripts, whether a mode can run on a transcribed file's transcript (at most fileTranscriptLimit characters, trimmed, CJK, emoji and an accented letter one each); each transcript is before + unit × count + after. WO-148: a speculation case with a state (running, answered, errored, cancelled) also says whether release adopts it: only one still out or answered. WO-155: speculationSpend's started is how many this dictation started ahead of time already: at most speculationLimit (3). WO-149: fileTranscripts give each transcript's tokenEstimate (a CJK character one token, any other run of scalars a quarter token each, rounded up) and whether it fits fileTokenLimit tokens, trimmed; fileTranscriptLimit is that limit in English characters (4 a token). modeTimeout: a mode's request's whole cap, min(300, 30 + maxTokens / 40) seconds. WO-152: speculation compares the context too; modeContext is how a mode's context is saved. WO-157: speculationSpend's contextReady (absent: true) is whether the context the mode takes is in: none starts while it isn't, and that doesn't count toward the limit. WO-158: modeFirstToken, a mode's request's first-token deadline, min(45, 10 + tokenEstimate / 1000) seconds in integer division (each transcript is unit × count); redoFailure, which message a redo as a mode gives (tookTooLong: a file whose request timed out; tooLong: a file whose answer was cut off; couldntRun: anything else). WO-161: modeModel, how a mode's own model is saved and which model each route asks for; speculation compares the model too.",
+  "comment": "WO-124: the speaker's own modes (CustomModes): what makes a mode (validate: trimming, duplicates without regard to case, length limits, the 7th refused), the capsule's badge for long and CJK names (WO-134: cut at the last space, or failing one the last hyphen, that keeps at least badgeWordMinimum characters; otherwise at a character), the first free key slot, and what's kept of a saved or imported list (at most 6). Shared by macos/Tests/TypelessCoreTests/CustomModeTests.swift and windows/tests/TypelessCore.Tests/CustomModeTests.cs. WO-144: speculation says whether release takes over a mode's request started while the speaker paused (the same laid-out transcript, scalar by scalar, mode and instruction, and no translation chord), speculationSpend when one may start (not near the spend limit). WO-145: fileTranscripts, whether a mode can run on a transcribed file's transcript (at most fileTranscriptLimit characters, trimmed, CJK, emoji and an accented letter one each); each transcript is before + unit × count + after. WO-148: a speculation case with a state (running, answered, errored, cancelled) also says whether release adopts it: only one still out or answered. WO-155: speculationSpend's started is how many this dictation started ahead of time already: at most speculationLimit (3). WO-149: fileTranscripts give each transcript's tokenEstimate (a CJK character one token, any other run of scalars a quarter token each, rounded up) and whether it fits fileTokenLimit tokens, trimmed; fileTranscriptLimit is that limit in English characters (4 a token). modeTimeout: a mode's request's whole cap, min(300, 30 + maxTokens / 40) seconds. WO-152: speculation compares the context too; modeContext is how a mode's context is saved. WO-157: speculationSpend's contextReady (absent: true) is whether the context the mode takes is in: none starts while it isn't, and that doesn't count toward the limit. WO-158: modeFirstToken, a mode's request's first-token deadline, min(45, 10 + tokenEstimate / 1000) seconds in integer division (each transcript is unit × count); redoFailure, which message a redo as a mode gives (tookTooLong: a file whose request timed out; tooLong: a file whose answer was cut off; couldntRun: anything else). WO-161: modeModel, how a mode's own model is saved and which model each route asks for; speculation compares the model too. WO-166: modelProvider, the provider a mode's model was chosen from: whether the model applies with the clean-up's provider, and what a list read from Settings or a file 3.21.0 wrote is given.",
   "limit": 6,
   "nameLimit": 24,
   "instructionLimit": 1500,
@@ -1270,6 +1270,210 @@
         "model": "clean",
         "sentPrimary": "clean",
         "sentBackup": "backup"
+      }
+    ]
+  },
+  "modelProvider": {
+    "_comment": "applies: the model the mode's requests ask for with that provider as the clean-up's (null: the clean-up's own model). loaded: saved, read with provider as the clean-up's, becomes modes: a model without a provider is given it, and any other mode is as it was. updated: what Settings keeps when the editor changes was to mode with provider as the clean-up's: a model changed without naming its provider was chosen from that one.",
+    "applies": [
+      {
+        "name": "the provider it was chosen from",
+        "model": "big",
+        "modelProvider": "openai",
+        "provider": "openai",
+        "applies": "big"
+      },
+      {
+        "name": "another provider: the clean-up's model",
+        "model": "big",
+        "modelProvider": "openai",
+        "provider": "openrouter",
+        "applies": null
+      },
+      {
+        "name": "none stored: today's",
+        "model": "big",
+        "modelProvider": null,
+        "provider": "openrouter",
+        "applies": "big"
+      },
+      {
+        "name": "a provider this version doesn't know",
+        "model": "big",
+        "modelProvider": "futureai",
+        "provider": "openrouter",
+        "applies": null
+      },
+      {
+        "name": "no model",
+        "model": null,
+        "modelProvider": null,
+        "provider": "openai",
+        "applies": null
+      },
+      {
+        "name": "no model, though a provider is named",
+        "model": " ",
+        "modelProvider": "openai",
+        "provider": "openai",
+        "applies": null
+      }
+    ],
+    "loaded": {
+      "provider": "openai",
+      "saved": [
+        {
+          "id": "a",
+          "name": "Stamped",
+          "instruction": "Stamped.",
+          "isOn": true,
+          "model": "big"
+        },
+        {
+          "id": "b",
+          "name": "Named",
+          "instruction": "Named.",
+          "isOn": true,
+          "model": "large",
+          "modelProvider": "groq"
+        },
+        {
+          "id": "c",
+          "name": "Later",
+          "instruction": "Later.",
+          "isOn": true,
+          "model": "huge",
+          "modelProvider": "futureai"
+        },
+        {
+          "id": "d",
+          "name": "Plain",
+          "instruction": "Plain.",
+          "isOn": true
+        },
+        {
+          "id": "e",
+          "name": "Leftover",
+          "instruction": "Leftover.",
+          "isOn": true,
+          "modelProvider": "groq"
+        },
+        {
+          "id": "f",
+          "name": "Number",
+          "instruction": "Number.",
+          "isOn": true,
+          "model": "small",
+          "modelProvider": 7
+        }
+      ],
+      "modes": [
+        {
+          "model": "big",
+          "modelProvider": "openai"
+        },
+        {
+          "model": "large",
+          "modelProvider": "groq"
+        },
+        {
+          "model": "huge",
+          "modelProvider": "futureai"
+        },
+        {
+          "model": null,
+          "modelProvider": null
+        },
+        {
+          "model": null,
+          "modelProvider": null
+        },
+        {
+          "model": "small",
+          "modelProvider": "openai"
+        }
+      ]
+    },
+    "updated": [
+      {
+        "name": "a model chosen",
+        "provider": "openai",
+        "was": {
+          "model": null,
+          "modelProvider": null
+        },
+        "mode": {
+          "model": " big ",
+          "modelProvider": null
+        },
+        "kept": {
+          "model": "big",
+          "modelProvider": "openai"
+        }
+      },
+      {
+        "name": "another model chosen after a provider switch",
+        "provider": "openai",
+        "was": {
+          "model": "large",
+          "modelProvider": "groq"
+        },
+        "mode": {
+          "model": "big",
+          "modelProvider": "groq"
+        },
+        "kept": {
+          "model": "big",
+          "modelProvider": "openai"
+        }
+      },
+      {
+        "name": "only its text edited after a provider switch: its model waits",
+        "provider": "openai",
+        "was": {
+          "model": "large",
+          "modelProvider": "groq"
+        },
+        "mode": {
+          "model": "large",
+          "modelProvider": "groq"
+        },
+        "kept": {
+          "model": "large",
+          "modelProvider": "groq"
+        }
+      },
+      {
+        "name": "the editor named the provider",
+        "provider": "openai",
+        "was": {
+          "model": "large",
+          "modelProvider": "groq"
+        },
+        "mode": {
+          "model": "large",
+          "modelProvider": "openai"
+        },
+        "kept": {
+          "model": "large",
+          "modelProvider": "openai"
+        }
+      },
+      {
+        "name": "back to the clean-up's model",
+        "provider": "openai",
+        "was": {
+          "model": "large",
+          "modelProvider": "groq"
+        },
+        "mode": {
+          "model": null,
+          "modelProvider": "groq"
+        },
+        "kept": {
+          "model": null,
+          "modelProvider": null
+        }
       }
     ]
   }

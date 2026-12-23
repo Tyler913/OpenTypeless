@@ -57,6 +57,7 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
                 Save();
             }
         }
+        if (NameModelProviders()) Save();
         // Snippets are told apart by ID: one saved without its own (none, or another's) is given one now, and kept, so
         // editing or deleting it works (an ID made up on every read would change under the editor).
         var (savedSnippets, snippetsRepaired) = Snippet.ReadList(_store["snippets"]);
@@ -72,6 +73,22 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
         // Saving waits a moment (see Save): whatever is still waiting is written as the process ends, after the removals
         // still waiting for their Undo to run out are carried out (WO-71).
         AppDomain.CurrentDomain.ProcessExit += (_, _) => Flush();
+    }
+
+    /// <summary>
+    /// A mode's model saved without its provider (3.21.0, or a settings file it wrote) is the clean-up provider's as it is
+    /// now, and named so (WO-166): a later switch then leaves the mode on the clean-up's model instead of asking the new
+    /// provider for it. True when any was. Changes the store without saving it: in the constructor, or with
+    /// <see cref="_lock"/> held.
+    /// </summary>
+    private bool NameModelProviders()
+    {
+        if (_store["customModes"] is not JsonArray saved) return false;
+        var modes = TypelessCore.CustomModes.Decode(saved).Modes;
+        var named = TypelessCore.CustomModes.WithModelProviders(modes, PolishProvider);
+        if (named.SequenceEqual(modes)) return false;
+        _store["customModes"] = TypelessCore.CustomModes.Encode(named);
+        return true;
     }
 
     /// <summary>
@@ -1026,13 +1043,8 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
         var modes = CustomModes;
         var index = modes.FindIndex(m => m.Id == mode.Id);
         if (index < 0 || TypelessCore.CustomModes.Validate(mode.Name, mode.Instruction, modes, mode.Id) is not null) return false;
-        modes[index] = mode with
-        {
-            Name = TypelessCore.CustomModes.TrimmedName(mode.Name),
-            Instruction = TypelessCore.CustomModes.TrimmedInstruction(mode.Instruction),
-            // WO-161: its model trimmed, a blank one none.
-            Model = TypelessCore.CustomModes.KeptModel(mode.Model),
-        };
+        // Its model (WO-161) is the clean-up provider's when it was changed just now (WO-166).
+        modes[index] = TypelessCore.CustomModes.Updated(mode, modes[index], PolishProvider);
         SaveCustomModes(modes, CustomModeSlots);
         return true;
     }
@@ -1596,6 +1608,8 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
                 _store[key] = value.DeepClone();
                 changed.Add(key);
             }
+            // By the provider the file brought, or the one there is (WO-166).
+            if (changed.Contains("customModes")) NameModelProviders();
             if (changed.Count > 0) Save();
         }
         // Stored under the property's name in camel case (playSounds → PlaySounds, hotkey → Hotkey, shortcuts → Shortcuts).

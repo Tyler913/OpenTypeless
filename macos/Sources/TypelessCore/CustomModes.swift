@@ -17,19 +17,25 @@ public struct CustomMode: Codable, Equatable, Sendable, Identifiable {
     /// The model the mode's request asks the clean-up provider for (WO-161); nil (as an older settings file has it) is the
     /// clean-up's own model. Saved under "model" only when set.
     public var model: String?
+    /// The provider `model` was chosen from (WO-166, a `ProviderID`'s raw value): the mode asks for its model only while
+    /// that's the clean-up's provider (`CustomModes.model(of:provider:)`). nil with no model, and in a file 3.21.0 wrote
+    /// (see `CustomModes.withModelProviders`). One this version doesn't know is kept as it is. Saved under "modelProvider"
+    /// only with a model.
+    public var modelProvider: String?
 
     public init(id: String = UUID().uuidString, name: String, instruction: String, isOn: Bool = true,
-                context: ModeContext? = nil, model: String? = nil) {
+                context: ModeContext? = nil, model: String? = nil, modelProvider: String? = nil) {
         self.id = id
         self.name = name
         self.instruction = instruction
         self.isOn = isOn
         self.context = context
         self.model = model
+        self.modelProvider = modelProvider
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, name, instruction, isOn, context, model
+        case id, name, instruction, isOn, context, model, modelProvider
     }
 
     public init(from decoder: Decoder) throws {
@@ -44,6 +50,9 @@ public struct CustomMode: Codable, Equatable, Sendable, Identifiable {
         // WO-161: a model that isn't a string, or is blank, is none: the clean-up's.
         let rawModel: String? = (try? container.decodeIfPresent(String.self, forKey: .model)) ?? nil
         model = CustomModes.keptModel(rawModel)
+        // WO-166: likewise its provider, and none without a model.
+        let rawProvider: String? = (try? container.decodeIfPresent(String.self, forKey: .modelProvider)) ?? nil
+        modelProvider = CustomModes.keptModelProvider(rawProvider, model: model)
     }
 }
 
@@ -223,9 +232,7 @@ public enum CustomModes {
         for mode in modes {
             guard !kept.contains(where: { $0.id == mode.id }),
                   validate(name: mode.name, instruction: mode.instruction, existing: kept) == nil else { continue }
-            kept.append(CustomMode(id: mode.id, name: trimmedName(mode.name), instruction: trimmedInstruction(mode.instruction),
-                                   isOn: mode.isOn, context: mode.context == .nothing ? nil : mode.context,
-                                   model: keptModel(mode.model)))
+            kept.append(tidied(mode))
         }
         return (kept, modes.count - kept.count)
     }
@@ -234,6 +241,59 @@ public enum CustomModes {
     public static func keptModel(_ model: String?) -> String? {
         guard let trimmed = model?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty else { return nil }
         return trimmed
+    }
+
+    /// The provider kept with a mode's `model` (WO-166): `provider` as it is, one this version doesn't know included, and
+    /// nil for a blank one or without a model.
+    public static func keptModelProvider(_ provider: String?, model: String?) -> String? {
+        guard keptModel(model) != nil, let provider,
+              !provider.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        return provider
+    }
+
+    /// `mode` as it's kept: its texts trimmed, and "nothing" for its context, a blank model, and a provider without a model
+    /// as none.
+    public static func tidied(_ mode: CustomMode) -> CustomMode {
+        CustomMode(id: mode.id, name: trimmedName(mode.name), instruction: trimmedInstruction(mode.instruction), isOn: mode.isOn,
+                   context: mode.context == .nothing ? nil : mode.context, model: keptModel(mode.model),
+                   modelProvider: keptModelProvider(mode.modelProvider, model: mode.model))
+    }
+
+    // MARK: A mode's own model and its provider (WO-166)
+
+    /// The model `mode`'s requests ask for instead of the clean-up's, with `provider` as the clean-up's: its own, when it
+    /// was chosen from that provider; nil when it has none, or when its model is another provider's (kept, so switching back
+    /// brings it back). One with no provider stored is taken as `provider`'s, as `withModelProviders` makes it.
+    public static func model(of mode: CustomMode, provider: ProviderID) -> String? {
+        guard let model = keptModel(mode.model) else { return nil }
+        guard let own = keptModelProvider(mode.modelProvider, model: model) else { return model }
+        return own == provider.rawValue ? model : nil
+    }
+
+    /// `mode` with `model` chosen for it from `provider`'s models; nil: the clean-up's, and no provider.
+    public static func choosing(_ model: String?, from provider: ProviderID, for mode: CustomMode) -> CustomMode {
+        var changed = mode
+        changed.model = keptModel(model)
+        changed.modelProvider = changed.model == nil ? nil : provider.rawValue
+        return changed
+    }
+
+    /// `mode` as Settings keeps it in place of `was` (WO-166), tidied: a model that was changed without its provider was
+    /// chosen from `provider`, the clean-up's now.
+    public static func updated(_ mode: CustomMode, was: CustomMode, provider: ProviderID) -> CustomMode {
+        let kept = tidied(mode)
+        guard kept.model != nil,
+              kept.modelProvider == nil || (kept.model != was.model && kept.modelProvider == was.modelProvider) else { return kept }
+        return choosing(kept.model, from: provider, for: kept)
+    }
+
+    /// `modes`, read from Settings or an imported file, with every model that has no provider (3.21.0 wrote none) taken as
+    /// `provider`'s: the clean-up's as they're read (WO-166).
+    public static func withModelProviders(_ modes: [CustomMode], provider: ProviderID) -> [CustomMode] {
+        modes.map { mode in
+            guard keptModel(mode.model) != nil, keptModelProvider(mode.modelProvider, model: mode.model) == nil else { return mode }
+            return choosing(mode.model, from: provider, for: mode)
+        }
     }
 
     /// The modes saved in `data` (a JSON array, as `encode` writes it), as `kept` takes them.
@@ -329,10 +389,12 @@ public enum CustomModes {
         dressed.options.customInstruction = instruction
         dressed.options.customAppPreferences = appPreferences.isEmpty ? nil : appPreferences
         dressed.options.customContext = context.isEmpty ? nil : context
-        if let model = keptModel(model), model != dressed.options.model {
+        let own = keptModel(model)
+        dressed.options.customOwnModel = own != nil
+        if let own, own != dressed.options.model {
             // The route's OpenRouter metadata and host were for its own model: the session builds the mode's route with
             // the mode's model (and its own), so here they're only dropped.
-            dressed.options.model = model
+            dressed.options.model = own
             dressed.options.modelInfo = nil
             dressed.options.host = nil
         }
@@ -341,11 +403,11 @@ public enum CustomModes {
 
     /// The clean-up's `primary` route and its `backup` as `mode`'s request goes by them (WO-161): both with the
     /// instruction, the app's preferences and the context (`route`); the primary asks for the mode's own model when it has
-    /// one, and the backup keeps the backup's model.
+    /// one from the primary's provider (WO-166, `model(of:provider:)`), and the backup keeps the backup's model.
     public static func routes(primary: PolishRoute, backup: PolishRoute?, mode: CustomMode, appPreferences: String = "",
                               context: String = "") -> (primary: PolishRoute, backup: PolishRoute?) {
         let first = route(primary, instruction: mode.instruction, appPreferences: appPreferences, context: context,
-                          model: mode.model)
+                          model: model(of: mode, provider: primary.client.endpoint.id))
         let second = backup.map { route($0, instruction: mode.instruction, appPreferences: appPreferences, context: context) }
         return (first, second)
     }
@@ -438,7 +500,7 @@ public struct ModeSpeculation: Equatable, Sendable {
     public var translation: String?
     /// The context it's sent with (WO-152: the selection or the clipboard, capped; "" for none). Compared, never logged.
     public var context: String
-    /// The mode's own model (WO-161, `CustomMode.model`); "" for the clean-up's.
+    /// The mode's own model where it applies (WO-161, WO-166: `CustomModes.model(of:provider:)`); "" for the clean-up's.
     public var model: String
 
     public init(transcript: String, modeID: String?, instruction: String, translation: String? = nil, context: String = "",

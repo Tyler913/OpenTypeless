@@ -88,7 +88,12 @@ public sealed record PolishOptions(
     /// <see cref="CustomMode.Context"/>), sent in the mode's prompt as data after the app's preferences; null or "" sends
     /// none. Never logged.
     /// </summary>
-    string? CustomContext = null);
+    string? CustomContext = null,
+    /// <summary>
+    /// With <see cref="CustomInstruction"/>, <c>Model</c> is the mode's own, which the speaker chose, and not the clean-up's
+    /// (WO-165): the backup then waits for it to fail instead of racing it (see <see cref="CustomModes.Run"/>).
+    /// </summary>
+    bool CustomOwnModel = false);
 
 public static class ReasoningConfig
 {

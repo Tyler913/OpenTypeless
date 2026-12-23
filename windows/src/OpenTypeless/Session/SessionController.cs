@@ -1461,9 +1461,11 @@ public sealed partial class SessionController
             // WO-144: the mode's request started while the speaker paused, when it's for this very transcript, mode and
             // instruction (see ModeSpeculation.Reuses); otherwise it's dropped, and billed if it's in.
             // WO-161: the mode's own model, when it has one. Its ID isn't secret.
-            if (CustomModes.KeptModel(custom.Model) is { } modeModel) Note($"mode model: {modeModel}");
-            var released = new ModeSpeculation(layout.Text, custom.Id, custom.Instruction, translation?.Id, modeContextText,
-                                               CustomModes.KeptModel(custom.Model) ?? "");
+            // It applies only while its provider is the clean-up's (WO-166).
+            var ownModel = CustomModes.Model(custom, _settings.PolishProvider);
+            if (ownModel != null) Note($"mode model: {ownModel}");
+            else if (custom.Model != null) Note("mode model: another provider's → the clean-up's");
+            var released = new ModeSpeculation(layout.Text, custom.Id, custom.Instruction, translation?.Id, modeContextText, ownModel ?? "");
             SpeculativeMode? takenOver = null;
             if (_speculativeMode is { } speculativeMode)
             {
@@ -2081,9 +2083,10 @@ public sealed partial class SessionController
     /// The routes a mode's request goes by: the clean-up's provider with the mode's own model (WO-161) or the clean-up's,
     /// and the backup with its own, in the dictation's language, with the mode's instruction (<see cref="CustomModes.Routes"/>).
     /// The one function for every mode's request (WO-144): a dictation's at release, the one started while the speaker
-    /// paused, and a redo's, so a request taken over is the one release would have sent. The mode's model is the clean-up
-    /// provider's, so it needs that provider's key, as the clean-up does; one the provider doesn't have fails as any model
-    /// would, and the clean-up goes in instead (WO-124).
+    /// paused, and a redo's, so a request taken over is the one release would have sent. The mode's model is asked for only
+    /// while its provider is the clean-up's (WO-166), so it needs that provider's key, as the clean-up does; one the
+    /// provider doesn't have fails as any model would, and the backup answers (WO-165) or the clean-up goes in instead
+    /// (WO-124).
     /// </summary>
     private (PolishRoute Primary, PolishRoute? Backup) CustomRoutes(CustomMode mode, DictationSettings dictation, string context = "")
     {
@@ -2091,7 +2094,7 @@ public sealed partial class SessionController
         {
             throw ApiException.MissingApiKey(_settings.PolishProvider.DisplayName());
         }
-        var model = CustomModes.KeptModel(mode.Model) ?? _settings.PolishModel;
+        var model = CustomModes.Model(mode, endpoint.Id) ?? _settings.PolishModel;
         var primary = Route(endpoint, model, "", null, spokenLanguage: dictation.Language);
         var backup = _settings.PolishBackupEndpoint is { } backupEndpoint
             ? Route(backupEndpoint, _settings.PolishBackupModel, "", null, spokenLanguage: dictation.Language)
@@ -2326,7 +2329,7 @@ public sealed partial class SessionController
         var modeContextText = SpeculativeModeContext(custom);
         var contextReady = ModeContextReady(custom);
         var key = upcoming is null ? null : new ModeSpeculation(upcoming.Text, custom.Id, custom.Instruction, Context: modeContextText,
-                                                                Model: CustomModes.KeptModel(custom.Model) ?? "");
+                                                                Model: CustomModes.Model(custom, _settings.PolishProvider) ?? "");
         if (upcoming != null && key != null && _speculativeMode is { } running && running.Layout == upcoming
             && ModeSpeculation.Reuses(running.Key, key)) return;
         if (_speculativeMode != null && transcript is null) Note("mode request started ahead of time dropped (speaker went on)");

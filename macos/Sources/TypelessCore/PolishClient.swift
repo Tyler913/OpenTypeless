@@ -56,6 +56,9 @@ public struct PolishOptions: Sendable {
     /// `CustomMode.context`), sent in the mode's prompt as data after the app's preferences; nil or "" sends none. Never
     /// logged.
     public var customContext: String? = nil
+    /// With `customInstruction`, `model` is the mode's own, which the speaker chose, and not the clean-up's (WO-165): the
+    /// backup then waits for it to fail instead of racing it (see `CustomModes.run`).
+    public var customOwnModel = false
 
     public init(model: String, vocabulary: [String] = [], misheard: [Correction] = [], extraInstructions: String = "",
                 modelInfo: APIClient.ModelInfo? = nil, systemPromptOverride: String? = nil, host: String? = nil,

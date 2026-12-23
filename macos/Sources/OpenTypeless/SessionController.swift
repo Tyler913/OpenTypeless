@@ -1296,13 +1296,17 @@ final class SessionController: ObservableObject {
             // WO-152: the context the mode takes, of this recording only (a retry sends none). Never logged.
             var modeContextText = ""
             if modeContextRecord == record.id { modeContextText = await releasedModeContext(for: custom) }
-            // WO-161: the mode's own model, when it has one. Its ID isn't secret.
-            if let model = CustomModes.keptModel(custom.model) { note("mode model: \(model)") }
+            // WO-161: the mode's own model, when it has one that's the clean-up provider's (WO-166). Its ID isn't secret.
+            let ownModel = CustomModes.model(of: custom, provider: settings.polishProvider)
+            if let ownModel {
+                note("mode model: \(ownModel)")
+            } else if custom.model != nil {
+                note("mode model: another provider's → the clean-up's")
+            }
             // WO-144: the mode's request started while the speaker paused, when it's for this very transcript, mode and
             // instruction (see `ModeSpeculation.reuses`); otherwise it's dropped, and billed if it's in.
             let released = ModeSpeculation(transcript: layout.text, modeID: custom.id, instruction: custom.instruction,
-                                           translation: translation?.id, context: modeContextText,
-                                           model: CustomModes.keptModel(custom.model) ?? "")
+                                           translation: translation?.id, context: modeContextText, model: ownModel ?? "")
             var adopted: SpeculativeMode?
             if let speculative = speculativeMode {
                 let same = speculative.layout == layout
@@ -1859,15 +1863,15 @@ final class SessionController: ObservableObject {
     /// The routes a mode's request goes by: the clean-up's provider with the mode's own model (WO-161) or the clean-up's,
     /// and the backup with its own, in the dictation's language, with the mode's instruction (`CustomModes.routes`). The
     /// one function for every mode's request (WO-144): a dictation's at release, the one started while the speaker paused,
-    /// and a redo's, so a request taken over is the one release would have sent. The mode's model is the clean-up
-    /// provider's, so it needs that provider's key, as the clean-up does; one the provider doesn't have fails as any model
-    /// would, and the clean-up goes in instead (WO-124).
+    /// and a redo's, so a request taken over is the one release would have sent. The mode's model is asked for only while
+    /// its provider is the clean-up's (WO-166), so it needs that provider's key, as the clean-up does; one the provider
+    /// doesn't have fails as any model would, and the backup answers (WO-165) or the clean-up goes in instead (WO-124).
     private func customRoutes(mode: CustomMode, dictation: DictationSettings,
                               context: String = "") throws -> (primary: PolishRoute, backup: PolishRoute?) {
         guard let endpoint = settings.polishEndpoint, settings.isConfigured(settings.polishProvider) else {
             throw APIError.missingAPIKey(settings.polishProvider.displayName)
         }
-        let model = CustomModes.keptModel(mode.model) ?? settings.polishModel
+        let model = CustomModes.model(of: mode, provider: endpoint.id) ?? settings.polishModel
         let primary = route(endpoint, model: model, instructions: "", translation: nil, spokenLanguage: dictation.language)
         let backup = settings.polishBackupEndpoint.map {
             self.route($0, model: self.settings.polishBackupModel, instructions: "", translation: nil,
@@ -2113,7 +2117,8 @@ final class SessionController: ObservableObject {
         let modeContextText = speculativeModeContext(for: custom)
         let contextReady = modeContextReady(for: custom)
         let key = next.map { ModeSpeculation(transcript: $0.text, modeID: custom.id, instruction: custom.instruction,
-                                             context: modeContextText, model: CustomModes.keptModel(custom.model) ?? "") }
+                                             context: modeContextText,
+                                             model: CustomModes.model(of: custom, provider: self.settings.polishProvider) ?? "") }
         if let next, let key, let out = speculativeMode, out.layout == next,
            ModeSpeculation.reuses(speculated: out.key, released: key) { return }
         if speculativeMode != nil, transcript == nil { note("mode request started ahead of time dropped (speaker went on)") }

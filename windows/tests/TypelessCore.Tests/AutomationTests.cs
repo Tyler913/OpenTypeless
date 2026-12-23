@@ -148,6 +148,19 @@ public class AutomationTests
             {
                 Assert.Equal(keptModes.Select(v => v!.GetValue<string>()), plan.Values["customModes"].AsArray().Select(m => m!["name"]!.GetValue<string>()));
             }
+            // WO-166: the text the modes are saved as, and the same once more through a file.
+            if (expected["savedModes"] is { } savedModes)
+            {
+                var provider = Enum.GetValues<ProviderId>().Single(id => id.RawValue() == (string)plan.Values["polishProvider"]!);
+                var saved = CustomModes.Encode(CustomModes.WithModelProviders(CustomModes.Decode(plan.Values["customModes"]).Modes, provider));
+                Assert.True(savedModes.GetValue<string>() == saved.ToJsonString(), name + ": " + saved.ToJsonString());
+                var file = SettingsTransfer.Export(new Dictionary<string, JsonNode?>(plan.Values.ToDictionary(p => p.Key, p => (JsonNode?)p.Value?.DeepClone()))
+                {
+                    ["customModes"] = saved.DeepClone(),
+                }, item["platform"]!.GetValue<string>(), "3.22.0", DateTimeOffset.UnixEpoch);
+                var second = SettingsTransfer.Read(file, item["platform"]!.GetValue<string>())!;
+                Assert.Equal(savedModes.GetValue<string>(), CustomModes.Encode(CustomModes.Decode(second.Values["customModes"]).Modes).ToJsonString());
+            }
             // WO-135: what each imported profile's mode runs, given the modes the file brings.
             if (expected["profileModes"] is JsonArray profileModes)
             {

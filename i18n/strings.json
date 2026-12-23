@@ -10790,6 +10790,24 @@
     "fr": "À vérifier : le modèle a peut-être refusé",
     "de": "Prüfen: Das Modell hat vielleicht abgelehnt"
   },
+  "Check: {0} is missing": {
+    "ja": "確認：{0} が抜けています",
+    "ko": "확인: {0} 빠짐",
+    "es": "Revisa: falta {0}",
+    "pt": "Confira: falta {0}",
+    "ru": "Проверьте: пропущено {0}",
+    "fr": "À vérifier : il manque {0}",
+    "de": "Prüfen: {0} fehlt"
+  },
+  "Show": {
+    "ja": "表示",
+    "ko": "보기",
+    "es": "Ver",
+    "pt": "Ver",
+    "ru": "Показать",
+    "fr": "Voir",
+    "de": "Anzeigen"
+  },
   "Check: something is left to fill in": {
     "ja": "確認：未記入の箇所があります",
     "ko": "확인: 채워야 할 곳이 있음",

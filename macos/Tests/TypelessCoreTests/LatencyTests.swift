@@ -302,7 +302,7 @@ extension PipelineTests {
         defer { MockOpenRouter.delay = nil }
         let announced = Signal<String>()
         let pipeline = TranscriptionPipeline(client: client(), options: .init(model: "m"),
-                                             onSpeculation: { text in if let text, text.contains("][") { announced.send(text) } })
+                                             onSpeculation: { text in if let text, text.contains("] [") { announced.send(text) } })
         // Cut once, at the pause 10 s in (8 s were pending); the 3 s after it are the tail, transcribed ahead of time at
         // the next pause.
         LatencyAudio.feed(pipeline, LatencyAudio.tone(10) + LatencyAudio.silence(0.5) + LatencyAudio.tone(3) + LatencyAudio.silence(0.5))

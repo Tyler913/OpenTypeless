@@ -358,7 +358,7 @@ public class LatencyTests
         var sent = AnswerWithSampleCounts();
         var announced = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
         var pipeline = new TranscriptionPipeline(Client(), new TranscriptionOptions("m"),
-                                                 onSpeculation: text => { if (text != null && text.Contains("][")) announced.TrySetResult(text); });
+                                                 onSpeculation: text => { if (text != null && text.Contains("] [")) announced.TrySetResult(text); });
         // Cut once, at the pause 10 s in (8 s were pending); the 3 s after it are the tail, transcribed ahead of time at the
         // next pause.
         Feed(pipeline, Concat(Tone(10), Silence(0.5), Tone(3), Silence(0.5)));

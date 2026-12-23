@@ -428,9 +428,11 @@ enum HomeMode: CaseIterable {
 
     var page: SettingsPage {
         switch self {
-        // WO-100: every mode's key and switch is on Keys & modes; learning the style is Style's.
+        // WO-100: every mode's key and switch is on Keys & modes; learning the style is Style's, and Live preview is how
+        // recording looks (WO-169).
         case .learnStyle: return .style
-        case .dictate, .ask, .editSelection, .translate, .livePreview: return .keys
+        case .livePreview: return .recording
+        case .dictate, .ask, .editSelection, .translate: return .keys
         }
     }
 
@@ -438,7 +440,8 @@ enum HomeMode: CaseIterable {
         switch self {
         case .dictate: return "mic"
         case .ask: return ShortcutAction.ask.symbol
-        case .translate: return "translate"
+        // The outline of its row in Keys & modes, everywhere (WO-182): the "translate" symbol is a filled glyph.
+        case .translate: return "character.bubble"
         case .editSelection: return "text.cursor"
         case .livePreview: return "text.bubble"
         case .learnStyle: return "wand.and.stars"
@@ -779,7 +782,6 @@ struct ProgressRing: View {
 /// §5.5). Each later order uses the ones its pages show.
 enum UiLines {
     /// Providers.
-    static var addProvider: String { L("添加服务商", "Add a provider") }
     static var failing: String { L("连接失败", "Failing") }
     /// General's About card.
     static var openSourceLicence: String { L("开源 · MIT 许可", "Open source · MIT licence") }
@@ -787,11 +789,7 @@ enum UiLines {
     static var firstRunLine: String { L("松开，整理好的文字就出现在光标处。", "Let go, and clean text appears at your cursor.") }
     /// The onboarding's chips (with "Hold to talk", which exists).
     static var aiCleanUp: String { L("AI 整理", "AI clean-up") }
-    /// Models' read-only clean-up row (WO-98): the strength, which is set on Style alone.
-    static func strengthSummary(_ strength: PolishStrength) -> String {
-        L("强度：\(strength.displayName) ›", "Strength: \(strength.displayName) ›")
-    }
-    /// Where the strength is set, for that row's tooltip.
+    /// Where the strength is set, for AI providers' Strength row.
     static var strengthHome: String { L("在「风格」页设置", "Set on Style") }
     /// The strength's one home: Style's AI clean-up section.
     static var strengthAnchor: SettingsAnchor { SettingsAnchor(page: .style, section: aiCleanUp) }

@@ -77,6 +77,29 @@ public static class ListLine
         return result.ToString();
     }
 
+    /// <summary>
+    /// How much of a line <see cref="OnTwoLines"/> takes as one: about what the tray panel's hold card has room for in a
+    /// caption, in Latin letters (a Cyrillic one counts 1.25, a Chinese, Japanese or Korean one 2.2).
+    /// </summary>
+    public const double HintRoom = 42;
+
+    /// <summary>
+    /// A hint of two items ("Tap once for hands-free · Esc to cancel") for a place two lines tall (WO-182): it breaks
+    /// only after its "·", so its second line is the second item, not that item's last word. An item too long for one
+    /// line keeps its ordinary spaces (a long chord in "Tap … to finish"), and so does a text of more items: two lines
+    /// then still hold it. One item is left as it is.
+    /// </summary>
+    public static string OnTwoLines(string hint)
+    {
+        var items = hint.Split(Separator);
+        if (items.Length != 2 || items.Any(item => HintWidth(item) + 2 > HintRoom)) return hint;
+        return string.Join("\u00A0· ", items.Select(item =>
+            item.Replace(' ', '\u00A0').Replace("-", "-\u2060", StringComparison.Ordinal)));
+    }
+
+    private static double HintWidth(string text) =>
+        text.EnumerateRunes().Sum(rune => RowFit.IsIdeographic(rune.Value) ? 2.2 : rune.Value is >= 0x0400 and <= 0x052F ? 1.25 : 1);
+
     /// <summary>Whether a word is (part of) an amount: it has a decimal digit or a currency sign.</summary>
     internal static bool IsAmount(string word)
     {

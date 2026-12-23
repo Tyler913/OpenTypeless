@@ -292,6 +292,42 @@ public enum CleanupDiff {
         return (String(scalars[..<first]), String(scalars[first..<end]), String(scalars[end...]))
     }
 
+    /// `raw` exactly as said, in runs, the words `cleaned` drops marked struck (WO-180, Style's Before line): the
+    /// whitespace between two struck words is struck with them, the whitespace round a struck run isn't. A word that only
+    /// changed its capitals stays. The runs joined are `raw`; one plain run when the texts can't be compared. The same on
+    /// Windows, with shared cases in testdata/cleanup-diff-cases.json (`struck`).
+    public static func struckRuns(raw: String, cleaned: String) -> [(text: String, isStruck: Bool)] {
+        guard !raw.isEmpty else { return [] }
+        guard let segments = diff(raw: raw, cleaned: cleaned, ignoringCase: true) else { return [(raw, false)] }
+        // Whether each scalar of `raw` that isn't whitespace is struck: the non-added segments are `raw` but for whitespace.
+        var flags: [Bool] = []
+        for segment in segments where segment.kind != .added {
+            for scalar in segment.text.unicodeScalars where !scalar.properties.isWhitespace {
+                flags.append(segment.kind == .removed)
+            }
+        }
+        let scalars = Array(raw.unicodeScalars)
+        guard flags.count == scalars.filter({ !$0.properties.isWhitespace }).count else { return [(raw, false)] }
+        var runs: [(text: String, isStruck: Bool)] = []
+        var text = String.UnicodeScalarView()
+        var isStruck = false
+        var next = 0
+        for scalar in scalars {
+            let struck = scalar.properties.isWhitespace
+                ? next > 0 && next < flags.count && flags[next - 1] && flags[next]
+                : flags[next]
+            if !scalar.properties.isWhitespace { next += 1 }
+            if struck != isStruck, !text.isEmpty {
+                runs.append((String(text), isStruck))
+                text = String.UnicodeScalarView()
+            }
+            isStruck = struck
+            text.append(scalar)
+        }
+        runs.append((String(text), isStruck))
+        return runs
+    }
+
     /// The texts as tokens, in order: a whitespace run, a Chinese character or kana, a word (letters, marks and digits,
     /// with ' ’ - between two of them), or any other single character.
     static func tokens(_ text: String) -> [String] {

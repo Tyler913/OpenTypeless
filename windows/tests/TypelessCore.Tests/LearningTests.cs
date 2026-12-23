@@ -10,7 +10,8 @@ namespace TypelessCore.Tests;
 /// </summary>
 public sealed class MockChatServer : HttpMessageHandler
 {
-    public sealed record Behaviour(double Delay = 0, int Status = 200, string Text = "ok");
+    /// <param name="Breaks">The connection drops after two tokens (<c>Text</c>, then " and"): no finish, no [DONE] (WO-177).</param>
+    public sealed record Behaviour(double Delay = 0, int Status = 200, string Text = "ok", bool Breaks = false);
 
     private readonly Dictionary<string, Behaviour> _behaviours;
     private readonly List<string> _requested = new();
@@ -29,6 +30,12 @@ public sealed class MockChatServer : HttpMessageHandler
         lock (_requested) _requested.Add(model);
         var behaviour = _behaviours.GetValueOrDefault(model) ?? new Behaviour();
         await Task.Delay(TimeSpan.FromSeconds(behaviour.Delay), cancellationToken);
+        if (behaviour.Breaks)
+        {
+            var tokens = $"data: {{\"choices\":[{{\"delta\":{{\"content\":\"{behaviour.Text}\"}}}}]}}\n\n"
+                         + "data: {\"choices\":[{\"delta\":{\"content\":\" and\"}}]}\n\n";
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(new BreakingStream(Encoding.UTF8.GetBytes(tokens))), RequestMessage = request };
+        }
         var data = behaviour.Status == 200
             ? $"data: {{\"choices\":[{{\"delta\":{{\"content\":\"{behaviour.Text}\"}},\"finish_reason\":\"stop\"}}]}}\n\ndata: [DONE]\n\n"
             : """{"error":{"message":"upstream down"}}""";
@@ -38,6 +45,22 @@ public sealed class MockChatServer : HttpMessageHandler
     public PolishRoute Route(string model) =>
         new(new ApiClient(ProviderEndpoint.OpenRouter("k"), new HttpClient(this, disposeHandler: false) { Timeout = Timeout.InfiniteTimeSpan }),
             new PolishOptions(model));
+
+    /// <summary>A response's body that gives its bytes and then fails, as a dropped connection does.</summary>
+    private sealed class BreakingStream(byte[] data) : MemoryStream(data)
+    {
+        public override int Read(byte[] buffer, int offset, int count) =>
+            base.Read(buffer, offset, count) is > 0 and var read ? read : throw new IOException("connection reset");
+
+        public override int Read(Span<byte> buffer) =>
+            base.Read(buffer) is > 0 and var read ? read : throw new IOException("connection reset");
+
+        public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) =>
+            Task.Run(() => Read(buffer, offset, count), cancellationToken);
+
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) =>
+            await Task.Run(() => Read(buffer.Span), cancellationToken);
+    }
 }
 
 public class HedgedPolishTests
@@ -126,6 +149,47 @@ public class HedgedPolishTests
         var error = await Assert.ThrowsAnyAsync<Exception>(() =>
             HedgedPolish.Run("x", server.Route("primary"), server.Route("backup"), hedgeDelay: 0.1, cancellationToken: cancel.Token));
         Assert.True(ApiException.From(error).IsCancelled);
+    }
+
+    /// <summary>WO-165: with no hedge delay there's no race: a slow primary is waited for, and only its failure starts the backup.</summary>
+    [Fact]
+    [Trait("Category", "Timing")]
+    public async Task WithoutAHedgeDelayOnlyAFailureStartsTheBackup()
+    {
+        var server = new MockChatServer(new() { ["primary"] = new(Delay: 1.5, Text: "A"), ["backup"] = new(Text: "B") });
+        var waited = await HedgedPolish.Run("x", server.Route("primary"), server.Route("backup"), hedgeDelay: null);
+        Assert.Equal("A", waited.Result.Text);
+        Assert.Equal(["primary"], server.Requested);
+        Assert.Empty(waited.Cancelled ?? []);
+        var failing = new MockChatServer(new() { ["primary"] = new(Status: 503), ["backup"] = new(Text: "B") });
+        var meter = new RequestMeter();
+        var answered = await HedgedPolish.Run("x", failing.Route("primary"), failing.Route("backup"), hedgeDelay: null, meter: meter);
+        Assert.Equal("B", answered.Result.Text);
+        Assert.True(answered.UsedBackup);
+        Assert.Empty(answered.Cancelled ?? []);
+        Assert.Equal(["backup"], meter.Billed.Select(b => b.Model));
+        // A missed first-token deadline is billed at the estimate, once; in a race it isn't, as before.
+        var late = new MockChatServer(new() { ["primary"] = new(Delay: 60), ["backup"] = new(Text: "B") });
+        var missed = await HedgedPolish.Run("x", late.Route("primary"), late.Route("backup"), hedgeDelay: null, firstTokenTimeout: 0.5);
+        Assert.Equal("B", missed.Result.Text);
+        Assert.Equal("primary", Assert.Single(missed.Cancelled ?? []).Model);
+    }
+
+    /// <summary>WO-167: a stopped call's requests are noted at the estimate a cancelled race uses, one for each that was out.</summary>
+    [Fact]
+    [Trait("Category", "Timing")]
+    public async Task AStoppedCallIsMetered()
+    {
+        var server = new MockChatServer(new() { ["primary"] = new(Delay: 60), ["backup"] = new(Delay: 60) });
+        var meter = new RequestMeter();
+        using var cancel = new CancellationTokenSource();
+        var running = HedgedPolish.Run("x", server.Route("primary"), server.Route("backup"), hedgeDelay: 0.1, cancellationToken: cancel.Token, meter: meter);
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        while (server.Requested.Count < 2 && clock.Elapsed.TotalSeconds < 10) await Task.Delay(5);
+        cancel.Cancel();
+        await Assert.ThrowsAnyAsync<Exception>(() => running);
+        Assert.Equal(["primary", "backup"], meter.Billed.Select(b => b.Model));
+        Assert.All(meter.Billed, b => Assert.True(b.Usage is { Estimated: true, InputTokens: > 1000 }));
     }
 }
 

@@ -45,6 +45,87 @@ public class ScratchpadTests
     }
 
     [Fact]
+    public void DayGroupsFollowSharedCases()
+    {
+        var seen = new HashSet<string>();
+        foreach (var node in Cases()["days"]!.AsArray())
+        {
+            var zone = TimeZoneInfo.FindSystemTimeZoneById((string)node!["zone"]!);
+            var day = ScratchpadDays.Of(Date((string)node["modified"]!), Date((string)node["now"]!), zone);
+            Assert.True(day.RawValue() == (string)node["day"]!, $"{day}: {node.ToJsonString()}");
+            seen.Add(day.RawValue());
+        }
+        Assert.Equal(Enum.GetValues<ScratchpadDay>().Select(d => d.RawValue()).Order(), seen.Order());
+    }
+
+    [Fact]
+    public void NotesAreGroupedNewestDayFirstAndEmptyGroupsLeftOut()
+    {
+        var now = Date("2026-11-07T09:30:00Z");
+        ScratchpadNote Note(string id, double hours) => new() { Id = id, Text = id, Created = now, Modified = now.AddHours(-hours) };
+        var groups = ScratchpadDays.Groups([Note("a", 1), Note("b", 2), Note("c", 24 * 3), Note("d", 24 * 30)], now, TimeZoneInfo.Utc);
+        Assert.Equal([ScratchpadDay.Today, ScratchpadDay.Week, ScratchpadDay.Earlier], groups.Select(g => g.Day));
+        Assert.Equal(["a", "b"], groups[0].Notes.Select(n => n.Id));
+        Assert.Empty(ScratchpadDays.Groups([], now, TimeZoneInfo.Utc));
+    }
+
+    [Fact]
+    public void SearchFollowsSharedCases()
+    {
+        var cases = Cases()["search"]!;
+        var notes = cases["notes"]!.AsArray().Select(n => new ScratchpadNote { Id = (string)n!["id"]!, Text = (string)n["text"]! }).ToList();
+        var search = new ScratchpadSearch();
+        foreach (var node in cases["queries"]!.AsArray())
+        {
+            var name = (string)node!["name"]!;
+            var hits = search.Hits((string)node["query"]!, notes);
+            if (node["hits"] is not JsonArray expected)
+            {
+                Assert.True(hits == null, name);
+                continue;
+            }
+            Assert.True(hits != null, name);
+            Assert.Equal(expected.Select(e => ((string)e!["id"]!, (string?)e["line"])), hits!.Select(h => (h.Note.Id, h.Line)));
+        }
+    }
+
+    [Fact]
+    public void SearchFollowsAnEditedNoteAndTakesHalfAnEmoji()
+    {
+        var search = new ScratchpadSearch();
+        var note = new ScratchpadNote { Id = "a", Text = "Milk" };
+        Assert.Single(search.Hits("milk", [note])!);
+        Assert.Empty(search.Hits("milk", [note with { Text = "Eggs" }])!);
+        // An emoji can reach the box half at a time.
+        Assert.Equal(["a"], search.Hits("\uD83D", [note with { Text = "Eggs \uD83D" }, note with { Id = "b" }])!.Select(h => h.Note.Id));
+        Assert.Single(search.Hits("eggs", [note with { Text = "Eggs \uD83D" }])!);
+    }
+
+    /// <summary>WO-185: a list of 500 notes filters within a frame, whatever is typed (macOS: ScratchpadPerformanceTests).</summary>
+    [Fact, Trait("Category", "Timing")]
+    public void FiveHundredNotesFilterWithinAFrame()
+    {
+        const string body = "The review moves to Thursday afternoon, and Sam brings the demo laptop. 下周三发布新版本，请王明准备演示。 ";
+        var notes = Enumerable.Range(0, 500)
+            .Select(i => new ScratchpadNote { Id = "note" + i, Text = $"Note {i}\n- Crème brûlée {i}\n" + string.Concat(Enumerable.Repeat(body, 3)) })
+            .ToList();
+        var search = new ScratchpadSearch();
+        search.Hits("warm", notes); // the notes folded, as the first key does
+        foreach (var (query, count) in new[] { ("sam brings", 500), ("王明准备", 500), ("creme", 500), ("nowhere to be found", 0) })
+        {
+            var best = double.MaxValue;
+            for (var run = 0; run < 20; run++)
+            {
+                var watch = System.Diagnostics.Stopwatch.StartNew();
+                var hits = search.Hits(query, notes)!;
+                best = Math.Min(best, watch.Elapsed.TotalMilliseconds);
+                Assert.Equal(count, hits.Count);
+            }
+            Assert.True(best < 16, $"{query}: {best:F1} ms");
+        }
+    }
+
+    [Fact]
     public void FilesAreReadAsSharedCasesSay()
     {
         foreach (var node in Cases()["files"]!.AsArray())

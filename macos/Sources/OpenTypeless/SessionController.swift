@@ -86,7 +86,11 @@ final class SessionController: ObservableObject {
     /// Where the dictation stands: whether one is recording or being processed, hands-free or held, in which mode,
     /// which one is current, and whether its text is pasted (see `DictationSession`).
     private var session = DictationSession() {
-        didSet { if state != session.phase { state = session.phase } }
+        didSet {
+            if state != session.phase { state = session.phase }
+            // The capsule is the dictation's from now on, whatever redo it showed (WO-167).
+            if session.phase != .idle, redoRuns.showsCapsule { redoRuns.capsuleTaken() }
+        }
     }
 
     let hud = HUDController()
@@ -177,6 +181,8 @@ final class SessionController: ObservableObject {
     /// WO-155: how many of the mode's requests this dictation started ahead of time (at most
     /// `CustomModes.speculationLimit`); reset as a recording starts, not by a mode switch.
     private var modeRequestsAhead = 0
+    /// WO-165: the modes that have said, since the app started, that the backup answered for their own model.
+    private var modeBackupNotices = ModeBackupNotices()
     /// Whether this dictation's log says already that no more start ahead of time (WO-155).
     private var modeRequestsAheadCapped = false
     /// WO-152: the recording whose mode takes a context (the selection or the clipboard), set as it starts; nil for any
@@ -247,8 +253,8 @@ final class SessionController: ObservableObject {
         StyleLearner.shared.onSpendReminder = { [weak self] reminder in
             self?.hud.showWhenFree(.spending(reminder), autoHideAfter: 4)
         }
-        // The capsule's buttons: ✕ (and ■ while processing) is Esc, ↑ is letting go of the key.
-        hud.model.onCancel = { [weak self] in self?.escapePressed() }
+        // The capsule's buttons: ✕ (and ■ while processing) is Esc for what the capsule shows, ↑ is letting go of the key.
+        hud.model.onCancel = { [weak self] in self?.capsuleCancelled() }
         hud.model.onFinish = { [weak self] in self?.finishPressed() }
         hud.model.onChangeMicrophone = { [weak self] in self?.changeMicrophone() }
         // The Ask card gone for good (✕, Esc, Insert, Copy, Scratchpad, the idle clock, a key or a click elsewhere): its
@@ -629,15 +635,36 @@ final class SessionController: ObservableObject {
     }
 
     func escapePressed() {
-        // Between dictations, Esc closes a question's card (see `AskCardController`), and the tap keeps that one Esc
-        // from the app in front. Once the card is gone (on its own too, WO-80), Esc goes through again.
-        if state == .idle, askCard.isShown {
+        switch escapeTarget {
+        case .askCard:
+            // Between dictations, Esc closes a question's card (see `AskCardController`), and the tap keeps that one Esc
+            // from the app in front. Once the card is gone (on its own too, WO-80), Esc goes through again.
             note("ask card closed (Esc)")
             askCard.escape()
-            return
+        case .redo:
+            stopRedo()
+        case .dictation, .nothing:
+            carryOut(session.escape(recordedSeconds: recordedSeconds), because: "Esc")
         }
-        carryOut(session.escape(recordedSeconds: recordedSeconds), because: "Esc")
     }
+
+    /// The capsule's ✕, or its ■ while it works: as Esc, but a click on a redo's capsule stops the redo, also with a
+    /// question's card over it (WO-167).
+    private func capsuleCancelled() {
+        if session.phase == .idle, redoShown { stopRedo() } else { escapePressed() }
+    }
+
+    /// What Esc stops right now.
+    private var escapeTarget: EscapeTarget {
+        EscapeTarget.of(phase: session.phase, askCardShown: askCard.isShown, redoShown: redoShown)
+    }
+
+    /// Whether the capsule shows a redo at work.
+    private var redoShown: Bool { redoRuns.showsCapsule && hud.model.phase == .working }
+
+    /// Whether the key tap keeps the next Esc from the app in front (`HotkeyMonitor.swallowsEscape`): it stops something
+    /// that shows.
+    var keepsEscape: Bool { escapeTarget.keepsKey }
 
     /// The capsule's "No sound from … · Change": the recording has heard nothing, so it goes as with Esc, and Settings
     /// opens on Recording & text › Microphone.
@@ -708,17 +735,33 @@ final class SessionController: ObservableObject {
 
     // MARK: - Recording
 
+    /// The guide's try without a key (WO-183): while it's on, dictations are recognised on this Mac, whatever the settings
+    /// say. Only here, never stored: the guide takes it back as its try step is left or its window closes.
+    var triesOnDevice = false
+
+    /// What a dictation's speech-to-text runs on now.
+    private var speechEngine: SpeechEngine { SpeechSetup.engine(chosen: settings.speechEngine, triesOnDevice: triesOnDevice) }
+
+    /// `dictation` as the guide's try runs it: without a clean-up that has no key, as with on-device recognition chosen.
+    private func onTrial(_ dictation: DictationSettings) -> DictationSettings {
+        guard triesOnDevice else { return dictation }
+        var tried = dictation
+        tried.polishEnabled = SpeechSetup.cleansUp(enabled: dictation.polishEnabled, engine: .onDevice,
+                                                   providerConfigured: settings.isConfigured(settings.polishProvider))
+        return tried
+    }
+
     /// `pressedAt` is the key event's own time: opening a cold microphone (a Bluetooth one can take a second or more)
     /// mustn't count against how long the key was held.
     private func startRecording(pressedAt: TimeInterval) {
         // The app in front now decides this dictation's settings, once: the text is spoken for it, so switching to another
         // app before the key is released doesn't change them (the paste still checks where focus went).
-        let dictation = settings.dictationSettings(forApp: NSWorkspace.shared.frontmostApplication?.bundleIdentifier)
+        let dictation = onTrial(settings.dictationSettings(forApp: NSWorkspace.shared.frontmostApplication?.bundleIdentifier))
         // First of all, so the connections are ready by the time the first request goes out.
         warmConnections(polishes: dictation.polishEnabled)
         // A recording playing in History would be heard by the microphone.
         RecordingPlayer.shared.stop()
-        guard settings.speechReady else {
+        guard triesOnDevice || settings.speechReady else {
             note("not started — speech-to-text provider not configured")
             hud.show(.error(settings.speechSetupMessage), autoHideAfter: 3)
             NotificationCenter.default.post(name: .openSettings, object: nil, userInfo: ["page": "ai"])
@@ -847,7 +890,7 @@ final class SessionController: ObservableObject {
         self.counter = counter
         silenceWatch = silence
         dictationSettings = dictation
-        AppLog.info("session", "start \(record.id), " + (settings.speechEngine == .onDevice ? "on this Mac" : "\(settings.sttProvider.rawValue) \(settings.sttModel)"))
+        AppLog.info("session", "start \(record.id), " + (speechEngine == .onDevice ? "on this Mac" : "\(settings.sttProvider.rawValue) \(settings.sttModel)"))
         if let name = dictation.profileName { note("app profile: \(name)") }
         if let kind = dictation.recommendation { note("recommended settings: \(kind.rawValue)") }
         session.began(pressedAt: pressedAt)
@@ -905,7 +948,7 @@ final class SessionController: ObservableObject {
         if asks { readAskSelection() }
         hud.model.watchSound { [weak self] in self?.recordingMicrophoneName() ?? "" }
         playSound("Tink")
-        if settings.speechEngine == .onDevice { watchSpeechModel(language: dictation.language) }
+        if speechEngine == .onDevice { watchSpeechModel(language: dictation.language) }
         // Read now, while the field holds only what the speaker typed: the dictation goes in at the end. A question's
         // request never carries it.
         // Nor a custom mode's: its request is the transcript and the speaker's instruction only.
@@ -990,7 +1033,7 @@ final class SessionController: ObservableObject {
     /// ahead of them, so the first request after the key is released doesn't wait for DNS, TCP and TLS. Each host once.
     /// `polishes`: whether this dictation is cleaned up (its app profile can say otherwise than the global setting).
     private func warmConnections(polishes: Bool) {
-        var endpoints: [ProviderEndpoint?] = settings.speechEngine == .provider
+        var endpoints: [ProviderEndpoint?] = speechEngine == .provider
             ? [settings.sttEndpoint, settings.sttBackupEndpoint] : []
         if polishes || settings.translationTarget != nil || settings.commandModeEnabled {
             endpoints += [settings.polishEndpoint, settings.polishBackupEndpoint]
@@ -1013,7 +1056,7 @@ final class SessionController: ObservableObject {
                       onSpeculation: (@Sendable (String?) -> Void)? = nil) -> TranscriptionPipeline {
         let spoken = language ?? settings.sttLanguage
         let language = spoken.isEmpty ? nil : spoken
-        if settings.speechEngine == .onDevice {
+        if (forFile ? settings.speechEngine : speechEngine) == .onDevice {
             return TranscriptionPipeline(
                 client: OnDeviceRoute(recognizer: AppleSpeechRecognizer.shared),
                 options: .init(model: "", language: language, vocabulary: settings.dictationVocabulary),
@@ -1296,13 +1339,17 @@ final class SessionController: ObservableObject {
             // WO-152: the context the mode takes, of this recording only (a retry sends none). Never logged.
             var modeContextText = ""
             if modeContextRecord == record.id { modeContextText = await releasedModeContext(for: custom) }
-            // WO-161: the mode's own model, when it has one. Its ID isn't secret.
-            if let model = CustomModes.keptModel(custom.model) { note("mode model: \(model)") }
+            // WO-161: the mode's own model, when it has one that's the clean-up provider's (WO-166). Its ID isn't secret.
+            let ownModel = CustomModes.model(of: custom, provider: settings.polishProvider)
+            if let ownModel {
+                note("mode model: \(ownModel)")
+            } else if custom.model != nil {
+                note("mode model: another provider's → the clean-up's")
+            }
             // WO-144: the mode's request started while the speaker paused, when it's for this very transcript, mode and
             // instruction (see `ModeSpeculation.reuses`); otherwise it's dropped, and billed if it's in.
             let released = ModeSpeculation(transcript: layout.text, modeID: custom.id, instruction: custom.instruction,
-                                           translation: translation?.id, context: modeContextText,
-                                           model: CustomModes.keptModel(custom.model) ?? "")
+                                           translation: translation?.id, context: modeContextText, model: ownModel ?? "")
             var adopted: SpeculativeMode?
             if let speculative = speculativeMode {
                 let same = speculative.layout == layout
@@ -1549,6 +1596,11 @@ final class SessionController: ObservableObject {
             record.timing?.delivery = await deliver(layout.around(text), notice: notice, generation: generation,
                                                     dictation: dictation, watchEdits: !translated,
                                                     caret: snippetResult.caretFromEnd > 0 ? (expanded: expanded, fromEnd: snippetResult.caretFromEnd) : nil)
+            // WO-165: the backup answered for the mode's own model: said after what the capsule says about the text itself.
+            if let custom, !customFailed, let polished, !Task.isCancelled,
+               let told = modeBackupNotices.notice(for: custom, provider: settings.polishProvider, answer: polished) {
+                hud.showWhenFree(.error(told), autoHideAfter: 3)
+            }
         }
         // Esc came before the text was in place (or while it went in): `cancel` has kept the record as cancelled, and
         // so it stays, now with its clean-up.
@@ -1846,28 +1898,31 @@ final class SessionController: ObservableObject {
         return try await AskCommand.run(question: question, primary: primary, backup: backup, onPartial: onPartial)
     }
 
-    /// The answer to `body` by custom mode `mode` (WO-124, see `CustomModes.run`): one request, hedged with the backup
-    /// route, the instruction in its own prompt (`CustomModePrompt`). Neither the cursor's surroundings nor the speaker's
+    /// The answer to `body` by custom mode `mode` (WO-124, see `CustomModes.run`): one request, with the backup route
+    /// behind it, the instruction in its own prompt (`CustomModePrompt`). Neither the cursor's surroundings nor the speaker's
     /// style preferences go with it: the instruction is the speaker's own.
-    /// `context`: the selection or the clipboard the mode takes (WO-152), "" for none, as a redo sends.
+    /// `context`: the selection or the clipboard the mode takes (WO-152), "" for none, as a redo sends. `meter`: a redo's,
+    /// told what each request is billed at (WO-167).
     private func customAnswer(_ body: String, mode: CustomMode, dictation: DictationSettings, context: String = "",
+                              meter: RequestMeter? = nil,
                               onPartial: (@Sendable (String) -> Void)? = nil) async throws -> SegmentedPolishResult {
         let routes = try customRoutes(mode: mode, dictation: dictation, context: context)
-        return try await CustomModes.run(transcript: body, primary: routes.primary, backup: routes.backup, onPartial: onPartial)
+        return try await CustomModes.run(transcript: body, primary: routes.primary, backup: routes.backup, meter: meter,
+                                         onPartial: onPartial)
     }
 
     /// The routes a mode's request goes by: the clean-up's provider with the mode's own model (WO-161) or the clean-up's,
     /// and the backup with its own, in the dictation's language, with the mode's instruction (`CustomModes.routes`). The
     /// one function for every mode's request (WO-144): a dictation's at release, the one started while the speaker paused,
-    /// and a redo's, so a request taken over is the one release would have sent. The mode's model is the clean-up
-    /// provider's, so it needs that provider's key, as the clean-up does; one the provider doesn't have fails as any model
-    /// would, and the clean-up goes in instead (WO-124).
+    /// and a redo's, so a request taken over is the one release would have sent. The mode's model is asked for only while
+    /// its provider is the clean-up's (WO-166), so it needs that provider's key, as the clean-up does; one the provider
+    /// doesn't have fails as any model would, and the backup answers (WO-165) or the clean-up goes in instead (WO-124).
     private func customRoutes(mode: CustomMode, dictation: DictationSettings,
                               context: String = "") throws -> (primary: PolishRoute, backup: PolishRoute?) {
         guard let endpoint = settings.polishEndpoint, settings.isConfigured(settings.polishProvider) else {
             throw APIError.missingAPIKey(settings.polishProvider.displayName)
         }
-        let model = CustomModes.keptModel(mode.model) ?? settings.polishModel
+        let model = CustomModes.model(of: mode, provider: endpoint.id) ?? settings.polishModel
         let primary = route(endpoint, model: model, instructions: "", translation: nil, spokenLanguage: dictation.language)
         let backup = settings.polishBackupEndpoint.map {
             self.route($0, model: self.settings.polishBackupModel, instructions: "", translation: nil,
@@ -2113,7 +2168,8 @@ final class SessionController: ObservableObject {
         let modeContextText = speculativeModeContext(for: custom)
         let contextReady = modeContextReady(for: custom)
         let key = next.map { ModeSpeculation(transcript: $0.text, modeID: custom.id, instruction: custom.instruction,
-                                             context: modeContextText, model: CustomModes.keptModel(custom.model) ?? "") }
+                                             context: modeContextText,
+                                             model: CustomModes.model(of: custom, provider: self.settings.polishProvider) ?? "") }
         if let next, let key, let out = speculativeMode, out.layout == next,
            ModeSpeculation.reuses(speculated: out.key, released: key) { return }
         if speculativeMode != nil, transcript == nil { note("mode request started ahead of time dropped (speaker went on)") }
@@ -2516,19 +2572,19 @@ final class SessionController: ObservableObject {
     /// `forFile`: the clean-up of a file being transcribed (see FileTranscriber), which sends a few parts at a time, on
     /// the file session, each part waiting to start while `holdWhile` says so (a dictation is under way). A dictation's
     /// own clean-up sends all of its parts at once. `dictatedLineBreaks`: `raw`'s line breaks were said as commands, and
-    /// are kept (see `SpokenLayout`).
+    /// are kept (see `SpokenLayout`). `meter`: a redo's, told what each request is billed at (WO-167).
     func polish(_ raw: String, with dictation: DictationSettings? = nil, translation: TranslationTarget? = nil,
                 context: String? = nil, sent: ContextSent? = nil, dictatedLineBreaks: Bool = false, forFile: Bool = false,
                 holdWhile: (@Sendable () -> Bool)? = nil,
                 onPartial: (@Sendable (String) -> Void)? = nil,
-                early: EarlyPolish? = nil) async throws -> SegmentedPolishResult {
+                early: EarlyPolish? = nil, meter: RequestMeter? = nil) async throws -> SegmentedPolishResult {
         guard let routes = polishRoutes(dictation: dictation, translation: translation, context: context, sent: sent,
                                         dictatedLineBreaks: dictatedLineBreaks, forFile: forFile) else {
             throw APIError.missingAPIKey(settings.polishProvider.displayName)
         }
         return try await SegmentedPolish.run(transcript: raw, primary: routes.primary, backup: routes.backup,
                                              concurrency: forFile ? FileTranscription.cleanUpConcurrency : nil,
-                                             holdWhile: holdWhile, onPartial: onPartial, early: early)
+                                             holdWhile: holdWhile, onPartial: onPartial, early: early, meter: meter)
     }
 
     /// The routes `polish` sends its requests on; nil when the clean-up provider isn't set up.
@@ -2862,6 +2918,23 @@ final class SessionController: ObservableObject {
 
     /// A redo is under way: one at a time.
     @Published private(set) var redoing = false
+    /// Which redo is under way, and whether the capsule is its (WO-167).
+    private var redoRuns = RedoRuns() {
+        didSet { if redoing != redoRuns.isRunning { redoing = redoRuns.isRunning } }
+    }
+    /// The redo under way, for Esc to stop.
+    private var redoTask: Task<Void, Never>?
+
+    /// Esc, or the ✕ or ■ of a redo's capsule (WO-167): its request is cancelled, the capsule goes at once and the next
+    /// redo can start. The entry and the clipboard stay as they are, whatever still comes back (see `runRedo`).
+    private func stopRedo() {
+        guard redoRuns.stop() else { return }
+        redoTask?.cancel()
+        redoTask = nil
+        note("redo stopped")
+        AppLog.info("session", "redo stopped")
+        hud.show(.hidden)
+    }
 
     /// "Redo last dictation" (a link, the menu-bar panel): the newest finished dictation (see `LastDictation.redoable`).
     func redoLast(_ choice: RedoChoice) {
@@ -2904,11 +2977,13 @@ final class SessionController: ObservableObject {
             hud.show(.error(Self.redoModeGone), autoHideAfter: 3)
             return
         }
-        redoing = true
+        guard let run = redoRuns.start() else { return }
         note("redo \(saved.id) → \(choice)")
-        Task { [weak self] in
-            await self?.runRedo(saved, choice: choice)
-            self?.redoing = false
+        redoTask = Task { [weak self] in
+            await self?.runRedo(saved, choice: choice, run: run)
+            guard let self else { return }
+            // Stopped, it ended then, and another one may be under way.
+            if self.redoRuns.end(run) { self.redoTask = nil }
         }
     }
 
@@ -2917,7 +2992,9 @@ final class SessionController: ObservableObject {
         L("这个模式已删除或已关闭，记录没有改动", "That mode was deleted or is off — the entry is unchanged")
     }
 
-    private func runRedo(_ saved: DictationRecord, choice: RedoChoice) async {
+    /// `run`: its number (see `RedoRuns`). Once it's been stopped, nothing that comes back changes the entry or the
+    /// clipboard; what its requests may have cost is counted (WO-167).
+    private func runRedo(_ saved: DictationRecord, choice: RedoChoice, run: Int) async {
         // A file's transcript as it was transcribed: no layout commands were said to it (WO-145).
         let layout = saved.isFile ? SpokenLayout.layout(saved.rawText, enabled: false) : laidOutTranscript(saved.rawText)
         let dictation = settings.dictationSettings(profileID: saved.profileID, recommendation: saved.recommendation)
@@ -2929,8 +3006,12 @@ final class SessionController: ObservableObject {
             showRedoNotice(.error(Self.redoModeGone))
             return
         }
+        let meter = RequestMeter()
+        // The model the redo's mode asks for, when it's its own (WO-166): what the messages name.
+        let ownModel = redoMode.flatMap { CustomModes.model(of: $0, provider: self.settings.polishProvider) }
         if choice.usesCleanUpModel {
             if state == .idle {
+                redoRuns.capsuleShown()
                 hud.showWorking(polishes: true)
                 hud.model.bar.reach(.transcribed)
             }
@@ -2938,26 +3019,31 @@ final class SessionController: ObservableObject {
                 switch choice {
                 case let .cleanUp(strength):
                     result = try await polish(layout.body, with: dictation.withStrength(strength),
-                                              dictatedLineBreaks: layout.dictatedBreaks)
+                                              dictatedLineBreaks: layout.dictatedBreaks, meter: meter)
                 case let .translate(target):
                     result = try await polish(layout.body, with: dictation, translation: target,
-                                              dictatedLineBreaks: layout.dictatedBreaks)
+                                              dictatedLineBreaks: layout.dictatedBreaks, meter: meter)
                 case .mode:
-                    if let redoMode { result = try await customAnswer(layout.body, mode: redoMode, dictation: dictation) }
+                    if let redoMode {
+                        result = try await customAnswer(layout.body, mode: redoMode, dictation: dictation, meter: meter)
+                    }
                 }
             } catch {
+                guard redoRuns.isCurrent(run) else { return chargeStoppedRedo(meter) }
                 AppLog.info("session", "redo \(saved.id) failed: \(AppLog.kind(of: error))")
-                // WO-158: a mode on a file that took too long to start answering says so, and what to try.
+                // WO-158: a mode on a file that took too long to answer says so, and what to try.
                 var timedOut = false
                 if case .timeout = APIError.from(error) { timedOut = true }
                 if let redoMode, saved.isFile, timedOut {
                     showRedoNotice(.error(CustomModes.redoFailure(modeName: redoMode.name, isFile: true, fallback: nil,
-                                                                  timedOut: true)))
+                                                                  timedOut: true, ownModel: ownModel != nil)))
                     return
                 }
                 showRedoNotice(.error(L("未能重新整理：\(error.localizedDescription)", "Couldn't redo: \(error.localizedDescription)")))
                 return
             }
+            // Its answer came as it was stopped: dropped.
+            guard redoRuns.isCurrent(run) else { return chargeStoppedRedo(meter) }
         }
         // The entry as it is now: History may have changed it meanwhile (its retention, a retry).
         guard var record = history.records.first(where: { $0.id == saved.id }) else { return }
@@ -2971,7 +3057,7 @@ final class SessionController: ObservableObject {
                 // WO-149: a file's answer cut off says why, and what works better; WO-158: one that timed out, too.
                 showRedoNotice(.error(redoMode != nil
                     ? CustomModes.redoFailure(modeName: modeName, isFile: saved.isFile, fallback: result.parts.first?.fallback,
-                                              timedOut: partTimedOut)
+                                              timedOut: partTimedOut, ownModel: ownModel != nil)
                     : choice.isTranslation ? L("未能翻译，记录没有改动", "Couldn't translate — the entry is unchanged")
                                            : L("未能整理，记录没有改动", "Couldn't clean up — the entry is unchanged")))
                 return
@@ -3008,6 +3094,11 @@ final class SessionController: ObservableObject {
         TextInserter.copyToClipboard(expanded)
         note("redo \(saved.id) → copied")
         showRedoNotice(.copied)
+        // WO-165: as after a dictation in the mode.
+        if let redoMode, let result,
+           let told = modeBackupNotices.notice(for: redoMode, provider: settings.polishProvider, answer: result) {
+            hud.showWhenFree(.error(told), autoHideAfter: 3)
+        }
     }
 
     /// The label of the text a redo by `choice` makes (WO-142): the mode's name, the translation, "As said" or the
@@ -3053,6 +3144,20 @@ final class SessionController: ObservableObject {
 
     /// Adds a redo's clean-up requests to the entry's cost and this month's spend.
     private func chargeRedo(_ record: inout DictationRecord, _ result: SegmentedPolishResult) {
+        let cost = countRedo(result.billed)
+        if cost > 0 { record.cost = (record.cost ?? 0) + cost }
+    }
+
+    /// What a stopped redo's requests may have cost goes to this month's spend (WO-167): those that had answered, and the
+    /// ones cancelled at the estimate a cancelled race already uses. The entry stays as it was.
+    private func chargeStoppedRedo(_ meter: RequestMeter) {
+        let billed = meter.billed
+        note("redo stopped: \(billed.count) request(s) counted")
+        if !billed.isEmpty { _ = countRedo(billed) }
+    }
+
+    /// Adds `requests` (a redo's, or a trial's) to this month's spend; what they cost, as far as their models have a price.
+    private func countRedo(_ requests: [BilledRequest]) -> Double {
         let prices = PriceStore.shared
         var cost = 0.0
         var unpriced = 0
@@ -3064,11 +3169,39 @@ final class SessionController: ObservableObject {
                 unpriced += 1
             }
         }
-        for request in result.billed { add(request.usage, provider: request.provider, model: request.model) }
-        if cost > 0 { record.cost = (record.cost ?? 0) + cost }
+        for request in requests { add(request.usage, provider: request.provider, model: request.model) }
         if let reminder = UsageStore.shared.recordCleanUp(cost: cost, unpriced: unpriced) {
             hud.showWhenFree(.spending(reminder), autoHideAfter: 4)
         }
+        return cost
+    }
+
+    // MARK: - A trial
+
+    /// "Try it" (WO-178): `said` through `mode`, or through the clean-up without one, as a dictation of it would go with no
+    /// app profile: the vocabulary, the preferences, the learned style and the backup included. A mode's context isn't
+    /// read. The text goes back to the page that asked and nowhere else: no History entry, no clipboard, no capsule. What
+    /// its requests cost counts in the month's spend. Neither the text nor the instruction is ever logged. Cancelling the
+    /// task stops it.
+    func trial(_ said: String, mode: CustomMode?) async -> Trial.Outcome {
+        let layout = laidOutTranscript(TrySample.cut(said))
+        let dictation = settings.globalDictationSettings
+        let pairs = settings.vocabularyReplacements
+        if mode == nil, dictation.effectiveStrength == .off {
+            // The clean-up is off: the text goes in as it was said, and nothing is asked.
+            return .answered(Trial.Answer(text: layout.around(VocabularyEntry.replace(layout.body, pairs: pairs).text),
+                                          model: nil, provider: nil, seconds: 0))
+        }
+        let outcome = await Trial.run(count: { billed in
+            if !billed.isEmpty { _ = self.countRedo(billed) }
+        }, ask: { meter in
+            if let mode { return try await self.customAnswer(layout.body, mode: mode, dictation: dictation, meter: meter) }
+            return try await self.polish(layout.body, with: dictation, dictatedLineBreaks: layout.dictatedBreaks, meter: meter)
+        })
+        guard case let .answered(answer) = outcome else { return outcome }
+        return .answered(Trial.Answer(text: layout.around(VocabularyEntry.replace(answer.text, pairs: pairs).text),
+                                      model: answer.model, provider: answer.provider, seconds: answer.seconds,
+                                      isPartial: answer.isPartial))
     }
 
     // MARK: - Links
@@ -3081,8 +3214,8 @@ final class SessionController: ObservableObject {
         // any web page can offer a link, and paste-last would put the last dictation into that page.
         if link.needsPermission, !settings.linksStartDictation {
             hud.show(.error(link.opensMicrophone
-                            ? L("链接不能开始听写：在设置的“按键与模式”里打开", "Links can't start dictation — turn it on in Settings → Keys & modes")
-                            : L("链接已关闭：在设置的“按键与模式”里打开", "Links are off — turn them on in Settings → Keys & modes")),
+                            ? L("链接不能开始听写：在设置的“通用”里打开", "Links can't start dictation — turn it on in Settings → General")
+                            : L("链接已关闭：在设置的“通用”里打开", "Links are off — turn them on in Settings → General")),
                      autoHideAfter: 3)
             return
         }

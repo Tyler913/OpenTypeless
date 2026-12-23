@@ -96,9 +96,11 @@ xattr -dr com.apple.quarantine /Applications/OpenTypeless.app
 | 免提持续录音 | 轻点 **Fn** | 轻点 **右 Alt** |
 | 边说边翻译 | 再按住 **Shift** | 再按住 **Shift** |
 | 用语音改选中的文字 | 再按住 **Control (⌃)** | 再按住 **Ctrl** |
+| 提问 | 按住你设的键 | 按住你设的键 |
+| 用你自己的模式 | 按住你设的键 | 按住你设的键 |
 | 取消 | **Esc** | **Esc** |
 
-任何键或组合键都可以，在“快捷键”页里修改。
+任何键或组合键都可以，在“按键与模式”页里修改。
 
 ## 功能
 
@@ -110,6 +112,8 @@ xattr -dr com.apple.quarantine /Applications/OpenTypeless.app
 **说**
 - **边说边翻译。** 说出的话变成你选的语言。
 - **用语音改文字。** 选中文字，说“改正式一点”或“整理成列表”。
+- **提问。** 按住它的键问问题，也可以针对选中的文字问；回答显示在卡片上。
+- **你自己的模式。** 写一条指令，比如“写成回复邮件”，再给它设按键、在哪些应用里运行、用选中文字还是剪贴板作上下文，以及单独的模型。
 - **实时预览（测试版）。** 说话时在胶囊上方看到你说的话。
 - **设备端识别，不用 Key。** 语音转文字也可以在你的电脑上完成：免费、离线、录音不出电脑，准确率比云端模型略低。断网时也会自动接手。
 
@@ -117,12 +121,16 @@ xattr -dr com.apple.quarantine /Applications/OpenTypeless.app
 - **整理程度随你选。** 关闭、轻度、标准或润色，聊天、邮件和代码类应用已经预设好。也能按应用设置，比如在 Slack 里插入后按回车。
 - **会学习的词汇表。** 加入人名和术语；粘贴后你手动改正的词会自动学会。
 - **学会你的写法（可选）。** 从你的听写和修改里学会标点和语气习惯，写成一段你能改的说明。
-- **文本片段。** 说“我的邮箱”，就插入你保存好的文字，一字不差。
+- **文本片段。** 说“我的邮箱”，就插入你保存好的文字，一字不差。`{date}`、`{time}`、`{clipboard}` 和 `{cursor}` 会自动填好。
+- **重做。** 把以前的听写重新整理，或者交给某个模式处理。之前的版本都会留着。
 
 **记录**
 - **历史和文件。** 每次听写都能搜索、导出和回放录音，也能转写音频和视频文件。
+- **字幕和时间戳。** 转写的文件可以存成 SRT、VTT，或带时间戳的文字。
 - **速记板。** 可以直接听写进去的记事本；没地方输入时，听写也会存在这里。
 - **花费心里有数。** 首页显示字数、节省的时间和花费，还可以设每月上限。
+- **同步文件夹。** 共用一个文件夹（如 iCloud Drive 或 OneDrive）的电脑，词汇、文本片段和设置保持一致。API Key 不会放进去。
+- **链接。** 用 `opentypeless://` 链接开始听写、重做上一次听写或打开某个页面，适合快捷指令、启动器和脚本。
 - **九种界面语言，自动更新。** English、简体中文、日本語、한국어、Español、Português、Français、Deutsch、Русский。
 
 <table>
@@ -131,8 +139,8 @@ xattr -dr com.apple.quarantine /Applications/OpenTypeless.app
     <td width="50%" align="center"><img src="docs/images/history-windows.png" alt="Windows 历史：每次听写，可搜索"><br><sub>Windows 历史：每次听写，可搜索</sub></td>
   </tr>
   <tr>
-    <td width="50%" align="center"><img src="docs/images/models.png" alt="模型：每一步选服务商和模型"><br><sub>模型：每一步选服务商和模型</sub></td>
-    <td width="50%" align="center"><img src="docs/images/vocabulary.png" alt="词汇与风格：你的词，以及从你的改正中学习"><br><sub>词汇与风格：你的词，以及从你的改正中学习</sub></td>
+    <td width="50%" align="center"><img src="docs/images/models.png" alt="AI 服务商：每一步选服务商和模型"><br><sub>AI 服务商：每一步选服务商和模型</sub></td>
+    <td width="50%" align="center"><img src="docs/images/vocabulary.png" alt="风格：整理时怎么写你的文字"><br><sub>风格：整理时怎么写你的文字</sub></td>
   </tr>
 </table>
 
@@ -147,7 +155,7 @@ xattr -dr com.apple.quarantine /Applications/OpenTypeless.app
 <details>
 <summary><b>日志里记了什么</b></summary>
 
-OpenTypeless 会在你的电脑上保留一份日志（`logs` 文件夹里每天一个文件，保留 7 天，每天最多 5 MB），记录发生了什么：耗时、错误代码和设置项名称，从不记录你说的话、剪贴板或 Key。日志不会发送到任何地方；**通用 → 更新**里的**复制诊断信息**会把一份报告放到剪贴板，由你决定是否粘贴到问题报告里。
+OpenTypeless 会在你的电脑上保留一份日志（`logs` 文件夹里每天一个文件，保留 7 天，每天最多 5 MB），记录发生了什么：耗时、错误代码和设置项名称，从不记录你说的话、剪贴板或 Key。日志不会发送到任何地方；**通用 → 关于与诊断**里的**复制诊断信息**会把一份报告放到剪贴板，由你决定是否粘贴到问题报告里。
 
 </details>
 

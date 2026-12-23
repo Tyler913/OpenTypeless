@@ -355,6 +355,33 @@ public enum AppProfileSummary {
         if hasPreferences { parts.append(.cleanUpPreferences) }
         return parts
     }
+
+    /// "Clean-up and layout ›" (WO-173): the line an open app's strength and layout are folded under. What it says while
+    /// it's closed, and whether it starts open.
+    public struct CleanUpLine: Equatable, Sendable {
+        /// The mode that runs here: the strength and the layout are only for when it can't ("If “Email reply” can't run:
+        /// Standard"). nil when the clean-up runs.
+        public let mode: CustomMode?
+        /// The strength the app gets: its own, else the usual one for it.
+        public let strength: PolishStrength
+        /// The layout the app was given. nil: its own by default ("as the app does").
+        public let layout: TextLayout?
+        /// Whether the line names the layout: not while clean-up is off, which uses none, nor under a mode that runs
+        /// unless the app was given one.
+        public let namesLayout: Bool
+        /// Open from the start when one of its rows differs from the default and no mode runs, so a choice is never
+        /// hidden.
+        public let startsOpen: Bool
+    }
+
+    /// The line for `profile`, given the speaker's `modes` and the strength the app gets without one of its own.
+    public static func cleanUpLine(_ profile: AppProfile, modes: [CustomMode], defaultStrength: PolishStrength) -> CleanUpLine {
+        let mode = profile.modeChoice(in: modes).runs
+        let strength = profile.strength ?? defaultStrength
+        return CleanUpLine(mode: mode, strength: strength, layout: profile.layout,
+                           namesLayout: strength != .off && (mode == nil || profile.layout != nil),
+                           startsOpen: mode == nil && (profile.strength != nil || profile.layout != nil))
+    }
 }
 
 

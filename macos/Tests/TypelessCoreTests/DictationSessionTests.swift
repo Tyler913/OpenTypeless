@@ -126,6 +126,55 @@ import Testing
         }
     }
 
+    /// WO-167: what Esc, ✕ and ■ stop, and whether the key is kept from the app in front.
+    @Test func escapeStopsWhatShows() throws {
+        let cases = try Self.cases()["escapes"] as! [[String: Any]]
+        #expect(cases.count >= 7)
+        for item in cases {
+            let name = item["name"] as! String
+            let phase = try #require(DictationSession.Phase(rawValue: item["phase"] as! String))
+            let target = EscapeTarget.of(phase: phase, askCardShown: item["askCard"] as! Bool, redoShown: item["redo"] as! Bool)
+            #expect(target.rawValue == item["target"] as! String, "\(name)")
+            #expect(target.keepsKey == item["keepsKey"] as! Bool, "\(name)")
+        }
+        #expect(Set(cases.map { $0["target"] as! String }) == Set(EscapeTarget.allCases.map(\.rawValue)))
+    }
+
+    /// WO-167: one redo at a time; its capsule is its own from when it goes up until a dictation takes it; stopped, another
+    /// starts at once, and what comes back for the first changes nothing.
+    @Test func aRedoStopsAtOnce() throws {
+        var runs = RedoRuns()
+        let nothingToStop = runs.stop()
+        #expect(!nothingToStop)
+        let started = runs.start()
+        let first = try #require(started)
+        let whileRunning = runs.start()
+        #expect(whileRunning == nil)
+        #expect(!runs.showsCapsule)
+        runs.capsuleShown()
+        #expect(runs.showsCapsule)
+        #expect(EscapeTarget.of(phase: .idle, askCardShown: false, redoShown: runs.showsCapsule) == .redo)
+        let stopped = runs.stop()
+        #expect(stopped)
+        #expect(!runs.isRunning && !runs.showsCapsule && !runs.isCurrent(first))
+        let next = runs.start()
+        let second = try #require(next)
+        #expect(second != first)
+        runs.capsuleShown()
+        // The first one's request winds down only now.
+        let endedFirst = runs.end(first)
+        #expect(!endedFirst)
+        #expect(runs.isCurrent(second) && runs.showsCapsule)
+        // A dictation takes the capsule for good; the redo goes on.
+        runs.capsuleTaken()
+        #expect(runs.isRunning && !runs.showsCapsule)
+        let endedSecond = runs.end(second)
+        #expect(endedSecond)
+        #expect(!runs.isRunning)
+        runs.capsuleShown()
+        #expect(!runs.showsCapsule)
+    }
+
     /// The cases name every phase, mode and effect as both apps do, and try every effect at least once.
     @Test func theCasesCoverEveryNameAndEffect() throws {
         let cases = try Self.cases()

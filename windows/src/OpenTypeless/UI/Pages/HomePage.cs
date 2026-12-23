@@ -1943,9 +1943,9 @@ internal sealed class TipsPanel : Panel
 
 /// <summary>
 /// GitHub-style grid of the last weeks: one column per week, one square per day, shaded in amber (the voice colour) by
-/// how much was dictated, today's square ringed in crimson (the caret: "you are here"). As many weeks as fit the width
-/// are shown, up to a year, and the squares grow to fill the card: as big as its width and its height both allow
-/// (WO-139, <see cref="RowFit.ActivityGrid"/>), the grid at the top of the room it's given.
+/// how much was dictated, today's square ringed in crimson (the caret: "you are here"). The card's height chooses the
+/// square and its width the weeks, up to a year, so the grid fills the card (WO-139, WO-172,
+/// <see cref="RowFit.ActivityGrid"/>), at the top of the room it's given.
 /// </summary>
 internal sealed class ActivityHeatmap : UserControl
 {
@@ -2019,10 +2019,10 @@ internal sealed class ActivityHeatmap : UserControl
     }
 
     /// <summary>
-    /// The weeks and the square for the control's size (WO-139, <see cref="RowFit.ActivityGrid"/>): the weeks from the
-    /// width, the square the smaller of the width's and the height's, 11 to 16, not rounded down, so the grid reaches
-    /// the card's right edge where the width decides (round 9b: 53 weeks of 13 left 50 px over). Nothing before the
-    /// control has a width.
+    /// The weeks and the square for the control's size (WO-139, WO-172, <see cref="RowFit.ActivityGrid"/>): the
+    /// height chooses the square, 11 to 18, then as many weeks as fit the width, and the square is stretched, not rounded,
+    /// so the grid reaches the card's right edge (round 9b: 53 weeks of 13 left 50 px over) within the height. Nothing
+    /// before the control has a width.
     /// </summary>
     internal static (int Weeks, double Cell) MetricsFor(double width, double height)
     {
@@ -2077,17 +2077,23 @@ internal sealed class ActivityHeatmap : UserControl
         var theme = Brand.ThemeOf(this);
         var highContrast = Brand.HighContrast;
 
-        var grid = new Grid { ColumnSpacing = Gap, RowSpacing = Gap };
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(LabelWidth - Gap) });
-        for (var i = 0; i < columns.Count; i++) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(cellSize) });
+        // Each square's column and row with its gap in it, on whole pixels: a grid's own rounding would add up past the
+        // card's edge (RowFit.ActivityTracks).
+        var scale = XamlRoot?.RasterizationScale ?? 1;
+        var across = RowFit.ActivityTracks(columns.Count, cellSize, scale);
+        var down = RowFit.ActivityTracks(7, cellSize, scale);
+        var grid = new Grid();
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(LabelWidth) });
+        foreach (var column in across) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(column.Track) });
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        for (var i = 0; i < 7; i++) grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(cellSize) });
+        foreach (var track in down) grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(track.Track) });
 
         // Weekday labels on alternate rows, like GitHub.
         for (var row = 1; row < 7; row += 2)
         {
             var label = Ui.Text(WeekdayName((firstWeekday + row) % 7), TextRole.Caption, foreground: Ui.Secondary);
             label.VerticalAlignment = VerticalAlignment.Center;
+            label.Margin = new Thickness(0, 0, 0, Gap); // the row's gap
             Grid.SetRow(label, row + 1);
             grid.Children.Add(label);
         }
@@ -2103,6 +2109,7 @@ internal sealed class ActivityHeatmap : UserControl
                 if (lastMonth != -1 || first.Day <= 7)
                 {
                     var month = Ui.Text(MonthName(first.Month), TextRole.Caption, foreground: Ui.Secondary);
+                    month.Margin = new Thickness(0, 0, 0, Gap);
                     Grid.SetColumn(month, week + 1);
                     Grid.SetColumnSpan(month, Math.Min(4, columns.Count - week));
                     grid.Children.Add(month);
@@ -2113,7 +2120,12 @@ internal sealed class ActivityHeatmap : UserControl
             {
                 var cell = columns[week][day];
                 if (cell.IsFuture) continue;
-                var square = new Border { CornerRadius = radius, Background = Shade(cell.Level, theme, highContrast) };
+                var square = new Border
+                {
+                    Width = across[week].Square, Height = down[day].Square, CornerRadius = radius,
+                    HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top,
+                    Background = Shade(cell.Level, theme, highContrast),
+                };
                 if (cell.Date == today)
                 {
                     // Today: a 1.5 px crimson ring inside the square, whatever its shade.

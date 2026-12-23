@@ -313,7 +313,8 @@ public enum SegmentedPolish {
     /// the system has no connection at all (`NetworkFailure.noConnection`): a moment later it rarely has one.
     /// `concurrency` caps how many parts are out at once (nil: all of them, which is what a dictation wants; the
     /// transcript of an hour-long file has dozens), and with a cap, a part waits to start while `holdWhile` says so (a
-    /// file's clean-up, while a dictation is under way).
+    /// file's clean-up, while a dictation is under way). `meter`: told what each request is billed at, for a run that's
+    /// stopped (WO-167, see `RequestMeter`).
     public static func run(
         transcript: String,
         primary: PolishRoute,
@@ -321,7 +322,8 @@ public enum SegmentedPolish {
         concurrency: Int? = nil,
         holdWhile: (@Sendable () -> Bool)? = nil,
         onPartial: (@Sendable (String) -> Void)? = nil,
-        early: EarlyPolish? = nil
+        early: EarlyPolish? = nil,
+        meter: RequestMeter? = nil
     ) async throws -> SegmentedPolishResult {
         let options = primary.options
         let dictation = concurrency == nil
@@ -346,7 +348,7 @@ public enum SegmentedPolish {
                     if Task.isCancelled { throw APIError.cancelled }
                 }
             }
-            return try await request.send(onPartial: partial)
+            return try await request.send(meter: meter, onPartial: partial)
         }, onPartial: onPartial, keepsLineBreaks: options.dictatedLineBreaks,
            sendsSurrounding: dictation && options.translation == nil, asksAlone: { part, surrounding in
             // A model on this computer answers one request at a time: a second would only hold the first one up.
@@ -356,12 +358,13 @@ public enum SegmentedPolish {
         result.earlyParts = reused.value
         guard dictation, result.parts.count > 1, Prompts.relayouts(options.layout), !options.dictatedLineBreaks,
               WordCount.count(result.text) <= relayoutLimit else { return result }
-        return try await relaid(result, route: primary)
+        return try await relaid(result, route: primary, meter: meter)
     }
 
     /// `result` with its joined text laid out again as a whole by `route`'s layout, when the answer comes back within
     /// `relayoutTimeout` and changed nothing but the layout; as it was otherwise. Throws only when cancelled.
-    static func relaid(_ result: SegmentedPolishResult, route: PolishRoute) async throws -> SegmentedPolishResult {
+    static func relaid(_ result: SegmentedPolishResult, route: PolishRoute,
+                       meter: RequestMeter? = nil) async throws -> SegmentedPolishResult {
         var relayout = route
         relayout.options.relayout = true
         relayout.options.context = nil
@@ -372,7 +375,7 @@ public enum SegmentedPolish {
         let answer: HedgedPolishResult
         do {
             answer = try await withTimeout(relayoutTimeout(text)) {
-                try await HedgedPolish.run(transcript: text, primary: request, backup: nil)
+                try await HedgedPolish.run(transcript: text, primary: request, backup: nil, meter: meter)
             }
         } catch {
             if Task.isCancelled || APIError.from(error) == .cancelled { throw APIError.cancelled }

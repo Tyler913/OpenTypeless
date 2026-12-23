@@ -392,8 +392,10 @@ public static class HomeModes
 
     public static SettingsPage Page(this HomeMode mode) => mode switch
     {
-        // Modes are one family on Keys & modes (WO-100); learning your style is how clean-up writes.
+        // Modes are one family on Keys & modes (WO-100); learning your style is how clean-up writes, and Live preview is how
+        // the capsule looks while recording (WO-169).
         HomeMode.LearnStyle => SettingsPage.Style,
+        HomeMode.LivePreview => SettingsPage.Recording,
         _ => SettingsPage.Keys,
     };
 
@@ -409,11 +411,13 @@ public static class HomeModes
 
     /// <summary>
     /// The settings row a mode's tile lands on (the settings index's titles): each mode's own row in Keys &amp; modes'
-    /// Modes (WO-105), under the name the tile shows; Dictate's is Start dictating.
+    /// Modes (WO-105), under the name the tile shows; Dictate's is Start dictating, and Live preview's is in Recording &amp;
+    /// text's While recording (WO-169).
     /// </summary>
     public static SettingsAnchor Anchor(this HomeMode mode) => mode switch
     {
         HomeMode.Dictate => new SettingsAnchor(SettingsPage.Keys, L("听写快捷键", "Dictation shortcut"), L("开始听写", "Start dictating")),
+        HomeMode.LivePreview => new SettingsAnchor(SettingsPage.Recording, L("录音时", "While recording"), mode.Title()),
         HomeMode.LearnStyle => new SettingsAnchor(SettingsPage.Style, L("写作风格", "Writing style"), L("学习我的写作风格", "Learn my writing style")),
         _ => new SettingsAnchor(SettingsPage.Keys, SectionTitle, mode.Title()),
     };
@@ -869,7 +873,6 @@ public sealed class SetupChecklist : UserControl
 public static class UiLines
 {
     /// <summary>Providers.</summary>
-    public static string AddProvider => L("添加服务商", "Add a provider");
     public static string Failing => L("连接失败", "Failing");
     /// <summary>General's About card.</summary>
     public static string OpenSourceLicence => L("开源 · MIT 许可", "Open source · MIT licence");
@@ -877,13 +880,7 @@ public static class UiLines
     public static string FirstRunLine => L("松开，整理好的文字就出现在光标处。", "Let go, and clean text appears at your cursor.");
     /// <summary>The onboarding's chips (with "Hold to talk", which exists).</summary>
     public static string AiCleanUp => L("AI 整理", "AI clean-up");
-    /// <summary>AI providers' read-only clean-up row (WO-98): the strength, which is set on Style alone.</summary>
-    public static string StrengthSummary(TypelessCore.PolishStrength strength)
-    {
-        var name = TypelessCore.PolishStrengths.DisplayName(strength);
-        return L($"强度：{name} ›", $"Strength: {name} ›");
-    }
-    /// <summary>Where the strength is set, for that row's tooltip.</summary>
+    /// <summary>Where the strength is set, for AI providers' Strength row's tooltip.</summary>
     public static string StrengthHome => L("在「风格」页设置", "Set on Style");
     /// <summary>The strength's one home: Style's AI clean-up section.</summary>
     public static SettingsAnchor StrengthAnchor => new(SettingsPage.Style, AiCleanUp);
@@ -896,11 +893,10 @@ public static class UiLines
 }
 
 /// <summary>
-/// What a clean-up strength does, for the Models page's Clean up with AI row and Vocabulary &amp; Style's AI clean-up
+/// What a clean-up strength does, for the Models page's Strength row and Vocabulary &amp; Style's AI clean-up
 /// section alike: a line, the "?" that explains every strength, and one fixed sentence (round 9 §4.9, "settings that
-/// teach") as said (Off) or as it goes in, the words it drops struck through in the sheet's secondary colour as History
-/// shows a change. The sentences are fixed pairs (<see cref="UiLines"/>), not a model's output. As macOS's
-/// <c>StrengthText</c>.
+/// teach") as said, the words the strength drops struck through, and as it goes in, finished (WO-180). The sentences are
+/// fixed pairs (<see cref="UiLines"/>), not a model's output. As macOS's <c>StrengthText</c>.
 /// </summary>
 public static class StrengthText
 {
@@ -926,30 +922,24 @@ public static class StrengthText
         _ => UiLines.StrengthSampleLight,
     };
 
-    /// <summary>The sample at <paramref name="strength"/>, the words it drops struck through; Off, as said.</summary>
-    public static TextBlock Sample(TypelessCore.PolishStrength strength)
+    /// <summary>
+    /// Puts the sentence as said into <paramref name="text"/>, the words <paramref name="strength"/> drops struck through in
+    /// the tertiary colour (WO-180, Style's Before line, <see cref="TypelessCore.CleanupDiff.StruckRuns"/>); Off drops none.
+    /// The strikes are visual only: Narrator reads the whole sentence.
+    /// </summary>
+    public static void Before(TextBlock text, TypelessCore.PolishStrength strength)
     {
-        var result = Result(strength);
-        var text = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = Sheet.PrimaryBrush };
-        Ui.Style(text, TextRole.RowTitle);
-        var segments = strength == TypelessCore.PolishStrength.Off ? null : TypelessCore.CleanupDiff.Diff(UiLines.StrengthSampleRaw, result, ignoringCase: true);
-        if (segments == null)
+        text.Inlines.Clear();
+        foreach (var (part, isStruck) in TypelessCore.CleanupDiff.StruckRuns(UiLines.StrengthSampleRaw, Result(strength)))
         {
-            text.Text = result;
-        }
-        else
-        {
-            for (var i = 0; i < segments.Count; i++)
+            var run = new Microsoft.UI.Xaml.Documents.Run { Text = part };
+            if (isStruck)
             {
-                // The words struck, the spaces round them plain, as History draws them.
-                if (segments[i].Kind == TypelessCore.CleanupDiff.Kind.Removed) HistoryPage.AddStruck(text.Inlines, segments[i].Text, Sheet.SecondaryBrush);
-                else text.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = segments[i].Text });
-                if (HistoryPage.GapAfter(segments, i)) text.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = " " });
+                run.Foreground = Ui.Tertiary;
+                run.TextDecorations = global::Windows.UI.Text.TextDecorations.Strikethrough;
             }
+            text.Inlines.Add(run);
         }
-        // The strike-through is visual only: Narrator reads the result, then what the strength does.
-        AutomationProperties.SetName(text, result);
-        AutomationProperties.SetHelpText(text, Line(strength));
-        return text;
+        AutomationProperties.SetName(text, UiLines.StrengthSampleRaw);
     }
 }

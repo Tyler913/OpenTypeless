@@ -88,7 +88,12 @@ public sealed record PolishOptions(
     /// <see cref="CustomMode.Context"/>), sent in the mode's prompt as data after the app's preferences; null or "" sends
     /// none. Never logged.
     /// </summary>
-    string? CustomContext = null);
+    string? CustomContext = null,
+    /// <summary>
+    /// With <see cref="CustomInstruction"/>, <c>Model</c> is the mode's own, which the speaker chose, and not the clean-up's
+    /// (WO-165): the backup then waits for it to fail instead of racing it (see <see cref="CustomModes.Run"/>).
+    /// </summary>
+    bool CustomOwnModel = false);
 
 public static class ReasoningConfig
 {
@@ -381,7 +386,10 @@ public sealed partial class ApiClient
                                            double firstTokenTimeout = PolishFirstTokenTimeout)
     {
         // An edit streams out its selection rewritten, so that is what takes time.
-        var limits = new StreamLimits(idleTimeout, totalTimeout ?? PolishTimeout((options.Selection ?? "") + transcript), firstTokenTimeout);
+        // Nothing at all may come before the first word (a provider that sends no keep-alive comments), so the idle timeout
+        // never cuts a first-token deadline longer than the clean-up's short (WO-165): a mode's can be longer than it.
+        var idle = firstTokenTimeout > PolishFirstTokenTimeout ? Math.Max(idleTimeout, firstTokenTimeout) : idleTimeout;
+        var limits = new StreamLimits(idle, totalTimeout ?? PolishTimeout((options.Selection ?? "") + transcript), firstTokenTimeout);
         var bareKey = BareKey(options.Model);
         if (BareOnly.ContainsKey(bareKey))
             return await StreamPolish(transcript, options, false, limits, onPartial, cancellationToken).ConfigureAwait(false);

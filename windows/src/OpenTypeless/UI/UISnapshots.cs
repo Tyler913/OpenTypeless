@@ -30,6 +30,15 @@ public static class UISnapshots
     /// <summary>Set first thing in <see cref="Run"/>, before any page exists: pages show fixed samples instead of asking the system.</summary>
     public static bool Active { get; private set; }
 
+    /// <summary>The Apps page opens with no app open (<c>apps-closed-&lt;lang&gt;.png</c>, WO-173), as it does for the user.</summary>
+    internal static bool AppsClosed { get; private set; }
+
+    /// <summary>
+    /// History's detail opens its earlier versions (<c>history-redone-&lt;lang&gt;.png</c>); everywhere else they're closed,
+    /// as they are for the user (WO-174).
+    /// </summary>
+    internal static bool HistoryVersionsOpen { get; private set; }
+
     /// <summary>
     /// The profiles the Apps page shows in the snapshots, instead of the saved ones. WO-135: in the seeded scenarios, which
     /// have the sample modes, Outlook runs Email reply (<see cref="SampleModes"/>' first), so its summary names the mode. A
@@ -65,7 +74,7 @@ public static class UISnapshots
     /// default size scrolled to its end, as <c>bottom-&lt;lang&gt;-&lt;page&gt;.png</c>, right after its first screen.
     /// </summary>
     private static readonly SettingsPage[] BottomPages =
-        [SettingsPage.Keys, SettingsPage.Recording, SettingsPage.Words, SettingsPage.Apps, SettingsPage.AI];
+        [SettingsPage.Keys, SettingsPage.Recording, SettingsPage.Apps, SettingsPage.AI];
 
     public static async Task Run(string directory)
     {
@@ -189,15 +198,20 @@ public static class UISnapshots
                 }
                 // WO-125: the speaker's own modes in Keys & modes, at the size the window opens at and at the minimum.
                 await CaptureCustomModes(window, directory, language, sizes);
+                // WO-178: "Try it" with a made-up result.
+                await CaptureTrials(window, directory, language, sizes);
                 window.CloseForExit();
 
-                foreach (var step in Enum.GetValues<OnboardingStep>())
+                // WO-183: and the try step while the microphone's permission is missing, which stands before the box.
+                var steps = Enum.GetValues<OnboardingStep>().Select(step => (Step: step, Missing: false)).ToList();
+                if (language == AppLanguage.En) steps.Add((OnboardingStep.TryIt, true));
+                foreach (var (step, missing) in steps)
                 {
-                    var onboarding = new OnboardingWindow(controller, () => { }, step);
+                    var onboarding = new OnboardingWindow(controller, () => { }, step, permissionMissing: missing);
                     onboarding.Show();
                     await Task.Delay(900);
                     var guide = (FrameworkElement)onboarding.Content;
-                    var file = $"onboarding-{language.RawValue()}-{(int)step + 1}.png";
+                    var file = $"onboarding-{language.RawValue()}-{(int)step + 1}{(missing ? "-permission" : "")}.png";
                     sizes.Add($"{file}: window {onboarding.AppWindow.Size.Width} × {onboarding.AppWindow.Size.Height} px, "
                               + $"client {onboarding.AppWindow.ClientSize.Width} × {onboarding.AppWindow.ClientSize.Height} px, "
                               + $"content {guide.ActualWidth:0} × {guide.ActualHeight:0} DIP");
@@ -211,8 +225,12 @@ public static class UISnapshots
                 var popover = new PopoverWindow(controller, _ => { }, () => { });
                 var (work, _, _) = WindowHelpers.MonitorAtCursor();
                 popover.Open(new Win32.RECT { Left = work.Right - 200, Right = work.Right - 180, Top = work.Bottom + 4, Bottom = work.Bottom + 30 });
-                await Task.Delay(900);
+                await Settled(popover);
                 await Capture((FrameworkElement)popover.Content, Path.Combine(directory, $"popover-{language.RawValue()}.png"));
+                // WO-175: each opening's content and window heights, which are the same but on a screen too low for it.
+                void LogPanel(PopoverWindow panel, string name) =>
+                    sizes.Add($"popover-{language.RawValue()}{name}: content {panel.ContentHeight():0.#} DIP, placed {panel.PlacedHeight:0.#} DIP");
+                LogPanel(popover, "");
                 popover.Dismiss();
                 // The panel while recording (amber bars at rest) and processing (the crimson arc at its starting angle),
                 // held still as with animations off so the pictures are the same every run.
@@ -220,8 +238,9 @@ public static class UISnapshots
                 {
                     var busy = new PopoverWindow(controller, _ => { }, () => { }) { SnapshotState = state };
                     busy.Open(new Win32.RECT { Left = work.Right - 200, Right = work.Right - 180, Top = work.Bottom + 4, Bottom = work.Bottom + 30 });
-                    await Task.Delay(900);
+                    await Settled(busy);
                     await Capture((FrameworkElement)busy.Content, Path.Combine(directory, $"popover-{language.RawValue()}-{name}.png"));
+                    LogPanel(busy, "-" + name);
                     busy.Dismiss();
                 }
                 // WO-84: the panel's Ask tile with its key, which says "Set a key" without one (WO-98; put back after).
@@ -231,8 +250,9 @@ public static class UISnapshots
                 {
                     var askPanel = new PopoverWindow(controller, _ => { }, () => { });
                     askPanel.Open(new Win32.RECT { Left = work.Right - 200, Right = work.Right - 180, Top = work.Bottom + 4, Bottom = work.Bottom + 30 });
-                    await Task.Delay(900);
+                    await Settled(askPanel);
                     await Capture((FrameworkElement)askPanel.Content, Path.Combine(directory, $"popover-{language.RawValue()}-ask.png"));
+                    LogPanel(askPanel, "-ask");
                     askPanel.Dismiss();
                 }
                 finally
@@ -246,6 +266,16 @@ public static class UISnapshots
                 await Task.Delay(900);
                 await Capture((FrameworkElement)scratchpad.Content, Path.Combine(directory, $"scratchpad-{language.RawValue()}.png"));
                 scratchpad.CloseForExit();
+                // WO-185: a dozen notes, searched, the one with the match on its third line selected.
+                if (language == AppLanguage.En)
+                {
+                    var searched = new ScratchpadWindow(ScratchpadStore.SampleToSearch());
+                    searched.Show(startNote: false);
+                    searched.ShowSearch(ScratchpadStore.SampleQuery, 2);
+                    await Task.Delay(900);
+                    await Capture((FrameworkElement)searched.Content, Path.Combine(directory, "scratchpad-search-en.png"));
+                    searched.CloseForExit();
+                }
             }
 
             var hud = controller.Hud;
@@ -348,6 +378,8 @@ public static class UISnapshots
             Console.WriteLine($"{Squeezed.Count} squeezed text(s) in squeezed.txt");
             await File.WriteAllLinesAsync(Path.Combine(directory, "clipped.txt"), Clipped);
             Console.WriteLine($"{Clipped.Count} clipped text(s) in clipped.txt");
+            await File.WriteAllLinesAsync(Path.Combine(directory, "textrects.txt"), TextRects);
+            await File.WriteAllLinesAsync(Path.Combine(directory, "rows.txt"), TallRows);
             foreach (var line in sizes) Console.WriteLine(line);
             Console.WriteLine($"✓ snapshots in {directory}");
         }
@@ -612,7 +644,7 @@ public static class UISnapshots
 
     /// <summary>
     /// <c>crowded-&lt;lang&gt;-&lt;page&gt;.png</c> (WO-51): the pages whose lists grow with the user's data, wide (two columns),
-    /// with 60 vocabulary terms, 14 learned ones, 14 snippets, 24 apps and eleven providers. Everything is put back after.
+    /// with 60 vocabulary terms, 15 learned ones (one not in the vocabulary), 14 snippets, 24 apps and eleven providers. Everything is put back after.
     /// Then <c>crowded-&lt;lang&gt;-style-undo.png</c> (WO-68): Vocabulary &amp; Style after "Neovim" was removed, with its
     /// Undo foot.
     /// </summary>
@@ -626,15 +658,18 @@ public static class UISnapshots
             "Xcode", "WinUI", "Rust", "Zig", "Elixir", "Phoenix", "Deno", "Bun", "pnpm", "Vite", "esbuild",
             "Playwright", "Cypress", "Storybook", "Jira", "Confluence", "Miro", "Loom", "Zoom", "Slack",
             "WeChat", "Feishu", "DingTalk", "Obsidian", "Raycast", "Alfred", "Homebrew", "Neovim", "JetBrains",
-            "Hong Tyler", "欧阳娜娜", "小红书", "TypeList → Typeless", "克劳德 → Claude",
+            "Mira Lindqvist", "欧阳小晴", "小红书", "TypeList → Typeless", "克劳德 → Claude",
         ];
         var now = DateTimeOffset.Now;
+        // Every third word was learned, the newest last as they're stored; one more isn't in the vocabulary, so its row has
+        // Add back (WO-179).
         var learned = Enumerable.Range(0, 14).Select(index => new LearnedTerm
         {
-            Term = terms[index * 3 % terms.Length],
-            HeardAs = [$"{terms[index * 3 % terms.Length].ToLowerInvariant()} one"],
-            Date = now.AddDays(-index),
+            Term = terms[16 + index * 3],
+            HeardAs = [$"{terms[16 + index * 3].ToLowerInvariant()} one"],
+            Date = now.AddDays(index - 13),
         }).ToList();
+        learned.Insert(13, new LearnedTerm { Term = "Excalidraw", HeardAs = ["excalibur draw"], Date = now.AddDays(-1) });
         var snippets = Enumerable.Range(1, 14).Select(index => new Snippet
         {
             Id = $"crowded-snippet-{index}",
@@ -725,7 +760,7 @@ public static class UISnapshots
                 + $"{focused?.GetType().Name ?? "nothing"} “{focusedName}”, {verdict} (“{expected}”)");
     }
 
-    /// <summary>The Ask shortcut the WO-84 pictures set: Right Ctrl, one of Ask's Common keys (WO-105), as a click on it sets it.</summary>
+    /// <summary>The Ask shortcut the WO-84 pictures set: Right Ctrl, one of Ask's ready-made keys (WO-105), as its key's menu sets it.</summary>
     private static readonly OpenTypeless.Input.Hotkey SampleAskShortcut = OpenTypeless.Input.Hotkey.RightControl;
 
     /// <summary>
@@ -773,11 +808,13 @@ public static class UISnapshots
     private static bool SeededRun => Environment.GetEnvironmentVariable("OPENROUTER_API_KEY") is { Length: > 0 };
 
     /// <summary>
-    /// WO-125: the speaker's own modes in Keys &amp; modes › Modes, landed on as a search lands, with the sample modes
-    /// where the scenario has none of its own. <c>keys-custom-modes-&lt;lang&gt;.png</c> at the size the window opens at
-    /// and <c>narrow-&lt;lang&gt;-keys-custom-modes.png</c> at the minimum: the modes' rows (each instruction's first line
-    /// cut to one line) and New mode, landed on. English: <c>keys-custom-mode-edit-en.png</c>, Email reply's fold open on
-    /// its long instruction, and <c>keys-custom-modes-full-en.png</c>, six modes and "6 of 6 modes". As macOS.
+    /// WO-125: the speaker's own modes in Keys &amp; modes › Modes, landed on as a search lands (the page scrolled to their
+    /// heading), with the sample modes where the scenario has none of its own. <c>keys-custom-modes-&lt;lang&gt;.png</c> at
+    /// the size the window opens at and <c>narrow-&lt;lang&gt;-keys-custom-modes.png</c> at the minimum: "Your modes · 3 of
+    /// 6", the modes' rows and New mode with its starters. <c>narrow-&lt;lang&gt;-keys-mode-editor.png</c> (WO-170): Email
+    /// reply's editor at the minimum, its sides stacked. English: <c>keys-custom-mode-edit-en.png</c>, the same editor at the
+    /// size the window opens at; <c>keys-mode-model-picker-en.png</c> (WO-171), its model's picker on a made-up list of 60;
+    /// and <c>keys-custom-modes-full-en.png</c>, six modes and "6 of 6 modes". As macOS.
     /// </summary>
     private static async Task CaptureCustomModes(SettingsWindow window, string directory, AppLanguage language, List<string> log)
     {
@@ -804,20 +841,32 @@ public static class UISnapshots
         {
             await Landed(yours, openWidth, openHeight, $"keys-custom-modes-{language.RawValue()}.png");
             await Landed(yours, narrowWidth, narrowHeight, $"narrow-{language.RawValue()}-keys-custom-modes.png");
-            if (language != AppLanguage.En) return;
             var email = SampleModes[0];
             var restoreEmail = settings.CustomModeById(email.Id) == null ? settings.ShowSnapshotModes(SampleModes, SampleModeKeys) : null;
-            ShortcutPage.OpenCustomInSnapshots = email.Name;
             try
             {
-                await Landed(new SettingsAnchor(SettingsPage.Keys, HomeModes.SectionTitle, email.Name), openWidth, openHeight,
-                             $"keys-custom-mode-edit-{language.RawValue()}.png");
+                await CaptureModeEditor(window, email, narrowWidth, narrowHeight, directory, $"narrow-{language.RawValue()}-keys-mode-editor.png", log);
+                if (language == AppLanguage.En)
+                {
+                    await CaptureModeEditor(window, email, openWidth, openHeight, directory, $"keys-custom-mode-edit-{language.RawValue()}.png", log);
+                    ModelLists.Sample = SampleModels;
+                    ModeEditor.ShowsPickerInSnapshots = true;
+                    try
+                    {
+                        await CaptureModeEditor(window, email, openWidth, openHeight, directory, $"keys-mode-model-picker-{language.RawValue()}.png", log);
+                    }
+                    finally
+                    {
+                        ModelLists.Sample = null;
+                        ModeEditor.ShowsPickerInSnapshots = false;
+                    }
+                }
             }
             finally
             {
-                ShortcutPage.OpenCustomInSnapshots = null;
                 restoreEmail?.Invoke();
             }
+            if (language != AppLanguage.En) return;
             var restoreFull = settings.ShowSnapshotModes(FullModes, SampleModeKeys);
             try
             {
@@ -833,6 +882,97 @@ public static class UISnapshots
             restore?.Invoke();
         }
     }
+
+    /// <summary>A mode's editor (WO-170), in Keys &amp; modes' place, as a click on its row opens it.</summary>
+    private static async Task CaptureModeEditor(SettingsWindow window, CustomMode mode, double width, double height, string directory,
+                                                string name, List<string> log)
+    {
+        var scale = WindowHelpers.Scale(window.Hwnd);
+        ShortcutPage.OpenCustomInSnapshots = mode.Name;
+        try
+        {
+            // Away and back, so the page is built again with the editor open, at this size.
+            window.Navigate(SettingsPage.Home);
+            window.AppWindow.Resize(new Windows.Graphics.SizeInt32((int)Math.Round(width * scale), (int)Math.Round(height * scale)));
+            await Task.Delay(300);
+            window.Navigate(SettingsPage.Keys);
+            await Task.Delay(1200);
+            var scroller = Descendant<PageBase>((FrameworkElement)window.Content)?.Content as ScrollViewer;
+            log.Add($"{name}: window {window.AppWindow.Size.Width} × {window.AppWindow.Size.Height} px, "
+                    + $"{scroller?.ScrollableHeight ?? 0:0} DIP to scroll");
+            await Capture((FrameworkElement)window.Content, Path.Combine(directory, name));
+        }
+        finally
+        {
+            ShortcutPage.OpenCustomInSnapshots = null;
+        }
+    }
+
+    /// <summary>
+    /// WO-178: "Try it" with a made-up result, once a custom mode's pictures are taken; nothing is sent. English:
+    /// <c>keys-mode-try-en.png</c>, Email reply's editor at the size the window opens at, its context on "Selected text",
+    /// scrolled to its end, where the trial is; and <c>style-try-en.png</c>, Style at that size. German:
+    /// <c>narrow-de-keys-mode-try.png</c>, the editor at the minimum, scrolled to the trial at the end of its first side. As
+    /// macOS.
+    /// </summary>
+    private static async Task CaptureTrials(SettingsWindow window, string directory, AppLanguage language, List<string> log)
+    {
+        if (language is not (AppLanguage.En or AppLanguage.De)) return;
+        var isEnglish = language == AppLanguage.En;
+        var scale = WindowHelpers.Scale(window.Hwnd);
+        var (_, width, height) = SettingsSizes.First(size => size.Prefix == (isEnglish ? "default" : "narrow"));
+        var email = SampleModes[0] with { Context = ModeContext.Selection };
+        TrialOutcome.Answered Answer(string text) => new(text, "google/gemini-3.1-flash-lite", ProviderId.OpenRouter, 1.2);
+        async Task Shown(SettingsPage page, double? down, string name)
+        {
+            // Away and back, so the page is built again with the result, at this size.
+            window.Navigate(SettingsPage.Home);
+            window.AppWindow.Resize(new Windows.Graphics.SizeInt32((int)Math.Round(width * scale), (int)Math.Round(height * scale)));
+            await Task.Delay(300);
+            window.Navigate(page);
+            await Task.Delay(1200);
+            var root = (FrameworkElement)window.Content;
+            if (down is { } distance && Descendant<PageBase>(root)?.Content is ScrollViewer scroller)
+            {
+                scroller.ChangeView(null, Math.Min(distance, scroller.ScrollableHeight), null, true);
+                scroller.UpdateLayout();
+                await Task.Delay(300);
+                log.Add($"{name}: scrolled to {scroller.VerticalOffset:0} of {scroller.ScrollableHeight:0} DIP");
+            }
+            await Capture(root, Path.Combine(directory, name));
+        }
+        var restore = AppSettings.Shared.ShowSnapshotModes([email, .. SampleModes.Skip(1)], SampleModeKeys);
+        try
+        {
+            TryIt.Sample = (TrialSampleText, Answer(TrialSampleReply), ModeContext.Selection);
+            ShortcutPage.OpenCustomInSnapshots = email.Name;
+            if (!isEnglish)
+            {
+                // One side under the other: the trial ends the first one, under the instruction's 12 lines.
+                await Shown(SettingsPage.Keys, 420, $"narrow-{language.RawValue()}-keys-mode-try.png");
+                return;
+            }
+            await Shown(SettingsPage.Keys, double.MaxValue, $"keys-mode-try-{language.RawValue()}.png");
+            ShortcutPage.OpenCustomInSnapshots = null;
+            TryIt.Sample = (UiLines.StrengthSampleRaw, Answer(UiLines.StrengthSampleStandard), ModeContext.None);
+            await Shown(SettingsPage.Style, null, $"style-try-{language.RawValue()}.png");
+        }
+        finally
+        {
+            TryIt.Sample = null;
+            ShortcutPage.OpenCustomInSnapshots = null;
+            restore();
+        }
+    }
+
+    /// <summary>What was said, and the reply the sample Email reply makes of it, in the trial's pictures. As macOS'.</summary>
+    private const string TrialSampleText = "um tell Dana thanks for the draft I'll send comments by Friday and uh can we move the call to Monday";
+    private const string TrialSampleReply = "Hi Dana,\n\nThanks for the draft. I'll send my comments by Friday.\n\nCould we move our call to Monday?\n\nBest,\nSam";
+
+    /// <summary>Sixty made-up models (WO-171), long names among them: what a provider with everybody's models lists. As macOS'.</summary>
+    private static List<ModelInfo> SampleModels => Enumerable.Range(1, 20)
+        .SelectMany(number => new[] { $"anthropic/claude-sample-{number}", $"google/gemini-sample-{number}-flash-lite", $"openai/gpt-sample-{number}-mini" })
+        .Select(id => new ModelInfo(id, id)).ToList();
 
     /// <summary>Set for <c>narrow-en-history-list.png</c> (WO-125): History at its minimum opens on its list, not on the detail.</summary>
     public static bool HistoryListAlone { get; private set; }
@@ -892,8 +1032,8 @@ public static class UISnapshots
 
     /// <summary>
     /// WO-146 (with <c>--history-long</c>, en-light-used): <c>history-redone-&lt;lang&gt;.png</c>, History wide on a made-up
-    /// dictation redone twice, a clean-up again and then Email reply over it, with "Earlier versions · 2" open (WO-142):
-    /// each with its label, its time, Copy and Use this version. Nothing is run or saved. As macOS.
+    /// dictation redone twice, a clean-up again and then Email reply over it, with "Earlier versions · 2" open (WO-142)
+    /// under what the mode changed (WO-174): each with its label, its time, Copy and Use this version. Nothing is run or saved. As macOS.
     /// </summary>
     private static async Task CaptureHistoryRedone(SettingsWindow window, string directory, AppLanguage language, List<string> log)
     {
@@ -920,6 +1060,7 @@ public static class UISnapshots
         };
         var removeRecord = HistoryStore.Shared.ShowSnapshotSample(record);
         HistorySelection = record.Id;
+        HistoryVersionsOpen = true;
         try
         {
             window.Navigate(SettingsPage.Home);
@@ -932,6 +1073,7 @@ public static class UISnapshots
         }
         finally
         {
+            HistoryVersionsOpen = false;
             HistorySelection = null;
             removeRecord();
         }
@@ -939,8 +1081,8 @@ public static class UISnapshots
 
     /// <summary>
     /// WO-146 (with <c>--history-long</c>, en-light-used): <c>apps-mode-&lt;lang&gt;.png</c>, the Apps page at the size the
-    /// window opens at with Outlook first and open, its Mode on Email reply (WO-135), so the fold under a mode shows. The
-    /// sample profiles in another order for this picture alone.
+    /// window opens at with Outlook first and open, its Mode on Email reply (WO-135), so the fold under a mode shows, then
+    /// <c>apps-closed-&lt;lang&gt;.png</c>, every app closed (WO-173). The sample profiles in another order for these alone.
     /// </summary>
     private static async Task CaptureAppsMode(SettingsWindow window, string directory, AppLanguage language, List<string> log)
     {
@@ -956,50 +1098,44 @@ public static class UISnapshots
             log.Add($"{name}: window {window.AppWindow.Size.Width} × {window.AppWindow.Size.Height} px, "
                     + $"client {window.AppWindow.ClientSize.Width} × {window.AppWindow.ClientSize.Height} px");
             await Capture((FrameworkElement)window.Content, Path.Combine(directory, name));
+            // WO-173: and the page as it opens, no app open.
+            AppsClosed = true;
+            window.Navigate(SettingsPage.Home);
+            await Task.Delay(300);
+            window.Navigate(SettingsPage.Apps);
+            await Task.Delay(1200);
+            await Capture((FrameworkElement)window.Content, Path.Combine(directory, $"apps-closed-{language.RawValue()}.png"));
         }
         finally
         {
+            AppsClosed = false;
             AppSettings.Shared.ShowSampleAppProfiles(SampleAppProfiles);
         }
     }
 
     /// <summary>
     /// The first line of the sample Email reply's instruction, its whole instruction in
-    /// <c>keys-custom-mode-context-&lt;lang&gt;.png</c> (WO-156), so the fold's rows under the box are in view.
+    /// <c>keys-custom-mode-context-&lt;lang&gt;.png</c> (WO-156).
     /// </summary>
     private const string ContextSampleInstruction = "Turn what I said into a reply email: a greeting, short paragraphs and a sign-off.";
 
     /// <summary>
-    /// WO-156 (with <c>--history-long</c>, en-light-used): <c>keys-custom-mode-context-&lt;lang&gt;.png</c>, Keys &amp;
-    /// modes at the size the window opens at with the sample Email reply's fold open and its Context on "Selected text"
-    /// (WO-152), landed on its row as <c>keys-custom-mode-edit-&lt;lang&gt;.png</c> is. Its instruction is its first line
-    /// here, so the Context row under the box is in view. Nothing is saved. As macOS.
+    /// WO-156 (with <c>--history-long</c>, en-light-used): <c>keys-custom-mode-context-&lt;lang&gt;.png</c>, the sample
+    /// Email reply's editor at the size the window opens at, on a short instruction, with its Context on "Selected text"
+    /// (WO-152) and the app it runs in as a chip. Nothing is saved. As macOS.
     /// </summary>
     private static async Task CaptureCustomModeContext(SettingsWindow window, string directory, AppLanguage language, List<string> log)
     {
         var settings = AppSettings.Shared;
         var email = SampleModes[0] with { Instruction = ContextSampleInstruction, Context = ModeContext.Selection };
         var restore = settings.ShowSnapshotModes([email, .. SampleModes.Skip(1)], SampleModeKeys);
-        ShortcutPage.OpenCustomInSnapshots = email.Name;
         try
         {
-            var scale = WindowHelpers.Scale(window.Hwnd);
             var (_, openWidth, openHeight) = SettingsSizes.First(size => size.Prefix == "default");
-            // Away and back, so the page is built again with the modes shown, at this size.
-            window.Navigate(SettingsPage.Home);
-            window.AppWindow.Resize(new Windows.Graphics.SizeInt32((int)Math.Round(openWidth * scale), (int)Math.Round(openHeight * scale)));
-            await Task.Delay(300);
-            window.Land(new SettingsAnchor(SettingsPage.Keys, HomeModes.SectionTitle, email.Name));
-            await Task.Delay(1200);
-            var name = $"keys-custom-mode-context-{language.RawValue()}.png";
-            var scroller = Descendant<PageBase>((FrameworkElement)window.Content)?.Content as ScrollViewer;
-            log.Add($"{name}: window {window.AppWindow.Size.Width} × {window.AppWindow.Size.Height} px, "
-                    + $"scrolled to {scroller?.VerticalOffset ?? 0:0} of {scroller?.ScrollableHeight ?? 0:0} DIP");
-            await Capture((FrameworkElement)window.Content, Path.Combine(directory, name));
+            await CaptureModeEditor(window, email, openWidth, openHeight, directory, $"keys-custom-mode-context-{language.RawValue()}.png", log);
         }
         finally
         {
-            ShortcutPage.OpenCustomInSnapshots = null;
             restore();
         }
     }
@@ -1007,7 +1143,7 @@ public static class UISnapshots
     /// <summary>
     /// WO-84: what the Ask and sync features look like once switched on, which no other picture shows. Each is set
     /// through the app's own settings (and put back) or a snapshot flag; nothing is asked, recorded or synced.
-    /// <c>shortcut-ask-set-&lt;lang&gt;.png</c>: Keys &amp; modes with Ask on Right Ctrl, set as Common keys sets it (WO-105).
+    /// <c>shortcut-ask-set-&lt;lang&gt;.png</c>: Keys &amp; modes with Ask on Right Ctrl, one of its ready-made keys (WO-105).
     /// <c>keys-modes-open-&lt;lang&gt;.png</c> (English): Keys &amp; modes with Translate's fold open (WO-105).
     /// <c>history-question-&lt;lang&gt;.png</c>: History on a sample question (never saved), its badge and Answer section.
     /// <c>general-sync-on-&lt;lang&gt;.png</c>: General with the sync row on a sample OneDrive folder, synced 2 min ago.
@@ -1532,6 +1668,77 @@ public static class UISnapshots
         }
     }
 
+    /// <summary>
+    /// textrects.txt's lines (WO-176): where each text of the pictures the ink check reads by name is drawn
+    /// (<see cref="TrimAudit.RectPictures"/>), as "<c>&lt;picture&gt;\t&lt;text&gt;\t&lt;left&gt;\t&lt;top&gt;\t&lt;right&gt;\t&lt;bottom&gt;\t&lt;width&gt;\t&lt;height&gt;</c>"
+    /// in DIPs, the last two the picture's size.
+    /// </summary>
+    private static readonly List<string> TextRects = [];
+
+    /// <summary>One line of a text field, from its top: what of it is looked at (WO-176).</summary>
+    private const double FieldLine = 24;
+
+    /// <summary>
+    /// Adds the rectangle of each visible text under <paramref name="root"/>, a pop-up's value and a text field's first line
+    /// among them, for a picture whose texts the ink check looks for.
+    /// </summary>
+    private static void RecordTextRects(FrameworkElement root, string picture)
+    {
+        if (!TrimAudit.RectPictures.Any(start => picture.StartsWith(start, StringComparison.Ordinal))) return;
+        Visit(root);
+
+        void Visit(DependencyObject node)
+        {
+            if (node is UIElement { Visibility: Visibility.Collapsed } or UIElement { Opacity: <= 0.0 }) return;
+            if (node is TextBox box)
+            {
+                var height = Math.Min(FieldLine, box.ActualHeight - box.Padding.Top);
+                Add(box, box.Text, new Windows.Foundation.Point(box.Padding.Left, box.Padding.Top),
+                    box.ActualWidth - box.Padding.Left - box.Padding.Right, height);
+                return;
+            }
+            if (node is TextBlock block) Add(block, TextOf(block), new Windows.Foundation.Point(0, 0), block.ActualWidth, block.ActualHeight);
+            for (var i = 0; i < VisualTreeHelper.GetChildrenCount(node); i++) Visit(VisualTreeHelper.GetChild(node, i));
+        }
+
+        void Add(FrameworkElement element, string text, Windows.Foundation.Point origin, double width, double height)
+        {
+            var line = text.ReplaceLineEndings(" ").Replace('\t', ' ').Trim();
+            if (line.Length == 0 || width <= 0 || height <= 0 || element.XamlRoot == null) return;
+            Windows.Foundation.Point at;
+            try
+            {
+                at = element.TransformToVisual(root).TransformPoint(origin);
+            }
+            catch (ArgumentException)
+            {
+                return; // not under the root (a popup's)
+            }
+            TextRects.Add(string.Create(System.Globalization.CultureInfo.InvariantCulture,
+                $"{picture}\t{line}\t{at.X:0.0}\t{at.Y:0.0}\t{at.X + width:0.0}\t{at.Y + height:0.0}\t{root.ActualWidth:0.0}\t{root.ActualHeight:0.0}"));
+        }
+    }
+
+    /// <summary>
+    /// rows.txt's lines (WO-184), empty when all is well: each settings row laid out taller than its text needs by
+    /// <see cref="TallRowSlack"/> or more, as "<c>&lt;picture&gt;\t&lt;the row's title&gt;\t&lt;how much, in DIPs&gt;</c>". A
+    /// line under a title measured at another width than it's drawn at leaves an empty line under it.
+    /// </summary>
+    private static readonly List<string> TallRows = [];
+
+    /// <summary>Under half a line of the smallest text.</summary>
+    private const double TallRowSlack = 6;
+
+    private static void RecordTallRows(FrameworkElement root, string picture)
+    {
+        foreach (var row in PageBase.Descendants<CardRow>(root))
+        {
+            var slack = row.TextSlack();
+            if (slack >= TallRowSlack)
+                TallRows.Add(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{picture}\t{row.Title}\t{slack:0.0}"));
+        }
+    }
+
     /// <summary>How many lines <paramref name="block"/> shows: its height over one line's, in its font.</summary>
     private static int LinesOf(TextBlock block)
     {
@@ -1706,6 +1913,21 @@ public static class UISnapshots
     }
 
     /// <summary>
+    /// Waits for <paramref name="panel"/> to stand still: its window as tall as its content, three looks in a row. It opens
+    /// at a first measure and grows once its rows are laid out (WO-175), which took a busy arm64 runner longer than the
+    /// 0.9 s it always waits: the picture had the short window with a scroll bar. After 5 s it's taken as it is.
+    /// </summary>
+    private static async Task Settled(PopoverWindow panel)
+    {
+        await Task.Delay(900);
+        for (int look = 0, still = 0; look < 50 && still < 3; look++)
+        {
+            await Task.Delay(100);
+            still = Math.Abs(panel.ContentHeight() - panel.PlacedHeight) < 1.5 ? still + 1 : 0;
+        }
+    }
+
+    /// <summary>
     /// Renders <paramref name="element"/> to a PNG at <paramref name="path"/>, over the theme's window colour.
     /// <paramref name="fill"/>: a root with no background is given that colour while it's drawn, since
     /// RenderTargetBitmap stops at the last thing with pixels (as <see cref="CaptureHud"/> does for the capsule).
@@ -1729,6 +1951,8 @@ public static class UISnapshots
         if (bitmap.PixelWidth == 0 || bitmap.PixelHeight == 0)
             throw new InvalidOperationException($"The UI rendered no pixels: {path}");
         AuditTrimmed(element, Path.GetFileName(path));
+        RecordTextRects(element, Path.GetFileName(path));
+        RecordTallRows(element, Path.GetFileName(path));
         RecordSidebar(element, Path.GetFileName(path));
         var pixels = (await bitmap.GetPixelsAsync()).ToArray();
         if (popups && element.XamlRoot is { } xamlRoot)

@@ -899,7 +899,8 @@ struct CardRow<Trailing: View>: View {
     /// The line under the title wraps to as many lines as it takes, never cut (a mode's line on Keys & modes, 3.16.0),
     /// rather than two with the rest in its tooltip.
     var wrapsDetail = false
-    /// The line under the title is one line, cut with "…" (a custom mode's instruction, WO-125): a cut the probes expect.
+    /// The line under the title is one line, cut with "…" (the apps a custom mode runs in, WO-169): a cut the probes
+    /// expect. It never asks for more room than the control leaves.
     var cutsDetail = false
     @ViewBuilder var trailing: Trailing
     @Environment(\.settingsCards) private var onSheet
@@ -952,7 +953,7 @@ struct CardRow<Trailing: View>: View {
     /// The title (with its line, unless it goes below) and the control.
     private var sheetLine: some View {
         RowLayout(gap: Space.l, helpRoom: help == nil ? 0 : RowLayout.helpTipRoom, growsTrailing: growsTrailing,
-                  hasLine: lineBeside != nil, family: family) {
+                  hasLine: lineBeside != nil && !cutsDetail, family: family) {
             RowLayout.titleProbe(title, style: .rowTitle)
             RowLayout.wordProbe(title, style: .rowTitle)
             RowLayout.lineProbe(lineBeside, style: .detail)
@@ -1891,6 +1892,8 @@ struct SheetPopUp<Value: Hashable, Options: View>: View {
         .buttonStyle(SheetButtonStyle(popUp: true))
         .menuIndicator(.hidden)
         .fixedSize()
+        // The value alone, without the chevron after it (`SheetButtonStyle`'s padding and gap), for the ink check (WO-176).
+        .textRect(shown, insets: EdgeInsets(top: 0, leading: 10, bottom: 0, trailing: 2 * Space.s + IconSize.small))
         .help(value)
         .accessibilityLabel(title)
         .accessibilityValue(value)
@@ -1965,8 +1968,8 @@ struct SheetStatus: View {
 /// `last` (optional) holds sections that close the page: when two columns stand, each goes under whichever column ends
 /// higher, measured (the left on a tie; `ColumnBalance`, WO-54), so the columns end together rather than one leaving a
 /// hole; in one column they come after the right column's sections, so they end the page rather than its middle (round
-/// 11a). Each section of `last` is placed on its own. One marked `.followsLeftInOneColumn()` (WO-133: Keys & modes'
-/// Your modes, which belongs with Modes) comes right after the left column's sections in one column instead.
+/// 11a). Each section of `last` is placed on its own. One marked `.staysInLeftColumn()` (WO-169: Keys & modes' Finish and
+/// send and More shortcuts, which are keys) stands in the left column whichever ends higher.
 ///
 ///     SheetColumns {
 ///         CardSection(title: …) { … }      // left
@@ -2005,23 +2008,24 @@ extension SheetColumns where Last == EmptyView {
     }
 }
 
-/// Marks a section of `SheetColumns`' `last` that, in one column, comes right after the left column's sections rather
-/// than after the right column's (WO-133).
-private struct FollowsLeftInOneColumn: LayoutValueKey {
+/// Marks a section of `SheetColumns`' `last` that always stands in the left column when two stand (WO-169), whichever
+/// column ends higher.
+private struct StaysInLeftColumn: LayoutValueKey {
     static let defaultValue = false
 }
 
 extension View {
-    /// In `SheetColumns`' `last`: in one column, right after the left column's sections (WO-133). Two columns place it
-    /// as any closing section.
-    func followsLeftInOneColumn() -> some View {
-        layoutValue(key: FollowsLeftInOneColumn.self, value: true)
+    /// In `SheetColumns`' `last`: always under the left column's sections when two columns stand (WO-169: Keys & modes'
+    /// Finish and send and More shortcuts, which belong with the keys). In one column it closes the page, after the right
+    /// column's sections, as any closing section.
+    func staysInLeftColumn() -> some View {
+        layoutValue(key: StaysInLeftColumn.self, value: true)
     }
 }
 
 /// `SheetColumns`' layout: the left column, the right one, then each section that closes the page (`last`): under the
-/// column that ends higher when two stand (`ColumnBalance`), after the right one in one column (or after the left one,
-/// marked `followsLeftInOneColumn`). An empty one takes no room and no gap.
+/// column that ends higher when two stand (`ColumnBalance`), or always the left one (marked `staysInLeftColumn`), and
+/// after the right one in one column. An empty one takes no room and no gap.
 struct SheetColumnsLayout: Layout {
     /// A page of one column's (WO-101): one column at the full width offered.
     var single = false
@@ -2038,13 +2042,20 @@ struct SheetColumnsLayout: Layout {
         return (min(width, Sheet.singleColumnMax), false)
     }
 
-    /// The column each subview stands in (0 left, 1 right) when two stand: the left column's, the right's, then the
-    /// closing sections' as `ColumnBalance` places them.
-    private static func lanes(_ heights: [CGFloat]) -> [Int] {
+    /// The column each subview stands in (0 left, 1 right) when two stand: the left column's, the right's, the closing
+    /// sections that stay in the left one, then the others as `ColumnBalance` places them.
+    private func lanes(_ heights: [CGFloat], _ subviews: Subviews) -> [Int] {
         guard heights.count > 2 else { return Array([0, 1].prefix(heights.count)) }
-        let closing = heights.dropFirst(2).map { Double($0) }
-        return [0, 1] + ColumnBalance.lanes(left: Double(heights[0]), right: Double(heights[1]), closing: closing,
-                                            gap: Double(Space.xl))
+        let closing = Array(heights.indices.dropFirst(2))
+        let stays = closing.filter { subviews[$0][StaysInLeftColumn.self] }
+        let free = closing.filter { !subviews[$0][StaysInLeftColumn.self] }
+        let left = stacked([heights[0]] + stays.map { heights[$0] })
+        let placed = ColumnBalance.lanes(left: Double(left), right: Double(heights[1]), closing: free.map { Double(heights[$0]) },
+                                         gap: Double(Space.xl))
+        var lanes = [Int](repeating: 0, count: heights.count)
+        lanes[1] = 1
+        for (index, lane) in zip(free, placed) { lanes[index] = lane }
+        return lanes
     }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
@@ -2053,7 +2064,7 @@ struct SheetColumnsLayout: Layout {
         let heights = subviews.map { $0.sizeThatFits(ProposedViewSize(width: column, height: nil)).height }
         let height: CGFloat
         if sideBySide {
-            let lanes = Self.lanes(heights)
+            let lanes = self.lanes(heights, subviews)
             let left = stacked(zip(heights, lanes).filter { $0.1 == 0 }.map(\.0))
             let right = stacked(zip(heights, lanes).filter { $0.1 == 1 }.map(\.0))
             height = max(left, right)
@@ -2067,17 +2078,7 @@ struct SheetColumnsLayout: Layout {
         let (column, sideBySide) = columns(for: bounds.width)
         let size = ProposedViewSize(width: column, height: nil)
         let heights = subviews.map { $0.sizeThatFits(size).height }
-        let lanes = sideBySide ? Self.lanes(heights) : Array(repeating: 0, count: subviews.count)
-        // In one column, the order they stand in: the left column, the closing sections that follow it, the right
-        // column, then the other closing sections (WO-133). Two columns place each in its lane in order.
-        let order: [Int]
-        if sideBySide || subviews.count <= 2 {
-            order = Array(subviews.indices)
-        } else {
-            let closing = Array(subviews.indices.dropFirst(2))
-            let follows = closing.filter { subviews[$0][FollowsLeftInOneColumn.self] }
-            order = [0] + follows + [1] + closing.filter { !subviews[$0][FollowsLeftInOneColumn.self] }
-        }
+        let lanes = sideBySide ? self.lanes(heights, subviews) : [Int](repeating: 0, count: subviews.count)
         // Kept only from a side-by-side placing: another sheet in one column (a narrower pass, a sheet elsewhere in the
         // window) placed after the page's two columns must not wipe them (the snapshots reset this before each picture).
         if UISnapshots.active, sideBySide {
@@ -2086,7 +2087,7 @@ struct SheetColumnsLayout: Layout {
         }
         // Where the next subview goes in each column: one column uses the first.
         var y: [CGFloat] = [bounds.minY, bounds.minY]
-        for index in order {
+        for index in subviews.indices {
             let subview = subviews[index]
             let lane = lanes[index]
             let x = bounds.minX + CGFloat(lane) * (column + Sheet.gutter)

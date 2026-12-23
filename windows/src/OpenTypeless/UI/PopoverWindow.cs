@@ -42,6 +42,12 @@ public sealed class PopoverWindow : Window
     private readonly AppSettings _settings = AppSettings.Shared;
     private readonly HistoryStore _history = HistoryStore.Shared;
     private readonly Grid _root = new();
+    /// <summary>When the window is placed again: until its content's height is steady (WO-175).</summary>
+    private readonly PanelFit _fit = new();
+    /// <summary>The content above the band, and the band: their laid-out heights together are the panel's (WO-175).</summary>
+    private FrameworkElement? _body, _footer;
+    /// <summary>A placing is waiting its turn (<see cref="PlaceAgain"/>).</summary>
+    private bool _placing;
     private Win32.RECT _anchor;
     private DateTimeOffset _hiddenAt = DateTimeOffset.MinValue;
     private string? _copiedId;
@@ -68,6 +74,8 @@ public sealed class PopoverWindow : Window
     private int _renders;
     /// <summary>The hold card's live line while recording or processing, which <see cref="_tick"/> keeps current (round 9).</summary>
     private TextBlock? _liveLine;
+    /// <summary>The recording's time beside the hold card's title, which <see cref="_tick"/> keeps current (WO-182).</summary>
+    private TextBlock? _clock;
     /// <summary>Four times a second while the panel is open and a dictation under way: the live line's clock and stage.</summary>
     private readonly DispatcherQueueTimer _tick;
     /// <summary>When the recording under way started, set as the session starts recording, open or not.</summary>
@@ -178,9 +186,39 @@ public sealed class PopoverWindow : Window
         Activate();
         ForegroundHelper.Bring(Hwnd);
         Enter();
-        // Measure again once the content is live in the window (fonts are only final then).
-        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, Place);
+        // Again once the content is live in the window: fonts are only final then, and a row's template may be applied only
+        // then. Whatever comes later still is caught by the content's own SizeChanged (WO-175).
+        PlaceAgain();
     }
+
+    /// <summary>
+    /// Places the window again shortly, once for any number of calls, if the content's height isn't the one it was placed
+    /// for (<see cref="PanelFit"/>, WO-175). Not in the middle of a layout, which called it. The taskbar's edge stays where
+    /// it is: the panel only grows or shrinks away from it.
+    /// </summary>
+    private void PlaceAgain()
+    {
+        if (_placing) return;
+        _placing = DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+        {
+            _placing = false;
+            if (IsOpen) Place();
+        });
+    }
+
+    /// <summary>
+    /// The content's height in DIPs: as it's laid out, or measured while it isn't yet. The measure can be short: a row
+    /// whose template isn't applied measures nothing.
+    /// </summary>
+    internal double ContentHeight()
+    {
+        if (_body is { ActualHeight: > 0 } body && _footer is { ActualHeight: > 0 } footer) return body.ActualHeight + footer.ActualHeight;
+        _root.Measure(new Windows.Foundation.Size(WidthDips, double.PositiveInfinity));
+        return _root.DesiredSize.Height > 1 ? _root.DesiredSize.Height : 460;
+    }
+
+    /// <summary>The height of the window's client area in DIPs, as it's placed (the snapshots' log, WO-175).</summary>
+    internal double PlacedHeight => AppWindow.ClientSize.Height / (_root.XamlRoot?.RasterizationScale is { } scale and > 0 ? scale : 1);
 
     /// <summary>
     /// The window in front before the tray icon was clicked, where "Paste last dictation" goes, from the panel and from
@@ -233,6 +271,8 @@ public sealed class PopoverWindow : Window
         Services.AppLog.Debug("popover", $"render {_renders}" + (force ? " (open)" : ""));
         _root.Children.Clear();
         _liveLine = null;
+        _clock = null;
+        _fit.Restart();
         _root.Children.Add(BuildContent());
         // The live line ticks while a dictation is under way (never in the snapshots, which hold their frame still).
         if (IsOpen && _liveLine != null && SnapshotState == null) _tick.Start();
@@ -350,16 +390,20 @@ public sealed class PopoverWindow : Window
         visual.StartAnimation("Opacity", fade);
     }
 
-    /// <summary>Pins the window to the content's height and anchors it to the tray icon.</summary>
+    /// <summary>
+    /// Pins the window to the content's height and anchors it to the tray icon, unless it's placed for that height already
+    /// (WO-175).
+    /// </summary>
     private void Place()
     {
+        var heightDips = ContentHeight();
+        if (!_fit.Places(heightDips)) return;
+        Services.AppLog.Debug("popover", $"placed for {heightDips:0.#} DIP");
         var center = new Win32.POINT { X = (_anchor.Left + _anchor.Right) / 2, Y = (_anchor.Top + _anchor.Bottom) / 2 };
         var (work, monitor, scale) = WindowHelpers.MonitorAt(center);
-        _root.Measure(new Windows.Foundation.Size(WidthDips, double.PositiveInfinity));
-        var heightDips = _root.DesiredSize.Height > 1 ? _root.DesiredSize.Height : 460;
         var width = (int)Math.Round(WidthDips * scale);
         // Never taller than the space above the taskbar.
-        var height = Math.Min((int)Math.Round(heightDips * scale), work.Bottom - work.Top - (int)(40 * scale));
+        var height = PanelFit.Pixels(heightDips, scale, most: work.Bottom - work.Top - (int)(40 * scale));
         var margin = (int)Math.Round(MarginDips * scale);
 
         int x, y;
@@ -404,7 +448,12 @@ public sealed class PopoverWindow : Window
     {
         // Round 9 (§4.10), as on macOS: the header, the hold card, what needs fixing, the modes, the last three dictations,
         // this month's spend, and the band of commands along the bottom.
-        var stack = new StackPanel { Spacing = Space.M, Padding = new Thickness(Space.L, Space.L, Space.L, Space.M), Width = WidthDips };
+        // At the top, not stretched: its height is then the content's own, whatever the window's is (WO-175).
+        var stack = new StackPanel
+        {
+            Spacing = Space.M, Padding = new Thickness(Space.L, Space.L, Space.L, Space.M), Width = WidthDips,
+            VerticalAlignment = VerticalAlignment.Top,
+        };
         stack.Children.Add(Header());
         stack.Children.Add(StatusModule());
         if (Warnings() is { } warnings) stack.Children.Add(warnings);
@@ -429,6 +478,11 @@ public sealed class PopoverWindow : Window
         grid.Children.Add(scroll);
         Grid.SetRow(footer, 1);
         grid.Children.Add(footer);
+        // Rows that get their templates late, a line that wraps: the window follows its content's height (WO-175).
+        _body = stack;
+        _footer = footer;
+        stack.SizeChanged += (_, _) => PlaceAgain();
+        footer.SizeChanged += (_, _) => PlaceAgain();
         return grid;
     }
 
@@ -471,42 +525,33 @@ public sealed class PopoverWindow : Window
     /// <summary>
     /// What the app is doing, on a tile like Quick Settings': the app's mark in a neutral circle, coloured by the state
     /// (ink at rest, amber bars while recording, a crimson caret and ring while processing), how to dictate, the live line
-    /// (<see cref="LiveLine"/>) and, at rest, today's figures (round 9: here, in place of a row of their own).
+    /// (<see cref="LiveLine"/>) and today's figures, dimmed while a dictation is under way.
+    ///
+    /// WO-182: it's as tall in every state, so nothing under it moves under the pointer when a recording starts: every line
+    /// it can show is laid out in it, unseen, and what's true now stands in the middle of that. As macOS' holdCard.
     /// </summary>
     private FrameworkElement StatusModule()
     {
-        var title = State switch
+        var text = new Grid { VerticalAlignment = VerticalAlignment.Center };
+        var key = _settings.Hotkey.DisplayName;
+        string[] every = [RestLine, RecordingLine(false, key), RecordingLine(true, key), ProcessingLine(false), ProcessingLine(true)];
+        foreach (var line in every) text.Children.Add(Unseen(HoldColumn(HoldTitle(), LiveText(line), TodayLine())));
+
+        FrameworkElement title = HoldTitle();
+        if (State != SessionPhase.Idle)
         {
-            // Recording in the voice's amber, as the bars beside it (the header's pill said it before, round 9b judge).
-            SessionPhase.Recording => Ui.Text(L("录音中", "Recording"), TextRole.Headline, Brand.VoiceBrush),
-            SessionPhase.Processing => Ui.Text(L("处理中", "Processing"), TextRole.Headline),
-            _ => (FrameworkElement)new StackPanel
-            {
-                Orientation = Orientation.Horizontal,
-                // Space.S each side of the keycap, so it reads as a key in the sentence rather than crowding it.
-                Spacing = Space.S,
-                Children =
-                {
-                    Centered(Ui.Text(L("按住", "Hold"), TextRole.Headline)),
-                    new KeyCaps { Caps = _settings.Hotkey.KeyCaps, VerticalAlignment = VerticalAlignment.Center },
-                    Centered(Ui.Text(L("说话", "and speak"), TextRole.Headline)),
-                },
-            },
-        };
-        // Up to two lines, then trimmed (round 13c SF-10: German and French "0:07 · Relâchez pour terminer · Échap pou…"
-        // were cut at the panel's width; macOS shrinks its line to 80 % instead, which WinUI can't).
-        var tip = Ui.Text(LiveLine(), TextRole.Caption, Ui.Secondary, wrap: true);
-        tip.TextTrimming = TextTrimming.CharacterEllipsis;
-        tip.MaxLines = 2;
-        if (State != SessionPhase.Idle) _liveLine = tip;
-        var text = new StackPanel { Spacing = Space.XS, VerticalAlignment = VerticalAlignment.Center, Children = { title, tip } };
-        if (State == SessionPhase.Idle && TodaySummary() is { } today)
-        {
-            var figures = Ui.Text(today, TextRole.Caption, Ui.Secondary);
-            figures.TextTrimming = TextTrimming.CharacterEllipsis;
-            figures.MaxLines = 1;
-            text.Children.Add(figures);
+            // As tall as the row with the keycap.
+            FrameworkElement now = State == SessionPhase.Recording
+                ? RecordingTitle() : Ui.Text(L("处理中", "Processing"), TextRole.Headline);
+            now.VerticalAlignment = VerticalAlignment.Center;
+            title = new Grid { Children = { Unseen(title), now } };
         }
+        var tip = LiveText(LiveLine());
+        if (State != SessionPhase.Idle) _liveLine = tip;
+        var column = HoldColumn(title, tip, TodayLine());
+        column.VerticalAlignment = VerticalAlignment.Center;
+        text.Children.Add(column);
+
         var grid = new Grid { ColumnSpacing = Space.M, Padding = new Thickness(Space.M) };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -516,24 +561,116 @@ public sealed class PopoverWindow : Window
         return Module(grid);
     }
 
+    /// <summary>The hold card's three lines, one under the other.</summary>
+    private static StackPanel HoldColumn(FrameworkElement title, TextBlock line, TextBlock today) =>
+        new() { Spacing = Space.XS, Children = { title, line, today } };
+
+    /// <summary>Takes its room and nothing else: not seen, not heard, not under the pointer (the snapshots' audit skips it).</summary>
+    private static FrameworkElement Unseen(FrameworkElement element)
+    {
+        element.Opacity = 0;
+        element.IsHitTestVisible = false;
+        foreach (var part in Parts(element))
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(part, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+        return element;
+    }
+
+    /// <summary><paramref name="element"/> and what's in it.</summary>
+    private static IEnumerable<FrameworkElement> Parts(FrameworkElement element)
+    {
+        yield return element;
+        IEnumerable<UIElement?> inside = element switch
+        {
+            Panel panel => panel.Children,
+            UserControl control => [control.Content],
+            Border border => [border.Child],
+            _ => [],
+        };
+        foreach (var child in inside.OfType<FrameworkElement>())
+        {
+            foreach (var part in Parts(child)) yield return part;
+        }
+    }
+
+    /// <summary>"Hold Right Alt and speak". Space.S each side of the keycap, so it reads as a key in the sentence.</summary>
+    private StackPanel HoldTitle() => new()
+    {
+        Orientation = Orientation.Horizontal,
+        Spacing = Space.S,
+        Children =
+        {
+            Centered(Ui.Text(L("按住", "Hold"), TextRole.Headline)),
+            new KeyCaps { Caps = _settings.Hotkey.KeyCaps, VerticalAlignment = VerticalAlignment.Center },
+            Centered(Ui.Text(L("说话", "and speak"), TextRole.Headline)),
+        },
+    };
+
+    /// <summary>
+    /// "Recording 0:07" in the voice's amber, as the bars beside it, and the time so far (WO-182: beside the title, so the
+    /// live line under it is as short as at rest).
+    /// </summary>
+    private StackPanel RecordingTitle()
+    {
+        // Segoe UI's figures are tabular already.
+        _clock = Ui.Text(Clock(), TextRole.Headline, Ui.Secondary);
+        return new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = Space.S,
+            Children = { Ui.Text(L("录音中", "Recording"), TextRole.Headline, Brand.VoiceBrush), _clock },
+        };
+    }
+
+    /// <summary>The live line's text: never scaled, on two lines when it needs them, broken after its "·" (WO-182).</summary>
+    private static TextBlock LiveText(string line)
+    {
+        var text = Ui.Text(ListLine.OnTwoLines(line), TextRole.Caption, Ui.Secondary, wrap: true);
+        text.TextTrimming = TextTrimming.CharacterEllipsis;
+        text.MaxLines = 2;
+        return text;
+    }
+
+    /// <summary>
+    /// Today's figures: "Today · 433 words · 1 min saved", or that there are none yet, so the card is as tall before the
+    /// day's first dictation as after it (WO-182). Dimmed while one is under way.
+    /// </summary>
+    private TextBlock TodayLine()
+    {
+        var totals = UsageStore.Shared.Ledger.Today(UsageStore.Today);
+        var line = UsageFormat.Today(totals, _settings.TypingWordsPerMinute) is { } summary
+            ? L("今天", "Today") + " · " + summary : L("今天还没有听写", "No dictations yet today");
+        var text = Ui.Text(line, TextRole.Caption, State == SessionPhase.Idle ? Ui.Secondary : Ui.Tertiary);
+        text.TextTrimming = TextTrimming.CharacterEllipsis;
+        text.MaxLines = 1;
+        return text;
+    }
+
     /// <summary>
     /// The hold card's live line (round 9 judge, must-fix): it says what's true now. At rest how a tap starts hands-free;
-    /// while recording the time so far and how to finish ("Release to finish", or "Tap Right Alt to finish" hands-free);
-    /// while processing the real stage ("Transcribing…", then "Cleaning up…"). Esc cancels in each.
+    /// while recording how to finish ("Release to finish", or "Tap Right Alt to finish" hands-free); while processing the
+    /// real stage ("Transcribing…", then "Cleaning up…"). Esc cancels in each.
     /// </summary>
     private string LiveLine()
     {
         var still = SnapshotState != null;
         return State switch
         {
-            SessionPhase.Recording => RecordingLine(still ? TimeSpan.FromSeconds(7) : DateTimeOffset.Now - _recordingSince,
-                                                    !still && _controller.IsHandsFree, _settings.Hotkey.DisplayName),
+            SessionPhase.Recording => RecordingLine(!still && _controller.IsHandsFree, _settings.Hotkey.DisplayName),
             SessionPhase.Processing => ProcessingLine(!still && _controller.Hud.Model.Progress.IsCleaningUp),
-            _ => L("轻点一下进入免手持 · Esc 取消", "Tap once for hands-free · Esc to cancel"),
+            _ => RestLine,
         };
     }
 
-    /// <summary>The live line again, on the panel's tick.</summary>
+    /// <summary>"0:07", the time so far of the recording under way; empty while it isn't known.</summary>
+    private string Clock()
+    {
+        var elapsed = SnapshotState != null ? TimeSpan.FromSeconds(7) : DateTimeOffset.Now - _recordingSince;
+        if (elapsed is not { } time) return "";
+        var seconds = Math.Max(0, (int)time.TotalSeconds);
+        return $"{seconds / 60}:{seconds % 60:00}";
+    }
+
+    /// <summary>The live line and the recording's time again, on the panel's tick.</summary>
     private void UpdateLiveLine()
     {
         if (!IsOpen || _liveLine == null)
@@ -541,114 +678,67 @@ public sealed class PopoverWindow : Window
             _tick.Stop();
             return;
         }
-        var line = LiveLine();
+        var line = ListLine.OnTwoLines(LiveLine());
         if (_liveLine.Text != line) _liveLine.Text = line;
+        if (_clock != null && Clock() is var time && _clock.Text != time) _clock.Text = time;
     }
 
-    /// <summary>"0:07 · Release to finish · Esc to cancel"; hands-free "0:07 · Tap Right Alt to finish · Esc to cancel".</summary>
-    private static string RecordingLine(TimeSpan? elapsed, bool handsFree, string key)
-    {
-        var finish = handsFree ? L($"轻点 {key} 结束", $"Tap {key} to finish") : L("松开结束", "Release to finish");
-        var rest = finish + " · " + L("Esc 取消", "Esc to cancel");
-        if (elapsed is not { } time) return rest;
-        var seconds = Math.Max(0, (int)time.TotalSeconds);
-        return $"{seconds / 60}:{seconds % 60:00} · " + rest;
-    }
+    private static string RestLine => L("轻点一下进入免手持 · Esc 取消", "Tap once for hands-free · Esc to cancel");
+
+    /// <summary>"Release to finish · Esc to cancel"; hands-free "Tap Right Alt to finish · Esc to cancel".</summary>
+    private static string RecordingLine(bool handsFree, string key) =>
+        (handsFree ? L($"轻点 {key} 结束", $"Tap {key} to finish") : L("松开结束", "Release to finish")) + " · " + L("Esc 取消", "Esc to cancel");
 
     /// <summary>"Transcribing… · Esc to cancel", then "Cleaning up… · Esc to cancel".</summary>
     private static string ProcessingLine(bool cleaningUp) =>
         (cleaningUp ? L("正在整理…", "Cleaning up…") : L("正在转写…", "Transcribing…")) + " · " + L("Esc 取消", "Esc to cancel");
 
-    /// <summary>Today's figures, once there has been a dictation today: "Today · 433 words · 1 min saved".</summary>
-    private string? TodaySummary()
-    {
-        var totals = UsageStore.Shared.Ledger.Today(UsageStore.Today);
-        return UsageFormat.Today(totals, _settings.TypingWordsPerMinute) is { } summary ? L("今天", "Today") + " · " + summary : null;
-    }
-
     /// <summary>
-    /// Ask across the panel (WO-98), then the modes with a switch and Clean-up, two by two (round 9, as on macOS): Home's
-    /// modes in Home's order (WO-106). Edit selection, Translate and Live preview switch on and off with a click; Clean-up
-    /// opens its strengths. A tile that's on stands on the soft
-    /// selection with its glyph filled; the glyph is in its page's hue, the only colour on it.
+    /// The four actions two by two, in Home's order (<see cref="HomePage.PanelModes"/>, WO-106: one list for both): Ask,
+    /// which asks or lands on its key, and Edit selection, Translate and Live preview, which switch on and off with a
+    /// click. A tile that's on stands on its page's hue with its glyph filled; the glyph is in that hue, the only colour
+    /// on it. Then the setting people change most, Clean-up's strength, as a row of segments across the panel (WO-182: it
+    /// was a tile with a menu, which looked like the actions beside it), and your own modes. As on macOS.
     /// </summary>
     private FrameworkElement Modes()
     {
         var grid = new Grid { ColumnSpacing = Space.S, RowSpacing = Space.S };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        // Ask's row; the tiles' rows are added as they're placed.
-        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
-        // Ask (WO-98: a mode, not a hidden shortcut): its keys, and a click asks hands-free, the recording ending with the
-        // Ask key or the capsule's ↑ and the answer in its card (see SessionController.AskRequested). With no key yet,
-        // "Set a key" lands on Ask's row in Keys & modes, as Home's tile does (WO-104). Never "on": it's an action, so it
-        // keeps the off fill.
-        var askKeys = _settings.Shortcut(ShortcutAction.Ask);
-        var ask = ModeTile(HomeMode.Ask.Title(), askKeys?.DisplayName ?? HomeModes.SetAKey, HomeMode.Ask.Glyph(),
-                           HomeMode.Ask.Page(), false, toggles: false);
-        ask.IsEnabled = askKeys is null || State == SessionPhase.Idle;
-        ask.Click += (_, _) =>
-        {
-            Dismiss();
-            if (askKeys is not null) _controller.AskRequested();
-            else OpenLanded(HomeMode.Ask.Anchor());
-        };
-        Grid.SetColumnSpan(ask, 2);
-        grid.Children.Add(ask);
-
-        // Home's modes with a switch, in Home's order (HomePage.PanelModes, WO-106: one list for both).
-        var tiles = new List<Button>();
-        foreach (var mode in HomePage.PanelModes.Where(m => m.Switches()))
-        {
-            var tile = ModeTile(mode.Title(), PanelCaption(mode), mode.Glyph(), mode.Page(), HomePage.ModeOn(mode, _settings));
-            tile.Click += (_, _) =>
-            {
-                HomePage.SetMode(mode, !HomePage.ModeOn(mode, _settings), _settings);
-                Render(force: false);
-            };
-            tiles.Add(tile);
-        }
-
-        // Clean-up: its strength, and a menu of the four in place of a switch.
-        var strength = _settings.PolishStrength;
-        var cleanUp = ModeTile(L("整理", "Clean-up"), strength.DisplayName(), Glyphs.Sparkle, SettingsPage.Style,
-                               strength != TypelessCore.PolishStrength.Off, toggles: false);
-        var menu = new MenuFlyout();
-        TypelessCore.PolishStrength[] strengths =
-            [TypelessCore.PolishStrength.Off, TypelessCore.PolishStrength.Light, TypelessCore.PolishStrength.Standard, TypelessCore.PolishStrength.Polished];
-        foreach (var option in strengths)
-        {
-            var item = new RadioMenuFlyoutItem { Text = option.DisplayName(), GroupName = "cleanUp", IsChecked = option == strength };
-            item.Click += (_, _) =>
-            {
-                _settings.PolishStrength = option;
-                Render(force: false);
-            };
-            menu.Items.Add(item);
-        }
-        cleanUp.Flyout = menu;
-
-        tiles.Add(cleanUp);
+        var tiles = HomePage.PanelModes.Select(mode => mode == HomeMode.Ask ? AskTile() : SwitchTile(mode)).ToList();
         for (var i = 0; i < tiles.Count; i++)
         {
-            if (grid.RowDefinitions.Count < 2 + i / 2) grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            if (grid.RowDefinitions.Count < 1 + i / 2) grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             Grid.SetColumn(tiles[i], i % 2);
-            Grid.SetRow(tiles[i], 1 + i / 2);
+            Grid.SetRow(tiles[i], i / 2);
             grid.Children.Add(tiles[i]);
         }
 
-        // The speaker's own modes across the panel. With none on, one tile (WO-125), "Your modes · 3", opening Keys & modes
-        // › Modes. WO-154: with some on, a small list of them (YourModesList), at most CustomModes.Limit. As macOS'
-        // yourModesTile.
+        void AddRow(FrameworkElement row)
+        {
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            Grid.SetColumnSpan(row, 2);
+            Grid.SetRow(row, grid.RowDefinitions.Count - 1);
+            grid.Children.Add(row);
+        }
+        AddRow(CleanUpRow());
+
+        // The speaker's own modes across the panel. With none made, a quiet line, "New mode ›" (WO-182: a tile saying "Your
+        // modes · 0" took as much room as a mode); with some made but none on, one tile (WO-125), "Your modes · 3". Both
+        // open Keys & modes › Modes. WO-154: with some on, a small list of them (YourModesList), at most CustomModes.Limit. As macOS'
+        // yourModes.
         var modeCount = _settings.CustomModes.Count;
         var yoursTitle = L("你的模式", "Your modes") + " · " + LocalNumbers.Current.Count(modeCount);
         var listed = PanelModeList.Rows(_settings.CustomModes, _settings.CustomModeSlots);
         FrameworkElement yours;
-        if (listed.Count == 0)
+        if (modeCount == 0)
         {
-            var countTile = ModeTile(yoursTitle,
-                                     modeCount == 0 ? L("新建模式", "New mode") : L("在「按键与模式」里设置", "Set in Keys & modes"),
+            yours = NewModeLine();
+        }
+        else if (listed.Count == 0)
+        {
+            var countTile = ModeTile(yoursTitle, L("在「按键与模式」里设置", "Set in Keys & modes"),
                                      Glyphs.Sparkle, SettingsPage.Keys, false, toggles: false);
             countTile.Click += (_, _) =>
             {
@@ -661,11 +751,123 @@ public sealed class PopoverWindow : Window
         {
             yours = YourModesList(yoursTitle, listed);
         }
-        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        Grid.SetColumnSpan(yours, 2);
-        Grid.SetRow(yours, grid.RowDefinitions.Count - 1);
-        grid.Children.Add(yours);
+        AddRow(yours);
         return grid;
+    }
+
+    /// <summary>
+    /// Ask (WO-98: a mode, not a hidden shortcut): its keys, and a click asks hands-free, the recording ending with the Ask
+    /// key or the capsule's ↑ and the answer in its card (see SessionController.AskRequested). With no key yet, "Set a key"
+    /// lands on Ask's row in Keys &amp; modes, as Home's tile does (WO-104). Never "on": it's an action, so it keeps the off
+    /// fill.
+    /// </summary>
+    private Button AskTile()
+    {
+        var askKeys = _settings.Shortcut(ShortcutAction.Ask);
+        var ask = ModeTile(HomeMode.Ask.Title(), askKeys?.DisplayName ?? HomeModes.SetAKey, HomeMode.Ask.Glyph(),
+                           HomeMode.Ask.Page(), false, toggles: false);
+        ask.IsEnabled = askKeys is null || State == SessionPhase.Idle;
+        ask.Click += (_, _) =>
+        {
+            Dismiss();
+            if (askKeys is not null) _controller.AskRequested();
+            else OpenLanded(HomeMode.Ask.Anchor());
+        };
+        return ask;
+    }
+
+    /// <summary>A mode that a click switches on or off.</summary>
+    private Button SwitchTile(HomeMode mode)
+    {
+        var tile = ModeTile(mode.Title(), PanelCaption(mode), mode.Glyph(), mode.Page(), HomePage.ModeOn(mode, _settings));
+        tile.Click += (_, _) =>
+        {
+            HomePage.SetMode(mode, !HomePage.ModeOn(mode, _settings), _settings);
+            Render(force: false);
+        };
+        return tile;
+    }
+
+    /// <summary>
+    /// Clean-up across the panel (WO-182): its name and its four strengths as segments, one click each, the same setting as
+    /// Style's (<see cref="AppSettings.PolishStrength"/>). The segments stand beside the name where they fit and under it
+    /// where they don't (German, French). As macOS' PanelCleanUpRow.
+    /// </summary>
+    private FrameworkElement CleanUpRow()
+    {
+        var theme = Brand.ThemeOf(_root);
+        var hue = Brand.HighContrast || PageHue.Rgb(SettingsPage.Style) is not { } rgb
+            ? PageHue.Brush(SettingsPage.Style) : new SolidColorBrush(Brand.Rgb(Hue.Glyph(rgb, theme)));
+        var icon = Ui.Icon(Glyphs.Sparkle, IconSize.Medium, hue);
+        icon.VerticalAlignment = VerticalAlignment.Center;
+        var title = L("整理", "Clean-up");
+        var name = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = Space.S,
+            VerticalAlignment = VerticalAlignment.Center,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            Children = { icon, Centered(Ui.Text(title, TextRole.Body)) },
+        };
+        var row = new PanelSegmentRow { Side = Space.S, Spacing = 2 };
+        var chosen = _settings.PolishStrength;
+        foreach (var option in PolishStrengths.All)
+        {
+            var strength = option;
+            var on = option == chosen;
+            var segment = new Button
+            {
+                Content = Ui.Text(option.DisplayName(), TextRole.Detail),
+                MinWidth = 0,
+                MinHeight = 0,
+                Height = Sheet.ControlHeight - 4,
+                Padding = new Thickness(0),
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                CornerRadius = new CornerRadius(Radius.Control),
+                Background = on ? Palette.Theme("CardBackgroundFillColorDefaultBrush") : new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+                BorderBrush = on ? Palette.Theme("CardStrokeColorDefaultBrush") : new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+                BorderThickness = new Thickness(1),
+                Foreground = on ? Ui.Primary : Ui.Secondary,
+            };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(segment, title + ", " + option.DisplayName());
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetItemStatus(segment, on ? L("已选择", "Selected") : "");
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(segment, StrengthText.Line(option));
+            ToolTipService.SetToolTip(segment, StrengthText.Line(option));
+            segment.Click += (_, _) =>
+            {
+                _settings.PolishStrength = strength;
+                Render(force: false);
+            };
+            row.Children.Add(segment);
+        }
+        // On the settings pages' own track (SegmentedChoice).
+        var track = new Border
+        {
+            Padding = new Thickness(2),
+            CornerRadius = new CornerRadius(Sheet.ControlRadius),
+            Background = Sheet.ControlFillBrush,
+            Child = row,
+        };
+        return Module(new BesideOrUnderPanel
+        {
+            Gap = Space.S, Margin = new Thickness(Space.M, Space.S, Space.M, Space.S), Children = { name, track },
+        });
+    }
+
+    /// <summary>"New mode ›" on its own quiet line, in the secondary colour with no fill until the pointer is over it.</summary>
+    private Button NewModeLine()
+    {
+        var title = L("新建模式", "New mode");
+        var line = ListRowButton(Ui.Text(title + "\u00A0›", TextRole.Caption, Ui.Secondary));
+        line.Padding = new Thickness(Space.M, Space.XS, Space.M, Space.XS); // the tiles' own inset
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(line, title);
+        ToolTipService.SetToolTip(line, L("在「按键与模式」里设置", "Set in Keys & modes"));
+        line.Click += (_, _) =>
+        {
+            Dismiss();
+            OpenLanded(YourModesAnchor);
+        };
+        return line;
     }
 
     /// <summary>
@@ -1097,7 +1299,7 @@ public sealed class PopoverWindow : Window
         if (failed != null)
         {
             var duration = Formatting.DurationLabel(failed.Duration);
-            var retry = new Button { Content = L("重试", "Retry") };
+            var retry = new Button { Content = L("重试", "Retry"), IsEnabled = State == SessionPhase.Idle };
             retry.Click += (_, _) =>
             {
                 Dismiss();
@@ -1171,11 +1373,14 @@ public sealed class PopoverWindow : Window
         return null;
     }
 
-    /// <summary>The last dictation, when it failed. A transcribed file is retried from History instead: its text is never pasted.</summary>
+    /// <summary>
+    /// The last dictation, when it failed. A transcribed file is retried from History instead: its text is never pasted.
+    /// While the next one is under way the notice stays, its Retry off, so the panel doesn't shrink as it starts (WO-182).
+    /// </summary>
     private DictationRecord? FailedRecord()
     {
-        if (State != SessionPhase.Idle) return null;
-        var last = _history.Records.FirstOrDefault();
+        var last = State == SessionPhase.Idle ? _history.Records.FirstOrDefault()
+            : _history.Records.FirstOrDefault(r => r.Status is not (DictationStatus.Recording or DictationStatus.Processing));
         // An edit of a selection can't be run again without its selection.
         return last is { Status: DictationStatus.Failed, HasAudio: true, IsFile: false, IsRequest: false } ? last : null;
     }
@@ -1506,5 +1711,88 @@ public sealed class PopoverWindow : Window
             style.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(Space.M, Space.S, Space.M, Space.S)));
             return style;
         }
+    }
+}
+
+/// <summary>
+/// Segments side by side, each as wide as its text and an equal share of the room left (WO-182), so four words of very
+/// different lengths fill one row. With no width given, each text has <see cref="Side"/> on both sides. As macOS'
+/// <c>PanelSegmentRow</c>.
+/// </summary>
+internal sealed class PanelSegmentRow : Panel
+{
+    public double Side { get; set; }
+    public double Spacing { get; set; }
+
+    private double Between => Spacing * Math.Max(0, Children.Count - 1);
+
+    protected override Windows.Foundation.Size MeasureOverride(Windows.Foundation.Size availableSize)
+    {
+        double texts = 0, height = 0;
+        foreach (var child in Children)
+        {
+            child.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
+            texts += child.DesiredSize.Width;
+            height = Math.Max(height, child.DesiredSize.Height);
+        }
+        var width = double.IsInfinity(availableSize.Width) ? texts + Between + 2 * Side * Children.Count : availableSize.Width;
+        return new Windows.Foundation.Size(width, height);
+    }
+
+    protected override Windows.Foundation.Size ArrangeOverride(Windows.Foundation.Size finalSize)
+    {
+        if (Children.Count == 0) return finalSize;
+        var share = (finalSize.Width - Between - Children.Sum(child => child.DesiredSize.Width)) / Children.Count;
+        double x = 0;
+        foreach (var child in Children)
+        {
+            var width = Math.Max(0, child.DesiredSize.Width + share);
+            child.Arrange(new Windows.Foundation.Rect(x, 0, width, finalSize.Height));
+            x += width + Spacing;
+        }
+        return finalSize;
+    }
+}
+
+/// <summary>
+/// A name and its control (WO-182): beside each other, the control at the end, where both fit on one line; otherwise the
+/// control under the name, across the whole width.
+/// </summary>
+internal sealed class BesideOrUnderPanel : Panel
+{
+    public double Gap { get; set; }
+    private bool _beside;
+
+    protected override Windows.Foundation.Size MeasureOverride(Windows.Foundation.Size availableSize)
+    {
+        var open = new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity);
+        var (name, control) = (Children[0], Children[1]);
+        name.Measure(open);
+        control.Measure(open);
+        var needed = name.DesiredSize.Width + 2 * Gap + control.DesiredSize.Width;
+        _beside = needed <= availableSize.Width;
+        var width = double.IsInfinity(availableSize.Width) ? needed : availableSize.Width;
+        if (_beside) return new Windows.Foundation.Size(width, Math.Max(name.DesiredSize.Height, control.DesiredSize.Height));
+        control.Measure(new Windows.Foundation.Size(availableSize.Width, double.PositiveInfinity));
+        return new Windows.Foundation.Size(width, name.DesiredSize.Height + Gap + control.DesiredSize.Height);
+    }
+
+    protected override Windows.Foundation.Size ArrangeOverride(Windows.Foundation.Size finalSize)
+    {
+        var (name, control) = (Children[0], Children[1]);
+        if (_beside)
+        {
+            name.Arrange(new Windows.Foundation.Rect(0, 0, name.DesiredSize.Width, finalSize.Height));
+            var width = control.DesiredSize.Width;
+            var height = control.DesiredSize.Height;
+            control.Arrange(new Windows.Foundation.Rect(finalSize.Width - width, (finalSize.Height - height) / 2, width, height));
+        }
+        else
+        {
+            name.Arrange(new Windows.Foundation.Rect(0, 0, finalSize.Width, name.DesiredSize.Height));
+            var top = name.DesiredSize.Height + Gap;
+            control.Arrange(new Windows.Foundation.Rect(0, top, finalSize.Width, Math.Max(0, finalSize.Height - top)));
+        }
+        return finalSize;
     }
 }

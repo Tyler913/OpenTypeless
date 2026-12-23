@@ -104,8 +104,9 @@ public sealed record PartRequest(string Text, PolishRoute Primary, PolishRoute? 
         route.Client.Endpoint.Id + " " + route.Client.Endpoint.BaseUrl.AbsoluteUri + "\u0000"
         + route.Client.PolishBody(text, route.Options, includeOptional: true).ToJsonString();
 
-    public Task<HedgedPolishResult> Send(Action<string>? onPartial, CancellationToken cancellationToken) =>
-        Policy.Run((_, ct) => HedgedPolish.Run(Text, Primary, Backup, cancellationToken: ct, onPartial: onPartial),
+    /// <param name="meter">Told what each request is billed at (see <see cref="RequestMeter"/>).</param>
+    public Task<HedgedPolishResult> Send(Action<string>? onPartial, CancellationToken cancellationToken, RequestMeter? meter = null) =>
+        Policy.Run((_, ct) => HedgedPolish.Run(Text, Primary, Backup, cancellationToken: ct, onPartial: onPartial, meter: meter),
                    cancellationToken: cancellationToken);
 }
 
@@ -362,12 +363,13 @@ public static class SegmentedPolish
     /// <remarks>
     /// A dictation's clean-up (not a translation's, nor a file's, whose parts are many and go a few at a time) sends each
     /// part with the ends of the parts around it, and is laid out again as a whole where its layout calls for it (see
-    /// <see cref="SegmentedPolish"/>).
+    /// <see cref="SegmentedPolish"/>). <paramref name="meter"/>: told what each request is billed at, for a run that's
+    /// stopped (WO-167, see <see cref="RequestMeter"/>).
     /// </remarks>
     public static async Task<SegmentedPolishResult> Run(string transcript, PolishRoute primary, PolishRoute? backup,
                                                         Action<string>? onPartial = null, CancellationToken cancellationToken = default,
                                                         int? concurrency = null, Func<bool>? holdWhile = null,
-                                                        EarlyPolish? early = null)
+                                                        EarlyPolish? early = null, RequestMeter? meter = null)
     {
         var options = primary.Options;
         var dictation = concurrency is null;
@@ -390,7 +392,7 @@ public static class SegmentedPolish
                                                 // It failed: this part gets a request of its own, as it would have.
                                             }
                                         }
-                                        return await request.Send(partial, token).ConfigureAwait(false);
+                                        return await request.Send(partial, token, meter).ConfigureAwait(false);
                                     },
                                     onPartial, cancellationToken, options.Translation, options.Vocabulary, options.Context,
                                     concurrency, holdWhile, options.DictatedLineBreaks,
@@ -405,7 +407,7 @@ public static class SegmentedPolish
         {
             return result;
         }
-        return await Relaid(result, primary, cancellationToken).ConfigureAwait(false);
+        return await Relaid(result, primary, cancellationToken, meter).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -413,14 +415,15 @@ public static class SegmentedPolish
     /// the answer comes back within <see cref="RelayoutTimeout"/> and changed nothing but the layout; as it was otherwise.
     /// Throws only when cancelled.
     /// </summary>
-    internal static async Task<SegmentedPolishResult> Relaid(SegmentedPolishResult result, PolishRoute route, CancellationToken cancellationToken)
+    internal static async Task<SegmentedPolishResult> Relaid(SegmentedPolishResult result, PolishRoute route, CancellationToken cancellationToken,
+                                                             RequestMeter? meter = null)
     {
         var relayout = route with { Options = route.Options with { Relayout = true, Context = null, Surrounding = null, OnContextSent = null } };
         HedgedPolishResult answer;
         try
         {
             answer = await Timeouts.WithTimeout(RelayoutTimeout(result.Text),
-                                                ct => HedgedPolish.Run(result.Text, relayout, null, cancellationToken: ct),
+                                                ct => HedgedPolish.Run(result.Text, relayout, null, cancellationToken: ct, meter: meter),
                                                 cancellationToken).ConfigureAwait(false);
         }
         catch (Exception error)

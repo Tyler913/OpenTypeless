@@ -13,6 +13,17 @@ public class OtherAudioTests
     private static OtherAudio Choice(JsonNode? node) => OtherAudios.From((string?)node) ?? throw new ArgumentException($"unknown choice {node}");
 
     [Fact]
+    public void ItsLineSaysOnlyWhatTheChoiceDoes()
+    {
+        // WO-184: nothing for the choices whose name says it all.
+        Assert.Null(OtherAudio.KeepPlaying.Line());
+        Assert.Null(OtherAudio.Mute.Line());
+        Assert.Contains("30", OtherAudio.Lower.Line());
+        Assert.NotNull(OtherAudio.Pause.Line());
+        Assert.NotEqual(OtherAudio.Lower.Line(), OtherAudio.Pause.Line());
+    }
+
+    [Fact]
     public void StoredMatchesSharedCases()
     {
         foreach (var node in Cases()["stored"]!.AsArray())

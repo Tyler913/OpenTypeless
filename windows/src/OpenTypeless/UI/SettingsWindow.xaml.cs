@@ -61,6 +61,11 @@ public sealed partial class SettingsWindow : Window
 
     public nint Hwnd { get; }
 
+    /// <summary>The models a mode's picker has listed (WO-171), kept while the window is open.</summary>
+    internal ModelLists ModelLists { get; } = new();
+    /// <summary>The session a trial runs on (<see cref="TryIt"/>, WO-178).</summary>
+    internal SessionController Controller => _controller;
+
     public SettingsWindow(SessionController controller)
     {
         _controller = controller;
@@ -108,6 +113,13 @@ public sealed partial class SettingsWindow : Window
         _status.Click += (_, _) =>
         {
             if (!Shows(SettingsPage.Home)) Navigate(SettingsPage.Home);
+        };
+        // WO-177: a click on the page that's shown already changes no selection; Keys & modes goes back to itself from a
+        // mode's editor, and the other pages do nothing.
+        Nav.ItemInvoked += (_, args) =>
+        {
+            if (args.InvokedItemContainer is NavigationViewItem { Tag: SettingsPage page } && Shows(page) && PageHost.Content is ShortcutPage keys)
+                keys.CloseEditor();
         };
         _status.ActualThemeChanged += (_, _) => UpdateStatusChip(force: true);
         _controller.StateChanged += OnStateChanged;
@@ -191,6 +203,7 @@ public sealed partial class SettingsWindow : Window
         AppWindow.Hide();
         _pageRequest++; // a page a click asked for just before isn't built for a hidden window
         SetPage(null); // lets pages stop timers and recorders, like SwiftUI's onDisappear
+        ModelLists.Forget();
         ClearSearch();
     }
 

@@ -1067,8 +1067,8 @@ private struct HistoryDetail: View {
     var docked = false
     @State private var showSpoken = false
     @State private var showRaw = false
-    /// The earlier versions a Redo kept (WO-142): open from the start in the snapshots, so they show them.
-    @State private var showVersions = UISnapshots.active
+    /// The earlier versions a Redo kept (WO-142): always closed at first (WO-174), open in the picture that shows them.
+    @State private var showVersions = UISnapshots.historyVersionsOpen
     /// The versions whose whole text shows, past `RedoVersions.foldedLines`, by `RedoVersions.display(_:).key` (WO-150,
     /// WO-164): when each was replaced and its text's length and hash, so a redo, which moves every version down one,
     /// never unfolds another one.
@@ -1076,8 +1076,11 @@ private struct HistoryDetail: View {
     /// A redo is running (`SessionController.redoing`): Use this version is dimmed until it's done (WO-150), as it would
     /// do nothing.
     @State private var redoRunning = false
-    /// Open from the start in the snapshots, so they show what clean-up changed.
-    @State private var showChanges = UISnapshots.active
+    /// What clean-up changed, as it was left for the last dictation, on this computer (WO-174, `HistoryChangesOpen`).
+    @State private var showChanges = HistoryChangesOpen.saved
+    /// A long comparison shows once the dictation's text is on screen (WO-174): at once in the snapshots, so a picture
+    /// never catches it half-way.
+    @State private var comparisonReady = UISnapshots.active
     @State private var cleanupView = CleanupView.changes
     @State private var copied = false
     @State private var savingRecording = false
@@ -1230,6 +1233,14 @@ private struct HistoryDetail: View {
                             // The conversation it's part of (WO-99): every turn, oldest first, this one marked.
                             let turns = history.conversation(of: record)
                             if !turns.isEmpty { conversation(turns) }
+                            // What clean-up changed, right under the text (WO-174); it stays as it was left.
+                            if CleanupComparisons.applies(to: record) {
+                                disclosure(RedoMenu.changesTitle(record), isExpanded: $showChanges) {
+                                    if showChanges { cleanupChanges(proxy) }
+                                }
+                            } else if record.polishedText != nil, !record.rawText.isEmpty {
+                                disclosure(L("原始转写", "Raw transcript"), text: record.rawText, isExpanded: $showRaw)
+                            }
                             // What was said, before snippets replaced their triggers.
                             if record.insertedText != nil {
                                 disclosure(L("快捷短语替换前", "Before snippets"), text: record.finalText, isExpanded: $showSpoken)
@@ -1237,13 +1248,9 @@ private struct HistoryDetail: View {
                             // The texts Redo replaced (WO-142, WO-136's "Before the redo" among them), newest first.
                             let versions = record.versions
                             if !versions.isEmpty {
-                                disclosure(L("较早的版本 · \(versions.count)", "Earlier versions · \(versions.count)"),
-                                           isExpanded: $showVersions) { earlierVersions(versions) }
-                            }
-                            if CleanupComparisons.applies(to: record) {
-                                disclosure(RedoMenu.changesTitle(record), isExpanded: $showChanges) { cleanupChanges(proxy) }
-                            } else if record.polishedText != nil, !record.rawText.isEmpty {
-                                disclosure(L("原始转写", "Raw transcript"), text: record.rawText, isExpanded: $showRaw)
+                                disclosure(Self.versionsTitle(versions), isExpanded: $showVersions) {
+                                    if showVersions { earlierVersions(versions, proxy: proxy) }
+                                }
                             }
                             // Where the text went and where the wait after letting go of the key went (round 9b).
                             let details = HistoryDetails.rows(record.timing)
@@ -1255,6 +1262,8 @@ private struct HistoryDetail: View {
                     .padding(.bottom, docked ? 0 : Self.barClearance)
                     .frame(maxWidth: Self.column, alignment: .leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    // Its start, which Use this version scrolls to (WO-174).
+                    .id(Self.topID)
                 }
                 // Where a long comparison's changed blocks are drawn is measured from here (WO-93).
                 .coordinateSpace(.named(ChangeNavigation.space))
@@ -1290,10 +1299,22 @@ private struct HistoryDetail: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         // Compared off the main thread as the dictation is shown (and again if a retry changed its text), so a long
-        // one doesn't hold up selecting it; kept by the page for the next time it's selected.
-        .task(id: record.polishedText) {
-            if CleanupComparisons.applies(to: record) { await comparisons.compare(record) }
+        // one doesn't hold up selecting it; kept by the page for the next time it's selected. Only while the comparison is
+        // open, and after a moment on the dictation (WO-174): arrowing through several compares the last one alone.
+        .task(id: ComparisonRequest(text: record.polishedText, open: showChanges)) {
+            guard showChanges, CleanupComparisons.applies(to: record) else { return }
+            if comparisons.outcome(for: record) == nil {
+                try? await Task.sleep(for: ComparisonRequest.pause)
+                guard !Task.isCancelled else { return }
+                await comparisons.compare(record)
+            } else {
+                // Compared before: a long one still lets the text show first.
+                try? await Task.sleep(for: ComparisonRequest.textFirst)
+            }
+            guard !Task.isCancelled else { return }
+            comparisonReady = true
         }
+        .onChange(of: showChanges) { HistoryChangesOpen.saved = showChanges }
         .alert(L("无法保存录音", "Couldn't save the recording"), isPresented: Binding(get: { saveFailure != nil }, set: { if !$0 { saveFailure = nil } })) {
             Button(L("好", "OK")) {}
         } message: {
@@ -1617,13 +1638,25 @@ private struct HistoryDetail: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    /// The identity of the detail's scrolled content, to scroll back to its start.
+    private static let topID = "history-detail-top"
+
+    /// "Earlier versions · 2 · last 10:52" (WO-174): how many, and when the newest was replaced, when that's known.
+    private static func versionsTitle(_ versions: [EarlierVersion]) -> String {
+        guard let last = versions.first?.at?.shortStamp else {
+            return L("较早的版本 · \(versions.count)", "Earlier versions · \(versions.count)")
+        }
+        return L("较早的版本 · \(versions.count) · 最近 \(last)", "Earlier versions · \(versions.count) · last \(last)")
+    }
+
     /// The earlier versions (WO-142), each in a light box: what made it and when, its text (folded at
     /// `RedoVersions.foldedLines` behind "Show all"), and Copy and Use this version under it. Use this version swaps it
-    /// with the text the entry has, and copies it; nothing is pasted or sent.
-    private func earlierVersions(_ versions: [EarlierVersion]) -> some View {
+    /// with the text the entry has, and copies it; nothing is pasted or sent. The detail then scrolls to its start, where
+    /// that text is (WO-174).
+    private func earlierVersions(_ versions: [EarlierVersion], proxy: ScrollViewProxy) -> some View {
         VStack(alignment: .leading, spacing: Space.s) {
             ForEach(Array(versions.enumerated()), id: \.offset) { index, version in
-                earlierVersion(version, index: index)
+                earlierVersion(version, index: index, proxy: proxy)
             }
         }
         // A redo or Use this version changes the list: nothing stays unfolded (WO-150).
@@ -1635,7 +1668,7 @@ private struct HistoryDetail: View {
     /// lines of body text.
     private static let versionScrollHeight: CGFloat = 17 * CGFloat(RedoVersions.scrollLines)
 
-    private func earlierVersion(_ version: EarlierVersion, index: Int) -> some View {
+    private func earlierVersion(_ version: EarlierVersion, index: Int, proxy: ScrollViewProxy) -> some View {
         // One walk of the text that stops early, and a key that doesn't hold it (WO-164): a file's version can be 60,000
         // characters.
         let display = RedoVersions.display(version)
@@ -1667,6 +1700,7 @@ private struct HistoryDetail: View {
                 Button(L("使用这个版本", "Use this version")) {
                     unfoldedVersions = []
                     controller.useVersion(index, of: record)
+                    withAnimation(Motion.reduced ? nil : Motion.standard) { proxy.scrollTo(Self.topID, anchor: .top) }
                 }
                 .buttonStyle(SheetLinkButtonStyle())
                 // A redo still out would write over it, so it would do nothing (WO-150): dimmed, and the tooltip says why.
@@ -1692,6 +1726,7 @@ private struct HistoryDetail: View {
             .textSelection(.enabled)
             .lineLimit(folded ? RedoVersions.foldedLines : nil)
             .fixedSize(horizontal: false, vertical: true)
+            .textRect(text)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 
@@ -1711,7 +1746,8 @@ private struct HistoryDetail: View {
     /// (`CleanupDiff.BlockList.isLong`) shows only its changed paragraphs (`LongCleanupChanges`, WO-85); a shorter one
     /// shows whole, as before. `proxy` scrolls the detail to a change.
     @ViewBuilder private func cleanupChanges(_ proxy: ScrollViewProxy) -> some View {
-        let outcome = comparisons.outcome(for: record)
+        let compared = comparisons.outcome(for: record)
+        let outcome = comparisonReady || compared?.isLong == false ? compared : nil
         let tooLong = outcome?.isTooLong ?? false
         VStack(alignment: .leading, spacing: Space.s) {
             // Neutral segments (round 11a): the system's segmented control took the sheet's green as its fill.
@@ -1788,7 +1824,7 @@ private struct HistoryDetail: View {
         if words > 0 { chips.append((L("\(UsageFormat.count(words)) 字", "\(UsageFormat.count(words)) words"), "text.alignleft", nil)) }
         if let cost = record.cost { chips.append((UsageFormat.money(cost), "dollarsign.circle", nil)) }
         if let translation = record.translation {
-            chips.append((L("翻译 → \(translation.displayName)", "Translation → \(translation.displayName)"), "translate", nil))
+            chips.append((L("翻译 → \(translation.displayName)", "Translation → \(translation.displayName)"), HomeMode.translate.symbol, nil))
         }
         if record.isCommand {
             let length = record.selectionLength.map { UsageFormat.count($0) } ?? "?"
@@ -2310,6 +2346,29 @@ private enum CleanupView: Hashable {
     }
 }
 
+/// Whether "What clean-up changed" is open in History's detail (WO-174): the same for every dictation, kept as it was last
+/// left, open for someone who never touched it. How the window looks on this computer, not a setting: `SettingsTransfer`
+/// doesn't list it, so it's in no settings file and isn't synced. The snapshots show it open and save nothing.
+private enum HistoryChangesOpen {
+    private static let key = "historyChangesOpen"
+
+    static var saved: Bool {
+        get { UISnapshots.active || UserDefaults.standard.object(forKey: key) as? Bool ?? true }
+        set { if !UISnapshots.active { UserDefaults.standard.set(newValue, forKey: key) } }
+    }
+}
+
+/// What the detail's comparison is waiting for: the text to compare, and whether it's open (WO-174).
+private struct ComparisonRequest: Equatable {
+    let text: String?
+    let open: Bool
+
+    /// How long a dictation is shown before it's compared: longer than a held arrow key stays on each.
+    static let pause: Duration = .milliseconds(120)
+    /// Time for the dictation's text to be drawn before a long comparison that's already worked out.
+    static let textFirst: Duration = .milliseconds(20)
+}
+
 /// What clean-up changed in each dictation History shows (`CleanupDiff`), compared off the main thread the first time
 /// it's shown and kept, by record, while the page is open.
 @MainActor private final class CleanupComparisons: ObservableObject {
@@ -2323,6 +2382,12 @@ private enum CleanupView: Hashable {
         var isTooLong: Bool {
             if case .tooLong = self { return true }
             return false
+        }
+
+        /// Takes a while to draw: a long dictation's blocks (WO-85), or the whole raw transcript of one too long to compare.
+        var isLong: Bool {
+            if case let .compared(_, blocks) = self { return blocks.isLong }
+            return true
         }
     }
 

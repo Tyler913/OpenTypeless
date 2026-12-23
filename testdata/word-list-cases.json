@@ -1,0 +1,144 @@
+{
+  "_comment": "WO-179: Words' one list, shared by the macOS and Windows core tests (WordListTests). lists: the vocabulary's entries and the learned words, both oldest first as stored, and the rows the page shows, newest first; a row names its term, what it replaces, whether it was learned and whether the vocabulary is missing it; counts are the segments'. searches: what a segment and the text in the field leave of the first list named, by term. removals: ✕ on the row at an index, what's left, and what Undo after so many seconds gives back.",
+  "segmentsFrom": 12,
+  "lists": [
+    {
+      "name": "both lists: a learned word is one row, at its place in the vocabulary",
+      "vocabulary": ["Claude", "Storybook", "Figma"],
+      "learned": [{"term": "Storybook", "heardAs": ["story book"]}],
+      "rows": [{"term": "Figma"}, {"term": "Storybook", "learned": true}, {"term": "Claude"}],
+      "counts": {"all": 3, "learned": 1, "replacements": 0}
+    },
+    {
+      "name": "only the vocabulary",
+      "vocabulary": ["Claude", "GitHub"],
+      "learned": [],
+      "rows": [{"term": "GitHub"}, {"term": "Claude"}],
+      "counts": {"all": 2, "learned": 0, "replacements": 0}
+    },
+    {
+      "name": "nothing",
+      "vocabulary": [],
+      "learned": [],
+      "rows": [],
+      "counts": {"all": 0, "learned": 0, "replacements": 0}
+    },
+    {
+      "name": "a pair",
+      "vocabulary": ["Claude", "TypeList → Typeless", "克劳德 -> Claude"],
+      "learned": [],
+      "rows": [{"term": "Claude", "replaces": "克劳德"}, {"term": "Typeless", "replaces": "TypeList"}, {"term": "Claude"}],
+      "counts": {"all": 3, "learned": 0, "replacements": 2}
+    },
+    {
+      "name": "a learned word with a pair of its own keeps both rows, and is learned once",
+      "vocabulary": ["Typeless", "TypeList → Typeless"],
+      "learned": [{"term": "Typeless", "heardAs": ["TypeList"]}],
+      "rows": [{"term": "Typeless", "replaces": "TypeList"}, {"term": "Typeless", "learned": true}],
+      "counts": {"all": 2, "learned": 1, "replacements": 1}
+    },
+    {
+      "name": "a learned word only a pair writes is that pair's row, not a missing one",
+      "vocabulary": ["type list → Typeless", "TypeList → Typeless"],
+      "learned": [{"term": "Typeless", "heardAs": ["type less"]}],
+      "rows": [{"term": "Typeless", "replaces": "TypeList", "learned": true}, {"term": "Typeless", "replaces": "type list"}],
+      "counts": {"all": 2, "learned": 1, "replacements": 2}
+    },
+    {
+      "name": "different case is the same word, as the vocabulary writes it",
+      "vocabulary": ["github", "GitHub", "SwiftUI"],
+      "learned": [{"term": "swiftUI", "heardAs": ["swift you eye"]}],
+      "rows": [{"term": "SwiftUI", "learned": true}, {"term": "GitHub"}],
+      "counts": {"all": 2, "learned": 1, "replacements": 0}
+    },
+    {
+      "name": "the old bug: learned but not in the vocabulary, over the next older learned word",
+      "vocabulary": ["Claude", "Deno", "Bun"],
+      "learned": [
+        {"term": "Deno", "heardAs": ["dino"]},
+        {"term": "Zig", "heardAs": ["zick"]},
+        {"term": "Vite", "heardAs": ["veet"]},
+        {"term": "Bun", "heardAs": ["bum"]}
+      ],
+      "rows": [
+        {"term": "Bun", "learned": true},
+        {"term": "Vite", "learned": true, "missing": true},
+        {"term": "Zig", "learned": true, "missing": true},
+        {"term": "Deno", "learned": true},
+        {"term": "Claude"}
+      ],
+      "counts": {"all": 5, "learned": 4, "replacements": 0}
+    },
+    {
+      "name": "only the learned list, all of it missing",
+      "vocabulary": [],
+      "learned": [{"term": "Deno", "heardAs": ["dino"]}, {"term": "Bun", "heardAs": ["bum"]}],
+      "rows": [{"term": "Bun", "learned": true, "missing": true}, {"term": "Deno", "learned": true, "missing": true}],
+      "counts": {"all": 2, "learned": 2, "replacements": 0}
+    }
+  ],
+  "searches": [
+    {"name": "all", "filter": "all", "query": "", "terms": ["Typeless", "Bun", "Storybook", "Café", "Claude"]},
+    {"name": "learned", "filter": "learned", "query": "", "terms": ["Bun", "Storybook"]},
+    {"name": "replacements", "filter": "replacements", "query": "", "terms": ["Typeless"]},
+    {"name": "any case, and accents ignored", "filter": "all", "query": "CAFE", "terms": ["Café"]},
+    {"name": "by what was heard", "filter": "all", "query": "story book", "terms": ["Storybook"]},
+    {"name": "by what it replaces", "filter": "all", "query": "typelist", "terms": ["Typeless"]},
+    {"name": "a pair typed with another arrow", "filter": "all", "query": "TypeList -> Typeless", "terms": ["Typeless"]},
+    {"name": "a segment and a search", "filter": "learned", "query": "b", "terms": ["Bun", "Storybook"]},
+    {"name": "nothing in this segment", "filter": "replacements", "query": "bun", "terms": []},
+    {"name": "nothing at all", "filter": "all", "query": "Kubernetes", "terms": []}
+  ],
+  "searchList": {
+    "vocabulary": ["Claude", "Café", "Storybook", "TypeList → Typeless"],
+    "learned": [{"term": "Storybook", "heardAs": ["story book"]}, {"term": "Bun", "heardAs": ["bum"]}]
+  },
+  "removals": [
+    {
+      "name": "a learned word goes from both places and isn't learned again; Undo brings all of it back",
+      "vocabulary": ["Claude", "Storybook", "Figma"],
+      "learned": ["Deno", "Storybook", "Bun"],
+      "forgotten": ["zig"],
+      "remove": "storybook",
+      "after": {"vocabulary": ["Claude", "Figma"], "learned": ["Deno", "Bun"], "forgotten": ["storybook", "zig"]},
+      "elapsed": 9
+    },
+    {
+      "name": "a word the user added only leaves the vocabulary",
+      "vocabulary": ["Claude", "Figma"],
+      "learned": ["Bun"],
+      "forgotten": [],
+      "remove": "claude",
+      "after": {"vocabulary": ["Figma"], "learned": ["Bun"], "forgotten": []},
+      "elapsed": 0
+    },
+    {
+      "name": "a pair only leaves the vocabulary, and the word itself stays",
+      "vocabulary": ["Typeless", "TypeList -> Typeless"],
+      "learned": ["Typeless"],
+      "forgotten": [],
+      "remove": "typelist → typeless",
+      "after": {"vocabulary": ["Typeless"], "learned": ["Typeless"], "forgotten": []},
+      "elapsed": 3
+    },
+    {
+      "name": "a missing learned word goes for good",
+      "vocabulary": ["Claude"],
+      "learned": ["Bun", "Deno"],
+      "forgotten": [],
+      "remove": "deno",
+      "after": {"vocabulary": ["Claude"], "learned": ["Bun"], "forgotten": ["deno"]},
+      "elapsed": 3
+    },
+    {
+      "name": "Undo that has run out changes nothing",
+      "vocabulary": ["Claude", "Storybook"],
+      "learned": ["Storybook"],
+      "forgotten": [],
+      "remove": "storybook",
+      "after": {"vocabulary": ["Claude"], "learned": [], "forgotten": ["storybook"]},
+      "elapsed": 10,
+      "runOut": true
+    }
+  ]
+}

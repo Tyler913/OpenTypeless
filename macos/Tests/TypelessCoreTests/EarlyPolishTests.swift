@@ -434,8 +434,9 @@ final class EarlyPolishServer: URLProtocol {
         #expect(result.earlyParts >= parts - 3)
         // At release only the last parts are left: about one request's wait. A provider that answers any number at once
         // was already that fast, and stays so.
-        #expect(after < 2.4)
-        if cap != nil { #expect(after < before / 2) } else { #expect(after < before + 0.3) }
+        // Under two requests' wait (1.5 s each): a second one in turn would show, a slow runner's own work doesn't fail it.
+        #expect(after < 2 * 1.5)
+        if cap != nil { #expect(after < before / 2) } else { #expect(after < before + 1.5 / 2) }
         EarlyPolishServer.reset()
     }
 

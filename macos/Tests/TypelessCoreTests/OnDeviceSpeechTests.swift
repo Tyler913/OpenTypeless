@@ -60,6 +60,14 @@ final class FakeRecognizer: OnDeviceRecognizer, @unchecked Sendable {
         #expect(SpeechSetup.ready(engine: .provider, providerConfigured: true))
     }
 
+    @Test func aTryOnThisMacLeavesTheEngineSettingAsItWas() {
+        // WO-183: the guide's "Try on this Mac". While it's on, a dictation is recognised here; the setting is only read.
+        for setting in [SpeechEngine.provider, .onDevice] {
+            #expect(SpeechSetup.engine(chosen: setting, triesOnDevice: true) == .onDevice)
+            #expect(SpeechSetup.engine(chosen: setting, triesOnDevice: false) == setting)
+        }
+    }
+
     @Test func cleanUpWithoutAKeyIsSkippedOnlyOnDevice() {
         // No key for the clean-up: on-device dictations go in as recognised, without an error.
         #expect(!SpeechSetup.cleansUp(enabled: true, engine: .onDevice, providerConfigured: false))

@@ -114,6 +114,10 @@ ICONS = [
     # Playing a recording in History
     ("Play", "play"),
     ("Pause", "pause"),
+    # Words' Export, the twin of its Import (Download)
+    ("Upload", "arrow_upload"),
+    # New note in the Scratchpad: a pencil on a sheet, as macOS' square.and.pencil
+    ("Compose", "compose"),
 ]
 
 # (constant in Glyphs.cs, code point, Segoe Fluent Icons name): icons drawn from Windows' own symbol font, which a

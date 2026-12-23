@@ -335,7 +335,7 @@ public class ProfileModeRunTests
     }
 
     /// <summary>
-    /// WO-158: a mode on a long transcript is still answered after an 11-s wait for its first token (its deadline is 12 s
+    /// WO-158: a mode on a long transcript is still answered after an 11-s wait for its first token (its deadline is 15 s
     /// by <see cref="CustomModes.FirstTokenTimeout"/>), while the same request with the clean-up's 10-s deadline times out.
     /// Both run at once, so the test takes about 11 s.
     /// </summary>
@@ -343,8 +343,8 @@ public class ProfileModeRunTests
     [Trait("Category", "Timing")]
     public async Task ALongTranscriptsModeWaitsLongerForItsFirstToken()
     {
-        var transcript = string.Join(" ", Enumerable.Repeat(Transcript, 250));
-        Assert.Equal(12, CustomModes.FirstTokenTimeout(transcript));
+        var transcript = string.Join(" ", Enumerable.Repeat(Transcript, 600));
+        Assert.Equal(15, CustomModes.FirstTokenTimeout(transcript));
         var server = new Server { Text = "Notes: the meeting moved to Thursday.", Delay = TimeSpan.FromSeconds(11) };
         var route = CustomModes.Route(server.Route(), Email.Instruction);
         var mode = CustomModes.Run(transcript, route, null);
@@ -369,6 +369,27 @@ public class ProfileModeRunTests
         // The ahead-of-time key holds it: a request started with another model isn't taken over.
         var at = new ModeSpeculation(Transcript, big.Id, big.Instruction, Model: "big");
         Assert.False(ModeSpeculation.Reuses(at, at with { Model = "" }));
+    }
+
+    /// <summary>
+    /// WO-166: the mode's model was chosen from another provider than the clean-up's now: the request carries the
+    /// clean-up's model and nothing fails; switched back, the mode's own model again.
+    /// </summary>
+    [Fact]
+    public async Task AfterAProviderSwitchAModeAsksForTheCleanUpsModel()
+    {
+        var server = new Server { Text = "Hi Sam, the meeting has moved to Thursday." };
+        var elsewhere = Email with { Model = "gpt-5-mini", ModelProvider = "openai" };
+        var switched = CustomModes.Routes(server.Route(), null, elsewhere);
+        Assert.False(switched.Primary.Options.CustomOwnModel);
+        var outcome = await CustomModes.Run(Transcript, switched.Primary, switched.Backup);
+        Assert.Equal("Hi Sam, the meeting has moved to Thursday.", outcome.Text);
+        Assert.Empty(outcome.Fallbacks);
+        Assert.Contains(Email.Instruction, Assert.Single(server.SystemMessages));
+        Assert.Equal(["m"], server.Models);
+        var here = CustomModes.Routes(server.Route(), null, elsewhere with { ModelProvider = "openrouter" });
+        await CustomModes.Run(Transcript, here.Primary, here.Backup);
+        Assert.Equal(["m", "gpt-5-mini"], server.Models);
     }
 
     /// <summary>

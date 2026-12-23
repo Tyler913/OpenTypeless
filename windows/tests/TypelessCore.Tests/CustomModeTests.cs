@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -49,6 +50,52 @@ public class CustomModeTests
             if (Text(item["trimmedInstruction"]) is { } trimmed) Assert.Equal(trimmed, CustomModes.TrimmedInstruction((string)item["instruction"]!));
         }
         foreach (var problem in Enum.GetValues<CustomModeProblem>()) Assert.NotEmpty(problem.Message());
+    }
+
+    /// <summary>
+    /// WO-177: an editor's fields, each kept by itself (custom-mode-cases.json "editing"), what waits as a draft, and what
+    /// the page says as the editor is left.
+    /// </summary>
+    [Fact]
+    public void AnEditorsFieldsAreKeptEachByItself()
+    {
+        var mode = new CustomMode("mail", "Email reply", "Reply as an email.", Model: "own", ModelProvider: "groq");
+        CustomMode[] existing = [mode, new("notes", "Notes", "Take notes.")];
+        static string Of(JsonNode node) => node.GetValueKind() == JsonValueKind.Number ? new string('a', (int)node) : (string)node!;
+        var ui = CultureInfo.CurrentUICulture;
+        try
+        {
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en-US");
+            foreach (var item in File("custom-mode-cases.json")["editing"]!.AsArray())
+            {
+                var label = (string)item!["name"]!;
+                var (name, instruction) = ((string)item["modeName"]!, Of(item["instruction"]!));
+                var edit = CustomModes.Edited(mode, name, instruction, existing);
+                Assert.True(mode with { Name = (string)item["keptName"]!, Instruction = Of(item["keptInstruction"]!) } == edit.Mode, label);
+                Assert.True(Text(item["nameProblem"]) == edit.NameProblem?.RawValue(), label);
+                Assert.True(Text(item["instructionProblem"]) == edit.InstructionProblem?.RawValue(), label);
+                // What's kept is always a mode Settings takes.
+                Assert.Null(CustomModes.Validate(edit.Mode.Name, edit.Mode.Instruction, existing, mode.Id));
+                var drafts = new ModeDrafts();
+                drafts.Note(edit, name, instruction);
+                Assert.True((edit.NameProblem is null ? null : name) == drafts.Of(mode.Id)?.Name, label);
+                Assert.True((edit.InstructionProblem is null ? null : instruction) == drafts.Of(mode.Id)?.Instruction, label);
+                Assert.True(Text(item["line"]) == drafts.KeptLine(mode), label + ": " + drafts.KeptLine(mode));
+                // Made valid, nothing waits any more.
+                drafts.Note(CustomModes.Edited(mode, "Mail", "Write.", existing), "Mail", "Write.");
+                Assert.Null(drafts.Of(mode.Id));
+                Assert.Null(drafts.KeptLine(mode));
+            }
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = ui;
+        }
+        // The editor's counters count as macOS does.
+        foreach (var item in File("custom-mode-cases.json")["characterCounts"]!.AsArray())
+        {
+            Assert.Equal((int)item!["count"]!, TextMetrics.CharacterCount((string)item["text"]!));
+        }
     }
 
     [Fact]
@@ -156,13 +203,36 @@ public class CustomModeTests
             var name = (string)item!["name"]!;
             var text = string.Concat(Enumerable.Repeat((string)item["unit"]!, (int)item["count"]!));
             Assert.True((int)item["tokenEstimate"]! == CustomModes.TokenEstimate(text), name + ": " + CustomModes.TokenEstimate(text));
-            Assert.True((double)item["seconds"]! == CustomModes.FirstTokenTimeout(text), name + ": " + CustomModes.FirstTokenTimeout(text));
+            var seconds = CustomModes.FirstTokenTimeout(text, ownModel: item["ownModel"] is { } own && (bool)own);
+            Assert.True((double)item["seconds"]! == seconds, name + ": " + seconds);
         }
+        Assert.Contains(cases, item => item!["ownModel"] is { } own && (bool)own);
         // Never under the clean-up's own, never over 45.
         foreach (var count in new[] { 0, 1, 3_999, 4_000, 200_000, 1_000_000 })
         {
             var seconds = CustomModes.FirstTokenTimeout(new string('a', count));
             Assert.InRange(seconds, ApiClient.PolishFirstTokenTimeout, 45);
+        }
+    }
+
+    /// <summary>WO-165: how long a mode's request runs before the backup joins it (custom-mode-cases.json "hedgeDelay").</summary>
+    [Fact]
+    public void AModesHedgeDelay()
+    {
+        var cases = File("custom-mode-cases.json")["hedgeDelay"]!.AsArray();
+        Assert.Equal([0, 1_000, 3_000, 24_000], cases.Select(item => (int)item!["tokenEstimate"]!));
+        foreach (var item in cases)
+        {
+            var name = (string)item!["name"]!;
+            var text = string.Concat(Enumerable.Repeat((string)item["unit"]!, (int)item["count"]!));
+            Assert.True((int)item["tokenEstimate"]! == CustomModes.TokenEstimate(text), name + ": " + CustomModes.TokenEstimate(text));
+            Assert.True(Math.Abs((double)item["seconds"]! - CustomModes.HedgeDelay(text)) < 1e-9, name + ": " + CustomModes.HedgeDelay(text));
+            Assert.Equal(CustomModes.HedgeDelay(text), CustomModes.HedgeDelay((int)item["tokenEstimate"]!));
+        }
+        // Never before the clean-up's own backup, never after 5 s.
+        foreach (var tokens in new[] { 0, 1, 999, 1_001, 18_800, 1_000_000 })
+        {
+            Assert.InRange(CustomModes.HedgeDelay(tokens), HedgedPolish.DefaultHedgeDelay, 5);
         }
     }
 
@@ -176,8 +246,9 @@ public class CustomModeTests
             ["couldntRun"] = CustomModes.RedoFailure(name, false, null),
             ["tooLong"] = CustomModes.RedoFailure(name, true, PolishFallback.Truncated),
             ["tookTooLong"] = CustomModes.RedoFailure(name, true, null, timedOut: true),
+            ["tookTooLongOwn"] = CustomModes.RedoFailure(name, true, null, timedOut: true, ownModel: true),
         };
-        Assert.Equal(3, says.Values.Distinct().Count());
+        Assert.Equal(4, says.Values.Distinct().Count());
         Assert.All(says.Values, message => Assert.Contains(name, message));
         foreach (var item in File("custom-mode-cases.json")["redoFailure"]!.AsArray())
         {
@@ -187,9 +258,67 @@ public class CustomModeTests
                 "failed" => PolishFallback.Failed,
                 _ => (PolishFallback?)null,
             };
-            var message = CustomModes.RedoFailure(name, (bool)item["isFile"]!, fallback, (bool)item["timedOut"]!);
+            var message = CustomModes.RedoFailure(name, (bool)item["isFile"]!, fallback, (bool)item["timedOut"]!,
+                                                  ownModel: item["ownModel"] is { } own && (bool)own);
             Assert.True(says[(string)item["says"]!] == message, (string)item["name"]! + ": " + message);
         }
+        // In English, as the order words them (WO-168).
+        var ui = CultureInfo.CurrentUICulture;
+        try
+        {
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en-US");
+            Assert.Equal("“Meeting notes” took too long to answer — try again, or choose a faster clean-up model",
+                         CustomModes.RedoFailure(name, true, null, timedOut: true));
+            Assert.Equal("“Meeting notes” took too long to answer — try again, or choose a faster model for it",
+                         CustomModes.RedoFailure(name, true, null, timedOut: true, ownModel: true));
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = ui;
+        }
+    }
+
+    /// <summary>
+    /// WO-166: the provider a mode's model was chosen from: where the model applies, what a list read is given, and what
+    /// Settings keeps of an edit (custom-mode-cases.json "modelProvider").
+    /// </summary>
+    [Fact]
+    public void AModesModelBelongsToItsProvider()
+    {
+        var section = File("custom-mode-cases.json")["modelProvider"]!;
+        static ProviderId Provider(JsonNode? node) => Enum.GetValues<ProviderId>().Single(id => id.RawValue() == (string)node!);
+        static CustomMode With(JsonNode? node) => new("x", "X", "Do it.", Model: Text(node!["model"]), ModelProvider: Text(node["modelProvider"]));
+        foreach (var item in section["applies"]!.AsArray())
+        {
+            var name = (string)item!["name"]!;
+            var mode = With(item);
+            var model = CustomModes.Model(mode, Provider(item["provider"]));
+            Assert.True(Text(item["applies"]) == model, name + ": " + model);
+            // And the request to that provider asks for it, or for the clean-up's.
+            var client = new ApiClient(new ProviderEndpoint(Provider(item["provider"]), new Uri("https://example.invalid/v1"), "k"));
+            var (primary, _) = CustomModes.Routes(new PolishRoute(client, new PolishOptions("clean")), null, mode);
+            Assert.True((model ?? "clean") == primary.Options.Model, name + ": " + primary.Options.Model);
+            Assert.True((model != null) == primary.Options.CustomOwnModel, name);
+        }
+        var loaded = section["loaded"]!;
+        var (modes, dropped) = CustomModes.Decode(JsonNode.Parse(loaded["saved"]!.ToJsonString()));
+        Assert.Equal(0, dropped);
+        var named = CustomModes.WithModelProviders(modes, Provider(loaded["provider"]));
+        Assert.Equal(loaded["modes"]!.AsArray().Select(m => (Text(m!["model"]), Text(m["modelProvider"]))),
+                     named.Select(m => (m.Model, m.ModelProvider)));
+        // Read again, with another provider by then: as they were, and an unknown provider is written back as it is.
+        var again = CustomModes.Decode(JsonNode.Parse(CustomModes.Encode(named).ToJsonString())).Modes;
+        Assert.Equal(named, again);
+        Assert.Equal(named, CustomModes.WithModelProviders(again, ProviderId.Groq));
+        foreach (var item in section["updated"]!.AsArray())
+        {
+            var kept = CustomModes.Updated(With(item!["mode"]), With(item["was"]), Provider(item["provider"]));
+            Assert.True(With(item["kept"]) == kept, (string)item["name"]! + ": " + kept.Model + ", " + kept.ModelProvider);
+        }
+        // Chosen in the editor, and back to the clean-up's.
+        var chosen = CustomModes.Choosing(" big ", ProviderId.OpenAI, new CustomMode("x", "X", "Do it."));
+        Assert.Equal(("big", "openai"), (chosen.Model, chosen.ModelProvider));
+        Assert.Equal(new CustomMode("x", "X", "Do it."), CustomModes.Choosing(null, ProviderId.OpenAI, chosen));
     }
 
     /// <summary>WO-161: a mode's own model, saved and read back as macOS does, and the model each route asks for (custom-mode-cases.json "modeModel").</summary>

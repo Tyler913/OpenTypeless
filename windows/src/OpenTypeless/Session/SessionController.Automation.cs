@@ -134,7 +134,29 @@ public sealed partial class SessionController
     // MARK: - Redo a dictation
 
     /// <summary>A redo is under way: one at a time.</summary>
-    public bool Redoing { get; private set; }
+    public bool Redoing => _redoRuns.IsRunning;
+
+    /// <summary>Which redo is under way, and whether the capsule is its (WO-167).</summary>
+    private readonly RedoRuns _redoRuns = new();
+    /// <summary>Cancels the redo under way; disposed by its own run, once it has wound down.</summary>
+    private CancellationTokenSource? _redoCancel;
+    /// <summary>WO-165: the modes that have said, since the app started, that the backup answered for their own model.</summary>
+    private readonly ModeBackupNotices _modeBackupNotices = new();
+
+    /// <summary>
+    /// Esc, or the ✕ or ■ of a redo's capsule (WO-167): its request is cancelled, the capsule goes at once and the next redo
+    /// can start. The entry and the clipboard stay as they are, whatever still comes back (see <see cref="RunRedo"/>).
+    /// </summary>
+    private void StopRedo()
+    {
+        if (!_redoRuns.Stop()) return;
+        var cancel = _redoCancel;
+        _redoCancel = null;
+        Note("redo stopped");
+        AppLog.Info("session", "redo stopped");
+        Hud.Show(new HudPhase.Hidden());
+        cancel?.Cancel();
+    }
 
     /// <summary>"Redo last dictation" (a link): the newest finished dictation (see <see cref="LastDictation.Redoable"/>).</summary>
     public void RedoLast(RedoChoice choice)
@@ -182,15 +204,17 @@ public sealed partial class SessionController
             Hud.Show(new HudPhase.Error(RedoModeGone), 3);
             return;
         }
-        Redoing = true;
+        if (_redoRuns.Start() is not { } run) return;
         Note($"redo {saved.Id} → {choice}");
         _ = Run();
 
         async Task Run()
         {
+            using var cancel = new CancellationTokenSource();
+            _redoCancel = cancel;
             try
             {
-                await RunRedo(saved, choice);
+                await RunRedo(saved, choice, run, cancel.Token);
             }
             catch (Exception error)
             {
@@ -198,7 +222,8 @@ public sealed partial class SessionController
             }
             finally
             {
-                Redoing = false;
+                // Stopped, it ended then, and another one may be under way.
+                if (_redoRuns.End(run)) _redoCancel = null;
             }
         }
     }
@@ -206,7 +231,11 @@ public sealed partial class SessionController
     /// <summary>A redo as a mode that's been deleted or switched off since it was chosen.</summary>
     private static string RedoModeGone => L("这个模式已删除或已关闭，记录没有改动", "That mode was deleted or is off — the entry is unchanged");
 
-    private async Task RunRedo(DictationRecord saved, RedoChoice choice)
+    /// <param name="run">
+    /// Its number (see <see cref="RedoRuns"/>). Once it's been stopped, nothing that comes back changes the entry or the
+    /// clipboard; what its requests may have cost is counted (WO-167).
+    /// </param>
+    private async Task RunRedo(DictationRecord saved, RedoChoice choice, int run, CancellationToken token)
     {
         // A file's transcript as it was transcribed: no layout commands were said to it (WO-145).
         var layout = saved.IsFile ? SpokenLayout.Layout(saved.RawText, false) : LaidOutTranscript(saved.RawText);
@@ -220,10 +249,14 @@ public sealed partial class SessionController
             ShowRedoNotice(new HudPhase.Error(RedoModeGone));
             return;
         }
+        var meter = new RequestMeter();
+        // The redo's mode asks for its own model (WO-166): what the messages name.
+        var ownModel = redoMode != null && CustomModes.Model(redoMode, _settings.PolishProvider) != null;
         if (choice.UsesCleanUpModel)
         {
             if (State == SessionPhase.Idle)
             {
+                _redoRuns.CapsuleShown();
                 Hud.ShowWorking(polishes: true);
                 Hud.Model.Progress.Reach(new ProcessingProgress.Milestone.Transcribed());
             }
@@ -232,23 +265,34 @@ public sealed partial class SessionController
                 result = choice switch
                 {
                     RedoChoice.CleanUp cleanUp => await Polish(layout.Body, dictation.WithStrength(cleanUp.Strength), null, null, null, null,
-                                                               CancellationToken.None, dictatedLineBreaks: layout.DictatedBreaks),
+                                                               token, dictatedLineBreaks: layout.DictatedBreaks, meter: meter),
                     RedoChoice.Translate translate => await Polish(layout.Body, dictation, translate.Target, null, null, null,
-                                                                   CancellationToken.None, dictatedLineBreaks: layout.DictatedBreaks),
-                    RedoChoice.Mode when redoMode != null => await CustomAnswer(layout.Body, redoMode, dictation, null, CancellationToken.None),
+                                                                   token, dictatedLineBreaks: layout.DictatedBreaks, meter: meter),
+                    RedoChoice.Mode when redoMode != null => await CustomAnswer(layout.Body, redoMode, dictation, null, token, meter: meter),
                     _ => null,
                 };
             }
             catch (Exception error)
             {
+                if (!_redoRuns.IsCurrent(run))
+                {
+                    ChargeStoppedRedo(meter);
+                    return;
+                }
                 AppLog.Info("session", $"redo {saved.Id} failed: {AppLog.Kind(error)}");
-                // WO-158: a mode on a file that took too long to start answering says so, and what to try.
+                // WO-158: a mode on a file that took too long to answer says so, and what to try.
                 if (redoMode != null && saved.IsFile && ApiException.From(error).IsTimeout)
                 {
-                    ShowRedoNotice(new HudPhase.Error(CustomModes.RedoFailure(redoMode.Name, true, null, timedOut: true)));
+                    ShowRedoNotice(new HudPhase.Error(CustomModes.RedoFailure(redoMode.Name, true, null, timedOut: true, ownModel: ownModel)));
                     return;
                 }
                 ShowRedoNotice(new HudPhase.Error(L($"未能重新整理：{error.Message}", $"Couldn't redo: {error.Message}")));
+                return;
+            }
+            // Its answer came as it was stopped: dropped.
+            if (!_redoRuns.IsCurrent(run))
+            {
+                ChargeStoppedRedo(meter);
                 return;
             }
         }
@@ -265,7 +309,7 @@ public sealed partial class SessionController
                 // WO-149: a file's answer cut off says why, and what works better.
                 ShowRedoNotice(new HudPhase.Error(redoMode != null
                     ? CustomModes.RedoFailure(modeName, saved.IsFile, result.Parts.Count > 0 ? result.Parts[0].Fallback : null,
-                                              timedOut: result.Parts.Count > 0 && result.Parts[0].Error?.IsTimeout == true)
+                                              timedOut: result.Parts.Count > 0 && result.Parts[0].Error?.IsTimeout == true, ownModel: ownModel)
                     : choice is RedoChoice.Translate
                         ? L("未能翻译，记录没有改动", "Couldn't translate — the entry is unchanged")
                         : L("未能整理，记录没有改动", "Couldn't clean up — the entry is unchanged")));
@@ -305,6 +349,11 @@ public sealed partial class SessionController
         TextInserter.CopyToClipboard(expanded);
         Note($"redo {saved.Id} → copied");
         ShowRedoNotice(new HudPhase.Copied());
+        // WO-165: as after a dictation in the mode.
+        if (redoMode != null && result != null && _modeBackupNotices.Notice(redoMode, _settings.PolishProvider, result) is { } told)
+        {
+            Hud.ShowWhenFree(new HudPhase.Error(told), 3);
+        }
     }
 
     /// <summary>
@@ -358,6 +407,24 @@ public sealed partial class SessionController
     /// <summary>Adds a redo's clean-up requests to the entry's cost and this month's spend.</summary>
     private void ChargeRedo(DictationRecord record, SegmentedPolishResult result)
     {
+        var cost = CountRedo(result.Billed);
+        if (cost > 0) record.Cost = (record.Cost ?? 0) + cost;
+    }
+
+    /// <summary>
+    /// What a stopped redo's requests may have cost goes to this month's spend (WO-167): those that had answered, and the
+    /// ones cancelled at the estimate a cancelled race already uses. The entry stays as it was.
+    /// </summary>
+    private void ChargeStoppedRedo(RequestMeter meter)
+    {
+        var billed = meter.Billed;
+        Note($"redo stopped: {billed.Count} request(s) counted");
+        if (billed.Count > 0) CountRedo(billed);
+    }
+
+    /// <summary>Adds <paramref name="requests"/> (a redo's, or a trial's) to this month's spend; returns what they cost, as far as their models have a price.</summary>
+    private double CountRedo(IReadOnlyList<BilledRequest> requests)
+    {
         var prices = PriceStore.Shared;
         var cost = 0.0;
         var unpriced = 0;
@@ -367,9 +434,38 @@ public sealed partial class SessionController
             if (CostEstimator.Chat(usage, prices.Price(provider, model), provider == ProviderId.OpenRouter) is { } price) cost += price;
             else unpriced++;
         }
-        foreach (var request in result.Billed) Add(request.Usage, request.Provider, request.Model);
-        if (cost > 0) record.Cost = (record.Cost ?? 0) + cost;
+        foreach (var request in requests) Add(request.Usage, request.Provider, request.Model);
         if (UsageStore.Shared.RecordCleanUp(cost, unpriced) is { } reminder) Hud.ShowWhenFree(new HudPhase.Spending(reminder), 4);
+        return cost;
+    }
+
+    // MARK: - A trial
+
+    /// <summary>
+    /// "Try it" (WO-178): <paramref name="said"/> through <paramref name="mode"/>, or through the clean-up without one, as a
+    /// dictation of it would go with no app profile: the vocabulary, the preferences, the learned style and the backup
+    /// included. A mode's context isn't read. The text goes back to the page that asked and nowhere else: no History entry,
+    /// no clipboard, no capsule. What its requests cost counts in the month's spend. Neither the text nor the instruction is
+    /// ever logged. Cancelling <paramref name="token"/> stops it. As macOS' <c>trial</c>.
+    /// </summary>
+    internal async Task<TrialOutcome> Try(string said, CustomMode? mode, CancellationToken token)
+    {
+        var layout = LaidOutTranscript(TrySample.Cut(said));
+        var dictation = _settings.GlobalDictationSettings;
+        var pairs = _settings.VocabularyReplacements;
+        string Written(string text) => layout.Around(VocabularyEntry.Replace(text, pairs).Text);
+        // The clean-up is off: the text goes in as it was said, and nothing is asked.
+        if (mode is null && dictation.EffectiveStrength == PolishStrength.Off) return new TrialOutcome.Answered(Written(layout.Body), null, null, 0);
+        var outcome = await Trial.Run(
+            billed =>
+            {
+                if (billed.Count > 0) CountRedo(billed);
+            },
+            (meter, stop) => mode is null
+                ? Polish(layout.Body, dictation, null, null, null, null, stop, dictatedLineBreaks: layout.DictatedBreaks, meter: meter)
+                : CustomAnswer(layout.Body, mode, dictation, null, stop, meter: meter),
+            token);
+        return outcome is TrialOutcome.Answered answer ? answer with { Text = Written(answer.Text) } : outcome;
     }
 
     // MARK: - Links
@@ -386,8 +482,8 @@ public sealed partial class SessionController
         if (link.NeedsPermission && !_settings.LinksStartDictation)
         {
             Hud.Show(new HudPhase.Error(link.OpensMicrophone
-                ? L("链接不能开始听写：在设置的“按键与模式”里打开", "Links can't start dictation — turn it on in Settings → Keys & modes")
-                : L("链接已关闭：在设置的“按键与模式”里打开", "Links are off — turn them on in Settings → Keys & modes")), 3);
+                ? L("链接不能开始听写：在设置的“通用”里打开", "Links can't start dictation — turn it on in Settings → General")
+                : L("链接已关闭：在设置的“通用”里打开", "Links are off — turn them on in Settings → General")), 3);
             return;
         }
         switch (link)

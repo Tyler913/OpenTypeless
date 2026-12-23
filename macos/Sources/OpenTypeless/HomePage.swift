@@ -98,8 +98,8 @@ struct HomePage: View {
                 ActivityLegend()
             } content: {
                 // As tall as the figures beside it. WO-139: the grid Space.m under the title (the header's Space.s and
-                // Space.xs more), its squares as big as the width and the height both allow; any height left over at the
-                // largest square goes under the grid, not above it (3.19.0 centred it, a ~50 pt band over the months).
+                // Space.xs more), its squares as big as the card's height allows (WO-172); any height left over goes under
+                // the grid, not above it (3.19.0 centred it, a ~50 pt band over the months).
                 ActivityHeatmap(ledger: ledger, today: today)
                     .padding(.horizontal, Space.l)
                     .padding(.top, Space.xs)
@@ -884,7 +884,7 @@ private struct ModesRow: View {
                 .accessibilityAddTraits(.isHeader)
             TileGrid(minCell: minCell) {
                 ForEach(HomeMode.allCases, id: \.self) { mode in
-                    ModeTile(title: mode.title, caption: caption(mode), page: mode.page, symbol: symbol(mode),
+                    ModeTile(title: mode.title, caption: caption(mode), page: mode.page, symbol: mode.symbol,
                              isOn: binding(mode)) {
                         navigation.land(on: anchor(mode))
                     }
@@ -926,13 +926,6 @@ private struct ModesRow: View {
         return L("按住 \(key.displayName)", "Hold \(key.displayName)")
     }
 
-    /// The tile's glyph: the outline set at one size. Translate's own symbol ("translate") is a filled glyph half as wide
-    /// again as the others (round 9b), so the tile uses the outline bubble; `HomeMode.symbol` should follow (WO-44
-    /// report), and this then goes.
-    private func symbol(_ mode: HomeMode) -> String {
-        mode == .translate ? "character.bubble" : mode.symbol
-    }
-
     /// "Hold Fn" for Dictate, Ask's keys (or "Set a key"), "Fn + ⇧ → English" for Translate (the language, localised, once
     /// translation is on), "Fn + ⌃" for Edit selection, the fixed line for the others.
     private func caption(_ mode: HomeMode) -> String {
@@ -965,14 +958,17 @@ private struct ModesRow: View {
 
 extension HomeMode {
     /// The settings row a mode's tile lands on (the settings index's titles): each mode's own row in Keys & modes' Modes
-    /// (WO-105), under the name the tile shows; Dictate's is Start dictating.
+    /// (WO-105), under the name the tile shows; Dictate's is Start dictating, and Live preview's is in Recording & text's
+    /// While recording (WO-169).
     static func anchor(_ mode: HomeMode) -> SettingsAnchor {
         switch mode {
         case .dictate:
             return SettingsAnchor(page: .keys, section: L("听写快捷键", "Dictation shortcut"),
                                   row: L("开始听写", "Start dictating"))
-        case .ask, .editSelection, .translate, .livePreview:
+        case .ask, .editSelection, .translate:
             return SettingsAnchor(page: .keys, section: HomeMode.sectionTitle, row: mode.title)
+        case .livePreview:
+            return SettingsAnchor(page: .recording, section: L("录音时", "While recording"), row: mode.title)
         case .learnStyle:
             return SettingsAnchor(page: .style, section: L("写作风格", "Writing style"),
                                   row: L("学习我的写作风格", "Learn my writing style"))
@@ -1707,9 +1703,9 @@ extension SectionCard where Trailing == EmptyView {
 }
 
 /// GitHub-style grid of the last weeks: one column per week, one square per day, shaded in amber (the voice colour) by
-/// how much was dictated, today's square ringed in crimson (the caret: "you are here"). As many weeks as fit the width
-/// are shown, up to a year, and the squares grow to fill the card: as big as its width and its height both allow
-/// (WO-139, `RowFit.activityGrid`), the grid at the top of the room it's given.
+/// how much was dictated, today's square ringed in crimson (the caret: "you are here"). The card's height chooses the
+/// square and its width the weeks, up to a year, so the grid fills the card (WO-139, WO-172, `RowFit.activityGrid`), at
+/// the top of the room it's given.
 struct ActivityHeatmap: View {
     let ledger: UsageLedger
     let today: CalendarDay
@@ -1740,9 +1736,8 @@ struct ActivityHeatmap: View {
     private let monthRow: CGFloat = Space.l
 
     var body: some View {
-        // WO-139: weeks = clamp(⌊(W + gap) / (11 + gap)⌋, 4, 53) for the width after the labels W; the square the smaller
-        // of the width's (W − gap·(weeks − 1)) / weeks, not rounded down, so the grid reaches the card's trailing edge
-        // (round 9b), and the height's, 11 to 16.
+        // WO-172: the height chooses the square (11 to 18), then as many weeks as fit the width, 4 to 53, and the square
+        // is stretched, not rounded, so the grid reaches the card's trailing edge (round 9b) within the height.
         let metrics = RowFit.activityGrid(width: Double(width), height: Double(height), monthRow: Double(monthRow))
         let cell = CGFloat(metrics.cell)
         // What it asks for: its squares as the width gives them, at most 14 (3.19.0's), so stacked under the figures it's

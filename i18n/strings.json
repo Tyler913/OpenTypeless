@@ -1646,15 +1646,6 @@
     "fr": "Choisissez un modèle rapide d’un autre éditeur pour qu’ils soient rarement lents en même temps",
     "de": "Wähle ein schnelles Modell eines anderen Herstellers, damit selten beide gleichzeitig langsam sind"
   },
-  "{0} has no API key yet": {
-    "ja": "{0} の API キーがまだ設定されていません",
-    "ko": "{0}에 아직 API 키가 없습니다",
-    "es": "{0} aún no tiene clave de API",
-    "pt": "{0} ainda não tem chave de API",
-    "ru": "У {0} ещё нет API-ключа",
-    "fr": "{0} n’a pas encore de clé API",
-    "de": "{0} hat noch keinen API-Schlüssel"
-  },
   "Add key": {
     "ja": "キーを追加",
     "ko": "키 추가",
@@ -4004,15 +3995,6 @@
     "fr": "Modifier l’extrait",
     "de": "Textbaustein bearbeiten"
   },
-  "Trigger, e.g. my email": {
-    "ja": "トリガー（例：私のメール）",
-    "ko": "트리거(예: 내 이메일)",
-    "es": "Activador, p. ej. mi correo",
-    "pt": "Gatilho, ex.: meu e-mail",
-    "ru": "Триггер, например: мой email",
-    "fr": "Déclencheur, p. ex. mon e-mail",
-    "de": "Auslöser, z. B. meine E-Mail"
-  },
   "What goes in instead (can be several lines)": {
     "ja": "代わりに入るテキスト（複数行可）",
     "ko": "대신 들어갈 텍스트(여러 줄 가능)",
@@ -4904,6 +4886,33 @@
     "fr": "Si « {0} » échoue",
     "de": "Falls „{0}“ nicht läuft"
   },
+  "Clean-up and layout": {
+    "ja": "整形とレイアウト",
+    "ko": "다듬기와 레이아웃",
+    "es": "Limpieza y formato",
+    "pt": "Limpeza e formatação",
+    "ru": "Очистка и оформление",
+    "fr": "Nettoyage et mise en forme",
+    "de": "Bereinigung und Layout"
+  },
+  "as the app does": {
+    "ja": "アプリに合わせる",
+    "ko": "앱에 맞춤",
+    "es": "según la app",
+    "pt": "conforme o app",
+    "ru": "как принято в приложении",
+    "fr": "selon l’app",
+    "de": "wie in der App üblich"
+  },
+  "If “{0}” can't run: {1}": {
+    "ja": "「{0}」を実行できないとき：{1}",
+    "ko": "‘{0}’ 실행이 안 될 때: {1}",
+    "es": "Si «{0}» falla: {1}",
+    "pt": "Se “{0}” falhar: {1}",
+    "ru": "Если «{0}» не сработает: {1}",
+    "fr": "Si « {0} » échoue : {1}",
+    "de": "Falls „{0}“ nicht läuft: {1}"
+  },
   "In this app only. They're added after your clean-up preferences under Style, and go with your mode when one runs here (its instruction wins). e.g. “Use a more formal tone”, “Sign off as Sam”.": {
     "ja": "このアプリでだけ使われます。「スタイル」の整形の好みのあとに加わり、ここでモードを使うときはモードにも渡されます（モードの指示が優先）。例：「よりていねいな口調にする」「署名は Sam にする」。",
     "ko": "이 앱에서만 적용됩니다. ‘스타일’의 다듬기 선호 설정 뒤에 덧붙여지며, 여기서 모드를 쓸 때는 모드에도 전달됩니다(모드의 지시가 우선). 예: “더 격식 있는 어조로”, “서명은 Sam으로”.",
@@ -5093,15 +5102,6 @@
     "fr": "Près du curseur de texte",
     "de": "Am Textcursor"
   },
-  "Spelling": {
-    "ja": "表記",
-    "ko": "철자",
-    "es": "Ortografía",
-    "pt": "Ortografia",
-    "ru": "Написание",
-    "fr": "Orthographe",
-    "de": "Schreibweise"
-  },
   "Tapping Fn may open the emoji picker": {
     "ja": "Fn をタップすると絵文字ピッカーが開くことがあります",
     "ko": "Fn을 탭하면 이모티콘 선택기가 열릴 수 있습니다",
@@ -5254,6 +5254,132 @@
     "ru": "Добавить провайдера",
     "fr": "Ajouter un fournisseur",
     "de": "Anbieter hinzufügen"
+  },
+  "Providers": {
+    "ja": "プロバイダ",
+    "ko": "제공업체",
+    "es": "Proveedores",
+    "pt": "Provedores",
+    "ru": "Провайдеры",
+    "fr": "Fournisseurs",
+    "de": "Anbieter"
+  },
+  "More providers": {
+    "ja": "ほかのプロバイダ",
+    "ko": "다른 제공업체",
+    "es": "Más proveedores",
+    "pt": "Mais provedores",
+    "ru": "Другие провайдеры",
+    "fr": "Autres fournisseurs",
+    "de": "Weitere Anbieter"
+  },
+  "Online": {
+    "ja": "オンライン",
+    "ko": "온라인",
+    "es": "En línea",
+    "pt": "Online",
+    "ru": "Онлайн",
+    "fr": "En ligne",
+    "de": "Online"
+  },
+  "On this Mac": {
+    "ja": "この Mac",
+    "ko": "이 Mac",
+    "es": "En este Mac",
+    "pt": "Neste Mac",
+    "ru": "На этом Mac",
+    "fr": "Sur ce Mac",
+    "de": "Auf diesem Mac"
+  },
+  "On this PC": {
+    "ja": "この PC",
+    "ko": "이 PC",
+    "es": "En este PC",
+    "pt": "Neste PC",
+    "ru": "На этом ПК",
+    "fr": "Sur ce PC",
+    "de": "Auf diesem PC"
+  },
+  "Where it runs": {
+    "ja": "文字起こしの場所",
+    "ko": "실행 위치",
+    "es": "Dónde se ejecuta",
+    "pt": "Onde é executado",
+    "ru": "Где работает",
+    "fr": "Où ça s’exécute",
+    "de": "Wo sie läuft"
+  },
+  "Strength": {
+    "ja": "強さ",
+    "ko": "강도",
+    "es": "Intensidad",
+    "pt": "Intensidade",
+    "ru": "Степень",
+    "fr": "Intensité",
+    "de": "Stärke"
+  },
+  "Address: standard": {
+    "ja": "アドレス：標準",
+    "ko": "주소: 기본",
+    "es": "Dirección: estándar",
+    "pt": "Endereço: padrão",
+    "ru": "Адрес: стандартный",
+    "fr": "Adresse : standard",
+    "de": "Adresse: Standard"
+  },
+  "{0} needs a key to work": {
+    "ja": "{0} を使うにはキーが必要です",
+    "ko": "{0}: 사용하려면 키가 필요합니다",
+    "es": "{0} necesita una clave",
+    "pt": "{0} precisa de uma chave",
+    "ru": "Для {0} нужен ключ",
+    "fr": "{0} a besoin d’une clé",
+    "de": "{0} braucht einen Schlüssel"
+  },
+  "Checking the {0} key…": {
+    "ja": "{0} のキーを確認中…",
+    "ko": "{0} 키 확인 중…",
+    "es": "Comprobando la clave de {0}…",
+    "pt": "Verificando a chave de {0}…",
+    "ru": "Проверяем ключ {0}…",
+    "fr": "Vérification de la clé {0}…",
+    "de": "{0}-Schlüssel wird geprüft …"
+  },
+  "{0} works": {
+    "ja": "{0} を使えます",
+    "ko": "{0}: 사용할 수 있습니다",
+    "es": "{0} funciona",
+    "pt": "{0} funciona",
+    "ru": "{0} работает",
+    "fr": "{0} fonctionne",
+    "de": "{0} funktioniert"
+  },
+  "Get a key": {
+    "ja": "キーを取得",
+    "ko": "키 받기",
+    "es": "Obtener clave",
+    "pt": "Obter chave",
+    "ru": "Получить ключ",
+    "fr": "Obtenir une clé",
+    "de": "Schlüssel holen"
+  },
+  "On this Mac uses the speech recognition built into macOS: no API key, and your recording never leaves it. A language's speech model is downloaded the first time you use it. Clean-up still uses its provider below; without one, the text goes in as recognised.": {
+    "ja": "「この Mac」は macOS に組み込まれた音声認識を使います。API キーは不要で、録音が Mac の外に出ることはありません。言語ごとの音声モデルは初めて使うときにダウンロードされます。整形には引き続き下のプロバイダを使い、設定がなければ認識結果がそのまま入力されます。",
+    "ko": "‘이 Mac’은 macOS에 내장된 음성 인식을 사용합니다. API 키가 필요 없고 녹음이 Mac 밖으로 나가지 않습니다. 언어별 음성 모델은 처음 사용할 때 다운로드됩니다. 정리는 계속 아래 제공업체를 사용하며, 설정이 없으면 인식된 텍스트가 그대로 입력됩니다.",
+    "es": "«En este Mac» usa el reconocimiento de voz integrado en macOS: sin clave de API, y la grabación nunca sale de él. El modelo de voz de cada idioma se descarga la primera vez que lo usas. La limpieza sigue usando su proveedor de abajo; sin él, el texto se inserta tal como se reconoció.",
+    "pt": "“Neste Mac” usa o reconhecimento de fala integrado ao macOS: sem chave de API, e a gravação nunca sai dele. O modelo de fala de cada idioma é baixado na primeira vez que você o usa. A limpeza continua usando o provedor abaixo; sem ele, o texto entra como foi reconhecido.",
+    "ru": "«На этом Mac» — это встроенное в macOS распознавание речи: без API-ключа, и запись никуда не уходит. Речевая модель языка загружается при первом использовании. Для обработки текста по-прежнему нужен провайдер ниже; без него текст вставляется как распознан.",
+    "fr": "« Sur ce Mac » utilise la reconnaissance vocale intégrée à macOS : aucune clé API, et votre enregistrement ne le quitte jamais. Le modèle vocal d’une langue est téléchargé la première fois que vous l’utilisez. Le nettoyage utilise toujours son fournisseur ci-dessous ; sans lui, le texte est inséré tel que reconnu.",
+    "de": "„Auf diesem Mac“ nutzt die in macOS integrierte Spracherkennung: kein API-Schlüssel, und deine Aufnahme verlässt ihn nie. Das Sprachmodell einer Sprache wird beim ersten Gebrauch geladen. Die Bereinigung nutzt weiterhin ihren Anbieter unten; ohne ihn wird der Text so eingefügt, wie er erkannt wurde."
+  },
+  "Providers lists the ones you use or set up: open one to enter its key and address, test it or remove it. The rest are in More providers, each with Add.": {
+    "ja": "「プロバイダ」には使用中のものと設定済みのものが並びます。開くとキーとアドレスの入力、テスト、削除ができます。ほかは「ほかのプロバイダ」にあり、それぞれ「追加」で加えられます。",
+    "ko": "‘제공업체’에는 사용 중이거나 설정한 제공업체가 표시됩니다. 하나를 열어 키와 주소를 입력하고, 테스트하거나 제거할 수 있습니다. 나머지는 ‘다른 제공업체’에 있으며 ‘추가’로 추가합니다.",
+    "es": "Proveedores muestra los que usas o has configurado: abre uno para introducir su clave y su dirección, probarlo o quitarlo. Los demás están en Más proveedores, cada uno con Añadir.",
+    "pt": "Provedores mostra os que você usa ou configurou: abra um para informar a chave e o endereço, testá-lo ou removê-lo. Os outros ficam em Mais provedores, cada um com Adicionar.",
+    "ru": "В «Провайдерах» — те, что вы используете или настроили: откройте любой, чтобы ввести ключ и адрес, проверить его или удалить. Остальные — в «Других провайдерах», у каждого есть кнопка «Добавить».",
+    "fr": "Fournisseurs liste ceux que vous utilisez ou avez configurés : ouvrez-en un pour saisir sa clé et son adresse, le tester ou le retirer. Les autres sont sous Autres fournisseurs, chacun avec Ajouter.",
+    "de": "Unter „Anbieter“ stehen die, die du nutzt oder eingerichtet hast: Öffne einen, um Schlüssel und Adresse einzugeben, ihn zu testen oder zu entfernen. Die übrigen stehen unter „Weitere Anbieter“, jeder mit „Hinzufügen“."
   },
   "Alibaba Cloud Model Studio (Qwen)": {
     "ja": "Alibaba Cloud Model Studio（Qwen）",
@@ -5498,15 +5624,6 @@
     "fr": "La reconnaissance sur l’appareil ne prend pas en charge cette langue.",
     "de": "Die Erkennung auf dem Gerät unterstützt diese Sprache nicht."
   },
-  "Engine": {
-    "ja": "エンジン",
-    "ko": "엔진",
-    "es": "Motor",
-    "pt": "Mecanismo",
-    "ru": "Движок",
-    "fr": "Moteur",
-    "de": "Engine"
-  },
   "Couldn't download the speech model": {
     "ja": "音声モデルをダウンロードできませんでした",
     "ko": "음성 모델을 다운로드하지 못했습니다",
@@ -5551,15 +5668,6 @@
     "ru": "Всего {0}; распознаётся на этом Mac бесплатно.",
     "fr": "{0} au total, reconnu sur ce Mac sans frais.",
     "de": "Insgesamt {0}, kostenlos auf diesem Mac erkannt."
-  },
-  "On-device uses the speech recognition built into macOS, on this Mac: no API key, and your recording never leaves it. A language's speech model is downloaded the first time you use it. Clean-up still uses its provider below; without one, the text goes in as recognised.": {
-    "ja": "「オンデバイス」は macOS に組み込まれた音声認識をこの Mac 上で使います。API キーは不要で、録音が Mac の外に出ることはありません。言語ごとの音声モデルは初めて使うときにダウンロードされます。整形には引き続き下のプロバイダを使い、設定がなければ認識結果がそのまま入力されます。",
-    "ko": "‘온디바이스’는 macOS에 내장된 음성 인식을 이 Mac에서 사용합니다. API 키가 필요 없고 녹음이 Mac 밖으로 나가지 않습니다. 언어별 음성 모델은 처음 사용할 때 다운로드됩니다. 정리는 계속 아래 제공업체를 사용하며, 설정이 없으면 인식된 텍스트가 그대로 입력됩니다.",
-    "es": "«En el dispositivo» usa el reconocimiento de voz integrado en macOS, en este Mac: sin clave de API, y la grabación nunca sale de él. El modelo de voz de cada idioma se descarga la primera vez que lo usas. La limpieza sigue usando su proveedor de abajo; sin él, el texto se inserta tal como se reconoció.",
-    "pt": "“No dispositivo” usa o reconhecimento de fala integrado ao macOS, neste Mac: sem chave de API, e a gravação nunca sai dele. O modelo de fala de cada idioma é baixado na primeira vez que você o usa. A limpeza continua usando o provedor abaixo; sem ele, o texto entra como foi reconhecido.",
-    "ru": "«На устройстве» — это встроенное в macOS распознавание речи прямо на этом Mac: без API-ключа, и запись никуда не уходит. Речевая модель языка загружается при первом использовании. Для обработки текста по-прежнему нужен провайдер ниже; без него текст вставляется как распознан.",
-    "fr": "« Sur l’appareil » utilise la reconnaissance vocale intégrée à macOS, sur ce Mac : aucune clé API, et votre enregistrement ne le quitte jamais. Le modèle vocal d’une langue est téléchargé la première fois que vous l’utilisez. Le nettoyage utilise toujours son fournisseur ci-dessous ; sans lui, le texte est inséré tel que reconnu.",
-    "de": "„Auf dem Gerät“ nutzt die in macOS integrierte Spracherkennung auf diesem Mac: kein API-Schlüssel, und deine Aufnahme verlässt ihn nie. Das Sprachmodell einer Sprache wird beim ersten Gebrauch geladen. Die Bereinigung nutzt weiterhin ihren Anbieter unten; ohne ihn wird der Text so eingefügt, wie er erkannt wurde."
   },
   "Downloaded once from Hugging Face, checked and kept on this PC; remove it any time. Model: SenseVoice Small by FunAudioLLM (Alibaba), FunASR Model License.": {
     "ja": "Hugging Face から一度だけダウンロードし、検証してこの PC に保存します。いつでも削除できます。モデル：SenseVoice Small（FunAudioLLM / Alibaba、FunASR モデルライセンス）。",
@@ -5903,24 +6011,6 @@
     "fr": "OpenTypeless s’est fermé de façon inattendue : {0}",
     "de": "OpenTypeless wurde unerwartet beendet: {0}"
   },
-  "Add a term": {
-    "ja": "語句を追加",
-    "ko": "용어 추가",
-    "es": "Añadir un término",
-    "pt": "Adicionar um termo",
-    "ru": "Добавить термин",
-    "fr": "Ajouter un terme",
-    "de": "Begriff hinzufügen"
-  },
-  "Add a term, or heard → written": {
-    "ja": "語句を追加、または 聞き取り → 正しい表記",
-    "ko": "단어 추가 또는 인식된 말 → 올바른 표기",
-    "es": "Añade un término, u oído → escrito",
-    "pt": "Adicione um termo, ou ouvido → escrito",
-    "ru": "Добавьте термин или услышанное → верное",
-    "fr": "Ajoutez un terme, ou entendu → écrit",
-    "de": "Begriff hinzufügen oder Gehörtes → Geschriebenes"
-  },
   "replaces “{0}”": {
     "ja": "「{0}」を置き換え",
     "ko": "“{0}”을(를) 바꿈",
@@ -5929,6 +6019,105 @@
     "ru": "заменяет «{0}»",
     "fr": "remplace « {0} »",
     "de": "ersetzt „{0}“"
+  },
+  "Add or find a word…": {
+    "ja": "語句を追加・検索…",
+    "ko": "단어 추가 또는 찾기…",
+    "es": "Añade o busca una palabra…",
+    "pt": "Adicione ou busque uma palavra…",
+    "ru": "Добавить или найти слово…",
+    "fr": "Ajouter ou chercher un mot…",
+    "de": "Wort hinzufügen oder suchen…"
+  },
+  "Words shown": {
+    "ja": "表示する語句",
+    "ko": "표시할 단어",
+    "es": "Palabras mostradas",
+    "pt": "Palavras exibidas",
+    "ru": "Показанные слова",
+    "fr": "Mots affichés",
+    "de": "Angezeigte Wörter"
+  },
+  "Learned": {
+    "ja": "学習した語",
+    "ko": "학습한 단어",
+    "es": "Aprendidas",
+    "pt": "Aprendidas",
+    "ru": "Выученные",
+    "fr": "Appris",
+    "de": "Gelernt"
+  },
+  "Replacements": {
+    "ja": "置き換え",
+    "ko": "바꾸기",
+    "es": "Reemplazos",
+    "pt": "Substituições",
+    "ru": "Замены",
+    "fr": "Remplacements",
+    "de": "Ersetzungen"
+  },
+  "No words here yet": {
+    "ja": "ここにはまだ語句がありません",
+    "ko": "아직 단어가 없습니다",
+    "es": "Aquí aún no hay palabras",
+    "pt": "Ainda não há palavras aqui",
+    "ru": "Здесь пока нет слов",
+    "fr": "Aucun mot ici pour l’instant",
+    "de": "Hier gibt es noch keine Wörter"
+  },
+  "No match here": {
+    "ja": "ここには一致する語句がありません",
+    "ko": "여기에는 일치하는 단어가 없습니다",
+    "es": "Aquí no hay coincidencias",
+    "pt": "Nenhum resultado aqui",
+    "ru": "Здесь совпадений нет",
+    "fr": "Aucun résultat ici",
+    "de": "Hier gibt es keinen Treffer"
+  },
+  "No match. Return adds “{0}”": {
+    "ja": "一致する語句がありません。Return キーで「{0}」を追加します",
+    "ko": "일치하는 단어가 없습니다. Return 키를 누르면 “{0}”을(를) 추가합니다",
+    "es": "Sin coincidencias. Retorno añade «{0}»",
+    "pt": "Nenhum resultado. Return adiciona “{0}”",
+    "ru": "Совпадений нет. Return добавит «{0}»",
+    "fr": "Aucun résultat. Retour ajoute « {0} »",
+    "de": "Kein Treffer. Return fügt „{0}“ hinzu"
+  },
+  "No match. Enter adds “{0}”": {
+    "ja": "一致する語句がありません。Enter キーで「{0}」を追加します",
+    "ko": "일치하는 단어가 없습니다. Enter 키를 누르면 “{0}”을(를) 추가합니다",
+    "es": "Sin coincidencias. Intro añade «{0}»",
+    "pt": "Nenhum resultado. Enter adiciona “{0}”",
+    "ru": "Совпадений нет. Enter добавит «{0}»",
+    "fr": "Aucun résultat. Entrée ajoute « {0} »",
+    "de": "Kein Treffer. Enter fügt „{0}“ hinzu"
+  },
+  "learned {0}": {
+    "ja": "{0} に学習",
+    "ko": "{0} 학습",
+    "es": "aprendida el {0}",
+    "pt": "aprendida em {0}",
+    "ru": "выучено {0}",
+    "fr": "appris le {0}",
+    "de": "gelernt am {0}"
+  },
+  "not in the vocabulary": {
+    "ja": "語彙にありません",
+    "ko": "어휘에 없음",
+    "es": "no está en el vocabulario",
+    "pt": "não está no vocabulário",
+    "ru": "нет в словаре",
+    "fr": "absent du vocabulaire",
+    "de": "nicht im Vokabular"
+  },
+  "Add back": {
+    "ja": "戻す",
+    "ko": "다시 추가",
+    "es": "Volver a añadir",
+    "pt": "Adicionar de volta",
+    "ru": "Вернуть",
+    "fr": "Rajouter",
+    "de": "Wieder hinzufügen"
   },
   "Always replace “{0}” with {1}": {
     "ja": "今後「{0}」を常に {1} に置き換える",
@@ -6974,33 +7163,6 @@
     "fr": "Configuration requise",
     "de": "Einrichtung nötig"
   },
-  "Add a provider": {
-    "ja": "プロバイダを追加",
-    "ko": "제공업체 추가",
-    "es": "Añadir un proveedor",
-    "pt": "Adicionar um provedor",
-    "ru": "Добавить провайдера",
-    "fr": "Ajouter un fournisseur",
-    "de": "Anbieter hinzufügen"
-  },
-  "1 more provider": {
-    "ja": "他 1 件のプロバイダ",
-    "ko": "다른 제공업체 1개",
-    "es": "1 proveedor más",
-    "pt": "Mais 1 provedor",
-    "ru": "Ещё 1 провайдер",
-    "fr": "1 autre fournisseur",
-    "de": "1 weiterer Anbieter"
-  },
-  "{0} more providers": {
-    "ja": "他 {0} 件のプロバイダ",
-    "ko": "다른 제공업체 {0}개",
-    "es": "{0} proveedores más",
-    "pt": "Mais {0} provedores",
-    "ru": "Ещё провайдеров: {0}",
-    "fr": "{0} autres fournisseurs",
-    "de": "{0} weitere Anbieter"
-  },
   "Failing": {
     "ja": "接続エラー",
     "ko": "연결 실패",
@@ -7352,15 +7514,6 @@
     "fr": "p. ex. « Adopte un ton plus formel »",
     "de": "z. B. „Einen förmlicheren Ton verwenden“"
   },
-  "Your providers": {
-    "ja": "使用中のプロバイダ",
-    "ko": "내 제공업체",
-    "es": "Tus proveedores",
-    "pt": "Seus provedores",
-    "ru": "Ваши провайдеры",
-    "fr": "Vos fournisseurs",
-    "de": "Deine Anbieter"
-  },
   "Automatic host": {
     "ja": "ホストは自動",
     "ko": "호스트 자동",
@@ -7496,15 +7649,6 @@
     "fr": "Les prix d’OpenRouter sont à jour en direct ; ceux des autres fournisseurs se saisissent dans Plus d’options de chaque étape.",
     "de": "Die Preise von OpenRouter sind tagesaktuell; die anderer Anbieter trägst du unter „Weitere Optionen“ des jeweiligen Schritts ein."
   },
-  "Your providers are listed first: open one to enter its key and address, test it or remove it. The others are under Add a provider: Add puts one on the page, as does Add provider at the top.": {
-    "ja": "設定済みのプロバイダが先に並びます。開くとキーとアドレスの入力、テスト、削除ができます。ほかのプロバイダは「プロバイダを追加」の下にあり、「追加」でこのページに加わります。上部の「プロバイダを追加」でも同じです。",
-    "ko": "설정한 제공업체가 먼저 표시됩니다. 하나를 열어 키와 주소를 입력하고, 테스트하거나 제거할 수 있습니다. 다른 제공업체는 \"제공업체 추가\" 아래에 있으며, \"추가\"를 누르면 이 페이지에 추가됩니다. 위쪽의 \"제공업체 추가\"도 같습니다.",
-    "es": "Tus proveedores aparecen primero: abre uno para introducir su clave y su dirección, probarlo o quitarlo. Los demás están en Añadir un proveedor: Añadir lo pone en la página, igual que Añadir proveedor arriba.",
-    "pt": "Seus provedores aparecem primeiro: abra um para informar a chave e o endereço, testá-lo ou removê-lo. Os outros ficam em Adicionar um provedor: Adicionar o coloca na página, assim como Adicionar provedor no topo.",
-    "ru": "Сначала идут ваши провайдеры: откройте любой, чтобы ввести ключ и адрес, проверить его или удалить. Остальные — в разделе «Добавить провайдера»: кнопка «Добавить» помещает провайдера на страницу, как и «Добавить провайдера» вверху.",
-    "fr": "Vos fournisseurs viennent en premier : ouvrez-en un pour saisir sa clé et son adresse, le tester ou le retirer. Les autres sont sous Ajouter un fournisseur : Ajouter le place sur la page, comme Ajouter un fournisseur en haut.",
-    "de": "Deine Anbieter stehen oben: Öffne einen, um Schlüssel und Adresse einzugeben, ihn zu testen oder zu entfernen. Die übrigen stehen unter „Anbieter hinzufügen“: „Hinzufügen“ holt einen auf die Seite, ebenso „Anbieter hinzufügen“ oben."
-  },
   "How it works": {
     "ja": "使い方",
     "ko": "사용 방법",
@@ -7559,33 +7703,6 @@
     "fr": "Clé {0}",
     "de": "Schlüssel {0}"
   },
-  "Add keys": {
-    "ja": "キーを追加",
-    "ko": "키 추가",
-    "es": "Añadir claves",
-    "pt": "Adicionar chaves",
-    "ru": "Добавить ключи",
-    "fr": "Ajouter les clés",
-    "de": "Schlüssel hinzufügen"
-  },
-  "{0} and {1} have no API key yet": {
-    "ja": "{0} と {1} の API キーがまだ設定されていません",
-    "ko": "{0}와(과) {1}에 아직 API 키가 없습니다",
-    "es": "{0} y {1} aún no tienen clave de API",
-    "pt": "{0} e {1} ainda não têm chave de API",
-    "ru": "У {0} и {1} ещё нет API-ключа",
-    "fr": "{0} et {1} n’ont pas encore de clé API",
-    "de": "{0} und {1} haben noch keinen API-Schlüssel"
-  },
-  "{0} providers have no API key yet: {1}": {
-    "ja": "{0} 件のサービスに API キーがまだ設定されていません：{1}",
-    "ko": "{0}개 서비스에 아직 API 키가 없습니다: {1}",
-    "es": "{0} proveedores aún no tienen clave de API: {1}",
-    "pt": "{0} provedores ainda não têm chave de API: {1}",
-    "ru": "У {0} провайдеров ещё нет API-ключа: {1}",
-    "fr": "{0} fournisseurs n’ont pas encore de clé API : {1}",
-    "de": "{0} Anbieter haben noch keinen API-Schlüssel: {1}"
-  },
   "Any OpenAI-compatible server": {
     "ja": "OpenAI 互換の任意のサーバー",
     "ko": "OpenAI 호환 서버라면 무엇이든",
@@ -7603,15 +7720,6 @@
     "ru": "Поиск провайдеров",
     "fr": "Rechercher des fournisseurs",
     "de": "Anbieter suchen"
-  },
-  "Search learned terms": {
-    "ja": "学習した語を検索",
-    "ko": "학습한 단어 검색",
-    "es": "Buscar términos aprendidos",
-    "pt": "Buscar termos aprendidos",
-    "ru": "Поиск выученных слов",
-    "fr": "Rechercher les termes appris",
-    "de": "Gelernte Begriffe suchen"
   },
   "Search snippets": {
     "ja": "スニペットを検索",
@@ -7846,24 +7954,6 @@
     "ru": "Не добавлено, этот услышанный вариант уже исправляется (ваш остаётся): {0}",
     "fr": "Laissés de côté, cette forme entendue est déjà corrigée (la vôtre est gardée) : {0}",
     "de": "Weggelassen, diese gehörte Form wird schon korrigiert (deine bleibt): {0}"
-  },
-  "Lower volume: to 30% while you speak": {
-    "ja": "音量を下げる：話している間は 30% に",
-    "ko": "볼륨 낮추기: 말하는 동안 30%로",
-    "es": "Bajar el volumen: al 30 % mientras hablas",
-    "pt": "Abaixar o volume: para 30 % enquanto você fala",
-    "ru": "Уменьшить громкость: до 30 %, пока вы говорите",
-    "fr": "Baisser le volume : à 30 % pendant que vous parlez",
-    "de": "Leiser stellen: auf 30 %, während du sprichst"
-  },
-  "Lower volume: to 30% · Pause: apps in the volume flyout": {
-    "ja": "音量を下げる：30% に · 一時停止：音量パネルのアプリ",
-    "ko": "볼륨 낮추기: 30%로 · 일시 정지: 볼륨 창의 앱",
-    "es": "Bajar el volumen: al 30 % · Pausar: las apps del control de volumen",
-    "pt": "Abaixar o volume: para 30 % · Pausar: apps no controle de volume",
-    "ru": "Уменьшить громкость: до 30 % · Пауза: приложения в меню громкости",
-    "fr": "Baisser le volume : à 30 % · Pause : les applis du menu du volume",
-    "de": "Leiser stellen: auf 30 % · Pause: Apps im Lautstärkemenü"
   },
   "No sound from {0}": {
     "ja": "{0} から音が届いていません",
@@ -8801,15 +8891,6 @@
     "fr": "requêtes en plus : {0} (coût ≈)",
     "de": "zusätzliche Anfragen: {0} (Kosten ≈)"
   },
-  "Variables": {
-    "ja": "変数",
-    "ko": "변수",
-    "es": "Variables",
-    "pt": "Variáveis",
-    "ru": "Переменные",
-    "fr": "Variables",
-    "de": "Variablen"
-  },
   "Variables you can use in the text": {
     "ja": "テキストで使える変数",
     "ko": "텍스트에 쓸 수 있는 변수",
@@ -8818,6 +8899,51 @@
     "ru": "Переменные, которые можно использовать в тексте",
     "fr": "Variables que vous pouvez utiliser dans le texte",
     "de": "Variablen, die du im Text verwenden kannst"
+  },
+  "All variables": {
+    "ja": "すべての変数",
+    "ko": "모든 변수",
+    "es": "Todas las variables",
+    "pt": "Todas as variáveis",
+    "ru": "Все переменные",
+    "fr": "Toutes les variables",
+    "de": "Alle Variablen"
+  },
+  "When I say": {
+    "ja": "話す言葉",
+    "ko": "이렇게 말하면",
+    "es": "Cuando digo",
+    "pt": "Quando eu disser",
+    "ru": "Когда я говорю",
+    "fr": "Quand je dis",
+    "de": "Wenn ich sage"
+  },
+  "e.g. my email": {
+    "ja": "例：私のメール",
+    "ko": "예: 내 이메일",
+    "es": "p. ej., mi correo",
+    "pt": "ex.: meu e-mail",
+    "ru": "например, моя почта",
+    "fr": "p. ex. mon e-mail",
+    "de": "z. B. meine E-Mail"
+  },
+  "clipboard": {
+    "ja": "クリップボード",
+    "ko": "클립보드",
+    "es": "portapapeles",
+    "pt": "área de transferência",
+    "ru": "буфер обмена",
+    "fr": "presse-papiers",
+    "de": "Zwischenablage"
+  },
+  "Goes in now: {0}": {
+    "ja": "今入るテキスト：{0}",
+    "ko": "지금 삽입되는 텍스트: {0}",
+    "es": "Ahora se insertaría: {0}",
+    "pt": "Agora entraria: {0}",
+    "ru": "Сейчас вставится: {0}",
+    "fr": "Texte inséré maintenant : {0}",
+    "de": "Wird jetzt eingefügt: {0}"
   },
   "a { as it is": {
     "ja": "{ をそのまま入力",
@@ -9152,15 +9278,6 @@
     "fr": "Choisir une touche",
     "de": "Taste festlegen"
   },
-  "Strength: {0} ›": {
-    "ja": "強さ：{0} ›",
-    "ko": "강도: {0} ›",
-    "es": "Intensidad: {0} ›",
-    "pt": "Intensidade: {0} ›",
-    "ru": "Степень: {0} ›",
-    "fr": "Intensité : {0} ›",
-    "de": "Stärke: {0} ›"
-  },
   "To ask about anything, selected or not, use Ask (its own key).": {
     "ja": "選択の有無にかかわらず何でも質問するには、「質問する」（専用のキー）を使います。",
     "ko": "선택 여부와 상관없이 무엇이든 물으려면 '질문하기'(전용 키)를 쓰세요.",
@@ -9332,23 +9449,23 @@
     "fr": "Les requêtes OpenRouter comptent ce qu’OpenRouter a facturé (grille tarifaire mise à jour : {0}). Les autres fournisseurs utilisent les prix définis dans Fournisseurs d’IA.",
     "de": "OpenRouter-Anfragen zählen, was OpenRouter berechnet hat (Preisliste aktualisiert: {0}). Andere Anbieter nutzen die Preise, die du unter „KI-Anbieter“ festlegst."
   },
-  "Links are off — turn them on in Settings → Keys & modes": {
-    "ja": "リンクはオフです。設定の「キーとモード」でオンにしてください",
-    "ko": "링크가 꺼져 있습니다. 설정 → 키와 모드에서 켜세요",
-    "es": "Los enlaces están desactivados; actívalos en Ajustes → Teclas y modos",
-    "pt": "Os links estão desativados; ative em Configurações → Teclas e modos",
-    "ru": "Ссылки выключены — включите их в «Настройки → Клавиши и режимы»",
-    "fr": "Les liens sont désactivés — activez-les dans Réglages → Touches et modes",
-    "de": "Links sind aus – schalte sie unter Einstellungen → Tasten & Modi ein"
+  "Links are off — turn them on in Settings → General": {
+    "ja": "リンクはオフです。設定の「一般」でオンにしてください",
+    "ko": "링크가 꺼져 있습니다. 설정 → 일반에서 켜세요",
+    "es": "Los enlaces están desactivados; actívalos en Ajustes → General",
+    "pt": "Os links estão desativados; ative em Configurações → Geral",
+    "ru": "Ссылки выключены — включите их в «Настройки → Общие»",
+    "fr": "Les liens sont désactivés — activez-les dans Réglages → Général",
+    "de": "Links sind aus – schalte sie unter Einstellungen → Allgemein ein"
   },
-  "Links can't start dictation — turn it on in Settings → Keys & modes": {
-    "ja": "リンクからは音声入力を開始できません。設定の「キーとモード」でオンにしてください",
-    "ko": "링크로 받아쓰기를 시작할 수 없습니다. 설정 → 키와 모드에서 켜세요",
-    "es": "Los enlaces no pueden iniciar el dictado; actívalo en Ajustes → Teclas y modos",
-    "pt": "Links não podem iniciar o ditado; ative em Configurações → Teclas e modos",
-    "ru": "Ссылки не могут начинать диктовку — включите это в «Настройки → Клавиши и режимы»",
-    "fr": "Les liens ne peuvent pas lancer la dictée — activez-le dans Réglages → Touches et modes",
-    "de": "Links können kein Diktat starten – schalte es unter Einstellungen → Tasten & Modi ein"
+  "Links can't start dictation — turn it on in Settings → General": {
+    "ja": "リンクからは音声入力を開始できません。設定の「一般」でオンにしてください",
+    "ko": "링크로 받아쓰기를 시작할 수 없습니다. 설정 → 일반에서 켜세요",
+    "es": "Los enlaces no pueden iniciar el dictado; actívalo en Ajustes → General",
+    "pt": "Links não podem iniciar o ditado; ative em Configurações → Geral",
+    "ru": "Ссылки не могут начинать диктовку — включите это в «Настройки → Общие»",
+    "fr": "Les liens ne peuvent pas lancer la dictée — activez-le dans Réglages → Général",
+    "de": "Links können kein Diktat starten – schalte es unter Einstellungen → Allgemein ein"
   },
   "About & diagnostics": {
     "ja": "情報と診断",
@@ -9377,24 +9494,6 @@
     "fr": "Plus :",
     "de": "Mehr:"
   },
-  "On Style ›": {
-    "ja": "スタイルで ›",
-    "ko": "스타일에서 ›",
-    "es": "En Estilo ›",
-    "pt": "Em Estilo ›",
-    "ru": "В «Стиле» ›",
-    "fr": "Dans Style ›",
-    "de": "Unter Stil ›"
-  },
-  "Select text, hold the keys and say how to change it": {
-    "ja": "テキストを選択し、キーを押したまま変更内容を話す",
-    "ko": "텍스트를 선택하고 키를 누른 채 바꿀 내용을 말하기",
-    "es": "Selecciona texto, mantén las teclas y di cómo cambiarlo",
-    "pt": "Selecione o texto, segure as teclas e diga como mudá-lo",
-    "ru": "Выделите текст, удерживайте клавиши и скажите, что изменить",
-    "fr": "Sélectionnez du texte, maintenez les touches et dites quoi changer",
-    "de": "Text markieren, Tasten halten und sagen, was sich ändern soll"
-  },
   "Set them up in Keys & modes ›": {
     "ja": "「キーとモード」で設定 ›",
     "ko": "「키와 모드」에서 설정 ›",
@@ -9404,15 +9503,6 @@
     "fr": "À régler dans Touches et modes ›",
     "de": "In Tasten & Modi einrichten ›"
   },
-  "Speak any language; the translation goes in": {
-    "ja": "どの言語で話しても、翻訳が入力されます",
-    "ko": "어떤 언어로 말해도 번역이 입력됩니다",
-    "es": "Habla en cualquier idioma; se inserta la traducción",
-    "pt": "Fale em qualquer idioma; a tradução é inserida",
-    "ru": "Говорите на любом языке — вставится перевод",
-    "fr": "Parlez n’importe quelle langue ; la traduction est insérée",
-    "de": "Sprich in jeder Sprache; die Übersetzung wird eingefügt"
-  },
   "Translate uses this key too — pick another": {
     "ja": "「翻訳」もこのキーを使っています — 別のキーを選んでください",
     "ko": "「번역」도 이 키를 사용합니다 — 다른 키를 고르세요",
@@ -9421,15 +9511,6 @@
     "ru": "Эту клавишу использует и «Перевод» — выберите другую",
     "fr": "Traduire utilise aussi cette touche — choisissez-en une autre",
     "de": "Übersetzen nutzt diese Taste auch – wähl eine andere"
-  },
-  "Version": {
-    "ja": "バージョン",
-    "ko": "버전",
-    "es": "Versión",
-    "pt": "Versão",
-    "ru": "Версия",
-    "fr": "Version",
-    "de": "Version"
   },
   "When you end with the send key, it's pressed instead": {
     "ja": "送信キーで終えたときは、代わりに送信キーを押します",
@@ -9755,15 +9836,6 @@
     "fr": "Déjà la touche de « {0} »",
     "de": "Schon die Taste von „{0}“"
   },
-  "Blank": {
-    "ja": "空白",
-    "ko": "빈 모드",
-    "es": "En blanco",
-    "pt": "Em branco",
-    "ru": "Пустой",
-    "fr": "Vide",
-    "de": "Leer"
-  },
   "Delete mode": {
     "ja": "モードを削除",
     "ko": "모드 삭제",
@@ -10061,6 +10133,15 @@
     "fr": "Versions précédentes · {0}",
     "de": "Frühere Versionen · {0}"
   },
+  "Earlier versions · {0} · last {1}": {
+    "ja": "以前のバージョン · {0} · 最新 {1}",
+    "ko": "이전 버전 · {0} · 최근 {1}",
+    "es": "Versiones anteriores · {0} · última {1}",
+    "pt": "Versões anteriores · {0} · última {1}",
+    "ru": "Прежние версии · {0} · последняя {1}",
+    "fr": "Versions précédentes · {0} · dernière {1}",
+    "de": "Frühere Versionen · {0} · zuletzt {1}"
+  },
   "Use this version": {
     "ja": "このバージョンを使う",
     "ko": "이 버전 사용",
@@ -10214,23 +10295,32 @@
     "fr": "Dans {0} : {1}",
     "de": "In {0}: {1}"
   },
-  "“{0}” took too long to start answering — try again, or choose a faster clean-up model": {
-    "ja": "「{0}」は回答を始めるまでに時間がかかりすぎました。もう一度試すか、より速い整形モデルを選んでください",
-    "ko": "“{0}”이(가) 답을 시작하기까지 너무 오래 걸렸습니다. 다시 시도하거나 더 빠른 다듬기 모델을 선택하세요",
-    "es": "«{0}» tardó demasiado en empezar a responder; inténtalo de nuevo o elige un modelo de limpieza más rápido",
-    "pt": "“{0}” demorou demais para começar a responder; tente de novo ou escolha um modelo de limpeza mais rápido",
-    "ru": "«{0}» слишком долго не начинал отвечать — попробуйте ещё раз или выберите более быструю модель очистки",
-    "fr": "« {0} » a mis trop de temps à commencer à répondre — réessayez ou choisissez un modèle de nettoyage plus rapide",
-    "de": "„{0}“ hat zu lange gebraucht, um mit der Antwort zu beginnen – versuch es noch einmal oder wähle ein schnelleres Bereinigungsmodell"
+  "“{0}” took too long to answer — try again, or choose a faster clean-up model": {
+    "ja": "「{0}」の回答に時間がかかりすぎました。もう一度試すか、より速い整形モデルを選んでください",
+    "ko": "“{0}”의 답이 너무 오래 걸렸습니다. 다시 시도하거나 더 빠른 다듬기 모델을 선택하세요",
+    "es": "«{0}» tardó demasiado en responder; inténtalo de nuevo o elige un modelo de limpieza más rápido",
+    "pt": "“{0}” demorou demais para responder; tente de novo ou escolha um modelo de limpeza mais rápido",
+    "ru": "«{0}» слишком долго не отвечал — попробуйте ещё раз или выберите более быструю модель очистки",
+    "fr": "« {0} » a mis trop de temps à répondre — réessayez ou choisissez un modèle de nettoyage plus rapide",
+    "de": "„{0}“ hat zu lange für die Antwort gebraucht – versuch es noch einmal oder wähle ein schnelleres Bereinigungsmodell"
   },
-  "Same as clean-up ({0})": {
-    "ja": "整形と同じ（{0}）",
-    "ko": "다듬기와 같음({0})",
-    "es": "Igual que la limpieza ({0})",
-    "pt": "Igual à limpeza ({0})",
-    "ru": "Как у очистки ({0})",
-    "fr": "Comme le nettoyage ({0})",
-    "de": "Wie die Bereinigung ({0})"
+  "“{0}” took too long to answer — try again, or choose a faster model for it": {
+    "ja": "「{0}」の回答に時間がかかりすぎました。もう一度試すか、このモード用により速いモデルを選んでください",
+    "ko": "“{0}”의 답이 너무 오래 걸렸습니다. 다시 시도하거나 이 모드에 더 빠른 모델을 선택하세요",
+    "es": "«{0}» tardó demasiado en responder; inténtalo de nuevo o elige para este modo un modelo más rápido",
+    "pt": "“{0}” demorou demais para responder; tente de novo ou escolha um modelo mais rápido para este modo",
+    "ru": "«{0}» слишком долго не отвечал — попробуйте ещё раз или выберите для этого режима более быструю модель",
+    "fr": "« {0} » a mis trop de temps à répondre — réessayez ou choisissez un modèle plus rapide pour ce mode",
+    "de": "„{0}“ hat zu lange für die Antwort gebraucht – versuch es noch einmal oder wähle für diesen Modus ein schnelleres Modell"
+  },
+  "“{0}” ran on the backup model: its own didn't answer": {
+    "ja": "「{0}」は予備のモデルで実行されました。このモードのモデルから回答がありませんでした",
+    "ko": "“{0}”을(를) 예비 모델로 실행했습니다. 이 모드의 모델이 답하지 않았습니다",
+    "es": "«{0}» usó el modelo de reserva: el suyo no respondió",
+    "pt": "“{0}” usou o modelo reserva: o modelo dele não respondeu",
+    "ru": "«{0}» выполнен резервной моделью: собственная не ответила",
+    "fr": "« {0} » a utilisé le modèle de secours : le sien n’a pas répondu",
+    "de": "„{0}“ lief mit dem Ersatzmodell: das eigene hat nicht geantwortet"
   },
   "The model this mode's requests use. It must be one the clean-up provider has.": {
     "ja": "このモードのリクエストが使うモデルです。整形プロバイダーが提供しているモデルである必要があります。",
@@ -10258,5 +10348,383 @@
     "ru": "Работает в {0}",
     "fr": "S’exécute dans {0}",
     "de": "Läuft in {0}"
+  },
+  "A mode of your own rewrites what you say the way you ask, with a key of its own.": {
+    "ja": "自分のモードは、話した内容を指示どおりに書き換えます。専用のキーを持ちます。",
+    "ko": "내 모드는 말한 내용을 원하는 방식대로 고쳐 씁니다. 전용 키가 있습니다.",
+    "es": "Un modo propio reescribe lo que dices como tú le pidas, con su propia tecla.",
+    "pt": "Um modo seu reescreve o que você diz do jeito que você pedir, com uma tecla própria.",
+    "ru": "Ваш режим переписывает сказанное так, как вы попросите, и у него есть своя клавиша.",
+    "fr": "Un mode à vous réécrit ce que vous dites comme vous le demandez, avec sa propre touche.",
+    "de": "Ein eigener Modus schreibt das Gesagte so um, wie du es willst, und hat eine eigene Taste."
+  },
+  "Another app…": {
+    "ja": "ほかのアプリ…",
+    "ko": "다른 앱…",
+    "es": "Otra app…",
+    "pt": "Outro app…",
+    "ru": "Другое приложение…",
+    "fr": "Autre app…",
+    "de": "Andere App …"
+  },
+  "Ask's key": {
+    "ja": "「質問」のキー",
+    "ko": "질문 키",
+    "es": "Tecla de Preguntar",
+    "pt": "Tecla de Perguntar",
+    "ru": "Клавиша вопроса",
+    "fr": "Touche de Demander",
+    "de": "Taste für Fragen"
+  },
+  "Back": {
+    "ja": "戻る",
+    "ko": "뒤로",
+    "es": "Atrás",
+    "pt": "Voltar",
+    "ru": "Назад",
+    "fr": "Retour",
+    "de": "Zurück"
+  },
+  "Getting the models…": {
+    "ja": "モデルを取得中…",
+    "ko": "모델을 가져오는 중…",
+    "es": "Obteniendo los modelos…",
+    "pt": "Buscando os modelos…",
+    "ru": "Загрузка списка моделей…",
+    "fr": "Récupération des modèles…",
+    "de": "Modelle werden geladen …"
+  },
+  "How it runs": {
+    "ja": "動き方",
+    "ko": "실행 방식",
+    "es": "Cómo se ejecuta",
+    "pt": "Como funciona",
+    "ru": "Как запускается",
+    "fr": "Exécution",
+    "de": "So läuft er"
+  },
+  "In the apps here, the dictation shortcut runs this mode instead of the clean-up.": {
+    "ja": "ここにあるアプリでは、音声入力のショートカットで整形の代わりにこのモードが動きます。",
+    "ko": "여기 있는 앱에서는 받아쓰기 단축키가 다듬기 대신 이 모드를 실행합니다.",
+    "es": "En las apps de aquí, el atajo de dictado ejecuta este modo en lugar de la limpieza.",
+    "pt": "Nos apps daqui, o atalho de ditado executa este modo em vez da limpeza.",
+    "ru": "В этих приложениях клавиша диктовки запускает этот режим вместо очистки.",
+    "fr": "Dans les apps indiquées ici, le raccourci de dictée lance ce mode au lieu du nettoyage.",
+    "de": "In den Apps hier startet das Diktat-Tastenkürzel diesen Modus statt der Bereinigung."
+  },
+  "In {0}": {
+    "ja": "{0} で",
+    "ko": "{0}에서",
+    "es": "En {0}",
+    "pt": "Em {0}",
+    "ru": "В {0}",
+    "fr": "Dans {0}",
+    "de": "In {0}"
+  },
+  "In {0} and {1} more": {
+    "ja": "{0} とほか {1} 個で",
+    "ko": "{0} 외 {1}개에서",
+    "es": "En {0} y {1} más",
+    "pt": "Em {0} e mais {1}",
+    "ru": "В {0} и ещё {1}",
+    "fr": "Dans {0} et {1} de plus",
+    "de": "In {0} und {1} weiteren"
+  },
+  "Opens its editor": {
+    "ja": "編集画面を開きます",
+    "ko": "편집 화면을 엽니다",
+    "es": "Abre su editor",
+    "pt": "Abre o editor",
+    "ru": "Открывает редактор",
+    "fr": "Ouvre son éditeur",
+    "de": "Öffnet die Bearbeitung"
+  },
+  "Remove from {0}": {
+    "ja": "{0} から外す",
+    "ko": "{0}에서 제거",
+    "es": "Quitar de {0}",
+    "pt": "Remover de {0}",
+    "ru": "Убрать из {0}",
+    "fr": "Retirer de {0}",
+    "de": "Aus {0} entfernen"
+  },
+  "Runs in": {
+    "ja": "実行するアプリ",
+    "ko": "실행 앱",
+    "es": "Se ejecuta en",
+    "pt": "Executa em",
+    "ru": "Работает в",
+    "fr": "S’exécute dans",
+    "de": "Läuft in"
+  },
+  "Same as clean-up": {
+    "ja": "整形と同じ",
+    "ko": "다듬기와 같음",
+    "es": "Igual que la limpieza",
+    "pt": "Igual à limpeza",
+    "ru": "Как у очистки",
+    "fr": "Comme le nettoyage",
+    "de": "Wie die Bereinigung"
+  },
+  "Tap for hands-free": {
+    "ja": "タップでハンズフリー",
+    "ko": "탭하면 핸즈프리",
+    "es": "Toca para manos libres",
+    "pt": "Toque para mãos livres",
+    "ru": "Нажатие — без рук",
+    "fr": "Appuyer : mains libres",
+    "de": "Tippen für freihändig"
+  },
+  "What it does": {
+    "ja": "すること",
+    "ko": "하는 일",
+    "es": "Qué hace",
+    "pt": "O que faz",
+    "ru": "Что делает",
+    "fr": "Ce qu’il fait",
+    "de": "Was er tut"
+  },
+  "{0} is {1}'s. Clean-up uses {2} now, so this mode uses the clean-up's model.": {
+    "ja": "{0} は {1} のモデルです。整形はいま {2} を使っているため、このモードは整形のモデルを使います。",
+    "ko": "{0}은(는) {1}의 모델입니다. 다듬기가 지금 {2}을(를) 사용하므로 이 모드는 다듬기의 모델을 사용합니다.",
+    "es": "{0} es de {1}. La limpieza usa ahora {2}, así que este modo usa el modelo de la limpieza.",
+    "pt": "{0} é de {1}. A limpeza usa {2} agora, então este modo usa o modelo da limpeza.",
+    "ru": "{0} — модель {1}. Очистка сейчас использует {2}, поэтому режим работает на её модели.",
+    "fr": "{0} vient de {1}. Le nettoyage utilise maintenant {2}, donc ce mode utilise le modèle du nettoyage.",
+    "de": "{0} ist von {1}. Die Bereinigung nutzt jetzt {2}, daher nutzt dieser Modus deren Modell."
+  },
+  "{0} · now {1}": {
+    "ja": "{0} · 現在は {1}",
+    "ko": "{0} · 현재 {1}",
+    "es": "{0} · ahora {1}",
+    "pt": "{0} · agora {1}",
+    "ru": "{0} · сейчас {1}",
+    "fr": "{0} · actuellement {1}",
+    "de": "{0} · jetzt {1}"
+  },
+  "Instruction kept as it was": {
+    "ja": "指示は変更されていません",
+    "ko": "지시문은 그대로 유지됨",
+    "es": "La instrucción sigue como estaba",
+    "pt": "A instrução continua como estava",
+    "ru": "Инструкция не изменена",
+    "fr": "L’instruction n’a pas changé",
+    "de": "Anweisung unverändert"
+  },
+  "Name kept as “{0}”": {
+    "ja": "名前は「{0}」のままです",
+    "ko": "이름은 ‘{0}’ 그대로 유지됨",
+    "es": "El nombre sigue siendo «{0}»",
+    "pt": "O nome continua sendo “{0}”",
+    "ru": "Название осталось «{0}»",
+    "fr": "Le nom reste « {0} »",
+    "de": "Name bleibt „{0}“"
+  },
+  "Name kept as “{0}”, instruction as it was": {
+    "ja": "名前は「{0}」のまま、指示も変更されていません",
+    "ko": "이름은 ‘{0}’ 그대로, 지시문도 그대로 유지됨",
+    "es": "El nombre sigue siendo «{0}» y la instrucción sigue como estaba",
+    "pt": "O nome continua sendo “{0}”, e a instrução, como estava",
+    "ru": "Название осталось «{0}», инструкция не изменена",
+    "fr": "Le nom reste « {0} », l’instruction n’a pas changé",
+    "de": "Name bleibt „{0}“, Anweisung unverändert"
+  },
+  "Try it": {
+    "ja": "試す",
+    "ko": "해 보기",
+    "es": "Probar",
+    "pt": "Experimentar",
+    "ru": "Попробовать",
+    "fr": "Essayer",
+    "de": "Ausprobieren"
+  },
+  "Runs this text as a dictation would go. It starts with your last dictation as it was said, and you can change it. Nothing is sent until you press the button. The result isn't copied, inserted or kept in History; its cost counts in the month's spend.": {
+    "ja": "このテキストを音声入力と同じように処理します。最初は前回の音声入力が話したまま入っていて、書き換えられます。ボタンを押すまで何も送信されません。結果はコピーも挿入もされず、履歴にも残りません。費用は今月の費用に含まれます。",
+    "ko": "이 텍스트를 받아쓰기와 똑같이 처리합니다. 처음에는 마지막 받아쓰기가 말한 그대로 들어 있고, 바꿀 수 있습니다. 버튼을 누르기 전에는 아무것도 전송되지 않습니다. 결과는 복사하거나 삽입하지 않고 기록에도 남기지 않으며, 비용은 이번 달 비용에 포함됩니다.",
+    "es": "Procesa este texto como un dictado. Empieza con tu último dictado tal como se dijo, y puedes cambiarlo. No se envía nada hasta que pulsas el botón. El resultado no se copia, no se inserta ni se guarda en el Historial; su coste cuenta en el gasto del mes.",
+    "pt": "Processa este texto como um ditado. Começa com o seu último ditado como foi dito, e você pode mudá-lo. Nada é enviado até você clicar no botão. O resultado não é copiado, inserido nem guardado no Histórico; o custo entra nos gastos do mês.",
+    "ru": "Обрабатывает этот текст так же, как диктовку. Сначала здесь ваша последняя диктовка, как она была сказана; её можно изменить. Ничего не отправляется, пока вы не нажмёте кнопку. Результат не копируется, не вставляется и не попадает в Историю; его стоимость входит в расходы за месяц.",
+    "fr": "Traite ce texte comme une dictée. Il commence par votre dernière dictée telle que dite, et vous pouvez le modifier. Rien n’est envoyé tant que vous n’appuyez pas sur le bouton. Le résultat n’est ni copié, ni inséré, ni gardé dans l’Historique ; son coût compte dans les dépenses du mois.",
+    "de": "Verarbeitet diesen Text wie ein Diktat. Am Anfang steht hier dein letztes Diktat, wie gesagt; du kannst es ändern. Gesendet wird erst, wenn du auf die Schaltfläche klickst. Das Ergebnis wird nicht kopiert, nicht eingefügt und nicht im Verlauf gespeichert; die Kosten zählen zu den Kosten des Monats."
+  },
+  "Changed since — try again": {
+    "ja": "その後に変更されています。もう一度試してください",
+    "ko": "그 후에 변경되었습니다. 다시 해 보세요",
+    "es": "Ha cambiado desde entonces; prueba otra vez",
+    "pt": "Mudou desde então — tente de novo",
+    "ru": "С тех пор есть изменения — попробуйте ещё раз",
+    "fr": "Modifié depuis — réessayez",
+    "de": "Seitdem geändert – noch einmal ausprobieren"
+  },
+  "Partly without clean-up": {
+    "ja": "一部は整形なし",
+    "ko": "일부는 다듬지 않음",
+    "es": "En parte sin limpieza",
+    "pt": "Em parte sem limpeza",
+    "ru": "Частично без очистки",
+    "fr": "En partie sans nettoyage",
+    "de": "Teilweise ohne Bereinigung"
+  },
+  "Tried without the selected text": {
+    "ja": "選択したテキストなしで試しました",
+    "ko": "선택한 텍스트 없이 해 봄",
+    "es": "Probado sin el texto seleccionado",
+    "pt": "Testado sem o texto selecionado",
+    "ru": "Без выделенного текста",
+    "fr": "Essayé sans le texte sélectionné",
+    "de": "Ohne den ausgewählten Text ausprobiert"
+  },
+  "Tried without the clipboard": {
+    "ja": "クリップボードなしで試しました",
+    "ko": "클립보드 없이 해 봄",
+    "es": "Probado sin el portapapeles",
+    "pt": "Testado sem a área de transferência",
+    "ru": "Без буфера обмена",
+    "fr": "Essayé sans le presse-papiers",
+    "de": "Ohne die Zwischenablage ausprobiert"
+  },
+  "No dictations yet today": {
+    "ja": "今日の音声入力はまだありません",
+    "ko": "오늘은 아직 받아쓰기가 없습니다",
+    "es": "Hoy aún no hay dictados",
+    "pt": "Nenhum ditado hoje ainda",
+    "ru": "Сегодня диктовок ещё не было",
+    "fr": "Aucune dictée aujourd’hui",
+    "de": "Heute noch keine Diktate"
+  },
+  "Continue without trying": {
+    "ja": "試さずに続ける",
+    "ko": "건너뛰고 계속",
+    "es": "Continuar sin probar",
+    "pt": "Continuar sem testar",
+    "ru": "Продолжить без пробы",
+    "fr": "Continuer sans essayer",
+    "de": "Ohne Test weiter"
+  },
+  "Add an API key first, then say something here and watch it land.": {
+    "ja": "まず API キーを追加すると、ここで話して試せます。",
+    "ko": "먼저 API 키를 추가하면 여기서 말하며 시험해 볼 수 있습니다.",
+    "es": "Añade primero una clave de API; después di algo aquí y mira cómo aparece.",
+    "pt": "Adicione primeiro uma chave de API; depois diga algo aqui e veja aparecer.",
+    "ru": "Сначала добавьте ключ API, затем скажите что-нибудь здесь и увидите результат.",
+    "fr": "Ajoutez d’abord une clé API, puis dites quelque chose ici et regardez le texte arriver.",
+    "de": "Füge zuerst einen API-Schlüssel hinzu, dann sprich hier und sieh zu, wie der Text erscheint."
+  },
+  "Try on this Mac": {
+    "ja": "この Mac で試す",
+    "ko": "이 Mac에서 시험하기",
+    "es": "Probar en este Mac",
+    "pt": "Testar neste Mac",
+    "ru": "Попробовать на этом Mac",
+    "fr": "Essayer sur ce Mac",
+    "de": "Auf diesem Mac testen"
+  },
+  "Try on this PC": {
+    "ja": "この PC で試す",
+    "ko": "이 PC에서 시험하기",
+    "es": "Probar en este PC",
+    "pt": "Testar neste PC",
+    "ru": "Попробовать на этом ПК",
+    "fr": "Essayer sur ce PC",
+    "de": "Auf diesem PC testen"
+  },
+  "Tries it with the recognition on this Mac; no setting changes": {
+    "ja": "この Mac の音声認識で試します。設定は変わりません",
+    "ko": "이 Mac의 인식으로 시험합니다. 설정은 바뀌지 않습니다",
+    "es": "Prueba con el reconocimiento de este Mac; no cambia ningún ajuste",
+    "pt": "Testa com o reconhecimento deste Mac; nenhum ajuste muda",
+    "ru": "Проба с распознаванием на этом Mac; настройки не меняются",
+    "fr": "Essaie avec la reconnaissance de ce Mac ; aucun réglage ne change",
+    "de": "Testet mit der Erkennung auf diesem Mac; keine Einstellung ändert sich"
+  },
+  "Tries it with the recognition on this PC; no setting changes": {
+    "ja": "この PC の音声認識で試します。設定は変わりません",
+    "ko": "이 PC의 인식으로 시험합니다. 설정은 바뀌지 않습니다",
+    "es": "Prueba con el reconocimiento de este PC; no cambia ningún ajuste",
+    "pt": "Testa com o reconhecimento deste PC; nenhum ajuste muda",
+    "ru": "Проба с распознаванием на этом ПК; настройки не меняются",
+    "fr": "Essaie avec la reconnaissance de ce PC ; aucun réglage ne change",
+    "de": "Testet mit der Erkennung auf diesem PC; keine Einstellung ändert sich"
+  },
+  "Up to date, checked {0}": {
+    "ja": "最新です（{0} に確認）",
+    "ko": "최신 버전 · {0} 확인",
+    "es": "Al día, comprobado {0}",
+    "pt": "Atualizado, verificado {0}",
+    "ru": "Последняя версия, проверено {0}",
+    "fr": "À jour, vérifié {0}",
+    "de": "Aktuell, geprüft {0}"
+  },
+  "All allowed": {
+    "ja": "すべて許可済み",
+    "ko": "모두 허용됨",
+    "es": "Todo permitido",
+    "pt": "Tudo permitido",
+    "ru": "Всё разрешено",
+    "fr": "Tout autorisé",
+    "de": "Alles erlaubt"
+  },
+  "To 30% while you speak": {
+    "ja": "話している間は 30% に",
+    "ko": "말하는 동안 30%로",
+    "es": "Al 30 % mientras hablas",
+    "pt": "Para 30 % enquanto você fala",
+    "ru": "До 30 %, пока вы говорите",
+    "fr": "À 30 % pendant que vous parlez",
+    "de": "Auf 30 %, während du sprichst"
+  },
+  "Apps in the volume flyout": {
+    "ja": "音量パネルのアプリ",
+    "ko": "볼륨 창의 앱",
+    "es": "Las apps del control de volumen",
+    "pt": "Apps no controle de volume",
+    "ru": "Приложения в меню громкости",
+    "fr": "Les applis du menu du volume",
+    "de": "Apps im Lautstärkemenü"
+  },
+  "Previous 7 days": {
+    "ja": "過去 7 日間",
+    "ko": "지난 7일",
+    "es": "7 días anteriores",
+    "pt": "7 dias anteriores",
+    "ru": "Предыдущие 7 дней",
+    "fr": "7 jours précédents",
+    "de": "Letzte 7 Tage"
+  },
+  "Search notes": {
+    "ja": "メモを検索",
+    "ko": "메모 검색",
+    "es": "Buscar notas",
+    "pt": "Buscar notas",
+    "ru": "Поиск заметок",
+    "fr": "Rechercher une note",
+    "de": "Notizen suchen"
+  },
+  "No notes match “{0}”": {
+    "ja": "「{0}」に一致するメモはありません",
+    "ko": "‘{0}’와(과) 일치하는 메모가 없습니다",
+    "es": "Ninguna nota coincide con «{0}»",
+    "pt": "Nenhuma nota corresponde a “{0}”",
+    "ru": "Нет заметок по запросу «{0}»",
+    "fr": "Aucune note ne correspond à « {0} »",
+    "de": "Keine Notiz passt zu „{0}“"
+  },
+  "1 word": {
+    "ja": "1 語",
+    "ko": "1단어",
+    "es": "1 palabra",
+    "pt": "1 palavra",
+    "ru": "Слов: 1",
+    "fr": "1 mot",
+    "de": "1 Wort"
+  },
+  "{0} has no API key yet": {
+    "ja": "{0} の API キーがまだ設定されていません",
+    "ko": "{0}에 아직 API 키가 없습니다",
+    "es": "{0} aún no tiene clave de API",
+    "pt": "{0} ainda não tem chave de API",
+    "ru": "У {0} ещё нет API-ключа",
+    "fr": "{0} n’a pas encore de clé API",
+    "de": "{0} hat noch keinen API-Schlüssel"
   }
 }

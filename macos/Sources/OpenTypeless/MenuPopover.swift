@@ -7,8 +7,8 @@ import TypelessCore
 // design-spacing: strict
 
 /// The panel shown when clicking the menu-bar icon (round 9 §4.10). Top to bottom: the header (the app, Settings), the
-/// hold card (how to dictate or what's under way, the live line, today's figures), what needs fixing, Ask and the four
-/// modes, the last three dictations, this month's spend, and a band of commands. It says each thing once: the state only on the hold
+/// hold card (how to dictate or what's under way, the live line, today's figures), what needs fixing, the four actions,
+/// Clean-up's strengths and your modes, the last three dictations, this month's spend, and a band of commands. It says each thing once: the state only on the hold
 /// card (round 9b judge: a header pill said "Recording" a second time), what needs fixing only in its banner.
 struct MenuPopoverView: View {
     @ObservedObject var controller: SessionController
@@ -73,85 +73,111 @@ struct MenuPopoverView: View {
 
     /// What the app is doing, as a Control Center module: the app's mark in a neutral circle, coloured by the state
     /// (ink at rest, amber bars while recording, a crimson caret and ring while processing), how to dictate, the live
-    /// line (`PanelLiveLine`) and, at rest, today's figures.
+    /// line (`PanelLiveLine`) and today's figures, dimmed while a dictation is under way.
+    ///
+    /// WO-182: it's as tall in every state, so nothing under it moves under the pointer when a recording starts: every
+    /// line it can show is laid out in it, hidden, and what's true now stands in the middle of that.
     private var holdCard: some View {
         HStack(spacing: Space.m) {
             StatusMark(state: state, still: snapshotState != nil)
-            VStack(alignment: .leading, spacing: Space.xs) {
-                switch state {
-                case .idle:
-                    // Space.s each side of the keycap, so it reads as a key in the sentence rather than crowding it.
-                    HStack(spacing: Space.s) {
-                        Text(L("按住", "Hold"))
-                        KeyCaps(caps: settings.hotkey.keyCaps)
-                        Text(L("说话", "and speak"))
+            ZStack(alignment: .leading) {
+                ForEach(PanelLiveLine.every(key: settings.hotkey.displayName), id: \.self) { line in
+                    VStack(alignment: .leading, spacing: Space.xs) {
+                        holdTitle
+                        PanelLiveLine.text(line)
+                        todayLine
                     }
-                    .textStyle(.headline)
-                case .recording:
-                    // In the voice's amber, as the bars beside it (the header's pill said it before, round 9b judge).
-                    Text(L("录音中", "Recording")).textStyle(.headline).foregroundStyle(Brand.voice)
-                case .processing:
-                    Text(L("处理中", "Processing")).textStyle(.headline)
+                    .hidden()
+                    .accessibilityHidden(true)
                 }
-                PanelLiveLine(state: state, controller: controller, key: settings.hotkey.displayName,
-                              still: snapshotState != nil)
-                if state == .idle, let today = todaySummary {
-                    Text(today)
-                        .textStyle(.caption, numeric: true)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                VStack(alignment: .leading, spacing: Space.xs) {
+                    stateTitle
+                    PanelLiveLine(state: state, controller: controller, key: settings.hotkey.displayName,
+                                  still: snapshotState != nil)
+                    todayLine
                 }
+                .accessibilityElement(children: .combine)
             }
-            .accessibilityElement(children: .combine)
-            Spacer(minLength: 0)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(Space.m)
         .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(Color.primary.opacity(0.05)))
     }
 
-    /// Today's figures, once there has been a dictation today: "Today · 433 words · 1 min saved" (round 9: on the hold
-    /// card, in place of a row of their own).
-    private var todaySummary: String? {
-        let wpm = Double(min(300, max(10, settings.typingWordsPerMinute)))
-        guard let summary = UsageFormat.today(usage.ledger.today(CalendarDay(Date())), wordsPerMinute: wpm) else { return nil }
-        return L("今天", "Today") + " · " + summary
+    /// "Hold Fn and speak". Space.s each side of the keycap, so it reads as a key in the sentence rather than crowding it.
+    private var holdTitle: some View {
+        HStack(spacing: Space.s) {
+            Text(L("按住", "Hold"))
+            KeyCaps(caps: settings.hotkey.keyCaps)
+            Text(L("说话", "and speak"))
+        }
+        .textStyle(.headline)
     }
 
-    /// Ask across the panel (WO-98), then the modes with a switch and Clean-up, two by two (round 9): Home's modes, in
-    /// Home's order (`HomeMode.panel`, WO-106: one list for both). Edit selection, Translate and Live preview switch on
-    /// and off with a click; Clean-up opens its strengths. A tile that's on stands on the soft selection with its glyph
-    /// filled; the glyph is in its page's hue, the only colour on it.
+    /// The hold card's title: how to dictate, "Recording 0:07", or "Processing", each as tall as the row with the keycap.
+    private var stateTitle: some View {
+        ZStack(alignment: .leading) {
+            if state != .idle { holdTitle.hidden().accessibilityHidden(true) }
+            switch state {
+            case .idle: holdTitle
+            case .recording: PanelRecordingTitle(still: snapshotState != nil)
+            case .processing: Text(L("处理中", "Processing")).textStyle(.headline)
+            }
+        }
+    }
+
+    /// Today's figures: "Today · 433 words · 1 min saved" (round 9: on the hold card, in place of a row of their own), or
+    /// that there are none yet, so the card is as tall before the day's first dictation as after it (WO-182). Dimmed while
+    /// one is under way.
+    private var todayLine: some View {
+        let wpm = Double(min(300, max(10, settings.typingWordsPerMinute)))
+        let summary = UsageFormat.today(usage.ledger.today(CalendarDay(Date())), wordsPerMinute: wpm)
+        let text = summary.map { L("今天", "Today") + " · " + $0 } ?? L("今天还没有听写", "No dictations yet today")
+        return Text(text)
+            .textStyle(.caption, numeric: true)
+            .foregroundStyle(state == .idle ? HierarchicalShapeStyle.secondary : HierarchicalShapeStyle.tertiary)
+            .lineLimit(1)
+    }
+
+    /// The four actions two by two, in Home's order (`HomeMode.panel`, WO-106: one list for both): Ask, which asks or
+    /// lands on its key, and Edit selection, Translate and Live preview, which switch on and off with a click. A tile
+    /// that's on stands on its page's hue with its glyph filled; the glyph is in that hue, the only colour on it. Then the
+    /// setting people change most, Clean-up's strength, as a row of segments across the panel (WO-182: it was a tile with
+    /// a menu, which looked like the actions beside it), and your own modes.
     private var modes: some View {
-        let tiles = HomeMode.panel.filter(\.switches).map(PanelTile.mode) + [.cleanUp]
+        let tiles = HomeMode.panel
         return VStack(spacing: Space.s) {
-            askTile
             ForEach(Array(stride(from: 0, to: tiles.count, by: 2)), id: \.self) { start in
                 HStack(spacing: Space.s) {
-                    ForEach(tiles[start..<min(start + 2, tiles.count)], id: \.self) { tile in
-                        panelTile(tile)
+                    ForEach(tiles[start..<min(start + 2, tiles.count)], id: \.self) { mode in
+                        modeTile(mode)
                     }
                 }
                 // Each row as tall as its taller tile, when a title takes two lines.
                 .fixedSize(horizontal: false, vertical: true)
             }
-            yourModesTile
+            PanelCleanUpRow(strength: $settings.polishStrength)
+            yourModes
         }
     }
 
-    /// The speaker's own modes across the panel. With none on, one tile (WO-125), "Your modes · 3", opening Keys & modes ›
-    /// Modes. WO-154: with some on, a small list of them, in their keys' slot order and at most `CustomModes.limit`, so
+    /// The speaker's own modes across the panel. With none made, a quiet line, "New mode ›" (WO-182: a tile saying "Your
+    /// modes · 0" took as much room as a mode); with some made but none on, one tile (WO-125), "Your modes · 3". Both open
+    /// Keys & modes › Modes. WO-154: with some on, a small list of them, in their keys' slot order and at most `CustomModes.limit`, so
     /// it's bounded (`PanelModeList`): each row the mode's name, on up to two lines, and its key as
     /// Keys & modes shows it, a click landing on the mode's row there. Over the rows, "In Mail: Email reply" when the app
     /// in front has a profile whose mode runs (`AppProfile.frontMode`); nothing otherwise. WO-160: as many rows as the
     /// screen's height allows (`PanelModeList.shown`), then "+ N more" landing on Keys & modes › Modes; the row of the
     /// mode the line names has a dot.
-    @ViewBuilder private var yourModesTile: some View {
+    @ViewBuilder private var yourModes: some View {
         let count = settings.customModes.count
         let title = L("你的模式", "Your modes") + " · " + LocalNumbers.current.count(count)
         let rows = PanelModeList.rows(modes: settings.customModes, slots: settings.customModeSlots)
-        if rows.isEmpty {
-            let caption = count == 0 ? L("新建模式", "New mode") : L("在「按键与模式」里设置", "Set in Keys & modes")
-            PanelModeTile(title: title, caption: caption, symbol: "sparkles", page: .keys, isOn: false, switches: false) {
+        if count == 0 {
+            newModeLine
+        } else if rows.isEmpty {
+            PanelModeTile(title: title, caption: L("在「按键与模式」里设置", "Set in Keys & modes"), symbol: "sparkles", page: .keys,
+                          isOn: false, switches: false) {
                 openLanded(Self.yourModesAnchor)
             }
             .fixedSize(horizontal: false, vertical: true)
@@ -167,6 +193,27 @@ struct MenuPopoverView: View {
                 }
             }
         }
+    }
+
+    /// "New mode ›" on its own quiet line, in the secondary colour with no fill until the pointer is over it.
+    private var newModeLine: some View {
+        let title = L("新建模式", "New mode")
+        return Button { openLanded(Self.yourModesAnchor) } label: {
+            HStack(spacing: 0) {
+                Text(title + "\u{00A0}›")
+                    .textStyle(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .fitProbe(title + "\u{00A0}›", .caption)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, Space.m) // the tiles' own inset
+            .padding(.vertical, Space.xs)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(HoverButtonStyle())
+        .accessibilityLabel(title)
+        .help(L("在「按键与模式」里设置", "Set in Keys & modes"))
     }
 
     /// A mode's row in the Your modes list: the mode and its key's caps, nil when its slot has no key.
@@ -198,17 +245,11 @@ struct MenuPopoverView: View {
         return L("在「\(name)」里：\(mode)", "In \(name): \(mode)")
     }
 
-    /// A tile under Ask: a mode's switch, or Clean-up's strengths.
-    private enum PanelTile: Hashable {
-        case mode(HomeMode)
-        case cleanUp
-    }
-
-    @ViewBuilder private func panelTile(_ tile: PanelTile) -> some View {
-        switch tile {
-        case .cleanUp:
-            cleanUpTile
-        case .mode(let mode):
+    /// A tile of the four: Ask's, or a mode's switch.
+    @ViewBuilder private func modeTile(_ mode: HomeMode) -> some View {
+        if mode == .ask {
+            askTile
+        } else {
             let setting = mode.setting(settings)
             PanelModeTile(title: mode.title, caption: panelCaption(mode), symbol: mode.symbol, page: mode.page,
                           isOn: setting?.wrappedValue ?? false) {
@@ -226,7 +267,7 @@ struct MenuPopoverView: View {
         }
     }
 
-    /// Ask, across the panel above the switches (WO-98: a mode, not a hidden shortcut): its keys, and a click asks
+    /// Ask, the first of the four (WO-98: a mode, not a hidden shortcut): its keys, and a click asks
     /// hands-free, the recording ending with the Ask key or the capsule's ↑ and the answer in its card (see
     /// `SessionController.askRequested`). With no key yet, "Set a key" lands on Ask's row in Keys & modes, as Home's
     /// tile does (WO-104).
@@ -244,7 +285,6 @@ struct MenuPopoverView: View {
             }
         }
         .disabled(keys != nil && state != .idle)
-        .fixedSize(horizontal: false, vertical: true)
     }
 
     /// "Fn + ⇧ → Englisch": the keys first, as Home and Edit selection show them (WO-70), then where a translation goes,
@@ -259,33 +299,6 @@ struct MenuPopoverView: View {
             ? settings.translationOtherLanguage : settings.translationLanguage
         guard let target = TranslationTarget(id) else { return keys }
         return TranslationTarget.chordCaption(keys: keys, into: target.localizedName())
-    }
-
-    /// Clean-up's tile: its strength, and a menu of the four (Off, Light, Standard, Polished) in place of a switch.
-    private var cleanUpTile: some View {
-        let strength = settings.polishStrength
-        return Menu {
-            ForEach(PolishStrength.allCases) { option in
-                Button {
-                    settings.polishStrength = option
-                } label: {
-                    if option == strength {
-                        Label(option.displayName, systemImage: "checkmark")
-                    } else {
-                        Text(option.displayName)
-                    }
-                }
-            }
-        } label: {
-            PanelModeTileFace(title: L("整理", "Clean-up"), caption: strength.displayName, symbol: "sparkles",
-                              page: .style, isOn: strength != .off)
-        }
-        .menuStyle(.button)
-        .buttonStyle(.plain)
-        .menuIndicator(.hidden)
-        .frame(maxWidth: .infinity)
-        .accessibilityLabel(L("整理", "Clean-up"))
-        .accessibilityValue(strength.displayName)
     }
 
     /// This month's spend against the monthly limit, while one is set (see `SpendLimit`): the amount, and the same bar
@@ -335,7 +348,9 @@ struct MenuPopoverView: View {
                     Banner(symbol: "arrow.clockwise.circle.fill", color: .red,
                            text: L("上一次转写失败（\(failed.duration.durationLabel) 录音已保存）",
                                    "Last dictation failed (\(failed.duration.durationLabel) recording saved)")) {
-                        Button(L("重试", "Retry")) { close(); controller.retry(failed, paste: true) }.controlSize(.small)
+                        Button(L("重试", "Retry")) { close(); controller.retry(failed, paste: true) }
+                            .controlSize(.small)
+                            .disabled(state != .idle)
                     }
                 }
                 updateBanner
@@ -440,9 +455,12 @@ struct MenuPopoverView: View {
     private var setupIssues: [SetupIssue] { SetupIssue.current(settings: settings, permissions: permissions) }
 
     /// The last dictation, when it failed. A transcribed file is retried from History instead: its text is never pasted.
+    /// While the next one is under way the notice stays, its Retry off, so the panel doesn't shrink as it starts (WO-182).
     private var failedRecord: DictationRecord? {
+        let finished = state == .idle ? history.records.first
+            : history.records.first { $0.status != .recording && $0.status != .processing }
         // An edit of a selection can't be run again without its selection.
-        guard state == .idle, let last = history.records.first, !last.isFile,
+        guard let last = finished, !last.isFile,
               last.status == .failed, last.hasAudio, !last.isRequest else { return nil }
         return last
     }
@@ -488,10 +506,45 @@ final class PanelClock {
     }
 }
 
+/// The hold card's title while recording: "Recording 0:07" in the voice's amber, as the bars beside it, and the time so far
+/// in tabular figures (WO-182: beside the title, so the live line under it is as short as at rest). It reads the clock
+/// four times a second, without the panel watching it.
+private struct PanelRecordingTitle: View {
+    let still: Bool
+
+    var body: some View {
+        if still {
+            title(elapsed: 7)
+        } else {
+            TimelineView(.periodic(from: .now, by: 0.25)) { context in
+                let since = PanelClock.shared.recordingSince
+                title(elapsed: since.map { context.date.timeIntervalSince($0) })
+            }
+        }
+    }
+
+    private func title(elapsed: TimeInterval?) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+            Text(L("录音中", "Recording")).textStyle(.headline).foregroundStyle(Brand.voice)
+            if let elapsed {
+                Text(Self.clock(elapsed)).textStyle(.headline, numeric: true).foregroundStyle(.secondary)
+            }
+        }
+        .lineLimit(1)
+    }
+
+    /// "0:07", "12:40".
+    static func clock(_ elapsed: TimeInterval) -> String {
+        let seconds = max(0, Int(elapsed))
+        return "\(seconds / 60):" + String(format: "%02d", seconds % 60)
+    }
+}
+
 /// The hold card's live line (round 9 judge, must-fix): it says what's true now. At rest how a tap starts hands-free;
-/// while recording the time so far, in tabular figures, and how to finish ("Release to finish", or "Tap Fn to finish"
-/// hands-free); while processing the real stage ("Transcribing…", then "Cleaning up…"). Esc cancels in each. Recording
-/// and processing read the clock and the stage four times a second, without the panel watching them.
+/// while recording how to finish ("Release to finish", or "Tap Fn to finish" hands-free); while processing the real stage
+/// ("Transcribing…", then "Cleaning up…"). Esc cancels in each. Recording and processing read the stage four times a
+/// second, without the panel watching it. It's never scaled: it takes a second line when it needs one, and breaks after
+/// its "·" (WO-182, `ListLine.onTwoLines`).
 private struct PanelLiveLine: View {
     let state: SessionController.State
     let controller: SessionController
@@ -501,48 +554,157 @@ private struct PanelLiveLine: View {
     var body: some View {
         switch state {
         case .idle:
-            line(L("轻点一下进入免手持 · Esc 取消", "Tap once for hands-free · Esc to cancel"))
+            Self.text(Self.rest)
         case .recording:
             if still {
-                line(Self.recording(elapsed: 7, handsFree: false, key: key))
+                Self.text(Self.recording(handsFree: false, key: key))
             } else {
-                TimelineView(.periodic(from: .now, by: 0.25)) { context in
-                    let since = PanelClock.shared.recordingSince
-                    line(Self.recording(elapsed: since.map { context.date.timeIntervalSince($0) }, handsFree: controller.isHandsFree,
-                                        key: key))
+                TimelineView(.periodic(from: .now, by: 0.25)) { _ in
+                    Self.text(Self.recording(handsFree: controller.isHandsFree, key: key))
                 }
             }
         case .processing:
             if still {
-                line(Self.processing(cleaningUp: false))
+                Self.text(Self.processing(cleaningUp: false))
             } else {
                 TimelineView(.periodic(from: .now, by: 0.25)) { _ in
-                    line(Self.processing(cleaningUp: controller.hud.model.bar.isCleaningUp))
+                    Self.text(Self.processing(cleaningUp: controller.hud.model.bar.isCleaningUp))
                 }
             }
         }
     }
 
-    private func line(_ text: String) -> some View {
-        Text(text)
-            .textStyle(.caption, numeric: true)
+    static func text(_ line: String) -> some View {
+        let wrapping = ListLine.onTwoLines(line)
+        return Text(wrapping)
+            .textStyle(.caption)
             .foregroundStyle(.secondary)
-            .lineLimit(1)
-            .minimumScaleFactor(0.8)
+            .lineLimit(2)
+            .fixedSize(horizontal: false, vertical: true)
+            .fitProbe(wrapping, .caption)
     }
 
-    /// "0:07 · Release to finish · Esc to cancel"; hands-free "0:07 · Tap Fn to finish · Esc to cancel".
-    static func recording(elapsed: TimeInterval?, handsFree: Bool, key: String) -> String {
+    /// Every line it can show, for the hold card's height.
+    static func every(key: String) -> [String] {
+        [rest, recording(handsFree: false, key: key), recording(handsFree: true, key: key), processing(cleaningUp: false),
+         processing(cleaningUp: true)]
+    }
+
+    static var rest: String { L("轻点一下进入免手持 · Esc 取消", "Tap once for hands-free · Esc to cancel") }
+
+    /// "Release to finish · Esc to cancel"; hands-free "Tap Fn to finish · Esc to cancel".
+    static func recording(handsFree: Bool, key: String) -> String {
         let finish = handsFree ? L("轻点 \(key) 结束", "Tap \(key) to finish") : L("松开结束", "Release to finish")
-        let rest = finish + " · " + L("Esc 取消", "Esc to cancel")
-        guard let elapsed else { return rest }
-        let seconds = max(0, Int(elapsed))
-        return "\(seconds / 60):" + String(format: "%02d", seconds % 60) + " · " + rest
+        return finish + " · " + L("Esc 取消", "Esc to cancel")
     }
 
     /// "Transcribing… · Esc to cancel", then "Cleaning up… · Esc to cancel".
     static func processing(cleaningUp: Bool) -> String {
         (cleaningUp ? L("正在整理…", "Cleaning up…") : L("正在转写…", "Transcribing…")) + " · " + L("Esc 取消", "Esc to cancel")
+    }
+}
+
+/// Clean-up across the panel (WO-182): its name and its four strengths as segments, one click each, the same setting as
+/// Style's (`AppSettings.polishStrength`). The segments stand beside the name where they fit and under it where they
+/// don't (German, French).
+private struct PanelCleanUpRow: View {
+    @Binding var strength: PolishStrength
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: Space.s) {
+                name
+                Spacer(minLength: Space.s)
+                segments.fixedSize()
+            }
+            VStack(alignment: .leading, spacing: Space.s) {
+                name
+                segments
+            }
+        }
+        .padding(.horizontal, Space.m)
+        .padding(.vertical, Space.s)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(Color.primary.opacity(0.05)))
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(L("整理", "Clean-up"))
+    }
+
+    private var name: some View {
+        HStack(spacing: Space.s) {
+            Image(systemName: "sparkles")
+                .font(.icon(IconSize.medium))
+                .foregroundStyle(HueGlyph.color(.style))
+                .frame(width: RowMetrics.iconSide)
+            Text(L("整理", "Clean-up")).textStyle(.body).lineLimit(1)
+        }
+        .fixedSize()
+        .accessibilityHidden(true) // the group's own label
+    }
+
+    /// The four, drawn as the settings pages' segments (`SheetSegmented`) and as wide as the row gives them.
+    private var segments: some View {
+        PanelSegmentRow(padding: Space.s, spacing: 2) {
+            ForEach(PolishStrength.allCases) { option in
+                segment(option)
+            }
+        }
+        .padding(2)
+        .background(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).fill(Sheet.controlFill))
+    }
+
+    private func segment(_ option: PolishStrength) -> some View {
+        let chosen = option == strength
+        let shape = RoundedRectangle(cornerRadius: Sheet.controlRadius - 2, style: .continuous)
+        return Button { strength = option } label: {
+            Text(option.displayName)
+                .textStyle(.detail)
+                .foregroundStyle(chosen ? Sheet.primary : Sheet.secondary)
+                .lineLimit(1)
+                .fitProbe(option.displayName, .detail)
+                .frame(maxWidth: .infinity)
+                .frame(height: Sheet.controlHeight - 4)
+                .background {
+                    if chosen {
+                        shape.fill(Surface.card).overlay(shape.strokeBorder(Theme.cardBorder, lineWidth: 1))
+                    }
+                }
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(StrengthText.line(option))
+        .accessibilityLabel(option.displayName)
+        .accessibilityHint(StrengthText.line(option))
+        .accessibilityAddTraits(chosen ? .isSelected : [])
+    }
+}
+
+/// Segments side by side, each as wide as its text and an equal share of the room left (WO-182), so four words of very
+/// different lengths fill one row. With no width given each text has `padding` on both sides.
+private struct PanelSegmentRow: Layout {
+    let padding: CGFloat
+    let spacing: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
+        let texts = sizes.map(\.width).reduce(0, +) + spacing * CGFloat(max(0, sizes.count - 1))
+        let own = texts + 2 * padding * CGFloat(sizes.count)
+        let height = sizes.map(\.height).max() ?? 0
+        guard let width = proposal.width, width.isFinite else { return CGSize(width: own, height: height) }
+        return CGSize(width: max(texts, width), height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard !subviews.isEmpty else { return }
+        let widths = subviews.map { $0.sizeThatFits(.unspecified).width }
+        let texts = widths.reduce(0, +) + spacing * CGFloat(widths.count - 1)
+        let share = (bounds.width - texts) / CGFloat(widths.count)
+        var x = bounds.minX
+        for (subview, width) in zip(subviews, widths) {
+            let given = max(0, width + share)
+            subview.place(at: CGPoint(x: x, y: bounds.minY), proposal: ProposedViewSize(width: given, height: bounds.height))
+            x += given + spacing
+        }
     }
 }
 

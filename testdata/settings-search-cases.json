@@ -165,6 +165,20 @@
       "count": 2
     },
     {
+      "name": "The version is in Updates (WO-184)",
+      "query": "version",
+      "language": "en",
+      "first": "general/Updates",
+      "count": 1
+    },
+    {
+      "name": "So is checking for updates",
+      "query": "check for updates",
+      "language": "en",
+      "first": "general/Updates",
+      "count": 1
+    },
+    {
       "name": "macOS' Accessibility row",
       "query": "accessibility",
       "language": "en",
@@ -199,10 +213,10 @@
       "count": 1
     },
     {
-      "name": "The Engine row, on both platforms since WO-29",
+      "name": "The Engine row, on both platforms since WO-29 (Where it runs since WO-181)",
       "query": "engine",
       "language": "en",
-      "first": "ai/Speech to text/Engine",
+      "first": "ai/Speech to text/Where it runs",
       "count": 1
     },
     {
@@ -279,8 +293,8 @@
       "name": "The old Providers page's name lands on AI providers",
       "query": "providers",
       "language": "en",
-      "first": "ai/Your providers",
-      "count": 2
+      "first": "ai/Providers/More providers",
+      "count": 3
     },
     {
       "name": "The old Vocabulary & Style page's name lands on Words, then Style",
@@ -297,11 +311,39 @@
       "count": 2
     },
     {
-      "name": "Live preview is a mode on Keys & modes",
+      "name": "Spelling went into Vocabulary, still found by its old name (WO-179)",
+      "query": "spelling",
+      "language": "en",
+      "first": "words/Vocabulary",
+      "count": 3
+    },
+    {
+      "name": "The vocabulary's old Chinese title (WO-179)",
+      "query": "专有名词",
+      "language": "zh",
+      "first": "words/Vocabulary",
+      "count": 1
+    },
+    {
+      "name": "Live preview is on Recording & text, While recording (WO-169)",
       "query": "live preview",
       "language": "en",
-      "first": "keys/Modes/Live preview",
-      "count": 3
+      "first": "recording/While recording/Live preview",
+      "count": 2
+    },
+    {
+      "name": "How it works is the Dictation shortcut's foot, found by its name (WO-169)",
+      "query": "how it works",
+      "language": "en",
+      "first": "keys/How it works",
+      "count": 1
+    },
+    {
+      "name": "Learn my style lands on Style, where it's set (WO-169)",
+      "query": "learn my style",
+      "language": "en",
+      "first": "style/Writing style/Learn my writing style",
+      "count": 1
     },
     {
       "name": "Translation mode's old title lands on Translate's row",
@@ -325,10 +367,24 @@
       "count": 2
     },
     {
-      "name": "Strength has one home, Style",
+      "name": "Strength is on Style first, then an app's own (WO-173)",
       "query": "strength",
       "language": "en",
       "first": "style/AI clean-up",
+      "count": 2
+    },
+    {
+      "name": "An app's layout, under its Clean-up and layout line (WO-173)",
+      "query": "layout",
+      "language": "en",
+      "first": "apps/App profiles/Layout",
+      "count": 1
+    },
+    {
+      "name": "An app's layout in Chinese",
+      "query": "排版",
+      "language": "zh",
+      "first": "apps/App profiles/Layout",
       "count": 1
     },
     {
@@ -346,10 +402,17 @@
       "count": 1
     },
     {
-      "name": "Add a provider is a section of AI providers",
+      "name": "Base URL is in each provider's row (WO-181)",
+      "query": "base url",
+      "language": "en",
+      "first": "ai/Providers",
+      "count": 1
+    },
+    {
+      "name": "Add a provider is More providers, in AI providers' Providers (WO-181)",
       "query": "add a provider",
       "language": "en",
-      "first": "ai/Add a provider",
+      "first": "ai/Providers/More providers",
       "count": 1
     },
     {

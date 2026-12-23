@@ -57,6 +57,7 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
                 Save();
             }
         }
+        if (NameModelProviders()) Save();
         // Snippets are told apart by ID: one saved without its own (none, or another's) is given one now, and kept, so
         // editing or deleting it works (an ID made up on every read would change under the editor).
         var (savedSnippets, snippetsRepaired) = Snippet.ReadList(_store["snippets"]);
@@ -72,6 +73,22 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
         // Saving waits a moment (see Save): whatever is still waiting is written as the process ends, after the removals
         // still waiting for their Undo to run out are carried out (WO-71).
         AppDomain.CurrentDomain.ProcessExit += (_, _) => Flush();
+    }
+
+    /// <summary>
+    /// A mode's model saved without its provider (3.21.0, or a settings file it wrote) is the clean-up provider's as it is
+    /// now, and named so (WO-166): a later switch then leaves the mode on the clean-up's model instead of asking the new
+    /// provider for it. True when any was. Changes the store without saving it: in the constructor, or with
+    /// <see cref="_lock"/> held.
+    /// </summary>
+    private bool NameModelProviders()
+    {
+        if (_store["customModes"] is not JsonArray saved) return false;
+        var modes = TypelessCore.CustomModes.Decode(saved).Modes;
+        var named = TypelessCore.CustomModes.WithModelProviders(modes, PolishProvider);
+        if (named.SequenceEqual(modes)) return false;
+        _store["customModes"] = TypelessCore.CustomModes.Encode(named);
+        return true;
     }
 
     /// <summary>
@@ -293,6 +310,26 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
     {
         get => GetBool("saveToScratchpad", true);
         set => SetValue("saveToScratchpad", value);
+    }
+
+    /// <summary>
+    /// Whether "What clean-up changed" is open in History's detail (WO-174): the same for every dictation, kept as it was
+    /// last left, open for someone who never touched it. How the window looks on this computer, not a setting:
+    /// <see cref="SettingsTransfer"/> doesn't list it, so it's in no exported file and isn't synced, and nothing is told
+    /// when it changes.
+    /// </summary>
+    public bool HistoryChangesOpen
+    {
+        get => GetBool("historyChangesOpen", true);
+        set
+        {
+            lock (_lock)
+            {
+                if (GetBool("historyChangesOpen", true) == value) return;
+                _store["historyChangesOpen"] = JsonValue.Create(value);
+                Save();
+            }
+        }
     }
 
     /// <summary>Press Enter once the text is pasted, so a chat message or AI prompt is sent without touching the keyboard.</summary>
@@ -1026,13 +1063,8 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
         var modes = CustomModes;
         var index = modes.FindIndex(m => m.Id == mode.Id);
         if (index < 0 || TypelessCore.CustomModes.Validate(mode.Name, mode.Instruction, modes, mode.Id) is not null) return false;
-        modes[index] = mode with
-        {
-            Name = TypelessCore.CustomModes.TrimmedName(mode.Name),
-            Instruction = TypelessCore.CustomModes.TrimmedInstruction(mode.Instruction),
-            // WO-161: its model trimmed, a blank one none.
-            Model = TypelessCore.CustomModes.KeptModel(mode.Model),
-        };
+        // Its model (WO-161) is the clean-up provider's when it was changed just now (WO-166).
+        modes[index] = TypelessCore.CustomModes.Updated(mode, modes[index], PolishProvider);
         SaveCustomModes(modes, CustomModeSlots);
         return true;
     }
@@ -1393,62 +1425,38 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
         return added;
     }
 
-    /// <summary>What <see cref="Forget"/> took out (WO-68): the learned term, and the vocabulary's entry for it if there was one.</summary>
-    public sealed record ForgottenTerm(UndoableRemoval<LearnedTerm>? Learned, UndoableRemoval<string>? Entry, string Key, DateTimeOffset At);
-
-    /// <summary>
-    /// Removes a learned term from the vocabulary and makes sure it isn't learned again. What it returns undoes it
-    /// (<see cref="RestoreForgotten"/>, WO-68).
-    /// </summary>
-    public ForgottenTerm Forget(LearnedTerm term)
+    /// <summary>The vocabulary, the learned words and the forgotten ones, as <see cref="WordList"/> removes and restores them.</summary>
+    private WordList.Words Words
     {
-        var now = DateTimeOffset.Now;
-        var key = term.Term.ToLowerInvariant();
-        var learned = LearnedTerms;
-        var removal = UndoableRemoval<LearnedTerm>.RemoveFirst(learned, t => t.Term.ToLowerInvariant() == key, now);
-        LearnedTerms = learned.Where(t => t.Term.ToLowerInvariant() != key).ToList();
-        var forgotten = ForgottenTerms;
-        if (!forgotten.Contains(key)) ForgottenTerms = [.. forgotten, key];
-        var list = VocabularyList;
-        var entry = UndoableRemoval<string>.RemoveFirst(list, t => t.ToLowerInvariant() == key, now);
-        if (entry is not null) Vocabulary = string.Join(", ", list.Where(t => t.ToLowerInvariant() != key));
-        return new ForgottenTerm(removal, entry, key, now);
+        get => new(VocabularyList, LearnedTerms, ForgottenTerms);
+        set
+        {
+            // The learned words first: a word in the vocabulary alone is a row, one only learned looks taken out.
+            if (value.Learned.Count != LearnedTerms.Count) LearnedTerms = value.Learned;
+            if (!value.Forgotten.SequenceEqual(ForgottenTerms)) ForgottenTerms = value.Forgotten;
+            if (!value.Vocabulary.SequenceEqual(VocabularyList)) Vocabulary = string.Join(", ", value.Vocabulary);
+        }
     }
 
     /// <summary>
-    /// Undo for <see cref="Forget"/> (WO-68): the learned term back at its place, its vocabulary entry back at its own,
-    /// and the term learnable again. Returns whether anything went back (nothing does once it has run out).
+    /// ✕ on a word (WO-179): gone from the vocabulary and, if it was learned, from the learned words, and not learned
+    /// again. What it returns undoes it (<see cref="RestoreWord"/>).
     /// </summary>
-    public bool RestoreForgotten(ForgottenTerm forgottenTerm)
+    public WordList.Removal? RemoveWord(WordList.Row row)
     {
-        var now = DateTimeOffset.Now;
-        if (now - forgottenTerm.At >= UndoableRemovals.Lifetime) return false;
-        var changed = false;
-        if (forgottenTerm.Learned is { } removal)
-        {
-            var learned = LearnedTerms;
-            if (removal.Restore(learned, now, (a, b) => a.Term.ToLowerInvariant() == b.Term.ToLowerInvariant()) is not null)
-            {
-                LearnedTerms = learned;
-                changed = true;
-            }
-        }
-        if (forgottenTerm.Entry is { } entry)
-        {
-            var list = VocabularyList;
-            if (entry.Restore(list, now, (a, b) => a.ToLowerInvariant() == b.ToLowerInvariant()) is not null)
-            {
-                Vocabulary = string.Join(", ", list);
-                changed = true;
-            }
-        }
-        var forgotten = ForgottenTerms;
-        if (forgotten.Contains(forgottenTerm.Key))
-        {
-            ForgottenTerms = forgotten.Where(t => t != forgottenTerm.Key).ToList();
-            changed = true;
-        }
-        return changed;
+        var words = Words;
+        var removal = WordList.Remove(row, words, DateTimeOffset.Now);
+        if (removal != null) Words = words;
+        return removal;
+    }
+
+    /// <summary>Undo for <see cref="RemoveWord"/>: the word back in both lists at its places, unless it has run out.</summary>
+    public bool RestoreWord(WordList.Removal removal)
+    {
+        var words = Words;
+        if (!WordList.Restore(removal, words, DateTimeOffset.Now)) return false;
+        Words = words;
+        return true;
     }
 
     /// <summary>
@@ -1596,6 +1604,8 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
                 _store[key] = value.DeepClone();
                 changed.Add(key);
             }
+            // By the provider the file brought, or the one there is (WO-166).
+            if (changed.Contains("customModes")) NameModelProviders();
             if (changed.Count > 0) Save();
         }
         // Stored under the property's name in camel case (playSounds → PlaySounds, hotkey → Hotkey, shortcuts → Shortcuts).
@@ -1819,14 +1829,6 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
     }
 
     private void Raise(string property) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(property));
-}
-
-/// <summary>A vocabulary term learned from the user fixing a dictation, with what recognition heard instead.</summary>
-public sealed class LearnedTerm
-{
-    [JsonPropertyName("term")] public string Term { get; set; } = "";
-    [JsonPropertyName("heardAs")] public List<string> HeardAs { get; set; } = [];
-    [JsonPropertyName("date")] public DateTimeOffset Date { get; set; }
 }
 
 /// <summary>

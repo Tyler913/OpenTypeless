@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 
 namespace TypelessCore.Tests;
 
@@ -83,6 +84,54 @@ public class SettingsIndexTests
             Assert.True(shaped, entry.Key);
         }
     }
+
+    /// <summary>
+    /// WO-168: a message that sends people to "Settings → a page" names one that exists, by its own name in every language;
+    /// the two about links name the page their switch is on. (Links moved to General, and both still said "Keys &amp; modes".)
+    /// </summary>
+    [Fact]
+    public void MessagesNamePagesThatExist()
+    {
+        const string sends = "in Settings → ";
+        var pages = SettingsIndex.Entries.Where(e => e.Kind == SettingsIndex.Kind.Page).ToList();
+        SettingsIndex.Entry? Named(string english) => pages
+            .Where(p => english[(english.IndexOf(sends, StringComparison.Ordinal) + sends.Length)..].StartsWith(p.PageTitle!.En, StringComparison.Ordinal))
+            .MaxBy(p => p.PageTitle!.En.Length);
+        // As the app's code writes them: L("中文", "English").
+        var links = new List<string>();
+        var found = 0;
+        foreach (var file in Directory.EnumerateFiles(AppSources(), "*.cs", SearchOption.AllDirectories))
+        {
+            foreach (Match match in Regex.Matches(File.ReadAllText(file), "L\\(\\$?\"([^\"]*)\",\\s*\\$?\"([^\"]*in Settings → [^\"]*)\"\\)"))
+            {
+                var (chinese, english) = (match.Groups[1].Value, match.Groups[2].Value);
+                found++;
+                var page = Named(english);
+                Assert.True(page != null, english + ": no such page");
+                Assert.True(chinese.Contains(page!.PageTitle!.Zh, StringComparison.Ordinal), chinese);
+                if (english.StartsWith("Links ", StringComparison.Ordinal)) links.Add(page.Page);
+            }
+        }
+        Assert.True(found >= 4);
+        var row = SettingsIndex.Entries.Single(e => e.RowTitle?.En == "Let links start dictation");
+        Assert.Equal([row.Page, row.Page], links);
+        // And in the other languages.
+        var keys = Translations.Table.Keys.Where(key => key.Contains(sends, StringComparison.Ordinal)).ToList();
+        Assert.True(keys.Count >= 4);
+        foreach (var key in keys)
+        {
+            var page = Named(key);
+            Assert.True(page != null, key + ": no such page");
+            foreach (var (language, text) in Translations.Table[key])
+            {
+                var title = page!.PageTitle!.Text(ParseLanguage(language));
+                Assert.True(text.Contains(title, StringComparison.Ordinal), $"{language}: “{text}” doesn't say “{title}”");
+            }
+        }
+    }
+
+    private static string AppSources([CallerFilePath] string source = "") =>
+        Path.Combine(Path.GetDirectoryName(source)!, "..", "..", "src", "OpenTypeless");
 
     [Fact]
     public void NormalisingFoldsCaseAccentsAndWidth()

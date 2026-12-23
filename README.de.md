@@ -96,9 +96,11 @@ Klicke auf **Weitere Informationen → Trotzdem ausführen**. Die Installation b
 | Freihändig weitersprechen | **Fn** antippen | **Rechte Alt-Taste** antippen |
 | Beim Sprechen übersetzen | **Umschalt** dazunehmen | **Umschalt** dazunehmen |
 | Markierten Text per Stimme bearbeiten | **Control (⌃)** dazunehmen | **Strg** dazunehmen |
+| Eine Frage stellen | Die von dir gewählte Taste halten | Die von dir gewählte Taste halten |
+| Einen eigenen Modus nutzen | Die von dir gewählte Taste halten | Die von dir gewählte Taste halten |
 | Abbrechen | **Esc** | **Esc** |
 
-Jede Taste oder Kombination geht; ändere sie auf der Seite Kürzel.
+Jede Taste oder Kombination geht; ändere sie auf der Seite „Tasten & Modi“.
 
 ## Funktionen
 
@@ -110,6 +112,8 @@ Jede Taste oder Kombination geht; ändere sie auf der Seite Kürzel.
 **Sprechen**
 - **Beim Sprechen übersetzen.** Deine Worte kommen in der gewählten Sprache heraus.
 - **Per Stimme bearbeiten.** Text markieren und „formeller“ oder „mach eine Liste daraus“ sagen.
+- **Fragen.** Halte die Taste dafür und frag etwas, auch zum markierten Text; die Antwort erscheint auf einer Karte.
+- **Eigene Modi.** Schreib eine Anweisung wie „antworte als E-Mail“ und gib ihr eine Taste, die Apps, in denen sie läuft, die Auswahl oder die Zwischenablage als Kontext und ein eigenes Modell.
 - **Live-Vorschau (Beta).** Sieh deine Worte über der Kapsel, während du sprichst.
 - **Auf dem Gerät, ohne Schlüssel.** Die Spracherkennung kann auch auf deinem Computer laufen: kostenlos, offline und privat, etwas ungenauer als Cloud-Modelle. Ohne Internet springt sie auch selbst ein.
 
@@ -117,12 +121,16 @@ Jede Taste oder Kombination geht; ändere sie auf der Seite Kürzel.
 - **Bereinigung nach Wunsch.** Aus, Leicht, Normal oder Ausgefeilt, für Chat-, Mail- und Code-Apps schon voreingestellt. Pro App kann auch nach dem Einfügen die Eingabetaste gedrückt werden, etwa in Slack.
 - **Ein Wortschatz, der lernt.** Füge Namen und Fachbegriffe hinzu; Wörter, die du nach dem Einfügen korrigierst, lernt die App selbst.
 - **Lernt, wie du schreibst (optional).** Zeichensetzung und Ton, aus deinen Diktaten und Korrekturen gelernt, in einer kurzen Notiz, die du bearbeiten kannst.
-- **Textbausteine.** Sag „meine E-Mail“, und dein gespeicherter Text wird Wort für Wort eingefügt.
+- **Textbausteine.** Sag „meine E-Mail“, und dein gespeicherter Text wird Wort für Wort eingefügt. `{date}`, `{time}`, `{clipboard}` und `{cursor}` füllen sich von selbst.
+- **Neu machen.** Bereinige ein früheres Diktat erneut oder wende einen Modus darauf an. Frühere Versionen bleiben erhalten.
 
 **Im Blick behalten**
 - **Verlauf und Dateien.** Jedes Diktat ist durchsuchbar, exportierbar und lässt sich anhören, und Audio- oder Videodateien lassen sich auch transkribieren.
+- **Untertitel und Zeitstempel.** Speichere eine transkribierte Datei als SRT oder VTT oder als Text mit Zeitstempeln.
 - **Notizblock.** Ein Notizblock zum Hineindiktieren, der auch ein Diktat aufhebt, das nirgends hinkonnte.
 - **Kosten im Blick.** Wörter, gesparte Zeit und Kosten auf der Startseite, mit optionalem Monatslimit.
+- **Sync-Ordner.** Wörter, Textbausteine und Einstellungen sind auf allen Computern gleich, die sich einen Ordner teilen, etwa in iCloud Drive oder OneDrive. API-Schlüssel kommen nie hinein.
+- **Links.** `opentypeless://`-Links starten ein Diktat, machen das letzte neu oder öffnen eine Seite, aus Kurzbefehlen, einem Launcher oder einem Skript.
 - **Neun Sprachen, automatische Updates.** English, 简体中文, 日本語, 한국어, Español, Português, Français, Deutsch, Русский.
 
 <table>
@@ -131,8 +139,8 @@ Jede Taste oder Kombination geht; ändere sie auf der Seite Kürzel.
     <td width="50%" align="center"><img src="docs/images/history-windows.png" alt="Verlauf unter Windows: jedes Diktat, durchsuchbar"><br><sub>Verlauf unter Windows: jedes Diktat, durchsuchbar</sub></td>
   </tr>
   <tr>
-    <td width="50%" align="center"><img src="docs/images/models.png" alt="Modelle: ein Anbieter und ein Modell für jeden Schritt"><br><sub>Modelle: ein Anbieter und ein Modell für jeden Schritt</sub></td>
-    <td width="50%" align="center"><img src="docs/images/vocabulary.png" alt="Vokabular & Stil: deine Begriffe und was es aus deinen Korrekturen lernt"><br><sub>Vokabular & Stil: deine Begriffe und was es aus deinen Korrekturen lernt</sub></td>
+    <td width="50%" align="center"><img src="docs/images/models.png" alt="KI-Anbieter: ein Anbieter und ein Modell für jeden Schritt"><br><sub>KI-Anbieter: ein Anbieter und ein Modell für jeden Schritt</sub></td>
+    <td width="50%" align="center"><img src="docs/images/vocabulary.png" alt="Stil: wie die Bereinigung deinen Text schreibt"><br><sub>Stil: wie die Bereinigung deinen Text schreibt</sub></td>
   </tr>
 </table>
 
@@ -147,7 +155,7 @@ Jede Taste oder Kombination geht; ändere sie auf der Seite Kürzel.
 <details>
 <summary><b>Was das Protokoll festhält</b></summary>
 
-OpenTypeless führt ein Protokoll auf deinem Computer (eine Datei pro Tag im Ordner `logs`, 7 Tage lang aufbewahrt, höchstens 5 MB pro Tag) darüber, was passiert ist: Zeiten, Fehlercodes und Einstellungen beim Namen, nie was du gesagt hast, deine Zwischenablage oder deine Schlüssel. Das Protokoll wird nirgendwohin gesendet; **Diagnose kopieren** unter Allgemein → Updates legt einen Bericht in die Zwischenablage, den du in einen Fehlerbericht einfügen kannst, wenn du willst.
+OpenTypeless führt ein Protokoll auf deinem Computer (eine Datei pro Tag im Ordner `logs`, 7 Tage lang aufbewahrt, höchstens 5 MB pro Tag) darüber, was passiert ist: Zeiten, Fehlercodes und Einstellungen beim Namen, nie was du gesagt hast, deine Zwischenablage oder deine Schlüssel. Das Protokoll wird nirgendwohin gesendet; **Diagnose kopieren** unter Allgemein → Info & Diagnose legt einen Bericht in die Zwischenablage, den du in einen Fehlerbericht einfügen kannst, wenn du willst.
 
 </details>
 

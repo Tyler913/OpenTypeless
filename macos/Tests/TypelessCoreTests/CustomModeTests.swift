@@ -52,6 +52,47 @@ import Testing
         for problem in CustomModes.Problem.allCases { #expect(!problem.message.isEmpty) }
     }
 
+    /// WO-177: an editor's fields, each kept by itself (custom-mode-cases.json "editing"), what waits as a draft, and what
+    /// the page says as the editor is left.
+    @Test func anEditorsFieldsAreKeptEachByItself() throws {
+        let cases = try Self.file("custom-mode-cases.json")
+        let mode = CustomMode(id: "mail", name: "Email reply", instruction: "Reply as an email.", model: "own", modelProvider: "groq")
+        let existing = [mode, CustomMode(id: "notes", name: "Notes", instruction: "Take notes.")]
+        func text(_ object: Any?) -> String {
+            if let letters = object as? Int { return String(repeating: "a", count: letters) }
+            return object as? String ?? ""
+        }
+        for item in cases["editing"] as! [[String: Any]] {
+            let label = item["name"] as! String
+            let name = item["modeName"] as! String, instruction = text(item["instruction"])
+            let edit = CustomModes.edited(mode, name: name, instruction: instruction, existing: existing)
+            var expected = mode
+            expected.name = item["keptName"] as! String
+            expected.instruction = text(item["keptInstruction"])
+            #expect(edit.mode == expected, "\(label)")
+            #expect(edit.nameProblem?.rawValue == item["nameProblem"] as? String, "\(label)")
+            #expect(edit.instructionProblem?.rawValue == item["instructionProblem"] as? String, "\(label)")
+            // What's kept is always a mode Settings takes.
+            #expect(CustomModes.validate(name: edit.mode.name, instruction: edit.mode.instruction, existing: existing, editing: mode.id) == nil)
+            var drafts = ModeDrafts()
+            drafts.note(edit, name: name, instruction: instruction)
+            #expect(drafts.draft(of: mode.id)?.name == (edit.nameProblem == nil ? nil : name), "\(label)")
+            #expect(drafts.draft(of: mode.id)?.instruction == (edit.instructionProblem == nil ? nil : instruction), "\(label)")
+            let noted = drafts
+            let line = inLanguage(.en) { noted.keptLine(mode) }
+            #expect(line == item["line"] as? String, "\(label)")
+            // Made valid, nothing waits any more.
+            let valid = CustomModes.edited(mode, name: "Mail", instruction: "Write.", existing: existing)
+            drafts.note(valid, name: "Mail", instruction: "Write.")
+            #expect(drafts == ModeDrafts())
+            #expect(drafts.keptLine(mode) == nil)
+        }
+        // The editor's counters count as Windows' do.
+        for item in cases["characterCounts"] as! [[String: Any]] {
+            #expect((item["text"] as! String).count == item["count"] as! Int)
+        }
+    }
+
     @Test func aModeOnAFile() throws {
         let cases = try Self.file("custom-mode-cases.json")
         #expect(cases["fileTranscriptLimit"] as! Int == CustomModes.fileTranscriptLimit)
@@ -126,12 +167,34 @@ import Testing
             let name = item["name"] as! String
             let text = String(repeating: item["unit"] as! String, count: item["count"] as! Int)
             #expect(CustomModes.tokenEstimate(text) == item["tokenEstimate"] as! Int, "\(name)")
-            #expect(CustomModes.firstTokenTimeout(transcript: text) == (item["seconds"] as! NSNumber).doubleValue, "\(name)")
+            let seconds = CustomModes.firstTokenTimeout(transcript: text, ownModel: item["ownModel"] as? Bool ?? false)
+            #expect(seconds == (item["seconds"] as! NSNumber).doubleValue, "\(name)")
         }
+        #expect(cases.contains { $0["ownModel"] as? Bool == true })
         // Never under the clean-up's own, never over 45.
         for count in [0, 1, 3_999, 4_000, 200_000, 1_000_000] {
             let seconds = CustomModes.firstTokenTimeout(transcript: String(repeating: "a", count: count))
             #expect(seconds >= APIClient.polishFirstTokenTimeout && seconds <= 45, "\(count)")
+        }
+    }
+
+    /// WO-165: how long a mode's request runs before the backup joins it (custom-mode-cases.json "hedgeDelay").
+    @Test func aModesHedgeDelay() throws {
+        let cases = try Self.file("custom-mode-cases.json")["hedgeDelay"] as! [[String: Any]]
+        #expect(cases.map { $0["tokenEstimate"] as! Int } == [0, 1_000, 3_000, 24_000])
+        for item in cases {
+            let name = item["name"] as! String
+            let text = String(repeating: item["unit"] as! String, count: item["count"] as! Int)
+            let tokens = item["tokenEstimate"] as! Int
+            #expect(CustomModes.tokenEstimate(text) == tokens, "\(name)")
+            let delay = CustomModes.hedgeDelay(transcript: text)
+            #expect(abs(delay - (item["seconds"] as! NSNumber).doubleValue) < 1e-9, "\(name)")
+            #expect(delay == CustomModes.hedgeDelay(tokens: tokens), "\(name)")
+        }
+        // Never before the clean-up's own backup, never after 5 s.
+        for tokens in [0, 1, 999, 1_001, 18_800, 1_000_000] {
+            let delay = CustomModes.hedgeDelay(tokens: tokens)
+            #expect(delay >= HedgedPolish.defaultHedgeDelay && delay <= 5, "\(tokens)")
         }
     }
 
@@ -142,18 +205,67 @@ import Testing
             "couldntRun": CustomModes.redoFailure(modeName: name, isFile: false, fallback: nil),
             "tooLong": CustomModes.redoFailure(modeName: name, isFile: true, fallback: .truncated),
             "tookTooLong": CustomModes.redoFailure(modeName: name, isFile: true, fallback: nil, timedOut: true),
+            "tookTooLongOwn": CustomModes.redoFailure(modeName: name, isFile: true, fallback: nil, timedOut: true, ownModel: true),
         ]
-        #expect(Set(says.values).count == 3)
+        #expect(Set(says.values).count == 4)
         #expect(says.values.allSatisfy { $0.contains(name) })
         for item in try Self.file("custom-mode-cases.json")["redoFailure"] as! [[String: Any]] {
             let fallback = (item["fallback"] as? String).flatMap { PolishFallback(rawValue: $0) }
             let message = CustomModes.redoFailure(modeName: name, isFile: item["isFile"] as! Bool, fallback: fallback,
-                                                  timedOut: item["timedOut"] as! Bool)
+                                                  timedOut: item["timedOut"] as! Bool, ownModel: item["ownModel"] as? Bool ?? false)
             #expect(says[item["says"] as! String] == message, "\(item["name"] as! String)")
         }
-        // In English, as the order words it.
+        // In English, as the order words them (WO-168).
         let english = inLanguage(.en) { CustomModes.redoFailure(modeName: name, isFile: true, fallback: nil, timedOut: true) }
-        #expect(english == "“Meeting notes” took too long to start answering — try again, or choose a faster clean-up model")
+        #expect(english == "“Meeting notes” took too long to answer — try again, or choose a faster clean-up model")
+        let own = inLanguage(.en) {
+            CustomModes.redoFailure(modeName: name, isFile: true, fallback: nil, timedOut: true, ownModel: true)
+        }
+        #expect(own == "“Meeting notes” took too long to answer — try again, or choose a faster model for it")
+    }
+
+    /// WO-166: the provider a mode's model was chosen from: where the model applies, what a list read is given, and what
+    /// Settings keeps of an edit (custom-mode-cases.json "modelProvider").
+    @Test func aModesModelBelongsToItsProvider() throws {
+        let section = try Self.file("custom-mode-cases.json")["modelProvider"] as! [String: Any]
+        func provider(_ raw: Any?) throws -> ProviderID { try #require(ProviderID(rawValue: raw as! String)) }
+        func with(_ object: Any?) -> CustomMode {
+            let item = object as! [String: Any]
+            return CustomMode(id: "x", name: "X", instruction: "Do it.", model: item["model"] as? String,
+                              modelProvider: item["modelProvider"] as? String)
+        }
+        for item in section["applies"] as! [[String: Any]] {
+            let name = item["name"] as! String
+            let id = try provider(item["provider"])
+            let model = CustomModes.model(of: with(item), provider: id)
+            #expect(model == item["applies"] as? String, "\(name)")
+            // And the request to that provider asks for it, or for the clean-up's.
+            let endpoint = ProviderEndpoint(id: id, baseURL: URL(string: "https://example.invalid/v1")!, apiKey: "k")
+            let clean = PolishRoute(client: APIClient(endpoint: endpoint), options: PolishOptions(model: "clean"))
+            let sent = CustomModes.routes(primary: clean, backup: nil, mode: with(item)).primary
+            #expect(sent.options.model == model ?? "clean", "\(name)")
+            #expect(sent.options.customOwnModel == (model != nil), "\(name)")
+        }
+        let loaded = section["loaded"] as! [String: Any]
+        let read = CustomModes.decode(try JSONSerialization.data(withJSONObject: loaded["saved"]!))
+        #expect(read.dropped == 0)
+        let named = CustomModes.withModelProviders(read.modes, provider: try provider(loaded["provider"]))
+        let expected = loaded["modes"] as! [[String: Any]]
+        #expect(named.map(\.model) == expected.map { $0["model"] as? String })
+        #expect(named.map(\.modelProvider) == expected.map { $0["modelProvider"] as? String })
+        // Read again, with another provider by then: as they were, and an unknown provider is written back as it is.
+        let again = CustomModes.decode(CustomModes.encode(named)).modes
+        #expect(again == named)
+        #expect(CustomModes.withModelProviders(again, provider: .groq) == named)
+        for item in section["updated"] as! [[String: Any]] {
+            let kept = CustomModes.updated(with(item["mode"]), was: with(item["was"]), provider: try provider(item["provider"]))
+            #expect(kept == with(item["kept"]), "\(item["name"] as! String)")
+        }
+        // Chosen in the editor, and back to the clean-up's.
+        let plain = CustomMode(id: "x", name: "X", instruction: "Do it.")
+        let chosen = CustomModes.choosing(" big ", from: .openai, for: plain)
+        #expect(chosen.model == "big" && chosen.modelProvider == "openai")
+        #expect(CustomModes.choosing(nil, from: .openai, for: chosen) == plain)
     }
 
     /// WO-161: a mode's own model, saved and read back as Windows does, and the model each route asks for

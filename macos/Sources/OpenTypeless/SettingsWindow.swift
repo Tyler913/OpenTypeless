@@ -114,8 +114,13 @@ final class SettingsNavigation: ObservableObject {
     @Published var isWindowOpen = true
     /// The landing on the page shown, if any (`land(on:)`).
     @Published private(set) var landing: SettingsLanding?
+    /// Counts the clicks in the sidebar on the page that's shown already (WO-177): Keys & modes goes back to itself from a
+    /// mode's editor, and the other pages do nothing.
+    @Published private(set) var clicksOnShownPage = 0
     /// The sidebar's search: its own object, so typing in it redraws the sidebar and not the page.
     let search = SettingsSearch()
+    /// The models a mode's picker has listed (WO-171), kept while the window is open.
+    let modelLists = ModelLists()
 
     private var landings = 0
     private var fade: DispatchWorkItem?
@@ -151,6 +156,9 @@ final class SettingsNavigation: ObservableObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + SettingsLanding.scrollDelay + Motion.feedback, execute: work)
     }
 
+    /// The sidebar's selected page was clicked.
+    func clickedShownPage() { clicksOnShownPage += 1 }
+
     /// Opens a search result: its page, landing on its section or row. The search is cleared.
     func open(_ result: SettingsIndex.Result) {
         guard let page = SettingsPage.parse(result.entry.page) else { return }
@@ -162,11 +170,12 @@ final class SettingsNavigation: ObservableObject {
         }
     }
 
-    /// Ends a landing and the search: the window closed.
+    /// Ends a landing and the search, and forgets the models listed: the window closed.
     func reset() {
         fade?.cancel()
         landing = nil
         search.clear()
+        modelLists.forget()
     }
 }
 
@@ -280,6 +289,8 @@ struct SettingsDetailView: View {
             .environment(\.settingsLanding, navigation.landing?.anchor.page == navigation.page ? navigation.landing : nil)
             // Rebuild everything when the UI language changes so every L(…) string refreshes.
             .id(appLanguage)
+            // What "Try it" runs with (WO-178).
+            .environment(\.trialHost, TrialHost(controller: controller, navigation: navigation))
     }
 
     private var settings: AppSettings { AppSettings.shared }
@@ -390,6 +401,7 @@ struct SettingsSidebar: View {
                         // The snapshots' sidebar.txt (WO-103): where the last page's row ends.
                         .background { if UISnapshots.active && page == SettingsPage.groups.last?.last { SidebarProbe(part: .lastRow) } }
                         .modifier(SelectedRowInk(isSelected: page == current))
+                        .modifier(ClickOnShownPage(isShown: page == current) { navigation.clickedShownPage() })
                         .listItemTint(.monochrome)
                         .listRowBackground(SidebarSelection(isSelected: page == current))
                         .tag(page)
@@ -528,6 +540,19 @@ struct SettingsSidebar: View {
         .selectionDisabled()
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// Tells a click on the page that's shown already (WO-177), which changes no selection, so the list says nothing of it. The
+/// other pages' rows keep only the list's own click.
+private struct ClickOnShownPage: ViewModifier {
+    let isShown: Bool
+    let action: () -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .contentShape(Rectangle())
+            .simultaneousGesture(TapGesture().onEnded { action() }, including: isShown ? .all : .subviews)
     }
 }
 
@@ -1059,6 +1084,13 @@ private struct SidebarSearchField: NSViewRepresentable {
     }
 }
 
+/// A page shown in another's place (WO-170: a mode's editor, in Keys & modes'): what its "‹" says, and what it does. The
+/// title's place on the sheet is this button's.
+struct PageBack {
+    let title: String
+    let action: () -> Void
+}
+
 /// The page's title (the sidebar already shows its icon), with an explanation behind a "?" and controls for the whole page at its end, above the content.
 /// Shared by every page. Every settings page is a quiet sheet (round 11, see `sheetPage`); Home and History lay out their
 /// own content. Once a sheet is scrolled down from its top a hairline marks the toolbar's edge (WO-26), as System
@@ -1074,6 +1106,8 @@ struct PageScaffold<Accessory: View, Content: View>: View {
     /// A sheet whose sections stand in two columns (`SheetColumns`, round 11): its column is up to `Sheet.columnMax` wide;
     /// a sheet of one column is up to `Sheet.singleColumnMax`.
     var wide = false
+    /// On a page in another's place: "‹ Keys & modes" where the title stands.
+    var back: PageBack? = nil
     @ViewBuilder var accessory: Accessory
     @ViewBuilder var content: Content
 
@@ -1178,7 +1212,11 @@ struct PageScaffold<Accessory: View, Content: View>: View {
     }
 
     /// The sheet's title: 24 pt semibold, the page's "?" beside it, its one action at the end.
-    private var sheetTitle: some View {
+    @ViewBuilder private var sheetTitle: some View {
+        if let back { BackTitle(back: back) } else { pageTitle }
+    }
+
+    private var pageTitle: some View {
         HStack(spacing: Space.s) {
             Text(page.title)
                 .textStyle(.pageTitle)
@@ -1208,6 +1246,37 @@ struct PageScaffold<Accessory: View, Content: View>: View {
                 }
             }
             if Motion.reduced || UISnapshots.active { move() } else { withAnimation(Motion.standard) { move() } }
+        }
+    }
+}
+
+/// "‹ Keys & modes" where a sheet's title stands (WO-170), as tall as the title's line, so the page under it starts where
+/// every page does. As it appears it takes VoiceOver's focus, and the keyboard's with full keyboard access on, unless
+/// something on the page asks for it after.
+private struct BackTitle: View {
+    let back: PageBack
+    @FocusState private var focused: Bool
+    @AccessibilityFocusState private var voiceOverFocus: Bool
+
+    var body: some View {
+        Button(action: back.action) {
+            HStack(spacing: Space.xs) {
+                Image(systemName: "chevron.left")
+                    .font(.icon(IconSize.small, weight: .semibold))
+                    .accessibilityHidden(true)
+                Text(back.title)
+            }
+        }
+        .buttonStyle(SheetLinkButtonStyle(style: .headline))
+        .fixedSize()
+        .focused($focused)
+        .accessibilityFocused($voiceOverFocus)
+        .accessibilityHint(L("返回", "Back"))
+        .frame(maxWidth: .infinity, minHeight: Space.xxl, alignment: .leading)
+        .onAppear {
+            guard !UISnapshots.active else { return }
+            focused = true
+            voiceOverFocus = true
         }
     }
 }
@@ -1262,8 +1331,8 @@ private struct TitleEdge: View {
 
 extension PageScaffold where Accessory == EmptyView {
     init(page: SettingsPage, help: String? = nil, scrolls: Bool = true, maxWidth: CGFloat? = Theme.formWidth,
-         showsTitle: Bool = true, wide: Bool = false, @ViewBuilder content: () -> Content) {
-        self.init(page: page, help: help, scrolls: scrolls, maxWidth: maxWidth, showsTitle: showsTitle, wide: wide,
+         showsTitle: Bool = true, wide: Bool = false, back: PageBack? = nil, @ViewBuilder content: () -> Content) {
+        self.init(page: page, help: help, scrolls: scrolls, maxWidth: maxWidth, showsTitle: showsTitle, wide: wide, back: back,
                   accessory: { EmptyView() }, content: content)
     }
 }

@@ -63,6 +63,34 @@ enum FitProbe {
     /// been audited when it was placed there, kept apart from its entry: a frame can come before the text's first
     /// placement or after it, and either keeps the other.
     nonisolated(unsafe) private static var frames: [ObjectIdentifier: (frame: CGRect, scope: Scope?, audits: Int)] = [:]
+    /// WO-176: where the texts that must be seen are drawn, for the pictures whose names start so (check_snapshots.py's
+    /// INK_TEXTS; the same as Windows' `TrimAudit.RectPictures`). `textrects.txt` gets every probed text of the page
+    /// (`.fitProbe`) and every marked one (`.textRect`) that's in them, as "picture, text, left, top, right, bottom, width,
+    /// height" in points from the top left; the check looks for ink there.
+    static let rectPictures = ["keys-custom-mode-edit-", "keys-custom-mode-context-", "history-redone-", "onboarding-", "default-en-recording"]
+    nonisolated(unsafe) private static var rects: [String] = []
+    /// The marks of the views alive now; one goes with its view.
+    @MainActor static let marks = NSHashTable<FitProbeMark>.weakObjects()
+
+    /// Adds `picture`'s texts and their rectangles, for a picture of `size`.
+    @MainActor private static func recordRects(_ picture: String, pictureScope: String?, size: CGSize) {
+        guard rectPictures.contains(where: { picture.hasPrefix($0) }) else { return }
+        func add(_ text: String, _ rect: CGRect) {
+            let line = text.replacingOccurrences(of: "\n", with: " ").replacingOccurrences(of: "\t", with: " ")
+                .trimmingCharacters(in: .whitespaces)
+            guard !line.isEmpty, rect.width > 0, rect.height > 0 else { return }
+            let numbers = [rect.minX, rect.minY, rect.maxX, rect.maxY, size.width, size.height]
+                .map { String(format: "%.1f", Double($0)) }
+            rects.append(([picture, line] + numbers).joined(separator: "\t"))
+        }
+        for (id, item) in entries.sorted(by: { $0.value.order < $1.value.order }) {
+            if let frame = sideFrame(id, pictureScope: pictureScope, width: size.width) { add(item.entry.text, frame) }
+        }
+        for mark in marks.allObjects where mark.scope == nil || mark.scope?.name == pictureScope {
+            if let rect = mark.rect { add(mark.text, rect) }
+        }
+    }
+
     /// How many pictures `audit` has gone through (WO-126). A frame placed before the last one is stale: one view goes
     /// through a picture at each size, and a row a lazy container no longer lays out keeps the frame it had at the size
     /// before.
@@ -142,7 +170,7 @@ enum FitProbe {
     /// WO-126: the page or step `picture` shows, the scope its probes must have to take part in the side check, or nil
     /// for a picture of no page (the HUD, the panel, the Scratchpad, search's results), which checks only probes with
     /// no scope. The same table as check_snapshots.py's `picture_scope`:
-    /// - `onboarding-<lang>-<n>.png`: `onboarding-<n>`;
+    /// - `onboarding-<lang>-<n>.png` (and `…-<n>-permission`): `onboarding-<n>`;
     /// - `<size>-<lang>-<page>….png` (`default`, `settings`, `wide`, `narrow`, `bottom`, `crowded`, `warning`): the page;
     /// - `<page>-….png` (`history-long-en.png`, `keys-custom-modes-en.png`, `general-sync-on-en.png`): the page;
     /// - `landed-*` Recording & text, `links-*` General, `providers-removed-*` AI providers, `shortcut-ask-set-*` Keys.
@@ -151,7 +179,7 @@ enum FitProbe {
         let words = stem.split(separator: "-", omittingEmptySubsequences: false).map(String.init)
         guard let first = words.first else { return nil }
         if first == "onboarding" {
-            return words.count == 3 ? "onboarding-\(words[2])" : nil
+            return words.count >= 3 ? "onboarding-\(words[2])" : nil
         }
         if sizedPrefixes.contains(first) {
             return words.count >= 3 && pages.contains(words[2]) ? words[2] : nil
@@ -234,8 +262,9 @@ enum FitProbe {
 
     /// Adds every probed text that `picture` shows cut off or broken inside a word, squeezed or clipped (WO-113), once
     /// per text, and writes the lists again (a run that stops halfway still leaves what it found). `width`: the
-    /// picture's width, for a text out past its sides; nil checks no sides.
-    @MainActor static func audit(picture: String, width: CGFloat? = nil) {
+    /// picture's width, for a text out past its sides; nil checks no sides. `height`: the picture's, for the texts'
+    /// rectangles (WO-176); nil records none.
+    @MainActor static func audit(picture: String, width: CGFloat? = nil, height: CGFloat? = nil) {
         guard recording else { return }
         var seenTrimmed = Set<String>()
         var seenBroken = Set<String>()
@@ -269,11 +298,14 @@ enum FitProbe {
                 clipped.append("\(picture)\t\(text)\t\(why)" + (owner.map { "\tscope=\($0)" } ?? ""))
             }
         }
+        if let width, let height {
+            recordRects(picture, pictureScope: pictureScope, size: CGSize(width: width, height: height))
+        }
         audits += 1
         write()
     }
 
-    /// Writes both files, empty when nothing was found.
+    /// Writes the files, empty when nothing was found.
     static func write() {
         guard recording, let directory else { return }
         func save(_ lines: [String], _ name: String) {
@@ -284,6 +316,58 @@ enum FitProbe {
         save(broken, "wordbreaks.txt")
         save(squeezed, "squeezed.txt")
         save(clipped, "clipped.txt")
+        save(rects, "textrects.txt")
+    }
+}
+
+/// A text marked with `.textRect` (WO-176): a plain view behind it, asked where it is as the picture is taken, so a page
+/// that scrolled meanwhile doesn't leave an old place behind. Draws nothing and takes no clicks.
+final class FitProbeMark: NSView {
+    var text = ""
+    /// What's between the view's edges and the text: a pop-up's padding and its chevron.
+    var insets = EdgeInsets()
+    /// Only this much of the text's height, from its top: a field's first line, however tall the field is.
+    var line: CGFloat?
+    var scope: FitProbe.Scope?
+
+    override var isFlipped: Bool { true }
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    /// Where the text is in its window's content, from the top left; nil when the window isn't showing it.
+    var rect: CGRect? {
+        guard let window, window.isVisible, let content = window.contentView, !isHiddenOrHasHiddenAncestor else { return nil }
+        let room = bounds.height - insets.top - insets.bottom
+        let inside = CGRect(x: insets.leading, y: insets.top, width: bounds.width - insets.leading - insets.trailing,
+                            height: min(room, line ?? room))
+        guard inside.width > 0, inside.height > 0 else { return nil }
+        var placed = convert(inside, to: content)
+        if !content.isFlipped { placed.origin.y = content.bounds.height - placed.maxY }
+        return placed
+    }
+}
+
+private struct FitProbeMarkView: NSViewRepresentable {
+    let text: String
+    let insets: EdgeInsets
+    let line: CGFloat?
+    @Environment(\.fitProbeScope) private var scope
+
+    func makeNSView(context: Context) -> FitProbeMark {
+        let mark = FitProbeMark()
+        update(mark)
+        FitProbe.marks.add(mark)
+        return mark
+    }
+
+    func updateNSView(_ mark: FitProbeMark, context: Context) {
+        update(mark)
+    }
+
+    private func update(_ mark: FitProbeMark) {
+        mark.text = text
+        mark.insets = insets
+        mark.line = line
+        mark.scope = scope
     }
 }
 
@@ -424,6 +508,17 @@ extension View {
     @ViewBuilder func fitProbeScope(_ name: String) -> some View {
         if FitProbe.recording {
             modifier(FitProbeScopeModifier(name: name))
+        } else {
+            self
+        }
+    }
+
+    /// Records where this view draws `text` in a snapshot (WO-176, `FitProbe.rectPictures`), for a text without a
+    /// `fitProbe`: a pop-up's value, a field's text. `insets`: what's round the text in the view; `line`: only this much of
+    /// its height. Outside a snapshot run it changes nothing.
+    @ViewBuilder func textRect(_ text: String, insets: EdgeInsets = EdgeInsets(), line: CGFloat? = nil) -> some View {
+        if FitProbe.recording {
+            background(FitProbeMarkView(text: text, insets: insets, line: line).accessibilityHidden(true))
         } else {
             self
         }

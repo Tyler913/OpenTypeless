@@ -12,9 +12,10 @@ namespace OpenTypeless.UI;
 /// <summary>
 /// AI providers (WO-100), the Models and Providers pages as one, since each pointed at the other: under the title the
 /// month's spend in a line that lands on Spending (WO-107, <see cref="SpendLine"/>), the two steps (speech to text,
-/// clean-up: <see cref="ModelsPage"/>), then your providers and Add a provider (<see cref="ProvidersPage"/>, folded),
-/// then Spending, which covers the whole pipeline. One column (WO-101, <see cref="PageLayout.Single"/>), its bounded lists
-/// at full width; Add provider at the title's end, as macOS' <c>AIProvidersPage</c>. A Fix, Add key or search result for
+/// clean-up: <see cref="ModelsPage"/>, over them the keys they miss, each pasted there, WO-181), then Providers
+/// (<see cref="ProvidersPage"/>: yours, and the rest folded under More providers), then Spending, which covers the whole
+/// pipeline. One column (WO-101, <see cref="PageLayout.Single"/>), its bounded lists
+/// at full width; Add provider at the title's end opens More providers, as macOS' <c>AIProvidersPage</c>. A Fix, Add key or search result for
 /// either part lands here: each part opens what hides its row first (<see cref="PageBase.RevealPart"/>).
 /// </summary>
 public sealed class AIProvidersPage : PageBase
@@ -43,6 +44,9 @@ public sealed class AIProvidersPage : PageBase
         UsageStore.Shared.Changed += OnUsageChanged;
         _settings.PropertyChanged += OnSettingsChanged;
     }
+
+    /// <summary>A Fix for a provider without a key lands on the banner that asks for it, not on the provider's row (WO-181).</summary>
+    protected override bool LandOnOwn(string section, string? row) => row == null && _models.LandOnMissingKey(section);
 
     protected override bool RevealForLanding(string section, string? row) =>
         _models.RevealPart(section, row) || _providers.RevealPart(section, row);

@@ -157,14 +157,22 @@ public sealed class OnboardingWindow : Window
     private TextBlock? _tryStatus;
     /// <summary>The shortcut's large key, lit while it's held.</summary>
     private HeldKey? _tryKey;
+    /// <summary>
+    /// The try step dictates with the recognition on this PC, without a key and without changing the setting (WO-183).
+    /// </summary>
+    private bool _triesOnDevice;
+    /// <summary>Snapshots only (<c>onboarding-en-3-permission.png</c>): the try step as it is while the microphone is missing.</summary>
+    private readonly bool _permissionMissing;
     /// <summary>The on-device model's download, on the try step while it's under way.</summary>
     private NoticeBar? _modelNotice;
     private bool _micGranted = Permissions.MicrophoneGranted;
 
     public nint Hwnd { get; }
 
-    public OnboardingWindow(SessionController controller, Action onClose, OnboardingStep step = OnboardingStep.Welcome)
+    public OnboardingWindow(SessionController controller, Action onClose, OnboardingStep step = OnboardingStep.Welcome,
+                            bool permissionMissing = false)
     {
+        _permissionMissing = permissionMissing;
         _controller = controller;
         _onClose = onClose;
         _step = step;
@@ -227,6 +235,7 @@ public sealed class OnboardingWindow : Window
         Closed += (_, _) =>
         {
             _permissionTimer.Stop();
+            _controller.TriesOnDevice = false;
             _controller.StateChanged -= OnSessionChanged;
             _history.Changed -= OnSessionChanged;
             SpeechModel.Shared.Store.Changed -= OnModelChanged;
@@ -251,6 +260,7 @@ public sealed class OnboardingWindow : Window
 
     private void Go(OnboardingStep step)
     {
+        _controller.TriesOnDevice = _triesOnDevice = false;
         _step = step;
         if (step == OnboardingStep.TryIt) _tryStarted = DateTimeOffset.Now;
         Render(animated: true);
@@ -359,7 +369,8 @@ public sealed class OnboardingWindow : Window
                 break;
             case OnboardingStep.TryIt:
                 _footer.Children.Add(SkipButton(L("跳过", "Skip"), () => Go(OnboardingStep.Done), HorizontalAlignment.Left));
-                _footer.Children.Add(PrimaryButton(L("继续", "Continue"), () => Go(OnboardingStep.Done)));
+                _footer.Children.Add(PrimaryButton(NeedsKey ? L("不试了，继续", "Continue without trying") : L("继续", "Continue"),
+                                                   () => Go(OnboardingStep.Done)));
                 break;
             default:
                 _footer.Children.Add(PrimaryButton(L("开始使用", "Start dictating"), Close));
@@ -397,11 +408,15 @@ public sealed class OnboardingWindow : Window
         return button;
     }
 
+    /// <summary>The room at each side of every step, and over every step's title (WO-183): the same on all four.</summary>
+    private const double StepSide = 44;
+    private const double TitleTop = 20;
+
     private static StackPanel Header(string title, string subtitle) => new()
     {
         Spacing = 8,
         HorizontalAlignment = HorizontalAlignment.Center,
-        Margin = new Thickness(0, 20, 0, 0),
+        Margin = new Thickness(0, TitleTop, 0, 0),
         Children =
         {
             Centered(Ui.Text(title, TextRole.Title)),
@@ -428,37 +443,46 @@ public sealed class OnboardingWindow : Window
     private static StackPanel StepPanel(double spacing) => new()
     {
         Spacing = spacing,
-        Padding = new Thickness(44, 0, 44, 0),
+        Padding = new Thickness(StepSide, 0, StepSide, 0),
         VerticalAlignment = VerticalAlignment.Top,
     };
 
     // MARK: Welcome
 
     /// <summary>
-    /// The first step shows rather than tells (round 9 §4.11): the tile, the name, the promise, then a dictation as it was
-    /// said and as it lands, and three chips for what the app is.
+    /// The first step shows rather than tells (round 9 §4.11): the name with the app's tile beside it, at the height of
+    /// every step's title (WO-183: over the name, the tile put it 110 lower than the next step's), the promise, then a
+    /// dictation as it was said and as it lands, and three chips for what the app is.
     /// </summary>
     private FrameworkElement WelcomeStep()
     {
-        var hero = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, Padding = new Thickness(Space.XXXL, Space.XL, Space.XXXL, Space.L) };
-        hero.Children.Add(new AppTile { TileSize = 72, HorizontalAlignment = HorizontalAlignment.Center });
-        var name = Centered(Ui.Text("OpenTypeless", TextRole.Title));
-        name.Margin = new Thickness(0, Space.L, 0, 0);
+        var hero = StepPanel(0);
+        hero.Padding = new Thickness(StepSide, 0, StepSide, Space.L);
+        var name = Ui.Text("OpenTypeless", TextRole.Title);
+        name.VerticalAlignment = VerticalAlignment.Center;
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(name, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level1);
-        hero.Children.Add(name);
+        hero.Children.Add(new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = Space.S,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Margin = new Thickness(0, TitleTop, 0, 0),
+            Children = { new AppTile { TileSize = 32, VerticalAlignment = VerticalAlignment.Center }, name },
+        });
         var tagline = Centered(Ui.Text(L("按住一个键说话，松开后整理好的文字就出现在光标处。", "Hold a key and speak. Let go, and clean text appears at your cursor."),
                                        TextRole.Title2, foreground: Ui.Secondary, wrap: true), maxWidth: BeforeAfter.CardWidth);
         tagline.Margin = new Thickness(0, Space.S, 0, 0);
         hero.Children.Add(tagline);
         var card = new BeforeAfter();
-        card.Margin = new Thickness(0, Space.XXL, 0, 0);
+        card.HorizontalAlignment = HorizontalAlignment.Center;
+        card.Margin = new Thickness(0, Space.XXXL, 0, 0);
         hero.Children.Add(card);
         hero.Children.Add(new StackPanel
         {
             Orientation = Orientation.Horizontal,
             Spacing = Space.S,
             HorizontalAlignment = HorizontalAlignment.Center,
-            Margin = new Thickness(0, Space.L, 0, 0),
+            Margin = new Thickness(0, Space.XL, 0, 0),
             Children =
             {
                 new MetaChip(L("按住说话", "Hold to talk"), Glyphs.Microphone),
@@ -770,14 +794,52 @@ public sealed class OnboardingWindow : Window
 
     // MARK: Try it
 
+    /// <summary>Nothing to try with: no key, and the recognition on this PC isn't standing in for one.</summary>
+    private bool NeedsKey => !_triesOnDevice && !_permissionMissing && _settings.SpeechEngine != SpeechEngine.OnDevice
+                             && SpeechModel.SetupIssue(_settings) != null;
+
+    /// <summary>
+    /// The first dictation (WO-183): what stands in its way first (a missing permission, the model's download), then
+    /// either the way to a key (with none, a key and a box would invite someone to try what can't work) or the shortcut
+    /// as one large key and the box the words land in.
+    /// </summary>
     private FrameworkElement TryStep()
     {
         _modelNotice = null;
+        _tryKey = null;
+        _tryBox = null;
+        _tryStatus = null;
         var hotkey = _settings.Hotkey;
+        var needsKey = NeedsKey;
+        var needsMicrophone = _permissionMissing || !_micGranted;
         var panel = StepPanel(Space.L);
-        panel.Children.Add(Header(L("试一试", "Try it out"),
-            L($"点一下下面的框，按住 {hotkey.DisplayName} 说一句话，松开后文字就会出现在这里。",
-              $"Click in the box below, hold {hotkey.DisplayName} and say something. Let go, and your words appear here.")));
+        panel.Children.Add(Header(L("试一试", "Try it out"), needsKey
+            ? L("先填写一个 API Key，就能在这里说一句话试试。", "Add an API key first, then say something here and watch it land.")
+            : L($"点一下下面的框，按住 {hotkey.DisplayName} 说一句话，松开后文字就会出现在这里。",
+                $"Click in the box below, hold {hotkey.DisplayName} and say something. Let go, and your words appear here.")));
+        if (needsMicrophone)
+        {
+            var grant = new Button { Content = L("授权…", "Grant…") };
+            grant.Click += (_, _) => Permissions.OpenMicrophoneSettings();
+            panel.Children.Add(Card.Make(new CardRow
+            {
+                Glyph = Glyphs.Microphone, Title = L("麦克风", "Microphone"),
+                Subtitle = L("用来录下你的语音", "To record your voice"), Trailing = grant,
+            }));
+        }
+        else if (_settings.SpeechEngine == SpeechEngine.OnDevice && SpeechModel.SetupIssue(_settings) is { } issue)
+        {
+            var downloadFailed = SpeechModel.Shared.Store.State as ModelState.Failed;
+            _modelNotice = new NoticeBar(Glyphs.Download, downloadFailed != null ? Tint.Orange : Tint.Blue,
+                                         downloadFailed?.Message ?? issue.Message, ModelRetryButton());
+            panel.Children.Add(_modelNotice);
+        }
+        if (needsKey)
+        {
+            panel.Children.Add(KeyNotice());
+            return panel;
+        }
+
         // The shortcut as one large key, lit amber while it's held (round 9 §4.11, as on Shortcut), and right under it,
         // centred, the one caveat about it.
         _tryKey = new HeldKey(hotkey.KeyCaps) { HorizontalAlignment = HorizontalAlignment.Center };
@@ -792,7 +854,7 @@ public sealed class OnboardingWindow : Window
         }
         panel.Children.Add(key);
 
-        // The box first: this is where the first dictation lands. Body text (the TextBox's own 14 px).
+        // Where the first dictation lands. Body text (the TextBox's own 14 px).
         _tryBox = new TextBox
         {
             // AcceptsReturn and TextWrapping before Text (WO-131): a TextBox that is single-line when its Text is set keeps
@@ -801,49 +863,21 @@ public sealed class OnboardingWindow : Window
             TextWrapping = TextWrapping.Wrap,
             Text = _tryText,
             PlaceholderText = L("你说的话会出现在这里…", "Your words will appear here…"),
-            Height = 120,
+            Height = needsMicrophone ? 88 : 120,
         };
         ScrollViewer.SetVerticalScrollBarVisibility(_tryBox, ScrollBarVisibility.Auto);
-        _tryBox.TextChanged += (_, _) =>
+        var box = _tryBox;
+        box.TextChanged += (_, _) =>
         {
-            _tryText = _tryBox.Text;
+            _tryText = box.Text;
             UpdateTryStatus();
         };
-        var box = _tryBox;
         box.Loaded += (_, _) =>
         {
             box.Focus(FocusState.Programmatic);
             box.SelectionStart = box.Text.Length;
         };
         panel.Children.Add(box);
-
-        // Then what still stands in its way, if anything.
-        if (!_micGranted)
-        {
-            var grant = new Button { Content = L("授权…", "Grant…") };
-            grant.Click += (_, _) => Permissions.OpenMicrophoneSettings();
-            panel.Children.Add(Card.Make(new CardRow
-            {
-                Glyph = Glyphs.Microphone, Title = L("麦克风", "Microphone"),
-                Subtitle = L("用来录下你的语音", "To record your voice"), Trailing = grant,
-            }));
-        }
-        else if (_settings.SpeechEngine == SpeechEngine.OnDevice)
-        {
-            if (SpeechModel.SetupIssue(_settings) is { } issue)
-            {
-                var downloadFailed = SpeechModel.Shared.Store.State as ModelState.Failed;
-                _modelNotice = new NoticeBar(Glyphs.Download, downloadFailed != null ? Tint.Orange : Tint.Blue,
-                                             downloadFailed?.Message ?? issue.Message, ModelRetryButton());
-                panel.Children.Add(_modelNotice);
-            }
-        }
-        else if (!_settings.IsConfigured(_settings.SttProvider))
-        {
-            var add = new Button { Content = L("填写 API Key", "Add a key") };
-            add.Click += (_, _) => Go(OnboardingStep.Provider);
-            panel.Children.Add(new NoticeBar(Glyphs.Key, Tint.Orange, L("还没有填写 API Key，听写暂时用不了。", "There's no API key yet, so dictation can't work."), add));
-        }
 
         // Caption, in its medium weight: a weight variant of the role, never another size.
         _tryStatus = Ui.Text("", TextRole.Caption);
@@ -854,6 +888,36 @@ public sealed class OnboardingWindow : Window
         panel.Children.Add(_tryStatus);
         UpdateTryStatus();
         return panel;
+    }
+
+    /// <summary>
+    /// In the box's place while there's no key: what's missing and the ways on (WO-183), the same as macOS'. The try on
+    /// this PC is offered only once its model is there, and never in the snapshots, whose picture would depend on it.
+    /// </summary>
+    private NoticeBar KeyNotice()
+    {
+        var add = new Button { Content = L("填写 API Key", "Add a key"), Style = (Style)Application.Current.Resources["AccentButtonStyle"] };
+        add.Click += (_, _) => Go(OnboardingStep.Provider);
+        // The InfoBar leaves no room of its own under its content.
+        var ways = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S, Margin = new Thickness(0, 0, Space.L, Space.L), Children = { add } };
+        if (!UISnapshots.Active && SpeechModel.Shared.IsReady)
+        {
+            var here = new Button { Content = L("在这台电脑上试试", "Try on this PC") };
+            ToolTipService.SetToolTip(here, L("用这台电脑上的识别试一次，不改变任何设置", "Tries it with the recognition on this PC; no setting changes"));
+            here.Click += (_, _) => TryOnDevice();
+            ways.Children.Add(here);
+        }
+        return new NoticeBar(Glyphs.Key, Tint.Orange, L("还没有填写 API Key，听写暂时用不了。", "There's no API key yet, so dictation can't work."), ways);
+    }
+
+    /// <summary>
+    /// "Try on this PC" (WO-183): dictations made on this step are recognised here. Nothing is stored: it ends as the step
+    /// is left or the guide closes.
+    /// </summary>
+    private void TryOnDevice()
+    {
+        _controller.TriesOnDevice = _triesOnDevice = true;
+        Render(animated: false);
     }
 
     /// <summary>"Try again" for a download that failed or stopped; none while it runs.</summary>
@@ -924,49 +988,36 @@ public sealed class OnboardingWindow : Window
     // MARK: Done
 
     /// <summary>
-    /// The last step (round 9 §4.11): no tile (step 1 has it), the title and where the app waits, then the three gestures
-    /// of the dictation key as cards, each drawn as the key itself. Under them, one line that hands over to the other modes
-    /// (WO-108): Ask, Translate and Edit selection, each by its glyph and name, then Your modes (WO-138), a link to Keys
-    /// &amp; modes › Your modes, and a link to Keys &amp; modes' Modes. WO-138: the step is centred in the room above its
-    /// button (its title, cards and More line together); a step taller than the room starts at its top and scrolls.
+    /// The last step (round 9 §4.11): the title and where the app waits, then the three gestures of the dictation key as
+    /// three rows of one card, the key at the left and what it does beside it (WO-183: as three cards side by side they
+    /// needed more of the window than the other steps, and a German or French line still wrapped into a narrow column).
+    /// Under them, one line that hands over to the other modes (WO-108): Ask, Translate and Edit selection, each by its
+    /// glyph and name, then Your modes (WO-138), a link to Keys &amp; modes › Your modes, and a link to Keys &amp; modes'
+    /// Modes.
     /// </summary>
     private FrameworkElement DoneStep()
     {
-        var panel = StepPanel(Space.XXL);
-        panel.VerticalAlignment = VerticalAlignment.Center;
-        // WO-113: the three cards take more of the window than the other steps' 44 a side, so a German or French line
-        // under a gesture isn't wrapped into four lines of a 146-wide column (squeezed.txt); the step's text width too.
-        // WO-119: Space.S a side. Windows' client area is 624 against macOS' 640, so at Space.L the cards were 192 and their
-        // text 166, where French's first line needs about 169 to take 3 lines; at Space.S they're 197 and the text 171, as
-        // on macOS (about 173).
-        panel.Padding = new Thickness(Space.S, 0, Space.S, 0);
-        var header = Header(L("一切就绪", "You're all set"),
+        var panel = StepPanel(Space.XL);
+        panel.Children.Add(Header(L("一切就绪", "You're all set"),
             L($"OpenTypeless 在系统托盘里待命。在任何应用里按住 {_settings.Hotkey.DisplayName} 就能听写。",
-              $"OpenTypeless waits in the system tray. Hold {_settings.Hotkey.DisplayName} in any app to dictate."));
-        header.Margin = new Thickness(0, Space.XXL, 0, 0);
-        panel.Children.Add(header);
+              $"OpenTypeless waits in the system tray. Hold {_settings.Hotkey.DisplayName} in any app to dictate.")));
         var caps = _settings.Hotkey.KeyCaps;
         // Pressed once: the key in a 2-px ink ring at 30 %, where the held key has its amber one (round 9b judge: a hand
         // cursor above the cap read as a captured mouse pointer). Esc is the same component, so all three keys sit alike.
-        var tap = new HeldKey(caps) { Tapped = true, HorizontalAlignment = HorizontalAlignment.Center };
-        var escape = new HeldKey(["Esc"]) { HorizontalAlignment = HorizontalAlignment.Center };
-        var gestures = new Grid { ColumnSpacing = Space.S };
-        (FrameworkElement Key, string Title, string Detail)[] cards =
-        [
-            (new HeldKey(caps) { Held = true, HorizontalAlignment = HorizontalAlignment.Center }, L("按住说话", "Hold to talk"),
-             L("按住快捷键说话，松开后自动整理并插入到光标处", "Hold the shortcut while you speak; release to clean up and insert")),
-            (tap, L("轻点一下：免手持", "Tap once: hands-free"), L("适合长段口述，说完再按一次结束", "For long dictation — press again when done")),
-            (escape, L("Esc 取消", "Esc to cancel"),
-             L("录音或处理过程中随时取消", "Cancel any time while recording or processing")),
-        ];
-        for (var i = 0; i < cards.Length; i++)
+        panel.Children.Add(Card.Make(new StackPanel
         {
-            gestures.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            var card = GestureCard(cards[i].Key, cards[i].Title, cards[i].Detail);
-            Grid.SetColumn(card, i);
-            gestures.Children.Add(card);
-        }
-        panel.Children.Add(gestures);
+            Children =
+            {
+                GestureRow(new HeldKey(caps) { Held = true }, L("按住说话", "Hold to talk"),
+                           L("按住快捷键说话，松开后自动整理并插入到光标处", "Hold the shortcut while you speak; release to clean up and insert")),
+                new CardDivider { Inset = GestureTextInset },
+                GestureRow(new HeldKey(caps) { Tapped = true }, L("轻点一下：免手持", "Tap once: hands-free"),
+                           L("适合长段口述，说完再按一次结束", "For long dictation — press again when done")),
+                new CardDivider { Inset = GestureTextInset },
+                GestureRow(new HeldKey(["Esc"]), L("Esc 取消", "Esc to cancel"),
+                           L("录音或处理过程中随时取消", "Cancel any time while recording or processing")),
+            },
+        }));
         panel.Children.Add(MoreModes());
         return panel;
     }
@@ -1134,54 +1185,46 @@ public sealed class OnboardingWindow : Window
         Math.Max(colour.R, Math.Max(colour.G, colour.B)) - Math.Min(colour.R, Math.Min(colour.G, colour.B)) >= 24;
 
     /// <summary>
-    /// One gesture of the dictation key, on a card about 197 × 120: the key as it's used, its name, a line under it. The
-    /// name and the line are centred across the card's whole width less Space.M a side (WO-119, WO-134), not shrunk to
-    /// their widest line, so each block is as wide as the column it wraps in (3.17.0: a French line wrapped at 166 measured
-    /// 140, its widest line, and was listed in squeezed.txt). The same as macOS' <c>GestureCard</c>.
+    /// The key's column in a gesture's row: a key, the room round it and its 2-px ring. Any narrower and WinUI cuts the
+    /// key's right edge off.
     /// </summary>
-    private static Border GestureCard(FrameworkElement key, string title, string detail)
+    private const double GestureKeySide = KeyCapLarge.KeyWidth + 2 * (Space.XS + 2);
+    /// <summary>Where a gesture's text, and the hairline over it, start.</summary>
+    private const double GestureTextInset = Space.L + GestureKeySide + Space.L;
+
+    /// <summary>
+    /// One gesture of the dictation key (WO-183): the key as it's used, and its name with a line under it beside the key.
+    /// The same as macOS' <c>GestureRow</c>.
+    /// </summary>
+    private static Grid GestureRow(HeldKey key, string title, string detail)
     {
-        var name = Centered(Ui.Text(title, TextRole.Headline, wrap: true));
-        name.HorizontalAlignment = HorizontalAlignment.Stretch;
-        var line = Centered(Ui.Text(detail, TextRole.Caption, foreground: Ui.Secondary, wrap: true));
-        line.HorizontalAlignment = HorizontalAlignment.Stretch;
-        var picture = new Grid { Height = KeyCapLarge.KeyHeight + Space.M, Children = { key } };
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(picture, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
-        // WO-134: the name and the line carry the card's Space.M a side as their own padding (the card's stack has none at
-        // the sides for them, hence the negative margin), so each block is the card's full inner width.
-        foreach (var block in new[] { name, line })
+        key.HorizontalAlignment = HorizontalAlignment.Center;
+        key.VerticalAlignment = VerticalAlignment.Center;
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(key, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+        var words = new StackPanel
         {
-            block.Margin = new Thickness(-Space.M, 0, -Space.M, 0);
-            block.Padding = new Thickness(Space.M, 0, Space.M, 0);
-        }
-        var card = Card.Make(new StackPanel
-        {
-            Spacing = Space.S,
-            Padding = new Thickness(Space.M),
+            Spacing = 2,
+            VerticalAlignment = VerticalAlignment.Center,
             Children =
             {
-                picture,
-                name,
-                line,
+                Ui.Text(title, TextRole.Headline, wrap: true),
+                Ui.Text(detail, TextRole.Body, foreground: Ui.Secondary, wrap: true),
             },
-        });
-        card.MinHeight = 120;
-        card.VerticalAlignment = VerticalAlignment.Stretch;
-        // WO-119: a stretched TextBlock still measures, and is listed in squeezed.txt, as wide as its widest line. So the
-        // name and the line are given the card's width less its border: with their Space.M a side of padding they wrap in
-        // the card's width less 12 a side, and the centring is across that whole width. WO-134: the Width alone wasn't
-        // enough. A TextBlock's arranged width is still its widest line's (3.18.0: French's middle line wrapped at 171 and
-        // measured 146, listed in squeezed.txt), so the side room is the block's own padding, which its width keeps: it
-        // measures as the column it wraps in (the widest line plus 24), not as the line. The card's width comes from its
-        // grid column, never from the text, so setting the text's width can't loop.
-        card.SizeChanged += (_, e) =>
-        {
-            var inner = Math.Max(0, Math.Floor(e.NewSize.Width - card.BorderThickness.Left - card.BorderThickness.Right));
-            if (Math.Abs(name.Width - inner) > 0.5 || double.IsNaN(name.Width)) name.Width = inner;
-            if (Math.Abs(line.Width - inner) > 0.5 || double.IsNaN(line.Width)) line.Width = inner;
         };
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(card, $"{title}. {detail}");
-        return card;
+        var row = new Grid
+        {
+            ColumnSpacing = Space.L,
+            Padding = new Thickness(Space.L, Space.XS, Space.L, Space.XS),
+            MinHeight = KeyCapLarge.KeyHeight + 4 * Space.XS,
+            ColumnDefinitions =
+            {
+                new ColumnDefinition { Width = new GridLength(GestureKeySide) },
+                new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
+            },
+            Children = { key, words },
+        };
+        Grid.SetColumn(words, 1);
+        return row;
     }
 }
 
@@ -1367,10 +1410,10 @@ internal sealed class BeforeAfter : UserControl
     public BeforeAfter()
     {
         var raw = UiLines.StrengthSampleRaw;
-        var cleaned = UiLines.StrengthSamplePolished;
+        var cleaned = UiLines.StrengthSampleStandard;
         var line = new TextBlock { TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
         Ui.Style(line, TextRole.Body);
-        line.Foreground = Ui.Secondary;
+        line.Foreground = Ui.Primary;
         // Each step strikes a removed run's words or mark; the whitespace round them stays plain (round 13a: "~~um so ~~I").
         var step = 0;
         void Add(string text, int at)

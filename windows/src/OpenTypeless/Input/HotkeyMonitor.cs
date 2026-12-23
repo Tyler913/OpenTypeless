@@ -110,8 +110,9 @@ public sealed class HotkeyMonitor
     private readonly HeldKeys _held = new();
 
     /// <summary>
-    /// Set (on the UI thread) while a dictation is recording or processing: Esc then cancels it and is kept from the
-    /// focused app, where it would also interrupt a command-line AI tool or close a dialog.
+    /// Set (on the UI thread) while a dictation is recording or processing, a question's card is up or a redo's capsule
+    /// shows (<c>SessionController.KeepsEscape</c>): Esc then stops that and is kept from the focused app,
+    /// where it would also interrupt a command-line AI tool or close a dialog.
     /// </summary>
     public volatile bool SwallowsEscape;
     /// <summary>
@@ -741,9 +742,11 @@ public sealed class HotkeyMonitor
         }
         if (_escapeSwallowed) return true; // auto-repeat of a swallowed Esc
         // Only while a dictation is under way: every Esc typed otherwise isn't worth a line.
-        if (SwallowsEscape) Services.AppLog.Info("hotkey", "escape");
+        // Read before it's passed on: the UI thread may have stopped what it stops, and turned it off, by the next line.
+        var swallows = SwallowsEscape;
+        if (swallows) Services.AppLog.Info("hotkey", "escape");
         Fire(OnEscape, "hotkey.escape");
-        _escapeSwallowed = SwallowsEscape;
+        _escapeSwallowed = swallows;
         return _escapeSwallowed;
     }
 

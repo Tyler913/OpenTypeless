@@ -466,3 +466,39 @@ names, and "CI passed" no longer waits for an arm64 Mac GitHub has no runner for
 choice; a release tag still needs both Macs).
 
 Version: **3.21.0** (new features and UI fixes; includes 3.20.0).
+
+3.21.0 was scored after its merge by judge 19b: macOS **9.27**, Windows **9.13** (`reviews/round-19b-judge.md`). The small
+loss came from a crowded Keys & modes, and from a mode's own model that the backup usually beat.
+
+## 3.22.0: Clearer pages, a mode's own editor, and Try it
+
+Two rounds in one CI run. Round 25 came from judge 19b's scores (`work-orders/round-25.md`), and round 26 from a review of
+round 25's code and of the pages no recent round had touched (`reviews/round-20a-judge.md` → `work-orders/round-26.md`).
+Batch reports: `reports/round-25{a,b,c}.md`, `round-26{a,b,c}.md`.
+
+| Order | What changed | Kind |
+|---|---|---|
+| WO-165, WO-166 | A mode's own model answers, with the backup only for a failure, and it belongs to its provider | fix |
+| WO-167 | A redo can be stopped with ✕, ■ or Esc | fix |
+| WO-168 | Messages, README and FAQ name today's pages and features | fix, docs |
+| WO-169 | Keys & modes: the keys on the left, one Modes card on the right | UI |
+| WO-170, WO-171 | A mode opens in its own full-width editor, with the apps it runs in and a searchable model picker | UI |
+| WO-172 | Home's Activity fills its card | UI |
+| WO-173 | An open app shows its four main settings, the fallback ones in one line | UI |
+| WO-174 | History shows what changed first and remembers whether it's open | UI |
+| WO-175 | Windows' panel is as tall as its content | fix |
+| WO-176 | CI sees a panel cut at its side and a blank row, and Intel measures performance too | CI |
+| WO-177 | The mode editor keeps each field by itself, so a taken name no longer loses the instruction | fix |
+| WO-178 | Try it: a mode or a clean-up setting on your own last dictation, with no record kept | feature |
+| WO-179 | Words is one list; removing a learned word really forgets it | UI, fix |
+| WO-180 | Style's example is a finished sentence, and a snippet's fields have names | UI |
+| WO-181 | AI providers has four sections, and a missing key is pasted in the banner | UI |
+| WO-182 | The panel keeps one height, French's hint is readable, clean-up strength takes one click | UI |
+| WO-183 | Onboarding: an honest sample, one frame for every step, a way on without a key | UI |
+| WO-184 | General and Recording & text tidied, Windows' number boxes included | UI |
+| WO-185 | Scratchpad: search, day groups and a note's length | feature |
+
+At the merge, Windows' Scratchpad editor went back from a rich edit box to a plain text box: 4 px of line spacing weren't
+worth changing how typing, undo and input methods work there.
+
+Version: **3.22.0** (UI fixes and features).

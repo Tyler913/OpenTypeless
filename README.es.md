@@ -96,9 +96,11 @@ Pulsa **Más información → Ejecutar de todas formas**. El instalador no neces
 | Seguir con manos libres | Toca **Fn** | Toca **Alt derecha** |
 | Traducir mientras hablas | Añade **Mayús** | Añade **Mayús** |
 | Editar con la voz el texto seleccionado | Añade **Control (⌃)** | Añade **Ctrl** |
+| Preguntar | Mantén la tecla que elijas | Mantén la tecla que elijas |
+| Usar un modo tuyo | Mantén la tecla que elijas | Mantén la tecla que elijas |
 | Cancelar | **Esc** | **Esc** |
 
-Sirve cualquier tecla o combinación; cámbiala en la página Atajo.
+Sirve cualquier tecla o combinación; cámbiala en la página Teclas y modos.
 
 ## Funciones
 
@@ -110,6 +112,8 @@ Sirve cualquier tecla o combinación; cámbiala en la página Atajo.
 **Hablar**
 - **Traduce mientras hablas.** Tus palabras salen en el idioma que elegiste.
 - **Edita con la voz.** Selecciona texto y di «hazlo más formal» o «conviértelo en una lista».
+- **Preguntar.** Mantén su tecla y pregunta, también sobre el texto seleccionado; la respuesta se abre en una tarjeta.
+- **Tus modos.** Escribe una instrucción, como «responde como un correo», y dale una tecla, las apps en las que se ejecuta, la selección o el portapapeles como contexto y su propio modelo.
 - **Vista previa en directo (beta).** Ve tus palabras sobre la cápsula mientras hablas.
 - **En el dispositivo, sin clave.** La transcripción también puede hacerse en tu ordenador: gratis, sin conexión y privada, algo menos precisa que los modelos en la nube. También toma el relevo cuando no hay conexión.
 
@@ -117,12 +121,16 @@ Sirve cualquier tecla o combinación; cámbiala en la página Atajo.
 - **Limpieza a tu medida.** Desactivada, Ligera, Estándar o Pulida, ya ajustada para apps de chat, correo y código. Por app también puedes pulsar Intro tras insertar, como en Slack.
 - **Un vocabulario que aprende.** Añade nombres y jerga; las palabras que corriges tras pegar se aprenden solas.
 - **Aprende cómo escribes (opcional).** Tu puntuación y tu tono, aprendidos de tus dictados y correcciones en una nota breve que puedes editar.
-- **Fragmentos.** Di «mi correo» y entra el texto que guardaste, palabra por palabra.
+- **Fragmentos.** Di «mi correo» y entra el texto que guardaste, palabra por palabra. `{date}`, `{time}`, `{clipboard}` y `{cursor}` se rellenan solos.
+- **Rehacer.** Limpia de nuevo un dictado anterior o pásale un modo. Las versiones anteriores se conservan.
 
 **Llevar la cuenta**
 - **Historial y archivos.** Cada dictado se puede buscar, exportar y volver a escuchar, y también puedes transcribir archivos de audio o vídeo.
+- **Subtítulos y marcas de tiempo.** Guarda un archivo transcrito como SRT o VTT, o como texto con marcas de tiempo.
 - **Bloc de notas.** Un bloc en el que dictar, donde también se guarda un dictado que no tiene dónde ir.
 - **Controla el gasto.** Palabras, tiempo ahorrado y coste en Inicio, con un límite mensual opcional.
+- **Carpeta de sincronización.** Tus palabras, fragmentos y ajustes son los mismos en todos los ordenadores que comparten una carpeta, como iCloud Drive u OneDrive. Las claves API nunca se incluyen.
+- **Enlaces.** Los enlaces `opentypeless://` empiezan un dictado, rehacen el último o abren una página, desde Atajos, un lanzador o un script.
 - **Nueve idiomas, actualizaciones automáticas.** English, 简体中文, 日本語, 한국어, Español, Português, Français, Deutsch, Русский.
 
 <table>
@@ -131,8 +139,8 @@ Sirve cualquier tecla o combinación; cámbiala en la página Atajo.
     <td width="50%" align="center"><img src="docs/images/history-windows.png" alt="Historial en Windows: cada dictado, con búsqueda"><br><sub>Historial en Windows: cada dictado, con búsqueda</sub></td>
   </tr>
   <tr>
-    <td width="50%" align="center"><img src="docs/images/models.png" alt="Modelos: un proveedor y un modelo para cada paso"><br><sub>Modelos: un proveedor y un modelo para cada paso</sub></td>
-    <td width="50%" align="center"><img src="docs/images/vocabulary.png" alt="Vocabulario y estilo: tus términos y lo aprendido de tus correcciones"><br><sub>Vocabulario y estilo: tus términos y lo aprendido de tus correcciones</sub></td>
+    <td width="50%" align="center"><img src="docs/images/models.png" alt="Proveedores de IA: un proveedor y un modelo para cada paso"><br><sub>Proveedores de IA: un proveedor y un modelo para cada paso</sub></td>
+    <td width="50%" align="center"><img src="docs/images/vocabulary.png" alt="Estilo: cómo escribe la limpieza tu texto"><br><sub>Estilo: cómo escribe la limpieza tu texto</sub></td>
   </tr>
 </table>
 
@@ -147,7 +155,7 @@ Sirve cualquier tecla o combinación; cámbiala en la página Atajo.
 <details>
 <summary><b>Qué guarda el registro</b></summary>
 
-OpenTypeless guarda un registro en tu ordenador (un archivo al día en la carpeta `logs`, que se guarda 7 días, 5 MB al día como máximo) de lo que pasó: tiempos, códigos de error y ajustes por nombre, nunca lo que dijiste, tu portapapeles ni tus claves. El registro no se envía a ningún sitio; **Copiar diagnóstico** en General → Actualizaciones pone un informe en tu portapapeles para que lo pegues en un informe de error si quieres.
+OpenTypeless guarda un registro en tu ordenador (un archivo al día en la carpeta `logs`, que se guarda 7 días, 5 MB al día como máximo) de lo que pasó: tiempos, códigos de error y ajustes por nombre, nunca lo que dijiste, tu portapapeles ni tus claves. El registro no se envía a ningún sitio; **Copiar diagnóstico** en General → Acerca de y diagnóstico pone un informe en tu portapapeles para que lo pegues en un informe de error si quieres.
 
 </details>
 

@@ -39,9 +39,10 @@ scenario that draws its pictures without them fails, and with `--baseline` every
 doesn't allow fails, whether the baseline has it or not (WO-127). An allowance that let nothing through in any
 scenario is listed as stale under "Allowances".
 
-The ink check (WO-127): the pictures whose text must be seen (check_snapshots.py's INK_BANDS: the HUD's answers, the
-custom mode's instruction box) are listed under "Ink" with the share of their band that has ink, blank or inked. Report
-only; with `--ink-gate` a blank band fails its scenario.
+The ink check (WO-127, WO-176): the texts that must be seen (check_snapshots.py's INK_BANDS and INK_TEXTS: the HUD's
+answers; a custom mode's instruction, context and model and a redone record's earlier version, found where the app says
+it drew them, `textrects.txt`) are listed under "Ink" with the share of their place that has ink: inked, blank or not
+found. Report only; with `--ink-gate` a blank or missing one fails its scenario.
 
 `--flicker` (the macOS Apple silicon run, WO-36) also opens the settings window from the real menu-bar panel in a few
 more runs of the app (`--flicker`: FlickerBurst.swift), with the fix and with 2.14.1's behaviour
@@ -56,12 +57,14 @@ from pathlib import Path
 import random
 import subprocess
 import sys
+import threading
+import time
 import wave
 
 from PIL import Image, ImageDraw, ImageFont
 
-from check_snapshots import (INK_SHARE, NOT_KEY, check, expected_files, has_bottom, has_crowded, has_history_long,
-                             has_links, ink_errors, ink_results, inventory, new_cut_errors, read_allow,
+from check_snapshots import (INK_SHARE, INK_TEXTS, NOT_KEY, check, expected_files, has_bottom, has_crowded, has_history_long,
+                             has_links, ink_errors, ink_results, inventory, is_blank, new_cut_errors, read_allow,
                              stale_allowances, unexpected_cuts)
 import flicker_report
 
@@ -72,10 +75,17 @@ THEMES = ("light", "dark")
 # The language of the live scenarios: one is enough to see the glass and the active window.
 LIVE_LANGUAGE = "en"
 # A scenario takes about 20 s on macOS with the three sizes per page (a live one about 30 s), under a minute on Windows;
-# on the Intel runner en-light-used, the one with the most images, took 117 s and then 124 s (Dec 2026), so 180.
+# on the Intel runner the ones with the most pages take about 85 s, so 180. en-light-used has twenty pictures more than
+# any other and History on a dictation of 3,000 characters: 124 s with 3.21.0, and 180 s didn't do for 3.22.0's 102
+# images on a slow Intel runner, so it has its own limit. The nine of them took 12 of the step's 15 minutes there.
 # After a hang the rest are skipped, so one hung off-screen and one hung live scenario at this limit, plus the others,
 # still end before the workflow step's 15 minutes: the report says which scenario hung instead of the step being killed.
 TIMEOUT = 180
+USED_TIMEOUT = 270
+# macOS: when no picture has come for SLOW_AFTER seconds, what the app is doing is sampled (`slow-<n>.sample.txt` in the
+# scenario's folder, at most SLOW_SAMPLES a scenario; report only), so a page that's slow to lay out says why.
+SLOW_AFTER = 5
+SLOW_SAMPLES = 4
 # What the app's error says when a live window didn't become key (UISnapshots.notKeyMarker).
 APP_NOT_KEY = "[not-key]"
 # The flicker bursts (WO-36): (name, theme, 2.14.1's behaviour). Dark first, as the owner sees it; the legacy run beside
@@ -303,10 +313,37 @@ def launch_services_command(bundle, arguments, env, directory):
     return command + [str(bundle), "--args", *arguments]
 
 
+def sample_slow_pictures(directory, done):
+    """Until `done` is set, looks at the pictures in `directory`: each time none has come for SLOW_AFTER seconds, macOS'
+    `sample` writes down where the app's threads are. The app is the process with `directory` among its arguments."""
+    count, since, samples = 0, time.monotonic(), 0
+    while samples < SLOW_SAMPLES and not done.wait(1):
+        written = sum(1 for _ in directory.glob("*.png"))
+        if written != count:
+            count, since = written, time.monotonic()
+        elif time.monotonic() - since >= SLOW_AFTER:
+            samples += 1
+            try:
+                found = subprocess.run(["pgrep", "-f", f"snapshot-ui {directory}"], capture_output=True, text=True,
+                                       timeout=10, check=False).stdout.split()
+                if found:
+                    # As root on a runner (sudo asks nothing there): macOS keeps a hardened app from its own user's tools.
+                    root = ["sudo", "-n"] if os.environ.get("GITHUB_ACTIONS") else []
+                    subprocess.run([*root, "sample", found[0], "1", "-mayDie", "-file",
+                                    str(directory / f"slow-{samples}-after-{written}.sample.txt")],
+                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30, check=False)
+            except (OSError, subprocess.TimeoutExpired):
+                return
+            since = time.monotonic()
+
+
 def run_app(command, env, directory, log_name, stop=None, timeout=TIMEOUT):
     """Runs one attempt at a scenario, its output in `log_name`. Returns (errors, hung). `stop` ends an app that a
     timed-out command leaves running (one started through `open`)."""
     with (directory / log_name).open("w", encoding="utf-8") as log:
+        done = threading.Event()
+        if sys.platform == "darwin":
+            threading.Thread(target=sample_slow_pictures, args=(directory, done), daemon=True).start()
         try:
             result = subprocess.run(command, env=env, stdout=log, stderr=subprocess.STDOUT, timeout=timeout, check=False)
             return ([f"app exited with {result.returncode}"] if result.returncode else []), False
@@ -314,9 +351,11 @@ def run_app(command, env, directory, log_name, stop=None, timeout=TIMEOUT):
             if stop:
                 stop()
             # The images written so far show which page it was on.
-            done = sorted(directory.glob("*.png"), key=lambda path: path.stat().st_mtime)
-            return [f"app exceeded {timeout} seconds after {len(done)} images "
-                    f"(last written: {done[-1].name if done else 'none'})"], True
+            written = sorted(directory.glob("*.png"), key=lambda path: path.stat().st_mtime)
+            return [f"app exceeded {timeout} seconds after {len(written)} images "
+                    f"(last written: {written[-1].name if written else 'none'})"], True
+        finally:
+            done.set()
 
 
 def print_crash_tail(scenario, *logs, lines=40):
@@ -631,17 +670,19 @@ def allowance_report(stale, platform):
 
 
 def ink_report(results, platform, gate):
-    """The summary's section on the ink check (WO-127), from [(scenario, [(picture, what, share)])]."""
+    """The summary's section on the ink check (WO-127, WO-176), from [(scenario, [(picture, what, share or None)])]."""
     lines = [f"#### Ink ({platform})", "",
-             "The pictures whose text must be seen, and the share of their band with ink (pixels 60 or more from the "
-             f"band's median grey; blank under {INK_SHARE:.1%}). "
-             + ("A blank band fails the run (`--ink-gate`)." if gate else "Report only here (`--ink-gate` is off)."), ""]
+             "The texts that must be seen, and the share of their place with ink (pixels 60 or more from its median "
+             f"grey; blank under {INK_SHARE:.1%}). "
+             + ("A blank or missing text fails the run (`--ink-gate`)." if gate
+                else "Report only here (`--ink-gate` is off)."), ""]
     for scenario, entries in results:
         if not entries:
             lines.append(f"- **{scenario}**: none of the pictures")
             continue
-        found = ", ".join(f"`{picture}` {'blank' if share < INK_SHARE else 'inked'} ({share:.2%})"
-                          for picture, _, share in entries)
+        found = ", ".join(f"`{picture}`" + (f" {what}" if picture in INK_TEXTS else "")
+                          + (" not found" if share is None else f" {'blank' if is_blank(share) else 'inked'} ({share:.2%})")
+                          for picture, what, share in entries)
         lines.append(f"- **{scenario}**: {found}")
     return "\n".join(lines) + "\n"
 
@@ -697,7 +738,8 @@ def main():
                              "an unexpected cut its baseline didn't have (WO-91), and on any squeezed or clipped line "
                              "trim-allow.txt doesn't allow (WO-127)")
     parser.add_argument("--ink-gate", action="store_true",
-                        help="fail a scenario whose answer or instruction picture has a blank band (WO-127)")
+                        help="fail a scenario whose answer or instruction picture has a blank band, or a named text that is blank or "
+                             "missing (WO-127, WO-176)")
     args = parser.parse_args()
     executable = args.executable.resolve(strict=True)
     output = args.output.resolve()
@@ -748,7 +790,8 @@ def main():
             # (`history-long-*`).
             arguments.append("--history-long")
         env = scenario_env(data, seeded)
-        process_errors, timed_out = run_app([str(executable), *arguments], env, directory, "process.log")
+        process_errors, timed_out = run_app([str(executable), *arguments], env, directory, "process.log",
+                                            timeout=USED_TIMEOUT if used else TIMEOUT)
         check_errors = check(directory, language, live, used=used)
         if live:
             key_errors, check_errors = split_not_key(check_errors)
@@ -795,7 +838,7 @@ def main():
         if not live:
             for cuts in unexpected_cuts(directory).values():
                 every_cut.update(cuts)
-            # WO-127: the answers and the instruction box must have ink; a blank band fails only with --ink-gate.
+            # WO-127: the texts that must be seen have ink; a blank or missing one fails only with --ink-gate.
             inks.append((scenario, ink_results(directory)))
             if args.ink_gate:
                 found.extend(f"{scenario}: {error}" for error in ink_errors(directory))

@@ -15,7 +15,6 @@ struct GeneralPage: View {
 
     @ObservedObject var settings: AppSettings
     let part: Part
-    @ObservedObject private var permissions = PermissionsMonitor.shared
     /// The microphones and the login item, read off the main thread (see `SystemStatus`). Not `@State` initialised
     /// from CoreAudio and the login-item service: that ran every time the page was rebuilt, on every click.
     @ObservedObject private var status = SystemStatus.shared
@@ -38,7 +37,7 @@ struct GeneralPage: View {
             case .recording:
                 PageScaffold(page: .recording, wide: true) {
                     SheetColumns {
-                        permissionsSection
+                        PermissionsSection()
                         insertingSection
                     } right: {
                         microphoneSection
@@ -62,25 +61,6 @@ struct GeneralPage: View {
         .onDisappear {
             status.setWatching(false)
             tester.stop()
-        }
-    }
-
-    /// The two permissions dictation needs, a row each: "✓ Allowed" when fine, "Needed for dictation" and Grant… when not.
-    private var permissionsSection: some View {
-        CardSection(title: L("权限", "Permissions")) {
-            PermissionRow(title: L("麦克风", "Microphone"),
-                          help: L("用来录下你的语音", "To record your voice"),
-                          granted: permissions.microphoneGranted) {
-                Permissions.requestMicrophone { _ in permissions.refresh() }
-                if AVAuthorizationDenied.isDenied { Permissions.openMicrophoneSettings() }
-            }
-            CardDivider()
-            PermissionRow(title: L("辅助功能", "Accessibility"),
-                          help: L("用来监听快捷键，并把文字粘贴到光标处", "To listen for the shortcut and paste text at the cursor"),
-                          granted: permissions.accessibilityGranted) {
-                Permissions.promptAccessibility()
-                Permissions.openAccessibilitySettings()
-            }
         }
     }
 
@@ -117,8 +97,8 @@ struct GeneralPage: View {
             CardDivider()
             // What other apps' sound does while you talk (WO-61; it was a mute switch). No Pause here: see OutputMute.
             CardRow(icon: "speaker.wave.1", title: L("其他声音", "Other audio"),
-                    // What Lower does, so the menu's "Lower volume" says how much (round 13c SF-8).
-                    subtitle: L("调低音量：说话时降到 30%", "Lower volume: to 30% while you speak"),
+                    // Only what the choice made does, where its name leaves something out (WO-184); the rest is in the "?".
+                    subtitle: settings.otherAudio.available(canPause: OutputMute.canPause).line,
                     help: L("录音期间其他应用的声音：照常播放、把音量降到 30%，或者把扬声器静音，结束后自动恢复；录音时调过的音量保持不变。Mac 上不能暂停：macOS 不让其他应用知道正在播放什么。",
                             "What other apps' sound does while you record: keep playing, lower the volume to 30%, or mute the speakers. It's put back when you stop, unless you changed the volume meanwhile. Pausing isn't offered on a Mac: macOS doesn't let other apps see what's playing.")) {
                 // Pause saved on Windows (a settings file) shows as the Mute it does here.
@@ -129,6 +109,14 @@ struct GeneralPage: View {
                     ForEach(OtherAudio.choices(canPause: OutputMute.canPause), id: \.self) { Text($0.title).tag($0) }
                 }
             }
+            CardDivider()
+            // WO-169: a mode's row on Keys & modes before (WO-100); it's how recording looks, so it's set here. Home's tile,
+            // the panel's and search land on it.
+            CardRow(icon: "text.bubble", title: L("实时预览", "Live preview"),
+                    subtitle: L("测试版：说话时在录音条里显示识别到的文字", "Beta: show words in the capsule as you speak"),
+                    help: L("说话时在录音条上方显示识别到的文字，由这台 Mac 本地识别。只是预览：插入的文字仍然来自语音转文字服务商。第一次使用会下载对应语言的语音模型。",
+                            "Shows what you're saying above the capsule as you talk, recognised on this Mac. Only a preview: the inserted text still comes from your speech-to-text provider. The first time, macOS downloads a speech model for your language."),
+                    isOn: $settings.livePreview)
             CardDivider()
             // Where the capsule sits, as a pop-up of its three places (round 11; round 9 drew them as pictures).
             CardRow(icon: "rectangle.bottomthird.inset.filled", title: L("录音条位置", "Capsule position"),
@@ -306,23 +294,22 @@ struct GeneralPage: View {
 }
 
 
-/// The update status and the one action that fits it beside the automatic-check switch, and what's new when there is an
-/// update. Diagnostics are a card of their own since WO-105 (`DiagnosticsSection`).
+/// The version with its update status and the one action that fits it, the automatic-check switch, and what's new when
+/// there is an update. Diagnostics are a card of their own since WO-105 (`DiagnosticsSection`).
 private struct UpdatesSection: View {
     @ObservedObject var settings: AppSettings
     @ObservedObject var updater = Updater.shared
 
     var body: some View {
         CardSection(title: L("更新", "Updates"), footer: updater.manualReason) {
-            // The status ("Last checked 14:32", "Version 2.16 is available") under the switch's title; the action that
-            // fits it (Check now, Download…, Restart to update) before the switch.
-            CardRow(icon: "arrow.triangle.2.circlepath", title: L("自动检查更新", "Check automatically"), subtitle: status,
-                    help: L("每天一次，在后台下载，由你决定何时安装", "Once a day. Downloads in the background; installs when you choose")) {
-                HStack(spacing: Sheet.controlGap) {
-                    action
-                    RowSwitch(title: L("自动检查更新", "Check automatically"), isOn: $settings.autoCheckUpdates)
-                }
-            }
+            // The version there is and how it stands ("Up to date, checked 14:32", "Version 2.16 is available"), with the
+            // one action that fits (Check now, Download…, Restart to update). The switch is a row of its own (WO-184: a
+            // button and a switch in one row, and the version in another card).
+            CardRow(icon: "info.circle", title: Self.version, subtitle: status) { action }
+            CardDivider()
+            CardRow(icon: "arrow.triangle.2.circlepath", title: L("自动检查更新", "Check automatically"),
+                    help: L("每天一次，在后台下载，由你决定何时安装", "Once a day. Downloads in the background; installs when you choose"),
+                    isOn: $settings.autoCheckUpdates)
             if let update = updater.update {
                 CardDivider()
                 CardRow(icon: "newspaper", title: L("\(update.version) 更新内容", "What’s new in \(update.version)"),
@@ -339,6 +326,9 @@ private struct UpdatesSection: View {
         }
     }
 
+    /// "OpenTypeless 3.16.0", as the sidebar's foot says it.
+    private static var version: String { "OpenTypeless " + Updater.shared.currentVersionText }
+
     private var status: String {
         let version = updater.update?.version.description ?? ""
         switch updater.phase {
@@ -346,7 +336,9 @@ private struct UpdatesSection: View {
             if updater.isDevelopmentBuild { return L("开发版本不会检查更新", "Development builds don’t check for updates") }
             return updater.lastChecked.map { L("上次检查：", "Last checked ") + $0.shortStamp } ?? L("还没有检查过", "Not checked yet")
         case .checking: return L("正在检查…", "Checking…")
-        case .upToDate: return L("已是最新版本", "You’re up to date")
+        case .upToDate:
+            guard let checked = updater.lastChecked?.shortStamp else { return L("已是最新版本", "You’re up to date") }
+            return L("已是最新版本，\(checked) 检查", "Up to date, checked \(checked)")
         case .available: return L("有新版本 \(version)", "Version \(version) is available")
         case let .downloading(progress): return L("正在下载 \(version)… \(Int(progress * 100))%", "Downloading \(version)… \(Int(progress * 100))%")
         case .ready:
@@ -388,10 +380,6 @@ private struct DiagnosticsSection: View {
     var body: some View {
         CardSection(title: L("关于与诊断", "About & diagnostics"),
                     footer: diagnostics.uncleanExit.map { L("OpenTypeless 意外退出：\($0.shortStamp)", "OpenTypeless quit unexpectedly: \($0.shortStamp)") }) {
-            CardRow(icon: "info.circle", title: L("版本", "Version"), subtitle: Self.version) {
-                EmptyView()
-            }
-            CardDivider()
             CardRow(icon: "waveform.path.ecg", title: L("诊断信息", "Diagnostics"),
                     help: L("设置、最近听写的耗时和应用日志，不含听写内容和密钥。可以粘贴到问题报告里",
                             "Settings, recent timings and the app’s log, with no dictated text and no keys. Paste it into a bug report")) {
@@ -405,9 +393,80 @@ private struct DiagnosticsSection: View {
         }
         .onAppear { diagnostics.refresh() }
     }
+}
 
-    /// "OpenTypeless 3.16.0", as the sidebar's foot says it.
-    private static var version: String { "OpenTypeless " + Updater.shared.currentVersionText }
+/// The two permissions dictation needs. While both are allowed, one row that says so and opens them (WO-184: two rows of
+/// "✓ Allowed" had the best place of the page); with one missing, a row each, with "Needed for dictation" and Grant….
+/// A landing on one of them (search, Home's setup issues) opens the fold.
+private struct PermissionsSection: View {
+    @ObservedObject private var permissions = PermissionsMonitor.shared
+    @State private var open = false
+    @Environment(\.settingsLanding) private var landing
+
+    private var allAllowed: Bool { permissions.microphoneGranted && permissions.accessibilityGranted }
+
+    var body: some View {
+        CardSection(title: L("权限", "Permissions")) {
+            if allAllowed {
+                fold
+                if open {
+                    CardDivider()
+                    VStack(alignment: .leading, spacing: 0) { rows }
+                        .padding(.leading, FoldIndent.rows)
+                }
+            } else {
+                rows
+            }
+        }
+        .onAppear { openForLanding() }
+        .onChange(of: landing?.serial) { openForLanding() }
+    }
+
+    /// "Microphone · Accessibility", "✓ All allowed" and the chevron.
+    private var fold: some View {
+        let title = L("麦克风", "Microphone") + " · " + L("辅助功能", "Accessibility")
+        return CardRow(icon: "checkmark.circle", title: title) {
+            HStack(spacing: Space.m) {
+                SheetStatus(text: L("全部已允许", "All allowed"))
+                Button {
+                    withAnimation(Motion.reduced ? nil : Motion.quick) { open.toggle() }
+                } label: {
+                    Image(systemName: "chevron.right")
+                        .font(.icon(IconSize.small, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                        .rotationEffect(.degrees(open ? 90 : 0))
+                        .frame(width: IconSize.medium, height: IconSize.medium)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help(open ? L("收起", "Collapse") : L("展开", "Expand"))
+                .accessibilityLabel(L("权限", "Permissions"))
+                .accessibilityValue(open ? L("已展开", "Expanded") : L("已收起", "Collapsed"))
+            }
+        }
+    }
+
+    @ViewBuilder private var rows: some View {
+        PermissionRow(title: L("麦克风", "Microphone"),
+                      help: L("用来录下你的语音", "To record your voice"),
+                      granted: permissions.microphoneGranted) {
+            Permissions.requestMicrophone { _ in permissions.refresh() }
+            if AVAuthorizationDenied.isDenied { Permissions.openMicrophoneSettings() }
+        }
+        CardDivider()
+        PermissionRow(title: L("辅助功能", "Accessibility"),
+                      help: L("用来监听快捷键，并把文字粘贴到光标处", "To listen for the shortcut and paste text at the cursor"),
+                      granted: permissions.accessibilityGranted) {
+            Permissions.promptAccessibility()
+            Permissions.openAccessibilitySettings()
+        }
+    }
+
+    /// A landing on a row in the fold opens it, before the page scrolls to the row.
+    private func openForLanding() {
+        guard let anchor = landing?.anchor, anchor.section == L("权限", "Permissions"), anchor.row != nil else { return }
+        open = true
+    }
 }
 
 /// A permission as a plain row (round 11): its title, and at its end "✓ Allowed" in the secondary colour when granted

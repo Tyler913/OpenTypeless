@@ -381,6 +381,48 @@ public static class Sheet
     }
 
     /// <summary>
+    /// A sheet's prominent button (WO-180, a snippet's Save): <see cref="Accent"/> with <see cref="OnAccent"/> text, the
+    /// height and corners of the buttons beside it, dimmed while it can't be pressed. As macOS'
+    /// <c>SheetButtonStyle(prominent: true)</c>. In high contrast, the system's accent button.
+    /// </summary>
+    public static Button Prominent(string text)
+    {
+        var button = new Button
+        {
+            Content = text,
+            Style = (Style)Application.Current.Resources["AccentButtonStyle"],
+            CornerRadius = new CornerRadius(ControlRadius),
+            MinHeight = ControlHeight,
+            Height = ControlHeight,
+            FontSize = Ui.SizeOf(TextRole.RowTitle),
+            Padding = new Thickness(Space.M, 0, Space.M, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        if (Brand.HighContrast) return button;
+        foreach (var (name, theme) in new[] { ("Light", ElementTheme.Light), ("Dark", ElementTheme.Dark) })
+        {
+            SolidColorBrush Of((uint Light, uint Dark) token, double opacity = 1) => new(Brand.Of(token, theme)) { Opacity = opacity };
+            var clear = new SolidColorBrush(Colors.Transparent);
+            button.Resources.ThemeDictionaries[name] = new ResourceDictionary
+            {
+                ["AccentButtonBackground"] = Of(Accent),
+                ["AccentButtonBackgroundPointerOver"] = Of(Accent, 0.9),
+                ["AccentButtonBackgroundPressed"] = Of(Accent, 0.8),
+                ["AccentButtonBackgroundDisabled"] = Of(Accent, 0.4),
+                ["AccentButtonForeground"] = Of(OnAccent),
+                ["AccentButtonForegroundPointerOver"] = Of(OnAccent),
+                ["AccentButtonForegroundPressed"] = Of(OnAccent),
+                ["AccentButtonForegroundDisabled"] = Of(OnAccent),
+                ["AccentButtonBorderBrush"] = clear,
+                ["AccentButtonBorderBrushPointerOver"] = clear,
+                ["AccentButtonBorderBrushPressed"] = clear,
+                ["AccentButtonBorderBrushDisabled"] = clear,
+            };
+        }
+        return button;
+    }
+
+    /// <summary>
     /// A link-like action at a row's end (§2: "Show log", "Project page"): text only, in the secondary colour. Its text
     /// sits on its own edges (round 11a: it ended 4 px inside the column's edge), the hit area 4 px past them.
     /// </summary>
@@ -463,7 +505,11 @@ public static class Sheet
         box.MinHeight = 0;
         box.Height = ControlHeight;
         box.VerticalAlignment = VerticalAlignment.Center;
-        // The box's text field is WinUI's 32 tall with its padding: brought to the sheet's 26, the number at its end.
+        var label = Ui.Text(unit, TextRole.RowTitle, SecondaryBrush);
+        label.VerticalAlignment = VerticalAlignment.Center;
+        label.Margin = new Thickness(Space.XS, 0, Space.XS, 0);
+        // The box's text field is WinUI's 32 tall with its padding: brought to the sheet's height, the number at its end,
+        // on the unit's baseline (WO-184: the field sets its text from the top, which put the number 3 px over its unit).
         box.Loaded += (_, _) =>
         {
             foreach (var input in PageBase.Descendants<TextBox>(box))
@@ -471,15 +517,12 @@ public static class Sheet
                 input.MinHeight = 0;
                 input.MinWidth = 0;
                 input.Height = ControlHeight;
-                input.Padding = new Thickness(Space.S, 2, 0, 2);
+                input.Padding = new Thickness(Space.S, NumberTop(input, label), 0, 0);
                 input.TextAlignment = Microsoft.UI.Xaml.TextAlignment.Right;
                 input.Background = clear;
                 input.BorderThickness = new Thickness(0);
             }
         };
-        var label = Ui.Text(unit, TextRole.RowTitle, SecondaryBrush);
-        label.VerticalAlignment = VerticalAlignment.Center;
-        label.Margin = new Thickness(Space.XS, 0, Space.XS, 0);
         RepeatButton Step(int direction)
         {
             var glyph = Ui.Icon(Glyphs.ChevronRight, IconSize.Small, SecondaryBrush);
@@ -534,6 +577,30 @@ public static class Sheet
             HorizontalAlignment = HorizontalAlignment.Right,
             Child = grid,
         };
+    }
+
+    /// <summary>
+    /// The padding over <paramref name="input"/>'s text that puts its baseline on <paramref name="unit"/>'s, which is centred
+    /// in the field: both measured on one line in their own fonts.
+    /// </summary>
+    private static double NumberTop(TextBox input, TextBlock unit)
+    {
+        static (double Height, double Baseline) Line(TextBlock probe)
+        {
+            probe.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
+            return (probe.DesiredSize.Height, probe.BaselineOffset);
+        }
+        var number = Line(new TextBlock
+        {
+            Text = "0", FontFamily = input.FontFamily, FontSize = input.FontSize, FontWeight = input.FontWeight,
+        });
+        var beside = Line(new TextBlock
+        {
+            Text = unit.Text, FontFamily = unit.FontFamily, FontSize = unit.FontSize, FontWeight = unit.FontWeight,
+        });
+        // A probe that measured nothing: a 14-px line's height, centred.
+        if (number.Height <= 0 || beside.Height <= 0) return (ControlHeight - 19) / 2;
+        return Math.Max(0, (ControlHeight - beside.Height) / 2 + beside.Baseline - number.Baseline);
     }
 
     /// <summary>Whether <paramref name="element"/> is on a sheet page (<see cref="PageBase.IsSheet"/>), going by its place in the tree.</summary>
@@ -2114,8 +2181,9 @@ public sealed class CardRow : UserControl
     public const int DetailBelowLines = 3;
 
     /// <summary>
-    /// The line under the title is one line, cut with "…" (a custom mode's instruction, WO-125), a cut the trim audit
-    /// expects (<see cref="TrimAudit.Expected"/>). Set once, when the row is made.
+    /// The line under the title is one line, cut with "…" (the apps a custom mode runs in, WO-169), a cut the trim audit
+    /// expects (<see cref="TrimAudit.Expected"/>). It never asks for more room than the control leaves. Set once, when the
+    /// row is made.
     /// </summary>
     public bool CutsLine
     {
@@ -2276,6 +2344,7 @@ public sealed class CardRow : UserControl
     protected override Windows.Foundation.Size MeasureOverride(Windows.Foundation.Size availableSize)
     {
         var stack = false;
+        var taken = 0.0;
         if (_trailing.Content is UIElement && double.IsFinite(availableSize.Width) && availableSize.Width > 0)
         {
             _trailing.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
@@ -2287,6 +2356,7 @@ public sealed class CardRow : UserControl
             stack = TypelessCore.RowFit.FamilyStacks([measured]);
             // A row of a family (WO-123) stacks as the family does: if any of its rows would, they all do.
             if (Family is { } family) stack = family.Report(this, measured) && trailing > 0;
+            taken = stack ? 0 : _trailing.DesiredSize.Width - margin.Left - margin.Right + TrailingGap;
         }
         if (stack != _stacked)
         {
@@ -2300,7 +2370,47 @@ public sealed class CardRow : UserControl
             _trailing.Margin = stack ? new Thickness(0, Space.S, 0, 0) : new Thickness(TrailingGap, 0, 0, 0);
             UpdateHelpHang();
         }
+        FitText(availableSize.Width, taken);
         return base.MeasureOverride(availableSize);
+    }
+
+    /// <summary>
+    /// Gives the title and its line the width they'll have (WO-184), the row's less the control and its gap, in whole
+    /// pixels: the grid measured them at one width and placed them at another a hair wider, so a line that just fitted was
+    /// measured on two lines and drawn on one, with an empty line under it ("Other audio").
+    /// </summary>
+    private void FitText(double available, double taken)
+    {
+        if (!double.IsFinite(available) || available <= 0 || _trailing.Content is not UIElement)
+        {
+            if (double.IsNaN(_textStack.Width)) return;
+            _textStack.Width = double.NaN;
+            _textStack.HorizontalAlignment = HorizontalAlignment.Stretch;
+            return;
+        }
+        var lead = _grid.Padding.Left + _grid.Padding.Right + (_tile.Visibility == Visibility.Visible ? GlyphSide + GlyphGap : 0);
+        var scale = XamlRoot?.RasterizationScale ?? 1;
+        // A hair of tolerance, so a whole width isn't floored a pixel by a rounding error.
+        var width = Math.Max(0, Math.Floor((available - lead - taken) * scale + 1e-3) / scale);
+        if (Math.Abs(_textStack.Width - width) < 0.01) return;
+        _textStack.HorizontalAlignment = HorizontalAlignment.Left;
+        _textStack.Width = width;
+    }
+
+    /// <summary>
+    /// How much taller the line under the title is laid out than its text needs at the width it has (WO-184), in DIPs:
+    /// about 0, and a line's height when it was measured at another width. The snapshots write it down (<c>rows.txt</c>).
+    /// </summary>
+    internal double TextSlack()
+    {
+        if (_detailBelow || _subtitle.Visibility != Visibility.Visible || _subtitle.ActualHeight <= 0 || _textStack.ActualWidth <= 0) return 0;
+        var probe = new TextBlock
+        {
+            Text = _subtitle.Text, TextWrapping = _subtitle.TextWrapping, MaxLines = _subtitle.MaxLines, FontFamily = _subtitle.FontFamily,
+            FontSize = _subtitle.FontSize, FontWeight = _subtitle.FontWeight, CharacterSpacing = _subtitle.CharacterSpacing,
+        };
+        probe.Measure(new Windows.Foundation.Size(_textStack.ActualWidth, double.PositiveInfinity));
+        return probe.DesiredSize.Height <= 0 ? 0 : Math.Max(0, _subtitle.ActualHeight - probe.DesiredSize.Height);
     }
 
     /// <summary>The width the title asks for beside the control, measured in its font once per title and style.</summary>
@@ -2324,11 +2434,11 @@ public sealed class CardRow : UserControl
 
     /// <summary>
     /// The width the line under the title asks for on one line (WO-110), measured in its font once per line and style; 0
-    /// with no line, or with the line under the control too (<see cref="DetailBelow"/>).
+    /// with no line, one that's cut (<see cref="CutsLine"/>), or one under the control too (<see cref="DetailBelow"/>).
     /// </summary>
     private double LineNeed()
     {
-        if (_detailBelow || _subtitle.Visibility != Visibility.Visible || _subtitleText.Length == 0) return 0;
+        if (_detailBelow || CutsLine || _subtitle.Visibility != Visibility.Visible || _subtitleText.Length == 0) return 0;
         var key = (_subtitleText, _subtitle.FontSize, _subtitle.FontWeight.Weight);
         if (key != _lineMeasured)
         {

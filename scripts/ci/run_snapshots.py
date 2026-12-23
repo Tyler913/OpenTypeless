@@ -39,9 +39,10 @@ scenario that draws its pictures without them fails, and with `--baseline` every
 doesn't allow fails, whether the baseline has it or not (WO-127). An allowance that let nothing through in any
 scenario is listed as stale under "Allowances".
 
-The ink check (WO-127): the pictures whose text must be seen (check_snapshots.py's INK_BANDS: the HUD's answers, the
-custom mode's instruction box) are listed under "Ink" with the share of their band that has ink, blank or inked. Report
-only; with `--ink-gate` a blank band fails its scenario.
+The ink check (WO-127, WO-176): the texts that must be seen (check_snapshots.py's INK_BANDS and INK_TEXTS: the HUD's
+answers; a custom mode's instruction, context and model and a redone record's earlier version, found where the app says
+it drew them, `textrects.txt`) are listed under "Ink" with the share of their place that has ink: inked, blank or not
+found. Report only; with `--ink-gate` a blank or missing one fails its scenario.
 
 `--flicker` (the macOS Apple silicon run, WO-36) also opens the settings window from the real menu-bar panel in a few
 more runs of the app (`--flicker`: FlickerBurst.swift), with the fix and with 2.14.1's behaviour
@@ -60,8 +61,8 @@ import wave
 
 from PIL import Image, ImageDraw, ImageFont
 
-from check_snapshots import (INK_SHARE, NOT_KEY, check, expected_files, has_bottom, has_crowded, has_history_long,
-                             has_links, ink_errors, ink_results, inventory, new_cut_errors, read_allow,
+from check_snapshots import (INK_SHARE, INK_TEXTS, NOT_KEY, check, expected_files, has_bottom, has_crowded, has_history_long,
+                             has_links, ink_errors, ink_results, inventory, is_blank, new_cut_errors, read_allow,
                              stale_allowances, unexpected_cuts)
 import flicker_report
 
@@ -631,17 +632,19 @@ def allowance_report(stale, platform):
 
 
 def ink_report(results, platform, gate):
-    """The summary's section on the ink check (WO-127), from [(scenario, [(picture, what, share)])]."""
+    """The summary's section on the ink check (WO-127, WO-176), from [(scenario, [(picture, what, share or None)])]."""
     lines = [f"#### Ink ({platform})", "",
-             "The pictures whose text must be seen, and the share of their band with ink (pixels 60 or more from the "
-             f"band's median grey; blank under {INK_SHARE:.1%}). "
-             + ("A blank band fails the run (`--ink-gate`)." if gate else "Report only here (`--ink-gate` is off)."), ""]
+             "The texts that must be seen, and the share of their place with ink (pixels 60 or more from its median "
+             f"grey; blank under {INK_SHARE:.1%}). "
+             + ("A blank or missing text fails the run (`--ink-gate`)." if gate
+                else "Report only here (`--ink-gate` is off)."), ""]
     for scenario, entries in results:
         if not entries:
             lines.append(f"- **{scenario}**: none of the pictures")
             continue
-        found = ", ".join(f"`{picture}` {'blank' if share < INK_SHARE else 'inked'} ({share:.2%})"
-                          for picture, _, share in entries)
+        found = ", ".join(f"`{picture}`" + (f" {what}" if picture in INK_TEXTS else "")
+                          + (" not found" if share is None else f" {'blank' if is_blank(share) else 'inked'} ({share:.2%})")
+                          for picture, what, share in entries)
         lines.append(f"- **{scenario}**: {found}")
     return "\n".join(lines) + "\n"
 
@@ -697,7 +700,8 @@ def main():
                              "an unexpected cut its baseline didn't have (WO-91), and on any squeezed or clipped line "
                              "trim-allow.txt doesn't allow (WO-127)")
     parser.add_argument("--ink-gate", action="store_true",
-                        help="fail a scenario whose answer or instruction picture has a blank band (WO-127)")
+                        help="fail a scenario whose answer or instruction picture has a blank band, or a named text that is blank or "
+                             "missing (WO-127, WO-176)")
     args = parser.parse_args()
     executable = args.executable.resolve(strict=True)
     output = args.output.resolve()
@@ -795,7 +799,7 @@ def main():
         if not live:
             for cuts in unexpected_cuts(directory).values():
                 every_cut.update(cuts)
-            # WO-127: the answers and the instruction box must have ink; a blank band fails only with --ink-gate.
+            # WO-127: the texts that must be seen have ink; a blank or missing one fails only with --ink-gate.
             inks.append((scenario, ink_results(directory)))
             if args.ink_gate:
                 found.extend(f"{scenario}: {error}" for error in ink_errors(directory))

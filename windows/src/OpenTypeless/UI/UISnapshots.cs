@@ -30,6 +30,15 @@ public static class UISnapshots
     /// <summary>Set first thing in <see cref="Run"/>, before any page exists: pages show fixed samples instead of asking the system.</summary>
     public static bool Active { get; private set; }
 
+    /// <summary>The Apps page opens with no app open (<c>apps-closed-&lt;lang&gt;.png</c>, WO-173), as it does for the user.</summary>
+    internal static bool AppsClosed { get; private set; }
+
+    /// <summary>
+    /// History's detail opens its earlier versions (<c>history-redone-&lt;lang&gt;.png</c>); everywhere else they're closed,
+    /// as they are for the user (WO-174).
+    /// </summary>
+    internal static bool HistoryVersionsOpen { get; private set; }
+
     /// <summary>
     /// The profiles the Apps page shows in the snapshots, instead of the saved ones. WO-135: in the seeded scenarios, which
     /// have the sample modes, Outlook runs Email reply (<see cref="SampleModes"/>' first), so its summary names the mode. A
@@ -213,6 +222,10 @@ public static class UISnapshots
                 popover.Open(new Win32.RECT { Left = work.Right - 200, Right = work.Right - 180, Top = work.Bottom + 4, Bottom = work.Bottom + 30 });
                 await Task.Delay(900);
                 await Capture((FrameworkElement)popover.Content, Path.Combine(directory, $"popover-{language.RawValue()}.png"));
+                // WO-175: each opening's content and window heights, which are the same but on a screen too low for it.
+                void LogPanel(PopoverWindow panel, string name) =>
+                    sizes.Add($"popover-{language.RawValue()}{name}: content {panel.ContentHeight():0.#} DIP, placed {panel.PlacedHeight:0.#} DIP");
+                LogPanel(popover, "");
                 popover.Dismiss();
                 // The panel while recording (amber bars at rest) and processing (the crimson arc at its starting angle),
                 // held still as with animations off so the pictures are the same every run.
@@ -222,6 +235,7 @@ public static class UISnapshots
                     busy.Open(new Win32.RECT { Left = work.Right - 200, Right = work.Right - 180, Top = work.Bottom + 4, Bottom = work.Bottom + 30 });
                     await Task.Delay(900);
                     await Capture((FrameworkElement)busy.Content, Path.Combine(directory, $"popover-{language.RawValue()}-{name}.png"));
+                    LogPanel(busy, "-" + name);
                     busy.Dismiss();
                 }
                 // WO-84: the panel's Ask tile with its key, which says "Set a key" without one (WO-98; put back after).
@@ -233,6 +247,7 @@ public static class UISnapshots
                     askPanel.Open(new Win32.RECT { Left = work.Right - 200, Right = work.Right - 180, Top = work.Bottom + 4, Bottom = work.Bottom + 30 });
                     await Task.Delay(900);
                     await Capture((FrameworkElement)askPanel.Content, Path.Combine(directory, $"popover-{language.RawValue()}-ask.png"));
+                    LogPanel(askPanel, "-ask");
                     askPanel.Dismiss();
                 }
                 finally
@@ -348,6 +363,7 @@ public static class UISnapshots
             Console.WriteLine($"{Squeezed.Count} squeezed text(s) in squeezed.txt");
             await File.WriteAllLinesAsync(Path.Combine(directory, "clipped.txt"), Clipped);
             Console.WriteLine($"{Clipped.Count} clipped text(s) in clipped.txt");
+            await File.WriteAllLinesAsync(Path.Combine(directory, "textrects.txt"), TextRects);
             foreach (var line in sizes) Console.WriteLine(line);
             Console.WriteLine($"✓ snapshots in {directory}");
         }
@@ -892,8 +908,8 @@ public static class UISnapshots
 
     /// <summary>
     /// WO-146 (with <c>--history-long</c>, en-light-used): <c>history-redone-&lt;lang&gt;.png</c>, History wide on a made-up
-    /// dictation redone twice, a clean-up again and then Email reply over it, with "Earlier versions · 2" open (WO-142):
-    /// each with its label, its time, Copy and Use this version. Nothing is run or saved. As macOS.
+    /// dictation redone twice, a clean-up again and then Email reply over it, with "Earlier versions · 2" open (WO-142)
+    /// under what the mode changed (WO-174): each with its label, its time, Copy and Use this version. Nothing is run or saved. As macOS.
     /// </summary>
     private static async Task CaptureHistoryRedone(SettingsWindow window, string directory, AppLanguage language, List<string> log)
     {
@@ -920,6 +936,7 @@ public static class UISnapshots
         };
         var removeRecord = HistoryStore.Shared.ShowSnapshotSample(record);
         HistorySelection = record.Id;
+        HistoryVersionsOpen = true;
         try
         {
             window.Navigate(SettingsPage.Home);
@@ -932,6 +949,7 @@ public static class UISnapshots
         }
         finally
         {
+            HistoryVersionsOpen = false;
             HistorySelection = null;
             removeRecord();
         }
@@ -939,8 +957,8 @@ public static class UISnapshots
 
     /// <summary>
     /// WO-146 (with <c>--history-long</c>, en-light-used): <c>apps-mode-&lt;lang&gt;.png</c>, the Apps page at the size the
-    /// window opens at with Outlook first and open, its Mode on Email reply (WO-135), so the fold under a mode shows. The
-    /// sample profiles in another order for this picture alone.
+    /// window opens at with Outlook first and open, its Mode on Email reply (WO-135), so the fold under a mode shows, then
+    /// <c>apps-closed-&lt;lang&gt;.png</c>, every app closed (WO-173). The sample profiles in another order for these alone.
     /// </summary>
     private static async Task CaptureAppsMode(SettingsWindow window, string directory, AppLanguage language, List<string> log)
     {
@@ -956,9 +974,17 @@ public static class UISnapshots
             log.Add($"{name}: window {window.AppWindow.Size.Width} × {window.AppWindow.Size.Height} px, "
                     + $"client {window.AppWindow.ClientSize.Width} × {window.AppWindow.ClientSize.Height} px");
             await Capture((FrameworkElement)window.Content, Path.Combine(directory, name));
+            // WO-173: and the page as it opens, no app open.
+            AppsClosed = true;
+            window.Navigate(SettingsPage.Home);
+            await Task.Delay(300);
+            window.Navigate(SettingsPage.Apps);
+            await Task.Delay(1200);
+            await Capture((FrameworkElement)window.Content, Path.Combine(directory, $"apps-closed-{language.RawValue()}.png"));
         }
         finally
         {
+            AppsClosed = false;
             AppSettings.Shared.ShowSampleAppProfiles(SampleAppProfiles);
         }
     }
@@ -1532,6 +1558,57 @@ public static class UISnapshots
         }
     }
 
+    /// <summary>
+    /// textrects.txt's lines (WO-176): where each text of the pictures the ink check reads by name is drawn
+    /// (<see cref="TrimAudit.RectPictures"/>), as "<c>&lt;picture&gt;\t&lt;text&gt;\t&lt;left&gt;\t&lt;top&gt;\t&lt;right&gt;\t&lt;bottom&gt;\t&lt;width&gt;\t&lt;height&gt;</c>"
+    /// in DIPs, the last two the picture's size.
+    /// </summary>
+    private static readonly List<string> TextRects = [];
+
+    /// <summary>One line of a text field, from its top: what of it is looked at (WO-176).</summary>
+    private const double FieldLine = 24;
+
+    /// <summary>
+    /// Adds the rectangle of each visible text under <paramref name="root"/>, a pop-up's value and a text field's first line
+    /// among them, for a picture whose texts the ink check looks for.
+    /// </summary>
+    private static void RecordTextRects(FrameworkElement root, string picture)
+    {
+        if (!TrimAudit.RectPictures.Any(start => picture.StartsWith(start, StringComparison.Ordinal))) return;
+        Visit(root);
+
+        void Visit(DependencyObject node)
+        {
+            if (node is UIElement { Visibility: Visibility.Collapsed } or UIElement { Opacity: <= 0.0 }) return;
+            if (node is TextBox box)
+            {
+                var height = Math.Min(FieldLine, box.ActualHeight - box.Padding.Top);
+                Add(box, box.Text, new Windows.Foundation.Point(box.Padding.Left, box.Padding.Top),
+                    box.ActualWidth - box.Padding.Left - box.Padding.Right, height);
+                return;
+            }
+            if (node is TextBlock block) Add(block, TextOf(block), new Windows.Foundation.Point(0, 0), block.ActualWidth, block.ActualHeight);
+            for (var i = 0; i < VisualTreeHelper.GetChildrenCount(node); i++) Visit(VisualTreeHelper.GetChild(node, i));
+        }
+
+        void Add(FrameworkElement element, string text, Windows.Foundation.Point origin, double width, double height)
+        {
+            var line = text.ReplaceLineEndings(" ").Replace('\t', ' ').Trim();
+            if (line.Length == 0 || width <= 0 || height <= 0 || element.XamlRoot == null) return;
+            Windows.Foundation.Point at;
+            try
+            {
+                at = element.TransformToVisual(root).TransformPoint(origin);
+            }
+            catch (ArgumentException)
+            {
+                return; // not under the root (a popup's)
+            }
+            TextRects.Add(string.Create(System.Globalization.CultureInfo.InvariantCulture,
+                $"{picture}\t{line}\t{at.X:0.0}\t{at.Y:0.0}\t{at.X + width:0.0}\t{at.Y + height:0.0}\t{root.ActualWidth:0.0}\t{root.ActualHeight:0.0}"));
+        }
+    }
+
     /// <summary>How many lines <paramref name="block"/> shows: its height over one line's, in its font.</summary>
     private static int LinesOf(TextBlock block)
     {
@@ -1729,6 +1806,7 @@ public static class UISnapshots
         if (bitmap.PixelWidth == 0 || bitmap.PixelHeight == 0)
             throw new InvalidOperationException($"The UI rendered no pixels: {path}");
         AuditTrimmed(element, Path.GetFileName(path));
+        RecordTextRects(element, Path.GetFileName(path));
         RecordSidebar(element, Path.GetFileName(path));
         var pixels = (await bitmap.GetPixelsAsync()).ToArray();
         if (popups && element.XamlRoot is { } xamlRoot)

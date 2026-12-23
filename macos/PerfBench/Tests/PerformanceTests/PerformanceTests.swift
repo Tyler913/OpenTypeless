@@ -11,6 +11,7 @@ import TypelessCore
 /// does too, and puts the results on the run's summary page). The inputs are sized so that work growing faster than
 /// the input takes seconds instead of milliseconds, and budgets leave a wide margin for slow, shared CI machines.
 /// The Windows suite (windows/tests/TypelessCore.Tests/PerformanceTests.cs) checks the same cases with the same numbers.
+/// The budgets are Apple silicon's; the Intel runner, slower hardware, multiplies them (`Performance.scale`, WO-176).
 /// Speech-to-text is answered by this target's own `MockOpenRouter` (below).
 ///
 /// WO-117, WO-128: this file is in two test targets. `scripts/perf.sh` runs it in the bench package (`PerfBench`, target
@@ -212,6 +213,25 @@ struct PerformanceTests {
         // "budget 7", "budget 70"…, "budget 7000"…: 1 + 10 + 100 + 1000 numbers start with 7.
         #expect(found?.count == 1_111)
     }
+
+    /// History's detail with a file's three kept versions of 60,000 characters each (WO-164, WO-176), worked out on the
+    /// main thread on every update: each version's key, whether it folds and scrolls, and its folded preview, from one
+    /// walk that stops early. The budget is one frame at 60 Hz.
+    @Test func drawingThreeLongVersions() {
+        let units = ["We moved the launch to March. ", "今天的会议改到下午三点。", "Meeting notes\n- Budget approved\n"]
+        let first = Date(timeIntervalSince1970: 1_798_000_000)
+        let versions = units.enumerated().map { i, unit in
+            EarlierVersion(text: String(String(repeating: unit, count: 60_000 / unit.count + 1).prefix(60_000)), label: "",
+                           at: first.addingTimeInterval(Double(i) * 60))
+        }
+        XCTAssertTrue(versions.allSatisfy { $0.text.count == 60_000 })
+        var previews = 0
+        Performance.measure("History: three 60,000-character versions drawn", budget: 16) {
+            previews = versions.reduce(0) { $0 + RedoVersions.display($1).preview.count }
+        }
+        XCTAssertTrue(previews > 0)
+        XCTAssertTrue(previews <= 3 * (RedoVersions.foldedLines + 1) * RedoVersions.charactersPerLine)
+    }
 }
 
 /// A History folder of seeded dictations, saved as the apps save them (`Sessions/<id>/session.json`).
@@ -267,6 +287,14 @@ enum SeededHistory {
 enum Performance {
     static let isEnabled = ProcessInfo.processInfo.environment["OPENTYPELESS_PERF"] == "1"
 
+    /// What every budget is multiplied by, from `OPENTYPELESS_PERF_SCALE`: 1 unless that says more (WO-176). CI's Intel
+    /// runner measures with 2.5, so that only work that grew several times over fails there.
+    static let scale: Double = {
+        guard let text = ProcessInfo.processInfo.environment["OPENTYPELESS_PERF_SCALE"], let value = Double(text),
+              value.isFinite, value > 1 else { return 1 }
+        return value
+    }()
+
     /// Runs `work` a few times and checks the fastest run against `budget` (ms): that's what the code costs, the
     /// slower runs are the machine (other jobs on a shared runner, first-run warm-up).
     static func measure(_ name: String, budget: Double, runs: Int = 3, sourceLocation: SourceLocation = #_sourceLocation,
@@ -275,15 +303,17 @@ enum Performance {
         check(name, best, budget: budget, sourceLocation: sourceLocation)
     }
 
-    /// Records a timing (ms) for the summary (`OPENTYPELESS_PERF_REPORT`) and fails the test when it's over budget.
+    /// Records a timing (ms) for the summary (`OPENTYPELESS_PERF_REPORT`) and fails the test when it's over `budget` times
+    /// `scale`, the limit the summary shows.
     static func check(_ name: String, _ milliseconds: Double, budget: Double, sourceLocation: SourceLocation = #_sourceLocation) {
+        let limit = (budget * scale).rounded(.up)
         if let path = ProcessInfo.processInfo.environment["OPENTYPELESS_PERF_REPORT"], !path.isEmpty,
            let file = FileHandle(forWritingAtPath: path) {
             file.seekToEndOfFile()
-            file.write(Data(String(format: "%@\t%.3f\t%.0f\n", name, milliseconds, budget).utf8))
+            file.write(Data(String(format: "%@\t%.3f\t%.0f\n", name, milliseconds, limit).utf8))
             try? file.close()
         }
-        #expect(milliseconds <= budget, "\(name): \(String(format: "%.1f", milliseconds)) ms, budget \(Int(budget)) ms",
+        #expect(milliseconds <= limit, "\(name): \(String(format: "%.1f", milliseconds)) ms, budget \(Int(limit)) ms",
                 sourceLocation: sourceLocation)
     }
 

@@ -5,6 +5,7 @@ from datetime import datetime
 import importlib.util
 import io
 import json
+import os
 from pathlib import Path
 import re
 import sys
@@ -18,6 +19,7 @@ import wave
 
 from PIL import Image
 
+import check_gate
 from check_gate import arm64_got_no_runner, failures, only_macos_failed
 from check_snapshots import (BOTTOM_DIFFERENCE, BOTTOM_LANGUAGES, BOTTOM_PAGES, CLOSE_BUTTON, CROWDED_PAGES,
                              LINKS_LANGUAGES, NOT_KEY, bottom_errors, check, expected_files, find_pictures, inventory, is_red, landed_errors,
@@ -68,8 +70,8 @@ LIVE_OPENING = {f"opening-en-{page}.png" for page in PAGES} | {"opening-en-model
 
 def picture(name, width=None, height=None, scale=1):
     """A picture with something visible in it, as big as the app draws the one of that name at `scale`: a Settings page
-    960 × 660 at the default size (scrolled to its end too), 860 × 540 at the minimum, 1600 × 1000 wide; 32 × 32 for
-    the rest (at any scale). A page scrolled to its end (`bottom-*`) or to its links at the minimum (`links-*`, 860 ×
+    960 × 660 at the default size (scrolled to its end too), 860 × 540 at the minimum, 1600 × 1000 wide; the panel 340 ×
+    500 with its ink in the middle, away from its sides (WO-176); 32 × 32 for the rest (at any scale). A page scrolled to its end (`bottom-*`) or to its links at the minimum (`links-*`, 860 ×
     540) has its lower half grey, so it differs from the page's first screen as a scrolled page does. One landed on a
     row in the middle (`landed-*`) has its middle half grey, so it differs from both the first screen and the end."""
     kind = name.split("-")[0]
@@ -80,12 +82,13 @@ def picture(name, width=None, height=None, scale=1):
         kind = "providers-removed"
     if name.startswith(("history-conversation-", "history-filter-questions-", "history-redone-")):
         kind = name.rsplit("-", 1)[0]
+    panel = kind == "popover"
     if width is None:
-        width = round(WINDOW_WIDTHS[kind] * scale) if kind in WINDOW_PICTURES else 32
+        width = round(WINDOW_WIDTHS[kind] * scale) if kind in WINDOW_PICTURES else round(340 * scale) if panel else 32
     if height is None:
-        height = round(WINDOW_HEIGHTS[kind] * scale) if kind in WINDOW_PICTURES else 32
+        height = round(WINDOW_HEIGHTS[kind] * scale) if kind in WINDOW_PICTURES else round(500 * scale) if panel else 32
     image = Image.new("RGB", (width, height), "white")
-    image.putpixel((4, 4), (0, 0, 0))
+    image.putpixel((width // 2, height // 2) if panel else (4, 4), (0, 0, 0))
     if kind in ("bottom", "links", "history-long-end"):
         image.paste((128, 128, 128), (0, height // 2, width, height))
     if kind in ("landed", "history-long-next"):
@@ -110,6 +113,27 @@ def write_sidebar(directory, language, lines=None):
                  for size, bottom, footer in (("wide", 470, 928), ("default", 470, 688), ("narrow", 449, 459))
                  for page in PAGES]
     (Path(directory) / SIDEBAR_FILE).write_text("".join(line + "\n" for line in lines), encoding="utf-8")
+
+
+def write_text_rects(directory, names, blank=(), missing=()):
+    """`textrects.txt` as the apps write it (WO-176): each named text of the ink check's pictures (INK_TEXTS) among
+    `names`, drawn as a grey block in its rectangle, or left out of the picture (`blank`, by how the text starts) or of the
+    file too (`missing`)."""
+    lines = []
+    for name, texts in check_snapshots.INK_TEXTS.items():
+        if name not in names:
+            continue
+        with Image.open(Path(directory) / name) as opened:
+            image = opened.convert("RGB")
+        for row, (_, start) in enumerate(texts):
+            if start in missing:
+                continue
+            left, top, right, bottom = 2, 2 + 10 * row, 30, 10 + 10 * row
+            if start not in blank:
+                image.paste((60, 60, 60), (left + 4, top + 3, left + 18, top + 6))
+            lines.append(f"{name}\t{start} and more\t{left}\t{top}\t{right}\t{bottom}\t{image.width}\t{image.height}")
+        image.save(Path(directory) / name)
+    (Path(directory) / check_snapshots.TEXT_RECTS_FILE).write_text("".join(line + "\n" for line in lines), encoding="utf-8")
 
 
 def scenario_pictures():
@@ -172,7 +196,8 @@ class SnapshotChecks(unittest.TestCase):
                          {"history-long-en.png", "history-long-end-en.png", "history-long-next-en.png",
                           "history-deleted-en.png", "narrow-de-history-long.png", "history-conversation-en.png",
                           "history-filter-questions-en.png", "history-custom-en.png", "narrow-en-history-list.png",
-                          "history-redone-en.png", "apps-mode-en.png", "keys-custom-mode-context-en.png"})
+                          "history-redone-en.png", "apps-mode-en.png", "apps-closed-en.png",
+                          "keys-custom-mode-context-en.png"})
         # WO-93: the German one at the minimum comes after the Undo; WO-99: then the conversation and the Questions chip.
         self.assertEqual(names[names.index("history-deleted-en.png") + 1:names.index("history-deleted-en.png") + 4],
                          ["narrow-de-history-long.png", "history-conversation-en.png", "history-filter-questions-en.png"])
@@ -184,7 +209,7 @@ class SnapshotChecks(unittest.TestCase):
         for name in ("history-long-en.png", "history-long-end-en.png", "history-long-next-en.png", "history-deleted-en.png",
                      "narrow-de-history-long.png", "history-conversation-en.png", "history-filter-questions-en.png",
                      "history-custom-en.png", "narrow-en-history-list.png", "history-redone-en.png", "apps-mode-en.png",
-                     "keys-custom-mode-context-en.png"):
+                     "apps-closed-en.png", "keys-custom-mode-context-en.png"):
             picture(name).save(self.directory / name)
         self.assertEqual(check(self.directory, "en", used=True), [])
         # WO-93: the German one at another size than History's minimum fails.
@@ -868,14 +893,16 @@ class SnapshotChecks(unittest.TestCase):
         # Listed with their pages: the redone record after History's custom-mode pictures, the fold with the Apps page's.
         self.assertEqual(names.index("history-redone-en.png"), names.index("narrow-en-history-list.png") + 1)
         self.assertLess(names.index("wide-en-apps.png"), names.index("apps-mode-en.png"))
+        # WO-173: then the page with every app closed.
+        self.assertEqual(names.index("apps-closed-en.png"), names.index("apps-mode-en.png") + 1)
         for language in ("zh", "de"):
             self.assertFalse({f"history-redone-{language}.png", f"apps-mode-{language}.png"} & expected_files(language, used=True))
-        self.assertFalse({"history-redone-en.png", "apps-mode-en.png"} & expected_files("en"))
+        self.assertFalse({"history-redone-en.png", "apps-mode-en.png", "apps-closed-en.png"} & expected_files("en"))
         self.assertFalse({"history-redone-en.png", "apps-mode-en.png"} & expected_files("en", live=True, used=True))
-        self.assertIn("history-redone-en.png", check_snapshots.INK_BANDS)
+        self.assertIn("history-redone-en.png", check_snapshots.INK_TEXTS)
         for path in ("macos/Sources/OpenTypeless/UISnapshots.swift", "windows/src/OpenTypeless/UI/UISnapshots.cs"):
             text = (ROOT / path).read_text()
-            for name in ("history-redone-", "apps-mode-", "earlierVersions" if path.endswith(".swift") else "EarlierVersions"):
+            for name in ("history-redone-", "apps-mode-", "apps-closed-", "earlierVersions" if path.endswith(".swift") else "EarlierVersions"):
                 self.assertIn(name, text, path)
         # The redone record at another size than History's wide window fails.
         for name in expected_files("en", used=True):
@@ -893,7 +920,8 @@ class SnapshotChecks(unittest.TestCase):
             self.assertNotIn(f"keys-custom-mode-context-{language}.png", expected_files(language, used=True))
         self.assertNotIn(name, expected_files("en"))
         self.assertNotIn(name, expected_files("en", live=True, used=True))
-        self.assertIn(name, check_snapshots.INK_BANDS)
+        self.assertEqual([start for _, start in check_snapshots.INK_TEXTS[name]],
+                         [check_snapshots.SAMPLE_INSTRUCTION, "Selected text", "Same as clean-up"])
         for path in ("macos/Sources/OpenTypeless/UISnapshots.swift", "windows/src/OpenTypeless/UI/UISnapshots.cs"):
             self.assertIn("keys-custom-mode-context-", (ROOT / path).read_text(), path)
 
@@ -1370,6 +1398,105 @@ class InkChecks(unittest.TestCase):
             gradient.save(folder / "hud-answer-long.png")
             self.assertEqual(len(check_snapshots.ink_errors(folder)), 1)
 
+    def test_a_named_text_with_ink_passes_and_a_blank_or_missing_one_fails(self):
+        # WO-176: found by its words wherever its row is.
+        name = "keys-custom-mode-context-en.png"
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+
+            def draw(**options):
+                Image.new("RGB", (400, 300), "white").save(folder / name)
+                write_text_rects(folder, [name], **options)
+
+            draw()
+            self.assertEqual([(picture, check_snapshots.is_blank(share))
+                              for picture, _, share in check_snapshots.ink_results(folder)], [(name, False)] * 3)
+            self.assertEqual(check_snapshots.ink_errors(folder), [])
+            # Its row painted over: the file still names it.
+            draw(blank=["Selected text"])
+            errors = check_snapshots.ink_errors(folder)
+            self.assertEqual(len(errors), 1, errors)
+            self.assertTrue(errors[0].startswith(f"{name}: the Context row's value (“Selected text…”) is blank (ink in 0.00%"),
+                            errors)
+            # Not drawn at all, and no file (an app that wrote none).
+            draw(missing=["Same as clean-up"])
+            errors = check_snapshots.ink_errors(folder)
+            self.assertEqual(len(errors), 1, errors)
+            self.assertTrue(errors[0].startswith(f"{name}: the Model row's value (“Same as clean-up…”) isn't in the picture"),
+                            errors)
+            (folder / check_snapshots.TEXT_RECTS_FILE).unlink()
+            self.assertEqual(len(check_snapshots.ink_errors(folder)), 3)
+            # Scrolled past the picture's end, or a line that doesn't parse: not in it either.
+            draw()
+            rects = folder / check_snapshots.TEXT_RECTS_FILE
+            rects.write_text(rects.read_text(encoding="utf-8").replace("\t22\t30\t30\t", "\t290\t30\t302\t")
+                             .replace("Selected text and more\t2\t", "Selected text and more\tnan?\t"), encoding="utf-8")
+            self.assertEqual([share is None for _, _, share in check_snapshots.ink_results(folder)], [False, True, True])
+
+    def test_both_apps_write_the_rectangles_of_the_named_texts(self):
+        # The pictures' names are the same in both apps, and cover the check's.
+        swift = (ROOT / "macos/Sources/OpenTypeless/FitProbe.swift").read_text(encoding="utf-8")
+        cs = (ROOT / "windows/src/OpenTypeless/UI/TrimAudit.cs").read_text(encoding="utf-8")
+        lists = [re.findall(r'"([^"]+)"', re.search(pattern, text, re.S).group(1)) for text, pattern in
+                 ((swift, r"rectPictures = \[(.*?)\]"), (cs, r"RectPictures =\s*\[(.*?)\]"))]
+        self.assertEqual(lists[0], lists[1])
+        for name in check_snapshots.INK_TEXTS:
+            self.assertTrue(name.startswith(tuple(lists[0])), name)
+        for text in (swift, (ROOT / "windows/src/OpenTypeless/UI/UISnapshots.cs").read_text(encoding="utf-8")):
+            self.assertIn(f'"{check_snapshots.TEXT_RECTS_FILE}"', text)
+        # The sample mode's instruction, as both apps' demo data has it.
+        for path in ("macos/Sources/OpenTypeless/UISnapshots.swift", "windows/src/OpenTypeless/UI/UISnapshots.cs"):
+            self.assertIn(check_snapshots.SAMPLE_INSTRUCTION, (ROOT / path).read_text(encoding="utf-8"), path)
+
+    @staticmethod
+    def panel(path, shift=0, scroll_bar=False, scale=1):
+        """A drawn panel, 340 × 420: a header, and rows with a name and at the right a shortcut, 14 in from its sides, on a
+        background that changes from row to row; its content pushed `shift` to the right, or with a scroll bar."""
+        image = Image.new("RGB", (340 * scale, 420 * scale))
+        for y in range(image.height):
+            image.paste((240 - y // (8 * scale),) * 3, (0, y, image.width, y + 1))
+
+        def box(left, top, right, bottom, grey):
+            image.paste((grey,) * 3, tuple(scale * c for c in (left + shift, top, right + shift, bottom)))
+
+        box(14, 14, 326, 90, 210)
+        for top in range(110, 380, 30):
+            for stroke in [*range(14, 160, 5), *range(271, 325, 5)]:  # the letters
+                box(stroke, top, stroke + 2, top + 12, 40)
+        if scroll_bar:
+            image.paste((150, 150, 150), tuple(scale * c for c in (332, 60, 336, 200)))
+        image.save(path)
+
+    def test_the_panels_sides_must_be_one_colour(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "popover-en.png"
+            for scale in (1, 2):
+                self.panel(path, scale=scale)
+                self.assertIsNone(check_snapshots.panel_side_problem(path))
+                self.panel(path, shift=20, scale=scale)
+                self.assertIn("the panel's right side isn't one colour from row", check_snapshots.panel_side_problem(path))
+                self.panel(path, shift=-20, scale=scale)
+                self.assertIn("the panel's left side isn't one colour from row", check_snapshots.panel_side_problem(path))
+                self.panel(path, scroll_bar=True, scale=scale)
+                self.assertIn(f"the panel's right side isn't one colour from row {60 * scale} ",
+                              check_snapshots.panel_side_problem(path))
+
+    def test_the_checks_on_a_scenario_cover_the_panels_sides(self):
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            SnapshotProcessChecks.write_inventory(folder, "en", False)
+            self.assertEqual(check(folder, "en"), [])
+            self.panel(folder / "popover-en-recording.png", shift=20)
+            errors = check(folder, "en")
+            self.assertEqual(len(errors), 1, errors)
+            self.assertTrue(errors[0].startswith("popover-en-recording.png: the panel's right side"), errors)
+        # The live panel is a picture of the screen, its shadow and its round corners in it.
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            SnapshotProcessChecks.write_inventory(folder, "en", True)
+            self.panel(folder / "popover-live.png", shift=20)
+            self.assertEqual(check(folder, "en", live=True), [])
+
     def test_run_snapshots_reports_ink_and_fails_on_blank_only_with_the_gate(self):
         process = SnapshotProcessChecks()
 
@@ -1388,11 +1515,55 @@ class InkChecks(unittest.TestCase):
             self.assertIn("Report only here (`--ink-gate` is off).", summary)
             self.assertRegex(summary, r"\*\*de-dark\*\*: `hud-answer-long.png` blank")
             self.assertRegex(summary, r"\*\*en-light\*\*: `hud-answer-long.png` inked")
+            self.assertRegex(summary, r"\*\*en-light-used\*\*: .*`history-redone-en.png` the first earlier version \(“Tell Sam")
             self.assertIn("#### Allowances (macOS)", summary)
             self.assertEqual(process.run_main(Path(directory) / "gated", run, "--ink-gate"), 1)
             summary = (Path(directory) / "gated" / "summary.md").read_text(encoding="utf-8")
             self.assertIn("de-dark: hud-answer-long.png: the answer, between the question row and the buttons is blank",
                           summary)
+
+
+class IntelBudgetChecks(unittest.TestCase):
+    """WO-176: the Intel Mac measures the performance budgets too, with wide limits, and says that they are."""
+
+    def test_the_intel_job_measures_with_wide_limits_and_arm64_with_the_real_ones(self):
+        workflow = (ROOT / ".github/workflows/macos.yml").read_text(encoding="utf-8")
+        step = workflow[workflow.index("- name: Performance\n"):]
+        step = step[:step.index("run: scripts/perf.sh")]
+        self.assertIn("if: ${{ !startsWith(github.ref, 'refs/tags/') }}", step)
+        self.assertIn("OPENTYPELESS_PERF_SCALE: ${{ matrix.arch == 'arm64' && '1' || '2.5' }}", step)
+        bench = (ROOT / "macos/PerfBench/Tests/PerformanceTests/PerformanceTests.swift").read_text(encoding="utf-8")
+        self.assertIn('environment["OPENTYPELESS_PERF_SCALE"]', bench)
+        self.assertIn("milliseconds <= limit", bench)
+        self.assertIn("OPENTYPELESS_PERF_SCALE", (ROOT / "macos/scripts/perf.sh").read_text(encoding="utf-8"))
+
+    def test_both_apps_measure_the_long_versions_within_a_frame(self):
+        name = '"History: three 60,000-character versions drawn", budget: 16'
+        for path in ("macos/PerfBench/Tests/PerformanceTests/PerformanceTests.swift",
+                     "windows/tests/TypelessCore.Tests/PerformanceTests.cs"):
+            self.assertIn(name, (ROOT / path).read_text(encoding="utf-8"), path)
+
+    def test_the_gate_says_when_only_the_intel_mac_ran(self):
+        needs = {name: {"result": "success"} for name in ("changes", "quality", "pipeline", "windows")}
+        needs["changes"]["outputs"] = {"macos": "true", "windows": "true"}
+        needs["macos"] = {"result": "abandoned"}
+        arm64 = {"name": check_gate.ARM64, "id": 1, "status": "completed", "conclusion": "cancelled"}
+        intel = {"name": check_gate.INTEL, "id": 2, "status": "completed", "conclusion": "success"}
+
+        def api(path):
+            return [{"message": check_gate.NO_RUNNER + " of type hosted"}] if "check-runs" in path else {"jobs": [arm64, intel]}
+
+        with tempfile.TemporaryDirectory() as directory:
+            summary = Path(directory) / "summary.md"
+            env = {"CI_NEEDS": json.dumps(needs), "GITHUB_REPOSITORY": "o/r", "GITHUB_RUN_ID": "1",
+                   "GITHUB_STEP_SUMMARY": str(summary)}
+            output = io.StringIO()
+            with patch.dict(os.environ, env), patch.object(check_gate, "api", api), contextlib.redirect_stdout(output):
+                check_gate.main()
+            self.assertIn("::warning title=No macOS arm64 runner::", output.getvalue())
+            text = summary.read_text(encoding="utf-8")
+            self.assertIn("Only the Intel Mac ran", text)
+            self.assertIn("limits 2.5 times the real budgets", text)
 
 
 class VersionChecks(unittest.TestCase):
@@ -1520,6 +1691,8 @@ class SnapshotProcessChecks(unittest.TestCase):
             image = picture(name, scale=0.25)
             settings = live and name.startswith("settings-")
             (key_window(image, (255, 95, 87) if key else (65, 65, 65)) if settings else image).save(directory / name)
+        if not live:
+            write_text_rects(directory, inventory(language, live=live, used=used))
 
     def test_live_scenarios_run_only_when_asked_with_the_apps_live_flag(self):
         for flags, live in (((), False), (("--live",), True)):

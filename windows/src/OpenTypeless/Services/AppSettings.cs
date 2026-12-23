@@ -312,6 +312,26 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
         set => SetValue("saveToScratchpad", value);
     }
 
+    /// <summary>
+    /// Whether "What clean-up changed" is open in History's detail (WO-174): the same for every dictation, kept as it was
+    /// last left, open for someone who never touched it. How the window looks on this computer, not a setting:
+    /// <see cref="SettingsTransfer"/> doesn't list it, so it's in no exported file and isn't synced, and nothing is told
+    /// when it changes.
+    /// </summary>
+    public bool HistoryChangesOpen
+    {
+        get => GetBool("historyChangesOpen", true);
+        set
+        {
+            lock (_lock)
+            {
+                if (GetBool("historyChangesOpen", true) == value) return;
+                _store["historyChangesOpen"] = JsonValue.Create(value);
+                Save();
+            }
+        }
+    }
+
     /// <summary>Press Enter once the text is pasted, so a chat message or AI prompt is sent without touching the keyboard.</summary>
     public bool PressEnterAfterInsert
     {

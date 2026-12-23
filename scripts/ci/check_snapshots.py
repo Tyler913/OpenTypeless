@@ -61,7 +61,8 @@ shows (`history-deleted-en`, WO-69), and History at the minimum on the long dict
 summary at the top (`narrow-de-history-long`, WO-93): the size of `narrow-en-history`. Last, History wide on a made-up
 three-turn Ask conversation (`history-conversation-en`) and with its Questions chip on (`history-filter-questions-en`,
 WO-99), and on a made-up dictation redone twice with its earlier versions open (`history-redone-en`, WO-146): the size
-of `wide-en-history`. The same scenario has the Apps page with a mode chosen in the open fold (`apps-mode-en`, WO-146).
+of `wide-en-history`. The same scenario has the Apps page with a mode chosen in the open fold (`apps-mode-en`, WO-146) and with every app
+closed (`apps-closed-en`, WO-173).
 
 The cut-line gate (WO-91): each off-screen scenario's *unexpected* cuts, the `trimmed.txt` lines not tagged `expected`
 and every `wordbreaks.txt` line, are compared with the same scenario's in a baseline: the previous run's on the
@@ -80,9 +81,14 @@ macOS writes a side clip's page or step in a fourth column (`scope=<page>`, WO-1
 than the picture's (`picture_scope`) isn't a clip.
 
 The ink check (WO-127, `--ink-gate`): a text drawn in a clear brush fits perfectly, so for the pictures whose text must
-be seen (INK_BANDS: the HUD's answers, the custom mode's instruction box and its Context row, a redone record's earlier versions) a band of the picture must have ink, at least
-INK_SHARE of its pixels INK_CONTRAST or more from the band's median grey. run_snapshots.py reports it always; with
-`--ink-gate` a blank band fails.
+be seen, what's drawn is measured: at least INK_SHARE of the pixels INK_CONTRAST or more from the median grey. The HUD's
+answers are looked for in a band of the picture (INK_BANDS). The other texts are looked for by name (INK_TEXTS, WO-176: a
+mode's instruction, its Context and Model rows' values, a redone record's earlier version): the app writes where each
+text of those pictures is drawn (`textrects.txt`), so a row that moves is still checked, and a text that isn't there
+fails too. run_snapshots.py reports it always; with `--ink-gate` a blank or missing text fails.
+
+The panel's sides (WO-176): in every `popover-*.png` but the live ones, the PANEL_SIDE columns just inside the left and
+the right edge must be one colour in each row of pixels. Content pushed past a side, or a scroll bar, isn't.
 """
 import argparse
 import fnmatch
@@ -218,6 +224,8 @@ HISTORY_REDONE_PICTURE = "history-redone-{language}.png"
 # Email reply (WO-135, WO-146: `apps-mode-<lang>.png`), in the same scenario: listed with the Apps page's pictures.
 APPS_MODE_PAGE = "apps"
 APPS_MODE_PICTURE = "apps-mode-{language}.png"
+# Then the same page as it opens for the user, every app closed (WO-173).
+APPS_CLOSED_PICTURE = "apps-closed-{language}.png"
 # And Keys & modes at the size the window opens at with the sample Email reply's fold open, its Context on "Selected
 # text" (WO-152, WO-156: `keys-custom-mode-context-<lang>.png`), in the same scenario: listed with the page's custom-mode
 # pictures.
@@ -309,6 +317,7 @@ def settings_pictures(language, page, live=False, used=False):
         names.append(HISTORY_REDONE_PICTURE.format(language=language))
     if has_history_long(language, live, used) and page == APPS_MODE_PAGE:
         names.append(APPS_MODE_PICTURE.format(language=language))
+        names.append(APPS_CLOSED_PICTURE.format(language=language))
     if not live and page in SWITCHED_ON_PICTURES:
         names.append(f"{SWITCHED_ON_PICTURES[page]}-{language}.png")
         if page == MODES_OPEN_PAGE and language == "en":
@@ -720,6 +729,8 @@ def check(directory, language, live=False, platform=None, used=False):
                 if live and name.startswith("settings-") and (problem := not_key(name, visible)):
                     errors.append(problem)
                 sizes[name] = image.size
+            if not live and name.startswith("popover-") and (problem := panel_side_problem(path)):
+                errors.append(f"{name}: {problem}")
         except (OSError, ValueError, SyntaxError) as error:
             errors.append(f"{name}: {error}")
     widths = {name: size[0] for name, size in sizes.items()}
@@ -1026,14 +1037,31 @@ def stale_allowances(cuts, allowed=None):
 INK_BANDS = {
     "hud-answer-long.png": ("the answer, between the question row and the buttons", (0.05, 0.20, 0.85, 0.78)),
     "hud-answer.png": ("the answer", (0.05, 0.40, 0.85, 0.70)),
-    "keys-custom-mode-edit-en.png": ("the instruction box", (0.28, 0.66, 0.57, 0.79)),
-    # WO-156: the fold's short instruction box and, under it, the Context row with "Selected text" in its pop-up.
-    "keys-custom-mode-context-en.png": ("the instruction box and the Context row", (0.28, 0.58, 0.97, 0.95)),
-    # WO-146: History's detail on the record redone twice, the two earlier versions under "Earlier versions · 2".
-    "history-redone-en.png": ("the earlier versions", (0.42, 0.42, 0.88, 0.60)),
 }
 INK_SHARE = 0.005
 INK_CONTRAST = 60
+# WO-176: the same, for texts that move with the page: (what it is, how its text starts) for each picture. The app writes
+# where every text of these pictures is drawn (TEXT_RECTS_FILE: FitProbe.swift's rectPictures, TrimAudit.cs' RectPictures);
+# each one in the picture that starts so must have ink in its rectangle, and there must be one.
+TEXT_RECTS_FILE = "textrects.txt"
+SAMPLE_INSTRUCTION = "Turn what I said into a reply email"
+INK_TEXTS = {
+    "keys-custom-mode-edit-en.png": (("the instruction", SAMPLE_INSTRUCTION),),
+    # WO-156: a mode with the selected text as its context (WO-152) and the clean-up's model (WO-161).
+    "keys-custom-mode-context-en.png": (("the instruction", SAMPLE_INSTRUCTION),
+                                        ("the Context row's value", "Selected text"),
+                                        ("the Model row's value", "Same as clean-up")),
+    # WO-146: History's detail on the record redone twice, the newest of its two earlier versions.
+    "history-redone-en.png": (("the first earlier version", "Tell Sam the launch moved to Thursday, and ask whether"),),
+}
+# How far past the picture's edge a rectangle may reach, in points or DIPs, and still be in the picture: rounding.
+RECT_SLACK = 1
+
+# The panel's side rule (WO-176): this many columns (points or DIPs, at the picture's scale) just inside each side...
+PANEL_SIDE = 8
+# ...must be one colour in each row of pixels: their greys at most this far apart.
+PANEL_SIDE_CONTRAST = 10
+PANEL_WIDTH = 340  # PanelMetrics.width, PopoverWindow.WidthDips: tells the picture's scale
 
 
 def ink_share(path, band):
@@ -1057,9 +1085,35 @@ def ink_share(path, band):
     return inked / total
 
 
+def read_text_rects(directory):
+    """`textrects.txt` (WO-176) as {picture: [(text, (left, top, right, bottom))]}, the rectangle in fractions of the
+    picture's size. {} when the file isn't there; a line that doesn't parse, or a rectangle that isn't wholly in the
+    picture (a text scrolled out of it), is left out."""
+    path = Path(directory) / TEXT_RECTS_FILE
+    rects = {}
+    if not path.is_file():
+        return rects
+    for line in path.read_text(encoding="utf-8-sig", errors="replace").splitlines():
+        columns = line.split("\t")
+        try:
+            picture, text = columns[0], columns[1].strip()
+            left, top, right, bottom, width, height = (float(column) for column in columns[2:8])
+        except (ValueError, IndexError):
+            continue
+        if width <= 0 or height <= 0 or right <= left or bottom <= top:
+            continue
+        if min(left, top) < -RECT_SLACK or right > width + RECT_SLACK or bottom > height + RECT_SLACK:
+            continue
+        band = (max(left, 0) / width, max(top, 0) / height, min(right / width, 1), min(bottom / height, 1))
+        rects.setdefault(picture, []).append((text, band))
+    return rects
+
+
 def ink_results(directory):
-    """WO-127: [(picture, what, share)] for each INK_BANDS picture in `directory`, in the table's order. A picture
-    that's missing or doesn't decode is left out (the inventory check reports it)."""
+    """WO-127, WO-176: [(picture, what, share)] for each INK_BANDS picture in `directory`, then each text of an INK_TEXTS
+    one, in the tables' order. The share is the smallest where a text is drawn more than once, None for a text the app
+    found nowhere in the picture. A picture that's missing or doesn't decode is left out (the inventory check reports
+    it)."""
     results = []
     for picture, (what, band) in INK_BANDS.items():
         path = Path(directory) / picture
@@ -1069,13 +1123,54 @@ def ink_results(directory):
             results.append((picture, what, ink_share(path, band)))
         except (OSError, ValueError, SyntaxError):
             continue
+    rects = read_text_rects(directory)
+    for picture, texts in INK_TEXTS.items():
+        path = Path(directory) / picture
+        if not path.is_file():
+            continue
+        for what, start in texts:
+            try:
+                shares = [ink_share(path, band) for text, band in rects.get(picture, []) if text.startswith(start)]
+            except (OSError, ValueError, SyntaxError):
+                break
+            results.append((picture, f"{what} (“{start}…”)", min(shares) if shares else None))
     return results
 
 
+def is_blank(share):
+    """Whether an ink_results share is a failure: under INK_SHARE, or a text that wasn't found."""
+    return share is None or share < INK_SHARE
+
+
 def ink_errors(directory):
-    """WO-127: one error for each INK_BANDS picture in `directory` whose band is blank (`--ink-gate`)."""
-    return [f"{picture}: {what} is blank (ink in {share:.2%} of its band, under {INK_SHARE:.1%}): a text drawn in a "
-            f"clear brush, or not drawn" for picture, what, share in ink_results(directory) if share < INK_SHARE]
+    """WO-127, WO-176: one error for each blank band and each blank or missing text in `directory` (`--ink-gate`)."""
+    errors = []
+    for picture, what, share in ink_results(directory):
+        if share is None:
+            errors.append(f"{picture}: {what} isn't in the picture ({TEXT_RECTS_FILE} has no text that starts so): not "
+                          "drawn, scrolled out of it, or its words changed (INK_TEXTS)")
+        elif is_blank(share):
+            errors.append(f"{picture}: {what} is blank (ink in {share:.2%} of its place, under {INK_SHARE:.1%}): a text "
+                          "drawn in a clear brush, painted over, or not drawn")
+    return errors
+
+
+def panel_side_problem(path):
+    """WO-176: what's wrong with the sides of the panel's picture at `path`, or None. In each row of pixels the
+    PANEL_SIDE columns just inside a side must be one colour (greys at most PANEL_SIDE_CONTRAST apart): content pushed
+    past a side (3.21.0's macOS panel, 26 to 36 pt to the right) or a scroll bar isn't. The panel keeps its content
+    further in than that."""
+    image = grey(path)
+    width, height = image.size
+    columns = min(PANEL_SIDE * max(1, round(width / PANEL_WIDTH)), width)
+    for side, left in (("left", 0), ("right", width - columns)):
+        strip = image.crop((left, 0, left + columns, height)).tobytes()
+        for row in range(height):
+            greys = strip[row * columns:(row + 1) * columns]
+            if (apart := max(greys) - min(greys)) > PANEL_SIDE_CONTRAST:
+                return (f"the panel's {side} side isn't one colour from row {row} (greys {apart} apart in its {columns} "
+                        "columns): content cut off by the side, or a scroll bar")
+    return None
 
 
 def main():
@@ -1088,7 +1183,8 @@ def main():
     parser.add_argument("--baseline", type=Path,
                         help="the same scenario's folder in the previous run: a new unexpected cut fails (WO-91)")
     parser.add_argument("--ink-gate", action="store_true",
-                        help="fail when a picture whose text must be seen has a blank band (WO-127)")
+                        help="fail when a picture whose text must be seen has a blank band, or a named "
+                             "text that is blank or missing (WO-127, WO-176)")
     args = parser.parse_args()
     errors = check(args.directory, args.lang, args.live, args.platform, args.used)
     if args.baseline:

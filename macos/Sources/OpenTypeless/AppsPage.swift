@@ -17,10 +17,17 @@ struct AppsPage: View {
     /// Undo for the removed profiles (WO-68, WO-78), in the foot of the list. It outlives the page (`UndoFootModel`).
     @ObservedObject private var undo = UndoFootModel.apps
 
+    /// A landing on this page (a search's result): one on a row that is folded away opens it (`openForLanding`).
+    @Environment(\.settingsLanding) private var landing
+
+    /// The section the apps are in, as the settings index names it.
+    static var profilesTitle: String { L("应用配置", "App profiles") }
+
     init(settings: AppSettings) {
         self.settings = settings
-        // The snapshots show the first sample profile opened.
+        // The snapshots show the first sample profile opened, but for `apps-closed-<lang>.png`: the page as it opens.
         _expanded = State(initialValue: UISnapshots.active ? settings.appProfiles.first?.id : nil)
+        if UISnapshots.appsClosed { _expanded = State(initialValue: nil) }
     }
 
     var body: some View {
@@ -32,7 +39,7 @@ struct AppsPage: View {
                      wide: true) {
             // 3.0: two columns on a wide window, your apps on the left, the recommended settings on the right.
             SheetColumns {
-                CardSection(title: L("应用配置", "App profiles")) {
+                CardSection(title: Self.profilesTitle) {
                     AddAppRow { showAddMenu() }
                     // WO-51: the apps in a list that scrolls inside the panel past a few rows, with room for one open and
                     // a search field over it once there are enough, so forty apps don't run the column down the page.
@@ -57,6 +64,16 @@ struct AppsPage: View {
             }
         }
         .undoFootKeys(undo)
+        .onAppear { openForLanding() }
+        .onChange(of: landing?.serial) { openForLanding() }
+    }
+
+    /// WO-173: a landing on a row of "Clean-up and layout" (search: "layout", "strength") opens an app to show it in: the
+    /// one that's open, else the first. Its fold opens the line itself (`AppProfileFold.openForLanding`).
+    private func openForLanding() {
+        guard AppProfileFold.landsInLine(landing), expanded == nil || !settings.appProfiles.contains(where: { $0.id == expanded }),
+              let first = settings.appProfiles.first else { return }
+        expanded = first.id
     }
 
     /// The name of the profiles' list for its Undo foot.
@@ -373,10 +390,11 @@ struct AppMonogram: View {
 
 
 /// One app's settings, folded open under its row (round 11 §4): set in 16 (`FoldIndent.rows`) with a hairline on top of
-/// each row, as a fold's rows are. The strength, Return and the spoken language as pop-ups that name what Default gives,
-/// the layout as one more (only used while the text is cleaned up), its own preferences in a field under their title (for
-/// the clean-up and the mode, WO-141), and a last row with what the profile matches and Remove. Under a mode that runs,
-/// the strength and the layout say they're for when it can't. Esc closes it, as clicking its row again does.
+/// each row, as a fold's rows are. First what people change (WO-173): the mode, the spoken language and Return as pop-ups
+/// that name what Default gives, and the app's own preferences in a field under their title (for the clean-up and the
+/// mode, WO-141). Then the strength and the layout (only used while the text is cleaned up) under one line, "Clean-up and
+/// layout ›", which says both while it's closed; under a mode that runs they're for when it can't, and say so. Last, what
+/// the profile matches and Remove. Esc closes it, as clicking its row again does.
 private struct AppProfileFold: View {
     @ObservedObject var settings: AppSettings
     let profile: AppProfile
@@ -385,6 +403,20 @@ private struct AppProfileFold: View {
     let close: () -> Void
     /// Removes the profile (with Undo, `AppsPage.remove`).
     let remove: () -> Void
+    /// Whether the strength and the layout show under "Clean-up and layout" (WO-173).
+    @State private var lineOpen: Bool
+    @Environment(\.settingsLanding) private var landing
+
+    init(settings: AppSettings, profile: AppProfile, undo: UndoFootModel, close: @escaping () -> Void,
+         remove: @escaping () -> Void) {
+        self.settings = settings
+        self.profile = profile
+        self.undo = undo
+        self.close = close
+        self.remove = remove
+        // As the app is opened: a choice of its own is never hidden.
+        _lineOpen = State(initialValue: Self.cleanUpLine(profile, settings: settings).startsOpen)
+    }
 
     /// The profile as it's stored now (the row's copy is from when the page last drew).
     private var current: AppProfile { settings.appProfiles.first { $0.id == profile.id } ?? profile }
@@ -392,7 +424,7 @@ private struct AppProfileFold: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             CardDivider()
-            // WO-135: what the dictation key runs here, first, since it decides what the rows under it are for.
+            // WO-135: what the dictation key runs here, first, since it decides what the other rows are for.
             CardRow(title: L("模式", "Mode"), help: Self.modeHelp) {
                 SheetPopUp(title: L("模式", "Mode"), selection: modeSelection, value: Self.modeName(current, modes: settings.customModes)) {
                     Text(Self.dictateName).tag(String?.none)
@@ -406,28 +438,6 @@ private struct AppProfileFold: View {
                     }
                     Divider()
                     Text(L("新建模式…", "New mode…")).tag(String?.some(Self.newModeTag))
-                }
-            }
-            CardDivider()
-            // WO-141: under a mode that runs, the strength and the layout are for when it can't, and say so.
-            CardRow(title: L("用 AI 整理文字", "Clean up with AI"), subtitle: fallbackCaption) {
-                SheetPopUp(title: L("用 AI 整理文字", "Clean up with AI"), selection: binding(\.strength),
-                           value: current.strength?.displayName ?? defaultStrengthName) {
-                    Text(defaultStrengthName).tag(PolishStrength?.none)
-                    Divider()
-                    ForEach(PolishStrength.allCases) { strength in
-                        Text(strength.displayName).tag(PolishStrength?.some(strength))
-                    }
-                }
-            }
-            CardDivider()
-            CardRow(title: L("插入后自动回车", "Press Return after inserting")) {
-                SheetPopUp(title: L("插入后自动回车", "Press Return after inserting"), selection: binding(\.pressEnter),
-                           value: Self.overrideName(current.pressEnter, global: settings.pressEnterAfterInsert)) {
-                    Text(Self.overrideName(nil, global: settings.pressEnterAfterInsert)).tag(Bool?.none)
-                    Divider()
-                    Text(L("开", "On")).tag(Bool?.some(true))
-                    Text(L("关", "Off")).tag(Bool?.some(false))
                 }
             }
             CardDivider()
@@ -449,24 +459,31 @@ private struct AppProfileFold: View {
                 }
             }
             CardDivider()
-            // Only used while the text is cleaned up.
-            CardRow(title: L("排版", "Layout"), subtitle: fallbackCaption, help: Self.layoutHelp) {
-                SheetPopUp(title: L("排版", "Layout"), selection: binding(\.layout),
-                           value: current.layout.map(Self.layoutName) ?? defaultLayoutName) {
-                    Text(defaultLayoutName).tag(TextLayout?.none)
+            CardRow(title: L("插入后自动回车", "Press Return after inserting")) {
+                SheetPopUp(title: L("插入后自动回车", "Press Return after inserting"), selection: binding(\.pressEnter),
+                           value: Self.overrideName(current.pressEnter, global: settings.pressEnterAfterInsert)) {
+                    Text(Self.overrideName(nil, global: settings.pressEnterAfterInsert)).tag(Bool?.none)
                     Divider()
-                    ForEach(TextLayout.allCases) { layout in
-                        Label(Self.layoutName(layout), systemImage: Self.layoutSymbol(layout)).tag(TextLayout?.some(layout))
-                    }
+                    Text(L("开", "On")).tag(Bool?.some(true))
+                    Text(L("关", "Off")).tag(Bool?.some(false))
                 }
             }
-            .disabled(!cleansUp)
-            .opacity(cleansUp ? 1 : 0.5)
             CardDivider()
             // They go with the clean-up and with a mode that runs (WO-141): dimmed only when neither runs.
             preferences
                 .disabled(!usesPreferences)
                 .opacity(usesPreferences ? 1 : 0.5)
+            CardDivider()
+            cleanUpLine
+            if lineOpen {
+                Group {
+                    CardDivider(inset: FoldIndent.divider)
+                    strengthRow
+                    CardDivider(inset: FoldIndent.divider)
+                    layoutRow
+                }
+                .padding(.leading, FoldIndent.rows)
+            }
             CardDivider()
             footer
         }
@@ -474,6 +491,77 @@ private struct AppProfileFold: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel(profile.name)
         .onExitCommand(perform: close)
+        .onAppear { openForLanding() }
+        .onChange(of: landing?.serial) { openForLanding() }
+    }
+
+    /// Opens the line for a landing on one of its rows (search), so the row is there to land on.
+    private func openForLanding() {
+        if Self.landsInLine(landing) { lineOpen = true }
+    }
+
+    /// Whether `landing` is on a row that "Clean-up and layout" folds away.
+    static func landsInLine(_ landing: SettingsLanding?) -> Bool {
+        guard let anchor = landing?.anchor, anchor.page == .apps, anchor.section == AppsPage.profilesTitle else { return false }
+        return anchor.row == strengthTitle || anchor.row == layoutTitle
+    }
+
+    private static var strengthTitle: String { L("用 AI 整理文字", "Clean up with AI") }
+    private static var layoutTitle: String { L("排版", "Layout") }
+
+    /// "Clean-up and layout ›" (WO-173): the strength and the layout in words while it's closed. A click anywhere on it
+    /// opens the two rows.
+    private var cleanUpLine: some View {
+        FoldRow(title: L("整理与排版", "Clean-up and layout"),
+                summary: Self.lineSummary(Self.cleanUpLine(current, settings: settings)), isOpen: $lineOpen) {
+            EmptyView()
+        }
+        .contentShape(Rectangle())
+        .onTapGesture { withAnimation(Motion.reduced ? nil : Motion.quick) { lineOpen.toggle() } }
+    }
+
+    private static func cleanUpLine(_ profile: AppProfile, settings: AppSettings) -> AppProfileSummary.CleanUpLine {
+        AppProfileSummary.cleanUpLine(profile, modes: settings.customModes,
+                                      defaultStrength: defaultStrength(for: profile, settings: settings))
+    }
+
+    /// "Standard · as the app does", "Light · Chat", or "If “Email reply” can't run: Standard".
+    private static func lineSummary(_ line: AppProfileSummary.CleanUpLine) -> String {
+        var parts = [line.strength.displayName]
+        if line.namesLayout { parts.append(line.layout.map(layoutName) ?? L("跟随应用", "as the app does")) }
+        let said = parts.joined(separator: " · ")
+        guard let mode = line.mode else { return said }
+        return L("“\(mode.name)”无法运行时：\(said)", "If “\(mode.name)” can't run: \(said)")
+    }
+
+    // WO-141: under a mode that runs, the strength and the layout are for when it can't, and say so.
+    private var strengthRow: some View {
+        CardRow(title: Self.strengthTitle, subtitle: fallbackCaption) {
+            SheetPopUp(title: Self.strengthTitle, selection: binding(\.strength),
+                       value: current.strength?.displayName ?? defaultStrengthName) {
+                Text(defaultStrengthName).tag(PolishStrength?.none)
+                Divider()
+                ForEach(PolishStrength.allCases) { strength in
+                    Text(strength.displayName).tag(PolishStrength?.some(strength))
+                }
+            }
+        }
+    }
+
+    /// Only used while the text is cleaned up.
+    private var layoutRow: some View {
+        CardRow(title: Self.layoutTitle, subtitle: fallbackCaption, help: Self.layoutHelp) {
+            SheetPopUp(title: Self.layoutTitle, selection: binding(\.layout),
+                       value: current.layout.map(Self.layoutName) ?? defaultLayoutName) {
+                Text(defaultLayoutName).tag(TextLayout?.none)
+                Divider()
+                ForEach(TextLayout.allCases) { layout in
+                    Label(Self.layoutName(layout), systemImage: Self.layoutSymbol(layout)).tag(TextLayout?.some(layout))
+                }
+            }
+        }
+        .disabled(!cleansUp)
+        .opacity(cleansUp ? 1 : 0.5)
     }
 
     /// The app's own preferences: the title with its "?", and a field of a few lines under it. They go with the clean-up
@@ -488,7 +576,7 @@ private struct AppProfileFold: View {
             }
             // Style's field (`NoteEditor`), so both pages set the text at one inset and show no scroller until it overflows.
             NoteEditor(text: binding(\.instructions), placeholder: L("例如：「语气正式一些」", "e.g. “Use a more formal tone”"),
-                       height: AppFoldMetrics.preferencesHeight)
+                       height: AppFoldMetrics.preferencesHeight, fitLines: AppFoldMetrics.preferencesLines)
                 .accessibilityLabel(Self.preferencesTitle)
         }
         .padding(.vertical, Space.s)
@@ -514,7 +602,6 @@ private struct AppProfileFold: View {
             .frame(minHeight: Sheet.controlHeight)
             .contentShape(Rectangle())
         }
-        .frame(minHeight: RowMetrics.sheetMinHeight)
     }
 
     /// The Mode pop-up's choice: "New mode…" opens Keys & modes › Your modes and leaves the profile as it is.
@@ -620,7 +707,9 @@ private struct AppProfileFold: View {
 
     /// The strength this app gets when its profile leaves it on Default: the one recommended for it while the recommended
     /// settings are on, else the global one (off while clean-up is off).
-    private var defaultStrength: PolishStrength {
+    private var defaultStrength: PolishStrength { Self.defaultStrength(for: profile, settings: settings) }
+
+    private static func defaultStrength(for profile: AppProfile, settings: AppSettings) -> PolishStrength {
         settings.globalDictationSettings.applying(nil, recommendation: settings.recommendation(for: profile.app)).effectiveStrength
     }
 
@@ -695,8 +784,10 @@ private struct AppProfileFold: View {
 }
 
 private enum AppFoldMetrics {
-    /// The clean-up preferences' field: a few lines.
+    /// The clean-up preferences' field: as tall as its text, from one line to four (WO-173: an open app fits in one look);
+    /// `preferencesHeight` where it can't be measured.
     static let preferencesHeight: CGFloat = 76
+    static let preferencesLines = 1...4
 }
 
 /// The recommended settings for common apps: a switch, and the apps they cover by kind with the strength each kind gets,

@@ -325,10 +325,24 @@
       "count": 2
     },
     {
-      "name": "Strength has one home, Style",
+      "name": "Strength is on Style first, then an app's own (WO-173)",
       "query": "strength",
       "language": "en",
       "first": "style/AI clean-up",
+      "count": 2
+    },
+    {
+      "name": "An app's layout, under its Clean-up and layout line (WO-173)",
+      "query": "layout",
+      "language": "en",
+      "first": "apps/App profiles/Layout",
+      "count": 1
+    },
+    {
+      "name": "An app's layout in Chinese",
+      "query": "排版",
+      "language": "zh",
+      "first": "apps/App profiles/Layout",
       "count": 1
     },
     {

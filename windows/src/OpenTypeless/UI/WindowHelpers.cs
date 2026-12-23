@@ -98,6 +98,34 @@ public static class WindowHelpers
             presenter.IsAlwaysOnTop = true;
         }
         window.AppWindow.IsShownInSwitchers = false;
+        Floating.Add(window);
+        window.Closed += (_, _) => Floating.Remove(window);
+    }
+
+    /// <summary>The floating windows made so far. They're only ever hidden, so they're all still there as the app quits.</summary>
+    private static readonly List<Window> Floating = [];
+
+    /// <summary>The app is quitting: a window that turns its closing into hiding lets itself be closed.</summary>
+    public static bool Quits { get; private set; }
+
+    /// <summary>
+    /// Closes the panel, the capsule and the other floating windows, last thing before the app exits. One left open is still
+    /// told that its content is disconnected once XAML has freed what listens to that, and the app crashes as it ends.
+    /// </summary>
+    public static void CloseFloating()
+    {
+        Quits = true;
+        foreach (var window in Floating.ToArray())
+        {
+            try
+            {
+                window.Close();
+            }
+            catch (System.Runtime.InteropServices.COMException error)
+            {
+                Services.AppLog.Debug("window", $"not closed at quit: 0x{error.HResult:X8}");
+            }
+        }
     }
 
     public static double Scale(nint hwnd) => Win32.GetDpiForWindow(hwnd) / 96.0;

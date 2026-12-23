@@ -417,6 +417,7 @@ public static class UISnapshots
         {
             settings.AppLanguage = original;
             restoreModes?.Invoke();
+            WindowHelpers.CloseFloating();
             Application.Current.Exit();
         }
     }

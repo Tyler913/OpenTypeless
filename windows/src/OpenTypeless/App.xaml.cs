@@ -269,6 +269,7 @@ public partial class App : Application
         DeletedDictations.Trash.Empty();
         // Last: a quit that gets this far was a normal one.
         AppLog.Quit("quit");
+        WindowHelpers.CloseFloating();
         Exit();
     }
 }

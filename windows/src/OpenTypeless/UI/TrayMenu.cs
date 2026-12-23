@@ -141,6 +141,7 @@ public sealed class TrayMenu
         WindowHelpers.AddExtendedStyle(WinRT.Interop.WindowNative.GetWindowHandle(host), Win32.WS_EX_TOOLWINDOW);
         host.AppWindow.Closing += (_, e) =>
         {
+            if (WindowHelpers.Quits) return;
             // Alt+F4 on the host only closes the menu; the host stays for the next one.
             e.Cancel = true;
             _flyout?.Hide();

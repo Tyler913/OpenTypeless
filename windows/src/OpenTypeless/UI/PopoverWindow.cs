@@ -130,6 +130,7 @@ public sealed class PopoverWindow : Window
         };
         AppWindow.Closing += (_, e) =>
         {
+            if (WindowHelpers.Quits) return;
             e.Cancel = true;
             Dismiss();
         };

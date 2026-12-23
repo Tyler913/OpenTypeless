@@ -4,7 +4,7 @@ import Foundation
 import SystemConfiguration
 import TypelessCore
 
-/// Keeps the vocabulary (with its pairs), snippets, learned terms, app settings and clean-up preferences the same on every
+/// Keeps the vocabulary (with its pairs), snippets, learned terms, modes, app settings and the Style page the same on every
 /// Mac and PC that points at one folder (WO-76): General › Settings file › Sync folder. Off until a folder is picked.
 /// `SyncFolder` does the merge; this reads and writes the folder. It syncs at launch, 2 s after a change here, when the
 /// folder changes (a file event on it) and every 5 minutes. A removal waits for its Undo to run out first (WO-78). The
@@ -79,6 +79,7 @@ final class FolderSync: ObservableObject {
         }
         guard folder != nil else { return }
         let snapshot = settings.syncSnapshot()
+        guard hasRoom(version) else { return }
         let live = SyncFolder.useKept(version, in: snapshot, platform: AppSettings.syncPlatform)
         guard live != snapshot else {
             dismiss(version)
@@ -88,6 +89,11 @@ final class FolderSync: ObservableObject {
         kept.removeAll { $0.id == version.id }
         settings.applySynced(live, over: snapshot)
         schedule()
+    }
+
+    /// Whether Use this has room for `version` (WO-199): not for a deleted mode while there are as many as there can be.
+    func hasRoom(_ version: SyncFolder.KeptVersion) -> Bool {
+        SyncFolder.hasRoom(version, in: SyncFolder.modeItems(settings.syncedModes), limit: settings.syncModeLimit)
     }
 
     /// Dismiss (WO-86): the kept value goes, here and on every computer at the next sync; the value stays as it is.
@@ -231,11 +237,12 @@ final class FolderSync: ObservableObject {
         running = true
         let device = settings.syncDevice
         let unreadableSince = self.unreadableSince
+        let modeLimit = settings.syncModeLimit
         let ticket = runs.begin(folder.path)
         queue.async { [weak self] in
             let outcome = Self.run(folder: folder, snapshot: snapshot, state: state, device: device, dismissals: dismissals,
-                                   unreadableSince: unreadableSince, now: Date())
-            DispatchQueue.main.async { self?.finish(outcome, snapshot: snapshot, ticket: ticket) }
+                                   modeLimit: modeLimit, unreadableSince: unreadableSince, now: Date())
+            DispatchQueue.main.async { self?.finish(outcome, snapshot: snapshot, modeLimit: modeLimit, ticket: ticket) }
         }
     }
 
@@ -248,7 +255,7 @@ final class FolderSync: ObservableObject {
         UserDefaults.standard.set(true, forKey: "syncRestoredModes")
     }
 
-    private func finish(_ outcome: Outcome, snapshot: SyncFolder.Snapshot, ticket: SyncFolder.Runs.Ticket) {
+    private func finish(_ outcome: Outcome, snapshot: SyncFolder.Snapshot, modeLimit: Int, ticket: SyncFolder.Runs.Ticket) {
         running = false
         guard folder != nil else {
             status = .off
@@ -263,9 +270,10 @@ final class FolderSync: ObservableObject {
         }
         unreadableSince = outcome.unreadableSince
         if let plan = outcome.plan {
-            if settings.syncSnapshot() == snapshot {
-                settings.applySynced(plan.live, over: snapshot)
-                // Without the vocabulary terms left out for the limit, so they aren't taken for removals next time.
+            // A blank mode made meanwhile takes a place of its own (WO-199).
+            if settings.syncSnapshot() == snapshot, settings.syncModeLimit == modeLimit {
+                settings.applySynced(plan.live, over: snapshot, joined: plan.joined)
+                // Without the vocabulary terms and modes left out for the limit, so they aren't taken for removals next time.
                 state = plan.state
                 saveState(plan.state)
                 refreshKept(plan.state)
@@ -279,7 +287,7 @@ final class FolderSync: ObservableObject {
                     status = .synced(Date(), recent)
                 }
                 if !plan.changes.isEmpty {
-                    AppLog.info("sync", "\(plan.changes.added) added, \(plan.changes.updated) updated, \(plan.changes.removed) removed, \(plan.changes.overLimit) over the limit")
+                    AppLog.info("sync", "\(plan.changes.added) added, \(plan.changes.updated) updated, \(plan.changes.removed) removed, \(plan.changes.overLimit) over the limit, \(plan.changes.modesOverLimit) modes over theirs")
                 }
             } else {
                 // Changed here while the folder was read: merged again with the change.
@@ -311,7 +319,7 @@ final class FolderSync: ObservableObject {
     private static let computerName: String = (SCDynamicStoreCopyComputerName(nil, nil) as String?) ?? ""
 
     private static func run(folder: URL, snapshot: SyncFolder.Snapshot, state: SyncFolder.Entries, device: String,
-                            dismissals: [String: Int64], unreadableSince: Date?, now: Date) -> Outcome {
+                            dismissals: [String: Int64], modeLimit: Int, unreadableSince: Date?, now: Date) -> Outcome {
         let manager = FileManager.default
         var isFolder: ObjCBool = false
         guard manager.fileExists(atPath: folder.path, isDirectory: &isFolder), isFolder.boolValue else {
@@ -380,7 +388,7 @@ final class FolderSync: ObservableObject {
         let remotes = (main.map { [$0.entries] } ?? []) + copies.map { $0.file.entries } + versionEntries
         let milliseconds = Int64((now.timeIntervalSince1970 * 1000).rounded())
         let plan = SyncFolder.plan(snapshot: snapshot, state: state, remotes: remotes, device: device,
-                                   platform: AppSettings.syncPlatform, now: milliseconds, dismissals: dismissals)
+                                   platform: AppSettings.syncPlatform, now: milliseconds, dismissals: dismissals, modeLimit: modeLimit)
         // This Mac's name beside its ID (WO-86), written once, or when it's renamed.
         let extra = SyncFolder.namingDevice(main?.extra ?? [:], device: device, name: computerName)
         let deviceNames = SyncFolder.deviceNames(extra)

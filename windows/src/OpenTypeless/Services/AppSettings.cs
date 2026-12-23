@@ -1211,6 +1211,36 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
         Raise(nameof(Shortcuts));
     }
 
+    /// <summary>
+    /// How many modes the sync folder may leave here (WO-199): a blank one that's being written has a place of its own.
+    /// </summary>
+    public int SyncModeLimit
+    {
+        get { lock (_lock) return TypelessCore.CustomModes.Limit - (_unfinishedCustomMode is null ? 0 : 1); }
+    }
+
+    /// <summary>The modes the sync folder shares (WO-199): all but a blank one that's being written (WO-188).</summary>
+    public List<CustomMode> SyncedModes
+    {
+        get { lock (_lock) return TypelessCore.CustomModes.Decode(_store["customModes"]).Modes; }
+    }
+
+    /// <summary>
+    /// The modes a sync leaves here, in their order (WO-199). Each keeps its slot and key; one that became another's
+    /// (<paramref name="joined"/>) gives them to that one, one that's gone frees them, and one that came has a slot and no key
+    /// (<see cref="SyncFolder.ModeSlots"/>). A blank mode that's being written stays after them: its editor is open.
+    /// </summary>
+    private void ReplaceSyncedModes(List<CustomMode> modes, IReadOnlyDictionary<string, string>? joined)
+    {
+        var list = TypelessCore.CustomModes.WithModelProviders(modes, PolishProvider);
+        lock (_lock)
+            if (_unfinishedCustomMode is { } blank) list.Add(blank.Mode);
+        var (slots, cleared) = SyncFolder.ModeSlots(CustomModeSlots, list.Select(mode => mode.Id).ToList(), joined);
+        foreach (var slot in cleared)
+            if (ShortcutActions.CustomMode(slot) is { } action && Shortcut(action) is not null) SetShortcut(action, null);
+        SaveCustomModes(list, slots);
+    }
+
     // MARK: OpenRouter hosts
 
     /// <summary>The OpenRouter host (endpoint tag) to ask first for this clean-up model, or null to let OpenRouter pick the fastest.</summary>
@@ -1716,7 +1746,7 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
     public const string SyncPlatform = "Windows";
 
     /// <summary>
-    /// The folder vocabulary, snippets, learned terms, app settings and clean-up preferences are synced through (see
+    /// The folder the vocabulary, snippets, modes, app settings and the Style page are synced through (see
     /// <see cref="FolderSync"/>); "" while sync is off, the default. Never exported in a settings file.
     /// </summary>
     public string SyncFolderPath
@@ -1747,10 +1777,10 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
 
     /// <summary>
     /// What the sync folder shares (see <see cref="TypelessCore.SyncFolder"/>): the vocabulary with its pairs, learned and
-    /// forgotten terms, snippets, app settings, the clean-up preferences, About me (WO-186) and the words to always get right
-    /// (WO-196). Never an API key.
+    /// forgotten terms, snippets, app settings, the clean-up preferences, About me (WO-186), the words to always get right
+    /// (WO-196) and the speaker's modes with their order, without their keys (WO-199). Never an API key.
     /// </summary>
-    public Dictionary<string, List<SyncFolder.Item>> SyncSnapshot() => new()
+    public Dictionary<string, List<SyncFolder.Item>> SyncSnapshot() => new(SyncFolder.ModeItems(SyncedModes))
     {
         ["vocabulary"] = SyncFolder.Items("vocabulary", VocabularyList.Select(SyncFolder.VocabularyValue)),
         ["learned"] = SyncFolder.Items("learned", LearnedTerms.Select(t => SyncFolder.LearnedValue(t.Term, t.HeardAs, t.Date))),
@@ -1771,9 +1801,11 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
 
     /// <summary>
     /// Puts what a sync brought in place of what <paramref name="snapshot"/> held. A collection that didn't change is left
-    /// as it is; a snippet or app setting that can't be synced (no trigger, no name or app) stays.
+    /// as it is; a snippet or app setting that can't be synced (no trigger, no name or app) stays. <paramref name="joined"/>:
+    /// the modes that became one with another computer's (<see cref="SyncFolder.Plan.Joined"/>).
     /// </summary>
-    public void ApplySynced(IReadOnlyDictionary<string, List<SyncFolder.Item>> live, IReadOnlyDictionary<string, List<SyncFolder.Item>> snapshot)
+    public void ApplySynced(IReadOnlyDictionary<string, List<SyncFolder.Item>> live, IReadOnlyDictionary<string, List<SyncFolder.Item>> snapshot,
+                            IReadOnlyDictionary<string, string>? joined = null)
     {
         List<SyncFolder.Item>? Changed(string collection) =>
             live.TryGetValue(collection, out var after)
@@ -1831,6 +1863,7 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
                 .OfType<AppProfile>();
             AppProfiles = AppProfile.WithUniqueIds([.. synced, .. unsynced]);
         }
+        if (Changed("modes") is { } modeItems) ReplaceSyncedModes(SyncFolder.ModesFrom(modeItems), joined);
         if (Changed("settings") is { } settingItems)
         {
             foreach (var item in settingItems)

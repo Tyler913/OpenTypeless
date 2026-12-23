@@ -91,7 +91,7 @@ public enum SyncJSON: Codable, Equatable, Sendable {
 }
 
 /// Sync through a folder (WO-76): the vocabulary (with its "heard → written" pairs), snippets, learned and forgotten
-/// terms, app settings and the clean-up preferences, kept the same on every Mac and PC that points at one folder the
+/// terms, app settings, the speaker's modes and the Style page, kept the same on every Mac and PC that points at one folder the
 /// user picks (iCloud Drive, OneDrive, Dropbox, Syncthing). Never an API key: only what `snapshot` is given goes in.
 ///
 /// The folder holds one file, `OpenTypeless-sync.json`: for each kind of thing ("collection"), its entries by key, each
@@ -112,8 +112,9 @@ public enum SyncFolder {
     /// "aboutMe" (WO-186) is a collection of its own and not more of "settings": a version from before it keeps a
     /// collection it doesn't know as it is, but would take a setting it doesn't know for one removed there.
     /// "starred" (WO-196), the words to always get right, stands after "vocabulary", whose words they are: `plan` goes by
-    /// this order.
-    public static let collections = ["vocabulary", "learned", "forgotten", "snippets", "profiles", "settings", "aboutMe", "starred"]
+    /// this order. "modes" and "modeOrder" (WO-199) are the speaker's own modes (`SyncFolderModes.swift`).
+    public static let collections = ["vocabulary", "learned", "forgotten", "snippets", "profiles", "settings", "aboutMe", "starred",
+                                     "modes", "modeOrder"]
     /// The clean-up preferences that are synced.
     public static let settingNames = ["extraInstructions", "styleNote"]
     /// How long a tombstone is kept: a computer that hasn't synced for longer may bring a removed entry back.
@@ -195,6 +196,8 @@ public enum SyncFolder {
             return ["name", "instructions", "polish", "strength", "pressEnter", "language", "layout", "modeID",
                     appField(platform)]
         case "settings", "aboutMe": return ["name", "value"]
+        case "modes": return ["id", "name", "instruction", "isOn", "context", "model", "modelProvider", "examples"]
+        case "modeOrder": return ["ids"]
         default: return []
         }
     }
@@ -227,6 +230,10 @@ public enum SyncFolder {
         case "aboutMe":
             guard let name = text("name"), AboutMe.Field(rawValue: name) != nil else { return nil }
             return name
+        case "modes":
+            return text("id")
+        case "modeOrder":
+            return orderKey
         default:
             return nil
         }
@@ -322,11 +329,17 @@ public enum SyncFolder {
     }
 
     /// Whether an entry is one this platform holds: a profile only with an app here (one made on the other platform for
-    /// an app this one hasn't seen stays in the file, untouched).
+    /// an app this one hasn't seen stays in the file, untouched), a mode only when it can be one here. The modes' order is
+    /// never one more or one less.
     static func appliesHere(_ collection: String, _ value: SyncJSON?, platform: String) -> Bool {
-        guard collection == "profiles" else { return true }
-        let app = value?[appField(platform)]?.string?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        return !app.isEmpty
+        switch collection {
+        case "profiles":
+            let app = value?[appField(platform)]?.string?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            return !app.isEmpty
+        case "modes": return mode(from: value) != nil
+        case "modeOrder": return false
+        default: return true
+        }
     }
 
     /// The value as this app holds it: its own fields only.
@@ -365,17 +378,22 @@ public enum SyncFolder {
             for item in items {
                 present.insert(item.key)
                 let previous = entries[item.key]
-                let value = overlay(item.value, on: previous?.value, known: known)
+                let value: SyncJSON
+                switch collection {
+                case "modes": value = modeStamped(item.value, over: previous?.value, known: known)
+                case "modeOrder": value = orderStamped(item.value, over: previous?.value, modes: result["modes"] ?? [:])
+                default: value = overlay(item.value, on: previous?.value, known: known)
+                }
                 if let previous, previous.value == value { continue }
                 var at = max(now, (previous?.updatedAt ?? -1) + 1)
                 if previous == nil, isDefault(collection, value) || yielding.contains("\(collection)/\(item.key)") { at = 0 }
                 entries[item.key] = Entry(value: value, updatedAt: at, device: device, base: previous?.updatedAt ?? 0,
-                                          extra: previous?.extra ?? [:])
+                                          extra: extraAfter(collection, previous?.extra ?? [:]))
             }
             for (key, entry) in entries where !present.contains(key) && !entry.isDeleted
                 && appliesHere(collection, entry.value, platform: platform) {
                 entries[key] = Entry(value: nil, updatedAt: max(now, entry.updatedAt + 1), device: device, base: entry.updatedAt,
-                                     extra: entry.extra)
+                                     extra: extraAfter(collection, entry.extra))
             }
             result[collection] = entries
         }
@@ -434,7 +452,7 @@ public enum SyncFolder {
 
     /// Every version of every entry merged: the newest of each wins. A version that lost without the winner having seen
     /// it (it's later than the winner's `base`) is kept in `replaced`. A profile keeps the other platform's app from any
-    /// version. Tombstones older than `tombstoneLifetime` are dropped.
+    /// version; of the modes' order the newest is all there is. Tombstones older than `tombstoneLifetime` are dropped.
     public static func merge(_ sources: [Entries], now: Int64) -> Entries {
         var versions: [String: [String: [Entry]]] = [:]
         for source in sources {
@@ -449,19 +467,26 @@ public enum SyncFolder {
                 let ordered = candidates.sorted { isNewer($0, than: $1) }
                 var winner = ordered[0]
                 if winner.isDeleted, winner.updatedAt < now - tombstoneLifetime { continue }
+                // Every version kept beside this change, on whichever computer: the newest is, so all of them keep the same one.
+                var beside = [winner.replaced].compactMap { $0 }
                 // Other copies of the same change: what a merge kept on one of them is kept.
                 let copies = ordered.dropFirst().filter { $0.updatedAt == winner.updatedAt && $0.device == winner.device }
                 for copy in copies {
-                    if winner.replaced == nil { winner.replaced = copy.replaced }
+                    if let kept = copy.replaced { beside.append(kept) }
                     for (field, value) in copy.extra where winner.extra[field] == nil { winner.extra[field] = value }
                 }
-                if let loser = ordered.dropFirst().first(where: {
+                if collection != "modeOrder", let loser = ordered.dropFirst().first(where: {
                     !$0.isDeleted && $0.updatedAt > winner.base && $0.value != winner.value
                         && !($0.updatedAt == winner.updatedAt && $0.device == winner.device)
                 }) {
                     var replaced: [String: SyncJSON] = ["updatedAt": .int(loser.updatedAt), "device": .string(loser.device)]
                     replaced["value"] = loser.value
-                    winner.replaced = .object(replaced)
+                    beside.append(.object(replaced))
+                }
+                winner.replaced = beside.min { a, b in
+                    let left = a["updatedAt"]?.int ?? 0
+                    let right = b["updatedAt"]?.int ?? 0
+                    return left != right ? left > right : precedes(canonical(a), canonical(b))
                 }
                 if collection == "profiles", var object = winner.value?.object {
                     for field in appFields where (object[field]?.string ?? "").isEmpty {
@@ -486,15 +511,18 @@ public enum SyncFolder {
         /// Vocabulary terms the folder holds that weren't added here, because the vocabulary would hold more than its
         /// limit (`VocabularyTransfer.maxTerms`, WO-82). They stay in the file, for the computers that have room.
         public var overLimit = 0
+        /// Likewise the modes that weren't added, because there are `CustomModes.limit` here (WO-199).
+        public var modesOverLimit = 0
 
-        public init(added: Int = 0, updated: Int = 0, removed: Int = 0, overLimit: Int = 0) {
+        public init(added: Int = 0, updated: Int = 0, removed: Int = 0, overLimit: Int = 0, modesOverLimit: Int = 0) {
             self.added = added
             self.updated = updated
             self.removed = removed
             self.overLimit = overLimit
+            self.modesOverLimit = modesOverLimit
         }
 
-        public var isEmpty: Bool { added == 0 && updated == 0 && removed == 0 && overLimit == 0 }
+        public var isEmpty: Bool { added == 0 && updated == 0 && removed == 0 && overLimit == 0 && modesOverLimit == 0 }
     }
 
     /// A word that's gone takes its star along (WO-196), also when an older version, which doesn't know the stars, or a
@@ -514,18 +542,20 @@ public enum SyncFolder {
         /// The merged entries: what the file holds.
         public var entries: Entries
         /// What the app holds afterwards, by collection: its own items in its order, updated, without the removed ones,
-        /// then the new ones, oldest first.
+        /// then the new ones, oldest first; the modes in the order every computer has them in (WO-199).
         public var live: Snapshot
         public var changes: Changes
-        /// This computer's new state: `entries` without the vocabulary terms (and stars) left out for the limit, so the next sync
-        /// doesn't take them for terms removed here (and tombstone them on every computer).
+        /// This computer's new state: `entries` without the vocabulary terms (and stars, and modes) left out for the limit, so
+        /// the next sync doesn't take them for terms removed here (and tombstone them on every computer).
         public var state: Entries
+        /// The modes here that became one with another computer's (`joiningModes`): that one's ID by their own, for their keys.
+        public var joined: [String: String]
     }
 
     /// One sync: this computer's changes since `state`, merged with what the folder holds (`remotes`, the file and any
     /// conflicted copies). The vocabulary takes new terms only up to `vocabularyLimit`, the newest first; the rest stay in
     /// the file, neither added here nor removed there (`Changes.overLimit`). So do stars past `WordList.starLimit`, and those
-    /// of words left out here (WO-196).
+    /// of words left out here (WO-196), and modes past `modeLimit` (WO-199, `Changes.modesOverLimit`).
     ///
     /// `dismissals` are the kept versions dismissed here (WO-86, WO-92): "collection/key" with the `updatedAt` of the version
     /// listed. Each is stamped again as a change made here, with the same value and nothing kept beside it, only when the
@@ -534,7 +564,7 @@ public enum SyncFolder {
     /// anything, is listed again.
     public static func plan(snapshot: Snapshot, state: Entries, remotes: [Entries], device: String, platform: String,
                             now: Int64, vocabularyLimit: Int = VocabularyTransfer.maxTerms,
-                            dismissals: [String: Int64] = [:]) -> Plan {
+                            dismissals: [String: Int64] = [:], modeLimit: Int = CustomModes.limit) -> Plan {
         var held = Set<String>()
         for remote in remotes {
             for (collection, entries) in remote {
@@ -546,7 +576,7 @@ public enum SyncFolder {
         // What a joining computer had under a key the folder already holds is kept beside the folder's value.
         for name in held {
             let parts = name.split(separator: "/", maxSplits: 1).map(String.init)
-            guard parts.count == 2, let mine = local[parts[0]]?[parts[1]], state[parts[0]]?[parts[1]] == nil,
+            guard parts.count == 2, parts[0] != "modeOrder", let mine = local[parts[0]]?[parts[1]], state[parts[0]]?[parts[1]] == nil,
                   mine.updatedAt == 0, let value = mine.value, !isDefault(parts[0], value),
                   var winner = merged[parts[0]]?[parts[1]], winner.value != value, winner.replaced == nil else { continue }
             winner.replaced = .object(["device": .string(mine.device), "updatedAt": .int(0), "value": value])
@@ -561,14 +591,30 @@ public enum SyncFolder {
             merged[collection]?[key] = Entry(value: entry.value, updatedAt: max(now, entry.updatedAt + 1), device: device,
                                              base: entry.updatedAt, extra: entry.extra)
         }
-        merged = droppingStars(merged)
+        merged = joiningModes(droppingStars(merged))
         var live: Snapshot = [:]
         var changes = Changes()
         var newState = merged
+        var joined: [String: String] = [:]
         for collection in collections {
             guard let items = snapshot[collection] else { continue }
             let known = knownFields(collection, platform: platform)
             let entries = merged[collection] ?? [:]
+            if collection == "modes" {
+                let modes = planModes(items, modes: entries, order: merged["modeOrder"]?[orderKey]?.value, known: known, limit: modeLimit)
+                for id in modes.left { newState[collection]?[id] = nil }
+                changes.added += modes.added
+                changes.updated += modes.updated
+                changes.removed += modes.removed
+                changes.modesOverLimit = modes.left.count
+                joined = modes.joined
+                live[collection] = modes.live
+                continue
+            }
+            if collection == "modeOrder" {
+                live[collection] = live["modes"].map { orderItems($0) } ?? items
+                continue
+            }
             var result: [Item] = []
             var seen = Set<String>()
             for item in items {
@@ -609,7 +655,7 @@ public enum SyncFolder {
             }
             live[collection] = result
         }
-        return Plan(entries: merged, live: live, changes: changes, state: newState)
+        return Plan(entries: merged, live: live, changes: changes, state: newState, joined: joined)
     }
 
     /// The entries the user removed here since the last sync, as "collection/key": the sync waits until their Undo has
@@ -751,7 +797,7 @@ public enum SyncFolder {
 
     /// A value as the list shows it, on one line and at most `keptTextLimit` characters: a term, a learned term with its
     /// heard-as forms ("Ada (aida, ada)"), a snippet's expansion, a setting's text, a profile's instructions with its other
-    /// settings ("Casual. · polish: true · strength: light"). "" for none.
+    /// settings ("Casual. · polish: true · strength: light"), a mode's instruction with what's set besides. "" for none.
     public static func keptText(_ collection: String, _ value: SyncJSON?) -> String {
         guard let value else { return "" }
         switch collection {
@@ -782,13 +828,17 @@ public enum SyncFolder {
                 if !text.isEmpty { parts.append("\(field): \(text)") }
             }
             return shortened(parts.joined(separator: " · "))
+        case "modes":
+            return mode(from: value).map { modeText($0) } ?? shortened(value["instruction"]?.string ?? "")
         default:
             return shortened(canonical(value))
         }
     }
 
     /// On one line (each run of white space one space, none at the ends), cut to `keptTextLimit` characters.
-    static func shortened(_ text: String) -> String {
+    static func shortened(_ text: String) -> String { capped(oneLine(text)) }
+
+    static func oneLine(_ text: String) -> [Unicode.Scalar] {
         var scalars: [Unicode.Scalar] = []
         var space = false
         for scalar in text.unicodeScalars {
@@ -800,6 +850,10 @@ public enum SyncFolder {
             space = false
             scalars.append(scalar)
         }
+        return scalars
+    }
+
+    static func capped(_ scalars: [Unicode.Scalar]) -> String {
         var view = String.UnicodeScalarView()
         view.append(contentsOf: scalars.prefix(keptTextLimit))
         return String(view) + (scalars.count > keptTextLimit ? "…" : "")
@@ -822,7 +876,12 @@ public enum SyncFolder {
     public static func useKept(_ version: KeptVersion, in snapshot: Snapshot, platform: String) -> Snapshot {
         var result = snapshot
         guard var items = result[version.collection] else { return result }
-        let value = filled(version.collection, version.kept, current: version.current)
+        var value = filled(version.collection, version.kept, current: version.current)
+        // One kept from a mode that became this one has its own ID (WO-199).
+        if version.collection == "modes", var object = value.object {
+            object["id"] = .string(version.key)
+            value = .object(object)
+        }
         guard appliesHere(version.collection, value, platform: platform) else { return result }
         let item = Item(key: version.key, value: localPart(value, knownFields(version.collection, platform: platform)))
         if let index = items.firstIndex(where: { $0.key == version.key }) {

@@ -64,6 +64,10 @@ internal sealed class ModeEditor : UserControl
     /// <summary>A trial of the mode, under its instruction (WO-178).</summary>
     private readonly TryIt _trial;
 
+    /// <summary>The mode's texts as they were kept last: a box that still has them follows the mode (WO-199).</summary>
+    private string _keptName;
+    private string _keptInstruction;
+
     /// <summary>The mode's ID.</summary>
     public string Id { get; }
 
@@ -77,6 +81,8 @@ internal sealed class ModeEditor : UserControl
     {
         _window = window;
         Id = mode.Id;
+        _keptName = mode.Name;
+        _keptInstruction = mode.Instruction;
         IsTabStop = false;
 
         var draft = Drafts.Of(mode.Id);
@@ -191,16 +197,32 @@ internal sealed class ModeEditor : UserControl
         if (draft != null) Save();
     }
 
-    /// <summary>Follows the mode as it's kept now, but for its texts, which are the boxes'.</summary>
+    /// <summary>Follows the mode as it's kept now, but for a text that's being typed, which is its box's.</summary>
     public void Refresh()
     {
         if (_settings.CustomModeById(Id) is not { } mode) return;
         if (_on.IsOn != mode.IsOn) _on.IsOn = mode.IsOn;
         var context = Math.Max(0, Array.IndexOf(ContextChoices, mode.Context ?? ModeContext.None));
         if (_context.SelectedIndex != context) _context.SelectedIndex = context;
+        FollowTexts(mode);
         ShowApps();
         ShowModel(mode);
     }
+
+    /// <summary>
+    /// The sync folder brought another computer's edit (WO-199): a box that shows what was kept shows it, and one that's
+    /// being typed in stays as it is.
+    /// </summary>
+    private void FollowTexts(CustomMode mode)
+    {
+        var (name, instruction) = (_keptName, _keptInstruction);
+        (_keptName, _keptInstruction) = (mode.Name, mode.Instruction);
+        if (mode.Name != name && _name.Text.Trim() == name) _name.Text = mode.Name;
+        if (mode.Instruction != instruction && Lines(_instruction.Text).Trim() == instruction) _instruction.Text = mode.Instruction;
+    }
+
+    /// <summary>A TextBox's text with its lines as they're kept.</summary>
+    private static string Lines(string text) => text.Replace("\r\n", "\n").Replace('\r', '\n');
 
     /// <summary>Shows the mode's key's controls, and why the key just recorded was refused (null: it wasn't).</summary>
     public void ShowKey(UIElement controls, string? problem)
@@ -225,7 +247,7 @@ internal sealed class ModeEditor : UserControl
     {
         Count();
         var name = _name.Text;
-        var instruction = _instruction.Text.Replace("\r\n", "\n").Replace('\r', '\n');
+        var instruction = Lines(_instruction.Text);
         if (_settings.CustomModeById(Id) is not { } current) return;
         var edit = CustomModes.Edited(current, name, instruction, _settings.CustomModes);
         ModePage.Show(_nameProblem, edit.NameProblem?.Message());

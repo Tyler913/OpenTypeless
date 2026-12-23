@@ -1291,7 +1291,7 @@ enum UISnapshots {
 
     nonisolated(unsafe) static var syncKeptSample: KeptSample?
 
-    /// Four made-up kept versions, newest first: a snippet and an app setting from a PC, a style note from another Mac,
+    /// Four made-up kept versions, newest first: a snippet and a mode (WO-199) from a PC, a style note from another Mac,
     /// and a learned term removed here that the PC still had.
     private static func keptSample() -> KeptSample {
         let now = Int64((Date().timeIntervalSince1970 * 1000).rounded())
@@ -1302,13 +1302,13 @@ enum UISnapshots {
                                    name: SyncFolder.keptName(collection, current ?? kept, key: key), current: current,
                                    kept: kept, device: device, keptAt: now - (ago + 30) * minute, updatedAt: now - ago * minute)
         }
-        let profile: (String) -> SyncJSON = { instructions in
-            .object(["name": .string("Slack"), "macApp": .string("com.tinyspeck.slackmacgap"), "instructions": .string(instructions)])
+        let mode: (String) -> SyncJSON = { instruction in
+            SyncFolder.modeValue(CustomMode(id: "sample-mode", name: "Email reply", instruction: instruction))
         }
         let versions = [
             version("snippets", "addr", current: SyncFolder.snippetValue(trigger: "addr", expansion: "12 Oak St"),
                     kept: SyncFolder.snippetValue(trigger: "addr", expansion: "12 Oak Street"), from: "sample-pc", ago: 2),
-            version("profiles", "slack", current: profile("Casual, short replies."), kept: profile("Casual. No emoji."),
+            version("modes", "sample-mode", current: mode("A short, friendly reply."), kept: mode("A short, formal reply."),
                     from: "sample-pc", ago: 40),
             version("settings", "styleNote", current: SyncFolder.settingValue(name: "styleNote", value: "Short sentences. Plain words."),
                     kept: SyncFolder.settingValue(name: "styleNote", value: "Short sentences."), from: "sample-imac", ago: 180),

@@ -57,13 +57,16 @@ import Testing
                                        state: try Self.entries(item["state"] ?? .object([:])), remotes: remotes,
                                        device: item["device"]?.string ?? "", platform: item["platform"]?.string ?? "",
                                        now: item["now"]?.int ?? 0,
-                                       vocabularyLimit: item["vocabularyLimit"]?.int.map { Int($0) } ?? VocabularyTransfer.maxTerms)
+                                       vocabularyLimit: item["vocabularyLimit"]?.int.map { Int($0) } ?? VocabularyTransfer.maxTerms,
+                                       modeLimit: item["modeLimit"]?.int.map { Int($0) } ?? CustomModes.limit)
             #expect(unreadable == Int(expected["unreadable"]?.int ?? 0), "\(name)")
             let changes = SyncFolder.Changes(added: Int(expected["changes"]?["added"]?.int ?? -1),
                                              updated: Int(expected["changes"]?["updated"]?.int ?? -1),
                                              removed: Int(expected["changes"]?["removed"]?.int ?? -1),
-                                             overLimit: Int(expected["changes"]?["overLimit"]?.int ?? 0))
+                                             overLimit: Int(expected["changes"]?["overLimit"]?.int ?? 0),
+                                             modesOverLimit: Int(expected["changes"]?["modesOverLimit"]?.int ?? 0))
             #expect(plan.changes == changes, "\(name)")
+            #expect(plan.joined == (expected["joined"]?.object ?? [:]).compactMapValues { $0.string }, "\(name): joined")
             let live = SyncJSON.object(plan.live.mapValues { items in SyncJSON.array(items.map(\.value)) })
             #expect(live == expected["live"], "\(name): live")
             #expect(Self.entriesJSON(plan.entries) == expected["entries"], "\(name): entries")
@@ -334,6 +337,80 @@ import Testing
         // Taken off by the speaker afterwards, it's a change like any other.
         let off = SyncFolder.plan(snapshot: snapshot(lost), state: state, remotes: [state], device: "mac", platform: "macOS", now: 2000)
         #expect(off.live == snapshot(lost))
+    }
+
+    // MARK: Modes (WO-199)
+
+    /// A mode with everything set. A new field left out here, or in `knownFields`, fails the test below.
+    private static let fullMode = CustomMode(id: "MODE-1", name: "Email reply", instruction: "Turn it into an email.", isOn: false,
+                                             context: .selection, model: "small-1", modelProvider: "openrouter",
+                                             examples: [ModeExample(said: "tell sam yes", wanted: "Hi Sam,\n\nYes.")])
+
+    @Test func aModeComesBackWhole() throws {
+        let fields = Mirror(reflecting: Self.fullMode).children
+        for child in fields {
+            let value = Mirror(reflecting: child.value)
+            #expect(value.displayStyle != .optional || value.children.count == 1, "\(child.label ?? "") is set above")
+        }
+        let value = try #require(SyncFolder.modeValue(Self.fullMode).object)
+        #expect(Set(value.keys).subtracting(SyncFolder.knownFields("modes", platform: "macOS")).isEmpty)
+        #expect(value.count == fields.count)
+        let snapshot = SyncFolder.modeItems([Self.fullMode])
+        let there = SyncFolder.plan(snapshot: snapshot, state: [:], remotes: [], device: "win", platform: "Windows", now: 1000)
+        #expect(there.live == snapshot)
+        let here = SyncFolder.plan(snapshot: SyncFolder.modeItems([]), state: [:], remotes: [there.entries], device: "mac",
+                                   platform: "macOS", now: 2000)
+        #expect(SyncFolder.modes(from: here.live["modes"] ?? []) == [Self.fullMode])
+        #expect(here.changes.added == 1)
+    }
+
+    @Test func modeSlotsMatchSharedCases() throws {
+        func slots(_ value: SyncJSON?) -> [Int: String] {
+            var result: [Int: String] = [:]
+            for (slot, id) in value?.object ?? [:] { if let slot = Int(slot) { result[slot] = id.string } }
+            return result
+        }
+        let cases = try #require(try Self.cases()["modeSlots"]?.array)
+        #expect(cases.count >= 6)
+        for item in cases {
+            let name = item["name"]?.string ?? ""
+            let after = SyncFolder.modeSlots(slots(item["slots"]), ids: (item["modes"]?.array ?? []).compactMap(\.string),
+                                             joined: (item["joined"]?.object ?? [:]).compactMapValues { $0.string })
+            #expect(after.slots == slots(item["expected"]?["slots"]), "\(name)")
+            #expect(after.cleared == (item["expected"]?["cleared"]?.array ?? []).compactMap { $0.int.map { Int($0) } }, "\(name)")
+        }
+    }
+
+    @Test func modeTextsMatchSharedCases() throws {
+        let cases = try #require(try Self.cases()["modeTexts"]?.array)
+        #expect(cases.count >= 5)
+        for item in cases {
+            let name = item["name"]?.string ?? ""
+            let current = item["current"]?.object == nil ? nil : item["current"]
+            let version = SyncFolder.KeptVersion(collection: "modes", key: "A-1", name: "Email reply", current: current,
+                                                 kept: try #require(item["kept"]), device: "win", keptAt: 1, updatedAt: 2)
+            let texts = SyncFolder.keptTexts(version)
+            #expect(texts.here == item["expected"]?["here"]?.string, "\(name)")
+            #expect(texts.kept == item["expected"]?["kept"]?.string, "\(name)")
+        }
+    }
+
+    @Test func aKeptModeComesBackUnderItsNameWhileThereIsRoom() {
+        var other = Self.fullMode
+        other.id = "OTHER"
+        var version = SyncFolder.KeptVersion(collection: "modes", key: "MODE-1", name: "Email reply", current: nil,
+                                             kept: SyncFolder.modeValue(other), device: "win", keptAt: 1, updatedAt: 2)
+        var modes = (1...5).map { CustomMode(id: "M-\($0)", name: $0 == 1 ? "email reply" : "Mode \($0)", instruction: "Do it.") }
+        #expect(SyncFolder.hasRoom(version, in: SyncFolder.modeItems(modes)))
+        let used = SyncFolder.useKept(version, in: SyncFolder.modeItems(modes), platform: "macOS")
+        // Its own ID, whichever mode's version it was, and a name nobody has: Settings would drop a second "Email reply".
+        let back = SyncFolder.modes(from: used["modes"] ?? []).last
+        #expect(back?.id == "MODE-1")
+        #expect(back?.name == "Email reply 2")
+        modes.append(CustomMode(id: "M-6", name: "Mode 6", instruction: "Do it."))
+        #expect(!SyncFolder.hasRoom(version, in: SyncFolder.modeItems(modes)))
+        version.key = "M-6"
+        #expect(SyncFolder.hasRoom(version, in: SyncFolder.modeItems(modes)))
     }
 
     @Test func noSecretGoesIn() {

@@ -59,8 +59,8 @@ public sealed class GeneralPage : PageBase
     private readonly CardRow _syncRow = new()
     {
         Glyph = Glyphs.Sync, Title = L("同步文件夹", "Sync folder"), DetailBelow = true,
-        Help = L("在每台 Mac 和 PC 上选同一个文件夹（iCloud 云盘、OneDrive、Dropbox…），词汇表（包括纠正对）、快捷短语、学到的词、应用设置和整理偏好就会在它们之间保持一致，逐条合并。API 密钥永远不会写进去。",
-                 "Pick the same folder (iCloud Drive, OneDrive, Dropbox…) on each Mac and PC to keep your vocabulary (with its corrections), snippets, learned terms, app settings and clean-up preferences the same on all of them, merged entry by entry. API keys are never written to it."),
+        Help = L("在每台 Mac 和 PC 上选同一个文件夹（iCloud 云盘、OneDrive、Dropbox…），这些内容就会在它们之间保持一致，逐条合并：词汇表和它的纠正对、星标、学到的和忘记的词；快捷短语；你的模式和它们的示例、模型与顺序；应用设置；以及“风格”页的整理规则、写作风格说明和“关于我”（名字、落款、工作）。模式的按键留在各自的电脑上。API 密钥永远不会写进去。",
+                 "Pick the same folder (iCloud Drive, OneDrive, Dropbox…) on each Mac and PC to keep these the same on all of them, merged entry by entry: your vocabulary with its corrections, stars, learned and forgotten terms; snippets; your modes with their examples, model and order; app settings; and the Style page’s clean-up rules, writing style note and About me (your name, sign-off and work). A mode’s key stays on its computer. API keys are never written to the folder."),
     };
     /// <summary>Whether the sync row's buttons are the ones for a folder picked, and with Review… (null before they're made).</summary>
     private (bool Folder, bool Review)? _syncButtonsFor;
@@ -412,8 +412,8 @@ public sealed class GeneralPage : PageBase
         // Off, what it shares (WO-84).
         var subtitle = shownFolder is { } folder
             ? SyncFolderLabel(folder) + rest
-            : L("与你的其他电脑共享词汇表、快捷短语和应用设置。不含任何密钥。",
-                "Shares vocabulary, snippets and app settings with your other computers. No keys.");
+            : L("与你的其他电脑共享词汇、快捷短语、模式、应用设置和“风格”页。不含任何密钥。",
+                "Shares your words, snippets, modes, app settings and Style page with your other computers. No keys.");
         if (_syncRow.Subtitle != subtitle) _syncRow.Subtitle = subtitle;
         // The full path in the tooltip and the accessible name (WO-89).
         _syncRow.DetailTip = shownFolder is { } fullFolder ? fullFolder + rest : null;
@@ -525,7 +525,14 @@ public sealed class GeneralPage : PageBase
         if (changes.Added > 0) parts.Add(L($"新增 {changes.Added} 项", $"{changes.Added} added"));
         if (changes.Updated > 0) parts.Add(L($"更新 {changes.Updated} 项", $"{changes.Updated} updated"));
         if (changes.Removed > 0) parts.Add(L($"移除 {changes.Removed} 项", $"{changes.Removed} removed"));
-        if (changes.OverLimit > 0) parts.Add(L($"{changes.OverLimit} 个词超出词汇表上限，未添加", $"{changes.OverLimit} terms over the limit not added"));
+        if (changes.OverLimit == 1) parts.Add(L("1 个词超出词汇表上限，未添加", "1 term over the limit not added"));
+        else if (changes.OverLimit > 1) parts.Add(L($"{changes.OverLimit} 个词超出词汇表上限，未添加", $"{changes.OverLimit} terms over the limit not added"));
+        // WO-199: they stay in the folder, and come once there's room.
+        var modes = changes.ModesOverLimit;
+        if (modes == 1)
+            parts.Add(L($"1 个模式超出上限（最多 {CustomModes.Limit} 个），未添加", $"1 mode over the limit of {CustomModes.Limit} not added"));
+        else if (modes > 1)
+            parts.Add(L($"{modes} 个模式超出上限（最多 {CustomModes.Limit} 个），未添加", $"{modes} modes over the limit of {CustomModes.Limit} not added"));
         var list = string.Join(L("、", ", "), parts);
         return L($"{when}：{list}", $"{when}: {list}");
     }

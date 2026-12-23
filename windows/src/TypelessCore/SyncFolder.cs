@@ -8,7 +8,7 @@ namespace TypelessCore;
 
 /// <summary>
 /// Sync through a folder (WO-76): the vocabulary (with its "heard → written" pairs), snippets, learned and forgotten
-/// terms, app settings and the clean-up preferences, kept the same on every PC and Mac that points at one folder the user
+/// terms, app settings, the speaker's modes and the Style page, kept the same on every PC and Mac that points at one folder the user
 /// picks (OneDrive, iCloud Drive, Dropbox, Syncthing). Never an API key: only what the snapshot is given goes in.
 ///
 /// The folder holds one file, <c>OpenTypeless-sync.json</c>: for each kind of thing ("collection"), its entries by key,
@@ -22,7 +22,7 @@ namespace TypelessCore;
 /// collections this version doesn't know are kept as they are. The same on macOS (<c>SyncFolder</c>);
 /// <c>testdata/sync-cases.json</c> keeps the two the same.
 /// </summary>
-public static class SyncFolder
+public static partial class SyncFolder
 {
     public const string FileName = "OpenTypeless-sync.json";
     public const string Format = "OpenTypeless sync";
@@ -31,9 +31,9 @@ public static class SyncFolder
     /// What is synced, in the order the file lists it. "aboutMe" (WO-186) is a collection of its own and not more of
     /// "settings": a version from before it keeps a collection it doesn't know as it is, but would take a setting it doesn't
     /// know for one removed there. "starred" (WO-196), the words to always get right, stands after "vocabulary", whose words
-    /// they are: <see cref="MakePlan"/> goes by this order.
+    /// they are: <see cref="MakePlan"/> goes by this order. "modes" and "modeOrder" (WO-199) are the speaker's own modes.
     /// </summary>
-    public static readonly string[] Collections = ["vocabulary", "learned", "forgotten", "snippets", "profiles", "settings", "aboutMe", "starred"];
+    public static readonly string[] Collections = ["vocabulary", "learned", "forgotten", "snippets", "profiles", "settings", "aboutMe", "starred", Modes, ModeOrder];
     /// <summary>The clean-up preferences that are synced.</summary>
     public static readonly string[] SettingNames = ["extraInstructions", "styleNote"];
     /// <summary>How long a tombstone is kept: a computer that hasn't synced for longer may bring a removed entry back.</summary>
@@ -87,6 +87,8 @@ public static class SyncFolder
         "snippets" => ["trigger", "expansion"],
         "profiles" => ["name", "instructions", "polish", "strength", "pressEnter", "language", "layout", "modeID", AppField(platform)],
         "settings" or "aboutMe" => ["name", "value"],
+        Modes => ["id", "name", "instruction", "isOn", "context", "model", "modelProvider", "examples"],
+        ModeOrder => ["ids"],
         _ => [],
     };
 
@@ -130,6 +132,10 @@ public static class SyncFolder
                 return Text("name") is { } setting && SettingNames.Contains(setting) ? setting : null;
             case "aboutMe":
                 return Text("name") is { } about && Enum.GetValues<AboutMeField>().Any(f => AboutMe.RawValue(f) == about) ? about : null;
+            case Modes:
+                return Text("id");
+            case ModeOrder:
+                return OrderKey;
             default:
                 return null;
         }
@@ -239,10 +245,16 @@ public static class SyncFolder
 
     /// <summary>
     /// Whether an entry is one this platform holds: a profile only with an app here (one made on the other platform for an
-    /// app this one hasn't seen stays in the file, untouched).
+    /// app this one hasn't seen stays in the file, untouched), a mode only when it can be one here. The modes' order is
+    /// never one more or one less.
     /// </summary>
-    internal static bool AppliesHere(string collection, JsonObject? value, string platform) =>
-        collection != "profiles" || (StringOf(value?[AppField(platform)])?.Trim() ?? "").Length > 0;
+    internal static bool AppliesHere(string collection, JsonObject? value, string platform) => collection switch
+    {
+        "profiles" => (StringOf(value?[AppField(platform)])?.Trim() ?? "").Length > 0,
+        Modes => Mode(value) is not null,
+        ModeOrder => false,
+        _ => true,
+    };
 
     /// <summary>The value as this app holds it: its own fields only.</summary>
     internal static JsonObject LocalPart(JsonObject value, HashSet<string> known)
@@ -295,16 +307,21 @@ public static class SyncFolder
             {
                 present.Add(item.Key);
                 entries.TryGetValue(item.Key, out var previous);
-                var value = Overlay(item.Value, previous?.Value, known);
+                var value = collection switch
+                {
+                    Modes => ModeStamped(item.Value, previous?.Value, known),
+                    ModeOrder => OrderStamped(item.Value, previous?.Value, result.GetValueOrDefault(Modes)),
+                    _ => Overlay(item.Value, previous?.Value, known),
+                };
                 if (previous is not null && previous.Value is not null && JsonNode.DeepEquals(previous.Value, value)) continue;
                 var at = Math.Max(now, (previous?.UpdatedAt ?? -1) + 1);
                 if (previous is null && (IsDefault(collection, value) || yielding?.Contains($"{collection}/{item.Key}") == true)) at = 0;
-                entries[item.Key] = new Entry(value, at, device, previous?.UpdatedAt ?? 0, null, previous?.Extra);
+                entries[item.Key] = new Entry(value, at, device, previous?.UpdatedAt ?? 0, null, ExtraAfter(collection, previous?.Extra));
             }
             foreach (var (key, entry) in entries.ToList())
             {
                 if (present.Contains(key) || entry.IsDeleted || !AppliesHere(collection, entry.Value, platform)) continue;
-                entries[key] = new Entry(null, Math.Max(now, entry.UpdatedAt + 1), device, entry.UpdatedAt, null, entry.Extra);
+                entries[key] = new Entry(null, Math.Max(now, entry.UpdatedAt + 1), device, entry.UpdatedAt, null, ExtraAfter(collection, entry.Extra));
             }
             result[collection] = entries;
         }
@@ -384,7 +401,7 @@ public static class SyncFolder
     /// <summary>
     /// Every version of every entry merged: the newest of each wins. A version that lost without the winner having seen it
     /// (it's later than the winner's <c>Base</c>) is kept in <c>Replaced</c>. A profile keeps the other platform's app from
-    /// any version. Tombstones older than <see cref="TombstoneLifetime"/> are dropped.
+    /// any version; of the modes' order the newest is all there is. Tombstones older than <see cref="TombstoneLifetime"/> are dropped.
     /// </summary>
     public static Dictionary<string, Dictionary<string, Entry>> Merge(IEnumerable<IReadOnlyDictionary<string, Dictionary<string, Entry>>> sources, long now)
     {
@@ -409,27 +426,31 @@ public static class SyncFolder
                 ordered.Sort(Order);
                 var winner = ordered[0];
                 if (winner.IsDeleted && winner.UpdatedAt < now - TombstoneLifetime) continue;
-                var replaced = winner.Replaced?.DeepClone();
+                // Every version kept beside this change, on whichever computer: the newest is, so all of them keep the same one.
+                var beside = new List<JsonNode>();
+                if (winner.Replaced is not null) beside.Add(winner.Replaced);
                 var extra = (JsonObject)winner.ExtraFields.DeepClone();
                 // Other copies of the same change: what a merge kept on one of them is kept.
                 foreach (var copy in ordered.Skip(1).Where(c => c.UpdatedAt == winner.UpdatedAt && c.Device == winner.Device))
                 {
-                    replaced ??= copy.Replaced?.DeepClone();
+                    if (copy.Replaced is not null) beside.Add(copy.Replaced);
                     foreach (var (field, node) in copy.ExtraFields)
                         if (!extra.ContainsKey(field)) extra[field] = node?.DeepClone();
                 }
                 var loser = ordered.Skip(1).FirstOrDefault(c =>
                     !c.IsDeleted && c.UpdatedAt > winner.Base && !JsonNode.DeepEquals(c.Value, winner.Value)
                     && !(c.UpdatedAt == winner.UpdatedAt && c.Device == winner.Device));
-                if (loser is not null)
+                if (loser is not null && collection != ModeOrder)
                 {
-                    replaced = new JsonObject
+                    beside.Add(new JsonObject
                     {
                         ["device"] = loser.Device,
                         ["updatedAt"] = loser.UpdatedAt,
                         ["value"] = loser.Value!.DeepClone(),
-                    };
+                    });
                 }
+                var replaced = beside.OrderByDescending(kept => kept is JsonObject ? LongOf(kept["updatedAt"]) ?? 0 : 0)
+                                     .ThenBy(Canonical, ByBytes).FirstOrDefault()?.DeepClone();
                 var value = (JsonObject?)winner.Value?.DeepClone();
                 if (collection == "profiles" && value is not null)
                 {
@@ -452,9 +473,10 @@ public static class SyncFolder
     /// Vocabulary terms the folder holds that weren't added here, because the vocabulary would hold more than its limit
     /// (<see cref="VocabularyTransfer.MaxTerms"/>, WO-82). They stay in the file, for the computers that have room.
     /// </param>
-    public sealed record Changes(int Added = 0, int Updated = 0, int Removed = 0, int OverLimit = 0)
+    /// <param name="ModesOverLimit">Likewise the modes that weren't added, because there are <see cref="CustomModes.Limit"/> here (WO-199).</param>
+    public sealed record Changes(int Added = 0, int Updated = 0, int Removed = 0, int OverLimit = 0, int ModesOverLimit = 0)
     {
-        public bool IsEmpty => Added == 0 && Updated == 0 && Removed == 0 && OverLimit == 0;
+        public bool IsEmpty => Added == 0 && Updated == 0 && Removed == 0 && OverLimit == 0 && ModesOverLimit == 0;
     }
 
     /// <summary>
@@ -474,21 +496,22 @@ public static class SyncFolder
     /// <param name="Entries">The merged entries: what the file holds.</param>
     /// <param name="Live">
     /// What the app holds afterwards, by collection: its own items in its order, updated, without the removed ones, then
-    /// the new ones, oldest first.
+    /// the new ones, oldest first; the modes in the order every computer has them in (WO-199).
     /// </param>
     /// <param name="State">
-    /// This computer's new state: <paramref name="Entries"/> without the vocabulary terms (and stars) left out for the limit,
-    /// so the next sync doesn't take them for terms removed here (and tombstone them on every computer).
+    /// This computer's new state: <paramref name="Entries"/> without the vocabulary terms (and stars, and modes) left out for
+    /// the limit, so the next sync doesn't take them for terms removed here (and tombstone them on every computer).
     /// </param>
+    /// <param name="Joined">The modes here that became one with another computer's (<see cref="JoinModes"/>): that one's ID by their own, for their keys.</param>
     public sealed record Plan(Dictionary<string, Dictionary<string, Entry>> Entries, Dictionary<string, List<Item>> Live, Changes Changes,
-                              Dictionary<string, Dictionary<string, Entry>> State);
+                              Dictionary<string, Dictionary<string, Entry>> State, IReadOnlyDictionary<string, string> Joined);
 
     /// <summary>
     /// One sync: this computer's changes since <paramref name="state"/>, merged with what the folder holds
     /// (<paramref name="remotes"/>, the file and any conflicted copies). The vocabulary takes new terms only up to
     /// <paramref name="vocabularyLimit"/>, the newest first; the rest stay in the file, neither added here nor removed there
     /// (<see cref="Changes.OverLimit"/>). So do stars past <see cref="WordList.StarLimit"/>, and those of words left out here
-    /// (WO-196).
+    /// (WO-196), and modes past <paramref name="modeLimit"/> (WO-199, <see cref="Changes.ModesOverLimit"/>).
     /// <para>
     /// <paramref name="dismissals"/> are the kept versions dismissed here (WO-86, WO-92): "collection/key" with the
     /// <c>UpdatedAt</c> of the version listed. Each is stamped again as a change made here, with the same value and nothing
@@ -499,7 +522,8 @@ public static class SyncFolder
     /// </summary>
     public static Plan MakePlan(IReadOnlyDictionary<string, List<Item>> snapshot, IReadOnlyDictionary<string, Dictionary<string, Entry>> state,
                                 IEnumerable<IReadOnlyDictionary<string, Dictionary<string, Entry>>> remotes, string device, string platform, long now,
-                                int vocabularyLimit = VocabularyTransfer.MaxTerms, IReadOnlyDictionary<string, long>? dismissals = null)
+                                int vocabularyLimit = VocabularyTransfer.MaxTerms, IReadOnlyDictionary<string, long>? dismissals = null,
+                                int modeLimit = CustomModes.Limit)
     {
         var remoteList = remotes.ToList();
         var held = new HashSet<string>();
@@ -514,6 +538,7 @@ public static class SyncFolder
         {
             var slash = name.IndexOf('/');
             string collection = name[..slash], key = name[(slash + 1)..];
+            if (collection == ModeOrder) continue;
             if (!local.TryGetValue(collection, out var mineByKey) || !mineByKey.TryGetValue(key, out var yielded)
                 || (state.TryGetValue(collection, out var before) && before.ContainsKey(key))
                 || yielded.UpdatedAt != 0 || yielded.Value is null || IsDefault(collection, yielded.Value)
@@ -536,14 +561,31 @@ public static class SyncFolder
                                                        device, dismissedEntry.UpdatedAt, null, dismissedEntry.Extra);
         }
         DropStars(merged);
+        JoinModes(merged);
         var live = new Dictionary<string, List<Item>>();
-        int added = 0, updated = 0, removed = 0, overLimit = 0;
+        int added = 0, updated = 0, removed = 0, overLimit = 0, modesOverLimit = 0;
+        IReadOnlyDictionary<string, string> joined = new Dictionary<string, string>();
         var newState = merged.ToDictionary(c => c.Key, c => new Dictionary<string, Entry>(c.Value));
         foreach (var collection in Collections)
         {
             if (!snapshot.TryGetValue(collection, out var items)) continue;
             var known = KnownFields(collection, platform);
             var entries = merged.TryGetValue(collection, out var found) ? found : [];
+            if (collection == Modes)
+            {
+                var modes = PlanModes(items, entries, merged.GetValueOrDefault(ModeOrder)?.GetValueOrDefault(OrderKey)?.Value, known, modeLimit);
+                foreach (var id in modes.Left) newState[Modes].Remove(id);
+                (added, updated, removed) = (added + modes.Added, updated + modes.Updated, removed + modes.Removed);
+                modesOverLimit = modes.Left.Count;
+                joined = modes.Joined;
+                live[Modes] = modes.Live;
+                continue;
+            }
+            if (collection == ModeOrder)
+            {
+                live[ModeOrder] = live.TryGetValue(Modes, out var ordered) ? OrderItems(ordered) : items;
+                continue;
+            }
             var result = new List<Item>();
             var seen = new HashSet<string>();
             foreach (var item in items)
@@ -590,7 +632,7 @@ public static class SyncFolder
             }
             live[collection] = result;
         }
-        return new Plan(merged, live, new Changes(added, updated, removed, overLimit), newState);
+        return new Plan(merged, live, new Changes(added, updated, removed, overLimit, modesOverLimit), newState, joined);
     }
 
     /// <summary>
@@ -721,7 +763,7 @@ public static class SyncFolder
     /// <summary>
     /// A value as the list shows it, on one line and at most <see cref="KeptTextLimit"/> characters: a term, a learned term
     /// with its heard-as forms ("Ada (aida, ada)"), a snippet's expansion, a setting's text, a profile's instructions with its
-    /// other settings ("Casual. · polish: true · strength: light"). "" for none.
+    /// other settings ("Casual. · polish: true · strength: light"), a mode's instruction with what's set besides. "" for none.
     /// </summary>
     public static string KeptText(string collection, JsonObject? value)
     {
@@ -756,13 +798,17 @@ public static class SyncFolder
                 }
                 return Shortened(string.Join(" · ", parts));
             }
+            case Modes:
+                return Mode(value) is { } mode ? ModeText(mode) : Shortened(StringOf(value["instruction"]) ?? "");
             default:
                 return Shortened(Canonical(value));
         }
     }
 
     /// <summary>On one line (each run of white space one space, none at the ends), cut to <see cref="KeptTextLimit"/> characters.</summary>
-    internal static string Shortened(string text)
+    internal static string Shortened(string text) => Capped(OneLine(text));
+
+    private static List<Rune> OneLine(string text)
     {
         var runes = new List<Rune>();
         var space = false;
@@ -777,6 +823,11 @@ public static class SyncFolder
             space = false;
             runes.Add(rune);
         }
+        return runes;
+    }
+
+    private static string Capped(List<Rune> runes)
+    {
         var result = new StringBuilder();
         foreach (var rune in runes.Take(KeptTextLimit)) result.Append(rune.ToString());
         if (runes.Count > KeptTextLimit) result.Append('…');
@@ -805,6 +856,8 @@ public static class SyncFolder
         if (!result.TryGetValue(version.Collection, out var items)) return result;
         var value = Filled(version.Collection, version.Kept, version.Current);
         if (!AppliesHere(version.Collection, value, platform)) return result;
+        // One kept from a mode that became this one has its own ID (WO-199).
+        if (version.Collection == Modes) value["id"] = version.Key;
         var item = new Item(version.Key, LocalPart(value, KnownFields(version.Collection, platform)));
         var index = items.FindIndex(i => i.Key == version.Key);
         if (index >= 0) items[index] = item;

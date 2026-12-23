@@ -114,7 +114,7 @@ public sealed class KeptVersionsDialog
         for (var index = 0; index < listed.Count; index++)
         {
             if (_list.Children.Count > 0) _list.Children.Add(Divider());
-            _list.Children.Add(Row(listed[index], index));
+            _list.Children.Add(Row(listed[index], index, HasRoom(listed[index])));
         }
         if (more > 0)
         {
@@ -134,7 +134,7 @@ public sealed class KeptVersionsDialog
     {
         var names = Names;
         var device = Device;
-        return string.Join("\n", listed.Select(v => $"{v.Id}@{v.UpdatedAt}\t{Title(v)}\t{HereLine(v)}\t{KeptLine(v, names, device)}"))
+        return string.Join("\n", listed.Select(v => $"{v.Id}@{v.UpdatedAt}\t{Title(v)}\t{HereLine(v)}\t{KeptLine(v, names, device)}\t{HasRoom(v)}"))
             + "\n" + more;
     }
 
@@ -177,7 +177,10 @@ public sealed class KeptVersionsDialog
         return note;
     }
 
-    private Grid Row(SyncFolder.KeptVersion version, int index)
+    /// <summary>Whether Use this can be pressed: a deleted mode needs room to come back (WO-199).</summary>
+    private bool HasRoom(SyncFolder.KeptVersion version) => _sample is not null || _sync.HasRoom(version);
+
+    private Grid Row(SyncFolder.KeptVersion version, int index, bool hasRoom)
     {
         var title = Ui.Text(Title(version), TextRole.Headline);
         title.TextTrimming = TextTrimming.CharacterEllipsis;
@@ -197,13 +200,20 @@ public sealed class KeptVersionsDialog
         _useButtons.Add(use);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(use, L("用这个", "Use this") + ": " + Title(version));
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(dismiss, L("忽略", "Dismiss") + ": " + Title(version));
+        // On a panel of its own, since a button that's off shows no tooltip.
+        var useSlot = new Grid { Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent), Children = { use } };
+        if (!hasRoom)
+        {
+            use.IsEnabled = false;
+            ToolTipService.SetToolTip(useSlot, CustomModeProblem.Full.Message());
+        }
         var buttons = new StackPanel
         {
             Orientation = Orientation.Horizontal,
             Spacing = Space.S,
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(Space.M, 0, 0, 0),
-            Children = { use, dismiss },
+            Children = { useSlot, dismiss },
         };
 
         var row = new Grid
@@ -233,6 +243,7 @@ public sealed class KeptVersionsDialog
             "starred" => StylePage.StarName(name),
             "snippets" => L($"快捷短语“{name}”", $"Snippet “{name}”"),
             "profiles" => L($"应用设置“{name}”", $"App setting “{name}”"),
+            "modes" => L($"模式“{name}”", $"Mode “{name}”"),
             "settings" => name == "styleNote" ? L("写作风格说明", "Writing style note") : L("整理规则", "Clean-up rules"),
             // The card's name with its field's (WO-186).
             "aboutMe" => AboutMeText.Heading + (Enum.GetValues<AboutMeField>().Where(f => AboutMe.RawValue(f) == name).Select(f => " · " + AboutMeText.Title(f)).FirstOrDefault() ?? ""),
@@ -246,8 +257,8 @@ public sealed class KeptVersionsDialog
     /// <summary>"This PC: “12 Oak St”", "This PC: removed".</summary>
     public static string HereLine(SyncFolder.KeptVersion version)
     {
-        if (version.Current is null) return L("这台电脑：已移除", "This PC: removed");
-        var text = Shown(SyncFolder.KeptText(version.Collection, version.Current));
+        if (SyncFolder.KeptTexts(version).Here is not { } here) return L("这台电脑：已移除", "This PC: removed");
+        var text = Shown(here);
         return L($"这台电脑：{text}", $"This PC: {text}");
     }
 
@@ -257,7 +268,7 @@ public sealed class KeptVersionsDialog
     /// </summary>
     public static string KeptLine(SyncFolder.KeptVersion version, IReadOnlyDictionary<string, string> names, string device)
     {
-        var text = Shown(SyncFolder.KeptText(version.Collection, version.Kept));
+        var text = Shown(SyncFolder.KeptTexts(version).Kept);
         if (version.Device == device) return L($"保留自这台电脑：{text}", $"Kept from this PC: {text}");
         if (!names.TryGetValue(version.Device, out var name)) return L($"保留自另一台电脑：{text}", $"Kept from another computer: {text}");
         return L($"保留自 {name}：{text}", $"Kept from {name}: {text}");

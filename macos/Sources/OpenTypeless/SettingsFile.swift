@@ -218,8 +218,8 @@ struct SyncFolderRow: View {
         TimelineView(.periodic(from: .now, by: 30)) { context in
             CardRow(icon: "arrow.triangle.2.circlepath", title: L("同步文件夹", "Sync folder"),
                     subtitle: subtitle(at: context.date),
-                    help: L("在每台 Mac 和 PC 上选同一个文件夹（iCloud 云盘、OneDrive、Dropbox…），词汇表（包括纠正对）、快捷短语、学到的词、应用设置和整理偏好就会在它们之间保持一致，逐条合并。API 密钥永远不会写进去。",
-                            "Pick the same folder (iCloud Drive, OneDrive, Dropbox…) on each Mac and PC to keep your vocabulary (with its corrections), snippets, learned terms, app settings and clean-up preferences the same on all of them, merged entry by entry. API keys are never written to it."),
+                    help: L("在每台 Mac 和 PC 上选同一个文件夹（iCloud 云盘、OneDrive、Dropbox…），这些内容就会在它们之间保持一致，逐条合并：词汇表和它的纠正对、星标、学到的和忘记的词；快捷短语；你的模式和它们的示例、模型与顺序；应用设置；以及“风格”页的整理规则、写作风格说明和“关于我”（名字、落款、工作）。模式的按键留在各自的电脑上。API 密钥永远不会写进去。",
+                            "Pick the same folder (iCloud Drive, OneDrive, Dropbox…) on each Mac and PC to keep these the same on all of them, merged entry by entry: your vocabulary with its corrections, stars, learned and forgotten terms; snippets; your modes with their examples, model and order; app settings; and the Style page’s clean-up rules, writing style note and About me (your name, sign-off and work). A mode’s key stays on its computer. API keys are never written to the folder."),
                     detailBelow: true,
                     detailHelp: detailHelp(at: context.date)) {
                 HStack(spacing: Sheet.controlGap) {
@@ -285,8 +285,8 @@ struct SyncFolderRow: View {
     /// Off, what it shares (WO-84).
     private func subtitle(at now: Date) -> String? {
         guard let folder else {
-            return L("与你的其他电脑共享词汇表、快捷短语和应用设置。不含任何密钥。",
-                     "Shares vocabulary, snippets and app settings with your other computers. No keys.")
+            return L("与你的其他电脑共享词汇、快捷短语、模式、应用设置和“风格”页。不含任何密钥。",
+                     "Shares your words, snippets, modes, app settings and Style page with your other computers. No keys.")
         }
         let place = Self.displayPath(folder)
         guard let line = Self.statusLine(UISnapshots.syncSample?.status ?? sync.status, now: now) else { return place }
@@ -337,8 +337,18 @@ struct SyncFolderRow: View {
             if changes.added > 0 { parts.append(L("新增 \(changes.added) 项", "\(changes.added) added")) }
             if changes.updated > 0 { parts.append(L("更新 \(changes.updated) 项", "\(changes.updated) updated")) }
             if changes.removed > 0 { parts.append(L("移除 \(changes.removed) 项", "\(changes.removed) removed")) }
-            if changes.overLimit > 0 {
+            if changes.overLimit == 1 {
+                parts.append(L("1 个词超出词汇表上限，未添加", "1 term over the limit not added"))
+            } else if changes.overLimit > 1 {
                 parts.append(L("\(changes.overLimit) 个词超出词汇表上限，未添加", "\(changes.overLimit) terms over the limit not added"))
+            }
+            // WO-199: they stay in the folder, and come once there's room.
+            let modes = changes.modesOverLimit
+            if modes == 1 {
+                parts.append(L("1 个模式超出上限（最多 \(CustomModes.limit) 个），未添加", "1 mode over the limit of \(CustomModes.limit) not added"))
+            } else if modes > 1 {
+                parts.append(L("\(modes) 个模式超出上限（最多 \(CustomModes.limit) 个），未添加",
+                               "\(modes) modes over the limit of \(CustomModes.limit) not added"))
             }
             let list = parts.joined(separator: L("、", ", "))
             return L("\(when)：\(list)", "\(when): \(list)")

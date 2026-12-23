@@ -8225,14 +8225,14 @@
     "fr": "Dossier de synchronisation",
     "de": "Sync-Ordner"
   },
-  "Pick the same folder (iCloud Drive, OneDrive, Dropbox…) on each Mac and PC to keep your vocabulary (with its corrections), snippets, learned terms, app settings and clean-up preferences the same on all of them, merged entry by entry. API keys are never written to it.": {
-    "ja": "各 Mac と PC で同じフォルダ（iCloud Drive、OneDrive、Dropbox など）を選ぶと、語彙（修正ペアを含む）、スニペット、学習した語、アプリ設定、整形の好みがすべてで同じに保たれ、項目ごとにマージされます。API キーが書き込まれることはありません。",
-    "ko": "각 Mac과 PC에서 같은 폴더(iCloud Drive, OneDrive, Dropbox…)를 고르면 어휘(교정 쌍 포함), 스니펫, 학습한 단어, 앱 설정, 정리 선호가 모두에서 같게 유지되고 항목별로 병합됩니다. API 키는 절대 기록되지 않습니다.",
-    "es": "Elige la misma carpeta (iCloud Drive, OneDrive, Dropbox…) en cada Mac y PC para mantener igual en todos tu vocabulario (con sus correcciones), fragmentos, términos aprendidos, ajustes de apps y preferencias de limpieza, combinados entrada por entrada. Las claves de API nunca se escriben en ella.",
-    "pt": "Escolha a mesma pasta (iCloud Drive, OneDrive, Dropbox…) em cada Mac e PC para manter iguais em todos o seu vocabulário (com as correções), snippets, termos aprendidos, ajustes de apps e preferências de limpeza, mesclados item por item. As chaves de API nunca são gravadas nela.",
-    "ru": "Выберите одну и ту же папку (iCloud Drive, OneDrive, Dropbox…) на каждом Mac и ПК, чтобы словарь (с исправлениями), фрагменты, выученные слова, настройки приложений и предпочтения очистки были везде одинаковыми; они объединяются запись за записью. Ключи API туда никогда не записываются.",
-    "fr": "Choisissez le même dossier (iCloud Drive, OneDrive, Dropbox…) sur chaque Mac et PC pour garder identiques partout votre vocabulaire (avec ses corrections), vos extraits, les termes appris, les réglages des apps et vos préférences de nettoyage, fusionnés entrée par entrée. Les clés d’API n’y sont jamais écrites.",
-    "de": "Wähle auf jedem Mac und PC denselben Ordner (iCloud Drive, OneDrive, Dropbox…), damit dein Vokabular (mit seinen Korrekturen), deine Textbausteine, gelernten Begriffe, App-Einstellungen und Bereinigungsvorlieben überall gleich bleiben, Eintrag für Eintrag zusammengeführt. API-Schlüssel werden nie hineingeschrieben."
+  "Pick the same folder (iCloud Drive, OneDrive, Dropbox…) on each Mac and PC to keep these the same on all of them, merged entry by entry: your vocabulary with its corrections, stars, learned and forgotten terms; snippets; your modes with their examples, model and order; app settings; and the Style page’s clean-up rules, writing style note and About me (your name, sign-off and work). A mode’s key stays on its computer. API keys are never written to the folder.": {
+    "ja": "各 Mac と PC で同じフォルダ（iCloud Drive、OneDrive、Dropbox など）を選ぶと、次の内容がすべてで同じに保たれ、項目ごとにマージされます：語彙とその修正ペア、星、学習した語と忘れた語。スニペット。自分のモードとその例、モデル、順番。アプリ設定。「スタイル」ページの整形ルール、文体メモ、「自分について」（名前、結びの言葉、仕事）。モードのキーはそれぞれのコンピュータに残ります。API キーがフォルダに書き込まれることはありません。",
+    "ko": "각 Mac과 PC에서 같은 폴더(iCloud Drive, OneDrive, Dropbox…)를 고르면 다음 내용이 모두에서 같게 유지되고 항목별로 병합됩니다: 어휘와 교정 쌍, 별표, 학습한 단어와 잊은 단어, 스니펫, 내 모드와 그 예시, 모델, 순서, 앱 설정, 그리고 ‘스타일’ 페이지의 정리 규칙, 글쓰기 스타일 메모, ‘내 소개’(이름, 맺음말, 하는 일). 모드의 키는 각 컴퓨터에 남습니다. API 키는 폴더에 절대 기록되지 않습니다.",
+    "es": "Elige la misma carpeta (iCloud Drive, OneDrive, Dropbox…) en cada Mac y PC para mantener esto igual en todos, combinado entrada por entrada: tu vocabulario con sus correcciones, estrellas y términos aprendidos y olvidados; los fragmentos; tus modos con sus ejemplos, modelo y orden; los ajustes de apps; y las reglas de limpieza, la nota de estilo y «Sobre mí» (tu nombre, despedida y trabajo) de la página Estilo. La tecla de cada modo se queda en su ordenador. Las claves de API nunca se escriben en la carpeta.",
+    "pt": "Escolha a mesma pasta (iCloud Drive, OneDrive, Dropbox…) em cada Mac e PC para manter isto igual em todos, mesclado item por item: o seu vocabulário com as correções, estrelas e termos aprendidos e esquecidos; os atalhos de texto; os seus modos com os exemplos, o modelo e a ordem; os ajustes de apps; e as regras de limpeza, a nota de estilo e “Sobre mim” (nome, despedida e trabalho) da página Estilo. A tecla de cada modo fica no próprio computador. As chaves de API nunca são gravadas na pasta.",
+    "ru": "Выберите одну и ту же папку (iCloud Drive, OneDrive, Dropbox…) на каждом Mac и ПК, и везде будет одинаковым, объединяясь запись за записью: словарь с исправлениями, звёздочками, выученными и забытыми словами; фрагменты; ваши режимы с примерами, моделью и порядком; настройки приложений; а также правила обработки, заметка о стиле и «Обо мне» (имя, подпись, работа) со страницы «Стиль». Клавиша режима остаётся на своём компьютере. Ключи API никогда не записываются в папку.",
+    "fr": "Choisissez le même dossier (iCloud Drive, OneDrive, Dropbox…) sur chaque Mac et PC pour garder ceci identique partout, fusionné entrée par entrée : votre vocabulaire avec ses corrections, ses étoiles et les termes appris et oubliés ; vos extraits ; vos modes avec leurs exemples, leur modèle et leur ordre ; les réglages des apps ; et, sur la page Style, les règles de nettoyage, la note de style et « À propos de moi » (nom, formule de fin et travail). La touche d’un mode reste sur son ordinateur. Les clés d’API ne sont jamais écrites dans le dossier.",
+    "de": "Wähle auf jedem Mac und PC denselben Ordner (iCloud Drive, OneDrive, Dropbox…), damit Folgendes überall gleich bleibt, Eintrag für Eintrag zusammengeführt: dein Vokabular mit Korrekturen, Sternen, gelernten und vergessenen Begriffen; Textbausteine; deine Modi mit Beispielen, Modell und Reihenfolge; App-Einstellungen; und von der Seite „Stil“ die Aufräumregeln, die Stilnotiz und „Über mich“ (Name, Grußformel und Arbeit). Die Taste eines Modus bleibt auf ihrem Computer. API-Schlüssel werden nie in den Ordner geschrieben."
   },
   "Stop Syncing": {
     "ja": "同期を停止",
@@ -8585,6 +8585,33 @@
     "fr": "{0} termes au-delà de la limite non ajoutés",
     "de": "{0} Begriffe über dem Limit nicht hinzugefügt"
   },
+  "1 term over the limit not added": {
+    "ja": "上限を超えた 1 語は追加していません",
+    "ko": "한도를 넘은 1개 단어는 추가하지 않음",
+    "es": "1 término por encima del límite no añadido",
+    "pt": "1 termo acima do limite não adicionado",
+    "ru": "не добавлено слов сверх лимита: 1",
+    "fr": "1 terme au-delà de la limite non ajouté",
+    "de": "1 Begriff über dem Limit nicht hinzugefügt"
+  },
+  "1 mode over the limit of {0} not added": {
+    "ja": "上限（{0} 個）を超えた 1 個のモードは追加していません",
+    "ko": "한도({0}개)를 넘은 1개 모드는 추가하지 않음",
+    "es": "1 modo por encima del límite de {0} no añadido",
+    "pt": "1 modo acima do limite de {0} não adicionado",
+    "ru": "не добавлено режимов сверх лимита ({0}): 1",
+    "fr": "1 mode au-delà de la limite de {0} non ajouté",
+    "de": "1 Modus über dem Limit von {0} nicht hinzugefügt"
+  },
+  "{0} modes over the limit of {1} not added": {
+    "ja": "上限（{1} 個）を超えた {0} 個のモードは追加していません",
+    "ko": "한도({1}개)를 넘은 {0}개 모드는 추가하지 않음",
+    "es": "{0} modos por encima del límite de {1} no añadidos",
+    "pt": "{0} modos acima do limite de {1} não adicionados",
+    "ru": "не добавлено режимов сверх лимита ({1}): {0}",
+    "fr": "{0} modes au-delà de la limite de {1} non ajoutés",
+    "de": "{0} Modi über dem Limit von {1} nicht hinzugefügt"
+  },
   "Hold and ask a question; the answer shows above the capsule": {
     "ja": "押したまま質問すると、答えがカプセルの上に表示されます",
     "ko": "누른 채로 질문하면 답이 캡슐 위에 표시됩니다",
@@ -8594,14 +8621,14 @@
     "fr": "Maintenez et demandez ; réponse au-dessus de la capsule",
     "de": "Halten und fragen; die Antwort erscheint über der Kapsel"
   },
-  "Shares vocabulary, snippets and app settings with your other computers. No keys.": {
-    "ja": "語彙、スニペット、アプリ設定をほかのコンピュータと共有します。キーは含みません。",
-    "ko": "어휘, 스니펫, 앱 설정을 다른 컴퓨터와 공유합니다. 키는 포함되지 않습니다.",
-    "es": "Comparte el vocabulario, los fragmentos y los ajustes de apps. Sin claves.",
-    "pt": "Compartilha vocabulário, atalhos de texto e ajustes de apps. Sem chaves.",
-    "ru": "Синхронизирует словарь, фрагменты и настройки приложений. Без ключей.",
-    "fr": "Partage le vocabulaire, les extraits et les réglages des apps. Sans clés.",
-    "de": "Teilt Vokabular, Textbausteine und App-Einstellungen. Ohne Schlüssel."
+  "Shares your words, snippets, modes, app settings and Style page with your other computers. No keys.": {
+    "ja": "語彙、スニペット、モード、アプリ設定、「スタイル」ページをほかのコンピュータと共有します。キーは含みません。",
+    "ko": "어휘, 스니펫, 모드, 앱 설정, ‘스타일’ 페이지를 다른 컴퓨터와 공유합니다. 키는 포함되지 않습니다.",
+    "es": "Comparte palabras, fragmentos, modos, ajustes de apps y la página Estilo. Sin claves.",
+    "pt": "Compartilha palavras, atalhos de texto, modos, ajustes de apps e a página Estilo. Sem chaves.",
+    "ru": "Синхронизирует слова, фрагменты, режимы, настройки приложений и страницу «Стиль». Без ключей.",
+    "fr": "Partage vos mots, extraits, modes, réglages des apps et la page Style. Sans clés.",
+    "de": "Teilt Wörter, Textbausteine, Modi, App-Einstellungen und die Seite „Stil“. Ohne Schlüssel."
   },
   "{0} changes in {1} of {2} paragraphs": {
     "ja": "{2} 段落中 {1} 段落に {0} か所の変更",
@@ -8809,6 +8836,15 @@
     "ru": "Настройка приложения «{0}»",
     "fr": "Réglage d’app « {0} »",
     "de": "App-Einstellung „{0}“"
+  },
+  "Mode “{0}”": {
+    "ja": "モード「{0}」",
+    "ko": "모드 “{0}”",
+    "es": "Modo «{0}»",
+    "pt": "Modo “{0}”",
+    "ru": "Режим «{0}»",
+    "fr": "Mode « {0} »",
+    "de": "Modus „{0}“"
   },
   "Clean-up rules": {
     "ja": "整形ルール",

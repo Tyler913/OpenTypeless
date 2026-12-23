@@ -1389,7 +1389,7 @@ public static class UISnapshots
     public static KeptVersionsDialog.Sample? SyncKeptSample { get; private set; }
 
     /// <summary>
-    /// Four made-up kept versions, newest first: a snippet and an app setting from a Mac, a style note from another PC, and a
+    /// Four made-up kept versions, newest first: a snippet and a mode (WO-199) from a Mac, a style note from another PC, and a
     /// learned term removed here that the Mac still had. The same as macOS' with the computers swapped.
     /// </summary>
     private static KeptVersionsDialog.Sample KeptSample()
@@ -1400,14 +1400,11 @@ public static class UISnapshots
                                        System.Text.Json.Nodes.JsonObject keptValue, string from, long ago) =>
             new(collection, key, SyncFolder.KeptName(collection, current ?? keptValue, key), current, keptValue, from,
                 now - (ago + 30) * Minute, now - ago * Minute);
-        System.Text.Json.Nodes.JsonObject MakeProfile(string instructions) => new()
-        {
-            ["name"] = "Slack", ["windowsApp"] = "slack.exe", ["instructions"] = instructions,
-        };
+        System.Text.Json.Nodes.JsonObject MakeMode(string instruction) => SyncFolder.ModeValue(new CustomMode("sample-mode", "Email reply", instruction));
         var versions = new List<SyncFolder.KeptVersion>
         {
             MakeVersion("snippets", "addr", SyncFolder.SnippetValue("addr", "12 Oak St"), SyncFolder.SnippetValue("addr", "12 Oak Street"), "sample-mac", 2),
-            MakeVersion("profiles", "slack", MakeProfile("Casual, short replies."), MakeProfile("Casual. No emoji."), "sample-mac", 40),
+            MakeVersion("modes", "sample-mode", MakeMode("A short, friendly reply."), MakeMode("A short, formal reply."), "sample-mac", 40),
             MakeVersion("settings", "styleNote", SyncFolder.SettingValue("styleNote", "Short sentences. Plain words."),
                     SyncFolder.SettingValue("styleNote", "Short sentences."), "sample-laptop", 180),
             MakeVersion("learned", "lovelace", null, SyncFolder.LearnedValue("Lovelace", ["love lace"], DateTimeOffset.Now), "sample-mac", 600),

@@ -4,7 +4,7 @@ using TypelessCore;
 namespace OpenTypeless.Services;
 
 /// <summary>
-/// Keeps the vocabulary (with its pairs), snippets, learned terms, app settings and clean-up preferences the same on every
+/// Keeps the vocabulary (with its pairs), snippets, learned terms, modes, app settings and the Style page the same on every
 /// PC and Mac that points at one folder (WO-76): General › Settings file › Sync folder. Off until a folder is picked.
 /// <see cref="SyncFolder"/> does the merge; this reads and writes the folder. It syncs at launch, 2 s after a change here,
 /// when the file in the folder changes (<see cref="FileSystemWatcher"/>) and every 5 minutes. A removal waits for its Undo
@@ -110,7 +110,7 @@ public sealed class FolderSync
             AppLog.Info("sync", "Use this on the snapshot's sample: nothing done");
             return;
         }
-        if (Folder is null) return;
+        if (Folder is null || !HasRoom(version)) return;
         var snapshot = _settings.SyncSnapshot();
         var live = SyncFolder.UseKept(version, snapshot, AppSettings.SyncPlatform);
         if (SyncFolder.SameSnapshot(live, snapshot))
@@ -124,6 +124,10 @@ public sealed class FolderSync
         StatusChanged?.Invoke();
         Schedule(SyncFolder.Debounce, forced: true);
     }
+
+    /// <summary>Whether Use this has room for <paramref name="version"/> (WO-199): not for a deleted mode while there are as many as there can be.</summary>
+    public bool HasRoom(SyncFolder.KeptVersion version) =>
+        SyncFolder.HasRoom(version, SyncFolder.ModeItems(_settings.SyncedModes), _settings.SyncModeLimit);
 
     /// <summary>Dismiss (WO-86): the kept value goes, here and on every computer at the next sync; the value stays as it is.</summary>
     public void Dismiss(SyncFolder.KeptVersion version)
@@ -273,19 +277,20 @@ public sealed class FolderSync
         _running = true;
         var device = _settings.SyncDevice;
         var unreadableSince = _unreadableSince;
+        var modeLimit = _settings.SyncModeLimit;
         var ticket = _runs.Begin(folder);
         _ = Task.Run(() =>
         {
             Outcome outcome;
             try
             {
-                outcome = Run(folder, snapshot, state, device, dismissals, unreadableSince, DateTimeOffset.UtcNow);
+                outcome = Run(folder, snapshot, state, device, dismissals, modeLimit, unreadableSince, DateTimeOffset.UtcNow);
             }
             catch (Exception e)
             {
                 outcome = new Outcome(null, StatusKind.Failed, e.Message, unreadableSince, null);
             }
-            _dispatcher?.TryEnqueue(() => Finish(outcome, snapshot, ticket));
+            _dispatcher?.TryEnqueue(() => Finish(outcome, snapshot, modeLimit, ticket));
         });
     }
 
@@ -299,7 +304,7 @@ public sealed class FolderSync
         _settings.SyncRestoredModes = true;
     }
 
-    private void Finish(Outcome outcome, Dictionary<string, List<SyncFolder.Item>> snapshot, SyncFolder.Runs.Ticket ticket)
+    private void Finish(Outcome outcome, Dictionary<string, List<SyncFolder.Item>> snapshot, int modeLimit, SyncFolder.Runs.Ticket ticket)
     {
         _running = false;
         if (Folder is not { } current)
@@ -318,10 +323,11 @@ public sealed class FolderSync
         _unreadableSince = outcome.UnreadableSince;
         if (outcome.Plan is { } plan)
         {
-            if (SyncFolder.SameSnapshot(_settings.SyncSnapshot(), snapshot))
+            // A blank mode made meanwhile takes a place of its own (WO-199).
+            if (SyncFolder.SameSnapshot(_settings.SyncSnapshot(), snapshot) && _settings.SyncModeLimit == modeLimit)
             {
-                _settings.ApplySynced(plan.Live, snapshot);
-                // Without the vocabulary terms left out for the limit, so they aren't taken for removals next time.
+                _settings.ApplySynced(plan.Live, snapshot, plan.Joined);
+                // Without the vocabulary terms and modes left out for the limit, so they aren't taken for removals next time.
                 _state = plan.State;
                 SaveState(plan.State);
                 RefreshKept(plan.State);
@@ -330,7 +336,7 @@ public sealed class FolderSync
                 if (!plan.Changes.IsEmpty)
                 {
                     _lastChanges = (plan.Changes, DateTimeOffset.Now);
-                    AppLog.Info("sync", $"{plan.Changes.Added} added, {plan.Changes.Updated} updated, {plan.Changes.Removed} removed, {plan.Changes.OverLimit} over the limit");
+                    AppLog.Info("sync", $"{plan.Changes.Added} added, {plan.Changes.Updated} updated, {plan.Changes.Removed} removed, {plan.Changes.OverLimit} over the limit, {plan.Changes.ModesOverLimit} modes over theirs");
                 }
                 SyncedAt = DateTimeOffset.Now;
                 RecentChanges = _lastChanges is { } recent && DateTimeOffset.Now - recent.At < TimeSpan.FromHours(1) ? recent.Changes : null;
@@ -386,7 +392,7 @@ public sealed class FolderSync
 
     private static Outcome Run(string folder, Dictionary<string, List<SyncFolder.Item>> snapshot,
                                Dictionary<string, Dictionary<string, SyncFolder.Entry>> state, string device,
-                               IReadOnlyDictionary<string, long> dismissals,
+                               IReadOnlyDictionary<string, long> dismissals, int modeLimit,
                                DateTimeOffset? unreadableSince, DateTimeOffset now)
     {
         if (!Directory.Exists(folder))
@@ -442,7 +448,7 @@ public sealed class FolderSync
         if (main is not null) remotes.Add(main.Entries);
         remotes.AddRange(copies.Select(c => c.File.Entries));
         var plan = SyncFolder.MakePlan(snapshot, state, remotes, device, AppSettings.SyncPlatform, now.ToUnixTimeMilliseconds(),
-                                       dismissals: dismissals);
+                                       dismissals: dismissals, modeLimit: modeLimit);
         // This PC's name beside its ID (WO-86), written once, or when it's renamed.
         var known = main?.Extra ?? new System.Text.Json.Nodes.JsonObject();
         var extra = SyncFolder.NamingDevice(known, device, ComputerName());

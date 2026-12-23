@@ -63,6 +63,10 @@ struct ModeEditor<Key: View, KeyProblem: View>: View {
             optionsSection
                 .overlay(alignment: .topLeading) { samplePicker }
         }
+        // The sync folder brought another computer's edit (WO-199): a field that shows what was kept shows it, and one
+        // that's being typed in stays as it is.
+        .onChange(of: mode.name) { old, new in if Self.shows(self.name, old) { self.name = new } }
+        .onChange(of: mode.instruction) { old, new in if Self.shows(self.instruction, old) { self.instruction = new } }
         .onDisappear { self.sayWhatWasKept() }
         .onAppear {
             // What waited may be valid by now: the mode that had the name is gone.
@@ -76,6 +80,11 @@ struct ModeEditor<Key: View, KeyProblem: View>: View {
     private var place: String {
         let typed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         return typed.isEmpty ? L("新建模式", "New mode") : typed
+    }
+
+    /// Whether a field has the text that was kept, but for the spaces around it.
+    private static func shows(_ field: String, _ kept: String) -> Bool {
+        field.trimmingCharacters(in: .whitespacesAndNewlines) == kept
     }
 
     // MARK: What it does

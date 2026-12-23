@@ -4,7 +4,7 @@ using System.Text.Json.Nodes;
 namespace TypelessCore.Tests;
 
 /// <summary>The sync folder (WO-76), against the cases the macOS tests read too.</summary>
-public class SyncFolderTests
+public class SyncFolderTests : EnglishUi
 {
     private static JsonObject Cases([CallerFilePath] string source = "") =>
         JsonNode.Parse(File.ReadAllText(Path.Combine(Path.GetDirectoryName(source)!, "..", "..", "..", "testdata", "sync-cases.json")))!.AsObject();
@@ -57,12 +57,15 @@ public class SyncFolderTests
             var expected = item["expected"]!;
             var plan = SyncFolder.MakePlan(Snapshot(item["snapshot"]!.AsObject()), Entries(item["state"]!.AsObject()), remotes,
                                            item["device"]!.GetValue<string>(), platform, item["now"]!.GetValue<long>(),
-                                           item["vocabularyLimit"]?.GetValue<int>() ?? VocabularyTransfer.MaxTerms);
+                                           item["vocabularyLimit"]?.GetValue<int>() ?? VocabularyTransfer.MaxTerms,
+                                           modeLimit: item["modeLimit"]?.GetValue<int>() ?? CustomModes.Limit);
             Assert.True((expected["unreadable"]?.GetValue<int>() ?? 0) == unreadable, name);
             var changes = expected["changes"]!;
             Assert.Equal((changes["added"]!.GetValue<int>(), changes["updated"]!.GetValue<int>(), changes["removed"]!.GetValue<int>(),
-                          changes["overLimit"]?.GetValue<int>() ?? 0),
-                         (plan.Changes.Added, plan.Changes.Updated, plan.Changes.Removed, plan.Changes.OverLimit));
+                          changes["overLimit"]?.GetValue<int>() ?? 0, changes["modesOverLimit"]?.GetValue<int>() ?? 0),
+                         (plan.Changes.Added, plan.Changes.Updated, plan.Changes.Removed, plan.Changes.OverLimit, plan.Changes.ModesOverLimit));
+            var joined = (expected["joined"]?.AsObject() ?? []).ToDictionary(p => p.Key, p => p.Value!.GetValue<string>());
+            Assert.True(joined.Order().SequenceEqual(plan.Joined.Order()), $"{name}: joined");
             var live = new JsonObject();
             foreach (var (collection, items) in plan.Live)
                 live[collection] = new JsonArray(items.Select(i => (JsonNode)i.Value.DeepClone()).ToArray());
@@ -366,6 +369,134 @@ public class SyncFolderTests
         // Taken off by the speaker afterwards, it's a change like any other.
         var off = SyncFolder.MakePlan(lost, state, [state], "win", "Windows", 2000);
         Assert.True(SyncFolder.SameSnapshot(off.Live, lost));
+    }
+
+    // MARK: Modes (WO-199)
+
+    /// <summary>A mode with everything set. A new field left out here, or in KnownFields, fails the test below.</summary>
+    private static readonly CustomMode FullMode = new("MODE-1", "Email reply", "Turn it into an email.", IsOn: false, Context: ModeContext.Selection,
+        Model: "small-1", ModelProvider: "openrouter", Examples: new ExampleList([new ModeExample("tell sam yes", "Hi Sam,\n\nYes.")]));
+
+    private static readonly Dictionary<string, Dictionary<string, SyncFolder.Entry>> Nothing = [];
+
+    [Fact]
+    public void AModeComesBackWhole()
+    {
+        var none = new CustomMode("", "", "");
+        foreach (var property in typeof(CustomMode).GetProperties().Where(p => p.CanWrite))
+            Assert.False(Equals(property.GetValue(FullMode), property.GetValue(none)), $"{property.Name} is set above");
+        var value = SyncFolder.ModeValue(FullMode);
+        var known = SyncFolder.KnownFields("modes", "Windows");
+        Assert.All(value, field => Assert.Contains(field.Key, known));
+        Assert.Equal(typeof(CustomMode).GetProperties().Count(p => p.CanWrite), value.Count);
+        var snapshot = SyncFolder.ModeItems([FullMode]);
+        var there = SyncFolder.MakePlan(snapshot, Nothing, [], "mac", "macOS", 1000);
+        Assert.True(SyncFolder.SameSnapshot(there.Live, snapshot));
+        var here = SyncFolder.MakePlan(SyncFolder.ModeItems([]), Nothing, [there.Entries], "win", "Windows", 2000);
+        Assert.Equal([FullMode], SyncFolder.ModesFrom(here.Live["modes"]));
+        Assert.Equal(1, here.Changes.Added);
+    }
+
+    [Fact]
+    public void ModeSlotsMatchSharedCases()
+    {
+        foreach (var item in Cases()["modeSlots"]!.AsArray())
+        {
+            static Dictionary<int, string> Slots(JsonNode? node) => node!.AsObject().ToDictionary(p => int.Parse(p.Key), p => p.Value!.GetValue<string>());
+            var joined = (item!["joined"]?.AsObject() ?? []).ToDictionary(p => p.Key, p => p.Value!.GetValue<string>());
+            var (slots, cleared) = SyncFolder.ModeSlots(Slots(item["slots"]), item["modes"]!.AsArray().Select(m => m!.GetValue<string>()).ToList(), joined);
+            var name = item["name"]!.GetValue<string>();
+            Assert.True(slots.OrderBy(s => s.Key).SequenceEqual(Slots(item["expected"]!["slots"]).OrderBy(s => s.Key)), name);
+            Assert.True(cleared.SequenceEqual(item["expected"]!["cleared"]!.AsArray().Select(c => c!.GetValue<int>())), name);
+        }
+    }
+
+    [Fact]
+    public void ModeTextsMatchSharedCases()
+    {
+        foreach (var item in Cases()["modeTexts"]!.AsArray())
+        {
+            var version = new SyncFolder.KeptVersion("modes", "A-1", "Email reply", item!["current"] as JsonObject, item["kept"]!.AsObject(), "mac", 1, 2);
+            var (here, kept) = SyncFolder.KeptTexts(version);
+            Assert.Equal((item["name"]!.GetValue<string>(), item["expected"]!["here"]?.GetValue<string>(), item["expected"]!["kept"]!.GetValue<string>()),
+                         (item["name"]!.GetValue<string>(), here, kept));
+        }
+    }
+
+    [Fact]
+    public void AKeptModeComesBackUnderItsNameWhileThereIsRoom()
+    {
+        var kept = SyncFolder.ModeValue(FullMode with { Id = "OTHER" });
+        var version = new SyncFolder.KeptVersion("modes", "MODE-1", "Email reply", null, kept, "mac", 1, 2);
+        var modes = Enumerable.Range(1, 5).Select(i => new CustomMode($"M-{i}", i == 1 ? "email reply" : $"Mode {i}", "Do it.")).ToList();
+        var used = SyncFolder.UseKept(version, SyncFolder.ModeItems(modes), "Windows");
+        Assert.True(SyncFolder.HasRoom(version, SyncFolder.ModeItems(modes)));
+        // Its own ID, whichever mode's version it was, and a name nobody has: Settings would drop a second "Email reply".
+        Assert.Equal(("MODE-1", "Email reply 2"), SyncFolder.ModesFrom(used["modes"]).Select(m => (m.Id, m.Name)).Last());
+        modes.Add(new CustomMode("M-6", "Mode 6", "Do it."));
+        Assert.False(SyncFolder.HasRoom(version, SyncFolder.ModeItems(modes)));
+        Assert.True(SyncFolder.HasRoom(version with { Key = "M-6" }, SyncFolder.ModeItems(modes)));
+        Assert.True(SyncFolder.HasRoom(version with { Collection = "snippets" }, SyncFolder.ModeItems(modes)));
+    }
+
+    /// <summary>
+    /// Three computers that add, edit, move, switch and delete modes and sync in any order end with the same modes in the same
+    /// order, each name once, and nothing left to do.
+    /// </summary>
+    [Fact]
+    public void ComputersThatSyncInAnyOrderEndTheSame()
+    {
+        for (var seed = 0; seed < 200; seed++)
+        {
+            var random = new Random(seed);
+            var file = Nothing;
+            var states = new[] { Nothing, Nothing, Nothing };
+            var modes = new List<CustomMode>[] { [], [], [] };
+            long now = 1000;
+            var made = 0;
+            void Sync(int device)
+            {
+                var plan = SyncFolder.MakePlan(SyncFolder.ModeItems(modes[device]), states[device], [file], $"d{device}", "Windows", now += random.Next(3));
+                var live = SyncFolder.ModesFrom(plan.Live["modes"]);
+                Assert.Equal(plan.Live["modes"].Count, live.Count);
+                Assert.True(live.Count <= CustomModes.Limit);
+                (file, states[device], modes[device]) = (plan.Entries, plan.State, live);
+            }
+            for (var step = 0; step < 40; step++)
+            {
+                var device = random.Next(3);
+                var mine = modes[device];
+                now += random.Next(3);
+                switch (random.Next(6))
+                {
+                    case 0 when made < 6:
+                        // From a small set of examples, so some are made twice.
+                        var name = $"Mode {random.Next(3)}";
+                        if (CustomModes.Validate(name, "Do it.", mine) is null) mine.Add(new CustomMode($"{random.Next(1000):D3}-{made++}", name, $"Do {random.Next(2)}."));
+                        break;
+                    case 1 when mine.Count > 0:
+                        var index = random.Next(mine.Count);
+                        mine[index] = mine[index] with { Instruction = $"Do {random.Next(4)}.", IsOn = random.Next(2) == 0 };
+                        break;
+                    case 2 when mine.Count > 1:
+                        modes[device] = ModeList.Moved(mine[0].Id, 1, mine);
+                        break;
+                    case 3 when mine.Count > 0 && random.Next(3) == 0:
+                        mine.RemoveAt(random.Next(mine.Count));
+                        break;
+                    default:
+                        Sync(device);
+                        break;
+                }
+            }
+            for (var round = 0; round < 4; round++)
+                for (var device = 0; device < 3; device++) Sync(device);
+            Assert.True(modes[0].SequenceEqual(modes[1]) && modes[1].SequenceEqual(modes[2]), $"seed {seed}");
+            Assert.Equal(modes[0].Count, modes[0].Select(m => m.Name.ToLowerInvariant()).Distinct().Count());
+            var settled = file;
+            Sync(random.Next(3));
+            Assert.True(SyncFolder.SameEntries(settled, file), $"seed {seed} settles");
+        }
     }
 
     [Fact]

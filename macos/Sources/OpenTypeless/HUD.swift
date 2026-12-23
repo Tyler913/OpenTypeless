@@ -346,6 +346,14 @@ final class HUDController {
                              userInfo: [.announcement: text, .priority: NSAccessibilityPriorityLevel.high.rawValue])
     }
 
+    /// The running dictation is another mode's now (WO-207): the capsule's badge shows it, VoiceOver says it.
+    func announceMode(_ name: String) {
+        guard model.phase == .recording, !UISnapshots.active else { return }
+        NSAccessibility.post(element: NSApplication.shared, notification: .announcementRequested,
+                             userInfo: [.announcement: L("模式：\(name)", "Mode: \(name)"),
+                                        .priority: NSAccessibilityPriorityLevel.high.rawValue])
+    }
+
     /// A notice that waits its turn: shown now when the capsule is empty, otherwise once what it shows has gone (the
     /// text of a dictation on its way, a notice about it, or a recording), so it never covers or cuts short any of them.
     /// A newer one takes the place of one still waiting.

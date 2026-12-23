@@ -139,7 +139,7 @@ public enum SettingsIndex {
         row("keys", ("翻译", "Translate"), ("翻译成", "Translate into"), "target language, 目标语言", .both),
         row("keys", ("翻译", "Translate"), ("语言", "Language"), "translation language, 语言", .both),
         row("keys", ("翻译", "Translate"), ("切换键", "Switch key"), "modifier, key, translation mode, 切换", .both),
-        row("keys", ("模式", "Modes"), ("你的模式", "Your modes"), "custom modes, my modes, own modes, instruction, 自定义模式, 我的模式", .both),
+        row("keys", ("模式", "Modes"), ("你的模式", "Your modes"), "custom modes, my modes, own modes, instruction, switch mode while speaking, number keys, 自定义模式, 我的模式, 切换模式, 数字键", .both),
         row("keys", ("模式", "Modes"), ("新建模式", "New mode"), "add mode, create mode, custom mode, starter, 添加模式, 自定义模式", .both),
         section("keys", ("用法", "How it works"), "hold, tap, hands-free, toggle, esc, 免手持, 轻点", .both),
         section("keys", ("说完即发送", "Finish and send"), "send, enter, return, submit, 发送, 回车", .both),

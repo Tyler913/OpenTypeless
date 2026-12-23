@@ -319,6 +319,9 @@ enum UISnapshots {
         model.preview = ""
         model.badge = CustomModes.badge(sampleModes[2].name)
         try saveHUD("hud-custom")
+        // WO-207: another mode picked while speaking, its name whole.
+        model.badge = CustomModes.badge(sampleModes[0].name)
+        try saveHUD("hud-mode")
         model.badge = nil
         // WO-75: a question's answer in its card, with Insert, Copy and Open in Scratchpad (made-up text, no request).
         let ask = AskCardModel()

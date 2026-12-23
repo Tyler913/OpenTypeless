@@ -111,6 +111,21 @@ public sealed record Hotkey(
         : KeyCode == VK_RMENU ? HotkeyModifiers.Alt | HotkeyModifiers.Control
         : ModifierFlag;
 
+    /// <summary>
+    /// The modifiers a digit is pressed with in a hands-free recording, to pick a mode (WO-207); null when this key itself is
+    /// held again (see <see cref="ModeDigits.HandsFreeModifiers"/>).
+    /// </summary>
+    [JsonIgnore]
+    public HotkeyModifiers? DigitModifiers =>
+        (HotkeyModifiers?)ModeDigits.HandsFreeModifiers((int)Modifiers, IsModifierOnly, (int)HotkeyModifiers.Shift);
+
+    /// <summary>
+    /// The keys that pick the mode <paramref name="digit"/> stands for while this key's dictation runs (WO-207), as key
+    /// caps: "Right Alt" "2", or a combination's modifiers, which work held and hands-free, "Alt" "2".
+    /// </summary>
+    public IReadOnlyList<string> DigitCaps(int digit) =>
+        [.. DigitModifiers is null ? KeyCaps : KeyCaps.SkipLast(1), digit.ToString(System.Globalization.CultureInfo.InvariantCulture)];
+
     /// <summary>As shortcuts are compared (see <see cref="ShortcutMap"/>).</summary>
     [JsonIgnore]
     public KeyChord Chord => new(KeyCode, (int)Modifiers, IsModifierOnly);

@@ -29,6 +29,9 @@ public enum SessionEffect: Equatable, Sendable {
     /// The running recording becomes this mode's, while that mode is still switched on; the app reports
     /// `DictationSession.switched` when it did.
     case switchMode(RecordingMode)
+    /// The running recording becomes the speaker's own mode with this `CustomMode.id`, or (nil) plain dictation, picked
+    /// with a digit (WO-207, see `ModeDigits`); the app reports `DictationSession.switched`.
+    case runMode(String?)
     /// Stop without inserting anything: a recording is thrown away, a dictation being processed keeps what was
     /// transcribed, as cancelled. Silently: without "Cancelled" in the capsule.
     case cancel(silently: Bool)
@@ -45,6 +48,7 @@ public enum SessionEffect: Equatable, Sendable {
         case .startRecording: return "startRecording"
         case .finishRecording: return "finishRecording"
         case let .switchMode(mode): return "switchMode:\(mode.rawValue)"
+        case let .runMode(id): return "runMode:\(id ?? RecordingMode.dictation.rawValue)"
         case let .cancel(silently): return silently ? "cancel:silently" : "cancel"
         case .keepCancelled: return "keepCancelled"
         case .pasteLastDropped: return "pasteLastDropped"
@@ -85,6 +89,26 @@ public struct DictationSession: Sendable {
     public private(set) var customSlot: Int?
     /// What the running recording is for; plain dictation at every start.
     public private(set) var mode: RecordingMode = .dictation
+    /// The speaker's own mode (`CustomMode.id`) a recording made with the dictation key is finished in: the one the app's
+    /// profile runs (WO-135), or the one picked last with a digit (WO-207); nil for the clean-up. `mode` is `dictation`
+    /// meanwhile: the key's release ends it as any dictation.
+    public private(set) var ownMode: String?
+    /// Digits pick modes (`ModeDigits.offered`), and in a hands-free recording they're pressed with the dictation key held
+    /// again: its press then ends the recording only as it's let go of, or once it was held for `stopHoldLimit`, and not
+    /// when a digit came with it (WO-207).
+    public var digitsHoldStop = false
+    /// How long the dictation key, held again in a hands-free recording, waits for a digit, in seconds: held longer, it
+    /// means stop, and the recording ends without waiting for the release (see `stopHeld`).
+    public static let stopHoldLimit: TimeInterval = 1
+    /// The dictation key is held again in a hands-free recording, which ends as it's let go of (see `digitsHoldStop`).
+    private var stopWaits = false
+    /// Counts those presses.
+    private var stopPresses = 0
+    /// A digit came with it: the recording goes on.
+    private var digitCame = false
+    /// A press of the dictation key ended the recording, and it hasn't been let go of: a digit with it was meant for the
+    /// dictation, and mustn't land in the text (`ModeDigits.Run.ended`).
+    private var endedByPress = false
     /// The send key that ended this recording (see `SendKey`): pressed in the app once the text is pasted there, for
     /// this dictation only. Off unless it was pressed.
     public private(set) var sendKey: SendKey = .off
@@ -111,6 +135,7 @@ public struct DictationSession: Sendable {
     /// hands-free recording it ends it. Otherwise (held down already, or the last dictation still being processed)
     /// nothing.
     public mutating func hotkeyDown() -> [SessionEffect] {
+        endedByPress = false
         switch phase {
         case .idle:
             isLocked = false
@@ -119,15 +144,41 @@ public struct DictationSession: Sendable {
             startsCustom = nil
             return dropPasteLast() + [.startRecording]
         case .recording where handsFree:
-            return [.finishRecording]
+            guard digitsHoldStop, !mode.isHeldMode else {
+                endedByPress = true
+                return [.finishRecording]
+            }
+            stopWaits = true
+            stopPresses += 1
+            digitCame = false
+            return []
         case .recording, .processing:
             return []
         }
     }
 
-    /// The dictation hotkey was let go of at `time`: a tap makes the recording hands-free, a hold ends it. A question's
-    /// recording goes by the Ask shortcut's keys instead (see `askUp`).
+    /// The press that waits, in a hands-free recording, for a digit or its release, by its number; nil when none does. The
+    /// app reports it with `stopHeld` once it has waited for `stopHoldLimit`.
+    public var waitingStop: Int? { stopWaits ? stopPresses : nil }
+
+    /// The dictation key has been held for `stopHoldLimit` since the press `press`: without a digit so far, it means stop.
+    /// Nothing when it was let go of meanwhile, or the recording ended some other way.
+    public mutating func stopHeld(_ press: Int) -> [SessionEffect] {
+        guard phase == .recording, stopWaits, press == stopPresses, !digitCame else { return [] }
+        stopWaits = false
+        endedByPress = true
+        return [.finishRecording]
+    }
+
+    /// The dictation hotkey was let go of at `time`: a tap makes the recording hands-free, a hold ends it, and so does
+    /// letting go of it when it was held again hands-free (see `digitsHoldStop`). A question's recording goes by the Ask
+    /// shortcut's keys instead (see `askUp`). Told at every release, whatever the phase.
     public mutating func hotkeyUp(at time: TimeInterval) -> [SessionEffect] {
+        endedByPress = false
+        if stopWaits {
+            stopWaits = false
+            return phase == .recording && !digitCame ? [.finishRecording] : []
+        }
         guard phase == .recording, !mode.isHeldMode, !handsFree, let pressedAt else { return [] }
         if HotkeyPress.isTap(pressedAt: pressedAt, releasedAt: time) {
             handsFree = true
@@ -139,13 +190,39 @@ public struct DictationSession: Sendable {
     /// Another key went down at `time` while recording: a registered chord switches the recording's mode (not to the
     /// one it has); otherwise, soon after the press, it makes a key combination with the hotkey, which isn't a
     /// dictation.
-    public func otherKey(_ keyCode: Int64, at time: TimeInterval) -> [SessionEffect] {
+    public mutating func otherKey(_ keyCode: Int64, at time: TimeInterval) -> [SessionEffect] {
         // A question is asked on its own shortcut, not with the hotkey held: there's no chord, nor a combination with it.
         guard phase == .recording, !mode.isHeldMode, let pressedAt else { return [] }
+        // The key held again to end a hands-free recording, and no digit so far: it ends now, before that key does anything
+        // in the app in front, as it did when the press itself ended it.
+        if stopWaits {
+            guard !digitCame else { return [] }
+            stopWaits = false
+            return [.finishRecording]
+        }
         switch chords.otherKey(keyCode, pressedAt: pressedAt, at: time, handsFree: handsFree) {
         case let .switchMode(newMode): return newMode == mode ? [] : [.switchMode(newMode)]
         case .cancel: return [.cancel(silently: true)]
         case .ignore: return []
+        }
+    }
+
+    /// A digit went down that the keyboard kept for the dictation (WO-207, see `ModeDigits.takes`): the recording becomes
+    /// that one's of `modes`, or with 0 plain dictation, whatever it was before. Nothing for the mode it has, for a digit
+    /// without a mode that can run, and for a recording on a key of its own.
+    public mutating func digitDown(_ digit: Int, modes: [CustomMode]) -> [SessionEffect] {
+        guard phase == .recording, !mode.isHeldMode else { return [] }
+        if stopWaits { digitCame = true }
+        guard let pick = ModeDigits.picked(digit, modes: modes), mode != .dictation || pick.id != ownMode else { return [] }
+        return [.runMode(pick.id)]
+    }
+
+    /// What the keyboard is to know about the dictation, for the digits.
+    public var digitRun: ModeDigits.Run {
+        switch phase {
+        case .idle: return endedByPress ? .ended : .idle
+        case .processing: return endedByPress ? .ended : .other
+        case .recording: return mode.isHeldMode ? .other : handsFree ? .handsFree : .held
         }
     }
 
@@ -308,14 +385,18 @@ public struct DictationSession: Sendable {
         sendKey = .off
         mode = startsAsk ? .ask : startsCustom != nil ? .custom : .dictation
         customSlot = startsAsk ? nil : startsCustom
+        ownMode = nil
+        stopWaits = false
+        endedByPress = false
         startsAsk = false
         startsCustom = nil
         deliversByPaste = true
     }
 
-    /// The running recording is `mode`'s from now on.
-    public mutating func switched(to mode: RecordingMode) {
+    /// The running recording is `mode`'s from now on; a dictation's, the speaker's own mode `ownMode`'s (nil: the clean-up).
+    public mutating func switched(to mode: RecordingMode, ownMode: String? = nil) {
         self.mode = mode
+        self.ownMode = mode == .dictation ? ownMode : nil
     }
 
     /// The recording has ended and is being transcribed.
@@ -348,6 +429,8 @@ public struct DictationSession: Sendable {
         startsAsk = false
         startsCustom = nil
         customSlot = nil
+        ownMode = nil
+        stopWaits = false
         sendKey = .off
         mode = .dictation
     }

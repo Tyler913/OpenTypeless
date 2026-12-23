@@ -33,7 +33,8 @@ public readonly record struct CardInput(int VirtualKey, bool IsMouse, int X, int
 /// The hook runs on its own thread with its own message loop, so a busy UI thread can never make Windows
 /// drop it for being slow. Everything is passed through untouched except the keystrokes of a key-combination
 /// hotkey, which are swallowed so that e.g. Alt+Space doesn't also reach the focused app, Esc while a dictation
-/// is under way, the keys of an action's shortcut or of a mode chord, and the send key while recording.
+/// is under way, the keys of an action's shortcut or of a mode chord, the send key while recording, and the digits that
+/// pick another mode while a dictation runs (WO-207, <see cref="ModeDigits.Takes"/>).
 ///
 /// The press, release and other-key callbacks get the key event's own time, in seconds on the
 /// <see cref="Environment.TickCount64"/> clock (see <see cref="HotkeyPress"/>).
@@ -71,6 +72,8 @@ public sealed class HotkeyMonitor
     public Action<int, double>? OnModePress;
     public Action<int, double>? OnModeRelease;
     public Action<int, double>? OnModeOtherKey;
+    /// <summary>A digit that picks a mode went down while a dictation runs (WO-207): 0 to 6, by the key event's own time.</summary>
+    public Action<int, double>? OnModeDigit;
     /// <summary>The send key went down while recording (see <see cref="RecordingSendKey"/>).</summary>
     public Action? OnSendKey;
 
@@ -89,6 +92,18 @@ public sealed class HotkeyMonitor
 
     /// <summary>Keys that switch the recording's mode while the hotkey is held (see <see cref="ModeChords{TMode}"/>); kept from the focused app then.</summary>
     public volatile IReadOnlySet<int> ModeChordKeys = new HashSet<int>();
+
+    /// <summary>Whether 0 to 6 pick a mode while a dictation runs (WO-207, <see cref="ModeDigits.Offered"/>).</summary>
+    public volatile bool ModeDigitsOffered;
+
+    /// <summary>
+    /// What the dictation is doing, as the session says it at every change (<see cref="DictationSession.DigitRun"/>): the
+    /// digits are kept from the focused app only while it records. Set on the UI thread.
+    /// </summary>
+    public volatile ModeDigits.Run DictationRun;
+
+    /// <summary>Presses of the hotkey the session hasn't had yet (see <see cref="ModeDigits.Press"/>'s IsStarting).</summary>
+    private int _pressesWaiting;
 
     /// <summary>
     /// Keys whose key-down was swallowed as an action's shortcut or a mode chord: their auto-repeats and key-up go too.
@@ -240,7 +255,7 @@ public sealed class HotkeyMonitor
         {
             if (msg.message == Win32.WM_TIMER)
             {
-                ClearStaleDown();
+                ClearStaleDown(routine: true);
                 if (!_isDown && Install())
                 {
                     _routineReinstalls++;
@@ -296,14 +311,16 @@ public sealed class HotkeyMonitor
     /// Hook thread: a hotkey still marked down whose key isn't held any more had its release missed (the hook was gone
     /// for a while): it's let go of now, with its release, or the recording would go on as if the key were held. A
     /// modifier on its own goes through to the system, so <c>GetAsyncKeyState</c> knows it; a key combination's key is
-    /// swallowed, so its auto-repeats tell (<see cref="HeldKeys"/>).
+    /// swallowed, so its auto-repeats tell (<see cref="HeldKeys"/>). They stop when another key is pressed with it: the
+    /// <paramref name="routine"/> check doesn't end a recording for that (F5 held, and 2 pressed to pick a mode).
     /// </summary>
-    private void ClearStaleDown()
+    private void ClearStaleDown(bool routine = false)
     {
         if (!_isDown) return;
         var hotkey = _hotkey;
-        var held = hotkey.IsModifierOnly
-            ? (Win32.GetAsyncKeyState(hotkey.KeyCode) & 0x8000) != 0
+        var records = DictationRun is ModeDigits.Run.Held or ModeDigits.Run.HandsFree;
+        var held = routine && records ? HotkeyMayBeHeld(hotkey)
+            : hotkey.IsModifierOnly ? (Win32.GetAsyncKeyState(hotkey.KeyCode) & 0x8000) != 0
             : _held.IsHeld(hotkey.KeyCode, unchecked((uint)Environment.TickCount));
         if (held) return;
         _isDown = false;
@@ -311,6 +328,11 @@ public sealed class HotkeyMonitor
         Services.AppLog.Info("hotkey", "release missed while the hook was off, released now");
         Fire(OnRelease, HotkeyPress.TickTime(unchecked((uint)Environment.TickCount), Environment.TickCount64), "hotkey.release");
     }
+
+    /// <summary>Whether the hotkey's key is down as far as the system or the hook can tell (see <see cref="HeldKeys.MayBeHeld"/>).</summary>
+    private bool HotkeyMayBeHeld(Hotkey hotkey) => hotkey.IsModifierOnly
+        ? (Win32.GetAsyncKeyState(hotkey.KeyCode) & 0x8000) != 0
+        : _held.MayBeHeld(hotkey.KeyCode, unchecked((uint)Environment.TickCount));
 
     private bool Install()
     {
@@ -523,7 +545,7 @@ public sealed class HotkeyMonitor
                     if (hotkey.NeedsMenuMask) Win32.PostThreadMessage(_threadId, WM_SEND_MENU_MASK, 0, 0);
                     _pressedAt = time;
                     Services.AppLog.Info("hotkey", injected ? "press (injected)" : "press");
-                    Fire(OnPress, time, "hotkey.press");
+                    FirePress(time);
                 }
                 else if (up && _isDown)
                 {
@@ -540,6 +562,7 @@ public sealed class HotkeyMonitor
             }
             // Before a combination with the hotkey below, which could cancel the dictation instead.
             if (down && !injected && IsSendKey(vk, repeat, time, hotkey)) return SendKeyPressed(vk);
+            if (down && !injected && ModeDigitOf(vk, repeat, time, hotkey) is { } picked) return ModeDigitPressed(vk, picked, time, hotkey);
             if (vk == Hotkey.VK_ESCAPE) return HandleEscape(down) || (down && KeepsFromApp(vk, repeat));
             if (!down) return false;
             // A mode chord pressed with the hotkey counts, a modifier too (Right Alt + Shift translates), and is kept
@@ -590,7 +613,7 @@ public sealed class HotkeyMonitor
                     if ((hotkey.Modifiers & (HotkeyModifiers.Alt | HotkeyModifiers.Win)) != 0) SendMenuMask();
                     _pressedAt = time;
                     Services.AppLog.Info("hotkey", "press");
-                    Fire(OnPress, time, "hotkey.press");
+                    FirePress(time);
                 }
                 return true;
             }
@@ -606,6 +629,7 @@ public sealed class HotkeyMonitor
             // Otherwise the same key with other modifiers, which may be an action's shortcut (F5 dictates, Shift + F5 pastes).
         }
         if (down && !injected && IsSendKey(vk, repeat, time, hotkey)) return SendKeyPressed(vk);
+        if (down && !injected && ModeDigitOf(vk, repeat, time, hotkey) is { } digit) return ModeDigitPressed(vk, digit, time, hotkey);
         if (vk == Hotkey.VK_ESCAPE) return HandleEscape(down) || (down && KeepsFromApp(vk, repeat));
         if (!down) return false;
         // A new press only: the repeats of one that went through before the hotkey (Shift held, then ⌥Space) go through
@@ -695,6 +719,44 @@ public sealed class HotkeyMonitor
         return Swallow(vk);
     }
 
+    /// <summary>
+    /// The digit a key going down picks a mode with (WO-207), when it's the dictation's (see <see cref="ModeDigits.Takes"/>);
+    /// null for any other key, and always between dictations. Not an auto-repeat: the focused app has seen that key go down,
+    /// and must see it come up. Before a combination with the hotkey, which would cancel the dictation, and an action's
+    /// shortcut on the same keys, which does nothing while a dictation runs.
+    /// </summary>
+    private int? ModeDigitOf(int vk, bool repeat, double time, Hotkey hotkey)
+    {
+        // Every key typed comes through here: nothing is asked of the system unless a digit could count.
+        if (!ModeDigitsOffered || repeat || ModeDigits.DigitOf(vk) is not { } digit) return null;
+        var run = DictationRun;
+        var starting = Volatile.Read(ref _pressesWaiting) > 0;
+        if (run is ModeDigits.Run.Idle && !starting) return null;
+        // Its release may have been missed (the hook was off for a while): a digit typed on its own is the app's.
+        var held = _isDown && HotkeyMayBeHeld(hotkey);
+        var modifiers = CurrentModifiers();
+        // AltGr types characters with digits (AltGr + 2 on a French keyboard) and reads as Ctrl + Alt: never a hands-free
+        // recording's Ctrl + Alt.
+        if (!held && (Win32.GetAsyncKeyState(Hotkey.VK_RMENU) & 0x8000) != 0 && modifiers.HasFlag(HotkeyModifiers.Control)) return null;
+        // Nor the keypad with Alt, which types a character by its code (Alt + 0233, é).
+        if (!held && ModeDigits.IsKeypad(vk) && modifiers.HasFlag(HotkeyModifiers.Alt)) return null;
+        var press = new ModeDigits.Press(run, starting, held, time - _pressedAt, !hotkey.IsModifierOnly,
+                                         (int)modifiers, (int)hotkey.HeldModifiers, (int?)hotkey.DigitModifiers);
+        return ModeDigits.Takes(press, true) ? digit : null;
+    }
+
+    /// <summary>The digit goes to the dictation, and its key-down, auto-repeats and key-up are kept from the focused app.</summary>
+    private bool ModeDigitPressed(int vk, int digit, double time, Hotkey hotkey)
+    {
+        HotkeyLog.Debug($"mode digit {digit} with {hotkey.DisplayName}");
+        Services.AppLog.Info("hotkey", $"mode digit {digit}");
+        // Alt and Win act on their own release unless another key is seen while they're held, and this one is kept back. A
+        // modifier on its own as the hotkey was masked as it went down.
+        if (!hotkey.IsModifierOnly && (hotkey.Modifiers & (HotkeyModifiers.Alt | HotkeyModifiers.Win)) != 0) SendMenuMask();
+        Fire(OnModeDigit, digit, time, "hotkey.mode-digit");
+        return Swallow(vk);
+    }
+
     private bool Swallow(int vk)
     {
         _swallowedKeys.Add(vk);
@@ -770,6 +832,18 @@ public sealed class HotkeyMonitor
 
     // The callbacks run on the UI thread a moment after the hook returns, each marked as the UI thread's step (see
     // AppLog.Step): a press that hangs the app (starting the microphone, say) is named by the hang watch.
+
+    /// <summary>The hotkey's press, and once the session has had it, that it has.</summary>
+    private void FirePress(double time)
+    {
+        if (_dispatcher is not { } dispatcher) return;
+        Interlocked.Increment(ref _pressesWaiting);
+        Fire(OnPress, time, "hotkey.press");
+        if (!dispatcher.TryEnqueue(DispatcherQueuePriority.High, () => Interlocked.Decrement(ref _pressesWaiting)))
+        {
+            Interlocked.Decrement(ref _pressesWaiting);
+        }
+    }
 
     private void Fire(Action? callback, string step)
     {

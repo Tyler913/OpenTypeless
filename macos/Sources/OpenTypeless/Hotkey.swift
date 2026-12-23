@@ -63,6 +63,18 @@ struct Hotkey: Codable, Equatable {
         (isModifierOnly ? modifierFlag : CGEventFlags(rawValue: modifiers)).intersection(Hotkey.comboModifiers).rawValue
     }
 
+    /// The modifiers a digit is pressed with in a hands-free recording, to pick a mode (WO-207); nil when this key itself
+    /// is held again (see `ModeDigits.handsFreeModifiers`).
+    var digitModifiers: UInt64? {
+        ModeDigits.handsFreeModifiers(chord.modifiers, isModifierOnly: isModifierOnly, shift: CGEventFlags.maskShift.rawValue)
+    }
+
+    /// The keys that pick the mode `digit` stands for while this key's dictation runs (WO-207), as key caps: "Right ⌥ 2",
+    /// or a combination's modifiers, which work held and hands-free, "⌥ 2".
+    func digitCaps(_ digit: Int) -> [String] {
+        (digitModifiers == nil ? keyCaps : Array(keyCaps.dropLast())) + ["\(digit)"]
+    }
+
     /// Whether a modifier-only hotkey's own key is down in `flags`. The shared ⌘ flag stays on while the other ⌘ is
     /// held, so with Right ⌘ as the hotkey and Left ⌘ down, letting go of Right ⌘ would go unseen: the side's own bit
     /// tells. Keys posted by software sometimes carry only the shared flag; then that is all there is to go by.
@@ -222,7 +234,8 @@ extension ShortcutConflict {
 /// anyway for pasting; a listen-only tap would also require Input Monitoring. Everything is passed
 /// through untouched except the keystrokes of a key-combination hotkey, which are swallowed so that
 /// e.g. ⌥Space doesn't also type a character into the focused app, Esc while a dictation is under way, the keys of an
-/// action's shortcut or of a mode chord, and the send key while recording.
+/// action's shortcut or of a mode chord, the send key while recording, and the digits that pick another mode while a
+/// dictation runs (WO-207, `ModeDigits.takes`).
 ///
 /// The press, release and other-key callbacks get the key event's own time (`ProcessInfo.systemUptime` clock),
 /// see `HotkeyPress`.
@@ -249,6 +262,8 @@ final class HotkeyMonitor {
     var onModePress: ((Int, TimeInterval) -> Void)?
     var onModeRelease: ((Int, TimeInterval) -> Void)?
     var onModeOtherKey: ((Int, TimeInterval) -> Void)?
+    /// A digit that picks a mode went down while a dictation runs (WO-207): 0 to 6, by the key event's own time.
+    var onModeDigit: ((Int, TimeInterval) -> Void)?
     /// The send key went down while recording (see `recordingSendKey`).
     var onSendKey: (() -> Void)?
 
@@ -268,6 +283,16 @@ final class HotkeyMonitor {
 
     /// Keys that switch the recording's mode while the hotkey is held (see `ModeChords`); kept from the focused app then.
     var modeChordKeys: Set<Int64> = []
+
+    /// Whether 0 to 6 pick a mode while a dictation runs (WO-207, `ModeDigits.offered`).
+    var modeDigitsOffered = false
+
+    /// What the dictation is doing, as the session says it at every change (`DictationSession.digitRun`): the digits are
+    /// kept from the focused app only while it records. Main thread only, like the tap.
+    var dictationRun: ModeDigits.Run = .idle
+
+    /// The hotkey went down and the session hasn't had its press yet (see `ModeDigits.Press.isStarting`).
+    private var pressWaits = false
 
     /// How many key-downs (auto-repeats too) went through to the focused app, not counting the ones this app posts itself:
     /// a key typed while a selection is being edited may have changed it (see `SelectedText.InputMark`). Main thread
@@ -473,9 +498,13 @@ final class HotkeyMonitor {
                 isDown = down
                 HotkeyLog.debug("\(hotkey.displayName) \(down ? "down" : "up") · \(HotkeyLog.describe(event))")
                 let time = Self.time(of: event)
-                if down { pressedAt = time }
                 AppLog.info("hotkey", down ? "press" : "release")
-                fire(down ? onPress : onRelease, at: time, step: down ? "hotkey.press" : "hotkey.release")
+                if down {
+                    pressedAt = time
+                    firePress(at: time)
+                } else {
+                    fire(onRelease, at: time, step: "hotkey.release")
+                }
             } else {
                 HotkeyLog.debug("\(hotkey.displayName) \(down ? "down" : "up") repeated, ignored · \(HotkeyLog.describe(event))")
                 AppLog.info("hotkey", "ignored: \(down ? "press" : "release") repeated")
@@ -494,7 +523,7 @@ final class HotkeyMonitor {
                         HotkeyLog.debug("\(hotkey.displayName) down · \(HotkeyLog.describe(event))")
                         pressedAt = Self.time(of: event)
                         AppLog.info("hotkey", "press")
-                        fire(onPress, at: pressedAt, step: "hotkey.press")
+                        firePress(at: pressedAt)
                     }
                     return true
                 }
@@ -511,6 +540,16 @@ final class HotkeyMonitor {
                 HotkeyLog.debug("send key · \(HotkeyLog.describe(event))")
                 AppLog.info("hotkey", "send key")
                 fire(onSendKey, step: "hotkey.send")
+                swallowedKeys.insert(keyCode)
+                return true
+            }
+            // Another mode for the running dictation (WO-207). Before a combination with the hotkey, which would cancel it, and
+            // an action's shortcut on the same keys, which does nothing while a dictation runs. A new press only: the focused
+            // app has seen a repeating one go down, and must see it come up.
+            if !repeated, let digit = ModeDigits.keys[keyCode], takesModeDigit(event) {
+                HotkeyLog.debug("mode digit \(digit) with \(hotkey.displayName) · \(HotkeyLog.describe(event))")
+                AppLog.info("hotkey", "mode digit \(digit)")
+                fire(onModeDigit, slot: digit, at: Self.time(of: event), step: "hotkey.mode-digit")
                 swallowedKeys.insert(keyCode)
                 return true
             }
@@ -593,6 +632,28 @@ final class HotkeyMonitor {
         default:
             return false
         }
+    }
+
+    /// Whether a digit going down is the dictation's (WO-207, see `ModeDigits.takes`). With a modifier as the hotkey it
+    /// carries that modifier's flag, unless another app sent it.
+    private func takesModeDigit(_ event: CGEvent) -> Bool {
+        // Between dictations, nothing more is asked of the system.
+        guard modeDigitsOffered, dictationRun != .idle || pressWaits else { return false }
+        var held = isDown
+        if isDown, hotkey.isModifierOnly {
+            guard hotkey.isHeld(in: event.flags) else { return false }
+        } else if isDown {
+            // Its release may have been missed: a digit typed on its own is the app's.
+            let key = CGKeyCode(hotkey.keyCode)
+            held = CGEventSource.keyState(.hidSystemState, key: key) || CGEventSource.keyState(.combinedSessionState, key: key)
+        }
+        let flags = CGEventFlags(rawValue: suppressedModifiers.strip(event.flags.rawValue)).intersection(Hotkey.comboModifiers)
+        let press = ModeDigits.Press(run: dictationRun, isStarting: pressWaits, keyHeld: held,
+                                     heldFor: Self.time(of: event) - pressedAt,
+                                     keyIsFree: !hotkey.isModifierOnly || hotkey.modifierFlag == .maskSecondaryFn,
+                                     modifiers: flags.rawValue, keyModifiers: hotkey.heldModifiers,
+                                     handsFreeModifiers: hotkey.digitModifiers)
+        return ModeDigits.takes(press, offered: modeDigitsOffered)
     }
 
     /// A key going down while a suppressed modifier is held: swallowed, its repeats and release with it, since it would
@@ -738,6 +799,13 @@ final class HotkeyMonitor {
 
     private func fire(_ callback: (() -> Void)?, step: String) {
         DispatchQueue.main.async { AppLog.during(step) { callback?() } }
+    }
+
+    /// The hotkey's press, and once the session has had it, that it has.
+    private func firePress(at time: TimeInterval) {
+        pressWaits = true
+        fire(onPress, at: time, step: "hotkey.press")
+        DispatchQueue.main.async { self.pressWaits = false }
     }
 
     private func fire(_ callback: ((TimeInterval) -> Void)?, at time: TimeInterval, step: String) {

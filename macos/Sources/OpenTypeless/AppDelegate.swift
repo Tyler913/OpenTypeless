@@ -37,6 +37,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         hotkey.hotkey = settings.hotkey
         hotkey.shortcuts = settings.shortcutMap
         hotkey.modeChordKeys = controller.updateModeChords()
+        hotkey.modeDigitsOffered = controller.updateModeDigits()
+        controller.onDigitRun = { [weak self] run in self?.hotkey.dictationRun = run }
+        hotkey.onModeDigit = { [weak self] digit, _ in self?.controller.modeDigitPressed(digit) }
         hotkey.onPress = { [weak self] time in self?.controller.hotkeyPressed(at: time) }
         hotkey.onRelease = { [weak self] time in self?.controller.hotkeyReleased(at: time) }
         hotkey.onOtherKey = { [weak self] key, time in self?.controller.otherKeyPressed(key, at: time) }
@@ -66,6 +69,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 // Translation or command mode turned on or off, a chord changed, or the hotkey became one of a chord's keys.
                 let chordKeys = self.controller.updateModeChords()
                 if self.hotkey.modeChordKeys != chordKeys { self.hotkey.modeChordKeys = chordKeys }
+                // A mode made, deleted, or switched on or off, or the digits themselves (WO-207).
+                let digits = self.controller.updateModeDigits()
+                if self.hotkey.modeDigitsOffered != digits { self.hotkey.modeDigitsOffered = digits }
                 self.updateSendKey(self.controller.state)
                 if self.menuLanguage != AppLanguage.resolved { self.setUpMainMenu() }
                 self.controller.updateWarmMicrophone()

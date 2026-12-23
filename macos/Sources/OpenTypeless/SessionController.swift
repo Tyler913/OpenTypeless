@@ -88,10 +88,20 @@ final class SessionController: ObservableObject {
     private var session = DictationSession() {
         didSet {
             if state != session.phase { state = session.phase }
+            let run = session.digitRun
+            if run != digitRun {
+                digitRun = run
+                onDigitRun?(run)
+            }
             // The capsule is the dictation's from now on, whatever redo it showed (WO-167).
             if session.phase != .idle, redoRuns.showsCapsule { redoRuns.capsuleTaken() }
         }
     }
+
+    /// What the key tap is to know about the dictation, for the digits that pick a mode (WO-207, see `ModeDigits`), told
+    /// at every change.
+    var onDigitRun: ((ModeDigits.Run) -> Void)?
+    private var digitRun: ModeDigits.Run = .idle
 
     let hud = HUDController()
     /// The card above the capsule that a question's answer streams into (WO-75, see `AskCommand`).
@@ -190,6 +200,8 @@ final class SessionController: ObservableObject {
     private var modeContextRecord: String?
     /// WO-152: the selection read as that recording started, for a mode that takes it (nil when there was none).
     private var modeSelectionRead: Task<String?, Never>?
+    /// Counts those reads, so one that was given up doesn't answer for the next.
+    private var modeSelectionReads = 0
     /// What `modeSelectionRead` found, once it's in (nil when there was none).
     private var modeSelection: String?
     /// WO-157: whether `modeSelectionRead` has finished, with or without text. Until then no request starts ahead of time
@@ -352,6 +364,7 @@ final class SessionController: ObservableObject {
             case .startRecording: startRecording(pressedAt: pressedAt)
             case .finishRecording: finishRecording()
             case let .switchMode(newMode): switchMode(to: newMode)
+            case let .runMode(id): runMode(id)
             case let .cancel(silently): cancel(silently: silently)
             case .keepCancelled: keepCancelledRecording()
             case .pasteLastDropped: note("paste last dictation dropped — \(reason)")
@@ -367,16 +380,40 @@ final class SessionController: ObservableObject {
     func hotkeyPressed(at time: TimeInterval = ProcessInfo.processInfo.systemUptime) {
         switch state {
         case .idle: note("start recording")
+        case .recording where handsFree && session.digitsHoldStop && !mode.isHeldMode:
+            note("held again (hands-free): stops when it's let go of or held on, unless a digit comes with it")
         case .recording where handsFree: note("stop (hands-free)")
         case .recording: note("press ignored — already recording")
         case .processing: note("press ignored — still processing the previous dictation")
         }
         carryOut(session.hotkeyDown(), pressedAt: time, because: "a dictation started")
+        // Held on without a digit, it stops the recording all the same (WO-207): a press never does nothing, and a release
+        // that's missed can't leave the recording running.
+        guard let press = session.waitingStop else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + DictationSession.stopHoldLimit) { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                let effects = self.session.stopHeld(press)
+                if !effects.isEmpty { self.note("stop (hands-free, the key held on)") }
+                self.carryOut(effects)
+            }
+        }
     }
 
     func hotkeyReleased(at time: TimeInterval = ProcessInfo.processInfo.systemUptime) {
-        guard state == .recording, !handsFree, let pressedAt = session.pressedAt else { return }
+        guard state == .recording, let pressedAt = session.pressedAt else {
+            // Only that the key is up: the press that ended the recording has no more digits (WO-207).
+            _ = session.hotkeyUp(at: time)
+            return
+        }
+        let wasHandsFree = handsFree
         let effects = session.hotkeyUp(at: time)
+        if wasHandsFree {
+            // Held again to stop, or with a digit (WO-207); after a tap that only started it, nothing.
+            if !effects.isEmpty { note("stop (hands-free)") }
+            carryOut(effects)
+            return
+        }
         let held = time - pressedAt
         note(handsFree ? String(format: "tap (%.2fs) → hands-free", held) : String(format: "released after %.2fs → stop", held))
         carryOut(effects)
@@ -479,6 +516,56 @@ final class SessionController: ObservableObject {
         carryOut(effects)
     }
 
+    /// A digit went down that the key tap kept for the dictation (WO-207): 1 to 6 pick one of the speaker's modes by its
+    /// place in their list, 0 plain dictation.
+    func modeDigitPressed(_ digit: Int) {
+        let effects = session.digitDown(digit, modes: settings.customModes)
+        if effects.isEmpty { note("digit \(digit): the mode stays") }
+        carryOut(effects)
+    }
+
+    /// Whether digits pick modes now (WO-207), for the key tap; and whether the dictation key's press, hands-free, waits
+    /// for one. At launch, and whenever settings change.
+    func updateModeDigits() -> Bool {
+        let offered = ModeDigits.offered(isOn: settings.modeDigits, modes: settings.customModes)
+        let holdsStop = offered && settings.hotkey.digitModifiers == nil
+        if session.digitsHoldStop != holdsStop { session.digitsHoldStop = holdsStop }
+        return offered
+    }
+
+    /// The running recording becomes the speaker's own mode `id`'s, or (nil) plain dictation's, the clean-up's, also where
+    /// the app's profile has a mode (WO-207): the whole of it, what was said already included, is finished in the mode that
+    /// stands as it ends. The mode's context is read now, and only if it takes one; what the last mode read, and a request
+    /// started ahead of time for it, are dropped.
+    private func runMode(_ id: String?) {
+        let custom = settings.customMode(id: id)
+        // Deleted a moment ago.
+        if id != nil, custom == nil { return }
+        if mode == .command { dropSelection() }
+        session.switched(to: .dictation, ownMode: custom?.id)
+        record?.translation = nil
+        setRecordMode(custom)
+        dropModeContext()
+        if let custom {
+            dropEarlyPolish()
+            readModeContext(for: custom, releasing: settings.hotkey)
+        } else if dictationSettings?.polishEnabled == true, settings.useCursorContext, cursorRead == nil, cursorContext == nil {
+            // The app's mode had no use for it; the field still holds only what the speaker typed.
+            startCursorContextRead()
+        }
+        note(custom.map { "mode “\($0.name)” (custom, picked while speaking)" } ?? "plain dictation (picked while speaking)")
+        hud.model.badge = custom.map { CustomModes.badge($0.name) }
+        hud.announceMode(custom?.name ?? L("听写", "Dictate"))
+        speculateAgain()
+    }
+
+    /// The record's mode: one of the speaker's own, or none (a dictation, or a translation).
+    private func setRecordMode(_ custom: CustomMode?) {
+        record?.mode = custom == nil ? nil : CustomModes.recordMode
+        record?.customModeName = custom?.name
+        record?.customModeID = custom?.id
+    }
+
     /// The running recording becomes `newMode`'s: the record keeps it (a retry runs the same way), the capsule shows it,
     /// and a clean-up started ahead of time with the other prompt starts again with this one. Command mode reads the
     /// selection now, while the app it's in is in front (see `readSelection`).
@@ -491,28 +578,28 @@ final class SessionController: ObservableObject {
         case .command: guard settings.commandModeEnabled else { return }
         // A question is asked on its own shortcut: nothing switches a recording to it (see `DictationSession`).
         case .ask: return
-        // Nor to a custom mode, which only its own key starts (WO-124).
+        // Nor to a custom mode, which its own key starts (WO-124) or a digit picks (WO-207, `runMode`).
         case .custom: return
         }
         if mode == .command { dropSelection() }
-        session.switched(to: newMode)
-        record?.translation = translation
-        if newMode == .command { record?.mode = SelectionCommand.recordMode }
         // The app profile's mode (WO-135) is the plain dictation's: a translation or an edit is theirs instead, and back
         // to dictation it's the mode's again.
         let profileMode = newMode == .dictation ? dictationSettings.flatMap { self.appProfileMode($0) } : nil
-        if let profileMode {
-            record?.mode = CustomModes.recordMode
-            record?.customModeName = profileMode.name
-            record?.customModeID = profileMode.id
-        } else {
-            record?.customModeName = nil
-            record?.customModeID = nil
-        }
+        session.switched(to: newMode, ownMode: profileMode?.id)
+        record?.translation = translation
+        setRecordMode(profileMode)
+        if newMode == .command { record?.mode = SelectionCommand.recordMode }
+        // Nor is what the mode took as context read on (WO-152).
+        if profileMode == nil { dropModeContext() }
         hud.model.badge = translation?.badge ?? (newMode == .command ? L("✎ 编辑", "✎ Edit") : profileMode.map { CustomModes.badge($0.name) })
         if newMode == .command { readSelection() }
-        // A mode's request started ahead of time (WO-144) is the mode's: a translation or an edit takes the recording from
-        // it, and back to dictation it starts again with the mode.
+        speculateAgain()
+    }
+
+    /// The recording's mode changed: what was started ahead of time for the last one is dropped, and starts again for this
+    /// one on the same transcript. A mode's request (WO-144) is the mode's: a translation or an edit takes the recording
+    /// from it, and back to dictation it starts again with the mode.
+    private func speculateAgain() {
         if let raw = speculativePolish?.raw ?? speculativeMode?.raw {
             if speculativeMode != nil { note("mode request started ahead of time dropped (mode switched)") }
             dropSpeculativeMode()
@@ -925,20 +1012,13 @@ final class SessionController: ObservableObject {
             self.record?.customModeID = custom.id
             if let started = self.record { history.update(started) }
             note("mode “\(custom.name)” (custom\(profileMode != nil ? ", from app profile" : ""))")
+            if let profileMode { session.switched(to: .dictation, ownMode: profileMode.id) }
             // WO-152: the context the mode takes, only when it's turned on for this mode. The selection is read now, while
             // the app it's in is in front; the clipboard too, once (WO-157), and every pause and release use that value.
-            if custom.context == .selection || custom.context == .clipboard {
-                modeContextRecord = record.id
-                if custom.context == .clipboard {
-                    modeClipboard = NSPasteboard.general.string(forType: .string)
-                }
-                if custom.context == .selection {
-                    let modeKey = keyMode != nil
-                        ? session.customSlot.flatMap { ShortcutAction.customMode($0) }.flatMap { self.settings.shortcut(for: $0) }
-                        : nil
-                    readModeSelection(releasing: modeKey ?? settings.hotkey)
-                }
-            }
+            let modeKey = keyMode != nil
+                ? session.customSlot.flatMap { ShortcutAction.customMode($0) }.flatMap { self.settings.shortcut(for: $0) }
+                : nil
+            readModeContext(for: custom, releasing: modeKey ?? settings.hotkey)
         }
         lastError = nil
         hud.model.resetLevels()
@@ -2270,6 +2350,18 @@ final class SessionController: ObservableObject {
 
     // MARK: - A mode's context (WO-152)
 
+    /// The context `custom` takes, when it's turned on for it, for the running recording: the clipboard's text as it is now
+    /// (WO-157), or the selection. As the recording starts, or as the mode is picked while it runs (WO-207).
+    private func readModeContext(for custom: CustomMode, releasing keys: Hotkey) {
+        guard let recordID = record?.id, custom.context == .selection || custom.context == .clipboard else { return }
+        modeContextRecord = recordID
+        if custom.context == .clipboard {
+            modeClipboard = NSPasteboard.general.string(forType: .string)
+        } else {
+            readModeSelection(releasing: keys)
+        }
+    }
+
     /// A mode that takes the selection as context reads it as its recording starts, while the app it's in is in front, as
     /// an edit's is read (`SelectedText`, the keys let go of before ⌘C). Unlike an edit's, none (or one that can't be read:
     /// a password field, a terminal, too long) never stops the recording: the mode runs without it.
@@ -2280,6 +2372,8 @@ final class SessionController: ObservableObject {
         modeSelection = nil
         modeSelectionDone = false
         modeSelectionRead?.cancel()
+        modeSelectionReads += 1
+        let number = modeSelectionReads
         modeSelectionRead = Task { [weak self] () -> String? in
             var text: String?
             if let place = await SelectedText.Place.front(front) {
@@ -2287,7 +2381,8 @@ final class SessionController: ObservableObject {
                 if case let .selection(found, _) = read { text = found }
             }
             // WO-157: the read has finished, with or without text: a pause from now on may start the mode's request.
-            if let self, self.record?.id == recordID {
+            // Only the read that's still wanted: another mode may have been picked meanwhile (WO-207).
+            if let self, self.record?.id == recordID, self.modeSelectionReads == number {
                 self.modeSelection = text
                 self.modeSelectionDone = true
             }
@@ -2343,6 +2438,7 @@ final class SessionController: ObservableObject {
     private func dropModeContext() {
         modeSelectionRead?.cancel()
         modeSelectionRead = nil
+        modeSelectionReads += 1
         modeSelection = nil
         modeSelectionDone = false
         modeSelectionWaitNoted = false

@@ -275,14 +275,14 @@ class SnapshotChecks(unittest.TestCase):
         # with "Try it" in a mode's editor and on Style (`keys-mode-try-en.png`, `style-try-en.png`, WO-178); 86
         # without Words scrolled to its end, which fits one screen since 3.22.0 (`bottom-en-words.png`); 84 without
         # Translate's options open in Modes and "Try it" on Style, whose places are the modes' pages in en-light-used
-        # (WO-194).
+        # (WO-194); 85 with another mode picked while speaking (`hud-mode.png`, WO-207).
         # Round 26, batch C: the onboarding's try step without its permissions (WO-183), the Scratchpad searched (WO-185).
         batch_c = {"onboarding-en-3-permission.png", "scratchpad-search-en.png"}
         self.assertTrue(batch_c <= expected_files("en"))
         # Round 27, batch C: the panel with six modes (`popover-en-modes.png`, WO-193).
         batch_c.add("popover-en-modes.png")
         self.assertIn("popover-en-modes.png", expected_files("en"))
-        self.assertEqual(len(expected_files("en") - batch_c), 84)
+        self.assertEqual(len(expected_files("en") - batch_c), 85)
         switched_on = {"shortcut-ask-set-en.png", "history-question-en.png", "general-sync-on-en.png", "popover-en-ask.png",
                        "general-sync-kept-en.png", "words-snippets-en.png", "keys-custom-modes-en.png",
                        "keys-custom-mode-edit-en.png", "keys-mode-model-picker-en.png", "keys-custom-modes-full-en.png",
@@ -302,8 +302,9 @@ class SnapshotChecks(unittest.TestCase):
         self.assertEqual(set(inventory("en", live=True)), expected_files("en", live=True))
         # No name twice (44 with `hud-answer-live.png`, WO-90; 45 with `hud-answer-followup.png`, WO-88; 46 with
         # `hud-answer-followup-listening.png`, WO-96; 49 with nine pages and the README's `opening-en-models.png`, WO-100;
-        # 50 with `hud-finishing.png`, WO-115; 51 with `hud-custom.png`, WO-125).
-        self.assertEqual(len(inventory("en", live=True)), 51)
+        # 50 with `hud-finishing.png`, WO-115; 51 with `hud-custom.png`, WO-125; 52 with
+        # `hud-mode.png`, WO-207).
+        self.assertEqual(len(inventory("en", live=True)), 52)
         self.assertTrue({"search-en.png", "landed-en.png"} <= expected_files("en", live=True))
         # A live run without the real panel fails; with it, it passes; the panel in an off-screen run is unexpected.
         # (The live Settings windows are key: see test_live_settings_windows_must_be_key.)
@@ -895,12 +896,13 @@ class SnapshotChecks(unittest.TestCase):
             self.assertIn(f"narrow-{language}-keys-mode-editor.png", names)
             self.assertEqual("keys-mode-model-picker-en.png" in names, language == "en")
             self.assertIn("hud-custom.png", names)
+            self.assertIn("hud-mode.png", names)
             self.assertEqual("keys-custom-modes-full-en.png" in names, language == "en")
         self.assertTrue({"history-custom-en.png", "narrow-en-history-list.png"} <= expected_files("en", used=True))
         self.assertFalse({"history-custom-en.png", "narrow-en-history-list.png"} & expected_files("en"))
         for path in ("macos/Sources/OpenTypeless/UISnapshots.swift", "windows/src/OpenTypeless/UI/UISnapshots.cs"):
             text = (ROOT / path).read_text()
-            for name in ('"hud-custom"', "keys-custom-modes-", "-keys-custom-modes.png", "keys-custom-mode-edit-",
+            for name in ('"hud-custom"', '"hud-mode"', "keys-custom-modes-", "-keys-custom-modes.png", "keys-custom-mode-edit-",
                          "-keys-mode-editor.png", "keys-mode-model-picker-",
                          "keys-custom-modes-full-", "history-custom-", "-history-list.png", '"Email reply"',
                          '"Notes de réunion"', '"Förmliche E-Mail-Antwort"'):
@@ -2018,7 +2020,7 @@ class SnapshotProcessChecks(unittest.TestCase):
                 self.assertEqual(len(live_runs), 3 * live)
                 for command in live_runs:
                     self.assertEqual(command[command.index("--lang") + 1], "en")
-                    self.assertEqual(len(list(Path(command[2]).glob("*.png"))), 51)
+                    self.assertEqual(len(list(Path(command[2]).glob("*.png"))), 52)
                 self.assertEqual({Path(c[2]).name for c in live_runs},
                                  {"en-light-live", "en-dark-live", "en-light-used-live"} if live else set())
                 summary = (out / "summary.md").read_text(encoding="utf-8")

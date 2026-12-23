@@ -354,6 +354,12 @@ public static class UISnapshots
             await Task.Delay(600);
             await CaptureHud((FrameworkElement)hud.Window.Content, Path.Combine(directory, "hud-custom" + ".png"), false);
             hud.Show(new HudPhase.Hidden());
+            // WO-207: another mode picked while speaking, its name whole.
+            hud.Model.Badge = CustomModes.Badge(SampleModes[0].Name);
+            hud.Show(new HudPhase.Recording());
+            await Task.Delay(600);
+            await CaptureHud((FrameworkElement)hud.Window.Content, Path.Combine(directory, "hud-mode" + ".png"), false);
+            hud.Show(new HudPhase.Hidden());
             hud.Model.Badge = null;
             // WO-75: a question's answer in its card, with Insert, Copy and Open in Scratchpad (made-up text, no request).
             var ask = controller.AskCard;

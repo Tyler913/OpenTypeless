@@ -35,7 +35,7 @@ struct TryIt: View {
     /// False while the page shows something that isn't kept, such as an instruction that's too long.
     private let isReady: Bool
     private let isRunning: Binding<Bool>
-    @ObservedObject private var settings: AppSettings
+    @ObservedObject private var settings = AppSettings.shared
     @StateObject private var trial = TrialModel()
     @Environment(\.trialHost) private var host
 
@@ -43,7 +43,6 @@ struct TryIt: View {
         self.mode = mode
         self.isReady = isReady
         self.isRunning = isRunning
-        _settings = ObservedObject(wrappedValue: AppSettings.shared)
     }
 
     var body: some View {

@@ -39,3 +39,46 @@ changed signatures.
 - `textrects.txt`: the list of pictures that must record text is the same on both apps, and each text the gate asks for is
   recorded by both (the instruction, "Selected text", "Same as clean-up", the first earlier version).
 - I found nothing that would crash or hang the snapshot run.
+
+## Part 2: bugs and rough edges in round 25's behaviour
+
+### Bugs, worst first
+
+1. **Text typed in a mode's editor is dropped without a word (both apps, SHOULD-FIX, data).** `save()`
+   (`ModeEditor.swift`, "Keeping it") and `Save()` (`UI/Pages/ModeEditor.cs:209`) keep the name and the instruction
+   together, and only when both are valid. Clear the name, or give it another mode's, then write three paragraphs of
+   instruction: the page says "This name is taken" under the text, and Back, Esc, a click in the sidebar, closing the
+   window or quitting loses all of it. The same happens the other way round while the instruction is empty or too long.
+   Leaving a **valid** mode is fine: each keystroke is saved, and Delete offers Undo. → WO-177.
+2. **A mode's own model that starts and then breaks doesn't get the backup (both cores, SHOULD-FIX).** In
+   `HedgedPolish.run`, `winner == index` throws at once, and without a race (`hedgeDelay == nil`) the backup starts only
+   for a failure before the first token (C#: `HedgedPolish.cs`, "The chosen stream broke mid-way"). A transient error is
+   sent a second time to the same model, and then the person gets the error, although WO-165 and the README promise the
+   backup when the model fails. → WO-177.
+3. **"Another app…" under Runs in ends in a dead end (both apps).** It leaves the editor for Apps, and nothing leads back.
+   Only apps that already have a profile are offered, so the first app of a new mode always takes this road. → WO-177.
+4. **A click on "Keys & modes" in the sidebar does nothing while a mode's editor is open (both apps).** The page is
+   already the selected one, so neither app reports a change. People expect it to go back to the page. → WO-177.
+5. **The model picker ticks nothing when the mode's model belongs to another provider (both apps).** The row's note says
+   whose model it is, but the open list doesn't show that the clean-up's model is the one that runs. → WO-177.
+6. **Windows counts characters differently from its own check.** `ModeEditor.cs:203-204` count `Text.Length` (UTF-16),
+   while `CustomModes.Validate` and macOS count characters. A name with emoji says "42 / 40" and is still accepted.
+   → WO-177.
+7. **macOS: closing Settings while a model list is loading keeps that list.** `ModelLists.forget()` returns early while
+   `lists` is empty, and the load stores its answer afterwards. It costs nothing but an old list. → WO-177.
+
+### CI
+
+- The timing tests of WO-165 are tight for a slow Intel runner: `aModeWithoutItsOwnModelRacesTheBackup` expects a start
+  between 0.5 and 1.9 s against a server that waits 2 s, on both apps. Compare the order of the events, or give the server
+  5 s. → WO-177.
+- The Intel job now builds and runs the performance tests (about 3 to 4 minutes by the report's estimate, with a limit of
+  10) in a job of 35 minutes whose snapshot step also has more pictures. I expect it to fit. Watch its first run.
+
+### Read, and right
+
+Stopping a redo (the numbered runs, the meter that bills a stopped one, who gets Esc, Windows' hook), the backup's notice
+once per mode and launch, the model's provider when 3.21.0's settings are loaded or imported, Windows' panel (it can't loop:
+at most 8 measures), History's comparison left open and its 120 ms pause, the Apps fold and landings in it, Activity's grid
+chosen by height, focus and Back in both editors, and `docs/DESIGN.md`'s column rule (batch B's report still lists it as
+open, but the merge wrote it). `python3 -m unittest` in `scripts/ci` passes.

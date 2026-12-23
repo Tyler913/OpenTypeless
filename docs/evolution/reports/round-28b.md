@@ -59,8 +59,8 @@ Worth knowing:
 ## Pictures
 
 - New: `keys-mode-examples-en.png`, in `en-light-used` only: one more in the English `used` inventory.
-- Changed: `crowded-<lang>-words` and `crowded-<lang>-words-undo` show two starred words at the top of the list. The Style
-  and mode pictures with Try it show the new button.
+- Changed: `crowded-<lang>-words` and `crowded-<lang>-words-undo` show two starred words at the top of the list. The mode's
+  picture with Try it shows the new button; Style's Try it is as it was.
 - `hud-*` isn't touched.
 
 ## Checks

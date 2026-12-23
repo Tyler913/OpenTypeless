@@ -1,5 +1,5 @@
 {
-  "_comment": "WO-189: what a model picker lists. models: the provider's, as [ID, name], in its order. used: the models dictations used, newest first (null: one without a clean-up). query: what's typed (\"\" as it opens). recent: Used lately, at most three of the provider's own, newest first. others: the rest. shortNames: an ID's last part. rowNames: what the models' rows say, the whole ID where two have one short name. prices: per million tokens in and out (null: not known) and whether the row shows one; a price of 0 is a price.",
+  "_comment": "WO-189: what a model picker lists. models: the provider's, as [ID, name], in its order. used: the models dictations used, newest first (null: one without a clean-up). query: what's typed (\"\" as it opens). recent: Used lately, at most three of the provider's own, newest first. others: the rest. shortNames: an ID's last part. rowNames: what the models' rows say, the whole ID where two have one short name. entered: the model that Return takes with typed in the field, current being the one chosen now. prices: per million tokens in and out (null: not known) and whether the row shows one; a price of 0 is a price.",
   "cases": [
     {
       "name": "nothing used yet: every model in one list",
@@ -46,6 +46,19 @@
   "rowNames": [
     {"models": ["google/gemini-1", "openai/gpt-b"], "names": ["gemini-1", "gpt-b"]},
     {"models": ["deepseek-ai/DeepSeek-V3", "Pro/deepseek-ai/DeepSeek-V3", "Qwen/Qwen-9"], "names": ["deepseek-ai/DeepSeek-V3", "Pro/deepseek-ai/DeepSeek-V3", "Qwen-9"]}
+  ],
+  "entered": [
+    {"name": "a row's short name is its model", "models": ["google/gemini-1", "openai/gpt-b"], "typed": "gemini-1", "becomes": "google/gemini-1"},
+    {"name": "in any case", "models": ["google/gemini-1", "openai/gpt-b"], "typed": "GPT-B", "becomes": "openai/gpt-b"},
+    {"name": "a whole ID wins over a short name", "models": ["pro/llama-x", "llama-x"], "typed": "llama-x", "becomes": "llama-x"},
+    {"name": "a short name is that model, though the search shows a longer one first", "models": ["google/gemini-1-lite", "google/gemini-1"], "typed": "gemini-1", "becomes": "google/gemini-1"},
+    {"name": "a part of a name: the first row", "models": ["openai/gpt-b", "google/gemini-1", "google/gemini-2"], "typed": "gemini", "becomes": "google/gemini-1"},
+    {"name": "and the one used lately stands first", "models": ["openai/gpt-b", "google/gemini-1", "google/gemini-2"], "recent": ["google/gemini-2"], "typed": "gemini", "becomes": "google/gemini-2"},
+    {"name": "a short name two have: the first row", "models": ["deepseek-ai/v3", "Pro/deepseek-ai/v3"], "typed": "v3", "becomes": "deepseek-ai/v3"},
+    {"name": "nothing like it is taken as typed", "models": ["openai/gpt-b"], "typed": "me/my-model", "becomes": "me/my-model"},
+    {"name": "no list: as typed", "models": [], "typed": "gemini-1", "becomes": "gemini-1"},
+    {"name": "the current one, listed or not, stays", "models": ["google/gemini-1-lite"], "current": "gemini-1", "typed": "gemini-1", "becomes": "gemini-1"},
+    {"name": "an empty field stays empty", "models": ["openai/gpt-b"], "current": "openai/gpt-b", "typed": "", "becomes": ""}
   ],
   "prices": [
     {"input": 0.25, "output": 1.5, "shown": true},

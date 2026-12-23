@@ -5,8 +5,8 @@ import TypelessCore
 
 /// Picks a model (WO-171: AI providers' steps and a mode's editor share it; round 9b's chip picker before): what stands
 /// over the models (`header`: the provider's pop-up, or a mode's "Same as clean-up"), a field that searches the models or
-/// takes any model ID, and the list, bounded, the current model ticked; "Use '…'" at its end, or Return, takes what's
-/// typed as it is. WO-189: the clean-up models used lately stand over the others, and a row says the model's short name,
+/// takes any model ID, and the list, bounded, the current model ticked; Return takes the model that's meant
+/// (`ModelChoices.entered`), and "Use '…'" at the list's end what's typed as it is. WO-189: the clean-up models used lately stand over the others, and a row says the model's short name,
 /// its maker's mark and its price; the whole ID is in its tooltip. As Windows' `ModelPicker`.
 struct ModelPicker<Header: View>: View {
     /// The current model's ID; "" for none of its own.
@@ -56,7 +56,7 @@ struct ModelPicker<Header: View>: View {
                 .labelsHidden()
                 .textFieldStyle(.roundedBorder)
                 .focused($queryFocused)
-                .onSubmit { use(typed) }
+                .onSubmit { use(ModelChoices.entered(typed, current: current, models: models, recent: facts.recent)) }
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     if models.isEmpty {

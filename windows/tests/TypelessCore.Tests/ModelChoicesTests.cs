@@ -42,6 +42,18 @@ public class ModelChoicesTests
     }
 
     [Fact]
+    public void EnterTakesTheModelMeant()
+    {
+        foreach (var item in Cases("entered"))
+        {
+            var models = item!["models"]!.AsArray().Select(m => new ModelInfo((string)m!, (string)m!)).ToList();
+            var recent = item["recent"]?.AsArray().Select(m => (string)m!).ToList() ?? [];
+            var entered = ModelChoices.Entered((string)item["typed"]!, (string?)item["current"] ?? "", models, recent);
+            Assert.True((string)item["becomes"]! == entered, $"{(string)item["name"]!}: {entered}");
+        }
+    }
+
+    [Fact]
     public void PricesFollowSharedCases()
     {
         foreach (var item in Cases("prices"))

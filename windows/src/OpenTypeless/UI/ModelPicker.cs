@@ -12,8 +12,8 @@ namespace OpenTypeless.UI;
 /// <summary>
 /// Picks a model (WO-171: AI providers' steps and a mode's editor share it; round 9b's chip picker before): what stands
 /// over the models (<c>header</c>: the provider's drop-down, or a mode's "Same as clean-up"), a field that searches the
-/// models or takes any model ID, and the list, bounded, the current model selected; "Use '…'" at its end, or Enter, takes
-/// what's typed as it is. WO-189: the clean-up models used lately stand over the others, and a row says the model's short
+/// models or takes any model ID, and the list, bounded, the current model selected; Enter takes the model that's meant
+/// (<see cref="ModelChoices.Entered"/>), and "Use '…'" at the list's end what's typed as it is. WO-189: the clean-up models used lately stand over the others, and a row says the model's short
 /// name, its maker's mark and its price; the whole ID is in its tooltip. As macOS' <c>ModelPicker</c>.
 /// </summary>
 internal sealed class ModelPicker : StackPanel
@@ -75,7 +75,7 @@ internal sealed class ModelPicker : StackPanel
         {
             if (e.Key != Windows.System.VirtualKey.Enter) return;
             e.Handled = true;
-            Use(_query.Text.Trim());
+            Use(ModelChoices.Entered(_query.Text.Trim(), _model, _models, _recent));
         };
         _list.ItemClick += (_, e) =>
         {

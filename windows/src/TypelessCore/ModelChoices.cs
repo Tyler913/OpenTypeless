@@ -38,6 +38,20 @@ public static class ModelChoices
         return new Sections(recent.Where(kept.Contains).ToList(), found.Where(id => !recent.Contains(id)).ToList());
     }
 
+    /// <summary>
+    /// The model that Enter takes, with <paramref name="typed"/> in the field: the current one untouched, a whole ID the
+    /// provider lists, the one model whose short name it is, else the first one the search shows; <paramref name="typed"/> as
+    /// it is only when nothing matches.
+    /// </summary>
+    public static string Entered(string typed, string current, IReadOnlyList<ModelInfo> models, IReadOnlyList<string> recent)
+    {
+        if (typed == current || typed.Length == 0 || models.Any(model => model.Id == typed)) return typed;
+        var named = models.Where(model => string.Equals(ShortName(model.Id), typed, StringComparison.OrdinalIgnoreCase)).ToList();
+        if (named.Count == 1) return named[0].Id;
+        var shown = Of(models, recent, typed);
+        return shown.Recent.Concat(shown.Others).FirstOrDefault() ?? typed;
+    }
+
     /// <summary>A model's short name: its ID's last part ("gemini-3.1-flash-lite" for "google/gemini-3.1-flash-lite").</summary>
     public static string ShortName(string id) => id.Split('/', StringSplitOptions.RemoveEmptyEntries).LastOrDefault() ?? id;
 

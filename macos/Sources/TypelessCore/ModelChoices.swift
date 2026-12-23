@@ -37,6 +37,16 @@ public enum ModelChoices {
         return Sections(recent: recent.filter { kept.contains($0) }, others: found.filter { !recent.contains($0) })
     }
 
+    /// The model that Return takes, with `typed` in the field: the current one untouched, a whole ID the provider lists, the
+    /// one model whose short name it is, else the first one the search shows; `typed` as it is only when nothing matches.
+    public static func entered(_ typed: String, current: String, models: [APIClient.ModelInfo], recent: [String]) -> String {
+        guard typed != current, !typed.isEmpty, !models.contains(where: { $0.id == typed }) else { return typed }
+        let named = models.filter { shortName($0.id).lowercased() == typed.lowercased() }
+        if named.count == 1 { return named[0].id }
+        let shown = sections(models, recent: recent, query: typed)
+        return shown.recent.first ?? shown.others.first ?? typed
+    }
+
     /// A model's short name: its ID's last part ("gemini-3.1-flash-lite" for "google/gemini-3.1-flash-lite").
     public static func shortName(_ id: String) -> String {
         id.split(separator: "/").last.map(String.init) ?? id

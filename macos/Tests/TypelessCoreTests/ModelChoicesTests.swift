@@ -23,6 +23,15 @@ import Testing
         let names: [String]
     }
 
+    struct Entered: Decodable {
+        let name: String
+        let models: [String]
+        let recent: [String]?
+        let current: String?
+        let typed: String
+        let becomes: String
+    }
+
     struct Price: Decodable {
         let input: Double?
         let output: Double?
@@ -33,6 +42,7 @@ import Testing
         let cases: [Case]
         let shortNames: [ShortName]
         let rowNames: [RowNames]
+        let entered: [Entered]
         let prices: [Price]
     }
 
@@ -62,6 +72,14 @@ import Testing
         for item in try Self.file().rowNames {
             let shared = ModelChoices.sharedNames(item.models.map { APIClient.ModelInfo(id: $0, name: $0) })
             #expect(item.models.map { ModelChoices.rowName($0, shared: shared) } == item.names)
+        }
+    }
+
+    @Test func returnTakesTheModelMeant() throws {
+        for item in try Self.file().entered {
+            let models = item.models.map { APIClient.ModelInfo(id: $0, name: $0) }
+            let entered = ModelChoices.entered(item.typed, current: item.current ?? "", models: models, recent: item.recent ?? [])
+            #expect(entered == item.becomes, "\(item.name)")
         }
     }
 

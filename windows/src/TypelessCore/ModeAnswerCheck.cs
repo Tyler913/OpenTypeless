@@ -82,14 +82,14 @@ public static class ModeAnswerCheck
     ];
 
     /// <summary>What a speaker says who wants it round their text.</summary>
-    private static readonly string[] SaidWrapping =
+    internal static readonly string[] SaidWrapping =
     [
         "quote", "unquote", "quotation", "code block", "backtick", "json", "anführungszeichen", "in klammern", "guillemet", "comillas",
         "aspas", "кавычк", "引号", "代码块", "括起来", "かぎ括弧", "따옴표",
     ];
 
     /// <summary>The marks a model puts round a whole answer.</summary>
-    private static readonly (char Open, char Close)[] Quotes =
+    internal static readonly (char Open, char Close)[] Quotes =
         [('"', '"'), ('“', '”'), ('„', '“'), ('„', '”'), ('«', '»'), ('»', '«'), ('「', '」'), ('『', '』'), ('\'', '\''), ('‘', '’')];
 
     /// <summary>
@@ -114,13 +114,21 @@ public static class ModeAnswerCheck
         if (Asks(SpokenNumbers.Scalars(instruction), Wrapping) || Asks(SpokenNumbers.Scalars(said), SaidWrapping)) return text;
         var wanted = (examples ?? []).Select(example => example.Wanted.Trim()).ToList();
         var original = said.Trim();
-        if (text.StartsWith("```", StringComparison.Ordinal))
-        {
-            var lines = text.Split('\n');
-            if (original.Contains("```", StringComparison.Ordinal) || wanted.Any(w => w.StartsWith("```", StringComparison.Ordinal))
-                || lines.Length < 3 || lines[^1].Trim() != "```" || lines[1..^1].Any(line => line.Trim().StartsWith("```", StringComparison.Ordinal))) return text;
-            return string.Join("\n", lines[1..^1]).Trim();
-        }
+        return text.StartsWith("```", StringComparison.Ordinal) ? WithoutFence(text, original, wanted) : WithoutQuotes(text, original, wanted);
+    }
+
+    /// <summary><paramref name="text"/> without the one code fence round the whole of it, unless <paramref name="original"/>, what was said, has one, or an example's text starts with one.</summary>
+    internal static string WithoutFence(string text, string original, List<string> wanted)
+    {
+        var lines = text.Split('\n');
+        if (original.Contains("```", StringComparison.Ordinal) || wanted.Any(w => w.StartsWith("```", StringComparison.Ordinal))
+            || lines.Length < 3 || lines[^1].Trim() != "```" || lines[1..^1].Any(line => line.Trim().StartsWith("```", StringComparison.Ordinal))) return text;
+        return string.Join("\n", lines[1..^1]).Trim();
+    }
+
+    /// <summary><paramref name="text"/> without the one pair of quotation marks round the whole of it, unless <paramref name="original"/>, what was said, has such marks, or an example's text starts with them.</summary>
+    internal static string WithoutQuotes(string text, string original, List<string> wanted)
+    {
         foreach (var (open, close) in Quotes)
         {
             if (text.Length < 3 || text[0] != open || text[^1] != close) continue;
@@ -535,7 +543,8 @@ public static class ModeAnswerCheck
         return !Asks(spoken, Presenting) && !Asks(asked, Presenting);
     }
 
-    private static readonly string[] Presenting =
+    /// <summary>What a speaker says who hands a text over, or an instruction that wants such a line.</summary>
+    internal static readonly string[] Presenting =
     [
         "here is", "here's", "here are", "here you go", "this is", "hier ist", "hier sind", "hier kommt", "anbei", "voici", "voilà",
         "ci-joint", "aquí", "aqui", "вот", "以下", "下面", "这是", "如下", "こちら", "다음", "여기", "start with", "begin with",
@@ -545,7 +554,7 @@ public static class ModeAnswerCheck
     // MARK: What an instruction asks for
 
     /// <summary>Whether one of <paramref name="words"/> is in <paramref name="text"/>, each from the start of a word.</summary>
-    private static bool Asks(int[] text, string[] words) => words.Any(word => Find(text, SpokenNumbers.Scalars(word), 0, text.Length, toItsEnd: false) >= 0);
+    internal static bool Asks(int[] text, string[] words) => words.Any(word => Find(text, SpokenNumbers.Scalars(word), 0, text.Length, toItsEnd: false) >= 0);
 
     private static int Find(int[] text, string what, int from, int to) => Find(text, SpokenNumbers.Scalars(what), from, to);
 
@@ -553,7 +562,7 @@ public static class ModeAnswerCheck
     /// Where <paramref name="what"/> first stands in the text between the two places; -1 when it doesn't. Between scripts with
     /// spaces it has to be whole words (<paramref name="whole"/>), or at least to start as one (without <paramref name="toItsEnd"/>).
     /// </summary>
-    private static int Find(int[] text, int[] what, int from, int to, bool whole = true, bool toItsEnd = true)
+    internal static int Find(int[] text, int[] what, int from, int to, bool whole = true, bool toItsEnd = true)
     {
         if (what.Length == 0) return -1;
         for (var i = from; i + what.Length <= to; i++)
@@ -574,7 +583,7 @@ public static class ModeAnswerCheck
     }
 
     /// <summary>A letter whose word ends where the letters do. Korean's go on in endings and particles.</summary>
-    private static bool IsSpacedLetter(int c) => SpokenNumbers.IsLetter(c) && c is not (>= 0xAC00 and <= 0xD7A3);
+    internal static bool IsSpacedLetter(int c) => SpokenNumbers.IsLetter(c) && c is not (>= 0xAC00 and <= 0xD7A3);
 
     private static bool Follows(int[] text, int end, string noun)
     {

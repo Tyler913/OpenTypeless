@@ -60,13 +60,13 @@ public enum ModeAnswerCheck {
     ]
 
     /// What a speaker says who wants it round their text.
-    private static let saidWrapping: [String] = [
+    static let saidWrapping: [String] = [
         "quote", "unquote", "quotation", "code block", "backtick", "json", "anführungszeichen", "in klammern", "guillemet",
         "comillas", "aspas", "кавычк", "引号", "代码块", "括起来", "かぎ括弧", "따옴표",
     ]
 
     /// The marks a model puts round a whole answer.
-    private static let quotes: [(left: Character, right: Character)] = [
+    static let quotes: [(left: Character, right: Character)] = [
         ("\"", "\""), ("“", "”"), ("„", "“"), ("„", "”"), ("«", "»"), ("»", "«"), ("「", "」"), ("『", "』"), ("'", "'"), ("‘", "’"),
     ]
 
@@ -89,7 +89,13 @@ public enum ModeAnswerCheck {
         if asks(SpokenNumbers.scalars(instruction), wrapping) || asks(SpokenNumbers.scalars(said), saidWrapping) { return text }
         let wanted = examples.map { trimmed($0.wanted) }
         let original = trimmed(said)
-        if text.hasPrefix("```") { return withoutFence(text, original: original, wanted: wanted) }
+        return text.hasPrefix("```") ? withoutFence(text, original: original, wanted: wanted)
+            : withoutQuotes(text, original: original, wanted: wanted)
+    }
+
+    /// `text` without the one pair of quotation marks round the whole of it, unless `original`, what was said, has such marks,
+    /// or an example's text starts with them.
+    static func withoutQuotes(_ text: String, original: String, wanted: [String]) -> String {
         for (left, right) in quotes {
             guard text.count >= 3, text.first == left, text.last == right else { continue }
             let inner = text.dropFirst().dropLast()
@@ -102,7 +108,9 @@ public enum ModeAnswerCheck {
         return text
     }
 
-    private static func withoutFence(_ text: String, original: String, wanted: [String]) -> String {
+    /// `text` without the one code fence round the whole of it, unless `original`, what was said, has one, or an example's text
+    /// starts with one.
+    static func withoutFence(_ text: String, original: String, wanted: [String]) -> String {
         let lines = text.components(separatedBy: "\n")
         if original.contains("```") || wanted.contains(where: { $0.hasPrefix("```") }) { return text }
         guard lines.count >= 3, let last = lines.last, trimmed(last) == "```" else { return text }
@@ -513,7 +521,8 @@ public enum ModeAnswerCheck {
         "要点", "修改后", "メール", "返信", "翻訳", "要約", "이메일", "번역", "요약", "답장",
     ]
 
-    private static let presenting: [String] = [
+    /// What a speaker says who hands a text over, or an instruction that wants such a line.
+    static let presenting: [String] = [
         "here is", "here's", "here are", "here you go", "this is", "hier ist", "hier sind", "hier kommt", "anbei", "voici",
         "voilà", "ci-joint", "aquí", "aqui", "вот", "以下", "下面", "这是", "如下", "こちら", "다음", "여기", "start with",
         "begin with", "opening line", "einleitung", "commence par", "开头",
@@ -532,7 +541,7 @@ public enum ModeAnswerCheck {
     // MARK: What an instruction asks for
 
     /// Whether one of `words` is in `text`, each from the start of a word.
-    private static func asks(_ text: [Scalar], _ words: [String]) -> Bool {
+    static func asks(_ text: [Scalar], _ words: [String]) -> Bool {
         words.contains { find(text, SpokenNumbers.scalars($0), 0, text.count, toItsEnd: false) >= 0 }
     }
 
@@ -542,8 +551,8 @@ public enum ModeAnswerCheck {
 
     /// Where `what` first stands in the text between the two places; -1 when it doesn't. Between scripts with spaces it has to
     /// be whole words (`whole`), or at least to start as one (without `toItsEnd`).
-    private static func find(_ text: [Scalar], _ what: [Scalar], _ from: Int, _ to: Int, whole: Bool = true,
-                             toItsEnd: Bool = true) -> Int {
+    static func find(_ text: [Scalar], _ what: [Scalar], _ from: Int, _ to: Int, whole: Bool = true,
+                     toItsEnd: Bool = true) -> Int {
         guard let first = what.first, let last = what.last else { return -1 }
         var i = from
         while i + what.count <= to {
@@ -563,7 +572,7 @@ public enum ModeAnswerCheck {
     }
 
     /// A letter whose word ends where the letters do. Korean's go on in endings and particles.
-    private static func isSpacedLetter(_ c: Scalar) -> Bool {
+    static func isSpacedLetter(_ c: Scalar) -> Bool {
         SpokenNumbers.isLetter(c) && !(0xAC00...0xD7A3).contains(c.value)
     }
 

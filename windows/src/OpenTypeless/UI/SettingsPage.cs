@@ -311,9 +311,8 @@ public abstract class PageBase : UserControl
         name.TextTrimming = TextTrimming.CharacterEllipsis;
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(name, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level1);
         name.VerticalAlignment = VerticalAlignment.Center;
-        // Both are centred in the row: the way back goes down to the name's baseline, which is 0.414 of the size under the
-        // middle of a line (Segoe UI's ascent of 1.079 in a line of 1.33).
-        button.RenderTransform = new TranslateTransform { Y = Math.Round((Ui.SizeOf(TextRole.PageTitle) - Ui.SizeOf(TextRole.Headline)) * 0.414) };
+        var shift = new TranslateTransform();
+        button.RenderTransform = shift;
         Grid.SetColumn(name, 1);
         _backRow = new Grid
         {
@@ -321,6 +320,14 @@ public abstract class PageBase : UserControl
             MinHeight = Space.XXL,
             ColumnDefinitions = { new ColumnDefinition { Width = GridLength.Auto }, new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) } },
             Children = { button, name },
+        };
+        // Both are centred in the row: the way back goes down to the name's baseline, as the fonts there are have it.
+        var row = _backRow;
+        row.SizeChanged += (_, _) =>
+        {
+            if (name.ActualHeight <= 0) return;
+            var at = label.TransformToVisual(row).TransformPoint(default).Y - shift.Y + label.BaselineOffset;
+            shift.Y = Math.Round(name.ActualOffset.Y + name.BaselineOffset - at);
         };
         NameBack(place);
         _header.Children.Add(_backRow);

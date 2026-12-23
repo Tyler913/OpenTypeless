@@ -1,0 +1,34 @@
+{
+  "_comment": "WO-188: the speaker's own modes as a list. examples: the names of the modes there are, and which of the starters (by name) New mode then marks Added. freeNames: the name a new mode gets beside the modes named. blank: whether a mode made blank stays when its editor is left with this instruction. moves: the modes by ID, one moved so many places down (up when negative), and the order after (moved false: it couldn't go there).",
+  "examples": [
+    {"name": "no modes: every example is offered", "starters": ["Email reply", "Bullet notes"], "modes": [], "added": []},
+    {"name": "one is used, whatever its case and spaces", "starters": ["Email reply", "Bullet notes"], "modes": [" email REPLY "], "added": ["Email reply"]},
+    {"name": "a numbered copy isn't the example", "starters": ["Email reply", "Bullet notes"], "modes": ["Email reply 2"], "added": []},
+    {"name": "in another language", "starters": ["邮件回复", "要点笔记"], "modes": ["要点笔记", "我的模式"], "added": ["要点笔记"]}
+  ],
+  "freeNames": [
+    {"name": "free as it is", "wanted": "New mode", "modes": ["Email reply"], "expected": "New mode"},
+    {"name": "taken once", "wanted": "New mode", "modes": ["new mode"], "expected": "New mode 2"},
+    {"name": "taken with a number too", "wanted": "New mode", "modes": ["New mode", "New mode 2"], "expected": "New mode 3"},
+    {"name": "a long name is cut to make room for the number", "wanted": "Protokoll einer Besprechun", "modes": ["Protokoll einer Besprech"], "expected": "Protokoll einer Bespre 2"},
+    {"name": "a cut that ends in a space leaves one before the number", "wanted": "Ein Name mit genau so viel", "modes": ["Ein Name mit genau so vi"], "expected": "Ein Name mit genau so 2"},
+    {"name": "a long name that's free is only cut", "wanted": "Ein Name mit genau so viel Text", "modes": ["Ein Name mit genau so vie"], "expected": "Ein Name mit genau so vi"}
+  ],
+  "blank": [
+    {"name": "nothing typed", "instruction": "", "kept": false},
+    {"name": "white space only", "instruction": " \n\t ", "kept": false},
+    {"name": "an instruction", "instruction": "Tidy up what I said.", "kept": true},
+    {"name": "one that's too long waits in the editor, and the mode with it", "instruction": "LONG", "kept": true}
+  ],
+  "moves": [
+    {"name": "down one", "modes": ["A", "B", "C"], "move": "A", "by": 1, "moved": true, "expected": ["B", "A", "C"]},
+    {"name": "up one", "modes": ["A", "B", "C"], "move": "C", "by": -1, "moved": true, "expected": ["A", "C", "B"]},
+    {"name": "to the end", "modes": ["A", "B", "C", "D"], "move": "A", "by": 3, "moved": true, "expected": ["B", "C", "D", "A"]},
+    {"name": "to the start", "modes": ["A", "B", "C", "D"], "move": "D", "by": -3, "moved": true, "expected": ["D", "A", "B", "C"]},
+    {"name": "the first can't go up", "modes": ["A", "B"], "move": "A", "by": -1, "moved": false, "expected": ["A", "B"]},
+    {"name": "the last can't go down", "modes": ["A", "B"], "move": "B", "by": 1, "moved": false, "expected": ["A", "B"]},
+    {"name": "nowhere", "modes": ["A", "B"], "move": "A", "by": 0, "moved": false, "expected": ["A", "B"]},
+    {"name": "a mode that's gone", "modes": ["A", "B"], "move": "X", "by": 1, "moved": false, "expected": ["A", "B"]},
+    {"name": "the only one", "modes": ["A"], "move": "A", "by": 1, "moved": false, "expected": ["A"]}
+  ]
+}

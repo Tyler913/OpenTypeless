@@ -9935,14 +9935,59 @@
     "fr": "Partez d’un exemple ou d’un mode vide",
     "de": "Beginne mit einem Beispiel oder leer"
   },
-  "Starters": {
-    "ja": "例",
-    "ko": "예시",
-    "es": "Ejemplos",
-    "pt": "Exemplos",
-    "ru": "Примеры",
-    "fr": "Exemples",
-    "de": "Beispiele"
+  "Blank mode": {
+    "ja": "空白のモード",
+    "ko": "빈 모드",
+    "es": "Modo en blanco",
+    "pt": "Modo em branco",
+    "ru": "Пустой режим",
+    "fr": "Mode vide",
+    "de": "Leerer Modus"
+  },
+  "Write the instruction yourself": {
+    "ja": "指示を自分で書く",
+    "ko": "지시를 직접 쓰기",
+    "es": "Escribe tú la instrucción",
+    "pt": "Escreva você a instrução",
+    "ru": "Напишите инструкцию сами",
+    "fr": "Écrivez l’instruction vous-même",
+    "de": "Schreib die Anweisung selbst"
+  },
+  "Added": {
+    "ja": "追加済み",
+    "ko": "추가됨",
+    "es": "Añadido",
+    "pt": "Adicionado",
+    "ru": "Добавлен",
+    "fr": "Ajouté",
+    "de": "Hinzugefügt"
+  },
+  "Move up": {
+    "ja": "上へ移動",
+    "ko": "위로 이동",
+    "es": "Subir",
+    "pt": "Mover para cima",
+    "ru": "Вверх",
+    "fr": "Monter",
+    "de": "Nach oben"
+  },
+  "Move down": {
+    "ja": "下へ移動",
+    "ko": "아래로 이동",
+    "es": "Bajar",
+    "pt": "Mover para baixo",
+    "ru": "Вниз",
+    "fr": "Descendre",
+    "de": "Nach unten"
+  },
+  "“{0}” is now {1} of {2}": {
+    "ja": "“{0}” は {2} 個中 {1} 番目になりました",
+    "ko": "“{0}”: 이제 {2}개 중 {1}번째",
+    "es": "“{0}” es ahora {1} de {2}",
+    "pt": "“{0}” agora é {1} de {2}",
+    "ru": "«{0}» теперь {1} из {2}",
+    "fr": "« {0} » est maintenant {1} sur {2}",
+    "de": "„{0}“ ist jetzt {1} von {2}"
   },
   "Tidy up what I said.": {
     "ja": "話した内容を整えて。",

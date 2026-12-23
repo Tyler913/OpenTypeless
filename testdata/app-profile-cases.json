@@ -289,10 +289,10 @@
     ]
   },
   "panelModes": {
-    "_comment": "WO-154: the modes the panel's Your modes tile lists: the ones that are on, by their key's slot (1 to 6), a mode without a slot after them in the order it was made, at most 6. slots maps a slot to a mode's ID as Settings keeps them; expected is the IDs in the tile's order.",
+    "_comment": "WO-154: the modes the panel's Your modes tile lists: the ones that are on, in the order of the modes themselves (WO-188; by their keys' slots before), at most 6. slots maps a slot to a mode's ID as Settings keeps them and doesn't matter; expected is the IDs in the tile's order.",
     "cases": [
       {
-        "name": "in slot order, the ones that are off left out",
+        "name": "in the modes' own order, whatever their slots, the ones that are off left out",
         "modes": [
           {"id": "A", "name": "Email reply", "instruction": "Reply.", "isOn": true},
           {"id": "B", "name": "Bullet notes", "instruction": "Bullets.", "isOn": false},
@@ -300,17 +300,17 @@
           {"id": "D", "name": "Meeting notes", "instruction": "Notes.", "isOn": true}
         ],
         "slots": {"1": "D", "2": "A", "3": "B", "5": "C"},
-        "expected": ["D", "A", "C"]
+        "expected": ["A", "C", "D"]
       },
       {
-        "name": "a mode without a slot comes after, in the order it was made; a slot outside 1 to 6 counts as none",
+        "name": "a mode without a slot stands in its place too",
         "modes": [
           {"id": "A", "name": "Email reply", "instruction": "Reply.", "isOn": true},
           {"id": "B", "name": "Bullet notes", "instruction": "Bullets.", "isOn": true},
           {"id": "C", "name": "Commit message", "instruction": "Commit.", "isOn": true}
         ],
         "slots": {"2": "C", "9": "A"},
-        "expected": ["C", "A", "B"]
+        "expected": ["A", "B", "C"]
       },
       {
         "name": "none on: an empty list (the tile is the count alone)",
@@ -327,7 +327,7 @@
         "expected": []
       },
       {
-        "name": "six on: all six, by slot",
+        "name": "six on: all six, in their order",
         "modes": [
           {"id": "A", "name": "One", "instruction": "1.", "isOn": true},
           {"id": "B", "name": "Two", "instruction": "2.", "isOn": true},
@@ -337,7 +337,7 @@
           {"id": "F", "name": "Six", "instruction": "6.", "isOn": true}
         ],
         "slots": {"1": "F", "2": "E", "3": "D", "4": "C", "5": "B", "6": "A"},
-        "expected": ["F", "E", "D", "C", "B", "A"]
+        "expected": ["A", "B", "C", "D", "E", "F"]
       }
     ]
   },

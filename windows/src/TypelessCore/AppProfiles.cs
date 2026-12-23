@@ -402,29 +402,16 @@ public static class AppProfileSummary
 }
 
 /// <summary>
-/// The modes the menu-bar panel's Your modes tile lists (WO-154): those that are on, in the order of their keys' slots
-/// (1 to <see cref="CustomModes.Limit"/>), a mode without a slot after them in the order it was made, and at most
-/// <see cref="CustomModes.Limit"/>, so the tile is bounded however many modes there are. As macOS'.
+/// The modes the menu-bar panel's Your modes tile lists (WO-154): those that are on, in the speaker's own order, which is
+/// the array's (WO-188; it was their keys' slots' before), and at most <see cref="CustomModes.Limit"/>, so the tile is
+/// bounded however many modes there are. As macOS'.
 /// </summary>
 public static class PanelModeList
 {
-    public static List<CustomMode> Rows(IEnumerable<CustomMode> modes, IReadOnlyDictionary<int, string> slots)
-    {
-        var slotOf = new Dictionary<string, int>();
-        foreach (var (slot, id) in slots)
-        {
-            if (slot < 1 || slot > CustomModes.Limit) continue;
-            if (slotOf.TryGetValue(id, out var taken) && taken <= slot) continue;
-            slotOf[id] = slot;
-        }
-        return modes.Select((mode, index) => (mode, index))
-            .Where(entry => entry.mode.IsOn)
-            .OrderBy(entry => slotOf.TryGetValue(entry.mode.Id, out var slot) ? slot : int.MaxValue)
-            .ThenBy(entry => entry.index)
-            .Select(entry => entry.mode)
-            .Take(CustomModes.Limit)
-            .ToList();
-    }
+    /// <param name="modes">The speaker's modes.</param>
+    /// <param name="slots">No longer decides anything: a mode's key slot is where its key is kept, not its place in the list.</param>
+    public static List<CustomMode> Rows(IEnumerable<CustomMode> modes, IReadOnlyDictionary<int, string>? slots = null) =>
+        modes.Where(mode => mode.IsOn).Take(CustomModes.Limit).ToList();
 
     /// <summary>The screen height (DIPs; points on macOS) from which the tile lists every row (WO-160).</summary>
     public const double FullHeight = 900;

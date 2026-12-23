@@ -385,23 +385,13 @@ public enum AppProfileSummary {
 }
 
 
-/// The modes the menu-bar panel's Your modes tile lists (WO-154): those that are on, in the order of their keys' slots
-/// (1 to `CustomModes.limit`), a mode without a slot after them in the order it was made, and at most
-/// `CustomModes.limit`, so the tile is bounded however many modes there are.
+/// The modes the menu-bar panel's Your modes tile lists (WO-154): those that are on, in the speaker's own order, which is
+/// the array's (WO-188; it was their keys' slots' before), and at most `CustomModes.limit`, so the tile is bounded however
+/// many modes there are.
 public enum PanelModeList {
-    public static func rows(modes: [CustomMode], slots: [Int: String]) -> [CustomMode] {
-        var slotOf: [String: Int] = [:]
-        for (slot, id) in slots where (1...CustomModes.limit).contains(slot) {
-            if let taken = slotOf[id], taken <= slot { continue }
-            slotOf[id] = slot
-        }
-        let on = modes.enumerated().filter { $0.element.isOn }
-        let sorted = on.sorted { first, second in
-            let a = slotOf[first.element.id] ?? Int.max
-            let b = slotOf[second.element.id] ?? Int.max
-            return a != b ? a < b : first.offset < second.offset
-        }
-        return Array(sorted.map(\.element).prefix(CustomModes.limit))
+    /// `slots` no longer decides anything: a mode's key slot is where its key is kept, not its place in the list.
+    public static func rows(modes: [CustomMode], slots _: [Int: String] = [:]) -> [CustomMode] {
+        Array(modes.filter(\.isOn).prefix(CustomModes.limit))
     }
 
     /// The screen height (points on macOS, DIPs on Windows) from which the tile lists every row (WO-160).

@@ -10426,6 +10426,15 @@ extension Translations {
     "ru": "{0} · сейчас {1}",
     "fr": "{0} · actuellement {1}",
     "de": "{0} · jetzt {1}"
+  },
+  "No dictations yet today": {
+    "ja": "今日の音声入力はまだありません",
+    "ko": "오늘은 아직 받아쓰기가 없습니다",
+    "es": "Hoy aún no hay dictados",
+    "pt": "Nenhum ditado hoje ainda",
+    "ru": "Сегодня диктовок ещё не было",
+    "fr": "Aucune dictée aujourd’hui",
+    "de": "Heute noch keine Diktate"
   }
 }
 

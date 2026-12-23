@@ -22,6 +22,16 @@
     { "text": "Speech <$0.01 · Clean-up $0", "caption": "Speech <$0.01\u00a0· Clean-\u2060up $0" },
     { "text": "No amount here", "caption": "No\u00a0amount\u00a0here" }
   ],
+  "_hints": "WO-182: the panel's hint on two lines: a break only after the \"·\" (its other spaces become U+00A0), unless an item is too long for a line or there aren't two.",
+  "hints": [
+    { "text": "Tap once for hands-free · Esc to cancel", "hint": "Tap\u00a0once\u00a0for\u00a0hands-\u2060free\u00a0· Esc\u00a0to\u00a0cancel" },
+    { "text": "Appuyez une fois pour les mains libres · Échap pour annuler", "hint": "Appuyez\u00a0une\u00a0fois\u00a0pour\u00a0les\u00a0mains\u00a0libres\u00a0· Échap\u00a0pour\u00a0annuler" },
+    { "text": "轻点一下进入免手持 · Esc 取消", "hint": "轻点一下进入免手持\u00a0· Esc\u00a0取消" },
+    { "text": "Нажмите правый Ctrl + Shift, чтобы закончить · Esc — отмена", "hint": "Нажмите правый Ctrl + Shift, чтобы закончить · Esc — отмена" },
+    { "text": "Tap Right Ctrl + Right Shift + Space to finish · Esc to cancel", "hint": "Tap Right Ctrl + Right Shift + Space to finish · Esc to cancel" },
+    { "text": "One · two · three", "hint": "One · two · three" },
+    { "text": "Only one item", "hint": "Only one item" }
+  ],
   "_breaks": "WO-67: the pieces a caption may break into. The caption is split at its ordinary spaces (U+0020), the only places a line may break; each piece is shown with its no-break spaces (U+00A0, U+202F) as spaces and its word joiners (U+2060) left out. An amount is never split, and neither is a label.",
   "breaks": [
     { "text": "Transcription 0,19\u00a0$US · Nettoyage 0,14\u00a0$US", "pieces": ["Transcription", "0,19 $US ·", "Nettoyage", "0,14 $US"] },

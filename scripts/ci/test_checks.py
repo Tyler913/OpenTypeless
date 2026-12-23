@@ -1490,6 +1490,8 @@ class InkChecks(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             folder = Path(directory)
             SnapshotProcessChecks.write_inventory(folder, "en", False)
+            for state in ("", "-recording", "-processing"):  # as tall in every state (WO-182)
+                self.panel(folder / f"popover-en{state}.png")
             self.assertEqual(check(folder, "en"), [])
             self.panel(folder / "popover-en-recording.png", shift=20)
             errors = check(folder, "en")
@@ -1501,6 +1503,31 @@ class InkChecks(unittest.TestCase):
             SnapshotProcessChecks.write_inventory(folder, "en", True)
             self.panel(folder / "popover-live.png", shift=20)
             self.assertEqual(check(folder, "en", live=True), [])
+
+    def test_the_panel_is_as_tall_in_every_state(self):
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            SnapshotProcessChecks.write_inventory(folder, "en", False)
+            for scale in (1, 2):
+                for state in ("", "-recording", "-processing"):
+                    picture("popover-en.png", height=500 * scale, scale=scale).save(folder / f"popover-en{state}.png")
+                self.assertEqual(check(folder, "en"), [])
+                picture("popover-en.png", height=501 * scale, scale=scale).save(folder / "popover-en-recording.png")
+                self.assertEqual(check(folder, "en"), [])
+                picture("popover-en.png", height=476 * scale, scale=scale).save(folder / "popover-en-processing.png")
+                self.assertEqual(check(folder, "en"), [
+                    f"popover-en-processing.png: {476 * scale} px tall, but popover-en.png is {500 * scale}: "
+                    "the panel moves when a dictation starts"])
+
+    def test_the_panels_strengths_are_styles_setting(self):
+        # WO-182: a click on a strength in the panel changes the setting Style's segments change.
+        sources = ROOT / "macos/Sources/OpenTypeless"
+        self.assertRegex((sources / "MenuPopover.swift").read_text(), r"PanelCleanUpRow\(strength: \$settings\.polishStrength\)")
+        self.assertRegex((sources / "MenuPopover.swift").read_text(), r"Button \{ strength = option \}")
+        self.assertRegex((sources / "StylePage.swift").read_text(), r"SheetSegmented\([^\n]*selection: \$settings\.polishStrength")
+        sources = ROOT / "windows/src/OpenTypeless/UI"
+        self.assertIn("_settings.PolishStrength = strength;", (sources / "PopoverWindow.cs").read_text())
+        self.assertRegex((sources / "Pages/StylePage.cs").read_text(), r"_settings\.PolishStrength = ")
 
     def test_run_snapshots_reports_ink_and_fails_on_blank_only_with_the_gate(self):
         process = SnapshotProcessChecks()

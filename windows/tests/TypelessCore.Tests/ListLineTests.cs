@@ -32,6 +32,18 @@ public class ListLineTests
         }
     }
 
+    /// <summary>WO-182: the panel's hint breaks only after its "·".</summary>
+    [Fact]
+    public void SharedHints()
+    {
+        var hints = Cases()["hints"]!.AsArray();
+        Assert.NotEmpty(hints);
+        foreach (var item in hints)
+        {
+            Assert.Equal((string)item!["hint"]!, ListLine.OnTwoLines((string)item["text"]!));
+        }
+    }
+
     [Fact]
     public void ABulletedListLosesItsBullets()
     {

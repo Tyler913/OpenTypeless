@@ -67,6 +67,29 @@ public enum ListLine {
             .joined(separator: "\u{00A0}· ")
     }
 
+    /// How much of a line `onTwoLines` takes as one: about what the menu-bar panel's hold card has room for in a caption,
+    /// in Latin letters (a Cyrillic one counts 1.25, a Chinese, Japanese or Korean one 2.2).
+    public static let hintRoom: Double = 42
+
+    /// A hint of two items ("Tap once for hands-free · Esc to cancel") for a place two lines tall (WO-182): it breaks
+    /// only after its "·", so its second line is the second item, not that item's last word. An item too long for one
+    /// line keeps its ordinary spaces (a long chord in "Tap … to finish"), and so does a text of more items: two lines
+    /// then still hold it. One item is left as it is.
+    public static func onTwoLines(_ hint: String) -> String {
+        let items = hint.components(separatedBy: separator)
+        guard items.count == 2, items.allSatisfy({ hintWidth($0) + 2 <= hintRoom }) else { return hint }
+        return items
+            .map { $0.replacingOccurrences(of: " ", with: "\u{00A0}").replacingOccurrences(of: "-", with: "-\u{2060}") }
+            .joined(separator: "\u{00A0}· ")
+    }
+
+    private static func hintWidth(_ text: String) -> Double {
+        text.unicodeScalars.reduce(0) { width, scalar in
+            if RowFit.isIdeographic(scalar.value) { return width + 2.2 }
+            return width + ((0x0400...0x052F).contains(scalar.value) ? 1.25 : 1)
+        }
+    }
+
     /// Whether a word is (part of) an amount: it has a decimal digit or a currency sign.
     static func isAmount(_ word: String) -> Bool {
         word.unicodeScalars.contains { scalar in

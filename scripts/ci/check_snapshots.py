@@ -89,6 +89,9 @@ fails too. run_snapshots.py reports it always; with `--ink-gate` a blank or miss
 
 The panel's sides (WO-176): in every `popover-*.png` but the live ones, the PANEL_SIDE columns just inside the left and
 the right edge must be one colour in each row of pixels. Content pushed past a side, or a scroll bar, isn't.
+
+The panel holds still (WO-182): `popover-<lang>-recording` and `popover-<lang>-processing` must be as tall as
+`popover-<lang>`, within a point, so nothing moves under the pointer when a dictation starts. Not in a live run.
 """
 import argparse
 import fnmatch
@@ -742,7 +745,8 @@ def check(directory, language, live=False, platform=None, used=False):
             + bottom_errors(directory, language, live) + links_errors(directory, language, live)
             + landed_errors(directory, language, live) + warning_errors(directory, language, live)
             + crowded_errors(sizes, language, live) + history_long_errors(directory, language, live, used)
-            + layout_errors(directory, language, live) + sidebar_errors(directory, language, live))
+            + layout_errors(directory, language, live) + sidebar_errors(directory, language, live)
+            + panel_height_errors(sizes, language, live))
 
 
 def read_layout(directory):
@@ -1065,6 +1069,7 @@ PANEL_SIDE = 8
 # ...must be one colour in each row of pixels: their greys at most this far apart.
 PANEL_SIDE_CONTRAST = 10
 PANEL_WIDTH = 340  # PanelMetrics.width, PopoverWindow.WidthDips: tells the picture's scale
+PANEL_HEIGHT_TOLERANCE = 1  # points (WO-182)
 
 
 def ink_share(path, band):
@@ -1174,6 +1179,22 @@ def panel_side_problem(path):
                 return (f"the panel's {side} side isn't one colour from row {row} (greys {apart} apart in its {columns} "
                         "columns): content cut off by the side, or a scroll bar")
     return None
+
+
+def panel_height_errors(sizes, language, live=False):
+    """The panel's height in every state (WO-182): the same as at rest, within PANEL_HEIGHT_TOLERANCE points. `sizes`: the
+    decoded pictures' (width, height) by name; a missing one is left to `check`."""
+    rest = f"popover-{language}.png"
+    if live or rest not in sizes:
+        return []
+    width, height = sizes[rest]
+    allowed = PANEL_HEIGHT_TOLERANCE * max(1, width / PANEL_WIDTH)
+    errors = []
+    for state in ("recording", "processing"):
+        name = f"popover-{language}-{state}.png"
+        if name in sizes and abs(sizes[name][1] - height) > allowed:
+            errors.append(f"{name}: {sizes[name][1]} px tall, but {rest} is {height}: the panel moves when a dictation starts")
+    return errors
 
 
 def main():

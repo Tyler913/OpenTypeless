@@ -1824,7 +1824,7 @@ private struct HistoryDetail: View {
         if words > 0 { chips.append((L("\(UsageFormat.count(words)) 字", "\(UsageFormat.count(words)) words"), "text.alignleft", nil)) }
         if let cost = record.cost { chips.append((UsageFormat.money(cost), "dollarsign.circle", nil)) }
         if let translation = record.translation {
-            chips.append((L("翻译 → \(translation.displayName)", "Translation → \(translation.displayName)"), "translate", nil))
+            chips.append((L("翻译 → \(translation.displayName)", "Translation → \(translation.displayName)"), HomeMode.translate.symbol, nil))
         }
         if record.isCommand {
             let length = record.selectionLength.map { UsageFormat.count($0) } ?? "?"

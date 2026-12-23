@@ -457,15 +457,25 @@ public sealed partial class SessionController
         // The clean-up is off: the text goes in as it was said, and nothing is asked.
         if (mode is null && dictation.EffectiveStrength == PolishStrength.Off) return new TrialOutcome.Answered(Written(layout.Body), null, null, 0);
         var outcome = await Trial.Run(
-            billed =>
-            {
-                if (billed.Count > 0) CountRedo(billed);
-            },
+            CountTrial,
             (meter, stop) => mode is null
                 ? Polish(layout.Body, dictation, null, null, null, null, stop, dictatedLineBreaks: layout.DictatedBreaks, meter: meter)
                 : CustomAnswer(layout.Body, mode, dictation, null, stop, meter: meter),
             token);
         return outcome is TrialOutcome.Answered answer ? answer with { Text = Written(answer.Text) } : outcome;
+    }
+
+    /// <summary>
+    /// Counts a trial's requests in the month's spend, and gives back what they cost where each of them has its usage and a
+    /// price (WO-187); null otherwise, so the page never shows a part of it as the whole.
+    /// </summary>
+    private double? CountTrial(IReadOnlyList<BilledRequest> billed)
+    {
+        if (billed.Count == 0) return null;
+        var cost = CountRedo(billed);
+        var known = billed.All(b => b.Usage is { } usage
+                                    && CostEstimator.Chat(usage, PriceStore.Shared.Price(b.Provider, b.Model), b.Provider == ProviderId.OpenRouter) is not null);
+        return known && cost > 0 ? cost : null;
     }
 
     // MARK: - Links

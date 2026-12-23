@@ -266,10 +266,14 @@ public abstract class PageBase : UserControl
     /// the title's line, so what's under it starts where every page does; <paramref name="back"/> null puts the title back.
     /// Returns the button, for the page to focus. As macOS' <c>PageBack</c>.
     /// </summary>
-    protected Button? ShowBack(string title, Action? back)
+    /// <remarks><paramref name="place"/>: the shown page's own name beside it (WO-187: the mode's), its title from then on;
+    /// <see cref="NameBack"/> changes it.</remarks>
+    protected Button? ShowBack(string title, Action? back, string place = "")
     {
-        if (_back != null) _header.Children.Remove(_back);
-        _back = null;
+        if (_backRow != null) _header.Children.Remove(_backRow);
+        // An element has one parent: the button goes into the next row's grid new each time.
+        _backRow = null;
+        _place = null;
         _titleRow.Visibility = back == null ? Visibility.Visible : Visibility.Collapsed;
         _accessory.Visibility = _titleRow.Visibility;
         if (back == null) return null;
@@ -280,7 +284,7 @@ public abstract class PageBase : UserControl
         chevron.RenderTransform = new RotateTransform { Angle = 180 };
         var label = Ui.Text(title, TextRole.Headline, Sheet.SecondaryBrush);
         label.VerticalAlignment = VerticalAlignment.Center;
-        _back = new Button
+        var button = new Button
         {
             Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.XS, Children = { chevron, label } },
             Padding = new Thickness(Space.XS, 0, Space.XS, 0),
@@ -293,17 +297,47 @@ public abstract class PageBase : UserControl
             HorizontalAlignment = HorizontalAlignment.Left,
             VerticalAlignment = VerticalAlignment.Center,
         };
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_back, title);
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(_back, L("返回", "Back"));
-        ToolTipService.SetToolTip(_back, L("返回", "Back"));
-        _back.Click += (_, _) => back();
-        _header.Children.Add(_back);
-        return _back;
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, title);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(button, L("返回", "Back"));
+        ToolTipService.SetToolTip(button, L("返回", "Back"));
+        button.Click += (_, _) => back();
+        // The name takes the room the way back leaves, and is cut first where there isn't enough (whole in its tooltip).
+        var name = _place = Ui.Text("", TextRole.PageTitle, Sheet.PrimaryBrush);
+        name.MaxLines = 1;
+        name.TextWrapping = TextWrapping.NoWrap;
+        name.TextTrimming = TextTrimming.CharacterEllipsis;
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(name, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level1);
+        name.VerticalAlignment = VerticalAlignment.Center;
+        // Both are centred in the row: the way back goes down to the name's baseline, which is 0.414 of the size under the
+        // middle of a line (Segoe UI's ascent of 1.079 in a line of 1.33).
+        button.RenderTransform = new TranslateTransform { Y = Math.Round((Ui.SizeOf(TextRole.PageTitle) - Ui.SizeOf(TextRole.Headline)) * 0.414) };
+        Grid.SetColumn(name, 1);
+        _backRow = new Grid
+        {
+            ColumnSpacing = Space.M,
+            MinHeight = Space.XXL,
+            ColumnDefinitions = { new ColumnDefinition { Width = GridLength.Auto }, new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) } },
+            Children = { button, name },
+        };
+        NameBack(place);
+        _header.Children.Add(_backRow);
+        return button;
+    }
+
+    /// <summary>The shown page's name beside the way back (WO-187), as it's typed in a mode's editor.</summary>
+    protected void NameBack(string place)
+    {
+        if (_place is not { } name) return;
+        name.Text = place;
+        name.Visibility = place.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        ToolTipService.SetToolTip(name, place.Length > 0 ? place : null);
     }
 
     /// <summary>The title and its "?", which <see cref="ShowBack"/> takes the place of.</summary>
     private readonly StackPanel _titleRow;
-    private Button? _back;
+    /// <summary>"‹ Keys &amp; modes" with the shown page's name (<see cref="_place"/>), while a page is shown in this one's place.</summary>
+    private Grid? _backRow;
+    private TextBlock? _place;
 
     /// <summary>A landing's <see cref="RevealForLanding"/>, asked of an embedded page by the page that holds it.</summary>
     internal bool RevealPart(string section, string? row) => RevealForLanding(section, row);

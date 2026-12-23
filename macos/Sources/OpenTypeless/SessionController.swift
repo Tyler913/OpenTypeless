@@ -1349,7 +1349,8 @@ final class SessionController: ObservableObject {
             // WO-144: the mode's request started while the speaker paused, when it's for this very transcript, mode and
             // instruction (see `ModeSpeculation.reuses`); otherwise it's dropped, and billed if it's in.
             let released = ModeSpeculation(transcript: layout.text, modeID: custom.id, instruction: custom.instruction,
-                                           translation: translation?.id, context: modeContextText, model: ownModel ?? "")
+                                           translation: translation?.id, context: modeContextText, model: ownModel ?? "",
+                                           aboutMe: settings.aboutMe)
             var adopted: SpeculativeMode?
             if let speculative = speculativeMode {
                 let same = speculative.layout == layout
@@ -1889,18 +1890,21 @@ final class SessionController: ObservableObject {
         var primary = route(endpoint, model: settings.polishModel, instructions: instructions, translation: nil,
                             selection: selection, ask: true)
         primary.options.earlier = earlier
+        // WO-186: who is asking, as data; its own block in the system message.
+        primary.options.aboutMe = settings.aboutMe
         let backup = settings.polishBackupEndpoint.map {
             var backup = route($0, model: settings.polishBackupModel, instructions: instructions, translation: nil,
                                selection: selection, ask: true)
             backup.options.earlier = earlier
+            backup.options.aboutMe = settings.aboutMe
             return backup
         }
         return try await AskCommand.run(question: question, primary: primary, backup: backup, onPartial: onPartial)
     }
 
     /// The answer to `body` by custom mode `mode` (WO-124, see `CustomModes.run`): one request, with the backup route
-    /// behind it, the instruction in its own prompt (`CustomModePrompt`). Neither the cursor's surroundings nor the speaker's
-    /// style preferences go with it: the instruction is the speaker's own.
+    /// behind it, the instruction in its own prompt (`CustomModePrompt`), with who is speaking (Style's About me, WO-186).
+    /// Neither the cursor's surroundings nor the speaker's style preferences go with it: the instruction is the speaker's own.
     /// `context`: the selection or the clipboard the mode takes (WO-152), "" for none, as a redo sends. `meter`: a redo's,
     /// told what each request is billed at (WO-167).
     private func customAnswer(_ body: String, mode: CustomMode, dictation: DictationSettings, context: String = "",
@@ -1929,7 +1933,7 @@ final class SessionController: ObservableObject {
                        spokenLanguage: dictation.language)
         }
         return CustomModes.routes(primary: primary, backup: backup, mode: mode, appPreferences: dictation.appPreferences,
-                                  context: context)
+                                  context: context, aboutMe: settings.aboutMe)
     }
 
     /// Pastes an edit over the selection it was made from, which the app's own undo then takes back. Only while it can
@@ -2169,7 +2173,8 @@ final class SessionController: ObservableObject {
         let contextReady = modeContextReady(for: custom)
         let key = next.map { ModeSpeculation(transcript: $0.text, modeID: custom.id, instruction: custom.instruction,
                                              context: modeContextText,
-                                             model: CustomModes.model(of: custom, provider: self.settings.polishProvider) ?? "") }
+                                             model: CustomModes.model(of: custom, provider: self.settings.polishProvider) ?? "",
+                                             aboutMe: self.settings.aboutMe) }
         if let next, let key, let out = speculativeMode, out.layout == next,
            ModeSpeculation.reuses(speculated: out.key, released: key) { return }
         if speculativeMode != nil, transcript == nil { note("mode request started ahead of time dropped (speaker went on)") }
@@ -3193,7 +3198,8 @@ final class SessionController: ObservableObject {
                                           model: nil, provider: nil, seconds: 0))
         }
         let outcome = await Trial.run(count: { billed in
-            if !billed.isEmpty { _ = self.countRedo(billed) }
+            guard !billed.isEmpty else { return nil }
+            return self.countTrial(billed)
         }, ask: { meter in
             if let mode { return try await self.customAnswer(layout.body, mode: mode, dictation: dictation, meter: meter) }
             return try await self.polish(layout.body, with: dictation, dictatedLineBreaks: layout.dictatedBreaks, meter: meter)
@@ -3201,7 +3207,20 @@ final class SessionController: ObservableObject {
         guard case let .answered(answer) = outcome else { return outcome }
         return .answered(Trial.Answer(text: layout.around(VocabularyEntry.replace(answer.text, pairs: pairs).text),
                                       model: answer.model, provider: answer.provider, seconds: answer.seconds,
-                                      isPartial: answer.isPartial))
+                                      isPartial: answer.isPartial, cost: answer.cost))
+    }
+
+    /// Counts a trial's requests in the month's spend, and gives back what they cost where each of them has its usage and a
+    /// price (WO-187); nil otherwise, so the page never shows a part of it as the whole.
+    private func countTrial(_ billed: [BilledRequest]) -> Double? {
+        let cost = countRedo(billed)
+        let prices = PriceStore.shared
+        let known = billed.allSatisfy { request in
+            guard let usage = request.usage else { return false }
+            return CostEstimator.chat(usage, price: prices.price(request.provider, request.model),
+                                      preferReported: request.provider == .openrouter) != nil
+        }
+        return known && cost > 0 ? cost : nil
     }
 
     // MARK: - Links

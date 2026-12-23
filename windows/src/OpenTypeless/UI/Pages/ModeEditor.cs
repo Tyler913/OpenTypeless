@@ -12,7 +12,7 @@ namespace OpenTypeless.UI;
 /// <summary>
 /// What a mode of the speaker's own does and where it runs, in Keys &amp; modes' place at the page's full width (WO-170; it
 /// was a fold in a column). On the left the name, with a counter from 20 / 24, and the instruction in a box 12 lines tall,
-/// with a counter from 1,200 / 1,500, and a trial of it (<see cref="TryIt"/>, WO-178); on the right whether it's on, its key (<see cref="ShowKey"/>, the page's own
+/// with a counter from 1,200 / 1,500 and a link to Style's About me (WO-186), and a trial of it (<see cref="TryIt"/>, WO-178); on the right whether it's on, its key (<see cref="ShowKey"/>, the page's own
 /// recorder), the apps it runs in (<see cref="ModeApps"/>), its context (WO-152), its model (WO-171), and Delete, which the
 /// page's list can undo. Each field is kept by itself as it's typed (<see cref="CustomModes.Edited"/>, WO-177); one that isn't
 /// valid says why under it, stays as it was in the mode, and waits as it was typed for the editor to come back to it
@@ -70,6 +70,9 @@ internal sealed class ModeEditor : UserControl
     /// <summary>The name's field, which a mode just made gives the keyboard.</summary>
     public TextBox NameBox => _name;
 
+    /// <summary>The page's title beside the way back (WO-187): the name as it's typed.</summary>
+    public string Place => _name.Text.Trim() is { Length: > 0 } typed ? typed : L("新建模式", "New mode");
+
     public ModeEditor(SettingsWindow window, CustomMode mode, Action delete)
     {
         _window = window;
@@ -107,12 +110,24 @@ internal sealed class ModeEditor : UserControl
         text.Body.Add(new StackPanel { Children = { nameRow, _nameProblem } });
         var head = new Grid
         {
-            ColumnDefinitions = { new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }, new ColumnDefinition { Width = GridLength.Auto } },
+            ColumnSpacing = Sheet.ControlGap,
+            ColumnDefinitions =
+            {
+                new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }, new ColumnDefinition { Width = GridLength.Auto },
+                new ColumnDefinition { Width = GridLength.Auto },
+            },
         };
         head.Children.Add(Ui.Text(L("指令", "Instruction"), TextRole.RowTitle, Sheet.PrimaryBrush));
         Grid.SetColumn(_instructionCount, 1);
         _instructionCount.VerticalAlignment = VerticalAlignment.Center;
         head.Children.Add(_instructionCount);
+        // Who is speaking, which the instruction can call for (WO-186); no taller than the label.
+        var aboutMe = Sheet.Link(AboutMeText.Heading + " ›", () => _window.Land(AboutMeText.Anchor));
+        aboutMe.MinHeight = 0;
+        aboutMe.Height = Space.L + Space.XS;
+        ToolTipService.SetToolTip(aboutMe, AboutMeText.Caption);
+        Grid.SetColumn(aboutMe, 2);
+        head.Children.Add(aboutMe);
         text.Body.Add(new StackPanel
         {
             Spacing = Space.S,

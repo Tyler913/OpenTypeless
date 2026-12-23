@@ -48,7 +48,9 @@ public abstract record TrialOutcome
     /// <param name="Provider">Its provider.</param>
     /// <param name="Seconds">From the button to the whole answer.</param>
     /// <param name="IsPartial">Some parts of the text came back as they were said.</param>
-    public sealed record Answered(string Text, string? Model, ProviderId? Provider, double Seconds, bool IsPartial = false) : TrialOutcome;
+    /// <param name="Cost">What its requests cost, in USD (WO-187); null when that isn't known for all of them.</param>
+    public sealed record Answered(string Text, string? Model, ProviderId? Provider, double Seconds, bool IsPartial = false,
+                                  double? Cost = null) : TrialOutcome;
 
     /// <param name="Reason">Why there is no answer, to show as it is.</param>
     public sealed record Failed(string Reason) : TrialOutcome;
@@ -65,8 +67,9 @@ public static class Trial
     /// <summary>
     /// Runs <paramref name="ask"/>, and has <paramref name="count"/> add what its requests are billed at, once: the result's,
     /// or, when the trial was stopped or failed, what the meter noted (as a stopped redo, WO-167).
+    /// <paramref name="count"/> gives back what they cost, when that's known.
     /// </summary>
-    public static async Task<TrialOutcome> Run(Action<IReadOnlyList<BilledRequest>> count,
+    public static async Task<TrialOutcome> Run(Func<IReadOnlyList<BilledRequest>, double?> count,
                                                Func<RequestMeter, CancellationToken, Task<SegmentedPolishResult>> ask, CancellationToken token)
     {
         var meter = new RequestMeter();
@@ -85,12 +88,12 @@ public static class Trial
             count(meter.Billed);
             return new TrialOutcome.Stopped();
         }
-        count(result.Billed);
+        var cost = count(result.Billed);
         if (result.Parts.FirstOrDefault(part => part.Fallback == null)?.Answer is not { } used)
         {
             return new TrialOutcome.Failed(Problem(result.Parts.FirstOrDefault()));
         }
-        return new TrialOutcome.Answered(result.Text, used.Model, used.Provider, result.TotalSeconds, result.Fallbacks.Count > 0);
+        return new TrialOutcome.Answered(result.Text, used.Model, used.Provider, result.TotalSeconds, result.Fallbacks.Count > 0, cost);
     }
 
     /// <summary>Why no part of an answer can be used: the request's error, or what was wrong with the text.</summary>

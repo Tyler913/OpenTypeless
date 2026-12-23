@@ -46,7 +46,7 @@ struct StylePage: View {
     var body: some View {
         // WO-100/101: one column each. Words: Vocabulary (WO-179: one list, a field that adds and finds at its top, the
         // words with the learned ones among them, import and export, and the two ways spelling is picked up), Snippets.
-        // Style: the clean-up strength with what it does to one sentence, Writing style, Clean-up preferences.
+        // Style: the clean-up strength with what it does to one sentence, About me (WO-186), Writing style, Clean-up preferences.
         // Translation is a mode on Keys & modes.
         Group {
             switch part {
@@ -68,6 +68,7 @@ struct StylePage: View {
             case .style:
                 PageScaffold(page: .style) {
                 StrengthSection(settings: settings)
+                AboutMeCard(settings: settings)
                 StyleSection(settings: settings)
                 CardSection(title: L("整理偏好（可选）", "Clean-up preferences (optional)")) {
                     // The field on the sheet's control fill, short while it's empty and not being typed in, with examples

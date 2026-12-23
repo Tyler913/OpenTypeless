@@ -56,13 +56,17 @@ public enum Trial {
         public let seconds: Double
         /// Some parts of the text came back as they were said.
         public let isPartial: Bool
+        /// What its requests cost, in USD (WO-187); nil when that isn't known for all of them.
+        public let cost: Double?
 
-        public init(text: String, model: String?, provider: ProviderID?, seconds: Double, isPartial: Bool = false) {
+        public init(text: String, model: String?, provider: ProviderID?, seconds: Double, isPartial: Bool = false,
+                    cost: Double? = nil) {
             self.text = text
             self.model = model
             self.provider = provider
             self.seconds = seconds
             self.isPartial = isPartial
+            self.cost = cost
         }
     }
 
@@ -74,28 +78,28 @@ public enum Trial {
     }
 
     /// Runs `ask`, and has `count` add what its requests are billed at, once: the result's, or, when the trial was stopped or
-    /// failed, what the meter noted (as a stopped redo, WO-167).
+    /// failed, what the meter noted (as a stopped redo, WO-167). `count` gives back what they cost, when that's known.
     @MainActor
-    public static func run(count: @MainActor ([BilledRequest]) -> Void,
+    public static func run(count: @MainActor ([BilledRequest]) -> Double?,
                            ask: @MainActor (RequestMeter) async throws -> SegmentedPolishResult) async -> Outcome {
         let meter = RequestMeter()
         let result: SegmentedPolishResult
         do {
             result = try await ask(meter)
         } catch {
-            count(meter.billed)
+            _ = count(meter.billed)
             return Task.isCancelled ? .stopped : .failed(APIError.from(error).localizedDescription)
         }
         guard !Task.isCancelled else {
-            count(meter.billed)
+            _ = count(meter.billed)
             return .stopped
         }
-        count(result.billed)
+        let cost = count(result.billed)
         guard let used = result.parts.first(where: { $0.fallback == nil })?.answer else {
             return .failed(problem(result.parts.first))
         }
         return .answered(Answer(text: result.text, model: used.model, provider: used.provider, seconds: result.totalSeconds,
-                                isPartial: !result.fallbacks.isEmpty))
+                                isPartial: !result.fallbacks.isEmpty, cost: cost))
     }
 
     /// Why no part of an answer can be used: the request's error, or what was wrong with the text.

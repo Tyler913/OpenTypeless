@@ -2371,7 +2371,8 @@ private struct ComparisonRequest: Equatable {
 
 /// What clean-up changed in each dictation History shows (`CleanupDiff`), compared off the main thread the first time
 /// it's shown and kept, by record, while the page is open.
-@MainActor private final class CleanupComparisons: ObservableObject {
+/// Style's Try it (WO-187) draws its marks and says its counts the same way.
+@MainActor final class CleanupComparisons: ObservableObject {
     enum Outcome: Sendable {
         /// The segments, and their blocks for a long dictation (WO-85), both worked out off the main thread.
         case compared([CleanupDiff.Segment], CleanupDiff.BlockList)

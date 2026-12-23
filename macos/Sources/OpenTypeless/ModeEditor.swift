@@ -7,8 +7,8 @@ import TypelessCore
 // MARK: - A mode's editor (WO-170)
 
 /// What a mode of the speaker's own does and where it runs, in Keys & modes' place at the page's full width (WO-170; it was
-/// a fold in a column): "‹ Keys & modes" where the title stands. On the left the name, with a counter from 20 / 24, and the
-/// instruction in a box 12 lines tall, with a counter from 1,200 / 1,500, and a trial of it (`TryIt`, WO-178); on the right
+/// a fold in a column): "‹ Keys & modes" where the title stands, and the mode's name beside it (WO-187). On the left the name, with a counter from 20 / 24, and the
+/// instruction in a box 12 lines tall, with a counter from 1,200 / 1,500 and a link to Style's About me (WO-186), and a trial of it (`TryIt`, WO-178); on the right
 /// whether it's on, its key (`key`, the page's own recorder), the apps it runs in (`ModeApps`), its context (WO-152), its
 /// model (WO-171), and Delete, which the page's list can undo. Each field is kept by itself as it's typed (`CustomModes.edited`, WO-177); one that isn't valid says
 /// why under it, stays as it was in the mode, and waits as it was typed for the editor to come back to it
@@ -54,7 +54,7 @@ struct ModeEditor<Key: View, KeyProblem: View>: View {
     }
 
     var body: some View {
-        PageScaffold(page: .keys, wide: true, back: PageBack(title: SettingsPage.keys.title, action: back)) {
+        PageScaffold(page: .keys, wide: true, back: PageBack(title: SettingsPage.keys.title, place: place, action: back)) {
             EditorColumns {
                 textSection
                 optionsSection
@@ -69,6 +69,12 @@ struct ModeEditor<Key: View, KeyProblem: View>: View {
             guard isNew, !UISnapshots.active else { return }
             DispatchQueue.main.async { self.nameFocused = true }
         }
+    }
+
+    /// The page's title beside the way back (WO-187): the name as it's typed.
+    private var place: String {
+        let typed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return typed.isEmpty ? L("新建模式", "New mode") : typed
     }
 
     // MARK: What it does
@@ -101,6 +107,11 @@ struct ModeEditor<Key: View, KeyProblem: View>: View {
                     if let counter = CustomModeText.counter(instruction.count, limit: CustomModes.instructionLimit, from: 1_200) {
                         Text(counter).textStyle(.detail, numeric: true).foregroundStyle(Sheet.secondary)
                     }
+                    // Who is speaking, which the instruction can call for (WO-186); no taller than the label.
+                    Button(AboutMeText.heading + " ›") { self.navigation.land(on: AboutMeText.anchor) }
+                        .buttonStyle(SheetLinkButtonStyle())
+                        .frame(height: Space.l)
+                        .help(AboutMeText.caption)
                 }
                 // The text fades at the edges it's scrolled past (WO-133). The box is always as tall as its most lines, so
                 // the page doesn't move under the hands that type in it.

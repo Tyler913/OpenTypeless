@@ -263,6 +263,9 @@ public sealed class ShortcutPage : PageBase
             var id = mode.Id;
             var back = ShowBack(PageId.Title(), CloseEditor);
             var editor = _editor = new ModeEditor(_window, mode, () => DeleteMode(id));
+            // Its name is the page's title, as it's typed (WO-187).
+            NameBack(editor.Place);
+            editor.NameBox.TextChanged += (_, _) => NameBack(editor.Place);
             UseFrame(editor);
             (Content as ScrollViewer)?.ChangeView(null, 0, null, true);
             if (!UISnapshots.Active)

@@ -1085,9 +1085,10 @@ private struct SidebarSearchField: NSViewRepresentable {
 }
 
 /// A page shown in another's place (WO-170: a mode's editor, in Keys & modes'): what its "‹" says, and what it does. The
-/// title's place on the sheet is this button's.
+/// title's place on the sheet is this button's, and beside it `place`, the page's own name (WO-187: the mode's).
 struct PageBack {
     let title: String
+    var place: String? = nil
     let action: () -> Void
 }
 
@@ -1106,7 +1107,7 @@ struct PageScaffold<Accessory: View, Content: View>: View {
     /// A sheet whose sections stand in two columns (`SheetColumns`, round 11): its column is up to `Sheet.columnMax` wide;
     /// a sheet of one column is up to `Sheet.singleColumnMax`.
     var wide = false
-    /// On a page in another's place: "‹ Keys & modes" where the title stands.
+    /// On a page in another's place: "‹ Keys & modes" where the title stands, and the page's name.
     var back: PageBack? = nil
     @ViewBuilder var accessory: Accessory
     @ViewBuilder var content: Content
@@ -1252,13 +1253,35 @@ struct PageScaffold<Accessory: View, Content: View>: View {
 
 /// "‹ Keys & modes" where a sheet's title stands (WO-170), as tall as the title's line, so the page under it starts where
 /// every page does. As it appears it takes VoiceOver's focus, and the keyboard's with full keyboard access on, unless
-/// something on the page asks for it after.
+/// something on the page asks for it after. `PageBack.place` is the page's title beside it (WO-187), on the same baseline,
+/// and gives way first where there's no room.
 private struct BackTitle: View {
     let back: PageBack
     @FocusState private var focused: Bool
     @AccessibilityFocusState private var voiceOverFocus: Bool
 
     var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: Space.m) {
+            link
+            if let place = back.place {
+                Text(place)
+                    .textStyle(.pageTitle)
+                    .foregroundStyle(Sheet.primary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .fitProbe(place, .pageTitle)
+                    .accessibilityAddTraits(.isHeader)
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: Space.xxl, alignment: .leading)
+        .onAppear {
+            guard !UISnapshots.active else { return }
+            focused = true
+            voiceOverFocus = true
+        }
+    }
+
+    private var link: some View {
         Button(action: back.action) {
             HStack(spacing: Space.xs) {
                 Image(systemName: "chevron.left")
@@ -1272,12 +1295,6 @@ private struct BackTitle: View {
         .focused($focused)
         .accessibilityFocused($voiceOverFocus)
         .accessibilityHint(L("返回", "Back"))
-        .frame(maxWidth: .infinity, minHeight: Space.xxl, alignment: .leading)
-        .onAppear {
-            guard !UISnapshots.active else { return }
-            focused = true
-            voiceOverFocus = true
-        }
     }
 }
 

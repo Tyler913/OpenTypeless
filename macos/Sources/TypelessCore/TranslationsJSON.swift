@@ -10544,14 +10544,14 @@ extension Translations {
     "fr": "Essayer",
     "de": "Ausprobieren"
   },
-  "Runs this text as a dictation would go. It starts with your last dictation as it was said, and you can change it. Nothing is sent until you press the button. The result isn't copied, inserted or kept in History; its cost counts in the month's spend.": {
-    "ja": "このテキストを音声入力と同じように処理します。最初は前回の音声入力が話したまま入っていて、書き換えられます。ボタンを押すまで何も送信されません。結果はコピーも挿入もされず、履歴にも残りません。費用は今月の費用に含まれます。",
-    "ko": "이 텍스트를 받아쓰기와 똑같이 처리합니다. 처음에는 마지막 받아쓰기가 말한 그대로 들어 있고, 바꿀 수 있습니다. 버튼을 누르기 전에는 아무것도 전송되지 않습니다. 결과는 복사하거나 삽입하지 않고 기록에도 남기지 않으며, 비용은 이번 달 비용에 포함됩니다.",
-    "es": "Procesa este texto como un dictado. Empieza con tu último dictado tal como se dijo, y puedes cambiarlo. No se envía nada hasta que pulsas el botón. El resultado no se copia, no se inserta ni se guarda en el Historial; su coste cuenta en el gasto del mes.",
-    "pt": "Processa este texto como um ditado. Começa com o seu último ditado como foi dito, e você pode mudá-lo. Nada é enviado até você clicar no botão. O resultado não é copiado, inserido nem guardado no Histórico; o custo entra nos gastos do mês.",
-    "ru": "Обрабатывает этот текст так же, как диктовку. Сначала здесь ваша последняя диктовка, как она была сказана; её можно изменить. Ничего не отправляется, пока вы не нажмёте кнопку. Результат не копируется, не вставляется и не попадает в Историю; его стоимость входит в расходы за месяц.",
-    "fr": "Traite ce texte comme une dictée. Il commence par votre dernière dictée telle que dite, et vous pouvez le modifier. Rien n’est envoyé tant que vous n’appuyez pas sur le bouton. Le résultat n’est ni copié, ni inséré, ni gardé dans l’Historique ; son coût compte dans les dépenses du mois.",
-    "de": "Verarbeitet diesen Text wie ein Diktat. Am Anfang steht hier dein letztes Diktat, wie gesagt; du kannst es ändern. Gesendet wird erst, wenn du auf die Schaltfläche klickst. Das Ergebnis wird nicht kopiert, nicht eingefügt und nicht im Verlauf gespeichert; die Kosten zählen zu den Kosten des Monats."
+  "Runs this text as a dictation would go. It starts with your last dictation as it was said, and you can change it. Nothing is sent until you press the button. The result isn't inserted or kept in History, and it's copied only when you press Copy; its cost counts in the month's spend.": {
+    "ja": "このテキストを音声入力と同じように処理します。最初は前回の音声入力が話したまま入っていて、書き換えられます。ボタンを押すまで何も送信されません。結果は挿入されず、履歴にも残りません。コピーされるのは「コピー」を押したときだけです。費用は今月の費用に含まれます。",
+    "ko": "이 텍스트를 받아쓰기와 똑같이 처리합니다. 처음에는 마지막 받아쓰기가 말한 그대로 들어 있고, 바꿀 수 있습니다. 버튼을 누르기 전에는 아무것도 전송되지 않습니다. 결과는 삽입하지 않고 기록에도 남기지 않으며, “복사하기”를 눌러야만 복사됩니다. 비용은 이번 달 비용에 포함됩니다.",
+    "es": "Procesa este texto como un dictado. Empieza con tu último dictado tal como se dijo, y puedes cambiarlo. No se envía nada hasta que pulsas el botón. El resultado no se inserta ni se guarda en el Historial, y solo se copia si pulsas Copiar; su coste cuenta en el gasto del mes.",
+    "pt": "Processa este texto como um ditado. Começa com o seu último ditado como foi dito, e você pode mudá-lo. Nada é enviado até você clicar no botão. O resultado não é inserido nem guardado no Histórico, e só é copiado se você clicar em Copiar; o custo entra nos gastos do mês.",
+    "ru": "Обрабатывает этот текст так же, как диктовку. Сначала здесь ваша последняя диктовка, как она была сказана; её можно изменить. Ничего не отправляется, пока вы не нажмёте кнопку. Результат не вставляется и не попадает в Историю, а копируется, только если нажать «Копировать»; его стоимость входит в расходы за месяц.",
+    "fr": "Traite ce texte comme une dictée. Il commence par votre dernière dictée telle que dite, et vous pouvez le modifier. Rien n’est envoyé tant que vous n’appuyez pas sur le bouton. Le résultat n’est ni inséré ni gardé dans l’Historique, et n’est copié que si vous appuyez sur Copier ; son coût compte dans les dépenses du mois.",
+    "de": "Verarbeitet diesen Text wie ein Diktat. Am Anfang steht hier dein letztes Diktat, wie gesagt; du kannst es ändern. Gesendet wird erst, wenn du auf die Schaltfläche klickst. Das Ergebnis wird nicht eingefügt und nicht im Verlauf gespeichert, und kopiert wird es nur, wenn du auf „Kopieren“ klickst; die Kosten zählen zu den Kosten des Monats."
   },
   "Changed since — try again": {
     "ja": "その後に変更されています。もう一度試してください",
@@ -10732,6 +10732,69 @@ extension Translations {
     "ru": "У {0} ещё нет API-ключа",
     "fr": "{0} n’a pas encore de clé API",
     "de": "{0} hat noch keinen API-Schlüssel"
+  },
+  "About me": {
+    "ja": "自分について",
+    "ko": "내 소개",
+    "es": "Sobre mí",
+    "pt": "Sobre mim",
+    "ru": "Обо мне",
+    "fr": "À propos de moi",
+    "de": "Über mich"
+  },
+  "Your modes and Ask use this. Clean-up doesn't.": {
+    "ja": "自分のモードと「質問する」で使われます。整形では使われません。",
+    "ko": "내 모드와 “질문하기”가 사용합니다. 다듬기는 사용하지 않습니다.",
+    "es": "Lo usan tus modos y Preguntar. La limpieza, no.",
+    "pt": "Seus modos e Perguntar usam isto. A limpeza, não.",
+    "ru": "Это используют ваши режимы и «Спросить». Обработка — нет.",
+    "fr": "Vos modes et Demander s’en servent. Le nettoyage, non.",
+    "de": "Deine Modi und Fragen nutzen das. Die Bereinigung nicht."
+  },
+  "Your name": {
+    "ja": "あなたの名前",
+    "ko": "내 이름",
+    "es": "Tu nombre",
+    "pt": "Seu nome",
+    "ru": "Ваше имя",
+    "fr": "Votre nom",
+    "de": "Dein Name"
+  },
+  "How you sign off": {
+    "ja": "結びの言葉と署名",
+    "ko": "맺음말과 서명",
+    "es": "Tu despedida",
+    "pt": "Sua despedida",
+    "ru": "Ваша подпись",
+    "fr": "Votre formule de fin",
+    "de": "Deine Grußformel"
+  },
+  "What you do": {
+    "ja": "仕事",
+    "ko": "하는 일",
+    "es": "A qué te dedicas",
+    "pt": "O que você faz",
+    "ru": "Чем вы занимаетесь",
+    "fr": "Votre activité",
+    "de": "Deine Tätigkeit"
+  },
+  "For example: Best, Sam": {
+    "ja": "例：よろしくお願いします。田中",
+    "ko": "예: 감사합니다, 지민",
+    "es": "Por ejemplo: Un saludo, Ana",
+    "pt": "Por exemplo: Abraços, Ana",
+    "ru": "Например: С уважением, Анна",
+    "fr": "Par exemple : Cordialement, Camille",
+    "de": "Zum Beispiel: Viele Grüße, Jana"
+  },
+  "For example: product design": {
+    "ja": "例：プロダクトデザイン",
+    "ko": "예: 제품 디자인",
+    "es": "Por ejemplo: diseño de producto",
+    "pt": "Por exemplo: design de produto",
+    "ru": "Например: дизайн продуктов",
+    "fr": "Par exemple : design de produits",
+    "de": "Zum Beispiel: Produktdesign"
   }
 }
 

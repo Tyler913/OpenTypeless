@@ -728,6 +728,47 @@ public static class EditorFade
         return host;
     }
 
+    /// <summary>
+    /// <paramref name="scroll"/>, a text on the sheet's control fill that scrolls past its most height, with the same two
+    /// fades (WO-187: Try it's result). It goes nowhere else, as a box.
+    /// </summary>
+    public static Grid Around(ScrollViewer scroll)
+    {
+        var top = Overlay(VerticalAlignment.Top);
+        var bottom = Overlay(VerticalAlignment.Bottom);
+        // No edge and no corners of its own: it stands inside the box's padding.
+        foreach (var fade in new[] { top, bottom })
+        {
+            fade.Margin = new Thickness(0);
+            fade.RadiusX = fade.RadiusY = 0;
+        }
+        void Paint()
+        {
+            var fill = Brand.Of(Sheet.ControlFill, scroll.ActualTheme == ElementTheme.Dark ? ElementTheme.Dark : ElementTheme.Light);
+            top.Fill = Gradient(fill, towardBottom: true);
+            bottom.Fill = Gradient(fill, towardBottom: false);
+        }
+        void Update()
+        {
+            var visible = scroll.ViewportHeight;
+            var offset = scroll.VerticalOffset;
+            top.Visibility = !Brand.HighContrast && visible > 0 && offset > 0.5 ? Visibility.Visible : Visibility.Collapsed;
+            bottom.Visibility = !Brand.HighContrast && visible > 0 && offset + visible < scroll.ExtentHeight - 0.5
+                ? Visibility.Visible : Visibility.Collapsed;
+        }
+        Paint();
+        scroll.Loaded += (_, _) =>
+        {
+            Paint();
+            Update();
+        };
+        scroll.ActualThemeChanged += (_, _) => Paint();
+        scroll.ViewChanged += (_, _) => Update();
+        scroll.SizeChanged += (_, _) => Update();
+        if (scroll.Content is FrameworkElement content) content.SizeChanged += (_, _) => Update();
+        return new Grid { Children = { scroll, top, bottom } };
+    }
+
     /// <summary>One fade, inside the box's 1 px edge, with the box's corners; never hit, so clicks and scrolling reach the
     /// text under it.</summary>
     private static Rectangle Overlay(VerticalAlignment edge) => new()

@@ -1475,7 +1475,7 @@ public sealed class HistoryPage : PageBase
     /// rather than a bordered expander, which weighed more than the text it hid.
     /// </summary>
     /// <param name="opened">Told each time it opens or closes, and at first if it starts open: fills a content that's only made while it's open.</param>
-    private static StackPanel Disclosure(string title, FrameworkElement content, bool expanded = false, Action<bool>? opened = null)
+    internal static StackPanel Disclosure(string title, FrameworkElement content, bool expanded = false, Action<bool>? opened = null)
     {
         var chevron = Ui.Icon(Glyphs.ChevronRight, IconSize.Small, Sheet.SecondaryBrush);
         var turn = new Microsoft.UI.Xaml.Media.RotateTransform();
@@ -1832,7 +1832,7 @@ public sealed class HistoryPage : PageBase
     /// The segments in the reading style, selectable: removed words struck through in grey, added ones underlined on an
     /// amber tint, with Narrator's summary as its name. The short comparison's text, and each changed block's in a long one.
     /// </summary>
-    private static TextBlock ChangesText(IReadOnlyList<CleanupDiff.Segment> segments)
+    internal static TextBlock ChangesText(IReadOnlyList<CleanupDiff.Segment> segments)
     {
         var text = new TextBlock { TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
         Ui.Style(text, TextRole.Reading);
@@ -2295,7 +2295,7 @@ public sealed class HistoryPage : PageBase
                                   L("、", ", "));
 
     /// <summary>"Removed 4 words · added 1", counted as Home counts words (a Chinese character is one); null when only whitespace changed.</summary>
-    private static string? CleanupCaption(List<CleanupDiff.Segment> segments)
+    internal static string? CleanupCaption(List<CleanupDiff.Segment> segments)
     {
         if (!CleanupDiff.HasChanges(segments)) return null;
         var (removed, added) = CleanupDiff.Summary(segments);

@@ -1387,7 +1387,7 @@ struct LandingTarget: ViewModifier {
                     .accessibilityHidden(true)
             }
             .background {
-                if let landing {
+                if let landing, landing.scrolls {
                     LandingProbe(serial: landing.serial)
                         .id(scrollID)
                         .allowsHitTesting(false)

@@ -112,7 +112,7 @@ public sealed class StylePage : PageBase
     /// <param name="window">The settings window.</param>
     /// <param name="part">
     /// Which of the two pages Vocabulary &amp; Style became (WO-100): <see cref="SettingsPage.Words"/> (Vocabulary with
-    /// what it learned, Snippets) or <see cref="SettingsPage.Style"/> (the strength's one home, Writing style,
+    /// what it learned, Snippets) or <see cref="SettingsPage.Style"/> (the strength in a row that opens its home, About me, Writing style,
     /// Clean-up preferences). Each is one column (WO-101), its bounded lists at full width.
     /// </param>
     public StylePage(SettingsWindow window, SettingsPage part) : base(part)
@@ -192,7 +192,7 @@ public sealed class StylePage : PageBase
         RenderSnippets();
 
         // WO-100: the words (Vocabulary with its field, words, import and export and the two ways spelling is picked up;
-        // Snippets), or how it's written (the clean-up strength with what it does to one sentence, About me (WO-186),
+        // Snippets), or how it's written (the clean-up strength in a row that opens Dictate's page (WO-194), About me (WO-186),
         // Writing style, Clean-up preferences), one under the other (WO-101). Translation is a mode, on Keys & modes. As on macOS.
         if (part == SettingsPage.Words)
         {
@@ -201,7 +201,10 @@ public sealed class StylePage : PageBase
         }
         else
         {
-            Body.Children.Add(StrengthSection());
+            var strength = new CardSection { Title = UiLines.AiCleanUp };
+            ShowStrength();
+            strength.Body.Add(_strengthRow);
+            Body.Children.Add(strength);
             Body.Children.Add(new AboutMeCard().Section);
             Body.Children.Add(_style);
             Body.Children.Add(preferences);
@@ -246,6 +249,10 @@ public sealed class StylePage : PageBase
                     if (_styleNote.FocusState == FocusState.Unfocused && Normalize(_styleNote.Text) != note) _styleNote.Text = note;
                     UpdateStyle();
                 });
+                break;
+            case nameof(AppSettings.PolishStrength):
+                // The panel changes it too.
+                DispatcherQueue.TryEnqueue(ShowStrength);
                 break;
             case nameof(AppSettings.Vocabulary) or nameof(AppSettings.LearnedTerms):
                 // A term was added, removed, learned or forgotten: show the rows again (the add field keeps its text).
@@ -853,92 +860,18 @@ public sealed class StylePage : PageBase
     // MARK: Clean-up strength
 
     /// <summary>
-    /// The clean-up strength (round 11, after Wispr's and Superwhisper's levels shown as examples): the four strengths side
-    /// by side, what the chosen one does in a line, and what it does to one sentence, said and inserted, the words it
-    /// drops struck through in grey as History shows a change. The same setting as Models' Clean up with AI; Apps can
-    /// override it. The sentences are fixed pairs (<see cref="UiLines"/>), not a model's output. macOS: StrengthSection.
+    /// Where the strengths were until WO-194: the one chosen, on a button that opens them on Dictate's page, which comes back
+    /// here. As macOS' <c>strengthSection</c>.
     /// </summary>
-    private CardSection StrengthSection()
+    private void ShowStrength()
     {
-        var section = new CardSection { Title = UiLines.AiCleanUp, Help = StrengthText.Help };
-        var strengths = PolishStrengths.All;
-        var current = _settings.PolishStrength;
-        var selector = new SegmentedChoice(strengths.Select(s => s.DisplayName()).ToList(),
-            Math.Max(0, Array.IndexOf(strengths, current)), L("用 AI 整理文字", "Clean up with AI"))
-        {
-            HorizontalAlignment = HorizontalAlignment.Left,
-        };
-        // The line and the finished sentence at every strength in one place, only the chosen one seen, so the card keeps
-        // its height as the strength changes (WO-180).
-        var lines = new TextBlock[strengths.Length];
-        var results = new TextBlock[strengths.Length];
-        for (var i = 0; i < strengths.Length; i++)
-        {
-            lines[i] = Ui.Text(StrengthText.Line(strengths[i]), TextRole.Detail, Sheet.SecondaryBrush, wrap: true);
-            results[i] = Ui.Text(StrengthText.Result(strengths[i]), TextRole.Reading, Sheet.PrimaryBrush, wrap: true);
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(results[i], StrengthText.Line(strengths[i]));
-        }
-        var line = new Grid();
-        foreach (var text in lines) line.Children.Add(text);
-        var after = new Grid();
-        foreach (var text in results) after.Children.Add(text);
-        var raw = Ui.Text("", TextRole.RowTitle, Sheet.SecondaryBrush, wrap: true);
-        void Show(PolishStrength strength)
-        {
-            StrengthText.Before(raw, strength);
-            for (var i = 0; i < strengths.Length; i++)
-            {
-                var shown = strengths[i] == strength;
-                foreach (var text in new[] { lines[i], results[i] })
-                {
-                    text.Opacity = shown ? 1 : 0;
-                    Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(text, shown
-                        ? Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Content
-                        : Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
-                }
-            }
-        }
-        Show(current);
-        var example = new Grid { ColumnSpacing = Space.M, RowSpacing = Space.S };
-        example.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        example.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        example.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        example.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        var beforeLabel = Ui.Text(L("原话", "Before"), TextRole.Detail, Sheet.SecondaryBrush);
-        var afterLabel = Ui.Text(L("整理后", "After"), TextRole.Detail, Sheet.SecondaryBrush);
-        Grid.SetColumn(raw, 1);
-        Grid.SetRow(afterLabel, 1);
-        Grid.SetRow(after, 1);
-        Grid.SetColumn(after, 1);
-        example.Children.Add(beforeLabel);
-        example.Children.Add(raw);
-        example.Children.Add(afterLabel);
-        example.Children.Add(after);
-        // The labels on the sentences' first baselines (the sentences are in a larger size), as macOS.
-        void AlignLabels()
-        {
-            Ui.AlignFirstBaseline(beforeLabel, raw);
-            Ui.AlignFirstBaseline(afterLabel, results[0]);
-        }
-        raw.SizeChanged += (_, _) => AlignLabels();
-        after.SizeChanged += (_, _) => AlignLabels();
-        beforeLabel.SizeChanged += (_, _) => AlignLabels();
-        afterLabel.SizeChanged += (_, _) => AlignLabels();
-        selector.SelectionChanged = index =>
-        {
-            if (index < 0 || index >= strengths.Length) return;
-            var strength = strengths[index];
-            Show(strength);
-            if (strength != _settings.PolishStrength) _settings.PolishStrength = strength;
-        };
-        section.Body.Add(new StackPanel
-        {
-            Spacing = Space.M, Padding = new Thickness(0, Space.M, 0, Space.M),
-            Children = { selector, line, example },
-        });
-        section.Body.Add(new TryIt(_window));
-        return section;
+        var title = UiLines.StrengthTitle;
+        _strengthRow.Title = title;
+        _strengthRow.Trailing = ModePage.SetElsewhere(title, _settings.PolishStrength.DisplayName(), UiLines.StrengthHome,
+            () => _window.Land(UiLines.StrengthAnchor, returningTo: new SettingsAnchor(SettingsPage.Style, UiLines.AiCleanUp, title)));
     }
+
+    private readonly CardRow _strengthRow = new();
 
     // MARK: Snippets
 

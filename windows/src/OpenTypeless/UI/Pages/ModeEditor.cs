@@ -10,8 +10,8 @@ using TypelessCore;
 namespace OpenTypeless.UI;
 
 /// <summary>
-/// What a mode of the speaker's own does and where it runs, in Keys &amp; modes' place at the page's full width (WO-170; it
-/// was a fold in a column). On the left the name, with a counter from 20 / 24, and the instruction in a box 12 lines tall,
+/// What a mode of the speaker's own does and where it runs, on the page every mode has (<see cref="ModePage"/>, WO-194;
+/// WO-170: it was a fold in a column). On the left the name, with a counter from 20 / 24, and the instruction in a box 12 lines tall,
 /// with a counter from 1,200 / 1,500 and a link to Style's About me (WO-186), and a trial of it (<see cref="TryIt"/>, WO-178); on the right whether it's on, its key (<see cref="ShowKey"/>, the page's own
 /// recorder), the apps it runs in (<see cref="ModeApps"/>), its context (WO-152), its model (WO-171), and Delete, which the
 /// page's list can undo. Each field is kept by itself as it's typed (<see cref="CustomModes.Edited"/>, WO-177); one that isn't
@@ -44,11 +44,11 @@ internal sealed class ModeEditor : UserControl
     private readonly TextBlock _nameCount = Ui.Text("", TextRole.Detail, Sheet.SecondaryBrush);
     private readonly TextBox _instruction;
     private readonly TextBlock _instructionCount = Ui.Text("", TextRole.Detail, Sheet.SecondaryBrush);
-    private readonly TextBlock _nameProblem = Note(Brand.WarningBrush);
-    private readonly TextBlock _instructionProblem = Note(Brand.WarningBrush);
+    private readonly TextBlock _nameProblem = ModePage.Note(Brand.WarningBrush);
+    private readonly TextBlock _instructionProblem = ModePage.Note(Brand.WarningBrush);
     private readonly ToggleSwitch _on;
     private readonly CardRow _keyRow;
-    private readonly TextBlock _keyProblem = Note(Brand.WarningBrush);
+    private readonly TextBlock _keyProblem = ModePage.Note(Brand.WarningBrush);
     private readonly CardRow _appsRow;
     private readonly ChipPanel _chips = new() { Margin = new Thickness(0, 0, 0, Space.M) };
     private readonly DropDownButton _addApp;
@@ -58,7 +58,7 @@ internal sealed class ModeEditor : UserControl
     private readonly CardRow _modelRow;
     private readonly DropDownButton _modelButton;
     private readonly TextBlock _modelName = Ui.Text("", TextRole.RowTitle);
-    private readonly TextBlock _modelNote = Note(Sheet.SecondaryBrush);
+    private readonly TextBlock _modelNote = ModePage.Note(Sheet.SecondaryBrush);
     private readonly ModelPicker _picker;
     private readonly PickerChoice _sameAsCleanUp = new();
     /// <summary>A trial of the mode, under its instruction (WO-178).</summary>
@@ -101,7 +101,7 @@ internal sealed class ModeEditor : UserControl
         _instruction.TextChanged += (_, _) => Save();
 
         // What it does.
-        var text = new CardSection { Title = L("做什么", "What it does") };
+        var text = new CardSection { Title = ModePage.Does };
         var nameRow = new CardRow
         {
             Title = L("名称", "Name"),
@@ -139,7 +139,7 @@ internal sealed class ModeEditor : UserControl
         text.Body.Add(_trial);
 
         // How it runs.
-        var options = new CardSection { Title = L("怎么运行", "How it runs") };
+        var options = new CardSection { Title = ModePage.Runs };
         _on = GeneralPage.Toggle(mode.IsOn, on => _settings.SetCustomModeOn(Id, on));
         options.Body.Add(new CardRow { Title = L("开", "On"), Trailing = _on });
         _keyRow = new CardRow { Title = L("按键", "Key"), Help = L("按住说话，松开后运行这个模式", "Hold to speak; let go to run the mode") };
@@ -184,7 +184,7 @@ internal sealed class ModeEditor : UserControl
             flyout.Opened += (_, _) => _ = OpenPicker();
             _modelButton.Flyout = flyout;
         }
-        Content = new Columns { Children = { text, optionsSide } };
+        Content = new ModeColumns { Children = { text, optionsSide } };
         Count();
         Refresh();
         // What waited may be valid by now: the mode that had the name is gone.
@@ -206,22 +206,7 @@ internal sealed class ModeEditor : UserControl
     public void ShowKey(UIElement controls, string? problem)
     {
         _keyRow.Trailing = controls;
-        Show(_keyProblem, problem);
-    }
-
-    /// <summary>A line under a row, shown only while it says something.</summary>
-    private static TextBlock Note(Brush brush)
-    {
-        var note = Ui.Text("", TextRole.Detail, brush, wrap: true);
-        note.Visibility = Visibility.Collapsed;
-        note.Margin = new Thickness(0, 0, 0, Space.S);
-        return note;
-    }
-
-    private static void Show(TextBlock note, string? text)
-    {
-        note.Text = text ?? "";
-        note.Visibility = string.IsNullOrEmpty(text) ? Visibility.Collapsed : Visibility.Visible;
+        ModePage.Show(_keyProblem, problem);
     }
 
     /// <summary>Esc stops a trial under way before it goes back; false when there's none.</summary>
@@ -243,8 +228,8 @@ internal sealed class ModeEditor : UserControl
         var instruction = _instruction.Text.Replace("\r\n", "\n").Replace('\r', '\n');
         if (_settings.CustomModeById(Id) is not { } current) return;
         var edit = CustomModes.Edited(current, name, instruction, _settings.CustomModes);
-        Show(_nameProblem, edit.NameProblem?.Message());
-        Show(_instructionProblem, edit.InstructionProblem?.Message());
+        ModePage.Show(_nameProblem, edit.NameProblem?.Message());
+        ModePage.Show(_instructionProblem, edit.InstructionProblem?.Message());
         _trial.IsReady = edit.InstructionProblem is null;
         Drafts.Note(edit, name, instruction);
         // The boxes' own first TextChanged, as they load, carries the mode's text back (WO-131): an editor that's only
@@ -411,7 +396,7 @@ internal sealed class ModeEditor : UserControl
         var choice = ModeModel.Of(mode, _settings.PolishModel, _settings.PolishProvider);
         _modelName.Text = choice.Value;
         _modelRow.Subtitle = choice.Detail;
-        Show(_modelNote, choice.Note);
+        ModePage.Show(_modelNote, choice.Note);
         ToolTipService.SetToolTip(_modelButton, choice.Id);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_modelButton, L("模型", "Model"));
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(_modelButton, choice.Value);
@@ -458,48 +443,6 @@ internal sealed class ModeEditor : UserControl
         _picker.SetModels(ModelLists.Sample ?? []);
         _picker.Open(OwnModel(), _settings.PolishProvider);
         return new Canvas { Children = { panel } };
-    }
-
-    // MARK: - Its two sides
-
-    /// <summary>
-    /// What the mode does, about 60 %, beside how it runs; under <see cref="Sheet.TwoColumnsFrom"/> one under the other, what
-    /// it does first. Its two children, in that order. As macOS' <c>EditorColumns</c>.
-    /// </summary>
-    private sealed class Columns : Panel
-    {
-        /// <summary>The left side's share of two; the rest is how it runs.</summary>
-        private const double TextShare = 0.58;
-
-        private static (double Text, double Options, bool Two) Sides(double width)
-        {
-            if (width < Sheet.TwoColumnsFrom) return (width, width, false);
-            var text = Math.Round((width - Sheet.Gutter) * TextShare);
-            return (text, width - Sheet.Gutter - text, true);
-        }
-
-        protected override Windows.Foundation.Size MeasureOverride(Windows.Foundation.Size availableSize)
-        {
-            if (Children.Count != 2) return new Windows.Foundation.Size(0, 0);
-            var width = double.IsInfinity(availableSize.Width) ? Sheet.ColumnMax : availableSize.Width;
-            var (text, options, two) = Sides(width);
-            Children[0].Measure(new Windows.Foundation.Size(text, double.PositiveInfinity));
-            Children[1].Measure(new Windows.Foundation.Size(options, double.PositiveInfinity));
-            var first = Children[0].DesiredSize.Height;
-            var second = Children[1].DesiredSize.Height;
-            return new Windows.Foundation.Size(width, two ? Math.Max(first, second) : first + Space.XL + second);
-        }
-
-        protected override Windows.Foundation.Size ArrangeOverride(Windows.Foundation.Size finalSize)
-        {
-            if (Children.Count != 2) return finalSize;
-            var (text, options, two) = Sides(finalSize.Width);
-            var first = Children[0].DesiredSize.Height;
-            Children[0].Arrange(new Windows.Foundation.Rect(0, 0, text, first));
-            Children[1].Arrange(two ? new Windows.Foundation.Rect(text + Sheet.Gutter, 0, options, Children[1].DesiredSize.Height)
-                                    : new Windows.Foundation.Rect(0, first + Space.XL, options, Children[1].DesiredSize.Height));
-            return finalSize;
-        }
     }
 
     /// <summary>A choice over the picker's models ("Same as clean-up"): a tick while it's the choice, its title, and the model it is under it.</summary>

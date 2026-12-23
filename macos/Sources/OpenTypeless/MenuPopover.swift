@@ -165,7 +165,7 @@ struct MenuPopoverView: View {
     /// modes · 0" took as much room as a mode); with some made but none on, one tile (WO-125), "Your modes · 3". Both open
     /// Keys & modes › Modes. WO-154: with some on, a small list of them, in their keys' slot order and at most `CustomModes.limit`, so
     /// it's bounded (`PanelModeList`): each row the mode's name, on up to two lines, and its key as
-    /// Keys & modes shows it, a click landing on the mode's row there. Over the rows, "In Mail: Email reply" when the app
+    /// Keys & modes shows it, a click opening the mode's page there. Over the rows, "In Mail: Email reply" when the app
     /// in front has a profile whose mode runs (`AppProfile.frontMode`); nothing otherwise. WO-193: at most three rows
     /// (`PanelModeList.shown`), then "All modes ›" landing on Keys & modes › Modes; the row of the mode the line names has
     /// a dot (WO-160).
@@ -187,7 +187,7 @@ struct MenuPopoverView: View {
             YourModesList(title: title, rows: rows.prefix(shown.rows).map(panelRow), hasMore: shown.more > 0,
                           front: front.map(Self.frontLine), marked: front?.mode.id, markedApp: front?.appName) { mode in
                 if let mode {
-                    self.openLanded(SettingsAnchor(page: .keys, section: HomeMode.sectionTitle, row: mode.name))
+                    self.openLanded(SettingsAnchor(page: .keys, section: HomeMode.sectionTitle, row: mode.name, opens: true))
                 } else {
                     self.openLanded(Self.yourModesAnchor)
                 }
@@ -269,8 +269,8 @@ struct MenuPopoverView: View {
 
     /// Ask, the first of the four (WO-98: a mode, not a hidden shortcut): its keys, and a click asks
     /// hands-free, the recording ending with the Ask key or the capsule's ↑ and the answer in its card (see
-    /// `SessionController.askRequested`). With no key yet, "Set a key" lands on Ask's row in Keys & modes, as Home's
-    /// tile does (WO-104).
+    /// `SessionController.askRequested`). With no key yet, "Set a key" opens Ask's page in Keys & modes, as Home's
+    /// tile does (WO-104, WO-194).
     /// Never "on": it's an action, so it keeps the off fill.
     private var askTile: some View {
         let action = ShortcutAction.ask

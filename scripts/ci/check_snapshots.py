@@ -240,6 +240,10 @@ APPS_CLOSED_PICTURE = "apps-closed-{language}.png"
 CUSTOM_MODE_CONTEXT_PICTURE = "keys-custom-mode-context-{language}.png"
 # Then Keys & modes at that size with New mode's chooser open (WO-188: `keys-new-mode-<lang>.png`).
 NEW_MODE_PICTURE = "keys-new-mode-{language}.png"
+# Then the built-in modes' pages (WO-194), as their rows open them, at that size: Dictate's with a made-up trial, Ask's,
+# Edit selection's and Translate's; and Dictate's in German, there and at the minimum, its sides stacked.
+MODE_PAGES_PICTURES = ("keys-dictate-en.png", "keys-ask-en.png", "keys-edit-en.png", "keys-translate-en.png",
+                       "keys-dictate-de.png", "narrow-de-keys-dictate.png")
 
 # Ask and sync switched on (WO-84), wide, after the page's `wide-*` (and crowded, long) pictures, in every off-screen scenario: the
 # Keys & modes page with the Ask shortcut set (`shortcut-ask-set-<lang>.png`), History on a sample question
@@ -252,22 +256,19 @@ SYNC_KEPT_PICTURE = "general-sync-kept"
 POPOVER_ASK = "ask"
 # And in English the panel with six modes, three listed over "All modes ›" (WO-193), its picture after the Ask tile's.
 POPOVER_MODES = "modes"
-# Then, in English, Keys & modes wide with Translate's options open under its row in Modes (WO-105).
-MODES_OPEN_PAGE = "keys"
-MODES_OPEN_PICTURE = "keys-modes-open-en.png"
-# Then the speaker's own modes in Modes (WO-125), sample modes landed on, in every off-screen scenario: at the size the
+# Then, on Keys & modes, the speaker's own modes in Modes (WO-125), sample modes landed on, in every off-screen scenario: at the size the
 # window opens at (`keys-custom-modes-<lang>.png`) and at the minimum (`narrow-<lang>-keys-custom-modes.png`), and a mode's
 # editor at the minimum, its sides stacked (`narrow-<lang>-keys-mode-editor.png`, WO-170); in English also the editor on a
 # long instruction at the size the window opens at, its model's picker on 60 made-up models (WO-171), and six modes, "6 of
 # 6 modes".
+CUSTOM_MODES_PAGE = "keys"
 CUSTOM_MODES_PICTURES = ("keys-custom-modes-{language}.png", "narrow-{language}-keys-custom-modes.png",
                          "narrow-{language}-keys-mode-editor.png")
 CUSTOM_MODES_ENGLISH = ("keys-custom-mode-edit-en.png", "keys-mode-model-picker-en.png", "keys-custom-modes-full-en.png")
 # "Try it" with a made-up result (WO-178), every off-screen scenario of the language, by (language, page): at the end of a
-# mode's editor and in Style's AI clean-up at the size the window opens at, and in German at the end of the editor's first
-# side at the minimum.
-TRY_PICTURES = {("en", "keys"): ("keys-mode-try-en.png",), ("en", "style"): ("style-try-en.png",),
-                ("de", "keys"): ("narrow-de-keys-mode-try.png",)}
+# mode's editor at the size the window opens at, and in German at the end of the editor's first side at the minimum. Dictate's
+# trial is in `keys-dictate-en.png` (WO-194).
+TRY_PICTURES = {("en", "keys"): ("keys-mode-try-en.png",), ("de", "keys"): ("narrow-de-keys-mode-try.png",)}
 # Then Words wide with made-up snippets whose texts hold variables, shown as tokens, one open in its editor with the
 # variables listed, scrolled to the page's end (`words-snippets-<lang>.png`, WO-94). Every off-screen scenario.
 SNIPPETS_PAGE = "words"
@@ -340,15 +341,14 @@ def settings_pictures(language, page, live=False, used=False):
         names.append(APPS_CLOSED_PICTURE.format(language=language))
     if not live and page in SWITCHED_ON_PICTURES:
         names.append(f"{SWITCHED_ON_PICTURES[page]}-{language}.png")
-        if page == MODES_OPEN_PAGE and language == "en":
-            names.append(MODES_OPEN_PICTURE)
-        if page == MODES_OPEN_PAGE:
+        if page == CUSTOM_MODES_PAGE:
             names += [name.format(language=language) for name in CUSTOM_MODES_PICTURES]
             if language == "en":
                 names += list(CUSTOM_MODES_ENGLISH)
             if has_history_long(language, live, used):
                 names.append(CUSTOM_MODE_CONTEXT_PICTURE.format(language=language))
                 names.append(NEW_MODE_PICTURE.format(language=language))
+                names += MODE_PAGES_PICTURES
     if not live and page == SYNC_KEPT_PAGE:
         names.append(f"{SYNC_KEPT_PICTURE}-{language}.png")
     if not live and page == SNIPPETS_PAGE:

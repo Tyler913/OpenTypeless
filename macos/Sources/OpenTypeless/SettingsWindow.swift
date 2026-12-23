@@ -79,11 +79,13 @@ enum SettingsPage: String, CaseIterable, Identifiable {
 /// Where a search result, a Fix or the launch lands on a page: a section, and a row in it, by the titles the page shows
 /// (in the UI language, as `L(…)` gives them, so the index's pairs and the pages' agree). `scrollID` is for what isn't a
 /// titled section or row: a view the page lists by an identity of its own, as Providers lists its cards by `ProviderID`.
+/// `opens`: the row's own page rather than the row (one of the speaker's modes, from Home's tile or the panel, WO-194).
 struct SettingsAnchor: Equatable {
     let page: SettingsPage
     let section: String
     var row: String? = nil
     var scrollID: AnyHashable? = nil
+    var opens = false
 }
 
 /// A landing under way: its anchor, whether the highlight shows, and a number telling it from the landing before.
@@ -91,6 +93,8 @@ struct SettingsLanding: Equatable {
     let anchor: SettingsAnchor
     var lit: Bool
     let serial: Int
+    /// Whether the page scrolls to it; not on the way back to a page, which stands where it was left (WO-194).
+    var scrolls = true
 
     /// The identities a landed-on section title or row takes (`LandingTarget`), which `PageScaffold` scrolls to.
     static let sectionScrollID = "settings.landing.section"
@@ -102,12 +106,28 @@ struct SettingsLanding: Equatable {
     static let focusWait: TimeInterval = 0.5
 }
 
+/// The page a mode's page was opened from, other than Keys & modes itself (WO-194): Back returns to it, scrolled as it was
+/// left, with VoiceOver on the row it was opened from.
+struct PageOrigin: Equatable {
+    let page: SettingsPage
+    let offset: CGFloat
+    let row: SettingsAnchor?
+}
+
 @MainActor
 final class SettingsNavigation: ObservableObject {
     /// The page shown. A page other than the landing's ends the landing: a click in the sidebar never lands.
     @Published var page: SettingsPage = .home {
-        didSet { if landing?.anchor.page != page { landing = nil } }
+        didSet {
+            if landing?.anchor.page != page { landing = nil }
+            if page != .keys, origin != nil { origin = nil }
+        }
     }
+    /// Where the mode's page shown was opened from; nil: from Keys & modes' rows, or from outside the pages (search, the
+    /// panel), which goes back to them.
+    @Published private(set) var origin: PageOrigin?
+    /// How far the page shown is scrolled, to come back to.
+    let scroll = PageScroll()
     /// False while the settings window is closed. The window is kept when closed, and SwiftUI never tells the views in
     /// it that they've gone, so the page is taken out instead: its onDisappear then stops the shortcut recorder, the
     /// microphone test and its timers, as hiding the Windows settings window does.
@@ -134,11 +154,13 @@ final class SettingsNavigation: ObservableObject {
     /// The row (or section title) takes VoiceOver's focus (`LandingTarget`), and VoiceOver reads it there, as Narrator
     /// reads the control a Windows landing focuses; the keyboard focus stays where it was, since a grouped form gives no
     /// reliable way to move it to a row. Only a landing nothing took the focus for (a provider's card, which the page
-    /// lists by identity; a row the page doesn't show now) is announced, "Section, Row", once.
-    func land(on anchor: SettingsAnchor) {
+    /// lists by identity; a row the page doesn't show now) is announced, "Section, Row", once. Without `scrolls` the page
+    /// stays where it is, or is put (`PageScroll.restore`).
+    func land(on anchor: SettingsAnchor, scrolls: Bool = true) {
         landings += 1
         fade?.cancel()
-        landing = SettingsLanding(anchor: anchor, lit: true, serial: landings)
+        if origin != nil { origin = nil }
+        landing = SettingsLanding(anchor: anchor, lit: true, serial: landings, scrolls: scrolls)
         page = anchor.page
         guard !UISnapshots.active else { return }
         let serial = landings
@@ -154,6 +176,24 @@ final class SettingsNavigation: ObservableObject {
         fade = work
         // From when the page has scrolled to it.
         DispatchQueue.main.asyncAfter(deadline: .now() + SettingsLanding.scrollDelay + Motion.feedback, execute: work)
+    }
+
+    /// Lands on a mode's page from the page shown, which its Back returns to, on `row` (WO-194).
+    func land(on anchor: SettingsAnchor, returningTo row: SettingsAnchor) {
+        let from = PageOrigin(page: page, offset: scroll.offset, row: row)
+        land(on: anchor)
+        if anchor.page == .keys, from.page != .keys { origin = from }
+    }
+
+    /// A mode's page is opened from Keys & modes' own rows: Back is theirs.
+    func forgetOrigin() {
+        if origin != nil { origin = nil }
+    }
+
+    /// Back to the page a mode's page was opened from, as it was left.
+    func goBack(to origin: PageOrigin) {
+        if let row = origin.row { land(on: row, scrolls: false) } else { page = origin.page }
+        scroll.restore(origin.offset)
     }
 
     /// The sidebar's selected page was clicked.
@@ -174,6 +214,7 @@ final class SettingsNavigation: ObservableObject {
     func reset() {
         fade?.cancel()
         landing = nil
+        origin = nil
         search.clear()
         modelLists.forget()
     }
@@ -1138,6 +1179,8 @@ struct PageScaffold<Accessory: View, Content: View>: View {
 
     /// A landing on this page (`SettingsNavigation.land(on:)`): scrolled to once the page is up.
     @Environment(\.settingsLanding) private var landing
+    /// The window's navigation, which keeps how far the page is scrolled.
+    @Environment(\.trialHost) private var host
     /// Whether the sheet is scrolled down from its top: the hairline under the toolbar shows.
     @State private var scrolled = false
 
@@ -1157,7 +1200,7 @@ struct PageScaffold<Accessory: View, Content: View>: View {
 
             if scrolls {
                 ScrollViewReader { proxy in
-                    ScrollView { stack }
+                    ScrollView { stack.background { scrollProbe } }
                         .scrollIndicators(.automatic)
                         .onAppear { scroll(proxy) }
                         .onChange(of: landing?.serial) { scroll(proxy) }
@@ -1199,6 +1242,7 @@ struct PageScaffold<Accessory: View, Content: View>: View {
                     .padding(.leading, frame.leading)
                     .padding(.bottom, Space.xxxl)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .background { scrollProbe }
                 }
                 .scrollIndicators(.automatic)
                 .onScrollGeometryChange(for: Bool.self) { geometry in
@@ -1244,10 +1288,19 @@ struct PageScaffold<Accessory: View, Content: View>: View {
         .frame(minHeight: Space.xxl)
     }
 
+    @ViewBuilder private var scrollProbe: some View {
+        if let host, !UISnapshots.active {
+            PageScrollProbe(scroll: host.navigation.scroll)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+    }
+
     /// Brings the landed-on row (or section, or the view the anchor names) to the middle of the page, a moment after the
     /// page is up. `LandingProbe` centres it too, should a grouped form's rows not scroll by identity.
     private func scroll(_ proxy: ScrollViewProxy) {
-        guard let anchor = landing?.anchor else { return }
+        guard let landing, landing.scrolls else { return }
+        let anchor = landing.anchor
         DispatchQueue.main.asyncAfter(deadline: .now() + SettingsLanding.scrollDelay) {
             let move = {
                 if let id = anchor.scrollID { proxy.scrollTo(id, anchor: .center) }
@@ -1258,6 +1311,70 @@ struct PageScaffold<Accessory: View, Content: View>: View {
                 }
             }
             if Motion.reduced || UISnapshots.active { move() } else { withAnimation(Motion.standard) { move() } }
+        }
+    }
+}
+
+/// How far the page shown is scrolled, and the way back to it (WO-194): the scroll view of the page that came up last.
+/// Never in the snapshots.
+@MainActor
+final class PageScroll {
+    private weak var scrollView: NSScrollView?
+    /// Where the next page to come up is put.
+    private var wanted: CGFloat?
+    /// How often a page is asked again: its rows take a moment to be laid out, and until then it can't scroll that far.
+    private static let tries = 8
+    private static let pause: TimeInterval = 0.03
+
+    var offset: CGFloat { scrollView?.contentView.bounds.origin.y ?? 0 }
+
+    /// Puts the page that comes up next at `offset`, or as near as it still goes.
+    func restore(_ offset: CGFloat) { wanted = offset }
+
+    fileprivate func shows(_ scrollView: NSScrollView) {
+        guard self.scrollView !== scrollView else { return }
+        self.scrollView = scrollView
+        guard let offset = wanted else { return }
+        wanted = nil
+        put(scrollView, at: offset, tries: Self.tries)
+    }
+
+    private func put(_ scrollView: NSScrollView, at offset: CGFloat, tries: Int) {
+        let clip = scrollView.contentView
+        var target = clip.bounds
+        target.origin.y = offset
+        clip.setBoundsOrigin(clip.constrainBoundsRect(target).origin)
+        scrollView.reflectScrolledClipView(clip)
+        guard abs(clip.bounds.origin.y - offset) > 1, tries > 0 else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.pause) { [weak self, weak scrollView] in
+            guard let self, let scrollView, self.scrollView === scrollView else { return }
+            self.put(scrollView, at: offset, tries: tries - 1)
+        }
+    }
+}
+
+/// Behind a page's content: tells `PageScroll` the scroll view it's in, once it's in a window.
+private struct PageScrollProbe: NSViewRepresentable {
+    let scroll: PageScroll
+
+    func makeNSView(context: Context) -> Probe {
+        let probe = Probe()
+        probe.scroll = scroll
+        return probe
+    }
+
+    func updateNSView(_ probe: Probe, context: Context) { probe.scroll = scroll }
+
+    final class Probe: NSView {
+        weak var scroll: PageScroll?
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            guard window != nil else { return }
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.window != nil, let scrollView = self.enclosingScrollView else { return }
+                self.scroll?.shows(scrollView)
+            }
         }
     }
 }

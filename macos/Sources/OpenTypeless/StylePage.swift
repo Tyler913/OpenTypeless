@@ -22,6 +22,8 @@ struct StylePage: View {
     /// The page's Undo for its removals (WO-68, WO-78), in the foot of the list the term, learned term or snippet left.
     /// It outlives the page: leaving it doesn't end an Undo, only its time does (`UndoFootModel`).
     @ObservedObject private var undo: UndoFootModel
+    /// The window's navigation, for the strength's row.
+    @Environment(\.trialHost) private var host
 
     init(settings: AppSettings, part: Part) {
         self.settings = settings
@@ -46,7 +48,8 @@ struct StylePage: View {
     var body: some View {
         // WO-100/101: one column each. Words: Vocabulary (WO-179: one list, a field that adds and finds at its top, the
         // words with the learned ones among them, import and export, and the two ways spelling is picked up), Snippets.
-        // Style: the clean-up strength with what it does to one sentence, About me (WO-186), Writing style, Clean-up preferences.
+        // Style: the clean-up strength in a row that opens Dictate's page, its home (WO-194), About me (WO-186), Writing style,
+        // Clean-up preferences.
         // Translation is a mode on Keys & modes.
         Group {
             switch part {
@@ -67,7 +70,7 @@ struct StylePage: View {
                 }
             case .style:
                 PageScaffold(page: .style) {
-                StrengthSection(settings: settings)
+                strengthSection
                 AboutMeCard(settings: settings)
                 StyleSection(settings: settings)
                 CardSection(title: L("整理偏好（可选）", "Clean-up preferences (optional)")) {
@@ -96,6 +99,21 @@ struct StylePage: View {
             Button(L("取消", "Cancel"), role: .cancel) {}
         } message: { pending in
             Text(pending.message)
+        }
+    }
+
+    /// Where the strengths were until WO-194: the one chosen, on a button that opens them on Dictate's page, which comes back
+    /// here.
+    private var strengthSection: some View {
+        let title = UiLines.aiCleanUp
+        let row = UiLines.strengthTitle
+        return CardSection(title: title) {
+            CardRow(title: row) {
+                SetElsewhere(title: row, value: settings.polishStrength.displayName, place: UiLines.strengthHome) {
+                    self.host?.navigation.land(on: UiLines.strengthAnchor,
+                                               returningTo: SettingsAnchor(page: .style, section: title, row: row))
+                }
+            }
         }
     }
 
@@ -360,66 +378,6 @@ private struct StyleSection: View {
         }
         .onChange(of: settings.learnStyle) { _, on in
             if !on { learner.switchedOff() }
-        }
-    }
-}
-
-/// The clean-up strength (round 11, after Wispr's and Superwhisper's levels shown as examples): the four strengths side by
-/// side, what the chosen one does in a line, and what it does to one sentence, said and inserted, the words it drops
-/// struck through in grey as History shows a change. The strength's one home (WO-98): Models shows it read-only, and
-/// Apps can override it. The sentences are fixed pairs (`UiLines`), not a model's output. Windows:
-/// `StylePage.StrengthSection`.
-private struct StrengthSection: View {
-    @ObservedObject var settings: AppSettings
-
-    var body: some View {
-        let strength = settings.polishStrength
-        CardSection(title: UiLines.aiCleanUp, help: StrengthText.help) {
-            VStack(alignment: .leading, spacing: Space.m) {
-                // The sheet's neutral segments (round 11a), not the system's green-filled ones.
-                SheetSegmented(L("用 AI 整理文字", "Clean up with AI"), selection: $settings.polishStrength,
-                               options: PolishStrength.allCases) { $0.displayName }
-                steady(strength) {
-                    Text(StrengthText.line($0))
-                        .textStyle(.detail)
-                        .foregroundStyle(Sheet.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: Space.m, verticalSpacing: Space.s) {
-                    GridRow {
-                        Text(L("原话", "Before")).textStyle(.detail).foregroundStyle(Sheet.secondary)
-                        Text(StrengthText.before(strength))
-                            .textStyle(.body)
-                            .foregroundStyle(Sheet.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .accessibilityLabel(UiLines.strengthSampleRaw)
-                    }
-                    GridRow {
-                        Text(L("整理后", "After")).textStyle(.detail).foregroundStyle(Sheet.secondary)
-                        // The finished sentence alone, a size larger (WO-180).
-                        steady(strength) {
-                            Text(StrengthText.result($0))
-                                .textStyle(.reading)
-                                .foregroundStyle(Sheet.primary)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                    }
-                }
-                .accessibilityElement(children: .contain)
-            }
-            .padding(.vertical, Space.m)
-            TryIt()
-        }
-    }
-
-    /// A text at `strength`, as tall as the tallest of the four, so the card keeps its height as the strength changes
-    /// (WO-180).
-    private func steady<Line: View>(_ strength: PolishStrength, @ViewBuilder line: @escaping (PolishStrength) -> Line) -> some View {
-        ZStack(alignment: .topLeading) {
-            ForEach(PolishStrength.allCases) { other in
-                line(other).hidden().accessibilityHidden(true)
-            }
-            line(strength)
         }
     }
 }

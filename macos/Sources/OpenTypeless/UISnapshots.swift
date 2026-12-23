@@ -192,6 +192,7 @@ enum UISnapshots {
                 try captureAppsMode(language: language, controller: controller, dir: dir)
                 try captureCustomModeContext(language: language, controller: controller, dir: dir)
                 try captureNewMode(language: language, controller: controller, dir: dir)
+                try captureModePages(controller: controller, dir: dir)
             }
             if live {
                 // From the real window (WO-26), best effort: a picture that can't be taken is left out and reported
@@ -964,7 +965,7 @@ enum UISnapshots {
 
     /// WO-178: "Try it" with a made-up result, once a custom mode's pictures are taken; nothing is sent. As Windows.
     /// - English: `keys-mode-try-en.png`, Email reply's editor at the size the window opens at, its context on "Selected
-    ///   text", scrolled to its end, where the trial is; and `style-try-en.png`, Style at that size.
+    ///   text", scrolled to its end, where the trial is.
     /// - German: `narrow-de-keys-mode-try.png`, the editor at the minimum, scrolled to the trial at the end of its first side.
     private static func captureTrials(language: AppLanguage, controller: SessionController, dir: URL) throws {
         guard language == .en || language == .de else { return }
@@ -988,14 +989,44 @@ enum UISnapshots {
         }
         try save(NSHostingView(rootView: settingsView(keys, controller: controller)), sizes: [(settingsOpening, nil)],
                  scrolledToEnd: (settingsOpening, dir.appendingPathComponent("keys-mode-try-\(language.rawValue).png")))
-        ModeRowMetrics.openCustomInSnapshots = nil
+    }
+
+    /// WO-194 (with `--history-long`, en-light-used): the built-in modes' pages, in Keys & modes' place, as a click on their
+    /// rows opens them, at the size the window opens at: `keys-dictate-en.png`, with a made-up result of its trial and what
+    /// clean-up changed, `keys-ask-en.png` (Ask on right ⌥), `keys-edit-en.png` and `keys-translate-en.png`; then
+    /// `keys-dictate-de.png`, and `narrow-de-keys-dictate.png` at the minimum, its sides stacked, both without a result.
+    /// Nothing is sent. As Windows.
+    private static func captureModePages(controller: SessionController, dir: URL) throws {
+        let settings = AppSettings.shared
+        let previous = settings.shortcut(for: .ask)
+        settings.setShortcut(.rightOption, for: .ask)
+        defer { settings.setShortcut(previous, for: .ask) }
+        func capture(_ mode: HomeMode, size: NSSize, as name: String) throws {
+            let keys = SettingsNavigation()
+            keys.land(on: HomeMode.anchor(mode))
+            try save(NSHostingView(rootView: settingsView(keys, controller: controller)), size: size,
+                     to: dir.appendingPathComponent(name + ".png"))
+        }
+        try captureDictateTried { try capture(.dictate, size: settingsOpening, as: "keys-dictate-en") }
+        try capture(.ask, size: settingsOpening, as: "keys-ask-en")
+        try capture(.editSelection, size: settingsOpening, as: "keys-edit-en")
+        try capture(.translate, size: settingsOpening, as: "keys-translate-en")
+        let language = UserDefaults.standard.string(forKey: AppLanguage.defaultsKey)
+        UserDefaults.standard.set(AppLanguage.de.rawValue, forKey: AppLanguage.defaultsKey)
+        defer { UserDefaults.standard.set(language, forKey: AppLanguage.defaultsKey) }
+        try capture(.dictate, size: settingsOpening, as: "keys-dictate-de")
+        try capture(.dictate, size: settingsMinimum, as: "narrow-de-keys-dictate")
+    }
+
+    /// Runs `capture` with a made-up trial of the clean-up, on the strength sample's sentence.
+    private static func captureDictateTried(_ capture: () throws -> Void) throws {
+        let answer = Trial.Answer(text: UiLines.strengthSampleStandard, model: "google/gemini-3.1-flash-lite", provider: .openrouter,
+                                  seconds: 1.2, cost: 0.0004)
         let changes = CleanupDiff.diff(raw: UiLines.strengthSampleRaw, cleaned: UiLines.strengthSampleStandard) ?? []
-        TrialModel.sample = (UiLines.strengthSampleRaw, TrialModel.Shown(answer: answer(UiLines.strengthSampleStandard), recipe: nil,
-                                                                         context: .nothing, changes: changes))
-        let style = SettingsNavigation()
-        style.page = .style
-        try save(NSHostingView(rootView: settingsView(style, controller: controller)), size: settingsOpening,
-                 to: dir.appendingPathComponent("style-try-\(language.rawValue).png"))
+        TrialModel.sample = (UiLines.strengthSampleRaw,
+                             TrialModel.Shown(answer: answer, recipe: nil, context: .nothing, changes: changes))
+        defer { TrialModel.sample = nil }
+        try capture()
     }
 
     /// What was said, and the reply the sample Email reply makes of it, in the trial's pictures. As Windows'.
@@ -1157,7 +1188,6 @@ enum UISnapshots {
     /// WO-84: what the Ask and sync features look like once switched on, which no other picture shows. Each is set
     /// through the app's own settings (and put back) or a snapshot flag; nothing is asked, recorded or synced.
     /// - `shortcut-ask-set-<lang>.png`: Keys & modes with Ask on right ⌥, one of its ready-made keys (WO-105).
-    /// - `keys-modes-open-<lang>.png` (English): Keys & modes with Translate's fold open (WO-105), its language and key.
     /// - `popover-<lang>-ask.png`: the menu-bar panel's Ask tile with its key (without one it says "Set a key", WO-98, WO-104).
     /// - `history-question-<lang>.png`: History on a sample question (never saved), its badge and Answer section.
     /// - `general-sync-on-<lang>.png`: General with the sync row on a sample iCloud Drive folder, synced 2 min ago.
@@ -1171,14 +1201,6 @@ enum UISnapshots {
         shortcut.page = .keys
         try save(NSHostingView(rootView: settingsView(shortcut, controller: controller)), size: settingsWide,
                  to: dir.appendingPathComponent("shortcut-ask-set-\(language.rawValue).png"))
-        if language == .en {
-            ModeRowMetrics.openInSnapshots = .translate
-            defer { ModeRowMetrics.openInSnapshots = nil }
-            let modes = SettingsNavigation()
-            modes.page = .keys
-            try save(NSHostingView(rootView: settingsView(modes, controller: controller)), size: settingsWide,
-                     to: dir.appendingPathComponent("keys-modes-open-\(language.rawValue).png"))
-        }
         let popover = MenuPopoverView(controller: controller, openSettings: { _ in }, close: {})
             .background(Color(nsColor: .windowBackgroundColor))
         let host = NSHostingView(rootView: activeLook(popover))

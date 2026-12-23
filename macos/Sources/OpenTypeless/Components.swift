@@ -288,7 +288,7 @@ enum ModeTileStyle {
 /// `caption` on up to two (round 9b: German and French captions were cut even at the widest window), a small "›" saying
 /// the tile opens its settings row (WO-98, as the Get started Fix does), and a small switch at the end. The switch is the
 /// setting itself (the page passes the same binding its row uses); a mode with nothing to switch (Dictate, Ask: their
-/// key is the setting) passes nil and shows none. Clicking the rest of the tile calls `open`, which lands on that row
+/// key is the setting) passes nil and shows none. Clicking the rest of the tile calls `open`, which lands on the mode's page
 /// (`navigation.land(on:)`), as settings search does. A landing on `landingRow` in Home's Modes lights the tile.
 struct ModeTile: View {
     let title: String
@@ -423,7 +423,7 @@ enum HomeMode: CaseIterable {
     /// Whether the tile has an on/off switch (Dictate and Ask are on while they have a key).
     var switches: Bool { self != .dictate && self != .ask }
 
-    /// Ask's caption while it has no key: the tile then lands on the row that sets one.
+    /// Ask's caption while it has no key: the tile then opens its page, which sets one.
     static var setAKey: String { L("设置按键", "Set a key") }
 
     var page: SettingsPage {
@@ -789,10 +789,13 @@ enum UiLines {
     static var firstRunLine: String { L("松开，整理好的文字就出现在光标处。", "Let go, and clean text appears at your cursor.") }
     /// The onboarding's chips (with "Hold to talk", which exists).
     static var aiCleanUp: String { L("AI 整理", "AI clean-up") }
-    /// Where the strength is set, for AI providers' Strength row.
-    static var strengthHome: String { L("在「风格」页设置", "Set on Style") }
-    /// The strength's one home: Style's AI clean-up section.
-    static var strengthAnchor: SettingsAnchor { SettingsAnchor(page: .style, section: aiCleanUp) }
+    /// Where the strength is set, for AI providers' Strength row and Style's.
+    static var strengthHome: String { L("在「按键与模式」里设置", "Set in Keys & modes") }
+    static var strengthTitle: String { L("整理强度", "Clean-up strength") }
+    /// The strength's one home (WO-194): Dictate's page.
+    static var strengthAnchor: SettingsAnchor {
+        SettingsAnchor(page: .keys, section: HomeMode.dictate.title, row: strengthTitle)
+    }
     static var openSourceShort: String { L("开源 · MIT", "Open source · MIT") }
 
     /// The clean-up strength samples: what was said, then Light, Standard and Polished, each a step further.

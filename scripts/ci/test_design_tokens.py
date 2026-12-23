@@ -447,6 +447,7 @@ SPACING_STRICT_FILES = [
     # WO-37 split SettingsPages.swift into one file per page and the helpers they share.
     "macos/Sources/OpenTypeless/GeneralPage.swift",
     "macos/Sources/OpenTypeless/ShortcutPage.swift",
+    "macos/Sources/OpenTypeless/ModePage.swift",
     "macos/Sources/OpenTypeless/StylePage.swift",
     "macos/Sources/OpenTypeless/ProvidersPage.swift",
     "macos/Sources/OpenTypeless/ModelsPage.swift",
@@ -460,6 +461,8 @@ SPACING_STRICT_FILES = [
     "macos/Sources/OpenTypeless/MenuPopover.swift",
     "windows/src/OpenTypeless/UI/Pages/GeneralPage.cs",
     "windows/src/OpenTypeless/UI/Pages/ShortcutPage.cs",
+    "windows/src/OpenTypeless/UI/Pages/ModePages.cs",
+    "windows/src/OpenTypeless/UI/Pages/DictateStrength.cs",
     "windows/src/OpenTypeless/UI/Pages/ProvidersPage.cs",
     "windows/src/OpenTypeless/UI/Pages/ModelsPage.cs",
     "windows/src/OpenTypeless/UI/Pages/StylePage.cs",

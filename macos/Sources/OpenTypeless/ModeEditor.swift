@@ -6,8 +6,8 @@ import TypelessCore
 
 // MARK: - A mode's editor (WO-170)
 
-/// What a mode of the speaker's own does and where it runs, in Keys & modes' place at the page's full width (WO-170; it was
-/// a fold in a column): "‹ Keys & modes" where the title stands, and the mode's name beside it (WO-187). On the left the name, with a counter from 20 / 24, and the
+/// What a mode of the speaker's own does and where it runs, on the page every mode has (`ModePage`, WO-194; WO-170: it was
+/// a fold in a column), its name beside the way back (WO-187). On the left the name, with a counter from 20 / 24, and the
 /// instruction in a box 12 lines tall, with a counter from 1,200 / 1,500 and a link to Style's About me (WO-186), and a trial of it (`TryIt`, WO-178); on the right
 /// whether it's on, its key (`key`, the page's own recorder), the apps it runs in (`ModeApps`), its context (WO-152), its
 /// model (WO-171), and Delete, which the page's list can undo. Each field is kept by itself as it's typed (`CustomModes.edited`, WO-177); one that isn't valid says
@@ -24,6 +24,8 @@ struct ModeEditor<Key: View, KeyProblem: View>: View {
     let isNew: Bool
     /// Its key is being recorded: Esc is the recorder's.
     let recordsKey: Bool
+    /// The page it goes back to, by its title.
+    let backTo: String
     let back: () -> Void
     let delete: () -> Void
     let key: Key
@@ -36,7 +38,7 @@ struct ModeEditor<Key: View, KeyProblem: View>: View {
     @FocusState private var nameFocused: Bool
 
     init(settings: AppSettings, navigation: SettingsNavigation, mode: CustomMode, isNew: Bool, recordsKey: Bool,
-         back: @escaping () -> Void, delete: @escaping () -> Void, @ViewBuilder key: () -> Key,
+         backTo: String, back: @escaping () -> Void, delete: @escaping () -> Void, @ViewBuilder key: () -> Key,
          @ViewBuilder problem: () -> KeyProblem) {
         self.settings = settings
         self.navigation = navigation
@@ -44,6 +46,7 @@ struct ModeEditor<Key: View, KeyProblem: View>: View {
         self.mode = mode
         self.isNew = isNew
         self.recordsKey = recordsKey
+        self.backTo = backTo
         self.back = back
         self.delete = delete
         self.key = key()
@@ -54,14 +57,12 @@ struct ModeEditor<Key: View, KeyProblem: View>: View {
     }
 
     var body: some View {
-        PageScaffold(page: .keys, wide: true, back: PageBack(title: SettingsPage.keys.title, place: place, action: back)) {
-            EditorColumns {
-                textSection
-                optionsSection
-                    .overlay(alignment: .topLeading) { samplePicker }
-            }
+        ModePage(title: place, backTo: backTo, yieldsEscape: recordsKey || tries, back: back) {
+            textSection
+        } runs: {
+            optionsSection
+                .overlay(alignment: .topLeading) { samplePicker }
         }
-        .background(BackKeys(yieldsEscape: recordsKey || tries, action: back).accessibilityHidden(true))
         .onDisappear { self.sayWhatWasKept() }
         .onAppear {
             // What waited may be valid by now: the mode that had the name is gone.
@@ -81,7 +82,7 @@ struct ModeEditor<Key: View, KeyProblem: View>: View {
 
     private var textSection: some View {
         let edit = CustomModes.edited(mode, name: name, instruction: instruction, existing: settings.customModes)
-        return CardSection(title: L("做什么", "What it does")) {
+        return CardSection(title: ModePageText.does) {
             CardRow(title: L("名称", "Name"), growsTrailing: true) {
                 HStack(spacing: Sheet.controlGap) {
                     if let counter = CustomModeText.counter(name.count, limit: CustomModes.nameLimit, from: 20) {
@@ -137,7 +138,7 @@ struct ModeEditor<Key: View, KeyProblem: View>: View {
     // MARK: How it runs
 
     private var optionsSection: some View {
-        CardSection(title: L("怎么运行", "How it runs")) {
+        CardSection(title: ModePageText.runs) {
             CardRow(title: L("开", "On"), isOn: isOn)
             CardDivider()
             CardRow(title: L("按键", "Key"), help: L("按住说话，松开后运行这个模式", "Hold to speak; let go to run the mode")) { key }
@@ -282,44 +283,11 @@ enum ModeEditorMetrics {
     static let nameMax: CGFloat = 240
     /// The widest the model's button gets; a longer name is cut at its end, whole in the tooltip and the line under it.
     static let modelMax: CGFloat = 220
-    /// The left side's share of two (what the mode does); the rest is how it runs.
-    static let textShare: CGFloat = 0.58
 
     /// The pictures open the model's picker (`keys-mode-model-picker-en.png`).
     nonisolated(unsafe) static var showsPickerInSnapshots = false
     /// What was typed in the modes' editors and couldn't be kept (WO-177), for as long as the app runs. Main thread only.
     nonisolated(unsafe) static var drafts = ModeDrafts()
-}
-
-/// The editor's two sides: what the mode does, about 60 %, beside how it runs; under `Sheet.twoColumnsFrom` one under the
-/// other, what it does first. Windows: `ModeEditor.Columns`.
-private struct EditorColumns: Layout {
-    /// Each side's width, and whether they stand side by side, for a width offered.
-    private func sides(_ width: CGFloat) -> (text: CGFloat, options: CGFloat, sideBySide: Bool) {
-        guard width >= Sheet.twoColumnsFrom else { return (width, width, false) }
-        let text = ((width - Sheet.gutter) * ModeEditorMetrics.textShare).rounded()
-        return (text, width - Sheet.gutter - text, true)
-    }
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        guard subviews.count == 2 else { return .zero }
-        let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? Sheet.columnMax
-        let sides = self.sides(width)
-        let text = subviews[0].sizeThatFits(ProposedViewSize(width: sides.text, height: nil)).height
-        let options = subviews[1].sizeThatFits(ProposedViewSize(width: sides.options, height: nil)).height
-        return CGSize(width: width, height: sides.sideBySide ? max(text, options) : text + Space.xl + options)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        guard subviews.count == 2 else { return }
-        let sides = self.sides(bounds.width)
-        let text = ProposedViewSize(width: sides.text, height: nil)
-        subviews[0].place(at: bounds.origin, anchor: .topLeading, proposal: text)
-        let corner = sides.sideBySide
-            ? CGPoint(x: bounds.minX + sides.text + Sheet.gutter, y: bounds.minY)
-            : CGPoint(x: bounds.minX, y: bounds.minY + subviews[0].sizeThatFits(text).height + Space.xl)
-        subviews[1].place(at: corner, anchor: .topLeading, proposal: ProposedViewSize(width: sides.options, height: nil))
-    }
 }
 
 // MARK: Where it runs

@@ -97,11 +97,12 @@ struct HomePage: View {
             SectionCard(title: L("活跃度", "Activity"), caption: Self.streakLine(streaks)) {
                 ActivityLegend()
             } content: {
-                // As tall as the figures beside it, the grid centred in the room under the title rather than leaving
-                // ~50 pt empty under it (WO-54).
+                // As tall as the figures beside it. WO-139: the grid Space.m under the title (the header's Space.s and
+                // Space.xs more), its squares as big as the width and the height both allow; any height left over at the
+                // largest square goes under the grid, not above it (3.19.0 centred it, a ~50 pt band over the months).
                 ActivityHeatmap(ledger: ledger, today: today)
                     .padding(.horizontal, Space.l)
-                    .frame(maxHeight: .infinity)
+                    .padding(.top, Space.xs)
                     .padding(.bottom, Space.l)
             }
         }
@@ -1707,7 +1708,8 @@ extension SectionCard where Trailing == EmptyView {
 
 /// GitHub-style grid of the last weeks: one column per week, one square per day, shaded in amber (the voice colour) by
 /// how much was dictated, today's square ringed in crimson (the caret: "you are here"). As many weeks as fit the width
-/// are shown, up to a year, and the squares grow to fill the card.
+/// are shown, up to a year, and the squares grow to fill the card: as big as its width and its height both allow
+/// (WO-139, `RowFit.activityGrid`), the grid at the top of the room it's given.
 struct ActivityHeatmap: View {
     let ledger: UsageLedger
     let today: CalendarDay
@@ -1716,6 +1718,8 @@ struct ActivityHeatmap: View {
     @State private var hovered: Spot?
     /// The width the grid has, weekday labels included.
     @State private var width: CGFloat = 0
+    /// The height the card gives the grid, the month row included (WO-139); 0 until it's measured.
+    @State private var height: CGFloat = 0
     /// Whether the pointer is over the grid, which shows its "?".
     @State private var pointerInside = false
 
@@ -1724,34 +1728,26 @@ struct ActivityHeatmap: View {
         let day: Int
     }
 
-    /// How many weeks, and how big a square, for the width after the weekday labels.
-    struct Metrics: Equatable {
-        let weeks: Int
-        let cell: CGFloat
-
-        static let gap: CGFloat = 3
-        static let minCell: CGFloat = 11
-        static let maxCell: CGFloat = 14
-
-        /// weeks = clamp(⌊(W + gap) / (11 + gap)⌋, 4, 53); cell = min(14, (W − gap·(weeks − 1)) / weeks), not
-        /// rounded down, so the grid reaches the card's trailing edge (round 9b: 53 weeks of 13 left 50 pt over).
-        init(available: CGFloat) {
-            let w = max(0, available)
-            let count = max(4, min(53, Int(((w + Self.gap) / (Self.minCell + Self.gap)).rounded(.down))))
-            let fitting = (w - Self.gap * CGFloat(count - 1)) / CGFloat(count)
-            weeks = count
-            cell = max(Self.minCell, min(Self.maxCell, fitting))
-        }
+    /// The grid's sizes (`RowFit`'s, shared with Windows): the gap and the least square, which the legend uses too.
+    enum Metrics {
+        static let gap = CGFloat(RowFit.activityGap)
+        static let minCell = CGFloat(RowFit.activityMinCell)
     }
 
     private var gap: CGFloat { Metrics.gap }
     /// The weekday labels' column, the gap after it included.
-    private let labelWidth: CGFloat = Space.xxl
+    private let labelWidth = CGFloat(RowFit.activityLabelWidth)
     private let monthRow: CGFloat = Space.l
 
     var body: some View {
-        let metrics = Metrics(available: width - labelWidth)
-        let cell = metrics.cell
+        // WO-139: weeks = clamp(⌊(W + gap) / (11 + gap)⌋, 4, 53) for the width after the labels W; the square the smaller
+        // of the width's (W − gap·(weeks − 1)) / weeks, not rounded down, so the grid reaches the card's trailing edge
+        // (round 9b), and the height's, 11 to 16.
+        let metrics = RowFit.activityGrid(width: Double(width), height: Double(height), monthRow: Double(monthRow))
+        let cell = CGFloat(metrics.cell)
+        // What it asks for: its squares as the width gives them, at most 14 (3.19.0's), so stacked under the figures it's
+        // as it was, and beside them it never makes the row taller than it was; the figures' height may give it more.
+        let ideal = CGFloat(RowFit.activityIdealHeight(width: Double(width), monthRow: Double(monthRow)))
         let firstWeekday = Calendar.current.firstWeekday - 1
         let columns = ledger.heatmap(today: today, weeks: metrics.weeks, firstWeekday: firstWeekday)
         let labels = DayLabels(AppLanguage.resolved)
@@ -1781,6 +1777,9 @@ struct ActivityHeatmap: View {
                         .frame(height: monthRow - gap)
                 }
         }
+        // The room the card gives it, the grid at its top (WO-139): measured for the next layout's square.
+        .frame(minHeight: ideal, idealHeight: ideal, maxHeight: .infinity, alignment: .top)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
         .onHover { pointerInside = $0 }
     }
 

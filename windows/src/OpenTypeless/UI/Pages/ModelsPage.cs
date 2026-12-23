@@ -772,14 +772,18 @@ public sealed class ModelsPage : PageBase
 
     private async Task Load(ProviderId id, bool speech, string key, Func<string?> currentKey, Action<IReadOnlyList<ModelInfo>> setModels)
     {
-        var models = await LoadModels(id, speech);
+        var models = await LoadModels(_settings, id, speech);
         if (currentKey() == key) setModels(models);
     }
 
-    private async Task<List<ModelInfo>> LoadModels(ProviderId id, bool speech)
+    /// <summary>
+    /// The models <paramref name="id"/> lists for a step, as this page's pickers list them; a mode's Model row (WO-161,
+    /// Keys &amp; modes) lists the clean-up provider's from here too, so there's one list.
+    /// </summary>
+    internal static async Task<List<ModelInfo>> LoadModels(AppSettings settings, ProviderId id, bool speech)
     {
         // The snapshots' key is a placeholder (scripts/ci/run_snapshots.py) that must never be sent, and the list isn't drawn.
-        if (UISnapshots.Active || _settings.Endpoint(id) is not { } endpoint) return [];
+        if (UISnapshots.Active || settings.Endpoint(id) is not { } endpoint) return [];
         List<ModelInfo> models;
         try
         {

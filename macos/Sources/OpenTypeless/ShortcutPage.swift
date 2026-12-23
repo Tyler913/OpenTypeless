@@ -433,7 +433,8 @@ struct ShortcutPage: View {
                                  set: { self.settings.setCustomMode(id, on: $0) })
         return ModeRow(title: custom.name, symbol: "sparkles", page: .keys, line: CustomModeText.firstLine(custom.instruction),
                        cutsLine: true, isOn: isOn,
-                       foldRows: [L("名称", "Name"), L("指令", "Instruction"), L("按键", "Key")],
+                       foldRows: [L("名称", "Name"), L("指令", "Instruction"), L("上下文", "Context"), L("模型", "Model"),
+                                  L("按键", "Key")],
                        family: customFamily.member(custom.id), opens: madeModeID == custom.id || ModeRowMetrics.openCustomInSnapshots == custom.name) {
             ShortcutChip(caps: shortcut?.keyCaps, recording: recording) {
                 if recording { self.actionRecorder.stop() } else if let action { self.record(action) }
@@ -1258,15 +1259,46 @@ enum CustomModeText {
         return "\(numbers.count(count)) / \(numbers.count(limit))"
     }
 
-    /// The instruction editor's lines: 4 at first, growing with the text to 8, then its own scroller.
-    static func editorLines(_ text: String) -> Int {
-        let lines = text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).count
-        return min(8, max(4, lines + 1))
+    /// The instruction editor's lines (WO-137): 4 at least, growing with the text as it wraps at the editor's width to 12,
+    /// then its own scroller.
+    static let editorLines: ClosedRange<Int> = 4...12
+
+    /// A mode's context's name in its fold's pop-up (WO-152). As Windows'.
+    static func contextName(_ context: ModeContext) -> String {
+        switch context {
+        case .nothing: return L("无", "Nothing")
+        case .selection: return L("选中的文字", "Selected text")
+        case .clipboard: return L("剪贴板", "Clipboard")
+        }
+    }
+
+    /// The Context row's help (WO-152, WO-157): where the text goes, and when it's read.
+    static var contextHelp: String {
+        L("选中的文字或剪贴板里的文字会和指令一起发给整理服务商（设置了备用服务商时也发给它），只作参考。它在你开始听写时读取，重新整理时不发送。",
+          "The selected text or the clipboard's text goes to the clean-up provider (and its backup, when one is set) with the instruction, as reference. It's read as you start dictating; a redo sends none.")
+    }
+
+    /// The Model row's help (WO-161).
+    static var modelHelp: String {
+        L("这个模式的请求用的模型。它必须是整理服务商提供的模型。",
+          "The model this mode's requests use. It must be one the clean-up provider has.")
+    }
+
+    /// The Model pop-up's tag for "Same as clean-up" (WO-161): the mode has no model of its own.
+    static let sameModel = ""
+    /// The Model pop-up's tag for "Other…", which takes a model ID in a field (WO-161). No model ID has it.
+    static let otherModel = "\u{1}other"
+
+    /// The Model pop-up's first item (WO-161): the clean-up's model, by its short name, as the Models page names it.
+    static func sameAsCleanUp(_ model: String, _ provider: ProviderID) -> String {
+        let name = ModelsPage.shortName(model, provider)
+        return L("与整理相同（\(name)）", "Same as clean-up (\(name))")
     }
 }
 
-/// A custom mode's fold (WO-125): its name with a counter from 20 / 24, its instruction in a 4–8-line editor with a counter
-/// from 1,200 / 1,500, its key (`key`, as Ask's), and Delete, which the card's foot can undo. A change is kept as it's
+/// A custom mode's fold (WO-125): its name with a counter from 20 / 24, its instruction in an editor that grows with its
+/// text from 4 to 12 lines (WO-137) with a counter from 1,200 / 1,500, what it takes as context (WO-152: nothing, the
+/// selected text or the clipboard), its key (`key`, as Ask's), and Delete, which the card's foot can undo. A change is kept as it's
 /// typed while the mode is valid (`CustomModes.validate`); otherwise the reason shows under the field, and the mode stays as
 /// it was.
 private struct CustomModeFold<Key: View, KeyProblem: View>: View {
@@ -1277,6 +1309,12 @@ private struct CustomModeFold<Key: View, KeyProblem: View>: View {
     let keyProblem: KeyProblem
     @State private var name: String
     @State private var instruction: String
+    @State private var context: ModeContext
+    /// WO-161: the Model pop-up's choice (`CustomModeText.sameModel`, `otherModel` or a model ID), the ID typed for
+    /// Other…, and the clean-up provider's models as the Models page lists them.
+    @State private var modelChoice: String
+    @State private var otherModel: String
+    @State private var models: [String] = []
     @State private var problem: CustomModes.Problem?
 
     init(settings: AppSettings, mode: CustomMode, delete: @escaping () -> Void, @ViewBuilder key: () -> Key,
@@ -1288,6 +1326,26 @@ private struct CustomModeFold<Key: View, KeyProblem: View>: View {
         self.keyProblem = problem()
         _name = State(initialValue: mode.name)
         _instruction = State(initialValue: mode.instruction)
+        _context = State(initialValue: mode.context ?? .nothing)
+        _modelChoice = State(initialValue: CustomModes.keptModel(mode.model) ?? CustomModeText.sameModel)
+        _otherModel = State(initialValue: "")
+    }
+
+    /// The models the pop-up lists (WO-161): the clean-up provider's, and the mode's own first when it isn't among them
+    /// (one the provider no longer has shows as it's stored).
+    private var listedModels: [String] {
+        let isListed = modelChoice == CustomModeText.sameModel || modelChoice == CustomModeText.otherModel
+            || models.contains(modelChoice)
+        return isListed ? models : [modelChoice] + models
+    }
+
+    /// The Model pop-up's value, closed (WO-161).
+    private var modelValue: String {
+        if modelChoice == CustomModeText.sameModel {
+            return CustomModeText.sameAsCleanUp(settings.polishModel, settings.polishProvider)
+        }
+        if modelChoice == CustomModeText.otherModel { return L("其他…", "Other…") }
+        return modelChoice
     }
 
     var body: some View {
@@ -1314,10 +1372,11 @@ private struct CustomModeFold<Key: View, KeyProblem: View>: View {
                         Text(counter).textStyle(.detail, numeric: true).foregroundStyle(Sheet.secondary)
                     }
                 }
-                // WO-133: the text fades at the edges it's scrolled past, as the HUD's long answer does.
+                // WO-133: the text fades at the edges it's scrolled past, as the HUD's long answer does. WO-137: the box is as
+                // tall as its text at its width, 4 to 12 lines.
                 NoteEditor(text: $instruction,
                            placeholder: L("例如：把我说的话写成一封回复邮件", "For example: turn what I said into a reply email"),
-                           height: CGFloat(CustomModeText.editorLines(instruction)) * 17 + 2 * Space.s, fadesEdges: true)
+                           height: 0, fadesEdges: true, fitLines: CustomModeText.editorLines)
                     .accessibilityLabel(L("指令", "Instruction"))
                     .onChange(of: instruction) { self.save() }
                 if let problem {
@@ -1325,6 +1384,44 @@ private struct CustomModeFold<Key: View, KeyProblem: View>: View {
                 }
             }
             .padding(.vertical, RowMetrics.sheetVerticalPadding)
+            CardDivider()
+            // WO-152: one row, under the instruction.
+            CardRow(title: L("上下文", "Context"), help: CustomModeText.contextHelp) {
+                SheetPopUp(title: L("上下文", "Context"), selection: $context, value: CustomModeText.contextName(context)) {
+                    ForEach(ModeContext.allCases, id: \.self) { choice in
+                        Text(CustomModeText.contextName(choice)).tag(choice)
+                    }
+                }
+            }
+            .onChange(of: context) { self.saveContext() }
+            CardDivider()
+            // WO-161: one row, under the context: the clean-up's model, one of its provider's, or one typed for Other….
+            CardRow(title: L("模型", "Model"), help: CustomModeText.modelHelp) {
+                HStack(spacing: Sheet.controlGap) {
+                    if modelChoice == CustomModeText.otherModel {
+                        TextField(L("模型 ID", "Model ID"), text: $otherModel, prompt: Text(L("模型 ID", "Model ID")))
+                            .labelsHidden()
+                            .sheetField()
+                            .frame(width: 160)
+                            .accessibilityLabel(L("模型 ID", "Model ID"))
+                            .onChange(of: otherModel) { self.saveModel() }
+                    }
+                    SheetPopUp(title: L("模型", "Model"), selection: $modelChoice, value: modelValue) {
+                        Text(CustomModeText.sameAsCleanUp(self.settings.polishModel, self.settings.polishProvider))
+                            .tag(CustomModeText.sameModel)
+                        ForEach(self.listedModels, id: \.self) { id in
+                            Text(id).tag(id)
+                        }
+                        Text(L("其他…", "Other…")).tag(CustomModeText.otherModel)
+                    }
+                }
+                .fixedSize()
+            }
+            .onChange(of: modelChoice) { self.chooseModel() }
+            .task(id: settings.polishProvider) {
+                let listed = await ModelsPage.models(of: self.settings.polishProvider, speech: false, settings: self.settings)
+                self.models = listed.map(\.id)
+            }
             CardDivider()
             CardRow(title: L("按键", "Key"), subtitle: L("按住说话，松开后运行这个模式", "Hold to speak; let go to run the mode")) { key }
             keyProblem
@@ -1336,6 +1433,37 @@ private struct CustomModeFold<Key: View, KeyProblem: View>: View {
             }
             .frame(minHeight: RowMetrics.sheetMinHeight)
         }
+    }
+
+    /// Keeps the context chosen (WO-152); "Nothing" is kept as none, as a mode from before it.
+    private func saveContext() {
+        guard var changed = settings.customMode(id: mode.id) else { return }
+        changed.context = context == .nothing ? nil : context
+        guard changed != settings.customMode(id: mode.id) else { return }
+        _ = settings.updateCustomMode(changed)
+    }
+
+    /// The Model pop-up's choice changed (WO-161): Other… starts from the mode's own model, when it has one.
+    private func chooseModel() {
+        if modelChoice == CustomModeText.otherModel, otherModel.isEmpty {
+            otherModel = CustomModes.keptModel(settings.customMode(id: mode.id)?.model) ?? ""
+        }
+        saveModel()
+    }
+
+    /// Keeps the model chosen (WO-161): none for "Same as clean-up", and for Other… with no ID typed yet.
+    private func saveModel() {
+        guard var changed = settings.customMode(id: mode.id) else { return }
+        switch modelChoice {
+        case CustomModeText.sameModel:
+            changed.model = nil
+        case CustomModeText.otherModel:
+            changed.model = CustomModes.keptModel(otherModel)
+        default:
+            changed.model = modelChoice
+        }
+        guard changed != settings.customMode(id: mode.id) else { return }
+        _ = settings.updateCustomMode(changed)
     }
 
     /// Keeps the name and instruction typed, when they make a mode; says why not otherwise.

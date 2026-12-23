@@ -53,6 +53,11 @@ public sealed class PopoverWindow : Window
     /// desktop or the taskbar (a click on the tray icon may already have made the taskbar the window in front).
     /// </summary>
     private nint _windowBefore;
+    /// <summary>
+    /// The executable of <see cref="_windowBefore"/> ("olk.exe"), read as the panel opens, for the Your modes tile's
+    /// "In Outlook: Email reply" (WO-154); null when there was none or it can't be read.
+    /// </summary>
+    private string? _appBefore;
     /// <summary>Which screen edge the taskbar is on, for the side the content rises from (see <see cref="Place"/>).</summary>
     private TaskbarEdge _edge = TaskbarEdge.Bottom;
     /// <summary>Coalesces the refreshes asked for while it's open (see <see cref="RefreshIfOpen"/>).</summary>
@@ -166,6 +171,7 @@ public sealed class PopoverWindow : Window
     {
         _anchor = anchor;
         _windowBefore = WindowBeforeTray();
+        _appBefore = _windowBefore != 0 && FocusProbe.ExecutablePath(_windowBefore) is { } path ? System.IO.Path.GetFileName(path) : null;
         IsOpen = true;
         Render(force: true);
         AppWindow.Show();
@@ -257,7 +263,60 @@ public sealed class PopoverWindow : Window
             updater.Update?.Version.ToString() ?? "", _modelState?.Name ?? "", today, spend, _copiedId ?? "", DateTime.Today.Ticks,
             // The modes (round 9) and the key their captions name.
             _settings.TranslationEnabled, _settings.TranslationLanguage, _settings.TranslationOtherLanguage, _settings.CommandModeEnabled,
-            _settings.CommandChord, _settings.LivePreview, _settings.PolishStrength, _settings.Hotkey.DisplayName);
+            _settings.CommandChord, _settings.LivePreview, _settings.PolishStrength, _settings.Hotkey.DisplayName,
+            // Your modes (WO-154): the count, the modes listed with their keys, and what the app in front runs.
+            _settings.CustomModes.Count, YourModesKey(), FrontLine() ?? "");
+    }
+
+    /// <summary>
+    /// The Your modes tile's rows as a key for <see cref="RenderKey"/>: each mode's ID, name and keys, and how many the
+    /// screen shows (WO-160).
+    /// </summary>
+    private string YourModesKey()
+    {
+        var listed = PanelModeList.Rows(_settings.CustomModes, _settings.CustomModeSlots);
+        var shownRows = PanelModeList.Shown(listed.Count, ScreenHeightDips()).Rows;
+        return shownRows + "#" + string.Join("|", listed
+            .Select(mode => mode.Id + ":" + mode.Name + ":" + string.Join("+", ModeKeys(mode) ?? Array.Empty<string>())));
+    }
+
+    /// <summary>The screen height the snapshots list the modes for (WO-160): all 3 sample modes show.</summary>
+    private const double SnapshotScreenHeight = 1080;
+
+    /// <summary>
+    /// The visible height, in DIPs, of the work area of the monitor the panel opens on (the tray icon's, as
+    /// <see cref="Place"/> takes it), for <see cref="PanelModeList.Shown"/> (WO-160); 1080 in the snapshots.
+    /// </summary>
+    private double ScreenHeightDips()
+    {
+        if (UISnapshots.Active) return SnapshotScreenHeight;
+        var center = new Win32.POINT { X = (_anchor.Left + _anchor.Right) / 2, Y = (_anchor.Top + _anchor.Bottom) / 2 };
+        var (work, _, scale) = WindowHelpers.MonitorAt(center);
+        var height = work.Bottom - work.Top;
+        return height > 0 && scale > 0 ? height / scale : PanelModeList.FullHeight;
+    }
+
+    /// <summary>The caps of the key of <paramref name="listed"/>'s slot, as Keys &amp; modes shows them; null with no key.</summary>
+    private IReadOnlyList<string>? ModeKeys(CustomMode listed)
+    {
+        if (_settings.SlotOf(listed.Id) is not { } slot || ShortcutActions.CustomMode(slot) is not { } action) return null;
+        return _settings.Shortcut(action)?.KeyCaps;
+    }
+
+    /// <summary>The app in front in the snapshots: the sample Outlook profile's, which runs Email reply in the seeded scenarios.</summary>
+    private const string SnapshotFrontApp = "olk.exe";
+
+    /// <summary>
+    /// "In Outlook: Email reply" (WO-154): what the dictation key runs in the app that was in front as the panel opened,
+    /// when its profile's mode runs (<see cref="AppProfile.FrontMode"/>); null otherwise, so no empty line. In the
+    /// snapshots the app in front is the sample Outlook profile's, so the pictures show the line.
+    /// </summary>
+    private string? FrontLine()
+    {
+        if (FrontMode() is not { } line) return null;
+        var app = line.AppName;
+        var mode = line.Mode.Name;
+        return L($"在「{app}」里：{mode}", $"In {app}: {mode}");
     }
 
     /// <summary>
@@ -579,23 +638,193 @@ public sealed class PopoverWindow : Window
             grid.Children.Add(tiles[i]);
         }
 
-        // The speaker's own modes in one tile across the panel (WO-125), "Your modes · 3", opening Keys & modes › Modes:
-        // one tile, not one a mode, so the panel is as tall with none as with six. As macOS' yourModesTile.
-        var count = _settings.CustomModes.Count;
-        var yours = ModeTile(L("你的模式", "Your modes") + " · " + LocalNumbers.Current.Count(count),
-                             count == 0 ? L("新建模式", "New mode") : L("在「按键与模式」里设置", "Set in Keys & modes"),
-                             Glyphs.Sparkle, SettingsPage.Keys, false, toggles: false);
-        yours.Click += (_, _) =>
+        // The speaker's own modes across the panel. With none on, one tile (WO-125), "Your modes · 3", opening Keys & modes
+        // › Modes. WO-154: with some on, a small list of them (YourModesList), at most CustomModes.Limit. As macOS'
+        // yourModesTile.
+        var modeCount = _settings.CustomModes.Count;
+        var yoursTitle = L("你的模式", "Your modes") + " · " + LocalNumbers.Current.Count(modeCount);
+        var listed = PanelModeList.Rows(_settings.CustomModes, _settings.CustomModeSlots);
+        FrameworkElement yours;
+        if (listed.Count == 0)
         {
-            Dismiss();
-            OpenLanded(new SettingsAnchor(SettingsPage.Keys, HomeModes.SectionTitle, L("你的模式", "Your modes")));
-        };
+            var countTile = ModeTile(yoursTitle,
+                                     modeCount == 0 ? L("新建模式", "New mode") : L("在「按键与模式」里设置", "Set in Keys & modes"),
+                                     Glyphs.Sparkle, SettingsPage.Keys, false, toggles: false);
+            countTile.Click += (_, _) =>
+            {
+                Dismiss();
+                OpenLanded(YourModesAnchor);
+            };
+            yours = countTile;
+        }
+        else
+        {
+            yours = YourModesList(yoursTitle, listed);
+        }
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         Grid.SetColumnSpan(yours, 2);
         Grid.SetRow(yours, grid.RowDefinitions.Count - 1);
         grid.Children.Add(yours);
         return grid;
     }
+
+    /// <summary>
+    /// What the dictation key runs in the app that was in front as the panel opened (WO-154), when its profile's mode runs;
+    /// null otherwise. The line over the rows names it (<see cref="FrontLine"/>), and its row has the dot (WO-160).
+    /// </summary>
+    private AppProfile.FrontModeLine? FrontMode()
+    {
+        var front = UISnapshots.Active ? SnapshotFrontApp : _appBefore;
+        return front is null ? null : AppProfile.FrontMode(_settings.AppProfiles, _settings.CustomModes, front);
+    }
+
+    /// <summary>Keys &amp; modes › Modes › Your modes, where the tile lands (WO-125).</summary>
+    private static SettingsAnchor YourModesAnchor => new(SettingsPage.Keys, HomeModes.SectionTitle, L("你的模式", "Your modes"));
+
+    /// <summary>
+    /// The Your modes tile with modes on (WO-154), on the panel's module fill: "Your modes · 3" with the sparkle in Keys &amp;
+    /// modes' hue (a click opens Keys &amp; modes › Modes, as the tile with none does), then "In Outlook: Email reply" when the
+    /// app in front runs a mode (<see cref="FrontLine"/>), then one row a mode, in its key's slot order: its name
+    /// on up to two lines, and its keys (or "Not set"), a click landing on the mode's row in Keys &amp;
+    /// modes. As tall as its rows, of which there are at most <see cref="CustomModes.Limit"/>. WO-160: the rows the
+    /// screen has room for (<see cref="PanelModeList.Shown"/>), then "+ N more" landing on Keys &amp; modes › Modes, as the
+    /// title does; the row of the mode the front line names has a small dot in Keys &amp; modes' hue in the glyph's column,
+    /// so it adds no height. As macOS' YourModesList.
+    /// </summary>
+    private FrameworkElement YourModesList(string title, List<CustomMode> listed)
+    {
+        var theme = Brand.ThemeOf(_root);
+        var hueColor = Brand.HighContrast || PageHue.Rgb(SettingsPage.Keys) is not { } rgb ? (Windows.UI.Color?)null : Brand.Rgb(Hue.Glyph(rgb, theme));
+        var hue = hueColor is { } shade ? new SolidColorBrush(shade) : PageHue.Brush(SettingsPage.Keys);
+        var stack = new StackPanel { Spacing = Space.XS, Padding = new Thickness(Space.XS) };
+
+        var icon = Ui.Icon(Glyphs.Sparkle, IconSize.Medium, hue);
+        icon.VerticalAlignment = VerticalAlignment.Center;
+        var heading = Ui.Text(title, TextRole.Body);
+        heading.TextTrimming = TextTrimming.CharacterEllipsis;
+        heading.VerticalAlignment = VerticalAlignment.Center;
+        var headingRow = ListRowGrid();
+        headingRow.Children.Add(icon);
+        Grid.SetColumn(heading, 1);
+        Grid.SetColumnSpan(heading, 2);
+        headingRow.Children.Add(heading);
+        var header = ListRowButton(headingRow);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(header, title);
+        ToolTipService.SetToolTip(header, L("在「按键与模式」里设置", "Set in Keys & modes"));
+        header.Click += (_, _) =>
+        {
+            Dismiss();
+            OpenLanded(YourModesAnchor);
+        };
+        stack.Children.Add(header);
+
+        var frontMode = FrontMode();
+        if (FrontLine() is { } front)
+        {
+            // Under the title, at the rows' text edge: what the app in front runs, on up to two lines.
+            var frontText = Ui.Text(front, TextRole.Caption, Ui.Secondary, wrap: true);
+            frontText.MaxLines = 2;
+            frontText.TextTrimming = TextTrimming.CharacterEllipsis;
+            frontText.Margin = new Thickness(Space.S + IconSize.Medium + Space.S, 0, Space.S, 0);
+            stack.Children.Add(frontText);
+        }
+
+        var rows = new StackPanel { Spacing = 1 };
+        var (shownRows, moreRows) = PanelModeList.Shown(listed.Count, ScreenHeightDips());
+        foreach (var mode in listed.Take(shownRows))
+        {
+            var keys = ModeKeys(mode);
+            var isMarked = frontMode is not null && frontMode.Mode.Id == mode.Id;
+            // Whole, on up to two lines: a name is at most 24 characters (CustomModes.NameLimit).
+            var name = Ui.Text(mode.Name, TextRole.Body, wrap: true);
+            name.MaxLines = 2;
+            name.TextTrimming = TextTrimming.CharacterEllipsis;
+            name.VerticalAlignment = VerticalAlignment.Center;
+            FrameworkElement trailing = keys is not null
+                ? new KeyCaps { Caps = keys, VerticalAlignment = VerticalAlignment.Center }
+                : Ui.Text(L("未设置", "Not set"), TextRole.Caption, Ui.Secondary);
+            trailing.VerticalAlignment = VerticalAlignment.Center;
+            var rowGrid = ListRowGrid();
+            if (isMarked)
+            {
+                // The glyph's column: the dot for the mode the app in front runs.
+                rowGrid.Children.Add(new Microsoft.UI.Xaml.Shapes.Ellipse
+                {
+                    Width = MarkDot,
+                    Height = MarkDot,
+                    Fill = hue,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center,
+                });
+            }
+            Grid.SetColumn(name, 1);
+            rowGrid.Children.Add(name);
+            Grid.SetColumn(trailing, 2);
+            rowGrid.Children.Add(trailing);
+            var row = ListRowButton(rowGrid);
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(row, mode.Name);
+            var keyText = keys is not null ? string.Join(" + ", keys) : L("未设置", "Not set");
+            var markedApp = frontMode?.AppName ?? "";
+            var runsHere = L($"在「{markedApp}」里运行", $"Runs in {markedApp}");
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetItemStatus(row, isMarked ? runsHere + ", " + keyText : keyText);
+            ToolTipService.SetToolTip(row, isMarked ? mode.Name + " · " + runsHere : mode.Name);
+            var anchor = new SettingsAnchor(SettingsPage.Keys, HomeModes.SectionTitle, mode.Name);
+            row.Click += (_, _) =>
+            {
+                Dismiss();
+                OpenLanded(anchor);
+            };
+            rows.Children.Add(row);
+        }
+        if (moreRows > 0)
+        {
+            // "+ 2 more", at the rows' text edge: the modes the screen had no room for.
+            var moreCount = LocalNumbers.Current.Count(moreRows);
+            var moreLabel = L($"还有 {moreCount} 个", $"+ {moreCount} more");
+            var moreText = Ui.Text(moreLabel, TextRole.Caption, Ui.Secondary);
+            moreText.TextTrimming = TextTrimming.CharacterEllipsis;
+            moreText.VerticalAlignment = VerticalAlignment.Center;
+            var moreGrid = ListRowGrid();
+            Grid.SetColumn(moreText, 1);
+            Grid.SetColumnSpan(moreText, 2);
+            moreGrid.Children.Add(moreText);
+            var moreRow = ListRowButton(moreGrid);
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(moreRow, moreLabel);
+            ToolTipService.SetToolTip(moreRow, L("在「按键与模式」里设置", "Set in Keys & modes"));
+            moreRow.Click += (_, _) =>
+            {
+                Dismiss();
+                OpenLanded(YourModesAnchor);
+            };
+            rows.Children.Add(moreRow);
+        }
+        stack.Children.Add(rows);
+        return Module(stack);
+    }
+
+    /// <summary>The side of the dot on the row of the mode the app in front runs (WO-160), as macOS'.</summary>
+    private const double MarkDot = 6;
+
+    /// <summary>A row of the Your modes list: the glyph's column (16 wide, empty under the title), the text, the keys.</summary>
+    private static Grid ListRowGrid()
+    {
+        var grid = new Grid { ColumnSpacing = Space.S };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(IconSize.Medium) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        return grid;
+    }
+
+    /// <summary>A row of the Your modes list as a button with no fill until the pointer is over it, as Recent's rows.</summary>
+    private static Button ListRowButton(UIElement content) => new()
+    {
+        Content = content,
+        HorizontalAlignment = HorizontalAlignment.Stretch,
+        HorizontalContentAlignment = HorizontalAlignment.Stretch,
+        Padding = new Thickness(Space.S, Space.XS, Space.S, Space.XS),
+        Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+        BorderThickness = new Thickness(0),
+    };
 
     /// <summary>A switch's caption: Translate's keys and language, Edit selection's chord, a mode's fixed line. As macOS.</summary>
     private string PanelCaption(HomeMode mode)

@@ -154,6 +154,22 @@ public struct AppProfile: Codable, Equatable, Identifiable, Sendable {
         return mode.isOn ? .mode(mode) : .off(mode)
     }
 
+    /// What the menu-bar panel says the app in front runs (WO-154): "In Mail: Email reply". The app's name as its profile
+    /// names it (its identifier when the name is blank), and the mode that runs there.
+    public struct FrontModeLine: Equatable, Sendable {
+        public let appName: String
+        public let mode: CustomMode
+    }
+
+    /// The line for `app`, the app in front: its profile's mode while it's there and on (`modeChoice`); nil with no app,
+    /// no profile for it, or a profile whose mode doesn't run (none, off or deleted), so the panel shows no empty line.
+    public static func frontMode(profiles: [AppProfile], modes: [CustomMode], app: String?) -> FrontModeLine? {
+        guard let profile = matching(app, in: profiles), let mode = profile.modeChoice(in: modes).runs else { return nil }
+        let name = profile.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return FrontModeLine(appName: name.isEmpty ? profile.app.trimmingCharacters(in: .whitespacesAndNewlines) : name,
+                             mode: mode)
+    }
+
     /// A saved list. Whatever in it isn't a profile is skipped rather than losing the others (and having the next edit
     /// save over them); nil when it isn't a list at all.
     public static func list(from data: Data) -> [AppProfile]? {
@@ -202,6 +218,9 @@ public struct DictationSettings: Equatable, Sendable {
     /// The custom mode the profile applied names (WO-135, `AppProfile.modeID`), whether or not it's still there and on:
     /// `customMode(in:)` says what runs. nil without one.
     public var modeID: String?
+    /// The profile's own preferences alone (`AppProfile.instructions`, trimmed; "" without), which a mode gets as data
+    /// (WO-141, `PolishOptions.customAppPreferences`): the clean-up gets them in `extraInstructions`, after the global ones.
+    public var appPreferences: String = ""
 
     public init(polishEnabled: Bool, pressEnter: Bool, language: String, extraInstructions: String) {
         self.polishEnabled = polishEnabled
@@ -240,6 +259,7 @@ public struct DictationSettings: Equatable, Sendable {
         settings.profileID = profile.id
         settings.profileName = profile.name
         settings.modeID = profile.modeID
+        settings.appPreferences = profile.instructions.trimmingCharacters(in: .whitespacesAndNewlines)
         return settings
     }
 
@@ -270,5 +290,114 @@ public struct DictationSettings: Equatable, Sendable {
     static func combine(_ global: String, _ app: String) -> String {
         [global, app].map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
             .joined(separator: "\n")
+    }
+}
+
+/// What an app's row on the Apps page names under its name (WO-141), shared so both apps name the same things: each app
+/// words the parts itself. Under a mode that runs, what runs: the mode, Return, the spoken language and the app's own
+/// preferences, which go with the mode; the strength and the layout are left out, since they only apply when the mode
+/// can't run. With no mode, a deleted one or one that's off, the clean-up's settings as before (WO-135).
+public enum AppProfileSummary {
+    public enum Part: Equatable, Sendable {
+        /// The mode that runs.
+        case mode(CustomMode)
+        /// The mode chosen, but off: the clean-up runs.
+        case modeOff(CustomMode)
+        /// The mode chosen was deleted: the clean-up runs.
+        case modeDeleted
+        case strength(PolishStrength)
+        case pressEnter(Bool)
+        case language(String)
+        case layout(TextLayout)
+        /// The app's own clean-up preferences (no mode runs).
+        case cleanUpPreferences
+        /// The app's own preferences, which go with the mode that runs (and with the clean-up when it can't).
+        case preferences
+
+        /// Its name in the shared cases.
+        public var key: String {
+            switch self {
+            case .mode: return "mode"
+            case .modeOff: return "modeOff"
+            case .modeDeleted: return "modeDeleted"
+            case .strength: return "strength"
+            case .pressEnter: return "pressEnter"
+            case .language: return "language"
+            case .layout: return "layout"
+            case .cleanUpPreferences: return "cleanUpPreferences"
+            case .preferences: return "preferences"
+            }
+        }
+    }
+
+    /// The parts of `profile`'s summary, in order, given the speaker's `modes` now; empty when it follows the usual
+    /// settings in everything.
+    public static func parts(_ profile: AppProfile, modes: [CustomMode]) -> [Part] {
+        let choice = profile.modeChoice(in: modes)
+        let hasPreferences = !profile.instructions.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        var parts: [Part] = []
+        if case let .mode(mode) = choice {
+            parts.append(.mode(mode))
+            if let enter = profile.pressEnter { parts.append(.pressEnter(enter)) }
+            if let language = profile.language { parts.append(.language(language)) }
+            if hasPreferences { parts.append(.preferences) }
+            return parts
+        }
+        switch choice {
+        case let .off(mode): parts.append(.modeOff(mode))
+        case .deleted: parts.append(.modeDeleted)
+        case .cleanUp, .mode: break
+        }
+        if let strength = profile.strength { parts.append(.strength(strength)) }
+        if let enter = profile.pressEnter { parts.append(.pressEnter(enter)) }
+        if let language = profile.language { parts.append(.language(language)) }
+        if let layout = profile.layout { parts.append(.layout(layout)) }
+        if hasPreferences { parts.append(.cleanUpPreferences) }
+        return parts
+    }
+}
+
+
+/// The modes the menu-bar panel's Your modes tile lists (WO-154): those that are on, in the order of their keys' slots
+/// (1 to `CustomModes.limit`), a mode without a slot after them in the order it was made, and at most
+/// `CustomModes.limit`, so the tile is bounded however many modes there are.
+public enum PanelModeList {
+    public static func rows(modes: [CustomMode], slots: [Int: String]) -> [CustomMode] {
+        var slotOf: [String: Int] = [:]
+        for (slot, id) in slots where (1...CustomModes.limit).contains(slot) {
+            if let taken = slotOf[id], taken <= slot { continue }
+            slotOf[id] = slot
+        }
+        let on = modes.enumerated().filter { $0.element.isOn }
+        let sorted = on.sorted { first, second in
+            let a = slotOf[first.element.id] ?? Int.max
+            let b = slotOf[second.element.id] ?? Int.max
+            return a != b ? a < b : first.offset < second.offset
+        }
+        return Array(sorted.map(\.element).prefix(CustomModes.limit))
+    }
+
+    /// The screen height (points on macOS, DIPs on Windows) from which the tile lists every row (WO-160).
+    public static let fullHeight: Double = 900
+    /// The screen height from which it lists `middleRows`; below it, `fewestRows`.
+    public static let middleHeight: Double = 800
+    public static let middleRows = 4
+    public static let fewestRows = 3
+
+    /// How many of `count` listed modes the tile shows on a screen whose visible height is `screenHeight` (WO-160), and
+    /// how many it leaves to its "+ N more" row (which lands on Keys & modes › Modes): all of them from `fullHeight`,
+    /// `middleRows` from `middleHeight`, `fewestRows` below it, and never more than `count`. `more` is 0 when all show.
+    public static func shown(count: Int, screenHeight: Double) -> (rows: Int, more: Int) {
+        let listed = max(0, count)
+        let limit: Int
+        if screenHeight >= fullHeight {
+            limit = listed
+        } else if screenHeight >= middleHeight {
+            limit = middleRows
+        } else {
+            limit = fewestRows
+        }
+        let rows = min(listed, limit)
+        return (rows: rows, more: listed - rows)
     }
 }

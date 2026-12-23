@@ -155,12 +155,15 @@ struct OnboardingView: View {
                     case .welcome: WelcomeStep()
                     case .provider: ProviderStep(settings: settings, provider: $provider, onDevice: $onDevice, key: $key, save: saveKey)
                     case .tryIt: TryStep(settings: settings, controller: controller, addKey: { go(.provider) }, next: { go(.done) })
-                    case .done: DoneStep(settings: settings, openModes: openModes)
+                    case .done: DoneStep(settings: settings, openModes: openModes, openYourModes: openYourModes)
                     }
                 }
                 .frame(maxWidth: .infinity)
             }
             .scrollBounceBehavior(.basedOnSize)
+            // WO-138: the last step is centred in the room above its button (its title, cards and More line together);
+            // the others stay at the top. A step taller than the room still starts at its top and scrolls.
+            .defaultScrollAnchor(step == .done ? UnitPoint.center : nil, for: .alignment)
             // WO-126: its probed texts are this step's, as `onboarding-<lang>-<n>.png` names it (`FitProbe.Scope`).
             .fitProbeScope("onboarding-\(step.rawValue + 1)")
             .id(step)
@@ -211,6 +214,15 @@ struct OnboardingView: View {
         finish()
         NotificationCenter.default.post(name: .openSettings, object: nil,
                                         userInfo: ["page": SettingsPage.keys.rawValue, "section": HomeMode.sectionTitle])
+    }
+
+    /// The last step's "Your modes" (WO-138): the guide closes, and Settings lands on Keys & modes › Your modes, as the
+    /// panel's Your modes tile lands.
+    private func openYourModes() {
+        finish()
+        NotificationCenter.default.post(name: .openSettings, object: nil, userInfo: [
+            "page": SettingsPage.keys.rawValue, "section": HomeMode.sectionTitle, "row": L("你的模式", "Your modes"),
+        ])
     }
 
     /// The provider step's Continue: the key for the chosen provider, or recognition on this Mac.
@@ -792,10 +804,12 @@ private struct TryStep: View {
 
 /// The last step (round 9 §4.11): no tile (step 1 has it), the title and where the app waits, then the three gestures
 /// of the dictation key as cards, each drawn as the key itself. Under them, one line that hands over to the other modes
-/// (WO-108): Ask, Translate and Edit selection, each by its glyph and name, and a link to Keys & modes' Modes.
+/// (WO-108): Ask, Translate and Edit selection, each by its glyph and name, then Your modes (WO-138), a link to Keys &
+/// modes › Your modes, and a link to Keys & modes' Modes.
 private struct DoneStep: View {
     @ObservedObject var settings: AppSettings
     let openModes: () -> Void
+    let openYourModes: () -> Void
 
     /// The modes the line names, in that order.
     private static let modes: [HomeMode] = [.ask, .translate, .editSelection]
@@ -834,10 +848,10 @@ private struct DoneStep: View {
         .padding(.horizontal, Space.l)
     }
 
-    /// "More: Ask · Translate · Edit selection — set them up in Keys & modes ›" (WO-112): one line where it fits; where
-    /// a language makes it longer than the step's text width, it wraps, centred, between whole pieces ("More: Ask",
-    /// "· Translate", "· Edit selection —", the link), so it's never wider than the step. The link wraps inside itself
-    /// only if it alone is wider than the step, and its "›" stays with its last word.
+    /// "More: Ask · Translate · Edit selection · Your modes — set them up in Keys & modes ›" (WO-112, WO-138): one line
+    /// where it fits; where a language makes it longer than the step's text width, it wraps, centred, between whole
+    /// pieces ("More: Ask", "· Translate", "· Edit selection", "· Your modes —", the link), so it's never wider than the
+    /// step. The link wraps inside itself only if it alone is wider than the step, and its "›" stays with its last word.
     private var moreModes: some View {
         CenteredFlow(spacing: Space.s, lineSpacing: Space.xs) {
             ForEach(Array(Self.modes.enumerated()), id: \.element) { index, mode in
@@ -855,16 +869,35 @@ private struct DoneStep: View {
                             .accessibilityHidden(true)
                         Text(mode.title).textStyle(.caption).lineLimit(1).fitProbe(mode.title, .caption)
                     }
-                    if index == Self.modes.count - 1 {
-                        Text("—").textStyle(.caption).foregroundStyle(.secondary).accessibilityHidden(true)
-                    }
                 }
                 .fixedSize()
                 .accessibilityElement(children: .combine)
             }
+            yourModes
             link
         }
         .frame(maxWidth: .infinity)
+    }
+
+    /// "· ✦ Your modes —" (WO-138): your own modes, by the sparkles of their rows, a link to Keys & modes › Your modes.
+    private var yourModes: some View {
+        let title = L("你的模式", "Your modes")
+        return HStack(spacing: Space.s) {
+            Text("·").textStyle(.caption).foregroundStyle(.secondary).accessibilityHidden(true)
+            Button(action: openYourModes) {
+                HStack(spacing: Space.xs) {
+                    Image(systemName: "sparkles")
+                        .font(.icon(IconSize.small))
+                        .foregroundStyle(PageHue.color(.keys))
+                        .accessibilityHidden(true)
+                    Text(title).textStyle(.caption).lineLimit(1).fitProbe(title, .caption)
+                }
+            }
+            .buttonStyle(.link)
+            .accessibilityLabel(title)
+            Text("—").textStyle(.caption).foregroundStyle(.secondary).accessibilityHidden(true)
+        }
+        .fixedSize()
     }
 
     private var link: some View {

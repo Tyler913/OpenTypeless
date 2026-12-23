@@ -53,6 +53,12 @@ public sealed class DictationRecord
     /// </summary>
     [JsonPropertyName("chunkLayout")][JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? ChunkLayout { get; set; }
     /// <summary>
+    /// Where each chunk is in a transcribed file's recording (WO-153), so its transcript can be exported as subtitles; null
+    /// for a dictation, and for a file transcribed before 3.21.0 (re-transcribing it gives it them). Replaced whole, never
+    /// changed in place, so a copy can share it.
+    /// </summary>
+    [JsonPropertyName("chunkTimes")][JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public List<ChunkTime>? ChunkTimes { get; set; }
+    /// <summary>
     /// The language hint those chunks were transcribed with ("" auto-detect; null before it was saved): a retry with
     /// another one sends them again (see <see cref="TypelessCore.DictationSettings.ReusesTranscripts"/>).
     /// </summary>
@@ -152,10 +158,81 @@ public sealed class DictationRecord
     [JsonPropertyName("customModeID")][JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? CustomModeId { get; set; }
 
     /// <summary>
-    /// What went in before the last Redo replaced it (WO-136), kept so History can show it: the earlier version; null when
-    /// the record was never redone, or the redo gave the same text.
+    /// What went in before the last Redo replaced it, as 3.19.0 kept it (WO-136): read, never written any more. An entry
+    /// that has it reads it as its one earlier version (<see cref="Versions"/>), and loses it the first time it's redone
+    /// again.
     /// </summary>
     [JsonPropertyName("redoneFrom")][JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? RedoneFrom { get; set; }
+
+    /// <summary>
+    /// The texts Redo and Use this version replaced (WO-142, see <see cref="RedoVersions"/>): newest first, at most three;
+    /// null when it was never redone. Read through <see cref="Versions"/>, which takes in an older entry's
+    /// <see cref="RedoneFrom"/>. Replaced whole, never changed in place, so a copy can share it.
+    /// </summary>
+    [JsonPropertyName("earlierVersions")][JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public List<EarlierVersion>? EarlierVersions { get; set; }
+
+    /// <summary>
+    /// What made the text it has now, as its version's label (WO-142): set by a redo and by Use this version; null for the
+    /// dictation's own text, whose label <see cref="CurrentLabel"/> works out.
+    /// </summary>
+    [JsonPropertyName("versionLabel")][JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? VersionLabel { get; set; }
+
+    /// <summary>Its earlier versions (WO-142), newest first: those kept, or the one an older version kept as <see cref="RedoneFrom"/>.</summary>
+    [JsonIgnore] public List<EarlierVersion> Versions => RedoVersions.Loaded(EarlierVersions, RedoneFrom, L("重新整理前", "Before the redo"));
+
+    /// <summary>
+    /// What made the text it has now: a redo's label, else the mode's name, the translation, "As said" or the clean-up at
+    /// <paramref name="strength"/> (the strength it was dictated with).
+    /// </summary>
+    public string CurrentLabel(PolishStrength strength) =>
+        VersionLabel ?? RedoVersions.Label(IsCustom ? CustomModeName : null, Translation, PolishedText == null, strength);
+
+    /// <summary>
+    /// The text it has now as a version, labelled <paramref name="label"/>: what a redo or Use this version keeps when it
+    /// replaces it, with the fields that put it back as it was.
+    /// </summary>
+    public EarlierVersion CurrentVersion(string label) => new()
+    {
+        Text = OutputText, Label = label, At = DateTimeOffset.Now, PolishedText = PolishedText, InsertedText = InsertedText,
+        Mode = Mode, TargetLanguage = TargetLanguage, CustomModeName = CustomModeName, CustomModeId = CustomModeId,
+    };
+
+    /// <summary>Keeps <paramref name="earlier"/>, the text a redo just replaced, as its newest earlier version (WO-142); <see cref="RedoneFrom"/> goes with it.</summary>
+    public void Keep(EarlierVersion earlier)
+    {
+        EarlierVersions = RedoVersions.Push(earlier, Versions, OutputText);
+        RedoneFrom = null;
+    }
+
+    /// <summary>
+    /// Makes <paramref name="version"/> its text again, as it was made (Use this version, WO-142): its clean-up, what went
+    /// in, its mode and its mode's name. One an older version kept knows only its text, which comes back as the clean-up's
+    /// (or as said, when it's the transcript) of a plain dictation.
+    /// </summary>
+    public void Restore(EarlierVersion version)
+    {
+        if (version.At == null && version.PolishedText == null && version.Mode == null)
+        {
+            PolishedText = string.Equals(version.Text, RawText, StringComparison.Ordinal) ? null : version.Text;
+            InsertedText = null;
+            Mode = null;
+            TargetLanguage = null;
+            CustomModeName = null;
+            CustomModeId = null;
+        }
+        else
+        {
+            PolishedText = version.PolishedText;
+            InsertedText = version.InsertedText;
+            Mode = version.Mode;
+            TargetLanguage = version.TargetLanguage;
+            CustomModeName = version.CustomModeName;
+            CustomModeId = version.CustomModeId;
+        }
+        VersionLabel = version.Label;
+        Status = DictationStatus.Done;
+        Error = null;
+    }
 
     /// <summary>What the speaker said: cleaned up, or as transcribed. Word counts go by it, not by what snippets put in.</summary>
     [JsonIgnore] public string FinalText => PolishedText ?? RawText;

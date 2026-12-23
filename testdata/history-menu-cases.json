@@ -1,0 +1,186 @@
+{
+  "comment": "WO-163: History's More menu (⋯) by HistoryMenus.more(isFile, hasTranscript, modesOn, hasTimes, hasAudio). Sections with a divider between: actions (a dictation's cleanUpAgain and translateInto, asMode while a mode is on), export › (a file's subtitlesSrt, subtitlesVtt, timestampedText, timestampedMarkdown: enabled with times; dimmed under a dimmed timedNote when it has none but its recording is there; then a divider and saveRecording, Recording (WAV)…, when there's audio), then showRecording. expected: the ids in order, a submenu's as export/id, \" (dimmed)\" after one that's off. Empty: no menu. Both apps give these.",
+  "cases": [
+    {
+      "name": "a dictation with audio",
+      "kind": "dictation",
+      "isFile": false,
+      "hasTranscript": true,
+      "modesOn": false,
+      "hasTimes": false,
+      "hasAudio": true,
+      "expected": [
+        "cleanUpAgain",
+        "translateInto",
+        "divider",
+        "export",
+        "export/saveRecording",
+        "divider",
+        "showRecording"
+      ]
+    },
+    {
+      "name": "a dictation without audio",
+      "kind": "dictation",
+      "isFile": false,
+      "hasTranscript": true,
+      "modesOn": false,
+      "hasTimes": false,
+      "hasAudio": false,
+      "expected": [
+        "cleanUpAgain",
+        "translateInto"
+      ]
+    },
+    {
+      "name": "a dictation with a mode on",
+      "kind": "dictation",
+      "isFile": false,
+      "hasTranscript": true,
+      "modesOn": true,
+      "hasTimes": false,
+      "hasAudio": true,
+      "expected": [
+        "cleanUpAgain",
+        "translateInto",
+        "asMode",
+        "divider",
+        "export",
+        "export/saveRecording",
+        "divider",
+        "showRecording"
+      ]
+    },
+    {
+      "name": "a dictation that failed, with audio",
+      "kind": "dictation",
+      "isFile": false,
+      "hasTranscript": false,
+      "modesOn": true,
+      "hasTimes": false,
+      "hasAudio": true,
+      "expected": [
+        "export",
+        "export/saveRecording",
+        "divider",
+        "showRecording"
+      ]
+    },
+    {
+      "name": "a file with times",
+      "kind": "file",
+      "isFile": true,
+      "hasTranscript": true,
+      "modesOn": false,
+      "hasTimes": true,
+      "hasAudio": true,
+      "expected": [
+        "export",
+        "export/subtitlesSrt",
+        "export/subtitlesVtt",
+        "export/timestampedText",
+        "export/timestampedMarkdown",
+        "export/divider",
+        "export/saveRecording",
+        "divider",
+        "showRecording"
+      ]
+    },
+    {
+      "name": "a file with times and a mode on",
+      "kind": "file",
+      "isFile": true,
+      "hasTranscript": true,
+      "modesOn": true,
+      "hasTimes": true,
+      "hasAudio": true,
+      "expected": [
+        "asMode",
+        "divider",
+        "export",
+        "export/subtitlesSrt",
+        "export/subtitlesVtt",
+        "export/timestampedText",
+        "export/timestampedMarkdown",
+        "export/divider",
+        "export/saveRecording",
+        "divider",
+        "showRecording"
+      ]
+    },
+    {
+      "name": "a file with times and no audio",
+      "kind": "file",
+      "isFile": true,
+      "hasTranscript": true,
+      "modesOn": false,
+      "hasTimes": true,
+      "hasAudio": false,
+      "expected": [
+        "export",
+        "export/subtitlesSrt",
+        "export/subtitlesVtt",
+        "export/timestampedText",
+        "export/timestampedMarkdown"
+      ]
+    },
+    {
+      "name": "an older file with audio",
+      "kind": "file",
+      "isFile": true,
+      "hasTranscript": true,
+      "modesOn": false,
+      "hasTimes": false,
+      "hasAudio": true,
+      "expected": [
+        "export",
+        "export/timedNote (dimmed)",
+        "export/subtitlesSrt (dimmed)",
+        "export/subtitlesVtt (dimmed)",
+        "export/timestampedText (dimmed)",
+        "export/timestampedMarkdown (dimmed)",
+        "export/divider",
+        "export/saveRecording",
+        "divider",
+        "showRecording"
+      ]
+    },
+    {
+      "name": "a file with no audio and no mode on",
+      "kind": "file",
+      "isFile": true,
+      "hasTranscript": true,
+      "modesOn": false,
+      "hasTimes": false,
+      "hasAudio": false,
+      "expected": []
+    },
+    {
+      "name": "a file with no audio with a mode on",
+      "kind": "file",
+      "isFile": true,
+      "hasTranscript": true,
+      "modesOn": true,
+      "hasTimes": false,
+      "hasAudio": false,
+      "expected": [
+        "asMode"
+      ]
+    },
+    {
+      "name": "a file still transcribing, with audio",
+      "kind": "file",
+      "isFile": true,
+      "hasTranscript": false,
+      "modesOn": true,
+      "hasTimes": false,
+      "hasAudio": true,
+      "expected": [
+        "export",
+        "export/saveRecording",
+        "divider",
+        "showRecording"
+      ]
+    }
+  ]
+}

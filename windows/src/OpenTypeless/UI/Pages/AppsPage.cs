@@ -402,8 +402,9 @@ public sealed class AppsPage : PageBase
 /// <summary>
 /// One app's settings, folded open under its row (round 11 §4): set in <see cref="Sheet.FoldIndent"/> with a hairline on
 /// top of each row, as a fold's rows are. The mode the dictation key runs (WO-135), the strength, Enter and the spoken language as pop-ups that name what Default
-/// gives, the layout as one more (only used while the text is cleaned up), its own clean-up preferences in a field under
-/// their title, and a last row with what the profile matches and Remove. Esc closes it, as clicking its row again does.
+/// gives, the layout as one more (only used while the text is cleaned up), its own preferences in a field under their
+/// title (for the clean-up and the mode, WO-141), and a last row with what the profile matches and Remove. Under a mode
+/// that runs, the strength and the layout say they're for when it can't. Esc closes it, as clicking its row again does.
 /// As macOS' AppProfileFold.
 /// </summary>
 internal sealed class AppProfileFold : UserControl
@@ -414,6 +415,7 @@ internal sealed class AppProfileFold : UserControl
     private readonly AppSettings _settings = AppSettings.Shared;
     private AppProfile _profile;
     private readonly TextBox _instructions;
+    private readonly CardRow _strengthRow;
     private readonly CardRow _layoutRow;
     private readonly StackPanel _preferences;
 
@@ -438,15 +440,16 @@ internal sealed class AppProfileFold : UserControl
         // WO-135: what the dictation key runs here, first, since it decides what the rows under it are for.
         var mode = Row(L("模式", "Mode"), ModeBox(onNewMode));
         mode.Help = ModeHelp;
-        var strength = Row(L("用 AI 整理文字", "Clean up with AI"), StrengthBox());
+        _strengthRow = Row(L("用 AI 整理文字", "Clean up with AI"), StrengthBox());
         var enter = Row(L("插入后自动回车", "Press Enter after inserting"),
                         OverrideBox(profile.PressEnter, _settings.PressEnterAfterInsert, value => Update(p => p with { PressEnter = value })));
         var language = Row(L("说话语言", "Spoken language"), LanguageBox());
         _layoutRow = Row(L("排版", "Layout"), LayoutBox());
         _layoutRow.Help = LayoutHelp;
 
-        // The app's own clean-up preferences: the title with its "?", and a field of a few lines under it.
-        var heading = L("这个应用的整理偏好", "Clean-up preferences for this app");
+        // The app's own preferences: the title with its "?", and a field of a few lines under it. They go with the
+        // clean-up and, since WO-141, with the mode that runs here, so the title names neither.
+        var heading = PreferencesTitle;
         // WO-131: AcceptsReturn before Text. A TextBox that's single-line when its Text is set keeps only the first line.
         _instructions = new TextBox
         {
@@ -475,8 +478,7 @@ internal sealed class AppProfileFold : UserControl
             Children =
             {
                 title,
-                new HelpTip(L("加在「风格」里的整理偏好之后，只在这个应用里生效。例如：「语气正式一些」「不要使用列表」。",
-                              "Added after your clean-up preferences under Style, in this app only. e.g. “Use a more formal tone”, “Never use bullet lists”."), heading)
+                new HelpTip(PreferencesHelp, heading)
                 { VerticalAlignment = VerticalAlignment.Center },
             },
         };
@@ -518,7 +520,7 @@ internal sealed class AppProfileFold : UserControl
 
         // A hairline on top of every row, from the fold's indent (the first under the app's row).
         var rows = new StackPanel { Padding = new Thickness(Sheet.FoldIndent, 0, 0, 0) };
-        foreach (var element in new UIElement[] { mode, strength, enter, language, _layoutRow, _preferences, footer })
+        foreach (var element in new UIElement[] { mode, _strengthRow, enter, language, _layoutRow, _preferences, footer })
         {
             rows.Children.Add(new CardDivider { Inset = 0 });
             rows.Children.Add(element);
@@ -566,13 +568,30 @@ internal sealed class AppProfileFold : UserControl
 
     private void RefreshDimming()
     {
-        // The layout and the preferences are only used while the text is cleaned up: dimmed otherwise, as on macOS.
+        // The layout is only used while the text is cleaned up, and the preferences while it is or a mode runs (WO-141):
+        // dimmed otherwise, as on macOS.
         var cleansUp = (_profile.Strength ?? _settings.DefaultStrengthFor(_profile.App)) != PolishStrength.Off;
-        _instructions.IsEnabled = cleansUp;
+        var running = _profile.ModeChoiceIn(_settings.CustomModes) is AppProfile.ModeChoice.Runs runs ? runs.Mode : null;
+        var usesPreferences = cleansUp || running != null;
+        _instructions.IsEnabled = usesPreferences;
         if (_layoutRow.TrailingControl is { } layout) layout.IsEnabled = cleansUp;
         _layoutRow.Opacity = cleansUp ? 1 : 0.5;
-        _preferences.Opacity = cleansUp ? 1 : 0.5;
+        _preferences.Opacity = usesPreferences ? 1 : 0.5;
+        // WO-141: under a mode that runs, the strength and the layout are for when it can't, and say so.
+        var caption = running is { } mode ? CantRunCaption(mode) : null;
+        _strengthRow.Subtitle = caption;
+        _layoutRow.Subtitle = caption;
     }
+
+    /// <summary>The preferences' title (WO-141: they go with the clean-up and with your modes).</summary>
+    internal static string PreferencesTitle => L("这个应用的偏好", "Preferences for this app");
+
+    private static string PreferencesHelp =>
+        L("只在这个应用里生效：整理时加在「风格」里的整理偏好之后，在这里用你的模式时也交给模式（模式的说明优先）。例如：「语气正式一些」「落款写 Sam」。",
+          "In this app only. They're added after your clean-up preferences under Style, and go with your mode when one runs here (its instruction wins). e.g. “Use a more formal tone”, “Sign off as Sam”.");
+
+    /// <summary>The caption of the strength and the layout under a mode that runs (WO-141): they're for when it can't.</summary>
+    internal static string CantRunCaption(CustomMode mode) => L($"“{mode.Name}”无法运行时", $"If “{mode.Name}” can't run");
 
     /// <summary>
     /// The Mode pop-up (WO-135): "Dictate (clean-up)", each of the speaker's modes by name, a mode deleted since it was
@@ -738,18 +757,24 @@ internal sealed class AppProfileFold : UserControl
           "How the cleaned-up text is laid out. Chat: one block, no lists, no full stop at the end. Natural: short text stays one paragraph, a list only for three or more items you enumerate. Light structure (prompts for an AI, documents): more paragraphs, and a list for two or more parallel items. Email: a greeting and sign-off you dictate go on lines of their own. Only the layout changes, never your words. Common chat, AI and mail apps use their layout by default.");
 
     /// <summary>
-    /// "Email reply · Clean-up off · Enter on · English", or that everything follows the usual settings. The mode first
-    /// (WO-135), by name, "Mode deleted" when it's gone.
+    /// "Email reply · English · Own preferences" under a mode that runs (WO-141: what runs, not the strength or the
+    /// layout), else "Clean-up off · Enter on · English", or that everything follows the usual settings. The mode first
+    /// (WO-135), by name, "Mode deleted" when it's gone. The parts are <see cref="AppProfileSummary"/>'s, as on macOS.
     /// </summary>
     internal static string Summary(AppProfile profile, IReadOnlyList<CustomMode> modes)
     {
-        var parts = new List<string>();
-        if (profile.ModeId != null) parts.Add(ModeName(profile, modes));
-        if (profile.Strength is { } strength) parts.Add(L($"整理：{strength.DisplayName()}", $"Clean-up: {strength.DisplayName()}"));
-        if (profile.PressEnter is { } enter) parts.Add(enter ? L("回车：开", "Enter on") : L("回车：关", "Enter off"));
-        if (profile.Language is { } language) parts.Add(LanguageName(language));
-        if (profile.Layout is { } layout) parts.Add(LayoutName(layout));
-        if (profile.Instructions.Trim().Length > 0) parts.Add(L("自定义整理偏好", "Own clean-up preferences"));
+        var parts = AppProfileSummary.Parts(profile, modes).Select(part => part switch
+        {
+            AppProfileSummary.Part.Mode runs => ModeName(runs.Running),
+            AppProfileSummary.Part.ModeOff off => ModeName(off.Chosen),
+            AppProfileSummary.Part.ModeDeleted => ModeDeletedName,
+            AppProfileSummary.Part.Strength strength => L($"整理：{strength.Value.DisplayName()}", $"Clean-up: {strength.Value.DisplayName()}"),
+            AppProfileSummary.Part.PressEnter enter => enter.Value ? L("回车：开", "Enter on") : L("回车：关", "Enter off"),
+            AppProfileSummary.Part.Language language => LanguageName(language.Code),
+            AppProfileSummary.Part.Layout layout => LayoutName(layout.Value),
+            AppProfileSummary.Part.CleanUpPreferences => L("自定义整理偏好", "Own clean-up preferences"),
+            _ => L("自定义偏好", "Own preferences"),
+        }).ToList();
         return parts.Count == 0 ? L("全部跟随你平时的设置", "Uses your usual settings") : string.Join(" · ", parts);
     }
 

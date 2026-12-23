@@ -60,7 +60,8 @@ size of `wide-en-history`, the end and the Next different from the first screen.
 shows (`history-deleted-en`, WO-69), and History at the minimum on the long dictation in German, its comparison's
 summary at the top (`narrow-de-history-long`, WO-93): the size of `narrow-en-history`. Last, History wide on a made-up
 three-turn Ask conversation (`history-conversation-en`) and with its Questions chip on (`history-filter-questions-en`,
-WO-99): the size of `wide-en-history`.
+WO-99), and on a made-up dictation redone twice with its earlier versions open (`history-redone-en`, WO-146): the size
+of `wide-en-history`. The same scenario has the Apps page with a mode chosen in the open fold (`apps-mode-en`, WO-146).
 
 The cut-line gate (WO-91): each off-screen scenario's *unexpected* cuts, the `trimmed.txt` lines not tagged `expected`
 and every `wordbreaks.txt` line, are compared with the same scenario's in a baseline: the previous run's on the
@@ -79,7 +80,7 @@ macOS writes a side clip's page or step in a fourth column (`scope=<page>`, WO-1
 than the picture's (`picture_scope`) isn't a clip.
 
 The ink check (WO-127, `--ink-gate`): a text drawn in a clear brush fits perfectly, so for the pictures whose text must
-be seen (INK_BANDS: the HUD's answers, the custom mode's instruction box) a band of the picture must have ink, at least
+be seen (INK_BANDS: the HUD's answers, the custom mode's instruction box and its Context row, a redone record's earlier versions) a band of the picture must have ink, at least
 INK_SHARE of its pixels INK_CONTRAST or more from the band's median grey. run_snapshots.py reports it always; with
 `--ink-gate` a blank band fails.
 """
@@ -210,6 +211,17 @@ HISTORY_THREAD_PICTURES = ("history-conversation", "history-filter-questions")
 # Then History wide on a made-up dictation in a custom mode, its chip with the mode's name, and History's list at the
 # minimum (WO-125: `history-custom-<lang>.png`, `narrow-<lang>-history-list.png`), which opens on the list, not the detail.
 HISTORY_CUSTOM_PICTURES = ("history-custom-{language}.png", "narrow-{language}-history-list.png")
+# Then History wide on a made-up dictation redone twice, Email reply over a clean-up, with "Earlier versions · 2" open
+# (WO-142, WO-146: `history-redone-<lang>.png`): the size of `wide-<lang>-history`.
+HISTORY_REDONE_PICTURE = "history-redone-{language}.png"
+# And the Apps page at the size the window opens at with Mail (macOS) / Outlook (Windows) first and open, its Mode on
+# Email reply (WO-135, WO-146: `apps-mode-<lang>.png`), in the same scenario: listed with the Apps page's pictures.
+APPS_MODE_PAGE = "apps"
+APPS_MODE_PICTURE = "apps-mode-{language}.png"
+# And Keys & modes at the size the window opens at with the sample Email reply's fold open, its Context on "Selected
+# text" (WO-152, WO-156: `keys-custom-mode-context-<lang>.png`), in the same scenario: listed with the page's custom-mode
+# pictures.
+CUSTOM_MODE_CONTEXT_PICTURE = "keys-custom-mode-context-{language}.png"
 
 # Ask and sync switched on (WO-84), wide, after the page's `wide-*` (and crowded, long) pictures, in every off-screen scenario: the
 # Keys & modes page with the Ask shortcut set (`shortcut-ask-set-<lang>.png`), History on a sample question
@@ -294,6 +306,9 @@ def settings_pictures(language, page, live=False, used=False):
         names.append(HISTORY_LONG_NARROW_PICTURE)
         names += [f"{name}-{language}.png" for name in HISTORY_THREAD_PICTURES]
         names += [name.format(language=language) for name in HISTORY_CUSTOM_PICTURES]
+        names.append(HISTORY_REDONE_PICTURE.format(language=language))
+    if has_history_long(language, live, used) and page == APPS_MODE_PAGE:
+        names.append(APPS_MODE_PICTURE.format(language=language))
     if not live and page in SWITCHED_ON_PICTURES:
         names.append(f"{SWITCHED_ON_PICTURES[page]}-{language}.png")
         if page == MODES_OPEN_PAGE and language == "en":
@@ -302,6 +317,8 @@ def settings_pictures(language, page, live=False, used=False):
             names += [name.format(language=language) for name in CUSTOM_MODES_PICTURES]
             if language == "en":
                 names += list(CUSTOM_MODES_ENGLISH)
+            if has_history_long(language, live, used):
+                names.append(CUSTOM_MODE_CONTEXT_PICTURE.format(language=language))
     if not live and page == SYNC_KEPT_PAGE:
         names.append(f"{SYNC_KEPT_PICTURE}-{language}.png")
     if not live and page == SNIPPETS_PAGE:
@@ -648,8 +665,8 @@ def history_long_errors(directory, language, live=False, used=False):
     if minimum is not None and any(abs(a - b) > SIZE_TOLERANCE for a, b in zip(minimum.size, german.size)):
         errors.append(f"{HISTORY_LONG_NARROW_PICTURE}: {german.size[0]}×{german.size[1]}, not the size of {narrow} "
                       f"({minimum.size[0]}×{minimum.size[1]}): it isn't History's window at its minimum")
-    # WO-99: the conversation and the Questions chip, wide.
-    for name in (f"{name}-{language}.png" for name in HISTORY_THREAD_PICTURES):
+    # WO-99: the conversation and the Questions chip, wide; WO-146: the record redone twice, wide too.
+    for name in [f"{name}-{language}.png" for name in HISTORY_THREAD_PICTURES] + [HISTORY_REDONE_PICTURE.format(language=language)]:
         try:
             image = grey(directory / name)
         except (OSError, ValueError, SyntaxError):
@@ -1010,6 +1027,10 @@ INK_BANDS = {
     "hud-answer-long.png": ("the answer, between the question row and the buttons", (0.05, 0.20, 0.85, 0.78)),
     "hud-answer.png": ("the answer", (0.05, 0.40, 0.85, 0.70)),
     "keys-custom-mode-edit-en.png": ("the instruction box", (0.28, 0.66, 0.57, 0.79)),
+    # WO-156: the fold's short instruction box and, under it, the Context row with "Selected text" in its pop-up.
+    "keys-custom-mode-context-en.png": ("the instruction box and the Context row", (0.28, 0.58, 0.97, 0.95)),
+    # WO-146: History's detail on the record redone twice, the two earlier versions under "Earlier versions · 2".
+    "history-redone-en.png": ("the earlier versions", (0.42, 0.42, 0.88, 0.60)),
 }
 INK_SHARE = 0.005
 INK_CONTRAST = 60

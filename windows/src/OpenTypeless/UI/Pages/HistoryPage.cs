@@ -1502,6 +1502,105 @@ public sealed class HistoryPage : PageBase
         return new StackPanel { Children = { toggle, content } };
     }
 
+    /// <summary>
+    /// The earlier versions (WO-142), each in a light box: what made it and when, its text (folded at
+    /// <see cref="RedoVersions.FoldedLines"/> behind "Show all"), and Copy and Use this version under it. Use this version
+    /// swaps it with the text the entry has, and copies it; nothing is pasted or sent.
+    /// </summary>
+    private StackPanel EarlierVersions(DictationRecord record, List<EarlierVersion> versions)
+    {
+        var list = new StackPanel { Spacing = Space.S };
+        for (var i = 0; i < versions.Count; i++)
+        {
+            var version = versions[i];
+            var index = i;
+            var heading = Ui.Text(version.At is { } at ? version.Label + " · " + Formatting.ShortStamp(at) : version.Label,
+                                  TextRole.Headline, Sheet.SecondaryBrush, wrap: true);
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(heading, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level4);
+            // One walk of the text that stops early (WO-164): a file's version can be 60,000 characters, and there are 3.
+            var display = RedoVersions.Display(version);
+            var folds = display.Folds;
+            var content = new TextBlock
+            {
+                TextWrapping = TextWrapping.Wrap,
+                MaxLines = folds ? RedoVersions.FoldedLines : 0,
+                TextTrimming = folds ? TextTrimming.CharacterEllipsis : TextTrimming.None,
+            };
+            Ui.Style(content, TextRole.Body);
+            content.Foreground = Sheet.PrimaryBrush;
+            // Folded, only the start is laid out; the line limit still ends it with "…". Copy takes the whole text.
+            content.Text = folds ? display.Preview : version.Text;
+            content.IsTextSelectionEnabled = true;
+            var copy = Sheet.Link(L("复制", "Copy"), () => TextInserter.CopyToClipboard(version.Text));
+            copy.IsEnabled = version.Text.Length > 0;
+            var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.M, Children = { copy } };
+            // Said in place of the row for a moment when Use this version is clicked while a redo runs (WO-150): the redo
+            // would write over it, and Redoing has no change event to dim the button by.
+            var wait = Ui.Text(L("请等重新整理完成", "Wait for the redo to finish"), TextRole.Detail, Sheet.SecondaryBrush, wrap: true);
+            wait.Visibility = Visibility.Collapsed;
+            var use = Sheet.Link(L("使用这个版本", "Use this version"), () =>
+            {
+                if (_controller.Redoing)
+                {
+                    _ = SayWaitForTheRedo(actions, wait);
+                    return;
+                }
+                _controller.UseVersion(index, record);
+            });
+            actions.Children.Add(use);
+            // One cell, so the row is as high as before while the note is hidden.
+            var actionRow = new Grid { Margin = new Thickness(0, Space.XS, 0, 0), Children = { actions, wait } };
+            var body = new StackPanel { Spacing = Space.XS, Children = { heading, content, actionRow } };
+            if (folds)
+            {
+                Button? showAll = null;
+                showAll = Sheet.Link(L("显示全部", "Show all"), () =>
+                {
+                    content.MaxLines = 0;
+                    content.TextTrimming = TextTrimming.None;
+                    content.Text = version.Text;
+                    // Shown in full, a long version scrolls in a box of its own rather than growing the detail by its whole
+                    // text (WO-150): a file's can be 60,000 characters.
+                    if (display.Scrolls && body.Children.IndexOf(content) is var place and >= 0)
+                    {
+                        body.Children.RemoveAt(place);
+                        body.Children.Insert(place, new ScrollViewer
+                        {
+                            Content = content,
+                            MaxHeight = VersionScrollHeight,
+                            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                        });
+                    }
+                    if (showAll != null) showAll.Visibility = Visibility.Collapsed;
+                });
+                actions.Children.Add(showAll);
+            }
+            list.Children.Add(Box(body));
+        }
+        return list;
+    }
+
+    /// <summary>
+    /// How high a version's whole text sits at most before it scrolls inside its box (WO-150):
+    /// <see cref="RedoVersions.ScrollLines"/> lines of body text.
+    /// </summary>
+    private const double VersionScrollHeight = 20 * RedoVersions.ScrollLines;
+
+    /// <summary>
+    /// "Wait for the redo to finish" in place of a version's row of actions for two seconds (WO-150): Use this version was
+    /// clicked while a redo runs, and does nothing then. The detail is drawn again once the redo's answer is in.
+    /// </summary>
+    private static async Task SayWaitForTheRedo(FrameworkElement actions, FrameworkElement wait)
+    {
+        if (wait.Visibility == Visibility.Visible) return;
+        actions.Visibility = Visibility.Collapsed;
+        wait.Visibility = Visibility.Visible;
+        await Task.Delay(TimeSpan.FromSeconds(2));
+        wait.Visibility = Visibility.Collapsed;
+        actions.Visibility = Visibility.Visible;
+    }
+
     /// <summary>A form of the text in a light box: selectable, and secondary to the text that went in.</summary>
     private static Border EarlierText(string text)
     {
@@ -2559,8 +2658,14 @@ public sealed class HistoryPage : PageBase
             if (turns.Count > 0) body.Children.Add(Conversation(record, turns));
             // What was said, before snippets replaced their triggers.
             if (record.InsertedText != null) body.Children.Add(Disclosure(L("快捷短语替换前", "Before snippets"), EarlierText(record.FinalText)));
-            // The version a Redo replaced (WO-136).
-            if (record.RedoneFrom is { Length: > 0 } earlier) body.Children.Add(Disclosure(L("重新整理前", "Before the redo"), EarlierText(earlier)));
+            // The texts Redo replaced (WO-142, WO-136's "Before the redo" among them), newest first. Open from the start in
+            // the snapshots, so they show them.
+            var versions = record.Versions;
+            if (versions.Count > 0)
+            {
+                body.Children.Add(Disclosure(L($"较早的版本 · {versions.Count}", $"Earlier versions · {versions.Count}"),
+                                             EarlierVersions(record, versions), expanded: UISnapshots.Active));
+            }
             if (ShowsCleanupChanges(record))
             {
                 // Open from the start in the snapshots, so they show what clean-up changed.
@@ -2650,40 +2755,27 @@ public sealed class HistoryPage : PageBase
             labelledActions.Add(retryAction);
             leading.Children.Add(retry);
         }
-        var redoes = !active && RedoMenu.AppliesTo(record);
-        if (redoes || record.HasAudio)
+        // More (⋯, round 9b), in HistoryMenus' order (WO-163), as on macOS: a dictation's Clean up again › and Translate
+        // into › (they copy the result) and As a mode ›, a file's As a mode ›; then Export › (a file's subtitles and text
+        // with timestamps, then the recording as WAV); then Show recording in File Explorer.
+        var moreItems = RedoMenu.More(record, modesOn: _settings.CustomModes.Any(m => m.IsOn), active: active);
+        if (moreItems.Count > 0)
         {
-            // More (⋯, round 9b): Clean up again › and Translate into › (they copy the result), then showing the recording
-            // in File Explorer and saving a copy of it, as on macOS. An icon in both tiers; a check for a moment once the
-            // recording is saved.
+            // An icon in both tiers; a check for a moment once the recording is saved.
             var moreName = L("更多操作", "More actions");
             // Windows' own "more" glyph (Segoe Fluent Icons, a FontIcon's default font): the app's icon font has none.
             var moreIcon = new FontIcon { Glyph = "\uE712", FontSize = IconSize.Medium };
             var savedIcon = Ui.Icon(Glyphs.CheckMark, IconSize.Medium);
             savedIcon.Visibility = Visibility.Collapsed;
             var menu = new MenuFlyout();
-            if (redoes)
+            void ShowSaved(bool saved)
             {
-                foreach (var item in RedoMenu.Items(record, _controller)) menu.Items.Add(item);
+                moreIcon.Visibility = saved ? Visibility.Collapsed : Visibility.Visible;
+                savedIcon.Visibility = saved ? Visibility.Visible : Visibility.Collapsed;
             }
-            if (redoes && record.HasAudio) menu.Items.Add(new MenuFlyoutSeparator());
-            if (record.HasAudio)
+            foreach (var entry in moreItems)
             {
-                var reveal = new MenuFlyoutItem { Text = L("在文件资源管理器中显示录音", "Show recording in File Explorer") };
-                reveal.Click += (_, _) => RevealRecording(record);
-                var save = new MenuFlyoutItem
-                {
-                    Text = L("将录音另存为…", "Save recording…"),
-                    // Still being written while it records; a copy then would stop part way.
-                    IsEnabled = record.Status is not (DictationStatus.Recording or DictationStatus.Processing),
-                };
-                save.Click += async (_, _) => await SaveRecording(record, saved =>
-                {
-                    moreIcon.Visibility = saved ? Visibility.Collapsed : Visibility.Visible;
-                    savedIcon.Visibility = saved ? Visibility.Visible : Visibility.Collapsed;
-                });
-                menu.Items.Add(reveal);
-                menu.Items.Add(save);
+                foreach (var flyoutItem in MoreEntries(record, entry, ShowSaved)) menu.Items.Add(flyoutItem);
             }
             var more = new Button { Content = new Grid { Children = { moreIcon, savedIcon } }, Flyout = menu };
             FloatingActionBar.Quiet(more);
@@ -2994,7 +3086,109 @@ public sealed class HistoryPage : PageBase
         return $"{whole / 60}:{whole % 60:00}";
     }
 
+    /// <summary>
+    /// The More menu's items for one of <see cref="RedoMenu.More"/>'s (WO-163), made new each time (an item has one parent).
+    /// <paramref name="showSaved"/> shows the check on the ⋯ button for a moment once the recording is saved.
+    /// </summary>
+    private IEnumerable<MenuFlyoutItemBase> MoreEntries(DictationRecord record, HistoryMenuItem entry, Action<bool> showSaved)
+    {
+        switch (entry.Id)
+        {
+            case HistoryMenus.Id.CleanUpAgain:
+                return [RedoMenu.CleanUpItem(record, _controller)];
+            case HistoryMenus.Id.TranslateInto:
+                return [RedoMenu.TranslateItem(record, _controller)];
+            case HistoryMenus.Id.AsMode:
+                return RedoMenu.ModeItems(record, _controller).ToList();
+            case HistoryMenus.Id.Export:
+                var export = new MenuFlyoutSubItem { Text = L("导出", "Export") };
+                foreach (var child in entry.Children)
+                {
+                    foreach (var childItem in MoreEntries(record, child, showSaved)) export.Items.Add(childItem);
+                }
+                return [export];
+            case HistoryMenus.Id.TimedNote:
+                // A file transcribed before 3.21.0 kept no times: this says how to get them.
+                return [new MenuFlyoutItem { Text = L("重新转写这个文件后才能导出带时间的格式", "Re-transcribe this file to get timed exports"), IsEnabled = false }];
+            case HistoryMenus.Id.SubtitlesSrt:
+            case HistoryMenus.Id.SubtitlesVtt:
+                var format = entry.Id == HistoryMenus.Id.SubtitlesSrt ? Subtitles.Format.Srt : Subtitles.Format.Vtt;
+                var subtitles = new MenuFlyoutItem
+                {
+                    Text = format == Subtitles.Format.Srt ? L("字幕（SRT）…", "Subtitles (SRT)…") : L("字幕（VTT）…", "Subtitles (VTT)…"),
+                    IsEnabled = entry.Enabled,
+                };
+                subtitles.Click += (_, _) => _ = ExportSubtitles(record, format);
+                return [subtitles];
+            case HistoryMenus.Id.TimestampedText:
+            case HistoryMenus.Id.TimestampedMarkdown:
+                var textFormat = entry.Id == HistoryMenus.Id.TimestampedText ? Subtitles.TextFormat.Text : Subtitles.TextFormat.Markdown;
+                var timed = new MenuFlyoutItem
+                {
+                    Text = textFormat == Subtitles.TextFormat.Text ? L("带时间戳的文本…", "Text with timestamps…") : L("带时间戳的 Markdown…", "Markdown with timestamps…"),
+                    IsEnabled = entry.Enabled,
+                };
+                timed.Click += (_, _) => _ = ExportTimestamped(record, textFormat);
+                return [timed];
+            case HistoryMenus.Id.SaveRecording:
+                var save = new MenuFlyoutItem
+                {
+                    Text = L("录音（WAV）…", "Recording (WAV)…"),
+                    // Still being written while it records; a copy then would stop part way.
+                    IsEnabled = record.Status is not (DictationStatus.Recording or DictationStatus.Processing),
+                };
+                // The item's old name, for a screen reader and UI Automation.
+                Ui.Label(save, L("将录音另存为…", "Save recording…"));
+                save.Click += async (_, _) => await SaveRecording(record, showSaved);
+                return [save];
+            case HistoryMenus.Id.ShowRecording:
+                var reveal = new MenuFlyoutItem { Text = L("在文件资源管理器中显示录音", "Show recording in File Explorer") };
+                reveal.Click += (_, _) => RevealRecording(record);
+                return [reveal];
+            case HistoryMenus.Id.Divider:
+                return [new MenuFlyoutSeparator()];
+            default:
+                return [];
+        }
+    }
+
+    /// <summary>
+    /// Saves a transcribed file's transcript as text or Markdown with a timestamp before each paragraph (WO-162), where the
+    /// user chooses, under the file's own name: from its transcript, never a mode's rewrite, made and written off the UI
+    /// thread. UTF-8 with no BOM, "\n" line ends.
+    /// </summary>
+    private async Task ExportTimestamped(DictationRecord record, Subtitles.TextFormat format)
+    {
+        var times = record.ChunkTimes ?? new List<ChunkTime>();
+        var texts = new Dictionary<int, string>(record.ChunkTexts);
+        var stem = Subtitles.FileStem(record.SourceName);
+        await Exports.Save(this, _window.Hwnd, stem, format == Subtitles.TextFormat.Text ? L("纯文本", "Plain text") : "Markdown",
+                           Subtitles.Extension(format), () =>
+                           {
+                               var cues = Subtitles.Cues(times, texts);
+                               return new System.Text.UTF8Encoding(false).GetBytes(Subtitles.Timestamped(cues, format, stem));
+                           },
+                           L("无法导出文本", "Couldn't export the text"));
+    }
+
     private static void RevealRecording(DictationRecord record) => Process.Start("explorer.exe", $"/select,\"{record.AudioPath}\"");
+
+    /// <summary>
+    /// Saves a transcribed file's subtitles where the user chooses (WO-153), under the file's own name: cues from its
+    /// transcript, never a mode's rewrite, timed by its chunks, made and written off the UI thread. UTF-8 with no BOM.
+    /// </summary>
+    private async Task ExportSubtitles(DictationRecord record, Subtitles.Format format)
+    {
+        var times = record.ChunkTimes ?? new List<ChunkTime>();
+        var texts = new Dictionary<int, string>(record.ChunkTexts);
+        await Exports.Save(this, _window.Hwnd, Subtitles.FileStem(record.SourceName), format == Subtitles.Format.Srt ? "SRT" : "WebVTT",
+                           Subtitles.Extension(format), () =>
+                           {
+                               var cues = Subtitles.Cues(times, texts);
+                               return new System.Text.UTF8Encoding(false).GetBytes(format == Subtitles.Format.Srt ? Subtitles.Srt(cues) : Subtitles.Vtt(cues));
+                           },
+                           L("无法导出字幕", "Couldn't export the subtitles"));
+    }
 
     /// <summary>Copies the recording (16 kHz mono WAV) to where the user chooses; <paramref name="showSaved"/> shows a check for a moment.</summary>
     private async Task SaveRecording(DictationRecord record, Action<bool> showSaved)

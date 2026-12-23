@@ -67,6 +67,6 @@ import Testing
     @Test func aBulletedListLosesItsBullets() {
         let line = ListLine.of("A few things for the release:\n- Update the changelog\n- Tag the build")
         #expect(!line.contains("- "))
-        #expect(line == "A few things for the release: · Update the changelog · Tag the build")
+        #expect(line == "A few things for the release: Update the changelog · Tag the build")
     }
 }

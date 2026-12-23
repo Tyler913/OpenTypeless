@@ -1067,7 +1067,15 @@ private struct HistoryDetail: View {
     var docked = false
     @State private var showSpoken = false
     @State private var showRaw = false
-    @State private var showRedone = false
+    /// The earlier versions a Redo kept (WO-142): open from the start in the snapshots, so they show them.
+    @State private var showVersions = UISnapshots.active
+    /// The versions whose whole text shows, past `RedoVersions.foldedLines`, by `RedoVersions.display(_:).key` (WO-150,
+    /// WO-164): when each was replaced and its text's length and hash, so a redo, which moves every version down one,
+    /// never unfolds another one.
+    @State private var unfoldedVersions: Set<String> = []
+    /// A redo is running (`SessionController.redoing`): Use this version is dimmed until it's done (WO-150), as it would
+    /// do nothing.
+    @State private var redoRunning = false
     /// Open from the start in the snapshots, so they show what clean-up changed.
     @State private var showChanges = UISnapshots.active
     @State private var cleanupView = CleanupView.changes
@@ -1075,6 +1083,10 @@ private struct HistoryDetail: View {
     @State private var savingRecording = false
     @State private var savedRecording = false
     @State private var saveFailure: String?
+    /// Why the subtitles couldn't be saved (WO-153), shown in an alert.
+    @State private var subtitleFailure: String?
+    /// Why the text with timestamps couldn't be saved (WO-162), shown in an alert.
+    @State private var textFailure: String?
     /// A long comparison's place, for the bar's "‹ 2 of 5 ›" (WO-93). Held, not observed: the bar's own view observes it.
     @State private var navigation = ChangeNavigation()
 
@@ -1222,9 +1234,11 @@ private struct HistoryDetail: View {
                             if record.insertedText != nil {
                                 disclosure(L("快捷短语替换前", "Before snippets"), text: record.finalText, isExpanded: $showSpoken)
                             }
-                            // The version a Redo replaced (WO-136).
-                            if let earlier = record.redoneFrom, !earlier.isEmpty {
-                                disclosure(L("重新整理前", "Before the redo"), text: earlier, isExpanded: $showRedone)
+                            // The texts Redo replaced (WO-142, WO-136's "Before the redo" among them), newest first.
+                            let versions = record.versions
+                            if !versions.isEmpty {
+                                disclosure(L("较早的版本 · \(versions.count)", "Earlier versions · \(versions.count)"),
+                                           isExpanded: $showVersions) { earlierVersions(versions) }
                             }
                             if CleanupComparisons.applies(to: record) {
                                 disclosure(RedoMenu.changesTitle(record), isExpanded: $showChanges) { cleanupChanges(proxy) }
@@ -1284,6 +1298,16 @@ private struct HistoryDetail: View {
             Button(L("好", "OK")) {}
         } message: {
             Text(saveFailure ?? "")
+        }
+        .alert(L("无法导出字幕", "Couldn't export the subtitles"), isPresented: Binding(get: { subtitleFailure != nil }, set: { if !$0 { subtitleFailure = nil } })) {
+            Button(L("好", "OK")) {}
+        } message: {
+            Text(subtitleFailure ?? "")
+        }
+        .alert(L("无法导出文本", "Couldn't export the text"), isPresented: Binding(get: { textFailure != nil }, set: { if !$0 { textFailure = nil } })) {
+            Button(L("好", "OK")) {}
+        } message: {
+            Text(textFailure ?? "")
         }
     }
 
@@ -1367,7 +1391,7 @@ private struct HistoryDetail: View {
                 .modifier(ActionLabel(labelled: labelled, name: L("重新转写", "Re-transcribe"),
                                       help: L("完成后复制到剪贴板", "Copies the result to the clipboard")))
             }
-            if RedoMenu.applies(to: record) || record.hasAudio {
+            if RedoMenu.showsMore(record, modesOn: AppSettings.shared.customModes.contains(where: \.isOn)) {
                 moreMenu
             }
         }
@@ -1377,21 +1401,14 @@ private struct HistoryDetail: View {
     /// Copy's tooltip and accessible name as an icon: "Copy answer" on a question (WO-97).
     private var copyName: String { record.copiesAnswer && !copied ? L("复制答案", "Copy answer") : copyTitle }
 
-    /// More (⋯, round 9b): Clean up again › and Translate into › (they copy the result), then showing the recording in
-    /// Finder and saving a copy of it. An icon in every tier; a check for a moment once the recording is saved.
+    /// More (⋯, round 9b), in `HistoryMenus.more`'s order (WO-163): a dictation's Clean up again › and Translate into ›
+    /// (they copy the result) and As a mode ›, a file's As a mode ›; then Export › (a file's subtitles and text with
+    /// timestamps, then the recording as WAV); then Show recording in Finder. An icon in every tier; a check for a moment
+    /// once the recording is saved.
     private var moreMenu: some View {
         Menu {
-            if RedoMenu.applies(to: record) {
-                RedoSubmenus(record: record, controller: controller)
-            }
-            if RedoMenu.applies(to: record) && record.hasAudio {
-                Divider()
-            }
-            if record.hasAudio {
-                Button(L("在访达中显示录音", "Show recording in Finder")) { revealRecording() }
-                Button(L("将录音另存为…", "Save recording…")) { saveRecording() }
-                    // Still being written while it records; a copy then would stop part way.
-                    .disabled(savingRecording || record.status == .recording || record.status == .processing)
+            ForEach(Array(moreItems.enumerated()), id: \.offset) { _, item in
+                moreEntry(item)
             }
         } label: {
             Label {
@@ -1403,6 +1420,76 @@ private struct HistoryDetail: View {
         }
         .modifier(ActionLabel(labelled: false, name: L("更多操作", "More actions")))
         .fixedSize()
+    }
+
+    /// The More menu's items for this record (WO-163), as Windows' are.
+    private var moreItems: [HistoryMenuItem] {
+        RedoMenu.more(record, modesOn: AppSettings.shared.customModes.contains(where: \.isOn))
+    }
+
+    /// A top-level item of the More menu.
+    @ViewBuilder private func moreEntry(_ item: HistoryMenuItem) -> some View {
+        switch item.id {
+        case .cleanUpAgain:
+            Menu(L("重新整理", "Clean up again")) {
+                ForEach(PolishStrength.allCases) { strength in
+                    Button(strength == .off ? L("原始转写", "Raw transcript") : strength.displayName) {
+                        controller.redo(record, as: .cleanUp(strength))
+                    }
+                }
+            }
+        case .translateInto:
+            Menu(L("翻译成", "Translate into")) {
+                ForEach(TranslationLanguage.allCases, id: \.self) { language in
+                    Button(language.nativeName) { controller.redo(record, as: .translate(TranslationTarget(language))) }
+                }
+            }
+        case .asMode:
+            RedoModeChoices(record: record, controller: controller)
+        case .export:
+            Menu(L("导出", "Export")) {
+                ForEach(Array(item.children.enumerated()), id: \.offset) { _, child in
+                    exportEntry(child)
+                }
+            }
+        case .showRecording:
+            Button(L("在访达中显示录音", "Show recording in Finder")) { revealRecording() }
+        case .divider:
+            Divider()
+        default:
+            exportEntry(item)
+        }
+    }
+
+    /// An item of the More menu's Export › (WO-163): the timed exports come from the transcript, never a mode's rewrite.
+    @ViewBuilder private func exportEntry(_ item: HistoryMenuItem) -> some View {
+        switch item.id {
+        case .timedNote:
+            // A file transcribed before 3.21.0 kept no times: this says how to get them.
+            Button(L("重新转写这个文件后才能导出带时间的格式", "Re-transcribe this file to get timed exports")) {}
+                .disabled(true)
+        case .subtitlesSrt:
+            Button(L("字幕（SRT）…", "Subtitles (SRT)…")) { exportSubtitles(.srt) }
+                .disabled(!item.enabled)
+        case .subtitlesVtt:
+            Button(L("字幕（VTT）…", "Subtitles (VTT)…")) { exportSubtitles(.vtt) }
+                .disabled(!item.enabled)
+        case .timestampedText:
+            Button(L("带时间戳的文本…", "Text with timestamps…")) { exportTimestamped(.text) }
+                .disabled(!item.enabled)
+        case .timestampedMarkdown:
+            Button(L("带时间戳的 Markdown…", "Markdown with timestamps…")) { exportTimestamped(.markdown) }
+                .disabled(!item.enabled)
+        case .saveRecording:
+            Button(L("录音（WAV）…", "Recording (WAV)…")) { saveRecording() }
+                // Still being written while it records; a copy then would stop part way.
+                .disabled(savingRecording || record.status == .recording || record.status == .processing)
+                .accessibilityLabel(L("将录音另存为…", "Save recording…"))
+        case .divider:
+            Divider()
+        default:
+            EmptyView()
+        }
     }
 
     /// At the row's end in every tier. The dictation goes at once, recording too, with "Deleted dictation · Undo" over
@@ -1429,6 +1516,42 @@ private struct HistoryDetail: View {
 
     private func revealRecording() {
         NSWorkspace.shared.activateFileViewerSelecting([record.audioURL])
+    }
+
+    /// Saves a transcribed file's subtitles where the user chooses (WO-153), under the file's own name: cues from its
+    /// transcript, never a mode's rewrite, timed by its chunks, made and written off the main thread.
+    private func exportSubtitles(_ format: Subtitles.Format) {
+        let times = record.chunkTimes ?? []
+        let texts = record.chunkTexts
+        let name = Exports.fileName(Subtitles.fileStem(record.sourceName), extension: format.fileExtension)
+        Exports.chooseDestination(name: name, type: Exports.subtitleType(format)) { url in
+            Task {
+                let failure = await Exports.write(to: url) {
+                    let cues = Subtitles.cues(chunks: times, texts: texts)
+                    return Data((format == .srt ? Subtitles.srt(cues) : Subtitles.vtt(cues)).utf8)
+                }
+                if let failure { subtitleFailure = failure }
+            }
+        }
+    }
+
+    /// Saves a transcribed file's transcript as text or Markdown with a timestamp before each paragraph (WO-162), where the
+    /// user chooses, under the file's own name: from its transcript, never a mode's rewrite, made and written off the main
+    /// thread.
+    private func exportTimestamped(_ format: Subtitles.TextFormat) {
+        let times = record.chunkTimes ?? []
+        let texts = record.chunkTexts
+        let stem = Subtitles.fileStem(record.sourceName)
+        let name = Exports.fileName(stem, extension: format.fileExtension)
+        Exports.chooseDestination(name: name, type: Exports.timestampedType(format)) { url in
+            Task {
+                let failure = await Exports.write(to: url) {
+                    let cues = Subtitles.cues(chunks: times, texts: texts)
+                    return Data(Subtitles.timestamped(cues: cues, format: format, title: stem).utf8)
+                }
+                if let failure { textFailure = failure }
+            }
+        }
     }
 
     /// Copies the recording (16 kHz mono WAV) to where the user chooses.
@@ -1492,6 +1615,84 @@ private struct HistoryDetail: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// The earlier versions (WO-142), each in a light box: what made it and when, its text (folded at
+    /// `RedoVersions.foldedLines` behind "Show all"), and Copy and Use this version under it. Use this version swaps it
+    /// with the text the entry has, and copies it; nothing is pasted or sent.
+    private func earlierVersions(_ versions: [EarlierVersion]) -> some View {
+        VStack(alignment: .leading, spacing: Space.s) {
+            ForEach(Array(versions.enumerated()), id: \.offset) { index, version in
+                earlierVersion(version, index: index)
+            }
+        }
+        // A redo or Use this version changes the list: nothing stays unfolded (WO-150).
+        .onChange(of: versions.count) { unfoldedVersions = [] }
+        .onReceive(controller.$redoing) { redoRunning = $0 }
+    }
+
+    /// How high a version's whole text sits at most before it scrolls inside its box (WO-150): `RedoVersions.scrollLines`
+    /// lines of body text.
+    private static let versionScrollHeight: CGFloat = 17 * CGFloat(RedoVersions.scrollLines)
+
+    private func earlierVersion(_ version: EarlierVersion, index: Int) -> some View {
+        // One walk of the text that stops early, and a key that doesn't hold it (WO-164): a file's version can be 60,000
+        // characters.
+        let display = RedoVersions.display(version)
+        let key = display.key
+        let unfolded = unfoldedVersions.contains(key)
+        let folded = display.folds && !unfolded
+        // Shown in full, a long version scrolls in a box of its own rather than growing the detail by its whole text.
+        let scrolls = unfolded && display.scrolls
+        return VStack(alignment: .leading, spacing: Space.xs) {
+            // The label and the time it was replaced, as one line that wraps whole if it must.
+            Text(version.at.map { version.label + " · " + $0.shortStamp } ?? version.label)
+                .textStyle(.headline)
+                .foregroundStyle(Sheet.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+            if scrolls {
+                ScrollView(.vertical) {
+                    versionText(version.text, folded: false)
+                }
+                .frame(height: Self.versionScrollHeight)
+            } else {
+                // Folded, only the start is laid out; the line limit still ends it with "…". Copy takes the whole text.
+                versionText(folded ? display.preview : version.text, folded: folded)
+            }
+            HStack(spacing: Space.m) {
+                Button(L("复制", "Copy")) { TextInserter.copyToClipboard(version.text) }
+                    .buttonStyle(SheetLinkButtonStyle())
+                    .disabled(version.text.isEmpty)
+                Button(L("使用这个版本", "Use this version")) {
+                    unfoldedVersions = []
+                    controller.useVersion(index, of: record)
+                }
+                .buttonStyle(SheetLinkButtonStyle())
+                // A redo still out would write over it, so it would do nothing (WO-150): dimmed, and the tooltip says why.
+                .disabled(redoRunning)
+                .help(redoRunning ? L("请等重新整理完成", "Wait for the redo to finish") : "")
+                if folded {
+                    Button(L("显示全部", "Show all")) { unfoldedVersions.insert(key) }
+                        .buttonStyle(SheetLinkButtonStyle())
+                }
+            }
+            .padding(.top, Space.xs)
+        }
+        .padding(Space.m)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).fill(Sheet.controlFill))
+    }
+
+    /// A version's text: selectable, folded at `RedoVersions.foldedLines` when `folded`.
+    private func versionText(_ text: String, folded: Bool) -> some View {
+        Text(text)
+            .textStyle(.body)
+            .foregroundStyle(Sheet.primary)
+            .textSelection(.enabled)
+            .lineLimit(folded ? RedoVersions.foldedLines : nil)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     /// A form of the text in a light box: selectable, and secondary to the text that went in.
@@ -2423,7 +2624,7 @@ private struct FileImportSheet: View {
 
 /// "Redo": the dictation's transcript cleaned up again at another strength, or translated, without transcribing the
 /// recording again (see `SessionController.redo`). The result replaces the entry's text and goes to the clipboard. In
-/// History's More menu (`RedoSubmenus`) and the menu-bar panel's context menu (`RedoMenuItems`).
+/// History's More menu (`HistoryDetail.moreEntry`) and the menu-bar panel's context menu (`RedoMenuItems`).
 enum RedoMenu {
     /// A finished dictation with a transcript: not a transcribed file, nor an edit of a selection.
     static func applies(to record: DictationRecord) -> Bool {
@@ -2431,9 +2632,36 @@ enum RedoMenu {
             && !record.rawText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
-    /// Whether the record has a raw transcript a mode can run on (WO-136).
+    /// Whether History's More menu (⋯) shows for the record (WO-150): `more` isn't empty (WO-163). Never an empty menu: a
+    /// file with no saved audio while no mode is on has none. As Windows'.
+    static func showsMore(_ record: DictationRecord, modesOn: Bool) -> Bool {
+        !more(record, modesOn: modesOn).isEmpty
+    }
+
+    /// History's More menu for the record (WO-163), in the order both apps draw it: `HistoryMenus.more` with the record's
+    /// facts. A file's timed exports (subtitles, text with timestamps) need the chunks' times (`chunkTimes`, WO-153), and
+    /// come from the transcript, never from a mode's rewrite.
+    static func more(_ record: DictationRecord, modesOn: Bool) -> [HistoryMenuItem] {
+        HistoryMenus.more(isFile: record.isFile, hasTranscript: applies(to: record) || appliesAsMode(to: record),
+                          modesOn: modesOn, hasTimes: !(record.chunkTimes ?? []).isEmpty, hasAudio: record.hasAudio)
+    }
+
+    /// A transcribed file that finished with a transcript (WO-145): its More menu has As a mode › only.
+    static func appliesAsMode(to record: DictationRecord) -> Bool {
+        (record.status == .done || record.status == .polishFailed) && record.isFile && !record.isRequest
+            && hasTranscript(record)
+    }
+
+    /// Whether the record has a raw transcript a mode can run on (WO-136); a file's, one at most
+    /// `CustomModes.fileTranscriptLimit` characters long (WO-145).
     static func hasTranscript(_ record: DictationRecord) -> Bool {
         !record.rawText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    /// Why a mode can't run on the record: a file's transcript past `CustomModes.fileTranscriptLimit` (WO-145); nil
+    /// when it can.
+    static func modeBlocked(_ record: DictationRecord) -> String? {
+        record.isFile && hasTranscript(record) && !CustomModes.fitsFile(record.rawText) ? CustomModes.fileTooLong : nil
     }
 
     /// The title of the comparison of what went in with the transcript: "What “Email reply” changed" for a custom mode's
@@ -2447,7 +2675,8 @@ enum RedoMenu {
 }
 
 /// "As a mode ›" (WO-136): each of the speaker's modes that's on, by name; the record's raw transcript goes through it.
-/// Hidden while no mode is on, disabled for a record with no transcript.
+/// Hidden while no mode is on, disabled for a record with no transcript, and for a file whose transcript is too long
+/// (WO-145), with the reason under it.
 private struct RedoModeChoices: View {
     let record: DictationRecord
     let controller: SessionController
@@ -2470,39 +2699,24 @@ private struct RedoModeChoices: View {
                 Section(L("用模式", "As a mode")) { items }
             } else {
                 Menu(L("用模式", "As a mode")) { items }
-                    .disabled(!RedoMenu.hasTranscript(record))
+                    .disabled(!runs)
+                // A file's transcript too long for a mode (WO-145): the submenu is off, and this says why.
+                if let blocked = RedoMenu.modeBlocked(record) {
+                    Button(blocked) {}
+                        .disabled(true)
+                }
             }
         }
     }
+
+    /// Whether a mode can run on the record now: it has a transcript, and a file's isn't too long.
+    private var runs: Bool { RedoMenu.hasTranscript(record) && RedoMenu.modeBlocked(record) == nil }
 
     @ViewBuilder private var items: some View {
         ForEach(modes) { mode in
             Button(mode.name) { controller.redo(record, as: .mode(mode.id)) }
-                .disabled(!RedoMenu.hasTranscript(record))
+                .disabled(!runs)
         }
-    }
-}
-
-/// History's More menu's first part (round 9b): Clean up again › and Translate into ›, as submenus, as on Windows, and
-/// As a mode › with the speaker's own modes (WO-136).
-private struct RedoSubmenus: View {
-    let record: DictationRecord
-    let controller: SessionController
-
-    var body: some View {
-        Menu(L("重新整理", "Clean up again")) {
-            ForEach(PolishStrength.allCases) { strength in
-                Button(strength == .off ? L("原始转写", "Raw transcript") : strength.displayName) {
-                    controller.redo(record, as: .cleanUp(strength))
-                }
-            }
-        }
-        Menu(L("翻译成", "Translate into")) {
-            ForEach(TranslationLanguage.allCases, id: \.self) { language in
-                Button(language.nativeName) { controller.redo(record, as: .translate(TranslationTarget(language))) }
-            }
-        }
-        RedoModeChoices(record: record, controller: controller)
     }
 }
 

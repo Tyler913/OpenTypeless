@@ -2,7 +2,7 @@ namespace TypelessCore;
 
 /// <summary>
 /// A dictation on one line for a list of them (WO-39, WO-52): Home's Recent, the tray panel's Recent and History's
-/// entries all read it the same way. Its lines are joined by " · " and a list's bullets dropped, so a dictated list reads
+/// entries all read it the same way. Its lines are joined by " · " (a space after a comma or a colon, WO-143) and a list's bullets dropped, so a dictated list reads
 /// as its items rather than "… - Update the changelog - Tag the build". The same on macOS (<c>ListLine</c>); both test
 /// suites read testdata/list-line-cases.json.
 /// </summary>
@@ -13,7 +13,12 @@ public static class ListLine
 
     private static readonly string[] Bullets = ["- ", "• ", "* "];
 
-    /// <summary><paramref name="text"/> on one line: each line trimmed, a leading "- ", "• " or "* " dropped, empty lines left out.</summary>
+    /// <summary>
+    /// <paramref name="text"/> on one line: each line trimmed, a leading "- ", "• " or "* " dropped, empty lines left out.
+    /// A line that ends in a comma, a colon or a semicolon runs on into the next one, so a greeting reads "Hi Dana, Thanks
+    /// for the draft." and a list's lead-in "for the release: Update the changelog" rather than "Hi Dana, · Thanks"
+    /// (WO-143): one space after <c>,</c> <c>:</c> <c>;</c>, none after <c>，</c> <c>：</c> <c>；</c>. Every other join is " · ".
+    /// </summary>
     public static string Of(string text)
     {
         var items = new List<string>();
@@ -26,8 +31,25 @@ public static class ListLine
             }
             if (item.Length > 0) items.Add(item);
         }
-        return string.Join(Separator, items);
+        var result = new System.Text.StringBuilder();
+        foreach (var item in items)
+        {
+            if (result.Length > 0) result.Append(JoinAfter(result[^1]));
+            result.Append(item);
+        }
+        return result.ToString();
     }
+
+    /// <summary>
+    /// The join after a line that ends in <paramref name="last"/>: a space after a Latin comma, colon or semicolon,
+    /// nothing after a full-width one, otherwise the separator.
+    /// </summary>
+    internal static string JoinAfter(char last) => last switch
+    {
+        ',' or ':' or ';' => " ",
+        '\uFF0C' or '\uFF1A' or '\uFF1B' => "",
+        _ => Separator,
+    };
 
     /// <summary>
     /// A caption of items joined by " · " ("Speech $0.19 · Clean-up $0.10") that wraps after a separator or between an

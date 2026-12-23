@@ -1,7 +1,12 @@
 {
-  "comment": "WO-52: a dictation on one line for a list (Home's and the panel's Recent, History's entries), and a caption of items that wraps only between them. Read by macos/Tests/TypelessCoreTests/ListLineTests.swift and windows/tests/TypelessCore.Tests/ListLineTests.cs.",
+  "comment": "WO-52: a dictation on one line for a list (Home's and the panel's Recent, History's entries; WO-143: no \" · \" after a comma, colon or semicolon), and a caption of items that wraps only between them. Read by macos/Tests/TypelessCoreTests/ListLineTests.swift and windows/tests/TypelessCore.Tests/ListLineTests.cs.",
   "lines": [
-    { "text": "A few things for the release:\n- Update the changelog\n- Tag the build", "line": "A few things for the release: · Update the changelog · Tag the build" },
+    { "text": "A few things for the release:\n- Update the changelog\n- Tag the build", "line": "A few things for the release: Update the changelog · Tag the build" },
+    { "text": "Hi Dana,\n\nThanks for the draft. I'll send my comments by Friday.\n\nCould we move our call to Monday?\n\nBest,\nSam", "line": "Hi Dana, Thanks for the draft. I'll send my comments by Friday. · Could we move our call to Monday? · Best, Sam" },
+    { "text": "发布前要做几件事：\n- 更新日志\n- 打标签", "line": "发布前要做几件事：更新日志 · 打标签" },
+    { "text": "王经理，\n草稿收到了。\n周五前回复；\n谢谢", "line": "王经理，草稿收到了。 · 周五前回复；谢谢" },
+    { "text": "First line.\nSecond line", "line": "First line. · Second line" },
+    { "text": "Note;\nthen this", "line": "Note; then this" },
     { "text": "• one\r\n• two\n\n* three", "line": "one · two · three" },
     { "text": "  plain text  ", "line": "plain text" },
     { "text": "first paragraph\n\nsecond paragraph", "line": "first paragraph · second paragraph" },

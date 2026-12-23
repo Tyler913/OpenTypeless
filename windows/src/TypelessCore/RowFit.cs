@@ -175,6 +175,51 @@ public static class RowFit
     public static double TileWidth(double width, int columns) =>
         Math.Max(0, (width - TileGap * Math.Max(0, columns - 1)) / Math.Max(1, columns));
 
+    // Home's activity grid (WO-139)
+
+    /// <summary>Between two squares of Home's activity grid, across and down.</summary>
+    public const double ActivityGap = 3;
+    /// <summary>The least square: the number of weeks is what fits the width at this size.</summary>
+    public const double ActivityMinCell = 11;
+    /// <summary>The largest square, where the card's height and width both have room for it.</summary>
+    public const double ActivityMaxCell = 16;
+    /// <summary>
+    /// The largest square the grid asks for on its own (its desired height): 3.19.0's largest, so a grid that only has its
+    /// width to go by (stacked under the figures) is as it was, and the card never makes the row taller than it was.
+    /// </summary>
+    public const double ActivityIdealMaxCell = 14;
+    /// <summary>The weekday labels' column, the gap after it included (<c>Space.XXL</c>).</summary>
+    public const double ActivityLabelWidth = 32;
+
+    /// <summary>
+    /// How many weeks Home's activity grid shows and how big a square is (WO-139), for the grid's
+    /// <paramref name="width"/> (weekday labels included) and <paramref name="height"/> (the month row included; 0 or
+    /// less when there's no height to go by), with the month row <paramref name="monthRow"/> tall (its gap under it
+    /// included). The weeks come from the width alone: as many as fit at <see cref="ActivityMinCell"/>, 4 to 53. The
+    /// square is the smaller of what the width gives the weeks and what the height gives seven rows under the month row,
+    /// between <see cref="ActivityMinCell"/> and <see cref="ActivityMaxCell"/>, not rounded, so the grid reaches the
+    /// card's right edge where the width decides. macOS: <c>RowFit.activityGrid</c>.
+    /// </summary>
+    public static (int Weeks, double Cell) ActivityGrid(double width, double height, double monthRow)
+    {
+        var available = Math.Max(0, width - ActivityLabelWidth);
+        var weeks = Math.Clamp((int)Math.Floor((available + ActivityGap) / (ActivityMinCell + ActivityGap)), 4, 53);
+        var fitWidth = (available - ActivityGap * (weeks - 1)) / weeks;
+        var fitHeight = height > 0 && double.IsFinite(height) ? (height - monthRow - 6 * ActivityGap) / 7 : double.PositiveInfinity;
+        return (weeks, Math.Max(ActivityMinCell, Math.Min(ActivityMaxCell, Math.Min(fitWidth, fitHeight))));
+    }
+
+    /// <summary>The grid's height with squares of <paramref name="cell"/>: the month row, seven rows and six gaps.</summary>
+    public static double ActivityGridHeight(double cell, double monthRow) => monthRow + 7 * cell + 6 * ActivityGap;
+
+    /// <summary>
+    /// The height the grid asks for at <paramref name="width"/> (WO-139): its squares as the width alone gives them, at
+    /// most <see cref="ActivityIdealMaxCell"/>. The card's own height (the figures beside it) may then give it more, up
+    /// to <see cref="ActivityMaxCell"/>; the rest of the height is under the grid.
+    /// </summary>
+    public static double ActivityIdealHeight(double width, double monthRow) =>
+        ActivityGridHeight(Math.Min(ActivityIdealMaxCell, ActivityGrid(width, 0, monthRow).Cell), monthRow);
+
     private static bool IsBreakingSpace(int value) => value switch
     {
         0x00A0 or 0x2007 or 0x202F => false, // no-break spaces ("0,14 $", "Note :")

@@ -1,0 +1,826 @@
+{
+  "comment": "WO-142: the earlier versions a Redo keeps on a History entry (RedoVersions): newest first, at most limit, the oldest dropped; a text already kept goes, so it's kept once, as the newest; one equal to the entry's text now isn't kept; a blank one isn't kept. loaded: an entry an older version wrote with redoneFrom (WO-136) reads it as one version with the label given (\"Before the redo\"). use: Use this version takes the version out and pushes the entry's text as the newest. Texts are compared scalar by scalar (é precomposed and e + ́ are two texts). folds: whether History shows a version's text folded at foldedLines behind Show all (each line counted as the lines it wraps to at charactersPerLine characters). Both apps run these. retranscribe (WO-147): before a file's new transcript replaces its text, the text it had (current) is kept as its newest version when it isn't blank and isn't the new transcript (RedoVersions.keptBeforeRetranscribe); expected is versions after the push, with the new transcript as the entry's text. unfold (WO-150): History keys an unfolded version by when it was replaced and its text (RedoVersions.unfoldKey); same says whether two versions get one key. scrolls (WO-150): whether a version's whole text sits in a box of scrollLines that scrolls, counted as folds counts. display (WO-164): how History draws a version (RedoVersions.display), from one walk that stops once past scrollLines: its text is unit repeated times; key is \"<ms or ->:<UTF-8 length>:<64-bit FNV-1a of the UTF-8, 16 hex digits>\"; folds and scrolls as above; previewLength, in characters, is the shortest prefix covering foldedLines + 1 whole estimated lines, at most (foldedLines + 1) × charactersPerLine, or the whole text.",
+  "limit": 3,
+  "push": [
+    {
+      "name": "to none",
+      "versions": [],
+      "earlier": {
+        "text": "Tell Sam the meeting moved.",
+        "label": "Clean-up · Standard"
+      },
+      "current": "Hi Sam,",
+      "expected": [
+        {
+          "text": "Tell Sam the meeting moved.",
+          "label": "Clean-up · Standard"
+        }
+      ]
+    },
+    {
+      "name": "newest first",
+      "versions": [
+        {
+          "text": "tell sam the meeting moved",
+          "label": "As said"
+        }
+      ],
+      "earlier": {
+        "text": "Tell Sam the meeting moved.",
+        "label": "Clean-up · Standard"
+      },
+      "current": "Hi Sam,",
+      "expected": [
+        {
+          "text": "Tell Sam the meeting moved.",
+          "label": "Clean-up · Standard"
+        },
+        {
+          "text": "tell sam the meeting moved",
+          "label": "As said"
+        }
+      ]
+    },
+    {
+      "name": "the cap drops the oldest",
+      "versions": [
+        {
+          "text": "C",
+          "label": "Email reply"
+        },
+        {
+          "text": "B",
+          "label": "Translated · German"
+        },
+        {
+          "text": "A",
+          "label": "As said"
+        }
+      ],
+      "earlier": {
+        "text": "D",
+        "label": "Clean-up · Light"
+      },
+      "current": "E",
+      "expected": [
+        {
+          "text": "D",
+          "label": "Clean-up · Light"
+        },
+        {
+          "text": "C",
+          "label": "Email reply"
+        },
+        {
+          "text": "B",
+          "label": "Translated · German"
+        }
+      ]
+    },
+    {
+      "name": "the same text twice is kept once, as the newest",
+      "versions": [
+        {
+          "text": "B",
+          "label": "Email reply"
+        },
+        {
+          "text": "A",
+          "label": "Clean-up · Standard"
+        }
+      ],
+      "earlier": {
+        "text": "A",
+        "label": "Clean-up · Polished"
+      },
+      "current": "C",
+      "expected": [
+        {
+          "text": "A",
+          "label": "Clean-up · Polished"
+        },
+        {
+          "text": "B",
+          "label": "Email reply"
+        }
+      ]
+    },
+    {
+      "name": "the entry's text now isn't kept",
+      "versions": [
+        {
+          "text": "B",
+          "label": "Email reply"
+        },
+        {
+          "text": "A",
+          "label": "Clean-up · Standard"
+        }
+      ],
+      "earlier": {
+        "text": "C",
+        "label": "Translated · French"
+      },
+      "current": "A",
+      "expected": [
+        {
+          "text": "C",
+          "label": "Translated · French"
+        },
+        {
+          "text": "B",
+          "label": "Email reply"
+        }
+      ]
+    },
+    {
+      "name": "the earlier text is the entry's text now",
+      "versions": [
+        {
+          "text": "A",
+          "label": "As said"
+        }
+      ],
+      "earlier": {
+        "text": "B",
+        "label": "Email reply"
+      },
+      "current": "B",
+      "expected": [
+        {
+          "text": "A",
+          "label": "As said"
+        }
+      ]
+    },
+    {
+      "name": "a blank text isn't kept",
+      "versions": [
+        {
+          "text": "A",
+          "label": "As said"
+        }
+      ],
+      "earlier": {
+        "text": " \n",
+        "label": "Clean-up · Standard"
+      },
+      "current": "B",
+      "expected": [
+        {
+          "text": "A",
+          "label": "As said"
+        }
+      ]
+    },
+    {
+      "name": "scalar by scalar",
+      "versions": [
+        {
+          "text": "café",
+          "label": "As said"
+        }
+      ],
+      "earlier": {
+        "text": "café",
+        "label": "Clean-up · Standard"
+      },
+      "current": "X",
+      "expected": [
+        {
+          "text": "café",
+          "label": "Clean-up · Standard"
+        },
+        {
+          "text": "café",
+          "label": "As said"
+        }
+      ]
+    },
+    {
+      "name": "no current",
+      "versions": [
+        {
+          "text": "A",
+          "label": "As said"
+        }
+      ],
+      "earlier": {
+        "text": "B",
+        "label": "Email reply"
+      },
+      "current": null,
+      "expected": [
+        {
+          "text": "B",
+          "label": "Email reply"
+        },
+        {
+          "text": "A",
+          "label": "As said"
+        }
+      ]
+    }
+  ],
+  "loaded": [
+    {
+      "name": "an entry never redone",
+      "versions": null,
+      "redoneFrom": null,
+      "label": "Before the redo",
+      "expected": []
+    },
+    {
+      "name": "an older version's redoneFrom",
+      "versions": null,
+      "redoneFrom": "Tell Sam the meeting moved.",
+      "label": "Before the redo",
+      "expected": [
+        {
+          "text": "Tell Sam the meeting moved.",
+          "label": "Before the redo"
+        }
+      ]
+    },
+    {
+      "name": "an empty list and a redoneFrom",
+      "versions": [],
+      "redoneFrom": "A",
+      "label": "Before the redo",
+      "expected": [
+        {
+          "text": "A",
+          "label": "Before the redo"
+        }
+      ]
+    },
+    {
+      "name": "a blank redoneFrom",
+      "versions": null,
+      "redoneFrom": "  ",
+      "label": "Before the redo",
+      "expected": []
+    },
+    {
+      "name": "versions win over redoneFrom",
+      "versions": [
+        {
+          "text": "B",
+          "label": "Email reply"
+        }
+      ],
+      "redoneFrom": "A",
+      "label": "Before the redo",
+      "expected": [
+        {
+          "text": "B",
+          "label": "Email reply"
+        }
+      ]
+    },
+    {
+      "name": "more than the cap, as written by hand",
+      "versions": [
+        {
+          "text": "D",
+          "label": "As said"
+        },
+        {
+          "text": "C",
+          "label": "As said"
+        },
+        {
+          "text": "B",
+          "label": "As said"
+        },
+        {
+          "text": "A",
+          "label": "As said"
+        }
+      ],
+      "redoneFrom": null,
+      "label": "Before the redo",
+      "expected": [
+        {
+          "text": "D",
+          "label": "As said"
+        },
+        {
+          "text": "C",
+          "label": "As said"
+        },
+        {
+          "text": "B",
+          "label": "As said"
+        }
+      ]
+    }
+  ],
+  "use": [
+    {
+      "name": "the original back after two redos",
+      "versions": [
+        {
+          "text": "Tell Sam the meeting moved.",
+          "label": "Clean-up · Standard"
+        },
+        {
+          "text": "tell sam the meeting moved",
+          "label": "As said"
+        }
+      ],
+      "index": 0,
+      "current": {
+        "text": "Hi Sam, the meeting moved.",
+        "label": "Email reply"
+      },
+      "chosen": {
+        "text": "Tell Sam the meeting moved.",
+        "label": "Clean-up · Standard"
+      },
+      "expected": [
+        {
+          "text": "Hi Sam, the meeting moved.",
+          "label": "Email reply"
+        },
+        {
+          "text": "tell sam the meeting moved",
+          "label": "As said"
+        }
+      ]
+    },
+    {
+      "name": "swapping back is one click",
+      "versions": [
+        {
+          "text": "Hi Sam, the meeting moved.",
+          "label": "Email reply"
+        },
+        {
+          "text": "tell sam the meeting moved",
+          "label": "As said"
+        }
+      ],
+      "index": 0,
+      "current": {
+        "text": "Tell Sam the meeting moved.",
+        "label": "Clean-up · Standard"
+      },
+      "chosen": {
+        "text": "Hi Sam, the meeting moved.",
+        "label": "Email reply"
+      },
+      "expected": [
+        {
+          "text": "Tell Sam the meeting moved.",
+          "label": "Clean-up · Standard"
+        },
+        {
+          "text": "tell sam the meeting moved",
+          "label": "As said"
+        }
+      ]
+    },
+    {
+      "name": "the oldest of three",
+      "versions": [
+        {
+          "text": "C",
+          "label": "Email reply"
+        },
+        {
+          "text": "B",
+          "label": "Translated · German"
+        },
+        {
+          "text": "A",
+          "label": "As said"
+        }
+      ],
+      "index": 2,
+      "current": {
+        "text": "D",
+        "label": "Clean-up · Light"
+      },
+      "chosen": {
+        "text": "A",
+        "label": "As said"
+      },
+      "expected": [
+        {
+          "text": "D",
+          "label": "Clean-up · Light"
+        },
+        {
+          "text": "C",
+          "label": "Email reply"
+        },
+        {
+          "text": "B",
+          "label": "Translated · German"
+        }
+      ]
+    },
+    {
+      "name": "no such version",
+      "versions": [
+        {
+          "text": "A",
+          "label": "As said"
+        }
+      ],
+      "index": 1,
+      "current": {
+        "text": "B",
+        "label": "Email reply"
+      },
+      "chosen": null,
+      "expected": null
+    }
+  ],
+  "foldedLines": 6,
+  "charactersPerLine": 70,
+  "folds": [
+    {
+      "name": "one short line",
+      "text": "Tell Sam the meeting moved.",
+      "folds": false
+    },
+    {
+      "name": "six lines",
+      "text": "line\nline\nline\nline\nline\nline",
+      "folds": false
+    },
+    {
+      "name": "seven lines",
+      "text": "line\nline\nline\nline\nline\nline\nline",
+      "folds": true
+    },
+    {
+      "name": "six lines' worth of one paragraph",
+      "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "folds": false
+    },
+    {
+      "name": "just over",
+      "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "folds": true
+    },
+    {
+      "name": "an email: a greeting, two paragraphs and a sign-off",
+      "text": "Hi Sam,\n\nbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\n\nThanks,\nDana",
+      "folds": true
+    },
+    {
+      "name": "CJK by characters",
+      "text": "会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会会",
+      "folds": false
+    }
+  ],
+  "retranscribe": [
+    {
+      "name": "a mode's notes are kept",
+      "current": {
+        "text": "Meeting notes\n- Budget approved\n- Launch moves to May",
+        "label": "Meeting notes"
+      },
+      "versions": [],
+      "newTranscript": "so the budget is approved and launch moves to may",
+      "kept": true,
+      "expected": [
+        {
+          "text": "Meeting notes\n- Budget approved\n- Launch moves to May",
+          "label": "Meeting notes"
+        }
+      ]
+    },
+    {
+      "name": "a plain transcript equal to the new one isn't",
+      "current": {
+        "text": "so the budget is approved and launch moves to may",
+        "label": "As said"
+      },
+      "versions": [],
+      "newTranscript": "so the budget is approved and launch moves to may",
+      "kept": false,
+      "expected": []
+    },
+    {
+      "name": "a blank text isn't kept",
+      "current": {
+        "text": " \n ",
+        "label": "As said"
+      },
+      "versions": [],
+      "newTranscript": "so the budget is approved and launch moves to may",
+      "kept": false,
+      "expected": []
+    },
+    {
+      "name": "an empty text isn't kept",
+      "current": {
+        "text": "",
+        "label": "As said"
+      },
+      "versions": [],
+      "newTranscript": "so the budget is approved and launch moves to may",
+      "kept": false,
+      "expected": []
+    },
+    {
+      "name": "a transcript that differs is kept",
+      "current": {
+        "text": "so the budget is approved",
+        "label": "As said"
+      },
+      "versions": [],
+      "newTranscript": "so the budget is approved and launch moves to may",
+      "kept": true,
+      "expected": [
+        {
+          "text": "so the budget is approved",
+          "label": "As said"
+        }
+      ]
+    },
+    {
+      "name": "a fourth version drops the oldest",
+      "current": {
+        "text": "Meeting notes\n- Budget approved\n- Launch moves to May",
+        "label": "Meeting notes"
+      },
+      "versions": [
+        {
+          "text": "C",
+          "label": "Email reply"
+        },
+        {
+          "text": "B",
+          "label": "Clean-up · Standard"
+        },
+        {
+          "text": "A",
+          "label": "As said"
+        }
+      ],
+      "newTranscript": "so the budget is approved and launch moves to may",
+      "kept": true,
+      "expected": [
+        {
+          "text": "Meeting notes\n- Budget approved\n- Launch moves to May",
+          "label": "Meeting notes"
+        },
+        {
+          "text": "C",
+          "label": "Email reply"
+        },
+        {
+          "text": "B",
+          "label": "Clean-up · Standard"
+        }
+      ]
+    },
+    {
+      "name": "a kept version equal to the new transcript goes",
+      "current": {
+        "text": "Meeting notes\n- Budget approved\n- Launch moves to May",
+        "label": "Meeting notes"
+      },
+      "versions": [
+        {
+          "text": "so the budget is approved and launch moves to may",
+          "label": "As said"
+        }
+      ],
+      "newTranscript": "so the budget is approved and launch moves to may",
+      "kept": true,
+      "expected": [
+        {
+          "text": "Meeting notes\n- Budget approved\n- Launch moves to May",
+          "label": "Meeting notes"
+        }
+      ]
+    },
+    {
+      "name": "the same notes kept before are kept once",
+      "current": {
+        "text": "Meeting notes\n- Budget approved\n- Launch moves to May",
+        "label": "Meeting notes"
+      },
+      "versions": [
+        {
+          "text": "A",
+          "label": "As said"
+        },
+        {
+          "text": "Meeting notes\n- Budget approved\n- Launch moves to May",
+          "label": "Meeting notes"
+        }
+      ],
+      "newTranscript": "so the budget is approved and launch moves to may",
+      "kept": true,
+      "expected": [
+        {
+          "text": "Meeting notes\n- Budget approved\n- Launch moves to May",
+          "label": "Meeting notes"
+        },
+        {
+          "text": "A",
+          "label": "As said"
+        }
+      ]
+    }
+  ],
+  "unfold": [
+    {
+      "name": "the same text at two times gives two keys",
+      "a": {
+        "text": "Hi Sam,",
+        "at": "2026-12-22T10:00:00Z"
+      },
+      "b": {
+        "text": "Hi Sam,",
+        "at": "2026-12-22T10:05:00Z"
+      },
+      "same": false
+    },
+    {
+      "name": "the same text at the same time is one key",
+      "a": {
+        "text": "Hi Sam,",
+        "at": "2026-12-22T10:00:00Z"
+      },
+      "b": {
+        "text": "Hi Sam,",
+        "at": "2026-12-22T10:00:00Z"
+      },
+      "same": true
+    },
+    {
+      "name": "two texts at the same time give two keys",
+      "a": {
+        "text": "Hi Sam,",
+        "at": "2026-12-22T10:00:00Z"
+      },
+      "b": {
+        "text": "Hi Sam.",
+        "at": "2026-12-22T10:00:00Z"
+      },
+      "same": false
+    },
+    {
+      "name": "an older version's, with no time",
+      "a": {
+        "text": "Hi Sam,",
+        "at": null
+      },
+      "b": {
+        "text": "Hi Sam,",
+        "at": null
+      },
+      "same": true
+    },
+    {
+      "name": "no time and a time",
+      "a": {
+        "text": "Hi Sam,",
+        "at": null
+      },
+      "b": {
+        "text": "Hi Sam,",
+        "at": "2026-12-22T10:00:00Z"
+      },
+      "same": false
+    }
+  ],
+  "scrollLines": 16,
+  "scrolls": [
+    {
+      "name": "a short text",
+      "text": "Tell Sam the meeting moved.",
+      "scrolls": false
+    },
+    {
+      "name": "sixteen full lines",
+      "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "scrolls": false
+    },
+    {
+      "name": "seventeen lines",
+      "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "scrolls": true
+    },
+    {
+      "name": "one long paragraph past sixteen lines",
+      "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "scrolls": true
+    },
+    {
+      "name": "folded but under sixteen lines",
+      "text": "line\nline\nline\nline\nline\nline\nline\nline\nline\nline",
+      "scrolls": false
+    }
+  ],
+  "display": [
+    {
+      "name": "short",
+      "unit": "Tell Sam the meeting moved.",
+      "times": 1,
+      "at": "2026-12-22T10:00:00Z",
+      "key": "1797933600000:27:3548fad461e2c8d6",
+      "folds": false,
+      "scrolls": false,
+      "previewLength": 27
+    },
+    {
+      "name": "seven short lines",
+      "unit": "line\n",
+      "times": 7,
+      "at": "2026-12-22T10:00:00Z",
+      "key": "1797933600000:35:4f3698c7c375288f",
+      "folds": true,
+      "scrolls": false,
+      "previewLength": 34
+    },
+    {
+      "name": "long, in paragraphs",
+      "unit": "We moved the launch to the second week of March and told the team. We moved the launch to the second week of March and told the team. We moved the launch to the second week of March and told the team. \n",
+      "times": 12,
+      "at": "2026-12-22T10:00:00Z",
+      "key": "1797933600000:2424:83538e1e6145f8d5",
+      "folds": true,
+      "scrolls": true,
+      "previewLength": 474
+    },
+    {
+      "name": "60,000 characters",
+      "unit": "abcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghij",
+      "times": 1000,
+      "at": "2026-12-22T10:00:00Z",
+      "key": "1797933600000:60000:51cc86409a1f75c5",
+      "folds": true,
+      "scrolls": true,
+      "previewLength": 490
+    },
+    {
+      "name": "one long paragraph",
+      "unit": "We moved the launch to the second week of March and told the team. ",
+      "times": 40,
+      "at": null,
+      "key": "-:2680:378cf29ee14df44d",
+      "folds": true,
+      "scrolls": true,
+      "previewLength": 490
+    },
+    {
+      "name": "CJK",
+      "unit": "今天的会议改到下午三点，地点还是在三楼的大会议室。",
+      "times": 30,
+      "at": "2026-12-22T10:00:00Z",
+      "key": "1797933600000:2250:76006180011a20b5",
+      "folds": true,
+      "scrolls": false,
+      "previewLength": 490
+    },
+    {
+      "name": "the same text at two times (a)",
+      "unit": "Hi Sam,",
+      "times": 1,
+      "at": "2026-12-22T10:00:00Z",
+      "key": "1797933600000:7:1286f4ff0f31f3f3",
+      "folds": false,
+      "scrolls": false,
+      "previewLength": 7
+    },
+    {
+      "name": "the same text at two times (b)",
+      "unit": "Hi Sam,",
+      "times": 1,
+      "at": "2026-12-22T10:05:00Z",
+      "key": "1797933900000:7:1286f4ff0f31f3f3",
+      "folds": false,
+      "scrolls": false,
+      "previewLength": 7
+    },
+    {
+      "name": "the same time with different text",
+      "unit": "Hi Sam!",
+      "times": 1,
+      "at": "2026-12-22T10:00:00Z",
+      "key": "1797933600000:7:1286ffff0f3206a4",
+      "folds": false,
+      "scrolls": false,
+      "previewLength": 7
+    },
+    {
+      "name": "no time",
+      "unit": "Hi Sam,",
+      "times": 1,
+      "at": null,
+      "key": "-:7:1286f4ff0f31f3f3",
+      "folds": false,
+      "scrolls": false,
+      "previewLength": 7
+    }
+  ]
+}

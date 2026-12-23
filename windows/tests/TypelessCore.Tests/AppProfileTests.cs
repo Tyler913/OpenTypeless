@@ -104,6 +104,86 @@ public class AppProfileTests
     }
 
     [Fact]
+    public void SummaryFollowsSharedCases()
+    {
+        // WO-141: under a mode that runs, the summary names what runs; otherwise the clean-up's settings, as before.
+        var section = Cases()["summary"]!;
+        var modes = CustomModes.Decode(section["available"]).Modes;
+        var cases = section["cases"]!.AsArray();
+        Assert.True(cases.Count >= 6);
+        foreach (var node in cases)
+        {
+            var name = (string)node!["name"]!;
+            var profile = AppProfile.FromJson(node["profile"])!;
+            var parts = AppProfileSummary.Parts(profile, modes);
+            var expected = node["parts"]!.AsArray().Select(p => (string)p!).ToList();
+            Assert.True(expected.SequenceEqual(parts.Select(p => p.Key)), name + ": " + string.Join(", ", parts.Select(p => p.Key)));
+            var running = parts.OfType<AppProfileSummary.Part.Mode>().FirstOrDefault()?.Running.Id;
+            Assert.True(running == (string?)node["runs"], name);
+            // The preferences the mode's prompt gets: the profile's own, trimmed.
+            Assert.True(GlobalSettings("standard", extraInstructions: "Global").Applying(profile).AppPreferences == (string)node["appPreferences"]!, name);
+        }
+        Assert.Equal("", GlobalSettings("standard").Applying(null).AppPreferences);
+    }
+
+    [Fact]
+    public void FrontModeFollowsSharedCases()
+    {
+        // WO-154: the panel's "In Outlook: Email reply", only for an app whose profile's mode runs.
+        var section = Cases()["frontMode"]!;
+        var modes = CustomModes.Decode(section["available"]).Modes;
+        var profiles = section["profiles"]!.AsArray().Select(p => AppProfile.FromJson(p)!).ToList();
+        var cases = section["cases"]!.AsArray();
+        Assert.True(cases.Count >= 5);
+        foreach (var node in cases)
+        {
+            var name = (string)node!["name"]!;
+            var line = AppProfile.FrontMode(profiles, modes, (string?)node["app"]);
+            Assert.True(line?.AppName == (string?)node["appName"], name + ": " + line?.AppName);
+            Assert.True(line?.Mode.Id == (string?)node["mode"], name);
+        }
+        Assert.Null(AppProfile.FrontMode([], modes, "olk.exe"));
+    }
+
+    [Fact]
+    public void PanelModesFollowSharedCases()
+    {
+        // WO-154: the modes the panel's Your modes tile lists, by slot, at most six.
+        foreach (var node in Cases()["panelModes"]!["cases"]!.AsArray())
+        {
+            var name = (string)node!["name"]!;
+            var modes = CustomModes.Decode(node["modes"]).Modes;
+            var slots = new Dictionary<int, string>();
+            foreach (var (key, value) in node["slots"]!.AsObject())
+            {
+                if (int.TryParse(key, out var slot)) slots[slot] = (string)value!;
+            }
+            var rows = PanelModeList.Rows(modes, slots);
+            var expected = node["expected"]!.AsArray().Select(id => (string)id!).ToList();
+            Assert.True(expected.SequenceEqual(rows.Select(m => m.Id)), name + ": " + string.Join(", ", rows.Select(m => m.Id)));
+            Assert.True(rows.Count <= CustomModes.Limit, name);
+        }
+    }
+
+    [Fact]
+    public void PanelShownFollowsSharedCases()
+    {
+        // WO-160: how many of the listed modes the panel shows by the screen's height, and how many "+ N more" counts.
+        var cases = Cases()["panelShown"]!["cases"]!.AsArray();
+        Assert.True(cases.Count >= 15);
+        foreach (var node in cases)
+        {
+            var count = (int)node!["count"]!;
+            var height = (double)node["screenHeight"]!;
+            var (rows, more) = PanelModeList.Shown(count, height);
+            var name = $"{count} at {height}";
+            Assert.True(rows == (int)node["rows"]!, name + ": " + rows);
+            Assert.True(more == (int)node["more"]!, name + ": " + more);
+            Assert.Equal(count, rows + more);
+        }
+    }
+
+    [Fact]
     public void StoredStrengthFollowsSharedCases()
     {
         foreach (var node in Cases()["stored"]!.AsArray())

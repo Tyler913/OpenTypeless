@@ -926,11 +926,14 @@ public sealed class OnboardingWindow : Window
     /// <summary>
     /// The last step (round 9 §4.11): no tile (step 1 has it), the title and where the app waits, then the three gestures
     /// of the dictation key as cards, each drawn as the key itself. Under them, one line that hands over to the other modes
-    /// (WO-108): Ask, Translate and Edit selection, each by its glyph and name, and a link to Keys &amp; modes' Modes.
+    /// (WO-108): Ask, Translate and Edit selection, each by its glyph and name, then Your modes (WO-138), a link to Keys
+    /// &amp; modes › Your modes, and a link to Keys &amp; modes' Modes. WO-138: the step is centred in the room above its
+    /// button (its title, cards and More line together); a step taller than the room starts at its top and scrolls.
     /// </summary>
     private FrameworkElement DoneStep()
     {
         var panel = StepPanel(Space.XXL);
+        panel.VerticalAlignment = VerticalAlignment.Center;
         // WO-113: the three cards take more of the window than the other steps' 44 a side, so a German or French line
         // under a gesture isn't wrapped into four lines of a 146-wide column (squeezed.txt); the step's text width too.
         // WO-119: Space.S a side. Windows' client area is 624 against macOS' 640, so at Space.L the cards were 192 and their
@@ -969,9 +972,10 @@ public sealed class OnboardingWindow : Window
     }
 
     /// <summary>
-    /// "More: Ask · Translate · Edit selection — set them up in Keys &amp; modes ›" (WO-112): one line where it fits; where a
-    /// language makes it longer than the step's text width, it wraps, centred, between whole pieces ("More: Ask",
-    /// "· Translate", "· Edit selection —", the link), so it's never wider than the step (French clipped at both ends).
+    /// "More: Ask · Translate · Edit selection · Your modes — set them up in Keys &amp; modes ›" (WO-112, WO-138): one line
+    /// where it fits; where a language makes it longer than the step's text width, it wraps, centred, between whole pieces
+    /// ("More: Ask", "· Translate", "· Edit selection", "· Your modes —", the link), so it's never wider than the step
+    /// (French clipped at both ends).
     /// The link is a link: the accent colour, underlined under the pointer, as macOS' <c>.link</c> button. It wraps inside
     /// itself only if it alone is wider than the step, and its "›" stays with its last word.
     /// </summary>
@@ -994,14 +998,9 @@ public sealed class OnboardingWindow : Window
                 Orientation = Orientation.Horizontal, Spacing = Space.XS,
                 Children = { glyph, name },
             });
-            if (i == modes.Length - 1)
-            {
-                var dash = Ui.Text("—", TextRole.Caption, foreground: Ui.Secondary);
-                dash.VerticalAlignment = VerticalAlignment.Center;
-                piece.Children.Add(dash);
-            }
             line.Children.Add(piece);
         }
+        line.Children.Add(YourModes());
         // A no-break space before "›", so it never starts a line on its own.
         var label = Ui.Text(L("在「按键与模式」中设置 ›", "Set them up in Keys & modes ›").Replace(" ›", "\u00A0›"), TextRole.Caption, wrap: true);
         label.TextAlignment = TextAlignment.Center;
@@ -1029,6 +1028,48 @@ public sealed class OnboardingWindow : Window
         };
         line.Children.Add(link);
         return line;
+    }
+
+    /// <summary>
+    /// "· ✦ Your modes —" (WO-138): your own modes, by the sparkle of their rows, a link (the system's link colour, as the
+    /// line's last link) that closes the guide and lands on Keys &amp; modes › Your modes, as the panel's tile lands.
+    /// </summary>
+    private StackPanel YourModes()
+    {
+        var piece = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S, VerticalAlignment = VerticalAlignment.Center };
+        var lead = Ui.Text("·", TextRole.Caption, foreground: Ui.Secondary);
+        lead.VerticalAlignment = VerticalAlignment.Center;
+        piece.Children.Add(lead);
+        var title = L("你的模式", "Your modes");
+        var glyph = Ui.Icon(Glyphs.Sparkle, IconSize.Small, PageHue.Brush(SettingsPage.Keys));
+        glyph.VerticalAlignment = VerticalAlignment.Center;
+        var name = Ui.Text(title, TextRole.Caption);
+        name.VerticalAlignment = VerticalAlignment.Center;
+        var link = new HyperlinkButton
+        {
+            Padding = new Thickness(0),
+            MinHeight = 0,
+            VerticalAlignment = VerticalAlignment.Center,
+            Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.XS, Children = { glyph, name } },
+        };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(link, title);
+        LinkColours(link);
+        link.PointerEntered += (_, _) => name.TextDecorations = global::Windows.UI.Text.TextDecorations.Underline;
+        link.PointerExited += (_, _) => name.TextDecorations = global::Windows.UI.Text.TextDecorations.None;
+        link.PointerCaptureLost += (_, _) => name.TextDecorations = global::Windows.UI.Text.TextDecorations.None;
+        link.Click += (_, _) =>
+        {
+            // As the line's last link: the guide closes, then Settings lands, after the window that closing opens.
+            var queue = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
+            Close();
+            queue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low,
+                             () => _controller.RequestSettingsLanding("keys", HomeModes.SectionTitle, L("你的模式", "Your modes")));
+        };
+        piece.Children.Add(link);
+        var dash = Ui.Text("—", TextRole.Caption, foreground: Ui.Secondary);
+        dash.VerticalAlignment = VerticalAlignment.Center;
+        piece.Children.Add(dash);
+        return piece;
     }
 
     /// <summary>

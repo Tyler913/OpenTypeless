@@ -153,6 +153,48 @@ public enum RowFit {
         max(0, (width - tileGap * Double(max(0, columns - 1))) / Double(max(1, columns)))
     }
 
+    // Home's activity grid (WO-139)
+
+    /// Between two squares of Home's activity grid, across and down.
+    public static let activityGap: Double = 3
+    /// The least square: the number of weeks is what fits the width at this size.
+    public static let activityMinCell: Double = 11
+    /// The largest square, where the card's height and width both have room for it.
+    public static let activityMaxCell: Double = 16
+    /// The largest square the grid asks for on its own (its ideal height): 3.19.0's largest, so a grid that only has
+    /// its width to go by (stacked under the figures) is as it was, and the card never makes the row taller than it was.
+    public static let activityIdealMaxCell: Double = 14
+    /// The weekday labels' column, the gap after it included (`Space.xxl`).
+    public static let activityLabelWidth: Double = 32
+
+    /// How many weeks Home's activity grid shows and how big a square is (WO-139), for the grid's `width` (weekday labels
+    /// included) and `height` (the month row included; 0 or less when there's no height to go by), with the month row
+    /// `monthRow` tall (its gap under it included). The weeks come from the width alone: as many as fit at
+    /// `activityMinCell`, 4 to 53. The square is the smaller of what the width gives the weeks and what the height gives
+    /// seven rows under the month row, between `activityMinCell` and `activityMaxCell`, not rounded, so the grid
+    /// reaches the card's trailing edge where the width decides. Windows: `RowFit.ActivityGrid`.
+    public static func activityGrid(width: Double, height: Double, monthRow: Double) -> (weeks: Int, cell: Double) {
+        let available = max(0, width - activityLabelWidth)
+        let fitting = ((available + activityGap) / (activityMinCell + activityGap)).rounded(.down)
+        let weeks = max(4, min(53, Int(fitting)))
+        let fitWidth = (available - activityGap * Double(weeks - 1)) / Double(weeks)
+        let fitHeight = height > 0 && height.isFinite ? (height - monthRow - 6 * activityGap) / 7 : Double.infinity
+        return (weeks, max(activityMinCell, min(activityMaxCell, min(fitWidth, fitHeight))))
+    }
+
+    /// The grid's height with squares of `cell`: the month row, seven rows and six gaps.
+    public static func activityGridHeight(cell: Double, monthRow: Double) -> Double {
+        monthRow + 7 * cell + 6 * activityGap
+    }
+
+    /// The height the grid asks for at `width` (WO-139): its squares as the width alone gives them, at most
+    /// `activityIdealMaxCell`. The card's own height (the figures beside it) may then give it more, up to
+    /// `activityMaxCell`; the rest of the height is under the grid.
+    public static func activityIdealHeight(width: Double, monthRow: Double) -> Double {
+        let cell = min(activityIdealMaxCell, activityGrid(width: width, height: 0, monthRow: monthRow).cell)
+        return activityGridHeight(cell: cell, monthRow: monthRow)
+    }
+
     private static func isBreakingSpace(_ value: UInt32) -> Bool {
         switch value {
         case 0x00A0, 0x2007, 0x202F: return false // no-break spaces ("0,14 $", "Note :")

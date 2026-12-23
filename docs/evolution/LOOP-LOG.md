@@ -409,3 +409,60 @@ green on 17c41508. Checked in the pictures: Windows' long answer is drawn, the s
 reply · …" in the seeded scenarios, the German badge reads "Förmliche…", and Home's modes fill the wide column.
 
 Version: **3.19.0** (new features: a mode per app, redo as a mode; UI fixes).
+
+## 3.20.0: Kept versions, modes on files, a mode ahead of time, and judge 18a fixes
+
+3.19.0 merged as PR 122 (Dec 22). Judge 18a scored 3.19.0 at macOS 9.30 / Windows 9.18 (`reviews/round-18a-judge.md`,
+orders in `work-orders/round-22.md`, batch reports in `reports/round-22{a,b,c}.md`). Batches A, B and C ship together.
+
+| Order | What changed | Kind |
+|---|---|---|
+| WO-137 | A mode's instruction box grows with its text, 4 to 12 lines; Windows fades and pads its edges | UI |
+| WO-138 | Onboarding's last step names Your modes (a link to Keys & modes › Your modes) and sits centred above its button | UI |
+| WO-139 | Home's Activity grid sits under its title and sizes from the card's height as well as its width | UI |
+| WO-140 | The screenshots job replaces only the platforms it has; the cut baseline falls back to the newest `pr-*` folder | fix (CI) |
+| WO-141 | Under a mode, Apps says what runs and what applies "If the mode can't run"; the app's preferences go with the mode as data | fix + UI |
+| WO-142 | Redo keeps up to 3 earlier versions, each with Copy and "Use this version"; old `redoneFrom` records load | feature |
+| WO-143 | List previews join after a comma or colon with a space ("Hi Dana, Thanks…") | fix |
+| WO-144 | A mode's request starts when the speaker pauses; if it fails, the clean-up starts at once | performance |
+| WO-145 | Run one of your modes on a transcribed file (up to 60,000 characters) | feature |
+| WO-146 | New pictures `apps-mode-en.png` and `history-redone-en.png`, with an ink band | CI |
+
+Merged with WO-141's preferences wired into the one place every mode's request is built (`CustomModes.route(…,
+appPreferences:)`, from `customRoutes`' `dressed`), with a test on both apps that they ride after the instruction and that
+a profile with none sends the same message as before.
+
+Version: **3.20.0** (new features: kept versions, modes on files; UI fixes; performance).
+
+3.20.0 was not released on its own: PR 123's run was green except macOS arm64, which got no runner (three tries), and
+Tyler asked for several rounds per CI run. It ships inside 3.21.0.
+
+## 3.21.0: Context and a model per mode, subtitles, timed exports, and two code-review rounds
+
+Two rounds judged from the code, without pictures or scores (`reviews/round-18b-judge.md` → `work-orders/round-23.md`,
+`reviews/round-19a-judge.md` → `work-orders/round-24.md`; batch reports `reports/round-23{a,b,c}.md`, `round-24{a,b,c}.md`).
+Rounds 22, 23 and 24 share one CI run.
+
+| Order | What changed | Kind |
+|---|---|---|
+| WO-147 | Transcribing a file again keeps the text it had as an earlier version | fix |
+| WO-148 | A mode request that failed during a pause is sent again at release | fix |
+| WO-149, WO-158 | A mode on a file is limited by estimated tokens (24,000), gets time that fits its length, and says why when it's cut off or too slow | fix |
+| WO-150 | History: no empty ⋯ menu, "Use this version" waits for a running redo, long versions scroll in a box | fix |
+| WO-151 | Each platform's pictures keep their own time in the CI baseline | fix (CI) |
+| WO-152 | A mode can take the selected text or the clipboard as context | feature |
+| WO-153, WO-159 | SRT and VTT subtitles from a transcribed file; short cues join and no cue drifts more than 1 s past its part | feature |
+| WO-154, WO-160 | The panel lists your modes with their keys, says what the app in front runs, and fits the screen | UI |
+| WO-155, WO-157 | At most 3 mode requests ahead of time per dictation, none before the mode's context is in; the context is read once | performance, cost |
+| WO-156 | New picture `keys-custom-mode-context-en.png` | CI |
+| WO-161 | Each mode can use its own model | feature |
+| WO-162 | Export a transcribed file as text or Markdown with timestamps | feature |
+| WO-163 | History's ⋯ menu has one Export submenu | UI |
+| WO-164 | Long kept versions draw from a short preview while folded | performance |
+
+At the merge, the screenshots job also learned to take the Intel job's macOS pictures when arm64 made none. After the
+first run: the macOS suites that time a fake server run by themselves (`scripts/test.sh`), the panel shows whole mode
+names, and "CI passed" no longer waits for an arm64 Mac GitHub has no runner for, when everything else passed (Tyler's
+choice; a release tag still needs both Macs).
+
+Version: **3.21.0** (new features and UI fixes; includes 3.20.0).

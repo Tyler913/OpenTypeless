@@ -100,6 +100,24 @@ public sealed record AppProfile
         return mode.IsOn ? new ModeChoice.Runs(mode) : new ModeChoice.Off(mode);
     }
 
+    /// <summary>
+    /// What the menu-bar panel says the app in front runs (WO-154): "In Outlook: Email reply". The app's name as its
+    /// profile names it (its identifier when the name is blank), and the mode that runs there. As macOS'.
+    /// </summary>
+    public sealed record FrontModeLine(string AppName, CustomMode Mode);
+
+    /// <summary>
+    /// The line for <paramref name="app"/>, the app in front: its profile's mode while it's there and on
+    /// (<see cref="ModeChoiceIn"/>); null with no app, no profile for it, or a profile whose mode doesn't run (none, off or
+    /// deleted), so the panel shows no empty line.
+    /// </summary>
+    public static FrontModeLine? FrontMode(IEnumerable<AppProfile> profiles, IEnumerable<CustomMode> modes, string? app)
+    {
+        if (Matching(app, profiles) is not { } profile || profile.ModeChoiceIn(modes).Running is not { } mode) return null;
+        var name = profile.Name.Trim();
+        return new FrontModeLine(name.Length == 0 ? profile.App.Trim() : name, mode);
+    }
+
     /// <summary>A saved mode ID as it's kept: null when it's missing or blank.</summary>
     internal static string? StoredModeId(string? id) => id is null || id.Trim().Length == 0 ? null : id;
 
@@ -205,6 +223,12 @@ public sealed record DictationSettings(bool PolishEnabled, bool PressEnter, stri
     /// and on: <see cref="CustomModeIn"/> says what runs. Null without one.
     /// </summary>
     public string? ModeId { get; init; }
+    /// <summary>
+    /// The profile's own preferences alone (<see cref="AppProfile.Instructions"/>, trimmed; "" without), which a mode gets as
+    /// data (WO-141, <see cref="PolishOptions.CustomAppPreferences"/>): the clean-up gets them in
+    /// <see cref="ExtraInstructions"/>, after the global ones.
+    /// </summary>
+    public string AppPreferences { get; init; } = "";
 
     /// <summary>
     /// The custom mode the dictation key runs with these settings (WO-135): the profile's, while it's there and on; null runs
@@ -245,6 +269,7 @@ public sealed record DictationSettings(bool PolishEnabled, bool PressEnter, stri
             ProfileName = profile.Name,
             Layout = layout,
             ModeId = profile.ModeId,
+            AppPreferences = profile.Instructions.Trim(),
         };
     }
 
@@ -271,4 +296,123 @@ public sealed record DictationSettings(bool PolishEnabled, bool PressEnter, stri
     /// </summary>
     internal static string Combine(string global, string app) =>
         string.Join("\n", new[] { global, app }.Select(s => s.Trim()).Where(s => s.Length > 0));
+}
+
+/// <summary>
+/// What an app's row on the Apps page names under its name (WO-141), shared so both apps name the same things: each app
+/// words the parts itself. Under a mode that runs, what runs: the mode, Enter, the spoken language and the app's own
+/// preferences, which go with the mode; the strength and the layout are left out, since they only apply when the mode
+/// can't run. With no mode, a deleted one or one that's off, the clean-up's settings as before (WO-135). As macOS'
+/// <c>AppProfileSummary</c>.
+/// </summary>
+public static class AppProfileSummary
+{
+    public abstract record Part
+    {
+        private Part() { }
+
+        /// <summary>The mode that runs.</summary>
+        public sealed record Mode(CustomMode Running) : Part;
+        /// <summary>The mode chosen, but off: the clean-up runs.</summary>
+        public sealed record ModeOff(CustomMode Chosen) : Part;
+        /// <summary>The mode chosen was deleted: the clean-up runs.</summary>
+        public sealed record ModeDeleted : Part;
+        public sealed record Strength(PolishStrength Value) : Part;
+        public sealed record PressEnter(bool Value) : Part;
+        public sealed record Language(string Code) : Part;
+        public sealed record Layout(TextLayout Value) : Part;
+        /// <summary>The app's own clean-up preferences (no mode runs).</summary>
+        public sealed record CleanUpPreferences : Part;
+        /// <summary>The app's own preferences, which go with the mode that runs (and with the clean-up when it can't).</summary>
+        public sealed record Preferences : Part;
+
+        /// <summary>Its name in the shared cases.</summary>
+        public string Key => this switch
+        {
+            Mode => "mode",
+            ModeOff => "modeOff",
+            ModeDeleted => "modeDeleted",
+            Strength => "strength",
+            PressEnter => "pressEnter",
+            Language => "language",
+            Layout => "layout",
+            CleanUpPreferences => "cleanUpPreferences",
+            _ => "preferences",
+        };
+    }
+
+    /// <summary>
+    /// The parts of <paramref name="profile"/>'s summary, in order, given the speaker's <paramref name="modes"/> now; empty
+    /// when it follows the usual settings in everything.
+    /// </summary>
+    public static List<Part> Parts(AppProfile profile, IEnumerable<CustomMode> modes)
+    {
+        var choice = profile.ModeChoiceIn(modes);
+        var hasPreferences = profile.Instructions.Trim().Length > 0;
+        var parts = new List<Part>();
+        if (choice is AppProfile.ModeChoice.Runs runs)
+        {
+            parts.Add(new Part.Mode(runs.Mode));
+            if (profile.PressEnter is { } enter) parts.Add(new Part.PressEnter(enter));
+            if (profile.Language is { } language) parts.Add(new Part.Language(language));
+            if (hasPreferences) parts.Add(new Part.Preferences());
+            return parts;
+        }
+        if (choice is AppProfile.ModeChoice.Off off) parts.Add(new Part.ModeOff(off.Mode));
+        if (choice is AppProfile.ModeChoice.Deleted) parts.Add(new Part.ModeDeleted());
+        if (profile.Strength is { } strength) parts.Add(new Part.Strength(strength));
+        if (profile.PressEnter is { } pressEnter) parts.Add(new Part.PressEnter(pressEnter));
+        if (profile.Language is { } code) parts.Add(new Part.Language(code));
+        if (profile.Layout is { } layout) parts.Add(new Part.Layout(layout));
+        if (hasPreferences) parts.Add(new Part.CleanUpPreferences());
+        return parts;
+    }
+}
+
+/// <summary>
+/// The modes the menu-bar panel's Your modes tile lists (WO-154): those that are on, in the order of their keys' slots
+/// (1 to <see cref="CustomModes.Limit"/>), a mode without a slot after them in the order it was made, and at most
+/// <see cref="CustomModes.Limit"/>, so the tile is bounded however many modes there are. As macOS'.
+/// </summary>
+public static class PanelModeList
+{
+    public static List<CustomMode> Rows(IEnumerable<CustomMode> modes, IReadOnlyDictionary<int, string> slots)
+    {
+        var slotOf = new Dictionary<string, int>();
+        foreach (var (slot, id) in slots)
+        {
+            if (slot < 1 || slot > CustomModes.Limit) continue;
+            if (slotOf.TryGetValue(id, out var taken) && taken <= slot) continue;
+            slotOf[id] = slot;
+        }
+        return modes.Select((mode, index) => (mode, index))
+            .Where(entry => entry.mode.IsOn)
+            .OrderBy(entry => slotOf.TryGetValue(entry.mode.Id, out var slot) ? slot : int.MaxValue)
+            .ThenBy(entry => entry.index)
+            .Select(entry => entry.mode)
+            .Take(CustomModes.Limit)
+            .ToList();
+    }
+
+    /// <summary>The screen height (DIPs; points on macOS) from which the tile lists every row (WO-160).</summary>
+    public const double FullHeight = 900;
+    /// <summary>The screen height from which it lists <see cref="MiddleRows"/>; below it, <see cref="FewestRows"/>.</summary>
+    public const double MiddleHeight = 800;
+    public const int MiddleRows = 4;
+    public const int FewestRows = 3;
+
+    /// <summary>
+    /// How many of <paramref name="count"/> listed modes the tile shows on a screen whose visible height is
+    /// <paramref name="screenHeight"/> (WO-160), and how many it leaves to its "+ N more" row (which lands on Keys &amp;
+    /// modes › Modes): all of them from <see cref="FullHeight"/>, <see cref="MiddleRows"/> from <see cref="MiddleHeight"/>,
+    /// <see cref="FewestRows"/> below it, and never more than <paramref name="count"/>. <c>More</c> is 0 when all show.
+    /// As macOS'.
+    /// </summary>
+    public static (int Rows, int More) Shown(int count, double screenHeight)
+    {
+        var listed = Math.Max(0, count);
+        var limit = screenHeight >= FullHeight ? listed : screenHeight >= MiddleHeight ? MiddleRows : FewestRows;
+        var rows = Math.Min(listed, limit);
+        return (rows, listed - rows);
+    }
 }

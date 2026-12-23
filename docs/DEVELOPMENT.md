@@ -143,7 +143,7 @@ Developer environment variables (Windows):
 
 ## Contributing
 
-`main` is protected: every change goes through a pull request. Work on a branch, open a pull request into `main`, and merge it once the **CI passed** check is green.
+`main` is protected: every change goes through a pull request. Work on a branch, open a pull request into `main`, and merge it once the **CI passed** check is green. It's green with a warning when GitHub had no arm64 Mac for the run and everything else passed, the Intel Mac included; a release tag still needs both.
 
 ## Continuous integration
 

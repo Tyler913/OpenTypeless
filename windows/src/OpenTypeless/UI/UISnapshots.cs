@@ -168,6 +168,15 @@ public static class UISnapshots
                     await CaptureHistoryConversation(window, directory, language, sizes);
                     // WO-125: a custom mode's chip, wide, then History's list at the minimum.
                     await CaptureHistoryCustom(window, directory, language, sizes);
+                    // WO-146: a record redone twice, wide; then Apps with a mode chosen, at the size the window opens at.
+                    window.AppWindow.Move(new Windows.Graphics.PointInt32(area.X, area.Y));
+                    window.AppWindow.Resize(new Windows.Graphics.SizeInt32((int)Math.Round(longWidth * scale), (int)Math.Round(longHeight * scale)));
+                    await CaptureHistoryRedone(window, directory, language, sizes);
+                    var (_, openingWidth, openingHeight) = SettingsSizes.First(size => size.Prefix == "default");
+                    window.AppWindow.Resize(new Windows.Graphics.SizeInt32((int)Math.Round(openingWidth * scale), (int)Math.Round(openingHeight * scale)));
+                    await CaptureAppsMode(window, directory, language, sizes);
+                    // WO-156: a mode's Context row, at the size the window opens at too.
+                    await CaptureCustomModeContext(window, directory, language, sizes);
                 }
                 // WO-84: Ask and sync switched on, wide.
                 {
@@ -878,6 +887,120 @@ public static class UISnapshots
             HistoryListAlone = false;
             HistorySelection = null;
             removeRecord();
+        }
+    }
+
+    /// <summary>
+    /// WO-146 (with <c>--history-long</c>, en-light-used): <c>history-redone-&lt;lang&gt;.png</c>, History wide on a made-up
+    /// dictation redone twice, a clean-up again and then Email reply over it, with "Earlier versions · 2" open (WO-142):
+    /// each with its label, its time, Copy and Use this version. Nothing is run or saved. As macOS.
+    /// </summary>
+    private static async Task CaptureHistoryRedone(SettingsWindow window, string directory, AppLanguage language, List<string> log)
+    {
+        var now = DateTimeOffset.Now;
+        const string light = "Tell Sam the launch moved to Thursday, and ask whether the slides can be ready by Wednesday.";
+        const string standard = "Tell Sam the launch moved to Thursday and ask if the slides can be ready by Wednesday.";
+        var record = new DictationRecord
+        {
+            Id = "snapshot-redone",
+            Date = now.AddSeconds(-300),
+            Status = DictationStatus.Done,
+            Duration = 5.4,
+            Mode = CustomModes.RecordMode,
+            CustomModeName = SampleModes[0].Name,
+            CustomModeId = SampleModes[0].Id,
+            RawText = "tell Sam the launch moved to Thursday and ask if the slides can be ready by Wednesday",
+            PolishedText = "Hi Sam,\n\nThe launch has moved to Thursday. Could the slides be ready by Wednesday?\n\nBest,\nDana",
+            VersionLabel = SampleModes[0].Name,
+            EarlierVersions =
+            [
+                new EarlierVersion { Text = light, Label = RedoVersions.Label(null, null, false, PolishStrength.Light), At = now.AddSeconds(-60), PolishedText = light },
+                new EarlierVersion { Text = standard, Label = RedoVersions.Label(null, null, false, PolishStrength.Standard), At = now.AddSeconds(-120), PolishedText = standard },
+            ],
+        };
+        var removeRecord = HistoryStore.Shared.ShowSnapshotSample(record);
+        HistorySelection = record.Id;
+        try
+        {
+            window.Navigate(SettingsPage.Home);
+            await Task.Delay(300);
+            window.Navigate(SettingsPage.History);
+            await Task.Delay(1200);
+            var name = $"history-redone-{language.RawValue()}.png";
+            log.Add($"{name}: window {window.AppWindow.Size.Width} × {window.AppWindow.Size.Height} px");
+            await Capture((FrameworkElement)window.Content, Path.Combine(directory, name));
+        }
+        finally
+        {
+            HistorySelection = null;
+            removeRecord();
+        }
+    }
+
+    /// <summary>
+    /// WO-146 (with <c>--history-long</c>, en-light-used): <c>apps-mode-&lt;lang&gt;.png</c>, the Apps page at the size the
+    /// window opens at with Outlook first and open, its Mode on Email reply (WO-135), so the fold under a mode shows. The
+    /// sample profiles in another order for this picture alone.
+    /// </summary>
+    private static async Task CaptureAppsMode(SettingsWindow window, string directory, AppLanguage language, List<string> log)
+    {
+        var samples = SampleAppProfiles;
+        AppSettings.Shared.ShowSampleAppProfiles(samples.Where(p => p.Id == "sample-outlook").Concat(samples.Where(p => p.Id != "sample-outlook")));
+        try
+        {
+            window.Navigate(SettingsPage.Home);
+            await Task.Delay(300);
+            window.Navigate(SettingsPage.Apps);
+            await Task.Delay(1200);
+            var name = $"apps-mode-{language.RawValue()}.png";
+            log.Add($"{name}: window {window.AppWindow.Size.Width} × {window.AppWindow.Size.Height} px, "
+                    + $"client {window.AppWindow.ClientSize.Width} × {window.AppWindow.ClientSize.Height} px");
+            await Capture((FrameworkElement)window.Content, Path.Combine(directory, name));
+        }
+        finally
+        {
+            AppSettings.Shared.ShowSampleAppProfiles(SampleAppProfiles);
+        }
+    }
+
+    /// <summary>
+    /// The first line of the sample Email reply's instruction, its whole instruction in
+    /// <c>keys-custom-mode-context-&lt;lang&gt;.png</c> (WO-156), so the fold's rows under the box are in view.
+    /// </summary>
+    private const string ContextSampleInstruction = "Turn what I said into a reply email: a greeting, short paragraphs and a sign-off.";
+
+    /// <summary>
+    /// WO-156 (with <c>--history-long</c>, en-light-used): <c>keys-custom-mode-context-&lt;lang&gt;.png</c>, Keys &amp;
+    /// modes at the size the window opens at with the sample Email reply's fold open and its Context on "Selected text"
+    /// (WO-152), landed on its row as <c>keys-custom-mode-edit-&lt;lang&gt;.png</c> is. Its instruction is its first line
+    /// here, so the Context row under the box is in view. Nothing is saved. As macOS.
+    /// </summary>
+    private static async Task CaptureCustomModeContext(SettingsWindow window, string directory, AppLanguage language, List<string> log)
+    {
+        var settings = AppSettings.Shared;
+        var email = SampleModes[0] with { Instruction = ContextSampleInstruction, Context = ModeContext.Selection };
+        var restore = settings.ShowSnapshotModes([email, .. SampleModes.Skip(1)], SampleModeKeys);
+        ShortcutPage.OpenCustomInSnapshots = email.Name;
+        try
+        {
+            var scale = WindowHelpers.Scale(window.Hwnd);
+            var (_, openWidth, openHeight) = SettingsSizes.First(size => size.Prefix == "default");
+            // Away and back, so the page is built again with the modes shown, at this size.
+            window.Navigate(SettingsPage.Home);
+            window.AppWindow.Resize(new Windows.Graphics.SizeInt32((int)Math.Round(openWidth * scale), (int)Math.Round(openHeight * scale)));
+            await Task.Delay(300);
+            window.Land(new SettingsAnchor(SettingsPage.Keys, HomeModes.SectionTitle, email.Name));
+            await Task.Delay(1200);
+            var name = $"keys-custom-mode-context-{language.RawValue()}.png";
+            var scroller = Descendant<PageBase>((FrameworkElement)window.Content)?.Content as ScrollViewer;
+            log.Add($"{name}: window {window.AppWindow.Size.Width} × {window.AppWindow.Size.Height} px, "
+                    + $"scrolled to {scroller?.VerticalOffset ?? 0:0} of {scroller?.ScrollableHeight ?? 0:0} DIP");
+            await Capture((FrameworkElement)window.Content, Path.Combine(directory, name));
+        }
+        finally
+        {
+            ShortcutPage.OpenCustomInSnapshots = null;
+            restore();
         }
     }
 

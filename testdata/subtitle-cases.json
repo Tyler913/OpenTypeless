@@ -1,0 +1,886 @@
+{
+  "comment": "WO-153: subtitles from a transcribed file's chunks (Subtitles). cues: each chunk's transcript (texts, by chunk index; a chunk with no text or only spaces has none) is cut at sentence ends (. ! ? … 。！？, closing quotes and brackets going with the sentence) into cues of at most maxLines lines of lineLimit characters, or cjkLineLimit when more than half its characters are Chinese, Japanese or Korean (Chinese and Japanese split by characters, Korean at spaces; punctuation never starts a line). Spaces collapse to one. Each cue's time is its share of its chunk's time by characters, in whole milliseconds (integer arithmetic), then (WO-159, in this order): a cue whose share is under minMilliseconds joins the next cue of its chunk (the chunk's last cue, the one before it) when their words re-flowed fit in maxLines lines, and the shares are taken again, until none can join; each cue starts no earlier than its share's start and the cue before's end (never overlapping) and ends at its share's end or minMilliseconds after its start, whichever is later, at most maxMilliseconds after its start; it ends no more than minMilliseconds after its chunk's end, less floorMilliseconds for each later cue of the chunk; and it is never shorter than floorMilliseconds (the floor wins where both can't hold). Characters are user-perceived characters as Swift counts them (Unicode 15.1, an Indic conjunct like क्ष is one; a ZWJ emoji and a flag are one); a sentence end or closer is tested on a character's first scalar, so ?︎ (with U+FE0E) ends a sentence. expected: start and end in milliseconds and the text, lines joined by \\n. srt and vtt: the exact files, \\n line ends, no BOM (SRT turns --> in the text into ->, WebVTT writes & < > as entities). stems: the name subtitles are saved under, without the extension. Both apps give these byte for byte. graphemes: user-perceived characters as both apps count them (Swift's Character; Windows' Graphemes, .NET text elements with Unicode 15.1's GB9c added). timestamped (WO-162): the cues of chunks and texts as text with a timestamp before each paragraph; a paragraph starts at a new chunk, or after a cue ending a sentence once it spans paragraphSeconds (first cue's start to that cue's end); \"[hh:mm:ss] \" is its first cue's start cut down to the second, then its cues' lines joined by a space (none next to a Chinese or Japanese character). text: paragraphs with a blank line between, \"\" with none. markdown: \"# title\", then a blank line and \"**[hh:mm:ss]** text\" for each, with \\ ` * _ [ ] # escaped by \\.",
+  "lineLimit": 42,
+  "cjkLineLimit": 16,
+  "maxLines": 2,
+  "maxMilliseconds": 7000,
+  "minMilliseconds": 1000,
+  "floorMilliseconds": 500,
+  "cues": [
+    {
+      "name": "one chunk, one sentence",
+      "chunks": [
+        {
+          "index": 0,
+          "start": 0,
+          "end": 2.5
+        }
+      ],
+      "texts": {
+        "0": "Hello there."
+      },
+      "expected": [
+        {
+          "start": 0,
+          "end": 2500,
+          "text": "Hello there."
+        }
+      ],
+      "srt": "1\n00:00:00,000 --> 00:00:02,500\nHello there.\n",
+      "vtt": "WEBVTT\n\n00:00:00.000 --> 00:00:02.500\nHello there.\n"
+    },
+    {
+      "name": "two sentences share the chunk by characters",
+      "chunks": [
+        {
+          "index": 0,
+          "start": 0,
+          "end": 6
+        }
+      ],
+      "texts": {
+        "0": "Hello there. How are you doing today?"
+      },
+      "expected": [
+        {
+          "start": 0,
+          "end": 2000,
+          "text": "Hello there."
+        },
+        {
+          "start": 2000,
+          "end": 6000,
+          "text": "How are you doing today?"
+        }
+      ],
+      "srt": "1\n00:00:00,000 --> 00:00:02,000\nHello there.\n\n2\n00:00:02,000 --> 00:00:06,000\nHow are you doing today?\n",
+      "vtt": "WEBVTT\n\n00:00:00.000 --> 00:00:02.000\nHello there.\n\n00:00:02.000 --> 00:00:06.000\nHow are you doing today?\n"
+    },
+    {
+      "name": "a long sentence split in two",
+      "chunks": [
+        {
+          "index": 0,
+          "start": 12.25,
+          "end": 24.75
+        }
+      ],
+      "texts": {
+        "0": "We looked at the numbers for the third quarter and decided that the launch should move to the first week of May, after the review."
+      },
+      "expected": [
+        {
+          "start": 12250,
+          "end": 19250,
+          "text": "We looked at the numbers for the third\nquarter and decided that the launch should"
+        },
+        {
+          "start": 20124,
+          "end": 24750,
+          "text": "move to the first week of May, after the\nreview."
+        }
+      ],
+      "srt": "1\n00:00:12,250 --> 00:00:19,250\nWe looked at the numbers for the third\nquarter and decided that the launch should\n\n2\n00:00:20,124 --> 00:00:24,750\nmove to the first week of May, after the\nreview.\n",
+      "vtt": "WEBVTT\n\n00:00:12.250 --> 00:00:19.250\nWe looked at the numbers for the third\nquarter and decided that the launch should\n\n00:00:20.124 --> 00:00:24.750\nmove to the first week of May, after the\nreview.\n"
+    },
+    {
+      "name": "two lines of at most 42 characters",
+      "chunks": [
+        {
+          "index": 0,
+          "start": 0,
+          "end": 4.2
+        }
+      ],
+      "texts": {
+        "0": "The budget for next year was approved by the whole board."
+      },
+      "expected": [
+        {
+          "start": 0,
+          "end": 4200,
+          "text": "The budget for next year was approved by\nthe whole board."
+        }
+      ],
+      "srt": "1\n00:00:00,000 --> 00:00:04,200\nThe budget for next year was approved by\nthe whole board.\n",
+      "vtt": "WEBVTT\n\n00:00:00.000 --> 00:00:04.200\nThe budget for next year was approved by\nthe whole board.\n"
+    },
+    {
+      "name": "CJK split by characters at sentence ends",
+      "chunks": [
+        {
+          "index": 0,
+          "start": 0,
+          "end": 9
+        }
+      ],
+      "texts": {
+        "0": "今天的会议改到下午三点，地点还是在三楼的大会议室。请大家准时参加。谢谢！"
+      },
+      "expected": [
+        {
+          "start": 0,
+          "end": 6250,
+          "text": "今天的会议改到下午三点，地点还是\n在三楼的大会议室。"
+        },
+        {
+          "start": 6250,
+          "end": 9000,
+          "text": "请大家准时参加。谢谢！"
+        }
+      ],
+      "srt": "1\n00:00:00,000 --> 00:00:06,250\n今天的会议改到下午三点，地点还是\n在三楼的大会议室。\n\n2\n00:00:06,250 --> 00:00:09,000\n请大家准时参加。谢谢！\n",
+      "vtt": "WEBVTT\n\n00:00:00.000 --> 00:00:06.250\n今天的会议改到下午三点，地点还是\n在三楼的大会议室。\n\n00:00:06.250 --> 00:00:09.000\n请大家准时参加。谢谢！\n"
+    },
+    {
+      "name": "a closing quote stays with its sentence",
+      "chunks": [
+        {
+          "index": 0,
+          "start": 30,
+          "end": 34
+        }
+      ],
+      "texts": {
+        "0": "他说：「走吧。」然后我们就出发了。"
+      },
+      "expected": [
+        {
+          "start": 30000,
+          "end": 31882,
+          "text": "他说：「走吧。」"
+        },
+        {
+          "start": 31882,
+          "end": 34000,
+          "text": "然后我们就出发了。"
+        }
+      ],
+      "srt": "1\n00:00:30,000 --> 00:00:31,882\n他说：「走吧。」\n\n2\n00:00:31,882 --> 00:00:34,000\n然后我们就出发了。\n",
+      "vtt": "WEBVTT\n\n00:00:30.000 --> 00:00:31.882\n他说：「走吧。」\n\n00:00:31.882 --> 00:00:34.000\n然后我们就出发了。\n"
+    },
+    {
+      "name": "a 0.4-s chunk padded to 1 s without overlap",
+      "chunks": [
+        {
+          "index": 0,
+          "start": 0,
+          "end": 0.4
+        },
+        {
+          "index": 1,
+          "start": 0.4,
+          "end": 3
+        }
+      ],
+      "texts": {
+        "0": "Yes.",
+        "1": "Then we left early."
+      },
+      "expected": [
+        {
+          "start": 0,
+          "end": 1000,
+          "text": "Yes."
+        },
+        {
+          "start": 1000,
+          "end": 3000,
+          "text": "Then we left early."
+        }
+      ],
+      "srt": "1\n00:00:00,000 --> 00:00:01,000\nYes.\n\n2\n00:00:01,000 --> 00:00:03,000\nThen we left early.\n",
+      "vtt": "WEBVTT\n\n00:00:00.000 --> 00:00:01.000\nYes.\n\n00:00:01.000 --> 00:00:03.000\nThen we left early.\n"
+    },
+    {
+      "name": "an empty chunk skipped",
+      "chunks": [
+        {
+          "index": 0,
+          "start": 0,
+          "end": 20
+        },
+        {
+          "index": 1,
+          "start": 20,
+          "end": 40
+        },
+        {
+          "index": 2,
+          "start": 40,
+          "end": 45
+        }
+      ],
+      "texts": {
+        "0": "First part.",
+        "1": "  \n ",
+        "3": "No time for this one."
+      },
+      "expected": [
+        {
+          "start": 0,
+          "end": 7000,
+          "text": "First part."
+        }
+      ],
+      "srt": "1\n00:00:00,000 --> 00:00:07,000\nFirst part.\n",
+      "vtt": "WEBVTT\n\n00:00:00.000 --> 00:00:07.000\nFirst part.\n"
+    },
+    {
+      "name": "seven seconds at most",
+      "chunks": [
+        {
+          "index": 0,
+          "start": 0,
+          "end": 20
+        }
+      ],
+      "texts": {
+        "0": "Short."
+      },
+      "expected": [
+        {
+          "start": 0,
+          "end": 7000,
+          "text": "Short."
+        }
+      ],
+      "srt": "1\n00:00:00,000 --> 00:00:07,000\nShort.\n",
+      "vtt": "WEBVTT\n\n00:00:00.000 --> 00:00:07.000\nShort.\n"
+    },
+    {
+      "name": "after an hour",
+      "chunks": [
+        {
+          "index": 4,
+          "start": 3725.5,
+          "end": 3728.25
+        }
+      ],
+      "texts": {
+        "4": "Thanks, everyone."
+      },
+      "expected": [
+        {
+          "start": 3725500,
+          "end": 3728250,
+          "text": "Thanks, everyone."
+        }
+      ],
+      "srt": "1\n01:02:05,500 --> 01:02:08,250\nThanks, everyone.\n",
+      "vtt": "WEBVTT\n\n01:02:05.500 --> 01:02:08.250\nThanks, everyone.\n"
+    },
+    {
+      "name": "markup and arrows",
+      "chunks": [
+        {
+          "index": 0,
+          "start": 1,
+          "end": 4
+        }
+      ],
+      "texts": {
+        "0": "Type <b> & then --> to go."
+      },
+      "expected": [
+        {
+          "start": 1000,
+          "end": 4000,
+          "text": "Type <b> & then --> to go."
+        }
+      ],
+      "srt": "1\n00:00:01,000 --> 00:00:04,000\nType <b> & then -> to go.\n",
+      "vtt": "WEBVTT\n\n00:00:01.000 --> 00:00:04.000\nType &lt;b&gt; &amp; then --&gt; to go.\n"
+    },
+    {
+      "name": "Korean breaks at spaces",
+      "chunks": [
+        {
+          "index": 0,
+          "start": 0,
+          "end": 6
+        }
+      ],
+      "texts": {
+        "0": "오늘 회의는 오후 세 시로 변경되었습니다. 모두 늦지 않게 참석해 주세요."
+      },
+      "expected": [
+        {
+          "start": 0,
+          "end": 3473,
+          "text": "오늘 회의는 오후 세 시로\n변경되었습니다."
+        },
+        {
+          "start": 3473,
+          "end": 6000,
+          "text": "모두 늦지 않게 참석해\n주세요."
+        }
+      ],
+      "srt": "1\n00:00:00,000 --> 00:00:03,473\n오늘 회의는 오후 세 시로\n변경되었습니다.\n\n2\n00:00:03,473 --> 00:00:06,000\n모두 늦지 않게 참석해\n주세요.\n",
+      "vtt": "WEBVTT\n\n00:00:00.000 --> 00:00:03.473\n오늘 회의는 오후 세 시로\n변경되었습니다.\n\n00:00:03.473 --> 00:00:06.000\n모두 늦지 않게 참석해\n주세요.\n"
+    },
+    {
+      "name": "Chinese with a Latin word",
+      "chunks": [
+        {
+          "index": 0,
+          "start": 0,
+          "end": 3
+        }
+      ],
+      "texts": {
+        "0": "我用 iPhone 拍的这段视频，画质还不错。"
+      },
+      "expected": [
+        {
+          "start": 0,
+          "end": 3000,
+          "text": "我用 iPhone 拍的这段视频，\n画质还不错。"
+        }
+      ],
+      "srt": "1\n00:00:00,000 --> 00:00:03,000\n我用 iPhone 拍的这段视频，\n画质还不错。\n",
+      "vtt": "WEBVTT\n\n00:00:00.000 --> 00:00:03.000\n我用 iPhone 拍的这段视频，\n画质还不错。\n"
+    },
+    {
+      "name": "a word longer than a line",
+      "chunks": [
+        {
+          "index": 0,
+          "start": 0,
+          "end": 5
+        }
+      ],
+      "texts": {
+        "0": "This is a-very-long-hyphenated-compound-word-that-never-ends indeed."
+      },
+      "expected": [
+        {
+          "start": 0,
+          "end": 4469,
+          "text": "This is\na-very-long-hyphenated-compound-word-that-never-ends"
+        },
+        {
+          "start": 4469,
+          "end": 5469,
+          "text": "indeed."
+        }
+      ],
+      "srt": "1\n00:00:00,000 --> 00:00:04,469\nThis is\na-very-long-hyphenated-compound-word-that-never-ends\n\n2\n00:00:04,469 --> 00:00:05,469\nindeed.\n",
+      "vtt": "WEBVTT\n\n00:00:00.000 --> 00:00:04.469\nThis is\na-very-long-hyphenated-compound-word-that-never-ends\n\n00:00:04.469 --> 00:00:05.469\nindeed.\n"
+    },
+    {
+      "name": "chunks out of order and spaces collapsed",
+      "chunks": [
+        {
+          "index": 1,
+          "start": 10,
+          "end": 12
+        },
+        {
+          "index": 0,
+          "start": 0,
+          "end": 10
+        }
+      ],
+      "texts": {
+        "0": "  One\n\ntwo   three. ",
+        "1": "Four!"
+      },
+      "expected": [
+        {
+          "start": 0,
+          "end": 7000,
+          "text": "One two three."
+        },
+        {
+          "start": 10000,
+          "end": 12000,
+          "text": "Four!"
+        }
+      ],
+      "srt": "1\n00:00:00,000 --> 00:00:07,000\nOne two three.\n\n2\n00:00:10,000 --> 00:00:12,000\nFour!\n",
+      "vtt": "WEBVTT\n\n00:00:00.000 --> 00:00:07.000\nOne two three.\n\n00:00:10.000 --> 00:00:12.000\nFour!\n"
+    },
+    {
+      "name": "no chunks",
+      "chunks": [],
+      "texts": {},
+      "expected": [],
+      "srt": "",
+      "vtt": "WEBVTT\n"
+    },
+    {
+      "name": "short sentences in one chunk",
+      "chunks": [
+        {
+          "index": 0,
+          "start": 0,
+          "end": 10
+        }
+      ],
+      "texts": {
+        "0": "Yes. Yes. Yes. Yes. Yes. Yes. Yes. Yes. Yes. Yes. Yes. Yes. Yes. Yes. Yes. Yes. Yes. Yes. Yes. Yes."
+      },
+      "expected": [
+        {
+          "start": 0,
+          "end": 1000,
+          "text": "Yes. Yes."
+        },
+        {
+          "start": 1000,
+          "end": 2000,
+          "text": "Yes. Yes."
+        },
+        {
+          "start": 2000,
+          "end": 3000,
+          "text": "Yes. Yes."
+        },
+        {
+          "start": 3000,
+          "end": 4000,
+          "text": "Yes. Yes."
+        },
+        {
+          "start": 4000,
+          "end": 5000,
+          "text": "Yes. Yes."
+        },
+        {
+          "start": 5000,
+          "end": 6000,
+          "text": "Yes. Yes."
+        },
+        {
+          "start": 6000,
+          "end": 7000,
+          "text": "Yes. Yes."
+        },
+        {
+          "start": 7000,
+          "end": 8000,
+          "text": "Yes. Yes."
+        },
+        {
+          "start": 8000,
+          "end": 9000,
+          "text": "Yes. Yes."
+        },
+        {
+          "start": 9000,
+          "end": 10000,
+          "text": "Yes. Yes."
+        }
+      ],
+      "srt": "1\n00:00:00,000 --> 00:00:01,000\nYes. Yes.\n\n2\n00:00:01,000 --> 00:00:02,000\nYes. Yes.\n\n3\n00:00:02,000 --> 00:00:03,000\nYes. Yes.\n\n4\n00:00:03,000 --> 00:00:04,000\nYes. Yes.\n\n5\n00:00:04,000 --> 00:00:05,000\nYes. Yes.\n\n6\n00:00:05,000 --> 00:00:06,000\nYes. Yes.\n\n7\n00:00:06,000 --> 00:00:07,000\nYes. Yes.\n\n8\n00:00:07,000 --> 00:00:08,000\nYes. Yes.\n\n9\n00:00:08,000 --> 00:00:09,000\nYes. Yes.\n\n10\n00:00:09,000 --> 00:00:10,000\nYes. Yes.\n",
+      "vtt": "WEBVTT\n\n00:00:00.000 --> 00:00:01.000\nYes. Yes.\n\n00:00:01.000 --> 00:00:02.000\nYes. Yes.\n\n00:00:02.000 --> 00:00:03.000\nYes. Yes.\n\n00:00:03.000 --> 00:00:04.000\nYes. Yes.\n\n00:00:04.000 --> 00:00:05.000\nYes. Yes.\n\n00:00:05.000 --> 00:00:06.000\nYes. Yes.\n\n00:00:06.000 --> 00:00:07.000\nYes. Yes.\n\n00:00:07.000 --> 00:00:08.000\nYes. Yes.\n\n00:00:08.000 --> 00:00:09.000\nYes. Yes.\n\n00:00:09.000 --> 00:00:10.000\nYes. Yes.\n"
+    },
+    {
+      "name": "short sentences then a long one",
+      "chunks": [
+        {
+          "index": 0,
+          "start": 0,
+          "end": 8
+        }
+      ],
+      "texts": {
+        "0": "Yes. No. Right. OK. Then we move the whole launch to the second week of March."
+      },
+      "expected": [
+        {
+          "start": 0,
+          "end": 1578,
+          "text": "Yes. No. Right."
+        },
+        {
+          "start": 1578,
+          "end": 8000,
+          "text": "OK. Then we move the whole launch to the\nsecond week of March."
+        }
+      ],
+      "srt": "1\n00:00:00,000 --> 00:00:01,578\nYes. No. Right.\n\n2\n00:00:01,578 --> 00:00:08,000\nOK. Then we move the whole launch to the\nsecond week of March.\n",
+      "vtt": "WEBVTT\n\n00:00:00.000 --> 00:00:01.578\nYes. No. Right.\n\n00:00:01.578 --> 00:00:08.000\nOK. Then we move the whole launch to the\nsecond week of March.\n"
+    },
+    {
+      "name": "a 0.3-s chunk after a full one",
+      "chunks": [
+        {
+          "index": 0,
+          "start": 0,
+          "end": 6
+        },
+        {
+          "index": 1,
+          "start": 6,
+          "end": 6.3
+        }
+      ],
+      "texts": {
+        "0": "We looked at every option on the table and in the end we chose the slow, safe path. Sure.",
+        "1": "Right."
+      },
+      "expected": [
+        {
+          "start": 0,
+          "end": 5655,
+          "text": "We looked at every option on the table and\nin the end we chose the slow, safe path."
+        },
+        {
+          "start": 5655,
+          "end": 6655,
+          "text": "Sure."
+        },
+        {
+          "start": 6655,
+          "end": 7300,
+          "text": "Right."
+        }
+      ],
+      "srt": "1\n00:00:00,000 --> 00:00:05,655\nWe looked at every option on the table and\nin the end we chose the slow, safe path.\n\n2\n00:00:05,655 --> 00:00:06,655\nSure.\n\n3\n00:00:06,655 --> 00:00:07,300\nRight.\n",
+      "vtt": "WEBVTT\n\n00:00:00.000 --> 00:00:05.655\nWe looked at every option on the table and\nin the end we chose the slow, safe path.\n\n00:00:05.655 --> 00:00:06.655\nSure.\n\n00:00:06.655 --> 00:00:07.300\nRight.\n"
+    },
+    {
+      "name": "Hindi with a conjunct counts it as one character",
+      "chunks": [
+        {
+          "index": 0,
+          "start": 0,
+          "end": 6
+        }
+      ],
+      "texts": {
+        "0": "शिक्षा और परीक्षा की तैयारी के लिए हम सब कक्षा में रोज़ अभ्यास करते हैं।"
+      },
+      "expected": [
+        {
+          "start": 0,
+          "end": 6000,
+          "text": "शिक्षा और परीक्षा की तैयारी के लिए हम सब कक्षा में रोज़ अभ्यास करते\nहैं।"
+        }
+      ],
+      "srt": "1\n00:00:00,000 --> 00:00:06,000\nशिक्षा और परीक्षा की तैयारी के लिए हम सब कक्षा में रोज़ अभ्यास करते\nहैं।\n",
+      "vtt": "WEBVTT\n\n00:00:00.000 --> 00:00:06.000\nशिक्षा और परीक्षा की तैयारी के लिए हम सब कक्षा में रोज़ अभ्यास करते\nहैं।\n"
+    },
+    {
+      "name": "a ZWJ family emoji is one character",
+      "chunks": [
+        {
+          "index": 0,
+          "start": 0,
+          "end": 5
+        }
+      ],
+      "texts": {
+        "0": "The whole family came along 👨‍👩‍👧‍👦 and we all went to the beach today."
+      },
+      "expected": [
+        {
+          "start": 0,
+          "end": 5000,
+          "text": "The whole family came along 👨‍👩‍👧‍👦 and we all\nwent to the beach today."
+        }
+      ],
+      "srt": "1\n00:00:00,000 --> 00:00:05,000\nThe whole family came along 👨‍👩‍👧‍👦 and we all\nwent to the beach today.\n",
+      "vtt": "WEBVTT\n\n00:00:00.000 --> 00:00:05.000\nThe whole family came along 👨‍👩‍👧‍👦 and we all\nwent to the beach today.\n"
+    },
+    {
+      "name": "a flag is one character",
+      "chunks": [
+        {
+          "index": 0,
+          "start": 0,
+          "end": 5
+        }
+      ],
+      "texts": {
+        "0": "We flew from Berlin 🇩🇪 to Paris 🇫🇷 and then on to Madrid 🇪🇸 by train."
+      },
+      "expected": [
+        {
+          "start": 0,
+          "end": 5000,
+          "text": "We flew from Berlin 🇩🇪 to Paris 🇫🇷 and then\non to Madrid 🇪🇸 by train."
+        }
+      ],
+      "srt": "1\n00:00:00,000 --> 00:00:05,000\nWe flew from Berlin 🇩🇪 to Paris 🇫🇷 and then\non to Madrid 🇪🇸 by train.\n",
+      "vtt": "WEBVTT\n\n00:00:00.000 --> 00:00:05.000\nWe flew from Berlin 🇩🇪 to Paris 🇫🇷 and then\non to Madrid 🇪🇸 by train.\n"
+    },
+    {
+      "name": "a terminator with a variation selector ends a sentence",
+      "chunks": [
+        {
+          "index": 0,
+          "start": 0,
+          "end": 6
+        }
+      ],
+      "texts": {
+        "0": "Really?︎ I think so, yes, it went well."
+      },
+      "expected": [
+        {
+          "start": 0,
+          "end": 1135,
+          "text": "Really?︎"
+        },
+        {
+          "start": 1135,
+          "end": 6000,
+          "text": "I think so, yes, it went well."
+        }
+      ],
+      "srt": "1\n00:00:00,000 --> 00:00:01,135\nReally?︎\n\n2\n00:00:01,135 --> 00:00:06,000\nI think so, yes, it went well.\n",
+      "vtt": "WEBVTT\n\n00:00:00.000 --> 00:00:01.135\nReally?︎\n\n00:00:01.135 --> 00:00:06.000\nI think so, yes, it went well.\n"
+    },
+    {
+      "name": "a combining accent at a line's end",
+      "chunks": [
+        {
+          "index": 0,
+          "start": 0,
+          "end": 5
+        }
+      ],
+      "texts": {
+        "0": "We met at the little bar near the old café and talked about the trip."
+      },
+      "expected": [
+        {
+          "start": 0,
+          "end": 5000,
+          "text": "We met at the little bar near the old café\nand talked about the trip."
+        }
+      ],
+      "srt": "1\n00:00:00,000 --> 00:00:05,000\nWe met at the little bar near the old café\nand talked about the trip.\n",
+      "vtt": "WEBVTT\n\n00:00:00.000 --> 00:00:05.000\nWe met at the little bar near the old café\nand talked about the trip.\n"
+    }
+  ],
+  "timestamps": [
+    {
+      "milliseconds": 0,
+      "srt": "00:00:00,000",
+      "vtt": "00:00:00.000"
+    },
+    {
+      "milliseconds": 62500,
+      "srt": "00:01:02,500",
+      "vtt": "00:01:02.500"
+    },
+    {
+      "milliseconds": 3725007,
+      "srt": "01:02:05,007",
+      "vtt": "01:02:05.007"
+    },
+    {
+      "milliseconds": 360000000,
+      "srt": "100:00:00,000",
+      "vtt": "100:00:00.000"
+    }
+  ],
+  "stems": [
+    {
+      "name": "a file's name without its extension",
+      "sourceName": "Interview.m4a",
+      "expected": "Interview"
+    },
+    {
+      "name": "only the last extension",
+      "sourceName": "team.call.2026-12-22.mp4",
+      "expected": "team.call.2026-12-22"
+    },
+    {
+      "name": "no extension",
+      "sourceName": "Recording",
+      "expected": "Recording"
+    },
+    {
+      "name": "a name that starts with a dot",
+      "sourceName": ".hidden",
+      "expected": ".hidden"
+    },
+    {
+      "name": "no name",
+      "sourceName": null,
+      "expected": "OpenTypeless"
+    },
+    {
+      "name": "spaces around",
+      "sourceName": "  Lecture 3 .wav ",
+      "expected": "Lecture 3"
+    },
+    {
+      "name": "CJK",
+      "sourceName": "周会录音.m4a",
+      "expected": "周会录音"
+    }
+  ],
+  "graphemes": [
+    {
+      "name": "a Devanagari conjunct (GB9c)",
+      "text": "क्ष",
+      "count": 1
+    },
+    {
+      "name": "two conjuncts and a vowel sign",
+      "text": "क्षत्रिय",
+      "count": 3
+    },
+    {
+      "name": "a ZWJ family emoji",
+      "text": "👨‍👩‍👧‍👦",
+      "count": 1
+    },
+    {
+      "name": "two flags",
+      "text": "🇩🇪🇫🇷",
+      "count": 2
+    },
+    {
+      "name": "a question mark with a variation selector",
+      "text": "?︎",
+      "count": 1
+    },
+    {
+      "name": "a combining accent",
+      "text": "café",
+      "count": 4
+    },
+    {
+      "name": "Hangul syllables",
+      "text": "안녕",
+      "count": 2
+    },
+    {
+      "name": "a skin-tone emoji",
+      "text": "👍🏽",
+      "count": 1
+    }
+  ],
+  "paragraphSeconds": 30,
+  "timestamped": [
+    {
+      "name": "one chunk",
+      "title": "Standup",
+      "chunks": [
+        {
+          "index": 0,
+          "start": 0,
+          "end": 12
+        }
+      ],
+      "texts": {
+        "0": "Good morning, everyone. Let's start with the budget for the next quarter."
+      },
+      "text": "[00:00:00] Good morning, everyone. Let's start with the budget for the next quarter.\n",
+      "markdown": "# Standup\n\n**[00:00:00]** Good morning, everyone. Let's start with the budget for the next quarter.\n"
+    },
+    {
+      "name": "a 70-s chunk split at a sentence after 30 s",
+      "title": "Interview",
+      "chunks": [
+        {
+          "index": 0,
+          "start": 0,
+          "end": 70
+        }
+      ],
+      "texts": {
+        "0": "This is sentence number one of the long answer, said slowly. This is sentence number two of the long answer, said slowly. This is sentence number three of the long answer, said slowly. This is sentence number four of the long answer, said slowly. This is sentence number five of the long answer, said slowly. This is sentence number six of the long answer, said slowly. This is sentence number seven of the long answer, said slowly. This is sentence number eight of the long answer, said slowly. This is sentence number nine of the long answer, said slowly. This is sentence number ten of the long answer, said slowly. This is sentence number eleven of the long answer, said slowly. This is sentence number twelve of the long answer, said slowly."
+      },
+      "text": "[00:00:00] This is sentence number one of the long answer, said slowly. This is sentence number two of the long answer, said slowly. This is sentence number three of the long answer, said slowly. This is sentence number four of the long answer, said slowly. This is sentence number five of the long answer, said slowly. This is sentence number six of the long answer, said slowly.\n\n[00:00:34] This is sentence number seven of the long answer, said slowly. This is sentence number eight of the long answer, said slowly. This is sentence number nine of the long answer, said slowly. This is sentence number ten of the long answer, said slowly. This is sentence number eleven of the long answer, said slowly. This is sentence number twelve of the long answer, said slowly.\n",
+      "markdown": "# Interview\n\n**[00:00:00]** This is sentence number one of the long answer, said slowly. This is sentence number two of the long answer, said slowly. This is sentence number three of the long answer, said slowly. This is sentence number four of the long answer, said slowly. This is sentence number five of the long answer, said slowly. This is sentence number six of the long answer, said slowly.\n\n**[00:00:34]** This is sentence number seven of the long answer, said slowly. This is sentence number eight of the long answer, said slowly. This is sentence number nine of the long answer, said slowly. This is sentence number ten of the long answer, said slowly. This is sentence number eleven of the long answer, said slowly. This is sentence number twelve of the long answer, said slowly.\n"
+    },
+    {
+      "name": "two chunks",
+      "title": "Call",
+      "chunks": [
+        {
+          "index": 0,
+          "start": 0,
+          "end": 20.5
+        },
+        {
+          "index": 1,
+          "start": 20.5,
+          "end": 35
+        }
+      ],
+      "texts": {
+        "0": "We shipped the release on Monday. The feedback so far is good.",
+        "1": "Next we look at the crash reports from the weekend."
+      },
+      "text": "[00:00:00] We shipped the release on Monday. The feedback so far is good.\n\n[00:00:20] Next we look at the crash reports from the weekend.\n",
+      "markdown": "# Call\n\n**[00:00:00]** We shipped the release on Monday. The feedback so far is good.\n\n**[00:00:20]** Next we look at the crash reports from the weekend.\n"
+    },
+    {
+      "name": "past an hour",
+      "title": "Podcast",
+      "chunks": [
+        {
+          "index": 0,
+          "start": 3599.6,
+          "end": 3610
+        },
+        {
+          "index": 1,
+          "start": 3725.25,
+          "end": 3731
+        }
+      ],
+      "texts": {
+        "0": "And that brings us to the end of the hour.",
+        "1": "Thanks for listening."
+      },
+      "text": "[00:59:59] And that brings us to the end of the hour.\n\n[01:02:05] Thanks for listening.\n",
+      "markdown": "# Podcast\n\n**[00:59:59]** And that brings us to the end of the hour.\n\n**[01:02:05]** Thanks for listening.\n"
+    },
+    {
+      "name": "Markdown escaping",
+      "title": "Notes_v2 #1",
+      "chunks": [
+        {
+          "index": 0,
+          "start": 0,
+          "end": 9
+        }
+      ],
+      "texts": {
+        "0": "Use *bold* and _this_ [link] #tag `code` and a back\\slash."
+      },
+      "text": "[00:00:00] Use *bold* and _this_ [link] #tag `code` and a back\\slash.\n",
+      "markdown": "# Notes\\_v2 \\#1\n\n**[00:00:00]** Use \\*bold\\* and \\_this\\_ \\[link\\] \\#tag \\`code\\` and a back\\\\slash.\n"
+    },
+    {
+      "name": "CJK",
+      "title": "会议",
+      "chunks": [
+        {
+          "index": 0,
+          "start": 0,
+          "end": 9
+        },
+        {
+          "index": 1,
+          "start": 9,
+          "end": 15
+        }
+      ],
+      "texts": {
+        "0": "今天的会议改到下午三点，地点还是在三楼的大会议室。请大家准时参加。",
+        "1": "谢谢大家。"
+      },
+      "text": "[00:00:00] 今天的会议改到下午三点，地点还是在三楼的大会议室。请大家准时参加。\n\n[00:00:09] 谢谢大家。\n",
+      "markdown": "# 会议\n\n**[00:00:00]** 今天的会议改到下午三点，地点还是在三楼的大会议室。请大家准时参加。\n\n**[00:00:09]** 谢谢大家。\n"
+    },
+    {
+      "name": "no cues",
+      "title": "Empty",
+      "chunks": [],
+      "texts": {},
+      "text": "",
+      "markdown": "# Empty\n"
+    }
+  ]
+}

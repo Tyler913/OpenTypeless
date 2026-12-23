@@ -4820,15 +4820,6 @@ extension Translations {
     "fr": "Votre raccourci de dictée utilise aussi cette touche ; pendant l’enregistrement, elle est d’abord lue comme le raccourci, donc la touche d’envoi ne fonctionnera pas. Choisissez une autre touche d’envoi ou un autre raccourci.",
     "de": "Dein Diktat-Tastenkürzel nutzt diese Taste auch, und während der Aufnahme wird sie zuerst als Tastenkürzel gelesen, sodass die Sendetaste nicht funktioniert. Wähle eine andere Sendetaste oder ein anderes Tastenkürzel."
   },
-  "Clean-up preferences for this app": {
-    "ja": "このアプリでの整形の好み",
-    "ko": "이 앱의 다듬기 선호 설정",
-    "es": "Preferencias de limpieza para esta app",
-    "pt": "Preferências de limpeza para este app",
-    "ru": "Предпочтения очистки для этого приложения",
-    "fr": "Préférences de nettoyage pour cette app",
-    "de": "Vorlieben für die Bereinigung in dieser App"
-  },
   "Remove": {
     "ja": "削除",
     "ko": "제거",
@@ -4891,6 +4882,42 @@ extension Translations {
     "ru": "Свои предпочтения очистки",
     "fr": "Préférences de nettoyage propres",
     "de": "Eigene Vorlieben für die Bereinigung"
+  },
+  "Own preferences": {
+    "ja": "独自の好み",
+    "ko": "자체 선호 설정",
+    "es": "Preferencias propias",
+    "pt": "Preferências próprias",
+    "ru": "Свои предпочтения",
+    "fr": "Préférences propres",
+    "de": "Eigene Vorlieben"
+  },
+  "Preferences for this app": {
+    "ja": "このアプリでの好み",
+    "ko": "이 앱의 선호 설정",
+    "es": "Preferencias para esta app",
+    "pt": "Preferências para este app",
+    "ru": "Предпочтения для этого приложения",
+    "fr": "Préférences pour cette app",
+    "de": "Vorlieben für diese App"
+  },
+  "If “{0}” can't run": {
+    "ja": "「{0}」を実行できないとき",
+    "ko": "‘{0}’ 실행이 안 될 때",
+    "es": "Si «{0}» falla",
+    "pt": "Se “{0}” falhar",
+    "ru": "Если «{0}» не сработает",
+    "fr": "Si « {0} » échoue",
+    "de": "Falls „{0}“ nicht läuft"
+  },
+  "In this app only. They're added after your clean-up preferences under Style, and go with your mode when one runs here (its instruction wins). e.g. “Use a more formal tone”, “Sign off as Sam”.": {
+    "ja": "このアプリでだけ使われます。「スタイル」の整形の好みのあとに加わり、ここでモードを使うときはモードにも渡されます（モードの指示が優先）。例：「よりていねいな口調にする」「署名は Sam にする」。",
+    "ko": "이 앱에서만 적용됩니다. ‘스타일’의 다듬기 선호 설정 뒤에 덧붙여지며, 여기서 모드를 쓸 때는 모드에도 전달됩니다(모드의 지시가 우선). 예: “더 격식 있는 어조로”, “서명은 Sam으로”.",
+    "es": "Solo en esta app. Se añaden tras tus preferencias de limpieza de Estilo y van con tu modo cuando se usa aquí (su instrucción manda). p. ej., «Usa un tono más formal», «Firma como Sam».",
+    "pt": "Só neste app. São adicionadas depois das suas preferências de limpeza em Estilo e vão com o seu modo quando ele é usado aqui (a instrução dele prevalece). ex.: “Use um tom mais formal”, “Assine como Sam”.",
+    "ru": "Только в этом приложении. Добавляются после ваших предпочтений очистки из раздела «Стиль» и передаются вашему режиму, когда он работает здесь (его инструкция важнее). Например: «Пиши более официально», «Подписывайся как Sam».",
+    "fr": "Dans cette app uniquement. Ajoutées après vos préférences de nettoyage de Style, et transmises à votre mode quand il s'exécute ici (son instruction l'emporte). p. ex. « Ton plus formel », « Signer Sam ».",
+    "de": "Nur in dieser App. Werden nach deinen Vorlieben für die Bereinigung unter „Stil“ angefügt und gehen an deinen Modus, wenn er hier läuft (seine Anweisung hat Vorrang). z. B. „Förmlicheren Ton verwenden“, „Mit Sam unterschreiben“."
   },
   "Uses your usual settings": {
     "ja": "いつもの設定を使用",
@@ -9275,15 +9302,6 @@ extension Translations {
     "fr": "Utilisé : choisissez d’abord un autre fournisseur plus haut",
     "de": "In Verwendung: Wähle zuerst oben einen anderen Anbieter"
   },
-  "Added after your clean-up preferences under Style, in this app only. e.g. “Use a more formal tone”, “Never use bullet lists”.": {
-    "ja": "「スタイル」の整形の好みのあとに加わり、このアプリでだけ使われます。例：「よりていねいな口調にする」「箇条書きは使わない」。",
-    "ko": "‘스타일’의 다듬기 선호 설정 뒤에 덧붙여지며, 이 앱에서만 적용됩니다. 예: “더 격식 있는 어조로”, “글머리 기호 목록 쓰지 않기”.",
-    "es": "Se añaden tras tus preferencias de limpieza de Estilo, solo en esta app. p. ej., «Usa un tono más formal», «Nunca uses listas con viñetas».",
-    "pt": "Adicionadas depois das suas preferências de limpeza em Estilo, só neste app. ex.: “Use um tom mais formal”, “Nunca use listas com marcadores”.",
-    "ru": "Добавляются после ваших предпочтений очистки из раздела «Стиль», только в этом приложении. Например: «Пиши более официально», «Никогда не используй маркированные списки».",
-    "fr": "Ajoutées après vos préférences de nettoyage de Style, dans cette app uniquement. p. ex. « Ton plus formel », « Jamais de listes à puces ».",
-    "de": "Werden nach deinen Vorlieben für die Bereinigung unter „Stil“ angefügt, nur in dieser App. z. B. „Förmlicheren Ton verwenden“, „Keine Aufzählungen verwenden“."
-  },
   "After speech to text, a language model tidies the text before it goes in: punctuation, fillers and false starts, and paragraphs or lists where they help, keeping your meaning. How much it changes is its strength, set on Style; an app can have its own on the Apps page.": {
     "ja": "文字起こしのあと、挿入する前に言語モデルがテキストを整えます。句読点を付け、フィラーや言い直しを取り除き、必要なら段落やリストにします。意味は変えません。どれだけ変えるかは「スタイル」で設定する強さで決まり、アプリごとの設定は「アプリ」ページで行えます。",
     "ko": "음성 인식 후, 삽입하기 전에 언어 모델이 텍스트를 다듬습니다. 문장 부호를 넣고, 군말과 말 바꿈을 지우고, 필요하면 문단이나 목록으로 정리하며 뜻은 그대로 둡니다. 얼마나 바꿀지는 '스타일'에서 정하는 강도로 결정되고, 앱별 설정은 '앱' 페이지에서 할 수 있습니다.",
@@ -10003,6 +10021,249 @@ extension Translations {
     "ru": "До повторной обработки",
     "fr": "Avant de refaire",
     "de": "Vor der Neubearbeitung"
+  },
+  "Translated · {0}": {
+    "ja": "翻訳 · {0}",
+    "ko": "번역 · {0}",
+    "es": "Traducido · {0}",
+    "pt": "Traduzido · {0}",
+    "ru": "Перевод · {0}",
+    "fr": "Traduit · {0}",
+    "de": "Übersetzt · {0}"
+  },
+  "As said": {
+    "ja": "話したまま",
+    "ko": "말한 그대로",
+    "es": "Tal como se dijo",
+    "pt": "Como foi dito",
+    "ru": "Как сказано",
+    "fr": "Tel que dit",
+    "de": "Wie gesagt"
+  },
+  "Clean-up · {0}": {
+    "ja": "整形 · {0}",
+    "ko": "다듬기 · {0}",
+    "es": "Limpieza · {0}",
+    "pt": "Limpeza · {0}",
+    "ru": "Очистка · {0}",
+    "fr": "Nettoyage · {0}",
+    "de": "Bereinigung · {0}"
+  },
+  "This transcript is too long for a mode (about 90 minutes of English or 24,000 Chinese characters at most)": {
+    "ja": "この文字起こしはモードには長すぎます（最大で英語約 90 分、または中国語 24,000 字）",
+    "ko": "이 전사는 모드로 처리하기에 너무 깁니다(최대 영어 약 90분 또는 중국어 24,000자)",
+    "es": "Esta transcripción es demasiado larga para un modo (como máximo unos 90 minutos en inglés o 24.000 caracteres chinos)",
+    "pt": "Esta transcrição é longa demais para um modo (no máximo cerca de 90 minutos em inglês ou 24.000 caracteres chineses)",
+    "ru": "Эта расшифровка слишком длинная для режима (не больше примерно 90 минут на английском или 24 000 китайских иероглифов)",
+    "fr": "Cette transcription est trop longue pour un mode (au maximum environ 90 minutes en anglais ou 24 000 caractères chinois)",
+    "de": "Dieses Transkript ist zu lang für einen Modus (höchstens etwa 90 Minuten Englisch oder 24.000 chinesische Zeichen)"
+  },
+  "Earlier versions · {0}": {
+    "ja": "以前のバージョン · {0}",
+    "ko": "이전 버전 · {0}",
+    "es": "Versiones anteriores · {0}",
+    "pt": "Versões anteriores · {0}",
+    "ru": "Прежние версии · {0}",
+    "fr": "Versions précédentes · {0}",
+    "de": "Frühere Versionen · {0}"
+  },
+  "Use this version": {
+    "ja": "このバージョンを使う",
+    "ko": "이 버전 사용",
+    "es": "Usar esta versión",
+    "pt": "Usar esta versão",
+    "ru": "Использовать эту версию",
+    "fr": "Utiliser cette version",
+    "de": "Diese Version verwenden"
+  },
+  "Show all": {
+    "ja": "すべて表示",
+    "ko": "모두 보기",
+    "es": "Mostrar todo",
+    "pt": "Mostrar tudo",
+    "ru": "Показать всё",
+    "fr": "Tout afficher",
+    "de": "Alles anzeigen"
+  },
+  "“{0}”'s answer was too long for one request — a mode that summarises works best on a long file": {
+    "ja": "「{0}」の結果は 1 回のリクエストには長すぎました。長いファイルには要約するモードが最適です",
+    "ko": "“{0}”의 결과가 한 번의 요청에 담기에는 너무 깁니다. 긴 파일에는 요약하는 모드가 가장 잘 맞습니다",
+    "es": "La respuesta de «{0}» era demasiado larga para una sola solicitud; con un archivo largo funciona mejor un modo que resuma",
+    "pt": "A resposta de “{0}” ficou longa demais para uma só solicitação; em um arquivo longo, um modo que resume funciona melhor",
+    "ru": "Ответ «{0}» оказался слишком длинным для одного запроса — для длинного файла лучше подходит режим, который делает краткое изложение",
+    "fr": "La réponse de « {0} » était trop longue pour une seule requête — sur un long fichier, un mode qui résume fonctionne mieux",
+    "de": "Die Antwort von „{0}“ war zu lang für eine Anfrage – für eine lange Datei eignet sich ein zusammenfassender Modus am besten"
+  },
+  "Nothing": {
+    "ja": "なし",
+    "ko": "없음",
+    "es": "Nada",
+    "pt": "Nada",
+    "ru": "Ничего",
+    "fr": "Rien",
+    "de": "Nichts"
+  },
+  "Selected text": {
+    "ja": "選択したテキスト",
+    "ko": "선택한 텍스트",
+    "es": "Texto seleccionado",
+    "pt": "Texto selecionado",
+    "ru": "Выделенный текст",
+    "fr": "Texte sélectionné",
+    "de": "Ausgewählter Text"
+  },
+  "Clipboard": {
+    "ja": "クリップボード",
+    "ko": "클립보드",
+    "es": "Portapapeles",
+    "pt": "Área de transferência",
+    "ru": "Буфер обмена",
+    "fr": "Presse-papiers",
+    "de": "Zwischenablage"
+  },
+  "The selected text or the clipboard's text goes to the clean-up provider (and its backup, when one is set) with the instruction, as reference. It's read as you start dictating; a redo sends none.": {
+    "ja": "選択したテキストまたはクリップボードのテキストは、参考として指示と一緒に整形プロバイダー（バックアップを設定している場合はそちらにも）に送られます。読み取るのは音声入力を始めるときで、やり直しでは送られません。",
+    "ko": "선택한 텍스트나 클립보드의 텍스트가 참고용으로 지시와 함께 다듬기 제공업체(백업을 설정했다면 백업에도)에 전송됩니다. 받아쓰기를 시작할 때 읽으며, 다시 실행할 때는 보내지 않습니다.",
+    "es": "El texto seleccionado o el del portapapeles va al proveedor de limpieza (y a su respaldo, si hay uno) con la instrucción, como referencia. Se lee al empezar a dictar; al rehacer no se envía.",
+    "pt": "O texto selecionado ou o da área de transferência vai para o provedor de limpeza (e para o reserva, se houver um) com a instrução, como referência. Ele é lido quando você começa a ditar; ao refazer, não é enviado.",
+    "ru": "Выделенный текст или текст из буфера обмена отправляется поставщику очистки (и резервному, если он задан) вместе с инструкцией, как справка. Он читается, когда вы начинаете диктовать; при повторе ничего не отправляется.",
+    "fr": "Le texte sélectionné ou celui du presse-papiers va au fournisseur de nettoyage (et à son fournisseur de secours, s’il y en a un) avec l’instruction, comme référence. Il est lu quand vous commencez à dicter ; une reprise n’en envoie pas.",
+    "de": "Der ausgewählte Text oder der Text in der Zwischenablage geht mit der Anweisung als Referenz an deinen Bereinigungsanbieter (und an seinen Ersatz, wenn einer eingerichtet ist). Er wird gelesen, wenn du zu diktieren beginnst; beim Wiederholen wird keiner gesendet."
+  },
+  "Wait for the redo to finish": {
+    "ja": "やり直しが終わるまでお待ちください",
+    "ko": "다시 하기가 끝날 때까지 기다리세요",
+    "es": "Espera a que termine de rehacerse",
+    "pt": "Aguarde o refazer terminar",
+    "ru": "Дождитесь окончания повторной обработки",
+    "fr": "Attendez la fin de la reprise",
+    "de": "Warte, bis die Neubearbeitung fertig ist"
+  },
+  "Subtitles (SRT)…": {
+    "ja": "字幕（SRT）…",
+    "ko": "자막(SRT)…",
+    "es": "Subtítulos (SRT)…",
+    "pt": "Legendas (SRT)…",
+    "ru": "Субтитры (SRT)…",
+    "fr": "Sous-titres (SRT)…",
+    "de": "Untertitel (SRT) …"
+  },
+  "Subtitles (VTT)…": {
+    "ja": "字幕（VTT）…",
+    "ko": "자막(VTT)…",
+    "es": "Subtítulos (VTT)…",
+    "pt": "Legendas (VTT)…",
+    "ru": "Субтитры (VTT)…",
+    "fr": "Sous-titres (VTT)…",
+    "de": "Untertitel (VTT) …"
+  },
+  "Re-transcribe this file to get timed exports": {
+    "ja": "時間付きで書き出すには、このファイルをもう一度文字起こししてください",
+    "ko": "시간 정보가 있는 형식으로 내보내려면 이 파일을 다시 변환하세요",
+    "es": "Vuelve a transcribir este archivo para exportar con tiempos",
+    "pt": "Transcreva este arquivo de novo para exportar com tempos",
+    "ru": "Распознайте этот файл заново, чтобы экспортировать с таймкодами",
+    "fr": "Retranscrivez ce fichier pour exporter avec les horodatages",
+    "de": "Transkribiere diese Datei neu, um mit Zeitangaben zu exportieren"
+  },
+  "Couldn't export the subtitles": {
+    "ja": "字幕を書き出せませんでした",
+    "ko": "자막을 내보낼 수 없습니다",
+    "es": "No se pudieron exportar los subtítulos",
+    "pt": "Não foi possível exportar as legendas",
+    "ru": "Не удалось экспортировать субтитры",
+    "fr": "Impossible d’exporter les sous-titres",
+    "de": "Untertitel konnten nicht exportiert werden"
+  },
+  "Text with timestamps…": {
+    "ja": "タイムスタンプ付きテキスト…",
+    "ko": "타임스탬프가 있는 텍스트…",
+    "es": "Texto con marcas de tiempo…",
+    "pt": "Texto com marcações de tempo…",
+    "ru": "Текст с таймкодами…",
+    "fr": "Texte avec horodatage…",
+    "de": "Text mit Zeitstempeln …"
+  },
+  "Markdown with timestamps…": {
+    "ja": "タイムスタンプ付き Markdown…",
+    "ko": "타임스탬프가 있는 Markdown…",
+    "es": "Markdown con marcas de tiempo…",
+    "pt": "Markdown com marcações de tempo…",
+    "ru": "Markdown с таймкодами…",
+    "fr": "Markdown avec horodatage…",
+    "de": "Markdown mit Zeitstempeln …"
+  },
+  "Recording (WAV)…": {
+    "ja": "録音（WAV）…",
+    "ko": "녹음(WAV)…",
+    "es": "Grabación (WAV)…",
+    "pt": "Gravação (WAV)…",
+    "ru": "Запись (WAV)…",
+    "fr": "Audio (WAV)…",
+    "de": "Aufnahme (WAV) …"
+  },
+  "Couldn't export the text": {
+    "ja": "テキストを書き出せませんでした",
+    "ko": "텍스트를 내보낼 수 없습니다",
+    "es": "No se pudo exportar el texto",
+    "pt": "Não foi possível exportar o texto",
+    "ru": "Не удалось экспортировать текст",
+    "fr": "Impossible d’exporter le texte",
+    "de": "Text konnte nicht exportiert werden"
+  },
+  "In {0}: {1}": {
+    "ja": "{0} では: {1}",
+    "ko": "{0}에서: {1}",
+    "es": "En {0}: {1}",
+    "pt": "Em {0}: {1}",
+    "ru": "В {0}: {1}",
+    "fr": "Dans {0} : {1}",
+    "de": "In {0}: {1}"
+  },
+  "“{0}” took too long to start answering — try again, or choose a faster clean-up model": {
+    "ja": "「{0}」は回答を始めるまでに時間がかかりすぎました。もう一度試すか、より速い整形モデルを選んでください",
+    "ko": "“{0}”이(가) 답을 시작하기까지 너무 오래 걸렸습니다. 다시 시도하거나 더 빠른 다듬기 모델을 선택하세요",
+    "es": "«{0}» tardó demasiado en empezar a responder; inténtalo de nuevo o elige un modelo de limpieza más rápido",
+    "pt": "“{0}” demorou demais para começar a responder; tente de novo ou escolha um modelo de limpeza mais rápido",
+    "ru": "«{0}» слишком долго не начинал отвечать — попробуйте ещё раз или выберите более быструю модель очистки",
+    "fr": "« {0} » a mis trop de temps à commencer à répondre — réessayez ou choisissez un modèle de nettoyage plus rapide",
+    "de": "„{0}“ hat zu lange gebraucht, um mit der Antwort zu beginnen – versuch es noch einmal oder wähle ein schnelleres Bereinigungsmodell"
+  },
+  "Same as clean-up ({0})": {
+    "ja": "整形と同じ（{0}）",
+    "ko": "다듬기와 같음({0})",
+    "es": "Igual que la limpieza ({0})",
+    "pt": "Igual à limpeza ({0})",
+    "ru": "Как у очистки ({0})",
+    "fr": "Comme le nettoyage ({0})",
+    "de": "Wie die Bereinigung ({0})"
+  },
+  "The model this mode's requests use. It must be one the clean-up provider has.": {
+    "ja": "このモードのリクエストが使うモデルです。整形プロバイダーが提供しているモデルである必要があります。",
+    "ko": "이 모드의 요청에 쓰이는 모델입니다. 다듬기 제공업체가 제공하는 모델이어야 합니다.",
+    "es": "El modelo que usan las solicitudes de este modo. Tiene que ser uno que ofrezca el proveedor de limpieza.",
+    "pt": "O modelo que as solicitações deste modo usam. Precisa ser um que o provedor de limpeza ofereça.",
+    "ru": "Модель для запросов этого режима. Она должна быть у поставщика очистки.",
+    "fr": "Le modèle qu’utilisent les requêtes de ce mode. Il doit être proposé par le fournisseur de nettoyage.",
+    "de": "Das Modell, das die Anfragen dieses Modus verwenden. Es muss eines sein, das dein Bereinigungsanbieter anbietet."
+  },
+  "+ {0} more": {
+    "ja": "ほか {0} 件",
+    "ko": "{0}개 더",
+    "es": "+ {0} más",
+    "pt": "+ {0} mais",
+    "ru": "+ ещё {0}",
+    "fr": "+ {0} de plus",
+    "de": "+ {0} weitere"
+  },
+  "Runs in {0}": {
+    "ja": "{0} で実行",
+    "ko": "{0}에서 실행",
+    "es": "Se ejecuta en {0}",
+    "pt": "Executa em {0}",
+    "ru": "Работает в {0}",
+    "fr": "S’exécute dans {0}",
+    "de": "Läuft in {0}"
   }
 }
 

@@ -261,6 +261,8 @@ final class FileTranscriber: ObservableObject {
             }
         } catch {
             watch.cancel()
+            // The text it had, kept before the partial transcript replaces the transcript (WO-147).
+            let replaced = Self.currentVersion(of: record, settings: settings)
             record.chunkTexts = pipeline.completedTranscripts()
             record.status = .failed
             if let failure = error as? PipelineFailure {
@@ -272,6 +274,7 @@ final class FileTranscriber: ObservableObject {
                     ? L("已取消（音频已保存，可重新转写）", "Cancelled (audio saved — you can re-transcribe it)")
                     : error.localizedDescription
             }
+            Self.keep(replaced, in: &record)
             log.debug("transcription stopped: \(record.error ?? "", privacy: .public)")
             controller.account(&record, pipeline: pipeline, polished: nil, discarded: [])
             store(record)
@@ -281,11 +284,25 @@ final class FileTranscriber: ObservableObject {
         record.timing = DictationRecord.Timing(transcription: ProcessInfo.processInfo.systemUptime - started)
         let backupChunks = pipeline.backupChunkCount()
         if backupChunks > 0 { record.timing?.transcriptionBackupChunks = backupChunks }
+        // The text it had, a mode's notes say, kept as its newest earlier version before the new transcript replaces it
+        // (WO-147), as a redo keeps it: "Use this version" brings it back with its mode's chip.
+        let earlier = Self.currentVersion(of: record, settings: settings)
         record.chunkTexts = pipeline.completedTranscripts()
         record.rawText = raw
-        // A new transcript supersedes the clean-up of an earlier run.
+        // Where each chunk is in the recording, for its subtitles (WO-153): this transcript's, replacing an earlier run's.
+        record.chunkTimes = Subtitles.times(pipeline.chunkTimes())
+        // A new transcript supersedes the clean-up of an earlier run, and a mode's rewrite of it (WO-145): the entry is the
+        // file's own again, its chip no longer the mode's. The text it had is its newest earlier version.
         record.polishedText = nil
+        record.insertedText = nil
+        if record.isCustom {
+            record.mode = nil
+            record.customModeName = nil
+            record.customModeID = nil
+        }
+        record.versionLabel = nil
         record.error = nil
+        Self.keep(earlier, in: &record)
 
         var polished: SegmentedPolishResult?
         if raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -321,6 +338,20 @@ final class FileTranscriber: ObservableObject {
         log.debug("transcribed \(record.sourceName ?? "", privacy: .public): \(String(format: "%.0f", record.duration))s, \(total) segments, \(record.status.rawValue, privacy: .public)")
         controller.account(&record, pipeline: pipeline, polished: polished, discarded: [])
         store(record)
+    }
+
+    /// The text `record` has now as a version (WO-147), labelled with what made it: the mode's name under a mode, else
+    /// the clean-up's label ("As said" for a transcript).
+    private static func currentVersion(of record: DictationRecord, settings: AppSettings) -> EarlierVersion {
+        let strength = settings.dictationSettings(profileID: record.profileID, recommendation: record.recommendation).effectiveStrength
+        return record.currentVersion(label: record.currentLabel(strength: strength))
+    }
+
+    /// Keeps `earlier`, the text the record had before this transcript, as its newest earlier version when
+    /// `RedoVersions.keptBeforeRetranscribe` says so (WO-147): not blank, and not the new transcript itself.
+    private static func keep(_ earlier: EarlierVersion, in record: inout DictationRecord) {
+        guard RedoVersions.keptBeforeRetranscribe(current: earlier.text, newTranscript: record.rawText) else { return }
+        record.keep(earlier)
     }
 
     // MARK: - Off the main actor

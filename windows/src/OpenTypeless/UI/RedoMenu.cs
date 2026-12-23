@@ -17,8 +17,29 @@ public static class RedoMenu
         record.Status is DictationStatus.Done or DictationStatus.PolishFailed
         && !record.IsFile && !record.IsRequest && record.RawText.Trim().Length > 0;
 
+    /// <summary>A transcribed file that finished with a transcript (WO-145): its More menu has As a mode › only.</summary>
+    public static bool AppliesAsMode(DictationRecord record) =>
+        record.Status is DictationStatus.Done or DictationStatus.PolishFailed && record.IsFile && !record.IsRequest && HasTranscript(record);
+
     /// <summary>Whether the record has a raw transcript a mode can run on (WO-136).</summary>
     public static bool HasTranscript(DictationRecord record) => record.RawText.Trim().Length > 0;
+
+    /// <summary>
+    /// Why a mode can't run on the record: a file's transcript past <see cref="CustomModes.FileTranscriptLimit"/> (WO-145);
+    /// null when it can.
+    /// </summary>
+    public static string? ModeBlocked(DictationRecord record) =>
+        record.IsFile && HasTranscript(record) && !CustomModes.FitsFile(record.RawText) ? CustomModes.FileTooLong : null;
+
+    /// <summary>
+    /// History's More menu for the record (WO-163), in the order both apps draw it: <see cref="HistoryMenus.More"/> with
+    /// the record's facts. A file's timed exports (subtitles, text with timestamps) need the chunks' times
+    /// (<see cref="DictationRecord.ChunkTimes"/>, WO-153), and come from the transcript, never from a mode's rewrite. While
+    /// the record is being worked on (<paramref name="active"/>) only the recording's items show. As macOS'.
+    /// </summary>
+    public static List<HistoryMenuItem> More(DictationRecord record, bool modesOn, bool active = false) =>
+        HistoryMenus.More(isFile: record.IsFile, hasTranscript: !active && (AppliesTo(record) || AppliesAsMode(record)),
+                          modesOn: modesOn, hasTimes: record.ChunkTimes is { Count: > 0 }, hasAudio: record.HasAudio);
 
     /// <summary>
     /// The title of the comparison of what went in with the transcript: "What “Email reply” changed" for a custom mode's
@@ -33,7 +54,11 @@ public static class RedoMenu
     /// The submenus: clean up again, translate into, and, while one of the speaker's modes is on, "As a mode" with each of
     /// them by name (WO-136; disabled for a record with no transcript).
     /// </summary>
-    public static IEnumerable<MenuFlyoutItemBase> Items(DictationRecord record, SessionController controller)
+    public static IEnumerable<MenuFlyoutItemBase> Items(DictationRecord record, SessionController controller) =>
+        [CleanUpItem(record, controller), TranslateItem(record, controller), .. ModeItems(record, controller)];
+
+    /// <summary>"Clean up again ›" with each strength, and the raw transcript.</summary>
+    public static MenuFlyoutSubItem CleanUpItem(DictationRecord record, SessionController controller)
     {
         var cleanUp = new MenuFlyoutSubItem { Text = L("重新整理", "Clean up again") };
         foreach (var strength in PolishStrengths.All)
@@ -42,6 +67,12 @@ public static class RedoMenu
             item.Click += (_, _) => controller.Redo(record, new RedoChoice.CleanUp(strength));
             cleanUp.Items.Add(item);
         }
+        return cleanUp;
+    }
+
+    /// <summary>"Translate into ›" with each language by its own name.</summary>
+    public static MenuFlyoutSubItem TranslateItem(DictationRecord record, SessionController controller)
+    {
         var translate = new MenuFlyoutSubItem { Text = L("翻译成", "Translate into") };
         foreach (var language in TranslationLanguages.All)
         {
@@ -49,9 +80,20 @@ public static class RedoMenu
             item.Click += (_, _) => controller.Redo(record, new RedoChoice.Translate(new TranslationTarget(language)));
             translate.Items.Add(item);
         }
+        return translate;
+    }
+
+    /// <summary>
+    /// "As a mode ›" with each of the speaker's modes that's on, by name (WO-136); none while no mode is on. Disabled for
+    /// a record with no transcript, and for a file whose transcript is too long (WO-145), with the reason under it. A
+    /// transcribed file's More menu has these only.
+    /// </summary>
+    public static IEnumerable<MenuFlyoutItemBase> ModeItems(DictationRecord record, SessionController controller)
+    {
         var modes = AppSettings.Shared.CustomModes.Where(m => m.IsOn).ToList();
-        if (modes.Count == 0) return [cleanUp, translate];
-        var asMode = new MenuFlyoutSubItem { Text = L("用模式", "As a mode"), IsEnabled = HasTranscript(record) };
+        if (modes.Count == 0) return [];
+        var blocked = ModeBlocked(record);
+        var asMode = new MenuFlyoutSubItem { Text = L("用模式", "As a mode"), IsEnabled = HasTranscript(record) && blocked == null };
         foreach (var mode in modes)
         {
             var item = new MenuFlyoutItem { Text = mode.Name };
@@ -59,6 +101,7 @@ public static class RedoMenu
             item.Click += (_, _) => controller.Redo(record, new RedoChoice.Mode(id));
             asMode.Items.Add(item);
         }
-        return [cleanUp, translate, asMode];
+        if (blocked == null) return [asMode];
+        return [asMode, new MenuFlyoutItem { Text = blocked, IsEnabled = false }];
     }
 }

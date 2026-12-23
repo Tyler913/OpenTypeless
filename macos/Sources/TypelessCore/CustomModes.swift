@@ -11,13 +11,50 @@ public struct CustomMode: Codable, Equatable, Sendable, Identifiable {
     /// The speaker's own text, sent with what they say. Never written to the log.
     public var instruction: String
     public var isOn: Bool
+    /// What the mode's request takes as context (WO-152): the selected text or the clipboard, read as the speaker
+    /// dictates; nil (as an older settings file has it) is nothing.
+    public var context: ModeContext?
+    /// The model the mode's request asks the clean-up provider for (WO-161); nil (as an older settings file has it) is the
+    /// clean-up's own model. Saved under "model" only when set.
+    public var model: String?
 
-    public init(id: String = UUID().uuidString, name: String, instruction: String, isOn: Bool = true) {
+    public init(id: String = UUID().uuidString, name: String, instruction: String, isOn: Bool = true,
+                context: ModeContext? = nil, model: String? = nil) {
         self.id = id
         self.name = name
         self.instruction = instruction
         self.isOn = isOn
+        self.context = context
+        self.model = model
     }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, name, instruction, isOn, context, model
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(String.self, forKey: .id)
+        name = try container.decode(String.self, forKey: .name)
+        instruction = try container.decode(String.self, forKey: .instruction)
+        isOn = try container.decode(Bool.self, forKey: .isOn)
+        // A value a later version wrote, that this one doesn't know, is nothing: the mode itself still loads.
+        let raw: String? = (try? container.decodeIfPresent(String.self, forKey: .context)) ?? nil
+        context = raw.flatMap { ModeContext(rawValue: $0) }
+        // WO-161: a model that isn't a string, or is blank, is none: the clean-up's.
+        let rawModel: String? = (try? container.decodeIfPresent(String.self, forKey: .model)) ?? nil
+        model = CustomModes.keptModel(rawModel)
+    }
+}
+
+/// What a mode's request takes as context besides what's said (WO-152), saved under "context" as Windows saves it.
+public enum ModeContext: String, Codable, CaseIterable, Equatable, Sendable {
+    /// Nothing ("none" in a settings file; kept as nil).
+    case nothing = "none"
+    /// The text selected in the app in front as the recording starts.
+    case selection
+    /// The clipboard's plain text, read as the recording starts (WO-157).
+    case clipboard
 }
 
 public enum CustomModes {
@@ -33,6 +70,72 @@ public enum CustomModes {
     public static let badgeWordMinimum = 6
     /// A custom mode's History entry's `mode`: it counts as a dictation (`HistoryKind.of`), and is billed as a clean-up.
     public static let recordMode = "custom"
+    /// A transcribed file's transcript a mode runs on (WO-145) has at most this many tokens, by `tokenEstimate` (WO-149):
+    /// one request on the whole of it, which many fast models' context windows still take. About 96,000 English characters
+    /// (90 minutes of speech) or 24,000 Chinese ones.
+    public static let fileTokenLimit = 24_000
+    /// `fileTokenLimit` as an approximate count of English characters (four a token). `fitsFile` goes by tokens, so a
+    /// Chinese transcript's limit is a quarter of this.
+    public static let fileTranscriptLimit = fileTokenLimit * 4
+
+    /// About how many tokens `text` is (WO-149): a CJK character (an ideograph, kana, hangul or CJK punctuation, as
+    /// `TranscriptJoiner.isCJK` has them) is one; any other run of Unicode scalars between them is a quarter token a
+    /// scalar, rounded up for the run. The same as Windows'.
+    public static func tokenEstimate(_ text: String) -> Int {
+        var tokens = 0
+        var run = 0
+        for scalar in text.unicodeScalars {
+            if TranscriptJoiner.isCJK(scalar) {
+                tokens += (run + 3) / 4 + 1
+                run = 0
+            } else {
+                run += 1
+            }
+        }
+        return tokens + (run + 3) / 4
+    }
+
+    /// Whether a mode can run on a transcribed file's `transcript` (WO-145): one with some text, trimmed, and at most
+    /// `fileTokenLimit` tokens by `tokenEstimate` (WO-149).
+    public static func fitsFile(_ transcript: String) -> Bool {
+        let trimmed = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
+        return !trimmed.isEmpty && tokenEstimate(trimmed) <= fileTokenLimit
+    }
+
+    /// Why a mode can't run on a file's transcript that's too long, as the menu says it, in the speaker's terms.
+    public static var fileTooLong: String {
+        L("这段转写太长，模式最多处理约 90 分钟的英语或 24,000 个汉字",
+          "This transcript is too long for a mode (about 90 minutes of English or 24,000 Chinese characters at most)")
+    }
+
+    /// A mode's whole request's cap, in seconds (WO-149): long enough for its longest answer
+    /// (`CustomModePrompt.maxTokens`) at 40 tokens a second, plus 30, and at most 300. Every mode's request has it, a
+    /// dictation's included; for a short dictation it's more than the clean-up's own cap, never less.
+    public static func totalTimeout(transcript: String) -> Double {
+        min(300, 30 + Double(CustomModePrompt.maxTokens(transcript: transcript)) / 40)
+    }
+
+    /// A mode's request's first-token deadline, in seconds (WO-158): the clean-up's 10, plus a second for every whole
+    /// 1,000 tokens of `transcript` (`tokenEstimate`, integer division), and at most 45. A long file's prompt can take a
+    /// queued or reasoning model a while to start answering; a dictation under 1,000 tokens keeps exactly 10.
+    public static func firstTokenTimeout(transcript: String) -> Double {
+        Double(min(45, 10 + tokenEstimate(transcript) / 1_000))
+    }
+
+    /// What a redo as the mode `modeName` says when its answer can't go in (WO-149): on a file whose request timed out
+    /// (`timedOut`, WO-158), that it took too long to start and what to try; on a file whose answer was cut off, that it
+    /// was too long for one request and what works better; otherwise that it couldn't run.
+    public static func redoFailure(modeName: String, isFile: Bool, fallback: PolishFallback?, timedOut: Bool = false) -> String {
+        if isFile, timedOut {
+            return L("“\(modeName)”迟迟没有开始回答——请重试，或换一个更快的整理模型",
+                     "“\(modeName)” took too long to start answering — try again, or choose a faster clean-up model")
+        }
+        if isFile, fallback == .truncated {
+            return L("“\(modeName)”的结果太长，一次请求写不完——长文件最适合用做总结的模式",
+                     "“\(modeName)”'s answer was too long for one request — a mode that summarises works best on a long file")
+        }
+        return L("未能运行“\(modeName)”，记录没有改动", "Couldn't run “\(modeName)” — the entry is unchanged")
+    }
 
     /// Whether a History entry's `mode` is a custom mode's.
     public static func isCustom(mode: String?) -> Bool { mode == recordMode }
@@ -121,9 +224,16 @@ public enum CustomModes {
             guard !kept.contains(where: { $0.id == mode.id }),
                   validate(name: mode.name, instruction: mode.instruction, existing: kept) == nil else { continue }
             kept.append(CustomMode(id: mode.id, name: trimmedName(mode.name), instruction: trimmedInstruction(mode.instruction),
-                                   isOn: mode.isOn))
+                                   isOn: mode.isOn, context: mode.context == .nothing ? nil : mode.context,
+                                   model: keptModel(mode.model)))
         }
         return (kept, modes.count - kept.count)
+    }
+
+    /// A mode's model as it's kept (WO-161): trimmed, and nil when that leaves nothing (the clean-up's own model).
+    public static func keptModel(_ model: String?) -> String? {
+        guard let trimmed = model?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty else { return nil }
+        return trimmed
     }
 
     /// The modes saved in `data` (a JSON array, as `encode` writes it), as `kept` takes them.
@@ -188,7 +298,79 @@ public enum CustomModes {
         ]
     }
 
+    // MARK: Ahead of time
+
+    /// At most this many of a mode's requests start ahead of time in one dictation (WO-155): a mode's answer is long, and
+    /// a provider bills what it streamed before a cancel, which the ledger never sees.
+    public static let speculationLimit = 3
+
+    /// Whether a mode's request may start while the speaker pauses (WO-144): not while this month's spend is near the
+    /// monthly limit or past it (`spend`: the month's spend and the limit, nil without one), as `EarlyPolish.allowed`, nor
+    /// once `started` (this dictation's requests started ahead of time so far, WO-155) has reached `speculationLimit`, nor
+    /// while the context the mode takes isn't in yet (`contextReady`, WO-157: true for a mode with none and for the
+    /// clipboard, read as the recording starts; for the selection, once its read has finished, with or without text).
+    public static func speculates(spend: (spent: Double, limit: Double)?, started: Int = 0, contextReady: Bool = true) -> Bool {
+        guard contextReady, started < speculationLimit else { return false }
+        guard let spend else { return true }
+        return SpendLimit.level(spent: spend.spent, limit: spend.limit) == .none
+    }
+
     // MARK: Running a mode
+
+    /// `route` as a mode's request goes (WO-144): with the mode's `instruction`. The request started while the speaker
+    /// pauses, the one sent at release and a redo's all go through here, so a request taken over at release is the one
+    /// release would have sent. `appPreferences` are the profile's own preferences for the app it's spoken in (WO-141,
+    /// "" for none), sent after the instruction as data; `context` the text the mode takes as context (WO-152: the
+    /// selection or the clipboard, "" for none), sent after them as data. `model`: the mode's own model (WO-161), asked
+    /// for instead of the route's; nil (or blank) keeps the route's.
+    public static func route(_ route: PolishRoute, instruction: String, appPreferences: String = "",
+                             context: String = "", model: String? = nil) -> PolishRoute {
+        var dressed = route
+        dressed.options.customInstruction = instruction
+        dressed.options.customAppPreferences = appPreferences.isEmpty ? nil : appPreferences
+        dressed.options.customContext = context.isEmpty ? nil : context
+        if let model = keptModel(model), model != dressed.options.model {
+            // The route's OpenRouter metadata and host were for its own model: the session builds the mode's route with
+            // the mode's model (and its own), so here they're only dropped.
+            dressed.options.model = model
+            dressed.options.modelInfo = nil
+            dressed.options.host = nil
+        }
+        return dressed
+    }
+
+    /// The clean-up's `primary` route and its `backup` as `mode`'s request goes by them (WO-161): both with the
+    /// instruction, the app's preferences and the context (`route`); the primary asks for the mode's own model when it has
+    /// one, and the backup keeps the backup's model.
+    public static func routes(primary: PolishRoute, backup: PolishRoute?, mode: CustomMode, appPreferences: String = "",
+                              context: String = "") -> (primary: PolishRoute, backup: PolishRoute?) {
+        let first = route(primary, instruction: mode.instruction, appPreferences: appPreferences, context: context,
+                          model: mode.model)
+        let second = backup.map { route($0, instruction: mode.instruction, appPreferences: appPreferences, context: context) }
+        return (first, second)
+    }
+
+    /// The text `mode`'s request takes as context (WO-152): the selection read as its recording started, or the
+    /// clipboard's text, whichever source the mode has turned on, capped (`cappedContext`); "" when it has none, or when
+    /// what it reads was missing or empty (the mode runs all the same). A source the mode doesn't have is never used.
+    public static func contextText(for mode: CustomMode, selection: String?, clipboard: String?) -> String {
+        switch mode.context {
+        case .selection?: return cappedContext(selection ?? "")
+        case .clipboard?: return cappedContext(clipboard ?? "")
+        default: return ""
+        }
+    }
+
+    /// A mode's context's most characters (WO-152): a longer one keeps its head, with "…".
+    public static let contextLimit = 8_000
+
+    /// `text` as a mode's context goes (WO-152): trimmed, and past `contextLimit` characters its head, trimmed, with
+    /// "…". "" when there's nothing in it. Capping it again changes nothing.
+    public static func cappedContext(_ text: String) -> String {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.count > contextLimit else { return trimmed }
+        return String(trimmed.prefix(contextLimit)).trimmingCharacters(in: .whitespacesAndNewlines) + "…"
+    }
 
     /// Why a mode's answer can't go in: none came back, or it was cut off. Anything else is the speaker's to judge: the
     /// instruction may restructure, summarise or translate, so the clean-up's guards don't apply.
@@ -210,9 +392,13 @@ public enum CustomModes {
         let start = ProcessInfo.processInfo.systemUptime
         let policy = RetryPolicy(maxAttempts: 2, retriesTimeouts: false)
         let answer: HedgedPolishResult
+        // WO-149: its own cap, by the answer it may write; WO-158: its own first-token deadline, by its prompt.
+        let total = totalTimeout(transcript: transcript)
+        let firstToken = firstTokenTimeout(transcript: transcript)
         do {
             answer = try await policy.run { _ in
-                try await HedgedPolish.run(transcript: transcript, primary: primary, backup: backup, onPartial: onPartial)
+                try await HedgedPolish.run(transcript: transcript, primary: primary, backup: backup, totalTimeout: total,
+                                           firstTokenTimeout: firstToken, onPartial: onPartial)
             }
         } catch {
             throw APIError.from(error)
@@ -223,5 +409,65 @@ public enum CustomModes {
         let part = SegmentedPolishResult.Part(transcript: transcript, answer: answer, fallback: unusable, error: nil)
         return SegmentedPolishResult(text: text, parts: [part], firstTokenSeconds: answer.firstTokenSeconds,
                                      totalSeconds: ProcessInfo.processInfo.systemUptime - start)
+    }
+}
+
+/// What became of a mode's request started while the speaker paused, as release finds it (WO-148, `ModeSpeculation.adopts`).
+/// As Windows'.
+public enum SpeculationState: String, CaseIterable, Equatable, Sendable {
+    /// Still out.
+    case running
+    /// An answer came back, usable or not.
+    case answered
+    /// It threw an error (a timeout, a 429, a dropped connection): not a cancel.
+    case errored
+    /// It was cancelled.
+    case cancelled
+}
+
+/// A mode's request started while the speaker paused (WO-144), or the one the dictation would send at release: what it
+/// runs on and with. `reuses` says whether release takes the one started over or drops it. As Windows'.
+public struct ModeSpeculation: Equatable, Sendable {
+    /// The laid-out transcript, line breaks said at its ends included (`SpokenLayout.LaidOut.text`).
+    public var transcript: String
+    /// The mode's `id`; nil when no mode runs.
+    public var modeID: String?
+    /// The mode's instruction as it's sent. Compared, never logged.
+    public var instruction: String
+    /// The translation chord's language (`TranslationTarget.id`) when one took the recording from the mode; nil otherwise.
+    public var translation: String?
+    /// The context it's sent with (WO-152: the selection or the clipboard, capped; "" for none). Compared, never logged.
+    public var context: String
+    /// The mode's own model (WO-161, `CustomMode.model`); "" for the clean-up's.
+    public var model: String
+
+    public init(transcript: String, modeID: String?, instruction: String, translation: String? = nil, context: String = "",
+                model: String = "") {
+        self.transcript = transcript
+        self.modeID = modeID
+        self.instruction = instruction
+        self.translation = translation
+        self.context = context
+        self.model = model
+    }
+
+    /// Whether release takes over the request `speculated` started: the same mode, with the same instruction, context
+    /// (a selection read only after the pause drops it, WO-152) and model (WO-161), on the same transcript (scalar by
+    /// scalar), and no translation chord on either. Otherwise it's dropped (and billed, if in).
+    public static func reuses(speculated: ModeSpeculation, released: ModeSpeculation) -> Bool {
+        guard let id = speculated.modeID, !id.isEmpty, id == released.modeID,
+              speculated.translation == nil, released.translation == nil else { return false }
+        return speculated.transcript.unicodeScalars.elementsEqual(released.transcript.unicodeScalars)
+            && speculated.instruction.unicodeScalars.elementsEqual(released.instruction.unicodeScalars)
+            && speculated.context.unicodeScalars.elementsEqual(released.context.unicodeScalars)
+            && speculated.model == released.model
+    }
+
+    /// Whether release takes over the request `speculated` started, in `state` (WO-148): when it `reuses` it and the
+    /// request is still out or has answered (usable or not: the same request would most likely answer the same). One that
+    /// threw an error (a first-token timeout, a 429) is dropped, with nothing to bill, and the mode is sent again; so is
+    /// one that was cancelled.
+    public static func adopts(speculated: ModeSpeculation, released: ModeSpeculation, state: SpeculationState) -> Bool {
+        (state == .running || state == .answered) && reuses(speculated: speculated, released: released)
     }
 }

@@ -17,7 +17,8 @@
 # the app it belongs to; a change to this file builds both.
 #
 # "CI passed" is the one check to require in branch protection. It fails if any build that ran failed, and
-# passes when no build needed to run, so a macOS-only pull request isn't left waiting for a Windows build.
+# passes when no build needed to run, so a macOS-only pull request isn't left waiting for a Windows build. It also
+# passes, with a warning, when all that's missing is an arm64 Mac that GitHub had no runner for (check_gate.py).
 name: CI
 
 on:
@@ -186,9 +187,17 @@ jobs:
       cancel-in-progress: false
     steps:
       - uses: actions/download-artifact@v8
+        id: macos-arm64
         continue-on-error: true
         with:
           name: snapshots-macos-arm64
+          path: shots/macos
+      # An arm64 job that got no runner made no pictures (PR 123): the Intel job's are the same pages, without the live ones.
+      - uses: actions/download-artifact@v8
+        if: steps.macos-arm64.outcome == 'failure'
+        continue-on-error: true
+        with:
+          name: snapshots-macos-x64
           path: shots/macos
       - uses: actions/download-artifact@v8
         continue-on-error: true
@@ -216,10 +225,37 @@ jobs:
           url="https://github.com/$REPO.git"
           if git fetch -q --depth 1 "$url" ci-screenshots; then git checkout -q --detach FETCH_HEAD; fi
           git checkout -q --orphan next
-          rm -rf "$FOLDER"
+          # WO-140: only the platforms this run has pictures of are replaced. A platform whose job made none (a macOS
+          # job that got no runner) keeps its last pictures, so the cut-line baseline survives; SOURCE.txt says, one
+          # line per platform, which commit and run each folder is from, and (WO-151) when: `<platform> <sha> <run>
+          # <time>`. A replaced platform gets this run's time; a kept one keeps its own, or the folder's old `time` when
+          # its line had none (written before WO-151), so trim_baseline.py can tell which folder's platform is newer.
           mkdir -p "$FOLDER"
-          cp -R ../shots/. "$FOLDER/"
-          printf 'commit %s\nrun %s\ntime %s\n' "$SHA" "$GITHUB_RUN_ID" "$(date -u +%s)" > "$FOLDER/SOURCE.txt"
+          now=$(date -u +%s)
+          previous=$(cat "$FOLDER/SOURCE.txt" 2>/dev/null || true)
+          previous_time=$(printf '%s\n' "$previous" | sed -n 's/^time //p' | head -n 1)
+          platforms=""
+          for platform in macos windows; do
+            if [ -d "../shots/$platform" ]; then
+              rm -rf "${FOLDER:?}/$platform"
+              cp -R "../shots/$platform" "$FOLDER/$platform"
+              platforms+="$platform $SHA $GITHUB_RUN_ID $now"$'\n'
+            elif [ -d "$FOLDER/$platform" ]; then
+              kept=$(printf '%s\n' "$previous" | sed -n "s/^$platform //p" | head -n 1)
+              if [ -z "$kept" ]; then
+                commit=$(printf '%s\n' "$previous" | sed -n 's/^commit //p' | head -n 1)
+                run=$(printf '%s\n' "$previous" | sed -n 's/^run //p' | head -n 1)
+                kept="${commit:-unknown} ${run:-unknown}"
+              fi
+              read -r kept_commit kept_run kept_time _ <<< "$kept"
+              kept_time=${kept_time:-${previous_time:-0}}
+              platforms+="$platform ${kept_commit:-unknown} ${kept_run:-unknown} $kept_time"$'\n'
+              echo "Kept $FOLDER/$platform (${kept_commit:-unknown} ${kept_run:-unknown}): this run made no $platform pictures."
+            fi
+          done
+          find "$FOLDER" -mindepth 1 -maxdepth 1 ! -name macos ! -name windows -exec rm -rf {} +
+          { printf 'commit %s\nrun %s\ntime %s\n' "$SHA" "$GITHUB_RUN_ID" "$now"; printf '%s' "$platforms"; } \
+            > "$FOLDER/SOURCE.txt"
           # The six most recent folders stay.
           for dir in */; do
             dir=${dir%/}
@@ -244,9 +280,14 @@ jobs:
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions: # to see whether the arm64 Mac never came (scripts/ci/check_gate.py), nothing else
+      contents: read
+      actions: read
+      checks: read
     steps:
       - uses: actions/checkout@v7
       - name: Require all selected builds and shared checks to succeed
         env:
           CI_NEEDS: ${{ toJSON(needs) }}
+          GH_TOKEN: ${{ github.token }}
         run: python3 scripts/ci/check_gate.py

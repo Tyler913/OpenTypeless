@@ -1,5 +1,5 @@
 {
-  "comment": "WO-124: the speaker's own modes (CustomModes): what makes a mode (validate: trimming, duplicates without regard to case, length limits, the 7th refused), the capsule's badge for long and CJK names (WO-134: cut at the last space, or failing one the last hyphen, that keeps at least badgeWordMinimum characters; otherwise at a character), the first free key slot, and what's kept of a saved or imported list (at most 6). Shared by macos/Tests/TypelessCoreTests/CustomModeTests.swift and windows/tests/TypelessCore.Tests/CustomModeTests.cs.",
+  "comment": "WO-124: the speaker's own modes (CustomModes): what makes a mode (validate: trimming, duplicates without regard to case, length limits, the 7th refused), the capsule's badge for long and CJK names (WO-134: cut at the last space, or failing one the last hyphen, that keeps at least badgeWordMinimum characters; otherwise at a character), the first free key slot, and what's kept of a saved or imported list (at most 6). Shared by macos/Tests/TypelessCoreTests/CustomModeTests.swift and windows/tests/TypelessCore.Tests/CustomModeTests.cs. WO-144: speculation says whether release takes over a mode's request started while the speaker paused (the same laid-out transcript, scalar by scalar, mode and instruction, and no translation chord), speculationSpend when one may start (not near the spend limit). WO-145: fileTranscripts, whether a mode can run on a transcribed file's transcript (at most fileTranscriptLimit characters, trimmed, CJK, emoji and an accented letter one each); each transcript is before + unit × count + after. WO-148: a speculation case with a state (running, answered, errored, cancelled) also says whether release adopts it: only one still out or answered. WO-155: speculationSpend's started is how many this dictation started ahead of time already: at most speculationLimit (3). WO-149: fileTranscripts give each transcript's tokenEstimate (a CJK character one token, any other run of scalars a quarter token each, rounded up) and whether it fits fileTokenLimit tokens, trimmed; fileTranscriptLimit is that limit in English characters (4 a token). modeTimeout: a mode's request's whole cap, min(300, 30 + maxTokens / 40) seconds. WO-152: speculation compares the context too; modeContext is how a mode's context is saved. WO-157: speculationSpend's contextReady (absent: true) is whether the context the mode takes is in: none starts while it isn't, and that doesn't count toward the limit. WO-158: modeFirstToken, a mode's request's first-token deadline, min(45, 10 + tokenEstimate / 1000) seconds in integer division (each transcript is unit × count); redoFailure, which message a redo as a mode gives (tookTooLong: a file whose request timed out; tooLong: a file whose answer was cut off; couldntRun: anything else). WO-161: modeModel, how a mode's own model is saved and which model each route asks for; speculation compares the model too.",
   "limit": 6,
   "nameLimit": 24,
   "instructionLimit": 1500,
@@ -396,5 +396,881 @@
       "kept": [],
       "dropped": 0
     }
-  ]
+  ],
+  "fileTokenLimit": 24000,
+  "fileTranscriptLimit": 96000,
+  "fileTranscripts": [
+    {
+      "name": "English at the limit (96,000 letters, 24,000 tokens)",
+      "before": "",
+      "unit": "a",
+      "count": 96000,
+      "after": "",
+      "tokenEstimate": 24000,
+      "fits": true
+    },
+    {
+      "name": "English over the limit",
+      "before": "",
+      "unit": "a",
+      "count": 96001,
+      "after": "",
+      "tokenEstimate": 24001,
+      "fits": false
+    },
+    {
+      "name": "English words under the limit",
+      "before": "",
+      "unit": "tell sam the meeting moved ",
+      "count": 3500,
+      "after": "",
+      "tokenEstimate": 23625,
+      "fits": true
+    },
+    {
+      "name": "English words over the limit",
+      "before": "",
+      "unit": "tell sam the meeting moved ",
+      "count": 3600,
+      "after": "",
+      "tokenEstimate": 24300,
+      "fits": false
+    },
+    {
+      "name": "white space at the ends isn't counted",
+      "before": "  ",
+      "unit": "a",
+      "count": 96000,
+      "after": "\n",
+      "tokenEstimate": 24001,
+      "fits": true
+    },
+    {
+      "name": "CJK at the limit, a token a character",
+      "before": "",
+      "unit": "会",
+      "count": 24000,
+      "after": "",
+      "tokenEstimate": 24000,
+      "fits": true
+    },
+    {
+      "name": "CJK over the limit",
+      "before": "",
+      "unit": "会",
+      "count": 24001,
+      "after": "",
+      "tokenEstimate": 24001,
+      "fits": false
+    },
+    {
+      "name": "CJK that was under 3.20.0's 60,000 characters is over now",
+      "before": "",
+      "unit": "会",
+      "count": 60000,
+      "after": "",
+      "tokenEstimate": 60000,
+      "fits": false
+    },
+    {
+      "name": "mixed text: each run of Latin rounded up",
+      "before": "Meeting: ",
+      "unit": "会议 notes ",
+      "count": 5999,
+      "after": "",
+      "tokenEstimate": 23999,
+      "fits": true
+    },
+    {
+      "name": "mixed text over the limit",
+      "before": "Meeting: ",
+      "unit": "会议 notes ",
+      "count": 6000,
+      "after": "",
+      "tokenEstimate": 24003,
+      "fits": false
+    },
+    {
+      "name": "kana and hangul are a token each",
+      "before": "Hello, ",
+      "unit": "こんにちは안녕하세요",
+      "count": 1,
+      "after": " world",
+      "tokenEstimate": 14,
+      "fits": true
+    },
+    {
+      "name": "an emoji is a quarter token, as a letter",
+      "before": "",
+      "unit": "👍",
+      "count": 96000,
+      "after": "",
+      "tokenEstimate": 24000,
+      "fits": true
+    },
+    {
+      "name": "an emoji with a skin tone is two scalars",
+      "before": "",
+      "unit": "👍🏽",
+      "count": 48001,
+      "after": "",
+      "tokenEstimate": 24001,
+      "fits": false
+    },
+    {
+      "name": "an accented letter written as two scalars",
+      "before": "",
+      "unit": "é",
+      "count": 48000,
+      "after": "",
+      "tokenEstimate": 24000,
+      "fits": true
+    },
+    {
+      "name": "blank",
+      "before": "",
+      "unit": " ",
+      "count": 3,
+      "after": "\n",
+      "tokenEstimate": 1,
+      "fits": false
+    }
+  ],
+  "modeTimeout": [
+    {
+      "name": "a 20-character dictation",
+      "unit": "a",
+      "count": 20,
+      "maxTokens": 1024,
+      "seconds": 55.6
+    },
+    {
+      "name": "2,000 characters",
+      "unit": "a",
+      "count": 2000,
+      "maxTokens": 6000,
+      "seconds": 180.0
+    },
+    {
+      "name": "60,000 characters",
+      "unit": "a",
+      "count": 60000,
+      "maxTokens": 8192,
+      "seconds": 234.8
+    }
+  ],
+  "speculation": [
+    {
+      "name": "the same transcript, mode and instruction",
+      "speculated": {
+        "transcript": "tell sam the meeting moved\n",
+        "modeID": "snapshot-mode-email",
+        "instruction": "Turn what I said into a reply email.",
+        "translation": null
+      },
+      "released": {
+        "transcript": "tell sam the meeting moved\n",
+        "modeID": "snapshot-mode-email",
+        "instruction": "Turn what I said into a reply email.",
+        "translation": null
+      },
+      "reuses": true
+    },
+    {
+      "name": "the speaker went on",
+      "speculated": {
+        "transcript": "tell sam the meeting moved\n",
+        "modeID": "snapshot-mode-email",
+        "instruction": "Turn what I said into a reply email.",
+        "translation": null
+      },
+      "released": {
+        "transcript": "tell sam the meeting moved to thursday\n",
+        "modeID": "snapshot-mode-email",
+        "instruction": "Turn what I said into a reply email.",
+        "translation": null
+      },
+      "reuses": false
+    },
+    {
+      "name": "a line break said at the end",
+      "speculated": {
+        "transcript": "tell sam the meeting moved\n",
+        "modeID": "snapshot-mode-email",
+        "instruction": "Turn what I said into a reply email.",
+        "translation": null
+      },
+      "released": {
+        "transcript": "tell sam the meeting moved",
+        "modeID": "snapshot-mode-email",
+        "instruction": "Turn what I said into a reply email.",
+        "translation": null
+      },
+      "reuses": false
+    },
+    {
+      "name": "another mode",
+      "speculated": {
+        "transcript": "tell sam the meeting moved\n",
+        "modeID": "snapshot-mode-email",
+        "instruction": "Turn what I said into a reply email.",
+        "translation": null
+      },
+      "released": {
+        "transcript": "tell sam the meeting moved\n",
+        "modeID": "snapshot-mode-notes",
+        "instruction": "Turn what I said into a reply email.",
+        "translation": null
+      },
+      "reuses": false
+    },
+    {
+      "name": "the instruction edited meanwhile",
+      "speculated": {
+        "transcript": "tell sam the meeting moved\n",
+        "modeID": "snapshot-mode-email",
+        "instruction": "Turn what I said into a reply email.",
+        "translation": null
+      },
+      "released": {
+        "transcript": "tell sam the meeting moved\n",
+        "modeID": "snapshot-mode-email",
+        "instruction": "Turn what I said into a short reply email.",
+        "translation": null
+      },
+      "reuses": false
+    },
+    {
+      "name": "the translation chord pressed",
+      "speculated": {
+        "transcript": "tell sam the meeting moved\n",
+        "modeID": "snapshot-mode-email",
+        "instruction": "Turn what I said into a reply email.",
+        "translation": null
+      },
+      "released": {
+        "transcript": "tell sam the meeting moved\n",
+        "modeID": "snapshot-mode-email",
+        "instruction": "Turn what I said into a reply email.",
+        "translation": "de"
+      },
+      "reuses": false
+    },
+    {
+      "name": "no mode at release",
+      "speculated": {
+        "transcript": "tell sam the meeting moved\n",
+        "modeID": "snapshot-mode-email",
+        "instruction": "Turn what I said into a reply email.",
+        "translation": null
+      },
+      "released": {
+        "transcript": "tell sam the meeting moved\n",
+        "modeID": null,
+        "instruction": "",
+        "translation": null
+      },
+      "reuses": false
+    },
+    {
+      "name": "nothing was speculated for a mode",
+      "speculated": {
+        "transcript": "tell sam the meeting moved\n",
+        "modeID": null,
+        "instruction": "",
+        "translation": null
+      },
+      "released": {
+        "transcript": "tell sam the meeting moved\n",
+        "modeID": null,
+        "instruction": "",
+        "translation": null
+      },
+      "reuses": false
+    },
+    {
+      "name": "scalar by scalar",
+      "speculated": {
+        "transcript": "café",
+        "modeID": "snapshot-mode-email",
+        "instruction": "x",
+        "translation": null
+      },
+      "released": {
+        "transcript": "café",
+        "modeID": "snapshot-mode-email",
+        "instruction": "x",
+        "translation": null
+      },
+      "reuses": false
+    },
+    {
+      "name": "WO-148: still out at release: taken over",
+      "speculated": {
+        "transcript": "tell sam the meeting moved\n",
+        "modeID": "snapshot-mode-email",
+        "instruction": "Turn what I said into a reply email.",
+        "translation": null
+      },
+      "released": {
+        "transcript": "tell sam the meeting moved\n",
+        "modeID": "snapshot-mode-email",
+        "instruction": "Turn what I said into a reply email.",
+        "translation": null
+      },
+      "reuses": true,
+      "state": "running",
+      "adopts": true
+    },
+    {
+      "name": "WO-148: answered, even an unusable answer: taken over",
+      "speculated": {
+        "transcript": "tell sam the meeting moved\n",
+        "modeID": "snapshot-mode-email",
+        "instruction": "Turn what I said into a reply email.",
+        "translation": null
+      },
+      "released": {
+        "transcript": "tell sam the meeting moved\n",
+        "modeID": "snapshot-mode-email",
+        "instruction": "Turn what I said into a reply email.",
+        "translation": null
+      },
+      "reuses": true,
+      "state": "answered",
+      "adopts": true
+    },
+    {
+      "name": "WO-148: errored during the pause (a timeout, a 429): sent again",
+      "speculated": {
+        "transcript": "tell sam the meeting moved\n",
+        "modeID": "snapshot-mode-email",
+        "instruction": "Turn what I said into a reply email.",
+        "translation": null
+      },
+      "released": {
+        "transcript": "tell sam the meeting moved\n",
+        "modeID": "snapshot-mode-email",
+        "instruction": "Turn what I said into a reply email.",
+        "translation": null
+      },
+      "reuses": true,
+      "state": "errored",
+      "adopts": false
+    },
+    {
+      "name": "WO-148: cancelled: sent again",
+      "speculated": {
+        "transcript": "tell sam the meeting moved\n",
+        "modeID": "snapshot-mode-email",
+        "instruction": "Turn what I said into a reply email.",
+        "translation": null
+      },
+      "released": {
+        "transcript": "tell sam the meeting moved\n",
+        "modeID": "snapshot-mode-email",
+        "instruction": "Turn what I said into a reply email.",
+        "translation": null
+      },
+      "reuses": true,
+      "state": "cancelled",
+      "adopts": false
+    },
+    {
+      "name": "WO-148: the speaker went on: neither reused nor adopted, still out or not",
+      "speculated": {
+        "transcript": "tell sam the meeting moved\n",
+        "modeID": "snapshot-mode-email",
+        "instruction": "Turn what I said into a reply email.",
+        "translation": null
+      },
+      "released": {
+        "transcript": "tell sam the meeting moved to thursday\n",
+        "modeID": "snapshot-mode-email",
+        "instruction": "Turn what I said into a reply email.",
+        "translation": null
+      },
+      "reuses": false,
+      "state": "running",
+      "adopts": false
+    },
+    {
+      "name": "WO-152: the same context",
+      "speculated": {
+        "transcript": "tell sam the meeting moved\n",
+        "modeID": "snapshot-mode-email",
+        "instruction": "Turn what I said into a reply email.",
+        "translation": null,
+        "context": "Hi Sam, can we meet on Friday?"
+      },
+      "released": {
+        "transcript": "tell sam the meeting moved\n",
+        "modeID": "snapshot-mode-email",
+        "instruction": "Turn what I said into a reply email.",
+        "translation": null,
+        "context": "Hi Sam, can we meet on Friday?"
+      },
+      "reuses": true
+    },
+    {
+      "name": "WO-152: the context differs (a selection read only after the pause)",
+      "speculated": {
+        "transcript": "tell sam the meeting moved\n",
+        "modeID": "snapshot-mode-email",
+        "instruction": "Turn what I said into a reply email.",
+        "translation": null,
+        "context": ""
+      },
+      "released": {
+        "transcript": "tell sam the meeting moved\n",
+        "modeID": "snapshot-mode-email",
+        "instruction": "Turn what I said into a reply email.",
+        "translation": null,
+        "context": "Hi Sam, can we meet on Friday?"
+      },
+      "reuses": false
+    },
+    {
+      "name": "WO-152: the clipboard changed meanwhile",
+      "speculated": {
+        "transcript": "tell sam the meeting moved\n",
+        "modeID": "snapshot-mode-email",
+        "instruction": "Turn what I said into a reply email.",
+        "translation": null,
+        "context": "Order 1234"
+      },
+      "released": {
+        "transcript": "tell sam the meeting moved\n",
+        "modeID": "snapshot-mode-email",
+        "instruction": "Turn what I said into a reply email.",
+        "translation": null,
+        "context": "Order 1235"
+      },
+      "reuses": false
+    },
+    {
+      "name": "WO-161: the same model",
+      "speculated": {
+        "transcript": "tell sam the meeting moved\n",
+        "modeID": "snapshot-mode-email",
+        "instruction": "Turn what I said into a reply email.",
+        "translation": null,
+        "context": "",
+        "model": "big"
+      },
+      "released": {
+        "transcript": "tell sam the meeting moved\n",
+        "modeID": "snapshot-mode-email",
+        "instruction": "Turn what I said into a reply email.",
+        "translation": null,
+        "context": "",
+        "model": "big"
+      },
+      "reuses": true
+    },
+    {
+      "name": "WO-161: the mode's model changed meanwhile",
+      "speculated": {
+        "transcript": "tell sam the meeting moved\n",
+        "modeID": "snapshot-mode-email",
+        "instruction": "Turn what I said into a reply email.",
+        "translation": null,
+        "context": "",
+        "model": ""
+      },
+      "released": {
+        "transcript": "tell sam the meeting moved\n",
+        "modeID": "snapshot-mode-email",
+        "instruction": "Turn what I said into a reply email.",
+        "translation": null,
+        "context": "",
+        "model": "big"
+      },
+      "reuses": false
+    },
+    {
+      "name": "WO-161: another model",
+      "speculated": {
+        "transcript": "tell sam the meeting moved\n",
+        "modeID": "snapshot-mode-email",
+        "instruction": "Turn what I said into a reply email.",
+        "translation": null,
+        "context": "",
+        "model": "big"
+      },
+      "released": {
+        "transcript": "tell sam the meeting moved\n",
+        "modeID": "snapshot-mode-email",
+        "instruction": "Turn what I said into a reply email.",
+        "translation": null,
+        "context": "",
+        "model": "fast"
+      },
+      "reuses": false
+    }
+  ],
+  "speculationLimit": 3,
+  "speculationSpend": [
+    {
+      "name": "no limit",
+      "spend": null,
+      "speculates": true,
+      "started": 0
+    },
+    {
+      "name": "well under the limit",
+      "spend": {
+        "spent": 2.0,
+        "limit": 10.0
+      },
+      "speculates": true,
+      "started": 0
+    },
+    {
+      "name": "near the limit",
+      "spend": {
+        "spent": 8.5,
+        "limit": 10.0
+      },
+      "speculates": false,
+      "started": 0
+    },
+    {
+      "name": "past the limit",
+      "spend": {
+        "spent": 12.0,
+        "limit": 10.0
+      },
+      "speculates": false,
+      "started": 0
+    },
+    {
+      "name": "WO-155: no limit, 2 started this dictation",
+      "spend": null,
+      "started": 2,
+      "speculates": true
+    },
+    {
+      "name": "WO-155: no limit, 3 started: the limit",
+      "spend": null,
+      "started": 3,
+      "speculates": false
+    },
+    {
+      "name": "WO-155: no limit, 5 started",
+      "spend": null,
+      "started": 5,
+      "speculates": false
+    },
+    {
+      "name": "WO-155: well under the spend limit, 2 started",
+      "spend": {
+        "spent": 2.0,
+        "limit": 10.0
+      },
+      "started": 2,
+      "speculates": true
+    },
+    {
+      "name": "WO-155: near the spend limit, 2 started",
+      "spend": {
+        "spent": 8.5,
+        "limit": 10.0
+      },
+      "started": 2,
+      "speculates": false
+    },
+    {
+      "name": "WO-157: the selection isn't in yet, none started",
+      "spend": null,
+      "started": 0,
+      "contextReady": false,
+      "speculates": false
+    },
+    {
+      "name": "WO-157: the selection isn't in yet, 2 started",
+      "spend": null,
+      "started": 2,
+      "contextReady": false,
+      "speculates": false
+    },
+    {
+      "name": "WO-157: the context is in, none started",
+      "spend": null,
+      "started": 0,
+      "contextReady": true,
+      "speculates": true
+    },
+    {
+      "name": "WO-157: the context is in, 2 started",
+      "spend": null,
+      "started": 2,
+      "contextReady": true,
+      "speculates": true
+    },
+    {
+      "name": "WO-157: the context is in, 3 started: the limit",
+      "spend": null,
+      "started": 3,
+      "contextReady": true,
+      "speculates": false
+    },
+    {
+      "name": "WO-157: the context is in, near the spend limit",
+      "spend": {
+        "spent": 8.5,
+        "limit": 10.0
+      },
+      "started": 0,
+      "contextReady": true,
+      "speculates": false
+    }
+  ],
+  "modeContext": {
+    "_comment": "WO-152: a mode's context as Settings and a settings file keep it: under \"context\", \"selection\" or \"clipboard\"; none, an unknown value (a later version's) and no key at all read as none (nil / null), and the mode still loads. Encoded, a mode without one has no \"context\" key, as 3.20.0 wrote it.",
+    "saved": [
+      {
+        "id": "a",
+        "name": "Email reply",
+        "instruction": "Reply.",
+        "isOn": true,
+        "context": "selection"
+      },
+      {
+        "id": "b",
+        "name": "Notes",
+        "instruction": "Notes.",
+        "isOn": true,
+        "context": "clipboard"
+      },
+      {
+        "id": "c",
+        "name": "Formal",
+        "instruction": "Formal.",
+        "isOn": false
+      },
+      {
+        "id": "d",
+        "name": "Later",
+        "instruction": "Later.",
+        "isOn": true,
+        "context": "screen"
+      },
+      {
+        "id": "e",
+        "name": "None",
+        "instruction": "None.",
+        "isOn": true,
+        "context": "none"
+      }
+    ],
+    "contexts": [
+      "selection",
+      "clipboard",
+      null,
+      null,
+      null
+    ],
+    "dropped": 0,
+    "contextLimit": 8000
+  },
+  "modeFirstToken": [
+    {
+      "name": "a 20-character dictation",
+      "unit": "a",
+      "count": 20,
+      "tokenEstimate": 5,
+      "seconds": 10
+    },
+    {
+      "name": "999 tokens",
+      "unit": "a",
+      "count": 3996,
+      "tokenEstimate": 999,
+      "seconds": 10
+    },
+    {
+      "name": "3,999 Latin characters (1,000 tokens)",
+      "unit": "a",
+      "count": 3999,
+      "tokenEstimate": 1000,
+      "seconds": 11
+    },
+    {
+      "name": "96,000 Latin characters (the file limit)",
+      "unit": "a",
+      "count": 96000,
+      "tokenEstimate": 24000,
+      "seconds": 34
+    },
+    {
+      "name": "60,000 CJK characters: the cap",
+      "unit": "会",
+      "count": 60000,
+      "tokenEstimate": 60000,
+      "seconds": 45
+    }
+  ],
+  "redoFailure": [
+    {
+      "name": "a file whose request timed out",
+      "isFile": true,
+      "fallback": null,
+      "timedOut": true,
+      "says": "tookTooLong"
+    },
+    {
+      "name": "a dictation whose request timed out",
+      "isFile": false,
+      "fallback": null,
+      "timedOut": true,
+      "says": "couldntRun"
+    },
+    {
+      "name": "a file whose answer was cut off",
+      "isFile": true,
+      "fallback": "truncated",
+      "timedOut": false,
+      "says": "tooLong"
+    },
+    {
+      "name": "a dictation whose answer was cut off",
+      "isFile": false,
+      "fallback": "truncated",
+      "timedOut": false,
+      "says": "couldntRun"
+    },
+    {
+      "name": "a file with no answer",
+      "isFile": true,
+      "fallback": "failed",
+      "timedOut": false,
+      "says": "couldntRun"
+    }
+  ],
+  "modeModel": {
+    "_comment": "WO-161: a mode's own model as Settings and a settings file keep it: under \"model\", trimmed; none, a blank one and one that isn't a string read as none (nil / null: the clean-up's model), and the mode still loads. Encoded, a mode without one has no \"model\" key, as 3.21.0's first half wrote it. routes: the model each route asks for, the primary the mode's own when it has one, the backup always its own.",
+    "saved": [
+      {
+        "id": "a",
+        "name": "Meeting notes",
+        "instruction": "Notes.",
+        "isOn": true,
+        "model": "big"
+      },
+      {
+        "id": "b",
+        "name": "Email reply",
+        "instruction": "Reply.",
+        "isOn": true
+      },
+      {
+        "id": "c",
+        "name": "Blank",
+        "instruction": "Blank.",
+        "isOn": true,
+        "model": "  "
+      },
+      {
+        "id": "d",
+        "name": "Number",
+        "instruction": "Number.",
+        "isOn": true,
+        "model": 42
+      },
+      {
+        "id": "e",
+        "name": "Spaced",
+        "instruction": "Spaced.",
+        "isOn": false,
+        "model": " openai/gpt-5-mini ",
+        "context": "clipboard"
+      }
+    ],
+    "models": [
+      "big",
+      null,
+      null,
+      null,
+      "openai/gpt-5-mini"
+    ],
+    "dropped": 0,
+    "encodedKeys": [
+      [
+        "id",
+        "instruction",
+        "isOn",
+        "model",
+        "name"
+      ],
+      [
+        "id",
+        "instruction",
+        "isOn",
+        "name"
+      ],
+      [
+        "id",
+        "instruction",
+        "isOn",
+        "name"
+      ],
+      [
+        "id",
+        "instruction",
+        "isOn",
+        "name"
+      ],
+      [
+        "context",
+        "id",
+        "instruction",
+        "isOn",
+        "model",
+        "name"
+      ]
+    ],
+    "routes": [
+      {
+        "name": "no model: the clean-up's, the backup its own",
+        "primaryModel": "clean",
+        "backupModel": "backup",
+        "model": null,
+        "sentPrimary": "clean",
+        "sentBackup": "backup"
+      },
+      {
+        "name": "a model: the primary asks for it, the backup keeps its own",
+        "primaryModel": "clean",
+        "backupModel": "backup",
+        "model": "big",
+        "sentPrimary": "big",
+        "sentBackup": "backup"
+      },
+      {
+        "name": "a blank model: the clean-up's",
+        "primaryModel": "clean",
+        "backupModel": "backup",
+        "model": " ",
+        "sentPrimary": "clean",
+        "sentBackup": "backup"
+      },
+      {
+        "name": "a model and no backup",
+        "primaryModel": "clean",
+        "backupModel": null,
+        "model": "big",
+        "sentPrimary": "big",
+        "sentBackup": null
+      },
+      {
+        "name": "the clean-up's own model named: the same",
+        "primaryModel": "clean",
+        "backupModel": "backup",
+        "model": "clean",
+        "sentPrimary": "clean",
+        "sentBackup": "backup"
+      }
+    ]
+  }
 }

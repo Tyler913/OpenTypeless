@@ -360,11 +360,12 @@ public sealed class HomePage : PageBase
             // (the figures as a strip) where the row is too narrow, as macOS' GoldenRow. A new heatmap on every render: XAML
             // refuses (E_INVALIDARG) to put an element into a second card, and one thrown from a dispatcher callback (a new
             // price list, a finished dictation) ends the app with 0xC000027B.
-            // Centred in the room under the title: the card is as tall as the figures beside it, and a grid at the top
-            // left a strip empty under it (WO-54).
+            // The card is as tall as the figures beside it. WO-139: the grid Space.M under the title (the header's Space.S
+            // and Space.XS more), its squares as big as the width and the height both allow; any height left over at the
+            // largest square goes under the grid, not above it (3.19.0 centred it, a ~50 px band over the months).
             var heatmap = new ActivityHeatmap
             {
-                Margin = new Thickness(Space.L, 0, Space.L, Space.L), Ledger = ledger, VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(Space.L, Space.XS, Space.L, Space.L), Ledger = ledger, VerticalAlignment = VerticalAlignment.Stretch,
             };
             // The legend at the header's end (§4.2), so the grid ends the card.
             body.Add(GoldenRow(StatTiles(all, todayTotals, month, wpm),
@@ -1943,15 +1944,20 @@ internal sealed class TipsPanel : Panel
 /// <summary>
 /// GitHub-style grid of the last weeks: one column per week, one square per day, shaded in amber (the voice colour) by
 /// how much was dictated, today's square ringed in crimson (the caret: "you are here"). As many weeks as fit the width
-/// are shown, up to a year, and the squares grow to fill the card.
+/// are shown, up to a year, and the squares grow to fill the card: as big as its width and its height both allow
+/// (WO-139, <see cref="RowFit.ActivityGrid"/>), the grid at the top of the room it's given.
 /// </summary>
 internal sealed class ActivityHeatmap : UserControl
 {
-    private const double Gap = 3;
-    private const double MinCell = 11;
-    private const double MaxCell = 14;
+    private const double Gap = RowFit.ActivityGap;
+    private const double MinCell = RowFit.ActivityMinCell;
     /// <summary>The weekday labels' column, the gap after it included.</summary>
-    private const double LabelWidth = Space.XXL;
+    private const double LabelWidth = RowFit.ActivityLabelWidth;
+    /// <summary>
+    /// The month row and the gap under it (WO-139): a Caption line (16 px) and <see cref="Gap"/>, and 1 px to spare, so a
+    /// square the height decides never runs a pixel past the room.
+    /// </summary>
+    private const double MonthRow = 16 + Gap + 1;
     private UsageLedger? _ledger;
     private (int Weeks, double Cell) _metrics;
     /// The square under the pointer, whose day is shown in a bubble right away (tooltips take a second and are
@@ -1964,7 +1970,7 @@ internal sealed class ActivityHeatmap : UserControl
         MinHeight = 7 * (MinCell + Gap) + Space.L;
         SizeChanged += (_, e) =>
         {
-            if (MetricsFor(e.NewSize.Width) != _metrics) Render();
+            if (MetricsFor(e.NewSize.Width, e.NewSize.Height) != _metrics) Render();
         };
         // The amber is the theme's: drawn again when it changes.
         ActualThemeChanged += (_, _) => Render();
@@ -1995,24 +2001,33 @@ internal sealed class ActivityHeatmap : UserControl
     /// the count of weeks down: the grid overflowed into the Spend card and the newest weeks fell off the right edge.
     /// Capped here, the control is arranged at the column's width, SizeChanged fires and the grid is drawn again.
     /// </summary>
+    /// <remarks>
+    /// WO-139: its height asks for the squares the width alone gives (at most 14, <see cref="RowFit.ActivityIdealHeight"/>),
+    /// not the grid it last drew: stacked under the figures, the room it's given is what it asks for, so a grid drawn
+    /// small once would otherwise stay small. Beside the figures, the card's height may give it more.
+    /// </remarks>
     protected override Windows.Foundation.Size MeasureOverride(Windows.Foundation.Size availableSize)
     {
         var desired = base.MeasureOverride(availableSize);
-        return double.IsFinite(availableSize.Width) ? new Windows.Foundation.Size(Math.Min(desired.Width, availableSize.Width), desired.Height) : desired;
+        var width = double.IsFinite(availableSize.Width) ? Math.Min(desired.Width, availableSize.Width) : desired.Width;
+        var height = desired.Height;
+        if (_metrics.Weeks > 0 && double.IsFinite(availableSize.Width))
+        {
+            height = RowFit.ActivityIdealHeight(availableSize.Width, MonthRow);
+        }
+        return new Windows.Foundation.Size(width, height);
     }
 
     /// <summary>
-    /// For the width after the weekday labels W: weeks = clamp(⌊(W + gap) / (11 + gap)⌋, 4, 53), and
-    /// cell = min(14, (W − gap·(weeks − 1)) / weeks), not rounded down, so the grid reaches the card's right edge (round
-    /// 9b: 53 weeks of 13 left 50 px over). Nothing before the control has a width.
+    /// The weeks and the square for the control's size (WO-139, <see cref="RowFit.ActivityGrid"/>): the weeks from the
+    /// width, the square the smaller of the width's and the height's, 11 to 16, not rounded down, so the grid reaches
+    /// the card's right edge where the width decides (round 9b: 53 weeks of 13 left 50 px over). Nothing before the
+    /// control has a width.
     /// </summary>
-    internal static (int Weeks, double Cell) MetricsFor(double width)
+    internal static (int Weeks, double Cell) MetricsFor(double width, double height)
     {
         if (width <= 0) return (0, MinCell);
-        var available = Math.Max(0, width - LabelWidth);
-        var weeks = Math.Clamp((int)Math.Floor((available + Gap) / (MinCell + Gap)), 4, 53);
-        var cell = Math.Clamp((available - Gap * (weeks - 1)) / weeks, MinCell, MaxCell);
-        return (weeks, cell);
+        return RowFit.ActivityGrid(width, height, MonthRow);
     }
 
     /// <summary>
@@ -2048,7 +2063,7 @@ internal sealed class ActivityHeatmap : UserControl
 
     private void Render()
     {
-        _metrics = MetricsFor(ActualWidth);
+        _metrics = MetricsFor(ActualWidth, ActualHeight);
         var (weeks, cellSize) = _metrics;
         if (_ledger is null || weeks == 0)
         {

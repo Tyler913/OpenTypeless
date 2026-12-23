@@ -173,6 +173,23 @@ enum Exports {
     private static var gone: String { L("文件已经不在了。", "The file is no longer there.") }
 }
 
+extension Exports {
+    /// The type the save dialog offers for subtitles (WO-153): the system's for .srt or .vtt, or one it makes for the
+    /// extension, so the dialog keeps it.
+    static func subtitleType(_ format: Subtitles.Format) -> UTType {
+        UTType(filenameExtension: format.fileExtension) ?? .plainText
+    }
+
+    /// The type the save dialog offers for text with timestamps (WO-162): plain text, or Markdown as the History export
+    /// names it.
+    static func timestampedType(_ format: Subtitles.TextFormat) -> UTType {
+        switch format {
+        case .text: return .plainText
+        case .markdown: return UTType(filenameExtension: "md", conformingTo: .plainText) ?? .plainText
+        }
+    }
+}
+
 extension HistoryExport.Format {
     var contentType: UTType {
         switch self {

@@ -81,6 +81,171 @@ public class CustomModeTests
     }
 
     [Fact]
+    public void AModeOnAFile()
+    {
+        var cases = File("custom-mode-cases.json");
+        Assert.Equal(CustomModes.FileTranscriptLimit, (int)cases["fileTranscriptLimit"]!);
+        Assert.Equal(CustomModes.FileTokenLimit, (int)cases["fileTokenLimit"]!);
+        foreach (var item in cases["fileTranscripts"]!.AsArray())
+        {
+            var name = (string)item!["name"]!;
+            var text = (string)item["before"]! + string.Concat(Enumerable.Repeat((string)item["unit"]!, (int)item["count"]!)) + (string)item["after"]!;
+            Assert.True((int)item["tokenEstimate"]! == CustomModes.TokenEstimate(text), name + ": " + CustomModes.TokenEstimate(text));
+            Assert.True((bool)item["fits"]! == CustomModes.FitsFile(text), name);
+        }
+        // Its answer is capped as any mode's is.
+        Assert.Equal(8_192, CustomModePrompt.MaxTokens(new string('a', CustomModes.FileTranscriptLimit)));
+        // WO-149: a mode's request's whole cap follows the answer it may write.
+        foreach (var item in cases["modeTimeout"]!.AsArray())
+        {
+            var name = (string)item!["name"]!;
+            var text = string.Concat(Enumerable.Repeat((string)item["unit"]!, (int)item["count"]!));
+            Assert.True((int)item["maxTokens"]! == CustomModePrompt.MaxTokens(text), name);
+            Assert.True(Math.Abs((double)item["seconds"]! - CustomModes.TotalTimeout(text)) < 1e-9, name + ": " + CustomModes.TotalTimeout(text));
+        }
+        // Never less than the clean-up's own cap.
+        foreach (var count in new[] { 1, 20, 400, 700, 1_000, 2_000, 5_000, 60_000, 200_000 })
+        {
+            var text = new string('a', count);
+            Assert.True(CustomModes.TotalTimeout(text) >= ApiClient.PolishTimeout(text), count.ToString());
+            Assert.True(CustomModes.TotalTimeout(text) <= 300);
+        }
+    }
+
+    [Fact]
+    public void AModeStartedAheadOfTime()
+    {
+        var cases = File("custom-mode-cases.json");
+        static ModeSpeculation Speculation(JsonNode? node) =>
+            new((string)node!["transcript"]!, Text(node["modeID"]), (string)node["instruction"]!, Text(node["translation"]),
+                Text(node["context"]) ?? "", Text(node["model"]) ?? "");
+        var speculation = cases["speculation"]!.AsArray();
+        Assert.True(speculation.Count >= 6);
+        foreach (var item in speculation)
+        {
+            var name = (string)item!["name"]!;
+            Assert.True((bool)item["reuses"]! == ModeSpeculation.Reuses(Speculation(item["speculated"]), Speculation(item["released"])), name);
+            // WO-148: with the state release finds it in, whether it's taken over.
+            if (Text(item["state"]) is { } stateName)
+            {
+                var state = Enum.GetValues<SpeculationState>().Single(s => ModeSpeculation.RawValue(s) == stateName);
+                Assert.True((bool)item["adopts"]! == ModeSpeculation.Adopts(Speculation(item["speculated"]), Speculation(item["released"]), state), name);
+            }
+        }
+        Assert.Equal(4, speculation.Count(item => item!["state"] != null && (bool)item["reuses"]!));
+        Assert.Equal(CustomModes.SpeculationLimit, (int)cases["speculationLimit"]!);
+        foreach (var item in cases["speculationSpend"]!.AsArray())
+        {
+            var spend = item!["spend"] is { } month ? ((double)month["spent"]!, (double)month["limit"]!) : ((double, double)?)null;
+            var started = item["started"] is { } count ? (int)count : 0;
+            // WO-157: absent, the context is in (a mode with none).
+            var ready = item["contextReady"] is not { } readyNode || (bool)readyNode;
+            Assert.True((bool)item["speculates"]! == CustomModes.Speculates(spend, started, ready), (string)item["name"]!);
+        }
+        Assert.Contains(cases["speculationSpend"]!.AsArray(), item => item!["contextReady"] is { } r && !(bool)r);
+    }
+
+    /// <summary>WO-158: a mode's request's first-token deadline follows its prompt (custom-mode-cases.json "modeFirstToken").</summary>
+    [Fact]
+    public void AModesFirstTokenDeadline()
+    {
+        var cases = File("custom-mode-cases.json")["modeFirstToken"]!.AsArray();
+        Assert.True(cases.Count >= 4);
+        foreach (var item in cases)
+        {
+            var name = (string)item!["name"]!;
+            var text = string.Concat(Enumerable.Repeat((string)item["unit"]!, (int)item["count"]!));
+            Assert.True((int)item["tokenEstimate"]! == CustomModes.TokenEstimate(text), name + ": " + CustomModes.TokenEstimate(text));
+            Assert.True((double)item["seconds"]! == CustomModes.FirstTokenTimeout(text), name + ": " + CustomModes.FirstTokenTimeout(text));
+        }
+        // Never under the clean-up's own, never over 45.
+        foreach (var count in new[] { 0, 1, 3_999, 4_000, 200_000, 1_000_000 })
+        {
+            var seconds = CustomModes.FirstTokenTimeout(new string('a', count));
+            Assert.InRange(seconds, ApiClient.PolishFirstTokenTimeout, 45);
+        }
+    }
+
+    /// <summary>WO-158: which message a redo as a mode gives (custom-mode-cases.json "redoFailure").</summary>
+    [Fact]
+    public void ARedosFailureSaysWhy()
+    {
+        const string name = "Meeting notes";
+        var says = new Dictionary<string, string>
+        {
+            ["couldntRun"] = CustomModes.RedoFailure(name, false, null),
+            ["tooLong"] = CustomModes.RedoFailure(name, true, PolishFallback.Truncated),
+            ["tookTooLong"] = CustomModes.RedoFailure(name, true, null, timedOut: true),
+        };
+        Assert.Equal(3, says.Values.Distinct().Count());
+        Assert.All(says.Values, message => Assert.Contains(name, message));
+        foreach (var item in File("custom-mode-cases.json")["redoFailure"]!.AsArray())
+        {
+            var fallback = Text(item!["fallback"]) switch
+            {
+                "truncated" => PolishFallback.Truncated,
+                "failed" => PolishFallback.Failed,
+                _ => (PolishFallback?)null,
+            };
+            var message = CustomModes.RedoFailure(name, (bool)item["isFile"]!, fallback, (bool)item["timedOut"]!);
+            Assert.True(says[(string)item["says"]!] == message, (string)item["name"]! + ": " + message);
+        }
+    }
+
+    /// <summary>WO-161: a mode's own model, saved and read back as macOS does, and the model each route asks for (custom-mode-cases.json "modeModel").</summary>
+    [Fact]
+    public void AModesModel()
+    {
+        var section = File("custom-mode-cases.json")["modeModel"]!;
+        var (modes, dropped) = CustomModes.Decode(JsonNode.Parse(section["saved"]!.ToJsonString()));
+        Assert.Equal((int)section["dropped"]!, dropped);
+        Assert.Equal(section["models"]!.AsArray().Select(Text).ToList(), modes.Select(m => m.Model).ToList());
+        // Saved again: the same, and a mode without one has no "model" key.
+        var encoded = CustomModes.Encode(modes);
+        Assert.Equal(modes, CustomModes.Decode(JsonNode.Parse(encoded.ToJsonString())).Modes);
+        var keys = section["encodedKeys"]!.AsArray();
+        Assert.Equal(keys.Count, encoded.Count);
+        for (var i = 0; i < keys.Count; i++)
+        {
+            Assert.Equal(keys[i]!.AsArray().Select(k => (string)k!), encoded[i]!.AsObject().Select(pair => pair.Key));
+        }
+        // Kept, and kept by an edit, trimmed; a blank one is none.
+        Assert.Equal("big", CustomModes.Kept([new CustomMode("x", "X", "x", Model: " big ")]).Modes[0].Model);
+        Assert.Null(CustomModes.Kept([new CustomMode("x", "X", "x", Model: " ")]).Modes[0].Model);
+        var client = new ApiClient(ProviderEndpoint.OpenRouter("k"));
+        foreach (var item in section["routes"]!.AsArray())
+        {
+            var name = (string)item!["name"]!;
+            var mode = new CustomMode("x", "X", "Do it.", Model: Text(item["model"]));
+            var primary = new PolishRoute(client, new PolishOptions((string)item["primaryModel"]!));
+            var backup = Text(item["backupModel"]) is { } backupModel ? new PolishRoute(client, new PolishOptions(backupModel)) : null;
+            var (first, second) = CustomModes.Routes(primary, backup, mode);
+            Assert.True((string)item["sentPrimary"]! == first.Options.Model, name + ": " + first.Options.Model);
+            Assert.True(Text(item["sentBackup"]) == second?.Options.Model, name + ": " + second?.Options.Model);
+            Assert.Equal("Do it.", first.Options.CustomInstruction);
+            if (second != null) Assert.Equal("Do it.", second.Options.CustomInstruction);
+        }
+    }
+
+    /// <summary>WO-152: a mode's context, saved and read back as macOS does (custom-mode-cases.json "modeContext").</summary>
+    [Fact]
+    public void AModesContextIsSaved()
+    {
+        var section = File("custom-mode-cases.json")["modeContext"]!;
+        Assert.Equal(CustomModes.ContextLimit, (int)section["contextLimit"]!);
+        var (modes, dropped) = CustomModes.Decode(JsonNode.Parse(section["saved"]!.ToJsonString()));
+        Assert.Equal((int)section["dropped"]!, dropped);
+        Assert.Equal(section["contexts"]!.AsArray().Select(Text).ToList(), modes.Select(m => m.Context?.RawValue()).ToList());
+        // Saved again: the same, and a mode without one has no "context" key.
+        var encoded = CustomModes.Encode(modes);
+        Assert.Equal(modes, CustomModes.Decode(JsonNode.Parse(encoded.ToJsonString())).Modes);
+        Assert.Equal(modes.Count(m => m.Context != null), encoded.Count(node => node!.AsObject().ContainsKey("context")));
+        Assert.Equal(["context", "id", "instruction", "isOn", "name"], encoded[0]!.AsObject().Select(pair => pair.Key));
+        // A mode with "none" is kept as one without.
+        Assert.Null(CustomModes.Kept([new CustomMode("x", "X", "x", true, ModeContext.None)]).Modes[0].Context);
+    }
+
+    [Fact]
     public void PromptGoldens()
     {
         var cases = File("custom-mode-prompt-cases.json")["cases"]!.AsArray();

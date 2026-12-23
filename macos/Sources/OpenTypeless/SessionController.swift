@@ -170,6 +170,30 @@ final class SessionController: ObservableObject {
     private let outputMute = OutputMute()
     /// A clean-up started before the key was released, on the transcript a speculative tail gave.
     private var speculativePolish: SpeculativePolish?
+    /// A mode's request started before the key was released (WO-144), on the transcript a speculative tail gave.
+    private var speculativeMode: SpeculativeMode?
+    /// Numbers the modes' requests started ahead of time, so a late failure is told from the one out now.
+    private var modeSpeculations = 0
+    /// WO-155: how many of the mode's requests this dictation started ahead of time (at most
+    /// `CustomModes.speculationLimit`); reset as a recording starts, not by a mode switch.
+    private var modeRequestsAhead = 0
+    /// Whether this dictation's log says already that no more start ahead of time (WO-155).
+    private var modeRequestsAheadCapped = false
+    /// WO-152: the recording whose mode takes a context (the selection or the clipboard), set as it starts; nil for any
+    /// other, and for a retry or a redo, which send none.
+    private var modeContextRecord: String?
+    /// WO-152: the selection read as that recording started, for a mode that takes it (nil when there was none).
+    private var modeSelectionRead: Task<String?, Never>?
+    /// What `modeSelectionRead` found, once it's in (nil when there was none).
+    private var modeSelection: String?
+    /// WO-157: whether `modeSelectionRead` has finished, with or without text. Until then no request starts ahead of time
+    /// (`CustomModes.speculates(contextReady:)`): one keyed without the selection would be dropped, and billed, at release.
+    private var modeSelectionDone = false
+    /// Whether this dictation's log says already that the request ahead of time waits for the selection (WO-157).
+    private var modeSelectionWaitNoted = false
+    /// WO-152: the clipboard's text, read once as the recording started (WO-157), for a mode that takes it (nil when it
+    /// had none). Every pause and release use this one value.
+    private var modeClipboard: String?
     /// A long dictation's settled parts, cleaned up while the speaker is still talking (see EarlyPolish).
     private var earlyPolish: EarlyPolish?
     /// Where the early clean-up's requests are built and sent (see `settledChanged`): a long dictation's request keys take
@@ -481,7 +505,11 @@ final class SessionController: ObservableObject {
         }
         hud.model.badge = translation?.badge ?? (newMode == .command ? L("✎ 编辑", "✎ Edit") : profileMode.map { CustomModes.badge($0.name) })
         if newMode == .command { readSelection() }
-        if let raw = speculativePolish?.raw {
+        // A mode's request started ahead of time (WO-144) is the mode's: a translation or an edit takes the recording from
+        // it, and back to dictation it starts again with the mode.
+        if let raw = speculativePolish?.raw ?? speculativeMode?.raw {
+            if speculativeMode != nil { note("mode request started ahead of time dropped (mode switched)") }
+            dropSpeculativeMode()
             dropSpeculativePolish()
             // Never for an edit, which only starts once its instruction is complete.
             speculationChanged(raw)
@@ -753,6 +781,11 @@ final class SessionController: ObservableObject {
         }
         // Safe to drop: a run that ended with Esc counted them first (see `cancel`).
         discardedPolishes = []
+        // WO-155: this dictation's own count of the mode's requests started ahead of time.
+        modeRequestsAhead = 0
+        modeRequestsAheadCapped = false
+        // WO-152: set again below when this recording's mode takes a context.
+        dropModeContext()
         let counter = SampleCounter()
         // A warm recorder on another input (the choice changed) is reopened on the right one.
         if recorder.isRecording, openDeviceUID != chosenDeviceUID { recorder.stop() }
@@ -849,6 +882,20 @@ final class SessionController: ObservableObject {
             self.record?.customModeID = custom.id
             if let started = self.record { history.update(started) }
             note("mode “\(custom.name)” (custom\(profileMode != nil ? ", from app profile" : ""))")
+            // WO-152: the context the mode takes, only when it's turned on for this mode. The selection is read now, while
+            // the app it's in is in front; the clipboard too, once (WO-157), and every pause and release use that value.
+            if custom.context == .selection || custom.context == .clipboard {
+                modeContextRecord = record.id
+                if custom.context == .clipboard {
+                    modeClipboard = NSPasteboard.general.string(forType: .string)
+                }
+                if custom.context == .selection {
+                    let modeKey = keyMode != nil
+                        ? session.customSlot.flatMap { ShortcutAction.customMode($0) }.flatMap { self.settings.shortcut(for: $0) }
+                        : nil
+                    readModeSelection(releasing: modeKey ?? settings.hotkey)
+                }
+            }
         }
         lastError = nil
         hud.model.resetLevels()
@@ -1246,17 +1293,64 @@ final class SessionController: ObservableObject {
         var customFailed = record.isCustom && custom == nil
         if let custom, !layout.body.allSatisfy(\.isWhitespace) {
             stopCursorContextRead()
-            dropSpeculativePolish()
+            // WO-152: the context the mode takes, of this recording only (a retry sends none). Never logged.
+            var modeContextText = ""
+            if modeContextRecord == record.id { modeContextText = await releasedModeContext(for: custom) }
+            // WO-161: the mode's own model, when it has one. Its ID isn't secret.
+            if let model = CustomModes.keptModel(custom.model) { note("mode model: \(model)") }
+            // WO-144: the mode's request started while the speaker paused, when it's for this very transcript, mode and
+            // instruction (see `ModeSpeculation.reuses`); otherwise it's dropped, and billed if it's in.
+            let released = ModeSpeculation(transcript: layout.text, modeID: custom.id, instruction: custom.instruction,
+                                           translation: translation?.id, context: modeContextText,
+                                           model: CustomModes.keptModel(custom.model) ?? "")
+            var adopted: SpeculativeMode?
+            if let speculative = speculativeMode {
+                let same = speculative.layout == layout
+                if same, ModeSpeculation.adopts(speculated: speculative.key, released: released, state: speculative.outcome.state) {
+                    speculativeMode = nil
+                    adopted = speculative
+                } else if same, ModeSpeculation.reuses(speculated: speculative.key, released: released) {
+                    // WO-148: one that already failed with an error gets the mode's own attempt now (nothing to bill). The
+                    // clean-up its failure started stays for the fallback below.
+                    note("mode request started ahead of time failed earlier → sent again")
+                    dropSpeculativeMode()
+                } else {
+                    note("mode request started ahead of time dropped (the transcript, mode or instruction changed)")
+                    dropSpeculativeMode()
+                }
+            }
+            // A clean-up started when that request failed (see `modeSpeculationFailed`) stays for the fallback below, if
+            // it's of this transcript.
+            if let speculative = speculativePolish, speculative.layout != layout || speculative.translation != nil {
+                dropSpeculativePolish()
+            }
             dropEarlyPolish()
             // Saved while the request runs, so the transcript survives a crash.
             history.update(record)
             do {
-                let outcome = try await customAnswer(layout.body, mode: custom, dictation: dictation,
+                var ahead = 0.0
+                let outcome: SegmentedPolishResult
+                if let adopted {
+                    // What it streams from now on moves this dictation's bar.
+                    adopted.partials.target = onPolishPartial(expected: layout.body)
+                    ahead = ProcessInfo.processInfo.systemUptime - adopted.startedAt
+                    let transcription = record.timing?.transcription ?? 0
+                    record.timing?.polishHeadStart = max(0, ahead - transcription)
+                    note(String(format: "mode request started ahead of time (%.2fs ago) taken over", ahead))
+                    let running = adopted.task
+                    outcome = try await withTaskCancellationHandler {
+                        try await running.value
+                    } onCancel: {
+                        running.cancel()
+                    }
+                } else {
+                    outcome = try await customAnswer(layout.body, mode: custom, dictation: dictation, context: modeContextText,
                                                      onPartial: onPolishPartial(expected: layout.body))
+                }
                 ledger.add(outcome)
                 if outcome.fallbacks.isEmpty {
                     polished = outcome
-                    noteTiming(of: outcome, ahead: 0, in: &record, what: "custom mode")
+                    noteTiming(of: outcome, ahead: ahead, in: &record, what: "custom mode")
                     text = outcome.text
                     record.polishedText = layout.around(outcome.text)
                     record.status = .done
@@ -1755,22 +1849,32 @@ final class SessionController: ObservableObject {
     /// The answer to `body` by custom mode `mode` (WO-124, see `CustomModes.run`): one request, hedged with the backup
     /// route, the instruction in its own prompt (`CustomModePrompt`). Neither the cursor's surroundings nor the speaker's
     /// style preferences go with it: the instruction is the speaker's own.
-    private func customAnswer(_ body: String, mode: CustomMode, dictation: DictationSettings,
+    /// `context`: the selection or the clipboard the mode takes (WO-152), "" for none, as a redo sends.
+    private func customAnswer(_ body: String, mode: CustomMode, dictation: DictationSettings, context: String = "",
                               onPartial: (@Sendable (String) -> Void)? = nil) async throws -> SegmentedPolishResult {
+        let routes = try customRoutes(mode: mode, dictation: dictation, context: context)
+        return try await CustomModes.run(transcript: body, primary: routes.primary, backup: routes.backup, onPartial: onPartial)
+    }
+
+    /// The routes a mode's request goes by: the clean-up's provider with the mode's own model (WO-161) or the clean-up's,
+    /// and the backup with its own, in the dictation's language, with the mode's instruction (`CustomModes.routes`). The
+    /// one function for every mode's request (WO-144): a dictation's at release, the one started while the speaker paused,
+    /// and a redo's, so a request taken over is the one release would have sent. The mode's model is the clean-up
+    /// provider's, so it needs that provider's key, as the clean-up does; one the provider doesn't have fails as any model
+    /// would, and the clean-up goes in instead (WO-124).
+    private func customRoutes(mode: CustomMode, dictation: DictationSettings,
+                              context: String = "") throws -> (primary: PolishRoute, backup: PolishRoute?) {
         guard let endpoint = settings.polishEndpoint, settings.isConfigured(settings.polishProvider) else {
             throw APIError.missingAPIKey(settings.polishProvider.displayName)
         }
-        let instruction = mode.instruction
-        var primary = route(endpoint, model: settings.polishModel, instructions: "", translation: nil,
-                            spokenLanguage: dictation.language)
-        primary.options.customInstruction = instruction
+        let model = CustomModes.keptModel(mode.model) ?? settings.polishModel
+        let primary = route(endpoint, model: model, instructions: "", translation: nil, spokenLanguage: dictation.language)
         let backup = settings.polishBackupEndpoint.map {
-            var backup = self.route($0, model: self.settings.polishBackupModel, instructions: "", translation: nil,
-                                    spokenLanguage: dictation.language)
-            backup.options.customInstruction = instruction
-            return backup
+            self.route($0, model: self.settings.polishBackupModel, instructions: "", translation: nil,
+                       spokenLanguage: dictation.language)
         }
-        return try await CustomModes.run(transcript: body, primary: primary, backup: backup, onPartial: onPartial)
+        return CustomModes.routes(primary: primary, backup: backup, mode: mode, appPreferences: dictation.appPreferences,
+                                  context: context)
     }
 
     /// Pastes an edit over the selection it was made from, which the app's own undo then takes back. Only while it can
@@ -1913,16 +2017,35 @@ final class SessionController: ObservableObject {
     @MainActor private final class PolishOutcome {
         var result: SegmentedPolishResult?
         var failed = false
+        /// It threw an error that isn't a cancel (WO-148: a mode's request that did gets its own attempt at release).
+        var errored = false
+        /// It was cancelled.
+        var cancelled = false
+
+        /// What became of it, for `ModeSpeculation.adopts` (WO-148).
+        var state: SpeculationState {
+            if errored { return .errored }
+            if cancelled { return .cancelled }
+            return result != nil ? .answered : .running
+        }
     }
 
     /// The pipeline has the whole transcript the recording would give if it ended now (the speaker paused), or no longer
-    /// has one (they went on). Starts cleaning that transcript up (or translating it, in translation mode), so the text
-    /// can be ready when the key is released.
+    /// has one (they went on). Starts cleaning that transcript up (or translating it, in translation mode), or running a
+    /// mode's request on it (WO-144), so the text can be ready when the key is released.
     private func speculationChanged(_ transcript: String?) {
-        // Not a custom mode's (WO-124): its one request goes once the key is let go of, on the whole transcript.
-        // Nor one an app profile's mode runs (WO-135).
-        guard state == .recording, mode != .command, mode != .ask, mode != .custom, record?.isCustom != true,
-              let dictation = dictationSettings, dictation.polishEnabled || mode == .translate else { return }
+        guard state == .recording, mode != .command, mode != .ask else { return }
+        // A mode's, its key's or an app profile's (WO-144): its own request, as release would send it.
+        if mode == .custom || record?.isCustom == true {
+            speculateMode(transcript)
+            return
+        }
+        speculateCleanUp(transcript)
+    }
+
+    /// Starts cleaning up `transcript` (or translating it, in translation mode) ahead of time; nil: the speaker went on.
+    private func speculateCleanUp(_ transcript: String?) {
+        guard let dictation = dictationSettings, dictation.polishEnabled || mode == .translate else { return }
         // As the clean-up would be given it once the key is released (see `process`).
         let next = transcript.map { laidOutTranscript($0) }
         if next != nil, next == speculativePolish?.layout { return }
@@ -1961,6 +2084,194 @@ final class SessionController: ObservableObject {
         if let result = speculative.outcome.result { discardedPolishes.append(result) } else { speculative.task.cancel() }
     }
 
+    // MARK: - A mode ahead of time (WO-144)
+
+    /// A mode's request on `layout`'s body, started while recording with the very routes release sends it by
+    /// (`customRoutes`). `key`: what it ran on and with, for `ModeSpeculation.reuses`. `raw`: the transcript it was laid
+    /// out from.
+    private struct SpeculativeMode {
+        let raw: String
+        let layout: SpokenLayout.LaidOut
+        let key: ModeSpeculation
+        let number: Int
+        let startedAt: TimeInterval
+        let task: Task<SegmentedPolishResult, Error>
+        let outcome: PolishOutcome
+        let partials: PartialRelay
+    }
+
+    /// Starts the recording's mode's request on `transcript` ahead of time; nil: the speaker went on. A pause on the same
+    /// transcript keeps the one out: one request per pause. Only a transcript short enough for one request (as the
+    /// clean-up's), with the clean-up model set up, and not while this month's spend is near the limit.
+    private func speculateMode(_ transcript: String?) {
+        guard let dictation = dictationSettings, let custom = settings.customMode(id: record?.customModeID) else {
+            dropSpeculativeMode()
+            return
+        }
+        let next = transcript.map { laidOutTranscript($0) }
+        // WO-152: with the context it has by now; WO-157: none starts before the context is in (below).
+        let modeContextText = speculativeModeContext(for: custom)
+        let contextReady = modeContextReady(for: custom)
+        let key = next.map { ModeSpeculation(transcript: $0.text, modeID: custom.id, instruction: custom.instruction,
+                                             context: modeContextText, model: CustomModes.keptModel(custom.model) ?? "") }
+        if let next, let key, let out = speculativeMode, out.layout == next,
+           ModeSpeculation.reuses(speculated: out.key, released: key) { return }
+        if speculativeMode != nil, transcript == nil { note("mode request started ahead of time dropped (speaker went on)") }
+        dropSpeculativeMode()
+        // A clean-up started when an earlier one failed (`modeSpeculationFailed`) is of a transcript the speaker went on from.
+        if let stale = speculativePolish, stale.layout != next { dropSpeculativePolish() }
+        guard let transcript, let upcoming = next, let key, !upcoming.body.allSatisfy(\.isWhitespace),
+              !SegmentedPolish.needsParts(upcoming.body) else { return }
+        // WO-157: a request keyed without the selection would be dropped (and billed) at release once it's in: none starts
+        // until the read has finished, and a pause skipped for it doesn't count toward the limit.
+        if !contextReady {
+            if !modeSelectionWaitNoted { note("mode request ahead of time waits for the selection") }
+            modeSelectionWaitNoted = true
+            return
+        }
+        // WO-155: a mode's answer is long, and a cancelled one is still billed by the provider: at most a few per dictation.
+        if modeRequestsAhead >= CustomModes.speculationLimit {
+            if !modeRequestsAheadCapped {
+                note("mode request ahead of time skipped (\(CustomModes.speculationLimit) already this dictation)")
+            }
+            modeRequestsAheadCapped = true
+            return
+        }
+        guard CustomModes.speculates(spend: UsageStore.shared.monthlySpend, started: modeRequestsAhead,
+                                     contextReady: contextReady),
+              settings.polishEndpoint != nil, settings.isConfigured(settings.polishProvider) else { return }
+        modeRequestsAhead += 1
+        modeSpeculations += 1
+        let number = modeSpeculations
+        let outcome = PolishOutcome()
+        let partials = PartialRelay()
+        let body = upcoming.body
+        let task = Task { [weak self] () async throws -> SegmentedPolishResult in
+            guard let self else { throw APIError.cancelled }
+            do {
+                let result = try await self.customAnswer(body, mode: custom, dictation: dictation, context: modeContextText,
+                                                         onPartial: { partials.send($0) })
+                outcome.result = result
+                if !result.fallbacks.isEmpty {
+                    outcome.failed = true
+                    self.modeSpeculationFailed(number)
+                }
+                return result
+            } catch {
+                outcome.failed = true
+                if APIError.from(error) != .cancelled {
+                    outcome.errored = true
+                    self.modeSpeculationFailed(number)
+                } else {
+                    outcome.cancelled = true
+                }
+                throw error
+            }
+        }
+        speculativeMode = SpeculativeMode(raw: transcript, layout: upcoming, key: key, number: number,
+                                          startedAt: ProcessInfo.processInfo.systemUptime, task: task, outcome: outcome,
+                                          partials: partials)
+        note("mode request started ahead of time (speaker paused)")
+    }
+
+    /// The mode's request started ahead of time as `number` failed or can't be used: the clean-up of the same transcript
+    /// starts at once, ahead of time too, so the fallback at release takes it over instead of waiting for a second
+    /// request then. Only while that request is still the one out, and the clean-up is on.
+    private func modeSpeculationFailed(_ number: Int) {
+        guard let speculative = speculativeMode, speculative.number == number else { return }
+        note("mode request started ahead of time failed → clean-up started at once")
+        speculateCleanUp(speculative.raw)
+    }
+
+    /// Ends the mode's request started ahead of time: cancelled while it's out, billed once it's in.
+    private func dropSpeculativeMode() {
+        guard let speculative = speculativeMode else { return }
+        speculativeMode = nil
+        if let result = speculative.outcome.result { discardedPolishes.append(result) } else { speculative.task.cancel() }
+    }
+
+    // MARK: - A mode's context (WO-152)
+
+    /// A mode that takes the selection as context reads it as its recording starts, while the app it's in is in front, as
+    /// an edit's is read (`SelectedText`, the keys let go of before ⌘C). Unlike an edit's, none (or one that can't be read:
+    /// a password field, a terminal, too long) never stops the recording: the mode runs without it.
+    private func readModeSelection(releasing keys: Hotkey) {
+        let front = NSWorkspace.shared.frontmostApplication
+        let timeout = TimeInterval(max(1, settings.maxRecordingMinutes) * 60 + 10)
+        let recordID = record?.id
+        modeSelection = nil
+        modeSelectionDone = false
+        modeSelectionRead?.cancel()
+        modeSelectionRead = Task { [weak self] () -> String? in
+            var text: String?
+            if let place = await SelectedText.Place.front(front) {
+                let read = await SelectedText.read(at: place, releasing: keys, releaseTimeout: timeout)
+                if case let .selection(found, _) = read { text = found }
+            }
+            // WO-157: the read has finished, with or without text: a pause from now on may start the mode's request.
+            if let self, self.record?.id == recordID {
+                self.modeSelection = text
+                self.modeSelectionDone = true
+            }
+            return text
+        }
+    }
+
+    /// The context `mode`'s request takes at release (WO-152): the selection read as the recording started, or the
+    /// clipboard's text as read then too (WO-157), whichever the mode has turned on (`CustomModes.contextText`). The log
+    /// says which and how long, never what.
+    private func releasedModeContext(for mode: CustomMode) async -> String {
+        switch mode.context {
+        case .selection?:
+            let reading = modeSelectionRead
+            let selection = await reading?.value
+            let text = CustomModes.contextText(for: mode, selection: selection, clipboard: nil)
+            note(text.isEmpty ? "mode context: no selection read → the mode runs without it"
+                              : "mode context: the selection (\(text.count) characters)")
+            return text
+        case .clipboard?:
+            let text = CustomModes.contextText(for: mode, selection: nil, clipboard: modeClipboard)
+            note(text.isEmpty ? "mode context: no text on the clipboard → the mode runs without it"
+                              : "mode context: the clipboard (\(text.count) characters)")
+            return text
+        default:
+            return ""
+        }
+    }
+
+    /// The context a mode's request started at a pause takes (WO-152): the selection, once it's in, or the clipboard's
+    /// text as read when the recording started (WO-157). "" for a recording whose mode takes none.
+    private func speculativeModeContext(for mode: CustomMode) -> String {
+        guard let recordID = modeContextRecord, recordID == record?.id else { return "" }
+        switch mode.context {
+        case .selection?:
+            return CustomModes.contextText(for: mode, selection: modeSelection, clipboard: nil)
+        case .clipboard?:
+            return CustomModes.contextText(for: mode, selection: nil, clipboard: modeClipboard)
+        default:
+            return ""
+        }
+    }
+
+    /// Whether the context `mode`'s request takes is in (WO-157, `CustomModes.speculates(contextReady:)`): always for a
+    /// mode with none and for the clipboard (read as the recording started); for the selection, once its read has
+    /// finished.
+    private func modeContextReady(for mode: CustomMode) -> Bool {
+        guard let recordID = modeContextRecord, recordID == record?.id, mode.context == .selection else { return true }
+        return modeSelectionDone
+    }
+
+    /// Ends the recording's mode context: a selection still being read is no longer waited for.
+    private func dropModeContext() {
+        modeSelectionRead?.cancel()
+        modeSelectionRead = nil
+        modeSelection = nil
+        modeSelectionDone = false
+        modeSelectionWaitNoted = false
+        modeClipboard = nil
+        modeContextRecord = nil
+    }
+
     /// The chunks that are final so far say `settled`: sends a long dictation's parts that are settled by now with the
     /// very request the clean-up will send for them once the key is released (see EarlyPolish). Only a clean-up (not a
     /// translation or an edit), once the recording is a minute long, with the text around the cursor in (its request
@@ -1997,6 +2308,7 @@ final class SessionController: ObservableObject {
     /// The clean-ups done ahead of time that this dictation won't use, for its costs: the one still held is dropped
     /// first, so it isn't left for `reset` to drop after the costs were written (and then lost).
     private func takeDiscardedPolishes() -> [SegmentedPolishResult] {
+        dropSpeculativeMode()
         dropSpeculativePolish()
         dropEarlyPolish()
         defer { discardedPolishes = [] }
@@ -2573,9 +2885,15 @@ final class SessionController: ObservableObject {
     /// the clean-up request is sent (and counted); the recording isn't transcribed again.
     func redo(_ saved: DictationRecord, as choice: RedoChoice) {
         guard !redoing else { return }
-        guard !saved.isFile, !saved.isRequest,
+        // A transcribed file runs one of your modes only (WO-145): clean-up and translation stay dictation-only.
+        let fileMode = saved.isFile && choice.modeKey != nil
+        guard !saved.isFile || fileMode, !saved.isRequest,
               !saved.rawText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             hud.show(.error(L("这条记录不能重新整理", "This entry can't be redone")), autoHideAfter: 2.5)
+            return
+        }
+        if fileMode, !CustomModes.fitsFile(saved.rawText) {
+            hud.show(.error(CustomModes.fileTooLong), autoHideAfter: 3)
             return
         }
         if choice.usesCleanUpModel, settings.polishEndpoint == nil || !settings.isConfigured(settings.polishProvider) {
@@ -2600,7 +2918,8 @@ final class SessionController: ObservableObject {
     }
 
     private func runRedo(_ saved: DictationRecord, choice: RedoChoice) async {
-        let layout = laidOutTranscript(saved.rawText)
+        // A file's transcript as it was transcribed: no layout commands were said to it (WO-145).
+        let layout = saved.isFile ? SpokenLayout.layout(saved.rawText, enabled: false) : laidOutTranscript(saved.rawText)
         let dictation = settings.dictationSettings(profileID: saved.profileID, recommendation: saved.recommendation)
         var text = layout.body
         var result: SegmentedPolishResult?
@@ -2628,6 +2947,14 @@ final class SessionController: ObservableObject {
                 }
             } catch {
                 AppLog.info("session", "redo \(saved.id) failed: \(AppLog.kind(of: error))")
+                // WO-158: a mode on a file that took too long to start answering says so, and what to try.
+                var timedOut = false
+                if case .timeout = APIError.from(error) { timedOut = true }
+                if let redoMode, saved.isFile, timedOut {
+                    showRedoNotice(.error(CustomModes.redoFailure(modeName: redoMode.name, isFile: true, fallback: nil,
+                                                                  timedOut: true)))
+                    return
+                }
                 showRedoNotice(.error(L("未能重新整理：\(error.localizedDescription)", "Couldn't redo: \(error.localizedDescription)")))
                 return
             }
@@ -2639,21 +2966,26 @@ final class SessionController: ObservableObject {
             guard result.fallbacks.count < result.parts.count else {
                 history.update(record)
                 let modeName = redoMode?.name ?? ""
+                var partTimedOut = false
+                if case .timeout? = result.parts.first?.error { partTimedOut = true }
+                // WO-149: a file's answer cut off says why, and what works better; WO-158: one that timed out, too.
                 showRedoNotice(.error(redoMode != nil
-                    ? L("未能运行“\(modeName)”，记录没有改动", "Couldn't run “\(modeName)” — the entry is unchanged")
+                    ? CustomModes.redoFailure(modeName: modeName, isFile: saved.isFile, fallback: result.parts.first?.fallback,
+                                              timedOut: partTimedOut)
                     : choice.isTranslation ? L("未能翻译，记录没有改动", "Couldn't translate — the entry is unchanged")
                                            : L("未能整理，记录没有改动", "Couldn't clean up — the entry is unchanged")))
                 return
             }
             text = result.text
         }
-        // The text it had, kept as its earlier version (WO-136), as every redo keeps it.
-        let earlier = record.outputText
+        // The text it had, kept as its newest earlier version (WO-142), as every redo keeps it, with what made it.
+        let earlier = record.currentVersion(label: record.currentLabel(strength: dictation.effectiveStrength))
         // The vocabulary's pairs, as a dictation puts them in (see polishAndDeliver).
         let written = text
         text = VocabularyEntry.replace(text, pairs: settings.vocabularyReplacements).text
         record.polishedText = choice == .cleanUp(.off) ? nil : layout.around(text)
         record.translation = choice.translationTarget
+        record.versionLabel = Self.redoLabel(choice, mode: redoMode, dictation: dictation)
         if let redoMode {
             // Redone as a mode (WO-136), it's that mode's now: its chip shows, and a retry runs it again.
             record.mode = CustomModes.recordMode
@@ -2666,14 +2998,46 @@ final class SessionController: ObservableObject {
         }
         record.status = .done
         record.error = nil
-        // Copied, so a {cursor} has nowhere to go; the clipboard is read before the copy replaces it.
-        let expanded = SnippetExpander.expand(text, with: settings.snippets, variables: snippetVariables()).text
+        // Copied, so a {cursor} has nowhere to go; the clipboard is read before the copy replaces it. A file's text has no
+        // snippets put in, as its transcription has none.
+        let expanded = saved.isFile ? text : SnippetExpander.expand(text, with: settings.snippets, variables: snippetVariables()).text
         let shown = record.polishedText == nil ? written : text
         record.insertedText = expanded.unicodeScalars.elementsEqual(shown.unicodeScalars) ? nil : layout.around(expanded)
-        if !earlier.unicodeScalars.elementsEqual(record.outputText.unicodeScalars) { record.redoneFrom = earlier }
+        if !earlier.text.unicodeScalars.elementsEqual(record.outputText.unicodeScalars) { record.keep(earlier) }
         history.update(record)
         TextInserter.copyToClipboard(expanded)
         note("redo \(saved.id) → copied")
+        showRedoNotice(.copied)
+    }
+
+    /// The label of the text a redo by `choice` makes (WO-142): the mode's name, the translation, "As said" or the
+    /// clean-up's strength.
+    private static func redoLabel(_ choice: RedoChoice, mode: CustomMode?, dictation: DictationSettings) -> String {
+        switch choice {
+        case let .cleanUp(strength):
+            return RedoVersions.label(modeName: nil, translation: nil, asSaid: strength == .off, strength: strength)
+        case let .translate(target):
+            return RedoVersions.label(modeName: nil, translation: target, asSaid: false, strength: dictation.effectiveStrength)
+        case .mode:
+            return RedoVersions.label(modeName: mode?.name, translation: nil, asSaid: false, strength: dictation.effectiveStrength)
+        }
+    }
+
+    /// "Use this version" (WO-142): the entry's earlier version at `index` becomes its text again, as it was made, and the
+    /// text it had goes in as the newest version. It's copied, as a redo's result is, and never pasted. Nothing is sent.
+    func useVersion(_ index: Int, of saved: DictationRecord) {
+        // A redo still out would write over it when its answer comes.
+        guard !redoing else { return }
+        guard var record = history.records.first(where: { $0.id == saved.id }) else { return }
+        let dictation = settings.dictationSettings(profileID: record.profileID, recommendation: record.recommendation)
+        let current = record.currentVersion(label: record.currentLabel(strength: dictation.effectiveStrength))
+        guard let used = RedoVersions.use(index, of: record.versions, current: current) else { return }
+        record.restore(used.chosen)
+        record.earlierVersions = used.versions
+        record.redoneFrom = nil
+        history.update(record)
+        TextInserter.copyToClipboard(record.outputText)
+        note("version \(index + 1) of \(record.id) put back → copied")
         showRedoNotice(.copied)
     }
 
@@ -2953,6 +3317,7 @@ final class SessionController: ObservableObject {
         // failure): the card it was asked over comes back as it was, with the same conversation (WO-96). After an answer
         // there's nothing held, and this does nothing.
         if askCard.restore() { note("ask: follow-up ended with no answer — the earlier answer is back") }
+        dropSpeculativeMode()
         dropSpeculativePolish()
         dropEarlyPolish()
         session.ended()
@@ -2967,6 +3332,7 @@ final class SessionController: ObservableObject {
         stopCursorContextRead()
         cursorContext = nil
         contextSent = ContextSent()
+        dropModeContext()
     }
 
     // MARK: - Misc

@@ -420,6 +420,12 @@ struct ModelsPage: View {
     }
 
     private func loadModels(_ id: ProviderID, speech: Bool) async -> [APIClient.ModelInfo] {
+        await Self.models(of: id, speech: speech, settings: settings)
+    }
+
+    /// The models `id` lists for a step, as this page's pickers list them; a mode's Model row (WO-161, Keys & modes) lists
+    /// the clean-up provider's from here too, so there's one list.
+    static func models(of id: ProviderID, speech: Bool, settings: AppSettings) async -> [APIClient.ModelInfo] {
         // The snapshots' key is a placeholder (scripts/ci/run_snapshots.py) that must never be sent, and the list isn't drawn.
         guard !UISnapshots.active, let endpoint = settings.endpoint(for: id) else { return [] }
         let client = APIClient(endpoint: endpoint)

@@ -17,6 +17,8 @@ struct MenuPopoverView: View {
     @ObservedObject var updater = Updater.shared
     @ObservedObject var permissions = PermissionsMonitor.shared
     @ObservedObject var usage = UsageStore.shared
+    /// The app in front, for the Your modes tile's "In Mail: Email reply" (WO-154).
+    @ObservedObject var frontApp = PanelFrontApp.shared
     /// Opens the settings window on a page; it closes the panel itself, at once, first (WO-28).
     let openSettings: (SettingsPage?) -> Void
     let close: () -> Void
@@ -136,16 +138,64 @@ struct MenuPopoverView: View {
         }
     }
 
-    /// The speaker's own modes in one tile across the panel (WO-125), "Your modes · 3", opening Keys & modes › Modes: one
-    /// tile, not one a mode, so the panel is as tall with none as with six.
-    private var yourModesTile: some View {
+    /// The speaker's own modes across the panel. With none on, one tile (WO-125), "Your modes · 3", opening Keys & modes ›
+    /// Modes. WO-154: with some on, a small list of them, in their keys' slot order and at most `CustomModes.limit`, so
+    /// it's bounded (`PanelModeList`): each row the mode's name, on up to two lines, and its key as
+    /// Keys & modes shows it, a click landing on the mode's row there. Over the rows, "In Mail: Email reply" when the app
+    /// in front has a profile whose mode runs (`AppProfile.frontMode`); nothing otherwise. WO-160: as many rows as the
+    /// screen's height allows (`PanelModeList.shown`), then "+ N more" landing on Keys & modes › Modes; the row of the
+    /// mode the line names has a dot.
+    @ViewBuilder private var yourModesTile: some View {
         let count = settings.customModes.count
         let title = L("你的模式", "Your modes") + " · " + LocalNumbers.current.count(count)
-        let caption = count == 0 ? L("新建模式", "New mode") : L("在「按键与模式」里设置", "Set in Keys & modes")
-        return PanelModeTile(title: title, caption: caption, symbol: "sparkles", page: .keys, isOn: false, switches: false) {
-            openLanded(SettingsAnchor(page: .keys, section: HomeMode.sectionTitle, row: L("你的模式", "Your modes")))
+        let rows = PanelModeList.rows(modes: settings.customModes, slots: settings.customModeSlots)
+        if rows.isEmpty {
+            let caption = count == 0 ? L("新建模式", "New mode") : L("在「按键与模式」里设置", "Set in Keys & modes")
+            PanelModeTile(title: title, caption: caption, symbol: "sparkles", page: .keys, isOn: false, switches: false) {
+                openLanded(Self.yourModesAnchor)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        } else {
+            let shown = PanelModeList.shown(count: rows.count, screenHeight: PanelScreen.visibleHeight())
+            let front = frontMode
+            YourModesList(title: title, rows: rows.prefix(shown.rows).map(panelRow), more: shown.more,
+                          front: front.map(Self.frontLine), marked: front?.mode.id, markedApp: front?.appName) { mode in
+                if let mode {
+                    self.openLanded(SettingsAnchor(page: .keys, section: HomeMode.sectionTitle, row: mode.name))
+                } else {
+                    self.openLanded(Self.yourModesAnchor)
+                }
+            }
         }
-        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// A mode's row in the Your modes list: the mode and its key's caps, nil when its slot has no key.
+    private func panelRow(_ mode: CustomMode) -> PanelModeRow {
+        var keys: [String]? = nil
+        if let slot = settings.slot(of: mode.id), let action = ShortcutAction.customMode(slot),
+           let hotkey = settings.shortcut(for: action) {
+            keys = hotkey.keyCaps
+        }
+        return PanelModeRow(mode: mode, keys: keys)
+    }
+
+    /// Keys & modes › Modes › Your modes, where the tile lands (WO-125).
+    private static var yourModesAnchor: SettingsAnchor {
+        SettingsAnchor(page: .keys, section: HomeMode.sectionTitle, row: L("你的模式", "Your modes"))
+    }
+
+    /// What the dictation key runs in the app in front (WO-154), when its profile's mode runs; nil otherwise. In the
+    /// snapshots the app in front is the sample Mail profile's, so the pictures show the line.
+    private var frontMode: AppProfile.FrontModeLine? {
+        let app = UISnapshots.active ? PanelFrontApp.inSnapshots : frontApp.bundleID
+        return AppProfile.frontMode(profiles: settings.appProfiles, modes: settings.customModes, app: app)
+    }
+
+    /// "In Mail: Email reply" (WO-154), the line over the rows for `line`.
+    private static func frontLine(_ line: AppProfile.FrontModeLine) -> String {
+        let name = line.appName
+        let mode = line.mode.name
+        return L("在「\(name)」里：\(mode)", "In \(name): \(mode)")
     }
 
     /// A tile under Ask: a mode's switch, or Clean-up's strengths.
@@ -493,6 +543,193 @@ private struct PanelLiveLine: View {
     /// "Transcribing… · Esc to cancel", then "Cleaning up… · Esc to cancel".
     static func processing(cleaningUp: Bool) -> String {
         (cleaningUp ? L("正在整理…", "Cleaning up…") : L("正在转写…", "Transcribing…")) + " · " + L("Esc 取消", "Esc to cancel")
+    }
+}
+
+/// The app in front other than this one (WO-154), by bundle ID, for the panel's "In Mail: Email reply": the last app
+/// activated that isn't OpenTypeless, as the panel's Paste last dictation goes to the app that had focus before it
+/// opened. Nil until one is known.
+@MainActor
+final class PanelFrontApp: ObservableObject {
+    static let shared = PanelFrontApp()
+    /// The app in front in the snapshots: the sample Mail profile's (`UISnapshots.sampleAppProfiles`), which runs Email
+    /// reply in the seeded scenarios, so `popover-*.png` show the line.
+    nonisolated static let inSnapshots = "com.apple.mail"
+    @Published private(set) var bundleID: String?
+    private var observer: NSObjectProtocol?
+
+    private init() {
+        bundleID = PanelFrontApp.other(NSWorkspace.shared.frontmostApplication)
+        observer = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification,
+                                                                     object: nil, queue: .main) { [weak self] note in
+            let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+            MainActor.assumeIsolated {
+                if let id = PanelFrontApp.other(app), self?.bundleID != id { self?.bundleID = id }
+            }
+        }
+    }
+
+    /// The app's bundle ID; nil for this app or one without an ID.
+    private static func other(_ app: NSRunningApplication?) -> String? {
+        guard let app, app.processIdentifier != ProcessInfo.processInfo.processIdentifier else { return nil }
+        return app.bundleIdentifier
+    }
+}
+
+/// The visible height of the screen the panel opens on (WO-160), in points, for `PanelModeList.shown`: the screen of the
+/// status item's window (the menu bar's `NSStatusBarWindow`, this app's own), else the main screen. 1080 in the
+/// snapshots, so the pictures show all 3 sample modes whatever the runner's display is.
+@MainActor
+enum PanelScreen {
+    static let inSnapshots: Double = 1080
+
+    static func visibleHeight() -> Double {
+        if UISnapshots.active { return inSnapshots }
+        let statusWindow = NSApp.windows.first { $0.className == "NSStatusBarWindow" }
+        guard let screen = statusWindow?.screen ?? NSScreen.main else { return PanelModeList.fullHeight }
+        return Double(screen.visibleFrame.height)
+    }
+}
+
+/// A row of the panel's Your modes list (WO-154): the mode, and its key's caps (nil: no key yet).
+private struct PanelModeRow: Identifiable {
+    let mode: CustomMode
+    let keys: [String]?
+    var id: String { mode.id }
+}
+
+/// The panel's Your modes tile with modes on (WO-154), on the panel's module fill: "Your modes · 3" with the sparkles in
+/// Keys & modes' hue (a click opens Keys & modes › Modes, as the tile with none does), then "In Mail: Email reply" when
+/// the app in front runs a mode, then one row a mode: its name and its keys (or "Not set"). Each row is a click to
+/// that mode's row in Keys & modes. The tile is as tall as its rows, and there are at most `CustomModes.limit`.
+/// WO-160: the rows the screen has room for, then "+ N more" (a click opens Keys & modes › Modes, as the title does);
+/// the row of the mode the line names has a small dot in Keys & modes' hue in the glyph's column, so it adds no height.
+private struct YourModesList: View {
+    let title: String
+    let rows: [PanelModeRow]
+    /// The modes listed past `rows`, for "+ N more"; 0 for no such row.
+    let more: Int
+    let front: String?
+    /// The ID of the mode the front line names, whose row has the dot; nil with no line.
+    let marked: String?
+    /// The app the front line names, for the marked row's "Runs in Mail".
+    let markedApp: String?
+    /// Lands on the mode's row; nil for the list itself.
+    let open: (CustomMode?) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.xs) {
+            Button { self.open(nil) } label: {
+                HStack(spacing: Space.s) {
+                    Image(systemName: "sparkles")
+                        .font(.icon(IconSize.medium))
+                        .foregroundStyle(HueGlyph.color(.keys))
+                        .frame(width: RowMetrics.iconSide)
+                        .accessibilityHidden(true)
+                    Text(title)
+                        .textStyle(.body)
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                        .fitProbe(title, .body)
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, Space.s)
+                .padding(.vertical, Space.xs)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(HoverButtonStyle())
+            .accessibilityLabel(title)
+            .help(L("在「按键与模式」里设置", "Set in Keys & modes"))
+            if let front {
+                // Under the title, at the rows' text edge: what the app in front runs.
+                Text(front)
+                    .textStyle(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .fitProbe(front, .caption)
+                    .padding(.leading, Space.s + RowMetrics.iconSide + Space.s)
+                    .padding(.trailing, Space.s)
+            }
+            VStack(spacing: 1) {
+                ForEach(rows) { row in
+                    rowButton(row.mode, keys: row.keys)
+                }
+                if more > 0 {
+                    moreButton
+                }
+            }
+        }
+        .padding(Space.xs)
+        .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(Color.primary.opacity(0.05)))
+    }
+
+    /// "+ 2 more", at the rows' text edge: the modes the screen had no room for, a click to Keys & modes › Modes.
+    private var moreButton: some View {
+        let count = LocalNumbers.current.count(more)
+        let text = L("还有 \(count) 个", "+ \(count) more")
+        return Button { self.open(nil) } label: {
+            HStack(spacing: Space.s) {
+                Text(text)
+                    .textStyle(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .fitProbe(text, .caption)
+                    .padding(.leading, RowMetrics.iconSide + Space.s)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, Space.s)
+            .padding(.vertical, Space.xs)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(HoverButtonStyle())
+        .accessibilityLabel(text)
+        .help(L("在「按键与模式」里设置", "Set in Keys & modes"))
+    }
+
+    private func rowButton(_ mode: CustomMode, keys: [String]?) -> some View {
+        let keyText = keys.map { $0.joined(separator: " + ") } ?? L("未设置", "Not set")
+        let isMarked = marked != nil && marked == mode.id
+        let app = markedApp ?? ""
+        let runsHere = L("在「\(app)」里运行", "Runs in \(app)")
+        return Button { self.open(mode) } label: {
+            HStack(spacing: Space.s) {
+                // The glyph's column: the dot for the mode the app in front runs, empty otherwise.
+                ZStack {
+                    if isMarked {
+                        Circle().fill(HueGlyph.color(.keys)).frame(width: 6, height: 6)
+                    }
+                }
+                .frame(width: RowMetrics.iconSide)
+                .accessibilityHidden(true)
+                // Whole, on up to two lines: a name is at most 24 characters (`CustomModes.nameLimit`).
+                Text(mode.name)
+                    .textStyle(.body)
+                    .foregroundStyle(.primary)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .fitProbe(mode.name, .body)
+                Spacer(minLength: Space.s)
+                if let keys {
+                    KeyCaps(caps: keys).fixedSize()
+                } else {
+                    Text(L("未设置", "Not set"))
+                        .textStyle(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .fixedSize()
+                }
+            }
+            .padding(.horizontal, Space.s)
+            .padding(.vertical, Space.xs)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(HoverButtonStyle())
+        .accessibilityLabel(mode.name)
+        .accessibilityValue(isMarked ? runsHere + ", " + keyText : keyText)
+        .help(isMarked ? mode.name + " · " + runsHere : mode.name)
     }
 }
 

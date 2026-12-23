@@ -321,10 +321,19 @@ public sealed class ShortcutPage : PageBase
         return holder;
     }
 
+    /// <summary>The instruction box's line (WO-137): the box's 14 px text, as WinUI sets its lines.</summary>
+    private const double InstructionLineDips = 20;
+    /// <summary>The instruction box's height bounds, in lines (WO-137): as macOS' CustomModeText.editorLines.</summary>
+    private const int InstructionMinLines = 4, InstructionMaxLines = 12;
+
+    /// <summary>The instruction box's height for <paramref name="lines"/> lines: the lines, its padding (Space.S above and
+    /// below) and its 1 px edge top and bottom.</summary>
+    private static double InstructionBoxHeight(int lines) => lines * InstructionLineDips + 2 * Space.S + 2;
+
     /// <summary>
-    /// A custom mode's fold (WO-125): its name with a counter from 20 / 24, its instruction in a 4–8-line box with its own
-    /// scroller and a counter from 1,200 / 1,500, its key (Record and Clear before the chip, as Ask's), and Delete, which
-    /// the card's foot can undo. A change is kept as it's typed while the mode is valid (<see cref="CustomModes.Validate"/>);
+    /// A custom mode's fold (WO-125): its name with a counter from 20 / 24, its instruction in a box that grows with its
+    /// text from 4 to 12 lines (WO-137), then scrolls, with a counter from 1,200 / 1,500, its key (Record and Clear before
+    /// the chip, as Ask's), and Delete, which the card's foot can undo. A change is kept as it's typed while the mode is valid (<see cref="CustomModes.Validate"/>);
     /// otherwise the reason shows under the box, and the mode stays as it was.
     /// </summary>
     private StackPanel CustomModeFold(CustomMode custom, ShortcutAction? action, Hotkey? shortcut, bool recording,
@@ -348,6 +357,10 @@ public sealed class ShortcutPage : PageBase
             Text = custom.Instruction,
             PlaceholderText = L("例如：把我说的话写成一封回复邮件", "For example: turn what I said into a reply email"),
             CornerRadius = new CornerRadius(Sheet.ControlRadius),
+            // WO-137: as tall as its text at its width, 4 to 12 lines, then its own scroller; Space.S under the last line.
+            Padding = new Thickness(Space.S),
+            MinHeight = InstructionBoxHeight(InstructionMinLines),
+            MaxHeight = InstructionBoxHeight(InstructionMaxLines),
         };
         ScrollViewer.SetVerticalScrollBarVisibility(instructionBox, ScrollBarVisibility.Auto);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(instructionBox, L("指令", "Instruction"));
@@ -355,8 +368,6 @@ public sealed class ShortcutPage : PageBase
         {
             nameCount.Text = Counter(nameBox.Text.Length, CustomModes.NameLimit, 20) ?? "";
             instructionCount.Text = Counter(instructionBox.Text.Length, CustomModes.InstructionLimit, 1_200) ?? "";
-            var lines = instructionBox.Text.Replace("\r\n", "\n").Split('\n', '\r').Length;
-            instructionBox.Height = Math.Min(8, Math.Max(4, lines + 1)) * 20 + Space.S * 2;
         }
         void Save()
         {
@@ -405,7 +416,24 @@ public sealed class ShortcutPage : PageBase
         {
             Spacing = Space.XS,
             Padding = new Thickness(0, Sheet.RowVerticalPadding, 0, Sheet.RowVerticalPadding),
-            Children = { head, instructionBox, problem },
+            // WO-137: its edges fade where there's more text past them, as the HUD's long answer and macOS' box do.
+            Children = { head, EditorFade.Around(instructionBox), problem },
+        });
+        fold.Children.Add(new CardDivider { Inset = 0 });
+        // WO-152: what the mode takes as context, one row under the instruction.
+        fold.Children.Add(new CardRow
+        {
+            Title = L("上下文", "Context"),
+            Help = ContextHelp,
+            Trailing = ContextBox(id, custom.Context),
+        });
+        fold.Children.Add(new CardDivider { Inset = 0 });
+        // WO-161: one row, under the context: the clean-up's model, one of its provider's, or one typed for Other….
+        fold.Children.Add(new CardRow
+        {
+            Title = L("模型", "Model"),
+            Help = ModelHelp,
+            Trailing = ModelBox(id, custom.Model),
         });
         fold.Children.Add(new CardDivider { Inset = 0 });
         if (action is { } key)
@@ -438,6 +466,162 @@ public sealed class ShortcutPage : PageBase
         delete.HorizontalAlignment = HorizontalAlignment.Left;
         fold.Children.Add(new Grid { MinHeight = Sheet.RowMinHeight, Children = { delete } });
         return fold;
+    }
+
+    /// <summary>The choices of a mode's Context row (WO-152), in order.</summary>
+    private static readonly ModeContext[] ContextChoices = [ModeContext.None, ModeContext.Selection, ModeContext.Clipboard];
+
+    /// <summary>A mode's context's name in its fold's pop-up (WO-152). As macOS' <c>CustomModeText.contextName</c>.</summary>
+    internal static string ContextName(ModeContext context) => context switch
+    {
+        ModeContext.Selection => L("选中的文字", "Selected text"),
+        ModeContext.Clipboard => L("剪贴板", "Clipboard"),
+        _ => L("无", "Nothing"),
+    };
+
+    /// <summary>The Context row's help (WO-152, WO-157): where the text goes, and when it's read.</summary>
+    private static string ContextHelp =>
+        L("选中的文字或剪贴板里的文字会和指令一起发给整理服务商（设置了备用服务商时也发给它），只作参考。它在你开始听写时读取，重新整理时不发送。",
+          "The selected text or the clipboard's text goes to the clean-up provider (and its backup, when one is set) with the instruction, as reference. It's read as you start dictating; a redo sends none.");
+
+    /// <summary>The Model row's help (WO-161).</summary>
+    private static string ModelHelp =>
+        L("这个模式的请求用的模型。它必须是整理服务商提供的模型。",
+          "The model this mode's requests use. It must be one the clean-up provider has.");
+
+    /// <summary>The Model pop-up's value for "Other…", which takes a model ID in a field (WO-161). No model ID has it.</summary>
+    private const string OtherModel = "\u0001other";
+
+    /// <summary>The Model pop-up's first item (WO-161): the clean-up's model, by its short name, as the Models page names it.</summary>
+    internal static string SameAsCleanUp(string model, ProviderId provider)
+    {
+        var name = ModelsPage.ShortName(model, provider);
+        return L($"与整理相同（{name}）", $"Same as clean-up ({name})");
+    }
+
+    /// <summary>
+    /// The Model row's pop-up (WO-161): "Same as clean-up (…)", the clean-up provider's models as the Models page lists
+    /// them (the mode's own first when it isn't among them: one the provider no longer has shows as it's stored), then
+    /// Other…, which shows a field for a model ID. Saved as it's chosen or typed, without drawing the page again.
+    /// </summary>
+    private StackPanel ModelBox(string id, string? current)
+    {
+        var stored = CustomModes.KeptModel(current) ?? "";
+        var otherBox = StylePage.SheetBox(new TextBox { Width = 160, PlaceholderText = L("模型 ID", "Model ID") });
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(otherBox, L("模型 ID", "Model ID"));
+        otherBox.Visibility = Visibility.Collapsed;
+        // As wide as its value, from the Context pop-up's 200: "Same as clean-up (gemini-3.1-flash-lite)" is drawn whole.
+        var box = new ComboBox { MinWidth = 200, MaxWidth = 360, VerticalAlignment = VerticalAlignment.Center };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(box, L("模型", "Model"));
+        // The value of each item, in order: "" for the clean-up's, a model ID, or OtherModel.
+        var values = new List<string>();
+        var filling = false;
+
+        string Chosen() => box.SelectedIndex >= 0 && box.SelectedIndex < values.Count ? values[box.SelectedIndex] : "";
+
+        void Fill(IReadOnlyList<string> listed, string keep)
+        {
+            filling = true;
+            try
+            {
+                values.Clear();
+                box.Items.Clear();
+                values.Add("");
+                box.Items.Add(SameAsCleanUp(_settings.PolishModel, _settings.PolishProvider));
+                if (keep.Length > 0 && keep != OtherModel && !listed.Contains(keep))
+                {
+                    values.Add(keep);
+                    box.Items.Add(keep);
+                }
+                foreach (var listedModel in listed)
+                {
+                    values.Add(listedModel);
+                    box.Items.Add(listedModel);
+                }
+                values.Add(OtherModel);
+                box.Items.Add(L("其他…", "Other…"));
+                box.SelectedIndex = Math.Max(0, values.IndexOf(keep));
+            }
+            finally
+            {
+                filling = false;
+            }
+        }
+
+        void Save()
+        {
+            if (_settings.CustomModeById(id) is not { } mode) return;
+            var chosen = Chosen();
+            var model = chosen.Length == 0 ? null : chosen == OtherModel ? CustomModes.KeptModel(otherBox.Text) : chosen;
+            if (mode.Model == model) return;
+            _savingMode = true;
+            try
+            {
+                _settings.UpdateCustomMode(mode with { Model = model });
+            }
+            finally
+            {
+                _savingMode = false;
+            }
+        }
+
+        async Task LoadListed()
+        {
+            var loaded = await ModelsPage.LoadModels(_settings, _settings.PolishProvider, false);
+            if (loaded.Count > 0) Fill(loaded.Select(m => m.Id).ToList(), Chosen());
+        }
+
+        Fill([], stored);
+        box.SelectionChanged += (_, _) =>
+        {
+            if (filling) return;
+            var isOther = Chosen() == OtherModel;
+            otherBox.Visibility = isOther ? Visibility.Visible : Visibility.Collapsed;
+            // Other… starts from the mode's own model, when it has one.
+            if (isOther && otherBox.Text.Length == 0) otherBox.Text = _settings.CustomModeById(id)?.Model ?? "";
+            Save();
+        };
+        otherBox.TextChanged += (_, _) =>
+        {
+            if (!filling) Save();
+        };
+        _ = LoadListed();
+        return new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = Sheet.ControlGap,
+            VerticalAlignment = VerticalAlignment.Center,
+            Children = { otherBox, box },
+        };
+    }
+
+    /// <summary>
+    /// The Context row's pop-up (WO-152): Nothing, Selected text or Clipboard, saved as it's chosen ("Nothing" as none, as
+    /// a mode from before it), without drawing the page again.
+    /// </summary>
+    private ComboBox ContextBox(string id, ModeContext? current)
+    {
+        var box = new ComboBox { Width = 200, VerticalAlignment = VerticalAlignment.Center };
+        foreach (var choice in ContextChoices) box.Items.Add(ContextName(choice));
+        box.SelectedIndex = Math.Max(0, Array.IndexOf(ContextChoices, current ?? ModeContext.None));
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(box, L("上下文", "Context"));
+        box.SelectionChanged += (_, _) =>
+        {
+            if (_settings.CustomModeById(id) is not { } mode) return;
+            var chosen = ContextChoices[Math.Max(0, box.SelectedIndex)];
+            ModeContext? context = chosen == ModeContext.None ? null : chosen;
+            if (mode.Context == context) return;
+            _savingMode = true;
+            try
+            {
+                _settings.UpdateCustomMode(mode with { Context = context });
+            }
+            finally
+            {
+                _savingMode = false;
+            }
+        };
+        return box;
     }
 
     /// <summary>The last row: New mode, whose fold offers the starters and a blank mode; with 6 modes, "6 of 6 modes", off.</summary>

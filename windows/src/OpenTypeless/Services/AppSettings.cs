@@ -1030,6 +1030,8 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
         {
             Name = TypelessCore.CustomModes.TrimmedName(mode.Name),
             Instruction = TypelessCore.CustomModes.TrimmedInstruction(mode.Instruction),
+            // WO-161: its model trimmed, a blank one none.
+            Model = TypelessCore.CustomModes.KeptModel(mode.Model),
         };
         SaveCustomModes(modes, CustomModeSlots);
         return true;

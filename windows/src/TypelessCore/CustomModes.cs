@@ -14,14 +14,54 @@ namespace TypelessCore;
 /// </summary>
 /// <param name="Id">A UUID string, kept for the mode's life: its slot and its History entries name it.</param>
 /// <param name="Instruction">The speaker's own text, sent with what they say. Never written to the log.</param>
+/// <param name="Context">
+/// What the mode's request takes as context (WO-152): the selected text or the clipboard, read as the speaker dictates;
+/// null (as an older settings file has it) is nothing.
+/// </param>
+/// <param name="Model">
+/// The model the mode's request asks the clean-up provider for (WO-161); null (as an older settings file has it) is the
+/// clean-up's own model. Saved under "model" only when set.
+/// </param>
 public sealed record CustomMode(
     [property: JsonPropertyName("id")] string Id,
     [property: JsonPropertyName("name")] string Name,
     [property: JsonPropertyName("instruction")] string Instruction,
-    [property: JsonPropertyName("isOn")] bool IsOn = true)
+    [property: JsonPropertyName("isOn")] bool IsOn = true,
+    [property: JsonPropertyName("context")] ModeContext? Context = null,
+    [property: JsonPropertyName("model")] string? Model = null)
 {
     /// <summary>A new mode, with a new ID.</summary>
     public static CustomMode New(string name, string instruction, bool isOn = true) => new(Guid.NewGuid().ToString().ToUpperInvariant(), name, instruction, isOn);
+}
+
+/// <summary>What a mode's request takes as context besides what's said (WO-152), saved under "context" as macOS saves it.</summary>
+public enum ModeContext
+{
+    /// <summary>Nothing ("none" in a settings file; kept as null).</summary>
+    None,
+    /// <summary>The text selected in the window in front as the recording starts.</summary>
+    Selection,
+    /// <summary>The clipboard's plain text, read as the recording starts (WO-157).</summary>
+    Clipboard,
+}
+
+/// <summary>A mode's context's names in a settings file, the same as on macOS.</summary>
+public static class ModeContexts
+{
+    public static string RawValue(this ModeContext context) => context switch
+    {
+        ModeContext.Selection => "selection",
+        ModeContext.Clipboard => "clipboard",
+        _ => "none",
+    };
+
+    /// <summary>The context named <paramref name="raw"/>; null for none, and for a name a later version wrote that this one doesn't know.</summary>
+    public static ModeContext? Parse(string? raw) => raw switch
+    {
+        "selection" => ModeContext.Selection,
+        "clipboard" => ModeContext.Clipboard,
+        _ => null,
+    };
 }
 
 /// <summary>Why a name and instruction can't be a mode (see <see cref="CustomModes.Validate"/>).</summary>
@@ -54,6 +94,102 @@ public static class CustomModes
     /// clean-up.
     /// </summary>
     public const string RecordMode = "custom";
+    /// <summary>
+    /// A transcribed file's transcript a mode runs on (WO-145) has at most this many tokens, by <see cref="TokenEstimate"/>
+    /// (WO-149): one request on the whole of it, which many fast models' context windows still take. About 96,000 English
+    /// characters (90 minutes of speech) or 24,000 Chinese ones.
+    /// </summary>
+    public const int FileTokenLimit = 24_000;
+    /// <summary>
+    /// <see cref="FileTokenLimit"/> as an approximate count of English characters (four a token). <see cref="FitsFile"/>
+    /// goes by tokens, so a Chinese transcript's limit is a quarter of this.
+    /// </summary>
+    public const int FileTranscriptLimit = FileTokenLimit * 4;
+
+    /// <summary>
+    /// About how many tokens <paramref name="text"/> is (WO-149): a CJK character (an ideograph, kana, hangul or CJK
+    /// punctuation, as <see cref="TranscriptJoiner.IsCJK"/> has them) is one; any other run of Unicode scalars between them
+    /// is a quarter token a scalar, rounded up for the run. The same as macOS'.
+    /// </summary>
+    public static int TokenEstimate(string text)
+    {
+        var tokens = 0;
+        var run = 0;
+        foreach (var rune in text.EnumerateRunes())
+        {
+            if (TranscriptJoiner.IsCJK(rune))
+            {
+                tokens += (run + 3) / 4 + 1;
+                run = 0;
+            }
+            else
+            {
+                run++;
+            }
+        }
+        return tokens + (run + 3) / 4;
+    }
+
+    /// <summary>
+    /// Whether a mode can run on a transcribed file's <paramref name="transcript"/> (WO-145): one with some text, trimmed,
+    /// and at most <see cref="FileTokenLimit"/> tokens by <see cref="TokenEstimate"/> (WO-149).
+    /// </summary>
+    public static bool FitsFile(string transcript)
+    {
+        var trimmed = transcript.Trim();
+        return trimmed.Length > 0 && TokenEstimate(trimmed) <= FileTokenLimit;
+    }
+
+    /// <summary>Why a mode can't run on a file's transcript that's too long, as the menu says it, in the speaker's terms.</summary>
+    public static string FileTooLong => L("这段转写太长，模式最多处理约 90 分钟的英语或 24,000 个汉字",
+                                          "This transcript is too long for a mode (about 90 minutes of English or 24,000 Chinese characters at most)");
+
+    /// <summary>
+    /// A mode's whole request's cap, in seconds (WO-149): long enough for its longest answer
+    /// (<see cref="CustomModePrompt.MaxTokens"/>) at 40 tokens a second, plus 30, and at most 300. Every mode's request has
+    /// it, a dictation's included; for a short dictation it's more than the clean-up's own cap, never less.
+    /// </summary>
+    public static double TotalTimeout(string transcript) => Math.Min(300, 30 + CustomModePrompt.MaxTokens(transcript) / 40.0);
+
+    /// <summary>
+    /// A mode's request's first-token deadline, in seconds (WO-158): the clean-up's 10, plus a second for every whole 1,000
+    /// tokens of <paramref name="transcript"/> (<see cref="TokenEstimate"/>, integer division), and at most 45. A long
+    /// file's prompt can take a queued or reasoning model a while to start answering; a dictation under 1,000 tokens keeps
+    /// exactly 10.
+    /// </summary>
+    public static double FirstTokenTimeout(string transcript) => Math.Min(45, 10 + TokenEstimate(transcript) / 1_000);
+
+    /// <summary>
+    /// What a redo as the mode <paramref name="modeName"/> says when its answer can't go in (WO-149): on a file whose
+    /// request timed out (<paramref name="timedOut"/>, WO-158), that it took too long to start and what to try; on a file
+    /// whose answer was cut off, that it was too long for one request and what works better; otherwise that it couldn't run.
+    /// </summary>
+    public static string RedoFailure(string modeName, bool isFile, PolishFallback? fallback, bool timedOut = false) =>
+        isFile && timedOut
+            ? L($"“{modeName}”迟迟没有开始回答——请重试，或换一个更快的整理模型",
+                $"“{modeName}” took too long to start answering — try again, or choose a faster clean-up model")
+        : isFile && fallback == PolishFallback.Truncated
+            ? L($"“{modeName}”的结果太长，一次请求写不完——长文件最适合用做总结的模式",
+                $"“{modeName}”'s answer was too long for one request — a mode that summarises works best on a long file")
+            : L($"未能运行“{modeName}”，记录没有改动", $"Couldn't run “{modeName}” — the entry is unchanged");
+
+    /// <summary>
+    /// At most this many of a mode's requests start ahead of time in one dictation (WO-155): a mode's answer is long, and a
+    /// provider bills what it streamed before a cancel, which the ledger never sees.
+    /// </summary>
+    public const int SpeculationLimit = 3;
+
+    /// <summary>
+    /// Whether a mode's request may start while the speaker pauses (WO-144): not while this month's spend is near the
+    /// monthly limit or past it (<paramref name="spend"/>: the month's spend and the limit, null without one), as
+    /// <see cref="EarlyPolish.Allowed"/>, nor once <paramref name="started"/> (this dictation's requests started ahead of
+    /// time so far, WO-155) has reached <see cref="SpeculationLimit"/>, nor while the context the mode takes isn't in yet
+    /// (<paramref name="contextReady"/>, WO-157: true for a mode with none and for the clipboard, read as the recording
+    /// starts; for the selection, once its read has finished, with or without text).
+    /// </summary>
+    public static bool Speculates((double Spent, double Limit)? spend, int started = 0, bool contextReady = true) =>
+        contextReady && started < SpeculationLimit
+        && (spend is not { } month || SpendLimit.LevelOf(month.Spent, month.Limit) == SpendLimit.Level.None);
 
     /// <summary>Whether a History entry's mode is a custom mode's.</summary>
     public static bool IsCustom(string? mode) => mode == RecordMode;
@@ -154,10 +290,19 @@ public static class CustomModes
         foreach (var mode in modes)
         {
             if (kept.Any(other => other.Id == mode.Id) || Validate(mode.Name, mode.Instruction, kept) != null) continue;
-            kept.Add(mode with { Name = TrimmedName(mode.Name), Instruction = TrimmedInstruction(mode.Instruction) });
+            kept.Add(mode with
+            {
+                Name = TrimmedName(mode.Name),
+                Instruction = TrimmedInstruction(mode.Instruction),
+                Context = mode.Context == ModeContext.None ? null : mode.Context,
+                Model = KeptModel(mode.Model),
+            });
         }
         return (kept, modes.Count - kept.Count);
     }
+
+    /// <summary>A mode's model as it's kept (WO-161): trimmed, and null when that leaves nothing (the clean-up's own model).</summary>
+    public static string? KeptModel(string? model) => model?.Trim() is { Length: > 0 } trimmed ? trimmed : null;
 
     /// <summary>
     /// The modes in <paramref name="array"/> (a JSON array, as <see cref="Encode"/> writes it), as <see cref="Kept"/> takes
@@ -174,7 +319,11 @@ public static class CustomModes
                 && item["name"]?.GetValueKind() == JsonValueKind.String && item["instruction"]?.GetValueKind() == JsonValueKind.String
                 && item["isOn"]?.GetValueKind() is JsonValueKind.True or JsonValueKind.False)
             {
-                modes.Add(new CustomMode((string)item["id"]!, (string)item["name"]!, (string)item["instruction"]!, (bool)item["isOn"]!));
+                // WO-152: its context, when it has one this version knows.
+                var context = item["context"]?.GetValueKind() == JsonValueKind.String ? ModeContexts.Parse((string)item["context"]!) : null;
+                // WO-161: its model; one that isn't a string, or is blank, is none (the clean-up's).
+                var model = item["model"]?.GetValueKind() == JsonValueKind.String ? KeptModel((string)item["model"]!) : null;
+                modes.Add(new CustomMode((string)item["id"]!, (string)item["name"]!, (string)item["instruction"]!, (bool)item["isOn"]!, context, model));
             }
             else
             {
@@ -187,12 +336,18 @@ public static class CustomModes
 
     /// <summary><paramref name="modes"/> as Settings and the settings file keep them: a JSON array.</summary>
     public static JsonArray Encode(IEnumerable<CustomMode> modes) =>
-        new(modes.Select(mode => (JsonNode)new JsonObject
+        new(modes.Select(mode =>
         {
-            ["id"] = mode.Id,
-            ["instruction"] = mode.Instruction,
-            ["isOn"] = mode.IsOn,
-            ["name"] = mode.Name,
+            var item = new JsonObject();
+            // WO-152: only when it has one, so a mode without is saved as 3.20.0 saved it; in key order, as macOS.
+            if (mode.Context is { } context && context != ModeContext.None) item["context"] = context.RawValue();
+            item["id"] = mode.Id;
+            item["instruction"] = mode.Instruction;
+            item["isOn"] = mode.IsOn;
+            // WO-161: likewise only when it has one.
+            if (KeptModel(mode.Model) is { } model) item["model"] = model;
+            item["name"] = mode.Name;
+            return (JsonNode)item;
         }).ToArray());
 
     /// <summary>The slots (1 to <see cref="Limit"/>) of <paramref name="slots"/> that name one of <paramref name="modes"/>: a slot whose mode is gone is free.</summary>
@@ -231,6 +386,72 @@ public static class CustomModes
     // MARK: - Running a mode
 
     /// <summary>
+    /// <paramref name="route"/> as a mode's request goes (WO-144): with the mode's <paramref name="instruction"/>. The
+    /// request started while the speaker pauses, the one sent at release and a redo's all go through here, so a request
+    /// taken over at release is the one release would have sent. <paramref name="appPreferences"/> are the profile's own
+    /// preferences for the app it's spoken in (WO-141, "" for none), sent after the instruction as data.
+    /// </summary>
+    /// <remarks><paramref name="context"/>: the text the mode takes as context (WO-152: the selection or the clipboard, ""
+    /// for none), sent after the instruction and the app's preferences as data. <paramref name="model"/>: the mode's own
+    /// model (WO-161), asked for instead of the route's; null (or blank) keeps the route's.</remarks>
+    public static PolishRoute Route(PolishRoute route, string instruction, string appPreferences = "", string context = "",
+                                    string? model = null)
+    {
+        var options = route.Options with
+        {
+            CustomInstruction = instruction,
+            CustomAppPreferences = string.IsNullOrEmpty(appPreferences) ? null : appPreferences,
+            CustomContext = string.IsNullOrEmpty(context) ? null : context,
+        };
+        if (KeptModel(model) is { } own && own != options.Model)
+        {
+            // The route's OpenRouter metadata and host were for its own model: the session builds the mode's route with the
+            // mode's model (and its own), so here they're only dropped.
+            options = options with { Model = own, ModelInfo = null, Host = null };
+        }
+        return route with { Options = options };
+    }
+
+    /// <summary>
+    /// The clean-up's <paramref name="primary"/> route and its <paramref name="backup"/> as <paramref name="mode"/>'s
+    /// request goes by them (WO-161): both with the instruction, the app's preferences and the context (<see cref="Route"/>);
+    /// the primary asks for the mode's own model when it has one, and the backup keeps the backup's model.
+    /// </summary>
+    public static (PolishRoute Primary, PolishRoute? Backup) Routes(PolishRoute primary, PolishRoute? backup, CustomMode mode,
+                                                                    string appPreferences = "", string context = "") =>
+        (Route(primary, mode.Instruction, appPreferences, context, mode.Model),
+         backup is null ? null : Route(backup, mode.Instruction, appPreferences, context));
+
+    /// <summary>
+    /// The text <paramref name="mode"/>'s request takes as context (WO-152): the selection read as its recording started,
+    /// or the clipboard's text, whichever source the mode has turned on, capped (<see cref="CappedContext"/>); "" when it
+    /// has none, or when what it reads was missing or empty (the mode runs all the same). A source the mode doesn't have
+    /// is never used.
+    /// </summary>
+    public static string ContextText(CustomMode mode, string? selection, string? clipboard) => mode.Context switch
+    {
+        ModeContext.Selection => CappedContext(selection ?? ""),
+        ModeContext.Clipboard => CappedContext(clipboard ?? ""),
+        _ => "",
+    };
+
+    /// <summary>A mode's context's most characters (WO-152): a longer one keeps its head, with "…".</summary>
+    public const int ContextLimit = 8_000;
+
+    /// <summary>
+    /// <paramref name="text"/> as a mode's context goes (WO-152): trimmed, and past <see cref="ContextLimit"/> characters
+    /// (text elements, as macOS counts them) its head, trimmed, with "…". "" when there's nothing in it. Capping it again
+    /// changes nothing.
+    /// </summary>
+    public static string CappedContext(string text)
+    {
+        var trimmed = text.Trim();
+        var info = new System.Globalization.StringInfo(trimmed);
+        if (info.LengthInTextElements <= ContextLimit) return trimmed;
+        return info.SubstringByTextElements(0, ContextLimit).TrimEnd() + "…";
+    }
+
+    /// <summary>
     /// Why a mode's answer can't go in: none came back, or it was cut off. Anything else is the speaker's to judge: the
     /// instruction may restructure, summarise or translate, so the clean-up's guards don't apply.
     /// </summary>
@@ -255,7 +476,11 @@ public static class CustomModes
         HedgedPolishResult answer;
         try
         {
-            answer = await policy.Run((_, ct) => HedgedPolish.Run(transcript, primary, backup, cancellationToken: ct, onPartial: onPartial),
+            // WO-149: its own cap, by the answer it may write; WO-158: its own first-token deadline, by its prompt.
+            var total = TotalTimeout(transcript);
+            var firstToken = FirstTokenTimeout(transcript);
+            answer = await policy.Run((_, ct) => HedgedPolish.Run(transcript, primary, backup, cancellationToken: ct, onPartial: onPartial,
+                                                                  totalTimeout: total, firstTokenTimeout: firstToken),
                                       cancellationToken: cancellationToken).ConfigureAwait(false);
         }
         catch (Exception error)
@@ -268,4 +493,78 @@ public static class CustomModes
         return new SegmentedPolishResult(unusable == null ? answer.Result.Text.Trim() : "", [part], answer.FirstTokenSeconds,
                                          clock.Elapsed.TotalSeconds);
     }
+}
+
+/// <summary>What became of a mode's request started while the speaker paused, as release finds it (WO-148, <see cref="ModeSpeculation.Adopts"/>). As macOS'.</summary>
+public enum SpeculationState
+{
+    /// <summary>Still out.</summary>
+    Running,
+    /// <summary>An answer came back, usable or not.</summary>
+    Answered,
+    /// <summary>It threw an error (a timeout, a 429, a dropped connection): not a cancel.</summary>
+    Errored,
+    /// <summary>It was cancelled.</summary>
+    Cancelled,
+}
+
+/// <summary>
+/// A mode's request started while the speaker paused (WO-144), or the one the dictation would send at release: what it
+/// runs on and with. <see cref="Reuses"/> says whether release takes the one started over or drops it. As macOS'.
+/// </summary>
+/// <param name="Transcript">The laid-out transcript, line breaks said at its ends included (<see cref="SpokenLayout.LaidOut.Text"/>).</param>
+/// <param name="ModeId">The mode's ID; null when no mode runs.</param>
+/// <param name="Instruction">The mode's instruction as it's sent. Compared, never logged.</param>
+/// <param name="Translation">The translation chord's language (<see cref="TranslationTarget.Id"/>) when one took the recording from the mode; null otherwise.</param>
+/// <param name="Context">The context it's sent with (WO-152: the selection or the clipboard, capped; "" for none). Compared, never logged.</param>
+/// <param name="Model">The mode's own model (WO-161, <see cref="CustomMode.Model"/>); "" for the clean-up's.</param>
+public sealed record ModeSpeculation(string Transcript, string? ModeId, string Instruction, string? Translation = null, string Context = "",
+                                     string Model = "")
+{
+    /// <summary>
+    /// Whether release takes over the request <paramref name="speculated"/> started: the same mode, with the same
+    /// instruction, context (a selection read only after the pause drops it, WO-152) and model (WO-161), on the same
+    /// transcript (ordinal), and no translation chord on either. Otherwise it's dropped (and billed, if in).
+    /// </summary>
+    public static bool Reuses(ModeSpeculation speculated, ModeSpeculation released) =>
+        speculated.ModeId is { Length: > 0 } id && id == released.ModeId
+        && speculated.Translation == null && released.Translation == null
+        && string.Equals(speculated.Transcript, released.Transcript, StringComparison.Ordinal)
+        && string.Equals(speculated.Instruction, released.Instruction, StringComparison.Ordinal)
+        && string.Equals(speculated.Context, released.Context, StringComparison.Ordinal)
+        && string.Equals(speculated.Model, released.Model, StringComparison.Ordinal);
+
+    /// <summary>
+    /// Whether release takes over the request <paramref name="speculated"/> started, in <paramref name="state"/> (WO-148):
+    /// when it <see cref="Reuses"/> it and the request is still out or has answered (usable or not: the same request would
+    /// most likely answer the same). One that threw an error (a first-token timeout, a 429) is dropped, with nothing to
+    /// bill, and the mode is sent again; so is one that was cancelled.
+    /// </summary>
+    public static bool Adopts(ModeSpeculation speculated, ModeSpeculation released, SpeculationState state) =>
+        (state is SpeculationState.Running or SpeculationState.Answered) && Reuses(speculated, released);
+
+    /// <summary>
+    /// The state of a mode's request started ahead of time, from its task (WO-148): answered once it has a result, errored
+    /// when it threw anything but a cancel, cancelled when it was cancelled (or threw a cancel), running otherwise.
+    /// </summary>
+    public static SpeculationState StateOf(Task task)
+    {
+        if (task.IsCompletedSuccessfully) return SpeculationState.Answered;
+        if (task.IsCanceled) return SpeculationState.Cancelled;
+        if (task.IsFaulted)
+        {
+            var error = task.Exception?.GetBaseException();
+            return error != null && ApiException.From(error).IsCancelled ? SpeculationState.Cancelled : SpeculationState.Errored;
+        }
+        return SpeculationState.Running;
+    }
+
+    /// <summary>The state's name, the same as on macOS.</summary>
+    public static string RawValue(SpeculationState state) => state switch
+    {
+        SpeculationState.Running => "running",
+        SpeculationState.Answered => "answered",
+        SpeculationState.Errored => "errored",
+        _ => "cancelled",
+    };
 }

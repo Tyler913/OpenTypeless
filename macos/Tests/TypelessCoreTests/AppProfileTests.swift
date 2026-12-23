@@ -101,6 +101,80 @@ import Testing
         #expect(globalSettings("standard").applying(nil).customMode(in: modes) == nil)
     }
 
+    @Test func summaryFollowsSharedCases() throws {
+        // WO-141: under a mode that runs, the summary names what runs; otherwise the clean-up's settings, as before.
+        let section = try Self.cases()["summary"] as! [String: Any]
+        let modes = try JSONDecoder().decode([CustomMode].self,
+                                             from: JSONSerialization.data(withJSONObject: section["available"] as! [Any]))
+        let cases = section["cases"] as! [[String: Any]]
+        #expect(cases.count >= 6)
+        for item in cases {
+            let name = item["name"] as! String
+            let profile = try decode(item["profile"]!)
+            let parts = AppProfileSummary.parts(profile, modes: modes)
+            #expect(parts.map(\.key) == item["parts"] as! [String], "\(name)")
+            let running = parts.compactMap { part -> String? in
+                if case let .mode(mode) = part { return mode.id }
+                return nil
+            }.first
+            #expect(running == item["runs"] as? String, "\(name)")
+            // The preferences the mode's prompt gets: the profile's own, trimmed.
+            #expect(globalSettings("standard", extraInstructions: "Global").applying(profile).appPreferences
+                    == item["appPreferences"] as! String, "\(name)")
+        }
+        #expect(globalSettings("standard").applying(nil).appPreferences == "")
+    }
+
+    /// WO-154: the panel's "In Mail: Email reply", only for an app whose profile's mode runs.
+    @Test func frontModeFollowsSharedCases() throws {
+        let section = try Self.cases()["frontMode"] as! [String: Any]
+        let modes = try JSONDecoder().decode([CustomMode].self,
+                                             from: JSONSerialization.data(withJSONObject: section["available"] as! [Any]))
+        let profiles = try (section["profiles"] as! [Any]).map(decode)
+        let cases = section["cases"] as! [[String: Any]]
+        #expect(cases.count >= 5)
+        for item in cases {
+            let name = item["name"] as! String
+            let line = AppProfile.frontMode(profiles: profiles, modes: modes, app: item["app"] as? String)
+            #expect(line?.appName == item["appName"] as? String, "\(name)")
+            #expect(line?.mode.id == item["mode"] as? String, "\(name)")
+        }
+        #expect(AppProfile.frontMode(profiles: [], modes: modes, app: "com.apple.mail") == nil)
+    }
+
+    /// WO-154: the modes the panel's Your modes tile lists, by slot, at most six.
+    @Test func panelModesFollowSharedCases() throws {
+        let section = try Self.cases()["panelModes"] as! [String: Any]
+        for item in section["cases"] as! [[String: Any]] {
+            let name = item["name"] as! String
+            let modes = try JSONDecoder().decode([CustomMode].self,
+                                                 from: JSONSerialization.data(withJSONObject: item["modes"] as! [Any]))
+            var slots: [Int: String] = [:]
+            for (key, value) in item["slots"] as! [String: String] {
+                if let slot = Int(key) { slots[slot] = value }
+            }
+            let rows = PanelModeList.rows(modes: modes, slots: slots)
+            #expect(rows.map(\.id) == item["expected"] as! [String], "\(name)")
+            #expect(rows.count <= CustomModes.limit, "\(name)")
+        }
+    }
+
+    /// WO-160: how many of the listed modes the panel shows by the screen's height, and how many "+ N more" counts.
+    @Test func panelShownFollowsSharedCases() throws {
+        let section = try Self.cases()["panelShown"] as! [String: Any]
+        let cases = section["cases"] as! [[String: Any]]
+        #expect(cases.count >= 15)
+        for item in cases {
+            let count = (item["count"] as! NSNumber).intValue
+            let height = (item["screenHeight"] as! NSNumber).doubleValue
+            let shown = PanelModeList.shown(count: count, screenHeight: height)
+            let name = "\(count) at \(height)"
+            #expect(shown.rows == (item["rows"] as! NSNumber).intValue, "\(name)")
+            #expect(shown.more == (item["more"] as! NSNumber).intValue, "\(name)")
+            #expect(shown.rows + shown.more == count, "\(name)")
+        }
+    }
+
     @Test func storedStrengthFollowsSharedCases() throws {
         for item in try Self.cases()["stored"] as! [[String: Any]] {
             let actual = PolishStrength.stored(enabled: item["enabled"] as? Bool, level: item["level"] as? String)

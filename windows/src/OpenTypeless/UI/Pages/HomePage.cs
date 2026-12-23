@@ -512,6 +512,9 @@ public sealed class HomePage : PageBase
             BorderThickness = new Thickness(0),
             VerticalAlignment = VerticalAlignment.Top,
             HorizontalAlignment = HorizontalAlignment.Right,
+            // Pulled out by its padding at the band's end, so its text ends where the bars under it do (WO-193).
+            Padding = new Thickness(Space.S, Space.XS, Space.S, Space.XS),
+            Margin = new Thickness(0, 0, -Space.S, 0),
             Content = new StackPanel
             {
                 Orientation = Orientation.Horizontal, Spacing = Space.S,
@@ -642,7 +645,8 @@ public sealed class HomePage : PageBase
         line.HorizontalAlignment = HorizontalAlignment.Left;
         var scratchpad = ScratchpadButton();
         scratchpad.HorizontalAlignment = HorizontalAlignment.Left;
-        scratchpad.Margin = new Thickness(0, Space.S, 0, 0);
+        // Its glyph, not its padding, at the edge of the texts over and under it (WO-193).
+        scratchpad.Margin = new Thickness(-Space.S, Space.XS, 0, 0);
         var intro = new StackPanel { Spacing = Space.S, Children = { HotkeyLine(TextRole.Title), line, scratchpad } };
         var checklist = new SetupChecklist(Checklist()) { Width = ChecklistWidth };
         var grid = new Grid

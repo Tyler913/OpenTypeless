@@ -1476,7 +1476,9 @@ internal sealed class FoldGroup : UserControl
         _chevron = new Button
         {
             Content = _glyph,
+            // Pulled out by its padding, so the chevron ends on the column's edge as every row's does (WO-193: it stood 9 in).
             Padding = new Thickness(Space.S),
+            Margin = new Thickness(0, 0, -Space.S, 0),
             MinWidth = 0,
             MinHeight = 0,
             Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),

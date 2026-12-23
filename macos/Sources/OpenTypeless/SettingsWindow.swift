@@ -342,6 +342,8 @@ struct SettingsSidebar: View {
     /// What the status chip at the sidebar's foot says (round 9). Not observed here: only the chip watches it, so a
     /// dictation starting or ending redraws the chip and nothing else in the sidebar.
     let status: SidebarStatus
+    /// The window is about as low as it goes (WO-193): the rows and the name stand closer, so every page is in sight.
+    @State private var tight = false
 
     /// `status` is the settings window's, which follows its session; without one (a sidebar drawn on its own) the chip
     /// shows dictation at rest.
@@ -397,7 +399,7 @@ struct SettingsSidebar: View {
                                     .accessibilityLabel(L("需要处理", "Needs attention"))
                             }
                         }
-                        .padding(.vertical, Space.xs)
+                        .padding(.vertical, tight ? SidebarMetrics.tightRow : Space.xs)
                         // The snapshots' sidebar.txt (WO-103): where the last page's row ends.
                         .background { if UISnapshots.active && page == SettingsPage.groups.last?.last { SidebarProbe(part: .lastRow) } }
                         .modifier(SelectedRowInk(isSelected: page == current))
@@ -435,6 +437,8 @@ struct SettingsSidebar: View {
             .frame(maxWidth: .infinity)
             .background(Surface.sidebar.ignoresSafeArea())
         }
+        // A flag that changes only across the threshold, as Home's `wide`; the sidebar's height doesn't depend on it.
+        .onGeometryChange(for: Bool.self) { $0.size.height < SidebarMetrics.tightBelow } action: { self.tight = $0 }
         .quietText()
         .id(settings.appLanguage)
     }
@@ -535,7 +539,7 @@ struct SettingsSidebar: View {
         .padding(.leading, 6) // spacing-exempt: lines the tile up with the page icons past the sidebar's row margin
         .padding(.trailing, Space.l)
         // Round 9: 52 tall, the search field 8 under it.
-        .frame(height: SidebarMetrics.header)
+        .frame(height: tight ? SidebarMetrics.tightHeader : SidebarMetrics.header)
         // From inside the list's first row, the table the rows are in is found and its own highlight turned off.
         .background(SystemSelectionHidden(page: current).accessibilityHidden(true))
         .listRowInsets(EdgeInsets())
@@ -603,6 +607,12 @@ enum SidebarMetrics {
         return min(SidebarMetrics.maximumWidth, max(SidebarMetrics.minimumWidth, widest + SidebarMetrics.rowChrome))
     }()
     static let header: CGFloat = 52
+    /// Under this height (the window less its toolbar) the nine pages, 36 each, don't fit between the name and the status
+    /// chip (WO-193): at the smallest window, 540 with a 38 toolbar, they ended 28 under the chip's top. There the rows are
+    /// 32 (`tightRow` over and under each, for 4) and the name's row 40, 48 less in all.
+    static let tightBelow: CGFloat = 548
+    static let tightRow: CGFloat = 2
+    static let tightHeader: CGFloat = 40
     static let appTile: CGFloat = 28
     static let chip: CGFloat = 28
     static let dot: CGFloat = 8

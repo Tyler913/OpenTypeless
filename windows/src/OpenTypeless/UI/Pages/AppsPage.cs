@@ -205,7 +205,7 @@ public sealed class AppsPage : PageBase
     /// <summary>A row's chevron: right while closed, turned down while open (or for a menu).</summary>
     private static FontIcon Chevron(bool down)
     {
-        var glyph = Ui.Icon(Glyphs.ChevronRight, IconSize.Small, Sheet.SecondaryBrush);
+        var glyph = Ui.Icon(Glyphs.ChevronRight, IconSize.Regular, Sheet.SecondaryBrush);
         glyph.VerticalAlignment = VerticalAlignment.Center;
         glyph.RenderTransformOrigin = new Windows.Foundation.Point(0.5, 0.5);
         glyph.RenderTransform = new RotateTransform { Angle = down ? 90 : 0 };
@@ -547,6 +547,8 @@ internal sealed class AppProfileFold : UserControl
         {
             Content = Ui.Text(L("移除", "Remove"), TextRole.Detail, Palette.Theme("SystemFillColorCriticalBrush")),
             Padding = new Thickness(Space.XS, 0, Space.XS, 0),
+            // Its text at the card's edge, as macOS' and Sheet.Link's.
+            Margin = new Thickness(0, 0, -Space.XS, 0),
             MinWidth = 0,
             MinHeight = Sheet.ControlHeight,
             Height = Sheet.ControlHeight,

@@ -251,6 +251,8 @@ private struct AppProfileRow: View {
                     .font(.icon(IconSize.small, weight: .semibold))
                     .foregroundStyle(Sheet.secondary)
                     .rotationEffect(.degrees(open ? 90 : 0))
+                    // In the box every row's chevron has (`FoldRow`), so they stand in one column (WO-193).
+                    .frame(width: IconSize.medium, height: IconSize.medium)
                     .accessibilityHidden(true)
             }
             .padding(.vertical, RowMetrics.sheetVerticalPadding)

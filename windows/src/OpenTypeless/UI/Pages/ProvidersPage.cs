@@ -365,6 +365,8 @@ public sealed class ProvidersPage : PageBase
             label.VerticalAlignment = VerticalAlignment.Center;
             var chevron = Ui.Icon(Glyphs.ChevronRight, IconSize.Small, Sheet.SecondaryBrush);
             chevron.VerticalAlignment = VerticalAlignment.Center;
+            // Two sizes under the rows' chevrons, as its text is under theirs: in their column (WO-193).
+            chevron.Margin = new Thickness(0, 0, 1, 0);
             open.Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.XS, Children = { label, chevron } };
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(open, label.Text);
         }
@@ -467,7 +469,7 @@ internal sealed class ProviderRow : UserControl
     /// <summary>The last test failed: Failing until a test passes.</summary>
     private bool _failing;
 
-    private readonly FontIcon _chevron = Ui.Icon(Glyphs.ChevronRight, IconSize.Small, Sheet.SecondaryBrush);
+    private readonly FontIcon _chevron = Ui.Icon(Glyphs.ChevronRight, IconSize.Regular, Sheet.SecondaryBrush);
     private readonly Button _toggle = new();
     private readonly StackPanel _details = new() { Padding = new Thickness(Sheet.FoldIndent, 0, 0, 0) };
     /// <summary>The link to the provider's keys (or what it needs instead), the test's result, Remove and Test.</summary>
@@ -640,7 +642,7 @@ internal sealed class ProviderRow : UserControl
     {
         var text = Ui.Text(L("接口地址：标准", "Address: standard"), TextRole.RowTitle, Sheet.PrimaryBrush);
         text.VerticalAlignment = VerticalAlignment.Center;
-        var chevron = Ui.Icon(Glyphs.ChevronRight, IconSize.Small, Sheet.SecondaryBrush);
+        var chevron = Ui.Icon(Glyphs.ChevronRight, IconSize.Regular, Sheet.SecondaryBrush);
         chevron.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetColumn(chevron, 1);
         var row = new Button

@@ -945,6 +945,11 @@ enum UISnapshots {
         defer { restoreFull() }
         try captureLanded(on: yours, controller: controller, size: settingsOpening,
                           to: dir.appendingPathComponent("keys-custom-modes-full-\(language.rawValue).png"))
+        // WO-193: the panel with six modes, three of them listed over "All modes ›".
+        let panel = MenuPopoverView(controller: controller, openSettings: { _ in }, close: {})
+            .background(Color(nsColor: .windowBackgroundColor))
+        let panelHost = NSHostingView(rootView: activeLook(panel))
+        try save(panelHost, size: panelHost.fittingSize, to: dir.appendingPathComponent("popover-\(language.rawValue)-modes.png"))
     }
 
     /// A mode's editor (WO-170), in Keys & modes' place, as a click on its row opens it.

@@ -7,9 +7,10 @@ import TypelessCore
 // design-spacing: strict
 
 /// The panel shown when clicking the menu-bar icon (round 9 §4.10). Top to bottom: the header (the app, Settings), the
-/// hold card (how to dictate or what's under way, the live line, today's figures), what needs fixing, the four actions,
-/// Clean-up's strengths and your modes, the last three dictations, this month's spend, and a band of commands. It says each thing once: the state only on the hold
-/// card (round 9b judge: a header pill said "Recording" a second time), what needs fixing only in its banner.
+/// hold card (how to dictate or what's under way, the live line, today's figures), what needs fixing, the last three
+/// dictations (WO-193: the part used most, so it's right under the status), the four actions, your modes and Clean-up's
+/// strengths, this month's spend, and a band of commands. It says each thing once: the state only on the hold card (round
+/// 9b judge: a header pill said "Recording" a second time), what needs fixing only in its banner.
 struct MenuPopoverView: View {
     @ObservedObject var controller: SessionController
     @ObservedObject var settings = AppSettings.shared
@@ -37,8 +38,8 @@ struct MenuPopoverView: View {
             header
             holdCard
             warnings
-            modes
             if hasRecent { recent }
+            modes
             spendModule
             Divider()
             band
@@ -141,9 +142,9 @@ struct MenuPopoverView: View {
 
     /// The four actions two by two, in Home's order (`HomeMode.panel`, WO-106: one list for both): Ask, which asks or
     /// lands on its key, and Edit selection, Translate and Live preview, which switch on and off with a click. A tile
-    /// that's on stands on its page's hue with its glyph filled; the glyph is in that hue, the only colour on it. Then the
-    /// setting people change most, Clean-up's strength, as a row of segments across the panel (WO-182: it was a tile with
-    /// a menu, which looked like the actions beside it), and your own modes.
+    /// that's on stands on its page's hue with its glyph filled; the glyph is in that hue, the only colour on it. Then your
+    /// own modes, and the setting people change most, Clean-up's strength, as a row of segments across the panel (WO-182:
+    /// it was a tile with a menu, which looked like the actions beside it).
     private var modes: some View {
         let tiles = HomeMode.panel
         return VStack(spacing: Space.s) {
@@ -156,8 +157,8 @@ struct MenuPopoverView: View {
                 // Each row as tall as its taller tile, when a title takes two lines.
                 .fixedSize(horizontal: false, vertical: true)
             }
-            PanelCleanUpRow(strength: $settings.polishStrength)
             yourModes
+            PanelCleanUpRow(strength: $settings.polishStrength)
         }
     }
 
@@ -166,9 +167,9 @@ struct MenuPopoverView: View {
     /// Keys & modes › Modes. WO-154: with some on, a small list of them, in their keys' slot order and at most `CustomModes.limit`, so
     /// it's bounded (`PanelModeList`): each row the mode's name, on up to two lines, and its key as
     /// Keys & modes shows it, a click landing on the mode's row there. Over the rows, "In Mail: Email reply" when the app
-    /// in front has a profile whose mode runs (`AppProfile.frontMode`); nothing otherwise. WO-160: as many rows as the
-    /// screen's height allows (`PanelModeList.shown`), then "+ N more" landing on Keys & modes › Modes; the row of the
-    /// mode the line names has a dot.
+    /// in front has a profile whose mode runs (`AppProfile.frontMode`); nothing otherwise. WO-193: at most three rows
+    /// (`PanelModeList.shown`), then "All modes ›" landing on Keys & modes › Modes; the row of the mode the line names has
+    /// a dot (WO-160).
     @ViewBuilder private var yourModes: some View {
         let count = settings.customModes.count
         let title = L("你的模式", "Your modes") + " · " + LocalNumbers.current.count(count)
@@ -182,9 +183,9 @@ struct MenuPopoverView: View {
             }
             .fixedSize(horizontal: false, vertical: true)
         } else {
-            let shown = PanelModeList.shown(count: rows.count, screenHeight: PanelScreen.visibleHeight())
+            let shown = PanelModeList.shown(count: rows.count)
             let front = frontMode
-            YourModesList(title: title, rows: rows.prefix(shown.rows).map(panelRow), more: shown.more,
+            YourModesList(title: title, rows: rows.prefix(shown.rows).map(panelRow), hasMore: shown.more > 0,
                           front: front.map(Self.frontLine), marked: front?.mode.id, markedApp: front?.appName) { mode in
                 if let mode {
                     self.openLanded(SettingsAnchor(page: .keys, section: HomeMode.sectionTitle, row: mode.name))
@@ -738,21 +739,6 @@ final class PanelFrontApp: ObservableObject {
     }
 }
 
-/// The visible height of the screen the panel opens on (WO-160), in points, for `PanelModeList.shown`: the screen of the
-/// status item's window (the menu bar's `NSStatusBarWindow`, this app's own), else the main screen. 1080 in the
-/// snapshots, so the pictures show all 3 sample modes whatever the runner's display is.
-@MainActor
-enum PanelScreen {
-    static let inSnapshots: Double = 1080
-
-    static func visibleHeight() -> Double {
-        if UISnapshots.active { return inSnapshots }
-        let statusWindow = NSApp.windows.first { $0.className == "NSStatusBarWindow" }
-        guard let screen = statusWindow?.screen ?? NSScreen.main else { return PanelModeList.fullHeight }
-        return Double(screen.visibleFrame.height)
-    }
-}
-
 /// A row of the panel's Your modes list (WO-154): the mode, and its key's caps (nil: no key yet).
 private struct PanelModeRow: Identifiable {
     let mode: CustomMode
@@ -763,14 +749,14 @@ private struct PanelModeRow: Identifiable {
 /// The panel's Your modes tile with modes on (WO-154), on the panel's module fill: "Your modes · 3" with the sparkles in
 /// Keys & modes' hue (a click opens Keys & modes › Modes, as the tile with none does), then "In Mail: Email reply" when
 /// the app in front runs a mode, then one row a mode: its name and its keys (or "Not set"). Each row is a click to
-/// that mode's row in Keys & modes. The tile is as tall as its rows, and there are at most `CustomModes.limit`.
-/// WO-160: the rows the screen has room for, then "+ N more" (a click opens Keys & modes › Modes, as the title does);
-/// the row of the mode the line names has a small dot in Keys & modes' hue in the glyph's column, so it adds no height.
+/// that mode's row in Keys & modes. The tile is as tall as its rows, of which there are at most `PanelModeList.most`;
+/// with more modes, "All modes ›" under them (WO-193; a click opens Keys & modes › Modes, as the title does); the
+/// row of the mode the line names has a small dot in Keys & modes' hue in the glyph's column, so it adds no height.
 private struct YourModesList: View {
     let title: String
     let rows: [PanelModeRow]
-    /// The modes listed past `rows`, for "+ N more"; 0 for no such row.
-    let more: Int
+    /// There are more modes on than `rows`: "All modes ›" stands under them.
+    let hasMore: Bool
     let front: String?
     /// The ID of the mode the front line names, whose row has the dot; nil with no line.
     let marked: String?
@@ -817,8 +803,8 @@ private struct YourModesList: View {
                 ForEach(rows) { row in
                     rowButton(row.mode, keys: row.keys)
                 }
-                if more > 0 {
-                    moreButton
+                if hasMore {
+                    allButton
                 }
             }
         }
@@ -826,10 +812,10 @@ private struct YourModesList: View {
         .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(Color.primary.opacity(0.05)))
     }
 
-    /// "+ 2 more", at the rows' text edge: the modes the screen had no room for, a click to Keys & modes › Modes.
-    private var moreButton: some View {
-        let count = LocalNumbers.current.count(more)
-        let text = L("还有 \(count) 个", "+ \(count) more")
+    /// "All modes ›", at the rows' text edge: a click to Keys & modes › Modes.
+    private var allButton: some View {
+        let title = L("全部模式", "All modes")
+        let text = title + "\u{00A0}›"
         return Button { self.open(nil) } label: {
             HStack(spacing: Space.s) {
                 Text(text)
@@ -846,7 +832,7 @@ private struct YourModesList: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(HoverButtonStyle())
-        .accessibilityLabel(text)
+        .accessibilityLabel(title)
         .help(L("在「按键与模式」里设置", "Set in Keys & modes"))
     }
 

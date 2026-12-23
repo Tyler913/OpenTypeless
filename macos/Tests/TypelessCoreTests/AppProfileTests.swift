@@ -178,16 +178,15 @@ import Testing
         }
     }
 
-    /// WO-160: how many of the listed modes the panel shows by the screen's height, and how many "+ N more" counts.
+    /// WO-193: how many of the listed modes the panel shows, and how many it leaves to "All modes ›".
     @Test func panelShownFollowsSharedCases() throws {
         let section = try Self.cases()["panelShown"] as! [String: Any]
         let cases = section["cases"] as! [[String: Any]]
-        #expect(cases.count >= 15)
+        #expect(cases.count >= 7)
         for item in cases {
             let count = (item["count"] as! NSNumber).intValue
-            let height = (item["screenHeight"] as! NSNumber).doubleValue
-            let shown = PanelModeList.shown(count: count, screenHeight: height)
-            let name = "\(count) at \(height)"
+            let shown = PanelModeList.shown(count: count)
+            let name = "\(count)"
             #expect(shown.rows == (item["rows"] as! NSNumber).intValue, "\(name)")
             #expect(shown.more == (item["more"] as! NSNumber).intValue, "\(name)")
             #expect(shown.rows + shown.more == count, "\(name)")

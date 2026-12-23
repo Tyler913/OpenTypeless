@@ -10322,14 +10322,14 @@
     "fr": "Le modèle qu’utilisent les requêtes de ce mode. Il doit être proposé par le fournisseur de nettoyage.",
     "de": "Das Modell, das die Anfragen dieses Modus verwenden. Es muss eines sein, das dein Bereinigungsanbieter anbietet."
   },
-  "+ {0} more": {
-    "ja": "ほか {0} 件",
-    "ko": "{0}개 더",
-    "es": "+ {0} más",
-    "pt": "+ {0} mais",
-    "ru": "+ ещё {0}",
-    "fr": "+ {0} de plus",
-    "de": "+ {0} weitere"
+  "All modes": {
+    "ja": "すべてのモード",
+    "ko": "모든 모드",
+    "es": "Todos los modos",
+    "pt": "Todos os modos",
+    "ru": "Все режимы",
+    "fr": "Tous les modes",
+    "de": "Alle Modi"
   },
   "Runs in {0}": {
     "ja": "{0} で実行",

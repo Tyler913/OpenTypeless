@@ -180,7 +180,9 @@ enum Sheet {
     /// A row's title, a control's value.
     static let primary = Color.dynamic(light: 0x1C1C1C, dark: 0xEDEDED) // token: sheet.primary
     /// A section's label, a row's description, a status value ("✓ Allowed"), a link-like action: the quiet text of the
-    /// whole app (WO-192, `View.quietText`), at least 4.5:1 on every ground it stands on (test_design_tokens.py).
+    /// whole app (WO-192; the system's own is about 3.9:1 on white), at least 4.5:1 on every ground it stands on
+    /// (test_design_tokens.py). `.secondary` is this one too on a sheet page and in History, which set it as theirs.
+    /// `.tertiary` is for glyphs, separators and placeholders only.
     static let secondary = Color.dynamic(light: 0x626262, dark: 0xA9A9A9) // token: sheet.secondary
     /// The fill of a pop-up, a button and a field (no border).
     static let controlFill = Color.dynamic(light: 0xF0F0EE, dark: 0x2C2C2C) // token: sheet.controlFill
@@ -250,14 +252,7 @@ enum KeyCapColors {
 
 // MARK: - Type
 
-extension View {
-    /// Quiet text you can read (WO-192): under this, `.secondary` is `Sheet.secondary`. The system's own is about 3.9:1 on
-    /// white. At the root of every surface that isn't a sheet page (`PageScaffold` gives those the sheet's text colours);
-    /// the capsule keeps its own. `.tertiary` is for glyphs, separators and placeholders only.
-    func quietText() -> some View { foregroundStyle(Color.primary, Sheet.secondary) }
-}
-
-/// The text styles, plus one size for reading; nothing else. Colour is separate: add `.foregroundStyle(.secondary)`.
+/// The text styles, plus one size for reading; nothing else. Colour is separate: add `.foregroundStyle(Sheet.secondary)`.
 /// Old sizes map as 9–11.5 → caption; 12–12.5 → caption if secondary, else body; 13–14 → body (headline if bold);
 /// 15–16 → body (reading for editors); 17–22 → title2; 24–32 → title; 36–40 → display.
 enum TextStyle {
@@ -639,7 +634,7 @@ struct IconBadge: View {
     var body: some View {
         Image(systemName: symbol)
             .font(.icon(size >= 24 ? IconSize.medium : IconSize.regular))
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Sheet.secondary)
             .frame(width: size, height: size)
     }
 }
@@ -655,7 +650,7 @@ struct RowIcon: View {
         Image(systemName: symbol)
             .symbolRenderingMode(.monochrome)
             .font(.icon(IconSize.medium))
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Sheet.secondary)
             .frame(width: RowMetrics.iconSide, height: RowMetrics.iconSide)
             .accessibilityHidden(true)
     }
@@ -875,7 +870,7 @@ struct CardSection<Content: View>: View {
                 if let footer {
                     Text(footer)
                         .textStyle(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Sheet.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.horizontal, RowMetrics.inset)
                 }
@@ -1008,7 +1003,7 @@ struct CardRow<Trailing: View>: View {
                 if let lineBeside {
                     Text(lineBeside)
                         .textStyle(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Sheet.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                         .fitProbe(lineBeside, .caption)
                 }
@@ -1022,7 +1017,7 @@ struct CardRow<Trailing: View>: View {
     private func cardDetail(_ subtitle: String) -> some View {
         Text(subtitle)
             .textStyle(.caption)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Sheet.secondary)
             .lineLimit(Self.detailBelowLines)
             .truncationMode(.tail)
             .fixedSize(horizontal: false, vertical: true)

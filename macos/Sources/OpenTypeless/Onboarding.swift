@@ -184,7 +184,6 @@ struct OnboardingView: View {
         .frame(width: Self.size.width, height: Self.size.height)
         .background { Stage() }
         .ignoresSafeArea()
-        .quietText()
     }
 
     @ViewBuilder private var footer: some View {
@@ -294,7 +293,7 @@ private struct SkipButton: View {
         Button(action: action) {
             Text(title)
                 .textStyle(.body)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Sheet.secondary)
                 .padding(.horizontal, Space.m)
                 .padding(.vertical, Space.xs)
         }
@@ -320,7 +319,7 @@ private struct StepHeader: View {
             Text(title).textStyle(.title).accessibilityAddTraits(.isHeader).fitProbe(title, .title)
             Text(subtitle)
                 .textStyle(.body)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Sheet.secondary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .fitProbe(subtitle, .body)
@@ -364,7 +363,7 @@ private struct WelcomeStep: View {
             .padding(.top, StepFrame.titleTop)
             Text(L("按住一个键说话，松开后整理好的文字就出现在光标处。", "Hold a key and speak. Let go, and clean text appears at your cursor."))
                 .textStyle(.title2)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Sheet.secondary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: BeforeAfterCard.width)
@@ -537,7 +536,7 @@ private struct ProviderStep: View {
                     if let url = provider.keysURL {
                         CardDivider(inset: 0)
                         HStack(spacing: Space.xs) {
-                            Text(L("还没有 Key？", "No key yet?")).foregroundStyle(.secondary)
+                            Text(L("还没有 Key？", "No key yet?")).foregroundStyle(Sheet.secondary)
                             Link(destination: url) {
                                 Label(L("去 \(provider.displayName) 创建一个", "Create one at \(provider.displayName)"), systemImage: "arrow.up.right.square")
                                     .foregroundStyle(Brand.ink)
@@ -589,7 +588,7 @@ private struct ProviderTile: View {
                     .fixedSize(horizontal: false, vertical: true)
                 Text(caption ?? "\u{00A0}")
                     .textStyle(.caption)
-                    .foregroundStyle(selected ? AnyShapeStyle(Brand.ink) : AnyShapeStyle(HierarchicalShapeStyle.secondary))
+                    .foregroundStyle(selected ? AnyShapeStyle(Brand.ink) : AnyShapeStyle(Sheet.secondary))
                     .lineLimit(1)
             }
             .frame(maxWidth: .infinity, minHeight: Self.minHeight, maxHeight: .infinity)
@@ -610,7 +609,7 @@ private struct ProviderTile: View {
         } else {
             Image(systemName: "lock.shield")
                 .font(.icon(IconSize.medium))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Sheet.secondary)
                 .frame(width: Self.markSide, height: Self.markSide)
                 .background(RoundedRectangle(cornerRadius: Radius.tile, style: .continuous).fill(Brand.tile))
                 .accessibilityHidden(true)
@@ -634,7 +633,7 @@ private struct OnDeviceCard: View {
             CardDivider(inset: RowMetrics.textInset)
             CardRow(icon: "arrow.down.circle", title: L("语音模型", "Speech model"),
                     subtitle: L("macOS 自带，第一次使用时下载。", "Built into macOS; downloaded the first time you use it.")) {
-                Text(languageName).textStyle(.caption).foregroundStyle(.secondary)
+                Text(languageName).textStyle(.caption).foregroundStyle(Sheet.secondary)
             }
         }
     }
@@ -662,7 +661,7 @@ private struct ModelSummary: View {
             }
             Text(L("之后可以随时在「设置 → AI 服务商」里更换。", "You can change them any time in Settings → AI providers."))
                 .textStyle(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Sheet.secondary)
                 .padding(.horizontal, Space.xs)
         }
     }
@@ -678,7 +677,7 @@ private struct ModelSummary: View {
             Spacer()
             HStack(spacing: Space.s) {
                 ProviderMark.view(model: model, provider: provider, size: RowMetrics.iconSide)
-                Text(model).textStyle(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+                Text(model).textStyle(.caption).foregroundStyle(Sheet.secondary).textSelection(.enabled)
             }
         }
         .padding(.horizontal, Space.m)
@@ -763,12 +762,12 @@ private struct TryStep: View {
             if settings.hotkey == .fn, !needsMicrophone, !needsAccessibility {
                 (Text(L("轻点 Fn 会弹出表情面板？", "Tapping Fn opens the emoji picker?"))
                     .font(TextStyle.caption.font())
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Sheet.secondary)
                 + Text(" ")
                 + Text(L("在「键盘设置」里把「按下 🌐 键时」设为「不执行任何操作」。",
                          "In Keyboard Settings, set “Press 🌐 key to” to “Do Nothing”."))
                     .font(TextStyle.caption.font())
-                    .foregroundStyle(.secondary))
+                    .foregroundStyle(Sheet.secondary))
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: BeforeAfterCard.width)
@@ -865,7 +864,7 @@ private struct TryStep: View {
             Label(L("正在听…", "Listening…"), systemImage: "waveform").foregroundStyle(.red)
                 .font(TextStyle.caption.font().weight(.medium))
         case .processing:
-            Label(L("正在整理…", "Writing…"), systemImage: "ellipsis").foregroundStyle(.secondary)
+            Label(L("正在整理…", "Writing…"), systemImage: "ellipsis").foregroundStyle(Sheet.secondary)
                 .font(TextStyle.caption.font().weight(.medium))
         case .idle:
             if let error {
@@ -947,10 +946,10 @@ private struct DoneStep: View {
             ForEach(Array(Self.modes.enumerated()), id: \.element) { index, mode in
                 HStack(spacing: Space.s) {
                     if index == 0 {
-                        Text(L("更多：", "More:")).textStyle(.caption).foregroundStyle(.secondary)
+                        Text(L("更多：", "More:")).textStyle(.caption).foregroundStyle(Sheet.secondary)
                             .fitProbe(L("更多：", "More:"), .caption)
                     } else {
-                        Text("·").textStyle(.caption).foregroundStyle(.secondary).accessibilityHidden(true)
+                        Text("·").textStyle(.caption).foregroundStyle(Sheet.secondary).accessibilityHidden(true)
                     }
                     HStack(spacing: Space.xs) {
                         Image(systemName: ModeRowMetrics.symbol(mode))
@@ -973,7 +972,7 @@ private struct DoneStep: View {
     private var yourModes: some View {
         let title = L("你的模式", "Your modes")
         return HStack(spacing: Space.s) {
-            Text("·").textStyle(.caption).foregroundStyle(.secondary).accessibilityHidden(true)
+            Text("·").textStyle(.caption).foregroundStyle(Sheet.secondary).accessibilityHidden(true)
             Button(action: openYourModes) {
                 HStack(spacing: Space.xs) {
                     Image(systemName: "sparkles")
@@ -985,7 +984,7 @@ private struct DoneStep: View {
             }
             .buttonStyle(.link)
             .accessibilityLabel(title)
-            Text("—").textStyle(.caption).foregroundStyle(.secondary).accessibilityHidden(true)
+            Text("—").textStyle(.caption).foregroundStyle(Sheet.secondary).accessibilityHidden(true)
         }
         .fixedSize()
     }
@@ -1090,7 +1089,7 @@ private struct GestureRow<Illustration: View>: View {
                     .fitProbe(title, .headline)
                 Text(detail)
                     .textStyle(.body)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Sheet.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .fitProbe(detail, .body)
             }

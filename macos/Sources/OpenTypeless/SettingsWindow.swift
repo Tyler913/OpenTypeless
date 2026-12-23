@@ -439,7 +439,6 @@ struct SettingsSidebar: View {
         }
         // A flag that changes only across the threshold, as Home's `wide`; the sidebar's height doesn't depend on it.
         .onGeometryChange(for: Bool.self) { $0.size.height < SidebarMetrics.tightBelow } action: { self.tight = $0 }
-        .quietText()
         .id(settings.appLanguage)
     }
 
@@ -487,7 +486,7 @@ struct SettingsSidebar: View {
         if results.isEmpty {
             Text(SettingsSearch.noMatch(search.query.trimmingCharacters(in: .whitespacesAndNewlines)))
                 .textStyle(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Sheet.secondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.vertical, Space.xs)
                 .selectionDisabled()
@@ -503,7 +502,7 @@ struct SettingsSidebar: View {
                             if !result.path.isEmpty {
                                 Text(Self.wrappingPath(result))
                                     .textStyle(.caption)
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(Sheet.secondary)
                                     .lineLimit(2)
                             }
                         }
@@ -705,7 +704,7 @@ private struct SidebarStatusChip: View {
                     .frame(width: SidebarMetrics.dot, height: SidebarMetrics.dot)
                 Text(text)
                     .textStyle(.body)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Sheet.secondary)
                     .lineLimit(1)
                 Spacer(minLength: 0)
             }
@@ -732,7 +731,7 @@ private struct SidebarAbout: View {
         HStack(spacing: 0) {
             Text("OpenTypeless \(updater.currentVersionText)")
                 .textStyle(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Sheet.secondary)
                 .lineLimit(1)
                 .fixedSize()
                 .help(UiLines.openSourceLicence)
@@ -1154,7 +1153,6 @@ struct PageScaffold<Accessory: View, Content: View>: View {
             .padding(.bottom, Space.xxl)
             .frame(maxWidth: maxWidth.map { $0 + 2 * Space.xxl } ?? .infinity, alignment: .leading)
             .frame(maxWidth: .infinity)
-            .quietText()
 
             if scrolls {
                 ScrollViewReader { proxy in

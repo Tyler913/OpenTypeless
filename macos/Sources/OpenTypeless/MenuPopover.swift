@@ -46,7 +46,6 @@ struct MenuPopoverView: View {
         }
         .padding(Space.m)
         .frame(width: StatusPopover.width)
-        .quietText()
         .id(settings.appLanguage)
     }
 
@@ -62,7 +61,7 @@ struct MenuPopoverView: View {
             Button { openSettings(nil) } label: {
                 Image(systemName: "gearshape")
                     .font(.icon(IconSize.medium))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Sheet.secondary)
                     .frame(width: PanelMetrics.bandButton, height: PanelMetrics.bandButton)
                     .contentShape(Rectangle())
             }
@@ -136,7 +135,7 @@ struct MenuPopoverView: View {
         let text = summary.map { L("今天", "Today") + " · " + $0 } ?? L("今天还没有听写", "No dictations yet today")
         return Text(text)
             .textStyle(.caption, numeric: true)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Sheet.secondary)
             .lineLimit(1)
     }
 
@@ -203,7 +202,7 @@ struct MenuPopoverView: View {
             HStack(spacing: 0) {
                 Text(title + "\u{00A0}›")
                     .textStyle(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Sheet.secondary)
                     .lineLimit(1)
                     .fitProbe(title + "\u{00A0}›", .caption)
                 Spacer(minLength: 0)
@@ -386,10 +385,10 @@ struct MenuPopoverView: View {
             HStack {
                 Text(L("最近", "Recent"))
                     .font(TextStyle.caption.font().weight(.semibold)) // a weight variant of caption, never another size
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Sheet.secondary)
                 Spacer()
                 if !records.isEmpty {
-                    Text(L("点击复制", "Click to copy")).textStyle(.caption).foregroundStyle(.secondary)
+                    Text(L("点击复制", "Click to copy")).textStyle(.caption).foregroundStyle(Sheet.secondary)
                 }
             }
             .padding(.horizontal, Space.s) // the rows' own inset: the label's edge is the rows' text's edge
@@ -528,7 +527,7 @@ private struct PanelRecordingTitle: View {
         HStack(alignment: .firstTextBaseline, spacing: Space.s) {
             Text(L("录音中", "Recording")).textStyle(.headline).foregroundStyle(Brand.voice)
             if let elapsed {
-                Text(Self.clock(elapsed)).textStyle(.headline, numeric: true).foregroundStyle(.secondary)
+                Text(Self.clock(elapsed)).textStyle(.headline, numeric: true).foregroundStyle(Sheet.secondary)
             }
         }
         .lineLimit(1)
@@ -579,7 +578,7 @@ private struct PanelLiveLine: View {
         let wrapping = ListLine.onTwoLines(line)
         return Text(wrapping)
             .textStyle(.caption)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Sheet.secondary)
             .lineLimit(2)
             .fixedSize(horizontal: false, vertical: true)
             .fitProbe(wrapping, .caption)
@@ -792,7 +791,7 @@ private struct YourModesList: View {
                 // Under the title, at the rows' text edge: what the app in front runs.
                 Text(front)
                     .textStyle(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Sheet.secondary)
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
                     .fitProbe(front, .caption)
@@ -820,7 +819,7 @@ private struct YourModesList: View {
             HStack(spacing: Space.s) {
                 Text(text)
                     .textStyle(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Sheet.secondary)
                     .lineLimit(1)
                     .fitProbe(text, .caption)
                     .padding(.leading, RowMetrics.iconSide + Space.s)
@@ -864,7 +863,7 @@ private struct YourModesList: View {
                 } else {
                     Text(L("未设置", "Not set"))
                         .textStyle(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Sheet.secondary)
                         .lineLimit(1)
                         .fixedSize()
                 }
@@ -942,7 +941,7 @@ private struct PanelModeTileFace: View {
                 // A second line when the caption needs one (round 13c SF-10: "Pendant que vo…"), the row growing with it.
                 Text(caption)
                     .textStyle(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Sheet.secondary)
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
                     .fitProbe(caption, .caption)
@@ -988,7 +987,7 @@ private struct BandButton: View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.icon(IconSize.medium))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Sheet.secondary)
                 .frame(width: PanelMetrics.bandButton, height: PanelMetrics.bandButton)
                 .opacity(isEnabled ? 1 : 0.4)
                 .contentShape(Rectangle())
@@ -1100,7 +1099,7 @@ private struct RecentRow: View {
             ZStack(alignment: .trailing) {
                 Text(Self.stamp(of: record.date))
                     .textStyle(.caption, numeric: true)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Sheet.secondary)
                     .lineLimit(1)
                     .opacity(glyph ? 0 : 1)
                 Image(systemName: copied ? "checkmark.circle.fill" : "doc.on.doc")

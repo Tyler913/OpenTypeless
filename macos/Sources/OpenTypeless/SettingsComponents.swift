@@ -40,7 +40,7 @@ struct FoldRow<Trailing: View>: View {
                 } label: {
                     Image(systemName: "chevron.right")
                         .font(.icon(IconSize.small, weight: .semibold))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Sheet.secondary)
                         .rotationEffect(.degrees(isOpen ? 90 : 0))
                         .frame(width: IconSize.medium, height: IconSize.medium)
                         .contentShape(Rectangle())

@@ -784,6 +784,17 @@ class RepositoryTokens(unittest.TestCase):
                 problems += faint_texts(read(path), swift, relative(path))
         self.assertFalse(problems, "\n".join(problems))
 
+    def test_macos_quiet_text_is_the_tokens(self):
+        # The system's `.secondary` is 3.95:1 on white: it's the token's only where the page sets it (sheet pages, History).
+        problems = []
+        for name in ("Components", "DesignSystem", "HomePage", "KeptVersionsSheet", "MenuPopover", "Onboarding",
+                     "ScratchpadWindow", "SettingsWindow"):
+            path = os.path.join(SWIFT_SOURCES, name + ".swift")
+            for number, line in enumerate(read(path).splitlines(), 1):
+                if ".foregroundStyle(.secondary)" in line and not line.lstrip().startswith("//"):
+                    problems.append(f"{relative(path)}:{number}: the system's secondary; use Sheet.secondary (WO-192)")
+        self.assertFalse(problems, "\n".join(problems))
+
     def test_macos_sidebar_is_one_step_under_the_canvas(self):
         # WO-43's opaque sidebar; the round 9b judge: in Light a single step under the canvas, so the sidebar, the canvas
         # and the white cards read as two greys, not three. Dark stays the deliberate darker panel.

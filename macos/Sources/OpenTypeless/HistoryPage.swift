@@ -351,10 +351,10 @@ struct HistoryPage: View {
             Text(L("按住 \(settings.hotkey.displayName) 说话，每次听写都会保存在这里。",
                    "Hold \(settings.hotkey.displayName) and talk. Every dictation is kept here."))
                 .textStyle(.body)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Sheet.secondary)
             Text(L("也可以把音频或视频文件拖到这里转写。", "You can also drop audio or video files here to transcribe them."))
                 .textStyle(.body)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Sheet.secondary)
             // 16 under the lines: the stack's 8 and 8 more.
             transcribeButton
                 .buttonStyle(SheetButtonStyle())
@@ -620,7 +620,7 @@ struct HistoryPage: View {
         if sections.isEmpty {
             Text(L("没有匹配的听写", "No matching dictations"))
                 .textStyle(.body)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Sheet.secondary)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             ScrollViewReader { proxy in
@@ -1190,7 +1190,7 @@ private struct HistoryDetail: View {
                         }
                         if let progress = files.progress[record.id] {
                             VStack(alignment: .leading, spacing: 8) {
-                                Text(progress.label).foregroundStyle(.secondary).monospacedDigit()
+                                Text(progress.label).foregroundStyle(Sheet.secondary).monospacedDigit()
                                 FileProgressBar(progress: progress)
                             }
                             .frame(maxWidth: .infinity, minHeight: 120)
@@ -1198,7 +1198,7 @@ private struct HistoryDetail: View {
                             HStack(spacing: 8) {
                                 ProgressView().controlSize(.small)
                                 Text(record.status == .recording ? L("正在录音…", "Recording…") : L("正在处理…", "Processing…"))
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(Sheet.secondary)
                             }
                             .frame(maxWidth: .infinity, minHeight: 120)
                         } else {
@@ -1610,7 +1610,7 @@ private struct HistoryDetail: View {
         } label: {
             Text(title)
                 .textStyle(.body)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Sheet.secondary)
         }
     }
 
@@ -1735,7 +1735,7 @@ private struct HistoryDetail: View {
     private func earlierText(_ text: String) -> some View {
         Text(text)
             .textStyle(.body)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Sheet.secondary)
             .textSelection(.enabled)
             .padding(Space.m)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -1762,7 +1762,7 @@ private struct HistoryDetail: View {
             if tooLong {
                 Text(L("内容太长，无法比较。请查看原始转写。", "Too long to compare. See the raw transcript."))
                     .textStyle(.detail)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Sheet.secondary)
             }
             if tooLong || cleanupView == .raw {
                 earlierText(record.rawText)
@@ -1785,7 +1785,7 @@ private struct HistoryDetail: View {
                 if let caption = CleanupComparisons.caption(segments) {
                     Text(caption)
                         .textStyle(.detail)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Sheet.secondary)
                         .monospacedDigit()
                 }
             } else {
@@ -2519,7 +2519,7 @@ private struct PlaybackControl: View {
                 Text(verbatim: "\(Self.clock(player.elapsed)) / \(Self.clock(player.duration.rounded()))")
                     .textStyle(.caption, numeric: true)
                     .monospacedDigit()
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Sheet.secondary)
             }
             // A 32 pt circle (round 9).
             Button { player.toggle(record) } label: {
@@ -2602,7 +2602,7 @@ private struct FileImportSheet: View {
             }
             Text(estimate)
                 .textStyle(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Sheet.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Card {
                 CardRow(title: L("整理文字", "Clean up text"),
@@ -2619,7 +2619,7 @@ private struct FileImportSheet: View {
             HStack {
                 Text(L("结果保存在历史记录里，不会粘贴。", "The text is kept in History; nothing is pasted."))
                     .textStyle(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Sheet.secondary)
                 Spacer()
                 Button(L("取消", "Cancel"), role: .cancel, action: cancel).keyboardShortcut(.cancelAction)
                 Button(L("开始转写", "Transcribe"), action: start)
@@ -2629,7 +2629,6 @@ private struct FileImportSheet: View {
         }
         .padding(20)
         .frame(width: 480)
-        .quietText()
         .task(id: urls) {
             for url in urls where probes[url] == nil {
                 do {
@@ -2643,14 +2642,14 @@ private struct FileImportSheet: View {
 
     private func row(_ url: URL) -> some View {
         HStack(spacing: Space.s) {
-            Image(systemName: FileTranscriber.isVideo(url) ? "film" : "waveform").foregroundStyle(.secondary).frame(width: 18)
+            Image(systemName: FileTranscriber.isVideo(url) ? "film" : "waveform").foregroundStyle(Sheet.secondary).frame(width: 18)
             Text(url.lastPathComponent).textStyle(.body).lineLimit(1).truncationMode(.middle)
             Spacer(minLength: 8)
             switch probes[url] {
             case nil:
                 ProgressView().controlSize(.small)
             case let .success(seconds)?:
-                Text(seconds.durationLabel).textStyle(.caption, numeric: true).monospacedDigit().foregroundStyle(.secondary)
+                Text(seconds.durationLabel).textStyle(.caption, numeric: true).monospacedDigit().foregroundStyle(Sheet.secondary)
             case let .failure(error)?:
                 Text(error.localizedDescription).textStyle(.caption).foregroundStyle(Brand.voice).lineLimit(2)
             }

@@ -128,8 +128,8 @@ BASELINE_RENAMES = {
 # The README's live pictures that WO-100 renamed (scripts/readme_images.py takes models.png from
 # `opening-<lang>-models.png`): the live run also captures the page under its old name.
 README_ALIASES = {"ai": "models"}
-HUD_STATES = ("recording", "working", "copied", "learned", "spending", "error", "preview", "top", "nosound", "answer",
-              "answer-long", "answer-followup", "answer-followup-listening", "finishing", "custom", "mode")
+HUD_STATES = ("recording", "working", "copied", "learned", "spending", "check", "error", "preview", "top", "nosound",
+              "answer", "answer-long", "answer-followup", "answer-followup-listening", "finishing", "custom", "mode")
 
 # The close button's centre in a live Settings picture, in pixels at 1x (the window is 960 points wide; a 2x capture is
 # scaled), and the 5 × 5 pixels round it, averaged. Red (#FF5F57) in the key window, grey in the background.

@@ -67,7 +67,7 @@ enum FitProbe {
     /// INK_TEXTS; the same as Windows' `TrimAudit.RectPictures`). `textrects.txt` gets every probed text of the page
     /// (`.fitProbe`) and every marked one (`.textRect`) that's in them, as "picture, text, left, top, right, bottom, width,
     /// height" in points from the top left; the check looks for ink there.
-    static let rectPictures = ["keys-custom-mode-edit-", "keys-custom-mode-context-", "history-redone-", "onboarding-"]
+    static let rectPictures = ["keys-custom-mode-edit-", "keys-custom-mode-context-", "history-redone-", "onboarding-", "default-en-recording"]
     nonisolated(unsafe) private static var rects: [String] = []
     /// The marks of the views alive now; one goes with its view.
     @MainActor static let marks = NSHashTable<FitProbeMark>.weakObjects()

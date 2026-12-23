@@ -114,9 +114,10 @@ public final class TranscriptionPipeline: @unchecked Sendable {
     public typealias ChunkObserver = @Sendable (_ index: Int, _ state: ChunkState) -> Void
 
     private let client: any SpeechToTextRoute
-    private let options: APIClient.TranscriptionOptions
+    // What holds the dictation's language is set again only by `useLanguage`, before the first chunk is asked.
+    private var options: APIClient.TranscriptionOptions
     /// Another provider/model, asked too when the primary is late for a chunk or fails (see `transcribe`).
-    private let backup: (client: APIClient, options: APIClient.TranscriptionOptions)?
+    private var backup: (client: APIClient, options: APIClient.TranscriptionOptions)?
     private let latency: TranscriptionLatency
     private let policy: RetryPolicy
     private let observer: ChunkObserver?
@@ -125,15 +126,17 @@ public final class TranscriptionPipeline: @unchecked Sendable {
     private let speculate: Bool
     private let onSpeculation: (@Sendable (String?) -> Void)?
     /// The recognizer on this computer, for the chunks the provider can't be reached for (see `OfflineFallback`).
-    private let offline: OfflineFallbackRoute?
+    private var offline: OfflineFallbackRoute?
     /// Whether `offline` can recognise this dictation's language without the network, asked once as the pipeline starts.
-    private let offlineReady: Task<Bool, Never>?
+    private var offlineReady: Task<Bool, Never>?
     /// Recognitions on this computer run one at a time (two at once are slower than one after the other).
     private let offlineGate = AsyncSemaphore(1)
 
     private let lock = NSLock()
     /// `offlineReady`'s answer once it's in (nil until then), for the retry policy, which can't wait for it.
     private var offlineReadyNow: Bool?
+    /// A chunk, or the audio of a pause, was handed out with the language as it was. Under the lock.
+    private var asked = false
     /// The dictation has gone over to the recognizer on this computer, for every chunk still to be transcribed.
     private var switchedOffline = false
     /// Chunks the recognizer on this computer transcribed in the provider's place.
@@ -264,13 +267,38 @@ public final class TranscriptionPipeline: @unchecked Sendable {
         self.semaphore = AsyncSemaphore(max(1, maxConcurrentRequests))
         self.chunker = Chunker(config: chunkConfig)
         for (index, text) in preset { results[index] = .done(text) }
-        if let offlineReady {
-            Task { [weak self] in
-                let ready = await offlineReady.value
-                guard let self else { return }
-                self.lock.withLock { self.offlineReadyNow = ready }
-            }
+        if let offlineReady { noteReadiness(offlineReady) }
+    }
+
+    /// Keeps the answer of `ready` for the retry policy, unless the route has been replaced since.
+    private func noteReadiness(_ ready: Task<Bool, Never>) {
+        Task { [weak self] in
+            let answer = await ready.value
+            guard let self else { return }
+            self.lock.withLock { if self.offlineReady == ready { self.offlineReadyNow = answer } }
         }
+    }
+
+    /// The dictation is in `language` ("" to auto-detect) after all: a website's setting (WO-209), read while the recording
+    /// was already running. Only while nothing has been asked yet, so that one recording is never heard in two languages:
+    /// returns whether it holds. `offline`: the recognizer on this computer, for that language.
+    public func useLanguage(_ language: String, offline: OfflineFallbackRoute?) -> Bool {
+        let ready = offline.map { route in Task { await route.isReady() } }
+        let holds = lock.withLock { () -> Bool in
+            guard !asked, !finished, !cancelled else { return false }
+            let hint = language.isEmpty ? nil : language
+            self.options.language = hint
+            if var changed = self.backup {
+                changed.options.language = hint
+                self.backup = changed
+            }
+            self.offline = offline
+            self.offlineReady = ready
+            self.offlineReadyNow = nil
+            return true
+        }
+        if holds, let ready { noteReadiness(ready) }
+        return holds
     }
 
     public func append(_ samples: [Int16]) {
@@ -468,6 +496,7 @@ public final class TranscriptionPipeline: @unchecked Sendable {
             return
         }
         results[index] = .queued
+        asked = true
         let task = Task { [weak self] in
             guard let self else { return }
             await self.semaphore.wait()
@@ -572,6 +601,7 @@ public final class TranscriptionPipeline: @unchecked Sendable {
         if case .done = results[chunk.index] { return }
 
         let speculation = Speculation(chunk: chunk)
+        asked = true
         speculation.task = Task { [weak self] in
             guard let self else { return (.failed(APIError.cancelled.localizedDescription), true, .primary) }
             await self.semaphore.wait()

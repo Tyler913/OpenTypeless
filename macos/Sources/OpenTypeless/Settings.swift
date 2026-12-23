@@ -755,6 +755,13 @@ final class AppSettings: ObservableObject {
                                                   recommendation: recommendation(for: bundleID)))
     }
 
+    /// What a dictation started in the browser `bundleID` on `host` runs with (WO-209): the website's settings; nil when it has
+    /// none, so the browser's own stay.
+    func dictationSettings(forSite host: String?, browser bundleID: String?) -> DictationSettings? {
+        guard let site = WebSite.matching(host, in: appProfiles) else { return nil }
+        return runnable(globalDictationSettings.applying(site, app: bundleID))
+    }
+
     /// What a retry of a dictation made with the profile `id` runs with: that profile's settings while it still exists,
     /// the global ones otherwise, with the strength recommended for `recommendation` (the kind of app it was made in, as
     /// saved) while the recommended settings are on.
@@ -782,6 +789,16 @@ final class AppSettings: ObservableObject {
     func addAppProfile(bundleID: String, name: String) -> AppProfile {
         if let existing = AppProfile.matching(bundleID, in: appProfiles) { return existing }
         let profile = AppProfile(app: bundleID, name: name)
+        appProfiles.append(profile)
+        saveAppProfiles()
+        return profile
+    }
+
+    /// Adds settings for the website `host` (WO-209, as `WebSite.parse` gives it); one that has them already keeps them.
+    @discardableResult
+    func addWebsite(host: String) -> AppProfile {
+        if let existing = appProfiles.first(where: { $0.site == host }) { return existing }
+        let profile = WebSite.newProfile(host: host)
         appProfiles.append(profile)
         saveAppProfiles()
         return profile
@@ -1117,10 +1134,10 @@ extension AppSettings {
     }
 
     /// What the sync folder shares (see `SyncFolder`): the vocabulary with its pairs, learned and forgotten terms,
-    /// snippets, app settings, the clean-up preferences, About me (WO-186), the words to always get right (WO-196) and the
-    /// speaker's modes with their order, without their keys (WO-199). Never an API key.
+    /// snippets, app settings and the websites' (WO-209), the clean-up preferences, About me (WO-186), the words to always
+    /// get right (WO-196) and the speaker's modes with their order, without their keys (WO-199). Never an API key.
     func syncSnapshot() -> SyncFolder.Snapshot {
-        // The modes on their own: the literal is long enough for the type checker as it is.
+        // The modes and the profiles on their own: the literal is long enough for the type checker as it is.
         let others: SyncFolder.Snapshot = [
             "vocabulary": SyncFolder.items("vocabulary", vocabularyList.map { SyncFolder.vocabularyValue($0) }),
             "learned": SyncFolder.items("learned", learnedTerms.map {
@@ -1128,7 +1145,6 @@ extension AppSettings {
             }),
             "forgotten": SyncFolder.items("forgotten", syncedForgottenTerms.map { SyncFolder.forgottenValue($0) }),
             "snippets": SyncFolder.items("snippets", snippets.map { SyncFolder.snippetValue(trigger: $0.trigger, expansion: $0.expansion) }),
-            "profiles": SyncFolder.items("profiles", appProfiles.map { SyncFolder.profileValue($0, platform: Self.syncPlatform) }),
             "settings": SyncFolder.items("settings", [
                 SyncFolder.settingValue(name: "extraInstructions", value: extraInstructions),
                 SyncFolder.settingValue(name: "styleNote", value: styleNote),
@@ -1140,7 +1156,8 @@ extension AppSettings {
             ]),
             "starred": SyncFolder.items("starred", starredWords.map { SyncFolder.starredValue($0) }),
         ]
-        return others.merging(SyncFolder.modeItems(syncedModes)) { _, modes in modes }
+        return others.merging(SyncFolder.profileItems(appProfiles, platform: Self.syncPlatform)) { _, profiles in profiles }
+            .merging(SyncFolder.modeItems(syncedModes)) { _, modes in modes }
     }
 
     /// Puts what a sync brought in place of what `snapshot` held. A collection that didn't change is left as it is; a
@@ -1181,17 +1198,10 @@ extension AppSettings {
             }
             replaceSnippets(synced + unsynced)
         }
-        if let items = changed("profiles") {
-            let values = appProfiles.map { SyncFolder.profileValue($0, platform: Self.syncPlatform) }
-            var ids: [String: String] = [:]
-            var unsynced: [AppProfile] = []
-            for (profile, key) in zip(appProfiles, SyncFolder.keys("profiles", values)) {
-                if let key { ids[key] = profile.id } else { unsynced.append(profile) }
-            }
-            let synced = items.compactMap { item in
-                SyncFolder.profile(from: item.value, platform: Self.syncPlatform, id: ids[item.key] ?? UUID().uuidString)
-            }
-            replaceAppProfiles(AppProfile.withUniqueIDs(synced + unsynced))
+        let apps = changed("profiles")
+        let sites = changed("sites")
+        if apps != nil || sites != nil {
+            replaceAppProfiles(SyncFolder.mergedProfiles(appProfiles, apps: apps, sites: sites, platform: Self.syncPlatform))
         }
         if let items = changed("modes") {
             replaceSyncedModes(SyncFolder.modes(from: items), joined: joined)

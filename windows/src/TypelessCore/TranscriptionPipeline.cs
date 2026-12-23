@@ -67,9 +67,10 @@ public sealed class PipelineFailure : Exception
 public sealed class TranscriptionPipeline
 {
     private readonly ISpeechTranscriber _client;
-    private readonly TranscriptionOptions _options;
+    // The four that hold the dictation's language are set again only by UseLanguage, before the first chunk is asked.
+    private TranscriptionOptions _options;
     /// <summary>Another provider/model, asked too when the primary is late for a chunk or fails (see <see cref="Transcribe"/>).</summary>
-    private readonly TranscriptionRoute? _backup;
+    private TranscriptionRoute? _backup;
     private readonly TranscriptionLatency _latency;
     private readonly RetryPolicy _policy;
     private readonly Action<int, ChunkState>? _observer;
@@ -79,9 +80,11 @@ public sealed class TranscriptionPipeline
     private readonly Action<string?>? _onSpeculation;
     private readonly CancellationTokenSource _cancellation = new();
     /// <summary>The model on this PC, for the chunks the provider can't be reached for (see <see cref="OfflineFallback"/>).</summary>
-    private readonly OfflineFallbackRoute? _offline;
+    private OfflineFallbackRoute? _offline;
     /// <summary>Whether <see cref="_offline"/> can recognise this dictation's language without the network, asked once as the pipeline starts.</summary>
-    private readonly bool _offlineReady;
+    private bool _offlineReady;
+    /// <summary>A chunk, or the audio of a pause, was handed out with the language as it was. Under the lock.</summary>
+    private bool _asked;
     /// <summary>The dictation has gone over to the model on this PC, for every chunk still to be transcribed. Under the lock.</summary>
     private bool _switchedOffline;
     /// <summary>Chunks the model on this PC transcribed in the provider's place.</summary>
@@ -223,6 +226,26 @@ public sealed class TranscriptionPipeline
         if (preset != null)
         {
             foreach (var (index, text) in preset) _results[index] = new ChunkState.Done(text);
+        }
+    }
+
+    /// <summary>
+    /// The dictation is in <paramref name="language"/> ("" to auto-detect) after all: a website's setting (WO-209), read
+    /// while the recording was already running. Only while nothing has been asked yet, so that one recording is never heard
+    /// in two languages: returns whether it holds. <paramref name="offline"/>: the model on this PC, for that language.
+    /// </summary>
+    public bool UseLanguage(string language, OfflineFallbackRoute? offline)
+    {
+        var ready = offline?.IsReady() == true;
+        lock (_lock)
+        {
+            if (_asked || _finished || _cancelled) return false;
+            var hint = language.Length == 0 ? null : language;
+            _options = _options with { Language = hint };
+            _backup = _backup is { } backup ? backup with { Options = backup.Options with { Language = hint } } : null;
+            _offline = offline;
+            _offlineReady = ready;
+            return true;
         }
     }
 
@@ -481,6 +504,7 @@ public sealed class TranscriptionPipeline
             return;
         }
         _results[index] = new ChunkState.Queued();
+        _asked = true;
         var token = _cancellation.Token;
         var task = Task.Run(async () =>
         {
@@ -608,6 +632,7 @@ public sealed class TranscriptionPipeline
 
         var speculation = new Speculation(chunk, CancellationTokenSource.CreateLinkedTokenSource(_cancellation.Token));
         var token = speculation.Cancel.Token;
+        _asked = true;
         speculation.Task = Task.Run(async () =>
         {
             try

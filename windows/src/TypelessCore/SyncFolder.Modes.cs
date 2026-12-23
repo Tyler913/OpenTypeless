@@ -146,17 +146,20 @@ public static partial class SyncFolder
             modes[key] = entry with { Value = value, UpdatedAt = entry.UpdatedAt + 1, Base = entry.UpdatedAt };
         }
 
-        if (!entries.TryGetValue("profiles", out var profiles)) return;
-        foreach (var (key, entry) in profiles.ToList())
+        foreach (var collection in new[] { "profiles", Sites })
         {
-            if (entry.Value is null || StringOf(entry.Value["modeID"]) is not { } id || Successor(id, modes) is not { } became) continue;
-            var gone = modes[id];
-            var value = (JsonObject)entry.Value.DeepClone();
-            value["modeID"] = became;
-            profiles[key] = entry with
+            if (!entries.TryGetValue(collection, out var profiles)) continue;
+            foreach (var (key, entry) in profiles.ToList())
             {
-                Value = value, UpdatedAt = Math.Max(entry.UpdatedAt, gone.UpdatedAt) + 1, Device = gone.Device, Base = entry.UpdatedAt,
-            };
+                if (entry.Value is null || StringOf(entry.Value["modeID"]) is not { } id || Successor(id, modes) is not { } became) continue;
+                var gone = modes[id];
+                var value = (JsonObject)entry.Value.DeepClone();
+                value["modeID"] = became;
+                profiles[key] = entry with
+                {
+                    Value = value, UpdatedAt = Math.Max(entry.UpdatedAt, gone.UpdatedAt) + 1, Device = gone.Device, Base = entry.UpdatedAt,
+                };
+            }
         }
     }
 

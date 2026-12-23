@@ -7823,6 +7823,564 @@
           }
         }
       }
+    },
+    {
+      "name": "WO-209: a website goes out by its host, and one from the other platform comes in",
+      "platform": "macOS",
+      "device": "mac",
+      "now": 2000,
+      "snapshot": {
+        "profiles": [],
+        "sites": [
+          {
+            "instructions": "",
+            "pressEnter": false,
+            "site": "mail.google.com"
+          }
+        ]
+      },
+      "state": {},
+      "remotes": [
+        {
+          "sites": {
+            "github.com": {
+              "updatedAt": 1000,
+              "device": "win",
+              "value": {
+                "instructions": "",
+                "modeID": "A-1",
+                "site": "github.com"
+              }
+            }
+          }
+        }
+      ],
+      "expected": {
+        "live": {
+          "profiles": [],
+          "sites": [
+            {
+              "instructions": "",
+              "pressEnter": false,
+              "site": "mail.google.com"
+            },
+            {
+              "instructions": "",
+              "modeID": "A-1",
+              "site": "github.com"
+            }
+          ]
+        },
+        "changes": {
+          "added": 1,
+          "updated": 0,
+          "removed": 0
+        },
+        "entries": {
+          "sites": {
+            "mail.google.com": {
+              "updatedAt": 2000,
+              "device": "mac",
+              "value": {
+                "instructions": "",
+                "pressEnter": false,
+                "site": "mail.google.com"
+              }
+            },
+            "github.com": {
+              "updatedAt": 1000,
+              "device": "win",
+              "value": {
+                "instructions": "",
+                "modeID": "A-1",
+                "site": "github.com"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "WO-209: a website removed here goes out as a tombstone, and one changed elsewhere arrives",
+      "platform": "Windows",
+      "device": "win",
+      "now": 3000,
+      "snapshot": {
+        "sites": [
+          {
+            "instructions": "",
+            "pressEnter": false,
+            "site": "mail.google.com"
+          }
+        ]
+      },
+      "state": {
+        "sites": {
+          "mail.google.com": {
+            "updatedAt": 1000,
+            "device": "win",
+            "value": {
+              "instructions": "",
+              "pressEnter": false,
+              "site": "mail.google.com"
+            }
+          },
+          "github.com": {
+            "updatedAt": 1000,
+            "device": "win",
+            "value": {
+              "instructions": "",
+              "modeID": "A-1",
+              "site": "github.com"
+            }
+          }
+        }
+      },
+      "remotes": [
+        {
+          "sites": {
+            "mail.google.com": {
+              "updatedAt": 2000,
+              "device": "mac",
+              "value": {
+                "instructions": "",
+                "pressEnter": true,
+                "site": "mail.google.com"
+              },
+              "base": 1000
+            },
+            "github.com": {
+              "updatedAt": 1000,
+              "device": "win",
+              "value": {
+                "instructions": "",
+                "modeID": "A-1",
+                "site": "github.com"
+              }
+            }
+          }
+        }
+      ],
+      "expected": {
+        "live": {
+          "sites": [
+            {
+              "instructions": "",
+              "pressEnter": true,
+              "site": "mail.google.com"
+            }
+          ]
+        },
+        "changes": {
+          "added": 0,
+          "updated": 1,
+          "removed": 0
+        },
+        "entries": {
+          "sites": {
+            "mail.google.com": {
+              "updatedAt": 2000,
+              "device": "mac",
+              "value": {
+                "instructions": "",
+                "pressEnter": true,
+                "site": "mail.google.com"
+              },
+              "base": 1000
+            },
+            "github.com": {
+              "updatedAt": 3000,
+              "device": "win",
+              "deleted": true,
+              "base": 1000
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "WO-209: an app from before websites gives the file back with them as they were, and its own things come through",
+      "platform": "macOS",
+      "device": "mac",
+      "now": 3000,
+      "snapshot": {
+        "snippets": [],
+        "sites": [
+          {
+            "instructions": "",
+            "pressEnter": false,
+            "site": "mail.google.com"
+          }
+        ]
+      },
+      "state": {
+        "sites": {
+          "mail.google.com": {
+            "updatedAt": 1000,
+            "device": "mac",
+            "value": {
+              "instructions": "",
+              "pressEnter": false,
+              "site": "mail.google.com"
+            }
+          }
+        }
+      },
+      "remotes": [
+        {
+          "snippets": {
+            "sig": {
+              "updatedAt": 2000,
+              "device": "old",
+              "value": {
+                "trigger": "sig",
+                "expansion": "Best"
+              }
+            }
+          },
+          "sites": {
+            "mail.google.com": {
+              "updatedAt": 1000,
+              "device": "mac",
+              "value": {
+                "instructions": "",
+                "pressEnter": false,
+                "site": "mail.google.com"
+              }
+            }
+          }
+        }
+      ],
+      "expected": {
+        "live": {
+          "snippets": [
+            {
+              "trigger": "sig",
+              "expansion": "Best"
+            }
+          ],
+          "sites": [
+            {
+              "instructions": "",
+              "pressEnter": false,
+              "site": "mail.google.com"
+            }
+          ]
+        },
+        "changes": {
+          "added": 1,
+          "updated": 0,
+          "removed": 0
+        },
+        "entries": {
+          "snippets": {
+            "sig": {
+              "updatedAt": 2000,
+              "device": "old",
+              "value": {
+                "trigger": "sig",
+                "expansion": "Best"
+              }
+            }
+          },
+          "sites": {
+            "mail.google.com": {
+              "updatedAt": 1000,
+              "device": "mac",
+              "value": {
+                "instructions": "",
+                "pressEnter": false,
+                "site": "mail.google.com"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "WO-209: a website an app from before them wrote among its apps' settings stays in the file, and is neither an app here nor removed",
+      "platform": "Windows",
+      "device": "win",
+      "now": 3000,
+      "snapshot": {
+        "profiles": [
+          {
+            "instructions": "",
+            "name": "Word",
+            "windowsApp": "winword.exe"
+          }
+        ],
+        "sites": []
+      },
+      "state": {
+        "profiles": {
+          "mail.google.com": {
+            "updatedAt": 1000,
+            "device": "win",
+            "value": {
+              "instructions": "",
+              "name": "mail.google.com",
+              "windowsApp": "site:mail.google.com"
+            }
+          },
+          "word": {
+            "updatedAt": 1000,
+            "device": "win",
+            "value": {
+              "instructions": "",
+              "name": "Word",
+              "windowsApp": "winword.exe"
+            }
+          }
+        }
+      },
+      "remotes": [
+        {
+          "profiles": {
+            "mail.google.com": {
+              "updatedAt": 2000,
+              "device": "old",
+              "value": {
+                "instructions": "",
+                "name": "mail.google.com",
+                "windowsApp": "site:mail.google.com"
+              },
+              "base": 1000
+            },
+            "word": {
+              "updatedAt": 1000,
+              "device": "win",
+              "value": {
+                "instructions": "",
+                "name": "Word",
+                "windowsApp": "winword.exe"
+              }
+            }
+          }
+        }
+      ],
+      "expected": {
+        "live": {
+          "profiles": [
+            {
+              "instructions": "",
+              "name": "Word",
+              "windowsApp": "winword.exe"
+            }
+          ],
+          "sites": []
+        },
+        "changes": {
+          "added": 0,
+          "updated": 0,
+          "removed": 0
+        },
+        "entries": {
+          "profiles": {
+            "mail.google.com": {
+              "updatedAt": 2000,
+              "device": "old",
+              "value": {
+                "instructions": "",
+                "name": "mail.google.com",
+                "windowsApp": "site:mail.google.com"
+              },
+              "base": 1000
+            },
+            "word": {
+              "updatedAt": 1000,
+              "device": "win",
+              "value": {
+                "instructions": "",
+                "name": "Word",
+                "windowsApp": "winword.exe"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "WO-209: a website whose host can't be read here stays in the file",
+      "platform": "macOS",
+      "device": "mac",
+      "now": 3000,
+      "snapshot": {
+        "sites": []
+      },
+      "state": {},
+      "remotes": [
+        {
+          "sites": {
+            "[::1]": {
+              "updatedAt": 2000,
+              "device": "new",
+              "value": {
+                "instructions": "",
+                "site": "[::1]"
+              }
+            }
+          }
+        }
+      ],
+      "expected": {
+        "live": {
+          "sites": []
+        },
+        "changes": {
+          "added": 0,
+          "updated": 0,
+          "removed": 0
+        },
+        "entries": {
+          "sites": {
+            "[::1]": {
+              "updatedAt": 2000,
+              "device": "new",
+              "value": {
+                "instructions": "",
+                "site": "[::1]"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "WO-209: one mode made of two takes the website that ran it along",
+      "platform": "Windows",
+      "device": "win",
+      "now": 2000,
+      "snapshot": {
+        "modes": [
+          {
+            "id": "Z-9",
+            "instruction": "Turn what I said into a reply email.",
+            "isOn": true,
+            "name": "Email reply"
+          }
+        ],
+        "modeOrder": [
+          {
+            "ids": [
+              "Z-9"
+            ]
+          }
+        ],
+        "sites": [
+          {
+            "instructions": "",
+            "modeID": "Z-9",
+            "site": "github.com"
+          }
+        ]
+      },
+      "state": {},
+      "remotes": [
+        {
+          "modes": {
+            "A-1": {
+              "updatedAt": 1000,
+              "device": "mac",
+              "value": {
+                "id": "A-1",
+                "instruction": "Turn what I said into a reply email.",
+                "isOn": true,
+                "name": "Email reply"
+              }
+            }
+          },
+          "modeOrder": {
+            "order": {
+              "updatedAt": 1000,
+              "device": "mac",
+              "value": {
+                "ids": [
+                  "A-1"
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "expected": {
+        "live": {
+          "modes": [
+            {
+              "id": "A-1",
+              "instruction": "Turn what I said into a reply email.",
+              "isOn": true,
+              "name": "Email reply"
+            }
+          ],
+          "modeOrder": [
+            {
+              "ids": [
+                "A-1"
+              ]
+            }
+          ],
+          "sites": [
+            {
+              "instructions": "",
+              "modeID": "A-1",
+              "site": "github.com"
+            }
+          ]
+        },
+        "changes": {
+          "added": 0,
+          "updated": 1,
+          "removed": 0
+        },
+        "entries": {
+          "sites": {
+            "github.com": {
+              "updatedAt": 2002,
+              "device": "win",
+              "value": {
+                "instructions": "",
+                "modeID": "A-1",
+                "site": "github.com"
+              },
+              "base": 2000
+            }
+          },
+          "modes": {
+            "A-1": {
+              "updatedAt": 1000,
+              "device": "mac",
+              "value": {
+                "id": "A-1",
+                "instruction": "Turn what I said into a reply email.",
+                "isOn": true,
+                "name": "Email reply"
+              }
+            },
+            "Z-9": {
+              "updatedAt": 2001,
+              "device": "win",
+              "deleted": true,
+              "base": 2000,
+              "into": "A-1"
+            }
+          },
+          "modeOrder": {
+            "order": {
+              "updatedAt": 1000,
+              "device": "mac",
+              "value": {
+                "ids": [
+                  "A-1"
+                ]
+              }
+            }
+          }
+        },
+        "joined": {
+          "Z-9": "A-1"
+        }
+      }
     }
   ],
   "names": [
@@ -8267,6 +8825,65 @@
           "device": "win",
           "keptAt": 3400,
           "updatedAt": 3500
+        }
+      ]
+    },
+    {
+      "name": "WO-209: a website is listed by its host, in its own letters; one an app from before them wrote among the apps isn't",
+      "platform": "Windows",
+      "entries": {
+        "sites": {
+          "xn--mnchen-3ya.de": {
+            "updatedAt": 3000,
+            "device": "win",
+            "base": 1000,
+            "value": {
+              "site": "xn--mnchen-3ya.de",
+              "instructions": "",
+              "pressEnter": true
+            },
+            "replaced": {
+              "device": "mac",
+              "updatedAt": 2000,
+              "value": {
+                "site": "xn--mnchen-3ya.de",
+                "instructions": "Formal.",
+                "polish": true,
+                "strength": "light"
+              }
+            }
+          }
+        },
+        "profiles": {
+          "mail.google.com": {
+            "updatedAt": 3000,
+            "device": "win",
+            "value": {
+              "name": "mail.google.com",
+              "windowsApp": "site:mail.google.com",
+              "instructions": "A"
+            },
+            "replaced": {
+              "device": "old",
+              "updatedAt": 2000,
+              "value": {
+                "name": "mail.google.com",
+                "windowsApp": "site:mail.google.com",
+                "instructions": "B"
+              }
+            }
+          }
+        }
+      },
+      "expected": [
+        {
+          "id": "sites/xn--mnchen-3ya.de",
+          "name": "münchen.de",
+          "current": "pressEnter: true",
+          "kept": "Formal. · polish: true · strength: light",
+          "device": "mac",
+          "keptAt": 2000,
+          "updatedAt": 3000
         }
       ]
     }

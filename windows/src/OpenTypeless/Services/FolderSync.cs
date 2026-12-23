@@ -254,8 +254,9 @@ public sealed class FolderSync
             _runAgain = true;
             return;
         }
-        var snapshot = _settings.SyncSnapshot();
         var state = LoadedState();
+        RestoreLostModes(state);
+        var snapshot = _settings.SyncSnapshot();
         var now = DateTimeOffset.UtcNow;
         // A Dismiss is a change made here: the entry stamped again without what it kept (WO-86), by the plan, and only if the
         // folder's entry is still the version listed (WO-92), so it never undoes a newer edit from another computer. Passed
@@ -286,6 +287,16 @@ public sealed class FolderSync
             }
             _dispatcher?.TryEnqueue(() => Finish(outcome, snapshot, ticket));
         });
+    }
+
+    /// <summary>Once, at the first sync since 3.23.0: the modes earlier syncs took off the apps' profiles (<see cref="SyncFolder.RestoringModes"/>).</summary>
+    private void RestoreLostModes(Dictionary<string, Dictionary<string, SyncFolder.Entry>> state)
+    {
+        if (_settings.SyncRestoredModes) return;
+        var snapshot = _settings.SyncSnapshot();
+        var restored = SyncFolder.RestoringModes(snapshot, state);
+        if (!SyncFolder.SameSnapshot(restored, snapshot)) _settings.ApplySynced(restored, snapshot);
+        _settings.SyncRestoredModes = true;
     }
 
     private void Finish(Outcome outcome, Dictionary<string, List<SyncFolder.Item>> snapshot, SyncFolder.Runs.Ticket ticket)

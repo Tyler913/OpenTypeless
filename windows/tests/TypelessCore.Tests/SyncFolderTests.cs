@@ -326,6 +326,48 @@ public class SyncFolderTests
         Assert.Equal("{\"a\":\"x\\\"y\\\\z\\u0001é\",\"b\":[1,true,null]}", SyncFolder.Canonical(value));
     }
 
+    /// <summary>An app's profile with everything set. A new field left out here, or in KnownFields, fails the test below.</summary>
+    private static readonly AppProfile Full = new()
+    {
+        Id = "1", App = "mail.exe", Name = "Mail", Instructions = "Short.", Strength = PolishStrength.Light, PressEnter = true,
+        Language = "de", Layout = TextLayout.Email, ModeId = "mode-1",
+    };
+
+    private static Dictionary<string, List<SyncFolder.Item>> Profile(AppProfile profile, string platform = "Windows") =>
+        new() { ["profiles"] = SyncFolder.Items("profiles", [SyncFolder.ProfileValue(profile, platform)]) };
+
+    [Fact]
+    public void AProfileComesBackWhole()
+    {
+        foreach (var property in typeof(AppProfile).GetProperties().Where(p => p.CanWrite))
+            Assert.True(property.GetValue(Full) is not null, $"{property.Name} is set above");
+        foreach (var platform in new[] { "macOS", "Windows" })
+        {
+            var known = SyncFolder.KnownFields("profiles", platform);
+            Assert.All(SyncFolder.ProfileValue(Full, platform), field => Assert.Contains(field.Key, known));
+            var snapshot = Profile(Full, platform);
+            var plan = SyncFolder.MakePlan(snapshot, new Dictionary<string, Dictionary<string, SyncFolder.Entry>>(), [], "win", platform, 1000);
+            Assert.True(SyncFolder.SameSnapshot(plan.Live, snapshot));
+            Assert.Equal(Full, SyncFolder.Profile(plan.Live["profiles"][0].Value, platform, "1"));
+        }
+    }
+
+    /// <summary>Until 3.23.0 a sync took an app's mode off its profile here, and kept it in the state.</summary>
+    [Fact]
+    public void AModeThatASyncTookComesBack()
+    {
+        var none = new Dictionary<string, Dictionary<string, SyncFolder.Entry>>();
+        var lost = Profile(Full with { ModeId = null });
+        var state = SyncFolder.MakePlan(Profile(Full), none, [], "win", "Windows", 1000).State;
+        Assert.True(SyncFolder.SameSnapshot(SyncFolder.RestoringModes(lost, state), Profile(Full)));
+        var other = Profile(Full with { ModeId = "mode-2" });
+        Assert.True(SyncFolder.SameSnapshot(SyncFolder.RestoringModes(other, state), other));
+        Assert.True(SyncFolder.SameSnapshot(SyncFolder.RestoringModes(lost, none), lost));
+        // Taken off by the speaker afterwards, it's a change like any other.
+        var off = SyncFolder.MakePlan(lost, state, [state], "win", "Windows", 2000);
+        Assert.True(SyncFolder.SameSnapshot(off.Live, lost));
+    }
+
     [Fact]
     public void NoSecretGoesIn()
     {

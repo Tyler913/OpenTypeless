@@ -192,7 +192,8 @@ public enum SyncFolder {
         case "forgotten": return ["term"]
         case "snippets": return ["trigger", "expansion"]
         case "profiles":
-            return ["name", "instructions", "polish", "strength", "pressEnter", "language", "layout", appField(platform)]
+            return ["name", "instructions", "polish", "strength", "pressEnter", "language", "layout", "modeID",
+                    appField(platform)]
         case "settings", "aboutMe": return ["name", "value"]
         default: return []
         }
@@ -293,6 +294,21 @@ public enum SyncFolder {
         object[appField(platform)] = .string(profile.app)
         if object["instructions"] == nil { object["instructions"] = .string("") }
         return .object(object)
+    }
+
+    /// `snapshot` with the modes its app profiles lost: until 3.23.0 a sync left out a profile's `modeID` and so took it off
+    /// this computer, while `state`, what the last sync held, kept it. A profile without one takes that one back. For the
+    /// first sync after the update only: later, a profile without a mode is one the speaker took it off.
+    public static func restoringModes(_ snapshot: Snapshot, state: Entries) -> Snapshot {
+        guard let items = snapshot["profiles"], let saved = state["profiles"] else { return snapshot }
+        var result = snapshot
+        result["profiles"] = items.map { item in
+            guard var value = item.value.object, value["modeID"] == nil, let mode = saved[item.key]?.value?["modeID"]?.string,
+                  !mode.isEmpty else { return item }
+            value["modeID"] = .string(mode)
+            return Item(key: item.key, value: .object(value))
+        }
+        return result
     }
 
     /// The profile a value is on `platform`, with `id`; nil when it has no app here.

@@ -85,7 +85,7 @@ public static class SyncFolder
         "learned" => ["term", "heardAs", "learnedAt"],
         "forgotten" => ["term"],
         "snippets" => ["trigger", "expansion"],
-        "profiles" => ["name", "instructions", "polish", "strength", "pressEnter", "language", "layout", AppField(platform)],
+        "profiles" => ["name", "instructions", "polish", "strength", "pressEnter", "language", "layout", "modeID", AppField(platform)],
         "settings" or "aboutMe" => ["name", "value"],
         _ => [],
     };
@@ -202,6 +202,28 @@ public static class SyncFolder
         json[AppField(platform)] = profile.App;
         if (json["instructions"] is null) json["instructions"] = "";
         return json;
+    }
+
+    /// <summary>
+    /// <paramref name="snapshot"/> with the modes its app profiles lost: until 3.23.0 a sync left out a profile's
+    /// <c>modeID</c> and so took it off this computer, while <paramref name="state"/>, what the last sync held, kept it. A
+    /// profile without one takes that one back. For the first sync after the update only: later, a profile without a mode is
+    /// one the speaker took it off.
+    /// </summary>
+    public static Dictionary<string, List<Item>> RestoringModes(IReadOnlyDictionary<string, List<Item>> snapshot,
+                                                                IReadOnlyDictionary<string, Dictionary<string, Entry>> state)
+    {
+        var result = snapshot.ToDictionary(c => c.Key, c => c.Value);
+        if (!result.TryGetValue("profiles", out var items) || !state.TryGetValue("profiles", out var saved)) return result;
+        result["profiles"] = items.Select(item =>
+        {
+            if (item.Value["modeID"] is not null || !saved.TryGetValue(item.Key, out var entry)
+                || StringOf(entry.Value?["modeID"]) is not { Length: > 0 } mode) return item;
+            var value = (JsonObject)item.Value.DeepClone();
+            value["modeID"] = mode;
+            return item with { Value = value };
+        }).ToList();
+        return result;
     }
 
     /// <summary>The profile a value is on <paramref name="platform"/>, with <paramref name="id"/>; null when it has no app here.</summary>

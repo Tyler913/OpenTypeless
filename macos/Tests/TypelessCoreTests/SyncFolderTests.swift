@@ -297,6 +297,45 @@ import Testing
         #expect(SyncFolder.deviceNames(["devices": .string("nope")]).isEmpty)
     }
 
+    /// An app's profile with everything set. A new field left out here, or in `knownFields`, fails the test below.
+    private static let full = AppProfile(id: "1", app: "com.example.mail", name: "Mail", instructions: "Short.", strength: .light,
+                                         pressEnter: true, language: "de", layout: .email, modeID: "mode-1")
+
+    @Test func aProfileComesBackWhole() throws {
+        for child in Mirror(reflecting: Self.full).children {
+            let value = Mirror(reflecting: child.value)
+            #expect(value.displayStyle != .optional || value.children.count == 1, "\(child.label ?? "") is set above")
+        }
+        for platform in ["macOS", "Windows"] {
+            let value = SyncFolder.profileValue(Self.full, platform: platform)
+            let known = SyncFolder.knownFields("profiles", platform: platform)
+            #expect(Set((value.object ?? [:]).keys).subtracting(known).isEmpty)
+            let snapshot = ["profiles": SyncFolder.items("profiles", [value])]
+            let plan = SyncFolder.plan(snapshot: snapshot, state: [:], remotes: [], device: "mac", platform: platform, now: 1000)
+            #expect(plan.live == snapshot)
+            let back = try #require(plan.live["profiles"]?.first)
+            #expect(SyncFolder.profile(from: back.value, platform: platform, id: "1") == Self.full)
+        }
+    }
+
+    /// Until 3.23.0 a sync took an app's mode off its profile here, and kept it in the state.
+    @Test func aModeThatASyncTookComesBack() throws {
+        var lost = Self.full
+        lost.modeID = nil
+        func snapshot(_ profile: AppProfile) -> SyncFolder.Snapshot {
+            ["profiles": SyncFolder.items("profiles", [SyncFolder.profileValue(profile, platform: "macOS")])]
+        }
+        let state = SyncFolder.plan(snapshot: snapshot(Self.full), state: [:], remotes: [], device: "mac", platform: "macOS", now: 1000).state
+        #expect(SyncFolder.restoringModes(snapshot(lost), state: state) == snapshot(Self.full))
+        var other = Self.full
+        other.modeID = "mode-2"
+        #expect(SyncFolder.restoringModes(snapshot(other), state: state) == snapshot(other))
+        #expect(SyncFolder.restoringModes(snapshot(lost), state: [:]) == snapshot(lost))
+        // Taken off by the speaker afterwards, it's a change like any other.
+        let off = SyncFolder.plan(snapshot: snapshot(lost), state: state, remotes: [state], device: "mac", platform: "macOS", now: 2000)
+        #expect(off.live == snapshot(lost))
+    }
+
     @Test func noSecretGoesIn() {
         #expect(!SyncFolder.collections.contains("apiKeys"))
         #expect(SyncFolder.key("settings", SyncFolder.settingValue(name: "apiKeys", value: "sk-123")) == nil)

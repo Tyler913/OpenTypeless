@@ -1725,6 +1725,13 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
         set => SetValue("syncFolder", value);
     }
 
+    /// <summary>Whether the modes earlier syncs took off the apps' profiles are back (once, <c>FolderSync</c>). Never synced or exported.</summary>
+    public bool SyncRestoredModes
+    {
+        get => GetBool("syncRestoredModes", false);
+        set => SetValue("syncRestoredModes", value);
+    }
+
     /// <summary>This PC's name in the sync file, made once. Never synced or exported.</summary>
     public string SyncDevice
     {

@@ -199,6 +199,7 @@ class SnapshotChecks(unittest.TestCase):
                           "history-deleted-en.png", "narrow-de-history-long.png", "history-conversation-en.png",
                           "history-filter-questions-en.png", "history-custom-en.png", "narrow-en-history-list.png",
                           "history-redone-en.png", "apps-mode-en.png", "apps-closed-en.png",
+                          "apps-website-en.png", "apps-website-error-en.png",
                           "keys-custom-mode-context-en.png", "keys-new-mode-en.png", "keys-mode-examples-en.png",
                           *check_snapshots.MODE_PAGES_PICTURES, *check_snapshots.HOME_TEACH_PICTURES})
         # WO-93: the German one at the minimum comes after the Undo; WO-99: then the conversation and the Questions chip.
@@ -212,7 +213,8 @@ class SnapshotChecks(unittest.TestCase):
         for name in ("history-long-en.png", "history-long-end-en.png", "history-long-next-en.png", "history-deleted-en.png",
                      "narrow-de-history-long.png", "history-conversation-en.png", "history-filter-questions-en.png",
                      "history-custom-en.png", "narrow-en-history-list.png", "history-redone-en.png", "apps-mode-en.png",
-                     "apps-closed-en.png", "keys-custom-mode-context-en.png", "keys-new-mode-en.png",
+                     "apps-closed-en.png", "apps-website-en.png", "apps-website-error-en.png",
+                     "keys-custom-mode-context-en.png", "keys-new-mode-en.png",
                      "keys-mode-examples-en.png", *check_snapshots.MODE_PAGES_PICTURES,
                      *check_snapshots.HOME_TEACH_PICTURES):
             picture(name).save(self.directory / name)
@@ -1037,6 +1039,23 @@ class SnapshotChecks(unittest.TestCase):
             self.assertEqual(check_snapshots.picture_scope(name), "home", name)
             for path in ("macos/Sources/OpenTypeless/UISnapshots.swift", "windows/src/OpenTypeless/UI/UISnapshots.cs"):
                 self.assertIn(name, (ROOT / path).read_text(), path)
+
+    def test_a_websites_settings_are_pictured_by_both_apps(self):
+        # WO-209: Apps with a website open, and Add website's field with an error, in en-light-used only, after the page
+        # with every app closed.
+        pages = ["apps-website-en.png", "apps-website-error-en.png"]
+        names = inventory("en", used=True)
+        after = names.index("apps-closed-en.png") + 1
+        self.assertEqual(names[after:after + 2], pages)
+        self.assertFalse(set(pages) & expected_files("en"))
+        self.assertFalse(set(pages) & expected_files("en", live=True, used=True))
+        self.assertFalse({"apps-website-de.png", "apps-website-error-de.png"} & expected_files("de", used=True))
+        for name in pages:
+            self.assertEqual(check_snapshots.picture_scope(name), "apps", name)
+        for path in ("macos/Sources/OpenTypeless/UISnapshots.swift", "windows/src/OpenTypeless/UI/UISnapshots.cs"):
+            text = (ROOT / path).read_text()
+            self.assertIn('"apps-website', text, path)
+            self.assertIn('"apps-website-error', text, path)
 
     def test_finishing_capsule_is_pictured_by_both_apps(self):
         # WO-115: the capsule's last second of a hands-free pause (the ring round ↑ and "Finishing…"), in every

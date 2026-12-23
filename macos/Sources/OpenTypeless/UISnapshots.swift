@@ -21,6 +21,9 @@ enum UISnapshots {
     nonisolated(unsafe) static var active = false
     /// The Apps page opens with no app open (`apps-closed-<lang>.png`, WO-173), as it does for the user.
     nonisolated(unsafe) static var appsClosed = false
+    /// What Apps' Add website field was given (`apps-website-error-<lang>.png`, WO-209); nil: the field is closed, as it is
+    /// for the user.
+    nonisolated(unsafe) static var websiteTyped: String?
     /// History's detail opens its earlier versions (`history-redone-<lang>.png`); everywhere else they're closed, as they
     /// are for the user (WO-174).
     nonisolated(unsafe) static var historyVersionsOpen = false
@@ -34,6 +37,15 @@ enum UISnapshots {
                        strength: .standard, language: "en", modeID: seededRun && !live ? sampleModes[0].id : nil),
             AppProfile(id: "sample-terminal", app: "com.apple.Terminal", name: "Terminal", strength: .off),
         ]
+    }
+
+    /// The website of `apps-website-<lang>.png` (WO-209): webmail in a more formal tone.
+    private static var sampleWebsite: AppProfile {
+        var website = WebSite.newProfile(host: "mail.google.com", id: "sample-website")
+        website.instructions = "Use a more formal tone"
+        website.language = "en"
+        website.layout = .email
+        return website
     }
 
     static func run(outputDirectory: String) throws {
@@ -1175,17 +1187,22 @@ enum UISnapshots {
 
     /// WO-146 (with `--history-long`, en-light-used): `apps-mode-<lang>.png`, the Apps page at the size the window opens
     /// at with Mail first and open, its Mode on Email reply (WO-135), so the fold under a mode shows, then
-    /// `apps-closed-<lang>.png`, every app closed (WO-173). The sample profiles in another order for these alone.
+    /// `apps-closed-<lang>.png`, every app closed (WO-173). The sample profiles in another order for these alone. Then
+    /// WO-209's: `apps-website-<lang>.png`, a website first and open, and `apps-website-error-<lang>.png`, every one
+    /// closed and Add website's field with a word no website is called.
     private static func captureAppsMode(language: AppLanguage, controller: SessionController, dir: URL) throws {
         let samples = sampleAppProfiles
         let mailFirst = samples.filter { $0.id == "sample-mail" } + samples.filter { $0.id != "sample-mail" }
         AppSettings.shared.showSampleAppProfiles(mailFirst)
         defer {
             appsClosed = false
+            websiteTyped = nil
             AppSettings.shared.showSampleAppProfiles(samples)
         }
-        for name in ["apps-mode-", "apps-closed-"] {
-            appsClosed = name == "apps-closed-"
+        for name in ["apps-mode-", "apps-closed-", "apps-website-", "apps-website-error-"] {
+            appsClosed = name == "apps-closed-" || name == "apps-website-error-"
+            websiteTyped = name == "apps-website-error-" ? "gmail" : nil
+            if name == "apps-website-" { AppSettings.shared.showSampleAppProfiles([sampleWebsite] + mailFirst) }
             let apps = SettingsNavigation()
             apps.page = .apps
             try save(NSHostingView(rootView: settingsView(apps, controller: controller)), size: settingsOpening,

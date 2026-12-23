@@ -34,6 +34,12 @@ public static class UISnapshots
     internal static bool AppsClosed { get; private set; }
 
     /// <summary>
+    /// What Apps' Add website field was given (<c>apps-website-error-&lt;lang&gt;.png</c>, WO-209); null: the field is
+    /// closed, as it is for the user.
+    /// </summary>
+    internal static string? WebsiteTyped { get; private set; }
+
+    /// <summary>
     /// History's detail opens its earlier versions (<c>history-redone-&lt;lang&gt;.png</c>); everywhere else they're closed,
     /// as they are for the user (WO-174).
     /// </summary>
@@ -54,6 +60,12 @@ public static class UISnapshots
         },
         new() { Id = "sample-terminal", App = "WindowsTerminal.exe", Name = "Terminal", Strength = PolishStrength.Off },
     ];
+
+    /// <summary>The website of <c>apps-website-&lt;lang&gt;.png</c> (WO-209): webmail in a more formal tone.</summary>
+    private static AppProfile SampleWebsite => WebSite.NewProfile("mail.google.com") with
+    {
+        Id = "sample-website", Instructions = "Use a more formal tone", Language = "en", Layout = TextLayout.Email,
+    };
 
     /// <summary>
     /// The settings window's sizes in DIPs, of the whole window as <see cref="SettingsWindow"/> sets them, in the order
@@ -1227,6 +1239,8 @@ public static class UISnapshots
     /// WO-146 (with <c>--history-long</c>, en-light-used): <c>apps-mode-&lt;lang&gt;.png</c>, the Apps page at the size the
     /// window opens at with Outlook first and open, its Mode on Email reply (WO-135), so the fold under a mode shows, then
     /// <c>apps-closed-&lt;lang&gt;.png</c>, every app closed (WO-173). The sample profiles in another order for these alone.
+    /// Then WO-209's: <c>apps-website-&lt;lang&gt;.png</c>, a website first and open, and
+    /// <c>apps-website-error-&lt;lang&gt;.png</c>, every one closed and Add website's field with a word no website is called.
     /// </summary>
     private static async Task CaptureAppsMode(SettingsWindow window, string directory, AppLanguage language, List<string> log)
     {
@@ -1249,10 +1263,23 @@ public static class UISnapshots
             window.Navigate(SettingsPage.Apps);
             await Task.Delay(1200);
             await Capture((FrameworkElement)window.Content, Path.Combine(directory, $"apps-closed-{language.RawValue()}.png"));
+            // WO-209: a website's settings, open, then the field that adds one with what it says about a wrong address.
+            AppSettings.Shared.ShowSampleAppProfiles(AppSettings.Shared.AppProfiles.Prepend(SampleWebsite).ToList());
+            foreach (var (picture, typed) in new[] { ("apps-website", (string?)null), ("apps-website-error", "gmail") })
+            {
+                AppsClosed = typed != null;
+                WebsiteTyped = typed;
+                window.Navigate(SettingsPage.Home);
+                await Task.Delay(300);
+                window.Navigate(SettingsPage.Apps);
+                await Task.Delay(1200);
+                await Capture((FrameworkElement)window.Content, Path.Combine(directory, $"{picture}-{language.RawValue()}.png"));
+            }
         }
         finally
         {
             AppsClosed = false;
+            WebsiteTyped = null;
             AppSettings.Shared.ShowSampleAppProfiles(SampleAppProfiles);
         }
     }

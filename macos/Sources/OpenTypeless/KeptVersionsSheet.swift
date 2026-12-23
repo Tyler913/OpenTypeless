@@ -108,6 +108,7 @@ struct KeptVersionsSheet: View {
         case "starred": return StarredWordsText.name(name)
         case "snippets": return L("快捷短语“\(name)”", "Snippet “\(name)”")
         case "profiles": return L("应用设置“\(name)”", "App setting “\(name)”")
+        case "sites": return L("网站设置“\(name)”", "Website setting “\(name)”")
         case "modes": return L("模式“\(name)”", "Mode “\(name)”")
         case "settings":
             return name == "styleNote" ? L("写作风格说明", "Writing style note") : L("整理规则", "Clean-up rules")

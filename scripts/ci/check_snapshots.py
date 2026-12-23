@@ -62,7 +62,8 @@ summary at the top (`narrow-de-history-long`, WO-93): the size of `narrow-en-his
 three-turn Ask conversation (`history-conversation-en`) and with its Questions chip on (`history-filter-questions-en`,
 WO-99), and on a made-up dictation redone twice with its earlier versions open (`history-redone-en`, WO-146): the size
 of `wide-en-history`. The same scenario has the Apps page with a mode chosen in the open fold (`apps-mode-en`, WO-146) and with every app
-closed (`apps-closed-en`, WO-173).
+closed (`apps-closed-en`, WO-173), then with a website open (`apps-website-en`) and with Add website's field and what it
+says about a wrong address (`apps-website-error-en`, WO-209).
 
 The cut-line gate (WO-91): each off-screen scenario's *unexpected* cuts, the `trimmed.txt` lines not tagged `expected`
 and every `wordbreaks.txt` line, are compared with the same scenario's in a baseline: the previous run's on the
@@ -234,6 +235,8 @@ APPS_MODE_PAGE = "apps"
 APPS_MODE_PICTURE = "apps-mode-{language}.png"
 # Then the same page as it opens for the user, every app closed (WO-173).
 APPS_CLOSED_PICTURE = "apps-closed-{language}.png"
+# Then a website first and open, and every one closed with Add website's field, wrong (WO-209).
+APPS_WEBSITE_PICTURES = ("apps-website-{language}.png", "apps-website-error-{language}.png")
 # And the sample Email reply's editor (WO-170) at the size the window opens at, its Context on "Selected text" and the app
 # it runs in as a chip (WO-152, WO-156: `keys-custom-mode-context-<lang>.png`), in the same scenario: listed with the
 # page's custom-mode pictures.
@@ -349,6 +352,7 @@ def settings_pictures(language, page, live=False, used=False):
     if has_history_long(language, live, used) and page == APPS_MODE_PAGE:
         names.append(APPS_MODE_PICTURE.format(language=language))
         names.append(APPS_CLOSED_PICTURE.format(language=language))
+        names += [name.format(language=language) for name in APPS_WEBSITE_PICTURES]
     if not live and page in SWITCHED_ON_PICTURES:
         names.append(f"{SWITCHED_ON_PICTURES[page]}-{language}.png")
         if page == CUSTOM_MODES_PAGE:

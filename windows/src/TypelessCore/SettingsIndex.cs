@@ -153,7 +153,7 @@ public static class SettingsIndex
         Section("style", ("整理偏好（可选）", "Clean-up preferences (optional)"), "instructions, prompt, tone, 提示词", Platform.Both),
         Section("style", ("写作风格", "Writing style"), "tone, style, 风格", Platform.Both),
         Row("style", ("写作风格", "Writing style"), ("学习我的写作风格", "Learn my writing style"), "learn my style, learn, style, tone, 学习", Platform.Both),
-        Page("apps", ("应用", "Apps"), "app profiles, per app, slack, mail, 应用配置", Platform.Both),
+        Page("apps", ("应用", "Apps"), "app profiles, per app, slack, mail, website, browser, gmail, 应用配置, 网站, 浏览器, 网址", Platform.Both),
         Row("apps", ("应用配置", "App profiles"), ("用 AI 整理文字", "Clean up with AI"), "strength, polish, per app, 强度, 润色", Platform.Both),
         Row("apps", ("应用配置", "App profiles"), ("排版", "Layout"), "format, paragraphs, lists, chat, email, 格式, 分段, 列表", Platform.Both),
         Section("apps", ("推荐设置", "Recommended settings"), "suggested, 推荐", Platform.Both),

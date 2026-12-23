@@ -251,6 +251,7 @@ public sealed class KeptVersionsDialog
             "starred" => StylePage.StarName(name),
             "snippets" => L($"快捷短语“{name}”", $"Snippet “{name}”"),
             "profiles" => L($"应用设置“{name}”", $"App setting “{name}”"),
+            "sites" => L($"网站设置“{name}”", $"Website setting “{name}”"),
             "modes" => L($"模式“{name}”", $"Mode “{name}”"),
             "settings" => name == "styleNote" ? L("写作风格说明", "Writing style note") : L("整理规则", "Clean-up rules"),
             // The card's name with its field's (WO-186).

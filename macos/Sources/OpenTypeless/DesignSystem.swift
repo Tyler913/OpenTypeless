@@ -179,8 +179,9 @@ enum Sheet {
     static let hairline = Color.dynamic(light: 0xEDEDEA, dark: 0x2B2B2B) // token: sheet.hairline
     /// A row's title, a control's value.
     static let primary = Color.dynamic(light: 0x1C1C1C, dark: 0xEDEDED) // token: sheet.primary
-    /// A section's label, a row's description, a status value ("✓ Allowed"), a link-like action.
-    static let secondary = Color.dynamic(light: 0x6B6B6B, dark: 0x9A9A9A) // token: sheet.secondary
+    /// A section's label, a row's description, a status value ("✓ Allowed"), a link-like action: the quiet text of the
+    /// whole app (WO-192, `View.quietText`), at least 4.5:1 on every ground it stands on (test_design_tokens.py).
+    static let secondary = Color.dynamic(light: 0x626262, dark: 0xA9A9A9) // token: sheet.secondary
     /// The fill of a pop-up, a button and a field (no border).
     static let controlFill = Color.dynamic(light: 0xF0F0EE, dark: 0x2C2C2C) // token: sheet.controlFill
     static let controlFillHover = Color.dynamic(light: 0xE6E6E3, dark: 0x363636) // token: sheet.controlFillHover
@@ -248,6 +249,13 @@ enum KeyCapColors {
 }
 
 // MARK: - Type
+
+extension View {
+    /// Quiet text you can read (WO-192): under this, `.secondary` is `Sheet.secondary`. The system's own is about 3.9:1 on
+    /// white. At the root of every surface that isn't a sheet page (`PageScaffold` gives those the sheet's text colours);
+    /// the capsule keeps its own. `.tertiary` is for glyphs, separators and placeholders only.
+    func quietText() -> some View { foregroundStyle(Color.primary, Sheet.secondary) }
+}
 
 /// The text styles, plus one size for reading; nothing else. Colour is separate: add `.foregroundStyle(.secondary)`.
 /// Old sizes map as 9–11.5 → caption; 12–12.5 → caption if secondary, else body; 13–14 → body (headline if bold);

@@ -537,9 +537,9 @@ internal sealed class AppProfileFold : UserControl
         };
         _preferences = new StackPanel { Spacing = Space.S, Padding = new Thickness(0, Space.S, 0, Space.S), Children = { titleLine, _instructions } };
 
-        // The last row: what the profile matches (selectable) and Remove, quiet. The executable in tertiary text, a caption
-        // of the row rather than a value of its own (round 13a: in secondary it read as a row of its own). As macOS.
-        var executable = Ui.Text(profile.App, TextRole.Detail, Ui.Tertiary);
+        // The last row: what the profile matches (selectable) and Remove, quiet. The executable small and
+        // in the secondary colour, as macOS (WO-192: in tertiary it was about 3.3:1).
+        var executable = Ui.Text(profile.App, TextRole.Detail, Sheet.SecondaryBrush);
         executable.IsTextSelectionEnabled = true;
         executable.TextTrimming = TextTrimming.CharacterEllipsis;
         executable.VerticalAlignment = VerticalAlignment.Center;

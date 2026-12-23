@@ -588,13 +588,13 @@ private struct AppProfileFold: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// What the profile matches (its bundle ID, selectable) and Remove, quiet, on the fold's last row: the ID in tertiary
-    /// text, a caption of the row rather than a value of its own (round 13a: in secondary it read as a row of its own).
+    /// What the profile matches (its bundle ID, selectable) and Remove, quiet, on the fold's last row: the ID small
+    /// and in the secondary colour (WO-192: in tertiary it was about 1.9:1).
     private var footer: some View {
         HStack(spacing: Space.s) {
             Text(profile.app)
                 .textStyle(.detail)
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(.secondary)
                 .lineLimit(1)
                 .truncationMode(.middle)
                 .textSelection(.enabled)

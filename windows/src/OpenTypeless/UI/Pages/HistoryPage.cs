@@ -3389,7 +3389,7 @@ public sealed class HistoryPage : PageBase
             if (skippedLine != null) content.Children.Insert(1, skippedLine);
             if (issue is { } missing) content.Children.Add(new NoticeBar(Glyphs.Warning, Tint.Orange, missing.Message));
             content.Children.Add(Ui.Text(L("结果保存在历史记录里，不会粘贴。", "The text is kept in History; nothing is pasted."), TextRole.Caption,
-                                         Ui.Tertiary, wrap: true));
+                                         Ui.Secondary, wrap: true));
             var dialog = new ContentDialog
             {
                 XamlRoot = XamlRoot,

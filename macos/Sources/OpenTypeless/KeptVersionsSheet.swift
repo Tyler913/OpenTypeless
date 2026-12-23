@@ -68,6 +68,7 @@ struct KeptVersionsSheet: View {
         }
         .padding(Space.xl)
         .frame(width: Self.width)
+        .quietText()
     }
 
     private func row(_ version: SyncFolder.KeptVersion) -> some View {

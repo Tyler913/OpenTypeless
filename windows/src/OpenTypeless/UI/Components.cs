@@ -923,7 +923,7 @@ public static class StrengthText
 
     /// <summary>
     /// Puts the sentence as said into <paramref name="text"/>, the words <paramref name="strength"/> drops struck through in
-    /// the tertiary colour (WO-180, Style's Before line, <see cref="TypelessCore.CleanupDiff.StruckRuns"/>); Off drops none.
+    /// the secondary colour (WO-180, Style's Before line, <see cref="TypelessCore.CleanupDiff.StruckRuns"/>); Off drops none.
     /// The strikes are visual only: Narrator reads the whole sentence.
     /// </summary>
     public static void Before(TextBlock text, TypelessCore.PolishStrength strength)
@@ -934,7 +934,7 @@ public static class StrengthText
             var run = new Microsoft.UI.Xaml.Documents.Run { Text = part };
             if (isStruck)
             {
-                run.Foreground = Ui.Tertiary;
+                run.Foreground = Ui.Secondary;
                 run.TextDecorations = global::Windows.UI.Text.TextDecorations.Strikethrough;
             }
             text.Inlines.Add(run);

@@ -409,7 +409,8 @@ struct SettingsSidebar: View {
                     }
                 } header: {
                     if let title = SettingsPage.groupTitle(index), !searching {
-                        Text(title)
+                        // The system draws it at about 1.9:1.
+                        Text(title).foregroundStyle(Sheet.secondary)
                     }
                 }
                 }
@@ -434,6 +435,7 @@ struct SettingsSidebar: View {
             .frame(maxWidth: .infinity)
             .background(Surface.sidebar.ignoresSafeArea())
         }
+        .quietText()
         .id(settings.appLanguage)
     }
 
@@ -1142,6 +1144,7 @@ struct PageScaffold<Accessory: View, Content: View>: View {
             .padding(.bottom, Space.xxl)
             .frame(maxWidth: maxWidth.map { $0 + 2 * Space.xxl } ?? .infinity, alignment: .leading)
             .frame(maxWidth: .infinity)
+            .quietText()
 
             if scrolls {
                 ScrollViewReader { proxy in

@@ -362,6 +362,7 @@ struct ScratchpadSidebar: View {
             if model.showsSearch(over: store) { searchField }
             list
         }
+        .quietText()
         .id(appLanguage)
         // Moving on from a note never typed in drops it.
         .onChange(of: model.selection) { _, selection in
@@ -582,6 +583,7 @@ struct ScratchpadDetail: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
+        .quietText()
         .id(appLanguage)
     }
 }

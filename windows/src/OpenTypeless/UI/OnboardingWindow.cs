@@ -1506,7 +1506,7 @@ internal sealed class BeforeAfter : UserControl
         {
             var isStruck = step > 0 && step <= struck;
             run.TextDecorations = isStruck ? global::Windows.UI.Text.TextDecorations.Strikethrough : global::Windows.UI.Text.TextDecorations.None;
-            if (isStruck) run.Foreground = Ui.Tertiary;
+            if (isStruck) run.Foreground = Ui.Secondary;
             else run.ClearValue(Microsoft.UI.Xaml.Documents.TextElement.ForegroundProperty);
         }
     }

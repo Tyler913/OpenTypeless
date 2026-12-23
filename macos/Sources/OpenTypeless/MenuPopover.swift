@@ -45,6 +45,7 @@ struct MenuPopoverView: View {
         }
         .padding(Space.m)
         .frame(width: StatusPopover.width)
+        .quietText()
         .id(settings.appLanguage)
     }
 
@@ -73,7 +74,7 @@ struct MenuPopoverView: View {
 
     /// What the app is doing, as a Control Center module: the app's mark in a neutral circle, coloured by the state
     /// (ink at rest, amber bars while recording, a crimson caret and ring while processing), how to dictate, the live
-    /// line (`PanelLiveLine`) and today's figures, dimmed while a dictation is under way.
+    /// line (`PanelLiveLine`) and today's figures.
     ///
     /// WO-182: it's as tall in every state, so nothing under it moves under the pointer when a recording starts: every
     /// line it can show is laid out in it, hidden, and what's true now stands in the middle of that.
@@ -127,15 +128,14 @@ struct MenuPopoverView: View {
     }
 
     /// Today's figures: "Today · 433 words · 1 min saved" (round 9: on the hold card, in place of a row of their own), or
-    /// that there are none yet, so the card is as tall before the day's first dictation as after it (WO-182). Dimmed while
-    /// one is under way.
+    /// that there are none yet, so the card is as tall before the day's first dictation as after it (WO-182).
     private var todayLine: some View {
         let wpm = Double(min(300, max(10, settings.typingWordsPerMinute)))
         let summary = UsageFormat.today(usage.ledger.today(CalendarDay(Date())), wordsPerMinute: wpm)
         let text = summary.map { L("今天", "Today") + " · " + $0 } ?? L("今天还没有听写", "No dictations yet today")
         return Text(text)
             .textStyle(.caption, numeric: true)
-            .foregroundStyle(state == .idle ? HierarchicalShapeStyle.secondary : HierarchicalShapeStyle.tertiary)
+            .foregroundStyle(.secondary)
             .lineLimit(1)
     }
 
@@ -388,7 +388,7 @@ struct MenuPopoverView: View {
                     .foregroundStyle(.secondary)
                 Spacer()
                 if !records.isEmpty {
-                    Text(L("点击复制", "Click to copy")).textStyle(.caption).foregroundStyle(.tertiary)
+                    Text(L("点击复制", "Click to copy")).textStyle(.caption).foregroundStyle(.secondary)
                 }
             }
             .padding(.horizontal, Space.s) // the rows' own inset: the label's edge is the rows' text's edge
@@ -1121,7 +1121,7 @@ private struct RecentRow: View {
                     .font(.icon(IconSize.small))
                     .contentTransition(.symbolEffect(.replace))
                     .animation(Motion.reduced ? nil : Motion.quick, value: copied)
-                    .foregroundStyle(copied ? Color.green : Color.secondary)
+                    .foregroundStyle(copied ? Color.green : Sheet.secondary)
                     .opacity(glyph ? 1 : 0)
             }
             .fixedSize()

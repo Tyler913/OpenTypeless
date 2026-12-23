@@ -495,13 +495,13 @@ enum StrengthText {
         }
     }
 
-    /// The sentence as said, the words `strength` drops struck through in the tertiary colour (WO-180, Style's Before line,
+    /// The sentence as said, the words `strength` drops struck through in the secondary colour (WO-180, Style's Before line,
     /// `CleanupDiff.struckRuns`); Off drops none.
     static func before(_ strength: PolishStrength) -> AttributedString {
         CleanupDiff.struckRuns(raw: UiLines.strengthSampleRaw, cleaned: result(strength)).reduce(into: AttributedString()) { line, run in
             var text = AttributedString(run.text)
             if run.isStruck {
-                text[AttributeScopes.SwiftUIAttributes.ForegroundColorAttribute.self] = Color(nsColor: .tertiaryLabelColor)
+                text[AttributeScopes.SwiftUIAttributes.ForegroundColorAttribute.self] = Sheet.secondary
                 text[AttributeScopes.SwiftUIAttributes.StrikethroughStyleAttribute.self] = Text.LineStyle.single
             }
             line.append(text)

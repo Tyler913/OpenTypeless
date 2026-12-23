@@ -525,7 +525,7 @@ public sealed class PopoverWindow : Window
     /// <summary>
     /// What the app is doing, on a tile like Quick Settings': the app's mark in a neutral circle, coloured by the state
     /// (ink at rest, amber bars while recording, a crimson caret and ring while processing), how to dictate, the live line
-    /// (<see cref="LiveLine"/>) and today's figures, dimmed while a dictation is under way.
+    /// (<see cref="LiveLine"/>) and today's figures.
     ///
     /// WO-182: it's as tall in every state, so nothing under it moves under the pointer when a recording starts: every line
     /// it can show is laid out in it, unseen, and what's true now stands in the middle of that. As macOS' holdCard.
@@ -632,14 +632,14 @@ public sealed class PopoverWindow : Window
 
     /// <summary>
     /// Today's figures: "Today · 433 words · 1 min saved", or that there are none yet, so the card is as tall before the
-    /// day's first dictation as after it (WO-182). Dimmed while one is under way.
+    /// day's first dictation as after it (WO-182).
     /// </summary>
     private TextBlock TodayLine()
     {
         var totals = UsageStore.Shared.Ledger.Today(UsageStore.Today);
         var line = UsageFormat.Today(totals, _settings.TypingWordsPerMinute) is { } summary
             ? L("今天", "Today") + " · " + summary : L("今天还没有听写", "No dictations yet today");
-        var text = Ui.Text(line, TextRole.Caption, State == SessionPhase.Idle ? Ui.Secondary : Ui.Tertiary);
+        var text = Ui.Text(line, TextRole.Caption, Ui.Secondary);
         text.TextTrimming = TextTrimming.CharacterEllipsis;
         text.MaxLines = 1;
         return text;
@@ -1364,7 +1364,7 @@ public sealed class PopoverWindow : Window
         var title = Ui.Text(L("最近", "Recent"), TextRole.Caption, Ui.Secondary);
         title.FontWeight = FontWeights.SemiBold; // a weight variant of Caption, never another size
         header.Children.Add(title);
-        var hint = Ui.Text(L("点击复制", "Click to copy"), TextRole.Caption, Ui.Tertiary);
+        var hint = Ui.Text(L("点击复制", "Click to copy"), TextRole.Caption, Ui.Secondary);
         Grid.SetColumn(hint, 1);
         header.Children.Add(hint);
         stack.Children.Add(header);

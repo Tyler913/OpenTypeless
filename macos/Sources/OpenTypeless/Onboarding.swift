@@ -184,6 +184,7 @@ struct OnboardingView: View {
         .frame(width: Self.size.width, height: Self.size.height)
         .background { Stage() }
         .ignoresSafeArea()
+        .quietText()
     }
 
     @ViewBuilder private var footer: some View {
@@ -426,7 +427,7 @@ private struct BeforeAfterCard: View {
             let isStruck = run.step > 0 && run.step <= struck
             return line + Text(verbatim: run.text)
                 .strikethrough(isStruck)
-                .foregroundColor(isStruck ? Color(nsColor: .tertiaryLabelColor) : Color.primary)
+                .foregroundColor(isStruck ? Sheet.secondary : Color.primary)
         }
     }
 
@@ -767,7 +768,7 @@ private struct TryStep: View {
                 + Text(L("在「键盘设置」里把「按下 🌐 键时」设为「不执行任何操作」。",
                          "In Keyboard Settings, set “Press 🌐 key to” to “Do Nothing”."))
                     .font(TextStyle.caption.font())
-                    .foregroundStyle(.tertiary))
+                    .foregroundStyle(.secondary))
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: BeforeAfterCard.width)

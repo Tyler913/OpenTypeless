@@ -2445,7 +2445,7 @@ private struct ComparisonRequest: Equatable {
                 // The words struck, the spaces round them plain (round 13a: "~~um so ~~I" ran into the next word).
                 let parts = CleanupDiff.strikeParts(segment.text)
                 var body = AttributedString(parts.body)
-                body[AttributeScopes.SwiftUIAttributes.ForegroundColorAttribute.self] = Color.secondary
+                body[AttributeScopes.SwiftUIAttributes.ForegroundColorAttribute.self] = Sheet.secondary
                 body[AttributeScopes.SwiftUIAttributes.StrikethroughStyleAttribute.self] = Text.LineStyle.single
                 run = AttributedString(parts.lead) + body + AttributedString(parts.trail)
             case .added:
@@ -2597,7 +2597,7 @@ private struct FileImportSheet: View {
             if skipped > 0 {
                 Text(Self.skippedLine(skipped))
                     .textStyle(.caption)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Brand.voice)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Text(estimate)
@@ -2619,7 +2619,7 @@ private struct FileImportSheet: View {
             HStack {
                 Text(L("结果保存在历史记录里，不会粘贴。", "The text is kept in History; nothing is pasted."))
                     .textStyle(.caption)
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(.secondary)
                 Spacer()
                 Button(L("取消", "Cancel"), role: .cancel, action: cancel).keyboardShortcut(.cancelAction)
                 Button(L("开始转写", "Transcribe"), action: start)
@@ -2629,6 +2629,7 @@ private struct FileImportSheet: View {
         }
         .padding(20)
         .frame(width: 480)
+        .quietText()
         .task(id: urls) {
             for url in urls where probes[url] == nil {
                 do {
@@ -2651,7 +2652,7 @@ private struct FileImportSheet: View {
             case let .success(seconds)?:
                 Text(seconds.durationLabel).textStyle(.caption, numeric: true).monospacedDigit().foregroundStyle(.secondary)
             case let .failure(error)?:
-                Text(error.localizedDescription).textStyle(.caption).foregroundStyle(.orange).lineLimit(2)
+                Text(error.localizedDescription).textStyle(.caption).foregroundStyle(Brand.voice).lineLimit(2)
             }
         }
         .padding(.horizontal, Space.m)

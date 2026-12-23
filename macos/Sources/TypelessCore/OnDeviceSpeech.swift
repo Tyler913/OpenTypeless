@@ -23,6 +23,12 @@ public enum SpeechSetup {
         engine == .onDevice || providerConfigured
     }
 
+    /// The engine a dictation runs with: the one chosen in the settings, or this Mac's while the guide's first try has no
+    /// key (WO-183). The choice itself isn't touched.
+    public static func engine(chosen: SpeechEngine, triesOnDevice: Bool) -> SpeechEngine {
+        triesOnDevice ? .onDevice : chosen
+    }
+
     /// Whether a dictation is cleaned up: when that's switched on (globally or by the app's profile) and the clean-up's
     /// provider is configured. With speech-to-text on this Mac, a clean-up with no key is skipped without an error:
     /// someone who started with no key at all gets the text as recognised. With a provider for speech-to-text the

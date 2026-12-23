@@ -98,7 +98,8 @@ struct TryIt: View {
                 Spacer(minLength: 0)
             }
             if lacksKey {
-                Button(ModelsPage.missingKeysLine([settings.polishProvider]) + " ›") { self.openProvider() }
+                let provider = settings.polishProvider.displayName
+                Button(L("\(provider) 还没有配置 API Key", "\(provider) has no API key yet") + " ›") { self.openProvider() }
                     .buttonStyle(SheetLinkButtonStyle())
             }
         }

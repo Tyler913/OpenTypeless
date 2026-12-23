@@ -214,6 +214,24 @@ struct PerformanceTests {
         #expect(found?.count == 1_111)
     }
 
+    /// The Scratchpad's search over 500 notes (WO-185): the notes found and the line each match is in, on the main thread
+    /// on every key, so within a frame. As on Windows (`ScratchpadTests.FiveHundredNotesFilterWithinAFrame`).
+    @Test func searchingFiveHundredNotes() {
+        let now = Date(timeIntervalSince1970: 1_798_000_000)
+        let body = "The review moves to Thursday afternoon, and Sam brings the demo laptop. 下周三发布新版本，请王明准备演示。 "
+        let notes = (0..<500).map { i in
+            ScratchpadNote(id: "note\(i)", text: "Note \(i)\n- Crème brûlée \(i)\n" + String(repeating: body, count: 3),
+                           created: now, modified: now)
+        }
+        var search = ScratchpadSearch()
+        XCTAssertEqual(search.hits("warm", in: notes)?.count, 0) // the notes folded, as the first key does
+        for (query, count) in [("sam brings", 500), ("王明准备", 500), ("creme", 500), ("nowhere to be found", 0)] {
+            var found: [ScratchpadSearch.Hit]?
+            Performance.measure("Scratchpad search: \(query) in 500 notes", budget: 16) { found = search.hits(query, in: notes) }
+            #expect(found?.count == count)
+        }
+    }
+
     /// History's detail with a file's three kept versions of 60,000 characters each (WO-164, WO-176), worked out on the
     /// main thread on every update: each version's key, whether it folds and scrolls, and its folded preview, from one
     /// walk that stops early. The budget is one frame at 60 Hz.

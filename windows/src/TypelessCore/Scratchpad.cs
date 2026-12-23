@@ -27,6 +27,17 @@ public sealed record ScratchpadNote
     public string Title => Scratchpad.Title(Text);
     /// <summary>Nothing but spaces and line breaks in it.</summary>
     public bool IsBlank => Scratchpad.Title(Text).Length == 0;
+    /// <summary>"128 words", counted as Home counts words; null when there are none.</summary>
+    public string? Length
+    {
+        get
+        {
+            var words = WordCount.Count(Text);
+            if (words == 0) return null;
+            var count = UsageFormat.Count(words);
+            return words == 1 ? L("1 字", "1 word") : L($"{count} 字", $"{count} words");
+        }
+    }
 }
 
 /// <summary>
@@ -130,7 +141,7 @@ public sealed class Scratchpad
     }
 
     /// <summary>The line breaks a title is cut at: those Swift's <c>Character.isNewline</c> knows.</summary>
-    private static readonly char[] NewLines = ['\n', '\v', '\f', '\r', '\u0085', '\u2028', '\u2029'];
+    internal static readonly char[] NewLines = ['\n', '\v', '\f', '\r', '\u0085', '\u2028', '\u2029'];
 
     /// <summary>
     /// The first line that has text, without the spaces around it, cut to <see cref="TitleLength"/> characters (whole
@@ -340,4 +351,200 @@ public static class ScratchpadCapture
     public static bool Saves(string text, Outcome outcome, bool enabled) =>
         enabled && TypelessCore.Scratchpad.Title(text).Length > 0
         && outcome is Outcome.NotEditable or Outcome.MovedAway or Outcome.NotPasted or Outcome.NoPermission or Outcome.Locked;
+}
+
+/// <summary>
+/// The day group a note is listed under, by its last edit: Today, Yesterday, Previous 7 days, Earlier. The same on
+/// macOS; <c>testdata/scratchpad-cases.json</c> holds the cases.
+/// </summary>
+public enum ScratchpadDay { Today, Yesterday, Week, Earlier }
+
+public static class ScratchpadDays
+{
+    /// <summary>The notes of one day group, in their order.</summary>
+    public sealed record Group(ScratchpadDay Day, IReadOnlyList<ScratchpadNote> Notes);
+
+    /// <summary>Its name, the same as on macOS.</summary>
+    public static string RawValue(this ScratchpadDay day) => day.ToString().ToLowerInvariant();
+
+    public static string Title(this ScratchpadDay day) => day switch
+    {
+        ScratchpadDay.Today => L("今天", "Today"),
+        ScratchpadDay.Yesterday => L("昨天", "Yesterday"),
+        ScratchpadDay.Week => L("前 7 天", "Previous 7 days"),
+        _ => L("更早", "Earlier"),
+    };
+
+    /// <summary>
+    /// By calendar days in <paramref name="zone"/>, not by hours: a note edited at 23:59 is Yesterday's a minute later.
+    /// One a clock set ahead put in the future is Today's.
+    /// </summary>
+    public static ScratchpadDay Of(DateTimeOffset modified, DateTimeOffset now, TimeZoneInfo zone)
+    {
+        var days = (TimeZoneInfo.ConvertTime(now, zone).Date - TimeZoneInfo.ConvertTime(modified, zone).Date).Days;
+        return days switch
+        {
+            <= 0 => ScratchpadDay.Today,
+            1 => ScratchpadDay.Yesterday,
+            <= 7 => ScratchpadDay.Week,
+            _ => ScratchpadDay.Earlier,
+        };
+    }
+
+    /// <summary><paramref name="notes"/> in their day groups, the newest group first; one with no notes isn't there.</summary>
+    public static List<Group> Groups(IEnumerable<ScratchpadNote> notes, DateTimeOffset? now = null, TimeZoneInfo? zone = null)
+    {
+        var current = now ?? DateTimeOffset.UtcNow;
+        var local = zone ?? TimeZoneInfo.Local;
+        return notes.GroupBy(note => Of(note.Modified, current, local))
+            .OrderBy(group => group.Key)
+            .Select(group => new Group(group.Key, group.ToList()))
+            .ToList();
+    }
+}
+
+/// <summary>
+/// The Scratchpad's search: the notes whose text holds what's typed, compared as History's search compares (no case, no
+/// accents, full width as half width), each with the line it's in. A note is folded once, and again only when its text
+/// changes, so a keystroke is one scan. The same on macOS; <c>testdata/scratchpad-cases.json</c> holds the cases.
+/// </summary>
+public sealed class ScratchpadSearch
+{
+    /// <summary>
+    /// A note the search found. <paramref name="Line"/> is the line to show under its title: the first one that holds
+    /// what's typed; null when the title itself shows it (or when it runs over a line break).
+    /// </summary>
+    public sealed record Hit(ScratchpadNote Note, string? Line);
+
+    /// <summary>The list has a search field from this many notes on; with fewer, Ctrl+F (⌘F) brings it up.</summary>
+    public const int FieldFrom = 8;
+    /// <summary>The most characters of a line shown under a title; the list cuts it shorter to fit.</summary>
+    internal const int LineLength = 80;
+    /// <summary>A match that starts further into its line than this is shown from <see cref="Lead"/> characters before it.</summary>
+    internal const int FarIn = 24;
+    internal const int Lead = 12;
+    /// <summary>How much of the title is sure to be on screen: a match that ends within it needs no line of its own.</summary>
+    internal const int TitleShown = 30;
+    private const int BlockLength = 32;
+
+    private HistorySearchIndex _index = HistorySearchIndex.Empty;
+
+    /// <summary>The notes of <paramref name="notes"/> that hold <paramref name="query"/>, in their order; null when it's blank (everything is listed).</summary>
+    public List<Hit>? Hits(string query, IReadOnlyList<ScratchpadNote> notes)
+    {
+        _index = _index.Updated(notes.Select(note => new HistorySearchIndex.Document(note.Id, [WellFormed(note.Text)])).ToList());
+        if (_index.Matches(WellFormed(query)) is not { } found) return null;
+        var ids = found.ToHashSet();
+        return notes.Where(note => ids.Contains(note.Id)).Select(note => new Hit(note, Line(query, note.Text))).ToList();
+    }
+
+    /// <summary>See <see cref="Hit"/>.</summary>
+    internal static string? Line(string query, string text)
+    {
+        var needle = HistorySearchIndex.Fold(WellFormed(query).Trim());
+        if (needle.Length == 0) return null;
+        var isTitle = true;
+        foreach (var part in WellFormed(text).Split(Scratchpad.NewLines))
+        {
+            var line = part.Trim();
+            if (line.Length == 0) continue;
+            var holdsTitle = isTitle;
+            isTitle = false;
+            var folded = HistorySearchIndex.Fold(line);
+            var offset = folded.IndexOf(needle, StringComparison.Ordinal);
+            if (offset < 0) continue;
+            var characters = new Characters(line);
+            var (first, end) = Place(needle, offset, characters);
+            if (holdsTitle && end <= TitleShown) return null;
+            if (first <= FarIn) return characters.Text(0, characters.Clamp(LineLength));
+            // From a word's start where there's one in the characters before the match.
+            var start = first - Lead;
+            for (var i = start; i + 1 < first; i++)
+            {
+                if (!characters.IsWhiteSpace(i)) continue;
+                start = i + 1;
+                break;
+            }
+            return "…" + characters.Text(start, characters.Clamp(start + LineLength - 1));
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// Which of <paramref name="characters"/> the match is (its first, and the one after its last), given where it starts
+    /// in their folded text (folding can add and drop characters, so the two don't count alike).
+    /// </summary>
+    private static (int First, int End) Place(string needle, int offset, Characters characters)
+    {
+        bool Holds(int from, int to) => HistorySearchIndex.Fold(characters.Text(from, to)).Contains(needle, StringComparison.Ordinal);
+        // The block it starts in, counting folded characters a block at a time...
+        int block = 0, count = 0;
+        var afterSpace = false;
+        while (characters.Clamp(block + BlockLength) == block + BlockLength)
+        {
+            var piece = HistorySearchIndex.Fold(characters.Text(block, block + BlockLength));
+            // White space over a block's end is one space.
+            var length = piece.Length - (afterSpace && piece.StartsWith(' ') ? 1 : 0);
+            if (count + length > offset) break;
+            count += length;
+            if (piece.Length > 0) afterSpace = piece.EndsWith(' ');
+            block += BlockLength;
+        }
+        // ...then enough of the line from there, the shortest beginning of that, and the shortest end of that again.
+        var high = characters.Clamp(block + BlockLength);
+        while (characters.Clamp(high + 1) > high && !Holds(block, high)) high = characters.Clamp(block + 2 * (high - block));
+        var low = block + 1;
+        while (low < high)
+        {
+            var middle = (low + high) / 2;
+            if (Holds(block, middle)) high = middle; else low = middle + 1;
+        }
+        var end = low;
+        low = block;
+        high = end - 1;
+        while (low < high)
+        {
+            var middle = (low + high + 1) / 2;
+            if (Holds(middle, end)) low = middle; else high = middle - 1;
+        }
+        return (low, end);
+    }
+
+    /// <summary>
+    /// <paramref name="text"/> with half a surrogate pair (what a text box can hold for a moment while an emoji is typed)
+    /// as U+FFFD: folding decomposes it, and .NET throws on one.
+    /// </summary>
+    private static string WellFormed(string text)
+    {
+        for (var i = 0; i < text.Length; i++)
+        {
+            if (!char.IsSurrogate(text[i])) continue;
+            if (i + 1 < text.Length && char.IsSurrogatePair(text[i], text[i + 1])) i++;
+            else return string.Concat(text.EnumerateRunes());
+        }
+        return text;
+    }
+
+    /// <summary>
+    /// A line as a reader counts its characters (Swift's <c>Character</c>), counted only as far as they're asked for: a
+    /// note can be one long line, and counting takes longer than the search.
+    /// </summary>
+    private sealed class Characters(string line)
+    {
+        /// <summary>Where each character counted so far starts, and where the next one does.</summary>
+        private readonly List<int> _starts = [0];
+
+        /// <summary><paramref name="count"/>, or how many characters there are when that's fewer.</summary>
+        public int Clamp(int count)
+        {
+            while (_starts.Count <= count && _starts[^1] < line.Length)
+            {
+                _starts.Add(_starts[^1] + StringInfo.GetNextTextElementLength(line, _starts[^1]));
+            }
+            return Math.Min(count, _starts.Count - 1);
+        }
+
+        public string Text(int from, int to) => line[_starts[from].._starts[to]];
+        public bool IsWhiteSpace(int at) => char.IsWhiteSpace(line[_starts[at]]);
+    }
 }

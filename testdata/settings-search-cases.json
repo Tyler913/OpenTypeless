@@ -165,6 +165,20 @@
       "count": 2
     },
     {
+      "name": "The version is in Updates (WO-184)",
+      "query": "version",
+      "language": "en",
+      "first": "general/Updates",
+      "count": 1
+    },
+    {
+      "name": "So is checking for updates",
+      "query": "check for updates",
+      "language": "en",
+      "first": "general/Updates",
+      "count": 1
+    },
+    {
       "name": "macOS' Accessibility row",
       "query": "accessibility",
       "language": "en",

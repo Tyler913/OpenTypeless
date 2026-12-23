@@ -26,6 +26,12 @@ public static class SpeechSetup
         engine == SpeechEngine.OnDevice ? modelReady : providerConfigured;
 
     /// <summary>
+    /// The engine a dictation runs with: the one chosen in the settings, or this PC's while the guide's first try has no
+    /// key (WO-183). The choice itself isn't touched.
+    /// </summary>
+    public static SpeechEngine Engine(SpeechEngine chosen, bool triesOnDevice) => triesOnDevice ? SpeechEngine.OnDevice : chosen;
+
+    /// <summary>
     /// Whether a dictation is cleaned up. On-device recognition is a way to start with no key at all: with clean-up on
     /// but no provider for it, the text goes in as spoken, without an error. With the speech-to-text provider, a clean-up
     /// with no key fails as before (and the transcript goes in), so the missing key is noticed.

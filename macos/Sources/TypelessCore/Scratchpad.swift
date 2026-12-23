@@ -26,6 +26,13 @@ public struct ScratchpadNote: Equatable, Sendable, Identifiable {
     public var title: String { Scratchpad.title(of: text) }
     /// Nothing but spaces and line breaks in it.
     public var isBlank: Bool { Scratchpad.title(of: text).isEmpty }
+    /// "128 words", counted as Home counts words; nil when there are none.
+    public var length: String? {
+        let words = WordCount.count(text)
+        guard words > 0 else { return nil }
+        let count = UsageFormat.count(words)
+        return words == 1 ? L("1 字", "1 word") : L("\(count) 字", "\(count) words")
+    }
 }
 
 /// The Scratchpad's notes, as `scratchpad.json` in the data folder keeps them: plain text, listed by when they were last
@@ -255,6 +262,177 @@ public enum ScratchpadCapture {
         switch outcome {
         case .notEditable, .movedAway, .notPasted, .noPermission, .locked: return true
         case .pasted, .scratchpad, .fromHistory, .cancelled: return false
+        }
+    }
+}
+
+/// The day group a note is listed under, by its last edit: Today, Yesterday, Previous 7 days, Earlier. The same on
+/// Windows; `testdata/scratchpad-cases.json` holds the cases.
+public enum ScratchpadDay: String, CaseIterable, Sendable {
+    case today, yesterday, week, earlier
+
+    public var title: String {
+        switch self {
+        case .today: return L("今天", "Today")
+        case .yesterday: return L("昨天", "Yesterday")
+        case .week: return L("前 7 天", "Previous 7 days")
+        case .earlier: return L("更早", "Earlier")
+        }
+    }
+
+    /// By calendar days in `calendar`'s time zone, not by hours: a note edited at 23:59 is Yesterday's a minute later.
+    /// One a clock set ahead put in the future is Today's.
+    public static func of(_ modified: Date, now: Date, calendar: Calendar) -> ScratchpadDay {
+        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: modified),
+                                           to: calendar.startOfDay(for: now)).day ?? 0
+        if days <= 0 { return .today }
+        if days == 1 { return .yesterday }
+        return days <= 7 ? .week : .earlier
+    }
+}
+
+extension Scratchpad {
+    /// The notes of one day group, in their order.
+    public struct DayGroup: Identifiable, Equatable, Sendable {
+        public let day: ScratchpadDay
+        public let notes: [ScratchpadNote]
+        public var id: ScratchpadDay { day }
+    }
+
+    /// `notes` in their day groups, the newest group first; one with no notes isn't there.
+    public static func groups(_ notes: [ScratchpadNote], now: Date = Date(), calendar: Calendar = .current) -> [DayGroup] {
+        let byDay = Dictionary(grouping: notes) { ScratchpadDay.of($0.modified, now: now, calendar: calendar) }
+        return ScratchpadDay.allCases.compactMap { day in byDay[day].map { DayGroup(day: day, notes: $0) } }
+    }
+}
+
+/// The Scratchpad's search: the notes whose text holds what's typed, compared as History's search compares (no case, no
+/// accents, full width as half width), each with the line it's in. A note is folded once, and again only when its text
+/// changes, so a keystroke is one scan. The same on Windows; `testdata/scratchpad-cases.json` holds the cases.
+public struct ScratchpadSearch: Sendable {
+    /// A note the search found. `line` is the line to show under its title: the first one that holds what's typed; nil
+    /// when the title itself shows it (or when it runs over a line break).
+    public struct Hit: Equatable, Sendable {
+        public let note: ScratchpadNote
+        public let line: String?
+    }
+
+    /// The list has a search field from this many notes on; with fewer, ⌘F (Ctrl+F) brings it up.
+    public static let fieldFrom = 8
+    /// The most characters of a line shown under a title; the list cuts it shorter to fit.
+    static let lineLength = 80
+    /// A match that starts further into its line than this is shown from `lead` characters before it.
+    static let farIn = 24
+    static let lead = 12
+    /// How much of the title is sure to be on screen: a match that ends within it needs no line of its own.
+    static let titleShown = 30
+    private static let blockLength = 32
+
+    private var index = HistorySearchIndex()
+
+    public init() {}
+
+    /// The notes of `notes` that hold `query`, in their order; nil when it's blank (everything is listed).
+    public mutating func hits(_ query: String, in notes: [ScratchpadNote]) -> [Hit]? {
+        index = index.updated(notes.map { HistorySearchIndex.Document(id: $0.id, texts: [$0.text]) })
+        guard let found = index.matches(query) else { return nil }
+        let ids = Set(found)
+        return notes.filter { ids.contains($0.id) }.map { Hit(note: $0, line: Self.line(matching: query, in: $0.text)) }
+    }
+
+    /// See `Hit.line`.
+    static func line(matching query: String, in text: String) -> String? {
+        let needle = HistorySearchIndex.fold(query.trimmingCharacters(in: .whitespacesAndNewlines))
+        guard !needle.isEmpty else { return nil }
+        var isTitle = true
+        for part in text.split(whereSeparator: \.isNewline) {
+            let line = part.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !line.isEmpty else { continue }
+            let holdsTitle = isTitle
+            isTitle = false
+            guard let offset = position(of: needle, in: HistorySearchIndex.fold(line)) else { continue }
+            var characters = Characters(line)
+            let match = place(of: needle, foldedAt: offset, in: &characters)
+            if holdsTitle, match.upperBound <= titleShown { return nil }
+            guard match.lowerBound > farIn else {
+                let end = characters.clamp(lineLength)
+                return characters.text(0..<end)
+            }
+            // From a word's start where there's one in the characters before the match.
+            var start = match.lowerBound - lead
+            if let space = (start..<match.lowerBound).first(where: { characters.isWhitespace($0) }), space + 1 < match.lowerBound {
+                start = space + 1
+            }
+            let end = characters.clamp(start + lineLength - 1)
+            return "…" + characters.text(start..<end)
+        }
+        return nil
+    }
+
+    /// A line's characters, counted only as far as they're asked for: a note can be one long line, and counting takes
+    /// longer than the search.
+    private struct Characters {
+        private let line: String
+        /// Where each character counted so far starts, and where the next one does.
+        private var starts: [String.Index]
+
+        init(_ line: String) {
+            self.line = line
+            starts = [line.startIndex]
+        }
+
+        /// `count`, or how many characters there are when that's fewer.
+        mutating func clamp(_ count: Int) -> Int {
+            while starts.count <= count, let last = starts.last, last < line.endIndex {
+                starts.append(line.index(after: last))
+            }
+            return min(count, starts.count - 1)
+        }
+
+        func text(_ range: Range<Int>) -> String { String(line[starts[range.lowerBound]..<starts[range.upperBound]]) }
+        func isWhitespace(_ index: Int) -> Bool { line[starts[index]].isWhitespace }
+    }
+
+    /// Which of `characters` the match is, given where it starts in their folded text (folding can add and drop
+    /// characters, so the two don't count alike).
+    private static func place(of needle: [UInt8], foldedAt offset: Int, in characters: inout Characters) -> Range<Int> {
+        func holds(_ text: String) -> Bool { position(of: needle, in: HistorySearchIndex.fold(text)) != nil }
+        // The block it starts in, counting folded bytes a block at a time...
+        var block = 0, count = 0
+        var afterSpace = false
+        let space = UInt8(ascii: " ")
+        while characters.clamp(block + blockLength) == block + blockLength {
+            let piece = HistorySearchIndex.fold(characters.text(block..<(block + blockLength)))
+            // White space over a block's end is one space.
+            let length = piece.count - (afterSpace && piece.first == space ? 1 : 0)
+            if count + length > offset { break }
+            count += length
+            if let last = piece.last { afterSpace = last == space }
+            block += blockLength
+        }
+        // ...then enough of the line from there, the shortest beginning of that, and the shortest end of that again.
+        var high = characters.clamp(block + blockLength)
+        while characters.clamp(high + 1) > high, !holds(characters.text(block..<high)) {
+            high = characters.clamp(block + 2 * (high - block))
+        }
+        var low = block + 1
+        while low < high {
+            let middle = (low + high) / 2
+            if holds(characters.text(block..<middle)) { high = middle } else { low = middle + 1 }
+        }
+        let end = low
+        low = block
+        high = end - 1
+        while low < high {
+            let middle = (low + high + 1) / 2
+            if holds(characters.text(middle..<end)) { low = middle } else { high = middle - 1 }
+        }
+        return low..<end
+    }
+
+    private static func position(of needle: [UInt8], in haystack: [UInt8]) -> Int? {
+        haystack.withUnsafeBytes { bytes in
+            needle.withUnsafeBytes { HistorySearchIndex.find($0, in: bytes, from: 0) }
         }
     }
 }

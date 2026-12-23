@@ -735,17 +735,33 @@ final class SessionController: ObservableObject {
 
     // MARK: - Recording
 
+    /// The guide's try without a key (WO-183): while it's on, dictations are recognised on this Mac, whatever the settings
+    /// say. Only here, never stored: the guide takes it back as its try step is left or its window closes.
+    var triesOnDevice = false
+
+    /// What a dictation's speech-to-text runs on now.
+    private var speechEngine: SpeechEngine { SpeechSetup.engine(chosen: settings.speechEngine, triesOnDevice: triesOnDevice) }
+
+    /// `dictation` as the guide's try runs it: without a clean-up that has no key, as with on-device recognition chosen.
+    private func onTrial(_ dictation: DictationSettings) -> DictationSettings {
+        guard triesOnDevice else { return dictation }
+        var tried = dictation
+        tried.polishEnabled = SpeechSetup.cleansUp(enabled: dictation.polishEnabled, engine: .onDevice,
+                                                   providerConfigured: settings.isConfigured(settings.polishProvider))
+        return tried
+    }
+
     /// `pressedAt` is the key event's own time: opening a cold microphone (a Bluetooth one can take a second or more)
     /// mustn't count against how long the key was held.
     private func startRecording(pressedAt: TimeInterval) {
         // The app in front now decides this dictation's settings, once: the text is spoken for it, so switching to another
         // app before the key is released doesn't change them (the paste still checks where focus went).
-        let dictation = settings.dictationSettings(forApp: NSWorkspace.shared.frontmostApplication?.bundleIdentifier)
+        let dictation = onTrial(settings.dictationSettings(forApp: NSWorkspace.shared.frontmostApplication?.bundleIdentifier))
         // First of all, so the connections are ready by the time the first request goes out.
         warmConnections(polishes: dictation.polishEnabled)
         // A recording playing in History would be heard by the microphone.
         RecordingPlayer.shared.stop()
-        guard settings.speechReady else {
+        guard triesOnDevice || settings.speechReady else {
             note("not started — speech-to-text provider not configured")
             hud.show(.error(settings.speechSetupMessage), autoHideAfter: 3)
             NotificationCenter.default.post(name: .openSettings, object: nil, userInfo: ["page": "ai"])
@@ -874,7 +890,7 @@ final class SessionController: ObservableObject {
         self.counter = counter
         silenceWatch = silence
         dictationSettings = dictation
-        AppLog.info("session", "start \(record.id), " + (settings.speechEngine == .onDevice ? "on this Mac" : "\(settings.sttProvider.rawValue) \(settings.sttModel)"))
+        AppLog.info("session", "start \(record.id), " + (speechEngine == .onDevice ? "on this Mac" : "\(settings.sttProvider.rawValue) \(settings.sttModel)"))
         if let name = dictation.profileName { note("app profile: \(name)") }
         if let kind = dictation.recommendation { note("recommended settings: \(kind.rawValue)") }
         session.began(pressedAt: pressedAt)
@@ -932,7 +948,7 @@ final class SessionController: ObservableObject {
         if asks { readAskSelection() }
         hud.model.watchSound { [weak self] in self?.recordingMicrophoneName() ?? "" }
         playSound("Tink")
-        if settings.speechEngine == .onDevice { watchSpeechModel(language: dictation.language) }
+        if speechEngine == .onDevice { watchSpeechModel(language: dictation.language) }
         // Read now, while the field holds only what the speaker typed: the dictation goes in at the end. A question's
         // request never carries it.
         // Nor a custom mode's: its request is the transcript and the speaker's instruction only.
@@ -1017,7 +1033,7 @@ final class SessionController: ObservableObject {
     /// ahead of them, so the first request after the key is released doesn't wait for DNS, TCP and TLS. Each host once.
     /// `polishes`: whether this dictation is cleaned up (its app profile can say otherwise than the global setting).
     private func warmConnections(polishes: Bool) {
-        var endpoints: [ProviderEndpoint?] = settings.speechEngine == .provider
+        var endpoints: [ProviderEndpoint?] = speechEngine == .provider
             ? [settings.sttEndpoint, settings.sttBackupEndpoint] : []
         if polishes || settings.translationTarget != nil || settings.commandModeEnabled {
             endpoints += [settings.polishEndpoint, settings.polishBackupEndpoint]
@@ -1040,7 +1056,7 @@ final class SessionController: ObservableObject {
                       onSpeculation: (@Sendable (String?) -> Void)? = nil) -> TranscriptionPipeline {
         let spoken = language ?? settings.sttLanguage
         let language = spoken.isEmpty ? nil : spoken
-        if settings.speechEngine == .onDevice {
+        if (forFile ? settings.speechEngine : speechEngine) == .onDevice {
             return TranscriptionPipeline(
                 client: OnDeviceRoute(recognizer: AppleSpeechRecognizer.shared),
                 options: .init(model: "", language: language, vocabulary: settings.dictationVocabulary),

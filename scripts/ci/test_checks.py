@@ -268,7 +268,10 @@ class SnapshotChecks(unittest.TestCase):
         # `keys-custom-modes-full-en.png`, off screen only, and `hud-custom.png`); 85 with a mode's editor at the minimum
         # and its model's picker (`narrow-en-keys-mode-editor.png`, WO-170, `keys-mode-model-picker-en.png`, WO-171); 87
         # with "Try it" in a mode's editor and on Style (`keys-mode-try-en.png`, `style-try-en.png`, WO-178).
-        self.assertEqual(len(expected_files("en")), 87)
+        # Round 26, batch C: the onboarding's try step without its permissions (WO-183), the Scratchpad searched (WO-185).
+        batch_c = {"onboarding-en-3-permission.png", "scratchpad-search-en.png"}
+        self.assertTrue(batch_c <= expected_files("en"))
+        self.assertEqual(len(expected_files("en") - batch_c), 87)
         switched_on = {"shortcut-ask-set-en.png", "keys-modes-open-en.png", "history-question-en.png", "general-sync-on-en.png", "popover-en-ask.png",
                        "general-sync-kept-en.png", "words-snippets-en.png", "keys-custom-modes-en.png",
                        "keys-custom-mode-edit-en.png", "keys-mode-model-picker-en.png", "keys-custom-modes-full-en.png",
@@ -282,7 +285,7 @@ class SnapshotChecks(unittest.TestCase):
         # at the minimum and wide too, resizing the real window; Models' warning off screen only.
         self.assertTrue(LIVE_RESIZED <= resized)
         self.assertEqual(expected_files("en", live=True),
-                         expected_files("en") - resized - {"warning-en-ai.png"} - switched_on | LIVE_RESIZED | LIVE_OPENING
+                         expected_files("en") - resized - {"warning-en-ai.png"} - switched_on - batch_c | LIVE_RESIZED | LIVE_OPENING
                          | {"popover-live.png", "hud-glass.png", "hud-answer-live.png"})
         self.assertEqual(set(inventory("en", live=True)), expected_files("en", live=True))
         # No name twice (44 with `hud-answer-live.png`, WO-90; 45 with `hud-answer-followup.png`, WO-88; 46 with
@@ -1297,6 +1300,7 @@ class CutGateChecks(unittest.TestCase):
         scope = check_snapshots.picture_scope
         self.assertEqual(scope("narrow-de-history-long.png"), "history")
         self.assertEqual(scope("onboarding-en-1.png"), "onboarding-1")
+        self.assertEqual(scope("onboarding-en-3-permission.png"), "onboarding-3")
         self.assertEqual(scope("default-zh-keys.png"), "keys")
         self.assertEqual(scope("crowded-en-words-undo.png"), "words")
         self.assertEqual(scope("keys-custom-modes-full-en.png"), "keys")
@@ -1522,6 +1526,8 @@ class InkChecks(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             folder = Path(directory)
             SnapshotProcessChecks.write_inventory(folder, "en", False)
+            for state in ("", "-recording", "-processing"):  # as tall in every state (WO-182)
+                self.panel(folder / f"popover-en{state}.png")
             self.assertEqual(check(folder, "en"), [])
             self.panel(folder / "popover-en-recording.png", shift=20)
             errors = check(folder, "en")
@@ -1533,6 +1539,97 @@ class InkChecks(unittest.TestCase):
             SnapshotProcessChecks.write_inventory(folder, "en", True)
             self.panel(folder / "popover-live.png", shift=20)
             self.assertEqual(check(folder, "en", live=True), [])
+
+    def test_the_panel_is_as_tall_in_every_state(self):
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            SnapshotProcessChecks.write_inventory(folder, "en", False)
+            for scale in (1, 2):
+                for state in ("", "-recording", "-processing"):
+                    picture("popover-en.png", height=500 * scale, scale=scale).save(folder / f"popover-en{state}.png")
+                self.assertEqual(check(folder, "en"), [])
+                picture("popover-en.png", height=501 * scale, scale=scale).save(folder / "popover-en-recording.png")
+                self.assertEqual(check(folder, "en"), [])
+                picture("popover-en.png", height=476 * scale, scale=scale).save(folder / "popover-en-processing.png")
+                self.assertEqual(check(folder, "en"), [
+                    f"popover-en-processing.png: {476 * scale} px tall, but popover-en.png is {500 * scale}: "
+                    "the panel moves when a dictation starts"])
+
+    def test_the_onboardings_titles_start_at_one_height(self):
+        # WO-183: the tile over step 1's name put its title 110 lower than step 2's.
+        def line(step, text, left, top, right):
+            return f"onboarding-en-{step}.png\t{text}\t{left}\t{top}\t{right}\t{top + 34}\t640\t580\n"
+
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            self.assertEqual(check_snapshots.onboarding_title_errors(folder, "en"), [])
+            steps = [line(1, "OpenTypeless", 240, 62, 440), line(1, "Hold a key and speak.", 100, 100, 540),
+                     line(2, "Connect a provider", 200, 62, 440), line(3, "Try it out", 240, 63.5, 400)]
+            rects = folder / "textrects.txt"
+            rects.write_text("".join(steps + [line(4, "You're all set", 230, 62, 410),
+                                              line(4, "a note at the side", 0, 10, 80)]), encoding="utf-8")
+            self.assertEqual(check_snapshots.onboarding_title_errors(folder, "en"), [])
+            rects.write_text("".join(steps + [line(4, "You're all set", 230, 74, 410)]), encoding="utf-8")
+            errors = check_snapshots.onboarding_title_errors(folder, "en")
+            self.assertEqual(len(errors), 1, errors)
+            self.assertTrue(errors[0].startswith("onboarding-en-4.png: its title starts at"), errors)
+
+    def test_a_number_box_has_its_number_and_unit_on_one_line_and_no_row_an_empty_one(self):
+        # WO-184: Windows drew the number 3 px over its unit, and left an empty line under "Other audio".
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            (folder / "textrects.txt").write_text(
+                "default-en-recording.png\t20\t1000\t500\t1030\t524\t1180\t760\n"
+                "default-en-recording.png\tmin\t1034\t500\t1060\t520\t1180\t760\n", encoding="utf-8")
+            self.assertEqual(check_snapshots.number_box_errors(folder), [])
+
+            def draw(number_bottom, unit_bottom, scale=1, overshoot=0):
+                image = Image.new("RGB", (1180 * scale, 760 * scale), "white")
+                image.paste((239, 239, 237), (980 * scale, 496 * scale, 1090 * scale, 524 * scale))
+                for left, right, bottom, colour in ((1010, 1026, number_bottom, (27, 27, 27)), (1036, 1056, unit_bottom, (100, 100, 100))):
+                    image.paste(colour, (left * scale, (bottom - 10) * scale, right * scale, bottom * scale))
+                if overshoot:
+                    image.paste((200, 200, 200), (1018, number_bottom, 1024, number_bottom + overshoot))
+                image.save(folder / "default-en-recording.png")
+                return check_snapshots.number_box_errors(folder)
+
+            self.assertEqual(draw(514, 514), [])
+            self.assertEqual(draw(514, 515), [])
+            self.assertEqual(draw(514, 513, overshoot=1), [])
+            self.assertEqual(draw(514, 515, scale=2), [])
+            self.assertEqual(draw(511, 514), ["default-en-recording.png: the number box's '20' stands on row 510 and its unit "
+                                              "'min' on row 513"])
+            self.assertEqual(len(draw(511, 514, scale=2)), 1)
+            self.assertEqual(check_snapshots.tall_row_errors(folder), [])
+            (folder / "rows.txt").write_text("", encoding="utf-8")
+            self.assertEqual(check_snapshots.tall_row_errors(folder), [])
+            (folder / "rows.txt").write_text("default-zh-recording.png\t其他声音\t16.0\n", encoding="utf-8")
+            self.assertEqual(check_snapshots.tall_row_errors(folder),
+                             ["default-zh-recording.png: the row '其他声音' is 16.0 DIPs taller than its text"])
+
+    def test_a_try_on_the_device_changes_no_setting(self):
+        # WO-183: "Try on this Mac / PC" only sets the session's own flag, and leaving the step or closing takes it back.
+        swift = (ROOT / "macos/Sources/OpenTypeless/Onboarding.swift").read_text()
+        body = re.search(r"private func tryOnDevice\(\) \{\n(.*?)\n    \}", swift, re.S).group(1)
+        self.assertEqual([line.strip() for line in body.splitlines()],
+                         ["controller.triesOnDevice = true", "triesOnDevice = true"])
+        self.assertEqual(swift.count("controller.triesOnDevice = false"), 2)
+        windows = (ROOT / "windows/src/OpenTypeless/UI/OnboardingWindow.cs").read_text()
+        body = re.search(r"private void TryOnDevice\(\)\s*\{\s*(.*?)\s*\n    \}", windows, re.S).group(1)
+        self.assertEqual([line.strip() for line in body.splitlines()],
+                         ["_controller.TriesOnDevice = _triesOnDevice = true;", "Render(animated: false);"])
+        self.assertIn("_controller.TriesOnDevice = _triesOnDevice = false;", windows)
+        self.assertIn("            _controller.TriesOnDevice = false;", windows)
+
+    def test_the_panels_strengths_are_styles_setting(self):
+        # WO-182: a click on a strength in the panel changes the setting Style's segments change.
+        sources = ROOT / "macos/Sources/OpenTypeless"
+        self.assertRegex((sources / "MenuPopover.swift").read_text(), r"PanelCleanUpRow\(strength: \$settings\.polishStrength\)")
+        self.assertRegex((sources / "MenuPopover.swift").read_text(), r"Button \{ strength = option \}")
+        self.assertRegex((sources / "StylePage.swift").read_text(), r"SheetSegmented\([^\n]*selection: \$settings\.polishStrength")
+        sources = ROOT / "windows/src/OpenTypeless/UI"
+        self.assertIn("_settings.PolishStrength = strength;", (sources / "PopoverWindow.cs").read_text())
+        self.assertRegex((sources / "Pages/StylePage.cs").read_text(), r"_settings\.PolishStrength = ")
 
     def test_run_snapshots_reports_ink_and_fails_on_blank_only_with_the_gate(self):
         process = SnapshotProcessChecks()

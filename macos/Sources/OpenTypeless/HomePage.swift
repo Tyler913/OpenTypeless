@@ -884,7 +884,7 @@ private struct ModesRow: View {
                 .accessibilityAddTraits(.isHeader)
             TileGrid(minCell: minCell) {
                 ForEach(HomeMode.allCases, id: \.self) { mode in
-                    ModeTile(title: mode.title, caption: caption(mode), page: mode.page, symbol: symbol(mode),
+                    ModeTile(title: mode.title, caption: caption(mode), page: mode.page, symbol: mode.symbol,
                              isOn: binding(mode)) {
                         navigation.land(on: anchor(mode))
                     }
@@ -924,13 +924,6 @@ private struct ModesRow: View {
             return HomeMode.setAKey
         }
         return L("按住 \(key.displayName)", "Hold \(key.displayName)")
-    }
-
-    /// The tile's glyph: the outline set at one size. Translate's own symbol ("translate") is a filled glyph half as wide
-    /// again as the others (round 9b), so the tile uses the outline bubble; `HomeMode.symbol` should follow (WO-44
-    /// report), and this then goes.
-    private func symbol(_ mode: HomeMode) -> String {
-        mode == .translate ? "character.bubble" : mode.symbol
     }
 
     /// "Hold Fn" for Dictate, Ask's keys (or "Set a key"), "Fn + ⇧ → English" for Translate (the language, localised, once

@@ -89,6 +89,14 @@ fails too. run_snapshots.py reports it always; with `--ink-gate` a blank or miss
 
 The panel's sides (WO-176): in every `popover-*.png` but the live ones, the PANEL_SIDE columns just inside the left and
 the right edge must be one colour in each row of pixels. Content pushed past a side, or a scroll bar, isn't.
+
+The panel holds still (WO-182): `popover-<lang>-recording` and `popover-<lang>-processing` must be as tall as
+`popover-<lang>`, within a point, so nothing moves under the pointer when a dictation starts. Not in a live run.
+
+The onboarding's titles (WO-183): on the four steps they start at one height, within 2 points, as `textrects.txt` says.
+
+The settings rows (WO-184): none is taller than its text needs (`rows.txt`, Windows), and in Maximum recording's box the
+number and its unit stand on one baseline, within a point.
 """
 import argparse
 import fnmatch
@@ -371,9 +379,13 @@ def inventory(language, live=False, used=False):
     return ([name for page in PAGES for name in settings_pictures(language, page, live, used)]
             + find_pictures(language, live)
             + [f"onboarding-{language}-{step}.png" for step in range(1, 5)]
+            # WO-183: the try step while a permission is missing.
+            + (["onboarding-en-3-permission.png"] if language == "en" and not live else [])
             + [f"popover-{language}.png", f"popover-{language}-recording.png", f"popover-{language}-processing.png"]
             + ([] if live else [f"popover-{language}-{POPOVER_ASK}.png"])
             + [f"scratchpad-{language}.png"]
+            # WO-185: twelve notes, searched.
+            + (["scratchpad-search-en.png"] if language == "en" and not live else [])
             + [f"hud-{state}.png" for state in HUD_STATES]
             + (["popover-live.png", "hud-glass.png", "hud-answer-live.png"] if live else []))
 
@@ -749,7 +761,9 @@ def check(directory, language, live=False, platform=None, used=False):
             + bottom_errors(directory, language, live) + links_errors(directory, language, live)
             + landed_errors(directory, language, live) + warning_errors(directory, language, live)
             + crowded_errors(sizes, language, live) + history_long_errors(directory, language, live, used)
-            + layout_errors(directory, language, live) + sidebar_errors(directory, language, live))
+            + layout_errors(directory, language, live) + sidebar_errors(directory, language, live)
+            + panel_height_errors(sizes, language, live) + onboarding_title_errors(directory, language)
+            + number_box_errors(directory) + tall_row_errors(directory))
 
 
 def read_layout(directory):
@@ -920,14 +934,14 @@ SCOPE_COLUMN = "scope="
 
 def picture_scope(picture):
     """WO-126: the page or onboarding step `picture` shows, or None for a picture of no page (the HUD, the panel, the
-    Scratchpad, search's results). `onboarding-<lang>-<n>.png` is `onboarding-<n>`; `<size>-<lang>-<page>….png` its
+    Scratchpad, search's results). `onboarding-<lang>-<n>.png` (and `…-<n>-permission.png`) is `onboarding-<n>`; `<size>-<lang>-<page>….png` its
     page; `<page>-….png` its page; `landed-*`, `links-*`, `providers-removed-*` and `shortcut-ask-set-*` the page they're
     on."""
     stem = picture[:-4] if picture.endswith(".png") else picture
     words = stem.split("-")
     first = words[0]
     if first == "onboarding":
-        return f"onboarding-{words[2]}" if len(words) == 3 else None
+        return f"onboarding-{words[2]}" if len(words) >= 3 else None
     if first in SCOPE_SIZED:
         return words[2] if len(words) >= 3 and words[2] in PAGES else None
     if first in PAGES:
@@ -1072,6 +1086,20 @@ PANEL_SIDE = 8
 # ...must be one colour in each row of pixels: their greys at most this far apart.
 PANEL_SIDE_CONTRAST = 10
 PANEL_WIDTH = 340  # PanelMetrics.width, PopoverWindow.WidthDips: tells the picture's scale
+PANEL_HEIGHT_TOLERANCE = 1  # points (WO-182)
+
+# The onboarding's frame (WO-183): how far apart the four steps' titles may start, in shares of the window's height
+# (2 points of 580 on macOS; Windows' window is a little taller), and how far from the middle a title's centre may be.
+ONBOARDING_TITLE_TOLERANCE = 2 / 580
+ONBOARDING_CENTRE = 0.1
+
+# The number box (WO-184): Maximum recording's number and its unit in this picture, where textrects.txt has them (Windows:
+# WinUI's field sets its text from its top, macOS' is a text field of the sheet's own)...
+NUMBER_BOX = ("default-en-recording.png", "20", "min")
+# ...stand on one baseline within this many points or DIPs. Neither has a letter under its baseline.
+NUMBER_BOX_TOLERANCE = 1
+# Settings rows laid out taller than their text needs (WO-184, Windows): `<picture>\t<row>\t<DIPs>`, empty when none is.
+TALL_ROWS_FILE = "rows.txt"
 
 
 def ink_share(path, band):
@@ -1181,6 +1209,81 @@ def panel_side_problem(path):
                 return (f"the panel's {side} side isn't one colour from row {row} (greys {apart} apart in its {columns} "
                         "columns): content cut off by the side, or a scroll bar")
     return None
+
+
+def panel_height_errors(sizes, language, live=False):
+    """The panel's height in every state (WO-182): the same as at rest, within PANEL_HEIGHT_TOLERANCE points. `sizes`: the
+    decoded pictures' (width, height) by name; a missing one is left to `check`."""
+    rest = f"popover-{language}.png"
+    if live or rest not in sizes:
+        return []
+    width, height = sizes[rest]
+    allowed = PANEL_HEIGHT_TOLERANCE * max(1, width / PANEL_WIDTH)
+    errors = []
+    for state in ("recording", "processing"):
+        name = f"popover-{language}-{state}.png"
+        if name in sizes and abs(sizes[name][1] - height) > allowed:
+            errors.append(f"{name}: {sizes[name][1]} px tall, but {rest} is {height}: the panel moves when a dictation starts")
+    return errors
+
+
+def onboarding_title_errors(directory, language):
+    """The onboarding's titles start at one height (WO-183): in `textrects.txt`, the topmost centred text of each of
+    `onboarding-<lang>-1…4` within ONBOARDING_TITLE_TOLERANCE of the first step's (step 1's title has the app's tile beside
+    it, hence not exactly centred). A step without a rectangle isn't compared."""
+    rects = read_text_rects(directory)
+    first, errors = None, []
+    for step in range(1, 5):
+        name = f"onboarding-{language}-{step}.png"
+        tops = [top for _, (left, top, right, _) in rects.get(name, []) if abs((left + right) / 2 - 0.5) <= ONBOARDING_CENTRE]
+        if not tops:
+            continue
+        first = min(tops) if first is None else first
+        if abs(min(tops) - first) > ONBOARDING_TITLE_TOLERANCE:
+            errors.append(f"{name}: its title starts at {min(tops):.1%} of the height, the first step's at {first:.1%}")
+    return errors
+
+
+def ink_bottom(path, band):
+    """The row of pixels the text in `band` (fractions: left, top, right, bottom) stands on in the picture at `path`: the
+    lowest with a pixel at least half as far from the band's median grey as its farthest one, so a round digit's
+    antialiased overshoot isn't one. None where nothing is drawn."""
+    image = grey(path)
+    width, height = image.size
+    left, top, right, bottom = (round(value * size) for value, size in zip(band, (width, height, width, height)))
+    crop = image.crop((left, top, right, bottom))
+    if crop.width < 1 or crop.height < 1:
+        return None
+    middle = ImageStat.Stat(crop).median[0]
+    rows = [max(abs(crop.getpixel((x, y)) - middle) for x in range(crop.width)) for y in range(crop.height)]
+    if max(rows) < INK_CONTRAST:
+        return None
+    return top + max(y for y, contrast in enumerate(rows) if contrast >= max(rows) / 2)
+
+
+def number_box_errors(directory):
+    """Maximum recording's number and unit on one line (WO-184): NUMBER_BOX's two texts end within NUMBER_BOX_TOLERANCE of
+    each other. A run without the picture or the rectangles isn't checked."""
+    picture, number, unit = NUMBER_BOX
+    path = Path(directory) / picture
+    bands = dict(reversed(read_text_rects(directory).get(picture, [])))
+    if number not in bands or unit not in bands or not path.is_file():
+        return []
+    with Image.open(path) as image:
+        scale = max(1, round(image.width / OPENING_WIDTH * 4) / 4)
+    ends = [ink_bottom(path, bands[text]) for text in (number, unit)]
+    if None in ends or abs(ends[0] - ends[1]) <= NUMBER_BOX_TOLERANCE * scale:
+        return []
+    return [f"{picture}: the number box's {number!r} stands on row {ends[0]} and its unit {unit!r} on row {ends[1]}"]
+
+
+def tall_row_errors(directory):
+    """Settings rows with an empty line under their text (WO-184), as `rows.txt` lists them; none without the file."""
+    path = Path(directory) / TALL_ROWS_FILE
+    if not path.is_file():
+        return []
+    lines = [line.split("\t") for line in path.read_text(encoding="utf-8-sig", errors="replace").splitlines() if line.strip()]
+    return [f"{line[0]}: the row {line[1]!r} is {line[2]} DIPs taller than its text" for line in lines if len(line) == 3]
 
 
 def main():

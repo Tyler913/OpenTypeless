@@ -63,7 +63,20 @@ public sealed class ScratchpadWindow : Window
     private readonly ScratchpadStore _store;
     private AppLanguage _language;
     private ListView _list = null!;
-    private TextBox _editor = null!;
+    private NoteEditor _editor = null!;
+    /// <summary>The note's text the editor shows.</summary>
+    private string _shown = "";
+    private AutoSuggestBox _search = null!;
+    private Button _new = null!;
+    private TextBlock _newName = null!;
+    private TextBlock _noMatch = null!;
+    private readonly ScratchpadSearch _index = new();
+    /// <summary>What's typed in the search box; only the notes that hold it are listed.</summary>
+    private string _query = "";
+    /// <summary>Ctrl+F brought the search box up, though there are few notes.</summary>
+    private bool _searching;
+    /// <summary>The notes' rows by id, with what each says: kept when the list is filtered, and drawn again only when that changes.</summary>
+    private readonly Dictionary<string, (ListViewItem Item, string Says)> _rows = [];
     private TextBlock _edited = null!;
     private Button _copy = null!;
     private Button _delete = null!;
@@ -115,6 +128,7 @@ public sealed class ScratchpadWindow : Window
         if (!AppWindow.IsVisible && startNote)
         {
             _deletedId = null;
+            EndSearch();
             var newest = _store.Notes.Notes.FirstOrDefault();
             Select(newest is { IsBlank: true } ? newest.Id : _store.Add());
         }
@@ -134,6 +148,7 @@ public sealed class ScratchpadWindow : Window
     {
         if (_language != Localization.Resolved) Build();
         _deletedId = null;
+        EndSearch();
         var id = _store.Add();
         _store.SetText(text, id);
         _store.Save();
@@ -204,6 +219,16 @@ public sealed class ScratchpadWindow : Window
         Grid.SetColumn(detail, 1);
         root.Children.Add(detail);
 
+        // Ctrl+F anywhere in the window (its search box may not be up yet, so not the box's own accelerator).
+        var find = new KeyboardAccelerator { Key = Windows.System.VirtualKey.F, Modifiers = Windows.System.VirtualKeyModifiers.Control };
+        find.Invoked += (_, e) =>
+        {
+            e.Handled = true;
+            StartSearch();
+        };
+        root.KeyboardAccelerators.Add(find);
+        root.KeyboardAcceleratorPlacementMode = KeyboardAcceleratorPlacementMode.Hidden;
+
         Content = root;
         SetTitleBar(titleBar);
         RefreshList();
@@ -211,8 +236,8 @@ public sealed class ScratchpadWindow : Window
     }
 
     /// <summary>
-    /// The notes in day groups, and Undo after a delete. The window's name is the title bar's alone; New note is on the
-    /// editor card's command row (round 9 §4.12: round 5's lone "+" row is gone).
+    /// The notes in day groups, New note over them (WO-185, as macOS' over its sidebar) with the search box beside it, and
+    /// Undo after a delete. The window's name is the title bar's alone.
     /// </summary>
     private Grid Sidebar()
     {
@@ -220,18 +245,34 @@ public sealed class ScratchpadWindow : Window
         {
             RowDefinitions =
             {
+                new RowDefinition { Height = GridLength.Auto },
                 new RowDefinition { Height = new GridLength(1, GridUnitType.Star) },
                 new RowDefinition { Height = GridLength.Auto },
             },
         };
+        grid.Children.Add(TopRow());
 
+        _rows.Clear(); // built again: the rows belong to the list before
         _list = new ListView { SelectionMode = ListViewSelectionMode.Single, Padding = new Thickness(0, 0, 0, 8) };
         _list.SelectionChanged += (_, _) =>
         {
             // Only a click: the list is also rebuilt and selected from code, which changes nothing here.
             if (_list.SelectedItem is ListViewItem { Tag: string id } && !IsGroupKey(id) && id != _selectedId) Select(id);
         };
+        // Their selection's fill is the theme's.
+        _list.ActualThemeChanged += (_, _) =>
+        {
+            _rows.Clear();
+            _list.Items.Clear();
+            RefreshList();
+        };
+        Grid.SetRow(_list, 1);
         grid.Children.Add(_list);
+
+        _noMatch = Ui.Text("", TextRole.Caption, Ui.Secondary, wrap: true);
+        _noMatch.Margin = new Thickness(Space.L, Space.S, Space.L, 0);
+        Grid.SetRow(_noMatch, 1);
+        grid.Children.Add(_noMatch);
 
         _undoBar = new Grid { Padding = new Thickness(Space.L, Space.S, Space.M, Space.M), Visibility = Visibility.Collapsed };
         _undoBar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -243,25 +284,80 @@ public sealed class ScratchpadWindow : Window
         undo.Click += (_, _) => Undo();
         Grid.SetColumn(undo, 1);
         _undoBar.Children.Add(undo);
-        Grid.SetRow(_undoBar, 1);
+        Grid.SetRow(_undoBar, 2);
         grid.Children.Add(_undoBar);
         return grid;
     }
 
     /// <summary>
-    /// New note on the card's command row, as a command bar's first button: the + glyph and its name, no fill until the
-    /// pointer is over it. Ctrl+N anywhere in the window; the tooltip says so.
+    /// Over the list: New note, with its name while it's alone; from eight notes on, or once Ctrl+F asks for it, the search
+    /// box, New note after it as its icon.
+    /// </summary>
+    private Grid TopRow()
+    {
+        // The box on the rows' edge, the icon alone where their text starts; as tall as the card's command row beside it.
+        var row = new Grid { Padding = new Thickness(Space.S, Space.XS, Space.S, Space.XS), ColumnSpacing = Space.XS };
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        _search = new AutoSuggestBox
+        {
+            PlaceholderText = L("搜索笔记", "Search notes"),
+            QueryIcon = Ui.Icon(Glyphs.Search, 12),
+            CornerRadius = new CornerRadius(Sheet.ControlRadius),
+            VerticalAlignment = VerticalAlignment.Center,
+            Text = _query,
+        };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_search, L("搜索笔记", "Search notes"));
+        _search.TextChanged += (_, _) =>
+        {
+            if (_search.Text == _query) return;
+            _query = _search.Text;
+            RefreshList();
+        };
+        // Esc clears it, then goes back to the note; ↓ and Enter go into the list.
+        _search.PreviewKeyDown += (_, e) =>
+        {
+            switch (e.Key)
+            {
+                case Windows.System.VirtualKey.Escape when _query.Length > 0:
+                    _search.Text = "";
+                    break;
+                case Windows.System.VirtualKey.Escape:
+                    EndSearch();
+                    RefreshList();
+                    FocusEditor();
+                    break;
+                case Windows.System.VirtualKey.Down or Windows.System.VirtualKey.Enter:
+                    EnterList();
+                    break;
+                default:
+                    return;
+            }
+            e.Handled = true;
+        };
+        row.Children.Add(_search);
+
+        _new = NewNoteButton();
+        row.Children.Add(_new);
+        return row;
+    }
+
+    /// <summary>
+    /// New note: macOS' pencil on a sheet and its name, no fill until the pointer is over it. Ctrl+N anywhere in the
+    /// window; the tooltip says so.
     /// </summary>
     private Button NewNoteButton()
     {
         var name = L("新建笔记", "New note");
+        _newName = Ui.Text(name, TextRole.Body);
         var add = new Button
         {
             Content = new StackPanel
             {
                 Orientation = Orientation.Horizontal,
                 Spacing = Space.S,
-                Children = { Ui.Icon(Glyphs.Add, IconSize.Medium), Ui.Text(name, TextRole.Body) },
+                Children = { Ui.Icon(Glyphs.Compose, IconSize.Medium), _newName },
             },
             Padding = new Thickness(Space.S),
             Background = new SolidColorBrush(Colors.Transparent),
@@ -277,72 +373,49 @@ public sealed class ScratchpadWindow : Window
     }
 
     /// <summary>
-    /// The selected note on a layer of its own, as in Windows 11 apps (round 9 §4.12): a command row along its top (New
-    /// note, when the note was edited, Copy, Delete) and the editor under it.
+    /// The selected note on a layer of its own, as in Windows 11 apps (round 9 §4.12): a command row along its top
+    /// (when the note was edited and its length, Copy, Delete) and the editor under it.
     /// </summary>
     private Border Detail()
     {
         _note = new Grid();
         var header = new Grid { Padding = new Thickness(Space.S, Space.XS, Space.S, Space.XS), ColumnSpacing = 2 };
-        header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        header.Children.Add(NewNoteButton());
         _edited = Ui.Text("", TextRole.Caption, Ui.Secondary);
         _edited.VerticalAlignment = VerticalAlignment.Center;
         _edited.TextTrimming = TextTrimming.CharacterEllipsis;
         _edited.Margin = new Thickness(Space.S, 0, Space.S, 0);
-        Grid.SetColumn(_edited, 1);
         header.Children.Add(_edited);
         _copy = IconButton(Glyphs.Copy, L("复制笔记", "Copy note"));
         _copy.Click += (_, _) => CopyNote();
-        Grid.SetColumn(_copy, 2);
+        Grid.SetColumn(_copy, 1);
         header.Children.Add(_copy);
         _delete = IconButton(Glyphs.Delete, L("删除笔记", "Delete note"));
         _delete.Click += (_, _) => DeleteNote();
-        Grid.SetColumn(_delete, 3);
+        Grid.SetColumn(_delete, 2);
         header.Children.Add(_delete);
 
-        // The reading role's size, as on macOS (a text box has no line height to set: it keeps the font's own, about 20).
-        var reading = Ui.Text("", TextRole.Reading);
-        _editor = new TextBox
-        {
-            AcceptsReturn = true,
-            TextWrapping = TextWrapping.Wrap,
-            FontSize = reading.FontSize,
-            // 32 in from the sides and 24 from the top (round 9 §4.12); wider, the column is centred (below).
-            Padding = new Thickness(MinInset, Space.XL, MinInset, Space.L),
-            BorderThickness = new Thickness(0),
-            Background = new SolidColorBrush(Colors.Transparent),
-        };
-        // A page to write on rather than a field in a form: no box, no underline, whatever its state.
-        var clear = new SolidColorBrush(Colors.Transparent);
-        foreach (var key in new[]
-                 {
-                     "TextControlBackground", "TextControlBackgroundPointerOver", "TextControlBackgroundFocused",
-                     "TextControlBorderBrush", "TextControlBorderBrushPointerOver", "TextControlBorderBrushFocused",
-                 })
-        {
-            _editor.Resources[key] = clear;
-        }
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_editor, L("笔记", "Note"));
-        ScrollViewer.SetVerticalScrollBarVisibility(_editor, ScrollBarVisibility.Auto);
+        _editor = new NoteEditor();
+        var box = _editor.Box;
+        // 32 in from the sides and 24 from the top (round 9 §4.12); wider, the column is centred (below).
+        box.Padding = new Thickness(MinInset, Space.XL, MinInset, Space.L);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(box, L("笔记", "Note"));
         // On a wide window the text is a column of at most 720, centred in the pane: the box still spans the pane, so
         // its scroll bar stays at the pane's edge and a click beside the text still lands in it (WO-11 R6, as on macOS).
-        _editor.SizeChanged += (_, e) =>
+        box.SizeChanged += (_, e) =>
         {
             var side = EditorInset(e.NewSize.Width);
-            if (_editor.Padding.Left != side) _editor.Padding = new Thickness(side, Space.XL, side, Space.L);
+            if (box.Padding.Left != side) box.Padding = new Thickness(side, Space.XL, side, Space.L);
         };
-        _editor.TextChanged += (_, _) =>
+        _editor.Edited += text =>
         {
-            // Raised a moment after the text changes, also when a note is shown: only a real change is an edit.
-            if (_selectedId is not { } id || _store.Notes.Note(id) is not { } note) return;
-            var text = FromBox(_editor.Text);
-            if (text != FromBox(note.Text)) _store.SetText(text, id);
+            if (_selectedId is not { } id || _store.Notes.Note(id) == null) return;
+            _shown = text;
+            _store.SetText(text, id);
         };
-        _note.Children.Add(_editor);
+        _note.Children.Add(box);
 
         _empty = new StackPanel { Spacing = Space.M, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         var icon = Ui.Icon(Glyphs.Page, IconSize.Hero, Ui.Tertiary);
@@ -408,76 +481,113 @@ public sealed class ScratchpadWindow : Window
     {
         RefreshList();
         // A dictation with nowhere to go added to the note on screen: the editor follows, the cursor where it was.
-        if (_selectedId is { } id && _store.Notes.Note(id) is { } note && FromBox(_editor.Text) != FromBox(note.Text))
+        if (_selectedId is { } id && _store.Notes.Note(id) is { } note && note.Text != _shown)
         {
-            var caret = _editor.SelectionStart;
-            _editor.Text = ToBox(note.Text);
-            _editor.Select(Math.Min(caret, _editor.Text.Length), 0);
+            _shown = note.Text;
+            _editor.Show(note.Text, _editor.Caret);
         }
         if (_selectedId is { } shown && _store.Notes.Note(shown) is { Deleted: null } current) UpdateHeader(current);
     }
 
+    /// <summary>What the search found; null while nothing is typed.</summary>
+    private List<ScratchpadSearch.Hit>? Hits(List<ScratchpadNote> notes) => _query.Length == 0 ? null : _index.Hits(_query, notes);
+
+    /// <summary>The notes the list shows: all of them, or what the search found.</summary>
+    private List<ScratchpadNote> Listed()
+    {
+        var notes = _store.Notes.Notes;
+        return Hits(notes)?.Select(hit => hit.Note).ToList() ?? notes;
+    }
+
     /// <summary>
-    /// The list as the notes are now, in day groups as History's (round 9 §4.12: Today, then Earlier): rebuilt when the
-    /// notes or their groups are in another order, otherwise only the rows' text.
+    /// The list as the notes are now, or those the search found, in day groups as History's (round 9 §4.12: Today,
+    /// Yesterday, Previous 7 days, Earlier, WO-185). Only what changed is touched: rows that go, come or move, and those
+    /// whose words are others, so typing in a note or in the search box doesn't draw the whole list again.
     /// </summary>
     private void RefreshList()
     {
         var notes = _store.Notes.Notes;
-        var today = notes.Where(IsToday).ToList();
-        var earlier = notes.Where(n => !IsToday(n)).ToList();
-        var keys = new List<string>();
-        if (today.Count > 0) keys.Add(TodayKey);
-        keys.AddRange(today.Select(n => n.Id));
-        if (earlier.Count > 0) keys.Add(EarlierKey);
-        keys.AddRange(earlier.Select(n => n.Id));
+        var hits = Hits(notes);
+        UpdateTopRow(notes.Count);
+        _noMatch.Text = hits is { Count: 0 } ? L($"没有符合「{_query}」的笔记", $"No notes match “{_query}”") : "";
+        var lines = hits?.ToDictionary(hit => hit.Note.Id, hit => hit.Line);
+        var groups = ScratchpadDays.Groups(hits?.Select(hit => hit.Note) ?? notes);
 
-        var items = _list.Items.OfType<ListViewItem>().ToList();
-        if (!keys.Select(k => (string?)k).SequenceEqual(items.Select(i => i.Tag as string)))
+        foreach (var gone in _rows.Keys.Except(notes.Select(note => note.Id)).ToList()) _rows.Remove(gone);
+        foreach (var group in groups)
         {
-            _list.Items.Clear();
-            foreach (var key in keys)
+            foreach (var note in group.Notes) UpdateRow(note, group.Day, lines?.GetValueOrDefault(note.Id));
+        }
+
+        var keys = groups.SelectMany(group => group.Notes.Select(note => note.Id).Prepend(GroupMark + group.Day.RawValue())).ToList();
+        var kept = keys.ToHashSet();
+        for (var i = _list.Items.Count - 1; i >= 0; i--)
+        {
+            if (!kept.Contains(KeyAt(i))) _list.Items.RemoveAt(i);
+        }
+        var headers = groups.ToDictionary(group => GroupMark + group.Day.RawValue(), group => group.Day);
+        for (var i = 0; i < keys.Count; i++)
+        {
+            if (i < _list.Items.Count && KeyAt(i) == keys[i]) continue;
+            object? moved = null;
+            for (var j = i + 1; j < _list.Items.Count && moved is null; j++)
             {
-                if (IsGroupKey(key))
-                {
-                    _list.Items.Add(GroupHeader(key));
-                    continue;
-                }
-                var item = new ListViewItem
-                {
-                    Tag = key,
-                    MinHeight = RowHeight,
-                    Padding = new Thickness(Space.M, Space.S, Space.M, Space.S),
-                    CornerRadius = new CornerRadius(Radius.Overlay),
-                };
-                StyleSelection(item);
-                _list.Items.Add(item);
+                if (KeyAt(j) != keys[i]) continue;
+                moved = _list.Items[j];
+                _list.Items.RemoveAt(j);
             }
-            items = _list.Items.OfType<ListViewItem>().ToList();
+            _list.Items.Insert(i, moved ?? (headers.TryGetValue(keys[i], out var day) ? GroupHeader(day) : _rows[keys[i]].Item));
         }
-        foreach (var item in items)
-        {
-            if (item.Tag is string id && !IsGroupKey(id) && _store.Notes.Note(id) is { } note) item.Content = Row(note);
-        }
-        var selected = _list.Items.OfType<ListViewItem>().FirstOrDefault(i => i.Tag as string == _selectedId);
+        var selected = _selectedId is { } id && keys.Contains(id) ? _rows[id].Item : null;
         if (!ReferenceEquals(_list.SelectedItem, selected)) _list.SelectedItem = selected;
     }
 
-    private const string TodayKey = "#today", EarlierKey = "#earlier";
+    /// <summary>A note's row, made the first time it's listed and filled again when what it says changes.</summary>
+    private void UpdateRow(ScratchpadNote note, ScratchpadDay day, string? match)
+    {
+        // Under Yesterday only the time: the group says the day.
+        var stamp = day == ScratchpadDay.Yesterday
+            ? note.Modified.ToLocalTime().ToString("t", Formatting.DateCulture)
+            : Formatting.ShortStamp(note.Modified);
+        // The line the search found, or the note's next line.
+        var preview = match is null ? Preview(note.Text) : WithoutListMarker(match);
+        var title = note.IsBlank ? "" : note.Title;
+        var says = string.Join('\n', title, stamp, preview);
+        if (_rows.TryGetValue(note.Id, out var row))
+        {
+            if (row.Says == says) return;
+        }
+        else
+        {
+            row.Item = new ListViewItem
+            {
+                Tag = note.Id,
+                MinHeight = RowHeight,
+                Padding = new Thickness(Space.M, Space.S, Space.M, Space.S),
+                CornerRadius = new CornerRadius(Radius.Overlay),
+            };
+            StyleSelection(row.Item);
+        }
+        row.Item.Content = Row(title, stamp, preview);
+        _rows[note.Id] = (row.Item, says);
+    }
 
-    /// <summary>A day group's key in the list (note ids are GUIDs, never starting with #).</summary>
-    private static bool IsGroupKey(string key) => key.StartsWith('#');
+    /// <summary>What a day group's key in the list starts with (note ids are GUIDs, never starting with #).</summary>
+    private const char GroupMark = '#';
 
-    private static bool IsToday(ScratchpadNote note) => note.Modified.ToLocalTime().Date == DateTime.Today;
+    private static bool IsGroupKey(string key) => key.StartsWith(GroupMark);
+
+    /// <summary>What the list's <paramref name="index"/>th row stands for: a note's id or a day group's key.</summary>
+    private string KeyAt(int index) => (string)((ListViewItem)_list.Items[index]).Tag;
 
     /// <summary>A day group's title, in caption semibold as History's, never selectable.</summary>
-    private static ListViewItem GroupHeader(string key)
+    private static ListViewItem GroupHeader(ScratchpadDay day)
     {
-        var title = Ui.Text(key == TodayKey ? L("今天", "Today") : L("更早", "Earlier"), TextRole.Caption, Ui.Secondary);
+        var title = Ui.Text(day.Title(), TextRole.Caption, Ui.Secondary);
         title.FontWeight = FontWeights.SemiBold; // a weight variant of Caption, as History's day titles
         var header = new ListViewItem
         {
-            Tag = key,
+            Tag = GroupMark + day.RawValue(),
             Content = title,
             IsEnabled = false,
             IsTabStop = false,
@@ -490,6 +600,56 @@ public sealed class ScratchpadWindow : Window
         return header;
     }
 
+    // MARK: - Search
+
+    /// <summary>The search box from eight notes on, or once Ctrl+F asked for it; New note says its name while it's alone.</summary>
+    private void UpdateTopRow(int notes)
+    {
+        var searches = _searching || _query.Length > 0 || notes >= ScratchpadSearch.FieldFrom;
+        _search.Visibility = searches ? Visibility.Visible : Visibility.Collapsed;
+        _newName.Visibility = searches ? Visibility.Collapsed : Visibility.Visible;
+        Grid.SetColumn(_new, searches ? 1 : 0);
+    }
+
+    /// <summary>Ctrl+F.</summary>
+    private void StartSearch()
+    {
+        _searching = true;
+        UpdateTopRow(_store.Notes.Notes.Count);
+        // On the next turn: the box may only just be coming up.
+        DispatcherQueue.TryEnqueue(() => _search.Focus(FocusState.Programmatic));
+    }
+
+    /// <summary>Every note to be listed again (the caller lists them), and a box only Ctrl+F brought up to go.</summary>
+    private void EndSearch()
+    {
+        _searching = false;
+        _query = "";
+        _search.Text = "";
+    }
+
+    /// <summary>↓ and Enter in the search box: the keyboard goes to the list, on the first note found unless the one shown is there.</summary>
+    private void EnterList()
+    {
+        var notes = Listed();
+        if (notes.Count == 0) return;
+        if (!notes.Exists(note => note.Id == _selectedId)) Select(notes[0].Id);
+        if (_list.SelectedItem is not ListViewItem row) return;
+        _list.ScrollIntoView(row);
+        _list.UpdateLayout();
+        row.Focus(FocusState.Keyboard);
+    }
+
+    /// <summary>For the picture of the search: <paramref name="query"/> typed, the <paramref name="index"/>th note selected.</summary>
+    internal void ShowSearch(string query, int index)
+    {
+        _query = query;
+        _search.Text = query;
+        Select(_store.Notes.Notes[index].Id);
+    }
+
+    // MARK: - Rows
+
     /// <summary>The selected row on the soft selection (round 9), not the accent's, in the overlay radius.</summary>
     private void StyleSelection(ListViewItem item)
     {
@@ -500,21 +660,21 @@ public sealed class ScratchpadWindow : Window
     }
 
     /// <summary>
-    /// A note in the list, at least 56 tall (round 9 §4.12): its first line in Headline, on up to two lines; under it when it was last edited and the
-    /// first words of its next line, in Caption.
+    /// A note in the list, at least 56 tall (round 9 §4.12): its first line in Headline, on up to two lines ("" for an
+    /// empty note); under it when it was last edited and the first words of its next line, or of the line a search found,
+    /// in Caption.
     /// </summary>
-    private static StackPanel Row(ScratchpadNote note)
+    private static StackPanel Row(string name, string stamp, string? preview)
     {
         // Up to two lines, the row growing with them (WO-70): a note's title is all there is to find it by. It's the
         // note's whole first line, which can be a paragraph, so past two lines it's meant to be cut: a preview, listed
         // apart in trimmed.txt (WO-91), as on macOS.
-        var title = TrimAudit.Expected(Ui.Text(note.IsBlank ? L("新笔记", "New note") : note.Title, TextRole.Headline,
-                                               note.IsBlank ? Ui.Secondary : null, wrap: true));
+        var title = TrimAudit.Expected(Ui.Text(name.Length == 0 ? L("新笔记", "New note") : name, TextRole.Headline,
+                                               name.Length == 0 ? Ui.Secondary : null, wrap: true));
         title.TextTrimming = TextTrimming.CharacterEllipsis;
         title.MaxLines = 2;
-        var stamp = Ui.Text(Formatting.ShortStamp(note.Modified), TextRole.Caption, Ui.Secondary);
-        var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S, Children = { stamp } };
-        if (Preview(note.Text) is { } preview)
+        var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S, Children = { Ui.Text(stamp, TextRole.Caption, Ui.Secondary) } };
+        if (preview != null)
         {
             // The note's next line, at most 80 characters: meant to be cut (WO-72: trimmed.txt lists it apart).
             var words = TrimAudit.Expected(Ui.Text(preview, TextRole.Caption, Ui.Secondary));
@@ -569,6 +729,7 @@ public sealed class ScratchpadWindow : Window
     /// <summary>Shows <paramref name="id"/>'s note (none: null); moving on from a note never typed in drops it.</summary>
     private void Select(string? id)
     {
+        _editor.TakeEdits(); // the last key typed in the note shown so far
         _selectedId = id;
         _store.RemoveBlank(id);
         RefreshList();
@@ -593,15 +754,16 @@ public sealed class ScratchpadWindow : Window
         _delete.IsEnabled = true;
         // An empty note says how to fill it (round 9 judge, #12).
         var key = AppSettings.Shared.Hotkey.DisplayName;
-        _editor.PlaceholderText = L($"按住 {key} 听写", $"Hold {key} to dictate");
-        _editor.Text = ToBox(note.Text);
-        _editor.Select(_editor.Text.Length, 0);
+        _editor.Box.PlaceholderText = L($"按住 {key} 听写", $"Hold {key} to dictate");
+        _shown = note.Text;
+        _editor.Show(note.Text);
         UpdateHeader(note);
     }
 
     private void UpdateHeader(ScratchpadNote note)
     {
-        _edited.Text = L($"编辑于 {Formatting.ShortStamp(note.Modified)}", $"Edited {Formatting.ShortStamp(note.Modified)}");
+        var edited = L($"编辑于 {Formatting.ShortStamp(note.Modified)}", $"Edited {Formatting.ShortStamp(note.Modified)}");
+        _edited.Text = note.Length is { } length ? edited + " · " + length : edited;
         ToolTipService.SetToolTip(_edited, L($"创建于 {Formatting.ShortStamp(note.Created)}", $"Created {Formatting.ShortStamp(note.Created)}"));
         _copy.IsEnabled = !note.IsBlank;
     }
@@ -611,14 +773,14 @@ public sealed class ScratchpadWindow : Window
     private void FocusEditor()
     {
         if (_selectedId == null) return;
-        _editor.Focus(FocusState.Programmatic);
-        _editor.Select(_editor.Text.Length, 0);
+        _editor.FocusAtEnd();
     }
 
     private void NewNote()
     {
         _deletedId = null;
         UpdateUndoBar();
+        EndSearch();
         Select(_store.Add());
         FocusEditor();
     }
@@ -631,10 +793,11 @@ public sealed class ScratchpadWindow : Window
     /// <summary>Takes the note off the list, with Undo under the list to bring it back; the next note down is selected.</summary>
     private void DeleteNote()
     {
+        _editor.TakeEdits();
         if (_selectedId is not { } id || _store.Notes.Note(id) is not { } note) return;
-        var index = Math.Max(0, _store.Notes.Notes.FindIndex(n => n.Id == id));
+        var index = Math.Max(0, Listed().FindIndex(n => n.Id == id));
         _store.Delete(id);
-        var rest = _store.Notes.Notes;
+        var rest = Listed();
         // An empty note goes without a trace; one with text can be brought back.
         _deletedId = note.IsBlank ? null : id;
         UpdateUndoBar();
@@ -646,6 +809,7 @@ public sealed class ScratchpadWindow : Window
         if (_deletedId is not { } id) return;
         _deletedId = null;
         UpdateUndoBar();
+        EndSearch(); // listed again, whatever is being searched for
         _store.Restore(id);
         Select(id);
     }
@@ -654,35 +818,22 @@ public sealed class ScratchpadWindow : Window
 
     private bool Insert(string text, bool fit, IReadOnlyList<string> vocabulary)
     {
-        if (!AppWindow.IsVisible || Win32.GetForegroundWindow() != Hwnd || _selectedId == null || _editor.XamlRoot == null
-            || !ReferenceEquals(FocusManager.GetFocusedElement(_editor.XamlRoot), _editor))
+        if (!AppWindow.IsVisible || Win32.GetForegroundWindow() != Hwnd || _selectedId == null || _editor.Box.XamlRoot == null
+            || !ReferenceEquals(FocusManager.GetFocusedElement(_editor.Box.XamlRoot), _editor.Box))
         {
             return false;
         }
-        var box = _editor.Text;
-        var start = Math.Clamp(_editor.SelectionStart, 0, box.Length);
-        var length = Math.Clamp(_editor.SelectionLength, 0, box.Length - start);
-        var inserted = text;
-        if (fit)
+        _editor.Insert(text, !fit ? null : (inserted, before, after) =>
         {
             // A dozen characters each side, without cutting a character in half.
-            var first = Math.Max(0, start - 12);
-            if (first > 0 && char.IsLowSurrogate(box[first])) first--;
-            var end = Math.Min(box.Length, start + length + 8);
-            if (end < box.Length && char.IsLowSurrogate(box[end])) end++;
-            inserted = InsertionJoiner.Fit(text, FromBox(box[first..start]), FromBox(box[(start + length)..end]), vocabulary,
-                                           SpellChecker.IsCommonWord).Text;
-        }
-        var typed = ToBox(inserted);
-        _editor.SelectedText = typed;
-        _editor.Select(start + typed.Length, 0);
+            var first = Math.Max(0, before.Length - 12);
+            if (first > 0 && char.IsLowSurrogate(before[first])) first--;
+            var end = Math.Min(after.Length, 8);
+            if (end < after.Length && char.IsLowSurrogate(after[end])) end++;
+            return InsertionJoiner.Fit(inserted, before[first..], after[..end], vocabulary, SpellChecker.IsCommonWord).Text;
+        });
         return true;
     }
-
-    /// <summary>A text box keeps line breaks as "\r"; the notes keep "\n", as on macOS.</summary>
-    private static string FromBox(string text) => text.Replace("\r\n", "\n").Replace('\r', '\n');
-
-    private static string ToBox(string text) => text.Replace("\r\n", "\r").Replace('\n', '\r');
 
     private int Scaled(double dips) => (int)Math.Round(dips * Win32.GetDpiForWindow(Hwnd) / 96.0);
 

@@ -201,7 +201,8 @@ internal sealed class TryIt : UserControl
         {
             _keyOf = provider;
             _key.Children.Clear();
-            _key.Children.Add(Sheet.Link(ModelsPage.MissingKeysLine([provider]) + " ›",
+            var name = provider.DisplayName();
+            _key.Children.Add(Sheet.Link(L($"{name} 还没有配置 API Key", $"{name} has no API key yet") + " ›",
                                          () => _window.Land(new SettingsAnchor(SettingsPage.AI, provider.DisplayName()))));
         }
         if (_shown is not { } shown) return;

@@ -7961,24 +7961,6 @@ extension Translations {
     "fr": "Laissés de côté, cette forme entendue est déjà corrigée (la vôtre est gardée) : {0}",
     "de": "Weggelassen, diese gehörte Form wird schon korrigiert (deine bleibt): {0}"
   },
-  "Lower volume: to 30% while you speak": {
-    "ja": "音量を下げる：話している間は 30% に",
-    "ko": "볼륨 낮추기: 말하는 동안 30%로",
-    "es": "Bajar el volumen: al 30 % mientras hablas",
-    "pt": "Abaixar o volume: para 30 % enquanto você fala",
-    "ru": "Уменьшить громкость: до 30 %, пока вы говорите",
-    "fr": "Baisser le volume : à 30 % pendant que vous parlez",
-    "de": "Leiser stellen: auf 30 %, während du sprichst"
-  },
-  "Lower volume: to 30% · Pause: apps in the volume flyout": {
-    "ja": "音量を下げる：30% に · 一時停止：音量パネルのアプリ",
-    "ko": "볼륨 낮추기: 30%로 · 일시 정지: 볼륨 창의 앱",
-    "es": "Bajar el volumen: al 30 % · Pausar: las apps del control de volumen",
-    "pt": "Abaixar o volume: para 30 % · Pausar: apps no controle de volume",
-    "ru": "Уменьшить громкость: до 30 % · Пауза: приложения в меню громкости",
-    "fr": "Baisser le volume : à 30 % · Pause : les applis du menu du volume",
-    "de": "Leiser stellen: auf 30 % · Pause: Apps im Lautstärkemenü"
-  },
   "No sound from {0}": {
     "ja": "{0} から音が届いていません",
     "ko": "{0}에서 소리가 들어오지 않습니다",
@@ -9536,15 +9518,6 @@ extension Translations {
     "fr": "Traduire utilise aussi cette touche — choisissez-en une autre",
     "de": "Übersetzen nutzt diese Taste auch – wähl eine andere"
   },
-  "Version": {
-    "ja": "バージョン",
-    "ko": "버전",
-    "es": "Versión",
-    "pt": "Versão",
-    "ru": "Версия",
-    "fr": "Version",
-    "de": "Version"
-  },
   "When you end with the send key, it's pressed instead": {
     "ja": "送信キーで終えたときは、代わりに送信キーを押します",
     "ko": "보내기 키로 끝내면 대신 보내기 키를 누릅니다",
@@ -10615,6 +10588,150 @@ extension Translations {
     "ru": "Без буфера обмена",
     "fr": "Essayé sans le presse-papiers",
     "de": "Ohne die Zwischenablage ausprobiert"
+  },
+  "No dictations yet today": {
+    "ja": "今日の音声入力はまだありません",
+    "ko": "오늘은 아직 받아쓰기가 없습니다",
+    "es": "Hoy aún no hay dictados",
+    "pt": "Nenhum ditado hoje ainda",
+    "ru": "Сегодня диктовок ещё не было",
+    "fr": "Aucune dictée aujourd’hui",
+    "de": "Heute noch keine Diktate"
+  },
+  "Continue without trying": {
+    "ja": "試さずに続ける",
+    "ko": "건너뛰고 계속",
+    "es": "Continuar sin probar",
+    "pt": "Continuar sem testar",
+    "ru": "Продолжить без пробы",
+    "fr": "Continuer sans essayer",
+    "de": "Ohne Test weiter"
+  },
+  "Add an API key first, then say something here and watch it land.": {
+    "ja": "まず API キーを追加すると、ここで話して試せます。",
+    "ko": "먼저 API 키를 추가하면 여기서 말하며 시험해 볼 수 있습니다.",
+    "es": "Añade primero una clave de API; después di algo aquí y mira cómo aparece.",
+    "pt": "Adicione primeiro uma chave de API; depois diga algo aqui e veja aparecer.",
+    "ru": "Сначала добавьте ключ API, затем скажите что-нибудь здесь и увидите результат.",
+    "fr": "Ajoutez d’abord une clé API, puis dites quelque chose ici et regardez le texte arriver.",
+    "de": "Füge zuerst einen API-Schlüssel hinzu, dann sprich hier und sieh zu, wie der Text erscheint."
+  },
+  "Try on this Mac": {
+    "ja": "この Mac で試す",
+    "ko": "이 Mac에서 시험하기",
+    "es": "Probar en este Mac",
+    "pt": "Testar neste Mac",
+    "ru": "Попробовать на этом Mac",
+    "fr": "Essayer sur ce Mac",
+    "de": "Auf diesem Mac testen"
+  },
+  "Try on this PC": {
+    "ja": "この PC で試す",
+    "ko": "이 PC에서 시험하기",
+    "es": "Probar en este PC",
+    "pt": "Testar neste PC",
+    "ru": "Попробовать на этом ПК",
+    "fr": "Essayer sur ce PC",
+    "de": "Auf diesem PC testen"
+  },
+  "Tries it with the recognition on this Mac; no setting changes": {
+    "ja": "この Mac の音声認識で試します。設定は変わりません",
+    "ko": "이 Mac의 인식으로 시험합니다. 설정은 바뀌지 않습니다",
+    "es": "Prueba con el reconocimiento de este Mac; no cambia ningún ajuste",
+    "pt": "Testa com o reconhecimento deste Mac; nenhum ajuste muda",
+    "ru": "Проба с распознаванием на этом Mac; настройки не меняются",
+    "fr": "Essaie avec la reconnaissance de ce Mac ; aucun réglage ne change",
+    "de": "Testet mit der Erkennung auf diesem Mac; keine Einstellung ändert sich"
+  },
+  "Tries it with the recognition on this PC; no setting changes": {
+    "ja": "この PC の音声認識で試します。設定は変わりません",
+    "ko": "이 PC의 인식으로 시험합니다. 설정은 바뀌지 않습니다",
+    "es": "Prueba con el reconocimiento de este PC; no cambia ningún ajuste",
+    "pt": "Testa com o reconhecimento deste PC; nenhum ajuste muda",
+    "ru": "Проба с распознаванием на этом ПК; настройки не меняются",
+    "fr": "Essaie avec la reconnaissance de ce PC ; aucun réglage ne change",
+    "de": "Testet mit der Erkennung auf diesem PC; keine Einstellung ändert sich"
+  },
+  "Up to date, checked {0}": {
+    "ja": "最新です（{0} に確認）",
+    "ko": "최신 버전 · {0} 확인",
+    "es": "Al día, comprobado {0}",
+    "pt": "Atualizado, verificado {0}",
+    "ru": "Последняя версия, проверено {0}",
+    "fr": "À jour, vérifié {0}",
+    "de": "Aktuell, geprüft {0}"
+  },
+  "All allowed": {
+    "ja": "すべて許可済み",
+    "ko": "모두 허용됨",
+    "es": "Todo permitido",
+    "pt": "Tudo permitido",
+    "ru": "Всё разрешено",
+    "fr": "Tout autorisé",
+    "de": "Alles erlaubt"
+  },
+  "To 30% while you speak": {
+    "ja": "話している間は 30% に",
+    "ko": "말하는 동안 30%로",
+    "es": "Al 30 % mientras hablas",
+    "pt": "Para 30 % enquanto você fala",
+    "ru": "До 30 %, пока вы говорите",
+    "fr": "À 30 % pendant que vous parlez",
+    "de": "Auf 30 %, während du sprichst"
+  },
+  "Apps in the volume flyout": {
+    "ja": "音量パネルのアプリ",
+    "ko": "볼륨 창의 앱",
+    "es": "Las apps del control de volumen",
+    "pt": "Apps no controle de volume",
+    "ru": "Приложения в меню громкости",
+    "fr": "Les applis du menu du volume",
+    "de": "Apps im Lautstärkemenü"
+  },
+  "Previous 7 days": {
+    "ja": "過去 7 日間",
+    "ko": "지난 7일",
+    "es": "7 días anteriores",
+    "pt": "7 dias anteriores",
+    "ru": "Предыдущие 7 дней",
+    "fr": "7 jours précédents",
+    "de": "Letzte 7 Tage"
+  },
+  "Search notes": {
+    "ja": "メモを検索",
+    "ko": "메모 검색",
+    "es": "Buscar notas",
+    "pt": "Buscar notas",
+    "ru": "Поиск заметок",
+    "fr": "Rechercher une note",
+    "de": "Notizen suchen"
+  },
+  "No notes match “{0}”": {
+    "ja": "「{0}」に一致するメモはありません",
+    "ko": "‘{0}’와(과) 일치하는 메모가 없습니다",
+    "es": "Ninguna nota coincide con «{0}»",
+    "pt": "Nenhuma nota corresponde a “{0}”",
+    "ru": "Нет заметок по запросу «{0}»",
+    "fr": "Aucune note ne correspond à « {0} »",
+    "de": "Keine Notiz passt zu „{0}“"
+  },
+  "1 word": {
+    "ja": "1 語",
+    "ko": "1단어",
+    "es": "1 palabra",
+    "pt": "1 palavra",
+    "ru": "Слов: 1",
+    "fr": "1 mot",
+    "de": "1 Wort"
+  },
+  "{0} has no API key yet": {
+    "ja": "{0} の API キーがまだ設定されていません",
+    "ko": "{0}에 아직 API 키가 없습니다",
+    "es": "{0} aún no tiene clave de API",
+    "pt": "{0} ainda não tem chave de API",
+    "ru": "У {0} ещё нет API-ключа",
+    "fr": "{0} n’a pas encore de clé API",
+    "de": "{0} hat noch keinen API-Schlüssel"
   }
 }
 

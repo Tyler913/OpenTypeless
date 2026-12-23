@@ -802,6 +802,21 @@ public sealed partial class SessionController
     }
 
     /// <summary>
+    /// The guide's try without a key (WO-183): while it's on, dictations are recognised on this PC, whatever the settings
+    /// say. Only here, never stored: the guide takes it back as its try step is left or its window closes.
+    /// </summary>
+    public bool TriesOnDevice { get; set; }
+
+    /// <summary>What a dictation's speech-to-text runs on now.</summary>
+    private SpeechEngine DictationEngine => SpeechSetup.Engine(_settings.SpeechEngine, TriesOnDevice);
+
+    /// <summary><paramref name="dictation"/> as the guide's try runs it: without a clean-up that has no key, as with on-device recognition chosen.</summary>
+    private DictationSettings OnTrial(DictationSettings dictation) =>
+        TriesOnDevice && !SpeechSetup.CleansUp(dictation.PolishEnabled, SpeechEngine.OnDevice, _settings.IsConfigured(_settings.PolishProvider))
+            ? dictation with { PolishEnabled = false }
+            : dictation;
+
+    /// <summary>
     /// Esc on a long recording: stop and insert nothing, but keep it. The rest is transcribed in the background
     /// (no clean-up), so the text is in History for a day, where it can also be re-transcribed.
     /// </summary>
@@ -869,13 +884,13 @@ public sealed partial class SessionController
     {
         // The app in front now decides this dictation's settings, once: the text is spoken for it, so switching to another
         // app before the key is released doesn't change them (the paste still checks where focus went).
-        var dictation = _settings.DictationSettingsForApp(FocusProbe.ForegroundExecutable());
+        var dictation = OnTrial(_settings.DictationSettingsForApp(FocusProbe.ForegroundExecutable()));
         // First of all, so the connections are ready by the time the first request goes out.
         WarmConnections(dictation.PolishEnabled);
         // A recording playing in History would be heard by the microphone.
         RecordingPlayer.Shared.Stop();
         // On-device needs its model and no key; a provider needs its key.
-        if (SpeechModel.SetupIssue(_settings) is { } issue)
+        if (!TriesOnDevice && SpeechModel.SetupIssue(_settings) is { } issue)
         {
             Note(_settings.SpeechEngine == SpeechEngine.OnDevice
                      ? "not started — the on-device speech model isn't downloaded"
@@ -997,7 +1012,7 @@ public sealed partial class SessionController
         _counter = counter;
         _silenceWatch = silence;
         _dictationSettings = dictation;
-        AppLog.Info("session", $"start {record.Id}, " + (_settings.SpeechEngine == SpeechEngine.OnDevice ? "on this PC" : $"{_settings.SttProvider.RawValue()} {_settings.SttModel}"));
+        AppLog.Info("session", $"start {record.Id}, " + (DictationEngine == SpeechEngine.OnDevice ? "on this PC" : $"{_settings.SttProvider.RawValue()} {_settings.SttModel}"));
         if (dictation.ProfileName is { } profileName) Note($"app profile: {profileName}");
         if (dictation.Recommendation is { } recommendation) Note($"recommended settings: {recommendation.Id()}");
         _session.Began(pressedAt);
@@ -1122,7 +1137,7 @@ public sealed partial class SessionController
     /// <param name="polishes">Whether this dictation is cleaned up (its app profile can say otherwise than the global setting).</param>
     private void WarmConnections(bool polishes)
     {
-        var onDevice = _settings.SpeechEngine == SpeechEngine.OnDevice;
+        var onDevice = DictationEngine == SpeechEngine.OnDevice;
         // On-device has no connection to open, but a model to load (about a second, the first time); so does the model
         // standing in for the provider while the network is down.
         if (onDevice || (_settings.OnDeviceWhenOffline && NetworkStatus.IsDown && SpeechModel.Shared.IsReady)) SpeechModel.Shared.Transcriber.Warm();
@@ -1157,7 +1172,7 @@ public sealed partial class SessionController
     {
         var spoken = language ?? _settings.SttLanguage;
         var hint = spoken.Length == 0 ? null : spoken;
-        if (_settings.SpeechEngine == SpeechEngine.OnDevice)
+        if ((forFile ? _settings.SpeechEngine : DictationEngine) == SpeechEngine.OnDevice)
         {
             // No backup, hedging or latency model: nothing on the network to be late. The transcriber runs one chunk at a
             // time on the thread pool, a dictation's and a file's alike.

@@ -80,4 +80,15 @@ public static class OtherAudios
         OtherAudio.Pause => L("暂停", "Pause"),
         _ => L("继续播放", "Keep playing"),
     };
+
+    /// <summary>
+    /// The line under the row while it's chosen (WO-184): what its name leaves out, how far it's lowered and what's
+    /// paused; null for the choices whose name says it all.
+    /// </summary>
+    public static string? Line(this OtherAudio choice) => choice switch
+    {
+        OtherAudio.Lower => L("说话时降到 30%", "To 30% while you speak"),
+        OtherAudio.Pause => L("音量弹出框里的应用", "Apps in the volume flyout"),
+        _ => null,
+    };
 }

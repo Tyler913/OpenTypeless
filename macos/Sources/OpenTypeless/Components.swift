@@ -440,7 +440,8 @@ enum HomeMode: CaseIterable {
         switch self {
         case .dictate: return "mic"
         case .ask: return ShortcutAction.ask.symbol
-        case .translate: return "translate"
+        // The outline of its row in Keys & modes, everywhere (WO-182): the "translate" symbol is a filled glyph.
+        case .translate: return "character.bubble"
         case .editSelection: return "text.cursor"
         case .livePreview: return "text.bubble"
         case .learnStyle: return "wand.and.stars"

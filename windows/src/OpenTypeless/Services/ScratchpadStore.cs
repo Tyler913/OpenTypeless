@@ -39,6 +39,36 @@ public sealed class ScratchpadStore
         return new ScratchpadStore(null, notes);
     }
 
+    /// <summary>What the picture of the search types (WO-185).</summary>
+    public const string SampleQuery = "launch";
+
+    /// <summary>
+    /// Twelve notes in every day group for the picture of the search (WO-185; the same on macOS): <see cref="SampleQuery"/>
+    /// is in a title, at a title's end, on a second line and on a third one.
+    /// </summary>
+    public static ScratchpadStore SampleToSearch()
+    {
+        var now = DateTimeOffset.Now;
+        var midnight = new DateTimeOffset(now.Date);
+        (DateTimeOffset Modified, string Text)[] texts =
+        [
+            (now.AddMinutes(-1), "Send the weekly update to the team and mention the new launch date."),
+            (now.AddMinutes(-2), "Call Sam back about the contract."),
+            (midnight.AddHours(-6), "Questions for the design review\n- Which colors in dark mode?\n- Do we keep the old icon for the launch?"),
+            (midnight.AddHours(-9), "Groceries\nMilk, eggs, coffee"),
+            (midnight.AddHours(-12), "Ideas for the offsite\nA walk along the river, then lunch"),
+            (midnight.AddDays(-2), "Launch review on Thursday\n- Check the demo setup\n- Draft the release notes"),
+            (midnight.AddDays(-3), "Books to read\nThe one Anna talked about"),
+            (midnight.AddDays(-4), "Flight on Monday\nLeaves at 9:40, window seat"),
+            (midnight.AddDays(-5), "Feedback from Anna\nShe likes the new guide.\nWould move the launch to spring."),
+            (midnight.AddDays(-12), "Standup\nWaiting for the new laptops"),
+            (midnight.AddDays(-20), "Press list\nAsk Tom who writes about launches in Berlin"),
+            (midnight.AddDays(-40), "Gift ideas\nA good pen"),
+        ];
+        return new ScratchpadStore(null, new Scratchpad(texts.Select((item, i) =>
+            new ScratchpadNote { Id = "sample" + i, Text = item.Text, Created = item.Modified, Modified = item.Modified })));
+    }
+
     /// <summary>The local date, as <see cref="Scratchpad.Capture"/> keys a day's note.</summary>
     private static string Today => UsageLedger.Key(DateOnly.FromDateTime(DateTime.Now));
 

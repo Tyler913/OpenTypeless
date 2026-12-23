@@ -67,7 +67,7 @@ enum FitProbe {
     /// INK_TEXTS; the same as Windows' `TrimAudit.RectPictures`). `textrects.txt` gets every probed text of the page
     /// (`.fitProbe`) and every marked one (`.textRect`) that's in them, as "picture, text, left, top, right, bottom, width,
     /// height" in points from the top left; the check looks for ink there.
-    static let rectPictures = ["keys-custom-mode-edit-", "keys-custom-mode-context-", "history-redone-"]
+    static let rectPictures = ["keys-custom-mode-edit-", "keys-custom-mode-context-", "history-redone-", "onboarding-", "default-en-recording"]
     nonisolated(unsafe) private static var rects: [String] = []
     /// The marks of the views alive now; one goes with its view.
     @MainActor static let marks = NSHashTable<FitProbeMark>.weakObjects()
@@ -170,7 +170,7 @@ enum FitProbe {
     /// WO-126: the page or step `picture` shows, the scope its probes must have to take part in the side check, or nil
     /// for a picture of no page (the HUD, the panel, the Scratchpad, search's results), which checks only probes with
     /// no scope. The same table as check_snapshots.py's `picture_scope`:
-    /// - `onboarding-<lang>-<n>.png`: `onboarding-<n>`;
+    /// - `onboarding-<lang>-<n>.png` (and `…-<n>-permission`): `onboarding-<n>`;
     /// - `<size>-<lang>-<page>….png` (`default`, `settings`, `wide`, `narrow`, `bottom`, `crowded`, `warning`): the page;
     /// - `<page>-….png` (`history-long-en.png`, `keys-custom-modes-en.png`, `general-sync-on-en.png`): the page;
     /// - `landed-*` Recording & text, `links-*` General, `providers-removed-*` AI providers, `shortcut-ask-set-*` Keys.
@@ -179,7 +179,7 @@ enum FitProbe {
         let words = stem.split(separator: "-", omittingEmptySubsequences: false).map(String.init)
         guard let first = words.first else { return nil }
         if first == "onboarding" {
-            return words.count == 3 ? "onboarding-\(words[2])" : nil
+            return words.count >= 3 ? "onboarding-\(words[2])" : nil
         }
         if sizedPrefixes.contains(first) {
             return words.count >= 3 && pages.contains(words[2]) ? words[2] : nil

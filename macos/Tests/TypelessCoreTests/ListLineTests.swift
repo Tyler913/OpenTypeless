@@ -19,8 +19,14 @@ import Testing
         let pieces: [String]
     }
 
+    struct Hint: Decodable {
+        let text: String
+        let hint: String
+    }
+
     struct File: Decodable {
         let lines: [Line]
+        let hints: [Hint]
         let captions: [Caption]
         let breaks: [Break]
     }
@@ -61,6 +67,15 @@ import Testing
                     .replacingOccurrences(of: "\u{202F}", with: " ")
             }
             #expect(pieces == item.pieces, "“\(item.text)”")
+        }
+    }
+
+    /// WO-182: the panel's hint breaks only after its "·".
+    @Test func sharedHints() throws {
+        let hints = try Self.cases().hints
+        #expect(!hints.isEmpty)
+        for item in hints {
+            #expect(ListLine.onTwoLines(item.text) == item.hint, "“\(item.text)”")
         }
     }
 

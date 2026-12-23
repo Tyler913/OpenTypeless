@@ -202,13 +202,16 @@ public static class UISnapshots
                 await CaptureTrials(window, directory, language, sizes);
                 window.CloseForExit();
 
-                foreach (var step in Enum.GetValues<OnboardingStep>())
+                // WO-183: and the try step while the microphone's permission is missing, which stands before the box.
+                var steps = Enum.GetValues<OnboardingStep>().Select(step => (Step: step, Missing: false)).ToList();
+                if (language == AppLanguage.En) steps.Add((OnboardingStep.TryIt, true));
+                foreach (var (step, missing) in steps)
                 {
-                    var onboarding = new OnboardingWindow(controller, () => { }, step);
+                    var onboarding = new OnboardingWindow(controller, () => { }, step, permissionMissing: missing);
                     onboarding.Show();
                     await Task.Delay(900);
                     var guide = (FrameworkElement)onboarding.Content;
-                    var file = $"onboarding-{language.RawValue()}-{(int)step + 1}.png";
+                    var file = $"onboarding-{language.RawValue()}-{(int)step + 1}{(missing ? "-permission" : "")}.png";
                     sizes.Add($"{file}: window {onboarding.AppWindow.Size.Width} × {onboarding.AppWindow.Size.Height} px, "
                               + $"client {onboarding.AppWindow.ClientSize.Width} × {onboarding.AppWindow.ClientSize.Height} px, "
                               + $"content {guide.ActualWidth:0} × {guide.ActualHeight:0} DIP");
@@ -263,6 +266,16 @@ public static class UISnapshots
                 await Task.Delay(900);
                 await Capture((FrameworkElement)scratchpad.Content, Path.Combine(directory, $"scratchpad-{language.RawValue()}.png"));
                 scratchpad.CloseForExit();
+                // WO-185: a dozen notes, searched, the one with the match on its third line selected.
+                if (language == AppLanguage.En)
+                {
+                    var searched = new ScratchpadWindow(ScratchpadStore.SampleToSearch());
+                    searched.Show(startNote: false);
+                    searched.ShowSearch(ScratchpadStore.SampleQuery, 2);
+                    await Task.Delay(900);
+                    await Capture((FrameworkElement)searched.Content, Path.Combine(directory, "scratchpad-search-en.png"));
+                    searched.CloseForExit();
+                }
             }
 
             var hud = controller.Hud;
@@ -366,6 +379,7 @@ public static class UISnapshots
             await File.WriteAllLinesAsync(Path.Combine(directory, "clipped.txt"), Clipped);
             Console.WriteLine($"{Clipped.Count} clipped text(s) in clipped.txt");
             await File.WriteAllLinesAsync(Path.Combine(directory, "textrects.txt"), TextRects);
+            await File.WriteAllLinesAsync(Path.Combine(directory, "rows.txt"), TallRows);
             foreach (var line in sizes) Console.WriteLine(line);
             Console.WriteLine($"✓ snapshots in {directory}");
         }
@@ -1705,6 +1719,26 @@ public static class UISnapshots
         }
     }
 
+    /// <summary>
+    /// rows.txt's lines (WO-184), empty when all is well: each settings row laid out taller than its text needs by
+    /// <see cref="TallRowSlack"/> or more, as "<c>&lt;picture&gt;\t&lt;the row's title&gt;\t&lt;how much, in DIPs&gt;</c>". A
+    /// line under a title measured at another width than it's drawn at leaves an empty line under it.
+    /// </summary>
+    private static readonly List<string> TallRows = [];
+
+    /// <summary>Under half a line of the smallest text.</summary>
+    private const double TallRowSlack = 6;
+
+    private static void RecordTallRows(FrameworkElement root, string picture)
+    {
+        foreach (var row in PageBase.Descendants<CardRow>(root))
+        {
+            var slack = row.TextSlack();
+            if (slack >= TallRowSlack)
+                TallRows.Add(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{picture}\t{row.Title}\t{slack:0.0}"));
+        }
+    }
+
     /// <summary>How many lines <paramref name="block"/> shows: its height over one line's, in its font.</summary>
     private static int LinesOf(TextBlock block)
     {
@@ -1903,6 +1937,7 @@ public static class UISnapshots
             throw new InvalidOperationException($"The UI rendered no pixels: {path}");
         AuditTrimmed(element, Path.GetFileName(path));
         RecordTextRects(element, Path.GetFileName(path));
+        RecordTallRows(element, Path.GetFileName(path));
         RecordSidebar(element, Path.GetFileName(path));
         var pixels = (await bitmap.GetPixelsAsync()).ToArray();
         if (popups && element.XamlRoot is { } xamlRoot)

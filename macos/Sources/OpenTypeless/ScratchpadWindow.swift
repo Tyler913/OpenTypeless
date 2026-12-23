@@ -36,6 +36,36 @@ final class ScratchpadStore: ObservableObject {
         return ScratchpadStore(file: nil, notes: notes)
     }
 
+    /// What the picture of the search types (WO-185).
+    static let sampleQuery = "launch"
+
+    /// Twelve notes in every day group for the picture of the search (WO-185; the same on Windows): `sampleQuery` is in a
+    /// title, at a title's end, on a second line and on a third one.
+    static func sampleToSearch() -> ScratchpadStore {
+        let now = Date()
+        let midnight = Calendar.current.startOfDay(for: now)
+        func today(minutesAgo: Double) -> Date { now.addingTimeInterval(-minutesAgo * 60) }
+        func hoursBefore(_ hours: Double) -> Date { midnight.addingTimeInterval(-hours * 3_600) }
+        func daysBefore(_ days: Double) -> Date { midnight.addingTimeInterval(-days * 86_400) }
+        let texts: [(modified: Date, text: String)] = [
+            (today(minutesAgo: 1), "Send the weekly update to the team and mention the new launch date."),
+            (today(minutesAgo: 2), "Call Sam back about the contract."),
+            (hoursBefore(6), "Questions for the design review\n- Which colors in dark mode?\n- Do we keep the old icon for the launch?"),
+            (hoursBefore(9), "Groceries\nMilk, eggs, coffee"),
+            (hoursBefore(12), "Ideas for the offsite\nA walk along the river, then lunch"),
+            (daysBefore(2), "Launch review on Thursday\n- Check the demo setup\n- Draft the release notes"),
+            (daysBefore(3), "Books to read\nThe one Anna talked about"),
+            (daysBefore(4), "Flight on Monday\nLeaves at 9:40, window seat"),
+            (daysBefore(5), "Feedback from Anna\nShe likes the new guide.\nWould move the launch to spring."),
+            (daysBefore(12), "Standup\nWaiting for the new laptops"),
+            (daysBefore(20), "Press list\nAsk Tom who writes about launches in Berlin"),
+            (daysBefore(40), "Gift ideas\nA good pen"),
+        ]
+        return ScratchpadStore(file: nil, notes: Scratchpad(entries: texts.enumerated().map { i, item in
+            ScratchpadNote(id: "sample\(i)", text: item.text, created: item.modified, modified: item.modified)
+        }))
+    }
+
     @discardableResult
     func add() -> String {
         let id = notes.add().id
@@ -99,10 +129,58 @@ final class ScratchpadStore: ObservableObject {
 final class ScratchpadModel: ObservableObject {
     @Published var selection: String?
     @Published var deletedID: String?
+    /// What's typed in the search field; only the notes that hold it are listed.
+    @Published var query = ""
+    /// ⌘F brought the search field up, though there are few notes.
+    @Published private(set) var searching = false
+    /// Goes up when ⌘F asks for the search field: it takes the keyboard.
+    @Published private(set) var searchRequest = 0
+    private var search = ScratchpadSearch()
+    /// The last search, its notes and what it found: a body asks again on every change of anything it shows.
+    private var searched: (query: String, notes: [ScratchpadNote], hits: [ScratchpadSearch.Hit]?)?
     /// The editor's text view, while the window has one.
     weak var textView: NSTextView?
     /// Set when the window opens: the editor takes keyboard focus as soon as it's there.
     var wantsFocus = false
+
+    /// What the search found in `notes`; nil while nothing is typed.
+    func hits(in notes: [ScratchpadNote]) -> [ScratchpadSearch.Hit]? {
+        if let searched, searched.query == query, searched.notes == notes { return searched.hits }
+        let hits = search.hits(query, in: notes)
+        searched = (query, notes, hits)
+        return hits
+    }
+
+    /// The notes the list shows: all of them, or what the search found.
+    func listed(_ store: ScratchpadStore) -> [ScratchpadNote] {
+        let notes = store.notes.notes
+        return hits(in: notes)?.map(\.note) ?? notes
+    }
+
+    /// The search field stands over the list from eight notes on (`ScratchpadSearch.fieldFrom`), or once ⌘F asked for it.
+    func showsSearch(over store: ScratchpadStore) -> Bool {
+        searching || !query.isEmpty || store.notes.notes.count >= ScratchpadSearch.fieldFrom
+    }
+
+    /// ⌘F.
+    func startSearch() {
+        searching = true
+        searchRequest += 1
+    }
+
+    /// Every note listed again, and a field only ⌘F brought up gone.
+    func endSearch() {
+        query = ""
+        searching = false
+    }
+
+    /// A new note, listed (so out of any search), the cursor in it.
+    func startNote(in store: ScratchpadStore) {
+        deletedID = nil
+        endSearch()
+        selection = store.add()
+        focusEditor()
+    }
 
     /// Gives the editor keyboard focus, with the cursor at the end of the note.
     func focusEditor() {
@@ -139,6 +217,7 @@ final class ScratchpadWindowController: NSObject, NSWindowDelegate {
         makeWindowIfNeeded()
         if !wasOpen {
             model.deletedID = nil
+            model.endSearch()
             if let newest = store.notes.notes.first, newest.isBlank {
                 model.selection = newest.id
             } else {
@@ -158,6 +237,7 @@ final class ScratchpadWindowController: NSObject, NSWindowDelegate {
         store.setText(text, of: id)
         store.save()
         model.deletedID = nil
+        model.endSearch()
         model.selection = id
         NSApp.activate(ignoringOtherApps: true)
         window?.makeKeyAndOrderFront(nil)
@@ -174,6 +254,11 @@ final class ScratchpadWindowController: NSObject, NSWindowDelegate {
     }
 
     private static let frameName = "Scratchpad"
+
+    /// ⌘F: the Edit menu's Find…, sent to the key window's delegate (as the settings window takes it).
+    @objc func focusSettingsSearch(_ sender: Any?) {
+        model.startSearch()
+    }
 
     func windowWillClose(_ notification: Notification) {
         store.removeBlank(except: nil)
@@ -268,18 +353,48 @@ struct ScratchpadSidebar: View {
     /// selection would be the accent, a near-black slab with white text.
     private static let selectionFill = Color.dynamic(light: 0x2C2C30, dark: 0xFFFFFF, lightOpacity: 0.08, darkOpacity: 0.16)
 
+    /// The keyboard is in the search field, or in the list.
+    @FocusState private var searchFocused: Bool
+    @FocusState private var listFocused: Bool
+
     var body: some View {
-        // Rows as buttons, so the app draws the selection; ↑ and ↓ move it while the list has the focus, and VoiceOver
-        // hears the selected note as selected.
-        List {
-            // Day groups, as History's (round 9 §4.12): Today, then Earlier.
-            ForEach(ScratchpadDays.groups(store.notes.notes), id: \.title) { group in
+        VStack(spacing: 0) {
+            if model.showsSearch(over: store) { searchField }
+            list
+        }
+        .id(appLanguage)
+        // Moving on from a note never typed in drops it.
+        .onChange(of: model.selection) { _, selection in
+            store.removeBlank(except: selection)
+        }
+        // On the next turn: the field may only just be coming up.
+        .onChange(of: model.searchRequest) { DispatchQueue.main.async { searchFocused = true } }
+        // ⌘N, now that New note is a toolbar button (toolbar items take no key equivalents): a button that isn't drawn.
+        .background {
+            Button(L("新建笔记", "New note")) { model.startNote(in: store) }
+                .keyboardShortcut("n")
+                .opacity(0)
+                .frame(width: 0, height: 0)
+                .accessibilityHidden(true)
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) { undoBar }
+    }
+
+    /// Rows as buttons, so the app draws the selection; ↑ and ↓ move it while the list has the focus, and VoiceOver
+    /// hears the selected note as selected.
+    private var list: some View {
+        let hits = model.hits(in: store.notes.notes)
+        let lines = Dictionary((hits ?? []).map { ($0.note.id, $0.line) }, uniquingKeysWith: { first, _ in first })
+        return List {
+            if let hits, hits.isEmpty { noMatch }
+            // Day groups, as History's (round 9 §4.12): Today, Yesterday, Previous 7 days, Earlier (WO-185).
+            ForEach(Scratchpad.groups(model.listed(store))) { group in
                 Section {
                     ForEach(group.notes) { note in
-                        row(note, selected: note.id == model.selection)
+                        row(note, in: group.day, match: lines[note.id] ?? nil, selected: note.id == model.selection)
                     }
                 } header: {
-                    Text(group.title)
+                    Text(group.day.title)
                         .font(TextStyle.caption.font().weight(.semibold))
                         .foregroundStyle(.secondary)
                 }
@@ -288,47 +403,90 @@ struct ScratchpadSidebar: View {
         .listStyle(.sidebar)
         .focusable()
         .focusEffectDisabled()
+        .focused($listFocused)
         .onMoveCommand { direction in move(direction) }
-        .id(appLanguage)
-        // Moving on from a note never typed in drops it.
-        .onChange(of: model.selection) { _, selection in
-            store.removeBlank(except: selection)
-        }
-        // ⌘N, now that New note is a toolbar button (toolbar items take no key equivalents): a button that isn't drawn.
-        .background {
-            Button(L("新建笔记", "New note")) {
-                model.deletedID = nil
-                model.selection = store.add()
-                model.focusEditor()
-            }
-            .keyboardShortcut("n")
-            .opacity(0)
-            .frame(width: 0, height: 0)
-            .accessibilityHidden(true)
-        }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            if let deleted = model.deletedID {
-                HStack(spacing: 8) {
-                    Text(L("笔记已删除", "Note deleted")).textStyle(.caption).foregroundStyle(.secondary)
-                    Spacer()
-                    Button(L("撤销", "Undo")) {
-                        store.restore(deleted)
-                        model.selection = deleted
-                        model.deletedID = nil
-                    }
-                    .controlSize(.small)
+    }
+
+    /// Over the list (WO-185): the notes that hold what's typed, as it's typed. Esc clears it, then goes back to the
+    /// note; ↓ and Return go into the list.
+    private var searchField: some View {
+        HStack(spacing: Space.s) {
+            Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
+            TextField(L("搜索笔记", "Search notes"), text: $model.query)
+                .textFieldStyle(.plain)
+                .focused($searchFocused)
+                .onExitCommand { leaveSearch() }
+                .onKeyPress(.downArrow, phases: .down) { _ in
+                    enterList()
+                    return .handled
                 }
-                .padding(.horizontal, 16)
-                .padding(.vertical, Space.s)
+                .onSubmit { enterList() }
+            if !model.query.isEmpty {
+                Button { model.query = "" } label: { Image(systemName: "xmark.circle.fill") }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.tertiary)
+                    .accessibilityLabel(L("清除", "Clear"))
             }
+        }
+        .font(TextStyle.body.font())
+        .padding(.horizontal, Space.s)
+        .frame(height: Sheet.controlHeight)
+        .background(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).fill(Self.selectionFill))
+        .padding(.horizontal, 10) // spacing-exempt: on the selection's edges (DESIGN.md, Scratchpad)
+        .padding(.vertical, Space.s)
+    }
+
+    private var noMatch: some View {
+        Text(L("没有符合「\(model.query)」的笔记", "No notes match “\(model.query)”"))
+            .textStyle(.caption)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.vertical, Space.xs)
+    }
+
+    @ViewBuilder private var undoBar: some View {
+        if let deleted = model.deletedID {
+            HStack(spacing: 8) {
+                Text(L("笔记已删除", "Note deleted")).textStyle(.caption).foregroundStyle(.secondary)
+                Spacer()
+                Button(L("撤销", "Undo")) {
+                    store.restore(deleted)
+                    // Listed again, whatever is being searched for.
+                    model.endSearch()
+                    model.selection = deleted
+                    model.deletedID = nil
+                }
+                .controlSize(.small)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, Space.s)
         }
     }
 
-    /// A note in the list, at least 56 tall (round 9 §4.12): its first line in `headline`, on up to two lines; under it when it was last edited and the
-    /// first words of its next line, in `caption`. The selected one is drawn
+    /// Esc: what's typed goes first, then the field gives the keyboard back to the note (and goes, if ⌘F brought it up).
+    private func leaveSearch() {
+        guard model.query.isEmpty else {
+            model.query = ""
+            return
+        }
+        model.endSearch()
+        model.focusEditor()
+    }
+
+    /// ↓ and Return: the keyboard goes to the list, on the first note found unless the one shown is there.
+    private func enterList() {
+        let notes = model.listed(store)
+        guard let first = notes.first else { return }
+        if !notes.contains(where: { $0.id == model.selection }) { model.selection = first.id }
+        listFocused = true
+    }
+
+    /// A note in the list, at least 56 tall (round 9 §4.12): its first line in `headline`, on up to two lines; under it
+    /// when it was last edited (under Yesterday only the time) and the first words of its next line, or of the line a
+    /// search found (`match`), in `caption`. The selected one is drawn
     /// as the settings sidebar draws its page (WO-17): a pill of radius 8, 10 pt in from the row's edges and the row's
     /// full height, behind the title in the text colour.
-    private func row(_ note: ScratchpadNote, selected: Bool) -> some View {
+    private func row(_ note: ScratchpadNote, in day: ScratchpadDay, match: String?, selected: Bool) -> some View {
         // The selected title stays in the text colour, like the other rows' (ink is a shade lighter in dark mode).
         let titleStyle: AnyShapeStyle = note.isBlank && !selected
             ? AnyShapeStyle(HierarchicalShapeStyle.secondary) : AnyShapeStyle(HierarchicalShapeStyle.primary)
@@ -346,11 +504,11 @@ struct ScratchpadSidebar: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .fitProbe(note.isBlank ? L("新笔记", "New note") : note.title, .headline, expected: true)
                 HStack(spacing: Space.s) {
-                    Text(note.modified.shortStamp)
+                    Text(day == .yesterday ? note.modified.appFormatted(time: .shortened) : note.modified.shortStamp)
                         .textStyle(.caption)
                         .foregroundStyle(.secondary)
                         .fixedSize()
-                    if let preview = ScratchpadDays.preview(of: note.text) {
+                    if let preview = match.map(ScratchpadPreview.withoutListMarker) ?? ScratchpadPreview.of(note.text) {
                         Text(preview)
                             .textStyle(.caption)
                             .foregroundStyle(.secondary)
@@ -373,9 +531,9 @@ struct ScratchpadSidebar: View {
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
-    /// ↑ and ↓ move the selection to the note above or below.
+    /// ↑ and ↓ move the selection to the note above or below, among those listed.
     private func move(_ direction: MoveCommandDirection) {
-        let notes = store.notes.notes
+        let notes = model.listed(store)
         guard !notes.isEmpty else { return }
         let index = notes.firstIndex { $0.id == model.selection }
         switch direction {
@@ -419,10 +577,7 @@ struct ScratchpadDetail: View {
                 VStack(spacing: Space.m) {
                     Image(systemName: "note.text").font(.icon(IconSize.hero)).foregroundStyle(.tertiary)
                     Text(L("没有选中的笔记", "No note selected")).textStyle(.body).foregroundStyle(.secondary)
-                    Button(L("新建笔记", "New note")) {
-                        model.selection = store.add()
-                        model.focusEditor()
-                    }
+                    Button(L("新建笔记", "New note")) { model.startNote(in: store) }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
@@ -554,27 +709,11 @@ enum ScratchpadMetrics {
     static let row: CGFloat = 56
 }
 
-/// The notes in day groups, as History's (round 9 §4.12), and the first words of a note's second line for its row.
-enum ScratchpadDays {
-    struct Group {
-        let title: String
-        let notes: [ScratchpadNote]
-    }
-
-    /// Today's notes, then the rest under Earlier; a group with no notes isn't shown.
-    static func groups(_ notes: [ScratchpadNote], now: Date = Date()) -> [Group] {
-        let calendar = Calendar.current
-        let today = notes.filter { calendar.isDate($0.modified, inSameDayAs: now) }
-        let earlier = notes.filter { !calendar.isDate($0.modified, inSameDayAs: now) }
-        var groups: [Group] = []
-        if !today.isEmpty { groups.append(Group(title: L("今天", "Today"), notes: today)) }
-        if !earlier.isEmpty { groups.append(Group(title: L("更早", "Earlier"), notes: earlier)) }
-        return groups
-    }
-
+/// The first words of a note's second line, for its row.
+enum ScratchpadPreview {
     /// The note's second line with text in it, trimmed, without a list's marker ("- ", "* ", "• ", "1. ") and at most 80
     /// characters; nil when it has only one.
-    static func preview(of text: String) -> String? {
+    static func of(_ text: String) -> String? {
         let lines = text.split(whereSeparator: \.isNewline)
             .map { $0.trimmingCharacters(in: .whitespaces) }
             .filter { !$0.isEmpty }
@@ -625,8 +764,8 @@ final class ScratchpadToolbar: NSObject, NSToolbarDelegate, NSToolbarItemValidat
         self.model = model
         self.window = window
         super.init()
-        // The subtitle follows the note shown and its edits; it is set only when its words change (once a minute at
-        // most while typing), so the title bar isn't redrawn on every key.
+        // The subtitle follows the note shown and its edits; it is set only when its words change (a word more, or a
+        // minute later), so the title bar isn't redrawn on every key.
         store.objectWillChange.merge(with: model.objectWillChange)
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in self?.updateSubtitle() }
@@ -693,9 +832,7 @@ final class ScratchpadToolbar: NSObject, NSToolbarDelegate, NSToolbarItemValidat
     }
 
     @objc private func newNote(_ sender: Any?) {
-        model.deletedID = nil
-        model.selection = store.add()
-        model.focusEditor()
+        model.startNote(in: store)
     }
 
     /// Copies the note; the button shows a check for a moment.
@@ -711,16 +848,15 @@ final class ScratchpadToolbar: NSObject, NSToolbarDelegate, NSToolbarItemValidat
     /// Takes the note off the list, with Undo under the list to bring it back; the next note down is selected.
     @objc private func deleteNote(_ sender: Any?) {
         guard let id = model.selection, let note = store.notes.note(id) else { return }
-        let listed = store.notes.notes
-        let index = listed.firstIndex(where: { $0.id == note.id }) ?? 0
+        let index = model.listed(store).firstIndex(where: { $0.id == note.id }) ?? 0
         store.delete(note.id)
-        let rest = store.notes.notes
+        let rest = model.listed(store)
         model.selection = rest.isEmpty ? nil : rest[min(index, rest.count - 1)].id
         // An empty note goes without a trace; one with text can be brought back.
         model.deletedID = note.isBlank ? nil : note.id
     }
 
-    /// "Edited 3:04 AM" under the window's name while a note is shown (objectWillChange fires before the change, so this
+    /// "Edited 3:04 AM · 128 words" under the window's name while a note is shown (objectWillChange fires before the change, so this
     /// reads on the next turn of the run loop).
     private func updateSubtitle() {
         DispatchQueue.main.async { [weak self] in
@@ -728,6 +864,7 @@ final class ScratchpadToolbar: NSObject, NSToolbarDelegate, NSToolbarItemValidat
             var subtitle = ""
             if let id = self.model.selection, let note = self.store.notes.note(id), note.deleted == nil {
                 subtitle = L("编辑于 \(note.modified.shortStamp)", "Edited \(note.modified.shortStamp)")
+                if let length = note.length { subtitle += " · " + length }
             }
             if window.subtitle != subtitle { window.subtitle = subtitle }
             if window.title != L("草稿本", "Scratchpad") { window.title = L("草稿本", "Scratchpad") }

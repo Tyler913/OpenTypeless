@@ -1184,8 +1184,11 @@ public sealed class OnboardingWindow : Window
     private static bool HasColour(global::Windows.UI.Color colour) =>
         Math.Max(colour.R, Math.Max(colour.G, colour.B)) - Math.Min(colour.R, Math.Min(colour.G, colour.B)) >= 24;
 
-    /// <summary>The key's column in a gesture's row: a key with its ring, and a little round it.</summary>
-    private const double GestureKeySide = KeyCapLarge.KeyWidth + 2 * Space.XS;
+    /// <summary>
+    /// The key's column in a gesture's row: a key, the room round it and its 2-px ring. Any narrower and WinUI cuts the
+    /// key's right edge off.
+    /// </summary>
+    private const double GestureKeySide = KeyCapLarge.KeyWidth + 2 * (Space.XS + 2);
     /// <summary>Where a gesture's text, and the hairline over it, start.</summary>
     private const double GestureTextInset = Space.L + GestureKeySide + Space.L;
 

@@ -318,7 +318,7 @@ struct ModelField: View {
 
     var body: some View {
         HStack(spacing: Space.s) {
-            TextField(L("模型 ID", "Model ID"), text: $text, prompt: Text(L("模型 ID", "Model ID")))
+            TextField(L("模型 ID", "Model ID"), text: $text, prompt: Text(L("模型 ID", "Model ID")).foregroundStyle(Sheet.secondary))
                 .labelsHidden()
                 .multilineTextAlignment(.leading)
                 // The sheet's filled field (round 11 §2, `sheetField`).

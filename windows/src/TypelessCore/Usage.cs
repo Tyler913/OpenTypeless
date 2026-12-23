@@ -254,7 +254,7 @@ public static class UsageFormat
     /// </summary>
     public static string Spend(double usd) => LocalNumbers.Current.Spend(usd);
 
-    /// <summary>A price per million tokens or per minute: "$0.75", "$0.006", "$0" (no rounding up to cents).</summary>
+    /// <summary>A price per million tokens or per minute: "$1.50", "$15.00", "$0.006" (<see cref="LocalNumbers.Rate"/>).</summary>
     public static string Rate(double usd) => LocalNumbers.Current.Rate(usd);
 
     /// <summary>"45 s", "12 min", "3 h 12 min", "26 h" (Chinese: "45 秒", "12 分钟", "3 小时 12 分钟").</summary>

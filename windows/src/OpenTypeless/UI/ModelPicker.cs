@@ -1,7 +1,9 @@
 // design-tokens: strict
 // design-spacing: strict (scripts/ci/test_design_tokens.py: padding and spacing on the 4-pt grid, Space)
+using System.Collections.ObjectModel;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Markup;
 using Microsoft.UI.Xaml.Media;
 using OpenTypeless.Services;
@@ -54,6 +56,8 @@ internal sealed class ModelPicker : StackPanel
     private List<string> _recent = [];
     private HashSet<string> _sharedNames = [];
     private bool _setting;
+    /// <summary>What the list shows now.</summary>
+    private ObservableCollection<Line> _lines = [];
 
     /// <summary>Told the model ID picked or typed, the current one included; what holds the picker closes it.</summary>
     public Action<string>? Chosen;
@@ -83,8 +87,8 @@ internal sealed class ModelPicker : StackPanel
         };
         _list.ContainerContentChanging += OnContainerContentChanging;
         // Prices follow a refresh while it's open.
-        Loaded += (_, _) => PriceStore.Shared.Changed += Filter;
-        Unloaded += (_, _) => PriceStore.Shared.Changed -= Filter;
+        Loaded += (_, _) => PriceStore.Shared.Changed += Reprice;
+        Unloaded += (_, _) => PriceStore.Shared.Changed -= Reprice;
         _use.Click += (_, _) => Use(_query.Text.Trim());
         Children.Add(header);
         Children.Add(_query);
@@ -144,9 +148,9 @@ internal sealed class ModelPicker : StackPanel
     private ModelPrice? Price(string id) =>
         _provider is not { } provider ? null : ModelLists.Sample != null ? ModelLists.SamplePrice(id) : PriceStore.Shared.Price(provider, id);
 
-    private void Filter()
+    /// <summary>What the list shows for what's typed.</summary>
+    private List<Line> Lines(string typed)
     {
-        var typed = _query.Text.Trim();
         var shown = ModelChoices.Of(_models, _recent, typed == _model ? "" : typed);
         // What a price is of, at the end of the first heading.
         var note = _models.Any(m => Price(m.Id) != null) ? L("输入 · 输出 / 百万 token", "In · Out / 1M tokens") : null;
@@ -156,7 +160,15 @@ internal sealed class ModelPicker : StackPanel
         if (shown.Others.Count > 0 && shown.Recent.Count > 0) lines.Add(new Line(null, L("其他模型", "Other models")));
         else if (shown.Others.Count > 0 && note != null) lines.Add(new Line(null, L("模型列表", "Models"), note));
         lines.AddRange(shown.Others.Select(id => new Line(id)));
-        _list.ItemsSource = lines;
+        return lines;
+    }
+
+    private void Filter()
+    {
+        var typed = _query.Text.Trim();
+        var lines = Lines(typed);
+        _lines = new ObservableCollection<Line>(lines);
+        _list.ItemsSource = _lines;
         _list.SelectedIndex = _model.Length == 0 ? -1 : lines.FindIndex(line => line.Id == _model);
         _list.Visibility = lines.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         _empty.Visibility = _models.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -166,11 +178,33 @@ internal sealed class ModelPicker : StackPanel
         _use.Visibility = custom ? Visibility.Visible : Visibility.Collapsed;
     }
 
+    /// <summary>
+    /// New prices came in: the rows on screen say them, and the list stays where it was scrolled to (WO-204). The lines are
+    /// the same but for the first heading, which comes with the first price and says what it is of.
+    /// </summary>
+    private void Reprice()
+    {
+        var lines = Lines(_query.Text.Trim());
+        var same = 0;
+        while (same < lines.Count && same < _lines.Count && lines[^(same + 1)] == _lines[^(same + 1)]) same++;
+        while (_lines.Count > same) _lines.RemoveAt(0);
+        for (var i = lines.Count - same - 1; i >= 0; i--) _lines.Insert(0, lines[i]);
+        for (var i = 0; i < _lines.Count; i++)
+        {
+            if (_list.ContainerFromIndex(i) is ListViewItem { ContentTemplateRoot: Border holder } container) Fill(container, holder, _lines[i]);
+        }
+    }
+
     /// <summary>Fills a row in as it comes on screen: only then is its mark looked up and its price worked out.</summary>
     private void OnContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
     {
         if (args.InRecycleQueue || args.Item is not Line line || args.ItemContainer.ContentTemplateRoot is not Border holder) return;
-        var container = args.ItemContainer;
+        Fill(args.ItemContainer, holder, line);
+        args.Handled = true;
+    }
+
+    private void Fill(SelectorItem container, Border holder, Line line)
+    {
         container.MinHeight = RowHeight;
         container.Padding = new Thickness(Space.M, 0, Space.S, 0);
         container.HorizontalContentAlignment = HorizontalAlignment.Stretch;
@@ -197,7 +231,6 @@ internal sealed class ModelPicker : StackPanel
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(container, line.Title);
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(container, line.Note ?? "");
         }
-        args.Handled = true;
     }
 
     private static Grid ModelRow(string id, string name, string? price)

@@ -145,6 +145,19 @@ public struct TranslationTarget: Hashable, Sendable {
         keys + " →\u{00A0}" + unbreakable(name)
     }
 
+    /// The panel's tile's caption on one line (WO-204), the most of it that `fits`: the whole chord and the target
+    /// ("Fn + ⇧ → Englisch"), the key added to the dictation key ("+ Shift → English"), the target alone, else its short
+    /// name ("+ Shift → ZH"). What's left out is in the tile's tooltip.
+    public func panelCaption(keys: String, chord: String, in ui: AppLanguage = AppLanguage.resolved,
+                             fits: (String) -> Bool) -> String {
+        let name = localizedName(in: ui)
+        let added = "+ " + chord
+        let last = Self.chordCaption(keys: added, into: language?.badge ?? String(id.prefix(10)))
+        let ways = [Self.chordCaption(keys: keys, into: name), Self.chordCaption(keys: added, into: name),
+                    "→\u{00A0}" + Self.unbreakable(name)]
+        return ways.first(where: fits) ?? last
+    }
+
     /// What the recording capsule shows while it records or processes a translation.
     public var badge: String { "→ " + (language?.badge ?? String(id.prefix(10))) }
 

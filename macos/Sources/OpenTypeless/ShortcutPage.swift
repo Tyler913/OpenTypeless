@@ -1093,7 +1093,7 @@ struct ShortcutPage: View {
             CardRow(title: L("语言", "Language"),
                     help: L("用它的名字，比如 Italiano、繁體中文、Tiếng Việt",
                             "By its name: Italiano, 繁體中文, Tiếng Việt…")) {
-                TextField(L("语言", "Language"), text: $settings.translationOtherLanguage, prompt: Text(L("语言", "Language")))
+                TextField(L("语言", "Language"), text: $settings.translationOtherLanguage, prompt: Text(L("语言", "Language")).foregroundStyle(Sheet.secondary))
                     .labelsHidden()
                     .multilineTextAlignment(.leading)
                     .sheetField()

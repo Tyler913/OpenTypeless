@@ -52,6 +52,9 @@ struct AboutMeCard: View {
     private enum Metrics {
         static let fieldMin: CGFloat = 200
         static let fieldMax: CGFloat = 320
+        /// The sign-off's text view sets its first character 5 pt in (its line fragment padding, as `NoteEditor` says); the
+        /// two fields of one line start their text on that line too (WO-204).
+        static let lead: CGFloat = 5
         /// The sign-off's box, in lines, before it scrolls.
         static let signOffLines: ClosedRange<Int> = 2...4
     }
@@ -71,7 +74,8 @@ struct AboutMeCard: View {
 
     /// A field of one line.
     private func line(_ field: AboutMe.Field, text: Binding<String>) -> some View {
-        TextField("", text: text, prompt: Text(AboutMeText.example(field))).sheetField()
+        TextField("", text: text, prompt: Text(AboutMeText.example(field)).foregroundStyle(Sheet.secondary))
+            .sheetField(lead: Metrics.lead)
     }
 
     private func row<Box: View>(_ field: AboutMe.Field, text: Binding<String>, @ViewBuilder box: () -> Box) -> some View {

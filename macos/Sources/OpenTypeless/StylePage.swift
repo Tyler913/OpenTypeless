@@ -724,7 +724,7 @@ private struct VocabularyList<Transfer: View>: View {
                 .font(.icon(IconSize.small, weight: .semibold))
                 .foregroundStyle(Sheet.secondary)
                 .accessibilityHidden(true)
-            TextField(prompt, text: $entry, prompt: Text(prompt))
+            TextField(prompt, text: $entry, prompt: Text(prompt).foregroundStyle(Sheet.secondary))
                 .labelsHidden()
                 .textFieldStyle(.plain)
                 .textStyle(.body)
@@ -1150,7 +1150,7 @@ private struct SnippetEditor: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s) {
             fieldLabel(Self.triggerTitle)
-            TextField(Self.triggerTitle, text: $trigger, prompt: Text(L("比如：我的邮箱", "e.g. my email")))
+            TextField(Self.triggerTitle, text: $trigger, prompt: Text(L("比如：我的邮箱", "e.g. my email")).foregroundStyle(Sheet.secondary))
                 .labelsHidden()
                 .multilineTextAlignment(.leading)
                 .sheetField()

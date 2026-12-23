@@ -955,7 +955,7 @@ public static class UISnapshots
         var scale = WindowHelpers.Scale(window.Hwnd);
         var (_, width, height) = SettingsSizes.First(size => size.Prefix == (isEnglish ? "default" : "narrow"));
         var email = SampleModes[0] with { Context = ModeContext.Selection };
-        TrialOutcome.Answered Answer(string text) => new(text, "google/gemini-3.1-flash-lite", ProviderId.OpenRouter, 1.2);
+        TrialOutcome.Answered Answer(string text) => new(text, "google/gemini-3.1-flash-lite", ProviderId.OpenRouter, 1.2, Cost: 0.0004);
         async Task Shown(double distance, string name)
         {
             // Away and back, so the page is built again with the result, at this size.
@@ -1026,7 +1026,7 @@ public static class UISnapshots
         try
         {
             TryIt.Sample = (UiLines.StrengthSampleRaw,
-                new TrialOutcome.Answered(UiLines.StrengthSampleStandard, "google/gemini-3.1-flash-lite", ProviderId.OpenRouter, 1.2), ModeContext.None);
+                new TrialOutcome.Answered(UiLines.StrengthSampleStandard, "google/gemini-3.1-flash-lite", ProviderId.OpenRouter, 1.2, Cost: 0.0004), ModeContext.None);
             await Shown(HomeMode.Dictate, "default", "keys-dictate-en.png");
             TryIt.Sample = null;
             await Shown(HomeMode.Ask, "default", "keys-ask-en.png");

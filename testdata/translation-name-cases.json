@@ -1,5 +1,5 @@
 {
-  "comment": "WO-111: one name for a translation target. names: each listed language (by its code) in each UI language, as sentences, chords and the panel say it (TranslationLanguage.localizedName(in:) / TranslationLanguages.LocalizedName); picker lists keep nativeName. targets: a TranslationTarget's localized and list names. unbreakable / captions: the panel's tile, where the target is one run and the arrow stays with it. Shared by macos/Tests/TypelessCoreTests/TranslationNameTests.swift and windows/tests/TypelessCore.Tests/TranslationNameTests.cs.",
+  "comment": "WO-111: one name for a translation target. names: each listed language (by its code) in each UI language, as sentences, chords and the panel say it (TranslationLanguage.localizedName(in:) / TranslationLanguages.LocalizedName); picker lists keep nativeName. targets: a TranslationTarget's localized and list names. unbreakable / captions: the panel's tile, where the target is one run and the arrow stays with it. panel: the tile's caption on one line (WO-204), the most of it that has at most room characters (a word joiner is none). Shared by macos/Tests/TypelessCoreTests/TranslationNameTests.swift and windows/tests/TypelessCore.Tests/TranslationNameTests.cs.",
   "names": [
     {
       "ui": "en",
@@ -506,6 +506,80 @@
       "keys": "Alt rechts + Shift",
       "name": "vereinfachtes Chinesisch",
       "caption": "Alt rechts + Shift →\u00a0vereinfachtes\u00a0Chinesisch"
+    }
+  ],
+  "panel": [
+    {
+      "ui": "de",
+      "id": "en",
+      "keys": "Fn + ⇧",
+      "chord": "⇧",
+      "room": 20,
+      "caption": "Fn + ⇧ →\u00a0Englisch"
+    },
+    {
+      "ui": "en",
+      "id": "en",
+      "keys": "Right Alt + Shift",
+      "chord": "Shift",
+      "room": 17,
+      "caption": "+ Shift →\u00a0English"
+    },
+    {
+      "ui": "de",
+      "id": "en",
+      "keys": "Alt rechts + Shift",
+      "chord": "Shift",
+      "room": 18,
+      "caption": "+ Shift →\u00a0Englisch"
+    },
+    {
+      "ui": "zh",
+      "id": "en",
+      "keys": "右 Alt + Shift",
+      "chord": "Shift",
+      "room": 13,
+      "caption": "+ Shift →\u00a0英\u2060语"
+    },
+    {
+      "ui": "ru",
+      "id": "en",
+      "keys": "Правый Alt + Shift",
+      "chord": "Shift",
+      "room": 17,
+      "caption": "→\u00a0английский"
+    },
+    {
+      "ui": "de",
+      "id": "pt",
+      "keys": "Alt rechts + Shift",
+      "chord": "Shift",
+      "room": 17,
+      "caption": "→\u00a0Portugiesisch"
+    },
+    {
+      "ui": "de",
+      "id": "zh-Hans",
+      "keys": "Alt rechts + Shift",
+      "chord": "Shift",
+      "room": 17,
+      "caption": "+ Shift →\u00a0ZH"
+    },
+    {
+      "ui": "en",
+      "id": "Italiano",
+      "keys": "Right Alt + Shift",
+      "chord": "Shift",
+      "room": 17,
+      "caption": "→\u00a0Italiano"
+    },
+    {
+      "ui": "en",
+      "id": "Traditional Chinese (Taiwan)",
+      "keys": "Right Alt + Shift",
+      "chord": "Shift",
+      "room": 17,
+      "caption": "+ Shift →\u00a0Traditiona"
     }
   ]
 }

@@ -120,10 +120,12 @@ public struct LocalNumbers: Sendable {
         return currency(number(String(cents / 100) + "." + (fraction < 10 ? "0" : "") + String(fraction)))
     }
 
-    /// A price per million tokens or per minute: "$0.75", "$0.006", "$15" (no rounding up to cents).
+    /// A price per million tokens or per minute: "$1.50", "$15.00", "$0.006". Two decimals from ten cents up (WO-204), so
+    /// prices beside each other line up; under a dollar the digits a price has past them stay ("$0.825").
     public func rate(_ usd: Double) -> String {
-        currency(usd >= 1 ? decimal(usd, digits: 2, minimumDigits: 0)
-                          : decimal(usd, digits: 6, minimumDigits: 0, grouping: false))
+        // From where six decimals round to ten cents.
+        let minimum = usd >= 0.0999995 ? 2 : 0
+        return currency(usd >= 1 ? decimal(usd, digits: 2) : decimal(usd, digits: 6, minimumDigits: minimum, grouping: false))
     }
 
     // MARK: Sizes

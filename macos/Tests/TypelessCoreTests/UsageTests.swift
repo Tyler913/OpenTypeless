@@ -295,7 +295,7 @@ import Testing
         #expect(UsageFormat.money(1234.5) == "$1,234.50")
         #expect(UsageFormat.rate(0.75) == "$0.75")
         #expect(UsageFormat.rate(0.006) == "$0.006")
-        #expect(UsageFormat.rate(15) == "$15")
+        #expect(UsageFormat.rate(15) == "$15.00")
         #expect(UsageFormat.count(12345) == "12,345")
     }
 

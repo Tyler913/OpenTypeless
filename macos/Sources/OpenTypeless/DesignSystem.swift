@@ -2291,7 +2291,7 @@ struct SheetSearchField: View {
                 .font(.icon(IconSize.small, weight: .semibold))
                 .foregroundStyle(Sheet.secondary)
                 .accessibilityHidden(true)
-            TextField(prompt, text: $text, prompt: Text(prompt))
+            TextField(prompt, text: $text, prompt: Text(prompt).foregroundStyle(Sheet.secondary))
                 .labelsHidden()
                 .textFieldStyle(.plain)
                 .textStyle(.body)

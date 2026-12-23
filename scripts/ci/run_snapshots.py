@@ -73,7 +73,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 from check_snapshots import (INK_SHARE, INK_TEXTS, NOT_KEY, PROMPT_MAX, PROMPT_MIN, check, expected_files, has_bottom, has_crowded,
                              has_history_long, has_links, ink_errors, ink_results, inventory, is_blank, new_cut_errors,
-                             prompt_results, read_allow, stale_allowances, unexpected_cuts)
+                             contrast_results, read_allow, stale_allowances, unexpected_cuts)
 import flicker_report
 
 # German and French too: their long words and phrases are the first to show text that is cut off or doesn't fit (each
@@ -1025,7 +1025,7 @@ def main():
                 every_cut.update(cuts)
             # WO-127: the texts that must be seen have ink; a blank or missing one fails only with --ink-gate.
             inks.append((scenario, ink_results(directory)))
-            prompts.append((scenario, prompt_results(directory)))
+            prompts.append((scenario, contrast_results(directory)))
             if args.ink_gate:
                 found.extend(f"{scenario}: {error}" for error in ink_errors(directory))
             # WO-113: both apps write both files in every off-screen scenario, empty when nothing is squeezed or clipped.

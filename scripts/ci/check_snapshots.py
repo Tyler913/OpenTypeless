@@ -101,7 +101,8 @@ number and its unit stand on one baseline, within a point.
 
 The prompts (WO-223, macOS): what an empty field says is quieter than something typed and can still be read. In every
 picture `textrects.txt` has the prompts it shows ("prompt" in a ninth column); in each one's rectangle the strongest ink
-is PROMPT_MIN to PROMPT_MAX to the field's fill. The colour in the code says nothing: SwiftUI drew another.
+is PROMPT_MIN to PROMPT_MAX to the field's fill. The colour in the code says nothing: SwiftUI drew another. A "?" ("help"
+in that column) is at least HELP_MIN.
 """
 import argparse
 import fnmatch
@@ -788,7 +789,8 @@ def check(directory, language, live=False, platform=None, used=False):
             + crowded_errors(sizes, language, live) + history_long_errors(directory, language, live, used)
             + layout_errors(directory, language, live) + sidebar_errors(directory, language, live)
             + panel_height_errors(sizes, language, live) + onboarding_title_errors(directory, language)
-            + number_box_errors(directory) + tall_row_errors(directory) + prompt_errors(directory))
+            + number_box_errors(directory) + tall_row_errors(directory) + prompt_errors(directory)
+            + help_errors(directory))
 
 
 def read_layout(directory):
@@ -1130,6 +1132,9 @@ NUMBER_BOX_TOLERANCE = 1
 # and 5.9:1 in Dark; something typed is over 9:1.
 PROMPT_MIN, PROMPT_MAX = 4.5, 6.5
 PROMPT_MARK = "prompt"
+# A "?" beside a title (WO-223): one was 1.4:1.
+HELP_MIN = 3
+HELP_MARK = "help"
 # Settings rows laid out taller than their text needs (WO-184, Windows): `<picture>\t<row>\t<DIPs>`, empty when none is.
 TALL_ROWS_FILE = "rows.txt"
 
@@ -1155,17 +1160,18 @@ def ink_share(path, band):
     return inked / total
 
 
-def read_text_rects(directory, prompts=False):
+def read_text_rects(directory, mark=None):
     """`textrects.txt` (WO-176) as {picture: [(text, (left, top, right, bottom))]}, the rectangle in fractions of the
     picture's size. {} when the file isn't there; a line that doesn't parse, or a rectangle that isn't wholly in the
-    picture (a text scrolled out of it), is left out. `prompts`: only the empty fields' prompts (PROMPT_MARK)."""
+    picture (a text scrolled out of it), is left out. `mark`: only those with it in the ninth column
+    (PROMPT_MARK, HELP_MARK)."""
     path = Path(directory) / TEXT_RECTS_FILE
     rects = {}
     if not path.is_file():
         return rects
     for line in path.read_text(encoding="utf-8-sig", errors="replace").splitlines():
         columns = line.split("\t")
-        if prompts and columns[8:9] != [PROMPT_MARK]:
+        if mark and columns[8:9] != [mark]:
             continue
         try:
             picture, text = columns[0], columns[1].strip()
@@ -1235,10 +1241,10 @@ def drawn_contrast(image, band):
     return max((contrast(colour, ground) for count, colour in colours if count >= 3), default=1.0)
 
 
-def prompt_results(directory):
-    """WO-223: [(picture, prompt, contrast)] for each prompt `textrects.txt` has in a picture of `directory`."""
+def contrast_results(directory, mark=PROMPT_MARK):
+    """WO-223: [(picture, text, contrast)] for each prompt, or "?", `textrects.txt` has in a picture of `directory`."""
     results = []
-    for picture, texts in read_text_rects(directory, prompts=True).items():
+    for picture, texts in read_text_rects(directory, mark).items():
         try:
             with Image.open(Path(directory) / picture) as opened:
                 image = opened.convert("RGB")
@@ -1253,8 +1259,14 @@ def prompt_errors(directory):
     # A sign by itself ("$") may have no pixel all its own colour at 1x, so it's only never too dark.
     return [f"{picture}: the empty field's “{text}” is {value:.1f}:1 to its field, not {PROMPT_MIN} to {PROMPT_MAX}: "
             + ("as dark as something typed" if value > PROMPT_MAX else "too faint to read, or not drawn")
-            for picture, text, value in prompt_results(directory)
+            for picture, text, value in contrast_results(directory)
             if value > PROMPT_MAX or (value < PROMPT_MIN and sum(map(str.isalnum, text)) > 1)]
+
+
+def help_errors(directory):
+    """WO-223: one error for each "?" too faint to see."""
+    return [f"{picture}: the “{text}” is {value:.1f}:1 to what it stands on, under {HELP_MIN}"
+            for picture, text, value in contrast_results(directory, HELP_MARK) if value < HELP_MIN]
 
 
 def is_blank(share):

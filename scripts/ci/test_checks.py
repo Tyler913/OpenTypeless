@@ -1729,7 +1729,7 @@ class InkChecks(unittest.TestCase):
             folder = Path(directory)
             self.assertEqual(check_snapshots.prompt_errors(folder), [])
             self.assertEqual(draw(folder, light, (0x62, 0x62, 0x62), (0xB0, 0xB0, 0xB0)), [])
-            (_, text, value), = check_snapshots.prompt_results(folder)
+            (_, text, value), = check_snapshots.contrast_results(folder)
             self.assertEqual((text, round(value, 1)), ("For example: Mira", 5.3))
             self.assertEqual(draw(folder, dark, (0xA9, 0xA9, 0xA9), (0x60, 0x60, 0x60)), [])
             for ground, ink, edge in ((light, (0x1C, 0x1C, 0x1C), (0x62, 0x62, 0x62)), (dark, (0xED, 0xED, 0xED), (0xA9, 0xA9, 0xA9))):
@@ -1744,10 +1744,16 @@ class InkChecks(unittest.TestCase):
                 self.assertEqual(len(errors), 1, errors)
                 self.assertTrue(errors[0].startswith("default-en-style.png: the empty field's “For example: Mira” is "), errors)
                 self.assertIn("too faint", errors[0])
+            # A "?" may be as dark as it likes, and no fainter than 3:1.
+            for ink, count in (((0x1C, 0x1C, 0x1C), 0), ((0x62, 0x62, 0x62), 0), ((0xC8, 0xC8, 0xC8), 1)):
+                draw(folder, light, ink, ink, mark="\thelp")
+                self.assertEqual(len(check_snapshots.help_errors(folder)), count, ink)
+                self.assertEqual(check_snapshots.prompt_errors(folder), [])
         # The app marks them so, through the one component every field's prompt goes through.
         sources = ROOT / "macos/Sources/OpenTypeless"
-        self.assertIn(f'(isPrompt ? ["{check_snapshots.PROMPT_MARK}"] : [])', (sources / "FitProbe.swift").read_text(encoding="utf-8"))
-        self.assertIn(".textRect(prompt, isPrompt: true)", (sources / "DesignSystem.swift").read_text(encoding="utf-8"))
+        for mark in (check_snapshots.PROMPT_MARK, check_snapshots.HELP_MARK):
+            self.assertRegex((sources / "FitProbe.swift").read_text(encoding="utf-8"), rf"(?m)^        case {mark}$")
+            self.assertIn(f"measured: .{mark})", (sources / "DesignSystem.swift").read_text(encoding="utf-8"))
 
     def test_a_try_on_the_device_changes_no_setting(self):
         # WO-183: "Try on this Mac / PC" only sets the session's own flag, and leaving the step or closing takes it back.

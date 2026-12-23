@@ -744,7 +744,10 @@ struct HelpTip: View {
         Button(action: click) {
             Image(systemName: "questionmark.circle")
                 .font(.icon(IconSize.small))
-                .foregroundStyle(hovering || pinned ? .secondary : .tertiary)
+                // The token itself: the system's tertiary is a share of the colour it stands in, and in a line that is
+                // secondary already it came out at 1.4:1 (WO-223).
+                .foregroundStyle(hovering || pinned ? Sheet.primary : Sheet.secondary)
+                .textRect(revealed ? "? " + (topic ?? "") : "", measured: .help)
                 .contentShape(Rectangle().inset(by: -3))
         }
         .buttonStyle(.plain)
@@ -892,6 +895,8 @@ struct CardRow<Trailing: View>: View {
     let title: String
     var subtitle: String? = nil
     var help: String? = nil
+    /// The "?" is there without the pointer over the row too: what the row does can't be told without it (WO-223).
+    var showsHelp = false
     /// Whether the control takes the room the title leaves, up to its own maximum width (the Base URL field, WO-63),
     /// rather than its ideal width.
     var growsTrailing = false
@@ -934,7 +939,7 @@ struct CardRow<Trailing: View>: View {
                 .foregroundStyle(Sheet.primary)
                 .fixedSize(horizontal: false, vertical: true)
                 .fitProbe(title, .rowTitle)
-            if let help { HelpTip(text: help, topic: title, revealed: hovering) }
+            if let help { HelpTip(text: help, topic: title, revealed: hovering || showsHelp) }
         }
     }
 
@@ -998,7 +1003,7 @@ struct CardRow<Trailing: View>: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 5) {
                     Text(title).textStyle(.body).fitProbe(title, .body)
-                    if let help { HelpTip(text: help, topic: title, revealed: hovering) }
+                    if let help { HelpTip(text: help, topic: title, revealed: hovering || showsHelp) }
                 }
                 if let lineBeside {
                     Text(lineBeside)
@@ -2361,7 +2366,7 @@ struct FieldPrompt: ViewModifier {
         Text(prompt)
             .foregroundStyle(Sheet.secondary)
             .lineLimit(wraps ? nil : 1)
-            .textRect(prompt, isPrompt: true)
+            .textRect(prompt, measured: .prompt)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }

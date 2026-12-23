@@ -1352,7 +1352,8 @@ public sealed class HelpTip : UserControl
         _body.MaxWidth = 300;
         _button = new Button
         {
-            Content = Ui.Icon(Glyphs.Help, IconSize.Regular, Ui.Tertiary),
+            // Secondary, not tertiary: a "?" has to be seen (WO-223: at least 3:1, as macOS').
+            Content = Ui.Icon(Glyphs.Help, IconSize.Regular, Ui.Secondary),
             Padding = new Thickness(3),
             MinWidth = 0,
             MinHeight = 0,
@@ -2546,8 +2547,8 @@ public sealed class CardRow : UserControl
         _grid.Background = new SolidColorBrush(Colors.Transparent);
         _title.HelpRevealed = false;
         _grid.PointerEntered += (_, _) => _title.HelpRevealed = true;
-        _grid.PointerExited += (_, _) => _title.HelpRevealed = false;
-        _grid.PointerCanceled += (_, _) => _title.HelpRevealed = false;
+        _grid.PointerExited += (_, _) => _title.HelpRevealed = _showsHelp;
+        _grid.PointerCanceled += (_, _) => _title.HelpRevealed = _showsHelp;
         Content = _grid;
     }
 
@@ -2736,6 +2737,15 @@ public sealed class CardRow : UserControl
 
     /// <summary>What the row's title doesn't say, behind a "?" beside it.</summary>
     public string? Help { get => _title.Help; set => _title.Help = value; }
+
+    /// <summary>The "?" is there without the pointer over the row too: what the row does can't be told without it (WO-223).</summary>
+    public bool ShowsHelp
+    {
+        get => _showsHelp;
+        set => _title.HelpRevealed = _showsHelp = value;
+    }
+
+    private bool _showsHelp;
 
     public object? Trailing
     {

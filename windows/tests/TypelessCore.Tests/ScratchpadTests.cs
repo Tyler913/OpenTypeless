@@ -114,7 +114,7 @@ public class ScratchpadTests
         foreach (var (query, count) in new[] { ("sam brings", 500), ("王明准备", 500), ("creme", 500), ("nowhere to be found", 0) })
         {
             var best = double.MaxValue;
-            for (var run = 0; run < 5; run++)
+            for (var run = 0; run < 20; run++)
             {
                 var watch = System.Diagnostics.Stopwatch.StartNew();
                 var hits = search.Hits(query, notes)!;

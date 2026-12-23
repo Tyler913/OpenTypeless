@@ -60,7 +60,9 @@ final class CustomModeServer: URLProtocol {
     private func breakOff(_ text: String) {
         let data = Data(("data: {\"choices\":[{\"delta\":{\"content\":\"\(text)\"}}]}\n\n"
             + "data: {\"choices\":[{\"delta\":{\"content\":\" and\"}}]}\n\n").utf8)
-        let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+        // An event stream, as a provider sends one: without a type, URLSession holds the first bytes back to guess it.
+        let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil,
+                                       headerFields: ["Content-Type": "text/event-stream"])!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: data)
         DispatchQueue.global().asyncAfter(deadline: .now() + 1) { [self] in

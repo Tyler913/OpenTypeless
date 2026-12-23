@@ -454,10 +454,13 @@ public sealed class ScratchpadSearch
             var offset = folded.IndexOf(needle, StringComparison.Ordinal);
             if (offset < 0) continue;
             var characters = new Characters(line);
-            var (first, end) = Place(needle, offset, characters);
+            var (first, end) = FoldsOneToOne(line, offset + needle.Length)
+                ? (offset, offset + needle.Length)
+                : Place(needle, offset, characters);
             if (holdsTitle && end <= TitleShown) return null;
             if (first <= FarIn) return characters.Text(0, characters.Clamp(LineLength));
             // From a word's start where there's one in the characters before the match.
+            characters.Clamp(end);
             var start = first - Lead;
             for (var i = start; i + 1 < first; i++)
             {
@@ -469,6 +472,26 @@ public sealed class ScratchpadSearch
         }
         return null;
     }
+
+    /// <summary>
+    /// Whether each of the first <paramref name="length"/> characters of <paramref name="line"/> is one character, and folds
+    /// to one: ASCII, full-width ASCII, CJK ideographs, "、" and "。", with no two spaces in a row. Then a match is where it
+    /// is in the folded text, and placing it, most of a search's time, isn't needed.
+    /// </summary>
+    private static bool FoldsOneToOne(string line, int length)
+    {
+        if (length > line.Length) return false;
+        for (var i = 0; i < length; i++)
+        {
+            if (!Stands(line[i]) || line[i] == ' ' && i > 0 && line[i - 1] == ' ') return false;
+        }
+        // A mark after the last one would belong to it.
+        return length == line.Length || Stands(line[length]);
+    }
+
+    /// <summary>A character by itself, whatever such character is next to it.</summary>
+    private static bool Stands(char c) => c is (>= ' ' and <= '~') or (>= '\u4E00' and <= '\u9FFF') or (>= '\uFF01' and <= '\uFF5E')
+                                              or '\u3001' or '\u3002';
 
     /// <summary>
     /// Which of <paramref name="characters"/> the match is (its first, and the one after its last), given where it starts
@@ -539,7 +562,9 @@ public sealed class ScratchpadSearch
         {
             while (_starts.Count <= count && _starts[^1] < line.Length)
             {
-                _starts.Add(_starts[^1] + StringInfo.GetNextTextElementLength(line, _starts[^1]));
+                var at = _starts[^1];
+                var alone = Stands(line[at]) && (at + 1 == line.Length || Stands(line[at + 1]));
+                _starts.Add(at + (alone ? 1 : StringInfo.GetNextTextElementLength(line, at)));
             }
             return Math.Min(count, _starts.Count - 1);
         }

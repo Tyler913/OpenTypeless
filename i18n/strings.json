@@ -7874,24 +7874,6 @@
     "fr": "Laissés de côté, cette forme entendue est déjà corrigée (la vôtre est gardée) : {0}",
     "de": "Weggelassen, diese gehörte Form wird schon korrigiert (deine bleibt): {0}"
   },
-  "Lower volume: to 30% while you speak": {
-    "ja": "音量を下げる：話している間は 30% に",
-    "ko": "볼륨 낮추기: 말하는 동안 30%로",
-    "es": "Bajar el volumen: al 30 % mientras hablas",
-    "pt": "Abaixar o volume: para 30 % enquanto você fala",
-    "ru": "Уменьшить громкость: до 30 %, пока вы говорите",
-    "fr": "Baisser le volume : à 30 % pendant que vous parlez",
-    "de": "Leiser stellen: auf 30 %, während du sprichst"
-  },
-  "Lower volume: to 30% · Pause: apps in the volume flyout": {
-    "ja": "音量を下げる：30% に · 一時停止：音量パネルのアプリ",
-    "ko": "볼륨 낮추기: 30%로 · 일시 정지: 볼륨 창의 앱",
-    "es": "Bajar el volumen: al 30 % · Pausar: las apps del control de volumen",
-    "pt": "Abaixar o volume: para 30 % · Pausar: apps no controle de volume",
-    "ru": "Уменьшить громкость: до 30 % · Пауза: приложения в меню громкости",
-    "fr": "Baisser le volume : à 30 % · Pause : les applis du menu du volume",
-    "de": "Leiser stellen: auf 30 % · Pause: Apps im Lautstärkemenü"
-  },
   "No sound from {0}": {
     "ja": "{0} から音が届いていません",
     "ko": "{0}에서 소리가 들어오지 않습니다",
@@ -9422,15 +9404,6 @@
     "fr": "Traduire utilise aussi cette touche — choisissez-en une autre",
     "de": "Übersetzen nutzt diese Taste auch – wähl eine andere"
   },
-  "Version": {
-    "ja": "バージョン",
-    "ko": "버전",
-    "es": "Versión",
-    "pt": "Versão",
-    "ru": "Версия",
-    "fr": "Version",
-    "de": "Version"
-  },
   "When you end with the send key, it's pressed instead": {
     "ja": "送信キーで終えたときは、代わりに送信キーを押します",
     "ko": "보내기 키로 끝내면 대신 보내기 키를 누릅니다",
@@ -10483,5 +10456,41 @@
     "ru": "Проба с распознаванием на этом ПК; настройки не меняются",
     "fr": "Essaie avec la reconnaissance de ce PC ; aucun réglage ne change",
     "de": "Testet mit der Erkennung auf diesem PC; keine Einstellung ändert sich"
+  },
+  "Up to date, checked {0}": {
+    "ja": "最新です（{0} に確認）",
+    "ko": "최신 버전 · {0} 확인",
+    "es": "Al día, comprobado {0}",
+    "pt": "Atualizado, verificado {0}",
+    "ru": "Последняя версия, проверено {0}",
+    "fr": "À jour, vérifié {0}",
+    "de": "Aktuell, geprüft {0}"
+  },
+  "All allowed": {
+    "ja": "すべて許可済み",
+    "ko": "모두 허용됨",
+    "es": "Todo permitido",
+    "pt": "Tudo permitido",
+    "ru": "Всё разрешено",
+    "fr": "Tout autorisé",
+    "de": "Alles erlaubt"
+  },
+  "To 30% while you speak": {
+    "ja": "話している間は 30% に",
+    "ko": "말하는 동안 30%로",
+    "es": "Al 30 % mientras hablas",
+    "pt": "Para 30 % enquanto você fala",
+    "ru": "До 30 %, пока вы говорите",
+    "fr": "À 30 % pendant que vous parlez",
+    "de": "Auf 30 %, während du sprichst"
+  },
+  "Apps in the volume flyout": {
+    "ja": "音量パネルのアプリ",
+    "ko": "볼륨 창의 앱",
+    "es": "Las apps del control de volumen",
+    "pt": "Apps no controle de volume",
+    "ru": "Приложения в меню громкости",
+    "fr": "Les applis du menu du volume",
+    "de": "Apps im Lautstärkemenü"
   }
 }

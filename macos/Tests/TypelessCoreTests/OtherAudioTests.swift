@@ -16,6 +16,15 @@ import Testing
 
     private func number(_ value: Any?) -> Float { (value as! NSNumber).floatValue }
 
+    @Test func itsLineSaysOnlyWhatTheChoiceDoes() {
+        // WO-184: nothing for the choices whose name says it all.
+        #expect(OtherAudio.keepPlaying.line == nil)
+        #expect(OtherAudio.mute.line == nil)
+        #expect(OtherAudio.lower.line?.contains("30") == true)
+        #expect(OtherAudio.pause.line != nil)
+        #expect(OtherAudio.lower.line != OtherAudio.pause.line)
+    }
+
     @Test func storedMatchesSharedCases() throws {
         for item in try Self.cases()["stored"] as! [[String: Any]] {
             let stored = OtherAudio.stored(muteSwitch: item["muteSwitch"] as! Bool, choice: item["choice"] as? String)

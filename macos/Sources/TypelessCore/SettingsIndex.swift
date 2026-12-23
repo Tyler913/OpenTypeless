@@ -219,11 +219,11 @@ public enum SettingsIndex {
         section("general", ("设置文件", "Settings file"), "export, import, backup, 导出, 导入", .both),
         row("general", ("设置文件", "Settings file"), ("导出或导入设置", "Export or import settings"), "export, import, backup, transfer, 备份", .both),
         row("general", ("设置文件", "Settings file"), ("同步文件夹", "Sync folder"), "sync, icloud, onedrive, dropbox, other computer, 同步, 云盘", .both),
-        section("general", ("更新", "Updates"), "update, version, upgrade, 版本, 升级", .both),
+        section("general", ("更新", "Updates"), "update, version, upgrade, check for updates, check now, 版本, 升级, 检查更新", .both),
         row("general", ("更新", "Updates"), ("自动检查更新", "Check automatically"), "auto update, updates, 更新", .both),
         section("general", ("链接", "Links"), "url, scheme, automation, opentypeless, 链接", .both),
         row("general", ("链接", "Links"), ("允许链接开始听写", "Let links start dictation"), "url, automation, shortcuts app, 链接", .both),
-        section("general", ("关于与诊断", "About & diagnostics"), "about, version, log, diagnostics, 关于, 版本, 日志", .both),
+        section("general", ("关于与诊断", "About & diagnostics"), "about, log, diagnostics, 关于, 日志", .both),
         row("general", ("关于与诊断", "About & diagnostics"), ("诊断信息", "Diagnostics"), "log, bug report, debug, 日志, 诊断", .both)
     ]
 

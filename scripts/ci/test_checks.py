@@ -1542,6 +1542,39 @@ class InkChecks(unittest.TestCase):
             self.assertEqual(len(errors), 1, errors)
             self.assertTrue(errors[0].startswith("onboarding-en-4.png: its title starts at"), errors)
 
+    def test_a_number_box_has_its_number_and_unit_on_one_line_and_no_row_an_empty_one(self):
+        # WO-184: Windows drew the number 3 px over its unit, and left an empty line under "Other audio".
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            (folder / "textrects.txt").write_text(
+                "default-en-recording.png\t20\t1000\t500\t1030\t524\t1180\t760\n"
+                "default-en-recording.png\tmin\t1034\t500\t1060\t520\t1180\t760\n", encoding="utf-8")
+            self.assertEqual(check_snapshots.number_box_errors(folder), [])
+
+            def draw(number_bottom, unit_bottom, scale=1, overshoot=0):
+                image = Image.new("RGB", (1180 * scale, 760 * scale), "white")
+                image.paste((239, 239, 237), (980 * scale, 496 * scale, 1090 * scale, 524 * scale))
+                for left, right, bottom, colour in ((1010, 1026, number_bottom, (27, 27, 27)), (1036, 1056, unit_bottom, (100, 100, 100))):
+                    image.paste(colour, (left * scale, (bottom - 10) * scale, right * scale, bottom * scale))
+                if overshoot:
+                    image.paste((200, 200, 200), (1018, number_bottom, 1024, number_bottom + overshoot))
+                image.save(folder / "default-en-recording.png")
+                return check_snapshots.number_box_errors(folder)
+
+            self.assertEqual(draw(514, 514), [])
+            self.assertEqual(draw(514, 515), [])
+            self.assertEqual(draw(514, 513, overshoot=1), [])
+            self.assertEqual(draw(514, 515, scale=2), [])
+            self.assertEqual(draw(511, 514), ["default-en-recording.png: the number box's '20' stands on row 510 and its unit "
+                                              "'min' on row 513"])
+            self.assertEqual(len(draw(511, 514, scale=2)), 1)
+            self.assertEqual(check_snapshots.tall_row_errors(folder), [])
+            (folder / "rows.txt").write_text("", encoding="utf-8")
+            self.assertEqual(check_snapshots.tall_row_errors(folder), [])
+            (folder / "rows.txt").write_text("default-zh-recording.png\t其他声音\t16.0\n", encoding="utf-8")
+            self.assertEqual(check_snapshots.tall_row_errors(folder),
+                             ["default-zh-recording.png: the row '其他声音' is 16.0 DIPs taller than its text"])
+
     def test_a_try_on_the_device_changes_no_setting(self):
         # WO-183: "Try on this Mac / PC" only sets the session's own flag, and leaving the step or closing takes it back.
         swift = (ROOT / "macos/Sources/OpenTypeless/Onboarding.swift").read_text()

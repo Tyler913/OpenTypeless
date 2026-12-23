@@ -367,6 +367,7 @@ public static class UISnapshots
             await File.WriteAllLinesAsync(Path.Combine(directory, "clipped.txt"), Clipped);
             Console.WriteLine($"{Clipped.Count} clipped text(s) in clipped.txt");
             await File.WriteAllLinesAsync(Path.Combine(directory, "textrects.txt"), TextRects);
+            await File.WriteAllLinesAsync(Path.Combine(directory, "rows.txt"), TallRows);
             foreach (var line in sizes) Console.WriteLine(line);
             Console.WriteLine($"✓ snapshots in {directory}");
         }
@@ -1642,6 +1643,26 @@ public static class UISnapshots
         }
     }
 
+    /// <summary>
+    /// rows.txt's lines (WO-184), empty when all is well: each settings row laid out taller than its text needs by
+    /// <see cref="TallRowSlack"/> or more, as "<c>&lt;picture&gt;\t&lt;the row's title&gt;\t&lt;how much, in DIPs&gt;</c>". A
+    /// line under a title measured at another width than it's drawn at leaves an empty line under it.
+    /// </summary>
+    private static readonly List<string> TallRows = [];
+
+    /// <summary>Under half a line of the smallest text.</summary>
+    private const double TallRowSlack = 6;
+
+    private static void RecordTallRows(FrameworkElement root, string picture)
+    {
+        foreach (var row in PageBase.Descendants<CardRow>(root))
+        {
+            var slack = row.TextSlack();
+            if (slack >= TallRowSlack)
+                TallRows.Add(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{picture}\t{row.Title}\t{slack:0.0}"));
+        }
+    }
+
     /// <summary>How many lines <paramref name="block"/> shows: its height over one line's, in its font.</summary>
     private static int LinesOf(TextBlock block)
     {
@@ -1840,6 +1861,7 @@ public static class UISnapshots
             throw new InvalidOperationException($"The UI rendered no pixels: {path}");
         AuditTrimmed(element, Path.GetFileName(path));
         RecordTextRects(element, Path.GetFileName(path));
+        RecordTallRows(element, Path.GetFileName(path));
         RecordSidebar(element, Path.GetFileName(path));
         var pixels = (await bitmap.GetPixelsAsync()).ToArray();
         if (popups && element.XamlRoot is { } xamlRoot)

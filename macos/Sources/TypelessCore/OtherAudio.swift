@@ -59,4 +59,14 @@ public enum OtherAudio: String, CaseIterable, Sendable, Identifiable {
         case .pause: return L("暂停", "Pause")
         }
     }
+
+    /// The line under the row while it's chosen (WO-184): what its name leaves out, how far it's lowered and what's
+    /// paused; nil for the choices whose name says it all.
+    public var line: String? {
+        switch self {
+        case .keepPlaying, .mute: return nil
+        case .lower: return L("说话时降到 30%", "To 30% while you speak")
+        case .pause: return L("音量弹出框里的应用", "Apps in the volume flyout")
+        }
+    }
 }

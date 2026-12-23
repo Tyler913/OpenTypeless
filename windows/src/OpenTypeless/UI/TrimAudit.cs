@@ -27,7 +27,7 @@ public static class TrimAudit
     /// (WO-176), so the ink check finds a text by its words wherever its row is (check_snapshots.py's INK_TEXTS). The same as
     /// macOS' <c>FitProbe.rectPictures</c>.
     /// </summary>
-    public static readonly string[] RectPictures = ["keys-custom-mode-edit-", "keys-custom-mode-context-", "history-redone-", "onboarding-"];
+    public static readonly string[] RectPictures = ["keys-custom-mode-edit-", "keys-custom-mode-context-", "history-redone-", "onboarding-", "default-en-recording"];
 
     /// <summary>Whether <paramref name="block"/> is meant to be cut off (<see cref="Expected"/>).</summary>
     public static bool IsExpected(TextBlock block) => block.GetValue(ExpectedProperty) is true;

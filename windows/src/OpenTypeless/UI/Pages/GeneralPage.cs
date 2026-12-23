@@ -21,6 +21,9 @@ public sealed class GeneralPage : PageBase
     private readonly AppSettings _settings = AppSettings.Shared;
     private readonly CardSection _permissions = new() { Title = L("权限", "Permissions") };
     private readonly CardRow _microphonePermission;
+    private readonly CardRow _keyboardPermission;
+    /// <summary>The two permissions' fold while both are allowed (WO-184); null while one is missing.</summary>
+    private FoldGroup? _permissionsFold;
     private readonly ToggleSwitch _launchToggle = new() { OnContent = "", OffContent = "", MinWidth = 0 };
     private readonly CardSection _preferences;
     private readonly List<UIElement> _showHomeRow = [];
@@ -72,21 +75,20 @@ public sealed class GeneralPage : PageBase
         var recordingPage = part == SettingsPage.Recording;
         var columns = new SheetColumns();
 
-        // Permissions (round 11): a row each, "✓ Allowed" at the end, or "Needed for dictation" and Grant…. Keyboard &
-        // paste is always in place on Windows (nothing to grant).
+        // Permissions (round 11): a row each, "✓ Allowed" at the end, or "Needed for dictation" and Grant…, in a fold while
+        // both are allowed (ShowPermissions, WO-184). Keyboard & paste is always in place on Windows (nothing to grant).
         _microphonePermission = new CardRow
         {
             Glyph = Glyphs.Microphone, Title = L("麦克风", "Microphone"),
             Help = L("用来录下你的语音", "To record your voice"),
         };
-        _permissions.Body.Add(_microphonePermission);
-        _permissions.Body.Add(new CardRow
+        _keyboardPermission = new CardRow
         {
             Glyph = Glyphs.Keyboard, Title = L("键盘与粘贴", "Keyboard & paste"),
             Help = L("用来监听快捷键，并把文字粘贴到光标处。Windows 不需要额外授权，但无法粘贴到以管理员身份运行的程序（此时会复制到剪贴板）。",
                      "To listen for the shortcut and paste text at the cursor. Windows needs no extra permission, but can’t paste into apps running as administrator (the text goes to the clipboard instead)."),
             Trailing = Sheet.Status(L("已允许", "Allowed")),
-        });
+        };
         if (recordingPage) columns.Left.Add(_permissions);
 
         // What happens to the text, then what happens while you talk: one list of ten was a wall of switches.
@@ -133,21 +135,24 @@ public sealed class GeneralPage : PageBase
         var otherAudio = new ComboBox { MinWidth = 0 };
         foreach (var option in otherAudioChoices) otherAudio.Items.Add(option.Title());
         otherAudio.SelectedIndex = Math.Max(0, Array.IndexOf(otherAudioChoices, _settings.OtherAudio.Available(OutputMute.CanPause)));
-        otherAudio.SelectionChanged += (_, _) =>
-        {
-            if (otherAudio.SelectedIndex >= 0 && otherAudio.SelectedIndex < otherAudioChoices.Length)
-                _settings.OtherAudio = otherAudioChoices[otherAudio.SelectedIndex];
-        };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(otherAudio, L("其他声音", "Other audio"));
-        recording.Body.Add(new CardRow
+        var otherAudioRow = new CardRow
         {
             Glyph = Glyphs.Mute, Title = L("其他声音", "Other audio"),
-            // What Lower and Pause do, so the menu's choices say how much and what (round 13c SF-8).
-            Subtitle = L("调低音量：降到 30% · 暂停：音量弹出框里的应用", "Lower volume: to 30% · Pause: apps in the volume flyout"),
+            // Only what the choice made does, where its name leaves something out (WO-184); the rest is in the "?".
+            Subtitle = _settings.OtherAudio.Available(OutputMute.CanPause).Line(),
             Help = L("录音期间其他应用的声音：照常播放、把音量降到 30%、把扬声器静音，或者暂停正在播放的应用（出现在 Windows 媒体控制里的音乐、视频和播客），结束后自动恢复。只恢复它暂停的应用；录音时调过的音量保持不变。",
                      "What other apps' sound does while you record: keep playing, lower the volume to 30%, mute the speakers, or pause the apps that are playing (music, videos and podcasts that show in Windows' media controls). It's put back when you stop: only the apps it paused are resumed, and a volume you changed meanwhile stays."),
             Trailing = otherAudio,
-        });
+        };
+        otherAudio.SelectionChanged += (_, _) =>
+        {
+            if (otherAudio.SelectedIndex < 0 || otherAudio.SelectedIndex >= otherAudioChoices.Length) return;
+            var choice = otherAudioChoices[otherAudio.SelectedIndex];
+            _settings.OtherAudio = choice;
+            otherAudioRow.Subtitle = choice.Line();
+        };
+        recording.Body.Add(otherAudioRow);
         // WO-169: Live preview is how the capsule looks while recording; it stood among the modes on Keys & modes.
         recording.Body.Add(new CardRow
         {
@@ -650,24 +655,25 @@ public sealed class GeneralPage : PageBase
           $"{count} of the file's own modes weren't imported: you can have {CustomModes.Limit} at most.");
 
     /// <summary>
-    /// Update status and the one action that fits it, the automatic-check switch, and what's new when there's an update.
+    /// The version with its update status and the one action that fits it, the automatic-check switch, and what's new when there's an update.
     /// The footer says why an update must be installed by hand.
     /// </summary>
     private void RefreshUpdates()
     {
         _updates.Body.Clear();
         _updates.Footer = _updater.Phase == Updater.UpdatePhase.Available ? _updater.ManualReason : null;
-        // The status ("Last checked 14:32", "Version 2.16 is available") under the switch's title, and the action that
-        // fits it (Check now, Download…, Restart to update) before the switch (round 11, as macOS).
-        var check = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Sheet.ControlGap };
-        if (UpdateAction() is { } action) check.Children.Add(action);
-        check.Children.Add(Toggle(_settings.AutoCheckUpdates, on => _settings.AutoCheckUpdates = on));
+        // The version there is and how it stands ("Up to date, checked 14:32", "Version 2.16 is available"), with the one
+        // action that fits (Check now, Download…, Restart to update). The switch is a row of its own (WO-184: a button and
+        // a switch in one row, and the version in another card). As macOS.
+        _updates.Body.Add(new CardRow
+        {
+            Glyph = Glyphs.Info, Title = $"OpenTypeless {_updater.CurrentVersion}", Subtitle = UpdateStatus(), Trailing = UpdateAction(),
+        });
         _updates.Body.Add(new CardRow
         {
             Glyph = Glyphs.Sync, Title = L("自动检查更新", "Check automatically"),
-            Subtitle = UpdateStatus(),
             Help = L("每天一次，在后台下载，由你决定何时安装", "Once a day. Downloads in the background; installs when you choose"),
-            Trailing = check,
+            Trailing = Toggle(_settings.AutoCheckUpdates, on => _settings.AutoCheckUpdates = on),
         });
         if (_updater.Update is { } update)
         {
@@ -686,8 +692,8 @@ public sealed class GeneralPage : PageBase
     }
 
     /// <summary>
-    /// About &amp; diagnostics (WO-105, as macOS' <c>DiagnosticsSection</c>): the version, and what to paste into a bug
-    /// report with the app's log. The footer says whether the app quit unexpectedly last time (until it's reported).
+    /// About &amp; diagnostics (WO-105, as macOS' <c>DiagnosticsSection</c>): what to paste into a bug report with the
+    /// app's log. The footer says whether the app quit unexpectedly last time (until it's reported).
     /// </summary>
     private void RefreshDiagnostics()
     {
@@ -699,10 +705,6 @@ public sealed class GeneralPage : PageBase
             unclean = L($"OpenTypeless 意外退出：{stamp}", $"OpenTypeless quit unexpectedly: {stamp}");
         }
         _diagnostics.Footer = unclean;
-        _diagnostics.Body.Add(new CardRow
-        {
-            Glyph = Glyphs.Info, Title = L("版本", "Version"), Subtitle = $"OpenTypeless {_updater.CurrentVersion}",
-        });
         // Show log as a text link beside Copy diagnostics (round 11, as macOS).
         var showLog = Sheet.Link(L("显示日志", "Show log"), AppLog.ShowLog);
         var copy = new Button { Content = L("复制诊断信息", "Copy diagnostics") };
@@ -730,7 +732,9 @@ public sealed class GeneralPage : PageBase
                 ? L("上次检查：", "Last checked ") + Formatting.ShortStamp(date)
                 : L("还没有检查过", "Not checked yet"),
             Updater.UpdatePhase.Checking => L("正在检查…", "Checking…"),
-            Updater.UpdatePhase.UpToDate => L("已是最新版本", "You’re up to date"),
+            Updater.UpdatePhase.UpToDate => _updater.LastChecked is { } at
+                ? L($"已是最新版本，{Formatting.ShortStamp(at)} 检查", $"Up to date, checked {Formatting.ShortStamp(at)}")
+                : L("已是最新版本", "You’re up to date"),
             Updater.UpdatePhase.Available => L($"有新版本 {version}", $"Version {version} is available"),
             Updater.UpdatePhase.Downloading => L($"正在下载 {version}… {(int)(_updater.Progress * 100)}%",
                                                  $"Downloading {version}… {(int)(_updater.Progress * 100)}%"),
@@ -886,6 +890,46 @@ public sealed class GeneralPage : PageBase
         RefreshMicrophoneFooter();
     }
 
+    /// <summary>
+    /// The permissions (WO-184): while both are allowed, one row that says so and opens them (two rows of "✓ Allowed" had
+    /// the best place of the page); with the microphone's missing, a row each. As macOS' <c>PermissionsSection</c>.
+    /// </summary>
+    private void ShowPermissions(bool allAllowed)
+    {
+        _permissions.Body.Clear();
+        _permissionsFold?.Remove(_microphonePermission);
+        _permissionsFold?.Remove(_keyboardPermission);
+        _permissionsFold = null;
+        if (!allAllowed)
+        {
+            _permissions.Body.Add(_microphonePermission);
+            _permissions.Body.Add(_keyboardPermission);
+            return;
+        }
+        var header = new CardRow
+        {
+            Glyph = Glyphs.CheckMark, Title = L("麦克风", "Microphone") + " · " + L("键盘与粘贴", "Keyboard & paste"),
+        };
+        var fold = new FoldGroup(header, new ContentControl
+        {
+            Content = Sheet.Status(L("全部已允许", "All allowed")), IsTabStop = false, VerticalAlignment = VerticalAlignment.Center,
+        });
+        fold.Add(_microphonePermission);
+        fold.Add(_keyboardPermission);
+        // The chevron ends on the column's edge, as the Links fold's (its button has 8 px round the glyph).
+        if (header.Trailing is FrameworkElement end) end.Margin = new Thickness(0, 0, -Space.S, 0);
+        _permissionsFold = fold;
+        _permissions.Body.Add(fold);
+    }
+
+    /// <summary>A landing on a permission's row (search, Home's setup issues) opens the fold it's in (WO-184).</summary>
+    protected override bool RevealForLanding(string section, string? row)
+    {
+        if (row == null || section != _permissions.Title || _permissionsFold is not { IsOpen: false } fold) return false;
+        fold.IsOpen = true;
+        return true;
+    }
+
     private bool? _micShown;
 
     /// <summary>
@@ -897,6 +941,7 @@ public sealed class GeneralPage : PageBase
         var granted = Permissions.MicrophoneGranted;
         if (_micShown == granted) return;
         _micShown = granted;
+        ShowPermissions(granted);
         if (granted)
         {
             _microphonePermission.Trailing = Sheet.Status(L("已允许", "Allowed"));

@@ -438,11 +438,8 @@ public sealed class HistoryPage : PageBase
         title.TextTrimming = TextTrimming.CharacterEllipsis;
         title.VerticalAlignment = VerticalAlignment.Center;
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(title, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level1);
-        var left = new StackPanel
-        {
-            Orientation = Orientation.Horizontal, Spacing = Space.S, VerticalAlignment = VerticalAlignment.Center,
-            Children = { title, new HelpTip(Help, SettingsPage.History.Title()) { VerticalAlignment = VerticalAlignment.Center } },
-        };
+        var left = TextRow.Before(title, new HelpTip(Help, SettingsPage.History.Title()) { VerticalAlignment = VerticalAlignment.Center }, Space.S);
+        left.VerticalAlignment = VerticalAlignment.Center;
         var export = ExportButton();
         var transcribe = _headTranscribe = TranscribeButton();
         Sheet.Shape(export);
@@ -1730,11 +1727,12 @@ public sealed class HistoryPage : PageBase
     /// </summary>
     private StackPanel CleanupChangesView(DictationRecord record, ChangeNavigation navigation)
     {
-        var changesItem = new SelectorBarItem { Text = L("改动", "Changes") };
-        var rawItem = new SelectorBarItem { Text = L("原始转写", "Raw transcript") };
-        var selector = new SelectorBar { Items = { changesItem, rawItem }, Margin = new Thickness(-Space.XS, 0, 0, 0) };
-        selector.SelectedItem = changesItem;
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(selector, RedoMenu.ChangesTitle(record));
+        // The settings pages' segments, as macOS has here (WO-191): the underlined tabs were the only ones in the app.
+        const int changesIndex = 0, rawIndex = 1;
+        var selector = new SegmentedChoice([L("改动", "Changes"), L("原始转写", "Raw transcript")], changesIndex, RedoMenu.ChangesTitle(record))
+        {
+            HorizontalAlignment = HorizontalAlignment.Left,
+        };
         var shown = new Border();
         // The comparison, once it's worked out and the dictation's text has had its turn to be drawn.
         Task<Compared?>? ready = null;
@@ -1745,7 +1743,7 @@ public sealed class HistoryPage : PageBase
             rendering = true;
             try
             {
-                if (ReferenceEquals(selector.SelectedItem, rawItem) && ready is not { IsCompletedSuccessfully: true, Result: null })
+                if (selector.Selected == rawIndex && ready is not { IsCompletedSuccessfully: true, Result: null })
                 {
                     shown.Child = EarlierText(record.RawText);
                 }
@@ -1757,7 +1755,7 @@ public sealed class HistoryPage : PageBase
                 {
                     // Nothing to compare when it's too long (past CleanupDiff.MaxCells: two texts of some 20,000 characters
                     // that differ throughout, rare): the raw transcript is all there is.
-                    selector.SelectedItem = rawItem;
+                    selector.Selected = rawIndex;
                     selector.IsEnabled = false;
                     shown.Child = new StackPanel
                     {
@@ -1782,7 +1780,7 @@ public sealed class HistoryPage : PageBase
                 rendering = false;
             }
         }
-        selector.SelectionChanged += (_, _) => Render();
+        selector.SelectionChanged = _ => Render();
         // A picture is taken with it drawn; a short one that's been compared before shows with the text, with no flicker.
         if (UISnapshots.Active) ready = Comparison(record);
         else if (KnownComparison(record) is { IsCompletedSuccessfully: true } known && known.Result is { Blocks.IsLong: false }) ready = known;
@@ -2380,7 +2378,8 @@ public sealed class HistoryPage : PageBase
         var text = Ui.Text(name, TextRole.Detail, Sheet.SecondaryBrush);
         text.TextTrimming = TextTrimming.CharacterEllipsis;
         text.MaxLines = 1;
-        return new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S, Children = { Ui.Icon(Glyphs.Page, IconSize.Small, Sheet.SecondaryBrush), text } };
+        ToolTipService.SetToolTip(text, name);
+        return TextRow.After(Ui.Icon(Glyphs.Page, IconSize.Small, Sheet.SecondaryBrush), text, Space.S);
     }
 
     /// <summary>How far a file being transcribed has got: a bar when that can be measured, moving dots otherwise.</summary>
@@ -2953,6 +2952,10 @@ public sealed class HistoryPage : PageBase
         var fade = PageFade(DetailFade, BarBand);
         Grid.SetRow(fade, 2);
         layout.Children.Add(fade);
+        // Docked, the text ends above the bar, so the fade alone stands there (WO-191: a line was cut through its middle).
+        var dockedFade = PageFade(DetailFade);
+        Grid.SetRow(dockedFade, 2);
+        layout.Children.Add(dockedFade);
         // Centred under the text's column (WO-99), not the whole pane.
         var barHost = TextColumn(floating);
         barHost.VerticalAlignment = VerticalAlignment.Bottom;
@@ -2964,7 +2967,9 @@ public sealed class HistoryPage : PageBase
         {
             Grid.SetRow(barHost, docked ? 3 : 2);
             fade.Visibility = docked ? Visibility.Collapsed : Visibility.Visible;
-            body.Padding = new Thickness(Space.L, Space.L, Space.L, Space.L + (docked ? 0 : BarClearance));
+            dockedFade.Visibility = docked ? Visibility.Visible : Visibility.Collapsed;
+            // Scrolled to its end, the last line stands clear of the fade.
+            body.Padding = new Thickness(Space.L, Space.L, Space.L, docked ? DetailFade + Space.S : Space.L + BarClearance);
             floating.Margin = new Thickness(Space.L, docked ? Space.S : 0, Space.L, Space.L);
         };
         _dockBar(_layout.Compact);

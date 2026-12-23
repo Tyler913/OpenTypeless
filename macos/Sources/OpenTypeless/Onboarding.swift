@@ -204,7 +204,7 @@ struct OnboardingView: View {
                     .keyboardShortcut(.defaultAction)
                     .disabled(!onDevice && trimmedKey.isEmpty)
             case .tryIt:
-                SkipButton(title: L("跳过", "Skip"), action: { go(.done) })
+                // One way on (WO-193): a Skip beside it did the same.
                 Spacer()
                 Button(needsKey ? L("不试了，继续", "Continue without trying") : L("继续", "Continue")) { go(.done) }
                     .buttonStyle(InkButtonStyle())
@@ -213,7 +213,7 @@ struct OnboardingView: View {
                 Button(L("开始使用", "Start dictating"), action: finish).buttonStyle(InkButtonStyle())
             }
         }
-        .padding(.horizontal, 28)
+        .padding(.horizontal, StepFrame.side)
         .padding(.bottom, Space.xl)
         .frame(height: 76)
     }
@@ -298,6 +298,8 @@ private struct SkipButton: View {
                 .padding(.vertical, Space.xs)
         }
         .buttonStyle(HoverButtonStyle())
+        // Its text, not its padding, at the steps' side, as far in as Continue is at the other (WO-193).
+        .padding(.leading, -Space.m)
     }
 }
 

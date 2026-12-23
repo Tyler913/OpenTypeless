@@ -1027,6 +1027,18 @@ internal sealed class SegmentedChoice : UserControl
     /// <summary>Told the index picked.</summary>
     public Action<int>? SelectionChanged;
 
+    /// <summary>The index chosen. Setting it from code tells nobody.</summary>
+    public int Selected
+    {
+        get => _selected;
+        set
+        {
+            if (value == _selected) return;
+            _selected = value;
+            Apply();
+        }
+    }
+
     public SegmentedChoice(IReadOnlyList<string> labels, int selected, string name)
     {
         _selected = selected;

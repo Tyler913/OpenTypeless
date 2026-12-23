@@ -1258,8 +1258,9 @@ private struct HistoryDetail: View {
                         }
                     }
                     .padding(Space.l)
-                    // The text scrolls under the bar; its last line clears it. Docked, the bar is under the text.
-                    .padding(.bottom, docked ? 0 : Self.barClearance)
+                    // The text scrolls under the bar; its last line clears it. Docked, the bar is under the text, whose last
+                    // line clears the fade alone (WO-191), as on Windows.
+                    .padding(.bottom, docked ? Self.fade + Space.s - Space.l : Self.barClearance)
                     .frame(maxWidth: Self.column, alignment: .leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     // Its start, which Use this version scrolls to (WO-174).

@@ -135,7 +135,7 @@ public sealed class OnboardingWindow : Window
         VerticalContentAlignment = VerticalAlignment.Stretch,
         ContentTransitions = new TransitionCollection { new ContentThemeTransition { HorizontalOffset = 48 } },
     };
-    private readonly Grid _footer = new() { Padding = new Thickness(28, 0, 28, 24), Height = 76 };
+    private readonly Grid _footer = new() { Padding = new Thickness(StepSide, 0, StepSide, 24), Height = 76 };
     private readonly DispatcherQueueTimer _permissionTimer;
     private OnboardingStep _step;
     private bool _closingForExit;
@@ -354,13 +354,13 @@ public sealed class OnboardingWindow : Window
         switch (_step)
         {
             case OnboardingStep.Welcome:
-                _footer.Children.Add(SkipButton(L("跳过引导", "Skip the tour"), Close, HorizontalAlignment.Left));
+                _footer.Children.Add(SkipButton(L("跳过引导", "Skip the tour"), Close));
                 var next = PrimaryButton(L("继续", "Continue"), () => Go(OnboardingStep.Provider));
                 next.Loaded += (_, _) => next.Focus(FocusState.Programmatic);
                 _footer.Children.Add(next);
                 break;
             case OnboardingStep.Provider:
-                _footer.Children.Add(SkipButton(L("稍后设置", "Set up later"), () => Go(OnboardingStep.TryIt), HorizontalAlignment.Left));
+                _footer.Children.Add(SkipButton(L("稍后设置", "Set up later"), () => Go(OnboardingStep.TryIt)));
                 _continue = _onDevice
                     ? PrimaryButton(L("使用本机识别", "Use on-device recognition"), UseOnDevice)
                     : PrimaryButton(L("继续", "Continue"), SaveKey);
@@ -368,7 +368,7 @@ public sealed class OnboardingWindow : Window
                 _footer.Children.Add(_continue);
                 break;
             case OnboardingStep.TryIt:
-                _footer.Children.Add(SkipButton(L("跳过", "Skip"), () => Go(OnboardingStep.Done), HorizontalAlignment.Left));
+                // One way on (WO-193): a Skip beside it did the same.
                 _footer.Children.Add(PrimaryButton(NeedsKey ? L("不试了，继续", "Continue without trying") : L("继续", "Continue"),
                                                    () => Go(OnboardingStep.Done)));
                 break;
@@ -378,16 +378,18 @@ public sealed class OnboardingWindow : Window
         }
     }
 
-    private static Button SkipButton(string text, Action action, HorizontalAlignment alignment)
+    private static Button SkipButton(string text, Action action)
     {
         var button = new Button
         {
             Content = Ui.Text(text, TextRole.Body, foreground: Ui.Secondary),
-            HorizontalAlignment = alignment,
+            HorizontalAlignment = HorizontalAlignment.Left,
             VerticalAlignment = VerticalAlignment.Center,
             Background = new SolidColorBrush(Colors.Transparent),
             BorderThickness = new Thickness(0),
             Padding = new Thickness(Space.M, Space.XS, Space.M, Space.XS),
+            // Its text, not its padding, at the steps' side, as far in as Continue is at the other (WO-193).
+            Margin = new Thickness(-Space.M, 0, 0, 0),
         };
         button.Click += (_, _) => action();
         return button;
@@ -894,12 +896,11 @@ public sealed class OnboardingWindow : Window
     /// In the box's place while there's no key: what's missing and the ways on (WO-183), the same as macOS'. The try on
     /// this PC is offered only once its model is there, and never in the snapshots, whose picture would depend on it.
     /// </summary>
-    private NoticeBar KeyNotice()
+    private Border KeyNotice()
     {
         var add = new Button { Content = L("填写 API Key", "Add a key"), Style = (Style)Application.Current.Resources["AccentButtonStyle"] };
         add.Click += (_, _) => Go(OnboardingStep.Provider);
-        // The InfoBar leaves no room of its own under its content.
-        var ways = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S, Margin = new Thickness(0, 0, Space.L, Space.L), Children = { add } };
+        var ways = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S, Children = { add } };
         if (!UISnapshots.Active && SpeechModel.Shared.IsReady)
         {
             var here = new Button { Content = L("在这台电脑上试试", "Try on this PC") };
@@ -907,7 +908,7 @@ public sealed class OnboardingWindow : Window
             here.Click += (_, _) => TryOnDevice();
             ways.Children.Add(here);
         }
-        return new NoticeBar(Glyphs.Key, Tint.Orange, L("还没有填写 API Key，听写暂时用不了。", "There's no API key yet, so dictation can't work."), ways);
+        return WarningNotice.Make(Glyphs.Key, L("还没有填写 API Key，听写暂时用不了。", "There's no API key yet, so dictation can't work."), ways, below: true);
     }
 
     /// <summary>

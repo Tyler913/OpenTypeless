@@ -156,12 +156,7 @@ public abstract class PageBase : UserControl
         // holds the rest. As macOS's VoiceOver hint.
         var description = PageHue.Subtitle(page);
         if (description.Length > 0) Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(_titleText, description);
-        var title = _titleRow = new StackPanel
-        {
-            Orientation = Orientation.Horizontal, Spacing = Space.S,
-            Children = { _titleText },
-        };
-        if (help != null) title.Children.Add(new HelpTip(help, page.Title()));
+        var title = _titleRow = TextRow.Before(_titleText, help != null ? new HelpTip(help, page.Title()) : null, Space.S);
         var header = _header = new Grid { ColumnSpacing = 12, MinHeight = Space.XXL };
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -302,7 +297,7 @@ public abstract class PageBase : UserControl
     }
 
     /// <summary>The title and its "?", which <see cref="ShowBack"/> takes the place of.</summary>
-    private readonly StackPanel _titleRow;
+    private readonly Grid _titleRow;
     private Button? _back;
 
     /// <summary>A landing's <see cref="RevealForLanding"/>, asked of an embedded page by the page that holds it.</summary>

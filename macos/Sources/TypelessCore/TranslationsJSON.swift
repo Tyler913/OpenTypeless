@@ -3083,15 +3083,6 @@ extension Translations {
     "fr": "Les raccourcis Ctrl + Alt bloquent les caractères AltGr",
     "de": "Kürzel mit Strg + Alt blockieren AltGr-Zeichen"
   },
-  "Skip": {
-    "ja": "スキップ",
-    "ko": "건너뛰기",
-    "es": "Omitir",
-    "pt": "Pular",
-    "ru": "Пропустить",
-    "fr": "Passer",
-    "de": "Überspringen"
-  },
   "Step {0} of {1}": {
     "ja": "ステップ {0}/{1}",
     "ko": "{1}단계 중 {0}단계",

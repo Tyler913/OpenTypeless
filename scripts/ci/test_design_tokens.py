@@ -606,6 +606,33 @@ def lint_spacing(text, swift, where="<text>", xaml=None):
     return problems
 
 
+def clipped_trims(text, where="<text>"):
+    """The C# texts that ask for "…" (TextTrimming) but are put in a horizontal StackPanel (WO-191). It gives its children
+    endless width, so they never trim: they're cut off mid-letter. A text with a MaxWidth of its own does trim. Read a
+    method at a time (up to a brace four spaces in); TextRow lays the same line out so that the text gives way."""
+    problems = []
+    for method in re.split(r"\n    \}\n", text.replace("\r\n", "\n")):
+        bounded = set(re.findall(r"(\w+)\.MaxWidth = ", method))
+        trimmed = set(re.findall(r"(\w+)\.TextTrimming = TextTrimming\.\w+Ellipsis", method)) - bounded
+        if not trimmed:
+            continue
+        for panel in re.finditer(r"(?:(\w+) = )?new StackPanel\s*(?:\(\)\s*)?\{", method):
+            end, depth = panel.end(), 1
+            while depth and end < len(method):
+                depth += {"{": 1, "}": -1}.get(method[end], 0)
+                end += 1
+            body = method[panel.end():end]
+            if "Orientation.Horizontal" not in body:
+                continue
+            children = re.search(r"Children = \{(.*)\}", body, re.S)
+            names = set(re.findall(r"\w+", children.group(1))) if children else set()
+            if panel.group(1):
+                names |= set(re.findall(r"\b" + panel.group(1) + r"\.Children\.Add\((\w+)\)", method))
+            problems += [f"{where}: {name} trims with an ellipsis but stands in a horizontal StackPanel, which cuts it off; "
+                         f"use TextRow" for name in sorted(names & trimmed)]
+    return problems
+
+
 def source_files(folder, extension):
     for directory, _, files in os.walk(folder):
         if os.sep + "obj" in directory or os.sep + "bin" in directory:
@@ -800,9 +827,28 @@ class RepositoryTokens(unittest.TestCase):
                 problems += lint_spacing(read(path), swift, relative(path))
         self.assertFalse(problems, "\n".join(problems))
 
+    def test_trimmed_text_is_not_in_a_horizontal_stack(self):
+        problems = []
+        for path in source_files(CS_SOURCES, ".cs"):
+            problems += clipped_trims(read(path), relative(path))
+        self.assertFalse(problems, "\n".join(problems))
+
 
 class Parser(unittest.TestCase):
     """The checks themselves, on small samples."""
+
+    def test_finds_a_trimmed_text_in_a_horizontal_stack(self):
+        def method(panel, extra=""):
+            return ("    Element Row()\n    {\n        text.TextTrimming = TextTrimming.CharacterEllipsis;\n"
+                    f"{extra}        {panel}\n    }}\n")
+        inline = "return new StackPanel { Orientation = Orientation.Horizontal, Children = { Icon(a, new B { C = 1 }), text } };"
+        added = "var row = new StackPanel { Orientation = Orientation.Horizontal };\n        row.Children.Add(text);"
+        self.assertEqual(1, len(clipped_trims(method(inline))))
+        self.assertEqual(1, len(clipped_trims(method(added))))
+        # Bounded by itself, in a vertical stack, or in another method: fine.
+        self.assertEqual([], clipped_trims(method(inline, "        text.MaxWidth = 240;\n")))
+        self.assertEqual([], clipped_trims(method("return new StackPanel { Children = { text } };")))
+        self.assertEqual([], clipped_trims(method("return text;") + "    Other()\n    {\n        " + inline + "\n    }\n"))
 
     def test_reads_swift_and_csharp_token_lines(self):
         swift = parse_tokens("""

@@ -534,7 +534,7 @@ public sealed partial class SettingsWindow : Window
         text.VerticalAlignment = VerticalAlignment.Center;
         return new Button
         {
-            Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S, Children = { dot, text } },
+            Content = TextRow.After(dot, text, Space.S),
             Height = StatusHeight,
             CornerRadius = new CornerRadius(StatusHeight / 2),
             Padding = new Thickness(Space.M, 0, Space.M, 0),

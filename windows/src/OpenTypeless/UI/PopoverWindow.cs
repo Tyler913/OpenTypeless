@@ -1294,7 +1294,7 @@ public sealed class PopoverWindow : Window
                 if (SetupIssues.Anchor(_settings, page) is { } anchor) OpenLanded(anchor);
                 else _openSettings(page);
             };
-            stack.Children.Add(SetupNotice(text, fix));
+            stack.Children.Add(WarningNotice.Make(Glyphs.Warning, text, fix));
         }
         if (failed != null)
         {
@@ -1310,40 +1310,6 @@ public sealed class PopoverWindow : Window
         }
         if (update != null) stack.Children.Add(update);
         return stack;
-    }
-
-    /// <summary>
-    /// What needs setting up, as macOS' banner draws it (round 9b judge): the warning glyph, the text (wrapping when it
-    /// must) and the action in a column of its own at the end, on one line however long the text, on the warning colour
-    /// at 12 % with the card's hairline. An InfoBar put its button after the text and, in German, on a line of its own.
-    /// </summary>
-    private Border SetupNotice(string text, Button action)
-    {
-        var theme = Brand.ThemeOf(_root);
-        var highContrast = Brand.HighContrast;
-        var icon = Ui.Icon(Glyphs.Warning, IconSize.Medium, Brand.WarningBrush, filled: true);
-        icon.VerticalAlignment = VerticalAlignment.Center;
-        var message = Ui.Text(text, TextRole.Body, wrap: true);
-        message.VerticalAlignment = VerticalAlignment.Center;
-        action.VerticalAlignment = VerticalAlignment.Center;
-        var grid = new Grid { ColumnSpacing = Space.S };
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.Children.Add(icon);
-        Grid.SetColumn(message, 1);
-        grid.Children.Add(message);
-        Grid.SetColumn(action, 2);
-        grid.Children.Add(action);
-        return new Border
-        {
-            Background = highContrast ? Palette.Theme("ControlFillColorSecondaryBrush") : Brand.Brush(Brand.Warning, theme, 0.12),
-            BorderBrush = Palette.Theme("CardStrokeColorDefaultBrush"),
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(Radius.Overlay),
-            Padding = new Thickness(Space.M, Space.S, Space.S, Space.S),
-            Child = grid,
-        };
     }
 
     /// <summary>A downloaded update, or one that has to be downloaded by hand.</summary>

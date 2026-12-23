@@ -326,6 +326,8 @@ public static class UISnapshots
                 // A long, real error, to check that it wraps instead of losing its end.
                 ("hud-error", new HudPhase.Error(L("需要麦克风权限：设置 → 隐私和安全性 → 麦克风",
                                                    "Microphone access needed: Settings → Privacy & security → Microphone")), HudPosition.Bottom, ""),
+                // WO-219: what may be wrong with a mode's answer, the missing word cut in its middle; a click opens History.
+                ("hud-check", new HudPhase.Check(ModeFault.Word.Note("Donaudampfschifffahrtsgesellschaft"), ""), HudPosition.Bottom, ""),
                 // The live preview above the capsule at the bottom of the screen, and below it at the top (or under the cursor).
                 ("hud-preview", new HudPhase.Recording(), HudPosition.Bottom, words),
                 ("hud-top", new HudPhase.Recording(), HudPosition.Top, words),

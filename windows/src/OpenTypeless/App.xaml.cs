@@ -153,6 +153,13 @@ public partial class App : Application
             _settingsWindow.Show(target, landsOnIssue: false, from: SettingsOpenSource.Link);
             _settingsWindow.Land(new SettingsAnchor(target, section, row));
         };
+        // The capsule's "Check: … · Show" (WO-219): History, on that dictation.
+        _controller.ShowInHistoryRequested += record =>
+        {
+            _settingsWindow ??= new SettingsWindow(_controller);
+            _settingsWindow.Show(SettingsPage.History, landsOnIssue: false, from: SettingsOpenSource.Link);
+            _settingsWindow.ShowInHistory(record);
+        };
         var dispatcher = DispatcherQueue.GetForCurrentThread();
         _dispatcher = dispatcher;
         // The sync folder, if one is picked (WO-76): synced now, then on every change.

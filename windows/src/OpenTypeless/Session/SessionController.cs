@@ -91,6 +91,8 @@ public sealed partial class SessionController
     public event Action<string?>? OpenSettingsRequested;
     /// <summary>Asks the app to open the settings window on a page's section (and row): page, section, row.</summary>
     public event Action<string, string, string?>? LandSettingsRequested;
+    /// <summary>Asks the app to open History on a dictation, by ID, its comparison open (WO-219).</summary>
+    public event Action<string>? ShowInHistoryRequested;
 
     /// <summary>
     /// Asks for Settings on <paramref name="page"/>, landing on <paramref name="section"/> (and <paramref name="row"/> in
@@ -322,6 +324,7 @@ public sealed partial class SessionController
         hudModel.CancelRequested += CapsuleCancelled;
         hudModel.FinishRequested += FinishPressed;
         hudModel.ChangeMicrophoneRequested += ChangeMicrophone;
+        hudModel.ShowCheckRequested += ShowCheck;
         // The Ask card gone for good (✕, Esc, Insert, Copy, Scratchpad, the idle clock, a key or a click elsewhere): its
         // conversation ends with it (WO-96).
         AskCard.Closed += () => _askConversation = AskConversation.After(AskConversation.Outcome.CardClosed, _askConversation);
@@ -996,6 +999,25 @@ public sealed partial class SessionController
         AppLog.Info("hud", "no-sound notice: Change");
         EscapePressed();
         LandSettingsRequested?.Invoke("recording", L("麦克风", "Microphone"), L("输入设备", "Input device"));
+    }
+
+    /// <summary>The capsule's "Check: 45 is missing · Show" (WO-219): History opens on that entry, its comparison open.</summary>
+    private void ShowCheck(string record)
+    {
+        AppLog.Info("hud", "mode check: Show");
+        Hud.Show(new HudPhase.Hidden());
+        ShowInHistoryRequested?.Invoke(record);
+    }
+
+    /// <summary>
+    /// Says after a mode's answer went in what's to know about it, once the capsule is free: a likely fault in it (WO-205),
+    /// which a click opens in History (WO-219), before the backup having answered for the mode's own model (WO-165), which
+    /// waits for the next dictation in the mode.
+    /// </summary>
+    private void TellAbout(SegmentedPolishResult answer, CustomMode mode, string record)
+    {
+        if (answer.Fault is { } fault) Hud.ShowWhenFree(new HudPhase.Check(fault.Note(answer.Missing), record), 5);
+        else if (_modeBackupNotices.Notice(mode, _settings.PolishProvider, answer) is { } told) Hud.ShowWhenFree(new HudPhase.Error(told), 3);
     }
 
     /// <summary>
@@ -1746,6 +1768,7 @@ public sealed partial class SessionController
         var customName = record.CustomModeName ?? custom?.Name ?? "";
         var customFailed = record.IsCustom && custom == null;
         record.ModeFault = null;
+        record.ModeMissing = null;
         if (custom != null && !string.IsNullOrWhiteSpace(body))
         {
             StopCursorContextRead();
@@ -1815,6 +1838,7 @@ public sealed partial class SessionController
                     text = answer.Text;
                     record.PolishedText = layout.Around(answer.Text);
                     record.ModeFault = answer.Fault?.RawValue();
+                    record.ModeMissing = answer.Missing;
                     if (record.ModeFault is { } fault) Note($"custom mode: likely fault ({fault})");
                     record.Status = DictationStatus.Done;
                     // The text going in is the mode's rewrite: edits to it say nothing about what was misheard.
@@ -2036,13 +2060,8 @@ public sealed partial class SessionController
             var delivery = await Deliver(layout.Around(text), notice, generation, dictation, token, watchEdits: !translated,
                                          caret: snippetResult.CaretFromEnd > 0 ? (expanded, snippetResult.CaretFromEnd) : default((string, int)?));
             if (record.Timing != null) record.Timing.Delivery = delivery;
-            // WO-205: a likely fault in the mode's answer; WO-165: the backup answered for the mode's own model. Said after what
-            // the capsule says about the text itself, the fault first: the other one waits for the next dictation in the mode.
-            if (custom != null && !customFailed && polished != null && !token.IsCancellationRequested
-                && (polished.Fault?.Note() ?? _modeBackupNotices.Notice(custom, _settings.PolishProvider, polished)) is { } told)
-            {
-                Hud.ShowWhenFree(new HudPhase.Error(told), 3);
-            }
+            // Said after what the capsule says about the text itself (WO-205, WO-165).
+            if (custom != null && !customFailed && polished != null && !token.IsCancellationRequested) TellAbout(polished, custom, record.Id);
         }
         // Esc came before the text was in place (or while it went in): Cancel has kept the record as cancelled, and so
         // it stays, now with its clean-up.

@@ -1140,7 +1140,7 @@ private struct SnippetEditor: View {
                 .accessibilityValue(showsVariables ? L("已展开", "Expanded") : L("已收起", "Collapsed"))
                 if isTaken {
                     Text(L("已经有这个触发词了", "That trigger is already in use"))
-                        .textStyle(.caption).foregroundStyle(.orange)
+                        .textStyle(.caption).foregroundStyle(Brand.voice)
                 }
                 Spacer()
                 Button(L("取消", "Cancel"), action: onDone)

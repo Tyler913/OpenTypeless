@@ -4,7 +4,7 @@ using System.Text.Json.Nodes;
 namespace TypelessCore.Tests;
 
 /// <summary>WO-189: what a model picker lists, the same on both platforms (testdata/model-choice-cases.json).</summary>
-public class ModelChoicesTests
+public class ModelChoicesTests : EnglishUi
 {
     private static JsonArray Cases(string section, [CallerFilePath] string source = "") =>
         JsonNode.Parse(File.ReadAllText(Path.Combine(Path.GetDirectoryName(source)!, "..", "..", "..", "testdata",

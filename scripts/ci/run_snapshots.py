@@ -57,6 +57,8 @@ from pathlib import Path
 import random
 import subprocess
 import sys
+import threading
+import time
 import wave
 
 from PIL import Image, ImageDraw, ImageFont
@@ -73,10 +75,17 @@ THEMES = ("light", "dark")
 # The language of the live scenarios: one is enough to see the glass and the active window.
 LIVE_LANGUAGE = "en"
 # A scenario takes about 20 s on macOS with the three sizes per page (a live one about 30 s), under a minute on Windows;
-# on the Intel runner en-light-used, the one with the most images, took 117 s and then 124 s (Dec 2026), so 180.
+# on the Intel runner the ones with the most pages take about 85 s, so 180. en-light-used has twenty pictures more than
+# any other and History on a dictation of 3,000 characters: 124 s with 3.21.0, and 180 s didn't do for 3.22.0's 102
+# images on a slow Intel runner, so it has its own limit. The nine of them took 12 of the step's 15 minutes there.
 # After a hang the rest are skipped, so one hung off-screen and one hung live scenario at this limit, plus the others,
 # still end before the workflow step's 15 minutes: the report says which scenario hung instead of the step being killed.
 TIMEOUT = 180
+USED_TIMEOUT = 270
+# macOS: when no picture has come for SLOW_AFTER seconds, what the app is doing is sampled (`slow-<n>.sample.txt` in the
+# scenario's folder, at most SLOW_SAMPLES a scenario; report only), so a page that's slow to lay out says why.
+SLOW_AFTER = 5
+SLOW_SAMPLES = 4
 # What the app's error says when a live window didn't become key (UISnapshots.notKeyMarker).
 APP_NOT_KEY = "[not-key]"
 # The flicker bursts (WO-36): (name, theme, 2.14.1's behaviour). Dark first, as the owner sees it; the legacy run beside
@@ -304,10 +313,37 @@ def launch_services_command(bundle, arguments, env, directory):
     return command + [str(bundle), "--args", *arguments]
 
 
+def sample_slow_pictures(directory, done):
+    """Until `done` is set, looks at the pictures in `directory`: each time none has come for SLOW_AFTER seconds, macOS'
+    `sample` writes down where the app's threads are. The app is the process with `directory` among its arguments."""
+    count, since, samples = 0, time.monotonic(), 0
+    while samples < SLOW_SAMPLES and not done.wait(1):
+        written = sum(1 for _ in directory.glob("*.png"))
+        if written != count:
+            count, since = written, time.monotonic()
+        elif time.monotonic() - since >= SLOW_AFTER:
+            samples += 1
+            try:
+                found = subprocess.run(["pgrep", "-f", f"snapshot-ui {directory}"], capture_output=True, text=True,
+                                       timeout=10, check=False).stdout.split()
+                if found:
+                    # As root on a runner (sudo asks nothing there): macOS keeps a hardened app from its own user's tools.
+                    root = ["sudo", "-n"] if os.environ.get("GITHUB_ACTIONS") else []
+                    subprocess.run([*root, "sample", found[0], "1", "-mayDie", "-file",
+                                    str(directory / f"slow-{samples}-after-{written}.sample.txt")],
+                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30, check=False)
+            except (OSError, subprocess.TimeoutExpired):
+                return
+            since = time.monotonic()
+
+
 def run_app(command, env, directory, log_name, stop=None, timeout=TIMEOUT):
     """Runs one attempt at a scenario, its output in `log_name`. Returns (errors, hung). `stop` ends an app that a
     timed-out command leaves running (one started through `open`)."""
     with (directory / log_name).open("w", encoding="utf-8") as log:
+        done = threading.Event()
+        if sys.platform == "darwin":
+            threading.Thread(target=sample_slow_pictures, args=(directory, done), daemon=True).start()
         try:
             result = subprocess.run(command, env=env, stdout=log, stderr=subprocess.STDOUT, timeout=timeout, check=False)
             return ([f"app exited with {result.returncode}"] if result.returncode else []), False
@@ -315,9 +351,11 @@ def run_app(command, env, directory, log_name, stop=None, timeout=TIMEOUT):
             if stop:
                 stop()
             # The images written so far show which page it was on.
-            done = sorted(directory.glob("*.png"), key=lambda path: path.stat().st_mtime)
-            return [f"app exceeded {timeout} seconds after {len(done)} images "
-                    f"(last written: {done[-1].name if done else 'none'})"], True
+            written = sorted(directory.glob("*.png"), key=lambda path: path.stat().st_mtime)
+            return [f"app exceeded {timeout} seconds after {len(written)} images "
+                    f"(last written: {written[-1].name if written else 'none'})"], True
+        finally:
+            done.set()
 
 
 def print_crash_tail(scenario, *logs, lines=40):
@@ -752,7 +790,8 @@ def main():
             # (`history-long-*`).
             arguments.append("--history-long")
         env = scenario_env(data, seeded)
-        process_errors, timed_out = run_app([str(executable), *arguments], env, directory, "process.log")
+        process_errors, timed_out = run_app([str(executable), *arguments], env, directory, "process.log",
+                                            timeout=USED_TIMEOUT if used else TIMEOUT)
         check_errors = check(directory, language, live, used=used)
         if live:
             key_errors, check_errors = split_not_key(check_errors)

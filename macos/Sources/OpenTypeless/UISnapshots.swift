@@ -668,7 +668,7 @@ enum UISnapshots {
                      "Xcode", "WinUI", "Rust", "Zig", "Elixir", "Phoenix", "Deno", "Bun", "pnpm", "Vite", "esbuild",
                      "Playwright", "Cypress", "Storybook", "Jira", "Confluence", "Miro", "Loom", "Zoom", "Slack",
                      "WeChat", "Feishu", "DingTalk", "Obsidian", "Raycast", "Alfred", "Homebrew", "Neovim", "JetBrains",
-                     "Hong Tyler", "欧阳娜娜", "小红书", "TypeList → Typeless", "克劳德 → Claude"]
+                     "Mira Lindqvist", "欧阳小晴", "小红书", "TypeList → Typeless", "克劳德 → Claude"]
         let now = Date()
         // Every third word was learned, the newest last as they're stored; one more isn't in the vocabulary, so its row
         // has Add back (WO-179).

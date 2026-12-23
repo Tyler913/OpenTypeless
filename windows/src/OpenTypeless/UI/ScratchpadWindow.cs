@@ -673,13 +673,24 @@ public sealed class ScratchpadWindow : Window
                                                name.Length == 0 ? Ui.Secondary : null, wrap: true));
         title.TextTrimming = TextTrimming.CharacterEllipsis;
         title.MaxLines = 2;
-        var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S, Children = { Ui.Text(stamp, TextRole.Caption, Ui.Secondary) } };
+        // A grid, not a horizontal stack: that gives its children endless width, so the words were clipped without a "…".
+        var line = new Grid
+        {
+            ColumnSpacing = Space.S,
+            ColumnDefinitions =
+            {
+                new ColumnDefinition { Width = GridLength.Auto },
+                new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
+            },
+            Children = { Ui.Text(stamp, TextRole.Caption, Ui.Secondary) },
+        };
         if (preview != null)
         {
             // The note's next line, at most 80 characters: meant to be cut (WO-72: trimmed.txt lists it apart).
             var words = TrimAudit.Expected(Ui.Text(preview, TextRole.Caption, Ui.Secondary));
             words.TextTrimming = TextTrimming.CharacterEllipsis;
             words.MaxLines = 1;
+            Grid.SetColumn(words, 1);
             line.Children.Add(words);
         }
         return new StackPanel

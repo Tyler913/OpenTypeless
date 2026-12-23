@@ -230,6 +230,9 @@ internal sealed class MissingKeysBanner : UserControl
             Children.Add(_key);
 
             Sheet.Shape(_paste);
+            // On two rows its column is wider than its word (the link over it shares the column): it fills it, so it ends
+            // where the link does.
+            _paste.HorizontalAlignment = HorizontalAlignment.Stretch;
             AutomationProperties.SetHelpText(_paste, id.DisplayName());
             _paste.Click += (_, _) => Paste();
             Children.Add(_paste);

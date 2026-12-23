@@ -335,7 +335,7 @@ public class ProfileModeRunTests
     }
 
     /// <summary>
-    /// WO-158: a mode on a long transcript is still answered after an 11-s wait for its first token (its deadline is 12 s
+    /// WO-158: a mode on a long transcript is still answered after an 11-s wait for its first token (its deadline is 15 s
     /// by <see cref="CustomModes.FirstTokenTimeout"/>), while the same request with the clean-up's 10-s deadline times out.
     /// Both run at once, so the test takes about 11 s.
     /// </summary>
@@ -343,8 +343,8 @@ public class ProfileModeRunTests
     [Trait("Category", "Timing")]
     public async Task ALongTranscriptsModeWaitsLongerForItsFirstToken()
     {
-        var transcript = string.Join(" ", Enumerable.Repeat(Transcript, 250));
-        Assert.Equal(12, CustomModes.FirstTokenTimeout(transcript));
+        var transcript = string.Join(" ", Enumerable.Repeat(Transcript, 600));
+        Assert.Equal(15, CustomModes.FirstTokenTimeout(transcript));
         var server = new Server { Text = "Notes: the meeting moved to Thursday.", Delay = TimeSpan.FromSeconds(11) };
         var route = CustomModes.Route(server.Route(), Email.Instruction);
         var mode = CustomModes.Run(transcript, route, null);

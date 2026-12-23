@@ -355,12 +355,12 @@ final class ProfileModeServer: URLProtocol {
         #expect(messages.first.map { $0.components(separatedBy: selection).count == 2 } == true)
     }
 
-    /// WO-158: a mode on a long transcript is still answered after an 11-s wait for its first token (its deadline is 12 s
+    /// WO-158: a mode on a long transcript is still answered after an 11-s wait for its first token (its deadline is 15 s
     /// by `firstTokenTimeout`), while the same request with the clean-up's 10-s deadline times out. Both run at once, so
     /// the test takes about 11 s.
     @Test func aLongTranscriptsModeWaitsLongerForItsFirstToken() async throws {
-        let transcript = Array(repeating: Self.transcript, count: 250).joined(separator: " ")
-        #expect(CustomModes.firstTokenTimeout(transcript: transcript) == 12)
+        let transcript = Array(repeating: Self.transcript, count: 600).joined(separator: " ")
+        #expect(CustomModes.firstTokenTimeout(transcript: transcript) == 15)
         ProfileModeServer.reset(text: "Notes: the meeting moved to Thursday.", delay: 11)
         let route = CustomModes.route(ProfileModeServer.route(), instruction: Self.email.instruction)
         async let mode = CustomModes.run(transcript: transcript, primary: route, backup: nil)

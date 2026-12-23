@@ -1,0 +1,344 @@
+{
+  "_comment": "WO-170: where a mode of the speaker's own runs, as its editor shows it (ModeApps). Each case: the profiles as they're saved, the mode's ID, the names of the apps that run it (apps), the ones shown as chips and how many more (at most ModeApps.shownLimit), the apps \"Add app\" offers with the other mode each runs now (now), and whether adding or removing the profile named changes it: added, its modeID is the mode's; removed, it has none; the rest of the profile stays as it was. The modes are the same in every case. Shared by macos/Tests/TypelessCoreTests/ModeAppsTests.swift and windows/tests/TypelessCore.Tests/ModeAppsTests.cs.",
+  "modes": [
+    {
+      "id": "email",
+      "name": "Email reply",
+      "instruction": "x",
+      "isOn": true
+    },
+    {
+      "id": "notes",
+      "name": "Meeting notes",
+      "instruction": "x",
+      "isOn": false
+    }
+  ],
+  "cases": [
+    {
+      "name": "No app has a profile",
+      "mode": "email",
+      "profiles": [],
+      "apps": [],
+      "shown": [],
+      "more": 0,
+      "candidates": [],
+      "add": {
+        "profile": "p1",
+        "changes": false
+      },
+      "remove": {
+        "profile": "p1",
+        "changes": false
+      }
+    },
+    {
+      "name": "No app runs it, one could",
+      "mode": "email",
+      "profiles": [
+        {
+          "id": "p1",
+          "app": "com.apple.mail",
+          "name": "Mail"
+        }
+      ],
+      "apps": [],
+      "shown": [],
+      "more": 0,
+      "candidates": [
+        {
+          "id": "p1",
+          "name": "Mail"
+        }
+      ],
+      "add": {
+        "profile": "p1",
+        "changes": true
+      },
+      "remove": {
+        "profile": "p1",
+        "changes": false
+      }
+    },
+    {
+      "name": "One app runs it",
+      "mode": "email",
+      "profiles": [
+        {
+          "id": "p1",
+          "app": "com.apple.mail",
+          "name": "Mail",
+          "instructions": "Sign as Sam",
+          "pressEnter": true,
+          "language": "de",
+          "modeID": "email"
+        },
+        {
+          "id": "p2",
+          "app": "slack.exe",
+          "name": "Slack"
+        }
+      ],
+      "apps": [
+        "Mail"
+      ],
+      "shown": [
+        "Mail"
+      ],
+      "more": 0,
+      "candidates": [
+        {
+          "id": "p2",
+          "name": "Slack"
+        }
+      ],
+      "add": {
+        "profile": "p1",
+        "changes": false
+      },
+      "remove": {
+        "profile": "p1",
+        "changes": true
+      }
+    },
+    {
+      "name": "Eight apps run it: six are shown, two more",
+      "mode": "email",
+      "profiles": [
+        {
+          "id": "p1",
+          "app": "app1",
+          "name": "App 1",
+          "modeID": "email"
+        },
+        {
+          "id": "p2",
+          "app": "app2",
+          "name": "App 2",
+          "modeID": "email"
+        },
+        {
+          "id": "p3",
+          "app": "app3",
+          "name": "App 3",
+          "modeID": "email"
+        },
+        {
+          "id": "p4",
+          "app": "app4",
+          "name": "App 4",
+          "modeID": "email"
+        },
+        {
+          "id": "p5",
+          "app": "app5",
+          "name": "App 5",
+          "modeID": "email"
+        },
+        {
+          "id": "p6",
+          "app": "app6",
+          "name": "App 6",
+          "modeID": "email"
+        },
+        {
+          "id": "p7",
+          "app": "app7",
+          "name": "App 7",
+          "modeID": "email"
+        },
+        {
+          "id": "p8",
+          "app": "app8",
+          "name": "App 8",
+          "modeID": "email"
+        },
+        {
+          "id": "p9",
+          "app": "app9",
+          "name": "App 9"
+        }
+      ],
+      "apps": [
+        "App 1",
+        "App 2",
+        "App 3",
+        "App 4",
+        "App 5",
+        "App 6",
+        "App 7",
+        "App 8"
+      ],
+      "shown": [
+        "App 1",
+        "App 2",
+        "App 3",
+        "App 4",
+        "App 5",
+        "App 6"
+      ],
+      "more": 2,
+      "candidates": [
+        {
+          "id": "p9",
+          "name": "App 9"
+        }
+      ],
+      "add": {
+        "profile": "p9",
+        "changes": true
+      },
+      "remove": {
+        "profile": "p8",
+        "changes": true
+      }
+    },
+    {
+      "name": "An app runs another mode: it's offered with that mode's name, on or off, and adding it takes it over",
+      "mode": "email",
+      "profiles": [
+        {
+          "id": "p1",
+          "app": "com.apple.mail",
+          "name": "Mail",
+          "strength": "light",
+          "modeID": "notes"
+        },
+        {
+          "id": "p2",
+          "app": "olk.exe",
+          "name": "Outlook",
+          "modeID": "email"
+        }
+      ],
+      "apps": [
+        "Outlook"
+      ],
+      "shown": [
+        "Outlook"
+      ],
+      "more": 0,
+      "candidates": [
+        {
+          "id": "p1",
+          "name": "Mail",
+          "now": "Meeting notes"
+        }
+      ],
+      "add": {
+        "profile": "p1",
+        "changes": true
+      },
+      "remove": {
+        "profile": "p1",
+        "changes": false
+      }
+    },
+    {
+      "name": "An app names a mode that's gone: offered as if it ran the clean-up",
+      "mode": "email",
+      "profiles": [
+        {
+          "id": "p1",
+          "app": "com.apple.mail",
+          "name": "Mail",
+          "modeID": "deleted"
+        }
+      ],
+      "apps": [],
+      "shown": [],
+      "more": 0,
+      "candidates": [
+        {
+          "id": "p1",
+          "name": "Mail"
+        }
+      ],
+      "add": {
+        "profile": "p1",
+        "changes": true
+      },
+      "remove": {
+        "profile": "p1",
+        "changes": false
+      }
+    },
+    {
+      "name": "An app deleted on Apps meanwhile: nothing changes",
+      "mode": "email",
+      "profiles": [
+        {
+          "id": "p2",
+          "app": "slack.exe",
+          "name": "Slack",
+          "modeID": "email"
+        }
+      ],
+      "apps": [
+        "Slack"
+      ],
+      "shown": [
+        "Slack"
+      ],
+      "more": 0,
+      "candidates": [],
+      "add": {
+        "profile": "p1",
+        "changes": false
+      },
+      "remove": {
+        "profile": "p1",
+        "changes": false
+      }
+    },
+    {
+      "name": "A profile without a name goes by its app; one with neither is left out",
+      "mode": "email",
+      "profiles": [
+        {
+          "id": "p1",
+          "app": "slack.exe",
+          "name": " ",
+          "modeID": "email"
+        },
+        {
+          "id": "p2",
+          "app": " ",
+          "name": "",
+          "modeID": "email"
+        },
+        {
+          "id": "p3",
+          "app": "notion.exe",
+          "name": ""
+        },
+        {
+          "id": "p4",
+          "app": "",
+          "name": ""
+        }
+      ],
+      "apps": [
+        "slack.exe"
+      ],
+      "shown": [
+        "slack.exe"
+      ],
+      "more": 0,
+      "candidates": [
+        {
+          "id": "p3",
+          "name": "notion.exe"
+        }
+      ],
+      "add": {
+        "profile": "p3",
+        "changes": true
+      },
+      "remove": {
+        "profile": "p1",
+        "changes": true
+      }
+    }
+  ]
+}

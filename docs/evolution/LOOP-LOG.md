@@ -549,3 +549,19 @@ fixed before the merge. A sync folder took the mode off an app's profile (since 
 comes back at the first sync. And Return in the model picker saved a short name as it was typed: it takes the model meant.
 
 Version: **3.23.0** (new features and a clearer structure; no setting is gone).
+
+## Round 29 and 30 (Dec 23, 2026): 3.24.0
+
+Two rounds, one version, one CI run. Orders: `work-orders/round-29.md`, `work-orders/round-30.md`.
+
+| WO | What | Kind |
+|---|---|---|
+| WO-199 | Your modes, with their examples and their order, go through the sync folder; keys stay on each computer | feature |
+| WO-200 | A star at the start of every word, a click away | UI |
+| WO-201 | Every mode's page opens on what you say and what you get | UI |
+| WO-202 | New mode says what each example gives; a mode can be duplicated; Meeting notes separates decided from discussed | feature |
+| WO-203 | Examples keep your greeting and sign-off; a half-filled one says it isn't used | fix |
+| WO-204 | An empty field's example no longer looks typed; prices with two decimals; a shorter panel | fix |
+
+Found on the way: two computers that each kept a different older version of the same thing handed them back and forth at every
+sync. They agree on the newest now.

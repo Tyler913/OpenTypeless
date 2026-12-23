@@ -8,9 +8,9 @@ import TypelessCore
 
 /// What a mode of the speaker's own does and where it runs, in Keys & modes' place at the page's full width (WO-170; it was
 /// a fold in a column): "‹ Keys & modes" where the title stands. On the left the name, with a counter from 20 / 24, and the
-/// instruction in a box 12 lines tall, with a counter from 1,200 / 1,500; on the right whether it's on, its key (`key`, the
-/// page's own recorder), the apps it runs in (`ModeApps`), its context (WO-152), its model (WO-171), and Delete, which the
-/// page's list can undo. Each field is kept by itself as it's typed (`CustomModes.edited`, WO-177); one that isn't valid says
+/// instruction in a box 12 lines tall, with a counter from 1,200 / 1,500, and a trial of it (`TryIt`, WO-178); on the right
+/// whether it's on, its key (`key`, the page's own recorder), the apps it runs in (`ModeApps`), its context (WO-152), its
+/// model (WO-171), and Delete, which the page's list can undo. Each field is kept by itself as it's typed (`CustomModes.edited`, WO-177); one that isn't valid says
 /// why under it, stays as it was in the mode, and waits as it was typed for the editor to come back to it
 /// (`ModeEditorMetrics.drafts`): the page's foot says so once as the editor is left. Esc, ⌘[ and a mouse's back button go back too. Windows:
 /// `ModeEditor`.
@@ -31,6 +31,8 @@ struct ModeEditor<Key: View, KeyProblem: View>: View {
     @State private var name: String
     @State private var instruction: String
     @State private var picksModel = false
+    /// A trial of the mode is under way (WO-178): Esc stops it before it goes back.
+    @State private var tries = false
     @FocusState private var nameFocused: Bool
 
     init(settings: AppSettings, navigation: SettingsNavigation, mode: CustomMode, isNew: Bool, recordsKey: Bool,
@@ -59,7 +61,7 @@ struct ModeEditor<Key: View, KeyProblem: View>: View {
                     .overlay(alignment: .topLeading) { samplePicker }
             }
         }
-        .background(BackKeys(yieldsEscape: recordsKey, action: back).accessibilityHidden(true))
+        .background(BackKeys(yieldsEscape: recordsKey || tries, action: back).accessibilityHidden(true))
         .onDisappear { self.sayWhatWasKept() }
         .onAppear {
             // What waited may be valid by now: the mode that had the name is gone.
@@ -111,6 +113,7 @@ struct ModeEditor<Key: View, KeyProblem: View>: View {
             }
             .padding(.top, RowMetrics.sheetVerticalPadding)
             .padding(.bottom, Space.m)
+            TryIt(mode: mode, isReady: edit.instructionProblem == nil, isRunning: $tries)
         }
     }
 
@@ -471,15 +474,18 @@ struct ModeModel {
 
 /// Esc, ⌘[ and a mouse's back button take a page shown in another's place back (WO-170). A local monitor, as `PageUndoKeys`,
 /// so it sees Esc before a text field takes it. Esc stays with what needs it: a shortcut being recorded (`yieldsEscape`), an
-/// input method composing, a search field, and any popover or menu, which has a window of its own.
+/// input method composing, a search field, and any popover or menu, which has a window of its own. `onlyEscape`: Esc alone,
+/// for what it stops (`TryIt`).
 struct BackKeys: NSViewRepresentable {
     let yieldsEscape: Bool
+    var onlyEscape = false
     let action: () -> Void
 
     func makeNSView(context: Context) -> Probe { Probe() }
 
     func updateNSView(_ probe: Probe, context: Context) {
         probe.yieldsEscape = yieldsEscape
+        probe.onlyEscape = onlyEscape
         probe.action = action
     }
 
@@ -487,6 +493,7 @@ struct BackKeys: NSViewRepresentable {
 
     final class Probe: NSView {
         var yieldsEscape = false
+        var onlyEscape = false
         var action: () -> Void = {}
         private var monitor: Any?
 
@@ -507,10 +514,10 @@ struct BackKeys: NSViewRepresentable {
         }
 
         private func goesBack(_ event: NSEvent) -> Bool {
-            if event.type == .otherMouseDown { return event.buttonNumber == 3 }
+            if event.type == .otherMouseDown { return event.buttonNumber == 3 && !onlyEscape }
             let modifiers = event.modifierFlags.intersection(.deviceIndependentFlagsMask).subtracting([.capsLock, .numericPad, .function])
             // By the character, as ⌘Z: layouts move the bracket around.
-            if modifiers == .command { return event.charactersIgnoringModifiers == "[" }
+            if modifiers == .command { return !onlyEscape && event.charactersIgnoringModifiers == "[" }
             guard event.keyCode == 53, modifiers.isEmpty, !yieldsEscape else { return false }
             guard let text = window?.firstResponder as? NSTextView else { return true }
             return !text.hasMarkedText() && !(text.delegate is NSSearchField)

@@ -357,6 +357,8 @@ public sealed class ShortcutPage : PageBase
             if (_editing == null || _actionRecorder.IsRecording) return;
             if (e.Key is not (Windows.System.VirtualKey.Escape or Windows.System.VirtualKey.GoBack)) return;
             e.Handled = true;
+            // Esc stops a trial of the mode first (WO-178).
+            if (e.Key == Windows.System.VirtualKey.Escape && _editor?.StopTrial() == true) return;
             CloseEditor();
         };
         var back = new KeyboardAccelerator { Key = Windows.System.VirtualKey.Left, Modifiers = Windows.System.VirtualKeyModifiers.Menu };

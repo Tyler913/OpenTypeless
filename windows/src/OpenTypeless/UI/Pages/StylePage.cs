@@ -824,6 +824,7 @@ public sealed class StylePage : PageBase
             Spacing = Space.M, Padding = new Thickness(0, Space.M, 0, Space.M),
             Children = { selector, line, example },
         });
+        section.Body.Add(new TryIt(_window));
         return section;
     }
 

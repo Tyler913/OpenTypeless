@@ -10447,5 +10447,59 @@
     "ru": "Название осталось «{0}», инструкция не изменена",
     "fr": "Le nom reste « {0} », l’instruction n’a pas changé",
     "de": "Name bleibt „{0}“, Anweisung unverändert"
+  },
+  "Try it": {
+    "ja": "試す",
+    "ko": "해 보기",
+    "es": "Probar",
+    "pt": "Experimentar",
+    "ru": "Попробовать",
+    "fr": "Essayer",
+    "de": "Ausprobieren"
+  },
+  "Runs this text as a dictation would go. It starts with your last dictation as it was said, and you can change it. Nothing is sent until you press the button. The result isn't copied, inserted or kept in History; its cost counts in the month's spend.": {
+    "ja": "このテキストを音声入力と同じように処理します。最初は前回の音声入力が話したまま入っていて、書き換えられます。ボタンを押すまで何も送信されません。結果はコピーも挿入もされず、履歴にも残りません。費用は今月の費用に含まれます。",
+    "ko": "이 텍스트를 받아쓰기와 똑같이 처리합니다. 처음에는 마지막 받아쓰기가 말한 그대로 들어 있고, 바꿀 수 있습니다. 버튼을 누르기 전에는 아무것도 전송되지 않습니다. 결과는 복사하거나 삽입하지 않고 기록에도 남기지 않으며, 비용은 이번 달 비용에 포함됩니다.",
+    "es": "Procesa este texto como un dictado. Empieza con tu último dictado tal como se dijo, y puedes cambiarlo. No se envía nada hasta que pulsas el botón. El resultado no se copia, no se inserta ni se guarda en el Historial; su coste cuenta en el gasto del mes.",
+    "pt": "Processa este texto como um ditado. Começa com o seu último ditado como foi dito, e você pode mudá-lo. Nada é enviado até você clicar no botão. O resultado não é copiado, inserido nem guardado no Histórico; o custo entra nos gastos do mês.",
+    "ru": "Обрабатывает этот текст так же, как диктовку. Сначала здесь ваша последняя диктовка, как она была сказана; её можно изменить. Ничего не отправляется, пока вы не нажмёте кнопку. Результат не копируется, не вставляется и не попадает в Историю; его стоимость входит в расходы за месяц.",
+    "fr": "Traite ce texte comme une dictée. Il commence par votre dernière dictée telle que dite, et vous pouvez le modifier. Rien n’est envoyé tant que vous n’appuyez pas sur le bouton. Le résultat n’est ni copié, ni inséré, ni gardé dans l’Historique ; son coût compte dans les dépenses du mois.",
+    "de": "Verarbeitet diesen Text wie ein Diktat. Am Anfang steht hier dein letztes Diktat, wie gesagt; du kannst es ändern. Gesendet wird erst, wenn du auf die Schaltfläche klickst. Das Ergebnis wird nicht kopiert, nicht eingefügt und nicht im Verlauf gespeichert; die Kosten zählen zu den Kosten des Monats."
+  },
+  "Changed since — try again": {
+    "ja": "その後に変更されています。もう一度試してください",
+    "ko": "그 후에 변경되었습니다. 다시 해 보세요",
+    "es": "Ha cambiado desde entonces; prueba otra vez",
+    "pt": "Mudou desde então — tente de novo",
+    "ru": "С тех пор есть изменения — попробуйте ещё раз",
+    "fr": "Modifié depuis — réessayez",
+    "de": "Seitdem geändert – noch einmal ausprobieren"
+  },
+  "Partly without clean-up": {
+    "ja": "一部は整形なし",
+    "ko": "일부는 다듬지 않음",
+    "es": "En parte sin limpieza",
+    "pt": "Em parte sem limpeza",
+    "ru": "Частично без очистки",
+    "fr": "En partie sans nettoyage",
+    "de": "Teilweise ohne Bereinigung"
+  },
+  "Tried without the selected text": {
+    "ja": "選択したテキストなしで試しました",
+    "ko": "선택한 텍스트 없이 해 봄",
+    "es": "Probado sin el texto seleccionado",
+    "pt": "Testado sem o texto selecionado",
+    "ru": "Без выделенного текста",
+    "fr": "Essayé sans le texte sélectionné",
+    "de": "Ohne den ausgewählten Text ausprobiert"
+  },
+  "Tried without the clipboard": {
+    "ja": "クリップボードなしで試しました",
+    "ko": "클립보드 없이 해 봄",
+    "es": "Probado sin el portapapeles",
+    "pt": "Testado sem a área de transferência",
+    "ru": "Без буфера обмена",
+    "fr": "Essayé sans le presse-papiers",
+    "de": "Ohne die Zwischenablage ausprobiert"
   }
 }

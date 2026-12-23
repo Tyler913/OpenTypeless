@@ -272,4 +272,52 @@ public class CustomModeRunTests
         Assert.Equal("own", billed.Model);
         Assert.True(billed.Usage is { Estimated: true });
     }
+
+    // MARK: - A trial (WO-178)
+
+    private static Task<TrialOutcome> Try(CustomMode mode, MockChatServer server, List<string[]> counted, CancellationToken token = default)
+    {
+        var (primary, backup) = CustomModes.Routes(server.Route("clean"), server.Route("backup"), mode);
+        return Trial.Run(billed => counted.Add(billed.Select(b => b.Model).ToArray()),
+                         (meter, stop) => CustomModes.Run(Transcript, primary, backup, null, stop, meter: meter), token);
+    }
+
+    /// <summary>A trial of a mode asks as a dictation does, hands its text back with the model that answered, and its request is counted once.</summary>
+    [Fact]
+    public async Task ATrialAnswersAndIsCounted()
+    {
+        var server = new MockChatServer(new() { ["own"] = new(Text: "Notes: Thursday.") });
+        var counted = new List<string[]>();
+        var answer = Assert.IsType<TrialOutcome.Answered>(await Try(Own, server, counted));
+        Assert.Equal(("Notes: Thursday.", "own", ProviderId.OpenRouter, false), (answer.Text, answer.Model, answer.Provider, answer.IsPartial));
+        Assert.True(answer.Seconds >= 0);
+        Assert.Equal(["own"], server.Requested);
+        Assert.Equal(["own"], Assert.Single(counted));
+    }
+
+    /// <summary>The backup's answer says it's the backup's; with both failing the trial says why, in the error's own words.</summary>
+    [Fact]
+    public async Task ATrialNamesTheBackupAndSaysWhatFailed()
+    {
+        var counted = new List<string[]>();
+        var answered = await Try(Own, new MockChatServer(new() { ["own"] = new(Status: 404), ["backup"] = new(Text: "Notes.") }), counted);
+        Assert.Equal("backup", Assert.IsType<TrialOutcome.Answered>(answered).Model);
+        var failed = await Try(Own, new MockChatServer(new() { ["own"] = new(Status: 404), ["backup"] = new(Status: 404) }), counted);
+        Assert.Contains("upstream down", Assert.IsType<TrialOutcome.Failed>(failed).Reason);
+        Assert.Equal([["backup"], []], counted);
+    }
+
+    /// <summary>Stopped, a trial hands nothing back, and what its request may have cost is counted, as a stopped redo's.</summary>
+    [Fact]
+    public async Task AStoppedTrialIsCounted()
+    {
+        var server = new MockChatServer(new() { ["own"] = new(Delay: 600) });
+        var counted = new List<string[]>();
+        using var cancel = new CancellationTokenSource();
+        var running = Try(Own, server, counted, cancel.Token);
+        while (server.Requested.Count == 0) await Task.Delay(5);
+        cancel.Cancel();
+        Assert.IsType<TrialOutcome.Stopped>(await running);
+        Assert.Equal(["own"], Assert.Single(counted));
+    }
 }

@@ -251,6 +251,11 @@ MODES_OPEN_PICTURE = "keys-modes-open-en.png"
 CUSTOM_MODES_PICTURES = ("keys-custom-modes-{language}.png", "narrow-{language}-keys-custom-modes.png",
                          "narrow-{language}-keys-mode-editor.png")
 CUSTOM_MODES_ENGLISH = ("keys-custom-mode-edit-en.png", "keys-mode-model-picker-en.png", "keys-custom-modes-full-en.png")
+# "Try it" with a made-up result (WO-178), every off-screen scenario of the language, by (language, page): at the end of a
+# mode's editor and in Style's AI clean-up at the size the window opens at, and in German at the end of the editor's first
+# side at the minimum.
+TRY_PICTURES = {("en", "keys"): ("keys-mode-try-en.png",), ("en", "style"): ("style-try-en.png",),
+                ("de", "keys"): ("narrow-de-keys-mode-try.png",)}
 # Then Words wide with made-up snippets whose texts hold variables, shown as tokens, one open in its editor with the
 # variables listed, scrolled to the page's end (`words-snippets-<lang>.png`, WO-94). Every off-screen scenario.
 SNIPPETS_PAGE = "words"
@@ -342,6 +347,8 @@ def settings_pictures(language, page, live=False, used=False):
             names.append(f"opening-{language}-{README_ALIASES[page]}.png")
     if not live and page == WARNING_PAGE:
         names.append(f"warning-{language}-{page}.png")
+    if not live:
+        names += TRY_PICTURES.get((language, page), ())
     return names
 
 

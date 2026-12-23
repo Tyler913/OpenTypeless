@@ -289,6 +289,8 @@ struct SettingsDetailView: View {
             .environment(\.settingsLanding, navigation.landing?.anchor.page == navigation.page ? navigation.landing : nil)
             // Rebuild everything when the UI language changes so every L(…) string refreshes.
             .id(appLanguage)
+            // What "Try it" runs with (WO-178).
+            .environment(\.trialHost, TrialHost(controller: controller, navigation: navigation))
     }
 
     private var settings: AppSettings { AppSettings.shared }

@@ -328,4 +328,66 @@ final class CustomModeServer: URLProtocol {
         #expect(meter.billed.map(\.model) == ["own"])
         #expect(meter.billed.first?.usage?.estimated == true)
     }
+
+    // MARK: - A trial (WO-178)
+
+    /// What `Trial.run` counted, each time it was called.
+    @MainActor private final class Counted {
+        var calls: [[String]] = []
+    }
+
+    @MainActor private func trial(_ mode: CustomMode, counted: Counted) async -> Trial.Outcome {
+        let routes = CustomModes.routes(primary: CustomModeServer.route("clean"), backup: CustomModeServer.route("backup"), mode: mode)
+        return await Trial.run(count: { counted.calls.append($0.map(\.model)) }, ask: { meter in
+            try await CustomModes.run(transcript: Self.transcript, primary: routes.primary, backup: routes.backup, meter: meter)
+        })
+    }
+
+    /// A trial of a mode asks as a dictation does, hands its text back with the model that answered, and its request is
+    /// counted once.
+    @MainActor @Test func aTrialAnswersAndIsCounted() async {
+        CustomModeServer.reset(text: "", fails: false, behaviours: ["own": .init(text: "Notes: Thursday.")])
+        let counted = Counted()
+        guard case let .answered(answer) = await trial(Self.own, counted: counted) else {
+            Issue.record("no answer")
+            return
+        }
+        #expect(answer.text == "Notes: Thursday." && answer.model == "own" && answer.provider == .openrouter && !answer.isPartial)
+        #expect(answer.seconds >= 0)
+        #expect(CustomModeServer.models == ["own"])
+        #expect(counted.calls == [["own"]])
+    }
+
+    /// The backup's answer says it's the backup's; with both failing the trial says why, in the error's own words.
+    @MainActor @Test func aTrialNamesTheBackupAndSaysWhatFailed() async {
+        CustomModeServer.reset(text: "", fails: false, behaviours: ["own": .init(status: 404), "backup": .init(text: "Notes.")])
+        let counted = Counted()
+        guard case let .answered(answer) = await trial(Self.own, counted: counted) else {
+            Issue.record("no answer")
+            return
+        }
+        #expect(answer.model == "backup")
+        CustomModeServer.reset(text: "", fails: false, behaviours: ["own": .init(status: 404), "backup": .init(status: 404)])
+        guard case let .failed(reason) = await trial(Self.own, counted: counted) else {
+            Issue.record("no failure")
+            return
+        }
+        #expect(reason.contains("upstream down"), "\(reason)")
+        #expect(counted.calls == [["backup"], []])
+    }
+
+    /// Stopped, a trial hands nothing back, and what its request may have cost is counted, as a stopped redo's.
+    @MainActor @Test func aStoppedTrialIsCounted() async throws {
+        CustomModeServer.reset(text: "", fails: false, behaviours: ["own": .init(delay: 600)])
+        let counted = Counted()
+        let running = Task { @MainActor in await self.trial(Self.own, counted: counted) }
+        let start = ProcessInfo.processInfo.systemUptime
+        while CustomModeServer.models.isEmpty, ProcessInfo.processInfo.systemUptime - start < 10 {
+            try await Task.sleep(nanoseconds: 5_000_000)
+        }
+        running.cancel()
+        let outcome = await running.value
+        #expect(outcome == .stopped)
+        #expect(counted.calls == [["own"]])
+    }
 }

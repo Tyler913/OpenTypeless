@@ -422,7 +422,7 @@ public sealed partial class SessionController
         if (billed.Count > 0) CountRedo(billed);
     }
 
-    /// <summary>Adds <paramref name="requests"/> to this month's spend; returns what they cost, as far as their models have a price.</summary>
+    /// <summary>Adds <paramref name="requests"/> (a redo's, or a trial's) to this month's spend; returns what they cost, as far as their models have a price.</summary>
     private double CountRedo(IReadOnlyList<BilledRequest> requests)
     {
         var prices = PriceStore.Shared;
@@ -437,6 +437,35 @@ public sealed partial class SessionController
         foreach (var request in requests) Add(request.Usage, request.Provider, request.Model);
         if (UsageStore.Shared.RecordCleanUp(cost, unpriced) is { } reminder) Hud.ShowWhenFree(new HudPhase.Spending(reminder), 4);
         return cost;
+    }
+
+    // MARK: - A trial
+
+    /// <summary>
+    /// "Try it" (WO-178): <paramref name="said"/> through <paramref name="mode"/>, or through the clean-up without one, as a
+    /// dictation of it would go with no app profile: the vocabulary, the preferences, the learned style and the backup
+    /// included. A mode's context isn't read. The text goes back to the page that asked and nowhere else: no History entry,
+    /// no clipboard, no capsule. What its requests cost counts in the month's spend. Neither the text nor the instruction is
+    /// ever logged. Cancelling <paramref name="token"/> stops it. As macOS' <c>trial</c>.
+    /// </summary>
+    internal async Task<TrialOutcome> Try(string said, CustomMode? mode, CancellationToken token)
+    {
+        var layout = LaidOutTranscript(TrySample.Cut(said));
+        var dictation = _settings.GlobalDictationSettings;
+        var pairs = _settings.VocabularyReplacements;
+        string Written(string text) => layout.Around(VocabularyEntry.Replace(text, pairs).Text);
+        // The clean-up is off: the text goes in as it was said, and nothing is asked.
+        if (mode is null && dictation.EffectiveStrength == PolishStrength.Off) return new TrialOutcome.Answered(Written(layout.Body), null, null, 0);
+        var outcome = await Trial.Run(
+            billed =>
+            {
+                if (billed.Count > 0) CountRedo(billed);
+            },
+            (meter, stop) => mode is null
+                ? Polish(layout.Body, dictation, null, null, null, null, stop, dictatedLineBreaks: layout.DictatedBreaks, meter: meter)
+                : CustomAnswer(layout.Body, mode, dictation, null, stop, meter: meter),
+            token);
+        return outcome is TrialOutcome.Answered answer ? answer with { Text = Written(answer.Text) } : outcome;
     }
 
     // MARK: - Links

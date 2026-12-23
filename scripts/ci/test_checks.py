@@ -266,11 +266,13 @@ class SnapshotChecks(unittest.TestCase):
         # capsule's last second of a hands-free pause (`hud-finishing.png`, WO-115); 83 with the speaker's own modes
         # (WO-125: `keys-custom-modes-en.png`, `narrow-en-keys-custom-modes.png`, `keys-custom-mode-edit-en.png`,
         # `keys-custom-modes-full-en.png`, off screen only, and `hud-custom.png`); 85 with a mode's editor at the minimum
-        # and its model's picker (`narrow-en-keys-mode-editor.png`, WO-170, `keys-mode-model-picker-en.png`, WO-171).
-        self.assertEqual(len(expected_files("en")), 85)
+        # and its model's picker (`narrow-en-keys-mode-editor.png`, WO-170, `keys-mode-model-picker-en.png`, WO-171); 87
+        # with "Try it" in a mode's editor and on Style (`keys-mode-try-en.png`, `style-try-en.png`, WO-178).
+        self.assertEqual(len(expected_files("en")), 87)
         switched_on = {"shortcut-ask-set-en.png", "keys-modes-open-en.png", "history-question-en.png", "general-sync-on-en.png", "popover-en-ask.png",
                        "general-sync-kept-en.png", "words-snippets-en.png", "keys-custom-modes-en.png",
-                       "keys-custom-mode-edit-en.png", "keys-mode-model-picker-en.png", "keys-custom-modes-full-en.png"}
+                       "keys-custom-mode-edit-en.png", "keys-mode-model-picker-en.png", "keys-custom-modes-full-en.png",
+                       "keys-mode-try-en.png", "style-try-en.png"}
         self.assertTrue(switched_on <= expected_files("en"))
         resized = {name for name in expected_files("en")
                    if name.startswith(("default-", "narrow-", "wide-", "bottom-", "crowded-", "providers-removed-"))}
@@ -888,6 +890,36 @@ class SnapshotChecks(unittest.TestCase):
                          "keys-custom-modes-full-", "history-custom-", "-history-list.png", '"Email reply"',
                          '"Notes de réunion"', '"Förmliche E-Mail-Antwort"'):
                 self.assertIn(name, text, path)
+
+    def test_a_trial_is_pictured_by_both_apps(self):
+        # WO-178: "Try it" with a made-up result, in a mode's editor and on Style in English, at the minimum in German.
+        self.assertTrue({"keys-mode-try-en.png", "style-try-en.png"} <= set(inventory("en")))
+        self.assertIn("narrow-de-keys-mode-try.png", inventory("de"))
+        for language, live in (("fr", False), ("zh", False), ("en", True)):
+            self.assertFalse([name for name in inventory(language, live=live) if "-try-" in name or "-try." in name], language)
+        for path in ("macos/Sources/OpenTypeless/UISnapshots.swift", "windows/src/OpenTypeless/UI/UISnapshots.cs"):
+            text = (ROOT / path).read_text()
+            for name in ("keys-mode-try-", "style-try-", "-keys-mode-try.png"):
+                self.assertIn(name, text, path)
+
+    def test_a_trial_goes_nowhere_but_its_page(self):
+        # WO-178: neither app's trial touches History, the clipboard, another app, the capsule or the log, and both count
+        # what it costs. The app's own code isn't in either test suite, so it's read here; how the requests are counted is
+        # tested in the cores (CustomModeRunTests).
+        for path, start, end, counts in (
+                ("macos/Sources/OpenTypeless/SessionController.swift", "    func trial(", "    // MARK: - Links", "countRedo("),
+                ("windows/src/OpenTypeless/Session/SessionController.Automation.cs", "Task<TrialOutcome> Try(",
+                 "    // MARK: - Links", "CountRedo(")):
+            text = (ROOT / path).read_text()
+            body = text[text.index(start):]
+            body = body[:body.index(end)]
+            self.assertIn(counts, body, path)
+            for word in ("history", "TextInserter", "clipboard", "pasteboard", "hud", "note(", "AppLog", "snippet", "context:"):
+                self.assertNotIn(word.lower(), body.lower(), f"{path}: {word}")
+        for path in ("macos/Sources/OpenTypeless/TryIt.swift", "windows/src/OpenTypeless/UI/TryIt.cs"):
+            text = (ROOT / path).read_text()
+            for word in ("AppLog", "NSPasteboard", "TextInserter", "Clipboard.Set", "print(", ".update(", "HistoryStore.Shared.Update"):
+                self.assertNotIn(word, text, path)
 
     def test_redone_record_and_apps_mode_are_pictured_by_both_apps(self):
         # WO-146: History on a record redone twice with its earlier versions open, and Apps with a mode chosen in the

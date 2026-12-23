@@ -181,6 +181,7 @@ enum UISnapshots {
             if !live { try captureSnippetVariables(language: language, controller: controller, dir: dir) }
             // WO-125: the speaker's own modes in Keys & modes, in every scenario that lists the pages.
             if !live { try captureCustomModes(language: language, controller: controller, dir: dir) }
+            if !live { try captureTrials(language: language, controller: controller, dir: dir) }
             if historyLong {
                 try captureHistoryLong(language: language, controller: controller, dir: dir)
                 try captureHistoryDeleted(language: language, controller: controller, dir: dir)
@@ -948,6 +949,66 @@ enum UISnapshots {
         let keys = SettingsNavigation()
         keys.page = .keys
         try save(NSHostingView(rootView: settingsView(keys, controller: controller)), size: size, to: url)
+    }
+
+    /// WO-178: "Try it" with a made-up result, once a custom mode's pictures are taken; nothing is sent. As Windows.
+    /// - English: `keys-mode-try-en.png`, Email reply's editor at the size the window opens at, its context on "Selected
+    ///   text", scrolled to its end, where the trial is; and `style-try-en.png`, Style at that size.
+    /// - German: `narrow-de-keys-mode-try.png`, the editor at the minimum, scrolled to the trial at the end of its first side.
+    private static func captureTrials(language: AppLanguage, controller: SessionController, dir: URL) throws {
+        guard language == .en || language == .de else { return }
+        var email = sampleModes[0]
+        email.context = .selection
+        let restore = AppSettings.shared.showSnapshotModes([email] + Array(sampleModes.dropFirst()), keys: sampleModeKeys)
+        defer { restore() }
+        func answer(_ text: String) -> Trial.Answer {
+            Trial.Answer(text: text, model: "google/gemini-3.1-flash-lite", provider: .openrouter, seconds: 1.2)
+        }
+        defer { TrialModel.sample = nil }
+        TrialModel.sample = (trialSampleText, TrialModel.Shown(answer: answer(trialSampleReply), recipe: nil, context: .selection))
+        ModeRowMetrics.openCustomInSnapshots = email.name
+        defer { ModeRowMetrics.openCustomInSnapshots = nil }
+        let keys = SettingsNavigation()
+        keys.page = .keys
+        guard language == .en else {
+            // One side under the other: the trial ends the first one, under the instruction's 12 lines.
+            return try saveScrolled(NSHostingView(rootView: settingsView(keys, controller: controller)), size: settingsMinimum,
+                                    down: 420, to: dir.appendingPathComponent("narrow-\(language.rawValue)-keys-mode-try.png"))
+        }
+        try save(NSHostingView(rootView: settingsView(keys, controller: controller)), sizes: [(settingsOpening, nil)],
+                 scrolledToEnd: (settingsOpening, dir.appendingPathComponent("keys-mode-try-\(language.rawValue).png")))
+        ModeRowMetrics.openCustomInSnapshots = nil
+        TrialModel.sample = (UiLines.strengthSampleRaw, TrialModel.Shown(answer: answer(UiLines.strengthSampleStandard), recipe: nil,
+                                                                         context: .nothing))
+        let style = SettingsNavigation()
+        style.page = .style
+        try save(NSHostingView(rootView: settingsView(style, controller: controller)), size: settingsOpening,
+                 to: dir.appendingPathComponent("style-try-\(language.rawValue).png"))
+    }
+
+    /// What was said, and the reply the sample Email reply makes of it, in the trial's pictures. As Windows'.
+    static let trialSampleText = "um tell Dana thanks for the draft I'll send comments by Friday and uh can we move the call to Monday"
+    static let trialSampleReply = "Hi Dana,\n\nThanks for the draft. I'll send my comments by Friday.\n\nCould we move our call to Monday?\n\nBest,\nSam"
+
+    /// `view` laid out at `size` and captured with its page scrolled `distance` points down.
+    private static func saveScrolled(_ view: NSView, size: NSSize, down distance: CGFloat, to url: URL) throws {
+        FitProbe.reset()
+        let window = NSWindow(contentRect: NSRect(origin: NSPoint(x: -10000, y: -10000), size: size),
+                              styleMask: [.borderless], backing: .buffered, defer: false)
+        window.isOpaque = false
+        window.backgroundColor = .clear
+        window.contentView = view
+        window.orderFrontRegardless()
+        defer { window.orderOut(nil) }
+        view.frame = NSRect(origin: .zero, size: size)
+        settle(view)
+        if let scrollView = pageScrollView(in: view) {
+            _ = scroll(scrollView, down: distance)
+            settle(view)
+        } else {
+            print("\(url.lastPathComponent): no scroll view with more to show right of the sidebar")
+        }
+        try writeBitmap(of: view, to: url)
     }
 
     /// Sixty made-up models (WO-171), long names among them: what a provider with everybody's models lists. As Windows'.

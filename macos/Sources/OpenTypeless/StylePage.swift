@@ -425,6 +425,7 @@ private struct StrengthSection: View {
                 .accessibilityElement(children: .contain)
             }
             .padding(.vertical, Space.m)
+            TryIt()
         }
     }
 }

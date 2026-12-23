@@ -63,6 +63,8 @@ public sealed partial class SettingsWindow : Window
 
     /// <summary>The models a mode's picker has listed (WO-171), kept while the window is open.</summary>
     internal ModelLists ModelLists { get; } = new();
+    /// <summary>The session a trial runs on (<see cref="TryIt"/>, WO-178).</summary>
+    internal SessionController Controller => _controller;
 
     public SettingsWindow(SessionController controller)
     {

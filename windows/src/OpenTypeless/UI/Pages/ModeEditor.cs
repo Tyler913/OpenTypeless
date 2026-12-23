@@ -12,7 +12,7 @@ namespace OpenTypeless.UI;
 /// <summary>
 /// What a mode of the speaker's own does and where it runs, in Keys &amp; modes' place at the page's full width (WO-170; it
 /// was a fold in a column). On the left the name, with a counter from 20 / 24, and the instruction in a box 12 lines tall,
-/// with a counter from 1,200 / 1,500; on the right whether it's on, its key (<see cref="ShowKey"/>, the page's own
+/// with a counter from 1,200 / 1,500, and a trial of it (<see cref="TryIt"/>, WO-178); on the right whether it's on, its key (<see cref="ShowKey"/>, the page's own
 /// recorder), the apps it runs in (<see cref="ModeApps"/>), its context (WO-152), its model (WO-171), and Delete, which the
 /// page's list can undo. Each field is kept by itself as it's typed (<see cref="CustomModes.Edited"/>, WO-177); one that isn't
 /// valid says why under it, stays as it was in the mode, and waits as it was typed for the editor to come back to it
@@ -61,6 +61,8 @@ internal sealed class ModeEditor : UserControl
     private readonly TextBlock _modelNote = Note(Sheet.SecondaryBrush);
     private readonly ModelPicker _picker;
     private readonly PickerChoice _sameAsCleanUp = new();
+    /// <summary>A trial of the mode, under its instruction (WO-178).</summary>
+    private readonly TryIt _trial;
 
     /// <summary>The mode's ID.</summary>
     public string Id { get; }
@@ -118,6 +120,8 @@ internal sealed class ModeEditor : UserControl
             // WO-137: its edges fade where there's more text past them, as the HUD's long answer and macOS' box do.
             Children = { head, EditorFade.Around(_instruction), _instructionProblem },
         });
+        _trial = new TryIt(window, mode.Id);
+        text.Body.Add(_trial);
 
         // How it runs.
         var options = new CardSection { Title = L("怎么运行", "How it runs") };
@@ -205,6 +209,9 @@ internal sealed class ModeEditor : UserControl
         note.Visibility = string.IsNullOrEmpty(text) ? Visibility.Collapsed : Visibility.Visible;
     }
 
+    /// <summary>Esc stops a trial under way before it goes back; false when there's none.</summary>
+    public bool StopTrial() => _trial.Stop();
+
     // MARK: - What it does
 
     private void Count()
@@ -223,6 +230,7 @@ internal sealed class ModeEditor : UserControl
         var edit = CustomModes.Edited(current, name, instruction, _settings.CustomModes);
         Show(_nameProblem, edit.NameProblem?.Message());
         Show(_instructionProblem, edit.InstructionProblem?.Message());
+        _trial.IsReady = edit.InstructionProblem is null;
         Drafts.Note(edit, name, instruction);
         // The boxes' own first TextChanged, as they load, carries the mode's text back (WO-131): an editor that's only
         // opened never writes.

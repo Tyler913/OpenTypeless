@@ -3140,7 +3140,7 @@ final class SessionController: ObservableObject {
         if !billed.isEmpty { _ = countRedo(billed) }
     }
 
-    /// Adds `requests` to this month's spend; what they cost, as far as their models have a price.
+    /// Adds `requests` (a redo's, or a trial's) to this month's spend; what they cost, as far as their models have a price.
     private func countRedo(_ requests: [BilledRequest]) -> Double {
         let prices = PriceStore.shared
         var cost = 0.0
@@ -3158,6 +3158,34 @@ final class SessionController: ObservableObject {
             hud.showWhenFree(.spending(reminder), autoHideAfter: 4)
         }
         return cost
+    }
+
+    // MARK: - A trial
+
+    /// "Try it" (WO-178): `said` through `mode`, or through the clean-up without one, as a dictation of it would go with no
+    /// app profile: the vocabulary, the preferences, the learned style and the backup included. A mode's context isn't
+    /// read. The text goes back to the page that asked and nowhere else: no History entry, no clipboard, no capsule. What
+    /// its requests cost counts in the month's spend. Neither the text nor the instruction is ever logged. Cancelling the
+    /// task stops it.
+    func trial(_ said: String, mode: CustomMode?) async -> Trial.Outcome {
+        let layout = laidOutTranscript(TrySample.cut(said))
+        let dictation = settings.globalDictationSettings
+        let pairs = settings.vocabularyReplacements
+        if mode == nil, dictation.effectiveStrength == .off {
+            // The clean-up is off: the text goes in as it was said, and nothing is asked.
+            return .answered(Trial.Answer(text: layout.around(VocabularyEntry.replace(layout.body, pairs: pairs).text),
+                                          model: nil, provider: nil, seconds: 0))
+        }
+        let outcome = await Trial.run(count: { billed in
+            if !billed.isEmpty { _ = self.countRedo(billed) }
+        }, ask: { meter in
+            if let mode { return try await self.customAnswer(layout.body, mode: mode, dictation: dictation, meter: meter) }
+            return try await self.polish(layout.body, with: dictation, dictatedLineBreaks: layout.dictatedBreaks, meter: meter)
+        })
+        guard case let .answered(answer) = outcome else { return outcome }
+        return .answered(Trial.Answer(text: layout.around(VocabularyEntry.replace(answer.text, pairs: pairs).text),
+                                      model: answer.model, provider: answer.provider, seconds: answer.seconds,
+                                      isPartial: answer.isPartial))
     }
 
     // MARK: - Links

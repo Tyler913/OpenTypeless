@@ -198,6 +198,8 @@ public static class UISnapshots
                 }
                 // WO-125: the speaker's own modes in Keys & modes, at the size the window opens at and at the minimum.
                 await CaptureCustomModes(window, directory, language, sizes);
+                // WO-178: "Try it" with a made-up result.
+                await CaptureTrials(window, directory, language, sizes);
                 window.CloseForExit();
 
                 foreach (var step in Enum.GetValues<OnboardingStep>())
@@ -888,6 +890,67 @@ public static class UISnapshots
             ShortcutPage.OpenCustomInSnapshots = null;
         }
     }
+
+    /// <summary>
+    /// WO-178: "Try it" with a made-up result, once a custom mode's pictures are taken; nothing is sent. English:
+    /// <c>keys-mode-try-en.png</c>, Email reply's editor at the size the window opens at, its context on "Selected text",
+    /// scrolled to its end, where the trial is; and <c>style-try-en.png</c>, Style at that size. German:
+    /// <c>narrow-de-keys-mode-try.png</c>, the editor at the minimum, scrolled to the trial at the end of its first side. As
+    /// macOS.
+    /// </summary>
+    private static async Task CaptureTrials(SettingsWindow window, string directory, AppLanguage language, List<string> log)
+    {
+        if (language is not (AppLanguage.En or AppLanguage.De)) return;
+        var isEnglish = language == AppLanguage.En;
+        var scale = WindowHelpers.Scale(window.Hwnd);
+        var (_, width, height) = SettingsSizes.First(size => size.Prefix == (isEnglish ? "default" : "narrow"));
+        var email = SampleModes[0] with { Context = ModeContext.Selection };
+        TrialOutcome.Answered Answer(string text) => new(text, "google/gemini-3.1-flash-lite", ProviderId.OpenRouter, 1.2);
+        async Task Shown(SettingsPage page, double? down, string name)
+        {
+            // Away and back, so the page is built again with the result, at this size.
+            window.Navigate(SettingsPage.Home);
+            window.AppWindow.Resize(new Windows.Graphics.SizeInt32((int)Math.Round(width * scale), (int)Math.Round(height * scale)));
+            await Task.Delay(300);
+            window.Navigate(page);
+            await Task.Delay(1200);
+            var root = (FrameworkElement)window.Content;
+            if (down is { } distance && Descendant<PageBase>(root)?.Content is ScrollViewer scroller)
+            {
+                scroller.ChangeView(null, Math.Min(distance, scroller.ScrollableHeight), null, true);
+                scroller.UpdateLayout();
+                await Task.Delay(300);
+                log.Add($"{name}: scrolled to {scroller.VerticalOffset:0} of {scroller.ScrollableHeight:0} DIP");
+            }
+            await Capture(root, Path.Combine(directory, name));
+        }
+        var restore = AppSettings.Shared.ShowSnapshotModes([email, .. SampleModes.Skip(1)], SampleModeKeys);
+        try
+        {
+            TryIt.Sample = (TrialSampleText, Answer(TrialSampleReply), ModeContext.Selection);
+            ShortcutPage.OpenCustomInSnapshots = email.Name;
+            if (!isEnglish)
+            {
+                // One side under the other: the trial ends the first one, under the instruction's 12 lines.
+                await Shown(SettingsPage.Keys, 420, $"narrow-{language.RawValue()}-keys-mode-try.png");
+                return;
+            }
+            await Shown(SettingsPage.Keys, double.MaxValue, $"keys-mode-try-{language.RawValue()}.png");
+            ShortcutPage.OpenCustomInSnapshots = null;
+            TryIt.Sample = (UiLines.StrengthSampleRaw, Answer(UiLines.StrengthSampleStandard), ModeContext.None);
+            await Shown(SettingsPage.Style, null, $"style-try-{language.RawValue()}.png");
+        }
+        finally
+        {
+            TryIt.Sample = null;
+            ShortcutPage.OpenCustomInSnapshots = null;
+            restore();
+        }
+    }
+
+    /// <summary>What was said, and the reply the sample Email reply makes of it, in the trial's pictures. As macOS'.</summary>
+    private const string TrialSampleText = "um tell Dana thanks for the draft I'll send comments by Friday and uh can we move the call to Monday";
+    private const string TrialSampleReply = "Hi Dana,\n\nThanks for the draft. I'll send my comments by Friday.\n\nCould we move our call to Monday?\n\nBest,\nSam";
 
     /// <summary>Sixty made-up models (WO-171), long names among them: what a provider with everybody's models lists. As macOS'.</summary>
     private static List<ModelInfo> SampleModels => Enumerable.Range(1, 20)

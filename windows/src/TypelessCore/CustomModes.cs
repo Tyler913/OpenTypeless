@@ -524,15 +524,17 @@ public static class CustomModes
     /// </summary>
     /// <remarks><paramref name="context"/>: the text the mode takes as context (WO-152: the selection or the clipboard, ""
     /// for none), sent after the instruction and the app's preferences as data. <paramref name="model"/>: the mode's own
-    /// model (WO-161), asked for instead of the route's; null (or blank) keeps the route's.</remarks>
+    /// model (WO-161), asked for instead of the route's; null (or blank) keeps the route's. <paramref name="aboutMe"/>: who is
+    /// speaking (WO-186), as data too.</remarks>
     public static PolishRoute Route(PolishRoute route, string instruction, string appPreferences = "", string context = "",
-                                    string? model = null)
+                                    string? model = null, AboutMe? aboutMe = null)
     {
         var options = route.Options with
         {
             CustomInstruction = instruction,
             CustomAppPreferences = string.IsNullOrEmpty(appPreferences) ? null : appPreferences,
             CustomContext = string.IsNullOrEmpty(context) ? null : context,
+            AboutMe = aboutMe,
         };
         var own = KeptModel(model);
         options = options with { CustomOwnModel = own != null };
@@ -547,14 +549,15 @@ public static class CustomModes
 
     /// <summary>
     /// The clean-up's <paramref name="primary"/> route and its <paramref name="backup"/> as <paramref name="mode"/>'s
-    /// request goes by them (WO-161): both with the instruction, the app's preferences and the context (<see cref="Route"/>);
+    /// request goes by them (WO-161): both with the instruction, the app's preferences, the context and who is speaking (<see cref="Route"/>);
     /// the primary asks for the mode's own model when it has one from the primary's provider (WO-166, <see cref="Model"/>),
     /// and the backup keeps the backup's model.
     /// </summary>
     public static (PolishRoute Primary, PolishRoute? Backup) Routes(PolishRoute primary, PolishRoute? backup, CustomMode mode,
-                                                                    string appPreferences = "", string context = "") =>
-        (Route(primary, mode.Instruction, appPreferences, context, Model(mode, primary.Client.Endpoint.Id)),
-         backup is null ? null : Route(backup, mode.Instruction, appPreferences, context));
+                                                                    string appPreferences = "", string context = "",
+                                                                    AboutMe? aboutMe = null) =>
+        (Route(primary, mode.Instruction, appPreferences, context, Model(mode, primary.Client.Endpoint.Id), aboutMe),
+         backup is null ? null : Route(backup, mode.Instruction, appPreferences, context, aboutMe: aboutMe));
 
     /// <summary>
     /// The text <paramref name="mode"/>'s request takes as context (WO-152): the selection read as its recording started,
@@ -714,12 +717,13 @@ public enum SpeculationState
 /// <param name="Translation">The translation chord's language (<see cref="TranslationTarget.Id"/>) when one took the recording from the mode; null otherwise.</param>
 /// <param name="Context">The context it's sent with (WO-152: the selection or the clipboard, capped; "" for none). Compared, never logged.</param>
 /// <param name="Model">The mode's own model where it applies (WO-161, WO-166: <see cref="CustomModes.Model"/>); "" for the clean-up's.</param>
+/// <param name="AboutMe">Who is speaking, as it's sent (WO-186); null is as good as empty. Compared, never logged.</param>
 public sealed record ModeSpeculation(string Transcript, string? ModeId, string Instruction, string? Translation = null, string Context = "",
-                                     string Model = "")
+                                     string Model = "", AboutMe? AboutMe = null)
 {
     /// <summary>
     /// Whether release takes over the request <paramref name="speculated"/> started: the same mode, with the same
-    /// instruction, context (a selection read only after the pause drops it, WO-152) and model (WO-161), on the same
+    /// instruction, context (a selection read only after the pause drops it, WO-152), model (WO-161) and About me (WO-186), on the same
     /// transcript (ordinal), and no translation chord on either. Otherwise it's dropped (and billed, if in).
     /// </summary>
     public static bool Reuses(ModeSpeculation speculated, ModeSpeculation released) =>
@@ -728,7 +732,8 @@ public sealed record ModeSpeculation(string Transcript, string? ModeId, string I
         && string.Equals(speculated.Transcript, released.Transcript, StringComparison.Ordinal)
         && string.Equals(speculated.Instruction, released.Instruction, StringComparison.Ordinal)
         && string.Equals(speculated.Context, released.Context, StringComparison.Ordinal)
-        && string.Equals(speculated.Model, released.Model, StringComparison.Ordinal);
+        && string.Equals(speculated.Model, released.Model, StringComparison.Ordinal)
+        && (speculated.AboutMe ?? TypelessCore.AboutMe.Empty) == (released.AboutMe ?? TypelessCore.AboutMe.Empty);
 
     /// <summary>
     /// Whether release takes over the request <paramref name="speculated"/> started, in <paramref name="state"/> (WO-148):

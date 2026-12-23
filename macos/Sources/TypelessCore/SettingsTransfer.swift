@@ -24,6 +24,8 @@ public enum SettingsTransfer {
 
     /// Settings both apps keep under the same name, in the same form.
     public static let shared: [String: Kind] = [
+        // WO-186: Style's About me.
+        "aboutMeName": .text, "aboutMeSignOff": .text, "aboutMeWork": .text,
         "appLanguage": .text, "autoCheckUpdates": .bool, "commandChord": .text, "commandModeEnabled": .bool,
         "extraInstructions": .text, "fileCleanUp": .bool, "fitToSurroundingText": .bool, "handsFreePause": .integer,
         "historyRetention": .text,

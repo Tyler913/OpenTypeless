@@ -37,6 +37,8 @@ public static class SettingsTransfer
     /// <summary>Settings both apps keep under the same name, in the same form.</summary>
     public static readonly IReadOnlyDictionary<string, Kind> Shared = new Dictionary<string, Kind>
     {
+        // WO-186: Style's About me.
+        ["aboutMeName"] = Kind.Text, ["aboutMeSignOff"] = Kind.Text, ["aboutMeWork"] = Kind.Text,
         ["appLanguage"] = Kind.Text, ["autoCheckUpdates"] = Kind.Bool, ["commandChord"] = Kind.Text,
         ["commandModeEnabled"] = Kind.Bool, ["extraInstructions"] = Kind.Text, ["fileCleanUp"] = Kind.Bool,
         ["fitToSurroundingText"] = Kind.Bool, ["handsFreePause"] = Kind.Integer, ["historyRetention"] = Kind.Text, ["hudPosition"] = Kind.Text,

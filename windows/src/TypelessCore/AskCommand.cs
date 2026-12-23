@@ -38,6 +38,25 @@ public static class AskCommand
     /// </summary>
     public static PolishFallback? Fallback(string output) => output.Trim().Length == 0 ? PolishFallback.Failed : null;
 
+    // MARK: - The request
+
+    /// <summary>
+    /// The system message of a question: the ask prompt (<see cref="Prompts.AskSystemPrompt"/>), then who is speaking
+    /// (WO-186), when Style's About me says it. With none it's the ask prompt, byte for byte.
+    /// </summary>
+    internal static string SystemPrompt(IEnumerable<string> vocabulary, string extraInstructions, IReadOnlyList<Correction>? misheard,
+                                        AboutMe? aboutMe) =>
+        Prompts.AskSystemPrompt(vocabulary, extraInstructions, misheard) + (aboutMe ?? AboutMe.Empty).AskSection;
+
+    /// <summary>
+    /// The user message of a question (<see cref="Prompts.AskUserMessage"/>). With an About me, its tags come out of the
+    /// question and the selection, so a text someone else wrote can't pass for it.
+    /// </summary>
+    internal static string UserMessage(string question, string? selection, AboutMe? aboutMe) =>
+        aboutMe is null or { IsEmpty: true }
+            ? Prompts.AskUserMessage(question, selection)
+            : Prompts.AskUserMessage(AboutMe.WithoutTags(question, AboutMe.Tags), selection is null ? null : AboutMe.WithoutTags(selection, AboutMe.Tags));
+
     // MARK: - Showing the answer
 
     /// <summary>The WORD JOINER (U+2060) that keeps a line from breaking where it stands: drawn as nothing.</summary>

@@ -21,10 +21,13 @@ public enum TranscriptJoiner {
     private static func needsSpace(between a: Unicode.Scalar, and b: Unicode.Scalar) -> Bool {
         if joinsWithoutSpace(a) || joinsWithoutSpace(b) { return false }
         if CharacterSet.whitespacesAndNewlines.contains(a) { return false }
-        // After sentence punctuation like "." or "," a space reads naturally in Latin text.
-        if CharacterSet.punctuationCharacters.contains(b) { return false }
+        // After sentence punctuation like "." or "," a space reads naturally in Latin text, and none goes in before it: only
+        // before a mark that opens something ("Está listo. ¿Lo mandamos?").
+        if CharacterSet.punctuationCharacters.contains(b) { return opening.contains(b) }
         return true
     }
+
+    private static let opening: Set<Unicode.Scalar> = ["¿", "¡", "(", "[", "“", "„", "«"]
 
     /// Script written without spaces between words: Han, kana, CJK punctuation and full-width forms. Not Hangul, unlike
     /// `isCJK`: Korean separates its words with spaces, so two Korean chunks need one between them.

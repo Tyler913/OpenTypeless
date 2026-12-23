@@ -278,6 +278,7 @@ public class JoinerTests
         Assert.Equal("我想做一个语音输入软件。", TranscriptJoiner.Join(["我想做一个", "语音输入软件。"]));
         Assert.Equal("Hello there general Kenobi.", TranscriptJoiner.Join(["Hello there", "general Kenobi."]));
         Assert.Equal("用 SwiftUI写界面", TranscriptJoiner.Join(["用 SwiftUI", "写界面"]));
+        Assert.Equal("Está listo. ¿Lo mandamos? (sí), hoy", TranscriptJoiner.Join(["Está listo.", "¿Lo mandamos?", "(sí)", ", hoy"]));
         Assert.Equal("done. Next", TranscriptJoiner.Join(["done.", " Next"]));
         Assert.Equal("a", TranscriptJoiner.Join(["", "  a ", ""]));
     }

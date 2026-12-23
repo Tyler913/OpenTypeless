@@ -1,0 +1,57 @@
+{
+  "recordings": [
+    {
+      "name": "zwei Teile",
+      "parts": [
+        "ähm also der Entwurf ist fertig",
+        "und wir können ihn am Freitag schicken"
+      ],
+      "cleanup": [
+        "Der Entwurf ist fertig",
+        " und wir können ihn am Freitag schicken."
+      ],
+      "text": "Der Entwurf ist fertig und wir können ihn am Freitag schicken."
+    },
+    {
+      "name": "Anführungszeichen drumherum",
+      "parts": [
+        "schick mir die Zahlen heute noch"
+      ],
+      "mode": {
+        "instruction": "Formuliere, was ich gesagt habe, förmlicher und höflicher, wie für einen Kunden oder eine Vorgesetzte. Behalte den Sinn und jedes Detail.",
+        "answer": [
+          "„Könnten Sie mir die Zahlen ",
+          "bitte heute noch senden?“"
+        ]
+      },
+      "text": "Könnten Sie mir die Zahlen bitte heute noch senden?"
+    },
+    {
+      "name": "das Modell lehnt ab",
+      "parts": [
+        "die Heizung ist seit Sonntag kaputt und keiner kommt"
+      ],
+      "mode": {
+        "instruction": "Formuliere, was ich gesagt habe, förmlicher und höflicher, wie für einen Kunden oder eine Vorgesetzte. Behalte den Sinn und jedes Detail.",
+        "answer": [
+          "Es tut mir leid, aber ich kann dabei nicht helfen."
+        ]
+      },
+      "fault": "refusal",
+      "text": "Es tut mir leid, aber ich kann dabei nicht helfen."
+    },
+    {
+      "name": "mitten im Satz",
+      "parts": [
+        "am Freitag Nachmittag"
+      ],
+      "cleanup": [
+        "am Freitag Nachmittag."
+      ],
+      "before": "Wir könnten uns",
+      "after": " treffen.",
+      "common": [],
+      "text": " am Freitag Nachmittag"
+    }
+  ]
+}

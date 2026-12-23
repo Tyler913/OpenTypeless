@@ -149,13 +149,16 @@ public enum InsertionJoiner {
     }
 
     /// The text after the cursor carries on the sentence the dictation goes into: it starts (spaces aside) with a
-    /// lowercase letter, or with any word while the sentence before the cursor is still going.
+    /// lowercase letter, or with any word while the sentence before the cursor is still going, or with a mark that would
+    /// stand right after the text's own ("on Friday" before ", if that suits you").
     private static func runsOn(_ after: [Unicode.Scalar], midSentence: Bool) -> Bool {
         guard let next = after.first(where: { kind($0, after: nil) != .space }) else { return false }
-        if next.properties.generalCategory == .lowercaseLetter { return true }
+        if next.properties.generalCategory == .lowercaseLetter || clauseMarks.contains(next) { return true }
         let nextKind = kind(next, after: nil)
         return midSentence && (nextKind == .word || nextKind == .cjk)
     }
+
+    private static let clauseMarks: Set<Unicode.Scalar> = [".", ",", ";", ":", "!", "?", "。", "，", "、", "；", "：", "！", "？"]
 
     /// Abbreviations whose full stop stays when they end the text.
     private static let abbreviations: Set<String> = ["etc", "vs", "mr", "mrs", "ms", "dr", "prof", "st", "jr", "sr", "inc", "ltd", "corp"]

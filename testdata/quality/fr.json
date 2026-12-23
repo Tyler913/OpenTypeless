@@ -1,0 +1,51 @@
+{
+  "recordings": [
+    {
+      "name": "deux parties",
+      "parts": [
+        "euh alors le brouillon est prêt",
+        "et on peut l'envoyer vendredi"
+      ],
+      "cleanup": [
+        "Le brouillon est prêt",
+        " et on peut l'envoyer vendredi."
+      ],
+      "text": "Le brouillon est prêt et on peut l'envoyer vendredi."
+    },
+    {
+      "name": "sans nettoyage, avec espace avant le signe",
+      "parts": [
+        "Le brouillon est prêt.",
+        "On l'envoie vendredi ?"
+      ],
+      "text": "Le brouillon est prêt. On l'envoie vendredi ?"
+    },
+    {
+      "name": "des guillemets autour",
+      "parts": [
+        "envoie moi les chiffres"
+      ],
+      "mode": {
+        "instruction": "Réécris ce que j’ai dit dans un registre plus formel et poli, comme pour un client ou un supérieur. Garde le sens et chaque détail.",
+        "answer": [
+          "« Pourriez-vous m'envoyer les chiffres, ",
+          "s'il vous plaît ? »"
+        ]
+      },
+      "text": "Pourriez-vous m'envoyer les chiffres, s'il vous plaît ?"
+    },
+    {
+      "name": "les nombres en lettres",
+      "parts": [
+        "il nous faut vingt-cinq chaises et la grande salle"
+      ],
+      "mode": {
+        "instruction": "Réécris ce que j’ai dit dans un registre plus formel et poli, comme pour un client ou un supérieur. Garde le sens et chaque détail.",
+        "answer": [
+          "Nous aurions besoin de 25 chaises ainsi que de la grande salle."
+        ]
+      },
+      "text": "Nous aurions besoin de 25 chaises ainsi que de la grande salle."
+    }
+  ]
+}

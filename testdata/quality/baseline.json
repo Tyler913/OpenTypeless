@@ -1,0 +1,62 @@
+{
+  "all": {
+    "right": 58,
+    "of": 64,
+    "distance": 19
+  },
+  "languages": {
+    "en": {
+      "right": 20,
+      "of": 22,
+      "distance": 31
+    },
+    "zh": {
+      "right": 13,
+      "of": 15,
+      "distance": 48
+    },
+    "ja": {
+      "right": 3,
+      "of": 5,
+      "distance": 9
+    },
+    "ko": {
+      "right": 4,
+      "of": 4,
+      "distance": 0
+    },
+    "es": {
+      "right": 4,
+      "of": 4,
+      "distance": 0
+    },
+    "pt": {
+      "right": 3,
+      "of": 3,
+      "distance": 0
+    },
+    "ru": {
+      "right": 3,
+      "of": 3,
+      "distance": 0
+    },
+    "fr": {
+      "right": 4,
+      "of": 4,
+      "distance": 0
+    },
+    "de": {
+      "right": 4,
+      "of": 4,
+      "distance": 0
+    }
+  },
+  "wrong": [
+    "en: a line before the clean-up",
+    "en: quotation marks round the clean-up",
+    "zh: 中文后面接英文",
+    "zh: 整理前加了一句",
+    "ja: 数字が抜けた",
+    "ja: 単語の直し"
+  ]
+}

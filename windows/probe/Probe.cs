@@ -147,6 +147,13 @@ internal sealed class App : Application
                 Native.SetWindowPos(hwnd, 0, 0, 0, 0, 0, 0x0037);
                 break;
             case "context-menu": window.AppWindow.SetPresenter(OverlappedPresenter.CreateForContextMenu()); break;
+            case "final":
+                var menu = OverlappedPresenter.CreateForContextMenu();
+                menu.IsAlwaysOnTop = true;
+                window.AppWindow.SetPresenter(menu);
+                window.AppWindow.IsShownInSwitchers = false;
+                break;
+            case "border-final": presenter.SetBorderAndTitleBar(true, false); Rest(); window.AppWindow.IsShownInSwitchers = false; break;
             case "rest-first": Rest(); presenter.SetBorderAndTitleBar(false, false); break;
             case "extend":
                 window.ExtendsContentIntoTitleBar = true;

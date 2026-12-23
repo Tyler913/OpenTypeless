@@ -3,7 +3,7 @@ New-Item -ItemType Directory -Force $Out | Out-Null
 $gflags = "${env:ProgramFiles(x86)}\Windows Kits\10\Debuggers\x64\gflags.exe"
 $cdb = "${env:ProgramFiles(x86)}\Windows Kits\10\Debuggers\x64\cdb.exe"
 foreach ($heap in 'off', 'full') {
-  foreach ($v in 'none', 'today', 'border', 'border-nc', 'swallow', 'swallow-raw', 'context-menu', 'rest-first', 'extend') {
+  foreach ($v in 'today', 'final', 'border-final') {
     $dir = Join-Path $Out $heap; New-Item -ItemType Directory -Force $dir | Out-Null
     if ($heap -eq 'full') { & $gflags /p /enable Probe.exe /full | Out-Null } else { & $gflags /p /disable Probe.exe | Out-Null }
     Remove-Item "$dir\hwnd.txt" -ErrorAction SilentlyContinue

@@ -6,8 +6,9 @@ import Testing
 /// fails while `fails` is set; a model with a `Behaviour` answers as that says instead (WO-165). Separate from the other
 /// mock servers, so it can't race their tests.
 final class CustomModeServer: URLProtocol {
-    /// How long a model waits before it answers at all, with which status, and what.
-    struct Behaviour { var delay: Double = 0; var status = 200; var text = "ok" }
+    /// How long a model waits before it answers at all, with which status, and what. `breaks`: the connection drops after
+    /// two tokens (`text`, then " and"), with no finish (WO-177).
+    struct Behaviour { var delay: Double = 0; var status = 200; var text = "ok"; var breaks = false }
     nonisolated(unsafe) static var behaviours: [String: Behaviour] = [:]
     nonisolated(unsafe) static var text = "ok"
     nonisolated(unsafe) static var fails = false
@@ -44,6 +45,7 @@ final class CustomModeServer: URLProtocol {
     }
 
     private func respond(_ behaviour: Behaviour) {
+        if behaviour.breaks { return breakOff(behaviour.text) }
         let escaped = behaviour.text.replacingOccurrences(of: "\"", with: "\\\"")
         let data = behaviour.status != 200
             ? Data(#"{"error":{"message":"upstream down"}}"#.utf8)
@@ -52,6 +54,19 @@ final class CustomModeServer: URLProtocol {
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: data)
         client?.urlProtocolDidFinishLoading(self)
+    }
+
+    /// Two tokens, then, once they've been read, the connection is lost.
+    private func breakOff(_ text: String) {
+        let data = Data(("data: {\"choices\":[{\"delta\":{\"content\":\"\(text)\"}}]}\n\n"
+            + "data: {\"choices\":[{\"delta\":{\"content\":\" and\"}}]}\n\n").utf8)
+        let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: data)
+        DispatchQueue.global().asyncAfter(deadline: .now() + 1) { [self] in
+            guard !Self.lock.withLock({ self.stopped }) else { return }
+            self.client?.urlProtocol(self, didFailWithError: URLError(.networkConnectionLost))
+        }
     }
 
     static func reset(text: String, fails: Bool, behaviours: [String: Behaviour] = [:]) {
@@ -203,20 +218,73 @@ final class CustomModeServer: URLProtocol {
         #expect((outcome.billed.last?.usage?.inputTokens ?? 0) > 100)
     }
 
-    /// A mode on the clean-up's model, a short transcript, and a primary that takes 2 s: the backup starts at 0.55 s, as the
-    /// clean-up's does.
-    @Test func aModeWithoutItsOwnModelRacesTheBackup() async throws {
-        CustomModeServer.reset(text: "", fails: false, behaviours: ["clean": .init(delay: 2, text: "A"),
-                                                                    "backup": .init(delay: 0.1, text: "B")])
+    /// WO-177: the mode's own model breaks off after two tokens: the backup answers, its text only, from its start; the own
+    /// model isn't asked again, and both are billed, the broken one as a cancelled one is.
+    @Test func theBackupAnswersWhenTheModesOwnModelBreaksOff() async throws {
+        CustomModeServer.reset(text: "", fails: false, behaviours: ["own": .init(text: "Half", breaks: true),
+                                                                    "backup": .init(text: "Notes: Thursday.")])
+        let routes = CustomModes.routes(primary: CustomModeServer.route("clean"), backup: CustomModeServer.route("backup"), mode: Self.own)
+        let partials = Recorded<String>()
+        let outcome = try await CustomModes.run(transcript: Self.transcript, primary: routes.primary, backup: routes.backup,
+                                                onPartial: { partials.add($0) })
+        #expect(outcome.text == "Notes: Thursday.")
+        #expect(CustomModeServer.models == ["own", "backup"])
+        #expect(outcome.billed.map(\.model) == ["backup", "own"])
+        #expect(outcome.billed.last?.usage?.estimated == true)
+        #expect((outcome.billed.last?.usage?.outputTokens ?? 0) > 0)
+        // What was shown: the broken stream's text, nothing, then the backup's.
+        let shown = partials.all
+        #expect(shown.first?.hasPrefix("Half") == true)
+        #expect(Array(shown.suffix(2)) == ["", "Notes: Thursday."])
+        var notices = ModeBackupNotices()
+        let told = notices.notice(for: Self.own, provider: .openrouter, answer: outcome)
+        #expect(told != nil)
+    }
+
+    /// WO-177: without a backup the own model is asked a second time, as after any dropped connection, and the error is
+    /// thrown.
+    @Test func withoutABackupAModelThatBreaksOffIsAnError() async throws {
+        CustomModeServer.reset(text: "", fails: false, behaviours: ["own": .init(text: "Half", breaks: true)])
+        let routes = CustomModes.routes(primary: CustomModeServer.route("clean"), backup: nil, mode: Self.own)
+        var failure: APIError?
+        do {
+            _ = try await CustomModes.run(transcript: Self.transcript, primary: routes.primary, backup: nil)
+        } catch {
+            failure = APIError.from(error)
+        }
+        #expect(failure != nil && failure != .cancelled)
+        #expect(CustomModeServer.models == ["own", "own"])
+    }
+
+    /// WO-177: stopped while the backup is out, a run bills the request that broke off as well as the backup's.
+    @Test func aStoppedRunBillsTheRequestThatBrokeOff() async throws {
+        CustomModeServer.reset(text: "", fails: false, behaviours: ["own": .init(text: "Half", breaks: true),
+                                                                    "backup": .init(delay: 600)])
+        let routes = CustomModes.routes(primary: CustomModeServer.route("clean"), backup: CustomModeServer.route("backup"), mode: Self.own)
+        let meter = RequestMeter()
+        let running = Task {
+            try await CustomModes.run(transcript: Self.transcript, primary: routes.primary, backup: routes.backup, meter: meter)
+        }
         let start = ProcessInfo.processInfo.systemUptime
-        async let running = run(Self.plain)
-        while CustomModeServer.models.count < 2, ProcessInfo.processInfo.systemUptime - start < 5 {
+        while CustomModeServer.models.count < 2, ProcessInfo.processInfo.systemUptime - start < 20 {
             try await Task.sleep(nanoseconds: 5_000_000)
         }
-        let started = ProcessInfo.processInfo.systemUptime - start
-        let outcome = try await running
+        running.cancel()
+        _ = await running.result
+        #expect(meter.billed.map(\.model) == ["own", "backup"])
+    }
+
+    /// A mode on the clean-up's model, a short transcript, and a primary that takes 8 s: the backup joins it, after the
+    /// clean-up's delay and well before the primary's answer (WO-177: the order and the answer, not how fast a busy runner
+    /// is).
+    @Test func aModeWithoutItsOwnModelRacesTheBackup() async throws {
+        CustomModeServer.reset(text: "", fails: false, behaviours: ["clean": .init(delay: 8, text: "A"),
+                                                                    "backup": .init(delay: 0.1, text: "B")])
+        let start = ProcessInfo.processInfo.systemUptime
+        let outcome = try await run(Self.plain)
+        let took = ProcessInfo.processInfo.systemUptime - start
         #expect(CustomModeServer.models == ["clean", "backup"])
-        #expect(started > 0.5 && started < 1.9, "\(started)")
+        #expect(took > 0.5 && took < 7.9, "\(took)")
         #expect(outcome.text == "B")
     }
 

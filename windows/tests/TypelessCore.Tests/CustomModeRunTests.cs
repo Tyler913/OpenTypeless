@@ -93,10 +93,10 @@ public class CustomModeRunTests
     private static readonly CustomMode Plain = Own with { Model = null, ModelProvider = null };
 
     /// <summary>What the mode's request is, as the session makes it from the clean-up's routes.</summary>
-    private static Task<SegmentedPolishResult> RunMode(CustomMode mode, MockChatServer server, double? deadline = null)
+    private static Task<SegmentedPolishResult> RunMode(CustomMode mode, MockChatServer server, double? deadline = null, Action<string>? onPartial = null)
     {
         var (primary, backup) = CustomModes.Routes(server.Route("clean"), server.Route("backup"), mode);
-        return CustomModes.Run(Transcript, primary, backup, deadline: deadline);
+        return CustomModes.Run(Transcript, primary, backup, onPartial, deadline: deadline);
     }
 
     /// <summary>The mode's own model takes 2 s to its first token: its answer goes in, and the backup is never asked.</summary>
@@ -151,19 +151,90 @@ public class CustomModeRunTests
         Assert.NotNull(new ModeBackupNotices().Notice(Own, ProviderId.OpenRouter, outcome));
     }
 
-    /// <summary>A mode on the clean-up's model, a short transcript, and a primary that takes 2 s: the backup starts at 0.55 s, as the clean-up's does.</summary>
+    /// <summary>
+    /// WO-177: the mode's own model breaks off after two tokens: the backup answers, its text only, from its start; the own
+    /// model isn't asked again, and both are billed, the broken one as a cancelled one is.
+    /// </summary>
+    [Fact]
+    public async Task TheBackupAnswersWhenTheModesOwnModelBreaksOff()
+    {
+        var server = new MockChatServer(new() { ["own"] = new(Text: "Half", Breaks: true), ["backup"] = new(Text: "Notes: Thursday.") });
+        var partials = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        var outcome = await RunMode(Own, server, onPartial: partials.Enqueue);
+        Assert.Equal("Notes: Thursday.", outcome.Text);
+        Assert.Equal(["own", "backup"], server.Requested);
+        Assert.Equal(["backup", "own"], outcome.Billed.Select(b => b.Model));
+        Assert.True(outcome.Billed[^1].Usage?.Estimated);
+        Assert.True(outcome.Billed[^1].Usage?.OutputTokens > 0);
+        // What was shown: the broken stream's text, nothing, then the backup's.
+        Assert.StartsWith("Half", partials.First());
+        Assert.Equal(["", "Notes: Thursday."], partials.TakeLast(2));
+        Assert.Contains("ran on the backup model", InEnglish(() => new ModeBackupNotices().Notice(Own, ProviderId.OpenRouter, outcome))!);
+    }
+
+    private static string? InEnglish(Func<string?> say)
+    {
+        var ui = System.Globalization.CultureInfo.CurrentUICulture;
+        try
+        {
+            System.Globalization.CultureInfo.CurrentUICulture = System.Globalization.CultureInfo.GetCultureInfo("en-US");
+            return say();
+        }
+        finally
+        {
+            System.Globalization.CultureInfo.CurrentUICulture = ui;
+        }
+    }
+
+    /// <summary>WO-177: without a backup the own model is asked a second time, as after any dropped connection, and the error is thrown.</summary>
+    [Fact]
+    public async Task WithoutABackupAModelThatBreaksOffIsAnError()
+    {
+        var server = new MockChatServer(new() { ["own"] = new(Text: "Half", Breaks: true) });
+        var (primary, _) = CustomModes.Routes(server.Route("clean"), null, Own);
+        var error = await Assert.ThrowsAnyAsync<Exception>(() => CustomModes.Run(Transcript, primary, null));
+        Assert.False(ApiException.From(error).IsCancelled);
+        Assert.Equal(["own", "own"], server.Requested);
+    }
+
+    /// <summary>A break in a race is as before (WO-177 leaves it): the round is given up and asked again, on the same routes.</summary>
+    [Fact]
+    public async Task ABreakInARaceGivesTheRoundUp()
+    {
+        var server = new MockChatServer(new() { ["primary"] = new(Text: "Half", Breaks: true), ["backup"] = new(Text: "B") });
+        await Assert.ThrowsAnyAsync<Exception>(() => HedgedPolish.Run("x", server.Route("primary"), server.Route("backup"), hedgeDelay: 5));
+        Assert.Equal(["primary"], server.Requested);
+    }
+
+    /// <summary>WO-177: stopped while the backup is out, a run bills the request that broke off as well as the backup's.</summary>
+    [Fact]
+    public async Task AStoppedRunBillsTheRequestThatBrokeOff()
+    {
+        var server = new MockChatServer(new() { ["own"] = new(Text: "Half", Breaks: true), ["backup"] = new(Delay: 600) });
+        var (primary, backup) = CustomModes.Routes(server.Route("clean"), server.Route("backup"), Own);
+        using var cancel = new CancellationTokenSource();
+        var meter = new RequestMeter();
+        var running = CustomModes.Run(Transcript, primary, backup, cancellationToken: cancel.Token, meter: meter);
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        while (server.Requested.Count < 2 && clock.Elapsed.TotalSeconds < 20) await Task.Delay(5);
+        cancel.Cancel();
+        await Assert.ThrowsAnyAsync<Exception>(() => running);
+        Assert.Equal(["own", "backup"], meter.Billed.Select(b => b.Model));
+    }
+
+    /// <summary>
+    /// A mode on the clean-up's model, a short transcript, and a primary that takes 8 s: the backup joins it, after the
+    /// clean-up's delay and well before the primary's answer (WO-177: the order and the answer, not how fast a busy runner is).
+    /// </summary>
     [Fact]
     [Trait("Category", "Timing")]
     public async Task AModeWithoutItsOwnModelRacesTheBackup()
     {
-        var server = new MockChatServer(new() { ["clean"] = new(Delay: 2, Text: "A"), ["backup"] = new(Delay: 0.1, Text: "B") });
+        var server = new MockChatServer(new() { ["clean"] = new(Delay: 8, Text: "A"), ["backup"] = new(Delay: 0.1, Text: "B") });
         var clock = System.Diagnostics.Stopwatch.StartNew();
-        var running = RunMode(Plain, server);
-        while (server.Requested.Count < 2 && clock.Elapsed.TotalSeconds < 5) await Task.Delay(5);
-        var started = clock.Elapsed.TotalSeconds;
-        var outcome = await running;
+        var outcome = await RunMode(Plain, server);
         Assert.Equal(["clean", "backup"], server.Requested);
-        Assert.InRange(started, 0.5, 1.9);
+        Assert.InRange(clock.Elapsed.TotalSeconds, 0.5, 7.9);
         Assert.Equal("B", outcome.Text);
         Assert.Null(new ModeBackupNotices().Notice(Plain, ProviderId.OpenRouter, outcome));
     }

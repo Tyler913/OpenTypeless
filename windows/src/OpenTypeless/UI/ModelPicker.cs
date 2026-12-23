@@ -133,6 +133,8 @@ internal sealed class ModelLists
 {
     private readonly Dictionary<string, List<ModelInfo>> _lists = [];
     private readonly Dictionary<string, Task<List<ModelInfo>>> _loading = [];
+    /// <summary>How often the lists were forgotten: one asked for before that isn't kept when it comes (WO-177).</summary>
+    private int _forgotten;
 
     /// <summary>What the pictures list in place of a provider's models (<c>keys-mode-model-picker-en.png</c>); null otherwise.</summary>
     internal static IReadOnlyList<ModelInfo>? Sample { get; set; }
@@ -151,11 +153,18 @@ internal sealed class ModelLists
         if (Of(provider, settings) is { Count: > 0 } known) return known;
         var key = Key(provider, settings);
         if (!_loading.TryGetValue(key, out var task)) _loading[key] = task = ModelsPage.LoadModels(settings, provider, false);
+        var asked = _forgotten;
         var models = await task;
+        if (asked != _forgotten) return models;
         _loading.Remove(key);
         if (models.Count > 0) _lists[key] = models;
         return models;
     }
 
-    public void Forget() => _lists.Clear();
+    public void Forget()
+    {
+        _forgotten++;
+        _lists.Clear();
+        _loading.Clear();
+    }
 }

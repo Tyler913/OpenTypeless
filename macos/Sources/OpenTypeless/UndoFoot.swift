@@ -35,9 +35,13 @@ enum UndoNotes {
 
     /// Says `message` with VoiceOver, then how to undo it, after what it's saying (as Settings' search results are).
     static func announce(_ message: String) {
+        say(message + ". " + L("按 ⌘Z 撤销", "Press ⌘Z to undo"))
+    }
+
+    /// Says `message` with VoiceOver, after what it's saying.
+    static func say(_ message: String) {
         NSAccessibility.post(element: NSApplication.shared, notification: .announcementRequested,
-                             userInfo: [.announcement: message + ". " + L("按 ⌘Z 撤销", "Press ⌘Z to undo"),
-                                        .priority: NSAccessibilityPriorityLevel.medium.rawValue])
+                             userInfo: [.announcement: message, .priority: NSAccessibilityPriorityLevel.medium.rawValue])
     }
 }
 
@@ -121,6 +125,16 @@ final class UndoFootModel: ObservableObject {
     @Published private var stack = PendingDeletes<Pending>(lifetime: UndoableRemovals.lifetime)
     private var expiry: DispatchWorkItem?
 
+    /// A line a list's foot says once where Undo stands, with nothing to undo (WO-177: what a mode's editor couldn't keep).
+    struct Note: Equatable {
+        let list: String
+        let message: String
+    }
+
+    /// The line to say; an Undo offered in its list goes first.
+    @Published private(set) var note: Note?
+    private var noteEnd: DispatchWorkItem?
+
     init() {}
 
     /// For the UI snapshots (WO-68's `crowded-<lang>-style-undo.png`): the foot showing `message` under `list`, kept until
@@ -150,7 +164,31 @@ final class UndoFootModel: ObservableObject {
         let offer = Offer(id: UUID(), list: list, message: message)
         stack.push(Pending(offer: offer, undo: undo), id: offer.id.uuidString)
         schedule()
+        endNote()
         UndoNotes.announce(message)
+    }
+
+    /// Says `message` in the foot of `list`, once: from when the foot first shows it (`noteShown`), for as long as an Undo
+    /// lasts.
+    func tell(_ message: String, in list: String) {
+        endNote()
+        note = Note(list: list, message: message)
+        UndoNotes.say(message)
+    }
+
+    /// The foot shows the line: its time starts.
+    func noteShown() {
+        guard note != nil, noteEnd == nil else { return }
+        let work = DispatchWorkItem { [weak self] in self?.endNote() }
+        noteEnd = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + UndoableRemovals.lifetime, execute: work)
+    }
+
+    /// Takes the line away.
+    func endNote() {
+        noteEnd?.cancel()
+        noteEnd = nil
+        if note != nil { note = nil }
     }
 
     /// Undo: brings back the newest removal from `list` (the foot's Undo), or the page's newest (⌘Z, `list` nil).
@@ -194,7 +232,7 @@ final class UndoFootModel: ObservableObject {
 }
 
 /// The foot of a list (WO-68, WO-78): while the page can undo a removal from this list, a hairline and its `UndoNote`,
-/// "Removed “Neovim” · Undo". Nothing otherwise.
+/// "Removed “Neovim” · Undo"; or the one line it was told to say (`UndoFootModel.tell`). Nothing otherwise.
 struct UndoFoot: View {
     @ObservedObject var model: UndoFootModel
     /// The list's name, as given to `offer(_:in:undo:)`.
@@ -212,6 +250,19 @@ struct UndoFoot: View {
             }
             .id(offer.id)
             .transition(.opacity)
+        } else if let note = model.note, note.list == list {
+            VStack(alignment: .leading, spacing: 0) {
+                CardDivider()
+                Text(note.message)
+                    .textStyle(.body)
+                    .foregroundStyle(Sheet.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.vertical, RowMetrics.sheetVerticalPadding)
+                    .frame(minHeight: RowMetrics.sheetMinHeight)
+            }
+            .id(note.message)
+            .transition(.opacity)
+            .onAppear { self.model.noteShown() }
         }
     }
 }

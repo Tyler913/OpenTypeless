@@ -40,7 +40,10 @@ public static class UndoNotes
 
     /// <summary>Says <paramref name="message"/> with Narrator, then how to undo it, without interrupting.</summary>
     public static void Announce(FrameworkElement from, string message) =>
-        PageBase.Announce(from, message + ". " + L("按 Ctrl+Z 撤销", "Press Ctrl+Z to undo"), important: false);
+        Say(from, message + ". " + L("按 Ctrl+Z 撤销", "Press Ctrl+Z to undo"));
+
+    /// <summary>Says <paramref name="message"/> with Narrator, without interrupting.</summary>
+    public static void Say(FrameworkElement from, string message) => PageBase.Announce(from, message, important: false);
 }
 
 /// <summary>
@@ -194,8 +197,49 @@ public sealed class UndoFootModel
     {
         _stack.Push(new Pending(list, message, undo, key), Guid.NewGuid().ToString("N"), DateTimeOffset.Now);
         Schedule();
+        EndNote();
         Changed?.Invoke();
         if (_announcer is { } from) UndoNotes.Announce(from, message);
+    }
+
+    // The line a list's foot says once where Undo stands, with nothing to undo (WO-177: what a mode's editor couldn't keep).
+    private (string List, string Message)? _told;
+    private DispatcherQueueTimer? _toldTimer;
+
+    /// <summary>What <paramref name="list"/>'s foot was told to say (<see cref="Tell"/>); an Undo offered there goes first. Null with none.</summary>
+    public string? Told(string list) => _told is { } told && told.List == list ? told.Message : null;
+
+    /// <summary>
+    /// Says <paramref name="message"/> in the foot of <paramref name="list"/>, once: from when the foot first shows it
+    /// (<see cref="ToldShown"/>), for as long as an Undo lasts.
+    /// </summary>
+    public void Tell(string message, string list)
+    {
+        EndNote();
+        _told = (list, message);
+        Changed?.Invoke();
+        if (_announcer is { } from) UndoNotes.Say(from, message);
+    }
+
+    /// <summary>The foot shows the line: its time starts.</summary>
+    public void ToldShown()
+    {
+        if (_told is null || _toldTimer is not null || DispatcherQueue.GetForCurrentThread() is not { } queue) return;
+        var timer = _toldTimer = queue.CreateTimer();
+        timer.IsRepeating = false;
+        timer.Interval = UndoableRemovals.Lifetime;
+        timer.Tick += (_, _) => EndNote();
+        timer.Start();
+    }
+
+    /// <summary>Takes the line away.</summary>
+    public void EndNote()
+    {
+        _toldTimer?.Stop();
+        _toldTimer = null;
+        if (_told is null) return;
+        _told = null;
+        Changed?.Invoke();
     }
 
     /// <summary>For the UI snapshots (<c>crowded-&lt;lang&gt;-style-undo.png</c>): the foot showing, undoing nothing, with no timer.</summary>
@@ -275,7 +319,8 @@ public sealed class UndoFootModel
 
 /// <summary>
 /// The foot of a list (WO-68, WO-78): while its page's <see cref="UndoFootModel"/> can undo a removal from this list, its
-/// <see cref="UndoNote"/> on a sheet's row (the section draws the hairline above it). Collapsed otherwise, so the section
+/// <see cref="UndoNote"/> on a sheet's row (the section draws the hairline above it); or the one line it was told to say
+/// (<see cref="UndoFootModel.Tell"/>). Collapsed otherwise, so the section
 /// hides its line too. As macOS' <c>UndoFoot</c>.
 /// </summary>
 public sealed class UndoFoot : UserControl
@@ -283,13 +328,16 @@ public sealed class UndoFoot : UserControl
     private readonly UndoFootModel _model;
     private readonly string _list;
     private readonly UndoNote _note;
+    private readonly TextBlock _told = Ui.Text("", TextRole.RowTitle, Sheet.SecondaryBrush, wrap: true);
 
     public UndoFoot(UndoFootModel model, string list)
     {
         _model = model;
         _list = list;
         _note = new UndoNote("", () => _model.Undo(_list)) { VerticalAlignment = VerticalAlignment.Center };
-        Content = new Grid { MinHeight = Sheet.RowMinHeight, Children = { _note } };
+        _told.VerticalAlignment = VerticalAlignment.Center;
+        _told.Margin = new Thickness(0, Sheet.RowVerticalPadding, 0, Sheet.RowVerticalPadding); // spacing-exempt: the sheet's 5
+        Content = new Grid { MinHeight = Sheet.RowMinHeight, Children = { _note, _told } };
         Update();
         // The model outlives the page (the Undo stays when the page closes): listen only while the foot is in a window,
         // so a closed page isn't kept alive by it.
@@ -407,9 +455,14 @@ public sealed class UndoFoot : UserControl
     private void Update()
     {
         var message = _model.Message(_list);
+        var told = message is null ? _model.Told(_list) : null;
         _note.Message = message ?? "";
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(this, message ?? "");
-        Visibility = message is null ? Visibility.Collapsed : Visibility.Visible;
+        _note.Visibility = message is null ? Visibility.Collapsed : Visibility.Visible;
+        _told.Text = told ?? "";
+        _told.Visibility = told is null ? Visibility.Collapsed : Visibility.Visible;
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(this, message ?? told ?? "");
+        Visibility = message is null && told is null ? Visibility.Collapsed : Visibility.Visible;
+        if (told is not null && IsLoaded) _model.ToldShown();
     }
 }
 

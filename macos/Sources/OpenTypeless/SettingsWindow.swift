@@ -114,6 +114,9 @@ final class SettingsNavigation: ObservableObject {
     @Published var isWindowOpen = true
     /// The landing on the page shown, if any (`land(on:)`).
     @Published private(set) var landing: SettingsLanding?
+    /// Counts the clicks in the sidebar on the page that's shown already (WO-177): Keys & modes goes back to itself from a
+    /// mode's editor, and the other pages do nothing.
+    @Published private(set) var clicksOnShownPage = 0
     /// The sidebar's search: its own object, so typing in it redraws the sidebar and not the page.
     let search = SettingsSearch()
     /// The models a mode's picker has listed (WO-171), kept while the window is open.
@@ -152,6 +155,9 @@ final class SettingsNavigation: ObservableObject {
         // From when the page has scrolled to it.
         DispatchQueue.main.asyncAfter(deadline: .now() + SettingsLanding.scrollDelay + Motion.feedback, execute: work)
     }
+
+    /// The sidebar's selected page was clicked.
+    func clickedShownPage() { clicksOnShownPage += 1 }
 
     /// Opens a search result: its page, landing on its section or row. The search is cleared.
     func open(_ result: SettingsIndex.Result) {
@@ -393,6 +399,7 @@ struct SettingsSidebar: View {
                         // The snapshots' sidebar.txt (WO-103): where the last page's row ends.
                         .background { if UISnapshots.active && page == SettingsPage.groups.last?.last { SidebarProbe(part: .lastRow) } }
                         .modifier(SelectedRowInk(isSelected: page == current))
+                        .modifier(ClickOnShownPage(isShown: page == current) { navigation.clickedShownPage() })
                         .listItemTint(.monochrome)
                         .listRowBackground(SidebarSelection(isSelected: page == current))
                         .tag(page)
@@ -531,6 +538,19 @@ struct SettingsSidebar: View {
         .selectionDisabled()
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// Tells a click on the page that's shown already (WO-177), which changes no selection, so the list says nothing of it. The
+/// other pages' rows keep only the list's own click.
+private struct ClickOnShownPage: ViewModifier {
+    let isShown: Bool
+    let action: () -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .contentShape(Rectangle())
+            .simultaneousGesture(TapGesture().onEnded { action() }, including: isShown ? .all : .subviews)
     }
 }
 

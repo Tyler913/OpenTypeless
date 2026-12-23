@@ -10420,5 +10420,32 @@
     "ru": "{0} · сейчас {1}",
     "fr": "{0} · actuellement {1}",
     "de": "{0} · jetzt {1}"
+  },
+  "Instruction kept as it was": {
+    "ja": "指示は変更されていません",
+    "ko": "지시문은 그대로 유지됨",
+    "es": "La instrucción sigue como estaba",
+    "pt": "A instrução continua como estava",
+    "ru": "Инструкция не изменена",
+    "fr": "L’instruction n’a pas changé",
+    "de": "Anweisung unverändert"
+  },
+  "Name kept as “{0}”": {
+    "ja": "名前は「{0}」のままです",
+    "ko": "이름은 ‘{0}’ 그대로 유지됨",
+    "es": "El nombre sigue siendo «{0}»",
+    "pt": "O nome continua sendo “{0}”",
+    "ru": "Название осталось «{0}»",
+    "fr": "Le nom reste « {0} »",
+    "de": "Name bleibt „{0}“"
+  },
+  "Name kept as “{0}”, instruction as it was": {
+    "ja": "名前は「{0}」のまま、指示も変更されていません",
+    "ko": "이름은 ‘{0}’ 그대로, 지시문도 그대로 유지됨",
+    "es": "El nombre sigue siendo «{0}» y la instrucción sigue como estaba",
+    "pt": "O nome continua sendo “{0}”, e a instrução, como estava",
+    "ru": "Название осталось «{0}», инструкция не изменена",
+    "fr": "Le nom reste « {0} », l’instruction n’a pas changé",
+    "de": "Name bleibt „{0}“, Anweisung unverändert"
   }
 }

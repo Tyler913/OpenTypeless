@@ -14,14 +14,18 @@ namespace OpenTypeless.UI;
 /// was a fold in a column). On the left the name, with a counter from 20 / 24, and the instruction in a box 12 lines tall,
 /// with a counter from 1,200 / 1,500; on the right whether it's on, its key (<see cref="ShowKey"/>, the page's own
 /// recorder), the apps it runs in (<see cref="ModeApps"/>), its context (WO-152), its model (WO-171), and Delete, which the
-/// page's list can undo. A change is kept as it's typed while the mode is valid (<see cref="CustomModes.Validate"/>);
-/// otherwise the reason shows under the box, and the mode stays as it was. The page has the way back. As macOS'
+/// page's list can undo. Each field is kept by itself as it's typed (<see cref="CustomModes.Edited"/>, WO-177); one that isn't
+/// valid says why under it, stays as it was in the mode, and waits as it was typed for the editor to come back to it
+/// (<see cref="Drafts"/>): the page's foot says so once as the editor is left. The page has the way back. As macOS'
 /// <c>ModeEditor</c>.
 /// </summary>
 internal sealed class ModeEditor : UserControl
 {
     /// <summary>The pictures draw the model's picker in the page (<c>keys-mode-model-picker-en.png</c>): a flyout is a window of its own that no picture holds.</summary>
     internal static bool ShowsPickerInSnapshots { get; set; }
+
+    /// <summary>What was typed in the modes' editors and couldn't be kept (WO-177), for as long as the app runs.</summary>
+    internal static ModeDrafts Drafts { get; } = new();
 
     /// <summary>The instruction box's line: the box's 14 px text, as WinUI sets its lines.</summary>
     private const double InstructionLineDips = 20;
@@ -40,7 +44,8 @@ internal sealed class ModeEditor : UserControl
     private readonly TextBlock _nameCount = Ui.Text("", TextRole.Detail, Sheet.SecondaryBrush);
     private readonly TextBox _instruction;
     private readonly TextBlock _instructionCount = Ui.Text("", TextRole.Detail, Sheet.SecondaryBrush);
-    private readonly TextBlock _problem = Note(Brand.WarningBrush);
+    private readonly TextBlock _nameProblem = Note(Brand.WarningBrush);
+    private readonly TextBlock _instructionProblem = Note(Brand.WarningBrush);
     private readonly ToggleSwitch _on;
     private readonly CardRow _keyRow;
     private readonly TextBlock _keyProblem = Note(Brand.WarningBrush);
@@ -69,7 +74,8 @@ internal sealed class ModeEditor : UserControl
         Id = mode.Id;
         IsTabStop = false;
 
-        _name = StylePage.SheetBox(new TextBox { Text = mode.Name, Width = NameWidth });
+        var draft = Drafts.Of(mode.Id);
+        _name = StylePage.SheetBox(new TextBox { Text = draft?.Name ?? mode.Name, Width = NameWidth });
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_name, L("名称", "Name"));
         _nameCount.VerticalAlignment = VerticalAlignment.Center;
         _instruction = new TextBox
@@ -78,7 +84,7 @@ internal sealed class ModeEditor : UserControl
             // only the first line.
             AcceptsReturn = true,
             TextWrapping = TextWrapping.Wrap,
-            Text = mode.Instruction,
+            Text = draft?.Instruction ?? mode.Instruction,
             PlaceholderText = L("例如：把我说的话写成一封回复邮件", "For example: turn what I said into a reply email"),
             CornerRadius = new CornerRadius(Sheet.ControlRadius),
             Padding = new Thickness(Space.S),
@@ -91,11 +97,12 @@ internal sealed class ModeEditor : UserControl
 
         // What it does.
         var text = new CardSection { Title = L("做什么", "What it does") };
-        text.Body.Add(new CardRow
+        var nameRow = new CardRow
         {
             Title = L("名称", "Name"),
             Trailing = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Sheet.ControlGap, Children = { _nameCount, _name } },
-        });
+        };
+        text.Body.Add(new StackPanel { Children = { nameRow, _nameProblem } });
         var head = new Grid
         {
             ColumnDefinitions = { new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }, new ColumnDefinition { Width = GridLength.Auto } },
@@ -109,7 +116,7 @@ internal sealed class ModeEditor : UserControl
             Spacing = Space.S,
             Padding = new Thickness(0, Space.M, 0, Space.M),
             // WO-137: its edges fade where there's more text past them, as the HUD's long answer and macOS' box do.
-            Children = { head, EditorFade.Around(_instruction), _problem },
+            Children = { head, EditorFade.Around(_instruction), _instructionProblem },
         });
 
         // How it runs.
@@ -161,6 +168,8 @@ internal sealed class ModeEditor : UserControl
         Content = new Columns { Children = { text, optionsSide } };
         Count();
         Refresh();
+        // What waited may be valid by now: the mode that had the name is gone.
+        if (draft != null) Save();
     }
 
     /// <summary>Follows the mode as it's kept now, but for its texts, which are the boxes'.</summary>
@@ -200,23 +209,24 @@ internal sealed class ModeEditor : UserControl
 
     private void Count()
     {
-        _nameCount.Text = ShortcutPage.Counter(_name.Text.Length, CustomModes.NameLimit, 20) ?? "";
-        _instructionCount.Text = ShortcutPage.Counter(_instruction.Text.Length, CustomModes.InstructionLimit, 1_200) ?? "";
+        _nameCount.Text = ShortcutPage.Counter(TextMetrics.CharacterCount(_name.Text), CustomModes.NameLimit, 20) ?? "";
+        _instructionCount.Text = ShortcutPage.Counter(TextMetrics.CharacterCount(_instruction.Text), CustomModes.InstructionLimit, 1_200) ?? "";
     }
 
-    /// <summary>Keeps the name and instruction typed, when they make a mode; says why not otherwise.</summary>
+    /// <summary>Keeps what was typed, each field by itself; one that isn't valid says why, and waits in <see cref="Drafts"/> (WO-177).</summary>
     private void Save()
     {
         Count();
         var name = _name.Text;
         var instruction = _instruction.Text.Replace("\r\n", "\n").Replace('\r', '\n');
-        var reason = CustomModes.Validate(name, instruction, _settings.CustomModes, Id);
-        Show(_problem, reason?.Message());
-        if (reason is not null || _settings.CustomModeById(Id) is not { } current) return;
+        if (_settings.CustomModeById(Id) is not { } current) return;
+        var edit = CustomModes.Edited(current, name, instruction, _settings.CustomModes);
+        Show(_nameProblem, edit.NameProblem?.Message());
+        Show(_instructionProblem, edit.InstructionProblem?.Message());
+        Drafts.Note(edit, name, instruction);
         // The boxes' own first TextChanged, as they load, carries the mode's text back (WO-131): an editor that's only
         // opened never writes.
-        if (name == current.Name && instruction == current.Instruction) return;
-        _settings.UpdateCustomMode(current with { Name = name, Instruction = instruction });
+        if (edit.Mode != current) _settings.UpdateCustomMode(edit.Mode);
     }
 
     // MARK: - Where it runs
@@ -283,14 +293,25 @@ internal sealed class ModeEditor : UserControl
         };
     }
 
-    /// <summary>The apps that already have a profile, one that runs another mode saying so, then "Another app…", which opens Apps. Filled as it opens.</summary>
+    /// <summary>
+    /// The apps that already have a profile, one that runs another mode saying so, then "Another app…", the ones Apps' own Add
+    /// app offers (<see cref="AppChooser"/>, WO-177): the one chosen gets a profile with this mode and nothing else changed.
+    /// Filled as it opens.
+    /// </summary>
     private MenuFlyout AddAppMenu()
     {
         var menu = new MenuFlyout { Placement = FlyoutPlacementMode.BottomEdgeAlignedRight };
         MenuFlyoutItem Another()
         {
             var item = new MenuFlyoutItem { Text = L("其他应用…", "Another app…") };
-            item.Click += (_, _) => OpenApps();
+            item.Click += (_, _) => _ = AppChooser.Show(_addApp, _window.Hwnd, () => _settings.AppProfiles, chosen =>
+            {
+                // The file picker may outlive the mode.
+                if (_settings.CustomModeById(Id) is null) return;
+                UndoFootModel.Apps.Edited();
+                var profile = _settings.AddAppProfile(chosen.Executable, chosen.Name);
+                Apply(ModeApps.Adding(Id, profile.Id, _settings.AppProfiles));
+            });
             return item;
         }
         menu.Items.Add(Another());
@@ -371,7 +392,7 @@ internal sealed class ModeEditor : UserControl
         ToolTipService.SetToolTip(_modelButton, choice.Id);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_modelButton, L("模型", "Model"));
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(_modelButton, choice.Value);
-        _sameAsCleanUp.Show(ModeModel.SameAsCleanUp, ModelsPage.ShortName(_settings.PolishModel, _settings.PolishProvider), choice.IsCleanUps);
+        _sameAsCleanUp.Show(ModeModel.SameAsCleanUp, ModelsPage.ShortName(_settings.PolishModel, _settings.PolishProvider), !choice.Applies);
     }
 
     /// <summary>The mode's own model while it's the clean-up provider's; "" for none.</summary>
@@ -510,8 +531,11 @@ internal sealed class ModeEditor : UserControl
 /// <param name="Value">The row's value: "Same as clean-up", or the model's name without its provider.</param>
 /// <param name="Detail">The line under it: the clean-up's model, or the whole ID when the value leaves something out.</param>
 /// <param name="Note">Why the mode's own model isn't used now; null when it is.</param>
-/// <param name="IsCleanUps">The mode has no model of its own.</param>
-internal sealed record ModeModel(string Id, string Value, string? Detail, string? Note, bool IsCleanUps)
+/// <param name="Applies">
+/// The mode's own model is the clean-up provider's, so its requests ask for it; otherwise the clean-up's model runs, and the
+/// picker ticks "Same as clean-up" (WO-177).
+/// </param>
+internal sealed record ModeModel(string Id, string Value, string? Detail, string? Note, bool Applies)
 {
     public static string SameAsCleanUp => L("与整理相同", "Same as clean-up");
 
@@ -519,10 +543,10 @@ internal sealed record ModeModel(string Id, string Value, string? Detail, string
     {
         if (CustomModes.KeptModel(mode.Model) is not { } own)
         {
-            return new ModeModel(cleanUp, SameAsCleanUp, ModelsPage.ShortName(cleanUp, provider), null, true);
+            return new ModeModel(cleanUp, SameAsCleanUp, ModelsPage.ShortName(cleanUp, provider), null, false);
         }
         var value = ModelsPage.ShortName(own, provider);
-        if (CustomModes.Model(mode, provider) is not null) return new ModeModel(own, value, value == own ? null : own, null, false);
+        if (CustomModes.Model(mode, provider) is not null) return new ModeModel(own, value, value == own ? null : own, null, true);
         var theirs = mode.ModelProvider is { } raw ? ProviderIdExtensions.Parse(raw)?.DisplayName() ?? raw : "";
         var now = provider.DisplayName();
         return new ModeModel(own, value, null,

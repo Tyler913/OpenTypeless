@@ -267,15 +267,51 @@ public static class CustomModes
     {
         var others = existing.Where(mode => mode.Id != editing).ToList();
         if (editing == null && others.Count >= Limit) return CustomModeProblem.Full;
+        return NameProblem(name, others) ?? InstructionProblem(instruction);
+    }
+
+    /// <summary>Why <paramref name="name"/> can't be a mode's beside <paramref name="others"/>; null when it can.</summary>
+    private static CustomModeProblem? NameProblem(string name, IReadOnlyList<CustomMode> others)
+    {
         var trimmed = TrimmedName(name);
         if (trimmed.Length == 0) return CustomModeProblem.NoName;
         if (TextMetrics.CharacterCount(trimmed) > NameLimit) return CustomModeProblem.NameTooLong;
         var lowered = trimmed.ToLowerInvariant();
         if (others.Any(mode => TrimmedName(mode.Name).ToLowerInvariant() == lowered)) return CustomModeProblem.Duplicate;
+        return null;
+    }
+
+    /// <summary>Why <paramref name="instruction"/> can't be a mode's; null when it can.</summary>
+    private static CustomModeProblem? InstructionProblem(string instruction)
+    {
         var text = TrimmedInstruction(instruction);
         if (text.Length == 0) return CustomModeProblem.NoInstruction;
         if (TextMetrics.CharacterCount(text) > InstructionLimit) return CustomModeProblem.InstructionTooLong;
         return null;
+    }
+
+    // MARK: - An editor's fields (WO-177)
+
+    /// <summary>What the fields of a mode's editor come to: the mode to keep, and why a field isn't in it.</summary>
+    /// <param name="Mode">The mode with every field that's valid now, trimmed, and its own value for one that isn't.</param>
+    /// <param name="NameProblem">Why the name typed isn't kept; null when it is.</param>
+    /// <param name="InstructionProblem">Why the instruction typed isn't kept; null when it is.</param>
+    public sealed record Edit(CustomMode Mode, CustomModeProblem? NameProblem, CustomModeProblem? InstructionProblem);
+
+    /// <summary>
+    /// <paramref name="mode"/>, one of <paramref name="existing"/>, with the <paramref name="name"/> and
+    /// <paramref name="instruction"/> typed in its editor, each by itself: a name another mode has doesn't keep the
+    /// instruction from being saved, nor the other way round. The same as macOS'.
+    /// </summary>
+    public static Edit Edited(CustomMode mode, string name, string instruction, IReadOnlyList<CustomMode> existing)
+    {
+        var nameProblem = NameProblem(name, existing.Where(other => other.Id != mode.Id).ToList());
+        var instructionProblem = InstructionProblem(instruction);
+        return new Edit(mode with
+        {
+            Name = nameProblem is null ? TrimmedName(name) : mode.Name,
+            Instruction = instructionProblem is null ? TrimmedInstruction(instruction) : mode.Instruction,
+        }, nameProblem, instructionProblem);
     }
 
     /// <summary>
@@ -597,6 +633,39 @@ public static class CustomModes
         var part = new SegmentedPolishResult.Part(transcript, answer, unusable, null);
         return new SegmentedPolishResult(unusable == null ? answer.Result.Text.Trim() : "", [part], answer.FirstTokenSeconds,
                                          clock.Elapsed.TotalSeconds);
+    }
+}
+
+/// <summary>
+/// What was typed in the modes' editors and couldn't be kept (WO-177), by mode, for as long as the app runs: coming back to
+/// an editor shows it again, with its reason. In memory only; never saved, never logged. UI thread only. As macOS'.
+/// </summary>
+public sealed class ModeDrafts
+{
+    /// <summary>The fields of one mode's editor that aren't valid, as they were typed; null for one that was kept.</summary>
+    public sealed record Draft(string? Name, string? Instruction);
+
+    private readonly Dictionary<string, Draft> _drafts = [];
+
+    /// <summary>What's waiting for the mode <paramref name="id"/>; null when all of it was kept.</summary>
+    public Draft? Of(string id) => _drafts.GetValueOrDefault(id);
+
+    /// <summary>Keeps the <paramref name="name"/> and <paramref name="instruction"/> typed where <paramref name="edit"/> says they aren't valid, and forgets what's valid now.</summary>
+    public void Note(CustomModes.Edit edit, string name, string instruction)
+    {
+        var draft = new Draft(edit.NameProblem is null ? null : name, edit.InstructionProblem is null ? null : instruction);
+        if (draft is { Name: null, Instruction: null }) _drafts.Remove(edit.Mode.Id);
+        else _drafts[edit.Mode.Id] = draft;
+    }
+
+    /// <summary>What the page says once when <paramref name="mode"/>'s editor is left with a field that couldn't be kept; null without one.</summary>
+    public string? KeptLine(CustomMode mode)
+    {
+        if (Of(mode.Id) is not { } draft) return null;
+        if (draft.Name is null) return L("指令没有改动", "Instruction kept as it was");
+        return draft.Instruction is null
+            ? L($"名称仍为“{mode.Name}”", $"Name kept as “{mode.Name}”")
+            : L($"名称仍为“{mode.Name}”，指令没有改动", $"Name kept as “{mode.Name}”, instruction as it was");
     }
 }
 

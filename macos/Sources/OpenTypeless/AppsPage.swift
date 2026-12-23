@@ -40,7 +40,7 @@ struct AppsPage: View {
             // 3.0: two columns on a wide window, your apps on the left, the recommended settings on the right.
             SheetColumns {
                 CardSection(title: Self.profilesTitle) {
-                    AddAppRow { showAddMenu() }
+                    AddAppRow { AppChooser.show(taken: settings.appProfiles) { add(bundleID: $0, name: $1) } }
                     // WO-51: the apps in a list that scrolls inside the panel past a few rows, with room for one open and
                     // a search field over it once there are enough, so forty apps don't run the column down the page.
                     BoundedList(items: settings.appProfiles, searchPrompt: L("搜索应用", "Search apps"),
@@ -97,35 +97,40 @@ struct AppsPage: View {
         withAnimation(Motion.reduced ? nil : Motion.quick) { expanded = expanded == id ? nil : id }
     }
 
-    /// The running apps that have no profile yet, read now (names only, which is quick), and the Applications folder for
-    /// any other. Their icons are looked up off the main thread and fill in as they come (see `AppIcons`). Nothing about
-    /// running apps is read until then: not when the page is shown, nor while it's open.
-    private func showAddMenu() {
-        let candidates = RunningApp.list().filter { app in !settings.appProfiles.contains { $0.matches(app.bundleID) } }
+    private func add(bundleID: String, name: String) {
+        undo.edited()
+        let profile = settings.addAppProfile(bundleID: bundleID, name: name)
+        withAnimation(Motion.reduced ? nil : Motion.quick) { expanded = profile.id }
+    }
+}
+
+/// Chooses an app to give a profile: this page's Add app, and a mode's editor's "Another app…" (WO-177).
+@MainActor
+enum AppChooser {
+    /// A menu at the pointer: the running apps that have no profile in `taken`, read now (names only, which is quick), and
+    /// the Applications folder for any other. Their icons are looked up off the main thread and fill in as they come (see
+    /// `AppIcons`). Nothing about running apps is read until then: not when a page is shown, nor while it's open. `add` is
+    /// told the app chosen.
+    static func show(taken: [AppProfile], add: @escaping (_ bundleID: String, _ name: String) -> Void) {
+        let candidates = RunningApp.list().filter { app in !taken.contains { $0.matches(app.bundleID) } }
         let menu = NSMenu()
         menu.addItem(.sectionHeader(title: L("正在运行的应用", "Running apps")))
         if candidates.isEmpty {
             menu.addItem(NSMenuItem(title: L("没有其他正在运行的应用", "No other running apps"), action: nil, keyEquivalent: ""))
         }
         for app in candidates {
-            let item = MenuAction.item(app.name) { add(bundleID: app.bundleID, name: app.name) }
+            let item = MenuAction.item(app.name) { add(app.bundleID, app.name) }
             item.image = AppIcons.monogram(for: app.name)
             menu.addItem(item)
             Task { if let icon = await AppIcons.icon(for: app.bundleID) { item.image = AppIcons.menuSized(icon) } }
         }
         menu.addItem(.separator())
-        menu.addItem(MenuAction.item(L("从「应用程序」文件夹选择…", "Choose from Applications…")) { chooseApplication() })
+        menu.addItem(MenuAction.item(L("从「应用程序」文件夹选择…", "Choose from Applications…")) { chooseApplication(add) })
         menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
     }
 
-    private func add(bundleID: String, name: String) {
-        undo.edited()
-        let profile = settings.addAppProfile(bundleID: bundleID, name: name)
-        withAnimation(Motion.reduced ? nil : Motion.quick) { expanded = profile.id }
-    }
-
     /// An app that isn't running: picked from /Applications (or anywhere else) by its bundle.
-    private func chooseApplication() {
+    private static func chooseApplication(_ add: @escaping (_ bundleID: String, _ name: String) -> Void) {
         let panel = NSOpenPanel()
         panel.directoryURL = URL(fileURLWithPath: "/Applications", isDirectory: true)
         panel.allowedContentTypes = [.application]
@@ -135,7 +140,7 @@ struct AppsPage: View {
         panel.begin { response in
             guard response == .OK, let url = panel.url, let bundleID = Bundle(url: url)?.bundleIdentifier else { return }
             let name = FileManager.default.displayName(atPath: url.path)
-            add(bundleID: bundleID, name: name.hasSuffix(".app") ? String(name.dropLast(4)) : name)
+            add(bundleID, name.hasSuffix(".app") ? String(name.dropLast(4)) : name)
         }
     }
 }

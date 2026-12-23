@@ -104,6 +104,7 @@ public sealed class ShortcutPage : PageBase
 
     protected override void OnClosed()
     {
+        LeaveEditor();
         _recorder.Stop();
         _actionRecorder.Stop();
         _heldTimer.Stop();
@@ -197,7 +198,7 @@ public sealed class ShortcutPage : PageBase
             _editing = null; // gone: undone or synced away
         }
         if (_editor != null) ShowBack(PageId.Title(), null);
-        _editor = null;
+        LeaveEditor();
         var hotkey = _settings.Hotkey;
         // Translate's options stay the same object: out of the old row before it goes.
         (_translation.Fold.Parent as Panel)?.Children.Remove(_translation.Fold);
@@ -254,6 +255,7 @@ public sealed class ShortcutPage : PageBase
         }
         else
         {
+            UndoFootModel.Keys.EndNote();
             Body.Children.Clear();
             _keyChip = null;
             _held = false;
@@ -312,8 +314,23 @@ public sealed class ShortcutPage : PageBase
         Render();
     }
 
-    /// <summary>Back from the editor, to the row it was opened from: brought into view, lit a moment, its › focused.</summary>
-    private void CloseEditor()
+    /// <summary>
+    /// The editor is gone. One left with a field that couldn't be kept (WO-177): the page's foot says once what the mode still
+    /// has. Not for a mode that's gone.
+    /// </summary>
+    private void LeaveEditor()
+    {
+        if (_editor is not { } left) return;
+        _editor = null;
+        if (_settings.CustomModeById(left.Id) is { } mode && ModeEditor.Drafts.KeptLine(mode) is { } line)
+            UndoFootModel.Keys.Tell(line, ModesUndoList);
+    }
+
+    /// <summary>
+    /// Back from the editor, to the row it was opened from: brought into view, lit a moment, its › focused. Nothing without
+    /// one. Also a click on the page's own name in the sidebar (WO-177).
+    /// </summary>
+    internal void CloseEditor()
     {
         if (_editing is not { } id) return;
         _editing = null;

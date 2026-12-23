@@ -112,6 +112,13 @@ public sealed partial class SettingsWindow : Window
         {
             if (!Shows(SettingsPage.Home)) Navigate(SettingsPage.Home);
         };
+        // WO-177: a click on the page that's shown already changes no selection; Keys & modes goes back to itself from a
+        // mode's editor, and the other pages do nothing.
+        Nav.ItemInvoked += (_, args) =>
+        {
+            if (args.InvokedItemContainer is NavigationViewItem { Tag: SettingsPage page } && Shows(page) && PageHost.Content is ShortcutPage keys)
+                keys.CloseEditor();
+        };
         _status.ActualThemeChanged += (_, _) => UpdateStatusChip(force: true);
         _controller.StateChanged += OnStateChanged;
 

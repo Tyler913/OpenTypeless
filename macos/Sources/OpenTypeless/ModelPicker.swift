@@ -142,6 +142,8 @@ final class ModelLists: ObservableObject {
     @Published private var lists: [String: [APIClient.ModelInfo]] = [:]
     /// The provider being asked, by the same key.
     @Published private var loading: Set<String> = []
+    /// How often the lists were forgotten: one asked for before that isn't kept when it comes (WO-177).
+    private var forgotten = 0
 
     /// What the pictures list in place of a provider's models (`keys-mode-model-picker-en.png`); nil otherwise.
     static var sample: [APIClient.ModelInfo]?
@@ -163,13 +165,16 @@ final class ModelLists: ObservableObject {
         let key = Self.key(provider, settings)
         guard lists[key] == nil, !loading.contains(key) else { return }
         loading.insert(key)
+        let asked = forgotten
         let models = await ModelsPage.models(of: provider, speech: false, settings: settings)
+        guard asked == forgotten else { return }
         loading.remove(key)
         if !models.isEmpty { lists[key] = models }
     }
 
     func forget() {
-        guard !lists.isEmpty else { return }
-        lists = [:]
+        forgotten += 1
+        if !loading.isEmpty { loading = [] }
+        if !lists.isEmpty { lists = [:] }
     }
 }

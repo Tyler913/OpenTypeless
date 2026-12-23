@@ -52,6 +52,47 @@ import Testing
         for problem in CustomModes.Problem.allCases { #expect(!problem.message.isEmpty) }
     }
 
+    /// WO-177: an editor's fields, each kept by itself (custom-mode-cases.json "editing"), what waits as a draft, and what
+    /// the page says as the editor is left.
+    @Test func anEditorsFieldsAreKeptEachByItself() throws {
+        let cases = try Self.file("custom-mode-cases.json")
+        let mode = CustomMode(id: "mail", name: "Email reply", instruction: "Reply as an email.", model: "own", modelProvider: "groq")
+        let existing = [mode, CustomMode(id: "notes", name: "Notes", instruction: "Take notes.")]
+        func text(_ object: Any?) -> String {
+            if let letters = object as? Int { return String(repeating: "a", count: letters) }
+            return object as? String ?? ""
+        }
+        for item in cases["editing"] as! [[String: Any]] {
+            let label = item["name"] as! String
+            let name = item["modeName"] as! String, instruction = text(item["instruction"])
+            let edit = CustomModes.edited(mode, name: name, instruction: instruction, existing: existing)
+            var expected = mode
+            expected.name = item["keptName"] as! String
+            expected.instruction = text(item["keptInstruction"])
+            #expect(edit.mode == expected, "\(label)")
+            #expect(edit.nameProblem?.rawValue == item["nameProblem"] as? String, "\(label)")
+            #expect(edit.instructionProblem?.rawValue == item["instructionProblem"] as? String, "\(label)")
+            // What's kept is always a mode Settings takes.
+            #expect(CustomModes.validate(name: edit.mode.name, instruction: edit.mode.instruction, existing: existing, editing: mode.id) == nil)
+            var drafts = ModeDrafts()
+            drafts.note(edit, name: name, instruction: instruction)
+            #expect(drafts.draft(of: mode.id)?.name == (edit.nameProblem == nil ? nil : name), "\(label)")
+            #expect(drafts.draft(of: mode.id)?.instruction == (edit.instructionProblem == nil ? nil : instruction), "\(label)")
+            let noted = drafts
+            let line = inLanguage(.en) { noted.keptLine(mode) }
+            #expect(line == item["line"] as? String, "\(label)")
+            // Made valid, nothing waits any more.
+            let valid = CustomModes.edited(mode, name: "Mail", instruction: "Write.", existing: existing)
+            drafts.note(valid, name: "Mail", instruction: "Write.")
+            #expect(drafts == ModeDrafts())
+            #expect(drafts.keptLine(mode) == nil)
+        }
+        // The editor's counters count as Windows' do.
+        for item in cases["characterCounts"] as! [[String: Any]] {
+            #expect((item["text"] as! String).count == item["count"] as! Int)
+        }
+    }
+
     @Test func aModeOnAFile() throws {
         let cases = try Self.file("custom-mode-cases.json")
         #expect(cases["fileTranscriptLimit"] as! Int == CustomModes.fileTranscriptLimit)

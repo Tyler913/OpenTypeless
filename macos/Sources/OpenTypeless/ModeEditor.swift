@@ -10,8 +10,9 @@ import TypelessCore
 /// a fold in a column): "‹ Keys & modes" where the title stands. On the left the name, with a counter from 20 / 24, and the
 /// instruction in a box 12 lines tall, with a counter from 1,200 / 1,500; on the right whether it's on, its key (`key`, the
 /// page's own recorder), the apps it runs in (`ModeApps`), its context (WO-152), its model (WO-171), and Delete, which the
-/// page's list can undo. A change is kept as it's typed while the mode is valid (`CustomModes.validate`); otherwise the
-/// reason shows under the box, and the mode stays as it was. Esc, ⌘[ and a mouse's back button go back too. Windows:
+/// page's list can undo. Each field is kept by itself as it's typed (`CustomModes.edited`, WO-177); one that isn't valid says
+/// why under it, stays as it was in the mode, and waits as it was typed for the editor to come back to it
+/// (`ModeEditorMetrics.drafts`): the page's foot says so once as the editor is left. Esc, ⌘[ and a mouse's back button go back too. Windows:
 /// `ModeEditor`.
 struct ModeEditor<Key: View, KeyProblem: View>: View {
     @ObservedObject var settings: AppSettings
@@ -29,7 +30,6 @@ struct ModeEditor<Key: View, KeyProblem: View>: View {
     let keyProblem: KeyProblem
     @State private var name: String
     @State private var instruction: String
-    @State private var problem: CustomModes.Problem?
     @State private var picksModel = false
     @FocusState private var nameFocused: Bool
 
@@ -46,8 +46,9 @@ struct ModeEditor<Key: View, KeyProblem: View>: View {
         self.delete = delete
         self.key = key()
         self.keyProblem = problem()
-        _name = State(initialValue: mode.name)
-        _instruction = State(initialValue: mode.instruction)
+        let draft = ModeEditorMetrics.drafts.draft(of: mode.id)
+        _name = State(initialValue: draft?.name ?? mode.name)
+        _instruction = State(initialValue: draft?.instruction ?? mode.instruction)
     }
 
     var body: some View {
@@ -59,7 +60,10 @@ struct ModeEditor<Key: View, KeyProblem: View>: View {
             }
         }
         .background(BackKeys(yieldsEscape: recordsKey, action: back).accessibilityHidden(true))
+        .onDisappear { self.sayWhatWasKept() }
         .onAppear {
+            // What waited may be valid by now: the mode that had the name is gone.
+            if ModeEditorMetrics.drafts.draft(of: mode.id) != nil { self.save() }
             guard isNew, !UISnapshots.active else { return }
             DispatchQueue.main.async { self.nameFocused = true }
         }
@@ -68,7 +72,8 @@ struct ModeEditor<Key: View, KeyProblem: View>: View {
     // MARK: What it does
 
     private var textSection: some View {
-        CardSection(title: L("做什么", "What it does")) {
+        let edit = CustomModes.edited(mode, name: name, instruction: instruction, existing: settings.customModes)
+        return CardSection(title: L("做什么", "What it does")) {
             CardRow(title: L("名称", "Name"), growsTrailing: true) {
                 HStack(spacing: Sheet.controlGap) {
                     if let counter = CustomModeText.counter(name.count, limit: CustomModes.nameLimit, from: 20) {
@@ -82,6 +87,9 @@ struct ModeEditor<Key: View, KeyProblem: View>: View {
                         .accessibilityLabel(L("名称", "Name"))
                         .onChange(of: name) { self.save() }
                 }
+            }
+            if let problem = edit.nameProblem {
+                reason(problem).padding(.bottom, RowMetrics.sheetVerticalPadding)
             }
             CardDivider()
             VStack(alignment: .leading, spacing: Space.s) {
@@ -99,14 +107,17 @@ struct ModeEditor<Key: View, KeyProblem: View>: View {
                            height: 0, fadesEdges: true, fitLines: ModeEditorMetrics.instructionLines)
                     .accessibilityLabel(L("指令", "Instruction"))
                     .onChange(of: instruction) { self.save() }
-                if let problem {
-                    Text(problem.message).textStyle(.detail).foregroundStyle(Brand.warning)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+                if let problem = edit.instructionProblem { reason(problem) }
             }
             .padding(.top, RowMetrics.sheetVerticalPadding)
             .padding(.bottom, Space.m)
         }
+    }
+
+    /// Why a field isn't kept, under it.
+    private func reason(_ problem: CustomModes.Problem) -> some View {
+        Text(problem.message).textStyle(.detail).foregroundStyle(Brand.warning)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     // MARK: How it runs
@@ -192,7 +203,7 @@ struct ModeEditor<Key: View, KeyProblem: View>: View {
                                : L("填写 API Key 后可浏览模型", "Add an API key to browse models"),
                            close: { self.picksModel = false }) {
             ModelPickerRow(title: ModeModel.sameAsCleanUp, detail: ModelsPage.shortName(settings.polishModel, provider),
-                           checked: choice.isCleanUps) {
+                           checked: !choice.applies) {
                 self.choose(nil)
                 self.picksModel = false
             }
@@ -232,14 +243,20 @@ struct ModeEditor<Key: View, KeyProblem: View>: View {
         _ = settings.updateCustomMode(changed)
     }
 
-    /// Keeps the name and instruction typed, when they make a mode; says why not otherwise.
+    /// Keeps what was typed, each field by itself; one that isn't valid waits in `ModeEditorMetrics.drafts` (WO-177).
     private func save() {
-        problem = CustomModes.validate(name: name, instruction: instruction, existing: settings.customModes, editing: mode.id)
-        guard problem == nil else { return }
-        change {
-            $0.name = self.name
-            $0.instruction = self.instruction
-        }
+        guard let current = settings.customMode(id: mode.id) else { return }
+        let edit = CustomModes.edited(current, name: name, instruction: instruction, existing: settings.customModes)
+        ModeEditorMetrics.drafts.note(edit, name: name, instruction: instruction)
+        guard edit.mode != current else { return }
+        _ = settings.updateCustomMode(edit.mode)
+    }
+
+    /// The editor is left with a field that couldn't be kept: the page's foot says what the mode still has. Not for a mode
+    /// that's gone.
+    private func sayWhatWasKept() {
+        guard let kept = settings.customMode(id: mode.id), let line = ModeEditorMetrics.drafts.keptLine(kept) else { return }
+        UndoFootModel.keys.tell(line, in: ShortcutPage.modesUndoList)
     }
 }
 
@@ -256,6 +273,8 @@ enum ModeEditorMetrics {
 
     /// The pictures open the model's picker (`keys-mode-model-picker-en.png`).
     nonisolated(unsafe) static var showsPickerInSnapshots = false
+    /// What was typed in the modes' editors and couldn't be kept (WO-177), for as long as the app runs. Main thread only.
+    nonisolated(unsafe) static var drafts = ModeDrafts()
 }
 
 /// The editor's two sides: what the mode does, about 60 %, beside how it runs; under `Sheet.twoColumnsFrom` one under the
@@ -293,7 +312,8 @@ private struct EditorColumns: Layout {
 
 /// "Runs in": the apps whose profile names the mode (`ModeApps`), each a chip with a ✕ that sets the app back to the
 /// clean-up and changes nothing else in its profile, at most six and then "and 2 more ›", which opens Apps. Add app offers the
-/// apps that already have a profile, one that runs another mode saying so, and "Another app…" opens Apps.
+/// apps that already have a profile, one that runs another mode saying so, and "Another app…" the ones Apps' own Add app does
+/// (`AppChooser`, WO-177): the one chosen gets a profile with this mode and nothing else changed.
 private struct ModeAppsRow: View {
     @ObservedObject var settings: AppSettings
     let mode: CustomMode
@@ -334,7 +354,7 @@ private struct ModeAppsRow: View {
                 Button(app.now.map { L("\(app.name) · 现在是「\($0)」", "\(app.name) · now \($0)") } ?? app.name) { self.add(app.id) }
             }
             if !candidates.isEmpty { Divider() }
-            Button(L("其他应用…", "Another app…"), action: openApps)
+            Button(L("其他应用…", "Another app…")) { self.chooseAnother() }
         } label: {
             Text(L("添加应用", "Add app"))
         }
@@ -346,6 +366,18 @@ private struct ModeAppsRow: View {
 
     private func add(_ profileID: String) {
         apply(ModeApps.adding(mode.id, to: profileID, in: settings.appProfiles))
+    }
+
+    /// Apps' chooser, once this menu has closed.
+    private func chooseAnother() {
+        DispatchQueue.main.async {
+            AppChooser.show(taken: self.settings.appProfiles) { bundleID, name in
+                // The file panel may outlive the mode.
+                guard self.settings.customMode(id: self.mode.id) != nil else { return }
+                UndoFootModel.apps.edited()
+                self.add(self.settings.addAppProfile(bundleID: bundleID, name: name).id)
+            }
+        }
     }
 
     private func remove(_ profileID: String) {
@@ -404,9 +436,8 @@ struct ModeModel {
     let detail: String?
     /// Why the mode's own model isn't used now; nil when it is.
     let note: String?
-    /// The mode has no model of its own.
-    let isCleanUps: Bool
-    /// The mode's own model is the clean-up provider's, so its requests ask for it.
+    /// The mode's own model is the clean-up provider's, so its requests ask for it; otherwise the clean-up's model runs, and
+    /// the picker ticks "Same as clean-up" (WO-177).
     let applies: Bool
 
     static var sameAsCleanUp: String { L("与整理相同", "Same as clean-up") }
@@ -417,14 +448,12 @@ struct ModeModel {
             value = Self.sameAsCleanUp
             detail = ModelsPage.shortName(cleanUp, provider)
             note = nil
-            isCleanUps = true
             applies = false
             return
         }
         let short = ModelsPage.shortName(own, provider)
         id = own
         value = short
-        isCleanUps = false
         applies = CustomModes.model(of: mode, provider: provider) != nil
         if applies {
             detail = short == own ? nil : own

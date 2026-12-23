@@ -32,7 +32,8 @@ public sealed record CancelledPolish(string Model, ProviderId Provider, RequestU
 /// the other is cancelled. A slow provider then costs at most <c>hedgeDelay</c> plus the backup's own
 /// first-token time, while the extra spend is limited to the slow tail. With no <c>hedgeDelay</c> there's no race: the
 /// backup starts only once the primary has failed (an error, or its first-token deadline), for a model the speaker chose
-/// (WO-165).
+/// (WO-165); that counts after its first token too (WO-177): the broken stream's text goes, and the backup's shows from its
+/// start.
 /// </summary>
 public static class HedgedPolish
 {
@@ -103,6 +104,8 @@ public static class HedgedPolish
         }
 
         var failures = new Dictionary<int, Exception>();
+        // Requests that broke off after their first token with no race on, so that another was asked (WO-177).
+        var broken = new HashSet<int>();
         // Answers that came in after the other route had already won.
         var late = new Dictionary<int, PolishResult>();
 
@@ -116,6 +119,10 @@ public static class HedgedPolish
         // read, so it's billed as a cancelled one is (WO-165). In a race a failure is never billed.
         bool MissedItsDeadline(int other) =>
             hedgeDelay is null && failures.TryGetValue(other, out var failure) && ApiException.From(failure).IsTimeout;
+
+        // Whether request `other`, which was sent and isn't the one that answered, is billed: it was cancelled here, or it
+        // broke off with no race on after it had read its prompt and written part of an answer (WO-177).
+        bool IsBilled(int other) => !failures.ContainsKey(other) || broken.Contains(other) || MissedItsDeadline(other);
 
         try
         {
@@ -148,7 +155,7 @@ public static class HedgedPolish
                         var now = clock.Elapsed.TotalSeconds;
                         // Every other request that was sent and didn't fail was cancelled when this one won.
                         var cancelled = Enumerable.Range(0, routes.Length)
-                            .Where(other => other != index && cancels[other] != null && (!failures.ContainsKey(other) || MissedItsDeadline(other)))
+                            .Where(other => other != index && cancels[other] != null && IsBilled(other))
                             .Select(Cancelled).ToList();
                         var answer = new HedgedPolishResult(result, routes[index].Options.Model, UsedBackup: index != 0,
                                                             FirstTokenSeconds: firstTokenAt ?? now, TotalSeconds: now,
@@ -156,8 +163,20 @@ public static class HedgedPolish
                         meter?.Add(answer);
                         return answer;
                     case Event.Finished(var index, null, { } error):
-                        // The chosen stream broke mid-way: its partial text is useless, so give up this round.
-                        if (winner == index) ExceptionDispatchInfo.Throw(error);
+                        if (winner == index)
+                        {
+                            // The chosen stream broke mid-way: its partial text is useless. In a race this round is given
+                            // up; with none, the backup hasn't been asked yet, and is now (WO-177). A cancelled run starts
+                            // nothing.
+                            if (hedgeDelay is not null || cancels.All(c => c != null) || ApiException.From(error).IsCancelled)
+                                ExceptionDispatchInfo.Throw(error);
+                            winner = null;
+                            firstTokenAt = null;
+                            broken.Add(index);
+                            // Its lead is let go of, so the next one to stream takes it.
+                            Interlocked.CompareExchange(ref leader, 0, index + 1);
+                            onPartial?.Invoke("");
+                        }
                         if (winner != null) break;
                         failures[index] = error;
                         if (ApiException.From(error).IsCancelled) ExceptionDispatchInfo.Throw(error);
@@ -171,9 +190,9 @@ public static class HedgedPolish
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            // The whole call was cancelled: every request still out was sent, and is billed.
+            // The whole call was cancelled: every request still out was sent, and is billed, as is one that broke off before.
             meter?.Add(Enumerable.Range(0, routes.Length)
-                .Where(other => cancels[other] != null && !failures.ContainsKey(other)).Select(Cancelled).ToList());
+                .Where(other => cancels[other] != null && IsBilled(other)).Select(Cancelled).ToList());
             throw;
         }
         finally

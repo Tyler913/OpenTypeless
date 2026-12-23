@@ -365,7 +365,7 @@ struct ModelsPage: View {
 
     /// The model's short name, the last part of its ID ("mai-transcribe-2" for "microsoft/mai-transcribe-2"), or the
     /// provider's name while there's none.
-    static func shortName(_ model: String, _ provider: ProviderID) -> String {
+    nonisolated static func shortName(_ model: String, _ provider: ProviderID) -> String {
         let trimmed = model.trimmingCharacters(in: .whitespaces)
         guard let last = trimmed.split(separator: "/").last, !last.isEmpty else { return provider.displayName }
         return String(last)

@@ -179,6 +179,10 @@ struct ShortcutPage: View {
         .onChange(of: navigation.landing?.serial) { _, serial in
             if serial != nil { self.editing = nil }
         }
+        // WO-177: a click on the page's own name in the sidebar is Back.
+        .onChange(of: navigation.clicksOnShownPage) {
+            if let editing, let mode = settings.customMode(id: editing.id) { self.closeEditor(of: mode) }
+        }
         .onChange(of: editing) {
             self.actionRecorder.stop()
             self.actionRecorder.message = nil
@@ -239,6 +243,7 @@ struct ShortcutPage: View {
     }
 
     private func open(_ mode: CustomMode, isNew: Bool = false) {
+        undo.endNote()
         editing = ModeEdited(id: mode.id, isNew: isNew)
     }
 
@@ -531,7 +536,7 @@ struct ShortcutPage: View {
     }
 
     /// The name of the modes' list for its Undo foot.
-    private static let modesUndoList = "modes"
+    static let modesUndoList = "modes"
     /// New mode's row, as `focusedRow` names it.
     private static let newMode = "new"
 

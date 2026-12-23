@@ -1,5 +1,5 @@
 {
-  "comment": "WO-124: the speaker's own modes (CustomModes): what makes a mode (validate: trimming, duplicates without regard to case, length limits, the 7th refused), the capsule's badge for long and CJK names (WO-134: cut at the last space, or failing one the last hyphen, that keeps at least badgeWordMinimum characters; otherwise at a character), the first free key slot, and what's kept of a saved or imported list (at most 6). Shared by macos/Tests/TypelessCoreTests/CustomModeTests.swift and windows/tests/TypelessCore.Tests/CustomModeTests.cs. WO-144: speculation says whether release takes over a mode's request started while the speaker paused (the same laid-out transcript, scalar by scalar, mode and instruction, and no translation chord), speculationSpend when one may start (not near the spend limit). WO-145: fileTranscripts, whether a mode can run on a transcribed file's transcript (at most fileTranscriptLimit characters, trimmed, CJK, emoji and an accented letter one each); each transcript is before + unit × count + after. WO-148: a speculation case with a state (running, answered, errored, cancelled) also says whether release adopts it: only one still out or answered. WO-155: speculationSpend's started is how many this dictation started ahead of time already: at most speculationLimit (3). WO-149: fileTranscripts give each transcript's tokenEstimate (a CJK character one token, any other run of scalars a quarter token each, rounded up) and whether it fits fileTokenLimit tokens, trimmed; fileTranscriptLimit is that limit in English characters (4 a token). modeTimeout: a mode's request's whole cap, min(300, 30 + maxTokens / 40) seconds. WO-152: speculation compares the context too; modeContext is how a mode's context is saved. WO-157: speculationSpend's contextReady (absent: true) is whether the context the mode takes is in: none starts while it isn't, and that doesn't count toward the limit. WO-158: modeFirstToken, a mode's request's first-token deadline, min(45, 10 + tokenEstimate / 1000) seconds in integer division (each transcript is unit × count); redoFailure, which message a redo as a mode gives (tookTooLong: a file whose request timed out; tooLong: a file whose answer was cut off; couldntRun: anything else). WO-161: modeModel, how a mode's own model is saved and which model each route asks for; speculation compares the model too. WO-165: hedgeDelay, how long a mode's request runs before the backup joins it, min(5, 0.55 + max(0, tokenEstimate - 1000) / 4000) seconds (each transcript is unit × count); modeFirstToken's ownModel (absent: false) is a mode whose own model applies: 20 seconds at least, and no race. WO-166: modelProvider, the provider a mode's model was chosen from: whether the model applies with the clean-up's provider, and what a list read from Settings or a file 3.21.0 wrote is given. WO-168: redoFailure's ownModel (absent: false) is a redo on the mode's own model (tookTooLongOwn).",
+  "comment": "WO-124: the speaker's own modes (CustomModes): what makes a mode (validate: trimming, duplicates without regard to case, length limits, the 7th refused), the capsule's badge for long and CJK names (WO-134: cut at the last space, or failing one the last hyphen, that keeps at least badgeWordMinimum characters; otherwise at a character), the first free key slot, and what's kept of a saved or imported list (at most 6). Shared by macos/Tests/TypelessCoreTests/CustomModeTests.swift and windows/tests/TypelessCore.Tests/CustomModeTests.cs. WO-144: speculation says whether release takes over a mode's request started while the speaker paused (the same laid-out transcript, scalar by scalar, mode and instruction, and no translation chord), speculationSpend when one may start (not near the spend limit). WO-145: fileTranscripts, whether a mode can run on a transcribed file's transcript (at most fileTranscriptLimit characters, trimmed, CJK, emoji and an accented letter one each); each transcript is before + unit × count + after. WO-148: a speculation case with a state (running, answered, errored, cancelled) also says whether release adopts it: only one still out or answered. WO-155: speculationSpend's started is how many this dictation started ahead of time already: at most speculationLimit (3). WO-149: fileTranscripts give each transcript's tokenEstimate (a CJK character one token, any other run of scalars a quarter token each, rounded up) and whether it fits fileTokenLimit tokens, trimmed; fileTranscriptLimit is that limit in English characters (4 a token). modeTimeout: a mode's request's whole cap, min(300, 30 + maxTokens / 40) seconds. WO-152: speculation compares the context too; modeContext is how a mode's context is saved. WO-157: speculationSpend's contextReady (absent: true) is whether the context the mode takes is in: none starts while it isn't, and that doesn't count toward the limit. WO-158: modeFirstToken, a mode's request's first-token deadline, min(45, 10 + tokenEstimate / 1000) seconds in integer division (each transcript is unit × count); redoFailure, which message a redo as a mode gives (tookTooLong: a file whose request timed out; tooLong: a file whose answer was cut off; couldntRun: anything else). WO-161: modeModel, how a mode's own model is saved and which model each route asks for; speculation compares the model too. WO-165: hedgeDelay, how long a mode's request runs before the backup joins it, min(5, 0.55 + max(0, tokenEstimate - 1000) / 4000) seconds (each transcript is unit × count); modeFirstToken's ownModel (absent: false) is a mode whose own model applies: 20 seconds at least, and no race. WO-166: modelProvider, the provider a mode's model was chosen from: whether the model applies with the clean-up's provider, and what a list read from Settings or a file 3.21.0 wrote is given. WO-168: redoFailure's ownModel (absent: false) is a redo on the mode's own model (tookTooLongOwn). WO-177: editing, what the fields of a mode's editor come to (CustomModes.edited): each field that's valid goes into the mode, trimmed, whatever the other is; one that isn't keeps the mode's own, with its problem, and is noted as a draft; line is what the page says as the editor is left. The mode edited is \"Email reply\" / \"Reply as an email.\", beside a mode \"Notes\"; an instruction given as a number is that many letters a. characterCounts: how the editor counts a name (as Swift counts characters: an emoji of several code points is one), equal on both apps.",
   "limit": 6,
   "nameLimit": 24,
   "instructionLimit": 1500,
@@ -1562,5 +1562,145 @@
         }
       }
     ]
-  }
+  },
+  "editing": [
+    {
+      "name": "both valid, trimmed",
+      "modeName": "  Mail ",
+      "instruction": "Write a mail.\n",
+      "keptName": "Mail",
+      "keptInstruction": "Write a mail.",
+      "nameProblem": null,
+      "instructionProblem": null,
+      "line": null
+    },
+    {
+      "name": "nothing changed",
+      "modeName": "Email reply",
+      "instruction": "Reply as an email.",
+      "keptName": "Email reply",
+      "keptInstruction": "Reply as an email.",
+      "nameProblem": null,
+      "instructionProblem": null,
+      "line": null
+    },
+    {
+      "name": "its own name in another case",
+      "modeName": "EMAIL REPLY",
+      "instruction": "Reply as an email.",
+      "keptName": "EMAIL REPLY",
+      "keptInstruction": "Reply as an email.",
+      "nameProblem": null,
+      "instructionProblem": null,
+      "line": null
+    },
+    {
+      "name": "a taken name, the instruction kept",
+      "modeName": " notes ",
+      "instruction": "Three new paragraphs.",
+      "keptName": "Email reply",
+      "keptInstruction": "Three new paragraphs.",
+      "nameProblem": "duplicate",
+      "instructionProblem": null,
+      "line": "Name kept as “Email reply”"
+    },
+    {
+      "name": "an empty name, the instruction kept",
+      "modeName": "  ",
+      "instruction": "Three new paragraphs.",
+      "keptName": "Email reply",
+      "keptInstruction": "Three new paragraphs.",
+      "nameProblem": "noName",
+      "instructionProblem": null,
+      "line": "Name kept as “Email reply”"
+    },
+    {
+      "name": "a name too long, the instruction kept",
+      "modeName": "abcdefghijklmnopqrstuvwxy",
+      "instruction": "Three new paragraphs.",
+      "keptName": "Email reply",
+      "keptInstruction": "Three new paragraphs.",
+      "nameProblem": "nameTooLong",
+      "instructionProblem": null,
+      "line": "Name kept as “Email reply”"
+    },
+    {
+      "name": "an empty instruction, the name kept",
+      "modeName": "Mail",
+      "instruction": " \n ",
+      "keptName": "Mail",
+      "keptInstruction": "Reply as an email.",
+      "nameProblem": null,
+      "instructionProblem": "noInstruction",
+      "line": "Instruction kept as it was"
+    },
+    {
+      "name": "an instruction too long, the name kept",
+      "modeName": "Mail",
+      "instruction": 1501,
+      "keptName": "Mail",
+      "keptInstruction": "Reply as an email.",
+      "nameProblem": null,
+      "instructionProblem": "instructionTooLong",
+      "line": "Instruction kept as it was"
+    },
+    {
+      "name": "an instruction at the limit",
+      "modeName": "Mail",
+      "instruction": 1500,
+      "keptName": "Mail",
+      "keptInstruction": 1500,
+      "nameProblem": null,
+      "instructionProblem": null,
+      "line": null
+    },
+    {
+      "name": "a taken name and an empty instruction",
+      "modeName": "Notes",
+      "instruction": "",
+      "keptName": "Email reply",
+      "keptInstruction": "Reply as an email.",
+      "nameProblem": "duplicate",
+      "instructionProblem": "noInstruction",
+      "line": "Name kept as “Email reply”, instruction as it was"
+    },
+    {
+      "name": "both empty",
+      "modeName": "",
+      "instruction": "",
+      "keptName": "Email reply",
+      "keptInstruction": "Reply as an email.",
+      "nameProblem": "noName",
+      "instructionProblem": "noInstruction",
+      "line": "Name kept as “Email reply”, instruction as it was"
+    },
+    {
+      "name": "both too long",
+      "modeName": "abcdefghijklmnopqrstuvwxy",
+      "instruction": 1501,
+      "keptName": "Email reply",
+      "keptInstruction": "Reply as an email.",
+      "nameProblem": "nameTooLong",
+      "instructionProblem": "instructionTooLong",
+      "line": "Name kept as “Email reply”, instruction as it was"
+    }
+  ],
+  "characterCounts": [
+    {
+      "text": "Email reply",
+      "count": 11
+    },
+    {
+      "text": "✉️ Réponse 👍🏽",
+      "count": 11
+    },
+    {
+      "text": "👩‍👩‍👧‍👦 Familie",
+      "count": 9
+    },
+    {
+      "text": "邮件回复🇫🇷",
+      "count": 5
+    }
+  ]
 }

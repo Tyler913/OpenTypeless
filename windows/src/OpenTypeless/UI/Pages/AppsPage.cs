@@ -29,8 +29,6 @@ public sealed class AppsPage : PageBase
     private readonly SettingsWindow _window;
     /// <summary>The app whose settings are open under its row, if any: one at a time.</summary>
     private string? _expanded;
-    /// <summary>The running apps are being listed for the Add menu.</summary>
-    private bool _listing;
     /// <summary>Undo for the removed profiles (WO-68, WO-78), in the foot of the list. It outlives the page (<see cref="UndoFootModel"/>).</summary>
     private readonly UndoFootModel _undo = UndoFootModel.Apps;
     /// <summary>
@@ -355,41 +353,7 @@ public sealed class AppsPage : PageBase
                     TextRole.Detail, Sheet.SecondaryBrush),
             null));
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, label);
-        button.Click += async (_, _) =>
-        {
-            if (_listing) return;
-            _listing = true;
-            List<RunningApp> running;
-            try
-            {
-                // Asking every process for its window takes a moment: not on the UI thread.
-                running = await Task.Run(() => RunningApp.All());
-            }
-            finally
-            {
-                _listing = false;
-            }
-            // The page went away meanwhile.
-            if (button.XamlRoot == null) return;
-            var profiles = _settings.AppProfiles;
-            var flyout = new MenuFlyout { Placement = FlyoutPlacementMode.BottomEdgeAlignedLeft };
-            var candidates = running.Where(app => !profiles.Any(p => p.Matches(app.Executable))).ToList();
-            if (candidates.Count == 0)
-            {
-                flyout.Items.Add(new MenuFlyoutItem { Text = L("没有其他正在运行的应用", "No other running apps"), IsEnabled = false });
-            }
-            foreach (var app in candidates)
-            {
-                var item = new MenuFlyoutItem { Text = app.Label };
-                item.Click += (_, _) => Add(app);
-                flyout.Items.Add(item);
-            }
-            flyout.Items.Add(new MenuFlyoutSeparator());
-            var choose = new MenuFlyoutItem { Text = L("选择程序…", "Choose a program…") };
-            choose.Click += async (_, _) => await ChooseProgram();
-            flyout.Items.Add(choose);
-            flyout.ShowAt(button);
-        };
+        button.Click += (_, _) => _ = AppChooser.Show(button, _window.Hwnd, () => _settings.AppProfiles, Add);
         return button;
     }
 
@@ -400,9 +364,58 @@ public sealed class AppsPage : PageBase
         _expanded = profile.Id;
         Render();
     }
+}
+
+/// <summary>Chooses an app to give a profile: Apps' own Add app, and a mode's editor's "Another app…" (WO-177). As macOS'.</summary>
+internal static class AppChooser
+{
+    /// <summary>The running apps are being listed.</summary>
+    private static bool s_listing;
+
+    /// <summary>
+    /// A menu under <paramref name="at"/>: the running apps that have no profile in <paramref name="taken"/>, and a file picker
+    /// for any other program. Nothing about running apps is read until then. <paramref name="add"/> is told the app chosen,
+    /// unless <paramref name="at"/> has left the window meanwhile. UI thread only.
+    /// </summary>
+    /// <param name="hwnd">The window the file picker belongs to.</param>
+    public static async Task Show(FrameworkElement at, nint hwnd, Func<IReadOnlyList<AppProfile>> taken, Action<RunningApp> add)
+    {
+        if (s_listing) return;
+        s_listing = true;
+        List<RunningApp> running;
+        try
+        {
+            // Asking every process for its window takes a moment: not on the UI thread.
+            running = await Task.Run(() => RunningApp.All());
+        }
+        finally
+        {
+            s_listing = false;
+        }
+        // The page went away meanwhile.
+        if (at.XamlRoot == null) return;
+        var profiles = taken();
+        var flyout = new MenuFlyout { Placement = FlyoutPlacementMode.BottomEdgeAlignedLeft };
+        var candidates = running.Where(app => !profiles.Any(p => p.Matches(app.Executable))).ToList();
+        if (candidates.Count == 0)
+        {
+            flyout.Items.Add(new MenuFlyoutItem { Text = L("没有其他正在运行的应用", "No other running apps"), IsEnabled = false });
+        }
+        foreach (var app in candidates)
+        {
+            var item = new MenuFlyoutItem { Text = app.Label };
+            item.Click += (_, _) => add(app);
+            flyout.Items.Add(item);
+        }
+        flyout.Items.Add(new MenuFlyoutSeparator());
+        var choose = new MenuFlyoutItem { Text = L("选择程序…", "Choose a program…") };
+        choose.Click += async (_, _) => await ChooseProgram(at, hwnd, add);
+        flyout.Items.Add(choose);
+        flyout.ShowAt(at);
+    }
 
     /// <summary>A program that isn't running: picked by its .exe, like an app from the Applications folder on macOS.</summary>
-    private async Task ChooseProgram()
+    private static async Task ChooseProgram(FrameworkElement at, nint hwnd, Action<RunningApp> add)
     {
         try
         {
@@ -413,15 +426,15 @@ public sealed class AppsPage : PageBase
             };
             picker.FileTypeFilter.Add(".exe");
             // An unpackaged app has to tell the picker which window it belongs to.
-            WinRT.Interop.InitializeWithWindow.Initialize(picker, _window.Hwnd);
+            WinRT.Interop.InitializeWithWindow.Initialize(picker, hwnd);
             var file = await picker.PickSingleFileAsync();
             if (file == null) return;
             // Its version resource is read from disk: not on the UI thread.
             var path = file.Path;
             var name = await Task.Run(() => RunningApp.DisplayName(path));
             // The page went away meanwhile.
-            if (XamlRoot == null) return;
-            Add(new RunningApp(file.Name, name));
+            if (at.XamlRoot == null) return;
+            add(new RunningApp(file.Name, name));
         }
         catch (Exception e) when (e is COMException or UnauthorizedAccessException or InvalidOperationException)
         {

@@ -52,6 +52,52 @@ public class CustomModeTests
         foreach (var problem in Enum.GetValues<CustomModeProblem>()) Assert.NotEmpty(problem.Message());
     }
 
+    /// <summary>
+    /// WO-177: an editor's fields, each kept by itself (custom-mode-cases.json "editing"), what waits as a draft, and what
+    /// the page says as the editor is left.
+    /// </summary>
+    [Fact]
+    public void AnEditorsFieldsAreKeptEachByItself()
+    {
+        var mode = new CustomMode("mail", "Email reply", "Reply as an email.", Model: "own", ModelProvider: "groq");
+        CustomMode[] existing = [mode, new("notes", "Notes", "Take notes.")];
+        static string Of(JsonNode node) => node.GetValueKind() == JsonValueKind.Number ? new string('a', (int)node) : (string)node!;
+        var ui = CultureInfo.CurrentUICulture;
+        try
+        {
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en-US");
+            foreach (var item in File("custom-mode-cases.json")["editing"]!.AsArray())
+            {
+                var label = (string)item!["name"]!;
+                var (name, instruction) = ((string)item["modeName"]!, Of(item["instruction"]!));
+                var edit = CustomModes.Edited(mode, name, instruction, existing);
+                Assert.True(mode with { Name = (string)item["keptName"]!, Instruction = Of(item["keptInstruction"]!) } == edit.Mode, label);
+                Assert.True(Text(item["nameProblem"]) == edit.NameProblem?.RawValue(), label);
+                Assert.True(Text(item["instructionProblem"]) == edit.InstructionProblem?.RawValue(), label);
+                // What's kept is always a mode Settings takes.
+                Assert.Null(CustomModes.Validate(edit.Mode.Name, edit.Mode.Instruction, existing, mode.Id));
+                var drafts = new ModeDrafts();
+                drafts.Note(edit, name, instruction);
+                Assert.True((edit.NameProblem is null ? null : name) == drafts.Of(mode.Id)?.Name, label);
+                Assert.True((edit.InstructionProblem is null ? null : instruction) == drafts.Of(mode.Id)?.Instruction, label);
+                Assert.True(Text(item["line"]) == drafts.KeptLine(mode), label + ": " + drafts.KeptLine(mode));
+                // Made valid, nothing waits any more.
+                drafts.Note(CustomModes.Edited(mode, "Mail", "Write.", existing), "Mail", "Write.");
+                Assert.Null(drafts.Of(mode.Id));
+                Assert.Null(drafts.KeptLine(mode));
+            }
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = ui;
+        }
+        // The editor's counters count as macOS does.
+        foreach (var item in File("custom-mode-cases.json")["characterCounts"]!.AsArray())
+        {
+            Assert.Equal((int)item!["count"]!, TextMetrics.CharacterCount((string)item["text"]!));
+        }
+    }
+
     [Fact]
     public void BadgesSlotsAndKept()
     {

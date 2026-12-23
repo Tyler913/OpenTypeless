@@ -212,15 +212,48 @@ public enum CustomModes {
     public static func validate(name: String, instruction: String, existing: [CustomMode], editing: String? = nil) -> Problem? {
         let others = existing.filter { $0.id != editing }
         if editing == nil, others.count >= limit { return .full }
+        return nameProblem(name, others: others) ?? instructionProblem(instruction)
+    }
+
+    /// Why `name` can't be a mode's beside `others`; nil when it can.
+    private static func nameProblem(_ name: String, others: [CustomMode]) -> Problem? {
         let trimmed = trimmedName(name)
         if trimmed.isEmpty { return .noName }
         if trimmed.count > nameLimit { return .nameTooLong }
         let lowered = trimmed.lowercased()
         if others.contains(where: { trimmedName($0.name).lowercased() == lowered }) { return .duplicate }
+        return nil
+    }
+
+    /// Why `instruction` can't be a mode's; nil when it can.
+    private static func instructionProblem(_ instruction: String) -> Problem? {
         let text = trimmedInstruction(instruction)
         if text.isEmpty { return .noInstruction }
         if text.count > instructionLimit { return .instructionTooLong }
         return nil
+    }
+
+    // MARK: An editor's fields (WO-177)
+
+    /// What the fields of a mode's editor come to: the mode to keep, and why a field isn't in it.
+    public struct Edit: Equatable, Sendable {
+        /// The mode with every field that's valid now, trimmed, and its own value for one that isn't.
+        public let mode: CustomMode
+        /// Why the name typed isn't kept; nil when it is.
+        public let nameProblem: Problem?
+        /// Why the instruction typed isn't kept; nil when it is.
+        public let instructionProblem: Problem?
+    }
+
+    /// `mode`, one of `existing`, with the `name` and `instruction` typed in its editor, each by itself: a name another mode
+    /// has doesn't keep the instruction from being saved, nor the other way round. The same as Windows'.
+    public static func edited(_ mode: CustomMode, name: String, instruction: String, existing: [CustomMode]) -> Edit {
+        let nameProblem = Self.nameProblem(name, others: existing.filter { $0.id != mode.id })
+        let instructionProblem = Self.instructionProblem(instruction)
+        var kept = mode
+        if nameProblem == nil { kept.name = trimmedName(name) }
+        if instructionProblem == nil { kept.instruction = trimmedInstruction(instruction) }
+        return Edit(mode: kept, nameProblem: nameProblem, instructionProblem: instructionProblem)
     }
 
     /// The capsule's badge for a mode named `name`, as Translate's "→ EN" is: the name, capped at `badgeLimit` characters
@@ -503,6 +536,39 @@ public enum CustomModes {
         let part = SegmentedPolishResult.Part(transcript: transcript, answer: answer, fallback: unusable, error: nil)
         return SegmentedPolishResult(text: text, parts: [part], firstTokenSeconds: answer.firstTokenSeconds,
                                      totalSeconds: ProcessInfo.processInfo.systemUptime - start)
+    }
+}
+
+/// What was typed in the modes' editors and couldn't be kept (WO-177), by mode, for as long as the app runs: coming back to
+/// an editor shows it again, with its reason. In memory only; never saved, never logged. As Windows'.
+public struct ModeDrafts: Equatable, Sendable {
+    /// The fields of one mode's editor that aren't valid, as they were typed; nil for one that was kept.
+    public struct Draft: Equatable, Sendable {
+        public var name: String?
+        public var instruction: String?
+    }
+
+    private var drafts: [String: Draft] = [:]
+
+    public init() {}
+
+    /// What's waiting for the mode `id`; nil when all of it was kept.
+    public func draft(of id: String) -> Draft? { drafts[id] }
+
+    /// Keeps the `name` and `instruction` typed where `edit` says they aren't valid, and forgets what's valid now.
+    public mutating func note(_ edit: CustomModes.Edit, name: String, instruction: String) {
+        let draft = Draft(name: edit.nameProblem == nil ? nil : name,
+                          instruction: edit.instructionProblem == nil ? nil : instruction)
+        drafts[edit.mode.id] = draft.name == nil && draft.instruction == nil ? nil : draft
+    }
+
+    /// What the page says once when `mode`'s editor is left with a field that couldn't be kept; nil without one.
+    public func keptLine(_ mode: CustomMode) -> String? {
+        guard let draft = drafts[mode.id] else { return nil }
+        if draft.name == nil { return L("指令没有改动", "Instruction kept as it was") }
+        return draft.instruction == nil
+            ? L("名称仍为“\(mode.name)”", "Name kept as “\(mode.name)”")
+            : L("名称仍为“\(mode.name)”，指令没有改动", "Name kept as “\(mode.name)”, instruction as it was")
     }
 }
 

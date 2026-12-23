@@ -32,8 +32,9 @@ public static class TranscriptJoiner
     {
         if (JoinsWithoutSpace(a) || JoinsWithoutSpace(b)) return false;
         if (Rune.IsWhiteSpace(a)) return false;
-        // After sentence punctuation like "." or "," a space reads naturally in Latin text.
-        if (Rune.IsPunctuation(b)) return false;
+        // After sentence punctuation like "." or "," a space reads naturally in Latin text, and none goes in before it: only
+        // before a mark that opens something ("Está listo. ¿Lo mandamos?").
+        if (Rune.IsPunctuation(b)) return b.Value is '¿' or '¡' or '(' or '[' or '“' or '„' or '«';
         return true;
     }
 

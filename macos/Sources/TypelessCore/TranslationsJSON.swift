@@ -10796,6 +10796,51 @@ extension Translations {
     "fr": "En partie sans nettoyage",
     "de": "Teilweise ohne Bereinigung"
   },
+  "Check: the model may have declined": {
+    "ja": "確認：モデルが断った可能性があります",
+    "ko": "확인: 모델이 거절했을 수 있음",
+    "es": "Revisa: puede que el modelo se haya negado",
+    "pt": "Confira: o modelo pode ter recusado",
+    "ru": "Проверьте: возможно, модель отказалась",
+    "fr": "À vérifier : le modèle a peut-être refusé",
+    "de": "Prüfen: Das Modell hat vielleicht abgelehnt"
+  },
+  "Check: something is left to fill in": {
+    "ja": "確認：未記入の箇所があります",
+    "ko": "확인: 채워야 할 곳이 있음",
+    "es": "Revisa: queda algo por completar",
+    "pt": "Confira: falta preencher algo",
+    "ru": "Проверьте: осталось что-то заполнить",
+    "fr": "À vérifier : il reste un champ à remplir",
+    "de": "Prüfen: Etwas ist noch auszufüllen"
+  },
+  "Check: a number is missing": {
+    "ja": "確認：数字が抜けています",
+    "ko": "확인: 숫자가 빠짐",
+    "es": "Revisa: falta un número",
+    "pt": "Confira: falta um número",
+    "ru": "Проверьте: пропало число",
+    "fr": "À vérifier : il manque un nombre",
+    "de": "Prüfen: Eine Zahl fehlt"
+  },
+  "Check: a starred word is missing": {
+    "ja": "確認：スター付きの単語が抜けています",
+    "ko": "확인: 별표한 단어가 빠짐",
+    "es": "Revisa: falta una palabra con estrella",
+    "pt": "Confira: falta uma palavra com estrela",
+    "ru": "Проверьте: пропало слово со звёздочкой",
+    "fr": "À vérifier : il manque un mot étoilé",
+    "de": "Prüfen: Ein Wort mit Stern fehlt"
+  },
+  "Check: it starts with an extra line": {
+    "ja": "確認：余分な一行で始まっています",
+    "ko": "확인: 맨 앞에 불필요한 줄이 있음",
+    "es": "Revisa: empieza con una línea de más",
+    "pt": "Confira: começa com uma linha a mais",
+    "ru": "Проверьте: в начале лишняя строка",
+    "fr": "À vérifier : il commence par une ligne en trop",
+    "de": "Prüfen: Am Anfang steht eine Zeile zu viel"
+  },
   "Tried without the selected text": {
     "ja": "選択したテキストなしで試しました",
     "ko": "선택한 텍스트 없이 해 봄",

@@ -132,6 +132,7 @@ struct JoinerTests {
         XCTAssertEqual(TranscriptJoiner.join(["我想做一个", "语音输入软件。"]), "我想做一个语音输入软件。")
         XCTAssertEqual(TranscriptJoiner.join(["Hello there", "general Kenobi."]), "Hello there general Kenobi.")
         XCTAssertEqual(TranscriptJoiner.join(["用 SwiftUI", "写界面"]), "用 SwiftUI写界面")
+        XCTAssertEqual(TranscriptJoiner.join(["Está listo.", "¿Lo mandamos?", "(sí)", ", hoy"]), "Está listo. ¿Lo mandamos? (sí), hoy")
         XCTAssertEqual(TranscriptJoiner.join(["done.", " Next"]), "done. Next")
         XCTAssertEqual(TranscriptJoiner.join(["", "  a ", ""]), "a")
     }

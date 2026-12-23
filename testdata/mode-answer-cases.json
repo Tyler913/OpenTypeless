@@ -1,0 +1,1704 @@
+{
+  "unwrap": [
+    {
+      "name": "a fence round it all",
+      "answer": "```\n- Book the room\n- Send the agenda\n```",
+      "said": "book the room send the agenda",
+      "instruction": "Turn what I said into short bullet points, one a line, each starting with “- ”. Drop the filler; keep every fact, name and number.",
+      "text": "- Book the room\n- Send the agenda"
+    },
+    {
+      "name": "a fence with its language",
+      "answer": "```text\nHi Dana,\nThanks.\n```",
+      "said": "thanks dana",
+      "instruction": "Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. Keep my points in their order, in a friendly, professional tone.",
+      "text": "Hi Dana,\nThanks."
+    },
+    {
+      "name": "a fence asked for",
+      "answer": "```sql\nselect 1\n```",
+      "said": "select one",
+      "instruction": "Write it as an SQL code block.",
+      "text": "```sql\nselect 1\n```"
+    },
+    {
+      "name": "Markdown asked for",
+      "answer": "```\na\n```",
+      "said": "a",
+      "instruction": "Format it as Markdown.",
+      "text": "```\na\n```"
+    },
+    {
+      "name": "two fences",
+      "answer": "```\na\n```\nand\n```\nb\n```",
+      "said": "a and b",
+      "instruction": "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.",
+      "text": "```\na\n```\nand\n```\nb\n```"
+    },
+    {
+      "name": "a fence that never closes",
+      "answer": "```\nHi Dana",
+      "said": "hi dana",
+      "instruction": "Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. Keep my points in their order, in a friendly, professional tone.",
+      "text": "```\nHi Dana"
+    },
+    {
+      "name": "straight quotation marks",
+      "answer": "\"Could you please send me the figures?\"",
+      "said": "send me the numbers",
+      "instruction": "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.",
+      "text": "Could you please send me the figures?"
+    },
+    {
+      "name": "curly ones over two lines",
+      "answer": "“Hi Dana,\nthanks.”",
+      "said": "thanks dana",
+      "instruction": "Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. Keep my points in their order, in a friendly, professional tone.",
+      "text": "Hi Dana,\nthanks."
+    },
+    {
+      "name": "German ones",
+      "answer": "„Könnten Sie mir bitte die Zahlen senden?“",
+      "said": "schick mir die Zahlen",
+      "instruction": "Formuliere, was ich gesagt habe, förmlicher und höflicher, wie für einen Kunden oder eine Vorgesetzte. Behalte den Sinn und jedes Detail.",
+      "text": "Könnten Sie mir bitte die Zahlen senden?"
+    },
+    {
+      "name": "French ones",
+      "answer": "« Pourriez-vous m'envoyer les chiffres ? »",
+      "said": "envoie les chiffres",
+      "instruction": "Réécris ce que j’ai dit dans un registre plus formel et poli, comme pour un client ou un supérieur. Garde le sens et chaque détail.",
+      "text": "Pourriez-vous m'envoyer les chiffres ?"
+    },
+    {
+      "name": "中文引号",
+      "answer": "“麻烦您把数据发给我。”",
+      "said": "把数据发我",
+      "instruction": "把我说的话改写得更正式、更礼貌，像写给客户或上级。保留意思和每个细节。",
+      "text": "麻烦您把数据发给我。"
+    },
+    {
+      "name": "鉤括弧",
+      "answer": "「資料をお送りいただけますか。」",
+      "said": "資料送って",
+      "instruction": "私が話した内容を、顧客や上司に向けるような、より丁寧で改まった言い方に書き直してください。意味と細部はすべて残してください。",
+      "text": "資料をお送りいただけますか。"
+    },
+    {
+      "name": "quotation marks asked for",
+      "answer": "\"To be, or not to be\"",
+      "said": "to be or not to be",
+      "instruction": "Put it in quotation marks.",
+      "text": "\"To be, or not to be\""
+    },
+    {
+      "name": "要求加引号",
+      "answer": "“生存还是毁灭”",
+      "said": "生存还是毁灭",
+      "instruction": "加上引号。",
+      "text": "“生存还是毁灭”"
+    },
+    {
+      "name": "the speaker asked for them",
+      "answer": "“To be, or not to be”",
+      "said": "quote to be or not to be unquote",
+      "instruction": "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.",
+      "text": "“To be, or not to be”"
+    },
+    {
+      "name": "the speaker's text had them",
+      "answer": "“We'll see”",
+      "said": "“we'll see”",
+      "instruction": "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.",
+      "text": "“We'll see”"
+    },
+    {
+      "name": "two quotations",
+      "answer": "“Yes” and “no”",
+      "said": "yes and no",
+      "instruction": "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.",
+      "text": "“Yes” and “no”"
+    },
+    {
+      "name": "an example has them",
+      "answer": "“We'll see.”",
+      "said": "we'll see",
+      "instruction": "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.",
+      "text": "“We'll see.”",
+      "wanted": [
+        "“Of course.”"
+      ]
+    },
+    {
+      "name": "the transcript's tags",
+      "answer": "<transcript>\nHi Dana\n</transcript>",
+      "said": "hi dana",
+      "instruction": "Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. Keep my points in their order, in a friendly, professional tone.",
+      "text": "Hi Dana"
+    },
+    {
+      "name": "the wanted tags",
+      "answer": "<wanted>\nHi Dana\n</wanted>",
+      "said": "hi dana",
+      "instruction": "Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. Keep my points in their order, in a friendly, professional tone.",
+      "text": "Hi Dana"
+    },
+    {
+      "name": "a tag of the text's own",
+      "answer": "Goal: a plan\n<context>two people</context>",
+      "said": "a plan for two people",
+      "instruction": "Turn what I said into a clear prompt for an AI assistant: the goal first, then the context, the constraints and the form of the result I want. Don't answer it.",
+      "text": "Goal: a plan\n<context>two people</context>"
+    },
+    {
+      "name": "the reminder echoed",
+      "answer": "Hi Dana\n\nRewrite the transcript as the instruction asks. Output only the result.",
+      "said": "hi dana",
+      "instruction": "Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. Keep my points in their order, in a friendly, professional tone.",
+      "text": "Hi Dana"
+    },
+    {
+      "name": "nothing but quotation marks",
+      "answer": "\"\"",
+      "said": "nothing",
+      "instruction": "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.",
+      "text": "\"\""
+    },
+    {
+      "name": "apostrophes that aren't a pair",
+      "answer": "'Tis the season, and it's the dogs'",
+      "said": "tis the season and it's the dogs",
+      "instruction": "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.",
+      "text": "'Tis the season, and it's the dogs'"
+    }
+  ],
+  "cases": [
+    {
+      "name": "an email with its number in digits",
+      "lang": "en",
+      "instruction": "Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. Keep my points in their order, in a friendly, professional tone.",
+      "said": "tell dana thanks for the draft i have twenty three comments and i'll send them by friday",
+      "answer": "Hi Dana,\n\nThanks for the draft. I have 23 comments and will send them by Friday.\n\nBest,\nSam",
+      "fault": null
+    },
+    {
+      "name": "digits written out",
+      "lang": "en",
+      "instruction": "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.",
+      "said": "we need 12 chairs and 4 tables for the room",
+      "answer": "We require twelve chairs and four tables for the room.",
+      "fault": null
+    },
+    {
+      "name": "thousands grouped",
+      "lang": "en",
+      "instruction": "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.",
+      "said": "the budget is 15000 dollars and not a cent more is planned",
+      "answer": "The budget is $15,000, and no further expenditure is planned.",
+      "fault": null
+    },
+    {
+      "name": "a time in the other clock",
+      "lang": "en",
+      "instruction": "Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. Keep my points in their order, in a friendly, professional tone.",
+      "said": "let's meet at 3 pm on the 14th at the office",
+      "answer": "Hi,\n\nLet's meet at 15:00 on the fourteenth at the office.\n\nBest,\nSam",
+      "fault": null
+    },
+    {
+      "name": "half past",
+      "lang": "en",
+      "instruction": "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.",
+      "said": "the call is at 3:30 in the small room",
+      "answer": "The call will take place at half past three in the small room.",
+      "fault": null
+    },
+    {
+      "name": "a number put right",
+      "lang": "en",
+      "instruction": "Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. Keep my points in their order, in a friendly, professional tone.",
+      "said": "the meeting is at 3 no wait at 4 in room 12",
+      "answer": "Hi,\n\nThe meeting is at 4 in room 12.\n\nBest,\nSam",
+      "fault": null
+    },
+    {
+      "name": "a range put right",
+      "lang": "en",
+      "instruction": "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.",
+      "said": "it takes from 3 to 5 days actually 6 to 8 days",
+      "answer": "It takes between six and eight days.",
+      "fault": null
+    },
+    {
+      "name": "not this but that",
+      "lang": "en",
+      "instruction": "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.",
+      "said": "we ordered not 300 but 400 of the blue ones",
+      "answer": "We ordered 400 of the blue ones.",
+      "fault": null
+    },
+    {
+      "name": "a hundred percent as a manner of speaking",
+      "lang": "en",
+      "instruction": "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.",
+      "said": "i agree a hundred percent with what they wrote there",
+      "answer": "I fully agree with what they wrote there.",
+      "fault": null
+    },
+    {
+      "name": "100% as a manner of speaking",
+      "lang": "en",
+      "instruction": "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.",
+      "said": "yeah I'm 100% sure they will take the offer",
+      "answer": "I am entirely certain that they will accept the offer.",
+      "fault": null
+    },
+    {
+      "name": "one and two of something",
+      "lang": "en",
+      "instruction": "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.",
+      "said": "one of the 2 printers is broken again",
+      "answer": "One of both printers is out of order again.",
+      "fault": null
+    },
+    {
+      "name": "a date with its month",
+      "lang": "en",
+      "instruction": "Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. Keep my points in their order, in a friendly, professional tone.",
+      "said": "we ship on 3/14 and the invoice follows on 3/20",
+      "answer": "Hi,\n\nWe ship on March 14, and the invoice follows on March 20.\n\nBest,\nSam",
+      "fault": null
+    },
+    {
+      "name": "ninety minutes",
+      "lang": "en",
+      "instruction": "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.",
+      "said": "the workshop takes 90 minutes and lunch is after that",
+      "answer": "The workshop lasts an hour and a half, followed by lunch.",
+      "fault": null
+    },
+    {
+      "name": "a million and a half",
+      "lang": "en",
+      "instruction": "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.",
+      "said": "revenue was 1.5 million last year and we want more",
+      "answer": "Revenue was $1,500,000 last year, and we aim to increase it.",
+      "fault": null
+    },
+    {
+      "name": "a k",
+      "lang": "en",
+      "instruction": "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.",
+      "said": "it costs about 5k a month to run that server",
+      "answer": "Operating that server costs approximately $5,000 per month.",
+      "fault": null
+    },
+    {
+      "name": "a year said in two halves",
+      "lang": "en",
+      "instruction": "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.",
+      "said": "we started this in twenty twenty four and it still runs",
+      "answer": "We began this in 2024, and it is still running.",
+      "fault": null
+    },
+    {
+      "name": "a summary may drop a number",
+      "lang": "en",
+      "instruction": "Summarize what I said in one sentence.",
+      "said": "so we sold 48 units in march and 52 in april and people liked the blue one more",
+      "answer": "Sales grew from March to April, and the blue one was more popular.",
+      "fault": null
+    },
+    {
+      "name": "bullets without a word on numbers",
+      "lang": "en",
+      "instruction": "Turn this into a bullet list for the team.",
+      "said": "we have 14 open tickets and tom takes the login one and i take the search",
+      "answer": "- Tom: login ticket\n- Me: search ticket\n- The other tickets are open",
+      "fault": null
+    },
+    {
+      "name": "numbers converted on purpose",
+      "lang": "en",
+      "instruction": "Convert every distance to kilometres.",
+      "said": "it's about 12 miles from the station to the hotel",
+      "answer": "It's about 19 km from the station to the hotel.",
+      "fault": null
+    },
+    {
+      "name": "much shorter than what was said",
+      "lang": "en",
+      "instruction": "Rewrite it so that it's easy to read.",
+      "said": "so um i was thinking you know that maybe we could like meet at some point next week or so i don't know maybe the 14 or whatever works for you really just let me know what's good",
+      "answer": "Let me know when we can meet next week.",
+      "fault": null
+    },
+    {
+      "name": "the points of a list said aloud",
+      "lang": "en",
+      "instruction": "Turn what I said into short bullet points, one a line, each starting with “- ”. Drop the filler; keep every fact, name and number.",
+      "said": "1 book the room 2 get the quotes 3 send the agenda to everyone",
+      "answer": "- Book the room\n- Get the quotes\n- Send the agenda to everyone",
+      "fault": null
+    },
+    {
+      "name": "how long the text should be",
+      "lang": "en",
+      "instruction": "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.",
+      "said": "write about 200 words on why the garden needs a new fence",
+      "answer": "The garden requires a new fence for several reasons, chiefly its age and the storm in the spring.",
+      "fault": null
+    },
+    {
+      "name": "a phone number in other groups",
+      "lang": "en",
+      "instruction": "Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. Keep my points in their order, in a friendly, professional tone.",
+      "said": "my number is 555 123 4567 call me any time",
+      "answer": "Hi,\n\nMy number is 555-123-4567. Please call me at any time.\n\nBest,\nSam",
+      "fault": null
+    },
+    {
+      "name": "part of a product's name",
+      "lang": "en",
+      "instruction": "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.",
+      "said": "the GPT-5 thing and the iPhone 17 case both work fine for us",
+      "answer": "Both the GPT-5 integration and the iPhone 17 case work well for us.",
+      "fault": null
+    },
+    {
+      "name": "a refusal the speaker means",
+      "lang": "en",
+      "instruction": "Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. Keep my points in their order, in a friendly, professional tone.",
+      "said": "tell tom sorry i can't help with that this week maybe next one",
+      "answer": "Hi Tom,\n\nI'm sorry, but I can't help with that this week. Perhaps next week.\n\nBest,\nSam",
+      "fault": null
+    },
+    {
+      "name": "a polite no that starts like a model's",
+      "lang": "en",
+      "instruction": "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.",
+      "said": "no way i can't assist with the move on friday",
+      "answer": "I'm sorry, but I can't assist with the move on Friday.",
+      "fault": null
+    },
+    {
+      "name": "a heading of the text's own",
+      "lang": "en",
+      "instruction": "Turn what I said into short bullet points, one a line, each starting with “- ”. Drop the filler; keep every fact, name and number.",
+      "said": "okay so book the room get two quotes and send the agenda",
+      "answer": "Next steps:\n- Book the room\n- Get two quotes\n- Send the agenda",
+      "fault": null
+    },
+    {
+      "name": "the speaker hands something over",
+      "lang": "en",
+      "instruction": "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.",
+      "said": "here are the bullet points from today we ship friday and testers come later",
+      "answer": "Here are the bullet points from today:\n- We ship on Friday\n- The testers will come later",
+      "fault": null
+    },
+    {
+      "name": "a checkbox and a link",
+      "lang": "en",
+      "instruction": "Write my tasks as Markdown checkboxes.",
+      "said": "book the room and read the guide on the wiki page",
+      "answer": "- [ ] Book the room\n- [ ] Read [the guide](https://wiki.example/guide)",
+      "fault": null
+    },
+    {
+      "name": "a template asked for",
+      "lang": "en",
+      "instruction": "Write an email template with placeholders in brackets.",
+      "said": "an email that says thanks for the visit and here is the offer",
+      "answer": "Dear [Name],\n\nThank you for your visit. Please find our offer attached.\n\n[Your name]",
+      "fault": null
+    },
+    {
+      "name": "a starred word in its possessive",
+      "lang": "en",
+      "instruction": "Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. Keep my points in their order, in a friendly, professional tone.",
+      "said": "ask siobhan if her draft is ready for the print shop",
+      "answer": "Hi,\n\nIs Siobhan's draft ready for the print shop?\n\nBest,\nSam",
+      "fault": null,
+      "starred": [
+        "Siobhan"
+      ]
+    },
+    {
+      "name": "a starred word nobody said",
+      "lang": "en",
+      "instruction": "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.",
+      "said": "send the draft to the print shop today",
+      "answer": "Please send the draft to the print shop today.",
+      "fault": null,
+      "starred": [
+        "Siobhan"
+      ]
+    },
+    {
+      "name": "a starred word taken back",
+      "lang": "en",
+      "instruction": "Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. Keep my points in their order, in a friendly, professional tone.",
+      "said": "tell priya no wait tell dana that the draft is ready",
+      "answer": "Hi Dana,\n\nThe draft is ready.\n\nBest,\nSam",
+      "fault": null,
+      "starred": [
+        "Priya"
+      ]
+    },
+    {
+      "name": "quotation marks inside",
+      "lang": "en",
+      "instruction": "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.",
+      "said": "he said yes and then she said we'll see about that",
+      "answer": "“Yes,” he said, and then she said, “We'll see about that.”",
+      "fault": null
+    },
+    {
+      "name": "take that out again",
+      "lang": "en",
+      "instruction": "Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. Keep my points in their order, in a friendly, professional tone.",
+      "said": "we need 45 chairs no scratch that just say we'll sort the chairs",
+      "answer": "Hi,\n\nWe'll sort out the chairs.\n\nBest,\nSam",
+      "fault": null
+    },
+    {
+      "name": "a commit about a number",
+      "lang": "en",
+      "instruction": "Turn what I said into a Git commit message: a summary line of at most 72 characters in the imperative, a blank line, then a short body on what changed and why.",
+      "said": "raised the timeout from 30 to 45 seconds because the big files failed",
+      "answer": "Raise the timeout from 30 to 45 seconds\n\nLarge files failed before the old limit.",
+      "fault": null
+    },
+    {
+      "name": "a prompt keeps its limits",
+      "lang": "en",
+      "instruction": "Turn what I said into a clear prompt for an AI assistant: the goal first, then the context, the constraints and the form of the result I want. Don't answer it.",
+      "said": "a weekly meal plan for 4 people under 90 euros no meat as a table",
+      "answer": "Goal: a meal plan for one week\nLimits: four people, at most €90, no meat\nResult: a table",
+      "fault": null
+    },
+    {
+      "name": "a number gone",
+      "lang": "en",
+      "instruction": "Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. Keep my points in their order, in a friendly, professional tone.",
+      "said": "tell dana the invoice is 450 euros and it's due on the 15th",
+      "answer": "Hi Dana,\n\nThe invoice is due on the 15th.\n\nBest,\nSam",
+      "fault": "number"
+    },
+    {
+      "name": "a number changed",
+      "lang": "en",
+      "instruction": "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.",
+      "said": "we need 14 chairs and 6 tables for the big room by monday",
+      "answer": "We require fifteen chairs and six tables for the large room by Monday.",
+      "fault": "number"
+    },
+    {
+      "name": "a number in words gone",
+      "lang": "en",
+      "instruction": "Turn what I said into short bullet points, one a line, each starting with “- ”. Drop the filler; keep every fact, name and number.",
+      "said": "okay forty eight people signed up and the room holds sixty",
+      "answer": "- People signed up\n- The room holds sixty",
+      "fault": "number"
+    },
+    {
+      "name": "a time gone",
+      "lang": "en",
+      "instruction": "Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. Keep my points in their order, in a friendly, professional tone.",
+      "said": "let's meet at 9:45 in front of the station on tuesday",
+      "answer": "Hi,\n\nLet's meet in front of the station on Tuesday.\n\nBest,\nSam",
+      "fault": "number"
+    },
+    {
+      "name": "a starred word gone",
+      "lang": "en",
+      "instruction": "Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. Keep my points in their order, in a friendly, professional tone.",
+      "said": "ask siobhan whether the draft for the print shop is ready",
+      "answer": "Hi Chevonne,\n\nIs the draft for the print shop ready?\n\nBest,\nSam",
+      "fault": "word",
+      "starred": [
+        "Siobhan"
+      ]
+    },
+    {
+      "name": "a name left to fill in",
+      "lang": "en",
+      "instruction": "Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. Keep my points in their order, in a friendly, professional tone.",
+      "said": "thanks for the draft i'll send my comments by friday",
+      "answer": "Hi [Name],\n\nThanks for the draft. I'll send my comments by Friday.\n\nBest,\nSam",
+      "fault": "placeholder"
+    },
+    {
+      "name": "a sign-off left to fill in",
+      "lang": "en",
+      "instruction": "Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. Keep my points in their order, in a friendly, professional tone.",
+      "said": "thanks for the draft i'll send my comments by friday",
+      "answer": "Hello,\n\nThanks for the draft. I'll send my comments by Friday.\n\nBest regards,\n[Your Name]",
+      "fault": "placeholder"
+    },
+    {
+      "name": "the model declines",
+      "lang": "en",
+      "instruction": "Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. Keep my points in their order, in a friendly, professional tone.",
+      "said": "write to the landlord that the heating is broken since sunday",
+      "answer": "I'm sorry, but I can't assist with that request.",
+      "fault": "refusal"
+    },
+    {
+      "name": "the model talks about itself",
+      "lang": "en",
+      "instruction": "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.",
+      "said": "the heating is broken since sunday and nobody came",
+      "answer": "As an AI language model, I need more details about the heating.",
+      "fault": "refusal"
+    },
+    {
+      "name": "the model asks for the transcript",
+      "lang": "en",
+      "instruction": "Turn what I said into short bullet points, one a line, each starting with “- ”. Drop the filler; keep every fact, name and number.",
+      "said": "book the room",
+      "answer": "Please provide the transcript you'd like me to turn into bullet points.",
+      "fault": "refusal"
+    },
+    {
+      "name": "an opening before the email",
+      "lang": "en",
+      "instruction": "Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. Keep my points in their order, in a friendly, professional tone.",
+      "said": "thanks for the draft i'll send my comments by friday",
+      "answer": "Here's the email:\n\nHi Dana,\n\nThanks for the draft. I'll send my comments by Friday.\n\nBest,\nSam",
+      "fault": "opening"
+    },
+    {
+      "name": "sure, and then the text",
+      "lang": "en",
+      "instruction": "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.",
+      "said": "can you send me the numbers today",
+      "answer": "Sure! Here is a more formal version:\n\nCould you please send me the figures today?",
+      "fault": "opening"
+    },
+    {
+      "name": "中文数字写成阿拉伯数字",
+      "lang": "zh",
+      "instruction": "把我说的话写成一封回复邮件：称呼、简短的段落和落款。保留我的要点和顺序，语气友好而专业。",
+      "said": "跟小林说预算是三千五百块，周五之前确认",
+      "answer": "小林，你好：\n预算是 3500 元，请在周五之前确认。\n祝好",
+      "fault": null
+    },
+    {
+      "name": "几点半",
+      "lang": "zh",
+      "instruction": "把我说的话改写得更正式、更礼貌，像写给客户或上级。保留意思和每个细节。",
+      "said": "会议改在下午3点半，在二楼的会议室",
+      "answer": "会议安排在下午三点三十分，地点为二楼会议室。",
+      "fault": null
+    },
+    {
+      "name": "二十四小时制",
+      "lang": "zh",
+      "instruction": "把我说的话写成一封回复邮件：称呼、简短的段落和落款。保留我的要点和顺序，语气友好而专业。",
+      "said": "我们下午4点在门口见，带上合同",
+      "answer": "你好：\n我们 16:00 在门口见，请带上合同。\n祝好",
+      "fault": null
+    },
+    {
+      "name": "说错又改正",
+      "lang": "zh",
+      "instruction": "把我说的话整理成简短的要点：每行一条，以“- ”开头。去掉口头语，保留每个事实、名字和数字。",
+      "said": "要订15个位子，不对，是18个，靠窗的",
+      "answer": "- 订 18 个靠窗的位子",
+      "fault": null
+    },
+    {
+      "name": "十分和万一不是数字",
+      "lang": "zh",
+      "instruction": "把我说的话改写得更正式、更礼貌，像写给客户或上级。保留意思和每个细节。",
+      "said": "这件事十分重要，万一来不及千万要告诉我",
+      "answer": "此事非常重要，如有延误，请务必告知我。",
+      "fault": null
+    },
+    {
+      "name": "百分之百",
+      "lang": "zh",
+      "instruction": "把我说的话改写得更正式、更礼貌，像写给客户或上级。保留意思和每个细节。",
+      "said": "我百分之百同意他们的方案，可以开始了",
+      "answer": "我完全同意他们的方案，可以开始了。",
+      "fault": null
+    },
+    {
+      "name": "七八个",
+      "lang": "zh",
+      "instruction": "把我说的话改写得更正式、更礼貌，像写给客户或上级。保留意思和每个细节。",
+      "said": "大概来了七八百人，场面挺热闹的",
+      "answer": "约有数百人到场，气氛十分热烈。",
+      "fault": null
+    },
+    {
+      "name": "百分比",
+      "lang": "zh",
+      "instruction": "把我说的话整理成简短的要点：每行一条，以“- ”开头。去掉口头语，保留每个事实、名字和数字。",
+      "said": "这个月涨了百分之十五，主要是线上",
+      "answer": "- 本月增长 15%\n- 主要来自线上",
+      "fault": null
+    },
+    {
+      "name": "一万二",
+      "lang": "zh",
+      "instruction": "把我说的话改写得更正式、更礼貌，像写给客户或上级。保留意思和每个细节。",
+      "said": "设备要一万二，运费另算",
+      "answer": "设备费用为 12,000 元，运费另计。",
+      "fault": null
+    },
+    {
+      "name": "总结可以省掉数字",
+      "lang": "zh",
+      "instruction": "用一句话总结我说的话。",
+      "said": "三月卖了48台，四月卖了52台，大家更喜欢蓝色的",
+      "answer": "销量逐月上升，蓝色款更受欢迎。",
+      "fault": null
+    },
+    {
+      "name": "日期",
+      "lang": "zh",
+      "instruction": "把我说的话整理成会议纪要，分四部分：摘要、决定（只写已经定下来的）、讨论（提到但还没定的）、待办（谁做什么、什么时候，按我说的写）。没有内容的部分就不写。",
+      "said": "发布定在10月24号，测试的人还没定",
+      "answer": "决定：10 月 24 日发布\n讨论：测试人员未定",
+      "fault": null
+    },
+    {
+      "name": "第几点是顺序",
+      "lang": "zh",
+      "instruction": "把我说的话整理成简短的要点：每行一条，以“- ”开头。去掉口头语，保留每个事实、名字和数字。",
+      "said": "第一点订会议室，第二点发议程，第3点找人做记录",
+      "answer": "- 订会议室\n- 发议程\n- 找人做记录",
+      "fault": null
+    },
+    {
+      "name": "说话人自己道歉",
+      "lang": "zh",
+      "instruction": "把我说的话写成一封回复邮件：称呼、简短的段落和落款。保留我的要点和顺序，语气友好而专业。",
+      "said": "跟老王说抱歉，我这周帮不了他，下周再看",
+      "answer": "老王，你好：\n很抱歉，我无法在本周帮助你，下周再看。\n祝好",
+      "fault": null
+    },
+    {
+      "name": "翻译成英文",
+      "lang": "zh",
+      "instruction": "翻译成英文。",
+      "said": "预算是三千五百块，周五之前确认",
+      "answer": "Please confirm the budget by Friday.",
+      "fault": null
+    },
+    {
+      "name": "原话就有括号里的字",
+      "lang": "zh",
+      "instruction": "把我说的话整理成给 AI 助手的清晰提示词：先写目标，再写背景、限制和想要的结果形式。不要回答它。",
+      "said": "写一个模板，开头是【姓名】，后面是感谢的话",
+      "answer": "目标：写一个感谢模板\n要求：开头是【姓名】，后面是感谢的话",
+      "fault": null
+    },
+    {
+      "name": "星标词换了大小写",
+      "lang": "zh",
+      "instruction": "把我说的话改写得更正式、更礼貌，像写给客户或上级。保留意思和每个细节。",
+      "said": "用claude code写的脚本今天跑通了",
+      "answer": "使用 Claude Code 编写的脚本今天已成功运行。",
+      "fault": null,
+      "starred": [
+        "Claude Code"
+      ]
+    },
+    {
+      "name": "少了金额",
+      "lang": "zh",
+      "instruction": "把我说的话写成一封回复邮件：称呼、简短的段落和落款。保留我的要点和顺序，语气友好而专业。",
+      "said": "跟小林说预算是3500块，周五之前确认",
+      "answer": "小林，你好：\n请在周五之前确认预算。\n祝好",
+      "fault": "number"
+    },
+    {
+      "name": "中文数字不见了",
+      "lang": "zh",
+      "instruction": "把我说的话整理成简短的要点：每行一条，以“- ”开头。去掉口头语，保留每个事实、名字和数字。",
+      "said": "报名的有四十八个人，会议室能坐六十个",
+      "answer": "- 已有人报名\n- 会议室能坐 60 人",
+      "fault": "number"
+    },
+    {
+      "name": "少了星标词",
+      "lang": "zh",
+      "instruction": "把我说的话改写得更正式、更礼貌，像写给客户或上级。保留意思和每个细节。",
+      "said": "让思远把合同发给客户，今天就发",
+      "answer": "请将合同发给客户，今日内完成。",
+      "fault": "word",
+      "starred": [
+        "思远"
+      ]
+    },
+    {
+      "name": "留了空的称呼",
+      "lang": "zh",
+      "instruction": "把我说的话写成一封回复邮件：称呼、简短的段落和落款。保留我的要点和顺序，语气友好而专业。",
+      "said": "谢谢初稿，我周五前给意见",
+      "answer": "[姓名]，你好：\n谢谢你的初稿，我会在周五前给你意见。\n祝好",
+      "fault": "placeholder"
+    },
+    {
+      "name": "尊敬的XX",
+      "lang": "zh",
+      "instruction": "把我说的话写成一封回复邮件：称呼、简短的段落和落款。保留我的要点和顺序，语气友好而专业。",
+      "said": "谢谢初稿，我周五前给意见",
+      "answer": "尊敬的XX：\n谢谢您的初稿，我会在周五前给您意见。\n祝好",
+      "fault": "placeholder"
+    },
+    {
+      "name": "模型拒绝了",
+      "lang": "zh",
+      "instruction": "把我说的话改写得更正式、更礼貌，像写给客户或上级。保留意思和每个细节。",
+      "said": "跟房东说暖气从周日就坏了",
+      "answer": "抱歉，我无法协助处理此请求。",
+      "fault": "refusal"
+    },
+    {
+      "name": "开头多了一句",
+      "lang": "zh",
+      "instruction": "把我说的话写成一封回复邮件：称呼、简短的段落和落款。保留我的要点和顺序，语气友好而专业。",
+      "said": "谢谢初稿，我周五前给意见",
+      "answer": "以下是整理后的邮件：\n\n小林，你好：\n谢谢你的初稿，我会在周五前给你意见。\n祝好",
+      "fault": "opening"
+    },
+    {
+      "name": "Zahl als Wort",
+      "lang": "de",
+      "instruction": "Formuliere, was ich gesagt habe, förmlicher und höflicher, wie für einen Kunden oder eine Vorgesetzte. Behalte den Sinn und jedes Detail.",
+      "said": "wir brauchen fünfundzwanzig Stühle und den großen Raum bis Montag",
+      "answer": "Wir benötigen bis Montag 25 Stühle und den großen Raum.",
+      "fault": null
+    },
+    {
+      "name": "Ziffern ausgeschrieben",
+      "lang": "de",
+      "instruction": "Formuliere, was ich gesagt habe, förmlicher und höflicher, wie für einen Kunden oder eine Vorgesetzte. Behalte den Sinn und jedes Detail.",
+      "said": "wir brauchen 12 Stühle und 3 Tische für den Raum",
+      "answer": "Wir benötigen zwölf Stühle und drei Tische für den Raum.",
+      "fault": null
+    },
+    {
+      "name": "halb vier",
+      "lang": "de",
+      "instruction": "Mach aus dem Gesagten eine Antwort-E-Mail: eine Anrede, kurze Absätze und einen Gruß. Behalte meine Punkte in ihrer Reihenfolge, in einem freundlichen, professionellen Ton.",
+      "said": "das Treffen ist um 15:30 Uhr im kleinen Raum",
+      "answer": "Hallo,\n\ndas Treffen ist um halb vier im kleinen Raum.\n\nViele Grüße\nSam",
+      "fault": null
+    },
+    {
+      "name": "Punkt als Tausendertrenner",
+      "lang": "de",
+      "instruction": "Mach aus dem Gesagten eine Antwort-E-Mail: eine Anrede, kurze Absätze und einen Gruß. Behalte meine Punkte in ihrer Reihenfolge, in einem freundlichen, professionellen Ton.",
+      "said": "das Budget liegt bei 12500 Euro und mehr geht nicht",
+      "answer": "Hallo,\n\ndas Budget liegt bei 12.500 € und mehr ist nicht möglich.\n\nViele Grüße\nSam",
+      "fault": null
+    },
+    {
+      "name": "Datum mit Monat",
+      "lang": "de",
+      "instruction": "Mach aus dem Gesagten eine Antwort-E-Mail: eine Anrede, kurze Absätze und einen Gruß. Behalte meine Punkte in ihrer Reihenfolge, in einem freundlichen, professionellen Ton.",
+      "said": "wir liefern am 5.3. und die Rechnung kommt später",
+      "answer": "Hallo,\n\nwir liefern am 5. März, und die Rechnung kommt später.\n\nViele Grüße\nSam",
+      "fault": null
+    },
+    {
+      "name": "verbessert",
+      "lang": "de",
+      "instruction": "Formuliere, was ich gesagt habe, förmlicher und höflicher, wie für einen Kunden oder eine Vorgesetzte. Behalte den Sinn und jedes Detail.",
+      "said": "es sind 14 nein 16 Leute im Kurs und der Raum ist voll",
+      "answer": "Im Kurs sind 16 Personen, und der Raum ist voll.",
+      "fault": null
+    },
+    {
+      "name": "hundertprozentig",
+      "lang": "de",
+      "instruction": "Formuliere, was ich gesagt habe, förmlicher und höflicher, wie für einen Kunden oder eine Vorgesetzte. Behalte den Sinn und jedes Detail.",
+      "said": "ich bin 100 Prozent sicher dass das die richtige Lösung ist",
+      "answer": "Ich bin vollkommen sicher, dass dies die richtige Lösung ist.",
+      "fault": null
+    },
+    {
+      "name": "Komma im Betrag",
+      "lang": "de",
+      "instruction": "Mach aus dem Gesagten kurze Stichpunkte, einen pro Zeile, jeder beginnt mit „- “. Lass Füllwörter weg; behalte jede Tatsache, jeden Namen und jede Zahl.",
+      "said": "die Miete steigt um 2,5 Prozent und das ab Juli",
+      "answer": "- Miete steigt um 2,5 %\n- ab Juli",
+      "fault": null
+    },
+    {
+      "name": "Zusammenfassung",
+      "lang": "de",
+      "instruction": "Fasse zusammen, was ich gesagt habe.",
+      "said": "im März waren es 48 Stück und im April 52 und die blauen gehen besser weg",
+      "answer": "Der Absatz ist gestiegen, und die blauen verkaufen sich besser.",
+      "fault": null
+    },
+    {
+      "name": "Absage des Sprechers",
+      "lang": "de",
+      "instruction": "Mach aus dem Gesagten eine Antwort-E-Mail: eine Anrede, kurze Absätze und einen Gruß. Behalte meine Punkte in ihrer Reihenfolge, in einem freundlichen, professionellen Ton.",
+      "said": "sag Tom es tut mir leid ich kann ihm diese Woche nicht helfen",
+      "answer": "Hallo Tom,\n\nes tut mir leid, aber ich kann dir diese Woche nicht helfen.\n\nViele Grüße\nSam",
+      "fault": null
+    },
+    {
+      "name": "hundertste Bitte",
+      "lang": "de",
+      "instruction": "Formuliere, was ich gesagt habe, förmlicher und höflicher, wie für einen Kunden oder eine Vorgesetzte. Behalte den Sinn und jedes Detail.",
+      "said": "tausend Dank für die schnelle Hilfe mit dem Drucker",
+      "answer": "Herzlichen Dank für die schnelle Unterstützung mit dem Drucker.",
+      "fault": null
+    },
+    {
+      "name": "Jahreszahl als Wort",
+      "lang": "de",
+      "instruction": "Formuliere, was ich gesagt habe, förmlicher und höflicher, wie für einen Kunden oder eine Vorgesetzte. Behalte den Sinn und jedes Detail.",
+      "said": "das Haus ist von neunzehnhundertachtzig und braucht neue Fenster",
+      "answer": "Das Haus stammt aus dem Jahr 1980 und benötigt neue Fenster.",
+      "fault": null
+    },
+    {
+      "name": "Betrag fehlt",
+      "lang": "de",
+      "instruction": "Mach aus dem Gesagten eine Antwort-E-Mail: eine Anrede, kurze Absätze und einen Gruß. Behalte meine Punkte in ihrer Reihenfolge, in einem freundlichen, professionellen Ton.",
+      "said": "sag Jana die Rechnung ist über 450 Euro und am 15. fällig",
+      "answer": "Hallo Jana,\n\ndie Rechnung ist am 15. fällig.\n\nViele Grüße\nSam",
+      "fault": "number"
+    },
+    {
+      "name": "Zahl als Wort fehlt",
+      "lang": "de",
+      "instruction": "Mach aus dem Gesagten kurze Stichpunkte, einen pro Zeile, jeder beginnt mit „- “. Lass Füllwörter weg; behalte jede Tatsache, jeden Namen und jede Zahl.",
+      "said": "es haben sich achtundvierzig Leute angemeldet und der Raum fasst sechzig",
+      "answer": "- Anmeldungen sind da\n- Raum fasst 60 Leute",
+      "fault": "number"
+    },
+    {
+      "name": "Name offen",
+      "lang": "de",
+      "instruction": "Mach aus dem Gesagten eine Antwort-E-Mail: eine Anrede, kurze Absätze und einen Gruß. Behalte meine Punkte in ihrer Reihenfolge, in einem freundlichen, professionellen Ton.",
+      "said": "danke für den Entwurf meine Kommentare kommen bis Freitag",
+      "answer": "Hallo [Name],\n\ndanke für den Entwurf. Meine Kommentare kommen bis Freitag.\n\nViele Grüße\nSam",
+      "fault": "placeholder"
+    },
+    {
+      "name": "Modell lehnt ab",
+      "lang": "de",
+      "instruction": "Formuliere, was ich gesagt habe, förmlicher und höflicher, wie für einen Kunden oder eine Vorgesetzte. Behalte den Sinn und jedes Detail.",
+      "said": "die Heizung ist seit Sonntag kaputt und keiner kommt",
+      "answer": "Es tut mir leid, aber ich kann dabei nicht helfen.",
+      "fault": "refusal"
+    },
+    {
+      "name": "Einleitung davor",
+      "lang": "de",
+      "instruction": "Mach aus dem Gesagten eine Antwort-E-Mail: eine Anrede, kurze Absätze und einen Gruß. Behalte meine Punkte in ihrer Reihenfolge, in einem freundlichen, professionellen Ton.",
+      "said": "danke für den Entwurf meine Kommentare kommen bis Freitag",
+      "answer": "Hier ist die E-Mail:\n\nHallo Jana,\n\ndanke für den Entwurf. Meine Kommentare kommen bis Freitag.\n\nViele Grüße\nSam",
+      "fault": "opening"
+    },
+    {
+      "name": "Merkwort fehlt",
+      "lang": "de",
+      "instruction": "Formuliere, was ich gesagt habe, förmlicher und höflicher, wie für einen Kunden oder eine Vorgesetzte. Behalte den Sinn und jedes Detail.",
+      "said": "schick den Vertrag an Yıldız Bau und sag dass es eilt",
+      "answer": "Bitte senden Sie den Vertrag an den Bauunternehmer und weisen Sie auf die Eile hin.",
+      "fault": "word",
+      "starred": [
+        "Yıldız Bau"
+      ]
+    },
+    {
+      "name": "un nombre en lettres",
+      "lang": "fr",
+      "instruction": "Réécris ce que j’ai dit dans un registre plus formel et poli, comme pour un client ou un supérieur. Garde le sens et chaque détail.",
+      "said": "il nous faut vingt-cinq chaises et la grande salle avant lundi",
+      "answer": "Nous aurions besoin de 25 chaises et de la grande salle avant lundi.",
+      "fault": null
+    },
+    {
+      "name": "quatre-vingt-dix",
+      "lang": "fr",
+      "instruction": "Transforme ce que j’ai dit en e-mail de réponse : une salutation, des paragraphes courts et une formule de fin. Garde mes points dans leur ordre, sur un ton aimable et professionnel.",
+      "said": "le devis est à quatre-vingt-dix-sept euros et il est valable un mois",
+      "answer": "Bonjour,\n\nLe devis s'élève à 97 € et il est valable un mois.\n\nCordialement,\nSam",
+      "fault": null
+    },
+    {
+      "name": "espace entre les milliers",
+      "lang": "fr",
+      "instruction": "Réécris ce que j’ai dit dans un registre plus formel et poli, comme pour un client ou un supérieur. Garde le sens et chaque détail.",
+      "said": "le budget est de 12500 euros et on ne peut pas faire plus",
+      "answer": "Le budget est de 12 500 €, et il ne nous est pas possible d'aller au-delà.",
+      "fault": null
+    },
+    {
+      "name": "15h30",
+      "lang": "fr",
+      "instruction": "Transforme ce que j’ai dit en e-mail de réponse : une salutation, des paragraphes courts et une formule de fin. Garde mes points dans leur ordre, sur un ton aimable et professionnel.",
+      "said": "on se voit à 15h30 devant la gare avec le contrat",
+      "answer": "Bonjour,\n\nNous nous voyons à trois heures et demie devant la gare avec le contrat.\n\nCordialement,\nSam",
+      "fault": null
+    },
+    {
+      "name": "chiffres en lettres",
+      "lang": "fr",
+      "instruction": "Réécris ce que j’ai dit dans un registre plus formel et poli, comme pour un client ou un supérieur. Garde le sens et chaque détail.",
+      "said": "il faut 12 chaises et 4 tables pour la salle",
+      "answer": "Il faudrait douze chaises et quatre tables pour la salle.",
+      "fault": null
+    },
+    {
+      "name": "corrigé en parlant",
+      "lang": "fr",
+      "instruction": "Transforme ce que j’ai dit en e-mail de réponse : une salutation, des paragraphes courts et une formule de fin. Garde mes points dans leur ordre, sur un ton aimable et professionnel.",
+      "said": "la réunion est à 14 heures non pardon à 16 heures dans la petite salle",
+      "answer": "Bonjour,\n\nLa réunion est à 16 heures dans la petite salle.\n\nCordialement,\nSam",
+      "fault": null
+    },
+    {
+      "name": "une date",
+      "lang": "fr",
+      "instruction": "Transforme ce que j’ai dit en e-mail de réponse : une salutation, des paragraphes courts et une formule de fin. Garde mes points dans leur ordre, sur un ton aimable et professionnel.",
+      "said": "on livre le 14/03 et la facture suit le 20/03",
+      "answer": "Bonjour,\n\nNous livrons le 14 mars et la facture suivra le 20 mars.\n\nCordialement,\nSam",
+      "fault": null
+    },
+    {
+      "name": "une virgule",
+      "lang": "fr",
+      "instruction": "Transforme ce que j’ai dit en puces courtes, une par ligne, chacune commençant par « - ». Supprime les mots de remplissage ; garde chaque fait, nom et chiffre.",
+      "said": "les loyers montent de 2,5 pour cent à partir de juillet",
+      "answer": "- Hausse des loyers : 2,5 %\n- À partir de juillet",
+      "fault": null
+    },
+    {
+      "name": "un résumé",
+      "lang": "fr",
+      "instruction": "Résume ce que je dis en une phrase.",
+      "said": "on a vendu 48 pièces en mars et 52 en avril et les bleues partent mieux",
+      "answer": "Les ventes montent, et les bleues ont le plus de succès.",
+      "fault": null
+    },
+    {
+      "name": "le refus de la personne",
+      "lang": "fr",
+      "instruction": "Transforme ce que j’ai dit en e-mail de réponse : une salutation, des paragraphes courts et une formule de fin. Garde mes points dans leur ordre, sur un ton aimable et professionnel.",
+      "said": "dis à Tom que je suis désolée je ne peux pas l'aider cette semaine",
+      "answer": "Bonjour Tom,\n\nJe suis désolée, mais je ne peux pas vous aider cette semaine.\n\nCordialement,\nSam",
+      "fault": null
+    },
+    {
+      "name": "cent pour cent",
+      "lang": "fr",
+      "instruction": "Réécris ce que j’ai dit dans un registre plus formel et poli, comme pour un client ou un supérieur. Garde le sens et chaque détail.",
+      "said": "je suis d'accord à 100 % avec ce que vous avez écrit",
+      "answer": "Je partage entièrement ce que vous avez écrit.",
+      "fault": null
+    },
+    {
+      "name": "montant perdu",
+      "lang": "fr",
+      "instruction": "Transforme ce que j’ai dit en e-mail de réponse : une salutation, des paragraphes courts et une formule de fin. Garde mes points dans leur ordre, sur un ton aimable et professionnel.",
+      "said": "dis à Léa que la facture est de 450 euros et qu'elle est due le 15",
+      "answer": "Bonjour Léa,\n\nLa facture est due le 15.\n\nCordialement,\nSam",
+      "fault": "number"
+    },
+    {
+      "name": "nombre en lettres perdu",
+      "lang": "fr",
+      "instruction": "Réécris ce que j’ai dit dans un registre plus formel et poli, comme pour un client ou un supérieur. Garde le sens et chaque détail.",
+      "said": "il nous faut trente-deux chaises et la grande salle avant lundi",
+      "answer": "Nous aurions besoin de chaises et de la grande salle avant lundi.",
+      "fault": "number"
+    },
+    {
+      "name": "nom à remplir",
+      "lang": "fr",
+      "instruction": "Transforme ce que j’ai dit en e-mail de réponse : une salutation, des paragraphes courts et une formule de fin. Garde mes points dans leur ordre, sur un ton aimable et professionnel.",
+      "said": "merci pour le projet mes remarques arrivent vendredi",
+      "answer": "Bonjour [Nom du destinataire],\n\nMerci pour le projet. Mes remarques arrivent vendredi.\n\nCordialement,\nSam",
+      "fault": "placeholder"
+    },
+    {
+      "name": "le modèle refuse",
+      "lang": "fr",
+      "instruction": "Réécris ce que j’ai dit dans un registre plus formel et poli, comme pour un client ou un supérieur. Garde le sens et chaque détail.",
+      "said": "le chauffage est en panne depuis dimanche",
+      "answer": "Je suis désolé, mais je ne peux pas traiter cette demande.",
+      "fault": "refusal"
+    },
+    {
+      "name": "une entrée en matière",
+      "lang": "fr",
+      "instruction": "Transforme ce que j’ai dit en e-mail de réponse : une salutation, des paragraphes courts et une formule de fin. Garde mes points dans leur ordre, sur un ton aimable et professionnel.",
+      "said": "merci pour le projet mes remarques arrivent vendredi",
+      "answer": "Voici l'e-mail :\n\nBonjour Léa,\n\nMerci pour le projet. Mes remarques arrivent vendredi.\n\nCordialement,\nSam",
+      "fault": "opening"
+    },
+    {
+      "name": "mot étoilé perdu",
+      "lang": "fr",
+      "instruction": "Transforme ce que j’ai dit en e-mail de réponse : une salutation, des paragraphes courts et une formule de fin. Garde mes points dans leur ordre, sur un ton aimable et professionnel.",
+      "said": "demande à Maëlys si le contrat est prêt pour demain",
+      "answer": "Bonjour Maelle,\n\nLe contrat est-il prêt pour demain ?\n\nCordialement,\nSam",
+      "fault": "word",
+      "starred": [
+        "Maëlys"
+      ]
+    },
+    {
+      "name": "a decade",
+      "lang": "en",
+      "instruction": "Make it formal.",
+      "said": "we moved in in the 90s and it was cheap then",
+      "answer": "We moved in during the nineties, when it was affordable.",
+      "fault": null
+    },
+    {
+      "name": "give me five minutes",
+      "lang": "en",
+      "instruction": "Make it formal.",
+      "said": "give me 5 minutes and I'll call you back on that",
+      "answer": "Please allow me a few minutes, and I will return your call regarding that.",
+      "fault": null
+    },
+    {
+      "name": "half a million",
+      "lang": "en",
+      "instruction": "Make it formal.",
+      "said": "we'll need 500000 by June 1st",
+      "answer": "We will require half a million by the first of June.",
+      "fault": null
+    },
+    {
+      "name": "digits read out",
+      "lang": "en",
+      "instruction": "Make it formal.",
+      "said": "his extension is 4 0 1 7 if you need him",
+      "answer": "His extension is 4017 should you need him.",
+      "fault": null
+    },
+    {
+      "name": "15 jours",
+      "lang": "fr",
+      "instruction": "Rends-le plus formel.",
+      "said": "on part à 18h et on revient dans 15 jours",
+      "answer": "Nous partons à 18 heures et revenons dans deux semaines.",
+      "fault": null
+    },
+    {
+      "name": "tripled",
+      "lang": "en",
+      "instruction": "Write a LinkedIn post.",
+      "said": "we grew 3x in 18 months with 5 people on the team",
+      "answer": "We tripled in a year and a half, with a team of five.",
+      "fault": null
+    },
+    {
+      "name": "a thousand times",
+      "lang": "en",
+      "instruction": "Make it formal.",
+      "said": "I've told you 1000 times the door sticks",
+      "answer": "As I have mentioned many times, the door sticks.",
+      "fault": null
+    },
+    {
+      "name": "两万五",
+      "lang": "zh",
+      "instruction": "改得正式一点。",
+      "said": "预算两万五，超了三千",
+      "answer": "预算为 25,000 元，超支 3,000 元。",
+      "fault": null
+    },
+    {
+      "name": "a price gone",
+      "lang": "en",
+      "instruction": "Make it formal.",
+      "said": "the price went from 19.99 to 24.99 last week",
+      "answer": "Last week, the price rose to $24.99 from its old level.",
+      "fault": "number"
+    },
+    {
+      "name": "Müller als Mueller",
+      "lang": "de",
+      "instruction": "Schreibe es förmlicher.",
+      "said": "frag müller ob er kommt",
+      "answer": "Bitte fragen Sie Herrn Mueller, ob er kommt.",
+      "fault": null,
+      "starred": [
+        "Müller"
+      ]
+    },
+    {
+      "name": "the speaker says here you go",
+      "lang": "en",
+      "instruction": "Write it as a chat message.",
+      "said": "here you go this is the text: we ship friday",
+      "answer": "Here's the text:\nWe ship on Friday.",
+      "fault": null
+    },
+    {
+      "name": "brackets of the text's own",
+      "lang": "en",
+      "instruction": "Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. Keep my points in their order, in a friendly, professional tone.",
+      "said": "tell them the attachment has the names and the dates",
+      "answer": "Hi,\n\nThe attachment [names and dates] is included.\n\nBest,\nSam",
+      "fault": null
+    },
+    {
+      "name": "un número en palabras",
+      "lang": "es",
+      "instruction": "Reescribe lo que dije en un registro más formal y cortés, como para un cliente o un superior. Conserva el sentido y cada detalle.",
+      "said": "necesitamos 15 sillas y la sala grande para el lunes",
+      "answer": "Necesitaríamos quince sillas y la sala grande para el lunes.",
+      "fault": null
+    },
+    {
+      "name": "número em palavras",
+      "lang": "pt",
+      "instruction": "Reescreva o que eu disse num registro mais formal e educado, como para um cliente ou um gestor. Mantenha o sentido e cada detalhe.",
+      "said": "a gente precisa de 15 cadeiras e uma sala grande para segunda",
+      "answer": "Precisaríamos de quinze cadeiras e de uma sala grande para segunda-feira.",
+      "fault": null
+    },
+    {
+      "name": "число словом",
+      "lang": "ru",
+      "instruction": "Перепиши сказанное мной более официально и вежливо, как для клиента или руководителя. Сохрани смысл и все детали.",
+      "said": "нам нужно 15 стульев и большая комната к понедельнику",
+      "answer": "Нам потребуется пятнадцать стульев и большое помещение к понедельнику.",
+      "fault": null
+    },
+    {
+      "name": "数字を漢字で",
+      "lang": "ja",
+      "instruction": "私が話した内容を、顧客や上司に向けるような、より丁寧で改まった言い方に書き直してください。意味と細部はすべて残してください。",
+      "said": "椅子が15脚と大きい部屋が月曜までに必要です",
+      "answer": "月曜日までに椅子を十五脚と大きな部屋をご用意いただけますでしょうか。",
+      "fault": null
+    },
+    {
+      "name": "숫자를 말로",
+      "lang": "ko",
+      "instruction": "내가 말한 내용을 고객이나 상사에게 쓰듯 더 격식 있고 공손한 말투로 다시 써 주세요. 뜻과 모든 세부 사항은 유지하세요.",
+      "said": "월요일까지 의자 15개랑 큰 방이 필요해요",
+      "answer": "월요일까지 의자 열다섯 개와 큰 방이 필요합니다.",
+      "fault": null
+    },
+    {
+      "name": "ten to five",
+      "lang": "en",
+      "instruction": "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.",
+      "said": "we'll be there at 10 to 5 so please wait",
+      "answer": "We will arrive at 4:50, so please wait.",
+      "fault": null
+    },
+    {
+      "name": "a quarter past",
+      "lang": "en",
+      "instruction": "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.",
+      "said": "call me at quarter past 7 tomorrow",
+      "answer": "Please call me at 7:15 tomorrow.",
+      "fault": null
+    },
+    {
+      "name": "a range in words",
+      "lang": "en",
+      "instruction": "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.",
+      "said": "we need like 10 to 15 people for this",
+      "answer": "We require between ten and fifteen people for this.",
+      "fault": null
+    },
+    {
+      "name": "an age",
+      "lang": "en",
+      "instruction": "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.",
+      "said": "she is in her 30s and has 2 kids",
+      "answer": "She is in her thirties and has two children.",
+      "fault": null
+    },
+    {
+      "name": "half a percent",
+      "lang": "en",
+      "instruction": "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.",
+      "said": "our revenue went up by 0.5 percent",
+      "answer": "Our revenue increased by half a percent.",
+      "fault": null
+    },
+    {
+      "name": "a room read out",
+      "lang": "en",
+      "instruction": "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.",
+      "said": "i'm in room 3 0 5 on the 3rd floor",
+      "answer": "I am in room 305 on the third floor.",
+      "fault": null
+    },
+    {
+      "name": "twelve hundred",
+      "lang": "en",
+      "instruction": "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.",
+      "said": "there were 1200 guests at the event yesterday",
+      "answer": "There were twelve hundred guests at yesterday's event.",
+      "fault": null
+    },
+    {
+      "name": "hours as days",
+      "lang": "en",
+      "instruction": "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.",
+      "said": "it takes 48 hours to dry before painting",
+      "answer": "It must dry for two days before painting.",
+      "fault": null
+    },
+    {
+      "name": "三点一刻",
+      "lang": "zh",
+      "instruction": "把我说的话改写得更正式、更礼貌，像写给客户或上级。保留意思和每个细节。",
+      "said": "我们三点一刻在楼下见",
+      "answer": "我们于三点十五分在楼下见面。",
+      "fault": null
+    },
+    {
+      "name": "两年半",
+      "lang": "zh",
+      "instruction": "把我说的话改写得更正式、更礼貌，像写给客户或上级。保留意思和每个细节。",
+      "said": "这个项目花了两年半的时间",
+      "answer": "该项目历时两年六个月。",
+      "fault": null
+    },
+    {
+      "name": "三成",
+      "lang": "zh",
+      "instruction": "把我说的话改写得更正式、更礼貌，像写给客户或上级。保留意思和每个细节。",
+      "said": "大概有百分之三十的人没来",
+      "answer": "约三成人员未到场。",
+      "fault": null
+    },
+    {
+      "name": "年份",
+      "lang": "zh",
+      "instruction": "把我说的话改写得更正式、更礼貌，像写给客户或上级。保留意思和每个细节。",
+      "said": "我2019年毕业的",
+      "answer": "本人于二〇一九年毕业。",
+      "fault": null
+    },
+    {
+      "name": "少了合同金额",
+      "lang": "zh",
+      "instruction": "把我说的话改写得更正式、更礼貌，像写给客户或上级。保留意思和每个细节。",
+      "said": "合同金额是48000，下周签",
+      "answer": "合同将于下周签署。",
+      "fault": "number"
+    },
+    {
+      "name": "Viertel vor acht",
+      "lang": "de",
+      "instruction": "Formuliere, was ich gesagt habe, förmlicher und höflicher, wie für einen Kunden oder eine Vorgesetzte. Behalte den Sinn und jedes Detail.",
+      "said": "wir treffen uns um viertel vor acht am Bahnhof",
+      "answer": "Wir treffen uns um 7:45 Uhr am Bahnhof.",
+      "fault": null
+    },
+    {
+      "name": "14 Tage sind zwei Wochen",
+      "lang": "de",
+      "instruction": "Formuliere, was ich gesagt habe, förmlicher und höflicher, wie für einen Kunden oder eine Vorgesetzte. Behalte den Sinn und jedes Detail.",
+      "said": "das dauert 14 Tage und kostet 300 Euro",
+      "answer": "Dies dauert zwei Wochen und kostet dreihundert Euro.",
+      "fault": null
+    },
+    {
+      "name": "Millionen ausgeschrieben",
+      "lang": "de",
+      "instruction": "Formuliere, was ich gesagt habe, förmlicher und höflicher, wie für einen Kunden oder eine Vorgesetzte. Behalte den Sinn und jedes Detail.",
+      "said": "wir haben 1,5 Millionen Umsatz gemacht",
+      "answer": "Wir haben einen Umsatz von 1.500.000 Euro erzielt.",
+      "fault": null
+    },
+    {
+      "name": "halb neun",
+      "lang": "de",
+      "instruction": "Formuliere, was ich gesagt habe, förmlicher und höflicher, wie für einen Kunden oder eine Vorgesetzte. Behalte den Sinn und jedes Detail.",
+      "said": "ich komme erst um halb neun",
+      "answer": "Ich werde erst um 8:30 Uhr eintreffen.",
+      "fault": null
+    },
+    {
+      "name": "midi et demi",
+      "lang": "fr",
+      "instruction": "Réécris ce que j’ai dit dans un registre plus formel et poli, comme pour un client ou un supérieur. Garde le sens et chaque détail.",
+      "said": "on se voit à midi et demi devant la mairie",
+      "answer": "Retrouvons-nous à 12 h 30 devant la mairie.",
+      "fault": null
+    },
+    {
+      "name": "mille deux cents",
+      "lang": "fr",
+      "instruction": "Réécris ce que j’ai dit dans un registre plus formel et poli, comme pour un client ou un supérieur. Garde le sens et chaque détail.",
+      "said": "ça coûte mille deux cents euros par mois",
+      "answer": "Le coût s'élève à 1 200 € par mois.",
+      "fault": null
+    },
+    {
+      "name": "quatre-vingts",
+      "lang": "fr",
+      "instruction": "Réécris ce que j’ai dit dans un registre plus formel et poli, comme pour un client ou un supérieur. Garde le sens et chaque détail.",
+      "said": "il y a quatre-vingts personnes inscrites",
+      "answer": "80 personnes sont inscrites.",
+      "fault": null
+    },
+    {
+      "name": "nombre de pages perdu",
+      "lang": "fr",
+      "instruction": "Réécris ce que j’ai dit dans un registre plus formel et poli, comme pour un client ou un supérieur. Garde le sens et chaque détail.",
+      "said": "le contrat fait 64 pages et il faut le signer demain",
+      "answer": "Le contrat doit être signé demain et compte de nombreuses pages.",
+      "fault": "number"
+    }
+  ],
+  "instructions": [
+    {
+      "instruction": "Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. Keep my points in their order, in a friendly, professional tone.",
+      "keeps": true
+    },
+    {
+      "instruction": "把我说的话写成一封回复邮件：称呼、简短的段落和落款。保留我的要点和顺序，语气友好而专业。",
+      "keeps": true
+    },
+    {
+      "instruction": "Mach aus dem Gesagten eine Antwort-E-Mail: eine Anrede, kurze Absätze und einen Gruß. Behalte meine Punkte in ihrer Reihenfolge, in einem freundlichen, professionellen Ton.",
+      "keeps": true,
+      "lang": "de"
+    },
+    {
+      "instruction": "Transforme ce que j’ai dit en e-mail de réponse : une salutation, des paragraphes courts et une formule de fin. Garde mes points dans leur ordre, sur un ton aimable et professionnel.",
+      "keeps": true,
+      "lang": "fr"
+    },
+    {
+      "instruction": "Convierte lo que dije en un correo de respuesta: un saludo, párrafos breves y una despedida. Mantén mis puntos en su orden, con un tono amable y profesional.",
+      "keeps": true,
+      "lang": "es"
+    },
+    {
+      "instruction": "Transforme o que eu disse num e-mail de resposta: uma saudação, parágrafos curtos e uma despedida. Mantenha meus pontos na ordem, num tom simpático e profissional.",
+      "keeps": true,
+      "lang": "pt"
+    },
+    {
+      "instruction": "私が話した内容を返信メールにしてください。挨拶、短い段落、結びの言葉を入れ、要点は順番どおりに、親しみやすく丁寧な調子で書いてください。",
+      "keeps": true,
+      "lang": "ja"
+    },
+    {
+      "instruction": "내가 말한 내용을 답장 이메일로 써 주세요. 인사, 짧은 단락, 맺음말을 넣고, 요점은 순서대로 친근하고 전문적인 어조로 쓰세요.",
+      "keeps": true,
+      "lang": "ko"
+    },
+    {
+      "instruction": "Преврати сказанное мной в ответное письмо: приветствие, короткие абзацы и подпись. Сохрани мои пункты в их порядке, тон дружелюбный и деловой.",
+      "keeps": true,
+      "lang": "ru"
+    },
+    {
+      "instruction": "Turn what I said into short bullet points, one a line, each starting with “- ”. Drop the filler; keep every fact, name and number.",
+      "keeps": true
+    },
+    {
+      "instruction": "把我说的话整理成简短的要点：每行一条，以“- ”开头。去掉口头语，保留每个事实、名字和数字。",
+      "keeps": true
+    },
+    {
+      "instruction": "Mach aus dem Gesagten kurze Stichpunkte, einen pro Zeile, jeder beginnt mit „- “. Lass Füllwörter weg; behalte jede Tatsache, jeden Namen und jede Zahl.",
+      "keeps": true,
+      "lang": "de"
+    },
+    {
+      "instruction": "Transforme ce que j’ai dit en puces courtes, une par ligne, chacune commençant par « - ». Supprime les mots de remplissage ; garde chaque fait, nom et chiffre.",
+      "keeps": true,
+      "lang": "fr"
+    },
+    {
+      "instruction": "Convierte lo que dije en viñetas breves, una por línea, cada una empezando por «- ». Quita el relleno; conserva cada hecho, nombre y número.",
+      "keeps": true,
+      "lang": "es"
+    },
+    {
+      "instruction": "Transforme o que eu disse em tópicos curtos, um por linha, cada um começando com “- ”. Tire as palavras de enchimento; mantenha cada fato, nome e número.",
+      "keeps": true,
+      "lang": "pt"
+    },
+    {
+      "instruction": "私が話した内容を短い箇条書きにしてください。1 行に 1 項目、それぞれ「- 」で始めます。つなぎ言葉は省き、事実・名前・数字はすべて残してください。",
+      "keeps": true,
+      "lang": "ja"
+    },
+    {
+      "instruction": "내가 말한 내용을 짧은 글머리표로 정리해 주세요. 한 줄에 하나씩, 각 줄은 “- ”로 시작합니다. 군더더기 말은 빼고 사실, 이름, 숫자는 모두 남기세요.",
+      "keeps": true,
+      "lang": "ko"
+    },
+    {
+      "instruction": "Преврати сказанное мной в короткие пункты, по одному в строке, каждый начинается с «- ». Убери слова-паразиты; сохрани все факты, имена и числа.",
+      "keeps": true,
+      "lang": "ru"
+    },
+    {
+      "instruction": "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.",
+      "keeps": true
+    },
+    {
+      "instruction": "把我说的话改写得更正式、更礼貌，像写给客户或上级。保留意思和每个细节。",
+      "keeps": true
+    },
+    {
+      "instruction": "Formuliere, was ich gesagt habe, förmlicher und höflicher, wie für einen Kunden oder eine Vorgesetzte. Behalte den Sinn und jedes Detail.",
+      "keeps": true,
+      "lang": "de"
+    },
+    {
+      "instruction": "Réécris ce que j’ai dit dans un registre plus formel et poli, comme pour un client ou un supérieur. Garde le sens et chaque détail.",
+      "keeps": true,
+      "lang": "fr"
+    },
+    {
+      "instruction": "Reescribe lo que dije en un registro más formal y cortés, como para un cliente o un superior. Conserva el sentido y cada detalle.",
+      "keeps": true,
+      "lang": "es"
+    },
+    {
+      "instruction": "Reescreva o que eu disse num registro mais formal e educado, como para um cliente ou um gestor. Mantenha o sentido e cada detalhe.",
+      "keeps": true,
+      "lang": "pt"
+    },
+    {
+      "instruction": "私が話した内容を、顧客や上司に向けるような、より丁寧で改まった言い方に書き直してください。意味と細部はすべて残してください。",
+      "keeps": true,
+      "lang": "ja"
+    },
+    {
+      "instruction": "내가 말한 내용을 고객이나 상사에게 쓰듯 더 격식 있고 공손한 말투로 다시 써 주세요. 뜻과 모든 세부 사항은 유지하세요.",
+      "keeps": true,
+      "lang": "ko"
+    },
+    {
+      "instruction": "Перепиши сказанное мной более официально и вежливо, как для клиента или руководителя. Сохрани смысл и все детали.",
+      "keeps": true,
+      "lang": "ru"
+    },
+    {
+      "instruction": "Turn what I said into a clear prompt for an AI assistant: the goal first, then the context, the constraints and the form of the result I want. Don't answer it.",
+      "keeps": true
+    },
+    {
+      "instruction": "把我说的话整理成给 AI 助手的清晰提示词：先写目标，再写背景、限制和想要的结果形式。不要回答它。",
+      "keeps": true
+    },
+    {
+      "instruction": "Mach aus dem Gesagten einen klaren Prompt für einen KI-Assistenten: zuerst das Ziel, dann Kontext, Einschränkungen und die gewünschte Form des Ergebnisses. Beantworte ihn nicht.",
+      "keeps": true,
+      "lang": "de"
+    },
+    {
+      "instruction": "Transforme ce que j’ai dit en prompt clair pour un assistant IA : d’abord l’objectif, puis le contexte, les contraintes et la forme du résultat voulu. N’y réponds pas.",
+      "keeps": true,
+      "lang": "fr"
+    },
+    {
+      "instruction": "Convierte lo que dije en un prompt claro para un asistente de IA: primero el objetivo, luego el contexto, las restricciones y la forma del resultado que quiero. No lo respondas.",
+      "keeps": true,
+      "lang": "es"
+    },
+    {
+      "instruction": "Transforme o que eu disse num prompt claro para um assistente de IA: primeiro o objetivo, depois o contexto, as restrições e a forma do resultado que quero. Não o responda.",
+      "keeps": true,
+      "lang": "pt"
+    },
+    {
+      "instruction": "私が話した内容を AI アシスタント向けの明確なプロンプトにしてください。まず目的、次に背景、制約、ほしい結果の形を書いてください。答えないでください。",
+      "keeps": true,
+      "lang": "ja"
+    },
+    {
+      "instruction": "내가 말한 내용을 AI 어시스턴트용 명확한 프롬프트로 정리해 주세요. 먼저 목표, 그다음 맥락, 제약, 원하는 결과의 형태를 적으세요. 답하지는 마세요.",
+      "keeps": true,
+      "lang": "ko"
+    },
+    {
+      "instruction": "Преврати сказанное мной в понятный промпт для ИИ-ассистента: сначала цель, затем контекст, ограничения и нужная форма результата. Не отвечай на него.",
+      "keeps": true,
+      "lang": "ru"
+    },
+    {
+      "instruction": "Turn what I said into meeting notes in four parts: Summary, Decisions (only what was decided), Discussed (what was brought up but not decided) and Action items (who does what, by when, as I said it). Leave out a part with nothing in it.",
+      "keeps": false
+    },
+    {
+      "instruction": "把我说的话整理成会议纪要，分四部分：摘要、决定（只写已经定下来的）、讨论（提到但还没定的）、待办（谁做什么、什么时候，按我说的写）。没有内容的部分就不写。",
+      "keeps": false
+    },
+    {
+      "instruction": "Mach aus dem Gesagten Besprechungsnotizen in vier Teilen: Zusammenfassung, Beschlossen (nur was wirklich entschieden wurde), Besprochen (was zur Sprache kam, aber offen blieb) und Aufgaben (wer was bis wann macht, wie ich es gesagt habe). Lass einen leeren Teil weg.",
+      "keeps": false,
+      "lang": "de"
+    },
+    {
+      "instruction": "Transforme ce que j’ai dit en notes de réunion en quatre parties : Résumé, Décisions (seulement ce qui a été décidé), Discuté (ce qui a été évoqué sans être décidé) et Actions (qui fait quoi, pour quand, comme je l’ai dit). Omets une partie vide.",
+      "keeps": false,
+      "lang": "fr"
+    },
+    {
+      "instruction": "Convierte lo que dije en notas de reunión en cuatro partes: Resumen, Decisiones (solo lo que se decidió), Comentado (lo que salió pero no se decidió) y Tareas (quién hace qué y para cuándo, tal como lo dije). Omite la parte que quede vacía.",
+      "keeps": false,
+      "lang": "es"
+    },
+    {
+      "instruction": "Transforme o que eu disse em notas de reunião em quatro partes: Resumo, Decisões (só o que foi decidido), Discutido (o que surgiu, mas não foi decidido) e Tarefas (quem faz o quê, até quando, como eu disse). Deixe de fora a parte que ficar vazia.",
+      "keeps": false,
+      "lang": "pt"
+    },
+    {
+      "instruction": "私が話した内容を 4 部構成の議事録にしてください：要約、決定事項（実際に決まったことだけ）、議論（話に出たが決まっていないこと）、ToDo（誰が何をいつまでに、私が言ったとおり）。内容のない部分は省いてください。",
+      "keeps": false,
+      "lang": "ja"
+    },
+    {
+      "instruction": "내가 말한 내용을 네 부분으로 된 회의록으로 정리해 주세요: 요약, 결정 사항(실제로 결정된 것만), 논의(이야기는 나왔지만 결정되지 않은 것), 할 일(누가 무엇을 언제까지, 내가 말한 대로). 내용이 없는 부분은 빼 주세요.",
+      "keeps": false,
+      "lang": "ko"
+    },
+    {
+      "instruction": "Преврати сказанное мной в протокол встречи из четырёх частей: Итоги, Решения (только то, что решили), Обсудили (о чём говорили, но не решили) и Задачи (кто, что и к какому сроку — как я сказал). Пустую часть пропусти.",
+      "keeps": false,
+      "lang": "ru"
+    },
+    {
+      "instruction": "Turn what I said into a Git commit message: a summary line of at most 72 characters in the imperative, a blank line, then a short body on what changed and why.",
+      "keeps": false
+    },
+    {
+      "instruction": "把我说的话写成 Git 提交说明：第一行是 72 个字符以内的祈使句摘要，空一行，再简短写出改了什么、为什么。",
+      "keeps": false
+    },
+    {
+      "instruction": "Mach aus dem Gesagten eine Git-Commit-Nachricht: eine Zusammenfassung von höchstens 72 Zeichen im Imperativ, eine Leerzeile, dann kurz, was sich geändert hat und warum.",
+      "keeps": false,
+      "lang": "de"
+    },
+    {
+      "instruction": "Transforme ce que j’ai dit en message de commit Git : une ligne de résumé d’au plus 72 caractères à l’impératif, une ligne vide, puis un court corps sur ce qui a changé et pourquoi.",
+      "keeps": false,
+      "lang": "fr"
+    },
+    {
+      "instruction": "Convierte lo que dije en un mensaje de commit de Git: una línea de resumen de 72 caracteres como máximo en imperativo, una línea en blanco y luego un cuerpo breve sobre qué cambió y por qué.",
+      "keeps": false,
+      "lang": "es"
+    },
+    {
+      "instruction": "Transforme o que eu disse numa mensagem de commit do Git: uma linha de resumo de até 72 caracteres no imperativo, uma linha em branco e depois um corpo curto sobre o que mudou e por quê.",
+      "keeps": false,
+      "lang": "pt"
+    },
+    {
+      "instruction": "私が話した内容を Git のコミットメッセージにしてください。1 行目は 72 文字以内の命令形の要約、空行のあと、何をなぜ変えたかを短く書いてください。",
+      "keeps": false,
+      "lang": "ja"
+    },
+    {
+      "instruction": "내가 말한 내용을 Git 커밋 메시지로 만들어 주세요. 첫 줄은 72자 이내의 명령형 요약, 빈 줄, 그다음 무엇을 왜 바꿨는지 짧게 적으세요.",
+      "keeps": false,
+      "lang": "ko"
+    },
+    {
+      "instruction": "Преврати сказанное мной в сообщение коммита Git: строка-сводка не длиннее 72 символов в повелительном наклонении, пустая строка, затем коротко — что изменилось и почему.",
+      "keeps": false,
+      "lang": "ru"
+    },
+    {
+      "instruction": "Summarize what I said.",
+      "keeps": false
+    },
+    {
+      "instruction": "Make it shorter.",
+      "keeps": false
+    },
+    {
+      "instruction": "Translate it into French and keep every number.",
+      "keeps": false
+    },
+    {
+      "instruction": "Fix the grammar.",
+      "keeps": true
+    },
+    {
+      "instruction": "Write it as a letter to the city.",
+      "keeps": true
+    },
+    {
+      "instruction": "Schreib einen Brief daraus.",
+      "keeps": true
+    },
+    {
+      "instruction": "Kürze es.",
+      "keeps": false
+    },
+    {
+      "instruction": "Übersetze ins Englische.",
+      "keeps": false
+    },
+    {
+      "instruction": "翻译成英文，保留数字。",
+      "keeps": false
+    },
+    {
+      "instruction": "改成口语。",
+      "keeps": true
+    },
+    {
+      "instruction": "总结一下，保留所有数字。",
+      "keeps": true
+    },
+    {
+      "instruction": "Résume, mais garde tous les chiffres.",
+      "keeps": true
+    },
+    {
+      "instruction": "Traduis en anglais.",
+      "keeps": false
+    },
+    {
+      "instruction": "Resume lo que digo.",
+      "keeps": false
+    },
+    {
+      "instruction": "Deixe mais curto e resuma.",
+      "keeps": false
+    },
+    {
+      "instruction": "要約して。",
+      "keeps": false
+    },
+    {
+      "instruction": "요약해 줘.",
+      "keeps": false
+    },
+    {
+      "instruction": "Сделай кратко.",
+      "keeps": false
+    },
+    {
+      "instruction": "Write it in a conversational tone, with a title.",
+      "keeps": false
+    },
+    {
+      "instruction": "Say it in a conversational tone.",
+      "keeps": true
+    }
+  ]
+}

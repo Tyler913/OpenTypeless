@@ -2689,6 +2689,8 @@ public sealed class HistoryPage : PageBase
         }
         if (record.IsFile && record.SourceName is { } name) body.Children.Add(FileName(name));
         if (record.Error is { } error) body.Children.Add(new NoticeBar(Glyphs.Warning, Tint.Orange, error));
+        // WO-205: what the capsule said when it went in, quieter than an error.
+        else if (ModeAnswerCheck.Parse(record.ModeFault) is { } fault) body.Children.Add(new NoticeBar(Glyphs.Warning, Tint.Gray, fault.Note()));
         if (_files.Progress(record.Id) is { } progress)
         {
             var label = Ui.Text(progress.Label, TextRole.RowTitle, Sheet.SecondaryBrush);

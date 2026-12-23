@@ -47,6 +47,9 @@ public sealed record SegmentedPolishResult(string Text, IReadOnlyList<SegmentedP
     /// <summary>How many of <see cref="Parts"/> got the answer to a request sent while the speaker was still talking (see <see cref="EarlyPolish"/>).</summary>
     public int EarlyParts { get; init; }
 
+    /// <summary>What may be wrong with a mode's answer, which goes in all the same (WO-205, see <see cref="ModeAnswerCheck"/>); a mode's only.</summary>
+    public ModeFault? Fault { get; init; }
+
     /// <summary>Every answer that came back, used or not, for pricing.</summary>
     public IReadOnlyList<HedgedPolishResult> Answers =>
         Parts.SelectMany(p => new[] { p.Rejected, p.Raced, p.Answer }).Append(Relayout).OfType<HedgedPolishResult>().ToList();

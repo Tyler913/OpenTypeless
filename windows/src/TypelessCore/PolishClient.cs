@@ -501,8 +501,11 @@ public sealed partial class ApiClient
                         }
                         if (receivedDone) break;
                     }
-                    // An edit's answer is cleaned up as an edit's, and a question's as an answer.
-                    var cleaned = options.Ask
+                    // An edit's answer is cleaned up as an edit's, and a question's as an answer. A custom mode's comes as it is:
+                    // ModeAnswerCheck takes off what isn't part of it, by its instruction (WO-205).
+                    var cleaned = options.CustomInstruction != null
+                        ? text.ToString().Trim()
+                        : options.Ask
                         ? Prompts.SanitizeAskOutput(text.ToString(), options.Selection)
                         : options.Selection is { } selection
                         ? Prompts.SanitizeCommandOutput(text.ToString(), selection, transcript)

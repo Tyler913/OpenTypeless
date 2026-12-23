@@ -47,6 +47,8 @@ internal sealed class TryIt : UserControl
     private ProviderId? _keyOf;
     private readonly TextBlock _problem = Ui.Text("", TextRole.Detail, Brand.WarningBrush, wrap: true);
     private readonly TextBlock _result = Ui.Text("", TextRole.Reading, Sheet.PrimaryBrush, wrap: true);
+    /// <summary>What may be wrong with a mode's answer (WO-205), as the capsule would say it after a dictation.</summary>
+    private readonly TextBlock _fault = Ui.Text("", TextRole.Detail, Brand.WarningBrush, wrap: true);
     private readonly TextBlock _line = Ui.Text("", TextRole.Detail, Sheet.SecondaryBrush, wrap: true);
     /// <summary>What clean-up changed (WO-187), folded; empty for a mode, whose result is a rewrite.</summary>
     private readonly Border _changes = new() { Visibility = Visibility.Collapsed };
@@ -148,7 +150,7 @@ internal sealed class TryIt : UserControl
         {
             Spacing = Space.S,
             Margin = new Thickness(0, Space.XS, 0, 0),
-            Children = { box, _line, _changes },
+            Children = { box, _fault, _line, _changes },
             Visibility = Visibility.Collapsed,
         };
         _problem.Visibility = Visibility.Collapsed;
@@ -358,12 +360,14 @@ internal sealed class TryIt : UserControl
         }
         var stale = _running == null && shown.Recipe is { } recipe && !recipe.SequenceEqual(Recipe());
         _result.Foreground = stale ? Sheet.SecondaryBrush : Sheet.PrimaryBrush;
+        _fault.Visibility = _fault.Text.Length > 0 && !stale ? Visibility.Visible : Visibility.Collapsed;
         _line.Text = stale ? L("之后有改动——请再试一次", "Changed since — try again") : shown.Line;
     }
 
     private void ShowAnswer(TrialOutcome.Answered answer, string[]? recipe, ModeContext context, List<CleanupDiff.Segment>? changes)
     {
         _result.Text = _answer = answer.Text;
+        _fault.Text = answer.Fault?.Note() ?? "";
         ShowChanges(changes);
         _shown = (recipe, Line(answer, context));
         _answered.Visibility = Visibility.Visible;

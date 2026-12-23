@@ -653,7 +653,8 @@ public static class CustomModes
     /// <param name="meter">Told what each request is billed at, for a run that's stopped (WO-167).</param>
     public static async Task<SegmentedPolishResult> Run(string transcript, PolishRoute primary, PolishRoute? backup,
                                                         Action<string>? onPartial = null, CancellationToken cancellationToken = default,
-                                                        double? deadline = null, RequestMeter? meter = null)
+                                                        double? deadline = null, RequestMeter? meter = null,
+                                                        IEnumerable<string>? starred = null)
     {
         var clock = Stopwatch.StartNew();
         var policy = new RetryPolicy(MaxAttempts: 2, RetriesTimeouts: false);
@@ -675,9 +676,10 @@ public static class CustomModes
         }
         if (cancellationToken.IsCancellationRequested) throw ApiException.Cancelled();
         var unusable = Fallback(answer.Result);
+        var (text, fault) = unusable == null ? ModeAnswerCheck.Checked(answer.Result.Text, transcript, primary.Options, starred) : ("", null);
+        if (text.Length == 0) unusable ??= PolishFallback.Failed;
         var part = new SegmentedPolishResult.Part(transcript, answer, unusable, null);
-        return new SegmentedPolishResult(unusable == null ? answer.Result.Text.Trim() : "", [part], answer.FirstTokenSeconds,
-                                         clock.Elapsed.TotalSeconds);
+        return new SegmentedPolishResult(text, [part], answer.FirstTokenSeconds, clock.Elapsed.TotalSeconds) { Fault = fault };
     }
 }
 

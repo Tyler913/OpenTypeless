@@ -1,0 +1,52 @@
+{
+  "recordings": [
+    {
+      "name": "dos partes",
+      "parts": [
+        "eh pues el borrador está listo",
+        "y lo podemos mandar el viernes"
+      ],
+      "cleanup": [
+        "El borrador está listo",
+        " y lo podemos mandar el viernes."
+      ],
+      "text": "El borrador está listo y lo podemos mandar el viernes."
+    },
+    {
+      "name": "sin limpieza, con signo de apertura",
+      "parts": [
+        "El borrador está listo.",
+        "¿Lo mandamos el viernes?"
+      ],
+      "text": "El borrador está listo. ¿Lo mandamos el viernes?"
+    },
+    {
+      "name": "comillas alrededor",
+      "parts": [
+        "mándame los números"
+      ],
+      "mode": {
+        "instruction": "Reescribe lo que dije en un registro más formal y cortés, como para un cliente o un superior. Conserva el sentido y cada detalle.",
+        "answer": [
+          "«¿Podría enviarme las cifras, por favor?»"
+        ]
+      },
+      "text": "¿Podría enviarme las cifras, por favor?"
+    },
+    {
+      "name": "falta un número",
+      "parts": [
+        "la factura es de 450 euros y vence el 15 del mes que viene"
+      ],
+      "mode": {
+        "instruction": "Reescribe lo que dije en un registro más formal y cortés, como para un cliente o un superior. Conserva el sentido y cada detalle.",
+        "answer": [
+          "La factura vence el 15 del mes que viene. ",
+          "Le agradecería que la abonara a tiempo."
+        ]
+      },
+      "fault": "number",
+      "text": "La factura vence el 15 del mes que viene. Le agradecería que la abonara a tiempo."
+    }
+  ]
+}

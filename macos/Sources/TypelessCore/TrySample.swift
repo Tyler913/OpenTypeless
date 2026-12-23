@@ -58,15 +58,18 @@ public enum Trial {
         public let isPartial: Bool
         /// What its requests cost, in USD (WO-187); nil when that isn't known for all of them.
         public let cost: Double?
+        /// What may be wrong with a mode's answer (WO-205).
+        public let fault: ModeFault?
 
         public init(text: String, model: String?, provider: ProviderID?, seconds: Double, isPartial: Bool = false,
-                    cost: Double? = nil) {
+                    cost: Double? = nil, fault: ModeFault? = nil) {
             self.text = text
             self.model = model
             self.provider = provider
             self.seconds = seconds
             self.isPartial = isPartial
             self.cost = cost
+            self.fault = fault
         }
     }
 
@@ -99,7 +102,7 @@ public enum Trial {
             return .failed(problem(result.parts.first))
         }
         return .answered(Answer(text: result.text, model: used.model, provider: used.provider, seconds: result.totalSeconds,
-                                isPartial: !result.fallbacks.isEmpty, cost: cost))
+                                isPartial: !result.fallbacks.isEmpty, cost: cost, fault: result.fault))
     }
 
     /// Why no part of an answer can be used: the request's error, or what was wrong with the text.

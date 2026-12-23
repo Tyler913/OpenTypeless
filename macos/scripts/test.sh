@@ -16,7 +16,7 @@ for argument in "$@"; do
     fi
 done
 
-timed='\.(CustomModeRunTests|EarlyPolishTests|HedgedPolishTests|OfflineFallbackTests|PipelineTests|ProfileModeRunTests|ProvidersTests|RaceBillingTests|RetryTests|SegmentedPolishTests|TranscriptionLatencyTests|UsageTests|VocabularyHintsTests|VoiceActivityTests)(/|$)'
+timed='\.(CustomModeRunTests|EarlyPolishTests|HedgedPolishTests|OfflineFallbackTests|PipelineTests|ProfileModeRunTests|ProvidersTests|QualityTests|RaceBillingTests|RetryTests|SegmentedPolishTests|TranscriptionLatencyTests|UsageTests|VocabularyHintsTests|VoiceActivityTests)(/|$)'
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 result=0

@@ -374,11 +374,89 @@
       "count": 2
     },
     {
-      "name": "Strength is on Style first, then an app's own (WO-173)",
+      "name": "Strength is on Dictate's page first (WO-194), then an app's own (WO-173)",
       "query": "strength",
       "language": "en",
-      "first": "style/AI clean-up",
+      "first": "keys/Dictate/Clean-up strength",
+      "title": "Clean-up strength",
       "count": 2
+    },
+    {
+      "name": "Clean-up is the strength's place, then the preferences and AI providers' section (WO-194)",
+      "query": "clean-up",
+      "language": "en",
+      "first": "keys/Dictate/Clean-up strength",
+      "count": 3
+    },
+    {
+      "name": "The strengths by name",
+      "query": "light",
+      "language": "en",
+      "first": "keys/Dictate/Clean-up strength",
+      "count": 1
+    },
+    {
+      "name": "The strengths by name, Standard",
+      "query": "standard",
+      "language": "en",
+      "first": "keys/Dictate/Clean-up strength",
+      "count": 1
+    },
+    {
+      "name": "The strength's old title on Style (WO-194)",
+      "query": "ai clean-up",
+      "language": "en",
+      "first": "keys/Dictate/Clean-up strength",
+      "count": 1
+    },
+    {
+      "name": "The strength's old Chinese title, after the row of an app that has it whole",
+      "query": "AI 整理",
+      "language": "zh",
+      "first": "apps/App profiles/Clean up with AI",
+      "count": 2
+    },
+    {
+      "name": "The strength's old German title",
+      "query": "KI-Bereinigung",
+      "language": "de",
+      "first": "keys/Dictate/Clean-up strength",
+      "count": 1
+    },
+    {
+      "name": "The strength's old French title",
+      "query": "nettoyage par ia",
+      "language": "fr",
+      "first": "keys/Dictate/Clean-up strength",
+      "count": 1
+    },
+    {
+      "name": "The strength in Chinese",
+      "query": "强度",
+      "language": "zh",
+      "first": "keys/Dictate/Clean-up strength",
+      "count": 2
+    },
+    {
+      "name": "Try it is on Dictate's page (WO-194)",
+      "query": "try it",
+      "language": "en",
+      "first": "keys/Dictate/Try it here",
+      "count": 1
+    },
+    {
+      "name": "Try it in Chinese",
+      "query": "试",
+      "language": "zh",
+      "first": "keys/Dictate/Try it here",
+      "count": 2
+    },
+    {
+      "name": "Dictate, its tile and its page (WO-194)",
+      "query": "dictate",
+      "language": "en",
+      "first": "keys/Modes/Dictate",
+      "count": 3
     },
     {
       "name": "An app's layout, under its Clean-up and layout line (WO-173)",

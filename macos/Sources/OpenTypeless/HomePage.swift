@@ -862,8 +862,8 @@ private struct SpendDetails: View {
 
 /// The six modes (round 9 §4.2; WO-98: Dictate and Ask too, the family the Shortcut page sets) under their title, a
 /// section title as Recent's and Activity's are (round 9b: a grey caption outside any card read as an orphan): each
-/// tile's switch is the setting itself, and the rest of the tile (its "›") lands on that setting's row, as settings search
-/// does. Ask without a key says "Set a key" and lands on the row that sets one. In use, the dictation key's legend
+/// tile's switch is the setting itself, and the rest of the tile (its "›") opens the mode's page (WO-194), whose Back comes
+/// back here. Ask without a key says "Set a key"; its page sets one. In use, the dictation key's legend
 /// follows in one line (WO-98: the three-part legend is the Shortcut page's How it works, shown in full once).
 private struct ModesRow: View {
     @ObservedObject var settings: AppSettings
@@ -886,17 +886,22 @@ private struct ModesRow: View {
                 ForEach(HomeMode.allCases, id: \.self) { mode in
                     ModeTile(title: mode.title, caption: caption(mode), page: mode.page, symbol: mode.symbol,
                              isOn: binding(mode)) {
-                        navigation.land(on: anchor(mode))
+                        self.open(anchor(mode), from: mode.title)
                     }
                 }
                 ForEach(custom) { mode in
                     ModeTile(title: mode.name, caption: caption(mode), page: .keys, symbol: "sparkles") {
-                        navigation.land(on: SettingsAnchor(page: .keys, section: HomeMode.sectionTitle, row: mode.name))
+                        self.open(SettingsAnchor(page: .keys, section: HomeMode.sectionTitle, row: mode.name, opens: true), from: mode.name)
                     }
                 }
             }
             if legend { legendLine }
         }
+    }
+
+    /// Lands on what a tile opens; Back from a mode's page comes back to the tile (WO-194).
+    private func open(_ anchor: SettingsAnchor, from tile: String) {
+        navigation.land(on: anchor, returningTo: SettingsAnchor(page: .home, section: HomeMode.sectionTitle, row: tile))
     }
 
     /// "Hold Fn to talk · tap for hands-free · Esc cancels · How it works ›": the three tips in a line, and the link to
@@ -950,23 +955,19 @@ private struct ModesRow: View {
         mode.setting(settings)
     }
 
-    /// The row the tile lands on (the settings index's titles).
+    /// Where the tile lands (the settings index's titles).
     private func anchor(_ mode: HomeMode) -> SettingsAnchor {
         HomeMode.anchor(mode)
     }
 }
 
 extension HomeMode {
-    /// The settings row a mode's tile lands on (the settings index's titles): each mode's own row in Keys & modes' Modes
-    /// (WO-105), under the name the tile shows; Dictate's is Start dictating, and Live preview's is in Recording & text's
-    /// While recording (WO-169).
+    /// Where a mode's tile lands (the settings index's titles): on the mode's own page in Keys & modes (WO-194), whose section
+    /// is the name the tile shows; Live preview's is a row in Recording & text's While recording (WO-169).
     static func anchor(_ mode: HomeMode) -> SettingsAnchor {
         switch mode {
-        case .dictate:
-            return SettingsAnchor(page: .keys, section: L("听写快捷键", "Dictation shortcut"),
-                                  row: L("开始听写", "Start dictating"))
-        case .ask, .editSelection, .translate:
-            return SettingsAnchor(page: .keys, section: HomeMode.sectionTitle, row: mode.title)
+        case .dictate, .ask, .editSelection, .translate:
+            return SettingsAnchor(page: .keys, section: mode.title)
         case .livePreview:
             return SettingsAnchor(page: .recording, section: L("录音时", "While recording"), row: mode.title)
         case .learnStyle:

@@ -216,8 +216,8 @@ struct ModelsPage: View {
     private var cleanUpSection: some View {
         // What clean-up does and where its strength lives, as Speech to text's ⓘ says how it transcribes (round 13a).
         CardSection(title: Self.cleanUpTitle,
-                    help: L("说完后，语言模型会先整理文字再插入：补好标点，去掉口头禅和改口，需要时分段、整理成列表，意思不变。改动多少由整理强度决定，在「风格」页设置；某个应用还可以在「应用」页单独设置。",
-                            "After speech to text, a language model tidies the text before it goes in: punctuation, fillers and false starts, and paragraphs or lists where they help, keeping your meaning. How much it changes is its strength, set on Style; an app can have its own on the Apps page.")) {
+                    help: L("说完后，语言模型会先整理文字再插入：补好标点，去掉口头禅和改口，需要时分段、整理成列表，意思不变。改动多少由整理强度决定，在「按键与模式」的「听写」里设置；某个应用还可以在「应用」页单独设置。",
+                            "After speech to text, a language model tidies the text before it goes in: punctuation, fillers and false starts, and paragraphs or lists where they help, keeping your meaning. How much it changes is its strength, set under Dictate in Keys & modes; an app can have its own on the Apps page.")) {
             // The model stays in view while clean-up is off (keeping its value), and says so under its name.
             StepRow(landingRow: Self.modelTitle,
                     name: Self.shortName(settings.polishModel, settings.polishProvider),
@@ -235,22 +235,12 @@ struct ModelsPage: View {
                             settings: settings, model: $settings.polishModel, models: chatModels) { settings.selectPolishProvider($0) }
             }
             CardDivider()
-            // The strength's one home is Style (WO-98): here its value, on a button that lands there (WO-181).
+            // The strength's one home is Dictate's page (WO-194): here its value, on a button that lands there (WO-181).
             CardRow(icon: "sparkles", title: L("整理强度", "Strength"), help: StrengthText.help) {
-                Button { navigation.land(on: UiLines.strengthAnchor) } label: {
-                    HStack(spacing: Space.xs) {
-                        Text(settings.polishStrength.displayName)
-                        Image(systemName: "chevron.right")
-                            .font(.icon(IconSize.small, weight: .semibold))
-                            .imageScale(.small)
-                            .foregroundStyle(Sheet.secondary)
-                            .accessibilityHidden(true)
-                    }
+                SetElsewhere(title: L("整理强度", "Strength"), value: settings.polishStrength.displayName, place: UiLines.strengthHome) {
+                    self.navigation.land(on: UiLines.strengthAnchor,
+                                         returningTo: SettingsAnchor(page: .ai, section: Self.cleanUpTitle, row: L("整理强度", "Strength")))
                 }
-                .help(UiLines.strengthHome)
-                .accessibilityLabel(L("整理强度", "Strength"))
-                .accessibilityValue(settings.polishStrength.displayName)
-                .accessibilityHint(UiLines.strengthHome)
             }
             // Off: the host, the price and the backup are hidden, and keep their values.
             if settings.polishEnabled {

@@ -465,7 +465,7 @@ struct SheetSegmented<Value: Hashable>: View {
     }
 }
 
-/// What a clean-up strength does, for AI providers' Strength row and Style's AI clean-up section
+/// What a clean-up strength does, for AI providers' Strength row and Dictate's page
 /// alike: a line, the "?" that explains every strength, and one fixed sentence (round 9 §4.9, "settings that teach") as
 /// said, the words the strength drops struck through, and as it goes in, finished (WO-180). The sentences are fixed pairs
 /// (`UiLines`), not a model's output. As Windows' `StrengthText`.

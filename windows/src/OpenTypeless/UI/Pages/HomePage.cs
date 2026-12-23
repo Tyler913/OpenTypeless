@@ -72,6 +72,8 @@ public sealed class HomePage : PageBase
     private bool? _wide;
     /// <summary>The mode tiles as drawn, whose switches and captions follow the settings in place.</summary>
     private readonly Dictionary<HomeMode, ModeTile> _modeTiles = new();
+    /// <summary>The speaker's own modes' tiles, by name: where Back from a mode's page puts the focus (WO-194).</summary>
+    private readonly Dictionary<string, ModeTile> _customTiles = [];
     /// <summary>True while the mode switches are set from the settings, so their Toggled doesn't write them back.</summary>
     private bool _updatingModes;
     /// <summary>Whether the caret rule has blinked in this session: once, the first time Home appears.</summary>
@@ -319,6 +321,7 @@ public sealed class HomePage : PageBase
         var today = UsageStore.Today;
         _recentCard = null;
         _modeTiles.Clear();
+        _customTiles.Clear();
         _issuesShown = IssuesKey();
 
         if (ledger.IsEmpty)
@@ -1082,8 +1085,8 @@ public sealed class HomePage : PageBase
     /// <summary>
     /// The six modes (round 9 §4.2; WO-98: Dictate and Ask too, the family the Shortcut page sets) under their title, a
     /// section title as Recent's and Activity's are (round 9b: a grey caption outside any card read as an orphan): each
-    /// tile's switch is the setting itself, and the rest of the tile (its "›") lands on that setting's row, as settings
-    /// search does. Ask without a key says "Set a key" and lands on the row that sets one. In use
+    /// tile's switch is the setting itself, and the rest of the tile (its "›") opens the mode's page (WO-194), whose
+    /// Back comes back here. Ask without a key says "Set a key"; its page sets one. In use
     /// (<paramref name="legend"/>), the dictation key's legend follows in one line (WO-98: the three-part legend is the
     /// Shortcut page's How it works, shown in full once). As macOS' ModesRow.
     /// </summary>
@@ -1094,7 +1097,7 @@ public sealed class HomePage : PageBase
         var tiles = new List<FrameworkElement>();
         foreach (var mode in HomeModes.All)
         {
-            var tile = new ModeTile(mode.Title(), ModeCaption(mode), mode.Page(), () => _window.Land(mode.Anchor()), mode.Glyph(),
+            var tile = new ModeTile(mode.Title(), ModeCaption(mode), mode.Page(), () => OpenMode(mode.Anchor(), mode.Title()), mode.Glyph(),
                                     switches: mode.Switches());
             if (mode.Switches())
             {
@@ -1112,8 +1115,10 @@ public sealed class HomePage : PageBase
         foreach (var mode in custom)
         {
             var name = mode.Name;
-            tiles.Add(new ModeTile(name, CustomCaption(mode), SettingsPage.Keys,
-                                   () => _window.Land(new SettingsAnchor(SettingsPage.Keys, HomeModes.SectionTitle, name)), Glyphs.Sparkle));
+            var tile = new ModeTile(name, CustomCaption(mode), SettingsPage.Keys,
+                                    () => OpenMode(new SettingsAnchor(SettingsPage.Keys, HomeModes.SectionTitle, name, Opens: true), name), Glyphs.Sparkle);
+            _customTiles[name] = tile;
+            tiles.Add(tile);
         }
         var minCell = ModeTile.MinWidth(HomeModes.All.Select(mode => mode.Title()).Concat(custom.Select(m => m.Name)),
                                         HomeModes.All.Select(ModeCaption).Concat(custom.Select(CustomCaption)));
@@ -1123,6 +1128,10 @@ public sealed class HomePage : PageBase
         if (legend) row.Children.Add(LegendLine());
         return row;
     }
+
+    /// <summary>Lands on what a tile opens; Back from a mode's page comes back to the tile (WO-194).</summary>
+    private void OpenMode(SettingsAnchor anchor, string tile) =>
+        _window.Land(anchor, returningTo: new SettingsAnchor(SettingsPage.Home, HomeModes.SectionTitle, tile));
 
     /// <summary>A custom mode's tile's caption: "Hold Right Ctrl + Alt + 1", or "Set a key" while its slot has none (WO-125).</summary>
     private string CustomCaption(CustomMode mode)
@@ -1157,14 +1166,14 @@ public sealed class HomePage : PageBase
     /// <summary>
     /// Settings search's "Modes › Ask" (WO-98): the tile comes into view and takes the focus, as a landed row does.
     /// </summary>
-    protected override bool LandOnOwn(string section, string? row)
+    protected override bool LandOnOwn(SettingsAnchor anchor, double? offset)
     {
-        if (section != HomeModes.SectionTitle) return false;
-        var tile = _modeTiles.FirstOrDefault(pair => pair.Key.Title() == row).Value;
+        if (anchor is not { Section: var section, Row: { } row } || section != HomeModes.SectionTitle) return false;
+        var tile = _modeTiles.FirstOrDefault(pair => pair.Key.Title() == row).Value ?? _customTiles.GetValueOrDefault(row);
         if (tile == null) return false;
         UpdateLayout();
         if (!UISnapshots.Active) tile.FocusBody();
-        tile.StartBringIntoView(new BringIntoViewOptions { VerticalAlignmentRatio = 0.5, AnimationDesired = !Motion.Reduced && !UISnapshots.Active });
+        if (offset is null) Centre(tile);
         return true;
     }
 

@@ -9383,14 +9383,68 @@ extension Translations {
     "fr": "Style",
     "de": "Stil"
   },
-  "Set on Style": {
-    "ja": "「スタイル」で設定",
-    "ko": "'스타일'에서 설정",
-    "es": "Se ajusta en Estilo",
-    "pt": "Definida em Estilo",
-    "ru": "Настраивается в разделе «Стиль»",
-    "fr": "Réglée dans Style",
-    "de": "Wird unter Stil eingestellt"
+  "Clean-up strength": {
+    "ja": "整形の強さ",
+    "ko": "다듬기 강도",
+    "es": "Intensidad de limpieza",
+    "pt": "Intensidade da limpeza",
+    "ru": "Степень очистки",
+    "fr": "Intensité du nettoyage",
+    "de": "Stärke der Bereinigung"
+  },
+  "{0} clean-up": {
+    "ja": "整形：{0}",
+    "ko": "다듬기: {0}",
+    "es": "Limpieza: {0}",
+    "pt": "Limpeza: {0}",
+    "ru": "Очистка: {0}",
+    "fr": "Nettoyage : {0}",
+    "de": "Bereinigung: {0}"
+  },
+  "No clean-up": {
+    "ja": "整形なし",
+    "ko": "다듬지 않음",
+    "es": "Sin limpieza",
+    "pt": "Sem limpeza",
+    "ru": "Без очистки",
+    "fr": "Sans nettoyage",
+    "de": "Keine Bereinigung"
+  },
+  "Not used while clean-up is off": {
+    "ja": "整形がオフの間は使いません",
+    "ko": "다듬기가 꺼져 있으면 쓰지 않습니다",
+    "es": "No se usa con la limpieza desactivada",
+    "pt": "Não é usado com a limpeza desligada",
+    "ru": "Не используется, пока очистка выключена",
+    "fr": "Inutilisé quand le nettoyage est désactivé",
+    "de": "Nicht verwendet, solange die Bereinigung aus ist"
+  },
+  "Your preferences and style": {
+    "ja": "自分の好みと文体",
+    "ko": "내 선호 설정과 스타일",
+    "es": "Tus preferencias y tu estilo",
+    "pt": "Suas preferências e seu estilo",
+    "ru": "Ваши предпочтения и стиль",
+    "fr": "Vos préférences et votre style",
+    "de": "Deine Vorlieben und dein Stil"
+  },
+  "Select text, hold {0}, press {1}, and say how to change it.": {
+    "ja": "テキストを選択し、{0} を押したまま {1} を押して、どう直すかを話します。",
+    "ko": "텍스트를 선택하고 {0} 키를 누른 채 {1} 키를 누른 다음, 어떻게 바꿀지 말하세요.",
+    "es": "Selecciona texto, mantén {0}, pulsa {1} y di cómo cambiarlo.",
+    "pt": "Selecione o texto, segure {0}, pressione {1} e diga como mudá-lo.",
+    "ru": "Выделите текст, удерживайте {0}, нажмите {1} и скажите, как его изменить.",
+    "fr": "Sélectionnez du texte, maintenez {0}, appuyez sur {1} et dites comment le modifier.",
+    "de": "Markiere Text, halte {0}, drücke {1} und sag, wie er geändert werden soll."
+  },
+  "Hold {0}, press {1}, and speak; the translation goes in.": {
+    "ja": "{0} を押したまま {1} を押して話すと、翻訳が挿入されます。",
+    "ko": "{0} 키를 누른 채 {1} 키를 누르고 말하면 번역이 삽입됩니다.",
+    "es": "Mantén {0}, pulsa {1} y habla; se inserta la traducción.",
+    "pt": "Segure {0}, pressione {1} e fale; a tradução é inserida.",
+    "ru": "Удерживайте {0}, нажмите {1} и говорите — вставится перевод.",
+    "fr": "Maintenez {0}, appuyez sur {1} et parlez ; la traduction est insérée.",
+    "de": "Halte {0}, drücke {1} und sprich; eingefügt wird die Übersetzung."
   },
   "Hold a key to talk. Add keys to ask, translate or edit by voice.": {
     "ja": "キーを押したまま話します。キーを追加すると、質問、翻訳、音声での編集もできます。",
@@ -9455,14 +9509,14 @@ extension Translations {
     "fr": "Utilisé : choisissez d’abord un autre fournisseur plus haut",
     "de": "In Verwendung: Wähle zuerst oben einen anderen Anbieter"
   },
-  "After speech to text, a language model tidies the text before it goes in: punctuation, fillers and false starts, and paragraphs or lists where they help, keeping your meaning. How much it changes is its strength, set on Style; an app can have its own on the Apps page.": {
-    "ja": "文字起こしのあと、挿入する前に言語モデルがテキストを整えます。句読点を付け、フィラーや言い直しを取り除き、必要なら段落やリストにします。意味は変えません。どれだけ変えるかは「スタイル」で設定する強さで決まり、アプリごとの設定は「アプリ」ページで行えます。",
-    "ko": "음성 인식 후, 삽입하기 전에 언어 모델이 텍스트를 다듬습니다. 문장 부호를 넣고, 군말과 말 바꿈을 지우고, 필요하면 문단이나 목록으로 정리하며 뜻은 그대로 둡니다. 얼마나 바꿀지는 '스타일'에서 정하는 강도로 결정되고, 앱별 설정은 '앱' 페이지에서 할 수 있습니다.",
-    "es": "Tras la transcripción, un modelo de lenguaje arregla el texto antes de insertarlo: puntuación, muletillas y titubeos, y párrafos o listas donde ayudan, sin cambiar lo que quieres decir. Cuánto cambia lo decide su intensidad, que se ajusta en Estilo; cada app puede tener la suya en la página Apps.",
-    "pt": "Depois da transcrição, um modelo de linguagem ajeita o texto antes de inseri-lo: pontuação, vícios de linguagem e hesitações, e parágrafos ou listas quando ajudam, mantendo o que você quis dizer. Quanto ele muda é a intensidade, definida em Estilo; cada app pode ter a sua na página Apps.",
-    "ru": "После распознавания языковая модель приводит текст в порядок перед вставкой: расставляет знаки препинания, убирает слова-паразиты и оговорки, при необходимости разбивает на абзацы или списки, не меняя смысла. Насколько сильно — задаёт степень, которая настраивается в разделе «Стиль»; для отдельного приложения — на странице «Приложения».",
-    "fr": "Après la transcription, un modèle de langage met le texte au propre avant de l’insérer : ponctuation, mots de remplissage et faux départs, paragraphes ou listes quand c’est utile, sans changer ce que vous voulez dire. Son intensité, réglée dans Style, décide à quel point il le modifie ; une app peut avoir la sienne dans la page Apps.",
-    "de": "Nach der Spracherkennung bringt ein Sprachmodell den Text in Form, bevor er eingefügt wird: Satzzeichen, Füllwörter und Versprecher, bei Bedarf Absätze oder Listen, ohne den Sinn zu ändern. Wie stark es eingreift, legt die Stärke fest, die du unter Stil einstellst; eine App kann auf der Seite Apps ihre eigene haben."
+  "After speech to text, a language model tidies the text before it goes in: punctuation, fillers and false starts, and paragraphs or lists where they help, keeping your meaning. How much it changes is its strength, set under Dictate in Keys & modes; an app can have its own on the Apps page.": {
+    "ja": "文字起こしのあと、挿入する前に言語モデルがテキストを整えます。句読点を付け、フィラーや言い直しを取り除き、必要なら段落やリストにします。意味は変えません。どれだけ変えるかは「キーとモード」の「音声入力」で設定する強さで決まり、アプリごとの設定は「アプリ」ページで行えます。",
+    "ko": "음성 인식 후, 삽입하기 전에 언어 모델이 텍스트를 다듬습니다. 문장 부호를 넣고, 군말과 말 바꿈을 지우고, 필요하면 문단이나 목록으로 정리하며 뜻은 그대로 둡니다. 얼마나 바꿀지는 '키와 모드'의 '받아쓰기'에서 정하는 강도로 결정되고, 앱별 설정은 '앱' 페이지에서 할 수 있습니다.",
+    "es": "Tras la transcripción, un modelo de lenguaje arregla el texto antes de insertarlo: puntuación, muletillas y titubeos, y párrafos o listas donde ayudan, sin cambiar lo que quieres decir. Cuánto cambia lo decide su intensidad, que se ajusta en Dictar, en Teclas y modos; cada app puede tener la suya en la página Apps.",
+    "pt": "Depois da transcrição, um modelo de linguagem ajeita o texto antes de inseri-lo: pontuação, vícios de linguagem e hesitações, e parágrafos ou listas quando ajudam, mantendo o que você quis dizer. Quanto ele muda é a intensidade, definida em Ditar, em Teclas e modos; cada app pode ter a sua na página Apps.",
+    "ru": "После распознавания языковая модель приводит текст в порядок перед вставкой: расставляет знаки препинания, убирает слова-паразиты и оговорки, при необходимости разбивает на абзацы или списки, не меняя смысла. Насколько сильно — задаёт степень, которая настраивается в «Клавиши и режимы», «Диктовка»; для отдельного приложения — на странице «Приложения».",
+    "fr": "Après la transcription, un modèle de langage met le texte au propre avant de l’insérer : ponctuation, mots de remplissage et faux départs, paragraphes ou listes quand c’est utile, sans changer ce que vous voulez dire. Son intensité, réglée sous Dicter dans Touches et modes, décide à quel point il le modifie ; une app peut avoir la sienne dans la page Apps.",
+    "de": "Nach der Spracherkennung bringt ein Sprachmodell den Text in Form, bevor er eingefügt wird: Satzzeichen, Füllwörter und Versprecher, bei Bedarf Absätze oder Listen, ohne den Sinn zu ändern. Wie stark es eingreift, legt die Stärke fest, die du unter Diktieren in Tasten & Modi einstellst; eine App kann auf der Seite Apps ihre eigene haben."
   },
   "Download the speech model in Settings → AI providers first": {
     "ja": "先に 設定 → AI プロバイダ で音声モデルをダウンロードしてください",
@@ -9562,15 +9616,6 @@ extension Translations {
     "ru": "Если закончить клавишей отправки, нажимается она",
     "fr": "Si vous terminez avec la touche d’envoi, c’est elle qui est pressée",
     "de": "Endest du mit der Sendetaste, wird stattdessen sie gedrückt"
-  },
-  "{0} options": {
-    "ja": "{0} のオプション",
-    "ko": "{0} 옵션",
-    "es": "Opciones de {0}",
-    "pt": "Opções de {0}",
-    "ru": "Параметры: {0}",
-    "fr": "Options de {0}",
-    "de": "Optionen für {0}"
   },
   "End hands-free after a pause": {
     "ja": "間が空いたらハンズフリーを終了",
@@ -10517,14 +10562,14 @@ extension Translations {
     "fr": "Dans {0} et {1} de plus",
     "de": "In {0} und {1} weiteren"
   },
-  "Opens its editor": {
-    "ja": "編集画面を開きます",
-    "ko": "편집 화면을 엽니다",
-    "es": "Abre su editor",
-    "pt": "Abre o editor",
-    "ru": "Открывает редактор",
-    "fr": "Ouvre son éditeur",
-    "de": "Öffnet die Bearbeitung"
+  "Opens its page": {
+    "ja": "ページを開きます",
+    "ko": "페이지를 엽니다",
+    "es": "Abre su página",
+    "pt": "Abre a página",
+    "ru": "Открывает страницу",
+    "fr": "Ouvre sa page",
+    "de": "Öffnet die Seite dazu"
   },
   "Remove from {0}": {
     "ja": "{0} から外す",

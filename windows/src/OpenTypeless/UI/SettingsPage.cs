@@ -78,8 +78,16 @@ public static class SettingsPageInfo
 /// Where a search result, a Fix or the launch lands (WO-22): a page, a section on it and a row in that section, by the
 /// titles the page shows (in the UI language, as <c>L(…)</c> gives them, so the settings index's pairs and the pages'
 /// agree). A section that isn't a <see cref="CardSection"/>, such as a provider's card, is found by its heading's text.
+/// <paramref name="Opens"/>: the row's own page rather than the row (one of the speaker's modes, from Home's tile or the
+/// panel, WO-194).
 /// </summary>
-public sealed record SettingsAnchor(SettingsPage Page, string Section, string? Row = null);
+public sealed record SettingsAnchor(SettingsPage Page, string Section, string? Row = null, bool Opens = false);
+
+/// <summary>
+/// The page a mode's page was opened from, other than Keys &amp; modes itself (WO-194): Back returns to it, scrolled as it
+/// was left, on the row it was opened from. As macOS' <c>PageOrigin</c>.
+/// </summary>
+public sealed record PageOrigin(SettingsPage Page, double Offset, SettingsAnchor Row);
 
 /// <summary>
 /// The page's title, with an explanation behind a "?" and controls for the whole page at its end, above the (optionally
@@ -414,19 +422,20 @@ public abstract class PageBase : UserControl
     /// as in the snapshots) and gives the row's control the keyboard focus, which Narrator reads with the row's title. Only
     /// when nothing took the focus (a section with no control, a disabled one) does Narrator hear "Section, Row" instead,
     /// so a landing is said once, not twice (WO-26). A row the page doesn't show now (a setting that appears only with
-    /// another on) lands on its section.
+    /// another on) lands on its section. With <paramref name="offset"/>, the way back to a page (WO-194), the page stands
+    /// scrolled that far instead.
     /// </summary>
-    public void Land(string section, string? row = null, bool hold = false)
+    public void Land(SettingsAnchor anchor, bool hold = false, double? offset = null)
     {
         if (IsLoaded)
         {
-            DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => LandNow(section, row, hold));
+            DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => LandNow(anchor, hold, offset));
             return;
         }
         void OnLoaded(object sender, RoutedEventArgs e)
         {
             Loaded -= OnLoaded;
-            DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => LandNow(section, row, hold));
+            DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => LandNow(anchor, hold, offset));
         }
         Loaded += OnLoaded;
     }
@@ -441,14 +450,28 @@ public abstract class PageBase : UserControl
     /// A landing on something that isn't a titled section or row (Home's mode tiles, WO-98): the page brings it into view
     /// and focuses it itself, and says it did; otherwise the section and row are looked for as usual.
     /// </summary>
-    protected virtual bool LandOnOwn(string section, string? row) => false;
+    protected virtual bool LandOnOwn(SettingsAnchor anchor, double? offset) => false;
 
-    private void LandNow(string section, string? row, bool hold)
+    /// <summary>How far the page is scrolled.</summary>
+    internal double ScrollOffset => (Content as ScrollViewer)?.VerticalOffset ?? 0;
+
+    /// <summary>Scrolls the page to <paramref name="offset"/>, or as far as it goes, at once.</summary>
+    protected void ScrollTo(double offset)
     {
-        if (LandOnOwn(section, row)) return;
+        if (Content is not ScrollViewer scroller) return;
+        UpdateLayout();
+        scroller.ChangeView(null, offset, null, true);
+        scroller.UpdateLayout();
+    }
+
+    private void LandNow(SettingsAnchor anchor, bool hold, double? offset)
+    {
+        var (_, section, row, _) = anchor;
+        if (offset is { } left) ScrollTo(left);
+        if (LandOnOwn(anchor, offset)) return;
         if (RevealForLanding(section, row))
         {
-            DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => LandNow(section, row, hold));
+            DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => LandNow(anchor, hold, offset));
             return;
         }
         UpdateLayout();
@@ -488,13 +511,16 @@ public abstract class PageBase : UserControl
         if (target == null) return;
         // The focus first: focusing scrolls too, and the middle is where it should end up.
         var focused = !UISnapshots.Active && focus != null && focus.IsEnabled && focus.Focus(FocusState.Programmatic);
-        target.StartBringIntoView(new BringIntoViewOptions
-        {
-            VerticalAlignmentRatio = 0.5,
-            AnimationDesired = !Motion.Reduced && !UISnapshots.Active,
-        });
+        if (offset is null) Centre(target);
         if (!UISnapshots.Active && !focused) Announce(this, rows != null || link != null ? $"{section}, {row}" : section);
     }
+
+    /// <summary>Brings <paramref name="element"/> to the middle of the page.</summary>
+    protected static void Centre(UIElement element) => element.StartBringIntoView(new BringIntoViewOptions
+    {
+        VerticalAlignmentRatio = 0.5,
+        AnimationDesired = !Motion.Reduced && !UISnapshots.Active,
+    });
 
     /// <summary>Whether <paramref name="element"/> and everything above it on the page is visible.</summary>
     private bool IsShown(FrameworkElement element)

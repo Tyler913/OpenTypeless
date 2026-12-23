@@ -201,7 +201,7 @@ public sealed class StatTile : UserControl
 /// a small "›" saying the tile opens its settings row (WO-98, as the Get started Fix does), and a switch at the end with
 /// no On/Off text. The switch is the setting itself: the page sets <see cref="Switch"/>'s IsOn and handles its Toggled
 /// as the setting's own row does. A mode with nothing to switch (Dictate, Ask: their key is the setting) is made with
-/// <c>switches: false</c> and shows none. Clicking the rest of the tile calls <c>open</c>, which lands on that row, as
+/// <c>switches: false</c> and shows none. Clicking the rest of the tile calls <c>open</c>, which opens the mode's page, as
 /// settings search does.
 /// </summary>
 public sealed class ModeTile : UserControl
@@ -365,7 +365,7 @@ public static class HomeModes
     /// <summary>The row's title above the tiles.</summary>
     public static string SectionTitle => L("模式", "Modes");
 
-    /// <summary>Ask's caption while it has no key: the tile then lands on the row that sets one.</summary>
+    /// <summary>Ask's caption while it has no key: the tile then opens its page, which sets one.</summary>
     public static string SetAKey => L("设置按键", "Set a key");
 
     public static string Title(this HomeMode mode) => mode switch
@@ -409,16 +409,14 @@ public static class HomeModes
     };
 
     /// <summary>
-    /// The settings row a mode's tile lands on (the settings index's titles): each mode's own row in Keys &amp; modes'
-    /// Modes (WO-105), under the name the tile shows; Dictate's is Start dictating, and Live preview's is in Recording &amp;
-    /// text's While recording (WO-169).
+    /// Where a mode's tile lands (the settings index's titles): on the mode's own page in Keys &amp; modes (WO-194), whose
+    /// section is the name the tile shows; Live preview's is a row in Recording &amp; text's While recording (WO-169).
     /// </summary>
     public static SettingsAnchor Anchor(this HomeMode mode) => mode switch
     {
-        HomeMode.Dictate => new SettingsAnchor(SettingsPage.Keys, L("听写快捷键", "Dictation shortcut"), L("开始听写", "Start dictating")),
         HomeMode.LivePreview => new SettingsAnchor(SettingsPage.Recording, L("录音时", "While recording"), mode.Title()),
         HomeMode.LearnStyle => new SettingsAnchor(SettingsPage.Style, L("写作风格", "Writing style"), L("学习我的写作风格", "Learn my writing style")),
-        _ => new SettingsAnchor(SettingsPage.Keys, SectionTitle, mode.Title()),
+        _ => new SettingsAnchor(SettingsPage.Keys, mode.Title()),
     };
 }
 
@@ -879,10 +877,11 @@ public static class UiLines
     public static string FirstRunLine => L("松开，整理好的文字就出现在光标处。", "Let go, and clean text appears at your cursor.");
     /// <summary>The onboarding's chips (with "Hold to talk", which exists).</summary>
     public static string AiCleanUp => L("AI 整理", "AI clean-up");
-    /// <summary>Where the strength is set, for AI providers' Strength row's tooltip.</summary>
-    public static string StrengthHome => L("在「风格」页设置", "Set on Style");
-    /// <summary>The strength's one home: Style's AI clean-up section.</summary>
-    public static SettingsAnchor StrengthAnchor => new(SettingsPage.Style, AiCleanUp);
+    /// <summary>Where the strength is set, for the tooltip of AI providers' Strength row and Style's.</summary>
+    public static string StrengthHome => L("在「按键与模式」里设置", "Set in Keys & modes");
+    public static string StrengthTitle => L("整理强度", "Clean-up strength");
+    /// <summary>The strength's one home (WO-194): Dictate's page.</summary>
+    public static SettingsAnchor StrengthAnchor => new(SettingsPage.Keys, HomeMode.Dictate.Title(), StrengthTitle);
     public static string OpenSourceShort => L("开源 · MIT", "Open source · MIT");
     /// <summary>The clean-up strength samples: what was said, then Light, Standard and Polished, each a step further.</summary>
     public static string StrengthSampleRaw => L("嗯那个我觉得我们，呃，周五发吧", "um so I think we should, uh, ship it Friday");
@@ -892,8 +891,8 @@ public static class UiLines
 }
 
 /// <summary>
-/// What a clean-up strength does, for the Models page's Strength row and Vocabulary &amp; Style's AI clean-up
-/// section alike: a line, the "?" that explains every strength, and one fixed sentence (round 9 §4.9, "settings that
+/// What a clean-up strength does, for AI providers' Strength row and Dictate's page
+/// alike: a line, the "?" that explains every strength, and one fixed sentence (round 9 §4.9, "settings that
 /// teach") as said, the words the strength drops struck through, and as it goes in, finished (WO-180). The sentences are
 /// fixed pairs (<see cref="UiLines"/>), not a model's output. As macOS's <c>StrengthText</c>.
 /// </summary>

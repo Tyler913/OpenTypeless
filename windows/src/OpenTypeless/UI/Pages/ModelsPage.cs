@@ -157,8 +157,8 @@ public sealed class ModelsPage : PageBase
     }
 
     private static string SpeechTitle => L("语音转文字", "Speech to text");
-    private static string CleanUpTitle => L("文字整理", "Clean-up");
-    private static string ModelTitle => L("模型", "Model");
+    internal static string CleanUpTitle => L("文字整理", "Clean-up");
+    internal static string ModelTitle => L("模型", "Model");
     /// <summary>Speech to text's row that says where it runs: with a provider online, or on this PC.</summary>
     internal static string WhereTitle => L("在哪里转写", "Where it runs");
     private static string MoreTitle => L("更多选项", "More options");
@@ -447,8 +447,8 @@ public sealed class ModelsPage : PageBase
         var polish = new CardSection
         {
             Title = CleanUpTitle,
-            Help = L("说完后，语言模型会先整理文字再插入：补好标点，去掉口头禅和改口，需要时分段、整理成列表，意思不变。改动多少由整理强度决定，在「风格」页设置；某个应用还可以在「应用」页单独设置。",
-                     "After speech to text, a language model tidies the text before it goes in: punctuation, fillers and false starts, and paragraphs or lists where they help, keeping your meaning. How much it changes is its strength, set on Style; an app can have its own on the Apps page."),
+            Help = L("说完后，语言模型会先整理文字再插入：补好标点，去掉口头禅和改口，需要时分段、整理成列表，意思不变。改动多少由整理强度决定，在「按键与模式」的「听写」里设置；某个应用还可以在「应用」页单独设置。",
+                     "After speech to text, a language model tidies the text before it goes in: punctuation, fillers and false starts, and paragraphs or lists where they help, keeping your meaning. How much it changes is its strength, set under Dictate in Keys & modes; an app can have its own on the Apps page."),
         };
         // The model stays in view while clean-up is off (keeping its value), and says so under its name.
         var mark = ProviderMark.Make(_settings.PolishModel, _settings.PolishProvider, StepRow.MarkSide);
@@ -613,19 +613,13 @@ public sealed class ModelsPage : PageBase
     }
 
     /// <summary>
-    /// The strength's one home is Style (WO-98): here its value, on a button that lands there (WO-181). As macOS.
+    /// The strength's one home is Dictate's page (WO-194): here its value, on a button that lands there (WO-181). As macOS.
     /// </summary>
     private CardRow StrengthRow()
     {
         var title = L("整理强度", "Strength");
-        var value = new TextBlock { Text = PolishStrengths.DisplayName(_settings.PolishStrength), VerticalAlignment = VerticalAlignment.Center };
-        var chevron = Ui.Icon(Glyphs.ChevronRight, IconSize.Small, Sheet.SecondaryBrush);
-        chevron.VerticalAlignment = VerticalAlignment.Center;
-        var open = new Button { Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.XS, Children = { value, chevron } } };
-        open.Click += (_, _) => _window.Land(UiLines.StrengthAnchor);
-        ToolTipService.SetToolTip(open, UiLines.StrengthHome);
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(open, $"{title}, {value.Text}");
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(open, UiLines.StrengthHome);
+        var open = ModePage.SetElsewhere(title, _settings.PolishStrength.DisplayName(), UiLines.StrengthHome,
+                                         () => _window.Land(UiLines.StrengthAnchor, returningTo: new SettingsAnchor(SettingsPage.AI, CleanUpTitle, title)));
         return new CardRow { Glyph = Glyphs.Sparkle, Title = title, Help = StrengthText.Help, Trailing = open };
     }
 

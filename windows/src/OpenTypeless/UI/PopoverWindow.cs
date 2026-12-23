@@ -767,7 +767,7 @@ public sealed class PopoverWindow : Window
     /// <summary>
     /// Ask (WO-98: a mode, not a hidden shortcut): its keys, and a click asks hands-free, the recording ending with the Ask
     /// key or the capsule's ↑ and the answer in its card (see SessionController.AskRequested). With no key yet, "Set a key"
-    /// lands on Ask's row in Keys &amp; modes, as Home's tile does (WO-104). Never "on": it's an action, so it keeps the off
+    /// opens Ask's page in Keys &amp; modes, as Home's tile does (WO-104, WO-194). Never "on": it's an action, so it keeps the off
     /// fill.
     /// </summary>
     private Button AskTile()
@@ -896,7 +896,7 @@ public sealed class PopoverWindow : Window
     /// The Your modes tile with modes on (WO-154), on the panel's module fill: "Your modes · 3" with the sparkle in Keys &amp;
     /// modes' hue (a click opens Keys &amp; modes › Modes, as the tile with none does), then "In Outlook: Email reply" when the
     /// app in front runs a mode (<see cref="FrontLine"/>), then one row a mode, in its key's slot order: its name
-    /// on up to two lines, and its keys (or "Not set"), a click landing on the mode's row in Keys &amp;
+    /// on up to two lines, and its keys (or "Not set"), a click opening the mode's page in Keys &amp;
     /// modes. As tall as its rows, of which there are at most <see cref="PanelModeList.Most"/>; with more modes, "All
     /// modes ›" under them landing on Keys &amp; modes › Modes, as the title does (WO-193). The row of the mode the front line
     /// names has a small dot in Keys &amp; modes' hue in the glyph's column, so it adds no height (WO-160). As macOS'
@@ -979,7 +979,7 @@ public sealed class PopoverWindow : Window
             var runsHere = L($"在「{markedApp}」里运行", $"Runs in {markedApp}");
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetItemStatus(row, isMarked ? runsHere + ", " + keyText : keyText);
             ToolTipService.SetToolTip(row, isMarked ? mode.Name + " · " + runsHere : mode.Name);
-            var anchor = new SettingsAnchor(SettingsPage.Keys, HomeModes.SectionTitle, mode.Name);
+            var anchor = new SettingsAnchor(SettingsPage.Keys, HomeModes.SectionTitle, mode.Name, Opens: true);
             row.Click += (_, _) =>
             {
                 Dismiss();

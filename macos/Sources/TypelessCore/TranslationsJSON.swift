@@ -4010,15 +4010,6 @@ extension Translations {
     "fr": "Modifier l’extrait",
     "de": "Textbaustein bearbeiten"
   },
-  "Trigger, e.g. my email": {
-    "ja": "トリガー（例：私のメール）",
-    "ko": "트리거(예: 내 이메일)",
-    "es": "Activador, p. ej. mi correo",
-    "pt": "Gatilho, ex.: meu e-mail",
-    "ru": "Триггер, например: мой email",
-    "fr": "Déclencheur, p. ex. mon e-mail",
-    "de": "Auslöser, z. B. meine E-Mail"
-  },
   "What goes in instead (can be several lines)": {
     "ja": "代わりに入るテキスト（複数行可）",
     "ko": "대신 들어갈 텍스트(여러 줄 가능)",
@@ -8897,15 +8888,6 @@ extension Translations {
     "fr": "requêtes en plus : {0} (coût ≈)",
     "de": "zusätzliche Anfragen: {0} (Kosten ≈)"
   },
-  "Variables": {
-    "ja": "変数",
-    "ko": "변수",
-    "es": "Variables",
-    "pt": "Variáveis",
-    "ru": "Переменные",
-    "fr": "Variables",
-    "de": "Variablen"
-  },
   "Variables you can use in the text": {
     "ja": "テキストで使える変数",
     "ko": "텍스트에 쓸 수 있는 변수",
@@ -8914,6 +8896,51 @@ extension Translations {
     "ru": "Переменные, которые можно использовать в тексте",
     "fr": "Variables que vous pouvez utiliser dans le texte",
     "de": "Variablen, die du im Text verwenden kannst"
+  },
+  "All variables": {
+    "ja": "すべての変数",
+    "ko": "모든 변수",
+    "es": "Todas las variables",
+    "pt": "Todas as variáveis",
+    "ru": "Все переменные",
+    "fr": "Toutes les variables",
+    "de": "Alle Variablen"
+  },
+  "When I say": {
+    "ja": "話す言葉",
+    "ko": "이렇게 말하면",
+    "es": "Cuando digo",
+    "pt": "Quando eu disser",
+    "ru": "Когда я говорю",
+    "fr": "Quand je dis",
+    "de": "Wenn ich sage"
+  },
+  "e.g. my email": {
+    "ja": "例：私のメール",
+    "ko": "예: 내 이메일",
+    "es": "p. ej., mi correo",
+    "pt": "ex.: meu e-mail",
+    "ru": "например, моя почта",
+    "fr": "p. ex. mon e-mail",
+    "de": "z. B. meine E-Mail"
+  },
+  "clipboard": {
+    "ja": "クリップボード",
+    "ko": "클립보드",
+    "es": "portapapeles",
+    "pt": "área de transferência",
+    "ru": "буфер обмена",
+    "fr": "presse-papiers",
+    "de": "Zwischenablage"
+  },
+  "Goes in now: {0}": {
+    "ja": "今入るテキスト：{0}",
+    "ko": "지금 삽입되는 텍스트: {0}",
+    "es": "Ahora se insertaría: {0}",
+    "pt": "Agora entraria: {0}",
+    "ru": "Сейчас вставится: {0}",
+    "fr": "Texte inséré maintenant : {0}",
+    "de": "Wird jetzt eingefügt: {0}"
   },
   "a { as it is": {
     "ja": "{ をそのまま入力",

@@ -305,6 +305,25 @@ import Testing
         #expect(CleanupDiff.diff(raw: "so we", cleaned: "So we")?.first?.kind == .removed)
     }
 
+    /// WO-180: what was said with the dropped words struck, for Style's Before line (shared with the Windows tests).
+    @Test func struckRunsFollowSharedCases() throws {
+        let folder = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let data = try Data(contentsOf: folder.appendingPathComponent("testdata/cleanup-diff-cases.json"))
+        let root = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let cases = try #require(root["struck"] as? [[String: Any]])
+        #expect(cases.count >= 5)
+        for c in cases {
+            let raw = try #require(c["raw"] as? String)
+            let cleaned = try #require(c["cleaned"] as? String)
+            let expected = try #require(c["runs"] as? [[Any]]).map { ($0[0] as? String ?? "", $0[1] as? Bool ?? false) }
+            let actual = CleanupDiff.struckRuns(raw: raw, cleaned: cleaned)
+            #expect(actual.map(\.text) == expected.map(\.0), "\(raw)")
+            #expect(actual.map(\.isStruck) == expected.map(\.1), "\(raw)")
+            #expect(actual.map(\.text).joined() == raw)
+        }
+    }
+
     /// The same words in a different order each time, like dictation, not a repeating pattern.
     private static func longText(_ count: Int) -> [String] {
         let words = ["the", "quick", "brown", "fox", "jumps", "over", "a", "lazy", "dog", "while", "we", "talk",

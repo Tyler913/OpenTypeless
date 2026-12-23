@@ -902,9 +902,8 @@ public static class UiLines
 /// <summary>
 /// What a clean-up strength does, for the Models page's Clean up with AI row and Vocabulary &amp; Style's AI clean-up
 /// section alike: a line, the "?" that explains every strength, and one fixed sentence (round 9 §4.9, "settings that
-/// teach") as said (Off) or as it goes in, the words it drops struck through in the sheet's secondary colour as History
-/// shows a change. The sentences are fixed pairs (<see cref="UiLines"/>), not a model's output. As macOS's
-/// <c>StrengthText</c>.
+/// teach") as said, the words the strength drops struck through, and as it goes in, finished (WO-180). The sentences are
+/// fixed pairs (<see cref="UiLines"/>), not a model's output. As macOS's <c>StrengthText</c>.
 /// </summary>
 public static class StrengthText
 {
@@ -930,30 +929,24 @@ public static class StrengthText
         _ => UiLines.StrengthSampleLight,
     };
 
-    /// <summary>The sample at <paramref name="strength"/>, the words it drops struck through; Off, as said.</summary>
-    public static TextBlock Sample(TypelessCore.PolishStrength strength)
+    /// <summary>
+    /// Puts the sentence as said into <paramref name="text"/>, the words <paramref name="strength"/> drops struck through in
+    /// the tertiary colour (WO-180, Style's Before line, <see cref="TypelessCore.CleanupDiff.StruckRuns"/>); Off drops none.
+    /// The strikes are visual only: Narrator reads the whole sentence.
+    /// </summary>
+    public static void Before(TextBlock text, TypelessCore.PolishStrength strength)
     {
-        var result = Result(strength);
-        var text = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = Sheet.PrimaryBrush };
-        Ui.Style(text, TextRole.RowTitle);
-        var segments = strength == TypelessCore.PolishStrength.Off ? null : TypelessCore.CleanupDiff.Diff(UiLines.StrengthSampleRaw, result, ignoringCase: true);
-        if (segments == null)
+        text.Inlines.Clear();
+        foreach (var (part, isStruck) in TypelessCore.CleanupDiff.StruckRuns(UiLines.StrengthSampleRaw, Result(strength)))
         {
-            text.Text = result;
-        }
-        else
-        {
-            for (var i = 0; i < segments.Count; i++)
+            var run = new Microsoft.UI.Xaml.Documents.Run { Text = part };
+            if (isStruck)
             {
-                // The words struck, the spaces round them plain, as History draws them.
-                if (segments[i].Kind == TypelessCore.CleanupDiff.Kind.Removed) HistoryPage.AddStruck(text.Inlines, segments[i].Text, Sheet.SecondaryBrush);
-                else text.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = segments[i].Text });
-                if (HistoryPage.GapAfter(segments, i)) text.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = " " });
+                run.Foreground = Ui.Tertiary;
+                run.TextDecorations = global::Windows.UI.Text.TextDecorations.Strikethrough;
             }
+            text.Inlines.Add(run);
         }
-        // The strike-through is visual only: Narrator reads the result, then what the strength does.
-        AutomationProperties.SetName(text, result);
-        AutomationProperties.SetHelpText(text, Line(strength));
-        return text;
+        AutomationProperties.SetName(text, UiLines.StrengthSampleRaw);
     }
 }

@@ -378,30 +378,46 @@ private struct StrengthSection: View {
                 // The sheet's neutral segments (round 11a), not the system's green-filled ones.
                 SheetSegmented(L("用 AI 整理文字", "Clean up with AI"), selection: $settings.polishStrength,
                                options: PolishStrength.allCases) { $0.displayName }
-                Text(StrengthText.line(strength))
-                    .textStyle(.detail)
-                    .foregroundStyle(Sheet.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                steady(strength) {
+                    Text(StrengthText.line($0))
+                        .textStyle(.detail)
+                        .foregroundStyle(Sheet.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: Space.m, verticalSpacing: Space.s) {
                     GridRow {
                         Text(L("原话", "Before")).textStyle(.detail).foregroundStyle(Sheet.secondary)
-                        Text(UiLines.strengthSampleRaw)
+                        Text(StrengthText.before(strength))
                             .textStyle(.body)
                             .foregroundStyle(Sheet.secondary)
                             .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityLabel(UiLines.strengthSampleRaw)
                     }
                     GridRow {
                         Text(L("整理后", "After")).textStyle(.detail).foregroundStyle(Sheet.secondary)
-                        Text(StrengthText.attributed(strength))
-                            .textStyle(.body)
-                            .foregroundStyle(Sheet.primary)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .accessibilityLabel(StrengthText.result(strength))
+                        // The finished sentence alone, a size larger (WO-180).
+                        steady(strength) {
+                            Text(StrengthText.result($0))
+                                .textStyle(.reading)
+                                .foregroundStyle(Sheet.primary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
                 }
                 .accessibilityElement(children: .contain)
             }
             .padding(.vertical, Space.m)
+        }
+    }
+
+    /// A text at `strength`, as tall as the tallest of the four, so the card keeps its height as the strength changes
+    /// (WO-180).
+    private func steady<Line: View>(_ strength: PolishStrength, @ViewBuilder line: @escaping (PolishStrength) -> Line) -> some View {
+        ZStack(alignment: .topLeading) {
+            ForEach(PolishStrength.allCases) { other in
+                line(other).hidden().accessibilityHidden(true)
+            }
+            line(strength)
         }
     }
 }
@@ -1049,13 +1065,15 @@ private struct SnippetEditor: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s) {
-            TextField(L("触发词，比如：我的邮箱", "Trigger, e.g. my email"), text: $trigger, prompt: Text(L("触发词，比如：我的邮箱", "Trigger, e.g. my email")))
+            fieldLabel(Self.triggerTitle)
+            TextField(Self.triggerTitle, text: $trigger, prompt: Text(L("比如：我的邮箱", "e.g. my email")))
                 .labelsHidden()
                 .multilineTextAlignment(.leading)
                 .sheetField()
                 .onChange(of: trigger) {
                     if trigger.count > SnippetExpander.maxTriggerLength { trigger = String(trigger.prefix(SnippetExpander.maxTriggerLength)) }
                 }
+            fieldLabel(L("插入", "Insert")).padding(.top, Space.xs)
             // The page's one field look for text of several lines (the clean-up preferences' and the style note's).
             NoteEditor(text: $expansion, placeholder: L("替换成的内容，可以多行", "What goes in instead (can be several lines)"), height: 100,
                        selection: $caret)
@@ -1064,19 +1082,27 @@ private struct SnippetEditor: View {
                         expansion = String(expansion.prefix(SnippetExpander.maxExpansionLength))
                     }
                 }
+            ChipFlow {
+                ForEach(SnippetVariablesList.common) { entry in
+                    SnippetVariableChip(entry: entry) { insert(entry.token) }
+                }
+            }
+            preview
             if showsVariables { SnippetVariablesList(insert: insert) }
             HStack(spacing: Space.s) {
-                // WO-94: what can go in braces, behind a "?", as Windows' Variables.
+                // Every variable, with the custom formats and "{{" (WO-94), as Windows' All variables.
                 Button { showsVariables.toggle() } label: {
                     HStack(spacing: Space.xs) {
-                        Image(systemName: "questionmark.circle").font(.icon(IconSize.small))
-                        Text(L("变量", "Variables")).textStyle(.caption)
+                        Text(L("全部变量", "All variables")).textStyle(.detail)
+                        Image(systemName: "chevron.right")
+                            .font(.icon(IconSize.small))
+                            .rotationEffect(.degrees(showsVariables ? 90 : 0))
+                            .accessibilityHidden(true)
                     }
                 }
                 .buttonStyle(.borderless)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Sheet.secondary)
                 .help(L("可以写在内容里的变量", "Variables you can use in the text"))
-                .accessibilityLabel(L("可以写在内容里的变量", "Variables you can use in the text"))
                 .accessibilityValue(showsVariables ? L("已展开", "Expanded") : L("已收起", "Collapsed"))
                 if isTaken {
                     Text(L("已经有这个触发词了", "That trigger is already in use"))
@@ -1091,7 +1117,7 @@ private struct SnippetEditor: View {
                                                  expansion: expansion))
                     onDone()
                 }
-                // The accent, as Windows' Save.
+                // The sheet's prominent button, as Windows' Save.
                 .buttonStyle(SheetButtonStyle(prominent: true))
                 .disabled(!canSave)
             }
@@ -1100,10 +1126,57 @@ private struct SnippetEditor: View {
         // On the column's edges, as the rows (round 11).
         .rowPadding(.vertical, Space.m) // as Windows (WO-27)
     }
+
+    private static var triggerTitle: String { L("当我说", "When I say") }
+
+    /// A field's name over it (WO-180).
+    private func fieldLabel(_ title: String) -> some View {
+        Text(title).textStyle(.detail).foregroundStyle(Sheet.secondary)
+    }
+
+    /// What the text would put in now (WO-180), on one line, as the saved snippet's row points at it: the dates as they'd
+    /// be written, the clipboard as a word. It isn't read for this (`SnippetVariables.preview`).
+    private var preview: some View {
+        let line = SnippetVariables.preview(expansion, now: .now, language: AppLanguage.resolved.rawValue,
+                                            clipboardWord: L("剪贴板内容", "clipboard"))
+        return HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+            Image(systemName: "arrow.right")
+                .font(.icon(IconSize.small, weight: .semibold))
+                .foregroundStyle(.tertiary)
+                .accessibilityHidden(true)
+            // The line keeps its height while the text is empty.
+            Text(line.isEmpty ? " " : line)
+                .textStyle(.body)
+                .foregroundStyle(Sheet.secondary)
+                .lineLimit(1)
+                .truncationMode(.tail)
+        }
+        .opacity(line.isEmpty ? 0 : 1)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(L("现在会插入：\(line)", "Goes in now: \(line)"))
+        .accessibilityHidden(line.isEmpty)
+    }
+}
+
+/// One variable under a snippet's text (WO-180): a click puts it in at the caret, the tooltip says what it writes. As
+/// Windows' chips.
+private struct SnippetVariableChip: View {
+    let entry: SnippetVariablesList.Entry
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(entry.token).font(TextStyle.caption.font().monospaced()).fixedSize()
+        }
+        .buttonStyle(SheetButtonStyle())
+        .help(entry.meaning)
+        .accessibilityLabel(L("插入 \(entry.token)", "Insert \(entry.token)"))
+        .accessibilityHint(entry.meaning)
+    }
 }
 
 /// The variables a snippet's text can hold (WO-94, `SnippetVariables`): each as typed, and what it puts in. Under the
-/// editor's text while its Variables is open. As Windows' `SnippetVariablesList`.
+/// editor's text while its All variables is open. As Windows' `SnippetVariablesList`.
 private struct SnippetVariablesList: View {
     /// Puts a token in at the editor's caret (WO-97).
     let insert: (String) -> Void
@@ -1112,6 +1185,11 @@ private struct SnippetVariablesList: View {
         let token: String
         let meaning: String
         var id: String { token }
+    }
+
+    /// The ones shown as chips under the text (WO-180): all but the custom format and the escaped brace.
+    static var common: [Entry] {
+        entries.filter { !$0.token.contains(":") && $0.token != "{{" }
     }
 
     static var entries: [Entry] {

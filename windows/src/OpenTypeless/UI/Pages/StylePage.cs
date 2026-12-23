@@ -57,7 +57,7 @@ public sealed class StylePage : PageBase
     private readonly DropDownButton _export = new();
     private readonly TextBlock _exportLabel = Ui.Text(L("导出", "Export"), TextRole.Body);
     /// <summary>A tray-out arrow, as macOS' square.and.arrow.up (round-9b judge: Glyphs.Export read as a Tab key).</summary>
-    private readonly FontIcon _exportIcon = Ui.Icon(Glyphs.OpenInNew, IconSize.Regular);
+    private readonly FontIcon _exportIcon = Ui.Icon(Glyphs.Upload, IconSize.Regular);
     private readonly CardSection _snippets = new()
     {
         Title = L("快捷短语", "Snippets"),
@@ -787,7 +787,7 @@ public sealed class StylePage : PageBase
         Ui.SetGlyph(_exportIcon, Glyphs.CheckMark);
         await Task.Delay(1500);
         _exportLabel.Text = L("导出", "Export");
-        Ui.SetGlyph(_exportIcon, Glyphs.OpenInNew);
+        Ui.SetGlyph(_exportIcon, Glyphs.Upload);
     }
 
     /// <summary>The first of the two ways spelling is picked up besides the list (WO-179: the card's last rows; a Spelling section before).</summary>
@@ -836,9 +836,37 @@ public sealed class StylePage : PageBase
         {
             HorizontalAlignment = HorizontalAlignment.Left,
         };
-        var line = Ui.Text(StrengthText.Line(current), TextRole.Detail, Sheet.SecondaryBrush, wrap: true);
-        var raw = Ui.Text(UiLines.StrengthSampleRaw, TextRole.RowTitle, Sheet.SecondaryBrush, wrap: true);
-        var after = new ContentControl { IsTabStop = false, Content = StrengthText.Sample(current) };
+        // The line and the finished sentence at every strength in one place, only the chosen one seen, so the card keeps
+        // its height as the strength changes (WO-180).
+        var lines = new TextBlock[strengths.Length];
+        var results = new TextBlock[strengths.Length];
+        for (var i = 0; i < strengths.Length; i++)
+        {
+            lines[i] = Ui.Text(StrengthText.Line(strengths[i]), TextRole.Detail, Sheet.SecondaryBrush, wrap: true);
+            results[i] = Ui.Text(StrengthText.Result(strengths[i]), TextRole.Reading, Sheet.PrimaryBrush, wrap: true);
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(results[i], StrengthText.Line(strengths[i]));
+        }
+        var line = new Grid();
+        foreach (var text in lines) line.Children.Add(text);
+        var after = new Grid();
+        foreach (var text in results) after.Children.Add(text);
+        var raw = Ui.Text("", TextRole.RowTitle, Sheet.SecondaryBrush, wrap: true);
+        void Show(PolishStrength strength)
+        {
+            StrengthText.Before(raw, strength);
+            for (var i = 0; i < strengths.Length; i++)
+            {
+                var shown = strengths[i] == strength;
+                foreach (var text in new[] { lines[i], results[i] })
+                {
+                    text.Opacity = shown ? 1 : 0;
+                    Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(text, shown
+                        ? Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Content
+                        : Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+                }
+            }
+        }
+        Show(current);
         var example = new Grid { ColumnSpacing = Space.M, RowSpacing = Space.S };
         example.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         example.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -858,21 +886,17 @@ public sealed class StylePage : PageBase
         void AlignLabels()
         {
             Ui.AlignFirstBaseline(beforeLabel, raw);
-            if (after.Content is TextBlock sample) Ui.AlignFirstBaseline(afterLabel, sample);
+            Ui.AlignFirstBaseline(afterLabel, results[0]);
         }
         raw.SizeChanged += (_, _) => AlignLabels();
         after.SizeChanged += (_, _) => AlignLabels();
-        if (after.Content is TextBlock first) first.SizeChanged += (_, _) => AlignLabels();
         beforeLabel.SizeChanged += (_, _) => AlignLabels();
         afterLabel.SizeChanged += (_, _) => AlignLabels();
         selector.SelectionChanged = index =>
         {
             if (index < 0 || index >= strengths.Length) return;
             var strength = strengths[index];
-            line.Text = StrengthText.Line(strength);
-            var fresh = StrengthText.Sample(strength);
-            fresh.SizeChanged += (_, _) => AlignLabels();
-            after.Content = fresh;
+            Show(strength);
             if (strength != _settings.PolishStrength) _settings.PolishStrength = strength;
         };
         section.Body.Add(new StackPanel
@@ -1050,23 +1074,26 @@ public sealed class StylePage : PageBase
         }
     }
 
+    /// <summary>The variables a snippet's text can hold, as typed, and what each puts in. As macOS' SnippetVariablesList.entries.</summary>
+    private static (string Token, string Meaning)[] VariableEntries() =>
+    [
+        ("{date}", L("今天的日期", "today's date")),
+        ("{time}", L("现在的时间", "the time")),
+        ("{weekday}", L("星期几", "the day of the week")),
+        ("{date:yyyy-MM-dd}", L("按格式写的日期，可用 yyyy MM dd HH mm", "the date your way, with yyyy MM dd HH mm")),
+        ("{clipboard}", L("剪贴板里的文字", "the text on your clipboard")),
+        ("{cursor}", L("插入后光标停在这里", "where the cursor is left")),
+        ("{{", L("写出一个 {", "a { as it is")),
+    ];
+
     /// <summary>
     /// The variables a snippet's text can hold (WO-94, <see cref="SnippetVariables"/>): each as typed, and what it puts in.
-    /// Under the editor's text while its Variables is open. A click on one puts it in at the caret (WO-97,
+    /// Under the editor's text while its All variables is open. A click on one puts it in at the caret (WO-97,
     /// <paramref name="insert"/>). As macOS' SnippetVariablesList.
     /// </summary>
     private static Border SnippetVariablesList(Action<string> insert)
     {
-        (string Token, string Meaning)[] entries =
-        [
-            ("{date}", L("今天的日期", "today's date")),
-            ("{time}", L("现在的时间", "the time")),
-            ("{weekday}", L("星期几", "the day of the week")),
-            ("{date:yyyy-MM-dd}", L("按格式写的日期，可用 yyyy MM dd HH mm", "the date your way, with yyyy MM dd HH mm")),
-            ("{clipboard}", L("剪贴板里的文字", "the text on your clipboard")),
-            ("{cursor}", L("插入后光标停在这里", "where the cursor is left")),
-            ("{{", L("写出一个 {", "a { as it is")),
-        ];
+        var entries = VariableEntries();
         var grid = new Grid { ColumnSpacing = Space.M, RowSpacing = Space.XS };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -1110,7 +1137,7 @@ public sealed class StylePage : PageBase
         var trigger = new TextBox
         {
             Text = _draftTrigger,
-            PlaceholderText = L("触发词，比如：我的邮箱", "Trigger, e.g. my email"),
+            PlaceholderText = L("比如：我的邮箱", "e.g. my email"),
             MaxLength = SnippetExpander.MaxTriggerLength,
         };
         var expansion = new TextBox
@@ -1130,7 +1157,34 @@ public sealed class StylePage : PageBase
         taken.VerticalAlignment = VerticalAlignment.Center;
         taken.TextWrapping = TextWrapping.WrapWholeWords;
         var cancel = new Button { Content = L("取消", "Cancel") };
-        var save = new Button { Content = L("保存", "Save"), Style = (Style)Application.Current.Resources["AccentButtonStyle"] };
+        var save = Sheet.Prominent(L("保存", "Save"));
+        var triggerTitle = L("当我说", "When I say");
+        var expansionTitle = L("插入", "Insert");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(trigger, triggerTitle);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(expansion, expansionTitle);
+
+        // WO-180: what the text would put in now, on one line, as the saved snippet's row points at it. The clipboard is a
+        // word here and isn't read (SnippetVariables.Preview).
+        var preview = Ui.Text(" ", TextRole.Body, Sheet.SecondaryBrush);
+        preview.TextTrimming = TextTrimming.CharacterEllipsis;
+        var arrow = Ui.Icon(Glyphs.ArrowRight, IconSize.Small, Ui.Tertiary);
+        arrow.VerticalAlignment = VerticalAlignment.Center;
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(arrow, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+        var previewRow = new Grid { ColumnSpacing = Space.S };
+        previewRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        previewRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        Grid.SetColumn(preview, 1);
+        previewRow.Children.Add(arrow);
+        previewRow.Children.Add(preview);
+        void Preview()
+        {
+            var text = SnippetVariables.Preview(_draftExpansion, SnippetVariables.Moment.Of(DateTime.Now),
+                                                Localization.Resolved.RawValue(), L("剪贴板内容", "clipboard"));
+            // The line keeps its height while the text is empty.
+            preview.Text = text.Length > 0 ? text : " ";
+            previewRow.Opacity = text.Length > 0 ? 1 : 0;
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(preview, L($"现在会插入：{text}", $"Goes in now: {text}"));
+        }
 
         // Another snippet already has this trigger (compared the way dictations are searched for it).
         void Update()
@@ -1149,6 +1203,7 @@ public sealed class StylePage : PageBase
         {
             _draftExpansion = Normalize(expansion.Text);
             Update();
+            Preview();
         };
         cancel.Click += (_, _) =>
         {
@@ -1164,6 +1219,7 @@ public sealed class StylePage : PageBase
             RenderSnippets();
         };
         Update();
+        Preview();
 
         // WO-97: a variable clicked in the list goes in at the caret, over the selection if there is one (at the end
         // when the text was never clicked into), and the caret goes after it. As macOS.
@@ -1180,31 +1236,49 @@ public sealed class StylePage : PageBase
             expansion.Select(start + token.Length, 0);
         }
 
-        // WO-94: what can go in braces, behind a "?", as macOS' Variables.
+        // WO-180: the variables as chips under the text; every one, with the custom formats and "{{", from All variables.
+        var chips = new ChipPanel();
+        foreach (var (token, meaning) in VariableEntries().Where(entry => !entry.Token.Contains(':') && entry.Token != "{{"))
+        {
+            chips.Children.Add(VariableChip(token, meaning, InsertVariable));
+        }
         var variablesList = SnippetVariablesList(InsertVariable);
-        variablesList.Visibility = _showsVariables ? Visibility.Visible : Visibility.Collapsed;
         var variablesLabel = L("可以写在内容里的变量", "Variables you can use in the text");
+        // Right while closed, down while open, as a fold's (FoldGroup).
+        var turn = new RotateTransform();
+        var chevron = Ui.Icon(Glyphs.ChevronRight, IconSize.Small, Sheet.SecondaryBrush);
+        chevron.VerticalAlignment = VerticalAlignment.Center;
+        chevron.RenderTransformOrigin = new Windows.Foundation.Point(0.5, 0.5);
+        chevron.RenderTransform = turn;
         var variables = new Button
         {
             Content = new StackPanel
             {
                 Orientation = Orientation.Horizontal, Spacing = Space.XS,
-                Children = { Ui.Icon(Glyphs.Help, IconSize.Small, Ui.Secondary), Ui.Text(L("变量", "Variables"), TextRole.Caption, Ui.Secondary) },
+                Children = { Ui.Text(L("全部变量", "All variables"), TextRole.Detail, Sheet.SecondaryBrush), chevron },
             },
             Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
             BorderThickness = new Thickness(0),
             Padding = new Thickness(Space.XS),
+            Margin = new Thickness(-Space.XS, 0, 0, 0),
             VerticalAlignment = VerticalAlignment.Center,
         };
         ToolTipService.SetToolTip(variables, variablesLabel);
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(variables, variablesLabel);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(variables, L("全部变量", "All variables"));
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(variables, variablesLabel);
+        void ShowVariables()
+        {
+            variablesList.Visibility = _showsVariables ? Visibility.Visible : Visibility.Collapsed;
+            turn.Angle = _showsVariables ? 90 : 0;
+        }
+        ShowVariables();
         variables.Click += (_, _) =>
         {
             _showsVariables = !_showsVariables;
-            variablesList.Visibility = _showsVariables ? Visibility.Visible : Visibility.Collapsed;
+            ShowVariables();
         };
 
-        // Variables, then why it can't be saved (in the room left, so it's never pushed out of sight), then the buttons.
+        // All variables, then why it can't be saved (in the room left, so it's never pushed out of sight), then the buttons.
         var footer = new Grid { ColumnSpacing = 8 };
         footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         footer.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -1216,11 +1290,34 @@ public sealed class StylePage : PageBase
         Grid.SetColumn(buttons, 2);
         footer.Children.Add(buttons);
         // On the column's edges, as the rows (round 11).
+        var expansionLabel = Ui.Text(expansionTitle, TextRole.Detail, Sheet.SecondaryBrush);
+        expansionLabel.Margin = new Thickness(0, Space.XS, 0, 0);
         return new StackPanel
         {
             Spacing = 8, Padding = new Thickness(0, Space.M, 0, Space.M),
-            Children = { SheetBox(trigger), expansion, variablesList, footer },
+            Children =
+            {
+                Ui.Text(triggerTitle, TextRole.Detail, Sheet.SecondaryBrush), SheetBox(trigger), expansionLabel, expansion,
+                chips, previewRow, variablesList, footer,
+            },
         };
+    }
+
+    /// <summary>
+    /// One variable under a snippet's text (WO-180): a click puts it in at the caret, the tooltip says what it writes. As
+    /// macOS' SnippetVariableChip.
+    /// </summary>
+    private static Button VariableChip(string token, string meaning, Action<string> insert)
+    {
+        var text = Ui.Text(token, TextRole.Caption, Sheet.PrimaryBrush);
+        text.FontFamily = new FontFamily(TokenFamily);
+        var chip = new Button { Content = text };
+        Sheet.Shape(chip);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(chip, L($"插入 {token}", $"Insert {token}"));
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(chip, meaning);
+        ToolTipService.SetToolTip(chip, meaning);
+        chip.Click += (_, _) => insert(token);
+        return chip;
     }
 
     /// <summary>

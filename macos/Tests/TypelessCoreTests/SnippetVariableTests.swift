@@ -111,6 +111,24 @@ import Testing
         #expect(!SnippetVariables.hasVariables("{{time} {name}"))
     }
 
+    /// WO-180: the editor's live line, with a word where the clipboard would go (shared with the Windows tests). It takes
+    /// no way to read the clipboard, so its text can't come from there.
+    @Test func previewsNeverReadTheClipboard() throws {
+        let root = try #require(try JSONSerialization.jsonObject(with: Self.fixture()) as? [String: Any])
+        let cases = try #require(root["previews"] as? [[String: Any]])
+        #expect(cases.count >= 6)
+        for c in cases {
+            let id = c["id"] as? String ?? ""
+            let expansion = try #require(c["expansion"] as? String)
+            let now = try #require(c["now"] as? String)
+            let language = try #require(c["language"] as? String)
+            let word = try #require(c["clipboardWord"] as? String)
+            let expected = try #require(c["expected"] as? String)
+            let actual = SnippetVariables.preview(expansion, now: Self.moment(now), language: language, clipboardWord: word)
+            #expect(Self.same(actual, expected), "\(id): \(actual)")
+        }
+    }
+
     /// WO-97: a preview's cut falls before a token, never inside it (shared with the Windows tests).
     @Test func sharedPreviewCuts() throws {
         let root = try #require(try JSONSerialization.jsonObject(with: Self.fixture()) as? [String: Any])

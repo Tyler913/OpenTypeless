@@ -85,6 +85,25 @@ public class SnippetVariableTests
         Assert.Equal(60, SnippetVariables.PreviewLimit);
     }
 
+    /// <summary>
+    /// WO-180: the editor's live line, with a word where the clipboard would go (shared with the macOS tests). It takes no
+    /// way to read the clipboard, so its text can't come from there; the same expansion in a dictation does read it.
+    /// </summary>
+    [Fact]
+    public void PreviewsNeverReadTheClipboard()
+    {
+        var cases = Fixture()["previews"]!.AsArray();
+        Assert.True(cases.Count >= 6);
+        foreach (var node in cases)
+        {
+            var actual = SnippetVariables.Preview((string)node!["expansion"]!, Moment(node["now"]!), (string)node["language"]!, (string)node["clipboardWord"]!);
+            Assert.True((string)node["expected"]! == actual, $"{node["id"]}: {actual}");
+        }
+        var parameters = typeof(SnippetVariables).GetMethod(nameof(SnippetVariables.Preview))!.GetParameters();
+        Assert.DoesNotContain(parameters, p => typeof(Delegate).IsAssignableFrom(p.ParameterType) || p.ParameterType == typeof(SnippetVariables.Context));
+        Assert.Contains("clipboard", SnippetVariables.Preview("Meeting with {clipboard}", new SnippetVariables.Moment(2026, 12, 23, 9, 0), "en", "clipboard"), StringComparison.Ordinal);
+    }
+
     /// <summary>Without variables the text is what the plain expansion gives, and the marker never reaches it.</summary>
     [Fact]
     public void PlainSnippetsAreUnchanged()

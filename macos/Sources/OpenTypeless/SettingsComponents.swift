@@ -467,8 +467,8 @@ struct SheetSegmented<Value: Hashable>: View {
 
 /// What a clean-up strength does, for the Models page's Clean up with AI row and Vocabulary & Style's AI clean-up section
 /// alike: a line, the "?" that explains every strength, and one fixed sentence (round 9 §4.9, "settings that teach") as
-/// said (Off) or as it goes in, the words it drops struck through in the sheet's secondary colour as History shows a
-/// change. The sentences are fixed pairs (`UiLines`), not a model's output. As Windows' `StrengthText`.
+/// said, the words the strength drops struck through, and as it goes in, finished (WO-180). The sentences are fixed pairs
+/// (`UiLines`), not a model's output. As Windows' `StrengthText`.
 enum StrengthText {
     /// What the clean-up does at `strength`, in a line.
     static func line(_ strength: PolishStrength) -> String {
@@ -495,32 +495,16 @@ enum StrengthText {
         }
     }
 
-    /// The result with the words it drops struck through in the secondary colour; Off, the sentence as said.
-    static func attributed(_ strength: PolishStrength) -> AttributedString {
-        let raw = UiLines.strengthSampleRaw
-        guard strength != .off, let segments = CleanupDiff.diff(raw: raw, cleaned: result(strength), ignoringCase: true) else {
-            return AttributedString(result(strength))
-        }
-        var text = AttributedString()
-        for index in segments.indices {
-            let segment = segments[index]
-            var run = AttributedString(segment.text)
-            if segment.kind == .removed {
-                // The words struck, the spaces round them plain, as History draws them.
-                let parts = CleanupDiff.strikeParts(segment.text)
-                var body = AttributedString(parts.body)
-                body[AttributeScopes.SwiftUIAttributes.ForegroundColorAttribute.self] = Sheet.secondary
-                body[AttributeScopes.SwiftUIAttributes.StrikethroughStyleAttribute.self] = Text.LineStyle.single
-                run = AttributedString(parts.lead) + body + AttributedString(parts.trail)
+    /// The sentence as said, the words `strength` drops struck through in the tertiary colour (WO-180, Style's Before line,
+    /// `CleanupDiff.struckRuns`); Off drops none.
+    static func before(_ strength: PolishStrength) -> AttributedString {
+        CleanupDiff.struckRuns(raw: UiLines.strengthSampleRaw, cleaned: result(strength)).reduce(into: AttributedString()) { line, run in
+            var text = AttributedString(run.text)
+            if run.isStruck {
+                text[AttributeScopes.SwiftUIAttributes.ForegroundColorAttribute.self] = Color(nsColor: .tertiaryLabelColor)
+                text[AttributeScopes.SwiftUIAttributes.StrikethroughStyleAttribute.self] = Text.LineStyle.single
             }
-            text.append(run)
-            // A space after a struck run that would touch the next word, as History draws it (not between CJK).
-            if segment.kind == .removed, index + 1 < segments.count,
-               let last = segment.text.unicodeScalars.last, let first = segments[index + 1].text.unicodeScalars.first,
-               !last.properties.isWhitespace, !first.properties.isWhitespace, !(last.value >= 0x2E80 && first.value >= 0x2E80) {
-                text.append(AttributedString(" "))
-            }
+            line.append(text)
         }
-        return text
     }
 }

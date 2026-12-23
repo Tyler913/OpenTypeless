@@ -381,6 +381,48 @@ public static class Sheet
     }
 
     /// <summary>
+    /// A sheet's prominent button (WO-180, a snippet's Save): <see cref="Accent"/> with <see cref="OnAccent"/> text, the
+    /// height and corners of the buttons beside it, dimmed while it can't be pressed. As macOS'
+    /// <c>SheetButtonStyle(prominent: true)</c>. In high contrast, the system's accent button.
+    /// </summary>
+    public static Button Prominent(string text)
+    {
+        var button = new Button
+        {
+            Content = text,
+            Style = (Style)Application.Current.Resources["AccentButtonStyle"],
+            CornerRadius = new CornerRadius(ControlRadius),
+            MinHeight = ControlHeight,
+            Height = ControlHeight,
+            FontSize = Ui.SizeOf(TextRole.RowTitle),
+            Padding = new Thickness(Space.M, 0, Space.M, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        if (Brand.HighContrast) return button;
+        foreach (var (name, theme) in new[] { ("Light", ElementTheme.Light), ("Dark", ElementTheme.Dark) })
+        {
+            SolidColorBrush Of((uint Light, uint Dark) token, double opacity = 1) => new(Brand.Of(token, theme)) { Opacity = opacity };
+            var clear = new SolidColorBrush(Colors.Transparent);
+            button.Resources.ThemeDictionaries[name] = new ResourceDictionary
+            {
+                ["AccentButtonBackground"] = Of(Accent),
+                ["AccentButtonBackgroundPointerOver"] = Of(Accent, 0.9),
+                ["AccentButtonBackgroundPressed"] = Of(Accent, 0.8),
+                ["AccentButtonBackgroundDisabled"] = Of(Accent, 0.4),
+                ["AccentButtonForeground"] = Of(OnAccent),
+                ["AccentButtonForegroundPointerOver"] = Of(OnAccent),
+                ["AccentButtonForegroundPressed"] = Of(OnAccent),
+                ["AccentButtonForegroundDisabled"] = Of(OnAccent),
+                ["AccentButtonBorderBrush"] = clear,
+                ["AccentButtonBorderBrushPointerOver"] = clear,
+                ["AccentButtonBorderBrushPressed"] = clear,
+                ["AccentButtonBorderBrushDisabled"] = clear,
+            };
+        }
+        return button;
+    }
+
+    /// <summary>
     /// A link-like action at a row's end (§2: "Show log", "Project page"): text only, in the secondary colour. Its text
     /// sits on its own edges (round 11a: it ended 4 px inside the column's edge), the hit area 4 px past them.
     /// </summary>

@@ -413,7 +413,7 @@ public class UsageFormatTests : EnglishUi
         Assert.Equal("$1,234.50", UsageFormat.Money(1234.5));
         Assert.Equal("$0.75", UsageFormat.Rate(0.75));
         Assert.Equal("$0.006", UsageFormat.Rate(0.006));
-        Assert.Equal("$15", UsageFormat.Rate(15));
+        Assert.Equal("$15.00", UsageFormat.Rate(15));
         Assert.Equal("12,345", UsageFormat.Count(12345));
     }
 

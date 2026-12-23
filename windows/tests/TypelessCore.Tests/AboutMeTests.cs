@@ -36,6 +36,10 @@ public class AboutMeTests
             // Cleaning it again changes nothing.
             Assert.Equal(about, new AboutMe(about.Name, about.SignOff, about.Work));
         }
+        foreach (var item in file["signs"]!.AsArray())
+        {
+            Assert.True((bool)item!["signs"]! == Of(item["typed"]!).Signs, (string)item["name"]!);
+        }
         foreach (var item in file["typing"]!.AsArray())
         {
             var field = Enum.GetValues<AboutMeField>().First(f => AboutMe.RawValue(f) == (string)item!["field"]!);

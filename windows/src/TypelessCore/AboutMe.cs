@@ -37,6 +37,9 @@ public sealed record AboutMe
 
     public bool IsEmpty => Name.Length == 0 && SignOff.Length == 0 && Work.Length == 0;
 
+    /// <summary>Whether it says who signs: a name or a sign-off. Without either, a mode's page asks for the name (WO-203).</summary>
+    public bool Signs => Name.Length > 0 || SignOff.Length > 0;
+
     /// <summary>Its fields aren't for a log.</summary>
     public override string ToString() => nameof(AboutMe);
 

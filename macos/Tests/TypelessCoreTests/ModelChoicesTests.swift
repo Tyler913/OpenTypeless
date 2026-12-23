@@ -36,6 +36,8 @@ import Testing
         let input: Double?
         let output: Double?
         let shown: Bool
+        /// What the row says; nil where it shows no price.
+        let text: String?
     }
 
     struct File: Decodable {
@@ -88,9 +90,7 @@ import Testing
             let price = ModelPrice(inputPerMillion: item.input, outputPerMillion: item.output)
             #expect((ModelChoices.price(price) != nil) == item.shown)
             #expect((ModelChoices.priceLine(price) != nil) == item.shown)
-            if let input = item.input, let output = item.output {
-                #expect(ModelChoices.price(price) == "\(UsageFormat.rate(input)) · \(UsageFormat.rate(output))")
-            }
+            #expect(ModelChoices.price(price) == item.text)
         }
         #expect(ModelChoices.price(nil) == nil)
     }

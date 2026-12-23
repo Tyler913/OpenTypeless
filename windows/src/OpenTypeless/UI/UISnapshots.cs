@@ -964,7 +964,7 @@ public static class UISnapshots
         var scale = WindowHelpers.Scale(window.Hwnd);
         var (_, width, height) = SettingsSizes.First(size => size.Prefix == (isEnglish ? "default" : "narrow"));
         var email = SampleModes[0] with { Context = ModeContext.Selection };
-        TrialOutcome.Answered Answer(string text) => new(text, "google/gemini-3.1-flash-lite", ProviderId.OpenRouter, 1.2);
+        TrialOutcome.Answered Answer(string text) => new(text, "google/gemini-3.1-flash-lite", ProviderId.OpenRouter, 1.2, Cost: 0.0004);
         async Task Shown(double distance, string name)
         {
             // Away and back, so the page is built again with the result, at this size.
@@ -1035,7 +1035,7 @@ public static class UISnapshots
         try
         {
             TryIt.Sample = (UiLines.StrengthSampleRaw,
-                new TrialOutcome.Answered(UiLines.StrengthSampleStandard, "google/gemini-3.1-flash-lite", ProviderId.OpenRouter, 1.2), ModeContext.None);
+                new TrialOutcome.Answered(UiLines.StrengthSampleStandard, "google/gemini-3.1-flash-lite", ProviderId.OpenRouter, 1.2, Cost: 0.0004), ModeContext.None);
             await Shown(HomeMode.Dictate, "default", "keys-dictate-en.png");
             TryIt.Sample = null;
             await Shown(HomeMode.Ask, "default", "keys-ask-en.png");
@@ -1259,8 +1259,8 @@ public static class UISnapshots
 
     /// <summary>
     /// WO-195 (with <c>--history-long</c>, en-light-used): <c>keys-mode-examples-&lt;lang&gt;.png</c>, the sample Email
-    /// reply's editor at the size the window opens at, scrolled to its two examples under the instruction, their fold open.
-    /// Nothing is saved. As macOS.
+    /// reply's editor at the size the window opens at, scrolled to its two examples under the instruction, their fold open;
+    /// the second has one field filled and says so (WO-203). Nothing is saved. As macOS.
     /// </summary>
     private static async Task CaptureModeExamples(SettingsWindow window, string directory, AppLanguage language, List<string> log)
     {
@@ -1271,7 +1271,7 @@ public static class UISnapshots
             [
                 new("um tell Jo I'm running ten minutes late, sorry",
                     "Hi Jo,\n\nI'm running ten minutes late. Sorry about that.\n\nBest,\nSam"),
-                new("ask Priya if the invoice went out", "Hi Priya,\n\nHas the invoice gone out?\n\nBest,\nSam"),
+                new("ask Priya if the invoice went out"),
             ]),
         };
         var restore = AppSettings.Shared.ShowSnapshotModes([email, .. SampleModes.Skip(1)], SampleModeKeys);

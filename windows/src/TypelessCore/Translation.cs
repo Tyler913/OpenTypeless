@@ -176,6 +176,19 @@ public sealed record TranslationTarget
     /// </summary>
     public static string ChordCaption(string keys, string name) => keys + " →\u00A0" + Unbreakable(name);
 
+    /// <summary>
+    /// The panel's tile's caption on one line (WO-204), the most of it that <paramref name="fits"/>: the whole chord and the
+    /// target ("Fn + ⇧ → Englisch"), the key added to the dictation key ("+ Shift → English"), the target alone, else its
+    /// short name ("+ Shift → ZH"). What's left out is in the tile's tooltip.
+    /// </summary>
+    public string PanelCaption(string keys, string chord, AppLanguage ui, Func<string, bool> fits)
+    {
+        var name = LocalizedName(ui);
+        var added = "+ " + chord;
+        string[] ways = [ChordCaption(keys, name), ChordCaption(added, name), "→\u00A0" + Unbreakable(name)];
+        return ways.FirstOrDefault(fits) ?? ChordCaption(added, Language?.Badge() ?? Prefix(Id, 10));
+    }
+
     /// <summary>What the recording capsule shows while it records or processes a translation.</summary>
     public string Badge => "→ " + (Language?.Badge() ?? Prefix(Id, 10));
 

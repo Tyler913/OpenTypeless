@@ -69,6 +69,9 @@ public sealed class KeptVersionsDialog
         _dialog.Resources["ContentDialogMaxWidth"] = MaxWidth;
         if (Application.Current.Resources.TryGetValue("DefaultContentDialogStyle", out var style) && style is Style dialogStyle)
             _dialog.Style = dialogStyle;
+        // ContentDialog gives a lone button half its width; Done is as wide as its text, as the rows' buttons are (WO-204).
+        _dialog.Loaded += (_, _) => FitDone();
+        _dialog.Opened += (_, _) => FitDone();
         Fill();
         if (_sample is null)
         {
@@ -151,6 +154,11 @@ public sealed class KeptVersionsDialog
             // Nothing changed (the snapshot's sample, or no folder): the focus stays where it is.
             _refocus = null;
         }
+    }
+
+    private void FitDone()
+    {
+        if (DoneButton() is { } done) done.HorizontalAlignment = HorizontalAlignment.Right;
     }
 
     /// <summary>The dialog's Done (its close button, a part of ContentDialog's template), or null before it's drawn.</summary>

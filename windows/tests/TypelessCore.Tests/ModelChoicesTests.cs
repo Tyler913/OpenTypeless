@@ -63,7 +63,7 @@ public class ModelChoicesTests
             Assert.Equal(shown, ModelChoices.Price(price) is not null);
             Assert.Equal(shown, ModelChoices.PriceLine(price) is not null);
             if (!shown) continue;
-            Assert.Equal($"{UsageFormat.Rate(price.InputPerMillion!.Value)} · {UsageFormat.Rate(price.OutputPerMillion!.Value)}", ModelChoices.Price(price));
+            Assert.Equal((string)item["text"]!, ModelChoices.Price(price));
         }
         Assert.Null(ModelChoices.Price(null));
     }

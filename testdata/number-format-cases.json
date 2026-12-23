@@ -185,7 +185,7 @@
       "language": "en",
       "kind": "rate",
       "value": 15,
-      "text": "$15"
+      "text": "$15.00"
     },
     {
       "language": "en",
@@ -299,7 +299,7 @@
       "language": "fr",
       "kind": "rate",
       "value": 15,
-      "text": "15 $US"
+      "text": "15,00 $US"
     },
     {
       "language": "fr",
@@ -413,7 +413,7 @@
       "language": "de",
       "kind": "rate",
       "value": 15,
-      "text": "15 $"
+      "text": "15,00 $"
     },
     {
       "language": "de",
@@ -527,7 +527,7 @@
       "language": "es",
       "kind": "rate",
       "value": 15,
-      "text": "15 US$"
+      "text": "15,00 US$"
     },
     {
       "language": "es",
@@ -641,7 +641,7 @@
       "language": "pt",
       "kind": "rate",
       "value": 15,
-      "text": "US$ 15"
+      "text": "US$ 15,00"
     },
     {
       "language": "pt",
@@ -755,7 +755,7 @@
       "language": "ru",
       "kind": "rate",
       "value": 15,
-      "text": "15 $"
+      "text": "15,00 $"
     },
     {
       "language": "ru",

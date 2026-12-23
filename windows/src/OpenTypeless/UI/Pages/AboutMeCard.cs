@@ -16,7 +16,7 @@ internal static class AboutMeText
 {
     public static string Heading => L("关于我", "About me");
 
-    /// <summary>Where it's used, under the card and as the link's tooltip.</summary>
+    /// <summary>Where it's used, under the card and as the link's tooltip once there's a name.</summary>
     public static string Caption => L("你的模式和「提问」会用到这些，整理不会。", "Your modes and Ask use this. Clean-up doesn't.");
 
     public static string Title(AboutMeField field) => field switch
@@ -33,6 +33,29 @@ internal static class AboutMeText
         AboutMeField.Work => L("例如：产品设计", "For example: product design"),
         _ => "",
     };
+
+    /// <summary>
+    /// The mode editor's link to the card: "About me ›", or "Add your name ›" while there's neither a name nor a sign-off
+    /// (WO-203), which its tooltip gives the reason for.
+    /// </summary>
+    public static Button Link(AppSettings settings, Action<SettingsAnchor> land)
+    {
+        var link = Sheet.Link("", () => land(Anchor));
+        void Say()
+        {
+            var signs = settings.AboutMe.Signs;
+            var title = signs ? Heading : L("填写你的名字", "Add your name");
+            ((TextBlock)link.Content).Text = title + " ›";
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(link, title);
+            ToolTipService.SetToolTip(link, signs ? Caption
+                : L("落款需要你的名字。你的模式和「提问」会用到，整理不会。",
+                    "A sign-off needs your name. Your modes and Ask use it, clean-up doesn't."));
+        }
+        Say();
+        // Back from the card, where the name may have been typed.
+        link.Loaded += (_, _) => Say();
+        return link;
+    }
 
     /// <summary>Where the card is, for the mode editor's link.</summary>
     public static SettingsAnchor Anchor => new(SettingsPage.Style, Heading);

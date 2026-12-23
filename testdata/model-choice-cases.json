@@ -61,8 +61,9 @@
     {"name": "an empty field stays empty", "models": ["openai/gpt-b"], "current": "openai/gpt-b", "typed": "", "becomes": ""}
   ],
   "prices": [
-    {"input": 0.25, "output": 1.5, "shown": true},
-    {"input": 0, "output": 0, "shown": true},
+    {"input": 0.25, "output": 1.5, "shown": true, "text": "$0.25 · $1.50"},
+    {"input": 3, "output": 15, "shown": true, "text": "$3.00 · $15.00"},
+    {"input": 0, "output": 0, "shown": true, "text": "$0 · $0"},
     {"input": 0.25, "output": null, "shown": false},
     {"input": null, "output": null, "shown": false}
   ]

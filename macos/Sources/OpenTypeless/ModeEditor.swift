@@ -118,10 +118,10 @@ struct ModeEditor<Key: View, KeyProblem: View>: View {
                         Text(counter).textStyle(.detail, numeric: true).foregroundStyle(Sheet.secondary)
                     }
                     // Who is speaking, which the instruction can call for (WO-186); no taller than the label.
-                    Button(AboutMeText.heading + " ›") { self.navigation.land(on: AboutMeText.anchor) }
+                    Button(AboutMeText.link(settings.aboutMe).title) { self.navigation.land(on: AboutMeText.anchor) }
                         .buttonStyle(SheetLinkButtonStyle())
                         .frame(height: Space.l)
-                        .help(AboutMeText.caption)
+                        .help(AboutMeText.link(settings.aboutMe).help)
                 }
                 // The text fades at the edges it's scrolled past (WO-133). The box is always as tall as its most lines, so
                 // the page doesn't move under the hands that type in it.

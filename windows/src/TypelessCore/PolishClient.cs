@@ -511,6 +511,12 @@ public sealed partial class ApiClient
                         ? Prompts.SanitizeCommandOutput(text.ToString(), selection, transcript)
                         : Prompts.SanitizePolishOutput(text.ToString(), options.Relayout ? Prompts.RelayoutReminder : Prompts.Reminder(options.Translation, options.Strength),
                                                        sentContext);
+                    // What a model puts round a clean-up comes off, when it wasn't said (WO-213). The partial answers keep it: nothing
+                    // shows them, they only move the bar.
+                    if (options is { CustomInstruction: null, Ask: false, Selection: null, Translation: null, Relayout: false })
+                    {
+                        cleaned = CleanupAnswer.Tidied(cleaned, transcript);
+                    }
                     if (cleaned.Length == 0) throw ApiException.BadResponse(L("模型返回了空内容", "the model returned nothing"));
                     if (usage is null || (usage.InputTokens == null && usage.OutputTokens == null && usage.Cost == null))
                     {

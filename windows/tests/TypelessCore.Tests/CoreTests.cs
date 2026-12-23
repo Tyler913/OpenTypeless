@@ -319,11 +319,31 @@ public class JoinerTests
     {
         Assert.Equal("我想做一个语音输入软件。", TranscriptJoiner.Join(["我想做一个", "语音输入软件。"]));
         Assert.Equal("Hello there general Kenobi.", TranscriptJoiner.Join(["Hello there", "general Kenobi."]));
-        Assert.Equal("用 SwiftUI写界面", TranscriptJoiner.Join(["用 SwiftUI", "写界面"]));
         Assert.Equal("Está listo. ¿Lo mandamos? (sí), hoy", TranscriptJoiner.Join(["Está listo.", "¿Lo mandamos?", "(sí)", ", hoy"]));
         Assert.Equal("done. Next", TranscriptJoiner.Join(["done.", " Next"]));
         Assert.Equal("a", TranscriptJoiner.Join(["", "  a ", ""]));
     }
+
+    /// <summary>WO-214: the same on both platforms (testdata/joining-cases.json).</summary>
+    [Fact]
+    public void SharedJoiningCases()
+    {
+        var cases = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(TestData(), "joining-cases.json")))!;
+        foreach (var item in cases["cases"]!.AsArray())
+        {
+            var parts = item!["parts"]!.AsArray().Select(part => (string)part!).ToList();
+            Assert.Equal((string)item["text"]!, TranscriptJoiner.Join(parts));
+            // A part at a time, as a clean-up's parts are joined.
+            Assert.Equal((string)item["text"]!, SegmentedPolish.Join(parts));
+        }
+        foreach (var item in cases["japanese"]!.AsArray())
+        {
+            Assert.True(TranscriptJoiner.IsJapanese((string)item!["text"]!) == (bool)item["japanese"]!, (string)item["text"]!);
+        }
+    }
+
+    private static string TestData([System.Runtime.CompilerServices.CallerFilePath] string source = "") =>
+        Path.Combine(Path.GetDirectoryName(source)!, "..", "..", "..", "testdata");
 
     [Fact]
     public void KoreanChunksGetASpace()

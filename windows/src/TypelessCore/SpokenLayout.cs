@@ -96,6 +96,7 @@ public static class SpokenLayout
         var pieces = Clauses(transcript);
         if (!pieces.Any(piece => LineBreaks(piece.Clause) != null)) return transcript;
         var result = new StringBuilder();
+        var japanese = TranscriptJoiner.IsJapanese(transcript);
         var afterBreak = false;
         for (var index = 0; index < pieces.Count; index++)
         {
@@ -119,7 +120,7 @@ public static class SpokenLayout
                 }
             }
             char? previous = result.Length > 0 ? result[result.Length - 1] : null;
-            result.Append(WithoutLineBreaks(separator, previous, next));
+            result.Append(WithoutLineBreaks(separator, previous, next, japanese));
             afterBreak = false;
         }
         return result.ToString();
@@ -127,13 +128,17 @@ public static class SpokenLayout
 
     /// <summary>
     /// <paramref name="separator"/> with the line breaks speech recognition put in (and the spaces around them) as one space,
-    /// or none where the text on either side is Chinese or Japanese, or at the end.
+    /// or none where the text on either side is Chinese or Japanese (but for Chinese next to a Latin word, see
+    /// <see cref="TranscriptJoiner.SpacedFromLatin"/>), or at the end.
     /// </summary>
-    internal static string WithoutLineBreaks(string separator, char? previous, char? next)
+    internal static string WithoutLineBreaks(string separator, char? previous, char? next, bool japanese = false)
     {
         if (!separator.Any(IsNewline)) return separator;
         var kept = new string(separator.Where(c => !char.IsWhiteSpace(c)).ToArray());
         char? lastKept = kept.Length > 0 ? kept[kept.Length - 1] : previous;
+        if (lastKept is { } a && next is { } b
+            && ((SnippetExpander.IsLatinWord(a) && TranscriptJoiner.SpacedFromLatin(b, japanese))
+                || (SnippetExpander.IsLatinWord(b) && TranscriptJoiner.SpacedFromLatin(a, japanese)))) return kept + " ";
         return Joins(lastKept) || Joins(next) ? kept : kept + " ";
 
         static bool Joins(char? character) =>

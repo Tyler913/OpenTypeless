@@ -131,7 +131,6 @@ struct JoinerTests {
     @Test func testJoin() {
         XCTAssertEqual(TranscriptJoiner.join(["我想做一个", "语音输入软件。"]), "我想做一个语音输入软件。")
         XCTAssertEqual(TranscriptJoiner.join(["Hello there", "general Kenobi."]), "Hello there general Kenobi.")
-        XCTAssertEqual(TranscriptJoiner.join(["用 SwiftUI", "写界面"]), "用 SwiftUI写界面")
         XCTAssertEqual(TranscriptJoiner.join(["Está listo.", "¿Lo mandamos?", "(sí)", ", hoy"]), "Está listo. ¿Lo mandamos? (sí), hoy")
         XCTAssertEqual(TranscriptJoiner.join(["done.", " Next"]), "done. Next")
         XCTAssertEqual(TranscriptJoiner.join(["", "  a ", ""]), "a")
@@ -331,6 +330,26 @@ extension WAVTests {
 }
 
 extension JoinerTests {
+    private struct JoiningFile: Decodable {
+        struct Case: Decodable { let id: String; let parts: [String]; let text: String }
+        struct Language: Decodable { let text: String; let japanese: Bool }
+        let cases: [Case]
+        let japanese: [Language]
+    }
+
+    /// WO-214: the same on both platforms (testdata/joining-cases.json).
+    @Test func sharedJoiningCases() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let data = try Data(contentsOf: root.appendingPathComponent("testdata/joining-cases.json"))
+        let file = try JSONDecoder().decode(JoiningFile.self, from: data)
+        for item in file.cases {
+            #expect(TranscriptJoiner.join(item.parts) == item.text, "\(item.id)")
+            // A part at a time, as a clean-up's parts are joined.
+            #expect(SegmentedPolish.join(item.parts) == item.text, "\(item.id)")
+        }
+        for item in file.japanese { #expect(TranscriptJoiner.isJapanese([item.text]) == item.japanese, "\(item.text)") }
+    }
 
     @Test func koreanSpacingSurvivesEmptyChunksAndPunctuation() {
         #expect(TranscriptJoiner.join([" 오늘은 ", "\n", "좋아요", ",", "정말", "!", "Next", "한국어", "123"]) == "오늘은 좋아요, 정말! Next 한국어 123")

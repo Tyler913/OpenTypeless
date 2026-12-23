@@ -24,8 +24,10 @@ def script(count):
     return [WORDS[(i * 7) % len(WORDS)] for i in range(count)]
 
 
-def samples(words):
-    out = [0] * int(0.6 * SAMPLE_RATE)
+def samples(words, lead=0.6, tail=1.2):
+    """`words` as sound, after `lead` seconds of silence and before `tail` of it (0: the key is let go of right after the
+    last word, so no pause lets the apps send it ahead of time)."""
+    out = [0] * int(lead * SAMPLE_RATE)
     fade = int(0.01 * SAMPLE_RATE)
     length = int(WORD_SECONDS * SAMPLE_RATE)
     for index, word in enumerate(words):
@@ -34,13 +36,13 @@ def samples(words):
             envelope = min(1.0, n / fade, (length - n) / fade)
             out.append(int(0.35 * 32767 * envelope * math.sin(2 * math.pi * frequency * n / SAMPLE_RATE)))
         last = index == len(words) - 1
-        gap = 1.2 if last else PAUSE_SECONDS if (index + 1) % PHRASE == 0 else GAP_SECONDS
+        gap = tail if last else PAUSE_SECONDS if (index + 1) % PHRASE == 0 else GAP_SECONDS
         out.extend([0] * int(gap * SAMPLE_RATE))
     return out
 
 
-def write(path, words):
-    data = samples(words)
+def write(path, words, lead=0.6, tail=1.2):
+    data = samples(words, lead, tail)
     with wave.open(str(path), "wb") as wav:
         wav.setnchannels(1)
         wav.setsampwidth(2)

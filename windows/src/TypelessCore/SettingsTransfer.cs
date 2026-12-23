@@ -43,7 +43,7 @@ public static class SettingsTransfer
         ["commandModeEnabled"] = Kind.Bool, ["extraInstructions"] = Kind.Text, ["fileCleanUp"] = Kind.Bool,
         ["fitToSurroundingText"] = Kind.Bool, ["handsFreePause"] = Kind.Integer, ["historyRetention"] = Kind.Text, ["hudPosition"] = Kind.Text,
         ["keepMicrophoneWarm"] = Kind.Bool, ["language"] = Kind.Text, ["learnFromEdits"] = Kind.Bool,
-        ["learnStyle"] = Kind.Bool, ["livePreview"] = Kind.Bool, ["maxRecordingMinutes"] = Kind.Integer,
+        ["learnStyle"] = Kind.Bool, ["livePreview"] = Kind.Bool, ["maxRecordingMinutes"] = Kind.Integer, ["modeDigits"] = Kind.Bool,
         ["muteWhileRecording"] = Kind.Bool, ["onDeviceWhenOffline"] = Kind.Bool, ["otherAudio"] = Kind.Text,
         ["playSounds"] = Kind.Bool,
         ["polishBackupEnabled"] = Kind.Bool, ["polishBackupModel"] = Kind.Text, ["polishBackupProvider"] = Kind.Text,

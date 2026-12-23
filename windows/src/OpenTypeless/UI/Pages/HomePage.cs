@@ -244,7 +244,8 @@ public sealed class HomePage : PageBase
             }
             rest.Append(ledger.Days.Count).Append(':').Append(days.ToHashCode()).Append('|')
                 .Append(ledger.Today(today)).Append(ledger.Month(today)).Append(ledger.Totals())
-                .Append(_settings.ActiveSpendLimit).Append('|').Append(SpendHelp()).Append('|');
+                .Append(_settings.ActiveSpendLimit).Append('|').Append(SpendHelp()).Append('|')
+                .Append(OffersMode(ledger.Totals())).Append('|');
         }
         var recent = new System.Text.StringBuilder();
         foreach (var record in _history.Records.Where(r => r.OutputText.Length > 0).Take(RecentRows))
@@ -374,7 +375,9 @@ public sealed class HomePage : PageBase
             body.Add(GoldenRow(StatTiles(all, todayTotals, month, wpm),
                                SectionCard(L("活跃度", "Activity"), null, heatmap, ActivityHeatmap.Legend(Brand.ThemeOf(this)),
                                            caption: StreakLine(streaks))));
-            // Then Recent (WO-39's five rows), under the grid.
+            // WO-210: once, to someone who dictates and has no mode of their own.
+            if (OffersMode(all)) body.Add(TeachRow());
+            // Then Recent (WO-39's five rows).
             _recentCard = Recent();
             if (_recentCard is { } recent) body.Add(recent);
             if (all.Unpriced > 0)
@@ -1497,6 +1500,88 @@ public sealed class HomePage : PageBase
             list.Children.Add(RecentRow(record));
         }
         return SectionCard(L("最近", "Recent"), null, list, all);
+    }
+
+    /// <summary>
+    /// Whether the page offers "Teach a mode" (WO-210, <see cref="TeachMode"/>): never beside its notices, and in the pictures
+    /// only where one shows it.
+    /// </summary>
+    private bool OffersMode(UsageTotals all)
+    {
+        var settled = UISnapshots.Active ? !UISnapshots.TeachesMode : _settings.TeachModeSettled;
+        var hasNotice = all.Unpriced > 0 || SetupIssues.Current(_settings).Count > 0;
+        return TeachMode.IsOffered(all.Dictations, _settings.CustomModes.Count, settled, hasNotice);
+    }
+
+    /// <summary>
+    /// "Teach a mode" (WO-210): a quiet row that looks like the modes' tiles, the rest of it opening Keys &amp; modes › Your
+    /// modes, where the examples and a blank one wait, and ✕ at its end. Either ends the offer for good. As macOS'
+    /// <c>TeachModeRow</c>.
+    /// </summary>
+    private Border TeachRow()
+    {
+        var title = L("教一个你自己的模式", "Teach a mode");
+        var line = L("告诉它怎么改写你的话，比如“写成回复邮件”，再给它一个按键。",
+                     "Say how to rewrite your words, such as “reply as an email”, and give it a key of its own.");
+        var icon = Ui.Icon(Glyphs.Sparkle, IconSize.Large, PageHue.Brush(SettingsPage.Keys));
+        icon.VerticalAlignment = VerticalAlignment.Center;
+        var words = new StackPanel
+        {
+            Spacing = 2, VerticalAlignment = VerticalAlignment.Center,
+            Children = { Ui.Text(title, TextRole.Headline, wrap: true), Ui.Text(line, TextRole.Caption, foreground: Ui.Secondary, wrap: true) },
+        };
+        Grid.SetColumn(words, 1);
+        var chevron = Ui.Icon(Glyphs.ChevronRight, IconSize.Small, Ui.Secondary);
+        chevron.VerticalAlignment = VerticalAlignment.Center;
+        Grid.SetColumn(chevron, 2);
+        var open = new Button
+        {
+            Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+            BorderThickness = new Thickness(0),
+            Padding = new Thickness(0, Space.M, 0, Space.M),
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            Content = new Grid
+            {
+                ColumnSpacing = Space.M,
+                ColumnDefinitions =
+                {
+                    new ColumnDefinition { Width = GridLength.Auto },
+                    new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
+                    new ColumnDefinition { Width = GridLength.Auto },
+                },
+                Children = { icon, words, chevron },
+            },
+        };
+        AutomationProperties.SetName(open, title);
+        AutomationProperties.SetFullDescription(open, line);
+        open.Click += (_, _) =>
+        {
+            // The page has gone when the setting changes, so it isn't drawn again for nobody.
+            _window.Land(new SettingsAnchor(SettingsPage.Keys, HomeModes.SectionTitle, L("你的模式", "Your modes")));
+            _settings.TeachModeSettled = true;
+        };
+        var close = StylePage.RemoveButton(L("不再显示", "Don't show again"));
+        // Its glyph, not its padding, at the row's edge.
+        close.Margin = new Thickness(0, 0, -Space.S, 0);
+        close.Click += (_, _) =>
+        {
+            _settings.TeachModeSettled = true;
+            RenderIfChanged();
+        };
+        Grid.SetColumn(close, 1);
+        var card = HomeCard(new Grid
+        {
+            ColumnSpacing = Space.M,
+            ColumnDefinitions =
+            {
+                new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
+                new ColumnDefinition { Width = GridLength.Auto },
+            },
+            Children = { open, close },
+        });
+        card.Padding = new Thickness(Space.L, 0, Space.L, 0);
+        return card;
     }
 
     /// <summary>One row, 44 tall.</summary>

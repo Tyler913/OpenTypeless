@@ -11,7 +11,7 @@ namespace OpenTypeless.UI;
 
 /// <summary>
 /// What a mode of the speaker's own does and where it runs, on the page every mode has (<see cref="ModePage"/>, WO-194;
-/// WO-170: it was a fold in a column). On the left the name, with a counter from 20 / 24, and the instruction in a box 12 lines tall,
+/// WO-170: it was a fold in a column). On the left its sample (<see cref="FixedModeSample"/>, WO-201), the name, with a counter from 20 / 24, and the instruction in a box 12 lines tall,
 /// with a counter from 1,200 / 1,500 and a link to Style's About me (WO-186), and a trial of it (<see cref="TryIt"/>, WO-178); on the right whether it's on, its key (<see cref="ShowKey"/>, the page's own
 /// recorder), the apps it runs in (<see cref="ModeApps"/>), its context (WO-152), its model (WO-171), and Delete, which the
 /// page's list can undo. Each field is kept by itself as it's typed (<see cref="CustomModes.Edited"/>, WO-177); one that isn't
@@ -49,6 +49,10 @@ internal sealed class ModeEditor : UserControl
     private readonly ToggleSwitch _on;
     private readonly CardRow _keyRow;
     private readonly TextBlock _keyProblem = ModePage.Note(Brand.WarningBrush);
+    /// <summary>The digit that switches a running dictation to this mode (WO-207), and the switch for all of them.</summary>
+    private readonly CardRow _digitCard = new() { Title = L("说话时", "While you speak") };
+    private readonly KeyCaps _digitCaps = new() { VerticalAlignment = VerticalAlignment.Center };
+    private readonly ToggleSwitch _digits;
     private readonly CardRow _appsRow;
     private readonly ChipPanel _chips = new() { Margin = new Thickness(0, 0, 0, Space.M) };
     private readonly DropDownButton _addApp;
@@ -63,6 +67,19 @@ internal sealed class ModeEditor : UserControl
     private readonly PickerChoice _sameAsCleanUp = new();
     /// <summary>A trial of the mode, under its instruction (WO-178).</summary>
     private readonly TryIt _trial;
+    /// <summary>The top of its page (WO-201): its first complete example, or its last trial, or its starter's sample.</summary>
+    private readonly FixedModeSample _sample = new(isOwn: true);
+    /// <summary>What the last trial gave while the page is open.</summary>
+    private ModeExample? _tried;
+    /// <summary>
+    /// The sample of the starter the mode was made from, while its instruction is still the starter's as the page opens; it stays
+    /// as the instruction is changed.
+    /// </summary>
+    private readonly ModeSample? _starterSample;
+
+    /// <summary>The mode's texts as they were kept last: a box that still has them follows the mode (WO-199).</summary>
+    private string _keptName;
+    private string _keptInstruction;
 
     /// <summary>The mode's ID.</summary>
     public string Id { get; }
@@ -77,6 +94,8 @@ internal sealed class ModeEditor : UserControl
     {
         _window = window;
         Id = mode.Id;
+        _keptName = mode.Name;
+        _keptInstruction = mode.Instruction;
         IsTabStop = false;
 
         var draft = Drafts.Of(mode.Id);
@@ -102,6 +121,8 @@ internal sealed class ModeEditor : UserControl
 
         // What it does.
         var text = new CardSection { Title = ModePage.Does };
+        _starterSample = ModeSamples.Starter(draft?.Instruction ?? mode.Instruction);
+        text.Body.Add(_sample);
         var nameRow = new CardRow
         {
             Title = L("名称", "Name"),
@@ -122,10 +143,9 @@ internal sealed class ModeEditor : UserControl
         _instructionCount.VerticalAlignment = VerticalAlignment.Center;
         head.Children.Add(_instructionCount);
         // Who is speaking, which the instruction can call for (WO-186); no taller than the label.
-        var aboutMe = Sheet.Link(AboutMeText.Heading + " ›", () => _window.Land(AboutMeText.Anchor));
+        var aboutMe = AboutMeText.Link(_settings, anchor => _window.Land(anchor));
         aboutMe.MinHeight = 0;
         aboutMe.Height = Space.L + Space.XS;
-        ToolTipService.SetToolTip(aboutMe, AboutMeText.Caption);
         Grid.SetColumn(aboutMe, 2);
         head.Children.Add(aboutMe);
         text.Body.Add(new StackPanel
@@ -136,6 +156,11 @@ internal sealed class ModeEditor : UserControl
             Children = { head, EditorFade.Around(_instruction), _instructionProblem, new ModeExamplesSection(mode.Id) },
         });
         _trial = new TryIt(window, mode.Id);
+        _trial.Answered = pair =>
+        {
+            _tried = pair;
+            if (_settings.CustomModeById(Id) is { } now) ShowSample(now);
+        };
         text.Body.Add(_trial);
 
         // How it runs.
@@ -144,6 +169,13 @@ internal sealed class ModeEditor : UserControl
         options.Body.Add(new CardRow { Title = L("开", "On"), Trailing = _on });
         _keyRow = new CardRow { Title = L("按键", "Key"), Help = L("按住说话，松开后运行这个模式", "Hold to speak; let go to run the mode") };
         options.Body.Add(new StackPanel { Children = { _keyRow, _keyProblem } });
+        _digits = GeneralPage.Toggle(_settings.ModeDigits, on => _settings.ModeDigits = on);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_digits, _digitCard.Title);
+        _digitCard.Trailing = new StackPanel
+        {
+            Orientation = Orientation.Horizontal, Spacing = Sheet.ControlGap, Children = { _digitCaps, _digits },
+        };
+        options.Body.Add(_digitCard);
         _addApp = new DropDownButton { Content = L("添加应用", "Add app") };
         _addApp.Flyout = AddAppMenu();
         _appsRow = new CardRow { Title = L("运行于", "Runs in"), DetailBelow = true, Trailing = _addApp };
@@ -191,16 +223,55 @@ internal sealed class ModeEditor : UserControl
         if (draft != null) Save();
     }
 
-    /// <summary>Follows the mode as it's kept now, but for its texts, which are the boxes'.</summary>
+    /// <summary>Follows the mode as it's kept now, but for a text that's being typed, which is its box's.</summary>
     public void Refresh()
     {
         if (_settings.CustomModeById(Id) is not { } mode) return;
         if (_on.IsOn != mode.IsOn) _on.IsOn = mode.IsOn;
         var context = Math.Max(0, Array.IndexOf(ContextChoices, mode.Context ?? ModeContext.None));
         if (_context.SelectedIndex != context) _context.SelectedIndex = context;
+        FollowTexts(mode);
+        ShowDigit();
         ShowApps();
         ShowModel(mode);
+        ShowSample(mode);
     }
+
+    /// <summary>
+    /// The keys that switch a running dictation to this mode (WO-207, <see cref="ModeDigits"/>): the dictation key, or a
+    /// combination's modifiers, and the mode's place in the list.
+    /// </summary>
+    private void ShowDigit()
+    {
+        if (ModeDigits.DigitFor(Id, _settings.CustomModes) is not { } digit) return;
+        var caps = _settings.Hotkey.DigitCaps(digit);
+        if (!_digitCaps.Caps.SequenceEqual(caps)) _digitCaps.Caps = caps;
+        _digitCard.Help = DigitHelp(string.Join(" + ", caps));
+        if (_digits.IsOn != _settings.ModeDigits) _digits.IsOn = _settings.ModeDigits;
+        _digitCaps.Opacity = _settings.ModeDigits ? 1 : 0.5;
+    }
+
+    /// <summary>The "While you speak" row's help (WO-207): what the digit does, and whose switch it is. As macOS' <c>CustomModeText.digitHelp</c>.</summary>
+    private static string DigitHelp(string keys) =>
+        L($"开始说话后按 {keys}：已经说的话也算，整段听写都按这个模式完成。把数字换成 0，就回到普通听写。这个开关对你的所有模式生效；关掉后，数字键仍归前面的应用。",
+          $"Start speaking, then press {keys}: what you said already counts, and the whole dictation is finished in this mode. With 0 for the number it's plain dictation again. The switch is for all your modes; off, the numbers stay with the app in front.");
+
+    /// <summary>
+    /// The sync folder brought another computer's edit (WO-199): a box that shows what was kept shows it, and one that's
+    /// being typed in stays as it is.
+    /// </summary>
+    private void FollowTexts(CustomMode mode)
+    {
+        var (name, instruction) = (_keptName, _keptInstruction);
+        (_keptName, _keptInstruction) = (mode.Name, mode.Instruction);
+        if (mode.Name != name && _name.Text.Trim() == name) _name.Text = mode.Name;
+        if (mode.Instruction != instruction && Lines(_instruction.Text).Trim() == instruction) _instruction.Text = mode.Instruction;
+    }
+
+    /// <summary>A TextBox's text with its lines as they're kept.</summary>
+    private static string Lines(string text) => text.Replace("\r\n", "\n").Replace('\r', '\n');
+
+    private void ShowSample(CustomMode mode) => _sample.Show(ModeSamples.Own(mode.Examples, _tried, _starterSample));
 
     /// <summary>Shows the mode's key's controls, and why the key just recorded was refused (null: it wasn't).</summary>
     public void ShowKey(UIElement controls, string? problem)
@@ -225,7 +296,7 @@ internal sealed class ModeEditor : UserControl
     {
         Count();
         var name = _name.Text;
-        var instruction = _instruction.Text.Replace("\r\n", "\n").Replace('\r', '\n');
+        var instruction = Lines(_instruction.Text);
         if (_settings.CustomModeById(Id) is not { } current) return;
         var edit = CustomModes.Edited(current, name, instruction, _settings.CustomModes);
         ModePage.Show(_nameProblem, edit.NameProblem?.Message());
@@ -362,8 +433,8 @@ internal sealed class ModeEditor : UserControl
 
     /// <summary>The Context row's help (WO-152, WO-157): where the text goes, and when it's read.</summary>
     private static string ContextHelp =>
-        L("选中的文字或剪贴板里的文字会和指令一起发给整理服务商（设置了备用服务商时也发给它），只作参考。它在你开始听写时读取，重新整理时不发送。",
-          "The selected text or the clipboard's text goes to the clean-up provider (and its backup, when one is set) with the instruction, as reference. It's read as you start dictating; a redo sends none.");
+        L("选中的文字或剪贴板里的文字会和指令一起发给整理服务商（设置了备用服务商时也发给它），只作参考。它在你开始听写时读取，边说边切换到这个模式时则在那一刻读取；重新整理时不发送。",
+          "The selected text or the clipboard's text goes to the clean-up provider (and its backup, when one is set) with the instruction, as reference. It's read as you start dictating, or as you switch to this mode while you speak; a redo sends none.");
 
     /// <summary>The Context row's pop-up (WO-152), saved as it's chosen; "Nothing" is kept as none, as a mode from before it.</summary>
     private ComboBox ContextBox()

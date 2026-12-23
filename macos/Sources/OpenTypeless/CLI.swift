@@ -107,22 +107,8 @@ enum CLI {
         }
         let polishStart = Date()
         do {
-            let usesOpenRouter = polishEndpoint.id == .openrouter || settings.polishBackupEndpoint?.id == .openrouter
-            var models: [APIClient.ModelInfo]?
-            if usesOpenRouter, let endpoint = settings.endpoint(for: .openrouter) {
-                models = try? await APIClient(endpoint: endpoint).listModels()
-            }
-            func route(_ endpoint: ProviderEndpoint, _ model: String) -> PolishRoute {
-                PolishRoute(client: APIClient(endpoint: endpoint), options: PolishOptions(
-                    model: model, vocabulary: settings.dictationVocabulary, misheard: settings.misheardHints,
-                    extraInstructions: settings.extraInstructions,
-                    modelInfo: endpoint.id == .openrouter ? models?.first { $0.id == model } : nil,
-                    host: endpoint.id == .openrouter ? settings.openRouterHost(for: model) : nil))
-            }
-            let outcome = try await SegmentedPolish.run(
-                transcript: raw,
-                primary: route(polishEndpoint, settings.polishModel),
-                backup: settings.polishBackupEndpoint.map { route($0, settings.polishBackupModel) })
+            let models = await routes(polishEndpoint, settings)
+            let outcome = try await SegmentedPolish.run(transcript: raw, primary: models.primary, backup: models.backup)
             log(String(format: "⏱  Clean-up took %.1f s (first token %.2f s, %@%@), %d part(s)", Date().timeIntervalSince(polishStart),
                        outcome.firstTokenSeconds, outcome.usedBackup ? "backup " : "", outcome.model, outcome.parts.count))
             for (index, part) in outcome.parts.enumerated() {
@@ -137,6 +123,56 @@ enum CLI {
         } catch {
             log("❌ Clean-up failed: \(error.localizedDescription)")
             return 3
+        }
+    }
+
+    /// The clean-up's model and its backup, as the app sets them up.
+    private static func routes(_ polishEndpoint: ProviderEndpoint,
+                               _ settings: AppSettings) async -> (primary: PolishRoute, backup: PolishRoute?) {
+        let usesOpenRouter = polishEndpoint.id == .openrouter || settings.polishBackupEndpoint?.id == .openrouter
+        var models: [APIClient.ModelInfo]?
+        if usesOpenRouter, let endpoint = settings.endpoint(for: .openrouter) {
+            models = try? await APIClient(endpoint: endpoint).listModels()
+        }
+        func route(_ endpoint: ProviderEndpoint, _ model: String) -> PolishRoute {
+            PolishRoute(client: APIClient(endpoint: endpoint), options: PolishOptions(
+                model: model, vocabulary: settings.dictationVocabulary, misheard: settings.misheardHints,
+                extraInstructions: settings.extraInstructions,
+                modelInfo: endpoint.id == .openrouter ? models?.first { $0.id == model } : nil,
+                host: endpoint.id == .openrouter ? settings.openRouterHost(for: model) : nil))
+        }
+        return (primary: route(polishEndpoint, settings.polishModel),
+                backup: settings.polishBackupEndpoint.map { route($0, settings.polishBackupModel) })
+    }
+
+    /// `--measure-dictation <audio> [--runs 30]`: how long a dictation keeps its user waiting outside the providers
+    /// (WO-208, see `DictationBench`). A line of JSON per dictation on standard output.
+    static func measureDictation(path: String, runs: Int) async -> Int32 {
+        let settings = AppSettings.shared
+        guard let sttEndpoint = settings.sttEndpoint, let polishEndpoint = settings.polishEndpoint else {
+            log("❌ A provider's base URL is invalid")
+            return 1
+        }
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("opentypeless-measure-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        do {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let samples = try await AudioFileDecoder.load(URL(fileURLWithPath: path))
+            let models = await routes(polishEndpoint, settings)
+            let setup = DictationBench.Setup(
+                client: APIClient(endpoint: sttEndpoint),
+                options: APIClient.TranscriptionOptions(model: settings.sttModel, language: settings.sttLanguage.isEmpty ? nil : settings.sttLanguage,
+                                                        vocabulary: settings.dictationVocabulary),
+                primary: models.primary, backup: models.backup, spokenLayout: settings.spokenLayoutCommands,
+                replacements: settings.vocabularyReplacements, snippets: settings.snippets, language: AppLanguage.resolved.rawValue)
+            log(String(format: "⏱  %d dictations of %.1f s after one to warm up", runs, AudioFormat.seconds(forSampleCount: samples.count)))
+            try await DictationBench.measure(samples, runs: runs, folder: folder, setup: setup) { line in
+                FileHandle.standardOutput.write(Data((line + "\n").utf8))
+            }
+            return 0
+        } catch {
+            log("❌ Measuring failed: \(error.localizedDescription)")
+            return 2
         }
     }
 

@@ -30,6 +30,31 @@ public class HeldKeysTests
         Assert.False(keys.Note(Z, down: true, 10_000u + HeldKeys.TimeoutMs + 100u)); // a new press, not a repeat
     }
 
+    /// <summary>Only the last key pressed repeats: F9 held, then Z with it, and F9 is silent from then on (WO-207).</summary>
+    [Fact]
+    public void AKeySilencedByAnotherMayStillBeHeld()
+    {
+        var keys = new HeldKeys();
+        keys.Note(F9, down: true, 1_000);
+        keys.Note(F9, down: true, 1_500);
+        keys.Note(Z, down: true, 1_600);
+        keys.Note(Z, down: false, 1_700);
+        Assert.False(keys.IsHeld(F9, 9_000));
+        Assert.True(keys.MayBeHeld(F9, 9_000));
+        keys.Note(F9, down: false, 9_100);
+        Assert.False(keys.MayBeHeld(F9, 9_100));
+
+        // A key-up missed long before another key went down: that one silenced nothing.
+        keys.Note(F9, down: true, 20_000);
+        keys.Note(Z, down: true, 20_000 + HeldKeys.TimeoutMs);
+        Assert.False(keys.MayBeHeld(F9, 20_000 + HeldKeys.TimeoutMs));
+        // A new press of a silenced key speaks for itself again.
+        keys.Note(F9, down: true, 30_000);
+        keys.Note(Z, down: true, 30_100);
+        keys.Note(F9, down: true, 40_000);
+        Assert.False(keys.MayBeHeld(F9, 40_000 + HeldKeys.TimeoutMs));
+    }
+
     [Fact]
     public void TimesAreReadAcrossTheTickCountWrap()
     {

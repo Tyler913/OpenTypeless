@@ -513,12 +513,14 @@ private struct SymbolMark: View {
 
 extension View {
     /// A text field on a sheet (round 11 §2): no border, the control fill, 26 tall with the control's corners, the text in
-    /// the row's size. `width` is the text's own, inside the field's padding.
-    func sheetField(width: CGFloat? = nil) -> some View {
+    /// the row's size. `width` is the text's own, inside the field's padding; `lead`: more room before it. The field's own
+    /// colour is its prompt's too, so a prompt says its own: `Sheet.secondary`, never as dark as something typed (WO-204).
+    func sheetField(width: CGFloat? = nil, lead: CGFloat = 0) -> some View {
         textFieldStyle(.plain)
             .textStyle(.body)
             .foregroundStyle(Sheet.primary)
             .frame(width: width)
+            .padding(.leading, lead)
             .padding(.horizontal, Space.s)
             .frame(height: Sheet.controlHeight)
             .background(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).fill(Sheet.controlFill))
@@ -743,7 +745,7 @@ private struct PriceRow: View {
                 price[keyPath: keyPath] = value.map { max(0, $0) }
                 settings.setCustomPrice(provider, model, price)
             }
-        ), format: .number.precision(.fractionLength(0...6)), prompt: Text(verbatim: "$"))
+        ), format: .number.precision(.fractionLength(0...6)), prompt: Text(verbatim: "$").foregroundStyle(Sheet.secondary))
         .labelsHidden()
         .multilineTextAlignment(.trailing)
         .sheetField(width: PriceRow.fieldWidth)
@@ -802,7 +804,7 @@ struct SpendLimitSection: View {
                         TextField("$", value: Binding<Double>(
                             get: { settings.monthlySpendLimit },
                             set: { settings.monthlySpendLimit = $0.isFinite ? max(0, $0) : 0 }
-                        ), format: .number.precision(.fractionLength(0...2)), prompt: Text(verbatim: "$"))
+                        ), format: .number.precision(.fractionLength(0...2)), prompt: Text(verbatim: "$").foregroundStyle(Sheet.secondary))
                         .labelsHidden()
                         .multilineTextAlignment(.trailing)
                         .sheetField(width: PriceRow.fieldWidth)

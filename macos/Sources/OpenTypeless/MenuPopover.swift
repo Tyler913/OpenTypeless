@@ -18,7 +18,7 @@ struct MenuPopoverView: View {
     @ObservedObject var updater = Updater.shared
     @ObservedObject var permissions = PermissionsMonitor.shared
     @ObservedObject var usage = UsageStore.shared
-    /// The app in front, for the Your modes tile's "In Mail: Email reply" (WO-154).
+    /// The app in front, for the Your modes tile's "● Runs in Mail" (WO-154, WO-204).
     @ObservedObject var frontApp = PanelFrontApp.shared
     /// Opens the settings window on a page; it closes the panel itself, at once, first (WO-28).
     let openSettings: (SettingsPage?) -> Void
@@ -41,10 +41,14 @@ struct MenuPopoverView: View {
             if hasRecent { recent }
             modes
             spendModule
-            Divider()
-            band
+            // The band's buttons have their own room round their glyphs (WO-204).
+            VStack(spacing: Space.s) {
+                Divider()
+                band
+            }
         }
-        .padding(Space.m)
+        .padding([.top, .horizontal], Space.m)
+        .padding(.bottom, Space.s)
         .frame(width: StatusPopover.width)
         .id(settings.appLanguage)
     }
@@ -165,10 +169,9 @@ struct MenuPopoverView: View {
     /// modes · 0" took as much room as a mode); with some made but none on, one tile (WO-125), "Your modes · 3". Both open
     /// Keys & modes › Modes. WO-154: with some on, a small list of them, in the speaker's order and at most `CustomModes.limit`, so
     /// it's bounded (`PanelModeList`): each row the mode's name, on up to two lines, and its key as
-    /// Keys & modes shows it, a click opening the mode's page there. Over the rows, "In Mail: Email reply" when the app
-    /// in front has a profile whose mode runs (`AppProfile.frontMode`); nothing otherwise. WO-193: at most three rows
-    /// (`PanelModeList.shown`), then "All modes ›" landing on Keys & modes › Modes; the row of the mode the line names has
-    /// a dot (WO-160).
+    /// Keys & modes shows it, a click opening the mode's page there. On the title's line, "● Runs in Mail" when the
+    /// app in front has a profile whose mode runs (`AppProfile.frontMode`), and that mode's row has the same dot (WO-160).
+    /// WO-193: at most three rows (`PanelModeList.shown`), then "All modes ›" landing on Keys & modes › Modes.
     @ViewBuilder private var yourModes: some View {
         let count = settings.customModes.count
         let title = L("你的模式", "Your modes") + " · " + LocalNumbers.current.count(count)
@@ -252,7 +255,7 @@ struct MenuPopoverView: View {
         } else {
             let setting = mode.setting(settings)
             PanelModeTile(title: mode.title, caption: panelCaption(mode), symbol: mode.symbol, page: mode.page,
-                          isOn: setting?.wrappedValue ?? false) {
+                          isOn: setting?.wrappedValue ?? false, whole: mode == .translate ? translationCaption : nil) {
                 if let setting { setting.wrappedValue.toggle() }
             }
         }
@@ -261,7 +264,7 @@ struct MenuPopoverView: View {
     /// A switch's caption: Translate's keys and language, Edit selection's chord, a mode's fixed line.
     private func panelCaption(_ mode: HomeMode) -> String {
         switch mode {
-        case .translate: return translationCaption
+        case .translate: return shortTranslationCaption
         case .editSelection: return settings.hotkey.displayName + " + " + settings.commandChord.keyCap
         default: return mode.fixedCaption ?? ""
         }
@@ -299,6 +302,21 @@ struct MenuPopoverView: View {
             ? settings.translationOtherLanguage : settings.translationLanguage
         guard let target = TranslationTarget(id) else { return keys }
         return TranslationTarget.chordCaption(keys: keys, into: target.localizedName())
+    }
+
+    /// `translationCaption`, or what fits one line of the tile (WO-204: "+ ⇧ → Englisch"); the tooltip has all of it.
+    private var shortTranslationCaption: String {
+        let id = settings.translationLanguage == AppSettings.otherTranslationLanguage
+            ? settings.translationOtherLanguage : settings.translationLanguage
+        guard let target = TranslationTarget(id) else { return translationCaption }
+        let chord = settings.translationChord.keyCap
+        let tile: CGFloat = (StatusPopover.width - 2 * Space.m - Space.s) / 2
+        let room: CGFloat = tile - 2 * Space.m - RowMetrics.iconSide - Space.s
+        let font = NSFont.systemFont(ofSize: TextStyle.caption.size)
+        return target.panelCaption(keys: settings.hotkey.displayName + " + " + chord, chord: chord) { text in
+            // A point for rounding.
+            (text as NSString).size(withAttributes: [.font: font]).width + 1 <= room
+        }
     }
 
     /// This month's spend against the monthly limit, while one is set (see `SpendLimit`): the amount, and the same bar
@@ -477,10 +495,10 @@ struct MenuPopoverView: View {
 
 /// The panel's sizes (round 9 §4.10).
 enum PanelMetrics {
-    static let header: CGFloat = 40
+    static let header: CGFloat = 32
     static let appTile: CGFloat = 22
     static let bandButton: CGFloat = 32
-    static let modeTile: CGFloat = 52
+    static let modeTile: CGFloat = 48
     static let recentRows = 3
 }
 
@@ -746,11 +764,11 @@ private struct PanelModeRow: Identifiable {
 }
 
 /// The panel's Your modes tile with modes on (WO-154), on the panel's module fill: "Your modes · 3" with the sparkles in
-/// Keys & modes' hue (a click opens Keys & modes › Modes, as the tile with none does), then "In Mail: Email reply" when
-/// the app in front runs a mode, then one row a mode: its name and its keys (or "Not set"). Each row is a click to
-/// that mode's row in Keys & modes. The tile is as tall as its rows, of which there are at most `PanelModeList.most`;
+/// Keys & modes' hue (a click opens Keys & modes › Modes, as the tile with none does), at its end "● Runs in Mail" when
+/// the app in front runs a mode ("In Mail: Email reply" under it when that mode has no row here), then one row a
+/// mode: its name and its keys (or "Not set"). Each row is a click to that mode's row in Keys & modes. The tile is as tall as its rows, of which there are at most `PanelModeList.most`;
 /// with more modes, "All modes ›" under them (WO-193; a click opens Keys & modes › Modes, as the title does); the
-/// row of the mode the line names has a small dot in Keys & modes' hue in the glyph's column, so it adds no height.
+/// row of the mode the app in front runs has the legend's small dot in the glyph's column, so it adds no height.
 private struct YourModesList: View {
     let title: String
     let rows: [PanelModeRow]
@@ -778,7 +796,9 @@ private struct YourModesList: View {
                         .foregroundStyle(.primary)
                         .lineLimit(1)
                         .fitProbe(title, .body)
+                        .layoutPriority(1)
                     Spacer(minLength: 0)
+                    if isMarkedShown, let markedApp { legend(markedApp) }
                 }
                 .padding(.horizontal, Space.s)
                 .padding(.vertical, Space.xs)
@@ -787,8 +807,8 @@ private struct YourModesList: View {
             .buttonStyle(HoverButtonStyle())
             .accessibilityLabel(title)
             .help(L("在「按键与模式」里设置", "Set in Keys & modes"))
-            if let front {
-                // Under the title, at the rows' text edge: what the app in front runs.
+            if let front, !isMarkedShown {
+                // Under the title, at the rows' text edge: what the app in front runs, when no row shows it.
                 Text(front)
                     .textStyle(.caption)
                     .foregroundStyle(Sheet.secondary)
@@ -810,6 +830,27 @@ private struct YourModesList: View {
         .padding(Space.xs)
         .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(Color.primary.opacity(0.05)))
     }
+
+    /// Whether the mode that the app in front runs has a row here.
+    private var isMarkedShown: Bool { rows.contains { $0.id == marked } }
+
+    /// "● Runs in Mail" at the end of the title's line: what the dot on a row below says (WO-204; it was a line of its own,
+    /// "In Mail: Email reply", which said the row's name again). The row's own label says it for VoiceOver.
+    private func legend(_ app: String) -> some View {
+        let text = L("在「\(app)」里运行", "Runs in \(app)")
+        return HStack(spacing: Space.xs) {
+            dot
+            Text(text)
+                .textStyle(.caption)
+                .foregroundStyle(Sheet.secondary)
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .fitProbe(text, .caption)
+        }
+        .accessibilityHidden(true)
+    }
+
+    private var dot: some View { Circle().fill(HueGlyph.color(.keys)).frame(width: 6, height: 6) }
 
     /// "All modes ›", at the rows' text edge: a click to Keys & modes › Modes.
     private var allButton: some View {
@@ -845,7 +886,7 @@ private struct YourModesList: View {
                 // The glyph's column: the dot for the mode the app in front runs, empty otherwise.
                 ZStack {
                     if isMarked {
-                        Circle().fill(HueGlyph.color(.keys)).frame(width: 6, height: 6)
+                        dot
                     }
                 }
                 .frame(width: RowMetrics.iconSide)
@@ -889,6 +930,8 @@ private struct PanelModeTile: View {
     let isOn: Bool
     /// Whether it's a switch (On or Off for VoiceOver); an action (Ask) is not.
     var switches = true
+    /// The whole caption, for the tooltip and VoiceOver, where the tile says less of it (WO-204).
+    var whole: String? = nil
     let toggle: () -> Void
 
     var body: some View {
@@ -899,16 +942,16 @@ private struct PanelModeTile: View {
         .frame(maxWidth: .infinity)
         .accessibilityLabel(title)
         .accessibilityValue(switches ? (isOn ? L("开", "On") : L("关", "Off")) : "")
-        .accessibilityHint(caption)
+        .accessibilityHint(whole ?? caption)
         .accessibilityAddTraits(isOn ? .isSelected : [])
         // The whole caption, should its second line still cut it.
-        .help(caption)
+        .help(whole ?? caption)
     }
 }
 
 /// What a mode tile shows: its glyph 16 in its page's hue (filled while on; the lifted hue in Dark, `HueGlyph`), the title
 /// in `body` on up to two lines (round 9b judge: "Auswahl bear…" in German), the state or chord in `caption` on one; at
-/// least 52 tall, growing with a title of two lines. On, it stands on its page's hue at 13 % with a filled check in that
+/// least 48 tall, growing with a title of two lines. On, it stands on its page's hue at 13 % with a filled check in that
 /// hue in its top corner (round 9b judge: the soft selection alone was 1.05:1 off the others in Light); off, on the panel's
 /// module fill. No ring: a 1.5-pt ink ring read as the keyboard focus (round 13b SF-12, WO-64). With Increase Contrast
 /// on, the ring comes back, since the fill may not show.

@@ -52,6 +52,18 @@ public partial class App : Application
                 catch (UnauthorizedAccessException) { }
                 Exit();
             }
+            // A run whose numbers can't be trusted gives none.
+            if (Program.MeasureFile is { } file)
+            {
+                Program.SnapshotExitCode = 1;
+                try
+                {
+                    File.WriteAllText(file + ".error.txt", e.Exception.ToString());
+                }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+                Exit();
+            }
             e.Handled = true;
         };
     }
@@ -61,6 +73,11 @@ public partial class App : Application
         if (Program.SnapshotDirectory is { } directory)
         {
             _ = UISnapshots.Run(directory);
+            return;
+        }
+        if (Program.MeasureFile is { } measurements)
+        {
+            _ = UIMeasure.Run(measurements);
             return;
         }
 
@@ -92,6 +109,9 @@ public partial class App : Application
         _hotkey.Hotkey = _settings.Hotkey;
         _hotkey.Shortcuts = _settings.Shortcuts;
         _hotkey.ModeChordKeys = _controller.UpdateModeChords();
+        _hotkey.ModeDigitsOffered = _controller.UpdateModeDigits();
+        _controller.DigitRunChanged += run => _hotkey.DictationRun = run;
+        _hotkey.OnModeDigit = (digit, _) => _controller.ModeDigitPressed(digit);
         _hotkey.OnPress = _controller.HotkeyPressed;
         _hotkey.OnRelease = _controller.HotkeyReleased;
         _hotkey.OnOtherKey = _controller.OtherKeyPressed;
@@ -216,6 +236,11 @@ public partial class App : Application
             or nameof(AppSettings.CommandModeEnabled) or nameof(AppSettings.CommandChord))
         {
             _dispatcher?.TryEnqueue(() => _hotkey.ModeChordKeys = _controller.UpdateModeChords());
+        }
+        // A mode made, deleted, or switched on or off, the digits themselves, or the key they're pressed with (WO-207).
+        if (e.PropertyName is nameof(AppSettings.ModeDigits) or nameof(AppSettings.CustomModes) or nameof(AppSettings.Hotkey) or "")
+        {
+            _dispatcher?.TryEnqueue(() => _hotkey.ModeDigitsOffered = _controller.UpdateModeDigits());
         }
         if (e.PropertyName == nameof(AppSettings.SendKey)) UpdateSendKey();
     }

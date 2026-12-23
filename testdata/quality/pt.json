@@ -1,0 +1,43 @@
+{
+  "recordings": [
+    {
+      "name": "duas partes",
+      "parts": [
+        "hum então o rascunho está pronto",
+        "e a gente pode mandar na sexta"
+      ],
+      "cleanup": [
+        "O rascunho está pronto,",
+        " e a gente pode mandar na sexta."
+      ],
+      "text": "O rascunho está pronto, e a gente pode mandar na sexta."
+    },
+    {
+      "name": "um nome corrigido",
+      "parts": [
+        "diz para a jéssica que está pronto"
+      ],
+      "cleanup": [
+        "Diz para a Jéssica que está pronto."
+      ],
+      "vocabulary": [
+        "jéssica → Gessyca"
+      ],
+      "text": "Diz para a Gessyca que está pronto."
+    },
+    {
+      "name": "a resposta entre aspas",
+      "parts": [
+        "me manda os números hoje"
+      ],
+      "mode": {
+        "instruction": "Reescreva o que eu disse num registro mais formal e educado, como para um cliente ou um gestor. Mantenha o sentido e cada detalhe.",
+        "answer": [
+          "\"Poderia me enviar os números hoje, ",
+          "por favor?\""
+        ]
+      },
+      "text": "Poderia me enviar os números hoje, por favor?"
+    }
+  ]
+}

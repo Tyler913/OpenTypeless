@@ -78,37 +78,27 @@ struct ModeColumns: Layout {
     }
 }
 
-/// How a built-in mode is used: one line in the rows' own size, first on its page's left side, and under it what the mode does
-/// in full, in the quiet one.
+/// How a built-in mode is used, in one line under its sample (WO-201); everything else about it is in the "?" beside
+/// "What it does".
 struct ModeUse: View {
-    var line: String? = nil
-    var help: String? = nil
+    let line: String
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Space.s) {
-            if let line {
-                Text(line)
-                    .textStyle(.body)
-                    .foregroundStyle(Sheet.primary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            if let help {
-                Text(help)
-                    .textStyle(.detail)
-                    .foregroundStyle(Sheet.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.vertical, Space.m)
+        Text(line)
+            .textStyle(.body)
+            .foregroundStyle(Sheet.primary)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.vertical, Space.m)
     }
 }
 
 // MARK: - Dictate's left side
 
-/// What Dictate does with what was said (WO-194; Style's AI clean-up before): the clean-up strength, the four side by side,
-/// what the chosen one does in a line, and what it does to one sentence, said and inserted, the words it drops struck through
-/// in grey as History shows a change; then a trial of it (`TryIt`, WO-178). The strength's one home (WO-98): Style, AI
+/// What Dictate does with what was said (WO-194; Style's AI clean-up before): at the top what the strength chosen does to one
+/// sentence, said and inserted, the words it drops struck through in grey as History shows a change (`ModeSampleView`,
+/// WO-201); then the clean-up strength, the four side by side, and what the chosen one does in a line; then a trial of it
+/// (`TryIt`, WO-178). The strength's one home (WO-98): Style, AI
 /// providers and this mode's row show it, and Apps can override it. The sentences are fixed pairs (`UiLines`), not a model's
 /// output. Windows: `DictateStrength`.
 struct DictateStrength: View {
@@ -119,6 +109,8 @@ struct DictateStrength: View {
 
     var body: some View {
         CardSection(title: ModePageText.does, landingSection: HomeMode.dictate.title) {
+            sample(settings.polishStrength)
+            CardDivider()
             strength(settings.polishStrength)
                 .padding(.vertical, Space.m)
                 .modifier(LandingTarget(landing: landsOn(UiLines.strengthTitle), scrollID: SettingsLanding.rowScrollID))
@@ -148,33 +140,26 @@ struct DictateStrength: View {
                     .foregroundStyle(Sheet.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            example(strength)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func example(_ strength: PolishStrength) -> some View {
-        Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: Space.m, verticalSpacing: Space.s) {
-            GridRow {
-                Text(L("原话", "Before")).textStyle(.detail).foregroundStyle(Sheet.secondary)
-                Text(StrengthText.before(strength))
-                    .textStyle(.body)
-                    .foregroundStyle(Sheet.secondary)
+    private func sample(_ strength: PolishStrength) -> some View {
+        ModeSampleView {
+            Text(StrengthText.before(strength))
+                .textStyle(.rowTitle)
+                .foregroundStyle(Sheet.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityLabel(UiLines.strengthSampleRaw)
+        } got: {
+            // The finished sentence alone, a size larger (WO-180).
+            steady(strength) {
+                Text(StrengthText.result($0))
+                    .textStyle(.reading)
+                    .foregroundStyle(Sheet.primary)
                     .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityLabel(UiLines.strengthSampleRaw)
-            }
-            GridRow {
-                Text(L("整理后", "After")).textStyle(.detail).foregroundStyle(Sheet.secondary)
-                // The finished sentence alone, a size larger (WO-180).
-                steady(strength) {
-                    Text(StrengthText.result($0))
-                        .textStyle(.reading)
-                        .foregroundStyle(Sheet.primary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
             }
         }
-        .accessibilityElement(children: .contain)
     }
 
     /// A text at `strength`, as tall as the tallest of the four, so the card keeps its height as the strength changes

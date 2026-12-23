@@ -1,5 +1,5 @@
 {
-  "_comment": "Shared by the macOS (swift-testing) and Windows (xUnit) suites, so both apps merge the sync folder's file the same way (WO-76, SyncFolder). cases: one sync each. snapshot is what the app holds (values; the key is SyncFolder.key's), state the entries kept since the last sync, remotes the files in the folder (an object is a file's collections; a string is the file's text as it is, perhaps half written). expected: live, what the app holds afterwards, in order; changes, what changed here; entries, the merged entries (the new state and the file); unreadable, how many remotes couldn't be read; state, when given, this computer's new state where it isn't entries (vocabulary terms and stars left out for the limit). vocabularyLimit, when given, stands for VocabularyTransfer.maxTerms (1000). changes.overLimit is 0 when not given. names: how a file in the folder is taken. reads: whole files. holds: DeletionHold, step by step (lifetime 10 s). kept (WO-86): the versions a file's entries keep in replaced, as SyncFolder.keptVersions lists them (newest change first, with the text each shows). keptChoices (WO-86): Use this or Dismiss on one of them, then a sync here (the folder holding the state, or folder when given: what another computer wrote since, WO-92; a Dismiss goes into the plan as one of its dismissals) and one on another computer; expected.kept is how many are still listed.",
+  "_comment": "Shared by the macOS (swift-testing) and Windows (xUnit) suites, so both apps merge the sync folder's file the same way (WO-76, SyncFolder). cases: one sync each. snapshot is what the app holds (values; the key is SyncFolder.key's), state the entries kept since the last sync, remotes the files in the folder (an object is a file's collections; a string is the file's text as it is, perhaps half written). expected: live, what the app holds afterwards, in order; changes, what changed here; entries, the merged entries (the new state and the file); unreadable, how many remotes couldn't be read; state, when given, this computer's new state where it isn't entries (vocabulary terms and stars left out for the limit). vocabularyLimit, when given, stands for VocabularyTransfer.maxTerms (1000). changes.overLimit is 0 when not given. names: how a file in the folder is taken. reads: whole files. holds: DeletionHold, step by step (lifetime 10 s). kept (WO-86): the versions a file's entries keep in replaced, as SyncFolder.keptVersions lists them (newest change first, with the text each shows). keptChoices (WO-86): Use this or Dismiss on one of them, then a sync here (the folder holding the state, or folder when given: what another computer wrote since, WO-92; a Dismiss goes into the plan as one of its dismissals) and one on another computer; expected.kept is how many are still listed. modes and modeOrder (WO-199): the speaker's modes by ID, and their order; modeLimit, when given, stands for CustomModes.limit (6); expected.joined, when given, is Plan.joined; changes.modesOverLimit is 0 when not given. modeSlots: which key slot each mode has after a sync, and the slots whose key goes (SyncFolder.modeSlots). modeTexts: the two texts Older versions kept shows for a mode (SyncFolder.keptTexts), in English.",
   "cases": [
     {
       "name": "the first sync writes everything, an empty clean-up preference as old as can be",
@@ -3902,6 +3902,3927 @@
           }
         }
       }
+    },
+    {
+      "name": "modes: the first sync writes each whole, and their order",
+      "platform": "macOS",
+      "device": "mac",
+      "now": 1000,
+      "snapshot": {
+        "modes": [
+          {
+            "id": "A-1",
+            "instruction": "Turn what I said into a reply email.",
+            "isOn": true,
+            "name": "Email reply",
+            "context": "selection",
+            "model": "small-1",
+            "modelProvider": "openrouter",
+            "examples": [
+              {
+                "said": "tell sam yes",
+                "wanted": "Hi Sam,\n\nYes."
+              }
+            ]
+          },
+          {
+            "id": "B-1",
+            "instruction": "Turn what I said into bullets.",
+            "isOn": true,
+            "name": "Bullet notes"
+          }
+        ],
+        "modeOrder": [
+          {
+            "ids": [
+              "A-1",
+              "B-1"
+            ]
+          }
+        ]
+      },
+      "state": {},
+      "remotes": [],
+      "expected": {
+        "live": {
+          "modes": [
+            {
+              "context": "selection",
+              "examples": [
+                {
+                  "said": "tell sam yes",
+                  "wanted": "Hi Sam,\n\nYes."
+                }
+              ],
+              "id": "A-1",
+              "instruction": "Turn what I said into a reply email.",
+              "isOn": true,
+              "model": "small-1",
+              "modelProvider": "openrouter",
+              "name": "Email reply"
+            },
+            {
+              "id": "B-1",
+              "instruction": "Turn what I said into bullets.",
+              "isOn": true,
+              "name": "Bullet notes"
+            }
+          ],
+          "modeOrder": [
+            {
+              "ids": [
+                "A-1",
+                "B-1"
+              ]
+            }
+          ]
+        },
+        "changes": {
+          "added": 0,
+          "updated": 0,
+          "removed": 0
+        },
+        "entries": {
+          "modes": {
+            "A-1": {
+              "updatedAt": 1000,
+              "device": "mac",
+              "value": {
+                "id": "A-1",
+                "instruction": "Turn what I said into a reply email.",
+                "isOn": true,
+                "name": "Email reply",
+                "context": "selection",
+                "model": "small-1",
+                "modelProvider": "openrouter",
+                "examples": [
+                  {
+                    "said": "tell sam yes",
+                    "wanted": "Hi Sam,\n\nYes."
+                  }
+                ]
+              }
+            },
+            "B-1": {
+              "updatedAt": 1000,
+              "device": "mac",
+              "value": {
+                "id": "B-1",
+                "instruction": "Turn what I said into bullets.",
+                "isOn": true,
+                "name": "Bullet notes"
+              }
+            }
+          },
+          "modeOrder": {
+            "order": {
+              "updatedAt": 1000,
+              "device": "mac",
+              "value": {
+                "ids": [
+                  "A-1",
+                  "B-1"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "modes: two computers that each made some keep them all, in one order",
+      "platform": "Windows",
+      "device": "win",
+      "now": 2000,
+      "snapshot": {
+        "modes": [
+          {
+            "id": "B-1",
+            "instruction": "Turn what I said into bullets.",
+            "isOn": true,
+            "name": "Bullet notes"
+          }
+        ],
+        "modeOrder": [
+          {
+            "ids": [
+              "B-1"
+            ]
+          }
+        ]
+      },
+      "state": {},
+      "remotes": [
+        {
+          "modes": {
+            "A-1": {
+              "updatedAt": 1000,
+              "device": "mac",
+              "value": {
+                "id": "A-1",
+                "instruction": "Turn what I said into a reply email.",
+                "isOn": true,
+                "name": "Email reply",
+                "context": "selection",
+                "model": "small-1",
+                "modelProvider": "openrouter",
+                "examples": [
+                  {
+                    "said": "tell sam yes",
+                    "wanted": "Hi Sam,\n\nYes."
+                  }
+                ]
+              }
+            }
+          },
+          "modeOrder": {
+            "order": {
+              "updatedAt": 1000,
+              "device": "mac",
+              "value": {
+                "ids": [
+                  "A-1"
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "expected": {
+        "live": {
+          "modes": [
+            {
+              "context": "selection",
+              "examples": [
+                {
+                  "said": "tell sam yes",
+                  "wanted": "Hi Sam,\n\nYes."
+                }
+              ],
+              "id": "A-1",
+              "instruction": "Turn what I said into a reply email.",
+              "isOn": true,
+              "model": "small-1",
+              "modelProvider": "openrouter",
+              "name": "Email reply"
+            },
+            {
+              "id": "B-1",
+              "instruction": "Turn what I said into bullets.",
+              "isOn": true,
+              "name": "Bullet notes"
+            }
+          ],
+          "modeOrder": [
+            {
+              "ids": [
+                "A-1",
+                "B-1"
+              ]
+            }
+          ]
+        },
+        "changes": {
+          "added": 1,
+          "updated": 0,
+          "removed": 0
+        },
+        "entries": {
+          "modes": {
+            "B-1": {
+              "updatedAt": 2000,
+              "device": "win",
+              "value": {
+                "id": "B-1",
+                "instruction": "Turn what I said into bullets.",
+                "isOn": true,
+                "name": "Bullet notes"
+              }
+            },
+            "A-1": {
+              "updatedAt": 1000,
+              "device": "mac",
+              "value": {
+                "id": "A-1",
+                "instruction": "Turn what I said into a reply email.",
+                "isOn": true,
+                "name": "Email reply",
+                "context": "selection",
+                "model": "small-1",
+                "modelProvider": "openrouter",
+                "examples": [
+                  {
+                    "said": "tell sam yes",
+                    "wanted": "Hi Sam,\n\nYes."
+                  }
+                ]
+              }
+            }
+          },
+          "modeOrder": {
+            "order": {
+              "updatedAt": 1000,
+              "device": "mac",
+              "value": {
+                "ids": [
+                  "A-1"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "modes: a rename and a switch arrive, and a mode renamed here goes out",
+      "platform": "Windows",
+      "device": "win",
+      "now": 5000,
+      "snapshot": {
+        "modes": [
+          {
+            "id": "A-1",
+            "instruction": "Turn what I said into a reply email.",
+            "isOn": true,
+            "name": "Email reply"
+          },
+          {
+            "id": "B-1",
+            "instruction": "Turn what I said into bullets.",
+            "isOn": true,
+            "name": "Bullets"
+          }
+        ],
+        "modeOrder": [
+          {
+            "ids": [
+              "A-1",
+              "B-1"
+            ]
+          }
+        ]
+      },
+      "state": {
+        "modes": {
+          "A-1": {
+            "updatedAt": 1000,
+            "device": "mac",
+            "value": {
+              "id": "A-1",
+              "instruction": "Turn what I said into a reply email.",
+              "isOn": true,
+              "name": "Email reply"
+            }
+          },
+          "B-1": {
+            "updatedAt": 1100,
+            "device": "win",
+            "value": {
+              "id": "B-1",
+              "instruction": "Turn what I said into bullets.",
+              "isOn": true,
+              "name": "Bullet notes"
+            }
+          }
+        },
+        "modeOrder": {
+          "order": {
+            "updatedAt": 1100,
+            "device": "win",
+            "value": {
+              "ids": [
+                "A-1",
+                "B-1"
+              ]
+            }
+          }
+        }
+      },
+      "remotes": [
+        {
+          "modes": {
+            "A-1": {
+              "updatedAt": 4000,
+              "device": "mac",
+              "value": {
+                "id": "A-1",
+                "instruction": "Turn what I said into a reply email.",
+                "isOn": false,
+                "name": "Reply"
+              },
+              "base": 1000
+            },
+            "B-1": {
+              "updatedAt": 1100,
+              "device": "win",
+              "value": {
+                "id": "B-1",
+                "instruction": "Turn what I said into bullets.",
+                "isOn": true,
+                "name": "Bullet notes"
+              }
+            }
+          },
+          "modeOrder": {
+            "order": {
+              "updatedAt": 1100,
+              "device": "win",
+              "value": {
+                "ids": [
+                  "A-1",
+                  "B-1"
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "expected": {
+        "live": {
+          "modes": [
+            {
+              "id": "A-1",
+              "instruction": "Turn what I said into a reply email.",
+              "isOn": false,
+              "name": "Reply"
+            },
+            {
+              "id": "B-1",
+              "instruction": "Turn what I said into bullets.",
+              "isOn": true,
+              "name": "Bullets"
+            }
+          ],
+          "modeOrder": [
+            {
+              "ids": [
+                "A-1",
+                "B-1"
+              ]
+            }
+          ]
+        },
+        "changes": {
+          "added": 0,
+          "updated": 1,
+          "removed": 0
+        },
+        "entries": {
+          "modes": {
+            "A-1": {
+              "updatedAt": 4000,
+              "device": "mac",
+              "value": {
+                "id": "A-1",
+                "instruction": "Turn what I said into a reply email.",
+                "isOn": false,
+                "name": "Reply"
+              },
+              "base": 1000
+            },
+            "B-1": {
+              "updatedAt": 5000,
+              "device": "win",
+              "value": {
+                "id": "B-1",
+                "instruction": "Turn what I said into bullets.",
+                "isOn": true,
+                "name": "Bullets"
+              },
+              "base": 1100
+            }
+          },
+          "modeOrder": {
+            "order": {
+              "updatedAt": 1100,
+              "device": "win",
+              "value": {
+                "ids": [
+                  "A-1",
+                  "B-1"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "modes: moved here, only the order is written",
+      "platform": "macOS",
+      "device": "mac",
+      "now": 5000,
+      "snapshot": {
+        "modes": [
+          {
+            "id": "B-1",
+            "instruction": "Turn what I said into bullets.",
+            "isOn": true,
+            "name": "Bullet notes"
+          },
+          {
+            "id": "A-1",
+            "instruction": "Turn what I said into a reply email.",
+            "isOn": true,
+            "name": "Email reply"
+          }
+        ],
+        "modeOrder": [
+          {
+            "ids": [
+              "B-1",
+              "A-1"
+            ]
+          }
+        ]
+      },
+      "state": {
+        "modes": {
+          "A-1": {
+            "updatedAt": 1000,
+            "device": "mac",
+            "value": {
+              "id": "A-1",
+              "instruction": "Turn what I said into a reply email.",
+              "isOn": true,
+              "name": "Email reply"
+            }
+          },
+          "B-1": {
+            "updatedAt": 1100,
+            "device": "win",
+            "value": {
+              "id": "B-1",
+              "instruction": "Turn what I said into bullets.",
+              "isOn": true,
+              "name": "Bullet notes"
+            }
+          }
+        },
+        "modeOrder": {
+          "order": {
+            "updatedAt": 1100,
+            "device": "win",
+            "value": {
+              "ids": [
+                "A-1",
+                "B-1"
+              ]
+            }
+          }
+        }
+      },
+      "remotes": [
+        {
+          "modes": {
+            "A-1": {
+              "updatedAt": 1000,
+              "device": "mac",
+              "value": {
+                "id": "A-1",
+                "instruction": "Turn what I said into a reply email.",
+                "isOn": true,
+                "name": "Email reply"
+              }
+            },
+            "B-1": {
+              "updatedAt": 1100,
+              "device": "win",
+              "value": {
+                "id": "B-1",
+                "instruction": "Turn what I said into bullets.",
+                "isOn": true,
+                "name": "Bullet notes"
+              }
+            }
+          },
+          "modeOrder": {
+            "order": {
+              "updatedAt": 1100,
+              "device": "win",
+              "value": {
+                "ids": [
+                  "A-1",
+                  "B-1"
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "expected": {
+        "live": {
+          "modes": [
+            {
+              "id": "B-1",
+              "instruction": "Turn what I said into bullets.",
+              "isOn": true,
+              "name": "Bullet notes"
+            },
+            {
+              "id": "A-1",
+              "instruction": "Turn what I said into a reply email.",
+              "isOn": true,
+              "name": "Email reply"
+            }
+          ],
+          "modeOrder": [
+            {
+              "ids": [
+                "B-1",
+                "A-1"
+              ]
+            }
+          ]
+        },
+        "changes": {
+          "added": 0,
+          "updated": 0,
+          "removed": 0
+        },
+        "entries": {
+          "modes": {
+            "A-1": {
+              "updatedAt": 1000,
+              "device": "mac",
+              "value": {
+                "id": "A-1",
+                "instruction": "Turn what I said into a reply email.",
+                "isOn": true,
+                "name": "Email reply"
+              }
+            },
+            "B-1": {
+              "updatedAt": 1100,
+              "device": "win",
+              "value": {
+                "id": "B-1",
+                "instruction": "Turn what I said into bullets.",
+                "isOn": true,
+                "name": "Bullet notes"
+              }
+            }
+          },
+          "modeOrder": {
+            "order": {
+              "updatedAt": 5000,
+              "device": "mac",
+              "value": {
+                "ids": [
+                  "B-1",
+                  "A-1"
+                ]
+              },
+              "base": 1100
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "modes: moved there and edited here, both hold",
+      "platform": "Windows",
+      "device": "win",
+      "now": 5000,
+      "snapshot": {
+        "modes": [
+          {
+            "id": "A-1",
+            "instruction": "Turn what I said into a reply email.",
+            "isOn": true,
+            "name": "Email reply"
+          },
+          {
+            "id": "B-1",
+            "instruction": "Bullets, please.",
+            "isOn": true,
+            "name": "Bullet notes"
+          }
+        ],
+        "modeOrder": [
+          {
+            "ids": [
+              "A-1",
+              "B-1"
+            ]
+          }
+        ]
+      },
+      "state": {
+        "modes": {
+          "A-1": {
+            "updatedAt": 1000,
+            "device": "mac",
+            "value": {
+              "id": "A-1",
+              "instruction": "Turn what I said into a reply email.",
+              "isOn": true,
+              "name": "Email reply"
+            }
+          },
+          "B-1": {
+            "updatedAt": 1100,
+            "device": "win",
+            "value": {
+              "id": "B-1",
+              "instruction": "Turn what I said into bullets.",
+              "isOn": true,
+              "name": "Bullet notes"
+            }
+          }
+        },
+        "modeOrder": {
+          "order": {
+            "updatedAt": 1100,
+            "device": "win",
+            "value": {
+              "ids": [
+                "A-1",
+                "B-1"
+              ]
+            }
+          }
+        }
+      },
+      "remotes": [
+        {
+          "modes": {
+            "A-1": {
+              "updatedAt": 1000,
+              "device": "mac",
+              "value": {
+                "id": "A-1",
+                "instruction": "Turn what I said into a reply email.",
+                "isOn": true,
+                "name": "Email reply"
+              }
+            },
+            "B-1": {
+              "updatedAt": 1100,
+              "device": "win",
+              "value": {
+                "id": "B-1",
+                "instruction": "Turn what I said into bullets.",
+                "isOn": true,
+                "name": "Bullet notes"
+              }
+            }
+          },
+          "modeOrder": {
+            "order": {
+              "updatedAt": 4000,
+              "device": "mac",
+              "value": {
+                "ids": [
+                  "B-1",
+                  "A-1"
+                ]
+              },
+              "base": 1100
+            }
+          }
+        }
+      ],
+      "expected": {
+        "live": {
+          "modes": [
+            {
+              "id": "B-1",
+              "instruction": "Bullets, please.",
+              "isOn": true,
+              "name": "Bullet notes"
+            },
+            {
+              "id": "A-1",
+              "instruction": "Turn what I said into a reply email.",
+              "isOn": true,
+              "name": "Email reply"
+            }
+          ],
+          "modeOrder": [
+            {
+              "ids": [
+                "B-1",
+                "A-1"
+              ]
+            }
+          ]
+        },
+        "changes": {
+          "added": 0,
+          "updated": 1,
+          "removed": 0
+        },
+        "entries": {
+          "modes": {
+            "A-1": {
+              "updatedAt": 1000,
+              "device": "mac",
+              "value": {
+                "id": "A-1",
+                "instruction": "Turn what I said into a reply email.",
+                "isOn": true,
+                "name": "Email reply"
+              }
+            },
+            "B-1": {
+              "updatedAt": 5000,
+              "device": "win",
+              "value": {
+                "id": "B-1",
+                "instruction": "Bullets, please.",
+                "isOn": true,
+                "name": "Bullet notes"
+              },
+              "base": 1100
+            }
+          },
+          "modeOrder": {
+            "order": {
+              "updatedAt": 4000,
+              "device": "mac",
+              "value": {
+                "ids": [
+                  "B-1",
+                  "A-1"
+                ]
+              },
+              "base": 1100
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "modes: one deleted here is a tombstone, and the app that ran it keeps its setting",
+      "platform": "macOS",
+      "device": "mac",
+      "now": 5000,
+      "snapshot": {
+        "modes": [
+          {
+            "id": "B-1",
+            "instruction": "Turn what I said into bullets.",
+            "isOn": true,
+            "name": "Bullet notes"
+          }
+        ],
+        "modeOrder": [
+          {
+            "ids": [
+              "B-1"
+            ]
+          }
+        ],
+        "profiles": [
+          {
+            "instructions": "",
+            "macApp": "com.apple.mail",
+            "modeID": "A-1",
+            "name": "Mail"
+          }
+        ]
+      },
+      "state": {
+        "modes": {
+          "A-1": {
+            "updatedAt": 1000,
+            "device": "mac",
+            "value": {
+              "id": "A-1",
+              "instruction": "Turn what I said into a reply email.",
+              "isOn": true,
+              "name": "Email reply"
+            }
+          },
+          "B-1": {
+            "updatedAt": 1100,
+            "device": "win",
+            "value": {
+              "id": "B-1",
+              "instruction": "Turn what I said into bullets.",
+              "isOn": true,
+              "name": "Bullet notes"
+            }
+          }
+        },
+        "modeOrder": {
+          "order": {
+            "updatedAt": 1100,
+            "device": "win",
+            "value": {
+              "ids": [
+                "A-1",
+                "B-1"
+              ]
+            }
+          }
+        },
+        "profiles": {
+          "mail": {
+            "updatedAt": 1000,
+            "device": "mac",
+            "value": {
+              "instructions": "",
+              "macApp": "com.apple.mail",
+              "modeID": "A-1",
+              "name": "Mail"
+            }
+          }
+        }
+      },
+      "remotes": [
+        {
+          "modes": {
+            "A-1": {
+              "updatedAt": 1000,
+              "device": "mac",
+              "value": {
+                "id": "A-1",
+                "instruction": "Turn what I said into a reply email.",
+                "isOn": true,
+                "name": "Email reply"
+              }
+            },
+            "B-1": {
+              "updatedAt": 1100,
+              "device": "win",
+              "value": {
+                "id": "B-1",
+                "instruction": "Turn what I said into bullets.",
+                "isOn": true,
+                "name": "Bullet notes"
+              }
+            }
+          },
+          "modeOrder": {
+            "order": {
+              "updatedAt": 1100,
+              "device": "win",
+              "value": {
+                "ids": [
+                  "A-1",
+                  "B-1"
+                ]
+              }
+            }
+          },
+          "profiles": {
+            "mail": {
+              "updatedAt": 1000,
+              "device": "mac",
+              "value": {
+                "instructions": "",
+                "macApp": "com.apple.mail",
+                "modeID": "A-1",
+                "name": "Mail"
+              }
+            }
+          }
+        }
+      ],
+      "expected": {
+        "live": {
+          "profiles": [
+            {
+              "instructions": "",
+              "macApp": "com.apple.mail",
+              "modeID": "A-1",
+              "name": "Mail"
+            }
+          ],
+          "modes": [
+            {
+              "id": "B-1",
+              "instruction": "Turn what I said into bullets.",
+              "isOn": true,
+              "name": "Bullet notes"
+            }
+          ],
+          "modeOrder": [
+            {
+              "ids": [
+                "B-1"
+              ]
+            }
+          ]
+        },
+        "changes": {
+          "added": 0,
+          "updated": 0,
+          "removed": 0
+        },
+        "entries": {
+          "profiles": {
+            "mail": {
+              "updatedAt": 1000,
+              "device": "mac",
+              "value": {
+                "instructions": "",
+                "macApp": "com.apple.mail",
+                "modeID": "A-1",
+                "name": "Mail"
+              }
+            }
+          },
+          "modes": {
+            "A-1": {
+              "updatedAt": 5000,
+              "device": "mac",
+              "deleted": true,
+              "base": 1000
+            },
+            "B-1": {
+              "updatedAt": 1100,
+              "device": "win",
+              "value": {
+                "id": "B-1",
+                "instruction": "Turn what I said into bullets.",
+                "isOn": true,
+                "name": "Bullet notes"
+              }
+            }
+          },
+          "modeOrder": {
+            "order": {
+              "updatedAt": 1100,
+              "device": "win",
+              "value": {
+                "ids": [
+                  "A-1",
+                  "B-1"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "modes: one deleted there goes here",
+      "platform": "Windows",
+      "device": "win",
+      "now": 5000,
+      "snapshot": {
+        "modes": [
+          {
+            "id": "A-1",
+            "instruction": "Turn what I said into a reply email.",
+            "isOn": true,
+            "name": "Email reply"
+          },
+          {
+            "id": "B-1",
+            "instruction": "Turn what I said into bullets.",
+            "isOn": true,
+            "name": "Bullet notes"
+          }
+        ],
+        "modeOrder": [
+          {
+            "ids": [
+              "A-1",
+              "B-1"
+            ]
+          }
+        ]
+      },
+      "state": {
+        "modes": {
+          "A-1": {
+            "updatedAt": 1000,
+            "device": "mac",
+            "value": {
+              "id": "A-1",
+              "instruction": "Turn what I said into a reply email.",
+              "isOn": true,
+              "name": "Email reply"
+            }
+          },
+          "B-1": {
+            "updatedAt": 1100,
+            "device": "win",
+            "value": {
+              "id": "B-1",
+              "instruction": "Turn what I said into bullets.",
+              "isOn": true,
+              "name": "Bullet notes"
+            }
+          }
+        },
+        "modeOrder": {
+          "order": {
+            "updatedAt": 1100,
+            "device": "win",
+            "value": {
+              "ids": [
+                "A-1",
+                "B-1"
+              ]
+            }
+          }
+        }
+      },
+      "remotes": [
+        {
+          "modes": {
+            "A-1": {
+              "updatedAt": 4000,
+              "device": "mac",
+              "deleted": true,
+              "base": 1000
+            },
+            "B-1": {
+              "updatedAt": 1100,
+              "device": "win",
+              "value": {
+                "id": "B-1",
+                "instruction": "Turn what I said into bullets.",
+                "isOn": true,
+                "name": "Bullet notes"
+              }
+            }
+          },
+          "modeOrder": {
+            "order": {
+              "updatedAt": 1100,
+              "device": "win",
+              "value": {
+                "ids": [
+                  "A-1",
+                  "B-1"
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "expected": {
+        "live": {
+          "modes": [
+            {
+              "id": "B-1",
+              "instruction": "Turn what I said into bullets.",
+              "isOn": true,
+              "name": "Bullet notes"
+            }
+          ],
+          "modeOrder": [
+            {
+              "ids": [
+                "B-1"
+              ]
+            }
+          ]
+        },
+        "changes": {
+          "added": 0,
+          "updated": 0,
+          "removed": 1
+        },
+        "entries": {
+          "modes": {
+            "A-1": {
+              "updatedAt": 4000,
+              "device": "mac",
+              "deleted": true,
+              "base": 1000
+            },
+            "B-1": {
+              "updatedAt": 1100,
+              "device": "win",
+              "value": {
+                "id": "B-1",
+                "instruction": "Turn what I said into bullets.",
+                "isOn": true,
+                "name": "Bullet notes"
+              }
+            }
+          },
+          "modeOrder": {
+            "order": {
+              "updatedAt": 1100,
+              "device": "win",
+              "value": {
+                "ids": [
+                  "A-1",
+                  "B-1"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "modes: the last one deleted leaves the order alone",
+      "platform": "macOS",
+      "device": "mac",
+      "now": 5000,
+      "snapshot": {
+        "modes": [],
+        "modeOrder": []
+      },
+      "state": {
+        "modes": {
+          "A-1": {
+            "updatedAt": 1000,
+            "device": "mac",
+            "value": {
+              "id": "A-1",
+              "instruction": "Turn what I said into a reply email.",
+              "isOn": true,
+              "name": "Email reply"
+            }
+          }
+        },
+        "modeOrder": {
+          "order": {
+            "updatedAt": 1000,
+            "device": "mac",
+            "value": {
+              "ids": [
+                "A-1"
+              ]
+            }
+          }
+        }
+      },
+      "remotes": [
+        {
+          "modes": {
+            "A-1": {
+              "updatedAt": 1000,
+              "device": "mac",
+              "value": {
+                "id": "A-1",
+                "instruction": "Turn what I said into a reply email.",
+                "isOn": true,
+                "name": "Email reply"
+              }
+            }
+          },
+          "modeOrder": {
+            "order": {
+              "updatedAt": 1000,
+              "device": "mac",
+              "value": {
+                "ids": [
+                  "A-1"
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "expected": {
+        "live": {
+          "modes": [],
+          "modeOrder": []
+        },
+        "changes": {
+          "added": 0,
+          "updated": 0,
+          "removed": 0
+        },
+        "entries": {
+          "modes": {
+            "A-1": {
+              "updatedAt": 5000,
+              "device": "mac",
+              "deleted": true,
+              "base": 1000
+            }
+          },
+          "modeOrder": {
+            "order": {
+              "updatedAt": 1000,
+              "device": "mac",
+              "value": {
+                "ids": [
+                  "A-1"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "modes: edited on both, the newer wins and the other is kept beside it",
+      "platform": "Windows",
+      "device": "win",
+      "now": 5000,
+      "snapshot": {
+        "modes": [
+          {
+            "id": "A-1",
+            "instruction": "Short, please.",
+            "isOn": true,
+            "name": "Email reply"
+          },
+          {
+            "id": "B-1",
+            "instruction": "Turn what I said into bullets.",
+            "isOn": true,
+            "name": "Bullet notes"
+          }
+        ],
+        "modeOrder": [
+          {
+            "ids": [
+              "A-1",
+              "B-1"
+            ]
+          }
+        ]
+      },
+      "state": {
+        "modes": {
+          "A-1": {
+            "updatedAt": 1000,
+            "device": "mac",
+            "value": {
+              "id": "A-1",
+              "instruction": "Turn what I said into a reply email.",
+              "isOn": true,
+              "name": "Email reply"
+            }
+          },
+          "B-1": {
+            "updatedAt": 1100,
+            "device": "win",
+            "value": {
+              "id": "B-1",
+              "instruction": "Turn what I said into bullets.",
+              "isOn": true,
+              "name": "Bullet notes"
+            }
+          }
+        },
+        "modeOrder": {
+          "order": {
+            "updatedAt": 1100,
+            "device": "win",
+            "value": {
+              "ids": [
+                "A-1",
+                "B-1"
+              ]
+            }
+          }
+        }
+      },
+      "remotes": [
+        {
+          "modes": {
+            "A-1": {
+              "updatedAt": 4000,
+              "device": "mac",
+              "value": {
+                "id": "A-1",
+                "instruction": "Long, please.",
+                "isOn": true,
+                "name": "Email reply"
+              },
+              "base": 1000
+            },
+            "B-1": {
+              "updatedAt": 1100,
+              "device": "win",
+              "value": {
+                "id": "B-1",
+                "instruction": "Turn what I said into bullets.",
+                "isOn": true,
+                "name": "Bullet notes"
+              }
+            }
+          },
+          "modeOrder": {
+            "order": {
+              "updatedAt": 1100,
+              "device": "win",
+              "value": {
+                "ids": [
+                  "A-1",
+                  "B-1"
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "expected": {
+        "live": {
+          "modes": [
+            {
+              "id": "A-1",
+              "instruction": "Short, please.",
+              "isOn": true,
+              "name": "Email reply"
+            },
+            {
+              "id": "B-1",
+              "instruction": "Turn what I said into bullets.",
+              "isOn": true,
+              "name": "Bullet notes"
+            }
+          ],
+          "modeOrder": [
+            {
+              "ids": [
+                "A-1",
+                "B-1"
+              ]
+            }
+          ]
+        },
+        "changes": {
+          "added": 0,
+          "updated": 0,
+          "removed": 0
+        },
+        "entries": {
+          "modes": {
+            "A-1": {
+              "updatedAt": 5000,
+              "device": "win",
+              "value": {
+                "id": "A-1",
+                "instruction": "Short, please.",
+                "isOn": true,
+                "name": "Email reply"
+              },
+              "base": 1000,
+              "replaced": {
+                "device": "mac",
+                "updatedAt": 4000,
+                "value": {
+                  "id": "A-1",
+                  "instruction": "Long, please.",
+                  "isOn": true,
+                  "name": "Email reply"
+                }
+              }
+            },
+            "B-1": {
+              "updatedAt": 1100,
+              "device": "win",
+              "value": {
+                "id": "B-1",
+                "instruction": "Turn what I said into bullets.",
+                "isOn": true,
+                "name": "Bullet notes"
+              }
+            }
+          },
+          "modeOrder": {
+            "order": {
+              "updatedAt": 1100,
+              "device": "win",
+              "value": {
+                "ids": [
+                  "A-1",
+                  "B-1"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "modes: an app from before them gave the file back as it was, and its own things came through",
+      "platform": "macOS",
+      "device": "mac",
+      "now": 5000,
+      "snapshot": {
+        "vocabulary": [
+          {
+            "text": "Claude"
+          }
+        ],
+        "modes": [
+          {
+            "id": "A-1",
+            "instruction": "Turn what I said into a reply email.",
+            "isOn": true,
+            "name": "Email reply"
+          },
+          {
+            "id": "B-1",
+            "instruction": "Turn what I said into bullets.",
+            "isOn": true,
+            "name": "Bullet notes"
+          }
+        ],
+        "modeOrder": [
+          {
+            "ids": [
+              "A-1",
+              "B-1"
+            ]
+          }
+        ]
+      },
+      "state": {
+        "modes": {
+          "A-1": {
+            "updatedAt": 1000,
+            "device": "mac",
+            "value": {
+              "id": "A-1",
+              "instruction": "Turn what I said into a reply email.",
+              "isOn": true,
+              "name": "Email reply"
+            }
+          },
+          "B-1": {
+            "updatedAt": 1100,
+            "device": "win",
+            "value": {
+              "id": "B-1",
+              "instruction": "Turn what I said into bullets.",
+              "isOn": true,
+              "name": "Bullet notes"
+            }
+          }
+        },
+        "modeOrder": {
+          "order": {
+            "updatedAt": 1100,
+            "device": "win",
+            "value": {
+              "ids": [
+                "A-1",
+                "B-1"
+              ]
+            }
+          }
+        },
+        "vocabulary": {
+          "claude": {
+            "updatedAt": 1000,
+            "device": "mac",
+            "value": {
+              "text": "Claude"
+            }
+          }
+        }
+      },
+      "remotes": [
+        {
+          "modes": {
+            "A-1": {
+              "updatedAt": 1000,
+              "device": "mac",
+              "value": {
+                "id": "A-1",
+                "instruction": "Turn what I said into a reply email.",
+                "isOn": true,
+                "name": "Email reply"
+              }
+            },
+            "B-1": {
+              "updatedAt": 1100,
+              "device": "win",
+              "value": {
+                "id": "B-1",
+                "instruction": "Turn what I said into bullets.",
+                "isOn": true,
+                "name": "Bullet notes"
+              }
+            }
+          },
+          "modeOrder": {
+            "order": {
+              "updatedAt": 1100,
+              "device": "win",
+              "value": {
+                "ids": [
+                  "A-1",
+                  "B-1"
+                ]
+              }
+            }
+          },
+          "vocabulary": {
+            "claude": {
+              "updatedAt": 1000,
+              "device": "mac",
+              "value": {
+                "text": "Claude"
+              }
+            },
+            "github": {
+              "updatedAt": 4000,
+              "device": "old",
+              "value": {
+                "text": "GitHub"
+              }
+            }
+          }
+        }
+      ],
+      "expected": {
+        "live": {
+          "vocabulary": [
+            {
+              "text": "Claude"
+            },
+            {
+              "text": "GitHub"
+            }
+          ],
+          "modes": [
+            {
+              "id": "A-1",
+              "instruction": "Turn what I said into a reply email.",
+              "isOn": true,
+              "name": "Email reply"
+            },
+            {
+              "id": "B-1",
+              "instruction": "Turn what I said into bullets.",
+              "isOn": true,
+              "name": "Bullet notes"
+            }
+          ],
+          "modeOrder": [
+            {
+              "ids": [
+                "A-1",
+                "B-1"
+              ]
+            }
+          ]
+        },
+        "changes": {
+          "added": 1,
+          "updated": 0,
+          "removed": 0
+        },
+        "entries": {
+          "vocabulary": {
+            "claude": {
+              "updatedAt": 1000,
+              "device": "mac",
+              "value": {
+                "text": "Claude"
+              }
+            },
+            "github": {
+              "updatedAt": 4000,
+              "device": "old",
+              "value": {
+                "text": "GitHub"
+              }
+            }
+          },
+          "modes": {
+            "A-1": {
+              "updatedAt": 1000,
+              "device": "mac",
+              "value": {
+                "id": "A-1",
+                "instruction": "Turn what I said into a reply email.",
+                "isOn": true,
+                "name": "Email reply"
+              }
+            },
+            "B-1": {
+              "updatedAt": 1100,
+              "device": "win",
+              "value": {
+                "id": "B-1",
+                "instruction": "Turn what I said into bullets.",
+                "isOn": true,
+                "name": "Bullet notes"
+              }
+            }
+          },
+          "modeOrder": {
+            "order": {
+              "updatedAt": 1100,
+              "device": "win",
+              "value": {
+                "ids": [
+                  "A-1",
+                  "B-1"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "modes: the same example added on two computers is one mode, the one whose ID sorts first, and the app and the settings go with it",
+      "platform": "Windows",
+      "device": "win",
+      "now": 2000,
+      "snapshot": {
+        "modes": [
+          {
+            "id": "B-1",
+            "instruction": "Turn what I said into bullets.",
+            "isOn": true,
+            "name": "Bullet notes"
+          },
+          {
+            "id": "Z-9",
+            "instruction": "Turn what I said into a reply email.",
+            "isOn": true,
+            "name": "Email reply",
+            "context": "clipboard"
+          }
+        ],
+        "modeOrder": [
+          {
+            "ids": [
+              "B-1",
+              "Z-9"
+            ]
+          }
+        ],
+        "profiles": [
+          {
+            "instructions": "",
+            "modeID": "Z-9",
+            "name": "Outlook",
+            "windowsApp": "outlook.exe"
+          }
+        ]
+      },
+      "state": {},
+      "remotes": [
+        {
+          "modes": {
+            "A-1": {
+              "updatedAt": 1000,
+              "device": "mac",
+              "value": {
+                "id": "A-1",
+                "instruction": "Turn what I said into a reply email.",
+                "isOn": true,
+                "name": "Email reply",
+                "examples": [
+                  {
+                    "said": "tell sam yes",
+                    "wanted": "Hi Sam,\n\nYes."
+                  }
+                ]
+              }
+            }
+          },
+          "modeOrder": {
+            "order": {
+              "updatedAt": 1000,
+              "device": "mac",
+              "value": {
+                "ids": [
+                  "A-1"
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "expected": {
+        "live": {
+          "profiles": [
+            {
+              "instructions": "",
+              "modeID": "A-1",
+              "name": "Outlook",
+              "windowsApp": "outlook.exe"
+            }
+          ],
+          "modes": [
+            {
+              "context": "clipboard",
+              "examples": [
+                {
+                  "said": "tell sam yes",
+                  "wanted": "Hi Sam,\n\nYes."
+                }
+              ],
+              "id": "A-1",
+              "instruction": "Turn what I said into a reply email.",
+              "isOn": true,
+              "name": "Email reply"
+            },
+            {
+              "id": "B-1",
+              "instruction": "Turn what I said into bullets.",
+              "isOn": true,
+              "name": "Bullet notes"
+            }
+          ],
+          "modeOrder": [
+            {
+              "ids": [
+                "A-1",
+                "B-1"
+              ]
+            }
+          ]
+        },
+        "changes": {
+          "added": 0,
+          "updated": 3,
+          "removed": 0
+        },
+        "entries": {
+          "profiles": {
+            "outlook": {
+              "updatedAt": 2002,
+              "device": "win",
+              "value": {
+                "instructions": "",
+                "modeID": "A-1",
+                "name": "Outlook",
+                "windowsApp": "outlook.exe"
+              },
+              "base": 2000
+            }
+          },
+          "modes": {
+            "B-1": {
+              "updatedAt": 2000,
+              "device": "win",
+              "value": {
+                "id": "B-1",
+                "instruction": "Turn what I said into bullets.",
+                "isOn": true,
+                "name": "Bullet notes"
+              }
+            },
+            "Z-9": {
+              "into": "A-1",
+              "updatedAt": 2001,
+              "device": "win",
+              "deleted": true,
+              "base": 2000
+            },
+            "A-1": {
+              "updatedAt": 2001,
+              "device": "win",
+              "value": {
+                "id": "A-1",
+                "instruction": "Turn what I said into a reply email.",
+                "isOn": true,
+                "name": "Email reply",
+                "context": "clipboard",
+                "examples": [
+                  {
+                    "said": "tell sam yes",
+                    "wanted": "Hi Sam,\n\nYes."
+                  }
+                ]
+              },
+              "base": 1000
+            }
+          },
+          "modeOrder": {
+            "order": {
+              "updatedAt": 1000,
+              "device": "mac",
+              "value": {
+                "ids": [
+                  "A-1"
+                ]
+              }
+            }
+          }
+        },
+        "joined": {
+          "Z-9": "A-1"
+        }
+      }
+    },
+    {
+      "name": "modes: another computer made two one, and here the one that stays takes the other's place",
+      "platform": "Windows",
+      "device": "win",
+      "now": 3000,
+      "snapshot": {
+        "modes": [
+          {
+            "id": "Z-9",
+            "instruction": "Turn what I said into a reply email.",
+            "isOn": true,
+            "name": "Email reply"
+          },
+          {
+            "id": "B-1",
+            "instruction": "Turn what I said into bullets.",
+            "isOn": true,
+            "name": "Bullet notes"
+          }
+        ],
+        "modeOrder": [
+          {
+            "ids": [
+              "Z-9",
+              "B-1"
+            ]
+          }
+        ],
+        "profiles": [
+          {
+            "instructions": "",
+            "modeID": "Z-9",
+            "name": "Outlook",
+            "windowsApp": "outlook.exe"
+          }
+        ]
+      },
+      "state": {
+        "modes": {
+          "Z-9": {
+            "updatedAt": 1500,
+            "device": "win",
+            "value": {
+              "id": "Z-9",
+              "instruction": "Turn what I said into a reply email.",
+              "isOn": true,
+              "name": "Email reply"
+            }
+          },
+          "B-1": {
+            "updatedAt": 1500,
+            "device": "win",
+            "value": {
+              "id": "B-1",
+              "instruction": "Turn what I said into bullets.",
+              "isOn": true,
+              "name": "Bullet notes"
+            }
+          }
+        },
+        "modeOrder": {
+          "order": {
+            "updatedAt": 1500,
+            "device": "win",
+            "value": {
+              "ids": [
+                "Z-9",
+                "B-1"
+              ]
+            }
+          }
+        },
+        "profiles": {
+          "outlook": {
+            "updatedAt": 1500,
+            "device": "win",
+            "value": {
+              "instructions": "",
+              "modeID": "Z-9",
+              "name": "Outlook",
+              "windowsApp": "outlook.exe"
+            }
+          }
+        }
+      },
+      "remotes": [
+        {
+          "modes": {
+            "A-1": {
+              "updatedAt": 2001,
+              "device": "mac",
+              "value": {
+                "id": "A-1",
+                "instruction": "Turn what I said into a reply email.",
+                "isOn": true,
+                "name": "Email reply"
+              },
+              "base": 1000
+            },
+            "Z-9": {
+              "updatedAt": 2001,
+              "device": "mac",
+              "deleted": true,
+              "base": 1500,
+              "into": "A-1"
+            }
+          },
+          "modeOrder": {
+            "order": {
+              "updatedAt": 1000,
+              "device": "mac",
+              "value": {
+                "ids": [
+                  "A-1"
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "expected": {
+        "live": {
+          "profiles": [
+            {
+              "instructions": "",
+              "modeID": "A-1",
+              "name": "Outlook",
+              "windowsApp": "outlook.exe"
+            }
+          ],
+          "modes": [
+            {
+              "id": "A-1",
+              "instruction": "Turn what I said into a reply email.",
+              "isOn": true,
+              "name": "Email reply"
+            },
+            {
+              "id": "B-1",
+              "instruction": "Turn what I said into bullets.",
+              "isOn": true,
+              "name": "Bullet notes"
+            }
+          ],
+          "modeOrder": [
+            {
+              "ids": [
+                "A-1",
+                "B-1"
+              ]
+            }
+          ]
+        },
+        "changes": {
+          "added": 0,
+          "updated": 1,
+          "removed": 0
+        },
+        "entries": {
+          "profiles": {
+            "outlook": {
+              "updatedAt": 2002,
+              "device": "mac",
+              "value": {
+                "instructions": "",
+                "modeID": "A-1",
+                "name": "Outlook",
+                "windowsApp": "outlook.exe"
+              },
+              "base": 1500
+            }
+          },
+          "modes": {
+            "Z-9": {
+              "into": "A-1",
+              "updatedAt": 2001,
+              "device": "mac",
+              "deleted": true,
+              "base": 1500
+            },
+            "B-1": {
+              "updatedAt": 1500,
+              "device": "win",
+              "value": {
+                "id": "B-1",
+                "instruction": "Turn what I said into bullets.",
+                "isOn": true,
+                "name": "Bullet notes"
+              }
+            },
+            "A-1": {
+              "updatedAt": 2001,
+              "device": "mac",
+              "value": {
+                "id": "A-1",
+                "instruction": "Turn what I said into a reply email.",
+                "isOn": true,
+                "name": "Email reply"
+              },
+              "base": 1000
+            }
+          },
+          "modeOrder": {
+            "order": {
+              "updatedAt": 1500,
+              "device": "win",
+              "value": {
+                "ids": [
+                  "Z-9",
+                  "B-1"
+                ]
+              }
+            }
+          }
+        },
+        "joined": {
+          "Z-9": "A-1"
+        }
+      }
+    },
+    {
+      "name": "modes: the same example set up differently on each is one, and the older setting is kept beside it",
+      "platform": "Windows",
+      "device": "win",
+      "now": 2000,
+      "snapshot": {
+        "modes": [
+          {
+            "id": "Z-9",
+            "instruction": "Turn what I said into a reply email.",
+            "isOn": true,
+            "name": "Email reply",
+            "context": "clipboard"
+          }
+        ],
+        "modeOrder": [
+          {
+            "ids": [
+              "Z-9"
+            ]
+          }
+        ]
+      },
+      "state": {},
+      "remotes": [
+        {
+          "modes": {
+            "A-1": {
+              "updatedAt": 1000,
+              "device": "mac",
+              "value": {
+                "id": "A-1",
+                "instruction": "Turn what I said into a reply email.",
+                "isOn": true,
+                "name": "Email reply",
+                "context": "selection"
+              }
+            }
+          },
+          "modeOrder": {
+            "order": {
+              "updatedAt": 1000,
+              "device": "mac",
+              "value": {
+                "ids": [
+                  "A-1"
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "expected": {
+        "live": {
+          "modes": [
+            {
+              "context": "clipboard",
+              "id": "A-1",
+              "instruction": "Turn what I said into a reply email.",
+              "isOn": true,
+              "name": "Email reply"
+            }
+          ],
+          "modeOrder": [
+            {
+              "ids": [
+                "A-1"
+              ]
+            }
+          ]
+        },
+        "changes": {
+          "added": 0,
+          "updated": 0,
+          "removed": 0
+        },
+        "entries": {
+          "modes": {
+            "Z-9": {
+              "into": "A-1",
+              "updatedAt": 2001,
+              "device": "win",
+              "deleted": true,
+              "base": 2000
+            },
+            "A-1": {
+              "updatedAt": 2001,
+              "device": "win",
+              "value": {
+                "id": "A-1",
+                "instruction": "Turn what I said into a reply email.",
+                "isOn": true,
+                "name": "Email reply",
+                "context": "clipboard"
+              },
+              "base": 1000,
+              "replaced": {
+                "device": "mac",
+                "updatedAt": 1000,
+                "value": {
+                  "id": "A-1",
+                  "instruction": "Turn what I said into a reply email.",
+                  "isOn": true,
+                  "name": "Email reply",
+                  "context": "selection"
+                }
+              }
+            }
+          },
+          "modeOrder": {
+            "order": {
+              "updatedAt": 1000,
+              "device": "mac",
+              "value": {
+                "ids": [
+                  "A-1"
+                ]
+              }
+            }
+          }
+        },
+        "joined": {
+          "Z-9": "A-1"
+        }
+      }
+    },
+    {
+      "name": "modes: one name for two different modes: both stay, the one whose ID sorts later with a number",
+      "platform": "macOS",
+      "device": "mac",
+      "now": 2000,
+      "snapshot": {
+        "modes": [
+          {
+            "id": "Z-9",
+            "instruction": "Answer in rhyme.",
+            "isOn": true,
+            "name": "email reply"
+          }
+        ],
+        "modeOrder": [
+          {
+            "ids": [
+              "Z-9"
+            ]
+          }
+        ]
+      },
+      "state": {},
+      "remotes": [
+        {
+          "modes": {
+            "A-1": {
+              "updatedAt": 1000,
+              "device": "win",
+              "value": {
+                "id": "A-1",
+                "instruction": "Turn what I said into a reply email.",
+                "isOn": true,
+                "name": "Email reply"
+              }
+            },
+            "B-1": {
+              "updatedAt": 1000,
+              "device": "win",
+              "value": {
+                "id": "B-1",
+                "instruction": "Turn what I said into bullets.",
+                "isOn": true,
+                "name": "Email reply 2"
+              }
+            }
+          },
+          "modeOrder": {
+            "order": {
+              "updatedAt": 1000,
+              "device": "win",
+              "value": {
+                "ids": [
+                  "A-1",
+                  "B-1"
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "expected": {
+        "live": {
+          "modes": [
+            {
+              "id": "A-1",
+              "instruction": "Turn what I said into a reply email.",
+              "isOn": true,
+              "name": "Email reply"
+            },
+            {
+              "id": "B-1",
+              "instruction": "Turn what I said into bullets.",
+              "isOn": true,
+              "name": "Email reply 2"
+            },
+            {
+              "id": "Z-9",
+              "instruction": "Answer in rhyme.",
+              "isOn": true,
+              "name": "email reply 3"
+            }
+          ],
+          "modeOrder": [
+            {
+              "ids": [
+                "A-1",
+                "B-1",
+                "Z-9"
+              ]
+            }
+          ]
+        },
+        "changes": {
+          "added": 2,
+          "updated": 1,
+          "removed": 0
+        },
+        "entries": {
+          "modes": {
+            "Z-9": {
+              "updatedAt": 2001,
+              "device": "mac",
+              "value": {
+                "id": "Z-9",
+                "instruction": "Answer in rhyme.",
+                "isOn": true,
+                "name": "email reply 3"
+              },
+              "base": 2000
+            },
+            "A-1": {
+              "updatedAt": 1000,
+              "device": "win",
+              "value": {
+                "id": "A-1",
+                "instruction": "Turn what I said into a reply email.",
+                "isOn": true,
+                "name": "Email reply"
+              }
+            },
+            "B-1": {
+              "updatedAt": 1000,
+              "device": "win",
+              "value": {
+                "id": "B-1",
+                "instruction": "Turn what I said into bullets.",
+                "isOn": true,
+                "name": "Email reply 2"
+              }
+            }
+          },
+          "modeOrder": {
+            "order": {
+              "updatedAt": 1000,
+              "device": "win",
+              "value": {
+                "ids": [
+                  "A-1",
+                  "B-1"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "modes: past the limit the newest come, and the rest stay in the file and are counted",
+      "platform": "Windows",
+      "device": "win",
+      "now": 5000,
+      "snapshot": {
+        "modes": [
+          {
+            "id": "D-1",
+            "instruction": "Own 1.",
+            "isOn": true,
+            "name": "Own 1"
+          },
+          {
+            "id": "D-2",
+            "instruction": "Own 2.",
+            "isOn": true,
+            "name": "Own 2"
+          },
+          {
+            "id": "D-3",
+            "instruction": "Own 3.",
+            "isOn": true,
+            "name": "Own 3"
+          },
+          {
+            "id": "D-4",
+            "instruction": "Own 4.",
+            "isOn": true,
+            "name": "Own 4"
+          }
+        ],
+        "modeOrder": [
+          {
+            "ids": [
+              "D-1",
+              "D-2",
+              "D-3",
+              "D-4"
+            ]
+          }
+        ]
+      },
+      "state": {},
+      "remotes": [
+        {
+          "modes": {
+            "C-1": {
+              "updatedAt": 1001,
+              "device": "mac",
+              "value": {
+                "id": "C-1",
+                "instruction": "Do 1.",
+                "isOn": true,
+                "name": "Mode 1"
+              }
+            },
+            "C-2": {
+              "updatedAt": 1002,
+              "device": "mac",
+              "value": {
+                "id": "C-2",
+                "instruction": "Do 2.",
+                "isOn": true,
+                "name": "Mode 2"
+              }
+            },
+            "C-3": {
+              "updatedAt": 1003,
+              "device": "mac",
+              "value": {
+                "id": "C-3",
+                "instruction": "Do 3.",
+                "isOn": true,
+                "name": "Mode 3"
+              }
+            },
+            "C-4": {
+              "updatedAt": 1004,
+              "device": "mac",
+              "value": {
+                "id": "C-4",
+                "instruction": "Do 4.",
+                "isOn": true,
+                "name": "Mode 4"
+              }
+            }
+          },
+          "modeOrder": {
+            "order": {
+              "updatedAt": 1004,
+              "device": "mac",
+              "value": {
+                "ids": [
+                  "C-1",
+                  "C-2",
+                  "C-3",
+                  "C-4"
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "expected": {
+        "live": {
+          "modes": [
+            {
+              "id": "C-3",
+              "instruction": "Do 3.",
+              "isOn": true,
+              "name": "Mode 3"
+            },
+            {
+              "id": "C-4",
+              "instruction": "Do 4.",
+              "isOn": true,
+              "name": "Mode 4"
+            },
+            {
+              "id": "D-1",
+              "instruction": "Own 1.",
+              "isOn": true,
+              "name": "Own 1"
+            },
+            {
+              "id": "D-2",
+              "instruction": "Own 2.",
+              "isOn": true,
+              "name": "Own 2"
+            },
+            {
+              "id": "D-3",
+              "instruction": "Own 3.",
+              "isOn": true,
+              "name": "Own 3"
+            },
+            {
+              "id": "D-4",
+              "instruction": "Own 4.",
+              "isOn": true,
+              "name": "Own 4"
+            }
+          ],
+          "modeOrder": [
+            {
+              "ids": [
+                "C-3",
+                "C-4",
+                "D-1",
+                "D-2",
+                "D-3",
+                "D-4"
+              ]
+            }
+          ]
+        },
+        "changes": {
+          "added": 2,
+          "updated": 0,
+          "removed": 0,
+          "modesOverLimit": 2
+        },
+        "entries": {
+          "modes": {
+            "D-1": {
+              "updatedAt": 5000,
+              "device": "win",
+              "value": {
+                "id": "D-1",
+                "instruction": "Own 1.",
+                "isOn": true,
+                "name": "Own 1"
+              }
+            },
+            "D-2": {
+              "updatedAt": 5000,
+              "device": "win",
+              "value": {
+                "id": "D-2",
+                "instruction": "Own 2.",
+                "isOn": true,
+                "name": "Own 2"
+              }
+            },
+            "D-3": {
+              "updatedAt": 5000,
+              "device": "win",
+              "value": {
+                "id": "D-3",
+                "instruction": "Own 3.",
+                "isOn": true,
+                "name": "Own 3"
+              }
+            },
+            "D-4": {
+              "updatedAt": 5000,
+              "device": "win",
+              "value": {
+                "id": "D-4",
+                "instruction": "Own 4.",
+                "isOn": true,
+                "name": "Own 4"
+              }
+            },
+            "C-1": {
+              "updatedAt": 1001,
+              "device": "mac",
+              "value": {
+                "id": "C-1",
+                "instruction": "Do 1.",
+                "isOn": true,
+                "name": "Mode 1"
+              }
+            },
+            "C-2": {
+              "updatedAt": 1002,
+              "device": "mac",
+              "value": {
+                "id": "C-2",
+                "instruction": "Do 2.",
+                "isOn": true,
+                "name": "Mode 2"
+              }
+            },
+            "C-3": {
+              "updatedAt": 1003,
+              "device": "mac",
+              "value": {
+                "id": "C-3",
+                "instruction": "Do 3.",
+                "isOn": true,
+                "name": "Mode 3"
+              }
+            },
+            "C-4": {
+              "updatedAt": 1004,
+              "device": "mac",
+              "value": {
+                "id": "C-4",
+                "instruction": "Do 4.",
+                "isOn": true,
+                "name": "Mode 4"
+              }
+            }
+          },
+          "modeOrder": {
+            "order": {
+              "updatedAt": 1004,
+              "device": "mac",
+              "value": {
+                "ids": [
+                  "C-1",
+                  "C-2",
+                  "C-3",
+                  "C-4"
+                ]
+              }
+            }
+          }
+        },
+        "state": {
+          "modes": {
+            "D-1": {
+              "updatedAt": 5000,
+              "device": "win",
+              "value": {
+                "id": "D-1",
+                "instruction": "Own 1.",
+                "isOn": true,
+                "name": "Own 1"
+              }
+            },
+            "D-2": {
+              "updatedAt": 5000,
+              "device": "win",
+              "value": {
+                "id": "D-2",
+                "instruction": "Own 2.",
+                "isOn": true,
+                "name": "Own 2"
+              }
+            },
+            "D-3": {
+              "updatedAt": 5000,
+              "device": "win",
+              "value": {
+                "id": "D-3",
+                "instruction": "Own 3.",
+                "isOn": true,
+                "name": "Own 3"
+              }
+            },
+            "D-4": {
+              "updatedAt": 5000,
+              "device": "win",
+              "value": {
+                "id": "D-4",
+                "instruction": "Own 4.",
+                "isOn": true,
+                "name": "Own 4"
+              }
+            },
+            "C-3": {
+              "updatedAt": 1003,
+              "device": "mac",
+              "value": {
+                "id": "C-3",
+                "instruction": "Do 3.",
+                "isOn": true,
+                "name": "Mode 3"
+              }
+            },
+            "C-4": {
+              "updatedAt": 1004,
+              "device": "mac",
+              "value": {
+                "id": "C-4",
+                "instruction": "Do 4.",
+                "isOn": true,
+                "name": "Mode 4"
+              }
+            }
+          },
+          "modeOrder": {
+            "order": {
+              "updatedAt": 1004,
+              "device": "mac",
+              "value": {
+                "ids": [
+                  "C-1",
+                  "C-2",
+                  "C-3",
+                  "C-4"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "modes: one left out for the limit comes once there's room, and one deleted here isn't it",
+      "platform": "Windows",
+      "device": "win",
+      "now": 9000,
+      "snapshot": {
+        "modes": [
+          {
+            "id": "C-3",
+            "instruction": "Do 3.",
+            "isOn": true,
+            "name": "Mode 3"
+          },
+          {
+            "id": "C-4",
+            "instruction": "Do 4.",
+            "isOn": true,
+            "name": "Mode 4"
+          },
+          {
+            "id": "D-1",
+            "instruction": "Own 1.",
+            "isOn": true,
+            "name": "Own 1"
+          },
+          {
+            "id": "D-2",
+            "instruction": "Own 2.",
+            "isOn": true,
+            "name": "Own 2"
+          },
+          {
+            "id": "D-3",
+            "instruction": "Own 3.",
+            "isOn": true,
+            "name": "Own 3"
+          }
+        ],
+        "modeOrder": [
+          {
+            "ids": [
+              "C-3",
+              "C-4",
+              "D-1",
+              "D-2",
+              "D-3"
+            ]
+          }
+        ]
+      },
+      "state": {
+        "modes": {
+          "C-3": {
+            "updatedAt": 1003,
+            "device": "mac",
+            "value": {
+              "id": "C-3",
+              "instruction": "Do 3.",
+              "isOn": true,
+              "name": "Mode 3"
+            }
+          },
+          "C-4": {
+            "updatedAt": 1004,
+            "device": "mac",
+            "value": {
+              "id": "C-4",
+              "instruction": "Do 4.",
+              "isOn": true,
+              "name": "Mode 4"
+            }
+          },
+          "D-1": {
+            "updatedAt": 5000,
+            "device": "win",
+            "value": {
+              "id": "D-1",
+              "instruction": "Own 1.",
+              "isOn": true,
+              "name": "Own 1"
+            }
+          },
+          "D-2": {
+            "updatedAt": 5000,
+            "device": "win",
+            "value": {
+              "id": "D-2",
+              "instruction": "Own 2.",
+              "isOn": true,
+              "name": "Own 2"
+            }
+          },
+          "D-3": {
+            "updatedAt": 5000,
+            "device": "win",
+            "value": {
+              "id": "D-3",
+              "instruction": "Own 3.",
+              "isOn": true,
+              "name": "Own 3"
+            }
+          },
+          "D-4": {
+            "updatedAt": 5000,
+            "device": "win",
+            "value": {
+              "id": "D-4",
+              "instruction": "Own 4.",
+              "isOn": true,
+              "name": "Own 4"
+            }
+          }
+        },
+        "modeOrder": {
+          "order": {
+            "updatedAt": 5000,
+            "device": "mac",
+            "value": {
+              "ids": [
+                "C-1",
+                "C-2",
+                "C-3",
+                "C-4",
+                "D-1",
+                "D-2",
+                "D-3",
+                "D-4"
+              ]
+            }
+          }
+        }
+      },
+      "remotes": [
+        {
+          "modes": {
+            "C-1": {
+              "updatedAt": 1001,
+              "device": "mac",
+              "value": {
+                "id": "C-1",
+                "instruction": "Do 1.",
+                "isOn": true,
+                "name": "Mode 1"
+              }
+            },
+            "C-2": {
+              "updatedAt": 1002,
+              "device": "mac",
+              "value": {
+                "id": "C-2",
+                "instruction": "Do 2.",
+                "isOn": true,
+                "name": "Mode 2"
+              }
+            },
+            "C-3": {
+              "updatedAt": 1003,
+              "device": "mac",
+              "value": {
+                "id": "C-3",
+                "instruction": "Do 3.",
+                "isOn": true,
+                "name": "Mode 3"
+              }
+            },
+            "C-4": {
+              "updatedAt": 1004,
+              "device": "mac",
+              "value": {
+                "id": "C-4",
+                "instruction": "Do 4.",
+                "isOn": true,
+                "name": "Mode 4"
+              }
+            },
+            "D-1": {
+              "updatedAt": 5000,
+              "device": "win",
+              "value": {
+                "id": "D-1",
+                "instruction": "Own 1.",
+                "isOn": true,
+                "name": "Own 1"
+              }
+            },
+            "D-2": {
+              "updatedAt": 5000,
+              "device": "win",
+              "value": {
+                "id": "D-2",
+                "instruction": "Own 2.",
+                "isOn": true,
+                "name": "Own 2"
+              }
+            },
+            "D-3": {
+              "updatedAt": 5000,
+              "device": "win",
+              "value": {
+                "id": "D-3",
+                "instruction": "Own 3.",
+                "isOn": true,
+                "name": "Own 3"
+              }
+            },
+            "D-4": {
+              "updatedAt": 5000,
+              "device": "win",
+              "value": {
+                "id": "D-4",
+                "instruction": "Own 4.",
+                "isOn": true,
+                "name": "Own 4"
+              }
+            }
+          },
+          "modeOrder": {
+            "order": {
+              "updatedAt": 5000,
+              "device": "mac",
+              "value": {
+                "ids": [
+                  "C-1",
+                  "C-2",
+                  "C-3",
+                  "C-4",
+                  "D-1",
+                  "D-2",
+                  "D-3",
+                  "D-4"
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "expected": {
+        "live": {
+          "modes": [
+            {
+              "id": "C-2",
+              "instruction": "Do 2.",
+              "isOn": true,
+              "name": "Mode 2"
+            },
+            {
+              "id": "C-3",
+              "instruction": "Do 3.",
+              "isOn": true,
+              "name": "Mode 3"
+            },
+            {
+              "id": "C-4",
+              "instruction": "Do 4.",
+              "isOn": true,
+              "name": "Mode 4"
+            },
+            {
+              "id": "D-1",
+              "instruction": "Own 1.",
+              "isOn": true,
+              "name": "Own 1"
+            },
+            {
+              "id": "D-2",
+              "instruction": "Own 2.",
+              "isOn": true,
+              "name": "Own 2"
+            },
+            {
+              "id": "D-3",
+              "instruction": "Own 3.",
+              "isOn": true,
+              "name": "Own 3"
+            }
+          ],
+          "modeOrder": [
+            {
+              "ids": [
+                "C-2",
+                "C-3",
+                "C-4",
+                "D-1",
+                "D-2",
+                "D-3"
+              ]
+            }
+          ]
+        },
+        "changes": {
+          "added": 1,
+          "updated": 0,
+          "removed": 0,
+          "modesOverLimit": 1
+        },
+        "entries": {
+          "modes": {
+            "C-3": {
+              "updatedAt": 1003,
+              "device": "mac",
+              "value": {
+                "id": "C-3",
+                "instruction": "Do 3.",
+                "isOn": true,
+                "name": "Mode 3"
+              }
+            },
+            "C-4": {
+              "updatedAt": 1004,
+              "device": "mac",
+              "value": {
+                "id": "C-4",
+                "instruction": "Do 4.",
+                "isOn": true,
+                "name": "Mode 4"
+              }
+            },
+            "D-1": {
+              "updatedAt": 5000,
+              "device": "win",
+              "value": {
+                "id": "D-1",
+                "instruction": "Own 1.",
+                "isOn": true,
+                "name": "Own 1"
+              }
+            },
+            "D-2": {
+              "updatedAt": 5000,
+              "device": "win",
+              "value": {
+                "id": "D-2",
+                "instruction": "Own 2.",
+                "isOn": true,
+                "name": "Own 2"
+              }
+            },
+            "D-3": {
+              "updatedAt": 5000,
+              "device": "win",
+              "value": {
+                "id": "D-3",
+                "instruction": "Own 3.",
+                "isOn": true,
+                "name": "Own 3"
+              }
+            },
+            "D-4": {
+              "updatedAt": 9000,
+              "device": "win",
+              "deleted": true,
+              "base": 5000
+            },
+            "C-1": {
+              "updatedAt": 1001,
+              "device": "mac",
+              "value": {
+                "id": "C-1",
+                "instruction": "Do 1.",
+                "isOn": true,
+                "name": "Mode 1"
+              }
+            },
+            "C-2": {
+              "updatedAt": 1002,
+              "device": "mac",
+              "value": {
+                "id": "C-2",
+                "instruction": "Do 2.",
+                "isOn": true,
+                "name": "Mode 2"
+              }
+            }
+          },
+          "modeOrder": {
+            "order": {
+              "updatedAt": 5000,
+              "device": "mac",
+              "value": {
+                "ids": [
+                  "C-1",
+                  "C-2",
+                  "C-3",
+                  "C-4",
+                  "D-1",
+                  "D-2",
+                  "D-3",
+                  "D-4"
+                ]
+              }
+            }
+          }
+        },
+        "state": {
+          "modes": {
+            "C-3": {
+              "updatedAt": 1003,
+              "device": "mac",
+              "value": {
+                "id": "C-3",
+                "instruction": "Do 3.",
+                "isOn": true,
+                "name": "Mode 3"
+              }
+            },
+            "C-4": {
+              "updatedAt": 1004,
+              "device": "mac",
+              "value": {
+                "id": "C-4",
+                "instruction": "Do 4.",
+                "isOn": true,
+                "name": "Mode 4"
+              }
+            },
+            "D-1": {
+              "updatedAt": 5000,
+              "device": "win",
+              "value": {
+                "id": "D-1",
+                "instruction": "Own 1.",
+                "isOn": true,
+                "name": "Own 1"
+              }
+            },
+            "D-2": {
+              "updatedAt": 5000,
+              "device": "win",
+              "value": {
+                "id": "D-2",
+                "instruction": "Own 2.",
+                "isOn": true,
+                "name": "Own 2"
+              }
+            },
+            "D-3": {
+              "updatedAt": 5000,
+              "device": "win",
+              "value": {
+                "id": "D-3",
+                "instruction": "Own 3.",
+                "isOn": true,
+                "name": "Own 3"
+              }
+            },
+            "D-4": {
+              "updatedAt": 9000,
+              "device": "win",
+              "deleted": true,
+              "base": 5000
+            },
+            "C-2": {
+              "updatedAt": 1002,
+              "device": "mac",
+              "value": {
+                "id": "C-2",
+                "instruction": "Do 2.",
+                "isOn": true,
+                "name": "Mode 2"
+              }
+            }
+          },
+          "modeOrder": {
+            "order": {
+              "updatedAt": 5000,
+              "device": "mac",
+              "value": {
+                "ids": [
+                  "C-1",
+                  "C-2",
+                  "C-3",
+                  "C-4",
+                  "D-1",
+                  "D-2",
+                  "D-3",
+                  "D-4"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "modes: moved here, one that's only elsewhere keeps its place in the order",
+      "platform": "Windows",
+      "device": "win",
+      "now": 9000,
+      "snapshot": {
+        "modes": [
+          {
+            "id": "D-2",
+            "instruction": "Own 2.",
+            "isOn": true,
+            "name": "Own 2"
+          },
+          {
+            "id": "D-1",
+            "instruction": "Own 1.",
+            "isOn": true,
+            "name": "Own 1"
+          }
+        ],
+        "modeOrder": [
+          {
+            "ids": [
+              "D-2",
+              "D-1"
+            ]
+          }
+        ]
+      },
+      "state": {
+        "modes": {
+          "D-1": {
+            "updatedAt": 5000,
+            "device": "win",
+            "value": {
+              "id": "D-1",
+              "instruction": "Own 1.",
+              "isOn": true,
+              "name": "Own 1"
+            }
+          },
+          "D-2": {
+            "updatedAt": 5000,
+            "device": "win",
+            "value": {
+              "id": "D-2",
+              "instruction": "Own 2.",
+              "isOn": true,
+              "name": "Own 2"
+            }
+          },
+          "X-1": {
+            "updatedAt": 5000,
+            "device": "win",
+            "deleted": true
+          }
+        },
+        "modeOrder": {
+          "order": {
+            "updatedAt": 5000,
+            "device": "mac",
+            "value": {
+              "ids": [
+                "D-1",
+                "C-1",
+                "X-1",
+                "D-2"
+              ]
+            }
+          }
+        }
+      },
+      "remotes": [
+        {
+          "modes": {
+            "D-1": {
+              "updatedAt": 5000,
+              "device": "win",
+              "value": {
+                "id": "D-1",
+                "instruction": "Own 1.",
+                "isOn": true,
+                "name": "Own 1"
+              }
+            },
+            "D-2": {
+              "updatedAt": 5000,
+              "device": "win",
+              "value": {
+                "id": "D-2",
+                "instruction": "Own 2.",
+                "isOn": true,
+                "name": "Own 2"
+              }
+            },
+            "X-1": {
+              "updatedAt": 5000,
+              "device": "win",
+              "deleted": true
+            },
+            "C-1": {
+              "updatedAt": 1001,
+              "device": "mac",
+              "value": {
+                "id": "C-1",
+                "instruction": "Do 1.",
+                "isOn": true,
+                "name": "Mode 1"
+              }
+            }
+          },
+          "modeOrder": {
+            "order": {
+              "updatedAt": 5000,
+              "device": "mac",
+              "value": {
+                "ids": [
+                  "D-1",
+                  "C-1",
+                  "X-1",
+                  "D-2"
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "modeLimit": 2,
+      "expected": {
+        "live": {
+          "modes": [
+            {
+              "id": "D-2",
+              "instruction": "Own 2.",
+              "isOn": true,
+              "name": "Own 2"
+            },
+            {
+              "id": "D-1",
+              "instruction": "Own 1.",
+              "isOn": true,
+              "name": "Own 1"
+            }
+          ],
+          "modeOrder": [
+            {
+              "ids": [
+                "D-2",
+                "D-1"
+              ]
+            }
+          ]
+        },
+        "changes": {
+          "added": 0,
+          "updated": 0,
+          "removed": 0,
+          "modesOverLimit": 1
+        },
+        "entries": {
+          "modes": {
+            "D-1": {
+              "updatedAt": 5000,
+              "device": "win",
+              "value": {
+                "id": "D-1",
+                "instruction": "Own 1.",
+                "isOn": true,
+                "name": "Own 1"
+              }
+            },
+            "D-2": {
+              "updatedAt": 5000,
+              "device": "win",
+              "value": {
+                "id": "D-2",
+                "instruction": "Own 2.",
+                "isOn": true,
+                "name": "Own 2"
+              }
+            },
+            "X-1": {
+              "updatedAt": 5000,
+              "device": "win",
+              "deleted": true
+            },
+            "C-1": {
+              "updatedAt": 1001,
+              "device": "mac",
+              "value": {
+                "id": "C-1",
+                "instruction": "Do 1.",
+                "isOn": true,
+                "name": "Mode 1"
+              }
+            }
+          },
+          "modeOrder": {
+            "order": {
+              "updatedAt": 9000,
+              "device": "win",
+              "value": {
+                "ids": [
+                  "D-2",
+                  "C-1",
+                  "D-1"
+                ]
+              },
+              "base": 5000
+            }
+          }
+        },
+        "state": {
+          "modes": {
+            "D-1": {
+              "updatedAt": 5000,
+              "device": "win",
+              "value": {
+                "id": "D-1",
+                "instruction": "Own 1.",
+                "isOn": true,
+                "name": "Own 1"
+              }
+            },
+            "D-2": {
+              "updatedAt": 5000,
+              "device": "win",
+              "value": {
+                "id": "D-2",
+                "instruction": "Own 2.",
+                "isOn": true,
+                "name": "Own 2"
+              }
+            },
+            "X-1": {
+              "updatedAt": 5000,
+              "device": "win",
+              "deleted": true
+            }
+          },
+          "modeOrder": {
+            "order": {
+              "updatedAt": 9000,
+              "device": "win",
+              "value": {
+                "ids": [
+                  "D-2",
+                  "C-1",
+                  "D-1"
+                ]
+              },
+              "base": 5000
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "modes: what a later version set isn't taken for a change here",
+      "platform": "macOS",
+      "device": "mac",
+      "now": 5000,
+      "snapshot": {
+        "modes": [
+          {
+            "id": "A-1",
+            "instruction": "Turn what I said into a reply email.",
+            "isOn": true,
+            "name": "Email reply"
+          }
+        ],
+        "modeOrder": [
+          {
+            "ids": [
+              "A-1"
+            ]
+          }
+        ]
+      },
+      "state": {
+        "modes": {
+          "A-1": {
+            "updatedAt": 4000,
+            "device": "new",
+            "value": {
+              "id": "A-1",
+              "instruction": "Turn what I said into a reply email.",
+              "isOn": true,
+              "name": "Email reply",
+              "context": "screen",
+              "tone": "warm"
+            }
+          }
+        },
+        "modeOrder": {
+          "order": {
+            "updatedAt": 4000,
+            "device": "new",
+            "value": {
+              "ids": [
+                "A-1"
+              ]
+            }
+          }
+        }
+      },
+      "remotes": [
+        {
+          "modes": {
+            "A-1": {
+              "updatedAt": 4000,
+              "device": "new",
+              "value": {
+                "id": "A-1",
+                "instruction": "Turn what I said into a reply email.",
+                "isOn": true,
+                "name": "Email reply",
+                "context": "screen",
+                "tone": "warm"
+              }
+            }
+          },
+          "modeOrder": {
+            "order": {
+              "updatedAt": 4000,
+              "device": "new",
+              "value": {
+                "ids": [
+                  "A-1"
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "expected": {
+        "live": {
+          "modes": [
+            {
+              "id": "A-1",
+              "instruction": "Turn what I said into a reply email.",
+              "isOn": true,
+              "name": "Email reply"
+            }
+          ],
+          "modeOrder": [
+            {
+              "ids": [
+                "A-1"
+              ]
+            }
+          ]
+        },
+        "changes": {
+          "added": 0,
+          "updated": 0,
+          "removed": 0
+        },
+        "entries": {
+          "modes": {
+            "A-1": {
+              "updatedAt": 4000,
+              "device": "new",
+              "value": {
+                "id": "A-1",
+                "instruction": "Turn what I said into a reply email.",
+                "isOn": true,
+                "name": "Email reply",
+                "context": "screen",
+                "tone": "warm"
+              }
+            }
+          },
+          "modeOrder": {
+            "order": {
+              "updatedAt": 4000,
+              "device": "new",
+              "value": {
+                "ids": [
+                  "A-1"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "modes: an edit here keeps what a later version set",
+      "platform": "macOS",
+      "device": "mac",
+      "now": 5000,
+      "snapshot": {
+        "modes": [
+          {
+            "id": "A-1",
+            "instruction": "Short.",
+            "isOn": true,
+            "name": "Email reply"
+          }
+        ],
+        "modeOrder": [
+          {
+            "ids": [
+              "A-1"
+            ]
+          }
+        ]
+      },
+      "state": {
+        "modes": {
+          "A-1": {
+            "updatedAt": 4000,
+            "device": "new",
+            "value": {
+              "id": "A-1",
+              "instruction": "Turn what I said into a reply email.",
+              "isOn": true,
+              "name": "Email reply",
+              "context": "screen",
+              "tone": "warm"
+            }
+          }
+        },
+        "modeOrder": {
+          "order": {
+            "updatedAt": 4000,
+            "device": "new",
+            "value": {
+              "ids": [
+                "A-1"
+              ]
+            }
+          }
+        }
+      },
+      "remotes": [
+        {
+          "modes": {
+            "A-1": {
+              "updatedAt": 4000,
+              "device": "new",
+              "value": {
+                "id": "A-1",
+                "instruction": "Turn what I said into a reply email.",
+                "isOn": true,
+                "name": "Email reply",
+                "context": "screen",
+                "tone": "warm"
+              }
+            }
+          },
+          "modeOrder": {
+            "order": {
+              "updatedAt": 4000,
+              "device": "new",
+              "value": {
+                "ids": [
+                  "A-1"
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "expected": {
+        "live": {
+          "modes": [
+            {
+              "id": "A-1",
+              "instruction": "Short.",
+              "isOn": true,
+              "name": "Email reply"
+            }
+          ],
+          "modeOrder": [
+            {
+              "ids": [
+                "A-1"
+              ]
+            }
+          ]
+        },
+        "changes": {
+          "added": 0,
+          "updated": 0,
+          "removed": 0
+        },
+        "entries": {
+          "modes": {
+            "A-1": {
+              "updatedAt": 5000,
+              "device": "mac",
+              "value": {
+                "id": "A-1",
+                "instruction": "Short.",
+                "isOn": true,
+                "name": "Email reply",
+                "context": "screen",
+                "tone": "warm"
+              },
+              "base": 4000
+            }
+          },
+          "modeOrder": {
+            "order": {
+              "updatedAt": 4000,
+              "device": "new",
+              "value": {
+                "ids": [
+                  "A-1"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "modes: one that can't be a mode here stays in the file",
+      "platform": "Windows",
+      "device": "win",
+      "now": 5000,
+      "snapshot": {
+        "modes": [
+          {
+            "id": "A-1",
+            "instruction": "Turn what I said into a reply email.",
+            "isOn": true,
+            "name": "Email reply"
+          }
+        ],
+        "modeOrder": [
+          {
+            "ids": [
+              "A-1"
+            ]
+          }
+        ]
+      },
+      "state": {
+        "modes": {
+          "A-1": {
+            "updatedAt": 1000,
+            "device": "mac",
+            "value": {
+              "id": "A-1",
+              "instruction": "Turn what I said into a reply email.",
+              "isOn": true,
+              "name": "Email reply"
+            }
+          },
+          "Q-1": {
+            "updatedAt": 4000,
+            "device": "new",
+            "value": {
+              "id": "Q-1",
+              "instruction": "Do it.",
+              "isOn": true,
+              "name": "A name far longer than this version takes"
+            }
+          }
+        },
+        "modeOrder": {
+          "order": {
+            "updatedAt": 1000,
+            "device": "mac",
+            "value": {
+              "ids": [
+                "A-1"
+              ]
+            }
+          }
+        }
+      },
+      "remotes": [
+        {
+          "modes": {
+            "A-1": {
+              "updatedAt": 1000,
+              "device": "mac",
+              "value": {
+                "id": "A-1",
+                "instruction": "Turn what I said into a reply email.",
+                "isOn": true,
+                "name": "Email reply"
+              }
+            },
+            "Q-1": {
+              "updatedAt": 4000,
+              "device": "new",
+              "value": {
+                "id": "Q-1",
+                "instruction": "Do it.",
+                "isOn": true,
+                "name": "A name far longer than this version takes"
+              }
+            }
+          },
+          "modeOrder": {
+            "order": {
+              "updatedAt": 1000,
+              "device": "mac",
+              "value": {
+                "ids": [
+                  "A-1"
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "expected": {
+        "live": {
+          "modes": [
+            {
+              "id": "A-1",
+              "instruction": "Turn what I said into a reply email.",
+              "isOn": true,
+              "name": "Email reply"
+            }
+          ],
+          "modeOrder": [
+            {
+              "ids": [
+                "A-1"
+              ]
+            }
+          ]
+        },
+        "changes": {
+          "added": 0,
+          "updated": 0,
+          "removed": 0
+        },
+        "entries": {
+          "modes": {
+            "A-1": {
+              "updatedAt": 1000,
+              "device": "mac",
+              "value": {
+                "id": "A-1",
+                "instruction": "Turn what I said into a reply email.",
+                "isOn": true,
+                "name": "Email reply"
+              }
+            },
+            "Q-1": {
+              "updatedAt": 4000,
+              "device": "new",
+              "value": {
+                "id": "Q-1",
+                "instruction": "Do it.",
+                "isOn": true,
+                "name": "A name far longer than this version takes"
+              }
+            }
+          },
+          "modeOrder": {
+            "order": {
+              "updatedAt": 1000,
+              "device": "mac",
+              "value": {
+                "ids": [
+                  "A-1"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "two computers that kept a different version beside the same change keep the newer of the two",
+      "platform": "macOS",
+      "device": "mac",
+      "now": 5000,
+      "snapshot": {
+        "snippets": [
+          {
+            "trigger": "sig",
+            "expansion": "Best"
+          }
+        ]
+      },
+      "state": {
+        "snippets": {
+          "sig": {
+            "updatedAt": 1000,
+            "device": "pc",
+            "value": {
+              "trigger": "sig",
+              "expansion": "Best"
+            },
+            "base": 500,
+            "replaced": {
+              "device": "mac",
+              "updatedAt": 600,
+              "value": {
+                "trigger": "sig",
+                "expansion": "Bye"
+              }
+            }
+          }
+        }
+      },
+      "remotes": [
+        {
+          "snippets": {
+            "sig": {
+              "updatedAt": 1000,
+              "device": "pc",
+              "value": {
+                "trigger": "sig",
+                "expansion": "Best"
+              },
+              "base": 500,
+              "replaced": {
+                "device": "imac",
+                "updatedAt": 700,
+                "value": {
+                  "trigger": "sig",
+                  "expansion": "Cheers"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "expected": {
+        "live": {
+          "snippets": [
+            {
+              "trigger": "sig",
+              "expansion": "Best"
+            }
+          ]
+        },
+        "changes": {
+          "added": 0,
+          "updated": 0,
+          "removed": 0
+        },
+        "entries": {
+          "snippets": {
+            "sig": {
+              "updatedAt": 1000,
+              "device": "pc",
+              "value": {
+                "trigger": "sig",
+                "expansion": "Best"
+              },
+              "base": 500,
+              "replaced": {
+                "device": "imac",
+                "updatedAt": 700,
+                "value": {
+                  "trigger": "sig",
+                  "expansion": "Cheers"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   ],
   "names": [
@@ -5244,6 +9165,253 @@
           },
           "kept": 0
         }
+      }
+    }
+  ],
+  "modeSlots": [
+    {
+      "name": "nothing changed",
+      "slots": {
+        "1": "a",
+        "3": "b"
+      },
+      "modes": [
+        "b",
+        "a"
+      ],
+      "expected": {
+        "slots": {
+          "1": "a",
+          "3": "b"
+        },
+        "cleared": []
+      }
+    },
+    {
+      "name": "one that came gets the first free slot, without a key",
+      "slots": {
+        "1": "a",
+        "3": "b"
+      },
+      "modes": [
+        "a",
+        "c",
+        "b"
+      ],
+      "expected": {
+        "slots": {
+          "1": "a",
+          "2": "c",
+          "3": "b"
+        },
+        "cleared": [
+          2
+        ]
+      }
+    },
+    {
+      "name": "one that went frees its slot and its key",
+      "slots": {
+        "1": "a",
+        "2": "b"
+      },
+      "modes": [
+        "b"
+      ],
+      "expected": {
+        "slots": {
+          "2": "b"
+        },
+        "cleared": [
+          1
+        ]
+      }
+    },
+    {
+      "name": "one that came where one went doesn't get its key",
+      "slots": {
+        "1": "a"
+      },
+      "modes": [
+        "c"
+      ],
+      "expected": {
+        "slots": {
+          "1": "c"
+        },
+        "cleared": [
+          1
+        ]
+      }
+    },
+    {
+      "name": "one that became another gives it its slot and its key",
+      "slots": {
+        "1": "a",
+        "2": "z"
+      },
+      "modes": [
+        "x",
+        "a"
+      ],
+      "joined": {
+        "z": "x"
+      },
+      "expected": {
+        "slots": {
+          "1": "a",
+          "2": "x"
+        },
+        "cleared": []
+      }
+    },
+    {
+      "name": "one that became another that was here too leaves that one its own key",
+      "slots": {
+        "1": "x",
+        "2": "z"
+      },
+      "modes": [
+        "x"
+      ],
+      "joined": {
+        "z": "x"
+      },
+      "expected": {
+        "slots": {
+          "1": "x"
+        },
+        "cleared": [
+          2
+        ]
+      }
+    }
+  ],
+  "modeTexts": [
+    {
+      "name": "a rule changed at the end of a long instruction",
+      "current": {
+        "id": "A-1",
+        "instruction": "Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. Keep my points in their order, in a friendly tone.",
+        "isOn": true,
+        "name": "Email reply"
+      },
+      "kept": {
+        "id": "A-1",
+        "instruction": "Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. Keep my points in their order, in a formal tone.",
+        "isOn": true,
+        "name": "Email reply"
+      },
+      "expected": {
+        "here": "…their order, in a friendly tone.",
+        "kept": "…their order, in a formal tone."
+      }
+    },
+    {
+      "name": "only what differs is named",
+      "current": {
+        "id": "A-1",
+        "instruction": "Turn what I said into a reply email.",
+        "isOn": false,
+        "name": "Reply"
+      },
+      "kept": {
+        "id": "A-1",
+        "instruction": "Turn what I said into a reply email.",
+        "isOn": true,
+        "name": "Email reply",
+        "context": "selection",
+        "model": "small-1",
+        "modelProvider": "openrouter",
+        "examples": [
+          {
+            "said": "tell sam yes",
+            "wanted": "Hi Sam,\n\nYes."
+          }
+        ]
+      },
+      "expected": {
+        "here": "Reply · Off · Context: Nothing · Model: Same as clean-up · Examples: Nothing",
+        "kept": "Email reply · On · Context: Selected text · Model: small-1 · Examples: tell sam yes → Hi Sam, Yes."
+      }
+    },
+    {
+      "name": "near the start it's shown from there",
+      "current": {
+        "id": "A-1",
+        "instruction": "Write a short reply.",
+        "isOn": true,
+        "name": "Email reply"
+      },
+      "kept": {
+        "id": "A-1",
+        "instruction": "Write a long reply.",
+        "isOn": true,
+        "name": "Email reply"
+      },
+      "expected": {
+        "here": "Write a short reply.",
+        "kept": "Write a long reply."
+      }
+    },
+    {
+      "name": "the examples differ",
+      "current": {
+        "id": "A-1",
+        "instruction": "Turn what I said into a reply email.",
+        "isOn": true,
+        "name": "Email reply",
+        "context": "selection",
+        "model": "small-1",
+        "modelProvider": "openrouter",
+        "examples": [
+          {
+            "said": "tell sam yes",
+            "wanted": "Hi Sam,\n\nYes."
+          }
+        ]
+      },
+      "kept": {
+        "id": "A-1",
+        "instruction": "Turn what I said into a reply email.",
+        "isOn": true,
+        "name": "Email reply",
+        "context": "selection",
+        "model": "small-1",
+        "modelProvider": "openrouter",
+        "examples": [
+          {
+            "said": "tell sam yes",
+            "wanted": "Yes, Sam."
+          }
+        ]
+      },
+      "expected": {
+        "here": "Examples: tell sam yes → Hi Sam, Yes.",
+        "kept": "Examples: tell sam yes → Yes, Sam."
+      }
+    },
+    {
+      "name": "deleted here: the mode, with what's set besides",
+      "current": null,
+      "kept": {
+        "id": "A-1",
+        "instruction": "Turn what I said into a reply email.",
+        "isOn": false,
+        "name": "Email reply",
+        "context": "selection",
+        "model": "small-1",
+        "modelProvider": "openrouter",
+        "examples": [
+          {
+            "said": "tell sam yes",
+            "wanted": "Hi Sam,\n\nYes."
+          }
+        ]
+      },
+      "expected": {
+        "here": null,
+        "kept": "Turn what I said into a reply email. · Off · Context: Selected text · Model: small-1 · Examples: 1"
       }
     }
   ]

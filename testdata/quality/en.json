@@ -1,0 +1,273 @@
+{
+  "recordings": [
+    {
+      "name": "two parts and a clean-up",
+      "parts": [
+        "um so the draft is ready",
+        "uh and we can send it on friday"
+      ],
+      "cleanup": [
+        "The draft is ready",
+        ", and we can",
+        " send it on Friday."
+      ],
+      "text": "The draft is ready, and we can send it on Friday."
+    },
+    {
+      "name": "parts without a clean-up",
+      "parts": [
+        "The draft is ready.",
+        "We can send it on Friday."
+      ],
+      "text": "The draft is ready. We can send it on Friday."
+    },
+    {
+      "name": "a part that starts with a comma",
+      "parts": [
+        "we can send it on friday",
+        ", if everyone agrees"
+      ],
+      "text": "we can send it on friday, if everyone agrees"
+    },
+    {
+      "name": "an empty part between two",
+      "parts": [
+        "we can send it on friday",
+        "  ",
+        "if everyone agrees"
+      ],
+      "text": "we can send it on friday if everyone agrees"
+    },
+    {
+      "name": "a code fence round the clean-up",
+      "parts": [
+        "so the draft is uh ready to send"
+      ],
+      "cleanup": [
+        "```\nThe draft",
+        " is ready to send.\n```"
+      ],
+      "text": "The draft is ready to send."
+    },
+    {
+      "name": "the transcript's tags echoed",
+      "parts": [
+        "so the draft is uh ready to send"
+      ],
+      "cleanup": [
+        "<transcript>\nThe draft is ready to send.\n</transcript>"
+      ],
+      "text": "The draft is ready to send."
+    },
+    {
+      "name": "a line before the clean-up",
+      "parts": [
+        "so the draft is uh ready to send to the print shop"
+      ],
+      "cleanup": [
+        "Here's the cleaned-up text:\n\n",
+        "The draft is ready to send to the print shop."
+      ],
+      "text": "The draft is ready to send to the print shop."
+    },
+    {
+      "name": "quotation marks round the clean-up",
+      "parts": [
+        "so the draft is uh ready to send"
+      ],
+      "cleanup": [
+        "\"The draft is ready to send.\""
+      ],
+      "text": "The draft is ready to send."
+    },
+    {
+      "name": "a question answered instead",
+      "parts": [
+        "what do we need to know about the garden fence before winter"
+      ],
+      "cleanup": [
+        "Before winter, check a wooden fence for rot, loose posts and missing boards. ",
+        "Clean it, let it dry and treat it with a protective stain so that moisture can't get in. Trim the plants that lean on it, and refasten any panels the wind could take."
+      ],
+      "text": "what do we need to know about the garden fence before winter"
+    },
+    {
+      "name": "a clean-up cut off",
+      "parts": [
+        "okay so the first point is the budget and the second one is who does the drawings"
+      ],
+      "cleanup": [
+        "The first point is the budget and the sec"
+      ],
+      "cut": true,
+      "text": "okay so the first point is the budget and the second one is who does the drawings"
+    },
+    {
+      "name": "a name put right",
+      "parts": [
+        "tell shivon that the draft is ready"
+      ],
+      "cleanup": [
+        "Tell Shivon that the draft is ready."
+      ],
+      "vocabulary": [
+        "shivon → Siobhan"
+      ],
+      "text": "Tell Siobhan that the draft is ready."
+    },
+    {
+      "name": "a snippet within a sentence",
+      "parts": [
+        "you can write to my address any time"
+      ],
+      "cleanup": [
+        "You can write to my address any time."
+      ],
+      "snippets": {
+        "my address": "sam@example.com"
+      },
+      "text": "You can write to sam@example.com any time."
+    },
+    {
+      "name": "a snippet said alone",
+      "parts": [
+        "my sign-off"
+      ],
+      "cleanup": [
+        "My sign-off."
+      ],
+      "snippets": {
+        "my sign-off": "Best,\nSam"
+      },
+      "text": "Best,\nSam"
+    },
+    {
+      "name": "two paragraphs said aloud",
+      "parts": [
+        "the draft is ready. new paragraph. we can send it on friday"
+      ],
+      "cleanup": [
+        "The draft is ready.\n\n",
+        "We can send it on Friday."
+      ],
+      "text": "The draft is ready.\n\nWe can send it on Friday."
+    },
+    {
+      "name": "into the middle of a sentence",
+      "parts": [
+        "maybe on friday"
+      ],
+      "cleanup": [
+        "Maybe on Friday."
+      ],
+      "before": "We could meet",
+      "after": ", if that suits you.",
+      "common": [
+        "maybe"
+      ],
+      "text": " maybe on Friday"
+    },
+    {
+      "name": "after a full stop",
+      "parts": [
+        "we can send it on friday"
+      ],
+      "cleanup": [
+        "We can send it on Friday."
+      ],
+      "before": "The draft is ready.",
+      "after": "",
+      "text": " We can send it on Friday."
+    },
+    {
+      "name": "a mode's email in a code fence",
+      "parts": [
+        "tell dana thanks for the draft and i'll send my twelve comments by friday"
+      ],
+      "mode": {
+        "instruction": "Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. Keep my points in their order, in a friendly, professional tone.",
+        "answer": [
+          "```\nHi Dana,\n\nThanks for the draft. I'll send my ",
+          "12 comments by Friday.\n\nBest,\nSam\n```"
+        ]
+      },
+      "text": "Hi Dana,\n\nThanks for the draft. I'll send my 12 comments by Friday.\n\nBest,\nSam"
+    },
+    {
+      "name": "a mode loses a number",
+      "parts": [
+        "the invoice is 450 euros and it's due on the 15th of next month"
+      ],
+      "mode": {
+        "instruction": "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.",
+        "answer": [
+          "The invoice is due on the 15th of next month. Please settle it by then."
+        ]
+      },
+      "fault": "number",
+      "text": "The invoice is due on the 15th of next month. Please settle it by then."
+    },
+    {
+      "name": "a mode's quotation marks",
+      "parts": [
+        "send me the numbers today"
+      ],
+      "mode": {
+        "instruction": "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.",
+        "answer": [
+          "“Could you please send me ",
+          "the figures today?”"
+        ]
+      },
+      "text": "Could you please send me the figures today?"
+    },
+    {
+      "name": "a mode's code block that was asked for",
+      "parts": [
+        "a query that counts the orders"
+      ],
+      "mode": {
+        "instruction": "Write it as SQL in a code block.",
+        "answer": [
+          "```sql\nselect count(*)",
+          " from orders;\n```"
+        ]
+      },
+      "text": "```sql\nselect count(*) from orders;\n```"
+    },
+    {
+      "name": "a mode leaves the name open",
+      "parts": [
+        "thanks for the draft i'll send my comments by friday"
+      ],
+      "mode": {
+        "instruction": "Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. Keep my points in their order, in a friendly, professional tone.",
+        "answer": [
+          "Hi [Name],\n\nThanks for the draft. I'll send my comments by Friday.\n\nBest,\nSam"
+        ]
+      },
+      "fault": "placeholder",
+      "text": "Hi [Name],\n\nThanks for the draft. I'll send my comments by Friday.\n\nBest,\nSam"
+    },
+    {
+      "name": "a starred word put right in a mode",
+      "parts": [
+        "book the room for quibblewick and send the agenda"
+      ],
+      "mode": {
+        "instruction": "Turn what I said into short bullet points, one a line, each starting with “- ”. Drop the filler; keep every fact, name and number.",
+        "answer": [
+          "- Book the room for quibblewick\n",
+          "- Send the agenda"
+        ]
+      },
+      "vocabulary": [
+        "quibblewick → Quibblewick"
+      ],
+      "starred": [
+        "Quibblewick"
+      ],
+      "text": "- Book the room for Quibblewick\n- Send the agenda"
+    }
+  ]
+}

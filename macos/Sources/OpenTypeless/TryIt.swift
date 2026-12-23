@@ -37,12 +37,17 @@ struct TryIt: View {
     /// False while the page shows something that isn't kept, such as an instruction that's too long.
     private let isReady: Bool
     private let isRunning: Binding<Bool>
+    /// Told what was said and what came back, each time a trial has a result (WO-201: a mode without an example shows its last
+    /// one at the top of its page).
+    private let answered: ((ModeExample) -> Void)?
     @ObservedObject private var settings = AppSettings.shared
     @StateObject private var trial = TrialModel()
     @Environment(\.trialHost) private var host
 
-    init(mode: CustomMode? = nil, isReady: Bool = true, isRunning: Binding<Bool> = .constant(false)) {
+    init(mode: CustomMode? = nil, isReady: Bool = true, isRunning: Binding<Bool> = .constant(false),
+         answered: ((ModeExample) -> Void)? = nil) {
         self.mode = mode
+        self.answered = answered
         self.isReady = isReady
         self.isRunning = isRunning
     }
@@ -68,7 +73,13 @@ struct TryIt: View {
             let cut = TrySample.cut(text)
             if cut.count != text.count { self.trial.text = cut }
         }
-        .onChange(of: trial.isRunning) { _, running in self.isRunning.wrappedValue = running }
+        .onChange(of: trial.isRunning) { _, running in
+            self.isRunning.wrappedValue = running
+            // It has just ended, and what it gave is in already.
+            if !running, let shown = trial.shown, let said = shown.said {
+                self.answered?(ModeExample(said: said, wanted: shown.answer.text))
+            }
+        }
         .onDisappear { self.trial.stop() }
     }
 
@@ -112,6 +123,11 @@ struct TryIt: View {
         let isStale = !trial.isRunning && (shown.recipe.map { $0 != self.recipe } ?? false)
         return VStack(alignment: .leading, spacing: Space.s) {
             box(shown, isStale: isStale).modifier(ResultBox())
+            // WO-205: what the capsule would say after a dictation.
+            if !isStale, let fault = shown.answer.fault {
+                Text(fault.note).textStyle(.detail).foregroundStyle(Brand.warning)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             Text(isStale ? L("之后有改动——请再试一次", "Changed since — try again") : Self.line(shown))
                 .textStyle(.detail)
                 .foregroundStyle(Sheet.secondary)
@@ -387,12 +403,12 @@ final class TrialModel: ObservableObject {
     init() {
         if UISnapshots.active {
             // The pictures don't depend on what History holds.
-            text = Self.sample?.text ?? UiLines.strengthSampleRaw
+            text = Self.sample?.text ?? UiLines.trialSampleRaw
             shown = Self.sample?.shown
         } else {
             text = TrySample.text(HistoryStore.shared.records.lazy.map {
                 TrySample.Candidate(status: $0.status.pruningKind, kind: $0.kind, transcript: $0.rawText)
-            }, sample: UiLines.strengthSampleRaw)
+            }, sample: UiLines.trialSampleRaw)
         }
     }
 

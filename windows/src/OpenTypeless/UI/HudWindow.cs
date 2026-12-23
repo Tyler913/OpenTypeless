@@ -149,6 +149,12 @@ public sealed class HudController
         window.Announce(text);
     }
 
+    /// <summary>The running dictation is another mode's now (WO-207): the capsule's badge shows it, Narrator says it.</summary>
+    public void AnnounceMode(string name)
+    {
+        if (_window is { IsShown: true } window && Model.Phase is HudPhase.Recording) window.Announce(L($"模式：{name}", $"Mode: {name}"));
+    }
+
     /// <summary>What Narrator says when the capsule starts showing <paramref name="phase"/> (the same texts as macOS).</summary>
     internal static string? Announcement(HudPhase phase) => phase switch
     {

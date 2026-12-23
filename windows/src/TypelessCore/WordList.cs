@@ -161,6 +161,23 @@ public static class WordList
     }
 
     /// <summary>
+    /// Whether a row's star does anything (WO-200): one that's on goes off, one that's off goes on while there's room for it,
+    /// and a word the vocabulary doesn't hold, which the models aren't told, has none.
+    /// </summary>
+    public static bool CanStar(Row row, bool hasRoom) => row.IsStarred || (hasRoom && !row.IsMissing);
+
+    /// <summary>
+    /// The row whose star takes the keyboard after a star at <paramref name="place"/> was put on or taken off (WO-200): the
+    /// word goes to its new place and the list stays where it is, so it's the row now at that place, or the nearest whose
+    /// star does something, those over it first. Null when there's none.
+    /// </summary>
+    public static Row? StarAt(int place, IReadOnlyList<Row> rows, bool hasRoom)
+    {
+        var start = Math.Clamp(place, 0, rows.Count);
+        return rows.Take(start + 1).LastOrDefault(row => CanStar(row, hasRoom)) ?? rows.Skip(start + 1).FirstOrDefault(row => CanStar(row, hasRoom));
+    }
+
+    /// <summary>
     /// <paramref name="stars"/> with the row's star put on, after the others, or taken off. Null when nothing changes:
     /// there's no room for one more, or the vocabulary doesn't hold the word.
     /// </summary>

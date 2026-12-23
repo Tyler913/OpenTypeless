@@ -128,7 +128,7 @@ BASELINE_RENAMES = {
 # `opening-<lang>-models.png`): the live run also captures the page under its old name.
 README_ALIASES = {"ai": "models"}
 HUD_STATES = ("recording", "working", "copied", "learned", "spending", "error", "preview", "top", "nosound", "answer",
-              "answer-long", "answer-followup", "answer-followup-listening", "finishing", "custom")
+              "answer-long", "answer-followup", "answer-followup-listening", "finishing", "custom", "mode")
 
 # The close button's centre in a live Settings picture, in pixels at 1x (the window is 960 points wide; a 2x capture is
 # scaled), and the 5 × 5 pixels round it, averaged. Red (#FF5F57) in the key window, grey in the background.
@@ -244,9 +244,14 @@ NEW_MODE_PICTURE = "keys-new-mode-{language}.png"
 # `keys-mode-examples-<lang>.png`).
 MODE_EXAMPLES_PICTURE = "keys-mode-examples-{language}.png"
 # Then the built-in modes' pages (WO-194), as their rows open them, at that size: Dictate's with a made-up trial, Ask's,
-# Edit selection's and Translate's; and Dictate's in German, there and at the minimum, its sides stacked.
+# Edit selection's and Translate's; and Dictate's in German, there and at the minimum, its sides stacked, and Ask's in
+# German at the minimum (WO-201).
 MODE_PAGES_PICTURES = ("keys-dictate-en.png", "keys-ask-en.png", "keys-edit-en.png", "keys-translate-en.png",
-                       "keys-dictate-de.png", "narrow-de-keys-dictate.png")
+                       "keys-dictate-de.png", "narrow-de-keys-dictate.png", "narrow-de-keys-ask.png")
+
+# And Home with its "Teach a mode" (WO-210), which needs no mode of the speaker's own: at the size the window opens at, and in
+# German at the minimum, scrolled to the row, in the same scenario.
+HOME_TEACH_PICTURES = ("default-en-home-teach.png", "narrow-de-home-teach.png")
 
 # Ask and sync switched on (WO-84), wide, after the page's `wide-*` (and crowded, long) pictures, in every off-screen scenario: the
 # Keys & modes page with the Ask shortcut set (`shortcut-ask-set-<lang>.png`), History on a sample question
@@ -339,6 +344,8 @@ def settings_pictures(language, page, live=False, used=False):
         names += [f"{name}-{language}.png" for name in HISTORY_THREAD_PICTURES]
         names += [name.format(language=language) for name in HISTORY_CUSTOM_PICTURES]
         names.append(HISTORY_REDONE_PICTURE.format(language=language))
+    if has_history_long(language, live, used) and page == "home":
+        names += HOME_TEACH_PICTURES
     if has_history_long(language, live, used) and page == APPS_MODE_PAGE:
         names.append(APPS_MODE_PICTURE.format(language=language))
         names.append(APPS_CLOSED_PICTURE.format(language=language))

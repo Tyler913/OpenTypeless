@@ -236,6 +236,70 @@ extension PipelineTests {
         #expect(sent.all.count == 1)
     }
 
+    /// WO-208: the app ends the recording before anything that takes a moment, so the last chunk is on its way by the time
+    /// it closes the file and draws; waiting for the text then neither sends nor cuts anything twice.
+    @Test func endingTheRecordingSendsTheTailBeforeAnyoneWaitsForTheText() async throws {
+        let sent = answerWithSampleCounts()
+        defer { MockOpenRouter.delay = nil }
+        let pipeline = TranscriptionPipeline(client: client(), options: .init(model: "m"), speculate: false)
+        LatencyAudio.feed(pipeline, LatencyAudio.tone(2))
+        #expect(sent.all.isEmpty)
+        pipeline.endRecording()
+        for _ in 0..<1000 where sent.all.isEmpty { try await Task.sleep(nanoseconds: 10_000_000) }
+        #expect(sent.all.count == 1)
+        // What still comes in is dropped, as after `finish`, and a second end does nothing.
+        pipeline.append(LatencyAudio.tone(1))
+        pipeline.endRecording()
+        let text = try await pipeline.finish()
+        #expect(text == "[\(sent.all.first ?? -1)]")
+        #expect(sent.all.count == 1)
+    }
+
+    @Test func endingTheRecordingTakesTheSpeculativeTail() async throws {
+        let sent = answerWithSampleCounts(delay: 0.5)
+        defer { MockOpenRouter.delay = nil }
+        let pipeline = TranscriptionPipeline(client: client(), options: .init(model: "m"))
+        LatencyAudio.feed(pipeline, LatencyAudio.tone(3) + LatencyAudio.silence(0.4))
+        pipeline.endRecording()
+        #expect(pipeline.tailWasSpeculative)
+        let text = try await pipeline.finish()
+        #expect(sent.all.count == 1)
+        #expect(text == "[\(sent.all.first ?? -1)]")
+    }
+
+    /// WO-208: what the budgets are measured with dictates as the app does, once to warm up and then once per line, the
+    /// release stamped before the last of the audio is sent and the text after the last of the clean-up.
+    @Test func theBenchPrintsALineForEachDictationAfterTheFirst() async throws {
+        let transcriptions = Recorded<Double>()
+        MockOpenRouter.delay = nil
+        MockOpenRouter.handler = { request, _ in
+            if request.url?.path.hasSuffix("/chat/completions") == true {
+                return (200, Data("data: {\"choices\":[{\"delta\":{\"content\":\"Hello, Jon.\"}}]}\n\ndata: [DONE]\n\n".utf8))
+            }
+            transcriptions.add(DictationBench.now)
+            return (200, Data(#"{"text":"hello jon"}"#.utf8))
+        }
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("opentypeless-bench-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let setup = DictationBench.Setup(client: client(), options: .init(model: "m"),
+                                         primary: PolishRoute(client: client(), options: PolishOptions(model: "p")), backup: nil,
+                                         spokenLayout: true, replacements: [Correction(heard: "Jon", corrected: "John")],
+                                         snippets: [], language: "en")
+        var lines: [String] = []
+        try await DictationBench.measure(LatencyAudio.tone(1), runs: 2, folder: folder, setup: setup, realtime: false) { lines.append($0) }
+
+        #expect(lines.count == 2)
+        #expect(transcriptions.all.count == 3)
+        for (line, sent) in zip(lines, transcriptions.all.dropFirst()) {
+            let run = try JSONDecoder().decode(DictationBench.Run.self, from: Data(line.utf8))
+            #expect(run.raw == "hello jon")
+            #expect(run.text == "Hello, John.")
+            #expect(run.released <= sent && sent <= run.ready)
+        }
+        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).isEmpty)
+    }
+
     @Test func releaseWhileTheSpeculationIsOutWaitsForIt() async throws {
         let sent = answerWithSampleCounts(delay: 0.5)
         defer { MockOpenRouter.delay = nil }
@@ -302,7 +366,7 @@ extension PipelineTests {
         defer { MockOpenRouter.delay = nil }
         let announced = Signal<String>()
         let pipeline = TranscriptionPipeline(client: client(), options: .init(model: "m"),
-                                             onSpeculation: { text in if let text, text.contains("][") { announced.send(text) } })
+                                             onSpeculation: { text in if let text, text.contains("] [") { announced.send(text) } })
         // Cut once, at the pause 10 s in (8 s were pending); the 3 s after it are the tail, transcribed ahead of time at
         // the next pause.
         LatencyAudio.feed(pipeline, LatencyAudio.tone(10) + LatencyAudio.silence(0.5) + LatencyAudio.tone(3) + LatencyAudio.silence(0.5))

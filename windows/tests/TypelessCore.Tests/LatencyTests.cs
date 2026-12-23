@@ -272,6 +272,102 @@ public class LatencyTests
         }
     }
 
+    /// <summary>
+    /// WO-208: the app ends the recording before anything that takes a moment, so the last chunk is on its way by the time
+    /// it closes the file and draws; waiting for the text then neither sends nor cuts anything twice.
+    /// </summary>
+    [Fact]
+    public async Task EndingTheRecordingSendsTheTailBeforeAnyoneWaitsForTheText()
+    {
+        var sent = AnswerWithSampleCounts();
+        try
+        {
+            var pipeline = new TranscriptionPipeline(Client(), new TranscriptionOptions("m"), speculate: false);
+            Feed(pipeline, Tone(2));
+            Assert.Empty(sent);
+            pipeline.EndRecording();
+            await Until(() => { lock (MockOpenRouter.Lock) return sent.Count == 1; });
+            // What still comes in is dropped, as after Finish, and a second end does nothing.
+            pipeline.Append(Tone(1));
+            pipeline.EndRecording();
+            Assert.Equal($"[{sent[0]}]", await pipeline.Finish());
+            Assert.Single(sent);
+        }
+        finally
+        {
+            MockOpenRouter.Delay = null;
+        }
+    }
+
+    [Fact]
+    public async Task EndingTheRecordingTakesTheSpeculativeTail()
+    {
+        var sent = AnswerWithSampleCounts(delay: 0.5);
+        try
+        {
+            var pipeline = new TranscriptionPipeline(Client(), new TranscriptionOptions("m"));
+            Feed(pipeline, Concat(Tone(3), Silence(0.4)));
+            pipeline.EndRecording();
+            Assert.True(pipeline.TailWasSpeculative);
+            Assert.Equal($"[{AudioSent(sent)}]", await pipeline.Finish());
+            Assert.Single(sent);
+        }
+        finally
+        {
+            MockOpenRouter.Delay = null;
+        }
+
+        static int AudioSent(List<int> sent)
+        {
+            Assert.True(SpinWait.SpinUntil(() => { lock (MockOpenRouter.Lock) return sent.Count > 0; }, TimeSpan.FromSeconds(10)));
+            lock (MockOpenRouter.Lock) return sent[0];
+        }
+    }
+
+    /// <summary>
+    /// WO-208: what the budgets are measured with dictates as the app does, once to warm up and then once per line, the
+    /// release stamped before the last of the audio is sent and the text after the last of the clean-up.
+    /// </summary>
+    [Fact]
+    public async Task TheBenchPrintsALineForEachDictationAfterTheFirst()
+    {
+        var transcriptions = new List<double>();
+        MockOpenRouter.Handler = (request, _) =>
+        {
+            if (request.RequestUri!.AbsolutePath.EndsWith("/chat/completions", StringComparison.Ordinal))
+                return (200, MockOpenRouter.Utf8("data: {\"choices\":[{\"delta\":{\"content\":\"Hello, Jon.\"}}]}\n\ndata: [DONE]\n\n"));
+            lock (MockOpenRouter.Lock) transcriptions.Add(DictationBench.Now);
+            return (200, MockOpenRouter.Utf8("""{"text":"hello jon"}"""));
+        };
+        var folder = Directory.CreateTempSubdirectory("opentypeless-bench-");
+        try
+        {
+            var setup = new DictationBench.Setup(Client(), new TranscriptionOptions("m"), new PolishRoute(Client(), new PolishOptions("p")), null,
+                                                 SpokenLayout: true, [new Correction("Jon", "John")], [], "en");
+            var lines = new List<string>();
+            await DictationBench.Measure(Tone(1), 2, folder.FullName, setup, lines.Add, realtime: false);
+
+            Assert.Equal(2, lines.Count);
+            Assert.Equal(3, transcriptions.Count);
+            for (var i = 0; i < lines.Count; i++)
+            {
+                var line = JsonNode.Parse(lines[i])!;
+                Assert.Equal("hello jon", (string)line["raw"]!);
+                Assert.Equal("Hello, John.", (string)line["text"]!);
+                Assert.InRange(transcriptions[i + 1], (double)line["released"]!, (double)line["ready"]!);
+            }
+            Assert.Empty(folder.GetFiles());
+        }
+        finally { folder.Delete(recursive: true); }
+    }
+
+    /// <summary>Waits for something another thread does, and fails when it doesn't come.</summary>
+    private static async Task Until(Func<bool> done)
+    {
+        for (var i = 0; i < 1000 && !done(); i++) await Task.Delay(10);
+        Assert.True(done());
+    }
+
     [Fact]
     public async Task ReleaseWhileTheSpeculationIsOutWaitsForIt()
     {
@@ -358,7 +454,7 @@ public class LatencyTests
         var sent = AnswerWithSampleCounts();
         var announced = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
         var pipeline = new TranscriptionPipeline(Client(), new TranscriptionOptions("m"),
-                                                 onSpeculation: text => { if (text != null && text.Contains("][")) announced.TrySetResult(text); });
+                                                 onSpeculation: text => { if (text != null && text.Contains("] [")) announced.TrySetResult(text); });
         // Cut once, at the pause 10 s in (8 s were pending); the 3 s after it are the tail, transcribed ahead of time at the
         // next pause.
         Feed(pipeline, Concat(Tone(10), Silence(0.5), Tone(3), Silence(0.5)));

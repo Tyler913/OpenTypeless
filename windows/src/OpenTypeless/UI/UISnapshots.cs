@@ -189,6 +189,7 @@ public static class UISnapshots
                     await CaptureNewMode(window, directory, language, sizes);
                     await CaptureModeExamples(window, directory, language, sizes);
                     await CaptureModePages(window, directory, sizes);
+                    await CaptureHomeTeach(window, directory, sizes);
                 }
                 // WO-84: Ask and sync switched on, wide.
                 {
@@ -352,6 +353,12 @@ public static class UISnapshots
             hud.Show(new HudPhase.Recording());
             await Task.Delay(600);
             await CaptureHud((FrameworkElement)hud.Window.Content, Path.Combine(directory, "hud-custom" + ".png"), false);
+            hud.Show(new HudPhase.Hidden());
+            // WO-207: another mode picked while speaking, its name whole.
+            hud.Model.Badge = CustomModes.Badge(SampleModes[0].Name);
+            hud.Show(new HudPhase.Recording());
+            await Task.Delay(600);
+            await CaptureHud((FrameworkElement)hud.Window.Content, Path.Combine(directory, "hud-mode" + ".png"), false);
             hud.Show(new HudPhase.Hidden());
             hud.Model.Badge = null;
             // WO-75: a question's answer in its card, with Insert, Copy and Open in Scratchpad (made-up text, no request).
@@ -598,6 +605,12 @@ public static class UISnapshots
     public static (string List, string Name)? UndoSample { get; private set; }
 
     /// <summary>
+    /// The word a snapshot's Words page draws with its star's outline, as with the keyboard on it (WO-200's
+    /// <c>crowded-&lt;lang&gt;-words*.png</c>), by its row's ID. Null otherwise. Set and read on the UI thread.
+    /// </summary>
+    public static string? FocusedStar { get; private set; }
+
+    /// <summary>
     /// The snippet a snapshot's Vocabulary &amp; Style page shows open in its editor, with its variables listed
     /// (<c>style-snippets-&lt;lang&gt;.png</c>, WO-94). Null otherwise.
     /// </summary>
@@ -723,6 +736,8 @@ public static class UISnapshots
             ProviderId.OpenAI, ProviderId.Groq, ProviderId.DeepSeek, ProviderId.Gemini, ProviderId.Anthropic,
             ProviderId.Mistral, ProviderId.XAI, ProviderId.DashScope, ProviderId.Zhipu, ProviderId.Moonshot,
         ];
+        // The outline of a star that has the keyboard (WO-200).
+        FocusedStar = "jetbrains";
         try
         {
             foreach (var page in CrowdedPages)
@@ -749,6 +764,7 @@ public static class UISnapshots
         finally
         {
             UndoSample = null;
+            FocusedStar = null;
             restore();
             CrowdedProviders = [];
             AppSettings.Shared.ShowSampleAppProfiles(SampleAppProfiles);
@@ -955,7 +971,7 @@ public static class UISnapshots
         var scale = WindowHelpers.Scale(window.Hwnd);
         var (_, width, height) = SettingsSizes.First(size => size.Prefix == (isEnglish ? "default" : "narrow"));
         var email = SampleModes[0] with { Context = ModeContext.Selection };
-        TrialOutcome.Answered Answer(string text) => new(text, "google/gemini-3.1-flash-lite", ProviderId.OpenRouter, 1.2);
+        TrialOutcome.Answered Answer(string text) => new(text, "google/gemini-3.1-flash-lite", ProviderId.OpenRouter, 1.2, Cost: 0.0004);
         async Task Shown(double distance, string name)
         {
             // Away and back, so the page is built again with the result, at this size.
@@ -999,8 +1015,8 @@ public static class UISnapshots
     /// WO-194 (with <c>--history-long</c>, en-light-used): the built-in modes' pages, in Keys &amp; modes' place, as a click on
     /// their rows opens them, at the size the window opens at: <c>keys-dictate-en.png</c>, with a made-up result of its trial and
     /// what clean-up changed, <c>keys-ask-en.png</c> (Ask on its sample key), <c>keys-edit-en.png</c> and
-    /// <c>keys-translate-en.png</c>; then <c>keys-dictate-de.png</c>, and <c>narrow-de-keys-dictate.png</c> at the minimum, its
-    /// sides stacked, both without a result. Nothing is sent. As macOS.
+    /// <c>keys-translate-en.png</c>; then <c>keys-dictate-de.png</c>, and at the minimum, their sides stacked,
+    /// <c>narrow-de-keys-dictate.png</c> and <c>narrow-de-keys-ask.png</c> (WO-201), all three without a result. Nothing is sent. As macOS.
     /// </summary>
     private static async Task CaptureModePages(SettingsWindow window, string directory, List<string> log)
     {
@@ -1025,8 +1041,8 @@ public static class UISnapshots
         settings.SetShortcut(ShortcutAction.Ask, SampleAskShortcut);
         try
         {
-            TryIt.Sample = (UiLines.StrengthSampleRaw,
-                new TrialOutcome.Answered(UiLines.StrengthSampleStandard, "google/gemini-3.1-flash-lite", ProviderId.OpenRouter, 1.2), ModeContext.None);
+            TryIt.Sample = (UiLines.TrialSampleRaw,
+                new TrialOutcome.Answered("Could you send me the slides before lunch?", "google/gemini-3.1-flash-lite", ProviderId.OpenRouter, 1.2, Cost: 0.0004), ModeContext.None);
             await Shown(HomeMode.Dictate, "default", "keys-dictate-en.png");
             TryIt.Sample = null;
             await Shown(HomeMode.Ask, "default", "keys-ask-en.png");
@@ -1035,12 +1051,61 @@ public static class UISnapshots
             settings.AppLanguage = AppLanguage.De;
             await Shown(HomeMode.Dictate, "default", "keys-dictate-de.png");
             await Shown(HomeMode.Dictate, "narrow", "narrow-de-keys-dictate.png");
+            await Shown(HomeMode.Ask, "narrow", "narrow-de-keys-ask.png");
         }
         finally
         {
             TryIt.Sample = null;
             settings.AppLanguage = languageBefore;
             settings.SetShortcut(ShortcutAction.Ask, askBefore);
+        }
+    }
+
+    /// <summary>Set for the pictures of Home's "Teach a mode" (WO-210); no other picture of Home shows it.</summary>
+    public static bool TeachesMode { get; private set; }
+
+    /// <summary>
+    /// WO-210 (with <c>--history-long</c>, en-light-used): Home offering "Teach a mode", which needs no mode of the speaker's
+    /// own: <c>default-en-home-teach.png</c> at the size the window opens at, and <c>narrow-de-home-teach.png</c> in German at
+    /// the minimum, scrolled to the row. As macOS.
+    /// </summary>
+    private static async Task CaptureHomeTeach(SettingsWindow window, string directory, List<string> log)
+    {
+        var settings = AppSettings.Shared;
+        var languageBefore = settings.AppLanguage;
+        var scale = WindowHelpers.Scale(window.Hwnd);
+        async Task Shown(string size, double distance, string name)
+        {
+            var (_, width, height) = SettingsSizes.First(entry => entry.Prefix == size);
+            // Away and back, so the page is built again in this language, at this size.
+            window.Navigate(SettingsPage.Keys);
+            window.AppWindow.Resize(new Windows.Graphics.SizeInt32((int)Math.Round(width * scale), (int)Math.Round(height * scale)));
+            await Task.Delay(300);
+            window.Navigate(SettingsPage.Home);
+            await Task.Delay(1200);
+            var root = (FrameworkElement)window.Content;
+            if (distance > 0 && Descendant<PageBase>(root)?.Content is ScrollViewer scroller)
+            {
+                scroller.ChangeView(null, Math.Min(distance, scroller.ScrollableHeight), null, true);
+                scroller.UpdateLayout();
+                await Task.Delay(300);
+                log.Add($"{name}: scrolled to {scroller.VerticalOffset:0} of {scroller.ScrollableHeight:0} DIP");
+            }
+            await Capture(root, Path.Combine(directory, name));
+        }
+        var restore = settings.ShowSnapshotModes([], []);
+        TeachesMode = true;
+        try
+        {
+            await Shown("default", 0, "default-en-home-teach.png");
+            settings.AppLanguage = AppLanguage.De;
+            await Shown("narrow", 460, "narrow-de-home-teach.png");
+        }
+        finally
+        {
+            TeachesMode = false;
+            settings.AppLanguage = languageBefore;
+            restore();
         }
     }
 
@@ -1206,7 +1271,13 @@ public static class UISnapshots
     private static async Task CaptureCustomModeContext(SettingsWindow window, string directory, AppLanguage language, List<string> log)
     {
         var settings = AppSettings.Shared;
-        var email = SampleModes[0] with { Instruction = ContextSampleInstruction, Context = ModeContext.Selection };
+        var email = SampleModes[0] with
+        {
+            Instruction = ContextSampleInstruction,
+            Context = ModeContext.Selection,
+            // What the mode does, shown at the top of its page by its own example (WO-201).
+            Examples = new ExampleList([new("ask Priya if the invoice went out", "Hi Priya,\n\nHas the invoice gone out?\n\nBest,\nSam")]),
+        };
         var restore = settings.ShowSnapshotModes([email, .. SampleModes.Skip(1)], SampleModeKeys);
         try
         {
@@ -1250,8 +1321,8 @@ public static class UISnapshots
 
     /// <summary>
     /// WO-195 (with <c>--history-long</c>, en-light-used): <c>keys-mode-examples-&lt;lang&gt;.png</c>, the sample Email
-    /// reply's editor at the size the window opens at, scrolled to its two examples under the instruction, their fold open.
-    /// Nothing is saved. As macOS.
+    /// reply's editor at the size the window opens at, scrolled to its two examples under the instruction, their fold open;
+    /// the second has one field filled and says so (WO-203). Nothing is saved. As macOS.
     /// </summary>
     private static async Task CaptureModeExamples(SettingsWindow window, string directory, AppLanguage language, List<string> log)
     {
@@ -1262,7 +1333,7 @@ public static class UISnapshots
             [
                 new("um tell Jo I'm running ten minutes late, sorry",
                     "Hi Jo,\n\nI'm running ten minutes late. Sorry about that.\n\nBest,\nSam"),
-                new("ask Priya if the invoice went out", "Hi Priya,\n\nHas the invoice gone out?\n\nBest,\nSam"),
+                new("ask Priya if the invoice went out"),
             ]),
         };
         var restore = AppSettings.Shared.ShowSnapshotModes([email, .. SampleModes.Skip(1)], SampleModeKeys);
@@ -1270,7 +1341,7 @@ public static class UISnapshots
         try
         {
             var (_, width, height) = SettingsSizes.First(size => size.Prefix == "default");
-            await CaptureModeEditor(window, email, width, height, directory, $"keys-mode-examples-{language.RawValue()}.png", log, down: 300);
+            await CaptureModeEditor(window, email, width, height, directory, $"keys-mode-examples-{language.RawValue()}.png", log, down: 460);
         }
         finally
         {
@@ -1389,7 +1460,7 @@ public static class UISnapshots
     public static KeptVersionsDialog.Sample? SyncKeptSample { get; private set; }
 
     /// <summary>
-    /// Four made-up kept versions, newest first: a snippet and an app setting from a Mac, a style note from another PC, and a
+    /// Four made-up kept versions, newest first: a snippet and a mode (WO-199) from a Mac, a style note from another PC, and a
     /// learned term removed here that the Mac still had. The same as macOS' with the computers swapped.
     /// </summary>
     private static KeptVersionsDialog.Sample KeptSample()
@@ -1400,14 +1471,11 @@ public static class UISnapshots
                                        System.Text.Json.Nodes.JsonObject keptValue, string from, long ago) =>
             new(collection, key, SyncFolder.KeptName(collection, current ?? keptValue, key), current, keptValue, from,
                 now - (ago + 30) * Minute, now - ago * Minute);
-        System.Text.Json.Nodes.JsonObject MakeProfile(string instructions) => new()
-        {
-            ["name"] = "Slack", ["windowsApp"] = "slack.exe", ["instructions"] = instructions,
-        };
+        System.Text.Json.Nodes.JsonObject MakeMode(string instruction) => SyncFolder.ModeValue(new CustomMode("sample-mode", "Email reply", instruction));
         var versions = new List<SyncFolder.KeptVersion>
         {
             MakeVersion("snippets", "addr", SyncFolder.SnippetValue("addr", "12 Oak St"), SyncFolder.SnippetValue("addr", "12 Oak Street"), "sample-mac", 2),
-            MakeVersion("profiles", "slack", MakeProfile("Casual, short replies."), MakeProfile("Casual. No emoji."), "sample-mac", 40),
+            MakeVersion("modes", "sample-mode", MakeMode("A short, friendly reply."), MakeMode("A short, formal reply."), "sample-mac", 40),
             MakeVersion("settings", "styleNote", SyncFolder.SettingValue("styleNote", "Short sentences. Plain words."),
                     SyncFolder.SettingValue("styleNote", "Short sentences."), "sample-laptop", 180),
             MakeVersion("learned", "lovelace", null, SyncFolder.LearnedValue("Lovelace", ["love lace"], DateTimeOffset.Now), "sample-mac", 600),

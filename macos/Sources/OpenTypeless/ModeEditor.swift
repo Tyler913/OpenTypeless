@@ -7,8 +7,8 @@ import TypelessCore
 // MARK: - A mode's editor (WO-170)
 
 /// What a mode of the speaker's own does and where it runs, on the page every mode has (`ModePage`, WO-194; WO-170: it was
-/// a fold in a column), its name beside the way back (WO-187). On the left the name, with a counter from 20 / 24, and the
-/// instruction in a box 12 lines tall, with a counter from 1,200 / 1,500 and a link to Style's About me (WO-186), and a trial of it (`TryIt`, WO-178); on the right
+/// a fold in a column), its name beside the way back (WO-187). On the left its sample (`OwnModeSample`,
+/// WO-201), the name, with a counter from 20 / 24, and the instruction in a box 12 lines tall, with a counter from 1,200 / 1,500 and a link to Style's About me (WO-186), and a trial of it (`TryIt`, WO-178); on the right
 /// whether it's on, its key (`key`, the page's own recorder), the apps it runs in (`ModeApps`), its context (WO-152), its
 /// model (WO-171), and Delete, which the page's list can undo. Each field is kept by itself as it's typed (`CustomModes.edited`, WO-177); one that isn't valid says
 /// why under it, stays as it was in the mode, and waits as it was typed for the editor to come back to it
@@ -35,6 +35,11 @@ struct ModeEditor<Key: View, KeyProblem: View>: View {
     @State private var picksModel = false
     /// A trial of the mode is under way (WO-178): Esc stops it before it goes back.
     @State private var tries = false
+    /// What the last trial gave while the page is open (WO-201), for the sample at its top.
+    @State private var trial: ModeExample?
+    /// The sample of the starter the mode was made from, while its instruction is still the starter's as the page opens; it
+    /// stays as the instruction is changed.
+    @State private var starterSample: ModeSample?
     @FocusState private var nameFocused: Bool
 
     init(settings: AppSettings, navigation: SettingsNavigation, mode: CustomMode, isNew: Bool, recordsKey: Bool,
@@ -54,6 +59,7 @@ struct ModeEditor<Key: View, KeyProblem: View>: View {
         let draft = ModeEditorMetrics.drafts.draft(of: mode.id)
         _name = State(initialValue: draft?.name ?? mode.name)
         _instruction = State(initialValue: draft?.instruction ?? mode.instruction)
+        _starterSample = State(initialValue: ModeSamples.starter(for: draft?.instruction ?? mode.instruction))
     }
 
     var body: some View {
@@ -63,6 +69,10 @@ struct ModeEditor<Key: View, KeyProblem: View>: View {
             optionsSection
                 .overlay(alignment: .topLeading) { samplePicker }
         }
+        // The sync folder brought another computer's edit (WO-199): a field that shows what was kept shows it, and one
+        // that's being typed in stays as it is.
+        .onChange(of: mode.name) { old, new in if Self.shows(self.name, old) { self.name = new } }
+        .onChange(of: mode.instruction) { old, new in if Self.shows(self.instruction, old) { self.instruction = new } }
         .onDisappear { self.sayWhatWasKept() }
         .onAppear {
             // What waited may be valid by now: the mode that had the name is gone.
@@ -78,11 +88,18 @@ struct ModeEditor<Key: View, KeyProblem: View>: View {
         return typed.isEmpty ? L("新建模式", "New mode") : typed
     }
 
+    /// Whether a field has the text that was kept, but for the spaces around it.
+    private static func shows(_ field: String, _ kept: String) -> Bool {
+        field.trimmingCharacters(in: .whitespacesAndNewlines) == kept
+    }
+
     // MARK: What it does
 
     private var textSection: some View {
         let edit = CustomModes.edited(mode, name: name, instruction: instruction, existing: settings.customModes)
         return CardSection(title: ModePageText.does) {
+            OwnModeSample(sample: ModeSamples.own(examples: mode.examples, trial: trial, starter: starterSample),
+                          scroll: navigation.scroll)
             CardRow(title: L("名称", "Name"), growsTrailing: true) {
                 HStack(spacing: Sheet.controlGap) {
                     if let counter = CustomModeText.counter(name.count, limit: CustomModes.nameLimit, from: 20) {
@@ -109,10 +126,10 @@ struct ModeEditor<Key: View, KeyProblem: View>: View {
                         Text(counter).textStyle(.detail, numeric: true).foregroundStyle(Sheet.secondary)
                     }
                     // Who is speaking, which the instruction can call for (WO-186); no taller than the label.
-                    Button(AboutMeText.heading + " ›") { self.navigation.land(on: AboutMeText.anchor) }
+                    Button(AboutMeText.link(settings.aboutMe).title) { self.navigation.land(on: AboutMeText.anchor) }
                         .buttonStyle(SheetLinkButtonStyle())
                         .frame(height: Space.l)
-                        .help(AboutMeText.caption)
+                        .help(AboutMeText.link(settings.aboutMe).help)
                 }
                 // The text fades at the edges it's scrolled past (WO-133). The box is always as tall as its most lines, so
                 // the page doesn't move under the hands that type in it.
@@ -126,7 +143,7 @@ struct ModeEditor<Key: View, KeyProblem: View>: View {
             }
             .padding(.top, RowMetrics.sheetVerticalPadding)
             .padding(.bottom, Space.m)
-            TryIt(mode: mode, isReady: edit.instructionProblem == nil, isRunning: $tries)
+            TryIt(mode: mode, isReady: edit.instructionProblem == nil, isRunning: $tries) { self.trial = $0 }
         }
     }
 
@@ -144,6 +161,7 @@ struct ModeEditor<Key: View, KeyProblem: View>: View {
             CardDivider()
             CardRow(title: L("按键", "Key"), help: L("按住说话，松开后运行这个模式", "Hold to speak; let go to run the mode")) { key }
             keyProblem
+            digitRow
             CardDivider()
             ModeAppsRow(settings: settings, mode: mode) { self.navigation.page = .apps }
             CardDivider()
@@ -163,6 +181,22 @@ struct ModeEditor<Key: View, KeyProblem: View>: View {
                 Spacer(minLength: 0)
             }
             .frame(minHeight: RowMetrics.sheetMinHeight)
+        }
+    }
+
+    /// The keys that switch a running dictation to this mode (WO-207, `ModeDigits`): the dictation key, or a combination's
+    /// modifiers, and the mode's place in the list; and the switch for all the modes, since such keys may mean something
+    /// elsewhere (right ⌘ + 2, a tab).
+    @ViewBuilder private var digitRow: some View {
+        if let digit = ModeDigits.digit(of: mode.id, in: settings.customModes) {
+            let caps = settings.hotkey.digitCaps(digit)
+            CardDivider()
+            CardRow(title: L("说话时", "While you speak"), help: CustomModeText.digitHelp(caps.joined(separator: " "))) {
+                HStack(spacing: Space.m) {
+                    KeyCaps(caps: caps).fixedSize().opacity(settings.modeDigits ? 1 : 0.5)
+                    RowSwitch(title: L("说话时", "While you speak"), isOn: $settings.modeDigits)
+                }
+            }
         }
     }
 

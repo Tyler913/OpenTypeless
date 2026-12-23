@@ -52,7 +52,7 @@ struct ModelPicker<Header: View>: View {
         return VStack(alignment: .leading, spacing: Space.s) {
             header
             TextField(L("搜索或输入模型 ID", "Search or type a model ID"), text: $query,
-                      prompt: Text(L("搜索或输入模型 ID", "Search or type a model ID")))
+                      prompt: Text(L("搜索或输入模型 ID", "Search or type a model ID")).foregroundStyle(Sheet.secondary))
                 .labelsHidden()
                 .textFieldStyle(.roundedBorder)
                 .focused($queryFocused)

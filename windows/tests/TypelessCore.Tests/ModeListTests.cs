@@ -69,4 +69,43 @@ public class ModeListTests
             Assert.True(Strings(item["expected"]).SequenceEqual(after), $"{name}: {string.Join(", ", after)}");
         }
     }
+
+    /// <summary>WO-202: a copy's name and place, and that it has everything the mode has but its ID.</summary>
+    [Fact]
+    public void CopiesFollowSharedCases()
+    {
+        foreach (var item in Cases("copies"))
+        {
+            var name = (string)item!["name"]!;
+            var modes = Strings(item["modes"]).Select(mode => new CustomMode(mode, mode, $"Do {mode}.", false, ModeContext.Clipboard,
+                "a-model", "gemini", ModeExamples.KeptList([new ModeExample("a", "b")]))).ToList();
+            var id = (string)item["copy"]!;
+            var after = ModeList.Duplicating(id, "NEW", modes);
+            if (item["expected"] is null)
+            {
+                Assert.True(after is null, name);
+                continue;
+            }
+            Assert.NotNull(after);
+            Assert.True(Strings(item["expected"]).SequenceEqual(after.Select(mode => mode.Name)), $"{name}: {string.Join(", ", after.Select(mode => mode.Name))}");
+            var original = modes.Single(mode => mode.Id == id);
+            var copy = after.Single(mode => mode.Id == "NEW");
+            Assert.Null(CustomModes.Validate(copy.Name, copy.Instruction, modes));
+            Assert.Equal(original, copy with { Id = original.Id, Name = original.Name });
+        }
+    }
+
+    /// <summary>WO-202: each starter's own line, short enough for one line at the chooser's width in every language.</summary>
+    [Fact]
+    public void StartersHaveALineOfTheirOwn()
+    {
+        var starters = CustomModes.Starters;
+        foreach (var starter in starters)
+        {
+            Assert.False(string.IsNullOrEmpty(starter.Line) || starter.Line.Contains('\n'), starter.Name);
+            Assert.True(starter.Line.Length <= 40, starter.Line);
+        }
+        Assert.Equal(starters.Count, starters.Select(starter => starter.Line).Distinct().Count());
+        Assert.Equal(starters.Select(starter => starter.Line), ModeList.Examples(starters, []).Select(example => example.Line));
+    }
 }

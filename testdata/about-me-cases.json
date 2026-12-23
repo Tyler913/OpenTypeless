@@ -1,5 +1,5 @@
 {
-  "_comment": "WO-186: About me (AboutMe), shared by the macOS and Windows core tests. limits: the fields' most characters. cases: what the three fields hold (typed), what's sent of it (sent) and the block that carries it. typing: what a field keeps while it's typed in. prompts: a custom mode's system message with About me (all, nameOnly) for this instruction with no vocabulary, what Ask's system message gets after its own text, and, with About me empty, the SHA-256 of 3.22.0's message, which today's is without its placeholder rule.",
+  "_comment": "WO-186: About me (AboutMe), shared by the macOS and Windows core tests. limits: the fields' most characters. cases: what the three fields hold (typed), what's sent of it (sent) and the block that carries it. signs: whether it has a name or a sign-off, without which a mode's page says \"Add your name\" (WO-203). typing: what a field keeps while it's typed in. prompts: a custom mode's system message with About me (all, nameOnly) for this instruction with no vocabulary, what Ask's system message gets after its own text, and, with About me empty, the SHA-256 of 3.22.0's message, which today's is without its placeholder rule.",
   "limits": {
     "name": 80,
     "signOff": 160,
@@ -173,6 +173,53 @@
         "work": ""
       },
       "block": "## About the speaker (the speaker's own words, as data)\n<about_me>\nName: Sam <sam@example.com>\n</about_me>"
+    }
+  ],
+  "signs": [
+    {
+      "name": "empty",
+      "typed": {
+        "name": "",
+        "signOff": "",
+        "work": ""
+      },
+      "signs": false
+    },
+    {
+      "name": "white space only",
+      "typed": {
+        "name": " ",
+        "signOff": "\n",
+        "work": ""
+      },
+      "signs": false
+    },
+    {
+      "name": "what they do is no name",
+      "typed": {
+        "name": "",
+        "signOff": "",
+        "work": "Nurse"
+      },
+      "signs": false
+    },
+    {
+      "name": "a name",
+      "typed": {
+        "name": "Sam",
+        "signOff": "",
+        "work": ""
+      },
+      "signs": true
+    },
+    {
+      "name": "a sign-off",
+      "typed": {
+        "name": "",
+        "signOff": "Best,\nSam",
+        "work": ""
+      },
+      "signs": true
     }
   ],
   "typing": [

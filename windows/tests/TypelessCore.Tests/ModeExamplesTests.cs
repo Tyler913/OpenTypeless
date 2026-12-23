@@ -62,6 +62,16 @@ public class ModeExamplesTests
         Assert.All(Enum.GetValues<ExampleRefusal>(), refusal => Assert.NotEmpty(refusal.Message()));
     }
 
+    /// <summary>A pair that isn't used yet names the field that's still to be filled (WO-203).</summary>
+    [Fact]
+    public void OnePairHalfFilledSaysWhatsMissing()
+    {
+        foreach (var item in Cases()["missing"]!.AsArray())
+        {
+            Assert.True((string?)item!["missing"] == ModeExamples.Missing(Of(item["example"]))?.ToString().ToLowerInvariant(), (string)item["name"]!);
+        }
+    }
+
     /// <summary>Undo puts one back where it was, or as near as there is; never past the limit.</summary>
     [Fact]
     public void UndoPutsOneBack()

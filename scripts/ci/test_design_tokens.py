@@ -38,6 +38,8 @@
    least 4.5:1 on each ground such a text stands on, in Light and Dark; so are WinUI's own secondary text colour and the
    capsule's. The tertiary colour, about 1.9:1 on macOS and 3.3:1 on Windows, is for glyphs, separators and placeholders:
    a text that takes it fails, unless it's hidden from the pointer or from VoiceOver as those are.
+8. Prompts (WO-204). SwiftUI draws a field's `prompt:` in the field's own colour, so an example looked like something typed
+   (9.7:1 beside a placeholder's 5.3:1): each prompt of a `TextField` or `SecureField` says `Sheet.secondary` itself.
 
     python3 scripts/ci/test_design_tokens.py        (or: python -m unittest discover -s scripts/ci -p 'test_*.py')
 """
@@ -697,6 +699,18 @@ def faint_texts(text, swift, where="<text>"):
     return problems
 
 
+def dark_prompts(text, where="<text>"):
+    """The fields whose `prompt:` doesn't say the secondary colour itself, as `file:line: …` messages (WO-204)."""
+    problems = []
+    for match in re.finditer(r"\b(?:TextField|SecureField)\(", text):
+        for argument in call_arguments(text, match.end()):
+            if re.match(r"prompt:", argument) and not argument.endswith(".foregroundStyle(Sheet.secondary)"):
+                number = text.count("\n", 0, match.start()) + 1
+                problems.append(f"{where}:{number}: a prompt in the field's own colour; "
+                                "add .foregroundStyle(Sheet.secondary) to its Text (WO-204)")
+    return problems
+
+
 def source_files(folder, extension):
     for directory, _, files in os.walk(folder):
         if os.sep + "obj" in directory or os.sep + "bin" in directory:
@@ -786,6 +800,15 @@ class RepositoryTokens(unittest.TestCase):
             for path in source_files(folder, extension):
                 problems += faint_texts(read(path), swift, relative(path))
         self.assertFalse(problems, "\n".join(problems))
+
+    def test_prompts_are_quieter_than_what_is_typed(self):
+        problems, prompts = [], 0
+        for path in source_files(SWIFT_SOURCES, ".swift"):
+            text = read(path)
+            prompts += text.count("prompt: Text(")
+            problems += dark_prompts(text, relative(path))
+        self.assertFalse(problems, "\n".join(problems))
+        self.assertGreaterEqual(prompts, 12)
 
     def test_macos_quiet_text_is_the_tokens(self):
         # The system's `.secondary` is 3.95:1 on white: it's the token's only where the page sets it (sheet pages, History).
@@ -960,6 +983,14 @@ class Parser(unittest.TestCase):
         self.assertEqual([], faint_texts('Text(a)\nImage(systemName: "x")\n    .foregroundStyle(.tertiary)\n', True))
         self.assertEqual(1, len(faint_texts("var a = Ui.Text(L(x, y),\n    TextRole.Caption, Ui.Tertiary);\n", False)))
         self.assertEqual([], faint_texts("var a = Ui.Text(b, TextRole.Caption);\nvar c = Ui.Icon(d, Ui.Tertiary);\n", False))
+
+    def test_finds_a_prompt_as_dark_as_text(self):
+        field = 'TextField("", text: $a%s)\n    .sheetField()\n'
+        self.assertEqual([], dark_prompts(field % ""))
+        self.assertEqual([], dark_prompts(field % ', prompt: Text(L("b", "c (d)")).foregroundStyle(Sheet.secondary)'))
+        self.assertEqual(1, len(dark_prompts(field % ', prompt: Text("$")')))
+        self.assertEqual(1, len(dark_prompts('SecureField(a, text: Binding(\n    get: { b }, set: { c($0) }\n), prompt: Text(d))\n')))
+        self.assertEqual(1, len(dark_prompts(field % ', prompt: Text("$").foregroundStyle(.tertiary)')))
 
     def test_reads_swift_and_csharp_token_lines(self):
         swift = parse_tokens("""

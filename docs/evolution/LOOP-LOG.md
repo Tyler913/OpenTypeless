@@ -549,3 +549,35 @@ fixed before the merge. A sync folder took the mode off an app's profile (since 
 comes back at the first sync. And Return in the model picker saved a short name as it was typed: it takes the model meant.
 
 Version: **3.23.0** (new features and a clearer structure; no setting is gone).
+
+## Round 29 and 30 (Dec 23, 2026): 3.24.0
+
+Two rounds, one version, one CI run. Orders: `work-orders/round-29.md`, `work-orders/round-30.md`.
+
+| WO | What | Kind |
+|---|---|---|
+| WO-199 | Your modes, with their examples and their order, go through the sync folder; keys stay on each computer | feature |
+| WO-200 | A star at the start of every word, a click away | UI |
+| WO-201 | Every mode's page opens on what you say and what you get | UI |
+| WO-202 | New mode says what each example gives; a mode can be duplicated; Meeting notes separates decided from discussed | feature |
+| WO-203 | Examples keep your greeting and sign-off; a half-filled one says it isn't used | fix |
+| WO-204 | An empty field's example no longer looks typed; prices with two decimals; a shorter panel | fix |
+
+| WO-205 | A mode's answer is looked at before it goes in: a wrapper comes off, a missing number is named; no word is changed | text quality |
+| WO-206 | Quality has a number that needs no key: 64 made-up recordings through our own steps, 58 exactly right | quality, CI |
+| WO-207 | 1 to 6 pick another mode while you speak, 0 goes back; the capsule names it | feature |
+| WO-208 | What you wait for is measured in CI: release to request, last token to paste, Settings, Words, History (report only at first) | performance, CI |
+| WO-210 | Empty places say what comes; Home offers "Teach a mode" once | UI |
+| WO-212 | Round 29 read again before its first build | fix |
+
+The quality bench paid for itself on its first run: joining two parts lost a space after "¿" ("listo.¿Lo") and doubled a mark
+("Friday.,"), and clean-up's tidying took code fences off a mode that was asked for code. All three are fixed. Six recordings
+still come out wrong and stay counted; a clean-up that opens with "Here is the cleaned text:" is the likeliest of them.
+
+Found on the way: two computers that each kept a different older version of the same thing handed them back and forth at every
+sync. They agree on the newest now.
+
+3.23.0's last CI run was stopped with everything passed so far: an Intel Mac takes 32 to 35 minutes and the job's limit was
+35. It's 55 now; each step keeps its own.
+
+Version: **3.24.0** (new features; no setting is gone).

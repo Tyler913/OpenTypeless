@@ -138,9 +138,16 @@ public sealed class LocalNumbers
         return Currency(Number((cents / 100).ToString(CultureInfo.InvariantCulture) + "." + fraction.ToString("00", CultureInfo.InvariantCulture)));
     }
 
-    /// <summary>A price per million tokens or per minute: "$0.75", "$0.006", "$15" (no rounding up to cents).</summary>
-    public string Rate(double usd) =>
-        Currency(usd >= 1 ? Decimal(usd, 2, minimumDigits: 0) : Decimal(usd, 6, minimumDigits: 0, grouping: false));
+    /// <summary>
+    /// A price per million tokens or per minute: "$1.50", "$15.00", "$0.006". Two decimals from ten cents up (WO-204), so
+    /// prices beside each other line up; under a dollar the digits a price has past them stay ("$0.825").
+    /// </summary>
+    public string Rate(double usd)
+    {
+        // From where six decimals round to ten cents.
+        var minimum = usd >= 0.0999995 ? 2 : 0;
+        return Currency(usd >= 1 ? Decimal(usd, 2) : Decimal(usd, 6, minimumDigits: minimum, grouping: false));
+    }
 
     // MARK: Sizes
 

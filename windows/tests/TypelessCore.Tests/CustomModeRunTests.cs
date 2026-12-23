@@ -73,6 +73,30 @@ public class CustomModeRunTests
         Assert.Contains($"<instruction>\n{Instruction}\n</instruction>", system);
     }
 
+    /// <summary>WO-205: what isn't part of the answer comes off, and what may be wrong with it is said beside it.</summary>
+    [Fact]
+    public async Task TheAnswerIsLookedAtBeforeItGoesIn()
+    {
+        var server = new Server { Text = "```\nHi Sam, the meeting has moved.\n```" };
+        var primary = server.Route(Instruction);
+        var outcome = await CustomModes.Run("tell sam the meeting moved to 4:30", primary, null, starred: ["Sam"]);
+        Assert.Equal("Hi Sam, the meeting has moved.", outcome.Text);
+        Assert.Equal(ModeFault.Number, outcome.Fault);
+        outcome = await CustomModes.Run("tell priya the meeting moved", primary, null, starred: ["Priya"]);
+        Assert.Equal(ModeFault.Word, outcome.Fault);
+        outcome = await CustomModes.Run("tell sam the meeting moved", primary, null, starred: ["Priya"]);
+        Assert.Null(outcome.Fault);
+        // What the app's preferences ask for counts as the instruction's.
+        primary = primary with { Options = primary.Options with { CustomAppPreferences = "Put it in a code block." } };
+        outcome = await CustomModes.Run("tell sam the meeting moved", primary, null);
+        Assert.StartsWith("```", outcome.Text);
+        // Nothing but our own tags is no answer.
+        server.Text = "<transcript></transcript>";
+        outcome = await CustomModes.Run("tell sam the meeting moved", primary, null);
+        Assert.Equal(PolishFallback.Failed, Assert.Single(outcome.Fallbacks).Fallback);
+        Assert.Null(outcome.Fault);
+    }
+
     [Fact]
     public async Task FailingProviderFallsBackToTheCleanUp()
     {

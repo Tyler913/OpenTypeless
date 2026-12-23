@@ -11,6 +11,10 @@ public static class Program
     /// <summary><c>OpenTypeless.exe --snapshot-ui &lt;dir&gt;</c> renders every settings page, the popover and the HUD states to PNGs.</summary>
     public static string? SnapshotDirectory { get; private set; }
 
+    /// <summary><c>OpenTypeless.exe --measure-ui &lt;file.json&gt;</c> times the settings window and its pages (WO-208, see <c>UIMeasure</c>).</summary>
+    public static string? MeasureFile { get; private set; }
+
+    /// <summary>The exit code of either.</summary>
     internal static int SnapshotExitCode { get; set; }
 
     /// <summary>Started by the login Run entry rather than by the user.</summary>
@@ -35,11 +39,13 @@ public static class Program
 
         var snapshot = Array.IndexOf(args, "--snapshot-ui");
         if (snapshot >= 0 && snapshot + 1 < args.Length) SnapshotDirectory = Path.GetFullPath(args[snapshot + 1]);
+        var measure = Array.IndexOf(args, "--measure-ui");
+        if (measure >= 0 && measure + 1 < args.Length) MeasureFile = Path.GetFullPath(args[measure + 1]);
         LaunchedAtLogin = args.Contains("--autostart");
         LaunchLink = Services.LinkProtocol.LinkIn(args);
 
         Mutex? mutex = null;
-        if (SnapshotDirectory == null)
+        if (SnapshotDirectory == null && MeasureFile == null)
         {
             // One copy per user session: launching again just brings up the settings of the running one.
             mutex = new Mutex(true, MutexName, out var created);

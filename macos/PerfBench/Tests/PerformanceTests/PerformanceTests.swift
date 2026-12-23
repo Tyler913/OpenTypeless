@@ -80,6 +80,33 @@ struct PerformanceTests {
         }
     }
 
+    /// WO-208: what the release does on the main thread before anything else can: the last chunk cut and handed on to be
+    /// sent, and the recording's file, whose minutes the disk hasn't taken yet, left to be closed.
+    @Test func releaseSendsTheLastChunkAtOnce() async throws {
+        MockOpenRouter.handler = { _, _ in (200, Data(#"{"text":"ok"}"#.utf8)) }
+        let audio = Performance.speech(minutes: 5)
+        let block = AudioFormat.sampleCount(forSeconds: 0.1)
+        var best = Double.infinity
+        for _ in 0..<3 {
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".wav")
+            defer { try? FileManager.default.removeItem(at: url) }
+            let writer = try WAVFileWriter(url: url)
+            let pipeline = TranscriptionPipeline(client: APIClient(endpoint: .openRouter(apiKey: "k"), session: MockOpenRouter.session()),
+                                                 options: .init(model: "m"))
+            for offset in stride(from: 0, to: audio.count, by: block) {
+                let part = Array(audio[offset..<min(offset + block, audio.count)])
+                writer.append(part)
+                pipeline.append(part)
+            }
+            best = min(best, Performance.time {
+                pipeline.endRecording()
+                writer.closeLater()
+            })
+            _ = try await pipeline.finish()
+        }
+        Performance.check("Release: the last chunk sent, the file left to close", best, budget: 8)
+    }
+
     /// Re-transcribing a saved recording hands all of it to the chunker at once, on the main thread. Cutting every
     /// 0.25–0.5 s instead of 18–28 s makes over 3,000 chunks out of 20 minutes, so any per-chunk work that grows with
     /// the recording (as removing each chunk from the front of the audio did) costs seconds.

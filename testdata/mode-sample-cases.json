@@ -1,0 +1,26 @@
+{
+  "_comment": "WO-201: the sample at the top of a mode's page. translations: the language translations go into (a listed one's code or a name typed in), the UI's language, and the languages the sentence said and the one that comes out are in. own: what a mode of the speaker's own shows, from its examples, its last trial ([said, wanted], null for none) and the sample of the starter it was made from; expected [said, got], null for nothing.",
+  "translations": [
+    {"name": "into English", "target": "en", "ui": "zh", "said": "zh", "got": "en"},
+    {"name": "into Chinese", "target": "zh-Hans", "ui": "de", "said": "de", "got": "zh"},
+    {"name": "into Portuguese", "target": "pt", "ui": "fr", "said": "fr", "got": "pt"},
+    {"name": "a listed language typed in", "target": "japanese", "ui": "en", "said": "en", "got": "ja"},
+    {"name": "another language: English", "target": "Italiano", "ui": "ko", "said": "ko", "got": "en"},
+    {"name": "no language yet: English", "target": " ", "ui": "ru", "said": "ru", "got": "en"},
+    {"name": "into the UI's own language: said in English", "target": "de", "ui": "de", "said": "en", "got": "de"},
+    {"name": "into English with the UI in English: said in Spanish", "target": "en", "ui": "en", "said": "es", "got": "en"},
+    {"name": "another language with the UI in English", "target": "Italiano", "ui": "en", "said": "es", "got": "en"},
+    {"name": "into Spanish with the UI in Spanish", "target": "es", "ui": "es", "said": "en", "got": "es"}
+  ],
+  "own": [
+    {"name": "nothing", "examples": [], "trial": null, "starter": null, "expected": null},
+    {"name": "the starter's", "examples": [], "trial": null, "starter": ["um hello", "Hello."], "expected": ["um hello", "Hello."]},
+    {"name": "a trial before the starter's", "examples": [], "trial": ["um yes", "Yes."], "starter": ["um hello", "Hello."], "expected": ["um yes", "Yes."]},
+    {"name": "an example before a trial", "examples": [["um one", "One."], ["um two", "Two."]], "trial": ["um yes", "Yes."], "starter": null, "expected": ["um one", "One."]},
+    {"name": "the first one that's complete", "examples": [["um one", " "], ["", "Two."], ["um three", "Three."]], "trial": null, "starter": null, "expected": ["um three", "Three."]},
+    {"name": "none complete: the trial", "examples": [["um one", ""]], "trial": ["um yes", "Yes."], "starter": null, "expected": ["um yes", "Yes."]},
+    {"name": "said on one line", "examples": [["um one\n  two\tthree", "One, two, three."]], "trial": null, "starter": null, "expected": ["um one two three", "One, two, three."]},
+    {"name": "blank lines go", "examples": [["mail", "Hi,\n\nThanks. \r\n\r\nSam\n"]], "trial": null, "starter": null, "expected": ["mail", "Hi,\nThanks.\nSam"]},
+    {"name": "three lines at most", "examples": [["list", "- a\n- b\n- c\n- d"]], "trial": null, "starter": null, "expected": ["list", "- a\n- b\n- c …"]}
+  ]
+}

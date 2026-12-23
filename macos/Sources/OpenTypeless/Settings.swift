@@ -112,6 +112,14 @@ final class AppSettings: ObservableObject {
     /// is left to translation (see `SelectionCommand.chordKeys`).
     @AppStorage("commandChord") var commandChord: TranslationChord = .control
 
+    /// Home's "Teach a mode" was taken up or closed, or a mode was made another way: it isn't offered again (WO-210, see
+    /// `TeachMode`).
+    @AppStorage("teachModeSettled") var teachModeSettled: Bool = false
+
+    /// While a dictation runs, 1 to 6 with the dictation key give it one of the speaker's modes and 0 plain dictation
+    /// (WO-207, see `ModeDigits`). On: it means nothing until there's a mode.
+    @AppStorage("modeDigits") var modeDigits: Bool = true
+
     /// Learn vocabulary from the fixes the user makes to dictated text (see EditWatcher).
     @AppStorage("learnFromEdits") var learnFromEdits: Bool = true
     @Published private(set) var learnedTerms: [LearnedTerm]
@@ -128,7 +136,7 @@ final class AppSettings: ObservableObject {
     /// Send the text around the cursor with the transcript, for the clean-up to spell names by (see CursorContextReader).
     /// Off by default: it goes to the clean-up provider.
     @AppStorage("useCursorContext") var useCursorContext: Bool = false
-    /// The folder vocabulary, snippets, learned terms, app settings and clean-up preferences are synced through (WO-76,
+    /// The folder the vocabulary, snippets, modes, app settings and the Style page are synced through (WO-76,
     /// see `FolderSync`); "" while sync is off, the default. Never exported in a settings file.
     @AppStorage("syncFolder") var syncFolder: String = ""
     /// Learned terms the user removed; never learned again (lowercased).
@@ -327,6 +335,20 @@ final class AppSettings: ObservableObject {
         return true
     }
 
+    /// Adds a copy of the mode with `id` right after it (WO-202, `ModeList.duplicating`), bound to the first free slot, its key
+    /// still to be recorded; nil, and nothing added, when there are as many modes as there can be.
+    func duplicateCustomMode(_ id: String) -> CustomMode? {
+        let copyID = UUID().uuidString
+        guard let list = ModeList.duplicating(id, as: copyID, in: customModes),
+              let slot = CustomModes.freeSlot(customModeSlots) else { return nil }
+        customModes = list
+        customModeSlots[slot] = copyID
+        // A key left on the free slot by a mode deleted long ago isn't this one's.
+        if let action = ShortcutAction.customMode(slot) { setShortcut(nil, for: action) }
+        saveCustomModes()
+        return customMode(id: copyID)
+    }
+
     /// Changes the mode with `mode.id` to `mode`, trimmed; false, and nothing changed, when it can't be one.
     @discardableResult
     func updateCustomMode(_ mode: CustomMode) -> Bool {
@@ -425,10 +447,38 @@ final class AppSettings: ObservableObject {
     private func saveCustomModes() {
         customModeSlots = CustomModes.boundSlots(customModeSlots, modes: customModes)
         let saved = customModes.filter { $0.id != unfinishedCustomMode }
+        // Whoever has a mode, or deletes the last one, knows of them: Home doesn't offer one any more (WO-210).
+        if !teachModeSettled,
+           !saved.isEmpty || !CustomModes.decode(UserDefaults.standard.data(forKey: "customModes")).modes.isEmpty {
+            teachModeSettled = true
+        }
         UserDefaults.standard.set(CustomModes.encode(saved), forKey: "customModes")
         var stored: [String: String] = [:]
         for (slot, id) in customModeSlots where id != unfinishedCustomMode { stored[String(slot)] = id }
         UserDefaults.standard.set(stored, forKey: "customModeSlots")
+    }
+
+    // MARK: Modes in the sync folder (WO-199)
+
+    /// The modes the sync folder shares: all but a blank one that's being written (WO-188).
+    var syncedModes: [CustomMode] { customModes.filter { $0.id != unfinishedCustomMode } }
+
+    /// How many modes the sync folder may leave here: a blank one that's being written has a place of its own.
+    var syncModeLimit: Int { CustomModes.limit - (unfinishedCustomMode == nil ? 0 : 1) }
+
+    /// The modes a sync leaves here, in their order. Each keeps its slot and key; one that became another's (`joined`) gives
+    /// them to that one, one that's gone frees them, and one that came has a slot and no key (`SyncFolder.modeSlots`). A blank
+    /// mode that's being written stays after them: its editor is open.
+    func replaceSyncedModes(_ modes: [CustomMode], joined: [String: String]) {
+        var list = CustomModes.withModelProviders(modes, provider: polishProvider)
+        if let blank = customMode(id: unfinishedCustomMode) { list.append(blank) }
+        let after = SyncFolder.modeSlots(customModeSlots, ids: list.map(\.id), joined: joined)
+        for slot in after.cleared {
+            if let action = ShortcutAction.customMode(slot), shortcut(for: action) != nil { setShortcut(nil, for: action) }
+        }
+        customModes = list
+        customModeSlots = after.slots
+        saveCustomModes()
     }
 
     // MARK: Translation
@@ -1067,10 +1117,11 @@ extension AppSettings {
     }
 
     /// What the sync folder shares (see `SyncFolder`): the vocabulary with its pairs, learned and forgotten terms,
-    /// snippets, app settings, the clean-up preferences, About me (WO-186) and the words to always get right (WO-196). Never an
-    /// API key.
+    /// snippets, app settings, the clean-up preferences, About me (WO-186), the words to always get right (WO-196) and the
+    /// speaker's modes with their order, without their keys (WO-199). Never an API key.
     func syncSnapshot() -> SyncFolder.Snapshot {
-        [
+        // The modes on their own: the literal is long enough for the type checker as it is.
+        let others: SyncFolder.Snapshot = [
             "vocabulary": SyncFolder.items("vocabulary", vocabularyList.map { SyncFolder.vocabularyValue($0) }),
             "learned": SyncFolder.items("learned", learnedTerms.map {
                 SyncFolder.learnedValue(term: $0.term, heardAs: $0.heardAs, learnedAt: $0.date)
@@ -1089,11 +1140,13 @@ extension AppSettings {
             ]),
             "starred": SyncFolder.items("starred", starredWords.map { SyncFolder.starredValue($0) }),
         ]
+        return others.merging(SyncFolder.modeItems(syncedModes)) { _, modes in modes }
     }
 
     /// Puts what a sync brought in place of what `snapshot` held. A collection that didn't change is left as it is; a
-    /// snippet or app setting that can't be synced (no trigger, no name or app) stays.
-    func applySynced(_ live: SyncFolder.Snapshot, over snapshot: SyncFolder.Snapshot) {
+    /// snippet or app setting that can't be synced (no trigger, no name or app) stays. `joined`: the modes that became one with
+    /// another computer's (`SyncFolder.Plan.joined`).
+    func applySynced(_ live: SyncFolder.Snapshot, over snapshot: SyncFolder.Snapshot, joined: [String: String] = [:]) {
         func changed(_ collection: String) -> [SyncFolder.Item]? {
             guard let items = live[collection], items != snapshot[collection] else { return nil }
             return items
@@ -1139,6 +1192,9 @@ extension AppSettings {
                 SyncFolder.profile(from: item.value, platform: Self.syncPlatform, id: ids[item.key] ?? UUID().uuidString)
             }
             replaceAppProfiles(AppProfile.withUniqueIDs(synced + unsynced))
+        }
+        if let items = changed("modes") {
+            replaceSyncedModes(SyncFolder.modes(from: items), joined: joined)
         }
         if let items = changed("settings") {
             for item in items {

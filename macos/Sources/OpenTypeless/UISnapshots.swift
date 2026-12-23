@@ -194,6 +194,7 @@ enum UISnapshots {
                 try captureNewMode(language: language, controller: controller, dir: dir)
                 try captureModeExamples(language: language, controller: controller, dir: dir)
                 try captureModePages(controller: controller, dir: dir)
+                try captureHomeTeach(controller: controller, dir: dir)
             }
             if live {
                 // From the real window (WO-26), best effort: a picture that can't be taken is left out and reported
@@ -318,6 +319,9 @@ enum UISnapshots {
         model.preview = ""
         model.badge = CustomModes.badge(sampleModes[2].name)
         try saveHUD("hud-custom")
+        // WO-207: another mode picked while speaking, its name whole.
+        model.badge = CustomModes.badge(sampleModes[0].name)
+        try saveHUD("hud-mode")
         model.badge = nil
         // WO-75: a question's answer in its card, with Insert, Copy and Open in Scratchpad (made-up text, no request).
         let ask = AskCardModel()
@@ -660,6 +664,10 @@ enum UISnapshots {
     /// foot it's in, and the name of what was removed from it. Nil otherwise.
     nonisolated(unsafe) static var undoSample: (list: String, name: String)?
 
+    /// The word a snapshot's Words page draws with its star's outline, as with the keyboard on it (WO-200's
+    /// `crowded-<lang>-words*.png`), by its row's ID. Nil otherwise.
+    nonisolated(unsafe) static var focusedStar: String?
+
     /// `crowded-<lang>-<page>.png` (WO-51): the pages whose lists grow with the user's data, wide (two columns), with
     /// 60 vocabulary terms, 15 learned ones (one not in the vocabulary), 14 snippets, 24 apps and eleven providers. Everything is put back after.
     /// Then `crowded-<lang>-words-undo.png` (WO-68): Words after "Neovim" was removed, with its Undo foot.
@@ -696,8 +704,11 @@ enum UISnapshots {
         // Two words to always get right (WO-196), the second a name: first in the list, with their stars.
         let restore = settings.showCrowdedSamples(vocabulary: terms, starred: ["kubernetes", "mira lindqvist"], learned: learned, snippets: snippets, profiles: profiles)
         crowdedProviders = [.openai, .groq, .deepseek, .gemini, .anthropic, .mistral, .xai, .dashscope, .zhipu, .moonshot]
+        // The outline of a star that has the keyboard (WO-200).
+        focusedStar = "jetbrains"
         defer {
             restore()
+            focusedStar = nil
             crowdedProviders = []
             settings.showSampleAppProfiles(sampleAppProfiles)
         }
@@ -996,7 +1007,8 @@ enum UISnapshots {
     /// WO-194 (with `--history-long`, en-light-used): the built-in modes' pages, in Keys & modes' place, as a click on their
     /// rows opens them, at the size the window opens at: `keys-dictate-en.png`, with a made-up result of its trial and what
     /// clean-up changed, `keys-ask-en.png` (Ask on right ⌥), `keys-edit-en.png` and `keys-translate-en.png`; then
-    /// `keys-dictate-de.png`, and `narrow-de-keys-dictate.png` at the minimum, its sides stacked, both without a result.
+    /// `keys-dictate-de.png`, and at the minimum, their sides stacked, `narrow-de-keys-dictate.png` and
+    /// `narrow-de-keys-ask.png` (WO-201), all three without a result.
     /// Nothing is sent. As Windows.
     private static func captureModePages(controller: SessionController, dir: URL) throws {
         let settings = AppSettings.shared
@@ -1018,14 +1030,42 @@ enum UISnapshots {
         defer { UserDefaults.standard.set(language, forKey: AppLanguage.defaultsKey) }
         try capture(.dictate, size: settingsOpening, as: "keys-dictate-de")
         try capture(.dictate, size: settingsMinimum, as: "narrow-de-keys-dictate")
+        try capture(.ask, size: settingsMinimum, as: "narrow-de-keys-ask")
     }
 
-    /// Runs `capture` with a made-up trial of the clean-up, on the strength sample's sentence.
+    /// Set for the pictures of Home's "Teach a mode" (WO-210); no other picture of Home shows it.
+    nonisolated(unsafe) static var teachesMode = false
+
+    /// WO-210 (with `--history-long`, en-light-used): Home offering "Teach a mode", which needs no mode of the speaker's own:
+    /// `default-en-home-teach.png` at the size the window opens at, and `narrow-de-home-teach.png` in German at the minimum,
+    /// scrolled to the row. As Windows.
+    private static func captureHomeTeach(controller: SessionController, dir: URL) throws {
+        let restore = AppSettings.shared.showSnapshotModes([], keys: [])
+        teachesMode = true
+        defer {
+            teachesMode = false
+            restore()
+        }
+        let home = SettingsNavigation()
+        home.page = .home
+        try save(NSHostingView(rootView: settingsView(home, controller: controller)), size: settingsOpening,
+                 to: dir.appendingPathComponent("default-en-home-teach.png"))
+        let language = UserDefaults.standard.string(forKey: AppLanguage.defaultsKey)
+        UserDefaults.standard.set(AppLanguage.de.rawValue, forKey: AppLanguage.defaultsKey)
+        defer { UserDefaults.standard.set(language, forKey: AppLanguage.defaultsKey) }
+        try saveScrolled(NSHostingView(rootView: settingsView(home, controller: controller)), size: settingsMinimum,
+                         down: 460, to: dir.appendingPathComponent("narrow-de-home-teach.png"))
+    }
+
+    /// What Standard makes of the trial's own sentence (`UiLines.trialSampleRaw`), in English.
+    static let dictateTriedReply = "Could you send me the slides before lunch?"
+
+    /// Runs `capture` with a made-up trial of the clean-up, on the trial's own sentence.
     private static func captureDictateTried(_ capture: () throws -> Void) throws {
-        let answer = Trial.Answer(text: UiLines.strengthSampleStandard, model: "google/gemini-3.1-flash-lite", provider: .openrouter,
+        let answer = Trial.Answer(text: dictateTriedReply, model: "google/gemini-3.1-flash-lite", provider: .openrouter,
                                   seconds: 1.2, cost: 0.0004)
-        let changes = CleanupDiff.diff(raw: UiLines.strengthSampleRaw, cleaned: UiLines.strengthSampleStandard) ?? []
-        TrialModel.sample = (UiLines.strengthSampleRaw,
+        let changes = CleanupDiff.diff(raw: UiLines.trialSampleRaw, cleaned: dictateTriedReply) ?? []
+        TrialModel.sample = (UiLines.trialSampleRaw,
                              TrialModel.Shown(answer: answer, recipe: nil, context: .nothing, changes: changes))
         defer { TrialModel.sample = nil }
         try capture()
@@ -1164,6 +1204,8 @@ enum UISnapshots {
         var email = sampleModes[0]
         email.instruction = contextSampleInstruction
         email.context = .selection
+        // What the mode does, shown at the top of its page by its own example (WO-201).
+        email.examples = [ModeExample(said: "ask Priya if the invoice went out", wanted: "Hi Priya,\n\nHas the invoice gone out?\n\nBest,\nSam")]
         let restore = AppSettings.shared.showSnapshotModes([email] + Array(sampleModes.dropFirst()), keys: sampleModeKeys)
         defer { restore() }
         try captureModeEditor(email, controller: controller, size: settingsOpening,
@@ -1184,16 +1226,15 @@ enum UISnapshots {
     }
 
     /// WO-195 (with `--history-long`, en-light-used): `keys-mode-examples-<lang>.png`, the sample Email reply's editor at the
-    /// size the window opens at, scrolled to its two examples under the instruction, their fold open. Nothing is saved. As
-    /// Windows.
+    /// size the window opens at, scrolled to its two examples under the instruction, their fold open; the second has one
+    /// field filled and says so (WO-203). Nothing is saved. As Windows.
     private static func captureModeExamples(language: AppLanguage, controller: SessionController, dir: URL) throws {
         var email = sampleModes[0]
         email.instruction = contextSampleInstruction
         email.examples = [
             ModeExample(said: "um tell Jo I'm running ten minutes late, sorry",
                         wanted: "Hi Jo,\n\nI'm running ten minutes late. Sorry about that.\n\nBest,\nSam"),
-            ModeExample(said: "ask Priya if the invoice went out",
-                        wanted: "Hi Priya,\n\nHas the invoice gone out?\n\nBest,\nSam"),
+            ModeExample(said: "ask Priya if the invoice went out"),
         ]
         let restore = AppSettings.shared.showSnapshotModes([email] + Array(sampleModes.dropFirst()), keys: sampleModeKeys)
         defer { restore() }
@@ -1206,7 +1247,7 @@ enum UISnapshots {
         let keys = SettingsNavigation()
         keys.page = .keys
         try saveScrolled(NSHostingView(rootView: settingsView(keys, controller: controller)), size: settingsOpening,
-                         down: 300, to: dir.appendingPathComponent("keys-mode-examples-\(language.rawValue).png"))
+                         down: 460, to: dir.appendingPathComponent("keys-mode-examples-\(language.rawValue).png"))
     }
 
     /// The sync row's folder and status in `general-sync-on-<lang>.png` (WO-84), in place of `FolderSync`'s: a folder
@@ -1291,7 +1332,7 @@ enum UISnapshots {
 
     nonisolated(unsafe) static var syncKeptSample: KeptSample?
 
-    /// Four made-up kept versions, newest first: a snippet and an app setting from a PC, a style note from another Mac,
+    /// Four made-up kept versions, newest first: a snippet and a mode (WO-199) from a PC, a style note from another Mac,
     /// and a learned term removed here that the PC still had.
     private static func keptSample() -> KeptSample {
         let now = Int64((Date().timeIntervalSince1970 * 1000).rounded())
@@ -1302,13 +1343,13 @@ enum UISnapshots {
                                    name: SyncFolder.keptName(collection, current ?? kept, key: key), current: current,
                                    kept: kept, device: device, keptAt: now - (ago + 30) * minute, updatedAt: now - ago * minute)
         }
-        let profile: (String) -> SyncJSON = { instructions in
-            .object(["name": .string("Slack"), "macApp": .string("com.tinyspeck.slackmacgap"), "instructions": .string(instructions)])
+        let mode: (String) -> SyncJSON = { instruction in
+            SyncFolder.modeValue(CustomMode(id: "sample-mode", name: "Email reply", instruction: instruction))
         }
         let versions = [
             version("snippets", "addr", current: SyncFolder.snippetValue(trigger: "addr", expansion: "12 Oak St"),
                     kept: SyncFolder.snippetValue(trigger: "addr", expansion: "12 Oak Street"), from: "sample-pc", ago: 2),
-            version("profiles", "slack", current: profile("Casual, short replies."), kept: profile("Casual. No emoji."),
+            version("modes", "sample-mode", current: mode("A short, friendly reply."), kept: mode("A short, formal reply."),
                     from: "sample-pc", ago: 40),
             version("settings", "styleNote", current: SyncFolder.settingValue(name: "styleNote", value: "Short sentences. Plain words."),
                     kept: SyncFolder.settingValue(name: "styleNote", value: "Short sentences."), from: "sample-imac", ago: 180),
@@ -1418,7 +1459,7 @@ enum UISnapshots {
     /// `--live`, before the first window: a regular app that has finished launching and asks to be active. The snapshots
     /// run before (instead of) `app.run()`, so nothing else would finish launching, and an accessory app that never did
     /// is left in the background: its windows are captured grey, as windows of an inactive app.
-    private static func prepareLiveApp() {
+    static func prepareLiveApp() {
         NSApp.setActivationPolicy(.regular)
         NSApp.finishLaunching()
         requestActivation()
@@ -1426,7 +1467,7 @@ enum UISnapshots {
 
     /// Asks to be the active app: the cooperative `activate()` first (macOS 14+), the old forced request if that
     /// isn't granted within a second.
-    private static func requestActivation() {
+    static func requestActivation() {
         NSApp.activate()
         if !pumpEvents(for: 1, until: { NSApp.isActive }) {
             NSApp.activate(ignoringOtherApps: true)
@@ -1437,7 +1478,7 @@ enum UISnapshots {
     /// window server reports activation and key-window changes as events, which a bare `RunLoop.run` leaves queued.
     /// Returns whether `done` held in time.
     @discardableResult
-    private static func pumpEvents(for seconds: TimeInterval, until done: () -> Bool = { false }) -> Bool {
+    static func pumpEvents(for seconds: TimeInterval, until done: () -> Bool = { false }) -> Bool {
         let deadline = Date().addingTimeInterval(seconds)
         while !done() {
             let now = Date()

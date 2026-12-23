@@ -38,6 +38,17 @@ import Testing
         let after: [String]?
     }
 
+    struct PlaceCase: Decodable {
+        let name: String
+        let vocabulary: [String]
+        let learned: [String]
+        let starred: [String]
+        let row: String
+        let on: Bool
+        let rows: [String]
+        let star: String?
+    }
+
     struct RemovalCase: Decodable {
         let name: String
         let vocabulary: [String]
@@ -56,6 +67,7 @@ import Testing
         let rows: [RowsCase]
         let hints: [HintsCase]
         let toggles: [ToggleCase]
+        let places: [PlaceCase]
         let removals: [RemovalCase]
     }
 
@@ -112,6 +124,28 @@ import Testing
             let row = try #require(rows.first(where: { $0.id == item.row }), "\(item.name)")
             #expect(WordList.starring(row, item.on, in: item.starred) == item.after, "\(item.name)")
         }
+    }
+
+    @Test func aWordMovesAndTheListStaysAsItIs() throws {
+        let cases = try Self.cases().places
+        #expect(cases.count >= 6)
+        for item in cases {
+            func rows(_ stars: [String]) -> [WordList.Row] {
+                WordList.rows(vocabulary: item.vocabulary, learned: Self.learned(item.learned), starred: stars)
+            }
+            let before = rows(item.starred)
+            let place = try #require(before.firstIndex(where: { $0.id == item.row }), "\(item.name)")
+            #expect(WordList.canStar(before[place], hasRoom: item.starred.count < WordList.starLimit), "\(item.name)")
+            let starring = WordList.starring(before[place], item.on, in: item.starred)
+            let stars = try #require(starring, "\(item.name)")
+            let after = rows(stars)
+            #expect(after.map(\.id) == item.rows, "\(item.name)")
+            let next = WordList.starAt(place, in: after, hasRoom: stars.count < WordList.starLimit)
+            #expect(next?.id == item.star, "\(item.name)")
+            // One word goes elsewhere, and the others keep their order.
+            #expect(before.map(\.id).filter { $0 != item.row } == after.map(\.id).filter { $0 != item.row }, "\(item.name)")
+        }
+        #expect(WordList.starAt(3, in: [], hasRoom: true) == nil)
     }
 
     @Test func goesWithItsWordAndComesBackWithUndo() throws {

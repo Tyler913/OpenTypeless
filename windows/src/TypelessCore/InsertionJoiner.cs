@@ -151,7 +151,8 @@ public static class InsertionJoiner
 
     /// <summary>
     /// The text after the cursor carries on the sentence the dictation goes into: it starts (spaces aside) with a
-    /// lowercase letter, or with any word while the sentence before the cursor is still going.
+    /// lowercase letter, or with any word while the sentence before the cursor is still going, or with a mark that would stand
+    /// right after the text's own ("on Friday" before ", if that suits you").
     /// </summary>
     private static bool RunsOn(List<Rune> after, bool midSentence)
     {
@@ -159,11 +160,13 @@ public static class InsertionJoiner
         {
             var kind = KindOf(next, null);
             if (kind == Kind.Space) continue;
-            if (Rune.GetUnicodeCategory(next) == UnicodeCategory.LowercaseLetter) return true;
+            if (Rune.GetUnicodeCategory(next) == UnicodeCategory.LowercaseLetter || ClauseMarks.Contains(next.Value)) return true;
             return midSentence && kind is Kind.Word or Kind.Cjk;
         }
         return false;
     }
+
+    private static readonly HashSet<int> ClauseMarks = ['.', ',', ';', ':', '!', '?', '。', '，', '、', '；', '：', '！', '？'];
 
     /// <summary>Abbreviations whose full stop stays when they end the text.</summary>
     private static readonly HashSet<string> Abbreviations = ["etc", "vs", "mr", "mrs", "ms", "dr", "prof", "st", "jr", "sr", "inc", "ltd", "corp"];

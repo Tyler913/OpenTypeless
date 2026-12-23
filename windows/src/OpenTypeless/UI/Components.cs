@@ -888,6 +888,8 @@ public static class UiLines
     public static string StrengthSampleLight => L("那个我觉得我们周五发吧。", "So I think we should ship it Friday.");
     public static string StrengthSampleStandard => L("我觉得我们周五发吧。", "I think we should ship it Friday.");
     public static string StrengthSamplePolished => L("我觉得我们可以周五发布。", "I think we should ship it on Friday.");
+    /// <summary>What a trial starts with while there's no dictation to try (WO-201: another sentence than the strengths', which stands on the same page).</summary>
+    public static string TrialSampleRaw => L("嗯那个你能不能，呃，午饭前把幻灯片发我", "um could you, uh, send me the slides before lunch");
 }
 
 /// <summary>

@@ -25,6 +25,19 @@ struct WAVTests {
         XCTAssertEqual(data.readLE32(at: 4), UInt32(36 + 10))
     }
 
+    /// WO-208: the header is right at once; only the wait for the disk is left to another thread.
+    @Test func closingLaterLeavesAFinishedFileBehindAtOnce() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".wav")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let writer = try WAVFileWriter(url: url)
+        writer.append([1, 2, 3])
+        writer.closeLater()
+        let data = try Data(contentsOf: url)
+        #expect(data.readLE32(at: 40) == 6)
+        #expect(WAV.decodeSamples(data) == [1, 2, 3])
+        #expect(writer.failure == nil)
+    }
+
     @Test func testUnfinalizedFileStillDecodes() throws {
         // The app quit or crashed mid-recording: the header still says 0 bytes, but the samples are all there.
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".wav")
@@ -119,6 +132,7 @@ struct JoinerTests {
         XCTAssertEqual(TranscriptJoiner.join(["我想做一个", "语音输入软件。"]), "我想做一个语音输入软件。")
         XCTAssertEqual(TranscriptJoiner.join(["Hello there", "general Kenobi."]), "Hello there general Kenobi.")
         XCTAssertEqual(TranscriptJoiner.join(["用 SwiftUI", "写界面"]), "用 SwiftUI写界面")
+        XCTAssertEqual(TranscriptJoiner.join(["Está listo.", "¿Lo mandamos?", "(sí)", ", hoy"]), "Está listo. ¿Lo mandamos? (sí), hoy")
         XCTAssertEqual(TranscriptJoiner.join(["done.", " Next"]), "done. Next")
         XCTAssertEqual(TranscriptJoiner.join(["", "  a ", ""]), "a")
     }

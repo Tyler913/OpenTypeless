@@ -1331,6 +1331,12 @@ final class PageScroll {
     /// Puts the page that comes up next at `offset`, or as near as it still goes.
     func restore(_ offset: CGFloat) { wanted = offset }
 
+    /// Scrolls the page by `delta`, as far as it goes: something above what's looked at has grown or shrunk by it (WO-201).
+    func shift(by delta: CGFloat) {
+        guard let scrollView, !UISnapshots.active else { return }
+        put(scrollView, at: max(0, scrollView.contentView.bounds.origin.y + delta), tries: 2)
+    }
+
     fileprivate func shows(_ scrollView: NSScrollView) {
         guard self.scrollView !== scrollView else { return }
         self.scrollView = scrollView

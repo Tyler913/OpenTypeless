@@ -129,7 +129,7 @@ N’importe quelle touche ou combinaison convient ; changez-la sur la page Touch
 - **Sous-titres et horodatage.** Enregistrez un fichier transcrit en SRT ou en VTT, ou en texte horodaté.
 - **Bloc-notes.** Un bloc-notes où dicter, qui garde aussi une dictée qui n’avait nulle part où aller.
 - **Maîtrisez vos dépenses.** Mots, temps gagné et coût sur l’Accueil, avec une limite mensuelle facultative.
-- **Dossier de synchronisation.** Vos mots, extraits et réglages sont les mêmes sur tous les ordinateurs qui partagent un dossier, comme iCloud Drive ou OneDrive. Les clés API n’y vont jamais.
+- **Dossier de synchronisation.** Vos mots, extraits, modes et réglages sont les mêmes sur tous les ordinateurs qui partagent un dossier, comme iCloud Drive ou OneDrive. Les clés API n’y vont jamais.
 - **Liens.** Les liens `opentypeless://` lancent une dictée, refont la dernière ou ouvrent une page, depuis Raccourcis, un lanceur ou un script.
 - **Neuf langues, mises à jour automatiques.** English, 简体中文, 日本語, 한국어, Español, Português, Français, Deutsch, Русский.
 

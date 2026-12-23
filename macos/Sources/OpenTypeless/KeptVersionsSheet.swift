@@ -71,7 +71,8 @@ struct KeptVersionsSheet: View {
     }
 
     private func row(_ version: SyncFolder.KeptVersion) -> some View {
-        HStack(alignment: .center, spacing: Space.m) {
+        let hasRoom = UISnapshots.syncKeptSample != nil || sync.hasRoom(version)
+        return HStack(alignment: .center, spacing: Space.m) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(Self.title(version)).textStyle(.headline).lineLimit(1).truncationMode(.tail)
                 Text(Self.hereLine(version))
@@ -87,7 +88,10 @@ struct KeptVersionsSheet: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             // Enabled in the snapshot's sample too, so the picture looks as the sheet does (WO-92); `FolderSync.use` and
             // `dismiss` do nothing while the sample is set.
+            // A deleted mode needs room to come back (WO-199).
             Button(L("用这个", "Use this")) { self.sync.use(version) }
+                .disabled(!hasRoom)
+                .help(hasRoom ? "" : CustomModes.Problem.full.message)
             Button(L("忽略", "Dismiss")) { self.sync.dismiss(version) }
         }
         .padding(.horizontal, Space.m)
@@ -104,6 +108,7 @@ struct KeptVersionsSheet: View {
         case "starred": return StarredWordsText.name(name)
         case "snippets": return L("快捷短语“\(name)”", "Snippet “\(name)”")
         case "profiles": return L("应用设置“\(name)”", "App setting “\(name)”")
+        case "modes": return L("模式“\(name)”", "Mode “\(name)”")
         case "settings":
             return name == "styleNote" ? L("写作风格说明", "Writing style note") : L("整理规则", "Clean-up rules")
         case "aboutMe":
@@ -121,15 +126,15 @@ struct KeptVersionsSheet: View {
 
     /// "This Mac: “12 Oak St”", "This Mac: removed".
     static func hereLine(_ version: SyncFolder.KeptVersion) -> String {
-        guard version.current != nil else { return L("这台 Mac：已移除", "This Mac: removed") }
-        let text = shown(SyncFolder.keptText(version.collection, version.current))
+        guard let here = SyncFolder.keptTexts(version).here else { return L("这台 Mac：已移除", "This Mac: removed") }
+        let text = shown(here)
         return L("这台 Mac：\(text)", "This Mac: \(text)")
     }
 
     /// "Kept from Office-PC: “12 Oak Street”"; from this Mac (what it had when it joined), or from a computer the file
     /// doesn't name.
     static func keptLine(_ version: SyncFolder.KeptVersion, names: [String: String], device: String) -> String {
-        let text = shown(SyncFolder.keptText(version.collection, version.kept))
+        let text = shown(SyncFolder.keptTexts(version).kept)
         if version.device == device { return L("保留自这台 Mac：\(text)", "Kept from this Mac: \(text)") }
         guard let name = names[version.device] else { return L("保留自另一台电脑：\(text)", "Kept from another computer: \(text)") }
         return L("保留自 \(name)：\(text)", "Kept from \(name): \(text)")

@@ -116,24 +116,22 @@ internal sealed class LandingBlock : Grid
 }
 
 /// <summary>
-/// How a built-in mode is used: one line in the rows' own size, first on its page's left side, and under it what the mode does
-/// in full, in the quiet one. As macOS' <c>ModeUse</c>.
+/// How a built-in mode is used, in one line under its sample (WO-201); everything else about it is in the "?" beside "What it
+/// does". As macOS' <c>ModeUse</c>.
 /// </summary>
 internal sealed class ModeUse : UserControl
 {
     private readonly TextBlock _line = Ui.Text("", TextRole.RowTitle, Sheet.PrimaryBrush, wrap: true);
-    private readonly TextBlock _help = Ui.Text("", TextRole.Detail, Sheet.SecondaryBrush, wrap: true);
 
     public ModeUse()
     {
         IsTabStop = false;
-        Content = new StackPanel { Spacing = Space.S, Padding = new Thickness(0, Space.M, 0, Space.M), Children = { _line, _help } };
+        Content = new Grid { Padding = new Thickness(0, Space.M, 0, Space.M), Children = { _line } };
     }
 
-    public void Show(string line, string help)
+    public void Show(string line)
     {
         if (_line.Text != line) _line.Text = line;
-        if (_help.Text != help) _help.Text = help;
     }
 }
 
@@ -151,6 +149,8 @@ internal abstract class BuiltInPage : UserControl
     protected readonly CardSection Runs = new() { Title = ModePage.Runs };
     private readonly CardRow _keyRow = new() { Title = L("按键", "Key") };
     private readonly StackPanel _keyNotes = new();
+    /// <summary>The clean-up's model, which answers in every built-in mode (WO-201), and the way to where it's set.</summary>
+    private readonly CardRow _model;
 
     public HomeMode Mode { get; }
 
@@ -160,6 +160,24 @@ internal abstract class BuiltInPage : UserControl
         Mode = mode;
         IsTabStop = false;
         Content = new ModeColumns { Children = { Does, Runs } };
+        _model = new CardRow
+        {
+            Title = L("整理模型", "Clean-up model"),
+            DetailBelow = true,
+            Trailing = Sheet.Link(SettingsPage.AI.Title() + " ›",
+                                  () => Window.Land(new SettingsAnchor(SettingsPage.AI, ModelsPage.CleanUpTitle, ModelsPage.ModelTitle))),
+        };
+    }
+
+    /// <summary>The clean-up's model's row, which <see cref="ShowModel"/> fills.</summary>
+    protected CardRow ModelRow => _model;
+
+    /// <summary>Shows the clean-up's model; <paramref name="isAsked"/> is false for Dictate while clean-up is off.</summary>
+    protected void ShowModel(bool isAsked = true)
+    {
+        var provider = Settings.PolishProvider;
+        _model.Subtitle = isAsked ? $"{ModelsPage.ShortName(Settings.PolishModel, provider)} · {provider.DisplayName()}"
+            : L("关闭整理时不使用", "Not used while clean-up is off");
     }
 
     /// <summary>The page of <paramref name="mode"/>.</summary>
@@ -242,7 +260,7 @@ internal abstract class BuiltInPage : UserControl
 }
 
 /// <summary>
-/// Dictate: the strengths with their example and a trial on the left (<see cref="DictateStrength"/>, <see cref="TryIt"/>); on
+/// Dictate: its sample, the strengths and a trial on the left (<see cref="DictateStrength"/>, <see cref="TryIt"/>); on
 /// the right its key (the Dictation shortcut's control), the model that cleans up, set on AI providers, and the way to About
 /// me and the writing style.
 /// </summary>
@@ -250,23 +268,16 @@ internal sealed class DictatePage : BuiltInPage
 {
     private readonly DictateStrength _strength = new();
     private readonly TryIt _trial;
-    private readonly CardRow _model;
 
     public DictatePage(SettingsWindow window) : base(window, HomeMode.Dictate)
     {
         _trial = new TryIt(window);
+        Does.Body.Add(_strength.Sample);
         Does.Body.Add(new LandingBlock(_strength, UiLines.StrengthTitle));
         Does.Body.Add(new LandingBlock(_trial, L("在这里试试", "Try it here")));
 
         Runs.Body.Add(KeyRow(ShortcutPage.DictationKeyHelp));
-        _model = new CardRow
-        {
-            Title = L("整理模型", "Clean-up model"),
-            DetailBelow = true,
-            Trailing = Sheet.Link(SettingsPage.AI.Title() + " ›",
-                                  () => Window.Land(new SettingsAnchor(SettingsPage.AI, ModelsPage.CleanUpTitle, ModelsPage.ModelTitle))),
-        };
-        Runs.Body.Add(_model);
+        Runs.Body.Add(ModelRow);
         var style = Sheet.Link(L("你的偏好和风格", "Your preferences and style") + " ›", () => Window.Navigate(SettingsPage.Style));
         style.HorizontalAlignment = HorizontalAlignment.Left;
         Runs.Body.Add(new Grid { MinHeight = Sheet.RowMinHeight, Children = { style } });
@@ -276,31 +287,41 @@ internal sealed class DictatePage : BuiltInPage
     public override void Refresh()
     {
         _strength.Refresh();
-        var provider = Settings.PolishProvider;
-        // Not asked while clean-up is off.
-        _model.Subtitle = Settings.PolishStrength == PolishStrength.Off ? L("关闭整理时不使用", "Not used while clean-up is off")
-            : $"{ModelsPage.ShortName(Settings.PolishModel, provider)} · {provider.DisplayName()}";
+        ShowModel(isAsked: Settings.PolishStrength != PolishStrength.Off);
     }
 
     public override bool StopTrial() => _trial.Stop();
 }
 
-/// <summary>Ask: what it does, and its key, which is its switch too.</summary>
+/// <summary>Ask: its sample and how it's used, and its key, which is its switch too.</summary>
 internal sealed class AskPage : BuiltInPage
 {
+    private readonly ModeUse _use = new();
+
     public AskPage(SettingsWindow window) : base(window, HomeMode.Ask)
     {
-        var use = new ModeUse();
-        use.Show(ShortcutAction.Ask.RowLine() ?? "", ShortcutAction.Ask.Subtitle());
-        Does.Body.Add(use);
+        Does.Help = ShortcutAction.Ask.Subtitle();
+        var sample = new FixedModeSample();
+        sample.Show(ModeSamples.Ask);
+        Does.Body.Add(sample);
+        Does.Body.Add(_use);
         Runs.Body.Add(KeyRow());
+        Runs.Body.Add(ModelRow);
+        Refresh();
     }
 
-    public override void Refresh() { }
+    public override void Refresh()
+    {
+        // With its key while it has one.
+        _use.Show(Settings.Shortcut(ShortcutAction.Ask)?.DisplayName is { } key
+            ? L($"按住 {key} 说出问题，答案显示在胶囊上方。", $"Hold {key} and ask a question; the answer shows above the capsule.")
+            : L("设一个按键，按住它说出问题，答案显示在胶囊上方。", "Set a key, hold it and ask a question; the answer shows above the capsule."));
+        ShowModel();
+    }
 }
 
 /// <summary>
-/// Edit selection: what it does on the left; its switch, and the key that, pressed while the dictation shortcut is held, makes
+/// Edit selection: its sample and how it's used on the left; its switch, and the key that, pressed while the dictation shortcut is held, makes
 /// the recording an instruction for the text selected in the app in front (see <see cref="SelectionCommand"/>), on the right.
 /// </summary>
 internal sealed class EditPage : BuiltInPage
@@ -315,9 +336,17 @@ internal sealed class EditPage : BuiltInPage
         _on = GeneralPage.Toggle(Settings.CommandModeEnabled, on => Settings.CommandModeEnabled = on);
         _chord = ChordBox(() => Settings.CommandChord, chord => Settings.CommandChord = chord);
         _chordRow = ChordRow(_chord);
+        Does.Help = L("比如说“正式一点”“翻译成英文”或“修正语法”，松开后选中的文字就会被替换，可以用撤销恢复。问关于它的问题（“这是什么意思”），答案会显示并复制。没有选中文字时什么都不会改；密码框和终端不会被读取。",
+                      "Say for example “more formal”, “translate to English” or “fix the grammar”: when you let go, the selection is replaced, and Undo brings it back. Ask about it (“what does this mean”) and the answer is shown and copied. Nothing changes when no text is selected; password fields and terminals are never read.")
+            + "\n\n" + L("想问任何问题（选没选中文字都行），用「提问」，它有自己的按键。",
+                         "To ask about anything, selected or not, use Ask (its own key).");
+        var sample = new FixedModeSample();
+        sample.Show(ModeSamples.Edit);
+        Does.Body.Add(sample);
         Does.Body.Add(_use);
         Runs.Body.Add(OnRow(_on));
         Runs.Body.Add(_chordRow);
+        Runs.Body.Add(ModelRow);
         Refresh();
     }
 
@@ -328,23 +357,20 @@ internal sealed class EditPage : BuiltInPage
         _chordRow.Subtitle = Settings.CommandChordClashes ? L("和「翻译」的切换键相同，请换一个", "Translate uses this key too — pick another") : null;
         var hold = Settings.Hotkey.DisplayName;
         var key = Settings.CommandChord.Label();
-        _use.Show(
-            L($"选中文字，按住 {hold} 再按一下 {key}，说出怎么改。", $"Select text, hold {hold}, press {key}, and say how to change it."),
-            L($"选中任意应用里的文字，按住听写快捷键时再按一下 {key}，说出怎么改（“正式一点”“翻译成英文”“修正语法”），松开后选中的文字就会被替换，可以用撤销恢复。问关于它的问题（“这是什么意思”），答案会显示并复制。没有选中文字时什么都不会改；密码框和终端不会被读取。",
-              $"Select text in any app, hold the dictation shortcut and press {key} too, and say how to change it (“more formal”, “translate to English”, “fix the grammar”): when you let go, the selection is replaced, and Undo brings it back. Ask about it (“what does this mean”) and the answer is shown and copied. Nothing changes when no text is selected; password fields and terminals are never read.")
-            + "\n\n" + L("想问任何问题（选没选中文字都行），用「提问」，它有自己的按键。",
-                           "To ask about anything, selected or not, use Ask (its own key)."));
+        _use.Show(L($"选中文字，按住 {hold} 再按一下 {key}，说出怎么改。", $"Select text, hold {hold}, press {key}, and say how to change it."));
+        ShowModel();
     }
 }
 
 /// <summary>
-/// Translate: what it does and the language translations go into (<see cref="TranslationSection"/>) on the left; its switch and
+/// Translate: its sample, how it's used and the language translations go into (<see cref="TranslationSection"/>) on the left; its switch and
 /// the key pressed with the dictation key on the right.
 /// </summary>
 internal sealed class TranslatePage : BuiltInPage
 {
     private readonly ModeUse _use = new();
     private readonly TranslationSection _languages = new();
+    private readonly FixedModeSample _sample = new();
     private readonly ToggleSwitch _on;
     private readonly ComboBox _chord;
 
@@ -352,12 +378,26 @@ internal sealed class TranslatePage : BuiltInPage
     {
         _on = GeneralPage.Toggle(Settings.TranslationEnabled, on => Settings.TranslationEnabled = on);
         _chord = ChordBox(() => Settings.TranslationChord, chord => Settings.TranslationChord = chord);
+        Does.Help = L("说什么语言都可以。只需一次模型请求，和整理一样快；翻译不可用时，会改为插入整理后的原文。",
+                      "Speak in any language. It takes one model request, as quick as a clean-up. When the translation can't be used, the cleaned-up original goes in instead.");
+        Does.Body.Add(_sample);
         Does.Body.Add(_use);
         foreach (var row in _languages.Rows) Does.Body.Add(row);
         Runs.Body.Add(OnRow(_on));
         Runs.Body.Add(ChordRow(_chord));
+        Runs.Body.Add(ModelRow);
+        // The page isn't drawn again for a name typed in (it would take the field's focus); the sample follows it.
+        Settings.PropertyChanged += OnLanguageTyped;
         Refresh();
     }
+
+    private void OnLanguageTyped(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(AppSettings.TranslationOtherLanguage)) DispatcherQueue.TryEnqueue(ShowSample);
+    }
+
+    private void ShowSample() => _sample.Show(ModeSamples.Translation(
+        Settings.TranslationLanguage == AppSettings.OtherTranslationLanguage ? Settings.TranslationOtherLanguage : Settings.TranslationLanguage));
 
     public override void Refresh()
     {
@@ -366,11 +406,14 @@ internal sealed class TranslatePage : BuiltInPage
         _languages.Update();
         var hold = Settings.Hotkey.DisplayName;
         var key = Settings.TranslationChord.Label();
-        _use.Show(
-            L($"按住 {hold} 再按一下 {key}，然后说话；插入的是翻译。", $"Hold {hold}, press {key}, and speak; the translation goes in."),
-            L("说什么语言都可以，插入的是翻译。只需一次模型请求，和整理一样快；翻译不可用时，会改为插入整理后的原文。",
-              "Speak in any language; what goes in is the translation. It takes one model request, as quick as a clean-up. When the translation can't be used, the cleaned-up original goes in instead."));
+        _use.Show(L($"按住 {hold} 再按一下 {key}，然后说话；插入的是翻译。", $"Hold {hold}, press {key}, and speak; the translation goes in."));
+        ShowSample();
+        ShowModel();
     }
 
-    public override void Close() => _languages.Close();
+    public override void Close()
+    {
+        Settings.PropertyChanged -= OnLanguageTyped;
+        _languages.Close();
+    }
 }

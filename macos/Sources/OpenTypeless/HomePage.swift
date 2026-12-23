@@ -106,6 +106,9 @@ struct HomePage: View {
                     .padding(.bottom, Space.l)
             }
         }
+        if offersMode(dictations: all.dictations, unpriced: all.unpriced) {
+            TeachModeRow { takeUpMode() } close: { settleMode() }
+        }
         RecentDictations(history: history, navigation: navigation)
         if all.unpriced > 0 {
             Banner(symbol: "exclamationmark.triangle.fill", color: Brand.warning,
@@ -114,6 +117,25 @@ struct HomePage: View {
                 Button(L("设置价格", "Set prices")) { navigation.page = .ai }.controlSize(.small)
             }
         }
+    }
+
+    /// Whether the page offers "Teach a mode" (WO-210, `TeachMode`): never beside its notices, and in the pictures only where
+    /// one shows it.
+    private func offersMode(dictations: Int, unpriced: Int) -> Bool {
+        let settled = UISnapshots.active ? !UISnapshots.teachesMode : settings.teachModeSettled
+        let hasNotice = unpriced > 0 || !SetupIssue.current(settings: settings, permissions: permissions).isEmpty
+        return TeachMode.isOffered(dictations: dictations, modes: settings.customModes.count, settled: settled, hasNotice: hasNotice)
+    }
+
+    /// Taken up: to Keys & modes › Your modes, where the examples and a blank one wait. It isn't offered again.
+    private func takeUpMode() {
+        settings.teachModeSettled = true
+        navigation.land(on: SettingsAnchor(page: .keys, section: HomeMode.sectionTitle, row: L("你的模式", "Your modes")))
+    }
+
+    /// Closed: it isn't offered again.
+    private func settleMode() {
+        withAnimation(Motion.reduced ? nil : Motion.quick) { settings.teachModeSettled = true }
     }
 
     /// "7-day streak · Longest streak 31 days", or the longest alone while no streak runs: the activity card's caption.
@@ -859,6 +881,55 @@ private struct SpendDetails: View {
 }
 
 // MARK: - Modes
+
+/// "Teach a mode" (WO-210), once, to someone who dictates and has no mode of their own (`TeachMode`): a quiet row that looks
+/// like the modes' tiles, the rest of it opening Keys & modes › Your modes, and ✕ at its end. Windows: `HomePage.TeachRow`.
+private struct TeachModeRow: View {
+    let open: () -> Void
+    let close: () -> Void
+
+    var body: some View {
+        let title = L("教一个你自己的模式", "Teach a mode")
+        let line = L("告诉它怎么改写你的话，比如“写成回复邮件”，再给它一个按键。",
+                     "Say how to rewrite your words, such as “reply as an email”, and give it a key of its own.")
+        HomeCard {
+            HStack(spacing: Space.m) {
+                Button(action: open) {
+                    HStack(spacing: Space.m) {
+                        Image(systemName: "sparkles")
+                            .font(.icon(IconSize.large))
+                            .foregroundStyle(PageHue.color(.keys))
+                            .frame(width: IconSize.hero, height: IconSize.hero)
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(title)
+                                .textStyle(.headline)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .fitProbe(title, .headline)
+                            Text(line)
+                                .textStyle(.caption)
+                                .foregroundStyle(Sheet.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .fitProbe(line, .caption)
+                        }
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.right")
+                            .font(.icon(IconSize.small, weight: .semibold))
+                            .foregroundStyle(Sheet.secondary)
+                            .accessibilityHidden(true)
+                    }
+                    .padding(.vertical, Space.m)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(title)
+                .accessibilityValue(line)
+                RemoveButton(label: L("不再显示", "Don't show again"), action: close)
+            }
+            .padding(.horizontal, Space.l)
+        }
+    }
+}
 
 /// The six modes (round 9 §4.2; WO-98: Dictate and Ask too, the family the Shortcut page sets) under their title, a
 /// section title as Recent's and Activity's are (round 9b: a grey caption outside any card read as an orphan): each

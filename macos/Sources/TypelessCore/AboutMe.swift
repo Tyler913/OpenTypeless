@@ -35,6 +35,9 @@ public struct AboutMe: Equatable, Sendable {
 
     public var isEmpty: Bool { name.isEmpty && signOff.isEmpty && work.isEmpty }
 
+    /// Whether it says who signs: a name or a sign-off. Without either, a mode's page asks for the name (WO-203).
+    public var signs: Bool { !name.isEmpty || !signOff.isEmpty }
+
     // MARK: Cleaning
 
     /// `text` as its field keeps it while it's typed: without control characters, on one line but for the sign-off, and cut

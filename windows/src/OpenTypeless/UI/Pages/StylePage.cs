@@ -4,6 +4,7 @@ using System.ComponentModel;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media;
 using OpenTypeless.Input;
 using OpenTypeless.Services;
@@ -25,8 +26,8 @@ public sealed class StylePage : PageBase
         Title = L("词汇表", "Vocabulary"),
         Help = L("用逗号或换行分隔，比如人名、产品名、项目名。支持的语音模型会把它们当作拼写提示，整理时也会按这里的写法纠正识别错误。写成「TypeList → Typeless」，以后识别出左边的词就一律换成右边的写法。",
                  "Comma- or line-separated: names, products, projects. Speech-to-text models that take them get these as spelling hints, and clean-up uses these spellings to fix recognition errors. Write “TypeList → Typeless” to always replace what was heard with your spelling.") + "\n\n"
-            + L($"语音模型大约只收 100 个提示。右键点按最重要的词，选「总要写对这个词」，它们就排在最前面，最多 {WordList.StarLimit} 个。",
-                $"Speech models take about a hundred hints. Right-click the words that matter most and choose “Always get this right” to put them first, up to {WordList.StarLimit}."),
+            + L($"语音模型大约只收 100 个提示。给最重要的词点上星标（「总要写对这个词」），它们就排在最前面，最多 {WordList.StarLimit} 个。",
+                $"Speech models take about a hundred hints. Star the words that matter most (“Always get this right”) to put them first, up to {WordList.StarLimit}."),
     };
     private readonly TextBox _addTerm = new() { PlaceholderText = L("添加或查找词…", "Add or find a word…") };
     /// <summary>
@@ -41,7 +42,7 @@ public sealed class StylePage : PageBase
     /// The words, newest first, bounded (WO-51; up to about twelve rows, since the page has one such list now) and
     /// filtered by what's typed in the field.
     /// </summary>
-    private readonly BoundedList _terms = new(null, BoundedList.TallMaxHeight);
+    private readonly BoundedList _terms = new(null, BoundedList.TallMaxHeight) { Resources = StarResources() };
     /// <summary>The words of the page as last drawn, all segments' (<see cref="WordList.Rows"/>).</summary>
     private List<WordList.Row> _words = [];
     /// <summary>All, Learned and Replacements, from <see cref="WordList.SegmentsFrom"/> words on.</summary>
@@ -100,12 +101,17 @@ public sealed class StylePage : PageBase
     /// Where the focus goes once a list is drawn again after a removal (its display index) or an Undo (the restored row's
     /// key), so it doesn't fall back to the sidebar (WO-83, <see cref="UndoFoot.RefocusAfterRemoval"/>).
     /// </summary>
-    private sealed record Refocus(string List, int Index, string? Key, FocusState How);
+    /// <param name="Star">The word's star rather than its ✕ (WO-200, <see cref="WordList.StarAt"/>).</param>
+    private sealed record Refocus(string List, int Index, string? Key, FocusState How, bool Star = false);
     private Refocus? _refocus;
-    /// <summary>Each list's ✕ buttons as drawn, top to bottom, with the key of the row each removes.</summary>
-    private readonly List<(string Key, Control Remove)> _snippetRemoves = [];
+    /// <summary>The snippets' ✕ buttons made so far (WO-208, as the words'), by the snippet's ID.</summary>
+    private readonly Dictionary<string, Control> _snippetRemoves = new(StringComparer.Ordinal);
+    /// <summary>The snippets drawn as rows, not as the open editor, top to bottom, by their IDs.</summary>
+    private readonly List<string> _snippetRows = [];
     /// <summary>The words' ✕ buttons made so far (WO-190: a long list makes its rows as they come near), by the row's ID.</summary>
     private readonly Dictionary<string, Control> _termRemoves = new(StringComparer.Ordinal);
+    /// <summary>Their stars (WO-200), likewise; none for a word the vocabulary doesn't hold.</summary>
+    private readonly Dictionary<string, Control> _termStars = new(StringComparer.Ordinal);
     /// <summary>The rows of the list of words in sight, top to bottom: the segment's that are like what's typed.</summary>
     private List<string> _shownTerms = [];
     /// <summary>What the list of words was last drawn from, so a settings change that would draw the same rows doesn't (and the focus stays on its button).</summary>
@@ -403,30 +409,31 @@ public sealed class StylePage : PageBase
         _undo.Offer(UndoNotes.Removed(removal.Term), VocabularyUndoList, () => settings.RestoreWord(removal), row.Id);
     }
 
-    /// <summary>The focus after a redraw of <paramref name="list"/>, if a removal or an Undo asked for it (WO-83).</summary>
-    private void ApplyRefocus(string list, List<(string Key, Control Remove)> removes, Control? empty)
-    {
-        if (_refocus is not { } request || request.List != list) return;
-        _refocus = null;
-        if (request.Key is { } key)
-        {
-            UndoFoot.RefocusAfterUndo(removes.FirstOrDefault(r => r.Key == key).Remove, request.How);
-            return;
-        }
-        UndoFoot.RefocusAfterRemoval(removes.Select(r => r.Remove).ToList(), Math.Max(0, request.Index), empty, request.How);
-    }
-
     /// <summary>
-    /// <see cref="ApplyRefocus"/> for the words, whose row to focus may not be made yet: the ✕ of the row now at the
-    /// removed one's place (the last one's, past the end), or of the row an Undo brought back; the field when none is left.
+    /// The focus after a redraw of the words, if a removal or an Undo asked for it (WO-83), on a row that may not be made yet:
+    /// the ✕ of the row now at the removed one's place (the last one's, past the end), or of the row an Undo brought back; the
+    /// field when none is left.
     /// </summary>
     private void RefocusTerm()
     {
         if (_refocus is not { List: VocabularyUndoList } request) return;
         _refocus = null;
+        if (request.Star && StarAt(request.Index) is { } starred)
+        {
+            _terms.Make(starred);
+            UndoFoot.FocusWhenReady(_termStars.GetValueOrDefault(starred), request.How);
+            return;
+        }
         var id = request.Key ?? (_shownTerms.Count == 0 ? null : _shownTerms[Math.Clamp(request.Index, 0, _shownTerms.Count - 1)]);
         if (id != null) _terms.Make(id);
         UndoFoot.FocusWhenReady(id == null ? _addTerm : _termRemoves.GetValueOrDefault(id), request.How);
+    }
+
+    /// <summary>The word whose star takes the focus once one at <paramref name="place"/> was put on or taken off (WO-200).</summary>
+    private string? StarAt(int place)
+    {
+        var inSight = _shownTerms.ToHashSet(StringComparer.Ordinal);
+        return WordList.StarAt(place, _words.Where(row => inSight.Contains(row.Id)).ToList(), _words.Count(row => row.IsStarred) < WordList.StarLimit)?.Id;
     }
 
     private string TermsSignature() =>
@@ -461,7 +468,9 @@ public sealed class StylePage : PageBase
         // The number the segment All says (WO-190: the vocabulary's own count left out a learned word it doesn't hold).
         var (count, notInUse) = WordList.Count(_words);
         _countRow.Title = TermCount(count);
-        _countRow.Subtitle = notInUse == 0 ? null : L($"{notInUse} 个没有在用", $"{notInUse} not in use");
+        // With no words at all, what will stand here (WO-210).
+        _countRow.Subtitle = count == 0 ? L("你添加的词，以及从你的修改里学到的词，都会列在这里。", "The words you add, and those learned from your corrections, are listed here.")
+            : notInUse == 0 ? null : L($"{notInUse} 个没有在用", $"{notInUse} not in use");
         _export.IsEnabled = vocabulary.Count > 0;
         if (_words.Count >= WordList.SegmentsFrom)
         {
@@ -528,6 +537,17 @@ public sealed class StylePage : PageBase
         _nothingRow.Visibility = any || (query.Length == 0 && _words.Count == 0) ? Visibility.Collapsed : Visibility.Visible;
     }
 
+    /// <summary>
+    /// What a keystroke that leaves <paramref name="text"/> in the field does, all of it at once, for UIMeasure: WinUI says
+    /// that the text changed only later (and then finds nothing left to do).
+    /// </summary>
+    internal void Type(string text)
+    {
+        _addTerm.Text = text;
+        FilterTerms();
+        UpdateLayout();
+    }
+
     /// <summary>A segment: "Learned 14".</summary>
     private string FilterLabel(WordFilter filter)
     {
@@ -554,8 +574,8 @@ public sealed class StylePage : PageBase
     /// <summary>
     /// A word as a sheet's row (WO-179, as macOS' WordRow): the word, under it what it replaces (WO-60) and when and from
     /// what it was learned, and at its end the offer to always replace a misheard form, Add back for a learned word the
-    /// vocabulary lost, and ✕, the page's one <see cref="RemoveButton"/>. One to always get right (WO-196) has a filled star
-    /// at its start; the row's menu (the menu key's too) puts it on, while there's room for one more, and takes it off.
+    /// vocabulary lost, and ✕, the page's one <see cref="RemoveButton"/>. Every row starts with the star of a word to always
+    /// get right (WO-196, WO-200; <see cref="Star"/>), so all words stand on one edge; the row's menu (the menu key's too) has it as well.
     /// </summary>
     private Grid TermRow(WordList.Row row, HashSet<(string, string)> pairs, bool hasStarRoom)
     {
@@ -598,43 +618,107 @@ public sealed class StylePage : PageBase
             ColumnSpacing = Space.S,
             ColumnDefinitions =
             {
-                new ColumnDefinition { Width = GridLength.Auto },
+                new ColumnDefinition { Width = new GridLength(IconSize.Medium) },
                 new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
             },
         };
-        if (row.IsStarred)
+        Grid.SetColumn(card, 1);
+        // Not for a word the vocabulary doesn't hold, which the models aren't told: its column stays empty.
+        _termStars.Remove(row.Id);
+        if (!row.IsMissing)
         {
-            var star = StarButton(StarName(name));
-            star.Click += (_, _) => StarTerm(row, false, star);
+            var star = Star(row, name, head, WordList.CanStar(row, hasStarRoom));
             // The star centres on the word and its line, as a mode's glyph does.
             card.SizeChanged += (_, _) => ShortcutPage.CentreGlyph(star, card);
             head.Children.Add(star);
-            Grid.SetColumn(card, 1);
-        }
-        else
-        {
-            Grid.SetColumnSpan(card, 2);
+            head.ContextFlyout = StarMenu(row, hasStarRoom);
         }
         head.Children.Add(card);
-        // Not for a word the vocabulary doesn't hold, which the models aren't told.
-        if (!row.IsMissing) head.ContextFlyout = StarMenu(row, hasStarRoom);
         return head;
+    }
+
+    /// <summary>A star is its glyph alone, on or off (WO-200): the toggle's fills and edges are clear, for all of the list's.</summary>
+    private static ResourceDictionary StarResources()
+    {
+        var resources = new ResourceDictionary();
+        var clear = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+        foreach (var part in new[] { "Background", "BorderBrush" })
+        {
+            foreach (var state in new[] { "", "PointerOver", "Pressed", "Disabled", "Checked", "CheckedPointerOver", "CheckedPressed", "CheckedDisabled" })
+                resources["ToggleButton" + part + state] = clear;
+        }
+        return resources;
     }
 
     /// <summary>"Always get “Mira” right": the star's name, and a kept version's of it.</summary>
     internal static string StarName(string word) => L($"总要写对“{word}”", $"Always get “{word}” right");
 
-    /// <summary>A word's filled star (WO-196); a click takes it off.</summary>
-    private static Button StarButton(string label)
+    /// <summary>
+    /// A word's star (WO-196, WO-200), a toggle for the pointer, the keyboard and a screen reader: filled while it's on, an
+    /// outline while the pointer is over its row (<paramref name="head"/>) or the keyboard on it, otherwise out of sight and
+    /// there all the same. Off, with the reason in its tooltip, once every star is taken.
+    /// </summary>
+    private Grid Star(WordList.Row row, string name, Grid head, bool isEnabled)
     {
-        var button = IconButton(Glyphs.Star, label);
-        button.Content = Ui.Icon(Glyphs.Star, IconSize.Regular, Brand.Theme("SheetAccentBrush", "AccentTextFillColorPrimaryBrush"), filled: true);
-        // The glyph stands at the text's edge, not its padding.
-        button.Padding = new Thickness(0, Space.XS, 0, Space.XS);
-        button.MinWidth = 0;
-        ToolTipService.SetToolTip(button, L("总要写对这个词：已开启。点一下关闭", "Always get this right: on. Click to turn it off"));
-        return button;
+        var glyph = Ui.Icon(Glyphs.Star, IconSize.Regular,
+                            row.IsStarred ? Brand.Theme("SheetAccentBrush", "AccentTextFillColorPrimaryBrush") : Sheet.SecondaryBrush,
+                            filled: row.IsStarred);
+        var star = new ToggleButton
+        {
+            Content = glyph,
+            IsChecked = row.IsStarred,
+            IsEnabled = isEnabled,
+            // The glyph stands at the text's edge, not its padding.
+            Padding = new Thickness(0, Space.XS, 0, Space.XS),
+            MinWidth = 0,
+            MinHeight = 0,
+            BorderThickness = new Thickness(0),
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Left,
+        };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(star, StarName(name));
+        // A button that's off shows no tooltip: its place does.
+        var slot = new Grid { Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent), Children = { star } };
+        if (isEnabled)
+        {
+            ToolTipService.SetToolTip(star, row.IsStarred ? L("总要写对这个词：已开启。点一下关闭", "Always get this right: on. Click to turn it off")
+                                                          : L("总要写对这个词", "Always get this right"));
+        }
+        else
+        {
+            ToolTipService.SetToolTip(slot, NoStarLeft);
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(star, NoStarLeft);
+        }
+
+        var over = false;
+        void Show()
+        {
+            var shows = row.IsStarred || over || star.FocusState == FocusState.Keyboard || UISnapshots.FocusedStar == row.Id;
+            glyph.Opacity = !shows ? 0 : isEnabled ? 1 : 0.4;
+        }
+        head.PointerEntered += (_, _) =>
+        {
+            over = true;
+            Show();
+        };
+        head.PointerExited += (_, _) =>
+        {
+            over = false;
+            Show();
+        };
+        star.GotFocus += (_, _) => Show();
+        star.LostFocus += (_, _) => Show();
+        Show();
+        // Checked and Unchecked, which a screen reader's toggle raises too; the rows are drawn again once the button is done.
+        void Toggled(object sender, RoutedEventArgs e) => DispatcherQueue.TryEnqueue(() => StarTerm(row, !row.IsStarred, star));
+        star.Checked += Toggled;
+        star.Unchecked += Toggled;
+        _termStars[row.Id] = star;
+        return slot;
     }
+
+    /// <summary>Why a star can't be put on, in its tooltip and in the row's menu.</summary>
+    private static string NoStarLeft => L($"最多 {WordList.StarLimit} 个词，先去掉一个的星标", $"{WordList.StarLimit} words at most: take a star off one first");
 
     /// <summary>The row's menu: Always get this right, checked while the word has its star.</summary>
     private MenuFlyout StarMenu(WordList.Row row, bool hasStarRoom)
@@ -642,7 +726,7 @@ public sealed class StylePage : PageBase
         // A star can always be taken off, and put on while there's room.
         var item = new ToggleMenuFlyoutItem
         {
-            Text = L("总要写对这个词", "Always get this right"), IsChecked = row.IsStarred, IsEnabled = row.IsStarred || hasStarRoom,
+            Text = L("总要写对这个词", "Always get this right"), IsChecked = row.IsStarred, IsEnabled = WordList.CanStar(row, hasStarRoom),
         };
         item.Click += (_, _) => StarTerm(row, !row.IsStarred, null);
         var menu = new MenuFlyout { Items = { item } };
@@ -650,7 +734,7 @@ public sealed class StylePage : PageBase
         {
             menu.Items.Add(new MenuFlyoutItem
             {
-                Text = L($"最多 {WordList.StarLimit} 个词，先去掉一个的星标", $"{WordList.StarLimit} words at most: take a star off one first"),
+                Text = NoStarLeft,
                 IsEnabled = false,
             });
         }
@@ -658,12 +742,12 @@ public sealed class StylePage : PageBase
     }
 
     /// <summary>
-    /// Puts a word's star on or takes it off. The row moves, and the focus goes to the ✕ of the row now at its place, as
-    /// after a removal, so the list stays where the user is in it.
+    /// Puts a word's star on or takes it off. The word goes to its new place and the list stays scrolled as it is; so does
+    /// the focus, on the star of the row that's now at that place (<see cref="WordList.StarAt"/>), not away with the word.
     /// </summary>
     private void StarTerm(WordList.Row row, bool on, Control? pressed)
     {
-        _refocus = new Refocus(VocabularyUndoList, _shownTerms.IndexOf(row.Id), null, UndoFoot.HowFocused(pressed, XamlRoot));
+        _refocus = new Refocus(VocabularyUndoList, _shownTerms.IndexOf(row.Id), null, UndoFoot.HowFocused(pressed, XamlRoot), Star: true);
         _undo.Edited();
         _settings.Star(row, on);
         RenderTerms();
@@ -967,6 +1051,7 @@ public sealed class StylePage : PageBase
         var addingNew = _editing is { } open && snippets.All(s => s.Id != open.Id);
         var add = new Button { Content = L("添加快捷短语", "Add snippet"), IsEnabled = !addingNew };
         _snippetRemoves.Clear();
+        _snippetRows.Clear();
         add.Click += (_, _) =>
         {
             _undo.Edited();
@@ -981,19 +1066,41 @@ public sealed class StylePage : PageBase
         // WO-51: the snippets in a list that scrolls inside the panel past a few rows, with room for one open editor and a
         // search field over it once there are enough (as macOS).
         var list = new BoundedList(L("搜索快捷短语", "Search snippets"), BoundedList.TallMaxHeight);
+        // WO-208: a long list's rows are made as they come near what can be seen, as the words' are.
+        var lazily = snippets.Count > BoundedList.LazyFrom;
         foreach (var snippet in snippets)
         {
-            // An editor is a panel of its own, not a row: the section's line above it starts at the rows' inset.
-            var isOpen = _editing?.Id == snippet.Id;
-            var item = isOpen ? SnippetEditor(snippet, snippets) : SnippetRow(snippet);
-            list.Add(item, $"{snippet.Trigger} {snippet.Expansion}");
-            if (isOpen) list.Reveal(item);
+            var key = $"{snippet.Trigger} {snippet.Expansion}";
+            if (_editing?.Id == snippet.Id)
+            {
+                // An editor is a panel of its own, not a row: the section's line above it starts at the rows' inset.
+                var editor = SnippetEditor(snippet, snippets);
+                list.Add(editor, key);
+                list.Reveal(editor);
+                continue;
+            }
+            _snippetRows.Add(snippet.Id);
+            if (lazily) list.Add(new BoundedList.LazyRow(snippet.Id, "", Sheet.RowMinHeight, () => SnippetRow(snippet)), key);
+            else list.Add(SnippetRow(snippet), key);
         }
         _snippets.Body.Add(list);
         _snippets.Body.Add(_snippetsFoot);
         if (addingNew && _editing is { } editing) _snippets.Body.Add(SnippetEditor(editing, snippets));
-        // With none left, Add snippet.
-        ApplyRefocus(SnippetsList, _snippetRemoves, add);
+        RefocusSnippet(list, add);
+    }
+
+    /// <summary>
+    /// The focus after a redraw of the snippets, if a removal or an Undo asked for it (WO-83): the ✕ of the row now at the
+    /// removed one's place (the last one's, past the end), or of the row an Undo brought back; Add snippet when none is left.
+    /// </summary>
+    private void RefocusSnippet(BoundedList list, Control add)
+    {
+        if (_refocus is not { List: SnippetsList } request) return;
+        _refocus = null;
+        var id = request.Key ?? (_snippetRows.Count == 0 ? null : _snippetRows[Math.Clamp(request.Index, 0, _snippetRows.Count - 1)]);
+        // The row may not be made yet.
+        if (id != null) list.Make(id);
+        UndoFoot.FocusWhenReady(id == null ? add : _snippetRemoves.GetValueOrDefault(id), request.How);
     }
 
     /// <summary>The first row's title.</summary>
@@ -1025,8 +1132,7 @@ public sealed class StylePage : PageBase
         {
             if (_editing?.Id == snippet.Id) _editing = null;
             // The focus goes to the ✕ of the row that takes its place (WO-83).
-            _refocus = new Refocus(SnippetsList, _snippetRemoves.FindIndex(r => ReferenceEquals(r.Remove, delete)), null,
-                                   UndoFoot.HowFocused(delete));
+            _refocus = new Refocus(SnippetsList, _snippetRows.IndexOf(snippet.Id), null, UndoFoot.HowFocused(delete));
             var removal = _settings.DeleteSnippet(snippet);
             RenderSnippets();
             // WO-68: back with Undo, at its place.
@@ -1034,7 +1140,7 @@ public sealed class StylePage : PageBase
             var settings = _settings;
             _undo.Offer(UndoNotes.Removed(snippet.Trigger), SnippetsList, () => settings.RestoreSnippet(taken), snippet.Id);
         };
-        _snippetRemoves.Add((snippet.Id, delete));
+        _snippetRemoves[snippet.Id] = delete;
         var trigger = Ui.Text(snippet.Trigger, TextRole.Body);
         trigger.VerticalAlignment = VerticalAlignment.Center;
         trigger.TextTrimming = TextTrimming.CharacterEllipsis;

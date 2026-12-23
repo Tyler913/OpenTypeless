@@ -39,6 +39,8 @@ public struct SegmentedPolishResult: Sendable {
     public internal(set) var relaid = false
     /// How many of `parts` got the answer to a request sent while the speaker was still talking (see EarlyPolish).
     public internal(set) var earlyParts = 0
+    /// What may be wrong with a mode's answer, which goes in all the same (WO-205, see `ModeAnswerCheck`); a mode's only.
+    public internal(set) var fault: ModeFault? = nil
 
     /// Every answer that came back, used or not, for pricing.
     public var answers: [HedgedPolishResult] {

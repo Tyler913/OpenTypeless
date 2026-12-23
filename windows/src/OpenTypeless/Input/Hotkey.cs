@@ -111,6 +111,21 @@ public sealed record Hotkey(
         : KeyCode == VK_RMENU ? HotkeyModifiers.Alt | HotkeyModifiers.Control
         : ModifierFlag;
 
+    /// <summary>
+    /// The modifiers a digit is pressed with in a hands-free recording, to pick a mode (WO-207); null when this key itself is
+    /// held again (see <see cref="ModeDigits.HandsFreeModifiers"/>).
+    /// </summary>
+    [JsonIgnore]
+    public HotkeyModifiers? DigitModifiers =>
+        (HotkeyModifiers?)ModeDigits.HandsFreeModifiers((int)Modifiers, IsModifierOnly, (int)HotkeyModifiers.Shift);
+
+    /// <summary>
+    /// The keys that pick the mode <paramref name="digit"/> stands for while this key's dictation runs (WO-207), as key
+    /// caps: "Right Alt" "2", or a combination's modifiers, which work held and hands-free, "Alt" "2".
+    /// </summary>
+    public IReadOnlyList<string> DigitCaps(int digit) =>
+        [.. DigitModifiers is null ? KeyCaps : KeyCaps.SkipLast(1), digit.ToString(System.Globalization.CultureInfo.InvariantCulture)];
+
     /// <summary>As shortcuts are compared (see <see cref="ShortcutMap"/>).</summary>
     [JsonIgnore]
     public KeyChord Chord => new(KeyCode, (int)Modifiers, IsModifierOnly);
@@ -200,21 +215,11 @@ public static class ShortcutActionText
                                            "Opens a fresh note to dictate into; dictations with nowhere to go are kept here too"),
         ShortcutAction.UndoLastInsertion => L("用这个 App 自己的撤销，删掉刚插入的那段文字；五分钟内、在同一个 App 里、文字没被改过时才会撤销",
                                               "Takes back the text that just went in, with the app's own Undo: within five minutes, in the same app, while it's unchanged"),
-        ShortcutAction.Ask => L("按住说出问题，答案显示在胶囊上方，可插入、复制或存进草稿本；选中文字时问的是这段文字。不会自动插入",
-                                "Hold it and ask a question; the answer shows above the capsule to insert, copy or keep. With text selected, it's about that text. Nothing goes in on its own"),
+        ShortcutAction.Ask => L("答案可以插入、复制或存进草稿本，不会自动插入。选中文字时，问的是这段文字。",
+                                "Insert the answer, copy it or keep it in the Scratchpad; nothing goes in on its own. With text selected, the question is about that text."),
         _ when action.CustomSlot() is not null => L("按住说话，松开后按这个模式的指令改写，插入到光标处",
                                                     "Hold it and speak; on release it's rewritten as the mode's instruction asks and goes in at the cursor"),
         _ => "",
-    };
-
-    /// <summary>
-    /// The line under the row's title on the Shortcut page (WO-84): only Ask's, whose one-word title doesn't say what it
-    /// does; the others' titles do, and their <see cref="Subtitle"/> is in the "?". As macOS' <c>rowLine</c>.
-    /// </summary>
-    public static string? RowLine(this ShortcutAction action) => action switch
-    {
-        ShortcutAction.Ask => L("按住说出问题，答案显示在胶囊上方", "Hold and ask a question; the answer shows above the capsule"),
-        _ => null,
     };
 
     public static string Message(this ShortcutConflict conflict) => conflict switch

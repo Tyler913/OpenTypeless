@@ -297,6 +297,9 @@ public sealed partial class SettingsWindow : Window
     /// <summary>The landing a page is being built for, so Keys &amp; modes opens on the mode's page it's on rather than on its rows first.</summary>
     internal SettingsAnchor? Landing { get; private set; }
 
+    /// <summary>The page shown (UIMeasure).</summary>
+    internal PageBase? Page => PageHost.Content as PageBase;
+
     /// <summary>Whether <paramref name="page"/> is the page selected and shown now, built and in the window.</summary>
     private bool Shows(SettingsPage page) => _page == page && PageHost.Content is PageBase { PageId: var shown } && shown == page;
 

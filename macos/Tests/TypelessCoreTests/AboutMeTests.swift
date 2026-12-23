@@ -39,6 +39,9 @@ import Testing
             // Cleaning it again changes nothing.
             #expect(AboutMe(name: about.name, signOff: about.signOff, work: about.work) == about, "\(name)")
         }
+        for item in file["signs"] as! [[String: Any]] {
+            #expect(Self.of(item["typed"] as! [String: String]).signs == item["signs"] as? Bool, "\(item["name"]!)")
+        }
         for item in file["typing"] as! [[String: String]] {
             let field = try #require(AboutMe.Field(rawValue: item["field"]!))
             #expect(Self.same(AboutMe.typed(item["text"]!, field), item["kept"]!), "\(item["name"]!)")

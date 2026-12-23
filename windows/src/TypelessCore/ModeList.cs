@@ -2,7 +2,7 @@ namespace TypelessCore;
 
 /// <summary>
 /// The speaker's own modes as a list (WO-188): what New mode offers, the name a new one gets, whether a blank one that's
-/// left is kept, and a mode moved up or down. The order is the array's, and every place that lists the modes follows it.
+/// left is kept, a mode moved up or down, and a copy of one (WO-202). The order is the array's, and every place that lists the modes follows it.
 /// The same as macOS' <c>ModeList</c>; both test suites read <c>testdata/mode-list-cases.json</c>.
 /// </summary>
 public static class ModeList
@@ -10,14 +10,15 @@ public static class ModeList
     /// <summary>An example New mode offers.</summary>
     /// <param name="Name">Its name.</param>
     /// <param name="Instruction">What it asks for.</param>
+    /// <param name="Line">What it makes, in a few words (WO-202).</param>
     /// <param name="IsAdded">A mode has its name already, whatever the case of its letters: it says "Added" and can't be picked.</param>
-    public sealed record Example(string Name, string Instruction, bool IsAdded);
+    public sealed record Example(string Name, string Instruction, string Line, bool IsAdded);
 
     /// <summary><paramref name="starters"/> as New mode offers them beside <paramref name="modes"/>, in their order.</summary>
     public static List<Example> Examples(IEnumerable<CustomModes.Starter> starters, IEnumerable<CustomMode> modes)
     {
         var taken = Names(modes);
-        return starters.Select(starter => new Example(starter.Name, starter.Instruction, taken.Contains(Key(starter.Name)))).ToList();
+        return starters.Select(starter => new Example(starter.Name, starter.Instruction, starter.Line, taken.Contains(Key(starter.Name)))).ToList();
     }
 
     /// <summary>
@@ -28,13 +29,54 @@ public static class ModeList
     {
         var taken = Names(modes);
         var basis = CustomModes.TrimmedName(name);
-        var free = Cut(basis, CustomModes.NameLimit);
-        for (var number = 2; taken.Contains(Key(free)); number++)
+        var whole = Cut(basis, CustomModes.NameLimit);
+        return taken.Contains(Key(whole)) ? Numbered(basis, 2, taken) : whole;
+    }
+
+    /// <summary><paramref name="basis"/> with the first number from <paramref name="first"/> up no mode has it with, cut so it's never longer than a name may be.</summary>
+    private static string Numbered(string basis, int first, HashSet<string> taken)
+    {
+        for (var number = first; ; number++)
         {
             var end = $" {number}";
-            free = CustomModes.TrimmedName(Cut(basis, CustomModes.NameLimit - end.Length)) + end;
+            var free = CustomModes.TrimmedName(Cut(basis, CustomModes.NameLimit - end.Length)) + end;
+            if (!taken.Contains(Key(free))) return free;
         }
-        return free;
+    }
+
+    /// <summary>
+    /// The name of a copy of the mode called <paramref name="name"/> (WO-202): "Email reply" gives "Email reply 2", and the copy
+    /// "Email reply 2" gives "Email reply 3" while "Email reply" is there too; a number that's the name's own stays ("Report
+    /// 2026 2").
+    /// </summary>
+    public static string CopyName(string name, IEnumerable<CustomMode> modes)
+    {
+        var taken = Names(modes);
+        var basis = CustomModes.TrimmedName(name);
+        if (basis.LastIndexOf(' ') is var space and > 0)
+        {
+            var number = basis[(space + 1)..];
+            var original = CustomModes.TrimmedName(basis[..space]);
+            // As Numbered writes them: 2 to 99, no zero first.
+            if (number.Length is 1 or 2 && number.All(char.IsAsciiDigit) && number[0] != '0'
+                && int.Parse(number, System.Globalization.CultureInfo.InvariantCulture) is var copy and >= 2 && taken.Contains(Key(original)))
+                return Numbered(original, copy + 1, taken);
+        }
+        return Numbered(basis, 2, taken);
+    }
+
+    /// <summary>
+    /// <paramref name="modes"/> with a copy of the mode <paramref name="id"/> right after it (WO-202), everything it has but its
+    /// ID, <paramref name="newId"/>, and its name (<see cref="CopyName"/>); its key is kept elsewhere and stays its own. Null when
+    /// there are <see cref="CustomModes.Limit"/> modes or none is <paramref name="id"/>.
+    /// </summary>
+    public static List<CustomMode>? Duplicating(string id, string newId, IReadOnlyList<CustomMode> modes)
+    {
+        var index = IndexOf(id, modes);
+        if (modes.Count >= CustomModes.Limit || index < 0) return null;
+        var list = modes.ToList();
+        list.Insert(index + 1, modes[index] with { Id = newId, Name = CopyName(modes[index].Name, modes) });
+        return list;
     }
 
     /// <summary>

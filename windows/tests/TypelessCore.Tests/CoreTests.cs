@@ -124,6 +124,48 @@ public class WavTests
         }
     }
 
+    /// <summary>WO-208: the header is right at once; only the wait for the disk is left to another thread.</summary>
+    [Fact]
+    public async Task ClosingLaterLeavesAFinishedFileBehindAtOnce()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".wav");
+        try
+        {
+            var writer = new WavFileWriter(path);
+            writer.Append(new short[] { 1, 2, 3 });
+            var closed = writer.CloseLater();
+            using (var reader = new WavFileReader(path)) Assert.Equal(3, reader.SampleCount);
+            writer.Append(new short[] { 4 }); // after the end: dropped
+            await closed.WaitAsync(TimeSpan.FromSeconds(30));
+            Assert.True(writer.CloseLater().IsCompleted);
+            writer.Close();
+            Assert.Null(writer.Failure);
+            // Let go of: a reader that shares nothing with a writer opens it.
+            Assert.Equal(new short[] { 1, 2, 3 }, Wav.DecodeSamples(File.ReadAllBytes(path)));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public async Task AFailureWhileClosingLaterIsReported()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".wav");
+        try
+        {
+            var writer = new WavFileWriter(path);
+            writer.Append([1, 2]);
+            var stream = ReplaceStream(writer, path);
+            stream.FailWrites = true;
+            await writer.CloseLater().WaitAsync(TimeSpan.FromSeconds(30));
+            Assert.Same(stream.Error, writer.Failure);
+            Assert.Equal(new short[] { 1, 2 }, Wav.DecodeSamples(File.ReadAllBytes(path)));
+        }
+        finally { File.Delete(path); }
+    }
+
     [Fact]
     public void UnfinalizedFileStillDecodes()
     {
@@ -278,6 +320,7 @@ public class JoinerTests
         Assert.Equal("我想做一个语音输入软件。", TranscriptJoiner.Join(["我想做一个", "语音输入软件。"]));
         Assert.Equal("Hello there general Kenobi.", TranscriptJoiner.Join(["Hello there", "general Kenobi."]));
         Assert.Equal("用 SwiftUI写界面", TranscriptJoiner.Join(["用 SwiftUI", "写界面"]));
+        Assert.Equal("Está listo. ¿Lo mandamos? (sí), hoy", TranscriptJoiner.Join(["Está listo.", "¿Lo mandamos?", "(sí)", ", hoy"]));
         Assert.Equal("done. Next", TranscriptJoiner.Join(["done.", " Next"]));
         Assert.Equal("a", TranscriptJoiner.Join(["", "  a ", ""]));
     }

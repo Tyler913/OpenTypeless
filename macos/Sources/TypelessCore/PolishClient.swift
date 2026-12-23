@@ -394,6 +394,8 @@ extension APIClient {
         let asks = options.ask
         let instruction = transcript
         let session = self.session
+        // A custom mode's answer comes as it is: `ModeAnswerCheck` takes off what isn't part of it, by its instruction (WO-205).
+        let isModes = options.customInstruction != nil
         let answering = OnceFlag()
         // Told as the request goes out (not when it's built, nor for one cancelled first), so History says so only when
         // the text around the cursor really went to the provider.
@@ -411,7 +413,7 @@ extension APIClient {
                             return try await Self.readPolishStream(session: session, request: request, messages: messages,
                                                                    reminder: reminder, selection: selection, asks: asks,
                                                                    instruction: instruction, sentContext: sentContext,
-                                                                   answering: answering,
+                                                                   isModes: isModes, answering: answering,
                                                                    onPartial: onPartial)
                         } catch let error as URLError where error.code == .timedOut {
                             // No byte for the idle timeout.
@@ -437,7 +439,7 @@ extension APIClient {
     /// clean-up or translation. `asks`: the answer to a question (about `selection`, if any), cleaned up as one.
     private static func readPolishStream(
         session: URLSession, request: URLRequest, messages: [String], reminder: String, selection: String?, asks: Bool,
-        instruction: String, sentContext: Bool, answering: OnceFlag, onPartial: (@Sendable (String) -> Void)?
+        instruction: String, sentContext: Bool, isModes: Bool, answering: OnceFlag, onPartial: (@Sendable (String) -> Void)?
     ) async throws -> PolishResult {
         let (bytes, response) = try await session.bytes(for: request)
         guard let http = response as? HTTPURLResponse else { throw APIError.badResponse("no HTTP response") }
@@ -472,9 +474,15 @@ extension APIClient {
                 }
             }
         }
-        let cleaned = asks ? Prompts.sanitizeAskOutput(text, selection: selection)
-            : selection.map { Prompts.sanitizeCommandOutput(text, selection: $0, instruction: instruction) }
-            ?? Prompts.sanitizePolishOutput(text, reminder: reminder, sentContext: sentContext)
+        let cleaned: String
+        if isModes {
+            cleaned = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        } else if asks {
+            cleaned = Prompts.sanitizeAskOutput(text, selection: selection)
+        } else {
+            cleaned = selection.map { Prompts.sanitizeCommandOutput(text, selection: $0, instruction: instruction) }
+                ?? Prompts.sanitizePolishOutput(text, reminder: reminder, sentContext: sentContext)
+        }
         guard !cleaned.isEmpty else { throw APIError.badResponse(L("模型返回了空内容", "the model returned nothing")) }
         if usage == nil || (usage?.inputTokens == nil && usage?.outputTokens == nil && usage?.cost == nil) {
             usage = APIClient.estimatedUsage(messages: messages, output: text)

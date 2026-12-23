@@ -14,6 +14,9 @@ public sealed class HeldKeys
     /// <summary>Key → the millisecond tick count of its latest key-down.</summary>
     private readonly Dictionary<int, uint> _down = new();
 
+    /// <summary>Keys that were still repeating when another one went down: only the last key pressed repeats, so their silence says nothing.</summary>
+    private readonly HashSet<int> _silenced = new();
+
     /// <summary>
     /// Notes <paramref name="key"/> going down or up at <paramref name="time"/> (the hook's 32-bit millisecond tick
     /// count, which wraps every 49.7 days); returns whether a key-down is an auto-repeat.
@@ -22,12 +25,20 @@ public sealed class HeldKeys
     {
         lock (_down)
         {
+            _silenced.Remove(key);
             if (!down)
             {
                 _down.Remove(key);
                 return false;
             }
             var repeat = _down.TryGetValue(key, out var last) && unchecked(time - last) < TimeoutMs;
+            if (!repeat)
+            {
+                foreach (var (other, at) in _down)
+                {
+                    if (other != key && unchecked(time - at) < TimeoutMs) _silenced.Add(other);
+                }
+            }
             _down[key] = time;
             return repeat;
         }
@@ -37,5 +48,14 @@ public sealed class HeldKeys
     public bool IsHeld(int key, uint now)
     {
         lock (_down) return _down.TryGetValue(key, out var last) && unchecked(now - last) < TimeoutMs;
+    }
+
+    /// <summary>
+    /// As <see cref="IsHeld"/>, but a key that stopped repeating because another one was pressed with it counts as held
+    /// until its key-up is seen: the dictation key, once a digit was pressed with it (WO-207).
+    /// </summary>
+    public bool MayBeHeld(int key, uint now)
+    {
+        lock (_down) return _down.TryGetValue(key, out var last) && (unchecked(now - last) < TimeoutMs || _silenced.Contains(key));
     }
 }

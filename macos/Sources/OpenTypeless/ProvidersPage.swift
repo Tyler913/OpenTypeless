@@ -431,7 +431,7 @@ private struct ProviderRow: View {
                     SecureField(id.keyPlaceholder, text: Binding(
                         get: { settings.savedAPIKey(for: id) },
                         set: { settings.setAPIKey($0, for: id) }
-                    ), prompt: Text(id.keyPlaceholder))
+                    ), prompt: Text(id.keyPlaceholder).foregroundStyle(Sheet.secondary))
                     .labelsHidden()
                     .multilineTextAlignment(.leading)
                     .sheetField()
@@ -523,7 +523,7 @@ private struct ProviderRow: View {
                 TextField(id == .custom ? "http://localhost:8000/v1" : id.defaultBaseURL, text: Binding(
                     get: { settings.baseURL(for: id) },
                     set: { settings.setBaseURL($0, for: id) }
-                ), prompt: Text(id == .custom ? "http://localhost:8000/v1" : id.defaultBaseURL))
+                ), prompt: Text(id == .custom ? "http://localhost:8000/v1" : id.defaultBaseURL).foregroundStyle(Sheet.secondary))
                 .labelsHidden()
                 .multilineTextAlignment(.leading)
                 // Monospaced at the detail size, so the address reads no heavier than the key beside it (round 11a N5).

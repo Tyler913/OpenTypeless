@@ -129,7 +129,7 @@ xattr -dr com.apple.quarantine /Applications/OpenTypeless.app
 - **字幕和时间戳。** 转写的文件可以存成 SRT、VTT，或带时间戳的文字。
 - **速记板。** 可以直接听写进去的记事本；没地方输入时，听写也会存在这里。
 - **花费心里有数。** 首页显示字数、节省的时间和花费，还可以设每月上限。
-- **同步文件夹。** 共用一个文件夹（如 iCloud Drive 或 OneDrive）的电脑，词汇、文本片段和设置保持一致。API Key 不会放进去。
+- **同步文件夹。** 共用一个文件夹（如 iCloud Drive 或 OneDrive）的电脑，词汇、文本片段、模式和设置保持一致。API Key 不会放进去。
 - **链接。** 用 `opentypeless://` 链接开始听写、重做上一次听写或打开某个页面，适合快捷指令、启动器和脚本。
 - **九种界面语言，自动更新。** English、简体中文、日本語、한국어、Español、Português、Français、Deutsch、Русский。
 

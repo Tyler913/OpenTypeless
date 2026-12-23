@@ -254,15 +254,18 @@ public sealed class TranscriptionPipeline
     }
 
     /// <summary>
-    /// Flushes the remaining audio and waits for every chunk. Failed chunks get one more full retry
-    /// round before giving up, so a brief network blip during a long dictation doesn't lose it.
+    /// The recording has ended and all of its audio is in: cuts the last chunk and sends it, without waiting for anything
+    /// (WO-208). The app calls it the moment the microphone has stopped, before it closes the recording's file, saves the
+    /// record and draws, none of which the request has to wait for. <see cref="Finish"/>, which waits for the text, does it
+    /// when it hasn't been done; a second call does nothing.
     /// </summary>
-    public async Task<string> Finish()
+    public void EndRecording()
     {
         AudioChunk? tail;
         Speculation? adopted = null;
         lock (_lock)
         {
+            if (_finished) return;
             _finished = true;
             tail = _chunker.Finish();
             _tailIndex = tail?.Index;
@@ -287,6 +290,15 @@ public sealed class TranscriptionPipeline
         if (adopted != null) _observer?.Invoke(tail!.Index, new ChunkState.Queued());
         else if (tail != null) Schedule(tail);
         lock (_lock) _flushed = true;
+    }
+
+    /// <summary>
+    /// Flushes the remaining audio (<see cref="EndRecording"/>) and waits for every chunk. Failed chunks get one more full
+    /// retry round before giving up, so a brief network blip during a long dictation doesn't lose it.
+    /// </summary>
+    public async Task<string> Finish()
+    {
+        EndRecording();
 
         await WaitForAll().ConfigureAwait(false);
 

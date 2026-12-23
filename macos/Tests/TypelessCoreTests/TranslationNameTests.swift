@@ -30,11 +30,21 @@ import Testing
         let caption: String
     }
 
+    struct PanelCase: Decodable {
+        let ui: String
+        let id: String
+        let keys: String
+        let chord: String
+        let room: Int
+        let caption: String
+    }
+
     struct File: Decodable {
         let names: [NameCase]
         let targets: [TargetCase]
         let unbreakable: [RunCase]
         let captions: [CaptionCase]
+        let panel: [PanelCase]
     }
 
     /// testdata/translation-name-cases.json, shared with the Windows tests.
@@ -72,6 +82,18 @@ import Testing
         }
         for item in file.captions {
             #expect(TranslationTarget.chordCaption(keys: item.keys, into: item.name) == item.caption, "\(item.name)")
+        }
+    }
+
+    /// The panel's tile says on one line what has room there (WO-204).
+    @Test func thePanelsCaptionFits() throws {
+        for item in try Self.cases().panel {
+            let ui = try #require(AppLanguage(rawValue: item.ui), "\(item.ui)")
+            let target = try #require(TranslationTarget(item.id), "\(item.id)")
+            let caption = target.panelCaption(keys: item.keys, chord: item.chord, in: ui) { text in
+                text.unicodeScalars.filter { $0 != "\u{2060}" }.count <= item.room
+            }
+            #expect(caption == item.caption, "\(item.ui) \(item.id)")
         }
     }
 }

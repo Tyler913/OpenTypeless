@@ -222,7 +222,7 @@ public enum UsageFormat {
     /// cents: "$0", "<$0.01", "$0.18", "$1,234.50". `money` keeps the precision of a single dictation's cost.
     public static func spend(_ usd: Double) -> String { LocalNumbers.current.spend(usd) }
 
-    /// A price per million tokens or per minute: "$0.75", "$0.006", "$15" (no rounding up to cents).
+    /// A price per million tokens or per minute: "$1.50", "$15.00", "$0.006" (`LocalNumbers.rate`).
     public static func rate(_ usd: Double) -> String { LocalNumbers.current.rate(usd) }
 
     /// "45 s", "12 min", "3 h 12 min", "26 h" (Chinese: "45 秒", "12 分钟", "3 小时 12 分钟").

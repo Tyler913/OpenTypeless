@@ -607,14 +607,14 @@ private struct VocabularyList<Transfer: View>: View {
     @State private var made = MadeRows()
     @State private var message: String?
     @FocusState private var fieldFocused: Bool
+    /// The word whose star has the keyboard's focus, by its row's ID (WO-200).
+    @FocusState private var focusedStar: String?
 
     var body: some View {
-        let made = self.made.current(vocabulary: settings.vocabulary, learned: settings.learnedTerms, starred: settings.storedStars) {
-            settings.vocabularyList
-        }
+        let made = madeNow
         let rows = made.rows
         let segmented = rows.count >= WordList.segmentsFrom
-        let shown = WordList.shown(rows, filter: segmented ? filter : .all, query: entry)
+        let shown = inSight(rows)
         VStack(alignment: .leading, spacing: Space.s) {
             VStack(alignment: .leading, spacing: Space.xs) {
                 addField
@@ -636,10 +636,7 @@ private struct VocabularyList<Transfer: View>: View {
         // Up to about twelve rows (WO-179: the page has one such list now), then it scrolls inside the panel.
         BoundedList(items: shown, maxHeight: BoundedListMetrics.tallMaxHeight, divided: true, held: rows.count) { row in
             WordRow(row: row, proposal: proposal(for: row, pairs: made.pairs), hasStarRoom: made.stars < WordList.starLimit,
-                    onStar: { on in
-                        undo.edited()
-                        settings.star(row, on)
-                    },
+                    focusedStar: $focusedStar, onStar: { star(row, $0) },
                     onRemove: { remove(row) }, onAddBack: { add([row.term]) },
                     onReplace: { pair in
                         undo.edited()
@@ -659,7 +656,32 @@ private struct VocabularyList<Transfer: View>: View {
         CardDivider()
         // The number the segment All says (WO-190: the vocabulary's own count left out a learned word it doesn't hold).
         CardRow(icon: "character.book.closed", title: StylePage.termCount(made.count.words),
-                subtitle: made.count.notInUse == 0 ? nil : L("\(made.count.notInUse) 个没有在用", "\(made.count.notInUse) not in use")) { transfer }
+                subtitle: Self.countLine(made.count)) { transfer }
+    }
+
+    /// The page's rows as the words are now.
+    private var madeNow: MadeRows.Made {
+        made.current(vocabulary: settings.vocabulary, learned: settings.learnedTerms, starred: settings.storedStars) {
+            settings.vocabularyList
+        }
+    }
+
+    /// The rows in sight: the segment's that are like what's typed.
+    private func inSight(_ rows: [WordList.Row]) -> [WordList.Row] {
+        WordList.shown(rows, filter: rows.count >= WordList.segmentsFrom ? filter : .all, query: entry)
+    }
+
+    /// Puts a word's star on or takes it off. The word goes to its new place and the list stays scrolled as it is; so does
+    /// the keyboard, when it was on the star: on the row that's now at that place (`WordList.starAt`), not away with the word.
+    private func star(_ row: WordList.Row, _ on: Bool) {
+        let place = focusedStar == row.id ? inSight(madeNow.rows).firstIndex(where: { $0.id == row.id }) : nil
+        undo.edited()
+        settings.star(row, on)
+        guard let place else { return }
+        DispatchQueue.main.async {
+            let made = self.madeNow
+            self.focusedStar = WordList.starAt(place, in: self.inSight(made.rows), hasRoom: made.stars < WordList.starLimit)?.id
+        }
     }
 
     /// The page's rows and what's counted of them, worked out again only when the words change. Written while the view is
@@ -706,6 +728,14 @@ private struct VocabularyList<Transfer: View>: View {
         return name + " " + UsageFormat.count(count)
     }
 
+    /// Under the count: how many aren't in use; with no words at all, what will stand here (WO-210).
+    private static func countLine(_ count: WordList.Count) -> String? {
+        if count.words == 0 {
+            return L("你添加的词，以及从你的修改里学到的词，都会列在这里。", "The words you add, and those learned from your corrections, are listed here.")
+        }
+        return count.notInUse == 0 ? nil : L("\(count.notInUse) 个没有在用", "\(count.notInUse) not in use")
+    }
+
     /// What the list says when it shows no row: what Return does with a word it doesn't have, or that this segment has
     /// none. Nil with no words at all, which the count under it says.
     private static func nothing(in rows: [WordList.Row], query: String) -> String? {
@@ -724,7 +754,7 @@ private struct VocabularyList<Transfer: View>: View {
                 .font(.icon(IconSize.small, weight: .semibold))
                 .foregroundStyle(Sheet.secondary)
                 .accessibilityHidden(true)
-            TextField(prompt, text: $entry, prompt: Text(prompt))
+            TextField(prompt, text: $entry, prompt: Text(prompt).foregroundStyle(Sheet.secondary))
                 .labelsHidden()
                 .textFieldStyle(.plain)
                 .textStyle(.body)
@@ -856,63 +886,87 @@ enum StarredWordsText {
     /// After the vocabulary's own help.
     static var help: String {
         let limit = WordList.starLimit
-        return L("语音模型大约只收 100 个提示。右键点按最重要的词，选「总要写对这个词」，它们就排在最前面，最多 \(limit) 个。",
-                 "Speech models take about a hundred hints. Right-click the words that matter most and choose “Always get this right” to put them first, up to \(limit).")
+        return L("语音模型大约只收 100 个提示。给最重要的词点上星标（「总要写对这个词」），它们就排在最前面，最多 \(limit) 个。",
+                 "Speech models take about a hundred hints. Star the words that matter most (“Always get this right”) to put them first, up to \(limit).")
     }
 }
 
 /// A word as a sheet's row (WO-179): the word, under it what it replaces (WO-60) and when and from what it was learned, and
-/// at its end the offer to always replace a misheard form, Add back for a learned word the vocabulary lost, and ✕. One to
-/// always get right (WO-196) has a filled star at its start; the row's menu puts it on and takes it off. As Windows'
-/// `StylePage.TermRow`.
+/// at its end the offer to always replace a misheard form, Add back for a learned word the vocabulary lost, and ✕. Every row
+/// starts with the star of a word to always get right (WO-196, WO-200), so all words stand on one edge: filled while it's on,
+/// an outline while the pointer is over the row or the keyboard on the star, nothing otherwise. The row's menu has it too.
+/// As Windows' `StylePage.TermRow`.
 private struct WordRow: View {
     let row: WordList.Row
     /// A misheard form that could always be replaced by the word (WO-60), offered as a button.
     let proposal: Correction?
     /// Whether one more word can have a star.
     let hasStarRoom: Bool
+    let focusedStar: FocusState<String?>.Binding
     let onStar: (Bool) -> Void
     let onRemove: () -> Void
     let onAddBack: () -> Void
     let onReplace: (Correction) -> Void
+    @State private var hovering = false
 
     var body: some View {
         // The star centres on the word and its line, as a mode's glyph does.
         HStack(alignment: .rowText, spacing: Space.s) {
-            if row.isStarred { star }
+            if row.isMissing {
+                // No star: the models aren't told the word. Its column stays.
+                Color.clear.frame(width: IconSize.medium, height: IconSize.medium).accessibilityHidden(true)
+            } else {
+                star
+            }
             wordRow
         }
         .contentShape(Rectangle())
+        .onHover { hovering = $0 }
         .contextMenu { menu }
     }
 
-    /// A filled star; a click takes it off.
+    /// The star, a toggle: a click or Space puts it on or takes it off. Out of sight it's still there for the pointer, the
+    /// keyboard and VoiceOver.
     private var star: some View {
-        Button { onStar(false) } label: {
-            Image(systemName: "star.fill")
+        Button { onStar(!row.isStarred) } label: {
+            Image(systemName: row.isStarred ? "star.fill" : "star")
                 .font(.icon(IconSize.small, weight: .semibold))
+                .foregroundStyle(starColor)
                 .frame(width: IconSize.medium, height: IconSize.medium)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .foregroundStyle(Sheet.accent)
-        .help(StarredWordsText.starred)
-        .accessibilityLabel(StarredWordsText.name(name))
-        .accessibilityAddTraits(.isSelected)
+        .disabled(!canToggleStar)
+        .focused(focusedStar, equals: row.id)
+        .opacity(canToggleStar ? 1 : 0.4)
+        .help(row.isStarred ? StarredWordsText.starred : canToggleStar ? StarredWordsText.title : StarredWordsText.full)
+        .accessibilityRepresentation {
+            Toggle(StarredWordsText.name(name), isOn: isStarred)
+                .disabled(!canToggleStar)
+                .accessibilityHint(canToggleStar ? "" : StarredWordsText.full)
+        }
     }
+
+    private var starColor: Color {
+        if row.isStarred { return Sheet.accent }
+        let isShown = hovering || focusedStar.wrappedValue == row.id || UISnapshots.focusedStar == row.id
+        return isShown ? Sheet.secondary : Color.clear
+    }
+
+    private var isStarred: Binding<Bool> { Binding(get: { row.isStarred }, set: { onStar($0) }) }
 
     /// Always get this right, with its check mark while the word has its star. Nothing for a word the vocabulary doesn't
     /// hold, which the models aren't told.
     @ViewBuilder private var menu: some View {
         if !row.isMissing {
-            Toggle(StarredWordsText.title, isOn: Binding(get: { row.isStarred }, set: { onStar($0) }))
+            Toggle(StarredWordsText.title, isOn: isStarred)
                 .disabled(!canToggleStar)
             if !canToggleStar { Text(StarredWordsText.full) }
         }
     }
 
     /// A star can always be taken off, and put on while there's room.
-    private var canToggleStar: Bool { row.isStarred || hasStarRoom }
+    private var canToggleStar: Bool { WordList.canStar(row, hasRoom: hasStarRoom) }
 
     private var wordRow: some View {
         CardRow(title: row.term, subtitle: line) {
@@ -930,12 +984,6 @@ private struct WordRow: View {
                 RemoveButton(label: L("移除 \(name)", "Remove \(name)"),
                              help: row.learned == nil ? nil : L("从词汇表删除，以后不再自动学习", "Remove from the vocabulary and never learn it again"),
                              action: onRemove)
-                    // The row's menu, for VoiceOver; a word with its star has that as a button.
-                    .accessibilityActions {
-                        if !row.isMissing, !row.isStarred, hasStarRoom {
-                            Button(StarredWordsText.title) { onStar(true) }
-                        }
-                    }
             }
         }
     }
@@ -1150,7 +1198,7 @@ private struct SnippetEditor: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s) {
             fieldLabel(Self.triggerTitle)
-            TextField(Self.triggerTitle, text: $trigger, prompt: Text(L("比如：我的邮箱", "e.g. my email")))
+            TextField(Self.triggerTitle, text: $trigger, prompt: Text(L("比如：我的邮箱", "e.g. my email")).foregroundStyle(Sheet.secondary))
                 .labelsHidden()
                 .multilineTextAlignment(.leading)
                 .sheetField()

@@ -129,7 +129,7 @@ Jede Taste oder Kombination geht; ändere sie auf der Seite „Tasten & Modi“.
 - **Untertitel und Zeitstempel.** Speichere eine transkribierte Datei als SRT oder VTT oder als Text mit Zeitstempeln.
 - **Notizblock.** Ein Notizblock zum Hineindiktieren, der auch ein Diktat aufhebt, das nirgends hinkonnte.
 - **Kosten im Blick.** Wörter, gesparte Zeit und Kosten auf der Startseite, mit optionalem Monatslimit.
-- **Sync-Ordner.** Wörter, Textbausteine und Einstellungen sind auf allen Computern gleich, die sich einen Ordner teilen, etwa in iCloud Drive oder OneDrive. API-Schlüssel kommen nie hinein.
+- **Sync-Ordner.** Wörter, Textbausteine, Modi und Einstellungen sind auf allen Computern gleich, die sich einen Ordner teilen, etwa in iCloud Drive oder OneDrive. API-Schlüssel kommen nie hinein.
 - **Links.** `opentypeless://`-Links starten ein Diktat, machen das letzte neu oder öffnen eine Seite, aus Kurzbefehlen, einem Launcher oder einem Skript.
 - **Neun Sprachen, automatische Updates.** English, 简体中文, 日本語, 한국어, Español, Português, Français, Deutsch, Русский.
 

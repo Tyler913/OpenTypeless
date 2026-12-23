@@ -145,7 +145,7 @@ struct MissingKeysBanner: View {
     }
 
     private func field(_ id: ProviderID) -> some View {
-        SecureField(Self.keyTitle, text: draft(id), prompt: Text(id.keyPlaceholder))
+        SecureField(Self.keyTitle, text: draft(id), prompt: Text(id.keyPlaceholder).foregroundStyle(Sheet.secondary))
             .labelsHidden()
             .multilineTextAlignment(.leading)
             .sheetField()

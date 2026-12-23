@@ -497,10 +497,12 @@ public sealed class PopoverWindow : Window
     }
 
     /// <summary>The panel's sizes (round 9 §4.10), as macOS' <c>PanelMetrics</c>.</summary>
-    private const double HeaderHeight = 40;
+    private const double HeaderHeight = 32;
     private const double HeaderTile = 22;
     private const double BandButtonSide = 32;
     private const double ModeTileHeight = 52;
+    /// <summary>The room a tile's text has beside its glyph: half of what's between the panel's sides, less the tile's own.</summary>
+    private const double ModeTileTextWidth = (WidthDips - 2 * Space.L - Space.S) / 2 - 2 * (Space.M + 1) - IconSize.Medium - Space.S;
     private const int RecentRows = 3;
 
     /// <summary>
@@ -789,7 +791,8 @@ public sealed class PopoverWindow : Window
     /// <summary>A mode that a click switches on or off.</summary>
     private Button SwitchTile(HomeMode mode)
     {
-        var tile = ModeTile(mode.Title(), PanelCaption(mode), mode.Glyph(), mode.Page(), HomePage.ModeOn(mode, _settings));
+        var tile = ModeTile(mode.Title(), PanelCaption(mode), mode.Glyph(), mode.Page(), HomePage.ModeOn(mode, _settings),
+                            whole: PanelCaption(mode, whole: true));
         tile.Click += (_, _) =>
         {
             HomePage.SetMode(mode, !HomePage.ModeOn(mode, _settings), _settings);
@@ -882,7 +885,7 @@ public sealed class PopoverWindow : Window
 
     /// <summary>
     /// What the dictation key runs in the app that was in front as the panel opened (WO-154), when its profile's mode runs;
-    /// null otherwise. The line over the rows names it (<see cref="FrontLine"/>), and its row has the dot (WO-160).
+    /// null otherwise. The title's line names the app (<see cref="FrontLegend"/>), and the mode's row has the dot (WO-160).
     /// </summary>
     private AppProfile.FrontModeLine? FrontMode()
     {
@@ -895,12 +898,13 @@ public sealed class PopoverWindow : Window
 
     /// <summary>
     /// The Your modes tile with modes on (WO-154), on the panel's module fill: "Your modes · 3" with the sparkle in Keys &amp;
-    /// modes' hue (a click opens Keys &amp; modes › Modes, as the tile with none does), then "In Outlook: Email reply" when the
-    /// app in front runs a mode (<see cref="FrontLine"/>), then one row a mode, in the speaker's order: its name
+    /// modes' hue (a click opens Keys &amp; modes › Modes, as the tile with none does), at its end "● Runs in Outlook" when the
+    /// app in front runs a mode (<see cref="FrontLegend"/>; "In Outlook: Email reply" under it when that mode has no row
+    /// here), then one row a mode, in the speaker's order: its name
     /// on up to two lines, and its keys (or "Not set"), a click opening the mode's page in Keys &amp;
     /// modes. As tall as its rows, of which there are at most <see cref="PanelModeList.Most"/>; with more modes, "All
-    /// modes ›" under them landing on Keys &amp; modes › Modes, as the title does (WO-193). The row of the mode the front line
-    /// names has a small dot in Keys &amp; modes' hue in the glyph's column, so it adds no height (WO-160). As macOS'
+    /// modes ›" under them landing on Keys &amp; modes › Modes, as the title does (WO-193). The row of the mode the app in
+    /// front runs has the legend's small dot in Keys &amp; modes' hue in the glyph's column, so it adds no height (WO-160). As macOS'
     /// YourModesList.
     /// </summary>
     private FrameworkElement YourModesList(string title, List<CustomMode> listed)
@@ -918,8 +922,16 @@ public sealed class PopoverWindow : Window
         var headingRow = ListRowGrid();
         headingRow.Children.Add(icon);
         Grid.SetColumn(heading, 1);
-        Grid.SetColumnSpan(heading, 2);
         headingRow.Children.Add(heading);
+        var frontMode = FrontMode();
+        var (shownRows, moreRows) = PanelModeList.Shown(listed.Count);
+        var isFrontShown = frontMode is { } inFront && listed.Take(shownRows).Any(mode => mode.Id == inFront.Mode.Id);
+        if (isFrontShown)
+        {
+            var legend = FrontLegend(frontMode!.AppName, hue);
+            Grid.SetColumn(legend, 2);
+            headingRow.Children.Add(legend);
+        }
         var header = ListRowButton(headingRow);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(header, title);
         ToolTipService.SetToolTip(header, L("在「按键与模式」里设置", "Set in Keys & modes"));
@@ -930,10 +942,9 @@ public sealed class PopoverWindow : Window
         };
         stack.Children.Add(header);
 
-        var frontMode = FrontMode();
-        if (FrontLine() is { } front)
+        if (!isFrontShown && FrontLine() is { } front)
         {
-            // Under the title, at the rows' text edge: what the app in front runs, on up to two lines.
+            // Under the title, at the rows' text edge: what the app in front runs, on up to two lines, when no row shows it.
             var frontText = Ui.Text(front, TextRole.Caption, Ui.Secondary, wrap: true);
             frontText.MaxLines = 2;
             frontText.TextTrimming = TextTrimming.CharacterEllipsis;
@@ -942,7 +953,6 @@ public sealed class PopoverWindow : Window
         }
 
         var rows = new StackPanel { Spacing = 1 };
-        var (shownRows, moreRows) = PanelModeList.Shown(listed.Count);
         foreach (var mode in listed.Take(shownRows))
         {
             var keys = ModeKeys(mode);
@@ -960,14 +970,7 @@ public sealed class PopoverWindow : Window
             if (isMarked)
             {
                 // The glyph's column: the dot for the mode the app in front runs.
-                rowGrid.Children.Add(new Microsoft.UI.Xaml.Shapes.Ellipse
-                {
-                    Width = MarkDot,
-                    Height = MarkDot,
-                    Fill = hue,
-                    HorizontalAlignment = HorizontalAlignment.Center,
-                    VerticalAlignment = VerticalAlignment.Center,
-                });
+                rowGrid.Children.Add(Dot(hue));
             }
             Grid.SetColumn(name, 1);
             rowGrid.Children.Add(name);
@@ -1015,6 +1018,30 @@ public sealed class PopoverWindow : Window
 
     /// <summary>The side of the dot on the row of the mode the app in front runs (WO-160), as macOS'.</summary>
     private const double MarkDot = 6;
+    /// <summary>The most room the legend's text has beside the title; the marked row's tooltip has a longer app's name whole.</summary>
+    private const double LegendMax = 144;
+
+    private static Microsoft.UI.Xaml.Shapes.Ellipse Dot(Brush hue) => new()
+    {
+        Width = MarkDot,
+        Height = MarkDot,
+        Fill = hue,
+        HorizontalAlignment = HorizontalAlignment.Center,
+        VerticalAlignment = VerticalAlignment.Center,
+    };
+
+    /// <summary>
+    /// "● Runs in Outlook" at the end of the title's line: what the dot on a row below says (WO-204; it was a line of its own,
+    /// "In Outlook: Email reply", which said the row's name again).
+    /// </summary>
+    private static StackPanel FrontLegend(string app, Brush hue)
+    {
+        var text = Ui.Text(L($"在「{app}」里运行", $"Runs in {app}"), TextRole.Caption, Ui.Secondary);
+        text.MaxWidth = LegendMax;
+        text.TextTrimming = TextTrimming.CharacterEllipsis;
+        text.VerticalAlignment = VerticalAlignment.Center;
+        return new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.XS, Children = { Dot(hue), text } };
+    }
 
     /// <summary>A row of the Your modes list: the glyph's column (16 wide, empty under the title), the text, the keys.</summary>
     private static Grid ListRowGrid()
@@ -1037,8 +1064,11 @@ public sealed class PopoverWindow : Window
         BorderThickness = new Thickness(0),
     };
 
-    /// <summary>A switch's caption: Translate's keys and language, Edit selection's chord, a mode's fixed line. As macOS.</summary>
-    private string PanelCaption(HomeMode mode)
+    /// <summary>
+    /// A switch's caption: Translate's keys and language, Edit selection's chord, a mode's fixed line; <paramref name="whole"/>:
+    /// all of it, for the tooltip. As macOS.
+    /// </summary>
+    private string PanelCaption(HomeMode mode, bool whole = false)
     {
         if (mode == HomeMode.Translate)
         {
@@ -1047,10 +1077,13 @@ public sealed class PopoverWindow : Window
             // The keys first, as Home and Edit selection show them (WO-70), then the language named in the app's language
             // ("Right Alt + Shift → Englisch", "→ 英语"; round 9b judge), one name with Keys & modes and Links (WO-111). The
             // target is one unbreakable run and "→" stays with it, so a line breaks only inside the keys (never "英 / 语");
-            // the keys alone when no language is set.
-            var translationKeys = _settings.Hotkey.DisplayName + " + " + _settings.TranslationChord.KeyCap();
-            return TypelessCore.TranslationTarget.From(languageId) is { } target
-                ? TypelessCore.TranslationTarget.ChordCaption(translationKeys, target.LocalizedName()) : translationKeys;
+            // the keys alone when no language is set. The tile says what fits one line of it (WO-204), "+ Shift → English".
+            var chord = _settings.TranslationChord.KeyCap();
+            var translationKeys = _settings.Hotkey.DisplayName + " + " + chord;
+            if (TypelessCore.TranslationTarget.From(languageId) is not { } target) return translationKeys;
+            if (whole) return TypelessCore.TranslationTarget.ChordCaption(translationKeys, target.LocalizedName());
+            var like = Ui.Text("", TextRole.Caption);
+            return target.PanelCaption(translationKeys, chord, Localization.Resolved, text => TextFit.Width(like, text) <= ModeTileTextWidth);
         }
         if (mode == HomeMode.EditSelection) return _settings.Hotkey.DisplayName + " + " + _settings.CommandChord.KeyCap();
         return mode.FixedCaption() ?? "";
@@ -1065,7 +1098,7 @@ public sealed class PopoverWindow : Window
     /// in high contrast, where the theme's strong stroke says it. Narrator reads the title, then On or Off (or Clean-up's
     /// strength) and the caption.
     /// </summary>
-    private Button ModeTile(string title, string caption, string glyph, SettingsPage page, bool isOn, bool toggles = true)
+    private Button ModeTile(string title, string caption, string glyph, SettingsPage page, bool isOn, bool toggles = true, string? whole = null)
     {
         var theme = Brand.ThemeOf(_root);
         var hueColor = Brand.HighContrast || PageHue.Rgb(page) is not { } rgb ? (Windows.UI.Color?)null : Brand.Rgb(Hue.Glyph(rgb, theme));
@@ -1133,9 +1166,9 @@ public sealed class PopoverWindow : Window
         }
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, title);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetItemStatus(button, toggles ? (isOn ? L("开", "On") : L("关", "Off")) : caption);
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(button, caption);
-        // The whole caption, should its second line still cut it.
-        if (caption.Length > 0) ToolTipService.SetToolTip(button, caption);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(button, whole ?? caption);
+        // The whole caption, should its second line still cut it, or the tile say only what fits one (WO-204).
+        if (caption.Length > 0) ToolTipService.SetToolTip(button, whole ?? caption);
         return button;
     }
 

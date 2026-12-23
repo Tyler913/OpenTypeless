@@ -127,6 +127,27 @@ public class AppProfileTests
     }
 
     [Fact]
+    public void CleanUpLineFollowsSharedCases()
+    {
+        // WO-173: what "Clean-up and layout" says while it's closed, and whether it starts open.
+        var section = Cases()["cleanUpLine"]!;
+        var modes = CustomModes.Decode(section["available"]).Modes;
+        var cases = section["cases"]!.AsArray();
+        Assert.True(cases.Count >= 9);
+        foreach (var node in cases)
+        {
+            var name = (string)node!["name"]!;
+            var usual = PolishStrengths.All.Single(s => s.Id() == (string)node["defaultStrength"]!);
+            var line = AppProfileSummary.CleanUpLineOf(AppProfile.FromJson(node["profile"])!, modes, usual);
+            Assert.True(line.Mode?.Id == (string?)node["mode"], name);
+            Assert.True(line.Strength.Id() == (string)node["strength"]!, name);
+            Assert.True(line.Layout?.Id() == (string?)node["layout"], name);
+            Assert.True(line.NamesLayout == (bool)node["namesLayout"]!, name);
+            Assert.True(line.StartsOpen == (bool)node["startsOpen"]!, name);
+        }
+    }
+
+    [Fact]
     public void FrontModeFollowsSharedCases()
     {
         // WO-154: the panel's "In Outlook: Email reply", only for an app whose profile's mode runs.

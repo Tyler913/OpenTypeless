@@ -30,6 +30,9 @@ public static class UISnapshots
     /// <summary>Set first thing in <see cref="Run"/>, before any page exists: pages show fixed samples instead of asking the system.</summary>
     public static bool Active { get; private set; }
 
+    /// <summary>The Apps page opens with no app open (<c>apps-closed-&lt;lang&gt;.png</c>, WO-173), as it does for the user.</summary>
+    internal static bool AppsClosed { get; private set; }
+
     /// <summary>
     /// The profiles the Apps page shows in the snapshots, instead of the saved ones. WO-135: in the seeded scenarios, which
     /// have the sample modes, Outlook runs Email reply (<see cref="SampleModes"/>' first), so its summary names the mode. A
@@ -939,8 +942,8 @@ public static class UISnapshots
 
     /// <summary>
     /// WO-146 (with <c>--history-long</c>, en-light-used): <c>apps-mode-&lt;lang&gt;.png</c>, the Apps page at the size the
-    /// window opens at with Outlook first and open, its Mode on Email reply (WO-135), so the fold under a mode shows. The
-    /// sample profiles in another order for this picture alone.
+    /// window opens at with Outlook first and open, its Mode on Email reply (WO-135), so the fold under a mode shows, then
+    /// <c>apps-closed-&lt;lang&gt;.png</c>, every app closed (WO-173). The sample profiles in another order for these alone.
     /// </summary>
     private static async Task CaptureAppsMode(SettingsWindow window, string directory, AppLanguage language, List<string> log)
     {
@@ -956,9 +959,17 @@ public static class UISnapshots
             log.Add($"{name}: window {window.AppWindow.Size.Width} × {window.AppWindow.Size.Height} px, "
                     + $"client {window.AppWindow.ClientSize.Width} × {window.AppWindow.ClientSize.Height} px");
             await Capture((FrameworkElement)window.Content, Path.Combine(directory, name));
+            // WO-173: and the page as it opens, no app open.
+            AppsClosed = true;
+            window.Navigate(SettingsPage.Home);
+            await Task.Delay(300);
+            window.Navigate(SettingsPage.Apps);
+            await Task.Delay(1200);
+            await Capture((FrameworkElement)window.Content, Path.Combine(directory, $"apps-closed-{language.RawValue()}.png"));
         }
         finally
         {
+            AppsClosed = false;
             AppSettings.Shared.ShowSampleAppProfiles(SampleAppProfiles);
         }
     }

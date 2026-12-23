@@ -248,6 +248,21 @@
       {"name": "nothing set: no parts", "profile": {"id": "S8", "app": "slack.exe", "name": "Slack"}, "parts": [], "runs": null, "appPreferences": ""}
     ]
   },
+  "cleanUpLine": {
+    "_comment": "WO-173: \"Clean-up and layout\", the line an open app's strength and layout are folded under. defaultStrength is what the app gets without a strength of its own. mode is the ID of the mode that runs there (the two are for when it can't run), or null; strength what the line names; layout the layout it was given, or null (as the app does); namesLayout whether the line says anything about the layout (not while clean-up is off, nor under a mode that runs unless one was chosen); startsOpen whether its rows show at once (one differs from the default and no mode runs).",
+    "available": [{"id": "M1", "name": "Email reply", "instruction": "Turn what I said into a reply email.", "isOn": true}, {"id": "M2", "name": "Bullet notes", "instruction": "Turn what I said into bullet points.", "isOn": false}],
+    "cases": [
+      {"name": "nothing set: closed, the usual strength", "profile": {"id": "L1", "app": "slack.exe", "name": "Slack", "pressEnter": true}, "defaultStrength": "light", "mode": null, "strength": "light", "layout": null, "namesLayout": true, "startsOpen": false},
+      {"name": "a strength of its own: open", "profile": {"id": "L2", "app": "com.apple.mail", "name": "Mail", "strength": "polished"}, "defaultStrength": "standard", "mode": null, "strength": "polished", "layout": null, "namesLayout": true, "startsOpen": true},
+      {"name": "a layout of its own: open", "profile": {"id": "L3", "app": "com.apple.mail", "name": "Mail", "layout": "chat"}, "defaultStrength": "standard", "mode": null, "strength": "standard", "layout": "chat", "namesLayout": true, "startsOpen": true},
+      {"name": "clean-up off here: no layout to name", "profile": {"id": "L4", "app": "com.apple.Terminal", "name": "Terminal", "strength": "off", "layout": "natural"}, "defaultStrength": "standard", "mode": null, "strength": "off", "layout": "natural", "namesLayout": false, "startsOpen": true},
+      {"name": "clean-up off everywhere", "profile": {"id": "L5", "app": "com.apple.Notes", "name": "Notes"}, "defaultStrength": "off", "mode": null, "strength": "off", "layout": null, "namesLayout": false, "startsOpen": false},
+      {"name": "a mode that runs: closed, its fallback's strength", "profile": {"id": "L6", "app": "olk.exe", "name": "Outlook", "modeID": "M1", "strength": "standard"}, "defaultStrength": "polished", "mode": "M1", "strength": "standard", "layout": null, "namesLayout": false, "startsOpen": false},
+      {"name": "a mode that runs with a layout chosen: closed, both named", "profile": {"id": "L7", "app": "olk.exe", "name": "Outlook", "modeID": "M1", "layout": "email"}, "defaultStrength": "standard", "mode": "M1", "strength": "standard", "layout": "email", "namesLayout": true, "startsOpen": false},
+      {"name": "a mode that's off: the clean-up runs, so its choice shows", "profile": {"id": "L8", "app": "notes.exe", "name": "Notes", "modeID": "M2", "strength": "light"}, "defaultStrength": "standard", "mode": null, "strength": "light", "layout": null, "namesLayout": true, "startsOpen": true},
+      {"name": "a deleted mode: as with none", "profile": {"id": "L9", "app": "notes.exe", "name": "Notes", "modeID": "M9"}, "defaultStrength": "standard", "mode": null, "strength": "standard", "layout": null, "namesLayout": true, "startsOpen": false}
+    ]
+  },
   "frontMode": {
     "_comment": "WO-154: the menu-bar panel's line on top of Your modes, \"In Mail: Email reply\": the profile of the app in front (matched as matching is) whose mode runs. appName is what the line names (the profile's name, trimmed; its app when the name is blank), mode the ID of the mode it names; both null when the panel shows no line.",
     "available": [

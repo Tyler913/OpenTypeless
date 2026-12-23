@@ -41,6 +41,8 @@ public sealed class AppsPage : PageBase
     /// <summary>The rows as drawn, top to bottom, with each profile's ID, for the focus after a removal or an Undo (WO-83).</summary>
     private readonly List<(string Id, Control Row)> _rows = [];
     private Control? _addRow;
+    /// <summary>The open app's settings, while one is open.</summary>
+    private AppProfileFold? _fold;
     /// <summary>Where the focus goes once the list is drawn again: the row at this index, or the profile with this ID.</summary>
     private (int Index, string? Id, FocusState How)? _refocus;
     private readonly UndoFoot _foot;
@@ -57,8 +59,10 @@ public sealed class AppsPage : PageBase
         _foot = new UndoFoot(_undo, UndoList);
         _undo.AttachKeys(this);
         _undo.Undone += OnUndone;
-        // The snapshots show the first sample profile opened. Nothing about running apps is read until Add is clicked.
+        // The snapshots show the first sample profile opened, but for apps-closed-<lang>.png: the page as it opens. Nothing
+        // about running apps is read until Add is clicked.
         if (UISnapshots.Active && _settings.AppProfiles.FirstOrDefault() is { } first) _expanded = first.Id;
+        if (UISnapshots.AppsClosed) _expanded = null;
         Render();
     }
 
@@ -67,10 +71,11 @@ public sealed class AppsPage : PageBase
         // 3.0: two columns on a wide window, your apps on the left, the recommended settings on the right (as macOS).
         Body.Children.Clear();
         var columns = new SheetColumns();
-        var section = new CardSection { Title = L("应用配置", "App profiles") };
+        var section = new CardSection { Title = ProfilesTitle };
         _addRow = AddRow();
         section.Body.Add(_addRow);
         _rows.Clear();
+        _fold = null;
         // WO-51: the apps in a list that scrolls inside the panel past a few rows, with room for one open and a search
         // field over it once there are enough, so forty apps don't run the column down the page (as macOS).
         var list = new BoundedList(L("搜索应用", "Search apps"), BoundedList.TallMaxHeight);
@@ -93,6 +98,7 @@ public sealed class AppsPage : PageBase
                 _undo.Edited();
                 summary.Text = AppProfileFold.Summary(changed, _settings.CustomModes);
             }, Close, () => Remove(profile), OpenNewMode);
+            _fold = fold;
             var item = new StackPanel { Children = { row, fold } };
             list.Add(item, key);
             list.Reveal(item);
@@ -115,6 +121,32 @@ public sealed class AppsPage : PageBase
     {
         _expanded = null;
         Render();
+    }
+
+    /// <summary>The section the apps are in, as the settings index names it.</summary>
+    private static string ProfilesTitle => L("应用配置", "App profiles");
+
+    /// <summary>
+    /// WO-173: a landing on a row of "Clean-up and layout" (search: "layout", "strength") opens an app to show it in, the
+    /// one that's open, else the first, and that app's line. As macOS.
+    /// </summary>
+    protected override bool RevealForLanding(string section, string? row)
+    {
+        if (section != ProfilesTitle || !AppProfileFold.IsInLine(row)) return false;
+        var opened = false;
+        if (_fold == null)
+        {
+            if (_settings.AppProfiles.FirstOrDefault() is not { } first) return false;
+            _expanded = first.Id;
+            Render();
+            opened = true;
+        }
+        if (_fold is { LineOpen: false } fold)
+        {
+            fold.LineOpen = true;
+            opened = true;
+        }
+        return opened;
     }
 
     /// <summary>The Mode pop-up's "New mode…" (WO-135): Settings lands on Keys &amp; modes' New mode row.</summary>
@@ -401,16 +433,20 @@ public sealed class AppsPage : PageBase
 
 /// <summary>
 /// One app's settings, folded open under its row (round 11 §4): set in <see cref="Sheet.FoldIndent"/> with a hairline on
-/// top of each row, as a fold's rows are. The mode the dictation key runs (WO-135), the strength, Enter and the spoken language as pop-ups that name what Default
-/// gives, the layout as one more (only used while the text is cleaned up), its own preferences in a field under their
-/// title (for the clean-up and the mode, WO-141), and a last row with what the profile matches and Remove. Under a mode
-/// that runs, the strength and the layout say they're for when it can't. Esc closes it, as clicking its row again does.
-/// As macOS' AppProfileFold.
+/// top of each row, as a fold's rows are. First what people change (WO-173): the mode the dictation key runs (WO-135), the
+/// spoken language and Enter as pop-ups that name what Default gives, and the app's own preferences in a field under
+/// their title (for the clean-up and the mode, WO-141). Then the strength and the layout (only used while the text is
+/// cleaned up) under one line, "Clean-up and layout ›", which says both while it's closed; under a mode that runs they're
+/// for when it can't, and say so. Last, what the profile matches and Remove. Esc closes it, as clicking its row again
+/// does. As macOS' AppProfileFold.
 /// </summary>
 internal sealed class AppProfileFold : UserControl
 {
-    /// <summary>The clean-up preferences' field: a few lines.</summary>
-    private const double PreferencesHeight = 76;
+    /// <summary>
+    /// The clean-up preferences' field: as tall as its text, from one line to four (WO-173: an open app fits in one look),
+    /// then its own scroller. A line in Segoe UI 14 is about 20; Space.XS above and below, and the edges.
+    /// </summary>
+    private static double PreferencesHeight(int lines) => lines * 20 + 2 * Space.XS + 2;
 
     private readonly AppSettings _settings = AppSettings.Shared;
     private AppProfile _profile;
@@ -418,6 +454,8 @@ internal sealed class AppProfileFold : UserControl
     private readonly CardRow _strengthRow;
     private readonly CardRow _layoutRow;
     private readonly StackPanel _preferences;
+    /// <summary>"Clean-up and layout ›" (WO-173): the strength and the layout, in words while it's closed.</summary>
+    private readonly FoldGroup _line;
 
     private readonly Action<AppProfile> _changed;
 
@@ -437,14 +475,14 @@ internal sealed class AppProfileFold : UserControl
             onClose();
         };
 
-        // WO-135: what the dictation key runs here, first, since it decides what the rows under it are for.
+        // WO-135: what the dictation key runs here, first, since it decides what the other rows are for.
         var mode = Row(L("模式", "Mode"), ModeBox(onNewMode));
         mode.Help = ModeHelp;
-        _strengthRow = Row(L("用 AI 整理文字", "Clean up with AI"), StrengthBox());
+        _strengthRow = Row(StrengthTitle, StrengthBox());
         var enter = Row(L("插入后自动回车", "Press Enter after inserting"),
                         OverrideBox(profile.PressEnter, _settings.PressEnterAfterInsert, value => Update(p => p with { PressEnter = value })));
         var language = Row(L("说话语言", "Spoken language"), LanguageBox());
-        _layoutRow = Row(L("排版", "Layout"), LayoutBox());
+        _layoutRow = Row(LayoutTitle, LayoutBox());
         _layoutRow.Help = LayoutHelp;
 
         // The app's own preferences: the title with its "?", and a field of a few lines under it. They go with the
@@ -457,7 +495,9 @@ internal sealed class AppProfileFold : UserControl
             TextWrapping = TextWrapping.Wrap,
             Text = profile.Instructions,
             PlaceholderText = L("例如：「语气正式一些」", "e.g. “Use a more formal tone”"),
-            Height = PreferencesHeight,
+            Padding = new Thickness(Space.S, Space.XS, Space.S, Space.XS),
+            MinHeight = PreferencesHeight(1),
+            MaxHeight = PreferencesHeight(4),
             CornerRadius = new CornerRadius(Sheet.ControlRadius),
             FontSize = Ui.SizeOf(TextRole.RowTitle),
         };
@@ -506,7 +546,7 @@ internal sealed class AppProfileFold : UserControl
         remove.Click += (_, _) => onRemove();
         var footer = new Grid
         {
-            MinHeight = Sheet.RowMinHeight,
+            MinHeight = Sheet.ControlHeight,
             ColumnSpacing = Space.S,
             ColumnDefinitions =
             {
@@ -518,15 +558,58 @@ internal sealed class AppProfileFold : UserControl
         Grid.SetColumn(remove, 1);
         footer.Children.Add(remove);
 
+        // WO-173: the strength and the layout under one line, open from the start when the app has one of its own (never
+        // hidden). A click anywhere on the line opens and closes it, as the chevron does.
+        var lineHeader = new CardRow { Title = L("整理与排版", "Clean-up and layout") };
+        _line = new FoldGroup(lineHeader);
+        _line.UseSheetLook();
+        _line.Add(_strengthRow);
+        _line.Add(_layoutRow);
+        _line.IsOpen = CleanUpLine().StartsOpen;
+        lineHeader.Tapped += (_, e) =>
+        {
+            // The chevron is a button of its own and has opened or closed it already.
+            for (var node = e.OriginalSource as DependencyObject; node != null && !ReferenceEquals(node, lineHeader); node = VisualTreeHelper.GetParent(node))
+            {
+                if (node is ButtonBase) return;
+            }
+            e.Handled = true;
+            _line.IsOpen = !_line.IsOpen;
+        };
+
         // A hairline on top of every row, from the fold's indent (the first under the app's row).
         var rows = new StackPanel { Padding = new Thickness(Sheet.FoldIndent, 0, 0, 0) };
-        foreach (var element in new UIElement[] { mode, _strengthRow, enter, language, _layoutRow, _preferences, footer })
+        foreach (var element in new UIElement[] { mode, language, enter, _preferences, _line, footer })
         {
             rows.Children.Add(new CardDivider { Inset = 0 });
             rows.Children.Add(element);
         }
         Content = rows;
         RefreshDimming();
+    }
+
+    private static string StrengthTitle => L("用 AI 整理文字", "Clean up with AI");
+    private static string LayoutTitle => L("排版", "Layout");
+
+    /// <summary>Whether "Clean-up and layout" folds away the row with this title (a landing opens it, WO-173).</summary>
+    internal static bool IsInLine(string? row) => row != null && (row == StrengthTitle || row == LayoutTitle);
+
+    /// <summary>Whether the strength and the layout show under "Clean-up and layout".</summary>
+    internal bool LineOpen
+    {
+        get => _line.IsOpen;
+        set => _line.IsOpen = value;
+    }
+
+    private AppProfileSummary.CleanUpLine CleanUpLine() =>
+        AppProfileSummary.CleanUpLineOf(_profile, _settings.CustomModes, _settings.DefaultStrengthFor(_profile.App));
+
+    /// <summary>"Standard · as the app does", "Light · Chat", or "If “Email reply” can't run: Standard".</summary>
+    private static string LineSummary(AppProfileSummary.CleanUpLine line)
+    {
+        var said = line.Strength.DisplayName();
+        if (line.NamesLayout) said += " · " + (line.Layout is { } layout ? LayoutName(layout) : L("跟随应用", "as the app does"));
+        return line.Mode is { } mode ? L($"“{mode.Name}”无法运行时：{said}", $"If “{mode.Name}” can't run: {said}") : said;
     }
 
     /// <summary>A row of the fold: its title and the pop-up at its end, named for Narrator by the row's title.</summary>
@@ -581,6 +664,7 @@ internal sealed class AppProfileFold : UserControl
         var caption = running is { } mode ? CantRunCaption(mode) : null;
         _strengthRow.Subtitle = caption;
         _layoutRow.Subtitle = caption;
+        _line.Summary = LineSummary(CleanUpLine());
     }
 
     /// <summary>The preferences' title (WO-141: they go with the clean-up and with your modes).</summary>

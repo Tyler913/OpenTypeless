@@ -125,6 +125,25 @@ import Testing
         #expect(globalSettings("standard").applying(nil).appPreferences == "")
     }
 
+    /// WO-173: what "Clean-up and layout" says while it's closed, and whether it starts open.
+    @Test func cleanUpLineFollowsSharedCases() throws {
+        let section = try Self.cases()["cleanUpLine"] as! [String: Any]
+        let modes = try JSONDecoder().decode([CustomMode].self,
+                                             from: JSONSerialization.data(withJSONObject: section["available"] as! [Any]))
+        let cases = section["cases"] as! [[String: Any]]
+        #expect(cases.count >= 9)
+        for item in cases {
+            let name = item["name"] as! String
+            let line = AppProfileSummary.cleanUpLine(try decode(item["profile"]!), modes: modes,
+                                                     defaultStrength: PolishStrength(rawValue: item["defaultStrength"] as! String)!)
+            #expect(line.mode?.id == item["mode"] as? String, "\(name)")
+            #expect(line.strength.rawValue == item["strength"] as! String, "\(name)")
+            #expect(line.layout?.rawValue == item["layout"] as? String, "\(name)")
+            #expect(line.namesLayout == item["namesLayout"] as! Bool, "\(name)")
+            #expect(line.startsOpen == item["startsOpen"] as! Bool, "\(name)")
+        }
+    }
+
     /// WO-154: the panel's "In Mail: Email reply", only for an app whose profile's mode runs.
     @Test func frontModeFollowsSharedCases() throws {
         let section = try Self.cases()["frontMode"] as! [String: Any]

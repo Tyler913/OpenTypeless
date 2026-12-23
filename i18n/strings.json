@@ -4904,6 +4904,33 @@
     "fr": "Si « {0} » échoue",
     "de": "Falls „{0}“ nicht läuft"
   },
+  "Clean-up and layout": {
+    "ja": "整形とレイアウト",
+    "ko": "다듬기와 레이아웃",
+    "es": "Limpieza y formato",
+    "pt": "Limpeza e formatação",
+    "ru": "Очистка и оформление",
+    "fr": "Nettoyage et mise en forme",
+    "de": "Bereinigung und Layout"
+  },
+  "as the app does": {
+    "ja": "アプリに合わせる",
+    "ko": "앱에 맞춤",
+    "es": "según la app",
+    "pt": "conforme o app",
+    "ru": "как принято в приложении",
+    "fr": "selon l’app",
+    "de": "wie in der App üblich"
+  },
+  "If “{0}” can't run: {1}": {
+    "ja": "「{0}」を実行できないとき：{1}",
+    "ko": "‘{0}’ 실행이 안 될 때: {1}",
+    "es": "Si «{0}» falla: {1}",
+    "pt": "Se “{0}” falhar: {1}",
+    "ru": "Если «{0}» не сработает: {1}",
+    "fr": "Si « {0} » échoue : {1}",
+    "de": "Falls „{0}“ nicht läuft: {1}"
+  },
   "In this app only. They're added after your clean-up preferences under Style, and go with your mode when one runs here (its instruction wins). e.g. “Use a more formal tone”, “Sign off as Sam”.": {
     "ja": "このアプリでだけ使われます。「スタイル」の整形の好みのあとに加わり、ここでモードを使うときはモードにも渡されます（モードの指示が優先）。例：「よりていねいな口調にする」「署名は Sam にする」。",
     "ko": "이 앱에서만 적용됩니다. ‘스타일’의 다듬기 선호 설정 뒤에 덧붙여지며, 여기서 모드를 쓸 때는 모드에도 전달됩니다(모드의 지시가 우선). 예: “더 격식 있는 어조로”, “서명은 Sam으로”.",

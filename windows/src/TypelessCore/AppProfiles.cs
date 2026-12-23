@@ -367,6 +367,38 @@ public static class AppProfileSummary
         if (hasPreferences) parts.Add(new Part.CleanUpPreferences());
         return parts;
     }
+
+    /// <summary>
+    /// "Clean-up and layout ›" (WO-173): the line an open app's strength and layout are folded under. What it says while
+    /// it's closed, and whether it starts open.
+    /// </summary>
+    /// <param name="Mode">
+    /// The mode that runs here: the strength and the layout are only for when it can't ("If “Email reply” can't run:
+    /// Standard"). Null when the clean-up runs.
+    /// </param>
+    /// <param name="Strength">The strength the app gets: its own, else the usual one for it.</param>
+    /// <param name="Layout">The layout the app was given. Null: its own by default ("as the app does").</param>
+    /// <param name="NamesLayout">
+    /// Whether the line names the layout: not while clean-up is off, which uses none, nor under a mode that runs unless
+    /// the app was given one.
+    /// </param>
+    /// <param name="StartsOpen">
+    /// Open from the start when one of its rows differs from the default and no mode runs, so a choice is never hidden.
+    /// </param>
+    public sealed record CleanUpLine(CustomMode? Mode, PolishStrength Strength, TextLayout? Layout, bool NamesLayout, bool StartsOpen);
+
+    /// <summary>
+    /// The line for <paramref name="profile"/>, given the speaker's <paramref name="modes"/> and the strength the app gets
+    /// without one of its own.
+    /// </summary>
+    public static CleanUpLine CleanUpLineOf(AppProfile profile, IEnumerable<CustomMode> modes, PolishStrength defaultStrength)
+    {
+        var mode = profile.ModeChoiceIn(modes) is AppProfile.ModeChoice.Runs runs ? runs.Mode : null;
+        var strength = profile.Strength ?? defaultStrength;
+        return new CleanUpLine(mode, strength, profile.Layout,
+                               NamesLayout: strength != PolishStrength.Off && (mode == null || profile.Layout != null),
+                               StartsOpen: mode == null && (profile.Strength != null || profile.Layout != null));
+    }
 }
 
 /// <summary>

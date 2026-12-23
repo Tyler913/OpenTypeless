@@ -172,7 +172,8 @@ class SnapshotChecks(unittest.TestCase):
                          {"history-long-en.png", "history-long-end-en.png", "history-long-next-en.png",
                           "history-deleted-en.png", "narrow-de-history-long.png", "history-conversation-en.png",
                           "history-filter-questions-en.png", "history-custom-en.png", "narrow-en-history-list.png",
-                          "history-redone-en.png", "apps-mode-en.png", "keys-custom-mode-context-en.png"})
+                          "history-redone-en.png", "apps-mode-en.png", "apps-closed-en.png",
+                          "keys-custom-mode-context-en.png"})
         # WO-93: the German one at the minimum comes after the Undo; WO-99: then the conversation and the Questions chip.
         self.assertEqual(names[names.index("history-deleted-en.png") + 1:names.index("history-deleted-en.png") + 4],
                          ["narrow-de-history-long.png", "history-conversation-en.png", "history-filter-questions-en.png"])
@@ -184,7 +185,7 @@ class SnapshotChecks(unittest.TestCase):
         for name in ("history-long-en.png", "history-long-end-en.png", "history-long-next-en.png", "history-deleted-en.png",
                      "narrow-de-history-long.png", "history-conversation-en.png", "history-filter-questions-en.png",
                      "history-custom-en.png", "narrow-en-history-list.png", "history-redone-en.png", "apps-mode-en.png",
-                     "keys-custom-mode-context-en.png"):
+                     "apps-closed-en.png", "keys-custom-mode-context-en.png"):
             picture(name).save(self.directory / name)
         self.assertEqual(check(self.directory, "en", used=True), [])
         # WO-93: the German one at another size than History's minimum fails.
@@ -868,14 +869,16 @@ class SnapshotChecks(unittest.TestCase):
         # Listed with their pages: the redone record after History's custom-mode pictures, the fold with the Apps page's.
         self.assertEqual(names.index("history-redone-en.png"), names.index("narrow-en-history-list.png") + 1)
         self.assertLess(names.index("wide-en-apps.png"), names.index("apps-mode-en.png"))
+        # WO-173: then the page with every app closed.
+        self.assertEqual(names.index("apps-closed-en.png"), names.index("apps-mode-en.png") + 1)
         for language in ("zh", "de"):
             self.assertFalse({f"history-redone-{language}.png", f"apps-mode-{language}.png"} & expected_files(language, used=True))
-        self.assertFalse({"history-redone-en.png", "apps-mode-en.png"} & expected_files("en"))
+        self.assertFalse({"history-redone-en.png", "apps-mode-en.png", "apps-closed-en.png"} & expected_files("en"))
         self.assertFalse({"history-redone-en.png", "apps-mode-en.png"} & expected_files("en", live=True, used=True))
         self.assertIn("history-redone-en.png", check_snapshots.INK_BANDS)
         for path in ("macos/Sources/OpenTypeless/UISnapshots.swift", "windows/src/OpenTypeless/UI/UISnapshots.cs"):
             text = (ROOT / path).read_text()
-            for name in ("history-redone-", "apps-mode-", "earlierVersions" if path.endswith(".swift") else "EarlierVersions"):
+            for name in ("history-redone-", "apps-mode-", "apps-closed-", "earlierVersions" if path.endswith(".swift") else "EarlierVersions"):
                 self.assertIn(name, text, path)
         # The redone record at another size than History's wide window fails.
         for name in expected_files("en", used=True):

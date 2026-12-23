@@ -19,6 +19,8 @@ enum UISnapshots {
     /// Set first thing in `run`, before any view exists: pages show fixed samples instead of asking the system (the Apps
     /// page doesn't look up running apps or icons, which can stall on a CI machine).
     nonisolated(unsafe) static var active = false
+    /// The Apps page opens with no app open (`apps-closed-<lang>.png`, WO-173), as it does for the user.
+    nonisolated(unsafe) static var appsClosed = false
 
     /// The profiles the Apps page shows in the snapshots, instead of the saved ones. WO-135: in the seeded scenarios, which
     /// have the sample modes, Mail runs Email reply, so its summary names the mode.
@@ -997,17 +999,23 @@ enum UISnapshots {
     }
 
     /// WO-146 (with `--history-long`, en-light-used): `apps-mode-<lang>.png`, the Apps page at the size the window opens
-    /// at with Mail first and open, its Mode on Email reply (WO-135), so the fold under a mode shows. The sample profiles
-    /// in another order for this picture alone.
+    /// at with Mail first and open, its Mode on Email reply (WO-135), so the fold under a mode shows, then
+    /// `apps-closed-<lang>.png`, every app closed (WO-173). The sample profiles in another order for these alone.
     private static func captureAppsMode(language: AppLanguage, controller: SessionController, dir: URL) throws {
         let samples = sampleAppProfiles
         let mailFirst = samples.filter { $0.id == "sample-mail" } + samples.filter { $0.id != "sample-mail" }
         AppSettings.shared.showSampleAppProfiles(mailFirst)
-        defer { AppSettings.shared.showSampleAppProfiles(samples) }
-        let apps = SettingsNavigation()
-        apps.page = .apps
-        try save(NSHostingView(rootView: settingsView(apps, controller: controller)), size: settingsOpening,
-                 to: dir.appendingPathComponent("apps-mode-\(language.rawValue).png"))
+        defer {
+            appsClosed = false
+            AppSettings.shared.showSampleAppProfiles(samples)
+        }
+        for name in ["apps-mode-", "apps-closed-"] {
+            appsClosed = name == "apps-closed-"
+            let apps = SettingsNavigation()
+            apps.page = .apps
+            try save(NSHostingView(rootView: settingsView(apps, controller: controller)), size: settingsOpening,
+                     to: dir.appendingPathComponent(name + language.rawValue + ".png"))
+        }
     }
 
     /// The first line of the sample Email reply's instruction, its whole instruction in

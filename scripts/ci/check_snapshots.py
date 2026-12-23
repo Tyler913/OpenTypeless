@@ -61,7 +61,8 @@ shows (`history-deleted-en`, WO-69), and History at the minimum on the long dict
 summary at the top (`narrow-de-history-long`, WO-93): the size of `narrow-en-history`. Last, History wide on a made-up
 three-turn Ask conversation (`history-conversation-en`) and with its Questions chip on (`history-filter-questions-en`,
 WO-99), and on a made-up dictation redone twice with its earlier versions open (`history-redone-en`, WO-146): the size
-of `wide-en-history`. The same scenario has the Apps page with a mode chosen in the open fold (`apps-mode-en`, WO-146).
+of `wide-en-history`. The same scenario has the Apps page with a mode chosen in the open fold (`apps-mode-en`, WO-146) and with every app
+closed (`apps-closed-en`, WO-173).
 
 The cut-line gate (WO-91): each off-screen scenario's *unexpected* cuts, the `trimmed.txt` lines not tagged `expected`
 and every `wordbreaks.txt` line, are compared with the same scenario's in a baseline: the previous run's on the
@@ -218,6 +219,8 @@ HISTORY_REDONE_PICTURE = "history-redone-{language}.png"
 # Email reply (WO-135, WO-146: `apps-mode-<lang>.png`), in the same scenario: listed with the Apps page's pictures.
 APPS_MODE_PAGE = "apps"
 APPS_MODE_PICTURE = "apps-mode-{language}.png"
+# Then the same page as it opens for the user, every app closed (WO-173).
+APPS_CLOSED_PICTURE = "apps-closed-{language}.png"
 # And Keys & modes at the size the window opens at with the sample Email reply's fold open, its Context on "Selected
 # text" (WO-152, WO-156: `keys-custom-mode-context-<lang>.png`), in the same scenario: listed with the page's custom-mode
 # pictures.
@@ -309,6 +312,7 @@ def settings_pictures(language, page, live=False, used=False):
         names.append(HISTORY_REDONE_PICTURE.format(language=language))
     if has_history_long(language, live, used) and page == APPS_MODE_PAGE:
         names.append(APPS_MODE_PICTURE.format(language=language))
+        names.append(APPS_CLOSED_PICTURE.format(language=language))
     if not live and page in SWITCHED_ON_PICTURES:
         names.append(f"{SWITCHED_ON_PICTURES[page]}-{language}.png")
         if page == MODES_OPEN_PAGE and language == "en":

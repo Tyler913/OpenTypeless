@@ -19,7 +19,7 @@ real tokens (`mock.css`), 1180 × 760 at 2×. `node build.js` writes the HTML an
    crimson only what's written. The sidebar's coloured tiles go, so nothing competes with the two; green stays for "on".
 3. **Modes is one view, like History:** list left, mode right, Try it in the stage. No page to go back from.
 4. **Six places instead of nine:** Home, History, Modes, Words, Apps, Settings.
-5. **Cards stand by light, not by an outline,** on one grid: 32 at the sides, 20 inside a card, 24 between sections.
+5. **Cards stand by light, not by an outline,** on one grid: 32 at the sides, 20 inside a card, 16 to 24 between cards.
 
 ## Where everything goes
 
@@ -126,6 +126,7 @@ name decides the real width (`SidebarMetrics`). At the narrow width the stage st
    would show three examples of what to ask.
 5. **Apps** as list and detail too, in the same release or later?
 6. **An icon for each own mode:** from the starter it was made of. Should you be able to choose it?
-7. **Try it by voice:** the stage says "或按住 Fn 说". Today Try it takes typed text only on some pages; is speaking into it worth building in 4.0?
+7. **Try it by voice:** the stage says "或按住 Fn 说". Today Try it takes typed text, and only for Dictate and your own modes. All five kinds
+   get it with WO-216; is speaking into it worth building in 4.0 too?
 
 Icons: Lucide (ISC licence), standing in for SF Symbols and Fluent. Provider marks: the app's own.

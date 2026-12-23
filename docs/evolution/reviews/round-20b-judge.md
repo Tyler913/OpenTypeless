@@ -93,8 +93,8 @@ Averages: macOS **9.38** (19b: 9.27, +0.11), Windows **9.20** (19b: 9.13, +0.07)
      o'clock" (`HudWindow.cs`, `ProgressArc`, `RotationAngleInDegrees = -90`). The pictures say it already starts at the
      top. **Fix:** no rotation. This changes two locked HUD pictures, so an order has to allow it. The edge also looks
      stepped, which may only be how the snapshot draws it.
-   - **Paste isn't at the card's edge** when the banner has two rows: its right end is at about x 777, and "Get a key ↗" and the rows
-     below end near 790 (`windows/fr-light/narrow-fr-ai.png`, the same in de, zh and en). **Fix:** right-align it in its
+   - **Paste isn't at the card's edge** when the banner has two rows: its right end is at about x 777, "Get a key ↗" above it at
+     790 and the rows below at 785 (`windows/fr-light/narrow-fr-ai.png`, the same in de, zh and en). **Fix:** right-align it in its
      column (`MissingKeysBanner.cs`, `LayOut`).
 
 4. **Lists build every row, and Windows does it at quadratic cost (performance).**

@@ -198,8 +198,8 @@ public sealed class StatTile : UserControl
 /// <summary>
 /// One of Home's mode tiles (round 9): a 20 px glyph in its page's hue, the title in Headline on up to two lines, the chord or
 /// state in secondary Caption on up to two (round 9b: German and French captions were cut even at the widest window),
-/// a small "›" saying the tile opens its settings row (WO-98, as the Get started Fix does), and a switch at the end with
-/// no On/Off text. The switch is the setting itself: the page sets <see cref="Switch"/>'s IsOn and handles its Toggled
+/// a switch with no On/Off text, and at the end a small "›" saying the tile opens its settings row (WO-98, as the Get
+/// started Fix does): the sheet's switch and that order, as on Keys &amp; modes (WO-223). The switch is the setting itself: the page sets <see cref="Switch"/>'s IsOn and handles its Toggled
 /// as the setting's own row does. A mode with nothing to switch (Dictate, Ask: their key is the setting) is made with
 /// <c>switches: false</c> and shows none. Clicking the rest of the tile calls <c>open</c>, which opens the mode's page, as
 /// settings search does.
@@ -237,26 +237,30 @@ public sealed class ModeTile : UserControl
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            Content = TileBody(icon, name),
+            Content = TileBody(icon, name, switches),
         };
         Caption = caption;
         _body.Click += (_, _) => open();
         AutomationProperties.SetName(_body, title);
         AutomationProperties.SetHelpText(_body, page.Title());
         AutomationProperties.SetName(Switch, title);
+        // The app's own switch, as on Keys & modes, not the system's dark dot in an outline (WO-223).
+        Sheet.Shape(Switch);
         CardRow.AlignSwitchEdge(Switch);
-        var grid = new Grid
+        Switch.HorizontalAlignment = HorizontalAlignment.Right;
+        // Over the body, in the column its content leaves free before the "›": the rest of the tile, the arrow with it,
+        // is one button.
+        var over = new Grid
         {
             ColumnSpacing = Space.M,
             ColumnDefinitions =
             {
                 new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
-                new ColumnDefinition { Width = GridLength.Auto },
+                new ColumnDefinition { Width = new GridLength(IconSize.Small) },
             },
         };
-        Grid.SetColumn(Switch, 1);
-        grid.Children.Add(_body);
-        if (switches) grid.Children.Add(Switch);
+        if (switches) over.Children.Add(Switch);
+        var grid = new Grid { Children = { _body, over } };
         var card = Card.Make(grid);
         card.Padding = new Thickness(Space.L, 0, Space.L, 0);
         card.MinHeight = compact ? CompactHeight : RegularHeight;
@@ -276,15 +280,16 @@ public sealed class ModeTile : UserControl
         }
     }
 
-    /// <summary>The switch's own width once its On/Off room is taken back (<see cref="CardRow.AlignSwitchEdge"/>): its track.</summary>
-    private const double SwitchWidth = 40;
+    /// <summary>The switch's own width once its On/Off room is taken back (<see cref="CardRow.AlignSwitchEdge"/>): its
+    /// track, the sheet's or in high contrast the system's.</summary>
+    private static double SwitchWidth => Sheet.SwitchStyle is null ? 40 : Sheet.SwitchWidth;
     /// <summary>The "›" and the gap before it.</summary>
     private const double ChevronWidth = IconSize.Small + Space.M;
 
     /// <summary>
     /// The narrowest a tile keeps each of <paramref name="titles"/> and <paramref name="captions"/> whole on at most two
     /// lines, never broken inside a word (WO-63; 3.16.0: German and French were cut at six across), for Home's columns:
-    /// the card's insets and border, the glyph, the gaps, the "›" and the switch, and the widest two-line width of a title
+    /// the card's insets and border, the glyph, the gaps, the switch and the "›", and the widest two-line width of a title
     /// in <see cref="TextRole.Headline"/> or a caption in <see cref="TextRole.Caption"/> (<see cref="TwoLineWidth"/>). A
     /// tile without a switch is measured as one with it, so the six stay one width. macOS: <c>ModeTile.minWidth(titles:captions:)</c>.
     /// </summary>
@@ -318,9 +323,10 @@ public sealed class ModeTile : UserControl
 
     /// <summary>
     /// The glyph, then the title over the caption in the width that's left (a Grid, not a horizontal StackPanel, which
-    /// would give the caption all the width it asks for, so it never wrapped).
+    /// would give the caption all the width it asks for, so it never wrapped), the switch's room (the switch itself is
+    /// over the body, not in it) and the "›".
     /// </summary>
-    private Grid TileBody(FontIcon icon, TextBlock name)
+    private Grid TileBody(FontIcon icon, TextBlock name, bool switches)
     {
         var words = new StackPanel
         {
@@ -331,9 +337,10 @@ public sealed class ModeTile : UserControl
             Children = { name, _caption },
         };
         Grid.SetColumn(words, 1);
-        // Where a click goes: the mode's row in Settings (WO-98).
+        // Where a click goes: the mode's row in Settings (WO-98), at the tile's end, after the switch.
         var chevron = Ui.Icon(Glyphs.ChevronRight, IconSize.Small, Ui.Secondary);
         chevron.VerticalAlignment = VerticalAlignment.Center;
+        chevron.HorizontalAlignment = HorizontalAlignment.Right;
         AutomationProperties.SetAccessibilityView(chevron, AccessibilityView.Raw);
         Grid.SetColumn(chevron, 2);
         return new Grid
@@ -343,7 +350,7 @@ public sealed class ModeTile : UserControl
             {
                 new ColumnDefinition { Width = GridLength.Auto },
                 new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
-                new ColumnDefinition { Width = GridLength.Auto },
+                new ColumnDefinition { Width = new GridLength(IconSize.Small + (switches ? Space.M + SwitchWidth : 0)) },
             },
             Children = { icon, words, chevron },
         };

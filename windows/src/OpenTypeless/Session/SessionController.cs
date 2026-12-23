@@ -390,6 +390,14 @@ public sealed partial class SessionController
                 case SessionEffect.FinishRecording:
                     FinishRecording();
                     break;
+                case SessionEffect.StopPressed:
+                    _stopPressed = Stopwatch.GetTimestamp();
+                    _pipeline?.StopPressed();
+                    break;
+                case SessionEffect.StopTakenBack:
+                    _stopPressed = null;
+                    _pipeline?.StopTakenBack();
+                    break;
                 case SessionEffect.SwitchMode switched:
                     SwitchMode(switched.Mode);
                     break;
@@ -1184,6 +1192,7 @@ public sealed partial class SessionController
         _modeRequestsAhead = 0;
         _modeRequestsAheadCapped = false;
         _modePicked = false;
+        _stopPressed = null;
         _siteDictation = null;
         // WO-152: set again below when this recording's mode takes a context.
         DropModeContext();
@@ -1513,6 +1522,12 @@ public sealed partial class SessionController
     /// </summary>
     private static readonly TimeSpan ReleaseTail = TimeSpan.FromMilliseconds(100);
 
+    /// <summary>
+    /// When the dictation key was pressed to stop a hands-free recording that ends only as it's let go of (WO-221, see
+    /// <see cref="SessionEffect.StopPressed"/>); null while none is, or once a digit came with it.
+    /// </summary>
+    private long? _stopPressed;
+
     private void FinishRecording()
     {
         var released = Stopwatch.GetTimestamp();
@@ -1564,6 +1579,7 @@ public sealed partial class SessionController
         // No waiting when the speaker paused before letting go and that pause is already being transcribed as the last
         // chunk: the moment's (quiet) audio changes nothing then, and the text may be ready at once.
         var waitsForTail = warm && !pipeline.EndsInCoveredPause;
+        var stopPressed = _stopPressed;
         var processing = new CancellationTokenSource();
         _processing = processing;
         var generation = _session.Generation;
@@ -1573,10 +1589,27 @@ public sealed partial class SessionController
         {
             try
             {
-                if (waitsForTail && ReleaseTail - Stopwatch.GetElapsedTime(released) is var tail && tail > TimeSpan.Zero)
+                try
+                {
+                    if (waitsForTail && stopPressed is { } pressed)
+                    {
+                        // The key's press was the end of it (WO-221), so that moment counts from there; while something is
+                        // still being said (or the key still clicks), on to its end, but no longer than from the release.
+                        await Task.Delay(TailLeft(pressed), processing.Token);
+                        while (!pipeline.EndsInCoveredPause && !pipeline.EndsQuietAfterStopPress && TailLeft(released) > TimeSpan.Zero)
+                        {
+                            await Task.Delay(TimeSpan.FromMilliseconds(10), processing.Token);
+                        }
+                    }
+                    else if (waitsForTail)
+                    {
+                        await Task.Delay(TailLeft(released), processing.Token);
+                    }
+                }
+                catch (OperationCanceledException)
                 {
                     // Cancelled meanwhile: Cancel stopped the capture itself.
-                    try { await Task.Delay(tail, processing.Token); } catch (OperationCanceledException) { return; }
+                    return;
                 }
                 // Then the stop sound, which the microphone would have picked up (and muting would have cut off).
                 if (warm) StopCapture(SendLastChunk);
@@ -1589,6 +1622,12 @@ public sealed partial class SessionController
             {
                 FailRun(record, error, generation, processing.Token);
             }
+        }
+
+        static TimeSpan TailLeft(long since)
+        {
+            var left = ReleaseTail - Stopwatch.GetElapsedTime(since);
+            return left > TimeSpan.Zero ? left : TimeSpan.Zero;
         }
     }
 

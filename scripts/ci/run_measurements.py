@@ -7,8 +7,9 @@ Two runs of the release build that ships. Nothing leaves the runner and no API k
 
 - `--measure-dictation` (the macOS binary, or Windows' OpenTypeless.Cli.exe): RUNS dictations of 1.3 s of synthetic
   speech through the app's own pipeline (DictationBench), against the local fake provider. From letting go of the key to
-  the request with the last of the audio, all of it at the provider; and from the provider's last token to the text that is
-  handed to the paste. The app stamps the release and the text, the provider the request and the token, by the same clock
+  the request with the last of the audio, all of it at the provider; from the press that ends a hands-free dictation, held
+  for 100 ms, to the same (WO-221); and from the provider's last token to the text that is handed to the paste. The app
+  stamps the press, the release and the text, the provider the request and the token, by the same clock
   of the same machine. Not in it: the microphone, the 100 ms it's left open after the release, the capsule, the paste.
 - `--measure-ui` (the app itself, UIMeasure): its settings window with 1,000 words and 5,000 dictations: opening Settings,
   Words and History, and a keystroke in Words' find field. Ten times each after one to warm up.
@@ -54,6 +55,7 @@ LEAD_SECONDS = 0.2
 # slowest one, which a busy runner decides, so the fence holds their median.
 METRICS = (
     ("release_to_request", "Release → the last audio's request sent", RUNS, "p95"),
+    ("press_to_request", "Press that ends it hands-free, held 100 ms → that request sent", RUNS, "p95"),
     ("last_token_to_text", "Last token → text handed to the paste", RUNS, "p95"),
     ("settings_open", "Settings opens", UI_RUNS, "median"),
     ("words_open", "Words opens (1,000 words)", UI_RUNS, "median"),
@@ -87,7 +89,7 @@ def limit(measured):
 def join(lines, log):
     """The waits of each dictation, in ms: the app's stamps (`lines`) with the provider's (`log`). Anything that doesn't fit
     together raises ValueError: a number that may be of another request is worse than none."""
-    times = {"release_to_request": [], "last_token_to_text": [], "transcript_to_clean_up": []}
+    times = {"release_to_request": [], "press_to_request": [], "last_token_to_text": [], "transcript_to_clean_up": []}
     said = " ".join(SPOKEN)
     for number, line in enumerate(lines, 1):
         released, ready = line["released"], line["ready"]
@@ -99,6 +101,7 @@ def join(lines, log):
         if line["raw"].split() != SPOKEN or line["text"] != fake_provider.polished(line["raw"]):
             raise ValueError(f"dictation {number}: said “{said}”, got “{line['raw']}”, cleaned up “{line['text']}”")
         times["release_to_request"].append((speech[0]["time"] - released) * 1000)
+        times["press_to_request"].append((speech[0]["time"] - line["pressed"]) * 1000)
         times["last_token_to_text"].append((ready - clean_up[-1]["last_token"]) * 1000)
         times["transcript_to_clean_up"].append((clean_up[0]["time"] - speech[0]["answered"]) * 1000)
     return times
@@ -276,7 +279,7 @@ def table(platform, rows, failed, told, notes):
     lines = [f"### What you wait for ({platform}, WO-208)", "",
              "| | Median | 95th percentile | Target (p95) | Fenced | Fence | |", "|---|---:|---:|---:|---:|---:|---|"]
     lines += ["| " + " | ".join(row) + " |" for row in rows]
-    lines += ["", f"The first two over {RUNS} dictations against the local fake provider, the others over {UI_RUNS} each, "
+    lines += ["", f"The first three over {RUNS} dictations against the local fake provider, the others over {UI_RUNS} each, "
                   "after one to warm up. A fence that's off fails nothing (scripts/ci/measure-budgets.json)."]
     lines += [f"- ❌ {problem}" for problem in failed + told]
     lines += [f"- {note}" for note in notes]

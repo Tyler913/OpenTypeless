@@ -449,18 +449,10 @@ struct NoteEditor: View {
             // Its first line, for the snapshots' ink check (WO-176).
             .textRect(text, insets: EdgeInsets(top: inset, leading: inset, bottom: 0, trailing: inset), line: Space.xl)
             .background(field.fill(fill))
-            .overlay(alignment: .topLeading) {
-                if text.isEmpty && !placeholder.isEmpty {
-                    // The text view sets its first character 5 pt in from its edge (the line fragment padding).
-                    Text(placeholder)
-                        .textStyle(style)
-                        .foregroundStyle(.tertiary)
-                        .padding(.leading, inset + 5) // spacing-exempt: lines up with the text view's first character, 5 pt in (its line fragment padding)
-                        .padding(.trailing, inset)
-                        .padding(.top, inset)
-                        .allowsHitTesting(false)
-                }
-            }
+            // The text view sets its first character 5 pt in from its edge (the line fragment padding).
+            .modifier(FieldPrompt(prompt: placeholder, isEmpty: text.isEmpty, alignment: .topLeading,
+                                  insets: EdgeInsets(top: inset, leading: inset + 5, bottom: 0, trailing: inset),
+                                  style: style, wraps: true))
             .overlay(field.strokeBorder(paper ? Color.clear : focused ? Brand.ink.opacity(0.35) : rest,
                                         lineWidth: focused ? 1.5 : 1))
             .overlay(
@@ -754,8 +746,8 @@ private struct VocabularyList<Transfer: View>: View {
                 .font(.icon(IconSize.small, weight: .semibold))
                 .foregroundStyle(Sheet.secondary)
                 .accessibilityHidden(true)
-            TextField(prompt, text: $entry, prompt: Text(prompt).foregroundStyle(Sheet.secondary))
-                .labelsHidden()
+            TextField("", text: $entry)
+                .fieldPrompt(prompt, isEmpty: entry.isEmpty, isLabel: true)
                 .textFieldStyle(.plain)
                 .textStyle(.body)
                 .multilineTextAlignment(.leading)
@@ -1198,8 +1190,9 @@ private struct SnippetEditor: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s) {
             fieldLabel(Self.triggerTitle)
-            TextField(Self.triggerTitle, text: $trigger, prompt: Text(L("比如：我的邮箱", "e.g. my email")).foregroundStyle(Sheet.secondary))
-                .labelsHidden()
+            TextField("", text: $trigger)
+                .accessibilityLabel(Self.triggerTitle)
+                .fieldPrompt(L("比如：我的邮箱", "e.g. my email"), isEmpty: trigger.isEmpty)
                 .multilineTextAlignment(.leading)
                 .sheetField()
                 .onChange(of: trigger) {

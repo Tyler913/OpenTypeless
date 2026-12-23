@@ -179,9 +179,14 @@ public final class TranscriptionPipeline: @unchecked Sendable {
     /// A longer chunk keeps the delay, so two uploads of it don't share a slow uplink; so does a chunk sent while the
     /// user is still talking, which nothing waits on yet.
     public static let raceSeconds = 10.0
+    /// As much quiet as the microphone otherwise stays open for after the key is let go (see `endsQuietAfterStopPress`).
+    static let quietSeconds = 0.1
     private let pauses = PauseTracker()
     /// The audio not yet cut into a chunk, being transcribed ahead of time since the speaker paused.
     private var speculation: Speculation?
+    /// How much had been appended when the dictation key was pressed to stop, while it hasn't been taken back (see
+    /// `stopPressed`). Under the lock.
+    private var stopPressedAt: Int?
     /// The last transcript passed to `onSpeculation`, and how many changes were worked out so far.
     private var announced: String?
     private var announcements = 0
@@ -209,7 +214,18 @@ public final class TranscriptionPipeline: @unchecked Sendable {
     /// answer would be the last chunk's (as `finish` decides it, the key's click aside). A moment more of (quiet) audio
     /// after the key is released changes nothing then.
     public var endsInCoveredPause: Bool {
-        lock.withLock { speculation.map { !pauses.speechAfter($0.end, before: releaseStart) } ?? false }
+        lock.withLock { speculation.map { !speechSince($0) } ?? false }
+    }
+
+    /// The dictation key was pressed to stop, and what has come in since ends in `quietSeconds` of quiet, longer than the
+    /// quiet inside a word (before a "t"): nothing is being said that a moment more of audio would complete. Then the moment the microphone stays open for what was said before the key is counted from
+    /// the press, not from the release (WO-221).
+    public var endsQuietAfterStopPress: Bool {
+        lock.withLock { () -> Bool in
+            guard let stopPressedAt, pauses.sampleCount > stopPressedAt else { return false }
+            // The key's own click is waited out here: it could as well be a word that starts.
+            return pauses.lastSpeechEnd().map { pauses.sampleCount - $0 >= AudioFormat.sampleCount(forSeconds: Self.quietSeconds) } ?? true
+        }
     }
 
     /// Whether the backup route answered the last chunk that was transcribed (nil when none was): the request the text
@@ -323,6 +339,20 @@ public final class TranscriptionPipeline: @unchecked Sendable {
         if speculationChanged { announce() }
     }
 
+    /// The dictation key went down to stop a hands-free recording, which ends as it comes up, unless a digit comes with it
+    /// (WO-221, `SessionEffect.stopPressed`). Nothing is cut and nothing stops: from here on the key's own click isn't taken
+    /// for speech. So the audio of a pause before the press, sent ahead of time, stands however long the key is held, and a
+    /// pause that began just before it is sent ahead while it's held.
+    public func stopPressed() {
+        lock.withLock { if speculate, !finished, !cancelled { stopPressedAt = pauses.sampleCount } }
+    }
+
+    /// A digit came with that press: the recording goes on as if it hadn't been. The click counts as any sound again, so what
+    /// was sent ahead before it is dropped with the next audio, and all of the audio is sent once more.
+    public func stopTakenBack() {
+        lock.withLock { stopPressedAt = nil }
+    }
+
     /// The recording has ended and all of its audio is in: cuts the last chunk and sends it, without waiting for anything
     /// (WO-208). The app calls it the moment the microphone has stopped, before it closes the recording's file, saves the
     /// record and draws, none of which the request has to wait for. `finish`, which waits for the text, does it when it
@@ -338,7 +368,7 @@ public final class TranscriptionPipeline: @unchecked Sendable {
             self.speculation = nil
             // Only silence since the pause (the key's click aside): the speculative answer is the tail's.
             if let tail, tail.index == speculation.chunk.index, tail.startSample == speculation.chunk.startSample,
-               !pauses.speechAfter(speculation.end, before: releaseStart) {
+               !speechSince(speculation) {
                 adopt(tail, speculation)
                 return (tail: tail, adopted: true)
             }
@@ -467,9 +497,10 @@ public final class TranscriptionPipeline: @unchecked Sendable {
         return cancelled
     }
 
-    /// The recording has ended (`finish` was called), so every chunk still out is holding up the text.
-    private var isFinished: Bool {
-        lock.withLock { finished }
+    /// The recording has ended (`finish` was called), so every chunk still out is holding up the text, or does as soon as the
+    /// key comes up (`stopPressed`).
+    private var isEnding: Bool {
+        lock.withLock { finished || stopPressedAt != nil }
     }
 
     private func schedule(_ chunk: AudioChunk) {
@@ -582,20 +613,26 @@ public final class TranscriptionPipeline: @unchecked Sendable {
     /// click: nothing to send (models make text up from noise). Called under the lock.
     private func isOnlyThePauseBeforeRelease(_ chunk: AudioChunk) -> Bool {
         chunk.index > 0 && chunk.index == tailIndex
-            && !VoiceActivity.containsSpeech(chunk.samples, ignoringLast: AudioFormat.sampleCount(forSeconds: Self.releaseSeconds))
+            && !VoiceActivity.containsSpeech(chunk.samples, ignoringLast: AudioFormat.sampleCount(forSeconds: Self.releaseSeconds),
+                                             pressedAt: stopPressedAt.map { $0 - chunk.startSample })
     }
 
     // MARK: - Speculative tail
+
+    /// Whether anything was said since `speculation`'s audio, the key's clicks aside. Under the lock.
+    private func speechSince(_ speculation: Speculation) -> Bool {
+        pauses.speechAfter(speculation.end, before: releaseStart, pressedAt: stopPressedAt)
+    }
 
     /// After new audio: drops the speculation if the speaker has spoken since it started, and starts one when they have
     /// been quiet for `pauseSeconds` after speaking. Called under the lock. Sound in the last `releaseSeconds` doesn't
     /// drop it yet: it may be the key's click, which `finish` leaves out too.
     private func updateSpeculation() {
         if let current = speculation {
-            guard pauses.speechAfter(current.end, before: releaseStart) else { return }
+            guard speechSince(current) else { return }
             dropSpeculation()
         }
-        guard let lastSpeech = pauses.lastSpeechEnd(),
+        guard let lastSpeech = pauses.lastSpeechEnd(pressedAt: stopPressedAt),
               pauses.sampleCount - lastSpeech >= AudioFormat.sampleCount(forSeconds: Self.pauseSeconds),
               let chunk = chunker.peek(), chunk.duration >= 0.3, !AudioLevel.isSilent(chunk.samples) else { return }
         if case .done = results[chunk.index] { return }
@@ -840,9 +877,10 @@ public final class TranscriptionPipeline: @unchecked Sendable {
     }
 
     /// How long the primary route has for a chunk before the backup is asked too: nothing for a short chunk sent once
-    /// the recording has ended (see `raceSeconds`), else until it's late.
+    /// the recording has ended (see `raceSeconds`), or while the key that ends it is down (the backup is asked at the release
+    /// then, once `recordingEnded` opens), else until it's late.
     private func hedgeDelay(for chunk: AudioChunk) -> Double {
-        if isFinished, chunk.duration <= Self.raceSeconds { return 0 }
+        if isEnding, chunk.duration <= Self.raceSeconds { return 0 }
         return latency.hedgeDelay(forAudioSeconds: chunk.duration)
     }
 

@@ -428,11 +428,12 @@ private struct ProviderRow: View {
                 if let masked, !editingKey {
                     savedKeyFace(masked)
                 } else {
-                    SecureField(id.keyPlaceholder, text: Binding(
+                    SecureField("", text: Binding(
                         get: { settings.savedAPIKey(for: id) },
                         set: { settings.setAPIKey($0, for: id) }
-                    ), prompt: Text(id.keyPlaceholder).foregroundStyle(Sheet.secondary))
-                    .labelsHidden()
+                    ))
+                    .accessibilityLabel(Self.keyTitle)
+                    .fieldPrompt(id.keyPlaceholder, isEmpty: settings.savedAPIKey(for: id).isEmpty)
                     .multilineTextAlignment(.leading)
                     .sheetField()
                     .focused($keyFocused)
@@ -520,11 +521,12 @@ private struct ProviderRow: View {
         let font = TextStyle.detail.font().monospaced()
         return CardRow(title: Self.addressTitle) {
             HStack(spacing: Sheet.controlGap) {
-                TextField(id == .custom ? "http://localhost:8000/v1" : id.defaultBaseURL, text: Binding(
+                TextField("", text: Binding(
                     get: { settings.baseURL(for: id) },
                     set: { settings.setBaseURL($0, for: id) }
-                ), prompt: Text(id == .custom ? "http://localhost:8000/v1" : id.defaultBaseURL).foregroundStyle(Sheet.secondary))
-                .labelsHidden()
+                ))
+                .accessibilityLabel(Self.addressTitle)
+                .fieldPrompt(id == .custom ? "http://localhost:8000/v1" : id.defaultBaseURL, isEmpty: address.isEmpty)
                 .multilineTextAlignment(.leading)
                 // Monospaced at the detail size, so the address reads no heavier than the key beside it (round 11a N5).
                 .font(font)

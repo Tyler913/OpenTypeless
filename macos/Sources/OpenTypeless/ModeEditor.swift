@@ -37,8 +37,7 @@ struct ModeEditor<Key: View, KeyProblem: View>: View {
     @State private var tries = false
     /// What the last trial gave while the page is open (WO-201), for the sample at its top.
     @State private var trial: ModeExample?
-    /// The sample of the starter the mode was made from, while its instruction is still the starter's as the page opens; it
-    /// stays as the instruction is changed.
+    /// The sample of the starter the mode was made from (`ModeSamples.starter(of:)`); it stays as the instruction is changed.
     @State private var starterSample: ModeSample?
     @FocusState private var nameFocused: Bool
 
@@ -59,7 +58,7 @@ struct ModeEditor<Key: View, KeyProblem: View>: View {
         let draft = ModeEditorMetrics.drafts.draft(of: mode.id)
         _name = State(initialValue: draft?.name ?? mode.name)
         _instruction = State(initialValue: draft?.instruction ?? mode.instruction)
-        _starterSample = State(initialValue: ModeSamples.starter(for: draft?.instruction ?? mode.instruction))
+        _starterSample = State(initialValue: ModeSamples.starter(of: mode))
     }
 
     var body: some View {
@@ -191,9 +190,9 @@ struct ModeEditor<Key: View, KeyProblem: View>: View {
         if let digit = ModeDigits.digit(of: mode.id, in: settings.customModes) {
             let caps = settings.hotkey.digitCaps(digit)
             CardDivider()
-            CardRow(title: L("说话时", "While you speak"), help: CustomModeText.digitHelp(caps.joined(separator: " "))) {
+            CardRow(title: L("说话时", "While you speak"), help: CustomModeText.digitHelp(caps.joined(separator: " + "))) {
                 HStack(spacing: Space.m) {
-                    KeyCaps(caps: caps).fixedSize().opacity(settings.modeDigits ? 1 : 0.5)
+                    Chord(keys: caps).opacity(settings.modeDigits ? 1 : 0.5)
                     RowSwitch(title: L("说话时", "While you speak"), isOn: $settings.modeDigits)
                 }
             }

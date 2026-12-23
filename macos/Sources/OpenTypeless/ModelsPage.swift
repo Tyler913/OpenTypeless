@@ -513,8 +513,8 @@ private struct SymbolMark: View {
 
 extension View {
     /// A text field on a sheet (round 11 §2): no border, the control fill, 26 tall with the control's corners, the text in
-    /// the row's size. `width` is the text's own, inside the field's padding; `lead`: more room before it. The field's own
-    /// colour is its prompt's too, so a prompt says its own: `Sheet.secondary`, never as dark as something typed (WO-204).
+    /// the row's size. `width` is the text's own, inside the field's padding; `lead`: more room before it. What it
+    /// says while it's empty is a `fieldPrompt` before this one (WO-223).
     func sheetField(width: CGFloat? = nil, lead: CGFloat = 0) -> some View {
         textFieldStyle(.plain)
             .textStyle(.body)
@@ -738,15 +738,16 @@ private struct PriceRow: View {
     }
 
     private func field(_ keyPath: WritableKeyPath<ModelPrice, Double?>) -> some View {
-        TextField("$", value: Binding<Double?>(
+        TextField("", value: Binding<Double?>(
             get: { settings.customPrice(provider, model)?[keyPath: keyPath] },
             set: { value in
                 var price = settings.customPrice(provider, model) ?? ModelPrice()
                 price[keyPath: keyPath] = value.map { max(0, $0) }
                 settings.setCustomPrice(provider, model, price)
             }
-        ), format: .number.precision(.fractionLength(0...6)), prompt: Text(verbatim: "$").foregroundStyle(Sheet.secondary))
-        .labelsHidden()
+        ), format: .number.precision(.fractionLength(0...6)))
+        .fieldPrompt("$", isEmpty: settings.customPrice(provider, model)?[keyPath: keyPath] == nil, isLabel: true,
+                     alignment: .trailing)
         .multilineTextAlignment(.trailing)
         .sheetField(width: PriceRow.fieldWidth)
     }
@@ -801,11 +802,12 @@ struct SpendLimitSection: View {
                 CardDivider()
                 CardRow(icon: "chart.bar", title: L("上限", "Limit"), subtitle: spentLine) {
                     HStack(spacing: Space.xs) {
-                        TextField("$", value: Binding<Double>(
+                        TextField("", value: Binding<Double>(
                             get: { settings.monthlySpendLimit },
                             set: { settings.monthlySpendLimit = $0.isFinite ? max(0, $0) : 0 }
-                        ), format: .number.precision(.fractionLength(0...2)), prompt: Text(verbatim: "$").foregroundStyle(Sheet.secondary))
-                        .labelsHidden()
+                        ), format: .number.precision(.fractionLength(0...2)))
+                        // It always holds a number at rest; cleared to type another, it shows the "$".
+                        .fieldPrompt("$", isEmpty: false, isLabel: true, alignment: .trailing)
                         .multilineTextAlignment(.trailing)
                         .sheetField(width: PriceRow.fieldWidth)
                         Text(L("美元/月", "$/month")).textStyle(.detail).foregroundStyle(Sheet.secondary)

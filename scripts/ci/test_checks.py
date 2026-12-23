@@ -1712,6 +1712,86 @@ class InkChecks(unittest.TestCase):
             self.assertEqual(check_snapshots.tall_row_errors(folder),
                              ["default-zh-recording.png: the row '其他声音' is 16.0 DIPs taller than its text"])
 
+    def test_a_prompt_is_quieter_than_what_is_typed_and_can_be_read(self):
+        # WO-223: macOS drew every `prompt:` as dark as something typed (9.7:1), whatever the code said.
+        def draw(folder, ground, ink, edge, mark="\tprompt"):
+            image = Image.new("RGB", (400, 200), ground)
+            for x in range(24, 120, 6):  # the letters' stems, and their softer edges
+                image.paste(edge, (x - 1, 40, x + 2, 50))
+                image.paste(ink, (x, 40, x + 1, 50))
+            image.paste((62, 155, 110), (20, 30, 21, 32))  # two pixels of something beside it
+            image.save(folder / "default-en-style.png")
+            (folder / "textrects.txt").write_text(
+                f"default-en-style.png\tFor example: Mira\t10\t15\t70\t30\t200\t100{mark}\n", encoding="utf-8")
+            return check_snapshots.prompt_errors(folder)
+
+        light, dark = (0xF0, 0xF0, 0xEE), (0x2C, 0x2C, 0x2C)
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            self.assertEqual(check_snapshots.prompt_errors(folder), [])
+            self.assertEqual(draw(folder, light, (0x62, 0x62, 0x62), (0xB0, 0xB0, 0xB0)), [])
+            (_, text, value), = check_snapshots.contrast_results(folder)
+            self.assertEqual((text, round(value, 1)), ("For example: Mira", 5.3))
+            self.assertEqual(draw(folder, dark, (0xA9, 0xA9, 0xA9), (0x60, 0x60, 0x60)), [])
+            for ground, ink, edge in ((light, (0x1C, 0x1C, 0x1C), (0x62, 0x62, 0x62)), (dark, (0xED, 0xED, 0xED), (0xA9, 0xA9, 0xA9))):
+                errors = draw(folder, ground, ink, edge)
+                self.assertEqual(len(errors), 1, errors)
+                self.assertIn("as dark as something typed", errors[0])
+                # The checks on a scenario have it, and a text that isn't a prompt may be as dark as it likes.
+                self.assertTrue(any("as dark as something typed" in error for error in check(folder, "en")))
+                self.assertEqual(draw(folder, ground, ink, edge, mark=""), [])
+            for ground, ink in ((light, (0xA0, 0xA0, 0xA0)), (dark, (0x70, 0x70, 0x70)), (light, light)):
+                errors = draw(folder, ground, ink, ink)
+                self.assertEqual(len(errors), 1, errors)
+                self.assertTrue(errors[0].startswith("default-en-style.png: the empty field's “For example: Mira” is "), errors)
+                self.assertIn("too faint", errors[0])
+            # A "?" may be as dark as it likes, and no fainter than 3:1.
+            for ink, count in (((0x1C, 0x1C, 0x1C), 0), ((0x62, 0x62, 0x62), 0), ((0xC8, 0xC8, 0xC8), 1)):
+                draw(folder, light, ink, ink, mark="\thelp")
+                self.assertEqual(len(check_snapshots.help_errors(folder)), count, ink)
+                self.assertEqual(check_snapshots.prompt_errors(folder), [])
+        # The run's summary has the values.
+        text = run_snapshots.prompt_report([("de-dark", [("a.png", "Mira", 5.94), ("b.png", "Mira", 5.86)], [("a.png", "? Words", 3.24)]),
+                                            ("live", [], [])], "macOS")
+        self.assertIn("- **de-dark**: “Mira” 5.9; 1 “?”, the faintest 3.2\n- **live**: none\n", text)
+        # The app marks them so, through the one component every field's prompt goes through.
+        sources = ROOT / "macos/Sources/OpenTypeless"
+        for mark in (check_snapshots.PROMPT_MARK, check_snapshots.HELP_MARK):
+            self.assertRegex((sources / "FitProbe.swift").read_text(encoding="utf-8"), rf"(?m)^        case {mark}$")
+            self.assertIn(f"measured: .{mark})", (sources / "DesignSystem.swift").read_text(encoding="utf-8"))
+
+    def test_what_has_room_for_one_line_stands_on_one(self):
+        # WO-223: the panel's "Fn + ⇧ → Englisch" was measured with 8 points the tile didn't have, and took two lines.
+        def errors(*lines):
+            (folder / check_snapshots.TEXT_RECTS_FILE).write_text(
+                "".join(f"{picture}\t{text}\t48\t100\t140\t{100 + height}\t340\t513\n" for picture, text, height in lines),
+                encoding="utf-8")
+            return check_snapshots.one_line_errors(folder)
+
+        translate, name = "Fn + ⇧ → Englisch", "Förmliche E-Mail-Antwort"
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            self.assertEqual(check_snapshots.one_line_errors(folder), [])  # an app that wrote no rectangles
+            self.assertEqual(errors(("popover-de.png", "Übersetzen", 17), ("popover-de.png", translate, 14)), [])
+            self.assertEqual(errors(("popover-de.png", "+ Shift → Englisch", 16)), [])
+            self.assertEqual(errors(("popover-de.png", translate, 28)),
+                             [f"popover-de.png: “{translate}” is 28 tall, over 22: on two lines, with room for one"])
+            self.assertEqual(len(check(folder, "de")) - len([e for e in check(folder, "de") if "over 22" not in e]), 1)
+            self.assertIn("isn't in the picture", errors(("popover-de.png", "Übersetzen", 17))[0])
+            modes, page = "popover-en-modes.png", "keys-custom-modes-full-en.png"
+            self.assertEqual(errors((modes, "→ English", 14), (modes, name, 17), (page, name, 20)), [])
+            self.assertEqual([e.split(":")[0] for e in errors((modes, "→ English", 14), (modes, name, 40), (page, name, 40))],
+                             [modes, page])
+            # The same text where it has no such room, and a picture that isn't in the table.
+            self.assertEqual(errors(("narrow-en-keys-custom-modes.png", name, 40), ("default-en-recording.png", "a → b", 40)), [])
+        # Both apps write those pictures' rectangles (their lists are the same, above), and the made-up mode has the name.
+        swift = (ROOT / "macos/Sources/OpenTypeless/FitProbe.swift").read_text(encoding="utf-8")
+        starts = tuple(re.findall(r'"([^"]+)"', re.search(r"rectPictures = \[(.*?)\]", swift, re.S).group(1)))
+        for picture, _, _ in check_snapshots.ONE_LINE:
+            self.assertTrue(picture.replace("*", "en").startswith(starts), picture)
+        for path in ("macos/Sources/OpenTypeless/UISnapshots.swift", "windows/src/OpenTypeless/UI/UISnapshots.cs"):
+            self.assertIn(name, (ROOT / path).read_text(encoding="utf-8"), path)
+
     def test_a_try_on_the_device_changes_no_setting(self):
         # WO-183: "Try on this Mac / PC" only sets the session's own flag, and leaving the step or closing takes it back.
         swift = (ROOT / "macos/Sources/OpenTypeless/Onboarding.swift").read_text()
@@ -2775,7 +2855,7 @@ class MeasurementChecks(unittest.TestCase):
     def test_the_orders_targets_are_in_the_file(self):
         budgets = self.budgets()
         self.assertEqual({key: budgets[key]["target"] for key, *_ in run_measurements.METRICS},
-                         {"release_to_request": 30, "last_token_to_text": 50, "settings_open": 300, "words_open": 150,
+                         {"release_to_request": 30, "press_to_request": 130, "last_token_to_text": 50, "settings_open": 300, "words_open": 150,
                           "words_keystroke": 16, "history_open": 300})
         self.assertEqual(set(budgets), {"about"} | {key for key, *_ in run_measurements.METRICS})
         for key, *_ in run_measurements.METRICS:
@@ -2828,14 +2908,14 @@ class MeasurementChecks(unittest.TestCase):
 
     def dictation(self, start=100.0, raw=None):
         raw = " ".join(run_measurements.SPOKEN) if raw is None else raw
-        line = {"released": start, "ready": start + 0.1, "raw": raw, "text": fake_provider.polished(raw)}
+        line = {"pressed": start - 0.1, "released": start, "ready": start + 0.1, "raw": raw, "text": fake_provider.polished(raw)}
         return line, [{"time": start + 0.004, "answered": start + 0.02}, {"time": start + 0.022, "last_token": start + 0.09}]
 
     def test_the_two_clocks_stamps_make_the_waits(self):
         first, log = self.dictation()
         second, more = self.dictation(200.0)
         times = run_measurements.join([first, second], [{"time": 50.0, "answered": 50.1}, *log, *more])
-        for key, expected in (("release_to_request", 4), ("last_token_to_text", 10), ("transcript_to_clean_up", 2)):
+        for key, expected in (("release_to_request", 4), ("press_to_request", 104), ("last_token_to_text", 10), ("transcript_to_clean_up", 2)):
             self.assertEqual([round(value, 6) for value in times[key]], [expected] * 2, key)
 
     def test_stamps_that_dont_fit_give_no_number(self):
@@ -2936,7 +3016,7 @@ class MeasurementChecks(unittest.TestCase):
                 self.assertIn(f'"{flag}"', source, path)
         for path in ("macos/Sources/OpenTypeless/UIMeasure.swift", "windows/src/OpenTypeless/UI/UIMeasure.cs"):
             source = (ROOT / path).read_text(encoding="utf-8")
-            for key, *_ in (*run_measurements.METRICS[2:], ("first_open",)):
+            for key, *_ in (*run_measurements.METRICS[3:], ("first_open",)):
                 self.assertIn(f'"{key}"', source, path)
             self.assertRegex(source, r"(?i)runs = 10\b", path)
 

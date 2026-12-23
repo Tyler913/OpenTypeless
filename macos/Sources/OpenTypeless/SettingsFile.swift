@@ -218,8 +218,9 @@ struct SyncFolderRow: View {
         TimelineView(.periodic(from: .now, by: 30)) { context in
             CardRow(icon: "arrow.triangle.2.circlepath", title: L("同步文件夹", "Sync folder"),
                     subtitle: subtitle(at: context.date),
-                    help: L("在每台 Mac 和 PC 上选同一个文件夹（iCloud 云盘、OneDrive、Dropbox…），这些内容就会在它们之间保持一致，逐条合并：词汇表和它的纠正对、星标、学到的和忘记的词；快捷短语；你的模式和它们的示例、模型与顺序；应用设置；以及“风格”页的整理规则、写作风格说明和“关于我”（名字、落款、工作）。模式的按键留在各自的电脑上。API 密钥永远不会写进去。",
-                            "Pick the same folder (iCloud Drive, OneDrive, Dropbox…) on each Mac and PC to keep these the same on all of them, merged entry by entry: your vocabulary with its corrections, stars, learned and forgotten terms; snippets; your modes with their examples, model and order; app settings; and the Style page’s clean-up rules, writing style note and About me (your name, sign-off and work). A mode’s key stays on its computer. API keys are never written to the folder."),
+                    help: L("在每台 Mac 和 PC 上选同一个文件夹（iCloud 云盘、OneDrive、Dropbox…）。这些内容会在它们之间保持一致，逐条合并：\n• 词汇：词汇表、纠正对、星标、学到的和忘记的词\n• 快捷短语\n• 模式：示例、模型与顺序\n• 应用设置\n• 风格：整理规则、写作风格说明、“关于我”（名字、落款、工作）\n模式的按键留在各自的电脑上。API 密钥永远不会写进去。",
+                            "Pick the same folder (iCloud Drive, OneDrive, Dropbox…) on each Mac and PC. These stay the same on all of them, merged entry by entry:\n• Words: vocabulary, corrections, stars, learned and forgotten terms\n• Snippets\n• Modes: examples, model and order\n• App settings\n• Style: clean-up rules, writing style note, About me (name, sign-off, work)\nA mode’s key stays on its computer. API keys are never written to the folder."),
+                    showsHelp: true,
                     detailBelow: true,
                     detailHelp: detailHelp(at: context.date)) {
                 HStack(spacing: Sheet.controlGap) {

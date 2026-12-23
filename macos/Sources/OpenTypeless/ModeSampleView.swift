@@ -106,8 +106,8 @@ private struct CaretMark: View {
 // MARK: - A fixed sample, and a mode's own
 
 /// `ModeSampleView` for a sample as it stands (`ModeSamples`): the built-in modes' whole, on as many lines as it takes; a mode
-/// of the speaker's own (`isOwn`) with what's said on one line and the result on three at most, cut with "…", so the top of
-/// its page stays a face.
+/// of the speaker's own (`isOwn`) with what's said on one line and the result on a few, each line cut with "…" by itself
+/// (`ModeSamples.lines`), so the top of its page stays a face and a sign-off shows.
 struct FixedModeSample: View {
     let sample: ModeSample
     var isOwn = false
@@ -133,14 +133,27 @@ struct FixedModeSample: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .fitProbe(sample.said, .rowTitle, expected: isOwn)
         } got: {
-            Text(sample.got)
-                .textStyle(.reading)
-                .foregroundStyle(Sheet.primary)
-                .lineLimit(isOwn ? ModeSamples.resultLines : nil)
-                .truncationMode(.tail)
-                .fixedSize(horizontal: false, vertical: true)
-                .fitProbe(sample.got, .reading, expected: isOwn)
+            if isOwn {
+                // As far apart as the lines of one text in this style.
+                VStack(alignment: .leading, spacing: 6) { // spacing-exempt: the reading style's line spacing
+                    ForEach(Array(ModeSamples.lines(of: sample.got).enumerated()), id: \.offset) { _, line in
+                        self.result(line.text, limit: line.limit)
+                    }
+                }
+            } else {
+                result(sample.got, limit: nil)
+            }
         }
+    }
+
+    private func result(_ text: String, limit: Int?) -> some View {
+        Text(text)
+            .textStyle(.reading)
+            .foregroundStyle(Sheet.primary)
+            .lineLimit(limit)
+            .truncationMode(.tail)
+            .fixedSize(horizontal: false, vertical: true)
+            .fitProbe(text, .reading, expected: isOwn)
     }
 }
 

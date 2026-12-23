@@ -92,7 +92,7 @@ public static partial class SyncFolder
         "profiles" => ["name", "instructions", "polish", "strength", "pressEnter", "language", "layout", "modeID", AppField(platform)],
         Sites => ["site", "instructions", "polish", "strength", "pressEnter", "language", "layout", "modeID"],
         "settings" or "aboutMe" => ["name", "value"],
-        Modes => ["id", "name", "instruction", "isOn", "context", "model", "modelProvider", "examples"],
+        Modes => ["id", "name", "instruction", "isOn", "context", "model", "modelProvider", "examples", "starter"],
         ModeOrder => ["ids"],
         _ => [],
     };

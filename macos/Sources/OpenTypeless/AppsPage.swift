@@ -281,12 +281,13 @@ private struct AddWebsiteRow: View {
     private var field: some View {
         VStack(alignment: .leading, spacing: Space.xs) {
             HStack(spacing: Space.s) {
-                TextField("", text: $address, prompt: Text(verbatim: "mail.google.com").foregroundStyle(Sheet.secondary))
+                TextField("", text: $address)
+                    .fieldPrompt("mail.google.com", isEmpty: address.isEmpty)
                     .sheetField()
                     .focused($focused)
                     .onSubmit(submit)
                     .accessibilityLabel(L("网址", "Website address"))
-                    .accessibilityHint(problem.map(Self.message) ?? "")
+                    .accessibilityHint(problem.map(Self.message) ?? (address.isEmpty ? "mail.google.com" : ""))
                 Button(L("添加", "Add"), action: submit)
                     .buttonStyle(SheetButtonStyle(prominent: true))
                     .disabled(isBlank)

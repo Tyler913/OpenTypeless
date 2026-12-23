@@ -1352,7 +1352,8 @@ public sealed class HelpTip : UserControl
         _body.MaxWidth = 300;
         _button = new Button
         {
-            Content = Ui.Icon(Glyphs.Help, IconSize.Regular, Ui.Tertiary),
+            // Secondary, not tertiary: a "?" has to be seen (WO-223: at least 3:1, as macOS').
+            Content = Ui.Icon(Glyphs.Help, IconSize.Regular, Ui.Secondary),
             Padding = new Thickness(3),
             MinWidth = 0,
             MinHeight = 0,
@@ -2546,8 +2547,8 @@ public sealed class CardRow : UserControl
         _grid.Background = new SolidColorBrush(Colors.Transparent);
         _title.HelpRevealed = false;
         _grid.PointerEntered += (_, _) => _title.HelpRevealed = true;
-        _grid.PointerExited += (_, _) => _title.HelpRevealed = false;
-        _grid.PointerCanceled += (_, _) => _title.HelpRevealed = false;
+        _grid.PointerExited += (_, _) => _title.HelpRevealed = _showsHelp;
+        _grid.PointerCanceled += (_, _) => _title.HelpRevealed = _showsHelp;
         Content = _grid;
     }
 
@@ -2736,6 +2737,15 @@ public sealed class CardRow : UserControl
 
     /// <summary>What the row's title doesn't say, behind a "?" beside it.</summary>
     public string? Help { get => _title.Help; set => _title.Help = value; }
+
+    /// <summary>The "?" is there without the pointer over the row too: what the row does can't be told without it (WO-223).</summary>
+    public bool ShowsHelp
+    {
+        get => _showsHelp;
+        set => _title.HelpRevealed = _showsHelp = value;
+    }
+
+    private bool _showsHelp;
 
     public object? Trailing
     {
@@ -3239,7 +3249,8 @@ public sealed class ChipPanel : Panel
 
 /// <summary>
 /// Keyboard key caps, e.g. [Right Ctrl] or [Alt] [Space]: solid keys, a face with a hairline round it and a lip under
-/// it, the same as on macOS. High contrast keeps the system's colours.
+/// it, the same as on macOS. High contrast keeps the system's colours. Three keys or more ("Ctrl" "Alt" "3") stand closer
+/// round their words, so the name beside them keeps its line (WO-223: "Förmliche E-Mail-Antwort" in the panel).
 /// </summary>
 public sealed class KeyCaps : UserControl
 {
@@ -3263,6 +3274,7 @@ public sealed class KeyCaps : UserControl
         var theme = _drawnIn = Brand.ThemeOf(this);
         var highContrast = Brand.HighContrast;
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = _large ? Space.S : Space.XS, HorizontalAlignment = HorizontalAlignment.Center };
+        var isTight = !_large && _caps.Count > 2;
         foreach (var cap in _caps)
         {
             var label = new TextBlock
@@ -3277,9 +3289,9 @@ public sealed class KeyCaps : UserControl
             Ui.StyleFont(label, TextRole.Headline);
             var face = new Border
             {
-                MinWidth = _large ? 44 : 24,
+                MinWidth = _large ? 44 : isTight ? 20 : 24,
                 MinHeight = _large ? 38 : 24,
-                Padding = new Thickness(_large ? 14 : 7, 0, _large ? 14 : 7, 0),
+                Padding = new Thickness(_large ? 14 : isTight ? 4 : 7, 0, _large ? 14 : isTight ? 4 : 7, 0),
                 CornerRadius = new CornerRadius(Radius.Keycap),
                 Background = highContrast ? Palette.Theme("ControlFillColorDefaultBrush") : Brand.Brush(KeyCapColors.Face, theme),
                 BorderBrush = highContrast ? Palette.Theme("ControlStrongStrokeColorDefaultBrush") : KeyCapColors.Brush(KeyCapColors.Border, theme),

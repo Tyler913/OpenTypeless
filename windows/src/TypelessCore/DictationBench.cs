@@ -4,12 +4,12 @@ using System.Text.Json.Nodes;
 namespace TypelessCore;
 
 /// <summary>
-/// The waits a dictation's budgets are about (WO-208), measured on the app's own pipeline: from letting go of the key to
-/// the request that carries the last of the audio, and from the last token of the clean-up to the text that is handed to
+/// The waits a dictation's budgets are about (WO-208), measured on the app's own pipeline: from pressing the key that
+/// ends it, and from letting go of it, to the request that carries the last of the audio, and from the last token of the clean-up to the text that is handed to
 /// the paste. One process dictates the same short recording over and over, as the app does it: the audio comes in at
 /// speaking speed and is written to a file, and at the release the last chunk goes out before that file is closed.
 /// <para>
-/// It stamps what it can see, the release and the text being ready, by a clock that every process on the machine reads
+/// It stamps what it can see, the press, the release and the text being ready, by a clock that every process on the machine reads
 /// alike; what the provider sees (the request in, the last token out) is stamped there, by <c>scripts/ci/fake_provider.py</c>,
 /// and <c>scripts/ci/run_measurements.py</c> puts the two together. The microphone, the 100 ms it's left open after the
 /// release, the capsule and the paste itself aren't in it. The same on macOS (<c>DictationBench</c>).
@@ -17,11 +17,11 @@ namespace TypelessCore;
 /// </summary>
 public static class DictationBench
 {
-    /// <summary>One dictation: when the key was let go of and when the text was ready (<see cref="Now"/>), the transcript and the text.</summary>
-    public sealed record Run(double Released, double Ready, string Raw, string Text)
+    /// <summary>One dictation: when the key was pressed to end it, when it was let go of and when the text was ready (<see cref="Now"/>), the transcript and the text.</summary>
+    public sealed record Run(double Pressed, double Released, double Ready, string Raw, string Text)
     {
         /// <summary>A line of the command's output: one JSON object.</summary>
-        public string Line => new JsonObject { ["released"] = Released, ["ready"] = Ready, ["raw"] = Raw, ["text"] = Text }.ToJsonString();
+        public string Line => new JsonObject { ["pressed"] = Pressed, ["released"] = Released, ["ready"] = Ready, ["raw"] = Raw, ["text"] = Text }.ToJsonString();
     }
 
     /// <summary>What a dictation is set up with: how the speech is recognised, who cleans it up, and what's put in afterwards (<paramref name="Language"/>: the app's, for the snippets' dates).</summary>
@@ -37,6 +37,12 @@ public static class DictationBench
 
     /// <summary>A block as a microphone delivers it.</summary>
     private const double BlockSeconds = 0.1;
+
+    /// <summary>
+    /// How long the key is held to end it: a hands-free recording that a digit could still switch to another mode ends as
+    /// the key comes up (WO-221).
+    /// </summary>
+    public const double HoldSeconds = 0.1;
 
     /// <summary>
     /// Dictates <paramref name="samples"/> once. <paramref name="folder"/>: where the recording is written, and deleted
@@ -59,6 +65,12 @@ public static class DictationBench
                 writer.Append(samples.AsSpan(i, length));
                 pipeline.Append(samples.AsSpan(i, length));
             }
+            var pressed = Now;
+            pipeline.StopPressed();
+            if (realtime) await Task.Delay(TimeSpan.FromSeconds(HoldSeconds)).ConfigureAwait(false);
+            var held = new short[AudioFormat.SampleCount(HoldSeconds)];
+            writer.Append(held);
+            pipeline.Append(held);
 
             // As the app's release does it (SessionController.StopCapture).
             var released = Now;
@@ -73,7 +85,7 @@ public static class DictationBench
             // The clipboard is nobody's business here.
             var variables = new SnippetVariables.Context(SnippetVariables.Moment.Now, setup.Language, () => null);
             var text = layout.Around(SnippetExpander.Expand(replaced, setup.Snippets, variables).Text);
-            return new Run(released, Now, raw, text);
+            return new Run(pressed, released, Now, raw, text);
         }
         finally
         {

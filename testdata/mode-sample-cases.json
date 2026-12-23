@@ -1,5 +1,5 @@
 {
-  "_comment": "WO-201: the sample at the top of a mode's page. translations: the language translations go into (a listed one's code or a name typed in), the UI's language, and the languages the sentence said and the one that comes out are in. own: what a mode of the speaker's own shows, from its examples, its last trial ([said, wanted], null for none) and the sample of the starter it was made from; expected [said, got], null for nothing.",
+  "_comment": "WO-201: the sample at the top of a mode's page. translations: the language translations go into (a listed one's code or a name typed in), the UI's language, and the languages the sentence said and the one that comes out are in. own: what a mode of the speaker's own shows, from its examples, its last trial ([said, wanted], null for none) and the sample of the starter it was made from; expected [said, got], null for nothing. lines: the lines of a result and how many the page sets each on. starters: the starter noted in a mode, its instruction (\"=email\": that starter's own) and whose sample its page shows, null for none.",
   "translations": [
     {"name": "into English", "target": "en", "ui": "zh", "said": "zh", "got": "en"},
     {"name": "into Chinese", "target": "zh-Hans", "ui": "de", "said": "de", "got": "zh"},
@@ -21,6 +21,22 @@
     {"name": "none complete: the trial", "examples": [["um one", ""]], "trial": ["um yes", "Yes."], "starter": null, "expected": ["um yes", "Yes."]},
     {"name": "said on one line", "examples": [["um one\n  two\tthree", "One, two, three."]], "trial": null, "starter": null, "expected": ["um one two three", "One, two, three."]},
     {"name": "blank lines go", "examples": [["mail", "Hi,\n\nThanks. \r\n\r\nSam\n"]], "trial": null, "starter": null, "expected": ["mail", "Hi,\nThanks.\nSam"]},
-    {"name": "three lines at most", "examples": [["list", "- a\n- b\n- c\n- d"]], "trial": null, "starter": null, "expected": ["list", "- a\n- b\n- c …"]}
+    {"name": "three lines at most, the last one kept", "examples": [["list", "- a\n- b\n- c\n- d"]], "trial": null, "starter": null, "expected": ["list", "- a\n- b …\n- d"]},
+    {"name": "an email keeps its sign-off", "examples": [["ask Priya if the invoice went out", "Hi Priya,\n\nHas the invoice gone out?\n\nBest,\nSam"]], "trial": null, "starter": null, "expected": ["ask Priya if the invoice went out", "Hi Priya,\nHas the invoice gone out? …\nSam"]},
+    {"name": "a long letter", "examples": [["mail", "王总：\n您好！\n报告已发出。\n如有问题请联系我。\n此致\n李雷"]], "trial": null, "starter": null, "expected": ["mail", "王总：\n您好！ …\n李雷"]}
+  ],
+  "lines": [
+    {"got": "", "lines": []},
+    {"got": "One text, however long.", "lines": [["One text, however long.", 3]]},
+    {"got": "Fix the export\nCheck for an empty list first.", "lines": [["Fix the export", 2], ["Check for an empty list first.", 2]]},
+    {"got": "Hi Priya,\nHas the invoice gone out? …\nSam", "lines": [["Hi Priya,", 1], ["Has the invoice gone out? …", 1], ["Sam", 2]]}
+  ],
+  "starters": [
+    {"name": "noted, its instruction another", "starter": "bullets", "instruction": "Do as I say.", "sample": "bullets"},
+    {"name": "noted, its instruction another starter's", "starter": "bullets", "instruction": "=email", "sample": "bullets"},
+    {"name": "not noted yet, its instruction the starter's", "starter": null, "instruction": "=commit", "sample": "commit"},
+    {"name": "one of a newer version", "starter": "haiku", "instruction": "Write a haiku.", "sample": null},
+    {"name": "one of a newer version, the instruction ours", "starter": "haiku", "instruction": "=formal", "sample": "formal"},
+    {"name": "the speaker's own", "starter": null, "instruction": "Do as I say.", "sample": null}
   ]
 }

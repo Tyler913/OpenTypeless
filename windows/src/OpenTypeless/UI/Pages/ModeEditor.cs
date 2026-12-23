@@ -51,7 +51,9 @@ internal sealed class ModeEditor : UserControl
     private readonly TextBlock _keyProblem = ModePage.Note(Brand.WarningBrush);
     /// <summary>The digit that switches a running dictation to this mode (WO-207), and the switch for all of them.</summary>
     private readonly CardRow _digitCard = new() { Title = L("说话时", "While you speak") };
-    private readonly KeyCaps _digitCaps = new() { VerticalAlignment = VerticalAlignment.Center };
+    /// <summary>The keys that switch to this mode, a <see cref="Chord"/> as Edit selection's and Translate's (WO-223), and what it was made for.</summary>
+    private readonly Border _digitKeys = new() { VerticalAlignment = VerticalAlignment.Center };
+    private IReadOnlyList<string> _digitCaps = [];
     private readonly ToggleSwitch _digits;
     private readonly CardRow _appsRow;
     private readonly ChipPanel _chips = new() { Margin = new Thickness(0, 0, 0, Space.M) };
@@ -72,8 +74,8 @@ internal sealed class ModeEditor : UserControl
     /// <summary>What the last trial gave while the page is open.</summary>
     private ModeExample? _tried;
     /// <summary>
-    /// The sample of the starter the mode was made from, while its instruction is still the starter's as the page opens; it stays
-    /// as the instruction is changed.
+    /// The sample of the starter the mode was made from (<see cref="ModeSamples.Starter(CustomMode)"/>); it stays as the
+    /// instruction is changed.
     /// </summary>
     private readonly ModeSample? _starterSample;
 
@@ -121,7 +123,7 @@ internal sealed class ModeEditor : UserControl
 
         // What it does.
         var text = new CardSection { Title = ModePage.Does };
-        _starterSample = ModeSamples.Starter(draft?.Instruction ?? mode.Instruction);
+        _starterSample = ModeSamples.Starter(mode);
         text.Body.Add(_sample);
         var nameRow = new CardRow
         {
@@ -173,7 +175,7 @@ internal sealed class ModeEditor : UserControl
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_digits, _digitCard.Title);
         _digitCard.Trailing = new StackPanel
         {
-            Orientation = Orientation.Horizontal, Spacing = Sheet.ControlGap, Children = { _digitCaps, _digits },
+            Orientation = Orientation.Horizontal, Spacing = Sheet.ControlGap, Children = { _digitKeys, _digits },
         };
         options.Body.Add(_digitCard);
         _addApp = new DropDownButton { Content = L("添加应用", "Add app") };
@@ -245,10 +247,10 @@ internal sealed class ModeEditor : UserControl
     {
         if (ModeDigits.DigitFor(Id, _settings.CustomModes) is not { } digit) return;
         var caps = _settings.Hotkey.DigitCaps(digit);
-        if (!_digitCaps.Caps.SequenceEqual(caps)) _digitCaps.Caps = caps;
+        if (!_digitCaps.SequenceEqual(caps)) _digitKeys.Child = new Chord(_digitCaps = caps);
         _digitCard.Help = DigitHelp(string.Join(" + ", caps));
         if (_digits.IsOn != _settings.ModeDigits) _digits.IsOn = _settings.ModeDigits;
-        _digitCaps.Opacity = _settings.ModeDigits ? 1 : 0.5;
+        _digitKeys.Opacity = _settings.ModeDigits ? 1 : 0.5;
     }
 
     /// <summary>The "While you speak" row's help (WO-207): what the digit does, and whose switch it is. As macOS' <c>CustomModeText.digitHelp</c>.</summary>

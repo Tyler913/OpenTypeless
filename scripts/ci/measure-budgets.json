@@ -7,6 +7,7 @@
     "the table's Fenced column (the largest of a few runs) in here."
   ],
   "release_to_request": {"target": 30, "measured": {"macos": null, "windows": null}},
+  "press_to_request": {"target": 130, "measured": {"macos": null, "windows": null}},
   "last_token_to_text": {"target": 50, "measured": {"macos": null, "windows": null}},
   "settings_open": {"target": 300, "measured": {"macos": null, "windows": null}},
   "words_open": {"target": 150, "measured": {"macos": null, "windows": null}},

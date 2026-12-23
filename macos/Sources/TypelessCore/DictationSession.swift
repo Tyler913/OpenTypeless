@@ -32,6 +32,11 @@ public enum SessionEffect: Equatable, Sendable {
     /// The running recording becomes the speaker's own mode with this `CustomMode.id`, or (nil) plain dictation, picked
     /// with a digit (WO-207, see `ModeDigits`); the app reports `DictationSession.switched`.
     case runMode(String?)
+    /// The dictation key was pressed again in a hands-free recording that digits could still go on in (WO-221): it ends as the
+    /// key comes up, and the app counts its wait from now (`TranscriptionPipeline.stopPressed`).
+    case stopPressed
+    /// A digit came with that press: the recording goes on as if it hadn't been.
+    case stopTakenBack
     /// Stop without inserting anything: a recording is thrown away, a dictation being processed keeps what was
     /// transcribed, as cancelled. Silently: without "Cancelled" in the capsule.
     case cancel(silently: Bool)
@@ -49,6 +54,8 @@ public enum SessionEffect: Equatable, Sendable {
         case .finishRecording: return "finishRecording"
         case let .switchMode(mode): return "switchMode:\(mode.rawValue)"
         case let .runMode(id): return "runMode:\(id ?? RecordingMode.dictation.rawValue)"
+        case .stopPressed: return "stopPressed"
+        case .stopTakenBack: return "stopTakenBack"
         case let .cancel(silently): return silently ? "cancel:silently" : "cancel"
         case .keepCancelled: return "keepCancelled"
         case .pasteLastDropped: return "pasteLastDropped"
@@ -151,7 +158,7 @@ public struct DictationSession: Sendable {
             stopWaits = true
             stopPresses += 1
             digitCame = false
-            return []
+            return [.stopPressed]
         case .recording, .processing:
             return []
         }
@@ -212,9 +219,15 @@ public struct DictationSession: Sendable {
     /// without a mode that can run, and for a recording on a key of its own.
     public mutating func digitDown(_ digit: Int, modes: [CustomMode]) -> [SessionEffect] {
         guard phase == .recording, !mode.isHeldMode else { return [] }
-        if stopWaits { digitCame = true }
-        guard let pick = ModeDigits.picked(digit, modes: modes), mode != .dictation || pick.id != ownMode else { return [] }
-        return [.runMode(pick.id)]
+        var effects: [SessionEffect] = []
+        if stopWaits, !digitCame {
+            digitCame = true
+            effects.append(.stopTakenBack)
+        }
+        if let pick = ModeDigits.picked(digit, modes: modes), mode != .dictation || pick.id != ownMode {
+            effects.append(.runMode(pick.id))
+        }
+        return effects
     }
 
     /// What the keyboard is to know about the dictation, for the digits.

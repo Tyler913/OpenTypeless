@@ -51,10 +51,13 @@ struct ModelPicker<Header: View>: View {
         let priced = models.contains { price($0.id) != nil }
         return VStack(alignment: .leading, spacing: Space.s) {
             header
-            TextField(L("搜索或输入模型 ID", "Search or type a model ID"), text: $query,
-                      prompt: Text(L("搜索或输入模型 ID", "Search or type a model ID")).foregroundStyle(Sheet.secondary))
-                .labelsHidden()
-                .textFieldStyle(.roundedBorder)
+            TextField("", text: $query)
+                .fieldPrompt(L("搜索或输入模型 ID", "Search or type a model ID"), isEmpty: query.isEmpty, isLabel: true)
+                .multilineTextAlignment(.leading)
+                // The sheet's field (WO-223), as every other one: the system's bordered one can't say where its text stands.
+                .sheetField()
+                .overlay(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous)
+                    .strokeBorder(Sheet.accent.opacity(queryFocused ? 0.6 : 0), lineWidth: 1))
                 .focused($queryFocused)
                 .onSubmit { use(ModelChoices.entered(typed, current: current, models: models, recent: facts.recent)) }
             ScrollView {

@@ -36,8 +36,8 @@ public sealed class AppsPage : PageBase
     /// opened again later). Read and written on the UI thread only.
     /// </summary>
     private static string? s_reopen;
-    /// <summary>The rows as drawn, top to bottom, with each profile's ID, for the focus after a removal or an Undo (WO-83).</summary>
-    private readonly List<(string Id, Control Row)> _rows = [];
+    /// <summary>The profiles as drawn, top to bottom, for the focus after a removal or an Undo (WO-83).</summary>
+    private readonly List<string> _drawn = [];
     private Control? _addRow;
     /// <summary>The open app's settings, while one is open.</summary>
     private AppProfileFold? _fold;
@@ -73,22 +73,23 @@ public sealed class AppsPage : PageBase
         _addRow = AddRow();
         section.Body.Add(_addRow);
         section.Body.Add(WebsiteRow());
-        _rows.Clear();
+        _drawn.Clear();
         _fold = null;
         // WO-51: the apps in a list that scrolls inside the panel past a few rows, with room for one open and a search
         // field over it once there are enough, so forty apps don't run the column down the page (as macOS).
         var list = new BoundedList(L("搜索应用", "Search apps"), BoundedList.TallMaxHeight);
+        Control? openRow = null;
         foreach (var profile in _settings.AppProfiles)
         {
-            var open = profile.Id == _expanded;
-            var row = ProfileRow(profile, open, out var summary);
-            _rows.Add((profile.Id, row));
+            _drawn.Add(profile.Id);
             var key = $"{profile.Name} {profile.App}";
-            if (!open)
+            if (profile.Id != _expanded)
             {
-                list.Add(row, key);
+                // WO-215: made as it comes near what can be seen, as the words' rows are.
+                list.Add(new BoundedList.LazyRow(profile.Id, "", RowHeight, _ => ProfileRow(profile, false, out var _)), key);
                 continue;
             }
+            var row = openRow = ProfileRow(profile, true, out var summary);
             // The row and its settings are one item of the list: the hairline over the row is the list's, the ones in
             // the fold start at its indent.
             var fold = new AppProfileFold(profile, changed =>
@@ -111,10 +112,14 @@ public sealed class AppsPage : PageBase
         if (_refocus is { } request)
         {
             _refocus = null;
-            if (request.Id is { } id) UndoFoot.RefocusAfterUndo(_rows.FirstOrDefault(r => r.Id == id).Row, request.How);
-            else UndoFoot.RefocusAfterRemoval(_rows.Select(r => r.Row).ToList(), request.Index, _addRow, request.How);
+            var id = request.Id ?? (_drawn.Count == 0 ? null : _drawn[Math.Clamp(request.Index, 0, _drawn.Count - 1)]);
+            var target = id == null ? _addRow : id == _expanded ? openRow : list.Make(id) as Control;
+            UndoFoot.FocusWhenReady(target, request.How);
         }
     }
+
+    /// <summary>About how tall an app's row is, a name and one line under it, until it's made.</summary>
+    private const double RowHeight = 48;
 
     private void Close()
     {
@@ -157,7 +162,7 @@ public sealed class AppsPage : PageBase
     /// </summary>
     private void Remove(AppProfile profile)
     {
-        var at = _rows.FindIndex(r => r.Id == profile.Id);
+        var at = _drawn.IndexOf(profile.Id);
         _refocus = (Math.Max(0, at), null, UndoFoot.HowFocused(null, XamlRoot));
         var removal = _settings.RemoveAppProfile(profile.Id);
         _expanded = null;

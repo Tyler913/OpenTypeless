@@ -188,7 +188,8 @@ public sealed class ProvidersPage : PageBase
             if (ids.Count == 0) return;
             // Found by the search whenever one of the providers under it is.
             list.Add(ListHeading(heading), string.Join(" ", ids.Select(SearchText)));
-            foreach (var id in ids) list.Add(AddRow(id), SearchText(id));
+            // WO-215: made as they come near what can be seen.
+            foreach (var id in ids) list.Add(new BoundedList.LazyRow(id.RawValue(), "", AddRowHeight, _ => AddRow(id)), SearchText(id));
         }
         Add(GroupTitle(ProviderGroup.Local), available.Where(p => p.Group() == ProviderGroup.Local).ToList());
         Add(L("在线服务商", "Online"), available.Where(p => p.Group() != ProviderGroup.Local).ToList());
@@ -199,6 +200,9 @@ public sealed class ProvidersPage : PageBase
         _more = more;
         _section?.Body.Add(more);
     }
+
+    /// <summary>About how tall a provider's row in More providers is, until it's made.</summary>
+    private const double AddRowHeight = 52;
 
     /// <summary>The name of the providers under it, in More providers' list.</summary>
     private static TextBlock ListHeading(string text)

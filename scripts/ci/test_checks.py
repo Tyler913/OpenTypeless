@@ -2878,6 +2878,15 @@ class MeasurementChecks(unittest.TestCase):
             with self.assertRaises(ValueError):
                 run_measurements.read_ui(report | wrong)
 
+    def test_a_windows_times_are_told_in_their_parts(self):
+        runs = [{"Total": 10.0 + run, "Build": 6.0, "Layout": 3.0, "Frame": 1.0 + run, "Paused": 0.0, "Full": 0} for run in range(9)]
+        runs.append({"Total": 300.0, "Build": 7.0, "Layout": 290.0, "Frame": 3.0, "Paused": 280.0, "Full": 1})
+        report = {"words": 1000, "history": 5000, "first_open": 900.0, "words_open": [run["Total"] for run in runs],
+                  "parts": {"words_open": runs, "settings_open": []}}
+        _, notes = run_measurements.read_ui(report)
+        self.assertEqual(notes, ["Words opens (1,000 words): building 6.0 ms, layout 3.0 ms, the frame 4.5 ms (medians). The slowest: "
+                                 "7.0, 290.0 and 3.0 ms, 280.0 ms of it garbage collection. A full collection in 1 of 10."])
+
     def test_the_data_is_what_the_budgets_are_about(self):
         words = run_measurements.vocabulary()
         self.assertEqual(len({word.lower() for word in words}), run_measurements.WORDS)

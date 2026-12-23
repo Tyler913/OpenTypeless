@@ -229,7 +229,20 @@ def read_ui(report):
                      "(250 ms at most, WO-36): a runner without anyone at it.")
     if report.get("without_frame"):
         notes.append(f"{report['without_frame']} time(s) no frame came within a second; those numbers are the layout's alone.")
+    notes += [parts_of(name, report["parts"][key]) for key, name, *_ in METRICS if report.get("parts", {}).get(key)]
     return times, notes
+
+
+def parts_of(name, runs):
+    """What a window's times are made of (WO-215), told by the Windows app: the median of each part, the slowest run's, and
+    what the garbage collector had of them."""
+    def median(part):
+        return statistics.median(run[part] for run in runs)
+    slowest = max(runs, key=lambda run: run["Total"])
+    return (f"{name}: building {median('Build'):.1f} ms, layout {median('Layout'):.1f} ms, the frame {median('Frame'):.1f} ms "
+            f"(medians). The slowest: {slowest['Build']:.1f}, {slowest['Layout']:.1f} and {slowest['Frame']:.1f} ms, "
+            f"{slowest['Paused']:.1f} ms of it garbage collection. A full collection in "
+            f"{sum(run['Full'] > 0 for run in runs)} of {len(runs)}.")
 
 
 # MARK: The report

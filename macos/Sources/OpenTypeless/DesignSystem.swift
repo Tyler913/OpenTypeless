@@ -2154,6 +2154,13 @@ struct BoundedList<Item: Identifiable, Row: View>: View {
     @State private var edges = ScrollEdges()
     /// Each row's height with its hairline, as last measured: where the list ends cuts one visibly (`ListCut`).
     @State private var rowHeights: [Item.ID: CGFloat] = [:]
+    /// Every made row's height, for one that moves up among a long list's first (a word just starred, WO-200): the list's
+    /// end is right at once. Not in the view's state, so scrolling draws nothing again.
+    @State private var everyHeight = Heights()
+
+    private final class Heights {
+        var byID: [Item.ID: CGFloat] = [:]
+    }
 
     private struct ScrollEdges: Equatable {
         var top = false
@@ -2180,7 +2187,7 @@ struct BoundedList<Item: Identifiable, Row: View>: View {
         let scrolls = natural > maxHeight + 1
         // Past its most, the list ends partway into a row, so the row cut by the edge says there is more (WO-64).
         let first = isLong ? shown.prefix(BoundedListMetrics.measured) : shown[...]
-        let cut = CGFloat(ListCut.height(rows: first.map { Double(rowHeights[$0.id] ?? RowMetrics.sheetMinHeight) },
+        let cut = CGFloat(ListCut.height(rows: first.map { Double(rowHeights[$0.id] ?? everyHeight.byID[$0.id] ?? RowMetrics.sheetMinHeight) },
                                          maxHeight: Double(maxHeight)))
         VStack(alignment: .leading, spacing: 0) {
             if searches {
@@ -2199,6 +2206,7 @@ struct BoundedList<Item: Identifiable, Row: View>: View {
                                 }
                                 .id(item.id)
                                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+                                    self.everyHeight.byID[item.id] = height
                                     // Scrolling a long list makes rows: only the first ones' heights are used.
                                     guard !isLong || index < BoundedListMetrics.measured else { return }
                                     self.rowHeights[item.id] = height

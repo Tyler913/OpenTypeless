@@ -598,6 +598,12 @@ public static class UISnapshots
     public static (string List, string Name)? UndoSample { get; private set; }
 
     /// <summary>
+    /// The word a snapshot's Words page draws with its star's outline, as with the keyboard on it (WO-200's
+    /// <c>crowded-&lt;lang&gt;-words*.png</c>), by its row's ID. Null otherwise. Set and read on the UI thread.
+    /// </summary>
+    public static string? FocusedStar { get; private set; }
+
+    /// <summary>
     /// The snippet a snapshot's Vocabulary &amp; Style page shows open in its editor, with its variables listed
     /// (<c>style-snippets-&lt;lang&gt;.png</c>, WO-94). Null otherwise.
     /// </summary>
@@ -723,6 +729,8 @@ public static class UISnapshots
             ProviderId.OpenAI, ProviderId.Groq, ProviderId.DeepSeek, ProviderId.Gemini, ProviderId.Anthropic,
             ProviderId.Mistral, ProviderId.XAI, ProviderId.DashScope, ProviderId.Zhipu, ProviderId.Moonshot,
         ];
+        // The outline of a star that has the keyboard (WO-200).
+        FocusedStar = "jetbrains";
         try
         {
             foreach (var page in CrowdedPages)
@@ -749,6 +757,7 @@ public static class UISnapshots
         finally
         {
             UndoSample = null;
+            FocusedStar = null;
             restore();
             CrowdedProviders = [];
             AppSettings.Shared.ShowSampleAppProfiles(SampleAppProfiles);

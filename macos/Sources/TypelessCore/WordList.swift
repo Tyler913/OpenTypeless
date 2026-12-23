@@ -170,6 +170,18 @@ public enum WordList {
         return stars(stored.filter { held.contains(starKey($0)) })
     }
 
+    /// Whether a row's star does anything (WO-200): one that's on goes off, one that's off goes on while there's room for it,
+    /// and a word the vocabulary doesn't hold, which the models aren't told, has none.
+    public static func canStar(_ row: Row, hasRoom: Bool) -> Bool { row.isStarred || (hasRoom && !row.isMissing) }
+
+    /// The row whose star takes the keyboard after a star at `place` was put on or taken off (WO-200): the word goes to its
+    /// new place and the list stays where it is, so it's the row now at that place, or the nearest whose star does something,
+    /// those over it first. Nil when there's none.
+    public static func starAt(_ place: Int, in rows: [Row], hasRoom: Bool) -> Row? {
+        let start = max(0, min(place, rows.count))
+        return rows.prefix(start + 1).last { canStar($0, hasRoom: hasRoom) } ?? rows.dropFirst(start + 1).first { canStar($0, hasRoom: hasRoom) }
+    }
+
     /// `stars` with the row's star put on, after the others, or taken off. Nil when nothing changes: there's no room for
     /// one more, or the vocabulary doesn't hold the word.
     public static func starring(_ row: Row, _ on: Bool, in stars: [String]) -> [String]? {

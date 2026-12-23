@@ -1,5 +1,5 @@
 {
-  "_comment": "WO-196: the words to always get right, shared by the macOS and Windows core tests (StarredWordsTests). limit: how many there can be. kept: what's stored and the vocabulary's entries, and the stars that count, by their entries in lower case. rows: the ids of the page's rows, the starred ones first (learned words are heard as \"x\", a day apart), and how many have a star. hints: what the models are told (terms: the snippets' triggers and the vocabulary's terms, as before) with the starred words first. toggles: a star put on or taken off the row with an id; after is null when nothing changes. removals: the star goes with the word, and Undo after so many seconds brings both back; starredMeanwhile are the stars put on in between.",
+  "_comment": "WO-196: the words to always get right, shared by the macOS and Windows core tests (StarredWordsTests). limit: how many there can be. kept: what's stored and the vocabulary's entries, and the stars that count, by their entries in lower case. rows: the ids of the page's rows, the starred ones first (learned words are heard as \"x\", a day apart), and how many have a star. hints: what the models are told (terms: the snippets' triggers and the vocabulary's terms, as before) with the starred words first. toggles: a star put on or taken off the row with an id; after is null when nothing changes. removals: the star goes with the word, and Undo after so many seconds brings both back; starredMeanwhile are the stars put on in between. places (WO-200): a star put on or taken off the row with an id, the rows then, and the row whose star takes the keyboard: the one now at that place in the list, which doesn't scroll, or the nearest with a star that does something.",
   "limit": 20,
   "kept": [
     {
@@ -752,6 +752,185 @@
       "starredMeanwhile": [],
       "elapsed": 11,
       "restored": []
+    }
+  ],
+  "places": [
+    {
+      "name": "on: the one that was over it is at its place now",
+      "vocabulary": [
+        "Claude",
+        "Figma",
+        "Bun",
+        "Zig"
+      ],
+      "learned": [],
+      "starred": [
+        "zig"
+      ],
+      "row": "claude",
+      "on": true,
+      "rows": [
+        "zig",
+        "claude",
+        "bun",
+        "figma"
+      ],
+      "star": "figma"
+    },
+    {
+      "name": "on, the first without one: it stays where it is, and so does the keyboard",
+      "vocabulary": [
+        "Claude",
+        "Figma",
+        "Bun",
+        "Zig"
+      ],
+      "learned": [],
+      "starred": [
+        "zig"
+      ],
+      "row": "bun",
+      "on": true,
+      "rows": [
+        "zig",
+        "bun",
+        "figma",
+        "claude"
+      ],
+      "star": "bun"
+    },
+    {
+      "name": "off: the one that was under it",
+      "vocabulary": [
+        "Claude",
+        "Figma",
+        "Bun"
+      ],
+      "learned": [],
+      "starred": [
+        "claude",
+        "figma"
+      ],
+      "row": "claude",
+      "on": false,
+      "rows": [
+        "figma",
+        "bun",
+        "claude"
+      ],
+      "star": "figma"
+    },
+    {
+      "name": "off, the only one",
+      "vocabulary": [
+        "Claude"
+      ],
+      "learned": [],
+      "starred": [
+        "claude"
+      ],
+      "row": "claude",
+      "on": false,
+      "rows": [
+        "claude"
+      ],
+      "star": "claude"
+    },
+    {
+      "name": "a word the vocabulary doesn't hold has no star: the one over it",
+      "vocabulary": [
+        "Claude",
+        "Storybook",
+        "Figma"
+      ],
+      "learned": [
+        "Storybook",
+        "Excalidraw"
+      ],
+      "starred": [],
+      "row": "storybook",
+      "on": true,
+      "rows": [
+        "storybook",
+        "figma",
+        "excalidraw",
+        "claude"
+      ],
+      "star": "figma"
+    },
+    {
+      "name": "the last there was room for: the others are off, so the nearest that's on",
+      "vocabulary": [
+        "Claude",
+        "Figma",
+        "word 01",
+        "word 02",
+        "word 03",
+        "word 04",
+        "word 05",
+        "word 06",
+        "word 07",
+        "word 08",
+        "word 09",
+        "word 10",
+        "word 11",
+        "word 12",
+        "word 13",
+        "word 14",
+        "word 15",
+        "word 16",
+        "word 17",
+        "word 18",
+        "word 19"
+      ],
+      "learned": [],
+      "starred": [
+        "word 01",
+        "word 02",
+        "word 03",
+        "word 04",
+        "word 05",
+        "word 06",
+        "word 07",
+        "word 08",
+        "word 09",
+        "word 10",
+        "word 11",
+        "word 12",
+        "word 13",
+        "word 14",
+        "word 15",
+        "word 16",
+        "word 17",
+        "word 18",
+        "word 19"
+      ],
+      "row": "claude",
+      "on": true,
+      "rows": [
+        "word 01",
+        "word 02",
+        "word 03",
+        "word 04",
+        "word 05",
+        "word 06",
+        "word 07",
+        "word 08",
+        "word 09",
+        "word 10",
+        "word 11",
+        "word 12",
+        "word 13",
+        "word 14",
+        "word 15",
+        "word 16",
+        "word 17",
+        "word 18",
+        "word 19",
+        "claude",
+        "figma"
+      ],
+      "star": "claude"
     }
   ]
 }

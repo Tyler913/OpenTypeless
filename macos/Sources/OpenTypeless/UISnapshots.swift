@@ -660,6 +660,10 @@ enum UISnapshots {
     /// foot it's in, and the name of what was removed from it. Nil otherwise.
     nonisolated(unsafe) static var undoSample: (list: String, name: String)?
 
+    /// The word a snapshot's Words page draws with its star's outline, as with the keyboard on it (WO-200's
+    /// `crowded-<lang>-words*.png`), by its row's ID. Nil otherwise.
+    nonisolated(unsafe) static var focusedStar: String?
+
     /// `crowded-<lang>-<page>.png` (WO-51): the pages whose lists grow with the user's data, wide (two columns), with
     /// 60 vocabulary terms, 15 learned ones (one not in the vocabulary), 14 snippets, 24 apps and eleven providers. Everything is put back after.
     /// Then `crowded-<lang>-words-undo.png` (WO-68): Words after "Neovim" was removed, with its Undo foot.
@@ -696,8 +700,11 @@ enum UISnapshots {
         // Two words to always get right (WO-196), the second a name: first in the list, with their stars.
         let restore = settings.showCrowdedSamples(vocabulary: terms, starred: ["kubernetes", "mira lindqvist"], learned: learned, snippets: snippets, profiles: profiles)
         crowdedProviders = [.openai, .groq, .deepseek, .gemini, .anthropic, .mistral, .xai, .dashscope, .zhipu, .moonshot]
+        // The outline of a star that has the keyboard (WO-200).
+        focusedStar = "jetbrains"
         defer {
             restore()
+            focusedStar = nil
             crowdedProviders = []
             settings.showSampleAppProfiles(sampleAppProfiles)
         }

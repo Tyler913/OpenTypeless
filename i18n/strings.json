@@ -11105,13 +11105,13 @@
     "fr": "{0} mots au plus : retirez d’abord l’étoile d’un autre",
     "de": "Höchstens {0} Wörter: Nimm zuerst einem anderen den Stern"
   },
-  "Speech models take about a hundred hints. Right-click the words that matter most and choose “Always get this right” to put them first, up to {0}.": {
-    "ja": "音声認識モデルが受け取るヒントは約 100 個です。特に大切な語を右クリックして「この語を必ず正しく書く」を選ぶと、先頭に置かれます（最大 {0} 語）。",
-    "ko": "음성 인식 모델은 힌트를 약 100개만 받습니다. 가장 중요한 단어를 마우스 오른쪽 버튼으로 클릭하고 “항상 정확하게 쓰기”를 선택하면 맨 앞에 놓입니다(최대 {0}개).",
-    "es": "Los modelos de voz aceptan unas cien pistas. Haz clic derecho en las palabras más importantes y elige «Escribir siempre bien» para ponerlas primero, hasta {0}.",
-    "pt": "Os modelos de voz aceitam cerca de cem dicas. Clique com o botão direito nas palavras mais importantes e escolha “Escrever sempre certo” para colocá-las primeiro, até {0}.",
-    "ru": "Модели распознавания принимают около ста подсказок. Щёлкните самые важные слова правой кнопкой и выберите «Всегда писать правильно», чтобы поставить их первыми, до {0}.",
-    "fr": "Les modèles vocaux acceptent une centaine d’indications. Faites un clic droit sur les mots les plus importants et choisissez « Toujours l’écrire correctement » pour les mettre en premier, jusqu’à {0}.",
-    "de": "Sprachmodelle nehmen etwa hundert Hinweise an. Klicke die wichtigsten Wörter mit der rechten Maustaste an und wähle „Immer richtig schreiben“, um sie nach vorn zu stellen, bis zu {0}."
+  "Speech models take about a hundred hints. Star the words that matter most (“Always get this right”) to put them first, up to {0}.": {
+    "ja": "音声認識モデルが受け取るヒントは約 100 個です。特に大切な語に星を付けると（「この語を必ず正しく書く」）、先頭に置かれます（最大 {0} 語）。",
+    "ko": "음성 인식 모델은 힌트를 약 100개만 받습니다. 가장 중요한 단어에 별표를 붙이면(“항상 정확하게 쓰기”) 맨 앞에 놓입니다(최대 {0}개).",
+    "es": "Los modelos de voz aceptan unas cien pistas. Marca con una estrella las palabras más importantes («Escribir siempre bien») para ponerlas primero, hasta {0}.",
+    "pt": "Os modelos de voz aceitam cerca de cem dicas. Marque com uma estrela as palavras mais importantes (“Escrever sempre certo”) para colocá-las primeiro, até {0}.",
+    "ru": "Модели распознавания принимают около ста подсказок. Отметьте самые важные слова звёздочкой («Всегда писать правильно»), чтобы поставить их первыми, до {0}.",
+    "fr": "Les modèles vocaux acceptent une centaine d’indications. Mettez une étoile aux mots les plus importants (« Toujours l’écrire correctement ») pour les placer en premier, jusqu’à {0}.",
+    "de": "Sprachmodelle nehmen etwa hundert Hinweise an. Gib den wichtigsten Wörtern einen Stern („Immer richtig schreiben“), um sie nach vorn zu stellen, bis zu {0}."
   }
 }

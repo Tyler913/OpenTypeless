@@ -69,6 +69,31 @@ public class StarredWordsTests
     }
 
     [Fact]
+    public void AWordMovesAndTheListStaysAsItIs()
+    {
+        var cases = Cases()["places"]!.AsArray();
+        Assert.True(cases.Count >= 6);
+        foreach (var item in cases)
+        {
+            var name = (string)item!["name"]!;
+            var starred = Strings(item["starred"]);
+            List<WordList.Row> Rows(List<string> stars) => WordList.Rows(Strings(item["vocabulary"]), Learned(item["learned"]), stars);
+            var before = Rows(starred);
+            var place = before.FindIndex(row => row.Id == (string)item["row"]!);
+            Assert.True(WordList.CanStar(before[place], starred.Count < WordList.StarLimit), name);
+            var stars = WordList.Starring(before[place], (bool)item["on"]!, starred);
+            Assert.NotNull(stars);
+            var after = Rows(stars);
+            Assert.True(Strings(item["rows"]).SequenceEqual(after.Select(row => row.Id)), $"{name}: {string.Join(", ", after.Select(row => row.Id))}");
+            Assert.True((string?)item["star"] == WordList.StarAt(place, after, stars.Count < WordList.StarLimit)?.Id, name);
+            // One word goes elsewhere, and the others keep their order.
+            Assert.True(before.Where(row => row.Id != before[place].Id).Select(row => row.Id)
+                .SequenceEqual(after.Where(row => row.Id != before[place].Id).Select(row => row.Id)), name);
+        }
+        Assert.Null(WordList.StarAt(3, [], true));
+    }
+
+    [Fact]
     public void GoesWithItsWordAndComesBackWithUndo()
     {
         foreach (var item in Cases()["removals"]!.AsArray())

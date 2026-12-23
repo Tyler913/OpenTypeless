@@ -299,14 +299,15 @@ public static class SettingsIndex
         return null;
     }
 
-    /// <summary>Compatibility-decomposed (full-width letters become ASCII, accents come apart), without the accents, in lower case.</summary>
+    /// <summary>Compatibility-decomposed (full-width letters become ASCII, accents come apart), without the accents, in lower case,
+    /// and with ’ as the straight apostrophe a keyboard types ("d'écriture", WO-193).</summary>
     internal static string Normalized(string text)
     {
         var decomposed = text.Normalize(NormalizationForm.FormKD).ToLowerInvariant();
         var kept = new StringBuilder(decomposed.Length);
         foreach (var c in decomposed)
         {
-            if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark) kept.Append(c);
+            if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark) kept.Append(c == '\u2019' ? '\'' : c);
         }
         return kept.ToString();
     }

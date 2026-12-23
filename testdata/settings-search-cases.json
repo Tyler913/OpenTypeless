@@ -95,6 +95,13 @@
       "count": 1
     },
     {
+      "name": "A French title found with a keyboard's straight apostrophe",
+      "query": "style d'ecriture",
+      "language": "fr",
+      "first": "style/Writing style/Learn my writing style",
+      "count": 2
+    },
+    {
       "name": "An accent-free word in French titles",
       "query": "reglages",
       "language": "fr",

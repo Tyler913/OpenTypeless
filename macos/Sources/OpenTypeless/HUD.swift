@@ -20,6 +20,9 @@ final class HUDModel: ObservableObject {
         case answer(String)
         /// This month's spend has reached a share of the monthly limit, or the limit (see `SpendLimit`).
         case spending(SpendReminder)
+        /// What may be wrong with a mode's answer that went in (WO-205, `ModeFault.note`). A click opens History on
+        /// `record`, its comparison open (WO-219).
+        case check(String, record: DictationRecord.ID)
         case error(String)
 
         /// The text a notice shows (its length decides how long it stays up).
@@ -28,6 +31,7 @@ final class HUDModel: ObservableObject {
             case let .learned(terms): return L("已加入词汇表：", "Added to vocabulary: ") + terms
             case let .answer(answer): return L("答案已复制：", "Answer copied: ") + answer
             case let .spending(reminder): return reminder.message
+            case let .check(note, _): return note
             case let .error(message): return message
             default: return nil
             }
@@ -46,8 +50,13 @@ final class HUDModel: ObservableObject {
             }
         }
 
-        /// Whether the capsule shows its ✕ and ↑ / ■ buttons (and so takes clicks on itself).
-        var hasButtons: Bool { self == .recording || self == .working }
+        /// Whether the capsule takes clicks on itself: with its ✕ and ↑ / ■ buttons, or as the note that opens History.
+        var takesClicks: Bool {
+            switch self {
+            case .recording, .working, .check: return true
+            default: return false
+            }
+        }
     }
 
     @Published var phase: Phase = .hidden
@@ -77,6 +86,8 @@ final class HUDModel: ObservableObject {
     var onFinish: @MainActor () -> Void = {}
     /// The "No sound" line's Change: opens General › Microphone (set by the session).
     var onChangeMicrophone: @MainActor () -> Void = {}
+    /// The check's note clicked (WO-219): opens History on the entry (set by the session).
+    var onShowCheck: @MainActor (DictationRecord.ID) -> Void = { _ in }
     /// Where the capsule is in the panel (SwiftUI's top-left coordinates), reported by the view whenever it moves or
     /// changes size; the panel takes clicks only while the mouse is over it (see `HUDController.updateMouse`).
     var capsuleFrame: CGRect? {
@@ -257,7 +268,7 @@ final class ProcessingBar: ObservableObject {
 
 /// Small tinted Liquid Glass capsule, at the bottom of the screen unless the user picked the top or the text cursor
 /// (General → Capsule position): ✕, a waveform and ↑. Never takes focus, so the target text field stays focused for the
-/// paste. Clicks go through to what's below, except on the capsule itself while it shows its ✕ and ↑ / ■ buttons.
+/// paste. Clicks go through to what's below, except on the capsule itself while it takes them (`Phase.takesClicks`).
 @MainActor
 final class HUDController {
     let model = HUDModel()
@@ -321,7 +332,7 @@ final class HUDController {
         } else {
             if !panel.isVisible { place(panel, CaretLocator.Location()) }
             panel.orderFrontRegardless()
-            if phase.hasButtons { watchMouse() } else { stopWatchingMouse() }
+            if phase.takesClicks { watchMouse() } else { stopWatchingMouse() }
         }
 
         if let autoHideAfter {
@@ -411,7 +422,7 @@ final class HUDController {
         panel.backgroundColor = .clear
         panel.hasShadow = false
         panel.level = .statusBar
-        // Click-through until the mouse is over the capsule's buttons (see `updateMouse`).
+        // Click-through until the mouse is over a capsule that takes clicks (see `updateMouse`).
         panel.ignoresMouseEvents = true
         panel.hidesOnDeactivate = false
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
@@ -458,7 +469,7 @@ final class HUDController {
         place(panel, location)
         panel.orderFrontRegardless()
         if model.phase == .recording { model.recordingStarted() }
-        if model.phase.hasButtons { watchMouse() } else { stopWatchingMouse() }
+        if model.phase.takesClicks { watchMouse() } else { stopWatchingMouse() }
     }
 
     /// Puts the panel where the chosen position says (see `HUDPlacement`), on the screen the user is working on: the one
@@ -487,7 +498,7 @@ final class HUDController {
 
     // MARK: - Clicks on the buttons
 
-    /// Follows the mouse while the buttons show. Moves over other apps reach the global monitor, moves over the panel
+    /// Follows the mouse while the capsule takes clicks. Moves over other apps reach the global monitor, moves over the panel
     /// (once it takes clicks) the local one.
     private func watchMouse() {
         if mouseMonitors.isEmpty {
@@ -512,13 +523,13 @@ final class HUDController {
         panel?.ignoresMouseEvents = true
     }
 
-    /// The panel takes clicks only while the mouse is over the capsule and it shows its buttons, so a click anywhere
+    /// The panel takes clicks only while the mouse is over the capsule and it takes them, so a click anywhere
     /// else still lands in the app below. The panel never becomes key and never activates the app, so the text field
     /// keeps its focus.
     private func updateMouse() {
         guard let panel else { return }
         var over = false
-        if panel.isVisible, model.phase.hasButtons {
+        if panel.isVisible, model.phase.takesClicks {
             // The capsule, and the "No sound" line with its Change.
             for frame in [model.capsuleFrame, model.noticeFrame].compactMap({ $0 }) {
                 let rect = NSRect(x: panel.frame.minX + frame.minX, y: panel.frame.maxY - frame.maxY,
@@ -648,6 +659,8 @@ struct HUDView: View {
             NoticeRow(symbol: "dollarsign.circle.fill", tint: reminder.level == .reached ? Color.red : Color.orange,
                       text: reminder.message)
                 .noticeStyle()
+        case let .check(note, record):
+            CheckNotice(note: note) { model.onShowCheck(record) }
         case let .error(message):
             // Up to three lines: the end of an error is often what to do about it ("… → Privacy & Security → Microphone").
             NoticeRow(symbol: "exclamationmark.triangle.fill", tint: .orange, text: message)
@@ -956,6 +969,33 @@ private struct NoSoundNotice: View {
         }
         .frame(maxWidth: 380)
         .noticeStyle()
+    }
+}
+
+/// "Check: 45 is missing · Show" (WO-219): what may be wrong with a mode's answer that went in, in the notices' style. All
+/// of the capsule is the button, as it's gone in a few seconds.
+private struct CheckNotice: View {
+    let note: String
+    let show: @MainActor () -> Void
+
+    var body: some View {
+        Button { show() } label: {
+            HStack(alignment: .firstTextBaseline, spacing: 7) {
+                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                Text(note).lineLimit(3).truncationMode(.tail).fixedSize(horizontal: false, vertical: true)
+                    .fitProbe(note, nil)
+                Text("·").foregroundStyle(.tertiary).accessibilityHidden(true)
+                Text(L("查看", "Show"))
+                    .fontWeight(.semibold)
+                    .foregroundStyle(Brand.voice)
+                    .fixedSize()
+            }
+            .frame(maxWidth: 380)
+            .noticeStyle()
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint(SettingsPage.history.title)
     }
 }
 

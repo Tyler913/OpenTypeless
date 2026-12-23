@@ -121,8 +121,11 @@ final class SettingsNavigation: ObservableObject {
         didSet {
             if landing?.anchor.page != page { landing = nil }
             if page != .keys, origin != nil { origin = nil }
+            if page != .history, historyEntry != nil { historyEntry = nil }
         }
     }
+    /// The dictation History opens on, its comparison open (WO-219); nil once the page has taken it.
+    @Published var historyEntry: HistoryEntryRequest?
     /// Where the mode's page shown was opened from; nil: from Keys & modes' rows, or from outside the pages (search, the
     /// panel), which goes back to them.
     @Published private(set) var origin: PageOrigin?
@@ -364,7 +367,8 @@ struct SettingsDetailView: View {
         case .apps: AppsPage(settings: settings)
         case .ai: AIProvidersPage(settings: settings, navigation: navigation, controller: controller)
         case .general: GeneralPage(settings: settings, part: .general)
-        case .history: HistoryPage(history: HistoryStore.shared, settings: settings, controller: controller, files: controller.files)
+        case .history: HistoryPage(history: HistoryStore.shared, settings: settings, controller: controller, files: controller.files,
+                                   wanted: navigation.historyEntry, taken: { navigation.historyEntry = nil })
         }
     }
 }

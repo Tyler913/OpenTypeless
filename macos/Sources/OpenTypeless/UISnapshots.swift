@@ -287,6 +287,8 @@ enum UISnapshots {
             // A long, real error, to check that it wraps instead of losing its end.
             ("hud-error", .error(L("需要麦克风权限：系统设置 → 隐私与安全性 → 麦克风",
                                    "Microphone access needed: System Settings → Privacy & Security → Microphone")), "", false),
+            // WO-219: what may be wrong with a mode's answer, the missing word cut in its middle; a click opens History.
+            ("hud-check", .check(ModeFault.word.note(missing: "Donaudampfschifffahrtsgesellschaft"), record: ""), "", false),
             // The live preview above the capsule at the bottom of the screen, and below it at the top (or under the cursor).
             ("hud-preview", .recording, words, false),
             ("hud-top", .recording, words, true),

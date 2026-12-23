@@ -125,7 +125,7 @@ struct TryIt: View {
             box(shown, isStale: isStale).modifier(ResultBox())
             // WO-205: what the capsule would say after a dictation.
             if !isStale, let fault = shown.answer.fault {
-                Text(fault.note).textStyle(.detail).foregroundStyle(Brand.warning)
+                Text(fault.note(missing: shown.answer.missing)).textStyle(.detail).foregroundStyle(Brand.warning)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Text(isStale ? L("之后有改动——请再试一次", "Changed since — try again") : Self.line(shown))

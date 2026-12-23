@@ -66,7 +66,8 @@ public enum ModeAnswerCheck {
 
     /// `text` on one line, cut in its middle when it's too long for the note.
     static func short(_ text: String) -> String {
-        let all = Array(text.split(whereSeparator: \.isWhitespace).joined(separator: " "))
+        let line: String = text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        let all = Array(line)
         let widths = all.map { character -> Int in
             guard let first = character.unicodeScalars.first else { return 1 }
             return SpokenNumbers.isCJK(first) || (0xAC00...0xD7A3).contains(first.value) ? 2 : 1

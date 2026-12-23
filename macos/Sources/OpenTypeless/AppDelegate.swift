@@ -122,8 +122,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // With a section (the capsule's "No sound · Change"), it lands there instead of on the page's setup issue.
             let section = note.userInfo?["section"] as? String
             let row = note.userInfo?["row"] as? String
+            // With a dictation (the capsule's "Check: … · Show", WO-219), History opens on it.
+            let record = note.userInfo?["record"] as? String
             Task { @MainActor in
                 guard let self else { return }
+                if let record { self.settingsWindow.navigation.historyEntry = HistoryEntryRequest(record: record) }
                 self.settingsWindow.show(page: page, landsOnIssue: section == nil, from: .link)
                 if let page, let section {
                     self.settingsWindow.navigation.land(on: SettingsAnchor(page: page, section: section, row: row))

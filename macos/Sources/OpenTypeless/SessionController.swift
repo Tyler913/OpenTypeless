@@ -275,6 +275,7 @@ final class SessionController: ObservableObject {
         hud.model.onCancel = { [weak self] in self?.capsuleCancelled() }
         hud.model.onFinish = { [weak self] in self?.finishPressed() }
         hud.model.onChangeMicrophone = { [weak self] in self?.changeMicrophone() }
+        hud.model.onShowCheck = { [weak self] id in self?.showCheck(id) }
         // The Ask card gone for good (✕, Esc, Insert, Copy, Scratchpad, the idle clock, a key or a click elsewhere): its
         // conversation ends with it (WO-96).
         askCard.onClosed = { [weak self] in
@@ -837,6 +838,24 @@ final class SessionController: ObservableObject {
         NotificationCenter.default.post(name: .openSettings, object: nil, userInfo: [
             "page": "recording", "section": L("麦克风", "Microphone"), "row": L("输入设备", "Input device"),
         ])
+    }
+
+    /// The capsule's "Check: 45 is missing · Show" (WO-219): History opens on that entry, its comparison open.
+    private func showCheck(_ id: DictationRecord.ID) {
+        AppLog.info("hud", "mode check: Show")
+        hud.show(.hidden)
+        NotificationCenter.default.post(name: .openSettings, object: nil, userInfo: ["page": "history", "record": id])
+    }
+
+    /// Says after a mode's answer went in what's to know about it, once the capsule is free: a likely fault in it (WO-205),
+    /// which a click opens in History (WO-219), before the backup having answered for the mode's own model (WO-165), which
+    /// waits for the next dictation in the mode.
+    private func tellAbout(_ answer: SegmentedPolishResult, mode: CustomMode, record: DictationRecord.ID) {
+        if let fault = answer.fault {
+            hud.showWhenFree(.check(fault.note(missing: answer.missing), record: record), autoHideAfter: 5)
+        } else if let told = modeBackupNotices.notice(for: mode, provider: settings.polishProvider, answer: answer) {
+            hud.showWhenFree(.error(told), autoHideAfter: 3)
+        }
     }
 
     /// The name of the input this recording runs on, from the list read off the main thread (`SystemStatus`): the
@@ -1524,6 +1543,7 @@ final class SessionController: ObservableObject {
         let customName = record.customModeName ?? custom?.name ?? ""
         var customFailed = record.isCustom && custom == nil
         record.modeFault = nil
+        record.modeMissing = nil
         if let custom, !layout.body.allSatisfy(\.isWhitespace) {
             stopCursorContextRead()
             // WO-152: the context the mode takes, of this recording only (a retry sends none). Never logged.
@@ -1592,6 +1612,7 @@ final class SessionController: ObservableObject {
                     text = outcome.text
                     record.polishedText = layout.around(outcome.text)
                     record.modeFault = outcome.fault?.rawValue
+                    record.modeMissing = outcome.missing
                     if let fault = outcome.fault { note("custom mode: likely fault (\(fault.rawValue))") }
                     record.status = .done
                     // The text going in is the mode's rewrite: edits to it say nothing about what was misheard.
@@ -1789,12 +1810,9 @@ final class SessionController: ObservableObject {
             record.timing?.delivery = await deliver(layout.around(text), notice: notice, generation: generation,
                                                     dictation: dictation, watchEdits: !translated,
                                                     caret: snippetResult.caretFromEnd > 0 ? (expanded: expanded, fromEnd: snippetResult.caretFromEnd) : nil)
-            // WO-205: a likely fault in the mode's answer; WO-165: the backup answered for the mode's own model. Said after what
-            // the capsule says about the text itself, the fault first: the other one waits for the next dictation in the mode.
-            if let custom, !customFailed, let polished, !Task.isCancelled,
-               let told = polished.fault?.note
-                   ?? modeBackupNotices.notice(for: custom, provider: settings.polishProvider, answer: polished) {
-                hud.showWhenFree(.error(told), autoHideAfter: 3)
+            // Said after what the capsule says about the text itself (WO-205, WO-165).
+            if let custom, !customFailed, let polished, !Task.isCancelled {
+                tellAbout(polished, mode: custom, record: record.id)
             }
         }
         // Esc came before the text was in place (or while it went in): `cancel` has kept the record as cancelled, and
@@ -3298,6 +3316,7 @@ final class SessionController: ObservableObject {
             record.customModeID = nil
         }
         record.modeFault = redoMode == nil ? nil : result?.fault?.rawValue
+        record.modeMissing = redoMode == nil ? nil : result?.missing
         record.status = .done
         record.error = nil
         // Copied, so a {cursor} has nowhere to go; the clipboard is read before the copy replaces it. A file's text has no
@@ -3311,11 +3330,7 @@ final class SessionController: ObservableObject {
         note("redo \(saved.id) → copied")
         showRedoNotice(.copied)
         // WO-205, WO-165: as after a dictation in the mode.
-        if let redoMode, let result,
-           let told = result.fault?.note
-               ?? modeBackupNotices.notice(for: redoMode, provider: settings.polishProvider, answer: result) {
-            hud.showWhenFree(.error(told), autoHideAfter: 3)
-        }
+        if let redoMode, let result { tellAbout(result, mode: redoMode, record: record.id) }
     }
 
     /// The label of the text a redo by `choice` makes (WO-142): the mode's name, the translation, "As said" or the
@@ -3419,7 +3434,8 @@ final class SessionController: ObservableObject {
         guard case let .answered(answer) = outcome else { return outcome }
         return .answered(Trial.Answer(text: layout.around(VocabularyEntry.replace(answer.text, pairs: pairs).text),
                                       model: answer.model, provider: answer.provider, seconds: answer.seconds,
-                                      isPartial: answer.isPartial, cost: answer.cost, fault: answer.fault))
+                                      isPartial: answer.isPartial, cost: answer.cost, fault: answer.fault,
+                                      missing: answer.missing))
     }
 
     /// Counts a trial's requests in the month's spend, and gives back what they cost where each of them has its usage and a

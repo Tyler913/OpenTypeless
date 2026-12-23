@@ -9338,23 +9338,23 @@ extension Translations {
     "fr": "Les requêtes OpenRouter comptent ce qu’OpenRouter a facturé (grille tarifaire mise à jour : {0}). Les autres fournisseurs utilisent les prix définis dans Fournisseurs d’IA.",
     "de": "OpenRouter-Anfragen zählen, was OpenRouter berechnet hat (Preisliste aktualisiert: {0}). Andere Anbieter nutzen die Preise, die du unter „KI-Anbieter“ festlegst."
   },
-  "Links are off — turn them on in Settings → Keys & modes": {
-    "ja": "リンクはオフです。設定の「キーとモード」でオンにしてください",
-    "ko": "링크가 꺼져 있습니다. 설정 → 키와 모드에서 켜세요",
-    "es": "Los enlaces están desactivados; actívalos en Ajustes → Teclas y modos",
-    "pt": "Os links estão desativados; ative em Configurações → Teclas e modos",
-    "ru": "Ссылки выключены — включите их в «Настройки → Клавиши и режимы»",
-    "fr": "Les liens sont désactivés — activez-les dans Réglages → Touches et modes",
-    "de": "Links sind aus – schalte sie unter Einstellungen → Tasten & Modi ein"
+  "Links are off — turn them on in Settings → General": {
+    "ja": "リンクはオフです。設定の「一般」でオンにしてください",
+    "ko": "링크가 꺼져 있습니다. 설정 → 일반에서 켜세요",
+    "es": "Los enlaces están desactivados; actívalos en Ajustes → General",
+    "pt": "Os links estão desativados; ative em Configurações → Geral",
+    "ru": "Ссылки выключены — включите их в «Настройки → Общие»",
+    "fr": "Les liens sont désactivés — activez-les dans Réglages → Général",
+    "de": "Links sind aus – schalte sie unter Einstellungen → Allgemein ein"
   },
-  "Links can't start dictation — turn it on in Settings → Keys & modes": {
-    "ja": "リンクからは音声入力を開始できません。設定の「キーとモード」でオンにしてください",
-    "ko": "링크로 받아쓰기를 시작할 수 없습니다. 설정 → 키와 모드에서 켜세요",
-    "es": "Los enlaces no pueden iniciar el dictado; actívalo en Ajustes → Teclas y modos",
-    "pt": "Links não podem iniciar o ditado; ative em Configurações → Teclas e modos",
-    "ru": "Ссылки не могут начинать диктовку — включите это в «Настройки → Клавиши и режимы»",
-    "fr": "Les liens ne peuvent pas lancer la dictée — activez-le dans Réglages → Touches et modes",
-    "de": "Links können kein Diktat starten – schalte es unter Einstellungen → Tasten & Modi ein"
+  "Links can't start dictation — turn it on in Settings → General": {
+    "ja": "リンクからは音声入力を開始できません。設定の「一般」でオンにしてください",
+    "ko": "링크로 받아쓰기를 시작할 수 없습니다. 설정 → 일반에서 켜세요",
+    "es": "Los enlaces no pueden iniciar el dictado; actívalo en Ajustes → General",
+    "pt": "Links não podem iniciar o ditado; ative em Configurações → Geral",
+    "ru": "Ссылки не могут начинать диктовку — включите это в «Настройки → Общие»",
+    "fr": "Les liens ne peuvent pas lancer la dictée — activez-le dans Réglages → Général",
+    "de": "Links können kein Diktat starten – schalte es unter Einstellungen → Allgemein ein"
   },
   "About & diagnostics": {
     "ja": "情報と診断",
@@ -10220,14 +10220,32 @@ extension Translations {
     "fr": "Dans {0} : {1}",
     "de": "In {0}: {1}"
   },
-  "“{0}” took too long to start answering — try again, or choose a faster clean-up model": {
-    "ja": "「{0}」は回答を始めるまでに時間がかかりすぎました。もう一度試すか、より速い整形モデルを選んでください",
-    "ko": "“{0}”이(가) 답을 시작하기까지 너무 오래 걸렸습니다. 다시 시도하거나 더 빠른 다듬기 모델을 선택하세요",
-    "es": "«{0}» tardó demasiado en empezar a responder; inténtalo de nuevo o elige un modelo de limpieza más rápido",
-    "pt": "“{0}” demorou demais para começar a responder; tente de novo ou escolha um modelo de limpeza mais rápido",
-    "ru": "«{0}» слишком долго не начинал отвечать — попробуйте ещё раз или выберите более быструю модель очистки",
-    "fr": "« {0} » a mis trop de temps à commencer à répondre — réessayez ou choisissez un modèle de nettoyage plus rapide",
-    "de": "„{0}“ hat zu lange gebraucht, um mit der Antwort zu beginnen – versuch es noch einmal oder wähle ein schnelleres Bereinigungsmodell"
+  "“{0}” took too long to answer — try again, or choose a faster clean-up model": {
+    "ja": "「{0}」の回答に時間がかかりすぎました。もう一度試すか、より速い整形モデルを選んでください",
+    "ko": "“{0}”의 답이 너무 오래 걸렸습니다. 다시 시도하거나 더 빠른 다듬기 모델을 선택하세요",
+    "es": "«{0}» tardó demasiado en responder; inténtalo de nuevo o elige un modelo de limpieza más rápido",
+    "pt": "“{0}” demorou demais para responder; tente de novo ou escolha um modelo de limpeza mais rápido",
+    "ru": "«{0}» слишком долго не отвечал — попробуйте ещё раз или выберите более быструю модель очистки",
+    "fr": "« {0} » a mis trop de temps à répondre — réessayez ou choisissez un modèle de nettoyage plus rapide",
+    "de": "„{0}“ hat zu lange für die Antwort gebraucht – versuch es noch einmal oder wähle ein schnelleres Bereinigungsmodell"
+  },
+  "“{0}” took too long to answer — try again, or choose a faster model for it": {
+    "ja": "「{0}」の回答に時間がかかりすぎました。もう一度試すか、このモード用により速いモデルを選んでください",
+    "ko": "“{0}”의 답이 너무 오래 걸렸습니다. 다시 시도하거나 이 모드에 더 빠른 모델을 선택하세요",
+    "es": "«{0}» tardó demasiado en responder; inténtalo de nuevo o elige para este modo un modelo más rápido",
+    "pt": "“{0}” demorou demais para responder; tente de novo ou escolha um modelo mais rápido para este modo",
+    "ru": "«{0}» слишком долго не отвечал — попробуйте ещё раз или выберите для этого режима более быструю модель",
+    "fr": "« {0} » a mis trop de temps à répondre — réessayez ou choisissez un modèle plus rapide pour ce mode",
+    "de": "„{0}“ hat zu lange für die Antwort gebraucht – versuch es noch einmal oder wähle für diesen Modus ein schnelleres Modell"
+  },
+  "“{0}” ran on the backup model: its own didn't answer": {
+    "ja": "「{0}」は予備のモデルで実行されました。このモードのモデルから回答がありませんでした",
+    "ko": "“{0}”을(를) 예비 모델로 실행했습니다. 이 모드의 모델이 답하지 않았습니다",
+    "es": "«{0}» usó el modelo de reserva: el suyo no respondió",
+    "pt": "“{0}” usou o modelo reserva: o modelo dele não respondeu",
+    "ru": "«{0}» выполнен резервной моделью: собственная не ответила",
+    "fr": "« {0} » a utilisé le modèle de secours : le sien n’a pas répondu",
+    "de": "„{0}“ lief mit dem Ersatzmodell: das eigene hat nicht geantwortet"
   },
   "Same as clean-up ({0})": {
     "ja": "整形と同じ（{0}）",

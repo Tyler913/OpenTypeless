@@ -22,13 +22,20 @@ namespace TypelessCore;
 /// The model the mode's request asks the clean-up provider for (WO-161); null (as an older settings file has it) is the
 /// clean-up's own model. Saved under "model" only when set.
 /// </param>
+/// <param name="ModelProvider">
+/// The provider <paramref name="Model"/> was chosen from (WO-166, a <see cref="ProviderId"/>'s raw value): the mode asks for
+/// its model only while that's the clean-up's provider (<see cref="CustomModes.Model"/>). Null with no model, and in a file
+/// 3.21.0 wrote (see <see cref="CustomModes.WithModelProviders"/>). One this version doesn't know is kept as it is. Saved
+/// under "modelProvider" only with a model.
+/// </param>
 public sealed record CustomMode(
     [property: JsonPropertyName("id")] string Id,
     [property: JsonPropertyName("name")] string Name,
     [property: JsonPropertyName("instruction")] string Instruction,
     [property: JsonPropertyName("isOn")] bool IsOn = true,
     [property: JsonPropertyName("context")] ModeContext? Context = null,
-    [property: JsonPropertyName("model")] string? Model = null)
+    [property: JsonPropertyName("model")] string? Model = null,
+    [property: JsonPropertyName("modelProvider")] string? ModelProvider = null)
 {
     /// <summary>A new mode, with a new ID.</summary>
     public static CustomMode New(string name, string instruction, bool isOn = true) => new(Guid.NewGuid().ToString().ToUpperInvariant(), name, instruction, isOn);
@@ -155,19 +162,48 @@ public static class CustomModes
     /// A mode's request's first-token deadline, in seconds (WO-158): the clean-up's 10, plus a second for every whole 1,000
     /// tokens of <paramref name="transcript"/> (<see cref="TokenEstimate"/>, integer division), and at most 45. A long
     /// file's prompt can take a queued or reasoning model a while to start answering; a dictation under 1,000 tokens keeps
-    /// exactly 10.
+    /// exactly 10. <paramref name="ownModel"/> (WO-165): the mode's own model was chosen, and may think first, so it has
+    /// <see cref="OwnModelFirstToken"/> at least.
     /// </summary>
-    public static double FirstTokenTimeout(string transcript) => Math.Min(45, 10 + TokenEstimate(transcript) / 1_000);
+    public static double FirstTokenTimeout(string transcript, bool ownModel = false)
+    {
+        double seconds = Math.Min(45, 10 + TokenEstimate(transcript) / 1_000);
+        return ownModel ? Math.Max(OwnModelFirstToken, seconds) : seconds;
+    }
+
+    /// <summary>The least a mode's own model has until its first token, in seconds (WO-165).</summary>
+    public const double OwnModelFirstToken = 20;
+
+    /// <summary>
+    /// How long a mode's request on <paramref name="transcript"/> runs alone before the backup joins it, in seconds
+    /// (WO-165): the clean-up's 0.55 up to 1,000 tokens, then more, since a long prompt starts slowly at any provider, and
+    /// at most 5. A mode whose own model applies has no such race (see <see cref="Run"/>).
+    /// </summary>
+    public static double HedgeDelay(string transcript) => HedgeDelay(TokenEstimate(transcript));
+
+    /// <summary><see cref="HedgeDelay(string)"/> for a prompt of <paramref name="tokens"/> tokens.</summary>
+    internal static double HedgeDelay(int tokens) =>
+        Math.Min(5, HedgedPolish.DefaultHedgeDelay + Math.Max(0, tokens - 1_000) / PromptTokensPerSecond);
+
+    /// <summary>
+    /// How many tokens of a long prompt a provider reads in a second before its first token, for <see cref="HedgeDelay(string)"/>.
+    /// An estimate (WO-165), not a measurement: only the 0.55 s was measured, on short prompts.
+    /// </summary>
+    internal const double PromptTokensPerSecond = 4_000;
 
     /// <summary>
     /// What a redo as the mode <paramref name="modeName"/> says when its answer can't go in (WO-149): on a file whose
-    /// request timed out (<paramref name="timedOut"/>, WO-158), that it took too long to start and what to try; on a file
-    /// whose answer was cut off, that it was too long for one request and what works better; otherwise that it couldn't run.
+    /// request timed out (<paramref name="timedOut"/>, WO-158), that it took too long and what to try, which is the mode's
+    /// own model when that's the one asked (<paramref name="ownModel"/>, WO-168); on a file whose answer was cut off, that
+    /// it was too long for one request and what works better; otherwise that it couldn't run.
     /// </summary>
-    public static string RedoFailure(string modeName, bool isFile, PolishFallback? fallback, bool timedOut = false) =>
+    public static string RedoFailure(string modeName, bool isFile, PolishFallback? fallback, bool timedOut = false, bool ownModel = false) =>
         isFile && timedOut
-            ? L($"“{modeName}”迟迟没有开始回答——请重试，或换一个更快的整理模型",
-                $"“{modeName}” took too long to start answering — try again, or choose a faster clean-up model")
+            ? ownModel
+                ? L($"“{modeName}”回答得太慢——请重试，或给它换一个更快的模型",
+                    $"“{modeName}” took too long to answer — try again, or choose a faster model for it")
+                : L($"“{modeName}”回答得太慢——请重试，或换一个更快的整理模型",
+                    $"“{modeName}” took too long to answer — try again, or choose a faster clean-up model")
         : isFile && fallback == PolishFallback.Truncated
             ? L($"“{modeName}”的结果太长，一次请求写不完——长文件最适合用做总结的模式",
                 $"“{modeName}”'s answer was too long for one request — a mode that summarises works best on a long file")
@@ -290,19 +326,73 @@ public static class CustomModes
         foreach (var mode in modes)
         {
             if (kept.Any(other => other.Id == mode.Id) || Validate(mode.Name, mode.Instruction, kept) != null) continue;
-            kept.Add(mode with
-            {
-                Name = TrimmedName(mode.Name),
-                Instruction = TrimmedInstruction(mode.Instruction),
-                Context = mode.Context == ModeContext.None ? null : mode.Context,
-                Model = KeptModel(mode.Model),
-            });
+            kept.Add(Tidied(mode));
         }
         return (kept, modes.Count - kept.Count);
     }
 
     /// <summary>A mode's model as it's kept (WO-161): trimmed, and null when that leaves nothing (the clean-up's own model).</summary>
     public static string? KeptModel(string? model) => model?.Trim() is { Length: > 0 } trimmed ? trimmed : null;
+
+    /// <summary>
+    /// The provider kept with a mode's <paramref name="model"/> (WO-166): <paramref name="provider"/> as it is, one this
+    /// version doesn't know included, and null for a blank one or without a model.
+    /// </summary>
+    public static string? KeptModelProvider(string? provider, string? model) =>
+        KeptModel(model) is null || string.IsNullOrWhiteSpace(provider) ? null : provider;
+
+    /// <summary>
+    /// <paramref name="mode"/> as it's kept: its texts trimmed, and "none" for its context, a blank model, and a provider
+    /// without a model as null.
+    /// </summary>
+    public static CustomMode Tidied(CustomMode mode) => mode with
+    {
+        Name = TrimmedName(mode.Name),
+        Instruction = TrimmedInstruction(mode.Instruction),
+        Context = mode.Context == ModeContext.None ? null : mode.Context,
+        Model = KeptModel(mode.Model),
+        ModelProvider = KeptModelProvider(mode.ModelProvider, mode.Model),
+    };
+
+    // MARK: - A mode's own model and its provider (WO-166)
+
+    /// <summary>
+    /// The model <paramref name="mode"/>'s requests ask for instead of the clean-up's, with <paramref name="provider"/> as
+    /// the clean-up's: its own, when it was chosen from that provider; null when it has none, or when its model is another
+    /// provider's (kept, so switching back brings it back). One with no provider stored is taken as
+    /// <paramref name="provider"/>'s, as <see cref="WithModelProviders"/> makes it. macOS' <c>model(of:provider:)</c>.
+    /// </summary>
+    public static string? Model(CustomMode mode, ProviderId provider) =>
+        KeptModel(mode.Model) is not { } model ? null
+        : KeptModelProvider(mode.ModelProvider, model) is { } own && own != provider.RawValue() ? null
+        : model;
+
+    /// <summary><paramref name="mode"/> with <paramref name="model"/> chosen for it from <paramref name="provider"/>'s models; null: the clean-up's, and no provider.</summary>
+    public static CustomMode Choosing(string? model, ProviderId provider, CustomMode mode)
+    {
+        var chosen = KeptModel(model);
+        return mode with { Model = chosen, ModelProvider = chosen is null ? null : provider.RawValue() };
+    }
+
+    /// <summary>
+    /// <paramref name="mode"/> as Settings keeps it in place of <paramref name="was"/> (WO-166), tidied: a model that was
+    /// changed without its provider was chosen from <paramref name="provider"/>, the clean-up's now.
+    /// </summary>
+    public static CustomMode Updated(CustomMode mode, CustomMode was, ProviderId provider)
+    {
+        var kept = Tidied(mode);
+        var unnamed = kept.ModelProvider is null || (kept.Model != was.Model && kept.ModelProvider == was.ModelProvider);
+        return kept.Model != null && unnamed ? Choosing(kept.Model, provider, kept) : kept;
+    }
+
+    /// <summary>
+    /// <paramref name="modes"/>, read from Settings or an imported file, with every model that has no provider (3.21.0 wrote
+    /// none) taken as <paramref name="provider"/>'s: the clean-up's as they're read (WO-166).
+    /// </summary>
+    public static List<CustomMode> WithModelProviders(IEnumerable<CustomMode> modes, ProviderId provider) =>
+        modes.Select(mode => KeptModel(mode.Model) is { } model && KeptModelProvider(mode.ModelProvider, model) is null
+                         ? Choosing(model, provider, mode)
+                         : mode).ToList();
 
     /// <summary>
     /// The modes in <paramref name="array"/> (a JSON array, as <see cref="Encode"/> writes it), as <see cref="Kept"/> takes
@@ -323,7 +413,10 @@ public static class CustomModes
                 var context = item["context"]?.GetValueKind() == JsonValueKind.String ? ModeContexts.Parse((string)item["context"]!) : null;
                 // WO-161: its model; one that isn't a string, or is blank, is none (the clean-up's).
                 var model = item["model"]?.GetValueKind() == JsonValueKind.String ? KeptModel((string)item["model"]!) : null;
-                modes.Add(new CustomMode((string)item["id"]!, (string)item["name"]!, (string)item["instruction"]!, (bool)item["isOn"]!, context, model));
+                // WO-166: likewise its provider, and none without a model.
+                var provider = item["modelProvider"]?.GetValueKind() == JsonValueKind.String ? (string)item["modelProvider"]! : null;
+                modes.Add(new CustomMode((string)item["id"]!, (string)item["name"]!, (string)item["instruction"]!, (bool)item["isOn"]!, context, model,
+                                         KeptModelProvider(provider, model)));
             }
             else
             {
@@ -346,6 +439,8 @@ public static class CustomModes
             item["isOn"] = mode.IsOn;
             // WO-161: likewise only when it has one.
             if (KeptModel(mode.Model) is { } model) item["model"] = model;
+            // WO-166: and its provider, only with one.
+            if (KeptModelProvider(mode.ModelProvider, mode.Model) is { } provider) item["modelProvider"] = provider;
             item["name"] = mode.Name;
             return (JsonNode)item;
         }).ToArray());
@@ -403,7 +498,9 @@ public static class CustomModes
             CustomAppPreferences = string.IsNullOrEmpty(appPreferences) ? null : appPreferences,
             CustomContext = string.IsNullOrEmpty(context) ? null : context,
         };
-        if (KeptModel(model) is { } own && own != options.Model)
+        var own = KeptModel(model);
+        options = options with { CustomOwnModel = own != null };
+        if (own != null && own != options.Model)
         {
             // The route's OpenRouter metadata and host were for its own model: the session builds the mode's route with the
             // mode's model (and its own), so here they're only dropped.
@@ -415,11 +512,12 @@ public static class CustomModes
     /// <summary>
     /// The clean-up's <paramref name="primary"/> route and its <paramref name="backup"/> as <paramref name="mode"/>'s
     /// request goes by them (WO-161): both with the instruction, the app's preferences and the context (<see cref="Route"/>);
-    /// the primary asks for the mode's own model when it has one, and the backup keeps the backup's model.
+    /// the primary asks for the mode's own model when it has one from the primary's provider (WO-166, <see cref="Model"/>),
+    /// and the backup keeps the backup's model.
     /// </summary>
     public static (PolishRoute Primary, PolishRoute? Backup) Routes(PolishRoute primary, PolishRoute? backup, CustomMode mode,
                                                                     string appPreferences = "", string context = "") =>
-        (Route(primary, mode.Instruction, appPreferences, context, mode.Model),
+        (Route(primary, mode.Instruction, appPreferences, context, Model(mode, primary.Client.Endpoint.Id)),
          backup is null ? null : Route(backup, mode.Instruction, appPreferences, context));
 
     /// <summary>
@@ -464,12 +562,17 @@ public static class CustomModes
     /// <summary>
     /// The answer to <paramref name="transcript"/> with the routes' instruction (their options'
     /// <see cref="PolishOptions.CustomInstruction"/>, which must be set): one request on the whole transcript, never in
-    /// parts (the instruction may restructure it), hedged between the routes and sent a second time after a transient
-    /// failure, as a clean-up is. The result has one part; its text is empty and its fallback says why when the answer
-    /// can't go in. Throws when no answer came back.
+    /// parts (the instruction may restructure it), hedged between the routes (after <see cref="HedgeDelay(string)"/>) and
+    /// sent a second time after a transient failure, as a clean-up is. The mode's own model
+    /// (<see cref="PolishOptions.CustomOwnModel"/>) isn't raced: the speaker chose it, and it may think first, so the backup
+    /// only answers once it has failed (WO-165). The result has one part; its text is empty and its fallback says why when
+    /// the answer can't go in. Throws when no answer came back.
     /// </summary>
+    /// <param name="deadline">The first-token deadline, for a test; <see cref="FirstTokenTimeout"/>'s otherwise.</param>
+    /// <param name="meter">Told what each request is billed at, for a run that's stopped (WO-167).</param>
     public static async Task<SegmentedPolishResult> Run(string transcript, PolishRoute primary, PolishRoute? backup,
-                                                        Action<string>? onPartial = null, CancellationToken cancellationToken = default)
+                                                        Action<string>? onPartial = null, CancellationToken cancellationToken = default,
+                                                        double? deadline = null, RequestMeter? meter = null)
     {
         var clock = Stopwatch.StartNew();
         var policy = new RetryPolicy(MaxAttempts: 2, RetriesTimeouts: false);
@@ -478,9 +581,11 @@ public static class CustomModes
         {
             // WO-149: its own cap, by the answer it may write; WO-158: its own first-token deadline, by its prompt.
             var total = TotalTimeout(transcript);
-            var firstToken = FirstTokenTimeout(transcript);
-            answer = await policy.Run((_, ct) => HedgedPolish.Run(transcript, primary, backup, cancellationToken: ct, onPartial: onPartial,
-                                                                  totalTimeout: total, firstTokenTimeout: firstToken),
+            var ownModel = primary.Options.CustomOwnModel;
+            var firstToken = deadline ?? FirstTokenTimeout(transcript, ownModel);
+            double? delay = ownModel ? null : HedgeDelay(transcript);
+            answer = await policy.Run((_, ct) => HedgedPolish.Run(transcript, primary, backup, delay, ct, onPartial, totalTimeout: total,
+                                                                  firstTokenTimeout: firstToken, meter: meter),
                                       cancellationToken: cancellationToken).ConfigureAwait(false);
         }
         catch (Exception error)
@@ -492,6 +597,28 @@ public static class CustomModes
         var part = new SegmentedPolishResult.Part(transcript, answer, unusable, null);
         return new SegmentedPolishResult(unusable == null ? answer.Result.Text.Trim() : "", [part], answer.FirstTokenSeconds,
                                          clock.Elapsed.TotalSeconds);
+    }
+}
+
+/// <summary>
+/// Which modes have said that the backup answered for their own model (WO-165): once each for as long as the app runs, so an
+/// outage doesn't say it at every dictation. UI thread only. As macOS'.
+/// </summary>
+public sealed class ModeBackupNotices
+{
+    private readonly HashSet<string> _told = [];
+
+    /// <summary>
+    /// The notice for <paramref name="mode"/>'s <paramref name="answer"/>, with <paramref name="provider"/> as the
+    /// clean-up's: null when the mode has no model of its own there, when that model answered (the backup may be the same
+    /// one), and once it has been said for this mode.
+    /// </summary>
+    public string? Notice(CustomMode mode, ProviderId provider, SegmentedPolishResult answer)
+    {
+        if (CustomModes.Model(mode, provider) is not { } own || answer.Answers.FirstOrDefault(a => a.UsedBackup) is not { } backup
+            || (backup.Provider == provider && backup.Model == own) || !_told.Add(mode.Id)) return null;
+        return L($"“{mode.Name}”用了备用模型：它自己的模型没有回答",
+                 $"“{mode.Name}” ran on the backup model: its own didn't answer");
     }
 }
 
@@ -517,7 +644,7 @@ public enum SpeculationState
 /// <param name="Instruction">The mode's instruction as it's sent. Compared, never logged.</param>
 /// <param name="Translation">The translation chord's language (<see cref="TranslationTarget.Id"/>) when one took the recording from the mode; null otherwise.</param>
 /// <param name="Context">The context it's sent with (WO-152: the selection or the clipboard, capped; "" for none). Compared, never logged.</param>
-/// <param name="Model">The mode's own model (WO-161, <see cref="CustomMode.Model"/>); "" for the clean-up's.</param>
+/// <param name="Model">The mode's own model where it applies (WO-161, WO-166: <see cref="CustomModes.Model"/>); "" for the clean-up's.</param>
 public sealed record ModeSpeculation(string Transcript, string? ModeId, string Instruction, string? Translation = null, string Context = "",
                                      string Model = "")
 {

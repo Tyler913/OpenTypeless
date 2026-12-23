@@ -262,8 +262,9 @@ final class HotkeyMonitor {
     /// The send key went down while recording (see `recordingSendKey`).
     var onSendKey: (() -> Void)?
 
-    /// Set while a dictation is recording or processing: Esc then cancels it and is kept from the focused app, where
-    /// it would also interrupt a command-line AI tool or close a dialog. Main thread only, like the tap.
+    /// Set while a dictation is recording or processing, a question's card is up or a redo's capsule shows
+    /// (`SessionController.keepsEscape`): Esc then stops that and is kept from the focused app, where it would also
+    /// interrupt a command-line AI tool or close a dialog. Main thread only, like the tap.
     var swallowsEscape = false
 
     /// The "Finish and send" key while a dictation is recording, off otherwise (see `SendKey`): it then ends the

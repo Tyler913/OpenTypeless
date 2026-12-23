@@ -395,6 +395,27 @@ final class ProfileModeServer: URLProtocol {
                                                                                    instruction: big.instruction)))
     }
 
+    /// WO-166: the mode's model was chosen from another provider than the clean-up's now: the request carries the
+    /// clean-up's model and nothing fails; switched back, the mode's own model again.
+    @Test func afterAProviderSwitchAModeAsksForTheCleanUpsModel() async throws {
+        ProfileModeServer.reset(text: "Hi Sam, the meeting has moved to Thursday.")
+        var elsewhere = Self.email
+        elsewhere.model = "gpt-5-mini"
+        elsewhere.modelProvider = "openai"
+        let switched = CustomModes.routes(primary: ProfileModeServer.route(), backup: nil, mode: elsewhere)
+        #expect(!switched.primary.options.customOwnModel)
+        let outcome = try await CustomModes.run(transcript: Self.transcript, primary: switched.primary, backup: switched.backup)
+        #expect(outcome.text == "Hi Sam, the meeting has moved to Thursday.")
+        #expect(outcome.fallbacks.isEmpty)
+        #expect(ProfileModeServer.systemMessages.first?.contains(Self.email.instruction) == true)
+        #expect(ProfileModeServer.sentModels == ["m"])
+        var back = elsewhere
+        back.modelProvider = "openrouter"
+        let here = CustomModes.routes(primary: ProfileModeServer.route(), backup: nil, mode: back)
+        _ = try await CustomModes.run(transcript: Self.transcript, primary: here.primary, backup: here.backup)
+        #expect(ProfileModeServer.sentModels == ["m", "gpt-5-mini"])
+    }
+
     /// WO-142: redone twice (a clean-up again, then as a mode), the dictation's original output is still the second
     /// version, and Use this version puts it back, with the mode's text kept in its place.
     @Test func redoTwiceAndUseTheOriginal() throws {

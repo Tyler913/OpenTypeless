@@ -66,6 +66,53 @@ import Testing
         }
     }
 
+    /// WO-168: a message that sends people to "Settings → a page" names one that exists, by its own name in every
+    /// language; the two about links name the page their switch is on. (Links moved to General, and both still said
+    /// "Keys & modes".)
+    @Test func messagesNamePagesThatExist() throws {
+        let sends = "in Settings → "
+        let pages = SettingsIndex.entries.filter { $0.kind == .page }
+        func named(_ english: String) -> SettingsIndex.Entry? {
+            guard let range = english.range(of: sends) else { return nil }
+            let rest = String(english[range.upperBound...])
+            return pages.filter { rest.hasPrefix($0.pageTitle?.en ?? "?") }
+                .max { ($0.pageTitle?.en.count ?? 0) < ($1.pageTitle?.en.count ?? 0) }
+        }
+        // As the app's code writes them: L("中文", "English").
+        let sources = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Sources/OpenTypeless")
+        let call = #/L\("([^"]*)",\s*"([^"]*in Settings → [^"]*)"\)/#
+        var links: [String] = []
+        var found = 0
+        for name in try FileManager.default.subpathsOfDirectory(atPath: sources.path) where name.hasSuffix(".swift") {
+            let code = try String(contentsOf: sources.appendingPathComponent(name), encoding: .utf8)
+            guard code.contains(sends) else { continue }
+            for match in code.matches(of: call) {
+                let chinese = String(match.output.1), english = String(match.output.2)
+                found += 1
+                let page = try #require(named(english), "\(english): no such page")
+                let title = try #require(page.pageTitle)
+                #expect(chinese.contains(title.zh), "\(chinese)")
+                if english.hasPrefix("Links ") { links.append(page.page) }
+            }
+        }
+        #expect(found >= 3)
+        let row = try #require(SettingsIndex.entries.first { $0.row?.en == "Let links start dictation" })
+        #expect(links == [row.page, row.page])
+        // And in the other languages.
+        let keys = Translations.table.keys.filter { $0.contains(sends) }
+        #expect(keys.count >= 4)
+        for key in keys {
+            let page = try #require(named(key), "\(key): no such page")
+            let title = try #require(page.pageTitle)
+            for (code, text) in Translations.table[key] ?? [:] {
+                let language = try #require(AppLanguage(rawValue: code))
+                #expect(text.contains(title.text(in: language)), "\(code): “\(text)” doesn't say “\(title.text(in: language))”")
+            }
+        }
+    }
+
     @Test func normalisingFoldsCaseAccentsAndWidth() {
         #expect(String(String.UnicodeScalarView(SettingsIndex.normalized("Périphérique"))) == "peripherique")
         #expect(String(String.UnicodeScalarView(SettingsIndex.normalized("ＭＩＣ"))) == "mic")

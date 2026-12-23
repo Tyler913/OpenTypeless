@@ -76,10 +76,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // on its own once the user moves on (WO-80), and Esc goes through again from then.
         controller.askCard.model.$stage
             .receive(on: RunLoop.main)
-            .sink { [weak self] stage in
-                guard let self else { return }
-                self.hotkey.swallowsEscape = self.controller.state != .idle || stage != .hidden
-            }
+            .sink { [weak self] _ in self?.updateSwallowsEscape() }
+            .store(in: &cancellables)
+        // So does a redo's capsule (WO-167): it goes up, or something else takes its place.
+        controller.hud.model.$phase
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in self?.updateSwallowsEscape() }
             .store(in: &cancellables)
 
         controller.$state
@@ -87,7 +89,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             .sink { [weak self] state in
                 // Esc cancels a dictation under way, and then shouldn't reach the focused app too.
                 // So does Esc closing a question's card (WO-75).
-                self?.hotkey.swallowsEscape = state != .idle || self?.controller.askCard.isShown == true
+                self?.updateSwallowsEscape()
                 self?.updateStatusIcon(state)
                 guard state == .idle else { return }
                 self?.updater.sessionBecameIdle()
@@ -161,6 +163,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // A manual launch opens Home; starting at login stays in the menu bar unless the user asked for Home then too.
             settingsWindow.show(page: .home, from: .launch)
         }
+    }
+
+    /// Esc is kept from the app in front while it stops something here: a dictation under way, a question's card, a redo
+    /// whose capsule shows (`SessionController.keepsEscape`).
+    private func updateSwallowsEscape() {
+        let keeps = controller.keepsEscape
+        if hotkey.swallowsEscape != keeps { hotkey.swallowsEscape = keeps }
     }
 
     /// The send key only means "finish and send" while a dictation is recording; otherwise it's the focused app's.

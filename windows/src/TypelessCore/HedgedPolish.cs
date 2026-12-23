@@ -30,7 +30,9 @@ public sealed record CancelledPolish(string Model, ProviderId Provider, RequestU
 /// Hedged clean-up: the primary route starts alone; if it hasn't produced its first token after
 /// <c>hedgeDelay</c>, or fails before then, the backup starts too. Whichever streams first is kept and
 /// the other is cancelled. A slow provider then costs at most <c>hedgeDelay</c> plus the backup's own
-/// first-token time, while the extra spend is limited to the slow tail.
+/// first-token time, while the extra spend is limited to the slow tail. With no <c>hedgeDelay</c> there's no race: the
+/// backup starts only once the primary has failed (an error, or its first-token deadline), for a model the speaker chose
+/// (WO-165).
 /// </summary>
 public static class HedgedPolish
 {
@@ -43,10 +45,13 @@ public static class HedgedPolish
     public const double DefaultHedgeDelay = 0.55;
 
     public static async Task<HedgedPolishResult> Run(string transcript, PolishRoute primary, PolishRoute? backup,
-                                                     double hedgeDelay = DefaultHedgeDelay, CancellationToken cancellationToken = default,
+                                                     double? hedgeDelay = DefaultHedgeDelay, CancellationToken cancellationToken = default,
                                                      Action<string>? onPartial = null, double? totalTimeout = null,
-                                                     double firstTokenTimeout = ApiClient.PolishFirstTokenTimeout)
+                                                     double firstTokenTimeout = ApiClient.PolishFirstTokenTimeout,
+                                                     RequestMeter? meter = null)
     {
+        // hedgeDelay: null starts the backup only when the primary fails (WO-165). meter: told what each request is billed
+        // at, also when this call is cancelled (WO-167).
         // totalTimeout: each route's whole request's cap, passed on to ApiClient.Polish (null: its own, by the transcript's
         // length); a mode's request has its own (WO-149, CustomModes.TotalTimeout). firstTokenTimeout: each route's
         // first-token deadline, passed on the same way; a mode's request has its own (WO-158, CustomModes.FirstTokenTimeout).
@@ -89,19 +94,34 @@ public static class HedgedPolish
             }, CancellationToken.None);
         }
 
-        _ = Task.Delay(TimeSpan.FromSeconds(hedgeDelay), timer.Token).ContinueWith(t =>
+        if (hedgeDelay is { } delay)
         {
-            if (!t.IsCanceled) events.Writer.TryWrite(new Event.HedgeTimer());
-        }, TaskScheduler.Default);
+            _ = Task.Delay(TimeSpan.FromSeconds(delay), timer.Token).ContinueWith(t =>
+            {
+                if (!t.IsCanceled) events.Writer.TryWrite(new Event.HedgeTimer());
+            }, TaskScheduler.Default);
+        }
+
+        var failures = new Dictionary<int, Exception>();
+        // Answers that came in after the other route had already won.
+        var late = new Dictionary<int, PolishResult>();
+
+        // What request `other`, sent and then cancelled, is billed at.
+        CancelledPolish Cancelled(int other) =>
+            new(routes[other].Options.Model, routes[other].Client.Endpoint.Id,
+                late.GetValueOrDefault(other)?.Usage
+                ?? ApiClient.EstimatedPolishUsage(transcript, routes[other].Options, Volatile.Read(ref streamed[other]) ?? ""));
+
+        // Whether the failed request `other` was cut off here, at its first-token deadline, with no race on: its prompt was
+        // read, so it's billed as a cancelled one is (WO-165). In a race a failure is never billed.
+        bool MissedItsDeadline(int other) =>
+            hedgeDelay is null && failures.TryGetValue(other, out var failure) && ApiException.From(failure).IsTimeout;
 
         try
         {
             Launch(0);
             int? winner = null;
             double? firstTokenAt = null;
-            var failures = new Dictionary<int, Exception>();
-            // Answers that came in after the other route had already won.
-            var late = new Dictionary<int, PolishResult>();
             await foreach (var e in events.Reader.ReadAllAsync(cancellationToken).ConfigureAwait(false))
             {
                 switch (e)
@@ -127,17 +147,14 @@ public static class HedgedPolish
                         }
                         var now = clock.Elapsed.TotalSeconds;
                         // Every other request that was sent and didn't fail was cancelled when this one won.
-                        var cancelled = new List<CancelledPolish>();
-                        for (var other = 0; other < routes.Length; other++)
-                        {
-                            if (other == index || cancels[other] == null || failures.ContainsKey(other)) continue;
-                            var usage = late.GetValueOrDefault(other)?.Usage
-                                ?? ApiClient.EstimatedPolishUsage(transcript, routes[other].Options, Volatile.Read(ref streamed[other]) ?? "");
-                            cancelled.Add(new CancelledPolish(routes[other].Options.Model, routes[other].Client.Endpoint.Id, usage));
-                        }
-                        return new HedgedPolishResult(result, routes[index].Options.Model, UsedBackup: index != 0,
-                                                      FirstTokenSeconds: firstTokenAt ?? now, TotalSeconds: now,
-                                                      Provider: routes[index].Client.Endpoint.Id, Cancelled: cancelled);
+                        var cancelled = Enumerable.Range(0, routes.Length)
+                            .Where(other => other != index && cancels[other] != null && (!failures.ContainsKey(other) || MissedItsDeadline(other)))
+                            .Select(Cancelled).ToList();
+                        var answer = new HedgedPolishResult(result, routes[index].Options.Model, UsedBackup: index != 0,
+                                                            FirstTokenSeconds: firstTokenAt ?? now, TotalSeconds: now,
+                                                            Provider: routes[index].Client.Endpoint.Id, Cancelled: cancelled);
+                        meter?.Add(answer);
+                        return answer;
                     case Event.Finished(var index, null, { } error):
                         // The chosen stream broke mid-way: its partial text is useless, so give up this round.
                         if (winner == index) ExceptionDispatchInfo.Throw(error);
@@ -152,6 +169,13 @@ public static class HedgedPolish
             }
             throw ApiException.Cancelled();
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // The whole call was cancelled: every request still out was sent, and is billed.
+            meter?.Add(Enumerable.Range(0, routes.Length)
+                .Where(other => cancels[other] != null && !failures.ContainsKey(other)).Select(Cancelled).ToList());
+            throw;
+        }
         finally
         {
             // Stops the timer and whichever request is still running.
@@ -164,5 +188,34 @@ public static class HedgedPolish
         public sealed record HedgeTimer : Event;
         public sealed record FirstToken(int Index) : Event;
         public sealed record Finished(int Index, PolishResult? Result, Exception? Error) : Event;
+    }
+}
+
+/// <summary>
+/// What the requests of one run of a clean-up or a mode are billed at, noted as each one ends (WO-167): an answer as it was
+/// reported, with the requests its hedge cancelled, and one cancelled with the whole run at the estimate a cancelled race
+/// already uses. A run that finishes is billed by its result (<see cref="SegmentedPolishResult.Billed"/>); one that's
+/// stopped has none, and is billed by this. Safe to use from any thread. As macOS'.
+/// </summary>
+public sealed class RequestMeter
+{
+    private readonly object _lock = new();
+    private readonly List<BilledRequest> _requests = [];
+
+    /// <summary>Every request noted so far.</summary>
+    public IReadOnlyList<BilledRequest> Billed
+    {
+        get { lock (_lock) return _requests.ToList(); }
+    }
+
+    internal void Add(HedgedPolishResult answer)
+    {
+        lock (_lock) _requests.Add(new BilledRequest(answer.Model, answer.Provider, answer.Result.Usage));
+        Add(answer.Cancelled ?? []);
+    }
+
+    internal void Add(IReadOnlyList<CancelledPolish> cancelled)
+    {
+        lock (_lock) _requests.AddRange(cancelled.Select(c => new BilledRequest(c.Model, c.Provider, c.Usage)));
     }
 }

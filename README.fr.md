@@ -96,9 +96,11 @@ Cliquez sur **Informations complémentaires → Exécuter quand même**. L’ins
 | Continuer mains libres | Appuyez une fois sur **Fn** | Appuyez une fois sur **Alt droite** |
 | Traduire en parlant | Ajoutez **Maj** | Ajoutez **Maj** |
 | Modifier à la voix le texte sélectionné | Ajoutez **Control (⌃)** | Ajoutez **Ctrl** |
+| Poser une question | Maintenez la touche choisie | Maintenez la touche choisie |
+| Utiliser l’un de vos modes | Maintenez la touche choisie | Maintenez la touche choisie |
 | Annuler | **Échap** | **Échap** |
 
-N’importe quelle touche ou combinaison convient ; changez-la sur la page Raccourci.
+N’importe quelle touche ou combinaison convient ; changez-la sur la page Touches et modes.
 
 ## Fonctionnalités
 
@@ -110,6 +112,8 @@ N’importe quelle touche ou combinaison convient ; changez-la sur la page Racco
 **Parler**
 - **Traduire en parlant.** Vos mots sortent dans la langue choisie.
 - **Modifier à la voix.** Sélectionnez du texte et dites « plus formel » ou « fais-en une liste ».
+- **Demander.** Maintenez sa touche et posez une question, sur le texte sélectionné si vous voulez ; la réponse s’ouvre sur une carte.
+- **Vos modes.** Écrivez une instruction, comme « réponds par un e-mail », et donnez-lui une touche, les apps où elle s’exécute, la sélection ou le presse-papiers comme contexte et son propre modèle.
 - **Aperçu en direct (bêta).** Voyez vos mots au-dessus de la capsule pendant que vous parlez.
 - **Sur l’appareil, sans clé.** La transcription peut aussi se faire sur votre ordinateur : gratuite, hors ligne et privée, un peu moins précise que les modèles dans le cloud. Elle prend aussi le relais hors connexion.
 
@@ -117,12 +121,16 @@ N’importe quelle touche ou combinaison convient ; changez-la sur la page Racco
 - **Le nettoyage à votre goût.** Désactivé, Légère, Standard ou Soignée, déjà réglé pour les apps de discussion, de mail et de code. Par app, vous pouvez aussi appuyer sur Entrée après l’insertion, comme dans Slack.
 - **Un vocabulaire qui apprend.** Ajoutez noms et jargon ; les mots corrigés après le collage sont appris tout seuls.
 - **Apprend votre façon d’écrire (facultatif).** Votre ponctuation et votre ton, tirés de vos dictées et corrections dans une courte note modifiable.
-- **Extraits.** Dites « mon e-mail » et le texte enregistré est inséré, mot pour mot.
+- **Extraits.** Dites « mon e-mail » et le texte enregistré est inséré, mot pour mot. `{date}`, `{time}`, `{clipboard}` et `{cursor}` se remplissent tout seuls.
+- **Refaire.** Nettoyez à nouveau une dictée passée ou appliquez-lui un mode. Les versions précédentes sont conservées.
 
 **Garder une trace**
 - **Historique et fichiers.** Chaque dictée se recherche, s’exporte et se réécoute, et les fichiers audio ou vidéo se transcrivent aussi.
+- **Sous-titres et horodatage.** Enregistrez un fichier transcrit en SRT ou en VTT, ou en texte horodaté.
 - **Bloc-notes.** Un bloc-notes où dicter, qui garde aussi une dictée qui n’avait nulle part où aller.
 - **Maîtrisez vos dépenses.** Mots, temps gagné et coût sur l’Accueil, avec une limite mensuelle facultative.
+- **Dossier de synchronisation.** Vos mots, extraits et réglages sont les mêmes sur tous les ordinateurs qui partagent un dossier, comme iCloud Drive ou OneDrive. Les clés API n’y vont jamais.
+- **Liens.** Les liens `opentypeless://` lancent une dictée, refont la dernière ou ouvrent une page, depuis Raccourcis, un lanceur ou un script.
 - **Neuf langues, mises à jour automatiques.** English, 简体中文, 日本語, 한국어, Español, Português, Français, Deutsch, Русский.
 
 <table>
@@ -131,8 +139,8 @@ N’importe quelle touche ou combinaison convient ; changez-la sur la page Racco
     <td width="50%" align="center"><img src="docs/images/history-windows.png" alt="Historique sur Windows : chaque dictée, avec recherche"><br><sub>Historique sur Windows : chaque dictée, avec recherche</sub></td>
   </tr>
   <tr>
-    <td width="50%" align="center"><img src="docs/images/models.png" alt="Modèles : un fournisseur et un modèle par étape"><br><sub>Modèles : un fournisseur et un modèle par étape</sub></td>
-    <td width="50%" align="center"><img src="docs/images/vocabulary.png" alt="Vocabulaire et style : vos termes, et ce qu’il apprend de vos corrections"><br><sub>Vocabulaire et style : vos termes, et ce qu’il apprend de vos corrections</sub></td>
+    <td width="50%" align="center"><img src="docs/images/models.png" alt="Fournisseurs d’IA : un fournisseur et un modèle par étape"><br><sub>Fournisseurs d’IA : un fournisseur et un modèle par étape</sub></td>
+    <td width="50%" align="center"><img src="docs/images/vocabulary.png" alt="Style : comment le nettoyage écrit votre texte"><br><sub>Style : comment le nettoyage écrit votre texte</sub></td>
   </tr>
 </table>
 
@@ -147,7 +155,7 @@ N’importe quelle touche ou combinaison convient ; changez-la sur la page Racco
 <details>
 <summary><b>Ce que garde le journal</b></summary>
 
-OpenTypeless garde un journal sur votre ordinateur (un fichier par jour dans le dossier `logs`, conservé 7 jours, 5 Mo par jour au plus) de ce qui s’est passé : durées, codes d’erreur et réglages par leur nom, jamais ce que vous avez dit, votre presse-papiers ni vos clés. Le journal n’est envoyé nulle part ; **Copier le diagnostic** dans Général → Mises à jour place un rapport dans le presse-papiers, à coller dans un rapport de bug si vous le souhaitez.
+OpenTypeless garde un journal sur votre ordinateur (un fichier par jour dans le dossier `logs`, conservé 7 jours, 5 Mo par jour au plus) de ce qui s’est passé : durées, codes d’erreur et réglages par leur nom, jamais ce que vous avez dit, votre presse-papiers ni vos clés. Le journal n’est envoyé nulle part ; **Copier le diagnostic** dans Général → À propos et diagnostic place un rapport dans le presse-papiers, à coller dans un rapport de bug si vous le souhaitez.
 
 </details>
 

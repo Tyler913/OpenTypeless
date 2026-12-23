@@ -17,19 +17,25 @@ public struct CustomMode: Codable, Equatable, Sendable, Identifiable {
     /// The model the mode's request asks the clean-up provider for (WO-161); nil (as an older settings file has it) is the
     /// clean-up's own model. Saved under "model" only when set.
     public var model: String?
+    /// The provider `model` was chosen from (WO-166, a `ProviderID`'s raw value): the mode asks for its model only while
+    /// that's the clean-up's provider (`CustomModes.model(of:provider:)`). nil with no model, and in a file 3.21.0 wrote
+    /// (see `CustomModes.withModelProviders`). One this version doesn't know is kept as it is. Saved under "modelProvider"
+    /// only with a model.
+    public var modelProvider: String?
 
     public init(id: String = UUID().uuidString, name: String, instruction: String, isOn: Bool = true,
-                context: ModeContext? = nil, model: String? = nil) {
+                context: ModeContext? = nil, model: String? = nil, modelProvider: String? = nil) {
         self.id = id
         self.name = name
         self.instruction = instruction
         self.isOn = isOn
         self.context = context
         self.model = model
+        self.modelProvider = modelProvider
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, name, instruction, isOn, context, model
+        case id, name, instruction, isOn, context, model, modelProvider
     }
 
     public init(from decoder: Decoder) throws {
@@ -44,6 +50,9 @@ public struct CustomMode: Codable, Equatable, Sendable, Identifiable {
         // WO-161: a model that isn't a string, or is blank, is none: the clean-up's.
         let rawModel: String? = (try? container.decodeIfPresent(String.self, forKey: .model)) ?? nil
         model = CustomModes.keptModel(rawModel)
+        // WO-166: likewise its provider, and none without a model.
+        let rawProvider: String? = (try? container.decodeIfPresent(String.self, forKey: .modelProvider)) ?? nil
+        modelProvider = CustomModes.keptModelProvider(rawProvider, model: model)
     }
 }
 
@@ -118,17 +127,41 @@ public enum CustomModes {
     /// A mode's request's first-token deadline, in seconds (WO-158): the clean-up's 10, plus a second for every whole
     /// 1,000 tokens of `transcript` (`tokenEstimate`, integer division), and at most 45. A long file's prompt can take a
     /// queued or reasoning model a while to start answering; a dictation under 1,000 tokens keeps exactly 10.
-    public static func firstTokenTimeout(transcript: String) -> Double {
-        Double(min(45, 10 + tokenEstimate(transcript) / 1_000))
+    /// `ownModel` (WO-165): the mode's own model was chosen, and may think first, so it has `ownModelFirstToken` at least.
+    public static func firstTokenTimeout(transcript: String, ownModel: Bool = false) -> Double {
+        let seconds = Double(min(45, 10 + tokenEstimate(transcript) / 1_000))
+        return ownModel ? max(ownModelFirstToken, seconds) : seconds
     }
 
+    /// The least a mode's own model has until its first token, in seconds (WO-165).
+    public static let ownModelFirstToken: Double = 20
+
+    /// How long a mode's request on `transcript` runs alone before the backup joins it, in seconds (WO-165): the clean-up's
+    /// 0.55 up to 1,000 tokens, then more, since a long prompt starts slowly at any provider, and at most 5. A mode whose
+    /// own model applies has no such race (see `run`).
+    public static func hedgeDelay(transcript: String) -> Double { hedgeDelay(tokens: tokenEstimate(transcript)) }
+
+    /// `hedgeDelay(transcript:)` for a prompt of `tokens` tokens.
+    static func hedgeDelay(tokens: Int) -> Double {
+        min(5, HedgedPolish.defaultHedgeDelay + Double(max(0, tokens - 1_000)) / promptTokensPerSecond)
+    }
+
+    /// How many tokens of a long prompt a provider reads in a second before its first token, for `hedgeDelay`. An estimate
+    /// (WO-165), not a measurement: only the 0.55 s was measured, on short prompts.
+    static let promptTokensPerSecond: Double = 4_000
+
     /// What a redo as the mode `modeName` says when its answer can't go in (WO-149): on a file whose request timed out
-    /// (`timedOut`, WO-158), that it took too long to start and what to try; on a file whose answer was cut off, that it
-    /// was too long for one request and what works better; otherwise that it couldn't run.
-    public static func redoFailure(modeName: String, isFile: Bool, fallback: PolishFallback?, timedOut: Bool = false) -> String {
+    /// (`timedOut`, WO-158), that it took too long and what to try, which is the mode's own model when that's the one asked
+    /// (`ownModel`, WO-168); on a file whose answer was cut off, that it was too long for one request and what works
+    /// better; otherwise that it couldn't run.
+    public static func redoFailure(modeName: String, isFile: Bool, fallback: PolishFallback?, timedOut: Bool = false,
+                                   ownModel: Bool = false) -> String {
         if isFile, timedOut {
-            return L("“\(modeName)”迟迟没有开始回答——请重试，或换一个更快的整理模型",
-                     "“\(modeName)” took too long to start answering — try again, or choose a faster clean-up model")
+            return ownModel
+                ? L("“\(modeName)”回答得太慢——请重试，或给它换一个更快的模型",
+                    "“\(modeName)” took too long to answer — try again, or choose a faster model for it")
+                : L("“\(modeName)”回答得太慢——请重试，或换一个更快的整理模型",
+                    "“\(modeName)” took too long to answer — try again, or choose a faster clean-up model")
         }
         if isFile, fallback == .truncated {
             return L("“\(modeName)”的结果太长，一次请求写不完——长文件最适合用做总结的模式",
@@ -223,9 +256,7 @@ public enum CustomModes {
         for mode in modes {
             guard !kept.contains(where: { $0.id == mode.id }),
                   validate(name: mode.name, instruction: mode.instruction, existing: kept) == nil else { continue }
-            kept.append(CustomMode(id: mode.id, name: trimmedName(mode.name), instruction: trimmedInstruction(mode.instruction),
-                                   isOn: mode.isOn, context: mode.context == .nothing ? nil : mode.context,
-                                   model: keptModel(mode.model)))
+            kept.append(tidied(mode))
         }
         return (kept, modes.count - kept.count)
     }
@@ -234,6 +265,59 @@ public enum CustomModes {
     public static func keptModel(_ model: String?) -> String? {
         guard let trimmed = model?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty else { return nil }
         return trimmed
+    }
+
+    /// The provider kept with a mode's `model` (WO-166): `provider` as it is, one this version doesn't know included, and
+    /// nil for a blank one or without a model.
+    public static func keptModelProvider(_ provider: String?, model: String?) -> String? {
+        guard keptModel(model) != nil, let provider,
+              !provider.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        return provider
+    }
+
+    /// `mode` as it's kept: its texts trimmed, and "nothing" for its context, a blank model, and a provider without a model
+    /// as none.
+    public static func tidied(_ mode: CustomMode) -> CustomMode {
+        CustomMode(id: mode.id, name: trimmedName(mode.name), instruction: trimmedInstruction(mode.instruction), isOn: mode.isOn,
+                   context: mode.context == .nothing ? nil : mode.context, model: keptModel(mode.model),
+                   modelProvider: keptModelProvider(mode.modelProvider, model: mode.model))
+    }
+
+    // MARK: A mode's own model and its provider (WO-166)
+
+    /// The model `mode`'s requests ask for instead of the clean-up's, with `provider` as the clean-up's: its own, when it
+    /// was chosen from that provider; nil when it has none, or when its model is another provider's (kept, so switching back
+    /// brings it back). One with no provider stored is taken as `provider`'s, as `withModelProviders` makes it.
+    public static func model(of mode: CustomMode, provider: ProviderID) -> String? {
+        guard let model = keptModel(mode.model) else { return nil }
+        guard let own = keptModelProvider(mode.modelProvider, model: model) else { return model }
+        return own == provider.rawValue ? model : nil
+    }
+
+    /// `mode` with `model` chosen for it from `provider`'s models; nil: the clean-up's, and no provider.
+    public static func choosing(_ model: String?, from provider: ProviderID, for mode: CustomMode) -> CustomMode {
+        var changed = mode
+        changed.model = keptModel(model)
+        changed.modelProvider = changed.model == nil ? nil : provider.rawValue
+        return changed
+    }
+
+    /// `mode` as Settings keeps it in place of `was` (WO-166), tidied: a model that was changed without its provider was
+    /// chosen from `provider`, the clean-up's now.
+    public static func updated(_ mode: CustomMode, was: CustomMode, provider: ProviderID) -> CustomMode {
+        let kept = tidied(mode)
+        guard kept.model != nil,
+              kept.modelProvider == nil || (kept.model != was.model && kept.modelProvider == was.modelProvider) else { return kept }
+        return choosing(kept.model, from: provider, for: kept)
+    }
+
+    /// `modes`, read from Settings or an imported file, with every model that has no provider (3.21.0 wrote none) taken as
+    /// `provider`'s: the clean-up's as they're read (WO-166).
+    public static func withModelProviders(_ modes: [CustomMode], provider: ProviderID) -> [CustomMode] {
+        modes.map { mode in
+            guard keptModel(mode.model) != nil, keptModelProvider(mode.modelProvider, model: mode.model) == nil else { return mode }
+            return choosing(mode.model, from: provider, for: mode)
+        }
     }
 
     /// The modes saved in `data` (a JSON array, as `encode` writes it), as `kept` takes them.
@@ -329,10 +413,12 @@ public enum CustomModes {
         dressed.options.customInstruction = instruction
         dressed.options.customAppPreferences = appPreferences.isEmpty ? nil : appPreferences
         dressed.options.customContext = context.isEmpty ? nil : context
-        if let model = keptModel(model), model != dressed.options.model {
+        let own = keptModel(model)
+        dressed.options.customOwnModel = own != nil
+        if let own, own != dressed.options.model {
             // The route's OpenRouter metadata and host were for its own model: the session builds the mode's route with
             // the mode's model (and its own), so here they're only dropped.
-            dressed.options.model = model
+            dressed.options.model = own
             dressed.options.modelInfo = nil
             dressed.options.host = nil
         }
@@ -341,11 +427,11 @@ public enum CustomModes {
 
     /// The clean-up's `primary` route and its `backup` as `mode`'s request goes by them (WO-161): both with the
     /// instruction, the app's preferences and the context (`route`); the primary asks for the mode's own model when it has
-    /// one, and the backup keeps the backup's model.
+    /// one from the primary's provider (WO-166, `model(of:provider:)`), and the backup keeps the backup's model.
     public static func routes(primary: PolishRoute, backup: PolishRoute?, mode: CustomMode, appPreferences: String = "",
                               context: String = "") -> (primary: PolishRoute, backup: PolishRoute?) {
         let first = route(primary, instruction: mode.instruction, appPreferences: appPreferences, context: context,
-                          model: mode.model)
+                          model: model(of: mode, provider: primary.client.endpoint.id))
         let second = backup.map { route($0, instruction: mode.instruction, appPreferences: appPreferences, context: context) }
         return (first, second)
     }
@@ -381,12 +467,17 @@ public enum CustomModes {
 
     /// The answer to `transcript` with the routes' instruction (their options' `customInstruction`, which must be set):
     /// one request on the whole transcript, never in parts (the instruction may restructure it), hedged between the routes
-    /// and sent a second time after a transient failure, as a clean-up is. The result has one part; its text is empty and
-    /// its fallback says why when the answer can't go in. Throws when no answer came back.
+    /// (after `hedgeDelay`) and sent a second time after a transient failure, as a clean-up is. The mode's own model
+    /// (`PolishOptions.customOwnModel`) isn't raced: the speaker chose it, and it may think first, so the backup only
+    /// answers once it has failed (WO-165). The result has one part; its text is empty and its fallback says why when the
+    /// answer can't go in. Throws when no answer came back. `deadline`: the first-token deadline, for a test;
+    /// `firstTokenTimeout`'s otherwise. `meter`: told what each request is billed at, for a run that's stopped (WO-167).
     public static func run(
         transcript: String,
         primary: PolishRoute,
         backup: PolishRoute?,
+        deadline: Double? = nil,
+        meter: RequestMeter? = nil,
         onPartial: (@Sendable (String) -> Void)? = nil
     ) async throws -> SegmentedPolishResult {
         let start = ProcessInfo.processInfo.systemUptime
@@ -394,11 +485,14 @@ public enum CustomModes {
         let answer: HedgedPolishResult
         // WO-149: its own cap, by the answer it may write; WO-158: its own first-token deadline, by its prompt.
         let total = totalTimeout(transcript: transcript)
-        let firstToken = firstTokenTimeout(transcript: transcript)
+        let ownModel = primary.options.customOwnModel
+        let firstToken = deadline ?? firstTokenTimeout(transcript: transcript, ownModel: ownModel)
+        let delay: Double? = ownModel ? nil : hedgeDelay(transcript: transcript)
         do {
             answer = try await policy.run { _ in
-                try await HedgedPolish.run(transcript: transcript, primary: primary, backup: backup, totalTimeout: total,
-                                           firstTokenTimeout: firstToken, onPartial: onPartial)
+                try await HedgedPolish.run(transcript: transcript, primary: primary, backup: backup, hedgeDelay: delay,
+                                           totalTimeout: total, firstTokenTimeout: firstToken, meter: meter,
+                                           onPartial: onPartial)
             }
         } catch {
             throw APIError.from(error)
@@ -409,6 +503,24 @@ public enum CustomModes {
         let part = SegmentedPolishResult.Part(transcript: transcript, answer: answer, fallback: unusable, error: nil)
         return SegmentedPolishResult(text: text, parts: [part], firstTokenSeconds: answer.firstTokenSeconds,
                                      totalSeconds: ProcessInfo.processInfo.systemUptime - start)
+    }
+}
+
+/// Which modes have said that the backup answered for their own model (WO-165): once each for as long as the app runs, so
+/// an outage doesn't say it at every dictation. As Windows'.
+public struct ModeBackupNotices: Equatable, Sendable {
+    private var told: Set<String> = []
+
+    public init() {}
+
+    /// The notice for `mode`'s `answer`, with `provider` as the clean-up's: nil when the mode has no model of its own there,
+    /// when that model answered (the backup may be the same one), and once it has been said for this mode.
+    public mutating func notice(for mode: CustomMode, provider: ProviderID, answer: SegmentedPolishResult) -> String? {
+        guard let own = CustomModes.model(of: mode, provider: provider),
+              let backup = answer.answers.first(where: { $0.usedBackup }),
+              backup.provider != provider || backup.model != own, told.insert(mode.id).inserted else { return nil }
+        return L("“\(mode.name)”用了备用模型：它自己的模型没有回答",
+                 "“\(mode.name)” ran on the backup model: its own didn't answer")
     }
 }
 
@@ -438,7 +550,7 @@ public struct ModeSpeculation: Equatable, Sendable {
     public var translation: String?
     /// The context it's sent with (WO-152: the selection or the clipboard, capped; "" for none). Compared, never logged.
     public var context: String
-    /// The mode's own model (WO-161, `CustomMode.model`); "" for the clean-up's.
+    /// The mode's own model where it applies (WO-161, WO-166: `CustomModes.model(of:provider:)`); "" for the clean-up's.
     public var model: String
 
     public init(transcript: String, modeID: String?, instruction: String, translation: String? = nil, context: String = "",

@@ -111,7 +111,7 @@ public partial class App : Application
         {
             // Esc cancels a dictation under way, and then shouldn't reach the focused app too.
             // So does Esc closing a question's card (WO-75).
-            _hotkey.SwallowsEscape = _controller.State != TypelessCore.SessionPhase.Idle || _controller.AskCard.IsShown;
+            _hotkey.SwallowsEscape = _controller.KeepsEscape;
             UpdateSendKey();
             _tray.SetState(_controller.State);
             if (_controller.State != TypelessCore.SessionPhase.Idle) return;
@@ -121,8 +121,9 @@ public partial class App : Application
         };
         // A question's card shows or goes: Esc closes it, and isn't typed into the app in front meanwhile. The card goes
         // on its own once the user moves on (WO-80), and Esc goes through again from then.
-        _controller.AskCard.ShownChanged += () =>
-            _hotkey.SwallowsEscape = _controller.State != TypelessCore.SessionPhase.Idle || _controller.AskCard.IsShown;
+        _controller.AskCard.ShownChanged += () => _hotkey.SwallowsEscape = _controller.KeepsEscape;
+        // So does a redo's capsule (WO-167): it goes up, or something else takes its place.
+        _controller.Hud.Model.PhaseChanged += () => _hotkey.SwallowsEscape = _controller.KeepsEscape;
         _controller.OpenSettingsRequested += page => ShowSettings(SettingsPageInfo.Parse(page), SettingsOpenSource.Link);
         // The capsule's "No sound · Change": on its section, instead of the page's setup issue.
         _controller.LandSettingsRequested += (pageName, section, row) =>

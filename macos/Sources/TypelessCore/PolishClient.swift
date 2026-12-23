@@ -56,6 +56,9 @@ public struct PolishOptions: Sendable {
     /// `CustomMode.context`), sent in the mode's prompt as data after the app's preferences; nil or "" sends none. Never
     /// logged.
     public var customContext: String? = nil
+    /// With `customInstruction`, `model` is the mode's own, which the speaker chose, and not the clean-up's (WO-165): the
+    /// backup then waits for it to fail instead of racing it (see `CustomModes.run`).
+    public var customOwnModel = false
 
     public init(model: String, vocabulary: [String] = [], misheard: [Correction] = [], extraInstructions: String = "",
                 modelInfo: APIClient.ModelInfo? = nil, systemPromptOverride: String? = nil, host: String? = nil,
@@ -320,7 +323,10 @@ extension APIClient {
         onPartial: (@Sendable (String) -> Void)? = nil
     ) async throws -> PolishResult {
         // An edit streams out its selection rewritten, so that is what takes time.
-        let limits = StreamLimits(idle: idleTimeout,
+        // Nothing at all may come before the first word (a provider that sends no keep-alive comments), so the idle
+        // timeout never cuts a first-token deadline longer than the clean-up's short (WO-165): a mode's can be longer.
+        let idle = firstTokenTimeout > Self.polishFirstTokenTimeout ? max(idleTimeout, firstTokenTimeout) : idleTimeout
+        let limits = StreamLimits(idle: idle,
                                   total: totalTimeout ?? Self.polishTimeout(for: (options.selection ?? "") + transcript),
                                   firstToken: firstTokenTimeout)
         let bareKey = Self.bareKey(endpoint.baseURL, options.model)

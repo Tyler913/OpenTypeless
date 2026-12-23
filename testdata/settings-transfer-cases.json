@@ -1,5 +1,5 @@
 {
-  "_comment": "Shared by the macOS (swift-testing) and Windows (xUnit) test suites, so both apps read a settings file the same way (SettingsTransfer.read / SettingsTransfer.Read). platform is the app reading it; file is the file's JSON. expected is {\"error\": \"notSettings\"} or the names taken (values), the names left out (skipped), and whether the file came from another platform.",
+  "_comment": "Shared by the macOS (swift-testing) and Windows (xUnit) test suites, so both apps read a settings file the same way (SettingsTransfer.read / SettingsTransfer.Read). platform is the app reading it; file is the file's JSON. expected is {\"error\": \"notSettings\"} or the names taken (values), the names left out (skipped), and whether the file came from another platform. WO-166: savedModes is the text the modes are saved as after the import (the clean-up's provider is the file's polishProvider), which a second export and import leave as it is: a mode without a model is byte for byte what 3.21.0 wrote.",
   "cases": [
     {
       "name": "same platform takes everything it knows",
@@ -383,6 +383,95 @@
         "profileModes": [
           "deleted"
         ]
+      }
+    },
+    {
+      "name": "WO-166: a file 3.21.0 wrote: a model without its provider is the file's clean-up provider's",
+      "platform": "macOS",
+      "file": {
+        "format": "OpenTypeless settings",
+        "version": 1,
+        "app": "3.21.0",
+        "platform": "macOS",
+        "settings": {
+          "polishProvider": "openai",
+          "polishModel": "gpt-5-nano",
+          "customModes": [
+            {
+              "context": "selection",
+              "id": "mode-email",
+              "instruction": "Turn what I said into a reply email.",
+              "isOn": true,
+              "name": "Email reply"
+            },
+            {
+              "id": "mode-notes",
+              "instruction": "Turn it into notes.",
+              "isOn": true,
+              "model": "gpt-5-mini",
+              "name": "Meeting notes"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "values": [
+          "customModes",
+          "polishModel",
+          "polishProvider"
+        ],
+        "skipped": [],
+        "otherPlatform": false,
+        "keptModes": [
+          "Email reply",
+          "Meeting notes"
+        ],
+        "savedModes": "[{\"context\":\"selection\",\"id\":\"mode-email\",\"instruction\":\"Turn what I said into a reply email.\",\"isOn\":true,\"name\":\"Email reply\"},{\"id\":\"mode-notes\",\"instruction\":\"Turn it into notes.\",\"isOn\":true,\"model\":\"gpt-5-mini\",\"modelProvider\":\"openai\",\"name\":\"Meeting notes\"}]"
+      }
+    },
+    {
+      "name": "WO-166: a provider this version doesn't know is kept",
+      "platform": "macOS",
+      "file": {
+        "format": "OpenTypeless settings",
+        "version": 1,
+        "app": "3.21.0",
+        "platform": "macOS",
+        "settings": {
+          "polishProvider": "openai",
+          "polishModel": "gpt-5-nano",
+          "customModes": [
+            {
+              "context": "selection",
+              "id": "mode-email",
+              "instruction": "Turn what I said into a reply email.",
+              "isOn": true,
+              "name": "Email reply"
+            },
+            {
+              "id": "mode-notes",
+              "instruction": "Turn it into notes.",
+              "isOn": true,
+              "model": "gpt-5-mini",
+              "modelProvider": "futureai",
+              "name": "Meeting notes"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "values": [
+          "customModes",
+          "polishModel",
+          "polishProvider"
+        ],
+        "skipped": [],
+        "otherPlatform": false,
+        "keptModes": [
+          "Email reply",
+          "Meeting notes"
+        ],
+        "savedModes": "[{\"context\":\"selection\",\"id\":\"mode-email\",\"instruction\":\"Turn what I said into a reply email.\",\"isOn\":true,\"name\":\"Email reply\"},{\"id\":\"mode-notes\",\"instruction\":\"Turn it into notes.\",\"isOn\":true,\"model\":\"gpt-5-mini\",\"modelProvider\":\"futureai\",\"name\":\"Meeting notes\"}]"
       }
     }
   ]

@@ -20,11 +20,11 @@ The installer isn't code-signed. Click **More info → Run anyway**. No administ
 
 ### Tapping Fn opens the emoji picker (macOS)
 
-Set **System Settings → Keyboard → "Press 🌐 key to"** to **Do Nothing**. Or pick another shortcut on the Shortcut page.
+Set **System Settings → Keyboard → "Press 🌐 key to"** to **Do Nothing**. Or pick another shortcut on the **Keys & modes** page.
 
 ### Right Alt types characters on my German or French keyboard (Windows)
 
-On those layouts Right Alt is AltGr, which types characters such as @ and €. If you need it for typing, pick another shortcut on the Shortcut page.
+On those layouts Right Alt is AltGr, which types characters such as @ and €. If you need it for typing, pick another shortcut on the **Keys & modes** page.
 
 ### Nothing was pasted in this app
 
@@ -40,7 +40,7 @@ If the cursor isn't in a text field, or another app came to the front, the text 
 
 ### How much does it cost?
 
-The app is free (MIT). You pay your provider for what you use, with your own key. Home shows an estimate of this month's spend. You can set a monthly limit on the Models page: it reminds you at 80% and at 100%, but never stops dictation. On-device recognition costs nothing.
+The app is free (MIT). You pay your provider for what you use, with your own key. Home shows an estimate of this month's spend. You can set a monthly limit on the **AI providers** page: it reminds you at 80% and at 100%, but never stops dictation. On-device recognition costs nothing.
 
 ### Where are my keys, recordings and logs?
 
@@ -49,8 +49,8 @@ Recordings, history, settings and logs are in one folder (on Windows, keys are n
 - macOS: `~/Library/Application Support/OpenTypeless`
 - Windows: `%LOCALAPPDATA%\OpenTypeless`
 
-Recordings are kept for a month by default; change it on the History page. Keys are in `credentials.json` (readable only by you) on macOS, and in Windows Credential Manager on Windows. The log, `app.log`, holds at most 2 MB of timings and error codes, never what you said.
+Recordings are kept for a month by default; change it on the History page. Keys are in `credentials.json` (readable only by you) on macOS, and in Windows Credential Manager on Windows. The log is a file a day in the `logs` folder, kept for 7 days and at most 5 MB a day: timings, error codes and settings by name, never what you said.
 
 ### How do I report a problem?
 
-Open Settings → General → Updates and click **Copy diagnostics**. It copies your settings, recent timings and the end of the log, with no dictated text and no keys. Paste it into a [new issue](https://github.com/Tyler913/OpenTypeless/issues/new).
+Open Settings → General → About & diagnostics and click **Copy diagnostics**. It copies your settings, recent timings and the end of the log, with no dictated text and no keys. Paste it into a [new issue](https://github.com/Tyler913/OpenTypeless/issues/new).

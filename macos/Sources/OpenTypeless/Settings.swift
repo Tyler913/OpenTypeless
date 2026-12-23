@@ -303,11 +303,9 @@ final class AppSettings: ObservableObject {
         guard let index = customModes.firstIndex(where: { $0.id == mode.id }),
               CustomModes.validate(name: mode.name, instruction: mode.instruction, existing: customModes,
                                    editing: mode.id) == nil else { return false }
-        // Its context (WO-152) is kept as it's given; "nothing" is kept as none. Its model (WO-161) trimmed, blank as none.
-        customModes[index] = CustomMode(id: mode.id, name: CustomModes.trimmedName(mode.name),
-                                        instruction: CustomModes.trimmedInstruction(mode.instruction), isOn: mode.isOn,
-                                        context: mode.context == .nothing ? nil : mode.context,
-                                        model: CustomModes.keptModel(mode.model))
+        // Its context (WO-152) is kept as it's given; "nothing" is kept as none. Its model (WO-161) trimmed, blank as none,
+        // and the clean-up provider's when it was changed just now (WO-166).
+        customModes[index] = CustomModes.updated(mode, was: customModes[index], provider: polishProvider)
         saveCustomModes()
         return true
     }
@@ -364,9 +362,15 @@ final class AppSettings: ObservableObject {
     }
 
     /// Reads the modes and their slots as saved: the modes as `CustomModes.decode` keeps them, the slots of modes that
-    /// are there.
+    /// are there. A model saved without its provider (3.21.0, or a settings file it wrote) is the clean-up provider's as it
+    /// is now, and saved so (WO-166): a later switch then leaves the mode on the clean-up's model instead of asking the new
+    /// provider for it.
     private func loadCustomModes() {
-        customModes = CustomModes.decode(UserDefaults.standard.data(forKey: "customModes")).modes
+        let saved = CustomModes.decode(UserDefaults.standard.data(forKey: "customModes")).modes
+        // As stored, which an import has just written.
+        let provider = UserDefaults.standard.string(forKey: "polishProvider").flatMap { ProviderID(rawValue: $0) } ?? .openrouter
+        customModes = CustomModes.withModelProviders(saved, provider: provider)
+        if customModes != saved { UserDefaults.standard.set(CustomModes.encode(customModes), forKey: "customModes") }
         let stored = (UserDefaults.standard.dictionary(forKey: "customModeSlots") as? [String: String]) ?? [:]
         var slots: [Int: String] = [:]
         for (key, id) in stored { if let slot = Int(key) { slots[slot] = id } }

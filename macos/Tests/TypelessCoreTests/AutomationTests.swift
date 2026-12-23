@@ -135,6 +135,21 @@ import Testing
                 let taken = (plan.values["customModes"] as? [[String: Any]] ?? []).compactMap { $0["name"] as? String }
                 #expect(taken == keptModes, "\(name)")
             }
+            // WO-166: the text the modes are saved as, and the same once more through a file.
+            if let savedModes = expected["savedModes"] as? String {
+                let provider = try #require(ProviderID(rawValue: plan.values["polishProvider"] as? String ?? ""))
+                let taken = CustomModes.decode(try JSONSerialization.data(withJSONObject: plan.values["customModes"] ?? [Any]())).modes
+                let saved = CustomModes.encode(CustomModes.withModelProviders(taken, provider: provider))
+                #expect(String(decoding: saved, as: UTF8.self) == savedModes, "\(name)")
+                var values = plan.values
+                values["customModes"] = try JSONSerialization.jsonObject(with: saved)
+                let platform = item["platform"] as! String
+                let exported = SettingsTransfer.export(values, platform: platform, appVersion: "3.22.0",
+                                                       date: Date(timeIntervalSince1970: 0))
+                let second = try SettingsTransfer.read(exported, platform: platform)
+                let again = CustomModes.decode(try JSONSerialization.data(withJSONObject: second.values["customModes"] ?? [Any]())).modes
+                #expect(String(decoding: CustomModes.encode(again), as: UTF8.self) == savedModes, "\(name)")
+            }
             // WO-135: what each imported profile's mode runs, given the modes the file brings.
             if let profileModes = expected["profileModes"] as? [String] {
                 let modes = CustomModes.decode(try? JSONSerialization.data(withJSONObject: plan.values["customModes"] ?? [Any]())).modes

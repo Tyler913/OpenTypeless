@@ -275,7 +275,12 @@ public sealed partial class SessionController
     {
         // Watched from now on, so the first dictation already knows whether the network is down.
         NetworkStatus.Start();
-        _session.PhaseChanged += () => StateChanged?.Invoke();
+        _session.PhaseChanged += () =>
+        {
+            // The capsule is the dictation's from now on, whatever redo it showed (WO-167).
+            if (State != SessionPhase.Idle) _redoRuns.CapsuleTaken();
+            StateChanged?.Invoke();
+        };
         _editWatcher.OnCorrections = (corrections, quiet) =>
         {
             if (!_settings.LearnFromEdits) return;
@@ -302,8 +307,8 @@ public sealed partial class SessionController
         {
             if (_sink.IsRecording) _dispatcher.TryEnqueue(() => hudModel.Push(level));
         };
-        // The capsule's buttons: ✕ (and ■ while processing) is Esc, ↑ is letting go of the key.
-        hudModel.CancelRequested += EscapePressed;
+        // The capsule's buttons: ✕ (and ■ while processing) is Esc for what the capsule shows, ↑ is letting go of the key.
+        hudModel.CancelRequested += CapsuleCancelled;
         hudModel.FinishRequested += FinishPressed;
         hudModel.ChangeMicrophoneRequested += ChangeMicrophone;
         // The Ask card gone for good (✕, Esc, Insert, Copy, Scratchpad, the idle clock, a key or a click elsewhere): its
@@ -738,16 +743,41 @@ public sealed partial class SessionController
 
     public void EscapePressed()
     {
-        // Between dictations, Esc closes a question's card (see AskCardController), and the hook keeps that one Esc from
-        // the app in front. Once the card is gone (on its own too, WO-80), Esc goes through again.
-        if (State == SessionPhase.Idle && AskCard.IsShown)
+        switch (EscapeTargetNow)
         {
-            Note("ask card closed (Esc)");
-            AskCard.Escape();
-            return;
+            case EscapeTarget.AskCard:
+                // Between dictations, Esc closes a question's card (see AskCardController), and the hook keeps that one Esc
+                // from the app in front. Once the card is gone (on its own too, WO-80), Esc goes through again.
+                Note("ask card closed (Esc)");
+                AskCard.Escape();
+                break;
+            case EscapeTarget.Redo:
+                StopRedo();
+                break;
+            default:
+                CarryOut(_session.Escape(RecordedSeconds), reason: "Esc");
+                break;
         }
-        CarryOut(_session.Escape(RecordedSeconds), reason: "Esc");
     }
+
+    /// <summary>
+    /// The capsule's ✕, or its ■ while it works: as Esc, but a click on a redo's capsule stops the redo, also with a
+    /// question's card over it (WO-167).
+    /// </summary>
+    private void CapsuleCancelled()
+    {
+        if (State == SessionPhase.Idle && RedoShown) StopRedo();
+        else EscapePressed();
+    }
+
+    /// <summary>What Esc stops right now.</summary>
+    private EscapeTarget EscapeTargetNow => EscapeTargets.Of(State, AskCard.IsShown, RedoShown);
+
+    /// <summary>Whether the capsule shows a redo at work.</summary>
+    private bool RedoShown => _redoRuns.ShowsCapsule && Hud.Model.Phase is HudPhase.Working;
+
+    /// <summary>Whether the keyboard hook keeps the next Esc from the app in front (<see cref="HotkeyMonitor.SwallowsEscape"/>): it stops something that shows.</summary>
+    public bool KeepsEscape => EscapeTargetNow.KeepsKey();
 
     /// <summary>
     /// The capsule's "No sound from … · Change": the recording has heard nothing, so it goes as with Esc, and Settings
@@ -1461,9 +1491,11 @@ public sealed partial class SessionController
             // WO-144: the mode's request started while the speaker paused, when it's for this very transcript, mode and
             // instruction (see ModeSpeculation.Reuses); otherwise it's dropped, and billed if it's in.
             // WO-161: the mode's own model, when it has one. Its ID isn't secret.
-            if (CustomModes.KeptModel(custom.Model) is { } modeModel) Note($"mode model: {modeModel}");
-            var released = new ModeSpeculation(layout.Text, custom.Id, custom.Instruction, translation?.Id, modeContextText,
-                                               CustomModes.KeptModel(custom.Model) ?? "");
+            // It applies only while its provider is the clean-up's (WO-166).
+            var ownModel = CustomModes.Model(custom, _settings.PolishProvider);
+            if (ownModel != null) Note($"mode model: {ownModel}");
+            else if (custom.Model != null) Note("mode model: another provider's → the clean-up's");
+            var released = new ModeSpeculation(layout.Text, custom.Id, custom.Instruction, translation?.Id, modeContextText, ownModel ?? "");
             SpeculativeMode? takenOver = null;
             if (_speculativeMode is { } speculativeMode)
             {
@@ -1738,6 +1770,12 @@ public sealed partial class SessionController
             var delivery = await Deliver(layout.Around(text), notice, generation, dictation, token, watchEdits: !translated,
                                          caret: snippetResult.CaretFromEnd > 0 ? (expanded, snippetResult.CaretFromEnd) : default((string, int)?));
             if (record.Timing != null) record.Timing.Delivery = delivery;
+            // WO-165: the backup answered for the mode's own model: said after what the capsule says about the text itself.
+            if (custom != null && !customFailed && polished != null && !token.IsCancellationRequested
+                && _modeBackupNotices.Notice(custom, _settings.PolishProvider, polished) is { } told)
+            {
+                Hud.ShowWhenFree(new HudPhase.Error(told), 3);
+            }
         }
         // Esc came before the text was in place (or while it went in): Cancel has kept the record as cancelled, and so
         // it stays, now with its clean-up.
@@ -2066,24 +2104,26 @@ public sealed partial class SessionController
 
     /// <summary>
     /// The answer to <paramref name="body"/> by custom mode <paramref name="mode"/> (WO-124, see <see cref="CustomModes.Run"/>):
-    /// one request, hedged with the backup route, the instruction in its own prompt (<see cref="CustomModePrompt"/>).
+    /// one request, with the backup route behind it, the instruction in its own prompt (<see cref="CustomModePrompt"/>).
     /// Neither the cursor's surroundings nor the speaker's style preferences go with it: the instruction is the speaker's own.
     /// </summary>
-    /// <remarks><paramref name="context"/>: the selection or the clipboard the mode takes (WO-152), "" for none, as a redo sends.</remarks>
+    /// <remarks><paramref name="context"/>: the selection or the clipboard the mode takes (WO-152), "" for none, as a redo
+    /// sends. <paramref name="meter"/>: a redo's, told what each request is billed at (WO-167).</remarks>
     private async Task<SegmentedPolishResult> CustomAnswer(string body, CustomMode mode, DictationSettings dictation, Action<string>? onPartial,
-                                                           CancellationToken token, string context = "")
+                                                           CancellationToken token, string context = "", RequestMeter? meter = null)
     {
         var (primary, backup) = CustomRoutes(mode, dictation, context);
-        return await CustomModes.Run(body, primary, backup, onPartial, token);
+        return await CustomModes.Run(body, primary, backup, onPartial, token, meter: meter);
     }
 
     /// <summary>
     /// The routes a mode's request goes by: the clean-up's provider with the mode's own model (WO-161) or the clean-up's,
     /// and the backup with its own, in the dictation's language, with the mode's instruction (<see cref="CustomModes.Routes"/>).
     /// The one function for every mode's request (WO-144): a dictation's at release, the one started while the speaker
-    /// paused, and a redo's, so a request taken over is the one release would have sent. The mode's model is the clean-up
-    /// provider's, so it needs that provider's key, as the clean-up does; one the provider doesn't have fails as any model
-    /// would, and the clean-up goes in instead (WO-124).
+    /// paused, and a redo's, so a request taken over is the one release would have sent. The mode's model is asked for only
+    /// while its provider is the clean-up's (WO-166), so it needs that provider's key, as the clean-up does; one the
+    /// provider doesn't have fails as any model would, and the backup answers (WO-165) or the clean-up goes in instead
+    /// (WO-124).
     /// </summary>
     private (PolishRoute Primary, PolishRoute? Backup) CustomRoutes(CustomMode mode, DictationSettings dictation, string context = "")
     {
@@ -2091,7 +2131,7 @@ public sealed partial class SessionController
         {
             throw ApiException.MissingApiKey(_settings.PolishProvider.DisplayName());
         }
-        var model = CustomModes.KeptModel(mode.Model) ?? _settings.PolishModel;
+        var model = CustomModes.Model(mode, endpoint.Id) ?? _settings.PolishModel;
         var primary = Route(endpoint, model, "", null, spokenLanguage: dictation.Language);
         var backup = _settings.PolishBackupEndpoint is { } backupEndpoint
             ? Route(backupEndpoint, _settings.PolishBackupModel, "", null, spokenLanguage: dictation.Language)
@@ -2326,7 +2366,7 @@ public sealed partial class SessionController
         var modeContextText = SpeculativeModeContext(custom);
         var contextReady = ModeContextReady(custom);
         var key = upcoming is null ? null : new ModeSpeculation(upcoming.Text, custom.Id, custom.Instruction, Context: modeContextText,
-                                                                Model: CustomModes.KeptModel(custom.Model) ?? "");
+                                                                Model: CustomModes.Model(custom, _settings.PolishProvider) ?? "");
         if (upcoming != null && key != null && _speculativeMode is { } running && running.Layout == upcoming
             && ModeSpeculation.Reuses(running.Key, key)) return;
         if (_speculativeMode != null && transcript is null) Note("mode request started ahead of time dropped (speaker went on)");
@@ -2794,17 +2834,19 @@ public sealed partial class SessionController
     /// dictation's own clean-up sends all of its parts at once.
     /// </param>
     /// <param name="dictatedLineBreaks"><paramref name="raw"/>'s line breaks were said as commands, and are kept (see <see cref="SpokenLayout"/>).</param>
+    /// <param name="meter">A redo's, told what each request is billed at (WO-167).</param>
     private async Task<SegmentedPolishResult> Polish(string raw, DictationSettings? dictation, TranslationTarget? translation,
                                                      string? context, ContextSent? sent, Action<string>? onPartial,
                                                      CancellationToken token, bool forFile = false, Func<bool>? holdWhile = null,
-                                                     bool dictatedLineBreaks = false, EarlyPolish? early = null)
+                                                     bool dictatedLineBreaks = false, EarlyPolish? early = null,
+                                                     RequestMeter? meter = null)
     {
         var (primary, backup) = PolishRoutes(dictation, translation, context, sent, forFile, dictatedLineBreaks);
         return await SegmentedPolish.Run(raw, primary, backup, onPartial, token,
-                                         forFile ? FileTranscription.CleanUpConcurrency : null, holdWhile, early);
+                                         forFile ? FileTranscription.CleanUpConcurrency : null, holdWhile, early, meter);
     }
 
-    /// <summary>The routes <see cref="Polish(string, DictationSettings?, TranslationTarget?, string?, ContextSent?, Action{string}?, CancellationToken, bool, Func{bool}?, bool, EarlyPolish?)"/> sends its requests on.</summary>
+    /// <summary>The routes <see cref="Polish(string, DictationSettings?, TranslationTarget?, string?, ContextSent?, Action{string}?, CancellationToken, bool, Func{bool}?, bool, EarlyPolish?, RequestMeter?)"/> sends its requests on.</summary>
     private (PolishRoute Primary, PolishRoute? Backup) PolishRoutes(DictationSettings? dictation, TranslationTarget? translation, string? context,
                                                                     ContextSent? sent, bool forFile, bool dictatedLineBreaks)
     {

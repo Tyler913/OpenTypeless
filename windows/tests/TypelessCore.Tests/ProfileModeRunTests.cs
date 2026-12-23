@@ -372,6 +372,27 @@ public class ProfileModeRunTests
     }
 
     /// <summary>
+    /// WO-166: the mode's model was chosen from another provider than the clean-up's now: the request carries the
+    /// clean-up's model and nothing fails; switched back, the mode's own model again.
+    /// </summary>
+    [Fact]
+    public async Task AfterAProviderSwitchAModeAsksForTheCleanUpsModel()
+    {
+        var server = new Server { Text = "Hi Sam, the meeting has moved to Thursday." };
+        var elsewhere = Email with { Model = "gpt-5-mini", ModelProvider = "openai" };
+        var switched = CustomModes.Routes(server.Route(), null, elsewhere);
+        Assert.False(switched.Primary.Options.CustomOwnModel);
+        var outcome = await CustomModes.Run(Transcript, switched.Primary, switched.Backup);
+        Assert.Equal("Hi Sam, the meeting has moved to Thursday.", outcome.Text);
+        Assert.Empty(outcome.Fallbacks);
+        Assert.Contains(Email.Instruction, Assert.Single(server.SystemMessages));
+        Assert.Equal(["m"], server.Models);
+        var here = CustomModes.Routes(server.Route(), null, elsewhere with { ModelProvider = "openrouter" });
+        await CustomModes.Run(Transcript, here.Primary, here.Backup);
+        Assert.Equal(["m", "gpt-5-mini"], server.Models);
+    }
+
+    /// <summary>
     /// WO-142: redone twice (a clean-up again, then as a mode), the dictation's original output is still the second
     /// version, and Use this version puts it back, with the mode's text kept in its place.
     /// </summary>

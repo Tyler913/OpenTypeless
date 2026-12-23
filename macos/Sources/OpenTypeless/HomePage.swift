@@ -965,14 +965,17 @@ private struct ModesRow: View {
 
 extension HomeMode {
     /// The settings row a mode's tile lands on (the settings index's titles): each mode's own row in Keys & modes' Modes
-    /// (WO-105), under the name the tile shows; Dictate's is Start dictating.
+    /// (WO-105), under the name the tile shows; Dictate's is Start dictating, and Live preview's is in Recording & text's
+    /// While recording (WO-169).
     static func anchor(_ mode: HomeMode) -> SettingsAnchor {
         switch mode {
         case .dictate:
             return SettingsAnchor(page: .keys, section: L("听写快捷键", "Dictation shortcut"),
                                   row: L("开始听写", "Start dictating"))
-        case .ask, .editSelection, .translate, .livePreview:
+        case .ask, .editSelection, .translate:
             return SettingsAnchor(page: .keys, section: HomeMode.sectionTitle, row: mode.title)
+        case .livePreview:
+            return SettingsAnchor(page: .recording, section: L("录音时", "While recording"), row: mode.title)
         case .learnStyle:
             return SettingsAnchor(page: .style, section: L("写作风格", "Writing style"),
                                   row: L("学习我的写作风格", "Learn my writing style"))

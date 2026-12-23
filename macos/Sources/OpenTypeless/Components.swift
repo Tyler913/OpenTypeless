@@ -428,9 +428,11 @@ enum HomeMode: CaseIterable {
 
     var page: SettingsPage {
         switch self {
-        // WO-100: every mode's key and switch is on Keys & modes; learning the style is Style's.
+        // WO-100: every mode's key and switch is on Keys & modes; learning the style is Style's, and Live preview is how
+        // recording looks (WO-169).
         case .learnStyle: return .style
-        case .dictate, .ask, .editSelection, .translate, .livePreview: return .keys
+        case .livePreview: return .recording
+        case .dictate, .ask, .editSelection, .translate: return .keys
         }
     }
 

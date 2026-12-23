@@ -9383,24 +9383,6 @@ extension Translations {
     "fr": "Plus :",
     "de": "Mehr:"
   },
-  "On Style ›": {
-    "ja": "スタイルで ›",
-    "ko": "스타일에서 ›",
-    "es": "En Estilo ›",
-    "pt": "Em Estilo ›",
-    "ru": "В «Стиле» ›",
-    "fr": "Dans Style ›",
-    "de": "Unter Stil ›"
-  },
-  "Select text, hold the keys and say how to change it": {
-    "ja": "テキストを選択し、キーを押したまま変更内容を話す",
-    "ko": "텍스트를 선택하고 키를 누른 채 바꿀 내용을 말하기",
-    "es": "Selecciona texto, mantén las teclas y di cómo cambiarlo",
-    "pt": "Selecione o texto, segure as teclas e diga como mudá-lo",
-    "ru": "Выделите текст, удерживайте клавиши и скажите, что изменить",
-    "fr": "Sélectionnez du texte, maintenez les touches et dites quoi changer",
-    "de": "Text markieren, Tasten halten und sagen, was sich ändern soll"
-  },
   "Set them up in Keys & modes ›": {
     "ja": "「キーとモード」で設定 ›",
     "ko": "「키와 모드」에서 설정 ›",
@@ -9409,15 +9391,6 @@ extension Translations {
     "ru": "Настройте в «Клавишах и режимах» ›",
     "fr": "À régler dans Touches et modes ›",
     "de": "In Tasten & Modi einrichten ›"
-  },
-  "Speak any language; the translation goes in": {
-    "ja": "どの言語で話しても、翻訳が入力されます",
-    "ko": "어떤 언어로 말해도 번역이 입력됩니다",
-    "es": "Habla en cualquier idioma; se inserta la traducción",
-    "pt": "Fale em qualquer idioma; a tradução é inserida",
-    "ru": "Говорите на любом языке — вставится перевод",
-    "fr": "Parlez n’importe quelle langue ; la traduction est insérée",
-    "de": "Sprich in jeder Sprache; die Übersetzung wird eingefügt"
   },
   "Translate uses this key too — pick another": {
     "ja": "「翻訳」もこのキーを使っています — 別のキーを選んでください",
@@ -9760,15 +9733,6 @@ extension Translations {
     "ru": "Уже клавиша «{0}»",
     "fr": "Déjà la touche de « {0} »",
     "de": "Schon die Taste von „{0}“"
-  },
-  "Blank": {
-    "ja": "空白",
-    "ko": "빈 모드",
-    "es": "En blanco",
-    "pt": "Em branco",
-    "ru": "Пустой",
-    "fr": "Vide",
-    "de": "Leer"
   },
   "Delete mode": {
     "ja": "モードを削除",
@@ -10229,15 +10193,6 @@ extension Translations {
     "fr": "« {0} » a mis trop de temps à commencer à répondre — réessayez ou choisissez un modèle de nettoyage plus rapide",
     "de": "„{0}“ hat zu lange gebraucht, um mit der Antwort zu beginnen – versuch es noch einmal oder wähle ein schnelleres Bereinigungsmodell"
   },
-  "Same as clean-up ({0})": {
-    "ja": "整形と同じ（{0}）",
-    "ko": "다듬기와 같음({0})",
-    "es": "Igual que la limpieza ({0})",
-    "pt": "Igual à limpeza ({0})",
-    "ru": "Как у очистки ({0})",
-    "fr": "Comme le nettoyage ({0})",
-    "de": "Wie die Bereinigung ({0})"
-  },
   "The model this mode's requests use. It must be one the clean-up provider has.": {
     "ja": "このモードのリクエストが使うモデルです。整形プロバイダーが提供しているモデルである必要があります。",
     "ko": "이 모드의 요청에 쓰이는 모델입니다. 다듬기 제공업체가 제공하는 모델이어야 합니다.",
@@ -10264,6 +10219,159 @@ extension Translations {
     "ru": "Работает в {0}",
     "fr": "S’exécute dans {0}",
     "de": "Läuft in {0}"
+  },
+  "A mode of your own rewrites what you say the way you ask, with a key of its own.": {
+    "ja": "自分のモードは、話した内容を指示どおりに書き換えます。専用のキーを持ちます。",
+    "ko": "내 모드는 말한 내용을 원하는 방식대로 고쳐 씁니다. 전용 키가 있습니다.",
+    "es": "Un modo propio reescribe lo que dices como tú le pidas, con su propia tecla.",
+    "pt": "Um modo seu reescreve o que você diz do jeito que você pedir, com uma tecla própria.",
+    "ru": "Ваш режим переписывает сказанное так, как вы попросите, и у него есть своя клавиша.",
+    "fr": "Un mode à vous réécrit ce que vous dites comme vous le demandez, avec sa propre touche.",
+    "de": "Ein eigener Modus schreibt das Gesagte so um, wie du es willst, und hat eine eigene Taste."
+  },
+  "Another app…": {
+    "ja": "ほかのアプリ…",
+    "ko": "다른 앱…",
+    "es": "Otra app…",
+    "pt": "Outro app…",
+    "ru": "Другое приложение…",
+    "fr": "Autre app…",
+    "de": "Andere App …"
+  },
+  "Ask's key": {
+    "ja": "「質問」のキー",
+    "ko": "질문 키",
+    "es": "Tecla de Preguntar",
+    "pt": "Tecla de Perguntar",
+    "ru": "Клавиша вопроса",
+    "fr": "Touche de Demander",
+    "de": "Taste für Fragen"
+  },
+  "Back": {
+    "ja": "戻る",
+    "ko": "뒤로",
+    "es": "Atrás",
+    "pt": "Voltar",
+    "ru": "Назад",
+    "fr": "Retour",
+    "de": "Zurück"
+  },
+  "Getting the models…": {
+    "ja": "モデルを取得中…",
+    "ko": "모델을 가져오는 중…",
+    "es": "Obteniendo los modelos…",
+    "pt": "Buscando os modelos…",
+    "ru": "Загрузка списка моделей…",
+    "fr": "Récupération des modèles…",
+    "de": "Modelle werden geladen …"
+  },
+  "How it runs": {
+    "ja": "動き方",
+    "ko": "실행 방식",
+    "es": "Cómo se ejecuta",
+    "pt": "Como funciona",
+    "ru": "Как запускается",
+    "fr": "Exécution",
+    "de": "So läuft er"
+  },
+  "In the apps here, the dictation shortcut runs this mode instead of the clean-up.": {
+    "ja": "ここにあるアプリでは、音声入力のショートカットで整形の代わりにこのモードが動きます。",
+    "ko": "여기 있는 앱에서는 받아쓰기 단축키가 다듬기 대신 이 모드를 실행합니다.",
+    "es": "En las apps de aquí, el atajo de dictado ejecuta este modo en lugar de la limpieza.",
+    "pt": "Nos apps daqui, o atalho de ditado executa este modo em vez da limpeza.",
+    "ru": "В этих приложениях клавиша диктовки запускает этот режим вместо очистки.",
+    "fr": "Dans les apps indiquées ici, le raccourci de dictée lance ce mode au lieu du nettoyage.",
+    "de": "In den Apps hier startet das Diktat-Tastenkürzel diesen Modus statt der Bereinigung."
+  },
+  "In {0}": {
+    "ja": "{0} で",
+    "ko": "{0}에서",
+    "es": "En {0}",
+    "pt": "Em {0}",
+    "ru": "В {0}",
+    "fr": "Dans {0}",
+    "de": "In {0}"
+  },
+  "In {0} and {1} more": {
+    "ja": "{0} とほか {1} 個で",
+    "ko": "{0} 외 {1}개에서",
+    "es": "En {0} y {1} más",
+    "pt": "Em {0} e mais {1}",
+    "ru": "В {0} и ещё {1}",
+    "fr": "Dans {0} et {1} de plus",
+    "de": "In {0} und {1} weiteren"
+  },
+  "Opens its editor": {
+    "ja": "編集画面を開きます",
+    "ko": "편집 화면을 엽니다",
+    "es": "Abre su editor",
+    "pt": "Abre o editor",
+    "ru": "Открывает редактор",
+    "fr": "Ouvre son éditeur",
+    "de": "Öffnet die Bearbeitung"
+  },
+  "Remove from {0}": {
+    "ja": "{0} から外す",
+    "ko": "{0}에서 제거",
+    "es": "Quitar de {0}",
+    "pt": "Remover de {0}",
+    "ru": "Убрать из {0}",
+    "fr": "Retirer de {0}",
+    "de": "Aus {0} entfernen"
+  },
+  "Runs in": {
+    "ja": "実行するアプリ",
+    "ko": "실행 앱",
+    "es": "Se ejecuta en",
+    "pt": "Executa em",
+    "ru": "Работает в",
+    "fr": "S’exécute dans",
+    "de": "Läuft in"
+  },
+  "Same as clean-up": {
+    "ja": "整形と同じ",
+    "ko": "다듬기와 같음",
+    "es": "Igual que la limpieza",
+    "pt": "Igual à limpeza",
+    "ru": "Как у очистки",
+    "fr": "Comme le nettoyage",
+    "de": "Wie die Bereinigung"
+  },
+  "Tap for hands-free": {
+    "ja": "タップでハンズフリー",
+    "ko": "탭하면 핸즈프리",
+    "es": "Toca para manos libres",
+    "pt": "Toque para mãos livres",
+    "ru": "Нажатие — без рук",
+    "fr": "Appuyer : mains libres",
+    "de": "Tippen für freihändig"
+  },
+  "What it does": {
+    "ja": "すること",
+    "ko": "하는 일",
+    "es": "Qué hace",
+    "pt": "O que faz",
+    "ru": "Что делает",
+    "fr": "Ce qu’il fait",
+    "de": "Was er tut"
+  },
+  "{0} is {1}'s. Clean-up uses {2} now, so this mode uses the clean-up's model.": {
+    "ja": "{0} は {1} のモデルです。整形はいま {2} を使っているため、このモードは整形のモデルを使います。",
+    "ko": "{0}은(는) {1}의 모델입니다. 다듬기가 지금 {2}을(를) 사용하므로 이 모드는 다듬기의 모델을 사용합니다.",
+    "es": "{0} es de {1}. La limpieza usa ahora {2}, así que este modo usa el modelo de la limpieza.",
+    "pt": "{0} é de {1}. A limpeza usa {2} agora, então este modo usa o modelo da limpeza.",
+    "ru": "{0} — модель {1}. Очистка сейчас использует {2}, поэтому режим работает на её модели.",
+    "fr": "{0} vient de {1}. Le nettoyage utilise maintenant {2}, donc ce mode utilise le modèle du nettoyage.",
+    "de": "{0} ist von {1}. Die Bereinigung nutzt jetzt {2}, daher nutzt dieser Modus deren Modell."
+  },
+  "{0} · now {1}": {
+    "ja": "{0} · 現在は {1}",
+    "ko": "{0} · 현재 {1}",
+    "es": "{0} · ahora {1}",
+    "pt": "{0} · agora {1}",
+    "ru": "{0} · сейчас {1}",
+    "fr": "{0} · actuellement {1}",
+    "de": "{0} · jetzt {1}"
   }
 }
 

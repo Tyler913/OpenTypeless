@@ -130,6 +130,14 @@ struct GeneralPage: View {
                 }
             }
             CardDivider()
+            // WO-169: a mode's row on Keys & modes before (WO-100); it's how recording looks, so it's set here. Home's tile,
+            // the panel's and search land on it.
+            CardRow(icon: "text.bubble", title: L("实时预览", "Live preview"),
+                    subtitle: L("测试版：说话时在录音条里显示识别到的文字", "Beta: show words in the capsule as you speak"),
+                    help: L("说话时在录音条上方显示识别到的文字，由这台 Mac 本地识别。只是预览：插入的文字仍然来自语音转文字服务商。第一次使用会下载对应语言的语音模型。",
+                            "Shows what you're saying above the capsule as you talk, recognised on this Mac. Only a preview: the inserted text still comes from your speech-to-text provider. The first time, macOS downloads a speech model for your language."),
+                    isOn: $settings.livePreview)
+            CardDivider()
             // Where the capsule sits, as a pop-up of its three places (round 11; round 9 drew them as pictures).
             CardRow(icon: "rectangle.bottomthird.inset.filled", title: L("录音条位置", "Capsule position"),
                     help: L("录音条显示在你正在用的窗口所在的屏幕上。选「光标附近」时，它出现在正在输入的那一行下方（下方放不下就在上方），不会挡住这一行；读不到光标位置的应用里显示在屏幕底部。",

@@ -2114,8 +2114,9 @@ public sealed class CardRow : UserControl
     public const int DetailBelowLines = 3;
 
     /// <summary>
-    /// The line under the title is one line, cut with "…" (a custom mode's instruction, WO-125), a cut the trim audit
-    /// expects (<see cref="TrimAudit.Expected"/>). Set once, when the row is made.
+    /// The line under the title is one line, cut with "…" (the apps a custom mode runs in, WO-169), a cut the trim audit
+    /// expects (<see cref="TrimAudit.Expected"/>). It never asks for more room than the control leaves. Set once, when the
+    /// row is made.
     /// </summary>
     public bool CutsLine
     {
@@ -2324,11 +2325,11 @@ public sealed class CardRow : UserControl
 
     /// <summary>
     /// The width the line under the title asks for on one line (WO-110), measured in its font once per line and style; 0
-    /// with no line, or with the line under the control too (<see cref="DetailBelow"/>).
+    /// with no line, one that's cut (<see cref="CutsLine"/>), or one under the control too (<see cref="DetailBelow"/>).
     /// </summary>
     private double LineNeed()
     {
-        if (_detailBelow || _subtitle.Visibility != Visibility.Visible || _subtitleText.Length == 0) return 0;
+        if (_detailBelow || CutsLine || _subtitle.Visibility != Visibility.Visible || _subtitleText.Length == 0) return 0;
         var key = (_subtitleText, _subtitle.FontSize, _subtitle.FontWeight.Weight);
         if (key != _lineMeasured)
         {

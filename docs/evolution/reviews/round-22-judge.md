@@ -21,8 +21,8 @@ providers. Light and dark, en, zh, de and fr, narrow, default and wide, though n
 | `dotnet test` on `TypelessCore.Tests` | 947 passed, 0 failed, 14 skipped (the opt-in ones) |
 | `scripts/ci` unittests, `test_design_tokens.py`, `i18n/check.py` | pass; 1278 strings, 0 problems |
 | `git diff` over `Prompts.*` and `AudioRecorder*` | empty |
-| 110 answers of my own against `ModeAnswerCheck` in the Windows core (not committed) | issue 1 |
-| All `hud-*` against 3.23.0 | Windows: identical but for the moving state and a font edge in zh-dark. macOS: the backdrop differs by up to 14 levels everywhere, the runner's doing; the one I compared pixel by pixel has the same capsule |
+| About 120 answers of my own against `ModeAnswerCheck` in the Windows core (not committed) | issue 1 |
+| All `hud-*` against 3.23.0 | Windows: identical but for the moving state and a font edge in zh-dark. macOS: only the backdrop's colours differ, by up to 14 levels, and the moving state |
 
 **Not checked:** no Swift or WinUI build runs here, no app was run, no key was pressed and no model was asked. What follows about
 keys, sync and the session is *by reading*. macOS' four window times don't exist yet (WO-215).
@@ -33,7 +33,7 @@ keys, sync and the session is *by reading*. macOS' four window times don't exist
 |---|---|---|---|---|---|
 | Home | 9.75 | 0 | 9.25 | 0 | "Teach a mode" is quiet and goes for good. Windows' Home has another kind of switch than its other pages (issue 7) |
 | Recording & text + General | 9.5 | 0 | 9.5 | 0 | General names what it shares. The full list has no "?" to find it by (issue 3) |
-| Keys & modes | 9.75 | 0 | 9.5 | 0 | The sample is the best thing on these pages, and New mode's lines can be read. But three of the five pages still end after 35 to 45 % of the window (issue 2) |
+| Keys & modes | 9.75 | 0 | 9.5 | 0 | The sample is the best thing on these pages, and New mode's lines can be read. But three of the five pages still end after 34 to 46 % of the window (issue 2) |
 | Words + Style | 9.5 | 0 | 9.75 | +0.25 | Stars are a click away and all words stand on one edge. macOS still draws an example like a typed value (issue 3) |
 | Apps | 9.5 | +0.25 | 9.5 | +0.25 | Sync no longer takes an app's mode away, and brings the mode itself |
 | AI providers: keys | 9.5 | 0 | 9.5 | 0 | Unchanged. The key field's dark prompt is still there on macOS |
@@ -44,7 +44,7 @@ keys, sync and the session is *by reading*. macOS' four window times don't exist
 | HUD | 9.5 | 0 | 9.5 | 0 | The mode's name sits in the capsule as if it had always been there |
 | Performance | 9.25 | 0 | 8.5 | −0.25 | What you wait for after speaking is excellent: 4.9 and 2.8 ms to the request. But now it's measured: Words opens in 471 ms on Windows, a keystroke there takes 62 ms (WO-215) |
 | Accuracy / LLM quality | 8.5 | +0.25 | 8.5 | +0.25 | A mode's answer is looked at, our own steps have a number, examples keep a sign-off. No live answer has been measured yet, and the check is wrong too often in one place |
-| Feature completeness | 9.5 | 0 | 9.5 | 0 | Modes sync, can be copied and be switched while you speak. Meetings with speakers are in at least four of the seven others |
+| Feature completeness | 9.5 | 0 | 9.5 | 0 | Modes sync, can be copied and be switched while you speak. Transcripts with speakers are in at least three of the seven others |
 
 Averages: macOS **9.48** (round 21: 9.41), Windows **9.34** (9.27).
 
@@ -83,10 +83,10 @@ Averages: macOS **9.48** (round 21: 9.41), Windows **9.34** (9.27).
      are mostly names, and an email uses half of one. "电话一三八零零一三八零零零" and "138 0013 8000", or with 幺 for 1; "1 hour 20" and "80 minutes" ("a
      number is missing").
    - **Right:** of the answers that had to pass, dates, times, money, 三百二十万 as 320万, 四点二十 as 4:20, "half past three" and German and
-     French numbers all did. All eight real faults were found.
+     French numbers all did. All ten real faults were found.
    - **Quotation marks said are taken off** when the model writes another kind: transcript `"yes we can"`, answer `“Yes, we can.”`, result
      without any (`Unwrapped` looks for the same character only).
-   - **Fix:** WO-219. It's an hour's work, so it can also ride with round 31.
+   - **Fix:** WO-219. The refusals alone are a small change, so they can also ride with round 31.
 
 2. **A mode's page is still mostly empty (both apps, structure).** The last line of Ask ends at 256 of 760 on macOS and 298 of 751 on Windows;
    Edit selection and Translate at 277 to 342. To compare two modes you go back and forth, to try Ask you leave the app, and
@@ -104,7 +104,7 @@ Averages: macOS **9.48** (round 21: 9.41), Windows **9.34** (9.27).
    - *Smaller:* WO-199 wants the list of what's shared behind General's "?". There is none in the picture on either app; it's a tooltip only.
 
 4. **Hands-free now ends later for everyone who has a mode (both apps, speed).** The recording stops as the key comes up, not as it goes down
-   (`DigitsHoldStop`), which adds the length of a press, about a tenth of a second by my guess, to every hands-free dictation, for a
+   (`DigitsHoldStop`), which adds the length of a press (not measured) to every hands-free dictation, for a
    digit that hardly ever comes. WO-208 measures from the release and can't see it. **Fix:** WO-221.
 
 5. **A warning you can't follow up (both apps).** "Check: a number is missing" stands for 3 s and does nothing when clicked. Which number, and
@@ -168,7 +168,7 @@ claims were on such a list.
 
 ### Round 32: a different, nicer app
 
-Today nine of nine pages are white cards with rows on grey, and only Home and the new sample have a face. The bold order is one idea: **the app
+Today seven of nine pages are white cards with rows on grey; only Home, History and the new sample have a face. The bold order is one idea: **the app
 shows your text first and its settings second**, as History already does.
 
 | WO | Goal | Files | Verified by |
@@ -194,7 +194,7 @@ shows your text first and its settings second**, as History already does.
 |---|---|---|---|
 | **A: WO-222** | "Speaker 1 / 2" in a transcribed file, with names you can change, in the export too (was WO-211). **First the owner decides** which provider | `FileTranscriber.*`, `ApiClient.*`, `HistoryPage.*`, `Subtitles.*` | Cases with recorded answers; a live try needs a key |
 | **B: WO-224** | Home's figures as a picture to keep or share: this month or this year, made here, no text of yours in it, nothing sent | `HomePage.*`, a small drawing of its own | A picture in both themes and four languages |
-| **C: WO-225** | The first hour with 3.2x: a new user goes from the key to a mode of their own in five steps, Home showing the next one; for someone who has it all, nothing | `Onboarding.*`, `HomePage.*`, `TeachMode.*` | Cases for each step; Home of a long-time user is identical |
+| **C: WO-225** | The first week: a new user goes from the key to a mode of their own in five steps, Home showing the next one; for someone who has it all, nothing | `Onboarding.*`, `HomePage.*`, `TeachMode.*` | Cases for each step; Home of a long-time user is identical |
 
 ## Version
 

@@ -109,13 +109,22 @@ public final class WAVFileWriter {
 
     /// Patches the RIFF/data sizes so the file is valid. Safe to call more than once.
     public func finalize() {
+        writeSizes()
+        do {
+            try handle.synchronize()
+        } catch {
+            if failure == nil { failure = error }
+        }
+    }
+
+    /// The sizes in the header, as far as the file has got.
+    private func writeSizes() {
         do {
             try handle.seek(toOffset: 4)
             try handle.write(contentsOf: Data(le: UInt32(36 + dataBytes)))
             try handle.seek(toOffset: 40)
             try handle.write(contentsOf: Data(le: UInt32(dataBytes)))
             try handle.seekToEnd()
-            try handle.synchronize()
         } catch {
             // The header keeps saying 0 bytes, which `WAV.decodeSamples` reads as "to the end of the file".
             if failure == nil { failure = error }
@@ -125,6 +134,17 @@ public final class WAVFileWriter {
     public func close() {
         finalize()
         try? handle.close()
+    }
+
+    /// `close` without holding up the caller (WO-208): the header is right once this returns, but waiting for the disk to
+    /// take the file, and letting go of it, happen on another thread. Nothing is appended after it.
+    public func closeLater() {
+        writeSizes()
+        let handle = self.handle
+        DispatchQueue.global(qos: .utility).async {
+            try? handle.synchronize()
+            try? handle.close()
+        }
     }
 }
 

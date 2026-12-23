@@ -236,6 +236,37 @@ extension PipelineTests {
         #expect(sent.all.count == 1)
     }
 
+    /// WO-208: the app ends the recording before anything that takes a moment, so the last chunk is on its way by the time
+    /// it closes the file and draws; waiting for the text then neither sends nor cuts anything twice.
+    @Test func endingTheRecordingSendsTheTailBeforeAnyoneWaitsForTheText() async throws {
+        let sent = answerWithSampleCounts()
+        defer { MockOpenRouter.delay = nil }
+        let pipeline = TranscriptionPipeline(client: client(), options: .init(model: "m"), speculate: false)
+        LatencyAudio.feed(pipeline, LatencyAudio.tone(2))
+        #expect(sent.all.isEmpty)
+        pipeline.endRecording()
+        for _ in 0..<1000 where sent.all.isEmpty { try await Task.sleep(nanoseconds: 10_000_000) }
+        #expect(sent.all.count == 1)
+        // What still comes in is dropped, as after `finish`, and a second end does nothing.
+        pipeline.append(LatencyAudio.tone(1))
+        pipeline.endRecording()
+        let text = try await pipeline.finish()
+        #expect(text == "[\(sent.all.first ?? -1)]")
+        #expect(sent.all.count == 1)
+    }
+
+    @Test func endingTheRecordingTakesTheSpeculativeTail() async throws {
+        let sent = answerWithSampleCounts(delay: 0.5)
+        defer { MockOpenRouter.delay = nil }
+        let pipeline = TranscriptionPipeline(client: client(), options: .init(model: "m"))
+        LatencyAudio.feed(pipeline, LatencyAudio.tone(3) + LatencyAudio.silence(0.4))
+        pipeline.endRecording()
+        #expect(pipeline.tailWasSpeculative)
+        let text = try await pipeline.finish()
+        #expect(sent.all.count == 1)
+        #expect(text == "[\(sent.all.first ?? -1)]")
+    }
+
     @Test func releaseWhileTheSpeculationIsOutWaitsForIt() async throws {
         let sent = answerWithSampleCounts(delay: 0.5)
         defer { MockOpenRouter.delay = nil }

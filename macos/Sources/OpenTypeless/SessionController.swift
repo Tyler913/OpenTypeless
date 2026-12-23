@@ -1105,14 +1105,16 @@ final class SessionController: ObservableObject {
             networkDown: { !local && NetworkStatus.shared.isDown })
     }
 
-    private func stopCapture() {
+    /// `audioEnded` is called as soon as the last of the audio is in, before anything that takes a moment (WO-208): the
+    /// release's, which sends the last chunk then. True when the recording goes on to be processed, so that nobody deletes
+    /// its file right away: it's closed without waiting for the disk.
+    private func stopCapture(audioEnded: (() -> Bool)? = nil) {
         maxDurationTimer?.invalidate()
         maxDurationTimer = nil
         silenceWatch = nil
         hud.model.showFinishing(nil)
         warmTimer?.invalidate()
         warmTimer = nil
-        outputMute.restore()
         // Stopping delivers what the recorder still holds, so a cold recorder stops first. After `end` nothing
         // reaches the writer; a warm recorder goes back to filling the pre-roll.
         if !settings.keepMicrophoneWarm {
@@ -1120,12 +1122,15 @@ final class SessionController: ObservableObject {
             openDeviceUID = nil
         }
         sink.end()
+        let goesOn = audioEnded?() ?? false
+        // Before the stop sound, which would be lowered or muted too.
+        outputMute.restore()
         preview?.stop()
         preview = nil
         modelWatch?.cancel()
         modelWatch = nil
         hud.model.preview = ""
-        writer?.close()
+        if goesOn { writer?.closeLater() } else { writer?.close() }
         // The dictation went on from the audio in memory; only a retry from History would miss what didn't reach the file.
         if let failure = writer?.failure { note("recording file incomplete: \(failure.localizedDescription)") }
         writer = nil
@@ -1177,8 +1182,12 @@ final class SessionController: ObservableObject {
             if waitsForTail { try? await Task.sleep(nanoseconds: SessionController.releaseTail) }
             // Cancelled meanwhile: `cancel` stopped the capture itself.
             guard let self, !Task.isCancelled else { return }
-            // Then the stop sound, which the microphone would have picked up (and muting would have cut off).
-            self.stopCapture()
+            // Then the stop sound, which the microphone would have picked up (and muting would have cut off). What the user
+            // waits for goes out first (WO-208), the moment the audio is complete; the recording's file and the sound follow.
+            self.stopCapture(audioEnded: {
+                pipeline.endRecording()
+                return true
+            })
             self.playSound("Pop")
             var record = released
             record.duration = self.counter.seconds

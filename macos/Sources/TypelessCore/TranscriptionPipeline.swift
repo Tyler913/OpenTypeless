@@ -295,30 +295,40 @@ public final class TranscriptionPipeline: @unchecked Sendable {
         if speculationChanged { announce() }
     }
 
-    /// Flushes the remaining audio and waits for every chunk. Failed chunks get one more full retry
-    /// round before giving up, so a brief network blip during a long dictation doesn't lose it.
-    public func finish() async throws -> String {
-        let (tail, adopted) = lock.withLock { () -> (AudioChunk?, Bool) in
+    /// The recording has ended and all of its audio is in: cuts the last chunk and sends it, without waiting for anything
+    /// (WO-208). The app calls it the moment the microphone has stopped, before it closes the recording's file, saves the
+    /// record and draws, none of which the request has to wait for. `finish`, which waits for the text, does it when it
+    /// hasn't been done; a second call does nothing.
+    public func endRecording() {
+        let ended = lock.withLock { () -> (tail: AudioChunk?, adopted: Bool)? in
+            guard !finished else { return nil }
             finished = true
             let tail = chunker.finish()
             tailIndex = tail?.index
             if let tail { notePosition(tail) }
-            guard let speculation else { return (tail, false) }
+            guard let speculation else { return (tail: tail, adopted: false) }
             self.speculation = nil
             // Only silence since the pause (the key's click aside): the speculative answer is the tail's.
             if let tail, tail.index == speculation.chunk.index, tail.startSample == speculation.chunk.startSample,
                !pauses.speechAfter(speculation.end, before: releaseStart) {
                 adopt(tail, speculation)
-                return (tail, true)
+                return (tail: tail, adopted: true)
             }
             speculation.task?.cancel()
-            return (tail, false)
+            return (tail: tail, adopted: false)
         }
+        guard let ended else { return }
         recordingEnded.open()
-        if let tail {
-            if adopted { observer?(tail.index, .queued) } else { schedule(tail) }
+        if let tail = ended.tail {
+            if ended.adopted { observer?(tail.index, .queued) } else { schedule(tail) }
         }
         lock.withLock { flushed = true }
+    }
+
+    /// Flushes the remaining audio (`endRecording`) and waits for every chunk. Failed chunks get one more full retry
+    /// round before giving up, so a brief network blip during a long dictation doesn't lose it.
+    public func finish() async throws -> String {
+        endRecording()
 
         await waitForAll()
 

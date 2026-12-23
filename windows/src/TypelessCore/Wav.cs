@@ -211,7 +211,7 @@ public sealed class WavFileWriter : IDisposable
         Path = path;
         // Unbuffered (a buffer size of 1 turns it off), like the macOS FileHandle: each block is in the file as soon as
         // it's appended, so a recording the app never got to close (it quit or crashed) still has all its audio.
-        _stream = new FileStream(path, FileMode.Create, FileAccess.ReadWrite, FileShare.Read, bufferSize: 1);
+        _stream = new FileStream(path, FileMode.Create, FileAccess.ReadWrite, FileShare.Read | FileShare.Delete, bufferSize: 1);
         _stream.Write(Wav.Header(0));
         _stream.Flush();
     }
@@ -241,23 +241,42 @@ public sealed class WavFileWriter : IDisposable
         lock (_lock)
         {
             if (_closed) return;
-            Span<byte> buffer = stackalloc byte[4];
-            try
-            {
-                _stream.Seek(4, SeekOrigin.Begin);
-                BinaryPrimitives.WriteUInt32LittleEndian(buffer, (uint)(36 + _dataBytes));
-                _stream.Write(buffer);
-                _stream.Seek(40, SeekOrigin.Begin);
-                BinaryPrimitives.WriteUInt32LittleEndian(buffer, (uint)_dataBytes);
-                _stream.Write(buffer);
-                _stream.Seek(0, SeekOrigin.End);
-                _stream.Flush(flushToDisk: true);
-            }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-            {
-                // The header keeps saying 0 bytes, which Wav.DecodeSamples reads as "to the end of the file".
-                _failure ??= error;
-            }
+            WriteSizes();
+            FlushToDisk();
+        }
+    }
+
+    /// <summary>The sizes in the header, as far as the file has got. Under the lock.</summary>
+    private void WriteSizes()
+    {
+        Span<byte> buffer = stackalloc byte[4];
+        try
+        {
+            _stream.Seek(4, SeekOrigin.Begin);
+            BinaryPrimitives.WriteUInt32LittleEndian(buffer, (uint)(36 + _dataBytes));
+            _stream.Write(buffer);
+            _stream.Seek(40, SeekOrigin.Begin);
+            BinaryPrimitives.WriteUInt32LittleEndian(buffer, (uint)_dataBytes);
+            _stream.Write(buffer);
+            _stream.Seek(0, SeekOrigin.End);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            // The header keeps saying 0 bytes, which Wav.DecodeSamples reads as "to the end of the file".
+            _failure ??= error;
+        }
+    }
+
+    /// <summary>Has the disk itself take the file, which can last. Under the lock, or once closed, when nobody else has the stream.</summary>
+    private void FlushToDisk()
+    {
+        try
+        {
+            _stream.Flush(flushToDisk: true);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            lock (_lock) _failure ??= error;
         }
     }
 
@@ -273,6 +292,27 @@ public sealed class WavFileWriter : IDisposable
             _closed = true;
             try { _stream.Dispose(); } catch (IOException) { }
         }
+    }
+
+    /// <summary>
+    /// <see cref="Close"/> without holding up the caller (WO-208): the header is right and nothing more is written once
+    /// this returns, but waiting for the disk to take the file, and letting go of it (when antivirus software reads it),
+    /// happen on another thread. Done when the task is. For a file nobody deletes or moves right away: until then it's open.
+    /// </summary>
+    public Task CloseLater()
+    {
+        lock (_lock)
+        {
+            if (_closed) return Task.CompletedTask;
+            WriteSizes();
+            _closed = true;
+        }
+        // Not under the lock: whoever asks for Failure meanwhile would wait for the disk after all.
+        return Task.Run(() =>
+        {
+            FlushToDisk();
+            try { _stream.Dispose(); } catch (IOException) { }
+        });
     }
 
     public void Dispose() => Close();

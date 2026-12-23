@@ -272,6 +272,65 @@ public class LatencyTests
         }
     }
 
+    /// <summary>
+    /// WO-208: the app ends the recording before anything that takes a moment, so the last chunk is on its way by the time
+    /// it closes the file and draws; waiting for the text then neither sends nor cuts anything twice.
+    /// </summary>
+    [Fact]
+    public async Task EndingTheRecordingSendsTheTailBeforeAnyoneWaitsForTheText()
+    {
+        var sent = AnswerWithSampleCounts();
+        try
+        {
+            var pipeline = new TranscriptionPipeline(Client(), new TranscriptionOptions("m"), speculate: false);
+            Feed(pipeline, Tone(2));
+            Assert.Empty(sent);
+            pipeline.EndRecording();
+            await Until(() => { lock (MockOpenRouter.Lock) return sent.Count == 1; });
+            // What still comes in is dropped, as after Finish, and a second end does nothing.
+            pipeline.Append(Tone(1));
+            pipeline.EndRecording();
+            Assert.Equal($"[{sent[0]}]", await pipeline.Finish());
+            Assert.Single(sent);
+        }
+        finally
+        {
+            MockOpenRouter.Delay = null;
+        }
+    }
+
+    [Fact]
+    public async Task EndingTheRecordingTakesTheSpeculativeTail()
+    {
+        var sent = AnswerWithSampleCounts(delay: 0.5);
+        try
+        {
+            var pipeline = new TranscriptionPipeline(Client(), new TranscriptionOptions("m"));
+            Feed(pipeline, Concat(Tone(3), Silence(0.4)));
+            pipeline.EndRecording();
+            Assert.True(pipeline.TailWasSpeculative);
+            Assert.Equal($"[{AudioSent(sent)}]", await pipeline.Finish());
+            Assert.Single(sent);
+        }
+        finally
+        {
+            MockOpenRouter.Delay = null;
+        }
+
+        static int AudioSent(List<int> sent)
+        {
+            Assert.True(SpinWait.SpinUntil(() => { lock (MockOpenRouter.Lock) return sent.Count > 0; }, TimeSpan.FromSeconds(10)));
+            lock (MockOpenRouter.Lock) return sent[0];
+        }
+    }
+
+    /// <summary>Waits for something another thread does, and fails when it doesn't come.</summary>
+    private static async Task Until(Func<bool> done)
+    {
+        for (var i = 0; i < 1000 && !done(); i++) await Task.Delay(10);
+        Assert.True(done());
+    }
+
     [Fact]
     public async Task ReleaseWhileTheSpeculationIsOutWaitsForIt()
     {

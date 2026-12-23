@@ -1207,7 +1207,12 @@ public sealed partial class SessionController
         record.OnDeviceChunks = chunks.Count == 0 ? null : chunks;
     }
 
-    private void StopCapture()
+    /// <param name="audioEnded">
+    /// Called as soon as the last of the audio is in, before anything that takes a moment (WO-208): the release's, which
+    /// sends the last chunk then. True when the recording goes on to be processed, so that nobody deletes its file right
+    /// away: it's closed without waiting for the disk.
+    /// </param>
+    private void StopCapture(Func<bool>? audioEnded = null)
     {
         _maxDurationTimer?.Stop();
         _maxDurationTimer = null;
@@ -1215,7 +1220,6 @@ public sealed partial class SessionController
         Hud.Model.ShowFinishing(null);
         _warmTimer?.Stop();
         _warmTimer = null;
-        _outputMute.Restore();
         // Stopping delivers what the recorder still holds, so a cold recorder stops first. After End nothing reaches
         // the writer; a warm recorder goes back to filling the pre-roll.
         if (!_settings.KeepMicrophoneWarm)
@@ -1224,10 +1228,14 @@ public sealed partial class SessionController
             _openDeviceId = null;
         }
         _sink.End();
+        var goesOn = audioEnded?.Invoke() == true;
+        // Before the stop sound, which would be lowered or muted too.
+        _outputMute.Restore();
         _preview?.Stop();
         _preview = null;
         Hud.Model.Preview = "";
-        _writer?.Close();
+        if (goesOn) _ = _writer?.CloseLater();
+        else _writer?.Close();
         // The dictation went on from the audio in memory; only a retry from History would miss what didn't reach the file.
         if (_writer?.Failure is { } failure) Note("recording file incomplete: " + failure.Message);
         _writer = null;
@@ -1257,10 +1265,18 @@ public sealed partial class SessionController
     {
         if (State != SessionPhase.Recording || _record is not { } record || _pipeline is not { } pipeline
             || _dictationSettings is not { } dictation) return;
+        // WO-208: what the user waits for goes out first, the moment the audio is complete; the recording's file, the
+        // record and the capsule follow. Not for an accidental tap, which sends nothing (below).
+        bool SendLastChunk()
+        {
+            if (DictationSession.IsAccidental(_counter.Seconds - _preRollSeconds)) return false;
+            pipeline.EndRecording();
+            return true;
+        }
         // A cold recorder hands over everything it still holds as it stops, so it stops before the length is judged;
         // a warm one goes on for a moment instead (below), which a recording this short doesn't need.
         var warm = _settings.KeepMicrophoneWarm && _recorder.IsRecording;
-        if (!warm) StopCapture();
+        if (!warm) StopCapture(SendLastChunk);
         record.Duration = _counter.Seconds;
         if (DictationSession.IsAccidental(record.Duration - _preRollSeconds))
         {
@@ -1310,7 +1326,7 @@ public sealed partial class SessionController
                     try { await Task.Delay(ReleaseTail, processing.Token); } catch (OperationCanceledException) { return; }
                 }
                 // Then the stop sound, which the microphone would have picked up (and muting would have cut off).
-                if (warm) StopCapture();
+                if (warm) StopCapture(SendLastChunk);
                 PlaySound(Sounds.Kind.Stop);
                 record.Duration = _counter.Seconds;
                 await Process(record, pipeline, generation, dictation, processing.Token);

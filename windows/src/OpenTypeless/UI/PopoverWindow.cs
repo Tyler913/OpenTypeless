@@ -42,6 +42,12 @@ public sealed class PopoverWindow : Window
     private readonly AppSettings _settings = AppSettings.Shared;
     private readonly HistoryStore _history = HistoryStore.Shared;
     private readonly Grid _root = new();
+    /// <summary>When the window is placed again: until its content's height is steady (WO-175).</summary>
+    private readonly PanelFit _fit = new();
+    /// <summary>The content above the band, and the band: their laid-out heights together are the panel's (WO-175).</summary>
+    private FrameworkElement? _body, _footer;
+    /// <summary>A placing is waiting its turn (<see cref="PlaceAgain"/>).</summary>
+    private bool _placing;
     private Win32.RECT _anchor;
     private DateTimeOffset _hiddenAt = DateTimeOffset.MinValue;
     private string? _copiedId;
@@ -178,9 +184,39 @@ public sealed class PopoverWindow : Window
         Activate();
         ForegroundHelper.Bring(Hwnd);
         Enter();
-        // Measure again once the content is live in the window (fonts are only final then).
-        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, Place);
+        // Again once the content is live in the window: fonts are only final then, and a row's template may be applied only
+        // then. Whatever comes later still is caught by the content's own SizeChanged (WO-175).
+        PlaceAgain();
     }
+
+    /// <summary>
+    /// Places the window again shortly, once for any number of calls, if the content's height isn't the one it was placed
+    /// for (<see cref="PanelFit"/>, WO-175). Not in the middle of a layout, which called it. The taskbar's edge stays where
+    /// it is: the panel only grows or shrinks away from it.
+    /// </summary>
+    private void PlaceAgain()
+    {
+        if (_placing) return;
+        _placing = DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+        {
+            _placing = false;
+            if (IsOpen) Place();
+        });
+    }
+
+    /// <summary>
+    /// The content's height in DIPs: as it's laid out, or measured while it isn't yet. The measure can be short: a row
+    /// whose template isn't applied measures nothing.
+    /// </summary>
+    internal double ContentHeight()
+    {
+        if (_body is { ActualHeight: > 0 } body && _footer is { ActualHeight: > 0 } footer) return body.ActualHeight + footer.ActualHeight;
+        _root.Measure(new Windows.Foundation.Size(WidthDips, double.PositiveInfinity));
+        return _root.DesiredSize.Height > 1 ? _root.DesiredSize.Height : 460;
+    }
+
+    /// <summary>The height of the window's client area in DIPs, as it's placed (the snapshots' log, WO-175).</summary>
+    internal double PlacedHeight => AppWindow.ClientSize.Height / (_root.XamlRoot?.RasterizationScale is { } scale and > 0 ? scale : 1);
 
     /// <summary>
     /// The window in front before the tray icon was clicked, where "Paste last dictation" goes, from the panel and from
@@ -233,6 +269,7 @@ public sealed class PopoverWindow : Window
         Services.AppLog.Debug("popover", $"render {_renders}" + (force ? " (open)" : ""));
         _root.Children.Clear();
         _liveLine = null;
+        _fit.Restart();
         _root.Children.Add(BuildContent());
         // The live line ticks while a dictation is under way (never in the snapshots, which hold their frame still).
         if (IsOpen && _liveLine != null && SnapshotState == null) _tick.Start();
@@ -350,16 +387,20 @@ public sealed class PopoverWindow : Window
         visual.StartAnimation("Opacity", fade);
     }
 
-    /// <summary>Pins the window to the content's height and anchors it to the tray icon.</summary>
+    /// <summary>
+    /// Pins the window to the content's height and anchors it to the tray icon, unless it's placed for that height already
+    /// (WO-175).
+    /// </summary>
     private void Place()
     {
+        var heightDips = ContentHeight();
+        if (!_fit.Places(heightDips)) return;
+        Services.AppLog.Debug("popover", $"placed for {heightDips:0.#} DIP");
         var center = new Win32.POINT { X = (_anchor.Left + _anchor.Right) / 2, Y = (_anchor.Top + _anchor.Bottom) / 2 };
         var (work, monitor, scale) = WindowHelpers.MonitorAt(center);
-        _root.Measure(new Windows.Foundation.Size(WidthDips, double.PositiveInfinity));
-        var heightDips = _root.DesiredSize.Height > 1 ? _root.DesiredSize.Height : 460;
         var width = (int)Math.Round(WidthDips * scale);
         // Never taller than the space above the taskbar.
-        var height = Math.Min((int)Math.Round(heightDips * scale), work.Bottom - work.Top - (int)(40 * scale));
+        var height = PanelFit.Pixels(heightDips, scale, most: work.Bottom - work.Top - (int)(40 * scale));
         var margin = (int)Math.Round(MarginDips * scale);
 
         int x, y;
@@ -404,7 +445,12 @@ public sealed class PopoverWindow : Window
     {
         // Round 9 (§4.10), as on macOS: the header, the hold card, what needs fixing, the modes, the last three dictations,
         // this month's spend, and the band of commands along the bottom.
-        var stack = new StackPanel { Spacing = Space.M, Padding = new Thickness(Space.L, Space.L, Space.L, Space.M), Width = WidthDips };
+        // At the top, not stretched: its height is then the content's own, whatever the window's is (WO-175).
+        var stack = new StackPanel
+        {
+            Spacing = Space.M, Padding = new Thickness(Space.L, Space.L, Space.L, Space.M), Width = WidthDips,
+            VerticalAlignment = VerticalAlignment.Top,
+        };
         stack.Children.Add(Header());
         stack.Children.Add(StatusModule());
         if (Warnings() is { } warnings) stack.Children.Add(warnings);
@@ -429,6 +475,11 @@ public sealed class PopoverWindow : Window
         grid.Children.Add(scroll);
         Grid.SetRow(footer, 1);
         grid.Children.Add(footer);
+        // Rows that get their templates late, a line that wraps: the window follows its content's height (WO-175).
+        _body = stack;
+        _footer = footer;
+        stack.SizeChanged += (_, _) => PlaceAgain();
+        footer.SizeChanged += (_, _) => PlaceAgain();
         return grid;
     }
 

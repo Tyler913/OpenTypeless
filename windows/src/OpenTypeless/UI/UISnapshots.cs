@@ -222,6 +222,10 @@ public static class UISnapshots
                 popover.Open(new Win32.RECT { Left = work.Right - 200, Right = work.Right - 180, Top = work.Bottom + 4, Bottom = work.Bottom + 30 });
                 await Task.Delay(900);
                 await Capture((FrameworkElement)popover.Content, Path.Combine(directory, $"popover-{language.RawValue()}.png"));
+                // WO-175: each opening's content and window heights, which are the same but on a screen too low for it.
+                void LogPanel(PopoverWindow panel, string name) =>
+                    sizes.Add($"popover-{language.RawValue()}{name}: content {panel.ContentHeight():0.#} DIP, placed {panel.PlacedHeight:0.#} DIP");
+                LogPanel(popover, "");
                 popover.Dismiss();
                 // The panel while recording (amber bars at rest) and processing (the crimson arc at its starting angle),
                 // held still as with animations off so the pictures are the same every run.
@@ -231,6 +235,7 @@ public static class UISnapshots
                     busy.Open(new Win32.RECT { Left = work.Right - 200, Right = work.Right - 180, Top = work.Bottom + 4, Bottom = work.Bottom + 30 });
                     await Task.Delay(900);
                     await Capture((FrameworkElement)busy.Content, Path.Combine(directory, $"popover-{language.RawValue()}-{name}.png"));
+                    LogPanel(busy, "-" + name);
                     busy.Dismiss();
                 }
                 // WO-84: the panel's Ask tile with its key, which says "Set a key" without one (WO-98; put back after).
@@ -242,6 +247,7 @@ public static class UISnapshots
                     askPanel.Open(new Win32.RECT { Left = work.Right - 200, Right = work.Right - 180, Top = work.Bottom + 4, Bottom = work.Bottom + 30 });
                     await Task.Delay(900);
                     await Capture((FrameworkElement)askPanel.Content, Path.Combine(directory, $"popover-{language.RawValue()}-ask.png"));
+                    LogPanel(askPanel, "-ask");
                     askPanel.Dismiss();
                 }
                 finally

@@ -310,7 +310,8 @@ struct MenuPopoverView: View {
             ? settings.translationOtherLanguage : settings.translationLanguage
         guard let target = TranslationTarget(id) else { return translationCaption }
         let chord = settings.translationChord.keyCap
-        let room = (StatusPopover.width - 2 * Space.m - Space.s) / 2 - 2 * Space.m - RowMetrics.iconSide - Space.s
+        let tile: CGFloat = (StatusPopover.width - 2 * Space.m - Space.s) / 2
+        let room: CGFloat = tile - 2 * Space.m - RowMetrics.iconSide - Space.s
         let font = NSFont.systemFont(ofSize: TextStyle.caption.size)
         return target.panelCaption(keys: settings.hotkey.displayName + " + " + chord, chord: chord) { text in
             // A point for rounding.

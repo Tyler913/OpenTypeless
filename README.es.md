@@ -129,7 +129,7 @@ Sirve cualquier tecla o combinación; cámbiala en la página Teclas y modos.
 - **Subtítulos y marcas de tiempo.** Guarda un archivo transcrito como SRT o VTT, o como texto con marcas de tiempo.
 - **Bloc de notas.** Un bloc en el que dictar, donde también se guarda un dictado que no tiene dónde ir.
 - **Controla el gasto.** Palabras, tiempo ahorrado y coste en Inicio, con un límite mensual opcional.
-- **Carpeta de sincronización.** Tus palabras, fragmentos y ajustes son los mismos en todos los ordenadores que comparten una carpeta, como iCloud Drive u OneDrive. Las claves API nunca se incluyen.
+- **Carpeta de sincronización.** Tus palabras, fragmentos, modos y ajustes son los mismos en todos los ordenadores que comparten una carpeta, como iCloud Drive u OneDrive. Las claves API nunca se incluyen.
 - **Enlaces.** Los enlaces `opentypeless://` empiezan un dictado, rehacen el último o abren una página, desde Atajos, un lanzador o un script.
 - **Nueve idiomas, actualizaciones automáticas.** English, 简体中文, 日本語, 한국어, Español, Português, Français, Deutsch, Русский.
 

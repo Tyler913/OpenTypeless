@@ -1107,8 +1107,8 @@ extension AppSettings {
     /// snippets, app settings, the clean-up preferences, About me (WO-186), the words to always get right (WO-196) and the
     /// speaker's modes with their order, without their keys (WO-199). Never an API key.
     func syncSnapshot() -> SyncFolder.Snapshot {
-        let modes = SyncFolder.modeItems(syncedModes)
-        return [
+        // The modes on their own: the literal is long enough for the type checker as it is.
+        let others: SyncFolder.Snapshot = [
             "vocabulary": SyncFolder.items("vocabulary", vocabularyList.map { SyncFolder.vocabularyValue($0) }),
             "learned": SyncFolder.items("learned", learnedTerms.map {
                 SyncFolder.learnedValue(term: $0.term, heardAs: $0.heardAs, learnedAt: $0.date)
@@ -1126,9 +1126,8 @@ extension AppSettings {
                 SyncFolder.aboutMeValue(.work, aboutMeWork),
             ]),
             "starred": SyncFolder.items("starred", starredWords.map { SyncFolder.starredValue($0) }),
-            "modes": modes["modes"] ?? [],
-            "modeOrder": modes["modeOrder"] ?? [],
         ]
+        return others.merging(SyncFolder.modeItems(syncedModes)) { _, modes in modes }
     }
 
     /// Puts what a sync brought in place of what `snapshot` held. A collection that didn't change is left as it is; a

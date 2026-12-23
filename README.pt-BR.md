@@ -129,7 +129,7 @@ Qualquer tecla ou combinação serve; mude na página Teclas e modos.
 - **Legendas e marcações de tempo.** Salve um arquivo transcrito como SRT ou VTT, ou como texto com marcações de tempo.
 - **Bloco de notas.** Um bloco para ditar, onde também fica guardado um ditado que não tinha onde entrar.
 - **Saiba quanto gasta.** Palavras, tempo economizado e custo na tela Início, com um limite mensal opcional.
-- **Pasta de sincronização.** Suas palavras, trechos e ajustes ficam iguais em todos os computadores que compartilham uma pasta, como iCloud Drive ou OneDrive. As chaves de API nunca entram.
+- **Pasta de sincronização.** Suas palavras, trechos, modos e ajustes ficam iguais em todos os computadores que compartilham uma pasta, como iCloud Drive ou OneDrive. As chaves de API nunca entram.
 - **Links.** Links `opentypeless://` começam um ditado, refazem o último ou abrem uma página, a partir de Atalhos, de um launcher ou de um script.
 - **Nove idiomas, atualizações automáticas.** English, 简体中文, 日本語, 한국어, Español, Português, Français, Deutsch, Русский.
 

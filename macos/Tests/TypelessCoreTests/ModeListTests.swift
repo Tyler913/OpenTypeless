@@ -33,11 +33,19 @@ import Testing
         let expected: [String]
     }
 
+    struct CopyCase: Decodable {
+        let name: String
+        let modes: [String]
+        let copy: String
+        let expected: [String]?
+    }
+
     struct File: Decodable {
         let examples: [ExampleCase]
         let freeNames: [NameCase]
         let blank: [BlankCase]
         let moves: [MoveCase]
+        let copies: [CopyCase]
     }
 
     static func cases() throws -> File {
@@ -88,6 +96,39 @@ import Testing
             let modes = Self.named(item.modes)
             #expect(ModeList.canMove(item.move, by: item.by, in: modes) == item.moved, "\(item.name)")
             #expect(ModeList.moved(item.move, by: item.by, in: modes).map(\.id) == item.expected, "\(item.name)")
+        }
+    }
+
+    /// WO-202: a copy's name and place, and that it has everything the mode has but its ID.
+    @Test func copiesFollowSharedCases() throws {
+        for item in try Self.cases().copies {
+            let modes = item.modes.map {
+                CustomMode(id: $0, name: $0, instruction: "Do \($0).", isOn: false, context: .clipboard, model: "a-model",
+                           modelProvider: "gemini", examples: [ModeExample(said: "a", wanted: "b")])
+            }
+            let list = ModeList.duplicating(item.copy, as: "NEW", in: modes)
+            #expect(list?.map(\.name) == item.expected, "\(item.name)")
+            guard let after = list, let original = modes.first(where: { $0.id == item.copy }) else { continue }
+            var copy = try #require(after.first { $0.id == "NEW" }, "\(item.name)")
+            #expect(CustomModes.validate(name: copy.name, instruction: copy.instruction, existing: modes) == nil, "\(item.name)")
+            copy.id = original.id
+            copy.name = original.name
+            #expect(copy == original, "\(item.name)")
+        }
+    }
+
+    /// WO-202: each starter's own line, short enough for one line at the chooser's width in every language.
+    @Test func startersHaveALineOfTheirOwn() {
+        for language in AppLanguage.supported {
+            inLanguage(language) {
+                let starters = CustomModes.starters
+                for starter in starters {
+                    #expect(!starter.line.isEmpty && !starter.line.contains("\n"), "\(language) \(starter.name)")
+                    #expect(starter.line.count <= 40, "\(language): \(starter.line)")
+                }
+                #expect(Set(starters.map(\.line)).count == starters.count, "\(language)")
+                #expect(ModeList.examples(starters, beside: []).map(\.line) == starters.map(\.line), "\(language)")
+            }
         }
     }
 }

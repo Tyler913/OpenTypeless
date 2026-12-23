@@ -37,12 +37,17 @@ struct TryIt: View {
     /// False while the page shows something that isn't kept, such as an instruction that's too long.
     private let isReady: Bool
     private let isRunning: Binding<Bool>
+    /// Told what was said and what came back, each time a trial has a result (WO-201: a mode without an example shows its last
+    /// one at the top of its page).
+    private let answered: ((ModeExample) -> Void)?
     @ObservedObject private var settings = AppSettings.shared
     @StateObject private var trial = TrialModel()
     @Environment(\.trialHost) private var host
 
-    init(mode: CustomMode? = nil, isReady: Bool = true, isRunning: Binding<Bool> = .constant(false)) {
+    init(mode: CustomMode? = nil, isReady: Bool = true, isRunning: Binding<Bool> = .constant(false),
+         answered: ((ModeExample) -> Void)? = nil) {
         self.mode = mode
+        self.answered = answered
         self.isReady = isReady
         self.isRunning = isRunning
     }
@@ -68,7 +73,13 @@ struct TryIt: View {
             let cut = TrySample.cut(text)
             if cut.count != text.count { self.trial.text = cut }
         }
-        .onChange(of: trial.isRunning) { _, running in self.isRunning.wrappedValue = running }
+        .onChange(of: trial.isRunning) { _, running in
+            self.isRunning.wrappedValue = running
+            // It has just ended, and what it gave is in already.
+            if !running, let shown = trial.shown, let said = shown.said {
+                self.answered?(ModeExample(said: said, wanted: shown.answer.text))
+            }
+        }
         .onDisappear { self.trial.stop() }
     }
 

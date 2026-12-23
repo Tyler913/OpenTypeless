@@ -952,8 +952,17 @@ struct ShortcutPage: View {
         CardSection(title: ModePageText.runs, landingSection: mode.title, content: rows)
     }
 
-    private func doesSection<Rows: View>(_ mode: HomeMode, @ViewBuilder rows: () -> Rows) -> some View {
-        CardSection(title: ModePageText.does, landingSection: mode.title, content: rows)
+    /// The left side of Ask, Edit selection and Translate (WO-201): the mode's sample, how it's used in one line, then
+    /// `rows`; what else there is to know (`help`) is in the "?" beside the heading.
+    private func doesSection<Rows: View>(_ mode: HomeMode, sample: ModeSample, use: String, help: String,
+                                         @ViewBuilder rows: () -> Rows) -> some View {
+        let more = rows()
+        return CardSection(title: ModePageText.does, help: help, landingSection: mode.title) {
+            FixedModeSample(sample: sample)
+            CardDivider()
+            ModeUse(line: use)
+            more
+        }
     }
 
     /// A refused key, or one that takes a shortcut every app knows, under its row.
@@ -967,7 +976,7 @@ struct ShortcutPage: View {
         }
     }
 
-    /// Dictate: the strengths with their example and a trial on the left; on the right its key (the Dictation shortcut's
+    /// Dictate: its sample, the strengths and a trial on the left; on the right its key (the Dictation shortcut's
     /// control), the model that cleans up, set on AI providers, and the way to About me and the writing style.
     private var dictatePage: some View {
         ModePage(title: HomeMode.dictate.title, backTo: backTo, yieldsEscape: recorder.isRecording || tries,
@@ -979,7 +988,7 @@ struct ShortcutPage: View {
                 keyNote(recorder.message)
                 if settings.hotkey.shadowsCommonShortcut { keyNote(Self.shadowsText) }
                 CardDivider()
-                cleanUpModelRow
+                cleanUpModelRow(isAsked: settings.polishStrength != .off)
                 CardDivider()
                 HStack(spacing: 0) {
                     Button(L("你的偏好和风格", "Your preferences and style") + " ›") { self.navigation.page = .style }
@@ -991,12 +1000,12 @@ struct ShortcutPage: View {
         }
     }
 
-    /// The clean-up's model, and that it isn't asked while clean-up is off.
-    private var cleanUpModelRow: some View {
+    /// The clean-up's model, which answers in every built-in mode (WO-201), and the way to where it's set. `isAsked`: false for
+    /// Dictate while clean-up is off.
+    private func cleanUpModelRow(isAsked: Bool = true) -> some View {
         let provider = settings.polishProvider
         let model = ModelsPage.shortName(settings.polishModel, provider)
-        let line = settings.polishStrength == .off ? L("关闭整理时不使用", "Not used while clean-up is off")
-            : "\(model) · \(provider.displayName)"
+        let line = isAsked ? "\(model) · \(provider.displayName)" : L("关闭整理时不使用", "Not used while clean-up is off")
         return CardRow(title: L("整理模型", "Clean-up model"), subtitle: line, detailBelow: true) {
             Button(SettingsPage.ai.title + " ›") {
                 self.navigation.land(on: SettingsAnchor(page: .ai, section: ModelsPage.cleanUpTitle, row: ModelsPage.modelTitle))
@@ -1008,26 +1017,33 @@ struct ShortcutPage: View {
     private var askPage: some View {
         ModePage(title: HomeMode.ask.title, backTo: backTo, yieldsEscape: actionRecorder.isRecording,
                  back: { self.close(.ask) }) {
-            doesSection(.ask) {
-                ModeUse(line: ShortcutAction.ask.rowLine, help: ShortcutAction.ask.subtitle)
-            }
+            doesSection(.ask, sample: ModeSamples.ask, use: askLine, help: ShortcutAction.ask.subtitle) { EmptyView() }
         } runs: {
             runsSection(.ask) {
                 CardRow(title: L("按键", "Key")) { askKeyControls }
                 keyNote(refusal(of: .ask))
+                CardDivider()
+                cleanUpModelRow()
             }
         }
+    }
+
+    /// How Ask is used, with its key while it has one.
+    private var askLine: String {
+        guard let key = settings.shortcut(for: .ask)?.displayName else {
+            return L("设一个按键，按住它说出问题，答案显示在胶囊上方。", "Set a key, hold it and ask a question; the answer shows above the capsule.")
+        }
+        return L("按住 \(key) 说出问题，答案显示在胶囊上方。", "Hold \(key) and ask a question; the answer shows above the capsule.")
     }
 
     private var editPage: some View {
         let chord = settings.commandChord
         let key = settings.hotkey.displayName
         return ModePage(title: HomeMode.editSelection.title, backTo: backTo, back: { self.close(.editSelection) }) {
-            doesSection(.editSelection) {
-                ModeUse(line: L("选中文字，按住 \(key) 再按一下 \(chord.label)，说出怎么改。",
-                                "Select text, hold \(key), press \(chord.label), and say how to change it."),
-                        help: Self.editHelp(chord: chord.label))
-            }
+            doesSection(.editSelection, sample: ModeSamples.edit,
+                        use: L("选中文字，按住 \(key) 再按一下 \(chord.label)，说出怎么改。",
+                               "Select text, hold \(key), press \(chord.label), and say how to change it."),
+                        help: Self.editHelp) { EmptyView() }
         } runs: {
             runsSection(.editSelection) {
                 CardRow(title: L("开", "On"), isOn: $settings.commandModeEnabled)
@@ -1039,6 +1055,8 @@ struct ShortcutPage: View {
                         ForEach(TranslationChord.allCases, id: \.self) { Text($0.label).tag($0) }
                     }
                 }
+                CardDivider()
+                cleanUpModelRow()
             }
         }
     }
@@ -1047,9 +1065,9 @@ struct ShortcutPage: View {
         L("按住听写快捷键时按下它（左右两边都可以）", "Pressed while you hold the dictation shortcut (either side)")
     }
 
-    private static func editHelp(chord: String) -> String {
-        L("选中任意应用里的文字，按住听写快捷键时再按一下 \(chord)，说出怎么改（“正式一点”“翻译成英文”“修正语法”），松开后选中的文字就会被替换，可以用撤销恢复。问关于它的问题（“这是什么意思”），答案会显示并复制。没有选中文字时什么都不会改；密码框和终端不会被读取。",
-          "Select text in any app, hold the dictation shortcut and press \(chord) too, and say how to change it (“more formal”, “translate to English”, “fix the grammar”): when you let go, the selection is replaced, and Undo brings it back. Ask about it (“what does this mean”) and the answer is shown and copied. Nothing changes when no text is selected; password fields and terminals are never read.")
+    private static var editHelp: String {
+        L("比如说“正式一点”“翻译成英文”或“修正语法”，松开后选中的文字就会被替换，可以用撤销恢复。问关于它的问题（“这是什么意思”），答案会显示并复制。没有选中文字时什么都不会改；密码框和终端不会被读取。",
+          "Say for example “more formal”, “translate to English” or “fix the grammar”: when you let go, the selection is replaced, and Undo brings it back. Ask about it (“what does this mean”) and the answer is shown and copied. Nothing changes when no text is selected; password fields and terminals are never read.")
             + "\n\n" + L("想问任何问题（选没选中文字都行），用「提问」，它有自己的按键。",
                           "To ask about anything, selected or not, use Ask (its own key).")
     }
@@ -1060,11 +1078,11 @@ struct ShortcutPage: View {
         let chord = settings.translationChord
         let key = settings.hotkey.displayName
         return ModePage(title: HomeMode.translate.title, backTo: backTo, back: { self.close(.translate) }) {
-            doesSection(.translate) {
-                ModeUse(line: L("按住 \(key) 再按一下 \(chord.label)，然后说话；插入的是翻译。",
-                                "Hold \(key), press \(chord.label), and speak; the translation goes in."),
-                        help: L("说什么语言都可以，插入的是翻译。只需一次模型请求，和整理一样快；翻译不可用时，会改为插入整理后的原文。",
-                                "Speak in any language; what goes in is the translation. It takes one model request, as quick as a clean-up. When the translation can't be used, the cleaned-up original goes in instead."))
+            doesSection(.translate, sample: ModeSamples.translation(into: translationLanguageID),
+                        use: L("按住 \(key) 再按一下 \(chord.label)，然后说话；插入的是翻译。",
+                               "Hold \(key), press \(chord.label), and speak; the translation goes in."),
+                        help: L("说什么语言都可以。只需一次模型请求，和整理一样快；翻译不可用时，会改为插入整理后的原文。",
+                                "Speak in any language. It takes one model request, as quick as a clean-up. When the translation can't be used, the cleaned-up original goes in instead.")) {
                 CardDivider()
                 translationLanguageRows
             }
@@ -1077,6 +1095,8 @@ struct ShortcutPage: View {
                         ForEach(TranslationChord.allCases, id: \.self) { Text($0.label).tag($0) }
                     }
                 }
+                CardDivider()
+                cleanUpModelRow()
             }
         }
     }
@@ -1115,6 +1135,11 @@ struct ShortcutPage: View {
         return name.prefix(1).uppercased() + name.dropFirst()
     }
 
+    /// The language translations go into as `TranslationTarget` takes it: a listed one's code, or the name typed for another.
+    private var translationLanguageID: String {
+        settings.translationLanguage == AppSettings.otherTranslationLanguage ? settings.translationOtherLanguage : settings.translationLanguage
+    }
+
     /// The language translations go into, in the app's language (WO-111: "→ Englisch", as the panel says it); another
     /// language by the name typed for it.
     private var translationTarget: String {
@@ -1142,7 +1167,7 @@ struct ShortcutPage: View {
                 })
             }
         }
-        return ShortcutRow(icon: Self.symbol(for: action), title: action.title, subtitle: action.rowLine, help: action.subtitle,
+        return ShortcutRow(icon: Self.symbol(for: action), title: action.title, help: action.subtitle,
                            actions: actions,
                            revealed: recording) {
             ShortcutChip(caps: shortcut?.keyCaps, recording: recording) {

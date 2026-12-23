@@ -1004,11 +1004,11 @@ class SnapshotChecks(unittest.TestCase):
             self.assertIn("keys-mode-examples-", (ROOT / path).read_text(), path)
 
     def test_the_modes_pages_are_pictured_by_both_apps(self):
-        # WO-194: Dictate's, Ask's, Edit selection's and Translate's pages, and Dictate's in German, in en-light-used only,
-        # right after a mode's examples; the pictures of what they replace are gone.
+        # WO-194: Dictate's, Ask's, Edit selection's and Translate's pages, and in German Dictate's and (WO-201) Ask's at the
+        # minimum, in en-light-used only, right after a mode's examples; the pictures of what they replace are gone.
         names = inventory("en", used=True)
         pages = ["keys-dictate-en.png", "keys-ask-en.png", "keys-edit-en.png", "keys-translate-en.png", "keys-dictate-de.png",
-                 "narrow-de-keys-dictate.png"]
+                 "narrow-de-keys-dictate.png", "narrow-de-keys-ask.png"]
         start = names.index("keys-mode-examples-en.png") + 1
         self.assertEqual(names[start:start + len(pages)], pages)
         self.assertFalse(set(pages) & expected_files("en"))

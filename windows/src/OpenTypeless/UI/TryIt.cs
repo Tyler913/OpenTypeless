@@ -62,6 +62,12 @@ internal sealed class TryIt : UserControl
     /// <summary>"Use as example" (WO-195), for a mode; its tooltip is its holder's, which has one while the link is off.</summary>
     private readonly Button? _use;
     private readonly Border _useHolder = new() { Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent) };
+    /// <summary>
+    /// Told what was said and what came back, each time a trial has a result (WO-201: a mode without an example shows its last
+    /// one at the top of its page).
+    /// </summary>
+    public Action<ModeExample>? Answered { get; set; }
+
     /// <summary>The text the last result was made from; null in the pictures, where it's the box's.</summary>
     private string? _saidThen;
 
@@ -408,6 +414,7 @@ internal sealed class TryIt : UserControl
             case TrialOutcome.Answered answer:
                 _saidThen = said;
                 ShowAnswer(answer, recipe, mode?.Context ?? ModeContext.None, changes);
+                Answered?.Invoke(new ModeExample(said, answer.Text));
                 UndoNotes.Say(_button, answer.Text);
                 break;
             case TrialOutcome.Failed failed:

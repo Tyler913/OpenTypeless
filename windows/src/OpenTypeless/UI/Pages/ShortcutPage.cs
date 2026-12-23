@@ -1405,9 +1405,7 @@ public sealed class ShortcutPage : PageBase
                 links.Add(Named(Sheet.Link(L("清除", "Clear"), () => _settings.SetShortcut(action, null)), L("清除快捷键", "Clear shortcut")));
             }
         }
-        var row = ShortcutRow(action.Title(), ActionGlyph(action), action.Subtitle(), links, recording, ActionChip(action, shortcut, recording));
-        if (action.RowLine() is { } line) row.Subtitle = line;
-        return row;
+        return ShortcutRow(action.Title(), ActionGlyph(action), action.Subtitle(), links, recording, ActionChip(action, shortcut, recording));
     }
 
     /// <summary>

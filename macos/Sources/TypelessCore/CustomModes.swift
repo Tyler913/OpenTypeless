@@ -404,6 +404,20 @@ public enum CustomModes {
     public struct Starter: Equatable, Sendable {
         public let name: String
         public let instruction: String
+        /// What it makes, in a few words (WO-202): the line under its name where it's offered, at most 40 characters in English
+        /// and one line in every language.
+        public let line: String
+        /// A sentence said, and what the mode makes of it (WO-201), for the top of its page: made up, never a model's output.
+        public let said: String
+        public let wanted: String
+
+        public init(name: String, instruction: String, line: String = "", said: String = "", wanted: String = "") {
+            self.name = name
+            self.instruction = instruction
+            self.line = line
+            self.said = said
+            self.wanted = wanted
+        }
     }
 
     /// The ready-made modes, in the app's language.
@@ -411,22 +425,46 @@ public enum CustomModes {
         [
             Starter(name: L("邮件回复", "Email reply"),
                     instruction: L("把我说的话写成一封回复邮件：称呼、简短的段落和落款。保留我的要点和顺序，语气友好而专业。",
-                                   "Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. Keep my points in their order, in a friendly, professional tone.")),
+                                   "Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. Keep my points in their order, in a friendly, professional tone."),
+                    line: L("称呼、简短段落、落款", "Greeting, short paragraphs, sign-off"),
+                    said: L("跟小林说谢谢初稿，我周五前给意见", "tell Dana thanks for the draft, comments by Friday"),
+                    wanted: L("小林，你好：\n谢谢你的初稿，我会在周五前给你意见。\n祝好",
+                              "Hi Dana,\nThanks for the draft. You'll get my comments by Friday.\nBest, Sam")),
             Starter(name: L("要点笔记", "Bullet notes"),
                     instruction: L("把我说的话整理成简短的要点：每行一条，以“- ”开头。去掉口头语，保留每个事实、名字和数字。",
-                                   "Turn what I said into short bullet points, one a line, each starting with “- ”. Drop the filler; keep every fact, name and number.")),
+                                   "Turn what I said into short bullet points, one a line, each starting with “- ”. Drop the filler; keep every fact, name and number."),
+                    line: L("每行一条简短要点", "One short point a line"),
+                    said: L("就是先订会议室，再要两份报价，然后把议程发出去", "so book the room, get two quotes and send the agenda"),
+                    wanted: L("- 订会议室\n- 要两份报价\n- 发议程",
+                              "- Book the room\n- Get two quotes\n- Send the agenda")),
             Starter(name: L("会议纪要", "Meeting notes"),
-                    instruction: L("把我说的话整理成会议纪要，分三部分：摘要、决定、待办（谁做什么、什么时候，按我说的写）。",
-                                   "Turn what I said into meeting notes in three parts: Summary, Decisions and Action items (who does what, by when, as I said it).")),
+                    instruction: L("把我说的话整理成会议纪要，分四部分：摘要、决定（只写已经定下来的）、讨论（提到但还没定的）、待办（谁做什么、什么时候，按我说的写）。没有内容的部分就不写。",
+                                   "Turn what I said into meeting notes in four parts: Summary, Decisions (only what was decided), Discussed (what was brought up but not decided) and Action items (who does what, by when, as I said it). Leave out a part with nothing in it."),
+                    line: L("决定、讨论、待办", "Decisions, discussion, action items"),
+                    said: L("周五发布，也说到要多找几个人试用，不过还没定", "we ship on Friday, more testers came up but we left it open"),
+                    wanted: L("决定：周五发布\n讨论：多找几个人试用，还没定",
+                              "Decisions: ship on Friday\nDiscussed: more testers, still open")),
             Starter(name: L("更正式", "More formal"),
                     instruction: L("把我说的话改写得更正式、更礼貌，像写给客户或上级。保留意思和每个细节。",
-                                   "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.")),
+                                   "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail."),
+                    line: L("更礼貌，适合客户或上级", "Polite, for a client or manager"),
+                    said: L("把数据发我一下，今天要用", "can you send me the numbers, I need them today"),
+                    wanted: L("麻烦您把数据发给我，我今天需要用到。",
+                              "Could you please send me the figures? I need them today.")),
             Starter(name: L("给 AI 的提示词", "Prompt for an AI"),
                     instruction: L("把我说的话整理成给 AI 助手的清晰提示词：先写目标，再写背景、限制和想要的结果形式。不要回答它。",
-                                   "Turn what I said into a clear prompt for an AI assistant: the goal first, then the context, the constraints and the form of the result I want. Don't answer it.")),
+                                   "Turn what I said into a clear prompt for an AI assistant: the goal first, then the context, the constraints and the form of the result I want. Don't answer it."),
+                    line: L("目标、背景、限制、结果形式", "Goal, context, limits, result"),
+                    said: L("帮我排一周的菜单，两个人吃，不要肉，做成表格", "a weekly meal plan for two, no meat, as a table please"),
+                    wanted: L("目标：一周的菜单\n限制：两个人，不要肉\n结果：一张表格",
+                              "Goal: a meal plan for one week\nLimits: two people, no meat\nResult: a table")),
             Starter(name: L("提交说明", "Commit message"),
                     instruction: L("把我说的话写成 Git 提交说明：第一行是 72 个字符以内的祈使句摘要，空一行，再简短写出改了什么、为什么。",
-                                   "Turn what I said into a Git commit message: a summary line of at most 72 characters in the imperative, a blank line, then a short body on what changed and why.")),
+                                   "Turn what I said into a Git commit message: a summary line of at most 72 characters in the imperative, a blank line, then a short body on what changed and why."),
+                    line: L("一行摘要，再写改动和原因", "Short summary, then what and why"),
+                    said: L("空列表导出时会崩，我改成先检查一下", "export crashed on empty lists, so I check for that first now"),
+                    wanted: L("修复空列表导出时的崩溃\n\n导出前先检查列表是否为空。",
+                              "Fix export crash on empty lists\n\nCheck for an empty list before exporting.")),
         ]
     }
 

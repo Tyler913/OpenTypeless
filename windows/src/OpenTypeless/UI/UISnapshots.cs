@@ -999,8 +999,8 @@ public static class UISnapshots
     /// WO-194 (with <c>--history-long</c>, en-light-used): the built-in modes' pages, in Keys &amp; modes' place, as a click on
     /// their rows opens them, at the size the window opens at: <c>keys-dictate-en.png</c>, with a made-up result of its trial and
     /// what clean-up changed, <c>keys-ask-en.png</c> (Ask on its sample key), <c>keys-edit-en.png</c> and
-    /// <c>keys-translate-en.png</c>; then <c>keys-dictate-de.png</c>, and <c>narrow-de-keys-dictate.png</c> at the minimum, its
-    /// sides stacked, both without a result. Nothing is sent. As macOS.
+    /// <c>keys-translate-en.png</c>; then <c>keys-dictate-de.png</c>, and at the minimum, their sides stacked,
+    /// <c>narrow-de-keys-dictate.png</c> and <c>narrow-de-keys-ask.png</c> (WO-201), all three without a result. Nothing is sent. As macOS.
     /// </summary>
     private static async Task CaptureModePages(SettingsWindow window, string directory, List<string> log)
     {
@@ -1035,6 +1035,7 @@ public static class UISnapshots
             settings.AppLanguage = AppLanguage.De;
             await Shown(HomeMode.Dictate, "default", "keys-dictate-de.png");
             await Shown(HomeMode.Dictate, "narrow", "narrow-de-keys-dictate.png");
+            await Shown(HomeMode.Ask, "narrow", "narrow-de-keys-ask.png");
         }
         finally
         {
@@ -1206,7 +1207,13 @@ public static class UISnapshots
     private static async Task CaptureCustomModeContext(SettingsWindow window, string directory, AppLanguage language, List<string> log)
     {
         var settings = AppSettings.Shared;
-        var email = SampleModes[0] with { Instruction = ContextSampleInstruction, Context = ModeContext.Selection };
+        var email = SampleModes[0] with
+        {
+            Instruction = ContextSampleInstruction,
+            Context = ModeContext.Selection,
+            // What the mode does, shown at the top of its page by its own example (WO-201).
+            Examples = new ExampleList([new("ask Priya if the invoice went out", "Hi Priya,\n\nHas the invoice gone out?\n\nBest,\nSam")]),
+        };
         var restore = settings.ShowSnapshotModes([email, .. SampleModes.Skip(1)], SampleModeKeys);
         try
         {
@@ -1270,7 +1277,7 @@ public static class UISnapshots
         try
         {
             var (_, width, height) = SettingsSizes.First(size => size.Prefix == "default");
-            await CaptureModeEditor(window, email, width, height, directory, $"keys-mode-examples-{language.RawValue()}.png", log, down: 300);
+            await CaptureModeEditor(window, email, width, height, directory, $"keys-mode-examples-{language.RawValue()}.png", log, down: 460);
         }
         finally
         {

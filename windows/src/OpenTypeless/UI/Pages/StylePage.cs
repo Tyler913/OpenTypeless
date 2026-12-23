@@ -24,7 +24,9 @@ public sealed class StylePage : PageBase
     {
         Title = L("词汇表", "Vocabulary"),
         Help = L("用逗号或换行分隔，比如人名、产品名、项目名。支持的语音模型会把它们当作拼写提示，整理时也会按这里的写法纠正识别错误。写成「TypeList → Typeless」，以后识别出左边的词就一律换成右边的写法。",
-                 "Comma- or line-separated: names, products, projects. Speech-to-text models that take them get these as spelling hints, and clean-up uses these spellings to fix recognition errors. Write “TypeList → Typeless” to always replace what was heard with your spelling."),
+                 "Comma- or line-separated: names, products, projects. Speech-to-text models that take them get these as spelling hints, and clean-up uses these spellings to fix recognition errors. Write “TypeList → Typeless” to always replace what was heard with your spelling.") + "\n\n"
+            + L($"语音模型大约只收 100 个提示。右键点按最重要的词，选「总要写对这个词」，它们就排在最前面，最多 {WordList.StarLimit} 个。",
+                $"Speech models take about a hundred hints. Right-click the words that matter most and choose “Always get this right” to put them first, up to {WordList.StarLimit}."),
     };
     private readonly TextBox _addTerm = new() { PlaceholderText = L("添加或查找词…", "Add or find a word…") };
     /// <summary>
@@ -101,14 +103,18 @@ public sealed class StylePage : PageBase
     private sealed record Refocus(string List, int Index, string? Key, FocusState How);
     private Refocus? _refocus;
     /// <summary>Each list's ✕ buttons as drawn, top to bottom, with the key of the row each removes.</summary>
-    private readonly List<(string Key, Control Remove)> _termRemoves = [], _snippetRemoves = [];
+    private readonly List<(string Key, Control Remove)> _snippetRemoves = [];
+    /// <summary>The words' ✕ buttons made so far (WO-190: a long list makes its rows as they come near), by the row's ID.</summary>
+    private readonly Dictionary<string, Control> _termRemoves = new(StringComparer.Ordinal);
+    /// <summary>The rows of the list of words in sight, top to bottom: the segment's that are like what's typed.</summary>
+    private List<string> _shownTerms = [];
     /// <summary>What the list of words was last drawn from, so a settings change that would draw the same rows doesn't (and the focus stays on its button).</summary>
     private string? _drawnTerms;
 
     /// <param name="window">The settings window.</param>
     /// <param name="part">
     /// Which of the two pages Vocabulary &amp; Style became (WO-100): <see cref="SettingsPage.Words"/> (Vocabulary with
-    /// what it learned, Snippets) or <see cref="SettingsPage.Style"/> (the strength's one home, Writing style,
+    /// what it learned, Snippets) or <see cref="SettingsPage.Style"/> (the strength in a row that opens its home, About me, Writing style,
     /// Clean-up preferences). Each is one column (WO-101), its bounded lists at full width.
     /// </param>
     public StylePage(SettingsWindow window, SettingsPage part) : base(part)
@@ -130,7 +136,7 @@ public sealed class StylePage : PageBase
         if (part == SettingsPage.Words) _undo.AttachKeys(this);
         _undo.Undone += OnUndone;
 
-        _countRow = new CardRow { Glyph = Glyphs.Dictionary, Title = TermCount(_settings.VocabularyList.Count), Trailing = TransferButtons() };
+        _countRow = new CardRow { Glyph = Glyphs.Dictionary, Title = TermCount(0), Trailing = TransferButtons() };
         VocabularyEditor();
         _nothing.VerticalAlignment = VerticalAlignment.Center;
         _nothingRow.Children.Add(_nothing);
@@ -188,8 +194,8 @@ public sealed class StylePage : PageBase
         RenderSnippets();
 
         // WO-100: the words (Vocabulary with its field, words, import and export and the two ways spelling is picked up;
-        // Snippets), or how it's written (the clean-up strength with what it does to one sentence, Writing style, Clean-up
-        // preferences), one under the other (WO-101). Translation is a mode, on Keys & modes. As on macOS.
+        // Snippets), or how it's written (the clean-up strength in a row that opens Dictate's page (WO-194), About me (WO-186),
+        // Writing style, Clean-up preferences), one under the other (WO-101). Translation is a mode, on Keys & modes. As on macOS.
         if (part == SettingsPage.Words)
         {
             Body.Children.Add(_vocabulary);
@@ -197,7 +203,11 @@ public sealed class StylePage : PageBase
         }
         else
         {
-            Body.Children.Add(StrengthSection());
+            var strength = new CardSection { Title = UiLines.AiCleanUp };
+            ShowStrength();
+            strength.Body.Add(_strengthRow);
+            Body.Children.Add(strength);
+            Body.Children.Add(new AboutMeCard().Section);
             Body.Children.Add(_style);
             Body.Children.Add(preferences);
         }
@@ -242,8 +252,12 @@ public sealed class StylePage : PageBase
                     UpdateStyle();
                 });
                 break;
-            case nameof(AppSettings.Vocabulary) or nameof(AppSettings.LearnedTerms):
-                // A term was added, removed, learned or forgotten: show the rows again (the add field keeps its text).
+            case nameof(AppSettings.PolishStrength):
+                // The panel changes it too.
+                DispatcherQueue.TryEnqueue(ShowStrength);
+                break;
+            case nameof(AppSettings.Vocabulary) or nameof(AppSettings.LearnedTerms) or nameof(AppSettings.StarredWords):
+                // A term was added, removed, learned, forgotten or given a star: show the rows again (the add field keeps its text).
                 // Not when they're drawn already (a removal here draws them at once): the focus stays where it went.
                 DispatcherQueue.TryEnqueue(() => { if (TermsSignature() != _drawnTerms) RenderTerms(); });
                 break;
@@ -379,8 +393,7 @@ public sealed class StylePage : PageBase
     /// </summary>
     private void RemoveTerm(WordList.Row row, Control pressed)
     {
-        var refocus = new Refocus(VocabularyUndoList, _termRemoves.FindIndex(r => ReferenceEquals(r.Remove, pressed)), null,
-                                  UndoFoot.HowFocused(pressed));
+        var refocus = new Refocus(VocabularyUndoList, _shownTerms.IndexOf(row.Id), null, UndoFoot.HowFocused(pressed));
         if (_settings.RemoveWord(row) is not { } removal) return;
         _refocus = refocus;
         _vocabularyMessage.Visibility = Visibility.Collapsed;
@@ -403,8 +416,21 @@ public sealed class StylePage : PageBase
         UndoFoot.RefocusAfterRemoval(removes.Select(r => r.Remove).ToList(), Math.Max(0, request.Index), empty, request.How);
     }
 
+    /// <summary>
+    /// <see cref="ApplyRefocus"/> for the words, whose row to focus may not be made yet: the ✕ of the row now at the
+    /// removed one's place (the last one's, past the end), or of the row an Undo brought back; the field when none is left.
+    /// </summary>
+    private void RefocusTerm()
+    {
+        if (_refocus is not { List: VocabularyUndoList } request) return;
+        _refocus = null;
+        var id = request.Key ?? (_shownTerms.Count == 0 ? null : _shownTerms[Math.Clamp(request.Index, 0, _shownTerms.Count - 1)]);
+        if (id != null) _terms.Make(id);
+        UndoFoot.FocusWhenReady(id == null ? _addTerm : _termRemoves.GetValueOrDefault(id), request.How);
+    }
+
     private string TermsSignature() =>
-        string.Join("\n", _settings.VocabularyList) + "\n\n"
+        string.Join("\n", _settings.VocabularyList) + "\n\n" + string.Join("\n", _settings.StarredWords) + "\n\n"
         + string.Join("\n", _settings.LearnedTerms.Select(t => $"{t.Term}\t{string.Join("\t", t.HeardAs)}\t{t.Date.ToUnixTimeMilliseconds()}"));
 
     /// <summary>
@@ -431,8 +457,11 @@ public sealed class StylePage : PageBase
         if (_countRow == null) return;
         var vocabulary = _settings.VocabularyList;
         _drawnTerms = TermsSignature();
-        _words = WordList.Rows(vocabulary, _settings.LearnedTerms);
-        _countRow.Title = TermCount(vocabulary.Count);
+        _words = WordList.Rows(vocabulary, _settings.LearnedTerms, _settings.StarredWords);
+        // The number the segment All says (WO-190: the vocabulary's own count left out a learned word it doesn't hold).
+        var (count, notInUse) = WordList.Count(_words);
+        _countRow.Title = TermCount(count);
+        _countRow.Subtitle = notInUse == 0 ? null : L($"{notInUse} 个没有在用", $"{notInUse} not in use");
         _export.IsEnabled = vocabulary.Count > 0;
         if (_words.Count >= WordList.SegmentsFrom)
         {
@@ -442,7 +471,8 @@ public sealed class StylePage : PageBase
                 SelectionChanged = index =>
                 {
                     _filter = filters[index];
-                    DrawTerms();
+                    // The rows are there: the segment only says which show.
+                    FilterTerms();
                 },
             };
             _segments.Visibility = Visibility.Visible;
@@ -454,31 +484,44 @@ public sealed class StylePage : PageBase
             _segments.Visibility = Visibility.Collapsed;
         }
         DrawTerms();
-        ApplyRefocus(VocabularyUndoList, _termRemoves, _addTerm);
+        RefocusTerm();
     }
 
-    /// <summary>The rows of the segment chosen, those like what's typed shown.</summary>
+    /// <summary>
+    /// The rows of every segment, those of the one chosen that are like what's typed shown. A row whose word is as it was
+    /// stays; the others are made as they come near what can be seen (<see cref="BoundedList.Set"/>, WO-190).
+    /// </summary>
     private void DrawTerms()
     {
         var pairs = _settings.VocabularyReplacements
             .Select(pair => (pair.Heard.ToLowerInvariant(), pair.Corrected.ToLowerInvariant()))
             .ToHashSet();
-        _termRemoves.Clear();
-        _terms.Clear();
-        foreach (var row in _words)
-            if (_filter.Keeps(row)) _terms.Add(TermRow(row, pairs), row.SearchText);
+        var hasStarRoom = _words.Count(row => row.IsStarred) < WordList.StarLimit;
+        // What a learned word's row offers to replace depends on the pairs that write it.
+        var replaced = pairs.ToLookup(pair => pair.Item2, pair => pair.Item1);
+        _terms.Set(_words.Select(row => new BoundedList.LazyRow(
+            row.Id,
+            string.Join("\n", [row.Term, row.Replaces ?? "", TermLine(row) ?? "", row.IsMissing ? "missing" : "",
+                               row.IsStarred ? "starred" : hasStarRoom ? "" : "no star left",
+                               .. row.Learned == null ? [] : replaced[row.Term.ToLowerInvariant()]]),
+            row.Replaces == null && row.Learned == null ? Sheet.RowMinHeight : TermHeightWithLine,
+            () => TermRow(row, pairs, hasStarRoom))).ToList());
         FilterTerms();
     }
 
-    /// <summary>Shows the rows like what's typed, or says that there are none and what Enter does then.</summary>
+    /// <summary>About how tall a word's row is with a line under the word, until it's made.</summary>
+    private const double TermHeightWithLine = 52;
+
+    /// <summary>Shows the rows like what's typed, or says that there are none and what Enter does then. All a keystroke does: one search of the words, and which rows show.</summary>
     private void FilterTerms()
     {
         var query = WordList.Query(_addTerm.Text);
-        _terms.Filter(query);
-        var any = WordList.Shown(_words, _filter, query).Count > 0;
+        _shownTerms = WordList.Shown(_words, _filter, query).Select(row => row.Id).ToList();
+        _terms.Show(_shownTerms.ToHashSet(StringComparer.Ordinal));
+        var any = _shownTerms.Count > 0;
         // Without a row the list leaves no line of its own behind.
         _terms.Visibility = any ? Visibility.Visible : Visibility.Collapsed;
-        _nothing.Text = query.Length == 0 ? L("这里还没有词", "No words here yet")
+        _nothing.Text = any ? "" : query.Length == 0 ? L("这里还没有词", "No words here yet")
             : WordList.Shown(_words, WordFilter.All, query).Count > 0 ? L("这里没有匹配的词", "No match here")
             : L($"没有匹配的词。按回车添加“{query}”", $"No match. Enter adds “{query}”");
         // Nothing with no words at all: the count under the list says so.
@@ -511,15 +554,16 @@ public sealed class StylePage : PageBase
     /// <summary>
     /// A word as a sheet's row (WO-179, as macOS' WordRow): the word, under it what it replaces (WO-60) and when and from
     /// what it was learned, and at its end the offer to always replace a misheard form, Add back for a learned word the
-    /// vocabulary lost, and ✕, the page's one <see cref="RemoveButton"/>.
+    /// vocabulary lost, and ✕, the page's one <see cref="RemoveButton"/>. One to always get right (WO-196) has a filled star
+    /// at its start; the row's menu (the menu key's too) puts it on, while there's room for one more, and takes it off.
     /// </summary>
-    private CardRow TermRow(WordList.Row row, HashSet<(string, string)> pairs)
+    private Grid TermRow(WordList.Row row, HashSet<(string, string)> pairs, bool hasStarRoom)
     {
         var name = new VocabularyEntry(row.Replaces, row.Term).Text;
         var remove = RemoveButton(L($"移除 {name}", $"Remove {name}"),
                                   row.Learned == null ? null : L("从词汇表删除，以后不再自动学习", "Remove from the vocabulary and never learn it again"));
         remove.Click += (_, _) => RemoveTerm(row, remove);
-        _termRemoves.Add((row.Id, remove));
+        _termRemoves[row.Id] = remove;
         var trailing = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S };
         if (Proposal(row, pairs) is { } proposal)
         {
@@ -546,7 +590,83 @@ public sealed class StylePage : PageBase
             trailing.Children.Add(back);
         }
         trailing.Children.Add(remove);
-        return new CardRow { Title = row.Term, Subtitle = TermLine(row), Trailing = trailing };
+        var card = new CardRow { Title = row.Term, Subtitle = TermLine(row), Trailing = trailing };
+        // A background, so that a right-click anywhere on the row opens its menu.
+        var head = new Grid
+        {
+            Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+            ColumnSpacing = Space.S,
+            ColumnDefinitions =
+            {
+                new ColumnDefinition { Width = GridLength.Auto },
+                new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
+            },
+        };
+        if (row.IsStarred)
+        {
+            var star = StarButton(StarName(name));
+            star.Click += (_, _) => StarTerm(row, false, star);
+            // The star centres on the word and its line, as a mode's glyph does.
+            card.SizeChanged += (_, _) => ShortcutPage.CentreGlyph(star, card);
+            head.Children.Add(star);
+            Grid.SetColumn(card, 1);
+        }
+        else
+        {
+            Grid.SetColumnSpan(card, 2);
+        }
+        head.Children.Add(card);
+        // Not for a word the vocabulary doesn't hold, which the models aren't told.
+        if (!row.IsMissing) head.ContextFlyout = StarMenu(row, hasStarRoom);
+        return head;
+    }
+
+    /// <summary>"Always get “Mira” right": the star's name, and a kept version's of it.</summary>
+    internal static string StarName(string word) => L($"总要写对“{word}”", $"Always get “{word}” right");
+
+    /// <summary>A word's filled star (WO-196); a click takes it off.</summary>
+    private static Button StarButton(string label)
+    {
+        var button = IconButton(Glyphs.Star, label);
+        button.Content = Ui.Icon(Glyphs.Star, IconSize.Regular, Brand.Theme("SheetAccentBrush", "AccentTextFillColorPrimaryBrush"), filled: true);
+        // The glyph stands at the text's edge, not its padding.
+        button.Padding = new Thickness(0, Space.XS, 0, Space.XS);
+        button.MinWidth = 0;
+        ToolTipService.SetToolTip(button, L("总要写对这个词：已开启。点一下关闭", "Always get this right: on. Click to turn it off"));
+        return button;
+    }
+
+    /// <summary>The row's menu: Always get this right, checked while the word has its star.</summary>
+    private MenuFlyout StarMenu(WordList.Row row, bool hasStarRoom)
+    {
+        // A star can always be taken off, and put on while there's room.
+        var item = new ToggleMenuFlyoutItem
+        {
+            Text = L("总要写对这个词", "Always get this right"), IsChecked = row.IsStarred, IsEnabled = row.IsStarred || hasStarRoom,
+        };
+        item.Click += (_, _) => StarTerm(row, !row.IsStarred, null);
+        var menu = new MenuFlyout { Items = { item } };
+        if (!item.IsEnabled)
+        {
+            menu.Items.Add(new MenuFlyoutItem
+            {
+                Text = L($"最多 {WordList.StarLimit} 个词，先去掉一个的星标", $"{WordList.StarLimit} words at most: take a star off one first"),
+                IsEnabled = false,
+            });
+        }
+        return menu;
+    }
+
+    /// <summary>
+    /// Puts a word's star on or takes it off. The row moves, and the focus goes to the ✕ of the row now at its place, as
+    /// after a removal, so the list stays where the user is in it.
+    /// </summary>
+    private void StarTerm(WordList.Row row, bool on, Control? pressed)
+    {
+        _refocus = new Refocus(VocabularyUndoList, _shownTerms.IndexOf(row.Id), null, UndoFoot.HowFocused(pressed, XamlRoot));
+        _undo.Edited();
+        _settings.Star(row, on);
+        RenderTerms();
     }
 
     /// <summary>"replaces “TypeList”", "learned Dec 10 · heard as “storybook one”"; null for a word the user added.</summary>
@@ -821,92 +941,18 @@ public sealed class StylePage : PageBase
     // MARK: Clean-up strength
 
     /// <summary>
-    /// The clean-up strength (round 11, after Wispr's and Superwhisper's levels shown as examples): the four strengths side
-    /// by side, what the chosen one does in a line, and what it does to one sentence, said and inserted, the words it
-    /// drops struck through in grey as History shows a change. The same setting as Models' Clean up with AI; Apps can
-    /// override it. The sentences are fixed pairs (<see cref="UiLines"/>), not a model's output. macOS: StrengthSection.
+    /// Where the strengths were until WO-194: the one chosen, on a button that opens them on Dictate's page, which comes back
+    /// here. As macOS' <c>strengthSection</c>.
     /// </summary>
-    private CardSection StrengthSection()
+    private void ShowStrength()
     {
-        var section = new CardSection { Title = UiLines.AiCleanUp, Help = StrengthText.Help };
-        var strengths = PolishStrengths.All;
-        var current = _settings.PolishStrength;
-        var selector = new SegmentedChoice(strengths.Select(s => s.DisplayName()).ToList(),
-            Math.Max(0, Array.IndexOf(strengths, current)), L("用 AI 整理文字", "Clean up with AI"))
-        {
-            HorizontalAlignment = HorizontalAlignment.Left,
-        };
-        // The line and the finished sentence at every strength in one place, only the chosen one seen, so the card keeps
-        // its height as the strength changes (WO-180).
-        var lines = new TextBlock[strengths.Length];
-        var results = new TextBlock[strengths.Length];
-        for (var i = 0; i < strengths.Length; i++)
-        {
-            lines[i] = Ui.Text(StrengthText.Line(strengths[i]), TextRole.Detail, Sheet.SecondaryBrush, wrap: true);
-            results[i] = Ui.Text(StrengthText.Result(strengths[i]), TextRole.Reading, Sheet.PrimaryBrush, wrap: true);
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(results[i], StrengthText.Line(strengths[i]));
-        }
-        var line = new Grid();
-        foreach (var text in lines) line.Children.Add(text);
-        var after = new Grid();
-        foreach (var text in results) after.Children.Add(text);
-        var raw = Ui.Text("", TextRole.RowTitle, Sheet.SecondaryBrush, wrap: true);
-        void Show(PolishStrength strength)
-        {
-            StrengthText.Before(raw, strength);
-            for (var i = 0; i < strengths.Length; i++)
-            {
-                var shown = strengths[i] == strength;
-                foreach (var text in new[] { lines[i], results[i] })
-                {
-                    text.Opacity = shown ? 1 : 0;
-                    Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(text, shown
-                        ? Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Content
-                        : Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
-                }
-            }
-        }
-        Show(current);
-        var example = new Grid { ColumnSpacing = Space.M, RowSpacing = Space.S };
-        example.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        example.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        example.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        example.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        var beforeLabel = Ui.Text(L("原话", "Before"), TextRole.Detail, Sheet.SecondaryBrush);
-        var afterLabel = Ui.Text(L("整理后", "After"), TextRole.Detail, Sheet.SecondaryBrush);
-        Grid.SetColumn(raw, 1);
-        Grid.SetRow(afterLabel, 1);
-        Grid.SetRow(after, 1);
-        Grid.SetColumn(after, 1);
-        example.Children.Add(beforeLabel);
-        example.Children.Add(raw);
-        example.Children.Add(afterLabel);
-        example.Children.Add(after);
-        // The labels on the sentences' first baselines (the sentences are in a larger size), as macOS.
-        void AlignLabels()
-        {
-            Ui.AlignFirstBaseline(beforeLabel, raw);
-            Ui.AlignFirstBaseline(afterLabel, results[0]);
-        }
-        raw.SizeChanged += (_, _) => AlignLabels();
-        after.SizeChanged += (_, _) => AlignLabels();
-        beforeLabel.SizeChanged += (_, _) => AlignLabels();
-        afterLabel.SizeChanged += (_, _) => AlignLabels();
-        selector.SelectionChanged = index =>
-        {
-            if (index < 0 || index >= strengths.Length) return;
-            var strength = strengths[index];
-            Show(strength);
-            if (strength != _settings.PolishStrength) _settings.PolishStrength = strength;
-        };
-        section.Body.Add(new StackPanel
-        {
-            Spacing = Space.M, Padding = new Thickness(0, Space.M, 0, Space.M),
-            Children = { selector, line, example },
-        });
-        section.Body.Add(new TryIt(_window));
-        return section;
+        var title = UiLines.StrengthTitle;
+        _strengthRow.Title = title;
+        _strengthRow.Trailing = ModePage.SetElsewhere(title, _settings.PolishStrength.DisplayName(), UiLines.StrengthHome,
+            () => _window.Land(UiLines.StrengthAnchor, returningTo: new SettingsAnchor(SettingsPage.Style, UiLines.AiCleanUp, title)));
     }
+
+    private readonly CardRow _strengthRow = new();
 
     // MARK: Snippets
 
@@ -1326,7 +1372,7 @@ public sealed class StylePage : PageBase
     /// sheet) and its primary one while the pointer is over it or it has the focus. Named and with a tooltip, which is
     /// <paramref name="help"/> where that says more. As macOS' RemoveButton.
     /// </summary>
-    private static Button RemoveButton(string label, string? help = null)
+    internal static Button RemoveButton(string label, string? help = null)
     {
         var glyph = Ui.Icon(Glyphs.Cancel, IconSize.Small, Sheet.SecondaryBrush);
         var button = IconButton(Glyphs.Cancel, label);

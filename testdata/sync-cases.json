@@ -1,5 +1,5 @@
 {
-  "_comment": "Shared by the macOS (swift-testing) and Windows (xUnit) suites, so both apps merge the sync folder's file the same way (WO-76, SyncFolder). cases: one sync each. snapshot is what the app holds (values; the key is SyncFolder.key's), state the entries kept since the last sync, remotes the files in the folder (an object is a file's collections; a string is the file's text as it is, perhaps half written). expected: live, what the app holds afterwards, in order; changes, what changed here; entries, the merged entries (the new state and the file); unreadable, how many remotes couldn't be read; state, when given, this computer's new state where it isn't entries (vocabulary terms left out for the limit). vocabularyLimit, when given, stands for VocabularyTransfer.maxTerms (1000). changes.overLimit is 0 when not given. names: how a file in the folder is taken. reads: whole files. holds: DeletionHold, step by step (lifetime 10 s). kept (WO-86): the versions a file's entries keep in replaced, as SyncFolder.keptVersions lists them (newest change first, with the text each shows). keptChoices (WO-86): Use this or Dismiss on one of them, then a sync here (the folder holding the state, or folder when given: what another computer wrote since, WO-92; a Dismiss goes into the plan as one of its dismissals) and one on another computer; expected.kept is how many are still listed.",
+  "_comment": "Shared by the macOS (swift-testing) and Windows (xUnit) suites, so both apps merge the sync folder's file the same way (WO-76, SyncFolder). cases: one sync each. snapshot is what the app holds (values; the key is SyncFolder.key's), state the entries kept since the last sync, remotes the files in the folder (an object is a file's collections; a string is the file's text as it is, perhaps half written). expected: live, what the app holds afterwards, in order; changes, what changed here; entries, the merged entries (the new state and the file); unreadable, how many remotes couldn't be read; state, when given, this computer's new state where it isn't entries (vocabulary terms and stars left out for the limit). vocabularyLimit, when given, stands for VocabularyTransfer.maxTerms (1000). changes.overLimit is 0 when not given. names: how a file in the folder is taken. reads: whole files. holds: DeletionHold, step by step (lifetime 10 s). kept (WO-86): the versions a file's entries keep in replaced, as SyncFolder.keptVersions lists them (newest change first, with the text each shows). keptChoices (WO-86): Use this or Dismiss on one of them, then a sync here (the folder holding the state, or folder when given: what another computer wrote since, WO-92; a Dismiss goes into the plan as one of its dismissals) and one on another computer; expected.kept is how many are still listed.",
   "cases": [
     {
       "name": "the first sync writes everything, an empty clean-up preference as old as can be",
@@ -1954,6 +1954,1949 @@
               "device": "win",
               "value": {
                 "text": "Delta"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "WO-196: a word's star comes in, and one taken off here goes out as a tombstone",
+      "platform": "macOS",
+      "device": "mac",
+      "now": 1000,
+      "snapshot": {
+        "vocabulary": [
+          {
+            "text": "Alpha"
+          },
+          {
+            "text": "Beta"
+          },
+          {
+            "text": "Gamma"
+          }
+        ],
+        "starred": [
+          {
+            "text": "alpha"
+          }
+        ]
+      },
+      "state": {
+        "vocabulary": {
+          "alpha": {
+            "updatedAt": 50,
+            "device": "mac",
+            "value": {
+              "text": "Alpha"
+            }
+          },
+          "beta": {
+            "updatedAt": 50,
+            "device": "mac",
+            "value": {
+              "text": "Beta"
+            }
+          },
+          "gamma": {
+            "updatedAt": 50,
+            "device": "mac",
+            "value": {
+              "text": "Gamma"
+            }
+          }
+        },
+        "starred": {
+          "alpha": {
+            "updatedAt": 60,
+            "device": "mac",
+            "value": {
+              "text": "alpha"
+            }
+          },
+          "beta": {
+            "updatedAt": 60,
+            "device": "mac",
+            "value": {
+              "text": "beta"
+            }
+          }
+        }
+      },
+      "remotes": [
+        {
+          "vocabulary": {
+            "alpha": {
+              "updatedAt": 50,
+              "device": "mac",
+              "value": {
+                "text": "Alpha"
+              }
+            },
+            "beta": {
+              "updatedAt": 50,
+              "device": "mac",
+              "value": {
+                "text": "Beta"
+              }
+            },
+            "gamma": {
+              "updatedAt": 50,
+              "device": "mac",
+              "value": {
+                "text": "Gamma"
+              }
+            }
+          },
+          "starred": {
+            "alpha": {
+              "updatedAt": 60,
+              "device": "mac",
+              "value": {
+                "text": "alpha"
+              }
+            },
+            "beta": {
+              "updatedAt": 60,
+              "device": "mac",
+              "value": {
+                "text": "beta"
+              }
+            },
+            "gamma": {
+              "updatedAt": 100,
+              "device": "win",
+              "value": {
+                "text": "gamma"
+              }
+            }
+          }
+        }
+      ],
+      "expected": {
+        "live": {
+          "vocabulary": [
+            {
+              "text": "Alpha"
+            },
+            {
+              "text": "Beta"
+            },
+            {
+              "text": "Gamma"
+            }
+          ],
+          "starred": [
+            {
+              "text": "alpha"
+            },
+            {
+              "text": "gamma"
+            }
+          ]
+        },
+        "changes": {
+          "added": 1,
+          "updated": 0,
+          "removed": 0
+        },
+        "entries": {
+          "vocabulary": {
+            "alpha": {
+              "updatedAt": 50,
+              "device": "mac",
+              "value": {
+                "text": "Alpha"
+              }
+            },
+            "beta": {
+              "updatedAt": 50,
+              "device": "mac",
+              "value": {
+                "text": "Beta"
+              }
+            },
+            "gamma": {
+              "updatedAt": 50,
+              "device": "mac",
+              "value": {
+                "text": "Gamma"
+              }
+            }
+          },
+          "starred": {
+            "alpha": {
+              "updatedAt": 60,
+              "device": "mac",
+              "value": {
+                "text": "alpha"
+              }
+            },
+            "beta": {
+              "updatedAt": 1000,
+              "device": "mac",
+              "deleted": true,
+              "base": 60
+            },
+            "gamma": {
+              "updatedAt": 100,
+              "device": "win",
+              "value": {
+                "text": "gamma"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "WO-196: a word removed by a version that doesn't know the stars takes its star along",
+      "platform": "macOS",
+      "device": "mac",
+      "now": 1000,
+      "snapshot": {
+        "vocabulary": [
+          {
+            "text": "Alpha"
+          },
+          {
+            "text": "Beta"
+          }
+        ],
+        "starred": [
+          {
+            "text": "alpha"
+          },
+          {
+            "text": "beta"
+          }
+        ]
+      },
+      "state": {
+        "vocabulary": {
+          "alpha": {
+            "updatedAt": 50,
+            "device": "mac",
+            "value": {
+              "text": "Alpha"
+            }
+          },
+          "beta": {
+            "updatedAt": 50,
+            "device": "mac",
+            "value": {
+              "text": "Beta"
+            }
+          }
+        },
+        "starred": {
+          "alpha": {
+            "updatedAt": 60,
+            "device": "mac",
+            "value": {
+              "text": "alpha"
+            }
+          },
+          "beta": {
+            "updatedAt": 60,
+            "device": "mac",
+            "value": {
+              "text": "beta"
+            }
+          }
+        }
+      },
+      "remotes": [
+        {
+          "vocabulary": {
+            "alpha": {
+              "updatedAt": 200,
+              "device": "win",
+              "deleted": true,
+              "base": 50
+            },
+            "beta": {
+              "updatedAt": 50,
+              "device": "mac",
+              "value": {
+                "text": "Beta"
+              }
+            }
+          },
+          "starred": {
+            "alpha": {
+              "updatedAt": 60,
+              "device": "mac",
+              "value": {
+                "text": "alpha"
+              }
+            },
+            "beta": {
+              "updatedAt": 60,
+              "device": "mac",
+              "value": {
+                "text": "beta"
+              }
+            }
+          }
+        }
+      ],
+      "expected": {
+        "live": {
+          "vocabulary": [
+            {
+              "text": "Beta"
+            }
+          ],
+          "starred": [
+            {
+              "text": "beta"
+            }
+          ]
+        },
+        "changes": {
+          "added": 0,
+          "updated": 0,
+          "removed": 2
+        },
+        "entries": {
+          "vocabulary": {
+            "alpha": {
+              "updatedAt": 200,
+              "device": "win",
+              "deleted": true,
+              "base": 50
+            },
+            "beta": {
+              "updatedAt": 50,
+              "device": "mac",
+              "value": {
+                "text": "Beta"
+              }
+            }
+          },
+          "starred": {
+            "alpha": {
+              "updatedAt": 200,
+              "device": "win",
+              "deleted": true,
+              "base": 60
+            },
+            "beta": {
+              "updatedAt": 60,
+              "device": "mac",
+              "value": {
+                "text": "beta"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "WO-196: the star of a word left out for the limit stays in the file and out of the state",
+      "platform": "Windows",
+      "device": "mac",
+      "now": 1000,
+      "vocabularyLimit": 2,
+      "snapshot": {
+        "vocabulary": [
+          {
+            "text": "Alpha"
+          }
+        ],
+        "starred": []
+      },
+      "state": {
+        "vocabulary": {
+          "alpha": {
+            "updatedAt": 50,
+            "device": "mac",
+            "value": {
+              "text": "Alpha"
+            }
+          }
+        }
+      },
+      "remotes": [
+        {
+          "vocabulary": {
+            "alpha": {
+              "updatedAt": 50,
+              "device": "mac",
+              "value": {
+                "text": "Alpha"
+              }
+            },
+            "beta": {
+              "updatedAt": 100,
+              "device": "win",
+              "value": {
+                "text": "Beta"
+              }
+            },
+            "gamma": {
+              "updatedAt": 200,
+              "device": "win",
+              "value": {
+                "text": "Gamma"
+              }
+            }
+          },
+          "starred": {
+            "beta": {
+              "updatedAt": 110,
+              "device": "win",
+              "value": {
+                "text": "beta"
+              }
+            },
+            "gamma": {
+              "updatedAt": 210,
+              "device": "win",
+              "value": {
+                "text": "gamma"
+              }
+            }
+          }
+        }
+      ],
+      "expected": {
+        "live": {
+          "vocabulary": [
+            {
+              "text": "Alpha"
+            },
+            {
+              "text": "Gamma"
+            }
+          ],
+          "starred": [
+            {
+              "text": "gamma"
+            }
+          ]
+        },
+        "changes": {
+          "added": 2,
+          "updated": 0,
+          "removed": 0,
+          "overLimit": 1
+        },
+        "entries": {
+          "vocabulary": {
+            "alpha": {
+              "updatedAt": 50,
+              "device": "mac",
+              "value": {
+                "text": "Alpha"
+              }
+            },
+            "beta": {
+              "updatedAt": 100,
+              "device": "win",
+              "value": {
+                "text": "Beta"
+              }
+            },
+            "gamma": {
+              "updatedAt": 200,
+              "device": "win",
+              "value": {
+                "text": "Gamma"
+              }
+            }
+          },
+          "starred": {
+            "beta": {
+              "updatedAt": 110,
+              "device": "win",
+              "value": {
+                "text": "beta"
+              }
+            },
+            "gamma": {
+              "updatedAt": 210,
+              "device": "win",
+              "value": {
+                "text": "gamma"
+              }
+            }
+          }
+        },
+        "state": {
+          "vocabulary": {
+            "alpha": {
+              "updatedAt": 50,
+              "device": "mac",
+              "value": {
+                "text": "Alpha"
+              }
+            },
+            "gamma": {
+              "updatedAt": 200,
+              "device": "win",
+              "value": {
+                "text": "Gamma"
+              }
+            }
+          },
+          "starred": {
+            "gamma": {
+              "updatedAt": 210,
+              "device": "win",
+              "value": {
+                "text": "gamma"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "WO-196: at most 20 stars, the newest of those that come in; the rest stay in the file and out of the state",
+      "platform": "macOS",
+      "device": "mac",
+      "now": 1000,
+      "snapshot": {
+        "vocabulary": [
+          {
+            "text": "Word 01"
+          },
+          {
+            "text": "Word 02"
+          },
+          {
+            "text": "Word 03"
+          },
+          {
+            "text": "Word 04"
+          },
+          {
+            "text": "Word 05"
+          },
+          {
+            "text": "Word 06"
+          },
+          {
+            "text": "Word 07"
+          },
+          {
+            "text": "Word 08"
+          },
+          {
+            "text": "Word 09"
+          },
+          {
+            "text": "Word 10"
+          },
+          {
+            "text": "Word 11"
+          },
+          {
+            "text": "Word 12"
+          },
+          {
+            "text": "Word 13"
+          },
+          {
+            "text": "Word 14"
+          },
+          {
+            "text": "Word 15"
+          },
+          {
+            "text": "Word 16"
+          },
+          {
+            "text": "Word 17"
+          },
+          {
+            "text": "Word 18"
+          },
+          {
+            "text": "Word 19"
+          },
+          {
+            "text": "Word 20"
+          },
+          {
+            "text": "Word 21"
+          }
+        ],
+        "starred": [
+          {
+            "text": "word 01"
+          },
+          {
+            "text": "word 02"
+          },
+          {
+            "text": "word 03"
+          },
+          {
+            "text": "word 04"
+          },
+          {
+            "text": "word 05"
+          },
+          {
+            "text": "word 06"
+          },
+          {
+            "text": "word 07"
+          },
+          {
+            "text": "word 08"
+          },
+          {
+            "text": "word 09"
+          },
+          {
+            "text": "word 10"
+          },
+          {
+            "text": "word 11"
+          },
+          {
+            "text": "word 12"
+          },
+          {
+            "text": "word 13"
+          },
+          {
+            "text": "word 14"
+          },
+          {
+            "text": "word 15"
+          },
+          {
+            "text": "word 16"
+          },
+          {
+            "text": "word 17"
+          },
+          {
+            "text": "word 18"
+          },
+          {
+            "text": "word 19"
+          }
+        ]
+      },
+      "state": {
+        "vocabulary": {
+          "word 01": {
+            "updatedAt": 50,
+            "device": "mac",
+            "value": {
+              "text": "Word 01"
+            }
+          },
+          "word 02": {
+            "updatedAt": 50,
+            "device": "mac",
+            "value": {
+              "text": "Word 02"
+            }
+          },
+          "word 03": {
+            "updatedAt": 50,
+            "device": "mac",
+            "value": {
+              "text": "Word 03"
+            }
+          },
+          "word 04": {
+            "updatedAt": 50,
+            "device": "mac",
+            "value": {
+              "text": "Word 04"
+            }
+          },
+          "word 05": {
+            "updatedAt": 50,
+            "device": "mac",
+            "value": {
+              "text": "Word 05"
+            }
+          },
+          "word 06": {
+            "updatedAt": 50,
+            "device": "mac",
+            "value": {
+              "text": "Word 06"
+            }
+          },
+          "word 07": {
+            "updatedAt": 50,
+            "device": "mac",
+            "value": {
+              "text": "Word 07"
+            }
+          },
+          "word 08": {
+            "updatedAt": 50,
+            "device": "mac",
+            "value": {
+              "text": "Word 08"
+            }
+          },
+          "word 09": {
+            "updatedAt": 50,
+            "device": "mac",
+            "value": {
+              "text": "Word 09"
+            }
+          },
+          "word 10": {
+            "updatedAt": 50,
+            "device": "mac",
+            "value": {
+              "text": "Word 10"
+            }
+          },
+          "word 11": {
+            "updatedAt": 50,
+            "device": "mac",
+            "value": {
+              "text": "Word 11"
+            }
+          },
+          "word 12": {
+            "updatedAt": 50,
+            "device": "mac",
+            "value": {
+              "text": "Word 12"
+            }
+          },
+          "word 13": {
+            "updatedAt": 50,
+            "device": "mac",
+            "value": {
+              "text": "Word 13"
+            }
+          },
+          "word 14": {
+            "updatedAt": 50,
+            "device": "mac",
+            "value": {
+              "text": "Word 14"
+            }
+          },
+          "word 15": {
+            "updatedAt": 50,
+            "device": "mac",
+            "value": {
+              "text": "Word 15"
+            }
+          },
+          "word 16": {
+            "updatedAt": 50,
+            "device": "mac",
+            "value": {
+              "text": "Word 16"
+            }
+          },
+          "word 17": {
+            "updatedAt": 50,
+            "device": "mac",
+            "value": {
+              "text": "Word 17"
+            }
+          },
+          "word 18": {
+            "updatedAt": 50,
+            "device": "mac",
+            "value": {
+              "text": "Word 18"
+            }
+          },
+          "word 19": {
+            "updatedAt": 50,
+            "device": "mac",
+            "value": {
+              "text": "Word 19"
+            }
+          },
+          "word 20": {
+            "updatedAt": 50,
+            "device": "mac",
+            "value": {
+              "text": "Word 20"
+            }
+          },
+          "word 21": {
+            "updatedAt": 50,
+            "device": "mac",
+            "value": {
+              "text": "Word 21"
+            }
+          }
+        },
+        "starred": {
+          "word 01": {
+            "updatedAt": 60,
+            "device": "mac",
+            "value": {
+              "text": "word 01"
+            }
+          },
+          "word 02": {
+            "updatedAt": 60,
+            "device": "mac",
+            "value": {
+              "text": "word 02"
+            }
+          },
+          "word 03": {
+            "updatedAt": 60,
+            "device": "mac",
+            "value": {
+              "text": "word 03"
+            }
+          },
+          "word 04": {
+            "updatedAt": 60,
+            "device": "mac",
+            "value": {
+              "text": "word 04"
+            }
+          },
+          "word 05": {
+            "updatedAt": 60,
+            "device": "mac",
+            "value": {
+              "text": "word 05"
+            }
+          },
+          "word 06": {
+            "updatedAt": 60,
+            "device": "mac",
+            "value": {
+              "text": "word 06"
+            }
+          },
+          "word 07": {
+            "updatedAt": 60,
+            "device": "mac",
+            "value": {
+              "text": "word 07"
+            }
+          },
+          "word 08": {
+            "updatedAt": 60,
+            "device": "mac",
+            "value": {
+              "text": "word 08"
+            }
+          },
+          "word 09": {
+            "updatedAt": 60,
+            "device": "mac",
+            "value": {
+              "text": "word 09"
+            }
+          },
+          "word 10": {
+            "updatedAt": 60,
+            "device": "mac",
+            "value": {
+              "text": "word 10"
+            }
+          },
+          "word 11": {
+            "updatedAt": 60,
+            "device": "mac",
+            "value": {
+              "text": "word 11"
+            }
+          },
+          "word 12": {
+            "updatedAt": 60,
+            "device": "mac",
+            "value": {
+              "text": "word 12"
+            }
+          },
+          "word 13": {
+            "updatedAt": 60,
+            "device": "mac",
+            "value": {
+              "text": "word 13"
+            }
+          },
+          "word 14": {
+            "updatedAt": 60,
+            "device": "mac",
+            "value": {
+              "text": "word 14"
+            }
+          },
+          "word 15": {
+            "updatedAt": 60,
+            "device": "mac",
+            "value": {
+              "text": "word 15"
+            }
+          },
+          "word 16": {
+            "updatedAt": 60,
+            "device": "mac",
+            "value": {
+              "text": "word 16"
+            }
+          },
+          "word 17": {
+            "updatedAt": 60,
+            "device": "mac",
+            "value": {
+              "text": "word 17"
+            }
+          },
+          "word 18": {
+            "updatedAt": 60,
+            "device": "mac",
+            "value": {
+              "text": "word 18"
+            }
+          },
+          "word 19": {
+            "updatedAt": 60,
+            "device": "mac",
+            "value": {
+              "text": "word 19"
+            }
+          }
+        }
+      },
+      "remotes": [
+        {
+          "vocabulary": {
+            "word 01": {
+              "updatedAt": 50,
+              "device": "mac",
+              "value": {
+                "text": "Word 01"
+              }
+            },
+            "word 02": {
+              "updatedAt": 50,
+              "device": "mac",
+              "value": {
+                "text": "Word 02"
+              }
+            },
+            "word 03": {
+              "updatedAt": 50,
+              "device": "mac",
+              "value": {
+                "text": "Word 03"
+              }
+            },
+            "word 04": {
+              "updatedAt": 50,
+              "device": "mac",
+              "value": {
+                "text": "Word 04"
+              }
+            },
+            "word 05": {
+              "updatedAt": 50,
+              "device": "mac",
+              "value": {
+                "text": "Word 05"
+              }
+            },
+            "word 06": {
+              "updatedAt": 50,
+              "device": "mac",
+              "value": {
+                "text": "Word 06"
+              }
+            },
+            "word 07": {
+              "updatedAt": 50,
+              "device": "mac",
+              "value": {
+                "text": "Word 07"
+              }
+            },
+            "word 08": {
+              "updatedAt": 50,
+              "device": "mac",
+              "value": {
+                "text": "Word 08"
+              }
+            },
+            "word 09": {
+              "updatedAt": 50,
+              "device": "mac",
+              "value": {
+                "text": "Word 09"
+              }
+            },
+            "word 10": {
+              "updatedAt": 50,
+              "device": "mac",
+              "value": {
+                "text": "Word 10"
+              }
+            },
+            "word 11": {
+              "updatedAt": 50,
+              "device": "mac",
+              "value": {
+                "text": "Word 11"
+              }
+            },
+            "word 12": {
+              "updatedAt": 50,
+              "device": "mac",
+              "value": {
+                "text": "Word 12"
+              }
+            },
+            "word 13": {
+              "updatedAt": 50,
+              "device": "mac",
+              "value": {
+                "text": "Word 13"
+              }
+            },
+            "word 14": {
+              "updatedAt": 50,
+              "device": "mac",
+              "value": {
+                "text": "Word 14"
+              }
+            },
+            "word 15": {
+              "updatedAt": 50,
+              "device": "mac",
+              "value": {
+                "text": "Word 15"
+              }
+            },
+            "word 16": {
+              "updatedAt": 50,
+              "device": "mac",
+              "value": {
+                "text": "Word 16"
+              }
+            },
+            "word 17": {
+              "updatedAt": 50,
+              "device": "mac",
+              "value": {
+                "text": "Word 17"
+              }
+            },
+            "word 18": {
+              "updatedAt": 50,
+              "device": "mac",
+              "value": {
+                "text": "Word 18"
+              }
+            },
+            "word 19": {
+              "updatedAt": 50,
+              "device": "mac",
+              "value": {
+                "text": "Word 19"
+              }
+            },
+            "word 20": {
+              "updatedAt": 50,
+              "device": "mac",
+              "value": {
+                "text": "Word 20"
+              }
+            },
+            "word 21": {
+              "updatedAt": 50,
+              "device": "mac",
+              "value": {
+                "text": "Word 21"
+              }
+            }
+          },
+          "starred": {
+            "word 01": {
+              "updatedAt": 60,
+              "device": "mac",
+              "value": {
+                "text": "word 01"
+              }
+            },
+            "word 02": {
+              "updatedAt": 60,
+              "device": "mac",
+              "value": {
+                "text": "word 02"
+              }
+            },
+            "word 03": {
+              "updatedAt": 60,
+              "device": "mac",
+              "value": {
+                "text": "word 03"
+              }
+            },
+            "word 04": {
+              "updatedAt": 60,
+              "device": "mac",
+              "value": {
+                "text": "word 04"
+              }
+            },
+            "word 05": {
+              "updatedAt": 60,
+              "device": "mac",
+              "value": {
+                "text": "word 05"
+              }
+            },
+            "word 06": {
+              "updatedAt": 60,
+              "device": "mac",
+              "value": {
+                "text": "word 06"
+              }
+            },
+            "word 07": {
+              "updatedAt": 60,
+              "device": "mac",
+              "value": {
+                "text": "word 07"
+              }
+            },
+            "word 08": {
+              "updatedAt": 60,
+              "device": "mac",
+              "value": {
+                "text": "word 08"
+              }
+            },
+            "word 09": {
+              "updatedAt": 60,
+              "device": "mac",
+              "value": {
+                "text": "word 09"
+              }
+            },
+            "word 10": {
+              "updatedAt": 60,
+              "device": "mac",
+              "value": {
+                "text": "word 10"
+              }
+            },
+            "word 11": {
+              "updatedAt": 60,
+              "device": "mac",
+              "value": {
+                "text": "word 11"
+              }
+            },
+            "word 12": {
+              "updatedAt": 60,
+              "device": "mac",
+              "value": {
+                "text": "word 12"
+              }
+            },
+            "word 13": {
+              "updatedAt": 60,
+              "device": "mac",
+              "value": {
+                "text": "word 13"
+              }
+            },
+            "word 14": {
+              "updatedAt": 60,
+              "device": "mac",
+              "value": {
+                "text": "word 14"
+              }
+            },
+            "word 15": {
+              "updatedAt": 60,
+              "device": "mac",
+              "value": {
+                "text": "word 15"
+              }
+            },
+            "word 16": {
+              "updatedAt": 60,
+              "device": "mac",
+              "value": {
+                "text": "word 16"
+              }
+            },
+            "word 17": {
+              "updatedAt": 60,
+              "device": "mac",
+              "value": {
+                "text": "word 17"
+              }
+            },
+            "word 18": {
+              "updatedAt": 60,
+              "device": "mac",
+              "value": {
+                "text": "word 18"
+              }
+            },
+            "word 19": {
+              "updatedAt": 60,
+              "device": "mac",
+              "value": {
+                "text": "word 19"
+              }
+            },
+            "word 20": {
+              "updatedAt": 100,
+              "device": "win",
+              "value": {
+                "text": "word 20"
+              }
+            },
+            "word 21": {
+              "updatedAt": 200,
+              "device": "win",
+              "value": {
+                "text": "word 21"
+              }
+            }
+          }
+        }
+      ],
+      "expected": {
+        "live": {
+          "vocabulary": [
+            {
+              "text": "Word 01"
+            },
+            {
+              "text": "Word 02"
+            },
+            {
+              "text": "Word 03"
+            },
+            {
+              "text": "Word 04"
+            },
+            {
+              "text": "Word 05"
+            },
+            {
+              "text": "Word 06"
+            },
+            {
+              "text": "Word 07"
+            },
+            {
+              "text": "Word 08"
+            },
+            {
+              "text": "Word 09"
+            },
+            {
+              "text": "Word 10"
+            },
+            {
+              "text": "Word 11"
+            },
+            {
+              "text": "Word 12"
+            },
+            {
+              "text": "Word 13"
+            },
+            {
+              "text": "Word 14"
+            },
+            {
+              "text": "Word 15"
+            },
+            {
+              "text": "Word 16"
+            },
+            {
+              "text": "Word 17"
+            },
+            {
+              "text": "Word 18"
+            },
+            {
+              "text": "Word 19"
+            },
+            {
+              "text": "Word 20"
+            },
+            {
+              "text": "Word 21"
+            }
+          ],
+          "starred": [
+            {
+              "text": "word 01"
+            },
+            {
+              "text": "word 02"
+            },
+            {
+              "text": "word 03"
+            },
+            {
+              "text": "word 04"
+            },
+            {
+              "text": "word 05"
+            },
+            {
+              "text": "word 06"
+            },
+            {
+              "text": "word 07"
+            },
+            {
+              "text": "word 08"
+            },
+            {
+              "text": "word 09"
+            },
+            {
+              "text": "word 10"
+            },
+            {
+              "text": "word 11"
+            },
+            {
+              "text": "word 12"
+            },
+            {
+              "text": "word 13"
+            },
+            {
+              "text": "word 14"
+            },
+            {
+              "text": "word 15"
+            },
+            {
+              "text": "word 16"
+            },
+            {
+              "text": "word 17"
+            },
+            {
+              "text": "word 18"
+            },
+            {
+              "text": "word 19"
+            },
+            {
+              "text": "word 21"
+            }
+          ]
+        },
+        "changes": {
+          "added": 1,
+          "updated": 0,
+          "removed": 0
+        },
+        "entries": {
+          "vocabulary": {
+            "word 01": {
+              "updatedAt": 50,
+              "device": "mac",
+              "value": {
+                "text": "Word 01"
+              }
+            },
+            "word 02": {
+              "updatedAt": 50,
+              "device": "mac",
+              "value": {
+                "text": "Word 02"
+              }
+            },
+            "word 03": {
+              "updatedAt": 50,
+              "device": "mac",
+              "value": {
+                "text": "Word 03"
+              }
+            },
+            "word 04": {
+              "updatedAt": 50,
+              "device": "mac",
+              "value": {
+                "text": "Word 04"
+              }
+            },
+            "word 05": {
+              "updatedAt": 50,
+              "device": "mac",
+              "value": {
+                "text": "Word 05"
+              }
+            },
+            "word 06": {
+              "updatedAt": 50,
+              "device": "mac",
+              "value": {
+                "text": "Word 06"
+              }
+            },
+            "word 07": {
+              "updatedAt": 50,
+              "device": "mac",
+              "value": {
+                "text": "Word 07"
+              }
+            },
+            "word 08": {
+              "updatedAt": 50,
+              "device": "mac",
+              "value": {
+                "text": "Word 08"
+              }
+            },
+            "word 09": {
+              "updatedAt": 50,
+              "device": "mac",
+              "value": {
+                "text": "Word 09"
+              }
+            },
+            "word 10": {
+              "updatedAt": 50,
+              "device": "mac",
+              "value": {
+                "text": "Word 10"
+              }
+            },
+            "word 11": {
+              "updatedAt": 50,
+              "device": "mac",
+              "value": {
+                "text": "Word 11"
+              }
+            },
+            "word 12": {
+              "updatedAt": 50,
+              "device": "mac",
+              "value": {
+                "text": "Word 12"
+              }
+            },
+            "word 13": {
+              "updatedAt": 50,
+              "device": "mac",
+              "value": {
+                "text": "Word 13"
+              }
+            },
+            "word 14": {
+              "updatedAt": 50,
+              "device": "mac",
+              "value": {
+                "text": "Word 14"
+              }
+            },
+            "word 15": {
+              "updatedAt": 50,
+              "device": "mac",
+              "value": {
+                "text": "Word 15"
+              }
+            },
+            "word 16": {
+              "updatedAt": 50,
+              "device": "mac",
+              "value": {
+                "text": "Word 16"
+              }
+            },
+            "word 17": {
+              "updatedAt": 50,
+              "device": "mac",
+              "value": {
+                "text": "Word 17"
+              }
+            },
+            "word 18": {
+              "updatedAt": 50,
+              "device": "mac",
+              "value": {
+                "text": "Word 18"
+              }
+            },
+            "word 19": {
+              "updatedAt": 50,
+              "device": "mac",
+              "value": {
+                "text": "Word 19"
+              }
+            },
+            "word 20": {
+              "updatedAt": 50,
+              "device": "mac",
+              "value": {
+                "text": "Word 20"
+              }
+            },
+            "word 21": {
+              "updatedAt": 50,
+              "device": "mac",
+              "value": {
+                "text": "Word 21"
+              }
+            }
+          },
+          "starred": {
+            "word 01": {
+              "updatedAt": 60,
+              "device": "mac",
+              "value": {
+                "text": "word 01"
+              }
+            },
+            "word 02": {
+              "updatedAt": 60,
+              "device": "mac",
+              "value": {
+                "text": "word 02"
+              }
+            },
+            "word 03": {
+              "updatedAt": 60,
+              "device": "mac",
+              "value": {
+                "text": "word 03"
+              }
+            },
+            "word 04": {
+              "updatedAt": 60,
+              "device": "mac",
+              "value": {
+                "text": "word 04"
+              }
+            },
+            "word 05": {
+              "updatedAt": 60,
+              "device": "mac",
+              "value": {
+                "text": "word 05"
+              }
+            },
+            "word 06": {
+              "updatedAt": 60,
+              "device": "mac",
+              "value": {
+                "text": "word 06"
+              }
+            },
+            "word 07": {
+              "updatedAt": 60,
+              "device": "mac",
+              "value": {
+                "text": "word 07"
+              }
+            },
+            "word 08": {
+              "updatedAt": 60,
+              "device": "mac",
+              "value": {
+                "text": "word 08"
+              }
+            },
+            "word 09": {
+              "updatedAt": 60,
+              "device": "mac",
+              "value": {
+                "text": "word 09"
+              }
+            },
+            "word 10": {
+              "updatedAt": 60,
+              "device": "mac",
+              "value": {
+                "text": "word 10"
+              }
+            },
+            "word 11": {
+              "updatedAt": 60,
+              "device": "mac",
+              "value": {
+                "text": "word 11"
+              }
+            },
+            "word 12": {
+              "updatedAt": 60,
+              "device": "mac",
+              "value": {
+                "text": "word 12"
+              }
+            },
+            "word 13": {
+              "updatedAt": 60,
+              "device": "mac",
+              "value": {
+                "text": "word 13"
+              }
+            },
+            "word 14": {
+              "updatedAt": 60,
+              "device": "mac",
+              "value": {
+                "text": "word 14"
+              }
+            },
+            "word 15": {
+              "updatedAt": 60,
+              "device": "mac",
+              "value": {
+                "text": "word 15"
+              }
+            },
+            "word 16": {
+              "updatedAt": 60,
+              "device": "mac",
+              "value": {
+                "text": "word 16"
+              }
+            },
+            "word 17": {
+              "updatedAt": 60,
+              "device": "mac",
+              "value": {
+                "text": "word 17"
+              }
+            },
+            "word 18": {
+              "updatedAt": 60,
+              "device": "mac",
+              "value": {
+                "text": "word 18"
+              }
+            },
+            "word 19": {
+              "updatedAt": 60,
+              "device": "mac",
+              "value": {
+                "text": "word 19"
+              }
+            },
+            "word 20": {
+              "updatedAt": 100,
+              "device": "win",
+              "value": {
+                "text": "word 20"
+              }
+            },
+            "word 21": {
+              "updatedAt": 200,
+              "device": "win",
+              "value": {
+                "text": "word 21"
+              }
+            }
+          }
+        },
+        "state": {
+          "vocabulary": {
+            "word 01": {
+              "updatedAt": 50,
+              "device": "mac",
+              "value": {
+                "text": "Word 01"
+              }
+            },
+            "word 02": {
+              "updatedAt": 50,
+              "device": "mac",
+              "value": {
+                "text": "Word 02"
+              }
+            },
+            "word 03": {
+              "updatedAt": 50,
+              "device": "mac",
+              "value": {
+                "text": "Word 03"
+              }
+            },
+            "word 04": {
+              "updatedAt": 50,
+              "device": "mac",
+              "value": {
+                "text": "Word 04"
+              }
+            },
+            "word 05": {
+              "updatedAt": 50,
+              "device": "mac",
+              "value": {
+                "text": "Word 05"
+              }
+            },
+            "word 06": {
+              "updatedAt": 50,
+              "device": "mac",
+              "value": {
+                "text": "Word 06"
+              }
+            },
+            "word 07": {
+              "updatedAt": 50,
+              "device": "mac",
+              "value": {
+                "text": "Word 07"
+              }
+            },
+            "word 08": {
+              "updatedAt": 50,
+              "device": "mac",
+              "value": {
+                "text": "Word 08"
+              }
+            },
+            "word 09": {
+              "updatedAt": 50,
+              "device": "mac",
+              "value": {
+                "text": "Word 09"
+              }
+            },
+            "word 10": {
+              "updatedAt": 50,
+              "device": "mac",
+              "value": {
+                "text": "Word 10"
+              }
+            },
+            "word 11": {
+              "updatedAt": 50,
+              "device": "mac",
+              "value": {
+                "text": "Word 11"
+              }
+            },
+            "word 12": {
+              "updatedAt": 50,
+              "device": "mac",
+              "value": {
+                "text": "Word 12"
+              }
+            },
+            "word 13": {
+              "updatedAt": 50,
+              "device": "mac",
+              "value": {
+                "text": "Word 13"
+              }
+            },
+            "word 14": {
+              "updatedAt": 50,
+              "device": "mac",
+              "value": {
+                "text": "Word 14"
+              }
+            },
+            "word 15": {
+              "updatedAt": 50,
+              "device": "mac",
+              "value": {
+                "text": "Word 15"
+              }
+            },
+            "word 16": {
+              "updatedAt": 50,
+              "device": "mac",
+              "value": {
+                "text": "Word 16"
+              }
+            },
+            "word 17": {
+              "updatedAt": 50,
+              "device": "mac",
+              "value": {
+                "text": "Word 17"
+              }
+            },
+            "word 18": {
+              "updatedAt": 50,
+              "device": "mac",
+              "value": {
+                "text": "Word 18"
+              }
+            },
+            "word 19": {
+              "updatedAt": 50,
+              "device": "mac",
+              "value": {
+                "text": "Word 19"
+              }
+            },
+            "word 20": {
+              "updatedAt": 50,
+              "device": "mac",
+              "value": {
+                "text": "Word 20"
+              }
+            },
+            "word 21": {
+              "updatedAt": 50,
+              "device": "mac",
+              "value": {
+                "text": "Word 21"
+              }
+            }
+          },
+          "starred": {
+            "word 01": {
+              "updatedAt": 60,
+              "device": "mac",
+              "value": {
+                "text": "word 01"
+              }
+            },
+            "word 02": {
+              "updatedAt": 60,
+              "device": "mac",
+              "value": {
+                "text": "word 02"
+              }
+            },
+            "word 03": {
+              "updatedAt": 60,
+              "device": "mac",
+              "value": {
+                "text": "word 03"
+              }
+            },
+            "word 04": {
+              "updatedAt": 60,
+              "device": "mac",
+              "value": {
+                "text": "word 04"
+              }
+            },
+            "word 05": {
+              "updatedAt": 60,
+              "device": "mac",
+              "value": {
+                "text": "word 05"
+              }
+            },
+            "word 06": {
+              "updatedAt": 60,
+              "device": "mac",
+              "value": {
+                "text": "word 06"
+              }
+            },
+            "word 07": {
+              "updatedAt": 60,
+              "device": "mac",
+              "value": {
+                "text": "word 07"
+              }
+            },
+            "word 08": {
+              "updatedAt": 60,
+              "device": "mac",
+              "value": {
+                "text": "word 08"
+              }
+            },
+            "word 09": {
+              "updatedAt": 60,
+              "device": "mac",
+              "value": {
+                "text": "word 09"
+              }
+            },
+            "word 10": {
+              "updatedAt": 60,
+              "device": "mac",
+              "value": {
+                "text": "word 10"
+              }
+            },
+            "word 11": {
+              "updatedAt": 60,
+              "device": "mac",
+              "value": {
+                "text": "word 11"
+              }
+            },
+            "word 12": {
+              "updatedAt": 60,
+              "device": "mac",
+              "value": {
+                "text": "word 12"
+              }
+            },
+            "word 13": {
+              "updatedAt": 60,
+              "device": "mac",
+              "value": {
+                "text": "word 13"
+              }
+            },
+            "word 14": {
+              "updatedAt": 60,
+              "device": "mac",
+              "value": {
+                "text": "word 14"
+              }
+            },
+            "word 15": {
+              "updatedAt": 60,
+              "device": "mac",
+              "value": {
+                "text": "word 15"
+              }
+            },
+            "word 16": {
+              "updatedAt": 60,
+              "device": "mac",
+              "value": {
+                "text": "word 16"
+              }
+            },
+            "word 17": {
+              "updatedAt": 60,
+              "device": "mac",
+              "value": {
+                "text": "word 17"
+              }
+            },
+            "word 18": {
+              "updatedAt": 60,
+              "device": "mac",
+              "value": {
+                "text": "word 18"
+              }
+            },
+            "word 19": {
+              "updatedAt": 60,
+              "device": "mac",
+              "value": {
+                "text": "word 19"
+              }
+            },
+            "word 21": {
+              "updatedAt": 200,
+              "device": "win",
+              "value": {
+                "text": "word 21"
               }
             }
           }

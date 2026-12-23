@@ -24,6 +24,8 @@ public enum SettingsTransfer {
 
     /// Settings both apps keep under the same name, in the same form.
     public static let shared: [String: Kind] = [
+        // WO-186: Style's About me.
+        "aboutMeName": .text, "aboutMeSignOff": .text, "aboutMeWork": .text,
         "appLanguage": .text, "autoCheckUpdates": .bool, "commandChord": .text, "commandModeEnabled": .bool,
         "extraInstructions": .text, "fileCleanUp": .bool, "fitToSurroundingText": .bool, "handsFreePause": .integer,
         "historyRetention": .text,
@@ -39,7 +41,7 @@ public enum SettingsTransfer {
         "translationChord": .text, "translationEnabled": .bool, "translationLanguage": .text,
         "translationOtherLanguage": .text, "typingWordsPerMinute": .integer, "useCursorContext": .bool,
         "linksStartDictation": .bool, "vocabulary": .text,
-        "learnedVocabulary": .list, "forgottenVocabulary": .list, "snippets": .list, "addedProviders": .list,
+        "learnedVocabulary": .list, "forgottenVocabulary": .list, "starredVocabulary": .list, "snippets": .list, "addedProviders": .list,
         "baseURLs": .table, "modelPrices": .table, "openRouterHosts": .table,
         // WO-124: the speaker's own modes, and which key slot each is bound to (the keys are in `shortcuts`).
         "customModes": .list, "customModeSlots": .table,
@@ -108,6 +110,10 @@ public enum SettingsTransfer {
             let read = CustomModes.decode(try? JSONSerialization.data(withJSONObject: list))
             droppedModes = read.dropped
             values["customModes"] = (try? JSONSerialization.jsonObject(with: CustomModes.encode(read.modes))) ?? [Any]()
+        }
+        // WO-196: the words to always get right, anything that isn't one left out.
+        if let list = values["starredVocabulary"] as? [Any] {
+            values["starredVocabulary"] = WordList.stars(list.compactMap { $0 as? String })
         }
         return Plan(values: values, skipped: skipped.sorted(), platform: from, otherPlatform: otherPlatform,
                     droppedModes: droppedModes)

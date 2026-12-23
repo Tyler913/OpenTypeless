@@ -74,9 +74,22 @@ public sealed class ActiveMicaBackdrop : SystemBackdrop
 public static class WindowHelpers
 {
     /// <summary>A chrome-less, always-on-top window that doesn't appear in the taskbar or Alt+Tab.</summary>
-    public static void MakeFloating(Window window)
+    /// <param name="window">The window, just made.</param>
+    /// <param name="border">
+    /// Whether it keeps the frame of a window. Without, it's what a context menu's window is: a line of one pixel, and nothing
+    /// else round it. Never <c>SetBorderAndTitleBar(false, false)</c>: with it the Windows App SDK releases its title bar's
+    /// buttons twice, which writes to memory that isn't its own any more, and the app may crash much later
+    /// (microsoft/WindowsAppSDK, issue 6981; seen with scripts/ci/run_snapshots.py --page-heap).
+    /// </param>
+    public static void MakeFloating(Window window, bool border = true)
     {
-        if (window.AppWindow.Presenter is OverlappedPresenter presenter)
+        if (!border)
+        {
+            var menu = OverlappedPresenter.CreateForContextMenu();
+            menu.IsAlwaysOnTop = true;
+            window.AppWindow.SetPresenter(menu);
+        }
+        else if (window.AppWindow.Presenter is OverlappedPresenter presenter)
         {
             presenter.SetBorderAndTitleBar(true, false);
             presenter.IsResizable = false;
@@ -85,6 +98,34 @@ public static class WindowHelpers
             presenter.IsAlwaysOnTop = true;
         }
         window.AppWindow.IsShownInSwitchers = false;
+        Floating.Add(window);
+        window.Closed += (_, _) => Floating.Remove(window);
+    }
+
+    /// <summary>The floating windows made so far. They're only ever hidden, so they're all still there as the app quits.</summary>
+    private static readonly List<Window> Floating = [];
+
+    /// <summary>The app is quitting: a window that turns its closing into hiding lets itself be closed.</summary>
+    public static bool Quits { get; private set; }
+
+    /// <summary>
+    /// Closes the panel, the capsule and the other floating windows, last thing before the app exits. One left open is still
+    /// told that its content is disconnected once XAML has freed what listens to that, and the app crashes as it ends.
+    /// </summary>
+    public static void CloseFloating()
+    {
+        Quits = true;
+        foreach (var window in Floating.ToArray())
+        {
+            try
+            {
+                window.Close();
+            }
+            catch (System.Runtime.InteropServices.COMException error)
+            {
+                Services.AppLog.Debug("window", $"not closed at quit: 0x{error.HResult:X8}");
+            }
+        }
     }
 
     public static double Scale(nint hwnd) => Win32.GetDpiForWindow(hwnd) / 96.0;

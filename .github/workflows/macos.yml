@@ -26,7 +26,7 @@ jobs:
   build:
     name: Build (${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 35
+    timeout-minutes: 55 # an Intel runner takes 32 to 35; what hangs is stopped by its own step
     strategy:
       fail-fast: false
       matrix:

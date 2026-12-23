@@ -38,6 +38,8 @@ public class WordListTests
             Assert.True((int)counts["all"]! == rows.Count(row => WordFilter.All.Keeps(row)), name);
             Assert.True((int)counts["learned"]! == rows.Count(row => WordFilter.Learned.Keeps(row)), name);
             Assert.True((int)counts["replacements"]! == rows.Count(row => WordFilter.Replacements.Keeps(row)), name);
+            // The line under the list says the same number as All, and how many aren't in use.
+            Assert.True(((int)counts["all"]!, (int)counts["notInUse"]!) == WordList.Count(rows), name);
         }
     }
 
@@ -94,6 +96,29 @@ public class WordListTests
             Assert.True(before.Forgotten.SequenceEqual(words.Forgotten.Order(StringComparer.Ordinal)), name);
             // A second Undo has nothing to bring back.
             Assert.False(WordList.Restore(removal, words, Start), name);
+        }
+    }
+
+    [Fact]
+    public void Learns()
+    {
+        foreach (var item in Cases()["learning"]!.AsArray())
+        {
+            var name = (string)item!["name"]!;
+            var words = new WordList.Words(Strings(item["vocabulary"]),
+                Strings(item["learned"]).Select(term => new LearnedTerm { Term = term, HeardAs = ["x"], Date = Start }).ToList(),
+                Strings(item["forgotten"]));
+            var corrections = item["corrections"]!.AsArray().Select(pair => new Correction((string)pair![0]!, (string)pair[1]!)).ToList();
+            var added = WordList.Learn(corrections, words, Start);
+            var after = item["after"]!;
+            Assert.True(Strings(after["vocabulary"]).SequenceEqual(words.Vocabulary), name);
+            Assert.True(Strings(after["learned"]).SequenceEqual(words.Learned.Select(term => term.Term)), name);
+            Assert.True(Strings(after["forgotten"]).SequenceEqual(words.Forgotten), name);
+            Assert.True(Strings(item["added"]).SequenceEqual(added), name);
+            // Every misheard form is kept, but not one of a word that stays forgotten.
+            var heard = words.Learned.SelectMany(term => term.HeardAs).ToList();
+            foreach (var correction in corrections)
+                Assert.True(heard.Contains(correction.Heard) != words.Forgotten.Contains(correction.Corrected.Trim().ToLowerInvariant()), name);
         }
     }
 

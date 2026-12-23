@@ -366,7 +366,7 @@ private struct InUseStage: View {
             HStack(spacing: Space.xs) {
                 Text(title)
                     .textStyle(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Sheet.secondary)
                 if let help { HelpTip(text: help, topic: title) }
             }
             FigureText(value: UsageFormat.duration(all.savedSeconds(wordsPerMinute: Double(wpm))), style: .hero)
@@ -440,7 +440,7 @@ private struct FirstRunStage: View {
             HotkeyLine(settings: settings, style: .title)
             Text(UiLines.firstRunLine)
                 .textStyle(.body)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Sheet.secondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(width: lineWidth, alignment: .leading)
             ScratchpadButton()
@@ -721,14 +721,14 @@ private struct StatColumn<Accessory: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Space.xs) {
             HStack(spacing: Space.xs) {
-                Text(label).textStyle(.caption).foregroundStyle(.secondary).lineLimit(1)
+                Text(label).textStyle(.caption).foregroundStyle(Sheet.secondary).lineLimit(1)
                 if opens { OpensChevron() }
             }
             StatFigure(value: value)
             if let trend {
                 // Up to two lines (WO-52: "1.5× your typing…" and "Speech $0.19 · Cl…" were cut two by two); the
                 // spend's split three (WO-63: "Voix 0,23 $US · Nettoyage 0,14 $US" needs them four across at 860).
-                Text(trend).textStyle(.caption).foregroundStyle(.secondary)
+                Text(trend).textStyle(.caption).foregroundStyle(Sheet.secondary)
                     .lineLimit(opens ? 3 : 2)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -768,7 +768,7 @@ private struct StatFigure: View {
                         .minimumScaleFactor(0.6)
                     // The font after the probe, so its hidden copies are measured in it too.
                     Text(unit)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Sheet.secondary)
                         .lineLimit(1)
                         .fitProbe(unit, nil)
                         .font(TextStyle.stat.unitFont)
@@ -813,7 +813,7 @@ private struct OpensChevron: View {
     var body: some View {
         Image(systemName: "chevron.down")
             .font(.icon(IconSize.small, weight: .semibold))
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Sheet.secondary)
             .accessibilityHidden(true)
     }
 }
@@ -837,14 +837,14 @@ private struct SpendDetails: View {
                 .fixedSize(horizontal: false, vertical: true)
             Text(help)
                 .textStyle(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Sheet.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             if all.unpriced > 0 {
                 HStack(alignment: .firstTextBaseline, spacing: Space.s) {
                     Text(L("有 \(all.unpriced) 次请求的模型没有价格，没有计入花费。",
                            "\(all.unpriced) requests used a model with no price, so they aren't in the spend."))
                         .textStyle(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Sheet.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: Space.s)
                     Button(L("设置价格", "Set prices"), action: setPrices).controlSize(.small)
@@ -862,8 +862,8 @@ private struct SpendDetails: View {
 
 /// The six modes (round 9 §4.2; WO-98: Dictate and Ask too, the family the Shortcut page sets) under their title, a
 /// section title as Recent's and Activity's are (round 9b: a grey caption outside any card read as an orphan): each
-/// tile's switch is the setting itself, and the rest of the tile (its "›") lands on that setting's row, as settings search
-/// does. Ask without a key says "Set a key" and lands on the row that sets one. In use, the dictation key's legend
+/// tile's switch is the setting itself, and the rest of the tile (its "›") opens the mode's page (WO-194), whose Back comes
+/// back here. Ask without a key says "Set a key"; its page sets one. In use, the dictation key's legend
 /// follows in one line (WO-98: the three-part legend is the Shortcut page's How it works, shown in full once).
 private struct ModesRow: View {
     @ObservedObject var settings: AppSettings
@@ -886,17 +886,22 @@ private struct ModesRow: View {
                 ForEach(HomeMode.allCases, id: \.self) { mode in
                     ModeTile(title: mode.title, caption: caption(mode), page: mode.page, symbol: mode.symbol,
                              isOn: binding(mode)) {
-                        navigation.land(on: anchor(mode))
+                        self.open(anchor(mode), from: mode.title)
                     }
                 }
                 ForEach(custom) { mode in
                     ModeTile(title: mode.name, caption: caption(mode), page: .keys, symbol: "sparkles") {
-                        navigation.land(on: SettingsAnchor(page: .keys, section: HomeMode.sectionTitle, row: mode.name))
+                        self.open(SettingsAnchor(page: .keys, section: HomeMode.sectionTitle, row: mode.name, opens: true), from: mode.name)
                     }
                 }
             }
             if legend { legendLine }
         }
+    }
+
+    /// Lands on what a tile opens; Back from a mode's page comes back to the tile (WO-194).
+    private func open(_ anchor: SettingsAnchor, from tile: String) {
+        navigation.land(on: anchor, returningTo: SettingsAnchor(page: .home, section: HomeMode.sectionTitle, row: tile))
     }
 
     /// "Hold Fn to talk · tap for hands-free · Esc cancels · How it works ›": the three tips in a line, and the link to
@@ -906,7 +911,7 @@ private struct ModesRow: View {
             Text(L("按住 \(settings.hotkey.displayName) 说话 · 轻点进入免手持 · Esc 取消",
                    "Hold \(settings.hotkey.displayName) to talk · tap for hands-free · Esc cancels") + " ·")
                 .textStyle(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Sheet.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Button(L("用法 ›", "How it works ›")) {
                 navigation.land(on: SettingsAnchor(page: .keys, section: L("用法", "How it works")))
@@ -950,23 +955,19 @@ private struct ModesRow: View {
         mode.setting(settings)
     }
 
-    /// The row the tile lands on (the settings index's titles).
+    /// Where the tile lands (the settings index's titles).
     private func anchor(_ mode: HomeMode) -> SettingsAnchor {
         HomeMode.anchor(mode)
     }
 }
 
 extension HomeMode {
-    /// The settings row a mode's tile lands on (the settings index's titles): each mode's own row in Keys & modes' Modes
-    /// (WO-105), under the name the tile shows; Dictate's is Start dictating, and Live preview's is in Recording & text's
-    /// While recording (WO-169).
+    /// Where a mode's tile lands (the settings index's titles): on the mode's own page in Keys & modes (WO-194), whose section
+    /// is the name the tile shows; Live preview's is a row in Recording & text's While recording (WO-169).
     static func anchor(_ mode: HomeMode) -> SettingsAnchor {
         switch mode {
-        case .dictate:
-            return SettingsAnchor(page: .keys, section: L("听写快捷键", "Dictation shortcut"),
-                                  row: L("开始听写", "Start dictating"))
-        case .ask, .editSelection, .translate:
-            return SettingsAnchor(page: .keys, section: HomeMode.sectionTitle, row: mode.title)
+        case .dictate, .ask, .editSelection, .translate:
+            return SettingsAnchor(page: .keys, section: mode.title)
         case .livePreview:
             return SettingsAnchor(page: .recording, section: L("录音时", "While recording"), row: mode.title)
         case .learnStyle:
@@ -1006,7 +1007,7 @@ private struct TryItCard: View {
                     Spacer(minLength: Space.s)
                     Text(L("这里的内容不会保存", "Nothing here is saved"))
                         .textStyle(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Sheet.secondary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
                 }
@@ -1240,7 +1241,7 @@ struct DictationTips: View {
                     .frame(minHeight: level ? (self.titleHeights.values.max() ?? 0) : 0, alignment: .topLeading)
                 Text(tip.subtitle)
                     .textStyle(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Sheet.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -1292,7 +1293,7 @@ private struct TrendChart: View {
             .frame(height: Self.height)
             Text(L("最近 30 天", "Last 30 days"))
                 .textStyle(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Sheet.secondary)
                 .lineLimit(1)
         }
         // One element for VoiceOver, as the heatmap speaks its summary.
@@ -1373,7 +1374,7 @@ private struct RecentDictations: View {
                         Text(SettingsPage.history.title).textStyle(.body)
                         Image(systemName: "chevron.right").font(.icon(IconSize.small, weight: .semibold))
                     }
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Sheet.secondary)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -1425,14 +1426,14 @@ private struct RecentDictationRow: View {
             ZStack(alignment: .trailing) {
                 Text("\(record.date.shortStamp) · \(record.duration.durationLabel)")
                     .textStyle(.caption, numeric: true)
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(Sheet.secondary)
                     .lineLimit(1)
                     .fixedSize()
                     .opacity(copied || hovering ? 0 : 1)
                 Label(copied ? L("已复制", "Copied") : L("复制", "Copy"), systemImage: copied ? "checkmark" : "doc.on.doc")
                     .labelStyle(.titleAndIcon)
                     .textStyle(.caption)
-                    .foregroundStyle(copied ? Color.green : Color.secondary)
+                    .foregroundStyle(copied ? Color.green : Sheet.secondary)
                     .lineLimit(1)
                     .fixedSize()
                     .opacity(copied || hovering ? 1 : 0)
@@ -1508,7 +1509,7 @@ private struct SpendRow: View {
         HStack(alignment: .firstTextBaseline, spacing: Space.s) {
             Text(title)
                 .textStyle(.body)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Sheet.secondary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
             Spacer(minLength: 0)
@@ -1558,7 +1559,7 @@ private struct MonthSpend: View {
     }
 
     private var label: some View {
-        Text(L("本月", "This month")).textStyle(.body).foregroundStyle(.secondary)
+        Text(L("本月", "This month")).textStyle(.body).foregroundStyle(Sheet.secondary)
     }
 
     /// Never below 0.8 of its size: an amount too long even for a line of its own (a five-figure total) shrinks a
@@ -1623,7 +1624,7 @@ private struct SplitLegend: View {
             Circle().fill(color).frame(width: 6, height: 6).accessibilityHidden(true)
             Text(title + " " + UsageFormat.spend(cost))
                 .textStyle(.caption, numeric: true)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Sheet.secondary)
                 .lineLimit(1)
                 .fixedSize()
         }
@@ -1648,7 +1649,7 @@ struct LimitBar: View {
                 .tint(level == .reached ? Color.red : level == .warning ? Color.orange : Brand.ink)
             Text(L("上限 \(cap) 的 \(percent)%", "\(percent)% of your \(cap) limit"))
                 .textStyle(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Sheet.secondary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
         }
@@ -1679,7 +1680,7 @@ private struct SectionCard<Trailing: View, Content: View>: View {
                     if let caption {
                         Text(caption)
                             .textStyle(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Sheet.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                             .padding(.leading, Space.xs)
                     }
@@ -1813,7 +1814,7 @@ struct ActivityHeatmap: View {
                 ForEach(0..<7) { row in
                     Text(row % 2 == 1 ? labels.weekday((firstWeekday + row) % 7) : "")
                         .textStyle(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Sheet.secondary)
                         .lineLimit(1)
                         .fixedSize()
                         .frame(height: cell)
@@ -1824,7 +1825,7 @@ struct ActivityHeatmap: View {
                 VStack(alignment: .leading, spacing: gap) {
                     Text(months[week] ?? "")
                         .textStyle(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Sheet.secondary)
                         .fixedSize()
                         .frame(width: cell, height: monthRow - gap, alignment: .topLeading)
                     ForEach(0..<7) { day in
@@ -1909,11 +1910,11 @@ private struct ActivityLegend: View {
 
     var body: some View {
         HStack(spacing: gap) {
-            Text(L("少", "Less")).textStyle(.caption).foregroundStyle(.secondary).padding(.trailing, gap)
+            Text(L("少", "Less")).textStyle(.caption).foregroundStyle(Sheet.secondary).padding(.trailing, gap)
             ForEach(0..<5) { level in
                 RoundedRectangle(cornerRadius: cell / 4).fill(ActivityHeatmap.shade(level)).frame(width: cell, height: cell)
             }
-            Text(L("多", "More")).textStyle(.caption).foregroundStyle(.secondary).padding(.leading, gap)
+            Text(L("多", "More")).textStyle(.caption).foregroundStyle(Sheet.secondary).padding(.leading, gap)
         }
         .fixedSize()
         .accessibilityHidden(true)

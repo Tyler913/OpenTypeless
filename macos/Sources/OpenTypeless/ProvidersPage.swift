@@ -711,11 +711,13 @@ private struct OnDeviceRow: View {
                 navigation.land(on: SettingsAnchor(page: .ai, section: L("语音转文字", "Speech to text"),
                                                    row: ModelsPage.whereTitle))
             } label: {
-                HStack(spacing: Space.xs) {
+                // The chevron in the box the rows' chevrons have, so it stands in their column (WO-193); the box is the gap too.
+                HStack(spacing: 0) {
                     Text(L("语音转文字", "Speech to text"))
                     Image(systemName: "chevron.right")
                         .font(.icon(IconSize.small, weight: .semibold))
                         .imageScale(.small)
+                        .frame(width: IconSize.medium, height: IconSize.medium)
                         .accessibilityHidden(true)
                 }
             }

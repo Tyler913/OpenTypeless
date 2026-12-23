@@ -433,7 +433,7 @@ private struct PermissionsSection: View {
                 } label: {
                     Image(systemName: "chevron.right")
                         .font(.icon(IconSize.small, weight: .semibold))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Sheet.secondary)
                         .rotationEffect(.degrees(open ? 90 : 0))
                         .frame(width: IconSize.medium, height: IconSize.medium)
                         .contentShape(Rectangle())

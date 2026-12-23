@@ -37,6 +37,8 @@ public static class SettingsTransfer
     /// <summary>Settings both apps keep under the same name, in the same form.</summary>
     public static readonly IReadOnlyDictionary<string, Kind> Shared = new Dictionary<string, Kind>
     {
+        // WO-186: Style's About me.
+        ["aboutMeName"] = Kind.Text, ["aboutMeSignOff"] = Kind.Text, ["aboutMeWork"] = Kind.Text,
         ["appLanguage"] = Kind.Text, ["autoCheckUpdates"] = Kind.Bool, ["commandChord"] = Kind.Text,
         ["commandModeEnabled"] = Kind.Bool, ["extraInstructions"] = Kind.Text, ["fileCleanUp"] = Kind.Bool,
         ["fitToSurroundingText"] = Kind.Bool, ["handsFreePause"] = Kind.Integer, ["historyRetention"] = Kind.Text, ["hudPosition"] = Kind.Text,
@@ -55,7 +57,9 @@ public static class SettingsTransfer
         ["translationChord"] = Kind.Text, ["translationEnabled"] = Kind.Bool, ["translationLanguage"] = Kind.Text,
         ["translationOtherLanguage"] = Kind.Text, ["typingWordsPerMinute"] = Kind.Integer,
         ["useCursorContext"] = Kind.Bool, ["linksStartDictation"] = Kind.Bool, ["vocabulary"] = Kind.Text,
-        ["learnedVocabulary"] = Kind.List, ["forgottenVocabulary"] = Kind.List, ["snippets"] = Kind.List,
+        ["learnedVocabulary"] = Kind.List, ["forgottenVocabulary"] = Kind.List,
+        // WO-196: the words to always get right.
+        ["starredVocabulary"] = Kind.List, ["snippets"] = Kind.List,
         ["addedProviders"] = Kind.List, ["baseURLs"] = Kind.Table, ["modelPrices"] = Kind.Table,
         ["openRouterHosts"] = Kind.Table,
         // WO-124: the speaker's own modes, and which key slot each is bound to (the keys are in shortcuts).
@@ -135,6 +139,12 @@ public static class SettingsTransfer
                 var (modes, dropped) = CustomModes.Decode(list);
                 droppedModes = dropped;
                 values["customModes"] = CustomModes.Encode(modes);
+            }
+            // WO-196: anything that isn't a word is left out.
+            if (values.TryGetValue("starredVocabulary", out var stars) && stars is JsonArray starred)
+            {
+                var words = starred.Where(star => star?.GetValueKind() == JsonValueKind.String).Select(star => (string)star!);
+                values["starredVocabulary"] = new JsonArray(WordList.Stars(words).Select(star => (JsonNode)star).ToArray());
             }
             return new Plan(values, skipped, from, otherPlatform, droppedModes);
         }

@@ -53,12 +53,23 @@ import Testing
         let runOut: Bool?
     }
 
+    struct LearningCase: Decodable {
+        let name: String
+        let vocabulary: [String]
+        let learned: [String]
+        let forgotten: [String]
+        let corrections: [[String]]
+        let after: Lists
+        let added: [String]
+    }
+
     struct File: Decodable {
         let segmentsFrom: Int
         let lists: [ListCase]
         let searches: [Search]
         let searchList: SearchList
         let removals: [RemovalCase]
+        let learning: [LearningCase]
     }
 
     static let start = Date(timeIntervalSinceReferenceDate: 800_000_000)
@@ -95,6 +106,10 @@ import Testing
             for filter in WordList.Filter.allCases {
                 #expect(rows.filter { filter.keeps($0) }.count == item.counts[filter.rawValue], "\(item.name): \(filter.rawValue)")
             }
+            // The line under the list says the same number as All, and how many aren't in use.
+            let count = WordList.count(rows)
+            #expect(count.words == item.counts["all"], "\(item.name)")
+            #expect(count.notInUse == item.counts["notInUse"], "\(item.name)")
         }
     }
 
@@ -107,6 +122,24 @@ import Testing
             #expect(shown.map(\.term).sorted() == item.terms.sorted(), "\(item.name)")
             // In the list's order.
             #expect(rows.filter { shown.contains($0) } == shown, "\(item.name)")
+        }
+    }
+
+    @Test func learns() throws {
+        for item in try Self.cases().learning {
+            var words = WordList.Words(vocabulary: item.vocabulary,
+                                       learned: item.learned.map { LearnedTerm(term: $0, heardAs: ["x"], date: Self.start) },
+                                       forgotten: Set(item.forgotten))
+            let corrections = item.corrections.map { Correction(heard: $0[0], corrected: $0[1]) }
+            let added = WordList.learn(corrections, into: &words, at: Self.start)
+            #expect(Self.lists(words) == item.after, "\(item.name)")
+            #expect(added == item.added, "\(item.name)")
+            // Every misheard form is kept, but not one of a word that stays forgotten.
+            let heard = words.learned.flatMap(\.heardAs)
+            for correction in corrections {
+                let key = correction.corrected.trimmingCharacters(in: .whitespaces).lowercased()
+                #expect(heard.contains(correction.heard) != words.forgotten.contains(key), "\(item.name)")
+            }
         }
     }
 

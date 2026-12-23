@@ -161,6 +161,11 @@ public class AutomationTests
                 var second = SettingsTransfer.Read(file, item["platform"]!.GetValue<string>())!;
                 Assert.Equal(savedModes.GetValue<string>(), CustomModes.Encode(CustomModes.Decode(second.Values["customModes"]).Modes).ToJsonString());
             }
+            // WO-196: the words to always get right.
+            if (expected["starred"] is JsonArray starred)
+            {
+                Assert.Equal(starred.Select(v => v!.GetValue<string>()), plan.Values["starredVocabulary"].AsArray().Select(v => v!.GetValue<string>()));
+            }
             // WO-135: what each imported profile's mode runs, given the modes the file brings.
             if (expected["profileModes"] is JsonArray profileModes)
             {

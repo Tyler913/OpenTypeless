@@ -230,9 +230,12 @@ public sealed class KeptVersionsDialog
             "vocabulary" => L($"词汇“{name}”", $"Term “{name}”"),
             "learned" => L($"学到的词“{name}”", $"Learned term “{name}”"),
             "forgotten" => L($"忘记的词“{name}”", $"Forgotten term “{name}”"),
+            "starred" => StylePage.StarName(name),
             "snippets" => L($"快捷短语“{name}”", $"Snippet “{name}”"),
             "profiles" => L($"应用设置“{name}”", $"App setting “{name}”"),
             "settings" => name == "styleNote" ? L("写作风格说明", "Writing style note") : L("整理规则", "Clean-up rules"),
+            // The card's name with its field's (WO-186).
+            "aboutMe" => AboutMeText.Heading + (Enum.GetValues<AboutMeField>().Where(f => AboutMe.RawValue(f) == name).Select(f => " · " + AboutMeText.Title(f)).FirstOrDefault() ?? ""),
             _ => name,
         };
     }

@@ -68,7 +68,7 @@ public sealed class ModelsPage : PageBase
     {
         _window = window;
         _controller = controller;
-        _sttChip = new ModelChip(ProviderIdExtensions.All.Where(p => p.SupportsStt()), id => _settings.SelectSttProvider(id));
+        _sttChip = new ModelChip(ProviderIdExtensions.All.Where(p => p.SupportsStt()), id => _settings.SelectSttProvider(id), speech: true);
         _chatChip = new ModelChip(ProviderIdExtensions.All.Where(p => p.SupportsChat()), id =>
         {
             _settings.SelectPolishProvider(id);
@@ -157,8 +157,8 @@ public sealed class ModelsPage : PageBase
     }
 
     private static string SpeechTitle => L("语音转文字", "Speech to text");
-    private static string CleanUpTitle => L("文字整理", "Clean-up");
-    private static string ModelTitle => L("模型", "Model");
+    internal static string CleanUpTitle => L("文字整理", "Clean-up");
+    internal static string ModelTitle => L("模型", "Model");
     /// <summary>Speech to text's row that says where it runs: with a provider online, or on this PC.</summary>
     internal static string WhereTitle => L("在哪里转写", "Where it runs");
     private static string MoreTitle => L("更多选项", "More options");
@@ -447,8 +447,8 @@ public sealed class ModelsPage : PageBase
         var polish = new CardSection
         {
             Title = CleanUpTitle,
-            Help = L("说完后，语言模型会先整理文字再插入：补好标点，去掉口头禅和改口，需要时分段、整理成列表，意思不变。改动多少由整理强度决定，在「风格」页设置；某个应用还可以在「应用」页单独设置。",
-                     "After speech to text, a language model tidies the text before it goes in: punctuation, fillers and false starts, and paragraphs or lists where they help, keeping your meaning. How much it changes is its strength, set on Style; an app can have its own on the Apps page."),
+            Help = L("说完后，语言模型会先整理文字再插入：补好标点，去掉口头禅和改口，需要时分段、整理成列表，意思不变。改动多少由整理强度决定，在「按键与模式」的「听写」里设置；某个应用还可以在「应用」页单独设置。",
+                     "After speech to text, a language model tidies the text before it goes in: punctuation, fillers and false starts, and paragraphs or lists where they help, keeping your meaning. How much it changes is its strength, set under Dictate in Keys & modes; an app can have its own on the Apps page."),
         };
         // The model stays in view while clean-up is off (keeping its value), and says so under its name.
         var mark = ProviderMark.Make(_settings.PolishModel, _settings.PolishProvider, StepRow.MarkSide);
@@ -613,19 +613,13 @@ public sealed class ModelsPage : PageBase
     }
 
     /// <summary>
-    /// The strength's one home is Style (WO-98): here its value, on a button that lands there (WO-181). As macOS.
+    /// The strength's one home is Dictate's page (WO-194): here its value, on a button that lands there (WO-181). As macOS.
     /// </summary>
     private CardRow StrengthRow()
     {
         var title = L("整理强度", "Strength");
-        var value = new TextBlock { Text = PolishStrengths.DisplayName(_settings.PolishStrength), VerticalAlignment = VerticalAlignment.Center };
-        var chevron = Ui.Icon(Glyphs.ChevronRight, IconSize.Small, Sheet.SecondaryBrush);
-        chevron.VerticalAlignment = VerticalAlignment.Center;
-        var open = new Button { Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.XS, Children = { value, chevron } } };
-        open.Click += (_, _) => _window.Land(UiLines.StrengthAnchor);
-        ToolTipService.SetToolTip(open, UiLines.StrengthHome);
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(open, $"{title}, {value.Text}");
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(open, UiLines.StrengthHome);
+        var open = ModePage.SetElsewhere(title, _settings.PolishStrength.DisplayName(), UiLines.StrengthHome,
+                                         () => _window.Land(UiLines.StrengthAnchor, returningTo: new SettingsAnchor(SettingsPage.AI, CleanUpTitle, title)));
         return new CardRow { Glyph = Glyphs.Sparkle, Title = title, Help = StrengthText.Help, Trailing = open };
     }
 
@@ -944,7 +938,10 @@ internal sealed class ModelChip : UserControl
     /// <summary>Told the model ID picked or typed.</summary>
     public Action<string>? ModelChosen;
 
-    public ModelChip(IEnumerable<ProviderId> options, Action<ProviderId> selectProvider)
+    /// <param name="options">The providers its drop-down has.</param>
+    /// <param name="selectProvider">Told the provider picked.</param>
+    /// <param name="speech">The speech step's: its models have no price per token and none used lately (WO-189).</param>
+    public ModelChip(IEnumerable<ProviderId> options, Action<ProviderId> selectProvider, bool speech = false)
     {
         _options = options.ToArray();
         _selectProvider = selectProvider;
@@ -963,7 +960,7 @@ internal sealed class ModelChip : UserControl
         _picker = new ModelPicker(_providerRow) { Chosen = Use };
         _flyout.Content = _picker;
         _flyout.Placement = Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.BottomEdgeAlignedRight;
-        _flyout.Opened += (_, _) => _picker.Open(_model);
+        _flyout.Opened += (_, _) => _picker.Open(_model, speech ? null : _provider);
         _button.Flyout = _flyout;
 
         VerticalAlignment = VerticalAlignment.Center;
@@ -1026,6 +1023,18 @@ internal sealed class SegmentedChoice : UserControl
 
     /// <summary>Told the index picked.</summary>
     public Action<int>? SelectionChanged;
+
+    /// <summary>The index chosen. Setting it from code tells nobody.</summary>
+    public int Selected
+    {
+        get => _selected;
+        set
+        {
+            if (value == _selected) return;
+            _selected = value;
+            Apply();
+        }
+    }
 
     public SegmentedChoice(IReadOnlyList<string> labels, int selected, string name)
     {
@@ -1464,7 +1473,9 @@ internal sealed class FoldGroup : UserControl
         _chevron = new Button
         {
             Content = _glyph,
+            // Pulled out by its padding, so the chevron ends on the column's edge as every row's does (WO-193: it stood 9 in).
             Padding = new Thickness(Space.S),
+            Margin = new Thickness(0, 0, -Space.S, 0),
             MinWidth = 0,
             MinHeight = 0,
             Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),

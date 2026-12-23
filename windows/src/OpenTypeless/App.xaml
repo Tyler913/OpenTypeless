@@ -29,7 +29,7 @@
                     <SolidColorBrush x:Key="SheetPageBrush" Color="#F4F4F2" />
                     <SolidColorBrush x:Key="SheetHairlineBrush" Color="#EDEDEA" />
                     <SolidColorBrush x:Key="SheetPrimaryBrush" Color="#1C1C1C" />
-                    <SolidColorBrush x:Key="SheetSecondaryBrush" Color="#6B6B6B" />
+                    <SolidColorBrush x:Key="SheetSecondaryBrush" Color="#626262" />
                     <SolidColorBrush x:Key="SheetControlFillBrush" Color="#F0F0EE" />
                     <SolidColorBrush x:Key="SheetControlFillHoverBrush" Color="#E6E6E3" />
                     <SolidColorBrush x:Key="SheetAccentBrush" Color="#3E9B6E" />
@@ -66,7 +66,7 @@
                     <SolidColorBrush x:Key="SheetPageBrush" Color="#151515" />
                     <SolidColorBrush x:Key="SheetHairlineBrush" Color="#2B2B2B" />
                     <SolidColorBrush x:Key="SheetPrimaryBrush" Color="#EDEDED" />
-                    <SolidColorBrush x:Key="SheetSecondaryBrush" Color="#9A9A9A" />
+                    <SolidColorBrush x:Key="SheetSecondaryBrush" Color="#A9A9A9" />
                     <SolidColorBrush x:Key="SheetControlFillBrush" Color="#2C2C2C" />
                     <SolidColorBrush x:Key="SheetControlFillHoverBrush" Color="#363636" />
                     <SolidColorBrush x:Key="SheetAccentBrush" Color="#5FB38A" />

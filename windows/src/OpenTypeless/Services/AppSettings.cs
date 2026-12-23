@@ -280,6 +280,28 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
         set => SetValue("extraInstructions", value);
     }
 
+    /// <summary>Style's About me (WO-186), as it was typed; <see cref="AboutMe"/> is what's sent. Never logged.</summary>
+    public string AboutMeName
+    {
+        get => GetString("aboutMeName", "");
+        set => SetValue("aboutMeName", value);
+    }
+
+    public string AboutMeSignOff
+    {
+        get => GetString("aboutMeSignOff", "");
+        set => SetValue("aboutMeSignOff", value);
+    }
+
+    public string AboutMeWork
+    {
+        get => GetString("aboutMeWork", "");
+        set => SetValue("aboutMeWork", value);
+    }
+
+    /// <summary>Who is speaking (WO-186), as a mode's request and Ask's carry it.</summary>
+    public AboutMe AboutMe => new(AboutMeName, AboutMeSignOff, AboutMeWork);
+
     public bool PlaySounds
     {
         get => GetBool("playSounds", true);
@@ -989,14 +1011,30 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
 
     // MARK: Custom modes (WO-124)
 
-    /// <summary>The speaker's own modes (see <see cref="TypelessCore.CustomModes"/>), in the order they were made; at most 6.</summary>
+    /// <summary>
+    /// The speaker's own modes (see <see cref="TypelessCore.CustomModes"/>), in the speaker's order (WO-188: as they were
+    /// made until one is moved), which every list of them follows; at most 6.
+    /// </summary>
     public List<CustomMode> CustomModes
     {
         get
         {
-            lock (_lock) return TypelessCore.CustomModes.Decode(_store["customModes"]).Modes;
+            lock (_lock)
+            {
+                var modes = TypelessCore.CustomModes.Decode(_store["customModes"]).Modes;
+                if (_unfinishedCustomMode is { } blank && modes.Count < TypelessCore.CustomModes.Limit) modes.Add(blank.Mode);
+                return modes;
+            }
         }
     }
+
+    /// <summary>
+    /// A mode made blank that has no instruction of the speaker's yet (WO-188), and its slot: it's among
+    /// <see cref="CustomModes"/>, so its editor works as any mode's, but isn't saved until it has one or its editor is left
+    /// with it kept (<see cref="FinishCustomMode"/>), so quitting leaves nothing behind and the sync folder never sees it.
+    /// As macOS' <c>unfinishedCustomMode</c>. With <see cref="_lock"/> held.
+    /// </summary>
+    private (CustomMode Mode, int Slot)? _unfinishedCustomMode;
 
     /// <summary>
     /// Which mode each key slot (1 to 6, <see cref="ShortcutAction.CustomMode1"/> …) is bound to, by the mode's ID. The
@@ -1016,6 +1054,7 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
                         if (int.TryParse(key, out var slot) && value is JsonValue v && v.TryGetValue<string>(out var id)) slots[slot] = id;
                     }
                 }
+                if (_unfinishedCustomMode is { } blank) slots.TryAdd(blank.Slot, blank.Mode.Id);
             }
             return TypelessCore.CustomModes.BoundSlots(slots, CustomModes);
         }
@@ -1040,9 +1079,10 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
 
     /// <summary>
     /// Adds a mode, on and bound to the first free slot (its key still to be recorded). Null, and nothing added, when it
-    /// can't be one (see <see cref="TypelessCore.CustomModes.Validate"/>).
+    /// can't be one (see <see cref="TypelessCore.CustomModes.Validate"/>). <paramref name="unfinished"/>: made blank, and not
+    /// saved yet.
     /// </summary>
-    public CustomMode? AddCustomMode(string name, string instruction)
+    public CustomMode? AddCustomMode(string name, string instruction, bool unfinished = false)
     {
         var modes = CustomModes;
         var slots = CustomModeSlots;
@@ -1053,8 +1093,31 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
         slots[slot] = mode.Id;
         // A key left on the free slot by a mode deleted long ago isn't this one's.
         if (ShortcutActions.CustomMode(slot) is { } action) SetShortcut(action, null);
+        lock (_lock) _unfinishedCustomMode = unfinished ? (mode, slot) : null;
         SaveCustomModes(modes, slots);
         return mode;
+    }
+
+    /// <summary>A mode made blank is kept as it is now (WO-188): saved from here on.</summary>
+    public void FinishCustomMode(string id)
+    {
+        var modes = CustomModes;
+        var slots = CustomModeSlots;
+        lock (_lock)
+        {
+            if (_unfinishedCustomMode?.Mode.Id != id) return;
+            _unfinishedCustomMode = null;
+        }
+        SaveCustomModes(modes, slots);
+    }
+
+    /// <summary>Moves the mode with this ID <paramref name="steps"/> places down the list, up when negative (WO-188); false when it can't go there.</summary>
+    public bool MoveCustomMode(string id, int steps)
+    {
+        var modes = CustomModes;
+        if (!ModeList.CanMove(id, steps, modes)) return false;
+        SaveCustomModes(ModeList.Moved(id, steps, modes), CustomModeSlots);
+        return true;
     }
 
     /// <summary>Changes the mode with <paramref name="mode"/>'s ID to it, trimmed; false, and nothing changed, when it can't be one.</summary>
@@ -1124,11 +1187,26 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
 
     private void SaveCustomModes(List<CustomMode> modes, Dictionary<int, string> slots)
     {
+        bool blankShown;
+        lock (_lock)
+        {
+            blankShown = _unfinishedCustomMode != null;
+            // A blank mode is one of the speaker's as soon as it has an instruction of theirs (WO-188); until then it's
+            // followed here and left out of what's saved.
+            if (_unfinishedCustomMode is { } blank)
+            {
+                var now = modes.Find(mode => mode.Id == blank.Mode.Id);
+                _unfinishedCustomMode = now is null || now.Instruction != blank.Mode.Instruction ? null : (now, blank.Slot);
+                modes = modes.Where(mode => mode.Id != _unfinishedCustomMode?.Mode.Id).ToList();
+            }
+        }
         var bound = TypelessCore.CustomModes.BoundSlots(slots, modes);
         var stored = new JsonObject();
         foreach (var (slot, id) in bound.OrderBy(pair => pair.Key)) stored[slot.ToString(System.Globalization.CultureInfo.InvariantCulture)] = id;
         SetNode("customModes", TypelessCore.CustomModes.Encode(modes), nameof(CustomModes));
         SetNode("customModeSlots", stored, nameof(CustomModeSlots));
+        // What's saved doesn't tell of a blank one that came, changed or went.
+        if (blankShown) Raise(nameof(CustomModes));
         // The hook's map leaves out the slots of modes that are off or gone.
         Raise(nameof(Shortcuts));
     }
@@ -1217,10 +1295,11 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
     /// with. The apps are samples (never saved); the rest are stored settings (in the scenario's own data folder), so the
     /// action returned puts them back once the pictures are taken. As macOS' <c>showCrowdedSamples</c>.
     /// </summary>
-    public Action ShowCrowdedSamples(IEnumerable<string> vocabulary, List<LearnedTerm> learned, List<Snippet> snippets,
+    public Action ShowCrowdedSamples(IEnumerable<string> vocabulary, List<string> starred, List<LearnedTerm> learned, List<Snippet> snippets,
                                      IEnumerable<AppProfile> profiles)
     {
-        var saved = (Vocabulary, LearnedTerms, Snippets, _sampleProfiles);
+        var saved = (Vocabulary, LearnedTerms, Snippets, _sampleProfiles, StoredStars);
+        StoredStars = WordList.Stars(starred);
         Vocabulary = string.Join(", ", vocabulary);
         LearnedTerms = learned;
         Snippets = snippets;
@@ -1231,6 +1310,7 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
             LearnedTerms = saved.LearnedTerms;
             Snippets = saved.Snippets;
             _sampleProfiles = saved._sampleProfiles;
+            StoredStars = saved.StoredStars;
         };
     }
 
@@ -1397,43 +1477,58 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
         set => SetNode("forgottenVocabulary", JsonSerializer.SerializeToNode(value));
     }
 
-    /// <summary>Adds what the user's corrections taught to the vocabulary. Returns the terms that are new.</summary>
-    public List<string> Learn(IEnumerable<Correction> corrections)
+    /// <summary>The words to always get right (WO-196) as they're stored; <see cref="StarredWords"/> are the ones that count.</summary>
+    private List<string> StoredStars
     {
-        var added = new List<string>();
-        var learned = LearnedTerms;
-        var forgotten = ForgottenTerms.ToHashSet();
-        foreach (var correction in corrections)
+        get
         {
-            var term = correction.Corrected.Trim();
-            var key = term.ToLowerInvariant();
-            if (forgotten.Contains(key)) continue;
-            if (learned.FirstOrDefault(t => t.Term.ToLowerInvariant() == key) is { } existing)
+            lock (_lock)
             {
-                if (!existing.HeardAs.Contains(correction.Heard)) existing.HeardAs.Add(correction.Heard);
-                continue;
-            }
-            learned.Add(new LearnedTerm { Term = term, HeardAs = [correction.Heard], Date = DateTimeOffset.Now });
-            if (!VocabularyTerms.Any(t => t.ToLowerInvariant() == key))
-            {
-                var current = Vocabulary.Trim();
-                Vocabulary = current.Length == 0 ? term : current + ", " + term;
-                added.Add(term);
+                return _store["starredVocabulary"] is JsonArray array
+                    ? array.Select(n => n is JsonValue v && v.TryGetValue<string>(out var s) ? s : null).OfType<string>().ToList()
+                    : [];
             }
         }
-        LearnedTerms = learned;
+        set => SetNode("starredVocabulary", JsonSerializer.SerializeToNode(value), nameof(StarredWords));
+    }
+
+    /// <summary>
+    /// The words to always get right (WO-196), by their entries in lower case, in their order; only ones the vocabulary holds.
+    /// </summary>
+    public List<string> StarredWords => WordList.Stars(StoredStars, VocabularyList);
+
+    /// <summary>Puts a word's star on or takes it off; nothing when there's no room for one more (<see cref="WordList.StarLimit"/>).</summary>
+    public void Star(WordList.Row row, bool on)
+    {
+        if (WordList.Starring(row, on, StarredWords) is { } stars) StoredStars = stars;
+    }
+
+    /// <summary>
+    /// Adds what the user's corrections taught to the vocabulary (<see cref="WordList.Learn"/>): a learned word it had lost
+    /// comes back, one the user removed doesn't. Returns the terms the vocabulary got.
+    /// </summary>
+    public List<string> Learn(IEnumerable<Correction> corrections)
+    {
+        var words = Words;
+        var added = WordList.Learn(corrections, words, DateTimeOffset.Now);
+        // The learned words first, as Words' setter: it looks at their count, and a word learned before may only have gained
+        // a misheard form.
+        LearnedTerms = words.Learned;
+        if (added.Count > 0) Vocabulary = string.Join(", ", words.Vocabulary);
         return added;
     }
 
-    /// <summary>The vocabulary, the learned words and the forgotten ones, as <see cref="WordList"/> removes and restores them.</summary>
+    /// <summary>The vocabulary, the learned words, the forgotten ones and the starred ones, as <see cref="WordList"/> removes and restores them.</summary>
     private WordList.Words Words
     {
-        get => new(VocabularyList, LearnedTerms, ForgottenTerms);
+        get => new(VocabularyList, LearnedTerms, ForgottenTerms) { Starred = StarredWords };
         set
         {
             // The learned words first: a word in the vocabulary alone is a row, one only learned looks taken out.
             if (value.Learned.Count != LearnedTerms.Count) LearnedTerms = value.Learned;
             if (!value.Forgotten.SequenceEqual(ForgottenTerms)) ForgottenTerms = value.Forgotten;
+            // Before the vocabulary, so a word Undo brings back is drawn with its star.
+            if (!value.Starred.SequenceEqual(StarredWords)) StoredStars = value.Starred;
             if (!value.Vocabulary.SequenceEqual(VocabularyList)) Vocabulary = string.Join(", ", value.Vocabulary);
         }
     }
@@ -1524,9 +1619,11 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
 
     /// <summary>
     /// What speech-to-text and the clean-up are given as vocabulary: the snippets' triggers ahead of the vocabulary's
-    /// terms, so a trigger comes through as written for its snippet to be found.
+    /// terms, so a trigger comes through as written for its snippet to be found, and the words to always get right (WO-196)
+    /// ahead of both.
     /// </summary>
-    public List<string> DictationVocabulary => SnippetExpander.Vocabulary(Snippets, VocabularyTerms);
+    public List<string> DictationVocabulary =>
+        VocabularyHints.StarredFirst(StoredStars, VocabularyList, SnippetExpander.Vocabulary(Snippets, VocabularyTerms));
 
     // MARK: Snippets
 
@@ -1628,6 +1725,13 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
         set => SetValue("syncFolder", value);
     }
 
+    /// <summary>Whether the modes earlier syncs took off the apps' profiles are back (once, <c>FolderSync</c>). Never synced or exported.</summary>
+    public bool SyncRestoredModes
+    {
+        get => GetBool("syncRestoredModes", false);
+        set => SetValue("syncRestoredModes", value);
+    }
+
     /// <summary>This PC's name in the sync file, made once. Never synced or exported.</summary>
     public string SyncDevice
     {
@@ -1643,7 +1747,8 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
 
     /// <summary>
     /// What the sync folder shares (see <see cref="TypelessCore.SyncFolder"/>): the vocabulary with its pairs, learned and
-    /// forgotten terms, snippets, app settings and the clean-up preferences. Never an API key.
+    /// forgotten terms, snippets, app settings, the clean-up preferences, About me (WO-186) and the words to always get right
+    /// (WO-196). Never an API key.
     /// </summary>
     public Dictionary<string, List<SyncFolder.Item>> SyncSnapshot() => new()
     {
@@ -1656,6 +1761,12 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
             SyncFolder.SettingValue("extraInstructions", ExtraInstructions),
             SyncFolder.SettingValue("styleNote", StyleNote),
         ]),
+        ["aboutMe"] = SyncFolder.Items("aboutMe", [
+            SyncFolder.AboutMeValue(AboutMeField.Name, AboutMeName),
+            SyncFolder.AboutMeValue(AboutMeField.SignOff, AboutMeSignOff),
+            SyncFolder.AboutMeValue(AboutMeField.Work, AboutMeWork),
+        ]),
+        ["starred"] = SyncFolder.Items("starred", StarredWords.Select(SyncFolder.StarredValue)),
     };
 
     /// <summary>
@@ -1686,6 +1797,7 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
         }
         if (Changed("forgotten") is { } forgottenItems)
             ForgottenTerms = forgottenItems.Select(i => SyncFolder.StringOf(i.Value["term"])?.ToLowerInvariant()).OfType<string>().Distinct().ToList();
+        if (Changed("starred") is { } starredItems) StoredStars = WordList.Stars(starredItems.Select(i => i.Key));
         if (Changed("snippets") is { } snippetItems)
         {
             var current = Snippets;
@@ -1726,6 +1838,16 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
                 if (SyncFolder.StringOf(item.Value["value"]) is not { } value) continue;
                 if (item.Key == "extraInstructions" && ExtraInstructions != value) ExtraInstructions = value;
                 else if (item.Key == "styleNote" && StyleNote != value) StyleNote = value;
+            }
+        }
+        if (Changed("aboutMe") is { } aboutItems)
+        {
+            foreach (var item in aboutItems)
+            {
+                if (SyncFolder.StringOf(item.Value["value"]) is not { } value) continue;
+                if (item.Key == AboutMe.RawValue(AboutMeField.Name) && AboutMeName != value) AboutMeName = value;
+                else if (item.Key == AboutMe.RawValue(AboutMeField.SignOff) && AboutMeSignOff != value) AboutMeSignOff = value;
+                else if (item.Key == AboutMe.RawValue(AboutMeField.Work) && AboutMeWork != value) AboutMeWork = value;
             }
         }
     }

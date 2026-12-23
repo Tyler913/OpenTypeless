@@ -502,3 +502,50 @@ At the merge, Windows' Scratchpad editor went back from a rich edit box to a pla
 worth changing how typing, undo and input methods work there.
 
 Version: **3.22.0** (UI fixes and features).
+
+3.22.0 was scored on its pictures by judge 20b: macOS **9.38**, Windows **9.20** (`reviews/round-20b-judge.md`), with nothing
+that had to be fixed before it. Its last CI runs also fixed checks that measured the runner more than the app: a first-token
+wait and an early clean-up's wait on Intel, a panel photographed while it grew, and a time limit for the biggest snapshot
+scenario.
+
+## 3.23.0: Dictate is a mode, modes know you, and examples teach them
+
+Two rounds in one CI run. Round 27 came from judge 20b's list (`work-orders/round-27.md`), and round 28 from its proposal for
+the structure (`work-orders/round-28.md`). Batch reports: `reports/round-27{a,b,c}.md`, `round-28{a,b,c}.md`.
+
+| Order | What changed | Kind |
+|---|---|---|
+| WO-186 | About me: your name, how you sign off and what you do, for your modes and Ask | feature |
+| WO-187 | Try it shows its result in a box with Copy, the cost and what clean-up changed; the editor names its mode | UI |
+| WO-188 | New mode offers the examples in a chooser, and modes can be put in order | UI, feature |
+| WO-189 | The model picker shows names, makers and prices, and the models used lately | UI |
+| WO-190 | Word lists stay quick with 1,000 words, and there is one count | performance |
+| WO-191 | Windows: the capsule's ring starts at the top, long texts end in a fade, trimmed texts end in "…" | fix |
+| WO-192 | Quiet text is readable: at least 4.5:1 everywhere, held by a test | UI |
+| WO-193 | Recent comes first in the panel, chevrons stand in one column, French has one apostrophe | UI |
+| WO-194 | Dictate is the first mode, and every mode opens the same kind of page | UI structure |
+| WO-195 | Up to three examples teach a mode, also straight from Try it | feature |
+| WO-196 | Up to 20 words that must be right go first to the speech model | feature |
+| WO-197 | History lays a long text out once per width; CI measures each picture's time | performance, CI |
+| WO-198 | Round 27 read again before its first build: a compile error and a late picture fixed | fix |
+
+WO-197's 10 to 30 s in CI were the snapshot run's own: a stack sample showed it tearing down dozens of finished pages at
+once. The app didn't stall there.
+
+The first CI runs found a crash that wasn't new, only met for the first time. Every time the recording capsule's window or the
+tray menu's was made, the Windows App SDK released its title bar's buttons twice (microsoft/WindowsAppSDK, issue 6981, open).
+The write to freed memory mostly went unnoticed; here it ended the app as it quit. My first fix (the border and the title bar
+taken off in one step instead of two) was wrong, and the new CI check said so: `run_snapshots.py --page-heap` runs a scenario
+that stops at such a write wherever it is. A small probe then ran eight ways of making such a window on a real Windows: the one
+that fails is `SetBorderAndTitleBar(false, false)` itself, and the SDK's presenter for context menus doesn't. Both windows use
+that now.
+
+A second one was behind it, and it's the one that ended the app: the panel, the capsule, the Ask card and the tray menu's window
+were only ever hidden, never closed, and what they hold was told of the shutdown after it was freed. The app closes them before
+it exits now. Nothing was lost by it: everything is saved before that point.
+
+Judge 21 (`reviews/round-21-judge.md`) scored it **macOS 9.41, Windows 9.27** (3.22.0: 9.38 and 9.20) and had two things
+fixed before the merge. A sync folder took the mode off an app's profile (since 3.19.0): it's kept now, and one lost earlier
+comes back at the first sync. And Return in the model picker saved a short name as it was typed: it takes the model meant.
+
+Version: **3.23.0** (new features and a clearer structure; no setting is gone).

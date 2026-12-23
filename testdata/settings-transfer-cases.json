@@ -1,5 +1,5 @@
 {
-  "_comment": "Shared by the macOS (swift-testing) and Windows (xUnit) test suites, so both apps read a settings file the same way (SettingsTransfer.read / SettingsTransfer.Read). platform is the app reading it; file is the file's JSON. expected is {\"error\": \"notSettings\"} or the names taken (values), the names left out (skipped), and whether the file came from another platform. WO-166: savedModes is the text the modes are saved as after the import (the clean-up's provider is the file's polishProvider), which a second export and import leave as it is: a mode without a model is byte for byte what 3.21.0 wrote.",
+  "_comment": "Shared by the macOS (swift-testing) and Windows (xUnit) test suites, so both apps read a settings file the same way (SettingsTransfer.read / SettingsTransfer.Read). platform is the app reading it; file is the file's JSON. expected is {\"error\": \"notSettings\"} or the names taken (values), the names left out (skipped), and whether the file came from another platform. WO-166: savedModes is the text the modes are saved as after the import (the clean-up's provider is the file's polishProvider), which a second export and import leave as it is: a mode without a model is byte for byte what 3.21.0 wrote. WO-196: starred is the words to always get right as they're taken.",
   "cases": [
     {
       "name": "same platform takes everything it knows",
@@ -472,6 +472,42 @@
           "Meeting notes"
         ],
         "savedModes": "[{\"context\":\"selection\",\"id\":\"mode-email\",\"instruction\":\"Turn what I said into a reply email.\",\"isOn\":true,\"name\":\"Email reply\"},{\"id\":\"mode-notes\",\"instruction\":\"Turn it into notes.\",\"isOn\":true,\"model\":\"gpt-5-mini\",\"modelProvider\":\"futureai\",\"name\":\"Meeting notes\"}]"
+      }
+    },
+    {
+      "name": "WO-196: the words to always get right go across platforms, in order, each once; what isn't a word is left out",
+      "platform": "Windows",
+      "file": {
+        "format": "OpenTypeless settings",
+        "version": 1,
+        "platform": "macOS",
+        "settings": {
+          "vocabulary": "Claude, Figma, TypeList → Typeless",
+          "starredVocabulary": [
+            "figma",
+            7,
+            " Claude ",
+            "FIGMA",
+            "",
+            {
+              "text": "x"
+            },
+            "typelist → typeless"
+          ]
+        }
+      },
+      "expected": {
+        "values": [
+          "starredVocabulary",
+          "vocabulary"
+        ],
+        "skipped": [],
+        "otherPlatform": true,
+        "starred": [
+          "figma",
+          "claude",
+          "typelist → typeless"
+        ]
       }
     }
   ]

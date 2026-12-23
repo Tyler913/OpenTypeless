@@ -340,7 +340,10 @@ final class CustomModeServer: URLProtocol {
 
     @MainActor private func trial(_ mode: CustomMode, counted: Counted) async -> Trial.Outcome {
         let routes = CustomModes.routes(primary: CustomModeServer.route("clean"), backup: CustomModeServer.route("backup"), mode: mode)
-        return await Trial.run(count: { counted.calls.append($0.map(\.model)) }, ask: { meter in
+        return await Trial.run(count: { billed in
+            counted.calls.append(billed.map(\.model))
+            return 0.25
+        }, ask: { meter in
             try await CustomModes.run(transcript: Self.transcript, primary: routes.primary, backup: routes.backup, meter: meter)
         })
     }
@@ -355,6 +358,7 @@ final class CustomModeServer: URLProtocol {
             return
         }
         #expect(answer.text == "Notes: Thursday." && answer.model == "own" && answer.provider == .openrouter && !answer.isPartial)
+        #expect(answer.cost == 0.25)
         #expect(answer.seconds >= 0)
         #expect(CustomModeServer.models == ["own"])
         #expect(counted.calls == [["own"]])

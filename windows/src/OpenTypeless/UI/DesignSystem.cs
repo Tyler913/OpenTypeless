@@ -235,8 +235,9 @@ public static class Sheet
     public static readonly (uint Light, uint Dark) Hairline = (0xEDEDEA, 0x2B2B2B); // token: sheet.hairline
     /// <summary>A row's title, a control's value.</summary>
     public static readonly (uint Light, uint Dark) Primary = (0x1C1C1C, 0xEDEDED); // token: sheet.primary
-    /// <summary>A section's label, a row's description, a status value ("✓ Allowed"), a link-like action.</summary>
-    public static readonly (uint Light, uint Dark) Secondary = (0x6B6B6B, 0x9A9A9A); // token: sheet.secondary
+    /// <summary>A section's label, a row's description, a status value ("✓ Allowed"), a link-like action: at least 4.5:1 on every
+    /// ground it stands on (WO-192, test_design_tokens.py). Elsewhere <see cref="Ui.Secondary"/>, about 6:1.</summary>
+    public static readonly (uint Light, uint Dark) Secondary = (0x626262, 0xA9A9A9); // token: sheet.secondary
     /// <summary>The fill of a pop-up, a button and a field (no border).</summary>
     public static readonly (uint Light, uint Dark) ControlFill = (0xF0F0EE, 0x2C2C2C); // token: sheet.controlFill
     public static readonly (uint Light, uint Dark) ControlFillHover = (0xE6E6E3, 0x363636); // token: sheet.controlFillHover
@@ -728,6 +729,47 @@ public static class EditorFade
         return host;
     }
 
+    /// <summary>
+    /// <paramref name="scroll"/>, a text on the sheet's control fill that scrolls past its most height, with the same two
+    /// fades (WO-187: Try it's result). It goes nowhere else, as a box.
+    /// </summary>
+    public static Grid Around(ScrollViewer scroll)
+    {
+        var top = Overlay(VerticalAlignment.Top);
+        var bottom = Overlay(VerticalAlignment.Bottom);
+        // No edge and no corners of its own: it stands inside the box's padding.
+        foreach (var fade in new[] { top, bottom })
+        {
+            fade.Margin = new Thickness(0);
+            fade.RadiusX = fade.RadiusY = 0;
+        }
+        void Paint()
+        {
+            var fill = Brand.Of(Sheet.ControlFill, scroll.ActualTheme == ElementTheme.Dark ? ElementTheme.Dark : ElementTheme.Light);
+            top.Fill = Gradient(fill, towardBottom: true);
+            bottom.Fill = Gradient(fill, towardBottom: false);
+        }
+        void Update()
+        {
+            var visible = scroll.ViewportHeight;
+            var offset = scroll.VerticalOffset;
+            top.Visibility = !Brand.HighContrast && visible > 0 && offset > 0.5 ? Visibility.Visible : Visibility.Collapsed;
+            bottom.Visibility = !Brand.HighContrast && visible > 0 && offset + visible < scroll.ExtentHeight - 0.5
+                ? Visibility.Visible : Visibility.Collapsed;
+        }
+        Paint();
+        scroll.Loaded += (_, _) =>
+        {
+            Paint();
+            Update();
+        };
+        scroll.ActualThemeChanged += (_, _) => Paint();
+        scroll.ViewChanged += (_, _) => Update();
+        scroll.SizeChanged += (_, _) => Update();
+        if (scroll.Content is FrameworkElement content) content.SizeChanged += (_, _) => Update();
+        return new Grid { Children = { scroll, top, bottom } };
+    }
+
     /// <summary>One fade, inside the box's 1 px edge, with the box's corners; never hit, so clicks and scrolling reach the
     /// text under it.</summary>
     private static Rectangle Overlay(VerticalAlignment edge) => new()
@@ -1065,6 +1107,7 @@ public static class Ui
     }
 
     public static Brush Secondary => Palette.Theme("TextFillColorSecondaryBrush");
+    /// <summary>For glyphs, separators and placeholders only (WO-192): about 3.3:1 in Light, too faint for a text that says something.</summary>
     public static Brush Tertiary => Palette.Theme("TextFillColorTertiaryBrush");
     public static Brush Primary => Palette.Theme("TextFillColorPrimaryBrush");
 }
@@ -1669,7 +1712,8 @@ public sealed class SectionBody
 /// <see cref="MaxHeightDefault"/> it is the rows, a hairline between them, as the section's other rows are; past it, it
 /// scrolls inside the panel (the scroll bar at the panel's edge), with a fade over the edge that has more rows past it.
 /// From <see cref="SearchFrom"/> rows it has a search field over it (<see cref="TypelessCore.ListFilter"/> keeps the rows it finds),
-/// unless the page filters it from a field of its own (<see cref="Filter"/>: the vocabulary's add field). Added to a
+/// unless the page says which rows show, from a field of its own (<see cref="Set"/> and <see cref="Show"/>: Words). Such a
+/// list makes a row only as it comes near what can be seen, past <see cref="LazyFrom"/> of them (WO-190). Added to a
 /// <see cref="SectionBody"/> as one item, so the section's hairline above it is the line on top of its first row (or
 /// its field). Rows that open in place stay in the list; give such a list <see cref="TallMaxHeight"/>. A page keeps its
 /// proportions with 5 terms or 100, 3 apps or 40, and in two columns a long list doesn't stretch its column.
@@ -1685,8 +1729,29 @@ public sealed class BoundedList : UserControl
     /// <summary>The fade over an edge with more rows past it.</summary>
     public const double EdgeFade = 24; // metric: list.edgeFade
 
-    /// <summary>A row: the row, what holds it with its hairline, and the text the search finds it by.</summary>
-    private sealed record Entry(UIElement Row, Grid Holder, Rectangle Line, string Key);
+    /// <summary>Past this many rows, <see cref="Set"/>'s are made as they come near what can be seen (WO-190).</summary>
+    public const int LazyFrom = 60; // metric: list.lazyFrom
+
+    /// <summary>
+    /// A row of <see cref="Set"/>'s: <paramref name="Id"/> its own, <paramref name="Drawn"/> all that it shows (as long as
+    /// that's the same, the row that's there stays), <paramref name="Height"/> about how tall it is, whose room it has until
+    /// <paramref name="Make"/> makes it.
+    /// </summary>
+    public sealed record LazyRow(string Id, string Drawn, double Height, Func<UIElement> Make);
+
+    /// <summary>A row: the row (null until it's made), what holds it with its hairline, and the text the search finds it by.</summary>
+    private sealed class Entry(UIElement? row, Grid holder, Rectangle line, string key)
+    {
+        public UIElement? Row { get; set; } = row;
+        public Grid Holder { get; } = holder;
+        public Rectangle Line { get; } = line;
+        public string Key { get; } = key;
+        /// <summary>What it's made from, for one of <see cref="Set"/>'s.</summary>
+        public LazyRow? Lazy { get; set; }
+
+        /// <summary>Its height as laid out, or about what it will be.</summary>
+        public double Height => Holder.ActualHeight > 0 ? Holder.ActualHeight : Math.Max(Holder.MinHeight, Sheet.RowMinHeight);
+    }
 
     private readonly List<Entry> _entries = [];
     private readonly StackPanel _rows = new() { Padding = new Thickness(Sheet.PanelInset, 0, Sheet.PanelInset, 0) };
@@ -1698,8 +1763,10 @@ public sealed class BoundedList : UserControl
     private readonly TextBlock _empty = Ui.Text("", TextRole.Detail, Sheet.SecondaryBrush);
     private readonly Grid _emptyRow;
     private readonly Rectangle _emptyLine = Hairline();
-    /// <summary>The page's own field filters the list (<see cref="Filter"/>): no field of the list's own.</summary>
-    private bool _external;
+    /// <summary>The rows that show, of a list whose page says so (<see cref="Show"/>): no field of the list's own. Null: the search says.</summary>
+    private IReadOnlySet<string>? _only;
+    /// <summary>A screen reader has the rest of the rows made, a few at a time (<see cref="MakeForReader"/>).</summary>
+    private bool _makingForReader;
     private string _query = "";
     /// <summary>How tall the list gets before it scrolls; it ends partway into a row under that (<see cref="UpdateCut"/>).</summary>
     private readonly double _maxHeight;
@@ -1730,10 +1797,15 @@ public sealed class BoundedList : UserControl
             Margin = new Thickness(-Sheet.PanelInset, 0, -Sheet.PanelInset, 0),
             Children = { _scroll, _topFade, _bottomFade },
         };
-        _scroll.ViewChanged += (_, _) => UpdateFades();
+        _scroll.ViewChanged += (_, _) =>
+        {
+            MakeInView();
+            UpdateFades();
+        };
         _scroll.SizeChanged += (_, _) => UpdateFades();
         _rows.SizeChanged += (_, _) =>
         {
+            MakeInView();
             UpdateCut();
             UpdateFades();
         };
@@ -1783,15 +1855,136 @@ public sealed class BoundedList : UserControl
     /// <summary>How many rows the list holds, shown or not.</summary>
     public int Count => _entries.Count;
 
-    /// <summary>Adds a row at the end; <paramref name="searchKey"/> is what the search finds it by.</summary>
+    /// <summary>Whether the list's own search field shows: long enough, or something is typed in it.</summary>
+    private bool Searching => _only == null && _search != null && (_entries.Count >= SearchFrom || _query.Trim().Length > 0);
+
+    /// <summary>
+    /// Adds a row at the end; <paramref name="searchKey"/> is what the search finds it by. Nothing typed, the rows there
+    /// already stay as they are, so a page adding N rows does N rows' work (WO-190: it was N²/2).
+    /// </summary>
     public void Add(UIElement row, string searchKey = "")
     {
         CardRow.UseSheetLook(row);
         var line = Hairline();
         var holder = new Grid { Children = { row, line } };
+        var searched = Searching;
         _entries.Add(new Entry(row, holder, line, searchKey));
         _rows.Children.Insert(_rows.Children.Count - 1, holder);
-        Apply(_query);
+        // The first row has no line over it and shows the list, and the search field comes over all of them. Any other is
+        // shown as it is, a line over it; the cut follows as it's laid out.
+        if (_entries.Count == 1 || _query.Trim().Length > 0 || _only != null || Searching != searched) Apply(_query);
+    }
+
+    /// <summary>
+    /// The list's rows, all at once (WO-190), in place of <see cref="Add"/> for a list whose page says which show
+    /// (<see cref="Show"/>, which draws them). A row there already that shows the same stays, wherever it goes, so one
+    /// removed takes out one row and one added makes one.
+    /// </summary>
+    public void Set(IReadOnlyList<LazyRow> rows)
+    {
+        var known = new Dictionary<string, Entry>(StringComparer.Ordinal);
+        foreach (var entry in _entries)
+            if (entry.Lazy is { } lazy) known.TryAdd(lazy.Id, entry);
+        List<Entry> entries = [];
+        var staying = new HashSet<Entry>();
+        foreach (var row in rows)
+        {
+            if (known.TryGetValue(row.Id, out var there) && there.Lazy!.Drawn == row.Drawn)
+            {
+                known.Remove(row.Id);
+                there.Lazy = row;
+                staying.Add(there);
+                entries.Add(there);
+                continue;
+            }
+            var line = Hairline();
+            entries.Add(new Entry(null, new Grid { MinHeight = row.Height, Children = { line } }, line, "") { Lazy = row });
+        }
+        // What's left isn't in the list any more, or shows something else now.
+        foreach (var gone in _entries.Where(entry => !staying.Contains(entry))) _rows.Children.Remove(gone.Holder);
+        for (var i = 0; i < entries.Count; i++)
+        {
+            var holder = entries[i].Holder;
+            if (ReferenceEquals(_rows.Children[i], holder)) continue;
+            // One that was there and moved stands further down.
+            if (staying.Contains(entries[i])) _rows.Children.Remove(holder);
+            _rows.Children.Insert(i, holder);
+        }
+        _entries.Clear();
+        _entries.AddRange(entries);
+    }
+
+    /// <summary>Shows the rows of <see cref="Set"/> whose ID is one of <paramref name="ids"/>, the others out of sight as they are.</summary>
+    public void Show(IReadOnlySet<string> ids)
+    {
+        _only = ids;
+        Apply("");
+    }
+
+    /// <summary>Makes the row with <paramref name="id"/> now, in sight or not: the focus goes to it.</summary>
+    public void Make(string id)
+    {
+        if (_entries.FirstOrDefault(entry => entry.Lazy?.Id == id) is { } entry) Make(entry);
+    }
+
+    private static void Make(Entry entry)
+    {
+        if (entry.Row != null || entry.Lazy is not { } lazy) return;
+        var row = lazy.Make();
+        CardRow.UseSheetLook(row);
+        entry.Row = row;
+        // Under its hairline, as Add's.
+        entry.Holder.Children.Insert(0, row);
+        entry.Holder.MinHeight = 0;
+    }
+
+    /// <summary>
+    /// Makes the rows that can be seen, those a list's height past each edge (the next Tab, or a turn of the wheel, finds
+    /// them there) and the last few, where Shift+Tab comes in from below. All of them in a list of no more than
+    /// <see cref="LazyFrom"/>. A row made stays.
+    /// </summary>
+    private void MakeInView()
+    {
+        if (_only == null || !_entries.Exists(entry => entry.Row == null)) return;
+        if (_entries.Count <= LazyFrom)
+        {
+            foreach (var entry in _entries) Make(entry);
+            return;
+        }
+        var shown = _entries.Where(entry => entry.Holder.Visibility == Visibility.Visible).ToList();
+        var from = _scroll.VerticalOffset - _maxHeight;
+        var to = _scroll.VerticalOffset + 2 * _maxHeight;
+        var total = shown.Sum(entry => entry.Height);
+        var top = 0.0;
+        // The heights first: what's made here is laid out later.
+        var near = new List<Entry>();
+        foreach (var entry in shown)
+        {
+            var bottom = top + entry.Height;
+            if ((bottom > from && top < to) || bottom > total - _maxHeight / 2) near.Add(entry);
+            top = bottom;
+        }
+        foreach (var entry in near) Make(entry);
+        MakeForReader();
+    }
+
+    /// <summary>
+    /// Narrator reads from row to row without scrolling, so with a screen reader on the rest of the rows are made too, a few
+    /// at a time while nothing else is to do.
+    /// </summary>
+    private void MakeForReader()
+    {
+        if (_makingForReader || UISnapshots.Active) return;
+        if (!Microsoft.UI.Xaml.Automation.Peers.AutomationPeer.ListenerExists(Microsoft.UI.Xaml.Automation.Peers.AutomationEvents.AutomationFocusChanged)) return;
+        void Next()
+        {
+            _makingForReader = false;
+            var rest = _entries.Where(entry => entry.Row == null).Take(20).ToList();
+            foreach (var entry in rest) Make(entry);
+            if (rest.Count > 0 && IsLoaded) Later();
+        }
+        void Later() => _makingForReader = DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, Next);
+        Later();
     }
 
     /// <summary>Takes <paramref name="row"/> out of the list, the other rows staying as they are (WO-79: a provider whose removal ran out).</summary>
@@ -1800,7 +1993,7 @@ public sealed class BoundedList : UserControl
         var index = _entries.FindIndex(e => ReferenceEquals(e.Row, row));
         if (index < 0) return;
         var entry = _entries[index];
-        entry.Holder.Children.Remove(entry.Row);
+        entry.Holder.Children.Remove(row);
         _rows.Children.Remove(entry.Holder);
         _entries.RemoveAt(index);
         Apply(_query);
@@ -1808,17 +2001,11 @@ public sealed class BoundedList : UserControl
 
     public void Clear()
     {
-        foreach (var entry in _entries) entry.Holder.Children.Remove(entry.Row);
+        foreach (var entry in _entries)
+            if (entry.Row is { } row) entry.Holder.Children.Remove(row);
         _entries.Clear();
         while (_rows.Children.Count > 1) _rows.Children.RemoveAt(0);
         Apply(_query);
-    }
-
-    /// <summary>Filters the list from the page's own field (the vocabulary's add field): the list then has no field of its own.</summary>
-    public void Filter(string query)
-    {
-        _external = true;
-        Apply(query);
     }
 
     /// <summary>
@@ -1847,13 +2034,13 @@ public sealed class BoundedList : UserControl
     private void Apply(string query)
     {
         _query = query;
-        var searching = !_external && _search != null && (_entries.Count >= SearchFrom || query.Trim().Length > 0);
+        var searching = Searching;
         if (_searchRow != null) _searchRow.Visibility = searching ? Visibility.Visible : Visibility.Collapsed;
-        var filters = _external || searching;
         var first = true;
         foreach (var entry in _entries)
         {
-            var shown = !filters || TypelessCore.ListFilter.Matches(entry.Key, query);
+            var shown = _only is { } only ? entry.Lazy is { } lazy && only.Contains(lazy.Id)
+                : !searching || TypelessCore.ListFilter.Matches(entry.Key, query);
             entry.Holder.Visibility = shown ? Visibility.Visible : Visibility.Collapsed;
             if (!shown) continue;
             entry.Line.Visibility = first && !searching ? Visibility.Collapsed : Visibility.Visible;
@@ -1864,6 +2051,7 @@ public sealed class BoundedList : UserControl
         _emptyRow.Visibility = none ? Visibility.Visible : Visibility.Collapsed;
         _emptyLine.Visibility = Visibility.Visible;
         Visibility = _entries.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        MakeInView();
         UpdateCut();
         UpdateFades();
     }

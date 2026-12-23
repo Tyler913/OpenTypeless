@@ -114,12 +114,12 @@ public sealed partial class SettingsWindow : Window
         {
             if (!Shows(SettingsPage.Home)) Navigate(SettingsPage.Home);
         };
-        // WO-177: a click on the page that's shown already changes no selection; Keys & modes goes back to itself from a
-        // mode's editor, and the other pages do nothing.
+        // WO-177: a click on the page that's shown already changes no selection; Keys & modes goes back to its rows from a
+        // mode's page, and the other pages do nothing.
         Nav.ItemInvoked += (_, args) =>
         {
             if (args.InvokedItemContainer is NavigationViewItem { Tag: SettingsPage page } && Shows(page) && PageHost.Content is ShortcutPage keys)
-                keys.CloseEditor();
+                keys.BackToRows();
         };
         _status.ActualThemeChanged += (_, _) => UpdateStatusChip(force: true);
         _controller.StateChanged += OnStateChanged;
@@ -202,6 +202,7 @@ public sealed partial class SettingsWindow : Window
         _refresh.Stop();
         AppWindow.Hide();
         _pageRequest++; // a page a click asked for just before isn't built for a hidden window
+        Origin = null;
         SetPage(null); // lets pages stop timers and recorders, like SwiftUI's onDisappear
         ModelLists.Forget();
         ClearSearch();
@@ -248,9 +249,53 @@ public sealed partial class SettingsWindow : Window
     /// </summary>
     public void Land(SettingsAnchor anchor)
     {
-        if (!Shows(anchor.Page)) Navigate(anchor.Page);
-        (PageHost.Content as PageBase)?.Land(anchor.Section, anchor.Row, hold: UISnapshots.Active);
+        Origin = null;
+        LandOn(anchor, null);
     }
+
+    /// <summary>
+    /// Lands on a mode's page (WO-194) from the page shown, which its Back returns to, on <paramref name="returningTo"/>. As
+    /// macOS'.
+    /// </summary>
+    public void Land(SettingsAnchor anchor, SettingsAnchor returningTo)
+    {
+        Origin = anchor.Page == SettingsPage.Keys && PageHost.Content is PageBase { PageId: not SettingsPage.Keys } from
+            ? new PageOrigin(from.PageId, from.ScrollOffset, returningTo) : null;
+        LandOn(anchor, null);
+    }
+
+    /// <summary>Back to the page a mode's page was opened from, as it was left.</summary>
+    internal void GoBack(PageOrigin origin)
+    {
+        Origin = null;
+        LandOn(origin.Row, origin.Offset);
+    }
+
+    private void LandOn(SettingsAnchor anchor, double? offset)
+    {
+        Landing = anchor;
+        try
+        {
+            if (!Shows(anchor.Page)) Navigate(anchor.Page);
+        }
+        finally
+        {
+            Landing = null;
+        }
+        (PageHost.Content as PageBase)?.Land(anchor, hold: UISnapshots.Active, offset);
+    }
+
+    /// <summary>
+    /// Where the mode's page shown was opened from; null: from Keys &amp; modes' rows, or from outside the pages (search, the
+    /// tray panel), which goes back to them.
+    /// </summary>
+    internal PageOrigin? Origin { get; private set; }
+
+    /// <summary>A mode's page is opened from Keys &amp; modes' own rows: Back is theirs.</summary>
+    internal void ForgetOrigin() => Origin = null;
+
+    /// <summary>The landing a page is being built for, so Keys &amp; modes opens on the mode's page it's on rather than on its rows first.</summary>
+    internal SettingsAnchor? Landing { get; private set; }
 
     /// <summary>Whether <paramref name="page"/> is the page selected and shown now, built and in the window.</summary>
     private bool Shows(SettingsPage page) => _page == page && PageHost.Content is PageBase { PageId: var shown } && shown == page;
@@ -430,6 +475,7 @@ public sealed partial class SettingsWindow : Window
     private void ShowPage(SettingsPage page)
     {
         _pageRequest++;
+        if (page != SettingsPage.Keys) Origin = null;
         SetPage(page switch
         {
             SettingsPage.Home => new HomePage(this, _controller),
@@ -534,7 +580,7 @@ public sealed partial class SettingsWindow : Window
         text.VerticalAlignment = VerticalAlignment.Center;
         return new Button
         {
-            Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S, Children = { dot, text } },
+            Content = TextRow.After(dot, text, Space.S),
             Height = StatusHeight,
             CornerRadius = new CornerRadius(StatusHeight / 2),
             Padding = new Thickness(Space.M, 0, Space.M, 0),

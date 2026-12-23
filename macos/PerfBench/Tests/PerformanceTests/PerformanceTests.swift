@@ -168,6 +168,56 @@ struct PerformanceTests {
         XCTAssertTrue(bytes > 0)
     }
 
+    /// WO-190: Words at its limit, 1,000 words, 300 of them learned and 100 pairs. The rows are worked out when the words
+    /// change, each with its text folded for the search; a keystroke in the field is one search of them, whose budget is
+    /// half a frame at 60 Hz, which leaves the other half for the rows in sight. Windows' suite has the same case.
+    @Test func aThousandWordsWhileTyping() {
+        let learned = (0..<300).map { i in
+            LearnedTerm(term: "Storybook \(i / 3 * 10 + i % 3 + 2)", heardAs: ["story brook \(i)", "stormy book \(i)"],
+                        date: Date(timeIntervalSinceReferenceDate: Double(i) * 86_400))
+        }
+        let vocabulary = (0..<VocabularyTransfer.maxTerms).map { i in
+            i % 10 == 1 ? "type list \(i) → Typeless \(i)" : "Storybook \(i)"
+        }
+        var rows: [WordList.Row] = []
+        Performance.measure("Words: the rows of 1,000 words", budget: 40) {
+            rows = WordList.rows(vocabulary: vocabulary, learned: learned)
+        }
+        XCTAssertEqual(rows.count, VocabularyTransfer.maxTerms)
+        XCTAssertEqual(rows.filter { $0.learned != nil }.count, 300)
+        var found = 0
+        Performance.measure("Words: a keystroke's search of 1,000 words", budget: 8) {
+            found = WordList.shown(rows, filter: .all, query: "brook 7").count
+        }
+        XCTAssertTrue(found > 0)
+        Performance.measure("Words: a segment of 1,000 words", budget: 8) {
+            found = WordList.shown(rows, filter: .replacements, query: "").count
+        }
+        XCTAssertEqual(found, 100)
+    }
+
+    /// WO-189: a model picker over 500 models (OpenRouter lists about 400) and the newest dictations: what it works out as
+    /// it opens, and a keystroke's search. Its rows, marks and prices are made as they come on screen.
+    @Test func fiveHundredModelsInThePicker() {
+        let models = (0..<500).map { i in
+            APIClient.ModelInfo(id: "maker-\(i % 40)/model-\(i)-flash-lite", name: "Maker \(i % 40): Model \(i) Flash Lite")
+        }
+        // The worst case for Used lately: none of them is this provider's, so all are looked at.
+        let used: [String?] = Array(repeating: "other/model", count: ModelChoices.recordsRead)
+        var listed = 0
+        Performance.measure("Model picker: opening on 500 models", budget: 8) {
+            let recent = ModelChoices.recent(used, models: models)
+            let shared = ModelChoices.sharedNames(models)
+            listed = ModelChoices.sections(models, recent: recent, query: "").count + shared.count
+        }
+        XCTAssertEqual(listed, 500)
+        var found = 0
+        Performance.measure("Model picker: a keystroke's search of 500 models", budget: 16) {
+            found = ModelChoices.sections(models, recent: [models[7].id], query: "flash 7").recent.count
+        }
+        XCTAssertEqual(found, 1)
+    }
+
     /// History at launch with 10,000 dictations kept (text is kept forever; WO-56), each about 2 KB of text: the main
     /// thread reads only the newest `HistoryLoading.firstPage` (listing the folders, picking the newest and decoding
     /// them), and the rest is read on a background thread, spread over the cores.

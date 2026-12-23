@@ -396,7 +396,7 @@ struct ScratchpadSidebar: View {
                 } header: {
                     Text(group.day.title)
                         .font(TextStyle.caption.font().weight(.semibold))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Sheet.secondary)
                 }
             }
         }
@@ -411,7 +411,7 @@ struct ScratchpadSidebar: View {
     /// note; ↓ and Return go into the list.
     private var searchField: some View {
         HStack(spacing: Space.s) {
-            Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
+            Image(systemName: "magnifyingglass").foregroundStyle(Sheet.secondary).accessibilityHidden(true)
             TextField(L("搜索笔记", "Search notes"), text: $model.query)
                 .textFieldStyle(.plain)
                 .focused($searchFocused)
@@ -439,7 +439,7 @@ struct ScratchpadSidebar: View {
     private var noMatch: some View {
         Text(L("没有符合「\(model.query)」的笔记", "No notes match “\(model.query)”"))
             .textStyle(.caption)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Sheet.secondary)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.vertical, Space.xs)
     }
@@ -447,7 +447,7 @@ struct ScratchpadSidebar: View {
     @ViewBuilder private var undoBar: some View {
         if let deleted = model.deletedID {
             HStack(spacing: 8) {
-                Text(L("笔记已删除", "Note deleted")).textStyle(.caption).foregroundStyle(.secondary)
+                Text(L("笔记已删除", "Note deleted")).textStyle(.caption).foregroundStyle(Sheet.secondary)
                 Spacer()
                 Button(L("撤销", "Undo")) {
                     store.restore(deleted)
@@ -489,7 +489,7 @@ struct ScratchpadSidebar: View {
     private func row(_ note: ScratchpadNote, in day: ScratchpadDay, match: String?, selected: Bool) -> some View {
         // The selected title stays in the text colour, like the other rows' (ink is a shade lighter in dark mode).
         let titleStyle: AnyShapeStyle = note.isBlank && !selected
-            ? AnyShapeStyle(HierarchicalShapeStyle.secondary) : AnyShapeStyle(HierarchicalShapeStyle.primary)
+            ? AnyShapeStyle(Sheet.secondary) : AnyShapeStyle(HierarchicalShapeStyle.primary)
         return Button {
             model.selection = note.id
         } label: {
@@ -506,12 +506,12 @@ struct ScratchpadSidebar: View {
                 HStack(spacing: Space.s) {
                     Text(day == .yesterday ? note.modified.appFormatted(time: .shortened) : note.modified.shortStamp)
                         .textStyle(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Sheet.secondary)
                         .fixedSize()
                     if let preview = match.map(ScratchpadPreview.withoutListMarker) ?? ScratchpadPreview.of(note.text) {
                         Text(preview)
                             .textStyle(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Sheet.secondary)
                             .lineLimit(1)
                             // The note's next line, at most 80 characters: meant to be cut (WO-72).
                             .fitProbe(preview, .caption, expected: true)
@@ -576,7 +576,7 @@ struct ScratchpadDetail: View {
             } else {
                 VStack(spacing: Space.m) {
                     Image(systemName: "note.text").font(.icon(IconSize.hero)).foregroundStyle(.tertiary)
-                    Text(L("没有选中的笔记", "No note selected")).textStyle(.body).foregroundStyle(.secondary)
+                    Text(L("没有选中的笔记", "No note selected")).textStyle(.body).foregroundStyle(Sheet.secondary)
                     Button(L("新建笔记", "New note")) { model.startNote(in: store) }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)

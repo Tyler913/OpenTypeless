@@ -79,11 +79,13 @@ enum SettingsPage: String, CaseIterable, Identifiable {
 /// Where a search result, a Fix or the launch lands on a page: a section, and a row in it, by the titles the page shows
 /// (in the UI language, as `L(…)` gives them, so the index's pairs and the pages' agree). `scrollID` is for what isn't a
 /// titled section or row: a view the page lists by an identity of its own, as Providers lists its cards by `ProviderID`.
+/// `opens`: the row's own page rather than the row (one of the speaker's modes, from Home's tile or the panel, WO-194).
 struct SettingsAnchor: Equatable {
     let page: SettingsPage
     let section: String
     var row: String? = nil
     var scrollID: AnyHashable? = nil
+    var opens = false
 }
 
 /// A landing under way: its anchor, whether the highlight shows, and a number telling it from the landing before.
@@ -91,6 +93,8 @@ struct SettingsLanding: Equatable {
     let anchor: SettingsAnchor
     var lit: Bool
     let serial: Int
+    /// Whether the page scrolls to it; not on the way back to a page, which stands where it was left (WO-194).
+    var scrolls = true
 
     /// The identities a landed-on section title or row takes (`LandingTarget`), which `PageScaffold` scrolls to.
     static let sectionScrollID = "settings.landing.section"
@@ -102,12 +106,28 @@ struct SettingsLanding: Equatable {
     static let focusWait: TimeInterval = 0.5
 }
 
+/// The page a mode's page was opened from, other than Keys & modes itself (WO-194): Back returns to it, scrolled as it was
+/// left, with VoiceOver on the row it was opened from.
+struct PageOrigin: Equatable {
+    let page: SettingsPage
+    let offset: CGFloat
+    let row: SettingsAnchor?
+}
+
 @MainActor
 final class SettingsNavigation: ObservableObject {
     /// The page shown. A page other than the landing's ends the landing: a click in the sidebar never lands.
     @Published var page: SettingsPage = .home {
-        didSet { if landing?.anchor.page != page { landing = nil } }
+        didSet {
+            if landing?.anchor.page != page { landing = nil }
+            if page != .keys, origin != nil { origin = nil }
+        }
     }
+    /// Where the mode's page shown was opened from; nil: from Keys & modes' rows, or from outside the pages (search, the
+    /// panel), which goes back to them.
+    @Published private(set) var origin: PageOrigin?
+    /// How far the page shown is scrolled, to come back to.
+    let scroll = PageScroll()
     /// False while the settings window is closed. The window is kept when closed, and SwiftUI never tells the views in
     /// it that they've gone, so the page is taken out instead: its onDisappear then stops the shortcut recorder, the
     /// microphone test and its timers, as hiding the Windows settings window does.
@@ -134,11 +154,13 @@ final class SettingsNavigation: ObservableObject {
     /// The row (or section title) takes VoiceOver's focus (`LandingTarget`), and VoiceOver reads it there, as Narrator
     /// reads the control a Windows landing focuses; the keyboard focus stays where it was, since a grouped form gives no
     /// reliable way to move it to a row. Only a landing nothing took the focus for (a provider's card, which the page
-    /// lists by identity; a row the page doesn't show now) is announced, "Section, Row", once.
-    func land(on anchor: SettingsAnchor) {
+    /// lists by identity; a row the page doesn't show now) is announced, "Section, Row", once. Without `scrolls` the page
+    /// stays where it is, or is put (`PageScroll.restore`).
+    func land(on anchor: SettingsAnchor, scrolls: Bool = true) {
         landings += 1
         fade?.cancel()
-        landing = SettingsLanding(anchor: anchor, lit: true, serial: landings)
+        if origin != nil { origin = nil }
+        landing = SettingsLanding(anchor: anchor, lit: true, serial: landings, scrolls: scrolls)
         page = anchor.page
         guard !UISnapshots.active else { return }
         let serial = landings
@@ -154,6 +176,24 @@ final class SettingsNavigation: ObservableObject {
         fade = work
         // From when the page has scrolled to it.
         DispatchQueue.main.asyncAfter(deadline: .now() + SettingsLanding.scrollDelay + Motion.feedback, execute: work)
+    }
+
+    /// Lands on a mode's page from the page shown, which its Back returns to, on `row` (WO-194).
+    func land(on anchor: SettingsAnchor, returningTo row: SettingsAnchor) {
+        let from = PageOrigin(page: page, offset: scroll.offset, row: row)
+        land(on: anchor)
+        if anchor.page == .keys, from.page != .keys { origin = from }
+    }
+
+    /// A mode's page is opened from Keys & modes' own rows: Back is theirs.
+    func forgetOrigin() {
+        if origin != nil { origin = nil }
+    }
+
+    /// Back to the page a mode's page was opened from, as it was left.
+    func goBack(to origin: PageOrigin) {
+        if let row = origin.row { land(on: row, scrolls: false) } else { page = origin.page }
+        scroll.restore(origin.offset)
     }
 
     /// The sidebar's selected page was clicked.
@@ -174,6 +214,7 @@ final class SettingsNavigation: ObservableObject {
     func reset() {
         fade?.cancel()
         landing = nil
+        origin = nil
         search.clear()
         modelLists.forget()
     }
@@ -342,6 +383,8 @@ struct SettingsSidebar: View {
     /// What the status chip at the sidebar's foot says (round 9). Not observed here: only the chip watches it, so a
     /// dictation starting or ending redraws the chip and nothing else in the sidebar.
     let status: SidebarStatus
+    /// The window is about as low as it goes (WO-193): the rows and the name stand closer, so every page is in sight.
+    @State private var tight = false
 
     /// `status` is the settings window's, which follows its session; without one (a sidebar drawn on its own) the chip
     /// shows dictation at rest.
@@ -397,7 +440,7 @@ struct SettingsSidebar: View {
                                     .accessibilityLabel(L("需要处理", "Needs attention"))
                             }
                         }
-                        .padding(.vertical, Space.xs)
+                        .padding(.vertical, tight ? SidebarMetrics.tightRow : Space.xs)
                         // The snapshots' sidebar.txt (WO-103): where the last page's row ends.
                         .background { if UISnapshots.active && page == SettingsPage.groups.last?.last { SidebarProbe(part: .lastRow) } }
                         .modifier(SelectedRowInk(isSelected: page == current))
@@ -409,7 +452,8 @@ struct SettingsSidebar: View {
                     }
                 } header: {
                     if let title = SettingsPage.groupTitle(index), !searching {
-                        Text(title)
+                        // The system draws it at about 1.9:1.
+                        Text(title).foregroundStyle(Sheet.secondary)
                     }
                 }
                 }
@@ -434,6 +478,8 @@ struct SettingsSidebar: View {
             .frame(maxWidth: .infinity)
             .background(Surface.sidebar.ignoresSafeArea())
         }
+        // A flag that changes only across the threshold, as Home's `wide`; the sidebar's height doesn't depend on it.
+        .onGeometryChange(for: Bool.self) { $0.size.height < SidebarMetrics.tightBelow } action: { self.tight = $0 }
         .id(settings.appLanguage)
     }
 
@@ -481,7 +527,7 @@ struct SettingsSidebar: View {
         if results.isEmpty {
             Text(SettingsSearch.noMatch(search.query.trimmingCharacters(in: .whitespacesAndNewlines)))
                 .textStyle(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Sheet.secondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.vertical, Space.xs)
                 .selectionDisabled()
@@ -497,7 +543,7 @@ struct SettingsSidebar: View {
                             if !result.path.isEmpty {
                                 Text(Self.wrappingPath(result))
                                     .textStyle(.caption)
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(Sheet.secondary)
                                     .lineLimit(2)
                             }
                         }
@@ -533,7 +579,7 @@ struct SettingsSidebar: View {
         .padding(.leading, 6) // spacing-exempt: lines the tile up with the page icons past the sidebar's row margin
         .padding(.trailing, Space.l)
         // Round 9: 52 tall, the search field 8 under it.
-        .frame(height: SidebarMetrics.header)
+        .frame(height: tight ? SidebarMetrics.tightHeader : SidebarMetrics.header)
         // From inside the list's first row, the table the rows are in is found and its own highlight turned off.
         .background(SystemSelectionHidden(page: current).accessibilityHidden(true))
         .listRowInsets(EdgeInsets())
@@ -601,6 +647,12 @@ enum SidebarMetrics {
         return min(SidebarMetrics.maximumWidth, max(SidebarMetrics.minimumWidth, widest + SidebarMetrics.rowChrome))
     }()
     static let header: CGFloat = 52
+    /// Under this height (the window less its toolbar) the nine pages, 36 each, don't fit between the name and the status
+    /// chip (WO-193): at the smallest window, 540 with a 38 toolbar, they ended 28 under the chip's top. There the rows are
+    /// 32 (`tightRow` over and under each, for 4) and the name's row 40, 48 less in all.
+    static let tightBelow: CGFloat = 548
+    static let tightRow: CGFloat = 2
+    static let tightHeader: CGFloat = 40
     static let appTile: CGFloat = 28
     static let chip: CGFloat = 28
     static let dot: CGFloat = 8
@@ -693,7 +745,7 @@ private struct SidebarStatusChip: View {
                     .frame(width: SidebarMetrics.dot, height: SidebarMetrics.dot)
                 Text(text)
                     .textStyle(.body)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Sheet.secondary)
                     .lineLimit(1)
                 Spacer(minLength: 0)
             }
@@ -720,7 +772,7 @@ private struct SidebarAbout: View {
         HStack(spacing: 0) {
             Text("OpenTypeless \(updater.currentVersionText)")
                 .textStyle(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Sheet.secondary)
                 .lineLimit(1)
                 .fixedSize()
                 .help(UiLines.openSourceLicence)
@@ -1085,9 +1137,10 @@ private struct SidebarSearchField: NSViewRepresentable {
 }
 
 /// A page shown in another's place (WO-170: a mode's editor, in Keys & modes'): what its "‹" says, and what it does. The
-/// title's place on the sheet is this button's.
+/// title's place on the sheet is this button's, and beside it `place`, the page's own name (WO-187: the mode's).
 struct PageBack {
     let title: String
+    var place: String? = nil
     let action: () -> Void
 }
 
@@ -1106,7 +1159,7 @@ struct PageScaffold<Accessory: View, Content: View>: View {
     /// A sheet whose sections stand in two columns (`SheetColumns`, round 11): its column is up to `Sheet.columnMax` wide;
     /// a sheet of one column is up to `Sheet.singleColumnMax`.
     var wide = false
-    /// On a page in another's place: "‹ Keys & modes" where the title stands.
+    /// On a page in another's place: "‹ Keys & modes" where the title stands, and the page's name.
     var back: PageBack? = nil
     @ViewBuilder var accessory: Accessory
     @ViewBuilder var content: Content
@@ -1126,6 +1179,8 @@ struct PageScaffold<Accessory: View, Content: View>: View {
 
     /// A landing on this page (`SettingsNavigation.land(on:)`): scrolled to once the page is up.
     @Environment(\.settingsLanding) private var landing
+    /// The window's navigation, which keeps how far the page is scrolled.
+    @Environment(\.trialHost) private var host
     /// Whether the sheet is scrolled down from its top: the hairline under the toolbar shows.
     @State private var scrolled = false
 
@@ -1145,7 +1200,7 @@ struct PageScaffold<Accessory: View, Content: View>: View {
 
             if scrolls {
                 ScrollViewReader { proxy in
-                    ScrollView { stack }
+                    ScrollView { stack.background { scrollProbe } }
                         .scrollIndicators(.automatic)
                         .onAppear { scroll(proxy) }
                         .onChange(of: landing?.serial) { scroll(proxy) }
@@ -1187,6 +1242,7 @@ struct PageScaffold<Accessory: View, Content: View>: View {
                     .padding(.leading, frame.leading)
                     .padding(.bottom, Space.xxxl)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .background { scrollProbe }
                 }
                 .scrollIndicators(.automatic)
                 .onScrollGeometryChange(for: Bool.self) { geometry in
@@ -1232,10 +1288,19 @@ struct PageScaffold<Accessory: View, Content: View>: View {
         .frame(minHeight: Space.xxl)
     }
 
+    @ViewBuilder private var scrollProbe: some View {
+        if let host, !UISnapshots.active {
+            PageScrollProbe(scroll: host.navigation.scroll)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+    }
+
     /// Brings the landed-on row (or section, or the view the anchor names) to the middle of the page, a moment after the
     /// page is up. `LandingProbe` centres it too, should a grouped form's rows not scroll by identity.
     private func scroll(_ proxy: ScrollViewProxy) {
-        guard let anchor = landing?.anchor else { return }
+        guard let landing, landing.scrolls else { return }
+        let anchor = landing.anchor
         DispatchQueue.main.asyncAfter(deadline: .now() + SettingsLanding.scrollDelay) {
             let move = {
                 if let id = anchor.scrollID { proxy.scrollTo(id, anchor: .center) }
@@ -1250,15 +1315,101 @@ struct PageScaffold<Accessory: View, Content: View>: View {
     }
 }
 
+/// How far the page shown is scrolled, and the way back to it (WO-194): the scroll view of the page that came up last.
+/// Never in the snapshots.
+@MainActor
+final class PageScroll {
+    private weak var scrollView: NSScrollView?
+    /// Where the next page to come up is put.
+    private var wanted: CGFloat?
+    /// How often a page is asked again: its rows take a moment to be laid out, and until then it can't scroll that far.
+    private static let tries = 8
+    private static let pause: TimeInterval = 0.03
+
+    var offset: CGFloat { scrollView?.contentView.bounds.origin.y ?? 0 }
+
+    /// Puts the page that comes up next at `offset`, or as near as it still goes.
+    func restore(_ offset: CGFloat) { wanted = offset }
+
+    fileprivate func shows(_ scrollView: NSScrollView) {
+        guard self.scrollView !== scrollView else { return }
+        self.scrollView = scrollView
+        guard let offset = wanted else { return }
+        wanted = nil
+        put(scrollView, at: offset, tries: Self.tries)
+    }
+
+    private func put(_ scrollView: NSScrollView, at offset: CGFloat, tries: Int) {
+        let clip = scrollView.contentView
+        var target = clip.bounds
+        target.origin.y = offset
+        clip.setBoundsOrigin(clip.constrainBoundsRect(target).origin)
+        scrollView.reflectScrolledClipView(clip)
+        guard abs(clip.bounds.origin.y - offset) > 1, tries > 0 else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.pause) { [weak self, weak scrollView] in
+            guard let self, let scrollView, self.scrollView === scrollView else { return }
+            self.put(scrollView, at: offset, tries: tries - 1)
+        }
+    }
+}
+
+/// Behind a page's content: tells `PageScroll` the scroll view it's in, once it's in a window.
+private struct PageScrollProbe: NSViewRepresentable {
+    let scroll: PageScroll
+
+    func makeNSView(context: Context) -> Probe {
+        let probe = Probe()
+        probe.scroll = scroll
+        return probe
+    }
+
+    func updateNSView(_ probe: Probe, context: Context) { probe.scroll = scroll }
+
+    final class Probe: NSView {
+        weak var scroll: PageScroll?
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            guard window != nil else { return }
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.window != nil, let scrollView = self.enclosingScrollView else { return }
+                self.scroll?.shows(scrollView)
+            }
+        }
+    }
+}
+
 /// "‹ Keys & modes" where a sheet's title stands (WO-170), as tall as the title's line, so the page under it starts where
 /// every page does. As it appears it takes VoiceOver's focus, and the keyboard's with full keyboard access on, unless
-/// something on the page asks for it after.
+/// something on the page asks for it after. `PageBack.place` is the page's title beside it (WO-187), on the same baseline,
+/// and gives way first where there's no room.
 private struct BackTitle: View {
     let back: PageBack
     @FocusState private var focused: Bool
     @AccessibilityFocusState private var voiceOverFocus: Bool
 
     var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: Space.m) {
+            link
+            if let place = back.place {
+                Text(place)
+                    .textStyle(.pageTitle)
+                    .foregroundStyle(Sheet.primary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .fitProbe(place, .pageTitle)
+                    .accessibilityAddTraits(.isHeader)
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: Space.xxl, alignment: .leading)
+        .onAppear {
+            guard !UISnapshots.active else { return }
+            focused = true
+            voiceOverFocus = true
+        }
+    }
+
+    private var link: some View {
         Button(action: back.action) {
             HStack(spacing: Space.xs) {
                 Image(systemName: "chevron.left")
@@ -1272,12 +1423,6 @@ private struct BackTitle: View {
         .focused($focused)
         .accessibilityFocused($voiceOverFocus)
         .accessibilityHint(L("返回", "Back"))
-        .frame(maxWidth: .infinity, minHeight: Space.xxl, alignment: .leading)
-        .onAppear {
-            guard !UISnapshots.active else { return }
-            focused = true
-            voiceOverFocus = true
-        }
     }
 }
 

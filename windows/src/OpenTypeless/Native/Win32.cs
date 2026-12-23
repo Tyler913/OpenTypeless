@@ -680,6 +680,8 @@ public static partial class Win32
 
     // MARK: DWM
 
+    /// <summary>A shown window that isn't drawn on the screen (BOOL).</summary>
+    public const int DWMWA_CLOAK = 13;
     public const int DWMWA_WINDOW_CORNER_PREFERENCE = 33;
     public const int DWMWA_BORDER_COLOR = 34;
     public const int DWMWCP_DONOTROUND = 1;

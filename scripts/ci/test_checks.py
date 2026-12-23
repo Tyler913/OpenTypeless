@@ -11,6 +11,7 @@ import re
 import sys
 import subprocess
 import tempfile
+import time
 import unittest
 import urllib.error
 import urllib.request
@@ -197,7 +198,8 @@ class SnapshotChecks(unittest.TestCase):
                           "history-deleted-en.png", "narrow-de-history-long.png", "history-conversation-en.png",
                           "history-filter-questions-en.png", "history-custom-en.png", "narrow-en-history-list.png",
                           "history-redone-en.png", "apps-mode-en.png", "apps-closed-en.png",
-                          "keys-custom-mode-context-en.png"})
+                          "keys-custom-mode-context-en.png", "keys-new-mode-en.png", "keys-mode-examples-en.png",
+                          *check_snapshots.MODE_PAGES_PICTURES})
         # WO-93: the German one at the minimum comes after the Undo; WO-99: then the conversation and the Questions chip.
         self.assertEqual(names[names.index("history-deleted-en.png") + 1:names.index("history-deleted-en.png") + 4],
                          ["narrow-de-history-long.png", "history-conversation-en.png", "history-filter-questions-en.png"])
@@ -209,7 +211,8 @@ class SnapshotChecks(unittest.TestCase):
         for name in ("history-long-en.png", "history-long-end-en.png", "history-long-next-en.png", "history-deleted-en.png",
                      "narrow-de-history-long.png", "history-conversation-en.png", "history-filter-questions-en.png",
                      "history-custom-en.png", "narrow-en-history-list.png", "history-redone-en.png", "apps-mode-en.png",
-                     "apps-closed-en.png", "keys-custom-mode-context-en.png"):
+                     "apps-closed-en.png", "keys-custom-mode-context-en.png", "keys-new-mode-en.png",
+                     "keys-mode-examples-en.png", *check_snapshots.MODE_PAGES_PICTURES):
             picture(name).save(self.directory / name)
         self.assertEqual(check(self.directory, "en", used=True), [])
         # WO-93: the German one at another size than History's minimum fails.
@@ -268,15 +271,20 @@ class SnapshotChecks(unittest.TestCase):
         # `keys-custom-modes-full-en.png`, off screen only, and `hud-custom.png`); 85 with a mode's editor at the minimum
         # and its model's picker (`narrow-en-keys-mode-editor.png`, WO-170, `keys-mode-model-picker-en.png`, WO-171); 87
         # with "Try it" in a mode's editor and on Style (`keys-mode-try-en.png`, `style-try-en.png`, WO-178); 86
-        # without Words scrolled to its end, which fits one screen since 3.22.0 (`bottom-en-words.png`).
+        # without Words scrolled to its end, which fits one screen since 3.22.0 (`bottom-en-words.png`); 84 without
+        # Translate's options open in Modes and "Try it" on Style, whose places are the modes' pages in en-light-used
+        # (WO-194).
         # Round 26, batch C: the onboarding's try step without its permissions (WO-183), the Scratchpad searched (WO-185).
         batch_c = {"onboarding-en-3-permission.png", "scratchpad-search-en.png"}
         self.assertTrue(batch_c <= expected_files("en"))
-        self.assertEqual(len(expected_files("en") - batch_c), 86)
-        switched_on = {"shortcut-ask-set-en.png", "keys-modes-open-en.png", "history-question-en.png", "general-sync-on-en.png", "popover-en-ask.png",
+        # Round 27, batch C: the panel with six modes (`popover-en-modes.png`, WO-193).
+        batch_c.add("popover-en-modes.png")
+        self.assertIn("popover-en-modes.png", expected_files("en"))
+        self.assertEqual(len(expected_files("en") - batch_c), 84)
+        switched_on = {"shortcut-ask-set-en.png", "history-question-en.png", "general-sync-on-en.png", "popover-en-ask.png",
                        "general-sync-kept-en.png", "words-snippets-en.png", "keys-custom-modes-en.png",
                        "keys-custom-mode-edit-en.png", "keys-mode-model-picker-en.png", "keys-custom-modes-full-en.png",
-                       "keys-mode-try-en.png", "style-try-en.png"}
+                       "keys-mode-try-en.png"}
         self.assertTrue(switched_on <= expected_files("en"))
         resized = {name for name in expected_files("en")
                    if name.startswith(("default-", "narrow-", "wide-", "bottom-", "crowded-", "providers-removed-"))}
@@ -897,14 +905,15 @@ class SnapshotChecks(unittest.TestCase):
                 self.assertIn(name, text, path)
 
     def test_a_trial_is_pictured_by_both_apps(self):
-        # WO-178: "Try it" with a made-up result, in a mode's editor and on Style in English, at the minimum in German.
-        self.assertTrue({"keys-mode-try-en.png", "style-try-en.png"} <= set(inventory("en")))
+        # WO-178: "Try it" with a made-up result, in a mode's editor in English, at the minimum in German; on Dictate's page
+        # in its own picture (WO-194).
+        self.assertIn("keys-mode-try-en.png", inventory("en"))
         self.assertIn("narrow-de-keys-mode-try.png", inventory("de"))
         for language, live in (("fr", False), ("zh", False), ("en", True)):
             self.assertFalse([name for name in inventory(language, live=live) if "-try-" in name or "-try." in name], language)
         for path in ("macos/Sources/OpenTypeless/UISnapshots.swift", "windows/src/OpenTypeless/UI/UISnapshots.cs"):
             text = (ROOT / path).read_text()
-            for name in ("keys-mode-try-", "style-try-", "-keys-mode-try.png"):
+            for name in ("keys-mode-try-", "-keys-mode-try.png"):
                 self.assertIn(name, text, path)
 
     def test_a_trial_goes_nowhere_but_its_page(self):
@@ -921,8 +930,15 @@ class SnapshotChecks(unittest.TestCase):
             self.assertIn(counts, body, path)
             for word in ("history", "TextInserter", "clipboard", "pasteboard", "hud", "note(", "AppLog", "snippet", "context:"):
                 self.assertNotIn(word.lower(), body.lower(), f"{path}: {word}")
-        for path in ("macos/Sources/OpenTypeless/TryIt.swift", "windows/src/OpenTypeless/UI/TryIt.cs"):
+        # WO-187: the page's Copy is the one thing that puts a result on the clipboard, and only when it's pressed.
+        for path, copy in (
+                ("macos/Sources/OpenTypeless/TryIt.swift",
+                 "        Button {\n            TextInserter.copyToClipboard(self.text)\n"),
+                ("windows/src/OpenTypeless/UI/TryIt.cs",
+                 "        link.Click += async (_, _) =>\n        {\n            TextInserter.CopyToClipboard(_answer);\n")):
             text = (ROOT / path).read_text()
+            self.assertEqual(text.count(copy), 1, f"{path}: Copy's press")
+            text = text.replace(copy, "")
             for word in ("AppLog", "NSPasteboard", "TextInserter", "Clipboard.Set", "print(", ".update(", "HistoryStore.Shared.Update"):
                 self.assertNotIn(word, text, path)
 
@@ -966,6 +982,46 @@ class SnapshotChecks(unittest.TestCase):
                          [check_snapshots.SAMPLE_INSTRUCTION, "Selected text", "Same as clean-up"])
         for path in ("macos/Sources/OpenTypeless/UISnapshots.swift", "windows/src/OpenTypeless/UI/UISnapshots.cs"):
             self.assertIn("keys-custom-mode-context-", (ROOT / path).read_text(), path)
+
+    def test_new_modes_chooser_is_pictured_by_both_apps(self):
+        # WO-188: Keys & modes with New mode's chooser open, in en-light-used only, right after the mode with its context.
+        names = inventory("en", used=True)
+        self.assertEqual(names[names.index("keys-custom-mode-context-en.png") + 1], "keys-new-mode-en.png")
+        for language in ("zh", "de"):
+            self.assertNotIn(f"keys-new-mode-{language}.png", expected_files(language, used=True))
+        self.assertNotIn("keys-new-mode-en.png", expected_files("en"))
+        for path in ("macos/Sources/OpenTypeless/UISnapshots.swift", "windows/src/OpenTypeless/UI/UISnapshots.cs"):
+            self.assertIn("keys-new-mode-", (ROOT / path).read_text(), path)
+
+    def test_a_modes_examples_are_pictured_by_both_apps(self):
+        # WO-195: a mode's editor scrolled to its examples, in en-light-used only, right after New mode's chooser.
+        names = inventory("en", used=True)
+        self.assertEqual(names[names.index("keys-new-mode-en.png") + 1], "keys-mode-examples-en.png")
+        for language in ("zh", "de"):
+            self.assertNotIn(f"keys-mode-examples-{language}.png", expected_files(language, used=True))
+        self.assertNotIn("keys-mode-examples-en.png", expected_files("en"))
+        for path in ("macos/Sources/OpenTypeless/UISnapshots.swift", "windows/src/OpenTypeless/UI/UISnapshots.cs"):
+            self.assertIn("keys-mode-examples-", (ROOT / path).read_text(), path)
+
+    def test_the_modes_pages_are_pictured_by_both_apps(self):
+        # WO-194: Dictate's, Ask's, Edit selection's and Translate's pages, and Dictate's in German, in en-light-used only,
+        # right after a mode's examples; the pictures of what they replace are gone.
+        names = inventory("en", used=True)
+        pages = ["keys-dictate-en.png", "keys-ask-en.png", "keys-edit-en.png", "keys-translate-en.png", "keys-dictate-de.png",
+                 "narrow-de-keys-dictate.png"]
+        start = names.index("keys-mode-examples-en.png") + 1
+        self.assertEqual(names[start:start + len(pages)], pages)
+        self.assertFalse(set(pages) & expected_files("en"))
+        for language in ("zh", "de"):
+            self.assertFalse(set(pages) & expected_files(language, used=True))
+        for name in pages:
+            self.assertEqual(check_snapshots.picture_scope(name), "keys", name)
+        for path in ("macos/Sources/OpenTypeless/UISnapshots.swift", "windows/src/OpenTypeless/UI/UISnapshots.cs"):
+            text = (ROOT / path).read_text()
+            for name in pages:
+                self.assertIn(name.removesuffix(".png"), text, path)
+            for name in ("keys-modes-open", "style-try"):
+                self.assertNotIn(name, text, path)
 
     def test_finishing_capsule_is_pictured_by_both_apps(self):
         # WO-115: the capsule's last second of a hands-free pause (the ring round ↑ and "Finishing…"), in every
@@ -1635,15 +1691,15 @@ class InkChecks(unittest.TestCase):
         self.assertIn("_controller.TriesOnDevice = _triesOnDevice = false;", windows)
         self.assertIn("            _controller.TriesOnDevice = false;", windows)
 
-    def test_the_panels_strengths_are_styles_setting(self):
-        # WO-182: a click on a strength in the panel changes the setting Style's segments change.
+    def test_the_panels_strengths_are_dictates_setting(self):
+        # WO-182: a click on a strength in the panel changes the setting the segments on Dictate's page change (WO-194).
         sources = ROOT / "macos/Sources/OpenTypeless"
         self.assertRegex((sources / "MenuPopover.swift").read_text(), r"PanelCleanUpRow\(strength: \$settings\.polishStrength\)")
         self.assertRegex((sources / "MenuPopover.swift").read_text(), r"Button \{ strength = option \}")
-        self.assertRegex((sources / "StylePage.swift").read_text(), r"SheetSegmented\([^\n]*selection: \$settings\.polishStrength")
+        self.assertRegex((sources / "ModePage.swift").read_text(), r"SheetSegmented\([^\n]*selection: \$settings\.polishStrength")
         sources = ROOT / "windows/src/OpenTypeless/UI"
         self.assertIn("_settings.PolishStrength = strength;", (sources / "PopoverWindow.cs").read_text())
-        self.assertRegex((sources / "Pages/StylePage.cs").read_text(), r"_settings\.PolishStrength = ")
+        self.assertRegex((sources / "Pages/DictateStrength.cs").read_text(), r"_settings\.PolishStrength = ")
 
     def test_run_snapshots_reports_ink_and_fails_on_blank_only_with_the_gate(self):
         process = SnapshotProcessChecks()
@@ -1669,6 +1725,56 @@ class InkChecks(unittest.TestCase):
             summary = (Path(directory) / "gated" / "summary.md").read_text(encoding="utf-8")
             self.assertIn("de-dark: hud-answer-long.png: the answer, between the question row and the buttons is blank",
                           summary)
+
+
+class PictureTimeChecks(unittest.TestCase):
+    """WO-197: how long each picture took is in the report, and a slow one fails on Apple silicon alone."""
+
+    @staticmethod
+    def slow(name, seconds):
+        """The app's stand-in: the pictures a second apart, but `name` after `seconds`."""
+        def run(command, **kwargs):
+            result = SnapshotProcessChecks.render(command, **kwargs)
+            at = time.time() - 1000
+            for path in sorted(Path(command[2]).glob("*.png")):
+                at += seconds if path.name == name else 1
+                os.utime(path, (at, at))
+            return result
+        return run
+
+    def test_the_time_is_from_the_picture_before(self):
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            for name, at in (("b.png", 107.5), ("a.png", 104), ("c.png", 124), ("trimmed.txt", 200)):
+                (folder / name).touch()
+                os.utime(folder / name, (at, at))
+            times = run_snapshots.picture_times(folder, 100)
+            self.assertEqual(times, [("a.png", 4), ("b.png", 3.5), ("c.png", 16.5)])
+            self.assertEqual(run_snapshots.slow_picture_errors(times), ["c.png took 16.5 s (at most 15)"])
+            # The first one waited for the app to start.
+            self.assertEqual(run_snapshots.slow_picture_errors(run_snapshots.picture_times(folder, 50))[0][:5], "c.png")
+            self.assertEqual(run_snapshots.picture_times(folder / "none", 0), [])
+            self.assertEqual(run_snapshots.slow_picture_errors([]), [])
+
+    def test_only_apple_silicon_fails(self):
+        for system, processor, gated in (("darwin", "arm64", True), ("darwin", "x86_64", False),
+                                         ("win32", "AMD64", False), ("linux", "x86_64", False)):
+            with patch.object(run_snapshots.sys, "platform", system), \
+                 patch.object(run_snapshots, "machine", return_value=processor):
+                self.assertEqual(run_snapshots.times_gated(), gated, (system, processor))
+
+    def test_a_slow_picture_is_named_and_fails_where_its_gated(self):
+        name = "narrow-de-history-long.png"
+        for gated in (True, False):
+            with tempfile.TemporaryDirectory() as directory, \
+                 patch.object(run_snapshots, "times_gated", return_value=gated):
+                out = Path(directory) / "snapshots"
+                self.assertEqual(SnapshotProcessChecks().run_main(out, self.slow(name, 20)), 1 if gated else 0)
+                summary = (out / "summary.md").read_text(encoding="utf-8")
+                self.assertIn(f"`{name}` 20.0 s", summary)
+                self.assertEqual(f"{run_snapshots.LIGHT_USED}: {name} took 20.0 s (at most 15)" in summary, gated)
+                listed = (out / run_snapshots.LIGHT_USED / run_snapshots.PICTURE_TIMES).read_text(encoding="utf-8")
+                self.assertIn(f"{name}\t20.00\n", listed)
 
 
 class IntelBudgetChecks(unittest.TestCase):
@@ -1793,6 +1899,47 @@ class SnapshotProcessChecks(unittest.TestCase):
                     run_snapshots.main()
                 self.assertEqual(error.exception.code, 1)
                 self.assertTrue((out / "summary.md").is_file())
+
+    def test_an_app_that_ends_on_its_own_is_run_again_under_the_debugger_once(self):
+        with tempfile.TemporaryDirectory() as directory:
+            out, runs = Path(directory) / "run" / "snapshots", []
+
+            def run(command, **options):
+                runs.append(command)
+                if command[0] == "cdb":
+                    options["stdout"].write("ModLoad: a\n== stopped \ufffd\n".encode())
+                    return subprocess.CompletedProcess(command, 0)
+                return subprocess.CompletedProcess(command, 0xC0000005)
+
+            with patch.object(run_snapshots, "debugger", return_value="cdb"):
+                code = self.run_main(out, run, check_result=lambda *_, **__: [], executable=out.parent / "OpenTypeless.exe")
+            self.assertEqual(code, 1)
+            again = [command for command in runs if command[0] == "cdb"]
+            # Page heap is on for that run alone.
+            self.assertEqual([command[2] for command in runs if command[0] == "gflags.exe"], ["/enable", "/disable"])
+            self.assertEqual(len(again), 1)
+            first = run_snapshots.scenarios()[0][0]
+            # The same scenario, its pictures away from the ones that are checked.
+            self.assertIn("--snapshot-ui", again[0])
+            self.assertFalse([argument for argument in again[0] if str(out) in str(argument)])
+            self.assertIn("== stopped", (out / f"debugger-{first}.txt").read_text(encoding="utf-8"))
+
+    def test_page_heap_run_fails_only_where_the_app_stopped(self):
+        for stops in (False, True):
+            with tempfile.TemporaryDirectory() as directory:
+                out = Path(directory) / "run" / "snapshots"
+
+                def run(command, **options):
+                    if command[0] == "cdb":
+                        options["stdout"].write(b"(1.2): C++ EH exception - code e06d7363 (first chance)\n")
+                        if stops:
+                            options["stdout"].write(b"== stopped\nLast event\n   ExceptionCode: c0000005 (Access violation)\n")
+                    return subprocess.CompletedProcess(command, 0)
+
+                with patch.object(run_snapshots, "debugger", return_value="cdb"):
+                    self.run_main(out, run, "--page-heap", check_result=lambda *_, **__: [], executable=out.parent / "OpenTypeless.exe")
+                summary = (out / "summary.md").read_text(encoding="utf-8")
+                self.assertEqual("stopped at c0000005 with page heap on" in summary, stops)
 
     def run_main(self, out, run, *flags, check_result=None, environ=None, executable=None):
         """run_snapshots.main() with the app replaced by `run` (subprocess.run's stand-in); returns the exit code."""

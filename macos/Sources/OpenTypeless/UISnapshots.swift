@@ -191,6 +191,9 @@ enum UISnapshots {
                 try captureHistoryRedone(language: language, controller: controller, dir: dir)
                 try captureAppsMode(language: language, controller: controller, dir: dir)
                 try captureCustomModeContext(language: language, controller: controller, dir: dir)
+                try captureNewMode(language: language, controller: controller, dir: dir)
+                try captureModeExamples(language: language, controller: controller, dir: dir)
+                try captureModePages(controller: controller, dir: dir)
             }
             if live {
                 // From the real window (WO-26), best effort: a picture that can't be taken is left out and reported
@@ -525,7 +528,7 @@ enum UISnapshots {
         window.backgroundColor = .clear
         window.contentView = view
         window.orderFrontRegardless()
-        defer { window.orderOut(nil) }
+        defer { retire(window) }
         view.frame = NSRect(origin: .zero, size: size)
         // The page scrolls 0.15 s after it appears, the row's probe 0.3 s after the row does.
         settle(view)
@@ -690,7 +693,8 @@ enum UISnapshots {
             AppProfile(id: "crowded-app-\(index)", app: "com.example.\(name.lowercased().replacingOccurrences(of: " ", with: ""))",
                        name: name, pressEnter: index % 3 == 0)
         }
-        let restore = settings.showCrowdedSamples(vocabulary: terms, learned: learned, snippets: snippets, profiles: profiles)
+        // Two words to always get right (WO-196), the second a name: first in the list, with their stars.
+        let restore = settings.showCrowdedSamples(vocabulary: terms, starred: ["kubernetes", "mira lindqvist"], learned: learned, snippets: snippets, profiles: profiles)
         crowdedProviders = [.openai, .groq, .deepseek, .gemini, .anthropic, .mistral, .xai, .dashscope, .zhipu, .moonshot]
         defer {
             restore()
@@ -945,6 +949,11 @@ enum UISnapshots {
         defer { restoreFull() }
         try captureLanded(on: yours, controller: controller, size: settingsOpening,
                           to: dir.appendingPathComponent("keys-custom-modes-full-\(language.rawValue).png"))
+        // WO-193: the panel with six modes, three of them listed over "All modes ›".
+        let panel = MenuPopoverView(controller: controller, openSettings: { _ in }, close: {})
+            .background(Color(nsColor: .windowBackgroundColor))
+        let panelHost = NSHostingView(rootView: activeLook(panel))
+        try save(panelHost, size: panelHost.fittingSize, to: dir.appendingPathComponent("popover-\(language.rawValue)-modes.png"))
     }
 
     /// A mode's editor (WO-170), in Keys & modes' place, as a click on its row opens it.
@@ -958,7 +967,7 @@ enum UISnapshots {
 
     /// WO-178: "Try it" with a made-up result, once a custom mode's pictures are taken; nothing is sent. As Windows.
     /// - English: `keys-mode-try-en.png`, Email reply's editor at the size the window opens at, its context on "Selected
-    ///   text", scrolled to its end, where the trial is; and `style-try-en.png`, Style at that size.
+    ///   text", scrolled to its end, where the trial is.
     /// - German: `narrow-de-keys-mode-try.png`, the editor at the minimum, scrolled to the trial at the end of its first side.
     private static func captureTrials(language: AppLanguage, controller: SessionController, dir: URL) throws {
         guard language == .en || language == .de else { return }
@@ -967,7 +976,7 @@ enum UISnapshots {
         let restore = AppSettings.shared.showSnapshotModes([email] + Array(sampleModes.dropFirst()), keys: sampleModeKeys)
         defer { restore() }
         func answer(_ text: String) -> Trial.Answer {
-            Trial.Answer(text: text, model: "google/gemini-3.1-flash-lite", provider: .openrouter, seconds: 1.2)
+            Trial.Answer(text: text, model: "google/gemini-3.1-flash-lite", provider: .openrouter, seconds: 1.2, cost: 0.0004)
         }
         defer { TrialModel.sample = nil }
         TrialModel.sample = (trialSampleText, TrialModel.Shown(answer: answer(trialSampleReply), recipe: nil, context: .selection))
@@ -976,19 +985,50 @@ enum UISnapshots {
         let keys = SettingsNavigation()
         keys.page = .keys
         guard language == .en else {
-            // One side under the other: the trial ends the first one, under the instruction's 12 lines.
+            // One side under the other: the trial ends the first one, under the instruction's 12 lines and its examples.
             return try saveScrolled(NSHostingView(rootView: settingsView(keys, controller: controller)), size: settingsMinimum,
-                                    down: 420, to: dir.appendingPathComponent("narrow-\(language.rawValue)-keys-mode-try.png"))
+                                    down: 460, to: dir.appendingPathComponent("narrow-\(language.rawValue)-keys-mode-try.png"))
         }
         try save(NSHostingView(rootView: settingsView(keys, controller: controller)), sizes: [(settingsOpening, nil)],
                  scrolledToEnd: (settingsOpening, dir.appendingPathComponent("keys-mode-try-\(language.rawValue).png")))
-        ModeRowMetrics.openCustomInSnapshots = nil
-        TrialModel.sample = (UiLines.strengthSampleRaw, TrialModel.Shown(answer: answer(UiLines.strengthSampleStandard), recipe: nil,
-                                                                         context: .nothing))
-        let style = SettingsNavigation()
-        style.page = .style
-        try save(NSHostingView(rootView: settingsView(style, controller: controller)), size: settingsOpening,
-                 to: dir.appendingPathComponent("style-try-\(language.rawValue).png"))
+    }
+
+    /// WO-194 (with `--history-long`, en-light-used): the built-in modes' pages, in Keys & modes' place, as a click on their
+    /// rows opens them, at the size the window opens at: `keys-dictate-en.png`, with a made-up result of its trial and what
+    /// clean-up changed, `keys-ask-en.png` (Ask on right ⌥), `keys-edit-en.png` and `keys-translate-en.png`; then
+    /// `keys-dictate-de.png`, and `narrow-de-keys-dictate.png` at the minimum, its sides stacked, both without a result.
+    /// Nothing is sent. As Windows.
+    private static func captureModePages(controller: SessionController, dir: URL) throws {
+        let settings = AppSettings.shared
+        let previous = settings.shortcut(for: .ask)
+        settings.setShortcut(.rightOption, for: .ask)
+        defer { settings.setShortcut(previous, for: .ask) }
+        func capture(_ mode: HomeMode, size: NSSize, as name: String) throws {
+            let keys = SettingsNavigation()
+            keys.land(on: HomeMode.anchor(mode))
+            try save(NSHostingView(rootView: settingsView(keys, controller: controller)), size: size,
+                     to: dir.appendingPathComponent(name + ".png"))
+        }
+        try captureDictateTried { try capture(.dictate, size: settingsOpening, as: "keys-dictate-en") }
+        try capture(.ask, size: settingsOpening, as: "keys-ask-en")
+        try capture(.editSelection, size: settingsOpening, as: "keys-edit-en")
+        try capture(.translate, size: settingsOpening, as: "keys-translate-en")
+        let language = UserDefaults.standard.string(forKey: AppLanguage.defaultsKey)
+        UserDefaults.standard.set(AppLanguage.de.rawValue, forKey: AppLanguage.defaultsKey)
+        defer { UserDefaults.standard.set(language, forKey: AppLanguage.defaultsKey) }
+        try capture(.dictate, size: settingsOpening, as: "keys-dictate-de")
+        try capture(.dictate, size: settingsMinimum, as: "narrow-de-keys-dictate")
+    }
+
+    /// Runs `capture` with a made-up trial of the clean-up, on the strength sample's sentence.
+    private static func captureDictateTried(_ capture: () throws -> Void) throws {
+        let answer = Trial.Answer(text: UiLines.strengthSampleStandard, model: "google/gemini-3.1-flash-lite", provider: .openrouter,
+                                  seconds: 1.2, cost: 0.0004)
+        let changes = CleanupDiff.diff(raw: UiLines.strengthSampleRaw, cleaned: UiLines.strengthSampleStandard) ?? []
+        TrialModel.sample = (UiLines.strengthSampleRaw,
+                             TrialModel.Shown(answer: answer, recipe: nil, context: .nothing, changes: changes))
+        defer { TrialModel.sample = nil }
+        try capture()
     }
 
     /// What was said, and the reply the sample Email reply makes of it, in the trial's pictures. As Windows'.
@@ -1004,7 +1044,7 @@ enum UISnapshots {
         window.backgroundColor = .clear
         window.contentView = view
         window.orderFrontRegardless()
-        defer { window.orderOut(nil) }
+        defer { retire(window) }
         view.frame = NSRect(origin: .zero, size: size)
         settle(view)
         if let scrollView = pageScrollView(in: view) {
@@ -1130,6 +1170,45 @@ enum UISnapshots {
                               to: dir.appendingPathComponent("keys-custom-mode-context-\(language.rawValue).png"))
     }
 
+    /// WO-188 (with `--history-long`, en-light-used): `keys-new-mode-<lang>.png`, Keys & modes at the size the window opens at
+    /// with the sample modes and New mode's chooser open, Email reply already a mode. Nothing is made. As Windows.
+    private static func captureNewMode(language: AppLanguage, controller: SessionController, dir: URL) throws {
+        let restore = AppSettings.shared.showSnapshotModes(sampleModes, keys: sampleModeKeys)
+        defer { restore() }
+        ModeRowMetrics.choosesInSnapshots = true
+        defer { ModeRowMetrics.choosesInSnapshots = false }
+        let keys = SettingsNavigation()
+        keys.page = .keys
+        try save(NSHostingView(rootView: settingsView(keys, controller: controller)), size: settingsOpening,
+                 to: dir.appendingPathComponent("keys-new-mode-\(language.rawValue).png"))
+    }
+
+    /// WO-195 (with `--history-long`, en-light-used): `keys-mode-examples-<lang>.png`, the sample Email reply's editor at the
+    /// size the window opens at, scrolled to its two examples under the instruction, their fold open. Nothing is saved. As
+    /// Windows.
+    private static func captureModeExamples(language: AppLanguage, controller: SessionController, dir: URL) throws {
+        var email = sampleModes[0]
+        email.instruction = contextSampleInstruction
+        email.examples = [
+            ModeExample(said: "um tell Jo I'm running ten minutes late, sorry",
+                        wanted: "Hi Jo,\n\nI'm running ten minutes late. Sorry about that.\n\nBest,\nSam"),
+            ModeExample(said: "ask Priya if the invoice went out",
+                        wanted: "Hi Priya,\n\nHas the invoice gone out?\n\nBest,\nSam"),
+        ]
+        let restore = AppSettings.shared.showSnapshotModes([email] + Array(sampleModes.dropFirst()), keys: sampleModeKeys)
+        defer { restore() }
+        ModeRowMetrics.openCustomInSnapshots = email.name
+        ModeExamplesMetrics.opensInSnapshots = true
+        defer {
+            ModeRowMetrics.openCustomInSnapshots = nil
+            ModeExamplesMetrics.opensInSnapshots = false
+        }
+        let keys = SettingsNavigation()
+        keys.page = .keys
+        try saveScrolled(NSHostingView(rootView: settingsView(keys, controller: controller)), size: settingsOpening,
+                         down: 300, to: dir.appendingPathComponent("keys-mode-examples-\(language.rawValue).png"))
+    }
+
     /// The sync row's folder and status in `general-sync-on-<lang>.png` (WO-84), in place of `FolderSync`'s: a folder
     /// that is never read or written, and a canned "Synced 2 min ago: 3 added, 1 updated". Nil otherwise.
     nonisolated(unsafe) static var syncSample: (folder: URL, status: FolderSync.Status)?
@@ -1137,7 +1216,6 @@ enum UISnapshots {
     /// WO-84: what the Ask and sync features look like once switched on, which no other picture shows. Each is set
     /// through the app's own settings (and put back) or a snapshot flag; nothing is asked, recorded or synced.
     /// - `shortcut-ask-set-<lang>.png`: Keys & modes with Ask on right ⌥, one of its ready-made keys (WO-105).
-    /// - `keys-modes-open-<lang>.png` (English): Keys & modes with Translate's fold open (WO-105), its language and key.
     /// - `popover-<lang>-ask.png`: the menu-bar panel's Ask tile with its key (without one it says "Set a key", WO-98, WO-104).
     /// - `history-question-<lang>.png`: History on a sample question (never saved), its badge and Answer section.
     /// - `general-sync-on-<lang>.png`: General with the sync row on a sample iCloud Drive folder, synced 2 min ago.
@@ -1151,14 +1229,6 @@ enum UISnapshots {
         shortcut.page = .keys
         try save(NSHostingView(rootView: settingsView(shortcut, controller: controller)), size: settingsWide,
                  to: dir.appendingPathComponent("shortcut-ask-set-\(language.rawValue).png"))
-        if language == .en {
-            ModeRowMetrics.openInSnapshots = .translate
-            defer { ModeRowMetrics.openInSnapshots = nil }
-            let modes = SettingsNavigation()
-            modes.page = .keys
-            try save(NSHostingView(rootView: settingsView(modes, controller: controller)), size: settingsWide,
-                     to: dir.appendingPathComponent("keys-modes-open-\(language.rawValue).png"))
-        }
         let popover = MenuPopoverView(controller: controller, openSettings: { _ in }, close: {})
             .background(Color(nsColor: .windowBackgroundColor))
         let host = NSHostingView(rootView: activeLook(popover))
@@ -1548,6 +1618,21 @@ enum UISnapshots {
     /// `--live` run captures the real window once, at its own size.
     private static func save(_ view: NSView, sizes: [(size: NSSize, url: URL?)], titled: Bool = false,
                              scrolledToEnd: (size: NSSize, url: URL)? = nil) throws {
+        try autoreleasepool { try draw(view, sizes: sizes, titled: titled, scrolledToEnd: scrolledToEnd) }
+    }
+
+    /// Takes a finished picture's view out of its window (WO-197). Views left in windows that were only ordered out go on
+    /// following the settings, and a change of the UI's language builds a whole page again (`SettingsDetailView`'s id).
+    /// `narrow-de-history-long.png` turns the UI to German and back, so every page drawn before it was built again twice:
+    /// in that picture's time (10 s on Apple silicon, 26 s on Intel) and in the next one's.
+    private static func retire(_ window: NSWindow) {
+        window.orderOut(nil)
+        window.contentView = NSView()
+    }
+
+    /// `save`'s work, with a pool of its own, so what AppKit kept for the picture goes with it.
+    private static func draw(_ view: NSView, sizes: [(size: NSSize, url: URL?)], titled: Bool,
+                             scrolledToEnd: (size: NSSize, url: URL)?) throws {
         guard let size = sizes.first?.size else { return }
         // What the views laid out before this one placed isn't in its pictures.
         FitProbe.reset()
@@ -1573,7 +1658,7 @@ enum UISnapshots {
             return
         }
         window.orderFrontRegardless()
-        defer { window.orderOut(nil) }
+        defer { retire(window) }
         for (size, url) in sizes {
             let layoutPicture = layoutPage != nil && url?.lastPathComponent.hasPrefix("default-") == true
             window.setContentSize(size)

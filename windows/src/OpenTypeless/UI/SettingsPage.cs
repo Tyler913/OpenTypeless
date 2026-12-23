@@ -78,8 +78,16 @@ public static class SettingsPageInfo
 /// Where a search result, a Fix or the launch lands (WO-22): a page, a section on it and a row in that section, by the
 /// titles the page shows (in the UI language, as <c>L(…)</c> gives them, so the settings index's pairs and the pages'
 /// agree). A section that isn't a <see cref="CardSection"/>, such as a provider's card, is found by its heading's text.
+/// <paramref name="Opens"/>: the row's own page rather than the row (one of the speaker's modes, from Home's tile or the
+/// panel, WO-194).
 /// </summary>
-public sealed record SettingsAnchor(SettingsPage Page, string Section, string? Row = null);
+public sealed record SettingsAnchor(SettingsPage Page, string Section, string? Row = null, bool Opens = false);
+
+/// <summary>
+/// The page a mode's page was opened from, other than Keys &amp; modes itself (WO-194): Back returns to it, scrolled as it
+/// was left, on the row it was opened from. As macOS' <c>PageOrigin</c>.
+/// </summary>
+public sealed record PageOrigin(SettingsPage Page, double Offset, SettingsAnchor Row);
 
 /// <summary>
 /// The page's title, with an explanation behind a "?" and controls for the whole page at its end, above the (optionally
@@ -156,12 +164,7 @@ public abstract class PageBase : UserControl
         // holds the rest. As macOS's VoiceOver hint.
         var description = PageHue.Subtitle(page);
         if (description.Length > 0) Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(_titleText, description);
-        var title = _titleRow = new StackPanel
-        {
-            Orientation = Orientation.Horizontal, Spacing = Space.S,
-            Children = { _titleText },
-        };
-        if (help != null) title.Children.Add(new HelpTip(help, page.Title()));
+        var title = _titleRow = TextRow.Before(_titleText, help != null ? new HelpTip(help, page.Title()) : null, Space.S);
         var header = _header = new Grid { ColumnSpacing = 12, MinHeight = Space.XXL };
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -266,10 +269,14 @@ public abstract class PageBase : UserControl
     /// the title's line, so what's under it starts where every page does; <paramref name="back"/> null puts the title back.
     /// Returns the button, for the page to focus. As macOS' <c>PageBack</c>.
     /// </summary>
-    protected Button? ShowBack(string title, Action? back)
+    /// <remarks><paramref name="place"/>: the shown page's own name beside it (WO-187: the mode's), its title from then on;
+    /// <see cref="NameBack"/> changes it.</remarks>
+    protected Button? ShowBack(string title, Action? back, string place = "")
     {
-        if (_back != null) _header.Children.Remove(_back);
-        _back = null;
+        if (_backRow != null) _header.Children.Remove(_backRow);
+        // An element has one parent: the button goes into the next row's grid new each time.
+        _backRow = null;
+        _place = null;
         _titleRow.Visibility = back == null ? Visibility.Visible : Visibility.Collapsed;
         _accessory.Visibility = _titleRow.Visibility;
         if (back == null) return null;
@@ -280,7 +287,7 @@ public abstract class PageBase : UserControl
         chevron.RenderTransform = new RotateTransform { Angle = 180 };
         var label = Ui.Text(title, TextRole.Headline, Sheet.SecondaryBrush);
         label.VerticalAlignment = VerticalAlignment.Center;
-        _back = new Button
+        var button = new Button
         {
             Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.XS, Children = { chevron, label } },
             Padding = new Thickness(Space.XS, 0, Space.XS, 0),
@@ -293,17 +300,54 @@ public abstract class PageBase : UserControl
             HorizontalAlignment = HorizontalAlignment.Left,
             VerticalAlignment = VerticalAlignment.Center,
         };
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_back, title);
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(_back, L("返回", "Back"));
-        ToolTipService.SetToolTip(_back, L("返回", "Back"));
-        _back.Click += (_, _) => back();
-        _header.Children.Add(_back);
-        return _back;
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, title);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(button, L("返回", "Back"));
+        ToolTipService.SetToolTip(button, L("返回", "Back"));
+        button.Click += (_, _) => back();
+        // The name takes the room the way back leaves, and is cut first where there isn't enough (whole in its tooltip).
+        var name = _place = Ui.Text("", TextRole.PageTitle, Sheet.PrimaryBrush);
+        name.MaxLines = 1;
+        name.TextWrapping = TextWrapping.NoWrap;
+        name.TextTrimming = TextTrimming.CharacterEllipsis;
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(name, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level1);
+        name.VerticalAlignment = VerticalAlignment.Center;
+        var shift = new TranslateTransform();
+        button.RenderTransform = shift;
+        Grid.SetColumn(name, 1);
+        _backRow = new Grid
+        {
+            ColumnSpacing = Space.M,
+            MinHeight = Space.XXL,
+            ColumnDefinitions = { new ColumnDefinition { Width = GridLength.Auto }, new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) } },
+            Children = { button, name },
+        };
+        // Both are centred in the row: the way back goes down to the name's baseline, as the fonts there are have it.
+        var row = _backRow;
+        row.SizeChanged += (_, _) =>
+        {
+            if (name.ActualHeight <= 0) return;
+            var at = label.TransformToVisual(row).TransformPoint(default).Y - shift.Y + label.BaselineOffset;
+            shift.Y = Math.Round(name.ActualOffset.Y + name.BaselineOffset - at);
+        };
+        NameBack(place);
+        _header.Children.Add(_backRow);
+        return button;
+    }
+
+    /// <summary>The shown page's name beside the way back (WO-187), as it's typed in a mode's editor.</summary>
+    protected void NameBack(string place)
+    {
+        if (_place is not { } name) return;
+        name.Text = place;
+        name.Visibility = place.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        ToolTipService.SetToolTip(name, place.Length > 0 ? place : null);
     }
 
     /// <summary>The title and its "?", which <see cref="ShowBack"/> takes the place of.</summary>
-    private readonly StackPanel _titleRow;
-    private Button? _back;
+    private readonly Grid _titleRow;
+    /// <summary>"‹ Keys &amp; modes" with the shown page's name (<see cref="_place"/>), while a page is shown in this one's place.</summary>
+    private Grid? _backRow;
+    private TextBlock? _place;
 
     /// <summary>A landing's <see cref="RevealForLanding"/>, asked of an embedded page by the page that holds it.</summary>
     internal bool RevealPart(string section, string? row) => RevealForLanding(section, row);
@@ -385,19 +429,20 @@ public abstract class PageBase : UserControl
     /// as in the snapshots) and gives the row's control the keyboard focus, which Narrator reads with the row's title. Only
     /// when nothing took the focus (a section with no control, a disabled one) does Narrator hear "Section, Row" instead,
     /// so a landing is said once, not twice (WO-26). A row the page doesn't show now (a setting that appears only with
-    /// another on) lands on its section.
+    /// another on) lands on its section. With <paramref name="offset"/>, the way back to a page (WO-194), the page stands
+    /// scrolled that far instead.
     /// </summary>
-    public void Land(string section, string? row = null, bool hold = false)
+    public void Land(SettingsAnchor anchor, bool hold = false, double? offset = null)
     {
         if (IsLoaded)
         {
-            DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => LandNow(section, row, hold));
+            DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => LandNow(anchor, hold, offset));
             return;
         }
         void OnLoaded(object sender, RoutedEventArgs e)
         {
             Loaded -= OnLoaded;
-            DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => LandNow(section, row, hold));
+            DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => LandNow(anchor, hold, offset));
         }
         Loaded += OnLoaded;
     }
@@ -412,14 +457,28 @@ public abstract class PageBase : UserControl
     /// A landing on something that isn't a titled section or row (Home's mode tiles, WO-98): the page brings it into view
     /// and focuses it itself, and says it did; otherwise the section and row are looked for as usual.
     /// </summary>
-    protected virtual bool LandOnOwn(string section, string? row) => false;
+    protected virtual bool LandOnOwn(SettingsAnchor anchor, double? offset) => false;
 
-    private void LandNow(string section, string? row, bool hold)
+    /// <summary>How far the page is scrolled.</summary>
+    internal double ScrollOffset => (Content as ScrollViewer)?.VerticalOffset ?? 0;
+
+    /// <summary>Scrolls the page to <paramref name="offset"/>, or as far as it goes, at once.</summary>
+    protected void ScrollTo(double offset)
     {
-        if (LandOnOwn(section, row)) return;
+        if (Content is not ScrollViewer scroller) return;
+        UpdateLayout();
+        scroller.ChangeView(null, offset, null, true);
+        scroller.UpdateLayout();
+    }
+
+    private void LandNow(SettingsAnchor anchor, bool hold, double? offset)
+    {
+        var (_, section, row, _) = anchor;
+        if (offset is { } left) ScrollTo(left);
+        if (LandOnOwn(anchor, offset)) return;
         if (RevealForLanding(section, row))
         {
-            DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => LandNow(section, row, hold));
+            DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => LandNow(anchor, hold, offset));
             return;
         }
         UpdateLayout();
@@ -459,13 +518,16 @@ public abstract class PageBase : UserControl
         if (target == null) return;
         // The focus first: focusing scrolls too, and the middle is where it should end up.
         var focused = !UISnapshots.Active && focus != null && focus.IsEnabled && focus.Focus(FocusState.Programmatic);
-        target.StartBringIntoView(new BringIntoViewOptions
-        {
-            VerticalAlignmentRatio = 0.5,
-            AnimationDesired = !Motion.Reduced && !UISnapshots.Active,
-        });
+        if (offset is null) Centre(target);
         if (!UISnapshots.Active && !focused) Announce(this, rows != null || link != null ? $"{section}, {row}" : section);
     }
+
+    /// <summary>Brings <paramref name="element"/> to the middle of the page.</summary>
+    protected static void Centre(UIElement element) => element.StartBringIntoView(new BringIntoViewOptions
+    {
+        VerticalAlignmentRatio = 0.5,
+        AnimationDesired = !Motion.Reduced && !UISnapshots.Active,
+    });
 
     /// <summary>Whether <paramref name="element"/> and everything above it on the page is visible.</summary>
     private bool IsShown(FrameworkElement element)

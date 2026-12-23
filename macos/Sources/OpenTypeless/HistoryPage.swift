@@ -35,9 +35,6 @@ struct HistoryPage: View {
     @StateObject private var undoKeys = PageUndoKeys()
     /// What the list shows, worked out once per change (WO-109).
     @StateObject private var listState = HistoryListState()
-    /// How wide the panes are (WO-114), measured as they're laid out; wide enough for two panes until then, so the page
-    /// doesn't open one at a time and change its mind.
-    @State private var panesWidth: CGFloat = 10_000
     /// While the list and the detail go one at a time (WO-114), whether the detail is the one shown: a row clicked (or
     /// Return) shows it, "‹ History", Esc or ⌘[ the list again. A snapshot shows the detail.
     /// A snapshot opens on the detail at the minimum size, as a click on an entry does; `narrow-en-history-list.png`
@@ -76,7 +73,9 @@ struct HistoryPage: View {
                 } else {
                     let selected = selectedID(in: shown)
                     // WO-114: the list narrowed where the detail would be under 360, or the two one at a time.
-                    let panes = HistoryPaneLayout.panes(width: Double(panesWidth), wide: wide)
+                    // From the page's own width, not measured from the panes (WO-197): a measured width came a layout
+                    // late, so opening the page and each step of a resize laid a long dictation out at two widths.
+                    let panes = HistoryPaneLayout.panes(width: Double(HistoryWidth.panes(page: proxy.size.width)), wide: wide)
                     let alone = panes.oneAtATime && detailAlone && selected != nil
                     ZStack(alignment: .topLeading) {
                         if !panes.oneAtATime {
@@ -93,11 +92,6 @@ struct HistoryPage: View {
                         }
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                    .onGeometryChange(for: CGFloat.self) { proxy in
-                        proxy.size.width
-                    } action: { width in
-                        self.panesWidth = width
-                    }
                     // Esc or ⌘[ (and the View menu's Back) go back to the list while the detail is shown alone.
                     .onExitCommand {
                         if alone { self.detailAlone = false }
@@ -351,10 +345,10 @@ struct HistoryPage: View {
             Text(L("按住 \(settings.hotkey.displayName) 说话，每次听写都会保存在这里。",
                    "Hold \(settings.hotkey.displayName) and talk. Every dictation is kept here."))
                 .textStyle(.body)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Sheet.secondary)
             Text(L("也可以把音频或视频文件拖到这里转写。", "You can also drop audio or video files here to transcribe them."))
                 .textStyle(.body)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Sheet.secondary)
             // 16 under the lines: the stack's 8 and 8 more.
             transcribeButton
                 .buttonStyle(SheetButtonStyle())
@@ -620,7 +614,7 @@ struct HistoryPage: View {
         if sections.isEmpty {
             Text(L("没有匹配的听写", "No matching dictations"))
                 .textStyle(.body)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Sheet.secondary)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             ScrollViewReader { proxy in
@@ -911,7 +905,8 @@ private struct HistoryRow: View {
 
     private var preview: String {
         // A dictated list reads as its items, as on Home ("release: · Update the changelog · Tag the build").
-        if !record.outputText.isEmpty { return record.outputText.asListLine }
+        // Only its start: two lines show, and a list of long dictations isn't measured to their ends (WO-197).
+        if !record.outputText.isEmpty { return ListLine.start(of: record.outputText) }
         switch record.status {
         case .recording: return L("正在录音…", "Recording…")
         case .processing: return L("正在处理…", "Processing…")
@@ -928,6 +923,14 @@ enum HistoryWidth {
 
     /// Whether a History page `width` wide is in a wide window: the page and the sidebar beside it.
     static func isWide(page width: CGFloat) -> Bool { width + SidebarMetrics.width > wideWindow }
+
+    /// How wide the panes are on a page `width` wide (WO-197): the sheets' column at most, all of it in a wide window,
+    /// less `Sheet.padding` either side. A page not laid out yet has room for two panes, so it doesn't open on one.
+    static func panes(page width: CGFloat) -> CGFloat {
+        guard width > 0 else { return Sheet.columnMax }
+        let column = isWide(page: width) ? width : min(width, Sheet.columnMax + 2 * Sheet.padding)
+        return max(0, column - 2 * Sheet.padding)
+    }
 }
 
 extension HistoryKind {
@@ -1190,7 +1193,7 @@ private struct HistoryDetail: View {
                         }
                         if let progress = files.progress[record.id] {
                             VStack(alignment: .leading, spacing: 8) {
-                                Text(progress.label).foregroundStyle(.secondary).monospacedDigit()
+                                Text(progress.label).foregroundStyle(Sheet.secondary).monospacedDigit()
                                 FileProgressBar(progress: progress)
                             }
                             .frame(maxWidth: .infinity, minHeight: 120)
@@ -1198,7 +1201,7 @@ private struct HistoryDetail: View {
                             HStack(spacing: 8) {
                                 ProgressView().controlSize(.small)
                                 Text(record.status == .recording ? L("正在录音…", "Recording…") : L("正在处理…", "Processing…"))
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(Sheet.secondary)
                             }
                             .frame(maxWidth: .infinity, minHeight: 120)
                         } else {
@@ -1258,8 +1261,9 @@ private struct HistoryDetail: View {
                         }
                     }
                     .padding(Space.l)
-                    // The text scrolls under the bar; its last line clears it. Docked, the bar is under the text.
-                    .padding(.bottom, docked ? 0 : Self.barClearance)
+                    // The text scrolls under the bar; its last line clears it. Docked, the bar is under the text, whose last
+                    // line clears the fade alone (WO-191), as on Windows.
+                    .padding(.bottom, docked ? Self.fade + Space.s - Space.l : Self.barClearance)
                     .frame(maxWidth: Self.column, alignment: .leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     // Its start, which Use this version scrolls to (WO-174).
@@ -1345,6 +1349,9 @@ private struct HistoryDetail: View {
             Divider().frame(height: Space.l)
             self.deleteButton
         }
+        // As tall whatever it says (WO-197): docked, it takes its height from the text's, whose place in the changes it
+        // shows, so it mustn't grow or shrink with that.
+        .frame(height: FloatingActionBarMetrics.item + 2 * Space.xs)
         .padding(.horizontal, Space.l)
         .padding(.bottom, Space.l)
         // Centred under the text's column (WO-99), not the whole pane.
@@ -1609,7 +1616,7 @@ private struct HistoryDetail: View {
         } label: {
             Text(title)
                 .textStyle(.body)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Sheet.secondary)
         }
     }
 
@@ -1734,7 +1741,7 @@ private struct HistoryDetail: View {
     private func earlierText(_ text: String) -> some View {
         Text(text)
             .textStyle(.body)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Sheet.secondary)
             .textSelection(.enabled)
             .padding(Space.m)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -1761,13 +1768,16 @@ private struct HistoryDetail: View {
             if tooLong {
                 Text(L("内容太长，无法比较。请查看原始转写。", "Too long to compare. See the raw transcript."))
                     .textStyle(.detail)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Sheet.secondary)
             }
             if tooLong || cleanupView == .raw {
                 earlierText(record.rawText)
             } else if case let .compared(segments, blocks)? = outcome {
                 if blocks.isLong, blocks.changes > 0 {
-                    LongCleanupChanges(blocks: blocks, proxy: proxy, navigation: navigation)
+                    LongCleanupChanges(raw: record.rawText, cleaned: record.polishedText ?? "", blocks: blocks,
+                                       proxy: proxy, navigation: navigation)
+                        // Built again for other texts only, not each time the page is (WO-197).
+                        .equatable()
                         // Its place in the changes, its opened lines and how many it shows are this dictation's.
                         .id(record.id)
                 } else {
@@ -1784,7 +1794,7 @@ private struct HistoryDetail: View {
                 if let caption = CleanupComparisons.caption(segments) {
                     Text(caption)
                         .textStyle(.detail)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Sheet.secondary)
                         .monospacedDigit()
                 }
             } else {
@@ -1870,7 +1880,10 @@ private struct HistoryDetail: View {
 /// The floating bar's ‹ › (WO-93; `ChangeNavigationItems`) and `[` / `]` anywhere in the window scroll the detail to
 /// the changed block before or after the one at hand (`ChangeNavigation.current`: the last gone to, or the one nearest
 /// the middle as the detail scrolls), and light it for `Motion.feedback`. As Windows.
-private struct LongCleanupChanges: View {
+private struct LongCleanupChanges: View, Equatable {
+    /// The texts compared, which the blocks come from: the same texts, the same view.
+    let raw: String
+    let cleaned: String
     let blocks: CleanupDiff.BlockList
     let proxy: ScrollViewProxy
     /// Its place (WO-93): read and set here, shown by the bar; not observed, so scrolling doesn't redraw the blocks.
@@ -1884,6 +1897,10 @@ private struct LongCleanupChanges: View {
     /// How many changed blocks show (`CleanupDiff.shownCount`).
     @State private var changedShown = CleanupDiff.changedBlocksShown
     @StateObject private var keys = ChangeKeys()
+
+    static func == (a: LongCleanupChanges, b: LongCleanupChanges) -> Bool {
+        a.raw == b.raw && a.cleaned == b.cleaned
+    }
 
     var body: some View {
         let shown = CleanupDiff.shownCount(blocks.items, changedBlocks: changedShown)
@@ -2155,6 +2172,8 @@ final class ChangeNavigation: ObservableObject {
     private var atEnd = false
     /// Scrolling doesn't move `current` until then: a go's own scroll is under way.
     private var settling = Date.distantPast
+    /// A `spot` is on its way.
+    private var spotting = false
 
     /// The position of `current` among the changed blocks (from 0).
     var position: Int? { CleanupDiff.changedPosition(items, of: current) }
@@ -2166,7 +2185,7 @@ final class ChangeNavigation: ObservableObject {
         frames = [:]
         current = nil
         count = items.reduce(0) { $0 + ($1.kind == .changed ? 1 : 0) }
-        spot()
+        spotSoon()
     }
 
     /// It's gone (closed, the raw transcript chosen, or another dictation).
@@ -2187,14 +2206,26 @@ final class ChangeNavigation: ObservableObject {
     /// The changed block at `index` is drawn at `frame`.
     func place(_ index: Int, _ frame: CGRect) {
         frames[index] = frame
-        spot()
+        spotSoon()
     }
 
     /// The detail is `viewport` tall, and scrolled to its end or not.
     func scrolled(viewport: CGFloat, atEnd: Bool) {
         self.viewport = viewport
         self.atEnd = atEnd
-        spot()
+        spotSoon()
+    }
+
+    /// One `spot` for everything that moved in this turn of the main loop (WO-197), and after its layout, not in it: a
+    /// layout reports each changed block apart, and part-way through some are where they were before.
+    private func spotSoon() {
+        guard count > 0, !spotting else { return }
+        spotting = true
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.spotting = false
+            self.spot()
+        }
     }
 
     /// The changed block nearest the detail's middle (the last on screen at its end) becomes `current`; none on
@@ -2371,7 +2402,8 @@ private struct ComparisonRequest: Equatable {
 
 /// What clean-up changed in each dictation History shows (`CleanupDiff`), compared off the main thread the first time
 /// it's shown and kept, by record, while the page is open.
-@MainActor private final class CleanupComparisons: ObservableObject {
+/// Style's Try it (WO-187) draws its marks and says its counts the same way.
+@MainActor final class CleanupComparisons: ObservableObject {
     enum Outcome: Sendable {
         /// The segments, and their blocks for a long dictation (WO-85), both worked out off the main thread.
         case compared([CleanupDiff.Segment], CleanupDiff.BlockList)
@@ -2399,6 +2431,8 @@ private struct ComparisonRequest: Equatable {
     }
 
     @Published private var entries: [DictationRecord.ID: Entry] = [:]
+    /// The snapshots' comparisons, each made once: a page is drawn many times for one picture (WO-197).
+    private var pictured: [DictationRecord.ID: Entry] = [:]
 
     /// A dictation or file that clean-up changed. A translation or an edit of a selection isn't the transcript tidied
     /// up, so those keep the raw transcript alone.
@@ -2412,7 +2446,11 @@ private struct ComparisonRequest: Equatable {
     func outcome(for record: DictationRecord) -> Outcome? {
         guard let cleaned = record.polishedText else { return nil }
         if let entry = entries[record.id], entry.raw == record.rawText, entry.cleaned == cleaned { return entry.outcome }
-        return UISnapshots.active ? Self.compare(record.rawText, cleaned) : nil
+        guard UISnapshots.active else { return nil }
+        if let entry = pictured[record.id], entry.raw == record.rawText, entry.cleaned == cleaned { return entry.outcome }
+        let outcome = Self.compare(record.rawText, cleaned)
+        pictured[record.id] = Entry(raw: record.rawText, cleaned: cleaned, outcome: outcome)
+        return outcome
     }
 
     /// Compares the record's texts off the main thread, unless that's been done.
@@ -2444,7 +2482,7 @@ private struct ComparisonRequest: Equatable {
                 // The words struck, the spaces round them plain (round 13a: "~~um so ~~I" ran into the next word).
                 let parts = CleanupDiff.strikeParts(segment.text)
                 var body = AttributedString(parts.body)
-                body[AttributeScopes.SwiftUIAttributes.ForegroundColorAttribute.self] = Color.secondary
+                body[AttributeScopes.SwiftUIAttributes.ForegroundColorAttribute.self] = Sheet.secondary
                 body[AttributeScopes.SwiftUIAttributes.StrikethroughStyleAttribute.self] = Text.LineStyle.single
                 run = AttributedString(parts.lead) + body + AttributedString(parts.trail)
             case .added:
@@ -2518,7 +2556,7 @@ private struct PlaybackControl: View {
                 Text(verbatim: "\(Self.clock(player.elapsed)) / \(Self.clock(player.duration.rounded()))")
                     .textStyle(.caption, numeric: true)
                     .monospacedDigit()
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Sheet.secondary)
             }
             // A 32 pt circle (round 9).
             Button { player.toggle(record) } label: {
@@ -2596,12 +2634,12 @@ private struct FileImportSheet: View {
             if skipped > 0 {
                 Text(Self.skippedLine(skipped))
                     .textStyle(.caption)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Brand.voice)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Text(estimate)
                 .textStyle(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Sheet.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Card {
                 CardRow(title: L("整理文字", "Clean up text"),
@@ -2618,7 +2656,7 @@ private struct FileImportSheet: View {
             HStack {
                 Text(L("结果保存在历史记录里，不会粘贴。", "The text is kept in History; nothing is pasted."))
                     .textStyle(.caption)
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(Sheet.secondary)
                 Spacer()
                 Button(L("取消", "Cancel"), role: .cancel, action: cancel).keyboardShortcut(.cancelAction)
                 Button(L("开始转写", "Transcribe"), action: start)
@@ -2641,16 +2679,16 @@ private struct FileImportSheet: View {
 
     private func row(_ url: URL) -> some View {
         HStack(spacing: Space.s) {
-            Image(systemName: FileTranscriber.isVideo(url) ? "film" : "waveform").foregroundStyle(.secondary).frame(width: 18)
+            Image(systemName: FileTranscriber.isVideo(url) ? "film" : "waveform").foregroundStyle(Sheet.secondary).frame(width: 18)
             Text(url.lastPathComponent).textStyle(.body).lineLimit(1).truncationMode(.middle)
             Spacer(minLength: 8)
             switch probes[url] {
             case nil:
                 ProgressView().controlSize(.small)
             case let .success(seconds)?:
-                Text(seconds.durationLabel).textStyle(.caption, numeric: true).monospacedDigit().foregroundStyle(.secondary)
+                Text(seconds.durationLabel).textStyle(.caption, numeric: true).monospacedDigit().foregroundStyle(Sheet.secondary)
             case let .failure(error)?:
-                Text(error.localizedDescription).textStyle(.caption).foregroundStyle(.orange).lineLimit(2)
+                Text(error.localizedDescription).textStyle(.caption).foregroundStyle(Brand.voice).lineLimit(2)
             }
         }
         .padding(.horizontal, Space.m)

@@ -34,6 +34,10 @@
    (hue 30–42°, HSV saturation at least 0.85), level 1 stands 1.8:1 off the dark card, and each level, `voiceFill` last,
    is at least 1.3:1 above the one before. In Light mode they are what `voiceFill` at 30, 50 and 75 % made on the light
    card, within 2 per channel.
+7. Quiet text (WO-192). `sheet.secondary`, the colour of every text that says something without being the main one, is at
+   least 4.5:1 on each ground such a text stands on, in Light and Dark; so are WinUI's own secondary text colour and the
+   capsule's. The tertiary colour, about 1.9:1 on macOS and 3.3:1 on Windows, is for glyphs, separators and placeholders:
+   a text that takes it fails, unless it's hidden from the pointer or from VoiceOver as those are.
 
     python3 scripts/ci/test_design_tokens.py        (or: python -m unittest discover -s scripts/ci -p 'test_*.py')
 """
@@ -443,6 +447,7 @@ SPACING_STRICT_FILES = [
     # WO-37 split SettingsPages.swift into one file per page and the helpers they share.
     "macos/Sources/OpenTypeless/GeneralPage.swift",
     "macos/Sources/OpenTypeless/ShortcutPage.swift",
+    "macos/Sources/OpenTypeless/ModePage.swift",
     "macos/Sources/OpenTypeless/StylePage.swift",
     "macos/Sources/OpenTypeless/ProvidersPage.swift",
     "macos/Sources/OpenTypeless/ModelsPage.swift",
@@ -456,6 +461,8 @@ SPACING_STRICT_FILES = [
     "macos/Sources/OpenTypeless/MenuPopover.swift",
     "windows/src/OpenTypeless/UI/Pages/GeneralPage.cs",
     "windows/src/OpenTypeless/UI/Pages/ShortcutPage.cs",
+    "windows/src/OpenTypeless/UI/Pages/ModePages.cs",
+    "windows/src/OpenTypeless/UI/Pages/DictateStrength.cs",
     "windows/src/OpenTypeless/UI/Pages/ProvidersPage.cs",
     "windows/src/OpenTypeless/UI/Pages/ModelsPage.cs",
     "windows/src/OpenTypeless/UI/Pages/StylePage.cs",
@@ -606,6 +613,90 @@ def lint_spacing(text, swift, where="<text>", xaml=None):
     return problems
 
 
+def clipped_trims(text, where="<text>"):
+    """The C# texts that ask for "…" (TextTrimming) but are put in a horizontal StackPanel (WO-191). It gives its children
+    endless width, so they never trim: they're cut off mid-letter. A text with a MaxWidth of its own does trim. Read a
+    method at a time (up to a brace four spaces in); TextRow lays the same line out so that the text gives way."""
+    problems = []
+    for method in re.split(r"\n    \}\n", text.replace("\r\n", "\n")):
+        bounded = set(re.findall(r"(\w+)\.MaxWidth = ", method))
+        trimmed = set(re.findall(r"(\w+)\.TextTrimming = TextTrimming\.\w+Ellipsis", method)) - bounded
+        if not trimmed:
+            continue
+        for panel in re.finditer(r"(?:(\w+) = )?new StackPanel\s*(?:\(\)\s*)?\{", method):
+            end, depth = panel.end(), 1
+            while depth and end < len(method):
+                depth += {"{": 1, "}": -1}.get(method[end], 0)
+                end += 1
+            body = method[panel.end():end]
+            if "Orientation.Horizontal" not in body:
+                continue
+            children = re.search(r"Children = \{(.*)\}", body, re.S)
+            names = set(re.findall(r"\w+", children.group(1))) if children else set()
+            if panel.group(1):
+                names |= set(re.findall(r"\b" + panel.group(1) + r"\.Children\.Add\((\w+)\)", method))
+            problems += [f"{where}: {name} trims with an ellipsis but stands in a horizontal StackPanel, which cuts it off; "
+                         f"use TextRow" for name in sorted(names & trimmed)]
+    return problems
+
+
+# WO-192: WinUI's own TextFillColorSecondaryBrush, (0xRRGGBB, opacity) in Light and Dark, and the grounds it stands on.
+WINUI_SECONDARY = ((0x000000, 0x9E / 255), (0xFFFFFF, 0xC5 / 255))
+WINUI_GROUNDS = {"Mica": (0xF3F3F3, 0x202020), "a card": (0xFBFBFB, 0x2B2B2B)}
+QUIET_TEXT = 4.5
+
+
+def quiet_grounds(tokens):
+    """{ground: (light, dark)} under the quiet text of macOS' surfaces and of both apps' sheet pages."""
+    def solid(name):
+        return tokens[name][0]
+
+    def over(name, under):
+        colours, opacities = tokens[name]
+        return tuple(blend(c, o, u) for c, o, u in zip(colours, opacities, solid(under)))
+
+    return {
+        "a sheet page": solid("sheet.page"), "a panel": solid("sheet.panel"), "a control": solid("sheet.controlFill"),
+        "a control under the pointer": solid("sheet.controlFillHover"), "the canvas": solid("surface.canvas"),
+        "a card": solid("surface.card"), "the sidebar": solid("surface.sidebar"),
+        # The status chip, and the selected search result's path.
+        "the sidebar's chip": over("tile", "surface.sidebar"), "the sidebar's selection": over("selection.soft", "surface.sidebar"),
+        "Home's hero": tuple(blend(c, o, u) for c, o, u in zip(tokens["stage.tint"][0], (0.10, 0.12), solid("surface.card"))),
+        "the onboarding": over("stage.tint", "surface.canvas"),
+        # The menu-bar panel's cards: the text colour at 5 % on the window.
+        "the panel's cards": (blend(0x000000, 0.05, 0xFFFFFF), blend(0xFFFFFF, 0.05, 0x1E1E1E)),
+    }
+
+
+def faint_texts(text, swift, where="<text>"):
+    """The texts in the tertiary colour that aren't a placeholder or a separator, as `file:line: …` messages (WO-192).
+
+    Swift: `.foregroundStyle(.tertiary)` whose view, the nearest `Text(`, `Image(`, `Circle(` or `Button` above it, is a
+    text, and which the next lines don't hide from the pointer (a placeholder over its field) or from VoiceOver. C#: a
+    `Ui.Text(…)` made in `Ui.Tertiary`."""
+    problems = []
+    lines = text.splitlines()
+    for number, line in enumerate(lines, 1):
+        if swift:
+            if not re.search(r"\.tertiary\b|tertiaryLabelColor", line) or line.lstrip().startswith("//"):
+                continue
+            view = None
+            for above in reversed(lines[max(0, number - 13):number]):
+                found = re.findall(r"\b(Text|Image|Circle|Button|VoiceBars)\s*[({]", above)
+                if found:
+                    view = found[-1]
+                    break
+            hidden = any(re.search(r"allowsHitTesting\(false\)|accessibilityHidden\(true\)", after)
+                         for after in lines[number - 1:number + 9])
+            if view == "Text" and not hidden:
+                problems.append(f"{where}:{number}: a text in the tertiary colour; use .secondary (WO-192)")
+    if not swift:
+        for match in re.finditer(r"Ui\.Text\([^;]*?Ui\.Tertiary", text):
+            number = text.count("\n", 0, match.end()) + 1
+            problems.append(f"{where}:{number}: a text in the tertiary colour; use Ui.Secondary (WO-192)")
+    return problems
+
+
 def source_files(folder, extension):
     for directory, _, files in os.walk(folder):
         if os.sep + "obj" in directory or os.sep + "bin" in directory:
@@ -668,6 +759,43 @@ class RepositoryTokens(unittest.TestCase):
                     problems.append(f"{name} #{lifted:06X}: {contrast(lifted, card):.2f}:1 on {where} #{card:06X}, under 4.5:1")
             if contrast(lifted, on_tile) < 3.0:
                 problems.append(f"{name} #{lifted:06X}: {contrast(lifted, on_tile):.2f}:1 on an on tile #{on_tile:06X}, under 3:1")
+        self.assertFalse(problems, "\n".join(problems))
+
+    def test_quiet_text_reads_on_every_ground(self):
+        # WO-192: #6B6B6B and #9A9A9A were 4.05:1 on the sidebar's chip and 3.9:1 on Home's hero in Dark.
+        quiet = self.swift["sheet.secondary"][0]
+        problems = []
+        for ground, colours in quiet_grounds(self.swift).items():
+            for mode, text, under in zip(("Light", "Dark"), quiet, colours):
+                if contrast(text, under) < QUIET_TEXT:
+                    problems.append(f"sheet.secondary #{text:06X} is {contrast(text, under):.2f}:1 on {ground} #{under:06X} in {mode}")
+        for ground, colours in WINUI_GROUNDS.items():
+            for mode, (text, opacity), under in zip(("Light", "Dark"), WINUI_SECONDARY, colours):
+                if contrast(blend(text, opacity, under), under) < QUIET_TEXT:
+                    problems.append(f"WinUI's secondary text on {ground} in {mode}")
+        for name, tokens in (("macOS", self.swift), ("Windows", self.cs)):
+            fill = tokens["hud.fill"][0][0]
+            (text,), (opacity,) = tokens["hud.textSecondary"]
+            if contrast(blend(text, opacity, fill), fill) < QUIET_TEXT:
+                problems.append(f"hud.textSecondary on hud.fill on {name}")
+        self.assertFalse(problems, "\n".join(problems))
+
+    def test_tertiary_is_for_decoration_and_placeholders(self):
+        problems = []
+        for folder, extension, swift in ((SWIFT_SOURCES, ".swift", True), (CS_SOURCES, ".cs", False)):
+            for path in source_files(folder, extension):
+                problems += faint_texts(read(path), swift, relative(path))
+        self.assertFalse(problems, "\n".join(problems))
+
+    def test_macos_quiet_text_is_the_tokens(self):
+        # The system's `.secondary` is 3.95:1 on white: it's the token's only where the page sets it (sheet pages, History).
+        problems = []
+        for name in ("Components", "DesignSystem", "HomePage", "KeptVersionsSheet", "MenuPopover", "Onboarding",
+                     "ScratchpadWindow", "SettingsWindow"):
+            path = os.path.join(SWIFT_SOURCES, name + ".swift")
+            for number, line in enumerate(read(path).splitlines(), 1):
+                if ".foregroundStyle(.secondary)" in line and not line.lstrip().startswith("//"):
+                    problems.append(f"{relative(path)}:{number}: the system's secondary; use Sheet.secondary (WO-192)")
         self.assertFalse(problems, "\n".join(problems))
 
     def test_macos_sidebar_is_one_step_under_the_canvas(self):
@@ -800,9 +928,38 @@ class RepositoryTokens(unittest.TestCase):
                 problems += lint_spacing(read(path), swift, relative(path))
         self.assertFalse(problems, "\n".join(problems))
 
+    def test_trimmed_text_is_not_in_a_horizontal_stack(self):
+        problems = []
+        for path in source_files(CS_SOURCES, ".cs"):
+            problems += clipped_trims(read(path), relative(path))
+        self.assertFalse(problems, "\n".join(problems))
+
 
 class Parser(unittest.TestCase):
     """The checks themselves, on small samples."""
+
+    def test_finds_a_trimmed_text_in_a_horizontal_stack(self):
+        def method(panel, extra=""):
+            return ("    Element Row()\n    {\n        text.TextTrimming = TextTrimming.CharacterEllipsis;\n"
+                    f"{extra}        {panel}\n    }}\n")
+        inline = "return new StackPanel { Orientation = Orientation.Horizontal, Children = { Icon(a, new B { C = 1 }), text } };"
+        added = "var row = new StackPanel { Orientation = Orientation.Horizontal };\n        row.Children.Add(text);"
+        self.assertEqual(1, len(clipped_trims(method(inline))))
+        self.assertEqual(1, len(clipped_trims(method(added))))
+        # Bounded by itself, in a vertical stack, or in another method: fine.
+        self.assertEqual([], clipped_trims(method(inline, "        text.MaxWidth = 240;\n")))
+        self.assertEqual([], clipped_trims(method("return new StackPanel { Children = { text } };")))
+        self.assertEqual([], clipped_trims(method("return text;") + "    Other()\n    {\n        " + inline + "\n    }\n"))
+
+    def test_finds_a_faint_text(self):
+        faint = 'Text(when)\n    .textStyle(.caption)\n    .foregroundStyle(.tertiary)\n'
+        self.assertEqual(1, len(faint_texts(faint, True)))
+        # A placeholder over its field, a separator VoiceOver skips, and a glyph: fine.
+        self.assertEqual([], faint_texts(faint + "    .allowsHitTesting(false)\n", True))
+        self.assertEqual([], faint_texts('Text("·").foregroundStyle(.tertiary).accessibilityHidden(true)\n', True))
+        self.assertEqual([], faint_texts('Text(a)\nImage(systemName: "x")\n    .foregroundStyle(.tertiary)\n', True))
+        self.assertEqual(1, len(faint_texts("var a = Ui.Text(L(x, y),\n    TextRole.Caption, Ui.Tertiary);\n", False)))
+        self.assertEqual([], faint_texts("var a = Ui.Text(b, TextRole.Caption);\nvar c = Ui.Icon(d, Ui.Tertiary);\n", False))
 
     def test_reads_swift_and_csharp_token_lines(self):
         swift = parse_tokens("""

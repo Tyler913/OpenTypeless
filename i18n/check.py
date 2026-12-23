@@ -16,6 +16,8 @@ Portuguese and Russian with vous, você and вы. A translation that uses the ot
 quotation marks (an example of what to say, „förmlicher“) is not checked, and ADDRESS_ALLOWED lists the keys whose
 translation may use the other form on purpose.
 
+French has one apostrophe, ’ (WO-193).
+
 The macOS app compiles strings.json in as a Swift string (see swift_table.py): when that file is out of date, this
 regenerates it and reports it, so commit the regenerated file.
 
@@ -87,6 +89,13 @@ def percent_problems(calls, table):
             if text and PERCENT_SPACE.search(text):
                 problems.append(f"{key!r}: the {language} translation writes a space before \"%\": write \"30%\"")
     return problems
+
+
+def apostrophe_problems(table):
+    """Reports a straight apostrophe in a French translation (WO-193): French is typeset with ’, and 31 texts had the other
+    beside 229 with it. The table holds only texts the apps show; texts they compare or send are in the code."""
+    return [f"{key!r}: the fr translation has a straight apostrophe: write ’"
+            for key, translations in table.items() if "'" in (translations.get("fr") or "")]
 
 
 def string_literal(src, i, swift):
@@ -249,6 +258,7 @@ def main():
 
     problems += address_problems(table)
     problems += percent_problems(calls, table)
+    problems += apostrophe_problems(table)
 
     if swift_table.write():
         problems.append(f"{os.path.relpath(swift_table.TARGET, ROOT)} was out of date with strings.json: regenerated it, commit it")

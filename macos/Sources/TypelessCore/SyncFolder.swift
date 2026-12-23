@@ -109,7 +109,11 @@ public enum SyncFolder {
     public static let format = "OpenTypeless sync"
     public static let version: Int64 = 1
     /// What is synced, in the order the file lists it.
-    public static let collections = ["vocabulary", "learned", "forgotten", "snippets", "profiles", "settings"]
+    /// "aboutMe" (WO-186) is a collection of its own and not more of "settings": a version from before it keeps a
+    /// collection it doesn't know as it is, but would take a setting it doesn't know for one removed there.
+    /// "starred" (WO-196), the words to always get right, stands after "vocabulary", whose words they are: `plan` goes by
+    /// this order.
+    public static let collections = ["vocabulary", "learned", "forgotten", "snippets", "profiles", "settings", "aboutMe", "starred"]
     /// The clean-up preferences that are synced.
     public static let settingNames = ["extraInstructions", "styleNote"]
     /// How long a tombstone is kept: a computer that hasn't synced for longer may bring a removed entry back.
@@ -183,13 +187,14 @@ public enum SyncFolder {
     /// app) is kept as it is when the entry changes here.
     static func knownFields(_ collection: String, platform: String) -> Set<String> {
         switch collection {
-        case "vocabulary": return ["text"]
+        case "vocabulary", "starred": return ["text"]
         case "learned": return ["term", "heardAs", "learnedAt"]
         case "forgotten": return ["term"]
         case "snippets": return ["trigger", "expansion"]
         case "profiles":
-            return ["name", "instructions", "polish", "strength", "pressEnter", "language", "layout", appField(platform)]
-        case "settings": return ["name", "value"]
+            return ["name", "instructions", "polish", "strength", "pressEnter", "language", "layout", "modeID",
+                    appField(platform)]
+        case "settings", "aboutMe": return ["name", "value"]
         default: return []
         }
     }
@@ -202,7 +207,7 @@ public enum SyncFolder {
             return trimmed.isEmpty ? nil : trimmed
         }
         switch collection {
-        case "vocabulary":
+        case "vocabulary", "starred":
             guard let entry = text("text") else { return nil }
             let normalized = VocabularyEntry.normalized(entry)
             return normalized.isEmpty ? nil : normalized.lowercased()
@@ -218,6 +223,9 @@ public enum SyncFolder {
             return nil
         case "settings":
             guard let name = text("name"), settingNames.contains(name) else { return nil }
+            return name
+        case "aboutMe":
+            guard let name = text("name"), AboutMe.Field(rawValue: name) != nil else { return nil }
             return name
         default:
             return nil
@@ -250,6 +258,11 @@ public enum SyncFolder {
         .object(["text": .string(VocabularyEntry.normalized(entry))])
     }
 
+    /// A word to always get right (WO-196), by its entry in the vocabulary.
+    public static func starredValue(_ entry: String) -> SyncJSON {
+        .object(["text": .string(WordList.starKey(entry))])
+    }
+
     public static func learnedValue(term: String, heardAs: [String], learnedAt: Date) -> SyncJSON {
         let milliseconds = (learnedAt.timeIntervalSince1970 * 1000).rounded()
         let stamp = milliseconds.isFinite ? Int64(max(0, min(milliseconds, Double(maxStamp)))) : 0
@@ -268,6 +281,11 @@ public enum SyncFolder {
         .object(["name": .string(name), "value": .string(value)])
     }
 
+    /// A field of About me (WO-186).
+    public static func aboutMeValue(_ field: AboutMe.Field, _ value: String) -> SyncJSON {
+        settingValue(name: field.rawValue, value: value)
+    }
+
     /// A profile as the file keeps it: by name, with this platform's app, and its overrides as the profile saves them.
     public static func profileValue(_ profile: AppProfile, platform: String) -> SyncJSON {
         var object = (try? JSONEncoder().encode(profile)).flatMap(SyncJSON.parse)?.object ?? [:]
@@ -276,6 +294,21 @@ public enum SyncFolder {
         object[appField(platform)] = .string(profile.app)
         if object["instructions"] == nil { object["instructions"] = .string("") }
         return .object(object)
+    }
+
+    /// `snapshot` with the modes its app profiles lost: until 3.23.0 a sync left out a profile's `modeID` and so took it off
+    /// this computer, while `state`, what the last sync held, kept it. A profile without one takes that one back. For the
+    /// first sync after the update only: later, a profile without a mode is one the speaker took it off.
+    public static func restoringModes(_ snapshot: Snapshot, state: Entries) -> Snapshot {
+        guard let items = snapshot["profiles"], let saved = state["profiles"] else { return snapshot }
+        var result = snapshot
+        result["profiles"] = items.map { item in
+            guard var value = item.value.object, value["modeID"] == nil, let mode = saved[item.key]?.value?["modeID"]?.string,
+                  !mode.isEmpty else { return item }
+            value["modeID"] = .string(mode)
+            return Item(key: item.key, value: .object(value))
+        }
+        return result
     }
 
     /// The profile a value is on `platform`, with `id`; nil when it has no app here.
@@ -309,10 +342,10 @@ public enum SyncFolder {
         return .object(result)
     }
 
-    /// A value that is only the default (an empty clean-up preference): seen for the first time, it's stamped as old as
+    /// A value that is only the default (an empty clean-up preference, or a field of About me): seen for the first time, it's stamped as old as
     /// can be, so a computer that joins doesn't blank what the others have.
     static func isDefault(_ collection: String, _ value: SyncJSON) -> Bool {
-        collection == "settings" && (value["value"]?.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        (collection == "settings" || collection == "aboutMe") && (value["value"]?.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     // MARK: Stamping and merging
@@ -464,6 +497,19 @@ public enum SyncFolder {
         public var isEmpty: Bool { added == 0 && updated == 0 && removed == 0 && overLimit == 0 }
     }
 
+    /// A word that's gone takes its star along (WO-196), also when an older version, which doesn't know the stars, or a
+    /// computer that hadn't seen the star removed it. From the merged entries alone, so every computer comes to the same.
+    private static func droppingStars(_ entries: Entries) -> Entries {
+        guard let words = entries["vocabulary"], let stars = entries["starred"] else { return entries }
+        var result = entries
+        for (key, star) in stars where !star.isDeleted {
+            guard let word = words[key], word.isDeleted else { continue }
+            result["starred"]?[key] = Entry(value: nil, updatedAt: max(word.updatedAt, star.updatedAt + 1), device: word.device,
+                                            base: star.updatedAt, extra: star.extra)
+        }
+        return result
+    }
+
     public struct Plan: Equatable, Sendable {
         /// The merged entries: what the file holds.
         public var entries: Entries
@@ -471,14 +517,15 @@ public enum SyncFolder {
         /// then the new ones, oldest first.
         public var live: Snapshot
         public var changes: Changes
-        /// This computer's new state: `entries` without the vocabulary terms left out for the limit, so the next sync
+        /// This computer's new state: `entries` without the vocabulary terms (and stars) left out for the limit, so the next sync
         /// doesn't take them for terms removed here (and tombstone them on every computer).
         public var state: Entries
     }
 
     /// One sync: this computer's changes since `state`, merged with what the folder holds (`remotes`, the file and any
     /// conflicted copies). The vocabulary takes new terms only up to `vocabularyLimit`, the newest first; the rest stay in
-    /// the file, neither added here nor removed there (`Changes.overLimit`).
+    /// the file, neither added here nor removed there (`Changes.overLimit`). So do stars past `WordList.starLimit`, and those
+    /// of words left out here (WO-196).
     ///
     /// `dismissals` are the kept versions dismissed here (WO-86, WO-92): "collection/key" with the `updatedAt` of the version
     /// listed. Each is stamped again as a change made here, with the same value and nothing kept beside it, only when the
@@ -514,6 +561,7 @@ public enum SyncFolder {
             merged[collection]?[key] = Entry(value: entry.value, updatedAt: max(now, entry.updatedAt + 1), device: device,
                                              base: entry.updatedAt, extra: entry.extra)
         }
+        merged = droppingStars(merged)
         var live: Snapshot = [:]
         var changes = Changes()
         var newState = merged
@@ -545,6 +593,14 @@ public enum SyncFolder {
                     added.removeFirst(left)
                     changes.overLimit += left
                 }
+            }
+            if collection == "starred" {
+                let words = live["vocabulary"].map { Set($0.map(\.key)) }
+                let ofWordsHere = added.filter { words?.contains($0.key) ?? true }
+                let kept = ofWordsHere.suffix(max(0, WordList.starLimit - result.count))
+                let keptKeys = Set(kept.map(\.key))
+                for (key, _) in added where !keptKeys.contains(key) { newState[collection]?[key] = nil }
+                added = Array(kept)
             }
             for (key, entry) in added {
                 guard let value = entry.value else { continue }
@@ -678,7 +734,7 @@ public enum SyncFolder {
     public static func keptName(_ collection: String, _ value: SyncJSON, key: String) -> String {
         let field: String
         switch collection {
-        case "vocabulary": field = "text"
+        case "vocabulary", "starred": field = "text"
         case "learned", "forgotten": field = "term"
         case "snippets": field = "trigger"
         default: field = "name"
@@ -699,7 +755,7 @@ public enum SyncFolder {
     public static func keptText(_ collection: String, _ value: SyncJSON?) -> String {
         guard let value else { return "" }
         switch collection {
-        case "vocabulary":
+        case "vocabulary", "starred":
             return shortened(value["text"]?.string ?? "")
         case "forgotten":
             return shortened(value["term"]?.string ?? "")
@@ -709,7 +765,7 @@ public enum SyncFolder {
             return shortened(heard.isEmpty ? term : "\(term) (\(heard.joined(separator: ", ")))")
         case "snippets":
             return shortened(value["expansion"]?.string ?? "")
-        case "settings":
+        case "settings", "aboutMe":
             return shortened(value["value"]?.string ?? "")
         case "profiles":
             var parts: [String] = []

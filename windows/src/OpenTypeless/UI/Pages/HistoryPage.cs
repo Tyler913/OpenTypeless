@@ -302,7 +302,8 @@ public sealed class HistoryPage : PageBase
         _panes.Children.Add(listPane);
         Grid.SetColumn(_detailCard, 1);
         _panes.Children.Add(_detailCard);
-        // The list follows the panes' width (only the columns change, not the panes, so this doesn't loop): narrowed, or
+        // The list follows the panes' width (only the columns change, not the panes, so this doesn't loop, and only where the
+        // layout is another, WO-197): narrowed, or
         // one at a time with the detail, where the detail would be too narrow to read (WO-114).
         _panes.SizeChanged += (_, e) => ApplyPanes(e.NewSize.Width);
         // One at a time, a click on a row shows its detail; Esc or Alt+Left (or the mouse's Back) shows the list again.
@@ -422,7 +423,7 @@ public sealed class HistoryPage : PageBase
         if (_frame is not { } frame) return;
         var wide = Wide;
         var maxWidth = wide ? double.PositiveInfinity : SheetFrameWidth;
-        // The panes' width follows, and their SizeChanged sets the list's (ListWidth).
+        // The panes' width follows, and their SizeChanged the list's column (ShowPanes).
         if (frame.MaxWidth != maxWidth) frame.MaxWidth = maxWidth;
     }
 
@@ -438,11 +439,8 @@ public sealed class HistoryPage : PageBase
         title.TextTrimming = TextTrimming.CharacterEllipsis;
         title.VerticalAlignment = VerticalAlignment.Center;
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(title, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level1);
-        var left = new StackPanel
-        {
-            Orientation = Orientation.Horizontal, Spacing = Space.S, VerticalAlignment = VerticalAlignment.Center,
-            Children = { title, new HelpTip(Help, SettingsPage.History.Title()) { VerticalAlignment = VerticalAlignment.Center } },
-        };
+        var left = TextRow.Before(title, new HelpTip(Help, SettingsPage.History.Title()) { VerticalAlignment = VerticalAlignment.Center }, Space.S);
+        left.VerticalAlignment = VerticalAlignment.Center;
         var export = ExportButton();
         var transcribe = _headTranscribe = TranscribeButton();
         Sheet.Shape(export);
@@ -1194,8 +1192,16 @@ public sealed class HistoryPage : PageBase
         var alone = _layout.OneAtATime;
         var detailOnly = alone && _detailAlone;
         var listOnly = alone && !_detailAlone;
-        var listColumn = !alone ? new GridLength(_layout.List) : detailOnly ? new GridLength(0) : new GridLength(1, GridUnitType.Star);
-        var detailColumn = listOnly ? new GridLength(0) : new GridLength(1, GridUnitType.Star);
+        // At the ordinary widths the list's share is the grid's own to work out (WO-197), as HistoryPaneLayout does: a width
+        // set here, after the panes were laid out, laid a long dictation out twice at each step of a resize.
+        var shares = !alone && !_layout.Compact && _layout.List <= MaxListWidth;
+        var listColumn = shares ? new GridLength(ListShare, GridUnitType.Star)
+            : !alone ? new GridLength(_layout.List) : detailOnly ? new GridLength(0) : new GridLength(1, GridUnitType.Star);
+        var detailColumn = listOnly ? new GridLength(0) : new GridLength(shares ? 1 - ListShare : 1, GridUnitType.Star);
+        var least = shares ? MinListWidth : 0;
+        var most = shares ? MaxListWidth : double.PositiveInfinity;
+        if (_panes.ColumnDefinitions[0].MinWidth != least) _panes.ColumnDefinitions[0].MinWidth = least;
+        if (_panes.ColumnDefinitions[0].MaxWidth != most) _panes.ColumnDefinitions[0].MaxWidth = most;
         if (!_panes.ColumnDefinitions[0].Width.Equals(listColumn)) _panes.ColumnDefinitions[0].Width = listColumn;
         if (!_panes.ColumnDefinitions[1].Width.Equals(detailColumn)) _panes.ColumnDefinitions[1].Width = detailColumn;
         var spacing = alone ? 0 : Space.L;
@@ -1475,7 +1481,7 @@ public sealed class HistoryPage : PageBase
     /// rather than a bordered expander, which weighed more than the text it hid.
     /// </summary>
     /// <param name="opened">Told each time it opens or closes, and at first if it starts open: fills a content that's only made while it's open.</param>
-    private static StackPanel Disclosure(string title, FrameworkElement content, bool expanded = false, Action<bool>? opened = null)
+    internal static StackPanel Disclosure(string title, FrameworkElement content, bool expanded = false, Action<bool>? opened = null)
     {
         var chevron = Ui.Icon(Glyphs.ChevronRight, IconSize.Small, Sheet.SecondaryBrush);
         var turn = new Microsoft.UI.Xaml.Media.RotateTransform();
@@ -1730,11 +1736,12 @@ public sealed class HistoryPage : PageBase
     /// </summary>
     private StackPanel CleanupChangesView(DictationRecord record, ChangeNavigation navigation)
     {
-        var changesItem = new SelectorBarItem { Text = L("改动", "Changes") };
-        var rawItem = new SelectorBarItem { Text = L("原始转写", "Raw transcript") };
-        var selector = new SelectorBar { Items = { changesItem, rawItem }, Margin = new Thickness(-Space.XS, 0, 0, 0) };
-        selector.SelectedItem = changesItem;
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(selector, RedoMenu.ChangesTitle(record));
+        // The settings pages' segments, as macOS has here (WO-191): the underlined tabs were the only ones in the app.
+        const int changesIndex = 0, rawIndex = 1;
+        var selector = new SegmentedChoice([L("改动", "Changes"), L("原始转写", "Raw transcript")], changesIndex, RedoMenu.ChangesTitle(record))
+        {
+            HorizontalAlignment = HorizontalAlignment.Left,
+        };
         var shown = new Border();
         // The comparison, once it's worked out and the dictation's text has had its turn to be drawn.
         Task<Compared?>? ready = null;
@@ -1745,7 +1752,7 @@ public sealed class HistoryPage : PageBase
             rendering = true;
             try
             {
-                if (ReferenceEquals(selector.SelectedItem, rawItem) && ready is not { IsCompletedSuccessfully: true, Result: null })
+                if (selector.Selected == rawIndex && ready is not { IsCompletedSuccessfully: true, Result: null })
                 {
                     shown.Child = EarlierText(record.RawText);
                 }
@@ -1757,7 +1764,7 @@ public sealed class HistoryPage : PageBase
                 {
                     // Nothing to compare when it's too long (past CleanupDiff.MaxCells: two texts of some 20,000 characters
                     // that differ throughout, rare): the raw transcript is all there is.
-                    selector.SelectedItem = rawItem;
+                    selector.Selected = rawIndex;
                     selector.IsEnabled = false;
                     shown.Child = new StackPanel
                     {
@@ -1782,7 +1789,7 @@ public sealed class HistoryPage : PageBase
                 rendering = false;
             }
         }
-        selector.SelectionChanged += (_, _) => Render();
+        selector.SelectionChanged = _ => Render();
         // A picture is taken with it drawn; a short one that's been compared before shows with the text, with no flicker.
         if (UISnapshots.Active) ready = Comparison(record);
         else if (KnownComparison(record) is { IsCompletedSuccessfully: true } known && known.Result is { Blocks.IsLong: false }) ready = known;
@@ -1832,7 +1839,7 @@ public sealed class HistoryPage : PageBase
     /// The segments in the reading style, selectable: removed words struck through in grey, added ones underlined on an
     /// amber tint, with Narrator's summary as its name. The short comparison's text, and each changed block's in a long one.
     /// </summary>
-    private static TextBlock ChangesText(IReadOnlyList<CleanupDiff.Segment> segments)
+    internal static TextBlock ChangesText(IReadOnlyList<CleanupDiff.Segment> segments)
     {
         var text = new TextBlock { TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
         Ui.Style(text, TextRole.Reading);
@@ -1911,6 +1918,8 @@ public sealed class HistoryPage : PageBase
         private ScrollViewer? _scroll;
         /// <summary>Scrolling doesn't move <see cref="Current"/> until then: a go's own scroll is under way.</summary>
         private DateTime _settling = DateTime.MinValue;
+        /// <summary>A <see cref="Spot"/> is on its way.</summary>
+        private bool _spotting;
 
         /// <summary>How many changed blocks the comparison has while it shows; 0 when none shows.</summary>
         public int Count { get; private set; }
@@ -1931,8 +1940,22 @@ public sealed class HistoryPage : PageBase
         public void Attach(ScrollViewer scroll)
         {
             _scroll = scroll;
-            scroll.ViewChanged += (_, _) => Spot();
-            scroll.SizeChanged += (_, _) => Spot();
+            scroll.ViewChanged += (_, _) => SpotSoon();
+            scroll.SizeChanged += (_, _) => SpotSoon();
+        }
+
+        /// <summary>
+        /// One <see cref="Spot"/> for all that moved in this turn of the UI thread (WO-197), and after its layout, not in
+        /// it: what it says goes on the bar, which is laid out with the text.
+        /// </summary>
+        private void SpotSoon()
+        {
+            if (_spotting || Count == 0 || _scroll is not { } scroll) return;
+            _spotting = scroll.DispatcherQueue.TryEnqueue(() =>
+            {
+                _spotting = false;
+                Spot();
+            });
         }
 
         /// <summary>A long comparison shows, with these blocks; <paramref name="views"/> gives its changed blocks shown.</summary>
@@ -2295,7 +2318,7 @@ public sealed class HistoryPage : PageBase
                                   L("、", ", "));
 
     /// <summary>"Removed 4 words · added 1", counted as Home counts words (a Chinese character is one); null when only whitespace changed.</summary>
-    private static string? CleanupCaption(List<CleanupDiff.Segment> segments)
+    internal static string? CleanupCaption(List<CleanupDiff.Segment> segments)
     {
         if (!CleanupDiff.HasChanges(segments)) return null;
         var (removed, added) = CleanupDiff.Summary(segments);
@@ -2316,7 +2339,8 @@ public sealed class HistoryPage : PageBase
     private static string Preview(DictationRecord record)
     {
         // A dictated list reads as its items, as on Home ("release: · Update the changelog · Tag the build").
-        if (record.OutputText.Length > 0) return ListLine.Of(record.OutputText);
+        // Only its start: two lines show, and a list of long dictations isn't measured to their ends (WO-197).
+        if (record.OutputText.Length > 0) return ListLine.StartOf(record.OutputText);
         return record.Status switch
         {
             DictationStatus.Recording => L("正在录音…", "Recording…"),
@@ -2380,7 +2404,8 @@ public sealed class HistoryPage : PageBase
         var text = Ui.Text(name, TextRole.Detail, Sheet.SecondaryBrush);
         text.TextTrimming = TextTrimming.CharacterEllipsis;
         text.MaxLines = 1;
-        return new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S, Children = { Ui.Icon(Glyphs.Page, IconSize.Small, Sheet.SecondaryBrush), text } };
+        ToolTipService.SetToolTip(text, name);
+        return TextRow.After(Ui.Icon(Glyphs.Page, IconSize.Small, Sheet.SecondaryBrush), text, Space.S);
     }
 
     /// <summary>How far a file being transcribed has got: a bar when that can be measured, moving dots otherwise.</summary>
@@ -2953,6 +2978,10 @@ public sealed class HistoryPage : PageBase
         var fade = PageFade(DetailFade, BarBand);
         Grid.SetRow(fade, 2);
         layout.Children.Add(fade);
+        // Docked, the text ends above the bar, so the fade alone stands there (WO-191: a line was cut through its middle).
+        var dockedFade = PageFade(DetailFade);
+        Grid.SetRow(dockedFade, 2);
+        layout.Children.Add(dockedFade);
         // Centred under the text's column (WO-99), not the whole pane.
         var barHost = TextColumn(floating);
         barHost.VerticalAlignment = VerticalAlignment.Bottom;
@@ -2964,7 +2993,9 @@ public sealed class HistoryPage : PageBase
         {
             Grid.SetRow(barHost, docked ? 3 : 2);
             fade.Visibility = docked ? Visibility.Collapsed : Visibility.Visible;
-            body.Padding = new Thickness(Space.L, Space.L, Space.L, Space.L + (docked ? 0 : BarClearance));
+            dockedFade.Visibility = docked ? Visibility.Visible : Visibility.Collapsed;
+            // Scrolled to its end, the last line stands clear of the fade.
+            body.Padding = new Thickness(Space.L, Space.L, Space.L, docked ? DetailFade + Space.S : Space.L + BarClearance);
             floating.Margin = new Thickness(Space.L, docked ? Space.S : 0, Space.L, Space.L);
         };
         _dockBar(_layout.Compact);
@@ -2978,6 +3009,9 @@ public sealed class HistoryPage : PageBase
                 measured = true;
                 // With "Copy", and with "Copied", the label the confirmation shows for 1.5 s.
                 labelledWidth = MeasureLabelled();
+                // As tall without its labels (WO-197): docked, the bar takes its height from the text's, whose place in the
+                // changes it shows, so it mustn't grow or shrink with that.
+                leading.MinHeight = leading.DesiredSize.Height;
                 copyAction.Rename(L("已复制", "Copied"));
                 copiedWidth = MeasureLabelled();
                 if (!copying) copyAction.Rename(L("复制", "Copy"));
@@ -3384,7 +3418,7 @@ public sealed class HistoryPage : PageBase
             if (skippedLine != null) content.Children.Insert(1, skippedLine);
             if (issue is { } missing) content.Children.Add(new NoticeBar(Glyphs.Warning, Tint.Orange, missing.Message));
             content.Children.Add(Ui.Text(L("结果保存在历史记录里，不会粘贴。", "The text is kept in History; nothing is pasted."), TextRole.Caption,
-                                         Ui.Tertiary, wrap: true));
+                                         Ui.Secondary, wrap: true));
             var dialog = new ContentDialog
             {
                 XamlRoot = XamlRoot,

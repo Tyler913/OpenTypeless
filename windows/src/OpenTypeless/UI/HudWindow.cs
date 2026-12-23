@@ -316,10 +316,8 @@ public sealed class HudWindow : Window
         TrimAudit.Expected(_preview);
         Title = "OpenTypeless HUD";
         Hwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
-        WindowHelpers.MakeFloating(this);
-        // No frame at all: the window region cuts the capsule out, and Windows would otherwise still draw its thin border
-        // (a white ring round the capsule).
-        if (AppWindow.Presenter is OverlappedPresenter presenter) presenter.SetBorderAndTitleBar(false, false);
+        // No frame: the window region cuts the capsule out of what's inside it, its line of one pixel left out.
+        WindowHelpers.MakeFloating(this, border: false);
         var noBorder = Win32.DWMWA_COLOR_NONE;
         Win32.DwmSetWindowAttribute(Hwnd, Win32.DWMWA_BORDER_COLOR, ref noBorder, sizeof(uint)); // Windows 11 only
         // Nor its drop shadow: Windows 11 draws that with its rounded corners, round the whole window (a rectangle with
@@ -1038,9 +1036,8 @@ internal sealed class ProgressArc
         _shape.StrokeThickness = 0;
         _shape.StrokeStartCap = CompositionStrokeCap.Round;
         _shape.StrokeEndCap = CompositionStrokeCap.Round;
-        // The ellipse starts at three o'clock: turned a quarter back, it starts at the top.
-        _shape.CenterPoint = center;
-        _shape.RotationAngleInDegrees = -90;
+        // The compositor's ellipse starts at twelve o'clock and goes clockwise, as macOS' ring does: it isn't turned
+        // (WO-191; a quarter turn back, which Direct2D's own ellipse would need, had it start at nine).
         var visual = compositor.CreateShapeVisual();
         visual.Size = new Vector2((float)size);
         visual.Shapes.Add(_shape);

@@ -1510,7 +1510,8 @@ public sealed partial class SessionController
             var ownModel = CustomModes.Model(custom, _settings.PolishProvider);
             if (ownModel != null) Note($"mode model: {ownModel}");
             else if (custom.Model != null) Note("mode model: another provider's → the clean-up's");
-            var released = new ModeSpeculation(layout.Text, custom.Id, custom.Instruction, translation?.Id, modeContextText, ownModel ?? "");
+            var released = new ModeSpeculation(layout.Text, custom.Id, custom.Instruction, translation?.Id, modeContextText, ownModel ?? "",
+                                               _settings.AboutMe, custom.Examples);
             SpeculativeMode? takenOver = null;
             if (_speculativeMode is { } speculativeMode)
             {
@@ -2109,18 +2110,19 @@ public sealed partial class SessionController
             throw ApiException.MissingApiKey(_settings.PolishProvider.DisplayName());
         }
         var primary = Route(endpoint, _settings.PolishModel, instructions, null, selection: selection, ask: true);
-        primary = primary with { Options = primary.Options with { Earlier = earlier } };
+        // WO-186: who is asking, as data; its own block in the system message.
+        primary = primary with { Options = primary.Options with { Earlier = earlier, AboutMe = _settings.AboutMe } };
         var backup = _settings.PolishBackupEndpoint is { } backupEndpoint
             ? Route(backupEndpoint, _settings.PolishBackupModel, instructions, null, selection: selection, ask: true)
             : null;
-        if (backup != null) backup = backup with { Options = backup.Options with { Earlier = earlier } };
+        if (backup != null) backup = backup with { Options = backup.Options with { Earlier = earlier, AboutMe = _settings.AboutMe } };
         return await AskCommand.Run(question, primary, backup, onPartial, token);
     }
 
     /// <summary>
     /// The answer to <paramref name="body"/> by custom mode <paramref name="mode"/> (WO-124, see <see cref="CustomModes.Run"/>):
-    /// one request, with the backup route behind it, the instruction in its own prompt (<see cref="CustomModePrompt"/>).
-    /// Neither the cursor's surroundings nor the speaker's style preferences go with it: the instruction is the speaker's own.
+    /// one request, with the backup route behind it, the instruction in its own prompt (<see cref="CustomModePrompt"/>),
+    /// with who is speaking (Style's About me, WO-186). Neither the cursor's surroundings nor the speaker's style preferences go with it: the instruction is the speaker's own.
     /// </summary>
     /// <remarks><paramref name="context"/>: the selection or the clipboard the mode takes (WO-152), "" for none, as a redo
     /// sends. <paramref name="meter"/>: a redo's, told what each request is billed at (WO-167).</remarks>
@@ -2151,7 +2153,7 @@ public sealed partial class SessionController
         var backup = _settings.PolishBackupEndpoint is { } backupEndpoint
             ? Route(backupEndpoint, _settings.PolishBackupModel, "", null, spokenLanguage: dictation.Language)
             : null;
-        return CustomModes.Routes(primary, backup, mode, dictation.AppPreferences, context);
+        return CustomModes.Routes(primary, backup, mode, dictation.AppPreferences, context, _settings.AboutMe);
     }
 
     /// <summary>
@@ -2381,7 +2383,8 @@ public sealed partial class SessionController
         var modeContextText = SpeculativeModeContext(custom);
         var contextReady = ModeContextReady(custom);
         var key = upcoming is null ? null : new ModeSpeculation(upcoming.Text, custom.Id, custom.Instruction, Context: modeContextText,
-                                                                Model: CustomModes.Model(custom, _settings.PolishProvider) ?? "");
+                                                                Model: CustomModes.Model(custom, _settings.PolishProvider) ?? "", AboutMe: _settings.AboutMe,
+                                                                Examples: custom.Examples);
         if (upcoming != null && key != null && _speculativeMode is { } running && running.Layout == upcoming
             && ModeSpeculation.Reuses(running.Key, key)) return;
         if (_speculativeMode != null && transcript is null) Note("mode request started ahead of time dropped (speaker went on)");

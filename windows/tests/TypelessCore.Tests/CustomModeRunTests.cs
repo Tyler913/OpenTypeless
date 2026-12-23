@@ -278,7 +278,11 @@ public class CustomModeRunTests
     private static Task<TrialOutcome> Try(CustomMode mode, MockChatServer server, List<string[]> counted, CancellationToken token = default)
     {
         var (primary, backup) = CustomModes.Routes(server.Route("clean"), server.Route("backup"), mode);
-        return Trial.Run(billed => counted.Add(billed.Select(b => b.Model).ToArray()),
+        return Trial.Run(billed =>
+                         {
+                             counted.Add(billed.Select(b => b.Model).ToArray());
+                             return 0.25;
+                         },
                          (meter, stop) => CustomModes.Run(Transcript, primary, backup, null, stop, meter: meter), token);
     }
 
@@ -290,6 +294,7 @@ public class CustomModeRunTests
         var counted = new List<string[]>();
         var answer = Assert.IsType<TrialOutcome.Answered>(await Try(Own, server, counted));
         Assert.Equal(("Notes: Thursday.", "own", ProviderId.OpenRouter, false), (answer.Text, answer.Model, answer.Provider, answer.IsPartial));
+        Assert.Equal(0.25, answer.Cost);
         Assert.True(answer.Seconds >= 0);
         Assert.Equal(["own"], server.Requested);
         Assert.Equal(["own"], Assert.Single(counted));

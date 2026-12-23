@@ -128,7 +128,10 @@ public enum SettingsIndex {
         page("keys", ("按键与模式", "Keys & modes"), "shortcut, shortcuts, keyboard, keys, modes, ask, translate, edit selection, 快捷键, 按键, 模式", .both),
         section("keys", ("听写快捷键", "Dictation shortcut"), "hotkey, push to talk, hold, 热键, 按住", .both),
         row("keys", ("听写快捷键", "Dictation shortcut"), ("开始听写", "Start dictating"), "record, key, preset, reset, 录制, 按键", .both),
-        section("keys", ("模式", "Modes"), "modes, ask, translate, edit selection, 模式", .both),
+        section("keys", ("模式", "Modes"), "modes, dictate, ask, translate, edit selection, 模式", .both),
+        row("keys", ("模式", "Modes"), ("听写", "Dictate"), "dictation, dictation mode, speak, talk, 口述, 说话", .both),
+        row("keys", ("听写", "Dictate"), ("整理强度", "Clean-up strength"), "strength, clean up with ai, ai clean-up, cleanup, polish, light, standard, polished, before, after, 强度, AI 整理, 整理, 润色, 轻度, 标准, AI 整形, AI 다듬기, Limpieza con IA, Limpeza com IA, Очистка ИИ, Nettoyage par IA, KI-Bereinigung", .both),
+        row("keys", ("听写", "Dictate"), ("在这里试试", "Try it here"), "try it, try, test, sample, trial, 试一下, 试用, 测试", .both),
         row("keys", ("模式", "Modes"), ("提问", "Ask"), "question, answer, assistant, common keys, 问题, 回答", .both),
         row("keys", ("模式", "Modes"), ("编辑选中文字", "Edit selection"), "command mode, edit selected text by voice, command, selection, rewrite, 编辑模式, 用语音编辑选中的文字, 编辑", .both),
         row("keys", ("编辑选中文字", "Edit selection"), ("切换键", "Switch key"), "modifier, key, command mode, 切换", .both),
@@ -171,7 +174,10 @@ public enum SettingsIndex {
         row("words", ("词汇表", "Vocabulary"), ("从我的修改中学习", "Learn from my corrections"), "learn, learned words, corrections, edits, spelling, 学习, 修改, 拼写", .both),
         section("words", ("快捷短语", "Snippets"), "text expansion, phrases, templates, 短语", .both),
         page("style", ("风格", "Style"), "tone, writing, vocabulary & style, 词汇与风格, 语气", .both),
-        section("style", ("AI 整理", "AI clean-up"), "strength, clean up with ai, polish, light, standard, polished, before, after, 整理强度, 强度, 润色, 轻度, 标准", .both),
+        section("style", ("关于我", "About me"), "about me, who i am, 个人信息, 自我介绍", .both),
+        row("style", ("关于我", "About me"), ("你的名字", "Your name"), "name, my name, full name, 名字, 姓名", .both),
+        row("style", ("关于我", "About me"), ("你的落款", "How you sign off"), "signature, sign off, sign-off, signoff, closing, regards, best regards, 签名, 署名, 落款, Signatur, Unterschrift, firma, assinatura, подпись, 서명", .both),
+        row("style", ("关于我", "About me"), ("你的工作", "What you do"), "job, work, occupation, profession, role, 职业, 工作", .both),
         section("style", ("整理偏好（可选）", "Clean-up preferences (optional)"), "instructions, prompt, tone, 提示词", .both),
         section("style", ("写作风格", "Writing style"), "tone, style, 风格", .both),
         row("style", ("写作风格", "Writing style"), ("学习我的写作风格", "Learn my writing style"), "learn my style, learn, style, tone, 学习", .both),
@@ -317,10 +323,12 @@ public enum SettingsIndex {
         return nil
     }
 
-    /// Compatibility-decomposed (full-width letters become ASCII, accents come apart), without the accents, in lower case.
+    /// Compatibility-decomposed (full-width letters become ASCII, accents come apart), without the accents, in lower case,
+    /// and with ’ as the straight apostrophe a keyboard types ("d'écriture", WO-193).
     static func normalized(_ text: String) -> [Unicode.Scalar] {
         text.decomposedStringWithCompatibilityMapping.lowercased().unicodeScalars
             .filter { $0.properties.generalCategory != .nonspacingMark }
+            .map { (scalar: Unicode.Scalar) -> Unicode.Scalar in scalar == "\u{2019}" ? "'" : scalar }
     }
 
     private static func isWordCharacter(_ scalar: Unicode.Scalar) -> Bool {

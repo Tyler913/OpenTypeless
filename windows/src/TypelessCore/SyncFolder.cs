@@ -27,8 +27,13 @@ public static class SyncFolder
     public const string FileName = "OpenTypeless-sync.json";
     public const string Format = "OpenTypeless sync";
     public const long Version = 1;
-    /// <summary>What is synced, in the order the file lists it.</summary>
-    public static readonly string[] Collections = ["vocabulary", "learned", "forgotten", "snippets", "profiles", "settings"];
+    /// <summary>
+    /// What is synced, in the order the file lists it. "aboutMe" (WO-186) is a collection of its own and not more of
+    /// "settings": a version from before it keeps a collection it doesn't know as it is, but would take a setting it doesn't
+    /// know for one removed there. "starred" (WO-196), the words to always get right, stands after "vocabulary", whose words
+    /// they are: <see cref="MakePlan"/> goes by this order.
+    /// </summary>
+    public static readonly string[] Collections = ["vocabulary", "learned", "forgotten", "snippets", "profiles", "settings", "aboutMe", "starred"];
     /// <summary>The clean-up preferences that are synced.</summary>
     public static readonly string[] SettingNames = ["extraInstructions", "styleNote"];
     /// <summary>How long a tombstone is kept: a computer that hasn't synced for longer may bring a removed entry back.</summary>
@@ -76,12 +81,12 @@ public static class SyncFolder
     /// </summary>
     internal static HashSet<string> KnownFields(string collection, string platform) => collection switch
     {
-        "vocabulary" => ["text"],
+        "vocabulary" or "starred" => ["text"],
         "learned" => ["term", "heardAs", "learnedAt"],
         "forgotten" => ["term"],
         "snippets" => ["trigger", "expansion"],
-        "profiles" => ["name", "instructions", "polish", "strength", "pressEnter", "language", "layout", AppField(platform)],
-        "settings" => ["name", "value"],
+        "profiles" => ["name", "instructions", "polish", "strength", "pressEnter", "language", "layout", "modeID", AppField(platform)],
+        "settings" or "aboutMe" => ["name", "value"],
         _ => [],
     };
 
@@ -99,6 +104,7 @@ public static class SyncFolder
         switch (collection)
         {
             case "vocabulary":
+            case "starred":
             {
                 if (Text("text") is not { } entry) return null;
                 var normalized = VocabularyEntry.Normalized(entry);
@@ -122,6 +128,8 @@ public static class SyncFolder
             }
             case "settings":
                 return Text("name") is { } setting && SettingNames.Contains(setting) ? setting : null;
+            case "aboutMe":
+                return Text("name") is { } about && Enum.GetValues<AboutMeField>().Any(f => AboutMe.RawValue(f) == about) ? about : null;
             default:
                 return null;
         }
@@ -166,6 +174,9 @@ public static class SyncFolder
 
     public static JsonObject VocabularyValue(string entry) => new() { ["text"] = VocabularyEntry.Normalized(entry) };
 
+    /// <summary>A word to always get right (WO-196), by its entry in the vocabulary.</summary>
+    public static JsonObject StarredValue(string entry) => new() { ["text"] = WordList.StarKey(entry) };
+
     public static JsonObject LearnedValue(string term, IEnumerable<string> heardAs, DateTimeOffset learnedAt) => new()
     {
         ["term"] = term,
@@ -179,6 +190,9 @@ public static class SyncFolder
 
     public static JsonObject SettingValue(string name, string value) => new() { ["name"] = name, ["value"] = value };
 
+    /// <summary>A field of About me (WO-186).</summary>
+    public static JsonObject AboutMeValue(AboutMeField field, string value) => SettingValue(AboutMe.RawValue(field), value);
+
     /// <summary>A profile as the file keeps it: by name, with this platform's app, and its overrides as the profile saves them.</summary>
     public static JsonObject ProfileValue(AppProfile profile, string platform)
     {
@@ -188,6 +202,28 @@ public static class SyncFolder
         json[AppField(platform)] = profile.App;
         if (json["instructions"] is null) json["instructions"] = "";
         return json;
+    }
+
+    /// <summary>
+    /// <paramref name="snapshot"/> with the modes its app profiles lost: until 3.23.0 a sync left out a profile's
+    /// <c>modeID</c> and so took it off this computer, while <paramref name="state"/>, what the last sync held, kept it. A
+    /// profile without one takes that one back. For the first sync after the update only: later, a profile without a mode is
+    /// one the speaker took it off.
+    /// </summary>
+    public static Dictionary<string, List<Item>> RestoringModes(IReadOnlyDictionary<string, List<Item>> snapshot,
+                                                                IReadOnlyDictionary<string, Dictionary<string, Entry>> state)
+    {
+        var result = snapshot.ToDictionary(c => c.Key, c => c.Value);
+        if (!result.TryGetValue("profiles", out var items) || !state.TryGetValue("profiles", out var saved)) return result;
+        result["profiles"] = items.Select(item =>
+        {
+            if (item.Value["modeID"] is not null || !saved.TryGetValue(item.Key, out var entry)
+                || StringOf(entry.Value?["modeID"]) is not { Length: > 0 } mode) return item;
+            var value = (JsonObject)item.Value.DeepClone();
+            value["modeID"] = mode;
+            return item with { Value = value };
+        }).ToList();
+        return result;
     }
 
     /// <summary>The profile a value is on <paramref name="platform"/>, with <paramref name="id"/>; null when it has no app here.</summary>
@@ -232,7 +268,7 @@ public static class SyncFolder
     /// be, so a computer that joins doesn't blank what the others have.
     /// </summary>
     internal static bool IsDefault(string collection, JsonObject value) =>
-        collection == "settings" && (StringOf(value["value"]) ?? "").Trim().Length == 0;
+        collection is "settings" or "aboutMe" && (StringOf(value["value"]) ?? "").Trim().Length == 0;
 
     // MARK: Stamping and merging
 
@@ -421,14 +457,28 @@ public static class SyncFolder
         public bool IsEmpty => Added == 0 && Updated == 0 && Removed == 0 && OverLimit == 0;
     }
 
+    /// <summary>
+    /// A word that's gone takes its star along (WO-196), also when an older version, which doesn't know the stars, or a
+    /// computer that hadn't seen the star removed it. From the merged entries alone, so every computer comes to the same.
+    /// </summary>
+    private static void DropStars(Dictionary<string, Dictionary<string, Entry>> entries)
+    {
+        if (!entries.TryGetValue("vocabulary", out var words) || !entries.TryGetValue("starred", out var stars)) return;
+        foreach (var (key, star) in stars.ToList())
+        {
+            if (star.IsDeleted || !words.TryGetValue(key, out var word) || !word.IsDeleted) continue;
+            stars[key] = new Entry(null, Math.Max(word.UpdatedAt, star.UpdatedAt + 1), word.Device, star.UpdatedAt, null, star.Extra);
+        }
+    }
+
     /// <param name="Entries">The merged entries: what the file holds.</param>
     /// <param name="Live">
     /// What the app holds afterwards, by collection: its own items in its order, updated, without the removed ones, then
     /// the new ones, oldest first.
     /// </param>
     /// <param name="State">
-    /// This computer's new state: <paramref name="Entries"/> without the vocabulary terms left out for the limit, so the
-    /// next sync doesn't take them for terms removed here (and tombstone them on every computer).
+    /// This computer's new state: <paramref name="Entries"/> without the vocabulary terms (and stars) left out for the limit,
+    /// so the next sync doesn't take them for terms removed here (and tombstone them on every computer).
     /// </param>
     public sealed record Plan(Dictionary<string, Dictionary<string, Entry>> Entries, Dictionary<string, List<Item>> Live, Changes Changes,
                               Dictionary<string, Dictionary<string, Entry>> State);
@@ -437,7 +487,8 @@ public static class SyncFolder
     /// One sync: this computer's changes since <paramref name="state"/>, merged with what the folder holds
     /// (<paramref name="remotes"/>, the file and any conflicted copies). The vocabulary takes new terms only up to
     /// <paramref name="vocabularyLimit"/>, the newest first; the rest stay in the file, neither added here nor removed there
-    /// (<see cref="Changes.OverLimit"/>).
+    /// (<see cref="Changes.OverLimit"/>). So do stars past <see cref="WordList.StarLimit"/>, and those of words left out here
+    /// (WO-196).
     /// <para>
     /// <paramref name="dismissals"/> are the kept versions dismissed here (WO-86, WO-92): "collection/key" with the
     /// <c>UpdatedAt</c> of the version listed. Each is stamped again as a change made here, with the same value and nothing
@@ -484,6 +535,7 @@ public static class SyncFolder
             dismissedEntries[dismissedKey] = new Entry((JsonObject?)dismissedEntry.Value?.DeepClone(), Math.Max(now, dismissedEntry.UpdatedAt + 1),
                                                        device, dismissedEntry.UpdatedAt, null, dismissedEntry.Extra);
         }
+        DropStars(merged);
         var live = new Dictionary<string, List<Item>>();
         int added = 0, updated = 0, removed = 0, overLimit = 0;
         var newState = merged.ToDictionary(c => c.Key, c => new Dictionary<string, Entry>(c.Value));
@@ -522,6 +574,14 @@ public static class SyncFolder
                     newOnes.RemoveRange(0, left);
                     overLimit += left;
                 }
+            }
+            if (collection == "starred")
+            {
+                var words = live.TryGetValue("vocabulary", out var here) ? here.Select(item => item.Key).ToHashSet() : null;
+                var kept = newOnes.Where(e => words is null || words.Contains(e.Key)).TakeLast(Math.Max(0, WordList.StarLimit - result.Count)).ToList();
+                var keptKeys = kept.Select(e => e.Key).ToHashSet();
+                foreach (var (leftKey, _) in newOnes.Where(e => !keptKeys.Contains(e.Key))) newState[collection].Remove(leftKey);
+                newOnes = kept;
             }
             foreach (var (key, entry) in newOnes)
             {
@@ -646,7 +706,7 @@ public static class SyncFolder
     {
         var field = collection switch
         {
-            "vocabulary" => "text",
+            "vocabulary" or "starred" => "text",
             "learned" or "forgotten" => "term",
             "snippets" => "trigger",
             _ => "name",
@@ -669,6 +729,7 @@ public static class SyncFolder
         switch (collection)
         {
             case "vocabulary":
+            case "starred":
                 return Shortened(StringOf(value["text"]) ?? "");
             case "forgotten":
                 return Shortened(StringOf(value["term"]) ?? "");
@@ -681,6 +742,7 @@ public static class SyncFolder
             case "snippets":
                 return Shortened(StringOf(value["expansion"]) ?? "");
             case "settings":
+            case "aboutMe":
                 return Shortened(StringOf(value["value"]) ?? "");
             case "profiles":
             {

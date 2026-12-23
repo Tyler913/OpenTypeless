@@ -46,7 +46,7 @@ public sealed class AIProvidersPage : PageBase
     }
 
     /// <summary>A Fix for a provider without a key lands on the banner that asks for it, not on the provider's row (WO-181).</summary>
-    protected override bool LandOnOwn(string section, string? row) => row == null && _models.LandOnMissingKey(section);
+    protected override bool LandOnOwn(SettingsAnchor anchor, double? offset) => anchor.Row == null && _models.LandOnMissingKey(anchor.Section);
 
     protected override bool RevealForLanding(string section, string? row) =>
         _models.RevealPart(section, row) || _providers.RevealPart(section, row);

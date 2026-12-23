@@ -38,6 +38,10 @@ final class AppSettings: ObservableObject {
     @AppStorage("language") var sttLanguage: String = ""
     @AppStorage("vocabulary") var vocabulary: String = "Claude, OpenRouter, SwiftUI, GitHub, Typeless"
     @AppStorage("extraInstructions") var extraInstructions: String = ""
+    /// Style's About me (WO-186), as it was typed; `aboutMe` is what's sent. Never logged.
+    @AppStorage("aboutMeName") var aboutMeName: String = ""
+    @AppStorage("aboutMeSignOff") var aboutMeSignOff: String = ""
+    @AppStorage("aboutMeWork") var aboutMeWork: String = ""
     @AppStorage("playSounds") var playSounds: Bool = true
     @AppStorage("restoreClipboard") var restoreClipboard: Bool = true
     /// A dictation that goes to the clipboard because there's nowhere to type is also added to the Scratchpad (see
@@ -129,6 +133,8 @@ final class AppSettings: ObservableObject {
     @AppStorage("syncFolder") var syncFolder: String = ""
     /// Learned terms the user removed; never learned again (lowercased).
     private var forgottenTerms: Set<String>
+    /// The words to always get right (WO-196) as they're stored; `starredWords` are the ones that count.
+    @Published private(set) var storedStars: [String]
     /// Spoken shortcuts: a trigger said in a dictation is replaced by its expansion (see SnippetExpander). None at first.
     @Published private(set) var snippets: [Snippet]
 
@@ -155,11 +161,16 @@ final class AppSettings: ObservableObject {
     /// The same as saved, changed one entry at a time (see `StoredEntries`), so one saved by a newer version, or one
     /// that can't be read, is kept as it is.
     private var storedShortcuts: Data?
-    /// The speaker's own modes (WO-124, see `CustomModes`), in the order they were made; none at first, at most 6.
+    /// The speaker's own modes (WO-124, see `CustomModes`), in the speaker's order (WO-188: as they were made until one is
+    /// moved), which every list of them follows; none at first, at most 6.
     @Published private(set) var customModes: [CustomMode] = []
     /// Which mode each key slot (1 to 6, `ShortcutAction.customMode1` …) is bound to, by the mode's `id`. The keys
     /// themselves are the slots' shortcuts, in `shortcuts`.
     @Published private(set) var customModeSlots: [Int: String] = [:]
+    /// A mode made blank that has no instruction of the speaker's yet (WO-188), by its ID: it's among `customModes`, so its
+    /// editor works as any mode's, but isn't saved until it has one or its editor is left with it kept
+    /// (`finishCustomMode`), so quitting leaves nothing behind and the sync folder never sees it.
+    private var unfinishedCustomMode: String?
 
     private init() {
         // Loaded even when OPENROUTER_API_KEY is set: it only stands in for the OpenRouter key, and the app launched
@@ -170,6 +181,7 @@ final class AppSettings: ObservableObject {
         learnedTerms = UserDefaults.standard.data(forKey: "learnedVocabulary")
             .flatMap { try? JSONDecoder().decode([LearnedTerm].self, from: $0) } ?? []
         forgottenTerms = Set(UserDefaults.standard.stringArray(forKey: "forgottenVocabulary") ?? [])
+        storedStars = UserDefaults.standard.stringArray(forKey: "starredVocabulary") ?? []
         let savedSnippets = UserDefaults.standard.data(forKey: "snippets").map(Snippet.list(from:))
         snippets = savedSnippets?.snippets ?? []
         modelPrices = UserDefaults.standard.data(forKey: "modelPrices")
@@ -201,6 +213,7 @@ final class AppSettings: ObservableObject {
         learnedTerms = UserDefaults.standard.data(forKey: "learnedVocabulary")
             .flatMap { try? JSONDecoder().decode([LearnedTerm].self, from: $0) } ?? []
         forgottenTerms = Set(UserDefaults.standard.stringArray(forKey: "forgottenVocabulary") ?? [])
+        storedStars = UserDefaults.standard.stringArray(forKey: "starredVocabulary") ?? []
         snippets = UserDefaults.standard.data(forKey: "snippets").map(Snippet.list(from:))?.snippets ?? []
         modelPrices = UserDefaults.standard.data(forKey: "modelPrices")
             .flatMap { try? JSONDecoder().decode([String: ModelPrice].self, from: $0) } ?? [:]
@@ -283,9 +296,9 @@ final class AppSettings: ObservableObject {
     }
 
     /// Adds a mode, on and bound to the first free slot (its key still to be recorded). nil, and nothing added, when it
-    /// can't be one (see `CustomModes.validate`).
+    /// can't be one (see `CustomModes.validate`). `unfinished`: made blank, and not saved yet (`unfinishedCustomMode`).
     @discardableResult
-    func addCustomMode(name: String, instruction: String) -> CustomMode? {
+    func addCustomMode(name: String, instruction: String, unfinished: Bool = false) -> CustomMode? {
         guard CustomModes.validate(name: name, instruction: instruction, existing: customModes) == nil,
               let slot = CustomModes.freeSlot(customModeSlots) else { return nil }
         let mode = CustomMode(name: CustomModes.trimmedName(name), instruction: CustomModes.trimmedInstruction(instruction))
@@ -293,8 +306,25 @@ final class AppSettings: ObservableObject {
         customModeSlots[slot] = mode.id
         // A key left on the free slot by a mode deleted long ago isn't this one's.
         if let action = ShortcutAction.customMode(slot) { setShortcut(nil, for: action) }
+        unfinishedCustomMode = unfinished ? mode.id : nil
         saveCustomModes()
         return mode
+    }
+
+    /// A mode made blank is kept as it is now (WO-188): saved from here on.
+    func finishCustomMode(_ id: String) {
+        guard unfinishedCustomMode == id else { return }
+        unfinishedCustomMode = nil
+        saveCustomModes()
+    }
+
+    /// Moves the mode with `id` `steps` places down the list, up when negative (WO-188); false when it can't go there.
+    @discardableResult
+    func moveCustomMode(_ id: String, by steps: Int) -> Bool {
+        guard ModeList.canMove(id, by: steps, in: customModes) else { return false }
+        customModes = ModeList.moved(id, by: steps, in: customModes)
+        saveCustomModes()
+        return true
     }
 
     /// Changes the mode with `mode.id` to `mode`, trimmed; false, and nothing changed, when it can't be one.
@@ -303,6 +333,10 @@ final class AppSettings: ObservableObject {
         guard let index = customModes.firstIndex(where: { $0.id == mode.id }),
               CustomModes.validate(name: mode.name, instruction: mode.instruction, existing: customModes,
                                    editing: mode.id) == nil else { return false }
+        // A blank mode is one of the speaker's as soon as it has an instruction of theirs (WO-188).
+        if unfinishedCustomMode == mode.id, customModes[index].instruction != CustomModes.trimmedInstruction(mode.instruction) {
+            unfinishedCustomMode = nil
+        }
         // Its context (WO-152) is kept as it's given; "nothing" is kept as none. Its model (WO-161) trimmed, blank as none,
         // and the clean-up provider's when it was changed just now (WO-166).
         customModes[index] = CustomModes.updated(mode, was: customModes[index], provider: polishProvider)
@@ -333,6 +367,8 @@ final class AppSettings: ObservableObject {
         guard let removal = UndoableRemoval<CustomMode>.remove(from: &customModes, where: { $0.id == id }) else { return nil }
         if let bound { customModeSlots[bound] = nil }
         if let action { setShortcut(nil, for: action) }
+        // A blank one (WO-188) that Undo brings back is saved as any other.
+        if unfinishedCustomMode == id { unfinishedCustomMode = nil }
         saveCustomModes()
         return CustomModeRemoval(removal: removal, slot: bound, key: key)
     }
@@ -366,6 +402,9 @@ final class AppSettings: ObservableObject {
     /// is now, and saved so (WO-166): a later switch then leaves the mode on the clean-up's model instead of asking the new
     /// provider for it.
     private func loadCustomModes() {
+        // A blank mode being written (WO-188) outlasts what the sync folder brings: its editor is open.
+        let blank = customMode(id: unfinishedCustomMode)
+        let blankSlot = blank.flatMap { self.slot(of: $0.id) }
         let saved = CustomModes.decode(UserDefaults.standard.data(forKey: "customModes")).modes
         // As stored, which an import has just written.
         let provider = UserDefaults.standard.string(forKey: "polishProvider").flatMap { ProviderID(rawValue: $0) } ?? .openrouter
@@ -375,13 +414,20 @@ final class AppSettings: ObservableObject {
         var slots: [Int: String] = [:]
         for (key, id) in stored { if let slot = Int(key) { slots[slot] = id } }
         customModeSlots = CustomModes.boundSlots(slots, modes: customModes)
+        guard let blank, let blankSlot, customModeSlots[blankSlot] == nil, customModes.count < CustomModes.limit else {
+            unfinishedCustomMode = nil
+            return
+        }
+        customModes.append(blank)
+        customModeSlots[blankSlot] = blank.id
     }
 
     private func saveCustomModes() {
         customModeSlots = CustomModes.boundSlots(customModeSlots, modes: customModes)
-        UserDefaults.standard.set(CustomModes.encode(customModes), forKey: "customModes")
+        let saved = customModes.filter { $0.id != unfinishedCustomMode }
+        UserDefaults.standard.set(CustomModes.encode(saved), forKey: "customModes")
         var stored: [String: String] = [:]
-        for (slot, id) in customModeSlots { stored[String(slot)] = id }
+        for (slot, id) in customModeSlots where id != unfinishedCustomMode { stored[String(slot)] = id }
         UserDefaults.standard.set(stored, forKey: "customModeSlots")
     }
 
@@ -623,6 +669,9 @@ final class AppSettings: ObservableObject {
         UserDefaults.standard.set(openRouterHosts, forKey: "openRouterHosts")
     }
 
+    /// Who is speaking (WO-186), as a mode's request and Ask's carry it.
+    var aboutMe: AboutMe { AboutMe(name: aboutMeName, signOff: aboutMeSignOff, work: aboutMeWork) }
+
     // MARK: App profiles
 
     /// How heavily dictations are cleaned up, as far as the global settings go: `polishEnabled` with its level.
@@ -747,9 +796,10 @@ final class AppSettings: ObservableObject {
     /// For the UI snapshots' crowded pictures (WO-51): far more terms, learned terms, snippets and apps than anyone starts
     /// with, shown in place of the saved ones; the learned terms, snippets and apps aren't saved. The vocabulary is a
     /// stored setting, so the closure returned puts it back (and the rest) once the pictures are taken.
-    func showCrowdedSamples(vocabulary terms: [String], learned: [LearnedTerm], snippets crowdedSnippets: [Snippet],
+    func showCrowdedSamples(vocabulary terms: [String], starred: [String], learned: [LearnedTerm], snippets crowdedSnippets: [Snippet],
                             profiles: [AppProfile]) -> () -> Void {
-        let saved = (vocabulary, learnedTerms, snippets, appProfiles)
+        let saved = (vocabulary, learnedTerms, snippets, appProfiles, storedStars)
+        storedStars = WordList.stars(starred)
         vocabulary = terms.joined(separator: ", ")
         learnedTerms = learned
         snippets = crowdedSnippets
@@ -759,6 +809,7 @@ final class AppSettings: ObservableObject {
             learnedTerms = saved.1
             snippets = saved.2
             appProfiles = saved.3
+            storedStars = saved.4
         }
     }
 
@@ -804,35 +855,25 @@ final class AppSettings: ObservableObject {
 
     // MARK: Learned vocabulary
 
-    /// Adds what the user's corrections taught to the vocabulary. Returns the terms that are new.
+    /// Adds what the user's corrections taught to the vocabulary (`WordList.learn`): a learned word it had lost comes back,
+    /// one the user removed doesn't. Returns the terms the vocabulary got.
     @discardableResult
     func learn(_ corrections: [Correction]) -> [String] {
-        var added: [String] = []
-        for correction in corrections {
-            let term = correction.corrected.trimmingCharacters(in: .whitespacesAndNewlines)
-            let key = term.lowercased()
-            guard !forgottenTerms.contains(key) else { continue }
-            if let index = learnedTerms.firstIndex(where: { $0.term.lowercased() == key }) {
-                if !learnedTerms[index].heardAs.contains(correction.heard) { learnedTerms[index].heardAs.append(correction.heard) }
-                continue
-            }
-            learnedTerms.append(LearnedTerm(term: term, heardAs: [correction.heard], date: Date()))
-            if !vocabularyTerms.contains(where: { $0.lowercased() == key }) {
-                let current = vocabulary.trimmingCharacters(in: .whitespacesAndNewlines)
-                vocabulary = current.isEmpty ? term : current + ", " + term
-                added.append(term)
-            }
-        }
-        saveLearnedTerms()
+        var words = self.words
+        let added = WordList.learn(corrections, into: &words)
+        self.words = words
         return added
     }
 
-    /// The vocabulary, the learned words and the forgotten ones, as `WordList` removes and restores them.
+    /// The vocabulary, the learned words, the forgotten ones and the starred ones, as `WordList` removes and restores them.
     private var words: WordList.Words {
-        get { WordList.Words(vocabulary: vocabularyList, learned: learnedTerms, forgotten: forgottenTerms) }
+        get {
+            WordList.Words(vocabulary: vocabularyList, learned: learnedTerms, forgotten: forgottenTerms, starred: starredWords)
+        }
         set {
             if newValue.learned != learnedTerms { replaceLearnedTerms(newValue.learned) }
             if newValue.forgotten != forgottenTerms { replaceForgottenTerms(newValue.forgotten) }
+            if newValue.starred != starredWords { replaceStarredWords(newValue.starred) }
             if newValue.vocabulary != vocabularyList { vocabulary = newValue.vocabulary.joined(separator: ", ") }
         }
     }
@@ -844,6 +885,16 @@ final class AppSettings: ObservableObject {
         guard let removal = WordList.remove(row, from: &words) else { return nil }
         self.words = words
         return removal
+    }
+
+    /// The words to always get right (WO-196), by their entries in lower case, in their order; only ones the vocabulary
+    /// holds.
+    var starredWords: [String] { WordList.stars(storedStars, in: vocabularyList) }
+
+    /// Puts a word's star on or takes it off; nothing when there's no room for one more (`WordList.starLimit`).
+    func star(_ row: WordList.Row, _ on: Bool) {
+        guard let stars = WordList.starring(row, on, in: starredWords) else { return }
+        replaceStarredWords(stars)
     }
 
     /// Undo for `removeWord`: the word back in both lists at its places, unless it has run out.
@@ -914,8 +965,12 @@ final class AppSettings: ObservableObject {
     var vocabularyReplacements: [Correction] { VocabularyEntry.pairs(vocabularyList) }
 
     /// What speech-to-text and the clean-up are given as vocabulary: the snippets' triggers ahead of the vocabulary's
-    /// terms, so a trigger comes through as written for its snippet to be found.
-    var dictationVocabulary: [String] { SnippetExpander.vocabulary(snippets, before: vocabularyTerms) }
+    /// terms, so a trigger comes through as written for its snippet to be found, and the words to always get right (WO-196)
+    /// ahead of both.
+    var dictationVocabulary: [String] {
+        VocabularyHints.starredFirst(storedStars, vocabulary: vocabularyList,
+                                     terms: SnippetExpander.vocabulary(snippets, before: vocabularyTerms))
+    }
 
     // MARK: Snippets
 
@@ -980,6 +1035,11 @@ final class AppSettings: ObservableObject {
         UserDefaults.standard.set(Array(forgottenTerms), forKey: "forgottenVocabulary")
     }
 
+    func replaceStarredWords(_ stars: [String]) {
+        storedStars = stars
+        UserDefaults.standard.set(stars, forKey: "starredVocabulary")
+    }
+
     func replaceSnippets(_ list: [Snippet]) {
         snippets = list
         saveSnippets()
@@ -1007,7 +1067,8 @@ extension AppSettings {
     }
 
     /// What the sync folder shares (see `SyncFolder`): the vocabulary with its pairs, learned and forgotten terms,
-    /// snippets, app settings and the clean-up preferences. Never an API key.
+    /// snippets, app settings, the clean-up preferences, About me (WO-186) and the words to always get right (WO-196). Never an
+    /// API key.
     func syncSnapshot() -> SyncFolder.Snapshot {
         [
             "vocabulary": SyncFolder.items("vocabulary", vocabularyList.map { SyncFolder.vocabularyValue($0) }),
@@ -1021,6 +1082,12 @@ extension AppSettings {
                 SyncFolder.settingValue(name: "extraInstructions", value: extraInstructions),
                 SyncFolder.settingValue(name: "styleNote", value: styleNote),
             ]),
+            "aboutMe": SyncFolder.items("aboutMe", [
+                SyncFolder.aboutMeValue(.name, aboutMeName),
+                SyncFolder.aboutMeValue(.signOff, aboutMeSignOff),
+                SyncFolder.aboutMeValue(.work, aboutMeWork),
+            ]),
+            "starred": SyncFolder.items("starred", starredWords.map { SyncFolder.starredValue($0) }),
         ]
     }
 
@@ -1044,6 +1111,9 @@ extension AppSettings {
         }
         if let items = changed("forgotten") {
             replaceForgottenTerms(Set(items.compactMap { $0.value["term"]?.string?.lowercased() }))
+        }
+        if let items = changed("starred") {
+            replaceStarredWords(WordList.stars(items.map(\.key)))
         }
         if let items = changed("snippets") {
             let values = snippets.map { SyncFolder.snippetValue(trigger: $0.trigger, expansion: $0.expansion) }
@@ -1077,6 +1147,17 @@ extension AppSettings {
                 case "extraInstructions": if extraInstructions != value { extraInstructions = value }
                 case "styleNote": if styleNote != value { styleNote = value }
                 default: break
+                }
+            }
+        }
+        if let items = changed("aboutMe") {
+            for item in items {
+                guard let value = item.value["value"]?.string else { continue }
+                switch AboutMe.Field(rawValue: item.key) {
+                case .name?: if aboutMeName != value { aboutMeName = value }
+                case .signOff?: if aboutMeSignOff != value { aboutMeSignOff = value }
+                case .work?: if aboutMeWork != value { aboutMeWork = value }
+                case nil: break
                 }
             }
         }

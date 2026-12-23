@@ -44,19 +44,27 @@ answers; a custom mode's instruction, context and model and a redone record's ea
 it drew them, `textrects.txt`) are listed under "Ink" with the share of their place that has ink: inked, blank or not
 found. Report only; with `--ink-gate` a blank or missing one fails its scenario.
 
+How long each picture took is printed for every scenario and kept in its `picture-times.txt` (WO-197); the summary
+lists the slowest under "Time per picture". On Apple silicon an off-screen picture of more than 15 s fails its scenario.
+
 `--flicker` (the macOS Apple silicon run, WO-36) also opens the settings window from the real menu-bar panel in a few
 more runs of the app (`--flicker`: FlickerBurst.swift), with the fix and with 2.14.1's behaviour
 (`OPENTYPELESS_SETTINGS_OPEN=legacy`), records the sidebar in a burst of frames and reports what flicker_report.py
 measures under "Sidebar flicker burst (report only)". It never fails the run.
 """
 import argparse
+import contextlib
 from datetime import datetime, timedelta, timezone
 import json
 import os
 from pathlib import Path
+from platform import machine
 import random
+import re
+import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import wave
@@ -86,6 +94,13 @@ USED_TIMEOUT = 270
 # scenario's folder, at most SLOW_SAMPLES a scenario; report only), so a page that's slow to lay out says why.
 SLOW_AFTER = 5
 SLOW_SAMPLES = 4
+# WO-197: how long one picture may take, laid out, drawn and written: past it an off-screen scenario fails on Apple silicon
+# (they take under 3 s there). Report only on the slower Intel and Windows runners and in the live scenarios, which wait
+# for the window server. `picture-times.txt` in the scenario's folder has every picture's.
+PICTURE_SECONDS = 15
+PICTURE_TIMES = "picture-times.txt"
+# How many of the slowest pictures the summary lists per scenario.
+SLOWEST_SHOWN = 3
 # What the app's error says when a live window didn't become key (UISnapshots.notKeyMarker).
 APP_NOT_KEY = "[not-key]"
 # The flicker bursts (WO-36): (name, theme, 2.14.1's behaviour). Dark first, as the owner sees it; the legacy run beside
@@ -358,6 +373,41 @@ def run_app(command, env, directory, log_name, stop=None, timeout=TIMEOUT):
             done.set()
 
 
+def picture_times(directory, started):
+    """[(picture, seconds)] of a scenario, in the order they were written: the time from the picture before it, by the
+    files' own times, which is all that was done for it. The first one's is from `started` (time.time()), so the app's
+    launch is in it."""
+    written = sorted((path.stat().st_mtime, path.name) for path in directory.glob("*.png"))
+    times = []
+    for at, name in written:
+        times.append((name, max(0.0, at - started)))
+        started = at
+    return times
+
+
+def times_gated():
+    """Whether a slow picture fails the run: on Apple silicon alone (WO-197)."""
+    return sys.platform == "darwin" and machine() == "arm64"
+
+
+def slow_picture_errors(times, limit=PICTURE_SECONDS):
+    """An error for each picture that took more than `limit` seconds, but the first, whose time is mostly the launch."""
+    return [f"{name} took {seconds:.1f} s (at most {limit})" for name, seconds in times[1:] if seconds > limit]
+
+
+def times_report(results, gate):
+    """The summary's section on how long the pictures took, from [(scenario, times)]."""
+    rule = (f"one of more than {PICTURE_SECONDS} s fails an off-screen scenario" if gate else "report only here")
+    lines = ["#### Time per picture", "",
+             f"From the picture before it, the slowest {SLOWEST_SHOWN} of each scenario; {rule}. The first one's has the "
+             f"app's launch in it and never fails. All of them are in each scenario's `{PICTURE_TIMES}`.", ""]
+    for scenario, times in results:
+        slowest = sorted(times[1:], key=lambda item: -item[1])[:SLOWEST_SHOWN]
+        listed = ", ".join(f"`{name}` {seconds:.1f} s" for name, seconds in slowest) or "none"
+        lines.append(f"- **{scenario}**: {len(times)} in {sum(seconds for _, seconds in times):.0f} s; {listed}")
+    return "\n".join(lines) + "\n"
+
+
 def print_crash_tail(scenario, *logs, lines=40):
     """Prints the last `lines` lines of each log (a path, or a list of paths read as one) that exists."""
     for log in logs:
@@ -368,6 +418,97 @@ def print_crash_tail(scenario, *logs, lines=40):
             print(f"{scenario}: the last lines of {name}:", flush=True)
             for line in text.splitlines()[-lines:]:
                 print(f"    {line}", flush=True)
+
+
+# What the debugger does with the app's scenario run again (`run_under_debugger`). Windows' own exceptions (C++, .NET, WinRT)
+# pass; every way out of the process says from where, and what nothing handled is analysed.
+DEBUGGER_COMMANDS = """\
+.symopt+ 0x40
+sxn eh
+sxn clr
+sxn e0434352
+sxn 40080201
+sxn 40080202
+bu ntdll!RtlExitUserProcess ".echo == RtlExitUserProcess; r; kn 50; gc"
+bu ntdll!NtTerminateProcess ".echo == NtTerminateProcess; r; kn 50; gc"
+g
+.echo == stopped
+.lastevent
+.exr -1
+r
+kn 100
+.echo == the memory it touched
+!heap -p -a @$exr_param1
+.echo == managed frames
+.load {sos}
+!clrstack
+!analyze -v
+q
+"""
+
+
+# The scenario `--page-heap` runs: it makes every kind of window, the capsule's and the panel's included.
+PAGE_HEAP = "en-light"
+
+
+def debugger():
+    """The Windows SDK's console debugger for this architecture, or None."""
+    folder = Path(os.environ.get("ProgramFiles(x86)", "C:/Program Files (x86)")) / "Windows Kits/10/Debuggers"
+    path = folder / ("arm64" if machine().lower() == "arm64" else "x64") / "cdb.exe"
+    return path if path.is_file() else None
+
+
+def managed_debugging(folder):
+    """The debugger extension that names .NET's frames, installed with `dotnet-sos` through `folder`: its path, there or not."""
+    with contextlib.suppress(OSError, subprocess.TimeoutExpired):
+        for command in (["dotnet", "tool", "install", "--tool-path", str(folder), "dotnet-sos"],
+                        [str(folder / "dotnet-sos"), "install"]):
+            subprocess.run(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=90, check=False)
+    return Path.home() / ".dotnet/sos/sos.dll"
+
+
+def run_under_debugger(scenario, command, env, output, cdb, timeout=540):
+    """Runs a scenario whose app ended on its own once more under `cdb`, for the stack it ended from: a native crash as it
+    exits leaves no dump on a runner, and no line in any log. For the log alone (`debugger-<scenario>.txt` in `output`, its
+    end printed); its pictures and its data are thrown away. Returns the exception it stopped at ("c0000005"), or None.
+
+    Full page heap is on for this run alone: each block of memory has pages of its own, and none once it's freed, so what
+    writes to memory that isn't its own stops there and then, not wherever the damage is met later."""
+    log = output / f"debugger-{scenario}.txt"
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
+        folder = Path(folder)
+        pictures, data, script = folder / "pictures", folder / "data", folder / "commands.txt"
+        pictures.mkdir()
+        if Path(env["OPENTYPELESS_DATA_DIR"]).is_dir():
+            shutil.copytree(env["OPENTYPELESS_DATA_DIR"], data)
+        script.write_text(DEBUGGER_COMMANDS.format(sos=managed_debugging(folder / "tools")), encoding="ascii", errors="replace")
+        symbols = f"srv*{Path(tempfile.gettempdir()) / 'symbols'}*https://msdl.microsoft.com/download/symbols"
+        app, flag, _, *rest = command
+
+        def page_heap(*flags):
+            subprocess.run([str(Path(cdb).with_name("gflags.exe")), "/p", *flags], stdout=subprocess.DEVNULL,
+                           stderr=subprocess.DEVNULL, timeout=30, check=False)
+
+        with log.open("wb") as file:
+            try:
+                page_heap("/enable", Path(app).name, "/full")
+                subprocess.run([str(cdb), "-G", "-y", symbols, "-c", f"$$><{script}", app, flag, str(pictures), *rest],
+                               env=dict(env, OPENTYPELESS_DATA_DIR=str(data), OPENTYPELESS_SUPPORT_DIR=str(data)),
+                               stdin=subprocess.DEVNULL, stdout=file, stderr=subprocess.STDOUT, timeout=timeout, check=False)
+            except (OSError, subprocess.TimeoutExpired) as error:
+                file.write(f"\nthe debugger didn't finish: {error}\n".encode())
+            finally:
+                with contextlib.suppress(OSError, subprocess.TimeoutExpired):
+                    page_heap("/disable", Path(app).name)
+        written = [path.name for path in sorted(pictures.glob("*.png"), key=lambda path: path.stat().st_mtime)]
+    text = log.read_text(encoding="utf-8", errors="replace")
+    lines = [line for line in text.splitlines() if line.strip() and not line.startswith("ModLoad:")]
+    stopped = re.search(r"^== stopped$.*?ExceptionCode: ([0-9a-f]{8})", text, re.MULTILINE | re.DOTALL)
+    print(f"{scenario}: run again under the debugger ({log.name}), {len(written)} pictures drawn, the last ones "
+          f"{', '.join(written[-3:]) or 'none'}:", flush=True)
+    for line in lines[-320:]:
+        print(f"    {line[:240]}", flush=True)
+    return stopped.group(1) if stopped else None
 
 
 def app_not_key(directory, *logs):
@@ -737,10 +878,18 @@ def main():
                         help="the previous run's cut lines, a folder per scenario (trim_baseline.py): a scenario fails on "
                              "an unexpected cut its baseline didn't have (WO-91), and on any squeezed or clipped line "
                              "trim-allow.txt doesn't allow (WO-127)")
+    parser.add_argument("--page-heap", action="store_true",
+                        help=f"also run {PAGE_HEAP} once more under the debugger with page heap on (Windows), and fail when "
+                             "it touches memory that isn't its own")
     parser.add_argument("--ink-gate", action="store_true",
                         help="fail a scenario whose answer or instruction picture has a blank band, or a named text that is blank or "
                              "missing (WO-127, WO-176)")
     args = parser.parse_args()
+    # Windows' console page can't hold every letter of an app's log: written as "?" rather than ending the run there, with
+    # the reason it failed unsaid.
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="replace")
     executable = args.executable.resolve(strict=True)
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=True)
@@ -750,6 +899,8 @@ def main():
     hung = False
     live_hung = False
     windows = is_windows(executable)
+    debugged = False
+    page_heap_run = None
     trimmed = []  # (scenario, entries or None, wide window line or None), Windows only (WO-55)
     word_breaks = []  # (scenario, entries or None), Windows only (WO-63)
     mac_trimmed = []  # the same from the macOS off-screen scenarios (WO-66)
@@ -758,6 +909,7 @@ def main():
     squeezed = []  # (scenario, entries or None), every off-screen scenario, both platforms (WO-113)
     clipped = []
     every_cut = set()  # (picture, text): every off-screen scenario's unexpected cuts, for stale allowances (WO-127)
+    times = []  # (scenario, [(picture, seconds)]), every scenario (WO-197)
     inks = []  # (scenario, [(picture, what, share)]), every off-screen scenario (WO-127)
     for scenario, language, theme, seeded, live in scenarios(args.live):
         found = live_errors if live else errors
@@ -790,6 +942,7 @@ def main():
             # (`history-long-*`).
             arguments.append("--history-long")
         env = scenario_env(data, seeded)
+        started = time.time()
         process_errors, timed_out = run_app([str(executable), *arguments], env, directory, "process.log",
                                             timeout=USED_TIMEOUT if used else TIMEOUT)
         check_errors = check(directory, language, live, used=used)
@@ -810,6 +963,7 @@ def main():
                     subprocess.run(["pkill", "-f", str(directory)], check=False)
 
                 first = key_errors
+                started = time.time()
                 process_errors, timed_out = run_app(launch_services_command(bundle, arguments, env, directory),
                                                     env, directory, "launch.log", stop)
                 key_errors, check_errors = split_not_key(check(directory, language, live, used=used))
@@ -823,6 +977,15 @@ def main():
             else:
                 hung = True
         found.extend(f"{scenario}: {error}" for error in process_errors + check_errors)
+        # WO-197: how long each picture took, in the job's log and beside the pictures.
+        took = picture_times(directory, started)
+        times.append((scenario, took))
+        print(f"{scenario}: {len(took)} pictures, seconds each: "
+              + ", ".join(f"{name.removesuffix('.png')} {seconds:.1f}" for name, seconds in took), flush=True)
+        (directory / PICTURE_TIMES).write_text("".join(f"{name}\t{seconds:.2f}\n" for name, seconds in took),
+                                               encoding="utf-8")
+        if times_gated() and not live:
+            found.extend(f"{scenario}: {error}" for error in slow_picture_errors(took))
         if process_errors and not timed_out:
             # The app ended on its own (a crash such as 0xC000027B leaves no dump on the runner): the end of what it
             # wrote, here in the job's log, says where. The full logs are in the snapshots artifact.
@@ -830,6 +993,12 @@ def main():
             # Windows: every exception thrown, caught or not, with its stack (OPENTYPELESS_DEBUG), the last of them the
             # one a DispatcherQueue callback let through.
             print_crash_tail(scenario, data / "debug.log", lines=150)
+            # Once a run: a second scenario that ends the same way says nothing more, and each costs a minute or two.
+            if windows and not debugged and (cdb := debugger()):
+                debugged = True
+                run_under_debugger(scenario, [str(executable), *arguments], env, output, cdb)
+        if scenario == PAGE_HEAP:
+            page_heap_run = ([str(executable), *arguments], env)
         if not live and args.baseline:
             # WO-91: a text cut off or broken inside a word that the previous run's pictures didn't have fails.
             cuts = [f"{scenario}: {error}" for error in new_cut_errors(directory, args.baseline / scenario)]
@@ -865,7 +1034,12 @@ def main():
             write_contact_sheet(directory, language, live, output / f"contact-{scenario}.png", used)
         except OSError as error:  # a review aid: never a reason to fail the run
             print(f"{scenario}: no contact sheet ({error})", flush=True)
+    if args.page_heap and page_heap_run and not debugged and not hung and (cdb := debugger()):
+        # What a run survives by luck: a write to memory that was freed says nothing until something else has it.
+        if stopped := run_under_debugger(PAGE_HEAP, *page_heap_run, output, cdb):
+            errors.append(f"{PAGE_HEAP}: stopped at {stopped} with page heap on (debugger-{PAGE_HEAP}.txt)")
     text = report(errors, live_errors, args.live, not_key)
+    text += "\n\n" + times_report(times, times_gated())
     if args.baseline:
         text += "\n\n" + gate_report(args.baseline, new_cuts)
     if windows:

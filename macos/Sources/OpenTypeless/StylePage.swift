@@ -22,6 +22,8 @@ struct StylePage: View {
     /// The page's Undo for its removals (WO-68, WO-78), in the foot of the list the term, learned term or snippet left.
     /// It outlives the page: leaving it doesn't end an Undo, only its time does (`UndoFootModel`).
     @ObservedObject private var undo: UndoFootModel
+    /// The window's navigation, for the strength's row.
+    @Environment(\.trialHost) private var host
 
     init(settings: AppSettings, part: Part) {
         self.settings = settings
@@ -46,7 +48,8 @@ struct StylePage: View {
     var body: some View {
         // WO-100/101: one column each. Words: Vocabulary (WO-179: one list, a field that adds and finds at its top, the
         // words with the learned ones among them, import and export, and the two ways spelling is picked up), Snippets.
-        // Style: the clean-up strength with what it does to one sentence, Writing style, Clean-up preferences.
+        // Style: the clean-up strength in a row that opens Dictate's page, its home (WO-194), About me (WO-186), Writing style,
+        // Clean-up preferences.
         // Translation is a mode on Keys & modes.
         Group {
             switch part {
@@ -54,7 +57,8 @@ struct StylePage: View {
                 PageScaffold(page: .words) {
                 CardSection(title: L("词汇表", "Vocabulary"),
                             help: L("用逗号或换行分隔，比如人名、产品名、项目名。支持的语音模型会把它们当作拼写提示，整理时也会按这里的写法纠正识别错误。写成「TypeList → Typeless」，以后识别出左边的词就一律换成右边的写法。",
-                                    "Comma- or line-separated: names, products, projects. Speech-to-text models that take them get these as spelling hints, and clean-up uses these spellings to fix recognition errors. Write “TypeList → Typeless” to always replace what was heard with your spelling.")) {
+                                    "Comma- or line-separated: names, products, projects. Speech-to-text models that take them get these as spelling hints, and clean-up uses these spellings to fix recognition errors. Write “TypeList → Typeless” to always replace what was heard with your spelling.") + "\n\n"
+                                + StarredWordsText.help) {
                     VocabularyList(settings: settings, undo: undo, transfer: transferButtons)
                     CardDivider()
                     spellingRows
@@ -67,7 +71,8 @@ struct StylePage: View {
                 }
             case .style:
                 PageScaffold(page: .style) {
-                StrengthSection(settings: settings)
+                strengthSection
+                AboutMeCard(settings: settings)
                 StyleSection(settings: settings)
                 CardSection(title: L("整理偏好（可选）", "Clean-up preferences (optional)")) {
                     // The field on the sheet's control fill, short while it's empty and not being typed in, with examples
@@ -95,6 +100,21 @@ struct StylePage: View {
             Button(L("取消", "Cancel"), role: .cancel) {}
         } message: { pending in
             Text(pending.message)
+        }
+    }
+
+    /// Where the strengths were until WO-194: the one chosen, on a button that opens them on Dictate's page, which comes back
+    /// here.
+    private var strengthSection: some View {
+        let title = UiLines.aiCleanUp
+        let row = UiLines.strengthTitle
+        return CardSection(title: title) {
+            CardRow(title: row) {
+                SetElsewhere(title: row, value: settings.polishStrength.displayName, place: UiLines.strengthHome) {
+                    self.host?.navigation.land(on: UiLines.strengthAnchor,
+                                               returningTo: SettingsAnchor(page: .style, section: title, row: row))
+                }
+            }
         }
     }
 
@@ -363,66 +383,6 @@ private struct StyleSection: View {
     }
 }
 
-/// The clean-up strength (round 11, after Wispr's and Superwhisper's levels shown as examples): the four strengths side by
-/// side, what the chosen one does in a line, and what it does to one sentence, said and inserted, the words it drops
-/// struck through in grey as History shows a change. The strength's one home (WO-98): Models shows it read-only, and
-/// Apps can override it. The sentences are fixed pairs (`UiLines`), not a model's output. Windows:
-/// `StylePage.StrengthSection`.
-private struct StrengthSection: View {
-    @ObservedObject var settings: AppSettings
-
-    var body: some View {
-        let strength = settings.polishStrength
-        CardSection(title: UiLines.aiCleanUp, help: StrengthText.help) {
-            VStack(alignment: .leading, spacing: Space.m) {
-                // The sheet's neutral segments (round 11a), not the system's green-filled ones.
-                SheetSegmented(L("用 AI 整理文字", "Clean up with AI"), selection: $settings.polishStrength,
-                               options: PolishStrength.allCases) { $0.displayName }
-                steady(strength) {
-                    Text(StrengthText.line($0))
-                        .textStyle(.detail)
-                        .foregroundStyle(Sheet.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: Space.m, verticalSpacing: Space.s) {
-                    GridRow {
-                        Text(L("原话", "Before")).textStyle(.detail).foregroundStyle(Sheet.secondary)
-                        Text(StrengthText.before(strength))
-                            .textStyle(.body)
-                            .foregroundStyle(Sheet.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .accessibilityLabel(UiLines.strengthSampleRaw)
-                    }
-                    GridRow {
-                        Text(L("整理后", "After")).textStyle(.detail).foregroundStyle(Sheet.secondary)
-                        // The finished sentence alone, a size larger (WO-180).
-                        steady(strength) {
-                            Text(StrengthText.result($0))
-                                .textStyle(.reading)
-                                .foregroundStyle(Sheet.primary)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                    }
-                }
-                .accessibilityElement(children: .contain)
-            }
-            .padding(.vertical, Space.m)
-            TryIt()
-        }
-    }
-
-    /// A text at `strength`, as tall as the tallest of the four, so the card keeps its height as the strength changes
-    /// (WO-180).
-    private func steady<Line: View>(_ strength: PolishStrength, @ViewBuilder line: @escaping (PolishStrength) -> Line) -> some View {
-        ZStack(alignment: .topLeading) {
-            ForEach(PolishStrength.allCases) { other in
-                line(other).hidden().accessibilityHidden(true)
-            }
-            line(strength)
-        }
-    }
-}
-
 extension View {
     /// A one-line text field on a sheet (round 11 §2): plain text on the control fill, 26 tall, the control's corners, no
     /// border.
@@ -459,6 +419,8 @@ struct NoteEditor: View {
     /// The field's height follows its text (WO-137): as tall as the text at the field's width, at least the range's lower
     /// bound in lines and at most its upper one, then it scrolls. `height` is then unused. A custom mode's instruction.
     var fitLines: ClosedRange<Int>? = nil
+    /// It takes the keyboard as it appears (an example just added, WO-195); never in the pictures.
+    var takesFocus = false
     @FocusState private var focused: Bool
     @Environment(\.settingsCards) private var onSheet
 
@@ -510,6 +472,10 @@ struct NoteEditor: View {
             )
             .animation(Motion.reduced ? nil : Motion.quick, value: focused)
             .animation(Motion.reduced ? nil : Motion.quick, value: currentHeight)
+            .onAppear {
+                guard takesFocus, !UISnapshots.active else { return }
+                DispatchQueue.main.async { self.focused = true }
+            }
     }
 
     /// The text view, with its selection bound when the page wants it.
@@ -626,7 +592,8 @@ private struct OverlayScrollers: NSViewRepresentable {
 /// like it, the segments All, Learned and Replacements once there are enough, then a row for each word, newest first, in a
 /// list that scrolls inside the panel (WO-51); last, how many words the vocabulary holds with Import and Export. What the
 /// rows are is `WordList`'s. The vocabulary's stored value stays the comma-separated string the prompts and
-/// `VocabularyHints` read, and the learned words stay apart; adding goes through `importVocabulary`, so duplicates and
+/// `VocabularyHints` read, and the learned words stay apart, as do the ones to always get right (WO-196), which stand
+/// first; adding goes through `importVocabulary`, so duplicates and
 /// over-long terms are left out as an import leaves them out. Windows: `StylePage.RenderTerms`.
 private struct VocabularyList<Transfer: View>: View {
     @ObservedObject var settings: AppSettings
@@ -636,15 +603,18 @@ private struct VocabularyList<Transfer: View>: View {
     let transfer: Transfer
     @State private var entry = ""
     @State private var filter = WordList.Filter.all
+    /// The rows as last worked out, so that typing in the field doesn't work them out again (WO-190).
+    @State private var made = MadeRows()
     @State private var message: String?
     @FocusState private var fieldFocused: Bool
 
     var body: some View {
-        let vocabulary = settings.vocabularyList
-        let rows = WordList.rows(vocabulary: vocabulary, learned: settings.learnedTerms)
+        let made = self.made.current(vocabulary: settings.vocabulary, learned: settings.learnedTerms, starred: settings.storedStars) {
+            settings.vocabularyList
+        }
+        let rows = made.rows
         let segmented = rows.count >= WordList.segmentsFrom
         let shown = WordList.shown(rows, filter: segmented ? filter : .all, query: entry)
-        let pairs = Set(VocabularyEntry.pairs(vocabulary).map(Self.pairKey))
         VStack(alignment: .leading, spacing: Space.s) {
             VStack(alignment: .leading, spacing: Space.xs) {
                 addField
@@ -657,15 +627,20 @@ private struct VocabularyList<Transfer: View>: View {
             }
             if segmented {
                 SheetSegmented(L("显示哪些词", "Words shown"), selection: $filter, options: WordList.Filter.allCases) { option in
-                    Self.face(option, count: rows.filter { option.keeps($0) }.count)
+                    Self.face(option, count: made.counts[option] ?? 0)
                 }
             }
         }
         .padding(.vertical, RowMetrics.sheetVerticalPadding)
         .frame(minHeight: RowMetrics.sheetMinHeight)
         // Up to about twelve rows (WO-179: the page has one such list now), then it scrolls inside the panel.
-        BoundedList(items: shown, maxHeight: BoundedListMetrics.tallMaxHeight, divided: true) { row in
-            WordRow(row: row, proposal: proposal(for: row, pairs: pairs), onRemove: { remove(row) }, onAddBack: { add([row.term]) },
+        BoundedList(items: shown, maxHeight: BoundedListMetrics.tallMaxHeight, divided: true, held: rows.count) { row in
+            WordRow(row: row, proposal: proposal(for: row, pairs: made.pairs), hasStarRoom: made.stars < WordList.starLimit,
+                    onStar: { on in
+                        undo.edited()
+                        settings.star(row, on)
+                    },
+                    onRemove: { remove(row) }, onAddBack: { add([row.term]) },
                     onReplace: { pair in
                         undo.edited()
                         settings.addReplacement(heard: pair.heard, term: pair.corrected)
@@ -682,7 +657,42 @@ private struct VocabularyList<Transfer: View>: View {
         }
         UndoFoot(model: undo, list: UndoLists.vocabulary)
         CardDivider()
-        CardRow(icon: "character.book.closed", title: StylePage.termCount(vocabulary.count)) { transfer }
+        // The number the segment All says (WO-190: the vocabulary's own count left out a learned word it doesn't hold).
+        CardRow(icon: "character.book.closed", title: StylePage.termCount(made.count.words),
+                subtitle: made.count.notInUse == 0 ? nil : L("\(made.count.notInUse) 个没有在用", "\(made.count.notInUse) not in use")) { transfer }
+    }
+
+    /// The page's rows and what's counted of them, worked out again only when the words change. Written while the view is
+    /// drawn, which is why it's an object no view observes.
+    private final class MadeRows {
+        struct Made {
+            var rows: [WordList.Row] = []
+            var counts: [WordList.Filter: Int] = [:]
+            var count = WordList.count([])
+            /// How many of the rows have a star (WO-196).
+            var stars = 0
+            /// The vocabulary's pairs (`pairKey`), which a learned word's row doesn't offer again.
+            var pairs: Set<String> = []
+        }
+
+        private var vocabulary: String?
+        private var learned: [LearnedTerm] = []
+        private var starred: [String] = []
+        private var made = Made()
+
+        func current(vocabulary: String, learned: [LearnedTerm], starred: [String], read: () -> [String]) -> Made {
+            if self.vocabulary == vocabulary, self.learned == learned, self.starred == starred { return made }
+            let entries = read()
+            let rows = WordList.rows(vocabulary: entries, learned: learned, starred: starred)
+            var counts: [WordList.Filter: Int] = [:]
+            for filter in WordList.Filter.allCases { counts[filter] = rows.filter { filter.keeps($0) }.count }
+            self.vocabulary = vocabulary
+            self.learned = learned
+            self.starred = starred
+            made = Made(rows: rows, counts: counts, count: WordList.count(rows), stars: rows.filter(\.isStarred).count,
+                        pairs: Set(VocabularyEntry.pairs(entries).map(VocabularyList.pairKey)))
+            return made
+        }
     }
 
     /// A segment: "Learned 14".
@@ -775,7 +785,7 @@ private struct VocabularyList<Transfer: View>: View {
         undo.offer(UndoNotes.removed(removal.term), in: UndoLists.vocabulary) { _ = settings.restoreWord(removal) }
     }
 
-    private static func pairKey(_ pair: Correction) -> String {
+    nonisolated private static func pairKey(_ pair: Correction) -> String {
         "\(pair.heard.lowercased())\u{0}\(pair.corrected.lowercased())"
     }
 
@@ -791,7 +801,7 @@ private struct VocabularyList<Transfer: View>: View {
 
 /// The one delete glyph of the page (WO-63: the snippets had a filled ⊗ beside the vocabulary's ✕): a
 /// small semibold ✕ in a 16 pt square, hit anywhere in it.
-private struct RemoveGlyph: View {
+struct RemoveGlyph: View {
     var body: some View {
         Image(systemName: "xmark")
             .font(.icon(IconSize.small, weight: .semibold))
@@ -802,7 +812,7 @@ private struct RemoveGlyph: View {
 
 /// The page's one ✕ button (WO-68): the same on every list, in the secondary glyph colour at rest (4.5:1 on the sheet)
 /// and the primary one while the pointer is over it. As Windows' RemoveButton.
-private struct RemoveButton: View {
+struct RemoveButton: View {
     let label: String
     /// The tooltip, where it says more than the button's name.
     var help: String? = nil
@@ -826,18 +836,85 @@ private enum UndoLists {
     static let snippets = "snippets"
 }
 
+/// The words of WO-196: a word to always get right, on its row, in its menu and in the list of kept versions.
+enum StarredWordsText {
+    /// The row menu's item.
+    static var title: String { L("总要写对这个词", "Always get this right") }
+
+    /// The star's name: "Always get “Mira” right".
+    static func name(_ word: String) -> String { L("总要写对“\(word)”", "Always get “\(word)” right") }
+
+    /// The star's tooltip.
+    static var starred: String { L("总要写对这个词：已开启。点一下关闭", "Always get this right: on. Click to turn it off") }
+
+    /// Under the menu's item, when every star is taken.
+    static var full: String {
+        let limit = WordList.starLimit
+        return L("最多 \(limit) 个词，先去掉一个的星标", "\(limit) words at most: take a star off one first")
+    }
+
+    /// After the vocabulary's own help.
+    static var help: String {
+        let limit = WordList.starLimit
+        return L("语音模型大约只收 100 个提示。右键点按最重要的词，选「总要写对这个词」，它们就排在最前面，最多 \(limit) 个。",
+                 "Speech models take about a hundred hints. Right-click the words that matter most and choose “Always get this right” to put them first, up to \(limit).")
+    }
+}
+
 /// A word as a sheet's row (WO-179): the word, under it what it replaces (WO-60) and when and from what it was learned, and
-/// at its end the offer to always replace a misheard form, Add back for a learned word the vocabulary lost, and ✕. As
-/// Windows' `StylePage.TermRow`.
+/// at its end the offer to always replace a misheard form, Add back for a learned word the vocabulary lost, and ✕. One to
+/// always get right (WO-196) has a filled star at its start; the row's menu puts it on and takes it off. As Windows'
+/// `StylePage.TermRow`.
 private struct WordRow: View {
     let row: WordList.Row
     /// A misheard form that could always be replaced by the word (WO-60), offered as a button.
     let proposal: Correction?
+    /// Whether one more word can have a star.
+    let hasStarRoom: Bool
+    let onStar: (Bool) -> Void
     let onRemove: () -> Void
     let onAddBack: () -> Void
     let onReplace: (Correction) -> Void
 
     var body: some View {
+        // The star centres on the word and its line, as a mode's glyph does.
+        HStack(alignment: .rowText, spacing: Space.s) {
+            if row.isStarred { star }
+            wordRow
+        }
+        .contentShape(Rectangle())
+        .contextMenu { menu }
+    }
+
+    /// A filled star; a click takes it off.
+    private var star: some View {
+        Button { onStar(false) } label: {
+            Image(systemName: "star.fill")
+                .font(.icon(IconSize.small, weight: .semibold))
+                .frame(width: IconSize.medium, height: IconSize.medium)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(Sheet.accent)
+        .help(StarredWordsText.starred)
+        .accessibilityLabel(StarredWordsText.name(name))
+        .accessibilityAddTraits(.isSelected)
+    }
+
+    /// Always get this right, with its check mark while the word has its star. Nothing for a word the vocabulary doesn't
+    /// hold, which the models aren't told.
+    @ViewBuilder private var menu: some View {
+        if !row.isMissing {
+            Toggle(StarredWordsText.title, isOn: Binding(get: { row.isStarred }, set: { onStar($0) }))
+                .disabled(!canToggleStar)
+            if !canToggleStar { Text(StarredWordsText.full) }
+        }
+    }
+
+    /// A star can always be taken off, and put on while there's room.
+    private var canToggleStar: Bool { row.isStarred || hasStarRoom }
+
+    private var wordRow: some View {
         CardRow(title: row.term, subtitle: line) {
             HStack(spacing: Space.s) {
                 if let proposal {
@@ -853,6 +930,12 @@ private struct WordRow: View {
                 RemoveButton(label: L("移除 \(name)", "Remove \(name)"),
                              help: row.learned == nil ? nil : L("从词汇表删除，以后不再自动学习", "Remove from the vocabulary and never learn it again"),
                              action: onRemove)
+                    // The row's menu, for VoiceOver; a word with its star has that as a button.
+                    .accessibilityActions {
+                        if !row.isMissing, !row.isStarred, hasStarRoom {
+                            Button(StarredWordsText.title) { onStar(true) }
+                        }
+                    }
             }
         }
     }
@@ -1107,7 +1190,7 @@ private struct SnippetEditor: View {
                 .accessibilityValue(showsVariables ? L("已展开", "Expanded") : L("已收起", "Collapsed"))
                 if isTaken {
                     Text(L("已经有这个触发词了", "That trigger is already in use"))
-                        .textStyle(.caption).foregroundStyle(.orange)
+                        .textStyle(.caption).foregroundStyle(Brand.voice)
                 }
                 Spacer()
                 Button(L("取消", "Cancel"), action: onDone)

@@ -1,5 +1,5 @@
 {
-  "_comment": "The settings window's pages since 3.15 (WO-100), shared by the macOS and Windows core tests. pages: every page's raw value, in the sidebar's order. links: what opentypeless://settings?page=… opens (the page's raw value; null: the window opens on the page it showed last). moves: every entry of the 3.14 settings index (page, page/Section or page/Section/Row, in English, on its platform) and where it is now; each new key must be in SettingsIndex on that platform, so no setting was lost in the regrouping. WO-105 (3.16): the 3.15 keys of the rows Keys & modes, Recording & text and General moved are listed too, with where they are now (the modes' rows in Modes, their options under the mode's name, Links and About & diagnostics on General, Press Return in Finish and send). WO-169 (3.22): Live preview is on Recording & text, While recording; Learn my style's link on Keys & modes went, and its setting is on Style as before. WO-179 (3.23): Spelling went into Vocabulary, whose card holds its two switches. WO-181 (3.23): AI providers has four sections; Your providers, On this computer or your own server and Add a provider are one, Providers, with More providers in it; Engine is Where it runs, and Clean up with AI, a link to Style, is Strength, found as Style's AI clean-up. \"renamed\": the row or section is under another title now (otherwise only its page changed).",
+  "_comment": "The settings window's pages since 3.15 (WO-100), shared by the macOS and Windows core tests. pages: every page's raw value, in the sidebar's order. links: what opentypeless://settings?page=… opens (the page's raw value; null: the window opens on the page it showed last). moves: every entry of the 3.14 settings index (page, page/Section or page/Section/Row, in English, on its platform) and where it is now; each new key must be in SettingsIndex on that platform, so no setting was lost in the regrouping. WO-105 (3.16): the 3.15 keys of the rows Keys & modes, Recording & text and General moved are listed too, with where they are now (the modes' rows in Modes, their options under the mode's name, Links and About & diagnostics on General, Press Return in Finish and send). WO-169 (3.22): Live preview is on Recording & text, While recording; Learn my style's link on Keys & modes went, and its setting is on Style as before. WO-179 (3.23): Spelling went into Vocabulary, whose card holds its two switches. WO-181 (3.23): AI providers has four sections; Your providers, On this computer or your own server and Add a provider are one, Providers, with More providers in it; Engine is Where it runs, and Clean up with AI, a link to Style, is Strength. WO-194 (3.24): the strength's home, Style's AI clean-up before, is Dictate's page in Keys & modes, as Clean-up strength. \"renamed\": the row or section is under another title now (otherwise only its page changed).",
   "pages": [
     "home",
     "history",
@@ -366,8 +366,9 @@
     },
     {
       "old": "style/AI clean-up",
-      "new": "style/AI clean-up",
-      "platform": "both"
+      "new": "keys/Dictate/Clean-up strength",
+      "platform": "both",
+      "renamed": true
     },
     {
       "old": "style/Clean-up preferences (optional)",
@@ -517,7 +518,7 @@
     },
     {
       "old": "models/Clean-up/Clean up with AI",
-      "new": "style/AI clean-up",
+      "new": "keys/Dictate/Clean-up strength",
       "platform": "both",
       "renamed": true
     },
@@ -691,7 +692,7 @@
     },
     {
       "old": "ai/Clean-up/Clean up with AI",
-      "new": "style/AI clean-up",
+      "new": "keys/Dictate/Clean-up strength",
       "platform": "both",
       "renamed": true
     },

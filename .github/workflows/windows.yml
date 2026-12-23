@@ -22,7 +22,7 @@ jobs:
   build:
     name: Build (${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 35
+    timeout-minutes: 50
     strategy:
       fail-fast: false
       matrix:
@@ -83,7 +83,7 @@ jobs:
       # Exercise the actual portable ZIP on both native architectures, not just the publish staging folder. It is
       # unpacked into a folder with a space and Chinese in its name, like many users' folders.
       - name: Check portable package and all UI snapshots
-        timeout-minutes: 15
+        timeout-minutes: 30 # twelve or so, and five for the page heap run; a crash is run again under the debugger instead
         shell: pwsh
         run: |
           $version = ([xml](Get-Content Directory.Build.props)).Project.PropertyGroup.Version
@@ -97,7 +97,7 @@ jobs:
           # squeezed or clipped line fails unless it's allowed there, whether the baseline has it or not (WO-127).
           # WO-127's ink check fails the step here too (--ink-gate), now that WO-130 draws the long answer again.
           python ../scripts/ci/trim_baseline.py "$env:RUNNER_TEMP/trim-baseline" windows
-          python ../scripts/ci/run_snapshots.py $exe "$env:RUNNER_TEMP/snapshots" --baseline "$env:RUNNER_TEMP/trim-baseline" --ink-gate
+          python ../scripts/ci/run_snapshots.py $exe "$env:RUNNER_TEMP/snapshots" --baseline "$env:RUNNER_TEMP/trim-baseline" --ink-gate ${{ matrix.arch == 'x64' && '--page-heap' || '' }}
           if ($LASTEXITCODE) { throw 'Native UI rendering smoke test failed' }
 
       # A minute of synthetic speech through the portable ZIP's OpenTypeless.Cli.exe (--transcribe-file --realtime)

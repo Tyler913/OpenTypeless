@@ -214,8 +214,9 @@ final class FolderSync: ObservableObject {
             runAgain = true
             return
         }
-        let snapshot = settings.syncSnapshot()
         let state = loadedState()
+        restoreLostModes(state)
+        let snapshot = settings.syncSnapshot()
         let now = Date()
         // A Dismiss is a change made here: the entry stamped again without what it kept (WO-86), by the plan, and only if
         // the folder's entry is still the version listed (WO-92), so it never undoes a newer edit from another computer.
@@ -236,6 +237,15 @@ final class FolderSync: ObservableObject {
                                    unreadableSince: unreadableSince, now: Date())
             DispatchQueue.main.async { self?.finish(outcome, snapshot: snapshot, ticket: ticket) }
         }
+    }
+
+    /// Once, at the first sync since 3.23.0: the modes earlier syncs took off the apps' profiles (`SyncFolder.restoringModes`).
+    private func restoreLostModes(_ state: SyncFolder.Entries) {
+        guard !UserDefaults.standard.bool(forKey: "syncRestoredModes") else { return }
+        let snapshot = settings.syncSnapshot()
+        let restored = SyncFolder.restoringModes(snapshot, state: state)
+        if restored != snapshot { settings.applySynced(restored, over: snapshot) }
+        UserDefaults.standard.set(true, forKey: "syncRestoredModes")
     }
 
     private func finish(_ outcome: Outcome, snapshot: SyncFolder.Snapshot, ticket: SyncFolder.Runs.Ticket) {

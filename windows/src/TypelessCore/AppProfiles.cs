@@ -402,49 +402,31 @@ public static class AppProfileSummary
 }
 
 /// <summary>
-/// The modes the menu-bar panel's Your modes tile lists (WO-154): those that are on, in the order of their keys' slots
-/// (1 to <see cref="CustomModes.Limit"/>), a mode without a slot after them in the order it was made, and at most
-/// <see cref="CustomModes.Limit"/>, so the tile is bounded however many modes there are. As macOS'.
+/// The modes the menu-bar panel's Your modes tile lists (WO-154): those that are on, in the speaker's own order, which is
+/// the array's (WO-188; it was their keys' slots' before), and at most <see cref="CustomModes.Limit"/>, so the tile is
+/// bounded however many modes there are. As macOS'.
 /// </summary>
 public static class PanelModeList
 {
-    public static List<CustomMode> Rows(IEnumerable<CustomMode> modes, IReadOnlyDictionary<int, string> slots)
-    {
-        var slotOf = new Dictionary<string, int>();
-        foreach (var (slot, id) in slots)
-        {
-            if (slot < 1 || slot > CustomModes.Limit) continue;
-            if (slotOf.TryGetValue(id, out var taken) && taken <= slot) continue;
-            slotOf[id] = slot;
-        }
-        return modes.Select((mode, index) => (mode, index))
-            .Where(entry => entry.mode.IsOn)
-            .OrderBy(entry => slotOf.TryGetValue(entry.mode.Id, out var slot) ? slot : int.MaxValue)
-            .ThenBy(entry => entry.index)
-            .Select(entry => entry.mode)
-            .Take(CustomModes.Limit)
-            .ToList();
-    }
-
-    /// <summary>The screen height (DIPs; points on macOS) from which the tile lists every row (WO-160).</summary>
-    public const double FullHeight = 900;
-    /// <summary>The screen height from which it lists <see cref="MiddleRows"/>; below it, <see cref="FewestRows"/>.</summary>
-    public const double MiddleHeight = 800;
-    public const int MiddleRows = 4;
-    public const int FewestRows = 3;
+    /// <param name="modes">The speaker's modes.</param>
+    /// <param name="slots">No longer decides anything: a mode's key slot is where its key is kept, not its place in the list.</param>
+    public static List<CustomMode> Rows(IEnumerable<CustomMode> modes, IReadOnlyDictionary<int, string>? slots = null) =>
+        modes.Where(mode => mode.IsOn).Take(CustomModes.Limit).ToList();
 
     /// <summary>
-    /// How many of <paramref name="count"/> listed modes the tile shows on a screen whose visible height is
-    /// <paramref name="screenHeight"/> (WO-160), and how many it leaves to its "+ N more" row (which lands on Keys &amp;
-    /// modes › Modes): all of them from <see cref="FullHeight"/>, <see cref="MiddleRows"/> from <see cref="MiddleHeight"/>,
-    /// <see cref="FewestRows"/> below it, and never more than <paramref name="count"/>. <c>More</c> is 0 when all show.
-    /// As macOS'.
+    /// The most modes the panel lists (WO-193), the first of the speaker's order (WO-188), on every screen: it's for a
+    /// quick look and a quick switch, and stays short enough that nothing in it is out of sight.
     /// </summary>
-    public static (int Rows, int More) Shown(int count, double screenHeight)
+    public const int Most = 3;
+
+    /// <summary>
+    /// How many of <paramref name="count"/> listed modes the tile shows, and how many it leaves to its "All modes ›" row
+    /// (which lands on Keys &amp; modes › Modes). <c>More</c> is 0 when all show. As macOS'.
+    /// </summary>
+    public static (int Rows, int More) Shown(int count)
     {
         var listed = Math.Max(0, count);
-        var limit = screenHeight >= FullHeight ? listed : screenHeight >= MiddleHeight ? MiddleRows : FewestRows;
-        var rows = Math.Min(listed, limit);
+        var rows = Math.Min(listed, Most);
         return (rows, listed - rows);
     }
 }

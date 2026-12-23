@@ -220,7 +220,7 @@ struct FigureText: View {
                 if run.isNumber {
                     Text(run.text).textStyle(style).foregroundStyle(.primary)
                 } else {
-                    Text(run.text).font(style.unitFont).foregroundStyle(.secondary)
+                    Text(run.text).font(style.unitFont).foregroundStyle(Sheet.secondary)
                 }
             }
         }
@@ -248,13 +248,13 @@ struct StatTile<Accessory: View>: View {
         Card {
             VStack(alignment: .leading, spacing: Space.xs) {
                 HStack(spacing: Space.xs) {
-                    Text(label).textStyle(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    Text(label).textStyle(.caption).foregroundStyle(Sheet.secondary).lineLimit(1)
                     if let help { HelpTip(text: help, topic: label) }
                 }
                 FigureText(value: value, style: .stat)
                 if let trend {
                     // Up to two lines rather than an ellipsis (WO-52).
-                    Text(trend).textStyle(.caption).foregroundStyle(.secondary)
+                    Text(trend).textStyle(.caption).foregroundStyle(Sheet.secondary)
                         .lineLimit(2)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -288,7 +288,7 @@ enum ModeTileStyle {
 /// `caption` on up to two (round 9b: German and French captions were cut even at the widest window), a small "›" saying
 /// the tile opens its settings row (WO-98, as the Get started Fix does), and a small switch at the end. The switch is the
 /// setting itself (the page passes the same binding its row uses); a mode with nothing to switch (Dictate, Ask: their
-/// key is the setting) passes nil and shows none. Clicking the rest of the tile calls `open`, which lands on that row
+/// key is the setting) passes nil and shows none. Clicking the rest of the tile calls `open`, which lands on the mode's page
 /// (`navigation.land(on:)`), as settings search does. A landing on `landingRow` in Home's Modes lights the tile.
 struct ModeTile: View {
     let title: String
@@ -325,7 +325,7 @@ struct ModeTile: View {
                                 .fitProbe(title, .headline)
                             Text(caption)
                                 .textStyle(.caption)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Sheet.secondary)
                                 .lineLimit(2)
                                 .fixedSize(horizontal: false, vertical: true)
                                 .fitProbe(caption, .caption)
@@ -335,7 +335,7 @@ struct ModeTile: View {
                         // Where a click goes: the mode's row in Settings (WO-98).
                         Image(systemName: "chevron.right")
                             .font(.icon(IconSize.small, weight: .semibold))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Sheet.secondary)
                             .accessibilityHidden(true)
                     }
                     .contentShape(Rectangle())
@@ -423,7 +423,7 @@ enum HomeMode: CaseIterable {
     /// Whether the tile has an on/off switch (Dictate and Ask are on while they have a key).
     var switches: Bool { self != .dictate && self != .ask }
 
-    /// Ask's caption while it has no key: the tile then lands on the row that sets one.
+    /// Ask's caption while it has no key: the tile then opens its page, which sets one.
     static var setAKey: String { L("设置按键", "Set a key") }
 
     var page: SettingsPage {
@@ -475,7 +475,7 @@ struct KeyCapLarge: View {
         VStack(spacing: 2) {
             Text(text).textStyle(.title3).lineLimit(1).minimumScaleFactor(0.7)
             if let detail {
-                Text(detail).textStyle(.caption).foregroundStyle(.secondary).lineLimit(1)
+                Text(detail).textStyle(.caption).foregroundStyle(Sheet.secondary).lineLimit(1)
             }
         }
         .padding(.horizontal, Space.s)
@@ -509,12 +509,12 @@ struct Chord: View {
     var body: some View {
         HStack(spacing: Space.xs) {
             ForEach(Array(keys.enumerated()), id: \.offset) { index, key in
-                if index > 0 { Text("+").textStyle(.caption).foregroundStyle(.secondary) }
+                if index > 0 { Text("+").textStyle(.caption).foregroundStyle(Sheet.secondary) }
                 KeyCap(text: key)
             }
             if let result {
-                Image(systemName: "arrow.right").font(.icon(IconSize.small)).foregroundStyle(.secondary)
-                Text(result).textStyle(.caption).foregroundStyle(.secondary).lineLimit(1)
+                Image(systemName: "arrow.right").font(.icon(IconSize.small)).foregroundStyle(Sheet.secondary)
+                Text(result).textStyle(.caption).foregroundStyle(Sheet.secondary).lineLimit(1)
             }
         }
         // Never squeezed: a key cap's letters don't wrap ("F / n"), the language isn't cut.
@@ -592,7 +592,7 @@ struct MetaChip: View {
                     .foregroundStyle(symbolColor ?? .secondary)
                     .accessibilityHidden(true)
             }
-            Text(text).textStyle(.caption).foregroundStyle(.secondary).lineLimit(1)
+            Text(text).textStyle(.caption).foregroundStyle(Sheet.secondary).lineLimit(1)
         }
         .padding(.horizontal, Space.s)
         .frame(height: MetaChipMetrics.height)
@@ -707,7 +707,7 @@ struct SetupChecklist: View {
                 Spacer(minLength: Space.s)
                 Text(Self.progressText(done: done, total: items.count))
                     .textStyle(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Sheet.secondary)
                 ProgressRing(fraction: items.isEmpty ? 0 : Double(done) / Double(items.count))
             }
             .padding(.bottom, Space.xs)
@@ -716,7 +716,7 @@ struct SetupChecklist: View {
                     mark(item.state)
                     Text(item.title)
                         .textStyle(.body)
-                        .foregroundStyle(item.state == .done ? HierarchicalShapeStyle.secondary : HierarchicalShapeStyle.primary)
+                        .foregroundStyle(item.state == .done ? Sheet.secondary : Color.primary)
                         // Two lines (WO-63): "Kein API-Schlüssel für OpenRouter" was cut at every size.
                         .lineLimit(2)
                         .fixedSize(horizontal: false, vertical: true)
@@ -789,10 +789,13 @@ enum UiLines {
     static var firstRunLine: String { L("松开，整理好的文字就出现在光标处。", "Let go, and clean text appears at your cursor.") }
     /// The onboarding's chips (with "Hold to talk", which exists).
     static var aiCleanUp: String { L("AI 整理", "AI clean-up") }
-    /// Where the strength is set, for AI providers' Strength row.
-    static var strengthHome: String { L("在「风格」页设置", "Set on Style") }
-    /// The strength's one home: Style's AI clean-up section.
-    static var strengthAnchor: SettingsAnchor { SettingsAnchor(page: .style, section: aiCleanUp) }
+    /// Where the strength is set, for AI providers' Strength row and Style's.
+    static var strengthHome: String { L("在「按键与模式」里设置", "Set in Keys & modes") }
+    static var strengthTitle: String { L("整理强度", "Clean-up strength") }
+    /// The strength's one home (WO-194): Dictate's page.
+    static var strengthAnchor: SettingsAnchor {
+        SettingsAnchor(page: .keys, section: HomeMode.dictate.title, row: strengthTitle)
+    }
     static var openSourceShort: String { L("开源 · MIT", "Open source · MIT") }
 
     /// The clean-up strength samples: what was said, then Light, Standard and Polished, each a step further.

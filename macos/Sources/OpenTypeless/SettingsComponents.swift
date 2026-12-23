@@ -40,7 +40,7 @@ struct FoldRow<Trailing: View>: View {
                 } label: {
                     Image(systemName: "chevron.right")
                         .font(.icon(IconSize.small, weight: .semibold))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Sheet.secondary)
                         .rotationEffect(.degrees(isOpen ? 90 : 0))
                         .frame(width: IconSize.medium, height: IconSize.medium)
                         .contentShape(Rectangle())
@@ -465,7 +465,7 @@ struct SheetSegmented<Value: Hashable>: View {
     }
 }
 
-/// What a clean-up strength does, for AI providers' Strength row and Style's AI clean-up section
+/// What a clean-up strength does, for AI providers' Strength row and Dictate's page
 /// alike: a line, the "?" that explains every strength, and one fixed sentence (round 9 §4.9, "settings that teach") as
 /// said, the words the strength drops struck through, and as it goes in, finished (WO-180). The sentences are fixed pairs
 /// (`UiLines`), not a model's output. As Windows' `StrengthText`.
@@ -495,13 +495,13 @@ enum StrengthText {
         }
     }
 
-    /// The sentence as said, the words `strength` drops struck through in the tertiary colour (WO-180, Style's Before line,
+    /// The sentence as said, the words `strength` drops struck through in the secondary colour (WO-180, Style's Before line,
     /// `CleanupDiff.struckRuns`); Off drops none.
     static func before(_ strength: PolishStrength) -> AttributedString {
         CleanupDiff.struckRuns(raw: UiLines.strengthSampleRaw, cleaned: result(strength)).reduce(into: AttributedString()) { line, run in
             var text = AttributedString(run.text)
             if run.isStruck {
-                text[AttributeScopes.SwiftUIAttributes.ForegroundColorAttribute.self] = Color(nsColor: .tertiaryLabelColor)
+                text[AttributeScopes.SwiftUIAttributes.ForegroundColorAttribute.self] = Sheet.secondary
                 text[AttributeScopes.SwiftUIAttributes.StrikethroughStyleAttribute.self] = Text.LineStyle.single
             }
             line.append(text)

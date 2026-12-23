@@ -32,6 +32,18 @@ public enum ListLine {
         return result
     }
 
+    /// How much of a dictation a list's entry is made of (WO-197), in code points: many times what its two lines hold.
+    public static let startLength = 400
+
+    /// The start of `text` on one line (`of`), for an entry that shows two lines of it however long it is: a list of long
+    /// dictations then costs no more than one of short ones.
+    public static func start(of text: String) -> String {
+        let scalars = text.unicodeScalars
+        guard let end = scalars.index(scalars.startIndex, offsetBy: startLength, limitedBy: scalars.endIndex),
+              end < scalars.endIndex else { return of(text) }
+        return of(String(scalars[..<end]))
+    }
+
     /// The join after a line that ends in `last`: a space after a Latin comma, colon or semicolon, nothing after a
     /// full-width one, otherwise the separator.
     static func join(after last: Character) -> String {

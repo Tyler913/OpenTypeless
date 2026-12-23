@@ -238,6 +238,8 @@ APPS_CLOSED_PICTURE = "apps-closed-{language}.png"
 # it runs in as a chip (WO-152, WO-156: `keys-custom-mode-context-<lang>.png`), in the same scenario: listed with the
 # page's custom-mode pictures.
 CUSTOM_MODE_CONTEXT_PICTURE = "keys-custom-mode-context-{language}.png"
+# Then Keys & modes at that size with New mode's chooser open (WO-188: `keys-new-mode-<lang>.png`).
+NEW_MODE_PICTURE = "keys-new-mode-{language}.png"
 
 # Ask and sync switched on (WO-84), wide, after the page's `wide-*` (and crowded, long) pictures, in every off-screen scenario: the
 # Keys & modes page with the Ask shortcut set (`shortcut-ask-set-<lang>.png`), History on a sample question
@@ -344,6 +346,7 @@ def settings_pictures(language, page, live=False, used=False):
                 names += list(CUSTOM_MODES_ENGLISH)
             if has_history_long(language, live, used):
                 names.append(CUSTOM_MODE_CONTEXT_PICTURE.format(language=language))
+                names.append(NEW_MODE_PICTURE.format(language=language))
     if not live and page == SYNC_KEPT_PAGE:
         names.append(f"{SYNC_KEPT_PICTURE}-{language}.png")
     if not live and page == SNIPPETS_PAGE:

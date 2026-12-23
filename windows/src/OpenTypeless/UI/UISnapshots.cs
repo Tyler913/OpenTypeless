@@ -186,6 +186,7 @@ public static class UISnapshots
                     await CaptureAppsMode(window, directory, language, sizes);
                     // WO-156: a mode's Context row, at the size the window opens at too.
                     await CaptureCustomModeContext(window, directory, language, sizes);
+                    await CaptureNewMode(window, directory, language, sizes);
                 }
                 // WO-84: Ask and sync switched on, wide.
                 {
@@ -1136,6 +1137,35 @@ public static class UISnapshots
         }
         finally
         {
+            restore();
+        }
+    }
+
+    /// <summary>
+    /// WO-188 (with <c>--history-long</c>, en-light-used): <c>keys-new-mode-&lt;lang&gt;.png</c>, Keys &amp; modes at the size
+    /// the window opens at with the sample modes and New mode's chooser open, Email reply already a mode. Nothing is made. As
+    /// macOS.
+    /// </summary>
+    private static async Task CaptureNewMode(SettingsWindow window, string directory, AppLanguage language, List<string> log)
+    {
+        var restore = AppSettings.Shared.ShowSnapshotModes(SampleModes, SampleModeKeys);
+        ShortcutPage.ChoosesInSnapshots = true;
+        try
+        {
+            var scale = WindowHelpers.Scale(window.Hwnd);
+            var (_, width, height) = SettingsSizes.First(size => size.Prefix == "default");
+            // Away and back, so the page is built again with the chooser open, at this size.
+            window.Navigate(SettingsPage.Home);
+            window.AppWindow.Resize(new Windows.Graphics.SizeInt32((int)Math.Round(width * scale), (int)Math.Round(height * scale)));
+            await Task.Delay(300);
+            window.Navigate(SettingsPage.Keys);
+            await Task.Delay(1200);
+            log.Add($"keys-new-mode: window {window.AppWindow.Size.Width} × {window.AppWindow.Size.Height} px");
+            await Capture((FrameworkElement)window.Content, Path.Combine(directory, $"keys-new-mode-{language.RawValue()}.png"));
+        }
+        finally
+        {
+            ShortcutPage.ChoosesInSnapshots = false;
             restore();
         }
     }

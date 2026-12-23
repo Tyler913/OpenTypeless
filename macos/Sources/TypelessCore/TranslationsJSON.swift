@@ -10094,6 +10094,15 @@ extension Translations {
     "fr": "Versions précédentes · {0}",
     "de": "Frühere Versionen · {0}"
   },
+  "Earlier versions · {0} · last {1}": {
+    "ja": "以前のバージョン · {0} · 最新 {1}",
+    "ko": "이전 버전 · {0} · 최근 {1}",
+    "es": "Versiones anteriores · {0} · última {1}",
+    "pt": "Versões anteriores · {0} · última {1}",
+    "ru": "Прежние версии · {0} · последняя {1}",
+    "fr": "Versions précédentes · {0} · dernière {1}",
+    "de": "Frühere Versionen · {0} · zuletzt {1}"
+  },
   "Use this version": {
     "ja": "このバージョンを使う",
     "ko": "이 버전 사용",

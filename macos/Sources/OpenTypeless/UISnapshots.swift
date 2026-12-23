@@ -21,6 +21,9 @@ enum UISnapshots {
     nonisolated(unsafe) static var active = false
     /// The Apps page opens with no app open (`apps-closed-<lang>.png`, WO-173), as it does for the user.
     nonisolated(unsafe) static var appsClosed = false
+    /// History's detail opens its earlier versions (`history-redone-<lang>.png`); everywhere else they're closed, as they
+    /// are for the user (WO-174).
+    nonisolated(unsafe) static var historyVersionsOpen = false
 
     /// The profiles the Apps page shows in the snapshots, instead of the saved ones. WO-135: in the seeded scenarios, which
     /// have the sample modes, Mail runs Email reply, so its summary names the mode.
@@ -964,8 +967,8 @@ enum UISnapshots {
     }
 
     /// WO-146 (with `--history-long`, en-light-used): `history-redone-<lang>.png`, History wide on a made-up dictation
-    /// redone twice, a clean-up again and then Email reply over it, with "Earlier versions · 2" open (WO-142): each with
-    /// its label, its time, Copy and Use this version. Nothing is run or saved. As Windows.
+    /// redone twice, a clean-up again and then Email reply over it, with "Earlier versions · 2" open (WO-142) under what the
+    /// mode changed (WO-174): each with its label, its time, Copy and Use this version. Nothing is run or saved. As Windows.
     private static func captureHistoryRedone(language: AppLanguage, controller: SessionController, dir: URL) throws {
         let now = Date()
         var record = DictationRecord(id: "snapshot-redone", date: now.addingTimeInterval(-300))
@@ -988,7 +991,9 @@ enum UISnapshots {
         ]
         let removeRecord = HistoryStore.shared.showSnapshotSample(record)
         historySelection = record.id
+        historyVersionsOpen = true
         defer {
+            historyVersionsOpen = false
             historySelection = nil
             removeRecord()
         }

@@ -222,7 +222,7 @@ public sealed class HistoryPage : PageBase
     /// kept while the page is open, with the texts it was compared for (a retry can change them and keep the ID). Null
     /// segments: too long to compare.
     /// </summary>
-    private readonly Dictionary<string, (string Raw, string Cleaned, Task<List<CleanupDiff.Segment>?> Result)> _comparisons = [];
+    private readonly Dictionary<string, (string Raw, string Cleaned, Task<Compared?> Result)> _comparisons = [];
 
     /// <summary>Ctrl+F on History (WO-22): its own search box takes the keyboard focus, rather than the settings search.</summary>
     public void FocusSearch() => _search.Focus(FocusState.Keyboard);
@@ -1474,7 +1474,8 @@ public sealed class HistoryPage : PageBase
     /// <paramref name="content"/>, folded away under <paramref name="title"/>: a light toggle (a chevron and the title)
     /// rather than a bordered expander, which weighed more than the text it hid.
     /// </summary>
-    private static StackPanel Disclosure(string title, FrameworkElement content, bool expanded = false)
+    /// <param name="opened">Told each time it opens or closes, and at first if it starts open: fills a content that's only made while it's open.</param>
+    private static StackPanel Disclosure(string title, FrameworkElement content, bool expanded = false, Action<bool>? opened = null)
     {
         var chevron = Ui.Icon(Glyphs.ChevronRight, IconSize.Small, Sheet.SecondaryBrush);
         var turn = new Microsoft.UI.Xaml.Media.RotateTransform();
@@ -1494,6 +1495,7 @@ public sealed class HistoryPage : PageBase
         content.Margin = new Thickness(0, Space.XS, 0, 0);
         void Show(bool open)
         {
+            opened?.Invoke(open);
             content.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
             turn.Angle = open ? 90 : 0;
         }
@@ -1501,6 +1503,12 @@ public sealed class HistoryPage : PageBase
         toggle.Click += (_, _) => Show(content.Visibility != Visibility.Visible);
         return new StackPanel { Children = { toggle, content } };
     }
+
+    /// <summary>"Earlier versions · 2 · last 10:52" (WO-174): how many, and when the newest was replaced, when that's known.</summary>
+    private static string VersionsTitle(List<EarlierVersion> versions) =>
+        versions[0].At is { } at && Formatting.ShortStamp(at) is var last
+            ? L($"较早的版本 · {versions.Count} · 最近 {last}", $"Earlier versions · {versions.Count} · last {last}")
+            : L($"较早的版本 · {versions.Count}", $"Earlier versions · {versions.Count}");
 
     /// <summary>
     /// The earlier versions (WO-142), each in a light box: what made it and when, its text (folded at
@@ -1666,23 +1674,61 @@ public sealed class HistoryPage : PageBase
         record.PolishedText is { } cleaned && record.RawText.Length > 0 && !string.Equals(cleaned, record.RawText, StringComparison.Ordinal)
         && record.Translation == null && !record.IsRequest;
 
-    /// <summary>The comparison for the record's current texts, started off the UI thread unless it's been done.</summary>
-    private Task<List<CleanupDiff.Segment>?> Comparison(DictationRecord record)
+    /// <summary>What a comparison found: its segments, and their blocks for a long dictation (WO-85), both worked out off the UI thread.</summary>
+    private sealed record Compared(List<CleanupDiff.Segment> Segments, CleanupDiff.BlockList Blocks)
     {
+        public static Compared? Of(string raw, string cleaned) =>
+            CleanupDiff.Diff(raw, cleaned) is { } segments ? new Compared(segments, CleanupDiff.Blocks(segments)) : null;
+    }
+
+    /// <summary>The comparison for the record's current texts if it's been started, else null.</summary>
+    private Task<Compared?>? KnownComparison(DictationRecord record) =>
+        _comparisons.TryGetValue(record.Id, out var known) && known.Raw == record.RawText && known.Cleaned == (record.PolishedText ?? "")
+            ? known.Result : null;
+
+    /// <summary>The comparison for the record's current texts, started off the UI thread unless it's been done.</summary>
+    private Task<Compared?> Comparison(DictationRecord record)
+    {
+        if (KnownComparison(record) is { } known) return known;
         var raw = record.RawText;
         var cleaned = record.PolishedText ?? "";
-        if (_comparisons.TryGetValue(record.Id, out var known) && known.Raw == raw && known.Cleaned == cleaned) return known.Result;
         // The snapshots compare at once, so the picture never catches it half-way.
-        var result = UISnapshots.Active ? Task.FromResult(CleanupDiff.Diff(raw, cleaned)) : Task.Run(() => CleanupDiff.Diff(raw, cleaned));
+        var result = UISnapshots.Active ? Task.FromResult(Compared.Of(raw, cleaned)) : Task.Run(() => Compared.Of(raw, cleaned));
         _comparisons[record.Id] = (raw, cleaned, result);
         return result;
+    }
+
+    /// <summary>
+    /// How long a dictation is shown before it's compared (WO-174): longer than a held arrow key stays on each, so arrowing
+    /// through several compares the last one alone.
+    /// </summary>
+    private static readonly TimeSpan ComparePause = TimeSpan.FromMilliseconds(120);
+
+    /// <summary>
+    /// "What clean-up changed" folded away under its title (WO-174): open or closed as it was left for the last dictation, on
+    /// this computer (<see cref="AppSettings.HistoryChangesOpen"/>). It's compared and drawn only while it's open: the
+    /// dictation's text shows at once, and the comparison follows.
+    /// </summary>
+    private StackPanel CleanupChanges(DictationRecord record, ChangeNavigation navigation)
+    {
+        var title = RedoMenu.ChangesTitle(record);
+        var holder = new Border();
+        // The snapshots show it open and save nothing.
+        var starts = UISnapshots.Active || AppSettings.Shared.HistoryChangesOpen;
+        var first = true;
+        return Disclosure(title, holder, starts, open =>
+        {
+            holder.Child = open ? CleanupChangesView(record, navigation) : null;
+            if (!first && !UISnapshots.Active) AppSettings.Shared.HistoryChangesOpen = open;
+            first = false;
+        });
     }
 
     /// <summary>
     /// What clean-up changed, or the raw transcript, under a two-way selector: removed words struck through in grey,
     /// added or changed ones on a light caret tint, everything else as it went in, and how many words changed under it.
     /// </summary>
-    private FrameworkElement CleanupChanges(DictationRecord record, ChangeNavigation navigation)
+    private StackPanel CleanupChangesView(DictationRecord record, ChangeNavigation navigation)
     {
         var changesItem = new SelectorBarItem { Text = L("改动", "Changes") };
         var rawItem = new SelectorBarItem { Text = L("原始转写", "Raw transcript") };
@@ -1690,9 +1736,8 @@ public sealed class HistoryPage : PageBase
         selector.SelectedItem = changesItem;
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(selector, RedoMenu.ChangesTitle(record));
         var shown = new Border();
-        var comparison = Comparison(record);
-        // A long dictation's blocks (WO-85), cut once from the segments the first time they're shown.
-        CleanupDiff.BlockList? blocks = null;
+        // The comparison, once it's worked out and the dictation's text has had its turn to be drawn.
+        Task<Compared?>? ready = null;
         var rendering = false;
         void Render()
         {
@@ -1700,11 +1745,15 @@ public sealed class HistoryPage : PageBase
             rendering = true;
             try
             {
-                if (!comparison.IsCompleted)
+                if (ReferenceEquals(selector.SelectedItem, rawItem) && ready is not { IsCompletedSuccessfully: true, Result: null })
+                {
+                    shown.Child = EarlierText(record.RawText);
+                }
+                else if (ready == null)
                 {
                     shown.Child = new ProgressRing { IsActive = true, Width = 16, Height = 16, HorizontalAlignment = HorizontalAlignment.Left };
                 }
-                else if (!comparison.IsCompletedSuccessfully || comparison.Result is not { } segments)
+                else if (!ready.IsCompletedSuccessfully || ready.Result is not { } compared)
                 {
                     // Nothing to compare when it's too long (past CleanupDiff.MaxCells: two texts of some 20,000 characters
                     // that differ throughout, rare): the raw transcript is all there is.
@@ -1723,10 +1772,9 @@ public sealed class HistoryPage : PageBase
                 }
                 else
                 {
-                    blocks ??= CleanupDiff.Blocks(segments);
-                    shown.Child = ReferenceEquals(selector.SelectedItem, rawItem) ? EarlierText(record.RawText)
-                        : blocks.IsLong && blocks.Changes > 0 ? LongChangesView(segments, blocks, navigation)
-                        : ChangesView(segments);
+                    shown.Child = compared.Blocks.IsLong && compared.Blocks.Changes > 0
+                        ? LongChangesView(compared.Segments, compared.Blocks, navigation)
+                        : ChangesView(compared.Segments);
                 }
             }
             finally
@@ -1735,12 +1783,25 @@ public sealed class HistoryPage : PageBase
             }
         }
         selector.SelectionChanged += (_, _) => Render();
+        // A picture is taken with it drawn; a short one that's been compared before shows with the text, with no flicker.
+        if (UISnapshots.Active) ready = Comparison(record);
+        else if (KnownComparison(record) is { IsCompletedSuccessfully: true } known && known.Result is { Blocks.IsLong: false }) ready = known;
         Render();
-        if (!comparison.IsCompleted) _ = RenderWhenCompared();
-        return new StackPanel { Spacing = Space.S, Children = { selector, shown } };
+        var view = new StackPanel { Spacing = Space.S, Children = { selector, shown } };
+        view.Loaded += (_, _) =>
+        {
+            if (ready == null) _ = RenderWhenCompared();
+        };
+        return view;
 
         async Task RenderWhenCompared()
         {
+            var comparison = KnownComparison(record);
+            // The text is drawn first; and only a dictation that stays selected for a moment is compared.
+            await Task.Delay(comparison is { IsCompleted: true } ? TimeSpan.FromMilliseconds(20) : ComparePause);
+            // Gone already (another dictation, or closed); it starts again if it comes back.
+            if (ready != null || !view.IsLoaded) return;
+            comparison ??= Comparison(record);
             try
             {
                 await comparison;
@@ -1749,6 +1810,9 @@ public sealed class HistoryPage : PageBase
             {
                 AppLog.Debug("history", "couldn't compare the transcript with the cleaned-up text: " + error.Message);
             }
+            // Gone meanwhile: nothing is drawn for it.
+            if (ready != null || !view.IsLoaded) return;
+            ready = comparison;
             Render();
         }
     }
@@ -2656,24 +2720,25 @@ public sealed class HistoryPage : PageBase
             }
             // The conversation it's part of (WO-99): every turn, oldest first, this one marked.
             if (turns.Count > 0) body.Children.Add(Conversation(record, turns));
-            // What was said, before snippets replaced their triggers.
-            if (record.InsertedText != null) body.Children.Add(Disclosure(L("快捷短语替换前", "Before snippets"), EarlierText(record.FinalText)));
-            // The texts Redo replaced (WO-142, WO-136's "Before the redo" among them), newest first. Open from the start in
-            // the snapshots, so they show them.
-            var versions = record.Versions;
-            if (versions.Count > 0)
-            {
-                body.Children.Add(Disclosure(L($"较早的版本 · {versions.Count}", $"Earlier versions · {versions.Count}"),
-                                             EarlierVersions(record, versions), expanded: UISnapshots.Active));
-            }
+            // What clean-up changed, right under the text (WO-174).
             if (ShowsCleanupChanges(record))
             {
-                // Open from the start in the snapshots, so they show what clean-up changed.
-                body.Children.Add(Disclosure(RedoMenu.ChangesTitle(record), CleanupChanges(record, navigation), expanded: UISnapshots.Active));
+                body.Children.Add(CleanupChanges(record, navigation));
             }
             else if (record.PolishedText != null && record.RawText.Length > 0)
             {
                 body.Children.Add(Disclosure(L("原始转写", "Raw transcript"), EarlierText(record.RawText)));
+            }
+            // What was said, before snippets replaced their triggers.
+            if (record.InsertedText != null) body.Children.Add(Disclosure(L("快捷短语替换前", "Before snippets"), EarlierText(record.FinalText)));
+            // The texts Redo replaced (WO-142, WO-136's "Before the redo" among them), newest first: always closed at first
+            // (WO-174), open in the picture that shows them. Using one draws the detail again, from its top.
+            var versions = record.Versions;
+            if (versions.Count > 0)
+            {
+                var holder = new Border();
+                body.Children.Add(Disclosure(VersionsTitle(versions), holder, UISnapshots.HistoryVersionsOpen,
+                                             open => { if (open) holder.Child ??= EarlierVersions(record, versions); }));
             }
             // Where the text went and where the wait after letting go of the key went (round 9b).
             var details = HistoryDetails.Rows(record.Timing);

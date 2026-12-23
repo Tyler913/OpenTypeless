@@ -34,6 +34,12 @@ public static class UISnapshots
     internal static bool AppsClosed { get; private set; }
 
     /// <summary>
+    /// History's detail opens its earlier versions (<c>history-redone-&lt;lang&gt;.png</c>); everywhere else they're closed,
+    /// as they are for the user (WO-174).
+    /// </summary>
+    internal static bool HistoryVersionsOpen { get; private set; }
+
+    /// <summary>
     /// The profiles the Apps page shows in the snapshots, instead of the saved ones. WO-135: in the seeded scenarios, which
     /// have the sample modes, Outlook runs Email reply (<see cref="SampleModes"/>' first), so its summary names the mode. A
     /// property, not a field: the modes are declared further down, and statics initialize in textual order.
@@ -895,8 +901,8 @@ public static class UISnapshots
 
     /// <summary>
     /// WO-146 (with <c>--history-long</c>, en-light-used): <c>history-redone-&lt;lang&gt;.png</c>, History wide on a made-up
-    /// dictation redone twice, a clean-up again and then Email reply over it, with "Earlier versions · 2" open (WO-142):
-    /// each with its label, its time, Copy and Use this version. Nothing is run or saved. As macOS.
+    /// dictation redone twice, a clean-up again and then Email reply over it, with "Earlier versions · 2" open (WO-142)
+    /// under what the mode changed (WO-174): each with its label, its time, Copy and Use this version. Nothing is run or saved. As macOS.
     /// </summary>
     private static async Task CaptureHistoryRedone(SettingsWindow window, string directory, AppLanguage language, List<string> log)
     {
@@ -923,6 +929,7 @@ public static class UISnapshots
         };
         var removeRecord = HistoryStore.Shared.ShowSnapshotSample(record);
         HistorySelection = record.Id;
+        HistoryVersionsOpen = true;
         try
         {
             window.Navigate(SettingsPage.Home);
@@ -935,6 +942,7 @@ public static class UISnapshots
         }
         finally
         {
+            HistoryVersionsOpen = false;
             HistorySelection = null;
             removeRecord();
         }

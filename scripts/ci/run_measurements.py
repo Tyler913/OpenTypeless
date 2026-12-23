@@ -183,7 +183,8 @@ def measure_ui(executable, output, data):
     seed(data)
     file = output / "ui.json"
     file.unlink(missing_ok=True)
-    values = {"vocabulary": ", ".join(vocabulary()), "didShowOnboarding": True}
+    # Whatever a page may ask its provider goes nowhere.
+    values = {"vocabulary": ", ".join(vocabulary()), "didShowOnboarding": True, "baseURLs": {"openrouter": "http://127.0.0.1:9/api/v1"}}
     arguments = [str(executable), "--measure-ui", str(file)]
     env = dict(os.environ, OPENTYPELESS_DATA_DIR=str(data), OPENTYPELESS_SUPPORT_DIR=str(data),
                OPENROUTER_API_KEY=fake_provider.API_KEY)

@@ -94,6 +94,48 @@ public class PerformanceTests
     }
 
     /// <summary>
+    /// WO-208: what the release does on the UI thread before anything else can: the last chunk
+    /// cut and handed on to be sent, and the recording's file, whose minutes the disk hasn't taken yet, left to be closed.
+    /// </summary>
+    [PerformanceFact]
+    public async Task ReleaseSendsTheLastChunkAtOnce()
+    {
+        MockOpenRouter.Handler = (_, _) => (200, MockOpenRouter.Utf8(new JsonObject { ["text"] = "ok" }.ToJsonString()));
+        var audio = Performance.Speech(minutes: 5);
+        var block = AudioFormat.SampleCount(0.1);
+        var best = double.MaxValue;
+        for (var run = 0; run < 3; run++)
+        {
+            var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".wav");
+            try
+            {
+                var writer = new WavFileWriter(path);
+                var pipeline = new TranscriptionPipeline(new ApiClient(ProviderEndpoint.OpenRouter("k"), MockOpenRouter.Client()),
+                                                         new TranscriptionOptions("m"));
+                for (var offset = 0; offset < audio.Length; offset += block)
+                {
+                    var part = audio.AsSpan(offset, Math.Min(block, audio.Length - offset));
+                    writer.Append(part);
+                    pipeline.Append(part);
+                }
+                var closed = Task.CompletedTask;
+                best = Math.Min(best, Performance.Time(() =>
+                {
+                    pipeline.EndRecording();
+                    closed = writer.CloseLater();
+                }));
+                await pipeline.Finish();
+                await closed;
+            }
+            finally
+            {
+                File.Delete(path);
+            }
+        }
+        Performance.Check("Release: the last chunk sent, the file left to close", best, budget: 8);
+    }
+
+    /// <summary>
     /// Re-transcribing a saved recording hands all of it to the chunker at once, on the UI thread. Cutting every
     /// 0.25–0.5 s instead of 18–28 s makes over 3,000 chunks out of 20 minutes, so any per-chunk work that grows with the
     /// recording (as removing each chunk from the front of the audio did) costs seconds.

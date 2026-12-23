@@ -164,18 +164,23 @@ import Testing
             "couldntRun": CustomModes.redoFailure(modeName: name, isFile: false, fallback: nil),
             "tooLong": CustomModes.redoFailure(modeName: name, isFile: true, fallback: .truncated),
             "tookTooLong": CustomModes.redoFailure(modeName: name, isFile: true, fallback: nil, timedOut: true),
+            "tookTooLongOwn": CustomModes.redoFailure(modeName: name, isFile: true, fallback: nil, timedOut: true, ownModel: true),
         ]
-        #expect(Set(says.values).count == 3)
+        #expect(Set(says.values).count == 4)
         #expect(says.values.allSatisfy { $0.contains(name) })
         for item in try Self.file("custom-mode-cases.json")["redoFailure"] as! [[String: Any]] {
             let fallback = (item["fallback"] as? String).flatMap { PolishFallback(rawValue: $0) }
             let message = CustomModes.redoFailure(modeName: name, isFile: item["isFile"] as! Bool, fallback: fallback,
-                                                  timedOut: item["timedOut"] as! Bool)
+                                                  timedOut: item["timedOut"] as! Bool, ownModel: item["ownModel"] as? Bool ?? false)
             #expect(says[item["says"] as! String] == message, "\(item["name"] as! String)")
         }
-        // In English, as the order words it.
+        // In English, as the order words them (WO-168).
         let english = inLanguage(.en) { CustomModes.redoFailure(modeName: name, isFile: true, fallback: nil, timedOut: true) }
-        #expect(english == "“Meeting notes” took too long to start answering — try again, or choose a faster clean-up model")
+        #expect(english == "“Meeting notes” took too long to answer — try again, or choose a faster clean-up model")
+        let own = inLanguage(.en) {
+            CustomModes.redoFailure(modeName: name, isFile: true, fallback: nil, timedOut: true, ownModel: true)
+        }
+        #expect(own == "“Meeting notes” took too long to answer — try again, or choose a faster model for it")
     }
 
     /// WO-166: the provider a mode's model was chosen from: where the model applies, what a list read is given, and what

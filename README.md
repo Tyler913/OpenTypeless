@@ -96,6 +96,8 @@ Click **More info → Run anyway**. The installer needs no administrator rights.
 | Keep going hands-free | Tap **Fn** | Tap **Right Alt** |
 | Translate as you speak | Add **Shift** | Add **Shift** |
 | Edit the selected text by voice | Add **Control (⌃)** | Add **Ctrl** |
+| Ask a question | Hold the key you set | Hold the key you set |
+| Use a mode of your own | Hold the key you set | Hold the key you set |
 | Cancel | **Esc** | **Esc** |
 
 Any key or combination works; change it on the Keys & modes page.
@@ -110,6 +112,8 @@ Any key or combination works; change it on the Keys & modes page.
 **Speak**
 - **Translate as you speak.** Your words come out in the language you picked.
 - **Edit by voice.** Select text and say “make it more formal” or “turn this into a list”.
+- **Ask.** Hold its key and ask, about the selected text if you like; the answer opens on a card.
+- **Modes of your own.** Write an instruction, such as “reply as an email”, and give it a key, the apps it runs in, the selection or clipboard as context, and its own model.
 - **Live preview (beta).** See your words above the capsule while you talk.
 - **On-device, no key needed.** Speech-to-text can run on your computer instead: free, offline and private, a little less accurate than cloud models. It also takes over when you're offline.
 
@@ -118,11 +122,15 @@ Any key or combination works; change it on the Keys & modes page.
 - **Vocabulary that learns.** Add names and jargon; words you correct after pasting are learned automatically.
 - **Learns how you write (optional).** Your punctuation and tone, learned from your dictations and edits into a short note you can edit.
 - **Snippets.** Say “my email” and your saved text goes in, word for word. `{date}`, `{time}`, `{clipboard}` and `{cursor}` fill themselves in.
+- **Redo.** Clean up a past dictation again, or run a mode on it. Earlier versions are kept.
 
 **Keep track**
 - **History and files.** Every dictation is searchable, exportable and can be played back, and audio or video files can be transcribed too.
+- **Subtitles and timestamps.** Save a transcribed file as SRT or VTT, or as text with timestamps.
 - **Scratchpad.** A notepad to dictate into, where a dictation with nowhere to go is kept too.
 - **Know your spend.** Words, time saved and cost on the Home page, with an optional monthly limit.
+- **Sync folder.** Your words, snippets and settings stay the same on every computer that shares a folder such as iCloud Drive or OneDrive. API keys never go in.
+- **Links.** `opentypeless://` links start a dictation, redo the last one or open a page, from Shortcuts, a launcher or a script.
 - **Nine languages, automatic updates.** English, 简体中文, 日本語, 한국어, Español, Português, Français, Deutsch, Русский.
 
 <table>
@@ -147,7 +155,7 @@ Any key or combination works; change it on the Keys & modes page.
 <details>
 <summary><b>What the log keeps</b></summary>
 
-OpenTypeless keeps a log on your computer (a file a day in the `logs` folder, kept for 7 days, at most 5 MB a day) of what happened: timings, error codes and settings by name, never what you said, your clipboard or your keys. The log isn't sent anywhere; **Copy diagnostics** in General → Updates puts a report on your clipboard for you to paste into a bug report if you choose.
+OpenTypeless keeps a log on your computer (a file a day in the `logs` folder, kept for 7 days, at most 5 MB a day) of what happened: timings, error codes and settings by name, never what you said, your clipboard or your keys. The log isn't sent anywhere; **Copy diagnostics** in General → About & diagnostics puts a report on your clipboard for you to paste into a bug report if you choose.
 
 </details>
 

@@ -96,9 +96,11 @@ Clique em **Mais informações → Executar assim mesmo**. O instalador não pre
 | Continuar com mãos livres | Toque em **Fn** | Toque em **Alt direito** |
 | Traduzir enquanto fala | Adicione **Shift** | Adicione **Shift** |
 | Editar com a voz o texto selecionado | Adicione **Control (⌃)** | Adicione **Ctrl** |
+| Fazer uma pergunta | Segure a tecla que você definir | Segure a tecla que você definir |
+| Usar um modo seu | Segure a tecla que você definir | Segure a tecla que você definir |
 | Cancelar | **Esc** | **Esc** |
 
-Qualquer tecla ou combinação serve; mude na página Atalho.
+Qualquer tecla ou combinação serve; mude na página Teclas e modos.
 
 ## Recursos
 
@@ -110,6 +112,8 @@ Qualquer tecla ou combinação serve; mude na página Atalho.
 **Falar**
 - **Traduza enquanto fala.** Suas palavras saem no idioma escolhido.
 - **Edite com a voz.** Selecione um texto e diga “deixe mais formal” ou “transforme numa lista”.
+- **Perguntar.** Segure a tecla e pergunte, também sobre o texto selecionado; a resposta abre em um cartão.
+- **Seus modos.** Escreva uma instrução, como “responda como um e-mail”, e dê a ela uma tecla, os apps em que roda, a seleção ou a área de transferência como contexto e um modelo próprio.
 - **Prévia ao vivo (beta).** Veja suas palavras acima da cápsula enquanto fala.
 - **No dispositivo, sem chave.** A transcrição também pode rodar no seu computador: gratuita, offline e privada, um pouco menos precisa que os modelos na nuvem. Também assume quando você está offline.
 
@@ -117,12 +121,16 @@ Qualquer tecla ou combinação serve; mude na página Atalho.
 - **Limpeza do seu jeito.** Desligada, Leve, Normal ou Polida, já ajustada para apps de chat, e-mail e código. Por app você também pode apertar Enter depois de inserir, como no Slack.
 - **Vocabulário que aprende.** Adicione nomes e jargões; palavras que você corrige depois de colar são aprendidas sozinhas.
 - **Aprende como você escreve (opcional).** Sua pontuação e seu tom, aprendidos dos seus ditados e correções numa nota curta que você pode editar.
-- **Trechos prontos.** Diga “meu e-mail” e o texto salvo entra, palavra por palavra.
+- **Trechos prontos.** Diga “meu e-mail” e o texto salvo entra, palavra por palavra. `{date}`, `{time}`, `{clipboard}` e `{cursor}` se preenchem sozinhos.
+- **Refazer.** Limpe de novo um ditado antigo ou passe um modo nele. As versões anteriores ficam guardadas.
 
 **Acompanhar**
 - **Histórico e arquivos.** Todo ditado pode ser buscado, exportado e ouvido de novo, e arquivos de áudio ou vídeo também podem ser transcritos.
+- **Legendas e marcações de tempo.** Salve um arquivo transcrito como SRT ou VTT, ou como texto com marcações de tempo.
 - **Bloco de notas.** Um bloco para ditar, onde também fica guardado um ditado que não tinha onde entrar.
 - **Saiba quanto gasta.** Palavras, tempo economizado e custo na tela Início, com um limite mensal opcional.
+- **Pasta de sincronização.** Suas palavras, trechos e ajustes ficam iguais em todos os computadores que compartilham uma pasta, como iCloud Drive ou OneDrive. As chaves de API nunca entram.
+- **Links.** Links `opentypeless://` começam um ditado, refazem o último ou abrem uma página, a partir de Atalhos, de um launcher ou de um script.
 - **Nove idiomas, atualizações automáticas.** English, 简体中文, 日本語, 한국어, Español, Português, Français, Deutsch, Русский.
 
 <table>
@@ -131,8 +139,8 @@ Qualquer tecla ou combinação serve; mude na página Atalho.
     <td width="50%" align="center"><img src="docs/images/history-windows.png" alt="Histórico no Windows: todo ditado, com busca"><br><sub>Histórico no Windows: todo ditado, com busca</sub></td>
   </tr>
   <tr>
-    <td width="50%" align="center"><img src="docs/images/models.png" alt="Modelos: um provedor e um modelo para cada etapa"><br><sub>Modelos: um provedor e um modelo para cada etapa</sub></td>
-    <td width="50%" align="center"><img src="docs/images/vocabulary.png" alt="Vocabulário e estilo: seus termos e o que aprende com suas correções"><br><sub>Vocabulário e estilo: seus termos e o que aprende com suas correções</sub></td>
+    <td width="50%" align="center"><img src="docs/images/models.png" alt="Provedores de IA: um provedor e um modelo para cada etapa"><br><sub>Provedores de IA: um provedor e um modelo para cada etapa</sub></td>
+    <td width="50%" align="center"><img src="docs/images/vocabulary.png" alt="Estilo: como a limpeza escreve seu texto"><br><sub>Estilo: como a limpeza escreve seu texto</sub></td>
   </tr>
 </table>
 
@@ -147,7 +155,7 @@ Qualquer tecla ou combinação serve; mude na página Atalho.
 <details>
 <summary><b>O que o log guarda</b></summary>
 
-O OpenTypeless mantém um log no seu computador (um arquivo por dia na pasta `logs`, guardado por 7 dias, no máximo 5 MB por dia) do que aconteceu: tempos, códigos de erro e ajustes pelo nome, nunca o que você disse, sua área de transferência ou suas chaves. O log não é enviado para lugar nenhum; **Copiar diagnóstico** em Geral → Atualizações coloca um relatório na área de transferência para você colar em um relato de bug, se quiser.
+O OpenTypeless mantém um log no seu computador (um arquivo por dia na pasta `logs`, guardado por 7 dias, no máximo 5 MB por dia) do que aconteceu: tempos, códigos de erro e ajustes pelo nome, nunca o que você disse, sua área de transferência ou suas chaves. O log não é enviado para lugar nenhum; **Copiar diagnóstico** em Geral → Sobre e diagnóstico coloca um relatório na área de transferência para você colar em um relato de bug, se quiser.
 
 </details>
 

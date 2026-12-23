@@ -2983,6 +2983,8 @@ final class SessionController: ObservableObject {
             return
         }
         let meter = RequestMeter()
+        // The model the redo's mode asks for, when it's its own (WO-166): what the messages name.
+        let ownModel = redoMode.flatMap { CustomModes.model(of: $0, provider: self.settings.polishProvider) }
         if choice.usesCleanUpModel {
             if state == .idle {
                 redoRuns.capsuleShown()
@@ -3005,12 +3007,12 @@ final class SessionController: ObservableObject {
             } catch {
                 guard redoRuns.isCurrent(run) else { return chargeStoppedRedo(meter) }
                 AppLog.info("session", "redo \(saved.id) failed: \(AppLog.kind(of: error))")
-                // WO-158: a mode on a file that took too long to start answering says so, and what to try.
+                // WO-158: a mode on a file that took too long to answer says so, and what to try.
                 var timedOut = false
                 if case .timeout = APIError.from(error) { timedOut = true }
                 if let redoMode, saved.isFile, timedOut {
                     showRedoNotice(.error(CustomModes.redoFailure(modeName: redoMode.name, isFile: true, fallback: nil,
-                                                                  timedOut: true)))
+                                                                  timedOut: true, ownModel: ownModel != nil)))
                     return
                 }
                 showRedoNotice(.error(L("未能重新整理：\(error.localizedDescription)", "Couldn't redo: \(error.localizedDescription)")))
@@ -3031,7 +3033,7 @@ final class SessionController: ObservableObject {
                 // WO-149: a file's answer cut off says why, and what works better; WO-158: one that timed out, too.
                 showRedoNotice(.error(redoMode != nil
                     ? CustomModes.redoFailure(modeName: modeName, isFile: saved.isFile, fallback: result.parts.first?.fallback,
-                                              timedOut: partTimedOut)
+                                              timedOut: partTimedOut, ownModel: ownModel != nil)
                     : choice.isTranslation ? L("未能翻译，记录没有改动", "Couldn't translate — the entry is unchanged")
                                            : L("未能整理，记录没有改动", "Couldn't clean up — the entry is unchanged")))
                 return
@@ -3160,8 +3162,8 @@ final class SessionController: ObservableObject {
         // any web page can offer a link, and paste-last would put the last dictation into that page.
         if link.needsPermission, !settings.linksStartDictation {
             hud.show(.error(link.opensMicrophone
-                            ? L("链接不能开始听写：在设置的“按键与模式”里打开", "Links can't start dictation — turn it on in Settings → Keys & modes")
-                            : L("链接已关闭：在设置的“按键与模式”里打开", "Links are off — turn them on in Settings → Keys & modes")),
+                            ? L("链接不能开始听写：在设置的“通用”里打开", "Links can't start dictation — turn it on in Settings → General")
+                            : L("链接已关闭：在设置的“通用”里打开", "Links are off — turn them on in Settings → General")),
                      autoHideAfter: 3)
             return
         }

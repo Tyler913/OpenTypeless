@@ -193,13 +193,17 @@ public static class CustomModes
 
     /// <summary>
     /// What a redo as the mode <paramref name="modeName"/> says when its answer can't go in (WO-149): on a file whose
-    /// request timed out (<paramref name="timedOut"/>, WO-158), that it took too long to start and what to try; on a file
-    /// whose answer was cut off, that it was too long for one request and what works better; otherwise that it couldn't run.
+    /// request timed out (<paramref name="timedOut"/>, WO-158), that it took too long and what to try, which is the mode's
+    /// own model when that's the one asked (<paramref name="ownModel"/>, WO-168); on a file whose answer was cut off, that
+    /// it was too long for one request and what works better; otherwise that it couldn't run.
     /// </summary>
-    public static string RedoFailure(string modeName, bool isFile, PolishFallback? fallback, bool timedOut = false) =>
+    public static string RedoFailure(string modeName, bool isFile, PolishFallback? fallback, bool timedOut = false, bool ownModel = false) =>
         isFile && timedOut
-            ? L($"“{modeName}”迟迟没有开始回答——请重试，或换一个更快的整理模型",
-                $"“{modeName}” took too long to start answering — try again, or choose a faster clean-up model")
+            ? ownModel
+                ? L($"“{modeName}”回答得太慢——请重试，或给它换一个更快的模型",
+                    $"“{modeName}” took too long to answer — try again, or choose a faster model for it")
+                : L($"“{modeName}”回答得太慢——请重试，或换一个更快的整理模型",
+                    $"“{modeName}” took too long to answer — try again, or choose a faster clean-up model")
         : isFile && fallback == PolishFallback.Truncated
             ? L($"“{modeName}”的结果太长，一次请求写不完——长文件最适合用做总结的模式",
                 $"“{modeName}”'s answer was too long for one request — a mode that summarises works best on a long file")

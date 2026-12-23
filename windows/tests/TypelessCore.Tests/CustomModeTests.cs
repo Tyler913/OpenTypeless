@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -199,8 +200,9 @@ public class CustomModeTests
             ["couldntRun"] = CustomModes.RedoFailure(name, false, null),
             ["tooLong"] = CustomModes.RedoFailure(name, true, PolishFallback.Truncated),
             ["tookTooLong"] = CustomModes.RedoFailure(name, true, null, timedOut: true),
+            ["tookTooLongOwn"] = CustomModes.RedoFailure(name, true, null, timedOut: true, ownModel: true),
         };
-        Assert.Equal(3, says.Values.Distinct().Count());
+        Assert.Equal(4, says.Values.Distinct().Count());
         Assert.All(says.Values, message => Assert.Contains(name, message));
         foreach (var item in File("custom-mode-cases.json")["redoFailure"]!.AsArray())
         {
@@ -210,8 +212,23 @@ public class CustomModeTests
                 "failed" => PolishFallback.Failed,
                 _ => (PolishFallback?)null,
             };
-            var message = CustomModes.RedoFailure(name, (bool)item["isFile"]!, fallback, (bool)item["timedOut"]!);
+            var message = CustomModes.RedoFailure(name, (bool)item["isFile"]!, fallback, (bool)item["timedOut"]!,
+                                                  ownModel: item["ownModel"] is { } own && (bool)own);
             Assert.True(says[(string)item["says"]!] == message, (string)item["name"]! + ": " + message);
+        }
+        // In English, as the order words them (WO-168).
+        var ui = CultureInfo.CurrentUICulture;
+        try
+        {
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en-US");
+            Assert.Equal("“Meeting notes” took too long to answer — try again, or choose a faster clean-up model",
+                         CustomModes.RedoFailure(name, true, null, timedOut: true));
+            Assert.Equal("“Meeting notes” took too long to answer — try again, or choose a faster model for it",
+                         CustomModes.RedoFailure(name, true, null, timedOut: true, ownModel: true));
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = ui;
         }
     }
 

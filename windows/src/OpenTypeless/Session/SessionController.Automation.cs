@@ -250,6 +250,8 @@ public sealed partial class SessionController
             return;
         }
         var meter = new RequestMeter();
+        // The redo's mode asks for its own model (WO-166): what the messages name.
+        var ownModel = redoMode != null && CustomModes.Model(redoMode, _settings.PolishProvider) != null;
         if (choice.UsesCleanUpModel)
         {
             if (State == SessionPhase.Idle)
@@ -278,10 +280,10 @@ public sealed partial class SessionController
                     return;
                 }
                 AppLog.Info("session", $"redo {saved.Id} failed: {AppLog.Kind(error)}");
-                // WO-158: a mode on a file that took too long to start answering says so, and what to try.
+                // WO-158: a mode on a file that took too long to answer says so, and what to try.
                 if (redoMode != null && saved.IsFile && ApiException.From(error).IsTimeout)
                 {
-                    ShowRedoNotice(new HudPhase.Error(CustomModes.RedoFailure(redoMode.Name, true, null, timedOut: true)));
+                    ShowRedoNotice(new HudPhase.Error(CustomModes.RedoFailure(redoMode.Name, true, null, timedOut: true, ownModel: ownModel)));
                     return;
                 }
                 ShowRedoNotice(new HudPhase.Error(L($"未能重新整理：{error.Message}", $"Couldn't redo: {error.Message}")));
@@ -307,7 +309,7 @@ public sealed partial class SessionController
                 // WO-149: a file's answer cut off says why, and what works better.
                 ShowRedoNotice(new HudPhase.Error(redoMode != null
                     ? CustomModes.RedoFailure(modeName, saved.IsFile, result.Parts.Count > 0 ? result.Parts[0].Fallback : null,
-                                              timedOut: result.Parts.Count > 0 && result.Parts[0].Error?.IsTimeout == true)
+                                              timedOut: result.Parts.Count > 0 && result.Parts[0].Error?.IsTimeout == true, ownModel: ownModel)
                     : choice is RedoChoice.Translate
                         ? L("未能翻译，记录没有改动", "Couldn't translate — the entry is unchanged")
                         : L("未能整理，记录没有改动", "Couldn't clean up — the entry is unchanged")));
@@ -451,8 +453,8 @@ public sealed partial class SessionController
         if (link.NeedsPermission && !_settings.LinksStartDictation)
         {
             Hud.Show(new HudPhase.Error(link.OpensMicrophone
-                ? L("链接不能开始听写：在设置的“按键与模式”里打开", "Links can't start dictation — turn it on in Settings → Keys & modes")
-                : L("链接已关闭：在设置的“按键与模式”里打开", "Links are off — turn them on in Settings → Keys & modes")), 3);
+                ? L("链接不能开始听写：在设置的“通用”里打开", "Links can't start dictation — turn it on in Settings → General")
+                : L("链接已关闭：在设置的“通用”里打开", "Links are off — turn them on in Settings → General")), 3);
             return;
         }
         switch (link)

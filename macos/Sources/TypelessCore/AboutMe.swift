@@ -74,11 +74,11 @@ public struct AboutMe: Equatable, Sendable {
     static let tags = ["<about_me>", "</about_me>"]
 
     /// Every tag of the prompts it goes in.
-    static let promptTags = tags + CustomModePrompt.tags + CustomModePrompt.contextTags
+    static let promptTags: [String] = tags + CustomModePrompt.tags + CustomModePrompt.contextTags
         + ["<question>", "</question>", "<selection>", "</selection>"]
 
     /// `text` without `tags` (every tag of the prompts by default), also where taking one out would leave another.
-    static func withoutTags(_ text: String, _ tags: [String] = promptTags) -> String {
+    static func withoutTags(_ text: String, _ tags: [String] = AboutMe.promptTags) -> String {
         var result = text
         while true {
             let before = result.unicodeScalars.count

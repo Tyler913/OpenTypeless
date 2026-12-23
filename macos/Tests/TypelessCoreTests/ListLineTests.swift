@@ -39,6 +39,19 @@ import Testing
         return try JSONDecoder().decode(File.self, from: data)
     }
 
+    /// WO-197: a list's entry is made of the start of a long dictation; a short one is whole.
+    @Test func anEntryTakesTheStart() {
+        let short = "For the release:\n- Update the changelog"
+        #expect(ListLine.start(of: short) == ListLine.of(short))
+        let whole = String(repeating: "a", count: ListLine.startLength)
+        #expect(ListLine.start(of: whole) == whole)
+        #expect(ListLine.start(of: whole + "b") == whole)
+        // Counted in code points, and never cut inside one.
+        let faces = String(repeating: "\u{1F600}", count: ListLine.startLength)
+        #expect(ListLine.start(of: faces) == faces)
+        #expect(ListLine.start(of: faces + "b") == faces)
+    }
+
     @Test func sharedLines() throws {
         let lines = try Self.cases().lines
         #expect(!lines.isEmpty)

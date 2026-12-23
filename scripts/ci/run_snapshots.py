@@ -44,6 +44,9 @@ answers; a custom mode's instruction, context and model and a redone record's ea
 it drew them, `textrects.txt`) are listed under "Ink" with the share of their place that has ink: inked, blank or not
 found. Report only; with `--ink-gate` a blank or missing one fails its scenario.
 
+How long each picture took is printed for every scenario and kept in its `picture-times.txt` (WO-197); the summary
+lists the slowest under "Time per picture". On Apple silicon an off-screen picture of more than 15 s fails its scenario.
+
 `--flicker` (the macOS Apple silicon run, WO-36) also opens the settings window from the real menu-bar panel in a few
 more runs of the app (`--flicker`: FlickerBurst.swift), with the fix and with 2.14.1's behaviour
 (`OPENTYPELESS_SETTINGS_OPEN=legacy`), records the sidebar in a burst of frames and reports what flicker_report.py
@@ -54,6 +57,7 @@ from datetime import datetime, timedelta, timezone
 import json
 import os
 from pathlib import Path
+from platform import machine
 import random
 import subprocess
 import sys
@@ -86,6 +90,13 @@ USED_TIMEOUT = 270
 # scenario's folder, at most SLOW_SAMPLES a scenario; report only), so a page that's slow to lay out says why.
 SLOW_AFTER = 5
 SLOW_SAMPLES = 4
+# WO-197: how long one picture may take, laid out, drawn and written: past it an off-screen scenario fails on Apple silicon
+# (they take under 3 s there). Report only on the slower Intel and Windows runners and in the live scenarios, which wait
+# for the window server. `picture-times.txt` in the scenario's folder has every picture's.
+PICTURE_SECONDS = 15
+PICTURE_TIMES = "picture-times.txt"
+# How many of the slowest pictures the summary lists per scenario.
+SLOWEST_SHOWN = 3
 # What the app's error says when a live window didn't become key (UISnapshots.notKeyMarker).
 APP_NOT_KEY = "[not-key]"
 # The flicker bursts (WO-36): (name, theme, 2.14.1's behaviour). Dark first, as the owner sees it; the legacy run beside
@@ -356,6 +367,41 @@ def run_app(command, env, directory, log_name, stop=None, timeout=TIMEOUT):
                     f"(last written: {written[-1].name if written else 'none'})"], True
         finally:
             done.set()
+
+
+def picture_times(directory, started):
+    """[(picture, seconds)] of a scenario, in the order they were written: the time from the picture before it, by the
+    files' own times, which is all that was done for it. The first one's is from `started` (time.time()), so the app's
+    launch is in it."""
+    written = sorted((path.stat().st_mtime, path.name) for path in directory.glob("*.png"))
+    times = []
+    for at, name in written:
+        times.append((name, max(0.0, at - started)))
+        started = at
+    return times
+
+
+def times_gated():
+    """Whether a slow picture fails the run: on Apple silicon alone (WO-197)."""
+    return sys.platform == "darwin" and machine() == "arm64"
+
+
+def slow_picture_errors(times, limit=PICTURE_SECONDS):
+    """An error for each picture that took more than `limit` seconds, but the first, whose time is mostly the launch."""
+    return [f"{name} took {seconds:.1f} s (at most {limit})" for name, seconds in times[1:] if seconds > limit]
+
+
+def times_report(results, gate):
+    """The summary's section on how long the pictures took, from [(scenario, times)]."""
+    rule = (f"one of more than {PICTURE_SECONDS} s fails an off-screen scenario" if gate else "report only here")
+    lines = ["#### Time per picture", "",
+             f"From the picture before it, the slowest {SLOWEST_SHOWN} of each scenario; {rule}. The first one's has the "
+             f"app's launch in it and never fails. All of them are in each scenario's `{PICTURE_TIMES}`.", ""]
+    for scenario, times in results:
+        slowest = sorted(times[1:], key=lambda item: -item[1])[:SLOWEST_SHOWN]
+        listed = ", ".join(f"`{name}` {seconds:.1f} s" for name, seconds in slowest) or "none"
+        lines.append(f"- **{scenario}**: {len(times)} in {sum(seconds for _, seconds in times):.0f} s; {listed}")
+    return "\n".join(lines) + "\n"
 
 
 def print_crash_tail(scenario, *logs, lines=40):
@@ -758,6 +804,7 @@ def main():
     squeezed = []  # (scenario, entries or None), every off-screen scenario, both platforms (WO-113)
     clipped = []
     every_cut = set()  # (picture, text): every off-screen scenario's unexpected cuts, for stale allowances (WO-127)
+    times = []  # (scenario, [(picture, seconds)]), every scenario (WO-197)
     inks = []  # (scenario, [(picture, what, share)]), every off-screen scenario (WO-127)
     for scenario, language, theme, seeded, live in scenarios(args.live):
         found = live_errors if live else errors
@@ -790,6 +837,7 @@ def main():
             # (`history-long-*`).
             arguments.append("--history-long")
         env = scenario_env(data, seeded)
+        started = time.time()
         process_errors, timed_out = run_app([str(executable), *arguments], env, directory, "process.log",
                                             timeout=USED_TIMEOUT if used else TIMEOUT)
         check_errors = check(directory, language, live, used=used)
@@ -810,6 +858,7 @@ def main():
                     subprocess.run(["pkill", "-f", str(directory)], check=False)
 
                 first = key_errors
+                started = time.time()
                 process_errors, timed_out = run_app(launch_services_command(bundle, arguments, env, directory),
                                                     env, directory, "launch.log", stop)
                 key_errors, check_errors = split_not_key(check(directory, language, live, used=used))
@@ -823,6 +872,15 @@ def main():
             else:
                 hung = True
         found.extend(f"{scenario}: {error}" for error in process_errors + check_errors)
+        # WO-197: how long each picture took, in the job's log and beside the pictures.
+        took = picture_times(directory, started)
+        times.append((scenario, took))
+        print(f"{scenario}: {len(took)} pictures, seconds each: "
+              + ", ".join(f"{name.removesuffix('.png')} {seconds:.1f}" for name, seconds in took), flush=True)
+        (directory / PICTURE_TIMES).write_text("".join(f"{name}\t{seconds:.2f}\n" for name, seconds in took),
+                                               encoding="utf-8")
+        if times_gated() and not live:
+            found.extend(f"{scenario}: {error}" for error in slow_picture_errors(took))
         if process_errors and not timed_out:
             # The app ended on its own (a crash such as 0xC000027B leaves no dump on the runner): the end of what it
             # wrote, here in the job's log, says where. The full logs are in the snapshots artifact.
@@ -866,6 +924,7 @@ def main():
         except OSError as error:  # a review aid: never a reason to fail the run
             print(f"{scenario}: no contact sheet ({error})", flush=True)
     text = report(errors, live_errors, args.live, not_key)
+    text += "\n\n" + times_report(times, times_gated())
     if args.baseline:
         text += "\n\n" + gate_report(args.baseline, new_cuts)
     if windows:

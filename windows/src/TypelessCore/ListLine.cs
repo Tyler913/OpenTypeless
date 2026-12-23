@@ -40,6 +40,24 @@ public static class ListLine
         return result.ToString();
     }
 
+    /// <summary>How much of a dictation a list's entry is made of (WO-197), in code points: many times what its two lines hold.</summary>
+    public const int StartLength = 400;
+
+    /// <summary>
+    /// The start of <paramref name="text"/> on one line (<see cref="Of"/>), for an entry that shows two lines of it however
+    /// long it is: a list of long dictations then costs no more than one of short ones.
+    /// </summary>
+    public static string StartOf(string text)
+    {
+        if (text.Length <= StartLength) return Of(text);
+        var end = 0;
+        for (var count = 0; count < StartLength && end < text.Length; count++)
+        {
+            end += char.IsHighSurrogate(text[end]) && end + 1 < text.Length && char.IsLowSurrogate(text[end + 1]) ? 2 : 1;
+        }
+        return Of(text[..end]);
+    }
+
     /// <summary>
     /// The join after a line that ends in <paramref name="last"/>: a space after a Latin comma, colon or semicolon,
     /// nothing after a full-width one, otherwise the separator.

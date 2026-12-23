@@ -11,6 +11,7 @@ import re
 import sys
 import subprocess
 import tempfile
+import time
 import unittest
 import urllib.error
 import urllib.request
@@ -1689,6 +1690,56 @@ class InkChecks(unittest.TestCase):
             summary = (Path(directory) / "gated" / "summary.md").read_text(encoding="utf-8")
             self.assertIn("de-dark: hud-answer-long.png: the answer, between the question row and the buttons is blank",
                           summary)
+
+
+class PictureTimeChecks(unittest.TestCase):
+    """WO-197: how long each picture took is in the report, and a slow one fails on Apple silicon alone."""
+
+    @staticmethod
+    def slow(name, seconds):
+        """The app's stand-in: the pictures a second apart, but `name` after `seconds`."""
+        def run(command, **kwargs):
+            result = SnapshotProcessChecks.render(command, **kwargs)
+            at = time.time() - 1000
+            for path in sorted(Path(command[2]).glob("*.png")):
+                at += seconds if path.name == name else 1
+                os.utime(path, (at, at))
+            return result
+        return run
+
+    def test_the_time_is_from_the_picture_before(self):
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            for name, at in (("b.png", 107.5), ("a.png", 104), ("c.png", 124), ("trimmed.txt", 200)):
+                (folder / name).touch()
+                os.utime(folder / name, (at, at))
+            times = run_snapshots.picture_times(folder, 100)
+            self.assertEqual(times, [("a.png", 4), ("b.png", 3.5), ("c.png", 16.5)])
+            self.assertEqual(run_snapshots.slow_picture_errors(times), ["c.png took 16.5 s (at most 15)"])
+            # The first one waited for the app to start.
+            self.assertEqual(run_snapshots.slow_picture_errors(run_snapshots.picture_times(folder, 50))[0][:5], "c.png")
+            self.assertEqual(run_snapshots.picture_times(folder / "none", 0), [])
+            self.assertEqual(run_snapshots.slow_picture_errors([]), [])
+
+    def test_only_apple_silicon_fails(self):
+        for system, processor, gated in (("darwin", "arm64", True), ("darwin", "x86_64", False),
+                                         ("win32", "AMD64", False), ("linux", "x86_64", False)):
+            with patch.object(run_snapshots.sys, "platform", system), \
+                 patch.object(run_snapshots, "machine", return_value=processor):
+                self.assertEqual(run_snapshots.times_gated(), gated, (system, processor))
+
+    def test_a_slow_picture_is_named_and_fails_where_its_gated(self):
+        name = "narrow-de-history-long.png"
+        for gated in (True, False):
+            with tempfile.TemporaryDirectory() as directory, \
+                 patch.object(run_snapshots, "times_gated", return_value=gated):
+                out = Path(directory) / "snapshots"
+                self.assertEqual(SnapshotProcessChecks().run_main(out, self.slow(name, 20)), 1 if gated else 0)
+                summary = (out / "summary.md").read_text(encoding="utf-8")
+                self.assertIn(f"`{name}` 20.0 s", summary)
+                self.assertEqual(f"{run_snapshots.LIGHT_USED}: {name} took 20.0 s (at most 15)" in summary, gated)
+                listed = (out / run_snapshots.LIGHT_USED / run_snapshots.PICTURE_TIMES).read_text(encoding="utf-8")
+                self.assertIn(f"{name}\t20.00\n", listed)
 
 
 class IntelBudgetChecks(unittest.TestCase):

@@ -394,8 +394,8 @@ public enum PanelModeList {
         Array(modes.filter(\.isOn).prefix(CustomModes.limit))
     }
 
-    /// The most modes the panel lists (WO-193), in the order of their keys, on every screen: it's for a quick look and a
-    /// quick switch, and stays short enough that nothing in it is out of sight.
+    /// The most modes the panel lists (WO-193), the first of the speaker's order (WO-188), on every screen: it's for a
+    /// quick look and a quick switch, and stays short enough that nothing in it is out of sight.
     public static let most = 3
 
     /// How many of `count` listed modes the tile shows, and how many it leaves to its "All modes ›" row (which lands on

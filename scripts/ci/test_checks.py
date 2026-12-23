@@ -1749,6 +1749,10 @@ class InkChecks(unittest.TestCase):
                 draw(folder, light, ink, ink, mark="\thelp")
                 self.assertEqual(len(check_snapshots.help_errors(folder)), count, ink)
                 self.assertEqual(check_snapshots.prompt_errors(folder), [])
+        # The run's summary has the values.
+        text = run_snapshots.prompt_report([("de-dark", [("a.png", "Mira", 5.94), ("b.png", "Mira", 5.86)], [("a.png", "? Words", 3.24)]),
+                                            ("live", [], [])], "macOS")
+        self.assertIn("- **de-dark**: “Mira” 5.9; 1 “?”, the faintest 3.2\n- **live**: none\n", text)
         # The app marks them so, through the one component every field's prompt goes through.
         sources = ROOT / "macos/Sources/OpenTypeless"
         for mark in (check_snapshots.PROMPT_MARK, check_snapshots.HELP_MARK):

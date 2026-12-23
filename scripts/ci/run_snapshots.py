@@ -71,7 +71,7 @@ import wave
 
 from PIL import Image, ImageDraw, ImageFont
 
-from check_snapshots import (INK_SHARE, INK_TEXTS, NOT_KEY, PROMPT_MAX, PROMPT_MIN, check, expected_files, has_bottom, has_crowded,
+from check_snapshots import (HELP_MARK, HELP_MIN, INK_SHARE, INK_TEXTS, NOT_KEY, PROMPT_MAX, PROMPT_MIN, check, expected_files, has_bottom, has_crowded,
                              has_history_long, has_links, ink_errors, ink_results, inventory, is_blank, new_cut_errors,
                              contrast_results, one_line_results, read_allow, stale_allowances, unexpected_cuts)
 import flicker_report
@@ -811,17 +811,18 @@ def allowance_report(stale, platform):
 
 
 def prompt_report(results, platform):
-    """The summary's section on the empty fields' prompts (WO-223), from [(scenario, [(picture, prompt, contrast)])]: the
-    contrasts drawn, so a report can name the measured value."""
+    """The summary's section on the empty fields' prompts (WO-223), from [(scenario, [(picture, prompt, contrast)], the same
+    of each "?")]: the contrasts drawn, so a report can name the measured value."""
     lines = [f"#### Prompts ({platform})", "",
-             f"What an empty field says, its contrast to the field as drawn: {PROMPT_MIN} to {PROMPT_MAX}, or the run fails.", ""]
-    for scenario, entries in results:
+             f"What an empty field says, its contrast to the field as drawn: {PROMPT_MIN} to {PROMPT_MAX}, or the run fails. The faintest “?” with it: at least {HELP_MIN}.", ""]
+    for scenario, entries, helps in results:
         values = {}
         for _, text, value in entries:
             values.setdefault(text, []).append(value)
         lines.append(f"- **{scenario}**: " + (", ".join(
             f"“{text}” {min(found):.1f}" + (f" to {max(found):.1f}" if round(min(found), 1) != round(max(found), 1) else "")
-            for text, found in values.items()) or "none"))
+            for text, found in values.items()) or "none")
+            + (f"; {len(helps)} “?”, the faintest {min(value for _, _, value in helps):.1f}" if helps else ""))
     return "\n".join(lines) + "\n"
 
 
@@ -940,7 +941,7 @@ def main():
     every_cut = set()  # (picture, text): every off-screen scenario's unexpected cuts, for stale allowances (WO-127)
     times = []  # (scenario, [(picture, seconds)]), every scenario (WO-197)
     one_lines = []  # (scenario, [(picture, text, height, limit)]), every off-screen scenario (WO-223)
-    prompts = []  # (scenario, [(picture, prompt, contrast)]), every off-screen scenario (WO-223)
+    prompts = []  # (scenario, [(picture, prompt, contrast)], the same of each "?"), every off-screen scenario (WO-223)
     inks = []  # (scenario, [(picture, what, share)]), every off-screen scenario (WO-127)
     for scenario, language, theme, seeded, live in scenarios(args.live):
         found = live_errors if live else errors
@@ -1040,7 +1041,7 @@ def main():
                 every_cut.update(cuts)
             # WO-127: the texts that must be seen have ink; a blank or missing one fails only with --ink-gate.
             inks.append((scenario, ink_results(directory)))
-            prompts.append((scenario, contrast_results(directory)))
+            prompts.append((scenario, contrast_results(directory), contrast_results(directory, HELP_MARK)))
             one_lines.append((scenario, one_line_results(directory)))
             if args.ink_gate:
                 found.extend(f"{scenario}: {error}" for error in ink_errors(directory))

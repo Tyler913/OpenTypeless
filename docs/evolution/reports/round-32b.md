@@ -44,9 +44,9 @@ What a hands-free dictation waits because a mode of one's own is set up, from th
 
 - **New checks in the picture** (`check_snapshots.py`, each with a unit test): a prompt 4.5 to 6.5:1 and a "?" at least 3:1, in every
   macOS picture that has one; what has room for one line stands on one (`ONE_LINE`), on both apps. The run's summary has the
-  prompts' contrasts and the lines' heights.
+  prompts' and the faintest "?"'s contrast, and the lines' heights.
 - **`docs/DESIGN.md`**, "What the pictures measure", has the rule about open items.
-- **A field more in a mode:** `starter`, kept and synced as the others. An older version keeps it untouched.
+- **A field more in a mode:** `starter`, kept and synced as the others. An older version leaves it in the sync folder as it is.
 - The "Try it here" box on macOS has the fill of the other fields now, since its prompt is measured against it; the model picker's
   search field too has the sheet's look.
 
@@ -68,10 +68,10 @@ What a hands-free dictation waits because a mode of one's own is set up, from th
 | What | Limit | Measured |
 |---|---|---|
 | macOS: every prompt, Light and Dark ("Prompts" in the summary) | 4.5 to 6.5:1 | |
-| macOS: every "?" (the run fails under it) | 3:1 | |
+| macOS: every "?" (the faintest is in the same section) | 3:1 | |
 | macOS: "Fn + ⇧ → Englisch" in `popover-de.png` ("On one line") | 22 tall | |
 | Windows: "Förmliche E-Mail-Antwort" in `popover-en-modes.png` and `keys-custom-modes-full-en.png` | 30 tall | |
-| Windows: Home's tiles in `wide-en-home.png`: switch, then arrow, no title cut in German or French | by eye | |
+| Windows: Home's tiles in `wide-en-home.png`, `-de-`, `-fr-`: switch, then arrow, no title cut | by eye | |
 | Press to request, key held 100 ms (`press_to_request`), both apps; then fill in `measure-budgets.json` | 130 ms | |
 | By hand on macOS: typing Chinese through an input method hides the prompt at the first letter | by eye | |
 

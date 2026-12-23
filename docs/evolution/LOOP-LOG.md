@@ -581,3 +581,28 @@ sync. They agree on the newest now.
 35. It's 55 now; each step keeps its own.
 
 Version: **3.24.0** (new features; no setting is gone).
+
+Judge 22 (`reviews/round-22-judge.md`) scored 3.24.0 **macOS 9.48, Windows 9.34** (3.23.0: 9.41 and 9.27), without a must-fix. CI's
+first measurements: a dictation's own waits are far inside their budgets (Windows 2.8 ms and 0.3 ms at the 95th percentile, macOS
+4.9 and 1.5); Words with 1,000 words took Windows 471 ms to open, against 150 wanted.
+
+## Round 31 and 32 (Dec 23, 2026): 3.25.0
+
+Orders: `work-orders/round-31.md`, `work-orders/round-32.md`.
+
+| WO | What | Kind |
+|---|---|---|
+| WO-209 | Settings for a website, read only while there is one and never kept; its Return is pressed only on that site still | feature |
+| WO-213 | "Here is the cleaned text:" and quotation marks round a clean-up no longer land in the text | text quality |
+| WO-214 | Spacing decided in one place: Japanese without, Chinese beside Latin with | text quality |
+| WO-215 | Long lists build only the rows near the view; macOS' window is measured too | performance |
+| WO-219 | The check of a mode's answer stays silent when in doubt, names what's missing, and a click shows it | text quality |
+| WO-221 | Hands-free ends at the press again, also with modes set up | performance |
+| WO-223 | Judge 22's small list; prompts, "?" and one-line texts are now measured in the pictures | UI |
+
+The quality bench: the first 64 recordings went from 58 to 63 right; with 20 new ones it's 83 of 84.
+
+`research/4.0/` has pictures of what 4.0.0 would look like (WO-216 to 218): Modes as one view, six entries in the sidebar, one
+look. The owner decides on them.
+
+Version: **3.25.0** (new features; no setting is gone).

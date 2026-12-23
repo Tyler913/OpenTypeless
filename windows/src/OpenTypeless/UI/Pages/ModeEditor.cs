@@ -402,8 +402,8 @@ internal sealed class ModeEditor : UserControl
 
     /// <summary>The Context row's help (WO-152, WO-157): where the text goes, and when it's read.</summary>
     private static string ContextHelp =>
-        L("选中的文字或剪贴板里的文字会和指令一起发给整理服务商（设置了备用服务商时也发给它），只作参考。它在你开始听写时读取，重新整理时不发送。",
-          "The selected text or the clipboard's text goes to the clean-up provider (and its backup, when one is set) with the instruction, as reference. It's read as you start dictating; a redo sends none.");
+        L("选中的文字或剪贴板里的文字会和指令一起发给整理服务商（设置了备用服务商时也发给它），只作参考。它在你开始听写时读取，边说边切换到这个模式时则在那一刻读取；重新整理时不发送。",
+          "The selected text or the clipboard's text goes to the clean-up provider (and its backup, when one is set) with the instruction, as reference. It's read as you start dictating, or as you switch to this mode while you speak; a redo sends none.");
 
     /// <summary>The Context row's pop-up (WO-152), saved as it's chosen; "Nothing" is kept as none, as a mode from before it.</summary>
     private ComboBox ContextBox()

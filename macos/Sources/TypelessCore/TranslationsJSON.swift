@@ -10427,14 +10427,14 @@ extension Translations {
     "fr": "Presse-papiers",
     "de": "Zwischenablage"
   },
-  "The selected text or the clipboard's text goes to the clean-up provider (and its backup, when one is set) with the instruction, as reference. It's read as you start dictating; a redo sends none.": {
-    "ja": "選択したテキストまたはクリップボードのテキストは、参考として指示と一緒に整形プロバイダー（バックアップを設定している場合はそちらにも）に送られます。読み取るのは音声入力を始めるときで、やり直しでは送られません。",
-    "ko": "선택한 텍스트나 클립보드의 텍스트가 참고용으로 지시와 함께 다듬기 제공업체(백업을 설정했다면 백업에도)에 전송됩니다. 받아쓰기를 시작할 때 읽으며, 다시 실행할 때는 보내지 않습니다.",
-    "es": "El texto seleccionado o el del portapapeles va al proveedor de limpieza (y a su respaldo, si hay uno) con la instrucción, como referencia. Se lee al empezar a dictar; al rehacer no se envía.",
-    "pt": "O texto selecionado ou o da área de transferência vai para o provedor de limpeza (e para o reserva, se houver um) com a instrução, como referência. Ele é lido quando você começa a ditar; ao refazer, não é enviado.",
-    "ru": "Выделенный текст или текст из буфера обмена отправляется поставщику очистки (и резервному, если он задан) вместе с инструкцией, как справка. Он читается, когда вы начинаете диктовать; при повторе ничего не отправляется.",
-    "fr": "Le texte sélectionné ou celui du presse-papiers va au fournisseur de nettoyage (et à son fournisseur de secours, s’il y en a un) avec l’instruction, comme référence. Il est lu quand vous commencez à dicter ; une reprise n’en envoie pas.",
-    "de": "Der ausgewählte Text oder der Text in der Zwischenablage geht mit der Anweisung als Referenz an deinen Bereinigungsanbieter (und an seinen Ersatz, wenn einer eingerichtet ist). Er wird gelesen, wenn du zu diktieren beginnst; beim Wiederholen wird keiner gesendet."
+  "The selected text or the clipboard's text goes to the clean-up provider (and its backup, when one is set) with the instruction, as reference. It's read as you start dictating, or as you switch to this mode while you speak; a redo sends none.": {
+    "ja": "選択したテキストまたはクリップボードのテキストは、参考として指示と一緒に整形プロバイダー（バックアップを設定している場合はそちらにも）に送られます。読み取るのは音声入力を始めるとき、または話している間にこのモードに切り替えたときで、やり直しでは送られません。",
+    "ko": "선택한 텍스트나 클립보드의 텍스트가 참고용으로 지시와 함께 다듬기 제공업체(백업을 설정했다면 백업에도)에 전송됩니다. 받아쓰기를 시작할 때, 또는 말하는 동안 이 모드로 바꿀 때 읽으며, 다시 실행할 때는 보내지 않습니다.",
+    "es": "El texto seleccionado o el del portapapeles va al proveedor de limpieza (y a su respaldo, si hay uno) con la instrucción, como referencia. Se lee al empezar a dictar o al cambiar a este modo mientras hablas; al rehacer no se envía.",
+    "pt": "O texto selecionado ou o da área de transferência vai para o provedor de limpeza (e para o reserva, se houver um) com a instrução, como referência. Ele é lido quando você começa a ditar ou muda para este modo enquanto fala; ao refazer, não é enviado.",
+    "ru": "Выделенный текст или текст из буфера обмена отправляется поставщику очистки (и резервному, если он задан) вместе с инструкцией, как справка. Он читается, когда вы начинаете диктовать или переключаетесь на этот режим, пока говорите; при повторе ничего не отправляется.",
+    "fr": "Le texte sélectionné ou celui du presse-papiers va au fournisseur de nettoyage (et à son fournisseur de secours, s’il y en a un) avec l’instruction, comme référence. Il est lu quand vous commencez à dicter, ou quand vous passez à ce mode en parlant ; une reprise n’en envoie pas.",
+    "de": "Der ausgewählte Text oder der Text in der Zwischenablage geht mit der Anweisung als Referenz an deinen Bereinigungsanbieter (und an seinen Ersatz, wenn einer eingerichtet ist). Er wird gelesen, wenn du zu diktieren beginnst oder beim Sprechen zu diesem Modus wechselst; beim Wiederholen wird keiner gesendet."
   },
   "Wait for the redo to finish": {
     "ja": "やり直しが終わるまでお待ちください",
@@ -11407,6 +11407,24 @@ extension Translations {
     "ru": "ну э-э можешь, эм, прислать мне слайды до обеда",
     "fr": "euh est-ce que vous pourriez, hum, m’envoyer les diapos avant midi",
     "de": "ähm kannst du mir, äh, die Folien vor dem Mittagessen schicken"
+  },
+  "Start speaking, then press {0}: what you said already counts, and the whole dictation is finished in this mode. With 0 for the number it's plain dictation again. The switch is for all your modes; off, the numbers stay with the app in front.": {
+    "ja": "話し始めてから {0} を押すと、それまでに話した分も含めて、全体がこのモードで仕上がります。数字を 0 にすると普通の音声入力に戻ります。このスイッチはすべてのモードに共通で、オフにすると数字キーは手前のアプリに渡されます。",
+    "ko": "말하기 시작한 뒤 {0}을(를) 누르면 이미 말한 부분까지 전체가 이 모드로 마무리됩니다. 숫자 대신 0을 누르면 일반 받아쓰기로 돌아갑니다. 이 스위치는 모든 모드에 함께 적용되며, 끄면 숫자 키는 앞에 있는 앱으로 갑니다.",
+    "es": "Empieza a hablar y pulsa {0}: lo que ya has dicho también cuenta, y todo el dictado se termina en este modo. Con 0 en lugar del número vuelve el dictado normal. El interruptor vale para todos tus modos; si está desactivado, los números son de la app que tienes delante.",
+    "pt": "Comece a falar e pressione {0}: o que você já disse também conta, e o ditado inteiro é concluído neste modo. Com 0 no lugar do número, volta o ditado normal. A chave vale para todos os seus modos; desativada, os números ficam com o app em primeiro plano.",
+    "ru": "Начните говорить и нажмите {0}: уже сказанное тоже учитывается, и вся диктовка завершается в этом режиме. С 0 вместо цифры снова обычная диктовка. Переключатель общий для всех ваших режимов; если он выключен, цифры достаются приложению на переднем плане.",
+    "fr": "Commencez à parler, puis appuyez sur {0} : ce que vous avez déjà dit compte aussi, et toute la dictée est terminée dans ce mode. Avec 0 à la place du chiffre, c’est de nouveau une dictée simple. L’interrupteur vaut pour tous vos modes ; désactivé, les chiffres restent à l’app au premier plan.",
+    "de": "Fang an zu sprechen und drücke dann {0}: Was du schon gesagt hast, zählt mit, und das ganze Diktat wird in diesem Modus fertig. Mit 0 statt der Zahl ist es wieder ein einfaches Diktat. Der Schalter gilt für alle deine Modi; ist er aus, gehören die Zahlen der App im Vordergrund."
+  },
+  "Mode: {0}": {
+    "ja": "モード：{0}",
+    "ko": "모드: {0}",
+    "es": "Modo: {0}",
+    "pt": "Modo: {0}",
+    "ru": "Режим: {0}",
+    "fr": "Mode : {0}",
+    "de": "Modus: {0}"
   }
 }
 

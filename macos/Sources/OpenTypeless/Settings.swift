@@ -112,6 +112,10 @@ final class AppSettings: ObservableObject {
     /// is left to translation (see `SelectionCommand.chordKeys`).
     @AppStorage("commandChord") var commandChord: TranslationChord = .control
 
+    /// While a dictation runs, 1 to 6 with the dictation key give it one of the speaker's modes and 0 plain dictation
+    /// (WO-207, see `ModeDigits`). On: it means nothing until there's a mode.
+    @AppStorage("modeDigits") var modeDigits: Bool = true
+
     /// Learn vocabulary from the fixes the user makes to dictated text (see EditWatcher).
     @AppStorage("learnFromEdits") var learnFromEdits: Bool = true
     @Published private(set) var learnedTerms: [LearnedTerm]

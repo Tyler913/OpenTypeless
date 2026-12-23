@@ -1725,8 +1725,14 @@ enum CustomModeText {
 
     /// The Context row's help (WO-152, WO-157): where the text goes, and when it's read.
     static var contextHelp: String {
-        L("选中的文字或剪贴板里的文字会和指令一起发给整理服务商（设置了备用服务商时也发给它），只作参考。它在你开始听写时读取，重新整理时不发送。",
-          "The selected text or the clipboard's text goes to the clean-up provider (and its backup, when one is set) with the instruction, as reference. It's read as you start dictating; a redo sends none.")
+        L("选中的文字或剪贴板里的文字会和指令一起发给整理服务商（设置了备用服务商时也发给它），只作参考。它在你开始听写时读取，边说边切换到这个模式时则在那一刻读取；重新整理时不发送。",
+          "The selected text or the clipboard's text goes to the clean-up provider (and its backup, when one is set) with the instruction, as reference. It's read as you start dictating, or as you switch to this mode while you speak; a redo sends none.")
+    }
+
+    /// The "While you speak" row's help (WO-207): what the digit does, and whose switch it is. `keys`: "Right ⌥ 2".
+    static func digitHelp(_ keys: String) -> String {
+        L("开始说话后按 \(keys)：已经说的话也算，整段听写都按这个模式完成。把数字换成 0，就回到普通听写。这个开关对你的所有模式生效；关掉后，数字键仍归前面的应用。",
+          "Start speaking, then press \(keys): what you said already counts, and the whole dictation is finished in this mode. With 0 for the number it's plain dictation again. The switch is for all your modes; off, the numbers stay with the app in front.")
     }
 
     /// The Model row's help (WO-161).

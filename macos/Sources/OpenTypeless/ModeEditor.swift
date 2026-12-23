@@ -161,6 +161,7 @@ struct ModeEditor<Key: View, KeyProblem: View>: View {
             CardDivider()
             CardRow(title: L("按键", "Key"), help: L("按住说话，松开后运行这个模式", "Hold to speak; let go to run the mode")) { key }
             keyProblem
+            digitRow
             CardDivider()
             ModeAppsRow(settings: settings, mode: mode) { self.navigation.page = .apps }
             CardDivider()
@@ -180,6 +181,22 @@ struct ModeEditor<Key: View, KeyProblem: View>: View {
                 Spacer(minLength: 0)
             }
             .frame(minHeight: RowMetrics.sheetMinHeight)
+        }
+    }
+
+    /// The keys that switch a running dictation to this mode (WO-207, `ModeDigits`): the dictation key, or a combination's
+    /// modifiers, and the mode's place in the list; and the switch for all the modes, since such keys may mean something
+    /// elsewhere (right ⌘ + 2, a tab).
+    @ViewBuilder private var digitRow: some View {
+        if let digit = ModeDigits.digit(of: mode.id, in: settings.customModes) {
+            let caps = settings.hotkey.digitCaps(digit)
+            CardDivider()
+            CardRow(title: L("说话时", "While you speak"), help: CustomModeText.digitHelp(caps.joined(separator: " "))) {
+                HStack(spacing: Space.m) {
+                    KeyCaps(caps: caps).fixedSize().opacity(settings.modeDigits ? 1 : 0.5)
+                    RowSwitch(title: L("说话时", "While you speak"), isOn: $settings.modeDigits)
+                }
+            }
         }
     }
 

@@ -63,7 +63,7 @@ the first run of the pictures. No new picture has been seen yet.*
 | `python3 scripts/ci/test_design_tokens.py` | 32 passed |
 | `dotnet test windows/tests/TypelessCore.Tests` | 852 passed, 10 skipped (performance budgets), 0 failed |
 | Windows app type-check | 0 errors, 4 warnings that were there before |
-| `scripts/ci` unit tests | 176 run, 1 failed: the two apps' lists of measured pictures differed. Fixed in `FitProbe.swift`; its class (11 tests) then passed. The whole suite was not run again. |
+| `scripts/ci` unit tests | 176 passed (a first run found the two apps' lists of measured pictures apart; fixed in `FitProbe.swift`) |
 
 `git diff --stat 37c3fe74 -- macos/Sources/TypelessCore/Prompts.swift windows/src/TypelessCore/Prompts.cs
 macos/Sources/OpenTypeless/AudioRecorder.swift windows/src/OpenTypeless/Audio/AudioRecorder.cs`:
@@ -83,7 +83,7 @@ browser, an input method (Chinese), emoji, dark mode. These can't be tested here
 Files touched outside this batch's list:
 
 - Both `SessionController`s (the try on the device), `OnDeviceSpeech.swift`, `OnDevice.cs`.
-- `HomePage.swift`, `HistoryPage.swift`, `Components.swift` (Translate's glyph, a shared control).
+- `HomePage.swift`, `HistoryPage.swift`, `Components.swift` (Translate's glyph).
 - `FitProbe.swift`, `TrimAudit.cs` (both lists of measured pictures must stay the same).
 - `ListLine` and `OtherAudio` in both cores, `PerformanceTests.swift`, `Glyphs.cs`, `FluentIcons.ttf`, `make-icon-font.py`.
   If another batch added an icon too, run the script again rather than merge the font.

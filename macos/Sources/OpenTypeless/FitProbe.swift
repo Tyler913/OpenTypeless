@@ -65,8 +65,8 @@ enum FitProbe {
     nonisolated(unsafe) private static var frames: [ObjectIdentifier: (frame: CGRect, scope: Scope?, audits: Int)] = [:]
     /// WO-176: where the texts that must be seen are drawn, for the pictures whose names start so (check_snapshots.py's
     /// INK_TEXTS; the same as Windows' `TrimAudit.RectPictures`). `textrects.txt` gets every probed text of the page
-    /// (`.fitProbe`) and every marked one (`.textRect`) that's in them, as "picture, text, left, top, right, bottom, width,
-    /// height" in points from the top left; the check looks for ink there.
+    /// (`.fitProbe`) and every marked one (`.textRect`) that's in them, and every picture's prompts (WO-223, "prompt" in a
+    /// ninth column), as "picture, text, left, top, right, bottom, width, height" in points from the top left; the check looks for ink there.
     static let rectPictures = ["keys-custom-mode-edit-", "keys-custom-mode-context-", "history-redone-", "onboarding-", "default-en-recording"]
     nonisolated(unsafe) private static var rects: [String] = []
     /// The marks of the views alive now; one goes with its view.
@@ -74,20 +74,25 @@ enum FitProbe {
 
     /// Adds `picture`'s texts and their rectangles, for a picture of `size`.
     @MainActor private static func recordRects(_ picture: String, pictureScope: String?, size: CGSize) {
-        guard rectPictures.contains(where: { picture.hasPrefix($0) }) else { return }
-        func add(_ text: String, _ rect: CGRect) {
+        let named = rectPictures.contains { picture.hasPrefix($0) }
+        func add(_ text: String, _ rect: CGRect, isPrompt: Bool = false) {
             let line = text.replacingOccurrences(of: "\n", with: " ").replacingOccurrences(of: "\t", with: " ")
                 .trimmingCharacters(in: .whitespaces)
             guard !line.isEmpty, rect.width > 0, rect.height > 0 else { return }
             let numbers = [rect.minX, rect.minY, rect.maxX, rect.maxY, size.width, size.height]
                 .map { String(format: "%.1f", Double($0)) }
-            rects.append(([picture, line] + numbers).joined(separator: "\t"))
+            rects.append(([picture, line] + numbers + (isPrompt ? ["prompt"] : [])).joined(separator: "\t"))
         }
-        for (id, item) in entries.sorted(by: { $0.value.order < $1.value.order }) {
-            if let frame = sideFrame(id, pictureScope: pictureScope, width: size.width) { add(item.entry.text, frame) }
+        if named {
+            for (id, item) in entries.sorted(by: { $0.value.order < $1.value.order }) {
+                if let frame = sideFrame(id, pictureScope: pictureScope, width: size.width) { add(item.entry.text, frame) }
+            }
         }
-        for mark in marks.allObjects where mark.scope == nil || mark.scope?.name == pictureScope {
-            if let rect = mark.rect { add(mark.text, rect) }
+        for mark in marks.allObjects where (named || mark.isPrompt) && (mark.scope == nil || mark.scope?.name == pictureScope) {
+            // A prompt is in every picture's list, so it has to be in this picture's window: as large as the picture.
+            if mark.isPrompt, let shown = mark.window?.contentView?.bounds.size,
+               abs(shown.width - size.width) > 1 || abs(shown.height - size.height) > 1 { continue }
+            if let rect = mark.rect { add(mark.text, rect, isPrompt: mark.isPrompt) }
         }
     }
 
@@ -328,6 +333,9 @@ final class FitProbeMark: NSView {
     var insets = EdgeInsets()
     /// Only this much of the text's height, from its top: a field's first line, however tall the field is.
     var line: CGFloat?
+    /// An empty field's prompt (WO-223, `FieldPrompt`): written for every picture it's in, whole and not scrolled out of
+    /// sight, since its contrast is measured there.
+    var isPrompt = false
     var scope: FitProbe.Scope?
 
     override var isFlipped: Bool { true }
@@ -340,6 +348,7 @@ final class FitProbeMark: NSView {
         let inside = CGRect(x: insets.leading, y: insets.top, width: bounds.width - insets.leading - insets.trailing,
                             height: min(room, line ?? room))
         guard inside.width > 0, inside.height > 0 else { return nil }
+        if isPrompt, !visibleRect.insetBy(dx: -0.5, dy: -0.5).contains(inside) { return nil }
         var placed = convert(inside, to: content)
         if !content.isFlipped { placed.origin.y = content.bounds.height - placed.maxY }
         return placed
@@ -350,6 +359,7 @@ private struct FitProbeMarkView: NSViewRepresentable {
     let text: String
     let insets: EdgeInsets
     let line: CGFloat?
+    let isPrompt: Bool
     @Environment(\.fitProbeScope) private var scope
 
     func makeNSView(context: Context) -> FitProbeMark {
@@ -367,6 +377,7 @@ private struct FitProbeMarkView: NSViewRepresentable {
         mark.text = text
         mark.insets = insets
         mark.line = line
+        mark.isPrompt = isPrompt
         mark.scope = scope
     }
 }
@@ -515,10 +526,11 @@ extension View {
 
     /// Records where this view draws `text` in a snapshot (WO-176, `FitProbe.rectPictures`), for a text without a
     /// `fitProbe`: a pop-up's value, a field's text. `insets`: what's round the text in the view; `line`: only this much of
-    /// its height. Outside a snapshot run it changes nothing.
-    @ViewBuilder func textRect(_ text: String, insets: EdgeInsets = EdgeInsets(), line: CGFloat? = nil) -> some View {
+    /// its height; `isPrompt`: an empty field's prompt (`FitProbeMark.isPrompt`). Outside a snapshot run it changes nothing.
+    @ViewBuilder func textRect(_ text: String, insets: EdgeInsets = EdgeInsets(), line: CGFloat? = nil,
+                               isPrompt: Bool = false) -> some View {
         if FitProbe.recording {
-            background(FitProbeMarkView(text: text, insets: insets, line: line).accessibilityHidden(true))
+            background(FitProbeMarkView(text: text, insets: insets, line: line, isPrompt: isPrompt).accessibilityHidden(true))
         } else {
             self
         }

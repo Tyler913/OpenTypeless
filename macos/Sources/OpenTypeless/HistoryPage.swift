@@ -453,7 +453,8 @@ struct HistoryPage: View {
     private var searchField: some View {
         HStack(spacing: Space.s) {
             Image(systemName: "magnifyingglass").foregroundStyle(Sheet.secondary)
-            TextField(L("搜索听写内容", "Search dictations"), text: $query)
+            TextField("", text: $query)
+                .fieldPrompt(L("搜索听写内容", "Search dictations"), isEmpty: query.isEmpty, isLabel: true)
                 .textFieldStyle(.plain)
                 .focused($searchFocused)
                 .onReceive(NotificationCenter.default.publisher(for: .historySearchFocus)) { _ in searchFocused = true }

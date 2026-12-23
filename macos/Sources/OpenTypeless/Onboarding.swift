@@ -518,7 +518,8 @@ private struct ProviderStep: View {
                     HStack(spacing: Space.s) {
                         // The app's field look (a hairline at rest, a soft ink ring when focused), not the system's
                         // rounded border, whose focus ring is the near-black accent.
-                        SecureField(provider.keyPlaceholder, text: $key)
+                        SecureField("", text: $key)
+                            .fieldPrompt(provider.keyPlaceholder, isEmpty: key.isEmpty, isLabel: true)
                             .textFieldStyle(.plain)
                             .focused($keyFocused)
                             .onSubmit(save)
@@ -526,7 +527,7 @@ private struct ProviderStep: View {
                             .padding(.horizontal, Space.s)
                             .padding(.vertical, Space.xs)
                             .background(RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
-                                .fill(Color(nsColor: .textBackgroundColor)))
+                                .fill(Sheet.controlFill))
                             .onboardingFieldRing(focused: keyFocused, cornerRadius: Radius.control)
                         Button(L("粘贴", "Paste")) {
                             if let text = NSPasteboard.general.string(forType: .string) { key = text }
@@ -778,24 +779,19 @@ private struct TryStep: View {
 
     /// Where the first dictation lands.
     private var box: some View {
-        ZStack(alignment: .topLeading) {
-            TextEditor(text: $text)
-                .textStyle(.body)
-                .scrollContentBackground(.hidden)
-                .scrollIndicators(.never)
-                .focused($focused)
-                .padding(Space.s)
-            if text.isEmpty {
-                Text(L("你说的话会出现在这里…", "Your words will appear here…"))
-                    .textStyle(.body)
-                    .foregroundStyle(.tertiary)
-                    .padding(.horizontal, Space.s + 5) // spacing-exempt: lines up with the text view's first character, 5 pt in (its line fragment padding)
-                    .padding(.vertical, Space.s)
-                    .allowsHitTesting(false)
-            }
-        }
+        TextEditor(text: $text)
+            .textStyle(.body)
+            .scrollContentBackground(.hidden)
+            .scrollIndicators(.never)
+            .focused($focused)
+            .padding(Space.s)
+            // Lined up with the text view's first character, 5 pt in (its line fragment padding).
+            .modifier(FieldPrompt(prompt: L("你说的话会出现在这里…", "Your words will appear here…"), isEmpty: text.isEmpty,
+                                  alignment: .topLeading,
+                                  insets: EdgeInsets(top: Space.s, leading: Space.s + 5, bottom: 0, trailing: Space.s),
+                                  style: .body, wraps: true))
         .frame(height: needsMicrophone || needsAccessibility ? 88 : 120)
-        .background(RoundedRectangle(cornerRadius: Radius.banner, style: .continuous).fill(Color(nsColor: .textBackgroundColor)))
+        .background(RoundedRectangle(cornerRadius: Radius.banner, style: .continuous).fill(Sheet.controlFill))
         .onboardingFieldRing(focused: focused, cornerRadius: Radius.banner)
     }
 

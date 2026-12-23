@@ -145,8 +145,8 @@ struct MissingKeysBanner: View {
     }
 
     private func field(_ id: ProviderID) -> some View {
-        SecureField(Self.keyTitle, text: draft(id), prompt: Text(id.keyPlaceholder).foregroundStyle(Sheet.secondary))
-            .labelsHidden()
+        SecureField("", text: draft(id))
+            .fieldPrompt(id.keyPlaceholder, isEmpty: draft(id).wrappedValue.isEmpty)
             .multilineTextAlignment(.leading)
             .sheetField()
             .focused($focused, equals: id)

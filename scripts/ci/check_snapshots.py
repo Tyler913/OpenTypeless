@@ -98,6 +98,10 @@ The onboarding's titles (WO-183): on the four steps they start at one height, wi
 
 The settings rows (WO-184): none is taller than its text needs (`rows.txt`, Windows), and in Maximum recording's box the
 number and its unit stand on one baseline, within a point.
+
+The prompts (WO-223, macOS): what an empty field says is quieter than something typed and can still be read. In every
+picture `textrects.txt` has the prompts it shows ("prompt" in a ninth column); in each one's rectangle the strongest ink
+is PROMPT_MIN to PROMPT_MAX to the field's fill. The colour in the code says nothing: SwiftUI drew another.
 """
 import argparse
 import fnmatch
@@ -784,7 +788,7 @@ def check(directory, language, live=False, platform=None, used=False):
             + crowded_errors(sizes, language, live) + history_long_errors(directory, language, live, used)
             + layout_errors(directory, language, live) + sidebar_errors(directory, language, live)
             + panel_height_errors(sizes, language, live) + onboarding_title_errors(directory, language)
-            + number_box_errors(directory) + tall_row_errors(directory))
+            + number_box_errors(directory) + tall_row_errors(directory) + prompt_errors(directory))
 
 
 def read_layout(directory):
@@ -1122,6 +1126,10 @@ ONBOARDING_CENTRE = 0.1
 NUMBER_BOX = ("default-en-recording.png", "20", "min")
 # ...stand on one baseline within this many points or DIPs. Neither has a letter under its baseline.
 NUMBER_BOX_TOLERANCE = 1
+# An empty field's prompt (WO-223): its contrast to the field, WCAG's. `sheet.secondary` is 5.3:1 on the control fill in Light
+# and 5.9:1 in Dark; something typed is over 9:1.
+PROMPT_MIN, PROMPT_MAX = 4.5, 6.5
+PROMPT_MARK = "prompt"
 # Settings rows laid out taller than their text needs (WO-184, Windows): `<picture>\t<row>\t<DIPs>`, empty when none is.
 TALL_ROWS_FILE = "rows.txt"
 
@@ -1147,16 +1155,18 @@ def ink_share(path, band):
     return inked / total
 
 
-def read_text_rects(directory):
+def read_text_rects(directory, prompts=False):
     """`textrects.txt` (WO-176) as {picture: [(text, (left, top, right, bottom))]}, the rectangle in fractions of the
     picture's size. {} when the file isn't there; a line that doesn't parse, or a rectangle that isn't wholly in the
-    picture (a text scrolled out of it), is left out."""
+    picture (a text scrolled out of it), is left out. `prompts`: only the empty fields' prompts (PROMPT_MARK)."""
     path = Path(directory) / TEXT_RECTS_FILE
     rects = {}
     if not path.is_file():
         return rects
     for line in path.read_text(encoding="utf-8-sig", errors="replace").splitlines():
         columns = line.split("\t")
+        if prompts and columns[8:9] != [PROMPT_MARK]:
+            continue
         try:
             picture, text = columns[0], columns[1].strip()
             left, top, right, bottom, width, height = (float(column) for column in columns[2:8])
@@ -1197,6 +1207,54 @@ def ink_results(directory):
                 break
             results.append((picture, f"{what} (“{start}…”)", min(shares) if shares else None))
     return results
+
+
+def luminance(colour):
+    """WCAG's relative luminance of (red, green, blue), 0 to 255 each."""
+    red, green, blue = (c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in (v / 255 for v in colour))
+    return 0.2126 * red + 0.7152 * green + 0.0722 * blue
+
+
+def contrast(one, other):
+    """WCAG's contrast of two colours, 1 to 21."""
+    low, high = sorted((luminance(one), luminance(other)))
+    return (high + 0.05) / (low + 0.05)
+
+
+def drawn_contrast(image, band):
+    """The contrast of a text in `band` of `image` (RGB): of its strongest ink to what it stands on, the band's commonest
+    colour. A letter's edges are lighter than its stems, so the strongest is the text's own colour; a colour of a pixel or
+    two (the caret's end, a neighbour) doesn't count."""
+    width, height = image.size
+    left, top, right, bottom = band
+    part = image.crop((round(left * width), round(top * height), round(right * width), round(bottom * height)))
+    colours = part.getcolors(max(1, part.width * part.height)) or []
+    if not colours:
+        return 1.0
+    ground = max(colours)[1]
+    return max((contrast(colour, ground) for count, colour in colours if count >= 3), default=1.0)
+
+
+def prompt_results(directory):
+    """WO-223: [(picture, prompt, contrast)] for each prompt `textrects.txt` has in a picture of `directory`."""
+    results = []
+    for picture, texts in read_text_rects(directory, prompts=True).items():
+        try:
+            with Image.open(Path(directory) / picture) as opened:
+                image = opened.convert("RGB")
+        except (OSError, ValueError, SyntaxError):
+            continue  # the inventory check reports it
+        results += [(picture, text, drawn_contrast(image, band)) for text, band in texts]
+    return results
+
+
+def prompt_errors(directory):
+    """WO-223: one error for each prompt as dark as something typed, or too faint to read."""
+    # A sign by itself ("$") may have no pixel all its own colour at 1x, so it's only never too dark.
+    return [f"{picture}: the empty field's “{text}” is {value:.1f}:1 to its field, not {PROMPT_MIN} to {PROMPT_MAX}: "
+            + ("as dark as something typed" if value > PROMPT_MAX else "too faint to read, or not drawn")
+            for picture, text, value in prompt_results(directory)
+            if value > PROMPT_MAX or (value < PROMPT_MIN and sum(map(str.isalnum, text)) > 1)]
 
 
 def is_blank(share):

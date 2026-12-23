@@ -197,7 +197,7 @@ class SnapshotChecks(unittest.TestCase):
                           "history-deleted-en.png", "narrow-de-history-long.png", "history-conversation-en.png",
                           "history-filter-questions-en.png", "history-custom-en.png", "narrow-en-history-list.png",
                           "history-redone-en.png", "apps-mode-en.png", "apps-closed-en.png",
-                          "keys-custom-mode-context-en.png"})
+                          "keys-custom-mode-context-en.png", "keys-new-mode-en.png"})
         # WO-93: the German one at the minimum comes after the Undo; WO-99: then the conversation and the Questions chip.
         self.assertEqual(names[names.index("history-deleted-en.png") + 1:names.index("history-deleted-en.png") + 4],
                          ["narrow-de-history-long.png", "history-conversation-en.png", "history-filter-questions-en.png"])
@@ -209,7 +209,7 @@ class SnapshotChecks(unittest.TestCase):
         for name in ("history-long-en.png", "history-long-end-en.png", "history-long-next-en.png", "history-deleted-en.png",
                      "narrow-de-history-long.png", "history-conversation-en.png", "history-filter-questions-en.png",
                      "history-custom-en.png", "narrow-en-history-list.png", "history-redone-en.png", "apps-mode-en.png",
-                     "apps-closed-en.png", "keys-custom-mode-context-en.png"):
+                     "apps-closed-en.png", "keys-custom-mode-context-en.png", "keys-new-mode-en.png"):
             picture(name).save(self.directory / name)
         self.assertEqual(check(self.directory, "en", used=True), [])
         # WO-93: the German one at another size than History's minimum fails.
@@ -973,6 +973,16 @@ class SnapshotChecks(unittest.TestCase):
                          [check_snapshots.SAMPLE_INSTRUCTION, "Selected text", "Same as clean-up"])
         for path in ("macos/Sources/OpenTypeless/UISnapshots.swift", "windows/src/OpenTypeless/UI/UISnapshots.cs"):
             self.assertIn("keys-custom-mode-context-", (ROOT / path).read_text(), path)
+
+    def test_new_modes_chooser_is_pictured_by_both_apps(self):
+        # WO-188: Keys & modes with New mode's chooser open, in en-light-used only, right after the mode with its context.
+        names = inventory("en", used=True)
+        self.assertEqual(names[names.index("keys-custom-mode-context-en.png") + 1], "keys-new-mode-en.png")
+        for language in ("zh", "de"):
+            self.assertNotIn(f"keys-new-mode-{language}.png", expected_files(language, used=True))
+        self.assertNotIn("keys-new-mode-en.png", expected_files("en"))
+        for path in ("macos/Sources/OpenTypeless/UISnapshots.swift", "windows/src/OpenTypeless/UI/UISnapshots.cs"):
+            self.assertIn("keys-new-mode-", (ROOT / path).read_text(), path)
 
     def test_finishing_capsule_is_pictured_by_both_apps(self):
         # WO-115: the capsule's last second of a hands-free pause (the ring round ↑ and "Finishing…"), in every

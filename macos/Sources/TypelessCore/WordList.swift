@@ -32,6 +32,16 @@ public enum WordList {
         /// A learned word the vocabulary doesn't hold (✕ took it out of there only, before WO-179): it does nothing until
         /// it's added back.
         public let isMissing: Bool
+        /// Its text (the entry as it's typed, and how it was misheard) as the search compares it: folded once, as the row is made (WO-190).
+        let folded: ListFilter.Folded
+
+        init(term: String, replaces: String?, learned: LearnedTerm?, isMissing: Bool) {
+            self.term = term
+            self.replaces = replaces
+            self.learned = learned
+            self.isMissing = isMissing
+            folded = ListFilter.Folded(Self.searchText(term: term, replaces: replaces, learned: learned))
+        }
 
         /// The entry as the vocabulary holds it, ignoring case: one row each.
         public var id: String { entry.text.lowercased() }
@@ -39,7 +49,9 @@ public enum WordList {
         var entry: VocabularyEntry { VocabularyEntry(heard: replaces, term: term) }
 
         /// What the search finds the row by: the entry as it's typed, and how it was misheard.
-        public var searchText: String { ([entry.text] + (learned?.heardAs ?? [])).joined(separator: " ") }
+        private static func searchText(term: String, replaces: String?, learned: LearnedTerm?) -> String {
+            ([VocabularyEntry(heard: replaces, term: term).text] + (learned?.heardAs ?? [])).joined(separator: " ")
+        }
     }
 
     /// What the segments show.
@@ -108,7 +120,44 @@ public enum WordList {
     /// The rows a segment and the text in the field leave, in their order.
     public static func shown(_ rows: [Row], filter: Filter, query typed: String) -> [Row] {
         let kept = filter == .all ? rows : rows.filter { filter.keeps($0) }
-        return ListFilter.filter(kept, query: query(typed)) { $0.searchText }
+        return ListFilter.filter(kept, query: query(typed), folded: { $0.folded })
+    }
+
+    /// How many words the page lists, which the segment All and the line under the list both say (WO-190), and how many of
+    /// them are learned words the vocabulary doesn't hold, so nothing uses them.
+    public struct Count: Equatable, Sendable {
+        public let words: Int
+        public let notInUse: Int
+    }
+
+    public static func count(_ rows: [Row]) -> Count {
+        Count(words: rows.count, notInUse: rows.reduce(0) { $0 + ($1.isMissing ? 1 : 0) })
+    }
+
+    // MARK: Learning
+
+    /// What the user's corrections teach: each word joins the learned words, or its misheard form the word already there,
+    /// and the vocabulary when it doesn't hold it. That goes for a learned word something but the user took out of the
+    /// vocabulary, too: corrected again, it's back in it (WO-190). One the user removed (`forgotten`) stays forgotten until
+    /// they add it. Returns the words the vocabulary got.
+    public static func learn(_ corrections: [Correction], into words: inout Words, at now: Date = Date()) -> [String] {
+        var held = Set(VocabularyEntry.terms(words.vocabulary).map { $0.lowercased() })
+        var added: [String] = []
+        for correction in corrections {
+            let term = correction.corrected.trimmingCharacters(in: .whitespacesAndNewlines)
+            let key = term.lowercased()
+            guard !key.isEmpty, !words.forgotten.contains(key) else { continue }
+            if let index = words.learned.firstIndex(where: { $0.term.lowercased() == key }) {
+                if !words.learned[index].heardAs.contains(correction.heard) { words.learned[index].heardAs.append(correction.heard) }
+            } else {
+                words.learned.append(LearnedTerm(term: term, heardAs: [correction.heard], date: now))
+            }
+            if held.insert(key).inserted {
+                words.vocabulary.append(term)
+                added.append(term)
+            }
+        }
+        return added
     }
 
     // MARK: Removing

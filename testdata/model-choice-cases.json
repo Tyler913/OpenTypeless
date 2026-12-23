@@ -1,0 +1,56 @@
+{
+  "_comment": "WO-189: what a model picker lists. models: the provider's, as [ID, name], in its order. used: the models dictations used, newest first (null: one without a clean-up). query: what's typed (\"\" as it opens). recent: Used lately, at most three of the provider's own, newest first. others: the rest. shortNames: an ID's last part. rowNames: what the models' rows say, the whole ID where two have one short name. prices: per million tokens in and out (null: not known) and whether the row shows one; a price of 0 is a price.",
+  "cases": [
+    {
+      "name": "nothing used yet: every model in one list",
+      "models": [["anthropic/claude-a", "Anthropic: Claude A"], ["openai/gpt-b", "OpenAI: GPT B"]],
+      "used": [], "query": "", "recent": [], "others": ["anthropic/claude-a", "openai/gpt-b"]
+    },
+    {
+      "name": "the last three, each once, newest first, and not again below",
+      "models": [["a/1", "One"], ["a/2", "Two"], ["a/3", "Three"], ["a/4", "Four"], ["a/5", "Five"]],
+      "used": ["a/4", null, "a/2", "a/4", "a/5", "a/1"], "query": "", "recent": ["a/4", "a/2", "a/5"], "others": ["a/1", "a/3"]
+    },
+    {
+      "name": "one that another provider ran isn't offered",
+      "models": [["llama-x", "llama-x"], ["qwen-y", "qwen-y"]],
+      "used": ["openai/gpt-b", "qwen-y"], "query": "", "recent": ["qwen-y"], "others": ["llama-x"]
+    },
+    {
+      "name": "the search goes over both, by the ID",
+      "models": [["google/gemini-1", "Google: Gemini 1"], ["google/gemini-2", "Google: Gemini 2"], ["openai/gpt-b", "OpenAI: GPT B"]],
+      "used": ["google/gemini-2", "openai/gpt-b"], "query": "gemini", "recent": ["google/gemini-2"], "others": ["google/gemini-1"]
+    },
+    {
+      "name": "and by the name, in any order",
+      "models": [["anthropic/claude-sonnet-9", "Anthropic: Claude Sonnet 9"], ["openai/gpt-b", "OpenAI: GPT B"]],
+      "used": [], "query": "sonnet Claude", "recent": [], "others": ["anthropic/claude-sonnet-9"]
+    },
+    {
+      "name": "nothing like it",
+      "models": [["openai/gpt-b", "OpenAI: GPT B"]],
+      "used": ["openai/gpt-b"], "query": "zzz", "recent": [], "others": []
+    },
+    {
+      "name": "no models: nothing, whatever was used",
+      "models": [], "used": ["openai/gpt-b"], "query": "", "recent": [], "others": []
+    }
+  ],
+  "shortNames": [
+    {"id": "google/gemini-3.1-flash-lite", "short": "gemini-3.1-flash-lite"},
+    {"id": "gpt-4o-mini", "short": "gpt-4o-mini"},
+    {"id": "deepinfra/meta/llama-x", "short": "llama-x"},
+    {"id": "odd/", "short": "odd"},
+    {"id": "/", "short": "/"}
+  ],
+  "rowNames": [
+    {"models": ["google/gemini-1", "openai/gpt-b"], "names": ["gemini-1", "gpt-b"]},
+    {"models": ["deepseek-ai/DeepSeek-V3", "Pro/deepseek-ai/DeepSeek-V3", "Qwen/Qwen-9"], "names": ["deepseek-ai/DeepSeek-V3", "Pro/deepseek-ai/DeepSeek-V3", "Qwen-9"]}
+  ],
+  "prices": [
+    {"input": 0.25, "output": 1.5, "shown": true},
+    {"input": 0, "output": 0, "shown": true},
+    {"input": 0.25, "output": null, "shown": false},
+    {"input": null, "output": null, "shown": false}
+  ]
+}

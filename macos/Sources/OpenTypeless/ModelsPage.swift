@@ -124,7 +124,7 @@ struct ModelsPage: View {
                     ProviderMark.view(model: settings.sttModel, provider: settings.sttProvider, size: StepMetrics.markSide)
                 } trailing: {
                     ModelChange(provider: settings.sttProvider, options: ProviderID.allCases.filter(\.supportsSTT),
-                                settings: settings, model: $settings.sttModel, models: sttModels) { settings.selectSTTProvider($0) }
+                                settings: settings, model: $settings.sttModel, models: sttModels, speech: true) { settings.selectSTTProvider($0) }
                 }
             }
             CardDivider()
@@ -483,6 +483,8 @@ private struct ModelChange: View {
     @ObservedObject var settings: AppSettings
     @Binding var model: String
     let models: [APIClient.ModelInfo]
+    /// The speech step's: its models have no price per token and none used lately (WO-189).
+    var speech = false
     let onSelect: (ProviderID) -> Void
     @State private var open = false
 
@@ -494,7 +496,7 @@ private struct ModelChange: View {
             .accessibilityHint(L("选择服务商和模型", "Choose the provider and the model"))
             .popover(isPresented: $open, arrowEdge: .bottom) {
                 // A provider picked here keeps it open, on that provider's models.
-                ModelPicker(model: $model, models: models, close: { open = false }) {
+                ModelPicker(model: $model, provider: speech ? nil : provider, models: models, close: { open = false }) {
                     HStack(spacing: Space.s) {
                         Text(L("服务商", "Provider")).textStyle(.body).foregroundStyle(.secondary)
                         Spacer(minLength: Space.s)

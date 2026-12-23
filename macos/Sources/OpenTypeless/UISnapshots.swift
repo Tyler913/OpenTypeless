@@ -191,6 +191,7 @@ enum UISnapshots {
                 try captureHistoryRedone(language: language, controller: controller, dir: dir)
                 try captureAppsMode(language: language, controller: controller, dir: dir)
                 try captureCustomModeContext(language: language, controller: controller, dir: dir)
+                try captureNewMode(language: language, controller: controller, dir: dir)
             }
             if live {
                 // From the real window (WO-26), best effort: a picture that can't be taken is left out and reported
@@ -1129,6 +1130,19 @@ enum UISnapshots {
         defer { restore() }
         try captureModeEditor(email, controller: controller, size: settingsOpening,
                               to: dir.appendingPathComponent("keys-custom-mode-context-\(language.rawValue).png"))
+    }
+
+    /// WO-188 (with `--history-long`, en-light-used): `keys-new-mode-<lang>.png`, Keys & modes at the size the window opens at
+    /// with the sample modes and New mode's chooser open, Email reply already a mode. Nothing is made. As Windows.
+    private static func captureNewMode(language: AppLanguage, controller: SessionController, dir: URL) throws {
+        let restore = AppSettings.shared.showSnapshotModes(sampleModes, keys: sampleModeKeys)
+        defer { restore() }
+        ModeRowMetrics.choosesInSnapshots = true
+        defer { ModeRowMetrics.choosesInSnapshots = false }
+        let keys = SettingsNavigation()
+        keys.page = .keys
+        try save(NSHostingView(rootView: settingsView(keys, controller: controller)), size: settingsOpening,
+                 to: dir.appendingPathComponent("keys-new-mode-\(language.rawValue).png"))
     }
 
     /// The sync row's folder and status in `general-sync-on-<lang>.png` (WO-84), in place of `FolderSync`'s: a folder

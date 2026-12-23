@@ -39,8 +39,9 @@ public static class WordList
         /// <summary>The entry as the vocabulary holds it, ignoring case: one row each.</summary>
         public string Id => EntryText.ToLowerInvariant();
 
-        /// <summary>What the search finds the row by: the entry as it's typed, and how it was misheard.</summary>
-        public string SearchText => string.Join(" ", [EntryText, .. Learned?.HeardAs ?? []]);
+        /// <summary>What the search finds the row by, the entry as it's typed and how it was misheard: folded once, as the row is made (WO-190).</summary>
+        internal ListFilter.Folded Folded { get; } =
+            new(string.Join(" ", [new VocabularyEntry(Replaces, Term).Text, .. Learned?.HeardAs ?? []]));
     }
 
     /// <summary>Whether a segment shows the row.</summary>
@@ -115,7 +116,45 @@ public static class WordList
 
     /// <summary>The rows a segment and the text in the field leave, in their order.</summary>
     public static List<Row> Shown(IEnumerable<Row> rows, WordFilter filter, string query) =>
-        ListFilter.Filter(rows.Where(row => filter.Keeps(row)), Query(query), row => row.SearchText);
+        ListFilter.Filter(rows.Where(row => filter.Keeps(row)), Query(query), row => row.Folded);
+
+    /// <summary>
+    /// How many words the page lists, which the segment All and the line under the list both say (WO-190), and how many of
+    /// them are learned words the vocabulary doesn't hold, so nothing uses them.
+    /// </summary>
+    public static (int Words, int NotInUse) Count(IReadOnlyCollection<Row> rows) => (rows.Count, rows.Count(row => row.IsMissing));
+
+    // MARK: Learning
+
+    /// <summary>
+    /// What the user's corrections teach: each word joins the learned words, or its misheard form the word already there,
+    /// and the vocabulary when it doesn't hold it. That goes for a learned word something but the user took out of the
+    /// vocabulary, too: corrected again, it's back in it (WO-190). One the user removed (<c>Forgotten</c>) stays forgotten
+    /// until they add it. Changes the lists of <paramref name="words"/> in place and returns the words the vocabulary got.
+    /// </summary>
+    public static List<string> Learn(IEnumerable<Correction> corrections, Words words, DateTimeOffset now)
+    {
+        var held = VocabularyEntry.Terms(words.Vocabulary).Select(term => term.ToLowerInvariant()).ToHashSet();
+        var added = new List<string>();
+        foreach (var correction in corrections)
+        {
+            var term = correction.Corrected.Trim();
+            var key = term.ToLowerInvariant();
+            if (key.Length == 0 || words.Forgotten.Contains(key)) continue;
+            if (words.Learned.FirstOrDefault(t => t.Term.ToLowerInvariant() == key) is { } known)
+            {
+                if (!known.HeardAs.Contains(correction.Heard)) known.HeardAs.Add(correction.Heard);
+            }
+            else
+            {
+                words.Learned.Add(new LearnedTerm { Term = term, HeardAs = [correction.Heard], Date = now });
+            }
+            if (!held.Add(key)) continue;
+            words.Vocabulary.Add(term);
+            added.Add(term);
+        }
+        return added;
+    }
 
     // MARK: Removing
 

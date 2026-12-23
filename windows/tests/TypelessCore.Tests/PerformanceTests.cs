@@ -197,6 +197,50 @@ public class PerformanceTests
     }
 
     /// <summary>
+    /// WO-190: Words at its limit, 1,000 words, 300 of them learned and 100 pairs. The rows are worked out when the words
+    /// change, each with its text folded for the search; a keystroke in the field is one search of them, whose budget is
+    /// half a frame at 60 Hz, which leaves the other half for the rows in sight. The Mac's suite has the same case.
+    /// </summary>
+    [PerformanceFact]
+    public void AThousandWordsWhileTyping()
+    {
+        var learned = Enumerable.Range(0, 300).Select(i => new LearnedTerm
+        {
+            Term = $"Storybook {i / 3 * 10 + i % 3 + 2}", HeardAs = [$"story brook {i}", $"stormy book {i}"], Date = DateTimeOffset.UnixEpoch.AddDays(i),
+        }).ToList();
+        var vocabulary = Enumerable.Range(0, VocabularyTransfer.MaxTerms)
+            .Select(i => i % 10 == 1 ? $"type list {i} → Typeless {i}" : $"Storybook {i}").ToList();
+        List<WordList.Row> rows = [];
+        Performance.Measure("Words: the rows of 1,000 words", budget: 40, () => rows = WordList.Rows(vocabulary, learned));
+        Assert.Equal(VocabularyTransfer.MaxTerms, rows.Count);
+        Assert.Equal(300, rows.Count(row => row.Learned != null));
+        Performance.Measure("Words: a keystroke's search of 1,000 words", budget: 8,
+            () => Assert.NotEmpty(WordList.Shown(rows, WordFilter.All, "brook 7")));
+        Performance.Measure("Words: a segment of 1,000 words", budget: 8,
+            () => Assert.Equal(100, WordList.Shown(rows, WordFilter.Replacements, "").Count));
+    }
+
+    /// <summary>
+    /// WO-189: a model picker over 500 models (OpenRouter lists about 400) and the newest dictations: what it works out as
+    /// it opens, and a keystroke's search. Its rows, marks and prices are made as they come on screen.
+    /// </summary>
+    [PerformanceFact]
+    public void FiveHundredModelsInThePicker()
+    {
+        var models = Enumerable.Range(0, 500).Select(i => new ModelInfo($"maker-{i % 40}/model-{i}-flash-lite", $"Maker {i % 40}: Model {i} Flash Lite")).ToList();
+        // The worst case for Used lately: none of them is this provider's, so all are looked at.
+        var used = Enumerable.Repeat<string?>("other/model", ModelChoices.RecordsRead).ToList();
+        Performance.Measure("Model picker: opening on 500 models", budget: 8, () =>
+        {
+            Assert.Empty(ModelChoices.Recent(used, models));
+            Assert.Empty(ModelChoices.SharedNames(models));
+            Assert.Equal(500, ModelChoices.Of(models, [], "").Others.Count);
+        });
+        Performance.Measure("Model picker: a keystroke's search of 500 models", budget: 16,
+            () => Assert.NotEmpty(ModelChoices.Of(models, [models[7].Id], "flash 7").Recent));
+    }
+
+    /// <summary>
     /// History at launch with 10,000 dictations kept (text is kept forever; WO-56), each about 2 KB of text: the UI
     /// thread reads only the newest <see cref="HistoryLoading.FirstPage"/> (listing the folders, picking the newest and
     /// decoding them), and the rest is read on a background thread, spread over the cores.

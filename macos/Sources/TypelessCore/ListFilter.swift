@@ -8,19 +8,47 @@ import Foundation
 public enum ListFilter {
     /// Whether `text` holds every word of `query`. An empty query (or one of spaces only) keeps every row.
     public static func matches(_ text: String, query: String) -> Bool {
-        let words = query.split(whereSeparator: { $0.isWhitespace }).map { normalized(String($0)) }.filter { !$0.isEmpty }
-        guard !words.isEmpty else { return true }
-        let haystack = normalized(text)
-        // Spaces in the text don't count, so "open ai" finds "OpenAI" and "lm studio" finds "LMStudio" too.
-        let joined = haystack.replacingOccurrences(of: " ", with: "")
-        return words.allSatisfy { haystack.contains($0) || joined.contains($0) }
+        matches(text, words: words(of: query))
+    }
+
+    /// The query's words as they're compared, worked out once for a whole list (WO-190).
+    private static func words(of query: String) -> [String] {
+        query.split(whereSeparator: { $0.isWhitespace }).map { normalized(String($0)) }.filter { !$0.isEmpty }
+    }
+
+    private static func matches(_ text: String, words: [String]) -> Bool {
+        words.isEmpty || Folded(text).holds(words)
+    }
+
+    /// A row's text as the query's words are compared with it, worked out once for a list that keeps its rows (WO-190):
+    /// folding is most of a search's work, and it's the same at every keystroke.
+    public struct Folded: Equatable, Sendable {
+        private let text: String
+        /// Spaces in the text don't count, so "open ai" finds "OpenAI" and "lm studio" finds "LMStudio" too.
+        private let joined: String
+
+        public init(_ text: String) {
+            self.text = ListFilter.normalized(text)
+            joined = self.text.replacingOccurrences(of: " ", with: "")
+        }
+
+        fileprivate func holds(_ words: [String]) -> Bool {
+            words.allSatisfy { text.contains($0) || joined.contains($0) }
+        }
     }
 
     /// The items whose text (`key`) matches `query`, in their order.
     public static func filter<Item>(_ items: [Item], query: String, key: (Item) -> String) -> [Item] {
-        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return items }
-        return items.filter { matches(key($0), query: trimmed) }
+        let words = words(of: query)
+        guard !words.isEmpty else { return items }
+        return items.filter { matches(key($0), words: words) }
+    }
+
+    /// The same for items that keep their text folded.
+    public static func filter<Item>(_ items: [Item], query: String, folded: (Item) -> Folded) -> [Item] {
+        let words = words(of: query)
+        guard !words.isEmpty else { return items }
+        return items.filter { folded($0).holds(words) }
     }
 
     /// Compatibility-decomposed, without accents, in lower case, white space as single spaces.

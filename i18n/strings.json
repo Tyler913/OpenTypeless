@@ -1754,6 +1754,42 @@
     "fr": "Entrée {0} · Sortie {1} / 1 M jetons",
     "de": "Eingabe {0} · Ausgabe {1} / 1 Mio. Tokens"
   },
+  "In · Out / 1M tokens": {
+    "ja": "入力 · 出力 / 100万トークン",
+    "ko": "입력 · 출력 / 100만 토큰",
+    "es": "Entrada · Salida / 1 M tokens",
+    "pt": "Entrada · Saída / 1 mi tokens",
+    "ru": "Вход · Выход / 1 млн токенов",
+    "fr": "Entrée · Sortie / 1 M jetons",
+    "de": "Eingabe · Ausgabe / 1 Mio. Tokens"
+  },
+  "Used lately": {
+    "ja": "最近使用",
+    "ko": "최근 사용",
+    "es": "Usados hace poco",
+    "pt": "Usados há pouco",
+    "ru": "Недавние",
+    "fr": "Utilisés récemment",
+    "de": "Zuletzt verwendet"
+  },
+  "Other models": {
+    "ja": "その他のモデル",
+    "ko": "다른 모델",
+    "es": "Otros modelos",
+    "pt": "Outros modelos",
+    "ru": "Другие модели",
+    "fr": "Autres modèles",
+    "de": "Andere Modelle"
+  },
+  "Models": {
+    "ja": "モデル一覧",
+    "ko": "모델 목록",
+    "es": "Modelos",
+    "pt": "Modelos",
+    "ru": "Модели",
+    "fr": "Modèles",
+    "de": "Modelle"
+  },
   "Model ID": {
     "ja": "モデル ID",
     "ko": "모델 ID",
@@ -6974,6 +7010,15 @@
     "fr": "{0} termes",
     "de": "{0} Begriffe"
   },
+  "{0} not in use": {
+    "ja": "{0} 件は使われていません",
+    "ko": "{0}개는 사용되지 않음",
+    "es": "{0} sin usar",
+    "pt": "{0} sem uso",
+    "ru": "{0} не используется",
+    "fr": "Non utilisés : {0}",
+    "de": "{0} nicht in Verwendung"
+  },
   "1 snippet": {
     "ja": "スニペット 1 件",
     "ko": "스니펫 1개",
@@ -9935,14 +9980,59 @@
     "fr": "Partez d’un exemple ou d’un mode vide",
     "de": "Beginne mit einem Beispiel oder leer"
   },
-  "Starters": {
-    "ja": "例",
-    "ko": "예시",
-    "es": "Ejemplos",
-    "pt": "Exemplos",
-    "ru": "Примеры",
-    "fr": "Exemples",
-    "de": "Beispiele"
+  "Blank mode": {
+    "ja": "空白のモード",
+    "ko": "빈 모드",
+    "es": "Modo en blanco",
+    "pt": "Modo em branco",
+    "ru": "Пустой режим",
+    "fr": "Mode vide",
+    "de": "Leerer Modus"
+  },
+  "Write the instruction yourself": {
+    "ja": "指示を自分で書く",
+    "ko": "지시를 직접 쓰기",
+    "es": "Escribe tú la instrucción",
+    "pt": "Escreva você a instrução",
+    "ru": "Напишите инструкцию сами",
+    "fr": "Écrivez l’instruction vous-même",
+    "de": "Schreib die Anweisung selbst"
+  },
+  "Added": {
+    "ja": "追加済み",
+    "ko": "추가됨",
+    "es": "Añadido",
+    "pt": "Adicionado",
+    "ru": "Добавлен",
+    "fr": "Ajouté",
+    "de": "Hinzugefügt"
+  },
+  "Move up": {
+    "ja": "上へ移動",
+    "ko": "위로 이동",
+    "es": "Subir",
+    "pt": "Mover para cima",
+    "ru": "Вверх",
+    "fr": "Monter",
+    "de": "Nach oben"
+  },
+  "Move down": {
+    "ja": "下へ移動",
+    "ko": "아래로 이동",
+    "es": "Bajar",
+    "pt": "Mover para baixo",
+    "ru": "Вниз",
+    "fr": "Descendre",
+    "de": "Nach unten"
+  },
+  "“{0}” is now {1} of {2}": {
+    "ja": "“{0}” は {2} 個中 {1} 番目になりました",
+    "ko": "“{0}”: 이제 {2}개 중 {1}번째",
+    "es": "“{0}” es ahora {1} de {2}",
+    "pt": "“{0}” agora é {1} de {2}",
+    "ru": "«{0}» теперь {1} из {2}",
+    "fr": "« {0} » est maintenant {1} sur {2}",
+    "de": "„{0}“ ist jetzt {1} von {2}"
   },
   "Tidy up what I said.": {
     "ja": "話した内容を整えて。",

@@ -1011,14 +1011,30 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
 
     // MARK: Custom modes (WO-124)
 
-    /// <summary>The speaker's own modes (see <see cref="TypelessCore.CustomModes"/>), in the order they were made; at most 6.</summary>
+    /// <summary>
+    /// The speaker's own modes (see <see cref="TypelessCore.CustomModes"/>), in the speaker's order (WO-188: as they were
+    /// made until one is moved), which every list of them follows; at most 6.
+    /// </summary>
     public List<CustomMode> CustomModes
     {
         get
         {
-            lock (_lock) return TypelessCore.CustomModes.Decode(_store["customModes"]).Modes;
+            lock (_lock)
+            {
+                var modes = TypelessCore.CustomModes.Decode(_store["customModes"]).Modes;
+                if (_unfinishedCustomMode is { } blank && modes.Count < TypelessCore.CustomModes.Limit) modes.Add(blank.Mode);
+                return modes;
+            }
         }
     }
+
+    /// <summary>
+    /// A mode made blank that has no instruction of the speaker's yet (WO-188), and its slot: it's among
+    /// <see cref="CustomModes"/>, so its editor works as any mode's, but isn't saved until it has one or its editor is left
+    /// with it kept (<see cref="FinishCustomMode"/>), so quitting leaves nothing behind and the sync folder never sees it.
+    /// As macOS' <c>unfinishedCustomMode</c>. With <see cref="_lock"/> held.
+    /// </summary>
+    private (CustomMode Mode, int Slot)? _unfinishedCustomMode;
 
     /// <summary>
     /// Which mode each key slot (1 to 6, <see cref="ShortcutAction.CustomMode1"/> …) is bound to, by the mode's ID. The
@@ -1038,6 +1054,7 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
                         if (int.TryParse(key, out var slot) && value is JsonValue v && v.TryGetValue<string>(out var id)) slots[slot] = id;
                     }
                 }
+                if (_unfinishedCustomMode is { } blank) slots.TryAdd(blank.Slot, blank.Mode.Id);
             }
             return TypelessCore.CustomModes.BoundSlots(slots, CustomModes);
         }
@@ -1062,9 +1079,10 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
 
     /// <summary>
     /// Adds a mode, on and bound to the first free slot (its key still to be recorded). Null, and nothing added, when it
-    /// can't be one (see <see cref="TypelessCore.CustomModes.Validate"/>).
+    /// can't be one (see <see cref="TypelessCore.CustomModes.Validate"/>). <paramref name="unfinished"/>: made blank, and not
+    /// saved yet.
     /// </summary>
-    public CustomMode? AddCustomMode(string name, string instruction)
+    public CustomMode? AddCustomMode(string name, string instruction, bool unfinished = false)
     {
         var modes = CustomModes;
         var slots = CustomModeSlots;
@@ -1075,8 +1093,31 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
         slots[slot] = mode.Id;
         // A key left on the free slot by a mode deleted long ago isn't this one's.
         if (ShortcutActions.CustomMode(slot) is { } action) SetShortcut(action, null);
+        lock (_lock) _unfinishedCustomMode = unfinished ? (mode, slot) : null;
         SaveCustomModes(modes, slots);
         return mode;
+    }
+
+    /// <summary>A mode made blank is kept as it is now (WO-188): saved from here on.</summary>
+    public void FinishCustomMode(string id)
+    {
+        var modes = CustomModes;
+        var slots = CustomModeSlots;
+        lock (_lock)
+        {
+            if (_unfinishedCustomMode?.Mode.Id != id) return;
+            _unfinishedCustomMode = null;
+        }
+        SaveCustomModes(modes, slots);
+    }
+
+    /// <summary>Moves the mode with this ID <paramref name="steps"/> places down the list, up when negative (WO-188); false when it can't go there.</summary>
+    public bool MoveCustomMode(string id, int steps)
+    {
+        var modes = CustomModes;
+        if (!ModeList.CanMove(id, steps, modes)) return false;
+        SaveCustomModes(ModeList.Moved(id, steps, modes), CustomModeSlots);
+        return true;
     }
 
     /// <summary>Changes the mode with <paramref name="mode"/>'s ID to it, trimmed; false, and nothing changed, when it can't be one.</summary>
@@ -1146,11 +1187,26 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
 
     private void SaveCustomModes(List<CustomMode> modes, Dictionary<int, string> slots)
     {
+        bool blankShown;
+        lock (_lock)
+        {
+            blankShown = _unfinishedCustomMode != null;
+            // A blank mode is one of the speaker's as soon as it has an instruction of theirs (WO-188); until then it's
+            // followed here and left out of what's saved.
+            if (_unfinishedCustomMode is { } blank)
+            {
+                var now = modes.Find(mode => mode.Id == blank.Mode.Id);
+                _unfinishedCustomMode = now is null || now.Instruction != blank.Mode.Instruction ? null : (now, blank.Slot);
+                modes = modes.Where(mode => mode.Id != _unfinishedCustomMode?.Mode.Id).ToList();
+            }
+        }
         var bound = TypelessCore.CustomModes.BoundSlots(slots, modes);
         var stored = new JsonObject();
         foreach (var (slot, id) in bound.OrderBy(pair => pair.Key)) stored[slot.ToString(System.Globalization.CultureInfo.InvariantCulture)] = id;
         SetNode("customModes", TypelessCore.CustomModes.Encode(modes), nameof(CustomModes));
         SetNode("customModeSlots", stored, nameof(CustomModeSlots));
+        // What's saved doesn't tell of a blank one that came, changed or went.
+        if (blankShown) Raise(nameof(CustomModes));
         // The hook's map leaves out the slots of modes that are off or gone.
         Raise(nameof(Shortcuts));
     }
@@ -1419,31 +1475,18 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
         set => SetNode("forgottenVocabulary", JsonSerializer.SerializeToNode(value));
     }
 
-    /// <summary>Adds what the user's corrections taught to the vocabulary. Returns the terms that are new.</summary>
+    /// <summary>
+    /// Adds what the user's corrections taught to the vocabulary (<see cref="WordList.Learn"/>): a learned word it had lost
+    /// comes back, one the user removed doesn't. Returns the terms the vocabulary got.
+    /// </summary>
     public List<string> Learn(IEnumerable<Correction> corrections)
     {
-        var added = new List<string>();
-        var learned = LearnedTerms;
-        var forgotten = ForgottenTerms.ToHashSet();
-        foreach (var correction in corrections)
-        {
-            var term = correction.Corrected.Trim();
-            var key = term.ToLowerInvariant();
-            if (forgotten.Contains(key)) continue;
-            if (learned.FirstOrDefault(t => t.Term.ToLowerInvariant() == key) is { } existing)
-            {
-                if (!existing.HeardAs.Contains(correction.Heard)) existing.HeardAs.Add(correction.Heard);
-                continue;
-            }
-            learned.Add(new LearnedTerm { Term = term, HeardAs = [correction.Heard], Date = DateTimeOffset.Now });
-            if (!VocabularyTerms.Any(t => t.ToLowerInvariant() == key))
-            {
-                var current = Vocabulary.Trim();
-                Vocabulary = current.Length == 0 ? term : current + ", " + term;
-                added.Add(term);
-            }
-        }
-        LearnedTerms = learned;
+        var words = Words;
+        var added = WordList.Learn(corrections, words, DateTimeOffset.Now);
+        // The learned words first, as Words' setter: it looks at their count, and a word learned before may only have gained
+        // a misheard form.
+        LearnedTerms = words.Learned;
+        if (added.Count > 0) Vocabulary = string.Join(", ", words.Vocabulary);
         return added;
     }
 

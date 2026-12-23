@@ -88,6 +88,17 @@ public enum SnippetVariables {
         locate(resolve(expansion, Context(now: now, language: language, clipboard: { clipboard })))
     }
 
+    /// What `expansion` would put in now, on one line, for the snippet editor's live line (WO-180): the variables put in as
+    /// `expand` does, the line breaks as ↵, and `clipboardWord` where the clipboard would go. The clipboard itself is
+    /// never read here: nothing passed in could.
+    public static func preview(_ expansion: String, now: Moment, language: String, clipboardWord: String) -> String {
+        expand(expansion, now: now, language: language, clipboard: clipboardWord).text
+            .split(whereSeparator: \.isNewline)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+            .joined(separator: " ↵ ")
+    }
+
     /// The expansion has a variable in it (so a preview shows tokens).
     public static func hasVariables(_ expansion: String) -> Bool {
         segments(expansion).contains { $0.isVariable }

@@ -11,19 +11,22 @@ using TypelessCore;
 namespace OpenTypeless.UI;
 
 /// <summary>
-/// Your providers, the middle part of AI providers (WO-100: it was the Providers page), as macOS draws them: a list of rows, one per provider (its mark, its
-/// name, what it's used for under it, and where it stands at the end: Key …a1b2, Add key, Recommended or Failing); a
-/// row opens in place to its key, its address and Test (<see cref="ProviderRow"/>). The cloud providers set up
-/// (OpenRouter first, the one we recommend, then every one in use or with a key or address of its own), then those on
-/// this computer or your own server with on-device recognition and the local ones to add, then the rest under Add a
-/// provider, a row each with Add. Add provider at the title's end has the same.
+/// Providers, the providers part of AI providers (WO-100: its own page before; one section since WO-181), as macOS draws
+/// it: a list of rows, one per provider you use or set up (its mark, its name, what it's used for under it, and where it
+/// stands at the end: Key …a1b2, Add key, Recommended or Failing), OpenRouter first, the one we recommend, the local ones
+/// after the cloud ones and on-device recognition last; a row opens in place to its key, its address and Test
+/// (<see cref="ProviderRow"/>). Under them one row, More providers, opens the rest in place: those on this computer or
+/// your own server, then the cloud ones, one search field over them all, a row each with Add. Add provider at the title's
+/// end opens it. A key a step is missing is pasted in the banner over the steps (<see cref="MissingKeysBanner"/>), so its
+/// row stays closed.
 /// </summary>
 public sealed class ProvidersPage : PageBase
 {
     private readonly AppSettings _settings = AppSettings.Shared;
     private readonly SettingsWindow _window;
     private readonly List<ProviderRow> _rows = new();
-    private readonly HashSet<ProviderId> _expanded;
+    /// <summary>The rows open now: none when the page opens (a key a step is missing is the banner's to ask for, WO-181).</summary>
+    private readonly HashSet<ProviderId> _expanded = [];
     /// <summary>Shown since the page opened, so a provider whose key was just cleared doesn't vanish under the pointer.</summary>
     private readonly HashSet<ProviderId> _shown;
     /// <summary>
@@ -34,29 +37,27 @@ public sealed class ProvidersPage : PageBase
     private readonly Dictionary<ProviderId, Border> _slots = new();
     /// <summary>The providers whose place shows the removed notice now.</summary>
     private readonly HashSet<ProviderId> _drawnPending = new();
-    private BoundedList? _yourList;
-    private SheetColumns? _columns;
-    private CardSection? _addSection;
+    private BoundedList? _list;
+    private CardSection? _section;
+    /// <summary>More providers' row and what it opens; null while every provider is on the page.</summary>
+    private FoldGroup? _more;
     /// <summary>
-    /// Add a provider's list, folded by default (WO-107: the title's Add provider adds directly). Open in the crowded
-    /// snapshot, so CI sees the bounded list; a landing on the section opens it. As macOS.
+    /// More providers' list, folded by default; Add provider at the page's title opens it (WO-181), and so does a landing on
+    /// its row. Open in the crowded snapshot, so CI sees the bounded list. As macOS.
     /// </summary>
     private bool _addOpen = UISnapshots.CrowdedProviders.Count > 0;
 
     /// <summary>What the "?" by AI providers' title says (WO-100): how the providers' keys work, under the steps that use them.</summary>
     internal static string Help => L("填写 API Key。语音转文字和文字整理可以使用不同的服务商。",
                                                                                      "Add API keys. Speech to text and clean-up can use different providers.")
-                                                                                   + "\n\n" + L("上面列出已经设置的服务商：点开一个可以填写 Key 和接口地址、测试或移除。其他服务商在「添加服务商」下，点「添加」即可加入，也可以用顶部的「添加服务商」。",
-                                                                                                "Your providers are listed first: open one to enter its key and address, test it or remove it. The others are under Add a provider: Add puts one on the page, as does Add provider at the top.")
+                                                                                   + "\n\n" + L("「服务商」列出你在用的和设置过的：点开一个可以填写 Key 和接口地址、测试或移除。其他的都在「更多服务商」里，点「添加」即可加入。",
+                                                                                                "Providers lists the ones you use or set up: open one to enter its key and address, test it or remove it. The rest are in More providers, each with Add.")
                                                                                    + "\n\n" + L("Key 只保存在这台电脑上，存放在 Windows 凭据管理器里。",
                                                                                                 "Keys stay on this PC, in Windows Credential Manager.");
 
     public ProvidersPage(SettingsWindow window) : base(SettingsPage.AI, embedded: true)
     {
         _window = window;
-        // Open only what needs a key now: a provider a step uses that has none (round 11: a quiet list).
-        _expanded = new[] { _settings.SttProvider, _settings.PolishProvider }
-            .Where(id => _settings.IsInUse(id) && !_settings.IsConfigured(id)).ToHashSet();
         // The crowded snapshot (WO-51) lists more as if they'd been added; nothing is saved.
         _shown = ProviderIdExtensions.All.Where(_settings.IsSetUp).Concat(UISnapshots.CrowdedProviders).ToHashSet();
         Render();
@@ -86,15 +87,19 @@ public sealed class ProvidersPage : PageBase
             else _rows.ForEach(r => r.RefreshHeader());
         });
 
-    private static string YourProvidersTitle => L("你的服务商", "Your providers");
+    private static string Title => L("服务商", "Providers");
+    private static string MoreTitle => L("更多服务商", "More providers");
+    /// <summary>More providers' row, where Add provider lands.</summary>
+    private static SettingsAnchor MoreAnchor => new(SettingsPage.AI, Title, MoreTitle);
 
-    /// <summary>Add a provider's fold (WO-107): "14 more providers". As macOS.</summary>
-    private static string MoreTitle(int count) =>
-        count == 1 ? L("另有 1 个服务商", "1 more provider") : L($"另有 {count} 个服务商", $"{count} more providers");
-
-    /// <summary>The fold's line while it's closed: the first few names ("OpenAI · Groq · Gemini · …").</summary>
-    private static string MoreSummary(List<ProviderId> ids) =>
-        string.Join(" · ", ids.Take(3).Select(id => id.DisplayName()).Concat(ids.Count > 3 ? ["…"] : Array.Empty<string>()));
+    /// <summary>More providers' line while it's closed: a local one and the first two cloud ones ("Ollama · OpenAI · Groq · …").</summary>
+    private static string MoreSummary(List<ProviderId> ids)
+    {
+        var names = ids.Where(id => id.Group() == ProviderGroup.Local).Take(1).Concat(ids.Where(id => id.Group() != ProviderGroup.Local))
+            .Take(3).Select(id => id.DisplayName()).ToList();
+        if (ids.Count > names.Count) names.Add("…");
+        return string.Join(" · ", names);
+    }
 
     /// <summary>A provider list's search field's placeholder (WO-51).</summary>
     private static string SearchPrompt => L("搜索服务商", "Search providers");
@@ -103,16 +108,15 @@ public sealed class ProvidersPage : PageBase
     private static string SearchText(ProviderId id) => $"{id.DisplayName()} {GroupTitle(id.Group())} {id.RawValue()}";
 
     /// <summary>
-    /// A landing on a provider (Home's Fix, Models' Add key: the provider's name as the section) opens its row first, and
-    /// lists it if it isn't yet; the landing then finds its name.
+    /// A landing on a provider with a key (the provider's name as the section) opens its row first, and lists it if it
+    /// isn't yet; the landing then finds its name. One whose key a step misses is the banner's
+    /// (<see cref="ModelsPage.LandOnMissingKey"/>). On More providers (search, Add provider), its fold opens.
     /// </summary>
     protected override bool RevealForLanding(string section, string? row)
     {
-        // Add a provider (search): its fold opens (WO-107).
-        if (row == null && section == UiLines.AddProvider && !_addOpen && _addSection != null)
+        if (section == Title && row == MoreTitle && _more is { IsOpen: false })
         {
-            _addOpen = true;
-            RefreshAddSection();
+            _more.IsOpen = true;
             return true;
         }
         if (row != null || ProviderIdExtensions.All.Cast<ProviderId?>().FirstOrDefault(p => p!.Value.DisplayName() == section) is not { } id) return false;
@@ -125,15 +129,16 @@ public sealed class ProvidersPage : PageBase
 
     /// <summary>
     /// OpenRouter always (the one we recommend), then every provider set up or shown since the page opened, and those just
-    /// removed whose Undo still stands, in their place (WO-71).
+    /// removed whose Undo still stands, in their place (WO-71); the local ones after the cloud ones.
     /// </summary>
     private List<ProviderId> Listed() => ProviderIdExtensions.All
         .Where(p => p == ProviderId.OpenRouter || _shown.Contains(p) || _settings.IsSetUp(p) || _settings.IsPendingRemoval(p)
                     || UISnapshots.RemovedProvider == p)
+        .OrderBy(p => p.Group() == ProviderGroup.Local)
         .ToList();
 
-    /// <summary>The providers not on the page yet, in the Add menu's order: by what they do, then as listed.</summary>
-    private static List<ProviderId> Available(List<ProviderId> listed) => Enum.GetValues<ProviderGroup>()
+    /// <summary>The providers not on the page yet: those on this computer or your own server first, then by what they do.</summary>
+    private static List<ProviderId> Available(List<ProviderId> listed) => new[] { ProviderGroup.Local, ProviderGroup.Both, ProviderGroup.Chat, ProviderGroup.Speech }
         .SelectMany(group => ProviderIdExtensions.All.Where(p => p.Group() == group && !listed.Contains(p)))
         .ToList();
 
@@ -145,61 +150,63 @@ public sealed class ProvidersPage : PageBase
         _drawnPending.Clear();
         var listed = Listed();
 
-        // WO-101: one column, as the page they're on (as macOS): yours, those on this computer, then the rest to add.
-        var columns = new SheetColumns();
-        _columns = columns;
         // WO-51: every list on the page scrolls inside its panel past a few rows, with a search field over it, so the page
         // keeps its proportions however many providers there are. Yours open in place: room for one open (as macOS).
-        var yours = new CardSection { Title = YourProvidersTitle };
-        var yourList = new BoundedList(SearchPrompt, BoundedList.TallMaxHeight);
-        _yourList = yourList;
-        foreach (var id in listed.Where(p => p.Group() != ProviderGroup.Local))
+        var section = new CardSection { Title = Title };
+        _section = section;
+        var list = new BoundedList(SearchPrompt, BoundedList.TallMaxHeight);
+        _list = list;
+        foreach (var id in listed)
         {
             var slot = Slot(id, focus);
-            yourList.Add(slot, SearchText(id));
-            if (focus == id) yourList.Reveal(slot);
+            list.Add(slot, SearchText(id));
+            if (focus == id) list.Reveal(slot);
         }
-        yours.Body.Add(yourList);
-        columns.Left.Add(yours);
-
-        var available = Available(listed);
-        Accessory = available.Count > 0 ? AddMenu(available) : null;
-
-        // On this computer or your own server: on-device recognition, the local providers set up, then the local ones not
-        // set up yet, a row each with Add (round 11a N2: local is its own section, Add rows included).
-        var local = new CardSection { Title = GroupTitle(ProviderGroup.Local) };
-        local.Body.Add(OnDeviceRow());
-        foreach (var id in listed.Where(p => p.Group() == ProviderGroup.Local))
-        {
-            local.Body.Add(Slot(id, focus));
-        }
-        foreach (var id in available.Where(p => p.Group() == ProviderGroup.Local)) local.Body.Add(AddRow(id));
-        columns.Left.Add(local);
-
-        // The cloud providers not set up yet, a row each with Add.
-        _addSection = AddSection(available);
-        if (_addSection != null) columns.Right.Add(_addSection);
+        list.Add(OnDeviceRow(), L("本机", "On-device") + " " + GroupTitle(ProviderGroup.Local));
+        section.Body.Add(list);
+        _more = null;
+        ShowMore(Available(listed));
+        var columns = new SheetColumns();
+        columns.Left.Add(section);
         UseColumns(columns);
     }
 
-    /// <summary>The cloud providers not set up yet, a row each with Add; null when there are none.</summary>
-    private CardSection? AddSection(List<ProviderId> available)
+    /// <summary>
+    /// The providers not on the page yet, folded under one row that names a few (WO-181): those on this computer or your own
+    /// server under their name, then the cloud ones under theirs, a row each with Add. None, nor Add provider, when every
+    /// provider is on the page.
+    /// </summary>
+    private void ShowMore(List<ProviderId> available)
     {
-        var cloud = available.Where(p => p.Group() != ProviderGroup.Local).ToList();
-        if (cloud.Count == 0) return null;
-        var add = new CardSection { Title = UiLines.AddProvider };
-        var addList = new BoundedList(SearchPrompt);
-        foreach (var id in cloud) addList.Add(AddRow(id), SearchText(id));
-        // Folded under one row with their count (WO-107), since the title's Add provider adds them too.
-        var fold = new FoldGroup(new CardRow { Glyph = Glyphs.Add, Title = MoreTitle(cloud.Count) })
+        if (_more != null) _section?.Body.Remove(_more);
+        _more = null;
+        Accessory = available.Count > 0 ? AddButton() : null;
+        if (available.Count == 0) return;
+        var list = new BoundedList(SearchPrompt);
+        void Add(string heading, List<ProviderId> ids)
         {
-            Summary = MoreSummary(cloud),
-        };
-        fold.Add(addList);
-        fold.IsOpen = _addOpen;
-        fold.OpenChanged = open => _addOpen = open;
-        add.Body.Add(fold);
-        return add;
+            if (ids.Count == 0) return;
+            // Found by the search whenever one of the providers under it is.
+            list.Add(ListHeading(heading), string.Join(" ", ids.Select(SearchText)));
+            foreach (var id in ids) list.Add(AddRow(id), SearchText(id));
+        }
+        Add(GroupTitle(ProviderGroup.Local), available.Where(p => p.Group() == ProviderGroup.Local).ToList());
+        Add(L("在线服务商", "Online"), available.Where(p => p.Group() != ProviderGroup.Local).ToList());
+        var more = new FoldGroup(new CardRow { Glyph = Glyphs.Add, Title = MoreTitle }) { Summary = MoreSummary(available) };
+        more.Add(list);
+        more.IsOpen = _addOpen;
+        more.OpenChanged = open => _addOpen = open;
+        _more = more;
+        _section?.Body.Add(more);
+    }
+
+    /// <summary>The name of the providers under it, in More providers' list.</summary>
+    private static TextBlock ListHeading(string text)
+    {
+        var heading = Ui.Text(text, TextRole.Detail, Sheet.SecondaryBrush);
+        heading.Margin = new Thickness(0, Space.M, 0, Space.XS);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(heading, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level3);
+        return heading;
     }
 
     /// <summary>
@@ -225,8 +232,8 @@ public sealed class ProvidersPage : PageBase
     }
 
     /// <summary>
-    /// A removal, its Undo or its time running out, in place (WO-79): only the provider's own place changes, and the Add
-    /// section on the right when one goes back under it. A removal this page didn't draw draws the page again.
+    /// A removal, its Undo or its time running out, in place (WO-79): only the provider's own place changes, and More
+    /// providers when one goes back under it. A removal this page didn't draw draws the page again.
     /// </summary>
     private void ApplyRemovals()
     {
@@ -262,24 +269,12 @@ public sealed class ProvidersPage : PageBase
                 if (pageHadFocus) UndoFoot.FocusFirstInside(restored, how);
                 continue;
             }
-            // Its Undo ran out: the notice goes, and the provider is offered under Add again.
+            // Its Undo ran out: the notice goes, and the provider is offered under More providers again.
             _slots.Remove(id);
             expired = true;
-            if (id.Group() == ProviderGroup.Local) Swap(slot, AddRow(id));
-            else _yourList?.Remove(slot);
+            _list?.Remove(slot);
         }
-        if (expired) RefreshAddSection();
-    }
-
-    /// <summary>The Add menu and the Add section again, for a provider whose removal ran out.</summary>
-    private void RefreshAddSection()
-    {
-        var available = Available(Listed());
-        Accessory = available.Count > 0 ? AddMenu(available) : null;
-        if (_columns == null) return;
-        if (_addSection != null) _columns.Right.Remove(_addSection);
-        _addSection = AddSection(available);
-        if (_addSection != null) _columns.Right.Add(_addSection);
+        if (expired) ShowMore(Available(Listed()));
     }
 
     private ProviderRow Row(ProviderId id, ProviderId? focus)
@@ -351,9 +346,8 @@ public sealed class ProvidersPage : PageBase
     }
 
     /// <summary>
-    /// On-device recognition, first under On this computer or your own server: the model on this PC, no key and no
-    /// provider to set up. It says whether speech to text uses it, and its link goes up the page to where it's chosen
-    /// (Speech to text › Engine).
+    /// On-device recognition, last of the providers listed: the model on this PC, no key and no provider to set up. It says
+    /// whether speech to text uses it, and its link goes up the page to where it's chosen (Speech to text › Where it runs).
     /// </summary>
     private Grid OnDeviceRow()
     {
@@ -363,8 +357,8 @@ public sealed class ProvidersPage : PageBase
                                : L("免费、离线，但不如云端模型准确。", "Free and offline; less accurate than cloud models."),
                            TextRole.Detail, Sheet.SecondaryBrush);
         var open = Sheet.Link(L("语音转文字", "Speech to text"), () =>
-            _window.Land(new SettingsAnchor(SettingsPage.AI, L("语音转文字", "Speech to text"), L("转写方式", "Engine"))));
-        ToolTipService.SetToolTip(open, L("转写方式", "Engine"));
+            _window.Land(new SettingsAnchor(SettingsPage.AI, L("语音转文字", "Speech to text"), ModelsPage.WhereTitle)));
+        ToolTipService.SetToolTip(open, ModelsPage.WhereTitle);
         // "Speech to text ›": the chevron says it goes elsewhere (round 13a: a bare word read as a status). As macOS.
         if (open.Content is TextBlock label)
         {
@@ -415,11 +409,14 @@ public sealed class ProvidersPage : PageBase
         return GroupTitle(id.Group());
     }
 
-    /// <summary>Add provider, at the end of the page's title: every provider not set up yet, grouped by what it does.</summary>
-    private DropDownButton AddMenu(List<ProviderId> available)
+    /// <summary>
+    /// Add provider, at the end of the page's title: opens More providers and scrolls to it (WO-181, in place of a menu that
+    /// listed them a second time).
+    /// </summary>
+    private Button AddButton()
     {
         var label = L("添加服务商", "Add provider");
-        var add = new DropDownButton
+        var add = new Button
         {
             Content = new StackPanel
             {
@@ -430,21 +427,7 @@ public sealed class ProvidersPage : PageBase
         };
         Sheet.Shape(add);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(add, label);
-        var flyout = new MenuFlyout { Placement = Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.BottomEdgeAlignedRight };
-        foreach (var group in Enum.GetValues<ProviderGroup>())
-        {
-            var ids = available.Where(p => p.Group() == group).ToList();
-            if (ids.Count == 0) continue;
-            var sub = new MenuFlyoutSubItem { Text = GroupTitle(group) };
-            foreach (var id in ids)
-            {
-                var item = new MenuFlyoutItem { Text = id.DisplayName() };
-                item.Click += (_, _) => Add(id);
-                sub.Items.Add(item);
-            }
-            flyout.Items.Add(sub);
-        }
-        add.Flyout = flyout;
+        add.Click += (_, _) => _window.Land(MoreAnchor);
         return add;
     }
 
@@ -457,7 +440,7 @@ public sealed class ProvidersPage : PageBase
         Render(focus: id);
     }
 
-    /// <summary>The heading of the providers of this group, in the Add menu, and what a provider not set up yet does.</summary>
+    /// <summary>What the providers of this group do, and the heading of the local ones.</summary>
     internal static string GroupTitle(ProviderGroup group) => group switch
     {
         ProviderGroup.Both => L("语音转文字和文字整理", "Speech to text and clean-up"),
@@ -506,16 +489,24 @@ internal sealed class ProviderRow : UserControl
     private TextBox? _url;
     /// <summary>The address's field with its at-rest face over it (<see cref="AddressFace"/>): what takes the row's columns.</summary>
     private Grid? _urlCell;
+    /// <summary>The key's field.</summary>
+    private PasswordBox? _key;
+    /// <summary>The address's row with its field, and the closed one that says it's the standard one (WO-181).</summary>
+    private CardRow? _address;
+    private Button? _standardAddress;
+    private bool _addressOpen;
     private readonly Button _test = new();
     private readonly Button _remove;
     private readonly Action<bool> _onExpanded;
     private readonly StackPanel _testResult = new() { Orientation = Orientation.Horizontal, Spacing = Space.XS, VerticalAlignment = VerticalAlignment.Center };
     /// <summary>Shown while Credential Manager refuses the key, which then only lasts until the app quits.</summary>
-    private readonly TextBlock _keyError = Ui.Text(L("无法保存到 Windows 凭据管理器，应用退出后需要重新填写这个 Key",
-                                                     "Couldn't save to Windows Credential Manager; you'll need to enter this key again after the app quits"),
-                                                   TextRole.Detail, foreground: Palette.Brush(Tint.Red), wrap: true);
+    private readonly TextBlock _keyError = Ui.Text(KeyNotSaved, TextRole.Detail, foreground: Palette.Brush(Tint.Red), wrap: true);
     private bool _expanded;
     private bool _testing;
+
+    /// <summary>What's said while Credential Manager refuses a key, here and in the banner (<see cref="MissingKeysBanner"/>).</summary>
+    internal static string KeyNotSaved => L("无法保存到 Windows 凭据管理器，应用退出后需要重新填写这个 Key",
+                                            "Couldn't save to Windows Credential Manager; you'll need to enter this key again after the app quits");
 
     public ProviderId Id => _id;
 
@@ -587,7 +578,10 @@ internal sealed class ProviderRow : UserControl
             if (_id == ProviderId.OpenRouter && _settings.ApiKey(_id).Length == 0 && !_settings.AddedProviders.Contains(_id.RawValue()))
                 _status.Content = Sheet.Status(L("推荐", "Recommended"), check: false);
             else if (_id.RequiresKey())
-                _status.Content = Tinted(L("去填写", "Add key"), Glyphs.Warning, Brand.WarningBrush);
+                // Amber only while a step uses it (WO-181): one just added isn't a problem.
+                _status.Content = MissingKeys.Used(_settings).Contains(_id)
+                    ? Tinted(L("去填写", "Add key"), Glyphs.Warning, Brand.WarningBrush)
+                    : Sheet.Status(L("去填写", "Add key"), check: false);
             else
                 _status.Content = Sheet.Status(L("未配置", "Not set"), check: false);
         }
@@ -606,6 +600,8 @@ internal sealed class ProviderRow : UserControl
         var resetShown = _id != ProviderId.Custom && _settings.BaseUrl(_id) != _id.DefaultBaseUrl();
         _reset.Visibility = resetShown ? Visibility.Visible : Visibility.Collapsed;
         if (_urlCell != null) Grid.SetColumnSpan(_urlCell, resetShown ? 1 : 2);
+        ShowAddress();
+        ShowSavedKey();
         _test.IsEnabled = !_testing && _settings.Endpoint(_id) != null;
         // A provider a step uses stays: switch the step to another one first.
         var inUse = _settings.IsInUse(_id);
@@ -614,6 +610,71 @@ internal sealed class ProviderRow : UserControl
         ToolTipService.SetToolTip(_remove, inUse
             ? L("正在使用，先在上面换成别的服务商", "In use: choose another provider above first")
             : L("移除这个服务商和它的 API Key", "Removes this provider and its API key"));
+    }
+
+    /// <summary>
+    /// The address has its field for a server of the user's own always, for any other once it's opened or isn't the
+    /// standard one; until then one closed row, "Address: standard ›" (WO-181).
+    /// </summary>
+    private void ShowAddress()
+    {
+        if (_address == null || _standardAddress == null) return;
+        var field = _id.Group() == ProviderGroup.Local || _addressOpen || _settings.BaseUrl(_id) != _id.DefaultBaseUrl();
+        _address.Visibility = field ? Visibility.Visible : Visibility.Collapsed;
+        _standardAddress.Visibility = field ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    /// <summary>
+    /// A key pasted in the banner (WO-181) shows in the row's field too, unless it's being typed in. Never an empty one over
+    /// a key: while a removal waits for its Undo the saved key reads as none, and clearing the field would forget it.
+    /// </summary>
+    private void ShowSavedKey()
+    {
+        if (_key == null || _key.FocusState != FocusState.Unfocused) return;
+        var saved = _settings.SavedApiKey(_id);
+        if (saved.Length > 0 && _key.Password.Trim() != saved) _key.Password = saved;
+    }
+
+    /// <summary>"Address: standard ›" for a provider with an address of its own: a click opens its field.</summary>
+    private Button StandardAddressRow()
+    {
+        var text = Ui.Text(L("接口地址：标准", "Address: standard"), TextRole.RowTitle, Sheet.PrimaryBrush);
+        text.VerticalAlignment = VerticalAlignment.Center;
+        var chevron = Ui.Icon(Glyphs.ChevronRight, IconSize.Small, Sheet.SecondaryBrush);
+        chevron.VerticalAlignment = VerticalAlignment.Center;
+        Grid.SetColumn(chevron, 1);
+        var row = new Button
+        {
+            Content = new Grid
+            {
+                MinHeight = Sheet.RowMinHeight,
+                ColumnSpacing = Space.M,
+                ColumnDefinitions =
+                {
+                    new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
+                    new ColumnDefinition { Width = GridLength.Auto },
+                },
+                Children = { text, chevron },
+            },
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            Padding = new Thickness(0),
+            Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+            BorderThickness = new Thickness(0),
+            CornerRadius = Card.Radius,
+        };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(row, text.Text);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(row, L("已收起", "Collapsed"));
+        ToolTipService.SetToolTip(row, _id.DefaultBaseUrl());
+        row.Click += (_, _) =>
+        {
+            _addressOpen = true;
+            ShowAddress();
+            // The field is laid out for the first time: it can't take the focus before that.
+            UpdateLayout();
+            _url?.Focus(FocusState.Programmatic);
+        };
+        return row;
     }
 
     private string UsageLine()
@@ -628,7 +689,7 @@ internal sealed class ProviderRow : UserControl
     }
 
     /// <summary>A field at a row's end on the sheet (round 11 §2): its fill from the page's resources, 26 tall, the row's text size.</summary>
-    private static void ShapeField(Control field)
+    internal static void ShapeField(Control field)
     {
         field.HorizontalAlignment = HorizontalAlignment.Stretch;
         field.MinWidth = 0;
@@ -772,6 +833,7 @@ internal sealed class ProviderRow : UserControl
         // API key: the saved one, so OPENROUTER_API_KEY (used in its place when set) is never shown or saved here.
         var key = new PasswordBox { PlaceholderText = _id.KeyPlaceholder(), Password = _settings.SavedApiKey(_id) };
         ShapeField(key);
+        _key = key;
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(key, KeyLabel);
         if (focusKey)
         {
@@ -830,13 +892,18 @@ internal sealed class ProviderRow : UserControl
             _settings.SetBaseUrl(_id.DefaultBaseUrl(), _id);
             url.Text = _settings.BaseUrl(_id);
         };
-        AddDetail(new CardRow
+        // Typed back to the standard one, it stays a field.
+        url.GotFocus += (_, _) => _addressOpen = true;
+        _address = new CardRow
         {
             Title = UrlLabel,
             // As wide as the row allows, up to 360 (WO-63): the default address whole from 1180 up. The key's field takes
             // the same width, so the two share their leading edge (WO-71).
             Trailing = FieldEnd(_urlCell, _reset, ColumnWidth.Address, ColumnWidth.AddressReserve),
-        });
+        };
+        _standardAddress = StandardAddressRow();
+        ShowAddress();
+        AddDetail(new Grid { Children = { _address, _standardAddress } });
 
         // The actions: link or hint, the test's result, Remove, Test.
         var bottom = _footer;

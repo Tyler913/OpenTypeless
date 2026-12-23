@@ -392,5 +392,15 @@
       "cleaned": "",
       "spoken": ""
     }
+  ],
+  "_struckComment": "WO-180: CleanupDiff.struckRuns(raw, cleaned) -> runs [text, isStruck]: raw as said, the words cleaned drops struck, the whitespace round a struck run not.",
+  "struck": [
+    {"raw": "um so I think we should, uh, ship it Friday", "cleaned": "So I think we should ship it Friday.", "runs": [["um", true], [" so I think we should", false], [", uh,", true], [" ship it Friday", false]]},
+    {"raw": "um so I think we should, uh, ship it Friday", "cleaned": "I think we should ship it on Friday.", "runs": [["um so", true], [" I think we should", false], [", uh,", true], [" ship it Friday", false]]},
+    {"raw": "嗯那个我觉得我们，呃，周五发吧", "cleaned": "我觉得我们周五发吧。", "runs": [["嗯那个", true], ["我觉得我们", false], ["，呃，", true], ["周五发吧", false]]},
+    {"raw": "ähm, also ich denke, wir sollten, äh, Freitag releasen", "cleaned": "Ich denke, wir sollten Freitag releasen.", "runs": [["ähm, also", true], [" ich denke, wir sollten", false], [", äh,", true], [" Freitag releasen", false]]},
+    {"raw": "the  same\nwords ", "cleaned": "The same words", "runs": [["the  same\nwords ", false]]},
+    {"raw": "um uh", "cleaned": "", "runs": [["um uh", true]]},
+    {"raw": "", "cleaned": "New", "runs": []}
   ]
 }

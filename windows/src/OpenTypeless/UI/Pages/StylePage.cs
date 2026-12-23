@@ -16,33 +16,48 @@ public sealed class StylePage : PageBase
     private readonly AppSettings _settings = AppSettings.Shared;
     private readonly SettingsWindow _window;
     /// <summary>
-    /// The vocabulary as a sheet's rows (round 11): the add field at the top, a row for each term, newest first, and the
-    /// count with Import and Export last (<see cref="RenderTerms"/>).
+    /// The page's one list of words (WO-179; the vocabulary and "Learned" were two lists of the same words): a field that
+    /// adds and finds at the top, a row for each word, newest first, the count with Import and Export, and the two ways
+    /// spelling is picked up last (<see cref="RenderTerms"/>).
     /// </summary>
     private readonly CardSection _vocabulary = new()
     {
-        Title = L("专有名词 / 词汇表", "Vocabulary"),
+        Title = L("词汇表", "Vocabulary"),
         Help = L("用逗号或换行分隔，比如人名、产品名、项目名。支持的语音模型会把它们当作拼写提示，整理时也会按这里的写法纠正识别错误。写成「TypeList → Typeless」，以后识别出左边的词就一律换成右边的写法。",
                  "Comma- or line-separated: names, products, projects. Speech-to-text models that take them get these as spelling hints, and clean-up uses these spellings to fix recognition errors. Write “TypeList → Typeless” to always replace what was heard with your spelling."),
     };
-    private readonly TextBox _addTerm = new() { PlaceholderText = L("添加词条，或 听成的 → 正确写法", "Add a term, or heard → written") };
+    private readonly TextBox _addTerm = new() { PlaceholderText = L("添加或查找词…", "Add or find a word…") };
     /// <summary>
-    /// The add field across the first row, as macOS' addField: a + and <see cref="_addTerm"/> on the sheet's control fill,
-    /// an accent edge while it has the focus; what couldn't go in under it.
+    /// The field across the first row, as macOS' addField: a + and <see cref="_addTerm"/> on the sheet's control fill, an
+    /// accent edge while it has the focus; what couldn't go in, and the segments, under it.
     /// </summary>
     private readonly Border _addField = new();
     private StackPanel? _addRow;
-    /// <summary>The last row: how many terms the vocabulary holds, with Import and Export.</summary>
+    /// <summary>How many terms the vocabulary holds, with Import and Export, under the list.</summary>
     private CardRow? _countRow;
-    /// <summary>The terms, newest first, bounded (WO-51) and filtered by what's typed in the add field.</summary>
-    private readonly BoundedList _terms = new();
+    /// <summary>
+    /// The words, newest first, bounded (WO-51; up to about twelve rows, since the page has one such list now) and
+    /// filtered by what's typed in the field.
+    /// </summary>
+    private readonly BoundedList _terms = new(null, BoundedList.TallMaxHeight);
+    /// <summary>The words of the page as last drawn, all segments' (<see cref="WordList.Rows"/>).</summary>
+    private List<WordList.Row> _words = [];
+    /// <summary>All, Learned and Replacements, from <see cref="WordList.SegmentsFrom"/> words on.</summary>
+    private readonly Border _segments = new() { HorizontalAlignment = HorizontalAlignment.Left, Visibility = Visibility.Collapsed };
+    private WordFilter _filter = WordFilter.All;
+    /// <summary>What the list says when it shows no row (<see cref="FilterTerms"/>).</summary>
+    private readonly TextBlock _nothing = Ui.Text("", TextRole.Detail, Sheet.SecondaryBrush, wrap: true);
+    private readonly Grid _nothingRow = new()
+    {
+        MinHeight = Sheet.RowMinHeight, Padding = new Thickness(0, Sheet.RowVerticalPadding, 0, Sheet.RowVerticalPadding), // spacing-exempt: the sheet's 5
+        Visibility = Visibility.Collapsed,
+    };
     /// <summary>What a term typed in couldn't go in for (too long, the vocabulary full), under the field.</summary>
     private readonly TextBlock _vocabularyMessage = Ui.Text("", TextRole.Detail, Sheet.SecondaryBrush, wrap: true);
     private readonly DropDownButton _export = new();
     private readonly TextBlock _exportLabel = Ui.Text(L("导出", "Export"), TextRole.Body);
     /// <summary>A tray-out arrow, as macOS' square.and.arrow.up (round-9b judge: Glyphs.Export read as a Tab key).</summary>
-    private readonly FontIcon _exportIcon = Ui.Icon(Glyphs.OpenInNew, IconSize.Regular);
-    private readonly CardSection _spelling = new() { Title = L("拼写", "Spelling") };
+    private readonly FontIcon _exportIcon = Ui.Icon(Glyphs.Upload, IconSize.Regular);
     private readonly CardSection _snippets = new()
     {
         Title = L("快捷短语", "Snippets"),
@@ -75,9 +90,9 @@ public sealed class StylePage : PageBase
     /// sample is a model of its own, so nothing real is shown or undone.
     /// </summary>
     private readonly UndoFootModel _undo = UISnapshots.UndoSample is null ? UndoFootModel.Style : new UndoFootModel();
-    private readonly UndoFoot _vocabularyFoot, _learnedFoot, _snippetsFoot;
+    private readonly UndoFoot _vocabularyFoot, _snippetsFoot;
     /// <summary>The lists of the page that offer Undo, by the name their foot is given.</summary>
-    private const string VocabularyUndoList = "vocabulary", LearnedList = "learned", SnippetsList = "snippets";
+    private const string VocabularyUndoList = "vocabulary", SnippetsList = "snippets";
 
     /// <summary>
     /// Where the focus goes once a list is drawn again after a removal (its display index) or an Undo (the restored row's
@@ -86,21 +101,20 @@ public sealed class StylePage : PageBase
     private sealed record Refocus(string List, int Index, string? Key, FocusState How);
     private Refocus? _refocus;
     /// <summary>Each list's ✕ buttons as drawn, top to bottom, with the key of the row each removes.</summary>
-    private readonly List<(string Key, Control Remove)> _termRemoves = [], _learnedRemoves = [], _snippetRemoves = [];
-    /// <summary>What the vocabulary and learned lists were last drawn from, so a settings change that redraws them with the same rows doesn't (and the focus stays on its button).</summary>
-    private string? _drawnTerms, _drawnLearned;
+    private readonly List<(string Key, Control Remove)> _termRemoves = [], _snippetRemoves = [];
+    /// <summary>What the list of words was last drawn from, so a settings change that would draw the same rows doesn't (and the focus stays on its button).</summary>
+    private string? _drawnTerms;
 
     /// <param name="window">The settings window.</param>
     /// <param name="part">
-    /// Which of the two pages Vocabulary &amp; Style became (WO-100): <see cref="SettingsPage.Words"/> (Vocabulary,
-    /// Spelling and what it learned, Snippets) or <see cref="SettingsPage.Style"/> (the strength's one home, Writing style,
+    /// Which of the two pages Vocabulary &amp; Style became (WO-100): <see cref="SettingsPage.Words"/> (Vocabulary with
+    /// what it learned, Snippets) or <see cref="SettingsPage.Style"/> (the strength's one home, Writing style,
     /// Clean-up preferences). Each is one column (WO-101), its bounded lists at full width.
     /// </param>
     public StylePage(SettingsWindow window, SettingsPage part) : base(part)
     {
         _window = window;
         _vocabularyFoot = new UndoFoot(_undo, VocabularyUndoList);
-        _learnedFoot = new UndoFoot(_undo, LearnedList);
         _snippetsFoot = new UndoFoot(_undo, SnippetsList);
         // The crowded-<lang>-style-undo.png snapshot shows the foot after one removal.
         if (UISnapshots.UndoSample is { } sample) _undo.ShowSample(UndoNotes.Removed(sample.Name), sample.List);
@@ -118,8 +132,11 @@ public sealed class StylePage : PageBase
 
         _countRow = new CardRow { Glyph = Glyphs.Dictionary, Title = TermCount(_settings.VocabularyList.Count), Trailing = TransferButtons() };
         VocabularyEditor();
+        _nothing.VerticalAlignment = VerticalAlignment.Center;
+        _nothingRow.Children.Add(_nothing);
+        foreach (var row in new UIElement[] { _addRow!, _terms, _nothingRow, _vocabularyFoot, _countRow, CursorContextRow(), LearnRow() })
+            _vocabulary.Body.Add(row);
         RenderTerms();
-        RenderLearning();
 
         var preferences = new CardSection { Title = L("整理偏好（可选）", "Clean-up preferences (optional)") };
         // The field on the sheet's control fill (round 11; round 9 drew it as a sheet of paper on its card), short while
@@ -170,13 +187,12 @@ public sealed class StylePage : PageBase
 
         RenderSnippets();
 
-        // WO-100: the words (Vocabulary with its add field, terms, import and export; Spelling and what it learned;
+        // WO-100: the words (Vocabulary with its field, words, import and export and the two ways spelling is picked up;
         // Snippets), or how it's written (the clean-up strength with what it does to one sentence, Writing style, Clean-up
         // preferences), one under the other (WO-101). Translation is a mode, on Keys & modes. As on macOS.
         if (part == SettingsPage.Words)
         {
             Body.Children.Add(_vocabulary);
-            Body.Children.Add(_spelling);
             Body.Children.Add(_snippets);
         }
         else
@@ -217,9 +233,6 @@ public sealed class StylePage : PageBase
     {
         switch (e.PropertyName)
         {
-            case nameof(AppSettings.LearnedTerms):
-                DispatcherQueue.TryEnqueue(() => { if (LearnedSignature() != _drawnLearned) RenderLearning(); });
-                break;
             case nameof(AppSettings.StyleNote):
                 // A note was learned (or cleared) while the page is open: show it, unless the user is typing.
                 DispatcherQueue.TryEnqueue(() =>
@@ -229,7 +242,7 @@ public sealed class StylePage : PageBase
                     UpdateStyle();
                 });
                 break;
-            case nameof(AppSettings.Vocabulary):
+            case nameof(AppSettings.Vocabulary) or nameof(AppSettings.LearnedTerms):
                 // A term was added, removed, learned or forgotten: show the rows again (the add field keeps its text).
                 // Not when they're drawn already (a removal here draws them at once): the focus stays where it went.
                 DispatcherQueue.TryEnqueue(() => { if (TermsSignature() != _drawnTerms) RenderTerms(); });
@@ -248,7 +261,7 @@ public sealed class StylePage : PageBase
     /// </summary>
     private void VocabularyEditor()
     {
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_addTerm, L("添加词条", "Add a term"));
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_addTerm, _addTerm.PlaceholderText);
         _addTerm.VerticalAlignment = VerticalAlignment.Center;
         // A bare box on the field's fill, so the fill is the field: no fill, edge or accent line of its own.
         _addTerm.MinHeight = 0;
@@ -283,16 +296,21 @@ public sealed class StylePage : PageBase
         _addTerm.LostFocus += (_, _) => _addField.BorderBrush = clear;
         _addTerm.KeyDown += (_, e) =>
         {
+            if (e.Key == Windows.System.VirtualKey.Escape && _addTerm.Text.Length > 0)
+            {
+                e.Handled = true;
+                _addTerm.Text = "";
+            }
             if (e.Key != Windows.System.VirtualKey.Enter) return;
             e.Handled = true;
-            AddTerms(_addTerm.Text);
+            AddTyped(_addTerm.Text);
         };
         // Typing a separator ends the term, as a chip field does.
         _addTerm.TextChanged += (_, _) =>
         {
-            if (_addTerm.Text.IndexOfAny(TermSeparators) >= 0) AddTerms(_addTerm.Text);
-            // WO-51: what's typed finds the terms like it (as macOS).
-            else _terms.Filter(_addTerm.Text);
+            if (_addTerm.Text.IndexOfAny(TermSeparators) >= 0) AddTyped(_addTerm.Text);
+            // WO-51: what's typed finds the words like it (as macOS).
+            else FilterTerms();
         };
         // A one-line box would keep only a pasted list's first line: take the clipboard's text whole.
         _addTerm.Paste += async (_, e) =>
@@ -306,7 +324,7 @@ public sealed class StylePage : PageBase
             var combined = _addTerm.Text.Remove(start, length).Insert(start, pasted);
             if (combined.IndexOfAny(TermSeparators) >= 0)
             {
-                AddTerms(combined);
+                AddTyped(combined);
             }
             else
             {
@@ -315,13 +333,14 @@ public sealed class StylePage : PageBase
             }
         };
         _vocabularyMessage.Visibility = Visibility.Collapsed;
+        _segments.Margin = new Thickness(0, Space.XS, 0, 0);
         // The first row: a sheet row's padding and height, the field across it.
         _addRow = new StackPanel
         {
             Spacing = Space.XS,
             Padding = new Thickness(0, Sheet.RowVerticalPadding, 0, Sheet.RowVerticalPadding), // spacing-exempt: the sheet's 5
             MinHeight = Sheet.RowMinHeight,
-            Children = { _addField, _vocabularyMessage },
+            Children = { _addField, _vocabularyMessage, _segments },
         };
     }
 
@@ -332,11 +351,19 @@ public sealed class StylePage : PageBase
     private static List<string> TermsIn(string text) =>
         text.Split(TermSeparators).Select(term => term.Trim(' ', '\t')).Where(term => term.Length > 0).ToList();
 
-    private void AddTerms(string text)
+    /// <summary>Adds what's in the field, and shows every word again, so the ones just added are in sight.</summary>
+    private void AddTyped(string text)
     {
         var terms = TermsIn(text);
         _addTerm.Text = "";
         if (terms.Count == 0) return;
+        _filter = WordFilter.All;
+        AddTerms(terms);
+    }
+
+    /// <summary>Adds what was typed, or a learned word the vocabulary lost (Add back).</summary>
+    private void AddTerms(List<string> terms)
+    {
         _undo.Edited();
         var plan = _settings.ImportVocabulary(terms);
         // What couldn't go in is said under the field.
@@ -347,26 +374,20 @@ public sealed class StylePage : PageBase
     }
 
     /// <summary>
-    /// Removes the term, with Undo in the list's foot (WO-68), which puts it back at its place. The focus goes to the ✕ of
-    /// the row that takes its place (WO-83).
+    /// Removes the word from wherever it's kept (WO-179), with Undo in the list's foot (WO-68), which puts all of it back.
+    /// The focus goes to the ✕ of the row that takes its place (WO-83).
     /// </summary>
-    private void RemoveTerm(int index, Control pressed)
+    private void RemoveTerm(WordList.Row row, Control pressed)
     {
-        var list = _settings.VocabularyList;
-        if (UndoableRemoval<string>.Remove(list, index, DateTimeOffset.Now) is not { } removal) return;
-        _refocus = new Refocus(VocabularyUndoList, _termRemoves.FindIndex(r => ReferenceEquals(r.Remove, pressed)), null,
-                               UndoFoot.HowFocused(pressed));
-        _settings.Vocabulary = string.Join(", ", list);
+        var refocus = new Refocus(VocabularyUndoList, _termRemoves.FindIndex(r => ReferenceEquals(r.Remove, pressed)), null,
+                                  UndoFoot.HowFocused(pressed));
+        if (_settings.RemoveWord(row) is not { } removal) return;
+        _refocus = refocus;
         _vocabularyMessage.Visibility = Visibility.Collapsed;
         RenderTerms();
         // Only the data: the Undo may come from this page opened again later (WO-78), which redraws in OnUndone.
         var settings = _settings;
-        _undo.Offer(UndoNotes.Removed(VocabularyEntry.Parse(removal.Item).Term), VocabularyUndoList, () =>
-        {
-            var current = settings.VocabularyList;
-            if (removal.Restore(current, DateTimeOffset.Now, (a, b) => a.ToLowerInvariant() == b.ToLowerInvariant()) is null) return;
-            settings.Vocabulary = string.Join(", ", current);
-        }, removal.Item);
+        _undo.Offer(UndoNotes.Removed(removal.Term), VocabularyUndoList, () => settings.RestoreWord(removal), row.Id);
     }
 
     /// <summary>The focus after a redraw of <paramref name="list"/>, if a removal or an Undo asked for it (WO-83).</summary>
@@ -382,10 +403,9 @@ public sealed class StylePage : PageBase
         UndoFoot.RefocusAfterRemoval(removes.Select(r => r.Remove).ToList(), Math.Max(0, request.Index), empty, request.How);
     }
 
-    private string TermsSignature() => string.Join("\n", _settings.VocabularyList);
-
-    private string LearnedSignature() =>
-        string.Join("\n", _settings.LearnedTerms.Select(t => $"{t.Term}\t{string.Join("\t", t.HeardAs)}\t{t.Date.ToUnixTimeMilliseconds()}"));
+    private string TermsSignature() =>
+        string.Join("\n", _settings.VocabularyList) + "\n\n"
+        + string.Join("\n", _settings.LearnedTerms.Select(t => $"{t.Term}\t{string.Join("\t", t.HeardAs)}\t{t.Date.ToUnixTimeMilliseconds()}"));
 
     /// <summary>
     /// An Undo of the page's ran (WO-78), here or on this page as it was before it was left and opened again: the list it
@@ -398,42 +418,89 @@ public sealed class StylePage : PageBase
         switch (list)
         {
             case VocabularyUndoList: RenderTerms(); break;
-            case LearnedList: RenderLearning(); break;
             case SnippetsList: RenderSnippets(); break;
         }
     }
 
     /// <summary>
-    /// The vocabulary's rows as it is now: the add field (kept, with whatever is typed in it), a row for each term, newest
-    /// first (a bounded list, WO-51), and the count with Import and Export last.
+    /// The words as they are now (<see cref="WordList.Rows"/>): a row for each in the segment chosen, newest first, the
+    /// segments' counts and how many terms the vocabulary holds. The field keeps what's typed in it.
     /// </summary>
     private void RenderTerms()
     {
-        if (_addRow == null || _countRow == null) return;
-        var hadFocus = _addTerm.FocusState != FocusState.Unfocused;
-        _countRow.Title = TermCount(_settings.VocabularyList.Count);
-        _export.IsEnabled = _settings.VocabularyList.Count > 0;
-        _vocabulary.Body.Clear();
-        _vocabulary.Body.Add(_addRow);
+        if (_countRow == null) return;
+        var vocabulary = _settings.VocabularyList;
         _drawnTerms = TermsSignature();
-        _termRemoves.Clear();
-        // WO-51: every term, newest first, in a list that scrolls inside the panel past about seven rows (no Show all
-        // that ran the column down the page); what's typed in the add field finds the terms like it.
-        var terms = _settings.VocabularyList;
-        _terms.Clear();
-        for (var i = terms.Count - 1; i >= 0; i--) _terms.Add(TermRow(terms[i], i), terms[i]);
-        _terms.Filter(_addTerm.Text);
-        _vocabulary.Body.Add(_terms);
-        _vocabulary.Body.Add(_vocabularyFoot);
-        _vocabulary.Body.Add(_countRow);
-        if (hadFocus) _addTerm.Focus(FocusState.Programmatic);
+        _words = WordList.Rows(vocabulary, _settings.LearnedTerms);
+        _countRow.Title = TermCount(vocabulary.Count);
+        _export.IsEnabled = vocabulary.Count > 0;
+        if (_words.Count >= WordList.SegmentsFrom)
+        {
+            var filters = Enum.GetValues<WordFilter>();
+            _segments.Child = new SegmentedChoice(filters.Select(FilterLabel).ToList(), Array.IndexOf(filters, _filter), L("显示哪些词", "Words shown"))
+            {
+                SelectionChanged = index =>
+                {
+                    _filter = filters[index];
+                    DrawTerms();
+                },
+            };
+            _segments.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            _filter = WordFilter.All;
+            _segments.Child = null;
+            _segments.Visibility = Visibility.Collapsed;
+        }
+        DrawTerms();
         ApplyRefocus(VocabularyUndoList, _termRemoves, _addTerm);
+    }
+
+    /// <summary>The rows of the segment chosen, those like what's typed shown.</summary>
+    private void DrawTerms()
+    {
+        var pairs = _settings.VocabularyReplacements
+            .Select(pair => (pair.Heard.ToLowerInvariant(), pair.Corrected.ToLowerInvariant()))
+            .ToHashSet();
+        _termRemoves.Clear();
+        _terms.Clear();
+        foreach (var row in _words)
+            if (_filter.Keeps(row)) _terms.Add(TermRow(row, pairs), row.SearchText);
+        FilterTerms();
+    }
+
+    /// <summary>Shows the rows like what's typed, or says that there are none and what Enter does then.</summary>
+    private void FilterTerms()
+    {
+        var query = WordList.Query(_addTerm.Text);
+        _terms.Filter(query);
+        var any = WordList.Shown(_words, _filter, query).Count > 0;
+        // Without a row the list leaves no line of its own behind.
+        _terms.Visibility = any ? Visibility.Visible : Visibility.Collapsed;
+        _nothing.Text = query.Length == 0 ? L("这里还没有词", "No words here yet")
+            : WordList.Shown(_words, WordFilter.All, query).Count > 0 ? L("这里没有匹配的词", "No match here")
+            : L($"没有匹配的词。按回车添加“{query}”", $"No match. Enter adds “{query}”");
+        // Nothing with no words at all: the count under the list says so.
+        _nothingRow.Visibility = any || (query.Length == 0 && _words.Count == 0) ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    /// <summary>A segment: "Learned 14".</summary>
+    private string FilterLabel(WordFilter filter)
+    {
+        var name = filter switch
+        {
+            WordFilter.Learned => L("学到的", "Learned"),
+            WordFilter.Replacements => L("替换", "Replacements"),
+            _ => L("全部", "All"),
+        };
+        return name + " " + UsageFormat.Count(_words.Count(row => filter.Keeps(row)));
     }
 
     /// <summary>A chip's height (round 9 §4.6): the clean-up examples' and a snippet's trigger; as macOS.</summary>
     private const double ChipHeight = 28;
 
-    /// <summary>The last row's title: how many terms the vocabulary holds.</summary>
+    /// <summary>The count's title: how many terms the vocabulary holds.</summary>
     private static string TermCount(int count) => count switch
     {
         0 => L("还没有词", "No terms yet"),
@@ -442,23 +509,80 @@ public sealed class StylePage : PageBase
     };
 
     /// <summary>
-    /// A term as a sheet's row (round 11, as macOS' VocabularyRow): the term, and a ✕ that removes it, the page's one
-    /// <see cref="RemoveButton"/> (WO-68: it was faded at rest, while the learned terms' was full).
+    /// A word as a sheet's row (WO-179, as macOS' WordRow): the word, under it what it replaces (WO-60) and when and from
+    /// what it was learned, and at its end the offer to always replace a misheard form, Add back for a learned word the
+    /// vocabulary lost, and ✕, the page's one <see cref="RemoveButton"/>.
     /// </summary>
-    /// <remarks>A correction pair (WO-60) shows its written side, with what it replaces under it.</remarks>
-    private CardRow TermRow(string term, int index)
+    private CardRow TermRow(WordList.Row row, HashSet<(string, string)> pairs)
     {
-        var entry = VocabularyEntry.Parse(term);
-        var remove = RemoveButton(L($"移除 {term}", $"Remove {term}"));
-        remove.Click += (_, _) => RemoveTerm(index, remove);
-        _termRemoves.Add((term, remove));
-        return new CardRow
+        var name = new VocabularyEntry(row.Replaces, row.Term).Text;
+        var remove = RemoveButton(L($"移除 {name}", $"Remove {name}"),
+                                  row.Learned == null ? null : L("从词汇表删除，以后不再自动学习", "Remove from the vocabulary and never learn it again"));
+        remove.Click += (_, _) => RemoveTerm(row, remove);
+        _termRemoves.Add((row.Id, remove));
+        var trailing = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S };
+        if (Proposal(row, pairs) is { } proposal)
         {
-            Title = entry.Term,
-            Subtitle = entry.Heard is { } heard ? L($"替换“{heard}”", $"replaces “{heard}”") : null,
-            Trailing = remove,
-        };
+            var label = L($"以后总把“{proposal.Heard}”换成 {proposal.Corrected}", $"Always replace “{proposal.Heard}” with {proposal.Corrected}");
+            var replace = IconButton(Glyphs.ArrowRight, label);
+            ToolTipService.SetToolTip(replace, label);
+            replace.Click += (_, _) =>
+            {
+                _undo.Edited();
+                _settings.AddReplacement(proposal.Heard, proposal.Corrected);
+                RenderTerms();
+            };
+            trailing.Children.Add(replace);
+        }
+        if (row.IsMissing)
+        {
+            var back = new Button { Content = L("加回", "Add back"), VerticalAlignment = VerticalAlignment.Center };
+            back.Click += (_, _) =>
+            {
+                // The focus stays on the word's row, which has no Add back any more.
+                _refocus = new Refocus(VocabularyUndoList, 0, row.Id, UndoFoot.HowFocused(back));
+                AddTerms([row.Term]);
+            };
+            trailing.Children.Add(back);
+        }
+        trailing.Children.Add(remove);
+        return new CardRow { Title = row.Term, Subtitle = TermLine(row), Trailing = trailing };
     }
+
+    /// <summary>"replaces “TypeList”", "learned Dec 10 · heard as “storybook one”"; null for a word the user added.</summary>
+    private static string? TermLine(WordList.Row row)
+    {
+        var parts = new List<string>();
+        if (row.Replaces is { } replaces) parts.Add(L($"替换“{replaces}”", $"replaces “{replaces}”"));
+        if (row.Learned is { } learned)
+        {
+            var day = Day(learned.Date);
+            parts.Add(row.IsMissing ? L("不在词汇表里", "not in the vocabulary") : L($"{day}学到", $"learned {day}"));
+            if (learned.HeardAs.Count > 0)
+                parts.Add(L("听成了 ", "heard as ") + string.Join(L("、", ", "), learned.HeardAs.Select(heard => $"“{heard}”")));
+        }
+        return parts.Count == 0 ? null : string.Join(" · ", parts);
+    }
+
+    /// <summary>"Dec 10", with the year when it isn't this one's.</summary>
+    private static string Day(DateTimeOffset date)
+    {
+        var culture = Formatting.DateCulture;
+        var local = date.ToLocalTime();
+        return local.Year == DateTime.Today.Year
+            ? local.ToString(culture.DateTimeFormat.MonthDayPattern.Replace("MMMM", "MMM", StringComparison.Ordinal), culture)
+            : local.ToString("d", culture);
+    }
+
+    /// <summary>
+    /// The newest of a learned word's misheard forms that could always be replaced by it (WO-60), unless the vocabulary
+    /// already has that pair (<paramref name="pairs"/>).
+    /// </summary>
+    private static Correction? Proposal(WordList.Row row, HashSet<(string, string)> pairs) =>
+        row.Learned is not { } learned || row.IsMissing ? null
+            : Enumerable.Reverse(learned.HeardAs)
+                .Select(heard => CorrectionLearner.ProposedPair(heard, learned.Term, OpenTypeless.Native.SpellChecker.IsCommonWord))
+                .FirstOrDefault(pair => pair != null && !pairs.Contains((pair.Heard.ToLowerInvariant(), pair.Corrected.ToLowerInvariant())));
 
     // MARK: Import and export
 
@@ -663,103 +787,35 @@ public sealed class StylePage : PageBase
         Ui.SetGlyph(_exportIcon, Glyphs.CheckMark);
         await Task.Delay(1500);
         _exportLabel.Text = L("导出", "Export");
-        Ui.SetGlyph(_exportIcon, Glyphs.OpenInNew);
+        Ui.SetGlyph(_exportIcon, Glyphs.Upload);
     }
 
-    /// <summary>The two ways spelling is picked up, and the terms learned so far, newest first.</summary>
-    private void RenderLearning()
+    /// <summary>The first of the two ways spelling is picked up besides the list (WO-179: the card's last rows; a Spelling section before).</summary>
+    private CardRow CursorContextRow()
     {
-        _spelling.Body.Clear();
         var context = new ToggleSwitch { IsOn = _settings.UseCursorContext, OnContent = "", OffContent = "", MinWidth = 0 };
         context.Toggled += (_, _) => _settings.UseCursorContext = context.IsOn;
-        _spelling.Body.Add(new CardRow
+        return new CardRow
         {
             Glyph = Glyphs.ScanText, Title = L("参考光标附近的文字拼写名字", "Use text around the cursor to spell names"),
             Help = L("开始录音时，读取你正在输入的文本框里光标前后最多 1500 个字符，连同转写一起发给文字整理模型，只用来把你说到的名字和术语拼成那里的写法，不会把其中的内容抄进你的文字。密码框永远不会读取，这些文字也不会保存在历史记录里。",
                      "When recording starts, up to 1,500 characters around your cursor in the field you're dictating into are read and sent with the transcript to your clean-up models, only so that the names and terms you say are spelled the way they appear there. Nothing from it is copied into your text. Password fields are never read, and the text isn't kept in History."),
             Trailing = context,
-        });
-        _spelling.Body.Add(new CardDivider());
+        };
+    }
+
+    /// <summary>The second: corrections made after a paste.</summary>
+    private CardRow LearnRow()
+    {
         var toggle = new ToggleSwitch { IsOn = _settings.LearnFromEdits, OnContent = "", OffContent = "", MinWidth = 0 };
         toggle.Toggled += (_, _) => _settings.LearnFromEdits = toggle.IsOn;
-        _spelling.Body.Add(new CardRow
+        return new CardRow
         {
             Glyph = Glyphs.Lightbulb, Title = L("从我的修改中学习", "Learn from my corrections"),
             Help = L("粘贴后如果你改了某个识别错的词（比如把 TypeList 改成 Typeless），离开输入框或发送后会自动把它加进词汇表。能读取的输入框直接比较前后内容；读不到的会跟随你粘贴后的按键，但用中文、日文、韩文输入法打的字跟随不了。只学发音相近的改动，不学改写、改数字和普通词替换。一切都在本机完成。",
                      "If you fix a misrecognised word after pasting (say TypeList → Typeless), it's added to the vocabulary once you leave the field or send. Where the field can be read, its text is compared; where it can't, the keys you press after the paste are followed, though not text typed with a Chinese, Japanese or Korean input method. Only sound-alike fixes are learned, never rewrites, changed numbers or ordinary word swaps. All of it stays on this PC."),
             Trailing = toggle,
-        });
-        // WO-51: every learned term, newest first, in a list that scrolls inside the panel past about seven rows, with a
-        // search field over it once there are enough (as macOS).
-        var learned = new BoundedList(L("搜索学到的词", "Search learned terms"));
-        _drawnLearned = LearnedSignature();
-        _learnedRemoves.Clear();
-        foreach (var term in Enumerable.Reverse(_settings.LearnedTerms))
-        {
-            learned.Add(LearnedRow(term), $"{term.Term} {string.Join(" ", term.HeardAs)}");
-        }
-        _spelling.Body.Add(new CardDivider());
-        _spelling.Body.Add(learned);
-        _spelling.Body.Add(_learnedFoot);
-        // With none left, the switch above the list.
-        ApplyRefocus(LearnedList, _learnedRemoves, toggle);
-    }
-
-    /// <summary>A term learned from a correction, as a row: the term, how it was misheard under it, when, and a ✕ that forgets it.</summary>
-    private CardRow LearnedRow(LearnedTerm learned)
-    {
-        var date = Ui.Text(learned.Date.ToLocalTime().ToString("d", Formatting.DateCulture), TextRole.Caption, Ui.Tertiary);
-        date.VerticalAlignment = VerticalAlignment.Center;
-        var forget = RemoveButton(L("从词汇表删除，以后不再自动学习", "Remove from the vocabulary and never learn it again"));
-        forget.Click += (_, _) =>
-        {
-            var at = _learnedRemoves.FindIndex(r => ReferenceEquals(r.Remove, forget));
-            var how = UndoFoot.HowFocused(forget);
-            // WO-68: back with Undo, at its place in the learned terms and in the vocabulary, learnable again.
-            var forgotten = _settings.Forget(learned);
-            // Drawn now, not when the change is told, so the focus can go to the next row's ✕ (WO-83).
-            _refocus = new Refocus(LearnedList, at, null, how);
-            RenderLearning();
-            var settings = _settings;
-            _undo.Offer(UndoNotes.Removed(learned.Term), LearnedList, () => settings.RestoreForgotten(forgotten), learned.Term);
         };
-        _learnedRemoves.Add((learned.Term, forget));
-        var trailing = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S, Children = { date } };
-        // WO-60: a misheard form that could always be replaced by the term, offered as a button (as macOS).
-        if (Proposal(learned) is { } proposal)
-        {
-            var label = L($"以后总把“{proposal.Heard}”换成 {proposal.Corrected}", $"Always replace “{proposal.Heard}” with {proposal.Corrected}");
-            var replace = IconButton(Glyphs.ArrowRight, label);
-            ToolTipService.SetToolTip(replace, label);
-            replace.Click += (_, _) =>
-            {
-                _undo.Edited();
-                _settings.AddReplacement(proposal.Heard, proposal.Corrected);
-                replace.Visibility = Visibility.Collapsed;
-            };
-            trailing.Children.Add(replace);
-        }
-        trailing.Children.Add(forget);
-        return new CardRow
-        {
-            Glyph = Glyphs.Dictionary, Title = learned.Term,
-            Subtitle = L("听成了 ", "heard as ") + string.Join(L("、", ", "), learned.HeardAs.Select(h => $"“{h}”")),
-            Trailing = trailing,
-        };
-    }
-
-    /// <summary>
-    /// The newest of a learned term's misheard forms that could always be replaced by it (WO-60), unless the vocabulary
-    /// already has that pair.
-    /// </summary>
-    private Correction? Proposal(LearnedTerm learned)
-    {
-        var pairs = _settings.VocabularyReplacements
-            .Select(pair => (pair.Heard.ToLowerInvariant(), pair.Corrected.ToLowerInvariant()))
-            .ToHashSet();
-        return Enumerable.Reverse(learned.HeardAs)
-            .Select(heard => CorrectionLearner.ProposedPair(heard, learned.Term, OpenTypeless.Native.SpellChecker.IsCommonWord))
-            .FirstOrDefault(pair => pair != null && !pairs.Contains((pair.Heard.ToLowerInvariant(), pair.Corrected.ToLowerInvariant())));
     }
 
     // MARK: Clean-up strength
@@ -780,9 +836,37 @@ public sealed class StylePage : PageBase
         {
             HorizontalAlignment = HorizontalAlignment.Left,
         };
-        var line = Ui.Text(StrengthText.Line(current), TextRole.Detail, Sheet.SecondaryBrush, wrap: true);
-        var raw = Ui.Text(UiLines.StrengthSampleRaw, TextRole.RowTitle, Sheet.SecondaryBrush, wrap: true);
-        var after = new ContentControl { IsTabStop = false, Content = StrengthText.Sample(current) };
+        // The line and the finished sentence at every strength in one place, only the chosen one seen, so the card keeps
+        // its height as the strength changes (WO-180).
+        var lines = new TextBlock[strengths.Length];
+        var results = new TextBlock[strengths.Length];
+        for (var i = 0; i < strengths.Length; i++)
+        {
+            lines[i] = Ui.Text(StrengthText.Line(strengths[i]), TextRole.Detail, Sheet.SecondaryBrush, wrap: true);
+            results[i] = Ui.Text(StrengthText.Result(strengths[i]), TextRole.Reading, Sheet.PrimaryBrush, wrap: true);
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(results[i], StrengthText.Line(strengths[i]));
+        }
+        var line = new Grid();
+        foreach (var text in lines) line.Children.Add(text);
+        var after = new Grid();
+        foreach (var text in results) after.Children.Add(text);
+        var raw = Ui.Text("", TextRole.RowTitle, Sheet.SecondaryBrush, wrap: true);
+        void Show(PolishStrength strength)
+        {
+            StrengthText.Before(raw, strength);
+            for (var i = 0; i < strengths.Length; i++)
+            {
+                var shown = strengths[i] == strength;
+                foreach (var text in new[] { lines[i], results[i] })
+                {
+                    text.Opacity = shown ? 1 : 0;
+                    Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(text, shown
+                        ? Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Content
+                        : Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+                }
+            }
+        }
+        Show(current);
         var example = new Grid { ColumnSpacing = Space.M, RowSpacing = Space.S };
         example.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         example.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -802,21 +886,17 @@ public sealed class StylePage : PageBase
         void AlignLabels()
         {
             Ui.AlignFirstBaseline(beforeLabel, raw);
-            if (after.Content is TextBlock sample) Ui.AlignFirstBaseline(afterLabel, sample);
+            Ui.AlignFirstBaseline(afterLabel, results[0]);
         }
         raw.SizeChanged += (_, _) => AlignLabels();
         after.SizeChanged += (_, _) => AlignLabels();
-        if (after.Content is TextBlock first) first.SizeChanged += (_, _) => AlignLabels();
         beforeLabel.SizeChanged += (_, _) => AlignLabels();
         afterLabel.SizeChanged += (_, _) => AlignLabels();
         selector.SelectionChanged = index =>
         {
             if (index < 0 || index >= strengths.Length) return;
             var strength = strengths[index];
-            line.Text = StrengthText.Line(strength);
-            var fresh = StrengthText.Sample(strength);
-            fresh.SizeChanged += (_, _) => AlignLabels();
-            after.Content = fresh;
+            Show(strength);
             if (strength != _settings.PolishStrength) _settings.PolishStrength = strength;
         };
         section.Body.Add(new StackPanel
@@ -995,23 +1075,26 @@ public sealed class StylePage : PageBase
         }
     }
 
+    /// <summary>The variables a snippet's text can hold, as typed, and what each puts in. As macOS' SnippetVariablesList.entries.</summary>
+    private static (string Token, string Meaning)[] VariableEntries() =>
+    [
+        ("{date}", L("今天的日期", "today's date")),
+        ("{time}", L("现在的时间", "the time")),
+        ("{weekday}", L("星期几", "the day of the week")),
+        ("{date:yyyy-MM-dd}", L("按格式写的日期，可用 yyyy MM dd HH mm", "the date your way, with yyyy MM dd HH mm")),
+        ("{clipboard}", L("剪贴板里的文字", "the text on your clipboard")),
+        ("{cursor}", L("插入后光标停在这里", "where the cursor is left")),
+        ("{{", L("写出一个 {", "a { as it is")),
+    ];
+
     /// <summary>
     /// The variables a snippet's text can hold (WO-94, <see cref="SnippetVariables"/>): each as typed, and what it puts in.
-    /// Under the editor's text while its Variables is open. A click on one puts it in at the caret (WO-97,
+    /// Under the editor's text while its All variables is open. A click on one puts it in at the caret (WO-97,
     /// <paramref name="insert"/>). As macOS' SnippetVariablesList.
     /// </summary>
     private static Border SnippetVariablesList(Action<string> insert)
     {
-        (string Token, string Meaning)[] entries =
-        [
-            ("{date}", L("今天的日期", "today's date")),
-            ("{time}", L("现在的时间", "the time")),
-            ("{weekday}", L("星期几", "the day of the week")),
-            ("{date:yyyy-MM-dd}", L("按格式写的日期，可用 yyyy MM dd HH mm", "the date your way, with yyyy MM dd HH mm")),
-            ("{clipboard}", L("剪贴板里的文字", "the text on your clipboard")),
-            ("{cursor}", L("插入后光标停在这里", "where the cursor is left")),
-            ("{{", L("写出一个 {", "a { as it is")),
-        ];
+        var entries = VariableEntries();
         var grid = new Grid { ColumnSpacing = Space.M, RowSpacing = Space.XS };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -1055,7 +1138,7 @@ public sealed class StylePage : PageBase
         var trigger = new TextBox
         {
             Text = _draftTrigger,
-            PlaceholderText = L("触发词，比如：我的邮箱", "Trigger, e.g. my email"),
+            PlaceholderText = L("比如：我的邮箱", "e.g. my email"),
             MaxLength = SnippetExpander.MaxTriggerLength,
         };
         var expansion = new TextBox
@@ -1075,7 +1158,34 @@ public sealed class StylePage : PageBase
         taken.VerticalAlignment = VerticalAlignment.Center;
         taken.TextWrapping = TextWrapping.WrapWholeWords;
         var cancel = new Button { Content = L("取消", "Cancel") };
-        var save = new Button { Content = L("保存", "Save"), Style = (Style)Application.Current.Resources["AccentButtonStyle"] };
+        var save = Sheet.Prominent(L("保存", "Save"));
+        var triggerTitle = L("当我说", "When I say");
+        var expansionTitle = L("插入", "Insert");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(trigger, triggerTitle);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(expansion, expansionTitle);
+
+        // WO-180: what the text would put in now, on one line, as the saved snippet's row points at it. The clipboard is a
+        // word here and isn't read (SnippetVariables.Preview).
+        var preview = Ui.Text(" ", TextRole.Body, Sheet.SecondaryBrush);
+        preview.TextTrimming = TextTrimming.CharacterEllipsis;
+        var arrow = Ui.Icon(Glyphs.ArrowRight, IconSize.Small, Ui.Tertiary);
+        arrow.VerticalAlignment = VerticalAlignment.Center;
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(arrow, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+        var previewRow = new Grid { ColumnSpacing = Space.S };
+        previewRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        previewRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        Grid.SetColumn(preview, 1);
+        previewRow.Children.Add(arrow);
+        previewRow.Children.Add(preview);
+        void Preview()
+        {
+            var text = SnippetVariables.Preview(_draftExpansion, SnippetVariables.Moment.Of(DateTime.Now),
+                                                Localization.Resolved.RawValue(), L("剪贴板内容", "clipboard"));
+            // The line keeps its height while the text is empty.
+            preview.Text = text.Length > 0 ? text : " ";
+            previewRow.Opacity = text.Length > 0 ? 1 : 0;
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(preview, L($"现在会插入：{text}", $"Goes in now: {text}"));
+        }
 
         // Another snippet already has this trigger (compared the way dictations are searched for it).
         void Update()
@@ -1094,6 +1204,7 @@ public sealed class StylePage : PageBase
         {
             _draftExpansion = Normalize(expansion.Text);
             Update();
+            Preview();
         };
         cancel.Click += (_, _) =>
         {
@@ -1109,6 +1220,7 @@ public sealed class StylePage : PageBase
             RenderSnippets();
         };
         Update();
+        Preview();
 
         // WO-97: a variable clicked in the list goes in at the caret, over the selection if there is one (at the end
         // when the text was never clicked into), and the caret goes after it. As macOS.
@@ -1125,31 +1237,49 @@ public sealed class StylePage : PageBase
             expansion.Select(start + token.Length, 0);
         }
 
-        // WO-94: what can go in braces, behind a "?", as macOS' Variables.
+        // WO-180: the variables as chips under the text; every one, with the custom formats and "{{", from All variables.
+        var chips = new ChipPanel();
+        foreach (var (token, meaning) in VariableEntries().Where(entry => !entry.Token.Contains(':') && entry.Token != "{{"))
+        {
+            chips.Children.Add(VariableChip(token, meaning, InsertVariable));
+        }
         var variablesList = SnippetVariablesList(InsertVariable);
-        variablesList.Visibility = _showsVariables ? Visibility.Visible : Visibility.Collapsed;
         var variablesLabel = L("可以写在内容里的变量", "Variables you can use in the text");
+        // Right while closed, down while open, as a fold's (FoldGroup).
+        var turn = new RotateTransform();
+        var chevron = Ui.Icon(Glyphs.ChevronRight, IconSize.Small, Sheet.SecondaryBrush);
+        chevron.VerticalAlignment = VerticalAlignment.Center;
+        chevron.RenderTransformOrigin = new Windows.Foundation.Point(0.5, 0.5);
+        chevron.RenderTransform = turn;
         var variables = new Button
         {
             Content = new StackPanel
             {
                 Orientation = Orientation.Horizontal, Spacing = Space.XS,
-                Children = { Ui.Icon(Glyphs.Help, IconSize.Small, Ui.Secondary), Ui.Text(L("变量", "Variables"), TextRole.Caption, Ui.Secondary) },
+                Children = { Ui.Text(L("全部变量", "All variables"), TextRole.Detail, Sheet.SecondaryBrush), chevron },
             },
             Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
             BorderThickness = new Thickness(0),
             Padding = new Thickness(Space.XS),
+            Margin = new Thickness(-Space.XS, 0, 0, 0),
             VerticalAlignment = VerticalAlignment.Center,
         };
         ToolTipService.SetToolTip(variables, variablesLabel);
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(variables, variablesLabel);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(variables, L("全部变量", "All variables"));
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(variables, variablesLabel);
+        void ShowVariables()
+        {
+            variablesList.Visibility = _showsVariables ? Visibility.Visible : Visibility.Collapsed;
+            turn.Angle = _showsVariables ? 90 : 0;
+        }
+        ShowVariables();
         variables.Click += (_, _) =>
         {
             _showsVariables = !_showsVariables;
-            variablesList.Visibility = _showsVariables ? Visibility.Visible : Visibility.Collapsed;
+            ShowVariables();
         };
 
-        // Variables, then why it can't be saved (in the room left, so it's never pushed out of sight), then the buttons.
+        // All variables, then why it can't be saved (in the room left, so it's never pushed out of sight), then the buttons.
         var footer = new Grid { ColumnSpacing = 8 };
         footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         footer.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -1161,24 +1291,47 @@ public sealed class StylePage : PageBase
         Grid.SetColumn(buttons, 2);
         footer.Children.Add(buttons);
         // On the column's edges, as the rows (round 11).
+        var expansionLabel = Ui.Text(expansionTitle, TextRole.Detail, Sheet.SecondaryBrush);
+        expansionLabel.Margin = new Thickness(0, Space.XS, 0, 0);
         return new StackPanel
         {
             Spacing = 8, Padding = new Thickness(0, Space.M, 0, Space.M),
-            Children = { SheetBox(trigger), expansion, variablesList, footer },
+            Children =
+            {
+                Ui.Text(triggerTitle, TextRole.Detail, Sheet.SecondaryBrush), SheetBox(trigger), expansionLabel, expansion,
+                chips, previewRow, variablesList, footer,
+            },
         };
     }
 
     /// <summary>
-    /// The page's one ✕ button (WO-68): the same on every list, in the sheet's secondary glyph colour at rest (4.5:1 on the
-    /// sheet; the vocabulary's was faded to 45 % while the learned terms' was full) and its primary one while the pointer
-    /// is over it or it has the focus. Named and with a tooltip. As macOS' RemoveButton.
+    /// One variable under a snippet's text (WO-180): a click puts it in at the caret, the tooltip says what it writes. As
+    /// macOS' SnippetVariableChip.
     /// </summary>
-    private static Button RemoveButton(string label)
+    private static Button VariableChip(string token, string meaning, Action<string> insert)
+    {
+        var text = Ui.Text(token, TextRole.Caption, Sheet.PrimaryBrush);
+        text.FontFamily = new FontFamily(TokenFamily);
+        var chip = new Button { Content = text };
+        Sheet.Shape(chip);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(chip, L($"插入 {token}", $"Insert {token}"));
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(chip, meaning);
+        ToolTipService.SetToolTip(chip, meaning);
+        chip.Click += (_, _) => insert(token);
+        return chip;
+    }
+
+    /// <summary>
+    /// The page's one ✕ button (WO-68): the same on every list, in the sheet's secondary glyph colour at rest (4.5:1 on the
+    /// sheet) and its primary one while the pointer is over it or it has the focus. Named and with a tooltip, which is
+    /// <paramref name="help"/> where that says more. As macOS' RemoveButton.
+    /// </summary>
+    private static Button RemoveButton(string label, string? help = null)
     {
         var glyph = Ui.Icon(Glyphs.Cancel, IconSize.Small, Sheet.SecondaryBrush);
         var button = IconButton(Glyphs.Cancel, label);
         button.Content = glyph;
-        ToolTipService.SetToolTip(button, label);
+        ToolTipService.SetToolTip(button, help ?? label);
         var hovering = false;
         void Paint() => glyph.Foreground = hovering || button.FocusState == FocusState.Keyboard ? Sheet.PrimaryBrush : Sheet.SecondaryBrush;
         button.PointerEntered += (_, _) =>

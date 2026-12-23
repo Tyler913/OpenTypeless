@@ -684,5 +684,16 @@
         ]
       ]
     }
+  ],
+  "_previewsComment": "WO-180: SnippetVariables.preview(expansion, now, language, clipboardWord) -> expected: what would go in now, on one line, with a word where the clipboard's text would be. The clipboard isn't read.",
+  "previews": [
+    {"id": "the sample", "expansion": "Today is {date}. {cursor}", "language": "en", "now": "2026-12-20T15:07", "clipboardWord": "clipboard", "expected": "Today is Dec 20, 2026."},
+    {"id": "the clipboard is a word", "expansion": "Meeting with {clipboard} on {weekday}", "language": "en", "now": "2026-12-20T15:07", "clipboardWord": "clipboard", "expected": "Meeting with clipboard on Sunday"},
+    {"id": "the word isn't read for variables", "expansion": "{clipboard}!", "language": "en", "now": "2026-12-20T15:07", "clipboardWord": "{date}", "expected": "{date}!"},
+    {"id": "several lines on one", "expansion": "## {date:yyyy-MM-dd}\n\n- one\r\n- ", "language": "de", "now": "2026-12-20T15:07", "clipboardWord": "Zwischenablage", "expected": "## 2026-12-20 ↵ - one ↵ -"},
+    {"id": "an escaped brace", "expansion": "{{date}", "language": "fr", "now": "2026-12-20T15:07", "clipboardWord": "presse-papiers", "expected": "{date}"},
+    {"id": "chinese", "expansion": "今天是{date}，{clipboard}", "language": "zh", "now": "2026-12-20T15:07", "clipboardWord": "剪贴板", "expected": "今天是2026年12月20日，剪贴板"},
+    {"id": "only a caret", "expansion": " {cursor} ", "language": "en", "now": "2026-12-20T15:07", "clipboardWord": "clipboard", "expected": ""},
+    {"id": "empty", "expansion": "", "language": "en", "now": "2026-12-20T15:07", "clipboardWord": "clipboard", "expected": ""}
   ]
 }

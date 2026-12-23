@@ -346,6 +346,50 @@ public static class CleanupDiff
     }
 
     /// <summary>
+    /// <paramref name="raw"/> exactly as said, in runs, the words <paramref name="cleaned"/> drops marked struck (WO-180,
+    /// Style's Before line): the whitespace between two struck words is struck with them, the whitespace round a struck run
+    /// isn't. A word that only changed its capitals stays. The runs joined are <paramref name="raw"/>; one plain run when
+    /// the texts can't be compared. The same on macOS, with shared cases in testdata/cleanup-diff-cases.json
+    /// (<c>struck</c>).
+    /// </summary>
+    public static List<(string Text, bool IsStruck)> StruckRuns(string raw, string cleaned)
+    {
+        if (raw.Length == 0) return [];
+        if (Diff(raw, cleaned, ignoringCase: true) is not { } segments) return [(raw, false)];
+        // Whether each scalar of raw that isn't whitespace is struck: the non-added segments are raw but for whitespace.
+        var flags = new List<bool>();
+        foreach (var segment in segments)
+        {
+            if (segment.Kind == Kind.Added) continue;
+            foreach (var rune in segment.Text.EnumerateRunes())
+            {
+                if (!Rune.IsWhiteSpace(rune)) flags.Add(segment.Kind == Kind.Removed);
+            }
+        }
+        var runes = raw.EnumerateRunes().ToArray();
+        if (flags.Count != runes.Count(rune => !Rune.IsWhiteSpace(rune))) return [(raw, false)];
+        var runs = new List<(string Text, bool IsStruck)>();
+        var text = new StringBuilder();
+        var isStruck = false;
+        var next = 0;
+        foreach (var rune in runes)
+        {
+            var space = Rune.IsWhiteSpace(rune);
+            var struck = space ? next > 0 && next < flags.Count && flags[next - 1] && flags[next] : flags[next];
+            if (!space) next++;
+            if (struck != isStruck && text.Length > 0)
+            {
+                runs.Add((text.ToString(), isStruck));
+                text.Clear();
+            }
+            isStruck = struck;
+            text.Append(rune.ToString());
+        }
+        runs.Add((text.ToString(), isStruck));
+        return runs;
+    }
+
+    /// <summary>
     /// The texts as tokens, in order: a whitespace run, a Chinese character or kana, a word (letters, marks and digits,
     /// with ' ’ - between two of them), or any other single character.
     /// </summary>

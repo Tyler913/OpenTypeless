@@ -16,6 +16,10 @@ public class CleanupDiffTests
         JsonNode.Parse(File.ReadAllText(Path.Combine(Path.GetDirectoryName(source)!, "..", "..", "..", "testdata", "cleanup-diff-cases.json")))!
             ["spoken"]!.AsArray();
 
+    private static JsonArray StruckCases([CallerFilePath] string source = "") =>
+        JsonNode.Parse(File.ReadAllText(Path.Combine(Path.GetDirectoryName(source)!, "..", "..", "..", "testdata", "cleanup-diff-cases.json")))!
+            ["struck"]!.AsArray();
+
     private static string Alphabet([CallerFilePath] string source = "") =>
         (string)JsonNode.Parse(File.ReadAllText(Path.Combine(Path.GetDirectoryName(source)!, "..", "..", "..", "testdata", "cleanup-diff-cases.json")))!
             ["alphabet"]!;
@@ -304,6 +308,22 @@ public class CleanupDiffTests
         Assert.StartsWith("Ich denke", german[1].Text, StringComparison.Ordinal);
         // Without it a capital is a change, as History shows it.
         Assert.Equal(Kind.Removed, Diff("so we", "So we")![0].Kind);
+    }
+
+    /// <summary>WO-180: what was said with the dropped words struck, for Style's Before line (shared with the macOS tests).</summary>
+    [Fact]
+    public void StruckRunsFollowSharedCases()
+    {
+        var cases = StruckCases();
+        Assert.True(cases.Count >= 5);
+        foreach (var node in cases)
+        {
+            var raw = (string)node!["raw"]!;
+            var expected = node["runs"]!.AsArray().Select(run => ((string)run![0]!, (bool)run[1]!)).ToList();
+            var actual = StruckRuns(raw, (string)node["cleaned"]!);
+            Assert.Equal(expected, actual);
+            Assert.Equal(raw, string.Concat(actual.Select(run => run.Text)));
+        }
     }
 
     /// <summary>The same words in a different order each time, like dictation, not a repeating pattern.</summary>

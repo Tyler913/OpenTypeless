@@ -15,8 +15,8 @@ namespace OpenTypeless.UI;
 /// of the pipeline, speech to text then clean-up, each led by the model it uses (<see cref="StepRow"/>: the provider's mark, the
 /// model's short name, the provider and its price under it, Change opening the picker), then the step's few everyday
 /// settings, and everything else (hosts, prices to enter, backups, offline recognition) folded under the step's More
-/// options. A provider a step uses without a key is a flat warning above the steps, with Add key, which lands on the
-/// provider's row further down the page. Spending is in <see cref="Closing"/>, which AI providers puts last, since it
+/// options. A provider a step uses without a key is asked for it in a banner above the steps
+/// (<see cref="MissingKeysBanner"/>, WO-181). Spending is in <see cref="Closing"/>, which AI providers puts last, since it
 /// covers the whole pipeline.
 /// </summary>
 public sealed class ModelsPage : PageBase
@@ -58,6 +58,8 @@ public sealed class ModelsPage : PageBase
     /// </summary>
     private FoldGroup? _sttMore, _polishMore;
     private bool? _sttMoreOpen, _polishMoreOpen;
+    /// <summary>Above the steps, the keys they miss, each pasted there (WO-181); no room of its own while there are none.</summary>
+    private readonly MissingKeysBanner _missingKeys = new();
 
     /// <summary>The spending limit: the last section of AI providers, under the providers (WO-100), drawn with the steps.</summary>
     internal StackPanel Closing { get; } = new() { Spacing = Space.XL };
@@ -109,6 +111,7 @@ public sealed class ModelsPage : PageBase
         _settings.PropertyChanged += OnSettingsChanged;
         PriceStore.Shared.Changed += OnPricesChanged;
         SpeechModel.Shared.Store.Changed += OnModelChanged;
+        Body.Children.Add(_missingKeys);
         Render();
         PriceStore.Shared.RefreshIfStale();
     }
@@ -156,6 +159,8 @@ public sealed class ModelsPage : PageBase
     private static string SpeechTitle => L("语音转文字", "Speech to text");
     private static string CleanUpTitle => L("文字整理", "Clean-up");
     private static string ModelTitle => L("模型", "Model");
+    /// <summary>Speech to text's row that says where it runs: with a provider online, or on this PC.</summary>
+    internal static string WhereTitle => L("在哪里转写", "Where it runs");
     private static string MoreTitle => L("更多选项", "More options");
     private static string BackupTitle => L("太慢或失败时用备用", "Backup when slow or failing");
 
@@ -166,6 +171,9 @@ public sealed class ModelsPage : PageBase
 
     private static string[] PolishMoreRows =>
         [L("托管方", "Host"), L("价格", "Price"), BackupTitle, L("备用服务商", "Backup provider"), L("备用模型 ID", "Backup model ID")];
+
+    /// <summary>A landing on a provider whose key a step misses (a Fix): the banner's field for it takes the focus.</summary>
+    internal bool LandOnMissingKey(string section) => _missingKeys.LandOn(section);
 
     protected override bool RevealForLanding(string section, string? row)
     {
@@ -222,7 +230,9 @@ public sealed class ModelsPage : PageBase
 
     private void Render()
     {
-        Body.Children.Clear();
+        // The banner stays in the page, so a key being pasted into it keeps its field; its lines follow the steps.
+        while (Body.Children.Count > 1) Body.Children.RemoveAt(Body.Children.Count - 1);
+        _missingKeys.Refresh();
         // The chips and fields survive re-renders (they keep focus and caret, and a chip its picker); release them from
         // their old rows first.
         foreach (var step in new[] { _sttStep, _chatStep })
@@ -251,18 +261,6 @@ public sealed class ModelsPage : PageBase
         _chatChip.Show(_settings.PolishProvider, _settings.PolishModel);
         _backupField.Text = _settings.PolishBackupModel;
         _sttBackupField.Text = _settings.SttBackupModel;
-
-        // The providers the steps use with no key yet: one flat warning naming them all, above the steps, its Add key
-        // landing on the first (round 11a M6: one hairline box, not one per provider), as macOS draws it.
-        var missing = MissingKeys();
-        if (missing.Count > 0)
-        {
-            var add = new Button { Content = missing.Count > 1 ? L("去填写", "Add keys") : L("去填写", "Add key") };
-            var target = missing[0];
-            add.Click += (_, _) => _window.Land(new SettingsAnchor(SettingsPage.AI, target.DisplayName()));
-            Sheet.Shape(add);
-            Body.Children.Add(new Banner(Glyphs.Warning, Tint.Orange, MissingKeysLine(missing), add));
-        }
 
         // WO-101: one column, as the page they're on (as macOS): speech to text, then clean-up; the spending limit closes
         // the page, under the providers.
@@ -312,12 +310,12 @@ public sealed class ModelsPage : PageBase
             _sttPrice.ModelHelp = VocabularyHintNote;
             stt.Body.Add(_sttStep);
         }
-        // The engine as the sheet's pop-up (round 11 §2), as macOS draws it.
+        // Where speech becomes text (WO-181; "Engine" before) as the sheet's pop-up (round 11 §2), as macOS draws it.
         var engine = new ComboBox { MinWidth = 0 };
-        engine.Items.Add(L("服务商", "Provider"));
-        engine.Items.Add(L("本机", "On-device"));
+        engine.Items.Add(L("在线服务商", "Online"));
+        engine.Items.Add(L("这台电脑", "On this PC"));
         engine.SelectedIndex = onDevice ? 1 : 0;
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(engine, L("转写方式", "Engine"));
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(engine, WhereTitle);
         engine.SelectionChanged += (_, _) =>
         {
             if (engine.SelectedIndex == 1)
@@ -331,7 +329,7 @@ public sealed class ModelsPage : PageBase
         };
         stt.Body.Add(new CardRow
         {
-            Glyph = Glyphs.Speech, Title = L("转写方式", "Engine"),
+            Glyph = Glyphs.Speech, Title = WhereTitle,
             Help = L("在这台电脑上识别中文、英语、日语、韩语和粤语：不需要 API Key，录音不会离开电脑。文字整理仍然用下面的服务商；没有配置的话，文字按原话插入。",
                      "Recognises Chinese, English, Japanese, Korean and Cantonese on this PC: no API key, and your recordings never leave it. Clean-up still uses the provider below; without one, your words go in as spoken."),
             Trailing = engine,
@@ -589,33 +587,6 @@ public sealed class ModelsPage : PageBase
         return section;
     }
 
-    /// <summary>"OpenRouter has no API key yet", "OpenRouter and Groq have no API key yet", or for more the count and the names.</summary>
-    internal static string MissingKeysLine(List<ProviderId> ids)
-    {
-        var names = ids.Select(id => id.DisplayName()).ToList();
-        if (names.Count == 1) return L($"{names[0]} 还没有配置 API Key", $"{names[0]} has no API key yet");
-        if (names.Count == 2) return L($"{names[0]} 和 {names[1]} 还没有配置 API Key", $"{names[0]} and {names[1]} have no API key yet");
-        var count = names.Count;
-        var list = string.Join(L("、", ", "), names);
-        return L($"{count} 个服务商还没有配置 API Key：{list}", $"{count} providers have no API key yet: {list}");
-    }
-
-    /// <summary>The providers a step uses that have no key yet, each once: named in the one warning above the steps.</summary>
-    private List<ProviderId> MissingKeys()
-    {
-        var ids = new List<ProviderId>();
-        void Need(ProviderId id, bool used)
-        {
-            if (used && !_settings.IsConfigured(id) && !ids.Contains(id)) ids.Add(id);
-        }
-        var speech = _settings.SpeechEngine == SpeechEngine.Provider;
-        Need(_settings.SttProvider, speech);
-        Need(_settings.SttBackupProvider, speech && _settings.SttBackupEnabled);
-        Need(_settings.PolishProvider, _settings.PolishEnabled);
-        Need(_settings.PolishBackupProvider, _settings.PolishEnabled && _settings.PolishBackupEnabled);
-        return ids;
-    }
-
     /// <summary>A step's mark when it isn't a provider's: a glyph on the sheet's control fill, the size of a provider's mark.</summary>
     private static Border SymbolMark(string glyph)
     {
@@ -642,15 +613,20 @@ public sealed class ModelsPage : PageBase
     }
 
     /// <summary>
-    /// Clean up with AI: the strength's one home is Vocabulary &amp; Style (WO-98), so here it's a read-only summary,
-    /// "Strength: Standard ›", that lands there. As macOS.
+    /// The strength's one home is Style (WO-98): here its value, on a button that lands there (WO-181). As macOS.
     /// </summary>
     private CardRow StrengthRow()
     {
-        var link = Sheet.Link(UiLines.StrengthSummary(_settings.PolishStrength), () => _window.Land(UiLines.StrengthAnchor));
-        ToolTipService.SetToolTip(link, UiLines.StrengthHome);
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(link, UiLines.StrengthHome);
-        return new CardRow { Glyph = Glyphs.Sparkle, Title = L("用 AI 整理文字", "Clean up with AI"), Help = StrengthText.Help, Trailing = link };
+        var title = L("整理强度", "Strength");
+        var value = new TextBlock { Text = PolishStrengths.DisplayName(_settings.PolishStrength), VerticalAlignment = VerticalAlignment.Center };
+        var chevron = Ui.Icon(Glyphs.ChevronRight, IconSize.Small, Sheet.SecondaryBrush);
+        chevron.VerticalAlignment = VerticalAlignment.Center;
+        var open = new Button { Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.XS, Children = { value, chevron } } };
+        open.Click += (_, _) => _window.Land(UiLines.StrengthAnchor);
+        ToolTipService.SetToolTip(open, UiLines.StrengthHome);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(open, $"{title}, {value.Text}");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(open, UiLines.StrengthHome);
+        return new CardRow { Glyph = Glyphs.Sparkle, Title = title, Help = StrengthText.Help, Trailing = open };
     }
 
     /// <summary>

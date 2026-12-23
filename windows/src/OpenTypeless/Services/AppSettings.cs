@@ -1425,62 +1425,38 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
         return added;
     }
 
-    /// <summary>What <see cref="Forget"/> took out (WO-68): the learned term, and the vocabulary's entry for it if there was one.</summary>
-    public sealed record ForgottenTerm(UndoableRemoval<LearnedTerm>? Learned, UndoableRemoval<string>? Entry, string Key, DateTimeOffset At);
-
-    /// <summary>
-    /// Removes a learned term from the vocabulary and makes sure it isn't learned again. What it returns undoes it
-    /// (<see cref="RestoreForgotten"/>, WO-68).
-    /// </summary>
-    public ForgottenTerm Forget(LearnedTerm term)
+    /// <summary>The vocabulary, the learned words and the forgotten ones, as <see cref="WordList"/> removes and restores them.</summary>
+    private WordList.Words Words
     {
-        var now = DateTimeOffset.Now;
-        var key = term.Term.ToLowerInvariant();
-        var learned = LearnedTerms;
-        var removal = UndoableRemoval<LearnedTerm>.RemoveFirst(learned, t => t.Term.ToLowerInvariant() == key, now);
-        LearnedTerms = learned.Where(t => t.Term.ToLowerInvariant() != key).ToList();
-        var forgotten = ForgottenTerms;
-        if (!forgotten.Contains(key)) ForgottenTerms = [.. forgotten, key];
-        var list = VocabularyList;
-        var entry = UndoableRemoval<string>.RemoveFirst(list, t => t.ToLowerInvariant() == key, now);
-        if (entry is not null) Vocabulary = string.Join(", ", list.Where(t => t.ToLowerInvariant() != key));
-        return new ForgottenTerm(removal, entry, key, now);
+        get => new(VocabularyList, LearnedTerms, ForgottenTerms);
+        set
+        {
+            // The learned words first: a word in the vocabulary alone is a row, one only learned looks taken out.
+            if (value.Learned.Count != LearnedTerms.Count) LearnedTerms = value.Learned;
+            if (!value.Forgotten.SequenceEqual(ForgottenTerms)) ForgottenTerms = value.Forgotten;
+            if (!value.Vocabulary.SequenceEqual(VocabularyList)) Vocabulary = string.Join(", ", value.Vocabulary);
+        }
     }
 
     /// <summary>
-    /// Undo for <see cref="Forget"/> (WO-68): the learned term back at its place, its vocabulary entry back at its own,
-    /// and the term learnable again. Returns whether anything went back (nothing does once it has run out).
+    /// ✕ on a word (WO-179): gone from the vocabulary and, if it was learned, from the learned words, and not learned
+    /// again. What it returns undoes it (<see cref="RestoreWord"/>).
     /// </summary>
-    public bool RestoreForgotten(ForgottenTerm forgottenTerm)
+    public WordList.Removal? RemoveWord(WordList.Row row)
     {
-        var now = DateTimeOffset.Now;
-        if (now - forgottenTerm.At >= UndoableRemovals.Lifetime) return false;
-        var changed = false;
-        if (forgottenTerm.Learned is { } removal)
-        {
-            var learned = LearnedTerms;
-            if (removal.Restore(learned, now, (a, b) => a.Term.ToLowerInvariant() == b.Term.ToLowerInvariant()) is not null)
-            {
-                LearnedTerms = learned;
-                changed = true;
-            }
-        }
-        if (forgottenTerm.Entry is { } entry)
-        {
-            var list = VocabularyList;
-            if (entry.Restore(list, now, (a, b) => a.ToLowerInvariant() == b.ToLowerInvariant()) is not null)
-            {
-                Vocabulary = string.Join(", ", list);
-                changed = true;
-            }
-        }
-        var forgotten = ForgottenTerms;
-        if (forgotten.Contains(forgottenTerm.Key))
-        {
-            ForgottenTerms = forgotten.Where(t => t != forgottenTerm.Key).ToList();
-            changed = true;
-        }
-        return changed;
+        var words = Words;
+        var removal = WordList.Remove(row, words, DateTimeOffset.Now);
+        if (removal != null) Words = words;
+        return removal;
+    }
+
+    /// <summary>Undo for <see cref="RemoveWord"/>: the word back in both lists at its places, unless it has run out.</summary>
+    public bool RestoreWord(WordList.Removal removal)
+    {
+        var words = Words;
+        if (!WordList.Restore(removal, words, DateTimeOffset.Now)) return false;
+        Words = words;
+        return true;
     }
 
     /// <summary>
@@ -1853,14 +1829,6 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
     }
 
     private void Raise(string property) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(property));
-}
-
-/// <summary>A vocabulary term learned from the user fixing a dictation, with what recognition heard instead.</summary>
-public sealed class LearnedTerm
-{
-    [JsonPropertyName("term")] public string Term { get; set; } = "";
-    [JsonPropertyName("heardAs")] public List<string> HeardAs { get; set; } = [];
-    [JsonPropertyName("date")] public DateTimeOffset Date { get; set; }
 }
 
 /// <summary>

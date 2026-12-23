@@ -7,10 +7,10 @@ import TypelessCore
 
 /// AI providers (WO-100), the Models and Providers pages as one, since each pointed at the other: under the title the
 /// month's spend in a line that lands on Spending (WO-107, `SpendSummaryLine`), the two steps
-/// (speech to text, clean-up: `ModelsPage`), then your providers and Add a provider (`ProvidersPage`, folded), then Spending,
-/// which covers the whole pipeline. One column (WO-101, `SettingsPage.Layout.single`), its bounded lists at full width;
-/// Add provider at the title's end. A Fix, Add key or search result for either part lands here. As Windows'
-/// `AIProvidersPage`.
+/// (speech to text, clean-up: `ModelsPage`, under the banner where a missing key is pasted), then Providers
+/// (`ProvidersPage`: yours, and More providers folded), then Spending, which covers the whole pipeline: four sections
+/// (WO-181). One column (WO-101, `SettingsPage.Layout.single`), its bounded lists at full width; Add provider at the
+/// title's end opens More providers. A Fix or search result for either part lands here. As Windows' `AIProvidersPage`.
 struct AIProvidersPage: View {
     @ObservedObject var settings: AppSettings
     @ObservedObject var navigation: SettingsNavigation
@@ -20,7 +20,7 @@ struct AIProvidersPage: View {
 
     var body: some View {
         PageScaffold(page: .ai, help: ProvidersPage.help) {
-            ProvidersAddMenu(settings: settings, model: providers)
+            ProvidersAddButton(settings: settings, model: providers, navigation: navigation)
         } content: {
             // What this month cost and whether a limit is set, under the title, landing on Spending (WO-107).
             SpendSummaryLine(settings: settings, navigation: navigation)

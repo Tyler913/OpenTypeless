@@ -656,7 +656,7 @@ enum UISnapshots {
     nonisolated(unsafe) static var undoSample: (list: String, name: String)?
 
     /// `crowded-<lang>-<page>.png` (WO-51): the pages whose lists grow with the user's data, wide (two columns), with
-    /// 60 vocabulary terms, 14 learned ones, 14 snippets, 24 apps and eleven providers. Everything is put back after.
+    /// 60 vocabulary terms, 15 learned ones (one not in the vocabulary), 14 snippets, 24 apps and eleven providers. Everything is put back after.
     /// Then `crowded-<lang>-words-undo.png` (WO-68): Words after "Neovim" was removed, with its Undo foot.
     private static func captureCrowded(language: AppLanguage, controller: SessionController, dir: URL) throws {
         let settings = AppSettings.shared
@@ -668,10 +668,13 @@ enum UISnapshots {
                      "WeChat", "Feishu", "DingTalk", "Obsidian", "Raycast", "Alfred", "Homebrew", "Neovim", "JetBrains",
                      "Hong Tyler", "欧阳娜娜", "小红书", "TypeList → Typeless", "克劳德 → Claude"]
         let now = Date()
-        let learned = (0..<14).map { index in
-            LearnedTerm(term: terms[index * 3 % terms.count], heardAs: ["\(terms[index * 3 % terms.count].lowercased()) one"],
-                        date: now.addingTimeInterval(-Double(index) * 86_400))
+        // Every third word was learned, the newest last as they're stored; one more isn't in the vocabulary, so its row
+        // has Add back (WO-179).
+        var learned = (0..<14).map { index in
+            LearnedTerm(term: terms[16 + index * 3], heardAs: ["\(terms[16 + index * 3].lowercased()) one"],
+                        date: now.addingTimeInterval(-Double(13 - index) * 86_400))
         }
+        learned.insert(LearnedTerm(term: "Excalidraw", heardAs: ["excalibur draw"], date: now.addingTimeInterval(-86_400)), at: 13)
         // The first with a variable (WO-94), shown as a token.
         let snippets = (1...14).map { index in
             Snippet(id: "crowded-snippet-\(index)", trigger: "snippet \(index)",

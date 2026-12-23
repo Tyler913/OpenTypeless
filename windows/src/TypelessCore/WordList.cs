@@ -1,0 +1,180 @@
+using System.Text.Json.Serialization;
+
+namespace TypelessCore;
+
+/// <summary>A vocabulary term learned from the user fixing a dictation, with what recognition heard instead.</summary>
+public sealed class LearnedTerm
+{
+    [JsonPropertyName("term")] public string Term { get; set; } = "";
+    [JsonPropertyName("heardAs")] public List<string> HeardAs { get; set; } = [];
+    [JsonPropertyName("date")] public DateTimeOffset Date { get; set; }
+}
+
+/// <summary>What Words' segments show.</summary>
+public enum WordFilter { All, Learned, Replacements }
+
+/// <summary>
+/// Words' one list (WO-179): the vocabulary and the words learned from corrections, which are stored apart (as they were,
+/// and as the sync files hold them) but are the same words, so the page shows each once. Also what ✕ on a row takes out
+/// and what Undo puts back. The same on macOS (<c>WordList.swift</c>); both test suites read
+/// <c>testdata/word-list-cases.json</c>.
+/// </summary>
+public static class WordList
+{
+    /// <summary>From this many words on the page offers the segments All, Learned and Replacements over the list.</summary>
+    public const int SegmentsFrom = 12;
+
+    /// <summary>A word on the page: an entry of the vocabulary, a learned word that isn't in it, or both.</summary>
+    /// <param name="Term">The word, as it's written.</param>
+    /// <param name="Replaces">What it replaces, for a correction pair ("TypeList → Typeless").</param>
+    /// <param name="Learned">How and when it was learned; null for a word the user added.</param>
+    /// <param name="IsMissing">
+    /// A learned word the vocabulary doesn't hold (✕ took it out of there only, before WO-179): it does nothing until it's
+    /// added back.
+    /// </param>
+    public sealed record Row(string Term, string? Replaces, LearnedTerm? Learned, bool IsMissing)
+    {
+        private string EntryText { get; } = new VocabularyEntry(Replaces, Term).Text;
+
+        /// <summary>The entry as the vocabulary holds it, ignoring case: one row each.</summary>
+        public string Id => EntryText.ToLowerInvariant();
+
+        /// <summary>What the search finds the row by: the entry as it's typed, and how it was misheard.</summary>
+        public string SearchText => string.Join(" ", [EntryText, .. Learned?.HeardAs ?? []]);
+    }
+
+    /// <summary>Whether a segment shows the row.</summary>
+    public static bool Keeps(this WordFilter filter, Row row) => filter switch
+    {
+        WordFilter.Learned => row.Learned != null,
+        WordFilter.Replacements => row.Replaces != null,
+        _ => true,
+    };
+
+    /// <summary>
+    /// The rows, newest first: the vocabulary's entries from the last to the first, one per entry ignoring case, each
+    /// learned word joined to its own entry, or to a pair that writes it when it has no entry of its own. A learned word
+    /// the vocabulary doesn't hold stands over the next older learned word there is, or last.
+    /// </summary>
+    public static List<Row> Rows(IEnumerable<string> vocabulary, IReadOnlyList<LearnedTerm> learned)
+    {
+        var entries = vocabulary.Select(VocabularyEntry.Parse).Where(entry => entry.Term.Length > 0).ToList();
+        var plain = new HashSet<string>();
+        var written = new HashSet<string>();
+        foreach (var entry in entries)
+        {
+            var key = entry.Term.ToLowerInvariant();
+            written.Add(key);
+            if (entry.Heard == null) plain.Add(key);
+        }
+        var learnedByKey = new Dictionary<string, LearnedTerm>();
+        foreach (var term in learned) learnedByKey[term.Term.ToLowerInvariant()] = term;
+
+        var rows = new List<Row>();
+        var seen = new HashSet<string>();
+        // The learned words already on a row, by the row's identity.
+        var shownOn = new Dictionary<string, string>();
+        for (var i = entries.Count - 1; i >= 0; i--)
+        {
+            var entry = entries[i];
+            var key = entry.Term.ToLowerInvariant();
+            if (!seen.Add(entry.Text.ToLowerInvariant())) continue;
+            LearnedTerm? match = null;
+            if (entry.Heard == null || (!plain.Contains(key) && !shownOn.ContainsKey(key))) learnedByKey.TryGetValue(key, out match);
+            var row = new Row(entry.Term, entry.Heard, match, IsMissing: false);
+            if (match != null) shownOn[key] = row.Id;
+            rows.Add(row);
+        }
+
+        // The learned words that aren't in the vocabulary, each over the row of the learned word before it.
+        var over = new Dictionary<string, List<Row>>();
+        var last = new List<Row>();
+        string? older = null;
+        var placed = new HashSet<string>();
+        foreach (var term in learned)
+        {
+            var key = term.Term.ToLowerInvariant();
+            if (shownOn.TryGetValue(key, out var shown))
+            {
+                older = shown;
+            }
+            else if (!written.Contains(key) && key.Length > 0 && placed.Add(key))
+            {
+                var row = new Row(term.Term, null, learnedByKey[key], IsMissing: true);
+                var group = last;
+                if (older != null && !over.TryGetValue(older, out group)) over[older] = group = [];
+                group!.Insert(0, row);
+            }
+        }
+        if (placed.Count == 0) return rows;
+        return rows.SelectMany(row => over.TryGetValue(row.Id, out var group) ? group.Append(row) : [row]).Concat(last).ToList();
+    }
+
+    /// <summary>The query as the list compares it: a pair typed with any arrow finds the pair.</summary>
+    public static string Query(string typed) => VocabularyEntry.Normalized(typed);
+
+    /// <summary>The rows a segment and the text in the field leave, in their order.</summary>
+    public static List<Row> Shown(IEnumerable<Row> rows, WordFilter filter, string query) =>
+        ListFilter.Filter(rows.Where(row => filter.Keeps(row)), Query(query), row => row.SearchText);
+
+    // MARK: Removing
+
+    /// <summary>
+    /// What the page's list is made of: the vocabulary's entries, the learned words and the ones never to learn again (in
+    /// lower case). <see cref="Remove"/> and <see cref="Restore"/> change the lists in place.
+    /// </summary>
+    public sealed record Words(List<string> Vocabulary, List<LearnedTerm> Learned, List<string> Forgotten);
+
+    /// <summary>What <see cref="Remove"/> took out, for Undo.</summary>
+    /// <param name="Forgot">The word is one not to learn again because of this removal.</param>
+    public sealed record Removal(string Term, UndoableRemoval<string>? Entry, UndoableRemoval<LearnedTerm>? Learned, bool Forgot,
+                                 DateTimeOffset RemovedAt);
+
+    /// <summary>
+    /// ✕ on a row: the word is gone from the vocabulary and, if it was learned, from the learned words, and isn't learned
+    /// again. Null when neither held it any more.
+    /// </summary>
+    public static Removal? Remove(Row row, Words words, DateTimeOffset now)
+    {
+        var id = row.Id;
+        bool IsEntry(string text) => VocabularyEntry.Normalized(text).ToLowerInvariant() == id;
+        UndoableRemoval<string>? entry = null;
+        if (words.Vocabulary.FindLastIndex(IsEntry) is >= 0 and var index)
+        {
+            entry = UndoableRemoval<string>.Remove(words.Vocabulary, index, now);
+            // The same word twice (typed before imports kept them out): both go, one comes back.
+            words.Vocabulary.RemoveAll(IsEntry);
+        }
+        UndoableRemoval<LearnedTerm>? learned = null;
+        var forgot = false;
+        if (row.Learned != null)
+        {
+            var key = row.Term.ToLowerInvariant();
+            if (words.Learned.FindLastIndex(term => term.Term.ToLowerInvariant() == key) is >= 0 and var at)
+            {
+                learned = UndoableRemoval<LearnedTerm>.Remove(words.Learned, at, now);
+                words.Learned.RemoveAll(term => term.Term.ToLowerInvariant() == key);
+            }
+            if (!words.Forgotten.Contains(key))
+            {
+                words.Forgotten.Add(key);
+                forgot = true;
+            }
+        }
+        return entry == null && learned == null ? null : new Removal(row.Term, entry, learned, forgot, now);
+    }
+
+    /// <summary>
+    /// Undo for <see cref="Remove"/>: the word back at its place in both lists, and learnable again. Returns whether
+    /// anything went back (nothing does once it has run out).
+    /// </summary>
+    public static bool Restore(Removal removal, Words words, DateTimeOffset now)
+    {
+        if (now - removal.RemovedAt >= UndoableRemovals.Lifetime) return false;
+        var changed = removal.Entry?.Restore(words.Vocabulary, now, (a, b) =>
+            VocabularyEntry.Normalized(a).ToLowerInvariant() == VocabularyEntry.Normalized(b).ToLowerInvariant()) != null;
+        changed |= removal.Learned?.Restore(words.Learned, now, (a, b) => a.Term.ToLowerInvariant() == b.Term.ToLowerInvariant()) != null;
+        if (removal.Forgot) changed |= words.Forgotten.RemoveAll(key => key == removal.Term.ToLowerInvariant()) > 0;
+        return changed;
+    }
+}

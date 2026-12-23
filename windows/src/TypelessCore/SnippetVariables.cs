@@ -94,6 +94,15 @@ public static class SnippetVariables
     public static (string Text, int CaretFromEnd) Expand(string expansion, Moment now, string language, string? clipboard) =>
         Locate(Resolve(expansion, new Context(now, language, () => clipboard)));
 
+    /// <summary>
+    /// What <paramref name="expansion"/> would put in now, on one line, for the snippet editor's live line (WO-180): the
+    /// variables put in as <see cref="Expand"/> does, the line breaks as ↵, and <paramref name="clipboardWord"/> where the
+    /// clipboard would go. The clipboard itself is never read here: nothing passed in could.
+    /// </summary>
+    public static string Preview(string expansion, Moment now, string language, string clipboardWord) =>
+        string.Join(" ↵ ", Expand(expansion, now, language, clipboardWord).Text
+            .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+
     /// <summary>The expansion has a variable in it (so a preview shows tokens).</summary>
     public static bool HasVariables(string expansion) => Segments(expansion).Any(s => s.IsVariable);
 

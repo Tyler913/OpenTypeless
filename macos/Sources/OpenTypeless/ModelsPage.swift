@@ -12,7 +12,7 @@ import UniformTypeIdentifiers
 /// step of the pipeline, speech to text then clean-up, each led by the model it uses (the provider's mark, the model's short name, the provider and its price
 /// under it, Change opening the picker), then the step's few everyday settings, and everything else (hosts, prices to
 /// enter, backups, offline recognition) folded under the step's More options. The providers the steps use without a key
-/// are one flat warning above the steps, with Add key. Spending (`SpendLimitSection`) is the page's last section, after the
+/// are asked for theirs in a banner above the steps (`MissingKeysBanner`). Spending (`SpendLimitSection`) is the page's last section, after the
 /// providers (`AIProvidersPage`).
 struct ModelsPage: View {
     @ObservedObject var settings: AppSettings
@@ -40,15 +40,8 @@ struct ModelsPage: View {
     var body: some View {
         // WO-100/101: one column, speech to text then clean-up, on AI providers above the providers themselves.
         VStack(alignment: .leading, spacing: Space.xl) {
-            // The providers the steps use with no key yet: one flat warning naming them all, above the steps, its Add key
-            // landing on the first (round 11a M6: one hairline box, not one per provider).
-            if let first = missingKeys.first {
-                Banner(symbol: "exclamationmark.triangle.fill", color: Brand.warning, text: Self.missingKeysLine(missingKeys)) {
-                    Button(missingKeys.count > 1 ? L("去填写", "Add keys") : L("去填写", "Add key")) {
-                        navigation.land(on: SettingsAnchor(page: .ai, section: first.displayName, scrollID: first.id))
-                    }
-                }
-            }
+            // The providers the steps use with no key yet: where each key is pasted, above the steps (WO-181).
+            MissingKeysBanner(settings: settings)
             speechSection
             cleanUpSection
         }
@@ -135,12 +128,12 @@ struct ModelsPage: View {
                 }
             }
             CardDivider()
-            CardRow(icon: "waveform.circle", title: L("转写方式", "Engine"),
-                    help: L("「设备端」用 macOS 自带的语音识别在这台 Mac 上转写：不需要 API Key，录音不会离开电脑。第一次用某种语言时会先下载它的语音模型。文字整理仍然用下面的服务商；没有配置时，文字按识别结果直接插入。",
-                            "On-device uses the speech recognition built into macOS, on this Mac: no API key, and your recording never leaves it. A language's speech model is downloaded the first time you use it. Clean-up still uses its provider below; without one, the text goes in as recognised.")) {
-                SheetPopUp(title: L("转写方式", "Engine"), selection: $settings.speechEngine, value: engineName) {
-                    Text(L("服务商", "Provider")).tag(SpeechEngine.provider)
-                    Text(L("设备端", "On-device")).tag(SpeechEngine.onDevice)
+            CardRow(icon: "waveform.circle", title: Self.whereTitle,
+                    help: L("「这台 Mac」用 macOS 自带的语音识别在这台 Mac 上转写：不需要 API Key，录音不会离开电脑。第一次用某种语言时会先下载它的语音模型。文字整理仍然用下面的服务商；没有配置时，文字按识别结果直接插入。",
+                            "On this Mac uses the speech recognition built into macOS: no API key, and your recording never leaves it. A language's speech model is downloaded the first time you use it. Clean-up still uses its provider below; without one, the text goes in as recognised.")) {
+                SheetPopUp(title: Self.whereTitle, selection: $settings.speechEngine, value: whereName) {
+                    Text(Self.onlineName).tag(SpeechEngine.provider)
+                    Text(Self.thisMacName).tag(SpeechEngine.onDevice)
                 }
             }
             if settings.speechEngine == .onDevice {
@@ -242,13 +235,21 @@ struct ModelsPage: View {
                             settings: settings, model: $settings.polishModel, models: chatModels) { settings.selectPolishProvider($0) }
             }
             CardDivider()
-            // The strength's one home is Vocabulary & Style (WO-98): here it's a summary that lands there.
-            CardRow(icon: "sparkles", title: L("用 AI 整理文字", "Clean up with AI"), help: StrengthText.help) {
-                Button(UiLines.strengthSummary(settings.polishStrength)) {
-                    navigation.land(on: UiLines.strengthAnchor)
+            // The strength's one home is Style (WO-98): here its value, on a button that lands there (WO-181).
+            CardRow(icon: "sparkles", title: L("整理强度", "Strength"), help: StrengthText.help) {
+                Button { navigation.land(on: UiLines.strengthAnchor) } label: {
+                    HStack(spacing: Space.xs) {
+                        Text(settings.polishStrength.displayName)
+                        Image(systemName: "chevron.right")
+                            .font(.icon(IconSize.small, weight: .semibold))
+                            .imageScale(.small)
+                            .foregroundStyle(Sheet.secondary)
+                            .accessibilityHidden(true)
+                    }
                 }
-                .buttonStyle(SheetLinkButtonStyle())
                 .help(UiLines.strengthHome)
+                .accessibilityLabel(L("整理强度", "Strength"))
+                .accessibilityValue(settings.polishStrength.displayName)
                 .accessibilityHint(UiLines.strengthHome)
             }
             // Off: the host, the price and the backup are hidden, and keep their values.
@@ -324,9 +325,12 @@ struct ModelsPage: View {
         return parts.joined(separator: " · ")
     }
 
-    private var engineName: String {
-        settings.speechEngine == .onDevice ? L("设备端", "On-device") : L("服务商", "Provider")
-    }
+    /// Where speech becomes text (WO-181; "Engine" before): with a provider online, or on this Mac.
+    static var whereTitle: String { L("在哪里转写", "Where it runs") }
+    private static var onlineName: String { L("在线服务商", "Online") }
+    private static var thisMacName: String { L("这台 Mac", "On this Mac") }
+
+    private var whereName: String { settings.speechEngine == .onDevice ? Self.thisMacName : Self.onlineName }
 
     private static func languageLabel(_ language: AppLanguage) -> String {
         language == .zh ? "中文" : language.nativeName
@@ -379,33 +383,6 @@ struct ModelsPage: View {
 
     private static var polishMoreRows: Set<String> {
         [L("托管方", "Host"), L("价格", "Price"), backupTitle, L("备用服务商", "Backup provider"), L("备用模型 ID", "Backup model ID")]
-    }
-
-    /// The providers a step uses that have no key yet, each once: a warning each above the steps, with Add key.
-    /// "OpenRouter has no API key yet", "OpenRouter and Groq have no API key yet", or for more the count and the names.
-    static func missingKeysLine(_ ids: [ProviderID]) -> String {
-        let names = ids.map(\.displayName)
-        switch names.count {
-        case 1: return L("\(names[0]) 还没有配置 API Key", "\(names[0]) has no API key yet")
-        case 2: return L("\(names[0]) 和 \(names[1]) 还没有配置 API Key", "\(names[0]) and \(names[1]) have no API key yet")
-        default:
-            let count = names.count
-            let list = names.joined(separator: L("、", ", "))
-            return L("\(count) 个服务商还没有配置 API Key：\(list)", "\(count) providers have no API key yet: \(list)")
-        }
-    }
-
-    private var missingKeys: [ProviderID] {
-        var ids: [ProviderID] = []
-        func need(_ id: ProviderID, _ used: Bool) {
-            if used, !settings.isConfigured(id), !ids.contains(id) { ids.append(id) }
-        }
-        let speech = settings.speechEngine == .provider
-        need(settings.sttProvider, speech)
-        need(settings.sttBackupProvider, speech && settings.sttBackupEnabled)
-        need(settings.polishProvider, settings.polishEnabled)
-        need(settings.polishBackupProvider, settings.polishEnabled && settings.polishBackupEnabled)
-        return ids
     }
 
     /// Opens the fold a landing's row is in: a search result inside a closed fold shows its row.
@@ -559,7 +536,7 @@ extension View {
 /// The speech model of the recognizer on this Mac for the spoken language: shown only while it needs noticing (being
 /// downloaded, failed to download, or no model for the language); fetched as soon as on-device is picked. A row of the
 /// card (WO-35), "Speech model" with what's happening under it and the progress or Retry at its end, and its hairline
-/// with it, only while it shows: above it inside a fold, below it under Engine.
+/// with it, only while it shows: above it inside a fold, below it under Where it runs.
 private struct OnDeviceModelRow: View {
     /// The spoken language's locale: nil until looked up, "" when there's no model for the language.
     let locale: String?

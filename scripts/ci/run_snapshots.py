@@ -59,8 +59,10 @@ import os
 from pathlib import Path
 from platform import machine
 import random
+import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import wave
@@ -414,6 +416,62 @@ def print_crash_tail(scenario, *logs, lines=40):
             print(f"{scenario}: the last lines of {name}:", flush=True)
             for line in text.splitlines()[-lines:]:
                 print(f"    {line}", flush=True)
+
+
+# What the debugger does with the app's scenario run again (`run_under_debugger`). Windows' own exceptions (C++, .NET, WinRT)
+# pass; every way out of the process says from where, and what nothing handled is analysed.
+DEBUGGER_COMMANDS = """\
+.symopt+ 0x40
+sxn eh
+sxn clr
+sxn e0434352
+sxn 40080201
+sxn 40080202
+bu ntdll!RtlExitUserProcess ".echo == RtlExitUserProcess; r; kn 50; gc"
+bu ntdll!NtTerminateProcess ".echo == NtTerminateProcess; r; kn 50; gc"
+g
+.echo == stopped
+.lastevent
+.exr -1
+kn 80
+!analyze -v
+q
+"""
+
+
+def debugger():
+    """The Windows SDK's console debugger for this architecture, or None."""
+    folder = Path(os.environ.get("ProgramFiles(x86)", "C:/Program Files (x86)")) / "Windows Kits/10/Debuggers"
+    path = folder / ("arm64" if machine().lower() == "arm64" else "x64") / "cdb.exe"
+    return path if path.is_file() else None
+
+
+def run_under_debugger(scenario, command, env, output, cdb, timeout=300):
+    """Runs a scenario whose app ended on its own once more under `cdb`, for the stack it ended from: a native crash as it
+    exits leaves no dump on a runner, and no line in any log. For the log alone (`debugger-<scenario>.txt` in `output`, its
+    end printed); it never changes the verdict. Its pictures and its data are thrown away."""
+    log = output / f"debugger-{scenario}.txt"
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
+        folder = Path(folder)
+        pictures, data, script = folder / "pictures", folder / "data", folder / "commands.txt"
+        pictures.mkdir()
+        if Path(env["OPENTYPELESS_DATA_DIR"]).is_dir():
+            shutil.copytree(env["OPENTYPELESS_DATA_DIR"], data)
+        script.write_text(DEBUGGER_COMMANDS, encoding="ascii")
+        symbols = f"srv*{Path(tempfile.gettempdir()) / 'symbols'}*https://msdl.microsoft.com/download/symbols"
+        app, flag, _, *rest = command
+        with log.open("wb") as file:
+            try:
+                subprocess.run([str(cdb), "-G", "-y", symbols, "-c", f"$$><{script}", app, flag, str(pictures), *rest],
+                               env=dict(env, OPENTYPELESS_DATA_DIR=str(data), OPENTYPELESS_SUPPORT_DIR=str(data)),
+                               stdin=subprocess.DEVNULL, stdout=file, stderr=subprocess.STDOUT, timeout=timeout, check=False)
+            except (OSError, subprocess.TimeoutExpired) as error:
+                file.write(f"\nthe debugger didn't finish: {error}\n".encode())
+    text = log.read_text(encoding="utf-8", errors="replace")
+    lines = [line for line in text.splitlines() if line.strip() and not line.startswith("ModLoad:")]
+    print(f"{scenario}: run again under the debugger ({log.name}):", flush=True)
+    for line in lines[-220:]:
+        print(f"    {line[:240]}", flush=True)
 
 
 def app_not_key(directory, *logs):
@@ -787,6 +845,11 @@ def main():
                         help="fail a scenario whose answer or instruction picture has a blank band, or a named text that is blank or "
                              "missing (WO-127, WO-176)")
     args = parser.parse_args()
+    # Windows' console page can't hold every letter of an app's log: written as "?" rather than ending the run there, with
+    # the reason it failed unsaid.
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="replace")
     executable = args.executable.resolve(strict=True)
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=True)
@@ -796,6 +859,7 @@ def main():
     hung = False
     live_hung = False
     windows = is_windows(executable)
+    debugged = False
     trimmed = []  # (scenario, entries or None, wide window line or None), Windows only (WO-55)
     word_breaks = []  # (scenario, entries or None), Windows only (WO-63)
     mac_trimmed = []  # the same from the macOS off-screen scenarios (WO-66)
@@ -888,6 +952,10 @@ def main():
             # Windows: every exception thrown, caught or not, with its stack (OPENTYPELESS_DEBUG), the last of them the
             # one a DispatcherQueue callback let through.
             print_crash_tail(scenario, data / "debug.log", lines=150)
+            # Once a run: a second scenario that ends the same way says nothing more, and each costs a minute or two.
+            if windows and not debugged and (cdb := debugger()):
+                debugged = True
+                run_under_debugger(scenario, [str(executable), *arguments], env, output, cdb)
         if not live and args.baseline:
             # WO-91: a text cut off or broken inside a word that the previous run's pictures didn't have fails.
             cuts = [f"{scenario}: {error}" for error in new_cut_errors(directory, args.baseline / scenario)]

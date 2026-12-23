@@ -1900,6 +1900,28 @@ class SnapshotProcessChecks(unittest.TestCase):
                 self.assertEqual(error.exception.code, 1)
                 self.assertTrue((out / "summary.md").is_file())
 
+    def test_an_app_that_ends_on_its_own_is_run_again_under_the_debugger_once(self):
+        with tempfile.TemporaryDirectory() as directory:
+            out, runs = Path(directory) / "run" / "snapshots", []
+
+            def run(command, **options):
+                runs.append(command)
+                if command[0] == "cdb":
+                    options["stdout"].write("ModLoad: a\n== stopped \ufffd\n".encode())
+                    return subprocess.CompletedProcess(command, 0)
+                return subprocess.CompletedProcess(command, 0xC0000005)
+
+            with patch.object(run_snapshots, "debugger", return_value="cdb"):
+                code = self.run_main(out, run, check_result=lambda *_, **__: [], executable=out.parent / "OpenTypeless.exe")
+            self.assertEqual(code, 1)
+            again = [command for command in runs if command[0] == "cdb"]
+            self.assertEqual(len(again), 1)
+            first = run_snapshots.scenarios()[0][0]
+            # The same scenario, its pictures away from the ones that are checked.
+            self.assertIn("--snapshot-ui", again[0])
+            self.assertFalse([argument for argument in again[0] if str(out) in str(argument)])
+            self.assertIn("== stopped", (out / f"debugger-{first}.txt").read_text(encoding="utf-8"))
+
     def run_main(self, out, run, *flags, check_result=None, environ=None, executable=None):
         """run_snapshots.main() with the app replaced by `run` (subprocess.run's stand-in); returns the exit code."""
         out.parent.mkdir(parents=True, exist_ok=True)

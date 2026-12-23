@@ -83,7 +83,7 @@ jobs:
       # Exercise the actual portable ZIP on both native architectures, not just the publish staging folder. It is
       # unpacked into a folder with a space and Chinese in its name, like many users' folders.
       - name: Check portable package and all UI snapshots
-        timeout-minutes: 15
+        timeout-minutes: 20 # six or so; a crash is run again under the debugger, five more at most
         shell: pwsh
         run: |
           $version = ([xml](Get-Content Directory.Build.props)).Project.PropertyGroup.Version

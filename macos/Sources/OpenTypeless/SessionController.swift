@@ -253,8 +253,8 @@ final class SessionController: ObservableObject {
         StyleLearner.shared.onSpendReminder = { [weak self] reminder in
             self?.hud.showWhenFree(.spending(reminder), autoHideAfter: 4)
         }
-        // The capsule's buttons: ✕ (and ■ while processing) is Esc, ↑ is letting go of the key.
-        hud.model.onCancel = { [weak self] in self?.escapePressed() }
+        // The capsule's buttons: ✕ (and ■ while processing) is Esc for what the capsule shows, ↑ is letting go of the key.
+        hud.model.onCancel = { [weak self] in self?.capsuleCancelled() }
         hud.model.onFinish = { [weak self] in self?.finishPressed() }
         hud.model.onChangeMicrophone = { [weak self] in self?.changeMicrophone() }
         // The Ask card gone for good (✕, Esc, Insert, Copy, Scratchpad, the idle clock, a key or a click elsewhere): its
@@ -648,11 +648,19 @@ final class SessionController: ObservableObject {
         }
     }
 
-    /// What Esc, the capsule's ✕ and its ■ stop right now.
-    private var escapeTarget: EscapeTarget {
-        EscapeTarget.of(phase: session.phase, askCardShown: askCard.isShown,
-                        redoShown: redoRuns.showsCapsule && hud.model.phase == .working)
+    /// The capsule's ✕, or its ■ while it works: as Esc, but a click on a redo's capsule stops the redo, also with a
+    /// question's card over it (WO-167).
+    private func capsuleCancelled() {
+        if session.phase == .idle, redoShown { stopRedo() } else { escapePressed() }
     }
+
+    /// What Esc stops right now.
+    private var escapeTarget: EscapeTarget {
+        EscapeTarget.of(phase: session.phase, askCardShown: askCard.isShown, redoShown: redoShown)
+    }
+
+    /// Whether the capsule shows a redo at work.
+    private var redoShown: Bool { redoRuns.showsCapsule && hud.model.phase == .working }
 
     /// Whether the key tap keeps the next Esc from the app in front (`HotkeyMonitor.swallowsEscape`): it stops something
     /// that shows.

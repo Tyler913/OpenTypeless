@@ -1,7 +1,7 @@
 import Foundation
 
-/// What Esc (or the capsule's ✕, and its ■ while it works) stops. testdata/session-cases.json "escapes" holds the cases
-/// both apps share.
+/// What Esc stops; the capsule's ✕, and its ■ while it works, too, but for a redo's own, which always stop the redo.
+/// testdata/session-cases.json "escapes" holds the cases both apps share.
 public enum EscapeTarget: String, CaseIterable, Equatable, Sendable {
     /// The dictation being recorded or processed (see `DictationSession.escape`).
     case dictation

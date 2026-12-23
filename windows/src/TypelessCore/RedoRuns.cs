@@ -1,8 +1,8 @@
 namespace TypelessCore;
 
 /// <summary>
-/// What Esc (or the capsule's ✕, and its ■ while it works) stops. testdata/session-cases.json "escapes" holds the cases
-/// both apps share.
+/// What Esc stops; the capsule's ✕, and its ■ while it works, too, but for a redo's own, which always stop the redo.
+/// testdata/session-cases.json "escapes" holds the cases both apps share.
 /// </summary>
 public enum EscapeTarget
 {

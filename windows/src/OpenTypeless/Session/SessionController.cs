@@ -307,8 +307,8 @@ public sealed partial class SessionController
         {
             if (_sink.IsRecording) _dispatcher.TryEnqueue(() => hudModel.Push(level));
         };
-        // The capsule's buttons: ✕ (and ■ while processing) is Esc, ↑ is letting go of the key.
-        hudModel.CancelRequested += EscapePressed;
+        // The capsule's buttons: ✕ (and ■ while processing) is Esc for what the capsule shows, ↑ is letting go of the key.
+        hudModel.CancelRequested += CapsuleCancelled;
         hudModel.FinishRequested += FinishPressed;
         hudModel.ChangeMicrophoneRequested += ChangeMicrophone;
         // The Ask card gone for good (✕, Esc, Insert, Copy, Scratchpad, the idle clock, a key or a click elsewhere): its
@@ -760,9 +760,21 @@ public sealed partial class SessionController
         }
     }
 
-    /// <summary>What Esc, the capsule's ✕ and its ■ stop right now.</summary>
-    private EscapeTarget EscapeTargetNow =>
-        EscapeTargets.Of(State, AskCard.IsShown, _redoRuns.ShowsCapsule && Hud.Model.Phase is HudPhase.Working);
+    /// <summary>
+    /// The capsule's ✕, or its ■ while it works: as Esc, but a click on a redo's capsule stops the redo, also with a
+    /// question's card over it (WO-167).
+    /// </summary>
+    private void CapsuleCancelled()
+    {
+        if (State == SessionPhase.Idle && RedoShown) StopRedo();
+        else EscapePressed();
+    }
+
+    /// <summary>What Esc stops right now.</summary>
+    private EscapeTarget EscapeTargetNow => EscapeTargets.Of(State, AskCard.IsShown, RedoShown);
+
+    /// <summary>Whether the capsule shows a redo at work.</summary>
+    private bool RedoShown => _redoRuns.ShowsCapsule && Hud.Model.Phase is HudPhase.Working;
 
     /// <summary>Whether the keyboard hook keeps the next Esc from the app in front (<see cref="HotkeyMonitor.SwallowsEscape"/>): it stops something that shows.</summary>
     public bool KeepsEscape => EscapeTargetNow.KeepsKey();

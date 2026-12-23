@@ -540,4 +540,8 @@ that stops at such a write wherever it is. A small probe then ran eight ways of 
 that fails is `SetBorderAndTitleBar(false, false)` itself, and the SDK's presenter for context menus doesn't. Both windows use
 that now.
 
+A second one was behind it, and it's the one that ended the app: the panel, the capsule, the Ask card and the tray menu's window
+were only ever hidden, never closed, and what they hold was told of the shutdown after it was freed. The app closes them before
+it exits now. Nothing was lost by it: everything is saved before that point.
+
 Version: **3.23.0** (new features and a clearer structure; no setting is gone).

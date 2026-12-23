@@ -628,7 +628,7 @@ public static class UISnapshots
 
     /// <summary>
     /// <c>crowded-&lt;lang&gt;-&lt;page&gt;.png</c> (WO-51): the pages whose lists grow with the user's data, wide (two columns),
-    /// with 60 vocabulary terms, 14 learned ones, 14 snippets, 24 apps and eleven providers. Everything is put back after.
+    /// with 60 vocabulary terms, 15 learned ones (one not in the vocabulary), 14 snippets, 24 apps and eleven providers. Everything is put back after.
     /// Then <c>crowded-&lt;lang&gt;-style-undo.png</c> (WO-68): Vocabulary &amp; Style after "Neovim" was removed, with its
     /// Undo foot.
     /// </summary>
@@ -645,12 +645,15 @@ public static class UISnapshots
             "Hong Tyler", "欧阳娜娜", "小红书", "TypeList → Typeless", "克劳德 → Claude",
         ];
         var now = DateTimeOffset.Now;
+        // Every third word was learned, the newest last as they're stored; one more isn't in the vocabulary, so its row has
+        // Add back (WO-179).
         var learned = Enumerable.Range(0, 14).Select(index => new LearnedTerm
         {
-            Term = terms[index * 3 % terms.Length],
-            HeardAs = [$"{terms[index * 3 % terms.Length].ToLowerInvariant()} one"],
-            Date = now.AddDays(-index),
+            Term = terms[16 + index * 3],
+            HeardAs = [$"{terms[16 + index * 3].ToLowerInvariant()} one"],
+            Date = now.AddDays(index - 13),
         }).ToList();
+        learned.Insert(13, new LearnedTerm { Term = "Excalidraw", HeardAs = ["excalibur draw"], Date = now.AddDays(-1) });
         var snippets = Enumerable.Range(1, 14).Select(index => new Snippet
         {
             Id = $"crowded-snippet-{index}",

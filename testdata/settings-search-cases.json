@@ -297,6 +297,20 @@
       "count": 2
     },
     {
+      "name": "Spelling went into Vocabulary, still found by its old name (WO-179)",
+      "query": "spelling",
+      "language": "en",
+      "first": "words/Vocabulary",
+      "count": 3
+    },
+    {
+      "name": "The vocabulary's old Chinese title (WO-179)",
+      "query": "专有名词",
+      "language": "zh",
+      "first": "words/Vocabulary",
+      "count": 1
+    },
+    {
       "name": "Live preview is on Recording & text, While recording (WO-169)",
       "query": "live preview",
       "language": "en",

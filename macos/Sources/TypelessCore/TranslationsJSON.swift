@@ -5126,15 +5126,6 @@ extension Translations {
     "fr": "Près du curseur de texte",
     "de": "Am Textcursor"
   },
-  "Spelling": {
-    "ja": "表記",
-    "ko": "철자",
-    "es": "Ortografía",
-    "pt": "Ortografia",
-    "ru": "Написание",
-    "fr": "Orthographe",
-    "de": "Schreibweise"
-  },
   "Tapping Fn may open the emoji picker": {
     "ja": "Fn をタップすると絵文字ピッカーが開くことがあります",
     "ko": "Fn을 탭하면 이모티콘 선택기가 열릴 수 있습니다",
@@ -5936,24 +5927,6 @@ extension Translations {
     "fr": "OpenTypeless s’est fermé de façon inattendue : {0}",
     "de": "OpenTypeless wurde unerwartet beendet: {0}"
   },
-  "Add a term": {
-    "ja": "語句を追加",
-    "ko": "용어 추가",
-    "es": "Añadir un término",
-    "pt": "Adicionar um termo",
-    "ru": "Добавить термин",
-    "fr": "Ajouter un terme",
-    "de": "Begriff hinzufügen"
-  },
-  "Add a term, or heard → written": {
-    "ja": "語句を追加、または 聞き取り → 正しい表記",
-    "ko": "단어 추가 또는 인식된 말 → 올바른 표기",
-    "es": "Añade un término, u oído → escrito",
-    "pt": "Adicione um termo, ou ouvido → escrito",
-    "ru": "Добавьте термин или услышанное → верное",
-    "fr": "Ajoutez un terme, ou entendu → écrit",
-    "de": "Begriff hinzufügen oder Gehörtes → Geschriebenes"
-  },
   "replaces “{0}”": {
     "ja": "「{0}」を置き換え",
     "ko": "“{0}”을(를) 바꿈",
@@ -5962,6 +5935,105 @@ extension Translations {
     "ru": "заменяет «{0}»",
     "fr": "remplace « {0} »",
     "de": "ersetzt „{0}“"
+  },
+  "Add or find a word…": {
+    "ja": "語句を追加・検索…",
+    "ko": "단어 추가 또는 찾기…",
+    "es": "Añade o busca una palabra…",
+    "pt": "Adicione ou busque uma palavra…",
+    "ru": "Добавить или найти слово…",
+    "fr": "Ajouter ou chercher un mot…",
+    "de": "Wort hinzufügen oder suchen…"
+  },
+  "Words shown": {
+    "ja": "表示する語句",
+    "ko": "표시할 단어",
+    "es": "Palabras mostradas",
+    "pt": "Palavras exibidas",
+    "ru": "Показанные слова",
+    "fr": "Mots affichés",
+    "de": "Angezeigte Wörter"
+  },
+  "Learned": {
+    "ja": "学習した語",
+    "ko": "학습한 단어",
+    "es": "Aprendidas",
+    "pt": "Aprendidas",
+    "ru": "Выученные",
+    "fr": "Appris",
+    "de": "Gelernt"
+  },
+  "Replacements": {
+    "ja": "置き換え",
+    "ko": "바꾸기",
+    "es": "Reemplazos",
+    "pt": "Substituições",
+    "ru": "Замены",
+    "fr": "Remplacements",
+    "de": "Ersetzungen"
+  },
+  "No words here yet": {
+    "ja": "ここにはまだ語句がありません",
+    "ko": "아직 단어가 없습니다",
+    "es": "Aquí aún no hay palabras",
+    "pt": "Ainda não há palavras aqui",
+    "ru": "Здесь пока нет слов",
+    "fr": "Aucun mot ici pour l’instant",
+    "de": "Hier gibt es noch keine Wörter"
+  },
+  "No match here": {
+    "ja": "ここには一致する語句がありません",
+    "ko": "여기에는 일치하는 단어가 없습니다",
+    "es": "Aquí no hay coincidencias",
+    "pt": "Nenhum resultado aqui",
+    "ru": "Здесь совпадений нет",
+    "fr": "Aucun résultat ici",
+    "de": "Hier gibt es keinen Treffer"
+  },
+  "No match. Return adds “{0}”": {
+    "ja": "一致する語句がありません。Return キーで「{0}」を追加します",
+    "ko": "일치하는 단어가 없습니다. Return 키를 누르면 “{0}”을(를) 추가합니다",
+    "es": "Sin coincidencias. Retorno añade «{0}»",
+    "pt": "Nenhum resultado. Return adiciona “{0}”",
+    "ru": "Совпадений нет. Return добавит «{0}»",
+    "fr": "Aucun résultat. Retour ajoute « {0} »",
+    "de": "Kein Treffer. Return fügt „{0}“ hinzu"
+  },
+  "No match. Enter adds “{0}”": {
+    "ja": "一致する語句がありません。Enter キーで「{0}」を追加します",
+    "ko": "일치하는 단어가 없습니다. Enter 키를 누르면 “{0}”을(를) 추가합니다",
+    "es": "Sin coincidencias. Intro añade «{0}»",
+    "pt": "Nenhum resultado. Enter adiciona “{0}”",
+    "ru": "Совпадений нет. Enter добавит «{0}»",
+    "fr": "Aucun résultat. Entrée ajoute « {0} »",
+    "de": "Kein Treffer. Enter fügt „{0}“ hinzu"
+  },
+  "learned {0}": {
+    "ja": "{0} に学習",
+    "ko": "{0} 학습",
+    "es": "aprendida el {0}",
+    "pt": "aprendida em {0}",
+    "ru": "выучено {0}",
+    "fr": "appris le {0}",
+    "de": "gelernt am {0}"
+  },
+  "not in the vocabulary": {
+    "ja": "語彙にありません",
+    "ko": "어휘에 없음",
+    "es": "no está en el vocabulario",
+    "pt": "não está no vocabulário",
+    "ru": "нет в словаре",
+    "fr": "absent du vocabulaire",
+    "de": "nicht im Vokabular"
+  },
+  "Add back": {
+    "ja": "戻す",
+    "ko": "다시 추가",
+    "es": "Volver a añadir",
+    "pt": "Adicionar de volta",
+    "ru": "Вернуть",
+    "fr": "Rajouter",
+    "de": "Wieder hinzufügen"
   },
   "Always replace “{0}” with {1}": {
     "ja": "今後「{0}」を常に {1} に置き換える",
@@ -7636,15 +7708,6 @@ extension Translations {
     "ru": "Поиск провайдеров",
     "fr": "Rechercher des fournisseurs",
     "de": "Anbieter suchen"
-  },
-  "Search learned terms": {
-    "ja": "学習した語を検索",
-    "ko": "학습한 단어 검색",
-    "es": "Buscar términos aprendidos",
-    "pt": "Buscar termos aprendidos",
-    "ru": "Поиск выученных слов",
-    "fr": "Rechercher les termes appris",
-    "de": "Gelernte Begriffe suchen"
   },
   "Search snippets": {
     "ja": "スニペットを検索",

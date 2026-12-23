@@ -827,60 +827,32 @@ final class AppSettings: ObservableObject {
         return added
     }
 
-    /// What `forget` took out (WO-68): the learned term, and the vocabulary's entry for it if there was one.
-    struct ForgottenTerm {
-        let learned: UndoableRemoval<LearnedTerm>?
-        let vocabulary: UndoableRemoval<String>?
-        let key: String
+    /// The vocabulary, the learned words and the forgotten ones, as `WordList` removes and restores them.
+    private var words: WordList.Words {
+        get { WordList.Words(vocabulary: vocabularyList, learned: learnedTerms, forgotten: forgottenTerms) }
+        set {
+            if newValue.learned != learnedTerms { replaceLearnedTerms(newValue.learned) }
+            if newValue.forgotten != forgottenTerms { replaceForgottenTerms(newValue.forgotten) }
+            if newValue.vocabulary != vocabularyList { vocabulary = newValue.vocabulary.joined(separator: ", ") }
+        }
     }
 
-    /// Removes a learned term from the vocabulary and makes sure it isn't learned again. What it returns undoes it
-    /// (`restoreForgotten`, WO-68).
-    @discardableResult
-    func forget(_ learned: LearnedTerm) -> ForgottenTerm {
-        let key = learned.term.lowercased()
-        let removal = UndoableRemoval<LearnedTerm>.remove(from: &learnedTerms) { $0.term.lowercased() == key }
-        learnedTerms.removeAll { $0.term.lowercased() == key }
-        forgottenTerms.insert(key)
-        UserDefaults.standard.set(Array(forgottenTerms), forKey: "forgottenVocabulary")
-        var list = vocabularyList
-        let entry = UndoableRemoval<String>.remove(from: &list) { $0.lowercased() == key }
-        if entry != nil {
-            vocabulary = list.filter { $0.lowercased() != key }.joined(separator: ", ")
-        }
-        saveLearnedTerms()
-        return ForgottenTerm(learned: removal, vocabulary: entry, key: key)
+    /// ✕ on a word (WO-179): gone from the vocabulary and, if it was learned, from the learned words, and not learned
+    /// again. What it returns undoes it (`restoreWord`).
+    func removeWord(_ row: WordList.Row) -> WordList.Removal? {
+        var words = self.words
+        guard let removal = WordList.remove(row, from: &words) else { return nil }
+        self.words = words
+        return removal
     }
 
-    /// Undo for `forget` (WO-68): the learned term back at its place, its vocabulary entry back at its own, and the term
-    /// learnable again. Returns whether anything went back (nothing does once it has run out).
+    /// Undo for `removeWord`: the word back in both lists at its places, unless it has run out.
     @discardableResult
-    func restoreForgotten(_ forgotten: ForgottenTerm) -> Bool {
-        if let removedAt = forgotten.learned?.removedAt ?? forgotten.vocabulary?.removedAt,
-           Date().timeIntervalSince(removedAt) >= UndoableRemovals.lifetime {
-            return false
-        }
-        var changed = false
-        if let removal = forgotten.learned {
-            var terms = learnedTerms
-            if removal.restore(into: &terms, isSame: { $0.term.lowercased() == $1.term.lowercased() }) != nil {
-                learnedTerms = terms
-                saveLearnedTerms()
-                changed = true
-            }
-        }
-        if let entry = forgotten.vocabulary {
-            var list = vocabularyList
-            if entry.restore(into: &list, isSame: { $0.lowercased() == $1.lowercased() }) != nil {
-                vocabulary = list.joined(separator: ", ")
-                changed = true
-            }
-        }
-        if forgottenTerms.remove(forgotten.key) != nil {
-            UserDefaults.standard.set(Array(forgottenTerms), forKey: "forgottenVocabulary")
-            changed = true
-        }
-        return changed
+    func restoreWord(_ removal: WordList.Removal) -> Bool {
+        var words = self.words
+        guard WordList.restore(removal, to: &words) else { return false }
+        self.words = words
+        return true
     }
 
     /// Adds an imported file's new terms to the vocabulary, leaving out ones already in it (ignoring case) and ones
@@ -1109,14 +1081,6 @@ extension AppSettings {
             }
         }
     }
-}
-
-/// A vocabulary term learned from the user fixing a dictation, with what recognition heard instead.
-struct LearnedTerm: Codable, Identifiable, Equatable {
-    var term: String
-    var heardAs: [String]
-    var date: Date
-    var id: String { term }
 }
 
 enum LaunchAtLogin {

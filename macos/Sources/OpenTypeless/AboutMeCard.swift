@@ -10,8 +10,17 @@ import TypelessCore
 enum AboutMeText {
     static var heading: String { L("关于我", "About me") }
 
-    /// Where it's used, under the card and as the link's tooltip.
+    /// Where it's used, under the card and as the link's tooltip once there's a name.
     static var caption: String { L("你的模式和「提问」会用到这些，整理不会。", "Your modes and Ask use this. Clean-up doesn't.") }
+
+    /// The mode editor's link to the card: "About me ›", or "Add your name ›" while there's neither a name nor a sign-off
+    /// (WO-203), which its tooltip gives the reason for.
+    static func link(_ about: AboutMe) -> (title: String, help: String) {
+        if about.signs { return (title: heading + " ›", help: caption) }
+        return (title: L("填写你的名字", "Add your name") + " ›",
+                help: L("落款需要你的名字。你的模式和「提问」会用到，整理不会。",
+                        "A sign-off needs your name. Your modes and Ask use it, clean-up doesn't."))
+    }
 
     static func title(_ field: AboutMe.Field) -> String {
         switch field {

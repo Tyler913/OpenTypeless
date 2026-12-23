@@ -1250,8 +1250,8 @@ public static class UISnapshots
 
     /// <summary>
     /// WO-195 (with <c>--history-long</c>, en-light-used): <c>keys-mode-examples-&lt;lang&gt;.png</c>, the sample Email
-    /// reply's editor at the size the window opens at, scrolled to its two examples under the instruction, their fold open.
-    /// Nothing is saved. As macOS.
+    /// reply's editor at the size the window opens at, scrolled to its two examples under the instruction, their fold open;
+    /// the second has one field filled and says so (WO-203). Nothing is saved. As macOS.
     /// </summary>
     private static async Task CaptureModeExamples(SettingsWindow window, string directory, AppLanguage language, List<string> log)
     {
@@ -1262,7 +1262,7 @@ public static class UISnapshots
             [
                 new("um tell Jo I'm running ten minutes late, sorry",
                     "Hi Jo,\n\nI'm running ten minutes late. Sorry about that.\n\nBest,\nSam"),
-                new("ask Priya if the invoice went out", "Hi Priya,\n\nHas the invoice gone out?\n\nBest,\nSam"),
+                new("ask Priya if the invoice went out"),
             ]),
         };
         var restore = AppSettings.Shared.ShowSnapshotModes([email, .. SampleModes.Skip(1)], SampleModeKeys);

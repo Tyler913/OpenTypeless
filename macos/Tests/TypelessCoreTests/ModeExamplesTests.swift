@@ -67,6 +67,14 @@ import Testing
         for refusal in ModeExamples.Refusal.allCases { #expect(!refusal.message.isEmpty) }
     }
 
+    /// A pair that isn't used yet names the field that's still to be filled (WO-203).
+    @Test func onePairHalfFilledSaysWhatsMissing() throws {
+        for item in try Self.cases()["missing"] as! [[String: Any]] {
+            let example = Self.of(item["example"] as! [String: String])
+            #expect(ModeExamples.missing(example)?.rawValue == item["missing"] as? String, "\(item["name"]!)")
+        }
+    }
+
     /// Undo puts one back where it was, or as near as there is; never past the limit.
     @Test func undoPutsOneBack() {
         #expect(ModeExamples.inserting(Self.late, at: 0, in: [Self.invoice]) == [Self.late, Self.invoice])

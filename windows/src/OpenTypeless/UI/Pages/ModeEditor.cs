@@ -122,10 +122,9 @@ internal sealed class ModeEditor : UserControl
         _instructionCount.VerticalAlignment = VerticalAlignment.Center;
         head.Children.Add(_instructionCount);
         // Who is speaking, which the instruction can call for (WO-186); no taller than the label.
-        var aboutMe = Sheet.Link(AboutMeText.Heading + " ›", () => _window.Land(AboutMeText.Anchor));
+        var aboutMe = AboutMeText.Link(_settings, anchor => _window.Land(anchor));
         aboutMe.MinHeight = 0;
         aboutMe.Height = Space.L + Space.XS;
-        ToolTipService.SetToolTip(aboutMe, AboutMeText.Caption);
         Grid.SetColumn(aboutMe, 2);
         head.Children.Add(aboutMe);
         text.Body.Add(new StackPanel

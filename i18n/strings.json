@@ -5912,6 +5912,15 @@
     "fr": "Ce que je veux",
     "de": "Was ich möchte"
   },
+  "Not used until “{0}” is filled in too.": {
+    "ja": "「{0}」も入力すると使われます。",
+    "ko": "“{0}”도 채워야 사용됩니다.",
+    "es": "No se usa hasta que también rellenes «{0}».",
+    "pt": "Só é usado quando “{0}” também estiver preenchido.",
+    "ru": "Не используется, пока не заполнено и поле «{0}».",
+    "fr": "Utilisé seulement une fois « {0} » rempli aussi.",
+    "de": "Wird erst verwendet, wenn auch „{0}“ ausgefüllt ist."
+  },
   "Remove example": {
     "ja": "例を削除",
     "ko": "예시 제거",
@@ -10987,6 +10996,24 @@
     "ru": "Это используют ваши режимы и «Спросить». Обработка — нет.",
     "fr": "Vos modes et Demander s’en servent. Le nettoyage, non.",
     "de": "Deine Modi und Fragen nutzen das. Die Bereinigung nicht."
+  },
+  "Add your name": {
+    "ja": "名前を追加",
+    "ko": "이름 추가",
+    "es": "Añade tu nombre",
+    "pt": "Adicione seu nome",
+    "ru": "Добавьте своё имя",
+    "fr": "Ajoutez votre nom",
+    "de": "Namen hinzufügen"
+  },
+  "A sign-off needs your name. Your modes and Ask use it, clean-up doesn't.": {
+    "ja": "結びの言葉には名前が必要です。自分のモードと「質問する」で使われ、整形では使われません。",
+    "ko": "맺음말에는 이름이 필요합니다. 내 모드와 “질문하기”가 사용하고, 다듬기는 사용하지 않습니다.",
+    "es": "Una despedida necesita tu nombre. Lo usan tus modos y Preguntar; la limpieza, no.",
+    "pt": "Uma despedida precisa do seu nome. Seus modos e Perguntar o usam; a limpeza, não.",
+    "ru": "Для подписи нужно ваше имя. Его используют ваши режимы и «Спросить», а обработка — нет.",
+    "fr": "Une formule de fin a besoin de votre nom. Vos modes et Demander s’en servent, pas le nettoyage.",
+    "de": "Eine Grußformel braucht deinen Namen. Deine Modi und Fragen nutzen ihn, die Bereinigung nicht."
   },
   "Your name": {
     "ja": "あなたの名前",

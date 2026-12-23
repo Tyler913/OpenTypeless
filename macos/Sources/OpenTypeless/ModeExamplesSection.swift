@@ -152,8 +152,9 @@ struct ModeExamplesSection: View {
     }
 }
 
-/// A pair's two fields, each with its name, a counter near its limit, and the first with the pair's ✕. What's typed is the
-/// view's own until it's handed on, so taking the pair away can't pull its text from under a field.
+/// A pair's two fields, each with its name, a counter near its limit, and the first with the pair's ✕; under them, while
+/// one is empty, that the pair isn't used yet (WO-203). What's typed is the view's own until it's handed on, so taking the
+/// pair away can't pull its text from under a field.
 private struct ModeExampleFields: View {
     /// The field that takes the keyboard as the pair appears.
     let focus: ModeExamples.Field?
@@ -179,6 +180,12 @@ private struct ModeExampleFields: View {
             head(.wanted, count: wanted.count) { EmptyView() }
                 .padding(.top, Space.xs)
             field(.wanted, $wanted)
+            if let missing = ModeExamples.missing(ModeExample(said: said, wanted: wanted)) {
+                Text(ModeExamplesText.unused(missing))
+                    .textStyle(.detail)
+                    .foregroundStyle(Sheet.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
         .background { if focus != nil, !UISnapshots.active { ScrollsIntoView().accessibilityHidden(true) } }
         .accessibilityElement(children: .contain)
@@ -245,6 +252,12 @@ enum ModeExamplesText {
         case .said: return L("我说的", "What I say")
         case .wanted: return L("我想要的", "What I want")
         }
+    }
+
+    /// Under a pair with one field filled (WO-203): a request carries it once the other is too.
+    static func unused(_ missing: ModeExamples.Field) -> String {
+        let field = name(missing)
+        return L("填好「\(field)」后才会用到这个示例。", "Not used until “\(field)” is filled in too.")
     }
 
     static var help: String {

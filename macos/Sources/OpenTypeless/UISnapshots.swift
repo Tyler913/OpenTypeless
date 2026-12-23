@@ -1184,16 +1184,15 @@ enum UISnapshots {
     }
 
     /// WO-195 (with `--history-long`, en-light-used): `keys-mode-examples-<lang>.png`, the sample Email reply's editor at the
-    /// size the window opens at, scrolled to its two examples under the instruction, their fold open. Nothing is saved. As
-    /// Windows.
+    /// size the window opens at, scrolled to its two examples under the instruction, their fold open; the second has one
+    /// field filled and says so (WO-203). Nothing is saved. As Windows.
     private static func captureModeExamples(language: AppLanguage, controller: SessionController, dir: URL) throws {
         var email = sampleModes[0]
         email.instruction = contextSampleInstruction
         email.examples = [
             ModeExample(said: "um tell Jo I'm running ten minutes late, sorry",
                         wanted: "Hi Jo,\n\nI'm running ten minutes late. Sorry about that.\n\nBest,\nSam"),
-            ModeExample(said: "ask Priya if the invoice went out",
-                        wanted: "Hi Priya,\n\nHas the invoice gone out?\n\nBest,\nSam"),
+            ModeExample(said: "ask Priya if the invoice went out"),
         ]
         let restore = AppSettings.shared.showSnapshotModes([email] + Array(sampleModes.dropFirst()), keys: sampleModeKeys)
         defer { restore() }

@@ -46,6 +46,17 @@
         ]
       },
       "text": "Nous aurions besoin de 25 chaises ainsi que de la grande salle."
+    },
+    {
+      "name": "une ligne avant le texte",
+      "parts": [
+        "euh le brouillon est prêt on l'envoie vendredi"
+      ],
+      "cleanup": [
+        "Voici le texte corrigé :\n\n",
+        "Le brouillon est prêt, on l'envoie vendredi."
+      ],
+      "text": "Le brouillon est prêt, on l'envoie vendredi."
     }
   ]
 }

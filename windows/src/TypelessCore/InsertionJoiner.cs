@@ -45,7 +45,7 @@ public static class InsertionJoiner
         // The cursor is inside a word: what the speaker meant there can't be told.
         if (previousKind == Kind.Word && next is { } n && KindOf(n, previous) == Kind.Word) return unchanged;
         // Japanese doesn't put spaces around Latin words the way Chinese text does here.
-        var japanese = before.EnumerateRunes().Any(IsKana) || text.EnumerateRunes().Any(IsKana) || after.EnumerateRunes().Any(IsKana);
+        var japanese = TranscriptJoiner.IsJapanese(before, text, after);
         Rune? mark = null;
         for (var i = left.Count - 1; i >= 0; i--)
         {
@@ -120,13 +120,7 @@ public static class InsertionJoiner
 
     /// <summary>Scripts written without spaces between words: Han in every plane, kana, bopomofo, and full-width forms.</summary>
     private static bool IsWithoutSpaces(Rune r) =>
-        TranscriptJoiner.JoinsWithoutSpace(r) || IsHan(r) || IsKana(r) || r.Value is >= 0x3100 and <= 0x312F or >= 0x31A0 and <= 0x31BF;
-
-    private static bool IsHan(Rune r) => r.Value is >= 0x3400 and <= 0x4DBF or >= 0x4E00 and <= 0x9FFF or >= 0xF900 and <= 0xFAFF
-        or >= 0x20000 and <= 0x323AF; // extensions B and on, and the compatibility supplement
-
-    private static bool IsKana(Rune r) => r.Value is >= 0x3040 and <= 0x30FF or >= 0x31F0 and <= 0x31FF or >= 0xFF66 and <= 0xFF9F
-        or >= 0x1B000 and <= 0x1B16F;
+        TranscriptJoiner.JoinsWithoutSpace(r) || TranscriptJoiner.IsHan(r.Value) || TranscriptJoiner.IsKana(r.Value) || r.Value is >= 0x3100 and <= 0x312F or >= 0x31A0 and <= 0x31BF;
 
     private static Rune? SecondLast(List<Rune> runes) => runes.Count >= 2 ? runes[^2] : null;
 
@@ -134,14 +128,14 @@ public static class InsertionJoiner
 
     /// <summary>
     /// Whether a space belongs between two neighbouring characters: between words, after closing punctuation, and
-    /// between Chinese and Latin letters or digits, as the clean-up prompt writes them ("用 SwiftUI 写"). Never next to a
+    /// between Chinese and Latin letters or digits (<see cref="TranscriptJoiner.SpacedFromLatin"/>). Never next to a
     /// space, a line break, an opening bracket or quote, or between CJK characters.
     /// </summary>
     private static bool NeedsSpace(Rune a, Kind ka, Rune b, Kind kb, bool japanese) => (ka, kb) switch
     {
         (Kind.Word, Kind.Word) or (Kind.Closing, Kind.Word) => true,
-        (Kind.Cjk, Kind.Word) => !japanese && IsHan(a),
-        (Kind.Word, Kind.Cjk) => !japanese && IsHan(b),
+        (Kind.Cjk, Kind.Word) => TranscriptJoiner.SpacedFromLatin(a.Value, japanese),
+        (Kind.Word, Kind.Cjk) => TranscriptJoiner.SpacedFromLatin(b.Value, japanese),
         _ => false,
     };
 

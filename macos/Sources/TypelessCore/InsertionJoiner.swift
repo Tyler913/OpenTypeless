@@ -34,7 +34,7 @@ public enum InsertionJoiner {
         // The cursor is inside a word: what the speaker meant there can't be told.
         if previousKind == .word, let next, kind(next, after: previous) == .word { return unchanged }
         // Japanese doesn't put spaces around Latin words the way Chinese text does here.
-        let japanese = [before, text, after].contains { $0.unicodeScalars.contains(where: isKana) }
+        let japanese = TranscriptJoiner.isJapanese([before, text, after])
         let mark = left.last { kind($0, after: nil) != .space }
         var body = text
         var changes: [String] = []
@@ -106,38 +106,23 @@ public enum InsertionJoiner {
 
     /// Scripts written without spaces between words: Han in every plane, kana, bopomofo, and full-width forms.
     private static func isWithoutSpaces(_ s: Unicode.Scalar) -> Bool {
-        if TranscriptJoiner.joinsWithoutSpace(s) || isHan(s) || isKana(s) { return true }
+        if TranscriptJoiner.joinsWithoutSpace(s) || TranscriptJoiner.isHan(s.value) || TranscriptJoiner.isKana(s.value) { return true }
         switch s.value {
         case 0x3100...0x312F, 0x31A0...0x31BF: return true // bopomofo
         default: return false
         }
     }
 
-    private static func isHan(_ s: Unicode.Scalar) -> Bool {
-        switch s.value {
-        case 0x3400...0x4DBF, 0x4E00...0x9FFF, 0xF900...0xFAFF,
-             0x20000...0x323AF: true // extensions B and on, and the compatibility supplement
-        default: false
-        }
-    }
-
-    private static func isKana(_ s: Unicode.Scalar) -> Bool {
-        switch s.value {
-        case 0x3040...0x30FF, 0x31F0...0x31FF, 0xFF66...0xFF9F, 0x1B000...0x1B16F: true
-        default: false
-        }
-    }
-
     // MARK: Rules
 
     /// Whether a space belongs between two neighbouring characters: between words, after closing punctuation, and
-    /// between Chinese and Latin letters or digits, as the clean-up prompt writes them ("用 SwiftUI 写"). Never next to a
+    /// between Chinese and Latin letters or digits (`TranscriptJoiner.spacedFromLatin`). Never next to a
     /// space, a line break, an opening bracket or quote, or between CJK characters.
     private static func needsSpace(_ a: Unicode.Scalar, _ ka: Kind, _ b: Unicode.Scalar, _ kb: Kind, japanese: Bool) -> Bool {
         switch (ka, kb) {
         case (.word, .word), (.closing, .word): true
-        case (.cjk, .word): !japanese && isHan(a)
-        case (.word, .cjk): !japanese && isHan(b)
+        case (.cjk, .word): TranscriptJoiner.spacedFromLatin(a.value, japanese: japanese)
+        case (.word, .cjk): TranscriptJoiner.spacedFromLatin(b.value, japanese: japanese)
         default: false
         }
     }

@@ -80,6 +80,7 @@ public enum SpokenLayout {
     public static func apply(_ transcript: String) -> String {
         let pieces = clauses(of: Array(transcript))
         guard pieces.contains(where: { lineBreaks(for: $0.clause) != nil }) else { return transcript }
+        let japanese = TranscriptJoiner.isJapanese([transcript])
         var result = ""
         var afterBreak = false
         for (index, piece) in pieces.enumerated() {
@@ -92,21 +93,27 @@ public enum SpokenLayout {
             let clause = afterBreak ? String(piece.clause.drop { $0.isWhitespace && !$0.isNewline }) : piece.clause
             result += clause
             let next = pieces[(index + 1)...].lazy.compactMap { $0.clause.first(where: { !$0.isWhitespace }) }.first
-            result += withoutLineBreaks(piece.separator, after: result.last, before: next)
+            result += withoutLineBreaks(piece.separator, after: result.last, before: next, japanese: japanese)
             afterBreak = false
         }
         return result
     }
 
     /// `separator` with the line breaks speech recognition put in (and the spaces around them) as one space, or none where
-    /// the text on either side is Chinese or Japanese, or at the end.
-    static func withoutLineBreaks(_ separator: String, after previous: Character?, before next: Character?) -> String {
+    /// the text on either side is Chinese or Japanese (but for Chinese next to a Latin word, see
+    /// `TranscriptJoiner.spacedFromLatin`), or at the end.
+    static func withoutLineBreaks(_ separator: String, after previous: Character?, before next: Character?,
+                                  japanese: Bool = false) -> String {
         guard separator.contains(where: \.isNewline) else { return separator }
         let kept = String(separator.filter { !$0.isWhitespace })
         let joins = { (character: Character?) in
             character?.unicodeScalars.first.map(TranscriptJoiner.joinsWithoutSpace) ?? true
         }
         let lastKept = kept.last ?? previous
+        if let a = lastKept?.unicodeScalars.first?.value, let b = next?.unicodeScalars.first?.value {
+            if SnippetExpander.isLatinWord(a), TranscriptJoiner.spacedFromLatin(b, japanese: japanese) { return kept + " " }
+            if SnippetExpander.isLatinWord(b), TranscriptJoiner.spacedFromLatin(a, japanese: japanese) { return kept + " " }
+        }
         return joins(lastKept) || joins(next) ? kept : kept + " "
     }
 

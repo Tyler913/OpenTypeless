@@ -332,10 +332,12 @@ public static class SegmentedPolish
     /// </summary>
     public static string Join(IEnumerable<string> texts, IReadOnlyList<int>? breaks = null)
     {
+        var all = texts.ToList();
+        var japanese = TranscriptJoiner.IsJapanese(all);
         var result = "";
         var previous = "";
         var index = -1;
-        foreach (var text in texts)
+        foreach (var text in all)
         {
             index++;
             var part = text.Trim();
@@ -343,7 +345,7 @@ public static class SegmentedPolish
             var dictated = breaks != null && index < breaks.Count ? breaks[index] : 0;
             if (result.Length > 0 && dictated > 0) result += new string('\n', dictated) + part;
             else if (result.Length > 0 && (previous.Contains('\n') || part.Contains('\n'))) result += "\n\n" + part;
-            else result = TranscriptJoiner.Join([result, part]);
+            else result = TranscriptJoiner.Join([result, part], japanese);
             previous = part;
         }
         return result;

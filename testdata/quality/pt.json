@@ -38,6 +38,17 @@
         ]
       },
       "text": "Poderia me enviar os números hoje, por favor?"
+    },
+    {
+      "name": "uma linha antes do texto",
+      "parts": [
+        "é o rascunho está pronto e mandamos na sexta"
+      ],
+      "cleanup": [
+        "Aqui está o texto corrigido:\n\n",
+        "O rascunho está pronto e mandamos na sexta."
+      ],
+      "text": "O rascunho está pronto e mandamos na sexta."
     }
   ]
 }

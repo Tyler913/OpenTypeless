@@ -69,7 +69,7 @@
       "id": "no-match-inside-a-character",
       "snippets": [{ "trigger": "か", "expansion": "KA" }],
       "text": "がか",
-      "expected": "が KA"
+      "expected": "がKA"
     },
     {
       "id": "composed-trigger-decomposed-text",
@@ -94,6 +94,18 @@
       "snippets": [{ "trigger": "email", "expansion": "E" }],
       "text": "𠮷email和吉email",
       "expected": "𠮷 E 和吉 E"
+    },
+    {
+      "id": "no-space-in-japanese",
+      "snippets": [{ "trigger": "メール", "expansion": "sam@example.com" }],
+      "text": "予約はメールに、確認もメール宛です",
+      "expected": "予約はsam@example.comに、確認もsam@example.com宛です"
+    },
+    {
+      "id": "chinese-with-a-japanese-word",
+      "snippets": [{ "trigger": "email", "expansion": "sam@example.com" }],
+      "text": "把ありがとう发到email吧",
+      "expected": "把ありがとう发到 sam@example.com 吧"
     },
     {
       "id": "punctuation-after-a-space",

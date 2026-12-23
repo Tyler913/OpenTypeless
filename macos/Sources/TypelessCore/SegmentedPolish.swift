@@ -291,6 +291,7 @@ public enum SegmentedPolish {
     /// the last item of a list. `breaks`: the line breaks the speaker dictated before each text (see `SpokenLayout`),
     /// where a long transcript was split at them: exactly those go back in.
     public static func join(_ texts: [String], breaks: [Int] = []) -> String {
+        let japanese = TranscriptJoiner.isJapanese(texts)
         var result = ""
         var previous = ""
         for (index, text) in texts.enumerated() {
@@ -302,7 +303,7 @@ public enum SegmentedPolish {
             } else if !result.isEmpty, previous.contains("\n") || part.contains("\n") {
                 result += "\n\n" + part
             } else {
-                result = TranscriptJoiner.join([result, part])
+                result = TranscriptJoiner.join([result, part], japanese: japanese)
             }
             previous = part
         }

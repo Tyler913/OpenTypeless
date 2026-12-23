@@ -87,6 +87,16 @@
       "output": "第一点：性能。\n\n第二点：安全。"
     },
     {
+      "id": "zh-recognised-line-break-before-english",
+      "input": "页面是用\nSwiftUI\n写的，换行，周五发",
+      "output": "页面是用 SwiftUI 写的，\n周五发"
+    },
+    {
+      "id": "ja-recognised-line-break-before-english",
+      "input": "ページは\nSwiftUI\nで書きました。改行。金曜日に送ります。",
+      "output": "ページはSwiftUIで書きました。\n金曜日に送ります。"
+    },
+    {
       "id": "zh-filler-clause",
       "input": "嗯，换行，好的",
       "output": "嗯，\n好的"

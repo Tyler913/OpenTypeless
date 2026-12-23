@@ -1,0 +1,37 @@
+{
+  "_comment": "Joining what the speech model or the clean-up answered part by part (TranscriptJoiner), shared by the macOS and Windows tests (WO-214): Chinese is spaced from Latin words and numbers as the clean-up writes it, Japanese isn't. japanese: whether a text is Japanese for that.",
+  "cases": [
+    {"id": "chinese", "parts": ["我想做一个", "语音输入软件。"], "text": "我想做一个语音输入软件。"},
+    {"id": "chinese-then-english", "parts": ["这个页面是用", "SwiftUI 写的"], "text": "这个页面是用 SwiftUI 写的"},
+    {"id": "english-then-chinese", "parts": ["用 SwiftUI", "写界面"], "text": "用 SwiftUI 写界面"},
+    {"id": "chinese-then-a-number", "parts": ["一共", "20 个页面"], "text": "一共 20 个页面"},
+    {"id": "chinese-after-a-comma", "parts": ["我们用，", "SwiftUI 写"], "text": "我们用，SwiftUI 写"},
+    {"id": "supplementary-han", "parts": ["去𠮷", "Python 很好用"], "text": "去𠮷 Python 很好用"},
+    {"id": "japanese-then-english", "parts": ["このページは", "SwiftUIで書きました"], "text": "このページはSwiftUIで書きました"},
+    {"id": "kanji-in-japanese", "parts": ["明日の会議", "Zoomで大丈夫です"], "text": "明日の会議Zoomで大丈夫です"},
+    {"id": "kana-in-another-part", "parts": ["会議", "Zoom", "でお願いします"], "text": "会議Zoomでお願いします"},
+    {"id": "a-japanese-word-in-chinese", "parts": ["我们把ありがとう发给", "Dana"], "text": "我们把ありがとう发给 Dana"},
+    {"id": "korean", "parts": ["오늘은", "OpenTypeless"], "text": "오늘은 OpenTypeless"},
+    {"id": "korean-after-han", "parts": ["漢字", "한글"], "text": "漢字한글"},
+    {"id": "english", "parts": ["Hello there", "general Kenobi."], "text": "Hello there general Kenobi."},
+    {"id": "a-mark-that-opens", "parts": ["Está listo.", "¿Lo mandamos?", "(sí)", ", hoy"], "text": "Está listo. ¿Lo mandamos? (sí), hoy"},
+    {"id": "a-straight-quotation-mark-that-opens", "parts": ["She said", "\"yes\" at once"], "text": "She said \"yes\" at once"},
+    {"id": "a-straight-quotation-mark-that-closes", "parts": ["She said \"yes", "\", and left"], "text": "She said \"yes\", and left"},
+    {"id": "a-number-sign", "parts": ["see issue", "#12"], "text": "see issue #12"},
+    {"id": "after-an-opening-bracket", "parts": ["the draft (", "second version) is ready"], "text": "the draft (second version) is ready"},
+    {"id": "after-an-inverted-mark", "parts": ["¿", "Lo mandamos?"], "text": "¿Lo mandamos?"},
+    {"id": "percent", "parts": ["about 20", "% of it"], "text": "about 20% of it"},
+    {"id": "empty-parts", "parts": ["", " a ", " "], "text": "a"}
+  ],
+  "japanese": [
+    {"text": "Claudeに聞く", "japanese": true},
+    {"text": "会議室はどこですか", "japanese": true},
+    {"text": "東京都渋谷区", "japanese": false},
+    {"text": "我们用 Claude 写", "japanese": false},
+    {"text": "他说ありがとう给我听", "japanese": false},
+    {"text": "這個の字是日文", "japanese": false},
+    {"text": "ｸﾛｰﾄﾞ", "japanese": true},
+    {"text": "Hello", "japanese": false},
+    {"text": "오늘은", "japanese": false}
+  ]
+}

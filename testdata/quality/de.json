@@ -52,6 +52,17 @@
       "after": " treffen.",
       "common": [],
       "text": " am Freitag Nachmittag"
+    },
+    {
+      "name": "eine Zeile vor dem Text",
+      "parts": [
+        "ähm der entwurf ist fertig wir schicken ihn am freitag"
+      ],
+      "cleanup": [
+        "Hier ist der bereinigte Text:\n\n",
+        "Der Entwurf ist fertig, wir schicken ihn am Freitag."
+      ],
+      "text": "Der Entwurf ist fertig, wir schicken ihn am Freitag."
     }
   ]
 }

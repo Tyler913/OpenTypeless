@@ -47,6 +47,17 @@
       },
       "fault": "number",
       "text": "La factura vence el 15 del mes que viene. Le agradecería que la abonara a tiempo."
+    },
+    {
+      "name": "una línea antes del texto",
+      "parts": [
+        "eh el borrador está listo y lo mandamos el viernes"
+      ],
+      "cleanup": [
+        "Aquí tienes el texto corregido:\n\n",
+        "El borrador está listo y lo mandamos el viernes."
+      ],
+      "text": "El borrador está listo y lo mandamos el viernes."
     }
   ]
 }

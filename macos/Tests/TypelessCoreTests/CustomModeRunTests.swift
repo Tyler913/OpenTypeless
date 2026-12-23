@@ -46,7 +46,7 @@ final class CustomModeServer: URLProtocol {
 
     private func respond(_ behaviour: Behaviour) {
         if behaviour.breaks { return breakOff(behaviour.text) }
-        let escaped = behaviour.text.replacingOccurrences(of: "\"", with: "\\\"")
+        let escaped = behaviour.text.replacingOccurrences(of: "\"", with: "\\\"").replacingOccurrences(of: "\n", with: "\\n")
         let data = behaviour.status != 200
             ? Data(#"{"error":{"message":"upstream down"}}"#.utf8)
             : Data("data: {\"choices\":[{\"delta\":{\"content\":\"\(escaped)\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n".utf8)

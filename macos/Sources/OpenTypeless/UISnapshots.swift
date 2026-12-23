@@ -1431,7 +1431,7 @@ enum UISnapshots {
     /// `--live`, before the first window: a regular app that has finished launching and asks to be active. The snapshots
     /// run before (instead of) `app.run()`, so nothing else would finish launching, and an accessory app that never did
     /// is left in the background: its windows are captured grey, as windows of an inactive app.
-    private static func prepareLiveApp() {
+    static func prepareLiveApp() {
         NSApp.setActivationPolicy(.regular)
         NSApp.finishLaunching()
         requestActivation()
@@ -1439,7 +1439,7 @@ enum UISnapshots {
 
     /// Asks to be the active app: the cooperative `activate()` first (macOS 14+), the old forced request if that
     /// isn't granted within a second.
-    private static func requestActivation() {
+    static func requestActivation() {
         NSApp.activate()
         if !pumpEvents(for: 1, until: { NSApp.isActive }) {
             NSApp.activate(ignoringOtherApps: true)
@@ -1450,7 +1450,7 @@ enum UISnapshots {
     /// window server reports activation and key-window changes as events, which a bare `RunLoop.run` leaves queued.
     /// Returns whether `done` held in time.
     @discardableResult
-    private static func pumpEvents(for seconds: TimeInterval, until done: () -> Bool = { false }) -> Bool {
+    static func pumpEvents(for seconds: TimeInterval, until done: () -> Bool = { false }) -> Bool {
         let deadline = Date().addingTimeInterval(seconds)
         while !done() {
             let now = Date()

@@ -545,6 +545,17 @@ public sealed class StylePage : PageBase
         _nothingRow.Visibility = any || (query.Length == 0 && _words.Count == 0) ? Visibility.Collapsed : Visibility.Visible;
     }
 
+    /// <summary>
+    /// What a keystroke that leaves <paramref name="text"/> in the field does, all of it at once, for UIMeasure: WinUI says
+    /// that the text changed only later (and then finds nothing left to do).
+    /// </summary>
+    internal void Type(string text)
+    {
+        _addTerm.Text = text;
+        FilterTerms();
+        UpdateLayout();
+    }
+
     /// <summary>A segment: "Learned 14".</summary>
     private string FilterLabel(WordFilter filter)
     {

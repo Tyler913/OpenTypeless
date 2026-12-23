@@ -31,6 +31,7 @@ from coverage_summary import dotnet_rows, swift_rows
 import dictation_audio
 import fake_provider
 import run_dictation
+import run_measurements
 import run_ondevice
 import run_snapshots
 import check_snapshots
@@ -2711,6 +2712,184 @@ class DictationChecks(unittest.TestCase):
         self.assertIn("-baseURLs", arguments)
         self.assertEqual(arguments[arguments.index("-baseURLs") + 1], '{"openrouter" = "http://127.0.0.1:1/api/v1";}')
         self.assertEqual(arguments[arguments.index("-sttBackupEnabled") + 1], "NO")
+
+
+class MeasurementChecks(unittest.TestCase):
+    """WO-208: what the user waits for is measured and told; the fence is off until its numbers are in."""
+
+    def budgets(self, **measured):
+        budgets = json.loads(run_measurements.BUDGETS.read_text(encoding="utf-8"))
+        for key, value in measured.items():
+            budgets[key]["measured"]["windows"] = value
+        return budgets
+
+    def times(self, **changed):
+        times = {key: [float(budget["target"]) / 4] * count for (key, _, count, _), budget in
+                 zip(run_measurements.METRICS, (self.budgets()[key] for key, *_ in run_measurements.METRICS))}
+        return times | changed
+
+    def report(self, times, budgets, problems=(), notes=()):
+        """(whether it passes, the table, what was printed, measurements.json)"""
+        with tempfile.TemporaryDirectory() as folder:
+            output, summary = Path(folder), Path(folder) / "step.md"
+            printed = io.StringIO()
+            with patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": str(summary)}), contextlib.redirect_stdout(printed):
+                passes = run_measurements.report("windows", times, list(notes), list(problems), budgets, output)
+            return (passes, summary.read_text(encoding="utf-8"), printed.getvalue(),
+                    json.loads((output / "measurements.json").read_text(encoding="utf-8")))
+
+    def test_the_orders_targets_are_in_the_file(self):
+        budgets = self.budgets()
+        self.assertEqual({key: budgets[key]["target"] for key, *_ in run_measurements.METRICS},
+                         {"release_to_request": 30, "last_token_to_text": 50, "settings_open": 300, "words_open": 150,
+                          "words_keystroke": 16, "history_open": 300})
+        self.assertEqual(set(budgets), {"about"} | {key for key, *_ in run_measurements.METRICS})
+        for key, *_ in run_measurements.METRICS:
+            self.assertEqual(set(budgets[key]["measured"]), set(run_measurements.PLATFORMS), key)
+
+    def test_percentiles_are_values_that_were_measured(self):
+        self.assertEqual(run_measurements.percentile(range(1, 31), 0.95), 29)
+        self.assertEqual(run_measurements.percentile(range(1, 11), 0.95), 10)
+        self.assertEqual(run_measurements.percentile([7], 0.95), 7)
+        self.assertEqual(run_measurements.summarize([3, 1, 2]), {"median": 2, "p95": 3, "max": 3, "count": 3})
+
+    def test_without_a_measured_value_a_slow_number_is_only_told(self):
+        budgets = self.budgets(**{key: None for key, *_ in run_measurements.METRICS})
+        passes, table, printed, saved = self.report(self.times(settings_open=[5000.0] * 10), budgets)
+        self.assertTrue(passes)
+        self.assertIn("| Settings opens | 5000.0 ms | 5000.0 ms | 300 ms | median 5000.0 ms | off | ⚠️ over target |", table)
+        self.assertNotIn("::error", printed)
+        self.assertEqual(saved["summary"]["settings_open"]["median"], 5000)
+        self.assertEqual(saved["failed"], [])
+
+    def test_a_run_without_numbers_is_seen_but_fails_nothing_while_the_fence_is_off(self):
+        budgets = self.budgets(**{key: None for key, *_ in run_measurements.METRICS})
+        times = self.times()
+        del times["history_open"]
+        passes, table, printed, saved = self.report(times, budgets, problems=["The windows: the app ended with 3: boom"])
+        self.assertTrue(passes)
+        self.assertIn("❌ no numbers", table)
+        self.assertIn("- ❌ The windows: the app ended with 3: boom", table)
+        self.assertIn("::error title=Measurements (windows)::The windows: the app ended with 3: boom", printed)
+        self.assertEqual(saved["problems"], ["The windows: the app ended with 3: boom"])
+        # Without a reason it's said all the same.
+        self.assertIn("::error title=Measurements (windows)::History opens (5,000 dictations): no numbers",
+                      self.report(times, budgets)[2])
+
+    def test_the_fence_holds_25_percent_over_the_measured_value(self):
+        budgets = self.budgets(settings_open=200, release_to_request=8)
+        self.assertTrue(self.report(self.times(settings_open=[249.0] * 10), budgets)[0])
+        passes, table, printed, _ = self.report(self.times(settings_open=[251.0] * 10), budgets)
+        self.assertFalse(passes)
+        self.assertIn("❌ slower than it was", table)
+        self.assertIn("::error title=Measurements (windows)::Settings opens: median 251.0 ms, was 200 ms", printed)
+        # One slow opening of ten isn't the app getting slower; a small number has 5 ms to move in.
+        self.assertTrue(self.report(self.times(settings_open=[200.0] * 9 + [900.0]), budgets)[0])
+        self.assertTrue(self.report(self.times(release_to_request=[12.9] * 30), budgets)[0])
+        self.assertFalse(self.report(self.times(release_to_request=[13.1] * 30), budgets)[0])
+        # And no number at all doesn't get past it, whatever the reason.
+        self.assertFalse(self.report(self.times(settings_open=[]), budgets, problems=["The windows: nothing after 75 s"])[0])
+        # The other platform's isn't this one's.
+        self.assertEqual(run_measurements.judge("macos", self.times(settings_open=[900.0] * 10), budgets)[1], [])
+
+    def dictation(self, start=100.0, raw=None):
+        raw = " ".join(run_measurements.SPOKEN) if raw is None else raw
+        line = {"released": start, "ready": start + 0.1, "raw": raw, "text": fake_provider.polished(raw)}
+        return line, [{"time": start + 0.004, "answered": start + 0.02}, {"time": start + 0.022, "last_token": start + 0.09}]
+
+    def test_the_two_clocks_stamps_make_the_waits(self):
+        first, log = self.dictation()
+        second, more = self.dictation(200.0)
+        times = run_measurements.join([first, second], [{"time": 50.0, "answered": 50.1}, *log, *more])
+        for key, expected in (("release_to_request", 4), ("last_token_to_text", 10), ("transcript_to_clean_up", 2)):
+            self.assertEqual([round(value, 6) for value in times[key]], [expected] * 2, key)
+
+    def test_stamps_that_dont_fit_give_no_number(self):
+        line, log = self.dictation()
+        for lines, entries in (([line], log[:1]), ([line], log[1:]), ([line], [log[0], *log]),
+                               ([line], [entry | {"time": entry["time"] + 50} for entry in log]),
+                               ([self.dictation(raw="open")[0]], log), ([line | {"text": "open"}], log)):
+            with self.assertRaises(ValueError):
+                run_measurements.join(lines, entries)
+
+    def test_the_provider_stamps_whole_events_when_measuring(self):
+        with fake_provider.Server(measuring=True) as server:
+            with tempfile.TemporaryDirectory() as directory:
+                path = Path(directory) / "words.wav"
+                seconds = dictation_audio.write(path, run_measurements.SPOKEN, run_measurements.LEAD_SECONDS, tail=0)
+                audio = base64.b64encode(path.read_bytes()).decode()
+            before = time.perf_counter()
+            status, text = DictationChecks.post(self, server, "/audio/transcriptions",
+                                                {"model": "m", "input_audio": {"data": audio, "format": "wav"}})
+            self.assertEqual((status, json.loads(text)["text"].split()), (200, run_measurements.SPOKEN))
+            status, text = DictationChecks.post(self, server, "/chat/completions", {"stream": True, "messages": [
+                {"role": "user", "content": "<transcript>\nopen 很\n</transcript>"}]})
+            after = time.perf_counter()
+        self.assertLess(seconds, 2)
+        speech, clean_up = server.log
+        self.assertTrue(before <= speech["time"] <= speech["answered"] <= clean_up["time"] <= clean_up["last_token"] <= after)
+        self.assertEqual(status, 200)
+        deltas = [json.loads(line[6:])["choices"][0]["delta"].get("content", "")
+                  for line in text.splitlines() if line.startswith("data: {")]
+        self.assertEqual("".join(deltas), fake_provider.polished("open 很"))
+        self.assertTrue(text.endswith("data: [DONE]\n\n"))
+
+    def test_the_windows_are_measured_with_what_was_asked_for(self):
+        report = {"words": 1000, "history": 5000, "first_open": 900.0, "without_frame": 0, "inactive": 2,
+                  "settings_open": [1.0] * 10, "words_open": [1.0] * 10, "words_keystroke": [1.0] * 10, "history_open": [1.0] * 10}
+        times, notes = run_measurements.read_ui(report)
+        self.assertEqual(times["first_open"], [900.0])
+        self.assertEqual(len(times), 5)
+        self.assertEqual(len(notes), 1)
+        for wrong in ({"words": 5}, {"history": 200}, {"words_open": [1.0] * 9}):
+            with self.assertRaises(ValueError):
+                run_measurements.read_ui(report | wrong)
+
+    def test_the_data_is_what_the_budgets_are_about(self):
+        words = run_measurements.vocabulary()
+        self.assertEqual(len({word.lower() for word in words}), run_measurements.WORDS)
+        self.assertFalse([word for word in words if not word.isalpha()])
+        with tempfile.TemporaryDirectory() as folder:
+            data = Path(folder)
+            run_measurements.seed(data, count=40)
+            sessions = list((data / "Sessions").glob("*/session.json"))
+            self.assertEqual(len(sessions), 40)
+            session = json.loads(sessions[0].read_text(encoding="utf-8"))
+            self.assertEqual(session["id"], sessions[0].parent.name)
+            days = json.loads((data / "usage.json").read_text(encoding="utf-8"))["days"]
+            self.assertEqual(sum(day["dictations"] for day in days.values()), 40)
+
+    def test_one_that_crashes_leaves_the_other_its_numbers(self):
+        def crashes():
+            raise RuntimeError("boom")
+
+        times, notes, problems = run_measurements.measure((("The dictation", crashes), ("The windows", lambda: ({"a": [1]}, ["n"]))))
+        self.assertEqual((times, notes, problems), ({"a": [1]}, ["n"], ["The dictation: boom"]))
+
+    def test_both_workflows_measure_the_packaged_app_and_keep_the_numbers(self):
+        for name, arch in (("macos", "arm64"), ("windows", "x64")):
+            workflow = (ROOT / f".github/workflows/{name}.yml").read_text(encoding="utf-8")
+            step = workflow[workflow.index("- name: Measure what the user waits for\n"):]
+            step = step[:step.index("\n\n")]
+            self.assertIn(f"run_measurements.py {name} ", step)
+            self.assertIn(f"matrix.arch == '{arch}'", step)
+            self.assertIn("timeout-minutes: 4\n", step)
+            self.assertIn(f"name: measurements-{name}-", workflow)
+        # A hang of both still ends before the step's four minutes.
+        self.assertLess(run_measurements.DICTATION_TIMEOUT + run_measurements.UI_TIMEOUT, 180)
+
+    def test_both_apps_have_what_is_run(self):
+        for path, flags in (("macos/Sources/OpenTypeless/main.swift", ("--measure-dictation", "--runs", "--measure-ui")),
+                            ("windows/src/OpenTypeless.Cli/Program.cs", ("--measure-dictation", "--runs")),
+                            ("windows/src/OpenTypeless/Program.cs", ("--measure-ui",))):
+            source = (ROOT / path).read_text(encoding="utf-8")
+            for flag in flags:
+                self.assertIn(f'"{flag}"', source, path)
+        for path in ("macos/Sources/OpenTypeless/UIMeasure.swift", "windows/src/OpenTypeless/UI/UIMeasure.cs"):
+            source = (ROOT / path).read_text(encoding="utf-8")
+            for key, *_ in (*run_measurements.METRICS[2:], ("first_open",)):
+                self.assertIn(f'"{key}"', source, path)
+            self.assertRegex(source, r"(?i)runs = 10\b", path)
 
 
 class OnDeviceChecks(unittest.TestCase):

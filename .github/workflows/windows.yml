@@ -111,6 +111,20 @@ jobs:
           python ../scripts/ci/run_dictation.py $cli "$env:RUNNER_TEMP\dictation\听写 测试"
           if ($LASTEXITCODE) { throw 'Dictation through the packaged app failed' }
 
+      # WO-208: what the user waits for, in the packaged app: release → request and last token → text over 30 dictations
+      # against the fake provider (OpenTypeless.Cli.exe --measure-dictation), and the real settings window with 1,000 words
+      # and 5,000 dictations (OpenTypeless.exe --measure-ui). The table is on the run's summary page. A slow number fails
+      # nothing until measure-budgets.json has what the runners take; a run that gives none is an error annotation. About a
+      # minute and a half, three at most; once is enough, on the x64 runner, and not for a release tag.
+      - name: Measure what the user waits for
+        if: ${{ matrix.arch == 'x64' && !startsWith(github.ref, 'refs/tags/') }}
+        timeout-minutes: 4
+        shell: pwsh
+        run: |
+          $folder = Join-Path $env:RUNNER_TEMP 'OpenTypeless 便携版\OpenTypeless'
+          python ../scripts/ci/run_measurements.py windows "$folder\OpenTypeless.exe" "$env:RUNNER_TEMP\measurements" --cli "$folder\OpenTypeless.Cli.exe"
+          if ($LASTEXITCODE) { throw 'The app got slower than its budgets allow' }
+
       # The on-device speech model (240 MB, pinned by commit and SHA-256), kept between runs so it's downloaded once
       # rather than on every push. Both architectures use the same files.
       - name: Restore the on-device speech model
@@ -144,6 +158,13 @@ jobs:
         with:
           name: dictation-windows-${{ matrix.arch }}
           path: ${{ runner.temp }}/dictation
+          if-no-files-found: warn
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ always() && matrix.arch == 'x64' && !startsWith(github.ref, 'refs/tags/') }}
+        with:
+          name: measurements-windows-${{ matrix.arch }}
+          path: ${{ runner.temp }}/measurements
           if-no-files-found: warn
 
       # Time budgets for the work that runs while you dictate and on the UI thread, in a Release build like the app's

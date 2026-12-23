@@ -1,0 +1,324 @@
+#!/usr/bin/env python3
+"""Time what the user waits for in the packaged app, and hold it to its budgets (WO-208).
+
+    run_measurements.py <macos | windows> <app executable> <output dir> [--cli OpenTypeless.Cli.exe]
+
+Two runs of the release build that ships. Nothing leaves the runner and no API key is spent.
+
+- `--measure-dictation` (the macOS binary, or Windows' OpenTypeless.Cli.exe): RUNS dictations of 1.3 s of synthetic
+  speech through the app's own pipeline (DictationBench), against the local fake provider. From letting go of the key to
+  the request with the last of the audio, all of it at the provider; and from the provider's last token to the text that is
+  handed to the paste. The app stamps the release and the text, the provider the request and the token, by the same clock
+  of the same machine. Not in it: the microphone, the 100 ms it's left open after the release, the capsule, the paste.
+- `--measure-ui` (the app itself, UIMeasure): its settings window with 1,000 words and 5,000 dictations: opening Settings,
+  Words and History, and a keystroke in Words' find field. Ten times each after one to warm up.
+
+The table goes to the job's summary; `measurements.json` in the output folder has every number. The budgets are in
+measure-budgets.json. A number over its target is only told. The fence, 25 % over what the runners were measured to take,
+is off for a platform's metric while the file has null there, and then a run that crashed or gave no numbers is an error
+annotation and a ❌ in the table, but doesn't fail the job either. With a number there, both fail it.
+"""
+import argparse
+from datetime import datetime, timedelta, timezone
+import json
+import math
+import os
+from pathlib import Path
+import random
+import statistics
+import subprocess
+import sys
+import tempfile
+
+import dictation_audio
+import fake_provider
+import run_dictation
+
+PLATFORMS = ("macos", "windows")
+BUDGETS = Path(__file__).with_name("measure-budgets.json")
+RUNS = 30
+UI_RUNS = 10
+WORDS = 1000
+DICTATIONS = 5000
+# Together with the seeding they keep the step under the three minutes it may add to a job, a hang included.
+DICTATION_TIMEOUT = 90
+UI_TIMEOUT = 75
+# The fence: this much over what was measured, and never so little that the clock and a busy runner decide.
+FENCE = 1.25
+FENCE_LEAST_MS = 5
+# The recording: two words, let go of right after the last (no pause, so nothing is sent ahead of time). 1.3 seconds.
+SPOKEN = dictation_audio.script(2)
+LEAD_SECONDS = 0.2
+
+# (key, what it is, how many, what the fence holds). The targets are for the 95th percentile. Of ten openings that's the
+# slowest one, which a busy runner decides, so the fence holds their median.
+METRICS = (
+    ("release_to_request", "Release → the last audio's request sent", RUNS, "p95"),
+    ("last_token_to_text", "Last token → text handed to the paste", RUNS, "p95"),
+    ("settings_open", "Settings opens", UI_RUNS, "median"),
+    ("words_open", "Words opens (1,000 words)", UI_RUNS, "median"),
+    ("words_keystroke", "A keystroke in Words' find field", UI_RUNS, "median"),
+    ("history_open", "History opens (5,000 dictations)", UI_RUNS, "median"),
+)
+# Told, without a budget.
+INFORMATION = (
+    ("transcript_to_clean_up", "Transcript in → clean-up request sent"),
+    ("first_open", "The first opening of Settings, its window made"),
+)
+
+
+def percentile(values, share):
+    """The nearest-rank percentile: the smallest value that `share` of them don't exceed."""
+    ordered = sorted(values)
+    return ordered[max(0, math.ceil(share * len(ordered)) - 1)]
+
+
+def summarize(values):
+    return {"median": statistics.median(values), "p95": percentile(values, 0.95), "max": max(values), "count": len(values)}
+
+
+def limit(measured):
+    """What the fence lets a metric take whose runners were measured to take `measured`."""
+    return max(measured * FENCE, measured + FENCE_LEAST_MS)
+
+
+# MARK: The dictation
+
+def join(lines, log):
+    """The waits of each dictation, in ms: the app's stamps (`lines`) with the provider's (`log`). Anything that doesn't fit
+    together raises ValueError: a number that may be of another request is worse than none."""
+    times = {"release_to_request": [], "last_token_to_text": [], "transcript_to_clean_up": []}
+    said = " ".join(SPOKEN)
+    for number, line in enumerate(lines, 1):
+        released, ready = line["released"], line["ready"]
+        speech = [e for e in log if "answered" in e and released <= e["time"] <= ready]
+        clean_up = [e for e in log if "last_token" in e and released <= e["last_token"] <= ready]
+        if len(speech) != 1 or not clean_up:
+            raise ValueError(f"dictation {number}: {len(speech)} transcription and {len(clean_up)} clean-up requests between "
+                             f"its release and its text, instead of one of each (or the two clocks don't agree)")
+        if line["raw"].split() != SPOKEN or line["text"] != fake_provider.polished(line["raw"]):
+            raise ValueError(f"dictation {number}: said “{said}”, got “{line['raw']}”, cleaned up “{line['text']}”")
+        times["release_to_request"].append((speech[0]["time"] - released) * 1000)
+        times["last_token_to_text"].append((ready - clean_up[-1]["last_token"]) * 1000)
+        times["transcript_to_clean_up"].append((clean_up[0]["time"] - speech[0]["answered"]) * 1000)
+    return times
+
+
+def run(arguments, env, timeout, output, name):
+    """Runs one measurement, keeping what it said in the output folder. Its standard output; RuntimeError when it failed."""
+    try:
+        result = subprocess.run(arguments, env=env, capture_output=True, timeout=timeout, encoding="utf-8",
+                                errors="replace", check=False)
+        code, stdout, stderr = result.returncode, result.stdout, result.stderr
+    except subprocess.TimeoutExpired as expired:
+        code = f"nothing after {timeout} s"
+        stdout, stderr = ((s.decode("utf-8", "replace") if isinstance(s, bytes) else s or "")
+                          for s in (expired.stdout, expired.stderr))
+    (output / f"{name}.stdout.txt").write_text(stdout, encoding="utf-8")
+    (output / f"{name}.stderr.txt").write_text(stderr, encoding="utf-8")
+    if code != 0:
+        last = stderr.strip().splitlines()[-1:] or ["it said nothing"]
+        raise RuntimeError(f"the app ended with {code}: {last[0]}")
+    return stdout
+
+
+def measure_dictation(executable, output, data):
+    audio = output / "measure.wav"
+    dictation_audio.write(audio, SPOKEN, LEAD_SECONDS, tail=0)
+    with fake_provider.Server(measuring=True) as server:
+        arguments, env = run_dictation.command(executable, audio, run_dictation.settings(server.base_url), data)
+        # The same settings, another command.
+        arguments = [arguments[0], "--measure-dictation", str(audio), "--runs", str(RUNS), *arguments[4:]]
+        stdout = run(arguments, env, DICTATION_TIMEOUT, output, "dictation")
+        log = list(server.log)
+    (output / "dictation-requests.json").write_text(json.dumps(log, ensure_ascii=False, indent=1), encoding="utf-8")
+    lines = [json.loads(line) for line in stdout.splitlines() if line.startswith("{")]
+    if len(lines) != RUNS:
+        raise ValueError(f"{len(lines)} dictations told of instead of {RUNS}")
+    return join(lines, log), []
+
+
+# MARK: The windows
+
+def vocabulary(count=WORDS):
+    """`count` different made-up names, the same on every run."""
+    dice = random.Random(208)
+    parts = ("al", "be", "cor", "dan", "el", "fi", "gor", "ha", "is", "jo", "kel", "lu", "mar", "no", "or", "pe", "qua", "ri",
+             "sol", "ta", "ul", "ver", "wi", "xan", "yo", "zed")
+    words = {}
+    while len(words) < count:
+        words["".join(dice.choice(parts) for _ in range(dice.randint(2, 4))).capitalize()] = None
+    return list(words)
+
+
+def seed(data, count=DICTATIONS, now=None):
+    """`count` dictations over two years, in the format both apps read (see run_snapshots.seed_sample_data), and the usage
+    they add up to."""
+    now = now or datetime.now(timezone.utc)
+    dice = random.Random(208)
+    said = ("Let's move the launch review to Friday at 3, and invite the design team.",
+            "我想在设置页加一个 toggle，用户可以在 light mode 和 dark mode 之间切换，默认跟随 system。",
+            "Weekly sync notes. The onboarding flow is done, the billing migration is on track, and the search rewrite needs "
+            "one more week.",
+            "Thanks, that works for me.")
+    days = {}
+    for index in range(count):
+        date = now - timedelta(minutes=30 + index * 210)
+        record = date.strftime("%Y%m%d-%H%M%S") + "-measure"
+        text, seconds = dice.choice(said), dice.randint(3, 60)
+        folder = data / "Sessions" / record
+        folder.mkdir(parents=True)
+        (folder / "session.json").write_text(json.dumps({
+            "id": record, "date": date.strftime("%Y-%m-%dT%H:%M:%SZ"), "duration": seconds, "status": "done",
+            "rawText": "Um, " + text, "polishedText": text, "chunkTexts": {}, "cost": 0.0006, "counted": True,
+        }, ensure_ascii=False), encoding="utf-8")
+        day = days.setdefault(date.strftime("%Y-%m-%d"), {"words": 0, "dictations": 0, "seconds": 0, "sttCost": 0.0,
+                                                          "polishCost": 0.0, "unpriced": 0})
+        for key, value in (("words", 15), ("dictations", 1), ("seconds", seconds), ("sttCost", 0.0004), ("polishCost", 0.0002)):
+            day[key] = round(day[key] + value, 6)
+    (data / "usage.json").write_text(json.dumps({"version": 1, "days": days}), encoding="utf-8")
+
+
+def measure_ui(executable, output, data):
+    seed(data)
+    file = output / "ui.json"
+    file.unlink(missing_ok=True)
+    values = {"vocabulary": ", ".join(vocabulary()), "didShowOnboarding": True}
+    arguments = [str(executable), "--measure-ui", str(file)]
+    env = dict(os.environ, OPENTYPELESS_DATA_DIR=str(data), OPENTYPELESS_SUPPORT_DIR=str(data),
+               OPENROUTER_API_KEY=fake_provider.API_KEY)
+    if executable.suffix.lower() == ".exe":
+        (data / "settings.json").write_text(json.dumps(values), encoding="utf-8")
+    else:
+        for key, value in values.items():
+            arguments += [f"-{key}", run_dictation.plist(value)]
+    try:
+        run(arguments, env, UI_TIMEOUT, output, "ui")
+    except RuntimeError as error:
+        # The Windows app has no console: what went wrong is in a file.
+        told = Path(f"{file}.error.txt")
+        if told.exists():
+            raise RuntimeError(f"{error} — {told.read_text(encoding='utf-8').splitlines()[0]}") from error
+        raise
+    return read_ui(json.loads(file.read_text(encoding="utf-8")))
+
+
+def read_ui(report):
+    """The numbers in the app's report, and what to know about them; ValueError when they aren't of what was asked."""
+    if (report["words"], report["history"]) != (WORDS, DICTATIONS):
+        raise ValueError(f"the app had {report['words']} words and {report['history']} dictations, not {WORDS} and {DICTATIONS}")
+    times = {}
+    for key, _, count, _ in METRICS:
+        if key not in report:
+            continue
+        if len(report[key]) != count:
+            raise ValueError(f"{key}: {len(report[key])} times instead of {count}")
+        times[key] = report[key]
+    times["first_open"] = [report["first_open"]]
+    notes = []
+    if report.get("inactive"):
+        notes.append(f"{report['inactive']} opening(s) of Settings waited for an activation that macOS didn't give "
+                     "(250 ms at most, WO-36): a runner without anyone at it.")
+    if report.get("without_frame"):
+        notes.append(f"{report['without_frame']} time(s) no frame came within a second; those numbers are the layout's alone.")
+    return times, notes
+
+
+# MARK: The report
+
+def judge(platform, times, budgets):
+    """(rows of the table, what fails the job, what's only told) for the numbers there are."""
+    rows, failed, told = [], [], []
+    for key, name, _, statistic in METRICS:
+        budget = budgets[key]
+        measured = budget["measured"][platform]
+        fence = "off" if measured is None else f"{limit(measured):.0f} ms ({statistic})"
+        if not times.get(key):
+            (told if measured is None else failed).append(f"{name}: no numbers")
+            rows.append((name, "—", "—", f"{budget['target']} ms", "—", fence, "❌ no numbers"))
+            continue
+        numbers = summarize(times[key])
+        verdict = "✅" if numbers["p95"] <= budget["target"] else "⚠️ over target"
+        if measured is not None and numbers[statistic] > limit(measured):
+            verdict = "❌ slower than it was"
+            failed.append(f"{name}: {statistic} {numbers[statistic]:.1f} ms, was {measured:g} ms and may take {limit(measured):.0f} ms")
+        rows.append((name, f"{numbers['median']:.1f} ms", f"{numbers['p95']:.1f} ms", f"{budget['target']} ms",
+                     f"{statistic} {numbers[statistic]:.1f} ms", fence, verdict))
+    for key, name in INFORMATION:
+        if times.get(key):
+            numbers = summarize(times[key])
+            rows.append((name, f"{numbers['median']:.1f} ms", f"{numbers['p95']:.1f} ms", "—", "—", "—", "for information"))
+    return rows, failed, told
+
+
+def table(platform, rows, failed, told, notes):
+    lines = [f"### What you wait for ({platform}, WO-208)", "",
+             "| | Median | 95th percentile | Target (p95) | Fenced | Fence | |", "|---|---:|---:|---:|---:|---:|---|"]
+    lines += ["| " + " | ".join(row) + " |" for row in rows]
+    lines += ["", f"The first two over {RUNS} dictations against the local fake provider, the others over {UI_RUNS} each, "
+                  "after one to warm up. A fence that's off fails nothing (scripts/ci/measure-budgets.json)."]
+    lines += [f"- ❌ {problem}" for problem in failed + told]
+    lines += [f"- {note}" for note in notes]
+    return "\n".join(lines) + "\n"
+
+
+def measure(steps):
+    """The numbers of every step that gave some; what the others died of is among the problems."""
+    times, notes, problems = {}, [], []
+    for name, step in steps:
+        try:
+            numbers, remarks = step()
+            times.update(numbers)
+            notes += remarks
+        except Exception as error:  # whatever it was, the other measurement goes on and the job says so
+            problems.append(f"{name}: {error or type(error).__name__}")
+    return times, notes, problems
+
+
+def report(platform, times, notes, problems, budgets, output):
+    """Writes the table and the numbers. True when nothing fails the job."""
+    rows, failed, told = judge(platform, times, budgets)
+    if problems:
+        told = []  # what they died of says why there are no numbers
+    text = table(platform, rows, failed, problems + told, notes)
+    (output / "summary.md").write_text(text, encoding="utf-8")
+    (output / "measurements.json").write_text(json.dumps({
+        "platform": platform, "problems": problems + told, "failed": failed, "notes": notes, "milliseconds": times,
+        "summary": {key: summarize(values) for key, values in times.items() if values},
+    }, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(text)
+    for problem in failed + problems + told:
+        # On the run's page, whether the job fails or not.
+        print(f"::error title=Measurements ({platform})::{problem}".replace("\n", " "))
+    if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(summary, "a", encoding="utf-8") as file:
+            file.write(text + "\n")
+    return not failed
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("platform", choices=PLATFORMS)
+    parser.add_argument("executable", type=Path)
+    parser.add_argument("output", type=Path)
+    parser.add_argument("--cli", type=Path, help="what runs --measure-dictation, when it isn't the app itself")
+    args = parser.parse_args()
+    # Windows runners write to a pipe in the ANSI code page, which has no Chinese.
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(encoding="utf-8", errors="replace")
+    output = args.output.resolve()
+    output.mkdir(parents=True, exist_ok=True)
+    budgets = json.loads(BUDGETS.read_text(encoding="utf-8"))
+    # Thousands of files, so not in the output folder, which is uploaded.
+    with tempfile.TemporaryDirectory(prefix="opentypeless-measure-", ignore_cleanup_errors=True) as folder:
+        data = Path(folder)
+        times, notes, problems = measure((
+            ("The dictation", lambda: measure_dictation((args.cli or args.executable).resolve(strict=True), output, data / "dictation")),
+            ("The windows", lambda: measure_ui(args.executable.resolve(strict=True), output, data / "windows")),
+        ))
+    if not report(args.platform, times, notes, problems, budgets, output):
+        raise SystemExit(1)
+
+
+if __name__ == "__main__":
+    main()

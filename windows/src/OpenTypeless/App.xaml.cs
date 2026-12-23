@@ -52,6 +52,18 @@ public partial class App : Application
                 catch (UnauthorizedAccessException) { }
                 Exit();
             }
+            // A run whose numbers can't be trusted gives none.
+            if (Program.MeasureFile is { } file)
+            {
+                Program.SnapshotExitCode = 1;
+                try
+                {
+                    File.WriteAllText(file + ".error.txt", e.Exception.ToString());
+                }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+                Exit();
+            }
             e.Handled = true;
         };
     }
@@ -61,6 +73,11 @@ public partial class App : Application
         if (Program.SnapshotDirectory is { } directory)
         {
             _ = UISnapshots.Run(directory);
+            return;
+        }
+        if (Program.MeasureFile is { } measurements)
+        {
+            _ = UIMeasure.Run(measurements);
             return;
         }
 

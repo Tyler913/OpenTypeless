@@ -76,7 +76,7 @@ const pages = {
   '02-ask': page('modes', modeList('ask') + `
 <main class="detail">
   <div class="head"><h2>提问</h2><span class="grow"></span><span class="btn icon">${i('more')}</span></div>
-  <div class="sub">按住右 ⌥ 说出问题，答案显示在胶囊上方。先选中一段文字，就是问这一段。</div>
+  <div class="sub">按住右 ⌥ 说出问题，答案显示在胶囊上方。可以接着追问。</div>
   <div class="panel stage io">
     <div>${cap(voice(), '你问', true)}<div class="said">鸡蛋煮几分钟是溏心的？</div></div>
     <div>${cap(caret(), '回答')}<div class="got">水开后煮六分钟左右，捞出来马上过冷水。</div></div>
@@ -87,7 +87,7 @@ const pages = {
   </div>
   <div class="sect"><div class="label"><span class="grow">最近问过</span>${link('历史记录')}</div>
     <div class="panel asked">
-      ${[['这段合同里，提前解约要赔多少？', '两个月的租金，要提前三十天书面通知。', '17:20'], ['“截至”和“截止”有什么区别？', '“截至”后面要跟时间，“截止”放在时间后面，或者不带时间。', '14:50'], ['Swift 里怎么把数组按两个字段排序？', '用元组比较：先比第一个字段，相同再比第二个。', '昨天'], ['这封信的语气会不会太硬？', '有一点。把“必须”改成“希望”，会缓和一些。', '昨天']]
+      ${[['这段合同里，提前解约要赔多少？', '两个月的租金，要提前三十天书面通知。', '17:20'], ['「截至」和「截止」有什么区别？', '「截至」后面要跟时间，「截止」放在时间后面，或者不带时间。', '14:50'], ['Swift 里怎么把数组按两个字段排序？', '用元组比较：先比第一个字段，相同再比第二个。', '昨天'], ['这封信的语气会不会太硬？', '有一点。把「必须」改成「希望」，会缓和一些。', '昨天']]
         .map(([q, a, t]) => `<div class="row"><div class="t"><div class="cut">${q}</div><small class="cut">${a}</small></div><small class="num">${t}</small></div>`).join('')}
     </div></div>
   <div class="sect"><div class="label">怎么运行</div>
@@ -99,7 +99,7 @@ const pages = {
 module.exports = { page, i, logo, voice, caret, tile, key, keys, sw, menu, link, row, cap, pages }
 
 if (require.main === module) (async () => {
-  try { require('./pages.js')(module.exports) } catch (e) { if (e.code !== 'MODULE_NOT_FOUND') throw e }
+  require('./pages.js')(module.exports)   // Home, Settings and Words
   const { chromium } = require('playwright')
   const browser = await chromium.launch()
   const only = process.argv.slice(2)

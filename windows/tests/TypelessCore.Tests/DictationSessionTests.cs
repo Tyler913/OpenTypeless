@@ -186,6 +186,56 @@ public class DictationSessionTests
         }
     }
 
+    /// <summary>WO-167: what Esc, ✕ and ■ stop, and whether the key is kept from the app in front.</summary>
+    [Fact]
+    public void EscapeStopsWhatShows()
+    {
+        var cases = Cases()["escapes"]!.AsArray();
+        Assert.True(cases.Count >= 7);
+        foreach (var item in cases)
+        {
+            var phase = SessionPhases.All.Single(p => p.RawValue() == (string)item!["phase"]!);
+            var target = EscapeTargets.Of(phase, (bool)item!["askCard"]!, (bool)item["redo"]!);
+            Assert.True((string)item["target"]! == target.RawValue(), (string)item["name"]! + ": " + target.RawValue());
+            Assert.True((bool)item["keepsKey"]! == target.KeepsKey(), (string)item["name"]!);
+        }
+        Assert.Equal(Enum.GetValues<EscapeTarget>().Select(t => t.RawValue()).Order(), cases.Select(c => (string)c!["target"]!).Distinct().Order());
+    }
+
+    /// <summary>
+    /// WO-167: one redo at a time; its capsule is its own from when it goes up until a dictation takes it; stopped, another
+    /// starts at once, and what comes back for the first changes nothing.
+    /// </summary>
+    [Fact]
+    public void ARedoStopsAtOnce()
+    {
+        var runs = new RedoRuns();
+        Assert.False(runs.Stop());
+        var first = runs.Start();
+        Assert.NotNull(first);
+        Assert.Null(runs.Start());
+        Assert.False(runs.ShowsCapsule);
+        runs.CapsuleShown();
+        Assert.True(runs.ShowsCapsule);
+        Assert.Equal(EscapeTarget.Redo, EscapeTargets.Of(SessionPhase.Idle, false, runs.ShowsCapsule));
+        Assert.True(runs.Stop());
+        Assert.False(runs.IsRunning || runs.ShowsCapsule || runs.IsCurrent(first!.Value));
+        var second = runs.Start();
+        Assert.NotNull(second);
+        Assert.NotEqual(first, second);
+        runs.CapsuleShown();
+        // The first one's request winds down only now.
+        Assert.False(runs.End(first.Value));
+        Assert.True(runs.IsCurrent(second!.Value) && runs.ShowsCapsule);
+        // A dictation takes the capsule for good; the redo goes on.
+        runs.CapsuleTaken();
+        Assert.True(runs.IsRunning && !runs.ShowsCapsule);
+        Assert.True(runs.End(second.Value));
+        Assert.False(runs.IsRunning);
+        runs.CapsuleShown();
+        Assert.False(runs.ShowsCapsule);
+    }
+
     /// <summary>The cases name every phase, mode and effect as both apps do, and try every effect at least once.</summary>
     [Fact]
     public void TheCasesCoverEveryNameAndEffect()

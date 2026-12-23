@@ -86,7 +86,11 @@ final class SessionController: ObservableObject {
     /// Where the dictation stands: whether one is recording or being processed, hands-free or held, in which mode,
     /// which one is current, and whether its text is pasted (see `DictationSession`).
     private var session = DictationSession() {
-        didSet { if state != session.phase { state = session.phase } }
+        didSet {
+            if state != session.phase { state = session.phase }
+            // The capsule is the dictation's from now on, whatever redo it showed (WO-167).
+            if session.phase != .idle, redoRuns.showsCapsule { redoRuns.capsuleTaken() }
+        }
     }
 
     let hud = HUDController()
@@ -631,15 +635,28 @@ final class SessionController: ObservableObject {
     }
 
     func escapePressed() {
-        // Between dictations, Esc closes a question's card (see `AskCardController`), and the tap keeps that one Esc
-        // from the app in front. Once the card is gone (on its own too, WO-80), Esc goes through again.
-        if state == .idle, askCard.isShown {
+        switch escapeTarget {
+        case .askCard:
+            // Between dictations, Esc closes a question's card (see `AskCardController`), and the tap keeps that one Esc
+            // from the app in front. Once the card is gone (on its own too, WO-80), Esc goes through again.
             note("ask card closed (Esc)")
             askCard.escape()
-            return
+        case .redo:
+            stopRedo()
+        case .dictation, .nothing:
+            carryOut(session.escape(recordedSeconds: recordedSeconds), because: "Esc")
         }
-        carryOut(session.escape(recordedSeconds: recordedSeconds), because: "Esc")
     }
+
+    /// What Esc, the capsule's ✕ and its ■ stop right now.
+    private var escapeTarget: EscapeTarget {
+        EscapeTarget.of(phase: session.phase, askCardShown: askCard.isShown,
+                        redoShown: redoRuns.showsCapsule && hud.model.phase == .working)
+    }
+
+    /// Whether the key tap keeps the next Esc from the app in front (`HotkeyMonitor.swallowsEscape`): it stops something
+    /// that shows.
+    var keepsEscape: Bool { escapeTarget.keepsKey }
 
     /// The capsule's "No sound from … · Change": the recording has heard nothing, so it goes as with Esc, and Settings
     /// opens on Recording & text › Microphone.
@@ -1860,11 +1877,14 @@ final class SessionController: ObservableObject {
     /// The answer to `body` by custom mode `mode` (WO-124, see `CustomModes.run`): one request, with the backup route
     /// behind it, the instruction in its own prompt (`CustomModePrompt`). Neither the cursor's surroundings nor the speaker's
     /// style preferences go with it: the instruction is the speaker's own.
-    /// `context`: the selection or the clipboard the mode takes (WO-152), "" for none, as a redo sends.
+    /// `context`: the selection or the clipboard the mode takes (WO-152), "" for none, as a redo sends. `meter`: a redo's,
+    /// told what each request is billed at (WO-167).
     private func customAnswer(_ body: String, mode: CustomMode, dictation: DictationSettings, context: String = "",
+                              meter: RequestMeter? = nil,
                               onPartial: (@Sendable (String) -> Void)? = nil) async throws -> SegmentedPolishResult {
         let routes = try customRoutes(mode: mode, dictation: dictation, context: context)
-        return try await CustomModes.run(transcript: body, primary: routes.primary, backup: routes.backup, onPartial: onPartial)
+        return try await CustomModes.run(transcript: body, primary: routes.primary, backup: routes.backup, meter: meter,
+                                         onPartial: onPartial)
     }
 
     /// The routes a mode's request goes by: the clean-up's provider with the mode's own model (WO-161) or the clean-up's,
@@ -2528,19 +2548,19 @@ final class SessionController: ObservableObject {
     /// `forFile`: the clean-up of a file being transcribed (see FileTranscriber), which sends a few parts at a time, on
     /// the file session, each part waiting to start while `holdWhile` says so (a dictation is under way). A dictation's
     /// own clean-up sends all of its parts at once. `dictatedLineBreaks`: `raw`'s line breaks were said as commands, and
-    /// are kept (see `SpokenLayout`).
+    /// are kept (see `SpokenLayout`). `meter`: a redo's, told what each request is billed at (WO-167).
     func polish(_ raw: String, with dictation: DictationSettings? = nil, translation: TranslationTarget? = nil,
                 context: String? = nil, sent: ContextSent? = nil, dictatedLineBreaks: Bool = false, forFile: Bool = false,
                 holdWhile: (@Sendable () -> Bool)? = nil,
                 onPartial: (@Sendable (String) -> Void)? = nil,
-                early: EarlyPolish? = nil) async throws -> SegmentedPolishResult {
+                early: EarlyPolish? = nil, meter: RequestMeter? = nil) async throws -> SegmentedPolishResult {
         guard let routes = polishRoutes(dictation: dictation, translation: translation, context: context, sent: sent,
                                         dictatedLineBreaks: dictatedLineBreaks, forFile: forFile) else {
             throw APIError.missingAPIKey(settings.polishProvider.displayName)
         }
         return try await SegmentedPolish.run(transcript: raw, primary: routes.primary, backup: routes.backup,
                                              concurrency: forFile ? FileTranscription.cleanUpConcurrency : nil,
-                                             holdWhile: holdWhile, onPartial: onPartial, early: early)
+                                             holdWhile: holdWhile, onPartial: onPartial, early: early, meter: meter)
     }
 
     /// The routes `polish` sends its requests on; nil when the clean-up provider isn't set up.
@@ -2874,6 +2894,23 @@ final class SessionController: ObservableObject {
 
     /// A redo is under way: one at a time.
     @Published private(set) var redoing = false
+    /// Which redo is under way, and whether the capsule is its (WO-167).
+    private var redoRuns = RedoRuns() {
+        didSet { if redoing != redoRuns.isRunning { redoing = redoRuns.isRunning } }
+    }
+    /// The redo under way, for Esc to stop.
+    private var redoTask: Task<Void, Never>?
+
+    /// Esc, or the ✕ or ■ of a redo's capsule (WO-167): its request is cancelled, the capsule goes at once and the next
+    /// redo can start. The entry and the clipboard stay as they are, whatever still comes back (see `runRedo`).
+    private func stopRedo() {
+        guard redoRuns.stop() else { return }
+        redoTask?.cancel()
+        redoTask = nil
+        note("redo stopped")
+        AppLog.info("session", "redo stopped")
+        hud.show(.hidden)
+    }
 
     /// "Redo last dictation" (a link, the menu-bar panel): the newest finished dictation (see `LastDictation.redoable`).
     func redoLast(_ choice: RedoChoice) {
@@ -2916,11 +2953,13 @@ final class SessionController: ObservableObject {
             hud.show(.error(Self.redoModeGone), autoHideAfter: 3)
             return
         }
-        redoing = true
+        guard let run = redoRuns.start() else { return }
         note("redo \(saved.id) → \(choice)")
-        Task { [weak self] in
-            await self?.runRedo(saved, choice: choice)
-            self?.redoing = false
+        redoTask = Task { [weak self] in
+            await self?.runRedo(saved, choice: choice, run: run)
+            guard let self else { return }
+            // Stopped, it ended then, and another one may be under way.
+            if self.redoRuns.end(run) { self.redoTask = nil }
         }
     }
 
@@ -2929,7 +2968,9 @@ final class SessionController: ObservableObject {
         L("这个模式已删除或已关闭，记录没有改动", "That mode was deleted or is off — the entry is unchanged")
     }
 
-    private func runRedo(_ saved: DictationRecord, choice: RedoChoice) async {
+    /// `run`: its number (see `RedoRuns`). Once it's been stopped, nothing that comes back changes the entry or the
+    /// clipboard; what its requests may have cost is counted (WO-167).
+    private func runRedo(_ saved: DictationRecord, choice: RedoChoice, run: Int) async {
         // A file's transcript as it was transcribed: no layout commands were said to it (WO-145).
         let layout = saved.isFile ? SpokenLayout.layout(saved.rawText, enabled: false) : laidOutTranscript(saved.rawText)
         let dictation = settings.dictationSettings(profileID: saved.profileID, recommendation: saved.recommendation)
@@ -2941,8 +2982,10 @@ final class SessionController: ObservableObject {
             showRedoNotice(.error(Self.redoModeGone))
             return
         }
+        let meter = RequestMeter()
         if choice.usesCleanUpModel {
             if state == .idle {
+                redoRuns.capsuleShown()
                 hud.showWorking(polishes: true)
                 hud.model.bar.reach(.transcribed)
             }
@@ -2950,14 +2993,17 @@ final class SessionController: ObservableObject {
                 switch choice {
                 case let .cleanUp(strength):
                     result = try await polish(layout.body, with: dictation.withStrength(strength),
-                                              dictatedLineBreaks: layout.dictatedBreaks)
+                                              dictatedLineBreaks: layout.dictatedBreaks, meter: meter)
                 case let .translate(target):
                     result = try await polish(layout.body, with: dictation, translation: target,
-                                              dictatedLineBreaks: layout.dictatedBreaks)
+                                              dictatedLineBreaks: layout.dictatedBreaks, meter: meter)
                 case .mode:
-                    if let redoMode { result = try await customAnswer(layout.body, mode: redoMode, dictation: dictation) }
+                    if let redoMode {
+                        result = try await customAnswer(layout.body, mode: redoMode, dictation: dictation, meter: meter)
+                    }
                 }
             } catch {
+                guard redoRuns.isCurrent(run) else { return chargeStoppedRedo(meter) }
                 AppLog.info("session", "redo \(saved.id) failed: \(AppLog.kind(of: error))")
                 // WO-158: a mode on a file that took too long to start answering says so, and what to try.
                 var timedOut = false
@@ -2970,6 +3016,8 @@ final class SessionController: ObservableObject {
                 showRedoNotice(.error(L("未能重新整理：\(error.localizedDescription)", "Couldn't redo: \(error.localizedDescription)")))
                 return
             }
+            // Its answer came as it was stopped: dropped.
+            guard redoRuns.isCurrent(run) else { return chargeStoppedRedo(meter) }
         }
         // The entry as it is now: History may have changed it meanwhile (its retention, a retry).
         guard var record = history.records.first(where: { $0.id == saved.id }) else { return }
@@ -3070,6 +3118,20 @@ final class SessionController: ObservableObject {
 
     /// Adds a redo's clean-up requests to the entry's cost and this month's spend.
     private func chargeRedo(_ record: inout DictationRecord, _ result: SegmentedPolishResult) {
+        let cost = countRedo(result.billed)
+        if cost > 0 { record.cost = (record.cost ?? 0) + cost }
+    }
+
+    /// What a stopped redo's requests may have cost goes to this month's spend (WO-167): those that had answered, and the
+    /// ones cancelled at the estimate a cancelled race already uses. The entry stays as it was.
+    private func chargeStoppedRedo(_ meter: RequestMeter) {
+        let billed = meter.billed
+        note("redo stopped: \(billed.count) request(s) counted")
+        if !billed.isEmpty { _ = countRedo(billed) }
+    }
+
+    /// Adds `requests` to this month's spend; what they cost, as far as their models have a price.
+    private func countRedo(_ requests: [BilledRequest]) -> Double {
         let prices = PriceStore.shared
         var cost = 0.0
         var unpriced = 0
@@ -3081,11 +3143,11 @@ final class SessionController: ObservableObject {
                 unpriced += 1
             }
         }
-        for request in result.billed { add(request.usage, provider: request.provider, model: request.model) }
-        if cost > 0 { record.cost = (record.cost ?? 0) + cost }
+        for request in requests { add(request.usage, provider: request.provider, model: request.model) }
         if let reminder = UsageStore.shared.recordCleanUp(cost: cost, unpriced: unpriced) {
             hud.showWhenFree(.spending(reminder), autoHideAfter: 4)
         }
+        return cost
     }
 
     // MARK: - Links

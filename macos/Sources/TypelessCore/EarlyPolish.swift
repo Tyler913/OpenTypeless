@@ -33,11 +33,13 @@ public struct PartRequest: Sendable {
         return route.client.endpoint.id.rawValue + " " + route.client.endpoint.baseURL.absoluteString + "\u{0}" + json
     }
 
-    public func send(onPartial: (@Sendable (String) -> Void)? = nil) async throws -> HedgedPolishResult {
+    /// `meter`: told what each request is billed at (see `RequestMeter`).
+    public func send(meter: RequestMeter? = nil, onPartial: (@Sendable (String) -> Void)? = nil) async throws -> HedgedPolishResult {
         let policy = RetryPolicy(maxAttempts: 2, retriesTimeouts: false, stopsEarly: { $0.networkFailure == .noConnection })
         let request = self
         return try await policy.run { _ in
-            try await HedgedPolish.run(transcript: request.text, primary: request.primary, backup: request.backup, onPartial: onPartial)
+            try await HedgedPolish.run(transcript: request.text, primary: request.primary, backup: request.backup, meter: meter,
+                                       onPartial: onPartial)
         }
     }
 }

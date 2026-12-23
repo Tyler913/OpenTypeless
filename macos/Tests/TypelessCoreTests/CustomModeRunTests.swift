@@ -136,7 +136,7 @@ final class CustomModeServer: URLProtocol {
         #expect(CustomModeServer.systemMessages.allSatisfy { !$0.contains("<instruction>") })
     }
 
-    // MARK: A mode's own model, and the backup (WO-165)
+    // MARK: A mode's own model, the backup and a stopped redo (WO-165, WO-167)
 
     static let own = CustomMode(id: "notes", name: "Meeting notes", instruction: instruction, model: "own",
                                 modelProvider: "openrouter")
@@ -218,5 +218,46 @@ final class CustomModeServer: URLProtocol {
         #expect(CustomModeServer.models == ["clean", "backup"])
         #expect(started > 0.5 && started < 1.9, "\(started)")
         #expect(outcome.text == "B")
+    }
+
+    /// WO-167: a redo whose model never answers is stopped; the next one starts at once and ends well, and what the first
+    /// one's requests are billed at is known.
+    @Test func aStoppedRedoLetsTheNextOneRun() async throws {
+        CustomModeServer.reset(text: "", fails: false,
+                               behaviours: ["own": .init(delay: 600), "clean": .init(text: "Tell Sam the meeting moved to Thursday.")])
+        var runs = RedoRuns()
+        let meter = RequestMeter()
+        let routes = CustomModes.routes(primary: CustomModeServer.route("clean"), backup: CustomModeServer.route("backup"), mode: Self.own)
+        let started = runs.start()
+        let first = try #require(started)
+        let stuck = Task {
+            try await CustomModes.run(transcript: Self.transcript, primary: routes.primary, backup: routes.backup, meter: meter)
+        }
+        let start = ProcessInfo.processInfo.systemUptime
+        while CustomModeServer.models.isEmpty, ProcessInfo.processInfo.systemUptime - start < 10 {
+            try await Task.sleep(nanoseconds: 5_000_000)
+        }
+        // Esc: the redo is over before its request has wound down.
+        let stopped = runs.stop()
+        #expect(stopped)
+        stuck.cancel()
+        let next = runs.start()
+        let second = try #require(next)
+        let outcome = try await SegmentedPolish.run(transcript: Self.transcript, primary: CustomModeServer.route("clean"), backup: nil)
+        #expect(outcome.text == "Tell Sam the meeting moved to Thursday.")
+        let endedSecond = runs.end(second)
+        #expect(endedSecond)
+        var cancelled = false
+        do {
+            _ = try await stuck.value
+        } catch {
+            if case .cancelled = APIError.from(error) { cancelled = true }
+        }
+        #expect(cancelled)
+        let endedFirst = runs.end(first)
+        #expect(!endedFirst)
+        #expect(CustomModeServer.models == ["own", "clean"])
+        #expect(meter.billed.map(\.model) == ["own"])
+        #expect(meter.billed.first?.usage?.estimated == true)
     }
 }

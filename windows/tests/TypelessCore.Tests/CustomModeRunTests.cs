@@ -87,7 +87,7 @@ public class CustomModeRunTests
         Assert.DoesNotContain("<instruction>", server.SystemMessages.Last());
     }
 
-    // MARK: - A mode's own model, and the backup (WO-165)
+    // MARK: - A mode's own model, the backup and a stopped redo (WO-165, WO-167)
 
     private static readonly CustomMode Own = new("notes", "Meeting notes", Instruction, Model: "own", ModelProvider: "openrouter");
     private static readonly CustomMode Plain = Own with { Model = null, ModelProvider = null };
@@ -166,5 +166,39 @@ public class CustomModeRunTests
         Assert.InRange(started, 0.5, 1.9);
         Assert.Equal("B", outcome.Text);
         Assert.Null(new ModeBackupNotices().Notice(Plain, ProviderId.OpenRouter, outcome));
+    }
+
+    /// <summary>
+    /// WO-167: a redo whose model never answers is stopped; the next one starts at once and ends well, and what the first
+    /// one's requests are billed at is known.
+    /// </summary>
+    [Fact]
+    [Trait("Category", "Timing")]
+    public async Task AStoppedRedoLetsTheNextOneRun()
+    {
+        var server = new MockChatServer(new() { ["own"] = new(Delay: 600), ["clean"] = new(Text: "Tell Sam the meeting moved to Thursday.") });
+        var runs = new RedoRuns();
+        var meter = new RequestMeter();
+        var (primary, backup) = CustomModes.Routes(server.Route("clean"), server.Route("backup"), Own);
+        using var cancel = new CancellationTokenSource();
+        var first = runs.Start()!.Value;
+        var stuck = CustomModes.Run(Transcript, primary, backup, cancellationToken: cancel.Token, meter: meter);
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        while (server.Requested.Count == 0 && clock.Elapsed.TotalSeconds < 10) await Task.Delay(5);
+        // Esc: the redo is over before its request has wound down.
+        Assert.True(runs.Stop());
+        cancel.Cancel();
+        var second = runs.Start();
+        Assert.NotNull(second);
+        var outcome = await SegmentedPolish.Run(Transcript, server.Route("clean"), null);
+        Assert.Equal("Tell Sam the meeting moved to Thursday.", outcome.Text);
+        Assert.True(runs.End(second!.Value));
+        var error = await Assert.ThrowsAnyAsync<Exception>(() => stuck);
+        Assert.True(ApiException.From(error).IsCancelled);
+        Assert.False(runs.End(first));
+        Assert.Equal(["own", "clean"], server.Requested);
+        var billed = Assert.Single(meter.Billed);
+        Assert.Equal("own", billed.Model);
+        Assert.True(billed.Usage is { Estimated: true });
     }
 }

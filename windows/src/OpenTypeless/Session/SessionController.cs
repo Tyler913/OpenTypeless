@@ -275,7 +275,12 @@ public sealed partial class SessionController
     {
         // Watched from now on, so the first dictation already knows whether the network is down.
         NetworkStatus.Start();
-        _session.PhaseChanged += () => StateChanged?.Invoke();
+        _session.PhaseChanged += () =>
+        {
+            // The capsule is the dictation's from now on, whatever redo it showed (WO-167).
+            if (State != SessionPhase.Idle) _redoRuns.CapsuleTaken();
+            StateChanged?.Invoke();
+        };
         _editWatcher.OnCorrections = (corrections, quiet) =>
         {
             if (!_settings.LearnFromEdits) return;
@@ -738,16 +743,29 @@ public sealed partial class SessionController
 
     public void EscapePressed()
     {
-        // Between dictations, Esc closes a question's card (see AskCardController), and the hook keeps that one Esc from
-        // the app in front. Once the card is gone (on its own too, WO-80), Esc goes through again.
-        if (State == SessionPhase.Idle && AskCard.IsShown)
+        switch (EscapeTargetNow)
         {
-            Note("ask card closed (Esc)");
-            AskCard.Escape();
-            return;
+            case EscapeTarget.AskCard:
+                // Between dictations, Esc closes a question's card (see AskCardController), and the hook keeps that one Esc
+                // from the app in front. Once the card is gone (on its own too, WO-80), Esc goes through again.
+                Note("ask card closed (Esc)");
+                AskCard.Escape();
+                break;
+            case EscapeTarget.Redo:
+                StopRedo();
+                break;
+            default:
+                CarryOut(_session.Escape(RecordedSeconds), reason: "Esc");
+                break;
         }
-        CarryOut(_session.Escape(RecordedSeconds), reason: "Esc");
     }
+
+    /// <summary>What Esc, the capsule's ✕ and its ■ stop right now.</summary>
+    private EscapeTarget EscapeTargetNow =>
+        EscapeTargets.Of(State, AskCard.IsShown, _redoRuns.ShowsCapsule && Hud.Model.Phase is HudPhase.Working);
+
+    /// <summary>Whether the keyboard hook keeps the next Esc from the app in front (<see cref="HotkeyMonitor.SwallowsEscape"/>): it stops something that shows.</summary>
+    public bool KeepsEscape => EscapeTargetNow.KeepsKey();
 
     /// <summary>
     /// The capsule's "No sound from … · Change": the recording has heard nothing, so it goes as with Esc, and Settings
@@ -2077,12 +2095,13 @@ public sealed partial class SessionController
     /// one request, with the backup route behind it, the instruction in its own prompt (<see cref="CustomModePrompt"/>).
     /// Neither the cursor's surroundings nor the speaker's style preferences go with it: the instruction is the speaker's own.
     /// </summary>
-    /// <remarks><paramref name="context"/>: the selection or the clipboard the mode takes (WO-152), "" for none, as a redo sends.</remarks>
+    /// <remarks><paramref name="context"/>: the selection or the clipboard the mode takes (WO-152), "" for none, as a redo
+    /// sends. <paramref name="meter"/>: a redo's, told what each request is billed at (WO-167).</remarks>
     private async Task<SegmentedPolishResult> CustomAnswer(string body, CustomMode mode, DictationSettings dictation, Action<string>? onPartial,
-                                                           CancellationToken token, string context = "")
+                                                           CancellationToken token, string context = "", RequestMeter? meter = null)
     {
         var (primary, backup) = CustomRoutes(mode, dictation, context);
-        return await CustomModes.Run(body, primary, backup, onPartial, token);
+        return await CustomModes.Run(body, primary, backup, onPartial, token, meter: meter);
     }
 
     /// <summary>
@@ -2803,17 +2822,19 @@ public sealed partial class SessionController
     /// dictation's own clean-up sends all of its parts at once.
     /// </param>
     /// <param name="dictatedLineBreaks"><paramref name="raw"/>'s line breaks were said as commands, and are kept (see <see cref="SpokenLayout"/>).</param>
+    /// <param name="meter">A redo's, told what each request is billed at (WO-167).</param>
     private async Task<SegmentedPolishResult> Polish(string raw, DictationSettings? dictation, TranslationTarget? translation,
                                                      string? context, ContextSent? sent, Action<string>? onPartial,
                                                      CancellationToken token, bool forFile = false, Func<bool>? holdWhile = null,
-                                                     bool dictatedLineBreaks = false, EarlyPolish? early = null)
+                                                     bool dictatedLineBreaks = false, EarlyPolish? early = null,
+                                                     RequestMeter? meter = null)
     {
         var (primary, backup) = PolishRoutes(dictation, translation, context, sent, forFile, dictatedLineBreaks);
         return await SegmentedPolish.Run(raw, primary, backup, onPartial, token,
-                                         forFile ? FileTranscription.CleanUpConcurrency : null, holdWhile, early);
+                                         forFile ? FileTranscription.CleanUpConcurrency : null, holdWhile, early, meter);
     }
 
-    /// <summary>The routes <see cref="Polish(string, DictationSettings?, TranslationTarget?, string?, ContextSent?, Action{string}?, CancellationToken, bool, Func{bool}?, bool, EarlyPolish?)"/> sends its requests on.</summary>
+    /// <summary>The routes <see cref="Polish(string, DictationSettings?, TranslationTarget?, string?, ContextSent?, Action{string}?, CancellationToken, bool, Func{bool}?, bool, EarlyPolish?, RequestMeter?)"/> sends its requests on.</summary>
     private (PolishRoute Primary, PolishRoute? Backup) PolishRoutes(DictationSettings? dictation, TranslationTarget? translation, string? context,
                                                                     ContextSent? sent, bool forFile, bool dictatedLineBreaks)
     {

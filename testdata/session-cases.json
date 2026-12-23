@@ -1,8 +1,17 @@
 {
-  "about": "What each key, click and system event does to a dictation (DictationSession), read by both apps' test suites. A case is a list of steps in order. \"do\" names what happened or what the app reports, with its arguments: \"at\" a time in seconds, \"key\" a key code, \"seconds\" the length recorded so far, \"sendKey\", \"action\", \"generation\", \"mode\", \"paste\", \"reason\", \"id\", \"slot\" (a custom mode's, 1 to 6). \"effects\" is what the session must answer, in order (every deciding step has it); \"returns\" what a query answers; \"then\" what must be true afterwards. \"chords\" registers second keys by key code.",
+  "about": "What each key, click and system event does to a dictation (DictationSession), read by both apps' test suites. A case is a list of steps in order. \"do\" names what happened or what the app reports, with its arguments: \"at\" a time in seconds, \"key\" a key code, \"seconds\" the length recorded so far, \"sendKey\", \"action\", \"generation\", \"mode\", \"paste\", \"reason\", \"id\", \"slot\" (a custom mode's, 1 to 6). \"effects\" is what the session must answer, in order (every deciding step has it); \"returns\" what a query answers; \"then\" what must be true afterwards. \"chords\" registers second keys by key code. \"escapes\" (WO-167) is what Esc, ✕ and ■ stop, and whether the key is kept from the app in front: by the phase, whether a question's card is up, and whether the capsule is a redo's.",
   "phases": ["idle", "recording", "processing"],
   "modes": ["dictation", "translate", "command", "ask", "custom"],
   "effects": ["startRecording", "finishRecording", "switchMode:translate", "switchMode:command", "cancel", "cancel:silently", "keepCancelled", "pasteLastDropped", "perform:pasteLastDictation", "perform:openScratchpad", "perform:undoLastInsertion"],
+  "escapes": [
+    { "name": "idle with a redo's capsule: the redo", "phase": "idle", "askCard": false, "redo": true, "target": "redo", "keepsKey": true },
+    { "name": "idle without one: the app in front gets the key", "phase": "idle", "askCard": false, "redo": false, "target": "nothing", "keepsKey": false },
+    { "name": "a question's card over a redo's capsule: the card closes first", "phase": "idle", "askCard": true, "redo": true, "target": "askCard", "keepsKey": true },
+    { "name": "a question's card alone", "phase": "idle", "askCard": true, "redo": false, "target": "askCard", "keepsKey": true },
+    { "name": "while recording: the dictation's", "phase": "recording", "askCard": false, "redo": false, "target": "dictation", "keepsKey": true },
+    { "name": "while recording, a redo and a card behind it: the dictation's", "phase": "recording", "askCard": true, "redo": true, "target": "dictation", "keepsKey": true },
+    { "name": "while a dictation is processed: the dictation's", "phase": "processing", "askCard": false, "redo": true, "target": "dictation", "keepsKey": true }
+  ],
   "accidentalSeconds": 0.4,
   "accidental": [
     { "seconds": 0, "accidental": true },

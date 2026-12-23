@@ -327,6 +327,10 @@ public static class UISnapshots
                 await Task.Delay(600);
                 await CaptureHud((FrameworkElement)hud.Window.Content, Path.Combine(directory, name + ".png"), position == HudPosition.Top);
             }
+            // Above every other window, whichever way it lost its frame (WindowHelpers.MakeFloating): no picture shows that.
+            // Windows keeps the style itself, a SetWindowLong can't add it.
+            if (((long)Win32.GetWindowLongPtr(hud.Window.Hwnd, Win32.GWL_EXSTYLE) & Win32.WS_EX_TOPMOST) == 0)
+                throw new InvalidOperationException("The capsule isn't above other windows");
             // A recording that hears nothing: "No sound from … · Change" in the live preview's place (WO-59).
             hud.Show(new HudPhase.Hidden());
             hud.Position = () => HudPosition.Bottom;

@@ -533,9 +533,11 @@ WO-197's 10 to 30 s in CI were the snapshot run's own: a stack sample showed it 
 once. The app didn't stall there.
 
 The first CI runs found a crash that wasn't new, only met for the first time. Every time the recording capsule's window or the
-tray menu's was made, the Windows App SDK released a part of its title bar twice, because the window's title bar was taken off
-in two steps (`SetBorderAndTitleBar(true, false)`, then `(false, false)`). The write to freed memory mostly went unnoticed; here
-it ended the app as it quit. It's one step now, and CI runs a scenario with page heap on (`run_snapshots.py --page-heap`),
-which stops at such a write wherever it is.
+tray menu's was made, the Windows App SDK released its title bar's buttons twice (microsoft/WindowsAppSDK, issue 6981, open).
+The write to freed memory mostly went unnoticed; here it ended the app as it quit. My first fix (the border and the title bar
+taken off in one step instead of two) was wrong, and the new CI check said so: `run_snapshots.py --page-heap` runs a scenario
+that stops at such a write wherever it is. A small probe then ran eight ways of making such a window on a real Windows: the one
+that fails is `SetBorderAndTitleBar(false, false)` itself, and the SDK's presenter for context menus doesn't. Both windows use
+that now.
 
 Version: **3.23.0** (new features and a clearer structure; no setting is gone).

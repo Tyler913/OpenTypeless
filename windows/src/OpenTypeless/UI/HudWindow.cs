@@ -316,8 +316,7 @@ public sealed class HudWindow : Window
         TrimAudit.Expected(_preview);
         Title = "OpenTypeless HUD";
         Hwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
-        // No frame at all: the window region cuts the capsule out, and Windows would otherwise still draw its thin border
-        // (a white ring round the capsule).
+        // No frame: the window region cuts the capsule out of what's inside it, its line of one pixel left out.
         WindowHelpers.MakeFloating(this, border: false);
         var noBorder = Win32.DWMWA_COLOR_NONE;
         Win32.DwmSetWindowAttribute(Hwnd, Win32.DWMWA_BORDER_COLOR, ref noBorder, sizeof(uint)); // Windows 11 only

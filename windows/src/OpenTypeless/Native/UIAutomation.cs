@@ -219,6 +219,76 @@ internal static class UIAutomation
         return count == 0 ? text.Length == 0 : new StringInfo(text).LengthInTextElements <= count && count <= text.Length;
     }
 
+    private const int UIA_ProcessIdPropertyId = 30002, UIA_ControlTypePropertyId = 30003, UIA_HasKeyboardFocusPropertyId = 30008,
+                      UIA_AutomationIdPropertyId = 30011, UIA_ClassNamePropertyId = 30012;
+    private const int UIA_EditControlTypeId = 50004, UIA_DocumentControlTypeId = 50030;
+
+    /// <summary>
+    /// The address of the page in front in <paramref name="window"/>, a browser's (WO-209, only for <c>SiteReader</c>): the
+    /// value of the outermost document around the focused element, or, where the page gives none, what the browser's
+    /// address field shows, unless the cursor is in it (what's half typed there is nobody's address). Nothing of the page
+    /// itself is read. <paramref name="allowed"/> is asked before each step: false once there's no time left.
+    /// </summary>
+    public static string? PageAddress(nint window, uint process, Func<bool> allowed)
+    {
+        try
+        {
+            if (Automation.Value is not { } automation || automation.GetControlViewWalker(out var walker) != 0 || walker == null) return null;
+            string? page = null;
+            var element = allowed() ? FocusedElement() : null;
+            // Another app's by now.
+            if (element != null && Property<int>(element, UIA_ProcessIdPropertyId) != (int)process) return null;
+            for (var depth = 0; element != null && depth < 100; depth++)
+            {
+                if (!allowed()) return null;
+                if (Property<int>(element, UIA_ControlTypePropertyId) == UIA_DocumentControlTypeId
+                    && Value(element) is { Length: > 0 } address) page = address;
+                if (walker.GetParentElement(element, out element) != 0) break;
+            }
+            return page ?? AddressField(automation, walker, window, allowed);
+        }
+        catch (Exception e) when (e is COMException or InvalidCastException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// What the address field of the browser's <paramref name="window"/> shows: Chromium's and Firefox's by the names they
+    /// give it. Looked for among the window's own controls, never inside a page.
+    /// </summary>
+    private static string? AddressField(IUIAutomation automation, IUIAutomationTreeWalker walker, nint window, Func<bool> allowed)
+    {
+        if (!allowed() || automation.ElementFromHandle(window, out var root) != 0 || root == null) return null;
+        var waiting = new Queue<IUIAutomationElement>([root]);
+        while (waiting.TryDequeue(out var parent))
+        {
+            if (!allowed() || walker.GetFirstChildElement(parent, out var child) != 0) return null;
+            while (child != null)
+            {
+                if (!allowed()) return null;
+                var type = Property<int>(child, UIA_ControlTypePropertyId);
+                if (type == UIA_EditControlTypeId
+                    && (Text(child, UIA_ClassNamePropertyId) == "OmniboxViewViews" || Text(child, UIA_AutomationIdPropertyId) == "urlbar-input"))
+                {
+                    return Property<bool>(child, UIA_HasKeyboardFocusPropertyId) ? null : Value(child);
+                }
+                if (type != UIA_DocumentControlTypeId) waiting.Enqueue(child);
+                if (walker.GetNextSiblingElement(child, out child) != 0) break;
+            }
+        }
+        return null;
+
+        static string? Text(IUIAutomationElement element, int property) =>
+            element.GetCurrentPropertyValue(property, out var value) == 0 ? value as string : null;
+    }
+
+    private static string? Value(IUIAutomationElement element) =>
+        element.GetCurrentPropertyValue(UIA_ValueValuePropertyId, out var value) == 0 ? value as string : null;
+
+    private static T Property<T>(IUIAutomationElement element, int property) where T : struct =>
+        element.GetCurrentPropertyValue(property, out var value) == 0 && value is T found ? found : default;
+
     // Only the vtable slots before the methods we call need to exist; they are never invoked.
     [ComImport, Guid("30cbe57d-d9d0-452a-ab13-7ac5ac4825ee"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     internal interface IUIAutomation
@@ -226,9 +296,24 @@ internal static class UIAutomation
         [PreserveSig] int CompareElements(IUIAutomationElement first, IUIAutomationElement second, out int areSame);
         void CompareRuntimeIds();
         void GetRootElement();
-        void ElementFromHandle();
+        [PreserveSig] int ElementFromHandle(nint window, out IUIAutomationElement? element);
         void ElementFromPoint();
         [PreserveSig] int GetFocusedElement(out IUIAutomationElement? element);
+        void GetRootElementBuildCache();
+        void ElementFromHandleBuildCache();
+        void ElementFromPointBuildCache();
+        void GetFocusedElementBuildCache();
+        void CreateTreeWalker();
+        [PreserveSig] int GetControlViewWalker(out IUIAutomationTreeWalker? walker);
+    }
+
+    [ComImport, Guid("4042c624-389c-4afc-a630-9df854a541fc"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    internal interface IUIAutomationTreeWalker
+    {
+        [PreserveSig] int GetParentElement(IUIAutomationElement element, out IUIAutomationElement? parent);
+        [PreserveSig] int GetFirstChildElement(IUIAutomationElement element, out IUIAutomationElement? first);
+        void GetLastChildElement();
+        [PreserveSig] int GetNextSiblingElement(IUIAutomationElement element, out IUIAutomationElement? next);
     }
 
     [ComImport, Guid("d22108aa-8ac5-49a5-837b-37bbb3d7591e"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]

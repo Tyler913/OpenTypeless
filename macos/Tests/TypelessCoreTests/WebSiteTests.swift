@@ -89,7 +89,8 @@ import Testing
         #expect(AppProfile(app: "com.apple.mail", name: "Mail").site == nil)
         #expect(AppProfile(app: "", name: "").site == nil)
         // And it keeps the entry as it is.
-        #expect(AppProfile.list(from: try JSONEncoder().encode(profiles)) == profiles)
+        let saved = try JSONEncoder().encode(profiles)
+        #expect(AppProfile.list(from: saved) == profiles)
     }
 
     @Test func aWebsitesModeRunsWhileItIsThereAndOn() {

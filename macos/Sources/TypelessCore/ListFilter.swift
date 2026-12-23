@@ -8,7 +8,15 @@ import Foundation
 public enum ListFilter {
     /// Whether `text` holds every word of `query`. An empty query (or one of spaces only) keeps every row.
     public static func matches(_ text: String, query: String) -> Bool {
-        let words = query.split(whereSeparator: { $0.isWhitespace }).map { normalized(String($0)) }.filter { !$0.isEmpty }
+        matches(text, words: words(of: query))
+    }
+
+    /// The query's words as they're compared, worked out once for a whole list (WO-190).
+    private static func words(of query: String) -> [String] {
+        query.split(whereSeparator: { $0.isWhitespace }).map { normalized(String($0)) }.filter { !$0.isEmpty }
+    }
+
+    private static func matches(_ text: String, words: [String]) -> Bool {
         guard !words.isEmpty else { return true }
         let haystack = normalized(text)
         // Spaces in the text don't count, so "open ai" finds "OpenAI" and "lm studio" finds "LMStudio" too.
@@ -18,9 +26,9 @@ public enum ListFilter {
 
     /// The items whose text (`key`) matches `query`, in their order.
     public static func filter<Item>(_ items: [Item], query: String, key: (Item) -> String) -> [Item] {
-        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return items }
-        return items.filter { matches(key($0), query: trimmed) }
+        let words = words(of: query)
+        guard !words.isEmpty else { return items }
+        return items.filter { matches(key($0), words: words) }
     }
 
     /// Compatibility-decomposed, without accents, in lower case, white space as single spaces.

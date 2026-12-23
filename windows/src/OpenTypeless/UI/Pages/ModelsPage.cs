@@ -68,7 +68,7 @@ public sealed class ModelsPage : PageBase
     {
         _window = window;
         _controller = controller;
-        _sttChip = new ModelChip(ProviderIdExtensions.All.Where(p => p.SupportsStt()), id => _settings.SelectSttProvider(id));
+        _sttChip = new ModelChip(ProviderIdExtensions.All.Where(p => p.SupportsStt()), id => _settings.SelectSttProvider(id), speech: true);
         _chatChip = new ModelChip(ProviderIdExtensions.All.Where(p => p.SupportsChat()), id =>
         {
             _settings.SelectPolishProvider(id);
@@ -944,7 +944,10 @@ internal sealed class ModelChip : UserControl
     /// <summary>Told the model ID picked or typed.</summary>
     public Action<string>? ModelChosen;
 
-    public ModelChip(IEnumerable<ProviderId> options, Action<ProviderId> selectProvider)
+    /// <param name="options">The providers its drop-down has.</param>
+    /// <param name="selectProvider">Told the provider picked.</param>
+    /// <param name="speech">The speech step's: its models have no price per token and none used lately (WO-189).</param>
+    public ModelChip(IEnumerable<ProviderId> options, Action<ProviderId> selectProvider, bool speech = false)
     {
         _options = options.ToArray();
         _selectProvider = selectProvider;
@@ -963,7 +966,7 @@ internal sealed class ModelChip : UserControl
         _picker = new ModelPicker(_providerRow) { Chosen = Use };
         _flyout.Content = _picker;
         _flyout.Placement = Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.BottomEdgeAlignedRight;
-        _flyout.Opened += (_, _) => _picker.Open(_model);
+        _flyout.Opened += (_, _) => _picker.Open(_model, speech ? null : _provider);
         _button.Flyout = _flyout;
 
         VerticalAlignment = VerticalAlignment.Center;

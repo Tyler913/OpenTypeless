@@ -413,7 +413,7 @@ internal sealed class ModeEditor : UserControl
         var provider = _settings.PolishProvider;
         var known = _window.ModelLists.Of(provider, _settings);
         _picker.SetModels(known, L("正在获取模型…", "Getting the models…"));
-        _picker.Open(OwnModel());
+        _picker.Open(OwnModel(), provider);
         if (known.Count > 0) return;
         _picker.SetModels(await _window.ModelLists.Load(provider, _settings));
     }
@@ -441,7 +441,7 @@ internal sealed class ModeEditor : UserControl
         Canvas.SetLeft(panel, -(ModelPicker.PickerWidth + 3 * Space.M));
         Canvas.SetTop(panel, Space.XXXL);
         _picker.SetModels(ModelLists.Sample ?? []);
-        _picker.Open(OwnModel());
+        _picker.Open(OwnModel(), _settings.PolishProvider);
         return new Canvas { Children = { panel } };
     }
 

@@ -10,10 +10,14 @@ namespace TypelessCore;
 public static class ListFilter
 {
     /// <summary>Whether <paramref name="text"/> holds every word of <paramref name="query"/>. An empty query (or one of spaces only) keeps every row.</summary>
-    public static bool Matches(string text, string query)
+    public static bool Matches(string text, string query) => Matches(text, Words(query));
+
+    /// <summary>The query's words as they're compared, worked out once for a whole list (WO-190).</summary>
+    private static List<string> Words(string query) =>
+        query.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Select(Normalized).Where(w => w.Length > 0).ToList();
+
+    private static bool Matches(string text, List<string> words)
     {
-        var words = query.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
-            .Select(Normalized).Where(w => w.Length > 0).ToList();
         if (words.Count == 0) return true;
         var haystack = Normalized(text);
         // Spaces in the text don't count, so "open ai" finds "OpenAI" and "lm studio" finds "LMStudio" too.
@@ -24,8 +28,8 @@ public static class ListFilter
     /// <summary>The items whose text (<paramref name="key"/>) matches <paramref name="query"/>, in their order.</summary>
     public static List<T> Filter<T>(IEnumerable<T> items, string query, Func<T, string> key)
     {
-        var trimmed = query.Trim();
-        return trimmed.Length == 0 ? items.ToList() : items.Where(item => Matches(key(item), trimmed)).ToList();
+        var words = Words(query);
+        return words.Count == 0 ? items.ToList() : items.Where(item => Matches(key(item), words)).ToList();
     }
 
     /// <summary>Compatibility-decomposed, without accents, in lower case, white space as single spaces.</summary>

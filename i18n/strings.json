@@ -1754,6 +1754,42 @@
     "fr": "Entrée {0} · Sortie {1} / 1 M jetons",
     "de": "Eingabe {0} · Ausgabe {1} / 1 Mio. Tokens"
   },
+  "In · Out / 1M tokens": {
+    "ja": "入力 · 出力 / 100万トークン",
+    "ko": "입력 · 출력 / 100만 토큰",
+    "es": "Entrada · Salida / 1 M tokens",
+    "pt": "Entrada · Saída / 1 mi tokens",
+    "ru": "Вход · Выход / 1 млн токенов",
+    "fr": "Entrée · Sortie / 1 M jetons",
+    "de": "Eingabe · Ausgabe / 1 Mio. Tokens"
+  },
+  "Used lately": {
+    "ja": "最近使用",
+    "ko": "최근 사용",
+    "es": "Usados hace poco",
+    "pt": "Usados há pouco",
+    "ru": "Недавние",
+    "fr": "Utilisés récemment",
+    "de": "Zuletzt verwendet"
+  },
+  "Other models": {
+    "ja": "その他のモデル",
+    "ko": "다른 모델",
+    "es": "Otros modelos",
+    "pt": "Outros modelos",
+    "ru": "Другие модели",
+    "fr": "Autres modèles",
+    "de": "Andere Modelle"
+  },
+  "Models": {
+    "ja": "モデル一覧",
+    "ko": "모델 목록",
+    "es": "Modelos",
+    "pt": "Modelos",
+    "ru": "Модели",
+    "fr": "Modèles",
+    "de": "Modelle"
+  },
   "Model ID": {
     "ja": "モデル ID",
     "ko": "모델 ID",

@@ -201,7 +201,7 @@ struct ModeEditor<Key: View, KeyProblem: View>: View {
         let choice = ModeModel(mode: mode, cleanUp: settings.polishModel, provider: provider)
         let model = Binding<String>(get: { choice.applies ? choice.id : "" }, set: { self.choose($0) })
         let loading = lists.isLoading(provider, settings: settings)
-        return ModelPicker(model: model, models: lists.models(of: provider, settings: settings),
+        return ModelPicker(model: model, provider: provider, models: lists.models(of: provider, settings: settings),
                            emptyNote: loading ? L("正在获取模型…", "Getting the models…")
                                : L("填写 API Key 后可浏览模型", "Add an API key to browse models"),
                            close: { self.picksModel = false }) {

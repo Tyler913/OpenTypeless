@@ -2,6 +2,7 @@
 // design-spacing: strict (scripts/ci/test_design_tokens.py: padding and spacing on the 4-pt grid, Space)
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Markup;
 using Microsoft.UI.Xaml.Media;
 using OpenTypeless.Services;
 using TypelessCore;
@@ -12,13 +13,20 @@ namespace OpenTypeless.UI;
 /// Picks a model (WO-171: AI providers' steps and a mode's editor share it; round 9b's chip picker before): what stands
 /// over the models (<c>header</c>: the provider's drop-down, or a mode's "Same as clean-up"), a field that searches the
 /// models or takes any model ID, and the list, bounded, the current model selected; "Use '…'" at its end, or Enter, takes
-/// what's typed as it is. As macOS' <c>ModelPicker</c>.
+/// what's typed as it is. WO-189: the clean-up models used lately stand over the others, and a row says the model's short
+/// name, its maker's mark and its price; the whole ID is in its tooltip. As macOS' <c>ModelPicker</c>.
 /// </summary>
 internal sealed class ModelPicker : StackPanel
 {
-    /// <summary>How wide it is.</summary>
-    public const double PickerWidth = 360;
+    /// <summary>How wide it is: room for a long short name beside its price.</summary>
+    public const double PickerWidth = 400;
     private const double ListHeight = 280;
+    private const double RowHeight = 32;
+    /// <summary>A maker's mark in a row; its room is kept where there's none, so the names line up.</summary>
+    private const double MarkSide = 20;
+
+    /// <summary>A line of the list: a model by its ID, or a heading, with what the prices are of at its end.</summary>
+    private sealed record Line(string? Id, string Title = "", string? Note = null);
 
     private readonly TextBox _query = new() { PlaceholderText = L("搜索或输入模型 ID", "Search or type a model ID") };
     private readonly ListView _list = new()
@@ -26,6 +34,9 @@ internal sealed class ModelPicker : StackPanel
         SelectionMode = ListViewSelectionMode.Single,
         IsItemClickEnabled = true,
         MaxHeight = ListHeight,
+        // An empty holder; each row's content is filled in when it comes on screen (OnContainerContentChanging).
+        ItemTemplate = (DataTemplate)XamlReader.Load(
+            "<DataTemplate xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\"><Border/></DataTemplate>"),
     };
     private readonly TextBlock _empty = Ui.Text(NoModels, TextRole.Caption, Ui.Secondary);
     private readonly Button _use = new()
@@ -37,6 +48,11 @@ internal sealed class ModelPicker : StackPanel
     };
     private IReadOnlyList<ModelInfo> _models = [];
     private string _model = "";
+    /// <summary>The clean-up's provider, for its models' prices and those used lately; null for a speech step, which has neither.</summary>
+    private ProviderId? _provider;
+    /// <summary>The models used lately, newest first, and the short names that don't tell two of the models apart: worked out as the picker opens and when the models come in.</summary>
+    private List<string> _recent = [];
+    private HashSet<string> _sharedNames = [];
     private bool _setting;
 
     /// <summary>Told the model ID picked or typed, the current one included; what holds the picker closes it.</summary>
@@ -63,8 +79,12 @@ internal sealed class ModelPicker : StackPanel
         };
         _list.ItemClick += (_, e) =>
         {
-            if (e.ClickedItem is string id) Use(id);
+            if (e.ClickedItem is Line { Id: { } id }) Use(id);
         };
+        _list.ContainerContentChanging += OnContainerContentChanging;
+        // Prices follow a refresh while it's open.
+        Loaded += (_, _) => PriceStore.Shared.Changed += Filter;
+        Unloaded += (_, _) => PriceStore.Shared.Changed -= Filter;
         _use.Click += (_, _) => Use(_query.Text.Trim());
         Children.Add(header);
         Children.Add(_query);
@@ -77,9 +97,13 @@ internal sealed class ModelPicker : StackPanel
     /// As the picker opens: the field holds <paramref name="model"/>, the current one ("" for none), all of it selected to
     /// type over, and the list is whole.
     /// </summary>
-    public void Open(string model)
+    /// <param name="model">The current model's ID.</param>
+    /// <param name="provider">The clean-up's provider, for its models' prices and those used lately; null for a speech step.</param>
+    public void Open(string model, ProviderId? provider)
     {
         _model = model;
+        _provider = provider;
+        Learn();
         _setting = true;
         _query.Text = model;
         _setting = false;
@@ -98,24 +122,130 @@ internal sealed class ModelPicker : StackPanel
         _models = models;
         _empty.Text = emptyNote ?? NoModels;
         // Closed, it lists them as it opens.
-        if (IsLoaded) Filter();
+        if (!IsLoaded) return;
+        Learn();
+        Filter();
     }
+
+    /// <summary>
+    /// The history keeps the model each dictation's clean-up used, a mode's own included, but not the provider: of those,
+    /// the ones this provider lists. A backup that stepped in isn't a model that was chosen.
+    /// </summary>
+    private void Learn()
+    {
+        _sharedNames = ModelChoices.SharedNames(_models);
+        _recent = _provider == null ? []
+            : ModelLists.Sample != null ? [.. ModelLists.SampleRecent]
+            : ModelChoices.Recent(HistoryStore.Shared.Records.Take(ModelChoices.RecordsRead)
+                .Select(record => record.Timing is { UsedBackup: not true } timing ? timing.PolishModel : null), _models);
+    }
+
+    /// <summary>The provider's price for a model, as AI providers says it; null when it isn't known.</summary>
+    private ModelPrice? Price(string id) =>
+        _provider is not { } provider ? null : ModelLists.Sample != null ? ModelLists.SamplePrice(id) : PriceStore.Shared.Price(provider, id);
 
     private void Filter()
     {
         var typed = _query.Text.Trim();
-        var all = _models.Select(m => m.Id).ToList();
-        var shown = typed.Length == 0 || typed == _model
-            ? all
-            : all.Where(id => id.Contains(typed, StringComparison.OrdinalIgnoreCase)).ToList();
-        _list.ItemsSource = shown;
-        _list.SelectedIndex = shown.IndexOf(_model);
-        _list.Visibility = shown.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        var shown = ModelChoices.Of(_models, _recent, typed == _model ? "" : typed);
+        // What a price is of, at the end of the first heading.
+        var note = _models.Any(m => Price(m.Id) != null) ? L("输入 · 输出 / 百万 token", "In · Out / 1M tokens") : null;
+        List<Line> lines = [];
+        if (shown.Recent.Count > 0) lines.Add(new Line(null, L("最近用过", "Used lately"), note));
+        lines.AddRange(shown.Recent.Select(id => new Line(id)));
+        if (shown.Others.Count > 0 && shown.Recent.Count > 0) lines.Add(new Line(null, L("其他模型", "Other models")));
+        else if (shown.Others.Count > 0 && note != null) lines.Add(new Line(null, L("模型列表", "Models"), note));
+        lines.AddRange(shown.Others.Select(id => new Line(id)));
+        _list.ItemsSource = lines;
+        _list.SelectedIndex = _model.Length == 0 ? -1 : lines.FindIndex(line => line.Id == _model);
+        _list.Visibility = lines.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         _empty.Visibility = _models.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         // What's typed, when it isn't the current model or one listed, taken as it is.
-        var custom = typed.Length > 0 && typed != _model && !all.Contains(typed);
+        var custom = typed.Length > 0 && typed != _model && _models.All(m => m.Id != typed);
         _use.Content = L($"使用「{typed}」", $"Use “{typed}”");
         _use.Visibility = custom ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>Fills a row in as it comes on screen: only then is its mark looked up and its price worked out.</summary>
+    private void OnContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
+    {
+        if (args.InRecycleQueue || args.Item is not Line line || args.ItemContainer.ContentTemplateRoot is not Border holder) return;
+        var container = args.ItemContainer;
+        container.MinHeight = RowHeight;
+        container.Padding = new Thickness(Space.M, 0, Space.S, 0);
+        container.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+        // Containers are used again: what one kind of line sets, the other clears.
+        if (line.Id is { } id)
+        {
+            container.ClearValue(IsHitTestVisibleProperty);
+            container.ClearValue(Control.IsTabStopProperty);
+            var name = ModelChoices.RowName(id, _sharedNames);
+            var price = Price(id);
+            var cost = ModelChoices.PriceLine(price);
+            holder.Child = ModelRow(id, name, ModelChoices.Price(price));
+            ToolTipService.SetToolTip(container, cost == null ? id : id + "\n" + cost);
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(container, name == id ? id : $"{name}, {id}");
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(container, cost ?? "");
+        }
+        else
+        {
+            // A heading can't be picked or focused.
+            container.IsHitTestVisible = false;
+            container.IsTabStop = false;
+            holder.Child = Heading(line);
+            ToolTipService.SetToolTip(container, null);
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(container, line.Title);
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(container, line.Note ?? "");
+        }
+        args.Handled = true;
+    }
+
+    private static Grid ModelRow(string id, string name, string? price)
+    {
+        var title = Ui.Text(name, TextRole.Body);
+        title.TextWrapping = TextWrapping.NoWrap;
+        title.TextTrimming = TextTrimming.CharacterEllipsis;
+        title.VerticalAlignment = VerticalAlignment.Center;
+        Grid.SetColumn(title, 1);
+        var row = new Grid
+        {
+            ColumnSpacing = Space.S,
+            ColumnDefinitions =
+            {
+                new ColumnDefinition { Width = new GridLength(MarkSide) },
+                new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
+                new ColumnDefinition { Width = GridLength.Auto },
+            },
+            Children = { title },
+        };
+        if (ModelLogo.ForModel(id) is { } logo)
+        {
+            var mark = ProviderMark.LogoTile(logo, MarkSide);
+            mark.VerticalAlignment = VerticalAlignment.Center;
+            row.Children.Add(mark);
+        }
+        if (price == null) return row;
+        var cost = Ui.Text(price, TextRole.Caption, Ui.Secondary);
+        cost.VerticalAlignment = VerticalAlignment.Center;
+        Grid.SetColumn(cost, 2);
+        row.Children.Add(cost);
+        return row;
+    }
+
+    private static Grid Heading(Line line)
+    {
+        var title = Ui.Text(line.Title, TextRole.Detail, Ui.Secondary);
+        title.VerticalAlignment = VerticalAlignment.Center;
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(title, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level3);
+        var note = Ui.Text(line.Note ?? "", TextRole.Caption, Ui.Secondary);
+        note.VerticalAlignment = VerticalAlignment.Center;
+        Grid.SetColumn(note, 1);
+        return new Grid
+        {
+            ColumnSpacing = Space.S,
+            ColumnDefinitions = { new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }, new ColumnDefinition { Width = GridLength.Auto } },
+            Children = { title, note },
+        };
     }
 
     private void Use(string id)
@@ -138,6 +268,14 @@ internal sealed class ModelLists
 
     /// <summary>What the pictures list in place of a provider's models (<c>keys-mode-model-picker-en.png</c>); null otherwise.</summary>
     internal static IReadOnlyList<ModelInfo>? Sample { get; set; }
+
+    /// <summary>With <see cref="Sample"/>: those used lately.</summary>
+    internal static readonly string[] SampleRecent = ["google/gemini-sample-1-flash-lite", "anthropic/claude-sample-2", "openai/gpt-sample-3-mini"];
+
+    /// <summary>With <see cref="Sample"/>: what one costs. OpenAI's have none, as a model whose price isn't known.</summary>
+    internal static ModelPrice? SamplePrice(string id) =>
+        id.StartsWith("google/", StringComparison.Ordinal) ? new ModelPrice(0.25, 1.5)
+        : id.StartsWith("anthropic/", StringComparison.Ordinal) ? new ModelPrice(3, 15) : null;
 
     /// <summary>A provider as it's set up: its name, where it is and whether it has a key, never the key.</summary>
     private static string Key(ProviderId provider, AppSettings settings) =>

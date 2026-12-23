@@ -188,6 +188,6 @@ import Testing
         #expect(CustomModes.edited(modes[0], name: "Mail", instruction: "Write a mail.", existing: modes).mode.examples == modes[0].examples)
         var chosen = modes[0]
         chosen.model = "x"
-        #expect(CustomModes.updated(chosen, was: modes[0], provider: .openRouter).examples == modes[0].examples)
+        #expect(CustomModes.updated(chosen, was: modes[0], provider: .openrouter).examples == modes[0].examples)
     }
 }

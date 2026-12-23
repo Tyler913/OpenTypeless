@@ -263,6 +263,25 @@ public class PerformanceTests
     }
 
     /// <summary>
+    /// WO-215: which of 1,000 rows a list makes and which of its own it re-uses, at a keystroke with the usual 40 of them there,
+    /// and with all of them there, for a screen reader.
+    /// </summary>
+    [PerformanceFact]
+    public void WhichOfAThousandRowsAreMade()
+    {
+        var heights = Enumerable.Repeat(45.0, 1000).ToList();
+        var few = Enumerable.Range(0, 40).Select(i => new ListRows.Held(i % 5 == 0 ? i : -1)).ToList();
+        Performance.Measure("Lists: a keystroke's rows, 40 of 1,000 there", budget: 1, () =>
+        {
+            var (from, to) = ListRows.Within(heights, 0, 610);
+            Assert.Equal(40, ListRows.Arrange(few, Enumerable.Range(from, to - from).ToList()).Count(slot => slot.From >= 0));
+        });
+        var all = Enumerable.Range(0, 1000).Select(i => new ListRows.Held(i % 3 == 0 ? i : -1)).ToList();
+        var wanted = Enumerable.Range(0, 1000).Where(i => i % 3 == 0 || i % 7 == 0).ToList();
+        Performance.Measure("Lists: the same with all 1,000 there", budget: 8, () => Assert.Equal(1000, ListRows.Arrange(all, wanted).Count));
+    }
+
+    /// <summary>
     /// WO-189: a model picker over 500 models (OpenRouter lists about 400) and the newest dictations: what it works out as
     /// it opens, and a keystroke's search. Its rows, marks and prices are made as they come on screen.
     /// </summary>

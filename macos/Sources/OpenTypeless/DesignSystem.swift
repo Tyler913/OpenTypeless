@@ -2157,9 +2157,24 @@ struct BoundedList<Item: Identifiable, Row: View>: View {
     /// Every made row's height, for one that moves up among a long list's first (a word just starred, WO-200): the list's
     /// end is right at once. Not in the view's state, so scrolling draws nothing again.
     @State private var everyHeight = Heights()
+    /// The rows' texts folded for the search, once each (WO-215): folding is most of its work, the same at every keystroke.
+    @State private var folds = Folds()
 
     private final class Heights {
         var byID: [Item.ID: CGFloat] = [:]
+        /// The last row's made: what a long list's row is taken to be until it's made.
+        var last: CGFloat?
+    }
+
+    private final class Folds {
+        private var byID: [Item.ID: (key: String, folded: ListFilter.Folded)] = [:]
+
+        func folded(_ id: Item.ID, key: String) -> ListFilter.Folded {
+            if let known = byID[id], known.key == key { return known.folded }
+            let folded = ListFilter.Folded(key)
+            byID[id] = (key, folded)
+            return folded
+        }
     }
 
     private struct ScrollEdges: Equatable {
@@ -2176,7 +2191,12 @@ struct BoundedList<Item: Identifiable, Row: View>: View {
     private var shown: [Item] {
         guard let searchKey else { return items }
         let text = query ?? (searches ? ownQuery : "")
-        return ListFilter.filter(items, query: text, key: searchKey)
+        return ListFilter.filter(items, query: text, folded: { folds.folded($0.id, key: searchKey($0)) })
+    }
+
+    /// A row's height as far as it's known.
+    private func height(of id: Item.ID, isLong: Bool) -> CGFloat {
+        rowHeights[id] ?? everyHeight.byID[id] ?? (isLong ? everyHeight.last : nil) ?? RowMetrics.sheetMinHeight
     }
 
     var body: some View {
@@ -2187,7 +2207,7 @@ struct BoundedList<Item: Identifiable, Row: View>: View {
         let scrolls = natural > maxHeight + 1
         // Past its most, the list ends partway into a row, so the row cut by the edge says there is more (WO-64).
         let first = isLong ? shown.prefix(BoundedListMetrics.measured) : shown[...]
-        let cut = CGFloat(ListCut.height(rows: first.map { Double(rowHeights[$0.id] ?? everyHeight.byID[$0.id] ?? RowMetrics.sheetMinHeight) },
+        let cut = CGFloat(ListCut.height(rows: first.map { Double(height(of: $0.id, isLong: isLong)) },
                                          maxHeight: Double(maxHeight)))
         VStack(alignment: .leading, spacing: 0) {
             if searches {
@@ -2200,6 +2220,7 @@ struct BoundedList<Item: Identifiable, Row: View>: View {
                     ScrollView(.vertical) {
                         RowStack(isLong: isLong) {
                             ForEach(Array(shown.enumerated()), id: \.element.id) { index, item in
+                                let taken = height(of: item.id, isLong: isLong)
                                 VStack(alignment: .leading, spacing: 0) {
                                     if index > 0 || divided || searches { CardDivider() }
                                     row(item)
@@ -2207,9 +2228,12 @@ struct BoundedList<Item: Identifiable, Row: View>: View {
                                 .id(item.id)
                                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
                                     self.everyHeight.byID[item.id] = height
+                                    self.everyHeight.last = height
                                     // Scrolling a long list makes rows: only the first ones' heights are used.
                                     guard !isLong || index < BoundedListMetrics.measured else { return }
-                                    self.rowHeights[item.id] = height
+                                    // Drawn again only when the list was drawn with another height: a keystroke's new
+                                    // rows are as tall as the ones before (WO-215).
+                                    if (self.rowHeights[item.id] ?? taken) != height { self.rowHeights[item.id] = height }
                                 }
                             }
                             if shown.isEmpty, query == nil {

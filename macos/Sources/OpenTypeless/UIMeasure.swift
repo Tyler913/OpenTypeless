@@ -31,6 +31,7 @@ enum UIMeasure {
 
     private static func measure(to file: URL) throws {
         UISnapshots.prepareLiveApp()
+        becomeActive()
         let windows = SettingsWindowController(controller: SessionController())
         guard UISnapshots.pumpEvents(for: 30, until: { HistoryStore.shared.isLoaded }) else {
             throw Failure("the history wasn't read within 30 s")
@@ -87,29 +88,74 @@ enum UIMeasure {
     /// How many ms `action` takes until the window shows what it changed: every update it asked for made (the main thread has
     /// nothing left to do), laid out, drawn and handed to the window server. Then the rest is let finish.
     private static func time(_ windows: SettingsWindowController, _ action: () -> Void) throws -> Double {
-        let start = ProcessInfo.processInfo.systemUptime
+        let start = uptime
         action()
         repeat {
-            runUntilIdle()
+            let idle = runUntilIdle()
             guard let window = windows.currentWindow, window.isVisible else { continue }
+            let drawing = uptime
             window.layoutIfNeeded()
             window.displayIfNeeded()
             CATransaction.flush()
-            let taken = ProcessInfo.processInfo.systemUptime - start
+            let taken = (idle - start) + (uptime - drawing)
             UISnapshots.pumpEvents(for: settle)
             return taken * 1000
-        } while ProcessInfo.processInfo.systemUptime - start < 5
-        throw Failure("the settings window didn't come on screen within 5 s")
+        } while uptime - start < 5
+        let window = windows.currentWindow
+        throw Failure("the settings window didn't come on screen within 5 s (app active: \(NSApp.isActive), window "
+                      + (window == nil ? "not made" : "visible: \(window?.isVisible == true), key: \(window?.isKeyWindow == true)") + ")")
     }
 
-    /// Runs the main run loop until it's about to wait: SwiftUI has made the updates asked for, and what they queued has run.
-    private static func runUntilIdle() {
-        let observer = CFRunLoopObserverCreateWithHandler(nil, CFRunLoopActivity.beforeWaiting.rawValue, false, CFIndex.max) { _, _ in
-            CFRunLoopStop(CFRunLoopGetMain())
+    private static var uptime: TimeInterval { ProcessInfo.processInfo.systemUptime }
+
+    /// The app becomes the active one as the `--live` pictures' runs do: with a window of its own in front, not before it
+    /// has any (WO-215: a bare process on CI's runner). It stays active once the window is gone.
+    private static func becomeActive() {
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 320, height: 160), styleMask: [.titled], backing: .buffered,
+                              defer: false)
+        window.isReleasedWhenClosed = false
+        window.center()
+        if !NSApp.isActive { UISnapshots.requestActivation() }
+        window.makeKeyAndOrderFront(nil)
+        UISnapshots.pumpEvents(for: 3, until: { NSApp.isActive && window.isKeyWindow })
+        window.orderOut(nil)
+    }
+
+    /// When the main thread last had nothing left to do.
+    @MainActor private final class Idle {
+        var at: TimeInterval?
+    }
+
+    /// Runs the app until it's about to wait: SwiftUI has made the updates asked for, and what they queued has run. Returns
+    /// when that was. As `app.run()` does it, events and all.
+    ///
+    /// WO-215: it was a run of the bare run loop, stopped as it was about to wait. That's before a run loop takes its first
+    /// block off the main queue, so with a new run each time none ever ran there, among them the one that brings the window
+    /// on screen when the app isn't active (`SettingsWindowController.activationWait`): macOS gave no numbers at all.
+    private static func runUntilIdle() -> TimeInterval {
+        var last = uptime
+        // Twice: what the queue held may have queued more, which runs only after the run loop has gone round once more.
+        for _ in 0..<2 {
+            let idle = Idle()
+            // After everything on the queue now.
+            DispatchQueue.main.async {
+                let observer = CFRunLoopObserverCreateWithHandler(nil, CFRunLoopActivity.beforeWaiting.rawValue, false, CFIndex.max) { _, _ in
+                    MainActor.assumeIsolated {
+                        idle.at = ProcessInfo.processInfo.systemUptime
+                        // `nextEvent` returns for an event, not for a block that ran.
+                        if let wake = NSEvent.otherEvent(with: .applicationDefined, location: .zero, modifierFlags: [], timestamp: 0,
+                                                         windowNumber: 0, context: nil, subtype: 0, data1: 0, data2: 0) {
+                            NSApp.postEvent(wake, atStart: false)
+                        }
+                        CFRunLoopWakeUp(CFRunLoopGetMain())
+                    }
+                }
+                CFRunLoopAddObserver(CFRunLoopGetMain(), observer, .commonModes)
+            }
+            UISnapshots.pumpEvents(for: 1, until: { idle.at != nil })
+            last = idle.at ?? uptime
         }
-        CFRunLoopAddObserver(CFRunLoopGetMain(), observer, .defaultMode)
-        CFRunLoopRunInMode(.defaultMode, 1, false)
-        CFRunLoopRemoveObserver(CFRunLoopGetMain(), observer, .defaultMode)
+        return last
     }
 
     /// Words' field to add or find a word: the only one on its page that takes typing.

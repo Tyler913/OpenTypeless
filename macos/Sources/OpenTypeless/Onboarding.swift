@@ -120,6 +120,7 @@ final class OnboardingWindowController: NSObject, NSWindowDelegate {
 
     func windowWillClose(_ notification: Notification) {
         window = nil
+        controller.triesOnDevice = false
         onClose()
     }
 }
@@ -134,15 +135,24 @@ struct OnboardingView: View {
     /// The On-device tile is chosen instead of a provider: no key, the recognizer on this Mac.
     @State private var onDevice = false
     @State private var key = ""
+    /// The try step dictates with the recognizer on this Mac, without a key and without changing the setting (WO-183).
+    @State private var triesOnDevice = false
+    /// Snapshots only (`onboarding-en-3-permission.png`): the try step as it is while the permissions are missing.
+    private let permissionsMissing: Bool
     private let finish: () -> Void
 
-    init(controller: SessionController, step: OnboardingStep = .welcome, finish: @escaping () -> Void) {
+    init(controller: SessionController, step: OnboardingStep = .welcome, permissionsMissing: Bool = false,
+         finish: @escaping () -> Void) {
         self.controller = controller
         _step = State(initialValue: step)
+        self.permissionsMissing = permissionsMissing
         self.finish = finish
     }
 
     private var trimmedKey: String { key.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    /// Nothing to try with: no key, and the recognizer on this Mac isn't standing in for one.
+    private var needsKey: Bool { !settings.speechReady && !triesOnDevice && !permissionsMissing }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -154,16 +164,15 @@ struct OnboardingView: View {
                     switch step {
                     case .welcome: WelcomeStep()
                     case .provider: ProviderStep(settings: settings, provider: $provider, onDevice: $onDevice, key: $key, save: saveKey)
-                    case .tryIt: TryStep(settings: settings, controller: controller, addKey: { go(.provider) }, next: { go(.done) })
+                    case .tryIt: TryStep(settings: settings, controller: controller, needsKey: needsKey,
+                                           permissionsMissing: permissionsMissing, addKey: { go(.provider) },
+                                           tryOnDevice: tryOnDevice)
                     case .done: DoneStep(settings: settings, openModes: openModes, openYourModes: openYourModes)
                     }
                 }
                 .frame(maxWidth: .infinity)
             }
             .scrollBounceBehavior(.basedOnSize)
-            // WO-138: the last step is centred in the room above its button (its title, cards and More line together);
-            // the others stay at the top. A step taller than the room still starts at its top and scrolls.
-            .defaultScrollAnchor(step == .done ? UnitPoint.center : nil, for: .alignment)
             // WO-126: its probed texts are this step's, as `onboarding-<lang>-<n>.png` names it (`FitProbe.Scope`).
             .fitProbeScope("onboarding-\(step.rawValue + 1)")
             .id(step)
@@ -197,7 +206,8 @@ struct OnboardingView: View {
             case .tryIt:
                 SkipButton(title: L("跳过", "Skip"), action: { go(.done) })
                 Spacer()
-                Button(L("继续", "Continue")) { go(.done) }.buttonStyle(InkButtonStyle())
+                Button(needsKey ? L("不试了，继续", "Continue without trying") : L("继续", "Continue")) { go(.done) }
+                    .buttonStyle(InkButtonStyle())
             case .done:
                 Spacer()
                 Button(L("开始使用", "Start dictating"), action: finish).buttonStyle(InkButtonStyle())
@@ -242,7 +252,16 @@ struct OnboardingView: View {
         go(.tryIt)
     }
 
+    /// The try step's "Try on this Mac" (WO-183): dictations made on that step are recognised here. Nothing is stored: it
+    /// ends as the step is left or the guide closes.
+    private func tryOnDevice() {
+        controller.triesOnDevice = true
+        triesOnDevice = true
+    }
+
     private func go(_ next: OnboardingStep) {
+        controller.triesOnDevice = false
+        triesOnDevice = false
         withAnimation(Motion.reduced ? nil : Motion.emphasized) { step = next }
     }
 }
@@ -282,21 +301,29 @@ private struct SkipButton: View {
     }
 }
 
-/// Title and subtitle at the top of a step.
+/// The frame every step keeps (WO-183): this much at each side, and every title at the same height.
+private enum StepFrame {
+    static let side: CGFloat = 44
+    static let titleTop: CGFloat = 20
+}
+
+/// Title and subtitle at the top of a step, the title at the same height on every one (WO-183).
 private struct StepHeader: View {
     let title: String
     let subtitle: String
 
     var body: some View {
         VStack(spacing: Space.s) {
-            Text(title).textStyle(.title).accessibilityAddTraits(.isHeader)
+            Text(title).textStyle(.title).accessibilityAddTraits(.isHeader).fitProbe(title, .title)
             Text(subtitle)
                 .textStyle(.body)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
+                .fitProbe(subtitle, .body)
                 .frame(maxWidth: 520)
         }
+        .padding(.top, StepFrame.titleTop)
     }
 }
 
@@ -318,17 +345,20 @@ private struct Stage: View {
 
 // MARK: - Welcome
 
-/// The first step shows rather than tells (round 9 §4.11): the tile, the name, the promise, then a dictation as it was
-/// said and as it lands, and three chips for what the app is.
+/// The first step shows rather than tells (round 9 §4.11): the name with the app's tile beside it, at the height of every
+/// step's title (WO-183: over the name, the tile put it 110 lower than the next step's), the promise, then a dictation as
+/// it was said and as it lands, and three chips for what the app is.
 private struct WelcomeStep: View {
     var body: some View {
         VStack(spacing: 0) {
-            AppTile(size: 72)
-                .padding(.top, Space.xl)
-            Text("OpenTypeless")
-                .textStyle(.title)
-                .accessibilityAddTraits(.isHeader)
-                .padding(.top, Space.l)
+            HStack(spacing: Space.s) {
+                AppTile(size: 32)
+                Text("OpenTypeless")
+                    .textStyle(.title)
+                    .accessibilityAddTraits(.isHeader)
+                    .fitProbe("OpenTypeless", .title)
+            }
+            .padding(.top, StepFrame.titleTop)
             Text(L("按住一个键说话，松开后整理好的文字就出现在光标处。", "Hold a key and speak. Let go, and clean text appears at your cursor."))
                 .textStyle(.title2)
                 .foregroundStyle(.secondary)
@@ -337,22 +367,24 @@ private struct WelcomeStep: View {
                 .frame(maxWidth: BeforeAfterCard.width)
                 .padding(.top, Space.s)
             BeforeAfterCard()
-                .padding(.top, Space.xxl)
+                .padding(.top, Space.xxxl)
             HStack(spacing: Space.s) {
                 MetaChip(text: L("按住说话", "Hold to talk"), symbol: "mic")
                 MetaChip(text: UiLines.aiCleanUp, symbol: "sparkles")
                 MetaChip(text: UiLines.openSourceShort, symbol: "chevron.left.forwardslash.chevron.right")
             }
-            .padding(.top, Space.l)
+            .padding(.top, Space.xl)
             Spacer(minLength: Space.l)
         }
-        .padding(.horizontal, Space.xxxl)
+        .padding(.horizontal, StepFrame.side)
     }
 }
 
 /// A dictation before and after clean-up, on one card: what was said (the clean-up strength sample's raw line), its
 /// fillers struck through one by one, 120 ms apart, and under it the cleaned line sliding in, in reading ink. The
-/// strikes are `CleanupDiff`'s removed runs, as History draws them. With Reduce Motion, and in the snapshots, it is
+/// strikes are `CleanupDiff`'s removed runs, as History draws them. The result is Standard's, the strength the app starts
+/// with (WO-183: Polished's says it a little differently, which the app wouldn't); the words that stay are in the primary
+/// colour, only the dropped ones are grey. With Reduce Motion, and in the snapshots, it is
 /// drawn finished.
 private struct BeforeAfterCard: View {
     static let width: CGFloat = 520
@@ -362,7 +394,7 @@ private struct BeforeAfterCard: View {
     @State private var cleanedShown = false
 
     private let raw = UiLines.strengthSampleRaw
-    private let cleaned = UiLines.strengthSamplePolished
+    private let cleaned = UiLines.strengthSampleStandard
 
     /// The raw line's runs, each with the step at which it's struck (0: never): each step strikes a removed run's words
     /// or mark, and the whitespace round them stays plain.
@@ -392,7 +424,7 @@ private struct BeforeAfterCard: View {
             let isStruck = run.step > 0 && run.step <= struck
             return line + Text(verbatim: run.text)
                 .strikethrough(isStruck)
-                .foregroundColor(isStruck ? Color(nsColor: .tertiaryLabelColor) : nil)
+                .foregroundColor(isStruck ? Color(nsColor: .tertiaryLabelColor) : Color.primary)
         }
     }
 
@@ -405,7 +437,6 @@ private struct BeforeAfterCard: View {
                     .frame(width: IconSize.hero)
                 rawLine
                     .textStyle(.body)
-                    .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             HStack(alignment: .firstTextBaseline, spacing: Space.m) {
@@ -458,7 +489,6 @@ private struct ProviderStep: View {
             StepHeader(title: L("连接服务商", "Connect a provider"),
                        subtitle: L("录音会用你自己的 API Key 发给你选的服务商转写和整理。推荐 OpenRouter：一个 Key 就能同时用于两步。",
                                    "Your recording goes to a provider you choose, with your own API key. OpenRouter is recommended: one key covers both transcription and clean-up."))
-                .padding(.top, 20)
 
             // The providers, recommended first, and last the recognizer on this Mac: no key at all.
             HStack(spacing: Space.s) {
@@ -522,7 +552,7 @@ private struct ProviderStep: View {
                 ModelSummary(provider: provider)
             }
         }
-        .padding(.horizontal, 44)
+        .padding(.horizontal, StepFrame.side)
         .frame(maxHeight: .infinity, alignment: .top)
         // A key saved earlier (coming back from the next step) is filled in again.
         .onChange(of: provider, initial: true) { key = settings.savedAPIKey(for: provider) }
@@ -655,113 +685,174 @@ private struct ModelSummary: View {
 
 // MARK: - Try it
 
+/// The first dictation (WO-183): what stands in its way first, a missing permission, then either the way to a key (with
+/// none, a key and a box would invite someone to try what can't work) or the shortcut as one large key and the box the
+/// words land in.
 private struct TryStep: View {
     @ObservedObject var settings: AppSettings
     @ObservedObject var controller: SessionController
+    let needsKey: Bool
+    let permissionsMissing: Bool
     let addKey: () -> Void
-    let next: () -> Void
+    let tryOnDevice: () -> Void
     @ObservedObject private var history = HistoryStore.shared
     @State private var text = ""
     @State private var error: String?
     @State private var started = Date()
     @State private var micGranted = Permissions.microphoneGranted
     @State private var axGranted = Permissions.accessibilityGranted
+    /// The spoken language's model is on this Mac already, so a try without a key works at once.
+    @State private var onDeviceReady = false
     @FocusState private var focused: Bool
     private let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
+    private var needsMicrophone: Bool { permissionsMissing || !micGranted }
+    private var needsAccessibility: Bool { permissionsMissing || !axGranted }
+
     var body: some View {
         VStack(spacing: Space.l) {
-            StepHeader(title: L("试一试", "Try it out"),
-                       subtitle: L("点一下下面的框，按住 \(settings.hotkey.displayName) 说一句话，松开后文字就会出现在这里。",
-                                   "Click in the box below, hold \(settings.hotkey.displayName) and say something. Let go, and your words appear here."))
-                .padding(.top, 20)
-
-            // The shortcut as one large key, lit amber while it's held (round 9 §4.11, as on Shortcut), and right under
-            // it, centred, the one caveat about it.
-            VStack(spacing: Space.s) {
-                LargeKey(caps: settings.hotkey.keyCaps, held: controller.state == .recording)
-                if settings.hotkey == .fn {
-                    (Text(L("轻点 Fn 会弹出表情面板？", "Tapping Fn opens the emoji picker?"))
-                        .font(TextStyle.caption.font())
-                        .foregroundStyle(.secondary)
-                    + Text(" ")
-                    + Text(L("在「键盘设置」里把「按下 🌐 键时」设为「不执行任何操作」。",
-                             "In Keyboard Settings, set “Press 🌐 key to” to “Do Nothing”."))
-                        .font(TextStyle.caption.font())
-                        .foregroundStyle(.tertiary))
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: BeforeAfterCard.width)
-                }
+            StepHeader(title: L("试一试", "Try it out"), subtitle: subtitle)
+            if needsMicrophone || needsAccessibility { permissionsCard }
+            if needsKey {
+                keyNotice
+            } else {
+                shortcut
+                box
+                status.frame(height: 18)
             }
-
-            // The box first: this is where the first dictation lands.
-            ZStack(alignment: .topLeading) {
-                TextEditor(text: $text)
-                    .textStyle(.body)
-                    .scrollContentBackground(.hidden)
-                    .scrollIndicators(.never)
-                    .focused($focused)
-                    .padding(Space.s)
-                if text.isEmpty {
-                    Text(L("你说的话会出现在这里…", "Your words will appear here…"))
-                        .textStyle(.body)
-                        .foregroundStyle(.tertiary)
-                        .padding(.horizontal, Space.s + 5) // spacing-exempt: lines up with the text view's first character, 5 pt in (its line fragment padding)
-                        .padding(.vertical, Space.s)
-                        .allowsHitTesting(false)
-                }
-            }
-            .frame(height: 120)
-            .background(RoundedRectangle(cornerRadius: Radius.banner, style: .continuous).fill(Color(nsColor: .textBackgroundColor)))
-            .onboardingFieldRing(focused: focused, cornerRadius: Radius.banner)
-
-            // Then what still stands in its way, if anything.
-            if !micGranted || !axGranted {
-                Card {
-                    if !micGranted {
-                        CardRow(icon: "mic", title: L("麦克风", "Microphone"),
-                                subtitle: L("用来录下你的语音", "To record your voice")) {
-                            Button(L("授权…", "Grant…")) {
-                                if Permissions.microphoneAsked { Permissions.openMicrophoneSettings() }
-                                Permissions.requestMicrophone { _ in micGranted = Permissions.microphoneGranted }
-                            }
-                            .controlSize(.small)
-                        }
-                    }
-                    if !micGranted && !axGranted { CardDivider(inset: RowMetrics.textInset) }
-                    if !axGranted {
-                        CardRow(icon: "accessibility", title: L("辅助功能", "Accessibility"),
-                                subtitle: L("用来监听快捷键，并把文字粘贴到光标处", "To listen for the shortcut and paste text at the cursor")) {
-                            Button(L("授权…", "Grant…")) {
-                                Permissions.promptAccessibility()
-                                Permissions.openAccessibilitySettings()
-                            }
-                            .controlSize(.small)
-                        }
-                    }
-                }
-            } else if !settings.speechReady {
-                Banner(symbol: "key.fill", color: Brand.warning,
-                       text: L("还没有填写 API Key，听写暂时用不了。", "There's no API key yet, so dictation can't work.")) {
-                    Button(L("填写 API Key", "Add a key"), action: addKey).controlSize(.small)
-                }
-            }
-
-            status.frame(height: 18)
         }
-        .padding(.horizontal, 44)
+        .padding(.horizontal, StepFrame.side)
         .frame(maxHeight: .infinity, alignment: .top)
         .onAppear {
             started = Date()
             focused = true
             if !Permissions.microphoneAsked { Permissions.requestMicrophone { _ in micGranted = Permissions.microphoneGranted } }
         }
+        .task {
+            // Never in the snapshots, whose picture would depend on the machine's models.
+            guard !UISnapshots.active, let locale = await OnDeviceModels.locale(for: settings.sttLanguage) else { return }
+            onDeviceReady = await OnDeviceModels.isInstalled(locale)
+        }
         .onReceive(timer) { _ in
             micGranted = Permissions.microphoneGranted
             axGranted = Permissions.accessibilityGranted
         }
+        .onChange(of: needsKey) {
+            // The box has just come in the notice's place: the words go into it.
+            if !needsKey { DispatchQueue.main.async { focused = true } }
+        }
         .onChange(of: history.changeCount) { checkLatest() }
+    }
+
+    private var subtitle: String {
+        if needsKey {
+            return L("先填写一个 API Key，就能在这里说一句话试试。", "Add an API key first, then say something here and watch it land.")
+        }
+        return L("点一下下面的框，按住 \(settings.hotkey.displayName) 说一句话，松开后文字就会出现在这里。",
+                 "Click in the box below, hold \(settings.hotkey.displayName) and say something. Let go, and your words appear here.")
+    }
+
+    /// The shortcut as one large key, lit amber while it's held (round 9 §4.11, as on Shortcut), and right under it,
+    /// centred, the one caveat about it (not while a permission is missing: that comes first, and needs the room).
+    private var shortcut: some View {
+        VStack(spacing: Space.s) {
+            LargeKey(caps: settings.hotkey.keyCaps, held: controller.state == .recording)
+            if settings.hotkey == .fn, !needsMicrophone, !needsAccessibility {
+                (Text(L("轻点 Fn 会弹出表情面板？", "Tapping Fn opens the emoji picker?"))
+                    .font(TextStyle.caption.font())
+                    .foregroundStyle(.secondary)
+                + Text(" ")
+                + Text(L("在「键盘设置」里把「按下 🌐 键时」设为「不执行任何操作」。",
+                         "In Keyboard Settings, set “Press 🌐 key to” to “Do Nothing”."))
+                    .font(TextStyle.caption.font())
+                    .foregroundStyle(.tertiary))
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: BeforeAfterCard.width)
+            }
+        }
+    }
+
+    /// Where the first dictation lands.
+    private var box: some View {
+        ZStack(alignment: .topLeading) {
+            TextEditor(text: $text)
+                .textStyle(.body)
+                .scrollContentBackground(.hidden)
+                .scrollIndicators(.never)
+                .focused($focused)
+                .padding(Space.s)
+            if text.isEmpty {
+                Text(L("你说的话会出现在这里…", "Your words will appear here…"))
+                    .textStyle(.body)
+                    .foregroundStyle(.tertiary)
+                    .padding(.horizontal, Space.s + 5) // spacing-exempt: lines up with the text view's first character, 5 pt in (its line fragment padding)
+                    .padding(.vertical, Space.s)
+                    .allowsHitTesting(false)
+            }
+        }
+        .frame(height: needsMicrophone || needsAccessibility ? 88 : 120)
+        .background(RoundedRectangle(cornerRadius: Radius.banner, style: .continuous).fill(Color(nsColor: .textBackgroundColor)))
+        .onboardingFieldRing(focused: focused, cornerRadius: Radius.banner)
+    }
+
+    /// What nothing works without, before the box (WO-183).
+    private var permissionsCard: some View {
+        Card {
+            if needsMicrophone {
+                CardRow(icon: "mic", title: L("麦克风", "Microphone"),
+                        subtitle: L("用来录下你的语音", "To record your voice")) {
+                    Button(L("授权…", "Grant…")) {
+                        if Permissions.microphoneAsked { Permissions.openMicrophoneSettings() }
+                        Permissions.requestMicrophone { _ in micGranted = Permissions.microphoneGranted }
+                    }
+                    .controlSize(.small)
+                }
+            }
+            if needsMicrophone && needsAccessibility { CardDivider(inset: RowMetrics.textInset) }
+            if needsAccessibility {
+                CardRow(icon: "accessibility", title: L("辅助功能", "Accessibility"),
+                        subtitle: L("用来监听快捷键，并把文字粘贴到光标处", "To listen for the shortcut and paste text at the cursor")) {
+                    Button(L("授权…", "Grant…")) {
+                        Permissions.promptAccessibility()
+                        Permissions.openAccessibilitySettings()
+                    }
+                    .controlSize(.small)
+                }
+            }
+        }
+    }
+
+    /// In the box's place while there's no key: what's missing and the ways on (WO-183), on the warning tint, as the
+    /// menu-bar panel's notices and the same as Windows'.
+    private var keyNotice: some View {
+        let shape = RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
+        let message = L("还没有填写 API Key，听写暂时用不了。", "There's no API key yet, so dictation can't work.")
+        return HStack(alignment: .firstTextBaseline, spacing: Space.m) {
+            Image(systemName: "key.fill")
+                .font(.icon(IconSize.medium))
+                .foregroundStyle(Brand.warning)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: Space.m) {
+                Text(message)
+                    .textStyle(.body)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .fitProbe(message, .body)
+                HStack(spacing: Space.s) {
+                    Button(L("填写 API Key", "Add a key"), action: addKey)
+                        .buttonStyle(InkButtonStyle(prominent: true, large: false))
+                    if onDeviceReady {
+                        Button(L("在这台 Mac 上试试", "Try on this Mac"), action: tryOnDevice)
+                            .buttonStyle(InkButtonStyle(prominent: false, large: false))
+                            .help(L("用这台 Mac 上的识别试一次，不改变任何设置", "Tries it with the recognition on this Mac; no setting changes"))
+                    }
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(Space.l)
+        .background(shape.fill(Brand.warning.opacity(0.12)))
+        .accessibilityElement(children: .contain)
     }
 
     /// The status line, in caption; medium weight is a weight variant of caption, never another size.
@@ -802,10 +893,11 @@ private struct TryStep: View {
 
 // MARK: - Done
 
-/// The last step (round 9 §4.11): no tile (step 1 has it), the title and where the app waits, then the three gestures
-/// of the dictation key as cards, each drawn as the key itself. Under them, one line that hands over to the other modes
-/// (WO-108): Ask, Translate and Edit selection, each by its glyph and name, then Your modes (WO-138), a link to Keys &
-/// modes › Your modes, and a link to Keys & modes' Modes.
+/// The last step (round 9 §4.11): the title and where the app waits, then the three gestures of the dictation key as
+/// three rows of one card, the key at the left and what it does beside it (WO-183: as three cards side by side they
+/// needed more of the window than the other steps, and a German or French line still wrapped into a narrow column). Under
+/// them, one line that hands over to the other modes (WO-108): Ask, Translate and Edit selection, each by its glyph and
+/// name, then Your modes (WO-138), a link to Keys & modes › Your modes, and a link to Keys & modes' Modes.
 private struct DoneStep: View {
     @ObservedObject var settings: AppSettings
     let openModes: () -> Void
@@ -815,37 +907,32 @@ private struct DoneStep: View {
     private static let modes: [HomeMode] = [.ask, .translate, .editSelection]
 
     var body: some View {
-        VStack(spacing: Space.xxl) {
+        VStack(spacing: Space.xl) {
             StepHeader(title: L("一切就绪", "You're all set"),
                        subtitle: L("OpenTypeless 在菜单栏里待命。在任何应用里按住 \(settings.hotkey.displayName) 就能听写。",
                                    "OpenTypeless waits in the menu bar. Hold \(settings.hotkey.displayName) in any app to dictate."))
-                .padding(.top, Space.xxl)
-            HStack(alignment: .top, spacing: Space.s) {
-                GestureCard(title: L("按住说话", "Hold to talk"),
-                            detail: L("按住快捷键说话，松开后自动整理并插入到光标处",
-                                      "Hold the shortcut while you speak; release to clean up and insert")) {
+            Card {
+                GestureRow(title: L("按住说话", "Hold to talk"),
+                           detail: L("按住快捷键说话，松开后自动整理并插入到光标处",
+                                     "Hold the shortcut while you speak; release to clean up and insert")) {
                     LargeKey(caps: settings.hotkey.keyCaps, held: true)
                 }
+                CardDivider(inset: GestureMetrics.textInset)
                 // Pressed once: the key in a 2-pt ink ring at 30 %, where the held key has its amber one (round 9b judge:
                 // a hand cursor on the cap's corner read as a captured mouse pointer).
-                GestureCard(title: L("轻点一下：免手持", "Tap once: hands-free"),
-                            detail: L("适合长段口述，说完再按一次结束", "For long dictation — press again when done")) {
+                GestureRow(title: L("轻点一下：免手持", "Tap once: hands-free"),
+                           detail: L("适合长段口述，说完再按一次结束", "For long dictation — press again when done")) {
                     LargeKey(caps: settings.hotkey.keyCaps, held: false, tapped: true)
                 }
-                // The same component as the other two, so all three keys sit alike.
-                GestureCard(title: L("Esc 取消", "Esc to cancel"),
-                            detail: L("录音或处理过程中随时取消", "Cancel any time while recording or processing")) {
+                CardDivider(inset: GestureMetrics.textInset)
+                GestureRow(title: L("Esc 取消", "Esc to cancel"),
+                           detail: L("录音或处理过程中随时取消", "Cancel any time while recording or processing")) {
                     LargeKey(caps: ["esc"], held: false)
                 }
             }
-            // The three cards as tall as the tallest (WO-54: Hold to talk wraps to three lines, the others two): each
-            // fills the row's height, and the row is as tall as its tallest card.
-            .fixedSize(horizontal: false, vertical: true)
             moreModes
         }
-        // WO-113: the three cards take more of the window than the other steps' 44 a side, so a German or French line
-        // under a gesture isn't wrapped into four lines of a narrow column (squeezed.txt); the step's text width too.
-        .padding(.horizontal, Space.l)
+        .padding(.horizontal, StepFrame.side)
     }
 
     /// "More: Ask · Translate · Edit selection · Your modes — set them up in Keys & modes ›" (WO-112, WO-138): one line
@@ -974,37 +1061,40 @@ private struct CenteredFlow: Layout {
     }
 }
 
-/// One gesture of the dictation key, on a card about 190 × 120: the key as it's used, its name in headline, a line
-/// in caption. It fills the height it's offered, so the three in a row stand equally tall. The name and the line are
-/// centred across the card's whole width, not shrunk to their widest line, so each is as wide as the column it wraps in
-/// (3.17.0: the same as Windows' `GestureCard`, where a French line wrapped at 166 measured 140 in squeezed.txt).
-private struct GestureCard<Illustration: View>: View {
+private enum GestureMetrics {
+    /// The key's column: a key with its ring, and as much again round it as the card has at its edge.
+    static let keySide: CGFloat = KeyCapLargeMetrics.width + 2 * Space.xs
+    /// Where a row's text, and the hairline over it, start.
+    static let textInset: CGFloat = Space.l + keySide + Space.l
+}
+
+/// One gesture of the dictation key (WO-183): the key as it's used, and its name with a line under it beside the key. As
+/// Windows' `GestureRow`.
+private struct GestureRow<Illustration: View>: View {
     let title: String
     let detail: String
     @ViewBuilder var illustration: Illustration
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
-        VStack(spacing: Space.s) {
+        HStack(spacing: Space.l) {
             illustration
-                .frame(height: KeyCapLargeMetrics.height + Space.s)
+                .frame(width: GestureMetrics.keySide, height: KeyCapLargeMetrics.height + 2 * Space.xs)
                 .accessibilityHidden(true)
-            Text(title)
-                .textStyle(.headline)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity)
-            Text(detail)
-                .textStyle(.caption)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .textStyle(.headline)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .fitProbe(title, .headline)
+                Text(detail)
+                    .textStyle(.body)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .fitProbe(detail, .body)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(Space.m)
-        .frame(maxWidth: .infinity, minHeight: 120, maxHeight: .infinity, alignment: .top)
-        .background(shape.fill(Theme.cardFill))
-        .overlay(shape.strokeBorder(Theme.cardBorder, lineWidth: 1).allowsHitTesting(false))
+        .padding(.horizontal, Space.l)
+        .padding(.vertical, Space.xs)
         .accessibilityElement(children: .combine)
     }
 }

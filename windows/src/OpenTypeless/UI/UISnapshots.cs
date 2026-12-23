@@ -200,13 +200,16 @@ public static class UISnapshots
                 await CaptureCustomModes(window, directory, language, sizes);
                 window.CloseForExit();
 
-                foreach (var step in Enum.GetValues<OnboardingStep>())
+                // WO-183: and the try step while the microphone's permission is missing, which stands before the box.
+                var steps = Enum.GetValues<OnboardingStep>().Select(step => (Step: step, Missing: false)).ToList();
+                if (language == AppLanguage.En) steps.Add((OnboardingStep.TryIt, true));
+                foreach (var (step, missing) in steps)
                 {
-                    var onboarding = new OnboardingWindow(controller, () => { }, step);
+                    var onboarding = new OnboardingWindow(controller, () => { }, step, permissionMissing: missing);
                     onboarding.Show();
                     await Task.Delay(900);
                     var guide = (FrameworkElement)onboarding.Content;
-                    var file = $"onboarding-{language.RawValue()}-{(int)step + 1}.png";
+                    var file = $"onboarding-{language.RawValue()}-{(int)step + 1}{(missing ? "-permission" : "")}.png";
                     sizes.Add($"{file}: window {onboarding.AppWindow.Size.Width} × {onboarding.AppWindow.Size.Height} px, "
                               + $"client {onboarding.AppWindow.ClientSize.Width} × {onboarding.AppWindow.ClientSize.Height} px, "
                               + $"content {guide.ActualWidth:0} × {guide.ActualHeight:0} DIP");

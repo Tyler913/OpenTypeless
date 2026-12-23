@@ -92,6 +92,8 @@ the right edge must be one colour in each row of pixels. Content pushed past a s
 
 The panel holds still (WO-182): `popover-<lang>-recording` and `popover-<lang>-processing` must be as tall as
 `popover-<lang>`, within a point, so nothing moves under the pointer when a dictation starts. Not in a live run.
+
+The onboarding's titles (WO-183): on the four steps they start at one height, within 2 points, as `textrects.txt` says.
 """
 import argparse
 import fnmatch
@@ -367,6 +369,8 @@ def inventory(language, live=False, used=False):
     return ([name for page in PAGES for name in settings_pictures(language, page, live, used)]
             + find_pictures(language, live)
             + [f"onboarding-{language}-{step}.png" for step in range(1, 5)]
+            # WO-183: the try step while a permission is missing.
+            + (["onboarding-en-3-permission.png"] if language == "en" and not live else [])
             + [f"popover-{language}.png", f"popover-{language}-recording.png", f"popover-{language}-processing.png"]
             + ([] if live else [f"popover-{language}-{POPOVER_ASK}.png"])
             + [f"scratchpad-{language}.png"]
@@ -746,7 +750,7 @@ def check(directory, language, live=False, platform=None, used=False):
             + landed_errors(directory, language, live) + warning_errors(directory, language, live)
             + crowded_errors(sizes, language, live) + history_long_errors(directory, language, live, used)
             + layout_errors(directory, language, live) + sidebar_errors(directory, language, live)
-            + panel_height_errors(sizes, language, live))
+            + panel_height_errors(sizes, language, live) + onboarding_title_errors(directory, language))
 
 
 def read_layout(directory):
@@ -917,14 +921,14 @@ SCOPE_COLUMN = "scope="
 
 def picture_scope(picture):
     """WO-126: the page or onboarding step `picture` shows, or None for a picture of no page (the HUD, the panel, the
-    Scratchpad, search's results). `onboarding-<lang>-<n>.png` is `onboarding-<n>`; `<size>-<lang>-<page>….png` its
+    Scratchpad, search's results). `onboarding-<lang>-<n>.png` (and `…-<n>-permission.png`) is `onboarding-<n>`; `<size>-<lang>-<page>….png` its
     page; `<page>-….png` its page; `landed-*`, `links-*`, `providers-removed-*` and `shortcut-ask-set-*` the page they're
     on."""
     stem = picture[:-4] if picture.endswith(".png") else picture
     words = stem.split("-")
     first = words[0]
     if first == "onboarding":
-        return f"onboarding-{words[2]}" if len(words) == 3 else None
+        return f"onboarding-{words[2]}" if len(words) >= 3 else None
     if first in SCOPE_SIZED:
         return words[2] if len(words) >= 3 and words[2] in PAGES else None
     if first in PAGES:
@@ -1071,6 +1075,11 @@ PANEL_SIDE_CONTRAST = 10
 PANEL_WIDTH = 340  # PanelMetrics.width, PopoverWindow.WidthDips: tells the picture's scale
 PANEL_HEIGHT_TOLERANCE = 1  # points (WO-182)
 
+# The onboarding's frame (WO-183): how far apart the four steps' titles may start, in shares of the window's height
+# (2 points of 580 on macOS; Windows' window is a little taller), and how far from the middle a title's centre may be.
+ONBOARDING_TITLE_TOLERANCE = 2 / 580
+ONBOARDING_CENTRE = 0.1
+
 
 def ink_share(path, band):
     """WO-127: the share of `band`'s pixels (fractions: left, top, right, bottom) in the picture at `path` whose grey is
@@ -1194,6 +1203,23 @@ def panel_height_errors(sizes, language, live=False):
         name = f"popover-{language}-{state}.png"
         if name in sizes and abs(sizes[name][1] - height) > allowed:
             errors.append(f"{name}: {sizes[name][1]} px tall, but {rest} is {height}: the panel moves when a dictation starts")
+    return errors
+
+
+def onboarding_title_errors(directory, language):
+    """The onboarding's titles start at one height (WO-183): in `textrects.txt`, the topmost centred text of each of
+    `onboarding-<lang>-1…4` within ONBOARDING_TITLE_TOLERANCE of the first step's (step 1's title has the app's tile beside
+    it, hence not exactly centred). A step without a rectangle isn't compared."""
+    rects = read_text_rects(directory)
+    first, errors = None, []
+    for step in range(1, 5):
+        name = f"onboarding-{language}-{step}.png"
+        tops = [top for _, (left, top, right, _) in rects.get(name, []) if abs((left + right) / 2 - 0.5) <= ONBOARDING_CENTRE]
+        if not tops:
+            continue
+        first = min(tops) if first is None else first
+        if abs(min(tops) - first) > ONBOARDING_TITLE_TOLERANCE:
+            errors.append(f"{name}: its title starts at {min(tops):.1%} of the height, the first step's at {first:.1%}")
     return errors
 
 

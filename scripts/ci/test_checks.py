@@ -267,7 +267,10 @@ class SnapshotChecks(unittest.TestCase):
         # (WO-125: `keys-custom-modes-en.png`, `narrow-en-keys-custom-modes.png`, `keys-custom-mode-edit-en.png`,
         # `keys-custom-modes-full-en.png`, off screen only, and `hud-custom.png`); 85 with a mode's editor at the minimum
         # and its model's picker (`narrow-en-keys-mode-editor.png`, WO-170, `keys-mode-model-picker-en.png`, WO-171).
-        self.assertEqual(len(expected_files("en")), 85)
+        # Round 26, batch C: the onboarding's try step without its permissions (WO-183).
+        batch_c = {"onboarding-en-3-permission.png"}
+        self.assertTrue(batch_c <= expected_files("en"))
+        self.assertEqual(len(expected_files("en") - batch_c), 85)
         switched_on = {"shortcut-ask-set-en.png", "keys-modes-open-en.png", "history-question-en.png", "general-sync-on-en.png", "popover-en-ask.png",
                        "general-sync-kept-en.png", "words-snippets-en.png", "keys-custom-modes-en.png",
                        "keys-custom-mode-edit-en.png", "keys-mode-model-picker-en.png", "keys-custom-modes-full-en.png"}
@@ -280,7 +283,7 @@ class SnapshotChecks(unittest.TestCase):
         # at the minimum and wide too, resizing the real window; Models' warning off screen only.
         self.assertTrue(LIVE_RESIZED <= resized)
         self.assertEqual(expected_files("en", live=True),
-                         expected_files("en") - resized - {"warning-en-ai.png"} - switched_on | LIVE_RESIZED | LIVE_OPENING
+                         expected_files("en") - resized - {"warning-en-ai.png"} - switched_on - batch_c | LIVE_RESIZED | LIVE_OPENING
                          | {"popover-live.png", "hud-glass.png", "hud-answer-live.png"})
         self.assertEqual(set(inventory("en", live=True)), expected_files("en", live=True))
         # No name twice (44 with `hud-answer-live.png`, WO-90; 45 with `hud-answer-followup.png`, WO-88; 46 with
@@ -1265,6 +1268,7 @@ class CutGateChecks(unittest.TestCase):
         scope = check_snapshots.picture_scope
         self.assertEqual(scope("narrow-de-history-long.png"), "history")
         self.assertEqual(scope("onboarding-en-1.png"), "onboarding-1")
+        self.assertEqual(scope("onboarding-en-3-permission.png"), "onboarding-3")
         self.assertEqual(scope("default-zh-keys.png"), "keys")
         self.assertEqual(scope("crowded-en-words-undo.png"), "words")
         self.assertEqual(scope("keys-custom-modes-full-en.png"), "keys")
@@ -1518,6 +1522,39 @@ class InkChecks(unittest.TestCase):
                 self.assertEqual(check(folder, "en"), [
                     f"popover-en-processing.png: {476 * scale} px tall, but popover-en.png is {500 * scale}: "
                     "the panel moves when a dictation starts"])
+
+    def test_the_onboardings_titles_start_at_one_height(self):
+        # WO-183: the tile over step 1's name put its title 110 lower than step 2's.
+        def line(step, text, left, top, right):
+            return f"onboarding-en-{step}.png\t{text}\t{left}\t{top}\t{right}\t{top + 34}\t640\t580\n"
+
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            self.assertEqual(check_snapshots.onboarding_title_errors(folder, "en"), [])
+            steps = [line(1, "OpenTypeless", 240, 62, 440), line(1, "Hold a key and speak.", 100, 100, 540),
+                     line(2, "Connect a provider", 200, 62, 440), line(3, "Try it out", 240, 63.5, 400)]
+            rects = folder / "textrects.txt"
+            rects.write_text("".join(steps + [line(4, "You're all set", 230, 62, 410),
+                                              line(4, "a note at the side", 0, 10, 80)]), encoding="utf-8")
+            self.assertEqual(check_snapshots.onboarding_title_errors(folder, "en"), [])
+            rects.write_text("".join(steps + [line(4, "You're all set", 230, 74, 410)]), encoding="utf-8")
+            errors = check_snapshots.onboarding_title_errors(folder, "en")
+            self.assertEqual(len(errors), 1, errors)
+            self.assertTrue(errors[0].startswith("onboarding-en-4.png: its title starts at"), errors)
+
+    def test_a_try_on_the_device_changes_no_setting(self):
+        # WO-183: "Try on this Mac / PC" only sets the session's own flag, and leaving the step or closing takes it back.
+        swift = (ROOT / "macos/Sources/OpenTypeless/Onboarding.swift").read_text()
+        body = re.search(r"private func tryOnDevice\(\) \{\n(.*?)\n    \}", swift, re.S).group(1)
+        self.assertEqual([line.strip() for line in body.splitlines()],
+                         ["controller.triesOnDevice = true", "triesOnDevice = true"])
+        self.assertEqual(swift.count("controller.triesOnDevice = false"), 2)
+        windows = (ROOT / "windows/src/OpenTypeless/UI/OnboardingWindow.cs").read_text()
+        body = re.search(r"private void TryOnDevice\(\)\s*\{\s*(.*?)\s*\n    \}", windows, re.S).group(1)
+        self.assertEqual([line.strip() for line in body.splitlines()],
+                         ["_controller.TriesOnDevice = _triesOnDevice = true;", "Render(animated: false);"])
+        self.assertIn("_controller.TriesOnDevice = _triesOnDevice = false;", windows)
+        self.assertIn("            _controller.TriesOnDevice = false;", windows)
 
     def test_the_panels_strengths_are_styles_setting(self):
         # WO-182: a click on a strength in the panel changes the setting Style's segments change.

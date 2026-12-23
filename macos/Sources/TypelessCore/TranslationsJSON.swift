@@ -10435,6 +10435,60 @@ extension Translations {
     "ru": "Сегодня диктовок ещё не было",
     "fr": "Aucune dictée aujourd’hui",
     "de": "Heute noch keine Diktate"
+  },
+  "Continue without trying": {
+    "ja": "試さずに続ける",
+    "ko": "건너뛰고 계속",
+    "es": "Continuar sin probar",
+    "pt": "Continuar sem testar",
+    "ru": "Продолжить без пробы",
+    "fr": "Continuer sans essayer",
+    "de": "Ohne Test weiter"
+  },
+  "Add an API key first, then say something here and watch it land.": {
+    "ja": "まず API キーを追加すると、ここで話して試せます。",
+    "ko": "먼저 API 키를 추가하면 여기서 말하며 시험해 볼 수 있습니다.",
+    "es": "Añade primero una clave de API; después di algo aquí y mira cómo aparece.",
+    "pt": "Adicione primeiro uma chave de API; depois diga algo aqui e veja aparecer.",
+    "ru": "Сначала добавьте ключ API, затем скажите что-нибудь здесь и увидите результат.",
+    "fr": "Ajoutez d’abord une clé API, puis dites quelque chose ici et regardez le texte arriver.",
+    "de": "Füge zuerst einen API-Schlüssel hinzu, dann sprich hier und sieh zu, wie der Text erscheint."
+  },
+  "Try on this Mac": {
+    "ja": "この Mac で試す",
+    "ko": "이 Mac에서 시험하기",
+    "es": "Probar en este Mac",
+    "pt": "Testar neste Mac",
+    "ru": "Попробовать на этом Mac",
+    "fr": "Essayer sur ce Mac",
+    "de": "Auf diesem Mac testen"
+  },
+  "Try on this PC": {
+    "ja": "この PC で試す",
+    "ko": "이 PC에서 시험하기",
+    "es": "Probar en este PC",
+    "pt": "Testar neste PC",
+    "ru": "Попробовать на этом ПК",
+    "fr": "Essayer sur ce PC",
+    "de": "Auf diesem PC testen"
+  },
+  "Tries it with the recognition on this Mac; no setting changes": {
+    "ja": "この Mac の音声認識で試します。設定は変わりません",
+    "ko": "이 Mac의 인식으로 시험합니다. 설정은 바뀌지 않습니다",
+    "es": "Prueba con el reconocimiento de este Mac; no cambia ningún ajuste",
+    "pt": "Testa com o reconhecimento deste Mac; nenhum ajuste muda",
+    "ru": "Проба с распознаванием на этом Mac; настройки не меняются",
+    "fr": "Essaie avec la reconnaissance de ce Mac ; aucun réglage ne change",
+    "de": "Testet mit der Erkennung auf diesem Mac; keine Einstellung ändert sich"
+  },
+  "Tries it with the recognition on this PC; no setting changes": {
+    "ja": "この PC の音声認識で試します。設定は変わりません",
+    "ko": "이 PC의 인식으로 시험합니다. 설정은 바뀌지 않습니다",
+    "es": "Prueba con el reconocimiento de este PC; no cambia ningún ajuste",
+    "pt": "Testa com o reconhecimento deste PC; nenhum ajuste muda",
+    "ru": "Проба с распознаванием на этом ПК; настройки не меняются",
+    "fr": "Essaie avec la reconnaissance de ce PC ; aucun réglage ne change",
+    "de": "Testet mit der Erkennung auf diesem PC; keine Einstellung ändert sich"
   }
 }
 

@@ -62,6 +62,18 @@ public class OnDeviceTests
         Assert.False(SpeechSetup.SpeechReady(SpeechEngine.Provider, providerConfigured: false, modelReady: true));
     }
 
+    [Theory]
+    [InlineData(SpeechEngine.Provider)]
+    [InlineData(SpeechEngine.OnDevice)]
+    public void ATryOnThisPCLeavesTheEngineSettingAsItWas(SpeechEngine setting)
+    {
+        // WO-183: the guide's "Try on this PC". While it's on, a dictation is recognised here; the setting is only read.
+        var chosen = setting;
+        Assert.Equal(SpeechEngine.OnDevice, SpeechSetup.Engine(chosen, triesOnDevice: true));
+        Assert.Equal(setting, chosen);
+        Assert.Equal(setting, SpeechSetup.Engine(chosen, triesOnDevice: false));
+    }
+
     [Fact]
     public void OnDeviceWithNoCleanUpKeyGoesInAsSpoken()
     {

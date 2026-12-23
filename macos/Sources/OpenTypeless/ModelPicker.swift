@@ -86,13 +86,14 @@ struct ModelPicker<Header: View>: View {
         .frame(width: ModelPickerMetrics.width)
         .onAppear {
             query = current
-            facts = currentFacts()
+            // `facts` alone is the body's constant.
+            self.facts = currentFacts()
             // A picture draws no caret in the field, which would blink from one run to the next.
             guard !UISnapshots.active else { return }
             DispatchQueue.main.async { queryFocused = true }
         }
         // They came in, or a provider was picked in the header.
-        .onChange(of: models) { facts = currentFacts() }
+        .onChange(of: models) { self.facts = currentFacts() }
     }
 
     private func row(_ id: String, _ sharedNames: Set<String>) -> some View {

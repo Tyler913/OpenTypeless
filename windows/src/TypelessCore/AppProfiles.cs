@@ -414,8 +414,8 @@ public static class PanelModeList
         modes.Where(mode => mode.IsOn).Take(CustomModes.Limit).ToList();
 
     /// <summary>
-    /// The most modes the panel lists (WO-193), in the order of their keys, on every screen: it's for a quick look and a
-    /// quick switch, and stays short enough that nothing in it is out of sight.
+    /// The most modes the panel lists (WO-193), the first of the speaker's order (WO-188), on every screen: it's for a
+    /// quick look and a quick switch, and stays short enough that nothing in it is out of sight.
     /// </summary>
     public const int Most = 3;
 

@@ -268,7 +268,7 @@ public static class UISnapshots
                     {
                         var modesPanel = new PopoverWindow(controller, _ => { }, () => { });
                         modesPanel.Open(new Win32.RECT { Left = work.Right - 200, Right = work.Right - 180, Top = work.Bottom + 4, Bottom = work.Bottom + 30 });
-                        await Task.Delay(900);
+                        await Settled(modesPanel);
                         await Capture((FrameworkElement)modesPanel.Content, Path.Combine(directory, $"popover-{language.RawValue()}-modes.png"));
                         LogPanel(modesPanel, "-modes");
                         modesPanel.Dismiss();

@@ -65,7 +65,7 @@ Whether any text is cut at the narrow width is for CI's pictures.
 
 | Check | Result |
 |---|---|
-| `dotnet test windows/tests/TypelessCore.Tests` | 849 passed, 0 failed, 10 skipped (8 of them listed performance tests; none was skipped by this batch) |
+| `dotnet test windows/tests/TypelessCore.Tests` | 849 passed, 0 failed, 10 skipped (all ten are the performance tests that already skipped themselves) |
 | Windows app type-check | 0 errors |
 | `scripts/ci` unit tests | 171 passed |
 | `i18n/check.py` | 1170 strings, 7 languages, 0 problems |

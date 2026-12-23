@@ -1358,7 +1358,7 @@ public sealed class StylePage : PageBase
     /// sheet) and its primary one while the pointer is over it or it has the focus. Named and with a tooltip, which is
     /// <paramref name="help"/> where that says more. As macOS' RemoveButton.
     /// </summary>
-    private static Button RemoveButton(string label, string? help = null)
+    internal static Button RemoveButton(string label, string? help = null)
     {
         var glyph = Ui.Icon(Glyphs.Cancel, IconSize.Small, Sheet.SecondaryBrush);
         var button = IconButton(Glyphs.Cancel, label);

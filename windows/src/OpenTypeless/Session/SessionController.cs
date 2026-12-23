@@ -1511,7 +1511,7 @@ public sealed partial class SessionController
             if (ownModel != null) Note($"mode model: {ownModel}");
             else if (custom.Model != null) Note("mode model: another provider's → the clean-up's");
             var released = new ModeSpeculation(layout.Text, custom.Id, custom.Instruction, translation?.Id, modeContextText, ownModel ?? "",
-                                               _settings.AboutMe);
+                                               _settings.AboutMe, custom.Examples);
             SpeculativeMode? takenOver = null;
             if (_speculativeMode is { } speculativeMode)
             {
@@ -2383,7 +2383,8 @@ public sealed partial class SessionController
         var modeContextText = SpeculativeModeContext(custom);
         var contextReady = ModeContextReady(custom);
         var key = upcoming is null ? null : new ModeSpeculation(upcoming.Text, custom.Id, custom.Instruction, Context: modeContextText,
-                                                                Model: CustomModes.Model(custom, _settings.PolishProvider) ?? "", AboutMe: _settings.AboutMe);
+                                                                Model: CustomModes.Model(custom, _settings.PolishProvider) ?? "", AboutMe: _settings.AboutMe,
+                                                                Examples: custom.Examples);
         if (upcoming != null && key != null && _speculativeMode is { } running && running.Layout == upcoming
             && ModeSpeculation.Reuses(running.Key, key)) return;
         if (_speculativeMode != null && transcript is null) Note("mode request started ahead of time dropped (speaker went on)");

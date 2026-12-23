@@ -460,6 +460,8 @@ struct NoteEditor: View {
     /// The field's height follows its text (WO-137): as tall as the text at the field's width, at least the range's lower
     /// bound in lines and at most its upper one, then it scrolls. `height` is then unused. A custom mode's instruction.
     var fitLines: ClosedRange<Int>? = nil
+    /// It takes the keyboard as it appears (an example just added, WO-195); never in the pictures.
+    var takesFocus = false
     @FocusState private var focused: Bool
     @Environment(\.settingsCards) private var onSheet
 
@@ -511,6 +513,10 @@ struct NoteEditor: View {
             )
             .animation(Motion.reduced ? nil : Motion.quick, value: focused)
             .animation(Motion.reduced ? nil : Motion.quick, value: currentHeight)
+            .onAppear {
+                guard takesFocus, !UISnapshots.active else { return }
+                DispatchQueue.main.async { self.focused = true }
+            }
     }
 
     /// The text view, with its selection bound when the page wants it.
@@ -824,7 +830,7 @@ private struct VocabularyList<Transfer: View>: View {
 
 /// The one delete glyph of the page (WO-63: the snippets had a filled ⊗ beside the vocabulary's ✕): a
 /// small semibold ✕ in a 16 pt square, hit anywhere in it.
-private struct RemoveGlyph: View {
+struct RemoveGlyph: View {
     var body: some View {
         Image(systemName: "xmark")
             .font(.icon(IconSize.small, weight: .semibold))
@@ -835,7 +841,7 @@ private struct RemoveGlyph: View {
 
 /// The page's one ✕ button (WO-68): the same on every list, in the secondary glyph colour at rest (4.5:1 on the sheet)
 /// and the primary one while the pointer is over it. As Windows' RemoveButton.
-private struct RemoveButton: View {
+struct RemoveButton: View {
     let label: String
     /// The tooltip, where it says more than the button's name.
     var help: String? = nil

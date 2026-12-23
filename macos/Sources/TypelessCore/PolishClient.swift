@@ -59,6 +59,9 @@ public struct PolishOptions: Sendable {
     /// With `customInstruction`, `model` is the mode's own, which the speaker chose, and not the clean-up's (WO-165): the
     /// backup then waits for it to fail instead of racing it (see `CustomModes.run`).
     public var customOwnModel = false
+    /// With `customInstruction`, the mode's examples (WO-195, `CustomMode.examples`), sent in the mode's prompt as data right
+    /// after the instruction; none sends nothing. Never logged.
+    public var customExamples: [ModeExample] = []
     /// Who is speaking (WO-186, Style's About me), sent as data in the system message of a custom mode's request
     /// (`customInstruction`) or a question's (`ask`); nothing else sends it. Never logged.
     public var aboutMe = AboutMe()
@@ -217,7 +220,8 @@ extension APIClient {
             return [CustomModePrompt.systemPrompt(instruction: instruction, vocabulary: options.vocabulary,
                                                   misheard: options.misheard,
                                                   appPreferences: options.customAppPreferences ?? "",
-                                                  context: options.customContext ?? "", aboutMe: options.aboutMe),
+                                                  context: options.customContext ?? "", aboutMe: options.aboutMe,
+                                                  examples: options.customExamples),
                     CustomModePrompt.userMessage(transcript: transcript)]
         }
         if options.relayout {

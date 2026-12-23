@@ -5873,6 +5873,123 @@ extension Translations {
     "fr": "Essayez ici",
     "de": "Hier ausprobieren"
   },
+  "Examples": {
+    "ja": "例",
+    "ko": "예시",
+    "es": "Ejemplos",
+    "pt": "Exemplos",
+    "ru": "Примеры",
+    "fr": "Exemples",
+    "de": "Beispiele"
+  },
+  "Example": {
+    "ja": "例",
+    "ko": "예시",
+    "es": "Ejemplo",
+    "pt": "Exemplo",
+    "ru": "Пример",
+    "fr": "Exemple",
+    "de": "Beispiel"
+  },
+  "Add an example": {
+    "ja": "例を追加",
+    "ko": "예시 추가",
+    "es": "Añadir un ejemplo",
+    "pt": "Adicionar um exemplo",
+    "ru": "Добавить пример",
+    "fr": "Ajouter un exemple",
+    "de": "Beispiel hinzufügen"
+  },
+  "What I say": {
+    "ja": "話す内容",
+    "ko": "내가 하는 말",
+    "es": "Lo que digo",
+    "pt": "O que eu digo",
+    "ru": "Что я говорю",
+    "fr": "Ce que je dis",
+    "de": "Was ich sage"
+  },
+  "What I want": {
+    "ja": "ほしい結果",
+    "ko": "원하는 결과",
+    "es": "Lo que quiero",
+    "pt": "O que eu quero",
+    "ru": "Что я хочу получить",
+    "fr": "Ce que je veux",
+    "de": "Was ich möchte"
+  },
+  "Remove example": {
+    "ja": "例を削除",
+    "ko": "예시 제거",
+    "es": "Quitar ejemplo",
+    "pt": "Remover exemplo",
+    "ru": "Удалить пример",
+    "fr": "Retirer l’exemple",
+    "de": "Beispiel entfernen"
+  },
+  "Removed example": {
+    "ja": "例を削除しました",
+    "ko": "예시 제거됨",
+    "es": "Ejemplo quitado",
+    "pt": "Exemplo removido",
+    "ru": "Пример удалён",
+    "fr": "Exemple retiré",
+    "de": "Beispiel entfernt"
+  },
+  "Use as example": {
+    "ja": "例として使う",
+    "ko": "예시로 사용",
+    "es": "Usar como ejemplo",
+    "pt": "Usar como exemplo",
+    "ru": "Взять как пример",
+    "fr": "Utiliser comme exemple",
+    "de": "Als Beispiel verwenden"
+  },
+  "Adds what was said and this result as an example, for you to correct": {
+    "ja": "話した内容とこの結果を例として追加します。あとから直せます",
+    "ko": "말한 내용과 이 결과를 예시로 추가합니다. 추가한 뒤 고칠 수 있습니다",
+    "es": "Añade lo dicho y este resultado como ejemplo, para que lo corrijas",
+    "pt": "Adiciona o que foi dito e este resultado como exemplo, para você corrigir",
+    "ru": "Добавляет сказанное и этот результат как пример, который можно исправить",
+    "fr": "Ajoute ce qui a été dit et ce résultat comme exemple, à corriger",
+    "de": "Fügt das Gesagte und dieses Ergebnis als Beispiel hinzu, das du korrigieren kannst"
+  },
+  "3 examples at most. Remove one to add this.": {
+    "ja": "例は 3 つまでです。追加するには 1 つ削除してください。",
+    "ko": "예시는 최대 3개입니다. 추가하려면 하나를 제거하세요.",
+    "es": "3 ejemplos como máximo. Quita uno para añadir este.",
+    "pt": "No máximo 3 exemplos. Remova um para adicionar este.",
+    "ru": "Не больше 3 примеров. Удалите один, чтобы добавить этот.",
+    "fr": "3 exemples au maximum. Retirez-en un pour ajouter celui-ci.",
+    "de": "Höchstens 3 Beispiele. Entferne eines, um dieses hinzuzufügen."
+  },
+  "This is an example already.": {
+    "ja": "すでに例になっています。",
+    "ko": "이미 예시에 있습니다.",
+    "es": "Ya es un ejemplo.",
+    "pt": "Já é um exemplo.",
+    "ru": "Это уже есть среди примеров.",
+    "fr": "C’est déjà un exemple.",
+    "de": "Das ist schon ein Beispiel."
+  },
+  "Too long for an example: at most 600 characters said and 1,200 wanted.": {
+    "ja": "例には長すぎます。話した内容は 600 文字、結果は 1,200 文字までです。",
+    "ko": "예시로 쓰기에는 너무 깁니다. 말한 내용은 600자, 결과는 1,200자까지입니다.",
+    "es": "Demasiado largo para un ejemplo: como máximo 600 caracteres dichos y 1200 de resultado.",
+    "pt": "Longo demais para um exemplo: no máximo 600 caracteres ditos e 1.200 de resultado.",
+    "ru": "Слишком длинно для примера: не больше 600 знаков сказанного и 1200 знаков результата.",
+    "fr": "Trop long pour un exemple : 600 caractères dits et 1 200 de résultat au maximum.",
+    "de": "Zu lang für ein Beispiel: höchstens 600 Zeichen Gesagtes und 1.200 Zeichen Ergebnis."
+  },
+  "An example shows what an instruction can only describe: what you say, and what should be written for it. Up to 3. Those with both fields filled go to the clean-up provider with the instruction, to show the form and the tone you want.": {
+    "ja": "指示では説明しきれないことを、例で示せます。話す内容と、それをどう書いてほしいかです。3 つまで追加できます。両方の欄を入力した例は、ほしい形式と口調を示すために、指示と一緒に整形プロバイダーへ送られます。",
+    "ko": "예시는 지시만으로 설명하기 어려운 것을 보여 줍니다. 내가 하는 말과 그것을 어떻게 써야 하는지입니다. 최대 3개. 두 칸을 모두 채운 예시는 원하는 형식과 어조를 알려 주기 위해 지시와 함께 다듬기 제공업체로 전송됩니다.",
+    "es": "Un ejemplo muestra lo que una instrucción solo puede describir: lo que dices y lo que debe escribirse. Hasta 3. Los que tienen los dos campos rellenos se envían al proveedor de limpieza con la instrucción, para mostrar la forma y el tono que quieres.",
+    "pt": "Um exemplo mostra o que uma instrução só pode descrever: o que você diz e o que deve ser escrito. Até 3. Os que têm os dois campos preenchidos vão para o provedor de limpeza com a instrução, para mostrar a forma e o tom que você quer.",
+    "ru": "Пример показывает то, что инструкция может лишь описать: что вы говорите и что должно получиться. До 3 примеров. Те, где заполнены оба поля, отправляются поставщику очистки вместе с инструкцией, чтобы показать нужные форму и тон.",
+    "fr": "Un exemple montre ce qu’une instruction ne peut que décrire : ce que vous dites et ce qui doit être écrit. Jusqu’à 3. Ceux dont les deux champs sont remplis sont envoyés au fournisseur de nettoyage avec l’instruction, pour montrer la forme et le ton voulus.",
+    "de": "Ein Beispiel zeigt, was eine Anweisung nur beschreiben kann: was du sagst und was daraus werden soll. Bis zu 3. Beispiele mit beiden Feldern gehen mit der Anweisung an deinen Bereinigungsanbieter und zeigen, welche Form und welchen Ton du möchtest."
+  },
   "Nothing here is saved": {
     "ja": "ここの内容は保存されません",
     "ko": "여기 내용은 저장되지 않습니다",

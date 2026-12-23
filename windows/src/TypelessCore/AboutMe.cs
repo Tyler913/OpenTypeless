@@ -76,7 +76,7 @@ public sealed record AboutMe
         Typed(WithoutTags(Plain(text, keepsLines: field == AboutMeField.SignOff)).Trim(), field).Trim();
 
     /// <summary>Every kind of line break as "\n" (a space where lines aren't kept), a tab as a space, and no other control character.</summary>
-    private static string Plain(string text, bool keepsLines)
+    internal static string Plain(string text, bool keepsLines)
     {
         var lineBreak = keepsLines ? '\n' : ' ';
         var result = new StringBuilder(text.Length);
@@ -99,7 +99,7 @@ public sealed record AboutMe
     /// <summary>
     /// Every tag of the prompts it goes in. Made as it's asked for: <see cref="Empty"/> needs none, and stands above these.
     /// </summary>
-    private static string[] PromptTags =>
+    internal static string[] PromptTags =>
         [.. Tags, .. CustomModePrompt.Tags, .. CustomModePrompt.ContextTags, "<question>", "</question>", "<selection>", "</selection>"];
 
     /// <summary>
@@ -134,17 +134,22 @@ public sealed record AboutMe
         """;
 
     /// <summary>Its heading and its block, a line for each field that has something; "" when it's empty.</summary>
-    internal string Block
+    internal string Block => BlockWithout([]);
+
+    /// <summary>
+    /// <see cref="Block"/> with <paramref name="tags"/>, of another block of the same request, taken out of the fields too
+    /// (WO-195), together with every tag of the prompts, so none is left by what taking one out joins.
+    /// </summary>
+    internal string BlockWithout(IReadOnlyList<string> tags)
     {
-        get
-        {
-            if (IsEmpty) return "";
-            var lines = new List<string>();
-            if (Name.Length > 0) lines.Add("Name: " + Name);
-            if (Work.Length > 0) lines.Add("What they do: " + Work);
-            if (SignOff.Length > 0) lines.Add("How they sign off:\n" + SignOff);
-            return Heading + "\n<about_me>\n" + string.Join("\n", lines) + "\n</about_me>";
-        }
+        string Clean(string text) => tags.Count == 0 ? text : WithoutTags(text, [.. PromptTags, .. tags]).Trim();
+        if (IsEmpty) return "";
+        var (name, work, signOff) = (Clean(Name), Clean(Work), Clean(SignOff));
+        var lines = new List<string>();
+        if (name.Length > 0) lines.Add("Name: " + name);
+        if (work.Length > 0) lines.Add("What they do: " + work);
+        if (signOff.Length > 0) lines.Add("How they sign off:\n" + signOff);
+        return Heading + "\n<about_me>\n" + string.Join("\n", lines) + "\n</about_me>";
     }
 
     /// <summary>What Ask's system message gets after its own text; "" when it's empty, so the message is the one it always was.</summary>

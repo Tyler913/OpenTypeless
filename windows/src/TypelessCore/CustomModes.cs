@@ -28,6 +28,11 @@ namespace TypelessCore;
 /// 3.21.0 wrote (see <see cref="CustomModes.WithModelProviders"/>). One this version doesn't know is kept as it is. Saved
 /// under "modelProvider" only with a model.
 /// </param>
+/// <param name="Examples">
+/// What teaches the mode besides its instruction (WO-195): up to <see cref="ModeExamples.Limit"/> pairs of what's said and
+/// what's wanted; null (as an older settings file has it) is none. Saved under "examples" only when there are some. Never
+/// logged.
+/// </param>
 public sealed record CustomMode(
     [property: JsonPropertyName("id")] string Id,
     [property: JsonPropertyName("name")] string Name,
@@ -35,7 +40,8 @@ public sealed record CustomMode(
     [property: JsonPropertyName("isOn")] bool IsOn = true,
     [property: JsonPropertyName("context")] ModeContext? Context = null,
     [property: JsonPropertyName("model")] string? Model = null,
-    [property: JsonPropertyName("modelProvider")] string? ModelProvider = null)
+    [property: JsonPropertyName("modelProvider")] string? ModelProvider = null,
+    [property: JsonPropertyName("examples")] ExampleList? Examples = null)
 {
     /// <summary>A new mode, with a new ID.</summary>
     public static CustomMode New(string name, string instruction, bool isOn = true) => new(Guid.NewGuid().ToString().ToUpperInvariant(), name, instruction, isOn);
@@ -378,8 +384,8 @@ public static class CustomModes
         KeptModel(model) is null || string.IsNullOrWhiteSpace(provider) ? null : provider;
 
     /// <summary>
-    /// <paramref name="mode"/> as it's kept: its texts trimmed, and "none" for its context, a blank model, and a provider
-    /// without a model as null.
+    /// <paramref name="mode"/> as it's kept: its texts trimmed, and "none" for its context, a blank model, a provider without
+    /// a model and empty examples as null.
     /// </summary>
     public static CustomMode Tidied(CustomMode mode) => mode with
     {
@@ -388,6 +394,7 @@ public static class CustomModes
         Context = mode.Context == ModeContext.None ? null : mode.Context,
         Model = KeptModel(mode.Model),
         ModelProvider = KeptModelProvider(mode.ModelProvider, mode.Model),
+        Examples = ModeExamples.KeptList(mode.Examples),
     };
 
     // MARK: - A mode's own model and its provider (WO-166)
@@ -452,7 +459,7 @@ public static class CustomModes
                 // WO-166: likewise its provider, and none without a model.
                 var provider = item["modelProvider"]?.GetValueKind() == JsonValueKind.String ? (string)item["modelProvider"]! : null;
                 modes.Add(new CustomMode((string)item["id"]!, (string)item["name"]!, (string)item["instruction"]!, (bool)item["isOn"]!, context, model,
-                                         KeptModelProvider(provider, model)));
+                                         KeptModelProvider(provider, model), ModeExamples.Decode(item["examples"])));
             }
             else
             {
@@ -470,6 +477,8 @@ public static class CustomModes
             var item = new JsonObject();
             // WO-152: only when it has one, so a mode without is saved as 3.20.0 saved it; in key order, as macOS.
             if (mode.Context is { } context && context != ModeContext.None) item["context"] = context.RawValue();
+            // WO-195: likewise.
+            if (ModeExamples.Encode(mode.Examples) is { } examples) item["examples"] = examples;
             item["id"] = mode.Id;
             item["instruction"] = mode.Instruction;
             item["isOn"] = mode.IsOn;
@@ -525,9 +534,9 @@ public static class CustomModes
     /// <remarks><paramref name="context"/>: the text the mode takes as context (WO-152: the selection or the clipboard, ""
     /// for none), sent after the instruction and the app's preferences as data. <paramref name="model"/>: the mode's own
     /// model (WO-161), asked for instead of the route's; null (or blank) keeps the route's. <paramref name="aboutMe"/>: who is
-    /// speaking (WO-186), as data too.</remarks>
+    /// speaking (WO-186), as data too, and <paramref name="examples"/> the mode's (WO-195).</remarks>
     public static PolishRoute Route(PolishRoute route, string instruction, string appPreferences = "", string context = "",
-                                    string? model = null, AboutMe? aboutMe = null)
+                                    string? model = null, AboutMe? aboutMe = null, ExampleList? examples = null)
     {
         var options = route.Options with
         {
@@ -535,6 +544,7 @@ public static class CustomModes
             CustomAppPreferences = string.IsNullOrEmpty(appPreferences) ? null : appPreferences,
             CustomContext = string.IsNullOrEmpty(context) ? null : context,
             AboutMe = aboutMe,
+            CustomExamples = examples,
         };
         var own = KeptModel(model);
         options = options with { CustomOwnModel = own != null };
@@ -549,15 +559,15 @@ public static class CustomModes
 
     /// <summary>
     /// The clean-up's <paramref name="primary"/> route and its <paramref name="backup"/> as <paramref name="mode"/>'s
-    /// request goes by them (WO-161): both with the instruction, the app's preferences, the context and who is speaking (<see cref="Route"/>);
+    /// request goes by them (WO-161): both with the instruction, its examples, the app's preferences, the context and who is speaking (<see cref="Route"/>);
     /// the primary asks for the mode's own model when it has one from the primary's provider (WO-166, <see cref="Model"/>),
     /// and the backup keeps the backup's model.
     /// </summary>
     public static (PolishRoute Primary, PolishRoute? Backup) Routes(PolishRoute primary, PolishRoute? backup, CustomMode mode,
                                                                     string appPreferences = "", string context = "",
                                                                     AboutMe? aboutMe = null) =>
-        (Route(primary, mode.Instruction, appPreferences, context, Model(mode, primary.Client.Endpoint.Id), aboutMe),
-         backup is null ? null : Route(backup, mode.Instruction, appPreferences, context, aboutMe: aboutMe));
+        (Route(primary, mode.Instruction, appPreferences, context, Model(mode, primary.Client.Endpoint.Id), aboutMe, mode.Examples),
+         backup is null ? null : Route(backup, mode.Instruction, appPreferences, context, aboutMe: aboutMe, examples: mode.Examples));
 
     /// <summary>
     /// The text <paramref name="mode"/>'s request takes as context (WO-152): the selection read as its recording started,
@@ -718,13 +728,14 @@ public enum SpeculationState
 /// <param name="Context">The context it's sent with (WO-152: the selection or the clipboard, capped; "" for none). Compared, never logged.</param>
 /// <param name="Model">The mode's own model where it applies (WO-161, WO-166: <see cref="CustomModes.Model"/>); "" for the clean-up's.</param>
 /// <param name="AboutMe">Who is speaking, as it's sent (WO-186); null is as good as empty. Compared, never logged.</param>
+/// <param name="Examples">The mode's examples (WO-195), compared as they're sent (<see cref="ModeExamples.Sent"/>); never logged.</param>
 public sealed record ModeSpeculation(string Transcript, string? ModeId, string Instruction, string? Translation = null, string Context = "",
-                                     string Model = "", AboutMe? AboutMe = null)
+                                     string Model = "", AboutMe? AboutMe = null, ExampleList? Examples = null)
 {
     /// <summary>
     /// Whether release takes over the request <paramref name="speculated"/> started: the same mode, with the same
-    /// instruction, context (a selection read only after the pause drops it, WO-152), model (WO-161) and About me (WO-186), on the same
-    /// transcript (ordinal), and no translation chord on either. Otherwise it's dropped (and billed, if in).
+    /// instruction, context (a selection read only after the pause drops it, WO-152), model (WO-161), About me (WO-186)
+    /// and examples (WO-195), on the same transcript (ordinal), and no translation chord on either. Otherwise it's dropped (and billed, if in).
     /// </summary>
     public static bool Reuses(ModeSpeculation speculated, ModeSpeculation released) =>
         speculated.ModeId is { Length: > 0 } id && id == released.ModeId
@@ -733,7 +744,8 @@ public sealed record ModeSpeculation(string Transcript, string? ModeId, string I
         && string.Equals(speculated.Instruction, released.Instruction, StringComparison.Ordinal)
         && string.Equals(speculated.Context, released.Context, StringComparison.Ordinal)
         && string.Equals(speculated.Model, released.Model, StringComparison.Ordinal)
-        && (speculated.AboutMe ?? TypelessCore.AboutMe.Empty) == (released.AboutMe ?? TypelessCore.AboutMe.Empty);
+        && (speculated.AboutMe ?? TypelessCore.AboutMe.Empty) == (released.AboutMe ?? TypelessCore.AboutMe.Empty)
+        && ModeExamples.Sent(speculated.Examples).Equals(ModeExamples.Sent(released.Examples));
 
     /// <summary>
     /// Whether release takes over the request <paramref name="speculated"/> started, in <paramref name="state"/> (WO-148):

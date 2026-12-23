@@ -4,7 +4,8 @@ import Foundation
 /// stays as it is. The system message says what the job is (rewrite the speaker's transcript as the speaker's own
 /// instruction asks), carries the instruction in `<instruction>` tags, as data, then the app's preferences in
 /// `<app_preferences>` tags, as data, when the profile of the app in front has any (WO-141), and the rules; who is
-/// speaking (`AboutMe`, WO-186) stands between the instruction and those, when Style's About me says it; then the
+/// speaking (`AboutMe`, WO-186) stands between the instruction and those, when Style's About me says it, and the mode's
+/// examples (`ModeExamples`, WO-195) right after the instruction, when it has any; then the
 /// vocabulary and the mishearings learned from edits, as hints. The user message is the transcript in `<transcript>` tags
 /// and a short reminder. Byte for byte the same as the Windows app's, checked by `testdata/custom-mode-prompt-cases.json`.
 public enum CustomModePrompt {
@@ -63,19 +64,26 @@ public enum CustomModePrompt {
     /// preferences of the app it's spoken in (`appPreferences`, the profile's, WO-141; "" for none) in their own block, and
     /// the mode's context (`context`, the selection or the clipboard, WO-152; "" for none), capped
     /// (`CustomModes.cappedContext`), in its own block after them. `aboutMe`: who is speaking (WO-186), in its own block
-    /// after the instruction; empty, nothing is added.
+    /// after the instruction; empty, nothing is added. `examples`: the mode's (WO-195), as data, before that; with none
+    /// that has both its fields, nothing is added or taken out.
     public static func systemPrompt(instruction: String, vocabulary: [String], misheard: [Correction] = [],
                                     appPreferences: String = "", context: String = "",
-                                    aboutMe: AboutMe = AboutMe()) -> String {
+                                    aboutMe: AboutMe = AboutMe(), examples: [ModeExample] = []) -> String {
+        let pairs = ModeExamples.sent(examples)
+        // With examples, their tags come out of every other text, and none is left by what taking one out joins.
+        func clean(_ text: String, also extra: [String]) -> String {
+            pairs.isEmpty ? neutralized(text, also: extra) : AboutMe.withoutTags(text, tags + extra + ModeExamples.tags)
+        }
         // The same for About me: with one, its tags come out of every other text.
         let aboutTags: [String] = aboutMe.isEmpty ? [] : AboutMe.tags
-        let block = CustomModes.cappedContext(neutralized(context, also: contextTags + aboutTags))
+        let block = CustomModes.cappedContext(clean(context, also: contextTags + aboutTags))
         // With a context, its tags come out of the speaker's other texts too; without one, nothing changes.
         let extra: [String] = (block.isEmpty ? [] : contextTags) + aboutTags
-        let cleaned = neutralized(instruction, also: extra).trimmingCharacters(in: .whitespacesAndNewlines)
-        let preferences = neutralized(appPreferences, also: extra).trimmingCharacters(in: .whitespacesAndNewlines)
+        let cleaned = clean(instruction, also: extra).trimmingCharacters(in: .whitespacesAndNewlines)
+        let preferences = clean(appPreferences, also: extra).trimmingCharacters(in: .whitespacesAndNewlines)
         var prompt = job + "\n\n<instruction>\n" + cleaned + "\n</instruction>\n\n"
-        if !aboutMe.isEmpty { prompt += aboutMe.block + "\n\n" }
+        if !pairs.isEmpty { prompt += ModeExamples.block(pairs) + "\n\n" }
+        if !aboutMe.isEmpty { prompt += aboutMe.blockWithout(pairs.isEmpty ? [] : ModeExamples.tags) + "\n\n" }
         if !preferences.isEmpty {
             prompt += appHeading + "\n<app_preferences>\n" + preferences + "\n</app_preferences>\n\n"
         }
@@ -83,6 +91,7 @@ public enum CustomModePrompt {
             prompt += contextHeading + "\n<context>\n" + block + "\n</context>\n\n"
         }
         prompt += rules
+        if !pairs.isEmpty { prompt += "\n" + ModeExamples.rule }
         if !aboutMe.isEmpty { prompt += "\n" + AboutMe.modeRule }
         if !preferences.isEmpty { prompt += "\n" + appRule }
         if !block.isEmpty { prompt += "\n" + contextRule }

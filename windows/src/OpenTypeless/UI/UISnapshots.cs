@@ -187,6 +187,7 @@ public static class UISnapshots
                     // WO-156: a mode's Context row, at the size the window opens at too.
                     await CaptureCustomModeContext(window, directory, language, sizes);
                     await CaptureNewMode(window, directory, language, sizes);
+                    await CaptureModeExamples(window, directory, language, sizes);
                 }
                 // WO-84: Ask and sync switched on, wide.
                 {
@@ -904,7 +905,7 @@ public static class UISnapshots
 
     /// <summary>A mode's editor (WO-170), in Keys &amp; modes' place, as a click on its row opens it.</summary>
     private static async Task CaptureModeEditor(SettingsWindow window, CustomMode mode, double width, double height, string directory,
-                                                string name, List<string> log)
+                                                string name, List<string> log, double down = 0)
     {
         var scale = WindowHelpers.Scale(window.Hwnd);
         ShortcutPage.OpenCustomInSnapshots = mode.Name;
@@ -919,6 +920,12 @@ public static class UISnapshots
             var scroller = Descendant<PageBase>((FrameworkElement)window.Content)?.Content as ScrollViewer;
             log.Add($"{name}: window {window.AppWindow.Size.Width} × {window.AppWindow.Size.Height} px, "
                     + $"{scroller?.ScrollableHeight ?? 0:0} DIP to scroll");
+            if (down > 0 && scroller is not null)
+            {
+                scroller.ChangeView(null, Math.Min(down, scroller.ScrollableHeight), null, true);
+                scroller.UpdateLayout();
+                await Task.Delay(300);
+            }
             await Capture((FrameworkElement)window.Content, Path.Combine(directory, name));
         }
         finally
@@ -967,8 +974,8 @@ public static class UISnapshots
             ShortcutPage.OpenCustomInSnapshots = email.Name;
             if (!isEnglish)
             {
-                // One side under the other: the trial ends the first one, under the instruction's 12 lines.
-                await Shown(SettingsPage.Keys, 420, $"narrow-{language.RawValue()}-keys-mode-try.png");
+                // One side under the other: the trial ends the first one, under the instruction's 12 lines and its examples.
+                await Shown(SettingsPage.Keys, 460, $"narrow-{language.RawValue()}-keys-mode-try.png");
                 return;
             }
             await Shown(SettingsPage.Keys, double.MaxValue, $"keys-mode-try-{language.RawValue()}.png");
@@ -1184,6 +1191,37 @@ public static class UISnapshots
         finally
         {
             ShortcutPage.ChoosesInSnapshots = false;
+            restore();
+        }
+    }
+
+    /// <summary>
+    /// WO-195 (with <c>--history-long</c>, en-light-used): <c>keys-mode-examples-&lt;lang&gt;.png</c>, the sample Email
+    /// reply's editor at the size the window opens at, scrolled to its two examples under the instruction, their fold open.
+    /// Nothing is saved. As macOS.
+    /// </summary>
+    private static async Task CaptureModeExamples(SettingsWindow window, string directory, AppLanguage language, List<string> log)
+    {
+        var email = SampleModes[0] with
+        {
+            Instruction = ContextSampleInstruction,
+            Examples = new ExampleList(
+            [
+                new("um tell Jo I'm running ten minutes late, sorry",
+                    "Hi Jo,\n\nI'm running ten minutes late. Sorry about that.\n\nBest,\nSam"),
+                new("ask Priya if the invoice went out", "Hi Priya,\n\nHas the invoice gone out?\n\nBest,\nSam"),
+            ]),
+        };
+        var restore = AppSettings.Shared.ShowSnapshotModes([email, .. SampleModes.Skip(1)], SampleModeKeys);
+        ModeExamplesSection.OpensInSnapshots = true;
+        try
+        {
+            var (_, width, height) = SettingsSizes.First(size => size.Prefix == "default");
+            await CaptureModeEditor(window, email, width, height, directory, $"keys-mode-examples-{language.RawValue()}.png", log, down: 300);
+        }
+        finally
+        {
+            ModeExamplesSection.OpensInSnapshots = false;
             restore();
         }
     }

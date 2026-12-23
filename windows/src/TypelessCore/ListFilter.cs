@@ -16,13 +16,26 @@ public static class ListFilter
     private static List<string> Words(string query) =>
         query.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Select(Normalized).Where(w => w.Length > 0).ToList();
 
-    private static bool Matches(string text, List<string> words)
+    private static bool Matches(string text, List<string> words) => words.Count == 0 || new Folded(text).Holds(words);
+
+    /// <summary>
+    /// A row's text as the query's words are compared with it, worked out once for a list that keeps its rows (WO-190):
+    /// folding is most of a search's work, and it's the same at every keystroke.
+    /// </summary>
+    public sealed record Folded
     {
-        if (words.Count == 0) return true;
-        var haystack = Normalized(text);
-        // Spaces in the text don't count, so "open ai" finds "OpenAI" and "lm studio" finds "LMStudio" too.
-        var joined = haystack.Replace(" ", "");
-        return words.All(w => haystack.Contains(w, StringComparison.Ordinal) || joined.Contains(w, StringComparison.Ordinal));
+        private readonly string _text;
+        /// <summary>Spaces in the text don't count, so "open ai" finds "OpenAI" and "lm studio" finds "LMStudio" too.</summary>
+        private readonly string _joined;
+
+        public Folded(string text)
+        {
+            _text = Normalized(text);
+            _joined = _text.Replace(" ", "");
+        }
+
+        internal bool Holds(List<string> words) =>
+            words.All(w => _text.Contains(w, StringComparison.Ordinal) || _joined.Contains(w, StringComparison.Ordinal));
     }
 
     /// <summary>The items whose text (<paramref name="key"/>) matches <paramref name="query"/>, in their order.</summary>
@@ -30,6 +43,13 @@ public static class ListFilter
     {
         var words = Words(query);
         return words.Count == 0 ? items.ToList() : items.Where(item => Matches(key(item), words)).ToList();
+    }
+
+    /// <summary>The same for items that keep their text folded.</summary>
+    public static List<T> Filter<T>(IEnumerable<T> items, string query, Func<T, Folded> folded)
+    {
+        var words = Words(query);
+        return words.Count == 0 ? items.ToList() : items.Where(item => folded(item).Holds(words)).ToList();
     }
 
     /// <summary>Compatibility-decomposed, without accents, in lower case, white space as single spaces.</summary>

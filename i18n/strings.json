@@ -7010,6 +7010,15 @@
     "fr": "{0} termes",
     "de": "{0} Begriffe"
   },
+  "{0} not in use": {
+    "ja": "{0} 件は使われていません",
+    "ko": "{0}개는 사용되지 않음",
+    "es": "{0} sin usar",
+    "pt": "{0} sem uso",
+    "ru": "{0} не используется",
+    "fr": "Non utilisés : {0}",
+    "de": "{0} nicht in Verwendung"
+  },
   "1 snippet": {
     "ja": "スニペット 1 件",
     "ko": "스니펫 1개",

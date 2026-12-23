@@ -1,5 +1,5 @@
 {
-  "_comment": "WO-179: Words' one list, shared by the macOS and Windows core tests (WordListTests). lists: the vocabulary's entries and the learned words, both oldest first as stored, and the rows the page shows, newest first; a row names its term, what it replaces, whether it was learned and whether the vocabulary is missing it; counts are the segments'. searches: what a segment and the text in the field leave of the first list named, by term. removals: ✕ on the row at an index, what's left, and what Undo after so many seconds gives back.",
+  "_comment": "WO-179: Words' one list, shared by the macOS and Windows core tests (WordListTests). lists: the vocabulary's entries and the learned words, both oldest first as stored, and the rows the page shows, newest first; a row names its term, what it replaces, whether it was learned and whether the vocabulary is missing it; counts are the segments', and how many of the words nothing uses (notInUse: the vocabulary doesn't hold them). searches: what a segment and the text in the field leave of the first list named, by term. removals: ✕ on the row at an index, what's left, and what Undo after so many seconds gives back. learning: corrections as [heard, corrected], what the lists are after them, and the words the vocabulary got.",
   "segmentsFrom": 12,
   "lists": [
     {
@@ -7,49 +7,49 @@
       "vocabulary": ["Claude", "Storybook", "Figma"],
       "learned": [{"term": "Storybook", "heardAs": ["story book"]}],
       "rows": [{"term": "Figma"}, {"term": "Storybook", "learned": true}, {"term": "Claude"}],
-      "counts": {"all": 3, "learned": 1, "replacements": 0}
+      "counts": {"all": 3, "learned": 1, "replacements": 0, "notInUse": 0}
     },
     {
       "name": "only the vocabulary",
       "vocabulary": ["Claude", "GitHub"],
       "learned": [],
       "rows": [{"term": "GitHub"}, {"term": "Claude"}],
-      "counts": {"all": 2, "learned": 0, "replacements": 0}
+      "counts": {"all": 2, "learned": 0, "replacements": 0, "notInUse": 0}
     },
     {
       "name": "nothing",
       "vocabulary": [],
       "learned": [],
       "rows": [],
-      "counts": {"all": 0, "learned": 0, "replacements": 0}
+      "counts": {"all": 0, "learned": 0, "replacements": 0, "notInUse": 0}
     },
     {
       "name": "a pair",
       "vocabulary": ["Claude", "TypeList → Typeless", "克劳德 -> Claude"],
       "learned": [],
       "rows": [{"term": "Claude", "replaces": "克劳德"}, {"term": "Typeless", "replaces": "TypeList"}, {"term": "Claude"}],
-      "counts": {"all": 3, "learned": 0, "replacements": 2}
+      "counts": {"all": 3, "learned": 0, "replacements": 2, "notInUse": 0}
     },
     {
       "name": "a learned word with a pair of its own keeps both rows, and is learned once",
       "vocabulary": ["Typeless", "TypeList → Typeless"],
       "learned": [{"term": "Typeless", "heardAs": ["TypeList"]}],
       "rows": [{"term": "Typeless", "replaces": "TypeList"}, {"term": "Typeless", "learned": true}],
-      "counts": {"all": 2, "learned": 1, "replacements": 1}
+      "counts": {"all": 2, "learned": 1, "replacements": 1, "notInUse": 0}
     },
     {
       "name": "a learned word only a pair writes is that pair's row, not a missing one",
       "vocabulary": ["type list → Typeless", "TypeList → Typeless"],
       "learned": [{"term": "Typeless", "heardAs": ["type less"]}],
       "rows": [{"term": "Typeless", "replaces": "TypeList", "learned": true}, {"term": "Typeless", "replaces": "type list"}],
-      "counts": {"all": 2, "learned": 1, "replacements": 2}
+      "counts": {"all": 2, "learned": 1, "replacements": 2, "notInUse": 0}
     },
     {
       "name": "different case is the same word, as the vocabulary writes it",
       "vocabulary": ["github", "GitHub", "SwiftUI"],
       "learned": [{"term": "swiftUI", "heardAs": ["swift you eye"]}],
       "rows": [{"term": "SwiftUI", "learned": true}, {"term": "GitHub"}],
-      "counts": {"all": 2, "learned": 1, "replacements": 0}
+      "counts": {"all": 2, "learned": 1, "replacements": 0, "notInUse": 0}
     },
     {
       "name": "the old bug: learned but not in the vocabulary, over the next older learned word",
@@ -67,14 +67,14 @@
         {"term": "Deno", "learned": true},
         {"term": "Claude"}
       ],
-      "counts": {"all": 5, "learned": 4, "replacements": 0}
+      "counts": {"all": 5, "learned": 4, "replacements": 0, "notInUse": 2}
     },
     {
       "name": "only the learned list, all of it missing",
       "vocabulary": [],
       "learned": [{"term": "Deno", "heardAs": ["dino"]}, {"term": "Bun", "heardAs": ["bum"]}],
       "rows": [{"term": "Bun", "learned": true, "missing": true}, {"term": "Deno", "learned": true, "missing": true}],
-      "counts": {"all": 2, "learned": 2, "replacements": 0}
+      "counts": {"all": 2, "learned": 2, "replacements": 0, "notInUse": 2}
     }
   ],
   "searches": [
@@ -139,6 +139,50 @@
       "after": {"vocabulary": ["Claude"], "learned": [], "forgotten": ["storybook"]},
       "elapsed": 10,
       "runOut": true
+    }
+  ],
+  "learning": [
+    {
+      "name": "a new word goes into both",
+      "vocabulary": ["Claude"], "learned": [], "forgotten": [],
+      "corrections": [["story book", "Storybook"]],
+      "after": {"vocabulary": ["Claude", "Storybook"], "learned": ["Storybook"], "forgotten": []},
+      "added": ["Storybook"]
+    },
+    {
+      "name": "a learned word the vocabulary lost comes back when it's corrected again",
+      "vocabulary": ["Claude"], "learned": ["Storybook"], "forgotten": [],
+      "corrections": [["story brook", "Storybook"]],
+      "after": {"vocabulary": ["Claude", "Storybook"], "learned": ["Storybook"], "forgotten": []},
+      "added": ["Storybook"]
+    },
+    {
+      "name": "one the user removed stays forgotten",
+      "vocabulary": ["Claude"], "learned": [], "forgotten": ["storybook"],
+      "corrections": [["story book", "Storybook"]],
+      "after": {"vocabulary": ["Claude"], "learned": [], "forgotten": ["storybook"]},
+      "added": []
+    },
+    {
+      "name": "one the vocabulary holds in another case isn't added twice",
+      "vocabulary": ["github"], "learned": ["GitHub"], "forgotten": [],
+      "corrections": [["get hub", "GitHub"]],
+      "after": {"vocabulary": ["github"], "learned": ["GitHub"], "forgotten": []},
+      "added": []
+    },
+    {
+      "name": "one only a pair writes is held already",
+      "vocabulary": ["TypeList → Typeless"], "learned": [], "forgotten": [],
+      "corrections": [["type less", "Typeless"]],
+      "after": {"vocabulary": ["TypeList → Typeless"], "learned": ["Typeless"], "forgotten": []},
+      "added": []
+    },
+    {
+      "name": "corrected twice at once, it's one word",
+      "vocabulary": [], "learned": [], "forgotten": [],
+      "corrections": [["story book", "Storybook"], ["story brook", " storybook "]],
+      "after": {"vocabulary": ["Storybook"], "learned": ["Storybook"], "forgotten": []},
+      "added": ["Storybook"]
     }
   ]
 }

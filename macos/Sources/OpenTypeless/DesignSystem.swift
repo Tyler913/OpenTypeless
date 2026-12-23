@@ -2118,6 +2118,10 @@ enum BoundedListMetrics {
     static let searchFrom = 9 // metric: list.searchFrom
     /// The fade over an edge with more rows past it.
     static let edgeFade: CGFloat = 24 // metric: list.edgeFade
+    /// Past this many rows a list makes a row only as it comes near what can be seen (WO-190).
+    static let lazyFrom = 60 // metric: list.lazyFrom
+    /// How many of such a list's first rows are measured for its height (`ListCut`): more than can stand in `tallMaxHeight`.
+    static let measured = 16
 }
 
 /// A section's list of rows that never grows without bound (WO-51). Up to `maxHeight` it is the rows, a hairline between
@@ -2126,7 +2130,8 @@ enum BoundedListMetrics {
 /// it (`searchKey` gives an item's text, `ListFilter` keeps the rows it finds), unless the page filters it from a field
 /// of its own (`query`, the vocabulary's add field). `divided`: rows stand above it in the section, so a hairline goes on
 /// top of its first row (or its field). `reveal`: an item brought into view inside the list, the least scroll that shows
-/// it, when it changes (a row just opened or added). Rows that open in place stay in the list; give such a list `BoundedListMetrics.tallMaxHeight`.
+/// it, when it changes (a row just opened or added). Past `BoundedListMetrics.lazyFrom` rows, a row is made as it comes near
+/// what can be seen (WO-190). Rows that open in place stay in the list; give such a list `BoundedListMetrics.tallMaxHeight`.
 struct BoundedList<Item: Identifiable, Row: View>: View {
     let items: [Item]
     var searchPrompt: String = ""
@@ -2136,6 +2141,8 @@ struct BoundedList<Item: Identifiable, Row: View>: View {
     var maxHeight: CGFloat = BoundedListMetrics.maxHeight
     var divided = false
     var reveal: Item.ID? = nil
+    /// How many rows there are without the page's own filter, for a page that passes the ones it leaves; nil: `items`' count.
+    var held: Int? = nil
     @ViewBuilder var row: (Item) -> Row
 
     @State private var ownQuery = ""
@@ -2164,10 +2171,13 @@ struct BoundedList<Item: Identifiable, Row: View>: View {
 
     var body: some View {
         let shown = shown
+        // By what the list holds, not by what the search leaves of it, so typing doesn't make every row again.
+        let isLong = (held ?? items.count) > BoundedListMetrics.lazyFrom
         let natural = contentHeight ?? CGFloat(max(shown.count, 1)) * RowMetrics.sheetMinHeight
         let scrolls = natural > maxHeight + 1
         // Past its most, the list ends partway into a row, so the row cut by the edge says there is more (WO-64).
-        let cut = CGFloat(ListCut.height(rows: shown.map { Double(rowHeights[$0.id] ?? RowMetrics.sheetMinHeight) },
+        let first = isLong ? shown.prefix(BoundedListMetrics.measured) : shown[...]
+        let cut = CGFloat(ListCut.height(rows: first.map { Double(rowHeights[$0.id] ?? RowMetrics.sheetMinHeight) },
                                          maxHeight: Double(maxHeight)))
         VStack(alignment: .leading, spacing: 0) {
             if searches {
@@ -2178,7 +2188,7 @@ struct BoundedList<Item: Identifiable, Row: View>: View {
             if !items.isEmpty {
                 ScrollViewReader { proxy in
                     ScrollView(.vertical) {
-                        VStack(alignment: .leading, spacing: 0) {
+                        RowStack(isLong: isLong) {
                             ForEach(Array(shown.enumerated()), id: \.element.id) { index, item in
                                 VStack(alignment: .leading, spacing: 0) {
                                     if index > 0 || divided || searches { CardDivider() }
@@ -2186,6 +2196,8 @@ struct BoundedList<Item: Identifiable, Row: View>: View {
                                 }
                                 .id(item.id)
                                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+                                    // Scrolling a long list makes rows: only the first ones' heights are used.
+                                    guard !isLong || index < BoundedListMetrics.measured else { return }
                                     self.rowHeights[item.id] = height
                                 }
                             }
@@ -2201,7 +2213,10 @@ struct BoundedList<Item: Identifiable, Row: View>: View {
                         // The scroller stands at the panel's edge, and a row's hover fill reaching past its ends isn't
                         // cut: the scroll view takes the panel's inset back, and its rows keep it.
                         .padding(.horizontal, Sheet.panelInset)
-                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+                            // Past the most it only says that it scrolls: a long list's grows as its rows are made.
+                            contentHeight = min(height, maxHeight + 2)
+                        }
                     }
                     .padding(.horizontal, -Sheet.panelInset)
                     .scrollBounceBehavior(.basedOnSize)
@@ -2228,6 +2243,20 @@ struct BoundedList<Item: Identifiable, Row: View>: View {
             }
         }
         .accessibilityElement(children: .contain)
+    }
+
+    /// The rows, all made at once or, in a long list, as they come near what can be seen.
+    private struct RowStack<Rows: View>: View {
+        let isLong: Bool
+        @ViewBuilder var rows: Rows
+
+        var body: some View {
+            if isLong {
+                LazyVStack(alignment: .leading, spacing: 0) { rows }
+            } else {
+                VStack(alignment: .leading, spacing: 0) { rows }
+            }
+        }
     }
 
     /// The panel's colour fading to nothing over the list's edge, the panel's whole width; never in the way of a click.

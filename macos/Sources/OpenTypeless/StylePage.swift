@@ -636,15 +636,16 @@ private struct VocabularyList<Transfer: View>: View {
     let transfer: Transfer
     @State private var entry = ""
     @State private var filter = WordList.Filter.all
+    /// The rows as last worked out, so that typing in the field doesn't work them out again (WO-190).
+    @State private var made = MadeRows()
     @State private var message: String?
     @FocusState private var fieldFocused: Bool
 
     var body: some View {
-        let vocabulary = settings.vocabularyList
-        let rows = WordList.rows(vocabulary: vocabulary, learned: settings.learnedTerms)
+        let made = self.made.current(vocabulary: settings.vocabulary, learned: settings.learnedTerms) { settings.vocabularyList }
+        let rows = made.rows
         let segmented = rows.count >= WordList.segmentsFrom
         let shown = WordList.shown(rows, filter: segmented ? filter : .all, query: entry)
-        let pairs = Set(VocabularyEntry.pairs(vocabulary).map(Self.pairKey))
         VStack(alignment: .leading, spacing: Space.s) {
             VStack(alignment: .leading, spacing: Space.xs) {
                 addField
@@ -657,15 +658,15 @@ private struct VocabularyList<Transfer: View>: View {
             }
             if segmented {
                 SheetSegmented(L("显示哪些词", "Words shown"), selection: $filter, options: WordList.Filter.allCases) { option in
-                    Self.face(option, count: rows.filter { option.keeps($0) }.count)
+                    Self.face(option, count: made.counts[option] ?? 0)
                 }
             }
         }
         .padding(.vertical, RowMetrics.sheetVerticalPadding)
         .frame(minHeight: RowMetrics.sheetMinHeight)
         // Up to about twelve rows (WO-179: the page has one such list now), then it scrolls inside the panel.
-        BoundedList(items: shown, maxHeight: BoundedListMetrics.tallMaxHeight, divided: true) { row in
-            WordRow(row: row, proposal: proposal(for: row, pairs: pairs), onRemove: { remove(row) }, onAddBack: { add([row.term]) },
+        BoundedList(items: shown, maxHeight: BoundedListMetrics.tallMaxHeight, divided: true, held: rows.count) { row in
+            WordRow(row: row, proposal: proposal(for: row, pairs: made.pairs), onRemove: { remove(row) }, onAddBack: { add([row.term]) },
                     onReplace: { pair in
                         undo.edited()
                         settings.addReplacement(heard: pair.heard, term: pair.corrected)
@@ -682,7 +683,38 @@ private struct VocabularyList<Transfer: View>: View {
         }
         UndoFoot(model: undo, list: UndoLists.vocabulary)
         CardDivider()
-        CardRow(icon: "character.book.closed", title: StylePage.termCount(vocabulary.count)) { transfer }
+        // The number the segment All says (WO-190: the vocabulary's own count left out a learned word it doesn't hold).
+        CardRow(icon: "character.book.closed", title: StylePage.termCount(made.count.words),
+                subtitle: made.count.notInUse == 0 ? nil : L("\(made.count.notInUse) 个没有在用", "\(made.count.notInUse) not in use")) { transfer }
+    }
+
+    /// The page's rows and what's counted of them, worked out again only when the words change. Written while the view is
+    /// drawn, which is why it's an object no view observes.
+    private final class MadeRows {
+        struct Made {
+            var rows: [WordList.Row] = []
+            var counts: [WordList.Filter: Int] = [:]
+            var count = WordList.count([])
+            /// The vocabulary's pairs (`pairKey`), which a learned word's row doesn't offer again.
+            var pairs: Set<String> = []
+        }
+
+        private var vocabulary: String?
+        private var learned: [LearnedTerm] = []
+        private var made = Made()
+
+        func current(vocabulary: String, learned: [LearnedTerm], read: () -> [String]) -> Made {
+            if self.vocabulary == vocabulary, self.learned == learned { return made }
+            let entries = read()
+            let rows = WordList.rows(vocabulary: entries, learned: learned)
+            var counts: [WordList.Filter: Int] = [:]
+            for filter in WordList.Filter.allCases { counts[filter] = rows.filter { filter.keeps($0) }.count }
+            self.vocabulary = vocabulary
+            self.learned = learned
+            made = Made(rows: rows, counts: counts, count: WordList.count(rows),
+                        pairs: Set(VocabularyEntry.pairs(entries).map(VocabularyList.pairKey)))
+            return made
+        }
     }
 
     /// A segment: "Learned 14".
@@ -775,7 +807,7 @@ private struct VocabularyList<Transfer: View>: View {
         undo.offer(UndoNotes.removed(removal.term), in: UndoLists.vocabulary) { _ = settings.restoreWord(removal) }
     }
 
-    private static func pairKey(_ pair: Correction) -> String {
+    nonisolated private static func pairKey(_ pair: Correction) -> String {
         "\(pair.heard.lowercased())\u{0}\(pair.corrected.lowercased())"
     }
 

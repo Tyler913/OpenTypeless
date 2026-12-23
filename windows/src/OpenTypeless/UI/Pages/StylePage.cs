@@ -101,7 +101,11 @@ public sealed class StylePage : PageBase
     private sealed record Refocus(string List, int Index, string? Key, FocusState How);
     private Refocus? _refocus;
     /// <summary>Each list's ✕ buttons as drawn, top to bottom, with the key of the row each removes.</summary>
-    private readonly List<(string Key, Control Remove)> _termRemoves = [], _snippetRemoves = [];
+    private readonly List<(string Key, Control Remove)> _snippetRemoves = [];
+    /// <summary>The words' ✕ buttons made so far (WO-190: a long list makes its rows as they come near), by the row's ID.</summary>
+    private readonly Dictionary<string, Control> _termRemoves = new(StringComparer.Ordinal);
+    /// <summary>The rows of the list of words in sight, top to bottom: the segment's that are like what's typed.</summary>
+    private List<string> _shownTerms = [];
     /// <summary>What the list of words was last drawn from, so a settings change that would draw the same rows doesn't (and the focus stays on its button).</summary>
     private string? _drawnTerms;
 
@@ -130,7 +134,7 @@ public sealed class StylePage : PageBase
         if (part == SettingsPage.Words) _undo.AttachKeys(this);
         _undo.Undone += OnUndone;
 
-        _countRow = new CardRow { Glyph = Glyphs.Dictionary, Title = TermCount(_settings.VocabularyList.Count), Trailing = TransferButtons() };
+        _countRow = new CardRow { Glyph = Glyphs.Dictionary, Title = TermCount(0), Trailing = TransferButtons() };
         VocabularyEditor();
         _nothing.VerticalAlignment = VerticalAlignment.Center;
         _nothingRow.Children.Add(_nothing);
@@ -379,8 +383,7 @@ public sealed class StylePage : PageBase
     /// </summary>
     private void RemoveTerm(WordList.Row row, Control pressed)
     {
-        var refocus = new Refocus(VocabularyUndoList, _termRemoves.FindIndex(r => ReferenceEquals(r.Remove, pressed)), null,
-                                  UndoFoot.HowFocused(pressed));
+        var refocus = new Refocus(VocabularyUndoList, _shownTerms.IndexOf(row.Id), null, UndoFoot.HowFocused(pressed));
         if (_settings.RemoveWord(row) is not { } removal) return;
         _refocus = refocus;
         _vocabularyMessage.Visibility = Visibility.Collapsed;
@@ -401,6 +404,19 @@ public sealed class StylePage : PageBase
             return;
         }
         UndoFoot.RefocusAfterRemoval(removes.Select(r => r.Remove).ToList(), Math.Max(0, request.Index), empty, request.How);
+    }
+
+    /// <summary>
+    /// <see cref="ApplyRefocus"/> for the words, whose row to focus may not be made yet: the ✕ of the row now at the
+    /// removed one's place (the last one's, past the end), or of the row an Undo brought back; the field when none is left.
+    /// </summary>
+    private void RefocusTerm()
+    {
+        if (_refocus is not { List: VocabularyUndoList } request) return;
+        _refocus = null;
+        var id = request.Key ?? (_shownTerms.Count == 0 ? null : _shownTerms[Math.Clamp(request.Index, 0, _shownTerms.Count - 1)]);
+        if (id != null) _terms.Make(id);
+        UndoFoot.FocusWhenReady(id == null ? _addTerm : _termRemoves.GetValueOrDefault(id), request.How);
     }
 
     private string TermsSignature() =>
@@ -432,7 +448,10 @@ public sealed class StylePage : PageBase
         var vocabulary = _settings.VocabularyList;
         _drawnTerms = TermsSignature();
         _words = WordList.Rows(vocabulary, _settings.LearnedTerms);
-        _countRow.Title = TermCount(vocabulary.Count);
+        // The number the segment All says (WO-190: the vocabulary's own count left out a learned word it doesn't hold).
+        var (count, notInUse) = WordList.Count(_words);
+        _countRow.Title = TermCount(count);
+        _countRow.Subtitle = notInUse == 0 ? null : L($"{notInUse} 个没有在用", $"{notInUse} not in use");
         _export.IsEnabled = vocabulary.Count > 0;
         if (_words.Count >= WordList.SegmentsFrom)
         {
@@ -442,7 +461,8 @@ public sealed class StylePage : PageBase
                 SelectionChanged = index =>
                 {
                     _filter = filters[index];
-                    DrawTerms();
+                    // The rows are there: the segment only says which show.
+                    FilterTerms();
                 },
             };
             _segments.Visibility = Visibility.Visible;
@@ -454,31 +474,42 @@ public sealed class StylePage : PageBase
             _segments.Visibility = Visibility.Collapsed;
         }
         DrawTerms();
-        ApplyRefocus(VocabularyUndoList, _termRemoves, _addTerm);
+        RefocusTerm();
     }
 
-    /// <summary>The rows of the segment chosen, those like what's typed shown.</summary>
+    /// <summary>
+    /// The rows of every segment, those of the one chosen that are like what's typed shown. A row whose word is as it was
+    /// stays; the others are made as they come near what can be seen (<see cref="BoundedList.Set"/>, WO-190).
+    /// </summary>
     private void DrawTerms()
     {
         var pairs = _settings.VocabularyReplacements
             .Select(pair => (pair.Heard.ToLowerInvariant(), pair.Corrected.ToLowerInvariant()))
             .ToHashSet();
-        _termRemoves.Clear();
-        _terms.Clear();
-        foreach (var row in _words)
-            if (_filter.Keeps(row)) _terms.Add(TermRow(row, pairs), row.SearchText);
+        // What a learned word's row offers to replace depends on the pairs that write it.
+        var replaced = pairs.ToLookup(pair => pair.Item2, pair => pair.Item1);
+        _terms.Set(_words.Select(row => new BoundedList.LazyRow(
+            row.Id,
+            string.Join("\n", [row.Term, row.Replaces ?? "", TermLine(row) ?? "", row.IsMissing ? "missing" : "",
+                               .. row.Learned == null ? [] : replaced[row.Term.ToLowerInvariant()]]),
+            row.Replaces == null && row.Learned == null ? Sheet.RowMinHeight : TermHeightWithLine,
+            () => TermRow(row, pairs))).ToList());
         FilterTerms();
     }
 
-    /// <summary>Shows the rows like what's typed, or says that there are none and what Enter does then.</summary>
+    /// <summary>About how tall a word's row is with a line under the word, until it's made.</summary>
+    private const double TermHeightWithLine = 52;
+
+    /// <summary>Shows the rows like what's typed, or says that there are none and what Enter does then. All a keystroke does: one search of the words, and which rows show.</summary>
     private void FilterTerms()
     {
         var query = WordList.Query(_addTerm.Text);
-        _terms.Filter(query);
-        var any = WordList.Shown(_words, _filter, query).Count > 0;
+        _shownTerms = WordList.Shown(_words, _filter, query).Select(row => row.Id).ToList();
+        _terms.Show(_shownTerms.ToHashSet(StringComparer.Ordinal));
+        var any = _shownTerms.Count > 0;
         // Without a row the list leaves no line of its own behind.
         _terms.Visibility = any ? Visibility.Visible : Visibility.Collapsed;
-        _nothing.Text = query.Length == 0 ? L("这里还没有词", "No words here yet")
+        _nothing.Text = any ? "" : query.Length == 0 ? L("这里还没有词", "No words here yet")
             : WordList.Shown(_words, WordFilter.All, query).Count > 0 ? L("这里没有匹配的词", "No match here")
             : L($"没有匹配的词。按回车添加“{query}”", $"No match. Enter adds “{query}”");
         // Nothing with no words at all: the count under the list says so.
@@ -519,7 +550,7 @@ public sealed class StylePage : PageBase
         var remove = RemoveButton(L($"移除 {name}", $"Remove {name}"),
                                   row.Learned == null ? null : L("从词汇表删除，以后不再自动学习", "Remove from the vocabulary and never learn it again"));
         remove.Click += (_, _) => RemoveTerm(row, remove);
-        _termRemoves.Add((row.Id, remove));
+        _termRemoves[row.Id] = remove;
         var trailing = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S };
         if (Proposal(row, pairs) is { } proposal)
         {

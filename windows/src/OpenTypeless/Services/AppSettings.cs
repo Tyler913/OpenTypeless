@@ -1453,31 +1453,18 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
         set => SetNode("forgottenVocabulary", JsonSerializer.SerializeToNode(value));
     }
 
-    /// <summary>Adds what the user's corrections taught to the vocabulary. Returns the terms that are new.</summary>
+    /// <summary>
+    /// Adds what the user's corrections taught to the vocabulary (<see cref="WordList.Learn"/>): a learned word it had lost
+    /// comes back, one the user removed doesn't. Returns the terms the vocabulary got.
+    /// </summary>
     public List<string> Learn(IEnumerable<Correction> corrections)
     {
-        var added = new List<string>();
-        var learned = LearnedTerms;
-        var forgotten = ForgottenTerms.ToHashSet();
-        foreach (var correction in corrections)
-        {
-            var term = correction.Corrected.Trim();
-            var key = term.ToLowerInvariant();
-            if (forgotten.Contains(key)) continue;
-            if (learned.FirstOrDefault(t => t.Term.ToLowerInvariant() == key) is { } existing)
-            {
-                if (!existing.HeardAs.Contains(correction.Heard)) existing.HeardAs.Add(correction.Heard);
-                continue;
-            }
-            learned.Add(new LearnedTerm { Term = term, HeardAs = [correction.Heard], Date = DateTimeOffset.Now });
-            if (!VocabularyTerms.Any(t => t.ToLowerInvariant() == key))
-            {
-                var current = Vocabulary.Trim();
-                Vocabulary = current.Length == 0 ? term : current + ", " + term;
-                added.Add(term);
-            }
-        }
-        LearnedTerms = learned;
+        var words = Words;
+        var added = WordList.Learn(corrections, words, DateTimeOffset.Now);
+        // The learned words first, as Words' setter: it looks at their count, and a word learned before may only have gained
+        // a misheard form.
+        LearnedTerms = words.Learned;
+        if (added.Count > 0) Vocabulary = string.Join(", ", words.Vocabulary);
         return added;
     }
 

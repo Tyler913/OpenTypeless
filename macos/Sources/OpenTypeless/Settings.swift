@@ -842,26 +842,13 @@ final class AppSettings: ObservableObject {
 
     // MARK: Learned vocabulary
 
-    /// Adds what the user's corrections taught to the vocabulary. Returns the terms that are new.
+    /// Adds what the user's corrections taught to the vocabulary (`WordList.learn`): a learned word it had lost comes back,
+    /// one the user removed doesn't. Returns the terms the vocabulary got.
     @discardableResult
     func learn(_ corrections: [Correction]) -> [String] {
-        var added: [String] = []
-        for correction in corrections {
-            let term = correction.corrected.trimmingCharacters(in: .whitespacesAndNewlines)
-            let key = term.lowercased()
-            guard !forgottenTerms.contains(key) else { continue }
-            if let index = learnedTerms.firstIndex(where: { $0.term.lowercased() == key }) {
-                if !learnedTerms[index].heardAs.contains(correction.heard) { learnedTerms[index].heardAs.append(correction.heard) }
-                continue
-            }
-            learnedTerms.append(LearnedTerm(term: term, heardAs: [correction.heard], date: Date()))
-            if !vocabularyTerms.contains(where: { $0.lowercased() == key }) {
-                let current = vocabulary.trimmingCharacters(in: .whitespacesAndNewlines)
-                vocabulary = current.isEmpty ? term : current + ", " + term
-                added.append(term)
-            }
-        }
-        saveLearnedTerms()
+        var words = self.words
+        let added = WordList.learn(corrections, into: &words)
+        self.words = words
         return added
     }
 

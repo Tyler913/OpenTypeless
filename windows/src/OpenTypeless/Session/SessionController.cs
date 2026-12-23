@@ -84,6 +84,9 @@ internal static class CommandText
 public sealed partial class SessionController
 {
     public event Action? StateChanged;
+    /// <summary>What the keyboard hook is to know about the dictation, for the digits that pick a mode (WO-207, see <see cref="ModeDigits"/>), at every change.</summary>
+    public event Action<ModeDigits.Run>? DigitRunChanged;
+    private ModeDigits.Run _digitRun;
     /// <summary>Asks the app to open the settings window (on a page, or null for the current one).</summary>
     public event Action<string?>? OpenSettingsRequested;
     /// <summary>Asks the app to open the settings window on a page's section (and row): page, section, row.</summary>
@@ -279,6 +282,7 @@ public sealed partial class SessionController
         {
             // The capsule is the dictation's from now on, whatever redo it showed (WO-167).
             if (State != SessionPhase.Idle) _redoRuns.CapsuleTaken();
+            ReportDigitRun();
             StateChanged?.Invoke();
         };
         _editWatcher.OnCorrections = (corrections, quiet) =>
@@ -379,6 +383,9 @@ public sealed partial class SessionController
                 case SessionEffect.SwitchMode switched:
                     SwitchMode(switched.Mode);
                     break;
+                case SessionEffect.RunMode picked:
+                    RunMode(picked.Id);
+                    break;
                 case SessionEffect.Cancel cancelled:
                     Cancel(cancelled.Silently);
                     break;
@@ -393,6 +400,16 @@ public sealed partial class SessionController
                     break;
             }
         }
+        // A tap made it hands-free, which is no change of phase.
+        ReportDigitRun();
+    }
+
+    private void ReportDigitRun()
+    {
+        var run = _session.DigitRun;
+        if (run == _digitRun) return;
+        _digitRun = run;
+        DigitRunChanged?.Invoke(run);
     }
 
     /// <summary>How long the running recording is so far, without what the warm microphone heard before the key.</summary>
@@ -406,6 +423,9 @@ public sealed partial class SessionController
             case SessionPhase.Idle:
                 Note("start recording");
                 break;
+            case SessionPhase.Recording when _session.HandsFree && _session.DigitsHoldStop && !Mode.IsHeldMode():
+                Note("held again (hands-free): stops when it's let go of or held on, unless a digit comes with it");
+                break;
             case SessionPhase.Recording when _session.HandsFree:
                 Note("stop (hands-free)");
                 break;
@@ -417,12 +437,40 @@ public sealed partial class SessionController
                 break;
         }
         CarryOut(_session.HotkeyDown(), at, "a dictation started");
+        // Held on without a digit, it stops the recording all the same (WO-207): a press never does nothing, and a release
+        // that's missed can't leave the recording running.
+        if (_session.WaitingStop is { } press) _ = StopOnceHeld(press);
+    }
+
+    /// <summary>On the UI thread, which it's called on and comes back to.</summary>
+    private async Task StopOnceHeld(int press)
+    {
+        await Task.Delay(TimeSpan.FromSeconds(DictationSession.StopHoldLimit));
+        _dispatcher.TryEnqueue(() =>
+        {
+            var effects = _session.StopHeld(press);
+            if (effects.Count > 0) Note("stop (hands-free, the key held on)");
+            CarryOut(effects);
+        });
     }
 
     public void HotkeyReleased(double at)
     {
-        if (State != SessionPhase.Recording || _session.HandsFree || _session.PressedAt is not { } pressedAt) return;
+        if (State != SessionPhase.Recording || _session.PressedAt is not { } pressedAt)
+        {
+            // Only that the key is up: the press that ended the recording has no more digits (WO-207).
+            CarryOut(_session.HotkeyUp(at));
+            return;
+        }
+        var wasHandsFree = _session.HandsFree;
         var effects = _session.HotkeyUp(at);
+        if (wasHandsFree)
+        {
+            // Held again to stop, or with a digit (WO-207); after a tap that only started it, nothing.
+            if (effects.Count > 0) Note("stop (hands-free)");
+            CarryOut(effects);
+            return;
+        }
         var held = at - pressedAt;
         Note(_session.HandsFree ? $"tap ({held:0.00}s) → hands-free" : $"released after {held:0.00}s → stop");
         CarryOut(effects);
@@ -552,6 +600,69 @@ public sealed partial class SessionController
     }
 
     /// <summary>
+    /// A digit went down that the keyboard hook kept for the dictation (WO-207): 1 to 6 pick one of the speaker's modes by its
+    /// place in their list, 0 plain dictation.
+    /// </summary>
+    public void ModeDigitPressed(int digit)
+    {
+        var effects = _session.DigitDown(digit, _settings.CustomModes);
+        if (effects.Count == 0) Note($"digit {digit}: the mode stays");
+        CarryOut(effects);
+    }
+
+    /// <summary>
+    /// Whether digits pick modes now (WO-207), for the keyboard hook; and whether the dictation key's press, hands-free,
+    /// waits for one. At launch, and whenever the settings it depends on change.
+    /// </summary>
+    public bool UpdateModeDigits()
+    {
+        var offered = ModeDigits.Offered(_settings.ModeDigits, _settings.CustomModes);
+        _session.DigitsHoldStop = offered && _settings.Hotkey.DigitModifiers is null;
+        return offered;
+    }
+
+    /// <summary>
+    /// The running recording becomes the speaker's own mode <paramref name="id"/>'s, or (null) plain dictation's, the
+    /// clean-up's, also where the app's profile has a mode (WO-207): the whole of it, what was said already included, is
+    /// finished in the mode that stands as it ends. The mode's context is read now, and only if it takes one; what the last
+    /// mode read, and a request started ahead of time for it, are dropped.
+    /// </summary>
+    private void RunMode(string? id)
+    {
+        var custom = _settings.CustomModeById(id);
+        // Deleted a moment ago.
+        if (id is not null && custom is null) return;
+        if (Mode == RecordingMode.Command) DropSelection();
+        _session.Switched(RecordingMode.Dictation, custom?.Id);
+        if (_record is { } record) record.Translation = null;
+        SetRecordMode(custom);
+        DropModeContext();
+        if (custom is not null)
+        {
+            DropEarlyPolish();
+            ReadModeContext(custom, _settings.Hotkey);
+        }
+        else if (_dictationSettings is { PolishEnabled: true } && _settings.UseCursorContext && _cursorRead is null && _cursorContext is null)
+        {
+            // The app's mode had no use for it; the field still holds only what the speaker typed.
+            StartCursorContextRead();
+        }
+        Note(custom is null ? "plain dictation (picked while speaking)" : $"mode “{custom.Name}” (custom, picked while speaking)");
+        Hud.Model.Badge = custom is null ? null : CustomModes.Badge(custom.Name);
+        Hud.AnnounceMode(custom?.Name ?? L("听写", "Dictate"));
+        SpeculateAgain();
+    }
+
+    /// <summary>The record's mode: one of the speaker's own, or none (a dictation, or a translation).</summary>
+    private void SetRecordMode(CustomMode? custom)
+    {
+        if (_record is not { } record) return;
+        record.Mode = custom is null ? null : CustomModes.RecordMode;
+        record.CustomModeName = custom?.Name;
+        record.CustomModeId = custom?.Id;
+    }
+
+    /// <summary>
     /// The mode <paramref name="dictation"/>'s app profile has the dictation key run (WO-135, <see cref="AppProfile.ModeId"/>):
     /// null when it names none, when that mode was deleted or is off (the clean-up runs, as before), or while no clean-up
     /// model is set up.
@@ -581,30 +692,38 @@ public sealed partial class SessionController
     {
         // A question is asked on its own shortcut: nothing switches a recording to it (see DictationSession).
         if (mode == RecordingMode.Ask) return;
-        // Nor to a custom mode, which only its own key starts (WO-124).
+        // Nor to a custom mode, which its own key starts (WO-124) or a digit picks (WO-207, RunMode).
         if (mode == RecordingMode.Custom) return;
         var translation = mode == RecordingMode.Translate ? _settings.TranslationTarget : null;
         // Translation or command mode turned off a moment ago: its chord is on its way out.
         if (mode == RecordingMode.Translate && translation is null) return;
         if (mode == RecordingMode.Command && !_settings.CommandModeEnabled) return;
         if (Mode == RecordingMode.Command) DropSelection();
-        _session.Switched(mode);
         // The app profile's mode (WO-135) is the plain dictation's: a translation or an edit is theirs instead, and back to
         // dictation it's the mode's again.
         var profileMode = mode == RecordingMode.Dictation && _dictationSettings is { } current ? AppProfileMode(current) : null;
+        _session.Switched(mode, profileMode?.Id);
+        SetRecordMode(profileMode);
         if (_record != null)
         {
             _record.Translation = translation;
             if (mode == RecordingMode.Command) _record.Mode = SelectionCommand.RecordMode;
-            if (profileMode != null) _record.Mode = CustomModes.RecordMode;
-            _record.CustomModeName = profileMode?.Name;
-            _record.CustomModeId = profileMode?.Id;
         }
+        // Nor is what the mode took as context read on (WO-152).
+        if (profileMode is null) DropModeContext();
         Hud.Model.Badge = translation?.Badge ?? (mode == RecordingMode.Command ? L("✎ 编辑", "✎ Edit")
             : profileMode != null ? CustomModes.Badge(profileMode.Name) : null);
         if (mode == RecordingMode.Command) ReadSelection();
-        // A mode's request started ahead of time (WO-144) is the mode's: a translation or an edit takes the recording from
-        // it, and back to dictation it starts again with the mode.
+        SpeculateAgain();
+    }
+
+    /// <summary>
+    /// The recording's mode changed: what was started ahead of time for the last one is dropped, and starts again for this
+    /// one on the same transcript. A mode's request (WO-144) is the mode's: a translation or an edit takes the recording
+    /// from it, and back to dictation it starts again with the mode.
+    /// </summary>
+    private void SpeculateAgain()
+    {
         if ((_speculativePolish?.Raw ?? _speculativeMode?.Raw) is { } raw)
         {
             if (_speculativeMode != null) Note("mode request started ahead of time dropped (mode switched)");
@@ -1053,20 +1172,13 @@ public sealed partial class SessionController
             record.CustomModeId = custom.Id;
             _history.Update(record);
             Note($"mode “{custom.Name}” (custom{(profileMode != null ? ", from app profile" : "")})");
+            if (profileMode != null) _session.Switched(RecordingMode.Dictation, profileMode.Id);
             // WO-152: the context the mode takes, only when it's turned on for this mode. The selection is read now, while
             // the window it's in is in front; the clipboard too, once (WO-157), and every pause and release use that value.
-            if (custom.Context is ModeContext.Selection or ModeContext.Clipboard)
-            {
-                _modeContextRecord = record.Id;
-                if (custom.Context == ModeContext.Clipboard) _modeClipboard = ClipboardSnapshot.ReadText();
-                if (custom.Context == ModeContext.Selection)
-                {
-                    var modeKey = keyMode != null && _session.CustomSlot is { } keySlot && ShortcutActions.CustomMode(keySlot) is { } keyAction
-                        ? _settings.Shortcut(keyAction)
-                        : null;
-                    ReadModeSelection(modeKey ?? _settings.Hotkey);
-                }
-            }
+            var modeKey = keyMode != null && _session.CustomSlot is { } keySlot && ShortcutActions.CustomMode(keySlot) is { } keyAction
+                ? _settings.Shortcut(keyAction)
+                : null;
+            ReadModeContext(custom, modeKey ?? _settings.Hotkey);
         }
         LastError = null;
         Hud.Model.ResetLevels();
@@ -2452,6 +2564,18 @@ public sealed partial class SessionController
     // MARK: - A mode's context (WO-152)
 
     /// <summary>
+    /// The context <paramref name="custom"/> takes, when it's turned on for it, for the running recording: the clipboard's
+    /// text as it is now (WO-157), or the selection. As the recording starts, or as the mode is picked while it runs (WO-207).
+    /// </summary>
+    private void ReadModeContext(CustomMode custom, Hotkey keys)
+    {
+        if (_record is not { } record || custom.Context is not (ModeContext.Selection or ModeContext.Clipboard)) return;
+        _modeContextRecord = record.Id;
+        if (custom.Context == ModeContext.Clipboard) _modeClipboard = ClipboardSnapshot.ReadText();
+        else ReadModeSelection(keys);
+    }
+
+    /// <summary>
     /// A mode that takes the selection as context reads it as its recording starts, while the window it's in is in front,
     /// as an edit's is read (<see cref="SelectedText"/>, the keys let go of before Ctrl+C). Unlike an edit's, none (or one
     /// that can't be read: a password field, a terminal, too long) never stops the recording: the mode runs without it.
@@ -2475,7 +2599,8 @@ public sealed partial class SessionController
                 if (place == null) return null;
                 var found = await SelectedText.Read(place, keys, Array.Empty<int>(), timeout, cancel.Token);
                 if (found is not SelectionRead.Selection selection) return null;
-                if (_record?.Id == recordId) _modeSelection = selection.Text;
+                // Only the read that's still wanted: another mode may have been picked meanwhile (WO-207).
+                if (_record?.Id == recordId && ReferenceEquals(_modeSelectionCancel, cancel)) _modeSelection = selection.Text;
                 return selection.Text;
             }
             catch (Exception error)

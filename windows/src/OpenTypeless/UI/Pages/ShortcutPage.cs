@@ -133,7 +133,7 @@ public sealed class ShortcutPage : PageBase
             or nameof(AppSettings.TranslationLanguage) or nameof(AppSettings.TranslationChord) or nameof(AppSettings.CommandModeEnabled)
             or nameof(AppSettings.CommandChord) or nameof(AppSettings.HandsFreePause)
             // The speaker's own modes (WO-125) and the apps that run them. An open editor keeps its fields through it.
-            or nameof(AppSettings.CustomModes) or nameof(AppSettings.CustomModeSlots) or nameof(AppSettings.AppProfiles)
+            or nameof(AppSettings.CustomModes) or nameof(AppSettings.CustomModeSlots) or nameof(AppSettings.AppProfiles) or nameof(AppSettings.ModeDigits)
             or nameof(AppSettings.PolishProvider) or nameof(AppSettings.PolishModel) or nameof(AppSettings.PolishStrength))
         {
             DispatcherQueue.TryEnqueue(Render);

@@ -94,12 +94,21 @@ public struct DictationSession: Sendable {
     /// meanwhile: the key's release ends it as any dictation.
     public private(set) var ownMode: String?
     /// Digits pick modes (`ModeDigits.offered`), and in a hands-free recording they're pressed with the dictation key held
-    /// again: its press then ends the recording only as it's let go of, and not when a digit came with it (WO-207).
+    /// again: its press then ends the recording only as it's let go of, or once it was held for `stopHoldLimit`, and not
+    /// when a digit came with it (WO-207).
     public var digitsHoldStop = false
+    /// How long the dictation key, held again in a hands-free recording, waits for a digit, in seconds: held longer, it
+    /// means stop, and the recording ends without waiting for the release (see `stopHeld`).
+    public static let stopHoldLimit: TimeInterval = 1
     /// The dictation key is held again in a hands-free recording, which ends as it's let go of (see `digitsHoldStop`).
     private var stopWaits = false
+    /// Counts those presses.
+    private var stopPresses = 0
     /// A digit came with it: the recording goes on.
     private var digitCame = false
+    /// A press of the dictation key ended the recording, and it hasn't been let go of: a digit with it was meant for the
+    /// dictation, and mustn't land in the text (`ModeDigits.Run.ended`).
+    private var endedByPress = false
     /// The send key that ended this recording (see `SendKey`): pressed in the app once the text is pasted there, for
     /// this dictation only. Off unless it was pressed.
     public private(set) var sendKey: SendKey = .off
@@ -126,6 +135,7 @@ public struct DictationSession: Sendable {
     /// hands-free recording it ends it. Otherwise (held down already, or the last dictation still being processed)
     /// nothing.
     public mutating func hotkeyDown() -> [SessionEffect] {
+        endedByPress = false
         switch phase {
         case .idle:
             isLocked = false
@@ -134,8 +144,12 @@ public struct DictationSession: Sendable {
             startsCustom = nil
             return dropPasteLast() + [.startRecording]
         case .recording where handsFree:
-            guard digitsHoldStop, !mode.isHeldMode else { return [.finishRecording] }
+            guard digitsHoldStop, !mode.isHeldMode else {
+                endedByPress = true
+                return [.finishRecording]
+            }
             stopWaits = true
+            stopPresses += 1
             digitCame = false
             return []
         case .recording, .processing:
@@ -143,10 +157,24 @@ public struct DictationSession: Sendable {
         }
     }
 
+    /// The press that waits, in a hands-free recording, for a digit or its release, by its number; nil when none does. The
+    /// app reports it with `stopHeld` once it has waited for `stopHoldLimit`.
+    public var waitingStop: Int? { stopWaits ? stopPresses : nil }
+
+    /// The dictation key has been held for `stopHoldLimit` since the press `press`: without a digit so far, it means stop.
+    /// Nothing when it was let go of meanwhile, or the recording ended some other way.
+    public mutating func stopHeld(_ press: Int) -> [SessionEffect] {
+        guard phase == .recording, stopWaits, press == stopPresses, !digitCame else { return [] }
+        stopWaits = false
+        endedByPress = true
+        return [.finishRecording]
+    }
+
     /// The dictation hotkey was let go of at `time`: a tap makes the recording hands-free, a hold ends it, and so does
     /// letting go of it when it was held again hands-free (see `digitsHoldStop`). A question's recording goes by the Ask
-    /// shortcut's keys instead (see `askUp`).
+    /// shortcut's keys instead (see `askUp`). Told at every release, whatever the phase.
     public mutating func hotkeyUp(at time: TimeInterval) -> [SessionEffect] {
+        endedByPress = false
         if stopWaits {
             stopWaits = false
             return phase == .recording && !digitCame ? [.finishRecording] : []
@@ -192,8 +220,8 @@ public struct DictationSession: Sendable {
     /// What the keyboard is to know about the dictation, for the digits.
     public var digitRun: ModeDigits.Run {
         switch phase {
-        case .idle: return .idle
-        case .processing: return .other
+        case .idle: return endedByPress ? .ended : .idle
+        case .processing: return endedByPress ? .ended : .other
         case .recording: return mode.isHeldMode ? .other : handsFree ? .handsFree : .held
         }
     }
@@ -359,6 +387,7 @@ public struct DictationSession: Sendable {
         customSlot = startsAsk ? nil : startsCustom
         ownMode = nil
         stopWaits = false
+        endedByPress = false
         startsAsk = false
         startsCustom = nil
         deliversByPaste = true

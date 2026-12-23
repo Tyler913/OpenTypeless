@@ -148,14 +148,26 @@ public sealed class DictationSession
     public string? OwnMode { get; private set; }
     /// <summary>
     /// Digits pick modes (<see cref="ModeDigits.Offered"/>), and in a hands-free recording they're pressed with the
-    /// dictation key held again: its press then ends the recording only as it's let go of, and not when a digit came with
-    /// it (WO-207).
+    /// dictation key held again: its press then ends the recording only as it's let go of, or once it was held for
+    /// <see cref="StopHoldLimit"/>, and not when a digit came with it (WO-207).
     /// </summary>
     public bool DigitsHoldStop { get; set; }
+    /// <summary>
+    /// How long the dictation key, held again in a hands-free recording, waits for a digit, in seconds: held longer, it
+    /// means stop, and the recording ends without waiting for the release (see <see cref="StopHeld"/>).
+    /// </summary>
+    public const double StopHoldLimit = 1;
     /// <summary>The dictation key is held again in a hands-free recording, which ends as it's let go of (see <see cref="DigitsHoldStop"/>).</summary>
     private bool _stopWaits;
+    /// <summary>Counts those presses.</summary>
+    private int _stopPresses;
     /// <summary>A digit came with it: the recording goes on.</summary>
     private bool _digitCame;
+    /// <summary>
+    /// A press of the dictation key ended the recording, and it hasn't been let go of: a digit with it was meant for the
+    /// dictation, and mustn't land in the text (<see cref="ModeDigits.Run.Ended"/>).
+    /// </summary>
+    private bool _endedByPress;
     /// <summary>
     /// The send key that ended this recording (see <see cref="TypelessCore.SendKey"/>): pressed in the app once the text
     /// is pasted there, for this dictation only. Off unless it was pressed.
@@ -192,6 +204,7 @@ public sealed class DictationSession
     /// </summary>
     public IReadOnlyList<SessionEffect> HotkeyDown()
     {
+        _endedByPress = false;
         switch (Phase)
         {
             case SessionPhase.Idle:
@@ -203,8 +216,13 @@ public sealed class DictationSession
                 effects.Add(new SessionEffect.StartRecording());
                 return effects;
             case SessionPhase.Recording when HandsFree:
-                if (!DigitsHoldStop || Mode.IsHeldMode()) return Only(new SessionEffect.FinishRecording());
+                if (!DigitsHoldStop || Mode.IsHeldMode())
+                {
+                    _endedByPress = true;
+                    return Only(new SessionEffect.FinishRecording());
+                }
                 _stopWaits = true;
+                _stopPresses++;
                 _digitCame = false;
                 return Nothing;
             default:
@@ -213,12 +231,31 @@ public sealed class DictationSession
     }
 
     /// <summary>
+    /// The press that waits, in a hands-free recording, for a digit or its release, by its number; null when none does.
+    /// The app reports it with <see cref="StopHeld"/> once it has waited for <see cref="StopHoldLimit"/>.
+    /// </summary>
+    public int? WaitingStop => _stopWaits ? _stopPresses : null;
+
+    /// <summary>
+    /// The dictation key has been held for <see cref="StopHoldLimit"/> since the press <paramref name="press"/>: without a
+    /// digit so far, it means stop. Nothing when it was let go of meanwhile, or the recording ended some other way.
+    /// </summary>
+    public IReadOnlyList<SessionEffect> StopHeld(int press)
+    {
+        if (Phase != SessionPhase.Recording || !_stopWaits || press != _stopPresses || _digitCame) return Nothing;
+        _stopWaits = false;
+        _endedByPress = true;
+        return Only(new SessionEffect.FinishRecording());
+    }
+
+    /// <summary>
     /// The dictation hotkey was let go of at <paramref name="at"/>: a tap makes the recording hands-free, a hold ends it,
     /// and so does letting go of it when it was held again hands-free (see <see cref="DigitsHoldStop"/>). A question's
-    /// recording goes by the Ask shortcut's keys instead (see <see cref="AskUp"/>).
+    /// recording goes by the Ask shortcut's keys instead (see <see cref="AskUp"/>). Told at every release, whatever the phase.
     /// </summary>
     public IReadOnlyList<SessionEffect> HotkeyUp(double at)
     {
+        _endedByPress = false;
         if (_stopWaits)
         {
             _stopWaits = false;
@@ -277,6 +314,7 @@ public sealed class DictationSession
     /// <summary>What the keyboard is to know about the dictation, for the digits.</summary>
     public ModeDigits.Run DigitRun => Phase switch
     {
+        not SessionPhase.Recording when _endedByPress => ModeDigits.Run.Ended,
         SessionPhase.Idle => ModeDigits.Run.Idle,
         SessionPhase.Recording when !Mode.IsHeldMode() => HandsFree ? ModeDigits.Run.HandsFree : ModeDigits.Run.Held,
         _ => ModeDigits.Run.Other,
@@ -494,6 +532,7 @@ public sealed class DictationSession
         CustomSlot = _startsAsk ? null : _startsCustom;
         OwnMode = null;
         _stopWaits = false;
+        _endedByPress = false;
         _startsAsk = false;
         _startsCustom = null;
         DeliversByPaste = true;

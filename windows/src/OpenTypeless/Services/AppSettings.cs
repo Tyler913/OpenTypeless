@@ -406,6 +406,16 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
         }
     }
 
+    /// <summary>
+    /// 1 to 6 pick one of the speaker's modes, and 0 plain dictation, while a dictation runs (WO-207, see
+    /// <see cref="TypelessCore.ModeDigits"/>). Beside each mode's digit, for a keyboard where such keys mean something else.
+    /// </summary>
+    public bool ModeDigits
+    {
+        get => GetBool("modeDigits", true);
+        set => SetValue("modeDigits", value);
+    }
+
     public int MaxRecordingMinutes
     {
         get => GetInt("maxRecordingMinutes", 20);

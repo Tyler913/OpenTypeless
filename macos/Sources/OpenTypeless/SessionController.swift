@@ -381,16 +381,31 @@ final class SessionController: ObservableObject {
         switch state {
         case .idle: note("start recording")
         case .recording where handsFree && session.digitsHoldStop && !mode.isHeldMode:
-            note("held again (hands-free): stops when it's let go of, unless a digit comes with it")
+            note("held again (hands-free): stops when it's let go of or held on, unless a digit comes with it")
         case .recording where handsFree: note("stop (hands-free)")
         case .recording: note("press ignored — already recording")
         case .processing: note("press ignored — still processing the previous dictation")
         }
         carryOut(session.hotkeyDown(), pressedAt: time, because: "a dictation started")
+        // Held on without a digit, it stops the recording all the same (WO-207): a press never does nothing, and a release
+        // that's missed can't leave the recording running.
+        guard let press = session.waitingStop else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + DictationSession.stopHoldLimit) { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                let effects = self.session.stopHeld(press)
+                if !effects.isEmpty { self.note("stop (hands-free, the key held on)") }
+                self.carryOut(effects)
+            }
+        }
     }
 
     func hotkeyReleased(at time: TimeInterval = ProcessInfo.processInfo.systemUptime) {
-        guard state == .recording, let pressedAt = session.pressedAt else { return }
+        guard state == .recording, let pressedAt = session.pressedAt else {
+            // Only that the key is up: the press that ended the recording has no more digits (WO-207).
+            _ = session.hotkeyUp(at: time)
+            return
+        }
         let wasHandsFree = handsFree
         let effects = session.hotkeyUp(at: time)
         if wasHandsFree {

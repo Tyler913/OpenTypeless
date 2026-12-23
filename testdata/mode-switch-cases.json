@@ -1,5 +1,5 @@
 {
-  "about": "WO-207: another mode while the speaker talks, read by both apps' test suites. \"keys\" are dictation keys: \"modifierOnly\", \"free\" (holding it makes no combination with a digit), \"modifiers\" of a combination, \"brings\" the modifiers down while it's held. \"takes\" (ModeDigits.takes): whether a digit going down is the dictation's and kept from the app in front; \"heldFor\" is there while the key is down, \"starting\" while its press hasn't been answered; \"offered\" is true when missing. \"picks\": what each digit picks of \"modes\" (null: nothing, the dictation stays as it is). \"cases\": steps as in session-cases.json, the app's part done by the test (an effect that switches or runs a mode is reported back); \"digit\" is a digit that was taken, \"profile\" the mode the app's profile runs, \"delete\" and \"off\" change the list meanwhile, and \"used\" is what the whole dictation is finished in: a mode's id, \"dictation\" (the clean-up), \"translate\", \"command\", \"ask\", \"custom\" (its own key's) or \"gone\" (the mode was deleted: the clean-up goes in, and the capsule says so).",
+  "about": "WO-207: another mode while the speaker talks, read by both apps' test suites. \"keys\" are dictation keys: \"modifierOnly\", \"free\" (holding it makes no combination with a digit), \"modifiers\" of a combination, \"brings\" the modifiers down while it's held. \"takes\" (ModeDigits.takes): whether a digit going down is the dictation's and kept from the app in front; \"heldFor\" is there while the key is down, \"starting\" while its press hasn't been answered; \"offered\" is true when missing. \"picks\": what each digit picks of \"modes\" (null: nothing, the dictation stays as it is). \"cases\": steps as in session-cases.json, the app's part done by the test (an effect that switches or runs a mode is reported back); \"digit\" is a digit that was taken, \"profile\" the mode the app's profile runs, \"delete\" and \"off\" change the list meanwhile, and \"used\" is what the whole dictation is finished in: a mode's id, \"dictation\" (the clean-up), \"translate\", \"command\", \"ask\", \"custom\" (its own key's) or \"gone\" (the mode was deleted: the clean-up goes in, and the capsule says so); \"stopHeld\" is the dictation key held for stopHoldLimit since the \"press\"th press that waited for a digit, and \"run\" is what the keyboard is told after the step (ModeDigits.Run).",
   "combinationWindow": 0.4,
   "keys": {
     "fn": {"modifierOnly": true, "free": true, "modifiers": [], "brings": []},
@@ -22,6 +22,12 @@
     {"name": "the text on its way: a combination's modifiers", "key": "altSpace", "run": "other", "modifiers": ["alt"], "takes": false},
     {"name": "the text on its way: a bare digit", "key": "fn", "run": "other", "modifiers": [], "takes": false},
     {"name": "a question or a mode on its own key", "key": "fn", "run": "other", "heldFor": 2, "modifiers": [], "takes": false},
+    {"name": "the press that ended it still held: the digit came too late, and doesn't type", "key": "rightAlt", "run": "ended", "heldFor": 1.3, "modifiers": ["alt"], "takes": true},
+    {"name": "a combination's press that ended it, still held", "key": "altSpace", "run": "ended", "heldFor": 0.2, "modifiers": ["alt"], "takes": true},
+    {"name": "the press that ended it still held, with another modifier", "key": "rightAlt", "run": "ended", "heldFor": 1.3, "modifiers": ["alt", "shift"], "takes": false},
+    {"name": "ended by a press whose key is up (its release was missed): a bare digit", "key": "f5", "run": "ended", "modifiers": [], "takes": false},
+    {"name": "ended by a press whose key is up: a combination's modifiers", "key": "altSpace", "run": "ended", "modifiers": ["alt"], "takes": false},
+    {"name": "digits not offered, the press that ended it still held", "key": "fn", "run": "ended", "heldFor": 1.3, "modifiers": [], "offered": false, "takes": false},
     {"name": "digits not offered, held", "key": "fn", "run": "held", "heldFor": 2, "modifiers": [], "offered": false, "takes": false},
     {"name": "digits not offered, hands-free", "key": "altSpace", "run": "handsFree", "modifiers": ["alt"], "offered": false, "takes": false},
     {"name": "digits not offered, held again hands-free", "key": "rightAlt", "run": "handsFree", "heldFor": 1, "modifiers": ["alt"], "offered": false, "takes": false},
@@ -388,6 +394,87 @@
         {"do": "finishRequested", "effects": ["finishRecording"]},
         {"do": "processing", "used": "dictation"},
         {"do": "hotkeyUp", "at": 106, "effects": []}
+      ] },
+    { "name": "hands-free on a modifier: held on without a digit, it ends before it's let go of, and only once", "digitsHoldStop": true,
+      "steps": [
+        {"do": "hotkeyDown", "effects": ["startRecording"]},
+        {"do": "began", "at": 100, "run": "held"},
+        {"do": "hotkeyUp", "at": 100.2, "effects": [], "run": "handsFree"},
+        {"do": "hotkeyDown", "effects": [], "run": "handsFree"},
+        {"do": "stopHeld", "press": 1, "effects": ["finishRecording"]},
+        {"do": "processing", "used": "dictation", "run": "ended"},
+        {"do": "digit", "digit": 1, "effects": [], "run": "ended"},
+        {"do": "stopHeld", "press": 1, "effects": []},
+        {"do": "hotkeyUp", "at": 113, "effects": [], "run": "other"},
+        {"do": "ended", "run": "idle"}
+      ] },
+    { "name": "hands-free on a modifier: the text is in before the key that ended it is let go of", "digitsHoldStop": true,
+      "steps": [
+        {"do": "startRequested", "effects": ["startRecording"]},
+        {"do": "began", "at": 100},
+        {"do": "hotkeyDown", "effects": []},
+        {"do": "stopHeld", "press": 1, "effects": ["finishRecording"]},
+        {"do": "processing", "used": "dictation"},
+        {"do": "ended", "run": "ended"},
+        {"do": "hotkeyUp", "at": 113, "effects": [], "run": "idle"},
+        {"do": "hotkeyDown", "effects": ["startRecording"], "run": "idle"},
+        {"do": "began", "at": 200, "run": "held"},
+        {"do": "hotkeyUp", "at": 204, "effects": ["finishRecording"]},
+        {"do": "processing", "used": "dictation", "run": "other"}
+      ] },
+    { "name": "hands-free on a modifier: its release is never seen, and the next press starts afresh", "digitsHoldStop": true,
+      "steps": [
+        {"do": "startRequested", "effects": ["startRecording"]},
+        {"do": "began", "at": 100},
+        {"do": "hotkeyDown", "effects": []},
+        {"do": "stopHeld", "press": 1, "effects": ["finishRecording"]},
+        {"do": "processing", "used": "dictation"},
+        {"do": "ended", "run": "ended"},
+        {"do": "hotkeyDown", "effects": ["startRecording"], "run": "idle"},
+        {"do": "began", "at": 200, "run": "held"},
+        {"do": "hotkeyUp", "at": 200.1, "effects": [], "run": "handsFree"}
+      ] },
+    { "name": "hands-free on a modifier: a digit came, so holding on doesn't end it, nor does an earlier press's wait", "digitsHoldStop": true,
+      "steps": [
+        {"do": "startRequested", "effects": ["startRecording"]},
+        {"do": "began", "at": 100},
+        {"do": "hotkeyDown", "effects": []},
+        {"do": "digit", "digit": 2, "effects": ["runMode:notes"]},
+        {"do": "stopHeld", "press": 1, "effects": [], "run": "handsFree"},
+        {"do": "hotkeyUp", "at": 112, "effects": []},
+        {"do": "stopHeld", "press": 1, "effects": []},
+        {"do": "hotkeyDown", "effects": []},
+        {"do": "stopHeld", "press": 1, "effects": []},
+        {"do": "stopHeld", "press": 2, "effects": ["finishRecording"]},
+        {"do": "processing", "used": "notes", "run": "ended"}
+      ] },
+    { "name": "hands-free on a modifier: Esc while it's held again, and the wait ends nothing after", "digitsHoldStop": true,
+      "steps": [
+        {"do": "startRequested", "effects": ["startRecording"]},
+        {"do": "began", "at": 100},
+        {"do": "hotkeyDown", "effects": []},
+        {"do": "escape", "seconds": 5, "effects": ["cancel"]},
+        {"do": "ended", "run": "idle"},
+        {"do": "startRequested", "effects": ["startRecording"]},
+        {"do": "began", "at": 101},
+        {"do": "stopHeld", "press": 1, "effects": [], "run": "handsFree"}
+      ] },
+    { "name": "hands-free on a combination: its press ends it, and a digit before it's let go of is kept",
+      "steps": [
+        {"do": "startRequested", "effects": ["startRecording"]},
+        {"do": "began", "at": 100, "run": "handsFree"},
+        {"do": "hotkeyDown", "effects": ["finishRecording"]},
+        {"do": "processing", "used": "dictation", "run": "ended"},
+        {"do": "digit", "digit": 1, "effects": []},
+        {"do": "hotkeyUp", "at": 131, "effects": [], "run": "other"},
+        {"do": "ended", "run": "idle"}
+      ] },
+    { "name": "a combination with the key cancels a dictation, and the next digit is the app's",
+      "steps": [
+        {"do": "hotkeyDown", "effects": ["startRecording"]},
+        {"do": "began", "at": 100},
+        {"do": "otherKey", "key": 8, "at": 100.3, "effects": ["cancel:silently"]},
+        {"do": "ended", "run": "idle"}
       ] },
     { "name": "started by a link: the key held with a digit, then pressed to end it", "digitsHoldStop": true,
       "steps": [

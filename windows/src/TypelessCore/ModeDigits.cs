@@ -23,6 +23,11 @@ public static class ModeDigits
         HandsFree,
         /// <summary>Nothing a digit could change: a question or a mode recorded on a key of its own, or a text on its way.</summary>
         Other,
+        /// <summary>
+        /// Over, by a press of the dictation key that hasn't been let go of yet: a digit with it came too late to change the
+        /// dictation, and mustn't type into the text either.
+        /// </summary>
+        Ended,
     }
 
     /// <summary>
@@ -35,6 +40,9 @@ public static class ModeDigits
         >= 0x60 and <= 0x66 => virtualKey - 0x60,
         _ => null,
     };
+
+    /// <summary>Whether a virtual-key code is one of the keypad's digits.</summary>
+    public static bool IsKeypad(int virtualKey) => virtualKey is >= 0x60 and <= 0x69;
 
     /// <summary>
     /// A digit this soon after the dictation key went down, when that key is a modifier, is a key combination (AltGr + 0,
@@ -114,7 +122,8 @@ public static class ModeDigits
             return press.Run switch
             {
                 // The key held again, after the tap that made it hands-free: this can only be about the dictation.
-                Run.HandsFree => true,
+                // Nor can a digit with the press that has just ended it.
+                Run.HandsFree or Run.Ended => true,
                 Run.Held => alone,
                 Run.Idle => press.IsStarting && alone,
                 _ => false,

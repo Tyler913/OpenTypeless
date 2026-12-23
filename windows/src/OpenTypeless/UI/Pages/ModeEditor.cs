@@ -49,6 +49,10 @@ internal sealed class ModeEditor : UserControl
     private readonly ToggleSwitch _on;
     private readonly CardRow _keyRow;
     private readonly TextBlock _keyProblem = ModePage.Note(Brand.WarningBrush);
+    /// <summary>The digit that switches a running dictation to this mode (WO-207), and the switch for all of them.</summary>
+    private readonly CardRow _digitCard = new() { Title = L("说话时", "While you speak") };
+    private readonly KeyCaps _digitCaps = new() { VerticalAlignment = VerticalAlignment.Center };
+    private readonly ToggleSwitch _digits;
     private readonly CardRow _appsRow;
     private readonly ChipPanel _chips = new() { Margin = new Thickness(0, 0, 0, Space.M) };
     private readonly DropDownButton _addApp;
@@ -165,6 +169,13 @@ internal sealed class ModeEditor : UserControl
         options.Body.Add(new CardRow { Title = L("开", "On"), Trailing = _on });
         _keyRow = new CardRow { Title = L("按键", "Key"), Help = L("按住说话，松开后运行这个模式", "Hold to speak; let go to run the mode") };
         options.Body.Add(new StackPanel { Children = { _keyRow, _keyProblem } });
+        _digits = GeneralPage.Toggle(_settings.ModeDigits, on => _settings.ModeDigits = on);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_digits, _digitCard.Title);
+        _digitCard.Trailing = new StackPanel
+        {
+            Orientation = Orientation.Horizontal, Spacing = Sheet.ControlGap, Children = { _digitCaps, _digits },
+        };
+        options.Body.Add(_digitCard);
         _addApp = new DropDownButton { Content = L("添加应用", "Add app") };
         _addApp.Flyout = AddAppMenu();
         _appsRow = new CardRow { Title = L("运行于", "Runs in"), DetailBelow = true, Trailing = _addApp };
@@ -220,10 +231,30 @@ internal sealed class ModeEditor : UserControl
         var context = Math.Max(0, Array.IndexOf(ContextChoices, mode.Context ?? ModeContext.None));
         if (_context.SelectedIndex != context) _context.SelectedIndex = context;
         FollowTexts(mode);
+        ShowDigit();
         ShowApps();
         ShowModel(mode);
         ShowSample(mode);
     }
+
+    /// <summary>
+    /// The keys that switch a running dictation to this mode (WO-207, <see cref="ModeDigits"/>): the dictation key, or a
+    /// combination's modifiers, and the mode's place in the list.
+    /// </summary>
+    private void ShowDigit()
+    {
+        if (ModeDigits.DigitFor(Id, _settings.CustomModes) is not { } digit) return;
+        var caps = _settings.Hotkey.DigitCaps(digit);
+        if (!_digitCaps.Caps.SequenceEqual(caps)) _digitCaps.Caps = caps;
+        _digitCard.Help = DigitHelp(string.Join(" + ", caps));
+        if (_digits.IsOn != _settings.ModeDigits) _digits.IsOn = _settings.ModeDigits;
+        _digitCaps.Opacity = _settings.ModeDigits ? 1 : 0.5;
+    }
+
+    /// <summary>The "While you speak" row's help (WO-207): what the digit does, and whose switch it is. As macOS' <c>CustomModeText.digitHelp</c>.</summary>
+    private static string DigitHelp(string keys) =>
+        L($"开始说话后按 {keys}：已经说的话也算，整段听写都按这个模式完成。把数字换成 0，就回到普通听写。这个开关对你的所有模式生效；关掉后，数字键仍归前面的应用。",
+          $"Start speaking, then press {keys}: what you said already counts, and the whole dictation is finished in this mode. With 0 for the number it's plain dictation again. The switch is for all your modes; off, the numbers stay with the app in front.");
 
     /// <summary>
     /// The sync folder brought another computer's edit (WO-199): a box that shows what was kept shows it, and one that's

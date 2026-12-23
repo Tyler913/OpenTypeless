@@ -97,6 +97,8 @@ public class ModeDigitsTests
         Assert.Equal(Enumerable.Range(0, 7), Enumerable.Range(0x30, 7).Select(vk => ModeDigits.DigitOf(vk)!.Value));
         Assert.Equal(Enumerable.Range(0, 7), Enumerable.Range(0x60, 7).Select(vk => ModeDigits.DigitOf(vk)!.Value));
         Assert.Equal(14, Enumerable.Range(0, 256).Count(vk => ModeDigits.DigitOf(vk) != null));
+        // The keypad's all count for Alt + a code, 7 to 9 too.
+        Assert.Equal(Enumerable.Range(0x60, 10), Enumerable.Range(0, 256).Where(ModeDigits.IsKeypad));
     }
 
     [Fact]
@@ -124,6 +126,7 @@ public class ModeDigitsTests
                 {
                     case "hotkeyDown": effects = session.HotkeyDown(); break;
                     case "hotkeyUp": effects = session.HotkeyUp((double)step["at"]!); break;
+                    case "stopHeld": effects = session.StopHeld((int)step["press"]!); break;
                     case "otherKey": effects = session.OtherKey((int)step["key"]!, (double)step["at"]!); break;
                     case "digit": effects = session.DigitDown((int)step["digit"]!, modes); break;
                     case "escape": effects = session.Escape((double)step["seconds"]!); break;
@@ -155,9 +158,10 @@ public class ModeDigitsTests
                 if (names != null) Assert.True(names.SequenceEqual(step["effects"]!.AsArray().Select(e => (string)e!)), $"{at}: {string.Join(", ", names)}");
                 foreach (var effect in effects ?? [])
                 {
-                    if (effect is SessionEffect.RunMode run) session.Switched(RecordingMode.Dictation, run.Id);
+                    if (effect is SessionEffect.RunMode picked) session.Switched(RecordingMode.Dictation, picked.Id);
                     if (effect is SessionEffect.SwitchMode chord) session.Switched(chord.Mode);
                 }
+                if ((string?)step["run"] is { } run) Assert.True(string.Equals(run, session.DigitRun.ToString(), StringComparison.OrdinalIgnoreCase), $"{at}: {session.DigitRun}");
                 // A digit is the keyboard's to keep only while the session records on the dictation key.
                 Assert.Equal(session.Phase == SessionPhase.Recording && !session.Mode.IsHeldMode(),
                              session.DigitRun is ModeDigits.Run.Held or ModeDigits.Run.HandsFree);

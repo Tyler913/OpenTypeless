@@ -19,6 +19,9 @@ public enum ModeDigits {
         case handsFree
         /// Nothing a digit could change: a question or a mode recorded on a key of its own, or a text on its way.
         case other
+        /// Over, by a press of the dictation key that hasn't been let go of yet: a digit with it came too late to change the
+        /// dictation, and mustn't type into the text either.
+        case ended
     }
 
     /// The digits' key codes, the top row's and the keypad's. By place on the keyboard, so AZERTY's "é" is 2.
@@ -115,7 +118,8 @@ public enum ModeDigits {
             guard press.modifiers & ~press.keyModifiers == 0 else { return false }
             switch press.run {
             // The key held again, after the tap that made it hands-free: this can only be about the dictation.
-            case .handsFree: return true
+            // Nor can a digit with the press that has just ended it.
+            case .handsFree, .ended: return true
             case .held: return press.keyIsFree || press.heldFor >= combinationWindow
             case .idle: return press.isStarting && (press.keyIsFree || press.heldFor >= combinationWindow)
             case .other: return false

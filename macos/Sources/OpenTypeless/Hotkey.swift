@@ -637,10 +637,18 @@ final class HotkeyMonitor {
     /// Whether a digit going down is the dictation's (WO-207, see `ModeDigits.takes`). With a modifier as the hotkey it
     /// carries that modifier's flag, unless another app sent it.
     private func takesModeDigit(_ event: CGEvent) -> Bool {
-        guard modeDigitsOffered else { return false }
-        if isDown, hotkey.isModifierOnly, !event.flags.contains(hotkey.modifierFlag) { return false }
+        // Between dictations, nothing more is asked of the system.
+        guard modeDigitsOffered, dictationRun != .idle || pressWaits else { return false }
+        var held = isDown
+        if isDown, hotkey.isModifierOnly {
+            guard hotkey.isHeld(in: event.flags) else { return false }
+        } else if isDown {
+            // Its release may have been missed: a digit typed on its own is the app's.
+            let key = CGKeyCode(hotkey.keyCode)
+            held = CGEventSource.keyState(.hidSystemState, key: key) || CGEventSource.keyState(.combinedSessionState, key: key)
+        }
         let flags = CGEventFlags(rawValue: suppressedModifiers.strip(event.flags.rawValue)).intersection(Hotkey.comboModifiers)
-        let press = ModeDigits.Press(run: dictationRun, isStarting: pressWaits, keyHeld: isDown,
+        let press = ModeDigits.Press(run: dictationRun, isStarting: pressWaits, keyHeld: held,
                                      heldFor: Self.time(of: event) - pressedAt,
                                      keyIsFree: !hotkey.isModifierOnly || hotkey.modifierFlag == .maskSecondaryFn,
                                      modifiers: flags.rawValue, keyModifiers: hotkey.heldModifiers,

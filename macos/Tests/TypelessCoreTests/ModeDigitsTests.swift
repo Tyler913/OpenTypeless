@@ -114,6 +114,7 @@ import Testing
         switch step["do"] as! String {
         case "hotkeyDown": return session.hotkeyDown()
         case "hotkeyUp": return session.hotkeyUp(at: time())
+        case "stopHeld": return session.stopHeld(step["press"] as! Int)
         case "otherKey": return session.otherKey((step["key"] as! NSNumber).int64Value, at: time())
         case "digit": return session.digitDown(step["digit"] as! Int, modes: modes)
         case "escape": return session.escape(recordedSeconds: (step["seconds"] as! NSNumber).doubleValue)
@@ -171,6 +172,7 @@ import Testing
                     if case let .runMode(id) = effect { session.switched(to: .dictation, ownMode: id) }
                     if case let .switchMode(mode) = effect { session.switched(to: mode) }
                 }
+                if let run = step["run"] as? String { #expect(session.digitRun.rawValue == run, "\(place)") }
                 // A digit is the keyboard's to keep only while the session records on the dictation key.
                 let records = session.phase == .recording && !session.mode.isHeldMode
                 #expect((session.digitRun == .held || session.digitRun == .handsFree) == records, "\(place)")

@@ -267,11 +267,12 @@ class SnapshotChecks(unittest.TestCase):
         # (WO-125: `keys-custom-modes-en.png`, `narrow-en-keys-custom-modes.png`, `keys-custom-mode-edit-en.png`,
         # `keys-custom-modes-full-en.png`, off screen only, and `hud-custom.png`); 85 with a mode's editor at the minimum
         # and its model's picker (`narrow-en-keys-mode-editor.png`, WO-170, `keys-mode-model-picker-en.png`, WO-171); 87
-        # with "Try it" in a mode's editor and on Style (`keys-mode-try-en.png`, `style-try-en.png`, WO-178).
+        # with "Try it" in a mode's editor and on Style (`keys-mode-try-en.png`, `style-try-en.png`, WO-178); 86
+        # without Words scrolled to its end, which fits one screen since 3.22.0 (`bottom-en-words.png`).
         # Round 26, batch C: the onboarding's try step without its permissions (WO-183), the Scratchpad searched (WO-185).
         batch_c = {"onboarding-en-3-permission.png", "scratchpad-search-en.png"}
         self.assertTrue(batch_c <= expected_files("en"))
-        self.assertEqual(len(expected_files("en") - batch_c), 87)
+        self.assertEqual(len(expected_files("en") - batch_c), 86)
         switched_on = {"shortcut-ask-set-en.png", "keys-modes-open-en.png", "history-question-en.png", "general-sync-on-en.png", "popover-en-ask.png",
                        "general-sync-kept-en.png", "words-snippets-en.png", "keys-custom-modes-en.png",
                        "keys-custom-mode-edit-en.png", "keys-mode-model-picker-en.png", "keys-custom-modes-full-en.png",
@@ -279,8 +280,9 @@ class SnapshotChecks(unittest.TestCase):
         self.assertTrue(switched_on <= expected_files("en"))
         resized = {name for name in expected_files("en")
                    if name.startswith(("default-", "narrow-", "wide-", "bottom-", "crowded-", "providers-removed-"))}
-        # 38 with `narrow-en-keys-custom-modes.png` (WO-125); 39 with `narrow-en-keys-mode-editor.png` (WO-170).
-        self.assertEqual(len(resized), 39)
+        # 38 with `narrow-en-keys-custom-modes.png` (WO-125); 39 with `narrow-en-keys-mode-editor.png` (WO-170); 38 without
+        # `bottom-en-words.png` (3.22.0).
+        self.assertEqual(len(resized), 38)
         # WO-26: the search and the landing are taken live too, from the real window; round 9 (WO-42): Home and History
         # at the minimum and wide too, resizing the real window; Models' warning off screen only.
         self.assertTrue(LIVE_RESIZED <= resized)
@@ -576,7 +578,7 @@ class SnapshotChecks(unittest.TestCase):
             self.assertEqual(bottoms, sorted(f"bottom-{language}-{page}.png" for page in BOTTOM_PAGES)
                              if language in BOTTOM_LANGUAGES else [], language)
             self.assertFalse([n for n in inventory(language, live=True) if n.startswith("bottom-")], language)
-        self.assertEqual(set(BOTTOM_PAGES), {"keys", "recording", "words", "apps", "ai"})
+        self.assertEqual(set(BOTTOM_PAGES), {"keys", "recording", "apps", "ai"})
         # A pair that differs (the picture's lower half is other content) passes, on both platforms.
         for platform in ("macos", "windows"):
             self.assertEqual(check(self.directory, "en", platform=platform), [])

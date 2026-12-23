@@ -581,7 +581,7 @@ enum UISnapshots {
     static var links: Bool { CommandLine.arguments.contains("--links") && !live }
 
     /// The pages long enough to have something below the fold (check_snapshots.py's BOTTOM_PAGES).
-    static let bottomPages: [SettingsPage] = [.keys, .recording, .words, .apps, .ai]
+    static let bottomPages: [SettingsPage] = [.keys, .recording, .apps, .ai]
 
     /// The README's live pictures that WO-100 renamed: AI providers is also captured as `opening-<lang>-models.png`
     /// (check_snapshots.py's README_ALIASES), the name scripts/readme_images.py takes models.png from.

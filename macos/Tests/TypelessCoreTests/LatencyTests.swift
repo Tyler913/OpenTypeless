@@ -446,10 +446,13 @@ extension PipelineTests {
         #expect(!pipeline.endsQuietAfterStopPress)
         LatencyAudio.feed(pipeline, LatencyAudio.tone(0.05))
         #expect(!pipeline.endsQuietAfterStopPress)
+        // The quiet inside a word isn't its end.
+        LatencyAudio.feed(pipeline, LatencyAudio.silence(0.06))
+        #expect(!pipeline.endsQuietAfterStopPress)
         LatencyAudio.feed(pipeline, LatencyAudio.silence(0.05))
         #expect(pipeline.endsQuietAfterStopPress)
         #expect(!pipeline.endsInCoveredPause)
-        LatencyAudio.feed(pipeline, LatencyAudio.silence(0.1))
+        LatencyAudio.feed(pipeline, LatencyAudio.silence(0.05))
         #expect(pipeline.endsInCoveredPause)
         _ = try await pipeline.finish()
         #expect(pipeline.tailWasSpeculative)
@@ -459,7 +462,7 @@ extension PipelineTests {
     /// What's said with the key held is part of the dictation: all of it is sent, whatever went ahead.
     @Test func aWordSaidWhileTheKeyIsHeldIsSent() async throws {
         defer { MockOpenRouter.delay = nil }
-        for word in [0.15, 0.2, 0.5] {
+        for word in [0.08, 0.09, 0.15, 0.2, 0.5] {
             _ = answerWithSampleCounts()
             let pipeline = TranscriptionPipeline(client: client(), options: .init(model: "m"))
             LatencyAudio.feed(pipeline, LatencyAudio.tone(3) + LatencyAudio.silence(0.6))

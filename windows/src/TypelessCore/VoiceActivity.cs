@@ -100,8 +100,11 @@ public static class VoiceActivity
         return false;
     }
 
-    /// <summary>A key's click is no longer than this many frames (90 ms); a syllable is.</summary>
-    private const int ClickFrames = 3;
+    /// <summary>
+    /// A key's click is no longer than this many frames (60 ms); a syllable is. Kept short on purpose: a click that lasts
+    /// longer only has the end sent again, a word taken for one would be lost.
+    /// </summary>
+    private const int ClickFrames = 2;
     /// <summary>A click starts within this many frames of the press being told (180 ms): the microphone hands its audio over up to 0.1 s later.</summary>
     private const int ClickWindowFrames = 6;
 

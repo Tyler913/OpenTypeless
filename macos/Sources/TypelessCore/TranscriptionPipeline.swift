@@ -179,6 +179,8 @@ public final class TranscriptionPipeline: @unchecked Sendable {
     /// A longer chunk keeps the delay, so two uploads of it don't share a slow uplink; so does a chunk sent while the
     /// user is still talking, which nothing waits on yet.
     public static let raceSeconds = 10.0
+    /// As much quiet as the microphone otherwise stays open for after the key is let go (see `endsQuietAfterStopPress`).
+    static let quietSeconds = 0.1
     private let pauses = PauseTracker()
     /// The audio not yet cut into a chunk, being transcribed ahead of time since the speaker paused.
     private var speculation: Speculation?
@@ -215,14 +217,14 @@ public final class TranscriptionPipeline: @unchecked Sendable {
         lock.withLock { speculation.map { !speechSince($0) } ?? false }
     }
 
-    /// The dictation key was pressed to stop, and what has come in since ends quietly: nothing is being said that a moment more
-    /// of audio would complete. Then the moment the microphone stays open for what was said before the key is counted from
+    /// The dictation key was pressed to stop, and what has come in since ends in `quietSeconds` of quiet, longer than the
+    /// quiet inside a word (before a "t"): nothing is being said that a moment more of audio would complete. Then the moment the microphone stays open for what was said before the key is counted from
     /// the press, not from the release (WO-221).
     public var endsQuietAfterStopPress: Bool {
         lock.withLock { () -> Bool in
             guard let stopPressedAt, pauses.sampleCount > stopPressedAt else { return false }
             // The key's own click is waited out here: it could as well be a word that starts.
-            return pauses.lastSpeechEnd().map { pauses.sampleCount - $0 >= VoiceActivity.frameSamples } ?? true
+            return pauses.lastSpeechEnd().map { pauses.sampleCount - $0 >= AudioFormat.sampleCount(forSeconds: Self.quietSeconds) } ?? true
         }
     }
 

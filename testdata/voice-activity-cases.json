@@ -125,6 +125,18 @@
       "speechAfter": [{ "sample": 19000, "expected": false }]
     },
     {
+      "name": "the shortest word, 90 ms as the key is pressed, is speech",
+      "segments": [
+        { "kind": "tone", "seconds": 1.02, "amplitude": 6000 },
+        { "kind": "silence", "seconds": 0.54 },
+        { "kind": "tone", "seconds": 0.09, "amplitude": 6000 },
+        { "kind": "silence", "seconds": 0.6 }
+      ],
+      "pressedAt": 24000,
+      "lastSpeechEnd": 26400,
+      "speechAfter": [{ "sample": 19000, "expected": true }]
+    },
+    {
       "name": "a word begun as the key is pressed is speech",
       "segments": [
         { "kind": "tone", "seconds": 1.02, "amplitude": 6000 },

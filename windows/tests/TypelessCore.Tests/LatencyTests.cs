@@ -555,10 +555,13 @@ public class LatencyTests
         Assert.False(pipeline.EndsQuietAfterStopPress);
         Feed(pipeline, Tone(0.05));
         Assert.False(pipeline.EndsQuietAfterStopPress);
+        // The quiet inside a word isn't its end.
+        Feed(pipeline, Silence(0.06));
+        Assert.False(pipeline.EndsQuietAfterStopPress);
         Feed(pipeline, Silence(0.05));
         Assert.True(pipeline.EndsQuietAfterStopPress);
         Assert.False(pipeline.EndsInCoveredPause);
-        Feed(pipeline, Silence(0.1));
+        Feed(pipeline, Silence(0.05));
         Assert.True(pipeline.EndsInCoveredPause);
         await pipeline.Finish();
         Assert.True(pipeline.TailWasSpeculative);
@@ -569,7 +572,7 @@ public class LatencyTests
     [Fact]
     public async Task AWordSaidWhileTheKeyIsHeldIsSent()
     {
-        foreach (var word in new[] { 0.15, 0.2, 0.5 })
+        foreach (var word in new[] { 0.08, 0.09, 0.15, 0.2, 0.5 })
         {
             var sent = AnswerWithSampleCounts();
             var pipeline = new TranscriptionPipeline(Client(), new TranscriptionOptions("m"));

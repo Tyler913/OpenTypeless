@@ -133,6 +133,8 @@ public sealed class TranscriptionPipeline
     /// still talking, which nothing waits on yet.
     /// </summary>
     public const double RaceSeconds = 10;
+    /// <summary>As much quiet as the microphone otherwise stays open for after the key is let go (see <see cref="EndsQuietAfterStopPress"/>).</summary>
+    private const double QuietSeconds = 0.1;
     private readonly PauseTracker _pauses = new();
     /// <summary>The audio not yet cut into a chunk, being transcribed ahead of time since the speaker paused.</summary>
     private Speculation? _speculation;
@@ -183,8 +185,8 @@ public sealed class TranscriptionPipeline
     }
 
     /// <summary>
-    /// The dictation key was pressed to stop, and what has come in since ends quietly: nothing is being said that a moment
-    /// more of audio would complete. Then the moment a microphone stays open for what was said before the key is counted from
+    /// The dictation key was pressed to stop, and what has come in since ends in <see cref="QuietSeconds"/> of quiet, longer
+    /// than the quiet inside a word (before a "t"): nothing is being said that a moment more of audio would complete. Then the moment a microphone stays open for what was said before the key is counted from
     /// the press, not from the release (WO-221).
     /// </summary>
     public bool EndsQuietAfterStopPress
@@ -195,7 +197,7 @@ public sealed class TranscriptionPipeline
             {
                 // The key's own click is waited out here: it could as well be a word that starts.
                 return _stopPressedAt is { } at && _pauses.SampleCount > at
-                       && (_pauses.LastSpeechEnd() is not { } spoken || _pauses.SampleCount - spoken >= VoiceActivity.FrameSamples);
+                       && (_pauses.LastSpeechEnd() is not { } spoken || _pauses.SampleCount - spoken >= AudioFormat.SampleCount(QuietSeconds));
             }
         }
     }

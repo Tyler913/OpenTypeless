@@ -71,8 +71,9 @@ public enum VoiceActivity {
         return (0..<counted).contains { levels[$0] > threshold && !isKeyClick(levels, threshold: threshold, frame: $0, press: press) }
     }
 
-    /// A key's click is no longer than this many frames (90 ms); a syllable is.
-    private static let clickFrames = 3
+    /// A key's click is no longer than this many frames (60 ms); a syllable is. Kept short on purpose: a click that lasts longer
+    /// only has the end sent again, a word taken for one would be lost.
+    private static let clickFrames = 2
     /// A click starts within this many frames of the press being told (180 ms): the microphone hands its audio over up to
     /// 0.1 s later.
     private static let clickWindowFrames = 6

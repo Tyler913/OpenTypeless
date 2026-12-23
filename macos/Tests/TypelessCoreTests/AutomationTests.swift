@@ -150,6 +150,10 @@ import Testing
                 let again = CustomModes.decode(try JSONSerialization.data(withJSONObject: second.values["customModes"] ?? [Any]())).modes
                 #expect(String(decoding: CustomModes.encode(again), as: UTF8.self) == savedModes, "\(name)")
             }
+            // WO-196: the words to always get right.
+            if let starred = expected["starred"] as? [String] {
+                #expect(plan.values["starredVocabulary"] as? [String] == starred, "\(name)")
+            }
             // WO-135: what each imported profile's mode runs, given the modes the file brings.
             if let profileModes = expected["profileModes"] as? [String] {
                 let modes = CustomModes.decode(try? JSONSerialization.data(withJSONObject: plan.values["customModes"] ?? [Any]())).modes

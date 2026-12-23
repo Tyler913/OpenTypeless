@@ -133,6 +133,8 @@ final class AppSettings: ObservableObject {
     @AppStorage("syncFolder") var syncFolder: String = ""
     /// Learned terms the user removed; never learned again (lowercased).
     private var forgottenTerms: Set<String>
+    /// The words to always get right (WO-196) as they're stored; `starredWords` are the ones that count.
+    @Published private(set) var storedStars: [String]
     /// Spoken shortcuts: a trigger said in a dictation is replaced by its expansion (see SnippetExpander). None at first.
     @Published private(set) var snippets: [Snippet]
 
@@ -179,6 +181,7 @@ final class AppSettings: ObservableObject {
         learnedTerms = UserDefaults.standard.data(forKey: "learnedVocabulary")
             .flatMap { try? JSONDecoder().decode([LearnedTerm].self, from: $0) } ?? []
         forgottenTerms = Set(UserDefaults.standard.stringArray(forKey: "forgottenVocabulary") ?? [])
+        storedStars = UserDefaults.standard.stringArray(forKey: "starredVocabulary") ?? []
         let savedSnippets = UserDefaults.standard.data(forKey: "snippets").map(Snippet.list(from:))
         snippets = savedSnippets?.snippets ?? []
         modelPrices = UserDefaults.standard.data(forKey: "modelPrices")
@@ -210,6 +213,7 @@ final class AppSettings: ObservableObject {
         learnedTerms = UserDefaults.standard.data(forKey: "learnedVocabulary")
             .flatMap { try? JSONDecoder().decode([LearnedTerm].self, from: $0) } ?? []
         forgottenTerms = Set(UserDefaults.standard.stringArray(forKey: "forgottenVocabulary") ?? [])
+        storedStars = UserDefaults.standard.stringArray(forKey: "starredVocabulary") ?? []
         snippets = UserDefaults.standard.data(forKey: "snippets").map(Snippet.list(from:))?.snippets ?? []
         modelPrices = UserDefaults.standard.data(forKey: "modelPrices")
             .flatMap { try? JSONDecoder().decode([String: ModelPrice].self, from: $0) } ?? [:]
@@ -792,9 +796,10 @@ final class AppSettings: ObservableObject {
     /// For the UI snapshots' crowded pictures (WO-51): far more terms, learned terms, snippets and apps than anyone starts
     /// with, shown in place of the saved ones; the learned terms, snippets and apps aren't saved. The vocabulary is a
     /// stored setting, so the closure returned puts it back (and the rest) once the pictures are taken.
-    func showCrowdedSamples(vocabulary terms: [String], learned: [LearnedTerm], snippets crowdedSnippets: [Snippet],
+    func showCrowdedSamples(vocabulary terms: [String], starred: [String], learned: [LearnedTerm], snippets crowdedSnippets: [Snippet],
                             profiles: [AppProfile]) -> () -> Void {
-        let saved = (vocabulary, learnedTerms, snippets, appProfiles)
+        let saved = (vocabulary, learnedTerms, snippets, appProfiles, storedStars)
+        storedStars = WordList.stars(starred)
         vocabulary = terms.joined(separator: ", ")
         learnedTerms = learned
         snippets = crowdedSnippets
@@ -804,6 +809,7 @@ final class AppSettings: ObservableObject {
             learnedTerms = saved.1
             snippets = saved.2
             appProfiles = saved.3
+            storedStars = saved.4
         }
     }
 
@@ -859,12 +865,15 @@ final class AppSettings: ObservableObject {
         return added
     }
 
-    /// The vocabulary, the learned words and the forgotten ones, as `WordList` removes and restores them.
+    /// The vocabulary, the learned words, the forgotten ones and the starred ones, as `WordList` removes and restores them.
     private var words: WordList.Words {
-        get { WordList.Words(vocabulary: vocabularyList, learned: learnedTerms, forgotten: forgottenTerms) }
+        get {
+            WordList.Words(vocabulary: vocabularyList, learned: learnedTerms, forgotten: forgottenTerms, starred: starredWords)
+        }
         set {
             if newValue.learned != learnedTerms { replaceLearnedTerms(newValue.learned) }
             if newValue.forgotten != forgottenTerms { replaceForgottenTerms(newValue.forgotten) }
+            if newValue.starred != starredWords { replaceStarredWords(newValue.starred) }
             if newValue.vocabulary != vocabularyList { vocabulary = newValue.vocabulary.joined(separator: ", ") }
         }
     }
@@ -876,6 +885,16 @@ final class AppSettings: ObservableObject {
         guard let removal = WordList.remove(row, from: &words) else { return nil }
         self.words = words
         return removal
+    }
+
+    /// The words to always get right (WO-196), by their entries in lower case, in their order; only ones the vocabulary
+    /// holds.
+    var starredWords: [String] { WordList.stars(storedStars, in: vocabularyList) }
+
+    /// Puts a word's star on or takes it off; nothing when there's no room for one more (`WordList.starLimit`).
+    func star(_ row: WordList.Row, _ on: Bool) {
+        guard let stars = WordList.starring(row, on, in: starredWords) else { return }
+        replaceStarredWords(stars)
     }
 
     /// Undo for `removeWord`: the word back in both lists at its places, unless it has run out.
@@ -946,8 +965,12 @@ final class AppSettings: ObservableObject {
     var vocabularyReplacements: [Correction] { VocabularyEntry.pairs(vocabularyList) }
 
     /// What speech-to-text and the clean-up are given as vocabulary: the snippets' triggers ahead of the vocabulary's
-    /// terms, so a trigger comes through as written for its snippet to be found.
-    var dictationVocabulary: [String] { SnippetExpander.vocabulary(snippets, before: vocabularyTerms) }
+    /// terms, so a trigger comes through as written for its snippet to be found, and the words to always get right (WO-196)
+    /// ahead of both.
+    var dictationVocabulary: [String] {
+        VocabularyHints.starredFirst(storedStars, vocabulary: vocabularyList,
+                                     terms: SnippetExpander.vocabulary(snippets, before: vocabularyTerms))
+    }
 
     // MARK: Snippets
 
@@ -1012,6 +1035,11 @@ final class AppSettings: ObservableObject {
         UserDefaults.standard.set(Array(forgottenTerms), forKey: "forgottenVocabulary")
     }
 
+    func replaceStarredWords(_ stars: [String]) {
+        storedStars = stars
+        UserDefaults.standard.set(stars, forKey: "starredVocabulary")
+    }
+
     func replaceSnippets(_ list: [Snippet]) {
         snippets = list
         saveSnippets()
@@ -1039,7 +1067,8 @@ extension AppSettings {
     }
 
     /// What the sync folder shares (see `SyncFolder`): the vocabulary with its pairs, learned and forgotten terms,
-    /// snippets, app settings, the clean-up preferences and About me (WO-186). Never an API key.
+    /// snippets, app settings, the clean-up preferences, About me (WO-186) and the words to always get right (WO-196). Never an
+    /// API key.
     func syncSnapshot() -> SyncFolder.Snapshot {
         [
             "vocabulary": SyncFolder.items("vocabulary", vocabularyList.map { SyncFolder.vocabularyValue($0) }),
@@ -1058,6 +1087,7 @@ extension AppSettings {
                 SyncFolder.aboutMeValue(.signOff, aboutMeSignOff),
                 SyncFolder.aboutMeValue(.work, aboutMeWork),
             ]),
+            "starred": SyncFolder.items("starred", starredWords.map { SyncFolder.starredValue($0) }),
         ]
     }
 
@@ -1081,6 +1111,9 @@ extension AppSettings {
         }
         if let items = changed("forgotten") {
             replaceForgottenTerms(Set(items.compactMap { $0.value["term"]?.string?.lowercased() }))
+        }
+        if let items = changed("starred") {
+            replaceStarredWords(WordList.stars(items.map(\.key)))
         }
         if let items = changed("snippets") {
             let values = snippets.map { SyncFolder.snippetValue(trigger: $0.trigger, expansion: $0.expansion) }

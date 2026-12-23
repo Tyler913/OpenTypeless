@@ -692,7 +692,8 @@ enum UISnapshots {
             AppProfile(id: "crowded-app-\(index)", app: "com.example.\(name.lowercased().replacingOccurrences(of: " ", with: ""))",
                        name: name, pressEnter: index % 3 == 0)
         }
-        let restore = settings.showCrowdedSamples(vocabulary: terms, learned: learned, snippets: snippets, profiles: profiles)
+        // Two words to always get right (WO-196), the second a name: first in the list, with their stars.
+        let restore = settings.showCrowdedSamples(vocabulary: terms, starred: ["kubernetes", "mira lindqvist"], learned: learned, snippets: snippets, profiles: profiles)
         crowdedProviders = [.openai, .groq, .deepseek, .gemini, .anthropic, .mistral, .xai, .dashscope, .zhipu, .moonshot]
         defer {
             restore()

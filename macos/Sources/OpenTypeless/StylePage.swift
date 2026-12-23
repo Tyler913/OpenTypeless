@@ -54,7 +54,8 @@ struct StylePage: View {
                 PageScaffold(page: .words) {
                 CardSection(title: L("词汇表", "Vocabulary"),
                             help: L("用逗号或换行分隔，比如人名、产品名、项目名。支持的语音模型会把它们当作拼写提示，整理时也会按这里的写法纠正识别错误。写成「TypeList → Typeless」，以后识别出左边的词就一律换成右边的写法。",
-                                    "Comma- or line-separated: names, products, projects. Speech-to-text models that take them get these as spelling hints, and clean-up uses these spellings to fix recognition errors. Write “TypeList → Typeless” to always replace what was heard with your spelling.")) {
+                                    "Comma- or line-separated: names, products, projects. Speech-to-text models that take them get these as spelling hints, and clean-up uses these spellings to fix recognition errors. Write “TypeList → Typeless” to always replace what was heard with your spelling.") + "\n\n"
+                                + StarredWordsText.help) {
                     VocabularyList(settings: settings, undo: undo, transfer: transferButtons)
                     CardDivider()
                     spellingRows
@@ -633,7 +634,8 @@ private struct OverlayScrollers: NSViewRepresentable {
 /// like it, the segments All, Learned and Replacements once there are enough, then a row for each word, newest first, in a
 /// list that scrolls inside the panel (WO-51); last, how many words the vocabulary holds with Import and Export. What the
 /// rows are is `WordList`'s. The vocabulary's stored value stays the comma-separated string the prompts and
-/// `VocabularyHints` read, and the learned words stay apart; adding goes through `importVocabulary`, so duplicates and
+/// `VocabularyHints` read, and the learned words stay apart, as do the ones to always get right (WO-196), which stand
+/// first; adding goes through `importVocabulary`, so duplicates and
 /// over-long terms are left out as an import leaves them out. Windows: `StylePage.RenderTerms`.
 private struct VocabularyList<Transfer: View>: View {
     @ObservedObject var settings: AppSettings
@@ -649,7 +651,9 @@ private struct VocabularyList<Transfer: View>: View {
     @FocusState private var fieldFocused: Bool
 
     var body: some View {
-        let made = self.made.current(vocabulary: settings.vocabulary, learned: settings.learnedTerms) { settings.vocabularyList }
+        let made = self.made.current(vocabulary: settings.vocabulary, learned: settings.learnedTerms, starred: settings.storedStars) {
+            settings.vocabularyList
+        }
         let rows = made.rows
         let segmented = rows.count >= WordList.segmentsFrom
         let shown = WordList.shown(rows, filter: segmented ? filter : .all, query: entry)
@@ -673,7 +677,12 @@ private struct VocabularyList<Transfer: View>: View {
         .frame(minHeight: RowMetrics.sheetMinHeight)
         // Up to about twelve rows (WO-179: the page has one such list now), then it scrolls inside the panel.
         BoundedList(items: shown, maxHeight: BoundedListMetrics.tallMaxHeight, divided: true, held: rows.count) { row in
-            WordRow(row: row, proposal: proposal(for: row, pairs: made.pairs), onRemove: { remove(row) }, onAddBack: { add([row.term]) },
+            WordRow(row: row, proposal: proposal(for: row, pairs: made.pairs), hasStarRoom: made.stars < WordList.starLimit,
+                    onStar: { on in
+                        undo.edited()
+                        settings.star(row, on)
+                    },
+                    onRemove: { remove(row) }, onAddBack: { add([row.term]) },
                     onReplace: { pair in
                         undo.edited()
                         settings.addReplacement(heard: pair.heard, term: pair.corrected)
@@ -702,23 +711,27 @@ private struct VocabularyList<Transfer: View>: View {
             var rows: [WordList.Row] = []
             var counts: [WordList.Filter: Int] = [:]
             var count = WordList.count([])
+            /// How many of the rows have a star (WO-196).
+            var stars = 0
             /// The vocabulary's pairs (`pairKey`), which a learned word's row doesn't offer again.
             var pairs: Set<String> = []
         }
 
         private var vocabulary: String?
         private var learned: [LearnedTerm] = []
+        private var starred: [String] = []
         private var made = Made()
 
-        func current(vocabulary: String, learned: [LearnedTerm], read: () -> [String]) -> Made {
-            if self.vocabulary == vocabulary, self.learned == learned { return made }
+        func current(vocabulary: String, learned: [LearnedTerm], starred: [String], read: () -> [String]) -> Made {
+            if self.vocabulary == vocabulary, self.learned == learned, self.starred == starred { return made }
             let entries = read()
-            let rows = WordList.rows(vocabulary: entries, learned: learned)
+            let rows = WordList.rows(vocabulary: entries, learned: learned, starred: starred)
             var counts: [WordList.Filter: Int] = [:]
             for filter in WordList.Filter.allCases { counts[filter] = rows.filter { filter.keeps($0) }.count }
             self.vocabulary = vocabulary
             self.learned = learned
-            made = Made(rows: rows, counts: counts, count: WordList.count(rows),
+            self.starred = starred
+            made = Made(rows: rows, counts: counts, count: WordList.count(rows), stars: rows.filter(\.isStarred).count,
                         pairs: Set(VocabularyEntry.pairs(entries).map(VocabularyList.pairKey)))
             return made
         }
@@ -865,18 +878,85 @@ private enum UndoLists {
     static let snippets = "snippets"
 }
 
+/// The words of WO-196: a word to always get right, on its row, in its menu and in the list of kept versions.
+enum StarredWordsText {
+    /// The row menu's item.
+    static var title: String { L("总要写对这个词", "Always get this right") }
+
+    /// The star's name: "Always get “Mira” right".
+    static func name(_ word: String) -> String { L("总要写对“\(word)”", "Always get “\(word)” right") }
+
+    /// The star's tooltip.
+    static var starred: String { L("总要写对这个词：已开启。点一下关闭", "Always get this right: on. Click to turn it off") }
+
+    /// Under the menu's item, when every star is taken.
+    static var full: String {
+        let limit = WordList.starLimit
+        return L("最多 \(limit) 个词，先去掉一个的星标", "\(limit) words at most: take a star off one first")
+    }
+
+    /// After the vocabulary's own help.
+    static var help: String {
+        let limit = WordList.starLimit
+        return L("语音模型大约只收 100 个提示。右键点按最重要的词，选「总要写对这个词」，它们就排在最前面，最多 \(limit) 个。",
+                 "Speech models take about a hundred hints. Right-click the words that matter most and choose “Always get this right” to put them first, up to \(limit).")
+    }
+}
+
 /// A word as a sheet's row (WO-179): the word, under it what it replaces (WO-60) and when and from what it was learned, and
-/// at its end the offer to always replace a misheard form, Add back for a learned word the vocabulary lost, and ✕. As
-/// Windows' `StylePage.TermRow`.
+/// at its end the offer to always replace a misheard form, Add back for a learned word the vocabulary lost, and ✕. One to
+/// always get right (WO-196) has a filled star at its start; the row's menu puts it on and takes it off. As Windows'
+/// `StylePage.TermRow`.
 private struct WordRow: View {
     let row: WordList.Row
     /// A misheard form that could always be replaced by the word (WO-60), offered as a button.
     let proposal: Correction?
+    /// Whether one more word can have a star.
+    let hasStarRoom: Bool
+    let onStar: (Bool) -> Void
     let onRemove: () -> Void
     let onAddBack: () -> Void
     let onReplace: (Correction) -> Void
 
     var body: some View {
+        // The star centres on the word and its line, as a mode's glyph does.
+        HStack(alignment: .rowText, spacing: Space.s) {
+            if row.isStarred { star }
+            wordRow
+        }
+        .contentShape(Rectangle())
+        .contextMenu { menu }
+    }
+
+    /// A filled star; a click takes it off.
+    private var star: some View {
+        Button { onStar(false) } label: {
+            Image(systemName: "star.fill")
+                .font(.icon(IconSize.small, weight: .semibold))
+                .frame(width: IconSize.medium, height: IconSize.medium)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(Sheet.accent)
+        .help(StarredWordsText.starred)
+        .accessibilityLabel(StarredWordsText.name(name))
+        .accessibilityAddTraits(.isSelected)
+    }
+
+    /// Always get this right, with its check mark while the word has its star. Nothing for a word the vocabulary doesn't
+    /// hold, which the models aren't told.
+    @ViewBuilder private var menu: some View {
+        if !row.isMissing {
+            Toggle(StarredWordsText.title, isOn: Binding(get: { row.isStarred }, set: { onStar($0) }))
+                .disabled(!canToggleStar)
+            if !canToggleStar { Text(StarredWordsText.full) }
+        }
+    }
+
+    /// A star can always be taken off, and put on while there's room.
+    private var canToggleStar: Bool { row.isStarred || hasStarRoom }
+
+    private var wordRow: some View {
         CardRow(title: row.term, subtitle: line) {
             HStack(spacing: Space.s) {
                 if let proposal {
@@ -892,6 +972,12 @@ private struct WordRow: View {
                 RemoveButton(label: L("移除 \(name)", "Remove \(name)"),
                              help: row.learned == nil ? nil : L("从词汇表删除，以后不再自动学习", "Remove from the vocabulary and never learn it again"),
                              action: onRemove)
+                    // The row's menu, for VoiceOver; a word with its star has that as a button.
+                    .accessibilityActions {
+                        if !row.isMissing, !row.isStarred, hasStarRoom {
+                            Button(StarredWordsText.title) { onStar(true) }
+                        }
+                    }
             }
         }
     }

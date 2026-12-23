@@ -20,6 +20,9 @@ public struct LearnedTerm: Codable, Identifiable, Equatable, Sendable {
 public enum WordList {
     /// From this many words on the page offers the segments All, Learned and Replacements over the list.
     public static let segmentsFrom = 12
+    /// At most this many words are always to come out right (WO-196): speech models take about a hundred hints, and the
+    /// rest of the vocabulary wants some of them too.
+    public static let starLimit = 20
 
     /// A word on the page: an entry of the vocabulary, a learned word that isn't in it, or both.
     public struct Row: Identifiable, Equatable, Sendable {
@@ -32,14 +35,17 @@ public enum WordList {
         /// A learned word the vocabulary doesn't hold (✕ took it out of there only, before WO-179): it does nothing until
         /// it's added back.
         public let isMissing: Bool
+        /// One to always get right (WO-196): it stands first here and in what the models are told.
+        public let isStarred: Bool
         /// Its text (the entry as it's typed, and how it was misheard) as the search compares it: folded once, as the row is made (WO-190).
         let folded: ListFilter.Folded
 
-        init(term: String, replaces: String?, learned: LearnedTerm?, isMissing: Bool) {
+        init(term: String, replaces: String?, learned: LearnedTerm?, isMissing: Bool, isStarred: Bool = false) {
             self.term = term
             self.replaces = replaces
             self.learned = learned
             self.isMissing = isMissing
+            self.isStarred = isStarred
             folded = ListFilter.Folded(Self.searchText(term: term, replaces: replaces, learned: learned))
         }
 
@@ -69,8 +75,18 @@ public enum WordList {
 
     /// The rows, newest first: the vocabulary's entries from the last to the first, one per entry ignoring case, each
     /// learned word joined to its own entry, or to a pair that writes it when it has no entry of its own. A learned word
-    /// the vocabulary doesn't hold stands over the next older learned word there is, or last.
-    public static func rows(vocabulary: [String], learned: [LearnedTerm]) -> [Row] {
+    /// the vocabulary doesn't hold stands over the next older learned word there is, or last. The words in `starred`
+    /// (WO-196) stand before all of them, in its order.
+    public static func rows(vocabulary: [String], learned: [LearnedTerm], starred: [String] = []) -> [Row] {
+        var order: [String: Int] = [:]
+        for (index, key) in stars(starred, in: vocabulary).enumerated() { order[key] = index }
+        let rows = newestFirst(vocabulary: vocabulary, learned: learned, starred: order)
+        guard !order.isEmpty else { return rows }
+        let first = rows.filter(\.isStarred).sorted { (order[$0.id] ?? 0) < (order[$1.id] ?? 0) }
+        return first + rows.filter { !$0.isStarred }
+    }
+
+    private static func newestFirst(vocabulary: [String], learned: [LearnedTerm], starred: [String: Int]) -> [Row] {
         let entries = vocabulary.map { VocabularyEntry($0) }.filter { !$0.term.isEmpty }
         var plain = Set<String>()
         var written = Set<String>()
@@ -88,10 +104,12 @@ public enum WordList {
         var shownOn: [String: String] = [:]
         for entry in entries.reversed() {
             let key = entry.term.lowercased()
-            guard seen.insert(entry.text.lowercased()).inserted else { continue }
+            let id = entry.text.lowercased()
+            guard seen.insert(id).inserted else { continue }
             var match: LearnedTerm?
             if entry.heard == nil || (!plain.contains(key) && shownOn[key] == nil) { match = learnedByKey[key] }
-            let row = Row(term: entry.term, replaces: entry.heard, learned: match, isMissing: false)
+            let row = Row(term: entry.term, replaces: entry.heard, learned: match, isMissing: false,
+                          isStarred: starred[id] != nil)
             if match != nil { shownOn[key] = row.id }
             rows.append(row)
         }
@@ -134,6 +152,33 @@ public enum WordList {
         Count(words: rows.count, notInUse: rows.reduce(0) { $0 + ($1.isMissing ? 1 : 0) })
     }
 
+    // MARK: Always right (WO-196)
+
+    /// An entry as the starred words name it: as the vocabulary holds it, in lower case, the same as a row's `id`.
+    static func starKey(_ entry: String) -> String { VocabularyEntry.normalized(entry).lowercased() }
+
+    /// `stored` as the starred words are kept: each once, nothing blank, at most `starLimit`.
+    public static func stars(_ stored: [String]) -> [String] {
+        var seen = Set<String>()
+        return Array(stored.map(starKey).filter { !$0.isEmpty && seen.insert($0).inserted }.prefix(starLimit))
+    }
+
+    /// The ones of `stored` that `vocabulary` holds, in their order: a word that's gone has no star.
+    public static func stars(_ stored: [String], in vocabulary: [String]) -> [String] {
+        guard !stored.isEmpty else { return [] }
+        let held = Set(vocabulary.map(starKey))
+        return stars(stored.filter { held.contains(starKey($0)) })
+    }
+
+    /// `stars` with the row's star put on, after the others, or taken off. Nil when nothing changes: there's no room for
+    /// one more, or the vocabulary doesn't hold the word.
+    public static func starring(_ row: Row, _ on: Bool, in stars: [String]) -> [String]? {
+        let id = row.id
+        if !on { return stars.contains(id) ? stars.filter { $0 != id } : nil }
+        guard !row.isMissing, stars.count < starLimit, !stars.contains(id) else { return nil }
+        return stars + [id]
+    }
+
     // MARK: Learning
 
     /// What the user's corrections teach: each word joins the learned words, or its misheard form the word already there,
@@ -162,17 +207,19 @@ public enum WordList {
 
     // MARK: Removing
 
-    /// What the page's list is made of: the vocabulary's entries, the learned words and the ones never to learn again
-    /// (in lower case).
+    /// What the page's list is made of: the vocabulary's entries, the learned words, the ones never to learn again (in lower
+    /// case) and the ones to always get right (WO-196, `stars`).
     public struct Words: Equatable, Sendable {
         public var vocabulary: [String]
         public var learned: [LearnedTerm]
         public var forgotten: Set<String>
+        public var starred: [String]
 
-        public init(vocabulary: [String], learned: [LearnedTerm], forgotten: Set<String>) {
+        public init(vocabulary: [String], learned: [LearnedTerm], forgotten: Set<String>, starred: [String] = []) {
             self.vocabulary = vocabulary
             self.learned = learned
             self.forgotten = forgotten
+            self.starred = starred
         }
     }
 
@@ -181,6 +228,8 @@ public enum WordList {
         public let term: String
         let entry: UndoableRemoval<String>?
         let learned: UndoableRemoval<LearnedTerm>?
+        /// Its star (WO-196), which goes with it.
+        let star: UndoableRemoval<String>?
         /// The word is one not to learn again because of this removal.
         let forgot: Bool
         let removedAt: Date
@@ -197,6 +246,7 @@ public enum WordList {
             // The same word twice (typed before imports kept them out): both go, one comes back.
             words.vocabulary.removeAll(where: isEntry)
         }
+        let star = UndoableRemoval<String>.remove(from: &words.starred, at: now) { $0 == id }
         var learned: UndoableRemoval<LearnedTerm>?
         var forgot = false
         if row.learned != nil {
@@ -208,10 +258,11 @@ public enum WordList {
             forgot = words.forgotten.insert(key).inserted
         }
         guard entry != nil || learned != nil else { return nil }
-        return Removal(term: row.term, entry: entry, learned: learned, forgot: forgot, removedAt: now)
+        return Removal(term: row.term, entry: entry, learned: learned, star: star, forgot: forgot, removedAt: now)
     }
 
-    /// Undo for `remove`: the word back at its place in both lists, and learnable again. Returns whether anything went
+    /// Undo for `remove`: the word back at its place in both lists, with its star while there's room for it, and learnable
+    /// again. Returns whether anything went
     /// back (nothing does once it has run out).
     @discardableResult
     public static func restore(_ removal: Removal, to words: inout Words, at now: Date = Date()) -> Bool {
@@ -225,6 +276,9 @@ public enum WordList {
         }
         if let learned = removal.learned,
            learned.restore(into: &words.learned, at: now, isSame: { $0.term.lowercased() == $1.term.lowercased() }) != nil {
+            changed = true
+        }
+        if let star = removal.star, words.starred.count < starLimit, star.restore(into: &words.starred, at: now) != nil {
             changed = true
         }
         if removal.forgot, words.forgotten.remove(removal.term.lowercased()) != nil { changed = true }

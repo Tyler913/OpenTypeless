@@ -24,6 +24,12 @@ public static class WordList
     /// <summary>From this many words on the page offers the segments All, Learned and Replacements over the list.</summary>
     public const int SegmentsFrom = 12;
 
+    /// <summary>
+    /// At most this many words are always to come out right (WO-196): speech models take about a hundred hints, and the rest
+    /// of the vocabulary wants some of them too.
+    /// </summary>
+    public const int StarLimit = 20;
+
     /// <summary>A word on the page: an entry of the vocabulary, a learned word that isn't in it, or both.</summary>
     /// <param name="Term">The word, as it's written.</param>
     /// <param name="Replaces">What it replaces, for a correction pair ("TypeList → Typeless").</param>
@@ -32,7 +38,8 @@ public static class WordList
     /// A learned word the vocabulary doesn't hold (✕ took it out of there only, before WO-179): it does nothing until it's
     /// added back.
     /// </param>
-    public sealed record Row(string Term, string? Replaces, LearnedTerm? Learned, bool IsMissing)
+    /// <param name="IsStarred">One to always get right (WO-196): it stands first here and in what the models are told.</param>
+    public sealed record Row(string Term, string? Replaces, LearnedTerm? Learned, bool IsMissing, bool IsStarred = false)
     {
         private string EntryText { get; } = new VocabularyEntry(Replaces, Term).Text;
 
@@ -55,9 +62,20 @@ public static class WordList
     /// <summary>
     /// The rows, newest first: the vocabulary's entries from the last to the first, one per entry ignoring case, each
     /// learned word joined to its own entry, or to a pair that writes it when it has no entry of its own. A learned word
-    /// the vocabulary doesn't hold stands over the next older learned word there is, or last.
+    /// the vocabulary doesn't hold stands over the next older learned word there is, or last. The words in
+    /// <paramref name="starred"/> (WO-196) stand before all of them, in its order.
     /// </summary>
-    public static List<Row> Rows(IEnumerable<string> vocabulary, IReadOnlyList<LearnedTerm> learned)
+    public static List<Row> Rows(IEnumerable<string> vocabulary, IReadOnlyList<LearnedTerm> learned, IReadOnlyList<string>? starred = null)
+    {
+        var held = vocabulary as IReadOnlyCollection<string> ?? vocabulary.ToList();
+        var order = Stars(starred ?? [], held).Select((key, index) => (key, index)).ToDictionary(star => star.key, star => star.index);
+        var rows = NewestFirst(held, learned, order);
+        return order.Count == 0
+            ? rows
+            : [.. rows.Where(row => row.IsStarred).OrderBy(row => order[row.Id]), .. rows.Where(row => !row.IsStarred)];
+    }
+
+    private static List<Row> NewestFirst(IEnumerable<string> vocabulary, IReadOnlyList<LearnedTerm> learned, Dictionary<string, int> starred)
     {
         var entries = vocabulary.Select(VocabularyEntry.Parse).Where(entry => entry.Term.Length > 0).ToList();
         var plain = new HashSet<string>();
@@ -79,10 +97,11 @@ public static class WordList
         {
             var entry = entries[i];
             var key = entry.Term.ToLowerInvariant();
-            if (!seen.Add(entry.Text.ToLowerInvariant())) continue;
+            var id = entry.Text.ToLowerInvariant();
+            if (!seen.Add(id)) continue;
             LearnedTerm? match = null;
             if (entry.Heard == null || (!plain.Contains(key) && !shownOn.ContainsKey(key))) learnedByKey.TryGetValue(key, out match);
-            var row = new Row(entry.Term, entry.Heard, match, IsMissing: false);
+            var row = new Row(entry.Term, entry.Heard, match, IsMissing: false, IsStarred: starred.ContainsKey(id));
             if (match != null) shownOn[key] = row.Id;
             rows.Add(row);
         }
@@ -124,6 +143,34 @@ public static class WordList
     /// </summary>
     public static (int Words, int NotInUse) Count(IReadOnlyCollection<Row> rows) => (rows.Count, rows.Count(row => row.IsMissing));
 
+    // MARK: Always right (WO-196)
+
+    /// <summary>An entry as the starred words name it: as the vocabulary holds it, in lower case, the same as <see cref="Row.Id"/>.</summary>
+    internal static string StarKey(string entry) => VocabularyEntry.Normalized(entry).ToLowerInvariant();
+
+    /// <summary><paramref name="stored"/> as the starred words are kept: each once, nothing blank, at most <see cref="StarLimit"/>.</summary>
+    public static List<string> Stars(IEnumerable<string> stored) =>
+        stored.Select(StarKey).Where(key => key.Length > 0).Distinct(StringComparer.Ordinal).Take(StarLimit).ToList();
+
+    /// <summary>The ones of <paramref name="stored"/> that <paramref name="vocabulary"/> holds, in their order: a word that's gone has no star.</summary>
+    public static List<string> Stars(IReadOnlyCollection<string> stored, IEnumerable<string> vocabulary)
+    {
+        if (stored.Count == 0) return [];
+        var held = vocabulary.Select(StarKey).ToHashSet(StringComparer.Ordinal);
+        return Stars(stored.Where(entry => held.Contains(StarKey(entry))));
+    }
+
+    /// <summary>
+    /// <paramref name="stars"/> with the row's star put on, after the others, or taken off. Null when nothing changes:
+    /// there's no room for one more, or the vocabulary doesn't hold the word.
+    /// </summary>
+    public static List<string>? Starring(Row row, bool on, IReadOnlyList<string> stars)
+    {
+        var id = row.Id;
+        if (!on) return stars.Contains(id) ? stars.Where(key => key != id).ToList() : null;
+        return row.IsMissing || stars.Count >= StarLimit || stars.Contains(id) ? null : [.. stars, id];
+    }
+
     // MARK: Learning
 
     /// <summary>
@@ -159,15 +206,20 @@ public static class WordList
     // MARK: Removing
 
     /// <summary>
-    /// What the page's list is made of: the vocabulary's entries, the learned words and the ones never to learn again (in
-    /// lower case). <see cref="Remove"/> and <see cref="Restore"/> change the lists in place.
+    /// What the page's list is made of: the vocabulary's entries, the learned words, the ones never to learn again (in lower
+    /// case) and the ones to always get right (WO-196, <see cref="Stars(IEnumerable{string})"/>). <see cref="Remove"/> and
+    /// <see cref="Restore"/> change the lists in place.
     /// </summary>
-    public sealed record Words(List<string> Vocabulary, List<LearnedTerm> Learned, List<string> Forgotten);
+    public sealed record Words(List<string> Vocabulary, List<LearnedTerm> Learned, List<string> Forgotten)
+    {
+        public List<string> Starred { get; init; } = [];
+    }
 
     /// <summary>What <see cref="Remove"/> took out, for Undo.</summary>
+    /// <param name="Star">Its star (WO-196), which goes with it.</param>
     /// <param name="Forgot">The word is one not to learn again because of this removal.</param>
-    public sealed record Removal(string Term, UndoableRemoval<string>? Entry, UndoableRemoval<LearnedTerm>? Learned, bool Forgot,
-                                 DateTimeOffset RemovedAt);
+    public sealed record Removal(string Term, UndoableRemoval<string>? Entry, UndoableRemoval<LearnedTerm>? Learned,
+                                 UndoableRemoval<string>? Star, bool Forgot, DateTimeOffset RemovedAt);
 
     /// <summary>
     /// ✕ on a row: the word is gone from the vocabulary and, if it was learned, from the learned words, and isn't learned
@@ -184,6 +236,7 @@ public static class WordList
             // The same word twice (typed before imports kept them out): both go, one comes back.
             words.Vocabulary.RemoveAll(IsEntry);
         }
+        var star = words.Starred.IndexOf(id) is >= 0 and var place ? UndoableRemoval<string>.Remove(words.Starred, place, now) : null;
         UndoableRemoval<LearnedTerm>? learned = null;
         var forgot = false;
         if (row.Learned != null)
@@ -200,12 +253,12 @@ public static class WordList
                 forgot = true;
             }
         }
-        return entry == null && learned == null ? null : new Removal(row.Term, entry, learned, forgot, now);
+        return entry == null && learned == null ? null : new Removal(row.Term, entry, learned, star, forgot, now);
     }
 
     /// <summary>
-    /// Undo for <see cref="Remove"/>: the word back at its place in both lists, and learnable again. Returns whether
-    /// anything went back (nothing does once it has run out).
+    /// Undo for <see cref="Remove"/>: the word back at its place in both lists, with its star while there's room for it, and
+    /// learnable again. Returns whether anything went back (nothing does once it has run out).
     /// </summary>
     public static bool Restore(Removal removal, Words words, DateTimeOffset now)
     {
@@ -213,6 +266,7 @@ public static class WordList
         var changed = removal.Entry?.Restore(words.Vocabulary, now, (a, b) =>
             VocabularyEntry.Normalized(a).ToLowerInvariant() == VocabularyEntry.Normalized(b).ToLowerInvariant()) != null;
         changed |= removal.Learned?.Restore(words.Learned, now, (a, b) => a.Term.ToLowerInvariant() == b.Term.ToLowerInvariant()) != null;
+        if (words.Starred.Count < StarLimit) changed |= removal.Star?.Restore(words.Starred, now, (a, b) => a == b) != null;
         if (removal.Forgot) changed |= words.Forgotten.RemoveAll(key => key == removal.Term.ToLowerInvariant()) > 0;
         return changed;
     }

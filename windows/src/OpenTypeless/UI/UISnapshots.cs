@@ -710,7 +710,8 @@ public static class UISnapshots
             Name = name,
             PressEnter = index % 3 == 0 ? true : null,
         }).ToList();
-        var restore = AppSettings.Shared.ShowCrowdedSamples(terms, learned, snippets, profiles);
+        // Two words to always get right (WO-196), the second a name: first in the list, with their stars.
+        var restore = AppSettings.Shared.ShowCrowdedSamples(terms, ["kubernetes", "mira lindqvist"], learned, snippets, profiles);
         CrowdedProviders =
         [
             ProviderId.OpenAI, ProviderId.Groq, ProviderId.DeepSeek, ProviderId.Gemini, ProviderId.Anthropic,

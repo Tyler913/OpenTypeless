@@ -57,7 +57,9 @@ public static class SettingsTransfer
         ["translationChord"] = Kind.Text, ["translationEnabled"] = Kind.Bool, ["translationLanguage"] = Kind.Text,
         ["translationOtherLanguage"] = Kind.Text, ["typingWordsPerMinute"] = Kind.Integer,
         ["useCursorContext"] = Kind.Bool, ["linksStartDictation"] = Kind.Bool, ["vocabulary"] = Kind.Text,
-        ["learnedVocabulary"] = Kind.List, ["forgottenVocabulary"] = Kind.List, ["snippets"] = Kind.List,
+        ["learnedVocabulary"] = Kind.List, ["forgottenVocabulary"] = Kind.List,
+        // WO-196: the words to always get right.
+        ["starredVocabulary"] = Kind.List, ["snippets"] = Kind.List,
         ["addedProviders"] = Kind.List, ["baseURLs"] = Kind.Table, ["modelPrices"] = Kind.Table,
         ["openRouterHosts"] = Kind.Table,
         // WO-124: the speaker's own modes, and which key slot each is bound to (the keys are in shortcuts).
@@ -137,6 +139,12 @@ public static class SettingsTransfer
                 var (modes, dropped) = CustomModes.Decode(list);
                 droppedModes = dropped;
                 values["customModes"] = CustomModes.Encode(modes);
+            }
+            // WO-196: anything that isn't a word is left out.
+            if (values.TryGetValue("starredVocabulary", out var stars) && stars is JsonArray starred)
+            {
+                var words = starred.Where(star => star?.GetValueKind() == JsonValueKind.String).Select(star => (string)star!);
+                values["starredVocabulary"] = new JsonArray(WordList.Stars(words).Select(star => (JsonNode)star).ToArray());
             }
             return new Plan(values, skipped, from, otherPlatform, droppedModes);
         }

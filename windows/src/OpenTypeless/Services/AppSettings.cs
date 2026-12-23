@@ -1295,10 +1295,11 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
     /// with. The apps are samples (never saved); the rest are stored settings (in the scenario's own data folder), so the
     /// action returned puts them back once the pictures are taken. As macOS' <c>showCrowdedSamples</c>.
     /// </summary>
-    public Action ShowCrowdedSamples(IEnumerable<string> vocabulary, List<LearnedTerm> learned, List<Snippet> snippets,
+    public Action ShowCrowdedSamples(IEnumerable<string> vocabulary, List<string> starred, List<LearnedTerm> learned, List<Snippet> snippets,
                                      IEnumerable<AppProfile> profiles)
     {
-        var saved = (Vocabulary, LearnedTerms, Snippets, _sampleProfiles);
+        var saved = (Vocabulary, LearnedTerms, Snippets, _sampleProfiles, StoredStars);
+        StoredStars = WordList.Stars(starred);
         Vocabulary = string.Join(", ", vocabulary);
         LearnedTerms = learned;
         Snippets = snippets;
@@ -1309,6 +1310,7 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
             LearnedTerms = saved.LearnedTerms;
             Snippets = saved.Snippets;
             _sampleProfiles = saved._sampleProfiles;
+            StoredStars = saved.StoredStars;
         };
     }
 
@@ -1475,6 +1477,32 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
         set => SetNode("forgottenVocabulary", JsonSerializer.SerializeToNode(value));
     }
 
+    /// <summary>The words to always get right (WO-196) as they're stored; <see cref="StarredWords"/> are the ones that count.</summary>
+    private List<string> StoredStars
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _store["starredVocabulary"] is JsonArray array
+                    ? array.Select(n => n is JsonValue v && v.TryGetValue<string>(out var s) ? s : null).OfType<string>().ToList()
+                    : [];
+            }
+        }
+        set => SetNode("starredVocabulary", JsonSerializer.SerializeToNode(value), nameof(StarredWords));
+    }
+
+    /// <summary>
+    /// The words to always get right (WO-196), by their entries in lower case, in their order; only ones the vocabulary holds.
+    /// </summary>
+    public List<string> StarredWords => WordList.Stars(StoredStars, VocabularyList);
+
+    /// <summary>Puts a word's star on or takes it off; nothing when there's no room for one more (<see cref="WordList.StarLimit"/>).</summary>
+    public void Star(WordList.Row row, bool on)
+    {
+        if (WordList.Starring(row, on, StarredWords) is { } stars) StoredStars = stars;
+    }
+
     /// <summary>
     /// Adds what the user's corrections taught to the vocabulary (<see cref="WordList.Learn"/>): a learned word it had lost
     /// comes back, one the user removed doesn't. Returns the terms the vocabulary got.
@@ -1490,15 +1518,17 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
         return added;
     }
 
-    /// <summary>The vocabulary, the learned words and the forgotten ones, as <see cref="WordList"/> removes and restores them.</summary>
+    /// <summary>The vocabulary, the learned words, the forgotten ones and the starred ones, as <see cref="WordList"/> removes and restores them.</summary>
     private WordList.Words Words
     {
-        get => new(VocabularyList, LearnedTerms, ForgottenTerms);
+        get => new(VocabularyList, LearnedTerms, ForgottenTerms) { Starred = StarredWords };
         set
         {
             // The learned words first: a word in the vocabulary alone is a row, one only learned looks taken out.
             if (value.Learned.Count != LearnedTerms.Count) LearnedTerms = value.Learned;
             if (!value.Forgotten.SequenceEqual(ForgottenTerms)) ForgottenTerms = value.Forgotten;
+            // Before the vocabulary, so a word Undo brings back is drawn with its star.
+            if (!value.Starred.SequenceEqual(StarredWords)) StoredStars = value.Starred;
             if (!value.Vocabulary.SequenceEqual(VocabularyList)) Vocabulary = string.Join(", ", value.Vocabulary);
         }
     }
@@ -1589,9 +1619,11 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
 
     /// <summary>
     /// What speech-to-text and the clean-up are given as vocabulary: the snippets' triggers ahead of the vocabulary's
-    /// terms, so a trigger comes through as written for its snippet to be found.
+    /// terms, so a trigger comes through as written for its snippet to be found, and the words to always get right (WO-196)
+    /// ahead of both.
     /// </summary>
-    public List<string> DictationVocabulary => SnippetExpander.Vocabulary(Snippets, VocabularyTerms);
+    public List<string> DictationVocabulary =>
+        VocabularyHints.StarredFirst(StoredStars, VocabularyList, SnippetExpander.Vocabulary(Snippets, VocabularyTerms));
 
     // MARK: Snippets
 
@@ -1708,7 +1740,8 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
 
     /// <summary>
     /// What the sync folder shares (see <see cref="TypelessCore.SyncFolder"/>): the vocabulary with its pairs, learned and
-    /// forgotten terms, snippets, app settings, the clean-up preferences and About me (WO-186). Never an API key.
+    /// forgotten terms, snippets, app settings, the clean-up preferences, About me (WO-186) and the words to always get right
+    /// (WO-196). Never an API key.
     /// </summary>
     public Dictionary<string, List<SyncFolder.Item>> SyncSnapshot() => new()
     {
@@ -1726,6 +1759,7 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
             SyncFolder.AboutMeValue(AboutMeField.SignOff, AboutMeSignOff),
             SyncFolder.AboutMeValue(AboutMeField.Work, AboutMeWork),
         ]),
+        ["starred"] = SyncFolder.Items("starred", StarredWords.Select(SyncFolder.StarredValue)),
     };
 
     /// <summary>
@@ -1756,6 +1790,7 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
         }
         if (Changed("forgotten") is { } forgottenItems)
             ForgottenTerms = forgottenItems.Select(i => SyncFolder.StringOf(i.Value["term"])?.ToLowerInvariant()).OfType<string>().Distinct().ToList();
+        if (Changed("starred") is { } starredItems) StoredStars = WordList.Stars(starredItems.Select(i => i.Key));
         if (Changed("snippets") is { } snippetItems)
         {
             var current = Snippets;

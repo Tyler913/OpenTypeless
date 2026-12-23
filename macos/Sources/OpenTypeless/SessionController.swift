@@ -137,6 +137,11 @@ final class SessionController: ObservableObject {
     /// What the running dictation goes by: the global settings with the profile of the app it was started in, taken once
     /// when it started (see DictationSettings).
     private var dictationSettings: DictationSettings?
+    /// The settings of the last dictation a website had some for (WO-209), by its record's ID, in memory only: a retry right
+    /// after it failed runs with them again. The record itself never says they were a website's, nor whose.
+    private var siteDictation: (recordID: String, settings: DictationSettings)?
+    /// A digit picked the running recording's mode (WO-207), which a website's settings then leave alone.
+    private var modePicked = false
     private var counter = SampleCounter()
     private var handsFree: Bool { session.handsFree }
     /// Whether the recording runs hands-free (a tap started it): the menu-bar panel then says to tap the key to finish.
@@ -543,7 +548,18 @@ final class SessionController: ObservableObject {
         if id != nil, custom == nil { return }
         if mode == .command { dropSelection() }
         session.switched(to: .dictation, ownMode: custom?.id)
+        modePicked = true
         record?.translation = nil
+        readForMode(custom)
+        note(custom.map { "mode “\($0.name)” (custom, picked while speaking)" } ?? "plain dictation (picked while speaking)")
+        hud.model.badge = custom.map { CustomModes.badge($0.name) }
+        hud.announceMode(custom?.name ?? L("听写", "Dictate"))
+        speculateAgain()
+    }
+
+    /// The running dictation is `custom`'s from now on, or (nil) the clean-up's: the record says so, what the last one read
+    /// as context is dropped, and what this one takes is read.
+    private func readForMode(_ custom: CustomMode?) {
         setRecordMode(custom)
         dropModeContext()
         if let custom {
@@ -553,9 +569,55 @@ final class SessionController: ObservableObject {
             // The app's mode had no use for it; the field still holds only what the speaker typed.
             startCursorContextRead()
         }
-        note(custom.map { "mode “\($0.name)” (custom, picked while speaking)" } ?? "plain dictation (picked while speaking)")
-        hud.model.badge = custom.map { CustomModes.badge($0.name) }
-        hud.announceMode(custom?.name ?? L("听写", "Dictate"))
+    }
+
+    /// The browser in front as the recording `recordID` started is on `host` (WO-209; nil where it didn't say): its website's
+    /// settings apply to this dictation from here on, in place of the browser's own. The recording ran all along, so what's
+    /// under way goes over to them: the spoken language while nothing has been transcribed yet (else it stays), the preview,
+    /// the clean-up's connections, and the mode, unless the speaker picked one meanwhile. Nothing says which website it was,
+    /// here or in the record.
+    private func takeSite(_ host: String?, browser: String?, recordID: String) {
+        guard let host, state == .recording, record?.id == recordID,
+              let found = settings.dictationSettings(forSite: host, browser: browser) else { return }
+        useSite(onTrial(found), recordID: recordID)
+    }
+
+    private func useSite(_ found: DictationSettings, recordID: String) {
+        guard let pipeline, let before = dictationSettings else { return }
+        var dictation = found
+        if dictation.language != before.language {
+            if pipeline.useLanguage(dictation.language, offline: offlineRoute(language: dictation.language)) {
+                hud.model.preview = ""
+                preview?.start(language: dictation.language)
+                if speechEngine == .onDevice { watchSpeechModel(language: dictation.language) }
+            } else {
+                dictation.language = before.language
+            }
+        }
+        dictationSettings = dictation
+        siteDictation = (recordID: recordID, settings: dictation)
+        record?.profileID = dictation.profileID
+        record?.profileName = dictation.profileName
+        record?.recommendation = dictation.recommendation?.rawValue
+        record?.chunkLanguage = dictation.language
+        note("a website's settings")
+        if dictation.polishEnabled, !before.polishEnabled { warmConnections(polishes: true) }
+        if !dictation.polishEnabled {
+            stopCursorContextRead()
+            cursorContext = nil
+        }
+        if mode == .dictation, !modePicked {
+            let siteMode = appProfileMode(dictation)
+            if siteMode?.id != record?.customModeID {
+                session.switched(to: .dictation, ownMode: siteMode?.id)
+                readForMode(siteMode)
+                hud.model.badge = siteMode.map { CustomModes.badge($0.name) }
+                if let siteMode { note("mode “\(siteMode.name)” (custom, from a website's settings)") }
+            } else if siteMode == nil, dictation.polishEnabled, !before.polishEnabled, settings.useCursorContext {
+                startCursorContextRead()
+            }
+        }
+        if let started = record { history.update(started) }
         speculateAgain()
     }
 
@@ -843,7 +905,8 @@ final class SessionController: ObservableObject {
     private func startRecording(pressedAt: TimeInterval) {
         // The app in front now decides this dictation's settings, once: the text is spoken for it, so switching to another
         // app before the key is released doesn't change them (the paste still checks where focus went).
-        let dictation = onTrial(settings.dictationSettings(forApp: NSWorkspace.shared.frontmostApplication?.bundleIdentifier))
+        let front = NSWorkspace.shared.frontmostApplication
+        let dictation = onTrial(settings.dictationSettings(forApp: front?.bundleIdentifier))
         // First of all, so the connections are ready by the time the first request goes out.
         warmConnections(polishes: dictation.polishEnabled)
         // A recording playing in History would be heard by the microphone.
@@ -893,6 +956,14 @@ final class SessionController: ObservableObject {
         }
 
         let recordID = record.id
+        // WO-209: only while a website has settings, and only a known browser: which page it's on. Read beside the start, which
+        // never waits for it; what comes in time is taken up once the recording runs.
+        if let front, WebSite.asks(front.bundleIdentifier, profiles: settings.appProfiles) {
+            let browser = front.bundleIdentifier
+            SiteReader.read(pid: front.processIdentifier) { [weak self] host in
+                self?.takeSite(host, browser: browser, recordID: recordID)
+            }
+        }
         let pipeline = makePipeline(preset: [:], language: dictation.language, onSpeculation: { [weak self] raw in
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
@@ -914,6 +985,8 @@ final class SessionController: ObservableObject {
         // WO-155: this dictation's own count of the mode's requests started ahead of time.
         modeRequestsAhead = 0
         modeRequestsAheadCapped = false
+        modePicked = false
+        siteDictation = nil
         // WO-152: set again below when this recording's mode takes a context.
         dropModeContext()
         let counter = SampleCounter()
@@ -1046,7 +1119,10 @@ final class SessionController: ObservableObject {
         }
         // A long dictation keeps the clean-up's connection (idle while speech-to-text works) from timing out.
         warmTimer = Timer.scheduledTimer(withTimeInterval: 25, repeats: true) { [weak self] _ in
-            Task { @MainActor in self?.warmConnections(polishes: dictation.polishEnabled) }
+            Task { @MainActor in
+                guard let self else { return }
+                self.warmConnections(polishes: (self.dictationSettings ?? dictation).polishEnabled)
+            }
         }
     }
 
@@ -1183,6 +1259,13 @@ final class SessionController: ObservableObject {
                 return await OnDeviceModels.isInstalled(locale)
             },
             networkDown: { !local && NetworkStatus.shared.isDown })
+    }
+
+    /// The same for a dictation in `language`, "" to auto-detect; nil while that's switched off, or where the recognizer on
+    /// this Mac has the dictation anyway.
+    private func offlineRoute(language: String) -> OfflineFallbackRoute? {
+        guard settings.onDeviceWhenOffline, speechEngine != .onDevice, let endpoint = settings.sttEndpoint else { return nil }
+        return offlineFallback(language: language.isEmpty ? nil : language, endpoint: endpoint)
     }
 
     /// `audioEnded` is called as soon as the last of the audio is in, before anything that takes a moment (WO-208): the
@@ -3431,8 +3514,10 @@ final class SessionController: ObservableObject {
             hud.show(.error(L("找不到这条记录的录音文件", "The recording for this entry is gone")), autoHideAfter: 3)
             return
         }
-        // The app profile it was made with, while that still exists; the global settings otherwise.
-        let dictation = settings.dictationSettings(profileID: saved.profileID, recommendation: saved.recommendation)
+        // The app profile it was made with, while that still exists; the global settings otherwise. A website's only right after
+        // the dictation itself (WO-209): its record doesn't say it had any.
+        let ofSite = siteDictation.flatMap { $0.recordID == saved.id ? $0.settings : nil }
+        let dictation = ofSite ?? settings.dictationSettings(profileID: saved.profileID, recommendation: saved.recommendation)
         dictationSettings = dictation
         pasteTarget = target
         // Its earlier runs were counted; this one is new. (Only its ID: a run of another record still winding down after

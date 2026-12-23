@@ -1,5 +1,5 @@
 {
-  "_comment": "Shared by the macOS (swift-testing) and Windows (xUnit) test suites, so both apps trim silence, notice pauses and cut chunks the same way. Positions are samples at 16 kHz (480 per 30 ms frame). Each case's audio is its segments in order: 'silence' is zeros; 'tone' is sample i of the segment = trunc(amplitude × sin(0.2 i)); 'noise' is trunc(amplitude × (2 s / 2^31 − 1)) with s = (1103515245 s + 12345) mod 2^31, s starting at 1 for each case. In 'pauses', a speechAfter check with 'before' counts only the frames that end by then (the moment before the key is let go is left out). In 'chunks', 'cuts' are where the default chunker starts each chunk after the first, whether the audio arrives in blocks or in one go. In 'noSound', the audio arrives in 640-sample (40 ms) blocks, each block's RMS goes to the no-sound watch at the time its last sample arrives, and 'shownAt' / 'clearedAt' are the sample counts at which the capsule's 'No sound' notice shows and goes (null: never). In 'displayName', 'expected' is how the no-sound notice names 'device', at the default limit of 32 characters (counted as Swift counts characters).",
+  "_comment": "Shared by the macOS (swift-testing) and Windows (xUnit) test suites, so both apps trim silence, notice pauses and cut chunks the same way. Positions are samples at 16 kHz (480 per 30 ms frame). Each case's audio is its segments in order: 'silence' is zeros; 'tone' is sample i of the segment = trunc(amplitude × sin(0.2 i)); 'noise' is trunc(amplitude × (2 s / 2^31 − 1)) with s = (1103515245 s + 12345) mod 2^31, s starting at 1 for each case. In 'pauses', a speechAfter check with 'before' counts only the frames that end by then (the moment before the key is let go is left out), and 'pressedAt' is where the dictation key was pressed to stop, whose click isn't speech (WO-221). In 'chunks', 'cuts' are where the default chunker starts each chunk after the first, whether the audio arrives in blocks or in one go. In 'noSound', the audio arrives in 640-sample (40 ms) blocks, each block's RMS goes to the no-sound watch at the time its last sample arrives, and 'shownAt' / 'clearedAt' are the sample counts at which the capsule's 'No sound' notice shows and goes (null: never). In 'displayName', 'expected' is how the no-sound notice names 'device', at the default limit of 32 characters (counted as Swift counts characters).",
   "trim": [
     {
       "name": "silence before and after is cut down to 0.3 s",
@@ -110,6 +110,68 @@
         { "sample": 21600, "before": 26400, "expected": true },
         { "sample": 21600, "before": 24000, "expected": false }
       ]
+    },
+    {
+      "name": "the key pressed to stop clicks 60 ms later: not speech",
+      "segments": [
+        { "kind": "tone", "seconds": 1.02, "amplitude": 6000 },
+        { "kind": "silence", "seconds": 0.48 },
+        { "kind": "silence", "seconds": 0.06 },
+        { "kind": "tone", "seconds": 0.06, "amplitude": 6000 },
+        { "kind": "silence", "seconds": 0.6 }
+      ],
+      "pressedAt": 24000,
+      "lastSpeechEnd": 16320,
+      "speechAfter": [{ "sample": 19000, "expected": false }]
+    },
+    {
+      "name": "a word begun as the key is pressed is speech",
+      "segments": [
+        { "kind": "tone", "seconds": 1.02, "amplitude": 6000 },
+        { "kind": "silence", "seconds": 0.48 },
+        { "kind": "tone", "seconds": 0.18, "amplitude": 6000 },
+        { "kind": "silence", "seconds": 0.6 }
+      ],
+      "pressedAt": 24000,
+      "lastSpeechEnd": 26880,
+      "speechAfter": [{ "sample": 19000, "expected": true }]
+    },
+    {
+      "name": "what was being said as the key is pressed runs on: speech, not its click",
+      "segments": [
+        { "kind": "tone", "seconds": 1.56, "amplitude": 6000 },
+        { "kind": "silence", "seconds": 0.6 }
+      ],
+      "pressedAt": 24000,
+      "lastSpeechEnd": 24960,
+      "speechAfter": [{ "sample": 24000, "expected": true }]
+    },
+    {
+      "name": "a sound long after the press isn't its click",
+      "segments": [
+        { "kind": "tone", "seconds": 1.02, "amplitude": 6000 },
+        { "kind": "silence", "seconds": 0.48 },
+        { "kind": "silence", "seconds": 0.3 },
+        { "kind": "tone", "seconds": 0.06, "amplitude": 6000 },
+        { "kind": "silence", "seconds": 0.3 }
+      ],
+      "pressedAt": 24000,
+      "lastSpeechEnd": 29760,
+      "speechAfter": [{ "sample": 19000, "expected": true }]
+    },
+    {
+      "name": "short sounds one after the other are more than a click",
+      "segments": [
+        { "kind": "tone", "seconds": 1.02, "amplitude": 6000 },
+        { "kind": "silence", "seconds": 0.48 },
+        { "kind": "tone", "seconds": 0.06, "amplitude": 6000 },
+        { "kind": "silence", "seconds": 0.03 },
+        { "kind": "tone", "seconds": 0.06, "amplitude": 6000 },
+        { "kind": "silence", "seconds": 0.6 }
+      ],
+      "pressedAt": 24000,
+      "lastSpeechEnd": 26400,
+      "speechAfter": [{ "sample": 19000, "expected": true }]
     }
   ],
   "chunks": [

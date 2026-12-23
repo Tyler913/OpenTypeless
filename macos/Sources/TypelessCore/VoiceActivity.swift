@@ -61,10 +61,35 @@ public enum VoiceActivity {
 
     /// Whether any frame of `samples` that ends before the last `ignored` samples is speech. At the end of a recording,
     /// the moment before the key was let go (its click, a breath) isn't something said.
-    public static func containsSpeech(_ samples: [Int16], ignoringLast ignored: Int = 0) -> Bool {
+    /// `pressedAt`: where the dictation key went down to stop, in samples: its click isn't something said either (see
+    /// `isKeyClick`).
+    public static func containsSpeech(_ samples: [Int16], ignoringLast ignored: Int = 0, pressedAt: Int? = nil) -> Bool {
         let levels = frameLevels(samples)
         let threshold = threshold(levels)
-        return levels.prefix(max(0, samples.count - ignored) / frameSamples).contains { $0 > threshold }
+        let counted = min(levels.count, max(0, samples.count - ignored) / frameSamples)
+        let press = pressedAt.map { $0 / frameSamples }
+        return (0..<counted).contains { levels[$0] > threshold && !isKeyClick(levels, threshold: threshold, frame: $0, press: press) }
+    }
+
+    /// A key's click is no longer than this many frames (90 ms); a syllable is.
+    private static let clickFrames = 3
+    /// A click starts within this many frames of the press being told (180 ms): the microphone hands its audio over up to
+    /// 0.1 s later.
+    private static let clickWindowFrames = 6
+
+    /// Whether the loud frame `frame` is the click of a key that went down in frame `press` (WO-221): a short sound by itself
+    /// that starts as the key goes down. What was being said already, or is said on, isn't.
+    static func isKeyClick(_ levels: [Float], threshold: Float, frame: Int, press: Int?) -> Bool {
+        guard let press else { return false }
+        // More than that around the press is something said, however it's broken up.
+        let first = min(levels.count, max(0, press))
+        let last = max(first, min(levels.count, press + clickWindowFrames))
+        guard levels[first..<last].filter({ $0 > threshold }).count <= clickFrames else { return false }
+        var start = frame
+        var end = frame + 1
+        while start > 0, levels[start - 1] > threshold, end - start <= clickFrames { start -= 1 }
+        while end < levels.count, levels[end] > threshold, end - start <= clickFrames { end += 1 }
+        return end - start <= clickFrames && start >= press && start < press + clickWindowFrames
     }
 }
 
@@ -103,21 +128,33 @@ public final class PauseTracker {
         firstFrame += drop
     }
 
-    /// Where the last frame of speech ends, or nil while there has been none.
-    public func lastSpeechEnd() -> Int? {
+    /// Where the last frame of speech ends, or nil while there has been none. With `pressedAt`, where the dictation key went
+    /// down to stop, its click isn't speech (see `VoiceActivity.isKeyClick`).
+    public func lastSpeechEnd(pressedAt: Int? = nil) -> Int? {
         let threshold = VoiceActivity.threshold(levels)
-        guard let last = levels.lastIndex(where: { $0 > threshold }) else { return nil }
+        let press = frame(of: pressedAt)
+        let spoken = levels.indices.last {
+            levels[$0] > threshold && !VoiceActivity.isKeyClick(levels, threshold: threshold, frame: $0, press: press)
+        }
+        guard let last = spoken else { return nil }
         return (firstFrame + last + 1) * VoiceActivity.frameSamples
     }
 
     /// Whether any audio after `sample` is speech, the frame straddling it included. With `end`, only the frames that end
     /// by then count: the last moment of a recording (the key's click as it's let go, a breath) can be left out.
-    public func speechAfter(_ sample: Int, before end: Int? = nil) -> Bool {
+    /// `pressedAt`: as for `lastSpeechEnd`.
+    public func speechAfter(_ sample: Int, before end: Int? = nil, pressedAt: Int? = nil) -> Bool {
         let threshold = VoiceActivity.threshold(levels)
         let from = max(0, sample / VoiceActivity.frameSamples - firstFrame)
         let to = min(levels.count, end.map { $0 / VoiceActivity.frameSamples - firstFrame } ?? levels.count)
-        return from < to && levels[from..<to].contains { $0 > threshold }
+        let press = frame(of: pressedAt)
+        return from < to && (from..<to).contains {
+            levels[$0] > threshold && !VoiceActivity.isKeyClick(levels, threshold: threshold, frame: $0, press: press)
+        }
     }
+
+    /// The place in `levels` of the frame `sample` is in; negative for one forgotten.
+    private func frame(of sample: Int?) -> Int? { sample.map { $0 / VoiceActivity.frameSamples - firstFrame } }
 }
 
 /// Notices a recording that hears nothing: a muted microphone, a virtual device, AirPods asleep. When no level has risen

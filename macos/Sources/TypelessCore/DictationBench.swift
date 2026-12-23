@@ -1,17 +1,19 @@
 import Foundation
 
-/// The waits a dictation's budgets are about (WO-208), measured on the app's own pipeline: from letting go of the key to the
-/// request that carries the last of the audio, and from the last token of the clean-up to the text that is handed to the
+/// The waits a dictation's budgets are about (WO-208), measured on the app's own pipeline: from pressing the key that ends it,
+/// and from letting go of it, to the request that carries the last of the audio, and from the last token of the clean-up to the text that is handed to the
 /// paste. One process dictates the same short recording over and over, as the app does it: the audio comes in at speaking
 /// speed and is written to a file, and at the release the last chunk goes out before that file is closed.
 ///
-/// It stamps what it can see, the release and the text being ready, by a clock that every process on the machine reads
+/// It stamps what it can see, the press, the release and the text being ready, by a clock that every process on the machine reads
 /// alike; what the provider sees (the request in, the last token out) is stamped there, by `scripts/ci/fake_provider.py`,
 /// and `scripts/ci/run_measurements.py` puts the two together. The microphone, the 100 ms it's left open after the release,
 /// the capsule and the paste itself aren't in it. The same on Windows (`DictationBench`).
 public enum DictationBench {
-    /// One dictation: when the key was let go of and when the text was ready (`now`), the transcript and the text.
+    /// One dictation: when the key was pressed to end it, when it was let go of and when the text was ready (`now`), the
+    /// transcript and the text.
     public struct Run: Codable, Equatable, Sendable {
+        public let pressed: Double
         public let released: Double
         public let ready: Double
         public let raw: String
@@ -55,6 +57,10 @@ public enum DictationBench {
     /// A block as a microphone delivers it.
     private static let blockSeconds = 0.1
 
+    /// How long the key is held to end it: a hands-free recording that a digit could still switch to another mode ends as the
+    /// key comes up (WO-221).
+    public static let holdSeconds = 0.1
+
     /// Dictates `samples` once. `folder`: where the recording is written, and deleted again. `realtime`: at speaking speed;
     /// off for tests.
     public static func dictate(_ samples: [Int16], folder: URL, setup: Setup, realtime: Bool = true) async throws -> Run {
@@ -72,6 +78,12 @@ public enum DictationBench {
             writer.append(part)
             pipeline.append(part)
         }
+        let pressed = now
+        pipeline.stopPressed()
+        if realtime { try await Task.sleep(nanoseconds: UInt64(holdSeconds * 1_000_000_000)) }
+        let held = [Int16](repeating: 0, count: AudioFormat.sampleCount(forSeconds: holdSeconds))
+        writer.append(held)
+        pipeline.append(held)
 
         // As the app's release does it (`SessionController.stopCapture`).
         let released = now
@@ -86,7 +98,7 @@ public enum DictationBench {
         // The clipboard is nobody's business here.
         let variables = SnippetVariables.Context(now: .now, language: setup.language, clipboard: { nil })
         let text = layout.around(SnippetExpander.expand(replaced, with: setup.snippets, variables: variables).text)
-        return Run(released: released, ready: now, raw: raw, text: text)
+        return Run(pressed: pressed, released: released, ready: now, raw: raw, text: text)
     }
 
     /// `runs` dictations after one that warms everything up (the connection open, above all), each one's line handed to

@@ -75,6 +75,13 @@ public abstract record SessionEffect
     /// </summary>
     public sealed record RunMode(string? Id) : SessionEffect;
     /// <summary>
+    /// The dictation key was pressed again in a hands-free recording that digits could still go on in (WO-221): it ends as the
+    /// key comes up, and the app counts its wait from now (<see cref="TranscriptionPipeline.StopPressed"/>).
+    /// </summary>
+    public sealed record StopPressed : SessionEffect;
+    /// <summary>A digit came with that press: the recording goes on as if it hadn't been.</summary>
+    public sealed record StopTakenBack : SessionEffect;
+    /// <summary>
     /// Stop without inserting anything: a recording is thrown away, a dictation being processed keeps what was
     /// transcribed, as cancelled. Silently: without "Cancelled" in the capsule.
     /// </summary>
@@ -93,6 +100,8 @@ public abstract record SessionEffect
         FinishRecording => "finishRecording",
         SwitchMode switched => "switchMode:" + switched.Mode.RawValue(),
         RunMode run => "runMode:" + (run.Id ?? RecordingMode.Dictation.RawValue()),
+        StopPressed => "stopPressed",
+        StopTakenBack => "stopTakenBack",
         Cancel cancelled => cancelled.Silently ? "cancel:silently" : "cancel",
         KeepCancelled => "keepCancelled",
         PasteLastDropped => "pasteLastDropped",
@@ -224,7 +233,7 @@ public sealed class DictationSession
                 _stopWaits = true;
                 _stopPresses++;
                 _digitCame = false;
-                return Nothing;
+                return Only(new SessionEffect.StopPressed());
             default:
                 return Nothing;
         }
@@ -306,9 +315,17 @@ public sealed class DictationSession
     public IReadOnlyList<SessionEffect> DigitDown(int digit, IReadOnlyList<CustomMode> modes)
     {
         if (Phase != SessionPhase.Recording || Mode.IsHeldMode()) return Nothing;
-        if (_stopWaits) _digitCame = true;
-        if (ModeDigits.Picked(digit, modes) is not { } pick || (Mode == RecordingMode.Dictation && pick.Id == OwnMode)) return Nothing;
-        return Only(new SessionEffect.RunMode(pick.Id));
+        var effects = new List<SessionEffect>();
+        if (_stopWaits && !_digitCame)
+        {
+            _digitCame = true;
+            effects.Add(new SessionEffect.StopTakenBack());
+        }
+        if (ModeDigits.Picked(digit, modes) is { } pick && (Mode != RecordingMode.Dictation || pick.Id != OwnMode))
+        {
+            effects.Add(new SessionEffect.RunMode(pick.Id));
+        }
+        return effects;
     }
 
     /// <summary>What the keyboard is to know about the dictation, for the digits.</summary>

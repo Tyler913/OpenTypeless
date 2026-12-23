@@ -86,16 +86,42 @@ public static class VoiceActivity
     /// Whether any frame of <paramref name="samples"/> that ends before the last <paramref name="ignoringLast"/> samples is
     /// speech. At the end of a recording, the moment before the key was let go (its click, a breath) isn't something said.
     /// </summary>
-    public static bool ContainsSpeech(ReadOnlySpan<short> samples, int ignoringLast = 0)
+    /// <param name="pressedAt">Where the dictation key went down to stop, in samples: its click isn't something said either (see <see cref="IsKeyClick"/>).</param>
+    public static bool ContainsSpeech(ReadOnlySpan<short> samples, int ignoringLast = 0, int? pressedAt = null)
     {
         var levels = FrameLevels(samples);
         var threshold = Threshold(levels);
         var counted = Math.Min(levels.Length, Math.Max(0, samples.Length - ignoringLast) / FrameSamples);
+        var press = pressedAt / FrameSamples;
         for (var i = 0; i < counted; i++)
         {
-            if (levels[i] > threshold) return true;
+            if (levels[i] > threshold && !IsKeyClick(levels, threshold, i, press)) return true;
         }
         return false;
+    }
+
+    /// <summary>A key's click is no longer than this many frames (90 ms); a syllable is.</summary>
+    private const int ClickFrames = 3;
+    /// <summary>A click starts within this many frames of the press being told (180 ms): the microphone hands its audio over up to 0.1 s later.</summary>
+    private const int ClickWindowFrames = 6;
+
+    /// <summary>
+    /// Whether the loud frame <paramref name="frame"/> is the click of a key that went down in frame <paramref name="press"/>
+    /// (WO-221): a short sound by itself that starts as the key goes down. What was being said already, or is said on, isn't.
+    /// </summary>
+    internal static bool IsKeyClick(IReadOnlyList<float> levels, float threshold, int frame, int? press)
+    {
+        if (press is not { } pressed) return false;
+        // More than that around the press is something said, however it's broken up.
+        var loud = 0;
+        for (var i = Math.Max(0, pressed); i < Math.Min(levels.Count, pressed + ClickWindowFrames); i++)
+        {
+            if (levels[i] > threshold && ++loud > ClickFrames) return false;
+        }
+        int start = frame, end = frame + 1;
+        while (start > 0 && levels[start - 1] > threshold && end - start <= ClickFrames) start--;
+        while (end < levels.Count && levels[end] > threshold && end - start <= ClickFrames) end++;
+        return end - start <= ClickFrames && start >= pressed && start < pressed + ClickWindowFrames;
     }
 }
 
@@ -137,13 +163,16 @@ public sealed class PauseTracker
         _firstFrame += drop;
     }
 
-    /// <summary>Where the last frame of speech ends, or null while there has been none.</summary>
-    public int? LastSpeechEnd()
+    /// <summary>
+    /// Where the last frame of speech ends, or null while there has been none. With <paramref name="pressedAt"/>, where the
+    /// dictation key went down to stop, its click isn't speech (see <see cref="VoiceActivity.IsKeyClick"/>).
+    /// </summary>
+    public int? LastSpeechEnd(int? pressedAt = null)
     {
         var threshold = VoiceActivity.Threshold(_levels);
         for (var i = _levels.Count - 1; i >= 0; i--)
         {
-            if (_levels[i] > threshold) return (_firstFrame + i + 1) * VoiceActivity.FrameSamples;
+            if (_levels[i] > threshold && !VoiceActivity.IsKeyClick(_levels, threshold, i, Frame(pressedAt))) return (_firstFrame + i + 1) * VoiceActivity.FrameSamples;
         }
         return null;
     }
@@ -151,19 +180,22 @@ public sealed class PauseTracker
     /// <summary>
     /// Whether any audio after <paramref name="sample"/> is speech, the frame straddling it included. With
     /// <paramref name="before"/>, only the frames that end by then count: the last moment of a recording (the key's click as
-    /// it's let go, a breath) can be left out.
+    /// it's let go, a breath) can be left out. <paramref name="pressedAt"/>: as for <see cref="LastSpeechEnd"/>.
     /// </summary>
-    public bool SpeechAfter(int sample, int? before = null)
+    public bool SpeechAfter(int sample, int? before = null, int? pressedAt = null)
     {
         var threshold = VoiceActivity.Threshold(_levels);
         var from = Math.Max(0, sample / VoiceActivity.FrameSamples - _firstFrame);
         var to = Math.Min(_levels.Count, before is { } end ? end / VoiceActivity.FrameSamples - _firstFrame : _levels.Count);
         for (var i = from; i < to; i++)
         {
-            if (_levels[i] > threshold) return true;
+            if (_levels[i] > threshold && !VoiceActivity.IsKeyClick(_levels, threshold, i, Frame(pressedAt))) return true;
         }
         return false;
     }
+
+    /// <summary>The place in <see cref="_levels"/> of the frame <paramref name="sample"/> is in; negative for one forgotten.</summary>
+    private int? Frame(int? sample) => sample / VoiceActivity.FrameSamples - _firstFrame;
 }
 
 /// <summary>

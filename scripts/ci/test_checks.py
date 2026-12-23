@@ -2774,7 +2774,7 @@ class MeasurementChecks(unittest.TestCase):
     def test_the_orders_targets_are_in_the_file(self):
         budgets = self.budgets()
         self.assertEqual({key: budgets[key]["target"] for key, *_ in run_measurements.METRICS},
-                         {"release_to_request": 30, "last_token_to_text": 50, "settings_open": 300, "words_open": 150,
+                         {"release_to_request": 30, "press_to_request": 130, "last_token_to_text": 50, "settings_open": 300, "words_open": 150,
                           "words_keystroke": 16, "history_open": 300})
         self.assertEqual(set(budgets), {"about"} | {key for key, *_ in run_measurements.METRICS})
         for key, *_ in run_measurements.METRICS:
@@ -2827,14 +2827,14 @@ class MeasurementChecks(unittest.TestCase):
 
     def dictation(self, start=100.0, raw=None):
         raw = " ".join(run_measurements.SPOKEN) if raw is None else raw
-        line = {"released": start, "ready": start + 0.1, "raw": raw, "text": fake_provider.polished(raw)}
+        line = {"pressed": start - 0.1, "released": start, "ready": start + 0.1, "raw": raw, "text": fake_provider.polished(raw)}
         return line, [{"time": start + 0.004, "answered": start + 0.02}, {"time": start + 0.022, "last_token": start + 0.09}]
 
     def test_the_two_clocks_stamps_make_the_waits(self):
         first, log = self.dictation()
         second, more = self.dictation(200.0)
         times = run_measurements.join([first, second], [{"time": 50.0, "answered": 50.1}, *log, *more])
-        for key, expected in (("release_to_request", 4), ("last_token_to_text", 10), ("transcript_to_clean_up", 2)):
+        for key, expected in (("release_to_request", 4), ("press_to_request", 104), ("last_token_to_text", 10), ("transcript_to_clean_up", 2)):
             self.assertEqual([round(value, 6) for value in times[key]], [expected] * 2, key)
 
     def test_stamps_that_dont_fit_give_no_number(self):
@@ -2935,7 +2935,7 @@ class MeasurementChecks(unittest.TestCase):
                 self.assertIn(f'"{flag}"', source, path)
         for path in ("macos/Sources/OpenTypeless/UIMeasure.swift", "windows/src/OpenTypeless/UI/UIMeasure.cs"):
             source = (ROOT / path).read_text(encoding="utf-8")
-            for key, *_ in (*run_measurements.METRICS[2:], ("first_open",)):
+            for key, *_ in (*run_measurements.METRICS[3:], ("first_open",)):
                 self.assertIn(f'"{key}"', source, path)
             self.assertRegex(source, r"(?i)runs = 10\b", path)
 

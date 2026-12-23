@@ -95,10 +95,11 @@ public class LatencyTests
             // Delivered in uneven blocks, as a microphone does.
             for (var i = 0; i < audio.Length; i += 1234) tracker.Append(audio.AsSpan(i, Math.Min(1234, audio.Length - i)));
             Assert.Equal(audio.Length, tracker.SampleCount);
-            Assert.True((int?)item["lastSpeechEnd"] == tracker.LastSpeechEnd(), $"{name}: last speech ended at {tracker.LastSpeechEnd()}");
+            var pressedAt = (int?)item["pressedAt"];
+            Assert.True((int?)item["lastSpeechEnd"] == tracker.LastSpeechEnd(pressedAt), $"{name}: last speech ended at {tracker.LastSpeechEnd(pressedAt)}");
             foreach (var check in item["speechAfter"]!.AsArray())
             {
-                var actual = tracker.SpeechAfter((int)check!["sample"]!, before: (int?)check["before"]);
+                var actual = tracker.SpeechAfter((int)check!["sample"]!, before: (int?)check["before"], pressedAt);
                 Assert.True((bool)check["expected"]! == actual, $"{name}: speech after {check["sample"]} = {actual}");
             }
         }
@@ -354,6 +355,7 @@ public class LatencyTests
                 var line = JsonNode.Parse(lines[i])!;
                 Assert.Equal("hello jon", (string)line["raw"]!);
                 Assert.Equal("Hello, John.", (string)line["text"]!);
+                Assert.True((double)line["pressed"]! <= (double)line["released"]!);
                 Assert.InRange(transcriptions[i + 1], (double)line["released"]!, (double)line["ready"]!);
             }
             Assert.Empty(folder.GetFiles());
@@ -517,6 +519,163 @@ public class LatencyTests
         finally
         {
             MockOpenRouter.Delay = null;
+        }
+    }
+
+    /// <summary>
+    /// WO-221: hands-free, the recording ends as the key comes up. What was sent ahead in the pause before the press stands,
+    /// however long the key is held and however it clicks: the press costs nothing.
+    /// </summary>
+    [Fact]
+    public async Task ThePressThatStopsKeepsWhatWasSentAhead()
+    {
+        foreach (var held in new[] { 0.1, 0.3, 0.9 })
+        {
+            var sent = AnswerWithSampleCounts();
+            var pipeline = new TranscriptionPipeline(Client(), new TranscriptionOptions("m"));
+            Feed(pipeline, Concat(Tone(3), Silence(0.6)));
+            pipeline.StopPressed();
+            Feed(pipeline, Concat(Silence(0.03), Tone(0.06), Silence(held - 0.09)));
+            Assert.True(pipeline.EndsInCoveredPause, $"{held} s");
+            pipeline.Append(Concat(Tone(0.03), Silence(0.06)));
+            var text = await pipeline.Finish();
+            Assert.True(pipeline.TailWasSpeculative, $"{held} s");
+            Assert.Equal($"[{Assert.Single(sent)}]", text);
+        }
+    }
+
+    /// <summary>A pause that began just before the press is sent ahead while the key is still held.</summary>
+    [Fact]
+    public async Task APauseGoesOnThroughThePress()
+    {
+        var sent = AnswerWithSampleCounts();
+        var pipeline = new TranscriptionPipeline(Client(), new TranscriptionOptions("m"));
+        Feed(pipeline, Concat(Tone(3), Silence(0.1)));
+        pipeline.StopPressed();
+        Assert.False(pipeline.EndsQuietAfterStopPress);
+        Feed(pipeline, Tone(0.05));
+        Assert.False(pipeline.EndsQuietAfterStopPress);
+        Feed(pipeline, Silence(0.05));
+        Assert.True(pipeline.EndsQuietAfterStopPress);
+        Assert.False(pipeline.EndsInCoveredPause);
+        Feed(pipeline, Silence(0.1));
+        Assert.True(pipeline.EndsInCoveredPause);
+        await pipeline.Finish();
+        Assert.True(pipeline.TailWasSpeculative);
+        Assert.Single(sent);
+    }
+
+    /// <summary>What's said with the key held is part of the dictation: all of it is sent, whatever went ahead.</summary>
+    [Fact]
+    public async Task AWordSaidWhileTheKeyIsHeldIsSent()
+    {
+        foreach (var word in new[] { 0.15, 0.2, 0.5 })
+        {
+            var sent = AnswerWithSampleCounts();
+            var pipeline = new TranscriptionPipeline(Client(), new TranscriptionOptions("m"));
+            Feed(pipeline, Concat(Tone(3), Silence(0.6)));
+            pipeline.StopPressed();
+            var held = Concat(Silence(0.05), Tone(word), Silence(0.2));
+            Feed(pipeline, held);
+            Assert.False(pipeline.EndsInCoveredPause);
+            var text = await pipeline.Finish();
+            Assert.False(pipeline.TailWasSpeculative);
+            Assert.Equal($"[{AudioFormat.SampleCount(3.6) + held.Length}]", text);
+        }
+    }
+
+    /// <summary>After a chunk cut at a pause, the rest of it and the clicks of a long press are nothing to transcribe.</summary>
+    [Fact]
+    public async Task ThePressAfterAPauseThatWasCutAtSendsNothing()
+    {
+        var sent = AnswerWithSampleCounts();
+        var pipeline = new TranscriptionPipeline(Client(), new TranscriptionOptions("m"));
+        Feed(pipeline, Concat(Tone(9), Silence(0.8)));
+        pipeline.StopPressed();
+        Feed(pipeline, Concat(Silence(0.04), Tone(0.03), Silence(0.4), Tone(0.03), Silence(0.05)));
+        Assert.Equal($"[{AudioFormat.SampleCount(9.15)}]", await pipeline.Finish());
+        Assert.Single(sent);
+    }
+
+    /// <summary>
+    /// WO-221: a digit with the key takes the stop back, and the recording goes on without a gap and without a sample twice:
+    /// the audio the text was made of is the recording, sample by sample, wherever the presses fell, and cut where it's cut
+    /// without them.
+    /// </summary>
+    [Fact]
+    public async Task ADigitTakesTheStopBackWithoutLosingOrDoublingASample()
+    {
+        // Each part of the recording, and the press with its click and its digit after it: in the middle of a word, right
+        // after one, in a short pause, in one long enough to have been sent ahead, and in one that is cut at.
+        short[][] said =
+        [
+            Tone(1.23), Concat(Silence(0.3), Tone(2)), Concat(Tone(1.5), Silence(0.12)), Concat(Tone(2), Silence(0.5)),
+            Concat(Tone(3), Silence(0.7)), Concat(Tone(9), Silence(0.35)), Concat(Tone(0.4), Silence(1.1)),
+        ];
+        var press = Concat(Silence(0.02), Tone(0.04), Silence(0.25));
+        var expected = await Heard(presses: false);
+        Assert.Equal(expected.Cuts, (await Heard(presses: true)).Cuts);
+
+        async Task<(short[] Audio, List<int> Cuts)> Heard(bool presses)
+        {
+            var sent = new List<short[]>();
+            MockOpenRouter.Handler = (_, body) =>
+            {
+                var samples = Wav.DecodeSamples(Convert.FromBase64String((string)JsonNode.Parse(body)!["input_audio"]!["data"]!))!;
+                lock (MockOpenRouter.Lock)
+                {
+                    sent.Add(samples);
+                    return (200, MockOpenRouter.Utf8(new JsonObject { ["text"] = $"part{sent.Count - 1}" }.ToJsonString()));
+                }
+            };
+            var pipeline = new TranscriptionPipeline(Client(), new TranscriptionOptions("m"), trimSilence: false);
+            var recording = new List<short>();
+            foreach (var part in said)
+            {
+                Add(part);
+                if (presses) pipeline.StopPressed();
+                Add(press);
+                if (presses) pipeline.StopTakenBack();
+            }
+            Add(Tone(0.5));
+            var text = await pipeline.Finish();
+            List<short[]> parts;
+            lock (MockOpenRouter.Lock) parts = text.Split(' ').Select(word => sent[int.Parse(word["part".Length..])]).ToList();
+            var audio = parts.SelectMany(p => p).ToArray();
+            Assert.Equal(recording.Count, audio.Length);
+            Assert.True(recording.SequenceEqual(audio));
+            return (audio, parts.Select(p => p.Length).ToList());
+
+            void Add(short[] audio)
+            {
+                recording.AddRange(audio);
+                Feed(pipeline, audio);
+            }
+        }
+    }
+
+    /// <summary>
+    /// The shortest word, said right as the key goes down, looks like its click. Once a digit has taken the stop back it's
+    /// speech like any other, also when nothing more is said.
+    /// </summary>
+    [Fact]
+    public async Task AfterADigitWhatSoundedLikeTheClickIsSent()
+    {
+        foreach (var quiet in new[] { 0, 0.1, 1.0 })
+        {
+            var sent = AnswerWithSampleCounts();
+            var pipeline = new TranscriptionPipeline(Client(), new TranscriptionOptions("m"), trimSilence: false);
+            Feed(pipeline, Concat(Tone(3), Silence(0.6)));
+            pipeline.StopPressed();
+            Feed(pipeline, Concat(Silence(0.03), Tone(0.06), Silence(0.3)));
+            Assert.True(pipeline.EndsInCoveredPause);
+            pipeline.StopTakenBack();
+            Assert.False(pipeline.EndsInCoveredPause);
+            Feed(pipeline, Silence(quiet));
+            var text = await pipeline.Finish();
+            // What was sent ahead before the word isn't the answer: at least everything up to 0.3 s after it is.
+            var heard = int.Parse(text.Trim('[', ']'));
+            Assert.True(heard >= AudioFormat.SampleCount(3.99), $"{quiet} s: {heard}");
         }
     }
 

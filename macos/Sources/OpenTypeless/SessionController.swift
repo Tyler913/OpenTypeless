@@ -369,6 +369,12 @@ final class SessionController: ObservableObject {
             switch effect {
             case .startRecording: startRecording(pressedAt: pressedAt)
             case .finishRecording: finishRecording()
+            case .stopPressed:
+                stopPressedAt = ProcessInfo.processInfo.systemUptime
+                pipeline?.stopPressed()
+            case .stopTakenBack:
+                stopPressedAt = nil
+                pipeline?.stopTakenBack()
             case let .switchMode(newMode): switchMode(to: newMode)
             case let .runMode(id): runMode(id)
             case let .cancel(silently): cancel(silently: silently)
@@ -1000,6 +1006,7 @@ final class SessionController: ObservableObject {
         modeRequestsAhead = 0
         modeRequestsAheadCapped = false
         modePicked = false
+        stopPressedAt = nil
         siteDictation = nil
         // WO-152: set again below when this recording's mode takes a context.
         dropModeContext()
@@ -1320,6 +1327,15 @@ final class SessionController: ObservableObject {
     /// (the record saved, the capsule drawn) is part of it, not on top of it (WO-208).
     private static let releaseTail: TimeInterval = 0.1
 
+    /// When the dictation key was pressed to stop a hands-free recording that ends only as it's let go of (WO-221, see
+    /// `SessionEffect.stopPressed`); nil while none is, or once a digit came with it.
+    private var stopPressedAt: TimeInterval?
+
+    /// What's left of `releaseTail`, counted from `time`, in nanoseconds.
+    private static func tailLeft(since time: TimeInterval) -> UInt64 {
+        UInt64(max(0, releaseTail - (ProcessInfo.processInfo.systemUptime - time)) * 1_000_000_000)
+    }
+
     private func finishRecording() {
         let releasedAt = ProcessInfo.processInfo.systemUptime
         guard state == .recording, var record, let pipeline, let dictation = dictationSettings else { return }
@@ -1355,11 +1371,21 @@ final class SessionController: ObservableObject {
         // No waiting when the speaker paused before letting go and that pause is already being transcribed as the last
         // chunk: the moment's (quiet) audio changes nothing then, and the text may be ready at once.
         let waitsForTail = !pipeline.endsInCoveredPause
+        let stopPressedAt = self.stopPressedAt
         let released = record
         let generation = self.generation
         processingTask = Task { [weak self] in
-            let tail = SessionController.releaseTail - (ProcessInfo.processInfo.systemUptime - releasedAt)
-            if waitsForTail, tail > 0 { try? await Task.sleep(nanoseconds: UInt64(tail * 1_000_000_000)) }
+            if waitsForTail, let stopPressedAt {
+                // The key's press was the end of it (WO-221), so that moment counts from there; while something is still being
+                // said (or the key still clicks), on to its end, but no longer than from the release.
+                try? await Task.sleep(nanoseconds: SessionController.tailLeft(since: stopPressedAt))
+                while !Task.isCancelled, !pipeline.endsInCoveredPause, !pipeline.endsQuietAfterStopPress,
+                      SessionController.tailLeft(since: releasedAt) > 0 {
+                    try? await Task.sleep(nanoseconds: 10_000_000)
+                }
+            } else if waitsForTail {
+                try? await Task.sleep(nanoseconds: SessionController.tailLeft(since: releasedAt))
+            }
             // Cancelled meanwhile: `cancel` stopped the capture itself.
             guard let self, !Task.isCancelled else { return }
             // Then the stop sound, which the microphone would have picked up (and muting would have cut off). What the user

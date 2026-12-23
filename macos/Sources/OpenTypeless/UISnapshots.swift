@@ -1003,7 +1003,8 @@ enum UISnapshots {
     /// WO-194 (with `--history-long`, en-light-used): the built-in modes' pages, in Keys & modes' place, as a click on their
     /// rows opens them, at the size the window opens at: `keys-dictate-en.png`, with a made-up result of its trial and what
     /// clean-up changed, `keys-ask-en.png` (Ask on right ⌥), `keys-edit-en.png` and `keys-translate-en.png`; then
-    /// `keys-dictate-de.png`, and `narrow-de-keys-dictate.png` at the minimum, its sides stacked, both without a result.
+    /// `keys-dictate-de.png`, and at the minimum, their sides stacked, `narrow-de-keys-dictate.png` and
+    /// `narrow-de-keys-ask.png` (WO-201), all three without a result.
     /// Nothing is sent. As Windows.
     private static func captureModePages(controller: SessionController, dir: URL) throws {
         let settings = AppSettings.shared
@@ -1025,14 +1026,18 @@ enum UISnapshots {
         defer { UserDefaults.standard.set(language, forKey: AppLanguage.defaultsKey) }
         try capture(.dictate, size: settingsOpening, as: "keys-dictate-de")
         try capture(.dictate, size: settingsMinimum, as: "narrow-de-keys-dictate")
+        try capture(.ask, size: settingsMinimum, as: "narrow-de-keys-ask")
     }
 
-    /// Runs `capture` with a made-up trial of the clean-up, on the strength sample's sentence.
+    /// What Standard makes of the trial's own sentence (`UiLines.trialSampleRaw`), in English.
+    static let dictateTriedReply = "Could you send me the slides before lunch?"
+
+    /// Runs `capture` with a made-up trial of the clean-up, on the trial's own sentence.
     private static func captureDictateTried(_ capture: () throws -> Void) throws {
-        let answer = Trial.Answer(text: UiLines.strengthSampleStandard, model: "google/gemini-3.1-flash-lite", provider: .openrouter,
+        let answer = Trial.Answer(text: dictateTriedReply, model: "google/gemini-3.1-flash-lite", provider: .openrouter,
                                   seconds: 1.2, cost: 0.0004)
-        let changes = CleanupDiff.diff(raw: UiLines.strengthSampleRaw, cleaned: UiLines.strengthSampleStandard) ?? []
-        TrialModel.sample = (UiLines.strengthSampleRaw,
+        let changes = CleanupDiff.diff(raw: UiLines.trialSampleRaw, cleaned: dictateTriedReply) ?? []
+        TrialModel.sample = (UiLines.trialSampleRaw,
                              TrialModel.Shown(answer: answer, recipe: nil, context: .nothing, changes: changes))
         defer { TrialModel.sample = nil }
         try capture()
@@ -1171,6 +1176,8 @@ enum UISnapshots {
         var email = sampleModes[0]
         email.instruction = contextSampleInstruction
         email.context = .selection
+        // What the mode does, shown at the top of its page by its own example (WO-201).
+        email.examples = [ModeExample(said: "ask Priya if the invoice went out", wanted: "Hi Priya,\n\nHas the invoice gone out?\n\nBest,\nSam")]
         let restore = AppSettings.shared.showSnapshotModes([email] + Array(sampleModes.dropFirst()), keys: sampleModeKeys)
         defer { restore() }
         try captureModeEditor(email, controller: controller, size: settingsOpening,
@@ -1212,7 +1219,7 @@ enum UISnapshots {
         let keys = SettingsNavigation()
         keys.page = .keys
         try saveScrolled(NSHostingView(rootView: settingsView(keys, controller: controller)), size: settingsOpening,
-                         down: 300, to: dir.appendingPathComponent("keys-mode-examples-\(language.rawValue).png"))
+                         down: 460, to: dir.appendingPathComponent("keys-mode-examples-\(language.rawValue).png"))
     }
 
     /// The sync row's folder and status in `general-sync-on-<lang>.png` (WO-84), in place of `FolderSync`'s: a folder

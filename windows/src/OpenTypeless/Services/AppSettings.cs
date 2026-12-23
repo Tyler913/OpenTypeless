@@ -1120,6 +1120,23 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
         return true;
     }
 
+    /// <summary>
+    /// Adds a copy of the mode with this ID right after it (WO-202, <see cref="ModeList.Duplicating"/>), bound to the first free
+    /// slot, its key still to be recorded. Null, and nothing added, when there are as many modes as there can be.
+    /// </summary>
+    public CustomMode? DuplicateCustomMode(string id)
+    {
+        var slots = CustomModeSlots;
+        var copyId = Guid.NewGuid().ToString().ToUpperInvariant();
+        if (ModeList.Duplicating(id, copyId, CustomModes) is not { } modes
+            || TypelessCore.CustomModes.FreeSlot(slots) is not { } slot) return null;
+        slots[slot] = copyId;
+        // A key left on the free slot by a mode deleted long ago isn't this one's.
+        if (ShortcutActions.CustomMode(slot) is { } action) SetShortcut(action, null);
+        SaveCustomModes(modes, slots);
+        return modes.Find(mode => mode.Id == copyId);
+    }
+
     /// <summary>Changes the mode with <paramref name="mode"/>'s ID to it, trimmed; false, and nothing changed, when it can't be one.</summary>
     public bool UpdateCustomMode(CustomMode mode)
     {

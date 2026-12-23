@@ -1,5 +1,5 @@
 {
-  "_comment": "WO-188: the speaker's own modes as a list. examples: the names of the modes there are, and which of the starters (by name) New mode then marks Added. freeNames: the name a new mode gets beside the modes named. blank: whether a mode made blank stays when its editor is left with this instruction. moves: the modes by ID, one moved so many places down (up when negative), and the order after (moved false: it couldn't go there).",
+  "_comment": "WO-188: the speaker's own modes as a list. examples: the names of the modes there are, and which of the starters (by name) New mode then marks Added. freeNames: the name a new mode gets beside the modes named. blank: whether a mode made blank stays when its editor is left with this instruction. moves: the modes by ID, one moved so many places down (up when negative), and the order after (moved false: it couldn't go there). copies (WO-202): the names of the modes, the one duplicated, and the names after, the copy right after it (null: no copy).",
   "examples": [
     {"name": "no modes: every example is offered", "starters": ["Email reply", "Bullet notes"], "modes": [], "added": []},
     {"name": "one is used, whatever its case and spaces", "starters": ["Email reply", "Bullet notes"], "modes": [" email REPLY "], "added": ["Email reply"]},
@@ -30,5 +30,18 @@
     {"name": "nowhere", "modes": ["A", "B"], "move": "A", "by": 0, "moved": false, "expected": ["A", "B"]},
     {"name": "a mode that's gone", "modes": ["A", "B"], "move": "X", "by": 1, "moved": false, "expected": ["A", "B"]},
     {"name": "the only one", "modes": ["A"], "move": "A", "by": 1, "moved": false, "expected": ["A"]}
+  ],
+  "copies": [
+    {"name": "right after the original", "modes": ["Email reply", "Bullet notes"], "copy": "Email reply", "expected": ["Email reply", "Email reply 2", "Bullet notes"]},
+    {"name": "the last one", "modes": ["Email reply", "Bullet notes"], "copy": "Bullet notes", "expected": ["Email reply", "Bullet notes", "Bullet notes 2"]},
+    {"name": "copied again", "modes": ["Email reply", "Email reply 2"], "copy": "Email reply", "expected": ["Email reply", "Email reply 3", "Email reply 2"]},
+    {"name": "a copy of a copy counts on", "modes": ["Email reply", "Email reply 2"], "copy": "Email reply 2", "expected": ["Email reply", "Email reply 2", "Email reply 3"]},
+    {"name": "a number of the name's own stays", "modes": ["Report 2026"], "copy": "Report 2026", "expected": ["Report 2026", "Report 2026 2"]},
+    {"name": "a small number of its own stays too", "modes": ["Sprint 12"], "copy": "Sprint 12", "expected": ["Sprint 12", "Sprint 12 2"]},
+    {"name": "no space before the number", "modes": ["Q3", "Q"], "copy": "Q3", "expected": ["Q3", "Q3 2", "Q"]},
+    {"name": "in Chinese", "modes": ["邮件回复"], "copy": "邮件回复", "expected": ["邮件回复", "邮件回复 2"]},
+    {"name": "a long name is cut to make room", "modes": ["Protokoll einer Besprech"], "copy": "Protokoll einer Besprech", "expected": ["Protokoll einer Besprech", "Protokoll einer Bespre 2"]},
+    {"name": "six already", "modes": ["A", "B", "C", "D", "E", "F"], "copy": "A", "expected": null},
+    {"name": "a mode that's gone", "modes": ["A"], "copy": "X", "expected": null}
   ]
 }

@@ -9,8 +9,9 @@ namespace OpenTypeless.UI;
 
 /// <summary>
 /// The clean-up strength (round 11, after Wispr's and Superwhisper's levels shown as examples), on Dictate's page (WO-194;
-/// Style's AI clean-up before): the four strengths side by side, what the chosen one does in a line, and what it does to one
-/// sentence, said and inserted, the words it drops struck through in grey as History shows a change. The strength's one home
+/// Style's AI clean-up before): the four strengths side by side, and what the chosen one does in a line. What it does to one
+/// sentence, said and inserted, the words it drops struck through in grey as History shows a change, is <see cref="Sample"/>,
+/// which the page has at its top (WO-201). The strength's one home
 /// (WO-98): Style, AI providers and Dictate's row show it, and Apps can override it. The sentences are fixed pairs
 /// (<see cref="UiLines"/>), not a model's output. macOS: <c>DictateStrength</c>.
 /// </summary>
@@ -63,9 +64,15 @@ internal sealed class DictateStrength : UserControl
         Content = new StackPanel
         {
             Spacing = Space.M, Padding = new Thickness(0, Space.M, 0, Space.M),
-            Children = { head, _selector, line, Example() },
+            Children = { head, _selector, line },
         };
+        var results = new Grid();
+        foreach (var text in _results) results.Children.Add(text);
+        Sample = new ModeSampleView(_raw, results);
     }
+
+    /// <summary>The sentence as said, and as the chosen strength writes it.</summary>
+    public ModeSampleView Sample { get; }
 
     /// <summary>Follows the setting, which the panel changes too.</summary>
     public void Refresh()
@@ -91,36 +98,5 @@ internal sealed class DictateStrength : UserControl
                     : Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
             }
         }
-    }
-
-    /// <summary>The sentence before and after.</summary>
-    private Grid Example()
-    {
-        var after = new Grid();
-        foreach (var text in _results) after.Children.Add(text);
-        var beforeLabel = Ui.Text(L("原话", "Before"), TextRole.Detail, Sheet.SecondaryBrush);
-        var afterLabel = Ui.Text(L("整理后", "After"), TextRole.Detail, Sheet.SecondaryBrush);
-        Grid.SetColumn(_raw, 1);
-        Grid.SetRow(afterLabel, 1);
-        Grid.SetRow(after, 1);
-        Grid.SetColumn(after, 1);
-        // The labels on the sentences' first baselines (the sentences are in a larger size), as macOS.
-        void AlignLabels()
-        {
-            Ui.AlignFirstBaseline(beforeLabel, _raw);
-            Ui.AlignFirstBaseline(afterLabel, _results[0]);
-        }
-        _raw.SizeChanged += (_, _) => AlignLabels();
-        after.SizeChanged += (_, _) => AlignLabels();
-        beforeLabel.SizeChanged += (_, _) => AlignLabels();
-        afterLabel.SizeChanged += (_, _) => AlignLabels();
-        return new Grid
-        {
-            ColumnSpacing = Space.M,
-            RowSpacing = Space.S,
-            ColumnDefinitions = { new ColumnDefinition { Width = GridLength.Auto }, new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) } },
-            RowDefinitions = { new RowDefinition { Height = GridLength.Auto }, new RowDefinition { Height = GridLength.Auto } },
-            Children = { beforeLabel, _raw, afterLabel, after },
-        };
     }
 }

@@ -4355,15 +4355,6 @@
     "fr": "À presser pendant que vous maintenez le raccourci de dictée (l’une ou l’autre)",
     "de": "Wird gedrückt, während du das Diktier-Tastenkürzel hältst (linke oder rechte)"
   },
-  "Speak in any language; what goes in is the translation. It takes one model request, as quick as a clean-up. When the translation can't be used, the cleaned-up original goes in instead.": {
-    "ja": "どの言語で話してもかまいません。挿入されるのは翻訳です。モデルへのリクエストは 1 回だけなので、整形と同じくらい速く仕上がります。翻訳が使えないときは、代わりに整形した原文が挿入されます。",
-    "ko": "어떤 언어로 말해도 됩니다. 삽입되는 것은 번역입니다. 모델 요청은 한 번뿐이라 다듬기만큼 빠릅니다. 번역을 쓸 수 없을 때는 다듬은 원문이 대신 삽입됩니다.",
-    "es": "Habla en cualquier idioma; lo que se inserta es la traducción. Basta con una petición al modelo, tan rápida como una limpieza. Si la traducción no se puede usar, se inserta en su lugar el original limpio.",
-    "pt": "Fale em qualquer idioma; o que é inserido é a tradução. Basta uma requisição ao modelo, tão rápida quanto uma limpeza. Quando a tradução não pode ser usada, o original limpo é inserido no lugar.",
-    "ru": "Говорите на любом языке — вставляется перевод. Нужен всего один запрос к модели, так же быстро, как очистка. Если перевод не годится, вместо него вставляется очищенный оригинал.",
-    "fr": "Parlez dans n’importe quelle langue : c’est la traduction qui est insérée. Une seule requête au modèle suffit, aussi rapide qu’un nettoyage. Si la traduction est inutilisable, c’est l’original nettoyé qui est inséré.",
-    "de": "Sprich in jeder beliebigen Sprache – eingefügt wird die Übersetzung. Sie braucht nur eine Modellanfrage und ist so schnell wie eine Bereinigung. Ist die Übersetzung unbrauchbar, wird stattdessen das bereinigte Original eingefügt."
-  },
   "Translation → {0}": {
     "ja": "翻訳 → {0}",
     "ko": "번역 → {0}",
@@ -4561,15 +4552,6 @@
     "ru": "Экран заблокирован — изменённый текст в буфере обмена",
     "fr": "Écran verrouillé — le texte modifié est dans le presse-papiers",
     "de": "Bildschirm gesperrt – der bearbeitete Text ist in der Zwischenablage"
-  },
-  "Select text in any app, hold the dictation shortcut and press {0} too, and say how to change it (“more formal”, “translate to English”, “fix the grammar”): when you let go, the selection is replaced, and Undo brings it back. Ask about it (“what does this mean”) and the answer is shown and copied. Nothing changes when no text is selected; password fields and terminals are never read.": {
-    "ja": "任意のアプリでテキストを選択し、音声入力のショートカットを押したまま {0} も押して、どう変えるかを話します（「もっと丁寧に」「英語に翻訳して」「文法を直して」）。キーを離すと選択範囲が置き換えられ、取り消しで元に戻せます。内容について質問すると（「これはどういう意味？」）、回答が表示されコピーされます。テキストが選択されていないときは何も変わりません。パスワード欄とターミナルは読み取りません。",
-    "ko": "아무 앱에서나 텍스트를 선택하고 받아쓰기 단축키를 누른 채 {0}도 누른 뒤 어떻게 바꿀지 말하세요(“더 격식 있게”, “영어로 번역해 줘”, “문법 고쳐 줘”). 키를 놓으면 선택 영역이 바뀌고, 실행 취소로 되돌릴 수 있습니다. 내용에 대해 물어보면(“이게 무슨 뜻이야”) 답변이 표시되고 복사됩니다. 선택한 텍스트가 없으면 아무것도 바뀌지 않으며, 비밀번호 입력란과 터미널은 읽지 않습니다.",
-    "es": "Selecciona texto en cualquier app, mantén pulsado el atajo de dictado, pulsa también {0} y di cómo cambiarlo («más formal», «tradúcelo al inglés», «corrige la gramática»): al soltar, la selección se reemplaza y Deshacer la recupera. Pregunta sobre él («¿qué significa esto?») y la respuesta se muestra y se copia. Si no hay texto seleccionado, no cambia nada; los campos de contraseña y los terminales nunca se leen.",
-    "pt": "Selecione texto em qualquer app, segure o atalho de ditado, pressione também {0} e diga como alterá-lo (“mais formal”, “traduza para o inglês”, “corrija a gramática”): ao soltar, a seleção é substituída, e Desfazer a traz de volta. Pergunte sobre ele (“o que isso significa?”) e a resposta é mostrada e copiada. Nada muda quando não há texto selecionado; campos de senha e terminais nunca são lidos.",
-    "ru": "Выделите текст в любом приложении, удерживая сочетание клавиш для диктовки, нажмите ещё {0} и скажите, как его изменить («официальнее», «переведи на английский», «исправь грамматику»): когда вы отпустите клавиши, выделение будет заменено, а «Отменить» вернёт его. Спросите о тексте («что это значит?») — ответ будет показан и скопирован. Если ничего не выделено, ничего не меняется; поля паролей и терминалы никогда не читаются.",
-    "fr": "Sélectionnez du texte dans n’importe quelle app, maintenez le raccourci de dictée, appuyez aussi sur {0} et dites comment le modifier (« plus formel », « traduis en anglais », « corrige la grammaire ») : quand vous relâchez, la sélection est remplacée, et Annuler la rétablit. Posez une question à son sujet (« qu’est-ce que ça veut dire ? ») et la réponse est affichée et copiée. Rien ne change si aucun texte n’est sélectionné ; les champs de mot de passe et les terminaux ne sont jamais lus.",
-    "de": "Wähle in einer beliebigen App Text aus, halte das Diktier-Tastenkürzel, drücke zusätzlich {0} und sag, wie er sich ändern soll („förmlicher“, „übersetze ins Englische“, „korrigiere die Grammatik“): Beim Loslassen wird die Auswahl ersetzt, und Widerrufen holt sie zurück. Frag nach dem Text („was bedeutet das?“), und die Antwort wird angezeigt und kopiert. Ohne Auswahl ändert sich nichts; Passwortfelder und Terminals werden nie gelesen."
   },
   "Text in a terminal can't be edited by voice": {
     "ja": "ターミナルのテキストは音声で編集できません",
@@ -7829,24 +7811,6 @@
     "fr": "Enregistrer",
     "de": "Aufnehmen"
   },
-  "Before": {
-    "ja": "変更前",
-    "ko": "변경 전",
-    "es": "Antes",
-    "pt": "Antes",
-    "ru": "До",
-    "fr": "Avant",
-    "de": "Vorher"
-  },
-  "After": {
-    "ja": "変更後",
-    "ko": "변경 후",
-    "es": "Después",
-    "pt": "Depois",
-    "ru": "После",
-    "fr": "Après",
-    "de": "Nachher"
-  },
   "App profiles": {
     "ja": "アプリ別の設定",
     "ko": "앱별 설정",
@@ -8513,15 +8477,6 @@
     "fr": "Échap pour fermer",
     "de": "Esc zum Schließen"
   },
-  "Hold it and ask a question; the answer shows above the capsule to insert, copy or keep. With text selected, it's about that text. Nothing goes in on its own": {
-    "ja": "押したまま質問すると、回答がカプセルの上に表示され、挿入・コピー・保存できます。テキストを選択していると、そのテキストについての質問になります。自動で挿入されることはありません",
-    "ko": "누른 채로 질문하면 답변이 캡슐 위에 나타나 삽입하거나 복사하거나 보관할 수 있습니다. 텍스트를 선택했으면 그 텍스트에 관한 질문이 됩니다. 저절로 삽입되지는 않습니다",
-    "es": "Mantenlo pulsado y haz una pregunta; la respuesta aparece sobre la cápsula para insertarla, copiarla o guardarla. Con texto seleccionado, la pregunta es sobre ese texto. Nunca se inserta nada por sí solo",
-    "pt": "Mantenha pressionado e faça uma pergunta; a resposta aparece acima da cápsula para inserir, copiar ou guardar. Com texto selecionado, a pergunta é sobre esse texto. Nada é inserido sozinho",
-    "ru": "Удерживайте и задайте вопрос: ответ появится над капсулой, его можно вставить, скопировать или сохранить. Если выделен текст, вопрос о нём. Сам по себе ничего не вставляется",
-    "fr": "Maintenez-le et posez une question ; la réponse s’affiche au-dessus de la capsule pour l’insérer, la copier ou la garder. Avec du texte sélectionné, la question porte sur ce texte. Rien n’est inséré tout seul",
-    "de": "Halte sie gedrückt und stell eine Frage; die Antwort erscheint über der Kapsel zum Einfügen, Kopieren oder Behalten. Ist Text ausgewählt, geht es um diesen Text. Von selbst wird nichts eingefügt"
-  },
   "Insert": {
     "ja": "挿入",
     "ko": "삽입",
@@ -8620,15 +8575,6 @@
     "ru": "не добавлено режимов сверх лимита ({1}): {0}",
     "fr": "{0} modes au-delà de la limite de {1} non ajoutés",
     "de": "{0} Modi über dem Limit von {1} nicht hinzugefügt"
-  },
-  "Hold and ask a question; the answer shows above the capsule": {
-    "ja": "押したまま質問すると、答えがカプセルの上に表示されます",
-    "ko": "누른 채로 질문하면 답이 캡슐 위에 표시됩니다",
-    "es": "Mantén pulsado y pregunta; la respuesta sale sobre la cápsula",
-    "pt": "Segure e pergunte; a resposta aparece acima da cápsula",
-    "ru": "Удерживайте и задайте вопрос — ответ появится над капсулой",
-    "fr": "Maintenez et demandez ; réponse au-dessus de la capsule",
-    "de": "Halten und fragen; die Antwort erscheint über der Kapsel"
   },
   "Shares your words, snippets, modes, app settings and Style page with your other computers. No keys.": {
     "ja": "語彙、スニペット、モード、アプリ設定、「スタイル」ページをほかのコンピュータと共有します。キーは含みません。",
@@ -10016,15 +9962,6 @@
     "fr": "Transforme ce que j’ai dit en e-mail de réponse : une salutation, des paragraphes courts et une formule de fin. Garde mes points dans leur ordre, sur un ton aimable et professionnel.",
     "de": "Mach aus dem Gesagten eine Antwort-E-Mail: eine Anrede, kurze Absätze und einen Gruß. Behalte meine Punkte in ihrer Reihenfolge, in einem freundlichen, professionellen Ton."
   },
-  "Turn what I said into meeting notes in three parts: Summary, Decisions and Action items (who does what, by when, as I said it).": {
-    "ja": "私が話した内容を、要約・決定事項・ToDo（誰が何をいつまでに、私が言ったとおり）の 3 部構成の議事録にしてください。",
-    "ko": "내가 말한 내용을 요약, 결정 사항, 할 일(누가 무엇을 언제까지, 내가 말한 대로)의 세 부분으로 된 회의록으로 정리해 주세요.",
-    "es": "Convierte lo que dije en notas de reunión en tres partes: Resumen, Decisiones y Tareas (quién hace qué y para cuándo, tal como lo dije).",
-    "pt": "Transforme o que eu disse em notas de reunião em três partes: Resumo, Decisões e Tarefas (quem faz o quê, até quando, como eu disse).",
-    "ru": "Преврати сказанное мной в протокол встречи из трёх частей: Итоги, Решения и Задачи (кто, что и к какому сроку — как я сказал).",
-    "fr": "Transforme ce que j’ai dit en notes de réunion en trois parties : Résumé, Décisions et Actions (qui fait quoi, pour quand, comme je l’ai dit).",
-    "de": "Mach aus dem Gesagten Besprechungsnotizen in drei Teilen: Zusammenfassung, Entscheidungen und Aufgaben (wer was bis wann macht, wie ich es gesagt habe)."
-  },
   "Turn what I said into short bullet points, one a line, each starting with “- ”. Drop the filler; keep every fact, name and number.": {
     "ja": "私が話した内容を短い箇条書きにしてください。1 行に 1 項目、それぞれ「- 」で始めます。つなぎ言葉は省き、事実・名前・数字はすべて残してください。",
     "ko": "내가 말한 내용을 짧은 글머리표로 정리해 주세요. 한 줄에 하나씩, 각 줄은 “- ”로 시작합니다. 군더더기 말은 빼고 사실, 이름, 숫자는 모두 남기세요.",
@@ -11140,5 +11077,329 @@
     "ru": "Модели распознавания принимают около ста подсказок. Отметьте самые важные слова звёздочкой («Всегда писать правильно»), чтобы поставить их первыми, до {0}.",
     "fr": "Les modèles vocaux acceptent une centaine d’indications. Mettez une étoile aux mots les plus importants (« Toujours l’écrire correctement ») pour les placer en premier, jusqu’à {0}.",
     "de": "Sprachmodelle nehmen etwa hundert Hinweise an. Gib den wichtigsten Wörtern einen Stern („Immer richtig schreiben“), um sie nach vorn zu stellen, bis zu {0}."
+  },
+  "What you say": {
+    "ja": "話すこと",
+    "ko": "말하는 내용",
+    "es": "Lo que dices",
+    "pt": "O que você diz",
+    "ru": "Что вы говорите",
+    "fr": "Ce que vous dites",
+    "de": "Was du sagst"
+  },
+  "What you get": {
+    "ja": "できる文章",
+    "ko": "결과",
+    "es": "Lo que obtienes",
+    "pt": "O que você recebe",
+    "ru": "Что получается",
+    "fr": "Ce que vous obtenez",
+    "de": "Was du bekommst"
+  },
+  "What you select and say": {
+    "ja": "選択した文字と話すこと",
+    "ko": "선택한 텍스트와 말하는 내용",
+    "es": "Lo que seleccionas y dices",
+    "pt": "O que você seleciona e diz",
+    "ru": "Что вы выделяете и говорите",
+    "fr": "Ce que vous sélectionnez et dites",
+    "de": "Was du auswählst und sagst"
+  },
+  "How long do I boil an egg so it stays soft?": {
+    "ja": "半熟卵は何分ゆでればいい？",
+    "ko": "반숙 달걀은 몇 분 삶아야 해?",
+    "es": "¿Cuántos minutos cuezo un huevo para que quede blando?",
+    "pt": "Quantos minutos cozinho um ovo para ele ficar mole?",
+    "ru": "Сколько варить яйцо всмятку?",
+    "fr": "Combien de temps cuire un œuf à la coque ?",
+    "de": "Wie lange koche ich ein Ei, damit es weich bleibt?"
+  },
+  "About six minutes, from when the water boils.": {
+    "ja": "お湯が沸いてから6分ほどです。",
+    "ko": "물이 끓기 시작하고 6분 정도입니다.",
+    "es": "Unos seis minutos desde que hierve el agua.",
+    "pt": "Cerca de seis minutos depois que a água ferver.",
+    "ru": "Около четырёх минут после закипания воды.",
+    "fr": "Environ trois minutes à partir de l’ébullition.",
+    "de": "Etwa sechs Minuten, sobald das Wasser kocht."
+  },
+  "Send me the report today.": {
+    "ja": "今日中に報告書を送って。",
+    "ko": "오늘 보고서 보내.",
+    "es": "Mándame el informe hoy.",
+    "pt": "Me mande o relatório hoje.",
+    "ru": "Пришли мне отчёт сегодня.",
+    "fr": "Envoyez-moi le rapport aujourd’hui.",
+    "de": "Schick mir heute den Bericht."
+  },
+  "Make it friendlier": {
+    "ja": "もっとやわらかい言い方にして",
+    "ko": "더 부드럽게 바꿔 줘",
+    "es": "Hazlo más amable",
+    "pt": "Deixe mais simpático",
+    "ru": "Сделай дружелюбнее",
+    "fr": "Rends-le plus aimable",
+    "de": "Freundlicher, bitte"
+  },
+  "Could you send me the report today? Thank you!": {
+    "ja": "今日中に報告書を送っていただけますか？よろしくお願いします。",
+    "ko": "오늘 보고서를 보내 주실 수 있을까요? 감사합니다!",
+    "es": "¿Podrías mandarme el informe hoy? ¡Gracias!",
+    "pt": "Você poderia me mandar o relatório hoje? Obrigado!",
+    "ru": "Пришли мне, пожалуйста, отчёт сегодня. Спасибо!",
+    "fr": "Pourriez-vous m’envoyer le rapport aujourd’hui ? Merci !",
+    "de": "Könntest du mir heute den Bericht schicken? Danke!"
+  },
+  "The meeting is now on Thursday at three.": {
+    "ja": "会議は木曜日の3時に変わりました。",
+    "ko": "회의가 목요일 3시로 바뀌었어요.",
+    "es": "La reunión pasa al jueves a las tres.",
+    "pt": "A reunião passou para quinta-feira às três.",
+    "ru": "Встречу перенесли на четверг, на три часа.",
+    "fr": "La réunion est reportée à jeudi, à 15 heures.",
+    "de": "Das Treffen ist jetzt am Donnerstag um drei."
+  },
+  "Hold {0} and ask a question; the answer shows above the capsule.": {
+    "ja": "{0} を押したまま質問を話すと、カプセルの上に答えが表示されます。",
+    "ko": "{0} 키를 누른 채 질문을 말하면 캡슐 위에 답변이 표시됩니다.",
+    "es": "Mantén pulsada {0} y haz una pregunta; la respuesta aparece sobre la cápsula.",
+    "pt": "Segure {0} e faça uma pergunta; a resposta aparece acima da cápsula.",
+    "ru": "Удерживайте {0} и задайте вопрос — ответ появится над капсулой.",
+    "fr": "Maintenez {0} et posez une question ; la réponse s’affiche au-dessus de la capsule.",
+    "de": "Halte {0} gedrückt und stell eine Frage; die Antwort erscheint über der Kapsel."
+  },
+  "Set a key, hold it and ask a question; the answer shows above the capsule.": {
+    "ja": "キーを設定し、押したまま質問を話すと、カプセルの上に答えが表示されます。",
+    "ko": "키를 정하고, 누른 채 질문을 말하면 캡슐 위에 답변이 표시됩니다.",
+    "es": "Elige una tecla, mantenla pulsada y haz una pregunta; la respuesta aparece sobre la cápsula.",
+    "pt": "Defina uma tecla, segure-a e faça uma pergunta; a resposta aparece acima da cápsula.",
+    "ru": "Назначьте клавишу, удерживайте её и задайте вопрос — ответ появится над капсулой.",
+    "fr": "Choisissez une touche, maintenez-la et posez une question ; la réponse s’affiche au-dessus de la capsule.",
+    "de": "Leg eine Taste fest, halte sie gedrückt und stell eine Frage; die Antwort erscheint über der Kapsel."
+  },
+  "Insert the answer, copy it or keep it in the Scratchpad; nothing goes in on its own. With text selected, the question is about that text.": {
+    "ja": "答えは挿入したり、コピーしたり、スクラッチパッドに残したりできます。自動で挿入されることはありません。テキストを選択しているときは、そのテキストについての質問になります。",
+    "ko": "답변은 삽입하거나 복사하거나 스크래치패드에 보관할 수 있으며, 저절로 삽입되지 않습니다. 텍스트를 선택한 상태에서는 그 텍스트에 대한 질문이 됩니다.",
+    "es": "Inserta la respuesta, cópiala o guárdala en el bloc de notas; nada se inserta solo. Con texto seleccionado, la pregunta es sobre ese texto.",
+    "pt": "Insira a resposta, copie-a ou guarde-a no bloco de notas; nada é inserido sozinho. Com texto selecionado, a pergunta é sobre esse texto.",
+    "ru": "Ответ можно вставить, скопировать или сохранить в черновике; сам он не вставляется. Если выделен текст, вопрос относится к нему.",
+    "fr": "Insérez la réponse, copiez-la ou gardez-la dans le bloc-notes ; rien n’est inséré tout seul. Si du texte est sélectionné, la question porte sur ce texte.",
+    "de": "Füge die Antwort ein, kopiere sie oder behalte sie im Notizblock; von selbst wird nichts eingefügt. Ist Text ausgewählt, geht es in der Frage um diesen Text."
+  },
+  "Say for example “more formal”, “translate to English” or “fix the grammar”: when you let go, the selection is replaced, and Undo brings it back. Ask about it (“what does this mean”) and the answer is shown and copied. Nothing changes when no text is selected; password fields and terminals are never read.": {
+    "ja": "たとえば「もっと丁寧に」「英語に翻訳して」「文法を直して」と話します。キーを離すと選択範囲が置き換えられ、取り消しで元に戻せます。内容について質問すると（「これはどういう意味？」）、回答が表示されコピーされます。テキストが選択されていないときは何も変わりません。パスワード欄とターミナルは読み取りません。",
+    "ko": "예를 들어 “더 격식 있게”, “영어로 번역해 줘”, “문법 고쳐 줘”라고 말하세요. 키를 놓으면 선택 영역이 바뀌고, 실행 취소로 되돌릴 수 있습니다. 내용에 대해 물어보면(“이게 무슨 뜻이야”) 답변이 표시되고 복사됩니다. 선택한 텍스트가 없으면 아무것도 바뀌지 않으며, 비밀번호 입력란과 터미널은 읽지 않습니다.",
+    "es": "Di, por ejemplo, «más formal», «tradúcelo al inglés» o «corrige la gramática»: al soltar, la selección se reemplaza y Deshacer la recupera. Pregunta sobre ella («¿qué significa esto?») y la respuesta se muestra y se copia. Si no hay texto seleccionado, no cambia nada; los campos de contraseña y los terminales nunca se leen.",
+    "pt": "Diga, por exemplo, “mais formal”, “traduza para o inglês” ou “corrija a gramática”: ao soltar, a seleção é substituída, e Desfazer a traz de volta. Pergunte sobre ela (“o que isso significa?”) e a resposta é mostrada e copiada. Nada muda quando não há texto selecionado; campos de senha e terminais nunca são lidos.",
+    "ru": "Скажите, например, «официальнее», «переведи на английский» или «исправь грамматику»: когда вы отпустите клавиши, выделение будет заменено, а «Отменить» вернёт его. Спросите о тексте («что это значит?») — ответ будет показан и скопирован. Если ничего не выделено, ничего не меняется; поля паролей и терминалы никогда не читаются.",
+    "fr": "Dites par exemple « plus formel », « traduis en anglais » ou « corrige la grammaire » : quand vous relâchez, la sélection est remplacée, et Annuler la rétablit. Posez une question à son sujet (« qu’est-ce que ça veut dire ? ») et la réponse est affichée et copiée. Rien ne change si aucun texte n’est sélectionné ; les champs de mot de passe et les terminaux ne sont jamais lus.",
+    "de": "Sag zum Beispiel „förmlicher“, „übersetze ins Englische“ oder „korrigiere die Grammatik“: Beim Loslassen wird die Auswahl ersetzt, und Widerrufen holt sie zurück. Frag nach dem Text („was bedeutet das?“), und die Antwort wird angezeigt und kopiert. Ohne Auswahl ändert sich nichts; Passwortfelder und Terminals werden nie gelesen."
+  },
+  "Speak in any language. It takes one model request, as quick as a clean-up. When the translation can't be used, the cleaned-up original goes in instead.": {
+    "ja": "どの言語で話してもかまいません。モデルへのリクエストは 1 回だけなので、整形と同じくらい速く仕上がります。翻訳が使えないときは、代わりに整形した原文が挿入されます。",
+    "ko": "어떤 언어로 말해도 됩니다. 모델 요청은 한 번뿐이라 다듬기만큼 빠릅니다. 번역을 쓸 수 없을 때는 다듬은 원문이 대신 삽입됩니다.",
+    "es": "Habla en cualquier idioma. Basta con una petición al modelo, tan rápida como una limpieza. Si la traducción no se puede usar, se inserta en su lugar el original limpio.",
+    "pt": "Fale em qualquer idioma. Basta uma requisição ao modelo, tão rápida quanto uma limpeza. Quando a tradução não pode ser usada, o original limpo é inserido no lugar.",
+    "ru": "Говорите на любом языке. Нужен всего один запрос к модели, так же быстро, как очистка. Если перевод не годится, вместо него вставляется очищенный оригинал.",
+    "fr": "Parlez dans n’importe quelle langue. Une seule requête au modèle suffit, aussi rapide qu’un nettoyage. Si la traduction est inutilisable, c’est l’original nettoyé qui est inséré.",
+    "de": "Sprich in jeder beliebigen Sprache. Es braucht nur eine Modellanfrage und ist so schnell wie eine Bereinigung. Ist die Übersetzung unbrauchbar, wird stattdessen das bereinigte Original eingefügt."
+  },
+  "tell Dana thanks for the draft, comments by Friday": {
+    "ja": "ダナに草案のお礼と、金曜までにコメントすると伝えて",
+    "ko": "다나에게 초안 고맙다고, 금요일까지 의견 준다고 해 줘",
+    "es": "dile a Dana gracias por el borrador, lo comento el viernes",
+    "pt": "diga à Dana obrigado pelo rascunho, comentários até sexta",
+    "ru": "скажи Дане спасибо за черновик, замечания до пятницы",
+    "fr": "dis merci à Dana pour le brouillon, remarques vendredi",
+    "de": "sag Dana danke für den Entwurf, Anmerkungen bis Freitag"
+  },
+  "so book the room, get two quotes and send the agenda": {
+    "ja": "会議室を予約して見積もりを2つ取って議題を送る",
+    "ko": "회의실 예약하고 견적 두 개 받고 안건 보내기",
+    "es": "reservar la sala, pedir dos presupuestos y mandar la agenda",
+    "pt": "reservar a sala, pedir dois orçamentos e enviar a pauta",
+    "ru": "забронировать зал, взять две сметы, разослать повестку",
+    "fr": "réserver la salle, demander deux devis, envoyer le programme",
+    "de": "Raum buchen, zwei Angebote holen und die Agenda schicken"
+  },
+  "- Book the room\n- Get two quotes\n- Send the agenda": {
+    "ja": "- 会議室を予約\n- 見積もりを2つ取る\n- 議題を送る",
+    "ko": "- 회의실 예약\n- 견적 두 개 받기\n- 안건 보내기",
+    "es": "- Reservar la sala\n- Pedir dos presupuestos\n- Mandar la agenda",
+    "pt": "- Reservar a sala\n- Pedir dois orçamentos\n- Enviar a pauta",
+    "ru": "- Забронировать зал\n- Взять две сметы\n- Разослать повестку",
+    "fr": "- Réserver la salle\n- Demander deux devis\n- Envoyer le programme",
+    "de": "- Raum buchen\n- Zwei Angebote holen\n- Agenda schicken"
+  },
+  "we ship on Friday, more testers came up but we left it open": {
+    "ja": "金曜に公開、テスターを増やす話は出たけど未定",
+    "ko": "금요일에 출시, 테스터 늘리자는 말은 나왔지만 미정",
+    "es": "lanzamos el viernes, lo de más testers quedó abierto",
+    "pt": "lançamos na sexta, mais testadores ficou em aberto",
+    "ru": "выпуск в пятницу, про тестировщиков пока не решили",
+    "fr": "on publie vendredi, plus de testeurs, ce n’est pas tranché",
+    "de": "wir liefern am Freitag aus, mehr Tester ist noch offen"
+  },
+  "Decisions: ship on Friday\nDiscussed: more testers, still open": {
+    "ja": "決定：金曜日に公開\n議論：テスターの増員（未定）",
+    "ko": "결정: 금요일 출시\n논의: 테스터 추가(미정)",
+    "es": "Decisiones: lanzar el viernes\nComentado: más testers, sin decidir",
+    "pt": "Decisões: lançar na sexta\nDiscutido: mais testadores, em aberto",
+    "ru": "Решено: выпуск в пятницу\nОбсудили: больше тестировщиков, не решено",
+    "fr": "Décisions : publier vendredi\nDiscuté : plus de testeurs, à trancher",
+    "de": "Beschlossen: Auslieferung am Freitag\nBesprochen: mehr Tester, noch offen"
+  },
+  "can you send me the numbers, I need them today": {
+    "ja": "数字送ってくれる？今日いるんだ",
+    "ko": "숫자 좀 보내 줘, 오늘 필요해",
+    "es": "¿me pasas los números? los necesito hoy",
+    "pt": "me manda os números? preciso deles hoje",
+    "ru": "скинь мне цифры, они нужны сегодня",
+    "fr": "vous m’envoyez les chiffres, il me les faut aujourd’hui",
+    "de": "kannst du mir die Zahlen schicken, ich brauche sie heute"
+  },
+  "Could you please send me the figures? I need them today.": {
+    "ja": "数字をお送りいただけますでしょうか。本日中に必要です。",
+    "ko": "수치를 보내 주시겠습니까? 오늘 필요합니다.",
+    "es": "¿Podría enviarme las cifras, por favor? Las necesito hoy.",
+    "pt": "Poderia, por favor, me enviar os números? Preciso deles hoje.",
+    "ru": "Не могли бы вы прислать мне данные? Они нужны мне сегодня.",
+    "fr": "Pourriez-vous m’envoyer les chiffres, s’il vous plaît ? J’en ai besoin aujourd’hui.",
+    "de": "Ich bitte um Zusendung der Zahlen. Ich benötige sie noch heute."
+  },
+  "a weekly meal plan for two, no meat, as a table please": {
+    "ja": "2人分の1週間の献立、肉なしで、表にして",
+    "ko": "2인용 일주일 식단, 고기 없이, 표로",
+    "es": "un menú semanal para dos, sin carne, en una tabla",
+    "pt": "um cardápio semanal para dois, sem carne, em tabela",
+    "ru": "меню на неделю для двоих, без мяса, в виде таблицы",
+    "fr": "un menu de la semaine pour deux, sans viande, en tableau",
+    "de": "Essensplan für eine Woche, zwei Leute, kein Fleisch, Tabelle"
+  },
+  "Goal: a meal plan for one week\nLimits: two people, no meat\nResult: a table": {
+    "ja": "目的：1週間の献立\n制約：2人分、肉なし\n出力形式：表",
+    "ko": "목표: 일주일 식단\n제약: 2인분, 고기 없음\n결과 형식: 표",
+    "es": "Meta: un menú para una semana\nLímites: dos personas, sin carne\nResultado: una tabla",
+    "pt": "Objetivo: um cardápio para uma semana\nLimites: duas pessoas, sem carne\nResultado: uma tabela",
+    "ru": "Цель: меню на неделю\nОграничения: два человека, без мяса\nРезультат: таблица",
+    "fr": "But : un menu pour une semaine\nLimites : deux personnes, sans viande\nRésultat : un tableau",
+    "de": "Ziel: ein Essensplan für eine Woche\nGrenzen: zwei Personen, kein Fleisch\nErgebnis: eine Tabelle"
+  },
+  "export crashed on empty lists, so I check for that first now": {
+    "ja": "空のリストで書き出しが落ちてたので、先に確認するようにした",
+    "ko": "빈 목록에서 내보내기가 멈춰서 이제 먼저 확인하게 했어",
+    "es": "la exportación fallaba con listas vacías, ahora lo compruebo",
+    "pt": "a exportação falhava com listas vazias, agora verifico antes",
+    "ru": "экспорт падал на пустых списках, теперь проверяю",
+    "fr": "l’export plantait sur les listes vides, je vérifie d’abord",
+    "de": "der Export stürzte bei leeren Listen ab, das prüfe ich jetzt"
+  },
+  "Fix export crash on empty lists\n\nCheck for an empty list before exporting.": {
+    "ja": "空のリストで書き出しが落ちる問題を修正\n\n書き出す前に空かどうかを確認する。",
+    "ko": "빈 목록 내보내기 오류 수정\n\n내보내기 전에 목록이 비었는지 확인.",
+    "es": "Corregir el fallo al exportar listas vacías\n\nComprobar si la lista está vacía antes de exportar.",
+    "pt": "Corrigir falha ao exportar listas vazias\n\nVerificar se a lista está vazia antes de exportar.",
+    "ru": "Исправить сбой экспорта пустых списков\n\nПеред экспортом проверять, не пуст ли список.",
+    "fr": "Corriger le plantage de l’export des listes vides\n\nVérifier que la liste n’est pas vide avant d’exporter.",
+    "de": "Exportabsturz bei leeren Listen beheben\n\nVor dem Export prüfen, ob die Liste leer ist."
+  },
+  "Greeting, short paragraphs, sign-off": {
+    "ja": "宛名、短い段落、結び",
+    "ko": "인사, 짧은 문단, 맺음말",
+    "es": "Saludo, párrafos breves, despedida",
+    "pt": "Saudação, parágrafos, despedida",
+    "ru": "Приветствие, абзацы, подпись",
+    "fr": "Salutation, paragraphes, signature",
+    "de": "Anrede, kurze Absätze, Gruß"
+  },
+  "One short point a line": {
+    "ja": "1行に1つの短い要点",
+    "ko": "한 줄에 짧은 요점 하나",
+    "es": "Un punto breve por línea",
+    "pt": "Um ponto curto por linha",
+    "ru": "По короткому пункту в строке",
+    "fr": "Un point court par ligne",
+    "de": "Ein kurzer Punkt pro Zeile"
+  },
+  "Decisions, discussion, action items": {
+    "ja": "決定、議論、ToDo",
+    "ko": "결정, 논의, 할 일",
+    "es": "Decisiones, debate, tareas",
+    "pt": "Decisões, discussão, tarefas",
+    "ru": "Решения, обсуждение, задачи",
+    "fr": "Décisions, discussion, actions",
+    "de": "Beschlüsse, Debatte, Aufgaben"
+  },
+  "Polite, for a client or manager": {
+    "ja": "取引先や上司向けの丁寧な文",
+    "ko": "고객이나 상사에게 쓰는 정중한 글",
+    "es": "Cortés, para clientes o jefes",
+    "pt": "Educado, para clientes ou chefes",
+    "ru": "Вежливо, клиенту или шефу",
+    "fr": "Poli, pour un client ou un chef",
+    "de": "Höflich, für Kunden oder Chefs"
+  },
+  "Goal, context, limits, result": {
+    "ja": "目的、背景、制約、出力形式",
+    "ko": "목표, 배경, 제약, 결과 형식",
+    "es": "Meta, contexto, límites, resultado",
+    "pt": "Objetivo, contexto, limites, saída",
+    "ru": "Цель, контекст, рамки, результат",
+    "fr": "But, contexte, limites, résultat",
+    "de": "Ziel, Kontext, Grenzen, Ergebnis"
+  },
+  "Short summary, then what and why": {
+    "ja": "短い要約、変更点と理由",
+    "ko": "짧은 요약, 변경 내용과 이유",
+    "es": "Resumen, luego qué y por qué",
+    "pt": "Resumo, depois o quê e por quê",
+    "ru": "Кратко, затем что и почему",
+    "fr": "Résumé, puis quoi et pourquoi",
+    "de": "Kurze Zeile, was und warum"
+  },
+  "Turn what I said into meeting notes in four parts: Summary, Decisions (only what was decided), Discussed (what was brought up but not decided) and Action items (who does what, by when, as I said it). Leave out a part with nothing in it.": {
+    "ja": "私が話した内容を 4 部構成の議事録にしてください：要約、決定事項（実際に決まったことだけ）、議論（話に出たが決まっていないこと）、ToDo（誰が何をいつまでに、私が言ったとおり）。内容のない部分は省いてください。",
+    "ko": "내가 말한 내용을 네 부분으로 된 회의록으로 정리해 주세요: 요약, 결정 사항(실제로 결정된 것만), 논의(이야기는 나왔지만 결정되지 않은 것), 할 일(누가 무엇을 언제까지, 내가 말한 대로). 내용이 없는 부분은 빼 주세요.",
+    "es": "Convierte lo que dije en notas de reunión en cuatro partes: Resumen, Decisiones (solo lo que se decidió), Comentado (lo que salió pero no se decidió) y Tareas (quién hace qué y para cuándo, tal como lo dije). Omite la parte que quede vacía.",
+    "pt": "Transforme o que eu disse em notas de reunião em quatro partes: Resumo, Decisões (só o que foi decidido), Discutido (o que surgiu, mas não foi decidido) e Tarefas (quem faz o quê, até quando, como eu disse). Deixe de fora a parte que ficar vazia.",
+    "ru": "Преврати сказанное мной в протокол встречи из четырёх частей: Итоги, Решения (только то, что решили), Обсудили (о чём говорили, но не решили) и Задачи (кто, что и к какому сроку — как я сказал). Пустую часть пропусти.",
+    "fr": "Transforme ce que j’ai dit en notes de réunion en quatre parties : Résumé, Décisions (seulement ce qui a été décidé), Discuté (ce qui a été évoqué sans être décidé) et Actions (qui fait quoi, pour quand, comme je l’ai dit). Omets une partie vide.",
+    "de": "Mach aus dem Gesagten Besprechungsnotizen in vier Teilen: Zusammenfassung, Beschlossen (nur was wirklich entschieden wurde), Besprochen (was zur Sprache kam, aber offen blieb) und Aufgaben (wer was bis wann macht, wie ich es gesagt habe). Lass einen leeren Teil weg."
+  },
+  "Duplicate": {
+    "ja": "複製",
+    "ko": "복제",
+    "es": "Duplicar",
+    "pt": "Duplicar",
+    "ru": "Дублировать",
+    "fr": "Dupliquer",
+    "de": "Duplizieren"
+  },
+  "“{0}” added as a copy": {
+    "ja": "「{0}」をコピーとして追加しました",
+    "ko": "“{0}” 사본을 추가했습니다",
+    "es": "«{0}» añadido como copia",
+    "pt": "“{0}” adicionado como cópia",
+    "ru": "Добавлена копия «{0}»",
+    "fr": "« {0} » ajouté comme copie",
+    "de": "„{0}“ als Kopie hinzugefügt"
+  },
+  "Hi Dana,\nThanks for the draft. You'll get my comments by Friday.\nBest, Sam": {
+    "ja": "ダナさん\n草案をありがとうございます。金曜日までにコメントをお送りします。\nサム",
+    "ko": "다나 님, 안녕하세요.\n초안 감사합니다. 금요일까지 의견을 드리겠습니다.\n샘 드림",
+    "es": "Hola, Dana:\nGracias por el borrador. Te lo comento el viernes.\nUn saludo, Sam",
+    "pt": "Olá, Dana,\nObrigado pelo rascunho. Comento tudo até sexta.\nAbraços, Sam",
+    "ru": "Привет, Дана!\nСпасибо за черновик. Замечания будут до пятницы.\nСэм",
+    "fr": "Bonjour Dana,\nMerci pour le brouillon. Mes remarques suivent vendredi.\nCordialement, Sam",
+    "de": "Hallo Dana,\ndanke für den Entwurf. Anmerkungen folgen bis Freitag.\nViele Grüße, Sam"
+  },
+  "um could you, uh, send me the slides before lunch": {
+    "ja": "えーと、その、スライドをお昼前に、えっと、送ってもらえますか",
+    "ko": "음 그 점심 전에, 어, 슬라이드 좀 보내 줄 수 있어요",
+    "es": "eh pues podrías, este, mandarme las diapositivas antes de comer",
+    "pt": "hum você poderia, é, me mandar os slides antes do almoço",
+    "ru": "ну э-э можешь, эм, прислать мне слайды до обеда",
+    "fr": "euh est-ce que vous pourriez, hum, m’envoyer les diapos avant midi",
+    "de": "ähm kannst du mir, äh, die Folien vor dem Mittagessen schicken"
   }
 }

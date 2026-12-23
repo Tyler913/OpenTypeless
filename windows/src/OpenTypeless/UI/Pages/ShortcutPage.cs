@@ -592,10 +592,6 @@ public sealed class ShortcutPage : PageBase
     /// <summary>The name of the modes' list for its Undo foot.</summary>
     private const string ModesUndoList = "modes";
 
-    /// <summary>The instruction's first line that has something on it: the row's line, cut to one line where it's drawn.</summary>
-    internal static string FirstLine(string instruction) =>
-        instruction.Replace("\r\n", "\n").Split('\n').Select(line => line.Trim()).FirstOrDefault(line => line.Length > 0) ?? "";
-
     /// <summary>"20 / 24": shown once <paramref name="count"/> reaches <paramref name="from"/>, so a short text has no number beside it.</summary>
     internal static string? Counter(int count, int limit, int from) =>
         count < from ? null : $"{LocalNumbers.Current.Count(count)} / {LocalNumbers.Current.Count(limit)}";
@@ -603,7 +599,7 @@ public sealed class ShortcutPage : PageBase
     /// <summary>
     /// A custom mode's row (WO-169): the sparkle in the page's hue, the name, the apps it runs in under it when there are any,
     /// its key's chip, its switch and a ›. A click anywhere else on it, or on the ›, opens its editor (WO-170). Its context
-    /// menu (the menu key's too) moves it up and down among <paramref name="modes"/> (WO-188).
+    /// menu (the menu key's too) moves it up and down among <paramref name="modes"/> (WO-188) and duplicates it (WO-202).
     /// </summary>
     private StackPanel CustomModeRow(CustomMode custom, IReadOnlyList<CustomMode> modes)
     {
@@ -616,24 +612,34 @@ public sealed class ShortcutPage : PageBase
         var (head, row) = ModeLine(custom.Name, Glyphs.Sparkle, PageHue.Brush(SettingsPage.Keys), AppsLine(custom), chip,
                                    custom.IsOn, on => _settings.SetCustomModeOn(id, on), [opens], _customFamily, cutsLine: true);
         OpensOnClick(head, () => OpenEditor(id));
-        var moves = new MenuFlyout();
+        var menu = new MenuFlyout();
         void Offer(string title, int steps)
         {
             if (!ModeList.CanMove(id, steps, modes)) return;
             var item = new MenuFlyoutItem { Text = title };
             item.Click += (_, _) => MoveMode(id, steps);
-            moves.Items.Add(item);
+            menu.Items.Add(item);
         }
         Offer(L("上移", "Move up"), -1);
         Offer(L("下移", "Move down"), 1);
-        if (moves.Items.Count > 0) head.ContextFlyout = moves;
+        var duplicate = new MenuFlyoutItem { Text = L("创建副本", "Duplicate"), IsEnabled = modes.Count < CustomModes.Limit };
+        duplicate.Click += (_, _) => DuplicateMode(id);
+        menu.Items.Add(duplicate);
+        if (!duplicate.IsEnabled)
+        {
+            // Why it's off, under it: a menu's item that's off has no tooltip.
+            var why = CustomModeProblem.Full.Message();
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(duplicate, why);
+            menu.Items.Add(new MenuFlyoutItem { Text = why, IsEnabled = false });
+        }
+        head.ContextFlyout = menu;
         _ownRows[id] = (row, opens);
         var holder = new StackPanel { Children = { head } };
         if (action is { } refused && _recordingAction == refused && _actionRecorder.Message is { } message)
         {
-            var why = Ui.Text(message, TextRole.Detail, Brand.WarningBrush, wrap: true);
-            why.Margin = new Thickness(ModeTextInset, 0, 0, Space.S);
-            holder.Children.Add(why);
+            var refusal = Ui.Text(message, TextRole.Detail, Brand.WarningBrush, wrap: true);
+            refusal.Margin = new Thickness(ModeTextInset, 0, 0, Space.S);
+            holder.Children.Add(refusal);
         }
         return holder;
     }
@@ -654,6 +660,21 @@ public sealed class ShortcutPage : PageBase
         {
             if (_ownRows.TryGetValue(id, out var own)) own.Opens?.Focus(FocusState.Programmatic);
             Announce(this, said, important: false);
+        });
+    }
+
+    /// <summary>
+    /// A copy right after the mode, everything it has but its key (WO-202); the copy's row has the focus, and Narrator says its
+    /// name.
+    /// </summary>
+    private void DuplicateMode(string id)
+    {
+        if (_settings.DuplicateCustomMode(id) is not { } made) return;
+        // After the page has drawn itself again.
+        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+        {
+            if (_ownRows.TryGetValue(made.Id, out var own)) own.Opens?.Focus(FocusState.Programmatic);
+            Announce(this, L($"已添加副本“{made.Name}”", $"“{made.Name}” added as a copy"), important: false);
         });
     }
 
@@ -716,7 +737,7 @@ public sealed class ShortcutPage : PageBase
 
     /// <summary>
     /// What New mode offers beside modes of the speaker's own (WO-188; the examples were tiles on the page for good before): a
-    /// blank mode, then the examples, a line of what each asks for under its name. One that's a mode already says "Added" and
+    /// blank mode, then the examples, a line of what each makes under its name (WO-202). One that's a mode already says "Added" and
     /// can't be picked. Nothing is made until <paramref name="pick"/> has one (null: a blank mode). The arrow keys go
     /// through it. As macOS' <c>ModeChooser</c>.
     /// </summary>
@@ -728,20 +749,20 @@ public sealed class ShortcutPage : PageBase
         rows.Children.Add(new Border { Height = 1, Background = Sheet.HairlineBrush, Margin = new Thickness(Space.XS) });
         foreach (var example in ModeList.Examples(CustomModes.Starters, _settings.CustomModes))
         {
-            rows.Children.Add(ChooserRow(Glyphs.Sparkle, example.Name, FirstLine(example.Instruction), example.IsAdded, () => pick(example)));
+            rows.Children.Add(ChooserRow(Glyphs.Sparkle, example.Name, example.Line, example.IsAdded, () => pick(example), example.Instruction));
         }
         return rows;
     }
 
     private const double ChooserWidth = 340;
 
-    /// <summary>A row of the chooser: its glyph, its name and one line; the whole row is the button.</summary>
-    private static Button ChooserRow(string glyph, string title, string text, bool isAdded, Action pick)
+    /// <summary>A row of the chooser: its glyph, its name and one line; the whole row is the button. An example's tooltip is its whole instruction.</summary>
+    private static Button ChooserRow(string glyph, string title, string text, bool isAdded, Action pick, string? tip = null)
     {
         var icon = Ui.Icon(glyph, IconSize.Medium, isAdded ? Sheet.SecondaryBrush : PageHue.Brush(SettingsPage.Keys));
         icon.Width = IconSize.Large;
         icon.VerticalAlignment = VerticalAlignment.Center;
-        var line = TrimAudit.Expected(Ui.Text(text, TextRole.Detail, Sheet.SecondaryBrush));
+        var line = Ui.Text(text, TextRole.Detail, Sheet.SecondaryBrush);
         line.MaxLines = 1;
         line.TextTrimming = TextTrimming.CharacterEllipsis;
         var texts = new StackPanel
@@ -781,7 +802,7 @@ public sealed class ShortcutPage : PageBase
             IsEnabled = !isAdded,
         };
         button.Resources["ButtonBackgroundDisabled"] = transparent;
-        ToolTipService.SetToolTip(button, text);
+        ToolTipService.SetToolTip(button, tip ?? text);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, title);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(button, isAdded ? L("已添加", "Added") : text);
         button.Click += (_, _) => pick();
@@ -819,7 +840,7 @@ public sealed class ShortcutPage : PageBase
     }
 
     /// <summary>
-    /// A starter as a row (WO-169), while the speaker has no mode yet: its name, the first line of what it asks for, and a
+    /// A starter as a row (WO-169), while the speaker has no mode yet: its name, what it makes in a line (WO-202), and a
     /// plus. The whole row is the button, and makes a mode from it.
     /// </summary>
     private Button StarterRow(CustomModes.Starter starter)
@@ -827,7 +848,7 @@ public sealed class ShortcutPage : PageBase
         var icon = Ui.Icon(Glyphs.Sparkle, IconSize.Medium, Sheet.SecondaryBrush);
         icon.Width = IconSize.Large;
         icon.VerticalAlignment = VerticalAlignment.Center;
-        var line = TrimAudit.Expected(Ui.Text(FirstLine(starter.Instruction), TextRole.Detail, Sheet.SecondaryBrush));
+        var line = Ui.Text(starter.Line, TextRole.Detail, Sheet.SecondaryBrush);
         line.MaxLines = 1;
         line.TextTrimming = TextTrimming.CharacterEllipsis;
         var texts = new StackPanel
@@ -871,6 +892,7 @@ public sealed class ShortcutPage : PageBase
             BorderThickness = new Thickness(0),
         };
         ToolTipService.SetToolTip(button, starter.Instruction);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(button, starter.Line);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, L($"新建「{starter.Name}」", $"New “{starter.Name}”"));
         button.Click += (_, _) => MakeMode(starter.Name, starter.Instruction);
         return button;
@@ -1405,9 +1427,7 @@ public sealed class ShortcutPage : PageBase
                 links.Add(Named(Sheet.Link(L("清除", "Clear"), () => _settings.SetShortcut(action, null)), L("清除快捷键", "Clear shortcut")));
             }
         }
-        var row = ShortcutRow(action.Title(), ActionGlyph(action), action.Subtitle(), links, recording, ActionChip(action, shortcut, recording));
-        if (action.RowLine() is { } line) row.Subtitle = line;
-        return row;
+        return ShortcutRow(action.Title(), ActionGlyph(action), action.Subtitle(), links, recording, ActionChip(action, shortcut, recording));
     }
 
     /// <summary>

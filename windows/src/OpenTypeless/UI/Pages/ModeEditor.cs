@@ -11,7 +11,7 @@ namespace OpenTypeless.UI;
 
 /// <summary>
 /// What a mode of the speaker's own does and where it runs, on the page every mode has (<see cref="ModePage"/>, WO-194;
-/// WO-170: it was a fold in a column). On the left the name, with a counter from 20 / 24, and the instruction in a box 12 lines tall,
+/// WO-170: it was a fold in a column). On the left its sample (<see cref="FixedModeSample"/>, WO-201), the name, with a counter from 20 / 24, and the instruction in a box 12 lines tall,
 /// with a counter from 1,200 / 1,500 and a link to Style's About me (WO-186), and a trial of it (<see cref="TryIt"/>, WO-178); on the right whether it's on, its key (<see cref="ShowKey"/>, the page's own
 /// recorder), the apps it runs in (<see cref="ModeApps"/>), its context (WO-152), its model (WO-171), and Delete, which the
 /// page's list can undo. Each field is kept by itself as it's typed (<see cref="CustomModes.Edited"/>, WO-177); one that isn't
@@ -63,6 +63,15 @@ internal sealed class ModeEditor : UserControl
     private readonly PickerChoice _sameAsCleanUp = new();
     /// <summary>A trial of the mode, under its instruction (WO-178).</summary>
     private readonly TryIt _trial;
+    /// <summary>The top of its page (WO-201): its first complete example, or its last trial, or its starter's sample.</summary>
+    private readonly FixedModeSample _sample = new(isOwn: true);
+    /// <summary>What the last trial gave while the page is open.</summary>
+    private ModeExample? _tried;
+    /// <summary>
+    /// The sample of the starter the mode was made from, while its instruction is still the starter's as the page opens; it stays
+    /// as the instruction is changed.
+    /// </summary>
+    private readonly ModeSample? _starterSample;
 
     /// <summary>The mode's texts as they were kept last: a box that still has them follows the mode (WO-199).</summary>
     private string _keptName;
@@ -108,6 +117,8 @@ internal sealed class ModeEditor : UserControl
 
         // What it does.
         var text = new CardSection { Title = ModePage.Does };
+        _starterSample = ModeSamples.Starter(draft?.Instruction ?? mode.Instruction);
+        text.Body.Add(_sample);
         var nameRow = new CardRow
         {
             Title = L("名称", "Name"),
@@ -141,6 +152,11 @@ internal sealed class ModeEditor : UserControl
             Children = { head, EditorFade.Around(_instruction), _instructionProblem, new ModeExamplesSection(mode.Id) },
         });
         _trial = new TryIt(window, mode.Id);
+        _trial.Answered = pair =>
+        {
+            _tried = pair;
+            if (_settings.CustomModeById(Id) is { } now) ShowSample(now);
+        };
         text.Body.Add(_trial);
 
         // How it runs.
@@ -206,6 +222,7 @@ internal sealed class ModeEditor : UserControl
         FollowTexts(mode);
         ShowApps();
         ShowModel(mode);
+        ShowSample(mode);
     }
 
     /// <summary>
@@ -222,6 +239,8 @@ internal sealed class ModeEditor : UserControl
 
     /// <summary>A TextBox's text with its lines as they're kept.</summary>
     private static string Lines(string text) => text.Replace("\r\n", "\n").Replace('\r', '\n');
+
+    private void ShowSample(CustomMode mode) => _sample.Show(ModeSamples.Own(mode.Examples, _tried, _starterSample));
 
     /// <summary>Shows the mode's key's controls, and why the key just recorded was refused (null: it wasn't).</summary>
     public void ShowKey(UIElement controls, string? problem)

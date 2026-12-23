@@ -687,19 +687,19 @@ struct ShortcutPage: View {
 
     /// A custom mode's row (WO-169): `sparkles` in the page's hue, the name, the apps it runs in under it when there are any,
     /// its key's chip, its switch and a ›. A click anywhere else on it, or on the ›, opens its editor (WO-170). Its context
-    /// menu, and VoiceOver's actions on the ›, move it up and down (WO-188).
+    /// menu, and VoiceOver's actions on the ›, move it up and down (WO-188) and duplicate it (WO-202).
     private func customModeRow(_ custom: CustomMode) -> some View {
         let action = settings.slot(of: custom.id).flatMap { ShortcutAction.customMode($0) }
         let recording = action != nil && actionRecorder.isRecording && recordingAction == action
         let shortcut = action.flatMap { settings.shortcut(for: $0) }
         let id = custom.id
-        let moves = self.moves(of: custom)
+        let actions = self.moves(of: custom) + [duplicate(custom)]
         let isOn = Binding<Bool>(get: { self.settings.customMode(id: id)?.isOn ?? false },
                                  set: { self.settings.setCustomMode(id, on: $0) })
         return VStack(alignment: .leading, spacing: 0) {
             ModeLine(title: custom.name, symbol: "sparkles", page: .keys, line: appsLine(custom), cutsLine: true, isOn: isOn,
                      family: customFamily.member(id),
-                     end: .opens(focus: $focusedRow, row: id, action: { self.open(custom) }), actions: moves) {
+                     end: .opens(focus: $focusedRow, row: id, action: { self.open(custom) }), actions: actions) {
                 ShortcutChip(caps: shortcut?.keyCaps, recording: recording) {
                     if recording { self.actionRecorder.stop() } else if let action { self.record(action) }
                 }
@@ -714,7 +714,10 @@ struct ShortcutPage: View {
             }
         }
         .contextMenu {
-            ForEach(moves) { move in Button(move.title, action: move.perform) }
+            ForEach(actions) { item in
+                Button(item.title, action: item.perform).disabled(item.refusal != nil)
+                if let refusal = item.refusal { Text(refusal) }
+            }
         }
         .onDisappear { self.customFamily.remove(id) }
         .id(id)
@@ -731,6 +734,19 @@ struct ShortcutPage: View {
             moves.append(RowAction(title: L("下移", "Move down")) { self.move(custom, by: 1) })
         }
         return moves
+    }
+
+    /// Duplicate (WO-202): a copy right after the mode, everything it has but its key, on its row once it's there. Off, with the
+    /// reason, while there are as many modes as there can be.
+    private func duplicate(_ custom: CustomMode) -> RowAction {
+        let refusal = settings.customModes.count < CustomModes.limit ? nil : CustomModes.Problem.full.message
+        return RowAction(title: L("创建副本", "Duplicate"), refusal: refusal) {
+            if let refusal { return UndoNotes.say(refusal) }
+            let copy = withAnimation(Motion.reduced ? nil : Motion.quick) { self.settings.duplicateCustomMode(custom.id) }
+            guard let made = copy else { return }
+            self.focus(made.id)
+            UndoNotes.say(L("已添加副本“\(made.name)”", "“\(made.name)” added as a copy"))
+        }
     }
 
     /// Moves a mode in the list, which the panel, Apps and History's menu follow; VoiceOver says where it is now.
@@ -827,13 +843,13 @@ struct ShortcutPage: View {
         }
     }
 
-    /// The examples under New mode while the speaker has no mode yet, a row each with what it asks for; a click makes a mode
+    /// The examples under New mode while the speaker has no mode yet, a row each with what it makes; a click makes a mode
     /// from one and opens its editor. Beside modes of their own they're in New mode's chooser (WO-188).
     @ViewBuilder private var starters: some View {
         if settings.customModes.isEmpty {
             ForEach(CustomModes.starters, id: \.name) { starter in
                 CardDivider()
-                StarterRow(name: starter.name, line: CustomModeText.firstLine(starter.instruction)) {
+                StarterRow(name: starter.name, line: starter.line, instruction: starter.instruction) {
                     self.makeMode(name: starter.name, instruction: starter.instruction)
                 }
             }
@@ -952,8 +968,17 @@ struct ShortcutPage: View {
         CardSection(title: ModePageText.runs, landingSection: mode.title, content: rows)
     }
 
-    private func doesSection<Rows: View>(_ mode: HomeMode, @ViewBuilder rows: () -> Rows) -> some View {
-        CardSection(title: ModePageText.does, landingSection: mode.title, content: rows)
+    /// The left side of Ask, Edit selection and Translate (WO-201): the mode's sample, how it's used in one line, then
+    /// `rows`; what else there is to know (`help`) is in the "?" beside the heading.
+    private func doesSection<Rows: View>(_ mode: HomeMode, sample: ModeSample, use: String, help: String,
+                                         @ViewBuilder rows: () -> Rows) -> some View {
+        let more = rows()
+        return CardSection(title: ModePageText.does, help: help, landingSection: mode.title) {
+            FixedModeSample(sample: sample)
+            CardDivider()
+            ModeUse(line: use)
+            more
+        }
     }
 
     /// A refused key, or one that takes a shortcut every app knows, under its row.
@@ -967,7 +992,7 @@ struct ShortcutPage: View {
         }
     }
 
-    /// Dictate: the strengths with their example and a trial on the left; on the right its key (the Dictation shortcut's
+    /// Dictate: its sample, the strengths and a trial on the left; on the right its key (the Dictation shortcut's
     /// control), the model that cleans up, set on AI providers, and the way to About me and the writing style.
     private var dictatePage: some View {
         ModePage(title: HomeMode.dictate.title, backTo: backTo, yieldsEscape: recorder.isRecording || tries,
@@ -979,7 +1004,7 @@ struct ShortcutPage: View {
                 keyNote(recorder.message)
                 if settings.hotkey.shadowsCommonShortcut { keyNote(Self.shadowsText) }
                 CardDivider()
-                cleanUpModelRow
+                cleanUpModelRow(isAsked: settings.polishStrength != .off)
                 CardDivider()
                 HStack(spacing: 0) {
                     Button(L("你的偏好和风格", "Your preferences and style") + " ›") { self.navigation.page = .style }
@@ -991,12 +1016,12 @@ struct ShortcutPage: View {
         }
     }
 
-    /// The clean-up's model, and that it isn't asked while clean-up is off.
-    private var cleanUpModelRow: some View {
+    /// The clean-up's model, which answers in every built-in mode (WO-201), and the way to where it's set. `isAsked`: false for
+    /// Dictate while clean-up is off.
+    private func cleanUpModelRow(isAsked: Bool = true) -> some View {
         let provider = settings.polishProvider
         let model = ModelsPage.shortName(settings.polishModel, provider)
-        let line = settings.polishStrength == .off ? L("关闭整理时不使用", "Not used while clean-up is off")
-            : "\(model) · \(provider.displayName)"
+        let line = isAsked ? "\(model) · \(provider.displayName)" : L("关闭整理时不使用", "Not used while clean-up is off")
         return CardRow(title: L("整理模型", "Clean-up model"), subtitle: line, detailBelow: true) {
             Button(SettingsPage.ai.title + " ›") {
                 self.navigation.land(on: SettingsAnchor(page: .ai, section: ModelsPage.cleanUpTitle, row: ModelsPage.modelTitle))
@@ -1008,26 +1033,33 @@ struct ShortcutPage: View {
     private var askPage: some View {
         ModePage(title: HomeMode.ask.title, backTo: backTo, yieldsEscape: actionRecorder.isRecording,
                  back: { self.close(.ask) }) {
-            doesSection(.ask) {
-                ModeUse(line: ShortcutAction.ask.rowLine, help: ShortcutAction.ask.subtitle)
-            }
+            doesSection(.ask, sample: ModeSamples.ask, use: askLine, help: ShortcutAction.ask.subtitle) { EmptyView() }
         } runs: {
             runsSection(.ask) {
                 CardRow(title: L("按键", "Key")) { askKeyControls }
                 keyNote(refusal(of: .ask))
+                CardDivider()
+                cleanUpModelRow()
             }
         }
+    }
+
+    /// How Ask is used, with its key while it has one.
+    private var askLine: String {
+        guard let key = settings.shortcut(for: .ask)?.displayName else {
+            return L("设一个按键，按住它说出问题，答案显示在胶囊上方。", "Set a key, hold it and ask a question; the answer shows above the capsule.")
+        }
+        return L("按住 \(key) 说出问题，答案显示在胶囊上方。", "Hold \(key) and ask a question; the answer shows above the capsule.")
     }
 
     private var editPage: some View {
         let chord = settings.commandChord
         let key = settings.hotkey.displayName
         return ModePage(title: HomeMode.editSelection.title, backTo: backTo, back: { self.close(.editSelection) }) {
-            doesSection(.editSelection) {
-                ModeUse(line: L("选中文字，按住 \(key) 再按一下 \(chord.label)，说出怎么改。",
-                                "Select text, hold \(key), press \(chord.label), and say how to change it."),
-                        help: Self.editHelp(chord: chord.label))
-            }
+            doesSection(.editSelection, sample: ModeSamples.edit,
+                        use: L("选中文字，按住 \(key) 再按一下 \(chord.label)，说出怎么改。",
+                               "Select text, hold \(key), press \(chord.label), and say how to change it."),
+                        help: Self.editHelp) { EmptyView() }
         } runs: {
             runsSection(.editSelection) {
                 CardRow(title: L("开", "On"), isOn: $settings.commandModeEnabled)
@@ -1039,6 +1071,8 @@ struct ShortcutPage: View {
                         ForEach(TranslationChord.allCases, id: \.self) { Text($0.label).tag($0) }
                     }
                 }
+                CardDivider()
+                cleanUpModelRow()
             }
         }
     }
@@ -1047,9 +1081,9 @@ struct ShortcutPage: View {
         L("按住听写快捷键时按下它（左右两边都可以）", "Pressed while you hold the dictation shortcut (either side)")
     }
 
-    private static func editHelp(chord: String) -> String {
-        L("选中任意应用里的文字，按住听写快捷键时再按一下 \(chord)，说出怎么改（“正式一点”“翻译成英文”“修正语法”），松开后选中的文字就会被替换，可以用撤销恢复。问关于它的问题（“这是什么意思”），答案会显示并复制。没有选中文字时什么都不会改；密码框和终端不会被读取。",
-          "Select text in any app, hold the dictation shortcut and press \(chord) too, and say how to change it (“more formal”, “translate to English”, “fix the grammar”): when you let go, the selection is replaced, and Undo brings it back. Ask about it (“what does this mean”) and the answer is shown and copied. Nothing changes when no text is selected; password fields and terminals are never read.")
+    private static var editHelp: String {
+        L("比如说“正式一点”“翻译成英文”或“修正语法”，松开后选中的文字就会被替换，可以用撤销恢复。问关于它的问题（“这是什么意思”），答案会显示并复制。没有选中文字时什么都不会改；密码框和终端不会被读取。",
+          "Say for example “more formal”, “translate to English” or “fix the grammar”: when you let go, the selection is replaced, and Undo brings it back. Ask about it (“what does this mean”) and the answer is shown and copied. Nothing changes when no text is selected; password fields and terminals are never read.")
             + "\n\n" + L("想问任何问题（选没选中文字都行），用「提问」，它有自己的按键。",
                           "To ask about anything, selected or not, use Ask (its own key).")
     }
@@ -1060,11 +1094,11 @@ struct ShortcutPage: View {
         let chord = settings.translationChord
         let key = settings.hotkey.displayName
         return ModePage(title: HomeMode.translate.title, backTo: backTo, back: { self.close(.translate) }) {
-            doesSection(.translate) {
-                ModeUse(line: L("按住 \(key) 再按一下 \(chord.label)，然后说话；插入的是翻译。",
-                                "Hold \(key), press \(chord.label), and speak; the translation goes in."),
-                        help: L("说什么语言都可以，插入的是翻译。只需一次模型请求，和整理一样快；翻译不可用时，会改为插入整理后的原文。",
-                                "Speak in any language; what goes in is the translation. It takes one model request, as quick as a clean-up. When the translation can't be used, the cleaned-up original goes in instead."))
+            doesSection(.translate, sample: ModeSamples.translation(into: translationLanguageID),
+                        use: L("按住 \(key) 再按一下 \(chord.label)，然后说话；插入的是翻译。",
+                               "Hold \(key), press \(chord.label), and speak; the translation goes in."),
+                        help: L("说什么语言都可以。只需一次模型请求，和整理一样快；翻译不可用时，会改为插入整理后的原文。",
+                                "Speak in any language. It takes one model request, as quick as a clean-up. When the translation can't be used, the cleaned-up original goes in instead.")) {
                 CardDivider()
                 translationLanguageRows
             }
@@ -1077,6 +1111,8 @@ struct ShortcutPage: View {
                         ForEach(TranslationChord.allCases, id: \.self) { Text($0.label).tag($0) }
                     }
                 }
+                CardDivider()
+                cleanUpModelRow()
             }
         }
     }
@@ -1115,6 +1151,11 @@ struct ShortcutPage: View {
         return name.prefix(1).uppercased() + name.dropFirst()
     }
 
+    /// The language translations go into as `TranslationTarget` takes it: a listed one's code, or the name typed for another.
+    private var translationLanguageID: String {
+        settings.translationLanguage == AppSettings.otherTranslationLanguage ? settings.translationOtherLanguage : settings.translationLanguage
+    }
+
     /// The language translations go into, in the app's language (WO-111: "→ Englisch", as the panel says it); another
     /// language by the name typed for it.
     private var translationTarget: String {
@@ -1142,7 +1183,7 @@ struct ShortcutPage: View {
                 })
             }
         }
-        return ShortcutRow(icon: Self.symbol(for: action), title: action.title, subtitle: action.rowLine, help: action.subtitle,
+        return ShortcutRow(icon: Self.symbol(for: action), title: action.title, help: action.subtitle,
                            actions: actions,
                            revealed: recording) {
             ShortcutChip(caps: shortcut?.keyCaps, recording: recording) {
@@ -1243,6 +1284,8 @@ struct ShortcutPage: View {
 private struct RowAction: Identifiable {
     let title: String
     var label: String? = nil
+    /// Why it can't be done now: off in a menu with this under it, and said when VoiceOver asks for it (WO-202).
+    var refusal: String? = nil
     let perform: () -> Void
 
     var id: String { title }
@@ -1664,13 +1707,6 @@ private final class HeldKeyWatcher: ObservableObject {
 
 /// What a custom mode's row and editor say about its text.
 enum CustomModeText {
-    /// The instruction's first line that has something on it: the row's line, cut to one line where it's drawn.
-    static func firstLine(_ instruction: String) -> String {
-        instruction.split(whereSeparator: \.isNewline)
-            .map { $0.trimmingCharacters(in: .whitespaces) }
-            .first { !$0.isEmpty } ?? ""
-    }
-
     /// "20 / 24": shown once `count` reaches `from`, so a short name or instruction has no number beside it.
     static func counter(_ count: Int, limit: Int, from: Int) -> String? {
         guard count >= from else { return nil }
@@ -1700,11 +1736,13 @@ enum CustomModeText {
     }
 }
 
-/// A starter as a row (WO-169), while the speaker has no mode yet: its name, the first line of what it asks for, and a plus.
+/// A starter as a row (WO-169), while the speaker has no mode yet: its name, what it makes in a line (WO-202), and a plus.
 /// The whole row is the button.
 private struct StarterRow: View {
     let name: String
     let line: String
+    /// All of what it asks for, in the tooltip.
+    let instruction: String
     let make: () -> Void
     @State private var hovering = false
 
@@ -1722,7 +1760,7 @@ private struct StarterRow: View {
                         .foregroundStyle(Sheet.secondary)
                         .lineLimit(1)
                         .truncationMode(.tail)
-                        .fitProbe(line, .detail, expected: true)
+                        .fitProbe(line, .detail)
                 }
                 Spacer(minLength: 0)
                 Image(systemName: "plus")
@@ -1736,7 +1774,7 @@ private struct StarterRow: View {
         }
         .buttonStyle(.plain)
         .onHover { self.hovering = $0 }
-        .help(line)
+        .help(instruction)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(L("新建「\(name)」", "New “\(name)”"))
         .accessibilityHint(line)
@@ -1746,7 +1784,7 @@ private struct StarterRow: View {
 }
 
 /// What New mode offers beside modes of the speaker's own (WO-188, in a popover on its row; the examples were tiles on the
-/// page for good before): a blank mode, then the examples, a line of what each asks for under its name. One that's a mode
+/// page for good before): a blank mode, then the examples, a line of what each makes under its name (WO-202). One that's a mode
 /// already says "Added" and can't be picked. Nothing is made until `pick` has one (nil: a blank mode).
 private struct ModeChooser: View {
     static let width: CGFloat = 340
@@ -1761,8 +1799,8 @@ private struct ModeChooser: View {
             }
             SheetHairline().padding(Space.xs)
             ForEach(examples) { example in
-                ChooserRow(symbol: "sparkles", title: example.name, line: CustomModeText.firstLine(example.instruction),
-                           isAdded: example.isAdded) {
+                ChooserRow(symbol: "sparkles", title: example.name, line: example.line,
+                           tip: example.instruction, isAdded: example.isAdded) {
                     self.pick(example)
                 }
             }
@@ -1779,6 +1817,8 @@ private struct ChooserRow: View {
     let symbol: String
     let title: String
     let line: String
+    /// The tooltip, when it isn't the line: an example's whole instruction.
+    var tip: String? = nil
     let isAdded: Bool
     let pick: () -> Void
     @State private var hovering = false
@@ -1798,7 +1838,7 @@ private struct ChooserRow: View {
                         .foregroundStyle(Sheet.secondary)
                         .lineLimit(1)
                         .truncationMode(.tail)
-                        .fitProbe(line, .detail, expected: true)
+                        .fitProbe(line, .detail)
                 }
                 Spacer(minLength: 0)
                 if isAdded {
@@ -1819,7 +1859,7 @@ private struct ChooserRow: View {
         .allowsHitTesting(!isAdded)
         .disabled(isAdded)
         .onHover { self.hovering = $0 }
-        .help(line)
+        .help(tip ?? line)
         .accessibilityLabel(title)
         .accessibilityValue(isAdded ? L("已添加", "Added") : line)
     }

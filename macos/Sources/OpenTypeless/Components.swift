@@ -803,4 +803,7 @@ enum UiLines {
     static var strengthSampleLight: String { L("那个我觉得我们周五发吧。", "So I think we should ship it Friday.") }
     static var strengthSampleStandard: String { L("我觉得我们周五发吧。", "I think we should ship it Friday.") }
     static var strengthSamplePolished: String { L("我觉得我们可以周五发布。", "I think we should ship it on Friday.") }
+    /// What a trial starts with while there's no dictation to try (WO-201: another sentence than the strengths', which stands on
+    /// the same page).
+    static var trialSampleRaw: String { L("嗯那个你能不能，呃，午饭前把幻灯片发我", "um could you, uh, send me the slides before lunch") }
 }

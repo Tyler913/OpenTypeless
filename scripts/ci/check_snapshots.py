@@ -244,9 +244,10 @@ NEW_MODE_PICTURE = "keys-new-mode-{language}.png"
 # `keys-mode-examples-<lang>.png`).
 MODE_EXAMPLES_PICTURE = "keys-mode-examples-{language}.png"
 # Then the built-in modes' pages (WO-194), as their rows open them, at that size: Dictate's with a made-up trial, Ask's,
-# Edit selection's and Translate's; and Dictate's in German, there and at the minimum, its sides stacked.
+# Edit selection's and Translate's; and Dictate's in German, there and at the minimum, its sides stacked, and Ask's in
+# German at the minimum (WO-201).
 MODE_PAGES_PICTURES = ("keys-dictate-en.png", "keys-ask-en.png", "keys-edit-en.png", "keys-translate-en.png",
-                       "keys-dictate-de.png", "narrow-de-keys-dictate.png")
+                       "keys-dictate-de.png", "narrow-de-keys-dictate.png", "narrow-de-keys-ask.png")
 
 # Ask and sync switched on (WO-84), wide, after the page's `wide-*` (and crowded, long) pictures, in every off-screen scenario: the
 # Keys & modes page with the Ask shortcut set (`shortcut-ask-set-<lang>.png`), History on a sample question

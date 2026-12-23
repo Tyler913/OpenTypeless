@@ -567,11 +567,14 @@ public enum CustomModes {
     /// answers once it has failed (WO-165). The result has one part; its text is empty and its fallback says why when the
     /// answer can't go in. Throws when no answer came back. `deadline`: the first-token deadline, for a test;
     /// `firstTokenTimeout`'s otherwise. `meter`: told what each request is billed at, for a run that's stopped (WO-167).
+    /// The answer is looked at before it's handed back (WO-205, `ModeAnswerCheck`): what certainly isn't part of it comes
+    /// off, and the result's `fault` says what may be wrong. `starred`: the words to always get right.
     public static func run(
         transcript: String,
         primary: PolishRoute,
         backup: PolishRoute?,
         deadline: Double? = nil,
+        starred: [String] = [],
         meter: RequestMeter? = nil,
         onPartial: (@Sendable (String) -> Void)? = nil
     ) async throws -> SegmentedPolishResult {
@@ -593,11 +596,17 @@ public enum CustomModes {
             throw APIError.from(error)
         }
         if Task.isCancelled { throw APIError.cancelled }
-        let unusable = fallback(answer.result)
-        let text = unusable == nil ? answer.result.text.trimmingCharacters(in: .whitespacesAndNewlines) : ""
+        var unusable = fallback(answer.result)
+        var checked = ModeAnswerCheck.Checked(text: "", fault: nil)
+        if unusable == nil {
+            checked = ModeAnswerCheck.checked(answer.result.text, said: transcript, options: primary.options, starred: starred)
+            if checked.text.isEmpty { unusable = .failed }
+        }
         let part = SegmentedPolishResult.Part(transcript: transcript, answer: answer, fallback: unusable, error: nil)
-        return SegmentedPolishResult(text: text, parts: [part], firstTokenSeconds: answer.firstTokenSeconds,
-                                     totalSeconds: ProcessInfo.processInfo.systemUptime - start)
+        var result = SegmentedPolishResult(text: checked.text, parts: [part], firstTokenSeconds: answer.firstTokenSeconds,
+                                           totalSeconds: ProcessInfo.processInfo.systemUptime - start)
+        result.fault = checked.fault
+        return result
     }
 }
 

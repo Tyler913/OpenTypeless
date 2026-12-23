@@ -338,6 +338,7 @@ public sealed partial class SessionController
             record.CustomModeName = null;
             record.CustomModeId = null;
         }
+        record.ModeFault = redoMode == null ? null : result?.Fault?.RawValue();
         record.Status = DictationStatus.Done;
         record.Error = null;
         // Copied, so a {cursor} has nowhere to go; the clipboard is read before the copy replaces it. A file's text has no
@@ -349,8 +350,9 @@ public sealed partial class SessionController
         TextInserter.CopyToClipboard(expanded);
         Note($"redo {saved.Id} → copied");
         ShowRedoNotice(new HudPhase.Copied());
-        // WO-165: as after a dictation in the mode.
-        if (redoMode != null && result != null && _modeBackupNotices.Notice(redoMode, _settings.PolishProvider, result) is { } told)
+        // WO-205, WO-165: as after a dictation in the mode.
+        if (redoMode != null && result != null
+            && (result.Fault?.Note() ?? _modeBackupNotices.Notice(redoMode, _settings.PolishProvider, result)) is { } told)
         {
             Hud.ShowWhenFree(new HudPhase.Error(told), 3);
         }

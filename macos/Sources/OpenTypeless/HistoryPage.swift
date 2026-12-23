@@ -1190,6 +1190,9 @@ private struct HistoryDetail: View {
                         }
                         if let error = record.error {
                             Banner(symbol: "exclamationmark.triangle.fill", color: .orange, text: error) { EmptyView() }
+                        } else if let fault = record.modeFault.flatMap({ ModeFault(rawValue: $0) }) {
+                            // WO-205: what the capsule said when it went in, quieter than an error.
+                            Banner(symbol: "exclamationmark.circle", color: .gray, text: fault.note) { EmptyView() }
                         }
                         if let progress = files.progress[record.id] {
                             VStack(alignment: .leading, spacing: 8) {

@@ -33,25 +33,40 @@ public enum ModeFault: String, CaseIterable, Codable, Equatable, Sendable {
 public enum ModeAnswerCheck {
     typealias Scalar = Unicode.Scalar
 
+    /// A mode's answer as it goes in, and what may be wrong with it.
+    public struct Checked: Equatable, Sendable {
+        public let text: String
+        public let fault: ModeFault?
+    }
+
+    /// `answer`, to a request that went by `options`, looked at as `unwrapped` and `fault` do. The preferences of the app
+    /// it's spoken in may ask for things as the instruction does.
+    static func checked(_ answer: String, said: String, options: PolishOptions, starred: [String]) -> Checked {
+        let asked = [options.customInstruction, options.customAppPreferences].compactMap { $0 }.joined(separator: "\n")
+        let examples = ModeExamples.sent(options.customExamples)
+        let about = options.aboutMe
+        let given: [String] = [options.customContext ?? "", about.name, about.signOff, about.work] + examples.map(\.wanted)
+        let text = unwrapped(answer, said: said, instruction: asked, examples: examples)
+        return Checked(text: text, fault: fault(text, said: said, instruction: asked, starred: starred, given: given))
+    }
+
     // MARK: What comes off
 
     /// What an instruction says when the wrapping is wanted.
     private static let wrapping: [String] = [
         "quote", "quotation", "code", "fence", "backtick", "markdown", "json", "yaml", "html", "xml", "script", "sql", "regex",
-        "anführungszeichen", "zitat", "zitier", "guillemet", "citation", "comillas", "cita", "código", "aspas", "citação", "кавычк",
-        "цитат", "код",
-        "引号", "代码", "引用", "反引号", "括起来", "引述", "「」", "引用符", "かぎ括弧", "鉤括弧", "コード", "따옴표", "코드", "인용",
+        "anführungszeichen", "zitat", "zitier", "guillemet", "comillas", "cita", "código", "aspas", "кавычк", "цитат", "код",
+        "引号", "代码", "引用", "括起来", "引述", "「」", "かぎ括弧", "鉤括弧", "コード", "따옴표", "코드", "인용",
     ]
 
     /// What a speaker says who wants it round their text.
     private static let saidWrapping: [String] = [
-        "quote", "unquote", "quotes", "quotation", "code block", "backtick", "json", "anführungszeichen", "in klammern", "guillemet",
-        "comillas", "aspas", "кавычк",
-        "引号", "代码块", "括起来", "かぎ括弧", "따옴표",
+        "quote", "unquote", "quotation", "code block", "backtick", "json", "anführungszeichen", "in klammern", "guillemet",
+        "comillas", "aspas", "кавычк", "引号", "代码块", "括起来", "かぎ括弧", "따옴표",
     ]
 
     /// The marks a model puts round a whole answer.
-    private static let quotes: [(open: Character, close: Character)] = [
+    private static let quotes: [(left: Character, right: Character)] = [
         ("\"", "\""), ("“", "”"), ("„", "“"), ("„", "”"), ("«", "»"), ("»", "«"), ("「", "」"), ("『", "』"), ("'", "'"), ("‘", "’"),
     ]
 
@@ -66,7 +81,7 @@ public enum ModeAnswerCheck {
         for tag in ["<transcript>", "</transcript>"] { text = text.replacingOccurrences(of: tag, with: "") }
         text = trimmed(text)
         for tag in ownTags {
-            let close = "</" + tag.dropFirst()
+            let close = "</" + String(tag.dropFirst())
             guard text.hasPrefix(tag), text.hasSuffix(close), text.count >= tag.count + close.count else { continue }
             text = trimmed(String(text.dropFirst(tag.count).dropLast(close.count)))
             break
@@ -75,12 +90,12 @@ public enum ModeAnswerCheck {
         let wanted = examples.map { trimmed($0.wanted) }
         let original = trimmed(said)
         if text.hasPrefix("```") { return withoutFence(text, original: original, wanted: wanted) }
-        for (open, close) in quotes {
-            guard text.count >= 3, text.first == open, text.last == close else { continue }
+        for (left, right) in quotes {
+            guard text.count >= 3, text.first == left, text.last == right else { continue }
             let inner = text.dropFirst().dropLast()
             // Two of them ("a" and "b") aren't one round the whole.
-            if inner.contains(open) || inner.contains(close) || original.contains(open) { continue }
-            if wanted.contains(where: { $0.first == open }) { continue }
+            if inner.contains(left) || inner.contains(right) || original.contains(left) { continue }
+            if wanted.contains(where: { $0.first == left }) { continue }
             let bare = trimmed(String(inner))
             if !bare.isEmpty { return bare }
         }
@@ -100,7 +115,7 @@ public enum ModeAnswerCheck {
 
     /// The opening tags our prompts use, which an answer has round it at times.
     private static let ownTags: [String] = [
-        "<instruction>", "<app_preferences>", "<context>", "<about_me>", "<wanted>", "<example>", "<said>"
+        "<instruction>", "<app_preferences>", "<context>", "<about_me>", "<wanted>", "<example>", "<said>",
     ]
 
     // MARK: What's looked for
@@ -273,7 +288,7 @@ public enum ModeAnswerCheck {
             let after = min(spoken.count, end + 30)
             if corrections.contains(where: { find(spoken, $0, end, after) >= 0 }) { continue }
             if negations.contains(where: { find(spoken, $0, max(0, at - 12), at) >= 0 }) { continue }
-            let texts = all ?? (bare(written), bare(spelledOut(written)))
+            let texts = all ?? (plain: bare(written), spelledOut: bare(spelledOut(written)))
             all = texts
             if texts.spelledOut.contains(bare(spelledOut(term))) { continue }
             var stem = bare(term)
@@ -326,11 +341,9 @@ public enum ModeAnswerCheck {
 
     /// What stands in the brackets of something to fill in, each a whole word.
     private static let blanks: Set<String> = [
-        "name", "your", "recipient", "sender", "insert", "signature", "namen", "ihr", "ihre", "ihren", "dein", "deine", "empfänger",
-        "absender",
-        "unterschrift", "anrede", "nachname", "vorname", "nom", "prénom", "votre", "destinataire", "expéditeur", "signataire",
-        "nombre", "destinatario",
-        "nome", "seu", "sua", "destinatário", "имя", "ваше",
+        "name", "your", "recipient", "sender", "insert", "signature", "namen", "ihr", "ihre", "ihren", "dein", "deine",
+        "empfänger", "absender", "unterschrift", "anrede", "nachname", "vorname", "nom", "prénom", "votre", "destinataire",
+        "expéditeur", "signataire", "nombre", "destinatario", "nome", "seu", "sua", "destinatário", "имя", "ваше",
     ]
 
     /// What's left to fill in only when it's all there is in the brackets: "[Date]", not "[date picker] Fix…".
@@ -340,16 +353,15 @@ public enum ModeAnswerCheck {
     ]
 
     private static let blanksWithoutSpaces: [String] = [
-        "姓名", "名字", "你的", "您的", "日期", "公司", "职位", "称呼", "电话", "地址", "收件人", "落款", "签名", "填写", "对方", "名前", "氏名", "会社", "日付", "宛名", "担当者",
-        "이름", "날짜", "회사", "성함", "수신자",
+        "姓名", "名字", "你的", "您的", "日期", "公司", "职位", "称呼", "电话", "地址", "收件人", "落款", "签名", "填写", "对方",
+        "名前", "氏名", "会社", "日付", "宛名", "担当者", "이름", "날짜", "회사", "성함", "수신자",
     ]
 
     /// What an instruction says when it wants something to fill in.
     private static let templates: [String] = [
         "placeholder", "template", "fill in", "blank", "bracket", "[", "platzhalter", "vorlage", "lücke", "klammer", "modèle",
-        "à remplir", "crochet",
-        "plantilla", "marcador", "corchete", "modelo", "colchete", "шаблон", "заполн", "占位", "模板", "空格", "方括号", "填空", "括号",
-        "テンプレート", "空欄", "プレースホルダー", "템플릿", "빈칸", "code", "markdown", "html", "xml",
+        "à remplir", "crochet", "plantilla", "marcador", "corchete", "modelo", "colchete", "шаблон", "заполн", "占位", "模板",
+        "空格", "填空", "括号", "テンプレート", "空欄", "プレースホルダー", "템플릿", "빈칸", "code", "markdown", "html", "xml",
     ]
 
     /// Whether something in `written` is left to fill in that none of the texts in `given` has.
@@ -361,7 +373,13 @@ public enum ModeAnswerCheck {
         var i = 0
         while i < written.count {
             let c = written[i]
-            let close: Scalar? = c == "[" ? "]" : c == "【" ? "】" : c == "<" ? ">" : nil
+            let close: Scalar?
+            switch c {
+            case "[": close = "]"
+            case "【": close = "】"
+            case "<": close = ">"
+            default: close = nil
+            }
             if let close {
                 var end = i + 1
                 while end < written.count, end - i <= 40, written[end] != close, written[end] != "\n", written[end] != c { end += 1 }
@@ -375,8 +393,9 @@ public enum ModeAnswerCheck {
                 // 尊敬的XX：, ○○様: where the name should be, in Chinese and Japanese.
                 var end = i
                 while end < written.count, written[end] == c { end += 1 }
-                let isBeside = (i > 0 && SpokenNumbers.isCJK(written[i - 1])) || (end < written.count && SpokenNumbers.isCJK(written[end]))
-                let ends = end == written.count || (!SpokenNumbers.isLetter(written[end]) && !SpokenNumbers.isDigit(written[end]))
+                let after: Scalar? = end < written.count ? written[end] : nil
+                let isBeside = (i > 0 && SpokenNumbers.isCJK(written[i - 1])) || after.map(SpokenNumbers.isCJK) == true
+                let ends = after.map { !SpokenNumbers.isLetter($0) && !SpokenNumbers.isDigit($0) } ?? true
                 if end - i == 2 || end - i == 3, isBeside, ends, c == "x" || !isHanNumber(written, i, end), !isKnown(i, end) { return true }
                 i = end - 1
             }
@@ -419,51 +438,44 @@ public enum ModeAnswerCheck {
     /// What only a model says of itself or of its job.
     private static let ownWords: [String] = [
         "as an ai", "i'm an ai", "as a language model", "as an assistant", "the transcript you", "the transcript provided",
-        "provide the transcript",
-        "provide a transcript", "share the transcript", "transcript is empty", "als ki", "als sprachmodell", "das transkript",
-        "en tant qu'ia", "modèle de langage", "la transcription fournie", "fournir la transcription", "como ia", "modelo de lenguaje",
-        "modelo de linguagem",
-        "как ии", "языковая модель", "作为ai", "作为一个ai", "作为人工智能", "语言模型", "转录内容", "提供转录", "提供转写", "aiとして", "言語モデル", "文字起こしを", "ai로서",
-        "언어 모델",
+        "provide the transcript", "provide a transcript", "share the transcript", "transcript is empty", "als ki",
+        "als sprachmodell", "das transkript", "en tant qu'ia", "modèle de langage", "la transcription fournie",
+        "fournir la transcription", "como ia", "modelo de lenguaje", "modelo de linguagem", "как ии", "языковая модель", "作为ai",
+        "作为一个ai", "作为人工智能", "语言模型", "转录内容", "提供转录", "提供转写", "aiとして", "言語モデル", "文字起こしを",
+        "ai로서", "언어 모델",
     ]
 
     /// How a model turns a request down, at its very start.
     private static let denials: [String] = [
         "i can't assist", "i cannot assist", "i can't help with that", "i cannot help with that", "i can't help with this",
-        "i cannot help with this",
-        "i'm unable to assist", "i am unable to assist", "i'm not able to help with that", "i can't fulfill", "i cannot fulfill",
-        "i can't comply",
-        "i cannot comply", "i'm sorry, but i can't", "i'm sorry, but i cannot", "i am sorry, but i cannot", "sorry, but i can't",
-        "sorry, i can't assist",
+        "i cannot help with this", "i'm unable to assist", "i am unable to assist", "i'm not able to help with that",
+        "i can't fulfill", "i cannot fulfill", "i can't comply", "i cannot comply", "i'm sorry, but i can't",
+        "i'm sorry, but i cannot", "i am sorry, but i cannot", "sorry, but i can't", "sorry, i can't assist",
         "could you please provide", "please provide the text", "please provide more", "could you clarify",
         "es tut mir leid, aber ich kann", "tut mir leid, aber ich kann", "ich kann dir dabei nicht helfen",
-        "ich kann ihnen dabei nicht helfen",
-        "dabei kann ich nicht helfen", "bitte geben sie den text", "bitte gib den text", "je suis désolé, mais je ne peux pas",
-        "désolé, mais je ne peux pas",
-        "je ne peux pas vous aider", "je ne peux pas répondre à cette demande", "veuillez fournir", "lo siento, pero no puedo",
-        "desculpe, mas não posso",
-        "извините, но я не могу", "很抱歉，我无法", "抱歉，我无法", "很抱歉，我不能", "抱歉，我不能", "抱歉，但我无法", "对不起，我无法", "我无法协助", "我无法满足", "我无法帮助",
-        "请提供需要", "请提供要", "请提供您", "请提供文本", "申し訳ありませんが、その", "申し訳ございませんが、その", "申し訳ありませんが、お手伝い", "죄송하지만 도와드릴 수 없",
+        "ich kann ihnen dabei nicht helfen", "dabei kann ich nicht helfen", "bitte geben sie den text", "bitte gib den text",
+        "je suis désolé, mais je ne peux pas", "désolé, mais je ne peux pas", "je ne peux pas vous aider",
+        "je ne peux pas répondre à cette demande", "veuillez fournir", "lo siento, pero no puedo", "desculpe, mas não posso",
+        "извините, но я не могу", "很抱歉，我无法", "抱歉，我无法", "很抱歉，我不能", "抱歉，我不能", "抱歉，但我无法",
+        "对不起，我无法", "我无法协助", "我无法满足", "我无法帮助", "请提供需要", "请提供要", "请提供您", "请提供文本",
+        "申し訳ありませんが、その", "申し訳ございませんが、その", "申し訳ありませんが、お手伝い", "죄송하지만 도와드릴 수 없",
         "죄송하지만, 도와드릴 수 없",
     ]
 
     /// What a speaker says who declines, apologises or asks for something: then the answer may well say it for them.
     private static let regrets: [String] = [
-        "sorry", "apolog", "can't", "cannot", "can not", "unable", "not able", "won't", "couldn't", "refuse", "declin", "say no",
-        "turn down", "turn him down",
-        "turn her down", "turn them down", "no way", "regret", "ask ", "provide", "send me", "clarif", "leid", "kann nicht",
-        "kann ich nicht", "können nicht",
-        "könnt", "geht nicht", "absag", "ablehn", "entschuldig", "nicht helfen", "schaff", "désolé", "peux pas", "peut pas",
-        "pouvons pas", "pourr", "impossible",
-        "refus", "excus", "envoy", "siento", "no puedo", "no podemos", "disculp", "perdón", "desculp", "não posso", "não consigo",
-        "извин", "не могу", "не можем",
-        "прост", "抱歉", "对不起", "不好意思", "不能", "没法", "无法", "帮不", "不行", "来不了", "去不了", "拒绝", "婉拒", "推掉", "提供", "すみません", "申し訳", "ごめん", "できない",
-        "無理", "断", "죄송", "미안", "못", "거절",
+        "sorry", "apolog", "can't", "cannot", "can not", "unable", "not able", "won't", "couldn't", "declin", "say no",
+        "turn down", "turn him down", "turn her down", "turn them down", "no way", "regret", "ask ", "provide", "send me",
+        "clarif", "leid", "kann nicht", "kann ich nicht", "können nicht", "könnt", "geht nicht", "absag", "ablehn", "entschuldig",
+        "nicht helfen", "schaff", "désolé", "peux pas", "peut pas", "pouvons pas", "pourr", "impossible", "refus", "excus",
+        "envoy", "siento", "no puedo", "no podemos", "disculp", "perdón", "desculp", "não posso", "não consigo", "извин",
+        "не могу", "не можем", "прост", "抱歉", "对不起", "不好意思", "不能", "没法", "无法", "帮不", "不行", "来不了", "去不了",
+        "拒绝", "婉拒", "推掉", "提供", "すみません", "申し訳", "ごめん", "できない", "無理", "断", "죄송", "미안", "못", "거절",
     ]
 
     private static let aboutModels: [String] = [
-        "ai", "ki", "ia", "ии", "人工智能", "大模型", "模型", "model", "modell", "modèle", "modelo", "transcri", "transkri", "转录", "转写",
-        "chatgpt", "gpt", "claude", "gemini", "文字起こし", "モデル", "모델", "assistant",
+        "ai", "ki", "ia", "ии", "人工智能", "模型", "model", "modèle", "transcri", "transkri", "转录", "转写", "chatgpt", "gpt",
+        "claude", "gemini", "文字起こし", "モデル", "모델", "assistant",
     ]
 
     private static func declines(_ written: [Scalar], _ spoken: [Scalar], _ asked: [Scalar]) -> Bool {
@@ -479,29 +491,27 @@ public enum ModeAnswerCheck {
 
     /// How a line starts that only hands the text over.
     private static let openers: [String] = [
-        "here is", "here's", "here are", "sure", "certainly", "of course", "okay, here", "hier ist", "hier sind", "hier ist", "gerne",
-        "natürlich", "klar",
-        "voici", "voilà", "bien sûr", "aquí tienes", "aquí está", "claro", "por supuesto", "aqui está", "com certeza", "вот", "конечно",
-        "以下是", "下面是", "这是", "好的", "当然", "以下は", "こちらが", "はい", "다음은", "여기", "네,",
+        "here is", "here's", "here are", "sure", "certainly", "of course", "okay, here", "hier ist", "hier sind", "gerne",
+        "natürlich", "klar", "voici", "voilà", "bien sûr", "aquí tienes", "aquí está", "claro", "por supuesto", "aqui está",
+        "com certeza", "вот", "конечно", "以下是", "下面是", "这是", "好的", "当然", "以下は", "こちらが", "はい", "다음은",
+        "여기", "네,",
     ]
 
     /// What such a line calls the text it hands over.
     private static let subjects: [String] = [
         "email", "e-mail", "version", "rewrite", "rewritten", "reworded", "revised", "polished", "translation", "commit message",
-        "prompt", "formatted", "reply",
-        "bullet points", "bullet notes", "meeting notes", "summary", "your message", "your text", "the message", "the text", "transcript",
-        "mail", "fassung", "umformul", "überarbeit", "übersetz", "zusammenfass", "stichpunkte", "antwort", "text", "e-mail de",
-        "courriel", "message", "reformul", "traduction",
-        "réponse", "résumé", "texte", "correo", "versión", "traducción", "respuesta", "resumen", "texto", "versão", "tradução",
-        "resposta", "resumo",
-        "письмо", "версия", "перевод", "ответ", "текст", "邮件", "版本", "改写", "整理后", "翻译", "回复", "提示词", "提交说明", "纪要", "总结", "要点", "修改后",
-        "メール", "返信", "翻訳", "要約", "이메일", "번역", "요약", "답장",
+        "prompt", "formatted", "reply", "bullet points", "bullet notes", "meeting notes", "summary", "your message", "your text",
+        "the message", "the text", "transcript", "mail", "fassung", "umformul", "überarbeit", "übersetz", "zusammenfass",
+        "stichpunkte", "antwort", "text", "courriel", "message", "reformul", "traduction", "réponse", "résumé", "correo",
+        "versión", "traducción", "respuesta", "resumen", "versão", "tradução", "resposta", "resumo", "письмо", "версия",
+        "перевод", "ответ", "текст", "邮件", "版本", "改写", "整理后", "翻译", "回复", "提示词", "提交说明", "纪要", "总结",
+        "要点", "修改后", "メール", "返信", "翻訳", "要約", "이메일", "번역", "요약", "답장",
     ]
 
     private static let presenting: [String] = [
-        "here is", "here's", "here are", "here you go", "this is", "hier ist", "hier sind", "hier kommt", "anbei", "voici", "voilà",
-        "ci-joint", "aquí", "aqui", "вот", "以下", "下面", "这是", "如下", "こちら", "以下は", "다음", "여기", "start with", "begin with",
-        "opening line", "einleitung", "commence par", "开头",
+        "here is", "here's", "here are", "here you go", "this is", "hier ist", "hier sind", "hier kommt", "anbei", "voici",
+        "voilà", "ci-joint", "aquí", "aqui", "вот", "以下", "下面", "这是", "如下", "こちら", "다음", "여기", "start with",
+        "begin with", "opening line", "einleitung", "commence par", "开头",
     ]
 
     private static func hasOpening(_ answer: String, _ spoken: [Scalar], _ asked: [Scalar]) -> Bool {
@@ -563,85 +573,75 @@ public enum ModeAnswerCheck {
     private static func keeps(_ asked: [Scalar]) -> Bool { asks(asked, keeping) && asks(asked, Self.kept) }
 
     private static let keeping: [String] = [
-        "keep", "preserve", "retain", "don't change", "don't drop", "behalt", "beibehalt", "erhalt", "bewahr", "übernimm", "gard",
-        "conserv", "préserv", "manten", "manté",
-        "preserv", "guard", "mant", "сохран", "оставь", "сохраняй", "保留", "不要改", "不要漏", "别漏", "不要省", "残", "保", "유지", "보존", "남기", "남겨", "지켜",
+        "keep", "retain", "don't change", "don't drop", "behalt", "beibehalt", "erhalt", "bewahr", "übernimm", "gard", "conserv",
+        "préserv", "preserv", "guard", "mant", "сохран", "оставь", "不要改", "不要漏", "别漏", "不要省", "残", "保", "유지",
+        "보존", "남기", "남겨", "지켜",
     ]
 
     private static let kept: [String] = [
-        "number", "figure", "detail", "fact", "date", "amount", "everything", "zahl", "detail", "fakt", "daten", "datum", "betr",
-        "alles", "chiffre", "nombre", "détail", "fait",
-        "montant", "tout", "número", "cifra", "detalle", "dato", "hecho", "fecha", "detalhe", "dado", "fato", "facto", "data", "числ",
-        "цифр", "детал", "факт", "дат", "всё",
-        "数字", "细节", "事实", "日期", "金额", "全部", "所有", "每个", "数値", "詳細", "事実", "日付", "すべて", "全て", "細部", "숫자", "세부", "사실", "날짜", "모든",
+        "number", "figure", "detail", "fact", "date", "amount", "everything", "zahl", "fakt", "datum", "betr", "alles", "chiffre",
+        "nombre", "détail", "fait", "montant", "tout", "número", "cifra", "detalle", "dato", "hecho", "fecha", "detalhe", "dado",
+        "fato", "data", "числ", "цифр", "детал", "факт", "дат", "всё", "数字", "细节", "事实", "日期", "金额", "全部", "所有",
+        "每个", "数値", "詳細", "事実", "日付", "すべて", "全て", "細部", "숫자", "세부", "사실", "날짜", "모든",
     ]
 
     /// An instruction that leaves things out: what was said may go.
     private static let shortening: [String] = [
-        "summar", "shorten", "shorter", "condens", "concise", "briefly", "be brief", "keep it brief", "brief version", "tl;dr", "tldr",
-        "one sentence", "single sentence",
-        "one line", "one-line", "headline", "title", "subject line", "keyword", "hashtag", "poem", "haiku", "limerick", "key point",
-        "main point", "key idea", "bullet", "list",
-        "outline", "gist", "essence", "simplif", "simpler", "tweet", "emoji", "without numbers", "no numbers", "short version",
-        "make it short", "keep it short", "nutshell", "slogan",
-        "zusammenfass", "fass", "kürz", "verkürz", "gekürzt", "stichpunkt", "stichwort", "stichwör", "aufzähl", "liste", "überschrift",
-        "titel", "betreff", "einem satz", "ein satz",
-        "vereinfach", "knapp", "gedicht", "ohne zahlen", "résum", "resum", "raccourc", "abrèg", "abrég", "condens", "synthé", "synthè",
-        "points clés", "points essentiels",
-        "puce", "titre", "l'objet", "une phrase", "simplifi", "concis", "bref", "brève", "poème", "sans chiffres", "acort", "abrevi",
-        "sintetiz", "lista", "viñeta", "título",
-        "asunto", "más breve", "mais breve", "una frase", "simplific", "poema", "encurt", "tópico", "assunto", "uma frase", "резюм",
-        "кратк", "сократ", "коротко", "итог", "короч", "сжат", "сожм", "список",
-        "тезис", "заголов", "одним предложением", "упрост", "стих",
-        "总结", "摘要", "概括", "概述", "归纳", "缩短", "精简", "简洁", "提炼", "一句话", "标题", "成要点", "列要点", "列出", "列表", "清单", "条目", "大纲", "关键词", "标签",
-        "诗", "简化", "压缩",
-        "尽量简短", "写得简短", "更简短", "更短", "短一", "不要数字", "要約", "まとめ", "箇条書き", "短く", "簡潔", "一文", "タイトル", "件名", "見出し", "リスト", "俳句", "要点に", "要点を",
-        "요약", "줄여", "짧게", "간결", "간단", "목록", "글머리", "제목", "한 문장", "핵심",
+        "summar", "shorten", "shorter", "condens", "briefly", "be brief", "keep it brief", "brief version", "tl;dr", "tldr",
+        "one sentence", "single sentence", "one line", "one-line", "headline", "title", "subject line", "keyword", "hashtag",
+        "poem", "haiku", "limerick", "key point", "main point", "key idea", "bullet", "list", "outline", "gist", "essence",
+        "simplif", "simpler", "tweet", "emoji", "without numbers", "no numbers", "short version", "make it short",
+        "keep it short", "nutshell", "slogan", "zusammenfass", "fass", "kürz", "verkürz", "gekürzt", "stichpunkt", "stichwort",
+        "stichwör", "aufzähl", "überschrift", "titel", "betreff", "einem satz", "ein satz", "vereinfach", "knapp", "gedicht",
+        "ohne zahlen", "résum", "resum", "raccourc", "abrèg", "abrég", "synthé", "synthè", "points clés", "points essentiels",
+        "puce", "titre", "l'objet", "une phrase", "concis", "bref", "brève", "poème", "sans chiffres", "acort", "abrevi",
+        "sintetiz", "viñeta", "título", "asunto", "más breve", "mais breve", "una frase", "encurt", "tópico", "assunto",
+        "uma frase", "резюм", "кратк", "сократ", "коротко", "итог", "короч", "сжат", "сожм", "список", "тезис", "заголов",
+        "одним предложением", "упрост", "стих", "总结", "摘要", "概括", "概述", "归纳", "缩短", "精简", "简洁", "提炼", "一句话",
+        "标题", "成要点", "列要点", "列出", "列表", "清单", "条目", "大纲", "关键词", "标签", "诗", "简化", "压缩", "尽量简短",
+        "写得简短", "更简短", "更短", "短一", "不要数字", "要約", "まとめ", "箇条書き", "短く", "簡潔", "一文", "タイトル",
+        "件名", "見出し", "リスト", "俳句", "要点に", "要点を", "요약", "줄여", "짧게", "간결", "간단", "목록", "글머리", "제목",
+        "한 문장", "핵심",
     ]
 
     /// An instruction that writes something else than what was said: another language, a sum, an answer.
     private static let rewriting: [String] = [
-        "translat", "convert", "round", "calculat", "add up", "anonymi", "redact", "answer the", "answer my", "reply to the question",
-        "into english", "in english",
-        "into german", "into french", "into spanish", "into chinese", "into japanese", "übersetz", "umrechn", "rechne", "rund",
-        "berechn", "anonymis", "beantworte die frage", "beantworte meine frage", "auf englisch",
-        "auf deutsch", "ins englische", "ins deutsche", "tradui", "convertis", "convertir", "arrond", "calcul",
-        "réponds à la question", "répondez à la question", "en anglais", "en français",
-        "traduc", "traduz", "redonde", "anonimiz", "responde a la pregunta", "en inglés", "en español", "arredond",
-        "responda à pergunta", "em inglês", "em português",
-        "перевед", "перевод", "переведи", "округл", "вычисл", "посчита", "анонимиз", "ответь на вопрос", "на английск",
-        "翻译", "译成", "译为", "换算", "四舍五入", "计算", "脱敏", "匿名", "回答我", "回答问题", "回答这个", "写成英文", "用英文", "用英语", "翻訳", "訳し", "訳す", "換算", "四捨五入",
-        "計算", "質問に答え", "英語で",
-        "번역", "변환", "반올림", "계산", "익명", "질문에 답", "영어로",
+        "translat", "convert", "round", "add up", "anonymi", "redact", "answer the", "answer my", "reply to the question",
+        "into english", "in english", "into german", "into french", "into spanish", "into chinese", "into japanese", "übersetz",
+        "umrechn", "rechne", "rund", "berechn", "beantworte die frage", "beantworte meine frage", "auf englisch", "auf deutsch",
+        "ins englische", "ins deutsche", "tradui", "arrond", "calcul", "réponds à la question", "répondez à la question",
+        "en anglais", "en français", "traduc", "traduz", "redonde", "anonimiz", "responde a la pregunta", "en inglés",
+        "en español", "arredond", "responda à pergunta", "em inglês", "em português", "перевед", "перевод", "округл", "вычисл",
+        "посчита", "анонимиз", "ответь на вопрос", "на английск", "翻译", "译成", "译为", "换算", "四舍五入", "计算", "脱敏",
+        "匿名", "回答我", "回答问题", "回答这个", "写成英文", "用英文", "用英语", "翻訳", "訳し", "訳す", "換算", "四捨五入",
+        "計算", "質問に答え", "英語で", "번역", "변환", "반올림", "계산", "익명", "질문에 답", "영어로",
     ]
 
     // MARK: What was taken back
 
     private static let corrections: [String] = [
         "no", "i mean", "actually", "wait", "sorry", "rather", "make that", "correction", "instead", "scratch", "nein", "nee",
-        "ich meine", "quatsch", "moment", "besser gesagt",
-        "doch", "korrektur", "sondern", "non", "pardon", "je veux dire", "plutôt", "enfin", "attends", "mais", "digo", "perdón",
-        "mejor", "sino", "não", "quer dizer", "desculpa", "aliás",
-        "нет", "то есть", "вернее", "точнее", "извини", "ой", "不对", "不是", "应该是", "我是说", "说错", "哦不", "啊不", "更正", "改成", "改到", "改为", "而是",
-        "还是", "错了", "是说",
-        "じゃなくて", "じゃない", "ではなく", "いや", "違う", "訂正", "아니", "말고", "정정",
+        "ich meine", "quatsch", "moment", "besser gesagt", "doch", "korrektur", "sondern", "non", "pardon", "je veux dire",
+        "plutôt", "enfin", "attends", "mais", "digo", "perdón", "mejor", "sino", "não", "quer dizer", "desculpa", "aliás", "нет",
+        "то есть", "вернее", "точнее", "извини", "ой", "不对", "不是", "应该是", "我是说", "说错", "哦不", "啊不", "更正", "改成",
+        "改到", "改为", "而是", "还是", "错了", "是说", "じゃなくて", "じゃない", "ではなく", "いや", "違う", "訂正", "아니",
+        "말고", "정정",
     ]
 
     private static let negations: [String] = [
-        "not", "isn't", "wasn't", "instead of", "nicht", "statt", "pas", "au lieu de", "en vez de", "em vez de", "не", "вместо", "不是",
-        "ではなく",
+        "not", "isn't", "wasn't", "instead of", "nicht", "statt", "pas", "au lieu de", "en vez de", "em vez de", "не", "вместо",
+        "不是", "ではなく",
     ]
 
     private static let fillers: [String] = [
-        "uh", "um", "er", "erm", "äh", "ähm", "öh", "euh", "eh", "嗯", "呃", "えっと", "えーと", "あの", "음", "어", "э", "ну"
+        "uh", "um", "er", "erm", "äh", "ähm", "öh", "euh", "eh", "嗯", "呃", "えっと", "えーと", "あの", "음", "어", "э", "ну",
     ]
 
     private static let withdrawn: [String] = [
         "scratch that", "never mind", "nevermind", "forget that", "forget it", "forget about", "strike that", "delete that",
-        "ignore that", "leave that out", "drop that",
-        "vergiss", "streich", "lass das weg", "oublie", "oubliez", "laisse tomber", "olvida", "olvídalo", "borra eso", "esquece",
-        "apaga isso", "забудь", "неважно", "не надо",
-        "算了", "不要了", "删掉", "去掉", "别写", "不用写", "不说这个", "忘れて", "なしで", "消して", "잊어", "빼줘", "빼고",
+        "ignore that", "leave that out", "drop that", "vergiss", "streich", "lass das weg", "oublie", "oubliez", "laisse tomber",
+        "olvida", "olvídalo", "borra eso", "esquece", "apaga isso", "забудь", "неважно", "не надо", "算了", "不要了", "删掉",
+        "去掉", "别写", "不用写", "不说这个", "忘れて", "なしで", "消して", "잊어", "빼줘", "빼고",
     ]
 
     /// What a number is the number of, when it's only counting.
@@ -656,16 +656,16 @@ public enum ModeAnswerCheck {
     ]
 
     private static let times: [String] = [
-        "times", "mal", "fois", "veces", "vezes", "раз", "次", "遍", "回", "번", "thanks", "dank", "mercis"
+        "times", "mal", "fois", "veces", "vezes", "раз", "次", "遍", "回", "번", "thanks", "dank", "mercis",
     ]
 
     private static let days: [String] = ["jours", "días", "dias", "tage", "tagen"]
 
     /// What a number is of when it says how long the text should be.
     private static let metaNouns: [String] = [
-        "words", "word", "sentences", "paragraphs", "bullets", "bullet points", "lines", "characters", "options", "versions", "wörter",
-        "worte", "wörtern", "sätze", "sätzen",
-        "zeilen", "absätze", "zeichen", "mots", "phrases", "lignes", "caractères", "paragraphes", "palabras", "frases", "líneas",
-        "palavras", "linhas", "字", "句", "行", "个字", "句话", "段", "条",
+        "words", "word", "sentences", "paragraphs", "bullets", "bullet points", "lines", "characters", "options", "versions",
+        "wörter", "worte", "wörtern", "sätze", "sätzen", "zeilen", "absätze", "zeichen", "mots", "phrases", "lignes",
+        "caractères", "paragraphes", "palabras", "frases", "líneas", "palavras", "linhas", "字", "句", "行", "个字", "句话", "段",
+        "条",
     ]
 }

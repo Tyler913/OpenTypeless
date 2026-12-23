@@ -143,7 +143,7 @@ internal static class SpokenNumbers
     [
         "st", "nd", "rd", "th", "er", "e", "ème", "eme", "re", "de", "ste", "ten", "te", "ter", "am", "pm", "h", "hr", "hrs", "min", "s", "sec",
         "ms", "km", "kg", "g", "m", "cm", "mm", "l", "ml", "kb", "mb", "gb", "tb", "x", "c", "f", "b", "º", "ª", "o", "a", "p", "w", "y", "d",
-        "usd", "eur", "€", "uhr", "kwh", "kw", "v", "%", "fach", "x", "mal", "er", "ers", "시", "분", "월", "일", "년", "명", "개", "원",
+        "usd", "eur", "€", "uhr", "kwh", "kw", "v", "%", "fach", "mal", "ers", "시", "분", "월", "일", "년", "명", "개", "원",
     ];
 
     // MARK: Reading
@@ -499,7 +499,8 @@ internal static class SpokenNumbers
             }
             return [];
         }
-        if (language != "de") return [];
+        // Most words are no number: one look at how it starts, before its endings are tried.
+        if (language != "de" || !values.Keys.Any(name => word.StartsWith(name, StringComparison.Ordinal))) return [];
         foreach (var ending in new[] { "", "sten", "ster", "stes", "ste", "ten", "ter", "tes", "te", "en", "er", "es", "e" })
         {
             if (!word.EndsWith(ending, StringComparison.Ordinal) || word.Length - ending.Length < 3) continue;

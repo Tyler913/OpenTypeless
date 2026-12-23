@@ -1498,6 +1498,7 @@ public sealed partial class SessionController
         var custom = record.IsCustom ? _settings.CustomModeById(record.CustomModeId) : null;
         var customName = record.CustomModeName ?? custom?.Name ?? "";
         var customFailed = record.IsCustom && custom == null;
+        record.ModeFault = null;
         if (custom != null && !string.IsNullOrWhiteSpace(body))
         {
             StopCursorContextRead();
@@ -1566,6 +1567,8 @@ public sealed partial class SessionController
                     NoteTiming(answer, modeAhead, record, "custom mode");
                     text = answer.Text;
                     record.PolishedText = layout.Around(answer.Text);
+                    record.ModeFault = answer.Fault?.RawValue();
+                    if (record.ModeFault is { } fault) Note($"custom mode: likely fault ({fault})");
                     record.Status = DictationStatus.Done;
                     // The text going in is the mode's rewrite: edits to it say nothing about what was misheard.
                     translated = true;
@@ -1786,9 +1789,10 @@ public sealed partial class SessionController
             var delivery = await Deliver(layout.Around(text), notice, generation, dictation, token, watchEdits: !translated,
                                          caret: snippetResult.CaretFromEnd > 0 ? (expanded, snippetResult.CaretFromEnd) : default((string, int)?));
             if (record.Timing != null) record.Timing.Delivery = delivery;
-            // WO-165: the backup answered for the mode's own model: said after what the capsule says about the text itself.
+            // WO-205: a likely fault in the mode's answer; WO-165: the backup answered for the mode's own model. Said after what
+            // the capsule says about the text itself, the fault first: the other one waits for the next dictation in the mode.
             if (custom != null && !customFailed && polished != null && !token.IsCancellationRequested
-                && _modeBackupNotices.Notice(custom, _settings.PolishProvider, polished) is { } told)
+                && (polished.Fault?.Note() ?? _modeBackupNotices.Notice(custom, _settings.PolishProvider, polished)) is { } told)
             {
                 Hud.ShowWhenFree(new HudPhase.Error(told), 3);
             }
@@ -2130,7 +2134,7 @@ public sealed partial class SessionController
                                                            CancellationToken token, string context = "", RequestMeter? meter = null)
     {
         var (primary, backup) = CustomRoutes(mode, dictation, context);
-        return await CustomModes.Run(body, primary, backup, onPartial, token, meter: meter);
+        return await CustomModes.Run(body, primary, backup, onPartial, token, meter: meter, starred: _settings.StarredWords);
     }
 
     /// <summary>

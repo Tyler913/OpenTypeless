@@ -1334,6 +1334,7 @@ final class SessionController: ObservableObject {
         let custom = record.isCustom ? settings.customMode(id: record.customModeID) : nil
         let customName = record.customModeName ?? custom?.name ?? ""
         var customFailed = record.isCustom && custom == nil
+        record.modeFault = nil
         if let custom, !layout.body.allSatisfy(\.isWhitespace) {
             stopCursorContextRead()
             // WO-152: the context the mode takes, of this recording only (a retry sends none). Never logged.
@@ -1401,6 +1402,8 @@ final class SessionController: ObservableObject {
                     noteTiming(of: outcome, ahead: ahead, in: &record, what: "custom mode")
                     text = outcome.text
                     record.polishedText = layout.around(outcome.text)
+                    record.modeFault = outcome.fault?.rawValue
+                    if let fault = outcome.fault { note("custom mode: likely fault (\(fault.rawValue))") }
                     record.status = .done
                     // The text going in is the mode's rewrite: edits to it say nothing about what was misheard.
                     translated = true
@@ -1597,9 +1600,11 @@ final class SessionController: ObservableObject {
             record.timing?.delivery = await deliver(layout.around(text), notice: notice, generation: generation,
                                                     dictation: dictation, watchEdits: !translated,
                                                     caret: snippetResult.caretFromEnd > 0 ? (expanded: expanded, fromEnd: snippetResult.caretFromEnd) : nil)
-            // WO-165: the backup answered for the mode's own model: said after what the capsule says about the text itself.
+            // WO-205: a likely fault in the mode's answer; WO-165: the backup answered for the mode's own model. Said after what
+            // the capsule says about the text itself, the fault first: the other one waits for the next dictation in the mode.
             if let custom, !customFailed, let polished, !Task.isCancelled,
-               let told = modeBackupNotices.notice(for: custom, provider: settings.polishProvider, answer: polished) {
+               let told = polished.fault?.note
+                   ?? modeBackupNotices.notice(for: custom, provider: settings.polishProvider, answer: polished) {
                 hud.showWhenFree(.error(told), autoHideAfter: 3)
             }
         }
@@ -1911,8 +1916,8 @@ final class SessionController: ObservableObject {
                               meter: RequestMeter? = nil,
                               onPartial: (@Sendable (String) -> Void)? = nil) async throws -> SegmentedPolishResult {
         let routes = try customRoutes(mode: mode, dictation: dictation, context: context)
-        return try await CustomModes.run(transcript: body, primary: routes.primary, backup: routes.backup, meter: meter,
-                                         onPartial: onPartial)
+        return try await CustomModes.run(transcript: body, primary: routes.primary, backup: routes.backup,
+                                         starred: settings.starredWords, meter: meter, onPartial: onPartial)
     }
 
     /// The routes a mode's request goes by: the clean-up's provider with the mode's own model (WO-161) or the clean-up's,
@@ -3087,6 +3092,7 @@ final class SessionController: ObservableObject {
             record.customModeName = nil
             record.customModeID = nil
         }
+        record.modeFault = redoMode == nil ? nil : result?.fault?.rawValue
         record.status = .done
         record.error = nil
         // Copied, so a {cursor} has nowhere to go; the clipboard is read before the copy replaces it. A file's text has no
@@ -3099,9 +3105,10 @@ final class SessionController: ObservableObject {
         TextInserter.copyToClipboard(expanded)
         note("redo \(saved.id) → copied")
         showRedoNotice(.copied)
-        // WO-165: as after a dictation in the mode.
+        // WO-205, WO-165: as after a dictation in the mode.
         if let redoMode, let result,
-           let told = modeBackupNotices.notice(for: redoMode, provider: settings.polishProvider, answer: result) {
+           let told = result.fault?.note
+               ?? modeBackupNotices.notice(for: redoMode, provider: settings.polishProvider, answer: result) {
             hud.showWhenFree(.error(told), autoHideAfter: 3)
         }
     }
@@ -3207,7 +3214,7 @@ final class SessionController: ObservableObject {
         guard case let .answered(answer) = outcome else { return outcome }
         return .answered(Trial.Answer(text: layout.around(VocabularyEntry.replace(answer.text, pairs: pairs).text),
                                       model: answer.model, provider: answer.provider, seconds: answer.seconds,
-                                      isPartial: answer.isPartial, cost: answer.cost))
+                                      isPartial: answer.isPartial, cost: answer.cost, fault: answer.fault))
     }
 
     /// Counts a trial's requests in the month's spend, and gives back what they cost where each of them has its usage and a

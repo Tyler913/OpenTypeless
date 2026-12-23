@@ -135,6 +135,31 @@ final class CustomModeServer: URLProtocol {
         #expect(system.first?.contains("<instruction>\n\(Self.instruction)\n</instruction>") == true)
     }
 
+    /// WO-205: what isn't part of the answer comes off, and what may be wrong with it is said beside it.
+    @Test func theAnswerIsLookedAtBeforeItGoesIn() async throws {
+        CustomModeServer.reset(text: "```\nHi Sam, the meeting has moved.\n```", fails: false)
+        var primary = CustomModeServer.route("m", instruction: Self.instruction)
+        var outcome = try await CustomModes.run(transcript: "tell sam the meeting moved to 4:30", primary: primary, backup: nil,
+                                                starred: ["Sam"])
+        #expect(outcome.text == "Hi Sam, the meeting has moved.")
+        #expect(outcome.fault == .number)
+        outcome = try await CustomModes.run(transcript: "tell priya the meeting moved", primary: primary, backup: nil,
+                                            starred: ["Priya"])
+        #expect(outcome.fault == .word)
+        outcome = try await CustomModes.run(transcript: "tell sam the meeting moved", primary: primary, backup: nil,
+                                            starred: ["Priya"])
+        #expect(outcome.fault == nil)
+        // What the app's preferences ask for counts as the instruction's.
+        primary.options.customAppPreferences = "Put it in a code block."
+        outcome = try await CustomModes.run(transcript: "tell sam the meeting moved", primary: primary, backup: nil)
+        #expect(outcome.text.hasPrefix("```"))
+        // Nothing but our own tags is no answer.
+        CustomModeServer.reset(text: "<transcript></transcript>", fails: false)
+        outcome = try await CustomModes.run(transcript: "tell sam the meeting moved", primary: primary, backup: nil)
+        #expect(outcome.fallbacks.first?.fallback == .failed)
+        #expect(outcome.fault == nil)
+    }
+
     @Test func failingProviderFallsBackToTheCleanUp() async throws {
         _ = heldSlotOne()
         CustomModeServer.reset(text: "", fails: true)

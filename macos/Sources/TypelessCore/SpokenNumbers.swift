@@ -145,12 +145,10 @@ enum SpokenNumbers {
 
     /// What may be attached to digits without making a name of them.
     private static let attached: Set<String> = [
-        "st", "nd", "rd", "th", "er", "e", "ème", "eme", "re", "de", "ste", "ten", "te", "ter", "am", "pm", "h", "hr", "hrs", "min", "s",
-        "sec",
-        "ms", "km", "kg", "g", "m", "cm", "mm", "l", "ml", "kb", "mb", "gb", "tb", "x", "c", "f", "b", "º", "ª", "o", "a", "p", "w", "y",
-        "d",
-        "usd", "eur", "€", "uhr", "kwh", "kw", "v", "%", "fach", "x", "mal", "er", "ers", "시", "분", "월", "일", "년", "명", "개", "원",
-    
+        "st", "nd", "rd", "th", "er", "e", "ème", "eme", "re", "de", "ste", "ten", "te", "ter", "am", "pm", "h", "hr", "hrs",
+        "min", "s", "sec", "ms", "km", "kg", "g", "m", "cm", "mm", "l", "ml", "kb", "mb", "gb", "tb", "x", "c", "f", "b",
+        "º", "ª", "o", "a", "p", "w", "y", "d", "usd", "eur", "€", "uhr", "kwh", "kw", "v", "%", "fach", "mal", "ers", "시",
+        "분", "월", "일", "년", "명", "개", "원",
     ]
 
     // MARK: Reading
@@ -240,7 +238,7 @@ enum SpokenNumbers {
         let separator: Scalar = end < text.count ? text[end] : "\0"
         let next = after(text, end)
         let isMark = separator == "," || separator == "."
-        let groups = isMark || separator == "'" || separator == " " || separator == "\u{A0}" || separator == "\u{202F}" || separator == "\u{2009}"
+        let groups = isMark || separator == "'" || (separator != "\t" && isSpace(separator))
         if separator == ":" || separator == "h", next == end + 3, end - start <= 2 {
             // A time: "3:30", "15h30", with its seconds.
             parts.append((end + 1, next))
@@ -383,7 +381,7 @@ enum SpokenNumbers {
         var end = from
         var factor: Int64 = 1
         while end < text.count, hanFactor(text[end]) > 0 {
-            factor *= hanFactor(text[end])
+            factor = factor &* hanFactor(text[end])
             end += 1
         }
         var total = single &* factor
@@ -511,7 +509,8 @@ enum SpokenNumbers {
             }
             return []
         }
-        guard language == "de" else { return [] }
+        // Most words are no number: one look at how it starts, before its endings are tried.
+        guard language == "de", values.keys.contains(where: { word.hasPrefix($0) }) else { return [] }
         let strong = ["", "sten", "ster", "stes", "ste", "ten", "ter", "tes", "te"]
         for ending in strong + ["en", "er", "es", "e"] {
             guard word.hasSuffix(ending), word.count - ending.count >= 3 else { continue }
@@ -744,7 +743,6 @@ enum SpokenNumbers {
         ["august", "aug", "août", "agosto"], ["september", "sep", "sept", "septembre", "septiembre", "setembro"],
         ["october", "oct", "oktober", "okt", "octobre", "octubre", "outubro"], ["november", "nov", "novembre", "noviembre", "novembro"],
         ["december", "dec", "dezember", "dez", "décembre", "déc", "diciembre", "dezembro"],
-    
     ]
 
     private static let halves: Set<String> = [

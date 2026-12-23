@@ -86,6 +86,8 @@ struct DictationRecord: Codable, Identifiable, Equatable {
     var customModeName: String?
     /// The custom mode's `id`, so a retry runs the same mode again while it's there (and cleans up otherwise).
     var customModeID: String?
+    /// What may be wrong with the mode's answer that went in (WO-205, `ModeFault`'s raw value); nil when nothing was found.
+    var modeFault: String?
     /// What went in before the last Redo replaced it, as 3.19.0 kept it (WO-136): read, never written any more. An entry
     /// that has it reads it as its one earlier version (`versions`), and loses it the first time it's redone again.
     var redoneFrom: String?
@@ -141,6 +143,7 @@ struct DictationRecord: Codable, Identifiable, Equatable {
             customModeID = version.customModeID
         }
         versionLabel = version.label
+        modeFault = nil
         status = .done
         error = nil
     }

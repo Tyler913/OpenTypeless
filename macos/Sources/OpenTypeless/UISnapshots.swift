@@ -526,7 +526,7 @@ enum UISnapshots {
         window.backgroundColor = .clear
         window.contentView = view
         window.orderFrontRegardless()
-        defer { window.orderOut(nil) }
+        defer { retire(window) }
         view.frame = NSRect(origin: .zero, size: size)
         // The page scrolls 0.15 s after it appears, the row's probe 0.3 s after the row does.
         settle(view)
@@ -1011,7 +1011,7 @@ enum UISnapshots {
         window.backgroundColor = .clear
         window.contentView = view
         window.orderFrontRegardless()
-        defer { window.orderOut(nil) }
+        defer { retire(window) }
         view.frame = NSRect(origin: .zero, size: size)
         settle(view)
         if let scrollView = pageScrollView(in: view) {
@@ -1568,6 +1568,21 @@ enum UISnapshots {
     /// `--live` run captures the real window once, at its own size.
     private static func save(_ view: NSView, sizes: [(size: NSSize, url: URL?)], titled: Bool = false,
                              scrolledToEnd: (size: NSSize, url: URL)? = nil) throws {
+        try autoreleasepool { try draw(view, sizes: sizes, titled: titled, scrolledToEnd: scrolledToEnd) }
+    }
+
+    /// Takes a finished picture's view out of its window (WO-197). Views left in windows that were only ordered out go on
+    /// following the settings, and a change of the UI's language builds a whole page again (`SettingsDetailView`'s id).
+    /// `narrow-de-history-long.png` turns the UI to German and back, so every page drawn before it was built again twice:
+    /// in that picture's time (10 s on Apple silicon, 26 s on Intel) and in the next one's.
+    private static func retire(_ window: NSWindow) {
+        window.orderOut(nil)
+        window.contentView = NSView()
+    }
+
+    /// `save`'s work, with a pool of its own, so what AppKit kept for the picture goes with it.
+    private static func draw(_ view: NSView, sizes: [(size: NSSize, url: URL?)], titled: Bool,
+                             scrolledToEnd: (size: NSSize, url: URL)?) throws {
         guard let size = sizes.first?.size else { return }
         // What the views laid out before this one placed isn't in its pictures.
         FitProbe.reset()
@@ -1593,7 +1608,7 @@ enum UISnapshots {
             return
         }
         window.orderFrontRegardless()
-        defer { window.orderOut(nil) }
+        defer { retire(window) }
         for (size, url) in sizes {
             let layoutPicture = layoutPage != nil && url?.lastPathComponent.hasPrefix("default-") == true
             window.setContentSize(size)

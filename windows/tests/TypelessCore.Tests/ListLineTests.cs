@@ -32,6 +32,20 @@ public class ListLineTests
         }
     }
 
+    /// <summary>WO-197: a list's entry is made of the start of a long dictation; a short one is whole.</summary>
+    [Fact]
+    public void AnEntryTakesTheStart()
+    {
+        Assert.Equal(ListLine.Of("For the release:\n- Update the changelog"), ListLine.StartOf("For the release:\n- Update the changelog"));
+        var whole = new string('a', ListLine.StartLength);
+        Assert.Equal(whole, ListLine.StartOf(whole));
+        Assert.Equal(whole, ListLine.StartOf(whole + "b"));
+        // Counted in code points, and never cut inside one.
+        var faces = string.Concat(Enumerable.Repeat("\U0001F600", ListLine.StartLength));
+        Assert.Equal(faces, ListLine.StartOf(faces));
+        Assert.Equal(faces, ListLine.StartOf(faces + "b"));
+    }
+
     /// <summary>WO-182: the panel's hint breaks only after its "·".</summary>
     [Fact]
     public void SharedHints()

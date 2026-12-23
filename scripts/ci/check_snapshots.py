@@ -226,9 +226,9 @@ APPS_MODE_PAGE = "apps"
 APPS_MODE_PICTURE = "apps-mode-{language}.png"
 # Then the same page as it opens for the user, every app closed (WO-173).
 APPS_CLOSED_PICTURE = "apps-closed-{language}.png"
-# And Keys & modes at the size the window opens at with the sample Email reply's fold open, its Context on "Selected
-# text" (WO-152, WO-156: `keys-custom-mode-context-<lang>.png`), in the same scenario: listed with the page's custom-mode
-# pictures.
+# And the sample Email reply's editor (WO-170) at the size the window opens at, its Context on "Selected text" and the app
+# it runs in as a chip (WO-152, WO-156: `keys-custom-mode-context-<lang>.png`), in the same scenario: listed with the
+# page's custom-mode pictures.
 CUSTOM_MODE_CONTEXT_PICTURE = "keys-custom-mode-context-{language}.png"
 
 # Ask and sync switched on (WO-84), wide, after the page's `wide-*` (and crowded, long) pictures, in every off-screen scenario: the
@@ -244,10 +244,13 @@ POPOVER_ASK = "ask"
 MODES_OPEN_PAGE = "keys"
 MODES_OPEN_PICTURE = "keys-modes-open-en.png"
 # Then the speaker's own modes in Modes (WO-125), sample modes landed on, in every off-screen scenario: at the size the
-# window opens at (`keys-custom-modes-<lang>.png`) and at the minimum (`narrow-<lang>-keys-custom-modes.png`); in English
-# also a mode's fold open on a long instruction and six modes, "6 of 6 modes".
-CUSTOM_MODES_PICTURES = ("keys-custom-modes-{language}.png", "narrow-{language}-keys-custom-modes.png")
-CUSTOM_MODES_ENGLISH = ("keys-custom-mode-edit-en.png", "keys-custom-modes-full-en.png")
+# window opens at (`keys-custom-modes-<lang>.png`) and at the minimum (`narrow-<lang>-keys-custom-modes.png`), and a mode's
+# editor at the minimum, its sides stacked (`narrow-<lang>-keys-mode-editor.png`, WO-170); in English also the editor on a
+# long instruction at the size the window opens at, its model's picker on 60 made-up models (WO-171), and six modes, "6 of
+# 6 modes".
+CUSTOM_MODES_PICTURES = ("keys-custom-modes-{language}.png", "narrow-{language}-keys-custom-modes.png",
+                         "narrow-{language}-keys-mode-editor.png")
+CUSTOM_MODES_ENGLISH = ("keys-custom-mode-edit-en.png", "keys-mode-model-picker-en.png", "keys-custom-modes-full-en.png")
 # Then Words wide with made-up snippets whose texts hold variables, shown as tokens, one open in its editor with the
 # variables listed, scrolled to the page's end (`words-snippets-<lang>.png`, WO-94). Every off-screen scenario.
 SNIPPETS_PAGE = "words"

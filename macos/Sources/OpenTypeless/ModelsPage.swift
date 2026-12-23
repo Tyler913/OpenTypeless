@@ -423,8 +423,8 @@ struct ModelsPage: View {
         await Self.models(of: id, speech: speech, settings: settings)
     }
 
-    /// The models `id` lists for a step, as this page's pickers list them; a mode's Model row (WO-161, Keys & modes) lists
-    /// the clean-up provider's from here too, so there's one list.
+    /// The models `id` lists for a step, as this page's pickers list them; a mode's picker (WO-171, `ModelLists`) lists the
+    /// clean-up provider's from here too, so there's one list.
     static func models(of id: ProviderID, speech: Bool, settings: AppSettings) async -> [APIClient.ModelInfo] {
         // The snapshots' key is a placeholder (scripts/ci/run_snapshots.py) that must never be sent, and the list isn't drawn.
         guard !UISnapshots.active, let endpoint = settings.endpoint(for: id) else { return [] }
@@ -516,8 +516,14 @@ private struct ModelChange: View {
             .accessibilityValue("\(provider.displayName), \(model)")
             .accessibilityHint(L("选择服务商和模型", "Choose the provider and the model"))
             .popover(isPresented: $open, arrowEdge: .bottom) {
-                ModelPicker(provider: provider, options: options, settings: settings, model: $model, models: models,
-                            onSelect: onSelect) { open = false }
+                // A provider picked here keeps it open, on that provider's models.
+                ModelPicker(model: $model, models: models, close: { open = false }) {
+                    HStack(spacing: Space.s) {
+                        Text(L("服务商", "Provider")).textStyle(.body).foregroundStyle(.secondary)
+                        Spacer(minLength: Space.s)
+                        ProviderPicker(selection: provider, options: options, settings: settings, onSelect: onSelect)
+                    }
+                }
             }
     }
 }
@@ -634,108 +640,6 @@ private struct OfflineModelRow: View {
                     .rowButton()
             }
         }
-    }
-}
-
-/// What a step's Change opens (round 9b's chip picker): the provider's pop-up, a field that searches the provider's models or takes any
-/// model ID, and the list, the current model ticked; "Use '…'" at its end, or Return, takes what's typed as it is. A
-/// provider picked here keeps it open, on that provider's models.
-private struct ModelPicker: View {
-    let provider: ProviderID
-    let options: [ProviderID]
-    @ObservedObject var settings: AppSettings
-    @Binding var model: String
-    let models: [APIClient.ModelInfo]
-    let onSelect: (ProviderID) -> Void
-    let close: () -> Void
-    @State private var query = ""
-    @FocusState private var queryFocused: Bool
-
-    static let width: CGFloat = 360
-    static let rowHeight: CGFloat = 28
-    static let listHeight: CGFloat = 280
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Space.s) {
-            HStack(spacing: Space.s) {
-                Text(L("服务商", "Provider")).textStyle(.body).foregroundStyle(.secondary)
-                Spacer(minLength: Space.s)
-                ProviderPicker(selection: provider, options: options, settings: settings, onSelect: onSelect)
-            }
-            TextField(L("搜索或输入模型 ID", "Search or type a model ID"), text: $query,
-                      prompt: Text(L("搜索或输入模型 ID", "Search or type a model ID")))
-                .labelsHidden()
-                .textFieldStyle(.roundedBorder)
-                .focused($queryFocused)
-                .onSubmit { use(typed) }
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 0) {
-                    if models.isEmpty {
-                        Text(L("填写 API Key 后可浏览模型", "Add an API key to browse models"))
-                            .textStyle(.caption)
-                            .foregroundStyle(.secondary)
-                            .padding(.horizontal, Space.s)
-                            .frame(minHeight: Self.rowHeight)
-                    }
-                    ForEach(shown) { info in
-                        row(info.id, checked: info.id == current) { use(info.id) }
-                    }
-                    if let custom {
-                        row(L("使用「\(custom)」", "Use “\(custom)”"), checked: false) { use(custom) }
-                    }
-                }
-            }
-            .frame(height: min(Self.listHeight, CGFloat(rowCount) * Self.rowHeight))
-        }
-        .padding(Space.m)
-        .frame(width: Self.width)
-        .onAppear {
-            query = current
-            DispatchQueue.main.async { queryFocused = true }
-        }
-    }
-
-    private var current: String { model.trimmingCharacters(in: .whitespaces) }
-    private var typed: String { query.trimmingCharacters(in: .whitespaces) }
-
-    /// The models listed: all of them while the field holds the current model (as it opens), else those whose ID has
-    /// what's typed in it.
-    private var shown: [APIClient.ModelInfo] {
-        guard !typed.isEmpty, typed != current else { return models }
-        return models.filter { $0.id.localizedCaseInsensitiveContains(typed) }
-    }
-
-    /// What's typed, when it isn't the current model or one listed: the list's last row takes it as it is.
-    private var custom: String? {
-        guard !typed.isEmpty, typed != current, !models.contains(where: { $0.id == typed }) else { return nil }
-        return typed
-    }
-
-    private var rowCount: Int { max(1, shown.count + (custom == nil ? 0 : 1) + (models.isEmpty ? 1 : 0)) }
-
-    private func row(_ title: String, checked: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: Space.s) {
-                Image(systemName: "checkmark")
-                    .font(.icon(IconSize.small, weight: .semibold))
-                    .foregroundStyle(Brand.ink)
-                    .opacity(checked ? 1 : 0)
-                    .accessibilityHidden(true)
-                Text(title).textStyle(.body).lineLimit(1).truncationMode(.middle)
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal, Space.s)
-            .frame(maxWidth: .infinity, minHeight: Self.rowHeight, alignment: .leading)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(checked ? AccessibilityTraits.isSelected : AccessibilityTraits())
-    }
-
-    private func use(_ id: String) {
-        guard !id.isEmpty else { return }
-        model = id
-        close()
     }
 }
 

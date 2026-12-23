@@ -156,7 +156,7 @@ public abstract class PageBase : UserControl
         // holds the rest. As macOS's VoiceOver hint.
         var description = PageHue.Subtitle(page);
         if (description.Length > 0) Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(_titleText, description);
-        var title = new StackPanel
+        var title = _titleRow = new StackPanel
         {
             Orientation = Orientation.Horizontal, Spacing = Space.S,
             Children = { _titleText },
@@ -261,6 +261,50 @@ public abstract class PageBase : UserControl
         return _accessory;
     }
 
+    /// <summary>
+    /// "‹ Keys &amp; modes" where the title stands (WO-170: a page shown in this one's place, a mode's editor), as tall as
+    /// the title's line, so what's under it starts where every page does; <paramref name="back"/> null puts the title back.
+    /// Returns the button, for the page to focus. As macOS' <c>PageBack</c>.
+    /// </summary>
+    protected Button? ShowBack(string title, Action? back)
+    {
+        if (_back != null) _header.Children.Remove(_back);
+        _back = null;
+        _titleRow.Visibility = back == null ? Visibility.Visible : Visibility.Collapsed;
+        _accessory.Visibility = _titleRow.Visibility;
+        if (back == null) return null;
+        // The font has the chevron that points right: turned round here.
+        var chevron = Ui.Icon(Glyphs.ChevronRight, IconSize.Regular, Sheet.SecondaryBrush);
+        chevron.VerticalAlignment = VerticalAlignment.Center;
+        chevron.RenderTransformOrigin = new Windows.Foundation.Point(0.5, 0.5);
+        chevron.RenderTransform = new RotateTransform { Angle = 180 };
+        var label = Ui.Text(title, TextRole.Headline, Sheet.SecondaryBrush);
+        label.VerticalAlignment = VerticalAlignment.Center;
+        _back = new Button
+        {
+            Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.XS, Children = { chevron, label } },
+            Padding = new Thickness(Space.XS, 0, Space.XS, 0),
+            Margin = new Thickness(-Space.XS, 0, 0, 0),
+            MinWidth = 0,
+            MinHeight = Space.XXL,
+            CornerRadius = new CornerRadius(Sheet.ControlRadius),
+            Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+            BorderThickness = new Thickness(0),
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_back, title);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(_back, L("返回", "Back"));
+        ToolTipService.SetToolTip(_back, L("返回", "Back"));
+        _back.Click += (_, _) => back();
+        _header.Children.Add(_back);
+        return _back;
+    }
+
+    /// <summary>The title and its "?", which <see cref="ShowBack"/> takes the place of.</summary>
+    private readonly StackPanel _titleRow;
+    private Button? _back;
+
     /// <summary>A landing's <see cref="RevealForLanding"/>, asked of an embedded page by the page that holds it.</summary>
     internal bool RevealPart(string section, string? row) => RevealForLanding(section, row);
 
@@ -277,10 +321,19 @@ public abstract class PageBase : UserControl
             Body.Children.Add(columns);
             return;
         }
+        UseFrame(columns);
+    }
+
+    /// <summary>
+    /// Gives <paramref name="content"/> the frame of a page of two columns: up to <see cref="Sheet.ColumnMax"/> wide where
+    /// two columns fit, one column's width below that (a mode's editor, WO-170, lays out two sides of its own).
+    /// </summary>
+    protected void UseFrame(FrameworkElement content)
+    {
         _usesColumns = true;
         if (_stack != null) _stack.MaxWidth = SheetFrameWidth;
         OneColumn(false);
-        Body.Children.Add(columns);
+        Body.Children.Add(content);
         if (_stack?.Parent is Grid { ActualWidth: > 0 } host) FitFrame(host.ActualWidth);
     }
 
@@ -542,25 +595,22 @@ public sealed class SheetColumns : Panel
     /// <summary>The sections that close the page, top to bottom: each under the shorter column in two columns, last in one.</summary>
     public Column Last { get; }
 
-    /// <summary>The sections of <see cref="Last"/> that, in one column, come right after the left column's (WO-133).</summary>
-    private readonly HashSet<UIElement> _followsLeft = [];
+    /// <summary>The sections of <see cref="Last"/> that always stand in the left column when two stand (WO-169).</summary>
+    private readonly HashSet<UIElement> _staysLeft = [];
 
     /// <summary>
-    /// A section of <see cref="Last"/> that, in one column, comes right after the left column's sections rather than after
-    /// the right column's (WO-133: Keys &amp; modes' Your modes, which belongs with Modes). Two columns place it as any
-    /// closing section.
+    /// A section of <see cref="Last"/> that stands under the left column's sections when two columns stand, whichever ends
+    /// higher (WO-169: Keys &amp; modes' Finish and send and More shortcuts, which belong with the keys). In one column it
+    /// closes the page, after the right column's sections, as any closing section. As macOS' <c>staysInLeftColumn</c>.
     /// </summary>
-    public void FollowsLeftInOneColumn(UIElement section)
+    public void StaysInLeftColumn(UIElement section)
     {
-        _followsLeft.Add(section);
-        Reorder();
+        _staysLeft.Add(section);
         InvalidateMeasure();
     }
 
-    /// <summary>The sections in one column, top to bottom: the left column's, the closing ones that follow it, the right
-    /// column's, then the other closing ones.</summary>
-    private IEnumerable<UIElement> OneColumnOrder() =>
-        _left.Concat(_last.Where(_followsLeft.Contains)).Concat(_right).Concat(_last.Where(item => !_followsLeft.Contains(item)));
+    /// <summary>The sections in one column, top to bottom: the left column's, the right column's, then the closing ones.</summary>
+    private IEnumerable<UIElement> OneColumnOrder() => _left.Concat(_right).Concat(_last);
 
     /// <summary>Whether it's showing two columns (the width it was last laid out at).</summary>
     public bool IsTwoColumns { get; private set; }
@@ -599,7 +649,7 @@ public sealed class SheetColumns : Panel
     }
 
     /// <summary>The children in reading order: the one-column order (<see cref="OneColumnOrder"/>), which is the left
-    /// column's, then the right's, then the closing ones, unless a closing one follows the left column.</summary>
+    /// column's, then the right's, then the closing ones.</summary>
     private void Reorder()
     {
         var order = OneColumnOrder().ToList();
@@ -641,16 +691,18 @@ public sealed class SheetColumns : Panel
     }
 
     /// <summary>
-    /// The two columns' sections when two stand: each column's own, then each closing section under the column that
-    /// ends higher as measured (<see cref="TypelessCore.ColumnBalance"/>). Reads the desired sizes of the last measure.
+    /// The two columns' sections when two stand: each column's own, the closing ones that stay in the left one
+    /// (<see cref="StaysInLeftColumn"/>), then each other closing section under the column that ends higher as measured
+    /// (<see cref="TypelessCore.ColumnBalance"/>). Reads the desired sizes of the last measure.
     /// </summary>
     private (List<UIElement> Left, List<UIElement> Right) SplitLast()
     {
-        var left = new List<UIElement>(_left);
+        var left = new List<UIElement>(_left.Concat(_last.Where(_staysLeft.Contains)));
         var right = new List<UIElement>(_right);
-        var closing = _last.Select(item => item.Visibility == Visibility.Visible ? item.DesiredSize.Height : 0).ToList();
-        var lanes = TypelessCore.ColumnBalance.Lanes(Stack(_left), Stack(_right), closing, Space.XL);
-        for (var i = 0; i < _last.Count; i++) (lanes[i] == 1 ? right : left).Add(_last[i]);
+        var free = _last.Where(item => !_staysLeft.Contains(item)).ToList();
+        var closing = free.Select(item => item.Visibility == Visibility.Visible ? item.DesiredSize.Height : 0).ToList();
+        var lanes = TypelessCore.ColumnBalance.Lanes(Stack(left), Stack(_right), closing, Space.XL);
+        for (var i = 0; i < free.Count; i++) (lanes[i] == 1 ? right : left).Add(free[i]);
         return (left, right);
     }
 

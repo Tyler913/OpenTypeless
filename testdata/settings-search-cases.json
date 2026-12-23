@@ -297,11 +297,25 @@
       "count": 2
     },
     {
-      "name": "Live preview is a mode on Keys & modes",
+      "name": "Live preview is on Recording & text, While recording (WO-169)",
       "query": "live preview",
       "language": "en",
-      "first": "keys/Modes/Live preview",
-      "count": 3
+      "first": "recording/While recording/Live preview",
+      "count": 2
+    },
+    {
+      "name": "How it works is the Dictation shortcut's foot, found by its name (WO-169)",
+      "query": "how it works",
+      "language": "en",
+      "first": "keys/How it works",
+      "count": 1
+    },
+    {
+      "name": "Learn my style lands on Style, where it's set (WO-169)",
+      "query": "learn my style",
+      "language": "en",
+      "first": "style/Writing style/Learn my writing style",
+      "count": 1
     },
     {
       "name": "Translation mode's old title lands on Translate's row",

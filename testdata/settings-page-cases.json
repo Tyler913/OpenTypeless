@@ -1,5 +1,5 @@
 {
-  "_comment": "The settings window's pages since 3.15 (WO-100), shared by the macOS and Windows core tests. pages: every page's raw value, in the sidebar's order. links: what opentypeless://settings?page=… opens (the page's raw value; null: the window opens on the page it showed last). moves: every entry of the 3.14 settings index (page, page/Section or page/Section/Row, in English, on its platform) and where it is now; each new key must be in SettingsIndex on that platform, so no setting was lost in the regrouping. WO-105 (3.16): the 3.15 keys of the rows Keys & modes, Recording & text and General moved are listed too, with where they are now (the modes' rows in Modes, their options under the mode's name, Links and About & diagnostics on General, Press Return in Finish and send). \"renamed\": the row or section is under another title now (otherwise only its page changed).",
+  "_comment": "The settings window's pages since 3.15 (WO-100), shared by the macOS and Windows core tests. pages: every page's raw value, in the sidebar's order. links: what opentypeless://settings?page=… opens (the page's raw value; null: the window opens on the page it showed last). moves: every entry of the 3.14 settings index (page, page/Section or page/Section/Row, in English, on its platform) and where it is now; each new key must be in SettingsIndex on that platform, so no setting was lost in the regrouping. WO-105 (3.16): the 3.15 keys of the rows Keys & modes, Recording & text and General moved are listed too, with where they are now (the modes' rows in Modes, their options under the mode's name, Links and About & diagnostics on General, Press Return in Finish and send). WO-169 (3.22): Live preview is on Recording & text, While recording; Learn my style's link on Keys & modes went, and its setting is on Style as before. \"renamed\": the row or section is under another title now (otherwise only its page changed).",
   "pages": [
     "home",
     "history",
@@ -177,7 +177,7 @@
     },
     {
       "old": "general/While recording/Live preview (beta)",
-      "new": "keys/Modes/Live preview",
+      "new": "recording/While recording/Live preview",
       "platform": "both",
       "renamed": true
     },
@@ -622,13 +622,19 @@
     },
     {
       "old": "keys/Live preview",
-      "new": "keys/Modes/Live preview",
+      "new": "recording/While recording/Live preview",
       "platform": "both",
       "renamed": true
     },
     {
       "old": "keys/Live preview/Live preview (beta)",
-      "new": "keys/Modes/Live preview",
+      "new": "recording/While recording/Live preview",
+      "platform": "both",
+      "renamed": true
+    },
+    {
+      "old": "keys/Modes/Live preview",
+      "new": "recording/While recording/Live preview",
       "platform": "both",
       "renamed": true
     },

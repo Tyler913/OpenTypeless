@@ -741,7 +741,7 @@ public static class UISnapshots
                 + $"{focused?.GetType().Name ?? "nothing"} “{focusedName}”, {verdict} (“{expected}”)");
     }
 
-    /// <summary>The Ask shortcut the WO-84 pictures set: Right Ctrl, one of Ask's Common keys (WO-105), as a click on it sets it.</summary>
+    /// <summary>The Ask shortcut the WO-84 pictures set: Right Ctrl, one of Ask's ready-made keys (WO-105), as its key's menu sets it.</summary>
     private static readonly OpenTypeless.Input.Hotkey SampleAskShortcut = OpenTypeless.Input.Hotkey.RightControl;
 
     /// <summary>
@@ -789,11 +789,13 @@ public static class UISnapshots
     private static bool SeededRun => Environment.GetEnvironmentVariable("OPENROUTER_API_KEY") is { Length: > 0 };
 
     /// <summary>
-    /// WO-125: the speaker's own modes in Keys &amp; modes › Modes, landed on as a search lands, with the sample modes
-    /// where the scenario has none of its own. <c>keys-custom-modes-&lt;lang&gt;.png</c> at the size the window opens at
-    /// and <c>narrow-&lt;lang&gt;-keys-custom-modes.png</c> at the minimum: the modes' rows (each instruction's first line
-    /// cut to one line) and New mode, landed on. English: <c>keys-custom-mode-edit-en.png</c>, Email reply's fold open on
-    /// its long instruction, and <c>keys-custom-modes-full-en.png</c>, six modes and "6 of 6 modes". As macOS.
+    /// WO-125: the speaker's own modes in Keys &amp; modes › Modes, landed on as a search lands (the page scrolled to their
+    /// heading), with the sample modes where the scenario has none of its own. <c>keys-custom-modes-&lt;lang&gt;.png</c> at
+    /// the size the window opens at and <c>narrow-&lt;lang&gt;-keys-custom-modes.png</c> at the minimum: "Your modes · 3 of
+    /// 6", the modes' rows and New mode with its starters. <c>narrow-&lt;lang&gt;-keys-mode-editor.png</c> (WO-170): Email
+    /// reply's editor at the minimum, its sides stacked. English: <c>keys-custom-mode-edit-en.png</c>, the same editor at the
+    /// size the window opens at; <c>keys-mode-model-picker-en.png</c> (WO-171), its model's picker on a made-up list of 60;
+    /// and <c>keys-custom-modes-full-en.png</c>, six modes and "6 of 6 modes". As macOS.
     /// </summary>
     private static async Task CaptureCustomModes(SettingsWindow window, string directory, AppLanguage language, List<string> log)
     {
@@ -820,20 +822,32 @@ public static class UISnapshots
         {
             await Landed(yours, openWidth, openHeight, $"keys-custom-modes-{language.RawValue()}.png");
             await Landed(yours, narrowWidth, narrowHeight, $"narrow-{language.RawValue()}-keys-custom-modes.png");
-            if (language != AppLanguage.En) return;
             var email = SampleModes[0];
             var restoreEmail = settings.CustomModeById(email.Id) == null ? settings.ShowSnapshotModes(SampleModes, SampleModeKeys) : null;
-            ShortcutPage.OpenCustomInSnapshots = email.Name;
             try
             {
-                await Landed(new SettingsAnchor(SettingsPage.Keys, HomeModes.SectionTitle, email.Name), openWidth, openHeight,
-                             $"keys-custom-mode-edit-{language.RawValue()}.png");
+                await CaptureModeEditor(window, email, narrowWidth, narrowHeight, directory, $"narrow-{language.RawValue()}-keys-mode-editor.png", log);
+                if (language == AppLanguage.En)
+                {
+                    await CaptureModeEditor(window, email, openWidth, openHeight, directory, $"keys-custom-mode-edit-{language.RawValue()}.png", log);
+                    ModelLists.Sample = SampleModels;
+                    ModeEditor.ShowsPickerInSnapshots = true;
+                    try
+                    {
+                        await CaptureModeEditor(window, email, openWidth, openHeight, directory, $"keys-mode-model-picker-{language.RawValue()}.png", log);
+                    }
+                    finally
+                    {
+                        ModelLists.Sample = null;
+                        ModeEditor.ShowsPickerInSnapshots = false;
+                    }
+                }
             }
             finally
             {
-                ShortcutPage.OpenCustomInSnapshots = null;
                 restoreEmail?.Invoke();
             }
+            if (language != AppLanguage.En) return;
             var restoreFull = settings.ShowSnapshotModes(FullModes, SampleModeKeys);
             try
             {
@@ -849,6 +863,36 @@ public static class UISnapshots
             restore?.Invoke();
         }
     }
+
+    /// <summary>A mode's editor (WO-170), in Keys &amp; modes' place, as a click on its row opens it.</summary>
+    private static async Task CaptureModeEditor(SettingsWindow window, CustomMode mode, double width, double height, string directory,
+                                                string name, List<string> log)
+    {
+        var scale = WindowHelpers.Scale(window.Hwnd);
+        ShortcutPage.OpenCustomInSnapshots = mode.Name;
+        try
+        {
+            // Away and back, so the page is built again with the editor open, at this size.
+            window.Navigate(SettingsPage.Home);
+            window.AppWindow.Resize(new Windows.Graphics.SizeInt32((int)Math.Round(width * scale), (int)Math.Round(height * scale)));
+            await Task.Delay(300);
+            window.Navigate(SettingsPage.Keys);
+            await Task.Delay(1200);
+            var scroller = Descendant<PageBase>((FrameworkElement)window.Content)?.Content as ScrollViewer;
+            log.Add($"{name}: window {window.AppWindow.Size.Width} × {window.AppWindow.Size.Height} px, "
+                    + $"{scroller?.ScrollableHeight ?? 0:0} DIP to scroll");
+            await Capture((FrameworkElement)window.Content, Path.Combine(directory, name));
+        }
+        finally
+        {
+            ShortcutPage.OpenCustomInSnapshots = null;
+        }
+    }
+
+    /// <summary>Sixty made-up models (WO-171), long names among them: what a provider with everybody's models lists. As macOS'.</summary>
+    private static List<ModelInfo> SampleModels => Enumerable.Range(1, 20)
+        .SelectMany(number => new[] { $"anthropic/claude-sample-{number}", $"google/gemini-sample-{number}-flash-lite", $"openai/gpt-sample-{number}-mini" })
+        .Select(id => new ModelInfo(id, id)).ToList();
 
     /// <summary>Set for <c>narrow-en-history-list.png</c> (WO-125): History at its minimum opens on its list, not on the detail.</summary>
     public static bool HistoryListAlone { get; private set; }
@@ -991,41 +1035,27 @@ public static class UISnapshots
 
     /// <summary>
     /// The first line of the sample Email reply's instruction, its whole instruction in
-    /// <c>keys-custom-mode-context-&lt;lang&gt;.png</c> (WO-156), so the fold's rows under the box are in view.
+    /// <c>keys-custom-mode-context-&lt;lang&gt;.png</c> (WO-156).
     /// </summary>
     private const string ContextSampleInstruction = "Turn what I said into a reply email: a greeting, short paragraphs and a sign-off.";
 
     /// <summary>
-    /// WO-156 (with <c>--history-long</c>, en-light-used): <c>keys-custom-mode-context-&lt;lang&gt;.png</c>, Keys &amp;
-    /// modes at the size the window opens at with the sample Email reply's fold open and its Context on "Selected text"
-    /// (WO-152), landed on its row as <c>keys-custom-mode-edit-&lt;lang&gt;.png</c> is. Its instruction is its first line
-    /// here, so the Context row under the box is in view. Nothing is saved. As macOS.
+    /// WO-156 (with <c>--history-long</c>, en-light-used): <c>keys-custom-mode-context-&lt;lang&gt;.png</c>, the sample
+    /// Email reply's editor at the size the window opens at, on a short instruction, with its Context on "Selected text"
+    /// (WO-152) and the app it runs in as a chip. Nothing is saved. As macOS.
     /// </summary>
     private static async Task CaptureCustomModeContext(SettingsWindow window, string directory, AppLanguage language, List<string> log)
     {
         var settings = AppSettings.Shared;
         var email = SampleModes[0] with { Instruction = ContextSampleInstruction, Context = ModeContext.Selection };
         var restore = settings.ShowSnapshotModes([email, .. SampleModes.Skip(1)], SampleModeKeys);
-        ShortcutPage.OpenCustomInSnapshots = email.Name;
         try
         {
-            var scale = WindowHelpers.Scale(window.Hwnd);
             var (_, openWidth, openHeight) = SettingsSizes.First(size => size.Prefix == "default");
-            // Away and back, so the page is built again with the modes shown, at this size.
-            window.Navigate(SettingsPage.Home);
-            window.AppWindow.Resize(new Windows.Graphics.SizeInt32((int)Math.Round(openWidth * scale), (int)Math.Round(openHeight * scale)));
-            await Task.Delay(300);
-            window.Land(new SettingsAnchor(SettingsPage.Keys, HomeModes.SectionTitle, email.Name));
-            await Task.Delay(1200);
-            var name = $"keys-custom-mode-context-{language.RawValue()}.png";
-            var scroller = Descendant<PageBase>((FrameworkElement)window.Content)?.Content as ScrollViewer;
-            log.Add($"{name}: window {window.AppWindow.Size.Width} × {window.AppWindow.Size.Height} px, "
-                    + $"scrolled to {scroller?.VerticalOffset ?? 0:0} of {scroller?.ScrollableHeight ?? 0:0} DIP");
-            await Capture((FrameworkElement)window.Content, Path.Combine(directory, name));
+            await CaptureModeEditor(window, email, openWidth, openHeight, directory, $"keys-custom-mode-context-{language.RawValue()}.png", log);
         }
         finally
         {
-            ShortcutPage.OpenCustomInSnapshots = null;
             restore();
         }
     }
@@ -1033,7 +1063,7 @@ public static class UISnapshots
     /// <summary>
     /// WO-84: what the Ask and sync features look like once switched on, which no other picture shows. Each is set
     /// through the app's own settings (and put back) or a snapshot flag; nothing is asked, recorded or synced.
-    /// <c>shortcut-ask-set-&lt;lang&gt;.png</c>: Keys &amp; modes with Ask on Right Ctrl, set as Common keys sets it (WO-105).
+    /// <c>shortcut-ask-set-&lt;lang&gt;.png</c>: Keys &amp; modes with Ask on Right Ctrl, one of its ready-made keys (WO-105).
     /// <c>keys-modes-open-&lt;lang&gt;.png</c> (English): Keys &amp; modes with Translate's fold open (WO-105).
     /// <c>history-question-&lt;lang&gt;.png</c>: History on a sample question (never saved), its badge and Answer section.
     /// <c>general-sync-on-&lt;lang&gt;.png</c>: General with the sync row on a sample OneDrive folder, synced 2 min ago.

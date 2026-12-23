@@ -1,5 +1,5 @@
 {
-  "comment": "WO-63: the words a row title never breaks inside, and when a row's control goes under its title. WO-110 (lineStacks): or under its title and line, when the line would get less than RowFit.lineMin; WO-123 (familyStacks): one answer for the rows of a family, stacked if any one would; 3.17.0 (columns): whether texts side by side keep RowFit.columnMin each; WO-132 (tileColumns): how many of Home's tiles stand side by side in a width (at most RowFit.tileMostColumns, full rows first, a short last row only at the most that fit), and each tile's width, so the grid spans the whole width; WO-139 (activityGrid): Home's activity grid's weeks (from the width) and square (the smaller of the width's and the height's, 11 to 16) for the grid's width and height and its month row, and the height it asks for (its square at most 14); the WO-110 rows are as measured in the 3.16.0 pictures (pr-119), to a few points. Shared by macos/Tests/TypelessCoreTests/RowFitTests.swift and windows/tests/TypelessCore.Tests/RowFitTests.cs.",
+  "comment": "WO-63: the words a row title never breaks inside, and when a row's control goes under its title. WO-110 (lineStacks): or under its title and line, when the line would get less than RowFit.lineMin; WO-123 (familyStacks): one answer for the rows of a family, stacked if any one would; 3.17.0 (columns): whether texts side by side keep RowFit.columnMin each; WO-132 (tileColumns): how many of Home's tiles stand side by side in a width (at most RowFit.tileMostColumns, full rows first, a short last row only at the most that fit), and each tile's width, so the grid spans the whole width; WO-139, WO-172 (activityGrid): Home's activity grid's weeks and square for the grid's width and height and its month row (with a height, the height chooses a square of 11 to 18, then as many weeks as fit, then the square fills the width; without one, the weeks from the width and a square of 11 to 16), and the height it asks for (its square at most 14); the WO-110 rows are as measured in the 3.16.0 pictures (pr-119), to a few points. Shared by macos/Tests/TypelessCoreTests/RowFitTests.swift and windows/tests/TypelessCore.Tests/RowFitTests.cs.",
   "words": [
     {"text": "Send key", "words": ["Send", "key"], "widest": "Send"},
     {"text": "Nettoyer avec l'IA", "words": ["Nettoyer", "avec", "l'IA"], "widest": "Nettoyer"},
@@ -99,17 +99,20 @@
     {"name": "a point under the floor: three", "width": 927, "count": 8, "minTile": 220, "columns": 3, "tile": 298.33}
   ],
   "activityGrid": [
-    {"name": "default macOS de: the width decides, the height is spare (the rest goes under the grid)", "width": 560, "height": 170, "monthRow": 16, "weeks": 37, "cell": 11.3514, "idealHeight": 113.4595},
+    {"name": "macOS beside the figures: the height gives 18, the square grows to the right edge (was 37 weeks of 11.35)", "width": 560, "height": 170, "monthRow": 16, "weeks": 25, "cell": 18.24, "idealHeight": 113.4595},
     {"name": "no height to go by: the width alone", "width": 560, "height": 0, "monthRow": 16, "weeks": 37, "cell": 11.3514, "idealHeight": 113.4595},
     {"name": "stacked under the figures: the ideal height gives back the width's square", "width": 560, "height": 113.4595, "monthRow": 16, "weeks": 37, "cell": 11.3514, "idealHeight": 113.4595},
-    {"name": "wide, 53 weeks, a tall card: the width's square", "width": 1000, "height": 300, "monthRow": 16, "weeks": 53, "cell": 15.3208, "idealHeight": 132},
+    {"name": "wide, a tall card: 18, grown to the right edge (was 53 weeks of 15.32)", "width": 1000, "height": 300, "monthRow": 16, "weeks": 46, "cell": 18.1087, "idealHeight": 132},
     {"name": "wide, 53 weeks, a short card: the height decides", "width": 1000, "height": 120, "monthRow": 16, "weeks": 53, "cell": 12.2857, "idealHeight": 132},
     {"name": "very wide, 53 weeks: at most 16", "width": 1400, "height": 0, "monthRow": 16, "weeks": 53, "cell": 16, "idealHeight": 132},
-    {"name": "very wide and tall: at most 16", "width": 1400, "height": 400, "monthRow": 16, "weeks": 53, "cell": 16, "idealHeight": 132},
+    {"name": "very wide and tall: 53 weeks, grown to the right edge (was 16)", "width": 1400, "height": 400, "monthRow": 16, "weeks": 53, "cell": 22.8679, "idealHeight": 132},
     {"name": "a height under the least square's: at least 11", "width": 1000, "height": 90, "monthRow": 16, "weeks": 53, "cell": 11, "idealHeight": 132},
     {"name": "narrow: 12 weeks", "width": 200, "height": 0, "monthRow": 16, "weeks": 12, "cell": 11.25, "idealHeight": 112.75},
     {"name": "too narrow for 4 weeks: 4 at the least square", "width": 50, "height": 0, "monthRow": 16, "weeks": 4, "cell": 11, "idealHeight": 111},
     {"name": "Windows' month row: the height decides", "width": 1000, "height": 120, "monthRow": 20, "weeks": 53, "cell": 11.7143, "idealHeight": 136},
-    {"name": "Windows default: the width decides", "width": 540, "height": 170, "monthRow": 20, "weeks": 36, "cell": 11.1944, "idealHeight": 116.3611}
+    {"name": "Windows beside the figures: the height gives 18, the square grows to the right edge (was 36 weeks of 11.19)", "width": 540, "height": 170, "monthRow": 20, "weeks": 24, "cell": 18.2917, "idealHeight": 116.3611},
+    {"name": "Home's default size on macOS: one more week rather than past the height", "width": 485, "height": 157, "monthRow": 16, "weeks": 23, "cell": 16.8261, "idealHeight": 112.75},
+    {"name": "Home's default size on Windows: one more week rather than past the height", "width": 487, "height": 164, "monthRow": 20, "weeks": 22, "cell": 17.8182, "idealHeight": 117.1875},
+    {"name": "stacked, the height rounded up a little: the same weeks", "width": 560, "height": 114, "monthRow": 16, "weeks": 37, "cell": 11.3514, "idealHeight": 113.4595}
   ]
 }

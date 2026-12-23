@@ -81,6 +81,7 @@ public class RowFitTests
         Assert.NotEmpty(cases);
         Assert.Equal(11, RowFit.ActivityMinCell);
         Assert.Equal(16, RowFit.ActivityMaxCell);
+        Assert.Equal(18, RowFit.ActivityTallCell);
         Assert.Equal(3, RowFit.ActivityGap);
         foreach (var item in cases)
         {

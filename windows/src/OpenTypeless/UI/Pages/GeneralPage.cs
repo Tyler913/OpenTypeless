@@ -148,7 +148,15 @@ public sealed class GeneralPage : PageBase
                      "What other apps' sound does while you record: keep playing, lower the volume to 30%, mute the speakers, or pause the apps that are playing (music, videos and podcasts that show in Windows' media controls). It's put back when you stop: only the apps it paused are resumed, and a volume you changed meanwhile stays."),
             Trailing = otherAudio,
         });
-        // Live preview is a mode, on Keys & modes since WO-100.
+        // WO-169: Live preview is how the capsule looks while recording; it stood among the modes on Keys & modes.
+        recording.Body.Add(new CardRow
+        {
+            Glyph = Glyphs.Message, Title = L("实时预览", "Live preview"),
+            Subtitle = L("测试版：说话时在录音条里显示识别到的文字", "Beta: show words in the capsule as you speak"),
+            Help = L("说话时在录音条上方显示识别到的文字，由 Windows 语音识别提供：需要安装对应语言的语音包，并在「隐私和安全性 → 语音」里打开在线语音识别（语音会发送给微软识别），它使用默认麦克风。只是预览：插入的文字仍然来自语音转文字服务商。",
+                     "Shows what you're saying above the capsule as you talk, recognised by Windows speech recognition. It needs the language's speech pack and online speech recognition on under Privacy & security → Speech (your voice is then sent to Microsoft to recognise), and listens to the default microphone. Only a preview: the inserted text still comes from your speech-to-text provider."),
+            Trailing = Toggle(_settings.LivePreview, on => _settings.LivePreview = on),
+        });
         // Where the capsule sits: a pop-up (round 11, the mockup), as macOS'.
         var positions = HudPositions.All;
         var position = new ComboBox { MinWidth = 0 };

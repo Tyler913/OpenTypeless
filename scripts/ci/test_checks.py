@@ -265,16 +265,17 @@ class SnapshotChecks(unittest.TestCase):
         # Style in two, Providers and Models in one); 77 with Translate's options open in Modes (WO-105); 78 with the
         # capsule's last second of a hands-free pause (`hud-finishing.png`, WO-115); 83 with the speaker's own modes
         # (WO-125: `keys-custom-modes-en.png`, `narrow-en-keys-custom-modes.png`, `keys-custom-mode-edit-en.png`,
-        # `keys-custom-modes-full-en.png`, off screen only, and `hud-custom.png`).
-        self.assertEqual(len(expected_files("en")), 83)
+        # `keys-custom-modes-full-en.png`, off screen only, and `hud-custom.png`); 85 with a mode's editor at the minimum
+        # and its model's picker (`narrow-en-keys-mode-editor.png`, WO-170, `keys-mode-model-picker-en.png`, WO-171).
+        self.assertEqual(len(expected_files("en")), 85)
         switched_on = {"shortcut-ask-set-en.png", "keys-modes-open-en.png", "history-question-en.png", "general-sync-on-en.png", "popover-en-ask.png",
                        "general-sync-kept-en.png", "words-snippets-en.png", "keys-custom-modes-en.png",
-                       "keys-custom-mode-edit-en.png", "keys-custom-modes-full-en.png"}
+                       "keys-custom-mode-edit-en.png", "keys-mode-model-picker-en.png", "keys-custom-modes-full-en.png"}
         self.assertTrue(switched_on <= expected_files("en"))
         resized = {name for name in expected_files("en")
                    if name.startswith(("default-", "narrow-", "wide-", "bottom-", "crowded-", "providers-removed-"))}
-        # 38 with `narrow-en-keys-custom-modes.png` (WO-125).
-        self.assertEqual(len(resized), 38)
+        # 38 with `narrow-en-keys-custom-modes.png` (WO-125); 39 with `narrow-en-keys-mode-editor.png` (WO-170).
+        self.assertEqual(len(resized), 39)
         # WO-26: the search and the landing are taken live too, from the real window; round 9 (WO-42): Home and History
         # at the minimum and wide too, resizing the real window; Models' warning off screen only.
         self.assertTrue(LIVE_RESIZED <= resized)
@@ -769,9 +770,9 @@ class SnapshotChecks(unittest.TestCase):
         rows = re.findall(r'row\("recording", \("[^"]+", "([^"]+)"\), \("[^"]+", "([^"]+)"\), "[^"]*", \.(?:both|macOS)\)',
                           index)
         at = rows.index((mac[2], mac[4]))
-        # At least as many rows before it as after it, near enough (WO-115's row in While recording, after it, made
-        # 14 rows: Input device is the 7th, with 6 before it and 7 after).
-        self.assertGreaterEqual(at, (len(rows) - 1) // 2, "the row is on the page's first screen or near it")
+        # Six rows at least before it, a screenful at the size it's taken, and after it (WO-115's row in While recording,
+        # after it, made 14 rows, and WO-169's Live preview, after it too, 15: Input device is the 7th of them).
+        self.assertGreaterEqual(at, 6, "the row is on the page's first screen or near it")
         self.assertGreaterEqual(len(rows) - at - 1, 6, "the row is so near the end that centring it is clamped")
 
     def test_the_column_rule_holds_at_the_size_the_app_opens_at(self):
@@ -867,12 +868,15 @@ class SnapshotChecks(unittest.TestCase):
 
     def test_custom_modes_are_pictured_by_both_apps(self):
         # WO-125: the speaker's own modes in Keys & modes in every language, at the size the window opens at and the
-        # minimum, English with a fold open and six modes; the capsule's badge; History's chip and its list at the minimum
-        # in en-light-used. Both apps take them with the same sample modes.
+        # minimum, a mode's editor at the minimum (WO-170), English with the editor, its model's picker (WO-171) and six
+        # modes; the capsule's badge; History's chip and its list at the minimum in en-light-used. Both apps take them with
+        # the same sample modes.
         for language in ("en", "zh", "de", "fr"):
             names = inventory(language)
             self.assertIn(f"keys-custom-modes-{language}.png", names)
             self.assertIn(f"narrow-{language}-keys-custom-modes.png", names)
+            self.assertIn(f"narrow-{language}-keys-mode-editor.png", names)
+            self.assertEqual("keys-mode-model-picker-en.png" in names, language == "en")
             self.assertIn("hud-custom.png", names)
             self.assertEqual("keys-custom-modes-full-en.png" in names, language == "en")
         self.assertTrue({"history-custom-en.png", "narrow-en-history-list.png"} <= expected_files("en", used=True))
@@ -880,6 +884,7 @@ class SnapshotChecks(unittest.TestCase):
         for path in ("macos/Sources/OpenTypeless/UISnapshots.swift", "windows/src/OpenTypeless/UI/UISnapshots.cs"):
             text = (ROOT / path).read_text()
             for name in ('"hud-custom"', "keys-custom-modes-", "-keys-custom-modes.png", "keys-custom-mode-edit-",
+                         "-keys-mode-editor.png", "keys-mode-model-picker-",
                          "keys-custom-modes-full-", "history-custom-", "-history-list.png", '"Email reply"',
                          '"Notes de réunion"', '"Förmliche E-Mail-Antwort"'):
                 self.assertIn(name, text, path)
@@ -912,8 +917,8 @@ class SnapshotChecks(unittest.TestCase):
         self.assertIn("history-redone-en.png: 960×660", " ".join(check(self.directory, "en", used=True)))
 
     def test_mode_context_is_pictured_by_both_apps(self):
-        # WO-156: a mode's fold with its Context row (Selected text) in view, in en-light-used only, from both apps,
-        # with its instruction box and Context row in the ink check.
+        # WO-156: a mode's editor with its Context row (Selected text) in view, in en-light-used only, from both apps,
+        # with that row in the ink check.
         name = "keys-custom-mode-context-en.png"
         self.assertIn(name, inventory("en", used=True))
         for language in ("zh", "de"):

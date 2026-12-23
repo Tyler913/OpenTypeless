@@ -948,42 +948,22 @@ internal sealed class StepRow : Grid
 }
 
 /// <summary>
-/// A step's Change (round 11, in place of round 9b's chip): a sheet button at the end of the step's row. It opens a
-/// picker that holds the provider's drop-down, a field that searches the provider's models or takes any model ID, and
-/// the list, the current model selected; "Use '…'" at its end, or Enter, takes what's typed as it is. Picking a provider
-/// draws the page again, and the picker opens again on that provider's models.
+/// A step's Change (round 11, in place of round 9b's chip): a sheet button at the end of the step's row. It opens the
+/// shared picker (<see cref="ModelPicker"/>) with the provider's drop-down over its models. Picking a provider draws the page
+/// again, and the picker opens again on that provider's models.
 /// </summary>
 internal sealed class ModelChip : UserControl
 {
-    private const double PickerWidth = 360;
-    private const double ListHeight = 280;
-
     private readonly ProviderId[] _options;
     private readonly Action<ProviderId> _selectProvider;
     private readonly Button _button = new();
     private readonly Flyout _flyout = new();
     private readonly Grid _providerRow = new() { ColumnSpacing = Space.S };
-    private readonly TextBox _query = new() { PlaceholderText = L("搜索或输入模型 ID", "Search or type a model ID") };
-    private readonly ListView _list = new()
-    {
-        SelectionMode = ListViewSelectionMode.Single,
-        IsItemClickEnabled = true,
-        MaxHeight = ListHeight,
-    };
-    private readonly TextBlock _empty = Ui.Text(L("填写 API Key 后可浏览模型", "Add an API key to browse models"), TextRole.Caption, Ui.Secondary);
-    private readonly Button _use = new()
-    {
-        HorizontalAlignment = HorizontalAlignment.Stretch,
-        HorizontalContentAlignment = HorizontalAlignment.Left,
-        Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
-        BorderThickness = new Thickness(0),
-    };
-    private IReadOnlyList<ModelInfo> _models = [];
+    private readonly ModelPicker _picker;
     private ProviderId _provider;
     private string _model = "";
     /// <summary>A provider was picked in the picker: open it again once the page has drawn the chip in its new row.</summary>
     private bool _reopen;
-    private bool _setting;
 
     /// <summary>Told the model ID picked or typed.</summary>
     public Action<string>? ModelChosen;
@@ -998,45 +978,16 @@ internal sealed class ModelChip : UserControl
         Sheet.Shape(_button);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(_button, L("选择服务商和模型", "Choose the provider and the model"));
 
-        // The picker: the provider, the field, the list, and "Use '…'".
+        // The picker, with the provider over its models.
         _providerRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         _providerRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var providerLabel = Ui.Text(L("服务商", "Provider"), TextRole.Body, Ui.Secondary);
         providerLabel.VerticalAlignment = VerticalAlignment.Center;
         _providerRow.Children.Add(providerLabel);
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_query, L("搜索或输入模型 ID", "Search or type a model ID"));
-        _query.TextChanged += (_, _) =>
-        {
-            if (!_setting) Filter();
-        };
-        _query.KeyDown += (_, e) =>
-        {
-            if (e.Key != Windows.System.VirtualKey.Enter) return;
-            e.Handled = true;
-            Use(_query.Text.Trim());
-        };
-        _list.ItemClick += (_, e) =>
-        {
-            if (e.ClickedItem is string id) Use(id);
-        };
-        _use.Click += (_, _) => Use(_query.Text.Trim());
-        _flyout.Content = new StackPanel
-        {
-            Width = PickerWidth,
-            Spacing = Space.S,
-            Children = { _providerRow, _query, _empty, _list, _use },
-        };
+        _picker = new ModelPicker(_providerRow) { Chosen = Use };
+        _flyout.Content = _picker;
         _flyout.Placement = Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.BottomEdgeAlignedRight;
-        _flyout.Opened += (_, _) =>
-        {
-            // The field holds the current model as it opens, all of it selected to type over, and the list is whole.
-            _setting = true;
-            _query.Text = _model;
-            _setting = false;
-            Filter();
-            _query.Focus(FocusState.Programmatic);
-            _query.SelectAll();
-        };
+        _flyout.Opened += (_, _) => _picker.Open(_model);
         _button.Flyout = _flyout;
 
         VerticalAlignment = VerticalAlignment.Center;
@@ -1075,32 +1026,10 @@ internal sealed class ModelChip : UserControl
     }
 
     /// <summary>The provider's models, which the picker lists (all of them while it opens, then those matching what's typed).</summary>
-    public void SetModels(IReadOnlyList<ModelInfo> models)
-    {
-        _models = models;
-        if (_flyout.IsOpen) Filter();
-    }
-
-    private void Filter()
-    {
-        var typed = _query.Text.Trim();
-        var all = _models.Select(m => m.Id).ToList();
-        var shown = typed.Length == 0 || typed == _model
-            ? all
-            : all.Where(id => id.Contains(typed, StringComparison.OrdinalIgnoreCase)).ToList();
-        _list.ItemsSource = shown;
-        _list.SelectedIndex = shown.IndexOf(_model);
-        _list.Visibility = shown.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        _empty.Visibility = _models.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        // What's typed, when it isn't the current model or one listed, taken as it is.
-        var custom = typed.Length > 0 && typed != _model && !all.Contains(typed);
-        _use.Content = L($"使用「{typed}」", $"Use “{typed}”");
-        _use.Visibility = custom ? Visibility.Visible : Visibility.Collapsed;
-    }
+    public void SetModels(IReadOnlyList<ModelInfo> models) => _picker.SetModels(models);
 
     private void Use(string id)
     {
-        if (id.Length == 0) return;
         _flyout.Hide();
         if (id == _model) return;
         Show(_provider, id);

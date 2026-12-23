@@ -1943,9 +1943,9 @@ internal sealed class TipsPanel : Panel
 
 /// <summary>
 /// GitHub-style grid of the last weeks: one column per week, one square per day, shaded in amber (the voice colour) by
-/// how much was dictated, today's square ringed in crimson (the caret: "you are here"). As many weeks as fit the width
-/// are shown, up to a year, and the squares grow to fill the card: as big as its width and its height both allow
-/// (WO-139, <see cref="RowFit.ActivityGrid"/>), the grid at the top of the room it's given.
+/// how much was dictated, today's square ringed in crimson (the caret: "you are here"). The card's height chooses the
+/// square and its width the weeks, up to a year, so the grid fills the card (WO-139, WO-172,
+/// <see cref="RowFit.ActivityGrid"/>), at the top of the room it's given.
 /// </summary>
 internal sealed class ActivityHeatmap : UserControl
 {
@@ -2019,10 +2019,10 @@ internal sealed class ActivityHeatmap : UserControl
     }
 
     /// <summary>
-    /// The weeks and the square for the control's size (WO-139, <see cref="RowFit.ActivityGrid"/>): the weeks from the
-    /// width, the square the smaller of the width's and the height's, 11 to 16, not rounded down, so the grid reaches
-    /// the card's right edge where the width decides (round 9b: 53 weeks of 13 left 50 px over). Nothing before the
-    /// control has a width.
+    /// The weeks and the square for the control's size (WO-139, WO-172, <see cref="RowFit.ActivityGrid"/>): the
+    /// height chooses the square, 11 to 18, then as many weeks as fit the width, and the square is stretched, not rounded,
+    /// so the grid reaches the card's right edge (round 9b: 53 weeks of 13 left 50 px over) within the height. Nothing
+    /// before the control has a width.
     /// </summary>
     internal static (int Weeks, double Cell) MetricsFor(double width, double height)
     {

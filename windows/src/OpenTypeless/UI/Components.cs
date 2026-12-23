@@ -392,8 +392,10 @@ public static class HomeModes
 
     public static SettingsPage Page(this HomeMode mode) => mode switch
     {
-        // Modes are one family on Keys & modes (WO-100); learning your style is how clean-up writes.
+        // Modes are one family on Keys & modes (WO-100); learning your style is how clean-up writes, and Live preview is how
+        // the capsule looks while recording (WO-169).
         HomeMode.LearnStyle => SettingsPage.Style,
+        HomeMode.LivePreview => SettingsPage.Recording,
         _ => SettingsPage.Keys,
     };
 
@@ -409,11 +411,13 @@ public static class HomeModes
 
     /// <summary>
     /// The settings row a mode's tile lands on (the settings index's titles): each mode's own row in Keys &amp; modes'
-    /// Modes (WO-105), under the name the tile shows; Dictate's is Start dictating.
+    /// Modes (WO-105), under the name the tile shows; Dictate's is Start dictating, and Live preview's is in Recording &amp;
+    /// text's While recording (WO-169).
     /// </summary>
     public static SettingsAnchor Anchor(this HomeMode mode) => mode switch
     {
         HomeMode.Dictate => new SettingsAnchor(SettingsPage.Keys, L("听写快捷键", "Dictation shortcut"), L("开始听写", "Start dictating")),
+        HomeMode.LivePreview => new SettingsAnchor(SettingsPage.Recording, L("录音时", "While recording"), mode.Title()),
         HomeMode.LearnStyle => new SettingsAnchor(SettingsPage.Style, L("写作风格", "Writing style"), L("学习我的写作风格", "Learn my writing style")),
         _ => new SettingsAnchor(SettingsPage.Keys, SectionTitle, mode.Title()),
     };

@@ -898,11 +898,13 @@ enum UISnapshots {
     /// A run with sample data and a key (run_snapshots.py's seeded scenarios: dark, and en-light-used).
     static var seededRun: Bool { !(ProcessInfo.processInfo.environment["OPENROUTER_API_KEY"] ?? "").isEmpty }
 
-    /// WO-125: the speaker's own modes in Keys & modes › Modes, landed on as a search lands (the page scrolled to the
-    /// row, its highlight held), with the sample modes where the scenario has none of its own. As Windows.
+    /// WO-125: the speaker's own modes in Keys & modes › Modes, landed on as a search lands (the page scrolled to their
+    /// heading, its highlight held), with the sample modes where the scenario has none of its own. As Windows.
     /// - `keys-custom-modes-<lang>.png` at the size the window opens at, and `narrow-<lang>-keys-custom-modes.png` at the
-    ///   minimum: the three modes' rows (each instruction's first line cut to one line), and New mode, landed on.
-    /// - English: `keys-custom-mode-edit-en.png`, Email reply's fold open on its long instruction, and
+    ///   minimum: "Your modes · 3 of 6", the three modes' rows and New mode with its starters.
+    /// - `narrow-<lang>-keys-mode-editor.png` (WO-170): Email reply's editor at the minimum, its sides stacked.
+    /// - English: `keys-custom-mode-edit-en.png`, the same editor at the size the window opens at, on its long instruction;
+    ///   `keys-mode-model-picker-en.png` (WO-171), its model's picker on a made-up list of 60; and
     ///   `keys-custom-modes-full-en.png`, six modes and "6 of 6 modes".
     private static func captureCustomModes(language: AppLanguage, controller: SessionController, dir: URL) throws {
         let settings = AppSettings.shared
@@ -913,23 +915,45 @@ enum UISnapshots {
                           to: dir.appendingPathComponent("keys-custom-modes-\(language.rawValue).png"))
         try captureLanded(on: yours, controller: controller, size: settingsMinimum,
                           to: dir.appendingPathComponent("narrow-\(language.rawValue)-keys-custom-modes.png"))
-        guard language == .en else { return }
         let email = sampleModes[0]
         let restoreEmail = settings.customMode(id: email.id) == nil ? settings.showSnapshotModes(sampleModes, keys: sampleModeKeys) : nil
-        ModeRowMetrics.openCustomInSnapshots = email.name
         do {
-            defer {
-                ModeRowMetrics.openCustomInSnapshots = nil
-                restoreEmail?()
+            defer { restoreEmail?() }
+            try captureModeEditor(email, controller: controller, size: settingsMinimum,
+                                  to: dir.appendingPathComponent("narrow-\(language.rawValue)-keys-mode-editor.png"))
+            if language == .en {
+                try captureModeEditor(email, controller: controller, size: settingsOpening,
+                                      to: dir.appendingPathComponent("keys-custom-mode-edit-\(language.rawValue).png"))
+                ModelLists.sample = sampleModels
+                ModeEditorMetrics.showsPickerInSnapshots = true
+                defer {
+                    ModelLists.sample = nil
+                    ModeEditorMetrics.showsPickerInSnapshots = false
+                }
+                try captureModeEditor(email, controller: controller, size: settingsOpening,
+                                      to: dir.appendingPathComponent("keys-mode-model-picker-\(language.rawValue).png"))
             }
-            try captureLanded(on: SettingsAnchor(page: .keys, section: HomeMode.sectionTitle, row: email.name),
-                              controller: controller, size: settingsOpening,
-                              to: dir.appendingPathComponent("keys-custom-mode-edit-\(language.rawValue).png"))
         }
+        guard language == .en else { return }
         let restoreFull = settings.showSnapshotModes(fullModes, keys: sampleModeKeys)
         defer { restoreFull() }
         try captureLanded(on: yours, controller: controller, size: settingsOpening,
                           to: dir.appendingPathComponent("keys-custom-modes-full-\(language.rawValue).png"))
+    }
+
+    /// A mode's editor (WO-170), in Keys & modes' place, as a click on its row opens it.
+    private static func captureModeEditor(_ mode: CustomMode, controller: SessionController, size: NSSize, to url: URL) throws {
+        ModeRowMetrics.openCustomInSnapshots = mode.name
+        defer { ModeRowMetrics.openCustomInSnapshots = nil }
+        let keys = SettingsNavigation()
+        keys.page = .keys
+        try save(NSHostingView(rootView: settingsView(keys, controller: controller)), size: size, to: url)
+    }
+
+    /// Sixty made-up models (WO-171), long names among them: what a provider with everybody's models lists. As Windows'.
+    static let sampleModels: [APIClient.ModelInfo] = (1...20).flatMap { number in
+        ["anthropic/claude-sample-\(number)", "google/gemini-sample-\(number)-flash-lite", "openai/gpt-sample-\(number)-mini"]
+            .map { APIClient.ModelInfo(id: $0, name: $0) }
     }
 
     /// Set for `narrow-en-history-list.png` (WO-125): History at its minimum opens on its list, not on the detail.
@@ -1024,26 +1048,20 @@ enum UISnapshots {
     }
 
     /// The first line of the sample Email reply's instruction, its whole instruction in
-    /// `keys-custom-mode-context-<lang>.png` (WO-156), so the fold's rows under the box are in view.
+    /// `keys-custom-mode-context-<lang>.png` (WO-156).
     static let contextSampleInstruction = "Turn what I said into a reply email: a greeting, short paragraphs and a sign-off."
 
-    /// WO-156 (with `--history-long`, en-light-used): `keys-custom-mode-context-<lang>.png`, Keys & modes at the size the
-    /// window opens at with the sample Email reply's fold open and its Context on "Selected text" (WO-152), landed on its
-    /// row as `keys-custom-mode-edit-<lang>.png` is. Its instruction is its first line here, so the Context row under the
-    /// box is in view. Nothing is saved. As Windows.
+    /// WO-156 (with `--history-long`, en-light-used): `keys-custom-mode-context-<lang>.png`, the sample Email reply's
+    /// editor at the size the window opens at, on a short instruction, with its Context on "Selected text" (WO-152) and the
+    /// app it runs in as a chip. Nothing is saved. As Windows.
     private static func captureCustomModeContext(language: AppLanguage, controller: SessionController, dir: URL) throws {
         var email = sampleModes[0]
         email.instruction = contextSampleInstruction
         email.context = .selection
         let restore = AppSettings.shared.showSnapshotModes([email] + Array(sampleModes.dropFirst()), keys: sampleModeKeys)
-        ModeRowMetrics.openCustomInSnapshots = email.name
-        defer {
-            ModeRowMetrics.openCustomInSnapshots = nil
-            restore()
-        }
-        try captureLanded(on: SettingsAnchor(page: .keys, section: HomeMode.sectionTitle, row: email.name),
-                          controller: controller, size: settingsOpening,
-                          to: dir.appendingPathComponent("keys-custom-mode-context-\(language.rawValue).png"))
+        defer { restore() }
+        try captureModeEditor(email, controller: controller, size: settingsOpening,
+                              to: dir.appendingPathComponent("keys-custom-mode-context-\(language.rawValue).png"))
     }
 
     /// The sync row's folder and status in `general-sync-on-<lang>.png` (WO-84), in place of `FolderSync`'s: a folder
@@ -1052,7 +1070,7 @@ enum UISnapshots {
 
     /// WO-84: what the Ask and sync features look like once switched on, which no other picture shows. Each is set
     /// through the app's own settings (and put back) or a snapshot flag; nothing is asked, recorded or synced.
-    /// - `shortcut-ask-set-<lang>.png`: Keys & modes with Ask on right ⌥, set as Common keys sets it (WO-105).
+    /// - `shortcut-ask-set-<lang>.png`: Keys & modes with Ask on right ⌥, one of its ready-made keys (WO-105).
     /// - `keys-modes-open-<lang>.png` (English): Keys & modes with Translate's fold open (WO-105), its language and key.
     /// - `popover-<lang>-ask.png`: the menu-bar panel's Ask tile with its key (without one it says "Set a key", WO-98, WO-104).
     /// - `history-question-<lang>.png`: History on a sample question (never saved), its badge and Answer section.
@@ -1060,7 +1078,7 @@ enum UISnapshots {
     private static func captureAskAndSync(language: AppLanguage, controller: SessionController, dir: URL) throws {
         let settings = AppSettings.shared
         let previous = settings.shortcut(for: .ask)
-        // One of Ask's Common keys (WO-105), as a click on it sets it.
+        // One of Ask's ready-made keys (WO-105), as its key's menu sets it.
         settings.setShortcut(.rightOption, for: .ask)
         defer { settings.setShortcut(previous, for: .ask) }
         let shortcut = SettingsNavigation()

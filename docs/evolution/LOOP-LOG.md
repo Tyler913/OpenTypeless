@@ -544,4 +544,8 @@ A second one was behind it, and it's the one that ended the app: the panel, the 
 were only ever hidden, never closed, and what they hold was told of the shutdown after it was freed. The app closes them before
 it exits now. Nothing was lost by it: everything is saved before that point.
 
+Judge 21 (`reviews/round-21-judge.md`) scored it **macOS 9.41, Windows 9.27** (3.22.0: 9.38 and 9.20) and had two things
+fixed before the merge. A sync folder took the mode off an app's profile (since 3.19.0): it's kept now, and one lost earlier
+comes back at the first sync. And Return in the model picker saved a short name as it was typed: it takes the model meant.
+
 Version: **3.23.0** (new features and a clearer structure; no setting is gone).

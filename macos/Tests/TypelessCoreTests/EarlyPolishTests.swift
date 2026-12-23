@@ -432,11 +432,12 @@ final class EarlyPolishServer: URLProtocol {
         #expect(discarded == nil)
         #expect(result.earlyParts == sentEarly)
         #expect(result.earlyParts >= parts - 3)
-        // At release only the last parts are left: about one request's wait. A provider that answers any number at once
-        // was already that fast, and stays so.
-        // Under two requests' wait (1.5 s each): a second one in turn would show, a slow runner's own work doesn't fail it.
-        #expect(after < 2 * 1.5)
-        if cap != nil { #expect(after < before / 2) } else { #expect(after < before + 1.5 / 2) }
+        // At release only the last parts are left to ask for, no more than the provider answers at once: one request's wait,
+        // not one in turn after another. Counted, not timed: on a busy runner the clock measures the runner (1.5 s of
+        // waiting took 3.1 s there, and 4.5 s took 5.4 s).
+        let left = Set(EarlyPolishServer.allReceived.dropFirst(sentEarly))
+        #expect(!left.isEmpty && left.count <= 3, "\(left.count) parts asked for at release")
+        if cap != nil { #expect(after < before) }
         EarlyPolishServer.reset()
     }
 

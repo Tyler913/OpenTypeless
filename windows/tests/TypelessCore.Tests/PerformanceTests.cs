@@ -269,6 +269,21 @@ public class PerformanceTests
         }
     }
 
+    /// <summary>WO-185: a list of 500 notes filters within a frame, whatever is typed.</summary>
+    [PerformanceFact]
+    public void ScratchpadSearch()
+    {
+        var notes = ScratchpadTests.FiveHundredNotes();
+        var search = new ScratchpadSearch();
+        search.Hits("warm", notes); // the notes folded, as the first key does
+        foreach (var (query, count) in ScratchpadTests.FiveHundredQueries)
+        {
+            var hits = 0;
+            Performance.Measure($"Scratchpad: 500 notes, \"{query}\"", budget: 16, () => hits = search.Hits(query, notes)!.Count, runs: 20);
+            Assert.Equal(count, hits);
+        }
+    }
+
     /// <summary>
     /// History's search over 10,000 dictations of about 2 KB each (WO-56): folding them all once, the first time the page
     /// is shown (off the UI thread); a rebuild after a new dictation; and a keystroke's search, debounced, also off it.

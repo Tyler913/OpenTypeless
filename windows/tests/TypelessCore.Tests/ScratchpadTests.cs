@@ -101,28 +101,24 @@ public class ScratchpadTests
         Assert.Single(search.Hits("eggs", [note with { Text = "Eggs \uD83D" }])!);
     }
 
-    /// <summary>WO-185: a list of 500 notes filters within a frame, whatever is typed (macOS: ScratchpadPerformanceTests).</summary>
-    [Fact, Trait("Category", "Timing")]
-    public void FiveHundredNotesFilterWithinAFrame()
+    /// <summary>WO-185: 500 notes to search, as the performance budget does (<see cref="PerformanceTests"/>).</summary>
+    internal static List<ScratchpadNote> FiveHundredNotes()
     {
         const string body = "The review moves to Thursday afternoon, and Sam brings the demo laptop. 下周三发布新版本，请王明准备演示。 ";
-        var notes = Enumerable.Range(0, 500)
+        return Enumerable.Range(0, 500)
             .Select(i => new ScratchpadNote { Id = "note" + i, Text = $"Note {i}\n- Crème brûlée {i}\n" + string.Concat(Enumerable.Repeat(body, 3)) })
             .ToList();
+    }
+
+    /// <summary>What's typed in the 500, and how many of them hold it.</summary>
+    internal static readonly (string Query, int Count)[] FiveHundredQueries = [("sam brings", 500), ("王明准备", 500), ("creme", 500), ("nowhere to be found", 0)];
+
+    [Fact]
+    public void FiveHundredNotesAreAllFound()
+    {
+        var notes = FiveHundredNotes();
         var search = new ScratchpadSearch();
-        search.Hits("warm", notes); // the notes folded, as the first key does
-        foreach (var (query, count) in new[] { ("sam brings", 500), ("王明准备", 500), ("creme", 500), ("nowhere to be found", 0) })
-        {
-            var best = double.MaxValue;
-            for (var run = 0; run < 20; run++)
-            {
-                var watch = System.Diagnostics.Stopwatch.StartNew();
-                var hits = search.Hits(query, notes)!;
-                best = Math.Min(best, watch.Elapsed.TotalMilliseconds);
-                Assert.Equal(count, hits.Count);
-            }
-            Assert.True(best < 16, $"{query}: {best:F1} ms");
-        }
+        foreach (var (query, count) in FiveHundredQueries) Assert.Equal(count, search.Hits(query, notes)!.Count);
     }
 
     [Fact]

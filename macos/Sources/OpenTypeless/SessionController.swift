@@ -1105,14 +1105,16 @@ final class SessionController: ObservableObject {
             networkDown: { !local && NetworkStatus.shared.isDown })
     }
 
-    private func stopCapture() {
+    /// `audioEnded` is called as soon as the last of the audio is in, before anything that takes a moment (WO-208): the
+    /// release's, which sends the last chunk then. True when the recording goes on to be processed, so that nobody deletes
+    /// its file right away: it's closed without waiting for the disk.
+    private func stopCapture(audioEnded: (() -> Bool)? = nil) {
         maxDurationTimer?.invalidate()
         maxDurationTimer = nil
         silenceWatch = nil
         hud.model.showFinishing(nil)
         warmTimer?.invalidate()
         warmTimer = nil
-        outputMute.restore()
         // Stopping delivers what the recorder still holds, so a cold recorder stops first. After `end` nothing
         // reaches the writer; a warm recorder goes back to filling the pre-roll.
         if !settings.keepMicrophoneWarm {
@@ -1120,24 +1122,29 @@ final class SessionController: ObservableObject {
             openDeviceUID = nil
         }
         sink.end()
+        let goesOn = audioEnded?() ?? false
+        // Before the stop sound, which would be lowered or muted too.
+        outputMute.restore()
         preview?.stop()
         preview = nil
         modelWatch?.cancel()
         modelWatch = nil
         hud.model.preview = ""
-        writer?.close()
+        if goesOn { writer?.closeLater() } else { writer?.close() }
         // The dictation went on from the audio in memory; only a retry from History would miss what didn't reach the file.
         if let failure = writer?.failure { note("recording file incomplete: \(failure.localizedDescription)") }
         writer = nil
         silenceWarmMicrophoneIfLocked()
     }
 
-    /// How long capture goes on after the key is released, in nanoseconds. The microphone hands its audio over a block
+    /// How long capture goes on after the key is released, in seconds. The microphone hands its audio over a block
     /// at a time: the block with the last syllable would otherwise be cut off when the tap is removed or, with a warm
-    /// microphone, land in the pre-roll and be thrown away.
-    private static let releaseTail: UInt64 = 100_000_000
+    /// microphone, land in the pre-roll and be thrown away. Counted from the release: what the main thread does meanwhile
+    /// (the record saved, the capsule drawn) is part of it, not on top of it (WO-208).
+    private static let releaseTail: TimeInterval = 0.1
 
     private func finishRecording() {
+        let releasedAt = ProcessInfo.processInfo.systemUptime
         guard state == .recording, var record, let pipeline, let dictation = dictationSettings else { return }
         record.duration = counter.seconds
         if DictationSession.isAccidental(recordedSeconds: record.duration - preRollSeconds) {
@@ -1174,11 +1181,16 @@ final class SessionController: ObservableObject {
         let released = record
         let generation = self.generation
         processingTask = Task { [weak self] in
-            if waitsForTail { try? await Task.sleep(nanoseconds: SessionController.releaseTail) }
+            let tail = SessionController.releaseTail - (ProcessInfo.processInfo.systemUptime - releasedAt)
+            if waitsForTail, tail > 0 { try? await Task.sleep(nanoseconds: UInt64(tail * 1_000_000_000)) }
             // Cancelled meanwhile: `cancel` stopped the capture itself.
             guard let self, !Task.isCancelled else { return }
-            // Then the stop sound, which the microphone would have picked up (and muting would have cut off).
-            self.stopCapture()
+            // Then the stop sound, which the microphone would have picked up (and muting would have cut off). What the user
+            // waits for goes out first (WO-208), the moment the audio is complete; the recording's file and the sound follow.
+            self.stopCapture(audioEnded: {
+                pipeline.endRecording()
+                return true
+            })
             self.playSound("Pop")
             var record = released
             record.duration = self.counter.seconds

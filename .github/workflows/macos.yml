@@ -188,6 +188,16 @@ jobs:
         timeout-minutes: 8
         run: python ../scripts/ci/run_dictation.py "$RUNNER_TEMP/zip/OpenTypeless.app/Contents/MacOS/OpenTypeless" "$RUNNER_TEMP/dictation/听写 测试"
 
+      # WO-208: what the user waits for, in the packaged app: release → request and last token → text over 30 dictations
+      # against the fake provider, and the real settings window with 1,000 words and 5,000 dictations (--measure-dictation,
+      # --measure-ui). The table is on the run's summary page. A slow number fails nothing until measure-budgets.json has
+      # what the runners take; a run that gives none is an error annotation. About a minute and a half, three at most; not
+      # on Intel, whose job is near its limit, nor for a release tag.
+      - name: Measure what the user waits for
+        if: ${{ matrix.arch == 'arm64' && !startsWith(github.ref, 'refs/tags/') }}
+        timeout-minutes: 4
+        run: python ../scripts/ci/run_measurements.py macos "$RUNNER_TEMP/zip/OpenTypeless.app/Contents/MacOS/OpenTypeless" "$RUNNER_TEMP/measurements"
+
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -200,6 +210,13 @@ jobs:
         with:
           name: dictation-macos-${{ matrix.arch }}
           path: ${{ runner.temp }}/dictation
+          if-no-files-found: warn
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ always() && matrix.arch == 'arm64' && !startsWith(github.ref, 'refs/tags/') }}
+        with:
+          name: measurements-macos-${{ matrix.arch }}
+          path: ${{ runner.temp }}/measurements
           if-no-files-found: warn
 
       - uses: actions/upload-artifact@v7

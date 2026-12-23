@@ -15,6 +15,19 @@ if let index = CommandLine.arguments.firstIndex(of: "--transcribe-file"),
     dispatchMain()
 }
 
+// `OpenTypeless --measure-dictation <audio> [--runs 30]` dictates a short recording over and over and prints when each was
+// let go of and when its text was ready, a line of JSON each (WO-208, scripts/ci/run_measurements.py).
+if let index = CommandLine.arguments.firstIndex(of: "--measure-dictation"), CommandLine.arguments.count > index + 1 {
+    let path = CommandLine.arguments[index + 1]
+    var runs = 30
+    if let at = CommandLine.arguments.firstIndex(of: "--runs"), CommandLine.arguments.count > at + 1 {
+        runs = Int(CommandLine.arguments[at + 1]) ?? runs
+    }
+    let count = runs
+    Task { exit(await CLI.measureDictation(path: path, runs: count)) }
+    dispatchMain()
+}
+
 // `OpenTypeless --polish-text <file>` runs only the clean-up, as the app does it, on a transcript saved as text.
 if let index = CommandLine.arguments.firstIndex(of: "--polish-text"), CommandLine.arguments.count > index + 1 {
     let path = CommandLine.arguments[index + 1]
@@ -46,6 +59,12 @@ if let index = CommandLine.arguments.firstIndex(of: "--snapshot-ui"), CommandLin
         fputs("UI snapshot failed: \(error.localizedDescription)\n", stderr)
         exit(1)
     }
+}
+
+// `OpenTypeless --measure-ui <file.json>` times the settings window and its pages (WO-208, see `UIMeasure`).
+if let index = CommandLine.arguments.firstIndex(of: "--measure-ui"), CommandLine.arguments.count > index + 1 {
+    let file = CommandLine.arguments[index + 1]
+    exit(MainActor.assumeIsolated { UIMeasure.run(file: file) })
 }
 
 app.setActivationPolicy(.accessory)

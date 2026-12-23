@@ -1,0 +1,15 @@
+{
+  "about": [
+    "What the waits measured by run_measurements.py may take, in ms (WO-208).",
+    "target: what we want; over it, the table says so, and nothing fails.",
+    "measured: what CI's runners take, per platform; null until it's known. Once it's a number, the job fails when that",
+    "platform gets 25 % slower than it (5 ms at least), or gives no number at all. To turn the fence on, copy the value in",
+    "the table's Fenced column (the largest of a few runs) in here."
+  ],
+  "release_to_request": {"target": 30, "measured": {"macos": null, "windows": null}},
+  "last_token_to_text": {"target": 50, "measured": {"macos": null, "windows": null}},
+  "settings_open": {"target": 300, "measured": {"macos": null, "windows": null}},
+  "words_open": {"target": 150, "measured": {"macos": null, "windows": null}},
+  "words_keystroke": {"target": 16, "measured": {"macos": null, "windows": null}},
+  "history_open": {"target": 300, "measured": {"macos": null, "windows": null}}
+}

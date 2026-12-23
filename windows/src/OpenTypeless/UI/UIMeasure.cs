@@ -1,0 +1,133 @@
+using System.Diagnostics;
+using System.Text.Json;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Media;
+using OpenTypeless.Services;
+using OpenTypeless.Session;
+using TypelessCore;
+
+namespace OpenTypeless.UI;
+
+/// <summary>
+/// <c>OpenTypeless.exe --measure-ui &lt;file.json&gt;</c> times what the settings window's budgets are about (WO-208), in the
+/// real window with its real layout: opening it, opening Words and History, and a keystroke in Words' find field, each
+/// <see cref="Runs"/> times after one to warm up. The settings and the history are the data folder's
+/// (OPENTYPELESS_DATA_DIR): <c>scripts/ci/run_measurements.py</c> puts 1,000 words and 5,000 dictations there and judges the
+/// numbers. As macOS' <c>UIMeasure</c>.
+/// </summary>
+internal static class UIMeasure
+{
+    private const int Runs = 10;
+    /// <summary>Between two measurements, for what the last one left to do (a search index, a fade) to be over.</summary>
+    private static readonly TimeSpan Settle = TimeSpan.FromMilliseconds(150);
+    /// <summary>Letters typed in the find field, one a time; some find most of the words, some few.</summary>
+    private const string Letters = "aeksotmzilr";
+
+    /// <summary>How often no frame came within a second, so that the time is the layout's alone.</summary>
+    private static int _withoutFrame;
+
+    public static async Task Run(string file)
+    {
+        try
+        {
+            var controller = new SessionController();
+            var loaded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            HistoryStore.Shared.WhenLoaded(() => loaded.TrySetResult());
+            await loaded.Task.WaitAsync(TimeSpan.FromSeconds(30));
+
+            // The first opening makes the window and is what warms the rest up; it's told too, without a budget.
+            var start = Stopwatch.GetTimestamp();
+            var window = new SettingsWindow(controller);
+            window.Show(SettingsPage.Home, landsOnIssue: false);
+            var first = Stopwatch.GetElapsedTime(start, await Shown(window)).TotalMilliseconds;
+
+            var settings = new List<double>();
+            var words = new List<double>();
+            var keystroke = new List<double>();
+            var history = new List<double>();
+            for (var run = 0; run <= Runs; run++)
+            {
+                window.Hide();
+                await Task.Delay(Settle);
+                settings.Add(await Time(window, () => window.Show(SettingsPage.Home, landsOnIssue: false)));
+
+                words.Add(await Time(window, () => window.Navigate(SettingsPage.Words)));
+                var page = window.Page as StylePage ?? throw new InvalidOperationException("Words didn't open");
+                // From an empty field each time. A keystroke is all done before the frame it's in is drawn, so there's no
+                // frame to wait for: what counts is how much of that frame's time it takes.
+                page.Type("");
+                await Task.Delay(Settle);
+                start = Stopwatch.GetTimestamp();
+                page.Type(Letters[run % Letters.Length].ToString());
+                keystroke.Add(Stopwatch.GetElapsedTime(start).TotalMilliseconds);
+                await Task.Delay(Settle);
+
+                await Time(window, () => window.Navigate(SettingsPage.Home));
+                history.Add(await Time(window, () => window.Navigate(SettingsPage.History)));
+                await Time(window, () => window.Navigate(SettingsPage.Home));
+            }
+            // The first of each warmed up what it runs through.
+            foreach (var times in new[] { settings, words, keystroke, history }) times.RemoveAt(0);
+
+            var report = new Dictionary<string, object>
+            {
+                ["words"] = AppSettings.Shared.VocabularyList.Count,
+                ["history"] = HistoryStore.Shared.Records.Count,
+                ["without_frame"] = _withoutFrame,
+                ["first_open"] = first,
+                ["settings_open"] = settings,
+                ["words_open"] = words,
+                ["words_keystroke"] = keystroke,
+                ["history_open"] = history,
+            };
+            await File.WriteAllTextAsync(file, JsonSerializer.Serialize(report));
+            window.CloseForExit();
+        }
+        catch (Exception error)
+        {
+            Program.SnapshotExitCode = 1;
+            await File.WriteAllTextAsync(file + ".error.txt", error.ToString());
+        }
+        finally
+        {
+            Application.Current.Exit();
+        }
+    }
+
+    /// <summary>How long <paramref name="action"/> takes until the window has drawn what it changed; then the rest is let finish.</summary>
+    private static async Task<double> Time(SettingsWindow window, Action action)
+    {
+        var start = Stopwatch.GetTimestamp();
+        action();
+        var time = Stopwatch.GetElapsedTime(start, await Shown(window));
+        await Task.Delay(Settle);
+        return time.TotalMilliseconds;
+    }
+
+    /// <summary>The window laid out and the frame with it drawn: when that was.</summary>
+    private static async Task<long> Shown(SettingsWindow window)
+    {
+        (window.Content as FrameworkElement ?? throw new InvalidOperationException("the window shows nothing")).UpdateLayout();
+        var laidOut = Stopwatch.GetTimestamp();
+        var drawn = new TaskCompletionSource<long>(TaskCreationOptions.RunContinuationsAsynchronously);
+        void OnRendered(object? sender, RenderedEventArgs e) => drawn.TrySetResult(Stopwatch.GetTimestamp());
+        // Asking for it before each frame keeps frames coming, also when nothing else would.
+        void OnRendering(object? sender, object e) { }
+        CompositionTarget.Rendering += OnRendering;
+        CompositionTarget.Rendered += OnRendered;
+        try
+        {
+            return await drawn.Task.WaitAsync(TimeSpan.FromSeconds(1));
+        }
+        catch (TimeoutException)
+        {
+            _withoutFrame++;
+            return laidOut;
+        }
+        finally
+        {
+            CompositionTarget.Rendering -= OnRendering;
+            CompositionTarget.Rendered -= OnRendered;
+        }
+    }
+}

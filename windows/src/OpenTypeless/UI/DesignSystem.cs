@@ -1729,13 +1729,13 @@ public sealed class BoundedList : UserControl
     /// <summary>The fade over an edge with more rows past it.</summary>
     public const double EdgeFade = 24; // metric: list.edgeFade
 
-    /// <summary>Past this many rows, <see cref="Set"/>'s are made as they come near what can be seen (WO-190).</summary>
+    /// <summary>Past this many rows, those given as a <see cref="LazyRow"/> are made as they come near what can be seen (WO-190).</summary>
     public const int LazyFrom = 60; // metric: list.lazyFrom
 
     /// <summary>
-    /// A row of <see cref="Set"/>'s: <paramref name="Id"/> its own, <paramref name="Drawn"/> all that it shows (as long as
-    /// that's the same, the row that's there stays), <paramref name="Height"/> about how tall it is, whose room it has until
-    /// <paramref name="Make"/> makes it.
+    /// A row not made yet (<see cref="Set"/>, <see cref="Add(LazyRow, string)"/>): <paramref name="Id"/> its own,
+    /// <paramref name="Drawn"/> all that it shows (as long as that's the same, <see cref="Set"/> leaves the row that's there),
+    /// <paramref name="Height"/> about how tall it is, whose room it has until <paramref name="Make"/> makes it.
     /// </summary>
     public sealed record LazyRow(string Id, string Drawn, double Height, Func<UIElement> Make);
 
@@ -1746,8 +1746,29 @@ public sealed class BoundedList : UserControl
         public Grid Holder { get; } = holder;
         public Rectangle Line { get; } = line;
         public string Key { get; } = key;
-        /// <summary>What it's made from, for one of <see cref="Set"/>'s.</summary>
+        /// <summary>What it's made from, for a row that's made when it's needed.</summary>
         public LazyRow? Lazy { get; set; }
+
+        /// <summary>
+        /// Whether the row shows, and its hairline. Kept here too, so a keystroke in the search asks WinUI nothing about the
+        /// rows it leaves as they are: of 1,000 words, almost all (WO-208).
+        /// </summary>
+        public bool Shown { get; private set; } = true;
+        private bool _lined = true;
+
+        public void Show(bool shown)
+        {
+            if (shown == Shown) return;
+            Shown = shown;
+            Holder.Visibility = shown ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        public void ShowLine(bool lined)
+        {
+            if (lined == _lined) return;
+            _lined = lined;
+            Line.Visibility = lined ? Visibility.Visible : Visibility.Collapsed;
+        }
 
         /// <summary>Its height as laid out, or about what it will be.</summary>
         public double Height => Holder.ActualHeight > 0 ? Holder.ActualHeight : Math.Max(Holder.MinHeight, Sheet.RowMinHeight);
@@ -1866,10 +1887,25 @@ public sealed class BoundedList : UserControl
     {
         CardRow.UseSheetLook(row);
         var line = Hairline();
-        var holder = new Grid { Children = { row, line } };
+        Add(new Entry(row, new Grid { Children = { row, line } }, line, searchKey));
+    }
+
+    /// <summary>
+    /// A row at the end that's made only as it comes near what can be seen (WO-208), once the list holds more than
+    /// <see cref="LazyFrom"/>: for a list with a search field of its own. In a shorter one all of them are made as it's laid
+    /// out, so a page adds those with <see cref="Add(UIElement, string)"/>.
+    /// </summary>
+    public void Add(LazyRow row, string searchKey)
+    {
+        var line = Hairline();
+        Add(new Entry(null, new Grid { MinHeight = row.Height, Children = { line } }, line, searchKey) { Lazy = row });
+    }
+
+    private void Add(Entry entry)
+    {
         var searched = Searching;
-        _entries.Add(new Entry(row, holder, line, searchKey));
-        _rows.Children.Insert(_rows.Children.Count - 1, holder);
+        _entries.Add(entry);
+        _rows.Children.Insert(_rows.Children.Count - 1, entry.Holder);
         // The first row has no line over it and shows the list, and the search field comes over all of them. Any other is
         // shown as it is, a line over it; the cut follows as it's laid out.
         if (_entries.Count == 1 || _query.Trim().Length > 0 || _only != null || Searching != searched) Apply(_query);
@@ -1945,22 +1981,23 @@ public sealed class BoundedList : UserControl
     /// </summary>
     private void MakeInView()
     {
-        if (_only == null || !_entries.Exists(entry => entry.Row == null)) return;
+        if (!_entries.Exists(entry => entry.Row == null)) return;
         if (_entries.Count <= LazyFrom)
         {
             foreach (var entry in _entries) Make(entry);
             return;
         }
-        var shown = _entries.Where(entry => entry.Holder.Visibility == Visibility.Visible).ToList();
+        // Each height is asked of WinUI once.
+        var shown = _entries.Where(entry => entry.Shown).Select(entry => (Entry: entry, entry.Height)).ToList();
         var from = _scroll.VerticalOffset - _maxHeight;
         var to = _scroll.VerticalOffset + 2 * _maxHeight;
-        var total = shown.Sum(entry => entry.Height);
+        var total = shown.Sum(row => row.Height);
         var top = 0.0;
         // The heights first: what's made here is laid out later.
         var near = new List<Entry>();
-        foreach (var entry in shown)
+        foreach (var (entry, height) in shown)
         {
-            var bottom = top + entry.Height;
+            var bottom = top + height;
             if ((bottom > from && top < to) || bottom > total - _maxHeight / 2) near.Add(entry);
             top = bottom;
         }
@@ -2041,9 +2078,9 @@ public sealed class BoundedList : UserControl
         {
             var shown = _only is { } only ? entry.Lazy is { } lazy && only.Contains(lazy.Id)
                 : !searching || TypelessCore.ListFilter.Matches(entry.Key, query);
-            entry.Holder.Visibility = shown ? Visibility.Visible : Visibility.Collapsed;
+            entry.Show(shown);
             if (!shown) continue;
-            entry.Line.Visibility = first && !searching ? Visibility.Collapsed : Visibility.Visible;
+            entry.ShowLine(!first || searching);
             first = false;
         }
         var none = first && _entries.Count > 0 && searching;
@@ -2064,9 +2101,16 @@ public sealed class BoundedList : UserControl
     private void UpdateCut()
     {
         var rows = new List<double>();
+        var total = 0.0;
         foreach (var entry in _entries)
-            if (entry.Holder.Visibility == Visibility.Visible) rows.Add(entry.Holder.ActualHeight);
-        var height = rows.Sum() <= _maxHeight ? _maxHeight : TypelessCore.ListCut.Height(rows, _maxHeight);
+        {
+            if (!entry.Shown) continue;
+            rows.Add(entry.Holder.ActualHeight);
+            total += rows[^1];
+            // The row at the edge says where the list ends; the hundreds past it don't.
+            if (total > _maxHeight) break;
+        }
+        var height = total <= _maxHeight ? _maxHeight : TypelessCore.ListCut.Height(rows, _maxHeight);
         if (Math.Abs(_scroll.MaxHeight - height) > 0.5) _scroll.MaxHeight = height;
     }
 

@@ -104,8 +104,10 @@ public sealed class StylePage : PageBase
     /// <param name="Star">The word's star rather than its ✕ (WO-200, <see cref="WordList.StarAt"/>).</param>
     private sealed record Refocus(string List, int Index, string? Key, FocusState How, bool Star = false);
     private Refocus? _refocus;
-    /// <summary>Each list's ✕ buttons as drawn, top to bottom, with the key of the row each removes.</summary>
-    private readonly List<(string Key, Control Remove)> _snippetRemoves = [];
+    /// <summary>The snippets' ✕ buttons made so far (WO-208, as the words'), by the snippet's ID.</summary>
+    private readonly Dictionary<string, Control> _snippetRemoves = new(StringComparer.Ordinal);
+    /// <summary>The snippets drawn as rows, not as the open editor, top to bottom, by their IDs.</summary>
+    private readonly List<string> _snippetRows = [];
     /// <summary>The words' ✕ buttons made so far (WO-190: a long list makes its rows as they come near), by the row's ID.</summary>
     private readonly Dictionary<string, Control> _termRemoves = new(StringComparer.Ordinal);
     /// <summary>Their stars (WO-200), likewise; none for a word the vocabulary doesn't hold.</summary>
@@ -407,22 +409,10 @@ public sealed class StylePage : PageBase
         _undo.Offer(UndoNotes.Removed(removal.Term), VocabularyUndoList, () => settings.RestoreWord(removal), row.Id);
     }
 
-    /// <summary>The focus after a redraw of <paramref name="list"/>, if a removal or an Undo asked for it (WO-83).</summary>
-    private void ApplyRefocus(string list, List<(string Key, Control Remove)> removes, Control? empty)
-    {
-        if (_refocus is not { } request || request.List != list) return;
-        _refocus = null;
-        if (request.Key is { } key)
-        {
-            UndoFoot.RefocusAfterUndo(removes.FirstOrDefault(r => r.Key == key).Remove, request.How);
-            return;
-        }
-        UndoFoot.RefocusAfterRemoval(removes.Select(r => r.Remove).ToList(), Math.Max(0, request.Index), empty, request.How);
-    }
-
     /// <summary>
-    /// <see cref="ApplyRefocus"/> for the words, whose row to focus may not be made yet: the ✕ of the row now at the
-    /// removed one's place (the last one's, past the end), or of the row an Undo brought back; the field when none is left.
+    /// The focus after a redraw of the words, if a removal or an Undo asked for it (WO-83), on a row that may not be made yet:
+    /// the ✕ of the row now at the removed one's place (the last one's, past the end), or of the row an Undo brought back; the
+    /// field when none is left.
     /// </summary>
     private void RefocusTerm()
     {
@@ -545,6 +535,17 @@ public sealed class StylePage : PageBase
             : L($"没有匹配的词。按回车添加“{query}”", $"No match. Enter adds “{query}”");
         // Nothing with no words at all: the count under the list says so.
         _nothingRow.Visibility = any || (query.Length == 0 && _words.Count == 0) ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    /// <summary>
+    /// What a keystroke that leaves <paramref name="text"/> in the field does, all of it at once, for UIMeasure: WinUI says
+    /// that the text changed only later (and then finds nothing left to do).
+    /// </summary>
+    internal void Type(string text)
+    {
+        _addTerm.Text = text;
+        FilterTerms();
+        UpdateLayout();
     }
 
     /// <summary>A segment: "Learned 14".</summary>
@@ -1050,6 +1051,7 @@ public sealed class StylePage : PageBase
         var addingNew = _editing is { } open && snippets.All(s => s.Id != open.Id);
         var add = new Button { Content = L("添加快捷短语", "Add snippet"), IsEnabled = !addingNew };
         _snippetRemoves.Clear();
+        _snippetRows.Clear();
         add.Click += (_, _) =>
         {
             _undo.Edited();
@@ -1064,19 +1066,41 @@ public sealed class StylePage : PageBase
         // WO-51: the snippets in a list that scrolls inside the panel past a few rows, with room for one open editor and a
         // search field over it once there are enough (as macOS).
         var list = new BoundedList(L("搜索快捷短语", "Search snippets"), BoundedList.TallMaxHeight);
+        // WO-208: a long list's rows are made as they come near what can be seen, as the words' are.
+        var lazily = snippets.Count > BoundedList.LazyFrom;
         foreach (var snippet in snippets)
         {
-            // An editor is a panel of its own, not a row: the section's line above it starts at the rows' inset.
-            var isOpen = _editing?.Id == snippet.Id;
-            var item = isOpen ? SnippetEditor(snippet, snippets) : SnippetRow(snippet);
-            list.Add(item, $"{snippet.Trigger} {snippet.Expansion}");
-            if (isOpen) list.Reveal(item);
+            var key = $"{snippet.Trigger} {snippet.Expansion}";
+            if (_editing?.Id == snippet.Id)
+            {
+                // An editor is a panel of its own, not a row: the section's line above it starts at the rows' inset.
+                var editor = SnippetEditor(snippet, snippets);
+                list.Add(editor, key);
+                list.Reveal(editor);
+                continue;
+            }
+            _snippetRows.Add(snippet.Id);
+            if (lazily) list.Add(new BoundedList.LazyRow(snippet.Id, "", Sheet.RowMinHeight, () => SnippetRow(snippet)), key);
+            else list.Add(SnippetRow(snippet), key);
         }
         _snippets.Body.Add(list);
         _snippets.Body.Add(_snippetsFoot);
         if (addingNew && _editing is { } editing) _snippets.Body.Add(SnippetEditor(editing, snippets));
-        // With none left, Add snippet.
-        ApplyRefocus(SnippetsList, _snippetRemoves, add);
+        RefocusSnippet(list, add);
+    }
+
+    /// <summary>
+    /// The focus after a redraw of the snippets, if a removal or an Undo asked for it (WO-83): the ✕ of the row now at the
+    /// removed one's place (the last one's, past the end), or of the row an Undo brought back; Add snippet when none is left.
+    /// </summary>
+    private void RefocusSnippet(BoundedList list, Control add)
+    {
+        if (_refocus is not { List: SnippetsList } request) return;
+        _refocus = null;
+        var id = request.Key ?? (_snippetRows.Count == 0 ? null : _snippetRows[Math.Clamp(request.Index, 0, _snippetRows.Count - 1)]);
+        // The row may not be made yet.
+        if (id != null) list.Make(id);
+        UndoFoot.FocusWhenReady(id == null ? add : _snippetRemoves.GetValueOrDefault(id), request.How);
     }
 
     /// <summary>The first row's title.</summary>
@@ -1108,8 +1132,7 @@ public sealed class StylePage : PageBase
         {
             if (_editing?.Id == snippet.Id) _editing = null;
             // The focus goes to the ✕ of the row that takes its place (WO-83).
-            _refocus = new Refocus(SnippetsList, _snippetRemoves.FindIndex(r => ReferenceEquals(r.Remove, delete)), null,
-                                   UndoFoot.HowFocused(delete));
+            _refocus = new Refocus(SnippetsList, _snippetRows.IndexOf(snippet.Id), null, UndoFoot.HowFocused(delete));
             var removal = _settings.DeleteSnippet(snippet);
             RenderSnippets();
             // WO-68: back with Undo, at its place.
@@ -1117,7 +1140,7 @@ public sealed class StylePage : PageBase
             var settings = _settings;
             _undo.Offer(UndoNotes.Removed(snippet.Trigger), SnippetsList, () => settings.RestoreSnippet(taken), snippet.Id);
         };
-        _snippetRemoves.Add((snippet.Id, delete));
+        _snippetRemoves[snippet.Id] = delete;
         var trigger = Ui.Text(snippet.Trigger, TextRole.Body);
         trigger.VerticalAlignment = VerticalAlignment.Center;
         trigger.TextTrimming = TextTrimming.CharacterEllipsis;

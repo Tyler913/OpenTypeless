@@ -18,7 +18,7 @@ public struct ModeSample: Equatable, Sendable {
 /// the clean-up strength's; for a mode of the speaker's own, its own example or trial. The same as Windows' `ModeSamples`;
 /// both test suites read `testdata/mode-sample-cases.json`.
 public enum ModeSamples {
-    /// At most this many lines of a result, the last one ending with "…" when there's more.
+    /// At most this many lines of a result: with more, the ones in its middle go, never its last, which signs off.
     public static let resultLines = 3
 
     /// Ask: a question and its answer.
@@ -43,6 +43,15 @@ public enum ModeSamples {
         return ModeSample(said: sentence(in: from != into ? from : into == .en ? .es : .en), got: sentence(in: into))
     }
 
+    /// The sample of the starter `mode` was made from (WO-223): the one noted in it, or whose instruction it still has; nil for
+    /// any other mode.
+    public static func starter(of mode: CustomMode) -> ModeSample? {
+        if let made = CustomModes.starters.first(where: { $0.id == mode.starter }), !made.said.isEmpty {
+            return ModeSample(said: made.said, got: made.wanted)
+        }
+        return starter(for: mode.instruction)
+    }
+
     /// The sample of the starter whose instruction `instruction` still is, in the app's language; nil for any other.
     public static func starter(for instruction: String) -> ModeSample? {
         let own = CustomModes.trimmedInstruction(instruction)
@@ -60,13 +69,36 @@ public enum ModeSamples {
         return starter.map { shown(ModeExample(said: $0.said, wanted: $0.got)) }
     }
 
-    /// `pair` as the page has room for it: what's said on one line, the result's first `resultLines` lines that have something
-    /// on them.
+    /// `pair` as the page has room for it: what's said on one line, and of the result's lines that have something on them
+    /// `resultLines` at most, the last one always: "Hi Priya, / Has the invoice gone out? … / Sam".
     static func shown(_ pair: ModeExample) -> ModeSample {
         let lines = pair.wanted.split(whereSeparator: \.isNewline)
             .map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
-        let got = lines.prefix(resultLines).joined(separator: "\n") + (lines.count > resultLines ? " …" : "")
+        var kept = lines
+        if lines.count > resultLines, let last = lines.last {
+            kept = Array(lines.prefix(resultLines - 1))
+            kept[resultLines - 2] += " …"
+            kept.append(last)
+        }
+        let got = kept.joined(separator: "\n")
         return ModeSample(said: pair.said.split(whereSeparator: \.isWhitespace).joined(separator: " "), got: got)
+    }
+
+    /// A line of a result, and how many the page may set it on.
+    public struct Line: Equatable, Sendable {
+        public let text: String
+        public let limit: Int
+    }
+
+    /// The lines of a result as its page sets them (WO-223), each cut with "…" by itself, so a long one in the middle never
+    /// takes the last one's place: one alone on up to `resultLines`; of several, the last on two, and the ones before it on
+    /// one, or on two when there's only one.
+    public static func lines(of got: String) -> [Line] {
+        let texts = got.split(whereSeparator: \.isNewline).map(String.init)
+        guard texts.count > 1 else { return texts.map { Line(text: $0, limit: resultLines) } }
+        return texts.enumerated().map { index, text in
+            Line(text: text, limit: index == texts.count - 1 || texts.count == 2 ? 2 : 1)
+        }
     }
 
     private static func sentence(in language: AppLanguage) -> String {

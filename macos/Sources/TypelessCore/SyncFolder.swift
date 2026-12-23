@@ -199,7 +199,7 @@ public enum SyncFolder {
                     appField(platform)]
         case "sites": return ["site", "instructions", "polish", "strength", "pressEnter", "language", "layout", "modeID"]
         case "settings", "aboutMe": return ["name", "value"]
-        case "modes": return ["id", "name", "instruction", "isOn", "context", "model", "modelProvider", "examples"]
+        case "modes": return ["id", "name", "instruction", "isOn", "context", "model", "modelProvider", "examples", "starter"]
         case "modeOrder": return ["ids"]
         default: return []
         }

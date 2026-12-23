@@ -1004,7 +1004,7 @@ struct ShortcutPage: View {
                 keyNote(recorder.message)
                 if settings.hotkey.shadowsCommonShortcut { keyNote(Self.shadowsText) }
                 CardDivider()
-                cleanUpModelRow(isAsked: settings.polishStrength != .off)
+                modelRow(L("整理模型", "Clean-up model"), isAsked: settings.polishStrength != .off)
                 CardDivider()
                 HStack(spacing: 0) {
                     Button(L("你的偏好和风格", "Your preferences and style") + " ›") { self.navigation.page = .style }
@@ -1016,13 +1016,13 @@ struct ShortcutPage: View {
         }
     }
 
-    /// The clean-up's model, which answers in every built-in mode (WO-201), and the way to where it's set. `isAsked`: false for
-    /// Dictate while clean-up is off.
-    private func cleanUpModelRow(isAsked: Bool = true) -> some View {
+    /// The clean-up's model, which answers in every built-in mode (WO-201), and the way to where it's set. `title`: "Clean-up
+    /// model" in Dictate alone; the others clean nothing up (WO-223). `isAsked`: false for Dictate while clean-up is off.
+    private func modelRow(_ title: String = L("模型", "Model"), isAsked: Bool = true) -> some View {
         let provider = settings.polishProvider
         let model = ModelsPage.shortName(settings.polishModel, provider)
         let line = isAsked ? "\(model) · \(provider.displayName)" : L("关闭整理时不使用", "Not used while clean-up is off")
-        return CardRow(title: L("整理模型", "Clean-up model"), subtitle: line, detailBelow: true) {
+        return CardRow(title: title, subtitle: line, detailBelow: true) {
             Button(SettingsPage.ai.title + " ›") {
                 self.navigation.land(on: SettingsAnchor(page: .ai, section: ModelsPage.cleanUpTitle, row: ModelsPage.modelTitle))
             }
@@ -1039,7 +1039,7 @@ struct ShortcutPage: View {
                 CardRow(title: L("按键", "Key")) { askKeyControls }
                 keyNote(refusal(of: .ask))
                 CardDivider()
-                cleanUpModelRow()
+                modelRow()
             }
         }
     }
@@ -1072,7 +1072,7 @@ struct ShortcutPage: View {
                     }
                 }
                 CardDivider()
-                cleanUpModelRow()
+                modelRow()
             }
         }
     }
@@ -1112,7 +1112,7 @@ struct ShortcutPage: View {
                     }
                 }
                 CardDivider()
-                cleanUpModelRow()
+                modelRow()
             }
         }
     }
@@ -1729,7 +1729,7 @@ enum CustomModeText {
           "The selected text or the clipboard's text goes to the clean-up provider (and its backup, when one is set) with the instruction, as reference. It's read as you start dictating, or as you switch to this mode while you speak; a redo sends none.")
     }
 
-    /// The "While you speak" row's help (WO-207): what the digit does, and whose switch it is. `keys`: "Right ⌥ 2".
+    /// The "While you speak" row's help (WO-207): what the digit does, and whose switch it is. `keys`: "Right ⌥ + 2".
     static func digitHelp(_ keys: String) -> String {
         L("开始说话后按 \(keys)：已经说的话也算，整段听写都按这个模式完成。把数字换成 0，就回到普通听写。这个开关对你的所有模式生效；关掉后，数字键仍归前面的应用。",
           "Start speaking, then press \(keys): what you said already counts, and the whole dictation is finished in this mode. With 0 for the number it's plain dictation again. The switch is for all your modes; off, the numbers stay with the app in front.")

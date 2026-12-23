@@ -162,7 +162,8 @@ internal abstract class BuiltInPage : UserControl
         Content = new ModeColumns { Children = { Does, Runs } };
         _model = new CardRow
         {
-            Title = L("整理模型", "Clean-up model"),
+            // "Clean-up model" in Dictate alone; the others clean nothing up (WO-223).
+            Title = mode == HomeMode.Dictate ? L("整理模型", "Clean-up model") : L("模型", "Model"),
             DetailBelow = true,
             Trailing = Sheet.Link(SettingsPage.AI.Title() + " ›",
                                   () => Window.Land(new SettingsAnchor(SettingsPage.AI, ModelsPage.CleanUpTitle, ModelsPage.ModelTitle))),

@@ -69,3 +69,27 @@ with quotation marks round the whole of it.
   what the tests hold and why, and either make the two agree or say why not.
 - Read `docs/evolution/reports/round-30a.md` for the fifth. Leave it if the check has to stay loose.
 - Anything else in joining and spacing you find wrong while there, with a recording for each.
+
+## Batch C
+
+### WO-215: The settings window is as quick as its budgets
+
+3.24.0's first measurements (Windows x64, `docs/evolution/reports/round-30c.md` says how): the dictation's own waits are far
+inside their budgets (2.8 ms and 0.3 ms at the 95th percentile), the window isn't.
+
+| | Median | p95 | Target (p95) |
+|---|---:|---:|---:|
+| Words opens (1,000 words) | 471 ms | 691 ms | 150 ms |
+| A keystroke in Words' find field | 62 ms | 488 ms | 16 ms |
+| Settings opens | 113 ms | 478 ms | 300 ms |
+| History opens (5,000 dictations) | 121 ms | 443 ms | 300 ms |
+
+- **Find out what takes the time** before changing anything: which part is rows, which is page, which is a first use of a control,
+  and whether the p95 is one run of ten (a collection, a first use) or spread. The report has the breakdown.
+- Windows: a list builds only the rows near the view, everywhere `BoundedList` is used, Apps included, and re-uses them as it's
+  filtered. Nothing about how it looks changes, nor its keyboard, its Undo, its star, its screen reader ("12 of 1,000").
+- A keystroke filters without building what isn't seen; the work behind it is off the UI thread or small enough not to matter.
+- **macOS gave no numbers:** "the settings window didn't come on screen within 5 s". The measuring run is a bare process on a CI
+  runner; the snapshot runs that show live windows (`*-live`) do get theirs. Read how they do, fix it, and read the macOS code
+  for the same costs (a list of 1,000 rows, a filter on each keystroke).
+- The fences (`scripts/ci/measure-budgets.json`) stay off until the next run has numbers for both.

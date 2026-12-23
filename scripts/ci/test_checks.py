@@ -2858,6 +2858,12 @@ class MeasurementChecks(unittest.TestCase):
             self.assertEqual(session["id"], sessions[0].parent.name)
             days = json.loads((data / "usage.json").read_text(encoding="utf-8"))["days"]
             self.assertEqual(sum(day["dictations"] for day in days.values()), 40)
+        settings = run_measurements.ui_settings()
+        self.assertEqual(settings["vocabulary"].count(",") + 1, run_measurements.WORDS)
+        # Two years of them: the default would delete all but the last month's as the app starts.
+        self.assertEqual(settings["historyRetention"], "forever")
+        self.assertRegex((ROOT / "macos/Sources/OpenTypeless/History.swift").read_text(encoding="utf-8"),
+                         r"enum HistoryRetention: String.*\n    case .*\bforever\b")
 
     def test_one_that_crashes_leaves_the_other_its_numbers(self):
         def crashes():

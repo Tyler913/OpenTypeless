@@ -179,12 +179,19 @@ def seed(data, count=DICTATIONS, now=None):
     (data / "usage.json").write_text(json.dumps({"version": 1, "days": days}), encoding="utf-8")
 
 
+def ui_settings():
+    """The user's settings the windows are measured with. History keeps everything: by default a dictation past the newest
+    200 goes after a month, and the app would open with 206 of the 5,000."""
+    # Whatever a page may ask its provider goes nowhere.
+    return {"vocabulary": ", ".join(vocabulary()), "historyRetention": "forever", "didShowOnboarding": True,
+            "baseURLs": {"openrouter": "http://127.0.0.1:9/api/v1"}}
+
+
 def measure_ui(executable, output, data):
     seed(data)
     file = output / "ui.json"
     file.unlink(missing_ok=True)
-    # Whatever a page may ask its provider goes nowhere.
-    values = {"vocabulary": ", ".join(vocabulary()), "didShowOnboarding": True, "baseURLs": {"openrouter": "http://127.0.0.1:9/api/v1"}}
+    values = ui_settings()
     arguments = [str(executable), "--measure-ui", str(file)]
     env = dict(os.environ, OPENTYPELESS_DATA_DIR=str(data), OPENTYPELESS_SUPPORT_DIR=str(data),
                OPENROUTER_API_KEY=fake_provider.API_KEY)

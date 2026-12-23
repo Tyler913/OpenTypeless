@@ -1025,8 +1025,8 @@ public static class UISnapshots
         settings.SetShortcut(ShortcutAction.Ask, SampleAskShortcut);
         try
         {
-            TryIt.Sample = (UiLines.StrengthSampleRaw,
-                new TrialOutcome.Answered(UiLines.StrengthSampleStandard, "google/gemini-3.1-flash-lite", ProviderId.OpenRouter, 1.2), ModeContext.None);
+            TryIt.Sample = (UiLines.TrialSampleRaw,
+                new TrialOutcome.Answered("Could you send me the slides before lunch?", "google/gemini-3.1-flash-lite", ProviderId.OpenRouter, 1.2), ModeContext.None);
             await Shown(HomeMode.Dictate, "default", "keys-dictate-en.png");
             TryIt.Sample = null;
             await Shown(HomeMode.Ask, "default", "keys-ask-en.png");

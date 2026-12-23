@@ -11335,6 +11335,15 @@ extension Translations {
     "ru": "Привет, Дана!\nСпасибо за черновик. Замечания будут до пятницы.\nСэм",
     "fr": "Bonjour Dana,\nMerci pour le brouillon. Mes remarques suivent vendredi.\nCordialement, Sam",
     "de": "Hallo Dana,\ndanke für den Entwurf. Anmerkungen folgen bis Freitag.\nViele Grüße, Sam"
+  },
+  "um could you, uh, send me the slides before lunch": {
+    "ja": "えーと、その、スライドをお昼前に、えっと、送ってもらえますか",
+    "ko": "음 그 점심 전에, 어, 슬라이드 좀 보내 줄 수 있어요",
+    "es": "eh pues podrías, este, mandarme las diapositivas antes de comer",
+    "pt": "hum você poderia, é, me mandar os slides antes do almoço",
+    "ru": "ну э-э можешь, эм, прислать мне слайды до обеда",
+    "fr": "euh est-ce que vous pourriez, hum, m’envoyer les diapos avant midi",
+    "de": "ähm kannst du mir, äh, die Folien vor dem Mittagessen schicken"
   }
 }
 

@@ -398,12 +398,12 @@ final class TrialModel: ObservableObject {
     init() {
         if UISnapshots.active {
             // The pictures don't depend on what History holds.
-            text = Self.sample?.text ?? UiLines.strengthSampleRaw
+            text = Self.sample?.text ?? UiLines.trialSampleRaw
             shown = Self.sample?.shown
         } else {
             text = TrySample.text(HistoryStore.shared.records.lazy.map {
                 TrySample.Candidate(status: $0.status.pruningKind, kind: $0.kind, transcript: $0.rawText)
-            }, sample: UiLines.strengthSampleRaw)
+            }, sample: UiLines.trialSampleRaw)
         }
     }
 

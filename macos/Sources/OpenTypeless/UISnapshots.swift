@@ -1022,12 +1022,15 @@ enum UISnapshots {
         try capture(.ask, size: settingsMinimum, as: "narrow-de-keys-ask")
     }
 
-    /// Runs `capture` with a made-up trial of the clean-up, on the strength sample's sentence.
+    /// What Standard makes of the trial's own sentence (`UiLines.trialSampleRaw`), in English.
+    static let dictateTriedReply = "Could you send me the slides before lunch?"
+
+    /// Runs `capture` with a made-up trial of the clean-up, on the trial's own sentence.
     private static func captureDictateTried(_ capture: () throws -> Void) throws {
-        let answer = Trial.Answer(text: UiLines.strengthSampleStandard, model: "google/gemini-3.1-flash-lite", provider: .openrouter,
+        let answer = Trial.Answer(text: dictateTriedReply, model: "google/gemini-3.1-flash-lite", provider: .openrouter,
                                   seconds: 1.2, cost: 0.0004)
-        let changes = CleanupDiff.diff(raw: UiLines.strengthSampleRaw, cleaned: UiLines.strengthSampleStandard) ?? []
-        TrialModel.sample = (UiLines.strengthSampleRaw,
+        let changes = CleanupDiff.diff(raw: UiLines.trialSampleRaw, cleaned: dictateTriedReply) ?? []
+        TrialModel.sample = (UiLines.trialSampleRaw,
                              TrialModel.Shown(answer: answer, recipe: nil, context: .nothing, changes: changes))
         defer { TrialModel.sample = nil }
         try capture()

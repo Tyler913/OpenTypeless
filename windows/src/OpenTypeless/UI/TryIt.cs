@@ -279,9 +279,9 @@ internal sealed class TryIt : UserControl
 
     /// <summary>The newest dictation as it was said, or the page's own sentence. The pictures don't depend on what History holds.</summary>
     private static string FirstText(string? sample) => UISnapshots.Active
-        ? sample ?? UiLines.StrengthSampleRaw
+        ? sample ?? UiLines.TrialSampleRaw
         : TrySample.Text(HistoryStore.Shared.Records.Select(r => new TrySample.Candidate(r.Status.PruningKind(), r.Kind, r.RawText)),
-                         UiLines.StrengthSampleRaw);
+                         UiLines.TrialSampleRaw);
 
     private string Said => _text.Text.Replace("\r\n", "\n").Replace('\r', '\n');
 

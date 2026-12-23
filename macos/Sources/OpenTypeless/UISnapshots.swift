@@ -194,6 +194,7 @@ enum UISnapshots {
                 try captureNewMode(language: language, controller: controller, dir: dir)
                 try captureModeExamples(language: language, controller: controller, dir: dir)
                 try captureModePages(controller: controller, dir: dir)
+                try captureHomeTeach(controller: controller, dir: dir)
             }
             if live {
                 // From the real window (WO-26), best effort: a picture that can't be taken is left out and reported
@@ -1027,6 +1028,30 @@ enum UISnapshots {
         try capture(.dictate, size: settingsOpening, as: "keys-dictate-de")
         try capture(.dictate, size: settingsMinimum, as: "narrow-de-keys-dictate")
         try capture(.ask, size: settingsMinimum, as: "narrow-de-keys-ask")
+    }
+
+    /// Set for the pictures of Home's "Teach a mode" (WO-210); no other picture of Home shows it.
+    nonisolated(unsafe) static var teachesMode = false
+
+    /// WO-210 (with `--history-long`, en-light-used): Home offering "Teach a mode", which needs no mode of the speaker's own:
+    /// `default-en-home-teach.png` at the size the window opens at, and `narrow-de-home-teach.png` in German at the minimum,
+    /// scrolled to the row. As Windows.
+    private static func captureHomeTeach(controller: SessionController, dir: URL) throws {
+        let restore = AppSettings.shared.showSnapshotModes([], keys: [])
+        teachesMode = true
+        defer {
+            teachesMode = false
+            restore()
+        }
+        let home = SettingsNavigation()
+        home.page = .home
+        try save(NSHostingView(rootView: settingsView(home, controller: controller)), size: settingsOpening,
+                 to: dir.appendingPathComponent("default-en-home-teach.png"))
+        let language = UserDefaults.standard.string(forKey: AppLanguage.defaultsKey)
+        UserDefaults.standard.set(AppLanguage.de.rawValue, forKey: AppLanguage.defaultsKey)
+        defer { UserDefaults.standard.set(language, forKey: AppLanguage.defaultsKey) }
+        try saveScrolled(NSHostingView(rootView: settingsView(home, controller: controller)), size: settingsMinimum,
+                         down: 460, to: dir.appendingPathComponent("narrow-de-home-teach.png"))
     }
 
     /// What Standard makes of the trial's own sentence (`UiLines.trialSampleRaw`), in English.

@@ -478,7 +478,9 @@ public sealed class StylePage : PageBase
         // The number the segment All says (WO-190: the vocabulary's own count left out a learned word it doesn't hold).
         var (count, notInUse) = WordList.Count(_words);
         _countRow.Title = TermCount(count);
-        _countRow.Subtitle = notInUse == 0 ? null : L($"{notInUse} 个没有在用", $"{notInUse} not in use");
+        // With no words at all, what will stand here (WO-210).
+        _countRow.Subtitle = count == 0 ? L("你添加的词，以及从你的修改里学到的词，都会列在这里。", "The words you add, and those learned from your corrections, are listed here.")
+            : notInUse == 0 ? null : L($"{notInUse} 个没有在用", $"{notInUse} not in use");
         _export.IsEnabled = vocabulary.Count > 0;
         if (_words.Count >= WordList.SegmentsFrom)
         {

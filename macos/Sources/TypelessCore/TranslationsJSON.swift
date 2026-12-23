@@ -11407,6 +11407,42 @@ extension Translations {
     "ru": "ну э-э можешь, эм, прислать мне слайды до обеда",
     "fr": "euh est-ce que vous pourriez, hum, m’envoyer les diapos avant midi",
     "de": "ähm kannst du mir, äh, die Folien vor dem Mittagessen schicken"
+  },
+  "Teach a mode": {
+    "ja": "モードを教える",
+    "ko": "모드 가르치기",
+    "es": "Enseñar un modo",
+    "pt": "Ensinar um modo",
+    "ru": "Создать свой режим",
+    "fr": "Apprendre un mode à l’app",
+    "de": "Einen Modus beibringen"
+  },
+  "Say how to rewrite your words, such as “reply as an email”, and give it a key of its own.": {
+    "ja": "「メールの返信にして」のように書き換え方を伝えて、専用のキーを付けます。",
+    "ko": "“메일 답장으로 써 줘”처럼 어떻게 고쳐 쓸지 알려 주고 전용 키를 정하세요.",
+    "es": "Di cómo reescribir tus palabras, por ejemplo «responde como un correo», y dale una tecla propia.",
+    "pt": "Diga como reescrever suas palavras, por exemplo “responda como um e-mail”, e dê a ele uma tecla própria.",
+    "ru": "Опишите, как переписывать сказанное, например «ответь письмом», и задайте свою клавишу.",
+    "fr": "Dites comment réécrire vos paroles, par exemple « réponds par un e-mail », et donnez-lui sa propre touche.",
+    "de": "Sag, wie deine Worte umgeschrieben werden, zum Beispiel „antworte als E-Mail“, und gib ihm eine eigene Taste."
+  },
+  "Don't show again": {
+    "ja": "今後表示しない",
+    "ko": "다시 표시하지 않기",
+    "es": "No volver a mostrar",
+    "pt": "Não mostrar novamente",
+    "ru": "Больше не показывать",
+    "fr": "Ne plus afficher",
+    "de": "Nicht mehr anzeigen"
+  },
+  "The words you add, and those learned from your corrections, are listed here.": {
+    "ja": "追加した語句と、修正から学習した語句がここに並びます。",
+    "ko": "추가한 단어와 수정 내용에서 학습한 단어가 여기에 표시됩니다.",
+    "es": "Aquí aparecen las palabras que añades y las que aprende de tus correcciones.",
+    "pt": "Aqui aparecem as palavras que você adiciona e as aprendidas com suas correções.",
+    "ru": "Здесь будут слова, которые вы добавите, и те, что приложение узнает из ваших исправлений.",
+    "fr": "Les mots que vous ajoutez et ceux appris de vos corrections apparaissent ici.",
+    "de": "Hier stehen die Wörter, die du hinzufügst, und die aus deinen Korrekturen gelernten."
   }
 }
 

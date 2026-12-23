@@ -249,6 +249,10 @@ MODE_EXAMPLES_PICTURE = "keys-mode-examples-{language}.png"
 MODE_PAGES_PICTURES = ("keys-dictate-en.png", "keys-ask-en.png", "keys-edit-en.png", "keys-translate-en.png",
                        "keys-dictate-de.png", "narrow-de-keys-dictate.png", "narrow-de-keys-ask.png")
 
+# And Home with its "Teach a mode" (WO-210), which needs no mode of the speaker's own: at the size the window opens at, and in
+# German at the minimum, scrolled to the row, in the same scenario.
+HOME_TEACH_PICTURES = ("default-en-home-teach.png", "narrow-de-home-teach.png")
+
 # Ask and sync switched on (WO-84), wide, after the page's `wide-*` (and crowded, long) pictures, in every off-screen scenario: the
 # Keys & modes page with the Ask shortcut set (`shortcut-ask-set-<lang>.png`), History on a sample question
 # (`history-question-<lang>.png`) and General with the sync row on a sample folder (`general-sync-on-<lang>.png`). Not
@@ -340,6 +344,8 @@ def settings_pictures(language, page, live=False, used=False):
         names += [f"{name}-{language}.png" for name in HISTORY_THREAD_PICTURES]
         names += [name.format(language=language) for name in HISTORY_CUSTOM_PICTURES]
         names.append(HISTORY_REDONE_PICTURE.format(language=language))
+    if has_history_long(language, live, used) and page == "home":
+        names += HOME_TEACH_PICTURES
     if has_history_long(language, live, used) and page == APPS_MODE_PAGE:
         names.append(APPS_MODE_PICTURE.format(language=language))
         names.append(APPS_CLOSED_PICTURE.format(language=language))

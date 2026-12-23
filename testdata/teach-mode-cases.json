@@ -1,0 +1,12 @@
+{
+  "_comment": "WO-210: when Home offers \"Teach a mode\": from the tenth dictation, while there's no mode of the speaker's own, until it's taken up or closed (settled), and never beside another notice. modes is how many modes of their own there are, on or off.",
+  "offers": [
+    {"name": "nothing dictated yet", "dictations": 0, "modes": 0, "settled": false, "notice": false, "expected": false},
+    {"name": "the ninth dictation", "dictations": 9, "modes": 0, "settled": false, "notice": false, "expected": false},
+    {"name": "the tenth", "dictations": 10, "modes": 0, "settled": false, "notice": false, "expected": true},
+    {"name": "long in use", "dictations": 2110, "modes": 0, "settled": false, "notice": false, "expected": true},
+    {"name": "a mode of their own", "dictations": 10, "modes": 1, "settled": false, "notice": false, "expected": false},
+    {"name": "taken up or closed before", "dictations": 2110, "modes": 0, "settled": true, "notice": false, "expected": false},
+    {"name": "beside a notice it waits", "dictations": 10, "modes": 0, "settled": false, "notice": true, "expected": false}
+  ]
+}

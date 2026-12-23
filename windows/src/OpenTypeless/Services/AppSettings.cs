@@ -634,6 +634,16 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
         set => SetValue("didShowOnboarding", value);
     }
 
+    /// <summary>
+    /// Home's "Teach a mode" was taken up or closed, or a mode was made another way: it isn't offered again (WO-210, see
+    /// <see cref="TeachMode"/>).
+    /// </summary>
+    public bool TeachModeSettled
+    {
+        get => GetBool("teachModeSettled", false);
+        set => SetValue("teachModeSettled", value);
+    }
+
     public bool DidEnableLaunchAtLoginByDefault
     {
         get => GetBool("didEnableLaunchAtLoginByDefault", false);
@@ -1202,6 +1212,11 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
         return true;
     }
 
+    private bool HasSavedModes
+    {
+        get { lock (_lock) return TypelessCore.CustomModes.Decode(_store["customModes"]).Modes.Count > 0; }
+    }
+
     private void SaveCustomModes(List<CustomMode> modes, Dictionary<int, string> slots)
     {
         bool blankShown;
@@ -1220,6 +1235,8 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
         var bound = TypelessCore.CustomModes.BoundSlots(slots, modes);
         var stored = new JsonObject();
         foreach (var (slot, id) in bound.OrderBy(pair => pair.Key)) stored[slot.ToString(System.Globalization.CultureInfo.InvariantCulture)] = id;
+        // Whoever has a mode, or deletes the last one, knows of them: Home doesn't offer one any more (WO-210).
+        if (!TeachModeSettled && (modes.Count > 0 || HasSavedModes)) TeachModeSettled = true;
         SetNode("customModes", TypelessCore.CustomModes.Encode(modes), nameof(CustomModes));
         SetNode("customModeSlots", stored, nameof(CustomModeSlots));
         // What's saved doesn't tell of a blank one that came, changed or went.

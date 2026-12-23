@@ -112,6 +112,10 @@ final class AppSettings: ObservableObject {
     /// is left to translation (see `SelectionCommand.chordKeys`).
     @AppStorage("commandChord") var commandChord: TranslationChord = .control
 
+    /// Home's "Teach a mode" was taken up or closed, or a mode was made another way: it isn't offered again (WO-210, see
+    /// `TeachMode`).
+    @AppStorage("teachModeSettled") var teachModeSettled: Bool = false
+
     /// Learn vocabulary from the fixes the user makes to dictated text (see EditWatcher).
     @AppStorage("learnFromEdits") var learnFromEdits: Bool = true
     @Published private(set) var learnedTerms: [LearnedTerm]
@@ -439,6 +443,11 @@ final class AppSettings: ObservableObject {
     private func saveCustomModes() {
         customModeSlots = CustomModes.boundSlots(customModeSlots, modes: customModes)
         let saved = customModes.filter { $0.id != unfinishedCustomMode }
+        // Whoever has a mode, or deletes the last one, knows of them: Home doesn't offer one any more (WO-210).
+        if !teachModeSettled,
+           !saved.isEmpty || !CustomModes.decode(UserDefaults.standard.data(forKey: "customModes")).modes.isEmpty {
+            teachModeSettled = true
+        }
         UserDefaults.standard.set(CustomModes.encode(saved), forKey: "customModes")
         var stored: [String: String] = [:]
         for (slot, id) in customModeSlots where id != unfinishedCustomMode { stored[String(slot)] = id }

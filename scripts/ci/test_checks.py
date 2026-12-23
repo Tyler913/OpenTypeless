@@ -199,7 +199,7 @@ class SnapshotChecks(unittest.TestCase):
                           "history-filter-questions-en.png", "history-custom-en.png", "narrow-en-history-list.png",
                           "history-redone-en.png", "apps-mode-en.png", "apps-closed-en.png",
                           "keys-custom-mode-context-en.png", "keys-new-mode-en.png", "keys-mode-examples-en.png",
-                          *check_snapshots.MODE_PAGES_PICTURES})
+                          *check_snapshots.MODE_PAGES_PICTURES, *check_snapshots.HOME_TEACH_PICTURES})
         # WO-93: the German one at the minimum comes after the Undo; WO-99: then the conversation and the Questions chip.
         self.assertEqual(names[names.index("history-deleted-en.png") + 1:names.index("history-deleted-en.png") + 4],
                          ["narrow-de-history-long.png", "history-conversation-en.png", "history-filter-questions-en.png"])
@@ -212,7 +212,8 @@ class SnapshotChecks(unittest.TestCase):
                      "narrow-de-history-long.png", "history-conversation-en.png", "history-filter-questions-en.png",
                      "history-custom-en.png", "narrow-en-history-list.png", "history-redone-en.png", "apps-mode-en.png",
                      "apps-closed-en.png", "keys-custom-mode-context-en.png", "keys-new-mode-en.png",
-                     "keys-mode-examples-en.png", *check_snapshots.MODE_PAGES_PICTURES):
+                     "keys-mode-examples-en.png", *check_snapshots.MODE_PAGES_PICTURES,
+                     *check_snapshots.HOME_TEACH_PICTURES):
             picture(name).save(self.directory / name)
         self.assertEqual(check(self.directory, "en", used=True), [])
         # WO-93: the German one at another size than History's minimum fails.
@@ -1022,6 +1023,17 @@ class SnapshotChecks(unittest.TestCase):
                 self.assertIn(name.removesuffix(".png"), text, path)
             for name in ("keys-modes-open", "style-try"):
                 self.assertNotIn(name, text, path)
+
+    def test_homes_offer_to_teach_a_mode_is_pictured_by_both_apps(self):
+        # WO-210: Home with "Teach a mode", in English and at the minimum in German, in en-light-used only.
+        pages = ["default-en-home-teach.png", "narrow-de-home-teach.png"]
+        self.assertTrue(set(pages) <= expected_files("en", used=True))
+        self.assertFalse(set(pages) & expected_files("en"))
+        self.assertFalse(set(pages) & expected_files("de", used=True))
+        for name in pages:
+            self.assertEqual(check_snapshots.picture_scope(name), "home", name)
+            for path in ("macos/Sources/OpenTypeless/UISnapshots.swift", "windows/src/OpenTypeless/UI/UISnapshots.cs"):
+                self.assertIn(name, (ROOT / path).read_text(), path)
 
     def test_finishing_capsule_is_pictured_by_both_apps(self):
         # WO-115: the capsule's last second of a hands-free pause (the ring round ↑ and "Finishing…"), in every

@@ -688,8 +688,8 @@ private struct ModelSummary: View {
 // MARK: - Try it
 
 /// The first dictation (WO-183): what stands in its way first, a missing permission, then either the way to a key (with
-/// none, a key and a box would invite someone to try what can't work) or the shortcut as one large key and the box the
-/// words land in.
+/// none, a key and a box would invite someone to try what can't work) over an example of what will come of it (WO-210), or
+/// the shortcut as one large key and the box the words land in.
 private struct TryStep: View {
     @ObservedObject var settings: AppSettings
     @ObservedObject var controller: SessionController
@@ -717,6 +717,7 @@ private struct TryStep: View {
             if needsMicrophone || needsAccessibility { permissionsCard }
             if needsKey {
                 keyNotice
+                example
             } else {
                 shortcut
                 box
@@ -855,6 +856,22 @@ private struct TryStep: View {
         .padding(Space.l)
         .background(shape.fill(Brand.warning.opacity(0.12)))
         .accessibilityElement(children: .contain)
+    }
+
+    /// Under the way to a key, what this page will do once there is one (WO-210): the clean-up's sample as a mode's page shows
+    /// one, under a heading that says it's an example.
+    private var example: some View {
+        Card {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(L("示例", "Example"))
+                    .textStyle(.sectionLabel)
+                    .foregroundStyle(Sheet.secondary)
+                    .accessibilityAddTraits(.isHeader)
+                    .padding(.top, Space.m)
+                FixedModeSample(sample: ModeSample(said: UiLines.strengthSampleRaw, got: UiLines.strengthSampleStandard))
+            }
+            .padding(.horizontal, Space.l)
+        }
     }
 
     /// The status line, in caption; medium weight is a weight variant of caption, never another size.

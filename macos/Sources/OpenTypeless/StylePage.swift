@@ -656,7 +656,7 @@ private struct VocabularyList<Transfer: View>: View {
         CardDivider()
         // The number the segment All says (WO-190: the vocabulary's own count left out a learned word it doesn't hold).
         CardRow(icon: "character.book.closed", title: StylePage.termCount(made.count.words),
-                subtitle: made.count.notInUse == 0 ? nil : L("\(made.count.notInUse) 个没有在用", "\(made.count.notInUse) not in use")) { transfer }
+                subtitle: Self.countLine(made.count)) { transfer }
     }
 
     /// The page's rows as the words are now.
@@ -726,6 +726,14 @@ private struct VocabularyList<Transfer: View>: View {
         case .replacements: name = L("替换", "Replacements")
         }
         return name + " " + UsageFormat.count(count)
+    }
+
+    /// Under the count: how many aren't in use; with no words at all, what will stand here (WO-210).
+    private static func countLine(_ count: WordList.Count) -> String? {
+        if count.words == 0 {
+            return L("你添加的词，以及从你的修改里学到的词，都会列在这里。", "The words you add, and those learned from your corrections, are listed here.")
+        }
+        return count.notInUse == 0 ? nil : L("\(count.notInUse) 个没有在用", "\(count.notInUse) not in use")
     }
 
     /// What the list says when it shows no row: what Return does with a word it doesn't have, or that this segment has

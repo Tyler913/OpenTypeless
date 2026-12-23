@@ -189,6 +189,7 @@ public static class UISnapshots
                     await CaptureNewMode(window, directory, language, sizes);
                     await CaptureModeExamples(window, directory, language, sizes);
                     await CaptureModePages(window, directory, sizes);
+                    await CaptureHomeTeach(window, directory, sizes);
                 }
                 // WO-84: Ask and sync switched on, wide.
                 {
@@ -1051,6 +1052,54 @@ public static class UISnapshots
             TryIt.Sample = null;
             settings.AppLanguage = languageBefore;
             settings.SetShortcut(ShortcutAction.Ask, askBefore);
+        }
+    }
+
+    /// <summary>Set for the pictures of Home's "Teach a mode" (WO-210); no other picture of Home shows it.</summary>
+    public static bool TeachesMode { get; private set; }
+
+    /// <summary>
+    /// WO-210 (with <c>--history-long</c>, en-light-used): Home offering "Teach a mode", which needs no mode of the speaker's
+    /// own: <c>default-en-home-teach.png</c> at the size the window opens at, and <c>narrow-de-home-teach.png</c> in German at
+    /// the minimum, scrolled to the row. As macOS.
+    /// </summary>
+    private static async Task CaptureHomeTeach(SettingsWindow window, string directory, List<string> log)
+    {
+        var settings = AppSettings.Shared;
+        var languageBefore = settings.AppLanguage;
+        var scale = WindowHelpers.Scale(window.Hwnd);
+        async Task Shown(string size, double distance, string name)
+        {
+            var (_, width, height) = SettingsSizes.First(entry => entry.Prefix == size);
+            // Away and back, so the page is built again in this language, at this size.
+            window.Navigate(SettingsPage.Keys);
+            window.AppWindow.Resize(new Windows.Graphics.SizeInt32((int)Math.Round(width * scale), (int)Math.Round(height * scale)));
+            await Task.Delay(300);
+            window.Navigate(SettingsPage.Home);
+            await Task.Delay(1200);
+            var root = (FrameworkElement)window.Content;
+            if (distance > 0 && Descendant<PageBase>(root)?.Content is ScrollViewer scroller)
+            {
+                scroller.ChangeView(null, Math.Min(distance, scroller.ScrollableHeight), null, true);
+                scroller.UpdateLayout();
+                await Task.Delay(300);
+                log.Add($"{name}: scrolled to {scroller.VerticalOffset:0} of {scroller.ScrollableHeight:0} DIP");
+            }
+            await Capture(root, Path.Combine(directory, name));
+        }
+        var restore = settings.ShowSnapshotModes([], []);
+        TeachesMode = true;
+        try
+        {
+            await Shown("default", 0, "default-en-home-teach.png");
+            settings.AppLanguage = AppLanguage.De;
+            await Shown("narrow", 460, "narrow-de-home-teach.png");
+        }
+        finally
+        {
+            TeachesMode = false;
+            settings.AppLanguage = languageBefore;
+            restore();
         }
     }
 

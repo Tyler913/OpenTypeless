@@ -1522,6 +1522,18 @@ class InkChecks(unittest.TestCase):
                 self.assertIn(f"the panel's right side isn't one colour from row {60 * scale} ",
                               check_snapshots.panel_side_problem(path))
 
+    def test_a_windows_own_frame_round_the_panel_is_no_cut(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "popover-en.png"
+            for shift, cut in ((0, False), (-20, True)):
+                self.panel(path, shift=shift)
+                image = Image.open(path).convert("RGB")
+                width, height = image.size
+                for box in ((0, 0, width, 2), (0, height - 2, width, height), (0, 0, 2, height), (width - 2, 0, width, height)):
+                    image.paste((25, 25, 25), box)
+                image.save(path)
+                self.assertEqual(check_snapshots.panel_side_problem(path) is not None, cut)
+
     def test_the_checks_on_a_scenario_cover_the_panels_sides(self):
         with tempfile.TemporaryDirectory() as directory:
             folder = Path(directory)

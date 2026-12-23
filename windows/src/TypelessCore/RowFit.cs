@@ -226,6 +226,25 @@ public static class RowFit
     /// <summary>The square with which <paramref name="weeks"/> weeks fill <paramref name="available"/>.</summary>
     private static double ActivityCell(int weeks, double available) => (available - ActivityGap * (weeks - 1)) / weeks;
 
+    /// <summary>
+    /// <paramref name="count"/> squares of <paramref name="cell"/> in a row, each with its gap, on whole pixels at
+    /// <paramref name="scale"/>: a track is a square and the gap after it (the last has none). WinUI rounds every track of
+    /// a grid by itself, so 22 columns of 17.6 came out 9 px wider than the card and today's was cut off; here a track is
+    /// what's left between two rounded edges, so squares differ by a pixel at most and the row ends where it should.
+    /// </summary>
+    public static (double Track, double Square)[] ActivityTracks(int count, double cell, double scale)
+    {
+        double Edge(double at) => Math.Round(at * scale, MidpointRounding.AwayFromZero) / scale;
+        var tracks = new (double, double)[count];
+        for (var i = 0; i < count; i++)
+        {
+            var start = Edge(i * (cell + ActivityGap));
+            var square = Edge(i * (cell + ActivityGap) + cell) - start;
+            tracks[i] = (i == count - 1 ? square : Edge((i + 1) * (cell + ActivityGap)) - start, square);
+        }
+        return tracks;
+    }
+
     /// <summary>The grid's height with squares of <paramref name="cell"/>: the month row, seven rows and six gaps.</summary>
     public static double ActivityGridHeight(double cell, double monthRow) => monthRow + 7 * cell + 6 * ActivityGap;
 

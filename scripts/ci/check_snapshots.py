@@ -1085,6 +1085,9 @@ RECT_SLACK = 1
 PANEL_SIDE = 8
 # ...must be one colour in each row of pixels: their greys at most this far apart.
 PANEL_SIDE_CONTRAST = 10
+# But not the outermost ones: Windows 11 (the arm64 runner) draws a window's own frame there, 2 wide, and a
+# line of light inside it.
+PANEL_FRAME = 3
 PANEL_WIDTH = 340  # PanelMetrics.width, PopoverWindow.WidthDips: tells the picture's scale
 PANEL_HEIGHT_TOLERANCE = 1  # points (WO-182)
 
@@ -1195,13 +1198,14 @@ def ink_errors(directory):
 
 def panel_side_problem(path):
     """WO-176: what's wrong with the sides of the panel's picture at `path`, or None. In each row of pixels the
-    PANEL_SIDE columns just inside a side must be one colour (greys at most PANEL_SIDE_CONTRAST apart): content pushed
-    past a side (3.21.0's macOS panel, 26 to 36 pt to the right) or a scroll bar isn't. The panel keeps its content
-    further in than that."""
+    PANEL_SIDE columns just inside a side, less a window's own frame (PANEL_FRAME), must be one colour (greys at most
+    PANEL_SIDE_CONTRAST apart): content pushed past a side (3.21.0's macOS panel, 26 to 36 pt to the right) or a scroll
+    bar isn't. The panel keeps its content further in than that."""
     image = grey(path)
     width, height = image.size
-    columns = min(PANEL_SIDE * max(1, round(width / PANEL_WIDTH)), width)
-    for side, left in (("left", 0), ("right", width - columns)):
+    scale = max(1, round(width / PANEL_WIDTH))
+    frame, columns = PANEL_FRAME * scale, (PANEL_SIDE - PANEL_FRAME) * scale
+    for side, left in (("left", frame), ("right", width - frame - columns)):
         strip = image.crop((left, 0, left + columns, height)).tobytes()
         for row in range(height):
             greys = strip[row * columns:(row + 1) * columns]

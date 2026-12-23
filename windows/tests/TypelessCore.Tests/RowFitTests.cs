@@ -93,4 +93,28 @@ public class RowFitTests
             Assert.True(Math.Abs(ideal - (double)item["idealHeight"]!) < 0.01, $"{name}: {ideal}");
         }
     }
+
+    /// <summary>The grid's columns are whole pixels and together exactly as wide as the squares and gaps they stand for.</summary>
+    [Theory]
+    [InlineData(1.0)]
+    [InlineData(1.25)]
+    [InlineData(1.5)]
+    [InlineData(2.0)]
+    public void ActivityTracksEndWhereTheGridDoes(double scale)
+    {
+        for (var width = 300; width <= 1400; width += 7)
+        {
+            var (weeks, cell) = RowFit.ActivityGrid(width, 170, 20);
+            var tracks = RowFit.ActivityTracks(weeks, cell, scale);
+            Assert.Equal(weeks, tracks.Length);
+            var total = tracks.Sum(t => t.Track);
+            Assert.True(Math.Abs(total - (weeks * cell + (weeks - 1) * RowFit.ActivityGap)) <= 0.5 / scale + 1e-6, $"{width}: {total}");
+            Assert.True(RowFit.ActivityLabelWidth + total <= width + 0.5 / scale + 1e-6, $"{width}: {total}");
+            foreach (var (track, square) in tracks)
+            {
+                Assert.True(Math.Abs(track * scale - Math.Round(track * scale)) < 1e-6 && Math.Abs(square * scale - Math.Round(square * scale)) < 1e-6);
+                Assert.True(Math.Abs(square - cell) <= 1 / scale + 1e-6);
+            }
+        }
+    }
 }

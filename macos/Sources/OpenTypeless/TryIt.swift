@@ -23,7 +23,7 @@ extension EnvironmentValues {
     }
 }
 
-/// "Try it" (WO-178), the last thing under a mode's instruction and in Style's AI clean-up: a field with the last dictation
+/// "Try it" (WO-178), the last thing under a mode's instruction and on Dictate's page: a field with the last dictation
 /// as it was said (`TrySample`), a button that runs it as a dictation would go (`SessionController.trial`), and under it the
 /// text that came back in a quiet box with Copy (WO-187) and, for a mode, "Use as example" (WO-195), with the model that answered, how long it took and what it cost
 /// under it, and on Style what clean-up changed, folded. Nothing is sent before the button is pressed, and nothing runs
@@ -373,7 +373,7 @@ final class TrialModel: ObservableObject {
     /// The field is as tall as its text, from two lines to eight, then scrolls.
     nonisolated static let fieldLines: ClosedRange<Int> = 2...8
 
-    /// What the pictures show as the result of a trial (`keys-mode-try-<lang>.png`, `style-try-<lang>.png`): no request is
+    /// What the pictures show as the result of a trial (`keys-mode-try-<lang>.png`, `keys-dictate-<lang>.png`): no request is
     /// made for them.
     nonisolated(unsafe) static var sample: (text: String, shown: Shown)?
 

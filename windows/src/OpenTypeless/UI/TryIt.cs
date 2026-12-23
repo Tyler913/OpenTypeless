@@ -10,7 +10,7 @@ using TypelessCore;
 namespace OpenTypeless.UI;
 
 /// <summary>
-/// "Try it" (WO-178), the last thing under a mode's instruction and in Style's AI clean-up: a box with the last dictation as
+/// "Try it" (WO-178), the last thing under a mode's instruction and on Dictate's page: a box with the last dictation as
 /// it was said (<see cref="TrySample"/>), a button that runs it as a dictation would go
 /// (<see cref="Session.SessionController.Try"/>), and under it the text that came back in a quiet box with Copy (WO-187) and, for a mode, "Use as example"
 /// (WO-195), with the model that answered, how long it took and what it cost under it, and on Style what clean-up changed, folded. Nothing is sent before the button is pressed, and nothing runs again by itself: a result made before the
@@ -21,7 +21,7 @@ namespace OpenTypeless.UI;
 internal sealed class TryIt : UserControl
 {
     /// <summary>
-    /// What the pictures show as the result of a trial (<c>keys-mode-try-&lt;lang&gt;.png</c>, <c>style-try-&lt;lang&gt;.png</c>):
+    /// What the pictures show as the result of a trial (<c>keys-mode-try-&lt;lang&gt;.png</c>, <c>keys-dictate-&lt;lang&gt;.png</c>):
     /// no request is made for them.
     /// </summary>
     internal static (string Text, TrialOutcome.Answered Answer, ModeContext Context)? Sample { get; set; }

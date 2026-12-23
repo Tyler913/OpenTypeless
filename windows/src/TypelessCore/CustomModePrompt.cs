@@ -64,9 +64,8 @@ public static class CustomModePrompt
     /// <summary><paramref name="text"/> with the prompt's tags taken out (see <see cref="Tags"/>), and <paramref name="extra"/> too.</summary>
     internal static string Neutralized(string text, IReadOnlyList<string>? extra = null)
     {
-        var result = text;
-        foreach (var tag in Tags.Concat(extra ?? Array.Empty<string>())) result = result.Replace(tag, "", StringComparison.Ordinal);
-        return result;
+        // Until none is left: a tag taken out of the middle of another's text may leave a whole one behind.
+        return AboutMe.WithoutTags(text, [.. Tags, .. extra ?? []]);
     }
 
     /// <summary>

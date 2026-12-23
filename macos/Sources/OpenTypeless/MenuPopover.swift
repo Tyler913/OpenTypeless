@@ -163,7 +163,7 @@ struct MenuPopoverView: View {
 
     /// The speaker's own modes across the panel. With none made, a quiet line, "New mode ›" (WO-182: a tile saying "Your
     /// modes · 0" took as much room as a mode); with some made but none on, one tile (WO-125), "Your modes · 3". Both open
-    /// Keys & modes › Modes. WO-154: with some on, a small list of them, in their keys' slot order and at most `CustomModes.limit`, so
+    /// Keys & modes › Modes. WO-154: with some on, a small list of them, in the speaker's order and at most `CustomModes.limit`, so
     /// it's bounded (`PanelModeList`): each row the mode's name, on up to two lines, and its key as
     /// Keys & modes shows it, a click opening the mode's page there. Over the rows, "In Mail: Email reply" when the app
     /// in front has a profile whose mode runs (`AppProfile.frontMode`); nothing otherwise. WO-193: at most three rows

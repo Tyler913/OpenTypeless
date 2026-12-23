@@ -55,9 +55,8 @@ public enum CustomModePrompt {
 
     /// `text` with the prompt's tags taken out (see `tags`), and `extra` too.
     static func neutralized(_ text: String, also extra: [String] = []) -> String {
-        var result = text
-        for tag in tags + extra { result = result.replacingOccurrences(of: tag, with: "") }
-        return result
+        // Until none is left: a tag taken out of the middle of another's text may leave a whole one behind.
+        AboutMe.withoutTags(text, tags + extra)
     }
 
     /// The system message for `instruction`, with the speaker's `vocabulary` and the mishearings `misheard` as hints, the

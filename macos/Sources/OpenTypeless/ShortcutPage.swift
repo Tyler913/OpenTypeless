@@ -158,7 +158,7 @@ struct ShortcutPage: View {
         self.settings = settings
         self.navigation = navigation
         let anchor = navigation.landing?.anchor
-        _opened = State(initialValue: anchor.flatMap(Self.builtInMode))
+        _opened = State(initialValue: anchor.flatMap { Self.builtInMode(for: $0) })
         _editing = State(initialValue: anchor.flatMap { Self.ownMode(for: $0, in: settings) } ?? Self.editedInSnapshots)
     }
 

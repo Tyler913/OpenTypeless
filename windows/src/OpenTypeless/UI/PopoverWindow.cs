@@ -895,7 +895,7 @@ public sealed class PopoverWindow : Window
     /// <summary>
     /// The Your modes tile with modes on (WO-154), on the panel's module fill: "Your modes · 3" with the sparkle in Keys &amp;
     /// modes' hue (a click opens Keys &amp; modes › Modes, as the tile with none does), then "In Outlook: Email reply" when the
-    /// app in front runs a mode (<see cref="FrontLine"/>), then one row a mode, in its key's slot order: its name
+    /// app in front runs a mode (<see cref="FrontLine"/>), then one row a mode, in the speaker's order: its name
     /// on up to two lines, and its keys (or "Not set"), a click opening the mode's page in Keys &amp;
     /// modes. As tall as its rows, of which there are at most <see cref="PanelModeList.Most"/>; with more modes, "All
     /// modes ›" under them landing on Keys &amp; modes › Modes, as the title does (WO-193). The row of the mode the front line

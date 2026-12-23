@@ -1856,7 +1856,7 @@ extension Translations {
     "es": "Estilo de escritura",
     "pt": "Estilo de escrita",
     "ru": "Стиль письма",
-    "fr": "Style d'écriture",
+    "fr": "Style d’écriture",
     "de": "Schreibstil"
   },
   "Learn my writing style": {
@@ -1865,7 +1865,7 @@ extension Translations {
     "es": "Aprender mi estilo de escritura",
     "pt": "Aprender meu estilo de escrita",
     "ru": "Изучать мой стиль письма",
-    "fr": "Apprendre mon style d'écriture",
+    "fr": "Apprendre mon style d’écriture",
     "de": "Meinen Schreibstil lernen"
   },
   "Your recent dictations in History, and the changes you make after a paste, are summed up in a few lines about your punctuation, capitalisation, mixing of languages, number formats and tone, and clean-up follows them. It's updated every 50 dictations, or whenever you press Learn Now. Only how you write is learned, never what you write about. The texts go only to your own clean-up provider, and the request counts toward your spend. A note you've edited isn't replaced automatically. Turned off, nothing is learned or used and the changes kept for it are deleted; the note stays until you press Clear.": {
@@ -1874,7 +1874,7 @@ extension Translations {
     "es": "Tus dictados recientes del historial y los cambios que haces después de pegar se resumen en unas líneas sobre tu puntuación, mayúsculas, mezcla de idiomas, formato de números y tono, y la limpieza las sigue. Se actualiza cada 50 dictados, o cuando pulsas Aprender ahora. Solo se aprende cómo escribes, nunca de qué escribes. Los textos solo van a tu propio proveedor de limpieza, y la solicitud cuenta en tu gasto. Una nota que hayas editado no se reemplaza automáticamente. Desactivado, no se aprende ni se usa nada y se borran los cambios guardados para ello; la nota se queda hasta que pulses Borrar.",
     "pt": "Seus ditados recentes do histórico e as alterações que você faz depois de colar são resumidos em algumas linhas sobre sua pontuação, maiúsculas, mistura de idiomas, formato de números e tom, e a limpeza os segue. É atualizado a cada 50 ditados, ou sempre que você clicar em Aprender agora. Só se aprende como você escreve, nunca sobre o que escreve. Os textos vão apenas para o seu próprio provedor de limpeza, e a solicitação conta nos seus gastos. Uma nota que você editou não é substituída automaticamente. Desativado, nada é aprendido nem usado e as alterações guardadas para isso são apagadas; a nota fica até você clicar em Limpar.",
     "ru": "Ваши недавние диктовки из истории и правки, которые вы вносите после вставки, сводятся в несколько строк о вашей пунктуации, заглавных буквах, смешении языков, записи чисел и тоне, и очистка им следует. Заметка обновляется каждые 50 диктовок или когда вы нажимаете «Изучить сейчас». Изучается только то, как вы пишете, а не о чём. Тексты отправляются только вашему поставщику очистки, а запрос учитывается в расходах. Заметку, которую вы изменили вручную, автоматически не заменяют. Если выключить, ничего не изучается и не используется, а сохранённые для этого правки удаляются; заметка остаётся, пока вы не нажмёте «Очистить».",
-    "fr": "Vos dictées récentes de l'historique et les modifications que vous faites après un collage sont résumées en quelques lignes sur votre ponctuation, vos majuscules, votre mélange de langues, l'écriture des nombres et votre ton, et le nettoyage les suit. La note est mise à jour toutes les 50 dictées, ou quand vous cliquez sur Apprendre maintenant. Seule votre façon d'écrire est apprise, jamais ce dont vous parlez. Les textes ne vont qu'à votre propre fournisseur de nettoyage, et la requête compte dans vos dépenses. Une note que vous avez modifiée n'est pas remplacée automatiquement. Désactivé, rien n'est appris ni utilisé et les modifications gardées pour cela sont supprimées ; la note reste jusqu'à ce que vous cliquiez sur Effacer.",
+    "fr": "Vos dictées récentes de l’historique et les modifications que vous faites après un collage sont résumées en quelques lignes sur votre ponctuation, vos majuscules, votre mélange de langues, l’écriture des nombres et votre ton, et le nettoyage les suit. La note est mise à jour toutes les 50 dictées, ou quand vous cliquez sur Apprendre maintenant. Seule votre façon d’écrire est apprise, jamais ce dont vous parlez. Les textes ne vont qu’à votre propre fournisseur de nettoyage, et la requête compte dans vos dépenses. Une note que vous avez modifiée n’est pas remplacée automatiquement. Désactivé, rien n’est appris ni utilisé et les modifications gardées pour cela sont supprimées ; la note reste jusqu’à ce que vous cliquiez sur Effacer.",
     "de": "Deine letzten Diktate im Verlauf und die Änderungen, die du nach dem Einfügen machst, werden in ein paar Zeilen zu Zeichensetzung, Groß- und Kleinschreibung, Sprachmischung, Zahlenformaten und Ton zusammengefasst, und die Bereinigung richtet sich danach. Die Notiz wird alle 50 Diktate aktualisiert oder wenn du auf „Jetzt lernen“ klickst. Gelernt wird nur, wie du schreibst, nie worüber. Die Texte gehen nur an deinen eigenen Bereinigungsanbieter, und die Anfrage zählt zu deinen Ausgaben. Eine Notiz, die du bearbeitet hast, wird nicht automatisch ersetzt. Ausgeschaltet wird nichts gelernt oder verwendet, und die dafür gespeicherten Änderungen werden gelöscht; die Notiz bleibt, bis du auf „Löschen“ klickst."
   },
   "What's learned about how you write shows here. You can edit it too.": {
@@ -1883,7 +1883,7 @@ extension Translations {
     "es": "Aquí aparece lo que se aprende sobre cómo escribes. También puedes editarlo.",
     "pt": "O que for aprendido sobre como você escreve aparece aqui. Você também pode editar.",
     "ru": "Здесь появится то, что удалось узнать о вашем стиле. Это можно изменить вручную.",
-    "fr": "Ce qui est appris sur votre façon d'écrire s'affiche ici. Vous pouvez aussi le modifier.",
+    "fr": "Ce qui est appris sur votre façon d’écrire s’affiche ici. Vous pouvez aussi le modifier.",
     "de": "Hier erscheint, was über deinen Schreibstil gelernt wurde. Du kannst es auch bearbeiten."
   },
   "Learn now": {
@@ -1910,7 +1910,7 @@ extension Translations {
     "es": "Aún no hay suficientes textos para aprender. Dicta un poco más primero",
     "pt": "Ainda não há textos suficientes para aprender. Dite um pouco mais primeiro",
     "ru": "Пока недостаточно текстов для изучения. Сначала надиктуйте ещё немного",
-    "fr": "Pas encore assez de textes pour apprendre. Dictez encore un peu d'abord",
+    "fr": "Pas encore assez de textes pour apprendre. Dictez encore un peu d’abord",
     "de": "Noch nicht genug Texte zum Lernen. Diktiere erst noch ein wenig"
   },
   "No clear habits yet. The note is unchanged": {
@@ -1919,7 +1919,7 @@ extension Translations {
     "es": "Aún no hay hábitos claros. La nota no ha cambiado",
     "pt": "Ainda não há hábitos claros. A nota não mudou",
     "ru": "Явных привычек пока нет. Заметка не изменилась",
-    "fr": "Pas encore d'habitudes nettes. La note n'a pas changé",
+    "fr": "Pas encore d’habitudes nettes. La note n’a pas changé",
     "de": "Noch keine klaren Gewohnheiten. Die Notiz ist unverändert"
   },
   "No usable note came back. The note is unchanged": {
@@ -1928,7 +1928,7 @@ extension Translations {
     "es": "No llegó una nota utilizable. La nota no ha cambiado",
     "pt": "Não veio uma nota utilizável. A nota não mudou",
     "ru": "Пригодная заметка не пришла. Заметка не изменилась",
-    "fr": "Aucune note utilisable n'est revenue. La note n'a pas changé",
+    "fr": "Aucune note utilisable n’est revenue. La note n’a pas changé",
     "de": "Es kam keine brauchbare Notiz zurück. Die Notiz ist unverändert"
   },
   "Couldn't learn: ": {
@@ -2612,7 +2612,7 @@ extension Translations {
     "es": "Cancelado, así que no se insertó nada. Se conserva hasta {0} para copiarlo o volver a transcribirlo.",
     "pt": "Cancelado, então nada foi inserido. Fica guardado até {0} para copiar ou transcrever de novo.",
     "ru": "Отменено, поэтому ничего не вставлено. Хранится до {0}: можно скопировать или расшифровать заново.",
-    "fr": "Annulé, donc rien n'a été inséré. Conservé jusqu'au {0} pour le copier ou le retranscrire.",
+    "fr": "Annulé, donc rien n’a été inséré. Conservé jusqu’au {0} pour le copier ou le retranscrire.",
     "de": "Abgebrochen, daher wurde nichts eingefügt. Bleibt bis {0} erhalten, zum Kopieren oder erneuten Transkribieren."
   },
   "Copied": {
@@ -2675,7 +2675,7 @@ extension Translations {
     "es": "Cancelado: se guarda en el historial 24 horas",
     "pt": "Cancelado — fica no histórico por 24 horas",
     "ru": "Отменено — хранится в истории 24 часа",
-    "fr": "Annulé — conservé 24 heures dans l'historique",
+    "fr": "Annulé — conservé 24 heures dans l’historique",
     "de": "Abgebrochen – 24 Stunden im Verlauf gespeichert"
   },
   "Input device": {
@@ -2684,7 +2684,7 @@ extension Translations {
     "es": "Dispositivo de entrada",
     "pt": "Dispositivo de entrada",
     "ru": "Устройство ввода",
-    "fr": "Périphérique d'entrée",
+    "fr": "Périphérique d’entrée",
     "de": "Eingabegerät"
   },
   "Some Macs default to a virtual device; pick your real microphone here": {
@@ -2765,7 +2765,7 @@ extension Translations {
     "es": "La grabación empieza en cuanto pulsas la tecla e incluye el instante anterior, así que la primera palabra no se corta (se nota con AirPods). El micrófono queda encendido y los auriculares Bluetooth pasan al modo llamada, lo que empeora la calidad de la música.",
     "pt": "A gravação começa no instante em que você pressiona a tecla e inclui o momento anterior, então a primeira palavra não é cortada (perceptível com AirPods). O microfone fica ligado e fones Bluetooth passam para o modo de chamada, o que reduz a qualidade da música.",
     "ru": "Запись начинается в момент нажатия клавиши и включает мгновение до него, поэтому первое слово не обрезается (заметно с AirPods). Микрофон остаётся включённым, а Bluetooth-наушники переходят в режим звонка, из-за чего падает качество музыки.",
-    "fr": "L'enregistrement démarre dès que vous appuyez sur la touche et inclut l'instant qui précède, pour que le premier mot ne soit pas coupé (sensible avec les AirPods). Le micro reste allumé et les écouteurs Bluetooth passent en mode appel, ce qui dégrade la qualité de la musique.",
+    "fr": "L’enregistrement démarre dès que vous appuyez sur la touche et inclut l’instant qui précède, pour que le premier mot ne soit pas coupé (sensible avec les AirPods). Le micro reste allumé et les écouteurs Bluetooth passent en mode appel, ce qui dégrade la qualité de la musique.",
     "de": "Die Aufnahme beginnt, sobald du die Taste drückst, und enthält den Moment davor, damit das erste Wort nicht abgeschnitten wird (merklich bei AirPods). Das Mikrofon bleibt an, und Bluetooth-Kopfhörer wechseln in den Anrufmodus, was die Musikqualität senkt."
   },
   "Recording starts the instant you press the key and includes the moment before it, so the first word isn't clipped (noticeable with Bluetooth headsets). The microphone stays on, and Bluetooth headphones switch to call mode, which lowers music quality.": {
@@ -2774,7 +2774,7 @@ extension Translations {
     "es": "La grabación empieza en cuanto pulsas la tecla e incluye el instante anterior, así que la primera palabra no se corta (se nota con auriculares Bluetooth). El micrófono queda encendido y los auriculares Bluetooth pasan al modo llamada, lo que empeora la calidad de la música.",
     "pt": "A gravação começa no instante em que você pressiona a tecla e inclui o momento anterior, então a primeira palavra não é cortada (perceptível com headsets Bluetooth). O microfone fica ligado e fones Bluetooth passam para o modo de chamada, o que reduz a qualidade da música.",
     "ru": "Запись начинается в момент нажатия клавиши и включает мгновение до него, поэтому первое слово не обрезается (заметно с Bluetooth-гарнитурами). Микрофон остаётся включённым, а Bluetooth-наушники переходят в режим звонка, из-за чего падает качество музыки.",
-    "fr": "L'enregistrement démarre dès que vous appuyez sur la touche et inclut l'instant qui précède, pour que le premier mot ne soit pas coupé (sensible avec les casques Bluetooth). Le micro reste allumé et les écouteurs Bluetooth passent en mode appel, ce qui dégrade la qualité de la musique.",
+    "fr": "L’enregistrement démarre dès que vous appuyez sur la touche et inclut l’instant qui précède, pour que le premier mot ne soit pas coupé (sensible avec les casques Bluetooth). Le micro reste allumé et les écouteurs Bluetooth passent en mode appel, ce qui dégrade la qualité de la musique.",
     "de": "Die Aufnahme beginnt, sobald du die Taste drückst, und enthält den Moment davor, damit das erste Wort nicht abgeschnitten wird (merklich bei Bluetooth-Headsets). Das Mikrofon bleibt an, und Bluetooth-Kopfhörer wechseln in den Anrufmodus, was die Musikqualität senkt."
   },
   "Shows what you're saying above the capsule as you talk, recognised on this Mac. Only a preview: the inserted text still comes from your speech-to-text provider. The first time, macOS downloads a speech model for your language.": {
@@ -2783,7 +2783,7 @@ extension Translations {
     "es": "Muestra lo que dices encima de la cápsula mientras hablas, reconocido en este Mac. Es solo una vista previa: el texto insertado sigue viniendo de tu proveedor de voz a texto. La primera vez, macOS descarga un modelo de voz para tu idioma.",
     "pt": "Mostra o que você está dizendo acima da cápsula enquanto fala, reconhecido neste Mac. É só uma prévia: o texto inserido continua vindo do seu provedor de fala para texto. Na primeira vez, o macOS baixa um modelo de fala para o seu idioma.",
     "ru": "Показывает над капсулой то, что вы говорите, по мере речи; распознавание идёт на этом Mac. Это только предпросмотр: вставляемый текст по-прежнему приходит от вашего сервиса распознавания речи. В первый раз macOS загрузит речевую модель для вашего языка.",
-    "fr": "Affiche ce que vous dites au-dessus de la capsule pendant que vous parlez, reconnu sur ce Mac. Ce n'est qu'un aperçu : le texte inséré vient toujours de votre fournisseur de transcription. La première fois, macOS télécharge un modèle vocal pour votre langue.",
+    "fr": "Affiche ce que vous dites au-dessus de la capsule pendant que vous parlez, reconnu sur ce Mac. Ce n’est qu’un aperçu : le texte inséré vient toujours de votre fournisseur de transcription. La première fois, macOS télécharge un modèle vocal pour votre langue.",
     "de": "Zeigt beim Sprechen über der Kapsel, was du sagst, erkannt auf diesem Mac. Nur eine Vorschau: Der eingefügte Text kommt weiterhin von deinem Spracherkennungsanbieter. Beim ersten Mal lädt macOS ein Sprachmodell für deine Sprache."
   },
   "Shows what you're saying above the capsule as you talk, recognised by Windows speech recognition. It needs the language's speech pack and online speech recognition on under Privacy & security → Speech (your voice is then sent to Microsoft to recognise), and listens to the default microphone. Only a preview: the inserted text still comes from your speech-to-text provider.": {
@@ -2792,7 +2792,7 @@ extension Translations {
     "es": "Muestra lo que dices encima de la cápsula mientras hablas, reconocido por el reconocimiento de voz de Windows. Necesita el paquete de voz del idioma y el reconocimiento de voz en línea activado en Privacidad y seguridad → Voz (tu voz se envía entonces a Microsoft para reconocerla), y usa el micrófono predeterminado. Es solo una vista previa: el texto insertado sigue viniendo de tu proveedor de voz a texto.",
     "pt": "Mostra o que você está dizendo acima da cápsula enquanto fala, reconhecido pelo reconhecimento de fala do Windows. Requer o pacote de fala do idioma e o reconhecimento de fala online ativado em Privacidade e segurança → Fala (sua voz é então enviada à Microsoft para reconhecimento), e usa o microfone padrão. É só uma prévia: o texto inserido continua vindo do seu provedor de fala para texto.",
     "ru": "Показывает над капсулой то, что вы говорите, по мере речи с помощью распознавания речи Windows. Нужны языковой речевой пакет и включённое онлайн-распознавание речи в разделе «Конфиденциальность и защита» → «Голосовые функции» (тогда голос отправляется в Microsoft для распознавания); используется микрофон по умолчанию. Это только предпросмотр: вставляемый текст по-прежнему приходит от вашего сервиса распознавания речи.",
-    "fr": "Affiche ce que vous dites au-dessus de la capsule pendant que vous parlez, grâce à la reconnaissance vocale de Windows. Il faut le module vocal de la langue et la reconnaissance vocale en ligne activée dans Confidentialité et sécurité → Voix (votre voix est alors envoyée à Microsoft pour être reconnue) ; le micro par défaut est utilisé. Ce n'est qu'un aperçu : le texte inséré vient toujours de votre fournisseur de transcription.",
+    "fr": "Affiche ce que vous dites au-dessus de la capsule pendant que vous parlez, grâce à la reconnaissance vocale de Windows. Il faut le module vocal de la langue et la reconnaissance vocale en ligne activée dans Confidentialité et sécurité → Voix (votre voix est alors envoyée à Microsoft pour être reconnue) ; le micro par défaut est utilisé. Ce n’est qu’un aperçu : le texte inséré vient toujours de votre fournisseur de transcription.",
     "de": "Zeigt beim Sprechen über der Kapsel, was du sagst, erkannt von der Windows-Spracherkennung. Benötigt das Sprachpaket der Sprache und die Online-Spracherkennung unter Datenschutz und Sicherheit → Spracherkennung (deine Stimme wird dann zur Erkennung an Microsoft gesendet) und nutzt das Standardmikrofon. Nur eine Vorschau: Der eingefügte Text kommt weiterhin von deinem Spracherkennungsanbieter."
   },
   "The system default input is a virtual device. If dictations come out empty, pick your real microphone above.": {
@@ -2801,7 +2801,7 @@ extension Translations {
     "es": "La entrada predeterminada del sistema es un dispositivo virtual. Si los dictados salen vacíos, elige arriba tu micrófono real.",
     "pt": "A entrada padrão do sistema é um dispositivo virtual. Se os ditados saírem vazios, escolha acima seu microfone real.",
     "ru": "Системный вход по умолчанию — виртуальное устройство. Если диктовки получаются пустыми, выберите выше настоящий микрофон.",
-    "fr": "L'entrée par défaut du système est un périphérique virtuel. Si les dictées sont vides, choisissez votre vrai micro ci-dessus.",
+    "fr": "L’entrée par défaut du système est un périphérique virtuel. Si les dictées sont vides, choisissez votre vrai micro ci-dessus.",
     "de": "Der Standardeingang des Systems ist ein virtuelles Gerät. Wenn Diktate leer bleiben, wähle oben dein echtes Mikrofon."
   },
   "The default input is a virtual device. If dictations come out empty, pick your real microphone above.": {
@@ -2810,7 +2810,7 @@ extension Translations {
     "es": "La entrada predeterminada es un dispositivo virtual. Si los dictados salen vacíos, elige arriba tu micrófono real.",
     "pt": "A entrada padrão é um dispositivo virtual. Se os ditados saírem vazios, escolha acima seu microfone real.",
     "ru": "Вход по умолчанию — виртуальное устройство. Если диктовки получаются пустыми, выберите выше настоящий микрофон.",
-    "fr": "L'entrée par défaut est un périphérique virtuel. Si les dictées sont vides, choisissez votre vrai micro ci-dessus.",
+    "fr": "L’entrée par défaut est un périphérique virtuel. Si les dictées sont vides, choisissez votre vrai micro ci-dessus.",
     "de": "Der Standardeingang ist ein virtuelles Gerät. Wenn Diktate leer bleiben, wähle oben dein echtes Mikrofon."
   },
   "The chosen microphone isn't connected, so the system default is used until it's back.": {
@@ -2819,7 +2819,7 @@ extension Translations {
     "es": "El micrófono elegido no está conectado, así que se usa el predeterminado del sistema hasta que vuelva.",
     "pt": "O microfone escolhido não está conectado, então o padrão do sistema é usado até ele voltar.",
     "ru": "Выбранный микрофон не подключён, поэтому до его возвращения используется системный по умолчанию.",
-    "fr": "Le micro choisi n'est pas connecté : celui par défaut du système est utilisé jusqu'à son retour.",
+    "fr": "Le micro choisi n’est pas connecté : celui par défaut du système est utilisé jusqu’à son retour.",
     "de": "Das gewählte Mikrofon ist nicht verbunden, daher wird bis zu seiner Rückkehr der Systemstandard verwendet."
   },
   "The chosen microphone isn't connected, so the default input is used until it's back.": {
@@ -2828,7 +2828,7 @@ extension Translations {
     "es": "El micrófono elegido no está conectado, así que se usa la entrada predeterminada hasta que vuelva.",
     "pt": "O microfone escolhido não está conectado, então a entrada padrão é usada até ele voltar.",
     "ru": "Выбранный микрофон не подключён, поэтому до его возвращения используется вход по умолчанию.",
-    "fr": "Le micro choisi n'est pas connecté : l'entrée par défaut est utilisée jusqu'à son retour.",
+    "fr": "Le micro choisi n’est pas connecté : l’entrée par défaut est utilisée jusqu’à son retour.",
     "de": "Das gewählte Mikrofon ist nicht verbunden, daher wird bis zu seiner Rückkehr der Standardeingang verwendet."
   },
   "This is a virtual device. If dictations come out empty, pick a real microphone.": {
@@ -2837,7 +2837,7 @@ extension Translations {
     "es": "Es un dispositivo virtual. Si los dictados salen vacíos, elige un micrófono real.",
     "pt": "Este é um dispositivo virtual. Se os ditados saírem vazios, escolha um microfone real.",
     "ru": "Это виртуальное устройство. Если диктовки получаются пустыми, выберите настоящий микрофон.",
-    "fr": "C'est un périphérique virtuel. Si les dictées sont vides, choisissez un vrai micro.",
+    "fr": "C’est un périphérique virtuel. Si les dictées sont vides, choisissez un vrai micro.",
     "de": "Das ist ein virtuelles Gerät. Wenn Diktate leer bleiben, wähle ein echtes Mikrofon."
   },
   "Checks the API key and times three round trips (median)": {
@@ -2846,7 +2846,7 @@ extension Translations {
     "es": "Comprueba la clave de API y mide tres viajes de ida y vuelta (mediana)",
     "pt": "Verifica a chave de API e mede três viagens de ida e volta (mediana)",
     "ru": "Проверяет ключ API и измеряет три запроса туда и обратно (медиана)",
-    "fr": "Vérifie la clé d'API et mesure trois allers-retours (médiane)",
+    "fr": "Vérifie la clé d’API et mesure trois allers-retours (médiane)",
     "de": "Prüft den API-Schlüssel und misst drei Round-Trips (Median)"
   },
   "If a segment takes much longer than usual (judged by its length and recent speed) or fails, the backup is asked too and the first answer wins": {
@@ -2855,7 +2855,7 @@ extension Translations {
     "es": "Si un fragmento tarda mucho más de lo habitual (según su duración y la velocidad reciente) o falla, también se pide al de respaldo y gana la primera respuesta",
     "pt": "Se um trecho demorar muito mais que o normal (pela duração e velocidade recente) ou falhar, o de reserva também é chamado e vale a primeira resposta",
     "ru": "Если фрагмент обрабатывается намного дольше обычного (с учётом его длины и недавней скорости) или завершается ошибкой, запрос отправляется и резервному сервису, и используется первый ответ",
-    "fr": "Si un segment prend bien plus de temps que d'habitude (selon sa durée et la vitesse récente) ou échoue, le secours est aussi sollicité et la première réponse l'emporte",
+    "fr": "Si un segment prend bien plus de temps que d’habitude (selon sa durée et la vitesse récente) ou échoue, le secours est aussi sollicité et la première réponse l’emporte",
     "de": "Dauert ein Abschnitt deutlich länger als üblich (gemessen an Länge und jüngster Geschwindigkeit) oder schlägt fehl, wird auch der Ersatz gefragt, und die erste Antwort gewinnt"
   },
   "Pick a model from another vendor so both are rarely slow at once": {
@@ -2864,7 +2864,7 @@ extension Translations {
     "es": "Elige un modelo de otro proveedor para que rara vez vayan lentos a la vez",
     "pt": "Escolha um modelo de outro fornecedor para que raramente fiquem lentos ao mesmo tempo",
     "ru": "Выберите модель другого поставщика, чтобы оба редко тормозили одновременно",
-    "fr": "Choisissez un modèle d'un autre fournisseur pour qu'ils soient rarement lents en même temps",
+    "fr": "Choisissez un modèle d’un autre fournisseur pour qu’ils soient rarement lents en même temps",
     "de": "Wähle ein Modell eines anderen Anbieters, damit selten beide gleichzeitig langsam sind"
   },
   " (backup for 1 segment)": {
@@ -3118,15 +3118,6 @@ extension Translations {
     "ru": "Сочетания с Ctrl + Alt мешают вводить символы AltGr",
     "fr": "Les raccourcis Ctrl + Alt bloquent les caractères AltGr",
     "de": "Kürzel mit Strg + Alt blockieren AltGr-Zeichen"
-  },
-  "Skip": {
-    "ja": "スキップ",
-    "ko": "건너뛰기",
-    "es": "Omitir",
-    "pt": "Pular",
-    "ru": "Пропустить",
-    "fr": "Passer",
-    "de": "Überspringen"
   },
   "Step {0} of {1}": {
     "ja": "ステップ {0}/{1}",
@@ -4538,7 +4529,7 @@ extension Translations {
     "es": "Edición de una selección ({0} caracteres)",
     "pt": "Edição de uma seleção ({0} caracteres)",
     "ru": "Правка выделения ({0} симв.)",
-    "fr": "Modification d'une sélection ({0} caractères)",
+    "fr": "Modification d’une sélection ({0} caractères)",
     "de": "Auswahl bearbeitet ({0} Zeichen)"
   },
   "No text selected — select the text to change, then hold the dictation shortcut and say how": {
@@ -4583,7 +4574,7 @@ extension Translations {
     "es": "Selecciona texto en cualquier app, mantén pulsado el atajo de dictado, pulsa también {0} y di cómo cambiarlo («más formal», «tradúcelo al inglés», «corrige la gramática»): al soltar, la selección se reemplaza y Deshacer la recupera. Pregunta sobre él («¿qué significa esto?») y la respuesta se muestra y se copia. Si no hay texto seleccionado, no cambia nada; los campos de contraseña y los terminales nunca se leen.",
     "pt": "Selecione texto em qualquer app, segure o atalho de ditado, pressione também {0} e diga como alterá-lo (“mais formal”, “traduza para o inglês”, “corrija a gramática”): ao soltar, a seleção é substituída, e Desfazer a traz de volta. Pergunte sobre ele (“o que isso significa?”) e a resposta é mostrada e copiada. Nada muda quando não há texto selecionado; campos de senha e terminais nunca são lidos.",
     "ru": "Выделите текст в любом приложении, удерживая сочетание клавиш для диктовки, нажмите ещё {0} и скажите, как его изменить («официальнее», «переведи на английский», «исправь грамматику»): когда вы отпустите клавиши, выделение будет заменено, а «Отменить» вернёт его. Спросите о тексте («что это значит?») — ответ будет показан и скопирован. Если ничего не выделено, ничего не меняется; поля паролей и терминалы никогда не читаются.",
-    "fr": "Sélectionnez du texte dans n'importe quelle app, maintenez le raccourci de dictée, appuyez aussi sur {0} et dites comment le modifier (« plus formel », « traduis en anglais », « corrige la grammaire ») : quand vous relâchez, la sélection est remplacée, et Annuler la rétablit. Posez une question à son sujet (« qu'est-ce que ça veut dire ? ») et la réponse est affichée et copiée. Rien ne change si aucun texte n'est sélectionné ; les champs de mot de passe et les terminaux ne sont jamais lus.",
+    "fr": "Sélectionnez du texte dans n’importe quelle app, maintenez le raccourci de dictée, appuyez aussi sur {0} et dites comment le modifier (« plus formel », « traduis en anglais », « corrige la grammaire ») : quand vous relâchez, la sélection est remplacée, et Annuler la rétablit. Posez une question à son sujet (« qu’est-ce que ça veut dire ? ») et la réponse est affichée et copiée. Rien ne change si aucun texte n’est sélectionné ; les champs de mot de passe et les terminaux ne sont jamais lus.",
     "de": "Wähle in einer beliebigen App Text aus, halte das Diktier-Tastenkürzel, drücke zusätzlich {0} und sag, wie er sich ändern soll („förmlicher“, „übersetze ins Englische“, „korrigiere die Grammatik“): Beim Loslassen wird die Auswahl ersetzt, und Widerrufen holt sie zurück. Frag nach dem Text („was bedeutet das?“), und die Antwort wird angezeigt und kopiert. Ohne Auswahl ändert sich nichts; Passwortfelder und Terminals werden nie gelesen."
   },
   "Text in a terminal can't be edited by voice": {
@@ -4592,7 +4583,7 @@ extension Translations {
     "es": "El texto de un terminal no se puede editar con la voz",
     "pt": "Texto em um terminal não pode ser editado por voz",
     "ru": "Текст в терминале нельзя править голосом",
-    "fr": "Le texte d'un terminal ne peut pas être modifié à la voix",
+    "fr": "Le texte d’un terminal ne peut pas être modifié à la voix",
     "de": "Text in einem Terminal kann nicht per Sprache bearbeitet werden"
   },
   "The selection changed — the edited text is on the clipboard": {
@@ -4637,7 +4628,7 @@ extension Translations {
     "es": "no llegó ninguna reescritura utilizable",
     "pt": "nenhuma reescrita utilizável voltou",
     "ru": "не пришло пригодной правки",
-    "fr": "aucune réécriture utilisable n'est revenue",
+    "fr": "aucune réécriture utilisable n’est revenue",
     "de": "es kam keine brauchbare Überarbeitung zurück"
   },
   "the model replied instead of editing": {
@@ -4961,7 +4952,7 @@ extension Translations {
     "es": "Solo en esta app. Se añaden tras tus preferencias de limpieza de Estilo y van con tu modo cuando se usa aquí (su instrucción manda). p. ej., «Usa un tono más formal», «Firma como Sam».",
     "pt": "Só neste app. São adicionadas depois das suas preferências de limpeza em Estilo e vão com o seu modo quando ele é usado aqui (a instrução dele prevalece). ex.: “Use um tom mais formal”, “Assine como Sam”.",
     "ru": "Только в этом приложении. Добавляются после ваших предпочтений очистки из раздела «Стиль» и передаются вашему режиму, когда он работает здесь (его инструкция важнее). Например: «Пиши более официально», «Подписывайся как Sam».",
-    "fr": "Dans cette app uniquement. Ajoutées après vos préférences de nettoyage de Style, et transmises à votre mode quand il s'exécute ici (son instruction l'emporte). p. ex. « Ton plus formel », « Signer Sam ».",
+    "fr": "Dans cette app uniquement. Ajoutées après vos préférences de nettoyage de Style, et transmises à votre mode quand il s’exécute ici (son instruction l’emporte). p. ex. « Ton plus formel », « Signer Sam ».",
     "de": "Nur in dieser App. Werden nach deinen Vorlieben für die Bereinigung unter „Stil“ angefügt und gehen an deinen Modus, wenn er hier läuft (seine Anweisung hat Vorrang). z. B. „Förmlicheren Ton verwenden“, „Mit Sam unterschreiben“."
   },
   "Uses your usual settings": {
@@ -5582,7 +5573,7 @@ extension Translations {
     "es": "Cómo se organiza el texto limpio. Chat: un solo bloque, sin listas y sin punto final. Natural: un texto corto queda en un párrafo, y solo hay lista cuando enumeras tres o más elementos. Estructura ligera (prompts para una IA, documentos): más párrafos, y una lista para dos o más elementos paralelos. Correo: el saludo y la despedida que dictes van en líneas propias. Solo cambia el formato, nunca tus palabras. Las apps de chat, IA y correo más comunes usan su formato por defecto.",
     "pt": "Como o texto limpo é organizado. Chat: um bloco só, sem listas e sem ponto final. Natural: um texto curto fica em um parágrafo, e só vira lista quando você enumera três ou mais itens. Estrutura leve (prompts para uma IA, documentos): mais parágrafos, e uma lista para dois ou mais itens paralelos. E-mail: a saudação e a despedida que você ditar ficam em linhas próprias. Só muda a formatação, nunca as suas palavras. Os apps de chat, IA e e-mail mais comuns usam a formatação deles por padrão.",
     "ru": "Как оформляется очищенный текст. Чат: один блок, без списков и без точки в конце. Обычное: короткий текст остаётся одним абзацем, список — только когда вы перечисляете три пункта или больше. Лёгкая структура (промпты для ИИ, документы): больше абзацев и список для двух и более однородных пунктов. Письмо: продиктованные приветствие и подпись стоят на отдельных строках. Меняется только оформление, а не ваши слова. Распространённые чаты, ИИ-приложения и почтовые программы по умолчанию используют своё оформление.",
-    "fr": "La mise en forme du texte nettoyé. Discussion : un seul bloc, sans liste ni point final. Naturelle : un texte court reste en un paragraphe, et une liste n'apparaît que si vous énumérez trois éléments ou plus. Structure légère (prompts pour une IA, documents) : davantage de paragraphes, et une liste dès deux éléments parallèles. E-mail : la formule d'appel et la formule de politesse que vous dictez vont chacune sur leur ligne. Seule la mise en forme change, jamais vos mots. Les applications courantes de discussion, d'IA et de messagerie utilisent leur mise en forme par défaut.",
+    "fr": "La mise en forme du texte nettoyé. Discussion : un seul bloc, sans liste ni point final. Naturelle : un texte court reste en un paragraphe, et une liste n’apparaît que si vous énumérez trois éléments ou plus. Structure légère (prompts pour une IA, documents) : davantage de paragraphes, et une liste dès deux éléments parallèles. E-mail : la formule d’appel et la formule de politesse que vous dictez vont chacune sur leur ligne. Seule la mise en forme change, jamais vos mots. Les applications courantes de discussion, d’IA et de messagerie utilisent leur mise en forme par défaut.",
     "de": "Wie der bereinigte Text gegliedert wird. Chat: ein Block, keine Listen, kein Punkt am Ende. Natürlich: kurzer Text bleibt ein Absatz, eine Liste nur, wenn du drei oder mehr Punkte aufzählst. Leichte Struktur (Prompts für eine KI, Dokumente): mehr Absätze und eine Liste schon ab zwei gleichrangigen Punkten. E-Mail: eine diktierte Anrede und Grußformel stehen jeweils in einer eigenen Zeile. Nur das Layout ändert sich, nie deine Worte. Gängige Chat-, KI- und Mail-Apps verwenden standardmäßig ihr Layout."
   },
   "On-device": {
@@ -8408,7 +8399,7 @@ extension Translations {
     "es": "Mantenlo pulsado y haz una pregunta; la respuesta aparece sobre la cápsula para insertarla, copiarla o guardarla. Con texto seleccionado, la pregunta es sobre ese texto. Nunca se inserta nada por sí solo",
     "pt": "Mantenha pressionado e faça uma pergunta; a resposta aparece acima da cápsula para inserir, copiar ou guardar. Com texto selecionado, a pergunta é sobre esse texto. Nada é inserido sozinho",
     "ru": "Удерживайте и задайте вопрос: ответ появится над капсулой, его можно вставить, скопировать или сохранить. Если выделен текст, вопрос о нём. Сам по себе ничего не вставляется",
-    "fr": "Maintenez-le et posez une question ; la réponse s'affiche au-dessus de la capsule pour l'insérer, la copier ou la garder. Avec du texte sélectionné, la question porte sur ce texte. Rien n'est inséré tout seul",
+    "fr": "Maintenez-le et posez une question ; la réponse s’affiche au-dessus de la capsule pour l’insérer, la copier ou la garder. Avec du texte sélectionné, la question porte sur ce texte. Rien n’est inséré tout seul",
     "de": "Halte sie gedrückt und stell eine Frage; die Antwort erscheint über der Kapsel zum Einfügen, Kopieren oder Behalten. Ist Text ausgewählt, geht es um diesen Text. Von selbst wird nichts eingefügt"
   },
   "Insert": {
@@ -8462,7 +8453,7 @@ extension Translations {
     "es": "El modelo no dio ninguna respuesta",
     "pt": "O modelo não deu nenhuma resposta",
     "ru": "Модель не дала ответа",
-    "fr": "Le modèle n'a donné aucune réponse",
+    "fr": "Le modèle n’a donné aucune réponse",
     "de": "Das Modell hat keine Antwort gegeben"
   },
   "Transcription failed — the question wasn't sent": {
@@ -8471,7 +8462,7 @@ extension Translations {
     "es": "La transcripción falló: la pregunta no se envió",
     "pt": "A transcrição falhou — a pergunta não foi enviada",
     "ru": "Не удалось распознать речь — вопрос не отправлен",
-    "fr": "La transcription a échoué — la question n'a pas été envoyée",
+    "fr": "La transcription a échoué — la question n’a pas été envoyée",
     "de": "Transkription fehlgeschlagen – die Frage wurde nicht gesendet"
   },
   "{0} terms over the limit not added": {
@@ -10427,14 +10418,14 @@ extension Translations {
     "fr": "Le modèle qu’utilisent les requêtes de ce mode. Il doit être proposé par le fournisseur de nettoyage.",
     "de": "Das Modell, das die Anfragen dieses Modus verwenden. Es muss eines sein, das dein Bereinigungsanbieter anbietet."
   },
-  "+ {0} more": {
-    "ja": "ほか {0} 件",
-    "ko": "{0}개 더",
-    "es": "+ {0} más",
-    "pt": "+ {0} mais",
-    "ru": "+ ещё {0}",
-    "fr": "+ {0} de plus",
-    "de": "+ {0} weitere"
+  "All modes": {
+    "ja": "すべてのモード",
+    "ko": "모든 모드",
+    "es": "Todos los modos",
+    "pt": "Todos os modos",
+    "ru": "Все режимы",
+    "fr": "Tous les modes",
+    "de": "Alle Modi"
   },
   "Runs in {0}": {
     "ja": "{0} で実行",

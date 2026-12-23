@@ -272,6 +272,9 @@ class SnapshotChecks(unittest.TestCase):
         # Round 26, batch C: the onboarding's try step without its permissions (WO-183), the Scratchpad searched (WO-185).
         batch_c = {"onboarding-en-3-permission.png", "scratchpad-search-en.png"}
         self.assertTrue(batch_c <= expected_files("en"))
+        # Round 27, batch C: the panel with six modes (`popover-en-modes.png`, WO-193).
+        batch_c.add("popover-en-modes.png")
+        self.assertIn("popover-en-modes.png", expected_files("en"))
         self.assertEqual(len(expected_files("en") - batch_c), 86)
         switched_on = {"shortcut-ask-set-en.png", "keys-modes-open-en.png", "history-question-en.png", "general-sync-on-en.png", "popover-en-ask.png",
                        "general-sync-kept-en.png", "words-snippets-en.png", "keys-custom-modes-en.png",

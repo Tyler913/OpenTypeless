@@ -251,6 +251,8 @@ private struct AppProfileRow: View {
                     .font(.icon(IconSize.small, weight: .semibold))
                     .foregroundStyle(Sheet.secondary)
                     .rotationEffect(.degrees(open ? 90 : 0))
+                    // In the box every row's chevron has (`FoldRow`), so they stand in one column (WO-193).
+                    .frame(width: IconSize.medium, height: IconSize.medium)
                     .accessibilityHidden(true)
             }
             .padding(.vertical, RowMetrics.sheetVerticalPadding)
@@ -588,13 +590,13 @@ private struct AppProfileFold: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// What the profile matches (its bundle ID, selectable) and Remove, quiet, on the fold's last row: the ID in tertiary
-    /// text, a caption of the row rather than a value of its own (round 13a: in secondary it read as a row of its own).
+    /// What the profile matches (its bundle ID, selectable) and Remove, quiet, on the fold's last row: the ID small
+    /// and in the secondary colour (WO-192: in tertiary it was about 1.9:1).
     private var footer: some View {
         HStack(spacing: Space.s) {
             Text(profile.app)
                 .textStyle(.detail)
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(Sheet.secondary)
                 .lineLimit(1)
                 .truncationMode(.middle)
                 .textSelection(.enabled)
@@ -812,7 +814,7 @@ private struct RecommendedAppsSection: View {
                 // The first few apps on one line and how many more, the whole list in the tooltip (round-9b judge: it
                 // wrapped to three lines).
                 CardRow(icon: Self.symbol(kind), title: kind.displayName, subtitle: Self.shortNames(kind)) {
-                    Text(kind.strength.displayName).foregroundStyle(.secondary)
+                    Text(kind.strength.displayName).foregroundStyle(Sheet.secondary)
                 }
                 .help(Self.names(kind))
                 .opacity(settings.recommendedAppSettings ? 1 : 0.5)

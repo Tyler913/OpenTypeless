@@ -260,6 +260,24 @@ public static class UISnapshots
                 {
                     settings.SetShortcut(ShortcutAction.Ask, askBefore);
                 }
+                // WO-193: the panel with six modes, three of them listed over "All modes ›".
+                if (language == AppLanguage.En)
+                {
+                    var restoreSix = settings.ShowSnapshotModes(FullModes, SampleModeKeys);
+                    try
+                    {
+                        var modesPanel = new PopoverWindow(controller, _ => { }, () => { });
+                        modesPanel.Open(new Win32.RECT { Left = work.Right - 200, Right = work.Right - 180, Top = work.Bottom + 4, Bottom = work.Bottom + 30 });
+                        await Task.Delay(900);
+                        await Capture((FrameworkElement)modesPanel.Content, Path.Combine(directory, $"popover-{language.RawValue()}-modes.png"));
+                        LogPanel(modesPanel, "-modes");
+                        modesPanel.Dismiss();
+                    }
+                    finally
+                    {
+                        restoreSix();
+                    }
+                }
 
                 // The Scratchpad with sample notes (never saved), the newest selected.
                 var scratchpad = new ScratchpadWindow(ScratchpadStore.Sample());

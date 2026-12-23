@@ -250,6 +250,8 @@ SWITCHED_ON_PICTURES = {"keys": "shortcut-ask-set", "history": "history-question
 SYNC_KEPT_PAGE = "general"
 SYNC_KEPT_PICTURE = "general-sync-kept"
 POPOVER_ASK = "ask"
+# And in English the panel with six modes, three listed over "All modes ›" (WO-193), its picture after the Ask tile's.
+POPOVER_MODES = "modes"
 # Then, in English, Keys & modes wide with Translate's options open under its row in Modes (WO-105).
 MODES_OPEN_PAGE = "keys"
 MODES_OPEN_PICTURE = "keys-modes-open-en.png"
@@ -386,6 +388,7 @@ def inventory(language, live=False, used=False):
             + (["onboarding-en-3-permission.png"] if language == "en" and not live else [])
             + [f"popover-{language}.png", f"popover-{language}-recording.png", f"popover-{language}-processing.png"]
             + ([] if live else [f"popover-{language}-{POPOVER_ASK}.png"])
+            + ([f"popover-en-{POPOVER_MODES}.png"] if language == "en" and not live else [])
             + [f"scratchpad-{language}.png"]
             # WO-185: twelve notes, searched.
             + (["scratchpad-search-en.png"] if language == "en" and not live else [])

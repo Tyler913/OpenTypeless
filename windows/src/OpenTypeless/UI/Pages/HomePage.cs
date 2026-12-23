@@ -328,12 +328,12 @@ public sealed class HomePage : PageBase
         }
         else
         {
-            // What still stands in the way of a dictation, each with the page that fixes it: the InfoBar's Warning severity.
+            // What still stands in the way of a dictation, each with the page that fixes it, in the panel's own notice.
             foreach (var (text, page) in SetupIssues.Current(_settings))
             {
                 var fix = new Button { Content = L("设置", "Fix") };
                 fix.Click += (_, _) => Fix(page);
-                body.Add(new NoticeBar(Glyphs.Warning, Tint.Orange, text, fix));
+                body.Add(WarningNotice.Make(Glyphs.Warning, text, fix));
             }
         }
 
@@ -512,6 +512,9 @@ public sealed class HomePage : PageBase
             BorderThickness = new Thickness(0),
             VerticalAlignment = VerticalAlignment.Top,
             HorizontalAlignment = HorizontalAlignment.Right,
+            // Pulled out by its padding at the band's end, so its text ends where the bars under it do (WO-193).
+            Padding = new Thickness(Space.S, Space.XS, Space.S, Space.XS),
+            Margin = new Thickness(0, 0, -Space.S, 0),
             Content = new StackPanel
             {
                 Orientation = Orientation.Horizontal, Spacing = Space.S,
@@ -642,7 +645,8 @@ public sealed class HomePage : PageBase
         line.HorizontalAlignment = HorizontalAlignment.Left;
         var scratchpad = ScratchpadButton();
         scratchpad.HorizontalAlignment = HorizontalAlignment.Left;
-        scratchpad.Margin = new Thickness(0, Space.S, 0, 0);
+        // Its glyph, not its padding, at the edge of the texts over and under it (WO-193).
+        scratchpad.Margin = new Thickness(-Space.S, Space.XS, 0, 0);
         var intro = new StackPanel { Spacing = Space.S, Children = { HotkeyLine(TextRole.Title), line, scratchpad } };
         var checklist = new SetupChecklist(Checklist()) { Width = ChecklistWidth };
         var grid = new Grid
@@ -1003,8 +1007,7 @@ public sealed class HomePage : PageBase
         caption.MaxLines = 1;
         caption.TextTrimming = TextTrimming.CharacterEllipsis;
         caption.VerticalAlignment = VerticalAlignment.Center;
-        var head = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.XS, Children = { caption } };
-        if (opens) head.Children.Add(OpensChevron());
+        var head = TextRow.Before(caption, opens ? OpensChevron() : null, Space.XS);
         var column = new StackPanel { Spacing = Space.XS, Padding = new Thickness(Space.L), Children = { head, StatFigure.Make(value) } };
         if (!string.IsNullOrEmpty(trend))
         {

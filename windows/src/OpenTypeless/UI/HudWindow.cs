@@ -1038,9 +1038,8 @@ internal sealed class ProgressArc
         _shape.StrokeThickness = 0;
         _shape.StrokeStartCap = CompositionStrokeCap.Round;
         _shape.StrokeEndCap = CompositionStrokeCap.Round;
-        // The ellipse starts at three o'clock: turned a quarter back, it starts at the top.
-        _shape.CenterPoint = center;
-        _shape.RotationAngleInDegrees = -90;
+        // The compositor's ellipse starts at twelve o'clock and goes clockwise, as macOS' ring does: it isn't turned
+        // (WO-191; a quarter turn back, which Direct2D's own ellipse would need, had it start at nine).
         var visual = compositor.CreateShapeVisual();
         visual.Size = new Vector2((float)size);
         visual.Shapes.Add(_shape);

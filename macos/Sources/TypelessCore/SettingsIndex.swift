@@ -321,10 +321,12 @@ public enum SettingsIndex {
         return nil
     }
 
-    /// Compatibility-decomposed (full-width letters become ASCII, accents come apart), without the accents, in lower case.
+    /// Compatibility-decomposed (full-width letters become ASCII, accents come apart), without the accents, in lower case,
+    /// and with ’ as the straight apostrophe a keyboard types ("d'écriture", WO-193).
     static func normalized(_ text: String) -> [Unicode.Scalar] {
         text.decomposedStringWithCompatibilityMapping.lowercased().unicodeScalars
             .filter { $0.properties.generalCategory != .nonspacingMark }
+            .map { (scalar: Unicode.Scalar) -> Unicode.Scalar in scalar == "\u{2019}" ? "'" : scalar }
     }
 
     private static func isWordCharacter(_ scalar: Unicode.Scalar) -> Bool {

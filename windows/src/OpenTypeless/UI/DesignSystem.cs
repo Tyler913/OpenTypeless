@@ -235,8 +235,9 @@ public static class Sheet
     public static readonly (uint Light, uint Dark) Hairline = (0xEDEDEA, 0x2B2B2B); // token: sheet.hairline
     /// <summary>A row's title, a control's value.</summary>
     public static readonly (uint Light, uint Dark) Primary = (0x1C1C1C, 0xEDEDED); // token: sheet.primary
-    /// <summary>A section's label, a row's description, a status value ("✓ Allowed"), a link-like action.</summary>
-    public static readonly (uint Light, uint Dark) Secondary = (0x6B6B6B, 0x9A9A9A); // token: sheet.secondary
+    /// <summary>A section's label, a row's description, a status value ("✓ Allowed"), a link-like action: at least 4.5:1 on every
+    /// ground it stands on (WO-192, test_design_tokens.py). Elsewhere <see cref="Ui.Secondary"/>, about 6:1.</summary>
+    public static readonly (uint Light, uint Dark) Secondary = (0x626262, 0xA9A9A9); // token: sheet.secondary
     /// <summary>The fill of a pop-up, a button and a field (no border).</summary>
     public static readonly (uint Light, uint Dark) ControlFill = (0xF0F0EE, 0x2C2C2C); // token: sheet.controlFill
     public static readonly (uint Light, uint Dark) ControlFillHover = (0xE6E6E3, 0x363636); // token: sheet.controlFillHover
@@ -1106,6 +1107,7 @@ public static class Ui
     }
 
     public static Brush Secondary => Palette.Theme("TextFillColorSecondaryBrush");
+    /// <summary>For glyphs, separators and placeholders only (WO-192): about 3.3:1 in Light, too faint for a text that says something.</summary>
     public static Brush Tertiary => Palette.Theme("TextFillColorTertiaryBrush");
     public static Brush Primary => Palette.Theme("TextFillColorPrimaryBrush");
 }

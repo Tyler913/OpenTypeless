@@ -168,8 +168,7 @@ public sealed class StatTile : UserControl
         var caption = Ui.Text(label, TextRole.Caption, Ui.Secondary);
         caption.MaxLines = 1;
         caption.TextTrimming = TextTrimming.CharacterEllipsis;
-        var head = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.XS, Children = { caption } };
-        if (help != null) head.Children.Add(new HelpTip(help, label));
+        var head = TextRow.Before(caption, help != null ? new HelpTip(help, label) : null, Space.XS);
         _value = FigureRuns.Text(value, TextRole.Stat);
         // Up to two lines rather than an ellipsis (WO-52).
         _trend.TextWrapping = TextWrapping.Wrap;
@@ -924,7 +923,7 @@ public static class StrengthText
 
     /// <summary>
     /// Puts the sentence as said into <paramref name="text"/>, the words <paramref name="strength"/> drops struck through in
-    /// the tertiary colour (WO-180, Style's Before line, <see cref="TypelessCore.CleanupDiff.StruckRuns"/>); Off drops none.
+    /// the secondary colour (WO-180, Style's Before line, <see cref="TypelessCore.CleanupDiff.StruckRuns"/>); Off drops none.
     /// The strikes are visual only: Narrator reads the whole sentence.
     /// </summary>
     public static void Before(TextBlock text, TypelessCore.PolishStrength strength)
@@ -935,7 +934,7 @@ public static class StrengthText
             var run = new Microsoft.UI.Xaml.Documents.Run { Text = part };
             if (isStruck)
             {
-                run.Foreground = Ui.Tertiary;
+                run.Foreground = Ui.Secondary;
                 run.TextDecorations = global::Windows.UI.Text.TextDecorations.Strikethrough;
             }
             text.Inlines.Add(run);

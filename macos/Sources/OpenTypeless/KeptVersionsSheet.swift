@@ -33,7 +33,7 @@ struct KeptVersionsSheet: View {
                 Text(L("两台电脑在同步前改了同一项时，较新的改动生效，另一个版本保留在这里。用它，或者忽略它。",
                        "When two computers changed the same thing before they synced, the newer change won and the other was kept here. Use it, or dismiss it."))
                     .textStyle(.detail)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Sheet.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Card {
@@ -47,14 +47,14 @@ struct KeptVersionsSheet: View {
                             CardDivider()
                             Text(L("还有 \(more) 个", "and \(more) more"))
                                 .textStyle(.detail)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Sheet.secondary)
                                 .padding(.horizontal, Space.m)
                                 .padding(.vertical, Space.s)
                         }
                         if listed.isEmpty {
                             Text(L("没有保留的旧版本了。", "No older versions are kept now."))
                                 .textStyle(.detail)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Sheet.secondary)
                                 .padding(Space.m)
                         }
                     }
@@ -76,7 +76,7 @@ struct KeptVersionsSheet: View {
                 Text(Self.title(version)).textStyle(.headline).lineLimit(1).truncationMode(.tail)
                 Text(Self.hereLine(version))
                     .textStyle(.detail)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Sheet.secondary)
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
                 Text(Self.keptLine(version, names: names, device: device))

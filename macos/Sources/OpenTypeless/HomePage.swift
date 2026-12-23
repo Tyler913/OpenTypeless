@@ -366,7 +366,7 @@ private struct InUseStage: View {
             HStack(spacing: Space.xs) {
                 Text(title)
                     .textStyle(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Sheet.secondary)
                 if let help { HelpTip(text: help, topic: title) }
             }
             FigureText(value: UsageFormat.duration(all.savedSeconds(wordsPerMinute: Double(wpm))), style: .hero)
@@ -440,7 +440,7 @@ private struct FirstRunStage: View {
             HotkeyLine(settings: settings, style: .title)
             Text(UiLines.firstRunLine)
                 .textStyle(.body)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Sheet.secondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(width: lineWidth, alignment: .leading)
             ScratchpadButton()
@@ -721,14 +721,14 @@ private struct StatColumn<Accessory: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Space.xs) {
             HStack(spacing: Space.xs) {
-                Text(label).textStyle(.caption).foregroundStyle(.secondary).lineLimit(1)
+                Text(label).textStyle(.caption).foregroundStyle(Sheet.secondary).lineLimit(1)
                 if opens { OpensChevron() }
             }
             StatFigure(value: value)
             if let trend {
                 // Up to two lines (WO-52: "1.5× your typing…" and "Speech $0.19 · Cl…" were cut two by two); the
                 // spend's split three (WO-63: "Voix 0,23 $US · Nettoyage 0,14 $US" needs them four across at 860).
-                Text(trend).textStyle(.caption).foregroundStyle(.secondary)
+                Text(trend).textStyle(.caption).foregroundStyle(Sheet.secondary)
                     .lineLimit(opens ? 3 : 2)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -768,7 +768,7 @@ private struct StatFigure: View {
                         .minimumScaleFactor(0.6)
                     // The font after the probe, so its hidden copies are measured in it too.
                     Text(unit)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Sheet.secondary)
                         .lineLimit(1)
                         .fitProbe(unit, nil)
                         .font(TextStyle.stat.unitFont)
@@ -813,7 +813,7 @@ private struct OpensChevron: View {
     var body: some View {
         Image(systemName: "chevron.down")
             .font(.icon(IconSize.small, weight: .semibold))
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Sheet.secondary)
             .accessibilityHidden(true)
     }
 }
@@ -837,14 +837,14 @@ private struct SpendDetails: View {
                 .fixedSize(horizontal: false, vertical: true)
             Text(help)
                 .textStyle(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Sheet.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             if all.unpriced > 0 {
                 HStack(alignment: .firstTextBaseline, spacing: Space.s) {
                     Text(L("有 \(all.unpriced) 次请求的模型没有价格，没有计入花费。",
                            "\(all.unpriced) requests used a model with no price, so they aren't in the spend."))
                         .textStyle(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Sheet.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: Space.s)
                     Button(L("设置价格", "Set prices"), action: setPrices).controlSize(.small)
@@ -906,7 +906,7 @@ private struct ModesRow: View {
             Text(L("按住 \(settings.hotkey.displayName) 说话 · 轻点进入免手持 · Esc 取消",
                    "Hold \(settings.hotkey.displayName) to talk · tap for hands-free · Esc cancels") + " ·")
                 .textStyle(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Sheet.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Button(L("用法 ›", "How it works ›")) {
                 navigation.land(on: SettingsAnchor(page: .keys, section: L("用法", "How it works")))
@@ -1006,7 +1006,7 @@ private struct TryItCard: View {
                     Spacer(minLength: Space.s)
                     Text(L("这里的内容不会保存", "Nothing here is saved"))
                         .textStyle(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Sheet.secondary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
                 }
@@ -1240,7 +1240,7 @@ struct DictationTips: View {
                     .frame(minHeight: level ? (self.titleHeights.values.max() ?? 0) : 0, alignment: .topLeading)
                 Text(tip.subtitle)
                     .textStyle(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Sheet.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -1292,7 +1292,7 @@ private struct TrendChart: View {
             .frame(height: Self.height)
             Text(L("最近 30 天", "Last 30 days"))
                 .textStyle(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Sheet.secondary)
                 .lineLimit(1)
         }
         // One element for VoiceOver, as the heatmap speaks its summary.
@@ -1373,7 +1373,7 @@ private struct RecentDictations: View {
                         Text(SettingsPage.history.title).textStyle(.body)
                         Image(systemName: "chevron.right").font(.icon(IconSize.small, weight: .semibold))
                     }
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Sheet.secondary)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -1425,14 +1425,14 @@ private struct RecentDictationRow: View {
             ZStack(alignment: .trailing) {
                 Text("\(record.date.shortStamp) · \(record.duration.durationLabel)")
                     .textStyle(.caption, numeric: true)
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(Sheet.secondary)
                     .lineLimit(1)
                     .fixedSize()
                     .opacity(copied || hovering ? 0 : 1)
                 Label(copied ? L("已复制", "Copied") : L("复制", "Copy"), systemImage: copied ? "checkmark" : "doc.on.doc")
                     .labelStyle(.titleAndIcon)
                     .textStyle(.caption)
-                    .foregroundStyle(copied ? Color.green : Color.secondary)
+                    .foregroundStyle(copied ? Color.green : Sheet.secondary)
                     .lineLimit(1)
                     .fixedSize()
                     .opacity(copied || hovering ? 1 : 0)
@@ -1508,7 +1508,7 @@ private struct SpendRow: View {
         HStack(alignment: .firstTextBaseline, spacing: Space.s) {
             Text(title)
                 .textStyle(.body)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Sheet.secondary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
             Spacer(minLength: 0)
@@ -1558,7 +1558,7 @@ private struct MonthSpend: View {
     }
 
     private var label: some View {
-        Text(L("本月", "This month")).textStyle(.body).foregroundStyle(.secondary)
+        Text(L("本月", "This month")).textStyle(.body).foregroundStyle(Sheet.secondary)
     }
 
     /// Never below 0.8 of its size: an amount too long even for a line of its own (a five-figure total) shrinks a
@@ -1623,7 +1623,7 @@ private struct SplitLegend: View {
             Circle().fill(color).frame(width: 6, height: 6).accessibilityHidden(true)
             Text(title + " " + UsageFormat.spend(cost))
                 .textStyle(.caption, numeric: true)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Sheet.secondary)
                 .lineLimit(1)
                 .fixedSize()
         }
@@ -1648,7 +1648,7 @@ struct LimitBar: View {
                 .tint(level == .reached ? Color.red : level == .warning ? Color.orange : Brand.ink)
             Text(L("上限 \(cap) 的 \(percent)%", "\(percent)% of your \(cap) limit"))
                 .textStyle(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Sheet.secondary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
         }
@@ -1679,7 +1679,7 @@ private struct SectionCard<Trailing: View, Content: View>: View {
                     if let caption {
                         Text(caption)
                             .textStyle(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Sheet.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                             .padding(.leading, Space.xs)
                     }
@@ -1813,7 +1813,7 @@ struct ActivityHeatmap: View {
                 ForEach(0..<7) { row in
                     Text(row % 2 == 1 ? labels.weekday((firstWeekday + row) % 7) : "")
                         .textStyle(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Sheet.secondary)
                         .lineLimit(1)
                         .fixedSize()
                         .frame(height: cell)
@@ -1824,7 +1824,7 @@ struct ActivityHeatmap: View {
                 VStack(alignment: .leading, spacing: gap) {
                     Text(months[week] ?? "")
                         .textStyle(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Sheet.secondary)
                         .fixedSize()
                         .frame(width: cell, height: monthRow - gap, alignment: .topLeading)
                     ForEach(0..<7) { day in
@@ -1909,11 +1909,11 @@ private struct ActivityLegend: View {
 
     var body: some View {
         HStack(spacing: gap) {
-            Text(L("少", "Less")).textStyle(.caption).foregroundStyle(.secondary).padding(.trailing, gap)
+            Text(L("少", "Less")).textStyle(.caption).foregroundStyle(Sheet.secondary).padding(.trailing, gap)
             ForEach(0..<5) { level in
                 RoundedRectangle(cornerRadius: cell / 4).fill(ActivityHeatmap.shade(level)).frame(width: cell, height: cell)
             }
-            Text(L("多", "More")).textStyle(.caption).foregroundStyle(.secondary).padding(.leading, gap)
+            Text(L("多", "More")).textStyle(.caption).foregroundStyle(Sheet.secondary).padding(.leading, gap)
         }
         .fixedSize()
         .accessibilityHidden(true)

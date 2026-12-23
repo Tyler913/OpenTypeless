@@ -182,13 +182,36 @@ public sealed class PopoverWindow : Window
         _appBefore = _windowBefore != 0 && FocusProbe.ExecutablePath(_windowBefore) is { } path ? System.IO.Path.GetFileName(path) : null;
         IsOpen = true;
         Render(force: true);
-        AppWindow.Show();
-        Activate();
+        // Unseen until it has its final height: a row's template is applied, and its fonts are final, only once it's in a live
+        // window, so the height measured before the first opening is short, and on a slow PC the panel stood there with a
+        // scroll bar until the next layout. The layout is the one that comes anyway, done now rather than a moment later.
+        Conceal(true);
+        try
+        {
+            AppWindow.Show();
+            Activate();
+            _root.UpdateLayout();
+            Place();
+        }
+        finally
+        {
+            Conceal(false);
+        }
         ForegroundHelper.Bring(Hwnd);
         Enter();
-        // Again once the content is live in the window: fonts are only final then, and a row's template may be applied only
-        // then. Whatever comes later still is caught by the content's own SizeChanged (WO-175).
+        // Again once this turn is over, should anything still have changed; later changes are caught by the content's own
+        // SizeChanged (WO-175). At the same height it does nothing.
         PlaceAgain();
+    }
+
+    /// <summary>
+    /// Keeps the window out of sight while it's shown (DWM's cloak): it's there for the layout, the focus and the front, and
+    /// nothing of it is drawn on the screen. Where the system refuses, it's simply seen a moment earlier.
+    /// </summary>
+    private void Conceal(bool concealed)
+    {
+        var value = concealed ? 1 : 0;
+        Win32.DwmSetWindowAttribute(Hwnd, Win32.DWMWA_CLOAK, ref value, sizeof(int));
     }
 
     /// <summary>
@@ -277,6 +300,9 @@ public sealed class PopoverWindow : Window
         // The live line ticks while a dictation is under way (never in the snapshots, which hold their frame still).
         if (IsOpen && _liveLine != null && SnapshotState == null) _tick.Start();
         else _tick.Stop();
+        // In a window that has been open before, the new content is laid out now, templates and all, so that it's placed once,
+        // for its real height; before the first opening there's only a measure (ContentHeight), which Open corrects.
+        if (_root.IsLoaded) _root.UpdateLayout();
         Place();
     }
 
@@ -309,31 +335,13 @@ public sealed class PopoverWindow : Window
     }
 
     /// <summary>
-    /// The Your modes tile's rows as a key for <see cref="RenderKey"/>: each mode's ID, name and keys, and how many the
-    /// screen shows (WO-160).
+    /// The Your modes tile's rows as a key for <see cref="RenderKey"/>: each mode's ID, name and keys.
     /// </summary>
     private string YourModesKey()
     {
         var listed = PanelModeList.Rows(_settings.CustomModes, _settings.CustomModeSlots);
-        var shownRows = PanelModeList.Shown(listed.Count, ScreenHeightDips()).Rows;
-        return shownRows + "#" + string.Join("|", listed
+        return string.Join("|", listed
             .Select(mode => mode.Id + ":" + mode.Name + ":" + string.Join("+", ModeKeys(mode) ?? Array.Empty<string>())));
-    }
-
-    /// <summary>The screen height the snapshots list the modes for (WO-160): all 3 sample modes show.</summary>
-    private const double SnapshotScreenHeight = 1080;
-
-    /// <summary>
-    /// The visible height, in DIPs, of the work area of the monitor the panel opens on (the tray icon's, as
-    /// <see cref="Place"/> takes it), for <see cref="PanelModeList.Shown"/> (WO-160); 1080 in the snapshots.
-    /// </summary>
-    private double ScreenHeightDips()
-    {
-        if (UISnapshots.Active) return SnapshotScreenHeight;
-        var center = new Win32.POINT { X = (_anchor.Left + _anchor.Right) / 2, Y = (_anchor.Top + _anchor.Bottom) / 2 };
-        var (work, _, scale) = WindowHelpers.MonitorAt(center);
-        var height = work.Bottom - work.Top;
-        return height > 0 && scale > 0 ? height / scale : PanelModeList.FullHeight;
     }
 
     /// <summary>The caps of the key of <paramref name="listed"/>'s slot, as Keys &amp; modes shows them; null with no key.</summary>
@@ -446,8 +454,9 @@ public sealed class PopoverWindow : Window
 
     private FrameworkElement BuildContent()
     {
-        // Round 9 (§4.10), as on macOS: the header, the hold card, what needs fixing, the modes, the last three dictations,
-        // this month's spend, and the band of commands along the bottom.
+        // Round 9 (§4.10), as on macOS: the header, the hold card, what needs fixing, the last three dictations (WO-193: the
+        // part used most, so it's right under the status), the modes and Clean-up, this month's spend, and the band of
+        // commands along the bottom.
         // At the top, not stretched: its height is then the content's own, whatever the window's is (WO-175).
         var stack = new StackPanel
         {
@@ -457,8 +466,8 @@ public sealed class PopoverWindow : Window
         stack.Children.Add(Header());
         stack.Children.Add(StatusModule());
         if (Warnings() is { } warnings) stack.Children.Add(warnings);
-        stack.Children.Add(Modes());
         if (Recent() is { } recent) stack.Children.Add(recent);
+        stack.Children.Add(Modes());
         if (SpendModule() is { } spend) stack.Children.Add(spend);
         // The scroll viewer takes the initial focus, so no row opens with a keyboard focus ring.
         var scroll = new ScrollViewer { Content = stack, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, IsTabStop = true };
@@ -525,7 +534,7 @@ public sealed class PopoverWindow : Window
     /// <summary>
     /// What the app is doing, on a tile like Quick Settings': the app's mark in a neutral circle, coloured by the state
     /// (ink at rest, amber bars while recording, a crimson caret and ring while processing), how to dictate, the live line
-    /// (<see cref="LiveLine"/>) and today's figures, dimmed while a dictation is under way.
+    /// (<see cref="LiveLine"/>) and today's figures.
     ///
     /// WO-182: it's as tall in every state, so nothing under it moves under the pointer when a recording starts: every line
     /// it can show is laid out in it, unseen, and what's true now stands in the middle of that. As macOS' holdCard.
@@ -632,14 +641,14 @@ public sealed class PopoverWindow : Window
 
     /// <summary>
     /// Today's figures: "Today · 433 words · 1 min saved", or that there are none yet, so the card is as tall before the
-    /// day's first dictation as after it (WO-182). Dimmed while one is under way.
+    /// day's first dictation as after it (WO-182).
     /// </summary>
     private TextBlock TodayLine()
     {
         var totals = UsageStore.Shared.Ledger.Today(UsageStore.Today);
         var line = UsageFormat.Today(totals, _settings.TypingWordsPerMinute) is { } summary
             ? L("今天", "Today") + " · " + summary : L("今天还没有听写", "No dictations yet today");
-        var text = Ui.Text(line, TextRole.Caption, State == SessionPhase.Idle ? Ui.Secondary : Ui.Tertiary);
+        var text = Ui.Text(line, TextRole.Caption, Ui.Secondary);
         text.TextTrimming = TextTrimming.CharacterEllipsis;
         text.MaxLines = 1;
         return text;
@@ -697,8 +706,8 @@ public sealed class PopoverWindow : Window
     /// The four actions two by two, in Home's order (<see cref="HomePage.PanelModes"/>, WO-106: one list for both): Ask,
     /// which asks or lands on its key, and Edit selection, Translate and Live preview, which switch on and off with a
     /// click. A tile that's on stands on its page's hue with its glyph filled; the glyph is in that hue, the only colour
-    /// on it. Then the setting people change most, Clean-up's strength, as a row of segments across the panel (WO-182: it
-    /// was a tile with a menu, which looked like the actions beside it), and your own modes. As on macOS.
+    /// on it. Then your own modes, and the setting people change most, Clean-up's strength, as a row of segments across the
+    /// panel (WO-182: it was a tile with a menu, which looked like the actions beside it). As on macOS.
     /// </summary>
     private FrameworkElement Modes()
     {
@@ -722,11 +731,10 @@ public sealed class PopoverWindow : Window
             Grid.SetRow(row, grid.RowDefinitions.Count - 1);
             grid.Children.Add(row);
         }
-        AddRow(CleanUpRow());
 
         // The speaker's own modes across the panel. With none made, a quiet line, "New mode ›" (WO-182: a tile saying "Your
         // modes · 0" took as much room as a mode); with some made but none on, one tile (WO-125), "Your modes · 3". Both
-        // open Keys & modes › Modes. WO-154: with some on, a small list of them (YourModesList), at most CustomModes.Limit. As macOS'
+        // open Keys & modes › Modes. WO-154: with some on, a small list of them (YourModesList), at most PanelModeList.Most. As macOS'
         // yourModes.
         var modeCount = _settings.CustomModes.Count;
         var yoursTitle = L("你的模式", "Your modes") + " · " + LocalNumbers.Current.Count(modeCount);
@@ -752,6 +760,7 @@ public sealed class PopoverWindow : Window
             yours = YourModesList(yoursTitle, listed);
         }
         AddRow(yours);
+        AddRow(CleanUpRow());
         return grid;
     }
 
@@ -888,10 +897,10 @@ public sealed class PopoverWindow : Window
     /// modes' hue (a click opens Keys &amp; modes › Modes, as the tile with none does), then "In Outlook: Email reply" when the
     /// app in front runs a mode (<see cref="FrontLine"/>), then one row a mode, in its key's slot order: its name
     /// on up to two lines, and its keys (or "Not set"), a click landing on the mode's row in Keys &amp;
-    /// modes. As tall as its rows, of which there are at most <see cref="CustomModes.Limit"/>. WO-160: the rows the
-    /// screen has room for (<see cref="PanelModeList.Shown"/>), then "+ N more" landing on Keys &amp; modes › Modes, as the
-    /// title does; the row of the mode the front line names has a small dot in Keys &amp; modes' hue in the glyph's column,
-    /// so it adds no height. As macOS' YourModesList.
+    /// modes. As tall as its rows, of which there are at most <see cref="PanelModeList.Most"/>; with more modes, "All
+    /// modes ›" under them landing on Keys &amp; modes › Modes, as the title does (WO-193). The row of the mode the front line
+    /// names has a small dot in Keys &amp; modes' hue in the glyph's column, so it adds no height (WO-160). As macOS'
+    /// YourModesList.
     /// </summary>
     private FrameworkElement YourModesList(string title, List<CustomMode> listed)
     {
@@ -932,7 +941,7 @@ public sealed class PopoverWindow : Window
         }
 
         var rows = new StackPanel { Spacing = 1 };
-        var (shownRows, moreRows) = PanelModeList.Shown(listed.Count, ScreenHeightDips());
+        var (shownRows, moreRows) = PanelModeList.Shown(listed.Count);
         foreach (var mode in listed.Take(shownRows))
         {
             var keys = ModeKeys(mode);
@@ -980,10 +989,9 @@ public sealed class PopoverWindow : Window
         }
         if (moreRows > 0)
         {
-            // "+ 2 more", at the rows' text edge: the modes the screen had no room for.
-            var moreCount = LocalNumbers.Current.Count(moreRows);
-            var moreLabel = L($"还有 {moreCount} 个", $"+ {moreCount} more");
-            var moreText = Ui.Text(moreLabel, TextRole.Caption, Ui.Secondary);
+            // "All modes ›", at the rows' text edge.
+            var moreLabel = L("全部模式", "All modes");
+            var moreText = Ui.Text(moreLabel + "\u00A0›", TextRole.Caption, Ui.Secondary);
             moreText.TextTrimming = TextTrimming.CharacterEllipsis;
             moreText.VerticalAlignment = VerticalAlignment.Center;
             var moreGrid = ListRowGrid();
@@ -1294,7 +1302,7 @@ public sealed class PopoverWindow : Window
                 if (SetupIssues.Anchor(_settings, page) is { } anchor) OpenLanded(anchor);
                 else _openSettings(page);
             };
-            stack.Children.Add(SetupNotice(text, fix));
+            stack.Children.Add(WarningNotice.Make(Glyphs.Warning, text, fix));
         }
         if (failed != null)
         {
@@ -1310,40 +1318,6 @@ public sealed class PopoverWindow : Window
         }
         if (update != null) stack.Children.Add(update);
         return stack;
-    }
-
-    /// <summary>
-    /// What needs setting up, as macOS' banner draws it (round 9b judge): the warning glyph, the text (wrapping when it
-    /// must) and the action in a column of its own at the end, on one line however long the text, on the warning colour
-    /// at 12 % with the card's hairline. An InfoBar put its button after the text and, in German, on a line of its own.
-    /// </summary>
-    private Border SetupNotice(string text, Button action)
-    {
-        var theme = Brand.ThemeOf(_root);
-        var highContrast = Brand.HighContrast;
-        var icon = Ui.Icon(Glyphs.Warning, IconSize.Medium, Brand.WarningBrush, filled: true);
-        icon.VerticalAlignment = VerticalAlignment.Center;
-        var message = Ui.Text(text, TextRole.Body, wrap: true);
-        message.VerticalAlignment = VerticalAlignment.Center;
-        action.VerticalAlignment = VerticalAlignment.Center;
-        var grid = new Grid { ColumnSpacing = Space.S };
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.Children.Add(icon);
-        Grid.SetColumn(message, 1);
-        grid.Children.Add(message);
-        Grid.SetColumn(action, 2);
-        grid.Children.Add(action);
-        return new Border
-        {
-            Background = highContrast ? Palette.Theme("ControlFillColorSecondaryBrush") : Brand.Brush(Brand.Warning, theme, 0.12),
-            BorderBrush = Palette.Theme("CardStrokeColorDefaultBrush"),
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(Radius.Overlay),
-            Padding = new Thickness(Space.M, Space.S, Space.S, Space.S),
-            Child = grid,
-        };
     }
 
     /// <summary>A downloaded update, or one that has to be downloaded by hand.</summary>
@@ -1398,7 +1372,7 @@ public sealed class PopoverWindow : Window
         var title = Ui.Text(L("最近", "Recent"), TextRole.Caption, Ui.Secondary);
         title.FontWeight = FontWeights.SemiBold; // a weight variant of Caption, never another size
         header.Children.Add(title);
-        var hint = Ui.Text(L("点击复制", "Click to copy"), TextRole.Caption, Ui.Tertiary);
+        var hint = Ui.Text(L("点击复制", "Click to copy"), TextRole.Caption, Ui.Secondary);
         Grid.SetColumn(hint, 1);
         header.Children.Add(hint);
         stack.Children.Add(header);

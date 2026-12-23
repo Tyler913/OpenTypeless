@@ -262,8 +262,7 @@ public enum WordList {
     }
 
     /// Undo for `remove`: the word back at its place in both lists, with its star while there's room for it, and learnable
-    /// again. Returns whether anything went
-    /// back (nothing does once it has run out).
+    /// again. Returns whether anything went back (nothing does once it has run out).
     @discardableResult
     public static func restore(_ removal: Removal, to words: inout Words, at now: Date = Date()) -> Bool {
         guard now.timeIntervalSince(removal.removedAt) < UndoableRemovals.lifetime else { return false }

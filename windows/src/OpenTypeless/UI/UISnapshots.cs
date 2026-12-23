@@ -225,7 +225,7 @@ public static class UISnapshots
                 var popover = new PopoverWindow(controller, _ => { }, () => { });
                 var (work, _, _) = WindowHelpers.MonitorAtCursor();
                 popover.Open(new Win32.RECT { Left = work.Right - 200, Right = work.Right - 180, Top = work.Bottom + 4, Bottom = work.Bottom + 30 });
-                await Task.Delay(900);
+                await Settled(popover);
                 await Capture((FrameworkElement)popover.Content, Path.Combine(directory, $"popover-{language.RawValue()}.png"));
                 // WO-175: each opening's content and window heights, which are the same but on a screen too low for it.
                 void LogPanel(PopoverWindow panel, string name) =>
@@ -238,7 +238,7 @@ public static class UISnapshots
                 {
                     var busy = new PopoverWindow(controller, _ => { }, () => { }) { SnapshotState = state };
                     busy.Open(new Win32.RECT { Left = work.Right - 200, Right = work.Right - 180, Top = work.Bottom + 4, Bottom = work.Bottom + 30 });
-                    await Task.Delay(900);
+                    await Settled(busy);
                     await Capture((FrameworkElement)busy.Content, Path.Combine(directory, $"popover-{language.RawValue()}-{name}.png"));
                     LogPanel(busy, "-" + name);
                     busy.Dismiss();
@@ -250,7 +250,7 @@ public static class UISnapshots
                 {
                     var askPanel = new PopoverWindow(controller, _ => { }, () => { });
                     askPanel.Open(new Win32.RECT { Left = work.Right - 200, Right = work.Right - 180, Top = work.Bottom + 4, Bottom = work.Bottom + 30 });
-                    await Task.Delay(900);
+                    await Settled(askPanel);
                     await Capture((FrameworkElement)askPanel.Content, Path.Combine(directory, $"popover-{language.RawValue()}-ask.png"));
                     LogPanel(askPanel, "-ask");
                     askPanel.Dismiss();
@@ -1910,6 +1910,21 @@ public static class UISnapshots
             if (Descendant<T>(child) is { } deeper) return deeper;
         }
         return null;
+    }
+
+    /// <summary>
+    /// Waits for <paramref name="panel"/> to stand still: its window as tall as its content, three looks in a row. It opens
+    /// at a first measure and grows once its rows are laid out (WO-175), which took a busy arm64 runner longer than the
+    /// 0.9 s it always waits: the picture had the short window with a scroll bar. After 5 s it's taken as it is.
+    /// </summary>
+    private static async Task Settled(PopoverWindow panel)
+    {
+        await Task.Delay(900);
+        for (int look = 0, still = 0; look < 50 && still < 3; look++)
+        {
+            await Task.Delay(100);
+            still = Math.Abs(panel.ContentHeight() - panel.PlacedHeight) < 1.5 ? still + 1 : 0;
+        }
     }
 
     /// <summary>

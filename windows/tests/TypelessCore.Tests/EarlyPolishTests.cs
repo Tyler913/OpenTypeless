@@ -390,9 +390,10 @@ public class EarlyPolishTests(ITestOutputHelper output)
         Assert.True(result.EarlyParts >= parts - 3, $"{result.EarlyParts} of {parts} early");
         // At release only the last parts are left: about one request's wait. A provider that answers any number at once
         // was already that fast, and stays so.
-        Assert.True(after < 2.4, $"{after:0.00} s after release");
+        // Under two requests' wait (1.5 s each): a second one in turn would show, a slow runner's own work doesn't fail it.
+        Assert.True(after < 2 * 1.5, $"{after:0.00} s after release");
         if (capacity != null) Assert.True(after < before / 2, $"{before:0.00} s → {after:0.00} s");
-        else Assert.True(after < before + 0.3, $"{before:0.00} s → {after:0.00} s");
+        else Assert.True(after < before + 1.5 / 2, $"{before:0.00} s → {after:0.00} s");
     }
 
     /// <summary>A Chinese meeting note of 2,915 characters and more (sentence ends of every kind), sentence by sentence.</summary>

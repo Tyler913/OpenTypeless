@@ -28,8 +28,9 @@ type-checked on Linux. No real browser was asked for its address yet, on either 
   bundle ID and no executable has a colon, so it never runs for an app.
 
 **Worth knowing**
-- **Another tab at the release isn't noticed.** The address is read once. The text goes only into the same browser, else to the
-  clipboard, but it can go into another site there, with the first one's Return. Reading a second time would catch it; the order says once.
+- **Another tab at the release:** the text goes only into the same browser, else to the clipboard, but it can go into another
+  site there. Return isn't pressed then: the address is read a second time before it (added at the merge), and where it's
+  another page or the browser doesn't say, the text stays unsent.
 - A retry right after a failure has the website's settings, from memory. One from History later has the usual ones, since the
   record can't say it was a website's. The mode is kept, as always.
 - A history entry can show the website's mode by name, as for an app's.

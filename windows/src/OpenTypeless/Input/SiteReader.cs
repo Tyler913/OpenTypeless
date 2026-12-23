@@ -5,8 +5,8 @@ using TypelessCore;
 namespace OpenTypeless.Input;
 
 /// <summary>
-/// Which website the browser in front is on (WO-209), for its settings: asked once as a recording starts, and only when
-/// <see cref="WebSite.Asks"/> says so. Read through UI Automation, off the UI thread, within <see cref="WebSite.Deadline"/>;
+/// Which website the browser in front is on (WO-209), for its settings: asked as a recording starts, only when
+/// <see cref="WebSite.Asks"/> says so, and once more before Enter is pressed because of a website's settings. Read through UI Automation, off the UI thread, within <see cref="WebSite.Deadline"/>;
 /// nothing waits for it, and where the browser gives nothing (or not in time) the answer is null. The address is brought
 /// down to its host where it's read, and nothing here logs either.
 /// </summary>

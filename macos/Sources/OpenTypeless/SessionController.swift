@@ -139,7 +139,8 @@ final class SessionController: ObservableObject {
     private var dictationSettings: DictationSettings?
     /// The settings of the last dictation a website had some for (WO-209), by its record's ID, in memory only: a retry right
     /// after it failed runs with them again. The record itself never says they were a website's, nor whose.
-    private var siteDictation: (recordID: String, settings: DictationSettings)?
+    /// `host`: the page it was started on, which must still be in front for Return to be pressed there.
+    private var siteDictation: (recordID: String, host: String, settings: DictationSettings)?
     /// A digit picked the running recording's mode (WO-207), which a website's settings then leave alone.
     private var modePicked = false
     private var counter = SampleCounter()
@@ -579,10 +580,10 @@ final class SessionController: ObservableObject {
     private func takeSite(_ host: String?, browser: String?, recordID: String) {
         guard let host, state == .recording, record?.id == recordID,
               let found = settings.dictationSettings(forSite: host, browser: browser) else { return }
-        useSite(onTrial(found), recordID: recordID)
+        useSite(onTrial(found), host: host, recordID: recordID)
     }
 
-    private func useSite(_ found: DictationSettings, recordID: String) {
+    private func useSite(_ found: DictationSettings, host: String, recordID: String) {
         guard let pipeline, let before = dictationSettings else { return }
         var dictation = found
         if dictation.language != before.language {
@@ -595,7 +596,7 @@ final class SessionController: ObservableObject {
             }
         }
         dictationSettings = dictation
-        siteDictation = (recordID: recordID, settings: dictation)
+        siteDictation = (recordID: recordID, host: host, settings: dictation)
         record?.profileID = dictation.profileID
         record?.profileName = dictation.profileName
         record?.recommendation = dictation.recommendation?.rawValue
@@ -619,6 +620,19 @@ final class SessionController: ObservableObject {
         }
         if let started = record { history.update(started) }
         speculateAgain()
+    }
+
+    /// Whether the page in front is still the one whose settings this dictation has (WO-209), asked before Return is pressed
+    /// because of them: in another tab it would send something else. True for a dictation without a website's; a browser that
+    /// doesn't say in time gets no Return.
+    private func isOnSamePage() async -> Bool {
+        guard let siteDictation, siteDictation.recordID == record?.id else { return true }
+        guard let front = NSWorkspace.shared.frontmostApplication,
+              await SiteReader.host(pid: front.processIdentifier) == siteDictation.host else {
+            note("Return not pressed: another page is in front, or the browser didn't say")
+            return false
+        }
+        return true
     }
 
     /// The record's mode: one of the speaker's own, or none (a dictation, or a translation).
@@ -2669,7 +2683,7 @@ final class SessionController: ObservableObject {
                 // The key that ended the recording, in place of "Press Return after inserting".
                 sent = await send(with: sendKey, generation: generation)
                 guard isCurrent(generation) else { return "pasted" }
-            } else if dictation.pressEnter {
+            } else if dictation.pressEnter, await isOnSamePage() {
                 // Not into another app that came to the front after the paste, nor once the screen locked.
                 sent = await TextInserter.pressReturn {
                     self.isCurrent(generation) && self.deliverByPaste && !self.focusMoved && self.suits(dictation)

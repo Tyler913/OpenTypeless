@@ -158,7 +158,7 @@ public sealed partial class SessionController
     /// The settings of the last dictation a website had some for (WO-209), by its record's ID, in memory only: a retry right
     /// after it failed runs with them again. The record itself never says they were a website's, nor whose.
     /// </summary>
-    private (string RecordId, DictationSettings Settings)? _siteDictation;
+    private (string RecordId, string Host, DictationSettings Settings)? _siteDictation;
     /// <summary>A digit picked the running recording's mode (WO-207), which a website's settings then leave alone.</summary>
     private bool _modePicked;
     private SampleCounter _counter = new();
@@ -685,11 +685,24 @@ public sealed partial class SessionController
         _dispatcher.TryEnqueue(() =>
         {
             if (_session.Generation != generation || State != SessionPhase.Recording) return;
-            if (_settings.DictationSettingsForSite(host, browser) is { } found) UseSite(OnTrial(found));
+            if (_settings.DictationSettingsForSite(host, browser) is { } found) UseSite(OnTrial(found), host);
         });
     }
 
-    private void UseSite(DictationSettings dictation)
+    /// <summary>
+    /// Whether the page in front is still the one whose settings this dictation has (WO-209), asked before Enter is pressed
+    /// because of them: in another tab it would send something else. True for a dictation without a website's; a browser
+    /// that doesn't say in time gets no Enter.
+    /// </summary>
+    private async Task<bool> IsOnSamePage()
+    {
+        if (_siteDictation is not { } site || site.RecordId != _record?.Id) return true;
+        if (await SiteReader.Host() == site.Host) return true;
+        Note("Enter not pressed: another page is in front, or the browser didn't say");
+        return false;
+    }
+
+    private void UseSite(DictationSettings dictation, string host)
     {
         if (_record is not { } record || _pipeline is not { } pipeline || _dictationSettings is not { } before) return;
         if (dictation.Language != before.Language)
@@ -698,7 +711,7 @@ public sealed partial class SessionController
             else dictation = dictation with { Language = before.Language };
         }
         _dictationSettings = dictation;
-        _siteDictation = (record.Id, dictation);
+        _siteDictation = (record.Id, host, dictation);
         record.ProfileId = dictation.ProfileId;
         record.ProfileName = dictation.ProfileName;
         record.Recommendation = dictation.Recommendation?.Id();
@@ -2985,7 +2998,7 @@ public sealed partial class SessionController
                     sent = await Send(_session.SendKey, generation, token);
                     if (!IsCurrent(generation, token)) return "pasted";
                 }
-                else if (dictation.PressEnter)
+                else if (dictation.PressEnter && await IsOnSamePage())
                 {
                     // Not into another window that came to the front after the paste, nor once the screen locked.
                     sent = await TextInserter.PressEnter(() => IsCurrent(generation, token) && _session.DeliversByPaste && !FocusMoved && Suits(dictation));

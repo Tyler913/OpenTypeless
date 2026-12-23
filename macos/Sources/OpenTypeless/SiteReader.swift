@@ -2,8 +2,8 @@ import AppKit
 import ApplicationServices
 import TypelessCore
 
-/// Which website the browser in front is on (WO-209), for its settings: asked once as a recording starts, and only when
-/// `WebSite.asks` says so. Read through the Accessibility access the app has already, with no permission of its own and no
+/// Which website the browser in front is on (WO-209), for its settings: asked as a recording starts, only when
+/// `WebSite.asks` says so, and once more before Return is pressed because of a website's settings. Read through the Accessibility access the app has already, with no permission of its own and no
 /// Apple events: the address of the window's document, or of the page around the focused element. Every call goes into the
 /// browser and waits for its answer, so none is made on the main thread, and all of them together get `WebSite.deadline`;
 /// nothing waits for them. The address is brought down to its host where it's read, and nothing here logs either.
@@ -21,6 +21,19 @@ enum SiteReader {
         start(pid: pid, deadline: ProcessInfo.processInfo.systemUptime + WebSite.deadline) { host in
             isReading = false
             take(host)
+        }
+    }
+
+    /// The same, waited for: nil too where nothing can be read.
+    @MainActor
+    static func host(pid: pid_t) async -> String? {
+        guard AXIsProcessTrusted(), !isReading else { return nil }
+        isReading = true
+        return await withCheckedContinuation { (continuation: CheckedContinuation<String?, Never>) in
+            start(pid: pid, deadline: ProcessInfo.processInfo.systemUptime + WebSite.deadline) { host in
+                isReading = false
+                continuation.resume(returning: host)
+            }
         }
     }
 

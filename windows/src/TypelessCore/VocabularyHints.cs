@@ -80,6 +80,26 @@ public static class VocabularyHints
         };
     }
 
+    /// <summary>
+    /// <paramref name="terms"/>, what the models are told as vocabulary, with the words to always get right (WO-196,
+    /// <see cref="WordList.Stars(IEnumerable{string})"/>) before everything else, in their own order, each once. A pair's is
+    /// the word it writes. Without any, <paramref name="terms"/> as they are.
+    /// </summary>
+    public static List<string> StarredFirst(IReadOnlyCollection<string> starred, IReadOnlyCollection<string> vocabulary, List<string> terms)
+    {
+        var stars = WordList.Stars(starred, vocabulary);
+        if (stars.Count == 0) return terms;
+        var written = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var item in vocabulary)
+        {
+            var entry = VocabularyEntry.Parse(item);
+            written[entry.Text.ToLowerInvariant()] = entry.Term;
+        }
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var first = stars.Select(key => written.GetValueOrDefault(key, "")).Where(term => term.Length > 0 && seen.Add(term.ToLowerInvariant())).ToList();
+        return [.. first, .. terms.Where(term => !seen.Contains(term.ToLowerInvariant()))];
+    }
+
     /// <summary>The terms to send: trimmed, without duplicates, at most <see cref="MaxTerms"/>.</summary>
     public static List<string> Terms(IEnumerable<string>? vocabulary)
     {

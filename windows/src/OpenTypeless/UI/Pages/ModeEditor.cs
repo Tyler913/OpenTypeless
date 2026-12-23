@@ -133,7 +133,7 @@ internal sealed class ModeEditor : UserControl
             Spacing = Space.S,
             Padding = new Thickness(0, Space.M, 0, Space.M),
             // WO-137: its edges fade where there's more text past them, as the HUD's long answer and macOS' box do.
-            Children = { head, EditorFade.Around(_instruction), _instructionProblem },
+            Children = { head, EditorFade.Around(_instruction), _instructionProblem, new ModeExamplesSection(mode.Id) },
         });
         _trial = new TryIt(window, mode.Id);
         text.Body.Add(_trial);

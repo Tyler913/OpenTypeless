@@ -6,7 +6,8 @@ namespace TypelessCore;
 /// as the speaker's own instruction asks), carries the instruction in <c>&lt;instruction&gt;</c> tags, as data, then the
 /// app's preferences in <c>&lt;app_preferences&gt;</c> tags, as data, when the profile of the app in front has any
 /// (WO-141), and the rules; who is speaking (<see cref="AboutMe"/>, WO-186) stands between the instruction and those, when
-/// Style's About me says it; then the vocabulary and the mishearings learned from edits, as hints. The user message is the
+/// Style's About me says it, and the mode's examples (<see cref="ModeExamples"/>, WO-195) right after the instruction, when
+/// it has any; then the vocabulary and the mishearings learned from edits, as hints. The user message is the
 /// transcript in <c>&lt;transcript&gt;</c> tags and a short reminder. Byte for byte the same as the macOS app's, checked by
 /// <c>testdata/custom-mode-prompt-cases.json</c>.
 /// </summary>
@@ -74,24 +75,32 @@ public static class CustomModePrompt
     /// (<paramref name="appPreferences"/>, the profile's, WO-141; null or "" for none) in their own block, and the mode's
     /// context (<paramref name="context"/>, the selection or the clipboard, WO-152; null or "" for none), capped
     /// (<see cref="CustomModes.CappedContext"/>), in its own block after them. <paramref name="aboutMe"/>: who is speaking
-    /// (WO-186), in its own block after the instruction; null or empty, nothing is added.
+    /// (WO-186), in its own block after the instruction; null or empty, nothing is added. <paramref name="examples"/>: the
+    /// mode's (WO-195), as data, before that; with none that has both its fields, nothing is added or taken out.
     /// </summary>
     public static string SystemPrompt(string instruction, IEnumerable<string> vocabulary, IReadOnlyList<Correction>? misheard = null,
-                                      string? appPreferences = null, string? context = null, AboutMe? aboutMe = null)
+                                      string? appPreferences = null, string? context = null, AboutMe? aboutMe = null,
+                                      IEnumerable<ModeExample>? examples = null)
     {
         var about = aboutMe ?? AboutMe.Empty;
+        var pairs = ModeExamples.Sent(examples);
+        // With examples, their tags come out of every other text, and none is left by what taking one out joins.
+        string Clean(string text, IReadOnlyList<string> also) =>
+            pairs.Count == 0 ? Neutralized(text, also) : AboutMe.WithoutTags(text, [.. Tags, .. also, .. ModeExamples.Tags]);
         // The same for About me: with one, its tags come out of every other text.
         var aboutTags = about.IsEmpty ? [] : AboutMe.Tags;
-        var block = CustomModes.CappedContext(Neutralized(context ?? "", [.. ContextTags, .. aboutTags]));
+        var block = CustomModes.CappedContext(Clean(context ?? "", [.. ContextTags, .. aboutTags]));
         // With a context, its tags come out of the speaker's other texts too; without one, nothing changes.
         string[] extra = block.Length > 0 ? [.. ContextTags, .. aboutTags] : aboutTags;
-        var cleaned = Neutralized(instruction, extra).Trim();
-        var preferences = Neutralized(appPreferences ?? "", extra).Trim();
+        var cleaned = Clean(instruction, extra).Trim();
+        var preferences = Clean(appPreferences ?? "", extra).Trim();
         var prompt = Job + "\n\n<instruction>\n" + cleaned + "\n</instruction>\n\n";
-        if (!about.IsEmpty) prompt += about.Block + "\n\n";
+        if (pairs.Count > 0) prompt += ModeExamples.Block(pairs) + "\n\n";
+        if (!about.IsEmpty) prompt += about.BlockWithout(pairs.Count == 0 ? [] : ModeExamples.Tags) + "\n\n";
         if (preferences.Length > 0) prompt += AppHeading + "\n<app_preferences>\n" + preferences + "\n</app_preferences>\n\n";
         if (block.Length > 0) prompt += ContextHeading + "\n<context>\n" + block + "\n</context>\n\n";
         prompt += Rules;
+        if (pairs.Count > 0) prompt += "\n" + ModeExamples.Rule;
         if (!about.IsEmpty) prompt += "\n" + AboutMe.ModeRule;
         if (preferences.Length > 0) prompt += "\n" + AppRule;
         if (block.Length > 0) prompt += "\n" + ContextRule;

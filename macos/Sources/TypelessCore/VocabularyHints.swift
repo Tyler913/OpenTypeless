@@ -73,6 +73,21 @@ public enum VocabularyHints {
         }
     }
 
+    /// `terms`, what the models are told as vocabulary, with the words to always get right (WO-196, `WordList.stars`) before
+    /// everything else, in their own order, each once. A pair's is the word it writes. Without any, `terms` as they are.
+    public static func starredFirst(_ starred: [String], vocabulary: [String], terms: [String]) -> [String] {
+        let stars = WordList.stars(starred, in: vocabulary)
+        guard !stars.isEmpty else { return terms }
+        var written: [String: String] = [:]
+        for item in vocabulary {
+            let entry = VocabularyEntry(item)
+            written[entry.text.lowercased()] = entry.term
+        }
+        var seen = Set<String>()
+        let first = stars.compactMap { written[$0] }.filter { !$0.isEmpty && seen.insert($0.lowercased()).inserted }
+        return first + terms.filter { !seen.contains($0.lowercased()) }
+    }
+
     /// The terms to send: trimmed, without duplicates, at most `maxTerms`.
     public static func terms(_ vocabulary: [String]) -> [String] {
         var seen = Set<String>()

@@ -101,6 +101,7 @@ struct KeptVersionsSheet: View {
         case "vocabulary": return L("词汇“\(name)”", "Term “\(name)”")
         case "learned": return L("学到的词“\(name)”", "Learned term “\(name)”")
         case "forgotten": return L("忘记的词“\(name)”", "Forgotten term “\(name)”")
+        case "starred": return StarredWordsText.name(name)
         case "snippets": return L("快捷短语“\(name)”", "Snippet “\(name)”")
         case "profiles": return L("应用设置“\(name)”", "App setting “\(name)”")
         case "settings":

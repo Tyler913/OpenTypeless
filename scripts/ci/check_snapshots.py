@@ -240,6 +240,9 @@ APPS_CLOSED_PICTURE = "apps-closed-{language}.png"
 CUSTOM_MODE_CONTEXT_PICTURE = "keys-custom-mode-context-{language}.png"
 # Then Keys & modes at that size with New mode's chooser open (WO-188: `keys-new-mode-<lang>.png`).
 NEW_MODE_PICTURE = "keys-new-mode-{language}.png"
+# And the sample Email reply's editor again, scrolled to its two examples, their fold open (WO-195:
+# `keys-mode-examples-<lang>.png`).
+MODE_EXAMPLES_PICTURE = "keys-mode-examples-{language}.png"
 # Then the built-in modes' pages (WO-194), as their rows open them, at that size: Dictate's with a made-up trial, Ask's,
 # Edit selection's and Translate's; and Dictate's in German, there and at the minimum, its sides stacked.
 MODE_PAGES_PICTURES = ("keys-dictate-en.png", "keys-ask-en.png", "keys-edit-en.png", "keys-translate-en.png",
@@ -348,6 +351,7 @@ def settings_pictures(language, page, live=False, used=False):
             if has_history_long(language, live, used):
                 names.append(CUSTOM_MODE_CONTEXT_PICTURE.format(language=language))
                 names.append(NEW_MODE_PICTURE.format(language=language))
+                names.append(MODE_EXAMPLES_PICTURE.format(language=language))
                 names += MODE_PAGES_PICTURES
     if not live and page == SYNC_KEPT_PAGE:
         names.append(f"{SYNC_KEPT_PICTURE}-{language}.png")

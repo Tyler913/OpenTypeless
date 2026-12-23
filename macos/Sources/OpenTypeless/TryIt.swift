@@ -25,7 +25,7 @@ extension EnvironmentValues {
 
 /// "Try it" (WO-178), the last thing under a mode's instruction and in Style's AI clean-up: a field with the last dictation
 /// as it was said (`TrySample`), a button that runs it as a dictation would go (`SessionController.trial`), and under it the
-/// text that came back in a quiet box with Copy (WO-187), with the model that answered, how long it took and what it cost
+/// text that came back in a quiet box with Copy (WO-187) and, for a mode, "Use as example" (WO-195), with the model that answered, how long it took and what it cost
 /// under it, and on Style what clean-up changed, folded. Nothing is sent before the button is pressed, and nothing runs
 /// again by itself: a result made before the text, the instruction, the strength or a rule changed is grey and says so.
 /// The last result stays, dimmed, while another is on its way, so the page doesn't jump. While it runs the button is Stop,
@@ -111,12 +111,7 @@ struct TryIt: View {
     private func result(_ shown: TrialModel.Shown) -> some View {
         let isStale = !trial.isRunning && (shown.recipe.map { $0 != self.recipe } ?? false)
         return VStack(alignment: .leading, spacing: Space.s) {
-            HStack(alignment: .firstTextBaseline, spacing: Space.m) {
-                BoundedText(text: Text(shown.answer.text))
-                    .foregroundStyle(isStale ? Sheet.secondary : Sheet.primary)
-                CopyResult(text: shown.answer.text)
-            }
-            .modifier(ResultBox())
+            box(shown, isStale: isStale).modifier(ResultBox())
             Text(isStale ? L("之后有改动——请再试一次", "Changed since — try again") : Self.line(shown))
                 .textStyle(.detail)
                 .foregroundStyle(Sheet.secondary)
@@ -128,6 +123,45 @@ struct TryIt: View {
         .padding(.top, Space.xs)
         .opacity(trial.isRunning ? 0.5 : 1)
         .animation(Motion.reduced ? nil : Motion.quick, value: trial.isRunning)
+    }
+
+    /// The text, and what can be done with it: Copy beside it; for a mode "Use as example" too, both over the text, which
+    /// keeps the box's width.
+    @ViewBuilder private func box(_ shown: TrialModel.Shown, isStale: Bool) -> some View {
+        let text = BoundedText(text: Text(shown.answer.text)).foregroundStyle(isStale ? Sheet.secondary : Sheet.primary)
+        if let mode {
+            VStack(alignment: .leading, spacing: Space.s) {
+                HStack(spacing: Space.l) {
+                    Spacer(minLength: 0)
+                    useAsExample(shown, mode)
+                    CopyResult(text: shown.answer.text)
+                }
+                text
+            }
+        } else {
+            HStack(alignment: .firstTextBaseline, spacing: Space.m) {
+                text
+                CopyResult(text: shown.answer.text)
+            }
+        }
+    }
+
+    /// Makes what was said and what came out an example of the mode, to correct where the examples are (WO-195). Off, its
+    /// tooltip says why.
+    private func useAsExample(_ shown: TrialModel.Shown, _ mode: CustomMode) -> some View {
+        let example = ModeExample(said: shown.said ?? trial.text, wanted: shown.answer.text)
+        let refusal = ModeExamples.refusal(of: example, beside: mode.examples ?? [])
+        // The tooltip is the row's, so it's there while the button is off.
+        return HStack(spacing: 0) {
+            Button(L("用作示例", "Use as example")) { ModeExamplesSection.use(example, for: mode.id, in: self.settings) }
+                .buttonStyle(SheetLinkButtonStyle())
+                .frame(height: Space.l)
+                .fixedSize(horizontal: true, vertical: false)
+                .disabled(refusal != nil || trial.isRunning)
+                .accessibilityHint(refusal?.message ?? "")
+        }
+        .contentShape(Rectangle())
+        .help(refusal?.message ?? L("把这段原话和结果加为示例，你可以再修改", "Adds what was said and this result as an example, for you to correct"))
     }
 
     /// "gemini-3.1-flash-lite · 1.2 s · $0.0004": what ran, how long it took and what it cost where that's known, and what a
@@ -171,7 +205,8 @@ struct TryIt: View {
         let request = [trial.text, settings.polishProvider.rawValue, own ?? settings.polishModel, dictation.language]
         if let mode {
             let about = settings.aboutMe
-            return request + [mode.instruction, about.name, about.signOff, about.work]
+            let examples = ModeExamples.sent(mode.examples ?? []).flatMap { [$0.said, $0.wanted] }
+            return request + [mode.instruction, about.name, about.signOff, about.work] + examples
         }
         return request + [dictation.effectiveStrength.rawValue, dictation.extraInstructions]
     }
@@ -331,6 +366,8 @@ final class TrialModel: ObservableObject {
         let context: ModeContext
         /// The clean-up's result compared with what was said (WO-187), worked out off the main thread; empty for a mode's.
         var changes: [CleanupDiff.Segment] = []
+        /// The text it was run on, which "Use as example" takes (WO-195); nil in the pictures, where it's the field's.
+        var said: String? = nil
     }
 
     /// The field is as tall as its text, from two lines to eight, then scrolls.
@@ -371,7 +408,7 @@ final class TrialModel: ObservableObject {
             var changes: [CleanupDiff.Segment] = []
             if mode == nil, case let .answered(answer) = outcome { changes = await Self.changes(from: said, to: answer.text) }
             guard !Task.isCancelled, let self else { return }
-            self.finish(outcome, recipe: recipe, context: mode?.context ?? .nothing, changes: changes)
+            self.finish(outcome, of: said, recipe: recipe, context: mode?.context ?? .nothing, changes: changes)
         }
     }
 
@@ -380,12 +417,13 @@ final class TrialModel: ObservableObject {
         await Task.detached(priority: .userInitiated) { CleanupDiff.diff(raw: said, cleaned: cleaned) ?? [] }.value
     }
 
-    private func finish(_ outcome: Trial.Outcome, recipe: [String], context: ModeContext, changes: [CleanupDiff.Segment]) {
+    private func finish(_ outcome: Trial.Outcome, of said: String, recipe: [String], context: ModeContext,
+                        changes: [CleanupDiff.Segment]) {
         task = nil
         isRunning = false
         switch outcome {
         case let .answered(answer):
-            shown = Shown(answer: answer, recipe: recipe, context: context, changes: changes)
+            shown = Shown(answer: answer, recipe: recipe, context: context, changes: changes, said: said)
             UndoNotes.say(answer.text)
         case let .failed(reason):
             shown = nil

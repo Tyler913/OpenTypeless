@@ -1350,7 +1350,7 @@ final class SessionController: ObservableObject {
             // instruction (see `ModeSpeculation.reuses`); otherwise it's dropped, and billed if it's in.
             let released = ModeSpeculation(transcript: layout.text, modeID: custom.id, instruction: custom.instruction,
                                            translation: translation?.id, context: modeContextText, model: ownModel ?? "",
-                                           aboutMe: settings.aboutMe)
+                                           aboutMe: settings.aboutMe, examples: custom.examples ?? [])
             var adopted: SpeculativeMode?
             if let speculative = speculativeMode {
                 let same = speculative.layout == layout
@@ -2174,7 +2174,7 @@ final class SessionController: ObservableObject {
         let key = next.map { ModeSpeculation(transcript: $0.text, modeID: custom.id, instruction: custom.instruction,
                                              context: modeContextText,
                                              model: CustomModes.model(of: custom, provider: self.settings.polishProvider) ?? "",
-                                             aboutMe: self.settings.aboutMe) }
+                                             aboutMe: self.settings.aboutMe, examples: custom.examples ?? []) }
         if let next, let key, let out = speculativeMode, out.layout == next,
            ModeSpeculation.reuses(speculated: out.key, released: key) { return }
         if speculativeMode != nil, transcript == nil { note("mode request started ahead of time dropped (speaker went on)") }

@@ -5873,6 +5873,123 @@ extension Translations {
     "fr": "Essayez ici",
     "de": "Hier ausprobieren"
   },
+  "Examples": {
+    "ja": "例",
+    "ko": "예시",
+    "es": "Ejemplos",
+    "pt": "Exemplos",
+    "ru": "Примеры",
+    "fr": "Exemples",
+    "de": "Beispiele"
+  },
+  "Example": {
+    "ja": "例",
+    "ko": "예시",
+    "es": "Ejemplo",
+    "pt": "Exemplo",
+    "ru": "Пример",
+    "fr": "Exemple",
+    "de": "Beispiel"
+  },
+  "Add an example": {
+    "ja": "例を追加",
+    "ko": "예시 추가",
+    "es": "Añadir un ejemplo",
+    "pt": "Adicionar um exemplo",
+    "ru": "Добавить пример",
+    "fr": "Ajouter un exemple",
+    "de": "Beispiel hinzufügen"
+  },
+  "What I say": {
+    "ja": "話す内容",
+    "ko": "내가 하는 말",
+    "es": "Lo que digo",
+    "pt": "O que eu digo",
+    "ru": "Что я говорю",
+    "fr": "Ce que je dis",
+    "de": "Was ich sage"
+  },
+  "What I want": {
+    "ja": "ほしい結果",
+    "ko": "원하는 결과",
+    "es": "Lo que quiero",
+    "pt": "O que eu quero",
+    "ru": "Что я хочу получить",
+    "fr": "Ce que je veux",
+    "de": "Was ich möchte"
+  },
+  "Remove example": {
+    "ja": "例を削除",
+    "ko": "예시 제거",
+    "es": "Quitar ejemplo",
+    "pt": "Remover exemplo",
+    "ru": "Удалить пример",
+    "fr": "Retirer l’exemple",
+    "de": "Beispiel entfernen"
+  },
+  "Removed example": {
+    "ja": "例を削除しました",
+    "ko": "예시 제거됨",
+    "es": "Ejemplo quitado",
+    "pt": "Exemplo removido",
+    "ru": "Пример удалён",
+    "fr": "Exemple retiré",
+    "de": "Beispiel entfernt"
+  },
+  "Use as example": {
+    "ja": "例として使う",
+    "ko": "예시로 사용",
+    "es": "Usar como ejemplo",
+    "pt": "Usar como exemplo",
+    "ru": "Взять как пример",
+    "fr": "Utiliser comme exemple",
+    "de": "Als Beispiel verwenden"
+  },
+  "Adds what was said and this result as an example, for you to correct": {
+    "ja": "話した内容とこの結果を例として追加します。あとから直せます",
+    "ko": "말한 내용과 이 결과를 예시로 추가합니다. 추가한 뒤 고칠 수 있습니다",
+    "es": "Añade lo dicho y este resultado como ejemplo, para que lo corrijas",
+    "pt": "Adiciona o que foi dito e este resultado como exemplo, para você corrigir",
+    "ru": "Добавляет сказанное и этот результат как пример, который можно исправить",
+    "fr": "Ajoute ce qui a été dit et ce résultat comme exemple, à corriger",
+    "de": "Fügt das Gesagte und dieses Ergebnis als Beispiel hinzu, das du korrigieren kannst"
+  },
+  "3 examples at most. Remove one to add this.": {
+    "ja": "例は 3 つまでです。追加するには 1 つ削除してください。",
+    "ko": "예시는 최대 3개입니다. 추가하려면 하나를 제거하세요.",
+    "es": "3 ejemplos como máximo. Quita uno para añadir este.",
+    "pt": "No máximo 3 exemplos. Remova um para adicionar este.",
+    "ru": "Не больше 3 примеров. Удалите один, чтобы добавить этот.",
+    "fr": "3 exemples au maximum. Retirez-en un pour ajouter celui-ci.",
+    "de": "Höchstens 3 Beispiele. Entferne eines, um dieses hinzuzufügen."
+  },
+  "This is an example already.": {
+    "ja": "すでに例になっています。",
+    "ko": "이미 예시에 있습니다.",
+    "es": "Ya es un ejemplo.",
+    "pt": "Já é um exemplo.",
+    "ru": "Это уже есть среди примеров.",
+    "fr": "C’est déjà un exemple.",
+    "de": "Das ist schon ein Beispiel."
+  },
+  "Too long for an example: at most 600 characters said and 1,200 wanted.": {
+    "ja": "例には長すぎます。話した内容は 600 文字、結果は 1,200 文字までです。",
+    "ko": "예시로 쓰기에는 너무 깁니다. 말한 내용은 600자, 결과는 1,200자까지입니다.",
+    "es": "Demasiado largo para un ejemplo: como máximo 600 caracteres dichos y 1200 de resultado.",
+    "pt": "Longo demais para um exemplo: no máximo 600 caracteres ditos e 1.200 de resultado.",
+    "ru": "Слишком длинно для примера: не больше 600 знаков сказанного и 1200 знаков результата.",
+    "fr": "Trop long pour un exemple : 600 caractères dits et 1 200 de résultat au maximum.",
+    "de": "Zu lang für ein Beispiel: höchstens 600 Zeichen Gesagtes und 1.200 Zeichen Ergebnis."
+  },
+  "An example shows what an instruction can only describe: what you say, and what should be written for it. Up to 3. Those with both fields filled go to the clean-up provider with the instruction, to show the form and the tone you want.": {
+    "ja": "指示では説明しきれないことを、例で示せます。話す内容と、それをどう書いてほしいかです。3 つまで追加できます。両方の欄を入力した例は、ほしい形式と口調を示すために、指示と一緒に整形プロバイダーへ送られます。",
+    "ko": "예시는 지시만으로 설명하기 어려운 것을 보여 줍니다. 내가 하는 말과 그것을 어떻게 써야 하는지입니다. 최대 3개. 두 칸을 모두 채운 예시는 원하는 형식과 어조를 알려 주기 위해 지시와 함께 다듬기 제공업체로 전송됩니다.",
+    "es": "Un ejemplo muestra lo que una instrucción solo puede describir: lo que dices y lo que debe escribirse. Hasta 3. Los que tienen los dos campos rellenos se envían al proveedor de limpieza con la instrucción, para mostrar la forma y el tono que quieres.",
+    "pt": "Um exemplo mostra o que uma instrução só pode descrever: o que você diz e o que deve ser escrito. Até 3. Os que têm os dois campos preenchidos vão para o provedor de limpeza com a instrução, para mostrar a forma e o tom que você quer.",
+    "ru": "Пример показывает то, что инструкция может лишь описать: что вы говорите и что должно получиться. До 3 примеров. Те, где заполнены оба поля, отправляются поставщику очистки вместе с инструкцией, чтобы показать нужные форму и тон.",
+    "fr": "Un exemple montre ce qu’une instruction ne peut que décrire : ce que vous dites et ce qui doit être écrit. Jusqu’à 3. Ceux dont les deux champs sont remplis sont envoyés au fournisseur de nettoyage avec l’instruction, pour montrer la forme et le ton voulus.",
+    "de": "Ein Beispiel zeigt, was eine Anweisung nur beschreiben kann: was du sagst und was daraus werden soll. Bis zu 3. Beispiele mit beiden Feldern gehen mit der Anweisung an deinen Bereinigungsanbieter und zeigen, welche Form und welchen Ton du möchtest."
+  },
   "Nothing here is saved": {
     "ja": "ここの内容は保存されません",
     "ko": "여기 내용은 저장되지 않습니다",
@@ -10921,6 +11038,51 @@ extension Translations {
     "ru": "Например: дизайн продуктов",
     "fr": "Par exemple : design de produits",
     "de": "Zum Beispiel: Produktdesign"
+  },
+  "Always get this right": {
+    "ja": "この語を必ず正しく書く",
+    "ko": "항상 정확하게 쓰기",
+    "es": "Escribir siempre bien",
+    "pt": "Escrever sempre certo",
+    "ru": "Всегда писать правильно",
+    "fr": "Toujours l’écrire correctement",
+    "de": "Immer richtig schreiben"
+  },
+  "Always get “{0}” right": {
+    "ja": "「{0}」を必ず正しく書く",
+    "ko": "“{0}” 항상 정확하게 쓰기",
+    "es": "Escribir siempre bien «{0}»",
+    "pt": "Escrever sempre certo “{0}”",
+    "ru": "Всегда писать «{0}» правильно",
+    "fr": "Toujours écrire « {0} » correctement",
+    "de": "„{0}“ immer richtig schreiben"
+  },
+  "Always get this right: on. Click to turn it off": {
+    "ja": "必ず正しく書く：オン。クリックでオフにします",
+    "ko": "항상 정확하게 쓰기: 켜짐. 클릭하면 꺼집니다",
+    "es": "Escribir siempre bien: activado. Haz clic para desactivarlo",
+    "pt": "Escrever sempre certo: ativado. Clique para desativar",
+    "ru": "Всегда писать правильно: включено. Нажмите, чтобы выключить",
+    "fr": "Toujours l’écrire correctement : activé. Cliquez pour désactiver",
+    "de": "Immer richtig schreiben: ein. Zum Ausschalten klicken"
+  },
+  "{0} words at most: take a star off one first": {
+    "ja": "最大 {0} 語です。先にどれかの星を外してください",
+    "ko": "최대 {0}개입니다. 먼저 다른 단어의 별표를 빼세요",
+    "es": "{0} palabras como máximo: quita antes la estrella de otra",
+    "pt": "No máximo {0} palavras: tire antes a estrela de outra",
+    "ru": "Не больше {0} слов: сначала снимите звёздочку с другого",
+    "fr": "{0} mots au plus : retirez d’abord l’étoile d’un autre",
+    "de": "Höchstens {0} Wörter: Nimm zuerst einem anderen den Stern"
+  },
+  "Speech models take about a hundred hints. Right-click the words that matter most and choose “Always get this right” to put them first, up to {0}.": {
+    "ja": "音声認識モデルが受け取るヒントは約 100 個です。特に大切な語を右クリックして「この語を必ず正しく書く」を選ぶと、先頭に置かれます（最大 {0} 語）。",
+    "ko": "음성 인식 모델은 힌트를 약 100개만 받습니다. 가장 중요한 단어를 마우스 오른쪽 버튼으로 클릭하고 “항상 정확하게 쓰기”를 선택하면 맨 앞에 놓입니다(최대 {0}개).",
+    "es": "Los modelos de voz aceptan unas cien pistas. Haz clic derecho en las palabras más importantes y elige «Escribir siempre bien» para ponerlas primero, hasta {0}.",
+    "pt": "Os modelos de voz aceitam cerca de cem dicas. Clique com o botão direito nas palavras mais importantes e escolha “Escrever sempre certo” para colocá-las primeiro, até {0}.",
+    "ru": "Модели распознавания принимают около ста подсказок. Щёлкните самые важные слова правой кнопкой и выберите «Всегда писать правильно», чтобы поставить их первыми, до {0}.",
+    "fr": "Les modèles vocaux acceptent une centaine d’indications. Faites un clic droit sur les mots les plus importants et choisissez « Toujours l’écrire correctement » pour les mettre en premier, jusqu’à {0}.",
+    "de": "Sprachmodelle nehmen etwa hundert Hinweise an. Klicke die wichtigsten Wörter mit der rechten Maustaste an und wähle „Immer richtig schreiben“, um sie nach vorn zu stellen, bis zu {0}."
   }
 }
 

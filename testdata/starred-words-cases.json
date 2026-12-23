@@ -1,0 +1,757 @@
+{
+  "_comment": "WO-196: the words to always get right, shared by the macOS and Windows core tests (StarredWordsTests). limit: how many there can be. kept: what's stored and the vocabulary's entries, and the stars that count, by their entries in lower case. rows: the ids of the page's rows, the starred ones first (learned words are heard as \"x\", a day apart), and how many have a star. hints: what the models are told (terms: the snippets' triggers and the vocabulary's terms, as before) with the starred words first. toggles: a star put on or taken off the row with an id; after is null when nothing changes. removals: the star goes with the word, and Undo after so many seconds brings both back; starredMeanwhile are the stars put on in between.",
+  "limit": 20,
+  "kept": [
+    {
+      "name": "none",
+      "stored": [],
+      "vocabulary": [
+        "Claude"
+      ],
+      "stars": []
+    },
+    {
+      "name": "in their own order, each once, whatever their case and spaces",
+      "stored": [
+        "figma",
+        " Claude ",
+        "CLAUDE",
+        ""
+      ],
+      "vocabulary": [
+        "Claude",
+        "Figma",
+        "Bun"
+      ],
+      "stars": [
+        "figma",
+        "claude"
+      ]
+    },
+    {
+      "name": "a word the vocabulary doesn't hold has none",
+      "stored": [
+        "claude",
+        "gone",
+        "figma"
+      ],
+      "vocabulary": [
+        "Figma",
+        "Claude"
+      ],
+      "stars": [
+        "claude",
+        "figma"
+      ]
+    },
+    {
+      "name": "a pair is named by both its sides, apart from the word it writes",
+      "stored": [
+        "typelist → typeless"
+      ],
+      "vocabulary": [
+        "Typeless",
+        "TypeList → Typeless"
+      ],
+      "stars": [
+        "typelist → typeless"
+      ]
+    },
+    {
+      "name": "at most 20, the first ones",
+      "stored": [
+        "word 01",
+        "word 02",
+        "word 03",
+        "word 04",
+        "word 05",
+        "word 06",
+        "word 07",
+        "word 08",
+        "word 09",
+        "word 10",
+        "word 11",
+        "word 12",
+        "word 13",
+        "word 14",
+        "word 15",
+        "word 16",
+        "word 17",
+        "word 18",
+        "word 19",
+        "word 20",
+        "word 21",
+        "word 22",
+        "word 23",
+        "word 24",
+        "word 25"
+      ],
+      "vocabulary": [
+        "Word 01",
+        "Word 02",
+        "Word 03",
+        "Word 04",
+        "Word 05",
+        "Word 06",
+        "Word 07",
+        "Word 08",
+        "Word 09",
+        "Word 10",
+        "Word 11",
+        "Word 12",
+        "Word 13",
+        "Word 14",
+        "Word 15",
+        "Word 16",
+        "Word 17",
+        "Word 18",
+        "Word 19",
+        "Word 20",
+        "Word 21",
+        "Word 22",
+        "Word 23",
+        "Word 24",
+        "Word 25"
+      ],
+      "stars": [
+        "word 01",
+        "word 02",
+        "word 03",
+        "word 04",
+        "word 05",
+        "word 06",
+        "word 07",
+        "word 08",
+        "word 09",
+        "word 10",
+        "word 11",
+        "word 12",
+        "word 13",
+        "word 14",
+        "word 15",
+        "word 16",
+        "word 17",
+        "word 18",
+        "word 19",
+        "word 20"
+      ]
+    },
+    {
+      "name": "words that are gone take no room",
+      "stored": [
+        "gone",
+        "word 01",
+        "word 02",
+        "word 03",
+        "word 04",
+        "word 05",
+        "word 06",
+        "word 07",
+        "word 08",
+        "word 09",
+        "word 10",
+        "word 11",
+        "word 12",
+        "word 13",
+        "word 14",
+        "word 15",
+        "word 16",
+        "word 17",
+        "word 18",
+        "word 19",
+        "word 20",
+        "word 21",
+        "word 22",
+        "word 23",
+        "word 24",
+        "word 25"
+      ],
+      "vocabulary": [
+        "Word 01",
+        "Word 02",
+        "Word 03",
+        "Word 04",
+        "Word 05",
+        "Word 06",
+        "Word 07",
+        "Word 08",
+        "Word 09",
+        "Word 10",
+        "Word 11",
+        "Word 12",
+        "Word 13",
+        "Word 14",
+        "Word 15",
+        "Word 16",
+        "Word 17",
+        "Word 18",
+        "Word 19",
+        "Word 20",
+        "Word 21",
+        "Word 22",
+        "Word 23",
+        "Word 24",
+        "Word 25"
+      ],
+      "stars": [
+        "word 01",
+        "word 02",
+        "word 03",
+        "word 04",
+        "word 05",
+        "word 06",
+        "word 07",
+        "word 08",
+        "word 09",
+        "word 10",
+        "word 11",
+        "word 12",
+        "word 13",
+        "word 14",
+        "word 15",
+        "word 16",
+        "word 17",
+        "word 18",
+        "word 19",
+        "word 20"
+      ]
+    }
+  ],
+  "rows": [
+    {
+      "name": "without a star, newest first as before",
+      "vocabulary": [
+        "Claude",
+        "Storybook",
+        "Figma"
+      ],
+      "learned": [
+        "Storybook"
+      ],
+      "starred": [],
+      "rows": [
+        "figma",
+        "storybook",
+        "claude"
+      ],
+      "starredRows": 0
+    },
+    {
+      "name": "the starred ones first, in the order they got their stars, then newest first",
+      "vocabulary": [
+        "Claude",
+        "Storybook",
+        "Figma",
+        "Bun"
+      ],
+      "learned": [
+        "Storybook"
+      ],
+      "starred": [
+        "storybook",
+        "claude"
+      ],
+      "rows": [
+        "storybook",
+        "claude",
+        "bun",
+        "figma"
+      ],
+      "starredRows": 2
+    },
+    {
+      "name": "a pair can have one, and the word it writes not",
+      "vocabulary": [
+        "Typeless",
+        "TypeList → Typeless",
+        "Bun"
+      ],
+      "learned": [],
+      "starred": [
+        "typelist → typeless"
+      ],
+      "rows": [
+        "typelist → typeless",
+        "bun",
+        "typeless"
+      ],
+      "starredRows": 1
+    },
+    {
+      "name": "a learned word the vocabulary doesn't hold has none",
+      "vocabulary": [
+        "Claude"
+      ],
+      "learned": [
+        "Bun"
+      ],
+      "starred": [
+        "bun"
+      ],
+      "rows": [
+        "claude",
+        "bun"
+      ],
+      "starredRows": 0
+    }
+  ],
+  "hints": [
+    {
+      "name": "without a star, as before",
+      "starred": [],
+      "vocabulary": [
+        "Claude",
+        "Figma"
+      ],
+      "terms": [
+        "my email",
+        "Claude",
+        "Figma"
+      ],
+      "hints": [
+        "my email",
+        "Claude",
+        "Figma"
+      ]
+    },
+    {
+      "name": "before the triggers and the vocabulary, in their own order, each once, as the vocabulary writes them",
+      "starred": [
+        "figma",
+        "claude"
+      ],
+      "vocabulary": [
+        "Claude",
+        "Bun",
+        "Figma"
+      ],
+      "terms": [
+        "my email",
+        "Claude",
+        "Bun",
+        "Figma"
+      ],
+      "hints": [
+        "Figma",
+        "Claude",
+        "my email",
+        "Bun"
+      ]
+    },
+    {
+      "name": "a pair's is the word it writes",
+      "starred": [
+        "typelist → typeless",
+        "typeless"
+      ],
+      "vocabulary": [
+        "Bun",
+        "Typeless",
+        "TypeList → Typeless"
+      ],
+      "terms": [
+        "Bun",
+        "Typeless"
+      ],
+      "hints": [
+        "Typeless",
+        "Bun"
+      ]
+    },
+    {
+      "name": "one that's gone is left out",
+      "starred": [
+        "gone"
+      ],
+      "vocabulary": [
+        "Claude"
+      ],
+      "terms": [
+        "Claude"
+      ],
+      "hints": [
+        "Claude"
+      ]
+    }
+  ],
+  "toggles": [
+    {
+      "name": "on, after the others",
+      "vocabulary": [
+        "Claude",
+        "Figma",
+        "Bun"
+      ],
+      "learned": [],
+      "starred": [
+        "bun"
+      ],
+      "row": "claude",
+      "on": true,
+      "after": [
+        "bun",
+        "claude"
+      ]
+    },
+    {
+      "name": "off",
+      "vocabulary": [
+        "Claude",
+        "Figma",
+        "Bun"
+      ],
+      "learned": [],
+      "starred": [
+        "bun",
+        "claude"
+      ],
+      "row": "bun",
+      "on": false,
+      "after": [
+        "claude"
+      ]
+    },
+    {
+      "name": "on again changes nothing",
+      "vocabulary": [
+        "Claude"
+      ],
+      "learned": [],
+      "starred": [
+        "claude"
+      ],
+      "row": "claude",
+      "on": true,
+      "after": null
+    },
+    {
+      "name": "off again changes nothing",
+      "vocabulary": [
+        "Claude"
+      ],
+      "learned": [],
+      "starred": [],
+      "row": "claude",
+      "on": false,
+      "after": null
+    },
+    {
+      "name": "no room for a 21st",
+      "vocabulary": [
+        "word 01",
+        "word 02",
+        "word 03",
+        "word 04",
+        "word 05",
+        "word 06",
+        "word 07",
+        "word 08",
+        "word 09",
+        "word 10",
+        "word 11",
+        "word 12",
+        "word 13",
+        "word 14",
+        "word 15",
+        "word 16",
+        "word 17",
+        "word 18",
+        "word 19",
+        "word 20",
+        "word 21"
+      ],
+      "learned": [],
+      "starred": [
+        "word 01",
+        "word 02",
+        "word 03",
+        "word 04",
+        "word 05",
+        "word 06",
+        "word 07",
+        "word 08",
+        "word 09",
+        "word 10",
+        "word 11",
+        "word 12",
+        "word 13",
+        "word 14",
+        "word 15",
+        "word 16",
+        "word 17",
+        "word 18",
+        "word 19",
+        "word 20"
+      ],
+      "row": "word 21",
+      "on": true,
+      "after": null
+    },
+    {
+      "name": "off with every star taken",
+      "vocabulary": [
+        "word 01",
+        "word 02",
+        "word 03",
+        "word 04",
+        "word 05",
+        "word 06",
+        "word 07",
+        "word 08",
+        "word 09",
+        "word 10",
+        "word 11",
+        "word 12",
+        "word 13",
+        "word 14",
+        "word 15",
+        "word 16",
+        "word 17",
+        "word 18",
+        "word 19",
+        "word 20",
+        "word 21"
+      ],
+      "learned": [],
+      "starred": [
+        "word 01",
+        "word 02",
+        "word 03",
+        "word 04",
+        "word 05",
+        "word 06",
+        "word 07",
+        "word 08",
+        "word 09",
+        "word 10",
+        "word 11",
+        "word 12",
+        "word 13",
+        "word 14",
+        "word 15",
+        "word 16",
+        "word 17",
+        "word 18",
+        "word 19",
+        "word 20"
+      ],
+      "row": "word 01",
+      "on": false,
+      "after": [
+        "word 02",
+        "word 03",
+        "word 04",
+        "word 05",
+        "word 06",
+        "word 07",
+        "word 08",
+        "word 09",
+        "word 10",
+        "word 11",
+        "word 12",
+        "word 13",
+        "word 14",
+        "word 15",
+        "word 16",
+        "word 17",
+        "word 18",
+        "word 19",
+        "word 20"
+      ]
+    },
+    {
+      "name": "not on a word the vocabulary doesn't hold",
+      "vocabulary": [
+        "Claude"
+      ],
+      "learned": [
+        "Bun"
+      ],
+      "starred": [],
+      "row": "bun",
+      "on": true,
+      "after": null
+    }
+  ],
+  "removals": [
+    {
+      "name": "the star goes along, and Undo brings both back, each at its place",
+      "vocabulary": [
+        "Claude",
+        "Figma",
+        "Bun"
+      ],
+      "learned": [],
+      "starred": [
+        "bun",
+        "claude",
+        "figma"
+      ],
+      "remove": "claude",
+      "after": [
+        "bun",
+        "figma"
+      ],
+      "starredMeanwhile": [],
+      "elapsed": 9,
+      "restored": [
+        "bun",
+        "claude",
+        "figma"
+      ]
+    },
+    {
+      "name": "a learned word's too",
+      "vocabulary": [
+        "Claude",
+        "Storybook"
+      ],
+      "learned": [
+        "Storybook"
+      ],
+      "starred": [
+        "storybook"
+      ],
+      "remove": "storybook",
+      "after": [],
+      "starredMeanwhile": [],
+      "elapsed": 9,
+      "restored": [
+        "storybook"
+      ]
+    },
+    {
+      "name": "a word without one leaves the others",
+      "vocabulary": [
+        "Claude",
+        "Figma"
+      ],
+      "learned": [],
+      "starred": [
+        "figma"
+      ],
+      "remove": "claude",
+      "after": [
+        "figma"
+      ],
+      "starredMeanwhile": [],
+      "elapsed": 9,
+      "restored": [
+        "figma"
+      ]
+    },
+    {
+      "name": "the word comes back without its star when the room for it is taken",
+      "vocabulary": [
+        "word 01",
+        "word 02",
+        "word 03",
+        "word 04",
+        "word 05",
+        "word 06",
+        "word 07",
+        "word 08",
+        "word 09",
+        "word 10",
+        "word 11",
+        "word 12",
+        "word 13",
+        "word 14",
+        "word 15",
+        "word 16",
+        "word 17",
+        "word 18",
+        "word 19",
+        "word 20",
+        "word 21"
+      ],
+      "learned": [],
+      "starred": [
+        "word 01",
+        "word 02",
+        "word 03",
+        "word 04",
+        "word 05",
+        "word 06",
+        "word 07",
+        "word 08",
+        "word 09",
+        "word 10",
+        "word 11",
+        "word 12",
+        "word 13",
+        "word 14",
+        "word 15",
+        "word 16",
+        "word 17",
+        "word 18",
+        "word 19",
+        "word 20"
+      ],
+      "remove": "word 20",
+      "after": [
+        "word 01",
+        "word 02",
+        "word 03",
+        "word 04",
+        "word 05",
+        "word 06",
+        "word 07",
+        "word 08",
+        "word 09",
+        "word 10",
+        "word 11",
+        "word 12",
+        "word 13",
+        "word 14",
+        "word 15",
+        "word 16",
+        "word 17",
+        "word 18",
+        "word 19"
+      ],
+      "starredMeanwhile": [
+        "word 21"
+      ],
+      "elapsed": 9,
+      "restored": [
+        "word 01",
+        "word 02",
+        "word 03",
+        "word 04",
+        "word 05",
+        "word 06",
+        "word 07",
+        "word 08",
+        "word 09",
+        "word 10",
+        "word 11",
+        "word 12",
+        "word 13",
+        "word 14",
+        "word 15",
+        "word 16",
+        "word 17",
+        "word 18",
+        "word 19",
+        "word 21"
+      ]
+    },
+    {
+      "name": "nothing comes back once it has run out",
+      "vocabulary": [
+        "Claude",
+        "Figma"
+      ],
+      "learned": [],
+      "starred": [
+        "claude"
+      ],
+      "remove": "claude",
+      "after": [],
+      "starredMeanwhile": [],
+      "elapsed": 11,
+      "restored": []
+    }
+  ]
+}

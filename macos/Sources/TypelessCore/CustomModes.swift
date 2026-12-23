@@ -22,9 +22,13 @@ public struct CustomMode: Codable, Equatable, Sendable, Identifiable {
     /// (see `CustomModes.withModelProviders`). One this version doesn't know is kept as it is. Saved under "modelProvider"
     /// only with a model.
     public var modelProvider: String?
+    /// What teaches the mode besides its instruction (WO-195): up to `ModeExamples.limit` pairs of what's said and what's
+    /// wanted; nil (as an older settings file has it) is none. Saved under "examples" only when there are some. Never logged.
+    public var examples: [ModeExample]?
 
     public init(id: String = UUID().uuidString, name: String, instruction: String, isOn: Bool = true,
-                context: ModeContext? = nil, model: String? = nil, modelProvider: String? = nil) {
+                context: ModeContext? = nil, model: String? = nil, modelProvider: String? = nil,
+                examples: [ModeExample]? = nil) {
         self.id = id
         self.name = name
         self.instruction = instruction
@@ -32,10 +36,11 @@ public struct CustomMode: Codable, Equatable, Sendable, Identifiable {
         self.context = context
         self.model = model
         self.modelProvider = modelProvider
+        self.examples = examples
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, name, instruction, isOn, context, model, modelProvider
+        case id, name, instruction, isOn, context, model, modelProvider, examples
     }
 
     public init(from decoder: Decoder) throws {
@@ -53,6 +58,9 @@ public struct CustomMode: Codable, Equatable, Sendable, Identifiable {
         // WO-166: likewise its provider, and none without a model.
         let rawProvider: String? = (try? container.decodeIfPresent(String.self, forKey: .modelProvider)) ?? nil
         modelProvider = CustomModes.keptModelProvider(rawProvider, model: model)
+        // WO-195: anything that isn't a list of pairs is none.
+        let rawExamples: [ModeExample?]? = (try? container.decodeIfPresent([ModeExample?].self, forKey: .examples)) ?? nil
+        examples = CustomModes.keptExamples((rawExamples ?? []).compactMap { $0 })
     }
 }
 
@@ -308,12 +316,19 @@ public enum CustomModes {
         return provider
     }
 
-    /// `mode` as it's kept: its texts trimmed, and "nothing" for its context, a blank model, and a provider without a model
-    /// as none.
+    /// A mode's examples as they're kept (WO-195, `ModeExamples.kept`); nil for none.
+    public static func keptExamples(_ examples: [ModeExample]?) -> [ModeExample]? {
+        let pairs = ModeExamples.kept(examples ?? [])
+        return pairs.isEmpty ? nil : pairs
+    }
+
+    /// `mode` as it's kept: its texts trimmed, and "nothing" for its context, a blank model, a provider without a model and
+    /// empty examples as none.
     public static func tidied(_ mode: CustomMode) -> CustomMode {
         CustomMode(id: mode.id, name: trimmedName(mode.name), instruction: trimmedInstruction(mode.instruction), isOn: mode.isOn,
                    context: mode.context == .nothing ? nil : mode.context, model: keptModel(mode.model),
-                   modelProvider: keptModelProvider(mode.modelProvider, model: mode.model))
+                   modelProvider: keptModelProvider(mode.modelProvider, model: mode.model),
+                   examples: keptExamples(mode.examples))
     }
 
     // MARK: A mode's own model and its provider (WO-166)
@@ -439,14 +454,17 @@ public enum CustomModes {
     /// release would have sent. `appPreferences` are the profile's own preferences for the app it's spoken in (WO-141,
     /// "" for none), sent after the instruction as data; `context` the text the mode takes as context (WO-152: the
     /// selection or the clipboard, "" for none), sent after them as data. `model`: the mode's own model (WO-161), asked
-    /// for instead of the route's; nil (or blank) keeps the route's. `aboutMe`: who is speaking (WO-186), as data too.
+    /// for instead of the route's; nil (or blank) keeps the route's. `aboutMe`: who is speaking (WO-186), as data too, and
+    /// `examples` the mode's (WO-195).
     public static func route(_ route: PolishRoute, instruction: String, appPreferences: String = "",
-                             context: String = "", model: String? = nil, aboutMe: AboutMe = AboutMe()) -> PolishRoute {
+                             context: String = "", model: String? = nil, aboutMe: AboutMe = AboutMe(),
+                             examples: [ModeExample] = []) -> PolishRoute {
         var dressed = route
         dressed.options.customInstruction = instruction
         dressed.options.customAppPreferences = appPreferences.isEmpty ? nil : appPreferences
         dressed.options.customContext = context.isEmpty ? nil : context
         dressed.options.aboutMe = aboutMe
+        dressed.options.customExamples = examples
         let own = keptModel(model)
         dressed.options.customOwnModel = own != nil
         if let own, own != dressed.options.model {
@@ -460,15 +478,17 @@ public enum CustomModes {
     }
 
     /// The clean-up's `primary` route and its `backup` as `mode`'s request goes by them (WO-161): both with the
-    /// instruction, the app's preferences, the context and who is speaking (`route`); the primary asks for the mode's own model when it has
+    /// instruction, its examples, the app's preferences, the context and who is speaking (`route`); the primary asks for the mode's own model when it has
     /// one from the primary's provider (WO-166, `model(of:provider:)`), and the backup keeps the backup's model.
     public static func routes(primary: PolishRoute, backup: PolishRoute?, mode: CustomMode, appPreferences: String = "",
                               context: String = "",
                               aboutMe: AboutMe = AboutMe()) -> (primary: PolishRoute, backup: PolishRoute?) {
         let first = route(primary, instruction: mode.instruction, appPreferences: appPreferences, context: context,
-                          model: model(of: mode, provider: primary.client.endpoint.id), aboutMe: aboutMe)
+                          model: model(of: mode, provider: primary.client.endpoint.id), aboutMe: aboutMe,
+                          examples: mode.examples ?? [])
         let second = backup.map {
-            route($0, instruction: mode.instruction, appPreferences: appPreferences, context: context, aboutMe: aboutMe)
+            route($0, instruction: mode.instruction, appPreferences: appPreferences, context: context, aboutMe: aboutMe,
+                  examples: mode.examples ?? [])
         }
         return (first, second)
     }
@@ -624,9 +644,11 @@ public struct ModeSpeculation: Equatable, Sendable {
     public var model: String
     /// Who is speaking, as it's sent (WO-186). Compared, never logged.
     public var aboutMe: AboutMe
+    /// The mode's examples, as they're sent (WO-195, `ModeExamples.sent`). Compared, never logged.
+    public let examples: [ModeExample]
 
     public init(transcript: String, modeID: String?, instruction: String, translation: String? = nil, context: String = "",
-                model: String = "", aboutMe: AboutMe = AboutMe()) {
+                model: String = "", aboutMe: AboutMe = AboutMe(), examples: [ModeExample] = []) {
         self.transcript = transcript
         self.modeID = modeID
         self.instruction = instruction
@@ -634,10 +656,11 @@ public struct ModeSpeculation: Equatable, Sendable {
         self.context = context
         self.model = model
         self.aboutMe = aboutMe
+        self.examples = ModeExamples.sent(examples)
     }
 
     /// Whether release takes over the request `speculated` started: the same mode, with the same instruction, context
-    /// (a selection read only after the pause drops it, WO-152), model (WO-161) and About me (WO-186), on the same
+    /// (a selection read only after the pause drops it, WO-152), model (WO-161), About me (WO-186) and examples (WO-195), on the same
     /// transcript (scalar by scalar), and no translation chord on either. Otherwise it's dropped (and billed, if in).
     public static func reuses(speculated: ModeSpeculation, released: ModeSpeculation) -> Bool {
         guard let id = speculated.modeID, !id.isEmpty, id == released.modeID,
@@ -647,6 +670,7 @@ public struct ModeSpeculation: Equatable, Sendable {
             && speculated.context.unicodeScalars.elementsEqual(released.context.unicodeScalars)
             && speculated.model == released.model
             && speculated.aboutMe == released.aboutMe
+            && speculated.examples == released.examples
     }
 
     /// Whether release takes over the request `speculated` started, in `state` (WO-148): when it `reuses` it and the

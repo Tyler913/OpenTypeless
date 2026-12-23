@@ -118,6 +118,8 @@ ICONS = [
     ("Upload", "arrow_upload"),
     # New note in the Scratchpad: a pencil on a sheet, as macOS' square.and.pencil
     ("Compose", "compose"),
+    # A word to always get right, filled (WO-196), as macOS' star.fill
+    ("Star", "star"),
 ]
 
 # (constant in Glyphs.cs, code point, Segoe Fluent Icons name): icons drawn from Windows' own symbol font, which a

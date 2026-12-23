@@ -122,6 +122,7 @@ struct ModeEditor<Key: View, KeyProblem: View>: View {
                     .accessibilityLabel(L("指令", "Instruction"))
                     .onChange(of: instruction) { self.save() }
                 if let problem = edit.instructionProblem { reason(problem) }
+                ModeExamplesSection(settings: settings, mode: mode)
             }
             .padding(.top, RowMetrics.sheetVerticalPadding)
             .padding(.bottom, Space.m)

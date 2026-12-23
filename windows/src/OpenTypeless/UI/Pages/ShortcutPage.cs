@@ -1021,7 +1021,7 @@ public sealed class ShortcutPage : PageBase
     /// Puts a mode's glyph beside the middle of its row's name and line: centred on the row while the controls are beside
     /// the text, and at the text's middle while they stand under it (WO-110).
     /// </summary>
-    private static void CentreGlyph(FrameworkElement glyph, CardRow row)
+    internal static void CentreGlyph(FrameworkElement glyph, CardRow row)
     {
         if (row.StackedTextCentre() is { } centre)
         {

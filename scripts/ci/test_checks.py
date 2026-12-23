@@ -198,7 +198,7 @@ class SnapshotChecks(unittest.TestCase):
                           "history-deleted-en.png", "narrow-de-history-long.png", "history-conversation-en.png",
                           "history-filter-questions-en.png", "history-custom-en.png", "narrow-en-history-list.png",
                           "history-redone-en.png", "apps-mode-en.png", "apps-closed-en.png",
-                          "keys-custom-mode-context-en.png", "keys-new-mode-en.png",
+                          "keys-custom-mode-context-en.png", "keys-new-mode-en.png", "keys-mode-examples-en.png",
                           *check_snapshots.MODE_PAGES_PICTURES})
         # WO-93: the German one at the minimum comes after the Undo; WO-99: then the conversation and the Questions chip.
         self.assertEqual(names[names.index("history-deleted-en.png") + 1:names.index("history-deleted-en.png") + 4],
@@ -212,7 +212,7 @@ class SnapshotChecks(unittest.TestCase):
                      "narrow-de-history-long.png", "history-conversation-en.png", "history-filter-questions-en.png",
                      "history-custom-en.png", "narrow-en-history-list.png", "history-redone-en.png", "apps-mode-en.png",
                      "apps-closed-en.png", "keys-custom-mode-context-en.png", "keys-new-mode-en.png",
-                     *check_snapshots.MODE_PAGES_PICTURES):
+                     "keys-mode-examples-en.png", *check_snapshots.MODE_PAGES_PICTURES):
             picture(name).save(self.directory / name)
         self.assertEqual(check(self.directory, "en", used=True), [])
         # WO-93: the German one at another size than History's minimum fails.
@@ -993,13 +993,23 @@ class SnapshotChecks(unittest.TestCase):
         for path in ("macos/Sources/OpenTypeless/UISnapshots.swift", "windows/src/OpenTypeless/UI/UISnapshots.cs"):
             self.assertIn("keys-new-mode-", (ROOT / path).read_text(), path)
 
+    def test_a_modes_examples_are_pictured_by_both_apps(self):
+        # WO-195: a mode's editor scrolled to its examples, in en-light-used only, right after New mode's chooser.
+        names = inventory("en", used=True)
+        self.assertEqual(names[names.index("keys-new-mode-en.png") + 1], "keys-mode-examples-en.png")
+        for language in ("zh", "de"):
+            self.assertNotIn(f"keys-mode-examples-{language}.png", expected_files(language, used=True))
+        self.assertNotIn("keys-mode-examples-en.png", expected_files("en"))
+        for path in ("macos/Sources/OpenTypeless/UISnapshots.swift", "windows/src/OpenTypeless/UI/UISnapshots.cs"):
+            self.assertIn("keys-mode-examples-", (ROOT / path).read_text(), path)
+
     def test_the_modes_pages_are_pictured_by_both_apps(self):
         # WO-194: Dictate's, Ask's, Edit selection's and Translate's pages, and Dictate's in German, in en-light-used only,
-        # right after New mode's chooser; the pictures of what they replace are gone.
+        # right after a mode's examples; the pictures of what they replace are gone.
         names = inventory("en", used=True)
         pages = ["keys-dictate-en.png", "keys-ask-en.png", "keys-edit-en.png", "keys-translate-en.png", "keys-dictate-de.png",
                  "narrow-de-keys-dictate.png"]
-        start = names.index("keys-new-mode-en.png") + 1
+        start = names.index("keys-mode-examples-en.png") + 1
         self.assertEqual(names[start:start + len(pages)], pages)
         self.assertFalse(set(pages) & expected_files("en"))
         for language in ("zh", "de"):

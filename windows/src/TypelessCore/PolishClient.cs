@@ -98,7 +98,12 @@ public sealed record PolishOptions(
     /// Who is speaking (WO-186, Style's About me), sent as data in the system message of a custom mode's request
     /// (<see cref="CustomInstruction"/>) or a question's (<see cref="Ask"/>); nothing else sends it. Never logged.
     /// </summary>
-    AboutMe? AboutMe = null);
+    AboutMe? AboutMe = null,
+    /// <summary>
+    /// With <see cref="CustomInstruction"/>, the mode's examples (WO-195, <see cref="CustomMode.Examples"/>), sent in the
+    /// mode's prompt as data right after the instruction; null or none sends nothing. Never logged.
+    /// </summary>
+    ExampleList? CustomExamples = null);
 
 public static class ReasoningConfig
 {
@@ -259,7 +264,7 @@ public sealed partial class ApiClient
             return
             [
                 CustomModePrompt.SystemPrompt(instruction, options.Vocabulary ?? [], options.Misheard, options.CustomAppPreferences,
-                                              options.CustomContext, options.AboutMe),
+                                              options.CustomContext, options.AboutMe, options.CustomExamples),
                 CustomModePrompt.UserMessage(transcript),
             ];
         }

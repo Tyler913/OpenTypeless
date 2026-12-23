@@ -12,8 +12,8 @@ namespace OpenTypeless.UI;
 /// <summary>
 /// "Try it" (WO-178), the last thing under a mode's instruction and in Style's AI clean-up: a box with the last dictation as
 /// it was said (<see cref="TrySample"/>), a button that runs it as a dictation would go
-/// (<see cref="Session.SessionController.Try"/>), and under it the text that came back in a quiet box with Copy (WO-187), with the
-/// model that answered, how long it took and what it cost under it, and on Style what clean-up changed, folded. Nothing is sent before the button is pressed, and nothing runs again by itself: a result made before the
+/// (<see cref="Session.SessionController.Try"/>), and under it the text that came back in a quiet box with Copy (WO-187) and, for a mode, "Use as example"
+/// (WO-195), with the model that answered, how long it took and what it cost under it, and on Style what clean-up changed, folded. Nothing is sent before the button is pressed, and nothing runs again by itself: a result made before the
 /// text, the instruction, the strength or a rule changed is grey and says so. The last result stays, dimmed, while
 /// another is on its way, so the page doesn't jump. While it runs the button is Stop, Esc stops it
 /// (<see cref="Stop"/>, which the editor's page asks first), and so does leaving the page. As macOS' <c>TryIt</c>.
@@ -59,6 +59,11 @@ internal sealed class TryIt : UserControl
     /// <summary>What the last one gave, what it was made with (<see cref="Recipe"/>; null in the pictures, where it's never out of date) and its line.</summary>
     private (string[]? Recipe, string Line)? _shown;
     private bool _isReady = true;
+    /// <summary>"Use as example" (WO-195), for a mode; its tooltip is its holder's, which has one while the link is off.</summary>
+    private readonly Button? _use;
+    private readonly Border _useHolder = new() { Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent) };
+    /// <summary>The text the last result was made from; null in the pictures, where it's the box's.</summary>
+    private string? _saidThen;
 
     public TryIt(SettingsWindow window, string? modeId = null)
     {
@@ -102,15 +107,37 @@ internal sealed class TryIt : UserControl
             ColumnDefinitions = { new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }, new ColumnDefinition { Width = GridLength.Auto } },
             Children = { new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.XS, Children = { heading, help } }, _count },
         };
-        // The box, Space.M under the button: the page's own spacing and XS more. Copy at its top right.
+        // The box, Space.M under the button: the page's own spacing and XS more. Copy at its top right; for a mode "Use as
+        // example" beside it, both over the text, which keeps the box's width.
         var copy = CopyLink();
-        Grid.SetColumn(copy, 1);
-        var box = Box(new Grid
+        FrameworkElement inside;
+        if (modeId is null)
         {
-            ColumnSpacing = Space.M,
-            ColumnDefinitions = { new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }, new ColumnDefinition { Width = GridLength.Auto } },
-            Children = { Bounded(_result), copy },
-        });
+            Grid.SetColumn(copy, 1);
+            inside = new Grid
+            {
+                ColumnSpacing = Space.M,
+                ColumnDefinitions = { new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }, new ColumnDefinition { Width = GridLength.Auto } },
+                Children = { Bounded(_result), copy },
+            };
+        }
+        else
+        {
+            _use = Sheet.Link(L("用作示例", "Use as example"), () => ModeExamplesSection.Use(Example, modeId));
+            _use.MinHeight = 0;
+            _use.Height = copy.Height;
+            _useHolder.Child = _use;
+            inside = new StackPanel
+            {
+                Spacing = Space.S,
+                Children =
+                {
+                    new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.L, HorizontalAlignment = HorizontalAlignment.Right, Children = { _useHolder, copy } },
+                    Bounded(_result),
+                },
+            };
+        }
+        var box = Box(inside);
         _answered = new StackPanel
         {
             Spacing = Space.S,
@@ -252,6 +279,9 @@ internal sealed class TryIt : UserControl
 
     private string Said => _text.Text.Replace("\r\n", "\n").Replace('\r', '\n');
 
+    /// <summary>The last result as an example: what was said, and what came out.</summary>
+    private ModeExample Example => new(_saidThen ?? Said, _answer);
+
     private CustomMode? Mode => _modeId is { } id ? _settings.CustomModeById(id) : null;
 
     /// <summary>Whether there's a request to make at all: with the clean-up off the text goes in as it was said.</summary>
@@ -272,7 +302,8 @@ internal sealed class TryIt : UserControl
         string[] request = [Said, _settings.PolishProvider.RawValue(), model, dictation.Language];
         return mode is null
             ? [.. request, dictation.EffectiveStrength.ToString(), dictation.ExtraInstructions]
-            : [.. request, mode.Instruction, about.Name, about.SignOff, about.Work];
+            : [.. request, mode.Instruction, about.Name, about.SignOff, about.Work,
+               .. ModeExamples.Sent(mode.Examples).SelectMany(pair => new[] { pair.Said, pair.Wanted })];
     }
 
     private void OnTextChanged()
@@ -311,6 +342,14 @@ internal sealed class TryIt : UserControl
         }
         _answered.Opacity = _running != null ? 0.5 : 1;
         if (_shown is not { } shown) return;
+        if (_use is not null)
+        {
+            var refusal = ModeExamples.Refusal(Example, Mode?.Examples);
+            _use.IsEnabled = refusal is null && _running == null;
+            var why = refusal?.Message() ?? L("把这段原话和结果加为示例，你可以再修改", "Adds what was said and this result as an example, for you to correct");
+            ToolTipService.SetToolTip(_useHolder, why);
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(_use, why);
+        }
         var stale = _running == null && shown.Recipe is { } recipe && !recipe.SequenceEqual(Recipe());
         _result.Foreground = stale ? Sheet.SecondaryBrush : Sheet.PrimaryBrush;
         _line.Text = stale ? L("之后有改动——请再试一次", "Changed since — try again") : shown.Line;
@@ -367,6 +406,7 @@ internal sealed class TryIt : UserControl
         switch (outcome)
         {
             case TrialOutcome.Answered answer:
+                _saidThen = said;
                 ShowAnswer(answer, recipe, mode?.Context ?? ModeContext.None, changes);
                 UndoNotes.Say(_button, answer.Text);
                 break;

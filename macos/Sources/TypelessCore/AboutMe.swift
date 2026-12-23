@@ -51,7 +51,7 @@ public struct AboutMe: Equatable, Sendable {
     }
 
     /// Every kind of line break as "\n" (a space where lines aren't kept), a tab as a space, and no other control character.
-    private static func plain(_ text: String, keepsLines: Bool) -> String {
+    static func plain(_ text: String, keepsLines: Bool) -> String {
         let lineBreak: Unicode.Scalar = keepsLines ? "\n" : " "
         var result = String.UnicodeScalarView()
         var afterReturn = false
@@ -101,8 +101,17 @@ public struct AboutMe: Equatable, Sendable {
     """
 
     /// Its heading and its block, a line for each field that has something; "" when it's empty.
-    var block: String {
+    var block: String { blockWithout([]) }
+
+    /// `block` with `tags`, of another block of the same request, taken out of the fields too (WO-195), together with every
+    /// tag of the prompts, so none is left by what taking one out joins.
+    func blockWithout(_ tags: [String]) -> String {
         guard !isEmpty else { return "" }
+        func clean(_ text: String) -> String {
+            guard !tags.isEmpty else { return text }
+            return Self.withoutTags(text, Self.promptTags + tags).trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        let (name, work, signOff) = (clean(self.name), clean(self.work), clean(self.signOff))
         var lines: [String] = []
         if !name.isEmpty { lines.append("Name: " + name) }
         if !work.isEmpty { lines.append("What they do: " + work) }

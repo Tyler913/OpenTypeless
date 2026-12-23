@@ -192,6 +192,7 @@ enum UISnapshots {
                 try captureAppsMode(language: language, controller: controller, dir: dir)
                 try captureCustomModeContext(language: language, controller: controller, dir: dir)
                 try captureNewMode(language: language, controller: controller, dir: dir)
+                try captureModeExamples(language: language, controller: controller, dir: dir)
                 try captureModePages(controller: controller, dir: dir)
             }
             if live {
@@ -692,7 +693,8 @@ enum UISnapshots {
             AppProfile(id: "crowded-app-\(index)", app: "com.example.\(name.lowercased().replacingOccurrences(of: " ", with: ""))",
                        name: name, pressEnter: index % 3 == 0)
         }
-        let restore = settings.showCrowdedSamples(vocabulary: terms, learned: learned, snippets: snippets, profiles: profiles)
+        // Two words to always get right (WO-196), the second a name: first in the list, with their stars.
+        let restore = settings.showCrowdedSamples(vocabulary: terms, starred: ["kubernetes", "mira lindqvist"], learned: learned, snippets: snippets, profiles: profiles)
         crowdedProviders = [.openai, .groq, .deepseek, .gemini, .anthropic, .mistral, .xai, .dashscope, .zhipu, .moonshot]
         defer {
             restore()
@@ -983,9 +985,9 @@ enum UISnapshots {
         let keys = SettingsNavigation()
         keys.page = .keys
         guard language == .en else {
-            // One side under the other: the trial ends the first one, under the instruction's 12 lines.
+            // One side under the other: the trial ends the first one, under the instruction's 12 lines and its examples.
             return try saveScrolled(NSHostingView(rootView: settingsView(keys, controller: controller)), size: settingsMinimum,
-                                    down: 420, to: dir.appendingPathComponent("narrow-\(language.rawValue)-keys-mode-try.png"))
+                                    down: 460, to: dir.appendingPathComponent("narrow-\(language.rawValue)-keys-mode-try.png"))
         }
         try save(NSHostingView(rootView: settingsView(keys, controller: controller)), sizes: [(settingsOpening, nil)],
                  scrolledToEnd: (settingsOpening, dir.appendingPathComponent("keys-mode-try-\(language.rawValue).png")))
@@ -1179,6 +1181,32 @@ enum UISnapshots {
         keys.page = .keys
         try save(NSHostingView(rootView: settingsView(keys, controller: controller)), size: settingsOpening,
                  to: dir.appendingPathComponent("keys-new-mode-\(language.rawValue).png"))
+    }
+
+    /// WO-195 (with `--history-long`, en-light-used): `keys-mode-examples-<lang>.png`, the sample Email reply's editor at the
+    /// size the window opens at, scrolled to its two examples under the instruction, their fold open. Nothing is saved. As
+    /// Windows.
+    private static func captureModeExamples(language: AppLanguage, controller: SessionController, dir: URL) throws {
+        var email = sampleModes[0]
+        email.instruction = contextSampleInstruction
+        email.examples = [
+            ModeExample(said: "um tell Jo I'm running ten minutes late, sorry",
+                        wanted: "Hi Jo,\n\nI'm running ten minutes late. Sorry about that.\n\nBest,\nSam"),
+            ModeExample(said: "ask Priya if the invoice went out",
+                        wanted: "Hi Priya,\n\nHas the invoice gone out?\n\nBest,\nSam"),
+        ]
+        let restore = AppSettings.shared.showSnapshotModes([email] + Array(sampleModes.dropFirst()), keys: sampleModeKeys)
+        defer { restore() }
+        ModeRowMetrics.openCustomInSnapshots = email.name
+        ModeExamplesMetrics.opensInSnapshots = true
+        defer {
+            ModeRowMetrics.openCustomInSnapshots = nil
+            ModeExamplesMetrics.opensInSnapshots = false
+        }
+        let keys = SettingsNavigation()
+        keys.page = .keys
+        try saveScrolled(NSHostingView(rootView: settingsView(keys, controller: controller)), size: settingsOpening,
+                         down: 300, to: dir.appendingPathComponent("keys-mode-examples-\(language.rawValue).png"))
     }
 
     /// The sync row's folder and status in `general-sync-on-<lang>.png` (WO-84), in place of `FolderSync`'s: a folder

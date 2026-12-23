@@ -327,6 +327,20 @@ final class AppSettings: ObservableObject {
         return true
     }
 
+    /// Adds a copy of the mode with `id` right after it (WO-202, `ModeList.duplicating`), bound to the first free slot, its key
+    /// still to be recorded; nil, and nothing added, when there are as many modes as there can be.
+    func duplicateCustomMode(_ id: String) -> CustomMode? {
+        let copyID = UUID().uuidString
+        guard let list = ModeList.duplicating(id, as: copyID, in: customModes),
+              let slot = CustomModes.freeSlot(customModeSlots) else { return nil }
+        customModes = list
+        customModeSlots[slot] = copyID
+        // A key left on the free slot by a mode deleted long ago isn't this one's.
+        if let action = ShortcutAction.customMode(slot) { setShortcut(nil, for: action) }
+        saveCustomModes()
+        return customMode(id: copyID)
+    }
+
     /// Changes the mode with `mode.id` to `mode`, trimmed; false, and nothing changed, when it can't be one.
     @discardableResult
     func updateCustomMode(_ mode: CustomMode) -> Bool {

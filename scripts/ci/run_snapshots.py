@@ -53,6 +53,7 @@ more runs of the app (`--flicker`: FlickerBurst.swift), with the fix and with 2.
 measures under "Sidebar flicker burst (report only)". It never fails the run.
 """
 import argparse
+import contextlib
 from datetime import datetime, timedelta, timezone
 import json
 import os
@@ -433,7 +434,13 @@ g
 .echo == stopped
 .lastevent
 .exr -1
-kn 80
+r
+kn 100
+.echo == the memory it touched
+!heap -p -a @$exr_param1
+.echo == managed frames
+.load {sos}
+!clrstack
 !analyze -v
 q
 """
@@ -446,10 +453,22 @@ def debugger():
     return path if path.is_file() else None
 
 
-def run_under_debugger(scenario, command, env, output, cdb, timeout=300):
+def managed_debugging(folder):
+    """The debugger extension that names .NET's frames, installed with `dotnet-sos` through `folder`: its path, there or not."""
+    with contextlib.suppress(OSError, subprocess.TimeoutExpired):
+        for command in (["dotnet", "tool", "install", "--tool-path", str(folder), "dotnet-sos"],
+                        [str(folder / "dotnet-sos"), "install"]):
+            subprocess.run(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=90, check=False)
+    return Path.home() / ".dotnet/sos/sos.dll"
+
+
+def run_under_debugger(scenario, command, env, output, cdb, timeout=420):
     """Runs a scenario whose app ended on its own once more under `cdb`, for the stack it ended from: a native crash as it
     exits leaves no dump on a runner, and no line in any log. For the log alone (`debugger-<scenario>.txt` in `output`, its
-    end printed); it never changes the verdict. Its pictures and its data are thrown away."""
+    end printed); it never changes the verdict. Its pictures and its data are thrown away.
+
+    Full page heap is on for this run alone: each block of memory has pages of its own, and none once it's freed, so what
+    writes to memory that isn't its own stops there and then, not wherever the damage is met later."""
     log = output / f"debugger-{scenario}.txt"
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
         folder = Path(folder)
@@ -457,20 +476,31 @@ def run_under_debugger(scenario, command, env, output, cdb, timeout=300):
         pictures.mkdir()
         if Path(env["OPENTYPELESS_DATA_DIR"]).is_dir():
             shutil.copytree(env["OPENTYPELESS_DATA_DIR"], data)
-        script.write_text(DEBUGGER_COMMANDS, encoding="ascii")
+        script.write_text(DEBUGGER_COMMANDS.format(sos=managed_debugging(folder / "tools")), encoding="ascii", errors="replace")
         symbols = f"srv*{Path(tempfile.gettempdir()) / 'symbols'}*https://msdl.microsoft.com/download/symbols"
         app, flag, _, *rest = command
+
+        def page_heap(*flags):
+            subprocess.run([str(Path(cdb).with_name("gflags.exe")), "/p", *flags], stdout=subprocess.DEVNULL,
+                           stderr=subprocess.DEVNULL, timeout=30, check=False)
+
         with log.open("wb") as file:
             try:
+                page_heap("/enable", Path(app).name, "/full")
                 subprocess.run([str(cdb), "-G", "-y", symbols, "-c", f"$$><{script}", app, flag, str(pictures), *rest],
                                env=dict(env, OPENTYPELESS_DATA_DIR=str(data), OPENTYPELESS_SUPPORT_DIR=str(data)),
                                stdin=subprocess.DEVNULL, stdout=file, stderr=subprocess.STDOUT, timeout=timeout, check=False)
             except (OSError, subprocess.TimeoutExpired) as error:
                 file.write(f"\nthe debugger didn't finish: {error}\n".encode())
+            finally:
+                with contextlib.suppress(OSError, subprocess.TimeoutExpired):
+                    page_heap("/disable", Path(app).name)
+        written = [path.name for path in sorted(pictures.glob("*.png"), key=lambda path: path.stat().st_mtime)]
     text = log.read_text(encoding="utf-8", errors="replace")
     lines = [line for line in text.splitlines() if line.strip() and not line.startswith("ModLoad:")]
-    print(f"{scenario}: run again under the debugger ({log.name}):", flush=True)
-    for line in lines[-220:]:
+    print(f"{scenario}: run again under the debugger ({log.name}), {len(written)} pictures drawn, the last ones "
+          f"{', '.join(written[-3:]) or 'none'}:", flush=True)
+    for line in lines[-320:]:
         print(f"    {line[:240]}", flush=True)
 
 

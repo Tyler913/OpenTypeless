@@ -1915,6 +1915,8 @@ class SnapshotProcessChecks(unittest.TestCase):
                 code = self.run_main(out, run, check_result=lambda *_, **__: [], executable=out.parent / "OpenTypeless.exe")
             self.assertEqual(code, 1)
             again = [command for command in runs if command[0] == "cdb"]
+            # Page heap is on for that run alone.
+            self.assertEqual([command[2] for command in runs if command[0] == "gflags.exe"], ["/enable", "/disable"])
             self.assertEqual(len(again), 1)
             first = run_snapshots.scenarios()[0][0]
             # The same scenario, its pictures away from the ones that are checked.

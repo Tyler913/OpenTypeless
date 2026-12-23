@@ -451,11 +451,11 @@
       "count": 2
     },
     {
-      "name": "About and diagnostics on General",
+      "name": "“about” finds Style's About me (WO-186), then General's About and diagnostics",
       "query": "about",
       "language": "en",
-      "first": "general/About & diagnostics",
-      "count": 1
+      "first": "style/About me",
+      "count": 2
     },
     {
       "name": "The old Chinese title of command mode",
@@ -534,6 +534,76 @@
         "Förmliche E-Mail-Antwort"
       ],
       "first": "keys/Modes/Förmliche E-Mail-Antwort",
+      "count": 1
+    },
+    {
+      "name": "A name is in About me (WO-186)",
+      "query": "your name",
+      "language": "en",
+      "first": "style/About me/Your name",
+      "count": 1
+    },
+    {
+      "name": "“name” finds the row that spells names, then yours (WO-186)",
+      "query": "name",
+      "language": "en",
+      "first": "words/Vocabulary/Use text around the cursor to spell names",
+      "count": 4
+    },
+    {
+      "name": "A signature is how you sign off",
+      "query": "signature",
+      "language": "en",
+      "first": "style/About me/How you sign off",
+      "count": 1
+    },
+    {
+      "name": "sign off",
+      "query": "sign off",
+      "language": "en",
+      "first": "style/About me/How you sign off",
+      "count": 1
+    },
+    {
+      "name": "The sign-off in German",
+      "query": "Grußformel",
+      "language": "de",
+      "first": "style/About me/How you sign off",
+      "count": 1
+    },
+    {
+      "name": "A signature in German",
+      "query": "Signatur",
+      "language": "de",
+      "first": "style/About me/How you sign off",
+      "count": 1
+    },
+    {
+      "name": "The sign-off in French",
+      "query": "formule de fin",
+      "language": "fr",
+      "first": "style/About me/How you sign off",
+      "count": 1
+    },
+    {
+      "name": "The name in Chinese",
+      "query": "你的名字",
+      "language": "zh",
+      "first": "style/About me/Your name",
+      "count": 1
+    },
+    {
+      "name": "The sign-off in Chinese",
+      "query": "落款",
+      "language": "zh",
+      "first": "style/About me/How you sign off",
+      "count": 1
+    },
+    {
+      "name": "The sign-off in Spanish",
+      "query": "despedida",
+      "language": "es",
+      "first": "style/About me/How you sign off",
       "count": 1
     }
   ]

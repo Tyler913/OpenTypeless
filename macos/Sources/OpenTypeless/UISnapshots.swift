@@ -967,7 +967,7 @@ enum UISnapshots {
         let restore = AppSettings.shared.showSnapshotModes([email] + Array(sampleModes.dropFirst()), keys: sampleModeKeys)
         defer { restore() }
         func answer(_ text: String) -> Trial.Answer {
-            Trial.Answer(text: text, model: "google/gemini-3.1-flash-lite", provider: .openrouter, seconds: 1.2)
+            Trial.Answer(text: text, model: "google/gemini-3.1-flash-lite", provider: .openrouter, seconds: 1.2, cost: 0.0004)
         }
         defer { TrialModel.sample = nil }
         TrialModel.sample = (trialSampleText, TrialModel.Shown(answer: answer(trialSampleReply), recipe: nil, context: .selection))
@@ -983,8 +983,9 @@ enum UISnapshots {
         try save(NSHostingView(rootView: settingsView(keys, controller: controller)), sizes: [(settingsOpening, nil)],
                  scrolledToEnd: (settingsOpening, dir.appendingPathComponent("keys-mode-try-\(language.rawValue).png")))
         ModeRowMetrics.openCustomInSnapshots = nil
+        let changes = CleanupDiff.diff(raw: UiLines.strengthSampleRaw, cleaned: UiLines.strengthSampleStandard) ?? []
         TrialModel.sample = (UiLines.strengthSampleRaw, TrialModel.Shown(answer: answer(UiLines.strengthSampleStandard), recipe: nil,
-                                                                         context: .nothing))
+                                                                         context: .nothing, changes: changes))
         let style = SettingsNavigation()
         style.page = .style
         try save(NSHostingView(rootView: settingsView(style, controller: controller)), size: settingsOpening,

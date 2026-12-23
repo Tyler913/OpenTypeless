@@ -27,8 +27,12 @@ public static class SyncFolder
     public const string FileName = "OpenTypeless-sync.json";
     public const string Format = "OpenTypeless sync";
     public const long Version = 1;
-    /// <summary>What is synced, in the order the file lists it.</summary>
-    public static readonly string[] Collections = ["vocabulary", "learned", "forgotten", "snippets", "profiles", "settings"];
+    /// <summary>
+    /// What is synced, in the order the file lists it. "aboutMe" (WO-186) is a collection of its own and not more of
+    /// "settings": a version from before it keeps a collection it doesn't know as it is, but would take a setting it doesn't
+    /// know for one removed there.
+    /// </summary>
+    public static readonly string[] Collections = ["vocabulary", "learned", "forgotten", "snippets", "profiles", "settings", "aboutMe"];
     /// <summary>The clean-up preferences that are synced.</summary>
     public static readonly string[] SettingNames = ["extraInstructions", "styleNote"];
     /// <summary>How long a tombstone is kept: a computer that hasn't synced for longer may bring a removed entry back.</summary>
@@ -81,7 +85,7 @@ public static class SyncFolder
         "forgotten" => ["term"],
         "snippets" => ["trigger", "expansion"],
         "profiles" => ["name", "instructions", "polish", "strength", "pressEnter", "language", "layout", AppField(platform)],
-        "settings" => ["name", "value"],
+        "settings" or "aboutMe" => ["name", "value"],
         _ => [],
     };
 
@@ -122,6 +126,8 @@ public static class SyncFolder
             }
             case "settings":
                 return Text("name") is { } setting && SettingNames.Contains(setting) ? setting : null;
+            case "aboutMe":
+                return Text("name") is { } about && Enum.GetValues<AboutMeField>().Any(f => AboutMe.RawValue(f) == about) ? about : null;
             default:
                 return null;
         }
@@ -179,6 +185,9 @@ public static class SyncFolder
 
     public static JsonObject SettingValue(string name, string value) => new() { ["name"] = name, ["value"] = value };
 
+    /// <summary>A field of About me (WO-186).</summary>
+    public static JsonObject AboutMeValue(AboutMeField field, string value) => SettingValue(AboutMe.RawValue(field), value);
+
     /// <summary>A profile as the file keeps it: by name, with this platform's app, and its overrides as the profile saves them.</summary>
     public static JsonObject ProfileValue(AppProfile profile, string platform)
     {
@@ -232,7 +241,7 @@ public static class SyncFolder
     /// be, so a computer that joins doesn't blank what the others have.
     /// </summary>
     internal static bool IsDefault(string collection, JsonObject value) =>
-        collection == "settings" && (StringOf(value["value"]) ?? "").Trim().Length == 0;
+        collection is "settings" or "aboutMe" && (StringOf(value["value"]) ?? "").Trim().Length == 0;
 
     // MARK: Stamping and merging
 
@@ -681,6 +690,7 @@ public static class SyncFolder
             case "snippets":
                 return Shortened(StringOf(value["expansion"]) ?? "");
             case "settings":
+            case "aboutMe":
                 return Shortened(StringOf(value["value"]) ?? "");
             case "profiles":
             {

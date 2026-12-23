@@ -29,6 +29,24 @@ public enum AskCommand {
         output.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? .failed : nil
     }
 
+    // MARK: The request
+
+    /// The system message of a question: the ask prompt (`Prompts.askSystemPrompt`), then who is speaking (WO-186), when
+    /// Style's About me says it. With none it's the ask prompt, byte for byte.
+    static func systemPrompt(vocabulary: [String], misheard: [Correction], extraInstructions: String,
+                             aboutMe: AboutMe) -> String {
+        Prompts.askSystemPrompt(vocabulary: vocabulary, misheard: misheard, extraInstructions: extraInstructions)
+            + aboutMe.askSection
+    }
+
+    /// The user message of a question (`Prompts.askUserMessage`). With an About me, its tags come out of the question and
+    /// the selection, so a text someone else wrote can't pass for it.
+    static func userMessage(question: String, selection: String?, aboutMe: AboutMe) -> String {
+        guard !aboutMe.isEmpty else { return Prompts.askUserMessage(question: question, selection: selection) }
+        return Prompts.askUserMessage(question: AboutMe.withoutTags(question, AboutMe.tags),
+                                      selection: selection.map { AboutMe.withoutTags($0, AboutMe.tags) })
+    }
+
     // MARK: Showing the answer
 
     /// The WORD JOINER (U+2060) that keeps a line from breaking where it stands: drawn as nothing.

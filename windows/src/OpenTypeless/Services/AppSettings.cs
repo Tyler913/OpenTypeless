@@ -280,6 +280,28 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
         set => SetValue("extraInstructions", value);
     }
 
+    /// <summary>Style's About me (WO-186), as it was typed; <see cref="AboutMe"/> is what's sent. Never logged.</summary>
+    public string AboutMeName
+    {
+        get => GetString("aboutMeName", "");
+        set => SetValue("aboutMeName", value);
+    }
+
+    public string AboutMeSignOff
+    {
+        get => GetString("aboutMeSignOff", "");
+        set => SetValue("aboutMeSignOff", value);
+    }
+
+    public string AboutMeWork
+    {
+        get => GetString("aboutMeWork", "");
+        set => SetValue("aboutMeWork", value);
+    }
+
+    /// <summary>Who is speaking (WO-186), as a mode's request and Ask's carry it.</summary>
+    public AboutMe AboutMe => new(AboutMeName, AboutMeSignOff, AboutMeWork);
+
     public bool PlaySounds
     {
         get => GetBool("playSounds", true);
@@ -1643,7 +1665,7 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
 
     /// <summary>
     /// What the sync folder shares (see <see cref="TypelessCore.SyncFolder"/>): the vocabulary with its pairs, learned and
-    /// forgotten terms, snippets, app settings and the clean-up preferences. Never an API key.
+    /// forgotten terms, snippets, app settings, the clean-up preferences and About me (WO-186). Never an API key.
     /// </summary>
     public Dictionary<string, List<SyncFolder.Item>> SyncSnapshot() => new()
     {
@@ -1655,6 +1677,11 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
         ["settings"] = SyncFolder.Items("settings", [
             SyncFolder.SettingValue("extraInstructions", ExtraInstructions),
             SyncFolder.SettingValue("styleNote", StyleNote),
+        ]),
+        ["aboutMe"] = SyncFolder.Items("aboutMe", [
+            SyncFolder.AboutMeValue(AboutMeField.Name, AboutMeName),
+            SyncFolder.AboutMeValue(AboutMeField.SignOff, AboutMeSignOff),
+            SyncFolder.AboutMeValue(AboutMeField.Work, AboutMeWork),
         ]),
     };
 
@@ -1726,6 +1753,16 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
                 if (SyncFolder.StringOf(item.Value["value"]) is not { } value) continue;
                 if (item.Key == "extraInstructions" && ExtraInstructions != value) ExtraInstructions = value;
                 else if (item.Key == "styleNote" && StyleNote != value) StyleNote = value;
+            }
+        }
+        if (Changed("aboutMe") is { } aboutItems)
+        {
+            foreach (var item in aboutItems)
+            {
+                if (SyncFolder.StringOf(item.Value["value"]) is not { } value) continue;
+                if (item.Key == AboutMe.RawValue(AboutMeField.Name) && AboutMeName != value) AboutMeName = value;
+                else if (item.Key == AboutMe.RawValue(AboutMeField.SignOff) && AboutMeSignOff != value) AboutMeSignOff = value;
+                else if (item.Key == AboutMe.RawValue(AboutMeField.Work) && AboutMeWork != value) AboutMeWork = value;
             }
         }
     }

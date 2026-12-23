@@ -25,10 +25,12 @@ extension EnvironmentValues {
 
 /// "Try it" (WO-178), the last thing under a mode's instruction and in Style's AI clean-up: a field with the last dictation
 /// as it was said (`TrySample`), a button that runs it as a dictation would go (`SessionController.trial`), and under it the
-/// text that came back, with the model that answered and how long it took. Nothing is sent before the button is pressed, and
-/// nothing runs again by itself: a result made before the text, the instruction, the strength or a rule changed is grey and
-/// says so. While it runs the button is Stop, Esc stops it (`isRunning` tells the editor, which goes back on Esc
-/// otherwise), and so does leaving the page. Windows: `TryIt`.
+/// text that came back in a quiet box with Copy (WO-187), with the model that answered, how long it took and what it cost
+/// under it, and on Style what clean-up changed, folded. Nothing is sent before the button is pressed, and nothing runs
+/// again by itself: a result made before the text, the instruction, the strength or a rule changed is grey and says so.
+/// The last result stays, dimmed, while another is on its way, so the page doesn't jump. While it runs the button is Stop,
+/// Esc stops it (`isRunning` tells the editor, which goes back on Esc otherwise), and so does leaving the page. Windows:
+/// `TryIt`.
 struct TryIt: View {
     /// The mode tried; nil: the clean-up.
     private let mode: CustomMode?
@@ -75,8 +77,8 @@ struct TryIt: View {
     private var heading: some View {
         HStack(spacing: Sheet.controlGap) {
             Text(Self.title).textStyle(.rowTitle).foregroundStyle(Sheet.primary)
-            HelpTip(text: L("按听写的方式处理这段文字：开始时是你上一次听写的原话，可以修改。按下按钮才会发送。结果不会复制、插入或存进历史记录，费用计入本月花费。",
-                            "Runs this text as a dictation would go. It starts with your last dictation as it was said, and you can change it. Nothing is sent until you press the button. The result isn't copied, inserted or kept in History; its cost counts in the month's spend."),
+            HelpTip(text: L("按听写的方式处理这段文字：开始时是你上一次听写的原话，可以修改。按下按钮才会发送。结果不会插入，也不会存进历史记录，点「复制」才会复制；费用计入本月花费。",
+                            "Runs this text as a dictation would go. It starts with your last dictation as it was said, and you can change it. Nothing is sent until you press the button. The result isn't inserted or kept in History, and it's copied only when you press Copy; its cost counts in the month's spend."),
                     topic: Self.title)
             Spacer(minLength: 0)
             if let counter = CustomModeText.counter(trial.text.count, limit: TrySample.limit, from: 1_800) {
@@ -105,28 +107,37 @@ struct TryIt: View {
         }
     }
 
+    /// The result in a box like History's, `Space.m` under the button, Copy at its top right and one line under it (WO-187).
     private func result(_ shown: TrialModel.Shown) -> some View {
-        let isStale = shown.recipe.map { $0 != self.recipe } ?? false
-        return VStack(alignment: .leading, spacing: Space.xs) {
-            Text(shown.answer.text)
-                .textStyle(.reading)
-                .foregroundStyle(isStale ? Sheet.secondary : Sheet.primary)
-                .textSelection(.enabled)
-                .fixedSize(horizontal: false, vertical: true)
+        let isStale = !trial.isRunning && (shown.recipe.map { $0 != self.recipe } ?? false)
+        return VStack(alignment: .leading, spacing: Space.s) {
+            HStack(alignment: .firstTextBaseline, spacing: Space.m) {
+                BoundedText(text: Text(shown.answer.text))
+                    .foregroundStyle(isStale ? Sheet.secondary : Sheet.primary)
+                CopyResult(text: shown.answer.text)
+            }
+            .modifier(ResultBox())
             Text(isStale ? L("之后有改动——请再试一次", "Changed since — try again") : Self.line(shown))
                 .textStyle(.detail)
                 .foregroundStyle(Sheet.secondary)
                 .fixedSize(horizontal: false, vertical: true)
+            // A mode's result is a rewrite, so there's nothing to compare word by word.
+            if mode == nil, CleanupDiff.hasChanges(shown.changes) { TrialChanges(segments: shown.changes) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.top, Space.xs)
+        .opacity(trial.isRunning ? 0.5 : 1)
+        .animation(Motion.reduced ? nil : Motion.quick, value: trial.isRunning)
     }
 
-    /// "gemini-3.1-flash-lite · 1.2 s": what ran and how long it took, and what a dictation would have had besides.
+    /// "gemini-3.1-flash-lite · 1.2 s · $0.0004": what ran, how long it took and what it cost where that's known, and what a
+    /// dictation would have had besides.
     private static func line(_ shown: TrialModel.Shown) -> String {
         var parts: [String] = []
         if let model = shown.answer.model, let provider = shown.answer.provider {
             parts.append(ModelsPage.shortName(model, provider))
             parts.append(HistoryDetails.seconds(shown.answer.seconds))
+            if let cost = shown.answer.cost { parts.append(UsageFormat.money(cost)) }
         } else {
             parts.append(L("原话", "As said"))
         }
@@ -158,7 +169,10 @@ struct TryIt: View {
         let dictation = settings.globalDictationSettings
         let own = mode.flatMap { CustomModes.model(of: $0, provider: self.settings.polishProvider) }
         let request = [trial.text, settings.polishProvider.rawValue, own ?? settings.polishModel, dictation.language]
-        if let mode { return request + [mode.instruction] }
+        if let mode {
+            let about = settings.aboutMe
+            return request + [mode.instruction, about.name, about.signOff, about.work]
+        }
         return request + [dictation.effectiveStrength.rawValue, dictation.extraInstructions]
     }
 
@@ -170,6 +184,130 @@ struct TryIt: View {
     private func openProvider() {
         let provider = settings.polishProvider
         host?.navigation.land(on: SettingsAnchor(page: .ai, section: provider.displayName, scrollID: provider.id))
+    }
+}
+
+/// A quiet box like History's, on the sheet's control fill.
+private struct ResultBox: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .padding(Space.m)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).fill(Sheet.controlFill))
+    }
+}
+
+/// A result's text, selectable, as tall as it is up to `lines` lines, then it scrolls, fading at each edge it's scrolled
+/// past. The height comes from the same text, hidden, in the same layout pass (as `EditorHeight`), so it's right on the
+/// first frame.
+private struct BoundedText: View {
+    let text: Text
+    @State private var edges = ScrollEdges()
+
+    static let lines = 12
+
+    var body: some View {
+        text
+            .textStyle(.reading)
+            .lineLimit(Self.lines)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .topLeading)
+            .hidden()
+            .accessibilityHidden(true)
+            .overlay(alignment: .topLeading) {
+                ViewThatFits(in: .vertical) {
+                    whole
+                    scrolling
+                }
+            }
+    }
+
+    private var whole: some View {
+        text
+            .textStyle(.reading)
+            .textSelection(.enabled)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .topLeading)
+    }
+
+    private var scrolling: some View {
+        ScrollView(.vertical) { whole }
+            .scrollBounceBehavior(.basedOnSize)
+            .onScrollGeometryChange(for: ScrollEdges.self) { geometry in
+                let offset = geometry.contentOffset.y + geometry.contentInsets.top
+                return ScrollEdges(top: offset > 1, bottom: offset + geometry.containerSize.height < geometry.contentSize.height - 1)
+            } action: { _, new in
+                self.edges = new
+            }
+            .mask { fade }
+    }
+
+    private var fade: some View {
+        VStack(spacing: 0) {
+            LinearGradient(colors: [edges.top ? Color.clear : Color.black, Color.black], startPoint: .top, endPoint: .bottom)
+                .frame(height: AskCardView.fadeHeight)
+            Color.black
+            LinearGradient(colors: [Color.black, edges.bottom ? Color.clear : Color.black], startPoint: .top, endPoint: .bottom)
+                .frame(height: AskCardView.fadeHeight)
+        }
+    }
+}
+
+/// Copy, a quiet link that says "Copied" for a moment; as wide as the longer of the two, so the text beside it doesn't move.
+private struct CopyResult: View {
+    let text: String
+    @State private var copied = false
+
+    var body: some View {
+        Button {
+            TextInserter.copyToClipboard(self.text)
+            self.copied = true
+            Task {
+                try? await Task.sleep(for: .seconds(Motion.feedback))
+                self.copied = false
+            }
+        } label: {
+            ZStack(alignment: .trailing) {
+                Text(L("复制", "Copy")).opacity(copied ? 0 : 1)
+                Text(L("已复制", "Copied")).opacity(copied ? 1 : 0)
+            }
+        }
+        .buttonStyle(SheetLinkButtonStyle())
+        // No taller than a line, so the box's text starts where its padding says.
+        .frame(height: Space.l)
+        .fixedSize(horizontal: true, vertical: false)
+        .accessibilityLabel(copied ? L("已复制", "Copied") : L("复制", "Copy"))
+    }
+}
+
+/// What clean-up changed (WO-187): the result with History's marks, folded until it's asked for; the pictures show it open,
+/// as History's.
+private struct TrialChanges: View {
+    let segments: [CleanupDiff.Segment]
+    @State private var isOpen = UISnapshots.active
+
+    var body: some View {
+        DisclosureGroup(isExpanded: $isOpen) {
+            VStack(alignment: .leading, spacing: Space.s) {
+                BoundedText(text: Text(CleanupComparisons.attributed(segments)))
+                    .foregroundStyle(Sheet.primary)
+                    // The strike-through and tint are visual only: VoiceOver reads the text and then what changed.
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(CleanupComparisons.spoken(segments))
+                    .modifier(ResultBox())
+                if let caption = CleanupComparisons.caption(segments) {
+                    Text(caption)
+                        .textStyle(.detail)
+                        .foregroundStyle(Sheet.secondary)
+                        .monospacedDigit()
+                }
+            }
+            .padding(.top, Space.s)
+        } label: {
+            Text(L("整理改了什么", "What clean-up changed"))
+                .textStyle(.body)
+                .foregroundStyle(Sheet.secondary)
+        }
     }
 }
 
@@ -191,6 +329,8 @@ final class TrialModel: ObservableObject {
         let recipe: [String]?
         /// What the mode takes in a dictation and a trial doesn't read.
         let context: ModeContext
+        /// The clean-up's result compared with what was said (WO-187), worked out off the main thread; empty for a mode's.
+        var changes: [CleanupDiff.Segment] = []
     }
 
     /// The field is as tall as its text, from two lines to eight, then scrolls.
@@ -227,17 +367,25 @@ final class TrialModel: ObservableObject {
         task = Task { [weak self] in
             let outcome = await controller.trial(said, mode: mode)
             // Stopped, or the page is gone: another one may be under way.
+            guard !Task.isCancelled else { return }
+            var changes: [CleanupDiff.Segment] = []
+            if mode == nil, case let .answered(answer) = outcome { changes = await Self.changes(from: said, to: answer.text) }
             guard !Task.isCancelled, let self else { return }
-            self.finish(outcome, recipe: recipe, context: mode?.context ?? .nothing)
+            self.finish(outcome, recipe: recipe, context: mode?.context ?? .nothing, changes: changes)
         }
     }
 
-    private func finish(_ outcome: Trial.Outcome, recipe: [String], context: ModeContext) {
+    /// History's comparison, which is bounded (`CleanupDiff.maxCells`); empty when it's too long to compare.
+    private static func changes(from said: String, to cleaned: String) async -> [CleanupDiff.Segment] {
+        await Task.detached(priority: .userInitiated) { CleanupDiff.diff(raw: said, cleaned: cleaned) ?? [] }.value
+    }
+
+    private func finish(_ outcome: Trial.Outcome, recipe: [String], context: ModeContext, changes: [CleanupDiff.Segment]) {
         task = nil
         isRunning = false
         switch outcome {
         case let .answered(answer):
-            shown = Shown(answer: answer, recipe: recipe, context: context)
+            shown = Shown(answer: answer, recipe: recipe, context: context, changes: changes)
             UndoNotes.say(answer.text)
         case let .failed(reason):
             shown = nil

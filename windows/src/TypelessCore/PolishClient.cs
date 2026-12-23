@@ -93,7 +93,12 @@ public sealed record PolishOptions(
     /// With <see cref="CustomInstruction"/>, <c>Model</c> is the mode's own, which the speaker chose, and not the clean-up's
     /// (WO-165): the backup then waits for it to fail instead of racing it (see <see cref="CustomModes.Run"/>).
     /// </summary>
-    bool CustomOwnModel = false);
+    bool CustomOwnModel = false,
+    /// <summary>
+    /// Who is speaking (WO-186, Style's About me), sent as data in the system message of a custom mode's request
+    /// (<see cref="CustomInstruction"/>) or a question's (<see cref="Ask"/>); nothing else sends it. Never logged.
+    /// </summary>
+    AboutMe? AboutMe = null);
 
 public static class ReasoningConfig
 {
@@ -254,7 +259,7 @@ public sealed partial class ApiClient
             return
             [
                 CustomModePrompt.SystemPrompt(instruction, options.Vocabulary ?? [], options.Misheard, options.CustomAppPreferences,
-                                              options.CustomContext),
+                                              options.CustomContext, options.AboutMe),
                 CustomModePrompt.UserMessage(transcript),
             ];
         }
@@ -266,8 +271,8 @@ public sealed partial class ApiClient
         {
             return
             [
-                options.SystemPromptOverride ?? Prompts.AskSystemPrompt(options.Vocabulary ?? [], options.ExtraInstructions, options.Misheard),
-                Prompts.AskUserMessage(transcript, options.Selection),
+                options.SystemPromptOverride ?? AskCommand.SystemPrompt(options.Vocabulary ?? [], options.ExtraInstructions, options.Misheard, options.AboutMe),
+                AskCommand.UserMessage(transcript, options.Selection, options.AboutMe),
             ];
         }
         if (options.Selection is { } selection)

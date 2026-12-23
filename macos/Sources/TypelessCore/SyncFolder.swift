@@ -109,7 +109,9 @@ public enum SyncFolder {
     public static let format = "OpenTypeless sync"
     public static let version: Int64 = 1
     /// What is synced, in the order the file lists it.
-    public static let collections = ["vocabulary", "learned", "forgotten", "snippets", "profiles", "settings"]
+    /// "aboutMe" (WO-186) is a collection of its own and not more of "settings": a version from before it keeps a
+    /// collection it doesn't know as it is, but would take a setting it doesn't know for one removed there.
+    public static let collections = ["vocabulary", "learned", "forgotten", "snippets", "profiles", "settings", "aboutMe"]
     /// The clean-up preferences that are synced.
     public static let settingNames = ["extraInstructions", "styleNote"]
     /// How long a tombstone is kept: a computer that hasn't synced for longer may bring a removed entry back.
@@ -189,7 +191,7 @@ public enum SyncFolder {
         case "snippets": return ["trigger", "expansion"]
         case "profiles":
             return ["name", "instructions", "polish", "strength", "pressEnter", "language", "layout", appField(platform)]
-        case "settings": return ["name", "value"]
+        case "settings", "aboutMe": return ["name", "value"]
         default: return []
         }
     }
@@ -218,6 +220,9 @@ public enum SyncFolder {
             return nil
         case "settings":
             guard let name = text("name"), settingNames.contains(name) else { return nil }
+            return name
+        case "aboutMe":
+            guard let name = text("name"), AboutMe.Field(rawValue: name) != nil else { return nil }
             return name
         default:
             return nil
@@ -268,6 +273,11 @@ public enum SyncFolder {
         .object(["name": .string(name), "value": .string(value)])
     }
 
+    /// A field of About me (WO-186).
+    public static func aboutMeValue(_ field: AboutMe.Field, _ value: String) -> SyncJSON {
+        settingValue(name: field.rawValue, value: value)
+    }
+
     /// A profile as the file keeps it: by name, with this platform's app, and its overrides as the profile saves them.
     public static func profileValue(_ profile: AppProfile, platform: String) -> SyncJSON {
         var object = (try? JSONEncoder().encode(profile)).flatMap(SyncJSON.parse)?.object ?? [:]
@@ -309,10 +319,10 @@ public enum SyncFolder {
         return .object(result)
     }
 
-    /// A value that is only the default (an empty clean-up preference): seen for the first time, it's stamped as old as
+    /// A value that is only the default (an empty clean-up preference, or a field of About me): seen for the first time, it's stamped as old as
     /// can be, so a computer that joins doesn't blank what the others have.
     static func isDefault(_ collection: String, _ value: SyncJSON) -> Bool {
-        collection == "settings" && (value["value"]?.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        (collection == "settings" || collection == "aboutMe") && (value["value"]?.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     // MARK: Stamping and merging
@@ -709,7 +719,7 @@ public enum SyncFolder {
             return shortened(heard.isEmpty ? term : "\(term) (\(heard.joined(separator: ", ")))")
         case "snippets":
             return shortened(value["expansion"]?.string ?? "")
-        case "settings":
+        case "settings", "aboutMe":
             return shortened(value["value"]?.string ?? "")
         case "profiles":
             var parts: [String] = []

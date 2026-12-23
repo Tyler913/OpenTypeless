@@ -105,6 +105,10 @@ struct KeptVersionsSheet: View {
         case "profiles": return L("应用设置“\(name)”", "App setting “\(name)”")
         case "settings":
             return name == "styleNote" ? L("写作风格说明", "Writing style note") : L("整理规则", "Clean-up rules")
+        case "aboutMe":
+            // The card's name with its field's (WO-186).
+            guard let field = AboutMe.Field(rawValue: name) else { return AboutMeText.heading }
+            return AboutMeText.heading + " · " + AboutMeText.title(field)
         default: return name
         }
     }

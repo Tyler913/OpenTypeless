@@ -38,6 +38,10 @@ final class AppSettings: ObservableObject {
     @AppStorage("language") var sttLanguage: String = ""
     @AppStorage("vocabulary") var vocabulary: String = "Claude, OpenRouter, SwiftUI, GitHub, Typeless"
     @AppStorage("extraInstructions") var extraInstructions: String = ""
+    /// Style's About me (WO-186), as it was typed; `aboutMe` is what's sent. Never logged.
+    @AppStorage("aboutMeName") var aboutMeName: String = ""
+    @AppStorage("aboutMeSignOff") var aboutMeSignOff: String = ""
+    @AppStorage("aboutMeWork") var aboutMeWork: String = ""
     @AppStorage("playSounds") var playSounds: Bool = true
     @AppStorage("restoreClipboard") var restoreClipboard: Bool = true
     /// A dictation that goes to the clipboard because there's nowhere to type is also added to the Scratchpad (see
@@ -623,6 +627,9 @@ final class AppSettings: ObservableObject {
         UserDefaults.standard.set(openRouterHosts, forKey: "openRouterHosts")
     }
 
+    /// Who is speaking (WO-186), as a mode's request and Ask's carry it.
+    var aboutMe: AboutMe { AboutMe(name: aboutMeName, signOff: aboutMeSignOff, work: aboutMeWork) }
+
     // MARK: App profiles
 
     /// How heavily dictations are cleaned up, as far as the global settings go: `polishEnabled` with its level.
@@ -1007,7 +1014,7 @@ extension AppSettings {
     }
 
     /// What the sync folder shares (see `SyncFolder`): the vocabulary with its pairs, learned and forgotten terms,
-    /// snippets, app settings and the clean-up preferences. Never an API key.
+    /// snippets, app settings, the clean-up preferences and About me (WO-186). Never an API key.
     func syncSnapshot() -> SyncFolder.Snapshot {
         [
             "vocabulary": SyncFolder.items("vocabulary", vocabularyList.map { SyncFolder.vocabularyValue($0) }),
@@ -1020,6 +1027,11 @@ extension AppSettings {
             "settings": SyncFolder.items("settings", [
                 SyncFolder.settingValue(name: "extraInstructions", value: extraInstructions),
                 SyncFolder.settingValue(name: "styleNote", value: styleNote),
+            ]),
+            "aboutMe": SyncFolder.items("aboutMe", [
+                SyncFolder.aboutMeValue(.name, aboutMeName),
+                SyncFolder.aboutMeValue(.signOff, aboutMeSignOff),
+                SyncFolder.aboutMeValue(.work, aboutMeWork),
             ]),
         ]
     }
@@ -1077,6 +1089,17 @@ extension AppSettings {
                 case "extraInstructions": if extraInstructions != value { extraInstructions = value }
                 case "styleNote": if styleNote != value { styleNote = value }
                 default: break
+                }
+            }
+        }
+        if let items = changed("aboutMe") {
+            for item in items {
+                guard let value = item.value["value"]?.string else { continue }
+                switch AboutMe.Field(rawValue: item.key) {
+                case .name?: if aboutMeName != value { aboutMeName = value }
+                case .signOff?: if aboutMeSignOff != value { aboutMeSignOff = value }
+                case .work?: if aboutMeWork != value { aboutMeWork = value }
+                case nil: break
                 }
             }
         }

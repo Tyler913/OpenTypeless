@@ -59,6 +59,9 @@ public struct PolishOptions: Sendable {
     /// With `customInstruction`, `model` is the mode's own, which the speaker chose, and not the clean-up's (WO-165): the
     /// backup then waits for it to fail instead of racing it (see `CustomModes.run`).
     public var customOwnModel = false
+    /// Who is speaking (WO-186, Style's About me), sent as data in the system message of a custom mode's request
+    /// (`customInstruction`) or a question's (`ask`); nothing else sends it. Never logged.
+    public var aboutMe = AboutMe()
 
     public init(model: String, vocabulary: [String] = [], misheard: [Correction] = [], extraInstructions: String = "",
                 modelInfo: APIClient.ModelInfo? = nil, systemPromptOverride: String? = nil, host: String? = nil,
@@ -214,17 +217,17 @@ extension APIClient {
             return [CustomModePrompt.systemPrompt(instruction: instruction, vocabulary: options.vocabulary,
                                                   misheard: options.misheard,
                                                   appPreferences: options.customAppPreferences ?? "",
-                                                  context: options.customContext ?? ""),
+                                                  context: options.customContext ?? "", aboutMe: options.aboutMe),
                     CustomModePrompt.userMessage(transcript: transcript)]
         }
         if options.relayout {
             return [Prompts.relayoutSystemPrompt(options.layout), Prompts.relayoutUserMessage(transcript)]
         }
         if options.ask {
-            return [options.systemPromptOverride ?? Prompts.askSystemPrompt(
+            return [options.systemPromptOverride ?? AskCommand.systemPrompt(
                         vocabulary: options.vocabulary, misheard: options.misheard,
-                        extraInstructions: options.extraInstructions),
-                    Prompts.askUserMessage(question: transcript, selection: options.selection)]
+                        extraInstructions: options.extraInstructions, aboutMe: options.aboutMe),
+                    AskCommand.userMessage(question: transcript, selection: options.selection, aboutMe: options.aboutMe)]
         }
         if let selection = options.selection {
             return [options.systemPromptOverride ?? Prompts.commandSystemPrompt(

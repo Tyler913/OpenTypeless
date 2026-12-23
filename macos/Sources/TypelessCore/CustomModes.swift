@@ -439,13 +439,14 @@ public enum CustomModes {
     /// release would have sent. `appPreferences` are the profile's own preferences for the app it's spoken in (WO-141,
     /// "" for none), sent after the instruction as data; `context` the text the mode takes as context (WO-152: the
     /// selection or the clipboard, "" for none), sent after them as data. `model`: the mode's own model (WO-161), asked
-    /// for instead of the route's; nil (or blank) keeps the route's.
+    /// for instead of the route's; nil (or blank) keeps the route's. `aboutMe`: who is speaking (WO-186), as data too.
     public static func route(_ route: PolishRoute, instruction: String, appPreferences: String = "",
-                             context: String = "", model: String? = nil) -> PolishRoute {
+                             context: String = "", model: String? = nil, aboutMe: AboutMe = AboutMe()) -> PolishRoute {
         var dressed = route
         dressed.options.customInstruction = instruction
         dressed.options.customAppPreferences = appPreferences.isEmpty ? nil : appPreferences
         dressed.options.customContext = context.isEmpty ? nil : context
+        dressed.options.aboutMe = aboutMe
         let own = keptModel(model)
         dressed.options.customOwnModel = own != nil
         if let own, own != dressed.options.model {
@@ -459,13 +460,16 @@ public enum CustomModes {
     }
 
     /// The clean-up's `primary` route and its `backup` as `mode`'s request goes by them (WO-161): both with the
-    /// instruction, the app's preferences and the context (`route`); the primary asks for the mode's own model when it has
+    /// instruction, the app's preferences, the context and who is speaking (`route`); the primary asks for the mode's own model when it has
     /// one from the primary's provider (WO-166, `model(of:provider:)`), and the backup keeps the backup's model.
     public static func routes(primary: PolishRoute, backup: PolishRoute?, mode: CustomMode, appPreferences: String = "",
-                              context: String = "") -> (primary: PolishRoute, backup: PolishRoute?) {
+                              context: String = "",
+                              aboutMe: AboutMe = AboutMe()) -> (primary: PolishRoute, backup: PolishRoute?) {
         let first = route(primary, instruction: mode.instruction, appPreferences: appPreferences, context: context,
-                          model: model(of: mode, provider: primary.client.endpoint.id))
-        let second = backup.map { route($0, instruction: mode.instruction, appPreferences: appPreferences, context: context) }
+                          model: model(of: mode, provider: primary.client.endpoint.id), aboutMe: aboutMe)
+        let second = backup.map {
+            route($0, instruction: mode.instruction, appPreferences: appPreferences, context: context, aboutMe: aboutMe)
+        }
         return (first, second)
     }
 
@@ -618,20 +622,23 @@ public struct ModeSpeculation: Equatable, Sendable {
     public var context: String
     /// The mode's own model where it applies (WO-161, WO-166: `CustomModes.model(of:provider:)`); "" for the clean-up's.
     public var model: String
+    /// Who is speaking, as it's sent (WO-186). Compared, never logged.
+    public var aboutMe: AboutMe
 
     public init(transcript: String, modeID: String?, instruction: String, translation: String? = nil, context: String = "",
-                model: String = "") {
+                model: String = "", aboutMe: AboutMe = AboutMe()) {
         self.transcript = transcript
         self.modeID = modeID
         self.instruction = instruction
         self.translation = translation
         self.context = context
         self.model = model
+        self.aboutMe = aboutMe
     }
 
     /// Whether release takes over the request `speculated` started: the same mode, with the same instruction, context
-    /// (a selection read only after the pause drops it, WO-152) and model (WO-161), on the same transcript (scalar by
-    /// scalar), and no translation chord on either. Otherwise it's dropped (and billed, if in).
+    /// (a selection read only after the pause drops it, WO-152), model (WO-161) and About me (WO-186), on the same
+    /// transcript (scalar by scalar), and no translation chord on either. Otherwise it's dropped (and billed, if in).
     public static func reuses(speculated: ModeSpeculation, released: ModeSpeculation) -> Bool {
         guard let id = speculated.modeID, !id.isEmpty, id == released.modeID,
               speculated.translation == nil, released.translation == nil else { return false }
@@ -639,6 +646,7 @@ public struct ModeSpeculation: Equatable, Sendable {
             && speculated.instruction.unicodeScalars.elementsEqual(released.instruction.unicodeScalars)
             && speculated.context.unicodeScalars.elementsEqual(released.context.unicodeScalars)
             && speculated.model == released.model
+            && speculated.aboutMe == released.aboutMe
     }
 
     /// Whether release takes over the request `speculated` started, in `state` (WO-148): when it `reuses` it and the

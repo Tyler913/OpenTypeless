@@ -188,8 +188,8 @@ public sealed class StylePage : PageBase
         RenderSnippets();
 
         // WO-100: the words (Vocabulary with its field, words, import and export and the two ways spelling is picked up;
-        // Snippets), or how it's written (the clean-up strength with what it does to one sentence, Writing style, Clean-up
-        // preferences), one under the other (WO-101). Translation is a mode, on Keys & modes. As on macOS.
+        // Snippets), or how it's written (the clean-up strength with what it does to one sentence, About me (WO-186),
+        // Writing style, Clean-up preferences), one under the other (WO-101). Translation is a mode, on Keys & modes. As on macOS.
         if (part == SettingsPage.Words)
         {
             Body.Children.Add(_vocabulary);
@@ -198,6 +198,7 @@ public sealed class StylePage : PageBase
         else
         {
             Body.Children.Add(StrengthSection());
+            Body.Children.Add(new AboutMeCard().Section);
             Body.Children.Add(_style);
             Body.Children.Add(preferences);
         }

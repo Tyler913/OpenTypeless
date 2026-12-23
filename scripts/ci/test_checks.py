@@ -921,8 +921,15 @@ class SnapshotChecks(unittest.TestCase):
             self.assertIn(counts, body, path)
             for word in ("history", "TextInserter", "clipboard", "pasteboard", "hud", "note(", "AppLog", "snippet", "context:"):
                 self.assertNotIn(word.lower(), body.lower(), f"{path}: {word}")
-        for path in ("macos/Sources/OpenTypeless/TryIt.swift", "windows/src/OpenTypeless/UI/TryIt.cs"):
+        # WO-187: the page's Copy is the one thing that puts a result on the clipboard, and only when it's pressed.
+        for path, copy in (
+                ("macos/Sources/OpenTypeless/TryIt.swift",
+                 "        Button {\n            TextInserter.copyToClipboard(self.text)\n"),
+                ("windows/src/OpenTypeless/UI/TryIt.cs",
+                 "        link.Click += async (_, _) =>\n        {\n            TextInserter.CopyToClipboard(_answer);\n")):
             text = (ROOT / path).read_text()
+            self.assertEqual(text.count(copy), 1, f"{path}: Copy's press")
+            text = text.replace(copy, "")
             for word in ("AppLog", "NSPasteboard", "TextInserter", "Clipboard.Set", "print(", ".update(", "HistoryStore.Shared.Update"):
                 self.assertNotIn(word, text, path)
 

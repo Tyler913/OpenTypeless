@@ -429,7 +429,7 @@ struct ModeStrip: View {
     }
 
     private func open(_ item: Item) {
-        if let anchor = SettingsAnchor.pane(item.pane, settings: settings) {
+        if let anchor = SettingsAnchor.pane("modes/" + item.pane, settings: settings) {
             navigation.land(on: anchor)
         } else {
             navigation.page = .modes

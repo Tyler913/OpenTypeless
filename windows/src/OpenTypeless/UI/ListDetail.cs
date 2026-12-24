@@ -85,6 +85,9 @@ internal sealed class ListDetail : Grid
     /// <summary>Whether Esc is something else's now: a key being recorded.</summary>
     public Func<bool>? TakesEscape { get; set; }
 
+    /// <summary>As the way back to the list is taken: what the detail was in the middle of ends.</summary>
+    public Action? Returning { get; set; }
+
     /// <summary>
     /// While they go one at a time, whether the detail is the one shown. Setting it moves no focus: for the page's start, and
     /// what it's asked to open; <see cref="ShowDetail"/> and <see cref="ShowList"/> are for what the user does.
@@ -114,6 +117,7 @@ internal sealed class ListDetail : Grid
     public void ShowList()
     {
         if (!_detailAlone) return;
+        if (Panes.OneAtATime) Returning?.Invoke();
         DetailAlone = false;
         DispatcherQueue.TryEnqueue(() => FocusList?.Invoke());
     }

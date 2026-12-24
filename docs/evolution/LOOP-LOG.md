@@ -620,6 +620,10 @@ The owner said yes to the pictures in `research/4.0/`, and asked to stop after t
 CI's first pictures found: Windows closed as the list of modes was shown a second time (an element with two parents); Home's strip of
 modes on macOS scrolled with nothing to say so (it takes a second line now, as Windows); Apps stood on edges of its own.
 
+A read of the code before release found: a mode on macOS' Home opened the mode chosen last rather than itself; a snippet being
+written was lost as the window was made wider or narrower; "‹ Modes" in a small window left a key being recorded; and a few
+smaller ones on both. All fixed.
+
 Not done, and open for later: speakers in files (WO-222, needs a provider), the Ask bench (WO-102, needs a key), corrections per 100
 words by model (WO-220), Home's figures as a picture (WO-224), the first week (WO-225).
 

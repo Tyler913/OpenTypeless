@@ -161,6 +161,10 @@ public sealed class StylePage : PageBase
     private WordsStage? _stage;
     private readonly ContentControl _stageHolder = new() { IsTabStop = false, HorizontalContentAlignment = HorizontalAlignment.Stretch };
 
+    /// <summary>Words and You are both here while they stand beside each other: a landing on either doesn't make the page again.</summary>
+    public override bool Holds(SettingsPage page) =>
+        base.Holds(page) || (page is SettingsPage.Words or SettingsPage.You && _wordsHalf.Visibility == _youHalf.Visibility);
+
     /// <summary>Both halves beside each other, or the one the page was asked for; each is built when it's first shown.</summary>
     private void ShowHalves(bool both)
     {

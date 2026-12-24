@@ -78,6 +78,11 @@ enum ModeListMetrics {
     static let inset: CGFloat = Space.m
 }
 
+/// A row of the list that's a button (New mode): the row draws itself.
+struct ModeListButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View { configuration.label }
+}
+
 /// A row of Modes' list: its icon, its name with its key at the end, and at most one line of what it does. The chosen one is
 /// lifted on a card. The whole row is the target. Windows: `ModesList.MakeRow`.
 struct ModeListRow: View {
@@ -89,11 +94,26 @@ struct ModeListRow: View {
     var isChosen = false
     /// Drawn quietly: New mode, which is no mode.
     var isQuiet = false
-    let choose: () -> Void
+    /// Nil for a row that's a button's label.
+    var choose: (() -> Void)? = nil
     @Environment(\.isEnabled) private var isEnabled
     @State private var hovering = false
 
     var body: some View {
+        if let choose {
+            face
+                .onTapGesture { if self.isEnabled { choose() } }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(title)
+                .accessibilityValue([key, line].compactMap { $0 }.joined(separator: ", "))
+                .accessibilityAddTraits(isChosen ? [.isButton, .isSelected] : .isButton)
+                .accessibilityAction { if self.isEnabled { choose() } }
+        } else {
+            face
+        }
+    }
+
+    private var face: some View {
         HStack(alignment: .center, spacing: Space.m) {
             Image(systemName: symbol)
                 .font(.icon(IconSize.medium))
@@ -110,13 +130,7 @@ struct ModeListRow: View {
         .background { fill }
         .opacity(isEnabled ? 1 : 0.55)
         .contentShape(Rectangle())
-        .onTapGesture { if self.isEnabled { self.choose() } }
         .onHover { self.hovering = $0 }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(title)
-        .accessibilityValue([key, line].compactMap { $0 }.joined(separator: ", "))
-        .accessibilityAddTraits(isChosen ? [.isButton, .isSelected] : .isButton)
-        .accessibilityAction { if self.isEnabled { self.choose() } }
     }
 
     private var name: some View {

@@ -34,6 +34,8 @@ struct ListDetail<Items: View, Detail: View>: View {
     let hasChoice: Bool
     /// While they go one at a time, whether the detail is the one shown.
     @Binding var detailAlone: Bool
+    /// As the way back to the list is taken: what the detail was in the middle of ends.
+    var onBack: () -> Void = {}
     @ViewBuilder let list: () -> Items
     @ViewBuilder let detail: () -> Detail
 
@@ -56,11 +58,11 @@ struct ListDetail<Items: View, Detail: View>: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         // Esc or ⌘[ (and the View menu's Back) go back to the list while the detail is shown alone.
         .onExitCommand {
-            if alone { self.detailAlone = false }
+            if alone { self.goBack() }
         }
         .background {
             if alone {
-                Button { self.detailAlone = false } label: { EmptyView() }
+                Button { self.goBack() } label: { EmptyView() }
                     .keyboardShortcut("[", modifiers: .command)
                     .opacity(0)
                     .allowsHitTesting(false)
@@ -81,8 +83,13 @@ struct ListDetail<Items: View, Detail: View>: View {
         }
     }
 
+    private func goBack() {
+        onBack()
+        detailAlone = false
+    }
+
     private var back: some View {
-        Button { self.detailAlone = false } label: {
+        Button { self.goBack() } label: {
             Text(verbatim: "‹\u{00A0}" + title)
                 .textStyle(.body)
                 .foregroundStyle(Sheet.secondary)

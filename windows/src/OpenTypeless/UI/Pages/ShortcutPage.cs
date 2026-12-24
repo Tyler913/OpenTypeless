@@ -85,6 +85,7 @@ public sealed class ShortcutPage : PageBase
             Chosen = key => Choose(key),
             NewMode = OpenChooser,
             Placed = PlaceMode,
+            CanPlace = id => !_settings.IsUnfinished(id),
             MenuOf = ModeMenu,
         };
         // The whole pane scrolls, its bar at the window's edge.
@@ -103,6 +104,11 @@ public sealed class ShortcutPage : PageBase
         {
             FocusList = () => _list.FocusChosen(FocusState.Keyboard),
             TakesEscape = () => _recorder.IsRecording || _actionRecorder.IsRecording,
+            Returning = () =>
+            {
+                StopRecording();
+                if (_blank is { } blank) SettleBlank(blank.Id);
+            },
         };
         _list.Opened = _panes.ShowDetail;
         _panes.SizeChanged += (_, _) => FitPane();

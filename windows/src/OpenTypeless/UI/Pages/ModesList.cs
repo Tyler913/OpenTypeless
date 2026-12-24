@@ -76,6 +76,8 @@ internal sealed class ModesList : UserControl
     public Action<FrameworkElement>? NewMode { get; set; }
     /// <summary>A mode of the speaker's own was dropped at this place among them (0 the first).</summary>
     public Action<string, int>? Placed { get; set; }
+    /// <summary>Whether a mode of the speaker's own may be dragged: one with no instruction yet has no place to keep.</summary>
+    public Func<string, bool>? CanPlace { get; set; }
     /// <summary>The menu of a mode of the speaker's own, by its ID.</summary>
     public Func<string, MenuFlyout>? MenuOf { get; set; }
 
@@ -109,7 +111,12 @@ internal sealed class ModesList : UserControl
         _list.GettingFocus += OnGettingFocus;
         _list.Tapped += (_, e) =>
         {
-            if (RowOf(e.OriginalSource as DependencyObject) is { } row && row.Entry.Key == _chosen) Opened?.Invoke();
+            if (RowOf(e.OriginalSource as DependencyObject) is not { } row) return;
+            // The tap may come before the choice it makes.
+            DispatcherQueue.TryEnqueue(() =>
+            {
+                if (row.Entry.Key == _chosen) Opened?.Invoke();
+            });
         };
         _list.DragItemsStarting += OnDragStarting;
         _list.DragOver += OnDragOver;
@@ -424,7 +431,8 @@ internal sealed class ModesList : UserControl
 
     private void OnDragStarting(object sender, DragItemsStartingEventArgs e)
     {
-        if (e.Items.FirstOrDefault() is not ListViewItem { Tag: string key } || RowFor(key) is not { Entry.IsOwn: true } || _rows.Count(row => row.Entry.IsOwn) < 2)
+        if (e.Items.FirstOrDefault() is not ListViewItem { Tag: string key } || RowFor(key) is not { Entry.IsOwn: true } || _rows.Count(row => row.Entry.IsOwn) < 2
+            || CanPlace?.Invoke(key) == false)
         {
             e.Cancel = true;
             return;

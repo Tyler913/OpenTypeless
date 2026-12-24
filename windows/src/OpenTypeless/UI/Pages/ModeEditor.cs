@@ -239,6 +239,7 @@ internal sealed class ModeEditor : UserControl
     {
         if (_settings.CustomModeById(Id) is not { } mode) return;
         if (_on.IsOn != mode.IsOn) _on.IsOn = mode.IsOn;
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_on, mode.Name);
         var context = Math.Max(0, Array.IndexOf(ContextChoices, mode.Context ?? ModeContext.None));
         if (_context.SelectedIndex != context) _context.SelectedIndex = context;
         FollowTexts(mode);
@@ -267,7 +268,10 @@ internal sealed class ModeEditor : UserControl
     /// </summary>
     private void ShowDigit()
     {
-        if (ModeDigits.DigitFor(Id, _settings.CustomModes) is not { } digit) return;
+        var place = ModeDigits.DigitFor(Id, _settings.CustomModes);
+        // A mode that's off has no number.
+        _digitKeys.Visibility = place is null ? Visibility.Collapsed : Visibility.Visible;
+        if (place is not { } digit) return;
         var caps = _settings.Hotkey.DigitCaps(digit);
         if (!_digitCaps.SequenceEqual(caps)) _digitKeys.Child = new Chord(_digitCaps = caps);
         _digitCard.Help = DigitHelp(string.Join(" + ", caps));

@@ -202,7 +202,8 @@ struct ShortcutPage: View {
             // The title in the place of every page's; the pane goes on to the window's edge, so its scroller stands there.
             let margin: CGFloat = max(Sheet.padding, (width - HistoryWidth.panes(page: width)) / 2)
             let alone = ListDetailFrame.isAlone(panes, detailAlone: detailAlone, hasChoice: true)
-            ListDetail(panes: panes, title: SettingsPage.modes.title, hasChoice: true, detailAlone: $detailAlone) {
+            ListDetail(panes: panes, title: SettingsPage.modes.title, hasChoice: true, detailAlone: $detailAlone,
+                       onBack: { self.leavePane() }) {
                 list(oneAtATime: panes.oneAtATime)
                     .padding(.trailing, panes.oneAtATime ? margin - ModeListMetrics.inset : 0)
             } detail: {
@@ -210,6 +211,11 @@ struct ShortcutPage: View {
                     .environment(\.modePanePlace, ModePanePlace(isAlone: alone, trailing: margin))
             }
             .padding(.leading, margin - (alone ? Space.l : ModeListMetrics.inset))
+            // A click on the page's own name in the sidebar shows the list again where the pane is alone.
+            .onChange(of: navigation.clicksOnShownPage) {
+                if alone { self.leavePane() }
+                self.detailAlone = false
+            }
             .overlayPreferenceValue(NewModeRowBounds.self) { row in self.sampleChooser(beside: row) }
         }
         .modifier(ModesSheet())
@@ -224,8 +230,8 @@ struct ShortcutPage: View {
             guard let anchor = self.navigation.landing?.anchor, anchor.page == .modes else { return }
             self.land(on: anchor)
         }
-        // A click on the page's own name in the sidebar shows the list again where the pane is alone.
-        .onChange(of: navigation.clicksOnShownPage) { self.detailAlone = false }
+        // The list changed under a drag (the sync folder): it starts again from where the rows are now.
+        .onChange(of: settings.customModes.map(\.id)) { self.drag = nil }
         .onDisappear {
             recorder.stop()
             actionRecorder.stop()
@@ -276,6 +282,12 @@ struct ShortcutPage: View {
         recorder.message = nil
         actionRecorder.stop()
         actionRecorder.message = nil
+    }
+
+    /// The pane is left for the list, where they go one at a time.
+    private func leavePane() {
+        stopRecording()
+        settleBlank()
     }
 
     private func added(_ mode: CustomMode, blank: Bool = false) {
@@ -870,7 +882,14 @@ struct ShortcutPage: View {
         let landing = navigation.landing.flatMap {
             $0.anchor.section == HomeMode.sectionTitle && $0.anchor.row == Self.newModeTitle ? $0 : nil
         }
-        return ModeListRow(symbol: "plus", title: Self.newModeTitle, line: problem, isQuiet: true) { self.choosesMode = true }
+        // A button of its own: the arrows pass it by, since it's no mode, and Tab comes to it.
+        return Button { self.choosesMode = true } label: {
+            ModeListRow(symbol: "plus", title: Self.newModeTitle, line: problem, isQuiet: true)
+        }
+            .buttonStyle(ModeListButtonStyle())
+            .focusEffectDisabled(false)
+            .accessibilityLabel(Self.newModeTitle)
+            .accessibilityValue(problem ?? "")
             .disabled(full)
             .help(problem ?? L("从示例开始，或从空白开始", "Start from an example, or a blank one"))
             .popover(isPresented: $choosesMode, arrowEdge: .trailing) { modeChooser }

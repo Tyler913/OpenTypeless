@@ -2055,6 +2055,8 @@ struct SheetPairs: Layout {
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? Sheet.columnMax
+        // One section alone has the whole width (Words with no room for You beside it).
+        if subviews.count == 1 { return CGSize(width: width, height: height(subviews[0], width)) }
         guard subviews.count == 2 else { return CGSize(width: width, height: 0) }
         guard let (left, right) = widths(width) else {
             return CGSize(width: width, height: height(subviews[0], width) + Space.xl + height(subviews[1], width))
@@ -2063,6 +2065,10 @@ struct SheetPairs: Layout {
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        if subviews.count == 1 {
+            return subviews[0].place(at: CGPoint(x: bounds.minX, y: bounds.minY), anchor: .topLeading,
+                                     proposal: ProposedViewSize(width: bounds.width, height: nil))
+        }
         guard subviews.count == 2 else { return }
         guard let (left, right) = widths(bounds.width) else {
             let first = height(subviews[0], bounds.width)

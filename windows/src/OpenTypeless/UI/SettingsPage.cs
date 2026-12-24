@@ -189,6 +189,8 @@ public abstract class PageBase : UserControl
 
     /// <summary>Which page this is: the settings window lands on the page it already shows without building it again (WO-26).</summary>
     public SettingsPage PageId { get; }
+    /// <summary>Whether <paramref name="page"/> can be landed on here: the page itself, and what stands beside it (Words and You).</summary>
+    public virtual bool Holds(SettingsPage page) => PageId == page;
     /// <summary>A tab, or a page of one column: its content is as wide as the frame, whatever it lays out.</summary>
     private bool FillsFrame => PageId.IsTab() || PageId.Layout() == PageLayout.Single;
 

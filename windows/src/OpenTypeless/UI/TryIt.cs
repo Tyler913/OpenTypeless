@@ -62,6 +62,8 @@ internal sealed class TryIt : UserControl
     /// <summary>The sample the page opened on, or was given last.</summary>
     private ModeSample? _sample;
     private bool _isResult;
+    /// <summary>A text was put in the field to try (<see cref="Fill"/>): no sample takes its place.</summary>
+    private bool _filled;
     private bool _isReady = true;
     /// <summary>The result's text as it came back, for Copy.</summary>
     private string _answer = "";
@@ -81,6 +83,8 @@ internal sealed class TryIt : UserControl
         _said = Stage.Field("", Title);
         _said.TextChanged += (_, _) => OnTextChanged(_said);
         _marks.IsHitTestVisible = false;
+        // Cut where the field starts to scroll, so the stage keeps its height as the field is typed in.
+        _marks.MaxHeight = _said.MaxHeight - 2 * Space.S;
         _marks.Visibility = Visibility.Collapsed;
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(_marks, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
         _said.GotFocus += (_, _) => ShowMarks();
@@ -159,7 +163,7 @@ internal sealed class TryIt : UserControl
     /// </summary>
     public void ShowSample(ModeSample? sample, ModeSample? after = null)
     {
-        if (_isResult || _running is not null) return;
+        if (_isResult || _filled || _running is not null) return;
         if (_sample is null && after is not null)
         {
             _earlier = after;
@@ -176,6 +180,8 @@ internal sealed class TryIt : UserControl
         _got.Inlines.Clear();
         _got.Text = _sample.Got.Length > 0 ? _sample.Got : NothingYet;
         _answer = _sample.Got;
+        // A trial that failed was of the text that's gone.
+        _stage.State = StageState.Sample;
         ClearMarks();
         Update();
     }
@@ -212,6 +218,7 @@ internal sealed class TryIt : UserControl
         _earlier = null;
         _stage.Earlier = null;
         _isResult = false;
+        _filled = true;
         _sample = new ModeSample(question, "", _selected is { } box ? Lines(box) : null);
         _shown = (question, _sample.Selected, null, "");
         _answer = "";

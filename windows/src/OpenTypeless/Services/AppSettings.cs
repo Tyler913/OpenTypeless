@@ -1119,6 +1119,12 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
         return mode;
     }
 
+    /// <summary>Whether the mode with this ID was made blank and has no instruction yet (WO-188).</summary>
+    public bool IsUnfinished(string id)
+    {
+        lock (_lock) return _unfinishedCustomMode?.Mode.Id == id;
+    }
+
     /// <summary>A mode made blank is kept as it is now (WO-188): saved from here on.</summary>
     public void FinishCustomMode(string id)
     {

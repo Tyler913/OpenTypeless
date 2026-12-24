@@ -59,15 +59,14 @@ struct StylePage: View {
             let wide = Self.isWide(outer.size.width)
             PageScaffold(page: part == .words ? .words : .you) {
                 if wide || part == .words { WordStage(sample: WordSample.of(rows.rows)) }
-                if wide {
-                    SheetPairs(second: Self.youWidth) {
-                        words(most: Self.listMost(outer.size.height))
+                // Words keeps its place as You comes beside it or goes: what's being typed there (a snippet, a word) stays.
+                SheetPairs(second: Self.youWidth) {
+                    if wide || part == .words { words(most: Self.listMost(outer.size.height)) }
+                    if wide {
                         CardSection(title: L("你", "You"), fills: true) { YouCard(settings: settings) }
+                    } else if part == .you {
+                        SheetPanel { YouCard(settings: settings) }
                     }
-                } else if part == .words {
-                    words(most: Self.listMost(outer.size.height))
-                } else {
-                    SheetPanel { YouCard(settings: settings) }
                 }
             }
         }
@@ -1136,6 +1135,10 @@ private struct SnippetRow: View {
     let onEdit: () -> Void
     let onDelete: () -> Void
     @State private var hovering = false
+    /// Which of the row's buttons the keyboard is on: they show then too.
+    @FocusState private var focused: Focus?
+
+    private enum Focus { case edit, delete }
 
     private static let height: CGFloat = 40
 
@@ -1161,9 +1164,11 @@ private struct SnippetRow: View {
                     .buttonStyle(.plain).foregroundStyle(Sheet.secondary)
                     .help(L("编辑快捷短语", "Edit snippet"))
                     .accessibilityLabel(L("编辑快捷短语", "Edit snippet"))
+                    .focused($focused, equals: .edit)
                 RemoveButton(label: L("删除", "Delete"), action: onDelete)
+                    .focused($focused, equals: .delete)
             }
-            .opacity(hovering ? 1 : 0)
+            .opacity(hovering || focused != nil ? 1 : 0)
         }
         .frame(minHeight: Self.height)
         .contentShape(Rectangle())
@@ -1175,6 +1180,10 @@ private struct SnippetRow: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(snippet.trigger)
+        .accessibilityActions {
+            Button(L("编辑快捷短语", "Edit snippet"), action: onEdit)
+            Button(L("删除", "Delete"), action: onDelete)
+        }
     }
 
     /// The expansion on one line, its line breaks as ↵. Its preview is cut after 60 characters, so a long one doesn't

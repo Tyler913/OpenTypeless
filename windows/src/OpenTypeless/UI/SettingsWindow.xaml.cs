@@ -277,7 +277,7 @@ public sealed partial class SettingsWindow : Window
     internal PageBase? Page => PageHost.Content as PageBase;
 
     /// <summary>Whether <paramref name="page"/> is the page selected and shown now, built and in the window.</summary>
-    private bool Shows(SettingsPage page) => _page == page && PageHost.Content is PageBase { PageId: var shown } && shown == page;
+    private bool Shows(SettingsPage page) => PageHost.Content is PageBase shown && shown.PageId == _page && shown.Holds(page);
 
     /// <summary>What the search box suggests for <paramref name="text"/>: the matching settings, or a line saying none match.</summary>
     internal void ShowResults(string text)

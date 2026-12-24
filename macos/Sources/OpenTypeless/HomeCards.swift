@@ -490,11 +490,11 @@ private struct ModeStripCell: View {
                     title.fitProbe(item.title, .rowTitle, expected: item.isOwn)
                     caption.fitProbe(item.caption, .detail)
                 }
-                Spacer(minLength: 0)
             }
             .padding(.leading, Sheet.panelInset - Space.xs)
             .padding(.trailing, Space.xs)
-            .frame(maxWidth: .infinity, minHeight: StripLines.line - 2 * Space.xs)
+            // No spacer at the end: the gap before it would take what `need` counts for the name.
+            .frame(maxWidth: .infinity, minHeight: StripLines.line - 2 * Space.xs, alignment: .leading)
         }
         .buttonStyle(HoverButtonStyle())
         .padding(Space.xs)

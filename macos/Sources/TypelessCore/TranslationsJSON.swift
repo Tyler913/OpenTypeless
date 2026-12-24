@@ -11647,9 +11647,180 @@ extension Translations {
     "ko": "1분 더, 7분 정도요.",
     "es": "Un minuto más, unos siete.",
     "pt": "Um minuto a mais, uns sete.",
-    "ru": "На минуту дольше, около семи.",
-    "fr": "Une minute de plus, environ sept.",
+    "ru": "На минуту дольше, около пяти.",
+    "fr": "Une minute de plus, environ quatre.",
     "de": "Eine Minute länger, also etwa sieben."
+  },
+  "Answers above the capsule": {
+    "ja": "カプセルの上に答えを表示",
+    "ko": "캡슐 위에 답변 표시",
+    "es": "Responde sobre la cápsula",
+    "pt": "Responde acima da cápsula",
+    "ru": "Ответ над капсулой",
+    "fr": "Répond au-dessus de la capsule",
+    "de": "Antwortet über der Kapsel"
+  },
+  "Asked lately": {
+    "ja": "最近の質問",
+    "ko": "최근 질문",
+    "es": "Preguntas recientes",
+    "pt": "Perguntas recentes",
+    "ru": "Недавние вопросы",
+    "fr": "Questions récentes",
+    "de": "Zuletzt gefragt"
+  },
+  "Change a few words": {
+    "ja": "少し書き換えてみる",
+    "ko": "몇 단어 바꿔 보기",
+    "es": "Cambia algunas palabras",
+    "pt": "Mude algumas palavras",
+    "ru": "Измените пару слов",
+    "fr": "Changez quelques mots",
+    "de": "Ändere ein paar Wörter"
+  },
+  "Click to rename": {
+    "ja": "クリックして名前を変更",
+    "ko": "클릭하여 이름 변경",
+    "es": "Haz clic para cambiar el nombre",
+    "pt": "Clique para renomear",
+    "ru": "Нажмите, чтобы переименовать",
+    "fr": "Cliquez pour renommer",
+    "de": "Zum Umbenennen klicken"
+  },
+  "Filled in": {
+    "ja": "入力済み",
+    "ko": "입력됨",
+    "es": "Rellenado",
+    "pt": "Preenchido",
+    "ru": "Заполнено",
+    "fr": "Rempli",
+    "de": "Ausgefüllt"
+  },
+  "Give it a key, or an app that uses it.": {
+    "ja": "キーを設定するか、使うアプリを選んでください。",
+    "ko": "키를 지정하거나 이 모드를 쓸 앱을 선택하세요.",
+    "es": "Dale una tecla o una app que lo use.",
+    "pt": "Dê a ele uma tecla ou um app que o use.",
+    "ru": "Назначьте клавишу или приложение, где он работает.",
+    "fr": "Donnez-lui une touche, ou une app qui l’utilise.",
+    "de": "Gib ihm eine Taste oder eine App, die ihn nutzt."
+  },
+  "Goes with the question": {
+    "ja": "質問と一緒に送信",
+    "ko": "질문과 함께 전송",
+    "es": "Va con la pregunta",
+    "pt": "Vai com a pergunta",
+    "ru": "Отправляется с вопросом",
+    "fr": "Envoyé avec la question",
+    "de": "Geht mit der Frage mit"
+  },
+  "Hold {0} and ask; the answer shows above the capsule. You can follow up.": {
+    "ja": "{0} を押したまま質問すると、カプセルの上に答えが表示されます。続けて質問もできます。",
+    "ko": "{0} 키를 누른 채 질문하면 캡슐 위에 답변이 표시됩니다. 이어서 물을 수도 있습니다.",
+    "es": "Mantén {0} y pregunta; la respuesta aparece sobre la cápsula. Puedes seguir preguntando.",
+    "pt": "Segure {0} e pergunte; a resposta aparece acima da cápsula. Você pode continuar perguntando.",
+    "ru": "Удерживайте {0} и спросите — ответ появится над капсулой. Можно спросить ещё.",
+    "fr": "Maintenez {0} et posez votre question ; la réponse s’affiche au-dessus de la capsule. Vous pouvez enchaîner.",
+    "de": "Halte {0} gedrückt und frag; die Antwort erscheint über der Kapsel. Du kannst nachfragen."
+  },
+  "Hold {0} and speak, press {1}, and the text is written this way.": {
+    "ja": "{0} を押しながら話し、{1} を押すと、この書き方で入力されます。",
+    "ko": "{0} 키를 누른 채 말하고 {1} 키를 누르면 이 방식으로 작성됩니다.",
+    "es": "Mantén {0} y habla, pulsa {1} y el texto se escribe así.",
+    "pt": "Segure {0} e fale, pressione {1} e o texto é escrito assim.",
+    "ru": "Удерживайте {0} и говорите, нажмите {1} — текст будет написан так.",
+    "fr": "Maintenez {0} et parlez, appuyez sur {1} : le texte est écrit ainsi.",
+    "de": "Halte {0} gedrückt und sprich, drück {1}, und der Text wird so geschrieben."
+  },
+  "Hold {0} and speak; let go, and the text goes in at the cursor, cleaned up.": {
+    "ja": "{0} を押しながら話し、離すと、整形された文章がカーソル位置に入ります。",
+    "ko": "{0} 키를 누른 채 말하고 떼면 다듬어진 텍스트가 커서 위치에 입력됩니다.",
+    "es": "Mantén {0} y habla; al soltar, el texto entra en el cursor, ya limpio.",
+    "pt": "Segure {0} e fale; ao soltar, o texto entra no cursor, já limpo.",
+    "ru": "Удерживайте {0} и говорите; отпустите — очищенный текст появится у курсора.",
+    "fr": "Maintenez {0} et parlez ; relâchez, et le texte nettoyé s’insère au curseur.",
+    "de": "Halte {0} gedrückt und sprich; lass los, und der bereinigte Text steht am Cursor."
+  },
+  "Hold {0} and speak; let go, and the text goes in, written this way.": {
+    "ja": "{0} を押しながら話し、離すと、この書き方で入力されます。",
+    "ko": "{0} 키를 누른 채 말하고 떼면 이 방식으로 작성된 텍스트가 입력됩니다.",
+    "es": "Mantén {0} y habla; al soltar, el texto entra escrito así.",
+    "pt": "Segure {0} e fale; ao soltar, o texto entra escrito assim.",
+    "ru": "Удерживайте {0} и говорите; отпустите — текст появится, написанный так.",
+    "fr": "Maintenez {0} et parlez ; relâchez, et le texte s’insère, écrit ainsi.",
+    "de": "Halte {0} gedrückt und sprich; lass los, und der Text steht da, so geschrieben."
+  },
+  "It's off: neither its keys nor its apps run it.": {
+    "ja": "オフです。キーでもアプリでも使われません。",
+    "ko": "꺼져 있습니다. 키로도 앱에서도 실행되지 않습니다.",
+    "es": "Está desactivado: ni sus teclas ni sus apps lo usan.",
+    "pt": "Está desativado: nem as teclas nem os apps o usam.",
+    "ru": "Выключен: не работает ни по клавишам, ни в приложениях.",
+    "fr": "Désactivé : ni ses touches ni ses apps ne le lancent.",
+    "de": "Er ist aus: Weder seine Tasten noch seine Apps starten ihn."
+  },
+  "Keys": {
+    "ja": "キー",
+    "ko": "키",
+    "es": "Teclas",
+    "pt": "Teclas",
+    "ru": "Клавиши",
+    "fr": "Touches",
+    "de": "Tasten"
+  },
+  "Say how to change it": {
+    "ja": "どう直すかを話す",
+    "ko": "어떻게 바꿀지 말하기",
+    "es": "Di cómo cambiarlo",
+    "pt": "Diga como mudar",
+    "ru": "Скажите, что изменить",
+    "fr": "Dites comment le changer",
+    "de": "Sag, was sich ändern soll"
+  },
+  "Try it, and the result shows here.": {
+    "ja": "試すと、ここに結果が表示されます。",
+    "ko": "시험해 보면 결과가 여기에 표시됩니다.",
+    "es": "Pruébalo y el resultado aparece aquí.",
+    "pt": "Teste e o resultado aparece aqui.",
+    "ru": "Попробуйте — результат появится здесь.",
+    "fr": "Essayez, et le résultat s’affiche ici.",
+    "de": "Probier es aus, das Ergebnis erscheint hier."
+  },
+  "Use your last dictation": {
+    "ja": "前回の音声入力を使う",
+    "ko": "마지막 받아쓰기 사용",
+    "es": "Usar tu último dictado",
+    "pt": "Usar seu último ditado",
+    "ru": "Взять последнюю диктовку",
+    "fr": "Utiliser votre dernière dictée",
+    "de": "Letztes Diktat verwenden"
+  },
+  "What to ask": {
+    "ja": "質問の例",
+    "ko": "물어볼 만한 것",
+    "es": "Qué preguntar",
+    "pt": "O que perguntar",
+    "ru": "Что спросить",
+    "fr": "Quoi demander",
+    "de": "Was du fragen kannst"
+  },
+  "What you ask": {
+    "ja": "質問",
+    "ko": "질문",
+    "es": "Lo que preguntas",
+    "pt": "O que você pergunta",
+    "ru": "Ваш вопрос",
+    "fr": "Votre question",
+    "de": "Deine Frage"
+  },
+  "When some text is selected as you ask, the question is about it: it goes to the clean-up provider with the question, and is never replaced.": {
+    "ja": "質問するときに文章を選択していると、その文章についての質問になります。選択した文章は質問と一緒に整形プロバイダーへ送られ、置き換えられることはありません。",
+    "ko": "질문할 때 텍스트가 선택되어 있으면 그 텍스트에 대한 질문이 됩니다. 선택한 텍스트는 질문과 함께 다듬기 제공업체로 전송되며, 절대 바뀌지 않습니다.",
+    "es": "Si hay texto seleccionado al preguntar, la pregunta trata sobre él: se envía con la pregunta al proveedor de limpieza y nunca se reemplaza.",
+    "pt": "Se houver texto selecionado ao perguntar, a pergunta é sobre ele: ele vai com a pergunta ao provedor de limpeza e nunca é substituído.",
+    "ru": "Если при вопросе выделен текст, вопрос будет о нём: он отправляется вместе с вопросом поставщику очистки и никогда не заменяется.",
+    "fr": "Si du texte est sélectionné quand vous posez la question, elle porte sur lui : il est envoyé avec la question au fournisseur de nettoyage et n’est jamais remplacé.",
+    "de": "Ist beim Fragen Text markiert, geht es in der Frage um ihn: Er wird mit der Frage an deinen Bereinigungsanbieter geschickt und nie ersetzt."
   }
 }
 

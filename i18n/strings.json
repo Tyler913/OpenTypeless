@@ -449,24 +449,6 @@
     "fr": "pas encore téléchargée",
     "de": "noch nicht geladen"
   },
-  "Less": {
-    "ja": "少",
-    "ko": "적음",
-    "es": "Menos",
-    "pt": "Menos",
-    "ru": "Меньше",
-    "fr": "Moins",
-    "de": "Weniger"
-  },
-  "More": {
-    "ja": "多",
-    "ko": "많음",
-    "es": "Más",
-    "pt": "Mais",
-    "ru": "Больше",
-    "fr": "Plus",
-    "de": "Mehr"
-  },
   "{0}: no dictation": {
     "ja": "{0}：音声入力なし",
     "ko": "{0}: 받아쓰기 없음",
@@ -5309,33 +5291,6 @@
     "fr": "{0} dépensés ce mois-ci",
     "de": "{0} diesen Monat ausgegeben"
   },
-  "This month {0} · No limit ›": {
-    "ja": "今月 {0} · 上限なし ›",
-    "ko": "이번 달 {0} · 한도 없음 ›",
-    "es": "Este mes {0} · Sin límite ›",
-    "pt": "Este mês {0} · Sem limite ›",
-    "ru": "В этом месяце {0} · Без лимита ›",
-    "fr": "Ce mois-ci {0} · Sans plafond ›",
-    "de": "Diesen Monat {0} · Kein Limit ›"
-  },
-  "This month · Limit {0}, {1} used ›": {
-    "ja": "今月 · 上限 {0}、{1} 使用済み ›",
-    "ko": "이번 달 · 한도 {0}, {1} 사용 ›",
-    "es": "Este mes · Límite {0}, {1} usados ›",
-    "pt": "Este mês · Limite {0}, {1} usados ›",
-    "ru": "В этом месяце · Лимит {0}, потрачено {1} ›",
-    "fr": "Ce mois-ci · Plafond {0}, {1} utilisés ›",
-    "de": "Diesen Monat · Limit {0}, {1} verbraucht ›"
-  },
-  "See the spending and the monthly limit": {
-    "ja": "費用と月の上限を表示",
-    "ko": "비용과 월 한도 보기",
-    "es": "Ver el gasto y el límite mensual",
-    "pt": "Ver os gastos e o limite mensal",
-    "ru": "Показать расходы и месячный лимит",
-    "fr": "Voir les dépenses et le plafond mensuel",
-    "de": "Kosten und Monatslimit ansehen"
-  },
   "{0}% of your {1} limit": {
     "ja": "上限 {1} の {0}%",
     "ko": "한도 {1}의 {0}%",
@@ -5524,15 +5479,6 @@
     "ru": "«На этом Mac» — это встроенное в macOS распознавание речи: без API-ключа, и запись никуда не уходит. Речевая модель языка загружается при первом использовании. Для обработки текста по-прежнему нужен провайдер ниже; без него текст вставляется как распознан.",
     "fr": "« Sur ce Mac » utilise la reconnaissance vocale intégrée à macOS : aucune clé API, et votre enregistrement ne le quitte jamais. Le modèle vocal d’une langue est téléchargé la première fois que vous l’utilisez. Le nettoyage utilise toujours son fournisseur ci-dessous ; sans lui, le texte est inséré tel que reconnu.",
     "de": "„Auf diesem Mac“ nutzt die in macOS integrierte Spracherkennung: kein API-Schlüssel, und deine Aufnahme verlässt ihn nie. Das Sprachmodell einer Sprache wird beim ersten Gebrauch geladen. Die Bereinigung nutzt weiterhin ihren Anbieter unten; ohne ihn wird der Text so eingefügt, wie er erkannt wurde."
-  },
-  "Providers lists the ones you use or set up: open one to enter its key and address, test it or remove it. The rest are in More providers, each with Add.": {
-    "ja": "「プロバイダ」には使用中のものと設定済みのものが並びます。開くとキーとアドレスの入力、テスト、削除ができます。ほかは「ほかのプロバイダ」にあり、それぞれ「追加」で加えられます。",
-    "ko": "‘제공업체’에는 사용 중이거나 설정한 제공업체가 표시됩니다. 하나를 열어 키와 주소를 입력하고, 테스트하거나 제거할 수 있습니다. 나머지는 ‘다른 제공업체’에 있으며 ‘추가’로 추가합니다.",
-    "es": "Proveedores muestra los que usas o has configurado: abre uno para introducir su clave y su dirección, probarlo o quitarlo. Los demás están en Más proveedores, cada uno con Añadir.",
-    "pt": "Provedores mostra os que você usa ou configurou: abra um para informar a chave e o endereço, testá-lo ou removê-lo. Os outros ficam em Mais provedores, cada um com Adicionar.",
-    "ru": "В «Провайдерах» — те, что вы используете или настроили: откройте любой, чтобы ввести ключ и адрес, проверить его или удалить. Остальные — в «Других провайдерах», у каждого есть кнопка «Добавить».",
-    "fr": "Fournisseurs liste ceux que vous utilisez ou avez configurés : ouvrez-en un pour saisir sa clé et son adresse, le tester ou le retirer. Les autres sont sous Autres fournisseurs, chacun avec Ajouter.",
-    "de": "Unter „Anbieter“ stehen die, die du nutzt oder eingerichtet hast: Öffne einen, um Schlüssel und Adresse einzugeben, ihn zu testen oder zu entfernen. Die übrigen stehen unter „Weitere Anbieter“, jeder mit „Hinzufügen“."
   },
   "Providers lists the ones you use or set up: open one to enter its key and address, test it or remove it. The rest are under Add provider, each with Add.": {
     "ja": "「プロバイダ」には使用中のものと設定済みのものが並びます。開くとキーとアドレスの入力、テスト、削除ができます。ほかは「プロバイダを追加」にあり、それぞれ「追加」で加えられます。",
@@ -7235,15 +7181,6 @@
     "fr": "{0} jours d’affilée",
     "de": "{0} Tage in Folge"
   },
-  "No terms yet": {
-    "ja": "まだ語句はありません",
-    "ko": "아직 용어가 없습니다",
-    "es": "Aún no hay términos",
-    "pt": "Nenhum termo ainda",
-    "ru": "Терминов пока нет",
-    "fr": "Aucun terme pour l’instant",
-    "de": "Noch keine Begriffe"
-  },
   "1 term": {
     "ja": "1 語句",
     "ko": "용어 1개",
@@ -7270,24 +7207,6 @@
     "ru": "{0} не используется",
     "fr": "Non utilisés : {0}",
     "de": "{0} nicht in Verwendung"
-  },
-  "1 snippet": {
-    "ja": "スニペット 1 件",
-    "ko": "스니펫 1개",
-    "es": "1 fragmento",
-    "pt": "1 atalho de texto",
-    "ru": "1 фрагмент",
-    "fr": "1 extrait",
-    "de": "1 Textbaustein"
-  },
-  "{0} snippets": {
-    "ja": "スニペット {0} 件",
-    "ko": "스니펫 {0}개",
-    "es": "{0} fragmentos",
-    "pt": "{0} atalhos de texto",
-    "ru": "Фрагментов: {0}",
-    "fr": "{0} extraits",
-    "de": "{0} Textbausteine"
   },
   "Different clean-up and layout for the apps you dictate into": {
     "ja": "音声入力するアプリごとに、整形とレイアウトを変える",
@@ -7820,24 +7739,6 @@
     "fr": "Hébergeur automatique",
     "de": "Host automatisch"
   },
-  "Your voice": {
-    "ja": "あなたの声",
-    "ko": "내 목소리",
-    "es": "Tu voz",
-    "pt": "Sua voz",
-    "ru": "Ваш голос",
-    "fr": "Votre voix",
-    "de": "Deine Stimme"
-  },
-  "At the cursor": {
-    "ja": "カーソル位置",
-    "ko": "커서 위치",
-    "es": "En el cursor",
-    "pt": "No cursor",
-    "ru": "У курсора",
-    "fr": "Au curseur",
-    "de": "Am Cursor"
-  },
   "Choose the backup…": {
     "ja": "予備を選ぶ…",
     "ko": "예비 모델 선택…",
@@ -7864,15 +7765,6 @@
     "ru": "По факту списания",
     "fr": "Selon la facturation",
     "de": "Wie berechnet"
-  },
-  "Prices": {
-    "ja": "価格",
-    "ko": "가격",
-    "es": "Precios",
-    "pt": "Preços",
-    "ru": "Цены",
-    "fr": "Prix",
-    "de": "Preise"
   },
   "{0} has no price, so it isn't counted": {
     "ja": "{0} は価格が未入力のため、集計されません",
@@ -8017,15 +7909,6 @@
     "ru": "Другие параметры",
     "fr": "Plus d’options",
     "de": "Weitere Optionen"
-  },
-  "OpenRouter's prices are live; enter other providers' prices under each step's More options.": {
-    "ja": "OpenRouter の料金はリアルタイムです。ほかのプロバイダの料金は各ステップの「その他のオプション」で入力します。",
-    "ko": "OpenRouter 가격은 실시간으로 반영됩니다. 다른 제공업체의 가격은 각 단계의 \"추가 옵션\"에서 입력하세요.",
-    "es": "Los precios de OpenRouter se actualizan al momento; los de otros proveedores se introducen en Más opciones de cada paso.",
-    "pt": "Os preços do OpenRouter são atualizados em tempo real; os de outros provedores são informados em Mais opções de cada etapa.",
-    "ru": "Цены OpenRouter обновляются в реальном времени; цены других провайдеров вводятся в «Других параметрах» каждого шага.",
-    "fr": "Les prix d’OpenRouter sont à jour en direct ; ceux des autres fournisseurs se saisissent dans Plus d’options de chaque étape.",
-    "de": "Die Preise von OpenRouter sind tagesaktuell; die anderer Anbieter trägst du unter „Weitere Optionen“ des jeweiligen Schritts ein."
   },
   "How it works": {
     "ja": "使い方",
@@ -9620,33 +9503,6 @@
     "fr": "Dicter",
     "de": "Diktieren"
   },
-  "Hold {0}": {
-    "ja": "{0} を押したまま",
-    "ko": "{0} 누른 채로",
-    "es": "Mantén {0}",
-    "pt": "Segure {0}",
-    "ru": "Удерживайте {0}",
-    "fr": "Maintenez {0}",
-    "de": "Halte {0}"
-  },
-  "Hold {0} to talk · tap for hands-free · Esc cancels": {
-    "ja": "{0} を押したまま話す · タップでハンズフリー · Esc でキャンセル",
-    "ko": "{0} 누른 채 말하기 · 탭하면 핸즈프리 · Esc로 취소",
-    "es": "Mantén {0} para hablar · toca para manos libres · Esc cancela",
-    "pt": "Segure {0} para falar · toque para mãos livres · Esc cancela",
-    "ru": "Удерживайте {0} и говорите · нажатие — без рук · Esc — отмена",
-    "fr": "Maintenez {0} pour parler · un appui pour mains libres · Échap annule",
-    "de": "Halte {0} zum Sprechen · tippe für freihändig · Esc bricht ab"
-  },
-  "How it works ›": {
-    "ja": "使い方 ›",
-    "ko": "사용 방법 ›",
-    "es": "Cómo funciona ›",
-    "pt": "Como funciona ›",
-    "ru": "Как это работает ›",
-    "fr": "Fonctionnement ›",
-    "de": "So funktioniert’s ›"
-  },
   "Set a key": {
     "ja": "キーを設定",
     "ko": "키 설정",
@@ -10295,15 +10151,6 @@
     "fr": "Nouveau mode",
     "de": "Neuer Modus"
   },
-  "New “{0}”": {
-    "ja": "新しい「{0}」",
-    "ko": "새 “{0}”",
-    "es": "Nuevo «{0}»",
-    "pt": "Novo “{0}”",
-    "ru": "Новый «{0}»",
-    "fr": "Nouveau « {0} »",
-    "de": "Neu: „{0}“"
-  },
   "Set in Modes": {
     "ja": "「モード」で設定",
     "ko": "모드에서 설정",
@@ -10393,24 +10240,6 @@
     "ru": "Ваши режимы",
     "fr": "Vos modes",
     "de": "Deine Modi"
-  },
-  "Your modes · {0} of {1}": {
-    "ja": "自分のモード · {1} 個中 {0} 個",
-    "ko": "내 모드 · {1}개 중 {0}개",
-    "es": "Tus modos · {0} de {1}",
-    "pt": "Seus modos · {0} de {1}",
-    "ru": "Ваши режимы · {0} из {1}",
-    "fr": "Vos modes · {0} sur {1}",
-    "de": "Deine Modi · {0} von {1}"
-  },
-  "{0} of {1} modes": {
-    "ja": "{1} 個中 {0} 個のモード",
-    "ko": "모드 {1}개 중 {0}개",
-    "es": "{0} de {1} modos",
-    "pt": "{0} de {1} modos",
-    "ru": "{0} из {1} режимов",
-    "fr": "{0} modes sur {1}",
-    "de": "{0} von {1} Modi"
   },
   "Mode": {
     "ja": "モード",
@@ -10799,15 +10628,6 @@
     "fr": "Touche de Demander",
     "de": "Taste für Fragen"
   },
-  "Back": {
-    "ja": "戻る",
-    "ko": "뒤로",
-    "es": "Atrás",
-    "pt": "Voltar",
-    "ru": "Назад",
-    "fr": "Retour",
-    "de": "Zurück"
-  },
   "Getting the models…": {
     "ja": "モデルを取得中…",
     "ko": "모델을 가져오는 중…",
@@ -10853,15 +10673,6 @@
     "fr": "Dans {0} et {1} de plus",
     "de": "In {0} und {1} weiteren"
   },
-  "Opens its page": {
-    "ja": "ページを開きます",
-    "ko": "페이지를 엽니다",
-    "es": "Abre su página",
-    "pt": "Abre a página",
-    "ru": "Открывает страницу",
-    "fr": "Ouvre sa page",
-    "de": "Öffnet die Seite dazu"
-  },
   "Remove from {0}": {
     "ja": "{0} から外す",
     "ko": "{0}에서 제거",
@@ -10897,15 +10708,6 @@
     "ru": "Нажатие — без рук",
     "fr": "Appuyer : mains libres",
     "de": "Tippen für freihändig"
-  },
-  "What it does": {
-    "ja": "すること",
-    "ko": "하는 일",
-    "es": "Qué hace",
-    "pt": "O que faz",
-    "ru": "Что делает",
-    "fr": "Ce qu’il fait",
-    "de": "Was er tut"
   },
   "{0} is {1}'s. Clean-up uses {2} now, so this mode uses the clean-up's model.": {
     "ja": "{0} は {1} のモデルです。整形はいま {2} を使っているため、このモードは整形のモデルを使います。",
@@ -10960,15 +10762,6 @@
     "ru": "Попробовать",
     "fr": "Essayer",
     "de": "Ausprobieren"
-  },
-  "Runs this text as a dictation would go. It starts with your last dictation as it was said, and you can change it. Nothing is sent until you press the button. The result isn't inserted or kept in History, and it's copied only when you press Copy; its cost counts in the month's spend.": {
-    "ja": "このテキストを音声入力と同じように処理します。最初は前回の音声入力が話したまま入っていて、書き換えられます。ボタンを押すまで何も送信されません。結果は挿入されず、履歴にも残りません。コピーされるのは「コピー」を押したときだけです。費用は今月の費用に含まれます。",
-    "ko": "이 텍스트를 받아쓰기와 똑같이 처리합니다. 처음에는 마지막 받아쓰기가 말한 그대로 들어 있고, 바꿀 수 있습니다. 버튼을 누르기 전에는 아무것도 전송되지 않습니다. 결과는 삽입하지 않고 기록에도 남기지 않으며, “복사하기”를 눌러야만 복사됩니다. 비용은 이번 달 비용에 포함됩니다.",
-    "es": "Procesa este texto como un dictado. Empieza con tu último dictado tal como se dijo, y puedes cambiarlo. No se envía nada hasta que pulsas el botón. El resultado no se inserta ni se guarda en el Historial, y solo se copia si pulsas Copiar; su coste cuenta en el gasto del mes.",
-    "pt": "Processa este texto como um ditado. Começa com o seu último ditado como foi dito, e você pode mudá-lo. Nada é enviado até você clicar no botão. O resultado não é inserido nem guardado no Histórico, e só é copiado se você clicar em Copiar; o custo entra nos gastos do mês.",
-    "ru": "Обрабатывает этот текст так же, как диктовку. Сначала здесь ваша последняя диктовка, как она была сказана; её можно изменить. Ничего не отправляется, пока вы не нажмёте кнопку. Результат не вставляется и не попадает в Историю, а копируется, только если нажать «Копировать»; его стоимость входит в расходы за месяц.",
-    "fr": "Traite ce texte comme une dictée. Il commence par votre dernière dictée telle que dite, et vous pouvez le modifier. Rien n’est envoyé tant que vous n’appuyez pas sur le bouton. Le résultat n’est ni inséré ni gardé dans l’Historique, et n’est copié que si vous appuyez sur Copier ; son coût compte dans les dépenses du mois.",
-    "de": "Verarbeitet diesen Text wie ein Diktat. Am Anfang steht hier dein letztes Diktat, wie gesagt; du kannst es ändern. Gesendet wird erst, wenn du auf die Schaltfläche klickst. Das Ergebnis wird nicht eingefügt und nicht im Verlauf gespeichert, und kopiert wird es nur, wenn du auf „Kopieren“ klickst; die Kosten zählen zu den Kosten des Monats."
   },
   "Changed since — try again": {
     "ja": "その後に変更されています。もう一度試してください",
@@ -11321,51 +11114,6 @@
     "fr": "Toujours l’écrire correctement",
     "de": "Immer richtig schreiben"
   },
-  "always right": {
-    "ja": "必ず正しく",
-    "ko": "항상 정확히",
-    "es": "siempre bien",
-    "pt": "sempre certo",
-    "ru": "всегда верно",
-    "fr": "toujours juste",
-    "de": "immer richtig"
-  },
-  "Heard": {
-    "ja": "聞こえた言葉",
-    "ko": "들린 말",
-    "es": "Oído",
-    "pt": "Ouvido",
-    "ru": "Услышано",
-    "fr": "Entendu",
-    "de": "Gehört"
-  },
-  "Written": {
-    "ja": "書いた文字",
-    "ko": "적은 글",
-    "es": "Escrito",
-    "pt": "Escrito",
-    "ru": "Записано",
-    "fr": "Écrit",
-    "de": "Geschrieben"
-  },
-  "ask cloud to open the pull request on get hub": {
-    "ja": "クロードにギットハブでプルリクエストを開いてもらって",
-    "ko": "클로드한테 깃 허브에 풀 리퀘스트 열어 달라고 해 줘",
-    "es": "pídele a cloud que abra la pull request en get hub",
-    "pt": "pede pro cloud abrir o pull request no get hub",
-    "ru": "попроси клода открыть пул-реквест на гитхабе",
-    "fr": "demande à claude d’ouvrir la pull request sur guitte hub",
-    "de": "bitte cloud den pull request auf get hub zu öffnen"
-  },
-  "Ask Claude to open the pull request on GitHub.": {
-    "ja": "Claude に GitHub でプルリクエストを開いてもらって。",
-    "ko": "Claude한테 GitHub에 풀 리퀘스트 열어 달라고 해 줘.",
-    "es": "Pídele a Claude que abra la pull request en GitHub.",
-    "pt": "Pede pro Claude abrir o pull request no GitHub.",
-    "ru": "Попроси Claude открыть пул-реквест на GitHub.",
-    "fr": "Demande à Claude d’ouvrir la pull request sur GitHub.",
-    "de": "Bitte Claude, den Pull Request auf GitHub zu öffnen."
-  },
   "Always get “{0}” right": {
     "ja": "「{0}」を必ず正しく書く",
     "ko": "“{0}” 항상 정확하게 쓰기",
@@ -11482,15 +11230,6 @@
     "ru": "Встречу перенесли на четверг, на три часа.",
     "fr": "La réunion est reportée à jeudi, à 15 heures.",
     "de": "Das Treffen ist jetzt am Donnerstag um drei."
-  },
-  "Hold {0} and ask a question; the answer shows above the capsule.": {
-    "ja": "{0} を押したまま質問を話すと、カプセルの上に答えが表示されます。",
-    "ko": "{0} 키를 누른 채 질문을 말하면 캡슐 위에 답변이 표시됩니다.",
-    "es": "Mantén pulsada {0} y haz una pregunta; la respuesta aparece sobre la cápsula.",
-    "pt": "Segure {0} e faça uma pergunta; a resposta aparece acima da cápsula.",
-    "ru": "Удерживайте {0} и задайте вопрос — ответ появится над капсулой.",
-    "fr": "Maintenez {0} et posez une question ; la réponse s’affiche au-dessus de la capsule.",
-    "de": "Halte {0} gedrückt und stell eine Frage; die Antwort erscheint über der Kapsel."
   },
   "Set a key, hold it and ask a question; the answer shows above the capsule.": {
     "ja": "キーを設定し、押したまま質問を話すと、カプセルの上に答えが表示されます。",

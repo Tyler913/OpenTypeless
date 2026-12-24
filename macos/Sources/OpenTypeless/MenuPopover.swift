@@ -1097,6 +1097,22 @@ private struct StatusMark: View {
     }
 }
 
+extension RecentStamp {
+    /// A row's short stamp in the app's language (see `Locale.app`): "9:04 PM", "Yesterday", "Wed", "Dec 4",
+    /// "Dec 25, 2025"; in German "21:04", "Gestern", "Mi.", "4. Dez.", in Chinese "21:04", "昨天", "周三", "12月4日". The panel's
+    /// Recent and Ask's Asked lately (4.0).
+    static func text(of date: Date, now: Date = Date()) -> String {
+        let stamp = RecentStamp(date, now: now, calendar: .current)
+        switch stamp.kind {
+        case .time: return date.appFormatted(time: .shortened)
+        case .yesterday: return L("昨天", "Yesterday")
+        case .weekday: return date.formatted(.dateTime.weekday(.abbreviated).locale(.app))
+        case .monthDay: return date.formatted(.dateTime.month(.abbreviated).day().locale(.app))
+        case .monthDayYear: return date.formatted(.dateTime.year().month(.abbreviated).day().locale(.app))
+        }
+    }
+}
+
 /// A dictation in one line, Maccy-dense: its text truncated at the end and a short stamp at the trailing edge
 /// (`RecentStamp`: the time today, "Yesterday", the weekday this week, else the date), so the text keeps the room. Under
 /// the pointer (and once copied) the stamp gives way to the copy glyph (and then the check): "Click to copy" says it for
@@ -1116,19 +1132,6 @@ private struct RecentRow: View {
         return shown + "\n" + meta.joined(separator: " · ")
     }
 
-    /// The row's short stamp in the app's language (see `Locale.app`): "9:04 PM", "Yesterday", "Wed", "Dec 4",
-    /// "Dec 25, 2025"; in German "21:04", "Gestern", "Mi.", "4. Dez.", in Chinese "21:04", "昨天", "周三", "12月4日".
-    static func stamp(of date: Date, now: Date = Date()) -> String {
-        let stamp = RecentStamp(date, now: now, calendar: .current)
-        switch stamp.kind {
-        case .time: return date.appFormatted(time: .shortened)
-        case .yesterday: return L("昨天", "Yesterday")
-        case .weekday: return date.formatted(.dateTime.weekday(.abbreviated).locale(.app))
-        case .monthDay: return date.formatted(.dateTime.month(.abbreviated).day().locale(.app))
-        case .monthDayYear: return date.formatted(.dateTime.year().month(.abbreviated).day().locale(.app))
-        }
-    }
-
     var body: some View {
         let glyph = copied || hovering
         HStack(spacing: Space.s) {
@@ -1141,7 +1144,7 @@ private struct RecentRow: View {
                 .foregroundStyle(.primary)
                 .frame(maxWidth: .infinity, alignment: .leading)
             ZStack(alignment: .trailing) {
-                Text(Self.stamp(of: record.date))
+                Text(RecentStamp.text(of: record.date))
                     .textStyle(.caption, numeric: true)
                     .foregroundStyle(Sheet.secondary)
                     .lineLimit(1)

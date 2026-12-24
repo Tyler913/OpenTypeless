@@ -111,9 +111,12 @@ final class HotkeyRecorder: ObservableObject {
     }
 }
 
+/// Modes (4.0, WO-216): one view, as History: the modes in a list (the built-in ones, the speaker's own, New mode, and the keys
+/// at its foot), the chosen one's pane beside it, or in its place where the window is narrow (`ListDetail`). Only the chosen
+/// one's pane is built. The keys themselves are set here, in the panes and on Keys. Windows: `ShortcutPage`.
 struct ShortcutPage: View {
     @ObservedObject var settings: AppSettings
-    /// The landings, which close a mode's editor; and the way back from it, which is one.
+    /// The landings, which choose a mode.
     @ObservedObject var navigation: SettingsNavigation
     @StateObject private var recorder = HotkeyRecorder()
     /// Records the actions' shortcuts; `recordingAction` says whose.
@@ -121,66 +124,54 @@ struct ShortcutPage: View {
     @State private var recordingAction: ShortcutAction?
     /// Whether the dictation key is held down now, so its chip can show it: live proof the key works.
     @StateObject private var held = HeldKeyWatcher()
-    /// The Modes card's own rows (Ask's, Edit selection's and Translate's), which stack their keys together or not at all
-    /// (WO-123).
-    @StateObject private var modeFamily = RowFamily()
-    /// The speaker's modes' rows (WO-133): a family of their own, so their switches line up with each other.
-    @StateObject private var customFamily = RowFamily()
-    /// Undo for a deleted mode of the speaker's own (WO-125), in the Modes card's foot.
+    /// Undo for a deleted mode of the speaker's own (WO-125), at the end of the list.
     @ObservedObject private var undo = UndoFootModel.keys
-    /// The mode of the speaker's own whose editor is in the page's place (WO-170); nil: the page, or `opened`.
-    @State private var editing: ModeEdited?
-    /// The built-in mode whose page is in the page's place (WO-194).
-    @State private var opened: HomeMode?
-    /// How far the rows were scrolled when one of them was opened; nil: it was opened from elsewhere.
-    @State private var rowsOffset: CGFloat?
-    /// Dictate's trial is running: Esc stops it before it goes back.
-    @State private var tries = false
-    /// The row that has the keyboard focus after its page closed: a mode's ID (`rowID` of a built-in one), or `Self.newMode`.
-    @FocusState private var focusedRow: String?
+    /// What's chosen in the list; `shown` is what's there of it.
+    @State private var pick: ModePick
+    /// Where the list and the pane go one at a time, whether it's the pane.
+    @State private var detailAlone: Bool
+    /// The mode just made, while it's the one chosen.
+    @State private var fresh: Fresh?
     /// New mode's chooser is open (WO-188).
     @State private var choosesMode = false
+    /// The mode being dragged.
+    @State private var drag: ModeDrag?
+    @FocusState private var listFocused: Bool
 
-    /// A mode whose editor is open, and whether it was just made.
-    private struct ModeEdited: Equatable {
+    /// A mode just made: its name takes the keyboard.
+    private struct Fresh: Equatable {
         let id: String
-        var isNew = false
         /// The mode as it was made, when it was made blank (WO-188): left without an instruction, it isn't kept.
         var blank: CustomMode?
     }
 
-    /// The modes with a page of their own besides the speaker's, in the Modes card's order.
-    private static let builtIn: [HomeMode] = [.dictate, .ask, .editSelection, .translate]
+    /// A mode of the speaker's own on its way to another place in the list.
+    private struct ModeDrag: Equatable {
+        let id: String
+        let from: Int
+        var offset: CGFloat
 
-    /// On the rows, or on the mode's page a landing asks for (Home's tiles, search, AI providers' and Style's strength), so the
-    /// rows don't show first.
+        /// The place it would take if it were let go now, among `count`.
+        func place(among count: Int) -> Int {
+            min(max(from + Int((offset / ModeListMetrics.row).rounded()), 0), max(0, count - 1))
+        }
+    }
+
+    /// On what a landing asks for (Home, search, a link, AI providers' and Style's strength), else on what was chosen last while
+    /// the app runs, else on Dictate.
     init(settings: AppSettings, navigation: SettingsNavigation) {
         self.settings = settings
         self.navigation = navigation
-        let anchor = navigation.landing?.anchor
-        _opened = State(initialValue: anchor.flatMap { Self.builtInMode(for: $0) })
-        _editing = State(initialValue: anchor.flatMap { Self.ownMode(for: $0, in: settings) } ?? Self.editedInSnapshots)
+        let landed = navigation.landing.flatMap { ModePick.of($0.anchor, in: settings) }
+        let last = UISnapshots.active ? nil : navigation.modePick
+        _pick = State(initialValue: landed ?? last ?? .builtIn(.dictate))
+        _detailAlone = State(initialValue: landed != nil)
     }
 
-    /// The built-in mode whose page `anchor` is on: its section is the mode's name. The mode's row is in Modes.
-    private static func builtInMode(for anchor: SettingsAnchor) -> HomeMode? {
-        guard anchor.page == .modes else { return nil }
-        return builtIn.first { $0.title == anchor.section }
-    }
-
-    /// The speaker's own mode whose editor `anchor` opens.
-    private static func ownMode(for anchor: SettingsAnchor, in settings: AppSettings) -> ModeEdited? {
-        guard anchor.page == .modes, anchor.opens, let name = anchor.row else { return nil }
-        return settings.customModes.first { $0.name == name }.map { ModeEdited(id: $0.id) }
-    }
-
-    /// A built-in mode's row, as `focusedRow` names it.
-    private static func rowID(_ mode: HomeMode) -> String { "builtIn.\(mode)" }
-
-    /// The mode the pictures open the editor of.
-    private static var editedInSnapshots: ModeEdited? {
-        guard let name = ModeRowMetrics.openCustomInSnapshots else { return nil }
-        return AppSettings.shared.customModes.first { $0.name == name }.map { ModeEdited(id: $0.id) }
+    /// What's chosen, or Dictate once the mode chosen is gone (another computer deleted it).
+    private var shown: ModePick {
+        if case let .own(id) = pick, settings.customMode(id: id) == nil { return .builtIn(.dictate) }
+        return pick
     }
 
     /// A warning when the dictation hotkey takes the send key's presses (see `SendKey.isTaken`).
@@ -204,46 +195,80 @@ struct ShortcutPage: View {
     }
 
     var body: some View {
-        Group {
-            if let editing, let mode = settings.customMode(id: editing.id) {
-                editor(mode, isNew: editing.isNew).id(editing.id)
-            } else if let opened {
-                builtInPage(opened).id(opened)
-            } else {
-                keysPage
+        GeometryReader { page in
+            let width = page.size.width
+            let panes = ListDetailFrame.panes(page: width, list: ListDetailLayout.modes)
+            // The title in the place of every page's; the pane goes on to the window's edge, so its scroller stands there.
+            let margin: CGFloat = max(Sheet.padding, (width - HistoryWidth.panes(page: width)) / 2)
+            let alone = ListDetailFrame.isAlone(panes, detailAlone: detailAlone, hasChoice: true)
+            ListDetail(panes: panes, title: SettingsPage.modes.title, hasChoice: true, detailAlone: $detailAlone) {
+                list(oneAtATime: panes.oneAtATime)
+                    .padding(.trailing, panes.oneAtATime ? margin - ModeListMetrics.inset : 0)
+            } detail: {
+                detail
+                    .environment(\.modePanePlace, ModePanePlace(isAlone: alone, trailing: margin))
             }
+            .padding(.leading, margin - (alone ? Space.l : ModeListMetrics.inset))
+            .overlayPreferenceValue(NewModeRowBounds.self) { row in self.sampleChooser(beside: row) }
         }
+        .modifier(ModesSheet())
         .undoFootKeys(undo)
         .onAppear {
             held.hotkey = settings.hotkey
             held.start()
+            if let anchor = navigation.landing?.anchor { self.opensChooser(for: anchor) }
         }
         .onChange(of: settings.hotkey) { held.hotkey = settings.hotkey }
-        // A landing is on a mode's page, or on the page's rows (search, the way back), which closes the one that's open.
         .onChange(of: navigation.landing?.serial) {
             guard let anchor = self.navigation.landing?.anchor, anchor.page == .modes else { return }
-            _ = self.settleBlank()
-            self.rowsOffset = nil
-            self.editing = Self.ownMode(for: anchor, in: self.settings)
-            self.opened = Self.builtInMode(for: anchor)
+            self.land(on: anchor)
         }
-        // WO-177: a click on the page's own name in the sidebar goes back to its rows.
-        .onChange(of: navigation.clicksOnShownPage) { self.closeShown() }
-        .onChange(of: editing) { self.stopRecording() }
-        .onChange(of: opened) {
-            self.stopRecording()
-            self.tries = false
-        }
+        // A click on the page's own name in the sidebar shows the list again where the pane is alone.
+        .onChange(of: navigation.clicksOnShownPage) { self.detailAlone = false }
         .onDisappear {
             recorder.stop()
             actionRecorder.stop()
             held.stop()
-            // A blank mode left by way of the sidebar (WO-188): the page opens on its rows next time, so nothing is.
-            if self.settleBlank() { self.editing = nil }
+            // A blank mode left by way of the sidebar (WO-188).
+            self.settleBlank()
         }
     }
 
-    /// A key being recorded, and what was wrong with the last one, stay on the page they're on.
+    // MARK: What's chosen
+
+    /// Shows `new` in the pane. `opens`: also where it takes the list's place (a click; the arrow keys stay in the list).
+    private func choose(_ new: ModePick, opens: Bool = true) {
+        if new != shown {
+            stopRecording()
+            settleBlank()
+            fresh = nil
+            keep(new)
+        }
+        if opens { detailAlone = true }
+    }
+
+    private func keep(_ new: ModePick) {
+        pick = new
+        navigation.modePick = new
+    }
+
+    /// A landing chooses the mode it's on; one on the list (its heading, New mode) shows the list.
+    private func land(on anchor: SettingsAnchor) {
+        if let landed = ModePick.of(anchor, in: settings) { return choose(landed) }
+        detailAlone = false
+        opensChooser(for: anchor)
+    }
+
+    /// New mode, found by search or in the panel: its chooser, once the page is up.
+    private func opensChooser(for anchor: SettingsAnchor) {
+        guard !UISnapshots.active, anchor.page == .modes, anchor.section == HomeMode.sectionTitle, anchor.row == Self.newModeTitle,
+              settings.customModes.count < CustomModes.limit else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + SettingsLanding.scrollDelay + Motion.choiceDuration) {
+            self.choosesMode = true
+        }
+    }
+
+    /// A key being recorded, and what was wrong with the last one, stay on the pane they're on.
     private func stopRecording() {
         recorder.stop()
         recorder.message = nil
@@ -251,134 +276,72 @@ struct ShortcutPage: View {
         actionRecorder.message = nil
     }
 
-    /// Round 11: a quiet sheet in two columns. WO-169: the left column is the keys, the right one the modes. Left, the
-    /// dictation key with how it works as its foot, then Finish and send (the send key and Press Return together) and the
-    /// other shortcuts, which stay there however many modes there are. Right, one Modes card, the family Home shows (one
-    /// name each, Home's): the built-in ones, Dictate first, each with its keys, its switch and a › to its page (WO-194), then
-    /// the speaker's own, and New mode. Below `Sheet.twoColumnsFrom` one column: the dictation key, the modes,
-    /// Finish and send, the other shortcuts.
-    private var keysPage: some View {
-        PageScaffold(page: .modes, wide: true) {
-            SheetColumns {
-                dictationSection
-                if let message = recorder.message { warning(message) }
-                if shadowsCommonShortcut {
-                    warning(Self.shadowsText)
-                }
-            } right: {
-                modesSection
-                // Ask's refusals under the card its row is in (WO-98), the other actions' under theirs. A custom mode's
-                // are said under its row, or in its editor's Key row (WO-125).
-                if recordingAction == .ask, let message = actionRecorder.message { warning(message) }
-            } last: {
-                sendSection
-                    .staysInLeftColumn()
-                VStack(alignment: .leading, spacing: Space.xl) {
-                    actionsSection
-                    if recordingAction?.isHeld != true, let message = actionRecorder.message { warning(message) }
-                }
-                .staysInLeftColumn()
-            }
-            .overlayPreferenceValue(NewModeRowBounds.self) { row in self.sampleChooser(beside: row) }
-        }
-    }
-
-    // MARK: A mode's page (WO-170, WO-194)
-
-    /// The page a mode's page goes back to: the one it was opened from, or this one's rows.
-    private var backTo: String { (navigation.origin?.page ?? .modes).title }
-
-    private func editor(_ mode: CustomMode, isNew: Bool) -> some View {
-        let action = settings.slot(of: mode.id).flatMap { ShortcutAction.customMode($0) }
-        let recording = action != nil && actionRecorder.isRecording && recordingAction == action
-        return ModeEditor(settings: settings, navigation: navigation, mode: mode, isNew: isNew, recordsKey: recording, backTo: backTo,
-                          back: { self.closeEditor(of: mode) }, delete: { self.deleteMode(mode) }) {
-            if let action { modeKeyControls(action, recording: recording) }
-        } problem: {
-            if let message = refusal(of: action) {
-                Text(message).textStyle(.detail).foregroundStyle(Brand.warning)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.bottom, RowMetrics.sheetVerticalPadding)
-            }
-        }
-    }
-
-    private func open(_ mode: CustomMode, isNew: Bool = false, blank: Bool = false) {
+    private func added(_ mode: CustomMode, blank: Bool = false) {
         undo.endNote()
-        rowsOffset = navigation.scroll.offset
-        navigation.forgetOrigin()
-        editing = ModeEdited(id: mode.id, isNew: isNew, blank: blank ? mode : nil)
+        choose(.own(mode.id))
+        fresh = Fresh(id: mode.id, blank: blank ? mode : nil)
     }
 
-    /// The editor of a mode made blank is left (WO-188): with an instruction typed the mode is kept; without one it goes, true
-    /// here. What else was set for it (its name, its key, an app) can be undone; one nothing was done with goes in silence.
-    private func settleBlank() -> Bool {
-        guard let blank = editing?.blank, let now = settings.customMode(id: blank.id) else { return false }
+    /// A mode made blank is left (WO-188): with an instruction typed the mode is kept; without one it goes. What else was set
+    /// for it (its name, its key, an app) can be undone; one nothing was done with goes in silence.
+    private func settleBlank() {
+        guard let blank = fresh?.blank, let now = settings.customMode(id: blank.id) else { return }
+        fresh = nil
         // One that isn't valid waits as it was typed.
         let typed = ModeEditorMetrics.drafts.draft(of: now.id)?.instruction ?? now.instruction
-        guard !ModeList.keepsBlank(instruction: typed) else {
-            settings.finishCustomMode(now.id)
-            return false
-        }
+        guard !ModeList.keepsBlank(instruction: typed) else { return settings.finishCustomMode(now.id) }
         let runsInApps = !ModeApps.apps(of: now.id, in: settings.appProfiles).isEmpty
-        guard let removed = settings.deleteCustomMode(now.id) else { return false }
+        guard let removed = settings.deleteCustomMode(now.id) else { return }
         if now != blank || removed.key != nil || runsInApps {
             offerUndo(of: removed, name: now.name)
         } else {
             undo.endNote()
         }
-        return true
     }
 
-    /// Back from the editor, to the page it was opened from; here, to its row: lit a moment, where it was, with VoiceOver on it
-    /// and the keyboard's focus on its ›. From a blank one that isn't kept, to New mode. `toRows`: to this page's rows,
-    /// wherever it was opened from.
-    private func closeEditor(of mode: CustomMode, toRows: Bool = false) {
-        let gone = settleBlank()
-        if !toRows, let origin = navigation.origin { return navigation.goBack(to: origin) }
-        editing = nil
-        if gone {
-            if let rowsOffset { navigation.scroll.restore(rowsOffset) }
-            return focus(Self.newMode)
+    // MARK: The pane
+
+    /// One mode's pane, and only that one; the next crossfades in (`Motion.choice`).
+    private var detail: some View {
+        let shown = self.shown
+        return ZStack {
+            pane(shown)
+                .id(shown)
+                .transition(.opacity)
         }
-        landOnRow(settings.customMode(id: mode.id)?.name ?? mode.name)
-        focus(mode.id)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .animation(Motion.choice, value: shown)
     }
 
-    private func open(_ mode: HomeMode) {
-        undo.endNote()
-        rowsOffset = navigation.scroll.offset
-        navigation.forgetOrigin()
-        opened = mode
-    }
-
-    /// As `closeEditor`, for a built-in mode.
-    private func close(_ mode: HomeMode, toRows: Bool = false) {
-        if !toRows, let origin = navigation.origin { return navigation.goBack(to: origin) }
-        opened = nil
-        landOnRow(mode.title)
-        focus(Self.rowID(mode))
-    }
-
-    /// Back to the rows from whatever is in their place.
-    private func closeShown() {
-        if let editing, let mode = settings.customMode(id: editing.id) {
-            closeEditor(of: mode, toRows: true)
-        } else if let opened {
-            close(opened, toRows: true)
+    @ViewBuilder private func pane(_ shown: ModePick) -> some View {
+        switch shown {
+        case let .builtIn(mode): builtInPane(mode)
+        case let .own(id): if let mode = settings.customMode(id: id) { ownPane(mode) }
+        case .keys: keysPane
         }
     }
 
-    /// Lands on a mode's row: the page as it was left where the row was opened, else scrolled to it.
-    private func landOnRow(_ row: String) {
-        navigation.land(on: SettingsAnchor(page: .modes, section: HomeMode.sectionTitle, row: row), scrolls: rowsOffset == nil)
-        if let rowsOffset { navigation.scroll.restore(rowsOffset) }
-        rowsOffset = nil
+    /// The dictation key with how it works, Finish and send (the send key and Press Return together) and the other shortcuts.
+    private var keysPane: some View {
+        ModePane(Self.keysTitle, controls: { EmptyView() }) {
+            dictationSection
+            if let message = recorder.message { warning(message) }
+            if shadowsCommonShortcut { warning(Self.shadowsText) }
+            sendSection
+            actionsSection
+            if recordingAction?.isHeld != true, let message = actionRecorder.message { warning(message) }
+        }
     }
 
-    /// Gives `row` the keyboard's focus once the page is back in its place.
-    private func focus(_ row: String) {
-        DispatchQueue.main.async { self.focusedRow = row }
+    private func ownPane(_ mode: CustomMode) -> some View {
+        let action = settings.slot(of: mode.id).flatMap { ShortcutAction.customMode($0) }
+        let recording = action != nil && actionRecorder.isRecording && recordingAction == action
+        return ModeEditor(settings: settings, navigation: navigation, mode: mode, isNew: fresh?.id == mode.id,
+                          actions: self.moves(of: mode) + [duplicate(mode)], delete: { self.deleteMode(mode) }) {
+            if let action { modeKeyControls(action, recording: recording) }
+        } problem: {
+            keyNote(refusal(of: action))
+        }
     }
 
     /// Why the key just recorded for `action`, a custom mode's, was refused; nil when it wasn't.
@@ -391,7 +354,7 @@ struct ShortcutPage: View {
         Banner(symbol: "exclamationmark.triangle.fill", color: .orange, text: text) { EmptyView() }
     }
 
-    // MARK: The shortcuts (left)
+    // MARK: The shortcuts
 
     /// The dictation key as the section's first row (round 11: the round 9 hero flattened): its keys as a chip that opens
     /// the ready-made keys, Record and (once changed) Reset before it, always in sight (round 11a: they showed only under
@@ -418,7 +381,26 @@ struct ShortcutPage: View {
         }
     }
 
-    /// The dictation key, set here and on Dictate's page (WO-194), under the name each gives it.
+    /// The dictation key on Dictate's pane: its chip, whose menu has the ready-made keys and Record.
+    private var dictationKeyControls: some View {
+        HStack(spacing: Sheet.controlGap) {
+            if recorder.isRecording {
+                Button(L("取消", "Cancel")) { self.recorder.stop() }
+                    .buttonStyle(SheetLinkButtonStyle())
+                RecordingChip()
+            } else {
+                keyMenu
+            }
+        }
+        .fixedSize()
+    }
+
+    private static var dictationKeyHelp: String {
+        L("可以是单个修饰键（如 Fn、右 ⌘），也可以是组合键（如 ⌥ Space、F5）",
+          "A single modifier (Fn, right ⌘…) or a combination (⌥ Space, F5…)")
+    }
+
+    /// The dictation key on Keys.
     private func dictationKeyRow(_ title: String) -> some View {
         let recording = recorder.isRecording
         var actions: [RowAction] = []
@@ -435,8 +417,7 @@ struct ShortcutPage: View {
         }
         // What the key can be, behind the row's "?" (WO-169: it was a line under the card).
         return ShortcutRow(title: title,
-                           help: L("可以是单个修饰键（如 Fn、右 ⌘），也可以是组合键（如 ⌥ Space、F5）",
-                                   "A single modifier (Fn, right ⌘…) or a combination (⌥ Space, F5…)"),
+                           help: Self.dictationKeyHelp,
                            actions: actions, revealed: true) {
             if recording {
                 RecordingChip()
@@ -590,54 +571,104 @@ struct ShortcutPage: View {
     /// The actions under More shortcuts: every one but Ask, which is a mode of its own (WO-98).
     private static let moreActions = ShortcutAction.oneShot
 
-    // MARK: The modes (right, WO-105, WO-169)
+    // MARK: The list (4.0)
 
-    /// The modes as Home lists them, under Home's names (`HomeMode`), but Live preview (Recording & text) and Learn my style
-    /// (Style), which are set where they work: Dictate, Ask, Edit selection and Translate, each with a › to its page; then the
-    /// speaker's own modes under a quiet heading, New mode (with the examples under it while there are none, WO-188), and the
-    /// foot that undoes a deleted one.
-    private var modesSection: some View {
-        CardSection(title: HomeMode.sectionTitle) {
-            builtInRows
-            CardDivider()
-            yourModesHeading
-            ForEach(settings.customModes) { custom in
-                customModeRow(custom)
-                CardDivider()
+    private static var keysTitle: String { L("按键", "Keys") }
+    private static var newModeTitle: String { L("新建模式", "New mode") }
+
+    /// The rows the arrow keys go through, in the list's order.
+    private var picks: [ModePick] {
+        ModePick.builtInModes.map { ModePick.builtIn($0) } + settings.customModes.map { ModePick.own($0.id) } + [.keys]
+    }
+
+    /// The page's title and the modes, which scroll, with the keys under them, always in sight.
+    private func list(oneAtATime: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        pageTitle
+                        builtInRows
+                        yourModesHeading
+                        ownRows
+                        newModeRow
+                        UndoFoot(model: undo, list: Self.modesUndoList)
+                            .padding(.horizontal, ModeListMetrics.inset)
+                    }
+                    // Room for the chosen row's shadow, which the scroll view would cut.
+                    .padding(.horizontal, Space.xs)
+                    .padding(.bottom, Space.s)
+                }
+                .padding(.horizontal, -Space.xs)
+                .onAppear { self.reveal(proxy) }
+                .onChange(of: shown) { self.reveal(proxy) }
+                .modifier(LandingScroll(proxy: proxy))
             }
-            newModeRow
-            starters
-            UndoFoot(model: undo, list: Self.modesUndoList)
+            ModeListRow(symbol: "keyboard", title: Self.keysTitle, isChosen: shown == .keys) { self.click(.keys) }
+                .padding(.vertical, Space.s)
+        }
+        .modifier(ListDetailKeys(ids: { self.picks }, selected: shown, focus: $listFocused,
+                                 move: { self.choose($0, opens: false) },
+                                 open: oneAtATime ? { self.detailAlone = true } : nil))
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(SettingsPage.modes.title)
+    }
+
+    /// Keeps the chosen row in sight: the arrows, a landing, a mode just made.
+    private func reveal(_ proxy: ScrollViewProxy) {
+        let shown = self.shown
+        DispatchQueue.main.async { proxy.scrollTo(shown) }
+    }
+
+    private func click(_ row: ModePick) {
+        choose(row)
+        listFocused = true
+    }
+
+    private var pageTitle: some View {
+        Text(SettingsPage.modes.title)
+            .textStyle(.pageTitle)
+            .foregroundStyle(Sheet.primary)
+            .lineLimit(1)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityHint(PageHue.subtitle(.modes))
+            .frame(minHeight: Space.xxl)
+            .padding(.horizontal, ModeListMetrics.inset)
+            .padding(.top, Sheet.titleTop)
+            .padding(.bottom, Space.m)
+    }
+
+    /// The built-in modes, each with a line of what it's set to and its keys.
+    private var builtInRows: some View {
+        ForEach(ModePick.builtInModes, id: \.self) { mode in
+            let row = ModePick.builtIn(mode)
+            ModeListRow(symbol: ModeRowMetrics.symbol(mode), title: mode.title, line: line(of: mode), key: key(of: mode),
+                        isChosen: shown == row) { self.click(row) }
+                .id(row)
         }
     }
 
-    @ViewBuilder private var builtInRows: some View {
-        let keyCaps = settings.hotkey.keyCaps
-        builtInRow(.dictate, line: strengthLine) { KeyCaps(caps: keyCaps) }
-        CardDivider()
-        // Ask (WO-98) has no switch: it's on while it has a key, whose chip opens the ready-made ones (WO-169).
-        builtInRow(.ask) { askKeyControls }
-        CardDivider()
-        builtInRow(.editSelection, isOn: $settings.commandModeEnabled) {
-            Chord(keys: keyCaps + [settings.commandChord.keyCap])
-        }
-        CardDivider()
-        builtInRow(.translate, line: "→ " + translationTarget, isOn: $settings.translationEnabled) {
-            Chord(keys: keyCaps + [settings.translationChord.keyCap])
+    private func line(of mode: HomeMode) -> String? {
+        switch mode {
+        case .dictate: return strengthLine
+        case .ask: return L("答案显示在胶囊上方", "Answers above the capsule")
+        case .editSelection: return L("说出怎么改", "Say how to change it")
+        case .translate: return "→ " + translationTarget
+        case .livePreview, .learnStyle: return nil
         }
     }
 
-    /// A built-in mode's row: its glyph, its name with at most one line of what it's set to, its keys, its switch and a › to
-    /// its page, which a click anywhere else on the row opens too.
-    private func builtInRow<Keys: View>(_ mode: HomeMode, line: String? = nil, isOn: Binding<Bool>? = nil,
-                                        @ViewBuilder keys: () -> Keys) -> some View {
-        let id = Self.rowID(mode)
-        return ModeLine(title: mode.title, symbol: ModeRowMetrics.symbol(mode), page: mode.page, line: line, isOn: isOn,
-                        family: modeFamily.member(id),
-                        end: .opens(focus: $focusedRow, row: id, action: { self.open(mode) })) {
-            keys()
+    /// A built-in mode's keys in a few signs, or that it's off.
+    private func key(of mode: HomeMode) -> String? {
+        let hold = settings.hotkey.keyCaps
+        let off = L("关", "Off")
+        switch mode {
+        case .dictate: return settings.hotkey.displayName
+        case .ask: return settings.shortcut(for: .ask)?.displayName ?? L("未设置", "Not set")
+        case .editSelection: return settings.commandModeEnabled ? (hold + [settings.commandChord.keyCap]).joined(separator: " ") : off
+        case .translate: return settings.translationEnabled ? (hold + [settings.translationChord.keyCap]).joined(separator: " ") : off
+        case .livePreview, .learnStyle: return nil
         }
-        .onDisappear { self.modeFamily.remove(id) }
     }
 
     /// Dictate's line: "Standard clean-up".
@@ -649,23 +680,27 @@ struct ShortcutPage: View {
 
     // MARK: The speaker's own modes (WO-125)
 
-    /// "Your modes · 3 of 6" over the speaker's modes, a quiet heading inside the card (WO-169: they were a section of their
-    /// own), with the help WO-125 wrote. With no modes, one line of what a mode is under it. "Your modes" in search and the
-    /// panel lands here.
+    /// "Your modes" and how many of the six there are, with the help WO-125 wrote; with none, what a mode is in a sentence.
+    /// "Your modes" in search and the panel lands here.
     private var yourModesHeading: some View {
         let count = settings.customModes.count
         let name = L("你的模式", "Your modes")
-        let title = count == 0 ? name : L("你的模式 · \(count) / \(CustomModes.limit)", "Your modes · \(count) of \(CustomModes.limit)")
         let landing = navigation.landing.flatMap { $0.anchor.section == HomeMode.sectionTitle && $0.anchor.row == name ? $0 : nil }
         return VStack(alignment: .leading, spacing: Space.xs) {
-            HStack(spacing: Space.xs) {
-                Text(title)
+            HStack(alignment: .firstTextBaseline, spacing: Space.xs) {
+                Text(name)
                     .textStyle(.sectionLabel)
                     .foregroundStyle(Sheet.secondary)
                     .accessibilityAddTraits(.isHeader)
                 HelpTip(text: L("你自己的模式按你写的指令改写你说的话：按住它的按键说话，松开后结果插入到光标处。指令会和你说的话一起发给整理模型。",
                                 "A mode of your own rewrites what you say as your instruction asks: hold its key and speak, and the result goes in at the cursor. The instruction is sent with what you say to the clean-up model."),
                         topic: name)
+                Spacer(minLength: 0)
+                if count > 0 {
+                    Text(verbatim: "\(count) / \(CustomModes.limit)")
+                        .textStyle(.detail, numeric: true)
+                        .foregroundStyle(Sheet.secondary)
+                }
             }
             if count == 0 {
                 Text(L("你自己的模式会按你的要求改写你说的话，有自己的按键。", "A mode of your own rewrites what you say the way you ask, with a key of its own."))
@@ -675,52 +710,91 @@ struct ShortcutPage: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.top, Space.m)
-        .padding(.bottom, Space.xs)
         .modifier(LandingTarget(landing: landing, scrollID: SettingsLanding.rowScrollID))
+        .padding(.horizontal, ModeListMetrics.inset)
+        .padding(.top, 20)
+        .padding(.bottom, Space.s)
     }
 
     /// The name of the modes' list for its Undo foot.
     static let modesUndoList = "modes"
-    /// New mode's row, as `focusedRow` names it.
-    private static let newMode = "new"
 
-    /// A custom mode's row (WO-169): `sparkles` in the page's hue, the name, the apps it runs in under it when there are any,
-    /// its key's chip, its switch and a ›. A click anywhere else on it, or on the ›, opens its editor (WO-170). Its context
-    /// menu, and VoiceOver's actions on the ›, move it up and down (WO-188) and duplicate it (WO-202).
-    private func customModeRow(_ custom: CustomMode) -> some View {
-        let action = settings.slot(of: custom.id).flatMap { ShortcutAction.customMode($0) }
-        let recording = action != nil && actionRecorder.isRecording && recordingAction == action
-        let shortcut = action.flatMap { settings.shortcut(for: $0) }
-        let id = custom.id
-        let actions = self.moves(of: custom) + [duplicate(custom)]
-        let isOn = Binding<Bool>(get: { self.settings.customMode(id: id)?.isOn ?? false },
-                                 set: { self.settings.setCustomMode(id, on: $0) })
-        return VStack(alignment: .leading, spacing: 0) {
-            ModeLine(title: custom.name, symbol: "sparkles", page: .modes, line: appsLine(custom), cutsLine: true, isOn: isOn,
-                     family: customFamily.member(id),
-                     end: .opens(focus: $focusedRow, row: id, action: { self.open(custom) }), actions: actions) {
-                ShortcutChip(caps: shortcut?.keyCaps, recording: recording) {
-                    if recording { self.actionRecorder.stop() } else if let action { self.record(action) }
+    private var ownRows: some View {
+        let modes = settings.customModes
+        return ForEach(Array(modes.enumerated()), id: \.element.id) { index, mode in
+            self.ownRow(mode, at: index, of: modes.count)
+        }
+    }
+
+    /// One of the speaker's modes: dragged to another place, or moved, copied and deleted from its context menu (and VoiceOver's
+    /// actions), as from the … of its pane.
+    private func ownRow(_ mode: CustomMode, at index: Int, of count: Int) -> some View {
+        let row = ModePick.own(mode.id)
+        let place = drag?.place(among: count)
+        let isDragged = drag?.id == mode.id
+        let actions = self.moves(of: mode) + [duplicate(mode)]
+        return ModeListRow(symbol: ModeIcon.of(mode).symbol, title: mode.name, line: ModeList.line(of: mode), key: ownKey(of: mode),
+                           isChosen: shown == row) { self.click(row) }
+            .contextMenu {
+                ForEach(actions) { action in
+                    Button(action.title, action: action.perform).disabled(action.refusal != nil)
                 }
+                Divider()
+                Button(L("删除模式", "Delete mode")) { self.deleteMode(mode) }
             }
-            if let message = refusal(of: action) {
-                Text(message)
-                    .textStyle(.detail)
-                    .foregroundStyle(Brand.warning)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.leading, ModeRowMetrics.textInset)
-                    .padding(.bottom, RowMetrics.sheetVerticalPadding)
+            .accessibilityActions {
+                ForEach(actions) { action in Button(action.title, action: action.perform) }
+                Button(L("删除模式", "Delete mode")) { self.deleteMode(mode) }
             }
+            .offset(y: shift(of: index, among: count))
+            .animation(isDragged || Motion.reduced ? nil : Motion.quick, value: place)
+            .zIndex(isDragged ? 1 : 0)
+            .gesture(dragging(mode, from: index))
+            .id(row)
+    }
+
+    /// The keys that run one of the speaker's modes in a few signs: the ones that switch to it while speaking, else its own.
+    private func ownKey(of mode: CustomMode) -> String? {
+        guard mode.isOn else { return L("关", "Off") }
+        if settings.modeDigits, let digit = ModeDigits.digit(of: mode.id, in: settings.customModes) {
+            return settings.hotkey.digitCaps(digit).joined(separator: " ")
         }
-        .contextMenu {
-            ForEach(actions) { item in
-                Button(item.title, action: item.perform).disabled(item.refusal != nil)
-                if let refusal = item.refusal { Text(refusal) }
+        return settings.slot(of: mode.id).flatMap { ShortcutAction.customMode($0) }.flatMap { settings.shortcut(for: $0)?.displayName }
+    }
+
+    // MARK: Dragging the order (4.0)
+
+    /// How far a row stands from its place while one is dragged: the dragged one follows the pointer within the list, and those
+    /// it passed make room.
+    private func shift(of index: Int, among count: Int) -> CGFloat {
+        guard let drag else { return 0 }
+        let row = ModeListMetrics.row
+        if index == drag.from { return min(max(drag.offset, -CGFloat(drag.from) * row), CGFloat(count - 1 - drag.from) * row) }
+        let place = drag.place(among: count)
+        if index > drag.from, index <= place { return -row }
+        if index < drag.from, index >= place { return row }
+        return 0
+    }
+
+    private func dragging(_ mode: CustomMode, from index: Int) -> some Gesture {
+        DragGesture(minimumDistance: 5, coordinateSpace: .global)
+            .onChanged { value in
+                self.drag = ModeDrag(id: mode.id, from: index, offset: value.translation.height)
             }
+            .onEnded { _ in self.drop(mode) }
+    }
+
+    /// Lets the dragged mode go where it is: the rows stand there already, so the new order comes without a motion.
+    private func drop(_ mode: CustomMode) {
+        guard let drag else { return }
+        let place = drag.place(among: settings.customModes.count)
+        var still = Transaction()
+        still.disablesAnimations = true
+        let moved = withTransaction(still) {
+            self.drag = nil
+            return self.settings.moveCustomMode(mode.id, to: place)
         }
-        .onDisappear { self.customFamily.remove(id) }
-        .id(id)
+        if moved { sayPlace(of: mode) }
     }
 
     /// Move up and Move down (WO-188), each only where the mode can go.
@@ -736,7 +810,7 @@ struct ShortcutPage: View {
         return moves
     }
 
-    /// Duplicate (WO-202): a copy right after the mode, everything it has but its key, on its row once it's there. Off, with the
+    /// Duplicate (WO-202): a copy right after the mode, everything it has but its key, chosen once it's there. Off, with the
     /// reason, while there are as many modes as there can be.
     private func duplicate(_ custom: CustomMode) -> RowAction {
         let refusal = settings.customModes.count < CustomModes.limit ? nil : CustomModes.Problem.full.message
@@ -744,26 +818,22 @@ struct ShortcutPage: View {
             if let refusal { return UndoNotes.say(refusal) }
             let copy = withAnimation(Motion.reduced ? nil : Motion.quick) { self.settings.duplicateCustomMode(custom.id) }
             guard let made = copy else { return }
-            self.focus(made.id)
+            self.choose(.own(made.id), opens: false)
             UndoNotes.say(L("已添加副本“\(made.name)”", "“\(made.name)” added as a copy"))
         }
     }
 
-    /// Moves a mode in the list, which the panel, Apps and History's menu follow; VoiceOver says where it is now.
+    /// Moves a mode in the list, which the panel, Apps and History's menu follow.
     private func move(_ custom: CustomMode, by steps: Int) {
         let moved = withAnimation(Motion.reduced ? nil : Motion.quick) { self.settings.moveCustomMode(custom.id, by: steps) }
-        guard moved, let place = settings.customModes.firstIndex(where: { $0.id == custom.id }) else { return }
-        let count = settings.customModes.count
-        UndoNotes.say(L("“\(custom.name)”现在是第 \(place + 1) 个，共 \(count) 个", "“\(custom.name)” is now \(place + 1) of \(count)"))
+        if moved { sayPlace(of: custom) }
     }
 
-    /// "In Mail, Outlook": where a mode runs by itself, on its row (WO-169); nil while no app has it, or while it's off.
-    private func appsLine(_ custom: CustomMode) -> String? {
-        let named = ModeApps.shown(ModeApps.apps(of: custom.id, in: settings.appProfiles), limit: ModeApps.namedLimit)
-        guard custom.isOn, !named.apps.isEmpty else { return nil }
-        let names = named.apps.map(\.name).joined(separator: L("、", ", "))
-        return named.more == 0 ? L("在 \(names) 中", "In \(names)")
-            : L("在 \(names) 和另外 \(named.more) 个应用中", "In \(names) and \(named.more) more")
+    /// VoiceOver says where a mode is now.
+    private func sayPlace(of custom: CustomMode) {
+        guard let place = settings.customModes.firstIndex(where: { $0.id == custom.id }) else { return }
+        let count = settings.customModes.count
+        UndoNotes.say(L("“\(custom.name)”现在是第 \(place + 1) 个，共 \(count) 个", "“\(custom.name)” is now \(place + 1) of \(count)"))
     }
 
     /// A custom mode's key in its editor: Record while it has none, Clear while it has one, before the chip, which records a
@@ -791,27 +861,20 @@ struct ShortcutPage: View {
         .fixedSize()
     }
 
-    /// New mode (WO-188): beside modes of the speaker's own it opens a small chooser, a blank one or an example, and nothing is
-    /// made until one is picked; with none, the examples are rows under it and it opens a blank one. With 6 modes, "6 of 6
-    /// modes", off.
+    /// New mode (WO-188): a small chooser beside it, a blank one or an example, and nothing is made until one is picked. With 6
+    /// modes it's off and says so.
     private var newModeRow: some View {
-        let count = settings.customModes.count
-        let full = count >= CustomModes.limit
-        let title = full ? L("\(count) / \(CustomModes.limit) 个模式", "\(count) of \(CustomModes.limit) modes") : L("新建模式", "New mode")
-        let line = full ? CustomModes.Problem.full.message : L("从示例开始，或从空白开始", "Start from an example, or a blank one")
-        let end: ModeLineEnd
-        if full {
-            end = .none
-        } else if count == 0 {
-            end = .opens(focus: $focusedRow, row: Self.newMode, action: { self.makeBlankMode() })
-        } else {
-            end = .chooses(focus: $focusedRow, row: Self.newMode, action: { self.choosesMode = true })
+        let full = settings.customModes.count >= CustomModes.limit
+        let problem = full ? CustomModes.Problem.full.message : nil
+        let landing = navigation.landing.flatMap {
+            $0.anchor.section == HomeMode.sectionTitle && $0.anchor.row == Self.newModeTitle ? $0 : nil
         }
-        return ModeLine(title: title, symbol: "plus", page: .modes, line: line, end: end) { EmptyView() }
-        .opacity(full ? 0.55 : 1)
-        .popover(isPresented: $choosesMode, arrowEdge: .bottom) { modeChooser }
-        .anchorPreference(key: NewModeRowBounds.self, value: .bounds) { Optional($0) }
-        .id("newMode-\(full)")
+        return ModeListRow(symbol: "plus", title: Self.newModeTitle, line: problem, isQuiet: true) { self.choosesMode = true }
+            .disabled(full)
+            .help(problem ?? L("从示例开始，或从空白开始", "Start from an example, or a blank one"))
+            .popover(isPresented: $choosesMode, arrowEdge: .trailing) { modeChooser }
+            .anchorPreference(key: NewModeRowBounds.self, value: .bounds) { Optional($0) }
+            .modifier(LandingTarget(landing: landing, scrollID: SettingsLanding.rowScrollID))
     }
 
     /// A blank mode, then the examples, one that's already a mode marked. Picking one closes it and opens the editor.
@@ -838,25 +901,12 @@ struct ShortcutPage: View {
                     .shadow(color: .black.opacity(0.2), radius: 12, y: 4)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(width: ModeChooser.width, height: bounds.maxY, alignment: .bottom)
-                    .offset(x: max(0, bounds.minX - ModeChooser.width - Space.m))
+                    .offset(x: bounds.maxX + Space.m)
             }
         }
     }
 
-    /// The examples under New mode while the speaker has no mode yet, a row each with what it makes; a click makes a mode
-    /// from one and opens its editor. Beside modes of their own they're in New mode's chooser (WO-188).
-    @ViewBuilder private var starters: some View {
-        if settings.customModes.isEmpty {
-            ForEach(CustomModes.starters, id: \.name) { starter in
-                CardDivider()
-                StarterRow(name: starter.name, line: starter.line, instruction: starter.instruction) {
-                    self.makeMode(name: starter.name, instruction: starter.instruction)
-                }
-            }
-        }
-    }
-
-    /// Makes a blank mode and opens its editor on an empty instruction. It isn't one of the speaker's until it has one
+    /// Makes a blank mode and chooses it, on an empty instruction. It isn't one of the speaker's until it has one
     /// (`settleBlank`); until then it's kept nowhere but here, on an instruction of ours.
     private func makeBlankMode() {
         guard let made = settings.addCustomMode(name: ModeList.freeName(L("我的模式", "My mode"), beside: settings.customModes),
@@ -864,26 +914,37 @@ struct ShortcutPage: View {
         // The editor shows what waits: an instruction not written yet.
         let empty = CustomModes.edited(made, name: made.name, instruction: "", existing: settings.customModes)
         ModeEditorMetrics.drafts.note(empty, name: made.name, instruction: "")
-        open(made, isNew: true, blank: true)
+        added(made, blank: true)
     }
 
-    /// Makes a mode from an example, under a name no other mode has, and opens its editor.
+    /// Makes a mode from an example, under a name no other mode has, and chooses it.
     private func makeMode(name: String, instruction: String) {
         guard let made = settings.addCustomMode(name: ModeList.freeName(name, beside: settings.customModes),
                                                 instruction: instruction) else { return }
-        open(made, isNew: true)
+        added(made)
     }
 
-    /// Deletes a mode, with Undo in the card's foot, as Words' rows are undone; back to the page, New mode focused.
+    /// Deletes a mode, with Undo at the end of the list, as Words' rows are undone; the next one, or the one before the last, is
+    /// chosen, and where the pane was alone the list is shown.
     private func deleteMode(_ custom: CustomMode) {
-        actionRecorder.stop()
-        editing = nil
+        let place = settings.customModes.firstIndex { $0.id == custom.id } ?? 0
+        let isShown = shown == .own(custom.id)
+        if isShown {
+            stopRecording()
+            fresh = nil
+        }
         guard let removed = settings.deleteCustomMode(custom.id) else { return }
+        if isShown {
+            let left = settings.customModes
+            let next = left.indices.contains(place) ? left[place] : left.last
+            keep(next.map { ModePick.own($0.id) } ?? .builtIn(.dictate))
+            detailAlone = false
+        }
         offerUndo(of: removed, name: custom.name)
-        focus(Self.newMode)
+        listFocused = true
     }
 
-    /// "Removed “Email reply” · Undo" in the card's foot.
+    /// "Removed “Email reply” · Undo" at the end of the list.
     private func offerUndo(of removed: AppSettings.CustomModeRemoval, name: String) {
         let store = settings
         undo.offer(UndoNotes.removed(name), in: Self.modesUndoList) {
@@ -891,7 +952,7 @@ struct ShortcutPage: View {
         }
     }
 
-    /// Ask's key as a chip that opens the ready-made keys, Record shortcut and Clear, on its row and on its page.
+    /// Ask's key as a chip that opens the ready-made keys, Record shortcut and Clear.
     @ViewBuilder private var askKeyControls: some View {
         if actionRecorder.isRecording, recordingAction == .ask {
             HStack(spacing: Sheet.controlGap) {
@@ -952,31 +1013,15 @@ struct ShortcutPage: View {
     /// Ask's ready-made keys: the dictation key's, without Fn (the emoji picker's key, and the dictation key's default).
     static let askPresets: [Hotkey] = [.rightCommand, .rightOption, .rightControl]
 
-    // MARK: The built-in modes' pages (WO-194)
+    // MARK: The built-in modes' panes (WO-194, 4.0)
 
-    @ViewBuilder private func builtInPage(_ mode: HomeMode) -> some View {
+    @ViewBuilder private func builtInPane(_ mode: HomeMode) -> some View {
         switch mode {
-        case .dictate: dictatePage
-        case .ask: askPage
-        case .editSelection: editPage
-        case .translate: translatePage
+        case .dictate: dictatePane
+        case .ask: askPane
+        case .editSelection: editPane
+        case .translate: translatePane
         case .livePreview, .learnStyle: EmptyView()
-        }
-    }
-
-    private func runsSection<Rows: View>(_ mode: HomeMode, @ViewBuilder rows: () -> Rows) -> some View {
-        CardSection(title: ModePageText.runs, landingSection: mode.title, content: rows)
-    }
-
-    /// The left side of Ask, Edit selection and Translate (WO-201): the mode's sample, how it's used in one line, then
-    /// `rows`; what else there is to know (`help`) is in the "?" beside the heading.
-    private func doesSection<Rows: View>(_ mode: HomeMode, sample: ModeSample, use: String, help: String,
-                                         @ViewBuilder rows: () -> Rows) -> some View {
-        let more = rows()
-        return CardSection(title: ModePageText.does, help: help, landingSection: mode.title,
-                           lead: AnyView(FixedModeSample(sample: sample).padding(.bottom, Space.l))) {
-            ModeUse(line: use)
-            more
         }
     }
 
@@ -991,20 +1036,41 @@ struct ShortcutPage: View {
         }
     }
 
-    /// Dictate: its sample, the strengths and a trial on the left; on the right its key (the Dictation shortcut's
-    /// control), the model that cleans up, set on AI providers, and the way to About me and the writing style.
-    private var dictatePage: some View {
-        ModePage(title: HomeMode.dictate.title, backTo: backTo, yieldsEscape: recorder.isRecording || tries,
-                 back: { self.close(.dictate) }) {
-            DictateStrength(settings: settings, isRunning: $tries)
-        } runs: {
-            runsSection(.dictate) {
-                dictationKeyRow(L("按键", "Key"))
-                keyNote(recorder.message)
-                if settings.hotkey.shadowsCommonShortcut { keyNote(Self.shadowsText) }
-                CardDivider()
-                modelRow(L("整理模型", "Clean-up model"), isAsked: settings.polishStrength != .off)
-                CardDivider()
+    /// The … of a built-in mode: `fill` puts the last dictation on the stage; and the way to the keys.
+    private func builtInMenu(fill: (() -> Void)? = nil) -> some View {
+        ModeMenu {
+            if let fill {
+                Button(TrialModel.useLastTitle, action: fill).disabled(!TrialModel.hasDictation)
+                Divider()
+            }
+            Button(Self.keysTitle) { self.choose(.keys) }
+        }
+    }
+
+    /// Dictate: its stage at the strength chosen, the strengths, and how it runs: its key, the model that cleans up, set on AI
+    /// providers, and the way to About me and the writing style.
+    private var dictatePane: some View {
+        let key = settings.hotkey.displayName
+        return WithTrial({ TrialModel(ModeSample(said: UiLines.strengthSampleRaw, got: UiLines.strengthSampleStandard)) }) { trial in
+            ModePane(HomeMode.dictate.title,
+                     use: L("按住 \(key) 说话，松开后整理好的文字插入到光标处。",
+                            "Hold \(key) and speak; let go, and the text goes in at the cursor, cleaned up."),
+                     controls: { self.builtInMenu { trial.fill(TrialModel.lastDictation) } }) {
+                ModeStage(.dictate, trial: trial)
+                DictateStrength(settings: settings)
+                dictateRuns
+            }
+        }
+    }
+
+    private var dictateRuns: some View {
+        RunsCard(landingSection: HomeMode.dictate.title) {
+            RunsRow {
+                CardRow(title: L("按键", "Key"), help: Self.dictationKeyHelp) { dictationKeyControls }
+                keyNote(recorder.message ?? (settings.hotkey.shadowsCommonShortcut ? Self.shadowsText : nil))
+            }
+            RunsRow { modelRow(L("整理模型", "Clean-up model"), isAsked: settings.polishStrength != .off) }
+            RunsRow(wide: true) {
                 HStack(spacing: 0) {
                     Button(L("你的偏好和风格", "Your preferences and style") + " ›") { self.navigation.page = .you }
                         .buttonStyle(SheetLinkButtonStyle())
@@ -1029,18 +1095,56 @@ struct ShortcutPage: View {
         }
     }
 
-    private var askPage: some View {
-        ModePage(title: HomeMode.ask.title, backTo: backTo, yieldsEscape: actionRecorder.isRecording,
-                 back: { self.close(.ask) }) {
-            doesSection(.ask, sample: ModeSamples.ask, use: askLine, help: ShortcutAction.ask.subtitle) { EmptyView() }
-        } runs: {
-            runsSection(.ask) {
-                CardRow(title: L("按键", "Key")) { askKeyControls }
-                keyNote(refusal(of: .ask))
-                CardDivider()
-                modelRow()
+    /// Ask: its stage, a second question after the first; what was asked lately; and how it runs.
+    private var askPane: some View {
+        WithTrial({ TrialModel(ModeSamples.askNext, after: ModeSamples.ask) }) { trial in
+            ModePane(HomeMode.ask.title, use: askLine, help: ShortcutAction.ask.subtitle, controls: { self.builtInMenu() }) {
+                ModeStage(.ask, trial: trial)
+                AskedLatelyCard(openHistory: { self.navigation.page = .history }, open: { id in
+                    self.navigation.page = .history
+                    self.navigation.historyEntry = HistoryEntryRequest(record: id)
+                }, ask: { trial.fill($0) })
+                askRuns
             }
         }
+    }
+
+    private var askRuns: some View {
+        RunsCard(landingSection: HomeMode.ask.title) {
+            RunsRow {
+                CardRow(title: L("按键", "Key")) { askKeyControls }
+                keyNote(refusal(of: .ask))
+            }
+            RunsRow { modelRow() }
+            RunsRow {
+                CardRow(title: AboutMeText.heading) { aboutMeLink }
+            }
+            RunsRow {
+                CardRow(title: L("选中的文字", "Selected text"),
+                        help: L("提问时如果选中了文字，问题就是关于它的；选中的文字会一起发给整理服务商，不会被替换。",
+                                "When some text is selected as you ask, the question is about it: it goes to the clean-up provider with the question, and is never replaced.")) {
+                    Text(L("有选中就一起问", "Goes with the question")).textStyle(.detail).foregroundStyle(Sheet.secondary)
+                }
+            }
+        }
+    }
+
+    /// Who is asking, as much of it as half a card has room for, and the way to where it's set.
+    private var aboutMeLink: some View {
+        let about = settings.aboutMe
+        let who = [about.name, about.work].filter { !$0.isEmpty }.joined(separator: " · ")
+        let value = !who.isEmpty ? who : about.signs ? L("已填写", "Filled in") : L("填写你的名字", "Add your name")
+        return Button { self.navigation.land(on: AboutMeText.anchor) } label: {
+            Text(value + " ›")
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .fitProbe(value + " ›", .detail, expected: !who.isEmpty)
+        }
+        .buttonStyle(SheetLinkButtonStyle())
+        .frame(maxWidth: 160, alignment: .trailing)
+        .help(who.isEmpty ? AboutMeText.link(about).help : who)
+        .accessibilityLabel(AboutMeText.heading)
+        .accessibilityValue(value)
     }
 
     /// How Ask is used, with its key while it has one.
@@ -1048,30 +1152,39 @@ struct ShortcutPage: View {
         guard let key = settings.shortcut(for: .ask)?.displayName else {
             return L("设一个按键，按住它说出问题，答案显示在胶囊上方。", "Set a key, hold it and ask a question; the answer shows above the capsule.")
         }
-        return L("按住 \(key) 说出问题，答案显示在胶囊上方。", "Hold \(key) and ask a question; the answer shows above the capsule.")
+        return L("按住 \(key) 说出问题，答案显示在胶囊上方。可以接着追问。",
+                 "Hold \(key) and ask; the answer shows above the capsule. You can follow up.")
     }
 
-    private var editPage: some View {
+    /// Edit selection: its stage with a text selected and how to change it, its switch, and the key pressed with the dictation key.
+    private var editPane: some View {
         let chord = settings.commandChord
         let key = settings.hotkey.displayName
-        return ModePage(title: HomeMode.editSelection.title, backTo: backTo, back: { self.close(.editSelection) }) {
-            doesSection(.editSelection, sample: ModeSamples.edit,
-                        use: L("选中文字，按住 \(key) 再按一下 \(chord.label)，说出怎么改。",
-                               "Select text, hold \(key), press \(chord.label), and say how to change it."),
-                        help: Self.editHelp) { EmptyView() }
-        } runs: {
-            runsSection(.editSelection) {
-                CardRow(title: L("开", "On"), isOn: $settings.commandModeEnabled)
-                CardDivider()
-                CardRow(title: L("切换键", "Switch key"),
-                        subtitle: settings.commandChordClashes ? L("和「翻译」的切换键相同，请换一个", "Translate uses this key too — pick another") : nil,
-                        help: Self.switchKeyHelp, detailBelow: true) {
-                    SheetPopUp(title: L("切换键", "Switch key"), selection: $settings.commandChord, value: chord.label) {
-                        ForEach(TranslationChord.allCases, id: \.self) { Text($0.label).tag($0) }
+        return WithTrial({ TrialModel(ModeSamples.edit) }) { trial in
+            ModePane(HomeMode.editSelection.title,
+                     use: L("选中文字，按住 \(key) 再按一下 \(chord.label)，说出怎么改。",
+                            "Select text, hold \(key), press \(chord.label), and say how to change it."),
+                     help: Self.editHelp, controls: {
+                         RowSwitch(title: HomeMode.editSelection.title, isOn: $settings.commandModeEnabled)
+                         self.builtInMenu { trial.fill(ModeSamples.edit.said, selected: TrialModel.lastInsertion) }
+                     }) {
+                ModeStage(.edit, trial: trial)
+                RunsCard(landingSection: HomeMode.editSelection.title) {
+                    RunsRow {
+                        switchKeyRow($settings.commandChord,
+                                     clash: settings.commandChordClashes ? L("和「翻译」的切换键相同，请换一个", "Translate uses this key too — pick another") : nil)
                     }
+                    RunsRow { modelRow() }
                 }
-                CardDivider()
-                modelRow()
+            }
+        }
+    }
+
+    /// The key pressed while the dictation key is held, Edit selection's or Translate's.
+    private func switchKeyRow(_ chord: Binding<TranslationChord>, clash: String? = nil) -> some View {
+        CardRow(title: L("切换键", "Switch key"), subtitle: clash, help: Self.switchKeyHelp, detailBelow: true) {
+            SheetPopUp(title: L("切换键", "Switch key"), selection: chord, value: chord.wrappedValue.label) {
+                ForEach(TranslationChord.allCases, id: \.self) { Text($0.label).tag($0) }
             }
         }
     }
@@ -1087,56 +1200,56 @@ struct ShortcutPage: View {
                           "To ask about anything, selected or not, use Ask (its own key).")
     }
 
-    /// Translate: the language translations go into on the left (one typed in for Other…), with what the mode does; its switch
-    /// and the key pressed with the dictation key on the right.
-    private var translatePage: some View {
+    /// Translate: its stage with a sentence and its translation, its switch, the language translations go into (one typed in for
+    /// Other…) and the key pressed with the dictation key.
+    private var translatePane: some View {
         let chord = settings.translationChord
         let key = settings.hotkey.displayName
-        return ModePage(title: HomeMode.translate.title, backTo: backTo, back: { self.close(.translate) }) {
-            doesSection(.translate, sample: ModeSamples.translation(into: translationLanguageID),
-                        use: L("按住 \(key) 再按一下 \(chord.label)，然后说话；插入的是翻译。",
-                               "Hold \(key), press \(chord.label), and speak; the translation goes in."),
-                        help: L("说什么语言都可以。只需一次模型请求，和整理一样快；翻译不可用时，会改为插入整理后的原文。",
-                                "Speak in any language. It takes one model request, as quick as a clean-up. When the translation can't be used, the cleaned-up original goes in instead.")) {
-                CardDivider()
-                translationLanguageRows
-            }
-        } runs: {
-            runsSection(.translate) {
-                CardRow(title: L("开", "On"), isOn: $settings.translationEnabled)
-                CardDivider()
-                CardRow(title: L("切换键", "Switch key"), help: Self.switchKeyHelp) {
-                    SheetPopUp(title: L("切换键", "Switch key"), selection: $settings.translationChord, value: chord.label) {
-                        ForEach(TranslationChord.allCases, id: \.self) { Text($0.label).tag($0) }
-                    }
-                }
-                CardDivider()
-                modelRow()
+        let language = translationLanguageID
+        return WithTrial({ TrialModel(ModeSamples.translation(into: language)) }) { trial in
+            ModePane(HomeMode.translate.title,
+                     use: L("按住 \(key) 再按一下 \(chord.label)，然后说话；插入的是翻译。",
+                            "Hold \(key), press \(chord.label), and speak; the translation goes in."),
+                     help: L("说什么语言都可以。只需一次模型请求，和整理一样快；翻译不可用时，会改为插入整理后的原文。",
+                             "Speak in any language. It takes one model request, as quick as a clean-up. When the translation can't be used, the cleaned-up original goes in instead."),
+                     controls: {
+                         RowSwitch(title: HomeMode.translate.title, isOn: $settings.translationEnabled)
+                         self.builtInMenu { trial.fill(TrialModel.lastDictation) }
+                     }) {
+                ModeStage(.translate(language), trial: trial)
+                    .onChange(of: language) { _, new in trial.show(ModeSamples.translation(into: new)) }
+                translateRuns
             }
         }
     }
 
-    @ViewBuilder private var translationLanguageRows: some View {
-        CardRow(title: L("翻译成", "Translate into")) {
-            SheetPopUp(title: L("翻译成", "Translate into"), selection: $settings.translationLanguage, value: chosenLanguage) {
-                ForEach(TranslationLanguage.allCases, id: \.self) { Text($0.nativeName).tag($0.rawValue) }
-                Text(L("其他…", "Other…")).tag(AppSettings.otherTranslationLanguage)
-            }
-        }
-        if settings.translationLanguage == AppSettings.otherTranslationLanguage {
-            CardDivider()
-            CardRow(title: L("语言", "Language"),
-                    help: L("用它的名字，比如 Italiano、繁體中文、Tiếng Việt",
-                            "By its name: Italiano, 繁體中文, Tiếng Việt…")) {
-                TextField("", text: $settings.translationOtherLanguage)
-                    .fieldPrompt(L("语言", "Language"), isEmpty: settings.translationOtherLanguage.isEmpty, isLabel: true)
-                    .multilineTextAlignment(.leading)
-                    .sheetField()
-                    // As the model ID field: 180 from the default window up, down to 140 below it.
-                    .containerRelativeFrame(.horizontal) { page, _ in
-                        CGFloat(WindowLayout.fieldWidth(pageWidth: page, minimum: 140, maximum: 180))
+    private var translateRuns: some View {
+        RunsCard(landingSection: HomeMode.translate.title) {
+            RunsRow {
+                CardRow(title: L("翻译成", "Translate into")) {
+                    SheetPopUp(title: L("翻译成", "Translate into"), selection: $settings.translationLanguage, value: chosenLanguage) {
+                        ForEach(TranslationLanguage.allCases, id: \.self) { Text($0.nativeName).tag($0.rawValue) }
+                        Text(L("其他…", "Other…")).tag(AppSettings.otherTranslationLanguage)
                     }
+                }
             }
+            if settings.translationLanguage == AppSettings.otherTranslationLanguage {
+                RunsRow { otherLanguageRow }
+            }
+            RunsRow { switchKeyRow($settings.translationChord) }
+            RunsRow { modelRow() }
+        }
+    }
+
+    private var otherLanguageRow: some View {
+        CardRow(title: L("语言", "Language"),
+                help: L("用它的名字，比如 Italiano、繁體中文、Tiếng Việt",
+                        "By its name: Italiano, 繁體中文, Tiếng Việt…")) {
+            TextField("", text: $settings.translationOtherLanguage)
+                .fieldPrompt(L("语言", "Language"), isEmpty: settings.translationOtherLanguage.isEmpty, isLabel: true)
+                .multilineTextAlignment(.leading)
+                .sheetField()
+                .frame(width: 160)
         }
     }
 
@@ -1240,7 +1353,7 @@ struct ShortcutPage: View {
         }
     }
 
-    // MARK: Finish and send (left)
+    // MARK: Finish and send
 
     /// Finish and send (WO-105: one job, one place): the send key, then Press Return after inserting (from Recording &
     /// text), which the send key takes over from while one is set, and the row says so.
@@ -1278,9 +1391,9 @@ struct ShortcutPage: View {
     }
 }
 
-/// A quiet text action at a shortcut row's end ("Record", "Reset", "Clear"): its words, what VoiceOver says for it when
+/// A quiet text action at a shortcut row's end ("Record", "Reset", "Clear") or in a mode's menu: its words, what VoiceOver says for it when
 /// that's longer, and what it does.
-private struct RowAction: Identifiable {
+struct RowAction: Identifiable {
     let title: String
     var label: String? = nil
     /// Why it can't be done now: off in a menu with this under it, and said when VoiceOver asks for it (WO-202).
@@ -1467,17 +1580,6 @@ struct LinksSection: View {
     }
 }
 
-/// What stands at the end of a mode's row, after its switch.
-private enum ModeLineEnd {
-    /// Nothing, and no room kept.
-    case none
-    /// A › that opens a page of its own, as a click anywhere else on the row does. `row` has the keyboard's focus while
-    /// `focus` is it.
-    case opens(focus: FocusState<String?>.Binding, row: String, action: () -> Void)
-    /// As `opens`, a chooser on the row: a chevron that points down (New mode's, WO-188).
-    case chooses(focus: FocusState<String?>.Binding, row: String, action: () -> Void)
-}
-
 /// Where New mode's row stands in the page, for the picture of its chooser (WO-188).
 private struct NewModeRowBounds: PreferenceKey {
     static var defaultValue: Anchor<CGRect>? { nil }
@@ -1487,122 +1589,12 @@ private struct NewModeRowBounds: PreferenceKey {
     }
 }
 
-/// A mode's row in Modes' Modes card (WO-105, WO-169): its glyph, its name with one quiet line under it only when
-/// there's something to say, and at its end its keys, its switch and what opens it. The glyph
-/// centres on the name and line (`rowText`), also when the controls stack under them (WO-110), not on the whole row.
-private struct ModeLine<Trailing: View>: View {
-    let title: String
-    let symbol: String
-    /// The page whose hue the glyph takes.
-    let page: SettingsPage
-    var line: String?
-    /// The line is one line, cut with "…" (a custom mode's apps); otherwise it wraps whole.
-    var cutsLine = false
-    var isOn: Binding<Bool>?
-    /// The rows that decide together whether their controls stack (WO-123); nil for a row on its own.
-    var family: RowFamilyMember?
-    var end: ModeLineEnd = .none
-    /// What VoiceOver can also do with the row, on its ›.
-    var actions: [RowAction] = []
-    @ViewBuilder var trailing: Trailing
-    @State private var hovering = false
-
-    /// The row opens a page or a chooser: a click on it does, and it lights under the pointer.
-    private var opens: (() -> Void)? {
-        switch end {
-        case let .opens(_, _, action), let .chooses(_, _, action): return action
-        case .none: return nil
-        }
-    }
-
-    var body: some View {
-        if let opens {
-            row
-                .background {
-                    RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
-                        .fill(Sheet.controlFill)
-                        .padding(.horizontal, -Space.s)
-                        .opacity(hovering ? 0.6 : 0)
-                        .animation(Motion.reduced ? nil : Motion.quick, value: hovering)
-                }
-                .contentShape(Rectangle())
-                .onTapGesture(perform: opens)
-                .onHover { self.hovering = $0 }
-        } else {
-            row
-        }
-    }
-
-    private var row: some View {
-        HStack(alignment: .rowText, spacing: Space.m) {
-            Image(systemName: symbol)
-                .symbolVariant(.none)
-                .font(.icon(IconSize.medium))
-                .foregroundStyle(PageHue.color(page))
-                .frame(width: IconSize.large)
-                .accessibilityHidden(true)
-                // Over the row's landing selection, which reaches back over it (`landingLead`, WO-133).
-                .zIndex(1)
-            // The keys, switch and chevron keep their own size (3.16.0: "Fn" stood as "F / n"); where the name can't have
-            // its room beside them they go under it, at the text's leading edge (`RowLayout`), the switch and chevron at
-            // the row's trailing edge (`ControlsSpread`, WO-123), in one column with every other switch in the card.
-            CardRow(title: title, subtitle: line, wrapsDetail: !cutsLine, cutsDetail: cutsLine) {
-                ControlsSpread(gap: Sheet.controlGap) {
-                    HStack(spacing: Sheet.controlGap) { trailing }
-                        .fixedSize()
-                    HStack(spacing: Sheet.controlGap) { switchAndEnd }
-                        .fixedSize()
-                        .layoutValue(key: SpreadEnd.self, value: true)
-                }
-            }
-            .environment(\.rowFamily, family)
-            // WO-133: a landing's selection starts at the card's inner edge, the glyph inside it.
-            .environment(\.landingLead, ModeRowMetrics.textInset)
-        }
-    }
-
-    @ViewBuilder private var switchAndEnd: some View {
-        if let isOn { RowSwitch(title: title, isOn: isOn) }
-        switch end {
-        case .none:
-            EmptyView()
-        case let .opens(focus, row, action):
-            Button(action: action) { chevron.contentShape(Rectangle()) }
-                .buttonStyle(.plain)
-                .focused(focus, equals: row)
-                .accessibilityLabel(title)
-                .accessibilityHint(L("打开它的页面", "Opens its page"))
-                .accessibilityActions {
-                    ForEach(actions) { action in Button(action.title, action: action.perform) }
-                }
-        case let .chooses(focus, row, action):
-            Button(action: action) { chevron.rotationEffect(.degrees(90)).contentShape(Rectangle()) }
-                .buttonStyle(.plain)
-                .focused(focus, equals: row)
-                .accessibilityLabel(title)
-                .accessibilityHint(line ?? "")
-        }
-    }
-
-    private var chevron: some View {
-        Image(systemName: "chevron.right")
-            .font(.icon(IconSize.small, weight: .semibold))
-            .foregroundStyle(.secondary)
-            .frame(width: IconSize.medium, height: IconSize.medium)
-    }
-}
-
-/// What the mode rows share (WO-105).
+/// What Modes, Home and the onboarding share of the built-in modes' look.
 enum ModeRowMetrics {
-    /// Where a mode's name starts: past its glyph and the gap.
-    static let textInset: CGFloat = IconSize.large + Space.m
-
-    /// The custom mode, by name, whose editor the snapshots open (`modes-custom-mode-edit-en.png`, WO-170); nil: none.
-    nonisolated(unsafe) static var openCustomInSnapshots: String?
-    /// The picture that shows New mode's chooser (`modes-new-mode-en.png`, WO-188).
+    /// The picture that shows New mode's chooser (`modes-new-<lang>.png`, WO-188).
     nonisolated(unsafe) static var choosesInSnapshots = false
 
-    /// The row's glyph: the tile's (Translate's outline bubble, as Home draws it).
+    /// A mode's outline (Translate's bubble, as Home draws it).
     static func symbol(_ mode: HomeMode) -> String {
         mode == .translate ? "character.bubble" : mode.symbol
     }
@@ -1741,55 +1733,7 @@ enum CustomModeText {
     }
 }
 
-/// A starter as a row (WO-169), while the speaker has no mode yet: its name, what it makes in a line (WO-202), and a plus.
-/// The whole row is the button.
-private struct StarterRow: View {
-    let name: String
-    let line: String
-    /// All of what it asks for, in the tooltip.
-    let instruction: String
-    let make: () -> Void
-    @State private var hovering = false
-
-    var body: some View {
-        Button(action: make) {
-            HStack(spacing: Space.m) {
-                Image(systemName: "sparkles")
-                    .font(.icon(IconSize.medium))
-                    .foregroundStyle(Sheet.secondary)
-                    .frame(width: IconSize.large)
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(name).textStyle(.rowTitle).foregroundStyle(Sheet.primary).lineLimit(1)
-                    Text(line)
-                        .textStyle(.detail)
-                        .foregroundStyle(Sheet.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                        .fitProbe(line, .detail)
-                }
-                Spacer(minLength: 0)
-                Image(systemName: "plus")
-                    .font(.icon(IconSize.small, weight: .semibold))
-                    .foregroundStyle(hovering ? Sheet.primary : Sheet.secondary)
-                    .frame(width: IconSize.medium, height: IconSize.medium)
-            }
-            .padding(.vertical, RowMetrics.sheetVerticalPadding)
-            .frame(maxWidth: .infinity, minHeight: RowMetrics.sheetMinHeight, alignment: .leading)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .onHover { self.hovering = $0 }
-        .help(instruction)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(L("新建「\(name)」", "New “\(name)”"))
-        .accessibilityHint(line)
-        .accessibilityAddTraits(.isButton)
-        .accessibilityAction(.default, make)
-    }
-}
-
-/// What New mode offers beside modes of the speaker's own (WO-188, in a popover on its row; the examples were tiles on the
-/// page for good before): a blank mode, then the examples, a line of what each makes under its name (WO-202). One that's a mode
+/// What New mode offers (WO-188, in a popover on its row): a blank mode, then the examples, a line of what each makes under its name (WO-202). One that's a mode
 /// already says "Added" and can't be picked. Nothing is made until `pick` has one (nil: a blank mode).
 private struct ModeChooser: View {
     static let width: CGFloat = 340
@@ -1804,7 +1748,7 @@ private struct ModeChooser: View {
             }
             SheetHairline().padding(Space.xs)
             ForEach(examples) { example in
-                ChooserRow(symbol: "sparkles", title: example.name, line: example.line,
+                ChooserRow(symbol: Self.symbol(of: example), title: example.name, line: example.line,
                            tip: example.instruction, isAdded: example.isAdded) {
                     self.pick(example)
                 }
@@ -1814,6 +1758,12 @@ private struct ModeChooser: View {
         .frame(width: Self.width)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(L("新建模式", "New mode"))
+    }
+
+    /// The outline the mode will have in the list.
+    private static func symbol(of example: ModeList.Example) -> String {
+        let starter = CustomModes.starters.first { $0.name == example.name }
+        return (starter.flatMap { ModeIcon.icon(starter: $0.id) } ?? .own).symbol
     }
 }
 
@@ -1833,7 +1783,7 @@ private struct ChooserRow: View {
             HStack(spacing: Space.s) {
                 Image(systemName: symbol)
                     .font(.icon(IconSize.medium))
-                    .foregroundStyle(isAdded ? Sheet.secondary : PageHue.color(.modes))
+                    .foregroundStyle(isAdded ? Sheet.secondary : Sheet.primary)
                     .frame(width: IconSize.large)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 0) {

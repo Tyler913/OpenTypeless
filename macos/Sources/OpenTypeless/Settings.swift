@@ -335,6 +335,16 @@ final class AppSettings: ObservableObject {
         return true
     }
 
+    /// Puts the mode with `id` at the place `index` in the list, where it was dragged (4.0); false when it's there already.
+    @discardableResult
+    func moveCustomMode(_ id: String, to index: Int) -> Bool {
+        let list = ModeList.moved(id, to: index, in: customModes)
+        guard list.map(\.id) != customModes.map(\.id) else { return false }
+        customModes = list
+        saveCustomModes()
+        return true
+    }
+
     /// Adds a copy of the mode with `id` right after it (WO-202, `ModeList.duplicating`), bound to the first free slot, its key
     /// still to be recorded; nil, and nothing added, when there are as many modes as there can be.
     func duplicateCustomMode(_ id: String) -> CustomMode? {

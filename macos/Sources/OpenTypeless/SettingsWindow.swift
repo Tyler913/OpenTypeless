@@ -41,14 +41,14 @@ enum SettingsPage: String, CaseIterable, Identifiable {
     }
 
     /// How the page lays its sections out (WO-101): two columns where its two halves are peers, else one column of at
-    /// most `Sheet.singlePageMax`, centred; on a tab (`isTab`) it's as wide as the head over it. Home and History lay
+    /// most `Sheet.singlePageMax`, centred; on a tab (`isTab`) it's as wide as the head over it. Home, History and Modes lay
     /// themselves out.
     enum Layout { case own, twoColumn, single }
 
     var layout: Layout {
         switch self {
-        case .home, .history: return .own
-        case .modes, .recording, .general: return .twoColumn
+        case .home, .history, .modes: return .own
+        case .recording, .general: return .twoColumn
         case .words, .you, .apps, .ai: return .single
         }
     }
@@ -119,7 +119,7 @@ enum SettingsPlace: String, CaseIterable, Identifiable {
 /// Where a search result, a Fix or the launch lands on a page: a section, and a row in it, by the titles the page shows
 /// (in the UI language, as `L(…)` gives them, so the index's pairs and the pages' agree). `scrollID` is for what isn't a
 /// titled section or row: a view the page lists by an identity of its own, as Providers lists its cards by `ProviderID`.
-/// `opens`: the row's own page rather than the row (one of the speaker's modes, from Home's tile or the panel, WO-194).
+/// `opens`: one of the speaker's modes, from Home or the panel (WO-194): it comes before a built-in one of the same name.
 struct SettingsAnchor: Equatable {
     let page: SettingsPage
     let section: String
@@ -127,8 +127,8 @@ struct SettingsAnchor: Equatable {
     var scrollID: AnyHashable? = nil
     var opens = false
 
-    /// Where `modes/<pane>` leads (WO-217): a built-in mode's page, the keys, or the editor of the speaker's mode with that
-    /// ID; nil for a name with no pane, or a mode there isn't (Modes opens then).
+    /// Where `modes/<pane>` leads (WO-217): a built-in mode, the keys, or the speaker's mode with that ID; nil for a name with no
+    /// pane, or a mode there isn't (Modes opens then).
     @MainActor static func pane(_ raw: String?, settings: AppSettings) -> SettingsAnchor? {
         guard let pane = SettingsPages.modePane(raw) else { return nil }
         switch pane {
@@ -149,7 +149,7 @@ struct SettingsLanding: Equatable {
     let anchor: SettingsAnchor
     var lit: Bool
     let serial: Int
-    /// Whether the page scrolls to it; not on the way back to a page, which stands where it was left (WO-194).
+    /// Whether the page scrolls to it; not for a mode itself, whose pane starts at its top (4.0).
     var scrolls = true
 
     /// The identities a landed-on section title or row takes (`LandingTarget`), which `PageScaffold` scrolls to.
@@ -162,39 +162,27 @@ struct SettingsLanding: Equatable {
     static let focusWait: TimeInterval = 0.5
 }
 
-/// The page a mode's page was opened from, other than Modes itself (WO-194): Back returns to it, scrolled as it was
-/// left, with VoiceOver on the row it was opened from.
-struct PageOrigin: Equatable {
-    let page: SettingsPage
-    let offset: CGFloat
-    let row: SettingsAnchor?
-}
-
 @MainActor
 final class SettingsNavigation: ObservableObject {
     /// The page shown. A page other than the landing's ends the landing: a click in the sidebar never lands.
     @Published var page: SettingsPage = .home {
         didSet {
             if landing?.anchor.page != page { landing = nil }
-            if page != .modes, origin != nil { origin = nil }
             if page != .history, historyEntry != nil { historyEntry = nil }
         }
     }
     /// The dictation History opens on, its comparison open (WO-219); nil once the page has taken it.
     @Published var historyEntry: HistoryEntryRequest?
-    /// Where the mode's page shown was opened from; nil: from Modes' rows, or from outside the pages (search, the
-    /// panel), which goes back to them.
-    @Published private(set) var origin: PageOrigin?
-    /// How far the page shown is scrolled, to come back to.
-    let scroll = PageScroll()
+    /// What was chosen last in Modes' list (4.0), which it opens on again while the app runs. Nothing is drawn from it.
+    var modePick: ModePick?
     /// False while the settings window is closed. The window is kept when closed, and SwiftUI never tells the views in
     /// it that they've gone, so the page is taken out instead: its onDisappear then stops the shortcut recorder, the
     /// microphone test and its timers, as hiding the Windows settings window does.
     @Published var isWindowOpen = true
     /// The landing on the page shown, if any (`land(on:)`).
     @Published private(set) var landing: SettingsLanding?
-    /// Counts the clicks in the sidebar on the page that's shown already (WO-177): Modes goes back to itself from a
-    /// mode's editor, and the other pages do nothing.
+    /// Counts the clicks in the sidebar on the page that's shown already (WO-177): Modes shows its list
+    /// again where a mode's pane is alone, and the other pages do nothing.
     @Published private(set) var clicksOnShownPage = 0
     /// The sidebar's search: its own object, so typing in it redraws the sidebar and not the page.
     let search = SettingsSearch()
@@ -213,13 +201,11 @@ final class SettingsNavigation: ObservableObject {
     /// The row (or section title) takes VoiceOver's focus (`LandingTarget`), and VoiceOver reads it there, as Narrator
     /// reads the control a Windows landing focuses; the keyboard focus stays where it was, since a grouped form gives no
     /// reliable way to move it to a row. Only a landing nothing took the focus for (a provider's card, which the page
-    /// lists by identity; a row the page doesn't show now) is announced, "Section, Row", once. Without `scrolls` the page
-    /// stays where it is, or is put (`PageScroll.restore`).
-    func land(on anchor: SettingsAnchor, scrolls: Bool = true) {
+    /// lists by identity; a row the page doesn't show now) is announced, "Section, Row", once.
+    func land(on anchor: SettingsAnchor) {
         landings += 1
         fade?.cancel()
-        if origin != nil { origin = nil }
-        landing = SettingsLanding(anchor: anchor, lit: true, serial: landings, scrolls: scrolls)
+        landing = SettingsLanding(anchor: anchor, lit: true, serial: landings)
         page = anchor.page
         guard !UISnapshots.active else { return }
         let serial = landings
@@ -237,23 +223,8 @@ final class SettingsNavigation: ObservableObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + SettingsLanding.scrollDelay + Motion.feedback, execute: work)
     }
 
-    /// Lands on a mode's page from the page shown, which its Back returns to, on `row` (WO-194).
-    func land(on anchor: SettingsAnchor, returningTo row: SettingsAnchor) {
-        let from = PageOrigin(page: page, offset: scroll.offset, row: row)
-        land(on: anchor)
-        if anchor.page == .modes, from.page != .modes { origin = from }
-    }
-
-    /// A mode's page is opened from Modes' own rows: Back is theirs.
-    func forgetOrigin() {
-        if origin != nil { origin = nil }
-    }
-
-    /// Back to the page a mode's page was opened from, as it was left.
-    func goBack(to origin: PageOrigin) {
-        if let row = origin.row { land(on: row, scrolls: false) } else { page = origin.page }
-        scroll.restore(origin.offset)
-    }
+    /// As `land(on:)`. No page is gone back to from a mode any more (4.0), so where it was opened from doesn't matter.
+    func land(on anchor: SettingsAnchor, returningTo row: SettingsAnchor) { land(on: anchor) }
 
     /// Opens a place as a click in the sidebar does: on its first tab, or on the tab that's shown already.
     func show(_ place: SettingsPlace) {
@@ -284,7 +255,6 @@ final class SettingsNavigation: ObservableObject {
     func reset() {
         fade?.cancel()
         landing = nil
-        origin = nil
         search.clear()
         modelLists.forget()
     }
@@ -1249,17 +1219,9 @@ private struct SidebarSearchField: NSViewRepresentable {
     }
 }
 
-/// A page shown in another's place (WO-170: a mode's editor, in Modes'): what its "‹" says, and what it does. The
-/// title's place on the sheet is this button's, and beside it `place`, the page's own name (WO-187: the mode's).
-struct PageBack {
-    let title: String
-    var place: String? = nil
-    let action: () -> Void
-}
-
 /// The page's title (the sidebar already shows its icon), with an explanation behind a "?" and controls for the whole page at its end, above the content.
-/// Shared by every page. Every settings page is a quiet sheet (round 11, see `sheetPage`); Home and History lay out their
-/// own content. Once a sheet is scrolled down from its top a hairline marks the toolbar's edge (WO-26), as System
+/// Shared by every page. Every settings page is a quiet sheet (round 11, see `sheetPage`); Home, History and Modes
+/// lay out their own content. Once a sheet is scrolled down from its top a hairline marks the toolbar's edge (WO-26), as System
 /// Settings marks it; at the top there is none.
 struct PageScaffold<Accessory: View, Content: View>: View {
     let page: SettingsPage
@@ -1272,8 +1234,6 @@ struct PageScaffold<Accessory: View, Content: View>: View {
     /// A sheet whose sections stand in two columns (`SheetColumns`, round 11): its column is up to `Sheet.columnMax` wide;
     /// a sheet of one column is up to `Sheet.singleColumnMax`.
     var wide = false
-    /// On a page in another's place: "‹ Modes" where the title stands, and the page's name.
-    var back: PageBack? = nil
     @ViewBuilder var accessory: Accessory
     @ViewBuilder var content: Content
 
@@ -1290,10 +1250,6 @@ struct PageScaffold<Accessory: View, Content: View>: View {
         .frame(minHeight: 34)
     }
 
-    /// A landing on this page (`SettingsNavigation.land(on:)`): scrolled to once the page is up.
-    @Environment(\.settingsLanding) private var landing
-    /// The window's navigation, which keeps how far the page is scrolled.
-    @Environment(\.trialHost) private var host
     /// Whether the sheet is scrolled down from its top: the hairline under the toolbar shows.
     @State private var scrolled = false
 
@@ -1313,10 +1269,9 @@ struct PageScaffold<Accessory: View, Content: View>: View {
 
             if scrolls {
                 ScrollViewReader { proxy in
-                    ScrollView { stack.background { scrollProbe } }
+                    ScrollView { stack }
                         .scrollIndicators(.automatic)
-                        .onAppear { scroll(proxy) }
-                        .onChange(of: landing?.serial) { scroll(proxy) }
+                        .modifier(LandingScroll(proxy: proxy))
                 }
             } else {
                 stack.frame(maxHeight: .infinity, alignment: .top)
@@ -1360,7 +1315,6 @@ struct PageScaffold<Accessory: View, Content: View>: View {
                     .padding(.leading, frame.leading)
                     .padding(.bottom, Space.xxxl)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background { scrollProbe }
                 }
                 .scrollIndicators(.automatic)
                 .onScrollGeometryChange(for: Bool.self) { geometry in
@@ -1368,8 +1322,7 @@ struct PageScaffold<Accessory: View, Content: View>: View {
                 } action: { _, isScrolled in
                     scrolled = isScrolled
                 }
-                .onAppear { scroll(proxy) }
-                .onChange(of: landing?.serial) { scroll(proxy) }
+                .modifier(LandingScroll(proxy: proxy))
             }
         }
         .frame(maxWidth: .infinity)
@@ -1386,11 +1339,7 @@ struct PageScaffold<Accessory: View, Content: View>: View {
     }
 
     /// The sheet's title: 24 pt semibold, the page's "?" beside it, its one action at the end.
-    @ViewBuilder private var sheetTitle: some View {
-        if let back { BackTitle(back: back) } else { pageTitle }
-    }
-
-    private var pageTitle: some View {
+    private var sheetTitle: some View {
         HStack(spacing: Space.s) {
             Text(page.title)
                 .textStyle(.pageTitle)
@@ -1406,12 +1355,17 @@ struct PageScaffold<Accessory: View, Content: View>: View {
         .frame(minHeight: Space.xxl)
     }
 
-    @ViewBuilder private var scrollProbe: some View {
-        if let host, !UISnapshots.active {
-            PageScrollProbe(scroll: host.navigation.scroll)
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-        }
+}
+
+/// Scrolls a page's scroll view to what a landing on it is for (`SettingsNavigation.land(on:)`), once the page is up.
+struct LandingScroll: ViewModifier {
+    let proxy: ScrollViewProxy
+    @Environment(\.settingsLanding) private var landing
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear { self.scroll(self.proxy) }
+            .onChange(of: landing?.serial) { self.scroll(self.proxy) }
     }
 
     /// Brings the landed-on row (or section, or the view the anchor names) to the middle of the page, a moment after the
@@ -1430,123 +1384,6 @@ struct PageScaffold<Accessory: View, Content: View>: View {
             }
             if Motion.reduced || UISnapshots.active { move() } else { withAnimation(Motion.standard) { move() } }
         }
-    }
-}
-
-/// How far the page shown is scrolled, and the way back to it (WO-194): the scroll view of the page that came up last.
-/// Never in the snapshots.
-@MainActor
-final class PageScroll {
-    private weak var scrollView: NSScrollView?
-    /// Where the next page to come up is put.
-    private var wanted: CGFloat?
-    /// How often a page is asked again: its rows take a moment to be laid out, and until then it can't scroll that far.
-    private static let tries = 8
-    private static let pause: TimeInterval = 0.03
-
-    var offset: CGFloat { scrollView?.contentView.bounds.origin.y ?? 0 }
-
-    /// Puts the page that comes up next at `offset`, or as near as it still goes.
-    func restore(_ offset: CGFloat) { wanted = offset }
-
-    /// Scrolls the page by `delta`, as far as it goes: something above what's looked at has grown or shrunk by it (WO-201).
-    func shift(by delta: CGFloat) {
-        guard let scrollView, !UISnapshots.active else { return }
-        put(scrollView, at: max(0, scrollView.contentView.bounds.origin.y + delta), tries: 2)
-    }
-
-    fileprivate func shows(_ scrollView: NSScrollView) {
-        guard self.scrollView !== scrollView else { return }
-        self.scrollView = scrollView
-        guard let offset = wanted else { return }
-        wanted = nil
-        put(scrollView, at: offset, tries: Self.tries)
-    }
-
-    private func put(_ scrollView: NSScrollView, at offset: CGFloat, tries: Int) {
-        let clip = scrollView.contentView
-        var target = clip.bounds
-        target.origin.y = offset
-        clip.setBoundsOrigin(clip.constrainBoundsRect(target).origin)
-        scrollView.reflectScrolledClipView(clip)
-        guard abs(clip.bounds.origin.y - offset) > 1, tries > 0 else { return }
-        DispatchQueue.main.asyncAfter(deadline: .now() + Self.pause) { [weak self, weak scrollView] in
-            guard let self, let scrollView, self.scrollView === scrollView else { return }
-            self.put(scrollView, at: offset, tries: tries - 1)
-        }
-    }
-}
-
-/// Behind a page's content: tells `PageScroll` the scroll view it's in, once it's in a window.
-private struct PageScrollProbe: NSViewRepresentable {
-    let scroll: PageScroll
-
-    func makeNSView(context: Context) -> Probe {
-        let probe = Probe()
-        probe.scroll = scroll
-        return probe
-    }
-
-    func updateNSView(_ probe: Probe, context: Context) { probe.scroll = scroll }
-
-    final class Probe: NSView {
-        weak var scroll: PageScroll?
-
-        override func viewDidMoveToWindow() {
-            super.viewDidMoveToWindow()
-            guard window != nil else { return }
-            DispatchQueue.main.async { [weak self] in
-                guard let self, self.window != nil, let scrollView = self.enclosingScrollView else { return }
-                self.scroll?.shows(scrollView)
-            }
-        }
-    }
-}
-
-/// "‹ Modes" where a sheet's title stands (WO-170), as tall as the title's line, so the page under it starts where
-/// every page does. As it appears it takes VoiceOver's focus, and the keyboard's with full keyboard access on, unless
-/// something on the page asks for it after. `PageBack.place` is the page's title beside it (WO-187), on the same baseline,
-/// and gives way first where there's no room.
-private struct BackTitle: View {
-    let back: PageBack
-    @FocusState private var focused: Bool
-    @AccessibilityFocusState private var voiceOverFocus: Bool
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: Space.m) {
-            link
-            if let place = back.place {
-                Text(place)
-                    .textStyle(.pageTitle)
-                    .foregroundStyle(Sheet.primary)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                    .fitProbe(place, .pageTitle)
-                    .accessibilityAddTraits(.isHeader)
-            }
-        }
-        .frame(maxWidth: .infinity, minHeight: Space.xxl, alignment: .leading)
-        .onAppear {
-            guard !UISnapshots.active else { return }
-            focused = true
-            voiceOverFocus = true
-        }
-    }
-
-    private var link: some View {
-        Button(action: back.action) {
-            HStack(spacing: Space.xs) {
-                Image(systemName: "chevron.left")
-                    .font(.icon(IconSize.small, weight: .semibold))
-                    .accessibilityHidden(true)
-                Text(back.title)
-            }
-        }
-        .buttonStyle(SheetLinkButtonStyle(style: .headline))
-        .fixedSize()
-        .focused($focused)
-        .accessibilityFocused($voiceOverFocus)
-        .accessibilityHint(L("返回", "Back"))
     }
 }
 
@@ -1587,7 +1424,7 @@ struct SheetPlacement {
 
 /// The hairline under the toolbar while a sheet is scrolled (WO-26): `Sheet.hairline`, fading in and out on
 /// `Motion.quick` (at once with Reduce Motion, and in the snapshots, which capture a still page).
-private struct TitleEdge: View {
+struct TitleEdge: View {
     let shown: Bool
 
     var body: some View {
@@ -1603,8 +1440,8 @@ private struct TitleEdge: View {
 
 extension PageScaffold where Accessory == EmptyView {
     init(page: SettingsPage, help: String? = nil, scrolls: Bool = true, maxWidth: CGFloat? = Theme.formWidth,
-         showsTitle: Bool = true, wide: Bool = false, back: PageBack? = nil, @ViewBuilder content: () -> Content) {
-        self.init(page: page, help: help, scrolls: scrolls, maxWidth: maxWidth, showsTitle: showsTitle, wide: wide, back: back,
+         showsTitle: Bool = true, wide: Bool = false, @ViewBuilder content: () -> Content) {
+        self.init(page: page, help: help, scrolls: scrolls, maxWidth: maxWidth, showsTitle: showsTitle, wide: wide,
                   accessory: { EmptyView() }, content: content)
     }
 }

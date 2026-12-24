@@ -186,7 +186,7 @@ struct ModeStage: View {
         } else if let sample = trial.sample {
             StageText(sample.got, isStale: !trial.isSample)
         } else {
-            Text(L("试一下，结果会显示在这里。", "Try it, and the result shows here."))
+            Text(L("试一下，结果会显示在这里。", "Try it: what you get shows here."))
                 .textStyle(.reading)
                 .foregroundStyle(Sheet.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -620,6 +620,8 @@ final class TrialModel: ObservableObject {
 
     /// The last dictation as it was said, or the page's own sentence while there's none.
     static var lastDictation: String { TrySample.text(candidates, sample: UiLines.trialSampleRaw) }
+
+    static var useLastTitle: String { L("用上一次听写", "Use your last dictation") }
 
     /// What went in for it, which is what one would select and change.
     static var lastInsertion: String { TrySample.selection(candidates, sample: ModeSamples.edit.selected ?? "") }

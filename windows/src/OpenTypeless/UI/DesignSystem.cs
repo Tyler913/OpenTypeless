@@ -1454,7 +1454,9 @@ public sealed class HelpTip : UserControl
 internal sealed class TitleLine : UserControl
 {
     public readonly TextBlock Label;
-    private readonly HelpTip _help = new() { Visibility = Visibility.Collapsed };
+    /// <summary>The "?", made with the first explanation (4.0): most titles have none, and every row has a title.</summary>
+    private HelpTip? _help;
+    private bool _helpRevealed = true;
     private readonly TitleLinePanel _line;
 
     public TitleLine(TextBlock label)
@@ -1466,8 +1468,7 @@ internal sealed class TitleLine : UserControl
         // its text, so a short title keeps its "?" right after it; a wrapped one has the "?" beside its last line.
         label.TextWrapping = TextWrapping.Wrap;
         HorizontalAlignment = HorizontalAlignment.Left;
-        _help.VerticalAlignment = VerticalAlignment.Bottom;
-        _line = new TitleLinePanel(label, _help);
+        _line = new TitleLinePanel(label);
         Content = _line;
     }
 
@@ -1478,13 +1479,27 @@ internal sealed class TitleLine : UserControl
     public double HelpHang { get => _line.Hang; set => _line.Hang = value; }
 
     /// <summary>Whether the "?" is in sight; see <see cref="HelpTip.Revealed"/>.</summary>
-    public bool HelpRevealed { get => _help.Revealed; set => _help.Revealed = value; }
+    public bool HelpRevealed
+    {
+        get => _helpRevealed;
+        set
+        {
+            _helpRevealed = value;
+            if (_help != null) _help.Revealed = value;
+        }
+    }
 
     public string? Help
     {
-        get => _help.Visibility == Visibility.Visible ? _help.Text : null;
+        get => _help is { Visibility: Visibility.Visible } help ? help.Text : null;
         set
         {
+            if (_help == null)
+            {
+                if (string.IsNullOrEmpty(value)) return;
+                _help = new HelpTip { VerticalAlignment = VerticalAlignment.Bottom, Revealed = _helpRevealed };
+                _line.Tip = _help;
+            }
             _help.Topic = Label.Text;
             _help.Text = value ?? "";
             _help.Visibility = string.IsNullOrEmpty(value) ? Visibility.Collapsed : Visibility.Visible;
@@ -1502,15 +1517,23 @@ internal sealed class TitleLinePanel : Panel
 {
     private const double HelpGap = 3;
     private readonly TextBlock _label;
-    private readonly FrameworkElement _help;
+    private FrameworkElement? _help;
     private double _hang;
 
-    public TitleLinePanel(TextBlock label, FrameworkElement help)
+    public TitleLinePanel(TextBlock label)
     {
         _label = label;
-        _help = help;
         Children.Add(label);
-        Children.Add(help);
+    }
+
+    /// <summary>The "?", once the title has one. Set once.</summary>
+    public FrameworkElement Tip
+    {
+        set
+        {
+            _help = value;
+            Children.Add(value);
+        }
     }
 
     public double Hang
@@ -1526,8 +1549,8 @@ internal sealed class TitleLinePanel : Panel
 
     protected override Windows.Foundation.Size MeasureOverride(Windows.Foundation.Size availableSize)
     {
-        _help.Measure(new Windows.Foundation.Size(double.PositiveInfinity, availableSize.Height));
-        var helpWidth = _help.Visibility == Visibility.Visible ? _help.DesiredSize.Width + HelpGap : 0;
+        _help?.Measure(new Windows.Foundation.Size(double.PositiveInfinity, availableSize.Height));
+        var helpWidth = _help is { Visibility: Visibility.Visible } ? _help.DesiredSize.Width + HelpGap : 0;
         var width = availableSize.Width;
         if (double.IsFinite(width) && helpWidth > 0)
         {
@@ -1553,7 +1576,7 @@ internal sealed class TitleLinePanel : Panel
         var label = _label.DesiredSize;
         var desiredWidth = label.Width + helpWidth;
         if (double.IsFinite(width)) desiredWidth = Math.Min(width, desiredWidth);
-        var height = Math.Max(label.Height, helpWidth > 0 ? _help.DesiredSize.Height : 0);
+        var height = Math.Max(label.Height, helpWidth > 0 ? _help!.DesiredSize.Height : 0);
         return new Windows.Foundation.Size(desiredWidth, height);
     }
 
@@ -1561,14 +1584,14 @@ internal sealed class TitleLinePanel : Panel
     {
         var label = _label.DesiredSize;
         _label.Arrange(new Windows.Foundation.Rect(0, Math.Max(0, (finalSize.Height - label.Height) / 2), label.Width, label.Height));
-        if (_help.Visibility == Visibility.Visible)
+        if (_help is { Visibility: Visibility.Visible })
         {
             var help = _help.DesiredSize;
             _help.Arrange(new Windows.Foundation.Rect(label.Width + HelpGap, Math.Max(0, finalSize.Height - help.Height), help.Width, help.Height));
         }
         else
         {
-            _help.Arrange(new Windows.Foundation.Rect(0, 0, 0, 0));
+            _help?.Arrange(new Windows.Foundation.Rect(0, 0, 0, 0));
         }
         return finalSize;
     }
@@ -1585,8 +1608,8 @@ public sealed class CardSection : UserControl
 {
     private readonly TitleLine _title = new(Ui.Text("", TextRole.SectionLabel, Sheet.SecondaryBrush));
     private readonly TextBlock _footer = Ui.Text("", TextRole.Detail, foreground: Sheet.SecondaryBrush, wrap: true);
-    /// <summary>The soft fill behind the title while the section is landed on (<see cref="Land"/>).</summary>
-    private readonly LandingHighlight _highlight = new(new Thickness(-8, -4, -8, -4), Card.Radius);
+    /// <summary>The soft fill behind the title while the section is landed on (<see cref="Land"/>), made by the first landing.</summary>
+    private LandingHighlight? _highlight;
 
     public CardSection()
     {
@@ -1605,7 +1628,7 @@ public sealed class CardSection : UserControl
         };
         Body = new SectionBody(card);
         // The title over its highlight, which reaches a little past it on every side.
-        Heading = new Grid { Children = { _highlight.Fill, _title }, Margin = new Thickness(Sheet.PanelInset, 0, Sheet.PanelInset, 0) };
+        Heading = new Grid { Children = { _title }, Margin = new Thickness(Sheet.PanelInset, 0, Sheet.PanelInset, 0) };
         _stack = new StackPanel { Spacing = Sheet.LabelGap, Children = { Heading, card, _footer } };
         Content = _stack;
     }
@@ -1629,7 +1652,15 @@ public sealed class CardSection : UserControl
     internal FrameworkElement Heading { get; }
 
     /// <summary>Lights the title with the soft selection; it fades after a moment unless <paramref name="hold"/>.</summary>
-    public void Land(bool hold = false) => _highlight.Light(hold);
+    public void Land(bool hold = false)
+    {
+        if (_highlight == null)
+        {
+            _highlight = new LandingHighlight(new Thickness(-Space.S, -Space.XS, -Space.S, -Space.XS), Card.Radius);
+            ((Grid)Heading).Children.Insert(0, _highlight.Fill);
+        }
+        _highlight.Light(hold);
+    }
 
     public string Title { get => _title.Label.Text; set => _title.Label.Text = value; }
 
@@ -2513,8 +2544,9 @@ public sealed class CardRow : UserControl
     private const double MinRowHeightWithSubtitle = 56; // metric: row.minHeightWithSubtitle
 
     /// <summary>The glyph: 16 px, in the secondary text colour, centred in <see cref="GlyphSide"/>.</summary>
-    private readonly FontIcon _icon = Ui.Icon("", IconSize.Medium, Ui.Secondary);
-    private readonly Border _tile;
+    private FontIcon? _icon;
+    /// <summary>The glyph's frame: no fill, no corners (round 9), only the room the glyph is centred in. Made only for a row that shows one (4.0): a sheet's rows don't.</summary>
+    private Border? _tile;
     private string _glyph = "";
     private readonly Grid _grid;
     private readonly TitleLine _title = new(Ui.Text("", TextRole.Body));
@@ -2526,9 +2558,9 @@ public sealed class CardRow : UserControl
     /// <summary>
     /// The soft fill over the row while it's landed on (<see cref="Land"/>): the row's whole box, padding and all. Its
     /// corners are the inside of the section card's border (<see cref="LandingHighlight.Inside"/>), so a first or last
-    /// row's fill doesn't show a corner past the card's curve (WO-26).
+    /// row's fill doesn't show a corner past the card's curve (WO-26). Made by the first landing (4.0).
     /// </summary>
-    private readonly LandingHighlight _highlight = new(new Thickness(-Inset, -Space.S, -Inset, -Space.S), LandingHighlight.Inside(Card.LargeRadius));
+    private LandingHighlight? _highlight;
 
     /// <summary>Whether the row is drawn as a sheet's (<see cref="SheetLook"/>).</summary>
     private bool _sheet;
@@ -2541,18 +2573,8 @@ public sealed class CardRow : UserControl
         {
             if (!_sheet && Sheet.IsOn(this)) SheetLook = true;
         };
-        _icon.HorizontalAlignment = HorizontalAlignment.Center;
-        _icon.VerticalAlignment = VerticalAlignment.Center;
-        // The glyph's frame: no fill, no corners (round 9), only the room the glyph is centred in.
-        _tile = new Border
-        {
-            Width = GlyphSide,
-            Height = GlyphSide,
-            Margin = new Thickness(0, 0, GlyphGap, 0),
-            VerticalAlignment = VerticalAlignment.Center,
-            Visibility = Visibility.Collapsed,
-            Child = _icon,
-        };
+        // As the row goes into the page, before it's measured: by then a section has said whether it's a sheet's.
+        Loading += (_, _) => ShowTile();
         _subtitle.Visibility = Visibility.Collapsed;
         var text = _textStack = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center, Children = { _title, _subtitle } };
         _grid = new Grid
@@ -2577,10 +2599,6 @@ public sealed class CardRow : UserControl
         };
         Grid.SetColumn(text, 1);
         Grid.SetColumn(_trailing, 2);
-        Grid.SetColumnSpan(_highlight.Fill, 3);
-        Grid.SetRowSpan(_highlight.Fill, 3);
-        _grid.Children.Add(_highlight.Fill);
-        _grid.Children.Add(_tile);
         _grid.Children.Add(text);
         _grid.Children.Add(_trailing);
         // The row's "?" shows while the pointer is over the row; the transparent background makes all of it count.
@@ -2602,11 +2620,27 @@ public sealed class CardRow : UserControl
         set
         {
             _glyph = value;
-            Ui.SetGlyph(_icon, value);
-            _tile.Visibility = _sheet ? Visibility.Collapsed : Visibility.Visible;
+            if (_icon != null) Ui.SetGlyph(_icon, value);
+            else if (IsLoaded) ShowTile();
         }
     }
 
+    private void ShowTile()
+    {
+        if (_sheet || _glyph.Length == 0 || _tile != null) return;
+        _icon = Ui.Icon(_glyph, IconSize.Medium, Ui.Secondary);
+        _icon.HorizontalAlignment = HorizontalAlignment.Center;
+        _icon.VerticalAlignment = VerticalAlignment.Center;
+        _tile = new Border
+        {
+            Width = GlyphSide,
+            Height = GlyphSide,
+            Margin = new Thickness(0, 0, GlyphGap, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = _icon,
+        };
+        _grid.Children.Insert(0, _tile);
+    }
 
     /// <summary>
     /// The quiet sheet's row (round 11 §1): no icon, no inset, at least <see cref="Sheet.RowMinHeight"/> tall with
@@ -2622,7 +2656,7 @@ public sealed class CardRow : UserControl
         {
             if (!value || _sheet) return;
             _sheet = true;
-            _tile.Visibility = Visibility.Collapsed;
+            if (_tile != null) _tile.Visibility = Visibility.Collapsed;
             _grid.Padding = new Thickness(0, Sheet.RowVerticalPadding, 0, Sheet.RowVerticalPadding); // spacing-exempt: the sheet's row padding (a token)
             _grid.MinHeight = Sheet.RowMinHeight;
             Ui.Style(_title.Label, TextRole.RowTitle);
@@ -2630,8 +2664,6 @@ public sealed class CardRow : UserControl
             Ui.Style(_subtitle, TextRole.Detail);
             _subtitle.Foreground = Sheet.SecondaryBrush;
             _textStack.Spacing = 0;
-            _highlight.Fill.Margin = new Thickness(-Space.S - _highlightLead, 0, -Space.S, 0);
-            _highlight.Fill.CornerRadius = Card.Radius;
             if (!_stacked) _trailing.Margin = new Thickness(TrailingGap, 0, 0, 0);
             UpdateHelpHang();
             ShapeTrailing(_trailing.Content);
@@ -2894,7 +2926,7 @@ public sealed class CardRow : UserControl
             var margin = _trailing.Margin;
             var trailing = _trailing.DesiredSize.Width - margin.Left - margin.Right;
             if (trailing > 0) trailing += TrailingGap;
-            var lead = _grid.Padding.Left + _grid.Padding.Right + (_tile.Visibility == Visibility.Visible ? GlyphSide + GlyphGap : 0);
+            var lead = _grid.Padding.Left + _grid.Padding.Right + (_tile is { Visibility: Visibility.Visible } ? GlyphSide + GlyphGap : 0);
             var measured = new TypelessCore.RowFit.FamilyRow(availableSize.Width, lead, trailing, TitleNeed(), LineNeed());
             stack = TypelessCore.RowFit.FamilyStacks([measured]);
             // A row of a family (WO-123) stacks as the family does: if any of its rows would, they all do.
@@ -2931,7 +2963,7 @@ public sealed class CardRow : UserControl
             _textStack.HorizontalAlignment = HorizontalAlignment.Stretch;
             return;
         }
-        var lead = _grid.Padding.Left + _grid.Padding.Right + (_tile.Visibility == Visibility.Visible ? GlyphSide + GlyphGap : 0);
+        var lead = _grid.Padding.Left + _grid.Padding.Right + (_tile is { Visibility: Visibility.Visible } ? GlyphSide + GlyphGap : 0);
         var scale = XamlRoot?.RasterizationScale ?? 1;
         // A hair of tolerance, so a whole width isn't floored a pixel by a rounding error.
         var width = Math.Max(0, Math.Floor((available - lead - taken) * scale + 1e-3) / scale);
@@ -3018,22 +3050,11 @@ public sealed class CardRow : UserControl
     /// </summary>
     public RowFamily? Family { get; init; }
 
-    private double _highlightLead;
-
     /// <summary>
     /// How far before the row its landing's soft selection starts (WO-133): a mode row's glyph stands before the row
     /// (Keys &amp; modes), and the selection takes it in, from the card's inner edge as every other row's does. 0 elsewhere.
     /// </summary>
-    public double HighlightLead
-    {
-        get => _highlightLead;
-        set
-        {
-            var bleed = _highlight.Fill.Margin;
-            _highlight.Fill.Margin = new Thickness(bleed.Left + _highlightLead - value, bleed.Top, bleed.Right, bleed.Bottom);
-            _highlightLead = value;
-        }
-    }
+    public double HighlightLead { get; set; }
 
     /// <summary>The control at the end of the row (its first, in a panel): what a landing gives the keyboard focus.</summary>
     public Control? TrailingControl => _trailing.Content as Control
@@ -3042,7 +3063,20 @@ public sealed class CardRow : UserControl
         ?? (_trailing.Content as ControlSpread)?.Children.OfType<Panel>().SelectMany(panel => panel.Children.OfType<Control>()).FirstOrDefault();
 
     /// <summary>Lights the row with the soft selection; it fades after a moment unless <paramref name="hold"/>.</summary>
-    public void Land(bool hold = false) => _highlight.Light(hold);
+    public void Land(bool hold = false)
+    {
+        if (_highlight == null)
+        {
+            _highlight = _sheet
+                ? new LandingHighlight(new Thickness(-Space.S - HighlightLead, 0, -Space.S, 0), Card.Radius)
+                : new LandingHighlight(new Thickness(-Inset - HighlightLead, -Space.S, -Inset, -Space.S), LandingHighlight.Inside(Card.LargeRadius));
+            Grid.SetColumnSpan(_highlight.Fill, 3);
+            Grid.SetRowSpan(_highlight.Fill, 3);
+            // Behind the row's text.
+            _grid.Children.Insert(0, _highlight.Fill);
+        }
+        _highlight.Light(hold);
+    }
 
     /// <summary>
     /// Gives the switch, list or number box at the end of the row the row's title as its accessible name, so Narrator

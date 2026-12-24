@@ -117,10 +117,10 @@ public static class SettingsPageInfo
         _ => L("历史记录", "History"),
     };
 
-    /// <summary>How the page lays its sections out (WO-101): Modes, Recording &amp; text and General in two columns, the other settings pages in one.</summary>
+    /// <summary>How the page lays its sections out (WO-101): Modes and Settings' three in two columns, the other settings pages in one.</summary>
     public static PageLayout Layout(this SettingsPage page) => page switch
     {
-        SettingsPage.Modes or SettingsPage.Recording or SettingsPage.General => PageLayout.TwoColumn,
+        SettingsPage.Modes or SettingsPage.Recording or SettingsPage.General or SettingsPage.AI => PageLayout.TwoColumn,
         SettingsPage.Home or SettingsPage.History => PageLayout.Own,
         _ => PageLayout.Single,
     };
@@ -578,10 +578,11 @@ public abstract class PageBase : UserControl
             target = rows;
             focus = rows.TrailingControl;
         }
-        else if (link != null && Ancestor<CardRow>(link) is { } host)
+        else if (link != null)
         {
-            host.Land(hold);
-            target = host;
+            var host = Ancestor<CardRow>(link);
+            host?.Land(hold);
+            target = (FrameworkElement?)host ?? link;
             focus = link;
         }
         else if (cards.FirstOrDefault() is { } card)
@@ -756,6 +757,35 @@ public sealed class SheetColumns : Panel
     /// <summary>The sections in one column, top to bottom: the left column's, the right column's, then the closing ones.</summary>
     private IEnumerable<UIElement> OneColumnOrder() => _left.Concat(_right).Concat(_last);
 
+    /// <summary>The sections of <see cref="Last"/> that always stand in the right column when two stand (4.0).</summary>
+    private readonly HashSet<UIElement> _staysRight = [];
+
+    /// <summary>As <see cref="StaysInLeftColumn"/>, under the right column's sections (4.0: AI providers' Spending, beside Providers).</summary>
+    public void StaysInRightColumn(UIElement section)
+    {
+        _staysRight.Add(section);
+        InvalidateMeasure();
+    }
+
+    /// <summary>
+    /// The second sections of the two columns start on one line while the first ones differ by less than
+    /// <see cref="EvenMost"/> (4.0): a line that wraps in one of them would set the labels under them a few pixels off.
+    /// Where one is really taller (a fold is open), the columns run on their own.
+    /// </summary>
+    public bool EvensFirst { get; init; }
+
+    private const double EvenMost = 40;
+
+    /// <summary>What <see cref="EvensFirst"/> adds after each column's first section.</summary>
+    private (double Left, double Right) Evened(List<UIElement> left, List<UIElement> right)
+    {
+        if (!EvensFirst) return (0, 0);
+        static UIElement? First(List<UIElement> items) => items.FirstOrDefault(item => item.Visibility == Visibility.Visible);
+        if (First(left) is not { } one || First(right) is not { } other) return (0, 0);
+        var over = one.DesiredSize.Height - other.DesiredSize.Height;
+        return Math.Abs(over) >= EvenMost ? (0, 0) : (Math.Max(0, -over), Math.Max(0, over));
+    }
+
     /// <summary>Whether it's showing two columns (the width it was last laid out at).</summary>
     public bool IsTwoColumns { get; private set; }
 
@@ -820,14 +850,18 @@ public sealed class SheetColumns : Panel
         : Single ? width : Math.Min(width, Sheet.SingleColumnMax);
 
     /// <summary>The stack height of <paramref name="items"/> as measured (their desired heights, <see cref="Space.XL"/> between the visible ones).</summary>
-    private static double Stack(IEnumerable<UIElement> items)
+    private static double Stack(IEnumerable<UIElement> items, double afterFirst = 0)
     {
         var height = 0.0;
         var any = false;
         foreach (var item in items)
         {
             if (item.Visibility != Visibility.Visible) continue;
-            if (any) height += Space.XL;
+            if (any)
+            {
+                height += Space.XL + afterFirst;
+                afterFirst = 0;
+            }
             height += item.DesiredSize.Height;
             any = true;
         }
@@ -842,10 +876,10 @@ public sealed class SheetColumns : Panel
     private (List<UIElement> Left, List<UIElement> Right) SplitLast()
     {
         var left = new List<UIElement>(_left.Concat(_last.Where(_staysLeft.Contains)));
-        var right = new List<UIElement>(_right);
-        var free = _last.Where(item => !_staysLeft.Contains(item)).ToList();
+        var right = new List<UIElement>(_right.Concat(_last.Where(_staysRight.Contains)));
+        var free = _last.Where(item => !_staysLeft.Contains(item) && !_staysRight.Contains(item)).ToList();
         var closing = free.Select(item => item.Visibility == Visibility.Visible ? item.DesiredSize.Height : 0).ToList();
-        var lanes = TypelessCore.ColumnBalance.Lanes(Stack(left), Stack(_right), closing, Space.XL);
+        var lanes = TypelessCore.ColumnBalance.Lanes(Stack(left), Stack(right), closing, Space.XL);
         for (var i = 0; i < free.Count; i++) (lanes[i] == 1 ? right : left).Add(free[i]);
         return (left, right);
     }
@@ -859,7 +893,8 @@ public sealed class SheetColumns : Panel
         if (two)
         {
             var (left, right) = SplitLast();
-            height = Math.Max(Stack(left), Stack(right));
+            var even = Evened(left, right);
+            height = Math.Max(Stack(left, even.Left), Stack(right, even.Right));
         }
         else
         {
@@ -873,7 +908,7 @@ public sealed class SheetColumns : Panel
     {
         var two = IsTwoColumns = TwoColumnsAt(finalSize.Width);
         var column = WidthOfColumn(finalSize.Width, two);
-        void Lay(IEnumerable<UIElement> items, double x)
+        void Lay(IEnumerable<UIElement> items, double x, double afterFirst = 0)
         {
             var y = 0.0;
             var any = false;
@@ -884,7 +919,11 @@ public sealed class SheetColumns : Panel
                     item.Arrange(new Windows.Foundation.Rect(x, y, 0, 0));
                     continue;
                 }
-                if (any) y += Space.XL;
+                if (any)
+                {
+                    y += Space.XL + afterFirst;
+                    afterFirst = 0;
+                }
                 item.Arrange(new Windows.Foundation.Rect(x, y, column, item.DesiredSize.Height));
                 y += item.DesiredSize.Height;
                 any = true;
@@ -893,9 +932,10 @@ public sealed class SheetColumns : Panel
         if (two)
         {
             var (left, right) = SplitLast();
-            Lay(left, 0);
-            Lay(right, column + Sheet.Gutter);
-            ColumnHeights = (Stack(left), Stack(right));
+            var even = Evened(left, right);
+            Lay(left, 0, even.Left);
+            Lay(right, column + Sheet.Gutter, even.Right);
+            ColumnHeights = (Stack(left, even.Left), Stack(right, even.Right));
         }
         else
         {

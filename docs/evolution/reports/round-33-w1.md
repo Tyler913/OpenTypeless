@@ -99,11 +99,16 @@ Modes is no longer a two-column page in `check_snapshots.py`; it lays itself out
 The five read the macOS sources for the same picture names and layout, which this branch doesn't have:
 `test_both_apps_write_the_rectangles_of_the_named_texts`, `test_a_trial_is_pictured_by_both_apps`,
 `test_custom_modes_are_pictured_by_both_apps`, `test_inventory_matches_both_apps`,
-`test_the_modes_pages_are_pictured_by_both_apps`. @MERGED@
+`test_the_modes_pages_are_pictured_by_both_apps`. Merged with `claude/v4-m1` as it stood (07665b86), in a
+scratch folder, `test_checks.py` passes whole (141).
 
 ## For the merge
 
 - **M1:** no conflict. The strings, DESIGN.md's Modes paragraphs and the picture lists are the same on both.
+- **`i18n/check.py` fails after the merge with M1 until eight strings are deleted** that neither app uses any more: "Back",
+  "Hold {0} and ask a question; the answer shows above the capsule.", "New “{0}”", "Opens its page", "Runs this text as a
+  dictation would go. …", "What it does", "Your modes · {0} of {1}", "{0} of {1} modes". Each branch alone still needs them
+  for the other app. Delete what the check lists once all four are merged: another batch may use one.
 - **W2:** conflicts, by file:
   - `Stage.cs`: take this branch's. It has W2's "what's written alone" and `GotTitle` built in, on the stage's eight parts;
     W2's own lines name parts by number (`Children[1]`, `[2]`) and would hide the wrong ones.

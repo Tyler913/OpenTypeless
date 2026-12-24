@@ -120,7 +120,7 @@ public static class SettingsPageInfo
     /// <summary>How the page lays its sections out (WO-101): Modes, Settings' three and Words beside You in two columns, the other settings pages in one.</summary>
     public static PageLayout Layout(this SettingsPage page) => page switch
     {
-        SettingsPage.Modes or SettingsPage.Recording or SettingsPage.General or SettingsPage.AI or SettingsPage.Words or SettingsPage.You => PageLayout.TwoColumn,
+        SettingsPage.Modes or SettingsPage.Words or SettingsPage.You or SettingsPage.Recording or SettingsPage.General or SettingsPage.AI => PageLayout.TwoColumn,
         SettingsPage.Home or SettingsPage.History => PageLayout.Own,
         _ => PageLayout.Single,
     };

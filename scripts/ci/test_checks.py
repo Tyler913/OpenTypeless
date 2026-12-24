@@ -1157,7 +1157,7 @@ class SnapshotChecks(unittest.TestCase):
                          r"case " + ", ".join(f"\\.{page.split('-')[-1]}" for page in TWO_COLUMN_PAGES) + r": return \.twoColumn")
         self.assertRegex((ROOT / "macos/Sources/OpenTypeless/SettingsWindow.swift").read_text(),
                          r"case " + ", ".join(f"\\.{page.split('-')[-1]}" for page in SINGLE_PAGES) + r": return \.single")
-        self.assertIn(" or ".join(f"SettingsPage.{page.split('-')[-1].capitalize()}" for page in TWO_COLUMN_PAGES)
+        self.assertIn(" or ".join(f"SettingsPage.{page.split('-')[-1].capitalize()}".replace(".Ai", ".AI") for page in TWO_COLUMN_PAGES)
                       + " => PageLayout.TwoColumn", (ROOT / "windows/src/OpenTypeless/UI/SettingsPage.cs").read_text())
         self.assertIn('static let readmeAliases: [SettingsPage: String] = [.ai: "models"]', swift)
         self.assertIn("static let warningProvider = ProviderID.groq", swift)

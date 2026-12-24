@@ -1,5 +1,5 @@
 {
-  "comment": "WO-178: what a trial starts with (TrySample). `records` are newest first: `status` is HistoryPruning's kind, `kind` HistoryKind's. `times` repeats the text. Without a dictation that fits, it is the page's own sample sentence, here \"SAMPLE\".",
+  "comment": "WO-178: what a trial starts with (TrySample). `records` are newest first: `status` is HistoryPruning's kind, `kind` HistoryKind's. `times` repeats the text. Without a dictation that fits, it is the page's own sample sentence, here \"SAMPLE\". selections (4.0): what a trial of Edit selection starts with, from the text that went in (`inserted`).",
   "samples": [
     { "name": "the newest finished dictation",
       "records": [ { "status": "finished", "kind": "dictation", "text": "um tell Dana I'll be late" }, { "status": "finished", "kind": "dictation", "text": "older" } ],
@@ -36,6 +36,20 @@
       "expected": "SAMPLE" },
     { "name": "none, or History keeps none",
       "records": [],
+      "expected": "SAMPLE" }
+  ],
+  "selections": [
+    { "name": "what went in, not what was said",
+      "records": [ { "status": "finished", "kind": "dictation", "text": "um tell Dana I'll be late", "inserted": "Tell Dana I'll be late." } ],
+      "expected": "Tell Dana I'll be late." },
+    { "name": "never an answer or an edit",
+      "records": [ { "status": "finished", "kind": "question", "text": "what is this", "inserted": "An answer." }, { "status": "finished", "kind": "edit", "text": "shorter", "inserted": "shorter" }, { "status": "finished", "kind": "translation", "text": "bring the slides", "inserted": "Bring die Folien mit." } ],
+      "expected": "Bring die Folien mit." },
+    { "name": "one that put nothing in, and one too long, are passed over",
+      "records": [ { "status": "finished", "kind": "dictation", "text": "said", "inserted": "" }, { "status": "finished", "kind": "dictation", "text": "long", "inserted": "ab", "times": 1001 }, { "status": "finished", "kind": "dictation", "text": "short", "inserted": "Short." } ],
+      "expected": "Short." },
+    { "name": "none",
+      "records": [ { "status": "cancelled", "kind": "dictation", "text": "stopped", "inserted": "Stopped." } ],
       "expected": "SAMPLE" }
   ],
   "cuts": [

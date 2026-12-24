@@ -27,7 +27,15 @@ import Testing
         let sample: String?
     }
 
+    struct TriedCase: Decodable {
+        let name: String
+        let examples: [[String]]
+        let starter: [String]?
+        let expected: [String]?
+    }
+
     struct File: Decodable {
+        let tried: [TriedCase]
         let translations: [TranslationCase]
         let own: [OwnCase]
         let starters: [StarterCase]
@@ -71,6 +79,16 @@ import Testing
             #expect(sample.map { [$0.said, $0.got] } == item.expected, "\(item.name)")
         }
         #expect(ModeSamples.own(examples: nil, trial: nil, starter: nil) == nil)
+    }
+
+    /// 4.0: whole, on the stage.
+    @Test func triedModesFollowSharedCases() throws {
+        for item in try Self.cases().tried {
+            let starter = item.starter.map { ModeSample(said: $0[0], got: $0[1]) }
+            let sample = ModeSamples.tried(examples: item.examples.map { ModeExample(said: $0[0], wanted: $0[1]) }, starter: starter)
+            #expect(sample.map { [$0.said, $0.got] } == item.expected, "\(item.name)")
+        }
+        #expect(ModeSamples.tried(examples: nil, starter: nil) == nil)
     }
 
     /// WO-223: a line of its own each, so the last one always has its place.

@@ -180,17 +180,20 @@ public enum AskCommand {
 
     /// The answer to `question`, about the routes' selection (their options' `selection`) when there is one: in one
     /// request, hedged between the routes and asked a second time after a transient failure, like a clean-up. The routes'
-    /// options must have `ask` set. Throws when no answer came back.
+    /// options must have `ask` set. `meter`: a trial's (4.0), told what each request is billed at.
+    /// Throws when no answer came back.
     public static func run(
         question: String,
         primary: PolishRoute,
         backup: PolishRoute?,
+        meter: RequestMeter? = nil,
         onPartial: (@Sendable (String) -> Void)? = nil
     ) async throws -> SegmentedPolishResult {
         let policy = RetryPolicy(maxAttempts: 2, retriesTimeouts: false)
         return try await run(question: question, polish: { partial in
             try await policy.run { _ in
-                try await HedgedPolish.run(transcript: question, primary: primary, backup: backup, onPartial: partial)
+                try await HedgedPolish.run(transcript: question, primary: primary, backup: backup, meter: meter,
+                                           onPartial: partial)
             }
         }, onPartial: onPartial)
     }

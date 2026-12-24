@@ -1,7 +1,7 @@
 import Foundation
 
 /// The speaker's own modes as a list (WO-188): what New mode offers, the name a new one gets, whether a blank one that's
-/// left is kept, a mode moved up or down, and a copy of one (WO-202). The order is the array's, and every place that lists the modes follows it.
+/// left is kept, a mode moved up or down or dragged to a place, and a copy of one (WO-202). The order is the array's, and every place that lists the modes follows it.
 /// The same as Windows' `ModeList`; both test suites read `testdata/mode-list-cases.json`.
 public enum ModeList {
     /// An example New mode offers.
@@ -93,6 +93,20 @@ public enum ModeList {
         let mode = list.remove(at: index)
         list.insert(mode, at: index + steps)
         return list
+    }
+
+    /// `modes` with the mode `id` dragged to the place `index` in the list after it (4.0), the first or the last for one past
+    /// an end, the others in their order; as they are when none is `id`.
+    public static func moved(_ id: String, to index: Int, in modes: [CustomMode]) -> [CustomMode] {
+        guard let from = modes.firstIndex(where: { $0.id == id }) else { return modes }
+        return moved(id, by: min(max(index, 0), modes.count - 1) - from, in: modes)
+    }
+
+    /// What `mode` does, in the list's one line under its name (4.0): its starter's line while the instruction is still the
+    /// starter's, in the app's language; else the instruction, its start on one line.
+    public static func line(of mode: CustomMode) -> String {
+        let own = CustomModes.trimmedInstruction(mode.instruction)
+        return CustomModes.starters.first { $0.instruction == own }?.line ?? ListLine.start(of: own)
     }
 
     private static func key(_ name: String) -> String { CustomModes.trimmedName(name).lowercased() }

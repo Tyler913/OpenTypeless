@@ -29,6 +29,18 @@ import Testing
         }
     }
 
+    @Test func theSelectionIsWhatWentIn() throws {
+        let cases = try CustomModeTests.file("try-sample-cases.json")["selections"] as! [[String: Any]]
+        #expect(!cases.isEmpty)
+        for item in cases {
+            let records = (item["records"] as! [[String: Any]]).map {
+                TrySample.Candidate(status: Self.status($0["status"] as! String), kind: HistoryKind(rawValue: $0["kind"] as! String)!,
+                                    transcript: $0["text"] as! String, text: Self.text($0, "inserted", "times"))
+            }
+            #expect(TrySample.selection(records, sample: "SAMPLE") == item["expected"] as! String, "\(item["name"] as! String)")
+        }
+    }
+
     @Test func aLongTextIsCut() throws {
         let cases = try CustomModeTests.file("try-sample-cases.json")["cuts"] as! [[String: Any]]
         #expect(!cases.isEmpty)

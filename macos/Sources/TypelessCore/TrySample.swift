@@ -1,7 +1,7 @@
 import Foundation
 
-/// "Try it" (WO-178), at the end of a custom mode's editor and of Style's AI clean-up: what its field starts with, and how
-/// one trial ends. The same as the Windows app's, with shared cases in `testdata/try-sample-cases.json`.
+/// "Try it" (WO-178), on the stage of every mode's page (4.0): what its fields start with when the speaker asks for their own
+/// words in place of the sample, and how one trial ends. The same as the Windows app's, with shared cases in `testdata/try-sample-cases.json`.
 public enum TrySample {
     /// The longest text a trial takes, in characters.
     public static let limit = 2_000
@@ -12,22 +12,38 @@ public enum TrySample {
         public let kind: HistoryKind
         /// The transcript as it was said.
         public let transcript: String
+        /// The text that went in.
+        public let text: String
 
-        public init(status: HistoryPruning.Kind, kind: HistoryKind, transcript: String) {
+        public init(status: HistoryPruning.Kind, kind: HistoryKind, transcript: String, text: String = "") {
             self.status = status
             self.kind = kind
             self.transcript = transcript
+            self.text = text
         }
     }
 
     /// The transcript of the newest finished dictation of at most `limit` characters among `records`, which are newest
     /// first: never a file's, a question's or an edit's. `sample`, the page's own sentence, when there is none.
     public static func text<Records: Sequence>(_ records: Records, sample: String) -> String where Records.Element == Candidate {
+        newest(records, \.transcript) ?? sample
+    }
+
+    /// The text selected that a trial of Edit selection starts with (4.0): what went in for that dictation, which is what one
+    /// would select and change; `sample`, the page's own, when there is none.
+    public static func selection<Records: Sequence>(_ records: Records, sample: String) -> String where Records.Element == Candidate {
+        newest(records, \.text) ?? sample
+    }
+
+    /// `text` of the newest finished dictation whose text isn't blank nor too long.
+    private static func newest<Records: Sequence>(_ records: Records, _ text: (Candidate) -> String) -> String?
+    where Records.Element == Candidate {
         for record in records where record.status == .finished && isSpoken(record.kind) {
-            if record.transcript.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { continue }
-            if record.transcript.count <= limit { return record.transcript }
+            let found = text(record)
+            if found.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { continue }
+            if found.count <= limit { return found }
         }
-        return sample
+        return nil
     }
 
     /// Something said to be written down: a dictation, in a mode or not, or a translation.

@@ -1,0 +1,73 @@
+default-en-home.png	Weekly sync notes. The onboarding flow is done, the billing migration is on track, and the search rewrite needs one more week.	expected
+settings-en-home.png	我想在设置页加一个 toggle，用户可以在 light mode 和 dark mode 之间切换，默认跟随 system。	expected
+settings-en-home.png	A few things for the release: Update the changelog · Tag the build · Post the notes in the channel	expected
+settings-en-home.png	Weekly sync notes. The onboarding flow is done, the billing migration is on track, and the search rewrite needs one more week.	expected
+settings-en-home.png	Can you refactor the handleSubmit function, pull the validation logic out, and add tests for the empty case?	expected
+narrow-en-home.png	Let's move the launch review to Friday at 3, and invite the design team.	expected
+narrow-en-home.png	我想在设置页加一个 toggle，用户可以在 light mode 和 dark mode 之间切换，默认跟随 system。	expected
+narrow-en-home.png	A few things for the release: Update the changelog · Tag the build · Post the notes in the channel	expected
+narrow-en-home.png	Weekly sync notes. The onboarding flow is done, the billing migration is on track, and the search rewrite needs one more week.	expected
+narrow-en-home.png	Can you refactor the handleSubmit function, pull the validation logic out, and add tests for the empty case?	expected
+wide-en-history.png	Weekly sync notes. The onboarding flow is done, the billing migration is on track, and the search rewrite needs one more week.	expected
+wide-en-history.png	Thanks for the detailed review. I've addressed the comments on the retry logic and pushed a new commit.	expected
+wide-en-history.png	第1点：这周我们主要讨论了发布计划，目标是在月底之前把新版本推到所有用户。设计那边已经把设置页的新布局做完了，下周一交给开发。后端的同步服务还差两个接口，预计周三可以联调，测试同学会同时准备回归用例。历史记录的搜索要再快一点，一万条记录的时候每次按键不能超过三十毫秒。长文本的对比之前会显示太长无法比较，这次改成分段计算，几千字也能看到改了什么。另外用户反馈列表太长会把页面撑开，所以所有列表都加了上限和搜索框。 · 第2点：这周我们主要讨论了发布计划，目标是在月底之前把新版本推到所有用户。设计那边已经把设置页的新布局做完了，下周一交给开发。后端的同步服务还差两个接口，预计周三可以联调，测试同学会同时准备回归用例。历史记录的搜索要再快一点，一万条记录的时候每次按键不能超过三十毫秒。长文本的对比之前会显示太长无法比较，这次改成分段计算，几千字也能看到改了什么。另外用户反馈列表太长会把页面撑开，所以	expected
+default-en-history.png	我想在设置页加一个 toggle，用户可以在 light mode 和 dark mode 之间切换，默认跟随 system。	expected
+default-en-history.png	A few things for the release: Update the changelog · Tag the build · Post the notes in the channel	expected
+default-en-history.png	Weekly sync notes. The onboarding flow is done, the billing migration is on track, and the search rewrite needs one more week.	expected
+default-en-history.png	Can you refactor the handleSubmit function, pull the validation logic out, and add tests for the empty case?	expected
+default-en-history.png	Thanks for the detailed review. I've addressed the comments on the retry logic and pushed a new commit.	expected
+default-en-history.png	第1点：这周我们主要讨论了发布计划，目标是在月底之前把新版本推到所有用户。设计那边已经把设置页的新布局做完了，下周一交给开发。后端的同步服务还差两个接口，预计周三可以联调，测试同学会同时准备回归用例。历史记录的搜索要再快一点，一万条记录的时候每次按键不能超过三十毫秒。长文本的对比之前会显示太长无法比较，这次改成分段计算，几千字也能看到改了什么。另外用户反馈列表太长会把页面撑开，所以所有列表都加了上限和搜索框。 · 第2点：这周我们主要讨论了发布计划，目标是在月底之前把新版本推到所有用户。设计那边已经把设置页的新布局做完了，下周一交给开发。后端的同步服务还差两个接口，预计周三可以联调，测试同学会同时准备回归用例。历史记录的搜索要再快一点，一万条记录的时候每次按键不能超过三十毫秒。长文本的对比之前会显示太长无法比较，这次改成分段计算，几千字也能看到改了什么。另外用户反馈列表太长会把页面撑开，所以	expected
+settings-en-history.png	我想在设置页加一个 toggle，用户可以在 light mode 和 dark mode 之间切换，默认跟随 system。	expected
+settings-en-history.png	A few things for the release: Update the changelog · Tag the build · Post the notes in the channel	expected
+settings-en-history.png	Weekly sync notes. The onboarding flow is done, the billing migration is on track, and the search rewrite needs one more week.	expected
+settings-en-history.png	Can you refactor the handleSubmit function, pull the validation logic out, and add tests for the empty case?	expected
+settings-en-history.png	Thanks for the detailed review. I've addressed the comments on the retry logic and pushed a new commit.	expected
+settings-en-history.png	第1点：这周我们主要讨论了发布计划，目标是在月底之前把新版本推到所有用户。设计那边已经把设置页的新布局做完了，下周一交给开发。后端的同步服务还差两个接口，预计周三可以联调，测试同学会同时准备回归用例。历史记录的搜索要再快一点，一万条记录的时候每次按键不能超过三十毫秒。长文本的对比之前会显示太长无法比较，这次改成分段计算，几千字也能看到改了什么。另外用户反馈列表太长会把页面撑开，所以所有列表都加了上限和搜索框。 · 第2点：这周我们主要讨论了发布计划，目标是在月底之前把新版本推到所有用户。设计那边已经把设置页的新布局做完了，下周一交给开发。后端的同步服务还差两个接口，预计周三可以联调，测试同学会同时准备回归用例。历史记录的搜索要再快一点，一万条记录的时候每次按键不能超过三十毫秒。长文本的对比之前会显示太长无法比较，这次改成分段计算，几千字也能看到改了什么。另外用户反馈列表太长会把页面撑开，所以	expected
+history-long-en.png	Weekly sync notes. The onboarding flow is done, the billing migration is on track, and the search rewrite needs one more week.	expected
+history-long-en.png	Thanks for the detailed review. I've addressed the comments on the retry logic and pushed a new commit.	expected
+history-long-en.png	第1点：这周我们主要讨论了发布计划，目标是在月底之前把新版本推到所有用户。设计那边已经把设置页的新布局做完了，下周一交给开发。后端的同步服务还差两个接口，预计周三可以联调，测试同学会同时准备回归用例。历史记录的搜索要再快一点，一万条记录的时候每次按键不能超过三十毫秒。长文本的对比之前会显示太长无法比较，这次改成分段计算，几千字也能看到改了什么。另外用户反馈列表太长会把页面撑开，所以所有列表都加了上限和搜索框。 · 第2点：这周我们主要讨论了发布计划，目标是在月底之前把新版本推到所有用户。设计那边已经把设置页的新布局做完了，下周一交给开发。后端的同步服务还差两个接口，预计周三可以联调，测试同学会同时准备回归用例。历史记录的搜索要再快一点，一万条记录的时候每次按键不能超过三十毫秒。长文本的对比之前会显示太长无法比较，这次改成分段计算，几千字也能看到改了什么。另外用户反馈列表太长会把页面撑开，所以	expected
+history-long-end-en.png	Weekly sync notes. The onboarding flow is done, the billing migration is on track, and the search rewrite needs one more week.	expected
+history-long-end-en.png	Thanks for the detailed review. I've addressed the comments on the retry logic and pushed a new commit.	expected
+history-long-end-en.png	第1点：这周我们主要讨论了发布计划，目标是在月底之前把新版本推到所有用户。设计那边已经把设置页的新布局做完了，下周一交给开发。后端的同步服务还差两个接口，预计周三可以联调，测试同学会同时准备回归用例。历史记录的搜索要再快一点，一万条记录的时候每次按键不能超过三十毫秒。长文本的对比之前会显示太长无法比较，这次改成分段计算，几千字也能看到改了什么。另外用户反馈列表太长会把页面撑开，所以所有列表都加了上限和搜索框。 · 第2点：这周我们主要讨论了发布计划，目标是在月底之前把新版本推到所有用户。设计那边已经把设置页的新布局做完了，下周一交给开发。后端的同步服务还差两个接口，预计周三可以联调，测试同学会同时准备回归用例。历史记录的搜索要再快一点，一万条记录的时候每次按键不能超过三十毫秒。长文本的对比之前会显示太长无法比较，这次改成分段计算，几千字也能看到改了什么。另外用户反馈列表太长会把页面撑开，所以	expected
+history-long-next-en.png	Weekly sync notes. The onboarding flow is done, the billing migration is on track, and the search rewrite needs one more week.	expected
+history-long-next-en.png	Thanks for the detailed review. I've addressed the comments on the retry logic and pushed a new commit.	expected
+history-long-next-en.png	第1点：这周我们主要讨论了发布计划，目标是在月底之前把新版本推到所有用户。设计那边已经把设置页的新布局做完了，下周一交给开发。后端的同步服务还差两个接口，预计周三可以联调，测试同学会同时准备回归用例。历史记录的搜索要再快一点，一万条记录的时候每次按键不能超过三十毫秒。长文本的对比之前会显示太长无法比较，这次改成分段计算，几千字也能看到改了什么。另外用户反馈列表太长会把页面撑开，所以所有列表都加了上限和搜索框。 · 第2点：这周我们主要讨论了发布计划，目标是在月底之前把新版本推到所有用户。设计那边已经把设置页的新布局做完了，下周一交给开发。后端的同步服务还差两个接口，预计周三可以联调，测试同学会同时准备回归用例。历史记录的搜索要再快一点，一万条记录的时候每次按键不能超过三十毫秒。长文本的对比之前会显示太长无法比较，这次改成分段计算，几千字也能看到改了什么。另外用户反馈列表太长会把页面撑开，所以	expected
+history-deleted-en.png	Weekly sync notes. The onboarding flow is done, the billing migration is on track, and the search rewrite needs one more week.	expected
+history-deleted-en.png	Thanks for the detailed review. I've addressed the comments on the retry logic and pushed a new commit.	expected
+history-deleted-en.png	第1点：这周我们主要讨论了发布计划，目标是在月底之前把新版本推到所有用户。设计那边已经把设置页的新布局做完了，下周一交给开发。后端的同步服务还差两个接口，预计周三可以联调，测试同学会同时准备回归用例。历史记录的搜索要再快一点，一万条记录的时候每次按键不能超过三十毫秒。长文本的对比之前会显示太长无法比较，这次改成分段计算，几千字也能看到改了什么。另外用户反馈列表太长会把页面撑开，所以所有列表都加了上限和搜索框。 · 第2点：这周我们主要讨论了发布计划，目标是在月底之前把新版本推到所有用户。设计那边已经把设置页的新布局做完了，下周一交给开发。后端的同步服务还差两个接口，预计周三可以联调，测试同学会同时准备回归用例。历史记录的搜索要再快一点，一万条记录的时候每次按键不能超过三十毫秒。长文本的对比之前会显示太长无法比较，这次改成分段计算，几千字也能看到改了什么。另外用户反馈列表太长会把页面撑开，所以	expected
+history-conversation-en.png	Weekly sync notes. The onboarding flow is done, the billing migration is on track, and the search rewrite needs one more week.	expected
+history-conversation-en.png	Thanks for the detailed review. I've addressed the comments on the retry logic and pushed a new commit.	expected
+history-conversation-en.png	第1点：这周我们主要讨论了发布计划，目标是在月底之前把新版本推到所有用户。设计那边已经把设置页的新布局做完了，下周一交给开发。后端的同步服务还差两个接口，预计周三可以联调，测试同学会同时准备回归用例。历史记录的搜索要再快一点，一万条记录的时候每次按键不能超过三十毫秒。长文本的对比之前会显示太长无法比较，这次改成分段计算，几千字也能看到改了什么。另外用户反馈列表太长会把页面撑开，所以所有列表都加了上限和搜索框。 · 第2点：这周我们主要讨论了发布计划，目标是在月底之前把新版本推到所有用户。设计那边已经把设置页的新布局做完了，下周一交给开发。后端的同步服务还差两个接口，预计周三可以联调，测试同学会同时准备回归用例。历史记录的搜索要再快一点，一万条记录的时候每次按键不能超过三十毫秒。长文本的对比之前会显示太长无法比较，这次改成分段计算，几千字也能看到改了什么。另外用户反馈列表太长会把页面撑开，所以	expected
+history-custom-en.png	Hi Dana, Thanks for the draft. I'll send my comments by Friday. · Could we move our call to Monday? · Best, Sam	expected
+history-custom-en.png	Weekly sync notes. The onboarding flow is done, the billing migration is on track, and the search rewrite needs one more week.	expected
+history-custom-en.png	Thanks for the detailed review. I've addressed the comments on the retry logic and pushed a new commit.	expected
+history-custom-en.png	第1点：这周我们主要讨论了发布计划，目标是在月底之前把新版本推到所有用户。设计那边已经把设置页的新布局做完了，下周一交给开发。后端的同步服务还差两个接口，预计周三可以联调，测试同学会同时准备回归用例。历史记录的搜索要再快一点，一万条记录的时候每次按键不能超过三十毫秒。长文本的对比之前会显示太长无法比较，这次改成分段计算，几千字也能看到改了什么。另外用户反馈列表太长会把页面撑开，所以所有列表都加了上限和搜索框。 · 第2点：这周我们主要讨论了发布计划，目标是在月底之前把新版本推到所有用户。设计那边已经把设置页的新布局做完了，下周一交给开发。后端的同步服务还差两个接口，预计周三可以联调，测试同学会同时准备回归用例。历史记录的搜索要再快一点，一万条记录的时候每次按键不能超过三十毫秒。长文本的对比之前会显示太长无法比较，这次改成分段计算，几千字也能看到改了什么。另外用户反馈列表太长会把页面撑开，所以	expected
+narrow-en-history-list.png	第1点：这周我们主要讨论了发布计划，目标是在月底之前把新版本推到所有用户。设计那边已经把设置页的新布局做完了，下周一交给开发。后端的同步服务还差两个接口，预计周三可以联调，测试同学会同时准备回归用例。历史记录的搜索要再快一点，一万条记录的时候每次按键不能超过三十毫秒。长文本的对比之前会显示太长无法比较，这次改成分段计算，几千字也能看到改了什么。另外用户反馈列表太长会把页面撑开，所以所有列表都加了上限和搜索框。 · 第2点：这周我们主要讨论了发布计划，目标是在月底之前把新版本推到所有用户。设计那边已经把设置页的新布局做完了，下周一交给开发。后端的同步服务还差两个接口，预计周三可以联调，测试同学会同时准备回归用例。历史记录的搜索要再快一点，一万条记录的时候每次按键不能超过三十毫秒。长文本的对比之前会显示太长无法比较，这次改成分段计算，几千字也能看到改了什么。另外用户反馈列表太长会把页面撑开，所以	expected
+history-redone-en.png	Weekly sync notes. The onboarding flow is done, the billing migration is on track, and the search rewrite needs one more week.	expected
+history-redone-en.png	Thanks for the detailed review. I've addressed the comments on the retry logic and pushed a new commit.	expected
+history-redone-en.png	第1点：这周我们主要讨论了发布计划，目标是在月底之前把新版本推到所有用户。设计那边已经把设置页的新布局做完了，下周一交给开发。后端的同步服务还差两个接口，预计周三可以联调，测试同学会同时准备回归用例。历史记录的搜索要再快一点，一万条记录的时候每次按键不能超过三十毫秒。长文本的对比之前会显示太长无法比较，这次改成分段计算，几千字也能看到改了什么。另外用户反馈列表太长会把页面撑开，所以所有列表都加了上限和搜索框。 · 第2点：这周我们主要讨论了发布计划，目标是在月底之前把新版本推到所有用户。设计那边已经把设置页的新布局做完了，下周一交给开发。后端的同步服务还差两个接口，预计周三可以联调，测试同学会同时准备回归用例。历史记录的搜索要再快一点，一万条记录的时候每次按键不能超过三十毫秒。长文本的对比之前会显示太长无法比较，这次改成分段计算，几千字也能看到改了什么。另外用户反馈列表太长会把页面撑开，所以	expected
+keys-new-mode-en.png	Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. Keep my points in their order, in a friendly, professional tone.	expected
+keys-new-mode-en.png	Turn what I said into short bullet points, one a line, each starting with “- ”. Drop the filler; keep every fact, name and number.	expected
+keys-new-mode-en.png	Turn what I said into meeting notes in three parts: Summary, Decisions and Action items (who does what, by when, as I said it).	expected
+keys-new-mode-en.png	Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.	expected
+keys-new-mode-en.png	Turn what I said into a clear prompt for an AI assistant: the goal first, then the context, the constraints and the form of the result I want. Don't answer it.	expected
+keys-new-mode-en.png	Turn what I said into a Git commit message: a summary line of at most 72 characters in the imperative, a blank line, then a short body on what changed and why.	expected
+history-question-en.png	Weekly sync notes. The onboarding flow is done, the billing migration is on track, and the search rewrite needs one more week.	expected
+history-question-en.png	Thanks for the detailed review. I've addressed the comments on the retry logic and pushed a new commit.	expected
+history-question-en.png	第1点：这周我们主要讨论了发布计划，目标是在月底之前把新版本推到所有用户。设计那边已经把设置页的新布局做完了，下周一交给开发。后端的同步服务还差两个接口，预计周三可以联调，测试同学会同时准备回归用例。历史记录的搜索要再快一点，一万条记录的时候每次按键不能超过三十毫秒。长文本的对比之前会显示太长无法比较，这次改成分段计算，几千字也能看到改了什么。另外用户反馈列表太长会把页面撑开，所以所有列表都加了上限和搜索框。 · 第2点：这周我们主要讨论了发布计划，目标是在月底之前把新版本推到所有用户。设计那边已经把设置页的新布局做完了，下周一交给开发。后端的同步服务还差两个接口，预计周三可以联调，测试同学会同时准备回归用例。历史记录的搜索要再快一点，一万条记录的时候每次按键不能超过三十毫秒。长文本的对比之前会显示太长无法比较，这次改成分段计算，几千字也能看到改了什么。另外用户反馈列表太长会把页面撑开，所以	expected
+popover-en.png	Let's move the launch review to Friday at 3, and invite the design team.	expected
+popover-en.png	我想在设置页加一个 toggle，用户可以在 light mode 和 dark mode 之间切换，默认跟随 system。	expected
+popover-en.png	A few things for the release: Update the changelog · Tag the build · Post the notes in the channel	expected
+popover-en-recording.png	Let's move the launch review to Friday at 3, and invite the design team.	expected
+popover-en-recording.png	我想在设置页加一个 toggle，用户可以在 light mode 和 dark mode 之间切换，默认跟随 system。	expected
+popover-en-recording.png	A few things for the release: Update the changelog · Tag the build · Post the notes in the channel	expected
+popover-en-processing.png	Let's move the launch review to Friday at 3, and invite the design team.	expected
+popover-en-processing.png	我想在设置页加一个 toggle，用户可以在 light mode 和 dark mode 之间切换，默认跟随 system。	expected
+popover-en-processing.png	A few things for the release: Update the changelog · Tag the build · Post the notes in the channel	expected
+popover-en-ask.png	Let's move the launch review to Friday at 3, and invite the design team.	expected
+popover-en-ask.png	我想在设置页加一个 toggle，用户可以在 light mode 和 dark mode 之间切换，默认跟随 system。	expected
+popover-en-ask.png	A few things for the release: Update the changelog · Tag the build · Post the notes in the channel	expected
+popover-en-modes.png	Let's move the launch review to Friday at 3, and invite the design team.	expected
+popover-en-modes.png	我想在设置页加一个 toggle，用户可以在 light mode 和 dark mode 之间切换，默认跟随 system。	expected
+popover-en-modes.png	A few things for the release: Update the changelog · Tag the build · Post the notes in the channel	expected
+scratchpad-search-en.png	Would move the launch to spring.	expected

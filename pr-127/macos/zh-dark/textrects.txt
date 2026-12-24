@@ -1,0 +1,221 @@
+wide-zh-home.png	? 节省的时间	394.0	95.0	407.0	108.0	1600.0	1000.0	help
+default-zh-home.png	? 节省的时间	357.0	95.0	370.0	108.0	1180.0	760.0	help
+settings-zh-home.png	? 节省的时间	357.0	94.0	370.0	107.0	960.0	660.0	help
+narrow-zh-home.png	? 节省的时间	357.0	94.0	370.0	107.0	860.0	540.0	help
+wide-zh-history.png	? 历史记录	399.0	22.0	412.0	35.0	1600.0	1000.0	help
+wide-zh-history.png	搜索听写内容	321.0	77.0	399.0	93.0	1600.0	1000.0	prompt
+default-zh-history.png	? 历史记录	399.0	22.0	412.0	35.0	1180.0	760.0	help
+default-zh-history.png	搜索听写内容	321.0	77.0	399.0	93.0	1180.0	760.0	prompt
+settings-zh-history.png	? 历史记录	399.0	22.0	412.0	35.0	960.0	660.0	help
+settings-zh-history.png	搜索听写内容	321.0	77.0	399.0	93.0	960.0	660.0	prompt
+narrow-zh-history.png	? 历史记录	399.0	22.0	412.0	35.0	860.0	540.0	help
+wide-zh-keys.png	? 用法	705.0	248.0	718.0	261.0	1600.0	1000.0	help
+wide-zh-keys.png	? 你的模式	1046.0	299.0	1059.0	312.0	1600.0	1000.0	help
+wide-zh-keys.png	? 更多快捷键	529.0	455.0	542.0	468.0	1600.0	1000.0	help
+default-zh-keys.png	? 用法	548.0	248.0	561.0	261.0	1180.0	760.0	help
+default-zh-keys.png	? 你的模式	836.0	299.0	849.0	312.0	1180.0	760.0	help
+default-zh-keys.png	? 更多快捷键	372.0	455.0	385.0	468.0	1180.0	760.0	help
+settings-zh-keys.png	? 用法	548.0	248.0	561.0	261.0	960.0	660.0	help
+settings-zh-keys.png	? 你的模式	397.0	534.0	410.0	547.0	960.0	660.0	help
+narrow-zh-keys.png	? 用法	548.0	248.0	561.0	261.0	860.0	540.0	help
+wide-zh-words.png	? 快捷短语	636.0	531.0	649.0	544.0	1600.0	1000.0	help
+wide-zh-words.png	添加或查找词…	611.0	111.0	699.0	127.0	1600.0	1000.0	prompt
+wide-zh-words.png	? 词汇表	623.0	71.0	636.0	84.0	1600.0	1000.0	help
+default-zh-words.png	? 快捷短语	426.0	531.0	439.0	544.0	1180.0	760.0	help
+default-zh-words.png	添加或查找词…	401.0	111.0	489.0	127.0	1180.0	760.0	prompt
+default-zh-words.png	? 词汇表	413.0	71.0	426.0	84.0	1180.0	760.0	help
+settings-zh-words.png	? 快捷短语	359.0	531.0	372.0	544.0	960.0	660.0	help
+settings-zh-words.png	添加或查找词…	334.0	111.0	422.0	127.0	960.0	660.0	prompt
+settings-zh-words.png	? 词汇表	346.0	71.0	359.0	84.0	960.0	660.0	help
+narrow-zh-words.png	添加或查找词…	334.0	111.0	422.0	127.0	860.0	540.0	prompt
+narrow-zh-words.png	? 词汇表	346.0	71.0	359.0	84.0	860.0	540.0	help
+wide-zh-style.png	你自己的整理规则，每行一条	592.0	554.0	760.0	570.0	1600.0	1000.0	prompt
+wide-zh-style.png	例如：产品设计	960.0	325.0	1051.0	341.0	1600.0	1000.0	prompt
+wide-zh-style.png	例如：祝好，小林	960.0	258.0	1064.0	274.0	1600.0	1000.0	prompt
+default-zh-style.png	你自己的整理规则，每行一条	382.0	554.0	550.0	570.0	1180.0	760.0	prompt
+default-zh-style.png	例如：产品设计	750.0	325.0	841.0	341.0	1180.0	760.0	prompt
+default-zh-style.png	例如：祝好，小林	750.0	258.0	854.0	274.0	1180.0	760.0	prompt
+settings-zh-style.png	你自己的整理规则，每行一条	315.0	554.0	483.0	570.0	960.0	660.0	prompt
+settings-zh-style.png	例如：产品设计	597.0	325.0	688.0	341.0	960.0	660.0	prompt
+settings-zh-style.png	例如：祝好，小林	597.0	258.0	701.0	274.0	960.0	660.0	prompt
+narrow-zh-style.png	例如：产品设计	497.0	325.0	588.0	341.0	860.0	540.0	prompt
+narrow-zh-style.png	例如：祝好，小林	497.0	258.0	601.0	274.0	860.0	540.0	prompt
+wide-zh-apps.png	? 应用	624.0	22.0	637.0	35.0	1600.0	1000.0	help
+wide-zh-apps.png	例如：「语气正式一些」	608.0	416.0	750.0	432.0	1600.0	1000.0	prompt
+wide-zh-apps.png	? 添加网站	1253.0	162.0	1266.0	175.0	1600.0	1000.0	help
+wide-zh-apps.png	? 这个应用的偏好	690.0	386.0	703.0	399.0	1600.0	1000.0	help
+default-zh-apps.png	? 应用	414.0	22.0	427.0	35.0	1180.0	760.0	help
+default-zh-apps.png	例如：「语气正式一些」	398.0	416.0	540.0	432.0	1180.0	760.0	prompt
+default-zh-apps.png	? 添加网站	1043.0	162.0	1056.0	175.0	1180.0	760.0	help
+default-zh-apps.png	? 这个应用的偏好	480.0	386.0	493.0	399.0	1180.0	760.0	help
+settings-zh-apps.png	? 应用	347.0	22.0	360.0	35.0	960.0	660.0	help
+settings-zh-apps.png	例如：「语气正式一些」	331.0	416.0	473.0	432.0	960.0	660.0	prompt
+settings-zh-apps.png	? 添加网站	890.0	162.0	903.0	175.0	960.0	660.0	help
+settings-zh-apps.png	? 这个应用的偏好	413.0	386.0	426.0	399.0	960.0	660.0	help
+narrow-zh-apps.png	? 应用	347.0	22.0	360.0	35.0	860.0	540.0	help
+narrow-zh-apps.png	例如：「语气正式一些」	331.0	416.0	473.0	432.0	860.0	540.0	prompt
+narrow-zh-apps.png	? 添加网站	790.0	162.0	803.0	175.0	860.0	540.0	help
+narrow-zh-apps.png	? 这个应用的偏好	413.0	386.0	426.0	399.0	860.0	540.0	help
+wide-zh-ai.png	? 语音转文字	649.0	123.0	662.0	136.0	1600.0	1000.0	help
+wide-zh-ai.png	? AI 服务商	682.0	22.0	695.0	35.0	1600.0	1000.0	help
+wide-zh-ai.png	? 文字整理	636.0	365.0	649.0	378.0	1600.0	1000.0	help
+default-zh-ai.png	? 语音转文字	439.0	123.0	452.0	136.0	1180.0	760.0	help
+default-zh-ai.png	? AI 服务商	472.0	22.0	485.0	35.0	1180.0	760.0	help
+default-zh-ai.png	? 文字整理	426.0	365.0	439.0	378.0	1180.0	760.0	help
+settings-zh-ai.png	? 语音转文字	372.0	123.0	385.0	136.0	960.0	660.0	help
+settings-zh-ai.png	? AI 服务商	405.0	22.0	418.0	35.0	960.0	660.0	help
+settings-zh-ai.png	? 文字整理	359.0	365.0	372.0	378.0	960.0	660.0	help
+narrow-zh-ai.png	? 语音转文字	372.0	123.0	385.0	136.0	860.0	540.0	help
+narrow-zh-ai.png	? AI 服务商	405.0	22.0	418.0	35.0	860.0	540.0	help
+narrow-zh-ai.png	? 文字整理	359.0	365.0	372.0	378.0	860.0	540.0	help
+wide-zh-general.png	? 链接	982.0	220.0	995.0	233.0	1600.0	1000.0	help
+wide-zh-general.png	? 同步文件夹	534.0	352.0	547.0	365.0	1600.0	1000.0	help
+default-zh-general.png	? 链接	772.0	220.0	785.0	233.0	1180.0	760.0	help
+default-zh-general.png	? 同步文件夹	377.0	352.0	390.0	365.0	1180.0	760.0	help
+settings-zh-general.png	? 链接	333.0	578.0	346.0	591.0	960.0	660.0	help
+settings-zh-general.png	? 同步文件夹	377.0	352.0	390.0	365.0	960.0	660.0	help
+narrow-zh-general.png	? 同步文件夹	377.0	352.0	390.0	365.0	860.0	540.0	help
+shortcut-ask-set-zh.png	? 更多快捷键	529.0	455.0	542.0	468.0	1600.0	1000.0	help
+shortcut-ask-set-zh.png	? 用法	705.0	248.0	718.0	261.0	1600.0	1000.0	help
+shortcut-ask-set-zh.png	? 你的模式	1046.0	299.0	1059.0	312.0	1600.0	1000.0	help
+popover-zh-ask.png	轻点一下进入免手持 · Esc 取消	70.0	94.0	222.0	108.0	340.0	623.0
+popover-zh-ask.png	Let's move the launch review to Friday at 3, and invite the design team.	20.0	174.0	278.0	190.0	340.0	623.0
+popover-zh-ask.png	我想在设置页加一个 toggle，用户可以在 light mode 和 dark mode 之间切换，默认跟随 system。	20.0	203.0	284.0	219.0	340.0	623.0
+popover-zh-ask.png	A few things for the release: Update the changelog · Tag the build · Post the notes in the channel	20.0	232.0	290.0	248.0	340.0	623.0
+popover-zh-ask.png	提问	52.0	275.0	78.0	291.0	340.0	623.0
+popover-zh-ask.png	右⌥	52.0	291.0	74.0	305.0	340.0	623.0
+popover-zh-ask.png	编辑选中文字	214.0	275.0	292.0	291.0	340.0	623.0
+popover-zh-ask.png	Fn + ⌃	214.0	291.0	250.0	305.0	340.0	623.0
+popover-zh-ask.png	翻译	52.0	331.0	78.0	347.0	340.0	623.0
+popover-zh-ask.png	Fn + ⇧ → 英⁠语	52.0	347.0	128.0	361.0	340.0	623.0
+popover-zh-ask.png	实时预览	214.0	331.0	266.0	347.0	340.0	623.0
+popover-zh-ask.png	边说边显示	214.0	347.0	269.0	361.0	340.0	623.0
+popover-zh-ask.png	你的模式 · 3	52.0	388.0	123.0	404.0	340.0	623.0
+popover-zh-ask.png	在「Mail」里运行	228.0	389.0	316.0	403.0	340.0	623.0
+popover-zh-ask.png	Email reply	52.0	421.0	119.0	437.0	340.0	623.0
+popover-zh-ask.png	Notes de réunion	52.0	452.0	156.0	468.0	340.0	623.0
+popover-zh-ask.png	Förmliche E-Mail-Antwort	52.0	483.0	208.0	499.0	340.0	623.0
+popover-zh-ask.png	关	168.0	532.5	180.0	547.5	340.0	623.0
+popover-zh-ask.png	轻度	198.0	532.5	222.0	547.5	340.0	623.0
+popover-zh-ask.png	标准	240.0	532.5	264.0	547.5	340.0	623.0
+popover-zh-ask.png	润色	282.0	532.5	306.0	547.5	340.0	623.0
+popover-zh-ask.png	正在整理… · Esc 取消	70.0	94.0	176.0	108.0	340.0	623.0
+popover-zh-ask.png	正在转写… · Esc 取消	70.0	94.0	176.0	108.0	340.0	623.0
+popover-zh-ask.png	轻点 Fn 结束 · Esc 取消	70.0	94.0	187.0	108.0	340.0	623.0
+popover-zh-ask.png	松开结束 · Esc 取消	70.0	94.0	168.0	108.0	340.0	623.0
+popover-zh-ask.png	轻点一下进入免手持 · Esc 取消	70.0	94.0	222.0	108.0	340.0	623.0
+history-question-zh.png	? 历史记录	399.0	22.0	412.0	35.0	1600.0	1000.0	help
+history-question-zh.png	搜索听写内容	321.0	77.0	399.0	93.0	1600.0	1000.0	prompt
+general-sync-on-zh.png	? 链接	982.0	220.0	995.0	233.0	1600.0	1000.0	help
+general-sync-on-zh.png	? 同步文件夹	534.0	352.0	547.0	365.0	1600.0	1000.0	help
+general-sync-kept-zh.png	? 链接	982.0	220.0	995.0	233.0	1600.0	1000.0	help
+general-sync-kept-zh.png	? 同步文件夹	534.0	352.0	547.0	365.0	1600.0	1000.0	help
+words-snippets-zh.png	? 快捷短语	636.0	392.0	649.0	405.0	1600.0	1000.0	help
+keys-custom-modes-zh.png	? 你的模式	836.0	299.0	849.0	312.0	1180.0	760.0	help
+keys-custom-modes-zh.png	? 更多快捷键	372.0	455.0	385.0	468.0	1180.0	760.0	help
+keys-custom-modes-zh.png	? 用法	548.0	248.0	561.0	261.0	1180.0	760.0	help
+narrow-zh-keys-custom-modes.png	? 你的模式	397.0	268.0	410.0	281.0	860.0	540.0	help
+narrow-zh-keys-mode-editor.png	? 示例	364.0	407.0	377.0	420.0	860.0	540.0	help
+narrow-zh-keys-mode-editor.png	? 在这里试试	382.0	454.0	395.0	467.0	860.0	540.0	help
+warning-zh-ai.png	? 文字整理	359.0	433.0	372.0	446.0	960.0	660.0	help
+warning-zh-ai.png	? 语音转文字	372.0	191.0	385.0	204.0	960.0	660.0	help
+warning-zh-ai.png	粘贴 API Key	470.0	135.0	546.0	151.0	960.0	660.0	prompt
+warning-zh-ai.png	? AI 服务商	405.0	22.0	418.0	35.0	960.0	660.0	help
+onboarding-zh-1.png	OpenTypeless	247.5	62.0	432.5	95.0	640.0	580.0
+onboarding-zh-2.png	连接服务商	253.0	62.0	387.0	95.0	640.0	580.0
+onboarding-zh-2.png	录音会用你自己的 API Key 发给你选的服务商转写和整理。推荐 OpenRouter：一个 Key 就能同时用于两步。	66.0	103.0	574.0	135.0	640.0	580.0
+onboarding-zh-2.png	粘贴 API Key	64.0	287.0	140.0	303.0	640.0	580.0	prompt
+onboarding-zh-3.png	试一试	280.0	62.0	360.0	95.0	640.0	580.0
+onboarding-zh-3.png	点一下下面的框，按住 Fn 说一句话，松开后文字就会出现在这里。	128.0	103.0	512.0	119.0	640.0	580.0
+onboarding-zh-3.png	你说的话会出现在这里…	57.0	247.0	197.0	263.0	640.0	580.0	prompt
+onboarding-zh-4.png	一切就绪	266.5	62.0	373.5	95.0	640.0	580.0
+onboarding-zh-4.png	OpenTypeless 在菜单栏里待命。在任何应用里按住 Fn 就能听写。	129.0	103.0	511.0	119.0	640.0	580.0
+onboarding-zh-4.png	按住说话	156.0	166.0	208.0	182.0	640.0	580.0
+onboarding-zh-4.png	按住快捷键说话，松开后自动整理并插入到光标处	156.0	184.0	440.0	200.0	640.0	580.0
+onboarding-zh-4.png	轻点一下：免手持	156.0	247.0	260.0	263.0	640.0	580.0
+onboarding-zh-4.png	适合长段口述，说完再按一次结束	156.0	265.0	350.0	281.0	640.0	580.0
+onboarding-zh-4.png	Esc 取消	156.0	328.0	208.0	344.0	640.0	580.0
+onboarding-zh-4.png	录音或处理过程中随时取消	156.0	346.0	311.0	362.0	640.0	580.0
+onboarding-zh-4.png	更多：	80.5	409.5	113.5	423.5	640.0	580.0
+onboarding-zh-4.png	提问	139.5	409.5	161.5	423.5	640.0	580.0
+onboarding-zh-4.png	翻译	199.5	409.5	221.5	423.5	640.0	580.0
+onboarding-zh-4.png	编辑选中文字	258.5	409.5	324.5	423.5	640.0	580.0
+onboarding-zh-4.png	你的模式	361.0	409.5	405.0	423.5	640.0	580.0
+popover-zh.png	轻点一下进入免手持 · Esc 取消	70.0	94.0	222.0	108.0	340.0	623.0
+popover-zh.png	Let's move the launch review to Friday at 3, and invite the design team.	20.0	174.0	278.0	190.0	340.0	623.0
+popover-zh.png	我想在设置页加一个 toggle，用户可以在 light mode 和 dark mode 之间切换，默认跟随 system。	20.0	203.0	284.0	219.0	340.0	623.0
+popover-zh.png	A few things for the release: Update the changelog · Tag the build · Post the notes in the channel	20.0	232.0	290.0	248.0	340.0	623.0
+popover-zh.png	提问	52.0	275.0	78.0	291.0	340.0	623.0
+popover-zh.png	设置按键	52.0	291.0	96.0	305.0	340.0	623.0
+popover-zh.png	编辑选中文字	214.0	275.0	292.0	291.0	340.0	623.0
+popover-zh.png	Fn + ⌃	214.0	291.0	250.0	305.0	340.0	623.0
+popover-zh.png	翻译	52.0	331.0	78.0	347.0	340.0	623.0
+popover-zh.png	Fn + ⇧ → 英⁠语	52.0	347.0	128.0	361.0	340.0	623.0
+popover-zh.png	实时预览	214.0	331.0	266.0	347.0	340.0	623.0
+popover-zh.png	边说边显示	214.0	347.0	269.0	361.0	340.0	623.0
+popover-zh.png	你的模式 · 3	52.0	388.0	123.0	404.0	340.0	623.0
+popover-zh.png	在「Mail」里运行	228.0	389.0	316.0	403.0	340.0	623.0
+popover-zh.png	Email reply	52.0	421.0	119.0	437.0	340.0	623.0
+popover-zh.png	Notes de réunion	52.0	452.0	156.0	468.0	340.0	623.0
+popover-zh.png	Förmliche E-Mail-Antwort	52.0	483.0	208.0	499.0	340.0	623.0
+popover-zh.png	关	168.0	532.5	180.0	547.5	340.0	623.0
+popover-zh.png	轻度	198.0	532.5	222.0	547.5	340.0	623.0
+popover-zh.png	标准	240.0	532.5	264.0	547.5	340.0	623.0
+popover-zh.png	润色	282.0	532.5	306.0	547.5	340.0	623.0
+popover-zh.png	正在整理… · Esc 取消	70.0	94.0	176.0	108.0	340.0	623.0
+popover-zh.png	正在转写… · Esc 取消	70.0	94.0	176.0	108.0	340.0	623.0
+popover-zh.png	轻点 Fn 结束 · Esc 取消	70.0	94.0	187.0	108.0	340.0	623.0
+popover-zh.png	松开结束 · Esc 取消	70.0	94.0	168.0	108.0	340.0	623.0
+popover-zh.png	轻点一下进入免手持 · Esc 取消	70.0	94.0	222.0	108.0	340.0	623.0
+popover-zh-recording.png	松开结束 · Esc 取消	70.0	94.0	168.0	108.0	340.0	623.0
+popover-zh-recording.png	Let's move the launch review to Friday at 3, and invite the design team.	20.0	174.0	278.0	190.0	340.0	623.0
+popover-zh-recording.png	我想在设置页加一个 toggle，用户可以在 light mode 和 dark mode 之间切换，默认跟随 system。	20.0	203.0	284.0	219.0	340.0	623.0
+popover-zh-recording.png	A few things for the release: Update the changelog · Tag the build · Post the notes in the channel	20.0	232.0	290.0	248.0	340.0	623.0
+popover-zh-recording.png	提问	52.0	275.0	78.0	291.0	340.0	623.0
+popover-zh-recording.png	设置按键	52.0	291.0	96.0	305.0	340.0	623.0
+popover-zh-recording.png	编辑选中文字	214.0	275.0	292.0	291.0	340.0	623.0
+popover-zh-recording.png	Fn + ⌃	214.0	291.0	250.0	305.0	340.0	623.0
+popover-zh-recording.png	翻译	52.0	331.0	78.0	347.0	340.0	623.0
+popover-zh-recording.png	Fn + ⇧ → 英⁠语	52.0	347.0	128.0	361.0	340.0	623.0
+popover-zh-recording.png	实时预览	214.0	331.0	266.0	347.0	340.0	623.0
+popover-zh-recording.png	边说边显示	214.0	347.0	269.0	361.0	340.0	623.0
+popover-zh-recording.png	你的模式 · 3	52.0	388.0	123.0	404.0	340.0	623.0
+popover-zh-recording.png	在「Mail」里运行	228.0	389.0	316.0	403.0	340.0	623.0
+popover-zh-recording.png	Email reply	52.0	421.0	119.0	437.0	340.0	623.0
+popover-zh-recording.png	Notes de réunion	52.0	452.0	156.0	468.0	340.0	623.0
+popover-zh-recording.png	Förmliche E-Mail-Antwort	52.0	483.0	208.0	499.0	340.0	623.0
+popover-zh-recording.png	关	168.0	532.5	180.0	547.5	340.0	623.0
+popover-zh-recording.png	轻度	198.0	532.5	222.0	547.5	340.0	623.0
+popover-zh-recording.png	标准	240.0	532.5	264.0	547.5	340.0	623.0
+popover-zh-recording.png	润色	282.0	532.5	306.0	547.5	340.0	623.0
+popover-zh-recording.png	正在整理… · Esc 取消	70.0	94.0	176.0	108.0	340.0	623.0
+popover-zh-recording.png	正在转写… · Esc 取消	70.0	94.0	176.0	108.0	340.0	623.0
+popover-zh-recording.png	轻点 Fn 结束 · Esc 取消	70.0	94.0	187.0	108.0	340.0	623.0
+popover-zh-recording.png	松开结束 · Esc 取消	70.0	94.0	168.0	108.0	340.0	623.0
+popover-zh-recording.png	轻点一下进入免手持 · Esc 取消	70.0	94.0	222.0	108.0	340.0	623.0
+popover-zh-processing.png	正在转写… · Esc 取消	70.0	94.0	176.0	108.0	340.0	623.0
+popover-zh-processing.png	Let's move the launch review to Friday at 3, and invite the design team.	20.0	174.0	278.0	190.0	340.0	623.0
+popover-zh-processing.png	我想在设置页加一个 toggle，用户可以在 light mode 和 dark mode 之间切换，默认跟随 system。	20.0	203.0	284.0	219.0	340.0	623.0
+popover-zh-processing.png	A few things for the release: Update the changelog · Tag the build · Post the notes in the channel	20.0	232.0	290.0	248.0	340.0	623.0
+popover-zh-processing.png	提问	52.0	275.0	78.0	291.0	340.0	623.0
+popover-zh-processing.png	设置按键	52.0	291.0	96.0	305.0	340.0	623.0
+popover-zh-processing.png	编辑选中文字	214.0	275.0	292.0	291.0	340.0	623.0
+popover-zh-processing.png	Fn + ⌃	214.0	291.0	250.0	305.0	340.0	623.0
+popover-zh-processing.png	翻译	52.0	331.0	78.0	347.0	340.0	623.0
+popover-zh-processing.png	Fn + ⇧ → 英⁠语	52.0	347.0	128.0	361.0	340.0	623.0
+popover-zh-processing.png	实时预览	214.0	331.0	266.0	347.0	340.0	623.0
+popover-zh-processing.png	边说边显示	214.0	347.0	269.0	361.0	340.0	623.0
+popover-zh-processing.png	你的模式 · 3	52.0	388.0	123.0	404.0	340.0	623.0
+popover-zh-processing.png	在「Mail」里运行	228.0	389.0	316.0	403.0	340.0	623.0
+popover-zh-processing.png	Email reply	52.0	421.0	119.0	437.0	340.0	623.0
+popover-zh-processing.png	Notes de réunion	52.0	452.0	156.0	468.0	340.0	623.0
+popover-zh-processing.png	Förmliche E-Mail-Antwort	52.0	483.0	208.0	499.0	340.0	623.0
+popover-zh-processing.png	关	168.0	532.5	180.0	547.5	340.0	623.0
+popover-zh-processing.png	轻度	198.0	532.5	222.0	547.5	340.0	623.0
+popover-zh-processing.png	标准	240.0	532.5	264.0	547.5	340.0	623.0
+popover-zh-processing.png	润色	282.0	532.5	306.0	547.5	340.0	623.0
+popover-zh-processing.png	正在整理… · Esc 取消	70.0	94.0	176.0	108.0	340.0	623.0
+popover-zh-processing.png	正在转写… · Esc 取消	70.0	94.0	176.0	108.0	340.0	623.0
+popover-zh-processing.png	轻点 Fn 结束 · Esc 取消	70.0	94.0	187.0	108.0	340.0	623.0
+popover-zh-processing.png	松开结束 · Esc 取消	70.0	94.0	168.0	108.0	340.0	623.0
+popover-zh-processing.png	轻点一下进入免手持 · Esc 取消	70.0	94.0	222.0	108.0	340.0	623.0

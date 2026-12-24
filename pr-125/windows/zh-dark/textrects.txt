@@ -1,0 +1,71 @@
+onboarding-zh-1.png	OpenTypeless	240.0	66.0	423.2	101.6	624.0	611.0
+onboarding-zh-1.png	按住一个键说话，松开后整理好的文字就出现在光标处。	62.0	110.0	562.0	135.4	624.0	611.0
+onboarding-zh-1.png		73.0	226.0	89.0	242.0	624.0	611.0
+onboarding-zh-1.png	嗯那个我觉得我们，呃，周五发吧	109.0	224.0	319.0	241.8	624.0	611.0
+onboarding-zh-1.png		73.0	256.0	89.0	272.0	624.0	611.0
+onboarding-zh-1.png	我觉得我们周五发吧。	109.0	254.0	259.0	276.0	624.0	611.0
+onboarding-zh-1.png		195.0	346.0	206.0	357.0	624.0	611.0
+onboarding-zh-1.png	按住说话	210.0	343.0	258.0	358.2	624.0	611.0
+onboarding-zh-1.png		282.0	346.0	293.0	357.0	624.0	611.0
+onboarding-zh-1.png	AI 整理	297.0	343.0	335.2	358.2	624.0	611.0
+onboarding-zh-1.png		360.0	346.0	371.0	357.0	624.0	611.0
+onboarding-zh-1.png	开源 · MIT	375.0	343.0	428.4	358.2	624.0	611.0
+onboarding-zh-1.png	跳过引导	44.0	552.0	100.0	569.8	624.0	611.0
+onboarding-zh-1.png	继续	506.0	552.0	534.0	569.8	624.0	611.0
+onboarding-zh-2.png	连接服务商	242.0	66.0	382.0	101.6	624.0	611.0
+onboarding-zh-2.png	录音会用你自己的 API Key 发给你选的服务商转写和整理。推荐 OpenRouter：一个 Key 就能同时用于两步。	56.0	110.0	567.0	145.6	624.0	611.0
+onboarding-zh-2.png	OpenRouter	54.0	209.0	133.7	226.8	624.0	611.0
+onboarding-zh-2.png	推荐	82.0	229.0	106.0	244.2	624.0	611.0
+onboarding-zh-2.png	OpenAI	178.0	209.0	227.6	226.8	624.0	611.0
+onboarding-zh-2.png	Groq	295.0	209.0	327.8	226.8	624.0	611.0
+onboarding-zh-2.png	硅基流动	393.0	209.0	449.0	226.8	624.0	611.0
+onboarding-zh-2.png		522.0	179.0	538.0	195.0	624.0	611.0
+onboarding-zh-2.png	本机	516.0	209.0	544.0	226.8	624.0	611.0
+onboarding-zh-2.png	不用 Key	506.0	229.0	552.2	244.2	624.0	611.0
+onboarding-zh-2.png	粘贴 API Key	58.0	284.0	152.3	312.8	624.0	611.0
+onboarding-zh-2.png	粘贴	527.0	290.0	555.0	307.8	624.0	611.0
+onboarding-zh-2.png	还没有 Key？	57.0	337.0	127.2	352.2	624.0	611.0
+onboarding-zh-2.png	去 OpenRouter 创建一个	133.0	337.0	263.9	352.2	624.0	611.0
+onboarding-zh-2.png		268.0	340.0	279.0	351.0	624.0	611.0
+onboarding-zh-2.png		63.0	396.0	79.0	412.0	624.0	611.0
+onboarding-zh-2.png	语音转文字	93.0	395.0	163.0	412.8	624.0	611.0
+onboarding-zh-2.png	microsoft/mai-transcribe-2	420.0	396.0	562.2	411.2	624.0	611.0
+onboarding-zh-2.png		63.0	445.0	79.0	461.0	624.0	611.0
+onboarding-zh-2.png	文字整理	93.0	444.0	149.0	461.8	624.0	611.0
+onboarding-zh-2.png	google/gemini-3.1-flash-lite	415.0	445.0	562.2	460.2	624.0	611.0
+onboarding-zh-2.png	之后可以随时在「设置 → AI 服务商」里更换。	48.0	486.0	295.1	501.2	624.0	611.0
+onboarding-zh-2.png	稍后设置	44.0	552.0	100.0	569.8	624.0	611.0
+onboarding-zh-2.png	继续	506.0	552.0	534.0	569.8	624.0	611.0
+onboarding-zh-3.png	试一试	271.0	66.0	355.0	101.6	624.0	611.0
+onboarding-zh-3.png	点一下下面的框，按住 右 Alt 说一句话，松开后文字就会出现在这里。	95.0	110.0	529.7	127.8	624.0	611.0
+onboarding-zh-3.png	Alt	301.0	163.0	323.0	183.3	624.0	611.0
+onboarding-zh-3.png	右	306.0	186.0	318.0	201.2	624.0	611.0
+onboarding-zh-3.png	继续	506.0	552.0	534.0	569.8	624.0	611.0
+onboarding-zh-4.png	一切就绪	257.0	66.0	369.0	101.6	624.0	611.0
+onboarding-zh-4.png	OpenTypeless 在系统托盘里待命。在任何应用里按住 右 Alt 就能听写。	92.0	110.0	532.0	127.8	624.0	611.0
+onboarding-zh-4.png	Alt	92.0	178.0	114.0	198.3	624.0	611.0
+onboarding-zh-4.png	右	97.0	201.0	109.0	216.2	624.0	611.0
+onboarding-zh-4.png	按住说话	161.0	177.0	217.0	194.8	624.0	611.0
+onboarding-zh-4.png	按住快捷键说话，松开后自动整理并插入到光标处	161.0	197.0	469.0	214.8	624.0	611.0
+onboarding-zh-4.png	Alt	92.0	263.0	114.0	283.3	624.0	611.0
+onboarding-zh-4.png	右	97.0	286.0	109.0	301.2	624.0	611.0
+onboarding-zh-4.png	轻点一下：免手持	161.0	264.0	273.0	281.8	624.0	611.0
+onboarding-zh-4.png	适合长段口述，说完再按一次结束	161.0	284.0	371.0	301.8	624.0	611.0
+onboarding-zh-4.png	Esc	91.0	359.0	114.2	379.3	624.0	611.0
+onboarding-zh-4.png	Esc 取消	161.0	351.0	213.2	368.8	624.0	611.0
+onboarding-zh-4.png	录音或处理过程中随时取消	161.0	371.0	329.0	388.8	624.0	611.0
+onboarding-zh-4.png	更多：	62.0	439.0	98.0	454.2	624.0	611.0
+onboarding-zh-4.png		106.0	442.0	117.0	453.0	624.0	611.0
+onboarding-zh-4.png	提问	121.0	439.0	145.0	454.2	624.0	611.0
+onboarding-zh-4.png	·	153.0	439.0	155.6	454.2	624.0	611.0
+onboarding-zh-4.png		164.0	442.0	175.0	453.0	624.0	611.0
+onboarding-zh-4.png	翻译	179.0	439.0	203.0	454.2	624.0	611.0
+onboarding-zh-4.png	·	211.0	439.0	213.6	454.2	624.0	611.0
+onboarding-zh-4.png		222.0	442.0	233.0	453.0	624.0	611.0
+onboarding-zh-4.png	编辑选中文字	237.0	439.0	309.0	454.2	624.0	611.0
+onboarding-zh-4.png	·	317.0	439.0	319.6	454.2	624.0	611.0
+onboarding-zh-4.png		329.0	442.0	340.0	453.0	624.0	611.0
+onboarding-zh-4.png	你的模式	344.0	439.0	392.0	454.2	624.0	611.0
+onboarding-zh-4.png	—	401.0	439.0	413.0	454.2	624.0	611.0
+onboarding-zh-4.png	在「按键与模式」中设置 ›	422.0	439.0	561.1	454.2	624.0	611.0
+onboarding-zh-4.png	开始使用	492.0	552.0	548.0	569.8	624.0	611.0

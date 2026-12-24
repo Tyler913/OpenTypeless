@@ -1,0 +1,276 @@
+onboarding-fr-1.png	OpenTypeless	244.0	66.0	420.7	99.6	624.0	611.0
+onboarding-fr-1.png	Maintenez une touche et parlez. Relâchez-la : un texte propre apparaît au curseur.	68.0	108.0	556.6	161.2	624.0	611.0
+onboarding-fr-1.png		73.0	252.0	89.0	268.0	624.0	611.0
+onboarding-fr-1.png	euh, alors je pense qu’on devrait, euh, livrer vendredi	109.0	250.0	434.5	268.6	624.0	611.0
+onboarding-fr-1.png		73.0	283.0	89.0	299.0	624.0	611.0
+onboarding-fr-1.png	Je pense qu’on devrait livrer vendredi.	109.0	281.0	359.3	303.0	624.0	611.0
+onboarding-fr-1.png		112.0	372.0	123.0	383.0	624.0	611.0
+onboarding-fr-1.png	Maintenir pour parler	127.0	369.0	242.9	385.0	624.0	611.0
+onboarding-fr-1.png		267.0	372.0	278.0	383.0	624.0	611.0
+onboarding-fr-1.png	Nettoyage par IA	282.0	369.0	374.6	385.0	624.0	611.0
+onboarding-fr-1.png		399.0	372.0	410.0	383.0	624.0	611.0
+onboarding-fr-1.png	Open source · MIT	414.0	369.0	512.7	385.0	624.0	611.0
+onboarding-fr-1.png	Passer la visite	44.0	552.0	132.2	570.6	624.0	611.0
+onboarding-fr-1.png	Continuer	490.0	552.0	551.0	570.6	624.0	611.0
+onboarding-fr-2.png	Connectez un fournisseur	150.0	66.0	474.9	99.6	624.0	611.0
+onboarding-fr-2.png	Votre enregistrement va au fournisseur de votre choix, avec votre clé API. Recommandé : OpenRouter, une clé pour la transcription et le nettoyage.	87.0	108.0	537.3	145.2	624.0	611.0
+onboarding-fr-2.png	OpenRouter	55.0	209.0	132.1	227.6	624.0	611.0
+onboarding-fr-2.png	Recommandé	57.0	230.0	131.2	246.0	624.0	611.0
+onboarding-fr-2.png	OpenAI	178.0	209.0	226.1	227.6	624.0	611.0
+onboarding-fr-2.png	Groq	296.0	209.0	327.7	227.6	624.0	611.0
+onboarding-fr-2.png	SiliconFlow	385.0	209.0	456.3	227.6	624.0	611.0
+onboarding-fr-2.png		522.0	179.0	538.0	195.0	624.0	611.0
+onboarding-fr-2.png	Sur l’appareil	488.0	209.0	571.5	227.6	624.0	611.0
+onboarding-fr-2.png	Sans clé	508.0	230.0	551.4	246.0	624.0	611.0
+onboarding-fr-2.png	Collez votre clé API	58.0	285.0	192.4	314.6	624.0	611.0
+onboarding-fr-2.png	Coller	519.0	290.0	554.8	308.6	624.0	611.0
+onboarding-fr-2.png	Pas encore de clé ?	57.0	338.0	159.4	354.0	624.0	611.0
+onboarding-fr-2.png	Créez-en une sur OpenRouter	165.0	338.0	326.0	354.0	624.0	611.0
+onboarding-fr-2.png		330.0	341.0	341.0	352.0	624.0	611.0
+onboarding-fr-2.png		63.0	397.0	79.0	413.0	624.0	611.0
+onboarding-fr-2.png	Transcription	93.0	396.0	172.2	414.6	624.0	611.0
+onboarding-fr-2.png	microsoft/mai-transcribe-2	416.0	397.0	562.1	413.0	624.0	611.0
+onboarding-fr-2.png		63.0	446.0	79.0	462.0	624.0	611.0
+onboarding-fr-2.png	Nettoyage	93.0	445.0	157.9	463.6	624.0	611.0
+onboarding-fr-2.png	google/gemini-3.1-flash-lite	412.0	446.0	563.0	462.0	624.0	611.0
+onboarding-fr-2.png	Vous pouvez les changer à tout moment dans Réglages → Fournisseurs d’IA.	48.0	487.0	459.4	503.0	624.0	611.0
+onboarding-fr-2.png	Configurer plus tard	44.0	552.0	167.9	570.6	624.0	611.0
+onboarding-fr-2.png	Continuer	490.0	552.0	551.0	570.6	624.0	611.0
+onboarding-fr-3.png	Essayez	264.0	66.0	360.2	99.6	624.0	611.0
+onboarding-fr-3.png	Cliquez dans le champ ci-dessous, maintenez Alt droite et dites quelque chose. Relâchez : vos mots apparaissent ici.	69.0	108.0	555.2	145.2	624.0	611.0
+onboarding-fr-3.png	Alt	302.0	180.0	322.7	201.3	624.0	611.0
+onboarding-fr-3.png	droite	296.0	204.0	328.4	220.0	624.0	611.0
+onboarding-fr-3.png	Continuer	490.0	552.0	551.0	570.6	624.0	611.0
+onboarding-fr-4.png	Tout est prêt	232.0	66.0	392.5	99.6	624.0	611.0
+onboarding-fr-4.png	OpenTypeless vous attend dans la zone de notification. Maintenez Alt droite dans n’importe quelle app pour dicter.	61.0	108.0	563.4	145.2	624.0	611.0
+onboarding-fr-4.png	Alt	93.0	195.0	113.7	216.3	624.0	611.0
+onboarding-fr-4.png	droite	87.0	219.0	119.4	235.0	624.0	611.0
+onboarding-fr-4.png	Maintenir pour parler	161.0	185.0	297.6	203.6	624.0	611.0
+onboarding-fr-4.png	Maintenez le raccourci pendant que vous parlez ; relâchez pour nettoyer et insérer	161.0	206.0	550.7	243.2	624.0	611.0
+onboarding-fr-4.png	Alt	93.0	280.0	113.7	301.3	624.0	611.0
+onboarding-fr-4.png	droite	87.0	304.0	119.4	320.0	624.0	611.0
+onboarding-fr-4.png	Un appui : mains libres	161.0	281.0	305.8	299.6	624.0	611.0
+onboarding-fr-4.png	Pour les longues dictées — appuyez à nouveau pour terminer	161.0	302.0	540.8	320.6	624.0	611.0
+onboarding-fr-4.png	Esc	92.0	376.0	114.8	397.3	624.0	611.0
+onboarding-fr-4.png	Échap pour annuler	161.0	359.0	284.7	377.6	624.0	611.0
+onboarding-fr-4.png	Annulez à tout moment pendant l’enregistrement ou le traitement	161.0	380.0	501.7	417.2	624.0	611.0
+onboarding-fr-4.png	Plus :	88.0	457.0	116.0	473.0	624.0	611.0
+onboarding-fr-4.png		125.0	460.0	136.0	471.0	624.0	611.0
+onboarding-fr-4.png	Demander	140.0	457.0	196.7	473.0	624.0	611.0
+onboarding-fr-4.png	·	205.0	457.0	207.7	473.0	624.0	611.0
+onboarding-fr-4.png		216.0	460.0	227.0	471.0	624.0	611.0
+onboarding-fr-4.png	Traduire	231.0	457.0	274.9	473.0	624.0	611.0
+onboarding-fr-4.png	·	283.0	457.0	285.7	473.0	624.0	611.0
+onboarding-fr-4.png		294.0	460.0	305.0	471.0	624.0	611.0
+onboarding-fr-4.png	Modifier la sélection	309.0	457.0	419.1	473.0	624.0	611.0
+onboarding-fr-4.png	·	428.0	457.0	430.7	473.0	624.0	611.0
+onboarding-fr-4.png		440.0	460.0	451.0	471.0	624.0	611.0
+onboarding-fr-4.png	Vos modes	455.0	457.0	514.1	473.0	624.0	611.0
+onboarding-fr-4.png	—	524.0	457.0	536.1	473.0	624.0	611.0
+onboarding-fr-4.png	À régler dans Touches et modes ›	222.0	479.0	401.8	495.0	624.0	611.0
+onboarding-fr-4.png	Commencer à dicter	434.0	552.0	558.7	570.6	624.0	611.0
+popover-fr.png	OpenTypeless	46.0	23.0	133.9	41.6	340.0	742.0
+popover-fr.png		298.0	22.0	318.0	42.0	340.0	742.0
+popover-fr.png	Maintenez	75.0	77.0	141.7	95.6	340.0	742.0
+popover-fr.png	Alt droite	158.0	78.0	210.6	94.0	340.0	742.0
+popover-fr.png	et parlez	227.0	77.0	281.9	95.6	340.0	742.0
+popover-fr.png	Appuyez une fois pour les mains libres · Échap pour annuler	75.0	103.0	289.3	134.9	340.0	742.0
+popover-fr.png	Aujourd’hui · 433 mots · 1 min gagnées	75.0	139.0	284.6	155.0	340.0	742.0
+popover-fr.png	Récents	24.0	180.0	67.0	196.0	340.0	742.0
+popover-fr.png	Cliquez pour copier	210.0	180.0	315.9	196.0	340.0	742.0
+popover-fr.png	Let's move the launch review to Friday at 3, and invite the design team.	24.0	204.0	270.0	222.6	340.0	742.0
+popover-fr.png	00:19	288.0	206.0	315.1	222.0	340.0	742.0
+popover-fr.png	我想在设置页加一个 toggle，用户可以在 light mode 和 dark mode 之间切换，默认跟随 system。	24.0	232.0	274.2	250.6	340.0	742.0
+popover-fr.png	Hier	293.0	234.0	315.4	250.0	340.0	742.0
+popover-fr.png	A few things for the release: Update the changelog · Tag the build · Post the notes in the channel	24.0	260.0	279.2	278.6	340.0	742.0
+popover-fr.png	Hier	293.0	262.0	315.4	278.0	340.0	742.0
+popover-fr.png		29.0	323.0	45.0	339.0	340.0	742.0
+popover-fr.png	Demander	53.0	306.0	117.7	324.6	340.0	742.0
+popover-fr.png	Choisir une touche	53.0	325.0	113.9	356.9	340.0	742.0
+popover-fr.png		187.0	323.0	203.0	339.0	340.0	742.0
+popover-fr.png	Modifier la sélection	211.0	304.0	277.7	341.2	340.0	742.0
+popover-fr.png	Alt droite + Ctrl	211.0	342.0	295.7	358.0	340.0	742.0
+popover-fr.png		29.0	403.0	45.0	419.0	340.0	742.0
+popover-fr.png	Traduire	53.0	394.0	102.9	412.6	340.0	742.0
+popover-fr.png	+ Shift → anglais	53.0	413.0	144.1	429.0	340.0	742.0
+popover-fr.png		187.0	403.0	203.0	419.0	340.0	742.0
+popover-fr.png	Aperçu en direct	211.0	384.0	273.9	421.2	340.0	742.0
+popover-fr.png	En parlant	211.0	422.0	265.6	438.0	340.0	742.0
+popover-fr.png		29.0	466.0	45.0	482.0	340.0	742.0
+popover-fr.png	Vos modes · 3	53.0	464.0	138.8	482.6	340.0	742.0
+popover-fr.png	S’exécute dans Outlook	183.0	466.0	310.3	482.0	340.0	742.0
+popover-fr.png	Email reply	53.0	499.0	120.5	517.6	340.0	742.0
+popover-fr.png	Ctrl	232.0	500.0	251.8	516.0	340.0	742.0
+popover-fr.png	Alt	266.0	500.0	281.8	516.0	340.0	742.0
+popover-fr.png	1	299.0	500.0	303.9	516.0	340.0	742.0
+popover-fr.png	Notes de réunion	53.0	534.0	160.5	552.6	340.0	742.0
+popover-fr.png	Ctrl	232.0	535.0	251.8	551.0	340.0	742.0
+popover-fr.png	Alt	266.0	535.0	281.8	551.0	340.0	742.0
+popover-fr.png	2	298.0	535.0	304.7	551.0	340.0	742.0
+popover-fr.png	Förmliche E-Mail-Antwort	53.0	569.0	211.7	587.6	340.0	742.0
+popover-fr.png	Ctrl	232.0	570.0	251.8	586.0	340.0	742.0
+popover-fr.png	Alt	266.0	570.0	281.8	586.0	340.0	742.0
+popover-fr.png	3	298.0	570.0	304.7	586.0	340.0	742.0
+popover-fr.png		29.0	619.0	45.0	635.0	340.0	742.0
+popover-fr.png	Nettoyage	53.0	617.0	117.9	635.6	340.0	742.0
+popover-fr.png	Désactivé	43.0	650.0	94.8	666.0	340.0	742.0
+popover-fr.png	Légère	120.0	650.0	156.6	666.0	340.0	742.0
+popover-fr.png	Standard	181.0	650.0	229.6	666.0	340.0	742.0
+popover-fr.png	Soignée	255.0	650.0	298.8	666.0	340.0	742.0
+popover-fr.png		16.0	710.0	32.0	726.0	340.0	742.0
+popover-fr.png		52.0	710.0	68.0	726.0	340.0	742.0
+popover-fr.png		88.0	710.0	104.0	726.0	340.0	742.0
+popover-fr.png		308.0	710.0	324.0	726.0	340.0	742.0
+popover-fr-recording.png	OpenTypeless	46.0	23.0	133.9	41.6	340.0	742.0
+popover-fr-recording.png		298.0	22.0	318.0	42.0	340.0	742.0
+popover-fr-recording.png	Enregistrement	75.0	77.0	171.9	95.6	340.0	742.0
+popover-fr-recording.png	0:07	180.0	77.0	206.4	95.6	340.0	742.0
+popover-fr-recording.png	Relâchez pour terminer · Échap pour annuler	75.0	103.0	206.8	134.9	340.0	742.0
+popover-fr-recording.png	Aujourd’hui · 433 mots · 1 min gagnées	75.0	139.0	284.6	155.0	340.0	742.0
+popover-fr-recording.png	Récents	24.0	180.0	67.0	196.0	340.0	742.0
+popover-fr-recording.png	Cliquez pour copier	210.0	180.0	315.9	196.0	340.0	742.0
+popover-fr-recording.png	Let's move the launch review to Friday at 3, and invite the design team.	24.0	204.0	270.0	222.6	340.0	742.0
+popover-fr-recording.png	00:19	288.0	206.0	315.1	222.0	340.0	742.0
+popover-fr-recording.png	我想在设置页加一个 toggle，用户可以在 light mode 和 dark mode 之间切换，默认跟随 system。	24.0	232.0	274.2	250.6	340.0	742.0
+popover-fr-recording.png	Hier	293.0	234.0	315.4	250.0	340.0	742.0
+popover-fr-recording.png	A few things for the release: Update the changelog · Tag the build · Post the notes in the channel	24.0	260.0	279.2	278.6	340.0	742.0
+popover-fr-recording.png	Hier	293.0	262.0	315.4	278.0	340.0	742.0
+popover-fr-recording.png		29.0	323.0	45.0	339.0	340.0	742.0
+popover-fr-recording.png	Demander	53.0	306.0	117.7	324.6	340.0	742.0
+popover-fr-recording.png	Choisir une touche	53.0	325.0	113.9	356.9	340.0	742.0
+popover-fr-recording.png		187.0	323.0	203.0	339.0	340.0	742.0
+popover-fr-recording.png	Modifier la sélection	211.0	304.0	277.7	341.2	340.0	742.0
+popover-fr-recording.png	Alt droite + Ctrl	211.0	342.0	295.7	358.0	340.0	742.0
+popover-fr-recording.png		29.0	403.0	45.0	419.0	340.0	742.0
+popover-fr-recording.png	Traduire	53.0	394.0	102.9	412.6	340.0	742.0
+popover-fr-recording.png	+ Shift → anglais	53.0	413.0	144.1	429.0	340.0	742.0
+popover-fr-recording.png		187.0	403.0	203.0	419.0	340.0	742.0
+popover-fr-recording.png	Aperçu en direct	211.0	384.0	273.9	421.2	340.0	742.0
+popover-fr-recording.png	En parlant	211.0	422.0	265.6	438.0	340.0	742.0
+popover-fr-recording.png		29.0	466.0	45.0	482.0	340.0	742.0
+popover-fr-recording.png	Vos modes · 3	53.0	464.0	138.8	482.6	340.0	742.0
+popover-fr-recording.png	S’exécute dans Outlook	183.0	466.0	310.3	482.0	340.0	742.0
+popover-fr-recording.png	Email reply	53.0	499.0	120.5	517.6	340.0	742.0
+popover-fr-recording.png	Ctrl	232.0	500.0	251.8	516.0	340.0	742.0
+popover-fr-recording.png	Alt	266.0	500.0	281.8	516.0	340.0	742.0
+popover-fr-recording.png	1	299.0	500.0	303.9	516.0	340.0	742.0
+popover-fr-recording.png	Notes de réunion	53.0	534.0	160.5	552.6	340.0	742.0
+popover-fr-recording.png	Ctrl	232.0	535.0	251.8	551.0	340.0	742.0
+popover-fr-recording.png	Alt	266.0	535.0	281.8	551.0	340.0	742.0
+popover-fr-recording.png	2	298.0	535.0	304.7	551.0	340.0	742.0
+popover-fr-recording.png	Förmliche E-Mail-Antwort	53.0	569.0	211.7	587.6	340.0	742.0
+popover-fr-recording.png	Ctrl	232.0	570.0	251.8	586.0	340.0	742.0
+popover-fr-recording.png	Alt	266.0	570.0	281.8	586.0	340.0	742.0
+popover-fr-recording.png	3	298.0	570.0	304.7	586.0	340.0	742.0
+popover-fr-recording.png		29.0	619.0	45.0	635.0	340.0	742.0
+popover-fr-recording.png	Nettoyage	53.0	617.0	117.9	635.6	340.0	742.0
+popover-fr-recording.png	Désactivé	43.0	650.0	94.8	666.0	340.0	742.0
+popover-fr-recording.png	Légère	120.0	650.0	156.6	666.0	340.0	742.0
+popover-fr-recording.png	Standard	181.0	650.0	229.6	666.0	340.0	742.0
+popover-fr-recording.png	Soignée	255.0	650.0	298.8	666.0	340.0	742.0
+popover-fr-recording.png		16.0	710.0	32.0	726.0	340.0	742.0
+popover-fr-recording.png		52.0	710.0	68.0	726.0	340.0	742.0
+popover-fr-recording.png		88.0	710.0	104.0	726.0	340.0	742.0
+popover-fr-recording.png		308.0	710.0	324.0	726.0	340.0	742.0
+popover-fr-processing.png	OpenTypeless	46.0	23.0	133.9	41.6	340.0	742.0
+popover-fr-processing.png		298.0	22.0	318.0	42.0	340.0	742.0
+popover-fr-processing.png	Traitement	75.0	85.0	143.3	103.6	340.0	742.0
+popover-fr-processing.png	Transcription… · Échap pour annuler	75.0	111.0	268.6	127.0	340.0	742.0
+popover-fr-processing.png	Aujourd’hui · 433 mots · 1 min gagnées	75.0	131.0	284.6	147.0	340.0	742.0
+popover-fr-processing.png	Récents	24.0	180.0	67.0	196.0	340.0	742.0
+popover-fr-processing.png	Cliquez pour copier	210.0	180.0	315.9	196.0	340.0	742.0
+popover-fr-processing.png	Let's move the launch review to Friday at 3, and invite the design team.	24.0	204.0	270.0	222.6	340.0	742.0
+popover-fr-processing.png	00:19	288.0	206.0	315.1	222.0	340.0	742.0
+popover-fr-processing.png	我想在设置页加一个 toggle，用户可以在 light mode 和 dark mode 之间切换，默认跟随 system。	24.0	232.0	274.2	250.6	340.0	742.0
+popover-fr-processing.png	Hier	293.0	234.0	315.4	250.0	340.0	742.0
+popover-fr-processing.png	A few things for the release: Update the changelog · Tag the build · Post the notes in the channel	24.0	260.0	279.2	278.6	340.0	742.0
+popover-fr-processing.png	Hier	293.0	262.0	315.4	278.0	340.0	742.0
+popover-fr-processing.png		29.0	323.0	45.0	339.0	340.0	742.0
+popover-fr-processing.png	Demander	53.0	306.0	117.7	324.6	340.0	742.0
+popover-fr-processing.png	Choisir une touche	53.0	325.0	113.9	356.9	340.0	742.0
+popover-fr-processing.png		187.0	323.0	203.0	339.0	340.0	742.0
+popover-fr-processing.png	Modifier la sélection	211.0	304.0	277.7	341.2	340.0	742.0
+popover-fr-processing.png	Alt droite + Ctrl	211.0	342.0	295.7	358.0	340.0	742.0
+popover-fr-processing.png		29.0	403.0	45.0	419.0	340.0	742.0
+popover-fr-processing.png	Traduire	53.0	394.0	102.9	412.6	340.0	742.0
+popover-fr-processing.png	+ Shift → anglais	53.0	413.0	144.1	429.0	340.0	742.0
+popover-fr-processing.png		187.0	403.0	203.0	419.0	340.0	742.0
+popover-fr-processing.png	Aperçu en direct	211.0	384.0	273.9	421.2	340.0	742.0
+popover-fr-processing.png	En parlant	211.0	422.0	265.6	438.0	340.0	742.0
+popover-fr-processing.png		29.0	466.0	45.0	482.0	340.0	742.0
+popover-fr-processing.png	Vos modes · 3	53.0	464.0	138.8	482.6	340.0	742.0
+popover-fr-processing.png	S’exécute dans Outlook	183.0	466.0	310.3	482.0	340.0	742.0
+popover-fr-processing.png	Email reply	53.0	499.0	120.5	517.6	340.0	742.0
+popover-fr-processing.png	Ctrl	232.0	500.0	251.8	516.0	340.0	742.0
+popover-fr-processing.png	Alt	266.0	500.0	281.8	516.0	340.0	742.0
+popover-fr-processing.png	1	299.0	500.0	303.9	516.0	340.0	742.0
+popover-fr-processing.png	Notes de réunion	53.0	534.0	160.5	552.6	340.0	742.0
+popover-fr-processing.png	Ctrl	232.0	535.0	251.8	551.0	340.0	742.0
+popover-fr-processing.png	Alt	266.0	535.0	281.8	551.0	340.0	742.0
+popover-fr-processing.png	2	298.0	535.0	304.7	551.0	340.0	742.0
+popover-fr-processing.png	Förmliche E-Mail-Antwort	53.0	569.0	211.7	587.6	340.0	742.0
+popover-fr-processing.png	Ctrl	232.0	570.0	251.8	586.0	340.0	742.0
+popover-fr-processing.png	Alt	266.0	570.0	281.8	586.0	340.0	742.0
+popover-fr-processing.png	3	298.0	570.0	304.7	586.0	340.0	742.0
+popover-fr-processing.png		29.0	619.0	45.0	635.0	340.0	742.0
+popover-fr-processing.png	Nettoyage	53.0	617.0	117.9	635.6	340.0	742.0
+popover-fr-processing.png	Désactivé	43.0	650.0	94.8	666.0	340.0	742.0
+popover-fr-processing.png	Légère	120.0	650.0	156.6	666.0	340.0	742.0
+popover-fr-processing.png	Standard	181.0	650.0	229.6	666.0	340.0	742.0
+popover-fr-processing.png	Soignée	255.0	650.0	298.8	666.0	340.0	742.0
+popover-fr-processing.png		16.0	710.0	32.0	726.0	340.0	742.0
+popover-fr-processing.png		52.0	710.0	68.0	726.0	340.0	742.0
+popover-fr-processing.png		88.0	710.0	104.0	726.0	340.0	742.0
+popover-fr-processing.png		308.0	710.0	324.0	726.0	340.0	742.0
+popover-fr-ask.png	OpenTypeless	46.0	23.0	133.9	41.6	340.0	742.0
+popover-fr-ask.png		298.0	22.0	318.0	42.0	340.0	742.0
+popover-fr-ask.png	Maintenez	75.0	77.0	141.7	95.6	340.0	742.0
+popover-fr-ask.png	Alt droite	158.0	78.0	210.6	94.0	340.0	742.0
+popover-fr-ask.png	et parlez	227.0	77.0	281.9	95.6	340.0	742.0
+popover-fr-ask.png	Appuyez une fois pour les mains libres · Échap pour annuler	75.0	103.0	289.3	134.9	340.0	742.0
+popover-fr-ask.png	Aujourd’hui · 433 mots · 1 min gagnées	75.0	139.0	284.6	155.0	340.0	742.0
+popover-fr-ask.png	Récents	24.0	180.0	67.0	196.0	340.0	742.0
+popover-fr-ask.png	Cliquez pour copier	210.0	180.0	315.9	196.0	340.0	742.0
+popover-fr-ask.png	Let's move the launch review to Friday at 3, and invite the design team.	24.0	204.0	270.0	222.6	340.0	742.0
+popover-fr-ask.png	00:19	288.0	206.0	315.1	222.0	340.0	742.0
+popover-fr-ask.png	我想在设置页加一个 toggle，用户可以在 light mode 和 dark mode 之间切换，默认跟随 system。	24.0	232.0	274.2	250.6	340.0	742.0
+popover-fr-ask.png	Hier	293.0	234.0	315.4	250.0	340.0	742.0
+popover-fr-ask.png	A few things for the release: Update the changelog · Tag the build · Post the notes in the channel	24.0	260.0	279.2	278.6	340.0	742.0
+popover-fr-ask.png	Hier	293.0	262.0	315.4	278.0	340.0	742.0
+popover-fr-ask.png		29.0	323.0	45.0	339.0	340.0	742.0
+popover-fr-ask.png	Demander	53.0	314.0	117.7	332.6	340.0	742.0
+popover-fr-ask.png	Ctrl droite	53.0	333.0	107.8	349.0	340.0	742.0
+popover-fr-ask.png		187.0	323.0	203.0	339.0	340.0	742.0
+popover-fr-ask.png	Modifier la sélection	211.0	304.0	277.7	341.2	340.0	742.0
+popover-fr-ask.png	Alt droite + Ctrl	211.0	342.0	295.7	358.0	340.0	742.0
+popover-fr-ask.png		29.0	403.0	45.0	419.0	340.0	742.0
+popover-fr-ask.png	Traduire	53.0	394.0	102.9	412.6	340.0	742.0
+popover-fr-ask.png	+ Shift → anglais	53.0	413.0	144.1	429.0	340.0	742.0
+popover-fr-ask.png		187.0	403.0	203.0	419.0	340.0	742.0
+popover-fr-ask.png	Aperçu en direct	211.0	384.0	273.9	421.2	340.0	742.0
+popover-fr-ask.png	En parlant	211.0	422.0	265.6	438.0	340.0	742.0
+popover-fr-ask.png		29.0	466.0	45.0	482.0	340.0	742.0
+popover-fr-ask.png	Vos modes · 3	53.0	464.0	138.8	482.6	340.0	742.0
+popover-fr-ask.png	S’exécute dans Outlook	183.0	466.0	310.3	482.0	340.0	742.0
+popover-fr-ask.png	Email reply	53.0	499.0	120.5	517.6	340.0	742.0
+popover-fr-ask.png	Ctrl	232.0	500.0	251.8	516.0	340.0	742.0
+popover-fr-ask.png	Alt	266.0	500.0	281.8	516.0	340.0	742.0
+popover-fr-ask.png	1	299.0	500.0	303.9	516.0	340.0	742.0
+popover-fr-ask.png	Notes de réunion	53.0	534.0	160.5	552.6	340.0	742.0
+popover-fr-ask.png	Ctrl	232.0	535.0	251.8	551.0	340.0	742.0
+popover-fr-ask.png	Alt	266.0	535.0	281.8	551.0	340.0	742.0
+popover-fr-ask.png	2	298.0	535.0	304.7	551.0	340.0	742.0
+popover-fr-ask.png	Förmliche E-Mail-Antwort	53.0	569.0	211.7	587.6	340.0	742.0
+popover-fr-ask.png	Ctrl	232.0	570.0	251.8	586.0	340.0	742.0
+popover-fr-ask.png	Alt	266.0	570.0	281.8	586.0	340.0	742.0
+popover-fr-ask.png	3	298.0	570.0	304.7	586.0	340.0	742.0
+popover-fr-ask.png		29.0	619.0	45.0	635.0	340.0	742.0
+popover-fr-ask.png	Nettoyage	53.0	617.0	117.9	635.6	340.0	742.0
+popover-fr-ask.png	Désactivé	43.0	650.0	94.8	666.0	340.0	742.0
+popover-fr-ask.png	Légère	120.0	650.0	156.6	666.0	340.0	742.0
+popover-fr-ask.png	Standard	181.0	650.0	229.6	666.0	340.0	742.0
+popover-fr-ask.png	Soignée	255.0	650.0	298.8	666.0	340.0	742.0
+popover-fr-ask.png		16.0	710.0	32.0	726.0	340.0	742.0
+popover-fr-ask.png		52.0	710.0	68.0	726.0	340.0	742.0
+popover-fr-ask.png		88.0	710.0	104.0	726.0	340.0	742.0
+popover-fr-ask.png		308.0	710.0	324.0	726.0	340.0	742.0

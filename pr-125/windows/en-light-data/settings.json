@@ -1,0 +1,18 @@
+{
+  "hotkey": {
+    "keyCode": 165,
+    "modifiers": 0,
+    "isModifierOnly": true,
+    "keyLabel": ""
+  },
+  "appLanguage": "system",
+  "polishProvider": "openrouter",
+  "polishModel": "google/gemini-3.1-flash-lite",
+  "starredVocabulary": [],
+  "vocabulary": "Claude, OpenRouter, SwiftUI, GitHub, Typeless",
+  "learnedVocabulary": [],
+  "snippets": [],
+  "shortcuts": {},
+  "customModes": [],
+  "customModeSlots": {}
+}

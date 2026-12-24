@@ -1,0 +1,69 @@
+default-en-recording.png	Microphone · Accessibility	302.0	110.5	471.0	127.5	1180.0	760.0
+default-en-recording.png	Restore clipboard	302.0	210.5	416.0	227.5	1180.0	760.0
+default-en-recording.png	Save to Scratchpad when there's nowhere to type	302.0	250.0	578.0	284.0	1180.0	760.0
+default-en-recording.png	Fit to surrounding text	302.0	301.0	445.0	318.0	1180.0	760.0
+default-en-recording.png	Match spacing, capitals and punctuation	302.0	318.0	531.0	333.0	1180.0	760.0
+default-en-recording.png	Say “new line” for a line break	302.0	355.5	494.0	372.5	1180.0	760.0
+default-en-recording.png	Input device	741.0	105.0	821.0	122.0	1180.0	760.0
+default-en-recording.png	Now: Apple Virtual Sound Device	741.0	122.0	928.0	137.0	1180.0	760.0
+default-en-recording.png	Test microphone	741.0	159.5	849.0	176.5	1180.0	760.0
+default-en-recording.png	Keep microphone ready	741.0	199.0	895.0	216.0	1180.0	760.0
+default-en-recording.png	Starts recording faster	741.0	216.0	869.0	231.0	1180.0	760.0
+default-en-recording.png	Sounds	741.0	308.5	790.0	325.5	1180.0	760.0
+default-en-recording.png	Other audio	741.0	353.5	817.0	370.5	1180.0	760.0
+default-en-recording.png	Live preview	741.0	393.0	822.0	410.0	1180.0	760.0
+default-en-recording.png	Beta: show words in the capsule as you speak	741.0	410.0	1000.0	425.0	1180.0	760.0
+default-en-recording.png	Capsule position	741.0	447.5	849.0	464.5	1180.0	760.0
+default-en-recording.png	End hands-free after a pause	741.0	487.0	929.0	504.0	1180.0	760.0
+default-en-recording.png	Stops and inserts when you stop talking	741.0	504.0	967.0	519.0	1180.0	760.0
+default-en-recording.png	Maximum recording	741.0	541.5	869.0	558.5	1180.0	760.0
+default-en-recording.png	Bottom of the screen	970.0	442.0	1097.0	470.0	1180.0	760.0
+default-en-recording.png	Off	1078.0	489.0	1097.0	517.0	1180.0	760.0
+default-en-recording.png	System default	1007.0	107.0	1097.0	135.0	1180.0	760.0
+default-en-recording.png	Keep playing	1020.0	348.0	1097.0	376.0	1180.0	760.0
+keys-custom-mode-edit-en.png	Email reply	400.0	12.0	534.0	45.0	1180.0	760.0
+keys-custom-mode-edit-en.png	Name	302.0	114.5	340.0	131.5	1180.0	760.0
+keys-custom-mode-edit-en.png	On	807.0	114.5	826.0	131.5	1180.0	760.0
+keys-custom-mode-edit-en.png	Key	807.0	159.5	831.0	176.5	1180.0	760.0
+keys-custom-mode-edit-en.png	Runs in	807.0	204.5	855.0	221.5	1180.0	760.0
+keys-custom-mode-edit-en.png	Mail	819.0	241.0	844.0	257.0	1180.0	760.0
+keys-custom-mode-edit-en.png	Context	807.0	289.5	858.0	306.5	1180.0	760.0
+keys-custom-mode-edit-en.png	Model	807.0	334.5	847.0	351.5	1180.0	760.0
+keys-custom-mode-edit-en.png	Same as clean-up	989.0	335.0	1098.0	351.0	1180.0	760.0
+keys-custom-mode-edit-en.png	gemini-3.1-flash-lite	807.0	361.0	922.0	376.0	1180.0	760.0
+keys-custom-mode-edit-en.png	Keys & modes	44.0	211.0	130.0	227.0	1180.0	760.0
+keys-custom-mode-edit-en.png	Home	44.0	107.0	80.0	123.0	1180.0	760.0
+keys-custom-mode-edit-en.png	History	44.0	143.0	88.0	159.0	1180.0	760.0
+keys-custom-mode-edit-en.png	Recording & text	44.0	247.0	145.0	263.0	1180.0	760.0
+keys-custom-mode-edit-en.png	Words	44.0	283.0	83.0	299.0	1180.0	760.0
+keys-custom-mode-edit-en.png	Style	44.0	319.0	75.0	335.0	1180.0	760.0
+keys-custom-mode-edit-en.png	Apps	44.0	355.0	76.0	371.0	1180.0	760.0
+keys-custom-mode-edit-en.png	AI providers	44.0	404.0	117.0	420.0	1180.0	760.0
+keys-custom-mode-edit-en.png	General	44.0	440.0	92.0	456.0	1180.0	760.0
+keys-custom-mode-edit-en.png	Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. Keep my points in their order, in a friendly, professional tone. Don't add facts I didn't say, and keep every name, date and number exactly as I said them. If I mention an attachment, say it's attached. If I ask a question, put it in its own paragraph near the end. Sign off with “Best,” and my first name.	310.0	187.0	743.0	211.0	1180.0	760.0
+keys-custom-mode-edit-en.png	um so I think we should, uh, ship it Friday	310.0	485.0	743.0	509.0	1180.0	760.0
+keys-custom-mode-edit-en.png	Nothing	1050.0	284.0	1097.0	312.0	1180.0	760.0
+onboarding-en-1.png	OpenTypeless	247.5	62.0	432.5	95.0	640.0	580.0
+onboarding-en-2.png	Connect a provider	195.5	62.0	444.5	95.0	640.0	580.0
+onboarding-en-2.png	Your recording goes to a provider you choose, with your own API key. OpenRouter is recommended: one key covers both transcription and clean-up.	64.0	103.0	576.0	135.0	640.0	580.0
+onboarding-en-3.png	Try it out	262.5	62.0	377.5	95.0	640.0	580.0
+onboarding-en-3.png	Click in the box below, hold Fn and say something. Let go, and your words appear here.	95.0	103.0	545.0	135.0	640.0	580.0
+onboarding-en-4.png	You're all set	237.0	62.0	403.0	95.0	640.0	580.0
+onboarding-en-4.png	OpenTypeless waits in the menu bar. Hold Fn in any app to dictate.	119.0	103.0	521.0	119.0	640.0	580.0
+onboarding-en-4.png	Hold to talk	156.0	166.0	229.0	182.0	640.0	580.0
+onboarding-en-4.png	Hold the shortcut while you speak; release to clean up and insert	156.0	184.0	548.0	200.0	640.0	580.0
+onboarding-en-4.png	Tap once: hands-free	156.0	247.0	291.0	263.0	640.0	580.0
+onboarding-en-4.png	For long dictation — press again when done	156.0	265.0	421.0	281.0	640.0	580.0
+onboarding-en-4.png	Esc to cancel	156.0	328.0	240.0	344.0	640.0	580.0
+onboarding-en-4.png	Cancel any time while recording or processing	156.0	346.0	435.0	362.0	640.0	580.0
+onboarding-en-4.png	More:	125.0	409.5	156.0	423.5	640.0	580.0
+onboarding-en-4.png	Ask	182.0	409.5	202.0	423.5	640.0	580.0
+onboarding-en-4.png	Translate	240.0	409.5	289.0	423.5	640.0	580.0
+onboarding-en-4.png	Edit selection	326.0	409.5	398.0	423.5	640.0	580.0
+onboarding-en-4.png	Your modes	434.0	409.5	497.0	423.5	640.0	580.0
+onboarding-en-3-permission.png	Try it out	262.5	62.0	377.5	95.0	640.0	580.0
+onboarding-en-3-permission.png	Click in the box below, hold Fn and say something. Let go, and your words appear here.	95.0	103.0	545.0	135.0	640.0	580.0
+onboarding-en-3-permission.png	Microphone	88.0	163.0	160.0	179.0	640.0	580.0
+onboarding-en-3-permission.png	To record your voice	88.0	181.0	195.0	195.0	640.0	580.0
+onboarding-en-3-permission.png	Accessibility	88.0	220.0	164.0	236.0	640.0	580.0
+onboarding-en-3-permission.png	To listen for the shortcut and paste text at the cursor	88.0	238.0	365.0	252.0	640.0	580.0

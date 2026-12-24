@@ -1,0 +1,414 @@
+
+************* Preparing the environment for Debugger Extensions Gallery repositories **************
+   ExtensionRepository : Implicit
+   UseExperimentalFeatureForNugetShare : true
+   AllowNugetExeUpdate : true
+   NonInteractiveNuget : true
+   AllowNugetMSCredentialProviderInstall : true
+   AllowParallelInitializationOfLocalRepositories : true
+
+   EnableRedirectToV8JsProvider : false
+
+   -- Configuring repositories
+      ----> Repository : LocalInstalled, Enabled: true
+      ----> Repository : UserExtensions, Enabled: true
+
+>>>>>>>>>>>>> Preparing the environment for Debugger Extensions Gallery repositories completed, duration 0.031 seconds
+
+************* Waiting for Debugger Extensions Gallery to Initialize **************
+
+>>>>>>>>>>>>> Waiting for Debugger Extensions Gallery to Initialize completed, duration 0.203 seconds
+   ----> Repository : UserExtensions, Enabled: true, Packages count: 0
+   ----> Repository : LocalInstalled, Enabled: true, Packages count: 30
+
+Microsoft (R) Windows Debugger Version 10.0.26100.9457 AMD64
+Copyright (c) Microsoft Corporation. All rights reserved.
+
+CommandLine: "D:\a\_temp\OpenTypeless ???\OpenTypeless\OpenTypeless.exe" --snapshot-ui C:\Users\RUNNER~1\AppData\Local\Temp\tmptbfmj4sc\pictures --lang en --light --demo --bottom --crowded
+
+************* Path validation summary **************
+Response                         Time (ms)     Location
+Deferred                                       srv*C:\Users\RUNNER~1\AppData\Local\Temp\symbols*https://msdl.microsoft.com/download/symbols
+Symbol search path is: srv*C:\Users\RUNNER~1\AppData\Local\Temp\symbols*https://msdl.microsoft.com/download/symbols
+Executable search path is: 
+
++------------------------------------------------------------------------+
+| This target supports Hardware-enforced Stack Protection. A HW based    |
+| "Shadow Stack" may be available to assist in debugging and analysis.   |
+| See aka.ms/userhsp for more info.                                      |
+|                                                                        |
+| dps @ssp                                                               |
+|                                                                        |
++------------------------------------------------------------------------+
+
+ModLoad: 00007ff6`31a10000 00007ff6`31a5c000   apphost.exe
+ModLoad: 00007ffd`a0380000 00007ffd`a05e4000   ntdll.dll
+ModLoad: 00007ffd`81f10000 00007ffd`81f82000   C:\Windows\System32\verifier.dll
+Page heap: pid 0x1718: page heap enabled with flags 0x3.
+ModLoad: 00007ffd`9e110000 00007ffd`9e1da000   C:\Windows\System32\KERNEL32.DLL
+ModLoad: 00007ffd`9d5d0000 00007ffd`9d9bc000   C:\Windows\System32\KERNELBASE.dll
+ModLoad: 00007ffd`9f110000 00007ffd`9f862000   C:\Windows\System32\SHELL32.dll
+ModLoad: 00007ffd`9de90000 00007ffd`9df33000   C:\Windows\System32\msvcp_win.dll
+ModLoad: 00007ffd`9d9d0000 00007ffd`9db1b000   C:\Windows\System32\ucrtbase.dll
+ModLoad: 00007ffd`a0010000 00007ffd`a01d5000   C:\Windows\System32\USER32.dll
+ModLoad: 00007ffd`9df40000 00007ffd`9df67000   C:\Windows\System32\win32u.dll
+ModLoad: 00007ffd`9e3a0000 00007ffd`9e3cb000   C:\Windows\System32\GDI32.dll
+ModLoad: 00007ffd`9dd50000 00007ffd`9de7d000   C:\Windows\System32\gdi32full.dll
+ModLoad: 00007ffd`9dbe0000 00007ffd`9dd4a000   C:\Windows\System32\wintypes.dll
+ModLoad: 00007ffd`9f920000 00007ffd`9fca7000   C:\Windows\System32\combase.dll
+ModLoad: 00007ffd`9e890000 00007ffd`9e9a8000   C:\Windows\System32\RPCRT4.dll
+ModLoad: 00007ffd`9e9b0000 00007ffd`9ea65000   C:\Windows\System32\ADVAPI32.dll
+ModLoad: 00007ffd`a0290000 00007ffd`a0339000   C:\Windows\System32\msvcrt.dll
+ModLoad: 00007ffd`9f870000 00007ffd`9f917000   C:\Windows\System32\sechost.dll
+(1718.dd4): Break instruction exception - code 80000003 (first chance)
+ntdll!LdrpDoDebuggerBreak+0x35:
+00007ffd`a049ee1d cc              int     3
+0:000> cdb: Reading initial command '$$><C:\Users\RUNNER~1\AppData\Local\Temp\tmptbfmj4sc\commands.txt'
+Symbol options are 0xB0367:
+  0x00000001 - SYMOPT_CASE_INSENSITIVE
+  0x00000002 - SYMOPT_UNDNAME
+  0x00000004 - SYMOPT_DEFERRED_LOADS
+  0x00000020 - SYMOPT_OMAP_FIND_NEAREST
+  0x00000040 - SYMOPT_LOAD_ANYTHING
+  0x00000100 - SYMOPT_NO_UNQUALIFIED_LOADS
+  0x00000200 - SYMOPT_FAIL_CRITICAL_ERRORS
+  0x00010000 - SYMOPT_AUTO_PUBLICS
+  0x00020000 - SYMOPT_NO_IMAGE_SEARCH
+  0x00080000 - SYMOPT_NO_PROMPTS
+ModLoad: 00007ffd`9f0d0000 00007ffd`9f101000   C:\Windows\System32\IMM32.DLL
+ModLoad: 00007ffd`78000000 00007ffd`7805f000   D:\a\_temp\OpenTypeless ???\OpenTypeless\hostfxr.dll
+ModLoad: 00007ffd`77fa0000 00007ffd`77fff000   D:\a\_temp\OpenTypeless ???\OpenTypeless\hostpolicy.dll
+ModLoad: 00007ffd`65e70000 00007ffd`662ea000   D:\a\_temp\OpenTypeless ???\OpenTypeless\coreclr.dll
+ModLoad: 00007ffd`9ec00000 00007ffd`9ed97000   C:\Windows\System32\ole32.dll
+ModLoad: 00007ffd`9eec0000 00007ffd`9ef98000   C:\Windows\System32\OLEAUT32.dll
+ModLoad: 00007ffd`9db20000 00007ffd`9dbcc000   C:\Windows\System32\bcryptPrimitives.dll
+(1718.dd4): Unknown exception - code 04242420 (first chance)
+ModLoad: 00007ffd`9b680000 00007ffd`9b69b000   C:\Windows\SYSTEM32\kernel.appcore.dll
+ModLoad: 00007ffd`57020000 00007ffd`57f68000   D:\a\_temp\OpenTypeless ???\OpenTypeless\System.Private.CoreLib.dll
+ModLoad: 00007ffd`66690000 00007ffd`66894000   D:\a\_temp\OpenTypeless ???\OpenTypeless\clrjit.dll
+ModLoad: 00007ffd`8fe70000 00007ffd`9010e000   C:\Windows\SYSTEM32\icu.dll
+ModLoad: 0000021e`17b40000 0000021e`17d34000   D:\a\_temp\OpenTypeless ???\OpenTypeless\OpenTypeless.dll
+ModLoad: 0000021e`17b40000 0000021e`17d34000   D:\a\_temp\OpenTypeless ???\OpenTypeless\OpenTypeless.dll
+ModLoad: 0000021e`43cc0000 0000021e`43cce000   D:\a\_temp\OpenTypeless ???\OpenTypeless\System.Runtime.dll
+ModLoad: 00007ffd`9b120000 00007ffd`9b1cc000   C:\Windows\system32\uxtheme.dll
+ModLoad: 00007ffd`59af0000 00007ffd`59d38000   D:\a\_temp\OpenTypeless ???\OpenTypeless\Microsoft.WindowsAppRuntime.dll
+ModLoad: 00007ffd`9efa0000 00007ffd`9f007000   C:\Windows\System32\SHLWAPI.dll
+ModLoad: 00007ffd`9d2f0000 00007ffd`9d34e000   C:\Windows\SYSTEM32\powrprof.dll
+ModLoad: 00007ffd`9c790000 00007ffd`9c7bb000   C:\Windows\SYSTEM32\USERENV.dll
+ModLoad: 00007ffd`96770000 00007ffd`967a9000   C:\Windows\SYSTEM32\RoMetadata.dll
+ModLoad: 00007ffd`9a590000 00007ffd`9a5ca000   C:\Windows\SYSTEM32\XmlLite.dll
+ModLoad: 00007ffd`9d2d0000 00007ffd`9d2e4000   C:\Windows\SYSTEM32\UMPDC.dll
+ModLoad: 00007ffd`894e0000 00007ffd`894f9000   D:\a\_temp\OpenTypeless ???\OpenTypeless\System.Runtime.InteropServices.dll
+ModLoad: 00000226`4ee20000 00000226`4eeb6000   D:\a\_temp\OpenTypeless ???\OpenTypeless\WinRT.Runtime.dll
+ModLoad: 00007ffd`7ffd0000 00007ffd`80016000   D:\a\_temp\OpenTypeless ???\OpenTypeless\System.Collections.dll
+ModLoad: 00007ffd`80b20000 00007ffd`80b56000   D:\a\_temp\OpenTypeless ???\OpenTypeless\System.Collections.Concurrent.dll
+ModLoad: 00007ffd`87ba0000 00007ffd`87bb2000   D:\a\_temp\OpenTypeless ???\OpenTypeless\System.Threading.dll
+ModLoad: 00007ffd`86690000 00007ffd`866b5000   D:\a\_temp\OpenTypeless ???\OpenTypeless\System.Memory.dll
+ModLoad: 00000226`4eec0000 00000226`4f5be000   D:\a\_temp\OpenTypeless ???\OpenTypeless\Microsoft.WinUI.dll
+ModLoad: 0000021e`43e20000 0000021e`43e28000   D:\a\_temp\OpenTypeless ???\OpenTypeless\System.Threading.Thread.dll
+ModLoad: 0000021e`19f10000 0000021e`1a116000   D:\a\_temp\OpenTypeless ???\OpenTypeless\TypelessCore.dll
+ModLoad: 0000021e`19f10000 0000021e`1a116000   D:\a\_temp\OpenTypeless ???\OpenTypeless\TypelessCore.dll
+ModLoad: 00007ffd`77cb0000 00007ffd`77d58000   D:\a\_temp\OpenTypeless ???\OpenTypeless\System.Linq.dll
+ModLoad: 0000021e`43e30000 0000021e`43e38000   D:\a\_temp\OpenTypeless ???\OpenTypeless\System.Runtime.CompilerServices.Unsafe.dll
+ModLoad: 00007ffd`9f010000 00007ffd`9f0c1000   C:\Windows\System32\clbcatq.dll
+ModLoad: 00007ffd`52300000 00007ffd`53168000   D:\a\_temp\OpenTypeless ???\OpenTypeless\Microsoft.UI.Xaml.dll
+ModLoad: 00007ffd`714e0000 00007ffd`715de000   D:\a\_temp\OpenTypeless ???\OpenTypeless\CoreMessagingXP.dll
+ModLoad: 00007ffd`77630000 00007ffd`776b3000   D:\a\_temp\OpenTypeless ???\OpenTypeless\Microsoft.UI.Windowing.Core.dll
+ModLoad: 00007ffd`71170000 00007ffd`71251000   D:\a\_temp\OpenTypeless ???\OpenTypeless\Microsoft.Internal.FrameworkUdk.dll
+ModLoad: 00007ffd`96840000 00007ffd`96a21000   C:\Windows\SYSTEM32\urlmon.dll
+ModLoad: 00007ffd`9eda0000 00007ffd`9ee92000   C:\Windows\System32\SHCORE.dll
+ModLoad: 0000021e`18d60000 0000021e`18e52000   C:\Windows\System32\shcore.dll
+ModLoad: 00007ffd`97e60000 00007ffd`980cb000   C:\Windows\SYSTEM32\DWrite.dll
+ModLoad: 00007ffd`98310000 00007ffd`98572000   C:\Windows\SYSTEM32\d3d11.dll
+ModLoad: 00007ffd`91eb0000 00007ffd`91ebb000   C:\Windows\SYSTEM32\VERSION.dll
+ModLoad: 00007ffd`98580000 00007ffd`98bbb000   C:\Windows\SYSTEM32\d2d1.dll
+ModLoad: 00007ffd`9c290000 00007ffd`9c2c6000   C:\Windows\SYSTEM32\ntmarta.dll
+ModLoad: 00007ffd`95fd0000 00007ffd`96295000   C:\Windows\SYSTEM32\iertutil.dll
+ModLoad: 00007ffd`9d390000 00007ffd`9d3b9000   C:\Windows\SYSTEM32\profapi.dll
+ModLoad: 00007ffd`99090000 00007ffd`990ee000   C:\Windows\SYSTEM32\Bcp47Langs.dll
+ModLoad: 00007ffd`95760000 00007ffd`95fc1000   C:\Windows\SYSTEM32\windows.storage.dll
+ModLoad: 00007ffd`99650000 00007ffd`99777000   C:\Windows\SYSTEM32\CoreMessaging.dll
+ModLoad: 00007ffd`98c10000 00007ffd`98e33000   C:\Windows\SYSTEM32\dcomp.dll
+ModLoad: 00007ffd`9b370000 00007ffd`9b4ab000   C:\Windows\SYSTEM32\dxgi.dll
+ModLoad: 00007ffd`97540000 00007ffd`97569000   C:\Windows\SYSTEM32\srvcli.dll
+ModLoad: 00007ffd`9bcc0000 00007ffd`9bccd000   C:\Windows\SYSTEM32\netutils.dll
+ModLoad: 00007ffd`99a30000 00007ffd`99a49000   C:\Windows\SYSTEM32\Microsoft.Internal.WarpPal.dll
+ModLoad: 00007ffd`704e0000 00007ffd`7057f000   C:\Windows\SYSTEM32\Microsoft.Internal.FrameworkUdk.System.dll
+onecoreuap\internal\sdk\inc\WindowsAppRuntimeInsights.h(59)\Microsoft.UI.Windowing.Core.dll!00007FFD77662018: (caller: 00007FFD77662E5C) LogHr(1) tid(dd4) 8007007E The specified module could not be found.
+    Msg:[Unable to load resource dll. Microsoft.WindowsAppRuntime.Insights.Resource.dll] 
+ModLoad: 00007ffd`81ef0000 00007ffd`81f01000   D:\a\_temp\OpenTypeless ???\OpenTypeless\System.ObjectModel.dll
+ModLoad: 00000226`4f5c0000 00000226`50ec4000   D:\a\_temp\OpenTypeless ???\OpenTypeless\Microsoft.Windows.SDK.NET.dll
+ModLoad: 0000021e`476e0000 0000021e`476e8000   D:\a\_temp\OpenTypeless ???\OpenTypeless\System.Numerics.Vectors.dll
+ModLoad: 00007ffd`7f800000 00007ffd`7f83c000   D:\a\_temp\OpenTypeless ???\OpenTypeless\System.Private.Uri.dll
+ModLoad: 00007ffd`8b590000 00007ffd`8b595000   D:\a\_temp\OpenTypeless ???\OpenTypeless\System.ComponentModel.dll
+ModLoad: 00007ffd`58c00000 00007ffd`58e6c000   D:\a\_temp\OpenTypeless ???\OpenTypeless\System.Security.Cryptography.dll
+ModLoad: 00007ffd`9d360000 00007ffd`9d38a000   C:\Windows\SYSTEM32\BCrypt.dll
+ModLoad: 00007ffd`80dd0000 00007ffd`81015000   C:\Windows\System32\twinapi.appcore.dll
+ModLoad: 00007ffd`7f8a0000 00007ffd`7f9f2000   C:\Windows\System32\Windows.UI.dll
+ModLoad: 00007ffd`9b320000 00007ffd`9b364000   C:\Windows\SYSTEM32\dxcore.dll
+ModLoad: 00007ffd`9b560000 00007ffd`9b574000   C:\Windows\SYSTEM32\resourcepolicyclient.dll
+ModLoad: 00007ffd`8a1e0000 00007ffd`8a2b8000   C:\Windows\System32\Windows.ApplicationModel.dll
+ModLoad: 00007ffd`7f3a0000 00007ffd`7f4f2000   C:\Windows\System32\Windows.UI.Immersive.dll
+ModLoad: 00007ffd`99170000 00007ffd`991d3000   C:\Windows\SYSTEM32\directxdatabasehelper.dll
+ModLoad: 00007ffd`9cfa0000 00007ffd`9cff7000   C:\Windows\SYSTEM32\cfgmgr32.dll
+ModLoad: 00007ffd`823e0000 00007ffd`8298f000   C:\Windows\SYSTEM32\d3d10warp.dll
+ModLoad: 00000226`50ed0000 00000226`5105e000   D:\a\_temp\OpenTypeless ???\OpenTypeless\Microsoft.InteractiveExperiences.Projection.dll
+ModLoad: 00007ffd`58a30000 00007ffd`58bfb000   D:\a\_temp\OpenTypeless ???\OpenTypeless\System.Text.Json.dll
+ModLoad: 00007ffd`81ea0000 00007ffd`81ebc000   D:\a\_temp\OpenTypeless ???\OpenTypeless\System.Text.Encodings.Web.dll
+ModLoad: 00007ffd`800d0000 00007ffd`80188000   C:\Windows\SYSTEM32\TextShaping.dll
+ModLoad: 0000021e`476f0000 0000021e`476f8000   D:\a\_temp\OpenTypeless ???\OpenTypeless\System.Text.Encoding.Extensions.dll
+ModLoad: 00007ffd`7ea80000 00007ffd`7eaa8000   D:\a\_temp\OpenTypeless ???\OpenTypeless\Microsoft.Windows.ApplicationModel.Resources.dll
+ModLoad: 00007ffd`77f40000 00007ffd`77f8d000   D:\a\_temp\OpenTypeless ???\OpenTypeless\MRM.dll
+ModLoad: 00007ffd`81350000 00007ffd`81384000   C:\Windows\SYSTEM32\bcp47mrm.dll
+onecoreuap\windows\frameworkudk\mrtcore.cpp(388)\Microsoft.Internal.FrameworkUdk.System.dll!00007FFD7051E0DF: (caller: 00007FFD71187282) ReturnHr(1) tid(dd4) 80073D54 The process has no package identity.
+ModLoad: 00007ffd`71850000 00007ffd`719df000   C:\Windows\System32\Windows.Globalization.dll
+ModLoad: 00007ffd`51ca0000 00007ffd`522f4000   D:\a\_temp\OpenTypeless ???\OpenTypeless\Microsoft.UI.Xaml.Controls.dll
+ModLoad: 00007ffd`51920000 00007ffd`51c96000   D:\a\_temp\OpenTypeless ???\OpenTypeless\System.Linq.Expressions.dll
+ModLoad: 00007ffd`77c80000 00007ffd`77ca7000   D:\a\_temp\OpenTypeless ???\OpenTypeless\System.Console.dll
+ModLoad: 00007ffd`77600000 00007ffd`77624000   D:\a\_temp\OpenTypeless ???\OpenTypeless\System.Threading.Channels.dll
+ModLoad: 0000021e`47700000 0000021e`47708000   D:\a\_temp\OpenTypeless ???\OpenTypeless\System.Threading.ThreadPool.dll
+ModLoad: 00007ffd`81330000 00007ffd`8134e000   D:\a\_temp\OpenTypeless ???\OpenTypeless\System.Threading.Tasks.Parallel.dll
+ModLoad: 00007ffd`66590000 00007ffd`6668a000   D:\a\_temp\OpenTypeless ???\OpenTypeless\System.Text.RegularExpressions.dll
+ModLoad: 00007ffd`775d0000 00007ffd`775f4000   D:\a\_temp\OpenTypeless ???\OpenTypeless\System.Net.NetworkInformation.dll
+ModLoad: 0000021e`47710000 0000021e`47718000   D:\a\_temp\OpenTypeless ???\OpenTypeless\Microsoft.Win32.Primitives.dll
+ModLoad: 00007ffd`74500000 00007ffd`74531000   D:\a\_temp\OpenTypeless ???\OpenTypeless\System.Net.Primitives.dll
+ModLoad: 00007ffd`9bce0000 00007ffd`9bd14000   C:\Windows\SYSTEM32\iphlpapi.dll
+ModLoad: 00007ffd`9eeb0000 00007ffd`9eeba000   C:\Windows\System32\NSI.dll
+ModLoad: 00007ffd`97910000 00007ffd`9792e000   C:\Windows\SYSTEM32\dhcpcsvc6.DLL
+ModLoad: 00007ffd`978e0000 00007ffd`97904000   C:\Windows\SYSTEM32\dhcpcsvc.DLL
+ModLoad: 00007ffd`9bd20000 00007ffd`9be4c000   C:\Windows\SYSTEM32\DNSAPI.dll
+ModLoad: 00007ffd`9af60000 00007ffd`9af6e000   C:\Windows\SYSTEM32\WINNSI.DLL
+ModLoad: 0000021e`47720000 0000021e`47728000   D:\a\_temp\OpenTypeless ???\OpenTypeless\System.Runtime.Intrinsics.dll
+ModLoad: 00007ffd`710f0000 00007ffd`7116f000   D:\a\_temp\OpenTypeless ???\OpenTypeless\System.Net.Sockets.dll
+ModLoad: 00007ffd`9fcb0000 00007ffd`9fd2e000   C:\Windows\System32\ws2_32.dll
+ModLoad: 00007ffd`9c6e0000 00007ffd`9c74b000   C:\Windows\system32\mswsock.dll
+ModLoad: 00007ffd`81320000 00007ffd`81328000   C:\Windows\system32\wshunix.dll
+ModLoad: 0000021e`47730000 0000021e`47738000   D:\a\_temp\OpenTypeless ???\OpenTypeless\System.Diagnostics.Tracing.dll
+ModLoad: 0000021e`47740000 0000021e`47748000   D:\a\_temp\OpenTypeless ???\OpenTypeless\System.Reflection.Emit.Lightweight.dll
+ModLoad: 0000021e`47760000 0000021e`47768000   D:\a\_temp\OpenTypeless ???\OpenTypeless\System.Reflection.Primitives.dll
+ModLoad: 00007ffd`744d0000 00007ffd`744fc000   D:\a\_temp\OpenTypeless ???\OpenTypeless\System.IO.Pipelines.dll
+ModLoad: 00007ffd`651b0000 00007ffd`65343000   D:\a\_temp\OpenTypeless ???\OpenTypeless\dcompi.dll
+ModLoad: 00007ffd`7e6d0000 00007ffd`7e6de000   D:\a\_temp\OpenTypeless ???\OpenTypeless\Microsoft.UI.Composition.OSSupport.dll
+ModLoad: 00007ffd`70240000 00007ffd`702bf000   D:\a\_temp\OpenTypeless ???\OpenTypeless\marshal.dll
+ModLoad: 00007ffd`56180000 00007ffd`5643b000   D:\a\_temp\OpenTypeless ???\OpenTypeless\dwmcorei.dll
+ModLoad: 00007ffd`65df0000 00007ffd`65e5e000   D:\a\_temp\OpenTypeless ???\OpenTypeless\Microsoft.InputStateManager.dll
+ModLoad: 00007ffd`97940000 00007ffd`97dbf000   C:\Windows\SYSTEM32\D3DCOMPILER_47.dll
+ModLoad: 00007ffd`9caf0000 00007ffd`9cb0b000   C:\Windows\SYSTEM32\cryptsp.dll
+ModLoad: 00007ffd`5eab0000 00007ffd`5ec2c000   D:\a\_temp\OpenTypeless ???\OpenTypeless\Microsoft.UI.Input.dll
+onecoreuap\internal\sdk\inc\WindowsAppRuntimeInsights.h(59)\Microsoft.UI.Input.dll!00007FFD5EAC0E82: (caller: 00007FFD5EAC580C) LogHr(1) tid(dd4) 8007007E The specified module could not be found.
+    Msg:[Unable to load resource dll. Microsoft.WindowsAppRuntime.Insights.Resource.dll] 
+ModLoad: 00007ffd`9e1e0000 00007ffd`9e33f000   C:\Windows\System32\msctf.dll
+onecore\internal\sdk\inc\wil/resource.h(967)\dwmcorei.dll!00007FFD561913CE: (caller: 00007FFD56199895) ReturnNt(1) tid(18d0) C0000022 ModLoad: 00007ffd`65d60000 00007ffd`65de5000   D:\a\_temp\OpenTypeless ???\OpenTypeless\Microsoft.UI.Windowing.dll
+onecoreuap\internal\sdk\inc\WindowsAppRuntimeInsights.h(59)\Microsoft.UI.Windowing.dll!00007FFD65DA6908: (caller: 00007FFD65DA73D0) LogHr(1) tid(dd4) 8007007E The specified module could not be found.
+    Msg:[Unable to load resource dll. Microsoft.WindowsAppRuntime.Insights.Resource.dll] 
+ModLoad: 00007ffd`74630000 00007ffd`74a52000   C:\Windows\SYSTEM32\uiautomationcore.dll
+ModLoad: 00007ffd`7f840000 00007ffd`7f89a000   C:\Windows\system32\DataExchange.dll
+ModLoad: 00007ffd`8dc50000 00007ffd`8e29f000   C:\Windows\System32\OneCoreUAPCommonProxyStub.dll
+ModLoad: 00007ffd`4ff90000 00007ffd`502d8000   D:\a\_temp\OpenTypeless ???\OpenTypeless\WinUIEdit.dll
+ModLoad: 00007ffd`83f00000 00007ffd`83f19000   C:\Windows\SYSTEM32\USP10.dll
+ModLoad: 00007ffd`78d30000 00007ffd`78d49000   C:\Windows\SYSTEM32\elscore.dll
+ModLoad: 00007ffd`70490000 00007ffd`704d9000   D:\a\_temp\OpenTypeless ???\OpenTypeless\System.Reflection.Emit.dll
+ModLoad: 00007ffd`605d0000 00007ffd`60649000   D:\a\_temp\OpenTypeless ???\OpenTypeless\wuceffectsi.dll
+ModLoad: 00007ffd`9b4d0000 00007ffd`9b500000   C:\Windows\SYSTEM32\dwmapi.dll
+ModLoad: 00007ffd`9c930000 00007ffd`9c93c000   C:\Windows\SYSTEM32\CRYPTBASE.DLL
+ModLoad: 00007ffd`6c650000 00007ffd`6c6a3000   C:\Windows\System32\Windows.Energy.dll
+ModLoad: 00007ffd`980d0000 00007ffd`98301000   C:\Windows\System32\windowscodecs.dll
+ModLoad: 00007ffd`7eca0000 00007ffd`7ecab000   C:\Windows\system32\IconCodecService.dll
+ModLoad: 00007ffd`782b0000 00007ffd`782ca000   D:\a\_temp\OpenTypeless ???\OpenTypeless\Microsoft.Win32.Registry.dll
+ModLoad: 00007ffd`58880000 00007ffd`58a28000   D:\a\_temp\OpenTypeless ???\OpenTypeless\System.Net.Http.dll
+ModLoad: 00007ffd`5e1d0000 00007ffd`5e248000   D:\a\_temp\OpenTypeless ???\OpenTypeless\System.Diagnostics.DiagnosticSource.dll
+ModLoad: 00007ffd`744a0000 00007ffd`744ca000   D:\a\_temp\OpenTypeless ???\OpenTypeless\Microsoft.UI.dll
+ModLoad: 00007ffd`6d750000 00007ffd`6d804000   C:\Windows\WinSxS\amd64_microsoft.windows.common-controls_6595b64144ccf1df_5.82.26100.32860_none_7573b06a63bfff31\comctl32.dll
+ModLoad: 00007ffd`702d0000 00007ffd`703de000   D:\a\_temp\OpenTypeless ???\OpenTypeless\Microsoft.UI.Xaml.Phone.dll
+ModLoad: 0000021e`47770000 0000021e`47778000   D:\a\_temp\OpenTypeless ???\OpenTypeless\System.Reflection.Emit.ILGeneration.dll
+ModLoad: 00007ffd`6d1d0000 00007ffd`6d203000   C:\Windows\SYSTEM32\globinputhost.dll
+ModLoad: 00007ffd`90e30000 00007ffd`90f78000   C:\Windows\SYSTEM32\textinputframework.dll
+onecoreuap\windows\frameworkudk\mrtcore.cpp(388)\Microsoft.Internal.FrameworkUdk.System.dll!00007FFD7051E0DF: (caller: 00007FFD71187282) ReturnHr(2) tid(dd4) 80073D54 The process has no package identity.
+ModLoad: 00007ffd`81790000 00007ffd`81977000   C:\Windows\System32\InputHost.dll
+ModLoad: 00007ffd`5a6b0000 00007ffd`5a750000   D:\a\_temp\OpenTypeless ???\OpenTypeless\Microsoft.DirectManipulation.dll
+ModLoad: 00007ffd`583b0000 00007ffd`58458000   C:\Windows\SYSTEM32\PhotoMetadataHandler.dll
+ModLoad: 00007ffd`977b0000 00007ffd`978b3000   C:\Windows\SYSTEM32\PROPSYS.dll
+ModLoad: 00007ffd`99790000 00007ffd`997a6000   C:\Windows\System32\threadpoolwinrt.dll
+ModLoad: 00007ffd`935c0000 00007ffd`938a3000   C:\Windows\SYSTEM32\CoreUIComponents.dll
+ModLoad: 00007ffd`8d980000 00007ffd`8da11000   C:\Windows\System32\Windows.Graphics.dll
+ModLoad: 00007ffd`5a520000 00007ffd`5a606000   D:\a\_temp\OpenTypeless ???\OpenTypeless\Microsoft.UI.Xaml.Internal.dll
+ModLoad: 00007ffd`94810000 00007ffd`948a8000   C:\Windows\System32\MMDevApi.dll
+ModLoad: 00007ffd`9d020000 00007ffd`9d04d000   C:\Windows\System32\DEVOBJ.dll
+ModLoad: 00007ffd`98e40000 00007ffd`98f66000   C:\Windows\SYSTEM32\winhttp.dll
+ModLoad: 00007ffd`863a0000 00007ffd`86440000   D:\a\_temp\OpenTypeless ???\OpenTypeless\System.Net.Security.dll
+ModLoad: 0000021e`47780000 0000021e`47788000   D:\a\_temp\OpenTypeless ???\OpenTypeless\System.Threading.Overlapped.dll
+ModLoad: 00007ffd`9a600000 00007ffd`9a61c000   D:\a\_temp\OpenTypeless ???\OpenTypeless\System.Net.NameResolution.dll
+ModLoad: 00007ffd`9a980000 00007ffd`9a98b000   C:\Windows\System32\rasadhlp.dll
+ModLoad: 00007ffd`835c0000 00007ffd`835d2000   C:\Windows\System32\winrnr.dll
+ModLoad: 00007ffd`835e0000 00007ffd`835f6000   C:\Windows\system32\wshbth.dll
+ModLoad: 00007ffd`864c0000 00007ffd`864e2000   C:\Windows\system32\nlansp_c.dll
+onecore\net\netprofiles\service\src\nsp\dll\namespaceserviceprovider.cpp(601)\nlansp_c.dll!00007FFD864CD95C: (caller: 00007FFD9FCCE407) LogHr(1) tid(22bc) 8007277C No such service is known. The service cannot be found in the specified name space.
+ModLoad: 00007ffd`89660000 00007ffd`89678000   C:\Windows\system32\napinsp.dll
+ModLoad: 00007ffd`97110000 00007ffd`97196000   C:\Windows\System32\fwpuclnt.dll
+ModLoad: 00007ffd`8d7f0000 00007ffd`8d807000   D:\a\_temp\OpenTypeless ???\OpenTypeless\System.Collections.NonGeneric.dll
+ModLoad: 00007ffd`89720000 00007ffd`89749000   D:\a\_temp\OpenTypeless ???\OpenTypeless\System.Security.Principal.Windows.dll
+ModLoad: 00007ffd`8a4c0000 00007ffd`8a4d6000   D:\a\_temp\OpenTypeless ???\OpenTypeless\System.Security.Claims.dll
+ModLoad: 00007ffd`9c410000 00007ffd`9c45a000   C:\Windows\SYSTEM32\sspicli.dll
+ModLoad: 00007ffd`9c0c0000 00007ffd`9c189000   C:\Windows\system32\schannel.DLL
+ModLoad: 00007ffd`9cbf0000 00007ffd`9cc20000   C:\Windows\SYSTEM32\ncrypt.dll
+ModLoad: 00007ffd`9cb50000 00007ffd`9cb8f000   C:\Windows\SYSTEM32\NTASN1.dll
+ModLoad: 00007ffd`8d7a0000 00007ffd`8d7e8000   C:\Windows\system32\ncryptsslp.dll
+ModLoad: 00007ffd`9df70000 00007ffd`9e0ed000   C:\Windows\System32\CRYPT32.dll
+ModLoad: 00007ffd`9cbb0000 00007ffd`9cbc3000   C:\Windows\SYSTEM32\MSASN1.dll
+ModLoad: 00007ffd`86330000 00007ffd`86394000   D:\a\_temp\OpenTypeless ???\OpenTypeless\System.IO.Compression.dll
+ModLoad: 00007ffd`754e0000 00007ffd`755c6000   D:\a\_temp\OpenTypeless ???\OpenTypeless\System.IO.Compression.Native.dll
+ModLoad: 00007ffd`98fb0000 00007ffd`98fdc000   C:\Windows\SYSTEM32\Cabinet.dll
+ModLoad: 00007ffd`6f4a0000 00007ffd`6f75c000   C:\Windows\system32\explorerframe.dll
+(1718.2750): CLR exception - code e0434352 (first chance)
+ModLoad: 00007ffd`9ad80000 00007ffd`9ad89000   D:\a\_temp\OpenTypeless ???\OpenTypeless\System.Diagnostics.StackTrace.dll
+ModLoad: 00007ffd`8b890000 00007ffd`8b9a8000   D:\a\_temp\OpenTypeless ???\OpenTypeless\System.Reflection.Metadata.dll
+ModLoad: 00007ffd`8b7a0000 00007ffd`8b88c000   D:\a\_temp\OpenTypeless ???\OpenTypeless\System.Collections.Immutable.dll
+(1718.2750): CLR exception - code e0434352 (first chance)
+(1718.2750): CLR exception - code e0434352 (first chance)
+(1718.2750): CLR exception - code e0434352 (first chance)
+1 trimmed text(s) in trimmed.txt
+0 text(s) broken inside a word in wordbreaks.txt
+0 squeezed text(s) in squeezed.txt
+0 clipped text(s) in clipped.txt
+en: work area 1920 × 1032 px at (0, 0), scale 1
+wide-en-home: asked 1600 × 1000 DIP; window 1600 × 1000 px, client 1584 × 992 px
+default-en-home: asked 1180 × 760 DIP; window 1180 × 760 px, client 1164 × 752 px
+settings-en-home: asked 960 × 660 DIP; window 960 × 660 px, client 944 × 652 px
+narrow-en-home: asked 860 × 540 DIP; window 860 × 540 px, client 844 × 532 px
+wide-en-history: asked 1600 × 1000 DIP; window 1600 × 1000 px, client 1584 × 992 px
+default-en-history: asked 1180 × 760 DIP; window 1180 × 760 px, client 1164 × 752 px
+settings-en-history: asked 960 × 660 DIP; window 960 × 660 px, client 944 × 652 px
+narrow-en-history: asked 860 × 540 DIP; window 860 × 540 px, client 844 × 532 px
+wide-en-keys: asked 1600 × 1000 DIP; window 1600 × 1000 px, client 1584 × 992 px
+default-en-keys: asked 1180 × 760 DIP; window 1180 × 760 px, client 1164 × 752 px
+settings-en-keys: asked 960 × 660 DIP; window 960 × 660 px, client 944 × 652 px
+bottom-en-keys.png: scrolled to 674 of 674 DIP
+narrow-en-keys: asked 860 × 540 DIP; window 860 × 540 px, client 844 × 532 px
+wide-en-recording: asked 1600 × 1000 DIP; window 1600 × 1000 px, client 1584 × 992 px
+default-en-recording: asked 1180 × 760 DIP; window 1180 × 760 px, client 1164 × 752 px
+settings-en-recording: asked 960 × 660 DIP; window 960 × 660 px, client 944 × 652 px
+bottom-en-recording.png: scrolled to 353 of 353 DIP
+narrow-en-recording: asked 860 × 540 DIP; window 860 × 540 px, client 844 × 532 px
+wide-en-words: asked 1600 × 1000 DIP; window 1600 × 1000 px, client 1584 × 992 px
+default-en-words: asked 1180 × 760 DIP; window 1180 × 760 px, client 1164 × 752 px
+settings-en-words: asked 960 × 660 DIP; window 960 × 660 px, client 944 × 652 px
+narrow-en-words: asked 860 × 540 DIP; window 860 × 540 px, client 844 × 532 px
+wide-en-style: asked 1600 × 1000 DIP; window 1600 × 1000 px, client 1584 × 992 px
+default-en-style: asked 1180 × 760 DIP; window 1180 × 760 px, client 1164 × 752 px
+settings-en-style: asked 960 × 660 DIP; window 960 × 660 px, client 944 × 652 px
+narrow-en-style: asked 860 × 540 DIP; window 860 × 540 px, client 844 × 532 px
+wide-en-apps: asked 1600 × 1000 DIP; window 1600 × 1000 px, client 1584 × 992 px
+default-en-apps: asked 1180 × 760 DIP; window 1180 × 760 px, client 1164 × 752 px
+settings-en-apps: asked 960 × 660 DIP; window 960 × 660 px, client 944 × 652 px
+bottom-en-apps.png: scrolled to 330 of 330 DIP
+narrow-en-apps: asked 860 × 540 DIP; window 860 × 540 px, client 844 × 532 px
+wide-en-ai: asked 1600 × 1000 DIP; window 1600 × 1000 px, client 1584 × 992 px
+default-en-ai: asked 1180 × 760 DIP; window 1180 × 760 px, client 1164 × 752 px
+settings-en-ai: asked 960 × 660 DIP; window 960 × 660 px, client 944 × 652 px
+bottom-en-ai.png: scrolled to 357 of 357 DIP
+narrow-en-ai: asked 860 × 540 DIP; window 860 × 540 px, client 844 × 532 px
+wide-en-general: asked 1600 × 1000 DIP; window 1600 × 1000 px, client 1584 × 992 px
+default-en-general: asked 1180 × 760 DIP; window 1180 × 760 px, client 1164 × 752 px
+settings-en-general: asked 960 × 660 DIP; window 960 × 660 px, client 944 × 652 px
+narrow-en-general: asked 860 × 540 DIP; window 860 × 540 px, client 844 × 532 px
+landed-en.png: scrolled to 162 of 353 DIP
+crowded-en-words.png: window 1600 × 1000 px, client 1584 × 992 px
+crowded-en-apps.png: window 1600 × 1000 px, client 1584 × 992 px
+crowded-en-ai.png: window 1600 × 1000 px, client 1584 × 992 px
+providers-removed-en.png: window 1600 × 1000 px, client 1584 × 992 px
+crowded-en-words-undo.png: window 1600 × 1000 px, client 1584 × 992 px
+crowded-en-words-undo.png: focus after pressing “Remove Kubernetes” (keyboard focus taken): Button “Remove Mira Lindqvist”, the next row's ? (“Remove Mira Lindqvist”)
+shortcut-ask-set-en.png: window 1600 × 1000 px
+history-question-en.png: window 1600 × 1000 px
+general-sync-on-en.png: window 1600 × 1000 px
+general-sync-kept-en.png: window 1600 × 1000 px
+words-snippets-en.png: window 1600 × 1000 px
+words-snippets-en.png: scrolled to 199 of 199 DIP
+keys-custom-modes-en.png: window 1180 × 760 px, scrolled to 0 of 0 DIP
+narrow-en-keys-custom-modes.png: window 860 × 540 px, scrolled to 255 of 603 DIP
+narrow-en-keys-mode-editor.png: window 860 × 540 px, 632 DIP to scroll
+keys-custom-mode-edit-en.png: window 1180 × 760 px, 4 DIP to scroll
+keys-mode-model-picker-en.png: window 1180 × 760 px, 4 DIP to scroll
+keys-custom-modes-full-en.png: window 1180 × 760 px, scrolled to 0 of 0 DIP
+keys-mode-try-en.png: scrolled to 234 of 234 DIP
+onboarding-en-1.png: window 640 × 620 px, client 624 × 612 px, content 0 × 0 DIP
+onboarding-en-2.png: window 640 × 620 px, client 624 × 612 px, content 624 × 611 DIP
+onboarding-en-3.png: window 640 × 620 px, client 624 × 612 px, content 624 × 611 DIP
+onboarding-en-4.png: window 640 × 620 px, client 624 × 612 px, content 624 × 611 DIP
+onboarding-en-3-permission.png: window 640 × 620 px, client 624 × 612 px, content 624 × 611 DIP
+popover-en: content 514 DIP, placed 514 DIP
+popover-en-recording: content 514 DIP, placed 514 DIP
+popover-en-processing: content 514 DIP, placed 514 DIP
+popover-en-ask: content 514 DIP, placed 514 DIP
+popover-en-modes: content 660 DIP, placed 660 DIP
+? snapshots in C:\Users\runneradmin\AppData\Local\Temp\tmptbfmj4sc\pictures
+== RtlExitUserProcess
+rax=0000000000000000 rbx=0000000000000000 rcx=0000000000000000
+rdx=0000000000000000 rsi=0000000000000000 rdi=0000021e43516b20
+rip=00007ffda03bf380 rsp=000000c8b53dfaf8 rbp=000000c8b53dfb80
+ r8=000000000000009e  r9=00000000000002f8 r10=0000000000000069
+r11=00000000c0000135 r12=0000000000000000 r13=0000000000000000
+r14=0000000000000000 r15=0000000000000000
+iopl=0         nv up ei pl nz na po nc
+cs=0033  ss=002b  ds=002b  es=002b  fs=0053  gs=002b             efl=00000206
+ntdll!RtlExitUserProcess:
+00007ffd`a03bf380 4053            push    rbx
+ # Child-SP          RetAddr               Call Site
+00 000000c8`b53dfaf8 00007ffd`9e1519db     ntdll!RtlExitUserProcess
+01 000000c8`b53dfb00 00007ffd`9da700b3     KERNEL32!ExitProcessImplementation+0xb
+*** WARNING: Unable to verify checksum for apphost.exe
+02 000000c8`b53dfb30 00007ff6`31a23b8f     ucrtbase!common_exit+0xc7
+03 000000c8`b53dfb90 00007ffd`9e13dd37     apphost!__scrt_common_main_seh+0x173
+04 000000c8`b53dfbd0 00007ffd`a03bf2dc     KERNEL32!BaseThreadInitThunk+0x17
+05 000000c8`b53dfc00 00000000`00000000     ntdll!RtlUserThreadStart+0x2c
+== NtTerminateProcess
+rax=000000c8b5579001 rbx=0000000000000000 rcx=0000000000000000
+rdx=0000000000000000 rsi=0000000000000000 rdi=0000021e43516b20
+rip=00007ffda04e27f0 rsp=000000c8b53dfac8 rbp=000000c8b53dfb80
+ r8=0000021e41320000  r9=000000c8b557a000 r10=00000fffb03e2644
+r11=0000000000000410 r12=0000000000000000 r13=0000000000000000
+r14=0000000000000000 r15=0000000000000000
+iopl=0         nv up ei pl zr na po nc
+cs=0033  ss=002b  ds=002b  es=002b  fs=0053  gs=002b             efl=00000246
+ntdll!NtTerminateProcess:
+00007ffd`a04e27f0 4c8bd1          mov     r10,rcx
+ # Child-SP          RetAddr               Call Site
+00 000000c8`b53dfac8 00007ffd`a03bf3c7     ntdll!NtTerminateProcess
+01 000000c8`b53dfad0 00007ffd`9e1519db     ntdll!RtlExitUserProcess+0x47
+02 000000c8`b53dfb00 00007ffd`9da700b3     KERNEL32!ExitProcessImplementation+0xb
+03 000000c8`b53dfb30 00007ff6`31a23b8f     ucrtbase!common_exit+0xc7
+04 000000c8`b53dfb90 00007ffd`9e13dd37     apphost!__scrt_common_main_seh+0x173
+05 000000c8`b53dfbd0 00007ffd`a03bf2dc     KERNEL32!BaseThreadInitThunk+0x17
+06 000000c8`b53dfc00 00000000`00000000     ntdll!RtlUserThreadStart+0x2c
+== NtTerminateProcess
+rax=0000021e413907e0 rbx=0000000000000000 rcx=ffffffffffffffff
+rdx=0000000000000000 rsi=0000000000000000 rdi=0000021e43516b20
+rip=00007ffda04e27f0 rsp=000000c8b53dfaf8 rbp=000000c8b53dfb80
+ r8=000000c8b53dfa70  r9=7ffffffffffffffc r10=0000000000000000
+r11=000000c8b53dfab0 r12=0000000000000000 r13=0000000000000000
+r14=0000000000000000 r15=0000000000000000
+iopl=0         nv up ei pl nz na po nc
+cs=0033  ss=002b  ds=002b  es=002b  fs=0053  gs=002b             efl=00000206
+ntdll!NtTerminateProcess:
+00007ffd`a04e27f0 4c8bd1          mov     r10,rcx
+ # Child-SP          RetAddr               Call Site
+00 000000c8`b53dfaf8 00007ffd`9e1519db     ntdll!NtTerminateProcess
+01 000000c8`b53dfb00 00007ffd`9da700b3     KERNEL32!ExitProcessImplementation+0xb
+02 000000c8`b53dfb30 00007ff6`31a23b8f     ucrtbase!common_exit+0xc7
+03 000000c8`b53dfb90 00007ffd`9e13dd37     apphost!__scrt_common_main_seh+0x173
+04 000000c8`b53dfbd0 00007ffd`a03bf2dc     KERNEL32!BaseThreadInitThunk+0x17
+05 000000c8`b53dfc00 00000000`00000000     ntdll!RtlUserThreadStart+0x2c
+NatVis script unloaded from 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\Visualizers\atlmfc.natvis'
+NatVis script unloaded from 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\Visualizers\ObjectiveC.natvis'
+NatVis script unloaded from 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\Visualizers\concurrency.natvis'
+NatVis script unloaded from 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\Visualizers\cpp_rest.natvis'
+NatVis script unloaded from 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\Visualizers\stl.natvis'
+NatVis script unloaded from 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\Visualizers\Windows.Data.Json.natvis'
+NatVis script unloaded from 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\Visualizers\Windows.Devices.Geolocation.natvis'
+NatVis script unloaded from 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\Visualizers\Windows.Devices.Sensors.natvis'
+NatVis script unloaded from 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\Visualizers\Windows.Media.natvis'
+NatVis script unloaded from 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\Visualizers\windows.natvis'
+NatVis script unloaded from 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\Visualizers\winrt.natvis'
+Command file execution failed, HRESULT 0x8000FFFF
+    "Catastrophic failure"
+NoTarget> 

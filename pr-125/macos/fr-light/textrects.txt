@@ -1,0 +1,19 @@
+onboarding-fr-1.png	OpenTypeless	247.5	62.0	432.5	95.0	640.0	580.0
+onboarding-fr-2.png	Connectez un fournisseur	152.0	62.0	488.0	95.0	640.0	580.0
+onboarding-fr-2.png	Votre enregistrement va au fournisseur de votre choix, avec votre clé API. Recommandé : OpenRouter, une clé pour la transcription et le nettoyage.	96.0	103.0	544.0	135.0	640.0	580.0
+onboarding-fr-3.png	Essayez	266.0	62.0	374.0	95.0	640.0	580.0
+onboarding-fr-3.png	Ajoutez d’abord une clé API, puis dites quelque chose ici et regardez le texte arriver.	65.5	103.0	574.5	119.0	640.0	580.0
+onboarding-fr-3.png	Aucune clé API pour l’instant : la dictée ne peut pas fonctionner.	86.0	155.0	473.0	171.0	640.0	580.0
+onboarding-fr-4.png	Tout est prêt	238.0	62.0	402.0	95.0	640.0	580.0
+onboarding-fr-4.png	OpenTypeless vous attend dans la barre des menus. Maintenez Fn dans n’importe quelle app pour dicter.	70.5	103.0	569.5	135.0	640.0	580.0
+onboarding-fr-4.png	Maintenir pour parler	156.0	174.0	289.0	190.0	640.0	580.0
+onboarding-fr-4.png	Maintenez le raccourci pendant que vous parlez ; relâchez pour nettoyer et insérer	156.0	192.0	544.0	224.0	640.0	580.0
+onboarding-fr-4.png	Un appui : mains libres	156.0	263.0	300.0	279.0	640.0	580.0
+onboarding-fr-4.png	Pour les longues dictées — appuyez à nouveau pour terminer	156.0	281.0	526.0	297.0	640.0	580.0
+onboarding-fr-4.png	Échap pour annuler	156.0	344.0	279.0	360.0	640.0	580.0
+onboarding-fr-4.png	Annulez à tout moment pendant l’enregistrement ou le traitement	156.0	362.0	551.0	378.0	640.0	580.0
+onboarding-fr-4.png	Plus :	96.0	425.5	125.0	439.5	640.0	580.0
+onboarding-fr-4.png	Demander	151.0	425.5	206.0	439.5	640.0	580.0
+onboarding-fr-4.png	Traduire	244.0	425.5	288.0	439.5	640.0	580.0
+onboarding-fr-4.png	Modifier la sélection	325.0	425.5	432.0	439.5	640.0	580.0
+onboarding-fr-4.png	Vos modes	468.0	425.5	526.0	439.5	640.0	580.0

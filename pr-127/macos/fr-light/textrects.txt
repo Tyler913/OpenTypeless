@@ -1,0 +1,198 @@
+wide-fr-home.png	Cliquez ici, maintenez Fn et dites quelque chose	352.0	308.0	682.0	327.0	1600.0	1000.0	prompt
+default-fr-home.png	Cliquez ici, maintenez Fn et dites quelque chose	307.0	308.0	637.0	327.0	1180.0	760.0	prompt
+settings-fr-home.png	Cliquez ici, maintenez Fn et dites quelque chose	307.0	411.0	637.0	430.0	960.0	660.0	prompt
+narrow-fr-home.png	Cliquez ici, maintenez Fn et dites quelque chose	307.0	411.0	637.0	430.0	860.0	540.0	prompt
+wide-fr-history.png	? Historique	422.0	22.0	435.0	35.0	1600.0	1000.0	help
+default-fr-history.png	? Historique	422.0	22.0	435.0	35.0	1180.0	760.0	help
+settings-fr-history.png	? Historique	422.0	22.0	435.0	35.0	960.0	660.0	help
+narrow-fr-history.png	? Historique	422.0	22.0	435.0	35.0	860.0	540.0	help
+wide-fr-keys.png	? Fonctionnement	862.0	248.0	875.0	261.0	1600.0	1000.0	help
+wide-fr-keys.png	? Vos modes	1025.0	299.0	1038.0	312.0	1600.0	1000.0	help
+wide-fr-keys.png	? Autres raccourcis	576.0	455.0	589.0	468.0	1600.0	1000.0	help
+default-fr-keys.png	? Fonctionnement	401.0	296.0	414.0	309.0	1180.0	760.0	help
+default-fr-keys.png	? Vos modes	815.0	299.0	828.0	312.0	1180.0	760.0	help
+default-fr-keys.png	? Autres raccourcis	419.0	515.0	432.0	528.0	1180.0	760.0	help
+settings-fr-keys.png	? Fonctionnement	705.0	248.0	718.0	261.0	960.0	660.0	help
+settings-fr-keys.png	? Vos modes	376.0	534.0	389.0	547.0	960.0	660.0	help
+narrow-fr-keys.png	? Fonctionnement	705.0	248.0	718.0	261.0	860.0	540.0	help
+wide-fr-words.png	? Extraits	633.0	531.0	646.0	544.0	1600.0	1000.0	help
+wide-fr-words.png	Ajouter ou chercher un mot…	611.0	111.0	787.0	127.0	1600.0	1000.0	prompt
+wide-fr-words.png	? Vocabulaire	659.0	71.0	672.0	84.0	1600.0	1000.0	help
+default-fr-words.png	? Extraits	423.0	531.0	436.0	544.0	1180.0	760.0	help
+default-fr-words.png	Ajouter ou chercher un mot…	401.0	111.0	577.0	127.0	1180.0	760.0	prompt
+default-fr-words.png	? Vocabulaire	449.0	71.0	462.0	84.0	1180.0	760.0	help
+settings-fr-words.png	? Extraits	356.0	531.0	369.0	544.0	960.0	660.0	help
+settings-fr-words.png	Ajouter ou chercher un mot…	334.0	111.0	510.0	127.0	960.0	660.0	prompt
+settings-fr-words.png	? Vocabulaire	382.0	71.0	395.0	84.0	960.0	660.0	help
+narrow-fr-words.png	Ajouter ou chercher un mot…	334.0	111.0	510.0	127.0	860.0	540.0	prompt
+narrow-fr-words.png	? Vocabulaire	382.0	71.0	395.0	84.0	860.0	540.0	help
+wide-fr-style.png	Par exemple : Cordialement, Camille	960.0	258.0	1178.0	274.0	1600.0	1000.0	prompt
+wide-fr-style.png	Par exemple : design de produits	960.0	325.0	1158.0	341.0	1600.0	1000.0	prompt
+wide-fr-style.png	Vos propres règles de nettoyage, une par ligne	592.0	554.0	875.0	570.0	1600.0	1000.0	prompt
+default-fr-style.png	Par exemple : Cordialement, Camille	750.0	258.0	968.0	274.0	1180.0	760.0	prompt
+default-fr-style.png	Par exemple : design de produits	750.0	325.0	948.0	341.0	1180.0	760.0	prompt
+default-fr-style.png	Vos propres règles de nettoyage, une par ligne	382.0	554.0	665.0	570.0	1180.0	760.0	prompt
+settings-fr-style.png	Par exemple : Cordialement, Camille	597.0	258.0	815.0	274.0	960.0	660.0	prompt
+settings-fr-style.png	Par exemple : design de produits	597.0	325.0	795.0	341.0	960.0	660.0	prompt
+settings-fr-style.png	Vos propres règles de nettoyage, une par ligne	315.0	554.0	598.0	570.0	960.0	660.0	prompt
+narrow-fr-style.png	Par exemple : Cordialement, Camille	497.0	258.0	715.0	274.0	860.0	540.0	prompt
+narrow-fr-style.png	Par exemple : design de produits	497.0	325.0	695.0	341.0	860.0	540.0	prompt
+wide-fr-apps.png	? Apps	636.0	22.0	649.0	35.0	1600.0	1000.0	help
+wide-fr-apps.png	p. ex. « Adopte un ton plus formel »	608.0	416.0	826.0	432.0	1600.0	1000.0	prompt
+wide-fr-apps.png	? Préférences pour cette app	765.0	386.0	778.0	399.0	1600.0	1000.0	help
+wide-fr-apps.png	? Ajouter un site	1253.0	162.0	1266.0	175.0	1600.0	1000.0	help
+default-fr-apps.png	? Apps	426.0	22.0	439.0	35.0	1180.0	760.0	help
+default-fr-apps.png	p. ex. « Adopte un ton plus formel »	398.0	416.0	616.0	432.0	1180.0	760.0	prompt
+default-fr-apps.png	? Préférences pour cette app	555.0	386.0	568.0	399.0	1180.0	760.0	help
+default-fr-apps.png	? Ajouter un site	1043.0	162.0	1056.0	175.0	1180.0	760.0	help
+settings-fr-apps.png	? Apps	359.0	22.0	372.0	35.0	960.0	660.0	help
+settings-fr-apps.png	p. ex. « Adopte un ton plus formel »	331.0	416.0	549.0	432.0	960.0	660.0	prompt
+settings-fr-apps.png	? Préférences pour cette app	488.0	386.0	501.0	399.0	960.0	660.0	help
+settings-fr-apps.png	? Ajouter un site	890.0	162.0	903.0	175.0	960.0	660.0	help
+narrow-fr-apps.png	? Apps	359.0	22.0	372.0	35.0	860.0	540.0	help
+narrow-fr-apps.png	p. ex. « Adopte un ton plus formel »	331.0	416.0	549.0	432.0	860.0	540.0	prompt
+narrow-fr-apps.png	? Préférences pour cette app	488.0	386.0	501.0	399.0	860.0	540.0	help
+narrow-fr-apps.png	? Ajouter un site	790.0	162.0	803.0	175.0	860.0	540.0	help
+wide-fr-ai.png	? Transcription	668.0	139.0	681.0	152.0	1600.0	1000.0	help
+wide-fr-ai.png	? Nettoyage	650.0	381.0	663.0	394.0	1600.0	1000.0	help
+wide-fr-ai.png	Collez votre clé API	805.0	83.0	923.0	99.0	1600.0	1000.0	prompt
+wide-fr-ai.png	? Fournisseurs d’IA	785.0	22.0	798.0	35.0	1600.0	1000.0	help
+default-fr-ai.png	? Transcription	458.0	139.0	471.0	152.0	1180.0	760.0	help
+default-fr-ai.png	? Nettoyage	440.0	381.0	453.0	394.0	1180.0	760.0	help
+default-fr-ai.png	Collez votre clé API	595.0	83.0	713.0	99.0	1180.0	760.0	prompt
+default-fr-ai.png	? Fournisseurs d’IA	575.0	22.0	588.0	35.0	1180.0	760.0	help
+settings-fr-ai.png	? Transcription	391.0	139.0	404.0	152.0	960.0	660.0	help
+settings-fr-ai.png	? Nettoyage	373.0	381.0	386.0	394.0	960.0	660.0	help
+settings-fr-ai.png	Collez votre clé API	528.0	83.0	646.0	99.0	960.0	660.0	prompt
+settings-fr-ai.png	? Fournisseurs d’IA	508.0	22.0	521.0	35.0	960.0	660.0	help
+narrow-fr-ai.png	? Transcription	391.0	175.0	404.0	188.0	860.0	540.0	help
+narrow-fr-ai.png	? Nettoyage	373.0	417.0	386.0	430.0	860.0	540.0	help
+narrow-fr-ai.png	Collez votre clé API	306.0	119.0	424.0	135.0	860.0	540.0	prompt
+narrow-fr-ai.png	? Fournisseurs d’IA	508.0	22.0	521.0	35.0	860.0	540.0	help
+wide-fr-general.png	? Dossier de synchronisation	639.0	352.0	652.0	365.0	1600.0	1000.0	help
+wide-fr-general.png	? Liens	990.0	220.0	1003.0	233.0	1600.0	1000.0	help
+default-fr-general.png	? Dossier de synchronisation	482.0	358.0	495.0	371.0	1180.0	760.0	help
+default-fr-general.png	? Liens	780.0	220.0	793.0	233.0	1180.0	760.0	help
+settings-fr-general.png	? Dossier de synchronisation	482.0	352.0	495.0	365.0	960.0	660.0	help
+settings-fr-general.png	? Liens	341.0	578.0	354.0	591.0	960.0	660.0	help
+narrow-fr-general.png	? Dossier de synchronisation	482.0	352.0	495.0	365.0	860.0	540.0	help
+links-fr.png	? Liens	341.0	71.0	354.0	84.0	860.0	540.0	help
+shortcut-ask-set-fr.png	? Autres raccourcis	576.0	455.0	589.0	468.0	1600.0	1000.0	help
+shortcut-ask-set-fr.png	? Fonctionnement	862.0	248.0	875.0	261.0	1600.0	1000.0	help
+shortcut-ask-set-fr.png	? Vos modes	1025.0	299.0	1038.0	312.0	1600.0	1000.0	help
+popover-fr-ask.png	Appuyez une fois pour les mains libres · Échap pour annuler	70.0	94.0	282.0	122.0	340.0	515.0
+popover-fr-ask.png	Demander	52.0	242.0	115.0	258.0	340.0	515.0
+popover-fr-ask.png	Droite ⌥	52.0	258.0	98.0	272.0	340.0	515.0
+popover-fr-ask.png	Modifier la sélection	214.0	234.0	283.0	266.0	340.0	515.0
+popover-fr-ask.png	Fn + ⌃	214.0	266.0	250.0	280.0	340.0	515.0
+popover-fr-ask.png	Traduire	52.0	305.0	102.0	321.0	340.0	515.0
+popover-fr-ask.png	Fn + ⇧ → anglais	52.0	321.0	143.0	335.0	340.0	515.0
+popover-fr-ask.png	Aperçu en direct	214.0	305.0	315.0	321.0	340.0	515.0
+popover-fr-ask.png	En parlant	214.0	321.0	267.0	335.0	340.0	515.0
+popover-fr-ask.png	Nouveau mode ›	24.0	356.0	111.0	370.0	340.0	515.0
+popover-fr-ask.png	Désactivé	37.1	424.5	93.1	439.5	340.0	515.0
+popover-fr-ask.png	Légère	117.4	424.5	156.4	439.5	340.0	515.0
+popover-fr-ask.png	Standard	180.6	424.5	232.6	439.5	340.0	515.0
+popover-fr-ask.png	Soignée	256.9	424.5	302.9	439.5	340.0	515.0
+popover-fr-ask.png	Nettoyage… · Échap pour annuler	70.0	101.0	245.0	115.0	340.0	515.0
+popover-fr-ask.png	Transcription… · Échap pour annuler	70.0	101.0	260.0	115.0	340.0	515.0
+popover-fr-ask.png	Touchez Fn pour terminer · Échap pour annuler	70.0	94.0	215.0	122.0	340.0	515.0
+popover-fr-ask.png	Relâchez pour terminer · Échap pour annuler	70.0	101.0	304.0	115.0	340.0	515.0
+popover-fr-ask.png	Appuyez une fois pour les mains libres · Échap pour annuler	70.0	94.0	282.0	122.0	340.0	515.0
+history-question-fr.png	Rechercher des dictées	321.0	77.0	464.0	93.0	1600.0	1000.0	prompt
+history-question-fr.png	? Historique	422.0	22.0	435.0	35.0	1600.0	1000.0	help
+general-sync-on-fr.png	? Dossier de synchronisation	639.0	346.0	652.0	359.0	1600.0	1000.0	help
+general-sync-on-fr.png	? Liens	990.0	220.0	1003.0	233.0	1600.0	1000.0	help
+general-sync-kept-fr.png	? Liens	990.0	220.0	1003.0	233.0	1600.0	1000.0	help
+general-sync-kept-fr.png	? Dossier de synchronisation	639.0	346.0	652.0	359.0	1600.0	1000.0	help
+words-snippets-fr.png	? Extraits	633.0	392.0	646.0	405.0	1600.0	1000.0	help
+keys-custom-modes-fr.png	? Fonctionnement	401.0	296.0	414.0	309.0	1180.0	760.0	help
+keys-custom-modes-fr.png	? Vos modes	870.0	299.0	883.0	312.0	1180.0	760.0	help
+keys-custom-modes-fr.png	? Autres raccourcis	419.0	515.0	432.0	528.0	1180.0	760.0	help
+narrow-fr-keys-custom-modes.png	? Vos modes	431.0	268.0	444.0	281.0	860.0	540.0	help
+narrow-fr-keys-mode-editor.png	? Exemples	429.0	407.0	442.0	420.0	860.0	540.0	help
+narrow-fr-keys-mode-editor.png	? Essayez ici	383.0	454.0	396.0	467.0	860.0	540.0	help
+warning-fr-ai.png	? Transcription	391.0	175.0	404.0	188.0	960.0	660.0	help
+warning-fr-ai.png	? Nettoyage	373.0	417.0	386.0	430.0	960.0	660.0	help
+warning-fr-ai.png	? Fournisseurs d’IA	508.0	22.0	521.0	35.0	960.0	660.0	help
+warning-fr-ai.png	Collez votre clé API	528.0	119.0	646.0	135.0	960.0	660.0	prompt
+warning-fr-ai.png	Collez votre clé API	528.0	83.0	646.0	99.0	960.0	660.0	prompt
+onboarding-fr-1.png	OpenTypeless	247.5	62.0	432.5	95.0	640.0	580.0
+onboarding-fr-2.png	Connectez un fournisseur	152.0	62.0	488.0	95.0	640.0	580.0
+onboarding-fr-2.png	Votre enregistrement va au fournisseur de votre choix, avec votre clé API. Recommandé : OpenRouter, une clé pour la transcription et le nettoyage.	96.0	103.0	544.0	135.0	640.0	580.0
+onboarding-fr-2.png	Collez votre clé API	64.0	287.0	182.0	303.0	640.0	580.0	prompt
+onboarding-fr-3.png	Essayez	266.0	62.0	374.0	95.0	640.0	580.0
+onboarding-fr-3.png	Ajoutez d’abord une clé API, puis dites quelque chose ici et regardez le texte arriver.	65.5	103.0	574.5	119.0	640.0	580.0
+onboarding-fr-3.png	Aucune clé API pour l’instant : la dictée ne peut pas fonctionner.	86.0	155.0	473.0	171.0	640.0	580.0
+onboarding-fr-3.png	euh, alors je pense qu’on devrait, euh, livrer vendredi	88.0	297.0	429.0	314.0	640.0	580.0
+onboarding-fr-3.png	Je pense qu’on devrait livrer vendredi.	88.0	346.0	349.0	365.0	640.0	580.0
+onboarding-fr-4.png	Tout est prêt	238.0	62.0	402.0	95.0	640.0	580.0
+onboarding-fr-4.png	OpenTypeless vous attend dans la barre des menus. Maintenez Fn dans n’importe quelle app pour dicter.	70.5	103.0	569.5	135.0	640.0	580.0
+onboarding-fr-4.png	Maintenir pour parler	156.0	174.0	289.0	190.0	640.0	580.0
+onboarding-fr-4.png	Maintenez le raccourci pendant que vous parlez ; relâchez pour nettoyer et insérer	156.0	192.0	544.0	224.0	640.0	580.0
+onboarding-fr-4.png	Un appui : mains libres	156.0	263.0	300.0	279.0	640.0	580.0
+onboarding-fr-4.png	Pour les longues dictées — appuyez à nouveau pour terminer	156.0	281.0	526.0	297.0	640.0	580.0
+onboarding-fr-4.png	Échap pour annuler	156.0	344.0	279.0	360.0	640.0	580.0
+onboarding-fr-4.png	Annulez à tout moment pendant l’enregistrement ou le traitement	156.0	362.0	551.0	378.0	640.0	580.0
+onboarding-fr-4.png	Plus :	96.0	425.5	125.0	439.5	640.0	580.0
+onboarding-fr-4.png	Demander	151.0	425.5	206.0	439.5	640.0	580.0
+onboarding-fr-4.png	Traduire	244.0	425.5	288.0	439.5	640.0	580.0
+onboarding-fr-4.png	Modifier la sélection	325.0	425.5	432.0	439.5	640.0	580.0
+onboarding-fr-4.png	Vos modes	468.0	425.5	526.0	439.5	640.0	580.0
+popover-fr.png	Appuyez une fois pour les mains libres · Échap pour annuler	70.0	94.0	282.0	122.0	340.0	515.0
+popover-fr.png	Demander	52.0	242.0	115.0	258.0	340.0	515.0
+popover-fr.png	Choisir une touche	52.0	258.0	151.0	272.0	340.0	515.0
+popover-fr.png	Modifier la sélection	214.0	234.0	283.0	266.0	340.0	515.0
+popover-fr.png	Fn + ⌃	214.0	266.0	250.0	280.0	340.0	515.0
+popover-fr.png	Traduire	52.0	305.0	102.0	321.0	340.0	515.0
+popover-fr.png	Fn + ⇧ → anglais	52.0	321.0	143.0	335.0	340.0	515.0
+popover-fr.png	Aperçu en direct	214.0	305.0	315.0	321.0	340.0	515.0
+popover-fr.png	En parlant	214.0	321.0	267.0	335.0	340.0	515.0
+popover-fr.png	Nouveau mode ›	24.0	356.0	111.0	370.0	340.0	515.0
+popover-fr.png	Désactivé	37.1	424.5	93.1	439.5	340.0	515.0
+popover-fr.png	Légère	117.4	424.5	156.4	439.5	340.0	515.0
+popover-fr.png	Standard	180.6	424.5	232.6	439.5	340.0	515.0
+popover-fr.png	Soignée	256.9	424.5	302.9	439.5	340.0	515.0
+popover-fr.png	Nettoyage… · Échap pour annuler	70.0	101.0	245.0	115.0	340.0	515.0
+popover-fr.png	Transcription… · Échap pour annuler	70.0	101.0	260.0	115.0	340.0	515.0
+popover-fr.png	Touchez Fn pour terminer · Échap pour annuler	70.0	94.0	215.0	122.0	340.0	515.0
+popover-fr.png	Relâchez pour terminer · Échap pour annuler	70.0	101.0	304.0	115.0	340.0	515.0
+popover-fr.png	Appuyez une fois pour les mains libres · Échap pour annuler	70.0	94.0	282.0	122.0	340.0	515.0
+popover-fr-recording.png	Relâchez pour terminer · Échap pour annuler	70.0	101.0	304.0	115.0	340.0	515.0
+popover-fr-recording.png	Demander	52.0	242.0	115.0	258.0	340.0	515.0
+popover-fr-recording.png	Choisir une touche	52.0	258.0	151.0	272.0	340.0	515.0
+popover-fr-recording.png	Modifier la sélection	214.0	234.0	283.0	266.0	340.0	515.0
+popover-fr-recording.png	Fn + ⌃	214.0	266.0	250.0	280.0	340.0	515.0
+popover-fr-recording.png	Traduire	52.0	305.0	102.0	321.0	340.0	515.0
+popover-fr-recording.png	Fn + ⇧ → anglais	52.0	321.0	143.0	335.0	340.0	515.0
+popover-fr-recording.png	Aperçu en direct	214.0	305.0	315.0	321.0	340.0	515.0
+popover-fr-recording.png	En parlant	214.0	321.0	267.0	335.0	340.0	515.0
+popover-fr-recording.png	Nouveau mode ›	24.0	356.0	111.0	370.0	340.0	515.0
+popover-fr-recording.png	Désactivé	37.1	424.5	93.1	439.5	340.0	515.0
+popover-fr-recording.png	Légère	117.4	424.5	156.4	439.5	340.0	515.0
+popover-fr-recording.png	Standard	180.6	424.5	232.6	439.5	340.0	515.0
+popover-fr-recording.png	Soignée	256.9	424.5	302.9	439.5	340.0	515.0
+popover-fr-recording.png	Nettoyage… · Échap pour annuler	70.0	101.0	245.0	115.0	340.0	515.0
+popover-fr-recording.png	Transcription… · Échap pour annuler	70.0	101.0	260.0	115.0	340.0	515.0
+popover-fr-recording.png	Touchez Fn pour terminer · Échap pour annuler	70.0	94.0	215.0	122.0	340.0	515.0
+popover-fr-recording.png	Relâchez pour terminer · Échap pour annuler	70.0	101.0	304.0	115.0	340.0	515.0
+popover-fr-recording.png	Appuyez une fois pour les mains libres · Échap pour annuler	70.0	94.0	282.0	122.0	340.0	515.0
+popover-fr-processing.png	Transcription… · Échap pour annuler	70.0	101.0	260.0	115.0	340.0	515.0
+popover-fr-processing.png	Demander	52.0	242.0	115.0	258.0	340.0	515.0
+popover-fr-processing.png	Choisir une touche	52.0	258.0	151.0	272.0	340.0	515.0
+popover-fr-processing.png	Modifier la sélection	214.0	234.0	283.0	266.0	340.0	515.0
+popover-fr-processing.png	Fn + ⌃	214.0	266.0	250.0	280.0	340.0	515.0
+popover-fr-processing.png	Traduire	52.0	305.0	102.0	321.0	340.0	515.0
+popover-fr-processing.png	Fn + ⇧ → anglais	52.0	321.0	143.0	335.0	340.0	515.0
+popover-fr-processing.png	Aperçu en direct	214.0	305.0	315.0	321.0	340.0	515.0
+popover-fr-processing.png	En parlant	214.0	321.0	267.0	335.0	340.0	515.0
+popover-fr-processing.png	Nouveau mode ›	24.0	356.0	111.0	370.0	340.0	515.0
+popover-fr-processing.png	Désactivé	37.1	424.5	93.1	439.5	340.0	515.0
+popover-fr-processing.png	Légère	117.4	424.5	156.4	439.5	340.0	515.0
+popover-fr-processing.png	Standard	180.6	424.5	232.6	439.5	340.0	515.0
+popover-fr-processing.png	Soignée	256.9	424.5	302.9	439.5	340.0	515.0
+popover-fr-processing.png	Nettoyage… · Échap pour annuler	70.0	101.0	245.0	115.0	340.0	515.0
+popover-fr-processing.png	Transcription… · Échap pour annuler	70.0	101.0	260.0	115.0	340.0	515.0
+popover-fr-processing.png	Touchez Fn pour terminer · Échap pour annuler	70.0	94.0	215.0	122.0	340.0	515.0
+popover-fr-processing.png	Relâchez pour terminer · Échap pour annuler	70.0	101.0	304.0	115.0	340.0	515.0
+popover-fr-processing.png	Appuyez une fois pour les mains libres · Échap pour annuler	70.0	94.0	282.0	122.0	340.0	515.0

@@ -1,0 +1,56 @@
+default-de-home.png	Weekly sync notes. The onboarding flow is done, the billing migration is on track, and the search rewrite needs one more week.	expected
+default-de-home.png	Förmliche E-Mail-Antwort	expected
+settings-de-home.png	Förmliche E-Mail-Antwort	expected
+narrow-de-home.png	Förmliche E-Mail-Antwort	expected
+wide-de-history.png	Weekly sync notes. The onboarding flow is done, the billing migration is on track, and the search rewrite needs one more week.	expected
+default-de-history.png	Weekly sync notes. The onboarding flow is done, the billing migration is on track, and the search rewrite needs one more week.	expected
+default-de-history.png	Can you refactor the handleSubmit function, pull the validation logic out, and add tests for the empty case?	expected
+default-de-history.png	Thanks for the detailed review. I've addressed the comments on the retry logic and pushed a new commit.	expected
+settings-de-history.png	Let's move the launch review to Friday at 3, and invite the design team.	expected
+settings-de-history.png	我想在设置页加一个 toggle，用户可以在 light mode 和 dark mode 之间切换，默认跟随 system。	expected
+settings-de-history.png	A few things for the release: Update the changelog · Tag the build · Post the notes in the channel	expected
+settings-de-history.png	Weekly sync notes. The onboarding flow is done, the billing migration is on track, and the search rewrite needs one more week.	expected
+settings-de-history.png	Can you refactor the handleSubmit function, pull the validation logic out, and add tests for the empty case?	expected
+settings-de-history.png	Thanks for the detailed review. I've addressed the comments on the retry logic and pushed a new commit.	expected
+wide-de-modes.png	Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. · Keep my points in their order, in a friendly, professional tone. Don't add facts I didn't say, and keep every name, date and number exactly as I said them. · If I mention an attachment, say it's attached. If I ask a question, put it in its own paragraph near the end. · Sign off with “Best,” and my first name.	expected
+wide-de-modes.png	Transforme ce que j’ai dit en notes de réunion : résumé, décisions, puis actions (qui, quoi, quand).	expected
+wide-de-modes.png	Schreib das Gesagte als förmliche E-Mail-Antwort: Anrede, kurze Absätze, Grußformel. Behalte jeden Punkt.	expected
+default-de-modes.png	Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. · Keep my points in their order, in a friendly, professional tone. Don't add facts I didn't say, and keep every name, date and number exactly as I said them. · If I mention an attachment, say it's attached. If I ask a question, put it in its own paragraph near the end. · Sign off with “Best,” and my first name.	expected
+default-de-modes.png	Transforme ce que j’ai dit en notes de réunion : résumé, décisions, puis actions (qui, quoi, quand).	expected
+default-de-modes.png	Förmliche E-Mail-Antwort	expected
+default-de-modes.png	Schreib das Gesagte als förmliche E-Mail-Antwort: Anrede, kurze Absätze, Grußformel. Behalte jeden Punkt.	expected
+settings-de-modes.png	Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. · Keep my points in their order, in a friendly, professional tone. Don't add facts I didn't say, and keep every name, date and number exactly as I said them. · If I mention an attachment, say it's attached. If I ask a question, put it in its own paragraph near the end. · Sign off with “Best,” and my first name.	expected
+settings-de-modes.png	Transforme ce que j’ai dit en notes de réunion : résumé, décisions, puis actions (qui, quoi, quand).	expected
+settings-de-modes.png	Förmliche E-Mail-Antwort	expected
+settings-de-modes.png	Schreib das Gesagte als förmliche E-Mail-Antwort: Anrede, kurze Absätze, Grußformel. Behalte jeden Punkt.	expected
+bottom-de-modes.png	Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. · Keep my points in their order, in a friendly, professional tone. Don't add facts I didn't say, and keep every name, date and number exactly as I said them. · If I mention an attachment, say it's attached. If I ask a question, put it in its own paragraph near the end. · Sign off with “Best,” and my first name.	expected
+bottom-de-modes.png	Transforme ce que j’ai dit en notes de réunion : résumé, décisions, puis actions (qui, quoi, quand).	expected
+bottom-de-modes.png	Förmliche E-Mail-Antwort	expected
+bottom-de-modes.png	Schreib das Gesagte als förmliche E-Mail-Antwort: Anrede, kurze Absätze, Grußformel. Behalte jeden Punkt.	expected
+narrow-de-modes.png	Schreib das Gesagte als förmliche E-Mail-Antwort: Anrede, kurze Absätze, Grußformel. Behalte jeden Punkt.	expected
+narrow-de-modes.png	Transforme ce que j’ai dit en notes de réunion : résumé, décisions, puis actions (qui, quoi, quand).	expected
+narrow-de-modes.png	Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. · Keep my points in their order, in a friendly, professional tone. Don't add facts I didn't say, and keep every name, date and number exactly as I said them. · If I mention an attachment, say it's attached. If I ask a question, put it in its own paragraph near the end. · Sign off with “Best,” and my first name.	expected
+shortcut-ask-set-de.png	Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. · Keep my points in their order, in a friendly, professional tone. Don't add facts I didn't say, and keep every name, date and number exactly as I said them. · If I mention an attachment, say it's attached. If I ask a question, put it in its own paragraph near the end. · Sign off with “Best,” and my first name.	expected
+shortcut-ask-set-de.png	Transforme ce que j’ai dit en notes de réunion : résumé, décisions, puis actions (qui, quoi, quand).	expected
+shortcut-ask-set-de.png	Schreib das Gesagte als förmliche E-Mail-Antwort: Anrede, kurze Absätze, Grußformel. Behalte jeden Punkt.	expected
+popover-de-ask.png	Let's move the launch review to Friday at 3, and invite the design team.	expected
+popover-de-ask.png	我想在设置页加一个 toggle，用户可以在 light mode 和 dark mode 之间切换，默认跟随 system。	expected
+popover-de-ask.png	A few things for the release: Update the changelog · Tag the build · Post the notes in the channel	expected
+history-question-de.png	Weekly sync notes. The onboarding flow is done, the billing migration is on track, and the search rewrite needs one more week.	expected
+modes-own-de.png	Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. · Keep my points in their order, in a friendly, professional tone. Don't add facts I didn't say, and keep every name, date and number exactly as I said them. · If I mention an attachment, say it's attached. If I ask a question, put it in its own paragraph near the end. · Sign off with “Best,” and my first name.	expected
+modes-own-de.png	Transforme ce que j’ai dit en notes de réunion : résumé, décisions, puis actions (qui, quoi, quand).	expected
+modes-own-de.png	Förmliche E-Mail-Antwort	expected
+modes-own-de.png	Schreib das Gesagte als förmliche E-Mail-Antwort: Anrede, kurze Absätze, Grußformel. Behalte jeden Punkt.	expected
+narrow-de-modes-list.png	Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. · Keep my points in their order, in a friendly, professional tone. Don't add facts I didn't say, and keep every name, date and number exactly as I said them. · If I mention an attachment, say it's attached. If I ask a question, put it in its own paragraph near the end. · Sign off with “Best,” and my first name.	expected
+narrow-de-modes-list.png	Transforme ce que j’ai dit en notes de réunion : résumé, décisions, puis actions (qui, quoi, quand).	expected
+narrow-de-modes-list.png	Schreib das Gesagte als förmliche E-Mail-Antwort: Anrede, kurze Absätze, Grußformel. Behalte jeden Punkt.	expected
+scratchpad-de.png	Send the weekly update to the team and mention the new launch date.	expected
+popover-de.png	Let's move the launch review to Friday at 3, and invite the design team.	expected
+popover-de.png	我想在设置页加一个 toggle，用户可以在 light mode 和 dark mode 之间切换，默认跟随 system。	expected
+popover-de.png	A few things for the release: Update the changelog · Tag the build · Post the notes in the channel	expected
+popover-de-recording.png	Let's move the launch review to Friday at 3, and invite the design team.	expected
+popover-de-recording.png	我想在设置页加一个 toggle，用户可以在 light mode 和 dark mode 之间切换，默认跟随 system。	expected
+popover-de-recording.png	A few things for the release: Update the changelog · Tag the build · Post the notes in the channel	expected
+popover-de-processing.png	Let's move the launch review to Friday at 3, and invite the design team.	expected
+popover-de-processing.png	我想在设置页加一个 toggle，用户可以在 light mode 和 dark mode 之间切换，默认跟随 system。	expected
+popover-de-processing.png	A few things for the release: Update the changelog · Tag the build · Post the notes in the channel	expected

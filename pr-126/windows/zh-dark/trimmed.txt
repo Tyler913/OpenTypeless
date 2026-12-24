@@ -1,0 +1,37 @@
+default-zh-home.png	Weekly sync notes. The onboarding flow is done, the billing migration is on track, and the search rewrite needs one more week.	expected
+settings-zh-home.png	我想在设置页加一个 toggle，用户可以在 light mode 和 dark mode 之间切换，默认跟随 system。	expected
+settings-zh-home.png	A few things for the release: Update the changelog · Tag the build · Post the notes in the channel	expected
+settings-zh-home.png	Weekly sync notes. The onboarding flow is done, the billing migration is on track, and the search rewrite needs one more week.	expected
+settings-zh-home.png	Can you refactor the handleSubmit function, pull the validation logic out, and add tests for the empty case?	expected
+narrow-zh-home.png	Let's move the launch review to Friday at 3, and invite the design team.	expected
+narrow-zh-home.png	我想在设置页加一个 toggle，用户可以在 light mode 和 dark mode 之间切换，默认跟随 system。	expected
+narrow-zh-home.png	A few things for the release: Update the changelog · Tag the build · Post the notes in the channel	expected
+narrow-zh-home.png	Weekly sync notes. The onboarding flow is done, the billing migration is on track, and the search rewrite needs one more week.	expected
+narrow-zh-home.png	Can you refactor the handleSubmit function, pull the validation logic out, and add tests for the empty case?	expected
+wide-zh-history.png	Weekly sync notes. The onboarding flow is done, the billing migration is on track, and the search rewrite needs one more week.	expected
+wide-zh-history.png	Thanks for the detailed review. I've addressed the comments on the retry logic and pushed a new commit.	expected
+default-zh-history.png	我想在设置页加一个 toggle，用户可以在 light mode 和 dark mode 之间切换，默认跟随 system。	expected
+default-zh-history.png	A few things for the release: Update the changelog · Tag the build · Post the notes in the channel	expected
+default-zh-history.png	Weekly sync notes. The onboarding flow is done, the billing migration is on track, and the search rewrite needs one more week.	expected
+default-zh-history.png	Can you refactor the handleSubmit function, pull the validation logic out, and add tests for the empty case?	expected
+default-zh-history.png	Thanks for the detailed review. I've addressed the comments on the retry logic and pushed a new commit.	expected
+settings-zh-history.png	我想在设置页加一个 toggle，用户可以在 light mode 和 dark mode 之间切换，默认跟随 system。	expected
+settings-zh-history.png	A few things for the release: Update the changelog · Tag the build · Post the notes in the channel	expected
+settings-zh-history.png	Weekly sync notes. The onboarding flow is done, the billing migration is on track, and the search rewrite needs one more week.	expected
+settings-zh-history.png	Can you refactor the handleSubmit function, pull the validation logic out, and add tests for the empty case?	expected
+settings-zh-history.png	Thanks for the detailed review. I've addressed the comments on the retry logic and pushed a new commit.	expected
+history-question-zh.png	Weekly sync notes. The onboarding flow is done, the billing migration is on track, and the search rewrite needs one more week.	expected
+history-question-zh.png	Thanks for the detailed review. I've addressed the comments on the retry logic and pushed a new commit.	expected
+popover-zh.png	Let's move the launch review to Friday at 3, and invite the design team.	expected
+popover-zh.png	我想在设置页加一个 toggle，用户可以在 light mode 和 dark mode 之间切换，默认跟随 system。	expected
+popover-zh.png	A few things for the release: Update the changelog · Tag the build · Post the notes in the channel	expected
+popover-zh-recording.png	Let's move the launch review to Friday at 3, and invite the design team.	expected
+popover-zh-recording.png	我想在设置页加一个 toggle，用户可以在 light mode 和 dark mode 之间切换，默认跟随 system。	expected
+popover-zh-recording.png	A few things for the release: Update the changelog · Tag the build · Post the notes in the channel	expected
+popover-zh-processing.png	Let's move the launch review to Friday at 3, and invite the design team.	expected
+popover-zh-processing.png	我想在设置页加一个 toggle，用户可以在 light mode 和 dark mode 之间切换，默认跟随 system。	expected
+popover-zh-processing.png	A few things for the release: Update the changelog · Tag the build · Post the notes in the channel	expected
+popover-zh-ask.png	Let's move the launch review to Friday at 3, and invite the design team.	expected
+popover-zh-ask.png	我想在设置页加一个 toggle，用户可以在 light mode 和 dark mode 之间切换，默认跟随 system。	expected
+popover-zh-ask.png	A few things for the release: Update the changelog · Tag the build · Post the notes in the channel	expected
+scratchpad-zh.png	Send the weekly update to the team and mention the new launch date.	expected

@@ -1,0 +1,7 @@
+default-fr-keys.png	twoColumn	616	455
+default-fr-recording.png	twoColumn	334	548
+default-fr-words.png	single	0	0
+default-fr-style.png	single	0	0
+default-fr-apps.png	single	838	0
+default-fr-ai.png	single	189	0
+default-fr-general.png	twoColumn	369	385

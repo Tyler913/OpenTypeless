@@ -1,0 +1,55 @@
+zh: work area 1920 × 1032 px at (0, 0), scale 1
+wide-zh-home: asked 1600 × 1000 DIP; window 1600 × 1000 px, client 1584 × 992 px
+default-zh-home: asked 1180 × 760 DIP; window 1180 × 760 px, client 1164 × 752 px
+settings-zh-home: asked 960 × 660 DIP; window 960 × 660 px, client 944 × 652 px
+narrow-zh-home: asked 860 × 540 DIP; window 860 × 540 px, client 844 × 532 px
+wide-zh-history: asked 1600 × 1000 DIP; window 1600 × 1000 px, client 1584 × 992 px
+default-zh-history: asked 1180 × 760 DIP; window 1180 × 760 px, client 1164 × 752 px
+settings-zh-history: asked 960 × 660 DIP; window 960 × 660 px, client 944 × 652 px
+narrow-zh-history: asked 860 × 540 DIP; window 860 × 540 px, client 844 × 532 px
+wide-zh-modes: asked 1600 × 1000 DIP; window 1600 × 1000 px, client 1584 × 992 px
+default-zh-modes: asked 1180 × 760 DIP; window 1180 × 760 px, client 1164 × 752 px
+settings-zh-modes: asked 960 × 660 DIP; window 960 × 660 px, client 944 × 652 px
+narrow-zh-modes: asked 860 × 540 DIP; window 860 × 540 px, client 844 × 532 px
+wide-zh-words: asked 1600 × 1000 DIP; window 1600 × 1000 px, client 1584 × 992 px
+default-zh-words: asked 1180 × 760 DIP; window 1180 × 760 px, client 1164 × 752 px
+settings-zh-words: asked 960 × 660 DIP; window 960 × 660 px, client 944 × 652 px
+narrow-zh-words: asked 860 × 540 DIP; window 860 × 540 px, client 844 × 532 px
+wide-zh-words-you: asked 1600 × 1000 DIP; window 1600 × 1000 px, client 1584 × 992 px
+default-zh-words-you: asked 1180 × 760 DIP; window 1180 × 760 px, client 1164 × 752 px
+settings-zh-words-you: asked 960 × 660 DIP; window 960 × 660 px, client 944 × 652 px
+narrow-zh-words-you: asked 860 × 540 DIP; window 860 × 540 px, client 844 × 532 px
+wide-zh-apps: asked 1600 × 1000 DIP; window 1600 × 1000 px, client 1584 × 992 px
+default-zh-apps: asked 1180 × 760 DIP; window 1180 × 760 px, client 1164 × 752 px
+settings-zh-apps: asked 960 × 660 DIP; window 960 × 660 px, client 944 × 652 px
+narrow-zh-apps: asked 860 × 540 DIP; window 860 × 540 px, client 844 × 532 px
+wide-zh-settings-general: asked 1600 × 1000 DIP; window 1600 × 1000 px, client 1584 × 992 px
+default-zh-settings-general: asked 1180 × 760 DIP; window 1180 × 760 px, client 1164 × 752 px
+settings-zh-settings-general: asked 960 × 660 DIP; window 960 × 660 px, client 944 × 652 px
+narrow-zh-settings-general: asked 860 × 540 DIP; window 860 × 540 px, client 844 × 532 px
+wide-zh-settings-recording: asked 1600 × 1000 DIP; window 1600 × 1000 px, client 1584 × 992 px
+default-zh-settings-recording: asked 1180 × 760 DIP; window 1180 × 760 px, client 1164 × 752 px
+settings-zh-settings-recording: asked 960 × 660 DIP; window 960 × 660 px, client 944 × 652 px
+narrow-zh-settings-recording: asked 860 × 540 DIP; window 860 × 540 px, client 844 × 532 px
+wide-zh-settings-ai: asked 1600 × 1000 DIP; window 1600 × 1000 px, client 1584 × 992 px
+default-zh-settings-ai: asked 1180 × 760 DIP; window 1180 × 760 px, client 1164 × 752 px
+settings-zh-settings-ai: asked 960 × 660 DIP; window 960 × 660 px, client 944 × 652 px
+narrow-zh-settings-ai: asked 860 × 540 DIP; window 860 × 540 px, client 844 × 532 px
+landed-zh.png: scrolled to 133 of 343 DIP
+shortcut-ask-set-zh.png: window 1600 × 1000 px
+history-question-zh.png: window 1600 × 1000 px
+general-sync-on-zh.png: window 1600 × 1000 px
+general-sync-kept-zh.png: window 1600 × 1000 px
+words-snippets-zh.png: window 1600 × 1000 px
+words-snippets-zh.png: scrolled to 153 of 153 DIP
+modes-own-zh.png: window 1180 × 760 px, scrolled to 0 of 25 DIP
+narrow-zh-modes-list.png: window 860 × 540 px, scrolled to 0 of 197 DIP
+narrow-zh-modes-own.png: window 860 × 540 px, 475 DIP to scroll
+onboarding-zh-1.png: window 640 × 620 px, client 624 × 612 px, content 624 × 611 DIP
+onboarding-zh-2.png: window 640 × 620 px, client 624 × 612 px, content 624 × 611 DIP
+onboarding-zh-3.png: window 640 × 620 px, client 624 × 612 px, content 624 × 611 DIP
+onboarding-zh-4.png: window 640 × 620 px, client 624 × 612 px, content 624 × 611 DIP
+popover-zh: content 489 DIP, placed 489 DIP
+popover-zh-recording: content 489 DIP, placed 489 DIP
+popover-zh-processing: content 489 DIP, placed 489 DIP
+popover-zh-ask: content 489 DIP, placed 489 DIP

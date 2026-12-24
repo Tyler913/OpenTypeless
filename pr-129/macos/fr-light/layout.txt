@@ -1,0 +1,6 @@
+default-fr-words.png	single	0	0
+default-fr-words-you.png	single	0	0
+default-fr-apps.png	single	0	0
+default-fr-settings-general.png	twoColumn	355	505
+default-fr-settings-recording.png	twoColumn	321	522
+default-fr-settings-ai.png	single	0	0

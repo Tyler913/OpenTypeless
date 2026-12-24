@@ -1,0 +1,733 @@
+default-en-recording.png	OpenTypeless	46.0	8.0	121.0	24.0	1164.0	751.0
+default-en-recording.png		16.0	94.0	32.0	110.0	1164.0	751.0
+default-en-recording.png	Home	48.0	93.0	85.5	111.6	1164.0	751.0
+default-en-recording.png		16.0	130.0	32.0	146.0	1164.0	751.0
+default-en-recording.png	History	48.0	129.0	91.9	147.6	1164.0	751.0
+default-en-recording.png	Dictation	48.0	164.0	97.2	180.0	1164.0	751.0
+default-en-recording.png		16.0	194.0	32.0	210.0	1164.0	751.0
+default-en-recording.png	Keys & modes	48.0	193.0	136.6	211.6	1164.0	751.0
+default-en-recording.png		16.0	230.0	32.0	246.0	1164.0	751.0
+default-en-recording.png	Recording & text	48.0	229.0	152.7	247.6	1164.0	751.0
+default-en-recording.png		16.0	266.0	32.0	282.0	1164.0	751.0
+default-en-recording.png	Words	48.0	265.0	87.8	283.6	1164.0	751.0
+default-en-recording.png		16.0	302.0	32.0	318.0	1164.0	751.0
+default-en-recording.png	Style	48.0	301.0	77.2	319.6	1164.0	751.0
+default-en-recording.png		16.0	338.0	32.0	354.0	1164.0	751.0
+default-en-recording.png	Apps	48.0	337.0	79.4	355.6	1164.0	751.0
+default-en-recording.png		16.0	386.0	32.0	402.0	1164.0	751.0
+default-en-recording.png	AI providers	48.0	385.0	122.4	403.6	1164.0	751.0
+default-en-recording.png		16.0	422.0	32.0	438.0	1164.0	751.0
+default-en-recording.png	General	48.0	421.0	95.6	439.6	1164.0	751.0
+default-en-recording.png	Ready · Right Alt	40.0	680.0	141.8	698.6	1164.0	751.0
+default-en-recording.png	OpenTypeless 3.25.0	24.0	713.0	134.0	729.0	1164.0	751.0
+default-en-recording.png		178.0	715.0	191.0	728.0	1164.0	751.0
+default-en-recording.png		202.0	715.0	215.0	728.0	1164.0	751.0
+default-en-recording.png	Recording & text	273.0	45.0	481.7	78.6	1164.0	751.0
+default-en-recording.png	Permissions	289.0	103.0	359.2	120.3	1164.0	751.0
+default-en-recording.png	Microphone · Keyboard & paste	290.0	147.0	486.7	165.6	1164.0	751.0
+default-en-recording.png		560.0	150.0	573.0	163.0	1164.0	751.0
+default-en-recording.png	All allowed	579.0	147.0	646.4	165.6	1164.0	751.0
+default-en-recording.png		665.0	150.0	678.0	163.0	1164.0	751.0
+default-en-recording.png	Inserting text	289.0	208.0	368.5	225.3	1164.0	751.0
+default-en-recording.png	Restore clipboard	290.0	252.0	398.3	270.6	1164.0	751.0
+default-en-recording.png	Save to Scratchpad when there's nowhere to type	290.0	296.0	595.3	314.6	1164.0	751.0
+default-en-recording.png	Fit to surrounding text	290.0	335.0	428.1	353.6	1164.0	751.0
+default-en-recording.png	Match spacing, capitals and punctuation	290.0	354.0	508.6	370.0	1164.0	751.0
+default-en-recording.png	Say “new line” for a line break	290.0	391.0	473.4	409.6	1164.0	751.0
+default-en-recording.png	Microphone	727.0	103.0	799.5	120.3	1164.0	751.0
+default-en-recording.png	Input device	728.0	147.0	803.8	165.6	1164.0	751.0
+default-en-recording.png	System default	979.0	147.0	1069.8	165.6	1164.0	751.0
+default-en-recording.png	Test microphone	728.0	191.0	830.4	209.6	1164.0	751.0
+default-en-recording.png	Test	1071.0	191.0	1095.0	209.6	1164.0	751.0
+default-en-recording.png	Keep microphone ready	728.0	230.0	875.4	248.6	1164.0	751.0
+default-en-recording.png	Starts recording faster	728.0	249.0	847.7	265.0	1164.0	751.0
+default-en-recording.png	While recording	727.0	302.0	822.5	319.3	1164.0	751.0
+default-en-recording.png	Sounds	728.0	346.0	773.7	364.6	1164.0	751.0
+default-en-recording.png	Other audio	728.0	390.0	802.1	408.6	1164.0	751.0
+default-en-recording.png	Keep playing	990.0	390.0	1069.7	408.6	1164.0	751.0
+default-en-recording.png	Live preview	728.0	429.0	803.8	447.6	1164.0	751.0
+default-en-recording.png	Beta: show words in the capsule as you speak	728.0	448.0	973.3	464.0	1164.0	751.0
+default-en-recording.png	Capsule position	728.0	485.0	830.5	503.6	1164.0	751.0
+default-en-recording.png	Bottom of the screen	940.0	485.0	1069.9	503.6	1164.0	751.0
+default-en-recording.png	End hands-free after a pause	728.0	524.0	905.3	542.6	1164.0	751.0
+default-en-recording.png	Stops and inserts when you stop talking	728.0	543.0	943.6	559.0	1164.0	751.0
+default-en-recording.png	Off	1050.0	533.0	1069.3	551.6	1164.0	751.0
+default-en-recording.png	Maximum recording	728.0	580.0	852.9	598.6	1164.0	751.0
+default-en-recording.png	20	1024.0	579.5	1056.0	603.0	1164.0	751.0
+default-en-recording.png	min	1060.0	580.0	1083.4	598.6	1164.0	751.0
+default-en-recording.png		1091.0	588.0	1102.0	599.0	1164.0	751.0
+default-en-recording.png		1102.0	591.0	1113.0	602.0	1164.0	751.0
+history-redone-en.png	OpenTypeless	46.0	8.0	121.0	24.0	1584.0	991.0
+history-redone-en.png		16.0	94.0	32.0	110.0	1584.0	991.0
+history-redone-en.png	Home	48.0	93.0	85.5	111.6	1584.0	991.0
+history-redone-en.png		16.0	130.0	32.0	146.0	1584.0	991.0
+history-redone-en.png	History	48.0	129.0	91.9	147.6	1584.0	991.0
+history-redone-en.png	Dictation	48.0	164.0	97.2	180.0	1584.0	991.0
+history-redone-en.png		16.0	194.0	32.0	210.0	1584.0	991.0
+history-redone-en.png	Keys & modes	48.0	193.0	136.6	211.6	1584.0	991.0
+history-redone-en.png		16.0	230.0	32.0	246.0	1584.0	991.0
+history-redone-en.png	Recording & text	48.0	229.0	152.7	247.6	1584.0	991.0
+history-redone-en.png		16.0	266.0	32.0	282.0	1584.0	991.0
+history-redone-en.png	Words	48.0	265.0	87.8	283.6	1584.0	991.0
+history-redone-en.png		16.0	302.0	32.0	318.0	1584.0	991.0
+history-redone-en.png	Style	48.0	301.0	77.2	319.6	1584.0	991.0
+history-redone-en.png		16.0	338.0	32.0	354.0	1584.0	991.0
+history-redone-en.png	Apps	48.0	337.0	79.4	355.6	1584.0	991.0
+history-redone-en.png		16.0	386.0	32.0	402.0	1584.0	991.0
+history-redone-en.png	AI providers	48.0	385.0	122.4	403.6	1584.0	991.0
+history-redone-en.png		16.0	422.0	32.0	438.0	1584.0	991.0
+history-redone-en.png	General	48.0	421.0	95.6	439.6	1584.0	991.0
+history-redone-en.png	Ready · Right Alt	40.0	920.0	141.8	938.6	1584.0	991.0
+history-redone-en.png	OpenTypeless 3.25.0	24.0	953.0	134.0	969.0	1584.0	991.0
+history-redone-en.png		178.0	955.0	191.0	968.0	1584.0	991.0
+history-redone-en.png		202.0	955.0	215.0	968.0	1584.0	991.0
+history-redone-en.png	History	273.0	45.0	363.7	78.6	1584.0	991.0
+history-redone-en.png		375.0	56.0	388.0	69.0	1584.0	991.0
+history-redone-en.png		1298.0	56.0	1311.0	69.0	1584.0	991.0
+history-redone-en.png	Export	1319.0	53.0	1358.6	71.6	1584.0	991.0
+history-redone-en.png		1415.0	56.0	1428.0	69.0	1584.0	991.0
+history-redone-en.png	Transcribe file…	1436.0	53.0	1530.8	71.6	1584.0	991.0
+history-redone-en.png	Today	273.0	163.0	308.3	180.3	1584.0	991.0
+history-redone-en.png	Hi Sam, The launch has moved to Thursday. Could the slides be ready by Wednesday? · Best, Dana	273.0	198.0	605.9	235.2	1584.0	991.0
+history-redone-en.png	12:40 AM	273.0	238.0	322.1	254.0	1584.0	991.0
+history-redone-en.png	·	327.0	238.0	329.7	254.0	1584.0	991.0
+history-redone-en.png	5s	334.0	238.0	345.8	254.0	1584.0	991.0
+history-redone-en.png	Let's move the launch review to Friday at 3, and invite the design team.	273.0	271.0	603.3	308.2	1584.0	991.0
+history-redone-en.png	12:20 AM	273.0	311.0	322.1	327.0	1584.0	991.0
+history-redone-en.png	·	327.0	311.0	329.7	327.0	1584.0	991.0
+history-redone-en.png	12s	334.0	311.0	350.5	327.0	1584.0	991.0
+history-redone-en.png	Yesterday	273.0	351.0	330.2	368.3	1584.0	991.0
+history-redone-en.png	我想在设置页加一个 toggle，用户可以在 light mode 和 dark mode 之间切换，默认跟随 system。	273.0	386.0	598.2	423.2	1584.0	991.0
+history-redone-en.png	11:32 PM	273.0	426.0	319.2	442.0	1584.0	991.0
+history-redone-en.png	·	324.0	426.0	326.7	442.0	1584.0	991.0
+history-redone-en.png	14s	331.0	426.0	347.5	442.0	1584.0	991.0
+history-redone-en.png	A few things for the release: Update the changelog · Tag the build · Post the notes in the channel	273.0	459.0	593.4	496.2	1584.0	991.0
+history-redone-en.png	10:38 PM	273.0	499.0	321.1	515.0	1584.0	991.0
+history-redone-en.png	·	326.0	499.0	328.7	515.0	1584.0	991.0
+history-redone-en.png	38s	333.0	499.0	351.4	515.0	1584.0	991.0
+history-redone-en.png	Tue, Dec 22	273.0	539.0	342.3	556.3	1584.0	991.0
+history-redone-en.png	Weekly sync notes. The onboarding flow is done, the billing migration is on track, and the search rewrite needs one more week.	273.0	574.0	597.3	611.2	1584.0	991.0
+history-redone-en.png	10:44 PM	273.0	614.0	321.1	630.0	1584.0	991.0
+history-redone-en.png	·	326.0	614.0	328.7	630.0	1584.0	991.0
+history-redone-en.png	1:35	333.0	614.0	353.5	630.0	1584.0	991.0
+history-redone-en.png	Can you refactor the handleSubmit function, pull the validation logic out, and add tests for the empty case?	273.0	647.0	606.6	684.2	1584.0	991.0
+history-redone-en.png	8:14 PM	273.0	687.0	314.5	703.0	1584.0	991.0
+history-redone-en.png	·	319.0	687.0	321.7	703.0	1584.0	991.0
+history-redone-en.png	23s	326.0	687.0	344.4	703.0	1584.0	991.0
+history-redone-en.png	Thanks for the detailed review. I've addressed the comments on the retry logic and pushed a new commit.	273.0	720.0	577.2	757.2	1584.0	991.0
+history-redone-en.png	3:44 PM	273.0	760.0	316.4	776.0	1584.0	991.0
+history-redone-en.png	·	321.0	760.0	323.7	776.0	1584.0	991.0
+history-redone-en.png	41s	328.0	760.0	344.5	776.0	1584.0	991.0
+history-redone-en.png	Mon, Dec 21	273.0	800.0	346.0	817.3	1584.0	991.0
+history-redone-en.png	第1点：这周我们主要讨论了发布计划，目标是在月底之前把新版本推到所有用户。设计那边已经把设置页的新布局做完了，下周一交给开发。后端的同步服务还差两个接口，预计周三可以联调，测试同学会同时准备回归用例。历史记录的搜索要再快一点，一万条记录的时候每次按键不能超过三十毫秒。长文本的对比之前会显示太长无法比较，这次改成分段计算，几千字也能看到改了什么。另外用户反馈列表太长会把页面撑开，所以所有列表都加了上限和搜索框。 · 第2点：这周我们主要讨论了发布计划，目标是在月底之前把新版本推到所有用户。设计那边已经把设置页的新布局做完了，下周一交给开发。后端的同步服务还差两个接口，预计周三可以联调，测试同学会同时准备回归用例。历史记录的搜索要再快一点，一万条记录的时候每次按键不能超过三十毫秒。长文本的对比之前会显示太长无法比较，这次改成分段计算，几千字也能看到改了什么。另外用户反馈列表太长会把页面撑开，所以	273.0	835.0	600.6	872.2	1584.0	991.0
+history-redone-en.png	10:44 PM	273.0	875.0	321.1	891.0	1584.0	991.0
+history-redone-en.png	·	326.0	875.0	328.7	891.0	1584.0	991.0
+history-redone-en.png	9:00	333.0	875.0	355.4	891.0	1584.0	991.0
+history-redone-en.png	8 dictations · 85 KB	273.0	937.0	375.7	953.0	1584.0	991.0
+history-redone-en.png	Recordings: 1 month	477.0	937.0	587.1	953.0	1584.0	991.0
+history-redone-en.png	Dec 24, 2026	646.0	119.0	763.0	145.6	1584.0	991.0
+history-redone-en.png	12:40 AM	768.0	119.0	851.7	145.6	1584.0	991.0
+history-redone-en.png		646.0	157.0	657.0	168.0	1584.0	991.0
+history-redone-en.png	5s	661.0	154.0	672.8	170.0	1584.0	991.0
+history-redone-en.png		685.0	157.0	696.0	168.0	1584.0	991.0
+history-redone-en.png	17 words	700.0	154.0	747.4	170.0	1584.0	991.0
+history-redone-en.png		760.0	157.0	771.0	168.0	1584.0	991.0
+history-redone-en.png	Email reply	775.0	154.0	834.3	170.0	1584.0	991.0
+history-redone-en.png	Hi Sam,  The launch has moved to Thursday. Could the slides be ready by Wednesday?  Best, Dana	646.0	203.0	1158.2	335.0	1584.0	991.0
+history-redone-en.png		658.0	360.0	669.0	371.0	1584.0	991.0
+history-redone-en.png	What “Email reply” changed	666.0	356.0	837.8	374.6	1584.0	991.0
+history-redone-en.png	Changes	661.0	389.0	714.1	407.6	1584.0	991.0
+history-redone-en.png	Raw transcript	743.0	389.0	830.7	407.6	1584.0	991.0
+history-redone-en.png	tell Hi Sam,  the The launch has moved to Thursday and ask . if Could the slides can be ready by Wednesday?  Best, Dana	658.0	433.0	1293.9	565.0	1584.0	991.0
+history-redone-en.png	Removed 5 words · added 5	646.0	585.0	796.2	601.0	1584.0	991.0
+history-redone-en.png		658.0	626.0	669.0	637.0	1584.0	991.0
+history-redone-en.png	Earlier versions · 2 · last 12:44 AM	666.0	622.0	868.6	640.6	1584.0	991.0
+history-redone-en.png	Clean-up · Light · 12:44 AM	658.0	662.0	828.9	680.6	1584.0	991.0
+history-redone-en.png	Tell Sam the launch moved to Thursday, and ask whether the slides can be ready by Wednesday.	658.0	685.0	1250.0	703.6	1584.0	991.0
+history-redone-en.png	Copy	658.0	718.0	685.9	734.0	1584.0	991.0
+history-redone-en.png	Use this version	698.0	718.0	783.1	734.0	1584.0	991.0
+history-redone-en.png	Clean-up · Standard · 12:43 AM	658.0	772.0	853.5	790.6	1584.0	991.0
+history-redone-en.png	Tell Sam the launch moved to Thursday and ask if the slides can be ready by Wednesday.	658.0	795.0	1204.6	813.6	1584.0	991.0
+history-redone-en.png	Copy	658.0	828.0	685.9	844.0	1584.0	991.0
+history-redone-en.png	Use this version	698.0	828.0	783.1	844.0	1584.0	991.0
+history-redone-en.png		956.0	918.0	972.0	934.0	1584.0	991.0
+history-redone-en.png	Copy	976.0	916.0	1007.9	934.6	1584.0	991.0
+history-redone-en.png		1030.0	918.0	1046.0	934.0	1584.0	991.0
+history-redone-en.png		1081.0	918.0	1097.0	934.0	1584.0	991.0
+keys-custom-mode-context-en.png	OpenTypeless	46.0	8.0	121.0	24.0	1164.0	751.0
+keys-custom-mode-context-en.png		16.0	94.0	32.0	110.0	1164.0	751.0
+keys-custom-mode-context-en.png	Home	48.0	93.0	85.5	111.6	1164.0	751.0
+keys-custom-mode-context-en.png		16.0	130.0	32.0	146.0	1164.0	751.0
+keys-custom-mode-context-en.png	History	48.0	129.0	91.9	147.6	1164.0	751.0
+keys-custom-mode-context-en.png	Dictation	48.0	164.0	97.2	180.0	1164.0	751.0
+keys-custom-mode-context-en.png		16.0	194.0	32.0	210.0	1164.0	751.0
+keys-custom-mode-context-en.png	Keys & modes	48.0	193.0	136.6	211.6	1164.0	751.0
+keys-custom-mode-context-en.png		16.0	230.0	32.0	246.0	1164.0	751.0
+keys-custom-mode-context-en.png	Recording & text	48.0	229.0	152.7	247.6	1164.0	751.0
+keys-custom-mode-context-en.png		16.0	266.0	32.0	282.0	1164.0	751.0
+keys-custom-mode-context-en.png	Words	48.0	265.0	87.8	283.6	1164.0	751.0
+keys-custom-mode-context-en.png		16.0	302.0	32.0	318.0	1164.0	751.0
+keys-custom-mode-context-en.png	Style	48.0	301.0	77.2	319.6	1164.0	751.0
+keys-custom-mode-context-en.png		16.0	338.0	32.0	354.0	1164.0	751.0
+keys-custom-mode-context-en.png	Apps	48.0	337.0	79.4	355.6	1164.0	751.0
+keys-custom-mode-context-en.png		16.0	386.0	32.0	402.0	1164.0	751.0
+keys-custom-mode-context-en.png	AI providers	48.0	385.0	122.4	403.6	1164.0	751.0
+keys-custom-mode-context-en.png		16.0	422.0	32.0	438.0	1164.0	751.0
+keys-custom-mode-context-en.png	General	48.0	421.0	95.6	439.6	1164.0	751.0
+keys-custom-mode-context-en.png	Ready · Right Alt	40.0	680.0	141.8	698.6	1164.0	751.0
+keys-custom-mode-context-en.png	OpenTypeless 3.25.0	24.0	713.0	134.0	729.0	1164.0	751.0
+keys-custom-mode-context-en.png		178.0	715.0	191.0	728.0	1164.0	751.0
+keys-custom-mode-context-en.png		202.0	715.0	215.0	728.0	1164.0	751.0
+keys-custom-mode-context-en.png		286.0	71.0	299.0	84.0	1164.0	751.0
+keys-custom-mode-context-en.png	Keys & modes	290.0	55.0	379.3	73.6	1164.0	751.0
+keys-custom-mode-context-en.png	Email reply	396.0	45.0	529.9	78.6	1164.0	751.0
+keys-custom-mode-context-en.png	What it does	289.0	103.0	364.7	120.3	1164.0	751.0
+keys-custom-mode-context-en.png	What you say	318.0	146.0	390.9	162.0	1164.0	751.0
+keys-custom-mode-context-en.png	ask Priya if the invoice went out	318.0	166.0	513.2	184.6	1164.0	751.0
+keys-custom-mode-context-en.png	What you get	318.0	197.0	391.3	213.0	1164.0	751.0
+keys-custom-mode-context-en.png	Hi Priya,	318.0	217.0	371.7	239.0	1164.0	751.0
+keys-custom-mode-context-en.png	Has the invoice gone out? …	318.0	239.0	505.1	261.0	1164.0	751.0
+keys-custom-mode-context-en.png	Sam	318.0	261.0	346.5	283.0	1164.0	751.0
+keys-custom-mode-context-en.png	Name	290.0	308.0	327.0	326.6	1164.0	751.0
+keys-custom-mode-context-en.png	Email reply	524.0	307.0	728.0	331.0	1164.0	751.0
+keys-custom-mode-context-en.png	Instruction	290.0	352.0	355.9	370.6	1164.0	751.0
+keys-custom-mode-context-en.png	Add your name ›	645.0	354.0	735.7	370.0	1164.0	751.0
+keys-custom-mode-context-en.png	Turn what I said into a reply email: a greeting, short paragraphs and a sign-off.	298.0	388.0	728.0	412.0	1164.0	751.0
+keys-custom-mode-context-en.png		291.0	655.0	302.0	666.0	1164.0	751.0
+keys-custom-mode-context-en.png	Examples · 1	310.0	651.0	383.6	669.6	1164.0	751.0
+keys-custom-mode-context-en.png	Try it here	290.0	699.0	351.0	717.6	1164.0	751.0
+keys-custom-mode-context-en.png		358.0	702.0	371.0	715.0	1164.0	751.0
+keys-custom-mode-context-en.png	um could you, uh, send me the slides before lunch	298.0	734.0	728.0	758.0	1164.0	751.0
+keys-custom-mode-context-en.png	Try it	302.0	798.0	331.7	816.6	1164.0	751.0
+keys-custom-mode-context-en.png	How it runs	793.0	103.0	861.7	120.3	1164.0	751.0
+keys-custom-mode-context-en.png	On	794.0	147.0	812.5	165.6	1164.0	751.0
+keys-custom-mode-context-en.png	Key	794.0	191.0	816.0	209.6	1164.0	751.0
+keys-custom-mode-context-en.png	Clear	975.0	192.0	1002.5	208.0	1164.0	751.0
+keys-custom-mode-context-en.png	Ctrl	1023.0	192.0	1042.8	208.0	1164.0	751.0
+keys-custom-mode-context-en.png	Alt	1057.0	192.0	1072.8	208.0	1164.0	751.0
+keys-custom-mode-context-en.png	1	1090.0	192.0	1094.9	208.0	1164.0	751.0
+keys-custom-mode-context-en.png	While you speak	794.0	235.0	895.2	253.6	1164.0	751.0
+keys-custom-mode-context-en.png	Right Alt	963.0	236.0	1011.9	252.0	1164.0	751.0
+keys-custom-mode-context-en.png	+	1024.0	236.0	1032.3	252.0	1164.0	751.0
+keys-custom-mode-context-en.png	1	1047.0	236.0	1051.9	252.0	1164.0	751.0
+keys-custom-mode-context-en.png	Runs in	794.0	279.0	839.3	297.6	1164.0	751.0
+keys-custom-mode-context-en.png	Add app	1021.0	279.0	1073.9	297.6	1164.0	751.0
+keys-custom-mode-context-en.png	Outlook	806.0	315.0	856.0	333.6	1164.0	751.0
+keys-custom-mode-context-en.png		864.0	319.0	875.0	330.0	1164.0	751.0
+keys-custom-mode-context-en.png	Context	794.0	363.0	842.0	381.6	1164.0	751.0
+keys-custom-mode-context-en.png	Selected text	989.0	363.0	1068.3	381.6	1164.0	751.0
+keys-custom-mode-context-en.png	Model	794.0	407.0	833.7	425.6	1164.0	751.0
+keys-custom-mode-context-en.png	Same as clean-up	965.0	407.0	1073.7	425.6	1164.0	751.0
+keys-custom-mode-context-en.png	gemini-3.1-flash-lite	794.0	434.0	901.9	450.0	1164.0	751.0
+keys-custom-mode-context-en.png	Delete mode	794.0	472.0	863.7	488.0	1164.0	751.0
+keys-custom-mode-edit-en.png	OpenTypeless	46.0	8.0	121.0	24.0	1164.0	751.0
+keys-custom-mode-edit-en.png		16.0	94.0	32.0	110.0	1164.0	751.0
+keys-custom-mode-edit-en.png	Home	48.0	93.0	85.5	111.6	1164.0	751.0
+keys-custom-mode-edit-en.png		16.0	130.0	32.0	146.0	1164.0	751.0
+keys-custom-mode-edit-en.png	History	48.0	129.0	91.9	147.6	1164.0	751.0
+keys-custom-mode-edit-en.png	Dictation	48.0	164.0	97.2	180.0	1164.0	751.0
+keys-custom-mode-edit-en.png		16.0	194.0	32.0	210.0	1164.0	751.0
+keys-custom-mode-edit-en.png	Keys & modes	48.0	193.0	136.6	211.6	1164.0	751.0
+keys-custom-mode-edit-en.png		16.0	230.0	32.0	246.0	1164.0	751.0
+keys-custom-mode-edit-en.png	Recording & text	48.0	229.0	152.7	247.6	1164.0	751.0
+keys-custom-mode-edit-en.png		16.0	266.0	32.0	282.0	1164.0	751.0
+keys-custom-mode-edit-en.png	Words	48.0	265.0	87.8	283.6	1164.0	751.0
+keys-custom-mode-edit-en.png		16.0	302.0	32.0	318.0	1164.0	751.0
+keys-custom-mode-edit-en.png	Style	48.0	301.0	77.2	319.6	1164.0	751.0
+keys-custom-mode-edit-en.png		16.0	338.0	32.0	354.0	1164.0	751.0
+keys-custom-mode-edit-en.png	Apps	48.0	337.0	79.4	355.6	1164.0	751.0
+keys-custom-mode-edit-en.png		16.0	386.0	32.0	402.0	1164.0	751.0
+keys-custom-mode-edit-en.png	AI providers	48.0	385.0	122.4	403.6	1164.0	751.0
+keys-custom-mode-edit-en.png		16.0	422.0	32.0	438.0	1164.0	751.0
+keys-custom-mode-edit-en.png	General	48.0	421.0	95.6	439.6	1164.0	751.0
+keys-custom-mode-edit-en.png	Ready · Right Alt	40.0	680.0	141.8	698.6	1164.0	751.0
+keys-custom-mode-edit-en.png	OpenTypeless 3.25.0	24.0	713.0	134.0	729.0	1164.0	751.0
+keys-custom-mode-edit-en.png		178.0	715.0	191.0	728.0	1164.0	751.0
+keys-custom-mode-edit-en.png		202.0	715.0	215.0	728.0	1164.0	751.0
+keys-custom-mode-edit-en.png		286.0	71.0	299.0	84.0	1164.0	751.0
+keys-custom-mode-edit-en.png	Keys & modes	290.0	55.0	379.3	73.6	1164.0	751.0
+keys-custom-mode-edit-en.png	Email reply	396.0	45.0	529.9	78.6	1164.0	751.0
+keys-custom-mode-edit-en.png	What it does	289.0	103.0	364.7	120.3	1164.0	751.0
+keys-custom-mode-edit-en.png	Name	290.0	147.0	327.0	165.6	1164.0	751.0
+keys-custom-mode-edit-en.png	Email reply	524.0	146.0	728.0	170.0	1164.0	751.0
+keys-custom-mode-edit-en.png	Instruction	290.0	191.0	355.9	209.6	1164.0	751.0
+keys-custom-mode-edit-en.png	Add your name ›	645.0	193.0	735.7	209.0	1164.0	751.0
+keys-custom-mode-edit-en.png	Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. Keep my points in their order, in a friendly, professional tone. Don't add facts I didn't say, and keep every name, date and number exactly as I said them. If I mention an attachment, say it's attached. If I ask a question, put it in its own paragraph near the end. Sign off with “Best,” and my first name.	298.0	227.0	728.0	251.0	1164.0	751.0
+keys-custom-mode-edit-en.png	Add an example	290.0	491.0	377.7	507.0	1164.0	751.0
+keys-custom-mode-edit-en.png		391.0	493.0	404.0	506.0	1164.0	751.0
+keys-custom-mode-edit-en.png	Try it here	290.0	537.0	351.0	555.6	1164.0	751.0
+keys-custom-mode-edit-en.png		358.0	540.0	371.0	553.0	1164.0	751.0
+keys-custom-mode-edit-en.png	um could you, uh, send me the slides before lunch	298.0	572.0	728.0	596.0	1164.0	751.0
+keys-custom-mode-edit-en.png	Try it	302.0	636.0	331.7	654.6	1164.0	751.0
+keys-custom-mode-edit-en.png	How it runs	793.0	103.0	861.7	120.3	1164.0	751.0
+keys-custom-mode-edit-en.png	On	794.0	147.0	812.5	165.6	1164.0	751.0
+keys-custom-mode-edit-en.png	Key	794.0	191.0	816.0	209.6	1164.0	751.0
+keys-custom-mode-edit-en.png	Clear	975.0	192.0	1002.5	208.0	1164.0	751.0
+keys-custom-mode-edit-en.png	Ctrl	1023.0	192.0	1042.8	208.0	1164.0	751.0
+keys-custom-mode-edit-en.png	Alt	1057.0	192.0	1072.8	208.0	1164.0	751.0
+keys-custom-mode-edit-en.png	1	1090.0	192.0	1094.9	208.0	1164.0	751.0
+keys-custom-mode-edit-en.png	While you speak	794.0	235.0	895.2	253.6	1164.0	751.0
+keys-custom-mode-edit-en.png	Right Alt	963.0	236.0	1011.9	252.0	1164.0	751.0
+keys-custom-mode-edit-en.png	+	1024.0	236.0	1032.3	252.0	1164.0	751.0
+keys-custom-mode-edit-en.png	1	1047.0	236.0	1051.9	252.0	1164.0	751.0
+keys-custom-mode-edit-en.png	Runs in	794.0	279.0	839.3	297.6	1164.0	751.0
+keys-custom-mode-edit-en.png	Add app	1021.0	279.0	1073.9	297.6	1164.0	751.0
+keys-custom-mode-edit-en.png	Outlook	806.0	315.0	856.0	333.6	1164.0	751.0
+keys-custom-mode-edit-en.png		864.0	319.0	875.0	330.0	1164.0	751.0
+keys-custom-mode-edit-en.png	Context	794.0	363.0	842.0	381.6	1164.0	751.0
+keys-custom-mode-edit-en.png	Nothing	1018.0	363.0	1068.9	381.6	1164.0	751.0
+keys-custom-mode-edit-en.png	Model	794.0	407.0	833.7	425.6	1164.0	751.0
+keys-custom-mode-edit-en.png	Same as clean-up	965.0	407.0	1073.7	425.6	1164.0	751.0
+keys-custom-mode-edit-en.png	gemini-3.1-flash-lite	794.0	434.0	901.9	450.0	1164.0	751.0
+keys-custom-mode-edit-en.png	Delete mode	794.0	472.0	863.7	488.0	1164.0	751.0
+keys-custom-modes-full-en.png	OpenTypeless	46.0	8.0	121.0	24.0	1164.0	751.0
+keys-custom-modes-full-en.png		16.0	94.0	32.0	110.0	1164.0	751.0
+keys-custom-modes-full-en.png	Home	48.0	93.0	85.5	111.6	1164.0	751.0
+keys-custom-modes-full-en.png		16.0	130.0	32.0	146.0	1164.0	751.0
+keys-custom-modes-full-en.png	History	48.0	129.0	91.9	147.6	1164.0	751.0
+keys-custom-modes-full-en.png	Dictation	48.0	164.0	97.2	180.0	1164.0	751.0
+keys-custom-modes-full-en.png		16.0	194.0	32.0	210.0	1164.0	751.0
+keys-custom-modes-full-en.png	Keys & modes	48.0	193.0	136.6	211.6	1164.0	751.0
+keys-custom-modes-full-en.png		16.0	230.0	32.0	246.0	1164.0	751.0
+keys-custom-modes-full-en.png	Recording & text	48.0	229.0	152.7	247.6	1164.0	751.0
+keys-custom-modes-full-en.png		16.0	266.0	32.0	282.0	1164.0	751.0
+keys-custom-modes-full-en.png	Words	48.0	265.0	87.8	283.6	1164.0	751.0
+keys-custom-modes-full-en.png		16.0	302.0	32.0	318.0	1164.0	751.0
+keys-custom-modes-full-en.png	Style	48.0	301.0	77.2	319.6	1164.0	751.0
+keys-custom-modes-full-en.png		16.0	338.0	32.0	354.0	1164.0	751.0
+keys-custom-modes-full-en.png	Apps	48.0	337.0	79.4	355.6	1164.0	751.0
+keys-custom-modes-full-en.png		16.0	386.0	32.0	402.0	1164.0	751.0
+keys-custom-modes-full-en.png	AI providers	48.0	385.0	122.4	403.6	1164.0	751.0
+keys-custom-modes-full-en.png		16.0	422.0	32.0	438.0	1164.0	751.0
+keys-custom-modes-full-en.png	General	48.0	421.0	95.6	439.6	1164.0	751.0
+keys-custom-modes-full-en.png	Ready · Right Alt	40.0	680.0	141.8	698.6	1164.0	751.0
+keys-custom-modes-full-en.png	OpenTypeless 3.25.0	24.0	713.0	134.0	729.0	1164.0	751.0
+keys-custom-modes-full-en.png		178.0	715.0	191.0	728.0	1164.0	751.0
+keys-custom-modes-full-en.png		202.0	715.0	215.0	728.0	1164.0	751.0
+keys-custom-modes-full-en.png	Keys & modes	273.0	45.0	448.4	78.6	1164.0	751.0
+keys-custom-modes-full-en.png	Dictation shortcut	289.0	103.0	396.4	120.3	1164.0	751.0
+keys-custom-modes-full-en.png	Start dictating	290.0	147.0	376.6	165.6	1164.0	751.0
+keys-custom-modes-full-en.png	Record	513.0	148.0	550.8	164.0	1164.0	751.0
+keys-custom-modes-full-en.png	Right Alt	581.0	148.0	629.9	164.0	1164.0	751.0
+keys-custom-modes-full-en.png	Common keys	290.0	191.0	377.9	209.6	1164.0	751.0
+keys-custom-modes-full-en.png	Right Alt	421.0	191.0	474.7	209.6	1164.0	751.0
+keys-custom-modes-full-en.png	Right Ctrl	503.0	191.0	561.2	209.6	1164.0	751.0
+keys-custom-modes-full-en.png	Right Shift	590.0	191.0	654.4	209.6	1164.0	751.0
+keys-custom-modes-full-en.png	Right Alt	298.0	237.0	346.9	253.0	1164.0	751.0
+keys-custom-modes-full-en.png	Hold to talk · Tap for hands-free	363.0	237.0	535.0	253.0	1164.0	751.0
+keys-custom-modes-full-en.png	Esc	555.0	237.0	572.4	253.0	1164.0	751.0
+keys-custom-modes-full-en.png	Cancel	589.0	237.0	624.9	253.0	1164.0	751.0
+keys-custom-modes-full-en.png		640.0	239.0	653.0	252.0	1164.0	751.0
+keys-custom-modes-full-en.png	Modes	727.0	103.0	767.5	120.3	1164.0	751.0
+keys-custom-modes-full-en.png		728.0	152.0	744.0	168.0	1164.0	751.0
+keys-custom-modes-full-en.png	Dictate	760.0	142.0	803.6	160.6	1164.0	751.0
+keys-custom-modes-full-en.png	Standard clean-up	760.0	161.0	859.2	177.0	1164.0	751.0
+keys-custom-modes-full-en.png	Right Alt	1020.0	152.0	1068.9	168.0	1164.0	751.0
+keys-custom-modes-full-en.png		1095.0	153.0	1108.0	166.0	1164.0	751.0
+keys-custom-modes-full-en.png		728.0	200.0	744.0	216.0	1164.0	751.0
+keys-custom-modes-full-en.png	Ask	760.0	198.0	781.9	216.6	1164.0	751.0
+keys-custom-modes-full-en.png	Not set	999.0	199.0	1044.3	217.6	1164.0	751.0
+keys-custom-modes-full-en.png		1095.0	201.0	1108.0	214.0	1164.0	751.0
+keys-custom-modes-full-en.png		728.0	245.0	744.0	261.0	1164.0	751.0
+keys-custom-modes-full-en.png	Edit selection	760.0	243.0	842.0	261.6	1164.0	751.0
+keys-custom-modes-full-en.png	Right Alt	921.0	245.0	969.9	261.0	1164.0	751.0
+keys-custom-modes-full-en.png	+	982.0	245.0	990.3	261.0	1164.0	751.0
+keys-custom-modes-full-en.png	Ctrl	1003.0	245.0	1022.8	261.0	1164.0	751.0
+keys-custom-modes-full-en.png		1095.0	246.0	1108.0	259.0	1164.0	751.0
+keys-custom-modes-full-en.png		728.0	293.0	744.0	309.0	1164.0	751.0
+keys-custom-modes-full-en.png	Translate	760.0	283.0	814.6	301.6	1164.0	751.0
+keys-custom-modes-full-en.png	→ English	760.0	302.0	812.2	318.0	1164.0	751.0
+keys-custom-modes-full-en.png	Right Alt	915.0	293.0	963.9	309.0	1164.0	751.0
+keys-custom-modes-full-en.png	+	976.0	293.0	984.3	309.0	1164.0	751.0
+keys-custom-modes-full-en.png	Shift	997.0	293.0	1022.8	309.0	1164.0	751.0
+keys-custom-modes-full-en.png		1095.0	294.0	1108.0	307.0	1164.0	751.0
+keys-custom-modes-full-en.png	Your modes · 6 of 6	728.0	339.0	842.9	356.3	1164.0	751.0
+keys-custom-modes-full-en.png		850.0	341.0	863.0	354.0	1164.0	751.0
+keys-custom-modes-full-en.png		728.0	379.0	744.0	395.0	1164.0	751.0
+keys-custom-modes-full-en.png	Email reply	760.0	369.0	827.5	387.6	1164.0	751.0
+keys-custom-modes-full-en.png	In Outlook	760.0	388.0	817.3	404.0	1164.0	751.0
+keys-custom-modes-full-en.png	Ctrl	947.0	379.0	966.8	395.0	1164.0	751.0
+keys-custom-modes-full-en.png	Alt	981.0	379.0	996.8	395.0	1164.0	751.0
+keys-custom-modes-full-en.png	1	1014.0	379.0	1018.9	395.0	1164.0	751.0
+keys-custom-modes-full-en.png		1095.0	380.0	1108.0	393.0	1164.0	751.0
+keys-custom-modes-full-en.png		728.0	427.0	744.0	443.0	1164.0	751.0
+keys-custom-modes-full-en.png	Notes de réunion	760.0	425.0	867.5	443.6	1164.0	751.0
+keys-custom-modes-full-en.png	Ctrl	947.0	427.0	966.8	443.0	1164.0	751.0
+keys-custom-modes-full-en.png	Alt	981.0	427.0	996.8	443.0	1164.0	751.0
+keys-custom-modes-full-en.png	2	1013.0	427.0	1019.7	443.0	1164.0	751.0
+keys-custom-modes-full-en.png		1095.0	428.0	1108.0	441.0	1164.0	751.0
+keys-custom-modes-full-en.png		728.0	472.0	744.0	488.0	1164.0	751.0
+keys-custom-modes-full-en.png	Förmliche E-Mail-Antwort	760.0	470.0	918.7	488.6	1164.0	751.0
+keys-custom-modes-full-en.png	Ctrl	947.0	472.0	966.8	488.0	1164.0	751.0
+keys-custom-modes-full-en.png	Alt	981.0	472.0	996.8	488.0	1164.0	751.0
+keys-custom-modes-full-en.png	3	1013.0	472.0	1019.7	488.0	1164.0	751.0
+keys-custom-modes-full-en.png		1095.0	473.0	1108.0	486.0	1164.0	751.0
+keys-custom-modes-full-en.png		728.0	517.0	744.0	533.0	1164.0	751.0
+keys-custom-modes-full-en.png	Bullet notes	760.0	515.0	832.8	533.6	1164.0	751.0
+keys-custom-modes-full-en.png	Not set	972.0	516.0	1017.3	534.6	1164.0	751.0
+keys-custom-modes-full-en.png		1095.0	518.0	1108.0	531.0	1164.0	751.0
+keys-custom-modes-full-en.png		728.0	562.0	744.0	578.0	1164.0	751.0
+keys-custom-modes-full-en.png	Commit message	760.0	560.0	866.9	578.6	1164.0	751.0
+keys-custom-modes-full-en.png	Not set	972.0	561.0	1017.3	579.6	1164.0	751.0
+keys-custom-modes-full-en.png		1095.0	563.0	1108.0	576.0	1164.0	751.0
+keys-custom-modes-full-en.png		728.0	607.0	744.0	623.0	1164.0	751.0
+keys-custom-modes-full-en.png	Prompt for an AI	760.0	605.0	862.7	623.6	1164.0	751.0
+keys-custom-modes-full-en.png	Not set	972.0	606.0	1017.3	624.6	1164.0	751.0
+keys-custom-modes-full-en.png		1095.0	608.0	1108.0	621.0	1164.0	751.0
+keys-custom-modes-full-en.png		728.0	655.0	744.0	671.0	1164.0	751.0
+keys-custom-modes-full-en.png	6 of 6 modes	760.0	645.0	841.0	663.6	1164.0	751.0
+keys-custom-modes-full-en.png	Delete one to add another	760.0	664.0	903.2	680.0	1164.0	751.0
+keys-custom-modes-full-en.png	Finish and send	289.0	296.0	381.3	313.3	1164.0	751.0
+keys-custom-modes-full-en.png	Send key	290.0	335.0	345.8	353.6	1164.0	751.0
+keys-custom-modes-full-en.png	Off	305.0	367.0	324.3	385.6	1164.0	751.0
+keys-custom-modes-full-en.png	Enter	353.0	367.0	384.9	385.6	1164.0	751.0
+keys-custom-modes-full-en.png	Shift + Enter	413.0	367.0	490.1	385.6	1164.0	751.0
+keys-custom-modes-full-en.png	Ctrl + Enter	519.0	367.0	589.9	385.6	1164.0	751.0
+keys-custom-modes-full-en.png	Press Enter after inserting	290.0	407.0	447.5	425.6	1164.0	751.0
+keys-custom-modes-full-en.png	When you end with the send key, it's pressed instead	290.0	426.0	576.5	442.0	1164.0	751.0
+keys-custom-modes-full-en.png	More shortcuts	289.0	480.0	379.5	497.3	1164.0	751.0
+keys-custom-modes-full-en.png		386.0	482.0	399.0	495.0	1164.0	751.0
+keys-custom-modes-full-en.png	Paste last dictation	290.0	524.0	405.6	542.6	1164.0	751.0
+keys-custom-modes-full-en.png	Not set	611.0	524.0	656.3	542.6	1164.0	751.0
+keys-custom-modes-full-en.png	Open Scratchpad	290.0	568.0	396.5	586.6	1164.0	751.0
+keys-custom-modes-full-en.png	Not set	611.0	568.0	656.3	586.6	1164.0	751.0
+keys-custom-modes-full-en.png	Undo last insertion	290.0	612.0	406.6	630.6	1164.0	751.0
+keys-custom-modes-full-en.png	Not set	611.0	612.0	656.3	630.6	1164.0	751.0
+onboarding-en-1.png	OpenTypeless	244.0	66.0	420.7	99.6	624.0	611.0
+onboarding-en-1.png	Hold a key and speak. Let go, and clean text appears at your cursor.	63.0	108.0	561.1	161.2	624.0	611.0
+onboarding-en-1.png		73.0	252.0	89.0	268.0	624.0	611.0
+onboarding-en-1.png	um so I think we should, uh, ship it Friday	109.0	250.0	364.1	268.6	624.0	611.0
+onboarding-en-1.png		73.0	283.0	89.0	299.0	624.0	611.0
+onboarding-en-1.png	I think we should ship it Friday.	109.0	281.0	313.1	303.0	624.0	611.0
+onboarding-en-1.png		153.0	372.0	164.0	383.0	624.0	611.0
+onboarding-en-1.png	Hold to talk	168.0	369.0	231.7	385.0	624.0	611.0
+onboarding-en-1.png		256.0	372.0	267.0	383.0	624.0	611.0
+onboarding-en-1.png	AI clean-up	271.0	369.0	332.8	385.0	624.0	611.0
+onboarding-en-1.png		357.0	372.0	368.0	383.0	624.0	611.0
+onboarding-en-1.png	Open source · MIT	372.0	369.0	470.7	385.0	624.0	611.0
+onboarding-en-1.png	Skip the tour	44.0	552.0	123.4	570.6	624.0	611.0
+onboarding-en-1.png	Continue	492.0	552.0	548.1	570.6	624.0	611.0
+onboarding-en-2.png	Connect a provider	190.0	66.0	434.6	99.6	624.0	611.0
+onboarding-en-2.png	Your recording goes to a provider you choose, with your own API key. OpenRouter is recommended: one key covers both transcription and clean-up.	58.0	108.0	566.4	145.2	624.0	611.0
+onboarding-en-2.png	OpenRouter	55.0	209.0	132.1	227.6	624.0	611.0
+onboarding-en-2.png	Recommended	53.0	230.0	134.6	246.0	624.0	611.0
+onboarding-en-2.png	OpenAI	178.0	209.0	226.1	227.6	624.0	611.0
+onboarding-en-2.png	Groq	296.0	209.0	327.7	227.6	624.0	611.0
+onboarding-en-2.png	SiliconFlow	385.0	209.0	456.3	227.6	624.0	611.0
+onboarding-en-2.png		522.0	179.0	538.0	195.0	624.0	611.0
+onboarding-en-2.png	On-device	497.0	209.0	562.0	227.6	624.0	611.0
+onboarding-en-2.png	No key	511.0	230.0	549.1	246.0	624.0	611.0
+onboarding-en-2.png	Paste your API key	58.0	285.0	187.4	314.6	624.0	611.0
+onboarding-en-2.png	Paste	522.0	290.0	554.5	308.6	624.0	611.0
+onboarding-en-2.png	No key yet?	57.0	338.0	120.5	354.0	624.0	611.0
+onboarding-en-2.png	Create one at OpenRouter	126.0	338.0	267.8	354.0	624.0	611.0
+onboarding-en-2.png		272.0	341.0	283.0	352.0	624.0	611.0
+onboarding-en-2.png		63.0	397.0	79.0	413.0	624.0	611.0
+onboarding-en-2.png	Speech to text	93.0	396.0	181.6	414.6	624.0	611.0
+onboarding-en-2.png	microsoft/mai-transcribe-2	416.0	397.0	562.1	413.0	624.0	611.0
+onboarding-en-2.png		63.0	446.0	79.0	462.0	624.0	611.0
+onboarding-en-2.png	Clean-up	93.0	445.0	149.2	463.6	624.0	611.0
+onboarding-en-2.png	google/gemini-3.1-flash-lite	412.0	446.0	563.0	462.0	624.0	611.0
+onboarding-en-2.png	You can change them any time in Settings → AI providers.	48.0	487.0	359.7	503.0	624.0	611.0
+onboarding-en-2.png	Set up later	44.0	552.0	114.8	570.6	624.0	611.0
+onboarding-en-2.png	Continue	492.0	552.0	548.1	570.6	624.0	611.0
+onboarding-en-3.png	Try it out	256.0	66.0	368.7	99.6	624.0	611.0
+onboarding-en-3.png	Click in the box below, hold Right Alt and say something. Let go, and your words appear here.	64.0	108.0	560.9	145.2	624.0	611.0
+onboarding-en-3.png	Alt	302.0	180.0	322.7	201.3	624.0	611.0
+onboarding-en-3.png	Right	298.0	204.0	326.7	220.0	624.0	611.0
+onboarding-en-3.png	Continue	492.0	552.0	548.1	570.6	624.0	611.0
+onboarding-en-4.png	You're all set	232.0	66.0	391.2	99.6	624.0	611.0
+onboarding-en-4.png	OpenTypeless waits in the system tray. Hold Right Alt in any app to dictate.	81.0	108.0	542.7	126.6	624.0	611.0
+onboarding-en-4.png	Alt	93.0	176.0	113.7	197.3	624.0	611.0
+onboarding-en-4.png	Right	89.0	200.0	117.7	216.0	624.0	611.0
+onboarding-en-4.png	Hold to talk	161.0	175.0	236.2	193.6	624.0	611.0
+onboarding-en-4.png	Hold the shortcut while you speak; release to clean up and insert	161.0	196.0	559.5	214.6	624.0	611.0
+onboarding-en-4.png	Alt	93.0	261.0	113.7	282.3	624.0	611.0
+onboarding-en-4.png	Right	89.0	285.0	117.7	301.0	624.0	611.0
+onboarding-en-4.png	Tap once: hands-free	161.0	262.0	293.1	280.6	624.0	611.0
+onboarding-en-4.png	For long dictation — press again when done	161.0	283.0	434.8	301.6	624.0	611.0
+onboarding-en-4.png	Esc	92.0	357.0	114.8	378.3	624.0	611.0
+onboarding-en-4.png	Esc to cancel	161.0	349.0	241.7	367.6	624.0	611.0
+onboarding-en-4.png	Cancel any time while recording or processing	161.0	370.0	445.5	388.6	624.0	611.0
+onboarding-en-4.png	More:	119.0	438.0	150.5	454.0	624.0	611.0
+onboarding-en-4.png		159.0	441.0	170.0	452.0	624.0	611.0
+onboarding-en-4.png	Ask	174.0	438.0	193.2	454.0	624.0	611.0
+onboarding-en-4.png	·	202.0	438.0	204.7	454.0	624.0	611.0
+onboarding-en-4.png		213.0	441.0	224.0	452.0	624.0	611.0
+onboarding-en-4.png	Translate	228.0	438.0	276.1	454.0	624.0	611.0
+onboarding-en-4.png	·	285.0	438.0	287.7	454.0	624.0	611.0
+onboarding-en-4.png		296.0	441.0	307.0	452.0	624.0	611.0
+onboarding-en-4.png	Edit selection	311.0	438.0	383.2	454.0	624.0	611.0
+onboarding-en-4.png	·	392.0	438.0	394.7	454.0	624.0	611.0
+onboarding-en-4.png		404.0	441.0	415.0	452.0	624.0	611.0
+onboarding-en-4.png	Your modes	419.0	438.0	483.1	454.0	624.0	611.0
+onboarding-en-4.png	—	493.0	438.0	505.1	454.0	624.0	611.0
+onboarding-en-4.png	Set them up in Keys & modes ›	228.0	460.0	395.2	476.0	624.0	611.0
+onboarding-en-4.png	Start dictating	472.0	552.0	558.6	570.6	624.0	611.0
+onboarding-en-3-permission.png	Try it out	256.0	66.0	368.7	99.6	624.0	611.0
+onboarding-en-3-permission.png	Click in the box below, hold Right Alt and say something. Let go, and your words appear here.	64.0	108.0	560.9	145.2	624.0	611.0
+onboarding-en-3-permission.png		63.0	183.0	79.0	199.0	624.0	611.0
+onboarding-en-3-permission.png	Microphone	93.0	173.0	168.1	191.6	624.0	611.0
+onboarding-en-3-permission.png	To record your voice	93.0	193.0	203.2	209.0	624.0	611.0
+onboarding-en-3-permission.png	Grant…	506.0	181.0	550.5	199.6	624.0	611.0
+onboarding-en-3-permission.png	Alt	302.0	254.0	322.7	275.3	624.0	611.0
+onboarding-en-3-permission.png	Right	298.0	278.0	326.7	294.0	624.0	611.0
+onboarding-en-3-permission.png	Continue	492.0	552.0	548.1	570.6	624.0	611.0
+popover-en.png	OpenTypeless	46.0	23.0	133.9	41.6	340.0	688.0
+popover-en.png		298.0	22.0	318.0	42.0	340.0	688.0
+popover-en.png	Hold	75.0	77.0	105.7	95.6	340.0	688.0
+popover-en.png	Right Alt	122.0	78.0	170.9	94.0	340.0	688.0
+popover-en.png	and speak	187.0	77.0	251.3	95.6	340.0	688.0
+popover-en.png	Tap once for hands-⁠free · Esc to cancel	75.0	103.0	282.1	119.0	340.0	688.0
+popover-en.png	Today · 433 words · 1 min saved	75.0	123.0	244.2	139.0	340.0	688.0
+popover-en.png	Recent	24.0	164.0	61.7	180.0	340.0	688.0
+popover-en.png	Click to copy	246.0	164.0	315.5	180.0	340.0	688.0
+popover-en.png	Let's move the launch review to Friday at 3, and invite the design team.	24.0	188.0	256.1	206.6	340.0	688.0
+popover-en.png	12:20 AM	266.0	190.0	315.1	206.0	340.0	688.0
+popover-en.png	我想在设置页加一个 toggle，用户可以在 light mode 和 dark mode 之间切换，默认跟随 system。	24.0	216.0	246.2	234.6	340.0	688.0
+popover-en.png	Yesterday	264.0	218.0	315.8	234.0	340.0	688.0
+popover-en.png	A few things for the release: Update the changelog · Tag the build · Post the notes in the channel	24.0	244.0	255.3	262.6	340.0	688.0
+popover-en.png	Yesterday	264.0	246.0	315.8	262.0	340.0	688.0
+popover-en.png		29.0	298.0	45.0	314.0	340.0	688.0
+popover-en.png	Ask	53.0	288.0	74.9	306.6	340.0	688.0
+popover-en.png	Set a key	53.0	307.0	101.5	323.0	340.0	688.0
+popover-en.png		187.0	298.0	203.0	314.0	340.0	688.0
+popover-en.png	Edit selection	211.0	288.0	293.0	306.6	340.0	688.0
+popover-en.png	Right Alt + Ctrl	211.0	307.0	292.0	323.0	340.0	688.0
+popover-en.png		29.0	359.0	45.0	375.0	340.0	688.0
+popover-en.png	Translate	53.0	349.0	107.6	367.6	340.0	688.0
+popover-en.png	+ Shift → English	53.0	368.0	144.7	384.0	340.0	688.0
+popover-en.png		187.0	359.0	203.0	375.0	340.0	688.0
+popover-en.png	Live preview	211.0	349.0	286.8	367.6	340.0	688.0
+popover-en.png	While you speak	211.0	368.0	299.7	384.0	340.0	688.0
+popover-en.png		29.0	412.0	45.0	428.0	340.0	688.0
+popover-en.png	Your modes · 3	53.0	410.0	144.4	428.6	340.0	688.0
+popover-en.png	Runs in Outlook	224.0	412.0	310.8	428.0	340.0	688.0
+popover-en.png	Email reply	53.0	445.0	120.5	463.6	340.0	688.0
+popover-en.png	Ctrl	232.0	446.0	251.8	462.0	340.0	688.0
+popover-en.png	Alt	266.0	446.0	281.8	462.0	340.0	688.0
+popover-en.png	1	299.0	446.0	303.9	462.0	340.0	688.0
+popover-en.png	Notes de réunion	53.0	480.0	160.5	498.6	340.0	688.0
+popover-en.png	Ctrl	232.0	481.0	251.8	497.0	340.0	688.0
+popover-en.png	Alt	266.0	481.0	281.8	497.0	340.0	688.0
+popover-en.png	2	298.0	481.0	304.7	497.0	340.0	688.0
+popover-en.png	Förmliche E-Mail-Antwort	53.0	515.0	211.7	533.6	340.0	688.0
+popover-en.png	Ctrl	232.0	516.0	251.8	532.0	340.0	688.0
+popover-en.png	Alt	266.0	516.0	281.8	532.0	340.0	688.0
+popover-en.png	3	298.0	516.0	304.7	532.0	340.0	688.0
+popover-en.png		29.0	565.0	45.0	581.0	340.0	688.0
+popover-en.png	Clean-up	53.0	563.0	109.2	581.6	340.0	688.0
+popover-en.png	Off	48.0	596.0	64.9	612.0	340.0	688.0
+popover-en.png	Light	100.0	596.0	127.2	612.0	340.0	688.0
+popover-en.png	Standard	163.0	596.0	211.6	612.0	340.0	688.0
+popover-en.png	Polished	247.0	596.0	292.5	612.0	340.0	688.0
+popover-en.png		16.0	656.0	32.0	672.0	340.0	688.0
+popover-en.png		52.0	656.0	68.0	672.0	340.0	688.0
+popover-en.png		88.0	656.0	104.0	672.0	340.0	688.0
+popover-en.png		308.0	656.0	324.0	672.0	340.0	688.0
+popover-en-recording.png	OpenTypeless	46.0	23.0	133.9	41.6	340.0	688.0
+popover-en-recording.png		298.0	22.0	318.0	42.0	340.0	688.0
+popover-en-recording.png	Recording	75.0	77.0	139.6	95.6	340.0	688.0
+popover-en-recording.png	0:07	148.0	77.0	174.4	95.6	340.0	688.0
+popover-en-recording.png	Release to finish · Esc to cancel	75.0	103.0	241.2	119.0	340.0	688.0
+popover-en-recording.png	Today · 433 words · 1 min saved	75.0	123.0	244.2	139.0	340.0	688.0
+popover-en-recording.png	Recent	24.0	164.0	61.7	180.0	340.0	688.0
+popover-en-recording.png	Click to copy	246.0	164.0	315.5	180.0	340.0	688.0
+popover-en-recording.png	Let's move the launch review to Friday at 3, and invite the design team.	24.0	188.0	256.1	206.6	340.0	688.0
+popover-en-recording.png	12:20 AM	266.0	190.0	315.1	206.0	340.0	688.0
+popover-en-recording.png	我想在设置页加一个 toggle，用户可以在 light mode 和 dark mode 之间切换，默认跟随 system。	24.0	216.0	246.2	234.6	340.0	688.0
+popover-en-recording.png	Yesterday	264.0	218.0	315.8	234.0	340.0	688.0
+popover-en-recording.png	A few things for the release: Update the changelog · Tag the build · Post the notes in the channel	24.0	244.0	255.3	262.6	340.0	688.0
+popover-en-recording.png	Yesterday	264.0	246.0	315.8	262.0	340.0	688.0
+popover-en-recording.png		29.0	298.0	45.0	314.0	340.0	688.0
+popover-en-recording.png	Ask	53.0	288.0	74.9	306.6	340.0	688.0
+popover-en-recording.png	Set a key	53.0	307.0	101.5	323.0	340.0	688.0
+popover-en-recording.png		187.0	298.0	203.0	314.0	340.0	688.0
+popover-en-recording.png	Edit selection	211.0	288.0	293.0	306.6	340.0	688.0
+popover-en-recording.png	Right Alt + Ctrl	211.0	307.0	292.0	323.0	340.0	688.0
+popover-en-recording.png		29.0	359.0	45.0	375.0	340.0	688.0
+popover-en-recording.png	Translate	53.0	349.0	107.6	367.6	340.0	688.0
+popover-en-recording.png	+ Shift → English	53.0	368.0	144.7	384.0	340.0	688.0
+popover-en-recording.png		187.0	359.0	203.0	375.0	340.0	688.0
+popover-en-recording.png	Live preview	211.0	349.0	286.8	367.6	340.0	688.0
+popover-en-recording.png	While you speak	211.0	368.0	299.7	384.0	340.0	688.0
+popover-en-recording.png		29.0	412.0	45.0	428.0	340.0	688.0
+popover-en-recording.png	Your modes · 3	53.0	410.0	144.4	428.6	340.0	688.0
+popover-en-recording.png	Runs in Outlook	224.0	412.0	310.8	428.0	340.0	688.0
+popover-en-recording.png	Email reply	53.0	445.0	120.5	463.6	340.0	688.0
+popover-en-recording.png	Ctrl	232.0	446.0	251.8	462.0	340.0	688.0
+popover-en-recording.png	Alt	266.0	446.0	281.8	462.0	340.0	688.0
+popover-en-recording.png	1	299.0	446.0	303.9	462.0	340.0	688.0
+popover-en-recording.png	Notes de réunion	53.0	480.0	160.5	498.6	340.0	688.0
+popover-en-recording.png	Ctrl	232.0	481.0	251.8	497.0	340.0	688.0
+popover-en-recording.png	Alt	266.0	481.0	281.8	497.0	340.0	688.0
+popover-en-recording.png	2	298.0	481.0	304.7	497.0	340.0	688.0
+popover-en-recording.png	Förmliche E-Mail-Antwort	53.0	515.0	211.7	533.6	340.0	688.0
+popover-en-recording.png	Ctrl	232.0	516.0	251.8	532.0	340.0	688.0
+popover-en-recording.png	Alt	266.0	516.0	281.8	532.0	340.0	688.0
+popover-en-recording.png	3	298.0	516.0	304.7	532.0	340.0	688.0
+popover-en-recording.png		29.0	565.0	45.0	581.0	340.0	688.0
+popover-en-recording.png	Clean-up	53.0	563.0	109.2	581.6	340.0	688.0
+popover-en-recording.png	Off	48.0	596.0	64.9	612.0	340.0	688.0
+popover-en-recording.png	Light	100.0	596.0	127.2	612.0	340.0	688.0
+popover-en-recording.png	Standard	163.0	596.0	211.6	612.0	340.0	688.0
+popover-en-recording.png	Polished	247.0	596.0	292.5	612.0	340.0	688.0
+popover-en-recording.png		16.0	656.0	32.0	672.0	340.0	688.0
+popover-en-recording.png		52.0	656.0	68.0	672.0	340.0	688.0
+popover-en-recording.png		88.0	656.0	104.0	672.0	340.0	688.0
+popover-en-recording.png		308.0	656.0	324.0	672.0	340.0	688.0
+popover-en-processing.png	OpenTypeless	46.0	23.0	133.9	41.6	340.0	688.0
+popover-en-processing.png		298.0	22.0	318.0	42.0	340.0	688.0
+popover-en-processing.png	Processing	75.0	77.0	143.1	95.6	340.0	688.0
+popover-en-processing.png	Transcribing… · Esc to cancel	75.0	103.0	228.2	119.0	340.0	688.0
+popover-en-processing.png	Today · 433 words · 1 min saved	75.0	123.0	244.2	139.0	340.0	688.0
+popover-en-processing.png	Recent	24.0	164.0	61.7	180.0	340.0	688.0
+popover-en-processing.png	Click to copy	246.0	164.0	315.5	180.0	340.0	688.0
+popover-en-processing.png	Let's move the launch review to Friday at 3, and invite the design team.	24.0	188.0	256.1	206.6	340.0	688.0
+popover-en-processing.png	12:20 AM	266.0	190.0	315.1	206.0	340.0	688.0
+popover-en-processing.png	我想在设置页加一个 toggle，用户可以在 light mode 和 dark mode 之间切换，默认跟随 system。	24.0	216.0	246.2	234.6	340.0	688.0
+popover-en-processing.png	Yesterday	264.0	218.0	315.8	234.0	340.0	688.0
+popover-en-processing.png	A few things for the release: Update the changelog · Tag the build · Post the notes in the channel	24.0	244.0	255.3	262.6	340.0	688.0
+popover-en-processing.png	Yesterday	264.0	246.0	315.8	262.0	340.0	688.0
+popover-en-processing.png		29.0	298.0	45.0	314.0	340.0	688.0
+popover-en-processing.png	Ask	53.0	288.0	74.9	306.6	340.0	688.0
+popover-en-processing.png	Set a key	53.0	307.0	101.5	323.0	340.0	688.0
+popover-en-processing.png		187.0	298.0	203.0	314.0	340.0	688.0
+popover-en-processing.png	Edit selection	211.0	288.0	293.0	306.6	340.0	688.0
+popover-en-processing.png	Right Alt + Ctrl	211.0	307.0	292.0	323.0	340.0	688.0
+popover-en-processing.png		29.0	359.0	45.0	375.0	340.0	688.0
+popover-en-processing.png	Translate	53.0	349.0	107.6	367.6	340.0	688.0
+popover-en-processing.png	+ Shift → English	53.0	368.0	144.7	384.0	340.0	688.0
+popover-en-processing.png		187.0	359.0	203.0	375.0	340.0	688.0
+popover-en-processing.png	Live preview	211.0	349.0	286.8	367.6	340.0	688.0
+popover-en-processing.png	While you speak	211.0	368.0	299.7	384.0	340.0	688.0
+popover-en-processing.png		29.0	412.0	45.0	428.0	340.0	688.0
+popover-en-processing.png	Your modes · 3	53.0	410.0	144.4	428.6	340.0	688.0
+popover-en-processing.png	Runs in Outlook	224.0	412.0	310.8	428.0	340.0	688.0
+popover-en-processing.png	Email reply	53.0	445.0	120.5	463.6	340.0	688.0
+popover-en-processing.png	Ctrl	232.0	446.0	251.8	462.0	340.0	688.0
+popover-en-processing.png	Alt	266.0	446.0	281.8	462.0	340.0	688.0
+popover-en-processing.png	1	299.0	446.0	303.9	462.0	340.0	688.0
+popover-en-processing.png	Notes de réunion	53.0	480.0	160.5	498.6	340.0	688.0
+popover-en-processing.png	Ctrl	232.0	481.0	251.8	497.0	340.0	688.0
+popover-en-processing.png	Alt	266.0	481.0	281.8	497.0	340.0	688.0
+popover-en-processing.png	2	298.0	481.0	304.7	497.0	340.0	688.0
+popover-en-processing.png	Förmliche E-Mail-Antwort	53.0	515.0	211.7	533.6	340.0	688.0
+popover-en-processing.png	Ctrl	232.0	516.0	251.8	532.0	340.0	688.0
+popover-en-processing.png	Alt	266.0	516.0	281.8	532.0	340.0	688.0
+popover-en-processing.png	3	298.0	516.0	304.7	532.0	340.0	688.0
+popover-en-processing.png		29.0	565.0	45.0	581.0	340.0	688.0
+popover-en-processing.png	Clean-up	53.0	563.0	109.2	581.6	340.0	688.0
+popover-en-processing.png	Off	48.0	596.0	64.9	612.0	340.0	688.0
+popover-en-processing.png	Light	100.0	596.0	127.2	612.0	340.0	688.0
+popover-en-processing.png	Standard	163.0	596.0	211.6	612.0	340.0	688.0
+popover-en-processing.png	Polished	247.0	596.0	292.5	612.0	340.0	688.0
+popover-en-processing.png		16.0	656.0	32.0	672.0	340.0	688.0
+popover-en-processing.png		52.0	656.0	68.0	672.0	340.0	688.0
+popover-en-processing.png		88.0	656.0	104.0	672.0	340.0	688.0
+popover-en-processing.png		308.0	656.0	324.0	672.0	340.0	688.0
+popover-en-ask.png	OpenTypeless	46.0	23.0	133.9	41.6	340.0	688.0
+popover-en-ask.png		298.0	22.0	318.0	42.0	340.0	688.0
+popover-en-ask.png	Hold	75.0	77.0	105.7	95.6	340.0	688.0
+popover-en-ask.png	Right Alt	122.0	78.0	170.9	94.0	340.0	688.0
+popover-en-ask.png	and speak	187.0	77.0	251.3	95.6	340.0	688.0
+popover-en-ask.png	Tap once for hands-⁠free · Esc to cancel	75.0	103.0	282.1	119.0	340.0	688.0
+popover-en-ask.png	Today · 433 words · 1 min saved	75.0	123.0	244.2	139.0	340.0	688.0
+popover-en-ask.png	Recent	24.0	164.0	61.7	180.0	340.0	688.0
+popover-en-ask.png	Click to copy	246.0	164.0	315.5	180.0	340.0	688.0
+popover-en-ask.png	Let's move the launch review to Friday at 3, and invite the design team.	24.0	188.0	256.1	206.6	340.0	688.0
+popover-en-ask.png	12:20 AM	266.0	190.0	315.1	206.0	340.0	688.0
+popover-en-ask.png	我想在设置页加一个 toggle，用户可以在 light mode 和 dark mode 之间切换，默认跟随 system。	24.0	216.0	246.2	234.6	340.0	688.0
+popover-en-ask.png	Yesterday	264.0	218.0	315.8	234.0	340.0	688.0
+popover-en-ask.png	A few things for the release: Update the changelog · Tag the build · Post the notes in the channel	24.0	244.0	255.3	262.6	340.0	688.0
+popover-en-ask.png	Yesterday	264.0	246.0	315.8	262.0	340.0	688.0
+popover-en-ask.png		29.0	298.0	45.0	314.0	340.0	688.0
+popover-en-ask.png	Ask	53.0	288.0	74.9	306.6	340.0	688.0
+popover-en-ask.png	Right Ctrl	53.0	307.0	104.1	323.0	340.0	688.0
+popover-en-ask.png		187.0	298.0	203.0	314.0	340.0	688.0
+popover-en-ask.png	Edit selection	211.0	288.0	293.0	306.6	340.0	688.0
+popover-en-ask.png	Right Alt + Ctrl	211.0	307.0	292.0	323.0	340.0	688.0
+popover-en-ask.png		29.0	359.0	45.0	375.0	340.0	688.0
+popover-en-ask.png	Translate	53.0	349.0	107.6	367.6	340.0	688.0
+popover-en-ask.png	+ Shift → English	53.0	368.0	144.7	384.0	340.0	688.0
+popover-en-ask.png		187.0	359.0	203.0	375.0	340.0	688.0
+popover-en-ask.png	Live preview	211.0	349.0	286.8	367.6	340.0	688.0
+popover-en-ask.png	While you speak	211.0	368.0	299.7	384.0	340.0	688.0
+popover-en-ask.png		29.0	412.0	45.0	428.0	340.0	688.0
+popover-en-ask.png	Your modes · 3	53.0	410.0	144.4	428.6	340.0	688.0
+popover-en-ask.png	Runs in Outlook	224.0	412.0	310.8	428.0	340.0	688.0
+popover-en-ask.png	Email reply	53.0	445.0	120.5	463.6	340.0	688.0
+popover-en-ask.png	Ctrl	232.0	446.0	251.8	462.0	340.0	688.0
+popover-en-ask.png	Alt	266.0	446.0	281.8	462.0	340.0	688.0
+popover-en-ask.png	1	299.0	446.0	303.9	462.0	340.0	688.0
+popover-en-ask.png	Notes de réunion	53.0	480.0	160.5	498.6	340.0	688.0
+popover-en-ask.png	Ctrl	232.0	481.0	251.8	497.0	340.0	688.0
+popover-en-ask.png	Alt	266.0	481.0	281.8	497.0	340.0	688.0
+popover-en-ask.png	2	298.0	481.0	304.7	497.0	340.0	688.0
+popover-en-ask.png	Förmliche E-Mail-Antwort	53.0	515.0	211.7	533.6	340.0	688.0
+popover-en-ask.png	Ctrl	232.0	516.0	251.8	532.0	340.0	688.0
+popover-en-ask.png	Alt	266.0	516.0	281.8	532.0	340.0	688.0
+popover-en-ask.png	3	298.0	516.0	304.7	532.0	340.0	688.0
+popover-en-ask.png		29.0	565.0	45.0	581.0	340.0	688.0
+popover-en-ask.png	Clean-up	53.0	563.0	109.2	581.6	340.0	688.0
+popover-en-ask.png	Off	48.0	596.0	64.9	612.0	340.0	688.0
+popover-en-ask.png	Light	100.0	596.0	127.2	612.0	340.0	688.0
+popover-en-ask.png	Standard	163.0	596.0	211.6	612.0	340.0	688.0
+popover-en-ask.png	Polished	247.0	596.0	292.5	612.0	340.0	688.0
+popover-en-ask.png		16.0	656.0	32.0	672.0	340.0	688.0
+popover-en-ask.png		52.0	656.0	68.0	672.0	340.0	688.0
+popover-en-ask.png		88.0	656.0	104.0	672.0	340.0	688.0
+popover-en-ask.png		308.0	656.0	324.0	672.0	340.0	688.0
+popover-en-modes.png	OpenTypeless	46.0	23.0	133.9	41.6	340.0	713.0
+popover-en-modes.png		298.0	22.0	318.0	42.0	340.0	713.0
+popover-en-modes.png	Hold	75.0	77.0	105.7	95.6	340.0	713.0
+popover-en-modes.png	Right Alt	122.0	78.0	170.9	94.0	340.0	713.0
+popover-en-modes.png	and speak	187.0	77.0	251.3	95.6	340.0	713.0
+popover-en-modes.png	Tap once for hands-⁠free · Esc to cancel	75.0	103.0	282.1	119.0	340.0	713.0
+popover-en-modes.png	Today · 433 words · 1 min saved	75.0	123.0	244.2	139.0	340.0	713.0
+popover-en-modes.png	Recent	24.0	164.0	61.7	180.0	340.0	713.0
+popover-en-modes.png	Click to copy	246.0	164.0	315.5	180.0	340.0	713.0
+popover-en-modes.png	Let's move the launch review to Friday at 3, and invite the design team.	24.0	188.0	256.1	206.6	340.0	713.0
+popover-en-modes.png	12:20 AM	266.0	190.0	315.1	206.0	340.0	713.0
+popover-en-modes.png	我想在设置页加一个 toggle，用户可以在 light mode 和 dark mode 之间切换，默认跟随 system。	24.0	216.0	246.2	234.6	340.0	713.0
+popover-en-modes.png	Yesterday	264.0	218.0	315.8	234.0	340.0	713.0
+popover-en-modes.png	A few things for the release: Update the changelog · Tag the build · Post the notes in the channel	24.0	244.0	255.3	262.6	340.0	713.0
+popover-en-modes.png	Yesterday	264.0	246.0	315.8	262.0	340.0	713.0
+popover-en-modes.png		29.0	298.0	45.0	314.0	340.0	713.0
+popover-en-modes.png	Ask	53.0	288.0	74.9	306.6	340.0	713.0
+popover-en-modes.png	Set a key	53.0	307.0	101.5	323.0	340.0	713.0
+popover-en-modes.png		187.0	298.0	203.0	314.0	340.0	713.0
+popover-en-modes.png	Edit selection	211.0	288.0	293.0	306.6	340.0	713.0
+popover-en-modes.png	Right Alt + Ctrl	211.0	307.0	292.0	323.0	340.0	713.0
+popover-en-modes.png		29.0	359.0	45.0	375.0	340.0	713.0
+popover-en-modes.png	Translate	53.0	349.0	107.6	367.6	340.0	713.0
+popover-en-modes.png	+ Shift → English	53.0	368.0	144.7	384.0	340.0	713.0
+popover-en-modes.png		187.0	359.0	203.0	375.0	340.0	713.0
+popover-en-modes.png	Live preview	211.0	349.0	286.8	367.6	340.0	713.0
+popover-en-modes.png	While you speak	211.0	368.0	299.7	384.0	340.0	713.0
+popover-en-modes.png		29.0	412.0	45.0	428.0	340.0	713.0
+popover-en-modes.png	Your modes · 6	53.0	410.0	144.4	428.6	340.0	713.0
+popover-en-modes.png	Runs in Outlook	224.0	412.0	310.8	428.0	340.0	713.0
+popover-en-modes.png	Email reply	53.0	445.0	120.5	463.6	340.0	713.0
+popover-en-modes.png	Ctrl	232.0	446.0	251.8	462.0	340.0	713.0
+popover-en-modes.png	Alt	266.0	446.0	281.8	462.0	340.0	713.0
+popover-en-modes.png	1	299.0	446.0	303.9	462.0	340.0	713.0
+popover-en-modes.png	Notes de réunion	53.0	480.0	160.5	498.6	340.0	713.0
+popover-en-modes.png	Ctrl	232.0	481.0	251.8	497.0	340.0	713.0
+popover-en-modes.png	Alt	266.0	481.0	281.8	497.0	340.0	713.0
+popover-en-modes.png	2	298.0	481.0	304.7	497.0	340.0	713.0
+popover-en-modes.png	Förmliche E-Mail-Antwort	53.0	515.0	211.7	533.6	340.0	713.0
+popover-en-modes.png	Ctrl	232.0	516.0	251.8	532.0	340.0	713.0
+popover-en-modes.png	Alt	266.0	516.0	281.8	532.0	340.0	713.0
+popover-en-modes.png	3	298.0	516.0	304.7	532.0	340.0	713.0
+popover-en-modes.png	All modes ›	53.0	546.0	113.9	562.0	340.0	713.0
+popover-en-modes.png		29.0	590.0	45.0	606.0	340.0	713.0
+popover-en-modes.png	Clean-up	53.0	588.0	109.2	606.6	340.0	713.0
+popover-en-modes.png	Off	48.0	621.0	64.9	637.0	340.0	713.0
+popover-en-modes.png	Light	100.0	621.0	127.2	637.0	340.0	713.0
+popover-en-modes.png	Standard	163.0	621.0	211.6	637.0	340.0	713.0
+popover-en-modes.png	Polished	247.0	621.0	292.5	637.0	340.0	713.0
+popover-en-modes.png		16.0	681.0	32.0	697.0	340.0	713.0
+popover-en-modes.png		52.0	681.0	68.0	697.0	340.0	713.0
+popover-en-modes.png		88.0	681.0	104.0	697.0	340.0	713.0
+popover-en-modes.png		308.0	681.0	324.0	697.0	340.0	713.0

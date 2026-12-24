@@ -1,0 +1,96 @@
+73 trimmed text(s) in trimmed.txt
+0 text(s) broken inside a word in wordbreaks.txt
+0 squeezed text(s) in squeezed.txt
+0 clipped text(s) in clipped.txt
+en: work area 1920 × 1032 px at (0, 0), scale 1
+wide-en-home: asked 1600 × 1000 DIP; window 1600 × 1000 px, client 1584 × 992 px
+default-en-home: asked 1180 × 760 DIP; window 1180 × 760 px, client 1164 × 752 px
+settings-en-home: asked 960 × 660 DIP; window 960 × 660 px, client 944 × 652 px
+narrow-en-home: asked 860 × 540 DIP; window 860 × 540 px, client 844 × 532 px
+wide-en-history: asked 1600 × 1000 DIP; window 1600 × 1000 px, client 1584 × 992 px
+default-en-history: asked 1180 × 760 DIP; window 1180 × 760 px, client 1164 × 752 px
+settings-en-history: asked 960 × 660 DIP; window 960 × 660 px, client 944 × 652 px
+narrow-en-history: asked 860 × 540 DIP; window 860 × 540 px, client 844 × 532 px
+wide-en-keys: asked 1600 × 1000 DIP; window 1600 × 1000 px, client 1584 × 992 px
+default-en-keys: asked 1180 × 760 DIP; window 1180 × 760 px, client 1164 × 752 px
+settings-en-keys: asked 960 × 660 DIP; window 960 × 660 px, client 944 × 652 px
+bottom-en-keys.png: scrolled to 489 of 489 DIP
+narrow-en-keys: asked 860 × 540 DIP; window 860 × 540 px, client 844 × 532 px
+wide-en-recording: asked 1600 × 1000 DIP; window 1600 × 1000 px, client 1584 × 992 px
+default-en-recording: asked 1180 × 760 DIP; window 1180 × 760 px, client 1164 × 752 px
+settings-en-recording: asked 960 × 660 DIP; window 960 × 660 px, client 944 × 652 px
+bottom-en-recording.png: scrolled to 353 of 353 DIP
+narrow-en-recording: asked 860 × 540 DIP; window 860 × 540 px, client 844 × 532 px
+wide-en-words: asked 1600 × 1000 DIP; window 1600 × 1000 px, client 1584 × 992 px
+default-en-words: asked 1180 × 760 DIP; window 1180 × 760 px, client 1164 × 752 px
+settings-en-words: asked 960 × 660 DIP; window 960 × 660 px, client 944 × 652 px
+narrow-en-words: asked 860 × 540 DIP; window 860 × 540 px, client 844 × 532 px
+wide-en-style: asked 1600 × 1000 DIP; window 1600 × 1000 px, client 1584 × 992 px
+default-en-style: asked 1180 × 760 DIP; window 1180 × 760 px, client 1164 × 752 px
+settings-en-style: asked 960 × 660 DIP; window 960 × 660 px, client 944 × 652 px
+narrow-en-style: asked 860 × 540 DIP; window 860 × 540 px, client 844 × 532 px
+wide-en-apps: asked 1600 × 1000 DIP; window 1600 × 1000 px, client 1584 × 992 px
+default-en-apps: asked 1180 × 760 DIP; window 1180 × 760 px, client 1164 × 752 px
+settings-en-apps: asked 960 × 660 DIP; window 960 × 660 px, client 944 × 652 px
+bottom-en-apps.png: scrolled to 279 of 279 DIP
+narrow-en-apps: asked 860 × 540 DIP; window 860 × 540 px, client 844 × 532 px
+wide-en-ai: asked 1600 × 1000 DIP; window 1600 × 1000 px, client 1584 × 992 px
+default-en-ai: asked 1180 × 760 DIP; window 1180 × 760 px, client 1164 × 752 px
+settings-en-ai: asked 960 × 660 DIP; window 960 × 660 px, client 944 × 652 px
+bottom-en-ai.png: scrolled to 339 of 339 DIP
+narrow-en-ai: asked 860 × 540 DIP; window 860 × 540 px, client 844 × 532 px
+wide-en-general: asked 1600 × 1000 DIP; window 1600 × 1000 px, client 1584 × 992 px
+default-en-general: asked 1180 × 760 DIP; window 1180 × 760 px, client 1164 × 752 px
+settings-en-general: asked 960 × 660 DIP; window 960 × 660 px, client 944 × 652 px
+narrow-en-general: asked 860 × 540 DIP; window 860 × 540 px, client 844 × 532 px
+landed-en.png: scrolled to 162 of 353 DIP
+crowded-en-words.png: window 1600 × 1000 px, client 1584 × 992 px
+crowded-en-apps.png: window 1600 × 1000 px, client 1584 × 992 px
+crowded-en-ai.png: window 1600 × 1000 px, client 1584 × 992 px
+providers-removed-en.png: window 1600 × 1000 px, client 1584 × 992 px
+crowded-en-words-undo.png: window 1600 × 1000 px, client 1584 × 992 px
+crowded-en-words-undo.png: focus after pressing “Remove Kubernetes” (keyboard focus taken): Button “Remove Mira Lindqvist”, the next row's ? (“Remove Mira Lindqvist”)
+history-long-en.png: window 1600 × 1000 px, client 1584 × 992 px
+history-long-end-en.png: scrolled to 2180 of 2180 DIP
+history-long-next-en.png: scrolled to 1793 of 2180 DIP
+history-deleted-en.png: window 1600 × 1000 px
+narrow-de-history-long.png: window 860 × 540 px, client 844 × 532 px
+history-conversation-en.png: window 1600 × 1000 px
+history-filter-questions-en.png: window 1600 × 1000 px
+history-custom-en.png: window 1600 × 1000 px
+narrow-en-history-list.png: window 860 × 540 px, client 844 × 532 px
+history-redone-en.png: window 1600 × 1000 px
+apps-mode-en.png: window 1180 × 760 px, client 1164 × 752 px
+keys-custom-mode-context-en.png: window 1180 × 760 px, 0 DIP to scroll
+keys-new-mode: window 1180 × 760 px
+keys-mode-examples-en.png: window 1180 × 760 px, 527 DIP to scroll
+keys-dictate-en.png: window 1180 × 760 px, 0 DIP to scroll
+keys-ask-en.png: window 1180 × 760 px, 0 DIP to scroll
+keys-edit-en.png: window 1180 × 760 px, 0 DIP to scroll
+keys-translate-en.png: window 1180 × 760 px, 0 DIP to scroll
+keys-dictate-de.png: window 1180 × 760 px, 0 DIP to scroll
+narrow-de-keys-dictate.png: window 860 × 540 px, 182 DIP to scroll
+shortcut-ask-set-en.png: window 1600 × 1000 px
+history-question-en.png: window 1600 × 1000 px
+general-sync-on-en.png: window 1600 × 1000 px
+general-sync-kept-en.png: window 1600 × 1000 px
+words-snippets-en.png: window 1600 × 1000 px
+words-snippets-en.png: scrolled to 199 of 199 DIP
+keys-custom-modes-en.png: window 1180 × 760 px, scrolled to 0 of 0 DIP
+narrow-en-keys-custom-modes.png: window 860 × 540 px, scrolled to 255 of 609 DIP
+narrow-en-keys-mode-editor.png: window 860 × 540 px, 572 DIP to scroll
+keys-custom-mode-edit-en.png: window 1180 × 760 px, 0 DIP to scroll
+keys-mode-model-picker-en.png: window 1180 × 760 px, 0 DIP to scroll
+keys-custom-modes-full-en.png: window 1180 × 760 px, scrolled to 0 of 0 DIP
+keys-mode-try-en.png: scrolled to 234 of 234 DIP
+onboarding-en-1.png: window 640 × 620 px, client 624 × 612 px, content 624 × 611 DIP
+onboarding-en-2.png: window 640 × 620 px, client 624 × 612 px, content 624 × 611 DIP
+onboarding-en-3.png: window 640 × 620 px, client 624 × 612 px, content 624 × 611 DIP
+onboarding-en-4.png: window 640 × 620 px, client 624 × 612 px, content 624 × 611 DIP
+onboarding-en-3-permission.png: window 640 × 620 px, client 624 × 612 px, content 624 × 611 DIP
+popover-en: content 744 DIP, placed 744 DIP
+popover-en-recording: content 744 DIP, placed 744 DIP
+popover-en-processing: content 744 DIP, placed 744 DIP
+popover-en-ask: content 744 DIP, placed 744 DIP
+popover-en-modes: content 769 DIP, placed 769 DIP
+? snapshots in D:\a\_temp\snapshots\en-light-used

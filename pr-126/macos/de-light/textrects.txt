@@ -1,0 +1,21 @@
+onboarding-de-1.png	OpenTypeless	247.5	62.0	432.5	95.0	640.0	580.0
+onboarding-de-2.png	Anbieter verbinden	194.5	62.0	445.5	95.0	640.0	580.0
+onboarding-de-2.png	Deine Aufnahme geht mit deinem API-Schlüssel an einen Anbieter deiner Wahl. Empfohlen: OpenRouter, ein Schlüssel für Spracherkennung und Bereinigung.	79.5	103.0	560.5	135.0	640.0	580.0
+onboarding-de-3.png	Probier es aus	227.5	62.0	412.5	95.0	640.0	580.0
+onboarding-de-3.png	Füge zuerst einen API-Schlüssel hinzu, dann sprich hier und sieh zu, wie der Text erscheint.	87.5	103.0	552.5	135.0	640.0	580.0
+onboarding-de-3.png	Es gibt noch keinen API-Schlüssel, daher funktioniert das Diktieren nicht.	86.0	171.0	528.0	187.0	640.0	580.0
+onboarding-de-3.png	ähm, also ich denke, wir sollten, äh, Freitag releasen	88.0	313.0	424.0	330.0	640.0	580.0
+onboarding-de-3.png	Ich denke, wir sollten Freitag releasen.	88.0	362.0	350.0	381.0	640.0	580.0
+onboarding-de-4.png	Alles bereit	246.0	62.0	394.0	95.0	640.0	580.0
+onboarding-de-4.png	OpenTypeless wartet in der Menüleiste. Halte Fn in einer beliebigen App gedrückt, um zu diktieren.	60.0	103.0	580.0	135.0	640.0	580.0
+onboarding-de-4.png	Halten zum Sprechen	156.0	174.0	292.0	190.0	640.0	580.0
+onboarding-de-4.png	Halte das Tastenkürzel beim Sprechen; beim Loslassen wird bereinigt und eingefügt	156.0	192.0	579.0	224.0	640.0	580.0
+onboarding-de-4.png	Einmal tippen: freihändig	156.0	263.0	314.0	279.0	640.0	580.0
+onboarding-de-4.png	Für lange Diktate – zum Beenden erneut drücken	156.0	281.0	452.0	297.0	640.0	580.0
+onboarding-de-4.png	Esc bricht ab	156.0	344.0	239.0	360.0	640.0	580.0
+onboarding-de-4.png	Jederzeit während Aufnahme oder Verarbeitung abbrechen	156.0	362.0	515.0	378.0	640.0	580.0
+onboarding-de-4.png	Mehr:	96.5	425.5	127.5	439.5	640.0	580.0
+onboarding-de-4.png	Fragen	153.5	425.5	190.5	439.5	640.0	580.0
+onboarding-de-4.png	Übersetzen	228.5	425.5	289.5	439.5	640.0	580.0
+onboarding-de-4.png	Auswahl bearbeiten	326.5	425.5	429.5	439.5	640.0	580.0
+onboarding-de-4.png	Deine Modi	466.0	425.5	526.0	439.5	640.0	580.0

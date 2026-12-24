@@ -1,0 +1,250 @@
+wide-zh-home.png	点这里，按住 Fn 说一句话	334.0	300.0	508.0	319.0	1600.0	1000.0	prompt
+default-zh-home.png	点这里，按住 Fn 说一句话	270.0	300.0	444.0	319.0	1180.0	760.0	prompt
+settings-zh-home.png	点这里，按住 Fn 说一句话	270.0	411.0	444.0	430.0	960.0	660.0	prompt
+narrow-zh-home.png	点这里，按住 Fn 说一句话	270.0	411.0	444.0	430.0	860.0	540.0	prompt
+wide-zh-history.png	? 历史记录	354.0	22.0	367.0	35.0	1600.0	1000.0	help
+default-zh-history.png	? 历史记录	354.0	22.0	367.0	35.0	1180.0	760.0	help
+settings-zh-history.png	? 历史记录	354.0	22.0	367.0	35.0	960.0	660.0	help
+narrow-zh-history.png	? 历史记录	354.0	22.0	367.0	35.0	860.0	540.0	help
+wide-zh-modes.png	? 整理强度	606.0	238.0	619.0	251.0	1600.0	1000.0	help
+wide-zh-modes.png	? 你的模式	297.0	280.0	310.0	293.0	1600.0	1000.0	help
+default-zh-modes.png	? 整理强度	558.0	240.0	571.0	253.0	1180.0	760.0	help
+default-zh-modes.png	? 你的模式	297.0	280.0	310.0	293.0	1180.0	760.0	help
+settings-zh-modes.png	? 整理强度	558.0	297.0	571.0	310.0	960.0	660.0	help
+settings-zh-modes.png	? 你的模式	297.0	280.0	310.0	293.0	960.0	660.0	help
+narrow-zh-modes.png	? 你的模式	297.0	280.0	310.0	293.0	860.0	540.0	help
+wide-zh-words.png	? 学习我的写作风格	1193.0	418.0	1206.0	431.0	1600.0	1000.0	help
+wide-zh-words.png	你自己的整理规则，每行一条	1086.0	493.0	1254.0	509.0	1600.0	1000.0	prompt
+wide-zh-words.png	例如：祝好，小林	1126.0	330.0	1230.0	346.0	1600.0	1000.0	prompt
+wide-zh-words.png	添加或查找词…	477.0	218.0	565.0	234.0	1600.0	1000.0	prompt
+wide-zh-words.png	例如：产品设计	1126.0	292.0	1217.0	308.0	1600.0	1000.0	prompt
+wide-zh-words.png	? 快捷短语	482.0	508.0	495.0	521.0	1600.0	1000.0	help
+wide-zh-words.png	? 词汇表	469.0	178.0	482.0	191.0	1600.0	1000.0	help
+default-zh-words.png	? 学习我的写作风格	956.0	418.0	969.0	431.0	1180.0	760.0	help
+default-zh-words.png	你自己的整理规则，每行一条	849.0	493.0	1017.0	509.0	1180.0	760.0	prompt
+default-zh-words.png	例如：祝好，小林	889.0	330.0	993.0	346.0	1180.0	760.0	prompt
+default-zh-words.png	添加或查找词…	293.0	218.0	381.0	234.0	1180.0	760.0	prompt
+default-zh-words.png	例如：产品设计	889.0	292.0	980.0	308.0	1180.0	760.0	prompt
+default-zh-words.png	? 快捷短语	298.0	508.0	311.0	521.0	1180.0	760.0	help
+default-zh-words.png	? 词汇表	285.0	178.0	298.0	191.0	1180.0	760.0	help
+settings-zh-words.png	添加或查找词…	297.0	218.0	385.0	234.0	960.0	660.0	prompt
+settings-zh-words.png	? 快捷短语	302.0	508.0	315.0	521.0	960.0	660.0	help
+settings-zh-words.png	? 词汇表	289.0	178.0	302.0	191.0	960.0	660.0	help
+narrow-zh-words.png	添加或查找词…	293.0	285.0	381.0	301.0	860.0	540.0	prompt
+narrow-zh-words.png	? 词汇表	285.0	245.0	298.0	258.0	860.0	540.0	help
+wide-zh-words-you.png	例如：祝好，小林	1126.0	330.0	1230.0	346.0	1600.0	1000.0	prompt
+wide-zh-words-you.png	例如：产品设计	1126.0	292.0	1217.0	308.0	1600.0	1000.0	prompt
+wide-zh-words-you.png	? 学习我的写作风格	1193.0	418.0	1206.0	431.0	1600.0	1000.0	help
+wide-zh-words-you.png	你自己的整理规则，每行一条	1086.0	493.0	1254.0	509.0	1600.0	1000.0	prompt
+wide-zh-words-you.png	添加或查找词…	477.0	218.0	565.0	234.0	1600.0	1000.0	prompt
+wide-zh-words-you.png	? 词汇表	469.0	178.0	482.0	191.0	1600.0	1000.0	help
+wide-zh-words-you.png	? 快捷短语	482.0	508.0	495.0	521.0	1600.0	1000.0	help
+default-zh-words-you.png	例如：祝好，小林	889.0	330.0	993.0	346.0	1180.0	760.0	prompt
+default-zh-words-you.png	例如：产品设计	889.0	292.0	980.0	308.0	1180.0	760.0	prompt
+default-zh-words-you.png	? 学习我的写作风格	956.0	418.0	969.0	431.0	1180.0	760.0	help
+default-zh-words-you.png	你自己的整理规则，每行一条	849.0	493.0	1017.0	509.0	1180.0	760.0	prompt
+default-zh-words-you.png	添加或查找词…	293.0	218.0	381.0	234.0	1180.0	760.0	prompt
+default-zh-words-you.png	? 词汇表	285.0	178.0	298.0	191.0	1180.0	760.0	help
+default-zh-words-you.png	? 快捷短语	298.0	508.0	311.0	521.0	1180.0	760.0	help
+settings-zh-words-you.png	? 学习我的写作风格	385.0	286.0	398.0	299.0	960.0	660.0	help
+settings-zh-words-you.png	例如：产品设计	318.0	160.0	409.0	176.0	960.0	660.0	prompt
+settings-zh-words-you.png	你自己的整理规则，每行一条	278.0	361.0	446.0	377.0	960.0	660.0	prompt
+settings-zh-words-you.png	例如：祝好，小林	318.0	198.0	422.0	214.0	960.0	660.0	prompt
+narrow-zh-words-you.png	? 学习我的写作风格	381.0	286.0	394.0	299.0	860.0	540.0	help
+narrow-zh-words-you.png	例如：产品设计	314.0	160.0	405.0	176.0	860.0	540.0	prompt
+narrow-zh-words-you.png	你自己的整理规则，每行一条	274.0	361.0	442.0	377.0	860.0	540.0	prompt
+narrow-zh-words-you.png	例如：祝好，小林	314.0	198.0	418.0	214.0	860.0	540.0	prompt
+wide-zh-apps.png	? 添加网站	1350.0	162.0	1363.0	175.0	1600.0	1000.0	help
+wide-zh-apps.png	? 这个应用的偏好	556.0	386.0	569.0	399.0	1600.0	1000.0	help
+wide-zh-apps.png	例如：「语气正式一些」	474.0	416.0	616.0	432.0	1600.0	1000.0	prompt
+wide-zh-apps.png	? 应用	486.0	22.0	499.0	35.0	1600.0	1000.0	help
+default-zh-apps.png	? 添加网站	1114.0	162.0	1127.0	175.0	1180.0	760.0	help
+default-zh-apps.png	? 这个应用的偏好	372.0	386.0	385.0	399.0	1180.0	760.0	help
+default-zh-apps.png	例如：「语气正式一些」	290.0	416.0	432.0	432.0	1180.0	760.0	prompt
+default-zh-apps.png	? 应用	302.0	22.0	315.0	35.0	1180.0	760.0	help
+settings-zh-apps.png	? 添加网站	890.0	162.0	903.0	175.0	960.0	660.0	help
+settings-zh-apps.png	? 这个应用的偏好	376.0	386.0	389.0	399.0	960.0	660.0	help
+settings-zh-apps.png	例如：「语气正式一些」	294.0	416.0	436.0	432.0	960.0	660.0	prompt
+settings-zh-apps.png	? 应用	306.0	22.0	319.0	35.0	960.0	660.0	help
+narrow-zh-apps.png	? 添加网站	794.0	162.0	807.0	175.0	860.0	540.0	help
+narrow-zh-apps.png	? 这个应用的偏好	372.0	386.0	385.0	399.0	860.0	540.0	help
+narrow-zh-apps.png	例如：「语气正式一些」	290.0	416.0	432.0	432.0	860.0	540.0	prompt
+narrow-zh-apps.png	? 应用	302.0	22.0	315.0	35.0	860.0	540.0	help
+wide-zh-settings-general.png	? 链接	948.0	219.0	961.0	232.0	1600.0	1000.0	help
+wide-zh-settings-general.png	? 同步文件夹	520.0	351.0	533.0	364.0	1600.0	1000.0	help
+default-zh-settings-general.png	? 链接	738.0	219.0	751.0	232.0	1180.0	760.0	help
+default-zh-settings-general.png	? 同步文件夹	336.0	351.0	349.0	364.0	1180.0	760.0	help
+settings-zh-settings-general.png	? 链接	276.0	577.0	289.0	590.0	960.0	660.0	help
+settings-zh-settings-general.png	? 同步文件夹	340.0	351.0	353.0	364.0	960.0	660.0	help
+narrow-zh-settings-general.png	? 同步文件夹	336.0	351.0	349.0	364.0	860.0	540.0	help
+wide-zh-settings-ai.png	? 文字整理	974.0	274.0	987.0	287.0	1600.0	1000.0	help
+wide-zh-settings-ai.png	? 语音转文字	495.0	274.0	508.0	287.0	1600.0	1000.0	help
+wide-zh-settings-ai.png	? 服务商	469.0	468.0	482.0	481.0	1600.0	1000.0	help
+wide-zh-settings-ai.png	粘贴 API Key	652.0	82.0	728.0	98.0	1600.0	1000.0	prompt
+default-zh-settings-ai.png	? 文字整理	764.0	274.0	777.0	287.0	1180.0	760.0	help
+default-zh-settings-ai.png	? 语音转文字	311.0	274.0	324.0	287.0	1180.0	760.0	help
+default-zh-settings-ai.png	? 服务商	285.0	468.0	298.0	481.0	1180.0	760.0	help
+default-zh-settings-ai.png	粘贴 API Key	468.0	82.0	544.0	98.0	1180.0	760.0	prompt
+settings-zh-settings-ai.png	? 文字整理	302.0	605.0	315.0	618.0	960.0	660.0	help
+settings-zh-settings-ai.png	? 语音转文字	315.0	411.0	328.0	424.0	960.0	660.0	help
+settings-zh-settings-ai.png	粘贴 API Key	472.0	82.0	548.0	98.0	960.0	660.0	prompt
+narrow-zh-settings-ai.png	? 语音转文字	311.0	411.0	324.0	424.0	860.0	540.0	help
+narrow-zh-settings-ai.png	粘贴 API Key	468.0	82.0	544.0	98.0	860.0	540.0	prompt
+shortcut-ask-set-zh.png	? 你的模式	297.0	280.0	310.0	293.0	1600.0	1000.0	help
+shortcut-ask-set-zh.png	? 提问	896.0	51.0	909.0	64.0	1600.0	1000.0	help
+popover-zh-ask.png	轻点一下进入免手持 · Esc 取消	70.0	94.0	222.0	108.0	340.0	459.0
+popover-zh-ask.png	提问	52.0	221.0	78.0	237.0	340.0	459.0
+popover-zh-ask.png	右⌥	52.0	237.0	74.0	251.0	340.0	459.0
+popover-zh-ask.png	编辑选中文字	214.0	221.0	292.0	237.0	340.0	459.0
+popover-zh-ask.png	Fn + ⌃	214.0	237.0	250.0	251.0	340.0	459.0
+popover-zh-ask.png	翻译	52.0	277.0	78.0	293.0	340.0	459.0
+popover-zh-ask.png	Fn + ⇧ → 英⁠语	52.0	293.0	128.0	307.0	340.0	459.0
+popover-zh-ask.png	实时预览	214.0	277.0	266.0	293.0	340.0	459.0
+popover-zh-ask.png	边说边显示	214.0	293.0	269.0	307.0	340.0	459.0
+popover-zh-ask.png	新建模式 ›	24.0	328.0	76.0	342.0	340.0	459.0
+popover-zh-ask.png	关	168.0	368.5	180.0	383.5	340.0	459.0
+popover-zh-ask.png	轻度	198.0	368.5	222.0	383.5	340.0	459.0
+popover-zh-ask.png	标准	240.0	368.5	264.0	383.5	340.0	459.0
+popover-zh-ask.png	润色	282.0	368.5	306.0	383.5	340.0	459.0
+popover-zh-ask.png	正在整理… · Esc 取消	70.0	94.0	176.0	108.0	340.0	459.0
+popover-zh-ask.png	正在转写… · Esc 取消	70.0	94.0	176.0	108.0	340.0	459.0
+popover-zh-ask.png	轻点 Fn 结束 · Esc 取消	70.0	94.0	187.0	108.0	340.0	459.0
+popover-zh-ask.png	松开结束 · Esc 取消	70.0	94.0	168.0	108.0	340.0	459.0
+popover-zh-ask.png	轻点一下进入免手持 · Esc 取消	70.0	94.0	222.0	108.0	340.0	459.0
+history-question-zh.png	搜索听写内容	276.0	77.0	354.0	93.0	1600.0	1000.0	prompt
+history-question-zh.png	? 历史记录	354.0	22.0	367.0	35.0	1600.0	1000.0	help
+general-sync-on-zh.png	? 同步文件夹	520.0	351.0	533.0	364.0	1600.0	1000.0	help
+general-sync-on-zh.png	? 链接	948.0	219.0	961.0	232.0	1600.0	1000.0	help
+general-sync-kept-zh.png	? 同步文件夹	520.0	351.0	533.0	364.0	1600.0	1000.0	help
+general-sync-kept-zh.png	? 链接	948.0	219.0	961.0	232.0	1600.0	1000.0	help
+words-snippets-zh.png	例如：产品设计	1126.0	186.0	1217.0	202.0	1600.0	1000.0	prompt
+words-snippets-zh.png	? 词汇表	469.0	72.0	482.0	85.0	1600.0	1000.0	help
+words-snippets-zh.png	添加或查找词…	477.0	112.0	565.0	128.0	1600.0	1000.0	prompt
+words-snippets-zh.png	你自己的整理规则，每行一条	1086.0	387.0	1254.0	403.0	1600.0	1000.0	prompt
+words-snippets-zh.png	? 快捷短语	482.0	402.0	495.0	415.0	1600.0	1000.0	help
+words-snippets-zh.png	? 学习我的写作风格	1193.0	312.0	1206.0	325.0	1600.0	1000.0	help
+words-snippets-zh.png	例如：祝好，小林	1126.0	224.0	1230.0	240.0	1600.0	1000.0	prompt
+modes-own-zh.png	听写	273.0	66.0	301.0	83.0	1180.0	760.0
+modes-own-zh.png	整理：标准	273.0	83.0	333.0	98.0	1180.0	760.0
+modes-own-zh.png	提问	273.0	116.0	301.0	133.0	1180.0	760.0
+modes-own-zh.png	答案显示在胶囊上方	273.0	133.0	381.0	148.0	1180.0	760.0
+modes-own-zh.png	编辑选中文字	273.0	166.0	357.0	183.0	1180.0	760.0
+modes-own-zh.png	说出怎么改	273.0	183.0	333.0	198.0	1180.0	760.0
+modes-own-zh.png	翻译	273.0	216.0	301.0	233.0	1180.0	760.0
+modes-own-zh.png	→ 英语	273.0	233.0	312.0	248.0	1180.0	760.0
+modes-own-zh.png	Email reply	273.0	310.0	347.0	327.0	1180.0	760.0
+modes-own-zh.png	Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. · Keep my points in their order, in a friendly, professional tone. Don't add facts I didn't say, and keep every name, date and number exactly as I said them. · If I mention an attachment, say it's attached. If I ask a question, put it in its own paragraph near the end. · Sign off with “Best,” and my first name.	273.0	327.0	449.0	342.0	1180.0	760.0
+modes-own-zh.png	Notes de réunion	273.0	360.0	384.0	377.0	1180.0	760.0
+modes-own-zh.png	Transforme ce que j’ai dit en notes de réunion : résumé, décisions, puis actions (qui, quoi, quand).	273.0	377.0	443.0	392.0	1180.0	760.0
+modes-own-zh.png	Förmliche E-Mail-Antwort	273.0	410.0	409.0	427.0	1180.0	760.0
+modes-own-zh.png	Schreib das Gesagte als förmliche E-Mail-Antwort: Anrede, kurze Absätze, Grußformel. Behalte jeden Punkt.	273.0	427.0	449.0	442.0	1180.0	760.0
+modes-own-zh.png	新建模式	273.0	462.5	329.0	479.5	1180.0	760.0
+modes-own-zh.png	按键	273.0	723.5	301.0	740.5	1180.0	760.0
+modes-own-zh.png	按住 Fn 说话时按 1，这一段就按这个模式写。	501.0	48.0	765.0	64.0	1180.0	760.0
+modes-own-zh.png	你说的	542.0	102.5	578.0	117.5	1180.0	760.0
+modes-own-zh.png	你得到的	793.0	102.5	841.0	117.5	1180.0	760.0
+modes-own-zh.png	按键	521.0	563.5	549.0	580.5	1180.0	760.0
+modes-own-zh.png	说话时	840.5	563.5	882.5	580.5	1180.0	760.0
+modes-own-zh.png	上下文	521.0	618.0	563.0	635.0	1180.0	760.0
+modes-own-zh.png	模型	840.5	608.5	868.5	625.5	1180.0	760.0
+modes-own-zh.png	与整理相同	1037.0	609.0	1102.0	625.0	1180.0	760.0
+modes-own-zh.png	gemini-3.1-flash-lite	840.5	635.0	955.5	650.0	1180.0	760.0
+modes-own-zh.png	运行于	521.0	672.5	563.0	689.5	1180.0	760.0
+modes-own-zh.png	在这里的应用里，听写快捷键会运行这个模式，而不是整理。	521.0	699.0	843.0	714.0	1180.0	760.0
+modes-own-zh.png	主页	44.0	60.0	70.0	76.0	1180.0	760.0
+modes-own-zh.png	历史记录	44.0	96.0	96.0	112.0	1180.0	760.0
+modes-own-zh.png	模式	44.0	132.0	70.0	148.0	1180.0	760.0
+modes-own-zh.png	词汇	44.0	168.0	70.0	184.0	1180.0	760.0
+modes-own-zh.png	应用	44.0	204.0	70.0	220.0	1180.0	760.0
+modes-own-zh.png	设置	44.0	240.0	70.0	256.0	1180.0	760.0
+modes-own-zh.png	无	770.0	613.0	782.0	641.0	1180.0	760.0
+modes-own-zh.png	Email reply	501.0	17.0	1041.0	40.0	1180.0	760.0
+modes-own-zh.png	跟小林说谢谢初稿，我周五前给意见	516.0	128.0	756.0	152.0	1180.0	760.0
+modes-own-zh.png	? 你的模式	297.0	280.0	310.0	293.0	1180.0	760.0	help
+modes-own-zh.png	Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. Keep my points in their order, in a friendly, professional tone. Don't add facts I didn't say, and keep every name, date and number exactly as I said them. If I mention an attachment, say it's attached. If I ask a question, put it in its own paragraph near the end. Sign off with “Best,” and my first name.	516.0	334.0	1133.0	358.0	1180.0	760.0
+narrow-zh-modes-list.png	? 你的模式	297.0	280.0	310.0	293.0	860.0	540.0	help
+warning-zh-settings-ai.png	? 文字整理	302.0	641.0	315.0	654.0	960.0	660.0	help
+warning-zh-settings-ai.png	粘贴 API Key	472.0	118.0	548.0	134.0	960.0	660.0	prompt
+warning-zh-settings-ai.png	粘贴 API Key	472.0	82.0	548.0	98.0	960.0	660.0	prompt
+warning-zh-settings-ai.png	? 语音转文字	315.0	447.0	328.0	460.0	960.0	660.0	help
+onboarding-zh-1.png	OpenTypeless	247.5	62.0	432.5	95.0	640.0	580.0
+onboarding-zh-2.png	连接服务商	253.0	62.0	387.0	95.0	640.0	580.0
+onboarding-zh-2.png	录音会用你自己的 API Key 发给你选的服务商转写和整理。推荐 OpenRouter：一个 Key 就能同时用于两步。	66.0	103.0	574.0	135.0	640.0	580.0
+onboarding-zh-2.png	粘贴 API Key	64.0	287.0	140.0	303.0	640.0	580.0	prompt
+onboarding-zh-3.png	试一试	280.0	62.0	360.0	95.0	640.0	580.0
+onboarding-zh-3.png	先填写一个 API Key，就能在这里说一句话试试。	179.0	103.0	461.0	119.0	640.0	580.0
+onboarding-zh-3.png	还没有填写 API Key，听写暂时用不了。	86.0	155.0	317.0	171.0	640.0	580.0
+onboarding-zh-3.png	你说的	81.0	277.5	117.0	292.5	640.0	580.0
+onboarding-zh-3.png	嗯那个我觉得我们，呃，周五发吧	60.0	297.0	269.0	314.0	640.0	580.0
+onboarding-zh-3.png	你得到的	70.0	326.5	118.0	341.5	640.0	580.0
+onboarding-zh-3.png	我觉得我们周五发吧。	60.0	346.0	209.0	365.0	640.0	580.0
+onboarding-zh-4.png	一切就绪	266.5	62.0	373.5	95.0	640.0	580.0
+onboarding-zh-4.png	OpenTypeless 在菜单栏里待命。在任何应用里按住 Fn 就能听写。	129.0	103.0	511.0	119.0	640.0	580.0
+onboarding-zh-4.png	按住说话	156.0	166.0	208.0	182.0	640.0	580.0
+onboarding-zh-4.png	按住快捷键说话，松开后自动整理并插入到光标处	156.0	184.0	440.0	200.0	640.0	580.0
+onboarding-zh-4.png	轻点一下：免手持	156.0	247.0	260.0	263.0	640.0	580.0
+onboarding-zh-4.png	适合长段口述，说完再按一次结束	156.0	265.0	350.0	281.0	640.0	580.0
+onboarding-zh-4.png	Esc 取消	156.0	328.0	208.0	344.0	640.0	580.0
+onboarding-zh-4.png	录音或处理过程中随时取消	156.0	346.0	311.0	362.0	640.0	580.0
+onboarding-zh-4.png	更多：	97.0	409.5	130.0	423.5	640.0	580.0
+onboarding-zh-4.png	提问	156.0	409.5	178.0	423.5	640.0	580.0
+onboarding-zh-4.png	翻译	216.0	409.5	238.0	423.5	640.0	580.0
+onboarding-zh-4.png	编辑选中文字	275.0	409.5	341.0	423.5	640.0	580.0
+onboarding-zh-4.png	你的模式	377.0	409.5	421.0	423.5	640.0	580.0
+popover-zh.png	轻点一下进入免手持 · Esc 取消	70.0	94.0	222.0	108.0	340.0	459.0
+popover-zh.png	提问	52.0	221.0	78.0	237.0	340.0	459.0
+popover-zh.png	设置按键	52.0	237.0	96.0	251.0	340.0	459.0
+popover-zh.png	编辑选中文字	214.0	221.0	292.0	237.0	340.0	459.0
+popover-zh.png	Fn + ⌃	214.0	237.0	250.0	251.0	340.0	459.0
+popover-zh.png	翻译	52.0	277.0	78.0	293.0	340.0	459.0
+popover-zh.png	Fn + ⇧ → 英⁠语	52.0	293.0	128.0	307.0	340.0	459.0
+popover-zh.png	实时预览	214.0	277.0	266.0	293.0	340.0	459.0
+popover-zh.png	边说边显示	214.0	293.0	269.0	307.0	340.0	459.0
+popover-zh.png	新建模式 ›	24.0	328.0	76.0	342.0	340.0	459.0
+popover-zh.png	关	168.0	368.5	180.0	383.5	340.0	459.0
+popover-zh.png	轻度	198.0	368.5	222.0	383.5	340.0	459.0
+popover-zh.png	标准	240.0	368.5	264.0	383.5	340.0	459.0
+popover-zh.png	润色	282.0	368.5	306.0	383.5	340.0	459.0
+popover-zh.png	正在整理… · Esc 取消	70.0	94.0	176.0	108.0	340.0	459.0
+popover-zh.png	正在转写… · Esc 取消	70.0	94.0	176.0	108.0	340.0	459.0
+popover-zh.png	轻点 Fn 结束 · Esc 取消	70.0	94.0	187.0	108.0	340.0	459.0
+popover-zh.png	松开结束 · Esc 取消	70.0	94.0	168.0	108.0	340.0	459.0
+popover-zh.png	轻点一下进入免手持 · Esc 取消	70.0	94.0	222.0	108.0	340.0	459.0
+popover-zh-recording.png	松开结束 · Esc 取消	70.0	94.0	168.0	108.0	340.0	459.0
+popover-zh-recording.png	提问	52.0	221.0	78.0	237.0	340.0	459.0
+popover-zh-recording.png	设置按键	52.0	237.0	96.0	251.0	340.0	459.0
+popover-zh-recording.png	编辑选中文字	214.0	221.0	292.0	237.0	340.0	459.0
+popover-zh-recording.png	Fn + ⌃	214.0	237.0	250.0	251.0	340.0	459.0
+popover-zh-recording.png	翻译	52.0	277.0	78.0	293.0	340.0	459.0
+popover-zh-recording.png	Fn + ⇧ → 英⁠语	52.0	293.0	128.0	307.0	340.0	459.0
+popover-zh-recording.png	实时预览	214.0	277.0	266.0	293.0	340.0	459.0
+popover-zh-recording.png	边说边显示	214.0	293.0	269.0	307.0	340.0	459.0
+popover-zh-recording.png	新建模式 ›	24.0	328.0	76.0	342.0	340.0	459.0
+popover-zh-recording.png	关	168.0	368.5	180.0	383.5	340.0	459.0
+popover-zh-recording.png	轻度	198.0	368.5	222.0	383.5	340.0	459.0
+popover-zh-recording.png	标准	240.0	368.5	264.0	383.5	340.0	459.0
+popover-zh-recording.png	润色	282.0	368.5	306.0	383.5	340.0	459.0
+popover-zh-recording.png	正在整理… · Esc 取消	70.0	94.0	176.0	108.0	340.0	459.0
+popover-zh-recording.png	正在转写… · Esc 取消	70.0	94.0	176.0	108.0	340.0	459.0
+popover-zh-recording.png	轻点 Fn 结束 · Esc 取消	70.0	94.0	187.0	108.0	340.0	459.0
+popover-zh-recording.png	松开结束 · Esc 取消	70.0	94.0	168.0	108.0	340.0	459.0
+popover-zh-recording.png	轻点一下进入免手持 · Esc 取消	70.0	94.0	222.0	108.0	340.0	459.0
+popover-zh-processing.png	正在转写… · Esc 取消	70.0	94.0	176.0	108.0	340.0	459.0
+popover-zh-processing.png	提问	52.0	221.0	78.0	237.0	340.0	459.0
+popover-zh-processing.png	设置按键	52.0	237.0	96.0	251.0	340.0	459.0
+popover-zh-processing.png	编辑选中文字	214.0	221.0	292.0	237.0	340.0	459.0
+popover-zh-processing.png	Fn + ⌃	214.0	237.0	250.0	251.0	340.0	459.0
+popover-zh-processing.png	翻译	52.0	277.0	78.0	293.0	340.0	459.0
+popover-zh-processing.png	Fn + ⇧ → 英⁠语	52.0	293.0	128.0	307.0	340.0	459.0
+popover-zh-processing.png	实时预览	214.0	277.0	266.0	293.0	340.0	459.0
+popover-zh-processing.png	边说边显示	214.0	293.0	269.0	307.0	340.0	459.0
+popover-zh-processing.png	新建模式 ›	24.0	328.0	76.0	342.0	340.0	459.0
+popover-zh-processing.png	关	168.0	368.5	180.0	383.5	340.0	459.0
+popover-zh-processing.png	轻度	198.0	368.5	222.0	383.5	340.0	459.0
+popover-zh-processing.png	标准	240.0	368.5	264.0	383.5	340.0	459.0
+popover-zh-processing.png	润色	282.0	368.5	306.0	383.5	340.0	459.0
+popover-zh-processing.png	正在整理… · Esc 取消	70.0	94.0	176.0	108.0	340.0	459.0
+popover-zh-processing.png	正在转写… · Esc 取消	70.0	94.0	176.0	108.0	340.0	459.0
+popover-zh-processing.png	轻点 Fn 结束 · Esc 取消	70.0	94.0	187.0	108.0	340.0	459.0
+popover-zh-processing.png	松开结束 · Esc 取消	70.0	94.0	168.0	108.0	340.0	459.0
+popover-zh-processing.png	轻点一下进入免手持 · Esc 取消	70.0	94.0	222.0	108.0	340.0	459.0

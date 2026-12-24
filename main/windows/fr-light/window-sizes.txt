@@ -1,0 +1,56 @@
+fr: work area 1920 × 1032 px at (0, 0), scale 1
+wide-fr-home: asked 1600 × 1000 DIP; window 1600 × 1000 px, client 1584 × 992 px
+default-fr-home: asked 1180 × 760 DIP; window 1180 × 760 px, client 1164 × 752 px
+settings-fr-home: asked 960 × 660 DIP; window 960 × 660 px, client 944 × 652 px
+narrow-fr-home: asked 860 × 540 DIP; window 860 × 540 px, client 844 × 532 px
+wide-fr-history: asked 1600 × 1000 DIP; window 1600 × 1000 px, client 1584 × 992 px
+default-fr-history: asked 1180 × 760 DIP; window 1180 × 760 px, client 1164 × 752 px
+settings-fr-history: asked 960 × 660 DIP; window 960 × 660 px, client 944 × 652 px
+narrow-fr-history: asked 860 × 540 DIP; window 860 × 540 px, client 844 × 532 px
+wide-fr-modes: asked 1600 × 1000 DIP; window 1600 × 1000 px, client 1584 × 992 px
+default-fr-modes: asked 1180 × 760 DIP; window 1180 × 760 px, client 1164 × 752 px
+settings-fr-modes: asked 960 × 660 DIP; window 960 × 660 px, client 944 × 652 px
+narrow-fr-modes: asked 860 × 540 DIP; window 860 × 540 px, client 844 × 532 px
+wide-fr-words: asked 1600 × 1000 DIP; window 1600 × 1000 px, client 1584 × 992 px
+default-fr-words: asked 1180 × 760 DIP; window 1180 × 760 px, client 1164 × 752 px
+settings-fr-words: asked 960 × 660 DIP; window 960 × 660 px, client 944 × 652 px
+narrow-fr-words: asked 860 × 540 DIP; window 860 × 540 px, client 844 × 532 px
+wide-fr-words-you: asked 1600 × 1000 DIP; window 1600 × 1000 px, client 1584 × 992 px
+default-fr-words-you: asked 1180 × 760 DIP; window 1180 × 760 px, client 1164 × 752 px
+settings-fr-words-you: asked 960 × 660 DIP; window 960 × 660 px, client 944 × 652 px
+narrow-fr-words-you: asked 860 × 540 DIP; window 860 × 540 px, client 844 × 532 px
+wide-fr-apps: asked 1600 × 1000 DIP; window 1600 × 1000 px, client 1584 × 992 px
+default-fr-apps: asked 1180 × 760 DIP; window 1180 × 760 px, client 1164 × 752 px
+settings-fr-apps: asked 960 × 660 DIP; window 960 × 660 px, client 944 × 652 px
+narrow-fr-apps: asked 860 × 540 DIP; window 860 × 540 px, client 844 × 532 px
+wide-fr-settings-general: asked 1600 × 1000 DIP; window 1600 × 1000 px, client 1584 × 992 px
+default-fr-settings-general: asked 1180 × 760 DIP; window 1180 × 760 px, client 1164 × 752 px
+settings-fr-settings-general: asked 960 × 660 DIP; window 960 × 660 px, client 944 × 652 px
+narrow-fr-settings-general: asked 860 × 540 DIP; window 860 × 540 px, client 844 × 532 px
+links-fr.png: links' header at 614 DIP, scrolled to 598 of 1008 DIP; client 844 × 532 px
+wide-fr-settings-recording: asked 1600 × 1000 DIP; window 1600 × 1000 px, client 1584 × 992 px
+default-fr-settings-recording: asked 1180 × 760 DIP; window 1180 × 760 px, client 1164 × 752 px
+settings-fr-settings-recording: asked 960 × 660 DIP; window 960 × 660 px, client 944 × 652 px
+narrow-fr-settings-recording: asked 860 × 540 DIP; window 860 × 540 px, client 844 × 532 px
+wide-fr-settings-ai: asked 1600 × 1000 DIP; window 1600 × 1000 px, client 1584 × 992 px
+default-fr-settings-ai: asked 1180 × 760 DIP; window 1180 × 760 px, client 1164 × 752 px
+settings-fr-settings-ai: asked 960 × 660 DIP; window 960 × 660 px, client 944 × 652 px
+narrow-fr-settings-ai: asked 860 × 540 DIP; window 860 × 540 px, client 844 × 532 px
+landed-fr.png: scrolled to 135 of 345 DIP
+shortcut-ask-set-fr.png: window 1600 × 1000 px
+history-question-fr.png: window 1600 × 1000 px
+general-sync-on-fr.png: window 1600 × 1000 px
+general-sync-kept-fr.png: window 1600 × 1000 px
+words-snippets-fr.png: window 1600 × 1000 px
+words-snippets-fr.png: scrolled to 195 of 195 DIP
+modes-own-fr.png: window 1180 × 760 px, scrolled to 0 of 63 DIP
+narrow-fr-modes-list.png: window 860 × 540 px, scrolled to 0 of 250 DIP
+narrow-fr-modes-own.png: window 860 × 540 px, 467 DIP to scroll
+onboarding-fr-1.png: window 640 × 620 px, client 624 × 612 px, content 624 × 611 DIP
+onboarding-fr-2.png: window 640 × 620 px, client 624 × 612 px, content 624 × 611 DIP
+onboarding-fr-3.png: window 640 × 620 px, client 624 × 612 px, content 624 × 611 DIP
+onboarding-fr-4.png: window 640 × 620 px, client 624 × 612 px, content 624 × 611 DIP
+popover-fr: content 574 DIP, placed 574 DIP
+popover-fr-recording: content 574 DIP, placed 574 DIP
+popover-fr-processing: content 574 DIP, placed 574 DIP
+popover-fr-ask: content 574 DIP, placed 574 DIP

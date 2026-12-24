@@ -1,0 +1,36 @@
+wide-de-keys.png	Mach aus dem Gesagten eine Antwort-E-Mail: eine Anrede, kurze Absätze und einen Gruß. Behalte meine Punkte in ihrer Reihenfolge, in einem freundlichen, professionellen Ton.	expected
+wide-de-keys.png	Mach aus dem Gesagten kurze Stichpunkte, einen pro Zeile, jeder beginnt mit „- “. Lass Füllwörter weg; behalte jede Tatsache, jeden Namen und jede Zahl.	expected
+wide-de-keys.png	Mach aus dem Gesagten Besprechungsnotizen in drei Teilen: Zusammenfassung, Entscheidungen und Aufgaben (wer was bis wann macht, wie ich es gesagt habe).	expected
+wide-de-keys.png	Formuliere, was ich gesagt habe, förmlicher und höflicher, wie für einen Kunden oder eine Vorgesetzte. Behalte den Sinn und jedes Detail.	expected
+wide-de-keys.png	Mach aus dem Gesagten einen klaren Prompt für einen KI-Assistenten: zuerst das Ziel, dann Kontext, Einschränkungen und die gewünschte Form des Ergebnisses. Beantworte ihn nicht.	expected
+wide-de-keys.png	Mach aus dem Gesagten eine Git-Commit-Nachricht: eine Zusammenfassung von höchstens 72 Zeichen im Imperativ, eine Leerzeile, dann kurz, was sich geändert hat und warum.	expected
+default-de-keys.png	Mach aus dem Gesagten eine Antwort-E-Mail: eine Anrede, kurze Absätze und einen Gruß. Behalte meine Punkte in ihrer Reihenfolge, in einem freundlichen, professionellen Ton.	expected
+default-de-keys.png	Mach aus dem Gesagten kurze Stichpunkte, einen pro Zeile, jeder beginnt mit „- “. Lass Füllwörter weg; behalte jede Tatsache, jeden Namen und jede Zahl.	expected
+default-de-keys.png	Mach aus dem Gesagten Besprechungsnotizen in drei Teilen: Zusammenfassung, Entscheidungen und Aufgaben (wer was bis wann macht, wie ich es gesagt habe).	expected
+default-de-keys.png	Formuliere, was ich gesagt habe, förmlicher und höflicher, wie für einen Kunden oder eine Vorgesetzte. Behalte den Sinn und jedes Detail.	expected
+default-de-keys.png	Mach aus dem Gesagten einen klaren Prompt für einen KI-Assistenten: zuerst das Ziel, dann Kontext, Einschränkungen und die gewünschte Form des Ergebnisses. Beantworte ihn nicht.	expected
+default-de-keys.png	Mach aus dem Gesagten eine Git-Commit-Nachricht: eine Zusammenfassung von höchstens 72 Zeichen im Imperativ, eine Leerzeile, dann kurz, was sich geändert hat und warum.	expected
+settings-de-keys.png	Mach aus dem Gesagten eine Antwort-E-Mail: eine Anrede, kurze Absätze und einen Gruß. Behalte meine Punkte in ihrer Reihenfolge, in einem freundlichen, professionellen Ton.	expected
+settings-de-keys.png	Mach aus dem Gesagten kurze Stichpunkte, einen pro Zeile, jeder beginnt mit „- “. Lass Füllwörter weg; behalte jede Tatsache, jeden Namen und jede Zahl.	expected
+settings-de-keys.png	Mach aus dem Gesagten Besprechungsnotizen in drei Teilen: Zusammenfassung, Entscheidungen und Aufgaben (wer was bis wann macht, wie ich es gesagt habe).	expected
+settings-de-keys.png	Formuliere, was ich gesagt habe, förmlicher und höflicher, wie für einen Kunden oder eine Vorgesetzte. Behalte den Sinn und jedes Detail.	expected
+settings-de-keys.png	Mach aus dem Gesagten einen klaren Prompt für einen KI-Assistenten: zuerst das Ziel, dann Kontext, Einschränkungen und die gewünschte Form des Ergebnisses. Beantworte ihn nicht.	expected
+settings-de-keys.png	Mach aus dem Gesagten eine Git-Commit-Nachricht: eine Zusammenfassung von höchstens 72 Zeichen im Imperativ, eine Leerzeile, dann kurz, was sich geändert hat und warum.	expected
+bottom-de-keys.png	Mach aus dem Gesagten eine Antwort-E-Mail: eine Anrede, kurze Absätze und einen Gruß. Behalte meine Punkte in ihrer Reihenfolge, in einem freundlichen, professionellen Ton.	expected
+bottom-de-keys.png	Mach aus dem Gesagten kurze Stichpunkte, einen pro Zeile, jeder beginnt mit „- “. Lass Füllwörter weg; behalte jede Tatsache, jeden Namen und jede Zahl.	expected
+bottom-de-keys.png	Mach aus dem Gesagten Besprechungsnotizen in drei Teilen: Zusammenfassung, Entscheidungen und Aufgaben (wer was bis wann macht, wie ich es gesagt habe).	expected
+bottom-de-keys.png	Formuliere, was ich gesagt habe, förmlicher und höflicher, wie für einen Kunden oder eine Vorgesetzte. Behalte den Sinn und jedes Detail.	expected
+bottom-de-keys.png	Mach aus dem Gesagten einen klaren Prompt für einen KI-Assistenten: zuerst das Ziel, dann Kontext, Einschränkungen und die gewünschte Form des Ergebnisses. Beantworte ihn nicht.	expected
+bottom-de-keys.png	Mach aus dem Gesagten eine Git-Commit-Nachricht: eine Zusammenfassung von höchstens 72 Zeichen im Imperativ, eine Leerzeile, dann kurz, was sich geändert hat und warum.	expected
+narrow-de-keys.png	Mach aus dem Gesagten eine Antwort-E-Mail: eine Anrede, kurze Absätze und einen Gruß. Behalte meine Punkte in ihrer Reihenfolge, in einem freundlichen, professionellen Ton.	expected
+narrow-de-keys.png	Mach aus dem Gesagten kurze Stichpunkte, einen pro Zeile, jeder beginnt mit „- “. Lass Füllwörter weg; behalte jede Tatsache, jeden Namen und jede Zahl.	expected
+narrow-de-keys.png	Mach aus dem Gesagten Besprechungsnotizen in drei Teilen: Zusammenfassung, Entscheidungen und Aufgaben (wer was bis wann macht, wie ich es gesagt habe).	expected
+narrow-de-keys.png	Formuliere, was ich gesagt habe, förmlicher und höflicher, wie für einen Kunden oder eine Vorgesetzte. Behalte den Sinn und jedes Detail.	expected
+narrow-de-keys.png	Mach aus dem Gesagten einen klaren Prompt für einen KI-Assistenten: zuerst das Ziel, dann Kontext, Einschränkungen und die gewünschte Form des Ergebnisses. Beantworte ihn nicht.	expected
+narrow-de-keys.png	Mach aus dem Gesagten eine Git-Commit-Nachricht: eine Zusammenfassung von höchstens 72 Zeichen im Imperativ, eine Leerzeile, dann kurz, was sich geändert hat und warum.	expected
+shortcut-ask-set-de.png	Mach aus dem Gesagten eine Antwort-E-Mail: eine Anrede, kurze Absätze und einen Gruß. Behalte meine Punkte in ihrer Reihenfolge, in einem freundlichen, professionellen Ton.	expected
+shortcut-ask-set-de.png	Mach aus dem Gesagten kurze Stichpunkte, einen pro Zeile, jeder beginnt mit „- “. Lass Füllwörter weg; behalte jede Tatsache, jeden Namen und jede Zahl.	expected
+shortcut-ask-set-de.png	Mach aus dem Gesagten Besprechungsnotizen in drei Teilen: Zusammenfassung, Entscheidungen und Aufgaben (wer was bis wann macht, wie ich es gesagt habe).	expected
+shortcut-ask-set-de.png	Formuliere, was ich gesagt habe, förmlicher und höflicher, wie für einen Kunden oder eine Vorgesetzte. Behalte den Sinn und jedes Detail.	expected
+shortcut-ask-set-de.png	Mach aus dem Gesagten einen klaren Prompt für einen KI-Assistenten: zuerst das Ziel, dann Kontext, Einschränkungen und die gewünschte Form des Ergebnisses. Beantworte ihn nicht.	expected
+shortcut-ask-set-de.png	Mach aus dem Gesagten eine Git-Commit-Nachricht: eine Zusammenfassung von höchstens 72 Zeichen im Imperativ, eine Leerzeile, dann kurz, was sich geändert hat und warum.	expected

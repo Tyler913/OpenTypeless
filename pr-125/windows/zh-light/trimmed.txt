@@ -1,0 +1,26 @@
+wide-zh-keys.png	把我说的话写成一封回复邮件：称呼、简短的段落和落款。保留我的要点和顺序，语气友好而专业。	expected
+wide-zh-keys.png	把我说的话整理成简短的要点：每行一条，以“- ”开头。去掉口头语，保留每个事实、名字和数字。	expected
+wide-zh-keys.png	把我说的话整理成会议纪要，分三部分：摘要、决定、待办（谁做什么、什么时候，按我说的写）。	expected
+wide-zh-keys.png	把我说的话改写得更正式、更礼貌，像写给客户或上级。保留意思和每个细节。	expected
+wide-zh-keys.png	把我说的话整理成给 AI 助手的清晰提示词：先写目标，再写背景、限制和想要的结果形式。不要回答它。	expected
+wide-zh-keys.png	把我说的话写成 Git 提交说明：第一行是 72 个字符以内的祈使句摘要，空一行，再简短写出改了什么、为什么。	expected
+default-zh-keys.png	把我说的话写成一封回复邮件：称呼、简短的段落和落款。保留我的要点和顺序，语气友好而专业。	expected
+default-zh-keys.png	把我说的话整理成简短的要点：每行一条，以“- ”开头。去掉口头语，保留每个事实、名字和数字。	expected
+default-zh-keys.png	把我说的话整理成会议纪要，分三部分：摘要、决定、待办（谁做什么、什么时候，按我说的写）。	expected
+default-zh-keys.png	把我说的话改写得更正式、更礼貌，像写给客户或上级。保留意思和每个细节。	expected
+default-zh-keys.png	把我说的话整理成给 AI 助手的清晰提示词：先写目标，再写背景、限制和想要的结果形式。不要回答它。	expected
+default-zh-keys.png	把我说的话写成 Git 提交说明：第一行是 72 个字符以内的祈使句摘要，空一行，再简短写出改了什么、为什么。	expected
+settings-zh-keys.png	把我说的话整理成给 AI 助手的清晰提示词：先写目标，再写背景、限制和想要的结果形式。不要回答它。	expected
+settings-zh-keys.png	把我说的话写成 Git 提交说明：第一行是 72 个字符以内的祈使句摘要，空一行，再简短写出改了什么、为什么。	expected
+narrow-zh-keys.png	把我说的话写成一封回复邮件：称呼、简短的段落和落款。保留我的要点和顺序，语气友好而专业。	expected
+narrow-zh-keys.png	把我说的话整理成简短的要点：每行一条，以“- ”开头。去掉口头语，保留每个事实、名字和数字。	expected
+narrow-zh-keys.png	把我说的话整理成会议纪要，分三部分：摘要、决定、待办（谁做什么、什么时候，按我说的写）。	expected
+narrow-zh-keys.png	把我说的话整理成给 AI 助手的清晰提示词：先写目标，再写背景、限制和想要的结果形式。不要回答它。	expected
+narrow-zh-keys.png	把我说的话写成 Git 提交说明：第一行是 72 个字符以内的祈使句摘要，空一行，再简短写出改了什么、为什么。	expected
+shortcut-ask-set-zh.png	把我说的话写成一封回复邮件：称呼、简短的段落和落款。保留我的要点和顺序，语气友好而专业。	expected
+shortcut-ask-set-zh.png	把我说的话整理成简短的要点：每行一条，以“- ”开头。去掉口头语，保留每个事实、名字和数字。	expected
+shortcut-ask-set-zh.png	把我说的话整理成会议纪要，分三部分：摘要、决定、待办（谁做什么、什么时候，按我说的写）。	expected
+shortcut-ask-set-zh.png	把我说的话改写得更正式、更礼貌，像写给客户或上级。保留意思和每个细节。	expected
+shortcut-ask-set-zh.png	把我说的话整理成给 AI 助手的清晰提示词：先写目标，再写背景、限制和想要的结果形式。不要回答它。	expected
+shortcut-ask-set-zh.png	把我说的话写成 Git 提交说明：第一行是 72 个字符以内的祈使句摘要，空一行，再简短写出改了什么、为什么。	expected
+scratchpad-zh.png	Send the weekly update to the team and mention the new launch date.	expected

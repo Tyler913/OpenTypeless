@@ -1,0 +1,7 @@
+default-zh-keys.png	twoColumn	550	439
+default-zh-recording.png	twoColumn	315	507
+default-zh-words.png	single	0	0
+default-zh-style.png	single	0	0
+default-zh-apps.png	single	0	0
+default-zh-ai.png	single	0	0
+default-zh-general.png	twoColumn	334	370

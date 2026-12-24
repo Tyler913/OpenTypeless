@@ -1,0 +1,52 @@
+default-zh-home.png	Weekly sync notes. The onboarding flow is done, the billing migration is on track, and the search rewrite needs one more week.	expected
+default-zh-home.png	Förmliche E-Mail-Antwort	expected
+settings-zh-home.png	Förmliche E-Mail-Antwort	expected
+narrow-zh-home.png	Förmliche E-Mail-Antwort	expected
+wide-zh-history.png	Weekly sync notes. The onboarding flow is done, the billing migration is on track, and the search rewrite needs one more week.	expected
+default-zh-history.png	Weekly sync notes. The onboarding flow is done, the billing migration is on track, and the search rewrite needs one more week.	expected
+default-zh-history.png	Can you refactor the handleSubmit function, pull the validation logic out, and add tests for the empty case?	expected
+default-zh-history.png	Thanks for the detailed review. I've addressed the comments on the retry logic and pushed a new commit.	expected
+settings-zh-history.png	Let's move the launch review to Friday at 3, and invite the design team.	expected
+settings-zh-history.png	我想在设置页加一个 toggle，用户可以在 light mode 和 dark mode 之间切换，默认跟随 system。	expected
+settings-zh-history.png	A few things for the release: Update the changelog · Tag the build · Post the notes in the channel	expected
+settings-zh-history.png	Weekly sync notes. The onboarding flow is done, the billing migration is on track, and the search rewrite needs one more week.	expected
+settings-zh-history.png	Can you refactor the handleSubmit function, pull the validation logic out, and add tests for the empty case?	expected
+settings-zh-history.png	Thanks for the detailed review. I've addressed the comments on the retry logic and pushed a new commit.	expected
+wide-zh-modes.png	Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. · Keep my points in their order, in a friendly, professional tone. Don't add facts I didn't say, and keep every name, date and number exactly as I said them. · If I mention an attachment, say it's attached. If I ask a question, put it in its own paragraph near the end. · Sign off with “Best,” and my first name.	expected
+wide-zh-modes.png	Transforme ce que j’ai dit en notes de réunion : résumé, décisions, puis actions (qui, quoi, quand).	expected
+wide-zh-modes.png	Schreib das Gesagte als förmliche E-Mail-Antwort: Anrede, kurze Absätze, Grußformel. Behalte jeden Punkt.	expected
+default-zh-modes.png	Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. · Keep my points in their order, in a friendly, professional tone. Don't add facts I didn't say, and keep every name, date and number exactly as I said them. · If I mention an attachment, say it's attached. If I ask a question, put it in its own paragraph near the end. · Sign off with “Best,” and my first name.	expected
+default-zh-modes.png	Transforme ce que j’ai dit en notes de réunion : résumé, décisions, puis actions (qui, quoi, quand).	expected
+default-zh-modes.png	Förmliche E-Mail-Antwort	expected
+default-zh-modes.png	Schreib das Gesagte als förmliche E-Mail-Antwort: Anrede, kurze Absätze, Grußformel. Behalte jeden Punkt.	expected
+settings-zh-modes.png	Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. · Keep my points in their order, in a friendly, professional tone. Don't add facts I didn't say, and keep every name, date and number exactly as I said them. · If I mention an attachment, say it's attached. If I ask a question, put it in its own paragraph near the end. · Sign off with “Best,” and my first name.	expected
+settings-zh-modes.png	Transforme ce que j’ai dit en notes de réunion : résumé, décisions, puis actions (qui, quoi, quand).	expected
+settings-zh-modes.png	Förmliche E-Mail-Antwort	expected
+settings-zh-modes.png	Schreib das Gesagte als förmliche E-Mail-Antwort: Anrede, kurze Absätze, Grußformel. Behalte jeden Punkt.	expected
+narrow-zh-modes.png	Schreib das Gesagte als förmliche E-Mail-Antwort: Anrede, kurze Absätze, Grußformel. Behalte jeden Punkt.	expected
+narrow-zh-modes.png	Transforme ce que j’ai dit en notes de réunion : résumé, décisions, puis actions (qui, quoi, quand).	expected
+narrow-zh-modes.png	Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. · Keep my points in their order, in a friendly, professional tone. Don't add facts I didn't say, and keep every name, date and number exactly as I said them. · If I mention an attachment, say it's attached. If I ask a question, put it in its own paragraph near the end. · Sign off with “Best,” and my first name.	expected
+shortcut-ask-set-zh.png	Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. · Keep my points in their order, in a friendly, professional tone. Don't add facts I didn't say, and keep every name, date and number exactly as I said them. · If I mention an attachment, say it's attached. If I ask a question, put it in its own paragraph near the end. · Sign off with “Best,” and my first name.	expected
+shortcut-ask-set-zh.png	Transforme ce que j’ai dit en notes de réunion : résumé, décisions, puis actions (qui, quoi, quand).	expected
+shortcut-ask-set-zh.png	Schreib das Gesagte als förmliche E-Mail-Antwort: Anrede, kurze Absätze, Grußformel. Behalte jeden Punkt.	expected
+popover-zh-ask.png	Let's move the launch review to Friday at 3, and invite the design team.	expected
+popover-zh-ask.png	我想在设置页加一个 toggle，用户可以在 light mode 和 dark mode 之间切换，默认跟随 system。	expected
+popover-zh-ask.png	A few things for the release: Update the changelog · Tag the build · Post the notes in the channel	expected
+history-question-zh.png	Weekly sync notes. The onboarding flow is done, the billing migration is on track, and the search rewrite needs one more week.	expected
+modes-own-zh.png	Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. · Keep my points in their order, in a friendly, professional tone. Don't add facts I didn't say, and keep every name, date and number exactly as I said them. · If I mention an attachment, say it's attached. If I ask a question, put it in its own paragraph near the end. · Sign off with “Best,” and my first name.	expected
+modes-own-zh.png	Transforme ce que j’ai dit en notes de réunion : résumé, décisions, puis actions (qui, quoi, quand).	expected
+modes-own-zh.png	Förmliche E-Mail-Antwort	expected
+modes-own-zh.png	Schreib das Gesagte als förmliche E-Mail-Antwort: Anrede, kurze Absätze, Grußformel. Behalte jeden Punkt.	expected
+narrow-zh-modes-list.png	Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. · Keep my points in their order, in a friendly, professional tone. Don't add facts I didn't say, and keep every name, date and number exactly as I said them. · If I mention an attachment, say it's attached. If I ask a question, put it in its own paragraph near the end. · Sign off with “Best,” and my first name.	expected
+narrow-zh-modes-list.png	Transforme ce que j’ai dit en notes de réunion : résumé, décisions, puis actions (qui, quoi, quand).	expected
+narrow-zh-modes-list.png	Schreib das Gesagte als förmliche E-Mail-Antwort: Anrede, kurze Absätze, Grußformel. Behalte jeden Punkt.	expected
+scratchpad-zh.png	Send the weekly update to the team and mention the new launch date.	expected
+popover-zh.png	Let's move the launch review to Friday at 3, and invite the design team.	expected
+popover-zh.png	我想在设置页加一个 toggle，用户可以在 light mode 和 dark mode 之间切换，默认跟随 system。	expected
+popover-zh.png	A few things for the release: Update the changelog · Tag the build · Post the notes in the channel	expected
+popover-zh-recording.png	Let's move the launch review to Friday at 3, and invite the design team.	expected
+popover-zh-recording.png	我想在设置页加一个 toggle，用户可以在 light mode 和 dark mode 之间切换，默认跟随 system。	expected
+popover-zh-recording.png	A few things for the release: Update the changelog · Tag the build · Post the notes in the channel	expected
+popover-zh-processing.png	Let's move the launch review to Friday at 3, and invite the design team.	expected
+popover-zh-processing.png	我想在设置页加一个 toggle，用户可以在 light mode 和 dark mode 之间切换，默认跟随 system。	expected
+popover-zh-processing.png	A few things for the release: Update the changelog · Tag the build · Post the notes in the channel	expected

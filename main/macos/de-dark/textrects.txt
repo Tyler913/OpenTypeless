@@ -1,0 +1,280 @@
+wide-de-home.png	? Kosten	1334.0	584.0	1347.0	597.0	1600.0	1000.0	help
+wide-de-home.png	? Gesparte Zeit	407.0	95.0	420.0	108.0	1600.0	1000.0	help
+default-de-home.png	? Kosten	960.0	584.0	973.0	597.0	1180.0	760.0	help
+default-de-home.png	? Gesparte Zeit	343.0	95.0	356.0	108.0	1180.0	760.0	help
+settings-de-home.png	? Gesparte Zeit	343.0	95.0	356.0	108.0	960.0	660.0	help
+narrow-de-home.png	? Gesparte Zeit	343.0	95.0	356.0	108.0	860.0	540.0	help
+wide-de-history.png	? Verlauf	337.0	22.0	350.0	35.0	1600.0	1000.0	help
+wide-de-history.png	Diktate durchsuchen	276.0	77.0	402.0	93.0	1600.0	1000.0	prompt
+default-de-history.png	? Verlauf	337.0	22.0	350.0	35.0	1180.0	760.0	help
+default-de-history.png	Diktate durchsuchen	276.0	77.0	402.0	93.0	1180.0	760.0	prompt
+settings-de-history.png	? Verlauf	337.0	22.0	350.0	35.0	960.0	660.0	help
+settings-de-history.png	Diktate durchsuchen	276.0	77.0	402.0	93.0	960.0	660.0	prompt
+narrow-de-history.png	? Verlauf	337.0	22.0	350.0	35.0	860.0	540.0	help
+wide-de-modes.png	? Deine Modi	316.0	280.0	329.0	293.0	1600.0	1000.0	help
+wide-de-modes.png	? Stärke der Bereinigung	699.0	262.0	712.0	275.0	1600.0	1000.0	help
+default-de-modes.png	? Deine Modi	316.0	280.0	329.0	293.0	1180.0	760.0	help
+default-de-modes.png	? Stärke der Bereinigung	651.0	289.0	664.0	302.0	1180.0	760.0	help
+settings-de-modes.png	? Deine Modi	316.0	280.0	329.0	293.0	960.0	660.0	help
+settings-de-modes.png	? Stärke der Bereinigung	651.0	341.0	664.0	354.0	960.0	660.0	help
+bottom-de-modes.png	? Deine Modi	316.0	280.0	329.0	293.0	960.0	660.0	help
+bottom-de-modes.png	? Stärke der Bereinigung	651.0	298.0	664.0	311.0	960.0	660.0	help
+narrow-de-modes.png	? Deine Modi	316.0	280.0	329.0	293.0	860.0	540.0	help
+wide-de-words.png	Deine eigenen Regeln für die Bereinigung, eine pro Zeile	1086.0	508.0	1344.0	540.0	1600.0	1000.0	prompt
+wide-de-words.png	? Meinen Schreibstil lernen	1252.0	433.0	1265.0	446.0	1600.0	1000.0	help
+wide-de-words.png	Zum Beispiel: Viele Grüße, Jana	1178.0	330.0	1297.0	362.0	1600.0	1000.0	prompt
+wide-de-words.png	Wort hinzufügen oder suchen…	477.0	218.0	667.0	234.0	1600.0	1000.0	prompt
+wide-de-words.png	? Vokabular	494.0	178.0	507.0	191.0	1600.0	1000.0	help
+wide-de-words.png	? Textbausteine	519.0	508.0	532.0	521.0	1600.0	1000.0	help
+wide-de-words.png	Zum Beispiel: Produktdesign	1178.0	292.0	1352.0	308.0	1600.0	1000.0	prompt
+default-de-words.png	Deine eigenen Regeln für die Bereinigung, eine pro Zeile	849.0	532.0	1107.0	564.0	1180.0	760.0	prompt
+default-de-words.png	? Meinen Schreibstil lernen	1015.0	457.0	1028.0	470.0	1180.0	760.0	help
+default-de-words.png	Zum Beispiel: Viele Grüße, Jana	941.0	354.0	1060.0	386.0	1180.0	760.0	prompt
+default-de-words.png	Wort hinzufügen oder suchen…	293.0	242.0	483.0	258.0	1180.0	760.0	prompt
+default-de-words.png	? Vokabular	310.0	202.0	323.0	215.0	1180.0	760.0	help
+default-de-words.png	? Textbausteine	335.0	577.0	348.0	590.0	1180.0	760.0	help
+default-de-words.png	Zum Beispiel: Produktdesign	941.0	316.0	1115.0	332.0	1180.0	760.0	prompt
+settings-de-words.png	Wort hinzufügen oder suchen…	297.0	246.0	487.0	262.0	960.0	660.0	prompt
+settings-de-words.png	? Vokabular	314.0	206.0	327.0	219.0	960.0	660.0	help
+settings-de-words.png	? Textbausteine	339.0	536.0	352.0	549.0	960.0	660.0	help
+narrow-de-words.png	Wort hinzufügen oder suchen…	293.0	285.0	483.0	301.0	860.0	540.0	prompt
+narrow-de-words.png	? Vokabular	310.0	245.0	323.0	258.0	860.0	540.0	help
+wide-de-words-you.png	? Meinen Schreibstil lernen	1252.0	433.0	1265.0	446.0	1600.0	1000.0	help
+wide-de-words-you.png	Wort hinzufügen oder suchen…	477.0	218.0	667.0	234.0	1600.0	1000.0	prompt
+wide-de-words-you.png	Deine eigenen Regeln für die Bereinigung, eine pro Zeile	1086.0	508.0	1344.0	540.0	1600.0	1000.0	prompt
+wide-de-words-you.png	? Vokabular	494.0	178.0	507.0	191.0	1600.0	1000.0	help
+wide-de-words-you.png	Zum Beispiel: Produktdesign	1178.0	292.0	1352.0	308.0	1600.0	1000.0	prompt
+wide-de-words-you.png	Zum Beispiel: Viele Grüße, Jana	1178.0	330.0	1297.0	362.0	1600.0	1000.0	prompt
+wide-de-words-you.png	? Textbausteine	519.0	508.0	532.0	521.0	1600.0	1000.0	help
+default-de-words-you.png	? Meinen Schreibstil lernen	1015.0	457.0	1028.0	470.0	1180.0	760.0	help
+default-de-words-you.png	Wort hinzufügen oder suchen…	293.0	242.0	483.0	258.0	1180.0	760.0	prompt
+default-de-words-you.png	Deine eigenen Regeln für die Bereinigung, eine pro Zeile	849.0	532.0	1107.0	564.0	1180.0	760.0	prompt
+default-de-words-you.png	? Vokabular	310.0	202.0	323.0	215.0	1180.0	760.0	help
+default-de-words-you.png	Zum Beispiel: Produktdesign	941.0	316.0	1115.0	332.0	1180.0	760.0	prompt
+default-de-words-you.png	Zum Beispiel: Viele Grüße, Jana	941.0	354.0	1060.0	386.0	1180.0	760.0	prompt
+default-de-words-you.png	? Textbausteine	335.0	577.0	348.0	590.0	1180.0	760.0	help
+settings-de-words-you.png	Zum Beispiel: Produktdesign	370.0	160.0	544.0	176.0	960.0	660.0	prompt
+settings-de-words-you.png	Zum Beispiel: Viele Grüße, Jana	370.0	198.0	563.0	214.0	960.0	660.0	prompt
+settings-de-words-you.png	Deine eigenen Regeln für die Bereinigung, eine pro Zeile	278.0	361.0	618.0	377.0	960.0	660.0	prompt
+settings-de-words-you.png	? Meinen Schreibstil lernen	444.0	286.0	457.0	299.0	960.0	660.0	help
+narrow-de-words-you.png	Zum Beispiel: Produktdesign	366.0	160.0	540.0	176.0	860.0	540.0	prompt
+narrow-de-words-you.png	Zum Beispiel: Viele Grüße, Jana	366.0	198.0	559.0	214.0	860.0	540.0	prompt
+narrow-de-words-you.png	Deine eigenen Regeln für die Bereinigung, eine pro Zeile	274.0	361.0	614.0	377.0	860.0	540.0	prompt
+narrow-de-words-you.png	? Meinen Schreibstil lernen	440.0	286.0	453.0	299.0	860.0	540.0	help
+wide-de-apps.png	? Vorlieben für diese App	607.0	386.0	620.0	399.0	1600.0	1000.0	help
+wide-de-apps.png	z. B. „Einen förmlicheren Ton verwenden“	474.0	416.0	724.0	432.0	1600.0	1000.0	prompt
+wide-de-apps.png	? Website hinzufügen	1350.0	162.0	1363.0	175.0	1600.0	1000.0	help
+wide-de-apps.png	? Apps	498.0	22.0	511.0	35.0	1600.0	1000.0	help
+default-de-apps.png	? Vorlieben für diese App	423.0	386.0	436.0	399.0	1180.0	760.0	help
+default-de-apps.png	z. B. „Einen förmlicheren Ton verwenden“	290.0	416.0	540.0	432.0	1180.0	760.0	prompt
+default-de-apps.png	? Website hinzufügen	1114.0	162.0	1127.0	175.0	1180.0	760.0	help
+default-de-apps.png	? Apps	314.0	22.0	327.0	35.0	1180.0	760.0	help
+settings-de-apps.png	? Vorlieben für diese App	427.0	386.0	440.0	399.0	960.0	660.0	help
+settings-de-apps.png	z. B. „Einen förmlicheren Ton verwenden“	294.0	416.0	544.0	432.0	960.0	660.0	prompt
+settings-de-apps.png	? Website hinzufügen	890.0	162.0	903.0	175.0	960.0	660.0	help
+settings-de-apps.png	? Apps	318.0	22.0	331.0	35.0	960.0	660.0	help
+bottom-de-apps.png	? Vorlieben für diese App	427.0	121.0	440.0	134.0	960.0	660.0	help
+bottom-de-apps.png	z. B. „Einen förmlicheren Ton verwenden“	294.0	151.0	544.0	167.0	960.0	660.0	prompt
+narrow-de-apps.png	? Vorlieben für diese App	423.0	386.0	436.0	399.0	860.0	540.0	help
+narrow-de-apps.png	z. B. „Einen förmlicheren Ton verwenden“	290.0	416.0	540.0	432.0	860.0	540.0	prompt
+narrow-de-apps.png	? Website hinzufügen	794.0	162.0	807.0	175.0	860.0	540.0	help
+narrow-de-apps.png	? Apps	314.0	22.0	327.0	35.0	860.0	540.0	help
+wide-de-settings-general.png	? Links	956.0	219.0	969.0	232.0	1600.0	1000.0	help
+wide-de-settings-general.png	? Sync-Ordner	534.0	357.0	547.0	370.0	1600.0	1000.0	help
+default-de-settings-general.png	? Links	746.0	219.0	759.0	232.0	1180.0	760.0	help
+default-de-settings-general.png	? Sync-Ordner	350.0	357.0	363.0	370.0	1180.0	760.0	help
+settings-de-settings-general.png	? Links	284.0	577.0	297.0	590.0	960.0	660.0	help
+settings-de-settings-general.png	? Sync-Ordner	354.0	351.0	367.0	364.0	960.0	660.0	help
+narrow-de-settings-general.png	? Sync-Ordner	350.0	351.0	363.0	364.0	860.0	540.0	help
+links-de.png	? Links	280.0	70.0	293.0	83.0	860.0	540.0	help
+wide-de-settings-ai.png	? Spracherkennung	542.0	206.0	555.0	219.0	1600.0	1000.0	help
+wide-de-settings-ai.png	? Anbieter	485.0	406.0	498.0	419.0	1600.0	1000.0	help
+wide-de-settings-ai.png	? Bereinigung	998.0	206.0	1011.0	219.0	1600.0	1000.0	help
+default-de-settings-ai.png	? Spracherkennung	358.0	206.0	371.0	219.0	1180.0	760.0	help
+default-de-settings-ai.png	? Anbieter	301.0	421.0	314.0	434.0	1180.0	760.0	help
+default-de-settings-ai.png	? Bereinigung	788.0	206.0	801.0	219.0	1180.0	760.0	help
+settings-de-settings-ai.png	? Spracherkennung	362.0	343.0	375.0	356.0	960.0	660.0	help
+settings-de-settings-ai.png	? Bereinigung	326.0	537.0	339.0	550.0	960.0	660.0	help
+bottom-de-settings-ai.png	? Anbieter	305.0	237.0	318.0	250.0	960.0	660.0	help
+narrow-de-settings-ai.png	? Spracherkennung	358.0	343.0	371.0	356.0	860.0	540.0	help
+shortcut-ask-set-de.png	? Deine Modi	316.0	280.0	329.0	293.0	1600.0	1000.0	help
+shortcut-ask-set-de.png	? Fragen	1139.0	51.0	1152.0	64.0	1600.0	1000.0	help
+popover-de-ask.png	Einmal tippen für freihändig · Esc bricht ab	70.0	94.0	294.0	108.0	340.0	665.0
+popover-de-ask.png	Let's move the launch review to Friday at 3, and invite the design team.	20.0	174.0	278.0	190.0	340.0	665.0
+popover-de-ask.png	我想在设置页加一个 toggle，用户可以在 light mode 和 dark mode 之间切换，默认跟随 system。	20.0	203.0	284.0	219.0	340.0	665.0
+popover-de-ask.png	A few things for the release: Update the changelog · Tag the build · Post the notes in the channel	20.0	232.0	282.0	248.0	340.0	665.0
+popover-de-ask.png	Fragen	52.0	282.0	95.0	298.0	340.0	665.0
+popover-de-ask.png	Rechts ⌥	52.0	298.0	102.0	312.0	340.0	665.0
+popover-de-ask.png	Auswahl bearbeiten	214.0	274.0	280.0	306.0	340.0	665.0
+popover-de-ask.png	Fn + ⌃	214.0	306.0	250.0	320.0	340.0	665.0
+popover-de-ask.png	Übersetzen	52.0	345.0	122.0	361.0	340.0	665.0
+popover-de-ask.png	Fn + ⇧ → Englisch	52.0	361.0	150.0	375.0	340.0	665.0
+popover-de-ask.png	Live-Vorschau	214.0	345.0	301.0	361.0	340.0	665.0
+popover-de-ask.png	Beim Sprechen	214.0	361.0	294.0	375.0	340.0	665.0
+popover-de-ask.png	Deine Modi · 3	52.0	402.0	140.0	418.0	340.0	665.0
+popover-de-ask.png	Läuft in Mail	251.0	403.0	316.0	417.0	340.0	665.0
+popover-de-ask.png	Email reply	52.0	435.0	119.0	451.0	340.0	665.0
+popover-de-ask.png	Notes de réunion	52.0	466.0	156.0	482.0	340.0	665.0
+popover-de-ask.png	Förmliche E-Mail-Antwort	52.0	497.0	208.0	513.0	340.0	665.0
+popover-de-ask.png	Aus	41.9	574.5	63.9	589.5	340.0	665.0
+popover-de-ask.png	Leicht	97.6	574.5	132.6	589.5	340.0	665.0
+popover-de-ask.png	Normal	166.4	574.5	207.4	589.5	340.0	665.0
+popover-de-ask.png	Ausgefeilt	241.1	574.5	298.1	589.5	340.0	665.0
+popover-de-ask.png	Wird bereinigt… · Esc bricht ab	70.0	94.0	232.0	108.0	340.0	665.0
+popover-de-ask.png	Wird transkribiert… · Esc bricht ab	70.0	94.0	249.0	108.0	340.0	665.0
+popover-de-ask.png	Fn tippen zum Beenden · Esc bricht ab	70.0	94.0	273.0	108.0	340.0	665.0
+popover-de-ask.png	Loslassen zum Beenden · Esc bricht ab	70.0	94.0	275.0	108.0	340.0	665.0
+popover-de-ask.png	Einmal tippen für freihändig · Esc bricht ab	70.0	94.0	294.0	108.0	340.0	665.0
+history-question-de.png	? Verlauf	337.0	22.0	350.0	35.0	1600.0	1000.0	help
+history-question-de.png	Diktate durchsuchen	276.0	77.0	402.0	93.0	1600.0	1000.0	prompt
+general-sync-on-de.png	? Sync-Ordner	534.0	351.0	547.0	364.0	1600.0	1000.0	help
+general-sync-on-de.png	? Links	956.0	219.0	969.0	232.0	1600.0	1000.0	help
+general-sync-kept-de.png	? Links	956.0	219.0	969.0	232.0	1600.0	1000.0	help
+general-sync-kept-de.png	? Sync-Ordner	534.0	351.0	547.0	364.0	1600.0	1000.0	help
+words-snippets-de.png	? Textbausteine	519.0	402.0	532.0	415.0	1600.0	1000.0	help
+words-snippets-de.png	? Vokabular	494.0	72.0	507.0	85.0	1600.0	1000.0	help
+words-snippets-de.png	Zum Beispiel: Produktdesign	1178.0	186.0	1352.0	202.0	1600.0	1000.0	prompt
+words-snippets-de.png	Deine eigenen Regeln für die Bereinigung, eine pro Zeile	1086.0	402.0	1344.0	434.0	1600.0	1000.0	prompt
+words-snippets-de.png	? Meinen Schreibstil lernen	1252.0	327.0	1265.0	340.0	1600.0	1000.0	help
+words-snippets-de.png	Wort hinzufügen oder suchen…	477.0	112.0	667.0	128.0	1600.0	1000.0	prompt
+words-snippets-de.png	Zum Beispiel: Viele Grüße, Jana	1178.0	224.0	1297.0	256.0	1600.0	1000.0	prompt
+modes-own-de.png	Diktieren	273.0	66.0	331.0	83.0	1180.0	760.0
+modes-own-de.png	Bereinigung: Normal	273.0	83.0	389.0	98.0	1180.0	760.0
+modes-own-de.png	Fragen	273.0	116.0	318.0	133.0	1180.0	760.0
+modes-own-de.png	Antwortet über der Kapsel	273.0	133.0	422.0	148.0	1180.0	760.0
+modes-own-de.png	Auswahl bearbeiten	273.0	166.0	400.0	183.0	1180.0	760.0
+modes-own-de.png	Sag, was sich ändern soll	273.0	183.0	416.0	198.0	1180.0	760.0
+modes-own-de.png	Übersetzen	273.0	216.0	348.0	233.0	1180.0	760.0
+modes-own-de.png	→ Englisch	273.0	233.0	335.0	248.0	1180.0	760.0
+modes-own-de.png	Email reply	273.0	310.0	347.0	327.0	1180.0	760.0
+modes-own-de.png	Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. · Keep my points in their order, in a friendly, professional tone. Don't add facts I didn't say, and keep every name, date and number exactly as I said them. · If I mention an attachment, say it's attached. If I ask a question, put it in its own paragraph near the end. · Sign off with “Best,” and my first name.	273.0	327.0	449.0	342.0	1180.0	760.0
+modes-own-de.png	Notes de réunion	273.0	360.0	384.0	377.0	1180.0	760.0
+modes-own-de.png	Transforme ce que j’ai dit en notes de réunion : résumé, décisions, puis actions (qui, quoi, quand).	273.0	377.0	443.0	392.0	1180.0	760.0
+modes-own-de.png	Förmliche E-Mail-Antwort	273.0	410.0	409.0	427.0	1180.0	760.0
+modes-own-de.png	Schreib das Gesagte als förmliche E-Mail-Antwort: Anrede, kurze Absätze, Grußformel. Behalte jeden Punkt.	273.0	427.0	449.0	442.0	1180.0	760.0
+modes-own-de.png	Neuer Modus	273.0	462.5	360.0	479.5	1180.0	760.0
+modes-own-de.png	Tasten	273.0	723.5	316.0	740.5	1180.0	760.0
+modes-own-de.png	Halte Fn gedrückt und sprich, drück 1, und der Text wird so geschrieben.	501.0	48.0	941.0	64.0	1180.0	760.0
+modes-own-de.png	Was du sagst	542.0	102.5	618.0	117.5	1180.0	760.0
+modes-own-de.png	Was du bekommst	793.0	102.5	898.0	117.5	1180.0	760.0
+modes-own-de.png	Taste	521.0	612.5	556.0	629.5	1180.0	760.0
+modes-own-de.png	Beim Sprechen	840.5	612.5	938.5	629.5	1180.0	760.0
+modes-own-de.png	Kontext	521.0	667.0	571.0	684.0	1180.0	760.0
+modes-own-de.png	Modell	840.5	657.5	884.5	674.5	1180.0	760.0
+modes-own-de.png	Wie die Bereinigung	981.0	658.0	1102.0	674.0	1180.0	760.0
+modes-own-de.png	gemini-3.1-flash-lite	840.5	684.0	955.5	699.0	1180.0	760.0
+modes-own-de.png	Läuft in	521.0	721.5	570.0	738.5	1180.0	760.0
+modes-own-de.png	Mail	533.0	758.0	558.0	774.0	1180.0	760.0
+modes-own-de.png	Startseite	44.0	60.0	103.0	76.0	1180.0	760.0
+modes-own-de.png	Verlauf	44.0	96.0	87.0	112.0	1180.0	760.0
+modes-own-de.png	Modi	44.0	132.0	74.0	148.0	1180.0	760.0
+modes-own-de.png	Wörter	44.0	168.0	86.0	184.0	1180.0	760.0
+modes-own-de.png	Apps	44.0	204.0	76.0	220.0	1180.0	760.0
+modes-own-de.png	Einstellungen	44.0	240.0	126.0	256.0	1180.0	760.0
+modes-own-de.png	Nichts	744.0	662.0	782.0	690.0	1180.0	760.0
+modes-own-de.png	sag Dana danke für den Entwurf, Anmerkungen bis Freitag	516.0	128.0	756.0	152.0	1180.0	760.0
+modes-own-de.png	Email reply	501.0	17.0	1041.0	40.0	1180.0	760.0
+modes-own-de.png	Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. Keep my points in their order, in a friendly, professional tone. Don't add facts I didn't say, and keep every name, date and number exactly as I said them. If I mention an attachment, say it's attached. If I ask a question, put it in its own paragraph near the end. Sign off with “Best,” and my first name.	516.0	383.0	1133.0	407.0	1180.0	760.0
+modes-own-de.png	? Deine Modi	316.0	280.0	329.0	293.0	1180.0	760.0	help
+narrow-de-modes-list.png	? Deine Modi	316.0	280.0	329.0	293.0	860.0	540.0	help
+warning-de-settings-ai.png	? Spracherkennung	362.0	411.0	375.0	424.0	960.0	660.0	help
+warning-de-settings-ai.png	API-Schlüssel einfügen	479.0	82.0	620.0	98.0	960.0	660.0	prompt
+warning-de-settings-ai.png	? Bereinigung	326.0	605.0	339.0	618.0	960.0	660.0	help
+onboarding-de-1.png	OpenTypeless	247.5	62.0	432.5	95.0	640.0	580.0
+onboarding-de-2.png	Anbieter verbinden	194.5	62.0	445.5	95.0	640.0	580.0
+onboarding-de-2.png	Deine Aufnahme geht mit deinem API-Schlüssel an einen Anbieter deiner Wahl. Empfohlen: OpenRouter, ein Schlüssel für Spracherkennung und Bereinigung.	79.5	103.0	560.5	135.0	640.0	580.0
+onboarding-de-2.png	API-Schlüssel einfügen	64.0	287.0	205.0	303.0	640.0	580.0	prompt
+onboarding-de-3.png	Probier es aus	227.5	62.0	412.5	95.0	640.0	580.0
+onboarding-de-3.png	Klicke in das Feld unten, halte Fn gedrückt und sag etwas. Lass los, und deine Worte erscheinen hier.	62.5	103.0	577.5	135.0	640.0	580.0
+onboarding-de-3.png	Deine Worte erscheinen hier…	57.0	277.0	238.0	293.0	640.0	580.0	prompt
+onboarding-de-4.png	Alles bereit	246.0	62.0	394.0	95.0	640.0	580.0
+onboarding-de-4.png	OpenTypeless wartet in der Menüleiste. Halte Fn in einer beliebigen App gedrückt, um zu diktieren.	60.0	103.0	580.0	135.0	640.0	580.0
+onboarding-de-4.png	Halten zum Sprechen	156.0	174.0	292.0	190.0	640.0	580.0
+onboarding-de-4.png	Halte das Tastenkürzel beim Sprechen; beim Loslassen wird bereinigt und eingefügt	156.0	192.0	579.0	224.0	640.0	580.0
+onboarding-de-4.png	Einmal tippen: freihändig	156.0	263.0	314.0	279.0	640.0	580.0
+onboarding-de-4.png	Für lange Diktate – zum Beenden erneut drücken	156.0	281.0	452.0	297.0	640.0	580.0
+onboarding-de-4.png	Esc bricht ab	156.0	344.0	239.0	360.0	640.0	580.0
+onboarding-de-4.png	Jederzeit während Aufnahme oder Verarbeitung abbrechen	156.0	362.0	515.0	378.0	640.0	580.0
+onboarding-de-4.png	Mehr:	96.5	425.5	127.5	439.5	640.0	580.0
+onboarding-de-4.png	Fragen	153.5	425.5	190.5	439.5	640.0	580.0
+onboarding-de-4.png	Übersetzen	228.5	425.5	289.5	439.5	640.0	580.0
+onboarding-de-4.png	Auswahl bearbeiten	326.5	425.5	429.5	439.5	640.0	580.0
+onboarding-de-4.png	Deine Modi	466.0	425.5	526.0	439.5	640.0	580.0
+popover-de.png	Einmal tippen für freihändig · Esc bricht ab	70.0	94.0	294.0	108.0	340.0	665.0
+popover-de.png	Let's move the launch review to Friday at 3, and invite the design team.	20.0	174.0	278.0	190.0	340.0	665.0
+popover-de.png	我想在设置页加一个 toggle，用户可以在 light mode 和 dark mode 之间切换，默认跟随 system。	20.0	203.0	284.0	219.0	340.0	665.0
+popover-de.png	A few things for the release: Update the changelog · Tag the build · Post the notes in the channel	20.0	232.0	282.0	248.0	340.0	665.0
+popover-de.png	Fragen	52.0	282.0	95.0	298.0	340.0	665.0
+popover-de.png	Taste festlegen	52.0	298.0	133.0	312.0	340.0	665.0
+popover-de.png	Auswahl bearbeiten	214.0	274.0	280.0	306.0	340.0	665.0
+popover-de.png	Fn + ⌃	214.0	306.0	250.0	320.0	340.0	665.0
+popover-de.png	Übersetzen	52.0	345.0	122.0	361.0	340.0	665.0
+popover-de.png	Fn + ⇧ → Englisch	52.0	361.0	150.0	375.0	340.0	665.0
+popover-de.png	Live-Vorschau	214.0	345.0	301.0	361.0	340.0	665.0
+popover-de.png	Beim Sprechen	214.0	361.0	294.0	375.0	340.0	665.0
+popover-de.png	Deine Modi · 3	52.0	402.0	140.0	418.0	340.0	665.0
+popover-de.png	Läuft in Mail	251.0	403.0	316.0	417.0	340.0	665.0
+popover-de.png	Email reply	52.0	435.0	119.0	451.0	340.0	665.0
+popover-de.png	Notes de réunion	52.0	466.0	156.0	482.0	340.0	665.0
+popover-de.png	Förmliche E-Mail-Antwort	52.0	497.0	208.0	513.0	340.0	665.0
+popover-de.png	Aus	41.9	574.5	63.9	589.5	340.0	665.0
+popover-de.png	Leicht	97.6	574.5	132.6	589.5	340.0	665.0
+popover-de.png	Normal	166.4	574.5	207.4	589.5	340.0	665.0
+popover-de.png	Ausgefeilt	241.1	574.5	298.1	589.5	340.0	665.0
+popover-de.png	Wird bereinigt… · Esc bricht ab	70.0	94.0	232.0	108.0	340.0	665.0
+popover-de.png	Wird transkribiert… · Esc bricht ab	70.0	94.0	249.0	108.0	340.0	665.0
+popover-de.png	Fn tippen zum Beenden · Esc bricht ab	70.0	94.0	273.0	108.0	340.0	665.0
+popover-de.png	Loslassen zum Beenden · Esc bricht ab	70.0	94.0	275.0	108.0	340.0	665.0
+popover-de.png	Einmal tippen für freihändig · Esc bricht ab	70.0	94.0	294.0	108.0	340.0	665.0
+popover-de-recording.png	Loslassen zum Beenden · Esc bricht ab	70.0	94.0	275.0	108.0	340.0	665.0
+popover-de-recording.png	Let's move the launch review to Friday at 3, and invite the design team.	20.0	174.0	278.0	190.0	340.0	665.0
+popover-de-recording.png	我想在设置页加一个 toggle，用户可以在 light mode 和 dark mode 之间切换，默认跟随 system。	20.0	203.0	284.0	219.0	340.0	665.0
+popover-de-recording.png	A few things for the release: Update the changelog · Tag the build · Post the notes in the channel	20.0	232.0	282.0	248.0	340.0	665.0
+popover-de-recording.png	Fragen	52.0	282.0	95.0	298.0	340.0	665.0
+popover-de-recording.png	Taste festlegen	52.0	298.0	133.0	312.0	340.0	665.0
+popover-de-recording.png	Auswahl bearbeiten	214.0	274.0	280.0	306.0	340.0	665.0
+popover-de-recording.png	Fn + ⌃	214.0	306.0	250.0	320.0	340.0	665.0
+popover-de-recording.png	Übersetzen	52.0	345.0	122.0	361.0	340.0	665.0
+popover-de-recording.png	Fn + ⇧ → Englisch	52.0	361.0	150.0	375.0	340.0	665.0
+popover-de-recording.png	Live-Vorschau	214.0	345.0	301.0	361.0	340.0	665.0
+popover-de-recording.png	Beim Sprechen	214.0	361.0	294.0	375.0	340.0	665.0
+popover-de-recording.png	Deine Modi · 3	52.0	402.0	140.0	418.0	340.0	665.0
+popover-de-recording.png	Läuft in Mail	251.0	403.0	316.0	417.0	340.0	665.0
+popover-de-recording.png	Email reply	52.0	435.0	119.0	451.0	340.0	665.0
+popover-de-recording.png	Notes de réunion	52.0	466.0	156.0	482.0	340.0	665.0
+popover-de-recording.png	Förmliche E-Mail-Antwort	52.0	497.0	208.0	513.0	340.0	665.0
+popover-de-recording.png	Aus	41.9	574.5	63.9	589.5	340.0	665.0
+popover-de-recording.png	Leicht	97.6	574.5	132.6	589.5	340.0	665.0
+popover-de-recording.png	Normal	166.4	574.5	207.4	589.5	340.0	665.0
+popover-de-recording.png	Ausgefeilt	241.1	574.5	298.1	589.5	340.0	665.0
+popover-de-recording.png	Wird bereinigt… · Esc bricht ab	70.0	94.0	232.0	108.0	340.0	665.0
+popover-de-recording.png	Wird transkribiert… · Esc bricht ab	70.0	94.0	249.0	108.0	340.0	665.0
+popover-de-recording.png	Fn tippen zum Beenden · Esc bricht ab	70.0	94.0	273.0	108.0	340.0	665.0
+popover-de-recording.png	Loslassen zum Beenden · Esc bricht ab	70.0	94.0	275.0	108.0	340.0	665.0
+popover-de-recording.png	Einmal tippen für freihändig · Esc bricht ab	70.0	94.0	294.0	108.0	340.0	665.0
+popover-de-processing.png	Wird transkribiert… · Esc bricht ab	70.0	94.0	249.0	108.0	340.0	665.0
+popover-de-processing.png	Let's move the launch review to Friday at 3, and invite the design team.	20.0	174.0	278.0	190.0	340.0	665.0
+popover-de-processing.png	我想在设置页加一个 toggle，用户可以在 light mode 和 dark mode 之间切换，默认跟随 system。	20.0	203.0	284.0	219.0	340.0	665.0
+popover-de-processing.png	A few things for the release: Update the changelog · Tag the build · Post the notes in the channel	20.0	232.0	282.0	248.0	340.0	665.0
+popover-de-processing.png	Fragen	52.0	282.0	95.0	298.0	340.0	665.0
+popover-de-processing.png	Taste festlegen	52.0	298.0	133.0	312.0	340.0	665.0
+popover-de-processing.png	Auswahl bearbeiten	214.0	274.0	280.0	306.0	340.0	665.0
+popover-de-processing.png	Fn + ⌃	214.0	306.0	250.0	320.0	340.0	665.0
+popover-de-processing.png	Übersetzen	52.0	345.0	122.0	361.0	340.0	665.0
+popover-de-processing.png	Fn + ⇧ → Englisch	52.0	361.0	150.0	375.0	340.0	665.0
+popover-de-processing.png	Live-Vorschau	214.0	345.0	301.0	361.0	340.0	665.0
+popover-de-processing.png	Beim Sprechen	214.0	361.0	294.0	375.0	340.0	665.0
+popover-de-processing.png	Deine Modi · 3	52.0	402.0	140.0	418.0	340.0	665.0
+popover-de-processing.png	Läuft in Mail	251.0	403.0	316.0	417.0	340.0	665.0
+popover-de-processing.png	Email reply	52.0	435.0	119.0	451.0	340.0	665.0
+popover-de-processing.png	Notes de réunion	52.0	466.0	156.0	482.0	340.0	665.0
+popover-de-processing.png	Förmliche E-Mail-Antwort	52.0	497.0	208.0	513.0	340.0	665.0
+popover-de-processing.png	Aus	41.9	574.5	63.9	589.5	340.0	665.0
+popover-de-processing.png	Leicht	97.6	574.5	132.6	589.5	340.0	665.0
+popover-de-processing.png	Normal	166.4	574.5	207.4	589.5	340.0	665.0
+popover-de-processing.png	Ausgefeilt	241.1	574.5	298.1	589.5	340.0	665.0
+popover-de-processing.png	Wird bereinigt… · Esc bricht ab	70.0	94.0	232.0	108.0	340.0	665.0
+popover-de-processing.png	Wird transkribiert… · Esc bricht ab	70.0	94.0	249.0	108.0	340.0	665.0
+popover-de-processing.png	Fn tippen zum Beenden · Esc bricht ab	70.0	94.0	273.0	108.0	340.0	665.0
+popover-de-processing.png	Loslassen zum Beenden · Esc bricht ab	70.0	94.0	275.0	108.0	340.0	665.0
+popover-de-processing.png	Einmal tippen für freihändig · Esc bricht ab	70.0	94.0	294.0	108.0	340.0	665.0

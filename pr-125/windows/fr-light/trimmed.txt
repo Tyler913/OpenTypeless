@@ -1,0 +1,30 @@
+wide-fr-keys.png	Transforme ce que j’ai dit en e-mail de réponse : une salutation, des paragraphes courts et une formule de fin. Garde mes points dans leur ordre, sur un ton aimable et professionnel.	expected
+wide-fr-keys.png	Transforme ce que j’ai dit en puces courtes, une par ligne, chacune commençant par « - ». Supprime les mots de remplissage ; garde chaque fait, nom et chiffre.	expected
+wide-fr-keys.png	Transforme ce que j’ai dit en notes de réunion en trois parties : Résumé, Décisions et Actions (qui fait quoi, pour quand, comme je l’ai dit).	expected
+wide-fr-keys.png	Réécris ce que j’ai dit dans un registre plus formel et poli, comme pour un client ou un supérieur. Garde le sens et chaque détail.	expected
+wide-fr-keys.png	Transforme ce que j’ai dit en prompt clair pour un assistant IA : d’abord l’objectif, puis le contexte, les contraintes et la forme du résultat voulu. N’y réponds pas.	expected
+wide-fr-keys.png	Transforme ce que j’ai dit en message de commit Git : une ligne de résumé d’au plus 72 caractères à l’impératif, une ligne vide, puis un court corps sur ce qui a changé et pourquoi.	expected
+default-fr-keys.png	Transforme ce que j’ai dit en e-mail de réponse : une salutation, des paragraphes courts et une formule de fin. Garde mes points dans leur ordre, sur un ton aimable et professionnel.	expected
+default-fr-keys.png	Transforme ce que j’ai dit en puces courtes, une par ligne, chacune commençant par « - ». Supprime les mots de remplissage ; garde chaque fait, nom et chiffre.	expected
+default-fr-keys.png	Transforme ce que j’ai dit en notes de réunion en trois parties : Résumé, Décisions et Actions (qui fait quoi, pour quand, comme je l’ai dit).	expected
+default-fr-keys.png	Réécris ce que j’ai dit dans un registre plus formel et poli, comme pour un client ou un supérieur. Garde le sens et chaque détail.	expected
+default-fr-keys.png	Transforme ce que j’ai dit en prompt clair pour un assistant IA : d’abord l’objectif, puis le contexte, les contraintes et la forme du résultat voulu. N’y réponds pas.	expected
+default-fr-keys.png	Transforme ce que j’ai dit en message de commit Git : une ligne de résumé d’au plus 72 caractères à l’impératif, une ligne vide, puis un court corps sur ce qui a changé et pourquoi.	expected
+settings-fr-keys.png	Transforme ce que j’ai dit en e-mail de réponse : une salutation, des paragraphes courts et une formule de fin. Garde mes points dans leur ordre, sur un ton aimable et professionnel.	expected
+settings-fr-keys.png	Transforme ce que j’ai dit en puces courtes, une par ligne, chacune commençant par « - ». Supprime les mots de remplissage ; garde chaque fait, nom et chiffre.	expected
+settings-fr-keys.png	Transforme ce que j’ai dit en notes de réunion en trois parties : Résumé, Décisions et Actions (qui fait quoi, pour quand, comme je l’ai dit).	expected
+settings-fr-keys.png	Réécris ce que j’ai dit dans un registre plus formel et poli, comme pour un client ou un supérieur. Garde le sens et chaque détail.	expected
+settings-fr-keys.png	Transforme ce que j’ai dit en prompt clair pour un assistant IA : d’abord l’objectif, puis le contexte, les contraintes et la forme du résultat voulu. N’y réponds pas.	expected
+settings-fr-keys.png	Transforme ce que j’ai dit en message de commit Git : une ligne de résumé d’au plus 72 caractères à l’impératif, une ligne vide, puis un court corps sur ce qui a changé et pourquoi.	expected
+narrow-fr-keys.png	Transforme ce que j’ai dit en e-mail de réponse : une salutation, des paragraphes courts et une formule de fin. Garde mes points dans leur ordre, sur un ton aimable et professionnel.	expected
+narrow-fr-keys.png	Transforme ce que j’ai dit en puces courtes, une par ligne, chacune commençant par « - ». Supprime les mots de remplissage ; garde chaque fait, nom et chiffre.	expected
+narrow-fr-keys.png	Transforme ce que j’ai dit en notes de réunion en trois parties : Résumé, Décisions et Actions (qui fait quoi, pour quand, comme je l’ai dit).	expected
+narrow-fr-keys.png	Réécris ce que j’ai dit dans un registre plus formel et poli, comme pour un client ou un supérieur. Garde le sens et chaque détail.	expected
+narrow-fr-keys.png	Transforme ce que j’ai dit en prompt clair pour un assistant IA : d’abord l’objectif, puis le contexte, les contraintes et la forme du résultat voulu. N’y réponds pas.	expected
+narrow-fr-keys.png	Transforme ce que j’ai dit en message de commit Git : une ligne de résumé d’au plus 72 caractères à l’impératif, une ligne vide, puis un court corps sur ce qui a changé et pourquoi.	expected
+shortcut-ask-set-fr.png	Transforme ce que j’ai dit en e-mail de réponse : une salutation, des paragraphes courts et une formule de fin. Garde mes points dans leur ordre, sur un ton aimable et professionnel.	expected
+shortcut-ask-set-fr.png	Transforme ce que j’ai dit en puces courtes, une par ligne, chacune commençant par « - ». Supprime les mots de remplissage ; garde chaque fait, nom et chiffre.	expected
+shortcut-ask-set-fr.png	Transforme ce que j’ai dit en notes de réunion en trois parties : Résumé, Décisions et Actions (qui fait quoi, pour quand, comme je l’ai dit).	expected
+shortcut-ask-set-fr.png	Réécris ce que j’ai dit dans un registre plus formel et poli, comme pour un client ou un supérieur. Garde le sens et chaque détail.	expected
+shortcut-ask-set-fr.png	Transforme ce que j’ai dit en prompt clair pour un assistant IA : d’abord l’objectif, puis le contexte, les contraintes et la forme du résultat voulu. N’y réponds pas.	expected
+shortcut-ask-set-fr.png	Transforme ce que j’ai dit en message de commit Git : une ligne de résumé d’au plus 72 caractères à l’impératif, une ligne vide, puis un court corps sur ce qui a changé et pourquoi.	expected

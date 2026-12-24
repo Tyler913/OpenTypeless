@@ -1,0 +1,287 @@
+modes-own-fr.png	OpenTypeless	46.0	8.0	121.0	24.0	1164.0	751.0
+modes-own-fr.png		16.0	94.0	32.0	110.0	1164.0	751.0
+modes-own-fr.png	Accueil	48.0	93.0	92.0	111.6	1164.0	751.0
+modes-own-fr.png		16.0	130.0	32.0	146.0	1164.0	751.0
+modes-own-fr.png	Historique	48.0	129.0	112.0	147.6	1164.0	751.0
+modes-own-fr.png		16.0	166.0	32.0	182.0	1164.0	751.0
+modes-own-fr.png	Modes	48.0	165.0	90.3	183.6	1164.0	751.0
+modes-own-fr.png		16.0	202.0	32.0	218.0	1164.0	751.0
+modes-own-fr.png	Mots	48.0	201.0	79.5	219.6	1164.0	751.0
+modes-own-fr.png		16.0	238.0	32.0	254.0	1164.0	751.0
+modes-own-fr.png	Apps	48.0	237.0	79.4	255.6	1164.0	751.0
+modes-own-fr.png		16.0	274.0	32.0	290.0	1164.0	751.0
+modes-own-fr.png	Réglages	48.0	273.0	103.5	291.6	1164.0	751.0
+modes-own-fr.png	Configuration requise	36.0	711.0	153.7	727.0	1164.0	751.0
+modes-own-fr.png	4.0.0	162.0	711.0	187.1	727.0	1164.0	751.0
+modes-own-fr.png	Modes	233.0	46.0	318.1	79.6	1164.0	751.0
+modes-own-fr.png		233.0	115.0	249.0	131.0	1164.0	751.0
+modes-own-fr.png	Dicter	265.0	105.0	301.6	123.6	1164.0	751.0
+modes-own-fr.png	Alt droite	390.0	107.0	440.8	123.0	1164.0	751.0
+modes-own-fr.png	Nettoyage : Standard	265.0	124.0	379.9	140.0	1164.0	751.0
+modes-own-fr.png		233.0	165.0	249.0	181.0	1164.0	751.0
+modes-own-fr.png	Demander	265.0	155.0	329.7	173.6	1164.0	751.0
+modes-own-fr.png	Non défini	383.0	157.0	440.1	173.0	1164.0	751.0
+modes-own-fr.png	Répond au-dessus de la capsule	265.0	174.0	438.2	190.0	1164.0	751.0
+modes-own-fr.png		233.0	215.0	249.0	231.0	1164.0	751.0
+modes-own-fr.png	Modifier la sélection	265.0	205.0	381.0	223.6	1164.0	751.0
+modes-own-fr.png	Désactivé	389.0	207.0	440.8	223.0	1164.0	751.0
+modes-own-fr.png	Dites comment le changer	265.0	224.0	407.2	240.0	1164.0	751.0
+modes-own-fr.png		233.0	265.0	249.0	281.0	1164.0	751.0
+modes-own-fr.png	Traduire	265.0	255.0	314.9	273.6	1164.0	751.0
+modes-own-fr.png	Désactivé	389.0	257.0	440.8	273.0	1164.0	751.0
+modes-own-fr.png	→ anglais	265.0	274.0	316.6	290.0	1164.0	751.0
+modes-own-fr.png	Vos modes	233.0	311.0	297.7	328.3	1164.0	751.0
+modes-own-fr.png	3 / 6	416.0	313.0	440.5	329.0	1164.0	751.0
+modes-own-fr.png		233.0	355.0	249.0	371.0	1164.0	751.0
+modes-own-fr.png	Email reply	265.0	345.0	334.9	363.6	1164.0	751.0
+modes-own-fr.png	+ 1	424.0	347.0	440.2	363.0	1164.0	751.0
+modes-own-fr.png	Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. · Keep my points in their order, in a friendly, professional tone. Don't add facts I didn't say, and keep every name, date and number exactly as I said them. · If I mention an attachment, say it's attached. If I ask a question, put it in its own paragraph near the end. · Sign off with “Best,” and my first name.	265.0	364.0	434.0	380.0	1164.0	751.0
+modes-own-fr.png		233.0	405.0	249.0	421.0	1164.0	751.0
+modes-own-fr.png	Notes de réunion	265.0	395.0	372.5	413.6	1164.0	751.0
+modes-own-fr.png	+ 2	422.0	397.0	440.1	413.0	1164.0	751.0
+modes-own-fr.png	Transforme ce que j’ai dit en notes de réunion : résumé, décisions, puis actions (qui, quoi, quand).	265.0	414.0	437.0	430.0	1164.0	751.0
+modes-own-fr.png		233.0	455.0	249.0	471.0	1164.0	751.0
+modes-own-fr.png	Förmliche E-Mail-Antwort	265.0	445.0	406.0	463.6	1164.0	751.0
+modes-own-fr.png	+ 3	422.0	447.0	440.1	463.0	1164.0	751.0
+modes-own-fr.png	Schreib das Gesagte als förmliche E-Mail-Antwort: Anrede, kurze Absätze, Grußformel. Behalte jeden Punkt.	265.0	464.0	436.6	480.0	1164.0	751.0
+modes-own-fr.png		233.0	500.0	249.0	516.0	1164.0	751.0
+modes-own-fr.png	Nouveau mode	265.0	498.0	360.3	516.6	1164.0	751.0
+modes-own-fr.png		233.0	712.0	249.0	728.0	1164.0	751.0
+modes-own-fr.png	Touches	265.0	710.0	314.7	728.6	1164.0	751.0
+modes-own-fr.png	Email reply	494.0	49.0	598.0	73.0	1164.0	751.0
+modes-own-fr.png		1107.0	55.0	1123.0	71.0	1164.0	751.0
+modes-own-fr.png	Maintenez Alt droite et parlez, appuyez sur 1 : le texte est écrit ainsi.	494.0	81.0	910.7	99.6	1164.0	751.0
+modes-own-fr.png	Ce que vous dites	536.0	139.0	631.9	155.0	1164.0	751.0
+modes-own-fr.png	dis merci à Dana pour le brouillon, remarques vendredi	515.0	165.0	741.0	189.0	1164.0	751.0
+modes-own-fr.png	Essayer	532.0	306.0	577.0	324.6	1164.0	751.0
+modes-own-fr.png	Changez quelques mots	607.0	307.0	737.1	323.0	1164.0	751.0
+modes-own-fr.png	Ce que vous obtenez	783.0	139.0	896.7	155.0	1164.0	751.0
+modes-own-fr.png	Bonjour Dana, Merci pour le brouillon. Mes remarques suivent vendredi. Cordialement, Sam	773.0	165.0	1068.8	281.0	1164.0	751.0
+modes-own-fr.png	Instruction	514.0	366.0	578.5	383.3	1164.0	751.0
+modes-own-fr.png	Ajouter un exemple ›	874.0	367.0	987.4	383.0	1164.0	751.0
+modes-own-fr.png	Ajoutez votre nom ›	1004.0	367.0	1111.8	383.0	1164.0	751.0
+modes-own-fr.png	Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. Keep my points in their order, in a friendly, professional tone. Don't add facts I didn't say, and keep every name, date and number exactly as I said them. If I mention an attachment, say it's attached. If I ask a question, put it in its own paragraph near the end. Sign off with “Best,” and my first name.	515.0	413.0	1111.0	437.0	1164.0	751.0
+modes-own-fr.png	Exécution	514.0	574.0	572.0	591.3	1164.0	751.0
+modes-own-fr.png	Touche	515.0	618.0	558.8	636.6	1164.0	751.0
+modes-own-fr.png	Effacer	656.0	619.0	692.7	635.0	1164.0	751.0
+modes-own-fr.png	Ctrl	713.0	619.0	732.8	635.0	1164.0	751.0
+modes-own-fr.png	Alt	747.0	619.0	762.8	635.0	1164.0	751.0
+modes-own-fr.png	1	780.0	619.0	784.9	635.0	1164.0	751.0
+modes-own-fr.png	En parlant	829.0	618.0	891.2	636.6	1164.0	751.0
+modes-own-fr.png	Alt droite	963.0	619.0	1015.6	635.0	1164.0	751.0
+modes-own-fr.png	+	1028.0	619.0	1036.3	635.0	1164.0	751.0
+modes-own-fr.png	1	1051.0	619.0	1055.9	635.0	1164.0	751.0
+modes-own-fr.png	Contexte	515.0	672.0	570.4	690.6	1164.0	751.0
+modes-own-fr.png	Rien	731.0	672.0	758.0	690.6	1164.0	751.0
+modes-own-fr.png	Modèle	829.0	662.0	876.1	680.6	1164.0	751.0
+modes-own-fr.png	Comme le nettoyage	948.0	662.0	1077.1	680.6	1164.0	751.0
+modes-own-fr.png	gemini-3.1-flash-lite	829.0	689.0	936.9	705.0	1164.0	751.0
+modes-own-fr.png	S’exécute dans	515.0	726.0	606.2	744.6	1164.0	751.0
+modes-own-fr.png	Ajouter une app	978.0	726.0	1077.9	744.6	1164.0	751.0
+modes-own-fr.png	Dans les apps indiquées ici, le raccourci de dictée lance ce mode au lieu du nettoyage.	515.0	753.0	980.6	769.0	1164.0	751.0
+onboarding-fr-1.png	OpenTypeless	244.0	66.0	420.7	99.6	624.0	611.0
+onboarding-fr-1.png	Maintenez une touche et parlez. Relâchez-la : un texte propre apparaît au curseur.	68.0	108.0	556.6	161.2	624.0	611.0
+onboarding-fr-1.png		73.0	252.0	89.0	268.0	624.0	611.0
+onboarding-fr-1.png	euh, alors je pense qu’on devrait, euh, livrer vendredi	109.0	250.0	434.5	268.6	624.0	611.0
+onboarding-fr-1.png		73.0	283.0	89.0	299.0	624.0	611.0
+onboarding-fr-1.png	Je pense qu’on devrait livrer vendredi.	109.0	281.0	359.3	303.0	624.0	611.0
+onboarding-fr-1.png		112.0	372.0	123.0	383.0	624.0	611.0
+onboarding-fr-1.png	Maintenir pour parler	127.0	369.0	242.9	385.0	624.0	611.0
+onboarding-fr-1.png		267.0	372.0	278.0	383.0	624.0	611.0
+onboarding-fr-1.png	Nettoyage par IA	282.0	369.0	374.6	385.0	624.0	611.0
+onboarding-fr-1.png		399.0	372.0	410.0	383.0	624.0	611.0
+onboarding-fr-1.png	Open source · MIT	414.0	369.0	512.7	385.0	624.0	611.0
+onboarding-fr-1.png	Passer la visite	44.0	552.0	132.2	570.6	624.0	611.0
+onboarding-fr-1.png	Continuer	490.0	552.0	551.0	570.6	624.0	611.0
+onboarding-fr-2.png	Connectez un fournisseur	150.0	66.0	474.9	99.6	624.0	611.0
+onboarding-fr-2.png	Votre enregistrement va au fournisseur de votre choix, avec votre clé API. Recommandé : OpenRouter, une clé pour la transcription et le nettoyage.	87.0	108.0	537.3	145.2	624.0	611.0
+onboarding-fr-2.png	OpenRouter	55.0	209.0	132.1	227.6	624.0	611.0
+onboarding-fr-2.png	Recommandé	57.0	230.0	131.2	246.0	624.0	611.0
+onboarding-fr-2.png	OpenAI	178.0	209.0	226.1	227.6	624.0	611.0
+onboarding-fr-2.png	Groq	296.0	209.0	327.7	227.6	624.0	611.0
+onboarding-fr-2.png	SiliconFlow	385.0	209.0	456.3	227.6	624.0	611.0
+onboarding-fr-2.png		522.0	179.0	538.0	195.0	624.0	611.0
+onboarding-fr-2.png	Sur l’appareil	488.0	209.0	571.5	227.6	624.0	611.0
+onboarding-fr-2.png	Sans clé	508.0	230.0	551.4	246.0	624.0	611.0
+onboarding-fr-2.png	Collez votre clé API	58.0	285.0	192.4	314.6	624.0	611.0
+onboarding-fr-2.png	Coller	519.0	290.0	554.8	308.6	624.0	611.0
+onboarding-fr-2.png	Pas encore de clé ?	57.0	338.0	159.4	354.0	624.0	611.0
+onboarding-fr-2.png	Créez-en une sur OpenRouter	165.0	338.0	326.0	354.0	624.0	611.0
+onboarding-fr-2.png		330.0	341.0	341.0	352.0	624.0	611.0
+onboarding-fr-2.png		63.0	397.0	79.0	413.0	624.0	611.0
+onboarding-fr-2.png	Transcription	93.0	396.0	172.2	414.6	624.0	611.0
+onboarding-fr-2.png	microsoft/mai-transcribe-2	416.0	397.0	562.1	413.0	624.0	611.0
+onboarding-fr-2.png		63.0	446.0	79.0	462.0	624.0	611.0
+onboarding-fr-2.png	Nettoyage	93.0	445.0	157.9	463.6	624.0	611.0
+onboarding-fr-2.png	google/gemini-3.1-flash-lite	412.0	446.0	563.0	462.0	624.0	611.0
+onboarding-fr-2.png	Vous pouvez les changer à tout moment dans Réglages → Fournisseurs d’IA.	48.0	487.0	459.4	503.0	624.0	611.0
+onboarding-fr-2.png	Configurer plus tard	44.0	552.0	167.9	570.6	624.0	611.0
+onboarding-fr-2.png	Continuer	490.0	552.0	551.0	570.6	624.0	611.0
+onboarding-fr-3.png	Essayez	264.0	66.0	360.2	99.6	624.0	611.0
+onboarding-fr-3.png	Ajoutez d’abord une clé API, puis dites quelque chose ici et regardez le texte arriver.	53.0	108.0	570.2	126.6	624.0	611.0
+onboarding-fr-3.png		61.0	158.0	77.0	174.0	624.0	611.0
+onboarding-fr-3.png	Aucune clé API pour l’instant : la dictée ne peut pas fonctionner.	85.0	156.0	479.3	174.6	624.0	611.0
+onboarding-fr-3.png	Ajouter une clé	97.0	189.0	190.5	207.6	624.0	611.0
+onboarding-fr-3.png	Exemple	61.0	257.0	111.3	274.3	624.0	611.0
+onboarding-fr-3.png	Ce que vous dites	82.0	287.0	177.9	303.0	624.0	611.0
+onboarding-fr-3.png	euh, alors je pense qu’on devrait, euh, livrer vendredi	61.0	307.0	386.5	325.6	624.0	611.0
+onboarding-fr-3.png	Ce que vous obtenez	71.0	338.0	184.7	354.0	624.0	611.0
+onboarding-fr-3.png	Je pense qu’on devrait livrer vendredi.	61.0	358.0	311.3	380.0	624.0	611.0
+onboarding-fr-3.png	Continuer sans essayer	418.0	552.0	558.8	570.6	624.0	611.0
+onboarding-fr-4.png	Tout est prêt	232.0	66.0	392.5	99.6	624.0	611.0
+onboarding-fr-4.png	OpenTypeless vous attend dans la zone de notification. Maintenez Alt droite dans n’importe quelle app pour dicter.	61.0	108.0	563.4	145.2	624.0	611.0
+onboarding-fr-4.png	Alt	93.0	195.0	113.7	216.3	624.0	611.0
+onboarding-fr-4.png	droite	87.0	219.0	119.4	235.0	624.0	611.0
+onboarding-fr-4.png	Maintenir pour parler	161.0	185.0	297.6	203.6	624.0	611.0
+onboarding-fr-4.png	Maintenez le raccourci pendant que vous parlez ; relâchez pour nettoyer et insérer	161.0	206.0	550.7	243.2	624.0	611.0
+onboarding-fr-4.png	Alt	93.0	280.0	113.7	301.3	624.0	611.0
+onboarding-fr-4.png	droite	87.0	304.0	119.4	320.0	624.0	611.0
+onboarding-fr-4.png	Un appui : mains libres	161.0	281.0	305.8	299.6	624.0	611.0
+onboarding-fr-4.png	Pour les longues dictées — appuyez à nouveau pour terminer	161.0	302.0	540.8	320.6	624.0	611.0
+onboarding-fr-4.png	Esc	92.0	376.0	114.8	397.3	624.0	611.0
+onboarding-fr-4.png	Échap pour annuler	161.0	359.0	284.7	377.6	624.0	611.0
+onboarding-fr-4.png	Annulez à tout moment pendant l’enregistrement ou le traitement	161.0	380.0	501.7	417.2	624.0	611.0
+onboarding-fr-4.png	Plus :	88.0	457.0	116.0	473.0	624.0	611.0
+onboarding-fr-4.png		125.0	460.0	136.0	471.0	624.0	611.0
+onboarding-fr-4.png	Demander	140.0	457.0	196.7	473.0	624.0	611.0
+onboarding-fr-4.png	·	205.0	457.0	207.7	473.0	624.0	611.0
+onboarding-fr-4.png		216.0	460.0	227.0	471.0	624.0	611.0
+onboarding-fr-4.png	Traduire	231.0	457.0	274.9	473.0	624.0	611.0
+onboarding-fr-4.png	·	283.0	457.0	285.7	473.0	624.0	611.0
+onboarding-fr-4.png		294.0	460.0	305.0	471.0	624.0	611.0
+onboarding-fr-4.png	Modifier la sélection	309.0	457.0	419.1	473.0	624.0	611.0
+onboarding-fr-4.png	·	428.0	457.0	430.7	473.0	624.0	611.0
+onboarding-fr-4.png		440.0	460.0	451.0	471.0	624.0	611.0
+onboarding-fr-4.png	Vos modes	455.0	457.0	514.1	473.0	624.0	611.0
+onboarding-fr-4.png	—	524.0	457.0	536.1	473.0	624.0	611.0
+onboarding-fr-4.png	À régler dans Modes ›	252.0	479.0	371.2	495.0	624.0	611.0
+onboarding-fr-4.png	Commencer à dicter	434.0	552.0	558.7	570.6	624.0	611.0
+popover-fr.png	OpenTypeless	46.0	23.0	133.9	41.6	340.0	574.0
+popover-fr.png		298.0	22.0	318.0	42.0	340.0	574.0
+popover-fr.png	Maintenez	75.0	77.0	141.7	95.6	340.0	574.0
+popover-fr.png	Alt droite	158.0	78.0	210.6	94.0	340.0	574.0
+popover-fr.png	et parlez	227.0	77.0	281.9	95.6	340.0	574.0
+popover-fr.png	Appuyez une fois pour les mains libres · Échap pour annuler	75.0	103.0	289.3	134.9	340.0	574.0
+popover-fr.png	Aucune dictée aujourd’hui	75.0	139.0	217.2	155.0	340.0	574.0
+popover-fr.png		29.0	200.0	45.0	216.0	340.0	574.0
+popover-fr.png	Aucune clé API pour OpenRouter	53.0	189.0	178.1	226.2	340.0	574.0
+popover-fr.png	Configurer	237.0	198.0	302.8	216.6	340.0	574.0
+popover-fr.png		29.0	276.0	45.0	292.0	340.0	574.0
+popover-fr.png	Demander	53.0	259.0	117.7	277.6	340.0	574.0
+popover-fr.png	Choisir une touche	53.0	278.0	113.9	309.9	340.0	574.0
+popover-fr.png		187.0	276.0	203.0	292.0	340.0	574.0
+popover-fr.png	Modifier la sélection	211.0	257.0	277.7	294.2	340.0	574.0
+popover-fr.png	Alt droite + Ctrl	211.0	295.0	295.7	311.0	340.0	574.0
+popover-fr.png		29.0	356.0	45.0	372.0	340.0	574.0
+popover-fr.png	Traduire	53.0	347.0	102.9	365.6	340.0	574.0
+popover-fr.png	+ Shift → anglais	53.0	366.0	144.1	382.0	340.0	574.0
+popover-fr.png		187.0	356.0	203.0	372.0	340.0	574.0
+popover-fr.png	Aperçu en direct	211.0	337.0	273.9	374.2	340.0	574.0
+popover-fr.png	En parlant	211.0	375.0	265.6	391.0	340.0	574.0
+popover-fr.png	Nouveau mode ›	28.0	412.0	118.6	428.0	340.0	574.0
+popover-fr.png		29.0	451.0	45.0	467.0	340.0	574.0
+popover-fr.png	Nettoyage	53.0	449.0	117.9	467.6	340.0	574.0
+popover-fr.png	Désactivé	43.0	482.0	94.8	498.0	340.0	574.0
+popover-fr.png	Légère	120.0	482.0	156.6	498.0	340.0	574.0
+popover-fr.png	Standard	181.0	482.0	229.6	498.0	340.0	574.0
+popover-fr.png	Soignée	255.0	482.0	298.8	498.0	340.0	574.0
+popover-fr.png		16.0	542.0	32.0	558.0	340.0	574.0
+popover-fr.png		52.0	542.0	68.0	558.0	340.0	574.0
+popover-fr.png		88.0	542.0	104.0	558.0	340.0	574.0
+popover-fr.png		308.0	542.0	324.0	558.0	340.0	574.0
+popover-fr-recording.png	OpenTypeless	46.0	23.0	133.9	41.6	340.0	574.0
+popover-fr-recording.png		298.0	22.0	318.0	42.0	340.0	574.0
+popover-fr-recording.png	Enregistrement	75.0	77.0	171.9	95.6	340.0	574.0
+popover-fr-recording.png	0:07	180.0	77.0	206.4	95.6	340.0	574.0
+popover-fr-recording.png	Relâchez pour terminer · Échap pour annuler	75.0	103.0	206.8	134.9	340.0	574.0
+popover-fr-recording.png	Aucune dictée aujourd’hui	75.0	139.0	217.2	155.0	340.0	574.0
+popover-fr-recording.png		29.0	200.0	45.0	216.0	340.0	574.0
+popover-fr-recording.png	Aucune clé API pour OpenRouter	53.0	189.0	178.1	226.2	340.0	574.0
+popover-fr-recording.png	Configurer	237.0	198.0	302.8	216.6	340.0	574.0
+popover-fr-recording.png		29.0	276.0	45.0	292.0	340.0	574.0
+popover-fr-recording.png	Demander	53.0	259.0	117.7	277.6	340.0	574.0
+popover-fr-recording.png	Choisir une touche	53.0	278.0	113.9	309.9	340.0	574.0
+popover-fr-recording.png		187.0	276.0	203.0	292.0	340.0	574.0
+popover-fr-recording.png	Modifier la sélection	211.0	257.0	277.7	294.2	340.0	574.0
+popover-fr-recording.png	Alt droite + Ctrl	211.0	295.0	295.7	311.0	340.0	574.0
+popover-fr-recording.png		29.0	356.0	45.0	372.0	340.0	574.0
+popover-fr-recording.png	Traduire	53.0	347.0	102.9	365.6	340.0	574.0
+popover-fr-recording.png	+ Shift → anglais	53.0	366.0	144.1	382.0	340.0	574.0
+popover-fr-recording.png		187.0	356.0	203.0	372.0	340.0	574.0
+popover-fr-recording.png	Aperçu en direct	211.0	337.0	273.9	374.2	340.0	574.0
+popover-fr-recording.png	En parlant	211.0	375.0	265.6	391.0	340.0	574.0
+popover-fr-recording.png	Nouveau mode ›	28.0	412.0	118.6	428.0	340.0	574.0
+popover-fr-recording.png		29.0	451.0	45.0	467.0	340.0	574.0
+popover-fr-recording.png	Nettoyage	53.0	449.0	117.9	467.6	340.0	574.0
+popover-fr-recording.png	Désactivé	43.0	482.0	94.8	498.0	340.0	574.0
+popover-fr-recording.png	Légère	120.0	482.0	156.6	498.0	340.0	574.0
+popover-fr-recording.png	Standard	181.0	482.0	229.6	498.0	340.0	574.0
+popover-fr-recording.png	Soignée	255.0	482.0	298.8	498.0	340.0	574.0
+popover-fr-recording.png		16.0	542.0	32.0	558.0	340.0	574.0
+popover-fr-recording.png		52.0	542.0	68.0	558.0	340.0	574.0
+popover-fr-recording.png		88.0	542.0	104.0	558.0	340.0	574.0
+popover-fr-recording.png		308.0	542.0	324.0	558.0	340.0	574.0
+popover-fr-processing.png	OpenTypeless	46.0	23.0	133.9	41.6	340.0	574.0
+popover-fr-processing.png		298.0	22.0	318.0	42.0	340.0	574.0
+popover-fr-processing.png	Traitement	75.0	85.0	143.3	103.6	340.0	574.0
+popover-fr-processing.png	Transcription… · Échap pour annuler	75.0	111.0	268.6	127.0	340.0	574.0
+popover-fr-processing.png	Aucune dictée aujourd’hui	75.0	131.0	217.2	147.0	340.0	574.0
+popover-fr-processing.png		29.0	200.0	45.0	216.0	340.0	574.0
+popover-fr-processing.png	Aucune clé API pour OpenRouter	53.0	189.0	178.1	226.2	340.0	574.0
+popover-fr-processing.png	Configurer	237.0	198.0	302.8	216.6	340.0	574.0
+popover-fr-processing.png		29.0	276.0	45.0	292.0	340.0	574.0
+popover-fr-processing.png	Demander	53.0	259.0	117.7	277.6	340.0	574.0
+popover-fr-processing.png	Choisir une touche	53.0	278.0	113.9	309.9	340.0	574.0
+popover-fr-processing.png		187.0	276.0	203.0	292.0	340.0	574.0
+popover-fr-processing.png	Modifier la sélection	211.0	257.0	277.7	294.2	340.0	574.0
+popover-fr-processing.png	Alt droite + Ctrl	211.0	295.0	295.7	311.0	340.0	574.0
+popover-fr-processing.png		29.0	356.0	45.0	372.0	340.0	574.0
+popover-fr-processing.png	Traduire	53.0	347.0	102.9	365.6	340.0	574.0
+popover-fr-processing.png	+ Shift → anglais	53.0	366.0	144.1	382.0	340.0	574.0
+popover-fr-processing.png		187.0	356.0	203.0	372.0	340.0	574.0
+popover-fr-processing.png	Aperçu en direct	211.0	337.0	273.9	374.2	340.0	574.0
+popover-fr-processing.png	En parlant	211.0	375.0	265.6	391.0	340.0	574.0
+popover-fr-processing.png	Nouveau mode ›	28.0	412.0	118.6	428.0	340.0	574.0
+popover-fr-processing.png		29.0	451.0	45.0	467.0	340.0	574.0
+popover-fr-processing.png	Nettoyage	53.0	449.0	117.9	467.6	340.0	574.0
+popover-fr-processing.png	Désactivé	43.0	482.0	94.8	498.0	340.0	574.0
+popover-fr-processing.png	Légère	120.0	482.0	156.6	498.0	340.0	574.0
+popover-fr-processing.png	Standard	181.0	482.0	229.6	498.0	340.0	574.0
+popover-fr-processing.png	Soignée	255.0	482.0	298.8	498.0	340.0	574.0
+popover-fr-processing.png		16.0	542.0	32.0	558.0	340.0	574.0
+popover-fr-processing.png		52.0	542.0	68.0	558.0	340.0	574.0
+popover-fr-processing.png		88.0	542.0	104.0	558.0	340.0	574.0
+popover-fr-processing.png		308.0	542.0	324.0	558.0	340.0	574.0
+popover-fr-ask.png	OpenTypeless	46.0	23.0	133.9	41.6	340.0	574.0
+popover-fr-ask.png		298.0	22.0	318.0	42.0	340.0	574.0
+popover-fr-ask.png	Maintenez	75.0	77.0	141.7	95.6	340.0	574.0
+popover-fr-ask.png	Alt droite	158.0	78.0	210.6	94.0	340.0	574.0
+popover-fr-ask.png	et parlez	227.0	77.0	281.9	95.6	340.0	574.0
+popover-fr-ask.png	Appuyez une fois pour les mains libres · Échap pour annuler	75.0	103.0	289.3	134.9	340.0	574.0
+popover-fr-ask.png	Aucune dictée aujourd’hui	75.0	139.0	217.2	155.0	340.0	574.0
+popover-fr-ask.png		29.0	200.0	45.0	216.0	340.0	574.0
+popover-fr-ask.png	Aucune clé API pour OpenRouter	53.0	189.0	178.1	226.2	340.0	574.0
+popover-fr-ask.png	Configurer	237.0	198.0	302.8	216.6	340.0	574.0
+popover-fr-ask.png		29.0	276.0	45.0	292.0	340.0	574.0
+popover-fr-ask.png	Demander	53.0	267.0	117.7	285.6	340.0	574.0
+popover-fr-ask.png	Ctrl droite	53.0	286.0	107.8	302.0	340.0	574.0
+popover-fr-ask.png		187.0	276.0	203.0	292.0	340.0	574.0
+popover-fr-ask.png	Modifier la sélection	211.0	257.0	277.7	294.2	340.0	574.0
+popover-fr-ask.png	Alt droite + Ctrl	211.0	295.0	295.7	311.0	340.0	574.0
+popover-fr-ask.png		29.0	356.0	45.0	372.0	340.0	574.0
+popover-fr-ask.png	Traduire	53.0	347.0	102.9	365.6	340.0	574.0
+popover-fr-ask.png	+ Shift → anglais	53.0	366.0	144.1	382.0	340.0	574.0
+popover-fr-ask.png		187.0	356.0	203.0	372.0	340.0	574.0
+popover-fr-ask.png	Aperçu en direct	211.0	337.0	273.9	374.2	340.0	574.0
+popover-fr-ask.png	En parlant	211.0	375.0	265.6	391.0	340.0	574.0
+popover-fr-ask.png	Nouveau mode ›	28.0	412.0	118.6	428.0	340.0	574.0
+popover-fr-ask.png		29.0	451.0	45.0	467.0	340.0	574.0
+popover-fr-ask.png	Nettoyage	53.0	449.0	117.9	467.6	340.0	574.0
+popover-fr-ask.png	Désactivé	43.0	482.0	94.8	498.0	340.0	574.0
+popover-fr-ask.png	Légère	120.0	482.0	156.6	498.0	340.0	574.0
+popover-fr-ask.png	Standard	181.0	482.0	229.6	498.0	340.0	574.0
+popover-fr-ask.png	Soignée	255.0	482.0	298.8	498.0	340.0	574.0
+popover-fr-ask.png		16.0	542.0	32.0	558.0	340.0	574.0
+popover-fr-ask.png		52.0	542.0	68.0	558.0	340.0	574.0
+popover-fr-ask.png		88.0	542.0	104.0	558.0	340.0	574.0
+popover-fr-ask.png		308.0	542.0	324.0	558.0	340.0	574.0

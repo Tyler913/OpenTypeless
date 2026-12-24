@@ -1,0 +1,35 @@
+default-de-home.png	Weekly sync notes. The onboarding flow is done, the billing migration is on track, and the search rewrite needs one more week.	expected
+settings-de-home.png	我想在设置页加一个 toggle，用户可以在 light mode 和 dark mode 之间切换，默认跟随 system。	expected
+settings-de-home.png	A few things for the release: Update the changelog · Tag the build · Post the notes in the channel	expected
+settings-de-home.png	Weekly sync notes. The onboarding flow is done, the billing migration is on track, and the search rewrite needs one more week.	expected
+settings-de-home.png	Can you refactor the handleSubmit function, pull the validation logic out, and add tests for the empty case?	expected
+narrow-de-home.png	Let's move the launch review to Friday at 3, and invite the design team.	expected
+narrow-de-home.png	我想在设置页加一个 toggle，用户可以在 light mode 和 dark mode 之间切换，默认跟随 system。	expected
+narrow-de-home.png	A few things for the release: Update the changelog · Tag the build · Post the notes in the channel	expected
+narrow-de-home.png	Weekly sync notes. The onboarding flow is done, the billing migration is on track, and the search rewrite needs one more week.	expected
+narrow-de-home.png	Can you refactor the handleSubmit function, pull the validation logic out, and add tests for the empty case?	expected
+wide-de-history.png	Weekly sync notes. The onboarding flow is done, the billing migration is on track, and the search rewrite needs one more week.	expected
+default-de-history.png	A few things for the release: Update the changelog · Tag the build · Post the notes in the channel	expected
+default-de-history.png	Weekly sync notes. The onboarding flow is done, the billing migration is on track, and the search rewrite needs one more week.	expected
+default-de-history.png	Can you refactor the handleSubmit function, pull the validation logic out, and add tests for the empty case?	expected
+default-de-history.png	Thanks for the detailed review. I've addressed the comments on the retry logic and pushed a new commit.	expected
+settings-de-history.png	Let's move the launch review to Friday at 3, and invite the design team.	expected
+settings-de-history.png	我想在设置页加一个 toggle，用户可以在 light mode 和 dark mode 之间切换，默认跟随 system。	expected
+settings-de-history.png	A few things for the release: Update the changelog · Tag the build · Post the notes in the channel	expected
+settings-de-history.png	Weekly sync notes. The onboarding flow is done, the billing migration is on track, and the search rewrite needs one more week.	expected
+settings-de-history.png	Can you refactor the handleSubmit function, pull the validation logic out, and add tests for the empty case?	expected
+settings-de-history.png	Thanks for the detailed review. I've addressed the comments on the retry logic and pushed a new commit.	expected
+popover-de-ask.png	Let's move the launch review to Friday at 3, and invite the design team.	expected
+popover-de-ask.png	我想在设置页加一个 toggle，用户可以在 light mode 和 dark mode 之间切换，默认跟随 system。	expected
+popover-de-ask.png	A few things for the release: Update the changelog · Tag the build · Post the notes in the channel	expected
+history-question-de.png	Weekly sync notes. The onboarding flow is done, the billing migration is on track, and the search rewrite needs one more week.	expected
+scratchpad-de.png	Send the weekly update to the team and mention the new launch date.	expected
+popover-de.png	Let's move the launch review to Friday at 3, and invite the design team.	expected
+popover-de.png	我想在设置页加一个 toggle，用户可以在 light mode 和 dark mode 之间切换，默认跟随 system。	expected
+popover-de.png	A few things for the release: Update the changelog · Tag the build · Post the notes in the channel	expected
+popover-de-recording.png	Let's move the launch review to Friday at 3, and invite the design team.	expected
+popover-de-recording.png	我想在设置页加一个 toggle，用户可以在 light mode 和 dark mode 之间切换，默认跟随 system。	expected
+popover-de-recording.png	A few things for the release: Update the changelog · Tag the build · Post the notes in the channel	expected
+popover-de-processing.png	Let's move the launch review to Friday at 3, and invite the design team.	expected
+popover-de-processing.png	我想在设置页加一个 toggle，用户可以在 light mode 和 dark mode 之间切换，默认跟随 system。	expected
+popover-de-processing.png	A few things for the release: Update the changelog · Tag the build · Post the notes in the channel	expected

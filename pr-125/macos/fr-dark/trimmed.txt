@@ -1,0 +1,34 @@
+default-fr-home.png	Weekly sync notes. The onboarding flow is done, the billing migration is on track, and the search rewrite needs one more week.	expected
+settings-fr-home.png	我想在设置页加一个 toggle，用户可以在 light mode 和 dark mode 之间切换，默认跟随 system。	expected
+settings-fr-home.png	A few things for the release: Update the changelog · Tag the build · Post the notes in the channel	expected
+settings-fr-home.png	Weekly sync notes. The onboarding flow is done, the billing migration is on track, and the search rewrite needs one more week.	expected
+settings-fr-home.png	Can you refactor the handleSubmit function, pull the validation logic out, and add tests for the empty case?	expected
+narrow-fr-home.png	我想在设置页加一个 toggle，用户可以在 light mode 和 dark mode 之间切换，默认跟随 system。	expected
+narrow-fr-home.png	A few things for the release: Update the changelog · Tag the build · Post the notes in the channel	expected
+narrow-fr-home.png	Weekly sync notes. The onboarding flow is done, the billing migration is on track, and the search rewrite needs one more week.	expected
+narrow-fr-home.png	Can you refactor the handleSubmit function, pull the validation logic out, and add tests for the empty case?	expected
+wide-fr-history.png	Weekly sync notes. The onboarding flow is done, the billing migration is on track, and the search rewrite needs one more week.	expected
+default-fr-history.png	A few things for the release: Update the changelog · Tag the build · Post the notes in the channel	expected
+default-fr-history.png	Weekly sync notes. The onboarding flow is done, the billing migration is on track, and the search rewrite needs one more week.	expected
+default-fr-history.png	Can you refactor the handleSubmit function, pull the validation logic out, and add tests for the empty case?	expected
+default-fr-history.png	Thanks for the detailed review. I've addressed the comments on the retry logic and pushed a new commit.	expected
+settings-fr-history.png	Let's move the launch review to Friday at 3, and invite the design team.	expected
+settings-fr-history.png	我想在设置页加一个 toggle，用户可以在 light mode 和 dark mode 之间切换，默认跟随 system。	expected
+settings-fr-history.png	A few things for the release: Update the changelog · Tag the build · Post the notes in the channel	expected
+settings-fr-history.png	Weekly sync notes. The onboarding flow is done, the billing migration is on track, and the search rewrite needs one more week.	expected
+settings-fr-history.png	Can you refactor the handleSubmit function, pull the validation logic out, and add tests for the empty case?	expected
+settings-fr-history.png	Thanks for the detailed review. I've addressed the comments on the retry logic and pushed a new commit.	expected
+popover-fr-ask.png	Let's move the launch review to Friday at 3, and invite the design team.	expected
+popover-fr-ask.png	我想在设置页加一个 toggle，用户可以在 light mode 和 dark mode 之间切换，默认跟随 system。	expected
+popover-fr-ask.png	A few things for the release: Update the changelog · Tag the build · Post the notes in the channel	expected
+history-question-fr.png	Weekly sync notes. The onboarding flow is done, the billing migration is on track, and the search rewrite needs one more week.	expected
+scratchpad-fr.png	Send the weekly update to the team and mention the new launch date.	expected
+popover-fr.png	Let's move the launch review to Friday at 3, and invite the design team.	expected
+popover-fr.png	我想在设置页加一个 toggle，用户可以在 light mode 和 dark mode 之间切换，默认跟随 system。	expected
+popover-fr.png	A few things for the release: Update the changelog · Tag the build · Post the notes in the channel	expected
+popover-fr-recording.png	Let's move the launch review to Friday at 3, and invite the design team.	expected
+popover-fr-recording.png	我想在设置页加一个 toggle，用户可以在 light mode 和 dark mode 之间切换，默认跟随 system。	expected
+popover-fr-recording.png	A few things for the release: Update the changelog · Tag the build · Post the notes in the channel	expected
+popover-fr-processing.png	Let's move the launch review to Friday at 3, and invite the design team.	expected
+popover-fr-processing.png	我想在设置页加一个 toggle，用户可以在 light mode 和 dark mode 之间切换，默认跟随 system。	expected
+popover-fr-processing.png	A few things for the release: Update the changelog · Tag the build · Post the notes in the channel	expected

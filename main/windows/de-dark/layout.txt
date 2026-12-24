@@ -1,0 +1,6 @@
+default-de-words.png	twoColumn	462	605
+default-de-words-you.png	twoColumn	462	605
+default-de-apps.png	single	838	0
+default-de-settings-general.png	twoColumn	369	517
+default-de-settings-recording.png	twoColumn	324	513
+default-de-settings-ai.png	twoColumn	416	399

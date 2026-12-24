@@ -1,0 +1,20 @@
+{
+  "id": "20261224-063232-demo",
+  "date": "2026-12-24T06:32:32Z",
+  "duration": 12,
+  "status": "done",
+  "rawText": "Um, let's move the launch review to Thursday, no, Friday at 3, and, uh, invite the design team.",
+  "polishedText": "Let's move the launch review to Friday at 3, and invite the design team.",
+  "chunkTexts": {},
+  "cost": 0.0006,
+  "counted": true,
+  "timing": {
+    "delivery": "pasted",
+    "delivered": 1.4,
+    "transcription": 0.9,
+    "polish": 0.5,
+    "polishFirstToken": 0.2,
+    "polishModel": "deepseek/deepseek-v4.1-flash",
+    "usedContext": true
+  }
+}

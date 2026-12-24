@@ -1,0 +1,530 @@
+wide-en-home.png	? Time saved	394.0	95.0	407.0	108.0	1600.0	1000.0	help
+wide-en-home.png	? Spend	1317.0	584.0	1330.0	597.0	1600.0	1000.0	help
+default-en-home.png	? Time saved	330.0	95.0	343.0	108.0	1180.0	760.0	help
+default-en-home.png	? Spend	943.0	584.0	956.0	597.0	1180.0	760.0	help
+settings-en-home.png	? Time saved	330.0	95.0	343.0	108.0	960.0	660.0	help
+narrow-en-home.png	? Time saved	330.0	95.0	343.0	108.0	860.0	540.0	help
+wide-en-history.png	? History	339.0	22.0	352.0	35.0	1600.0	1000.0	help
+wide-en-history.png	Search dictations	276.0	77.0	382.0	93.0	1600.0	1000.0	prompt
+default-en-history.png	? History	339.0	22.0	352.0	35.0	1180.0	760.0	help
+default-en-history.png	Search dictations	276.0	77.0	382.0	93.0	1180.0	760.0	prompt
+settings-en-history.png	? History	339.0	22.0	352.0	35.0	960.0	660.0	help
+settings-en-history.png	Search dictations	276.0	77.0	382.0	93.0	960.0	660.0	prompt
+narrow-en-history.png	? History	339.0	22.0	352.0	35.0	860.0	540.0	help
+wide-en-modes.png	? Clean-up strength	670.0	262.0	683.0	275.0	1600.0	1000.0	help
+wide-en-modes.png	? Your modes	320.0	280.0	333.0	293.0	1600.0	1000.0	help
+default-en-modes.png	? Clean-up strength	622.0	262.0	635.0	275.0	1180.0	760.0	help
+default-en-modes.png	? Your modes	320.0	280.0	333.0	293.0	1180.0	760.0	help
+settings-en-modes.png	? Clean-up strength	622.0	313.0	635.0	326.0	960.0	660.0	help
+settings-en-modes.png	? Your modes	320.0	280.0	333.0	293.0	960.0	660.0	help
+bottom-en-modes.png	? Clean-up strength	622.0	298.0	635.0	311.0	960.0	660.0	help
+bottom-en-modes.png	? Your modes	320.0	280.0	333.0	293.0	960.0	660.0	help
+narrow-en-modes.png	? Your modes	320.0	280.0	333.0	293.0	860.0	540.0	help
+wide-en-words.png	? Snippets	486.0	508.0	499.0	521.0	1600.0	1000.0	help
+wide-en-words.png	Add or find a word…	477.0	218.0	599.0	234.0	1600.0	1000.0	prompt
+wide-en-words.png	? Vocabulary	501.0	178.0	514.0	191.0	1600.0	1000.0	help
+wide-en-words.png	For example: Best, Sam	1167.0	330.0	1310.0	346.0	1600.0	1000.0	prompt
+wide-en-words.png	For example: product design	1167.0	292.0	1340.0	308.0	1600.0	1000.0	prompt
+wide-en-words.png	? Learn my writing style	1230.0	418.0	1243.0	431.0	1600.0	1000.0	help
+wide-en-words.png	Your own rules for clean-up, one per line	1086.0	493.0	1331.0	509.0	1600.0	1000.0	prompt
+default-en-words.png	? Snippets	302.0	508.0	315.0	521.0	1180.0	760.0	help
+default-en-words.png	Add or find a word…	293.0	218.0	415.0	234.0	1180.0	760.0	prompt
+default-en-words.png	? Vocabulary	317.0	178.0	330.0	191.0	1180.0	760.0	help
+default-en-words.png	For example: Best, Sam	930.0	330.0	1073.0	346.0	1180.0	760.0	prompt
+default-en-words.png	For example: product design	930.0	292.0	1103.0	308.0	1180.0	760.0	prompt
+default-en-words.png	? Learn my writing style	993.0	418.0	1006.0	431.0	1180.0	760.0	help
+default-en-words.png	Your own rules for clean-up, one per line	849.0	493.0	1094.0	509.0	1180.0	760.0	prompt
+settings-en-words.png	? Snippets	306.0	532.0	319.0	545.0	960.0	660.0	help
+settings-en-words.png	Add or find a word…	297.0	242.0	419.0	258.0	960.0	660.0	prompt
+settings-en-words.png	? Vocabulary	321.0	202.0	334.0	215.0	960.0	660.0	help
+narrow-en-words.png	Add or find a word…	293.0	285.0	415.0	301.0	860.0	540.0	prompt
+narrow-en-words.png	? Vocabulary	317.0	245.0	330.0	258.0	860.0	540.0	help
+wide-en-words-you.png	Add or find a word…	477.0	218.0	599.0	234.0	1600.0	1000.0	prompt
+wide-en-words-you.png	For example: product design	1167.0	292.0	1340.0	308.0	1600.0	1000.0	prompt
+wide-en-words-you.png	For example: Best, Sam	1167.0	330.0	1310.0	346.0	1600.0	1000.0	prompt
+wide-en-words-you.png	Your own rules for clean-up, one per line	1086.0	493.0	1331.0	509.0	1600.0	1000.0	prompt
+wide-en-words-you.png	? Snippets	486.0	508.0	499.0	521.0	1600.0	1000.0	help
+wide-en-words-you.png	? Vocabulary	501.0	178.0	514.0	191.0	1600.0	1000.0	help
+wide-en-words-you.png	? Learn my writing style	1230.0	418.0	1243.0	431.0	1600.0	1000.0	help
+default-en-words-you.png	Add or find a word…	293.0	218.0	415.0	234.0	1180.0	760.0	prompt
+default-en-words-you.png	For example: product design	930.0	292.0	1103.0	308.0	1180.0	760.0	prompt
+default-en-words-you.png	For example: Best, Sam	930.0	330.0	1073.0	346.0	1180.0	760.0	prompt
+default-en-words-you.png	Your own rules for clean-up, one per line	849.0	493.0	1094.0	509.0	1180.0	760.0	prompt
+default-en-words-you.png	? Snippets	302.0	508.0	315.0	521.0	1180.0	760.0	help
+default-en-words-you.png	? Vocabulary	317.0	178.0	330.0	191.0	1180.0	760.0	help
+default-en-words-you.png	? Learn my writing style	993.0	418.0	1006.0	431.0	1180.0	760.0	help
+settings-en-words-you.png	Your own rules for clean-up, one per line	278.0	361.0	523.0	377.0	960.0	660.0	prompt
+settings-en-words-you.png	For example: product design	359.0	160.0	532.0	176.0	960.0	660.0	prompt
+settings-en-words-you.png	? Learn my writing style	422.0	286.0	435.0	299.0	960.0	660.0	help
+settings-en-words-you.png	For example: Best, Sam	359.0	198.0	502.0	214.0	960.0	660.0	prompt
+narrow-en-words-you.png	Your own rules for clean-up, one per line	274.0	361.0	519.0	377.0	860.0	540.0	prompt
+narrow-en-words-you.png	For example: product design	355.0	160.0	528.0	176.0	860.0	540.0	prompt
+narrow-en-words-you.png	? Learn my writing style	418.0	286.0	431.0	299.0	860.0	540.0	help
+narrow-en-words-you.png	For example: Best, Sam	355.0	198.0	498.0	214.0	860.0	540.0	prompt
+wide-en-apps.png	e.g. “Use a more formal tone”	474.0	416.0	654.0	432.0	1600.0	1000.0	prompt
+wide-en-apps.png	? Apps	498.0	22.0	511.0	35.0	1600.0	1000.0	help
+wide-en-apps.png	? Preferences for this app	611.0	386.0	624.0	399.0	1600.0	1000.0	help
+wide-en-apps.png	? Add website	1350.0	162.0	1363.0	175.0	1600.0	1000.0	help
+default-en-apps.png	e.g. “Use a more formal tone”	290.0	416.0	470.0	432.0	1180.0	760.0	prompt
+default-en-apps.png	? Apps	314.0	22.0	327.0	35.0	1180.0	760.0	help
+default-en-apps.png	? Preferences for this app	427.0	386.0	440.0	399.0	1180.0	760.0	help
+default-en-apps.png	? Add website	1114.0	162.0	1127.0	175.0	1180.0	760.0	help
+settings-en-apps.png	e.g. “Use a more formal tone”	294.0	416.0	474.0	432.0	960.0	660.0	prompt
+settings-en-apps.png	? Apps	318.0	22.0	331.0	35.0	960.0	660.0	help
+settings-en-apps.png	? Preferences for this app	431.0	386.0	444.0	399.0	960.0	660.0	help
+settings-en-apps.png	? Add website	890.0	162.0	903.0	175.0	960.0	660.0	help
+bottom-en-apps.png	e.g. “Use a more formal tone”	294.0	151.0	474.0	167.0	960.0	660.0	prompt
+bottom-en-apps.png	? Preferences for this app	431.0	121.0	444.0	134.0	960.0	660.0	help
+narrow-en-apps.png	e.g. “Use a more formal tone”	290.0	416.0	470.0	432.0	860.0	540.0	prompt
+narrow-en-apps.png	? Apps	314.0	22.0	327.0	35.0	860.0	540.0	help
+narrow-en-apps.png	? Preferences for this app	427.0	386.0	440.0	399.0	860.0	540.0	help
+narrow-en-apps.png	? Add website	794.0	162.0	807.0	175.0	860.0	540.0	help
+wide-en-settings-general.png	? Links	956.0	219.0	969.0	232.0	1600.0	1000.0	help
+wide-en-settings-general.png	? Sync folder	524.0	351.0	537.0	364.0	1600.0	1000.0	help
+default-en-settings-general.png	? Links	746.0	219.0	759.0	232.0	1180.0	760.0	help
+default-en-settings-general.png	? Sync folder	340.0	351.0	353.0	364.0	1180.0	760.0	help
+settings-en-settings-general.png	? Links	284.0	577.0	297.0	590.0	960.0	660.0	help
+settings-en-settings-general.png	? Sync folder	344.0	351.0	357.0	364.0	960.0	660.0	help
+narrow-en-settings-general.png	? Sync folder	340.0	351.0	353.0	364.0	860.0	540.0	help
+default-en-settings-recording.png	Settings	241.0	11.5	344.0	44.5	1180.0	760.0
+default-en-settings-recording.png	General	860.0	20.0	908.0	36.0	1180.0	760.0
+default-en-settings-recording.png	Recording & text	934.0	20.0	1035.0	36.0	1180.0	760.0
+default-en-settings-recording.png	AI providers	1061.0	20.0	1134.0	36.0	1180.0	760.0
+default-en-settings-recording.png	Microphone · Accessibility	261.0	109.5	430.0	126.5	1180.0	760.0
+default-en-settings-recording.png	Restore clipboard	261.0	209.5	375.0	226.5	1180.0	760.0
+default-en-settings-recording.png	Save to Scratchpad when there's nowhere to type	261.0	254.5	583.0	271.5	1180.0	760.0
+default-en-settings-recording.png	Fit to surrounding text	261.0	294.0	404.0	311.0	1180.0	760.0
+default-en-settings-recording.png	Match spacing, capitals and punctuation	261.0	311.0	490.0	326.0	1180.0	760.0
+default-en-settings-recording.png	Say “new line” for a line break	261.0	348.5	453.0	365.5	1180.0	760.0
+default-en-settings-recording.png	Input device	726.5	104.0	806.5	121.0	1180.0	760.0
+default-en-settings-recording.png	Now: Null Audio Device	726.5	121.0	858.5	136.0	1180.0	760.0
+default-en-settings-recording.png	Test microphone	726.5	158.5	834.5	175.5	1180.0	760.0
+default-en-settings-recording.png	Keep microphone ready	726.5	198.0	880.5	215.0	1180.0	760.0
+default-en-settings-recording.png	Starts recording faster	726.5	215.0	854.5	230.0	1180.0	760.0
+default-en-settings-recording.png	Sounds	726.5	345.5	775.5	362.5	1180.0	760.0
+default-en-settings-recording.png	Other audio	726.5	390.5	802.5	407.5	1180.0	760.0
+default-en-settings-recording.png	Live preview	726.5	430.0	807.5	447.0	1180.0	760.0
+default-en-settings-recording.png	Beta: show words in the capsule as you speak	726.5	447.0	985.5	462.0	1180.0	760.0
+default-en-settings-recording.png	Capsule position	726.5	484.5	834.5	501.5	1180.0	760.0
+default-en-settings-recording.png	End hands-free after a pause	726.5	524.0	914.5	541.0	1180.0	760.0
+default-en-settings-recording.png	Stops and inserts when you stop talking	726.5	541.0	952.5	556.0	1180.0	760.0
+default-en-settings-recording.png	Maximum recording	726.5	578.5	854.5	595.5	1180.0	760.0
+default-en-settings-recording.png	Keep playing	1024.0	385.0	1101.0	413.0	1180.0	760.0
+default-en-settings-recording.png	Off	1082.0	526.0	1101.0	554.0	1180.0	760.0
+default-en-settings-recording.png	Bottom of the screen	974.0	479.0	1101.0	507.0	1180.0	760.0
+default-en-settings-recording.png	System default	1012.0	106.0	1102.0	134.0	1180.0	760.0
+wide-en-settings-ai.png	? Speech to text	522.0	206.0	535.0	219.0	1600.0	1000.0	help
+wide-en-settings-ai.png	? Providers	491.0	400.0	504.0	413.0	1600.0	1000.0	help
+wide-en-settings-ai.png	? Clean-up	981.0	206.0	994.0	219.0	1600.0	1000.0	help
+default-en-settings-ai.png	? Speech to text	338.0	206.0	351.0	219.0	1180.0	760.0	help
+default-en-settings-ai.png	? Providers	307.0	400.0	320.0	413.0	1180.0	760.0	help
+default-en-settings-ai.png	? Clean-up	771.0	206.0	784.0	219.0	1180.0	760.0	help
+settings-en-settings-ai.png	? Speech to text	342.0	343.0	355.0	356.0	960.0	660.0	help
+settings-en-settings-ai.png	? Clean-up	309.0	537.0	322.0	550.0	960.0	660.0	help
+bottom-en-settings-ai.png	? Providers	311.0	237.0	324.0	250.0	960.0	660.0	help
+narrow-en-settings-ai.png	? Speech to text	338.0	343.0	351.0	356.0	860.0	540.0	help
+crowded-en-words.png	? Vocabulary	501.0	177.0	514.0	190.0	1600.0	1000.0	help
+crowded-en-words.png	Add or find a word…	477.0	218.0	599.0	234.0	1600.0	1000.0	prompt
+crowded-en-words.png	? Snippets	486.0	862.0	499.0	875.0	1600.0	1000.0	help
+crowded-en-words.png	? Learn my writing style	1230.0	417.0	1243.0	430.0	1600.0	1000.0	help
+crowded-en-words.png	Your own rules for clean-up, one per line	1086.0	493.0	1331.0	509.0	1600.0	1000.0	prompt
+crowded-en-words.png	Search snippets	478.0	902.0	576.0	918.0	1600.0	1000.0	prompt
+crowded-en-words.png	For example: Best, Sam	1167.0	329.0	1310.0	345.0	1600.0	1000.0	prompt
+crowded-en-words.png	For example: product design	1167.0	291.0	1340.0	307.0	1600.0	1000.0	prompt
+crowded-en-apps.png	? Apps	498.0	22.0	511.0	35.0	1600.0	1000.0	help
+crowded-en-apps.png	Search apps	478.0	207.0	554.0	223.0	1600.0	1000.0	prompt
+crowded-en-apps.png	? Add website	1350.0	162.0	1363.0	175.0	1600.0	1000.0	help
+crowded-en-apps.png	? Preferences for this app	611.0	431.0	624.0	444.0	1600.0	1000.0	help
+crowded-en-apps.png	e.g. “Use a more formal tone”	474.0	461.0	654.0	477.0	1600.0	1000.0	prompt
+crowded-en-settings-ai.png	? Speech to text	522.0	205.0	535.0	218.0	1600.0	1000.0	help
+crowded-en-settings-ai.png	? Clean-up	981.0	205.0	994.0	218.0	1600.0	1000.0	help
+crowded-en-settings-ai.png	Search providers	478.0	440.0	581.0	456.0	1600.0	1000.0	prompt
+crowded-en-settings-ai.png	? Providers	491.0	399.0	504.0	412.0	1600.0	1000.0	help
+providers-removed-en.png	Search providers	478.0	440.0	581.0	456.0	1600.0	1000.0	prompt
+providers-removed-en.png	? Speech to text	522.0	205.0	535.0	218.0	1600.0	1000.0	help
+providers-removed-en.png	? Providers	491.0	399.0	504.0	412.0	1600.0	1000.0	help
+providers-removed-en.png	? Clean-up	981.0	205.0	994.0	218.0	1600.0	1000.0	help
+crowded-en-words-undo.png	? Vocabulary	501.0	177.0	514.0	190.0	1600.0	1000.0	help
+crowded-en-words-undo.png	Search snippets	478.0	947.0	576.0	963.0	1600.0	1000.0	prompt
+crowded-en-words-undo.png	Add or find a word…	477.0	218.0	599.0	234.0	1600.0	1000.0	prompt
+crowded-en-words-undo.png	? Learn my writing style	1230.0	417.0	1243.0	430.0	1600.0	1000.0	help
+crowded-en-words-undo.png	Your own rules for clean-up, one per line	1086.0	493.0	1331.0	509.0	1600.0	1000.0	prompt
+crowded-en-words-undo.png	For example: Best, Sam	1167.0	329.0	1310.0	345.0	1600.0	1000.0	prompt
+crowded-en-words-undo.png	? Snippets	486.0	907.0	499.0	920.0	1600.0	1000.0	help
+crowded-en-words-undo.png	For example: product design	1167.0	291.0	1340.0	307.0	1600.0	1000.0	prompt
+shortcut-ask-set-en.png	? Your modes	320.0	280.0	333.0	293.0	1600.0	1000.0	help
+shortcut-ask-set-en.png	? Ask	1030.0	51.0	1043.0	64.0	1600.0	1000.0	help
+popover-en-ask.png	Tap once for hands-⁠free · Esc to cancel	70.0	94.0	276.0	108.0	340.0	651.0
+popover-en-ask.png	Let's move the launch review to Friday at 3, and invite the design team.	20.0	174.0	263.0	190.0	340.0	651.0
+popover-en-ask.png	我想在设置页加一个 toggle，用户可以在 light mode 和 dark mode 之间切换，默认跟随 system。	20.0	203.0	266.0	219.0	340.0	651.0
+popover-en-ask.png	A few things for the release: Update the changelog · Tag the build · Post the notes in the channel	20.0	232.0	264.0	248.0	340.0	651.0
+popover-en-ask.png	Ask	52.0	275.0	75.0	291.0	340.0	651.0
+popover-en-ask.png	Right ⌥	52.0	291.0	94.0	305.0	340.0	651.0
+popover-en-ask.png	Edit selection	214.0	275.0	296.0	291.0	340.0	651.0
+popover-en-ask.png	Fn + ⌃	214.0	291.0	250.0	305.0	340.0	651.0
+popover-en-ask.png	Translate	52.0	331.0	108.0	347.0	340.0	651.0
+popover-en-ask.png	Fn + ⇧ → English	52.0	347.0	144.0	361.0	340.0	651.0
+popover-en-ask.png	Live preview	214.0	331.0	290.0	347.0	340.0	651.0
+popover-en-ask.png	While you speak	214.0	347.0	300.0	361.0	340.0	651.0
+popover-en-ask.png	Your modes · 3	52.0	388.0	143.0	404.0	340.0	651.0
+popover-en-ask.png	Runs in Mail	252.0	389.0	316.0	403.0	340.0	651.0
+popover-en-ask.png	Email reply	52.0	421.0	119.0	437.0	340.0	651.0
+popover-en-ask.png	Notes de réunion	52.0	452.0	156.0	468.0	340.0	651.0
+popover-en-ask.png	Förmliche E-Mail-Antwort	52.0	483.0	208.0	499.0	340.0	651.0
+popover-en-ask.png	Off	42.8	560.5	60.8	575.5	340.0	651.0
+popover-en-ask.png	Light	96.2	560.5	125.2	575.5	340.0	651.0
+popover-en-ask.png	Standard	160.8	560.5	212.8	575.5	340.0	651.0
+popover-en-ask.png	Polished	248.2	560.5	297.2	575.5	340.0	651.0
+popover-en-ask.png	Cleaning up… · Esc to cancel	70.0	94.0	221.0	108.0	340.0	651.0
+popover-en-ask.png	Transcribing… · Esc to cancel	70.0	94.0	224.0	108.0	340.0	651.0
+popover-en-ask.png	Tap Fn to finish · Esc to cancel	70.0	94.0	230.0	108.0	340.0	651.0
+popover-en-ask.png	Release to finish · Esc to cancel	70.0	94.0	236.0	108.0	340.0	651.0
+popover-en-ask.png	Tap once for hands-⁠free · Esc to cancel	70.0	94.0	276.0	108.0	340.0	651.0
+history-question-en.png	? History	339.0	22.0	352.0	35.0	1600.0	1000.0	help
+history-question-en.png	Search dictations	276.0	77.0	382.0	93.0	1600.0	1000.0	prompt
+general-sync-on-en.png	? Links	956.0	219.0	969.0	232.0	1600.0	1000.0	help
+general-sync-on-en.png	? Sync folder	524.0	351.0	537.0	364.0	1600.0	1000.0	help
+general-sync-kept-en.png	? Sync folder	524.0	345.0	537.0	358.0	1600.0	1000.0	help
+general-sync-kept-en.png	? Links	956.0	219.0	969.0	232.0	1600.0	1000.0	help
+words-snippets-en.png	? Vocabulary	501.0	72.0	514.0	85.0	1600.0	1000.0	help
+words-snippets-en.png	Add or find a word…	477.0	112.0	599.0	128.0	1600.0	1000.0	prompt
+words-snippets-en.png	? Learn my writing style	1230.0	312.0	1243.0	325.0	1600.0	1000.0	help
+words-snippets-en.png	? Snippets	486.0	402.0	499.0	415.0	1600.0	1000.0	help
+words-snippets-en.png	For example: Best, Sam	1167.0	224.0	1310.0	240.0	1600.0	1000.0	prompt
+words-snippets-en.png	For example: product design	1167.0	186.0	1340.0	202.0	1600.0	1000.0	prompt
+words-snippets-en.png	Your own rules for clean-up, one per line	1086.0	387.0	1331.0	403.0	1600.0	1000.0	prompt
+modes-own-en.png	Dictate	273.0	66.0	320.0	83.0	1180.0	760.0
+modes-own-en.png	Standard clean-up	273.0	83.0	378.0	98.0	1180.0	760.0
+modes-own-en.png	Ask	273.0	116.0	297.0	133.0	1180.0	760.0
+modes-own-en.png	Answers above the capsule	273.0	133.0	428.0	148.0	1180.0	760.0
+modes-own-en.png	Edit selection	273.0	166.0	361.0	183.0	1180.0	760.0
+modes-own-en.png	Say how to change it	273.0	183.0	391.0	198.0	1180.0	760.0
+modes-own-en.png	Translate	273.0	216.0	333.0	233.0	1180.0	760.0
+modes-own-en.png	→ English	273.0	233.0	329.0	248.0	1180.0	760.0
+modes-own-en.png	Email reply	273.0	310.0	347.0	327.0	1180.0	760.0
+modes-own-en.png	Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. · Keep my points in their order, in a friendly, professional tone. Don't add facts I didn't say, and keep every name, date and number exactly as I said them. · If I mention an attachment, say it's attached. If I ask a question, put it in its own paragraph near the end. · Sign off with “Best,” and my first name.	273.0	327.0	449.0	342.0	1180.0	760.0
+modes-own-en.png	Notes de réunion	273.0	360.0	384.0	377.0	1180.0	760.0
+modes-own-en.png	Transforme ce que j’ai dit en notes de réunion : résumé, décisions, puis actions (qui, quoi, quand).	273.0	377.0	443.0	392.0	1180.0	760.0
+modes-own-en.png	Förmliche E-Mail-Antwort	273.0	410.0	409.0	427.0	1180.0	760.0
+modes-own-en.png	Schreib das Gesagte als förmliche E-Mail-Antwort: Anrede, kurze Absätze, Grußformel. Behalte jeden Punkt.	273.0	427.0	449.0	442.0	1180.0	760.0
+modes-own-en.png	New mode	273.0	462.5	343.0	479.5	1180.0	760.0
+modes-own-en.png	Keys	273.0	723.5	304.0	740.5	1180.0	760.0
+modes-own-en.png	Hold Fn and speak, press 1, and the text is written this way.	501.0	48.0	858.0	64.0	1180.0	760.0
+modes-own-en.png	What you say	542.0	102.5	618.0	117.5	1180.0	760.0
+modes-own-en.png	What you get	793.0	102.5	869.0	117.5	1180.0	760.0
+modes-own-en.png	Key	521.0	589.5	545.0	606.5	1180.0	760.0
+modes-own-en.png	While you speak	840.5	589.5	946.5	606.5	1180.0	760.0
+modes-own-en.png	Context	521.0	644.0	572.0	661.0	1180.0	760.0
+modes-own-en.png	Model	840.5	634.5	880.5	651.5	1180.0	760.0
+modes-own-en.png	Same as clean-up	993.0	635.0	1102.0	651.0	1180.0	760.0
+modes-own-en.png	gemini-3.1-flash-lite	840.5	661.0	955.5	676.0	1180.0	760.0
+modes-own-en.png	Runs in	521.0	698.5	569.0	715.5	1180.0	760.0
+modes-own-en.png	Mail	533.0	735.0	558.0	751.0	1180.0	760.0
+modes-own-en.png	Home	44.0	60.0	80.0	76.0	1180.0	760.0
+modes-own-en.png	History	44.0	96.0	88.0	112.0	1180.0	760.0
+modes-own-en.png	Modes	44.0	132.0	85.0	148.0	1180.0	760.0
+modes-own-en.png	Words	44.0	168.0	83.0	184.0	1180.0	760.0
+modes-own-en.png	Apps	44.0	204.0	76.0	220.0	1180.0	760.0
+modes-own-en.png	Settings	44.0	240.0	95.0	256.0	1180.0	760.0
+modes-own-en.png	Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. Keep my points in their order, in a friendly, professional tone. Don't add facts I didn't say, and keep every name, date and number exactly as I said them. If I mention an attachment, say it's attached. If I ask a question, put it in its own paragraph near the end. Sign off with “Best,” and my first name.	516.0	360.0	1133.0	384.0	1180.0	760.0
+modes-own-en.png	Email reply	501.0	17.0	1041.0	40.0	1180.0	760.0
+modes-own-en.png	? Your modes	320.0	280.0	333.0	293.0	1180.0	760.0	help
+modes-own-en.png	Nothing	735.0	639.0	782.0	667.0	1180.0	760.0
+modes-own-en.png	tell Dana thanks for the draft, comments by Friday	516.0	128.0	756.0	152.0	1180.0	760.0
+narrow-en-modes-list.png	? Your modes	320.0	280.0	333.0	293.0	860.0	540.0	help
+modes-mode-model-picker-en.png	Search or type a model ID	768.0	604.0	925.0	620.0	1180.0	760.0	prompt
+modes-mode-model-picker-en.png	? Your modes	320.0	280.0	333.0	293.0	1180.0	760.0	help
+modes-custom-modes-full-en.png	Dictate	273.0	66.0	320.0	83.0	1180.0	760.0
+modes-custom-modes-full-en.png	Standard clean-up	273.0	83.0	378.0	98.0	1180.0	760.0
+modes-custom-modes-full-en.png	Ask	273.0	116.0	297.0	133.0	1180.0	760.0
+modes-custom-modes-full-en.png	Answers above the capsule	273.0	133.0	428.0	148.0	1180.0	760.0
+modes-custom-modes-full-en.png	Edit selection	273.0	166.0	361.0	183.0	1180.0	760.0
+modes-custom-modes-full-en.png	Say how to change it	273.0	183.0	391.0	198.0	1180.0	760.0
+modes-custom-modes-full-en.png	Translate	273.0	216.0	333.0	233.0	1180.0	760.0
+modes-custom-modes-full-en.png	→ English	273.0	233.0	329.0	248.0	1180.0	760.0
+modes-custom-modes-full-en.png	Email reply	273.0	310.0	347.0	327.0	1180.0	760.0
+modes-custom-modes-full-en.png	Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. · Keep my points in their order, in a friendly, professional tone. Don't add facts I didn't say, and keep every name, date and number exactly as I said them. · If I mention an attachment, say it's attached. If I ask a question, put it in its own paragraph near the end. · Sign off with “Best,” and my first name.	273.0	327.0	449.0	342.0	1180.0	760.0
+modes-custom-modes-full-en.png	Notes de réunion	273.0	360.0	384.0	377.0	1180.0	760.0
+modes-custom-modes-full-en.png	Transforme ce que j’ai dit en notes de réunion : résumé, décisions, puis actions (qui, quoi, quand).	273.0	377.0	443.0	392.0	1180.0	760.0
+modes-custom-modes-full-en.png	Förmliche E-Mail-Antwort	273.0	410.0	409.0	427.0	1180.0	760.0
+modes-custom-modes-full-en.png	Schreib das Gesagte als förmliche E-Mail-Antwort: Anrede, kurze Absätze, Grußformel. Behalte jeden Punkt.	273.0	427.0	449.0	442.0	1180.0	760.0
+modes-custom-modes-full-en.png	Bullet notes	273.0	460.0	350.0	477.0	1180.0	760.0
+modes-custom-modes-full-en.png	Turn what I said into short bullet points, one a line, each starting with “- ”.	273.0	477.0	448.0	492.0	1180.0	760.0
+modes-custom-modes-full-en.png	Commit message	273.0	510.0	385.0	527.0	1180.0	760.0
+modes-custom-modes-full-en.png	Turn what I said into a Git commit message: a summary line, a blank line, then the body.	273.0	527.0	444.0	542.0	1180.0	760.0
+modes-custom-modes-full-en.png	Prompt for an AI	273.0	560.0	378.0	577.0	1180.0	760.0
+modes-custom-modes-full-en.png	Turn what I said into a clear prompt for an AI assistant. Don't answer it.	273.0	577.0	449.0	592.0	1180.0	760.0
+modes-custom-modes-full-en.png	New mode	273.0	610.0	343.0	627.0	1180.0	760.0
+modes-custom-modes-full-en.png	Delete one to add another	273.0	627.0	421.0	642.0	1180.0	760.0
+modes-custom-modes-full-en.png	Keys	273.0	723.5	304.0	740.5	1180.0	760.0
+modes-custom-modes-full-en.png	Hold Fn and speak, press 1, and the text is written this way.	501.0	48.0	858.0	64.0	1180.0	760.0
+modes-custom-modes-full-en.png	What you say	542.0	102.5	618.0	117.5	1180.0	760.0
+modes-custom-modes-full-en.png	What you get	793.0	102.5	869.0	117.5	1180.0	760.0
+modes-custom-modes-full-en.png	Key	521.0	589.5	545.0	606.5	1180.0	760.0
+modes-custom-modes-full-en.png	While you speak	840.5	589.5	946.5	606.5	1180.0	760.0
+modes-custom-modes-full-en.png	Context	521.0	644.0	572.0	661.0	1180.0	760.0
+modes-custom-modes-full-en.png	Model	840.5	634.5	880.5	651.5	1180.0	760.0
+modes-custom-modes-full-en.png	Same as clean-up	993.0	635.0	1102.0	651.0	1180.0	760.0
+modes-custom-modes-full-en.png	gemini-3.1-flash-lite	840.5	661.0	955.5	676.0	1180.0	760.0
+modes-custom-modes-full-en.png	Runs in	521.0	698.5	569.0	715.5	1180.0	760.0
+modes-custom-modes-full-en.png	Mail	533.0	735.0	558.0	751.0	1180.0	760.0
+modes-custom-modes-full-en.png	Home	44.0	60.0	80.0	76.0	1180.0	760.0
+modes-custom-modes-full-en.png	History	44.0	96.0	88.0	112.0	1180.0	760.0
+modes-custom-modes-full-en.png	Modes	44.0	132.0	85.0	148.0	1180.0	760.0
+modes-custom-modes-full-en.png	Words	44.0	168.0	83.0	184.0	1180.0	760.0
+modes-custom-modes-full-en.png	Apps	44.0	204.0	76.0	220.0	1180.0	760.0
+modes-custom-modes-full-en.png	Settings	44.0	240.0	95.0	256.0	1180.0	760.0
+modes-custom-modes-full-en.png	Email reply	501.0	17.0	1041.0	40.0	1180.0	760.0
+modes-custom-modes-full-en.png	tell Dana thanks for the draft, comments by Friday	516.0	128.0	756.0	152.0	1180.0	760.0
+modes-custom-modes-full-en.png	Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. Keep my points in their order, in a friendly, professional tone. Don't add facts I didn't say, and keep every name, date and number exactly as I said them. If I mention an attachment, say it's attached. If I ask a question, put it in its own paragraph near the end. Sign off with “Best,” and my first name.	516.0	360.0	1133.0	384.0	1180.0	760.0
+modes-custom-modes-full-en.png	Nothing	735.0	639.0	782.0	667.0	1180.0	760.0
+modes-custom-modes-full-en.png	? Your modes	320.0	280.0	333.0	293.0	1180.0	760.0	help
+popover-en-modes.png	Tap once for hands-⁠free · Esc to cancel	70.0	94.0	276.0	108.0	340.0	674.0
+popover-en-modes.png	Let's move the launch review to Friday at 3, and invite the design team.	20.0	174.0	263.0	190.0	340.0	674.0
+popover-en-modes.png	我想在设置页加一个 toggle，用户可以在 light mode 和 dark mode 之间切换，默认跟随 system。	20.0	203.0	266.0	219.0	340.0	674.0
+popover-en-modes.png	A few things for the release: Update the changelog · Tag the build · Post the notes in the channel	20.0	232.0	264.0	248.0	340.0	674.0
+popover-en-modes.png	Ask	52.0	275.0	75.0	291.0	340.0	674.0
+popover-en-modes.png	Set a key	52.0	291.0	100.0	305.0	340.0	674.0
+popover-en-modes.png	Edit selection	214.0	275.0	296.0	291.0	340.0	674.0
+popover-en-modes.png	Fn + ⌃	214.0	291.0	250.0	305.0	340.0	674.0
+popover-en-modes.png	Translate	52.0	331.0	108.0	347.0	340.0	674.0
+popover-en-modes.png	Fn + ⇧ → English	52.0	347.0	144.0	361.0	340.0	674.0
+popover-en-modes.png	Live preview	214.0	331.0	290.0	347.0	340.0	674.0
+popover-en-modes.png	While you speak	214.0	347.0	300.0	361.0	340.0	674.0
+popover-en-modes.png	Your modes · 6	52.0	388.0	143.0	404.0	340.0	674.0
+popover-en-modes.png	Runs in Mail	252.0	389.0	316.0	403.0	340.0	674.0
+popover-en-modes.png	Email reply	52.0	421.0	119.0	437.0	340.0	674.0
+popover-en-modes.png	Notes de réunion	52.0	452.0	156.0	468.0	340.0	674.0
+popover-en-modes.png	Förmliche E-Mail-Antwort	52.0	483.0	208.0	499.0	340.0	674.0
+popover-en-modes.png	All modes ›	52.0	511.0	112.0	525.0	340.0	674.0
+popover-en-modes.png	Off	42.8	583.5	60.8	598.5	340.0	674.0
+popover-en-modes.png	Light	96.2	583.5	125.2	598.5	340.0	674.0
+popover-en-modes.png	Standard	160.8	583.5	212.8	598.5	340.0	674.0
+popover-en-modes.png	Polished	248.2	583.5	297.2	598.5	340.0	674.0
+popover-en-modes.png	Cleaning up… · Esc to cancel	70.0	94.0	221.0	108.0	340.0	674.0
+popover-en-modes.png	Transcribing… · Esc to cancel	70.0	94.0	224.0	108.0	340.0	674.0
+popover-en-modes.png	Tap Fn to finish · Esc to cancel	70.0	94.0	230.0	108.0	340.0	674.0
+popover-en-modes.png	Release to finish · Esc to cancel	70.0	94.0	236.0	108.0	340.0	674.0
+popover-en-modes.png	Tap once for hands-⁠free · Esc to cancel	70.0	94.0	276.0	108.0	340.0	674.0
+modes-try-en.png	? Your modes	320.0	280.0	333.0	293.0	1180.0	760.0	help
+history-long-en.png	? History	339.0	22.0	352.0	35.0	1600.0	1000.0	help
+history-long-en.png	Search dictations	276.0	77.0	382.0	93.0	1600.0	1000.0	prompt
+history-long-end-en.png	? History	339.0	22.0	352.0	35.0	1600.0	1000.0	help
+history-long-end-en.png	Search dictations	276.0	77.0	382.0	93.0	1600.0	1000.0	prompt
+history-long-next-en.png	? History	339.0	22.0	352.0	35.0	1600.0	1000.0	help
+history-long-next-en.png	Search dictations	276.0	77.0	382.0	93.0	1600.0	1000.0	prompt
+history-deleted-en.png	? History	339.0	22.0	352.0	35.0	1600.0	1000.0	help
+history-deleted-en.png	Search dictations	276.0	77.0	382.0	93.0	1600.0	1000.0	prompt
+narrow-de-history-long.png	? Verlauf	337.0	22.0	350.0	35.0	860.0	540.0	help
+history-conversation-en.png	Search dictations	276.0	77.0	382.0	93.0	1600.0	1000.0	prompt
+history-conversation-en.png	? History	339.0	22.0	352.0	35.0	1600.0	1000.0	help
+history-filter-questions-en.png	? History	339.0	22.0	352.0	35.0	1600.0	1000.0	help
+history-filter-questions-en.png	Search dictations	276.0	77.0	382.0	93.0	1600.0	1000.0	prompt
+history-custom-en.png	? History	339.0	22.0	352.0	35.0	1600.0	1000.0	help
+history-custom-en.png	Search dictations	276.0	77.0	382.0	93.0	1600.0	1000.0	prompt
+narrow-en-history-list.png	Search dictations	276.0	77.0	382.0	93.0	860.0	540.0	prompt
+narrow-en-history-list.png	? History	339.0	22.0	352.0	35.0	860.0	540.0	help
+history-redone-en.png	Hi Sam, The launch has moved to Thursday. Could the slides be ready by Wednesday? · Best, Dana	241.0	158.0	572.0	190.0	1600.0	1000.0
+history-redone-en.png	Let's move the launch review to Friday at 3, and invite the design team.	241.0	224.0	569.0	256.0	1600.0	1000.0
+history-redone-en.png	我想在设置页加一个 toggle，用户可以在 light mode 和 dark mode 之间切换，默认跟随 system。	241.0	290.0	565.0	322.0	1600.0	1000.0
+history-redone-en.png	A few things for the release: Update the changelog · Tag the build · Post the notes in the channel	241.0	356.0	560.0	388.0	1600.0	1000.0
+history-redone-en.png	Weekly sync notes. The onboarding flow is done, the billing migration is on track, and the search rewrite needs one more week.	241.0	462.0	576.0	494.0	1600.0	1000.0
+history-redone-en.png	Can you refactor the handleSubmit function, pull the validation logic out, and add tests for the empty case?	241.0	528.0	569.0	560.0	1600.0	1000.0
+history-redone-en.png	Thanks for the detailed review. I've addressed the comments on the retry logic and pushed a new commit.	241.0	634.0	578.0	666.0	1600.0	1000.0
+history-redone-en.png	第1点：这周我们主要讨论了发布计划，目标是在月底之前把新版本推到所有用户。设计那边已经把设置页的新布局做完了，下周一交给开发。后端的同步服务还差两个接口，预计周三可以联调，测试同学会同时准备回归用例。历史记录的搜索要再快一点，一万条记录的时候每次按键不能超过三十毫秒。长文本的对比之前会显示太长无法比较，这次改成分段计算，几千字也能看到改了什么。另外用户反馈列表太长会把页面撑开，所以所有列表都加了上限和搜索框。 · 第2点：这周我们主要讨论了发布计划，目标是在月底之前把新版本推到所有用户。设计那边已经把设置页的新布局做完了，下周一交给开发。后端的同步服务还差两个接口，预计周三可以联调，测试同学会同时准备回归用例。历史记录的搜索要再快一点，一万条记录的时候每次按键不能超过三十毫秒。长文本的对比之前会显示太长无法比较，这次改成分段计算，几千字也能看到改了什么。另外用户反馈列表太长会把页面撑开，所以	241.0	700.0	577.0	732.0	1600.0	1000.0
+history-redone-en.png	Heard	654.0	187.5	689.0	202.5	1600.0	1000.0
+history-redone-en.png	Written	950.0	187.5	992.0	202.5	1600.0	1000.0
+history-redone-en.png	Home	44.0	60.0	80.0	76.0	1600.0	1000.0
+history-redone-en.png	History	44.0	96.0	88.0	112.0	1600.0	1000.0
+history-redone-en.png	Modes	44.0	132.0	85.0	148.0	1600.0	1000.0
+history-redone-en.png	Words	44.0	168.0	83.0	184.0	1600.0	1000.0
+history-redone-en.png	Apps	44.0	204.0	76.0	220.0	1600.0	1000.0
+history-redone-en.png	Settings	44.0	240.0	95.0	256.0	1600.0	1000.0
+history-redone-en.png	? History	339.0	22.0	352.0	35.0	1600.0	1000.0	help
+history-redone-en.png	Tell Sam the launch moved to Thursday, and ask whether the slides can be ready by Wednesday.	625.0	753.0	1208.0	769.0	1600.0	1000.0
+history-redone-en.png	Tell Sam the launch moved to Thursday and ask if the slides can be ready by Wednesday.	625.0	857.0	1164.0	873.0	1600.0	1000.0
+history-redone-en.png	Search dictations	276.0	77.0	382.0	93.0	1600.0	1000.0	prompt
+apps-mode-en.png	? Preferences for this app	427.0	386.0	440.0	399.0	1180.0	760.0	help
+apps-mode-en.png	? Apps	314.0	22.0	327.0	35.0	1180.0	760.0	help
+apps-mode-en.png	? Add website	1114.0	162.0	1127.0	175.0	1180.0	760.0	help
+apps-closed-en.png	? Add website	1114.0	162.0	1127.0	175.0	1180.0	760.0	help
+apps-closed-en.png	? Apps	314.0	22.0	327.0	35.0	1180.0	760.0	help
+apps-website-en.png	? Add website	1114.0	162.0	1127.0	175.0	1180.0	760.0	help
+apps-website-en.png	? Preferences for this website	451.0	386.0	464.0	399.0	1180.0	760.0	help
+apps-website-en.png	? Apps	314.0	22.0	327.0	35.0	1180.0	760.0	help
+apps-website-error-en.png	? Apps	314.0	22.0	327.0	35.0	1180.0	760.0	help
+apps-website-error-en.png	? Add website	1114.0	162.0	1127.0	175.0	1180.0	760.0	help
+modes-custom-mode-context-en.png	Dictate	273.0	66.0	320.0	83.0	1180.0	760.0
+modes-custom-mode-context-en.png	Standard clean-up	273.0	83.0	378.0	98.0	1180.0	760.0
+modes-custom-mode-context-en.png	Ask	273.0	116.0	297.0	133.0	1180.0	760.0
+modes-custom-mode-context-en.png	Answers above the capsule	273.0	133.0	428.0	148.0	1180.0	760.0
+modes-custom-mode-context-en.png	Edit selection	273.0	166.0	361.0	183.0	1180.0	760.0
+modes-custom-mode-context-en.png	Say how to change it	273.0	183.0	391.0	198.0	1180.0	760.0
+modes-custom-mode-context-en.png	Translate	273.0	216.0	333.0	233.0	1180.0	760.0
+modes-custom-mode-context-en.png	→ English	273.0	233.0	329.0	248.0	1180.0	760.0
+modes-custom-mode-context-en.png	Email reply	273.0	310.0	347.0	327.0	1180.0	760.0
+modes-custom-mode-context-en.png	Turn what I said into a reply email: a greeting, short paragraphs and a sign-off.	273.0	327.0	449.0	342.0	1180.0	760.0
+modes-custom-mode-context-en.png	Notes de réunion	273.0	360.0	384.0	377.0	1180.0	760.0
+modes-custom-mode-context-en.png	Transforme ce que j’ai dit en notes de réunion : résumé, décisions, puis actions (qui, quoi, quand).	273.0	377.0	443.0	392.0	1180.0	760.0
+modes-custom-mode-context-en.png	Förmliche E-Mail-Antwort	273.0	410.0	409.0	427.0	1180.0	760.0
+modes-custom-mode-context-en.png	Schreib das Gesagte als förmliche E-Mail-Antwort: Anrede, kurze Absätze, Grußformel. Behalte jeden Punkt.	273.0	427.0	449.0	442.0	1180.0	760.0
+modes-custom-mode-context-en.png	New mode	273.0	462.5	343.0	479.5	1180.0	760.0
+modes-custom-mode-context-en.png	Keys	273.0	723.5	304.0	740.5	1180.0	760.0
+modes-custom-mode-context-en.png	Hold Fn and speak, press 1, and the text is written this way.	501.0	48.0	858.0	64.0	1180.0	760.0
+modes-custom-mode-context-en.png	What you say	542.0	102.5	618.0	117.5	1180.0	760.0
+modes-custom-mode-context-en.png	What you get	793.0	102.5	869.0	117.5	1180.0	760.0
+modes-custom-mode-context-en.png	Key	521.0	537.5	545.0	554.5	1180.0	760.0
+modes-custom-mode-context-en.png	While you speak	840.5	537.5	946.5	554.5	1180.0	760.0
+modes-custom-mode-context-en.png	Context	521.0	592.0	572.0	609.0	1180.0	760.0
+modes-custom-mode-context-en.png	Model	840.5	582.5	880.5	599.5	1180.0	760.0
+modes-custom-mode-context-en.png	Same as clean-up	993.0	583.0	1102.0	599.0	1180.0	760.0
+modes-custom-mode-context-en.png	gemini-3.1-flash-lite	840.5	609.0	955.5	624.0	1180.0	760.0
+modes-custom-mode-context-en.png	Runs in	521.0	646.5	569.0	663.5	1180.0	760.0
+modes-custom-mode-context-en.png	Mail	533.0	683.0	558.0	699.0	1180.0	760.0
+modes-custom-mode-context-en.png	Home	44.0	60.0	80.0	76.0	1180.0	760.0
+modes-custom-mode-context-en.png	History	44.0	96.0	88.0	112.0	1180.0	760.0
+modes-custom-mode-context-en.png	Modes	44.0	132.0	85.0	148.0	1180.0	760.0
+modes-custom-mode-context-en.png	Words	44.0	168.0	83.0	184.0	1180.0	760.0
+modes-custom-mode-context-en.png	Apps	44.0	204.0	76.0	220.0	1180.0	760.0
+modes-custom-mode-context-en.png	Settings	44.0	240.0	95.0	256.0	1180.0	760.0
+modes-custom-mode-context-en.png	Turn what I said into a reply email: a greeting, short paragraphs and a sign-off.	516.0	416.0	1133.0	440.0	1180.0	760.0
+modes-custom-mode-context-en.png	? Your modes	320.0	280.0	333.0	293.0	1180.0	760.0	help
+modes-custom-mode-context-en.png	ask Priya if the invoice went out	516.0	128.0	756.0	152.0	1180.0	760.0
+modes-custom-mode-context-en.png	Selected text	703.0	587.0	782.0	615.0	1180.0	760.0
+modes-custom-mode-context-en.png	Email reply	501.0	17.0	1041.0	40.0	1180.0	760.0
+modes-new-en.png	? Your modes	320.0	280.0	333.0	293.0	1180.0	760.0	help
+modes-new-en.png	? Clean-up strength	622.0	262.0	635.0	275.0	1180.0	760.0	help
+modes-mode-examples-en.png	? Examples	628.0	474.0	641.0	487.0	1180.0	760.0	help
+modes-mode-examples-en.png	? Your modes	320.0	280.0	333.0	293.0	1180.0	760.0	help
+modes-dictate-en.png	? Clean-up strength	622.0	265.0	635.0	278.0	1180.0	760.0	help
+modes-dictate-en.png	? Your modes	320.0	280.0	333.0	293.0	1180.0	760.0	help
+modes-ask-en.png	? Ask	982.0	51.0	995.0	64.0	1180.0	760.0	help
+modes-ask-en.png	? Your modes	320.0	280.0	333.0	293.0	1180.0	760.0	help
+modes-edit-en.png	? Your modes	320.0	280.0	333.0	293.0	1180.0	760.0	help
+modes-edit-en.png	? Edit selection	887.0	51.0	900.0	64.0	1180.0	760.0	help
+modes-translate-en.png	? Translate	856.0	51.0	869.0	64.0	1180.0	760.0	help
+modes-translate-en.png	? Your modes	320.0	280.0	333.0	293.0	1180.0	760.0	help
+modes-keys-en.png	? More shortcuts	603.0	446.0	616.0	459.0	1180.0	760.0	help
+modes-keys-en.png	? How it works	845.0	239.0	858.0	252.0	1180.0	760.0	help
+modes-keys-en.png	? Your modes	320.0	280.0	333.0	293.0	1180.0	760.0	help
+modes-dictate-de.png	? Deine Modi	316.0	280.0	329.0	293.0	1180.0	760.0	help
+modes-dictate-de.png	? Stärke der Bereinigung	651.0	289.0	664.0	302.0	1180.0	760.0	help
+modes-ask-de.png	? Fragen	1091.0	51.0	1104.0	64.0	1180.0	760.0	help
+modes-ask-de.png	? Deine Modi	316.0	280.0	329.0	293.0	1180.0	760.0	help
+modes-keys-de.png	? So funktioniert’s	938.0	239.0	951.0	252.0	1180.0	760.0	help
+modes-keys-de.png	? Weitere Kürzel	598.0	446.0	611.0	459.0	1180.0	760.0	help
+modes-keys-de.png	? Deine Modi	316.0	280.0	329.0	293.0	1180.0	760.0	help
+narrow-de-modes-dictate.png	? Stärke der Bereinigung	391.0	317.0	404.0	330.0	860.0	540.0	help
+narrow-de-modes-ask.png	? Fragen	759.0	71.0	772.0	84.0	860.0	540.0	help
+narrow-de-modes-keys.png	? So funktioniert’s	678.0	259.0	691.0	272.0	860.0	540.0	help
+narrow-de-modes-keys.png	? Weitere Kürzel	338.0	466.0	351.0	479.0	860.0	540.0	help
+default-en-home-teach.png	? Spend	943.0	584.0	956.0	597.0	1180.0	760.0	help
+default-en-home-teach.png	? Time saved	330.0	95.0	343.0	108.0	1180.0	760.0	help
+warning-en-settings-ai.png	Paste your API key	455.0	82.0	568.0	98.0	960.0	660.0	prompt
+warning-en-settings-ai.png	? Clean-up	309.0	605.0	322.0	618.0	960.0	660.0	help
+warning-en-settings-ai.png	? Speech to text	342.0	411.0	355.0	424.0	960.0	660.0	help
+onboarding-en-1.png	OpenTypeless	247.5	62.0	432.5	95.0	640.0	580.0
+onboarding-en-2.png	Connect a provider	195.5	62.0	444.5	95.0	640.0	580.0
+onboarding-en-2.png	Your recording goes to a provider you choose, with your own API key. OpenRouter is recommended: one key covers both transcription and clean-up.	64.0	103.0	576.0	135.0	640.0	580.0
+onboarding-en-2.png	Paste your API key	64.0	287.0	177.0	303.0	640.0	580.0	prompt
+onboarding-en-3.png	Try it out	262.5	62.0	377.5	95.0	640.0	580.0
+onboarding-en-3.png	Click in the box below, hold Fn and say something. Let go, and your words appear here.	95.0	103.0	545.0	135.0	640.0	580.0
+onboarding-en-3.png	Your words will appear here…	57.0	263.0	235.0	279.0	640.0	580.0	prompt
+onboarding-en-4.png	You're all set	237.0	62.0	403.0	95.0	640.0	580.0
+onboarding-en-4.png	OpenTypeless waits in the menu bar. Hold Fn in any app to dictate.	119.0	103.0	521.0	119.0	640.0	580.0
+onboarding-en-4.png	Hold to talk	156.0	166.0	229.0	182.0	640.0	580.0
+onboarding-en-4.png	Hold the shortcut while you speak; release to clean up and insert	156.0	184.0	548.0	200.0	640.0	580.0
+onboarding-en-4.png	Tap once: hands-free	156.0	247.0	291.0	263.0	640.0	580.0
+onboarding-en-4.png	For long dictation — press again when done	156.0	265.0	421.0	281.0	640.0	580.0
+onboarding-en-4.png	Esc to cancel	156.0	328.0	240.0	344.0	640.0	580.0
+onboarding-en-4.png	Cancel any time while recording or processing	156.0	346.0	435.0	362.0	640.0	580.0
+onboarding-en-4.png	More:	59.5	409.5	90.5	423.5	640.0	580.0
+onboarding-en-4.png	Ask	116.5	409.5	136.5	423.5	640.0	580.0
+onboarding-en-4.png	Translate	174.5	409.5	223.5	423.5	640.0	580.0
+onboarding-en-4.png	Edit selection	260.5	409.5	332.5	423.5	640.0	580.0
+onboarding-en-4.png	Your modes	369.0	409.5	432.0	423.5	640.0	580.0
+onboarding-en-3-permission.png	Try it out	262.5	62.0	377.5	95.0	640.0	580.0
+onboarding-en-3-permission.png	Click in the box below, hold Fn and say something. Let go, and your words appear here.	95.0	103.0	545.0	135.0	640.0	580.0
+onboarding-en-3-permission.png	Microphone	88.0	163.0	160.0	179.0	640.0	580.0
+onboarding-en-3-permission.png	To record your voice	88.0	181.0	195.0	195.0	640.0	580.0
+onboarding-en-3-permission.png	Accessibility	88.0	220.0	164.0	236.0	640.0	580.0
+onboarding-en-3-permission.png	To listen for the shortcut and paste text at the cursor	88.0	238.0	365.0	252.0	640.0	580.0
+onboarding-en-3-permission.png	Your words will appear here…	57.0	368.0	235.0	384.0	640.0	580.0	prompt
+popover-en.png	Tap once for hands-⁠free · Esc to cancel	70.0	94.0	276.0	108.0	340.0	651.0
+popover-en.png	Let's move the launch review to Friday at 3, and invite the design team.	20.0	174.0	263.0	190.0	340.0	651.0
+popover-en.png	我想在设置页加一个 toggle，用户可以在 light mode 和 dark mode 之间切换，默认跟随 system。	20.0	203.0	266.0	219.0	340.0	651.0
+popover-en.png	A few things for the release: Update the changelog · Tag the build · Post the notes in the channel	20.0	232.0	264.0	248.0	340.0	651.0
+popover-en.png	Ask	52.0	275.0	75.0	291.0	340.0	651.0
+popover-en.png	Set a key	52.0	291.0	100.0	305.0	340.0	651.0
+popover-en.png	Edit selection	214.0	275.0	296.0	291.0	340.0	651.0
+popover-en.png	Fn + ⌃	214.0	291.0	250.0	305.0	340.0	651.0
+popover-en.png	Translate	52.0	331.0	108.0	347.0	340.0	651.0
+popover-en.png	Fn + ⇧ → English	52.0	347.0	144.0	361.0	340.0	651.0
+popover-en.png	Live preview	214.0	331.0	290.0	347.0	340.0	651.0
+popover-en.png	While you speak	214.0	347.0	300.0	361.0	340.0	651.0
+popover-en.png	Your modes · 3	52.0	388.0	143.0	404.0	340.0	651.0
+popover-en.png	Runs in Mail	252.0	389.0	316.0	403.0	340.0	651.0
+popover-en.png	Email reply	52.0	421.0	119.0	437.0	340.0	651.0
+popover-en.png	Notes de réunion	52.0	452.0	156.0	468.0	340.0	651.0
+popover-en.png	Förmliche E-Mail-Antwort	52.0	483.0	208.0	499.0	340.0	651.0
+popover-en.png	Off	42.8	560.5	60.8	575.5	340.0	651.0
+popover-en.png	Light	96.2	560.5	125.2	575.5	340.0	651.0
+popover-en.png	Standard	160.8	560.5	212.8	575.5	340.0	651.0
+popover-en.png	Polished	248.2	560.5	297.2	575.5	340.0	651.0
+popover-en.png	Cleaning up… · Esc to cancel	70.0	94.0	221.0	108.0	340.0	651.0
+popover-en.png	Transcribing… · Esc to cancel	70.0	94.0	224.0	108.0	340.0	651.0
+popover-en.png	Tap Fn to finish · Esc to cancel	70.0	94.0	230.0	108.0	340.0	651.0
+popover-en.png	Release to finish · Esc to cancel	70.0	94.0	236.0	108.0	340.0	651.0
+popover-en.png	Tap once for hands-⁠free · Esc to cancel	70.0	94.0	276.0	108.0	340.0	651.0
+popover-en-recording.png	Release to finish · Esc to cancel	70.0	94.0	236.0	108.0	340.0	651.0
+popover-en-recording.png	Let's move the launch review to Friday at 3, and invite the design team.	20.0	174.0	263.0	190.0	340.0	651.0
+popover-en-recording.png	我想在设置页加一个 toggle，用户可以在 light mode 和 dark mode 之间切换，默认跟随 system。	20.0	203.0	266.0	219.0	340.0	651.0
+popover-en-recording.png	A few things for the release: Update the changelog · Tag the build · Post the notes in the channel	20.0	232.0	264.0	248.0	340.0	651.0
+popover-en-recording.png	Ask	52.0	275.0	75.0	291.0	340.0	651.0
+popover-en-recording.png	Set a key	52.0	291.0	100.0	305.0	340.0	651.0
+popover-en-recording.png	Edit selection	214.0	275.0	296.0	291.0	340.0	651.0
+popover-en-recording.png	Fn + ⌃	214.0	291.0	250.0	305.0	340.0	651.0
+popover-en-recording.png	Translate	52.0	331.0	108.0	347.0	340.0	651.0
+popover-en-recording.png	Fn + ⇧ → English	52.0	347.0	144.0	361.0	340.0	651.0
+popover-en-recording.png	Live preview	214.0	331.0	290.0	347.0	340.0	651.0
+popover-en-recording.png	While you speak	214.0	347.0	300.0	361.0	340.0	651.0
+popover-en-recording.png	Your modes · 3	52.0	388.0	143.0	404.0	340.0	651.0
+popover-en-recording.png	Runs in Mail	252.0	389.0	316.0	403.0	340.0	651.0
+popover-en-recording.png	Email reply	52.0	421.0	119.0	437.0	340.0	651.0
+popover-en-recording.png	Notes de réunion	52.0	452.0	156.0	468.0	340.0	651.0
+popover-en-recording.png	Förmliche E-Mail-Antwort	52.0	483.0	208.0	499.0	340.0	651.0
+popover-en-recording.png	Off	42.8	560.5	60.8	575.5	340.0	651.0
+popover-en-recording.png	Light	96.2	560.5	125.2	575.5	340.0	651.0
+popover-en-recording.png	Standard	160.8	560.5	212.8	575.5	340.0	651.0
+popover-en-recording.png	Polished	248.2	560.5	297.2	575.5	340.0	651.0
+popover-en-recording.png	Cleaning up… · Esc to cancel	70.0	94.0	221.0	108.0	340.0	651.0
+popover-en-recording.png	Transcribing… · Esc to cancel	70.0	94.0	224.0	108.0	340.0	651.0
+popover-en-recording.png	Tap Fn to finish · Esc to cancel	70.0	94.0	230.0	108.0	340.0	651.0
+popover-en-recording.png	Release to finish · Esc to cancel	70.0	94.0	236.0	108.0	340.0	651.0
+popover-en-recording.png	Tap once for hands-⁠free · Esc to cancel	70.0	94.0	276.0	108.0	340.0	651.0
+popover-en-processing.png	Transcribing… · Esc to cancel	70.0	94.0	224.0	108.0	340.0	651.0
+popover-en-processing.png	Let's move the launch review to Friday at 3, and invite the design team.	20.0	174.0	263.0	190.0	340.0	651.0
+popover-en-processing.png	我想在设置页加一个 toggle，用户可以在 light mode 和 dark mode 之间切换，默认跟随 system。	20.0	203.0	266.0	219.0	340.0	651.0
+popover-en-processing.png	A few things for the release: Update the changelog · Tag the build · Post the notes in the channel	20.0	232.0	264.0	248.0	340.0	651.0
+popover-en-processing.png	Ask	52.0	275.0	75.0	291.0	340.0	651.0
+popover-en-processing.png	Set a key	52.0	291.0	100.0	305.0	340.0	651.0
+popover-en-processing.png	Edit selection	214.0	275.0	296.0	291.0	340.0	651.0
+popover-en-processing.png	Fn + ⌃	214.0	291.0	250.0	305.0	340.0	651.0
+popover-en-processing.png	Translate	52.0	331.0	108.0	347.0	340.0	651.0
+popover-en-processing.png	Fn + ⇧ → English	52.0	347.0	144.0	361.0	340.0	651.0
+popover-en-processing.png	Live preview	214.0	331.0	290.0	347.0	340.0	651.0
+popover-en-processing.png	While you speak	214.0	347.0	300.0	361.0	340.0	651.0
+popover-en-processing.png	Your modes · 3	52.0	388.0	143.0	404.0	340.0	651.0
+popover-en-processing.png	Runs in Mail	252.0	389.0	316.0	403.0	340.0	651.0
+popover-en-processing.png	Email reply	52.0	421.0	119.0	437.0	340.0	651.0
+popover-en-processing.png	Notes de réunion	52.0	452.0	156.0	468.0	340.0	651.0
+popover-en-processing.png	Förmliche E-Mail-Antwort	52.0	483.0	208.0	499.0	340.0	651.0
+popover-en-processing.png	Off	42.8	560.5	60.8	575.5	340.0	651.0
+popover-en-processing.png	Light	96.2	560.5	125.2	575.5	340.0	651.0
+popover-en-processing.png	Standard	160.8	560.5	212.8	575.5	340.0	651.0
+popover-en-processing.png	Polished	248.2	560.5	297.2	575.5	340.0	651.0
+popover-en-processing.png	Cleaning up… · Esc to cancel	70.0	94.0	221.0	108.0	340.0	651.0
+popover-en-processing.png	Transcribing… · Esc to cancel	70.0	94.0	224.0	108.0	340.0	651.0
+popover-en-processing.png	Tap Fn to finish · Esc to cancel	70.0	94.0	230.0	108.0	340.0	651.0
+popover-en-processing.png	Release to finish · Esc to cancel	70.0	94.0	236.0	108.0	340.0	651.0
+popover-en-processing.png	Tap once for hands-⁠free · Esc to cancel	70.0	94.0	276.0	108.0	340.0	651.0

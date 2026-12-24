@@ -1,0 +1,25 @@
+modes-own-en.png	Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. · Keep my points in their order, in a friendly, professional tone. Don't add facts I didn't say, and keep every name, date and number exactly as I said them. · If I mention an attachment, say it's attached. If I ask a question, put it in its own paragraph near the end. · Sign off with “Best,” and my first name.	expected
+modes-own-en.png	Transforme ce que j’ai dit en notes de réunion : résumé, décisions, puis actions (qui, quoi, quand).	expected
+modes-own-en.png	Förmliche E-Mail-Antwort	expected
+modes-own-en.png	Schreib das Gesagte als förmliche E-Mail-Antwort: Anrede, kurze Absätze, Grußformel. Behalte jeden Punkt.	expected
+narrow-en-modes-list.png	Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. · Keep my points in their order, in a friendly, professional tone. Don't add facts I didn't say, and keep every name, date and number exactly as I said them. · If I mention an attachment, say it's attached. If I ask a question, put it in its own paragraph near the end. · Sign off with “Best,” and my first name.	expected
+narrow-en-modes-list.png	Transforme ce que j’ai dit en notes de réunion : résumé, décisions, puis actions (qui, quoi, quand).	expected
+narrow-en-modes-list.png	Schreib das Gesagte als förmliche E-Mail-Antwort: Anrede, kurze Absätze, Grußformel. Behalte jeden Punkt.	expected
+modes-mode-model-picker-en.png	Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. · Keep my points in their order, in a friendly, professional tone. Don't add facts I didn't say, and keep every name, date and number exactly as I said them. · If I mention an attachment, say it's attached. If I ask a question, put it in its own paragraph near the end. · Sign off with “Best,” and my first name.	expected
+modes-mode-model-picker-en.png	Transforme ce que j’ai dit en notes de réunion : résumé, décisions, puis actions (qui, quoi, quand).	expected
+modes-mode-model-picker-en.png	Förmliche E-Mail-Antwort	expected
+modes-mode-model-picker-en.png	Schreib das Gesagte als förmliche E-Mail-Antwort: Anrede, kurze Absätze, Grußformel. Behalte jeden Punkt.	expected
+modes-custom-modes-full-en.png	Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. · Keep my points in their order, in a friendly, professional tone. Don't add facts I didn't say, and keep every name, date and number exactly as I said them. · If I mention an attachment, say it's attached. If I ask a question, put it in its own paragraph near the end. · Sign off with “Best,” and my first name.	expected
+modes-custom-modes-full-en.png	Transforme ce que j’ai dit en notes de réunion : résumé, décisions, puis actions (qui, quoi, quand).	expected
+modes-custom-modes-full-en.png	Förmliche E-Mail-Antwort	expected
+modes-custom-modes-full-en.png	Schreib das Gesagte als förmliche E-Mail-Antwort: Anrede, kurze Absätze, Grußformel. Behalte jeden Punkt.	expected
+modes-custom-modes-full-en.png	Turn what I said into short bullet points, one a line, each starting with “- ”.	expected
+modes-custom-modes-full-en.png	Turn what I said into a Git commit message: a summary line, a blank line, then the body.	expected
+modes-custom-modes-full-en.png	Turn what I said into a clear prompt for an AI assistant. Don't answer it.	expected
+modes-try-en.png	Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. · Keep my points in their order, in a friendly, professional tone. Don't add facts I didn't say, and keep every name, date and number exactly as I said them. · If I mention an attachment, say it's attached. If I ask a question, put it in its own paragraph near the end. · Sign off with “Best,” and my first name.	expected
+modes-try-en.png	Transforme ce que j’ai dit en notes de réunion : résumé, décisions, puis actions (qui, quoi, quand).	expected
+modes-try-en.png	Förmliche E-Mail-Antwort	expected
+modes-try-en.png	Schreib das Gesagte als förmliche E-Mail-Antwort: Anrede, kurze Absätze, Grußformel. Behalte jeden Punkt.	expected
+scratchpad-en.png	Send the weekly update to the team and mention the new launch date.	expected
+scratchpad-search-en.png	Send the weekly update to the team and mention the new launch date.	expected
+scratchpad-search-en.png	Would move the launch to spring.	expected

@@ -1,0 +1,39 @@
+wide-en-keys.png	Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. Keep my points in their order, in a friendly, professional tone.	expected
+wide-en-keys.png	Turn what I said into short bullet points, one a line, each starting with “- ”. Drop the filler; keep every fact, name and number.	expected
+wide-en-keys.png	Turn what I said into meeting notes in three parts: Summary, Decisions and Action items (who does what, by when, as I said it).	expected
+wide-en-keys.png	Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.	expected
+wide-en-keys.png	Turn what I said into a clear prompt for an AI assistant: the goal first, then the context, the constraints and the form of the result I want. Don't answer it.	expected
+wide-en-keys.png	Turn what I said into a Git commit message: a summary line of at most 72 characters in the imperative, a blank line, then a short body on what changed and why.	expected
+default-en-keys.png	Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. Keep my points in their order, in a friendly, professional tone.	expected
+default-en-keys.png	Turn what I said into short bullet points, one a line, each starting with “- ”. Drop the filler; keep every fact, name and number.	expected
+default-en-keys.png	Turn what I said into meeting notes in three parts: Summary, Decisions and Action items (who does what, by when, as I said it).	expected
+default-en-keys.png	Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.	expected
+default-en-keys.png	Turn what I said into a clear prompt for an AI assistant: the goal first, then the context, the constraints and the form of the result I want. Don't answer it.	expected
+default-en-keys.png	Turn what I said into a Git commit message: a summary line of at most 72 characters in the imperative, a blank line, then a short body on what changed and why.	expected
+settings-en-keys.png	Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. Keep my points in their order, in a friendly, professional tone.	expected
+settings-en-keys.png	Turn what I said into short bullet points, one a line, each starting with “- ”. Drop the filler; keep every fact, name and number.	expected
+settings-en-keys.png	Turn what I said into meeting notes in three parts: Summary, Decisions and Action items (who does what, by when, as I said it).	expected
+settings-en-keys.png	Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.	expected
+settings-en-keys.png	Turn what I said into a clear prompt for an AI assistant: the goal first, then the context, the constraints and the form of the result I want. Don't answer it.	expected
+settings-en-keys.png	Turn what I said into a Git commit message: a summary line of at most 72 characters in the imperative, a blank line, then a short body on what changed and why.	expected
+bottom-en-keys.png	Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. Keep my points in their order, in a friendly, professional tone.	expected
+bottom-en-keys.png	Turn what I said into short bullet points, one a line, each starting with “- ”. Drop the filler; keep every fact, name and number.	expected
+bottom-en-keys.png	Turn what I said into meeting notes in three parts: Summary, Decisions and Action items (who does what, by when, as I said it).	expected
+bottom-en-keys.png	Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.	expected
+bottom-en-keys.png	Turn what I said into a clear prompt for an AI assistant: the goal first, then the context, the constraints and the form of the result I want. Don't answer it.	expected
+bottom-en-keys.png	Turn what I said into a Git commit message: a summary line of at most 72 characters in the imperative, a blank line, then a short body on what changed and why.	expected
+narrow-en-keys.png	Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. Keep my points in their order, in a friendly, professional tone.	expected
+narrow-en-keys.png	Turn what I said into short bullet points, one a line, each starting with “- ”. Drop the filler; keep every fact, name and number.	expected
+narrow-en-keys.png	Turn what I said into meeting notes in three parts: Summary, Decisions and Action items (who does what, by when, as I said it).	expected
+narrow-en-keys.png	Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.	expected
+narrow-en-keys.png	Turn what I said into a clear prompt for an AI assistant: the goal first, then the context, the constraints and the form of the result I want. Don't answer it.	expected
+narrow-en-keys.png	Turn what I said into a Git commit message: a summary line of at most 72 characters in the imperative, a blank line, then a short body on what changed and why.	expected
+shortcut-ask-set-en.png	Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. Keep my points in their order, in a friendly, professional tone.	expected
+shortcut-ask-set-en.png	Turn what I said into short bullet points, one a line, each starting with “- ”. Drop the filler; keep every fact, name and number.	expected
+shortcut-ask-set-en.png	Turn what I said into meeting notes in three parts: Summary, Decisions and Action items (who does what, by when, as I said it).	expected
+shortcut-ask-set-en.png	Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.	expected
+shortcut-ask-set-en.png	Turn what I said into a clear prompt for an AI assistant: the goal first, then the context, the constraints and the form of the result I want. Don't answer it.	expected
+shortcut-ask-set-en.png	Turn what I said into a Git commit message: a summary line of at most 72 characters in the imperative, a blank line, then a short body on what changed and why.	expected
+scratchpad-en.png	Send the weekly update to the team and mention the new launch date.	expected
+scratchpad-search-en.png	Send the weekly update to the team and mention the new launch date.	expected
+scratchpad-search-en.png	Would move the launch to spring.	expected

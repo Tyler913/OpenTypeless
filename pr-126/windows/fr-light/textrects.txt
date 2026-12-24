@@ -1,0 +1,77 @@
+onboarding-fr-1.png	OpenTypeless	244.0	66.0	420.7	99.6	624.0	611.0
+onboarding-fr-1.png	Maintenez une touche et parlez. Relâchez-la : un texte propre apparaît au curseur.	68.0	108.0	556.6	161.2	624.0	611.0
+onboarding-fr-1.png		73.0	252.0	89.0	268.0	624.0	611.0
+onboarding-fr-1.png	euh, alors je pense qu’on devrait, euh, livrer vendredi	109.0	250.0	434.5	268.6	624.0	611.0
+onboarding-fr-1.png		73.0	283.0	89.0	299.0	624.0	611.0
+onboarding-fr-1.png	Je pense qu’on devrait livrer vendredi.	109.0	281.0	359.3	303.0	624.0	611.0
+onboarding-fr-1.png		112.0	372.0	123.0	383.0	624.0	611.0
+onboarding-fr-1.png	Maintenir pour parler	127.0	369.0	242.9	385.0	624.0	611.0
+onboarding-fr-1.png		267.0	372.0	278.0	383.0	624.0	611.0
+onboarding-fr-1.png	Nettoyage par IA	282.0	369.0	374.6	385.0	624.0	611.0
+onboarding-fr-1.png		399.0	372.0	410.0	383.0	624.0	611.0
+onboarding-fr-1.png	Open source · MIT	414.0	369.0	512.7	385.0	624.0	611.0
+onboarding-fr-1.png	Passer la visite	44.0	552.0	132.2	570.6	624.0	611.0
+onboarding-fr-1.png	Continuer	490.0	552.0	551.0	570.6	624.0	611.0
+onboarding-fr-2.png	Connectez un fournisseur	150.0	66.0	474.9	99.6	624.0	611.0
+onboarding-fr-2.png	Votre enregistrement va au fournisseur de votre choix, avec votre clé API. Recommandé : OpenRouter, une clé pour la transcription et le nettoyage.	87.0	108.0	537.3	145.2	624.0	611.0
+onboarding-fr-2.png	OpenRouter	55.0	209.0	132.1	227.6	624.0	611.0
+onboarding-fr-2.png	Recommandé	57.0	230.0	131.2	246.0	624.0	611.0
+onboarding-fr-2.png	OpenAI	178.0	209.0	226.1	227.6	624.0	611.0
+onboarding-fr-2.png	Groq	296.0	209.0	327.7	227.6	624.0	611.0
+onboarding-fr-2.png	SiliconFlow	385.0	209.0	456.3	227.6	624.0	611.0
+onboarding-fr-2.png		522.0	179.0	538.0	195.0	624.0	611.0
+onboarding-fr-2.png	Sur l’appareil	488.0	209.0	571.5	227.6	624.0	611.0
+onboarding-fr-2.png	Sans clé	508.0	230.0	551.4	246.0	624.0	611.0
+onboarding-fr-2.png	Collez votre clé API	58.0	285.0	192.4	314.6	624.0	611.0
+onboarding-fr-2.png	Coller	519.0	290.0	554.8	308.6	624.0	611.0
+onboarding-fr-2.png	Pas encore de clé ?	57.0	338.0	159.4	354.0	624.0	611.0
+onboarding-fr-2.png	Créez-en une sur OpenRouter	165.0	338.0	326.0	354.0	624.0	611.0
+onboarding-fr-2.png		330.0	341.0	341.0	352.0	624.0	611.0
+onboarding-fr-2.png		63.0	397.0	79.0	413.0	624.0	611.0
+onboarding-fr-2.png	Transcription	93.0	396.0	172.2	414.6	624.0	611.0
+onboarding-fr-2.png	microsoft/mai-transcribe-2	416.0	397.0	562.1	413.0	624.0	611.0
+onboarding-fr-2.png		63.0	446.0	79.0	462.0	624.0	611.0
+onboarding-fr-2.png	Nettoyage	93.0	445.0	157.9	463.6	624.0	611.0
+onboarding-fr-2.png	google/gemini-3.1-flash-lite	412.0	446.0	563.0	462.0	624.0	611.0
+onboarding-fr-2.png	Vous pouvez les changer à tout moment dans Réglages → Fournisseurs d’IA.	48.0	487.0	459.4	503.0	624.0	611.0
+onboarding-fr-2.png	Configurer plus tard	44.0	552.0	167.9	570.6	624.0	611.0
+onboarding-fr-2.png	Continuer	490.0	552.0	551.0	570.6	624.0	611.0
+onboarding-fr-3.png	Essayez	264.0	66.0	360.2	99.6	624.0	611.0
+onboarding-fr-3.png	Ajoutez d’abord une clé API, puis dites quelque chose ici et regardez le texte arriver.	53.0	108.0	570.2	126.6	624.0	611.0
+onboarding-fr-3.png		61.0	158.0	77.0	174.0	624.0	611.0
+onboarding-fr-3.png	Aucune clé API pour l’instant : la dictée ne peut pas fonctionner.	85.0	156.0	479.3	174.6	624.0	611.0
+onboarding-fr-3.png	Ajouter une clé	97.0	189.0	190.5	207.6	624.0	611.0
+onboarding-fr-3.png	Exemple	61.0	257.0	111.3	274.3	624.0	611.0
+onboarding-fr-3.png	Ce que vous dites	89.0	287.0	184.9	303.0	624.0	611.0
+onboarding-fr-3.png	euh, alors je pense qu’on devrait, euh, livrer vendredi	89.0	307.0	414.5	325.6	624.0	611.0
+onboarding-fr-3.png	Ce que vous obtenez	89.0	338.0	202.7	354.0	624.0	611.0
+onboarding-fr-3.png	Je pense qu’on devrait livrer vendredi.	89.0	358.0	339.3	380.0	624.0	611.0
+onboarding-fr-3.png	Continuer sans essayer	418.0	552.0	558.8	570.6	624.0	611.0
+onboarding-fr-4.png	Tout est prêt	232.0	66.0	392.5	99.6	624.0	611.0
+onboarding-fr-4.png	OpenTypeless vous attend dans la zone de notification. Maintenez Alt droite dans n’importe quelle app pour dicter.	61.0	108.0	563.4	145.2	624.0	611.0
+onboarding-fr-4.png	Alt	93.0	195.0	113.7	216.3	624.0	611.0
+onboarding-fr-4.png	droite	87.0	219.0	119.4	235.0	624.0	611.0
+onboarding-fr-4.png	Maintenir pour parler	161.0	185.0	297.6	203.6	624.0	611.0
+onboarding-fr-4.png	Maintenez le raccourci pendant que vous parlez ; relâchez pour nettoyer et insérer	161.0	206.0	550.7	243.2	624.0	611.0
+onboarding-fr-4.png	Alt	93.0	280.0	113.7	301.3	624.0	611.0
+onboarding-fr-4.png	droite	87.0	304.0	119.4	320.0	624.0	611.0
+onboarding-fr-4.png	Un appui : mains libres	161.0	281.0	305.8	299.6	624.0	611.0
+onboarding-fr-4.png	Pour les longues dictées — appuyez à nouveau pour terminer	161.0	302.0	540.8	320.6	624.0	611.0
+onboarding-fr-4.png	Esc	92.0	376.0	114.8	397.3	624.0	611.0
+onboarding-fr-4.png	Échap pour annuler	161.0	359.0	284.7	377.6	624.0	611.0
+onboarding-fr-4.png	Annulez à tout moment pendant l’enregistrement ou le traitement	161.0	380.0	501.7	417.2	624.0	611.0
+onboarding-fr-4.png	Plus :	88.0	457.0	116.0	473.0	624.0	611.0
+onboarding-fr-4.png		125.0	460.0	136.0	471.0	624.0	611.0
+onboarding-fr-4.png	Demander	140.0	457.0	196.7	473.0	624.0	611.0
+onboarding-fr-4.png	·	205.0	457.0	207.7	473.0	624.0	611.0
+onboarding-fr-4.png		216.0	460.0	227.0	471.0	624.0	611.0
+onboarding-fr-4.png	Traduire	231.0	457.0	274.9	473.0	624.0	611.0
+onboarding-fr-4.png	·	283.0	457.0	285.7	473.0	624.0	611.0
+onboarding-fr-4.png		294.0	460.0	305.0	471.0	624.0	611.0
+onboarding-fr-4.png	Modifier la sélection	309.0	457.0	419.1	473.0	624.0	611.0
+onboarding-fr-4.png	·	428.0	457.0	430.7	473.0	624.0	611.0
+onboarding-fr-4.png		440.0	460.0	451.0	471.0	624.0	611.0
+onboarding-fr-4.png	Vos modes	455.0	457.0	514.1	473.0	624.0	611.0
+onboarding-fr-4.png	—	524.0	457.0	536.1	473.0	624.0	611.0
+onboarding-fr-4.png	À régler dans Touches et modes ›	222.0	479.0	401.8	495.0	624.0	611.0
+onboarding-fr-4.png	Commencer à dicter	434.0	552.0	558.7	570.6	624.0	611.0

@@ -1,0 +1,71 @@
+onboarding-de-1.png	OpenTypeless	244.0	66.0	420.7	99.6	624.0	611.0
+onboarding-de-1.png	Halte eine Taste gedrückt und sprich. Lass los, und sauberer Text erscheint am Cursor.	85.0	108.0	539.3	161.2	624.0	611.0
+onboarding-de-1.png		73.0	252.0	89.0	268.0	624.0	611.0
+onboarding-de-1.png	ähm, also ich denke, wir sollten, äh, Freitag releasen	109.0	250.0	427.2	268.6	624.0	611.0
+onboarding-de-1.png		73.0	283.0	89.0	299.0	624.0	611.0
+onboarding-de-1.png	Ich denke, wir sollten Freitag releasen.	109.0	281.0	359.8	303.0	624.0	611.0
+onboarding-de-1.png		117.0	372.0	128.0	383.0	624.0	611.0
+onboarding-de-1.png	Halten zum Sprechen	132.0	369.0	247.6	385.0	624.0	611.0
+onboarding-de-1.png		272.0	372.0	283.0	383.0	624.0	611.0
+onboarding-de-1.png	KI-Bereinigung	287.0	369.0	367.8	385.0	624.0	611.0
+onboarding-de-1.png		392.0	372.0	403.0	383.0	624.0	611.0
+onboarding-de-1.png	Open Source · MIT	407.0	369.0	507.0	385.0	624.0	611.0
+onboarding-de-1.png	Einführung überspringen	44.0	552.0	197.6	570.6	624.0	611.0
+onboarding-de-1.png	Weiter	500.0	552.0	540.2	570.6	624.0	611.0
+onboarding-de-2.png	Anbieter verbinden	190.0	66.0	434.2	99.6	624.0	611.0
+onboarding-de-2.png	Deine Aufnahme geht mit deinem API-Schlüssel an einen Anbieter deiner Wahl. Empfohlen: OpenRouter, ein Schlüssel für Spracherkennung und Bereinigung.	67.0	108.0	556.2	145.2	624.0	611.0
+onboarding-de-2.png	OpenRouter	55.0	219.0	132.1	237.6	624.0	611.0
+onboarding-de-2.png	Empfohlen	65.0	240.0	123.3	256.0	624.0	611.0
+onboarding-de-2.png	OpenAI	178.0	219.0	226.1	237.6	624.0	611.0
+onboarding-de-2.png	Groq	296.0	219.0	327.7	237.6	624.0	611.0
+onboarding-de-2.png	SiliconFlow	385.0	219.0	456.3	237.6	624.0	611.0
+onboarding-de-2.png		522.0	179.0	538.0	195.0	624.0	611.0
+onboarding-de-2.png	Auf dem Gerät	503.0	209.0	557.5	246.2	624.0	611.0
+onboarding-de-2.png	Ohne Schlüssel	489.0	249.0	570.7	265.0	624.0	611.0
+onboarding-de-2.png	API-Schlüssel einfügen	58.0	304.0	214.2	333.6	624.0	611.0
+onboarding-de-2.png	Einsetzen	497.0	309.0	555.0	327.6	624.0	611.0
+onboarding-de-2.png	Noch keinen Schlüssel?	57.0	357.0	182.9	373.0	624.0	611.0
+onboarding-de-2.png	Erstelle einen bei OpenRouter	188.0	357.0	348.9	373.0	624.0	611.0
+onboarding-de-2.png		353.0	360.0	364.0	371.0	624.0	611.0
+onboarding-de-2.png		63.0	416.0	79.0	432.0	624.0	611.0
+onboarding-de-2.png	Spracherkennung	93.0	415.0	201.5	433.6	624.0	611.0
+onboarding-de-2.png	microsoft/mai-transcribe-2	416.0	416.0	562.1	432.0	624.0	611.0
+onboarding-de-2.png		63.0	465.0	79.0	481.0	624.0	611.0
+onboarding-de-2.png	Bereinigung	93.0	464.0	167.6	482.6	624.0	611.0
+onboarding-de-2.png	google/gemini-3.1-flash-lite	412.0	465.0	563.0	481.0	624.0	611.0
+onboarding-de-2.png	Du kannst sie jederzeit unter Einstellungen → KI-Anbieter ändern.	48.0	506.0	401.2	522.0	624.0	611.0
+onboarding-de-2.png	Später einrichten	44.0	552.0	148.8	570.6	624.0	611.0
+onboarding-de-2.png	Weiter	500.0	552.0	540.2	570.6	624.0	611.0
+onboarding-de-3.png	Probier es aus	224.0	66.0	401.1	99.6	624.0	611.0
+onboarding-de-3.png	Klicke in das Feld unten, halte Alt rechts gedrückt und sag etwas. Lass los, und deine Worte erscheinen hier.	53.0	108.0	571.3	145.2	624.0	611.0
+onboarding-de-3.png	Alt	302.0	180.0	322.7	201.3	624.0	611.0
+onboarding-de-3.png	rechts	296.0	204.0	328.8	220.0	624.0	611.0
+onboarding-de-3.png	Weiter	500.0	552.0	540.2	570.6	624.0	611.0
+onboarding-de-4.png	Alles bereit	241.0	66.0	383.1	99.6	624.0	611.0
+onboarding-de-4.png	OpenTypeless wartet im Infobereich der Taskleiste. Halte Alt rechts in einer beliebigen App gedrückt, um zu diktieren.	83.0	108.0	541.4	145.2	624.0	611.0
+onboarding-de-4.png	Alt	93.0	195.0	113.7	216.3	624.0	611.0
+onboarding-de-4.png	rechts	87.0	219.0	119.8	235.0	624.0	611.0
+onboarding-de-4.png	Halten zum Sprechen	161.0	185.0	296.7	203.6	624.0	611.0
+onboarding-de-4.png	Halte das Tastenkürzel beim Sprechen; beim Loslassen wird bereinigt und eingefügt	161.0	206.0	524.8	243.2	624.0	611.0
+onboarding-de-4.png	Alt	93.0	280.0	113.7	301.3	624.0	611.0
+onboarding-de-4.png	rechts	87.0	304.0	119.8	320.0	624.0	611.0
+onboarding-de-4.png	Einmal tippen: freihändig	161.0	281.0	321.0	299.6	624.0	611.0
+onboarding-de-4.png	Für lange Diktate – zum Beenden erneut drücken	161.0	302.0	462.8	320.6	624.0	611.0
+onboarding-de-4.png	Esc	92.0	376.0	114.8	397.3	624.0	611.0
+onboarding-de-4.png	Esc bricht ab	161.0	368.0	241.4	386.6	624.0	611.0
+onboarding-de-4.png	Jederzeit während Aufnahme oder Verarbeitung abbrechen	161.0	389.0	525.7	407.6	624.0	611.0
+onboarding-de-4.png	Mehr:	87.0	457.0	118.3	473.0	624.0	611.0
+onboarding-de-4.png		127.0	460.0	138.0	471.0	624.0	611.0
+onboarding-de-4.png	Fragen	142.0	457.0	179.1	473.0	624.0	611.0
+onboarding-de-4.png	·	188.0	457.0	190.7	473.0	624.0	611.0
+onboarding-de-4.png		199.0	460.0	210.0	471.0	624.0	611.0
+onboarding-de-4.png	Übersetzen	214.0	457.0	275.1	473.0	624.0	611.0
+onboarding-de-4.png	·	284.0	457.0	286.7	473.0	624.0	611.0
+onboarding-de-4.png		295.0	460.0	306.0	471.0	624.0	611.0
+onboarding-de-4.png	Auswahl bearbeiten	310.0	457.0	416.9	473.0	624.0	611.0
+onboarding-de-4.png	·	425.0	457.0	427.7	473.0	624.0	611.0
+onboarding-de-4.png		437.0	460.0	448.0	471.0	624.0	611.0
+onboarding-de-4.png	Deine Modi	452.0	457.0	515.0	473.0	624.0	611.0
+onboarding-de-4.png	—	525.0	457.0	537.1	473.0	624.0	611.0
+onboarding-de-4.png	In Tasten & Modi einrichten ›	234.0	479.0	390.8	495.0	624.0	611.0
+onboarding-de-4.png	Los diktieren	480.0	552.0	558.7	570.6	624.0	611.0

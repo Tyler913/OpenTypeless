@@ -1,0 +1,66 @@
+51 trimmed text(s) in trimmed.txt
+0 text(s) broken inside a word in wordbreaks.txt
+0 squeezed text(s) in squeezed.txt
+0 clipped text(s) in clipped.txt
+de: work area 1920 × 1032 px at (0, 0), scale 1
+wide-de-home: asked 1600 × 1000 DIP; window 1600 × 1000 px, client 1584 × 992 px
+default-de-home: asked 1180 × 760 DIP; window 1180 × 760 px, client 1164 × 752 px
+settings-de-home: asked 960 × 660 DIP; window 960 × 660 px, client 944 × 652 px
+narrow-de-home: asked 860 × 540 DIP; window 860 × 540 px, client 844 × 532 px
+wide-de-history: asked 1600 × 1000 DIP; window 1600 × 1000 px, client 1584 × 992 px
+default-de-history: asked 1180 × 760 DIP; window 1180 × 760 px, client 1164 × 752 px
+settings-de-history: asked 960 × 660 DIP; window 960 × 660 px, client 944 × 652 px
+narrow-de-history: asked 860 × 540 DIP; window 860 × 540 px, client 844 × 532 px
+wide-de-modes: asked 1600 × 1000 DIP; window 1600 × 1000 px, client 1584 × 992 px
+default-de-modes: asked 1180 × 760 DIP; window 1180 × 760 px, client 1164 × 752 px
+settings-de-modes: asked 960 × 660 DIP; window 960 × 660 px, client 944 × 652 px
+bottom-de-modes.png: scrolled to 110 of 110 DIP
+narrow-de-modes: asked 860 × 540 DIP; window 860 × 540 px, client 844 × 532 px
+wide-de-words: asked 1600 × 1000 DIP; window 1600 × 1000 px, client 1584 × 992 px
+default-de-words: asked 1180 × 760 DIP; window 1180 × 760 px, client 1164 × 752 px
+settings-de-words: asked 960 × 660 DIP; window 960 × 660 px, client 944 × 652 px
+narrow-de-words: asked 860 × 540 DIP; window 860 × 540 px, client 844 × 532 px
+wide-de-words-you: asked 1600 × 1000 DIP; window 1600 × 1000 px, client 1584 × 992 px
+default-de-words-you: asked 1180 × 760 DIP; window 1180 × 760 px, client 1164 × 752 px
+settings-de-words-you: asked 960 × 660 DIP; window 960 × 660 px, client 944 × 652 px
+narrow-de-words-you: asked 860 × 540 DIP; window 860 × 540 px, client 844 × 532 px
+wide-de-apps: asked 1600 × 1000 DIP; window 1600 × 1000 px, client 1584 × 992 px
+default-de-apps: asked 1180 × 760 DIP; window 1180 × 760 px, client 1164 × 752 px
+settings-de-apps: asked 960 × 660 DIP; window 960 × 660 px, client 944 × 652 px
+bottom-de-apps.png: scrolled to 322 of 322 DIP
+narrow-de-apps: asked 860 × 540 DIP; window 860 × 540 px, client 844 × 532 px
+wide-de-settings-general: asked 1600 × 1000 DIP; window 1600 × 1000 px, client 1584 × 992 px
+default-de-settings-general: asked 1180 × 760 DIP; window 1180 × 760 px, client 1164 × 752 px
+settings-de-settings-general: asked 960 × 660 DIP; window 960 × 660 px, client 944 × 652 px
+narrow-de-settings-general: asked 860 × 540 DIP; window 860 × 540 px, client 844 × 532 px
+links-de.png: links' header at 614 DIP, scrolled to 598 of 1008 DIP; client 844 × 532 px
+wide-de-settings-recording: asked 1600 × 1000 DIP; window 1600 × 1000 px, client 1584 × 992 px
+default-de-settings-recording: asked 1180 × 760 DIP; window 1180 × 760 px, client 1164 × 752 px
+settings-de-settings-recording: asked 960 × 660 DIP; window 960 × 660 px, client 944 × 652 px
+bottom-de-settings-recording.png: scrolled to 345 of 345 DIP
+narrow-de-settings-recording: asked 860 × 540 DIP; window 860 × 540 px, client 844 × 532 px
+wide-de-settings-ai: asked 1600 × 1000 DIP; window 1600 × 1000 px, client 1584 × 992 px
+default-de-settings-ai: asked 1180 × 760 DIP; window 1180 × 760 px, client 1164 × 752 px
+settings-de-settings-ai: asked 960 × 660 DIP; window 960 × 660 px, client 944 × 652 px
+bottom-de-settings-ai.png: scrolled to 505 of 505 DIP
+narrow-de-settings-ai: asked 860 × 540 DIP; window 860 × 540 px, client 844 × 532 px
+landed-de.png: scrolled to 135 of 345 DIP
+shortcut-ask-set-de.png: window 1600 × 1000 px
+history-question-de.png: window 1600 × 1000 px
+general-sync-on-de.png: window 1600 × 1000 px
+general-sync-kept-de.png: window 1600 × 1000 px
+words-snippets-de.png: window 1600 × 1000 px
+words-snippets-de.png: scrolled to 180 of 180 DIP
+modes-own-de.png: window 1180 × 760 px, scrolled to 0 of 92 DIP
+narrow-de-modes-list.png: window 860 × 540 px, scrolled to 0 of 250 DIP
+narrow-de-modes-own.png: window 860 × 540 px, 447 DIP to scroll
+narrow-de-modes-try.png: 656 DIP to scroll
+onboarding-de-1.png: window 640 × 620 px, client 624 × 612 px, content 624 × 611 DIP
+onboarding-de-2.png: window 640 × 620 px, client 624 × 612 px, content 624 × 611 DIP
+onboarding-de-3.png: window 640 × 620 px, client 624 × 612 px, content 624 × 611 DIP
+onboarding-de-4.png: window 640 × 620 px, client 624 × 612 px, content 624 × 611 DIP
+popover-de: content 723 DIP, placed 723 DIP
+popover-de-recording: content 723 DIP, placed 723 DIP
+popover-de-processing: content 723 DIP, placed 723 DIP
+popover-de-ask: content 723 DIP, placed 723 DIP
+? snapshots in D:\a\_temp\snapshots\de-dark

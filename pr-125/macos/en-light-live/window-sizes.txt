@@ -1,0 +1,4 @@
+wide-en-home.png: asked 1024 × 677 pt (1600 × 1000 fitted to the screen's visible frame 1024 × 677 pt); content 1024 × 677 pt
+narrow-en-home.png: asked 860 × 540 pt; content 860 × 540 pt
+wide-en-history.png: asked 1024 × 677 pt (1600 × 1000 fitted to the screen's visible frame 1024 × 677 pt); content 1024 × 677 pt
+narrow-en-history.png: asked 860 × 540 pt; content 860 × 540 pt

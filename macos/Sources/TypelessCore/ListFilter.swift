@@ -12,28 +12,49 @@ public enum ListFilter {
     }
 
     /// The query's words as they're compared, worked out once for a whole list (WO-190).
-    private static func words(of query: String) -> [String] {
-        query.split(whereSeparator: { $0.isWhitespace }).map { normalized(String($0)) }.filter { !$0.isEmpty }
+    private static func words(of query: String) -> [[UInt8]] {
+        query.split(whereSeparator: { $0.isWhitespace }).map { Array(normalized(String($0)).utf8) }.filter { !$0.isEmpty }
     }
 
-    private static func matches(_ text: String, words: [String]) -> Bool {
+    private static func matches(_ text: String, words: [[UInt8]]) -> Bool {
         words.isEmpty || Folded(text).holds(words)
     }
 
     /// A row's text as the query's words are compared with it, worked out once for a list that keeps its rows (WO-190):
-    /// folding is most of a search's work, and it's the same at every keystroke.
+    /// folding is most of a search's work, and it's the same at every keystroke. As bytes (4.0), compared one by one as Windows
+    /// compares them: `String.contains` works out each character's bounds, which over 1,000 words was most of a keystroke.
     public struct Folded: Equatable, Sendable {
-        private let text: String
-        /// Spaces in the text don't count, so "open ai" finds "OpenAI" and "lm studio" finds "LMStudio" too.
-        private let joined: String
+        private let text: [UInt8]
+        /// Spaces in the text don't count, so "open ai" finds "OpenAI" and "lm studio" finds "LMStudio" too. Nil for a text
+        /// with none.
+        private let joined: [UInt8]?
 
         public init(_ text: String) {
-            self.text = ListFilter.normalized(text)
-            joined = self.text.replacingOccurrences(of: " ", with: "")
+            let folded = Array(ListFilter.normalized(text).utf8)
+            let space = UInt8(ascii: " ")
+            self.text = folded
+            joined = folded.contains(space) ? folded.filter { $0 != space } : nil
         }
 
-        fileprivate func holds(_ words: [String]) -> Bool {
-            words.allSatisfy { text.contains($0) || joined.contains($0) }
+        fileprivate func holds(_ words: [[UInt8]]) -> Bool {
+            words.allSatisfy { word in
+                Folded.find(word, in: text) || (joined.map { Folded.find(word, in: $0) } ?? false)
+            }
+        }
+
+        /// Whether `word`, which isn't empty, is somewhere in `text`.
+        private static func find(_ word: [UInt8], in text: [UInt8]) -> Bool {
+            guard text.count >= word.count else { return false }
+            return text.withUnsafeBufferPointer { text in
+                word.withUnsafeBufferPointer { word in
+                    for start in 0...(text.count - word.count) where text[start] == word[0] {
+                        var length = 1
+                        while length < word.count, text[start + length] == word[length] { length += 1 }
+                        if length == word.count { return true }
+                    }
+                    return false
+                }
+            }
         }
     }
 

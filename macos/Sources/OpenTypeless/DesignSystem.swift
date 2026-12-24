@@ -865,6 +865,10 @@ struct CardSection<Content: View>: View {
     var landingSection: String? = nil
     /// What stands between the title and the panel as a card of its own (a mode's `Stage`), with its own room under it.
     var lead: AnyView? = nil
+    /// What stands at the end of the title's line: quiet links that act on the whole section (`SheetLinkButtonStyle`).
+    var accessory: AnyView? = nil
+    /// The panel takes the height the section is given (Words' two halves end on one line, 4.0).
+    var fills = false
     @ViewBuilder var content: Content
     @Environment(\.settingsCards) private var onSheet
     @Environment(\.settingsLanding) private var landing
@@ -879,25 +883,30 @@ struct CardSection<Content: View>: View {
 
     var body: some View {
         if onSheet {
-            // 3.0: the label, set in to the rows' text, 8 over a rounded panel (`CardSurface`) whose rows
+            // The label on the panel's edge (4.0), 8 over a rounded panel (`CardSurface`) whose rows
             // stand `Sheet.panelInset` in from its sides, a hairline between two of them (`CardDivider`), none above the
-            // first or under the last. A footer under the panel, at the label's inset.
+            // first or under the last. A footer under the panel, on the label's edge.
             VStack(alignment: .leading, spacing: 0) {
-                heading
-                    .padding(.horizontal, Sheet.panelInset)
-                    .padding(.bottom, Sheet.labelGap)
+                HStack(spacing: Space.l) {
+                    heading
+                    if let accessory {
+                        Spacer(minLength: 0)
+                        // As tall as the label, so titles beside each other stand on one line.
+                        accessory.frame(height: Space.l)
+                    }
+                }
+                .padding(.bottom, Sheet.labelGap)
                 lead
                 VStack(alignment: .leading, spacing: 0) { content }
                     .padding(.horizontal, Sheet.panelInset)
                     .padding(.vertical, Space.xs)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(maxWidth: .infinity, maxHeight: fills ? CGFloat.infinity : nil, alignment: .topLeading)
                     .background { CardSurface() }
                 if let footer {
                     Text(footer)
                         .textStyle(.detail)
                         .foregroundStyle(Sheet.secondary)
                         .fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, Sheet.panelInset)
                         .padding(.top, Space.s)
                 }
             }
@@ -2199,6 +2208,8 @@ enum BoundedListMetrics {
 /// top of its first row (or its field). `reveal`: an item brought into view inside the list, the least scroll that shows
 /// it, when it changes (a row just opened or added). Past `BoundedListMetrics.lazyFrom` rows, a row is made as it comes near
 /// what can be seen (WO-190). Rows that open in place stay in the list; give such a list `BoundedListMetrics.tallMaxHeight`.
+/// `rowHeight`: every row is this tall, the hairline over it included (4.0, the vocabulary's words), so nothing is measured
+/// and a keystroke lays out only the rows it brings.
 struct BoundedList<Item: Identifiable, Row: View>: View {
     let items: [Item]
     var searchPrompt: String = ""
@@ -2210,6 +2221,7 @@ struct BoundedList<Item: Identifiable, Row: View>: View {
     var reveal: Item.ID? = nil
     /// How many rows there are without the page's own filter, for a page that passes the ones it leaves; nil: `items`' count.
     var held: Int? = nil
+    var rowHeight: CGFloat? = nil
     @ViewBuilder var row: (Item) -> Row
 
     @State private var ownQuery = ""
@@ -2260,14 +2272,15 @@ struct BoundedList<Item: Identifiable, Row: View>: View {
 
     /// A row's height as far as it's known.
     private func height(of id: Item.ID, isLong: Bool) -> CGFloat {
-        rowHeights[id] ?? everyHeight.byID[id] ?? (isLong ? everyHeight.last : nil) ?? RowMetrics.sheetMinHeight
+        rowHeight ?? rowHeights[id] ?? everyHeight.byID[id] ?? (isLong ? everyHeight.last : nil) ?? RowMetrics.sheetMinHeight
     }
 
     var body: some View {
         let shown = shown
         // By what the list holds, not by what the search leaves of it, so typing doesn't make every row again.
         let isLong = (held ?? items.count) > BoundedListMetrics.lazyFrom
-        let natural = contentHeight ?? CGFloat(max(shown.count, 1)) * RowMetrics.sheetMinHeight
+        let counted = CGFloat(max(shown.count, 1)) * (rowHeight ?? RowMetrics.sheetMinHeight)
+        let natural = rowHeight == nil ? contentHeight ?? counted : counted
         let scrolls = natural > maxHeight + 1
         // Past its most, the list ends partway into a row, so the row cut by the edge says there is more (WO-64).
         let first = isLong ? shown.prefix(BoundedListMetrics.measured) : shown[...]
@@ -2283,23 +2296,7 @@ struct BoundedList<Item: Identifiable, Row: View>: View {
                 ScrollViewReader { proxy in
                     ScrollView(.vertical) {
                         RowStack(isLong: isLong) {
-                            ForEach(Array(shown.enumerated()), id: \.element.id) { index, item in
-                                let taken = height(of: item.id, isLong: isLong)
-                                VStack(alignment: .leading, spacing: 0) {
-                                    if index > 0 || divided || searches { CardDivider() }
-                                    row(item)
-                                }
-                                .id(item.id)
-                                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
-                                    self.everyHeight.byID[item.id] = height
-                                    self.everyHeight.last = height
-                                    // Scrolling a long list makes rows: only the first ones' heights are used.
-                                    guard !isLong || index < BoundedListMetrics.measured else { return }
-                                    // Drawn again only when the list was drawn with another height: a keystroke's new
-                                    // rows are as tall as the ones before (WO-215).
-                                    if (self.rowHeights[item.id] ?? taken) != height { self.rowHeights[item.id] = height }
-                                }
-                            }
+                            if let rowHeight { evenRows(shown, rowHeight) } else { measuredRows(shown, isLong: isLong) }
                             if shown.isEmpty, query == nil {
                                 if divided || searches { CardDivider() }
                                 Text(L("没有匹配“\(ownQuery)”的项", "Nothing matches “\(ownQuery)”"))
@@ -2314,7 +2311,7 @@ struct BoundedList<Item: Identifiable, Row: View>: View {
                         .padding(.horizontal, Sheet.panelInset)
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
                             // Past the most it only says that it scrolls: a long list's grows as its rows are made.
-                            contentHeight = min(height, maxHeight + 2)
+                            if self.rowHeight == nil { self.contentHeight = min(height, self.maxHeight + 2) }
                         }
                     }
                     .padding(.horizontal, -Sheet.panelInset)
@@ -2342,6 +2339,37 @@ struct BoundedList<Item: Identifiable, Row: View>: View {
             }
         }
         .accessibilityElement(children: .contain)
+    }
+
+    /// The rows of a list that doesn't measure them, a hairline over each.
+    private func evenRows(_ shown: [Item], _ height: CGFloat) -> some View {
+        ForEach(shown) { item in
+            VStack(alignment: .leading, spacing: 0) {
+                CardDivider()
+                row(item).frame(maxHeight: .infinity)
+            }
+            .frame(height: height)
+        }
+    }
+
+    private func measuredRows(_ shown: [Item], isLong: Bool) -> some View {
+        ForEach(Array(shown.enumerated()), id: \.element.id) { index, item in
+            let taken = height(of: item.id, isLong: isLong)
+            VStack(alignment: .leading, spacing: 0) {
+                if index > 0 || divided || searches { CardDivider() }
+                row(item)
+            }
+            .id(item.id)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+                self.everyHeight.byID[item.id] = height
+                self.everyHeight.last = height
+                // Scrolling a long list makes rows: only the first ones' heights are used.
+                guard !isLong || index < BoundedListMetrics.measured else { return }
+                // Drawn again only when the list was drawn with another height: a keystroke's new
+                // rows are as tall as the ones before (WO-215).
+                if (self.rowHeights[item.id] ?? taken) != height { self.rowHeights[item.id] = height }
+            }
+        }
     }
 
     /// The rows, all made at once or, in a long list, as they come near what can be seen.

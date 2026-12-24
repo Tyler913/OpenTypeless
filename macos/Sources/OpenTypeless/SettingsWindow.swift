@@ -489,7 +489,8 @@ struct PlaceHead: View {
                     .fitProbe(page.place.title, .pageTitle)
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
-                tabs
+                // Words shows its two tabs side by side where they fit (4.0): nothing to choose there.
+                if page.place != .words || !StylePage.isWide(outer.size.width) { tabs }
             }
             .frame(width: frame.column, height: Space.xxl)
             .padding(.top, Sheet.titleTop)

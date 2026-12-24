@@ -158,14 +158,15 @@ enum UIMeasure {
         return last
     }
 
-    /// Words' field to add or find a word: the only one on its page that takes typing.
+    /// Words' field to add or find a word: of the fields on its page that take typing, the one furthest left (You has its own
+    /// at the right, 4.0).
     private static func findField(in windows: SettingsWindowController) throws -> NSTextField {
+        func fields(in view: NSView) -> [NSTextField] {
+            if let field = view as? NSTextField, field.isEditable { return [field] }
+            return view.subviews.flatMap { fields(in: $0) }
+        }
         func editable(in view: NSView) -> NSTextField? {
-            if let field = view as? NSTextField, field.isEditable { return field }
-            for child in view.subviews {
-                if let field = editable(in: child) { return field }
-            }
-            return nil
+            fields(in: view).min { $0.convert($0.bounds, to: nil).minX < $1.convert($1.bounds, to: nil).minX }
         }
         let panes = (windows.currentWindow?.contentViewController as? NSSplitViewController)?.splitViewItems
         guard let page = panes?.last?.viewController.view, let field = editable(in: page) else {

@@ -415,7 +415,7 @@ private struct AppProfileRow: View {
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
         // The app's name and what it matches (its bundle ID, a website's host) in the tooltip, as the fold's last row shows it quietly.
-        .help(profile.name + " (" + (profile.site ?? profile.app) + ")\n" + AppProfileFold.summary(profile, modes: modes))
+        .help(tooltip)
         .accessibilityLabel(profile.name)
         .accessibilityValue(open ? L("已展开", "Expanded") : L("已收起", "Collapsed"))
         .accessibilityHint(AppProfileFold.summary(profile, modes: modes))
@@ -423,6 +423,12 @@ private struct AppProfileRow: View {
             guard profile.site == nil else { return }
             icon = await AppIcons.icon(for: profile.app)
         }
+    }
+
+    /// Put together by itself: inside the row's chain of modifiers it's more than the compiler works out in time.
+    private var tooltip: String {
+        let matches: String = profile.site ?? profile.app
+        return "\(profile.name) (\(matches))\n\(AppProfileFold.summary(profile, modes: modes))"
     }
 }
 

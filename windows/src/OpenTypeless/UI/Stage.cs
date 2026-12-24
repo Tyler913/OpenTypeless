@@ -97,11 +97,12 @@ internal class Stage : UserControl
         }
         _gotFoot = new FootPanel(_line, done, Space.L, spreads: true);
         var heading = framed ? 20 : Space.L;
+        var gotLabel = Ui.Text(GotLabel, TextRole.Detail, Sheet.SecondaryBrush);
         var sides = new StageSides(framed,
             Heading(_saidLabel, heading, framed, Bar(3, 7, Brand.VoiceFillBrush), Bar(3, 14, Brand.VoiceFillBrush), Bar(3, 10, Brand.VoiceFillBrush)),
             said,
             new FootPanel(button, _hintHolder, Space.M, spreads: false),
-            Heading(Ui.Text(GotLabel, TextRole.Detail, Sheet.SecondaryBrush), heading, false, Bar(2, 16, Brand.CaretBrush)),
+            Heading(gotLabel, heading, false, Bar(2, 16, Brand.CaretBrush)),
             written,
             _gotFoot);
         if (framed)

@@ -50,7 +50,7 @@ public static class Brand
     /// <summary>Crimson: "text lands here", the processing ring, the Home hero rule.</summary>
     public static readonly (uint Light, uint Dark) Caret = (0xD41239, 0xFF4D6A); // token: caret
     /// <summary>The setup-warning dot, and a warning glyph's tint.</summary>
-    public static readonly (uint Light, uint Dark) Warning = (0xA87E00, 0xFFD60A); // token: warning
+    public static readonly (uint Light, uint Dark) Warning = (0x8A6700, 0xFFD60A); // token: warning
     /// <summary>
     /// The soft selection: ink at 8 % in Light, white at 16 % in Dark. The setting a search result, a Fix or the launch
     /// lands on is lit with it for <see cref="Motion.Feedback"/> (WO-22); macOS's selected sidebar row is drawn in it too.

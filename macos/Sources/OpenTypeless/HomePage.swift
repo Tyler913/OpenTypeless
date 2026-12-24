@@ -261,6 +261,7 @@ struct SetupIssue: Identifiable {
 /// (`StageWash`).
 private struct StageBand<Content: View>: View {
     @ViewBuilder var content: Content
+
     static var minHeight: CGFloat { 176 }
 
     var body: some View {

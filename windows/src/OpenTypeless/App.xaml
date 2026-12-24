@@ -23,7 +23,7 @@
                     <SolidColorBrush x:Key="BrandVoiceBrush" Color="#A86400" />
                     <SolidColorBrush x:Key="BrandVoiceFillBrush" Color="#FFA000" />
                     <SolidColorBrush x:Key="BrandCaretBrush" Color="#D41239" />
-                    <SolidColorBrush x:Key="BrandWarningBrush" Color="#A87E00" />
+                    <SolidColorBrush x:Key="BrandWarningBrush" Color="#8A6700" />
 
                     <!-- The quiet sheet (round 11, UI/DesignSystem.cs `Sheet`): the settings pages' colours. -->
                     <SolidColorBrush x:Key="SheetPageBrush" Color="#F4F4F2" />

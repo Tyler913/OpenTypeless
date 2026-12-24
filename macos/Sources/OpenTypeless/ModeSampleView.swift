@@ -62,9 +62,9 @@ struct FixedModeSample: View {
     }
 }
 
-/// The top of a page of the speaker's own mode: its sample and the room under it, or nothing while there's none. It changes under the hands that
-/// type an example or run a trial further down, so the page is scrolled by as much as its height changed and what they work on
-/// stays where it is.
+/// The top of a page of the speaker's own mode: its sample and the room under it, or nothing while there's none. It changes
+/// under the hands that type an example or run a trial further down, so the page is scrolled by as much as its height changed
+/// and what they work on stays where it is.
 struct OwnModeSample: View {
     let sample: ModeSample?
     let scroll: PageScroll

@@ -792,6 +792,12 @@ class RepositoryTokens(unittest.TestCase):
             for mode, text, under in zip(("Light", "Dark"), quiet, colours):
                 if contrast(text, under) < QUIET_TEXT:
                     problems.append(f"sheet.secondary #{text:06X} is {contrast(text, under):.2f}:1 on {ground} #{under:06X} in {mode}")
+        # 4.0: a line that warns stands under a row or a result ("Name taken"): #A87E00 was 3.7:1 on a panel.
+        warning = self.swift["warning"][0]
+        for name in ("sheet.panel", "sheet.page", "sheet.controlFill"):
+            for mode, text, under in zip(("Light", "Dark"), warning, self.swift[name][0]):
+                if contrast(text, under) < QUIET_TEXT:
+                    problems.append(f"warning #{text:06X} is {contrast(text, under):.2f}:1 on {name} #{under:06X} in {mode}")
         for ground, colours in WINUI_GROUNDS.items():
             for mode, (text, opacity), under in zip(("Light", "Dark"), WINUI_SECONDARY, colours):
                 if contrast(blend(text, opacity, under), under) < QUIET_TEXT:

@@ -96,11 +96,10 @@ struct ModeUse: View {
 // MARK: - Dictate's left side
 
 /// What Dictate does with what was said (WO-194; Style's AI clean-up before): at the top what the strength chosen does to one
-/// sentence, said and inserted, the words it drops struck through in grey as History shows a change (`Stage`,
-/// WO-201); then, in the card under it, the clean-up strength, the four side by side, and what the chosen one does in a line; then a trial of it
-/// (`TryIt`, WO-178). The strength's one home (WO-98): Style, AI
-/// providers and this mode's row show it, and Apps can override it. The sentences are fixed pairs (`UiLines`), not a model's
-/// output. Windows: `DictateStrength`.
+/// sentence, said and inserted, the words it drops struck through in grey as History shows a change (`Stage`, WO-201); in the
+/// card under it the clean-up strength, the four side by side, and what the chosen one does in a line; then a trial of it
+/// (`TryIt`, WO-178). The strength's one home (WO-98): Style, AI providers and this mode's row show it, and Apps can override
+/// it. The sentences are fixed pairs (`UiLines`), not a model's output. Windows: `DictateStrength`.
 struct DictateStrength: View {
     @ObservedObject var settings: AppSettings
     /// The trial is running: Esc stops it before it goes back.

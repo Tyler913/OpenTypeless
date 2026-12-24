@@ -459,6 +459,7 @@ struct SheetSegmented<Value: Hashable>: View {
         .padding(2)
         .background(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).fill(Sheet.controlFill))
         .opacity(isEnabled ? 1 : 0.5)
+        .animation(Motion.choice, value: selection)
         .fixedSize()
         .accessibilityElement(children: .contain)
         .accessibilityLabel(title)

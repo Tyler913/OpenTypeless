@@ -73,7 +73,7 @@ enum Brand {
     /// Crimson: "text lands here", the processing ring, the Home hero rule.
     static let caret = Color.dynamic(light: 0xD41239, dark: 0xFF4D6A) // token: caret
     /// The setup-warning dot, and the triangle's tint where the system symbol isn't multicolor.
-    static let warning = Color.dynamic(light: 0xA87E00, dark: 0xFFD60A) // token: warning
+    static let warning = Color.dynamic(light: 0x8A6700, dark: 0xFFD60A) // token: warning
     /// The soft selection: the selected sidebar row and search result, and the row a search or a Fix lands on. Ink at 8 %
     /// in Light mode; white at 16 % in Dark mode (on the dark sidebar, #141414, white at 10 % came to only #2C2C2C, a step
     /// the eye barely finds; 16 % gives about #3A3A3A).

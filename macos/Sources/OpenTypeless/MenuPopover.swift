@@ -652,7 +652,7 @@ private struct PanelCleanUpRow: View {
         HStack(spacing: Space.s) {
             Image(systemName: "sparkles")
                 .font(.icon(IconSize.medium))
-                .foregroundStyle(HueGlyph.color(.style))
+                .foregroundStyle(HueGlyph.color(.you))
                 .frame(width: RowMetrics.iconSide)
             Text(L("整理", "Clean-up")).textStyle(.body).lineLimit(1)
         }

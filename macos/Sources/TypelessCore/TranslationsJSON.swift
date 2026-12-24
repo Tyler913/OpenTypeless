@@ -365,6 +365,24 @@ extension Translations {
     "fr": "Record : {0} jours d’affilée",
     "de": "Längste Serie: {0} Tage"
   },
+  "longest {0} days": {
+    "ja": "最長 {0} 日",
+    "ko": "최장 {0}일",
+    "es": "récord: {0} días",
+    "pt": "recorde: {0} dias",
+    "ru": "рекорд: {0} дн.",
+    "fr": "record : {0} jours",
+    "de": "längste: {0} Tage"
+  },
+  "The stronger the colour, the more you dictated.": {
+    "ja": "色が濃いほど、たくさん話した日です。",
+    "ko": "색이 진할수록 많이 말한 날입니다.",
+    "es": "Cuanto más intenso el color, más dictaste.",
+    "pt": "Quanto mais forte a cor, mais você ditou.",
+    "ru": "Чем насыщеннее цвет, тем больше вы диктовали.",
+    "fr": "Plus la couleur est soutenue, plus vous avez dicté.",
+    "de": "Je kräftiger die Farbe, desto mehr hast du diktiert."
+  },
   "Spend": {
     "ja": "費用",
     "ko": "비용",
@@ -1948,6 +1966,60 @@ extension Translations {
     "ru": "распознано как ",
     "fr": "entendu comme ",
     "de": "gehört als "
+  },
+  "Heard": {
+    "ja": "聞こえた言葉",
+    "ko": "들린 말",
+    "es": "Oído",
+    "pt": "Ouvido",
+    "ru": "Услышано",
+    "fr": "Entendu",
+    "de": "Gehört"
+  },
+  "Written": {
+    "ja": "書いた文字",
+    "ko": "적은 글",
+    "es": "Escrito",
+    "pt": "Escrito",
+    "ru": "Записано",
+    "fr": "Écrit",
+    "de": "Geschrieben"
+  },
+  "ask cloud to open the pull request on get hub": {
+    "ja": "クロードにギットハブでプルリクエストを開いてもらって",
+    "ko": "클로드한테 깃 허브에 풀 리퀘스트 열어 달라고 해 줘",
+    "es": "pídele a cloud que abra la pull request en get hub",
+    "pt": "pede pro cloud abrir o pull request no get hub",
+    "ru": "попроси клода открыть пул-реквест на гитхабе",
+    "fr": "demande à claude d’ouvrir la pull request sur guitte hub",
+    "de": "bitte cloud den pull request auf get hub zu öffnen"
+  },
+  "Ask Claude to open the pull request on GitHub.": {
+    "ja": "Claude に GitHub でプルリクエストを開いてもらって。",
+    "ko": "Claude한테 GitHub에 풀 리퀘스트 열어 달라고 해 줘.",
+    "es": "Pídele a Claude que abra la pull request en GitHub.",
+    "pt": "Pede pro Claude abrir o pull request no GitHub.",
+    "ru": "Попроси Claude открыть пул-реквест на GitHub.",
+    "fr": "Demande à Claude d’ouvrir la pull request sur GitHub.",
+    "de": "Bitte Claude, den Pull Request auf GitHub zu öffnen."
+  },
+  "always right": {
+    "ja": "必ず正しく",
+    "ko": "항상 정확히",
+    "es": "siempre bien",
+    "pt": "sempre certo",
+    "ru": "всегда верно",
+    "fr": "toujours juste",
+    "de": "immer richtig"
+  },
+  "Use text around the cursor": {
+    "ja": "カーソル周辺の文字を参考にする",
+    "ko": "커서 주변 텍스트 참고",
+    "es": "Usar el texto junto al cursor",
+    "pt": "Usar o texto perto do cursor",
+    "ru": "Учитывать текст у курсора",
+    "fr": "Utiliser le texte autour du curseur",
+    "de": "Text um den Cursor nutzen"
   },
   "Remove from the vocabulary and never learn it again": {
     "ja": "語彙から削除し、今後は学習しない",
@@ -5396,6 +5468,15 @@ extension Translations {
     "fr": "Fournisseurs liste ceux que vous utilisez ou avez configurés : ouvrez-en un pour saisir sa clé et son adresse, le tester ou le retirer. Les autres sont sous Autres fournisseurs, chacun avec Ajouter.",
     "de": "Unter „Anbieter“ stehen die, die du nutzt oder eingerichtet hast: Öffne einen, um Schlüssel und Adresse einzugeben, ihn zu testen oder zu entfernen. Die übrigen stehen unter „Weitere Anbieter“, jeder mit „Hinzufügen“."
   },
+  "Providers lists the ones you use or set up: open one to enter its key and address, test it or remove it. The rest are under Add provider, each with Add.": {
+    "ja": "「プロバイダ」には使用中のものと設定済みのものが並びます。開くとキーとアドレスの入力、テスト、削除ができます。ほかは「プロバイダを追加」にあり、それぞれ「追加」で加えられます。",
+    "ko": "‘제공업체’에는 사용 중이거나 설정한 제공업체가 표시됩니다. 하나를 열어 키와 주소를 입력하고, 테스트하거나 제거할 수 있습니다. 나머지는 ‘제공업체 추가’에 있으며 ‘추가’로 추가합니다.",
+    "es": "Proveedores muestra los que usas o has configurado: abre uno para introducir su clave y su dirección, probarlo o quitarlo. Los demás están en Añadir proveedor, cada uno con Añadir.",
+    "pt": "Provedores mostra os que você usa ou configurou: abra um para informar a chave e o endereço, testá-lo ou removê-lo. Os outros ficam em Adicionar provedor, cada um com Adicionar.",
+    "ru": "В «Провайдерах» — те, что вы используете или настроили: откройте любой, чтобы ввести ключ и адрес, проверить его или удалить. Остальные — под «Добавить провайдера», у каждого есть кнопка «Добавить».",
+    "fr": "Fournisseurs liste ceux que vous utilisez ou avez configurés : ouvrez-en un pour saisir sa clé et son adresse, le tester ou le retirer. Les autres sont sous Ajouter un fournisseur, chacun avec Ajouter.",
+    "de": "Unter „Anbieter“ stehen die, die du nutzt oder eingerichtet hast: Öffne einen, um Schlüssel und Adresse einzugeben, ihn zu testen oder zu entfernen. Die übrigen stehen unter „Anbieter hinzufügen“, jeder mit „Hinzufügen“."
+  },
   "Alibaba Cloud Model Studio (Qwen)": {
     "ja": "Alibaba Cloud Model Studio（Qwen）",
     "ko": "Alibaba Cloud Model Studio (Qwen)",
@@ -7672,6 +7753,87 @@ extension Translations {
     "ru": "Хост автоматически",
     "fr": "Hébergeur automatique",
     "de": "Host automatisch"
+  },
+  "Your voice": {
+    "ja": "あなたの声",
+    "ko": "내 목소리",
+    "es": "Tu voz",
+    "pt": "Sua voz",
+    "ru": "Ваш голос",
+    "fr": "Votre voix",
+    "de": "Deine Stimme"
+  },
+  "At the cursor": {
+    "ja": "カーソル位置",
+    "ko": "커서 위치",
+    "es": "En el cursor",
+    "pt": "No cursor",
+    "ru": "У курсора",
+    "fr": "Au curseur",
+    "de": "Am Cursor"
+  },
+  "Choose the backup…": {
+    "ja": "予備を選ぶ…",
+    "ko": "예비 모델 선택…",
+    "es": "Elegir el de reserva…",
+    "pt": "Escolher o reserva…",
+    "ru": "Выбрать резерв…",
+    "fr": "Choisir le secours…",
+    "de": "Backup wählen …"
+  },
+  "No price entered yet": {
+    "ja": "価格は未入力",
+    "ko": "가격 미입력",
+    "es": "Sin precio todavía",
+    "pt": "Ainda sem preço",
+    "ru": "Цена не указана",
+    "fr": "Aucun prix saisi",
+    "de": "Noch kein Preis eingetragen"
+  },
+  "As billed": {
+    "ja": "実際の請求額",
+    "ko": "실제 청구 금액",
+    "es": "Según lo cobrado",
+    "pt": "Conforme cobrado",
+    "ru": "По факту списания",
+    "fr": "Selon la facturation",
+    "de": "Wie berechnet"
+  },
+  "Prices": {
+    "ja": "価格",
+    "ko": "가격",
+    "es": "Precios",
+    "pt": "Preços",
+    "ru": "Цены",
+    "fr": "Prix",
+    "de": "Preise"
+  },
+  "{0} has no price, so it isn't counted": {
+    "ja": "{0} は価格が未入力のため、集計されません",
+    "ko": "{0}의 가격이 없어 집계되지 않아요",
+    "es": "{0} no tiene precio, así que no se cuenta",
+    "pt": "{0} não tem preço, então não é contado",
+    "ru": "У {0} нет цены, расходы не считаются",
+    "fr": "{0} n’a pas de prix, donc n’est pas compté",
+    "de": "{0} hat keinen Preis und wird nicht gezählt"
+  },
+  "OpenRouter's are live; you enter other providers'": {
+    "ja": "OpenRouter は自動更新、ほかは自分で入力",
+    "ko": "OpenRouter는 실시간, 나머지는 직접 입력",
+    "es": "Los de OpenRouter se actualizan solos; los demás los pones tú",
+    "pt": "Os do OpenRouter se atualizam sozinhos; os outros você informa",
+    "ru": "У OpenRouter обновляются сами, остальные вводите вы",
+    "fr": "Ceux d’OpenRouter sont à jour ; vous saisissez les autres",
+    "de": "OpenRouter-Preise sind aktuell; andere trägst du ein"
+  },
+  "It reminds you, never stops you": {
+    "ja": "お知らせするだけで、止めません",
+    "ko": "알려 주기만 하고 멈추지 않아요",
+    "es": "Te avisa, nunca te detiene",
+    "pt": "Avisa você, nunca interrompe",
+    "ru": "Напоминает, но не останавливает",
+    "fr": "Un rappel, jamais un arrêt",
+    "de": "Erinnert dich, stoppt nie"
   },
   "Host: {0}": {
     "ja": "ホスト: {0}",
@@ -11029,6 +11191,24 @@ extension Translations {
     "ru": "Ваше имя",
     "fr": "Votre nom",
     "de": "Dein Name"
+  },
+  "Your work": {
+    "ja": "仕事",
+    "ko": "하는 일",
+    "es": "Tu trabajo",
+    "pt": "Seu trabalho",
+    "ru": "Чем занимаетесь",
+    "fr": "Votre travail",
+    "de": "Deine Arbeit"
+  },
+  "Sign-off": {
+    "ja": "結び",
+    "ko": "맺음말",
+    "es": "Despedida",
+    "pt": "Despedida",
+    "ru": "Подпись",
+    "fr": "Signature",
+    "de": "Gruß"
   },
   "How you sign off": {
     "ja": "結びの言葉と署名",

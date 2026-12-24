@@ -37,6 +37,9 @@ public enum WordList {
         public let isMissing: Bool
         /// One to always get right (WO-196): it stands first here and in what the models are told.
         public let isStarred: Bool
+        /// The entry as the vocabulary holds it, ignoring case: one row each. Worked out once: a list asks for it at every
+        /// keystroke in the page's field (4.0).
+        public let id: String
         /// Its text (the entry as it's typed, and how it was misheard) as the search compares it: folded once, as the row is made (WO-190).
         let folded: ListFilter.Folded
 
@@ -46,13 +49,9 @@ public enum WordList {
             self.learned = learned
             self.isMissing = isMissing
             self.isStarred = isStarred
+            id = VocabularyEntry(heard: replaces, term: term).text.lowercased()
             folded = ListFilter.Folded(Self.searchText(term: term, replaces: replaces, learned: learned))
         }
-
-        /// The entry as the vocabulary holds it, ignoring case: one row each.
-        public var id: String { entry.text.lowercased() }
-
-        var entry: VocabularyEntry { VocabularyEntry(heard: replaces, term: term) }
 
         /// What the search finds the row by: the entry as it's typed, and how it was misheard.
         private static func searchText(term: String, replaces: String?, learned: LearnedTerm?) -> String {

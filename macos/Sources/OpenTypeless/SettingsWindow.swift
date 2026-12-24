@@ -41,8 +41,8 @@ enum SettingsPage: String, CaseIterable, Identifiable {
     }
 
     /// How the page lays its sections out (WO-101): two columns where its two halves are peers, else one column of at
-    /// most `Sheet.singlePageMax`, centred; on a tab (`isTab`) it's as wide as the head over it. Home, History and Modes lay
-    /// themselves out.
+    /// most `Sheet.singlePageMax`, centred; on a tab (`isTab`) it's as wide as the head over it, and Words and AI providers
+    /// put their sections in pairs there (`SheetPairs`). Home, History and Modes lay themselves out.
     enum Layout { case own, twoColumn, single }
 
     var layout: Layout {
@@ -459,7 +459,8 @@ struct PlaceHead: View {
                     .fitProbe(page.place.title, .pageTitle)
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
-                tabs
+                // Words shows its two tabs side by side where they fit (4.0): nothing to choose there.
+                if page.place != .words || !StylePage.isWide(outer.size.width) { tabs }
             }
             .frame(width: frame.column, height: Space.xxl)
             .padding(.top, Sheet.titleTop)

@@ -1,0 +1,38 @@
+{
+  "about": "4.0 (WO-218): Home's layout (HomeLayout on both platforms). columns: Recent beside Activity on a page so wide, or over it. activity: how many weeks the grid shows and a day's square, to 0.01. strip: the modes at the page's foot, `need` the cell the longest name needs. spend: what each period counts, the last day being `today`.",
+  "columns": [
+    {"width": 908, "recent": 552, "activity": 340, "sideBySide": true},
+    {"width": 720, "recent": 364, "activity": 340, "sideBySide": true},
+    {"width": 719, "recent": 719, "activity": 719, "sideBySide": false},
+    {"width": 1200, "recent": 844, "activity": 340, "sideBySide": true}
+  ],
+  "activity": [
+    {"width": 300, "weeks": 16, "square": 14.19},
+    {"width": 0, "weeks": 16, "square": 4},
+    {"width": 329, "weeks": 16, "square": 16},
+    {"width": 547, "weeks": 28, "square": 15.64},
+    {"width": 647, "weeks": 33, "square": 15.85},
+    {"width": 1160, "weeks": 53, "square": 16}
+  ],
+  "strip": [
+    {"width": 908, "modes": 6, "need": 140, "perRow": 6, "cell": 151.33, "scrolls": false},
+    {"width": 908, "modes": 4, "need": 140, "perRow": 4, "cell": 227, "scrolls": false},
+    {"width": 587, "modes": 6, "need": 140, "perRow": 3, "cell": 195.67, "scrolls": false},
+    {"width": 587, "modes": 5, "need": 140, "perRow": 3, "cell": 195.67, "scrolls": false},
+    {"width": 540, "modes": 4, "need": 140, "perRow": 2, "cell": 270, "scrolls": false},
+    {"width": 300, "modes": 6, "need": 140, "perRow": 2, "cell": 150, "scrolls": false},
+    {"width": 908, "modes": 9, "need": 130, "perRow": 9, "cell": 139.69, "scrolls": true},
+    {"width": 587, "modes": 7, "need": 140, "perRow": 7, "cell": 140, "scrolls": true}
+  ],
+  "spend": {
+    "today": "2026-12-24",
+    "days": [
+      {"day": "2026-11-30", "speech": 1.0, "cleanup": 0.5},
+      {"day": "2026-12-01", "speech": 0.2, "cleanup": 0.1},
+      {"day": "2026-12-24", "speech": 0.03, "cleanup": 0.02}
+    ],
+    "today_cost": 0.05,
+    "month_cost": 0.35,
+    "all_cost": 1.85
+  }
+}

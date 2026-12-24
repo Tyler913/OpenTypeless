@@ -1006,6 +1006,8 @@ private struct HistoryDetail: View {
     var opening: HistoryEntryRequest?
     @State private var showSpoken = false
     @State private var showRaw = false
+    /// The whole of what was heard shows on the stage, past `RedoVersions.foldedLines`.
+    @State private var showWholeSaid = false
     /// The earlier versions a Redo kept (WO-142): always closed at first (WO-174), open in the picture that shows them.
     @State private var showVersions = UISnapshots.historyVersionsOpen
     /// The versions whose whole text shows, past `RedoVersions.foldedLines`, by `RedoVersions.display(_:).key` (WO-150,
@@ -1146,11 +1148,15 @@ private struct HistoryDetail: View {
                             }
                             .frame(maxWidth: .infinity, minHeight: 120)
                         } else {
-                            Text(record.outputText.isEmpty ? L("（没有文字）", "(no text)") : record.outputText)
-                                .textStyle(.reading)
-                                .foregroundStyle(record.outputText.isEmpty ? .secondary : .primary)
-                                .textSelection(.enabled)
-                                .frame(maxWidth: .infinity, alignment: .leading)
+                            if hasTwoSides {
+                                sides
+                            } else {
+                                Text(record.outputText.isEmpty ? L("（没有文字）", "(no text)") : record.outputText)
+                                    .textStyle(.reading)
+                                    .foregroundStyle(record.outputText.isEmpty ? .secondary : .primary)
+                                    .textSelection(.enabled)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                            }
                             // A question's answer, as its card showed it (WO-75).
                             if record.isAsk, let answer = record.answer {
                                 VStack(alignment: .leading, spacing: Space.xs) {
@@ -1182,7 +1188,7 @@ private struct HistoryDetail: View {
                                 disclosure(RedoMenu.changesTitle(record), isExpanded: $showChanges) {
                                     if showChanges { cleanupChanges(proxy) }
                                 }
-                            } else if record.polishedText != nil, !record.rawText.isEmpty {
+                            } else if record.polishedText != nil, !record.rawText.isEmpty, !hasTwoSides {
                                 disclosure(L("原始转写", "Raw transcript"), text: record.rawText, isExpanded: $showRaw)
                             }
                             // What was said, before snippets replaced their triggers.
@@ -1281,6 +1287,40 @@ private struct HistoryDetail: View {
             Button(L("好", "OK")) {}
         } message: {
             Text(textFailure ?? "")
+        }
+    }
+
+    /// Whether the entry has something said and something else written from it (4.0): the two sides of the stage. What was said
+    /// for an edit or a question isn't what's written, tidied; those keep the text alone.
+    private var hasTwoSides: Bool {
+        !record.rawText.isEmpty && !record.outputText.isEmpty && record.polishedText != nil && !record.isRequest
+            && record.rawText != record.outputText
+    }
+
+    /// The raw transcript and the text on the stage. One over the other in a narrow detail, so a long transcript is folded, as
+    /// an earlier version is, and the text it became stays in sight.
+    private var sides: some View {
+        let raw = record.rawText
+        let folded = !showWholeSaid && RedoVersions.folds(raw)
+        // Folded, only the start is laid out; the line limit still ends it with "…".
+        let shown = folded ? String(raw.prefix((RedoVersions.foldedLines + 1) * RedoVersions.charactersPerLine)) : raw
+        return Stage(saidLabel: L("听到", "Heard"), gotLabel: L("写成", "Written")) {
+            Text(shown)
+                .textStyle(.reading)
+                .foregroundStyle(Sheet.secondary)
+                .textSelection(.enabled)
+                .lineLimit(folded ? RedoVersions.foldedLines : nil)
+                .fixedSize(horizontal: false, vertical: true)
+            if folded {
+                Button(L("显示全部", "Show all")) { self.showWholeSaid = true }
+                    .buttonStyle(SheetLinkButtonStyle())
+            }
+        } got: {
+            Text(record.outputText)
+                .textStyle(.reading)
+                .foregroundStyle(Sheet.primary)
+                .textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 

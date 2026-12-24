@@ -78,8 +78,9 @@ internal class Stage : UserControl
     /// <summary>
     /// A stage of <paramref name="said"/> and <paramref name="got"/>. <paramref name="framed"/> false inside a card that isn't
     /// the stage's own (the onboarding's example): no card, no wash and no padding, the two sides one over the other and close.
+    /// <paramref name="said"/> null: what's written alone, the whole width of the card (a dictation that went in as it was said).
     /// </summary>
-    public Stage(FrameworkElement said, FrameworkElement got, bool framed = true, Button? button = null,
+    public Stage(FrameworkElement? said, FrameworkElement got, bool framed = true, Button? button = null,
                  IReadOnlyList<FrameworkElement>? actions = null)
     {
         IsTabStop = false;
@@ -100,11 +101,12 @@ internal class Stage : UserControl
         var heading = framed ? 20 : Space.L;
         var sides = new StageSides(framed,
             Heading(_saidLabel, heading, framed, Bar(3, 7, Brand.VoiceFillBrush), Bar(3, 14, Brand.VoiceFillBrush), Bar(3, 10, Brand.VoiceFillBrush)),
-            said,
+            said ?? new Border { Visibility = Visibility.Collapsed },
             new FootPanel(button, _hintHolder, Space.M, spreads: false),
             Heading(_gotLabel, heading, false, Bar(2, 16, Brand.CaretBrush)),
             written,
             _gotFoot);
+        if (said is null) sides.Children[0].Visibility = sides.Children[2].Visibility = Visibility.Collapsed;
         if (framed)
         {
             // Windows keeps a hairline round it, as round every panel (App.xaml).
@@ -440,7 +442,7 @@ internal sealed class StageSides : Panel
     {
         var width = double.IsFinite(availableSize.Width) ? availableSize.Width : StageLayout.SideBySideFrom - 2 * StageLayout.Inset;
         var split = StageLayout.For(width);
-        return new Windows.Foundation.Size(width, _framed && split.SideBySide ? Beside(split) : Stacked(width));
+        return new Windows.Foundation.Size(width, _framed && split.SideBySide && Children[1].Visibility == Visibility.Visible ? Beside(split) : Stacked(width));
     }
 
     private double Tall(int index, double width)
@@ -472,7 +474,7 @@ internal sealed class StageSides : Panel
         for (var i = 0; i < 6; i++)
         {
             var tall = Tall(i, width);
-            if (tall > 0) y += gaps[i];
+            if (tall > 0 && y > 0) y += gaps[i];
             _places[i] = new(0, y, width, tall);
             y += tall;
         }

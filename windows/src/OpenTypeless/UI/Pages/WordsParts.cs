@@ -7,25 +7,38 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Documents;
 using Microsoft.UI.Xaml.Shapes;
 using OpenTypeless.Services;
+using TypelessCore;
 
 namespace OpenTypeless.UI;
 
 /// <summary>
-/// The stage of Words (4.0, WO-218): a sentence as it's heard and as it's written, the words the vocabulary sets right marked in
-/// crimson. As macOS' <c>WordsStage</c>.
+/// The stage of Words (4.0, WO-218): how words of the list are heard and what's written for them (<see cref="WordSample"/>), each
+/// word over a crimson line. As macOS' <c>WordsStage</c>.
 /// </summary>
-internal static class WordsStage
+internal sealed class WordsStage : UserControl
 {
-    public static Stage Make() => new(
-        Stage.Said(L("把克劳德写的草稿放进 type list，发给欧阳晓晴", "put the draft cloud wrote into type list and send it to shavon")),
-        new MarkedText(L("把 [Claude] 写的草稿放进 [Typeless]，发给[欧阳小晴]。", "Put the draft [Claude] wrote into [Typeless] and send it to [Siobhan].")))
+    private readonly TextBlock _said = Stage.Said("");
+    private readonly MarkedText _got = new();
+    private string? _shown;
+
+    public WordsStage()
     {
-        SaidTitle = L("听到", "Heard"),
-        GotTitle = L("写成", "Written"),
-    };
+        IsTabStop = false;
+        Content = new Stage(_said, _got) { SaidTitle = L("听到", "Heard"), GotTitle = L("写成", "Written") };
+    }
+
+    /// <summary>Shows <paramref name="sample"/>; the one that's there stays as it is.</summary>
+    public void Show(WordSample sample)
+    {
+        var key = sample.Said + "\n" + string.Concat(sample.Got.Select(run => run.Text));
+        if (key == _shown) return;
+        _shown = key;
+        _said.Text = sample.Said;
+        _got.Show(sample.Got);
+    }
 }
 
-/// <summary>What's written on a stage (<see cref="Stage.Text"/>) with some of it marked: "[Claude]" in the text is Claude over a crimson line.</summary>
+/// <summary>What's written on a stage (<see cref="Stage.Text"/>) with its words marked: each over a crimson line.</summary>
 internal sealed class MarkedText : Panel
 {
     /// <summary>The line's height, how far under the words' baseline it is, and how strong.</summary>
@@ -36,24 +49,30 @@ internal sealed class MarkedText : Panel
     private readonly TextBlock _text = Stage.Text("");
     private readonly List<(Run Run, Rectangle Line)> _marks = [];
 
-    public MarkedText(string text)
+    public MarkedText()
     {
         Children.Add(_text);
-        var parts = text.Split('[', ']');
-        for (var i = 0; i < parts.Length; i++)
+        // Where the words are is known once the text is in the page.
+        Loaded += (_, _) => InvalidateArrange();
+    }
+
+    public void Show(IReadOnlyList<WordSample.Run> runs)
+    {
+        foreach (var (_, line) in _marks) Children.Remove(line);
+        _marks.Clear();
+        _text.Inlines.Clear();
+        foreach (var piece in runs)
         {
-            if (parts[i].Length == 0) continue;
             // A marked word stays on one line: its spaces and hyphens don't break.
-            var run = new Run { Text = i % 2 == 1 ? parts[i].Replace(' ', '\u00A0').Replace('-', '\u2011') : parts[i] };
+            var run = new Run { Text = piece.IsWord ? piece.Text.Replace(' ', '\u00A0').Replace('-', '\u2011') : piece.Text };
             _text.Inlines.Add(run);
-            if (i % 2 == 0) continue;
+            if (!piece.IsWord) continue;
             var line = new Rectangle { Fill = Brand.CaretBrush, Opacity = Strength, RadiusX = 1, RadiusY = 1, IsHitTestVisible = false };
             AutomationProperties.SetAccessibilityView(line, AccessibilityView.Raw);
             _marks.Add((run, line));
             Children.Add(line);
         }
-        // Where the words are is known once the text is in the page.
-        Loaded += (_, _) => InvalidateArrange();
+        InvalidateMeasure();
     }
 
     protected override Windows.Foundation.Size MeasureOverride(Windows.Foundation.Size availableSize)

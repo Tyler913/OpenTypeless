@@ -1609,7 +1609,7 @@ public sealed class HistoryPage : PageBase
     /// this computer (<see cref="AppSettings.HistoryChangesOpen"/>). It's compared and drawn only while it's open: the
     /// dictation's text shows at once, and the comparison follows.
     /// </summary>
-    private StackPanel CleanupChanges(DictationRecord record, ChangeNavigation navigation)
+    private StackPanel CleanupChanges(DictationRecord record, ChangeNavigation navigation, bool rawShown)
     {
         var title = RedoMenu.ChangesTitle(record);
         var holder = new Border();
@@ -1618,7 +1618,7 @@ public sealed class HistoryPage : PageBase
         var first = true;
         return Disclosure(title, holder, starts, open =>
         {
-            holder.Child = open ? CleanupChangesView(record, navigation) : null;
+            holder.Child = open ? CleanupChangesView(record, navigation, rawShown) : null;
             if (!first) _opened = null;
             if (!first && !UISnapshots.Active) AppSettings.Shared.HistoryChangesOpen = open;
             first = false;
@@ -1627,15 +1627,17 @@ public sealed class HistoryPage : PageBase
 
     /// <summary>
     /// What clean-up changed, or the raw transcript, under a two-way selector: removed words struck through in grey,
-    /// added or changed ones on a light caret tint, everything else as it went in, and how many words changed under it.
+    /// added or changed ones on a light caret tint, everything else as it went in, and how many words changed under it. With the
+    /// raw transcript on the stage already (<paramref name="rawShown"/>) the changes alone.
     /// </summary>
-    private StackPanel CleanupChangesView(DictationRecord record, ChangeNavigation navigation)
+    private StackPanel CleanupChangesView(DictationRecord record, ChangeNavigation navigation, bool rawShown)
     {
         // The settings pages' segments, as macOS has here (WO-191): the underlined tabs were the only ones in the app.
         const int changesIndex = 0, rawIndex = 1;
         var selector = new SegmentedChoice([L("改动", "Changes"), L("原始转写", "Raw transcript")], changesIndex, RedoMenu.ChangesTitle(record))
         {
             HorizontalAlignment = HorizontalAlignment.Left,
+            Visibility = rawShown ? Visibility.Collapsed : Visibility.Visible,
         };
         var shown = new Border();
         // The comparison, once it's worked out and the dictation's text has had its turn to be drawn.
@@ -2409,6 +2411,55 @@ public sealed class HistoryPage : PageBase
         return button;
     }
 
+    /// <summary>The longest text that stands on the stage in its large type, and the longest transcript beside it.</summary>
+    private const int StageLongest = 400;
+
+    /// <summary>Whether <paramref name="text"/> is a few lines long: a character as wide as two (Chinese) counts twice.</summary>
+    private static bool IsShort(string text)
+    {
+        if (text.Length > StageLongest) return false;
+        var width = 0;
+        foreach (var c in text) width += c >= '\u1100' ? 2 : 1;
+        return width <= StageLongest;
+    }
+
+    /// <summary>
+    /// The dictation's words on the stage (4.0): the transcript as it was said and the text that went in, a question and its
+    /// answer. The text alone where nothing changed it, or where it's long: its transcript is then under "What clean-up changed"
+    /// (<paramref name="rawShown"/> says where it is). A request that has no answer to show, and a dictation with no text, say so
+    /// without a stage.
+    /// </summary>
+    private static FrameworkElement Words(DictationRecord record, out bool rawShown)
+    {
+        rawShown = false;
+        var output = record.OutputText;
+        static TextBlock Got(string text) => IsShort(text) ? Stage.Text(text) : Selectable(text, Sheet.PrimaryBrush);
+        // A question's answer, as its card showed it (WO-75).
+        if (record.IsAsk && record.Answer is { } answer)
+        {
+            // As the card draws it (WO-90): "--hard" kept whole, the command line monospaced. Not selectable, as on the card:
+            // what's drawn carries word joiners, and a selection would copy them into a terminal; Copy gives the answer as it came.
+            var reply = Got(answer);
+            reply.IsTextSelectionEnabled = false;
+            AskCardWindow.ShowStyled(reply, answer);
+            // Copies the question (WO-97): the bar's Copy and Ctrl+C copy the answer as it came.
+            var copyQuestion = Sheet.Link(L("复制问题", "Copy question"), () => TextInserter.CopyToClipboard(output));
+            copyQuestion.IsEnabled = output.Length > 0;
+            return new Stage(Stage.Said(output), reply, button: copyQuestion) { GotTitle = L("答案", "Answer") };
+        }
+        if (output.Length == 0) return Selectable(L("（没有文字）", "(no text)"), Sheet.SecondaryBrush);
+        if (record.IsRequest) return Selectable(output, Sheet.PrimaryBrush);
+        rawShown = record.RawText.Length > 0 && !string.Equals(record.RawText, output, StringComparison.Ordinal) && IsShort(record.RawText);
+        return new Stage(rawShown ? Stage.Said(record.RawText) : null, Got(output));
+
+        static TextBlock Selectable(string text, Microsoft.UI.Xaml.Media.Brush brush)
+        {
+            var block = Ui.Text(text, TextRole.Reading, brush, wrap: true);
+            block.IsTextSelectionEnabled = true;
+            return block;
+        }
+    }
+
     private FrameworkElement Detail(DictationRecord record)
     {
         // The facts as chips (round 9): the duration, the words said (not what snippets put in), the cost, then a
@@ -2609,50 +2660,20 @@ public sealed class HistoryPage : PageBase
         }
         else
         {
-            var text = Ui.Text(record.OutputText.Length == 0 ? L("（没有文字）", "(no text)") : record.OutputText, TextRole.Reading,
-                               record.OutputText.Length == 0 ? Sheet.SecondaryBrush : Sheet.PrimaryBrush, wrap: true);
-            text.IsTextSelectionEnabled = true;
-            body.Children.Add(text);
-            // A question's answer, as its card showed it (WO-75).
-            if (record.IsAsk && record.Answer is { } answer)
-            {
-                var answered = new StackPanel { Spacing = Space.XS };
-                // The heading, and a Copy that copies the answer as it came (WO-90).
-                var answerHeader = new Grid { ColumnSpacing = Space.S };
-                answerHeader.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-                answerHeader.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                var heading = Ui.Text(L("答案", "Answer"), TextRole.Headline, Sheet.SecondaryBrush);
-                heading.VerticalAlignment = VerticalAlignment.Center;
-                Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(heading, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level3);
-                answerHeader.Children.Add(heading);
-                // A link that copies the question (WO-97): the bar's Copy and Ctrl+C copy the answer as it came.
-                var question = record.OutputText;
-                var copyQuestion = Sheet.Link(L("复制问题", "Copy question"), () => TextInserter.CopyToClipboard(question));
-                copyQuestion.IsEnabled = question.Length > 0;
-                Grid.SetColumn(copyQuestion, 1);
-                answerHeader.Children.Add(copyQuestion);
-                answered.Children.Add(answerHeader);
-                // As the card draws it (WO-90): "--hard" kept whole, the command line monospaced. Not selectable, as on
-                // the card: what's drawn carries word joiners, and a selection would copy them into a terminal; Copy
-                // gives the answer as it came.
-                var reply = Ui.Text("", TextRole.Reading, Sheet.PrimaryBrush, wrap: true);
-                AskCardWindow.ShowStyled(reply, answer);
-                answered.Children.Add(reply);
-                body.Children.Add(answered);
-            }
+            body.Children.Add(Words(record, out var rawShown));
             // The conversation it's part of (WO-99): every turn, oldest first, this one marked.
             if (turns.Count > 0) body.Children.Add(Conversation(record, turns));
             // What clean-up changed, right under the text (WO-174).
             if (ShowsCleanupChanges(record))
             {
-                body.Children.Add(CleanupChanges(record, navigation));
+                body.Children.Add(CleanupChanges(record, navigation, rawShown));
             }
-            else if (record.PolishedText != null && record.RawText.Length > 0)
+            else if (record.PolishedText != null && record.RawText.Length > 0 && !rawShown)
             {
                 body.Children.Add(Disclosure(L("原始转写", "Raw transcript"), EarlierText(record.RawText)));
             }
             // What was said, before snippets replaced their triggers.
-            if (record.InsertedText != null) body.Children.Add(Disclosure(L("快捷短语替换前", "Before snippets"), EarlierText(record.FinalText)));
+            if (record.InsertedText != null && !(rawShown && record.FinalText == record.RawText)) body.Children.Add(Disclosure(L("快捷短语替换前", "Before snippets"), EarlierText(record.FinalText)));
             // The texts Redo replaced (WO-142, WO-136's "Before the redo" among them), newest first: always closed at first
             // (WO-174), open in the picture that shows them. Using one draws the detail again, from its top.
             var versions = record.Versions;

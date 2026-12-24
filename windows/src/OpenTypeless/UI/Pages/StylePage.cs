@@ -157,6 +157,8 @@ public sealed class StylePage : PageBase
     private const double YouWidth = 332;
 
     /// <summary>Where the stage goes: over the words, not over You alone.</summary>
+    /// <summary>What words of the list are heard as, and what's written.</summary>
+    private WordsStage? _stage;
     private readonly ContentControl _stageHolder = new() { IsTabStop = false, HorizontalContentAlignment = HorizontalAlignment.Stretch };
 
     /// <summary>Both halves beside each other, or the one the page was asked for; each is built when it's first shown.</summary>
@@ -174,7 +176,7 @@ public sealed class StylePage : PageBase
         _hasWords = true;
         // The removals' Undo keys, once the lists are here.
         _undo.AttachKeys(this);
-        _stageHolder.Content = WordsStage.Make();
+        _stageHolder.Content = _stage = new WordsStage();
         _vocabulary.Accessory = TransferButtons();
         VocabularyEditor();
         _count.VerticalAlignment = VerticalAlignment.Center;
@@ -485,6 +487,7 @@ public sealed class StylePage : PageBase
         var vocabulary = _settings.VocabularyList;
         _drawnTerms = TermsSignature();
         _words = WordList.Rows(vocabulary, _settings.LearnedTerms, _settings.StarredWords);
+        _stage?.Show(WordSample.Of(_words));
         // The number the segment All says (WO-190: the vocabulary's own count left out a learned word it doesn't hold).
         var (count, notInUse) = WordList.Count(_words);
         _count.Text = count == 0 ? "" : TermCount(count);
@@ -647,7 +650,7 @@ public sealed class StylePage : PageBase
     {
         var parts = new List<string>();
         // A starred word says what its star is for, where it has nothing else to say.
-        if (row is { IsStarred: true, Replaces: null, Learned: null }) return L("总要写对", "Always right");
+        if (row is { IsStarred: true, Replaces: null, Learned: null }) return L("总要写对", "always right");
         if (row.Replaces is { } replaces) parts.Add(L($"替换“{replaces}”", $"replaces “{replaces}”"));
         if (row.Learned is { } learned)
         {

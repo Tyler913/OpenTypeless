@@ -917,7 +917,9 @@ private struct WordRow: View, Equatable {
             }
             word
             Spacer(minLength: 0)
-            if isPointedAt { actions } else if let line { note(line) }
+            // A learned word the vocabulary lost always has its Add back: with no star, the keyboard has nothing else to stand on.
+            if let line, row.isMissing || !isPointedAt { note(line) }
+            if row.isMissing || isPointedAt { actions }
         }
         .contentShape(Rectangle())
         .onHover { inside in

@@ -365,6 +365,24 @@ extension Translations {
     "fr": "Record : {0} jours d’affilée",
     "de": "Längste Serie: {0} Tage"
   },
+  "longest {0} days": {
+    "ja": "最長 {0} 日",
+    "ko": "최장 {0}일",
+    "es": "récord: {0} días",
+    "pt": "recorde: {0} dias",
+    "ru": "рекорд: {0} дн.",
+    "fr": "record : {0} jours",
+    "de": "längste: {0} Tage"
+  },
+  "The stronger the colour, the more you dictated.": {
+    "ja": "色が濃いほど、たくさん話した日です。",
+    "ko": "색이 진할수록 많이 말한 날입니다.",
+    "es": "Cuanto más intenso el color, más dictaste.",
+    "pt": "Quanto mais forte a cor, mais você ditou.",
+    "ru": "Чем насыщеннее цвет, тем больше вы диктовали.",
+    "fr": "Plus la couleur est soutenue, plus vous avez dicté.",
+    "de": "Je kräftiger die Farbe, desto mehr hast du diktiert."
+  },
   "Spend": {
     "ja": "費用",
     "ko": "비용",

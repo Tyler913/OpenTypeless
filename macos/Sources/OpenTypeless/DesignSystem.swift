@@ -1881,28 +1881,49 @@ struct SheetButtonStyle: ButtonStyle {
 /// text sits on its own edges (round 11a: it ended 4 pt inside the column's edge), the hit area 4 pt past them.
 struct SheetLinkButtonStyle: ButtonStyle {
     var style: TextStyle = .detail
+    /// A small symbol after the words: `chevron.right` for a way to another page, `chevron.down` for a menu.
+    var glyph: String? = nil
+    /// One before them, such as `plus`.
+    var leading: String? = nil
 
     func makeBody(configuration: Configuration) -> some View {
-        LinkBody(configuration: configuration, style: style)
+        LinkBody(configuration: configuration, style: style, glyph: glyph, leading: leading)
+    }
+
+    private struct Glyph: View {
+        let name: String
+
+        var body: some View {
+            Image(systemName: name)
+                .font(.icon(IconSize.small, weight: .semibold))
+                .imageScale(.small)
+                .accessibilityHidden(true)
+        }
     }
 
     private struct LinkBody: View {
         let configuration: Configuration
         let style: TextStyle
+        let glyph: String?
+        let leading: String?
         @Environment(\.isEnabled) private var isEnabled
         @State private var hovering = false
 
         var body: some View {
-            configuration.label
-                .textStyle(style)
-                .lineLimit(1)
-                .foregroundStyle(hovering || configuration.isPressed ? Sheet.primary : Sheet.secondary)
-                .padding(.horizontal, Space.xs)
-                .frame(minHeight: Sheet.controlHeight)
-                .contentShape(Rectangle())
-                .opacity(isEnabled ? 1 : 0.4)
-                .onHover { hovering = $0 }
-                .padding(.horizontal, -Space.xs)
+            HStack(spacing: Space.xs) {
+                if let leading { Glyph(name: leading) }
+                configuration.label
+                    .textStyle(style)
+                    .lineLimit(1)
+                if let glyph { Glyph(name: glyph) }
+            }
+            .foregroundStyle(hovering || configuration.isPressed ? Sheet.primary : Sheet.secondary)
+            .padding(.horizontal, Space.xs)
+            .frame(minHeight: Sheet.controlHeight)
+            .contentShape(Rectangle())
+            .opacity(isEnabled ? 1 : 0.4)
+            .onHover { hovering = $0 }
+            .padding(.horizontal, -Space.xs)
         }
     }
 }

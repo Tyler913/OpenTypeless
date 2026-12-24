@@ -10,14 +10,14 @@ using TypelessCore;
 namespace OpenTypeless.UI;
 
 /// <summary>
-/// What a mode of the speaker's own does and where it runs, on the page every mode has (<see cref="ModePage"/>, WO-194;
-/// WO-170: it was a fold in a column). On the left its sample (<see cref="FixedModeSample"/>, WO-201), the name, with a counter from 20 / 24, and the instruction in a box 12 lines tall,
-/// with a counter from 1,200 / 1,500 and a link to Style's About me (WO-186), and a trial of it (<see cref="TryIt"/>, WO-178); on the right whether it's on, its key (<see cref="ShowKey"/>, the page's own
-/// recorder), the apps it runs in (<see cref="ModeApps"/>), its context (WO-152), its model (WO-171), and Delete, which the
-/// page's list can undo. Each field is kept by itself as it's typed (<see cref="CustomModes.Edited"/>, WO-177); one that isn't
-/// valid says why under it, stays as it was in the mode, and waits as it was typed for the editor to come back to it
-/// (<see cref="Drafts"/>): the page's foot says so once as the editor is left. The page has the way back. As macOS'
-/// <c>ModeEditor</c>.
+/// The pane of a mode of the speaker's own (WO-170; 4.0, WO-216: on the right of Modes), the parts every pane has
+/// (<see cref="ModePage"/>): its name, which is a field, with its switch and its … menu; how to run it, in a line; the stage, which
+/// opens on its first example or its starter's sample and tries it (<see cref="TryIt"/>); its instruction, as tall as its text,
+/// with its examples (<see cref="ModeExamplesSection"/>) and About me at the end of the line (WO-186); and how it runs: its key
+/// (<see cref="ShowKey"/>, the page's own recorder), the digit while a dictation runs, its context (WO-152), its model (WO-171) and
+/// the apps it runs in (<see cref="ModeApps"/>). Each field is kept by itself as it's typed (<see cref="CustomModes.Edited"/>,
+/// WO-177); one that isn't valid says why under it, stays as it was in the mode, and waits as it was typed for the pane to come back
+/// to it (<see cref="Drafts"/>): the list's foot says so once as the pane is left. As macOS' <c>ModeEditor</c>.
 /// </summary>
 internal sealed class ModeEditor : UserControl
 {
@@ -27,14 +27,10 @@ internal sealed class ModeEditor : UserControl
     /// <summary>What was typed in the modes' editors and couldn't be kept (WO-177), for as long as the app runs.</summary>
     internal static ModeDrafts Drafts { get; } = new();
 
-    /// <summary>The instruction box's line: the box's 14 px text, as WinUI sets its lines.</summary>
-    private const double InstructionLineDips = 20;
-    /// <summary>The instruction box is always this many lines tall, then scrolls, so the page doesn't move under the hands that type in it.</summary>
-    private const int InstructionLines = 12;
-    /// <summary>The box's height: its lines, its padding (Space.S above and below) and its 1 px edges.</summary>
-    private const double InstructionHeight = InstructionLines * InstructionLineDips + 2 * Space.S + 2;
-    /// <summary>The name's field: room for <see cref="CustomModes.NameLimit"/> characters.</summary>
-    private const double NameWidth = 220;
+    /// <summary>The instruction's field: three lines of its text at least, with its padding, then as tall as the text.</summary>
+    private const double InstructionMinHeight = 3 * 20 + 2 * Space.S;
+    /// <summary>The name's field, however short the name.</summary>
+    private const double NameMinWidth = 120;
     /// <summary>The widest the model's name gets in its button; a longer one is cut at its end, whole in the tooltip and the line under it.</summary>
     private const double ModelMax = 180;
 
@@ -67,12 +63,11 @@ internal sealed class ModeEditor : UserControl
     private readonly TextBlock _modelNote = ModePage.Note(Sheet.SecondaryBrush);
     private readonly ModelPicker _picker;
     private readonly PickerChoice _sameAsCleanUp = new();
-    /// <summary>A trial of the mode, under its instruction (WO-178).</summary>
+    /// <summary>The apps the mode runs in, beside Add app while they're few.</summary>
+    private readonly StackPanel _fewApps = new() { Orientation = Orientation.Horizontal, Spacing = Space.S, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _use = ModePage.UseLine();
+    /// <summary>The stage, where the mode is tried (WO-178).</summary>
     private readonly TryIt _trial;
-    /// <summary>The top of its page (WO-201): its first complete example, or its last trial, or its starter's sample.</summary>
-    private readonly FixedModeSample _sample = new(isOwn: true);
-    /// <summary>What the last trial gave while the page is open.</summary>
-    private ModeExample? _tried;
     /// <summary>
     /// The sample of the starter the mode was made from (<see cref="ModeSamples.Starter(CustomMode)"/>); it stays as the
     /// instruction is changed.
@@ -89,10 +84,8 @@ internal sealed class ModeEditor : UserControl
     /// <summary>The name's field, which a mode just made gives the keyboard.</summary>
     public TextBox NameBox => _name;
 
-    /// <summary>The page's title beside the way back (WO-187): the name as it's typed.</summary>
-    public string Place => _name.Text.Trim() is { Length: > 0 } typed ? typed : L("新建模式", "New mode");
-
-    public ModeEditor(SettingsWindow window, CustomMode mode, Action delete)
+    /// <param name="menu">What the … beside the switch opens: duplicate, move, delete.</param>
+    public ModeEditor(SettingsWindow window, CustomMode mode, MenuFlyout menu)
     {
         _window = window;
         Id = mode.Id;
@@ -101,8 +94,25 @@ internal sealed class ModeEditor : UserControl
         IsTabStop = false;
 
         var draft = Drafts.Of(mode.Id);
-        _name = StylePage.SheetBox(new TextBox { Text = draft?.Name ?? mode.Name, Width = NameWidth });
+        _name = new TextBox
+        {
+            Text = draft?.Name ?? mode.Name,
+            FontSize = Ui.SizeOf(TextRole.Title2),
+            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+            Foreground = Sheet.PrimaryBrush,
+            BorderThickness = new Thickness(0),
+            CornerRadius = new CornerRadius(Sheet.ControlRadius),
+            Padding = new Thickness(Space.S, Space.XS, Space.S, Space.XS),
+            // Its text where the name of a built-in mode stands, the fill round it past it; as wide as the name.
+            Margin = new Thickness(-Space.S, 0, 0, 0),
+            MinWidth = NameMinWidth,
+            MinHeight = ModePage.HeadHeight,
+            HorizontalAlignment = HorizontalAlignment.Left,
+        };
+        Stage.Bare(_name, Sheet.Primary);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_name, L("名称", "Name"));
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(_name, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
+        ToolTipService.SetToolTip(_name, L("点一下改名", "Click to rename"));
         _nameCount.VerticalAlignment = VerticalAlignment.Center;
         _instruction = new TextBox
         {
@@ -111,96 +121,95 @@ internal sealed class ModeEditor : UserControl
             AcceptsReturn = true,
             TextWrapping = TextWrapping.Wrap,
             Text = draft?.Instruction ?? mode.Instruction,
+            FontSize = Ui.SizeOf(TextRole.Reading),
+            Foreground = Sheet.PrimaryBrush,
             PlaceholderText = L("例如：把我说的话写成一封回复邮件", "For example: turn what I said into a reply email"),
             CornerRadius = new CornerRadius(Sheet.ControlRadius),
+            BorderThickness = new Thickness(0),
             Padding = new Thickness(Space.S),
-            Height = InstructionHeight,
+            Margin = new Thickness(-Space.S, 0, -Space.S, 0),
+            MinHeight = InstructionMinHeight,
         };
-        ScrollViewer.SetVerticalScrollBarVisibility(_instruction, ScrollBarVisibility.Auto);
+        Stage.Bare(_instruction, Sheet.Primary);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_instruction, L("指令", "Instruction"));
         _name.TextChanged += (_, _) => Save();
         _instruction.TextChanged += (_, _) => Save();
+        // Enter ends the name, as it does a file's.
+        _name.KeyDown += (_, e) =>
+        {
+            if (e.Key != Windows.System.VirtualKey.Enter) return;
+            e.Handled = true;
+            _instruction.Focus(FocusState.Programmatic);
+        };
 
-        // What it does.
-        var text = new CardSection { Title = ModePage.Does };
+        // Its name, its switch and its menu.
+        _on = ModePage.Switch(mode.Name, mode.IsOn, on => _settings.SetCustomModeOn(Id, on));
+        var more = new Button
+        {
+            Content = Ui.Icon(Glyphs.More, IconSize.Medium, Sheet.PrimaryBrush), Padding = new Thickness(Space.S, 0, Space.S, 0), MinWidth = 0, Flyout = menu,
+        };
+        Ui.Label(more, L("更多操作", "More actions"));
+        var head = new StackPanel { Children = { ModePage.Head(_name, _nameCount, _on, more), _nameProblem } };
         _starterSample = ModeSamples.Starter(mode);
-        text.Lead = _sample;
-        var nameRow = new CardRow
+        _trial = new TryIt(window, null, mode.Id);
+
+        // The instruction, with what else teaches the mode at the end of its line: its examples, and who is speaking (WO-186).
+        var examples = new ModeExamplesSection(mode.Id);
+        var links = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.L, Children = { examples.Link, AboutMeText.Link(_settings, anchor => _window.Land(anchor)) } };
+        foreach (var link in links.Children.OfType<Button>())
         {
-            Title = L("名称", "Name"),
-            Trailing = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Sheet.ControlGap, Children = { _nameCount, _name } },
-        };
-        text.Body.Add(new StackPanel { Children = { nameRow, _nameProblem } });
-        var head = new Grid
+            // No taller than the title.
+            link.MinHeight = 0;
+            link.Height = 20;
+        }
+        var instruction = new CardSection { Title = L("指令", "Instruction"), Accessory = links };
+        _instructionCount.HorizontalAlignment = HorizontalAlignment.Right;
+        instruction.Body.Add(new StackPanel
         {
-            ColumnSpacing = Sheet.ControlGap,
-            ColumnDefinitions =
-            {
-                new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }, new ColumnDefinition { Width = GridLength.Auto },
-                new ColumnDefinition { Width = GridLength.Auto },
-            },
-        };
-        head.Children.Add(Ui.Text(L("指令", "Instruction"), TextRole.RowTitle, Sheet.PrimaryBrush));
-        Grid.SetColumn(_instructionCount, 1);
-        _instructionCount.VerticalAlignment = VerticalAlignment.Center;
-        head.Children.Add(_instructionCount);
-        // Who is speaking, which the instruction can call for (WO-186); no taller than the label.
-        var aboutMe = AboutMeText.Link(_settings, anchor => _window.Land(anchor));
-        aboutMe.MinHeight = 0;
-        aboutMe.Height = Space.L + Space.XS;
-        Grid.SetColumn(aboutMe, 2);
-        head.Children.Add(aboutMe);
-        text.Body.Add(new StackPanel
-        {
-            Spacing = Space.S,
-            Padding = new Thickness(0, Space.M, 0, Space.M),
-            // WO-137: its edges fade where there's more text past them, as the HUD's long answer and macOS' box do.
-            Children = { head, EditorFade.Around(_instruction), _instructionProblem, new ModeExamplesSection(mode.Id) },
+            Spacing = Space.XS,
+            Padding = new Thickness(0, Space.S, 0, Space.S),
+            Children = { _instruction, _instructionProblem, _instructionCount },
         });
-        _trial = new TryIt(window, mode.Id);
-        _trial.Answered = pair =>
-        {
-            _tried = pair;
-            if (_settings.CustomModeById(Id) is { } now) ShowSample(now);
-        };
-        text.Body.Add(_trial);
 
         // How it runs.
-        var options = new CardSection { Title = ModePage.Runs };
-        _on = GeneralPage.Toggle(mode.IsOn, on => _settings.SetCustomModeOn(Id, on));
-        options.Body.Add(new CardRow { Title = L("开", "On"), Trailing = _on });
+        var runs = new RunsCard { Title = ModePage.Runs };
         _keyRow = new CardRow { Title = L("按键", "Key"), Help = L("按住说话，松开后运行这个模式", "Hold to speak; let go to run the mode") };
-        options.Body.Add(new StackPanel { Children = { _keyRow, _keyProblem } });
+        runs.Add(new StackPanel { Children = { _keyRow, _keyProblem } });
         _digits = GeneralPage.Toggle(_settings.ModeDigits, on => _settings.ModeDigits = on);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_digits, _digitCard.Title);
         _digitCard.Trailing = new StackPanel
         {
             Orientation = Orientation.Horizontal, Spacing = Sheet.ControlGap, Children = { _digitKeys, _digits },
         };
-        options.Body.Add(_digitCard);
-        _addApp = new DropDownButton { Content = L("添加应用", "Add app") };
-        _addApp.Flyout = AddAppMenu();
-        _appsRow = new CardRow { Title = L("运行于", "Runs in"), DetailBelow = true, Trailing = _addApp };
-        options.Body.Add(new StackPanel { Children = { _appsRow, _chips } });
+        runs.Add(_digitCard);
         _context = ContextBox();
-        options.Body.Add(new CardRow { Title = L("上下文", "Context"), Help = ContextHelp, Trailing = _context });
-
+        runs.Add(new CardRow { Title = L("上下文", "Context"), Help = ContextHelp, Trailing = _context });
         _modelName.MaxWidth = ModelMax;
         _modelName.MaxLines = 1;
         _modelName.TextWrapping = TextWrapping.NoWrap;
         _modelName.TextTrimming = TextTrimming.CharacterEllipsis;
         _modelButton = new DropDownButton { Content = _modelName };
         _modelRow = new CardRow { Title = L("模型", "Model"), Help = ModelHelp, DetailBelow = true, Trailing = _modelButton };
-        options.Body.Add(new StackPanel { Children = { _modelRow, _modelNote } });
-        var deleteLink = Sheet.Link(L("删除模式", "Delete mode"), delete);
-        deleteLink.HorizontalAlignment = HorizontalAlignment.Left;
-        options.Body.Add(new Grid { MinHeight = Sheet.RowMinHeight, Children = { deleteLink } });
+        runs.Add(new StackPanel { Children = { _modelRow, _modelNote } });
+        _addApp = new DropDownButton { Content = L("添加应用", "Add app") };
+        _addApp.Flyout = AddAppMenu();
+        _appsRow = new CardRow
+        {
+            Title = L("运行于", "Runs in"), DetailBelow = true,
+            Trailing = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S, Children = { _fewApps, _addApp } },
+        };
+        // Inside the panel the row doesn't reach them.
+        Sheet.Shape(_addApp);
+        Sheet.Shape(_digits);
+        CardRow.AlignSwitchEdge(_digits);
+        runs.Add(new StackPanel { Children = { _appsRow, _chips } }, wide: true);
 
+        var pane = ModePage.Pane(head, _use, new LandingBlock(_trial, TryIt.Title), new StackPanel { Children = { instruction, examples } }, runs);
         _picker = new ModelPicker(_sameAsCleanUp.Button);
-        var optionsSide = new Grid { Children = { options } };
+        var page = new Grid { Children = { pane } };
         if (UISnapshots.Active && ShowsPickerInSnapshots)
         {
-            optionsSide.Children.Add(SamplePicker());
+            page.Children.Add(SamplePicker());
         }
         else
         {
@@ -218,7 +227,7 @@ internal sealed class ModeEditor : UserControl
             flyout.Opened += (_, _) => _ = OpenPicker();
             _modelButton.Flyout = flyout;
         }
-        Content = new ModeColumns { Children = { text, optionsSide } };
+        Content = page;
         Count();
         Refresh();
         // What waited may be valid by now: the mode that had the name is gone.
@@ -236,7 +245,20 @@ internal sealed class ModeEditor : UserControl
         ShowDigit();
         ShowApps();
         ShowModel(mode);
-        ShowSample(mode);
+        ShowUse(mode);
+        _trial.ShowSample(ModeSamples.Tried(mode.Examples, _starterSample));
+    }
+
+    /// <summary>How to run it: the digit while a dictation runs, or else its own key, or else how to give it one.</summary>
+    private void ShowUse(CustomMode mode)
+    {
+        var hold = _settings.Hotkey.DisplayName;
+        var own = _settings.SlotOf(Id) is { } slot && ShortcutActions.CustomMode(slot) is { } action ? _settings.Shortcut(action)?.DisplayName : null;
+        _use.Text = !mode.IsOn ? L("已关闭：按键和应用都不会运行它。", "It's off: neither its keys nor its apps run it.")
+            : _settings.ModeDigits && ModeDigits.DigitFor(Id, _settings.CustomModes) is { } digit
+                ? L($"按住 {hold} 说话时按 {digit}，这一段就按这个模式写。", $"Hold {hold} and speak, press {digit}, and the text is written this way.")
+            : own is not null ? L($"按住 {own} 说话，松开后按这个模式写好并插入。", $"Hold {own} and speak; let go, and the text goes in, written this way.")
+            : L("给它一个按键，或者选一个用它的应用。", "Give it a key, or an app that uses it.");
     }
 
     /// <summary>
@@ -273,8 +295,6 @@ internal sealed class ModeEditor : UserControl
     /// <summary>A TextBox's text with its lines as they're kept.</summary>
     private static string Lines(string text) => text.Replace("\r\n", "\n").Replace('\r', '\n');
 
-    private void ShowSample(CustomMode mode) => _sample.Show(ModeSamples.Own(mode.Examples, _tried, _starterSample));
-
     /// <summary>Shows the mode's key's controls, and why the key just recorded was refused (null: it wasn't).</summary>
     public void ShowKey(UIElement controls, string? problem)
     {
@@ -282,7 +302,7 @@ internal sealed class ModeEditor : UserControl
         ModePage.Show(_keyProblem, problem);
     }
 
-    /// <summary>Esc stops a trial under way before it goes back; false when there's none.</summary>
+    /// <summary>Esc stops a trial under way before anything else; false when there's none.</summary>
     public bool StopTrial() => _trial.Stop();
 
     // MARK: - What it does
@@ -291,6 +311,7 @@ internal sealed class ModeEditor : UserControl
     {
         _nameCount.Text = ShortcutPage.Counter(TextMetrics.CharacterCount(_name.Text), CustomModes.NameLimit, 20) ?? "";
         _instructionCount.Text = ShortcutPage.Counter(TextMetrics.CharacterCount(_instruction.Text), CustomModes.InstructionLimit, 1_200) ?? "";
+        _instructionCount.Visibility = _instructionCount.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     /// <summary>Keeps what was typed, each field by itself; one that isn't valid says why, and waits in <see cref="Drafts"/> (WO-177).</summary>
@@ -324,9 +345,13 @@ internal sealed class ModeEditor : UserControl
         _appsRow.Subtitle = apps.Count == 0 ? AppsExplanation : null;
         _appsRow.Help = apps.Count == 0 ? null : AppsExplanation;
         _chips.Children.Clear();
-        _chips.Visibility = apps.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        _fewApps.Children.Clear();
+        // One, or two short ones, on the row itself; more of them on lines of their own under it.
+        var few = apps.Count <= 1 || (apps.Count == 2 && apps.Sum(app => app.Name.Length) <= 24);
+        _fewApps.Visibility = few && apps.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        _chips.Visibility = few ? Visibility.Collapsed : Visibility.Visible;
         var (shown, more) = ModeApps.Shown(apps, ModeApps.ShownLimit);
-        foreach (var app in shown) _chips.Children.Add(AppChip(app));
+        foreach (var app in shown) (few ? (Panel)_fewApps : _chips).Children.Add(AppChip(app));
         if (more > 0) _chips.Children.Add(Sheet.Link(L($"还有 {more} 个", $"and {more} more") + " ›", OpenApps));
     }
 
@@ -499,8 +524,8 @@ internal sealed class ModeEditor : UserControl
         if (chosen != mode) _settings.UpdateCustomMode(chosen);
     }
 
-    /// <summary>The picker as the pictures show it: in the page, beside its row, over the instruction.</summary>
-    private Canvas SamplePicker()
+    /// <summary>The picker as the pictures show it: in the page, over the model's row and what's above it.</summary>
+    private Border SamplePicker()
     {
         var panel = new Border
         {
@@ -509,13 +534,14 @@ internal sealed class ModeEditor : UserControl
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(Sheet.PanelRadius),
             Padding = new Thickness(Space.M),
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Top,
+            Margin = new Thickness(0, 2 * Space.XXXL, 0, 0),
             Child = _picker,
         };
-        Canvas.SetLeft(panel, -(ModelPicker.PickerWidth + 3 * Space.M));
-        Canvas.SetTop(panel, Space.XXXL);
         _picker.SetModels(ModelLists.Sample ?? []);
         _picker.Open(OwnModel(), _settings.PolishProvider);
-        return new Canvas { Children = { panel } };
+        return panel;
     }
 
     /// <summary>A choice over the picker's models ("Same as clean-up"): a tick while it's the choice, its title, and the model it is under it.</summary>

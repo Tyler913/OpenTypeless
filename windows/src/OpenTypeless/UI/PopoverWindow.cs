@@ -1506,7 +1506,7 @@ public sealed class PopoverWindow : Window
     /// "Wed", "Dec 4", "Dec 25, 2025"; in German "21:04", "Gestern", "Mi", "4. Dez", in Chinese "21:04", "昨天", "周三",
     /// "12月4日".
     /// </summary>
-    private static string Stamp(DateTimeOffset date)
+    internal static string Stamp(DateTimeOffset date)
     {
         var culture = Formatting.DateCulture;
         var dates = culture.DateTimeFormat;

@@ -10,16 +10,70 @@ using TypelessCore;
 namespace OpenTypeless.UI;
 
 /// <summary>
-/// The page every mode opens, the built-in ones (<see cref="BuiltInPage"/>, WO-194) and the speaker's own
-/// (<see cref="ModeEditor"/>), in Modes' place: what the mode does on the left and how it runs on the right
-/// (<see cref="ModeColumns"/>), the way back and the mode's name where the title stands (<see cref="ShortcutPage"/>). As
+/// The parts every mode's pane has (4.0, WO-216), the built-in ones (<see cref="BuiltInPage"/>) and the speaker's own
+/// (<see cref="ModeEditor"/>): its name with its switch, what it's for in a line, its stage (<see cref="TryIt"/>), what belongs
+/// to it alone, and how it runs (<see cref="RunsCard"/>). On the right of Modes (<see cref="ShortcutPage"/>), one at a time. As
 /// macOS' <c>ModePage</c>.
 /// </summary>
 internal static class ModePage
 {
-    /// <summary>The names of the page's two sides.</summary>
-    public static string Does => L("做什么", "What it does");
+    /// <summary>The name of the last card.</summary>
     public static string Runs => L("怎么运行", "How it runs");
+
+    /// <summary>The height of the pane's first line, whose name stands on the list's title's.</summary>
+    public const double HeadHeight = 36;
+
+    /// <summary>The pane's parts one under the other.</summary>
+    public static StackPanel Pane(FrameworkElement head, TextBlock use, params FrameworkElement[] parts)
+    {
+        use.Margin = new Thickness(0, 0, 0, Space.L);
+        var pane = new StackPanel { Children = { head, use } };
+        for (var i = 0; i < parts.Length; i++)
+        {
+            if (i > 0) parts[i].Margin = new Thickness(0, 20, 0, 0);
+            pane.Children.Add(parts[i]);
+        }
+        return pane;
+    }
+
+    /// <summary>What the mode is for, under its name.</summary>
+    public static TextBlock UseLine() => Ui.Text("", TextRole.RowTitle, Sheet.SecondaryBrush, wrap: true);
+
+    /// <summary>The pane's first line: the mode's name, and what acts on the whole mode at its end.</summary>
+    public static Grid Head(FrameworkElement name, params FrameworkElement[] end)
+    {
+        var controls = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Sheet.ControlGap, VerticalAlignment = VerticalAlignment.Center };
+        foreach (var control in end)
+        {
+            if (control is Control shaped) Sheet.Shape(shaped);
+            controls.Children.Add(control);
+        }
+        name.VerticalAlignment = VerticalAlignment.Center;
+        Grid.SetColumn(controls, 1);
+        return new Grid
+        {
+            MinHeight = HeadHeight, ColumnSpacing = Space.M,
+            ColumnDefinitions = { new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }, new ColumnDefinition { Width = GridLength.Auto } },
+            Children = { name, controls },
+        };
+    }
+
+    /// <summary>A built-in mode's name, or Keys, with its "?".</summary>
+    public static Grid Name(string title, string? help)
+    {
+        var name = Ui.Text(title, TextRole.Title2, Sheet.PrimaryBrush);
+        name.VerticalAlignment = VerticalAlignment.Center;
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(name, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
+        return TextRow.Before(name, help is null ? null : new HelpTip(help, title) { VerticalAlignment = VerticalAlignment.Center }, Space.S);
+    }
+
+    /// <summary>The mode's switch beside its name; its track ends where the cards do.</summary>
+    public static ToggleSwitch Switch(string mode, bool on, Action<bool> set)
+    {
+        var toggle = GeneralPage.Toggle(on, set);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(toggle, mode);
+        return toggle;
+    }
 
     /// <summary>The width of a pop-up of short choices at a row's end (round 9 §4.0).</summary>
     public const double ShortPickerWidth = 160;
@@ -59,46 +113,6 @@ internal static class ModePage
     }
 }
 
-/// <summary>
-/// What the mode does, about 60 %, beside how it runs; under <see cref="Sheet.TwoColumnsFrom"/> one under the other, what
-/// it does first. Its two children, in that order. As macOS' <c>ModeColumns</c>.
-/// </summary>
-internal sealed class ModeColumns : Panel
-{
-    /// <summary>The left side's share of two; the rest is how it runs.</summary>
-    private const double DoesShare = 0.58;
-
-    private static (double Does, double Runs, bool Two) Sides(double width)
-    {
-        if (width < Sheet.TwoColumnsFrom) return (width, width, false);
-        var does = Math.Round((width - Sheet.Gutter) * DoesShare);
-        return (does, width - Sheet.Gutter - does, true);
-    }
-
-    protected override Windows.Foundation.Size MeasureOverride(Windows.Foundation.Size availableSize)
-    {
-        if (Children.Count != 2) return new Windows.Foundation.Size(0, 0);
-        var width = double.IsInfinity(availableSize.Width) ? Sheet.ColumnMax : availableSize.Width;
-        var (does, runs, two) = Sides(width);
-        Children[0].Measure(new Windows.Foundation.Size(does, double.PositiveInfinity));
-        Children[1].Measure(new Windows.Foundation.Size(runs, double.PositiveInfinity));
-        var first = Children[0].DesiredSize.Height;
-        var second = Children[1].DesiredSize.Height;
-        return new Windows.Foundation.Size(width, two ? Math.Max(first, second) : first + Space.XL + second);
-    }
-
-    protected override Windows.Foundation.Size ArrangeOverride(Windows.Foundation.Size finalSize)
-    {
-        if (Children.Count != 2) return finalSize;
-        var (does, runs, two) = Sides(finalSize.Width);
-        var first = Children[0].DesiredSize.Height;
-        Children[0].Arrange(new Windows.Foundation.Rect(0, 0, does, first));
-        Children[1].Arrange(two ? new Windows.Foundation.Rect(does + Sheet.Gutter, 0, runs, Children[1].DesiredSize.Height)
-                                : new Windows.Foundation.Rect(0, first + Space.XL, runs, Children[1].DesiredSize.Height));
-        return finalSize;
-    }
-}
-
 /// <summary>Something on a card that's landed on but isn't a <see cref="CardRow"/>: its content over the soft selection.</summary>
 internal sealed class LandingBlock : Grid
 {
@@ -116,37 +130,17 @@ internal sealed class LandingBlock : Grid
 }
 
 /// <summary>
-/// How a built-in mode is used, in one line under its sample (WO-201); everything else about it is in the "?" beside "What it
-/// does". As macOS' <c>ModeUse</c>.
-/// </summary>
-internal sealed class ModeUse : UserControl
-{
-    private readonly TextBlock _line = Ui.Text("", TextRole.RowTitle, Sheet.PrimaryBrush, wrap: true);
-
-    public ModeUse()
-    {
-        IsTabStop = false;
-        Content = new Grid { Padding = new Thickness(0, Space.M, 0, Space.M), Children = { _line } };
-    }
-
-    public void Show(string line)
-    {
-        if (_line.Text != line) _line.Text = line;
-    }
-}
-
-/// <summary>
-/// A built-in mode's page (WO-194: Dictate, Ask, Edit selection and Translate; the last two were folds under their rows).
-/// Drawn once and kept while <see cref="ShortcutPage"/> draws itself again: <see cref="Refresh"/> follows the settings, and the
-/// page gives it the key's controls (<see cref="ShowKey"/>), which are its recorders'.
+/// A built-in mode's pane (WO-194: Dictate, Ask, Edit selection and Translate). Drawn once and kept while
+/// <see cref="ShortcutPage"/> draws itself again: <see cref="Refresh"/> follows the settings, and the page gives it the key's
+/// controls (<see cref="ShowKey"/>), which are its recorders'.
 /// </summary>
 internal abstract class BuiltInPage : UserControl
 {
     protected readonly AppSettings Settings = AppSettings.Shared;
     protected readonly SettingsWindow Window;
-    /// <summary>What the mode does, and how it runs.</summary>
-    protected readonly CardSection Does = new() { Title = ModePage.Does };
-    protected readonly CardSection Runs = new() { Title = ModePage.Runs };
+    protected readonly TryIt Trial;
+    protected readonly TextBlock Use = ModePage.UseLine();
+    protected readonly RunsCard Runs = new() { Title = ModePage.Runs };
     private readonly CardRow _keyRow = new() { Title = L("按键", "Key") };
     private readonly StackPanel _keyNotes = new();
     /// <summary>The clean-up's model, which answers in every built-in mode (WO-201), and the way to where it's set.</summary>
@@ -159,7 +153,7 @@ internal abstract class BuiltInPage : UserControl
         Window = window;
         Mode = mode;
         IsTabStop = false;
-        Content = new ModeColumns { Children = { Does, Runs } };
+        Trial = new TryIt(window, mode);
         _model = new CardRow
         {
             // "Clean-up model" in Dictate alone; the others clean nothing up (WO-223).
@@ -169,6 +163,11 @@ internal abstract class BuiltInPage : UserControl
                                   () => Window.Land(new SettingsAnchor(SettingsPage.AI, ModelsPage.CleanUpTitle, ModelsPage.ModelTitle))),
         };
     }
+
+    /// <summary>Puts the pane together: its name with its "?" and what stands at its end, the line, the stage, and what comes under it.</summary>
+    protected void Build(string? help, FrameworkElement? onSwitch, params FrameworkElement[] own) =>
+        Content = ModePage.Pane(ModePage.Head(ModePage.Name(Mode.Title(), help), onSwitch is null ? [] : [onSwitch]), Use,
+                                [new LandingBlock(Trial, TryIt.Title), .. own, Runs]);
 
     /// <summary>The clean-up's model's row, which <see cref="ShowModel"/> fills.</summary>
     protected CardRow ModelRow => _model;
@@ -181,7 +180,7 @@ internal abstract class BuiltInPage : UserControl
             : L("关闭整理时不使用", "Not used while clean-up is off");
     }
 
-    /// <summary>The page of <paramref name="mode"/>.</summary>
+    /// <summary>The pane of <paramref name="mode"/>.</summary>
     public static BuiltInPage For(HomeMode mode, SettingsWindow window) => mode switch
     {
         HomeMode.Dictate => new DictatePage(window),
@@ -193,10 +192,10 @@ internal abstract class BuiltInPage : UserControl
     /// <summary>Follows the settings.</summary>
     public abstract void Refresh();
 
-    /// <summary>Esc stops a trial under way before it goes back; false when there's none.</summary>
-    public virtual bool StopTrial() => false;
+    /// <summary>Esc stops a trial under way before anything else; false when there's none.</summary>
+    public bool StopTrial() => Trial.Stop();
 
-    /// <summary>The page is left.</summary>
+    /// <summary>The pane is left.</summary>
     public virtual void Close() { }
 
     /// <summary>The key's row, with what's wrong with the key under it, for a mode whose key is set here.</summary>
@@ -222,19 +221,16 @@ internal abstract class BuiltInPage : UserControl
         Add(caution, Sheet.SecondaryBrush);
     }
 
-    /// <summary>What a landing on <paramref name="row"/> lands on, once the page is laid out: a <see cref="LandingBlock"/> or a <see cref="CardRow"/>.</summary>
+    /// <summary>What a landing on <paramref name="row"/> lands on, once the pane is laid out: a <see cref="LandingBlock"/> or a <see cref="CardRow"/>.</summary>
     public FrameworkElement? Find(string row) =>
         (FrameworkElement?)PageBase.Descendants<LandingBlock>(this).FirstOrDefault(block => block.Spoken == row)
         ?? PageBase.Descendants<CardRow>(this).FirstOrDefault(card => card.Title == row && card.ActualHeight > 0);
-
-    /// <summary>The switch the mode's row has too.</summary>
-    protected static CardRow OnRow(ToggleSwitch toggle) => new() { Title = L("开", "On"), Trailing = toggle };
 
     /// <summary>The keys that, pressed while the dictation shortcut is held, switch a dictation to the mode.</summary>
     protected static ComboBox ChordBox(Func<TranslationChord> chosen, Action<TranslationChord> choose)
     {
         var chords = TranslationChords.All;
-        var box = new ComboBox { Width = ModePage.ShortPickerWidth };
+        var box = new ComboBox { MinWidth = 0 };
         foreach (var option in chords) box.Items.Add(option.Label());
         box.SelectedIndex = Math.Max(0, Array.IndexOf(chords, chosen()));
         box.SelectionChanged += (_, _) =>
@@ -261,93 +257,216 @@ internal abstract class BuiltInPage : UserControl
 }
 
 /// <summary>
-/// Dictate: its sample, the strengths and a trial on the left (<see cref="DictateStrength"/>, <see cref="TryIt"/>); on
-/// the right its key (the Dictation shortcut's control), the model that cleans up, set on AI providers, and the way to About
-/// me and the writing style.
+/// Dictate: the stage with what the chosen strength drops and adds, the strengths where a mode of one's own has its instruction
+/// (<see cref="DictateStrength"/>), and how it runs: its key (the Dictation shortcut's control), the model that cleans up, set in
+/// Settings, and the way to the preferences and the writing style.
 /// </summary>
 internal sealed class DictatePage : BuiltInPage
 {
     private readonly DictateStrength _strength = new();
-    private readonly TryIt _trial;
 
     public DictatePage(SettingsWindow window) : base(window, HomeMode.Dictate)
     {
-        _trial = new TryIt(window);
-        Does.Lead = _strength.Sample;
-        Does.Body.Add(new LandingBlock(_strength, UiLines.StrengthTitle));
-        Does.Body.Add(new LandingBlock(_trial, L("在这里试试", "Try it here")));
-
-        Runs.Body.Add(KeyRow(ShortcutPage.DictationKeyHelp));
-        Runs.Body.Add(ModelRow);
+        _strength.Changed = ShowSample;
+        Trial.KeepRoomFor(PolishStrengths.All.Select(StrengthText.Result));
+        var strength = new CardSection { Title = UiLines.StrengthTitle, Help = StrengthText.Help };
+        strength.Body.Add(new LandingBlock(_strength, UiLines.StrengthTitle));
+        Runs.Add(KeyRow(ShortcutPage.DictationKeyHelp));
+        Runs.Add(ModelRow);
         var style = Sheet.Link(L("你的偏好和风格", "Your preferences and style") + " ›", () => Window.Navigate(SettingsPage.You));
         style.HorizontalAlignment = HorizontalAlignment.Left;
-        Runs.Body.Add(new Grid { MinHeight = Sheet.RowMinHeight, Children = { style } });
+        Runs.Add(new Grid { MinHeight = Sheet.RowMinHeight, Children = { style } }, wide: true);
+        Build(null, null, strength);
         Refresh();
+    }
+
+    private void ShowSample()
+    {
+        Trial.ShowSample(new ModeSample(UiLines.StrengthSampleRaw, StrengthText.Result(Settings.PolishStrength)));
+        Trial.MarkSample();
     }
 
     public override void Refresh()
     {
+        Use.Text = L($"按住 {Settings.Hotkey.DisplayName} 说话，松开后整理好的文字插入到光标处。",
+                     $"Hold {Settings.Hotkey.DisplayName} and speak; let go, and the text goes in at the cursor, cleaned up.");
         _strength.Refresh();
+        ShowSample();
         ShowModel(isAsked: Settings.PolishStrength != PolishStrength.Off);
     }
-
-    public override bool StopTrial() => _trial.Stop();
 }
 
-/// <summary>Ask: its sample and how it's used, and its key, which is its switch too.</summary>
+/// <summary>Ask: the stage with a question and its answer, what was asked lately (<see cref="AskedLately"/>), and its key, which is its switch too.</summary>
 internal sealed class AskPage : BuiltInPage
 {
-    private readonly ModeUse _use = new();
+    /// <summary>A question's row, two lines of it.</summary>
+    private const double RowHeight = 52;
+
+    private readonly CardSection _asked = new();
+    private readonly List<Button> _askedRows = [];
+    private readonly CardRow _aboutMe;
+    /// <summary>What the card shows now, so it's drawn again only when it changes.</summary>
+    private IReadOnlyList<AskedLately.Asked>? _shown;
+
+    /// <summary>The questions the pictures show (<c>modes-ask-&lt;lang&gt;.png</c>), so they don't depend on what History holds; null: History's.</summary>
+    internal static IReadOnlyList<(AskedLately.Asked Entry, string Stamp)>? Sample { get; set; }
 
     public AskPage(SettingsWindow window) : base(window, HomeMode.Ask)
     {
-        Does.Help = ShortcutAction.Ask.Subtitle();
-        var sample = new FixedModeSample();
-        sample.Show(ModeSamples.Ask);
-        Does.Lead = sample;
-        Does.Body.Add(_use);
-        Runs.Body.Add(KeyRow());
-        Runs.Body.Add(ModelRow);
+        Trial.ShowSample(ModeSamples.AskNext, after: ModeSamples.Ask);
+        _asked.Accessory = History();
+        _aboutMe = new CardRow { Title = AboutMeText.Heading, Help = AboutMeText.Caption };
+        Runs.Add(KeyRow());
+        Runs.Add(ModelRow);
+        Runs.Add(_aboutMe);
+        var selected = Ui.Text(L("有选中就一起问", "Goes with the question"), TextRole.Detail, Sheet.SecondaryBrush);
+        Runs.Add(new CardRow
+        {
+            Title = L("选中的文字", "Selected text"),
+            Help = L("提问时如果选中了文字，问题就是关于它的；选中的文字会一起发给整理服务商，不会被替换。",
+                     "When some text is selected as you ask, the question is about it: it goes to the clean-up provider with the question, and is never replaced."),
+            Trailing = selected,
+        });
+        Build(ShortcutAction.Ask.Subtitle(), null, _asked);
         Refresh();
+        HistoryStore.Shared.Changed += ShowAsked;
+    }
+
+    private Button History()
+    {
+        var link = Sheet.Link(SettingsPage.History.Title() + " ›", () => Window.Navigate(SettingsPage.History));
+        link.MinHeight = 0;
+        link.Height = 20;
+        return link;
     }
 
     public override void Refresh()
     {
         // With its key while it has one.
-        _use.Show(Settings.Shortcut(ShortcutAction.Ask)?.DisplayName is { } key
-            ? L($"按住 {key} 说出问题，答案显示在胶囊上方。", $"Hold {key} and ask a question; the answer shows above the capsule.")
-            : L("设一个按键，按住它说出问题，答案显示在胶囊上方。", "Set a key, hold it and ask a question; the answer shows above the capsule."));
+        Use.Text = Settings.Shortcut(ShortcutAction.Ask)?.DisplayName is { } key
+            ? L($"按住 {key} 说出问题，答案显示在胶囊上方。可以接着追问。", $"Hold {key} and ask; the answer shows above the capsule. You can follow up.")
+            : L("设一个按键，按住它说出问题，答案显示在胶囊上方。", "Set a key, hold it and ask a question; the answer shows above the capsule.");
         ShowModel();
+        var about = Settings.AboutMe;
+        var who = string.Join(" · ", new[] { about.Name, about.Work }.Where(text => text.Length > 0));
+        var link = Sheet.Link("", () => Window.Land(AboutMeText.Anchor));
+        // As much of it as there's room for in half a card.
+        var value = TrimAudit.Expected((TextBlock)link.Content);
+        value.Text = (who.Length > 0 ? who : about.Signs ? L("已填写", "Filled in") : L("填写你的名字", "Add your name")) + " ›";
+        value.MaxLines = 1;
+        value.MaxWidth = 160;
+        value.TextTrimming = TextTrimming.CharacterEllipsis;
+        if (who.Length > 0) ToolTipService.SetToolTip(link, who);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(link, AboutMeText.Heading);
+        _aboutMe.Trailing = link;
+        ShowAsked();
     }
+
+    private void ShowAsked()
+    {
+        var entries = UISnapshots.Active ? Sample?.Select(sample => sample.Entry).ToList() ?? []
+            : AskedLately.Questions(HistoryStore.Shared.Records.Select(record =>
+                new AskedLately.Candidate(record.Id, record.Status.PruningKind(), record.Kind, record.RawText, record.Answer, record.Date)),
+                isKept: Settings.HistoryRetention != HistoryRetention.None);
+        if (_shown is { } shown && shown.SequenceEqual(entries)) return;
+        _shown = entries;
+        _asked.Title = entries.Count > 0 ? L("最近问过", "Asked lately") : L("可以这样问", "What to ask");
+        foreach (var row in _askedRows) _asked.Body.Remove(row);
+        _askedRows.Clear();
+        for (var i = 0; i < entries.Count; i++) _askedRows.Add(Question(entries[i], Stamp(entries[i], i)));
+        if (entries.Count == 0) _askedRows.AddRange(AskedLately.Examples.Select(Example));
+        foreach (var row in _askedRows) _asked.Body.Add(row);
+    }
+
+    private static string Stamp(AskedLately.Asked entry, int index) =>
+        UISnapshots.Active ? Sample![index].Stamp : PopoverWindow.Stamp(entry.Date);
+
+    /// <summary>A question and its answer, a line each; a press opens it in History.</summary>
+    private Button Question(AskedLately.Asked entry, string stamp)
+    {
+        var question = OneLine(entry.Question, TextRole.Body, Sheet.PrimaryBrush);
+        var answer = OneLine(entry.Answer, TextRole.Detail, Sheet.SecondaryBrush);
+        var when = Ui.Text(stamp, TextRole.Detail, Sheet.SecondaryBrush);
+        when.Margin = new Thickness(0, 2, 0, 0);
+        Grid.SetColumn(when, 1);
+        var texts = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { question, answer } };
+        var row = Row(new Grid
+        {
+            ColumnSpacing = Space.M,
+            ColumnDefinitions = { new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }, new ColumnDefinition { Width = GridLength.Auto } },
+            Children = { texts, when },
+        }, RowHeight, () =>
+        {
+            Window.Navigate(SettingsPage.History);
+            Window.ShowInHistory(entry.Id);
+        });
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(row, $"{entry.Question}, {stamp}");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(row, entry.Answer);
+        return row;
+    }
+
+    /// <summary>Something to ask, before the first question: a press puts it in the stage's field.</summary>
+    private Button Example(string question)
+    {
+        var text = Ui.Text(question, TextRole.RowTitle, Sheet.PrimaryBrush, wrap: true);
+        text.VerticalAlignment = VerticalAlignment.Center;
+        var row = Row(text, Sheet.RowMinHeight, () => Trial.Fill(question));
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(row, question);
+        return row;
+    }
+
+    private static TextBlock OneLine(string text, TextRole role, Brush brush)
+    {
+        var block = TrimAudit.Expected(Ui.Text(text, role, brush));
+        block.MaxLines = 1;
+        block.TextTrimming = TextTrimming.CharacterEllipsis;
+        return block;
+    }
+
+    /// <summary>A row of the card that's a button; its fill under the pointer reaches past the row's ends, as a landing's does.</summary>
+    private static Button Row(UIElement content, double height, Action click)
+    {
+        var button = new Button
+        {
+            Content = content,
+            MinHeight = height,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            CornerRadius = new CornerRadius(Sheet.ControlRadius),
+            Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+            BorderThickness = new Thickness(0),
+            Margin = new Thickness(-Space.S, 0, -Space.S, 0),
+            Padding = new Thickness(Space.S, Space.XS, Space.S, Space.XS),
+        };
+        button.Click += (_, _) => click();
+        return button;
+    }
+
+    public override void Close() => HistoryStore.Shared.Changed -= ShowAsked;
 }
 
 /// <summary>
-/// Edit selection: its sample and how it's used on the left; its switch, and the key that, pressed while the dictation shortcut is held, makes
-/// the recording an instruction for the text selected in the app in front (see <see cref="SelectionCommand"/>), on the right.
+/// Edit selection: the stage with a text selected and how to change it, its switch, and the key that, pressed while the dictation
+/// shortcut is held, makes the recording an instruction for the text selected in the app in front (see <see cref="SelectionCommand"/>).
 /// </summary>
 internal sealed class EditPage : BuiltInPage
 {
-    private readonly ModeUse _use = new();
     private readonly ToggleSwitch _on;
     private readonly ComboBox _chord;
     private readonly CardRow _chordRow;
 
     public EditPage(SettingsWindow window) : base(window, HomeMode.EditSelection)
     {
-        _on = GeneralPage.Toggle(Settings.CommandModeEnabled, on => Settings.CommandModeEnabled = on);
+        _on = ModePage.Switch(Mode.Title(), Settings.CommandModeEnabled, on => Settings.CommandModeEnabled = on);
         _chord = ChordBox(() => Settings.CommandChord, chord => Settings.CommandChord = chord);
         _chordRow = ChordRow(_chord);
-        Does.Help = L("比如说“正式一点”“翻译成英文”或“修正语法”，松开后选中的文字就会被替换，可以用撤销恢复。问关于它的问题（“这是什么意思”），答案会显示并复制。没有选中文字时什么都不会改；密码框和终端不会被读取。",
-                      "Say for example “more formal”, “translate to English” or “fix the grammar”: when you let go, the selection is replaced, and Undo brings it back. Ask about it (“what does this mean”) and the answer is shown and copied. Nothing changes when no text is selected; password fields and terminals are never read.")
-            + "\n\n" + L("想问任何问题（选没选中文字都行），用「提问」，它有自己的按键。",
-                         "To ask about anything, selected or not, use Ask (its own key).");
-        var sample = new FixedModeSample();
-        sample.Show(ModeSamples.Edit);
-        Does.Lead = sample;
-        Does.Body.Add(_use);
-        Runs.Body.Add(OnRow(_on));
-        Runs.Body.Add(_chordRow);
-        Runs.Body.Add(ModelRow);
+        Trial.ShowSample(ModeSamples.Edit);
+        Runs.Add(_chordRow);
+        Runs.Add(ModelRow);
+        Build(L("比如说“正式一点”“翻译成英文”或“修正语法”，松开后选中的文字就会被替换，可以用撤销恢复。问关于它的问题（“这是什么意思”），答案会显示并复制。没有选中文字时什么都不会改；密码框和终端不会被读取。",
+                "Say for example “more formal”, “translate to English” or “fix the grammar”: when you let go, the selection is replaced, and Undo brings it back. Ask about it (“what does this mean”) and the answer is shown and copied. Nothing changes when no text is selected; password fields and terminals are never read.")
+              + "\n\n" + L("想问任何问题（选没选中文字都行），用「提问」，它有自己的按键。",
+                           "To ask about anything, selected or not, use Ask (its own key)."), _on);
         Refresh();
     }
 
@@ -358,35 +477,31 @@ internal sealed class EditPage : BuiltInPage
         _chordRow.Subtitle = Settings.CommandChordClashes ? L("和「翻译」的切换键相同，请换一个", "Translate uses this key too — pick another") : null;
         var hold = Settings.Hotkey.DisplayName;
         var key = Settings.CommandChord.Label();
-        _use.Show(L($"选中文字，按住 {hold} 再按一下 {key}，说出怎么改。", $"Select text, hold {hold}, press {key}, and say how to change it."));
+        Use.Text = L($"选中文字，按住 {hold} 再按一下 {key}，说出怎么改。", $"Select text, hold {hold}, press {key}, and say how to change it.");
         ShowModel();
     }
 }
 
 /// <summary>
-/// Translate: its sample, how it's used and the language translations go into (<see cref="TranslationSection"/>) on the left; its switch and
-/// the key pressed with the dictation key on the right.
+/// Translate: the stage with a sentence and its translation, its switch, and how it runs: the language translations go into
+/// (<see cref="TranslationSection"/>) first, then the key pressed with the dictation key.
 /// </summary>
 internal sealed class TranslatePage : BuiltInPage
 {
-    private readonly ModeUse _use = new();
     private readonly TranslationSection _languages = new();
-    private readonly FixedModeSample _sample = new();
     private readonly ToggleSwitch _on;
     private readonly ComboBox _chord;
 
     public TranslatePage(SettingsWindow window) : base(window, HomeMode.Translate)
     {
-        _on = GeneralPage.Toggle(Settings.TranslationEnabled, on => Settings.TranslationEnabled = on);
+        _on = ModePage.Switch(Mode.Title(), Settings.TranslationEnabled, on => Settings.TranslationEnabled = on);
         _chord = ChordBox(() => Settings.TranslationChord, chord => Settings.TranslationChord = chord);
-        Does.Help = L("说什么语言都可以。只需一次模型请求，和整理一样快；翻译不可用时，会改为插入整理后的原文。",
-                      "Speak in any language. It takes one model request, as quick as a clean-up. When the translation can't be used, the cleaned-up original goes in instead.");
-        Does.Lead = _sample;
-        Does.Body.Add(_use);
-        foreach (var row in _languages.Rows) Does.Body.Add(row);
-        Runs.Body.Add(OnRow(_on));
-        Runs.Body.Add(ChordRow(_chord));
-        Runs.Body.Add(ModelRow);
+        foreach (var row in _languages.Rows) Runs.Add(row);
+        Runs.Add(ChordRow(_chord));
+        Runs.Add(ModelRow);
+        Build(L("说什么语言都可以。只需一次模型请求，和整理一样快；翻译不可用时，会改为插入整理后的原文。",
+                "Speak in any language. It takes one model request, as quick as a clean-up. When the translation can't be used, the cleaned-up original goes in instead."),
+              _on);
         // The page isn't drawn again for a name typed in (it would take the field's focus); the sample follows it.
         Settings.PropertyChanged += OnLanguageTyped;
         Refresh();
@@ -397,7 +512,7 @@ internal sealed class TranslatePage : BuiltInPage
         if (e.PropertyName == nameof(AppSettings.TranslationOtherLanguage)) DispatcherQueue.TryEnqueue(ShowSample);
     }
 
-    private void ShowSample() => _sample.Show(ModeSamples.Translation(
+    private void ShowSample() => Trial.ShowSample(ModeSamples.Translation(
         Settings.TranslationLanguage == AppSettings.OtherTranslationLanguage ? Settings.TranslationOtherLanguage : Settings.TranslationLanguage));
 
     public override void Refresh()
@@ -407,7 +522,7 @@ internal sealed class TranslatePage : BuiltInPage
         _languages.Update();
         var hold = Settings.Hotkey.DisplayName;
         var key = Settings.TranslationChord.Label();
-        _use.Show(L($"按住 {hold} 再按一下 {key}，然后说话；插入的是翻译。", $"Hold {hold}, press {key}, and speak; the translation goes in."));
+        Use.Text = L($"按住 {hold} 再按一下 {key}，然后说话；插入的是翻译。", $"Hold {hold}, press {key}, and speak; the translation goes in.");
         ShowSample();
         ShowModel();
     }

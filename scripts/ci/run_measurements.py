@@ -236,6 +236,9 @@ def read_ui(report):
     if report.get("without_frame"):
         notes.append(f"{report['without_frame']} time(s) no frame came within a second; those numbers are the layout's alone.")
     notes += [parts_of(name, report["parts"][key]) for key, name, *_ in METRICS if report.get("parts", {}).get(key)]
+    # WO-216: told, without a budget yet. The order's target is 100 ms.
+    if switches := report.get("parts", {}).get("mode_switch"):
+        notes.append(f"{parts_of('Another mode chosen in Modes', switches)} In all {statistics.median(run['Total'] for run in switches):.1f} ms.")
     return times, notes
 
 

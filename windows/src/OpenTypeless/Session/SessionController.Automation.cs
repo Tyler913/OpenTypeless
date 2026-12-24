@@ -440,26 +440,65 @@ public sealed partial class SessionController
 
     // MARK: - A trial
 
-    /// <summary>
-    /// "Try it" (WO-178): <paramref name="said"/> through <paramref name="mode"/>, or through the clean-up without one, as a
-    /// dictation of it would go with no app profile: the vocabulary, the preferences, the learned style and the backup
-    /// included. A mode's context isn't read. The text goes back to the page that asked and nowhere else: no History entry,
-    /// no clipboard, no capsule. What its requests cost counts in the month's spend. Neither the text nor the instruction is
-    /// ever logged. Cancelling <paramref name="token"/> stops it. As macOS' <c>trial</c>.
-    /// </summary>
-    internal async Task<TrialOutcome> Try(string said, CustomMode? mode, CancellationToken token)
+    /// <summary>What "Try it" runs a text as (WO-216): one of the five kinds of mode.</summary>
+    internal abstract record TrialKind
     {
-        var layout = LaidOutTranscript(TrySample.Cut(said));
+        /// <summary>Dictate: the clean-up.</summary>
+        internal sealed record CleanUp : TrialKind;
+        /// <summary>Ask: a question, about nothing selected, after the ones in <paramref name="Earlier"/>, oldest first.</summary>
+        internal sealed record Question(IReadOnlyList<AskTurn>? Earlier) : TrialKind;
+        /// <summary>Edit selection: how to change <paramref name="Selected"/>.</summary>
+        internal sealed record Edit(string Selected) : TrialKind;
+        /// <summary>Translate: into <paramref name="Target"/>.</summary>
+        internal sealed record Translation(TranslationTarget Target) : TrialKind;
+        /// <summary>One of the speaker's own.</summary>
+        internal sealed record Own(CustomMode Mode) : TrialKind;
+        public sealed override string ToString() => nameof(TrialKind);
+    }
+
+    /// <summary>
+    /// "Try it" (WO-178, all five kinds since WO-216): <paramref name="said"/> as <paramref name="kind"/> would take it, with no
+    /// app profile: the vocabulary, the preferences, the learned style and the backup included. A mode's context isn't read, and
+    /// a question has nothing selected. The text goes back to the page that asked and nowhere else: no History entry, no
+    /// clipboard, no capsule. What its requests cost counts in the month's spend. Neither the text nor the instruction is ever
+    /// logged. Cancelling <paramref name="token"/> stops it. As macOS' <c>trial</c>.
+    /// </summary>
+    internal async Task<TrialOutcome> Try(string said, TrialKind kind, CancellationToken token)
+    {
         var dictation = _settings.GlobalDictationSettings;
+        if (kind is TrialKind.Question or TrialKind.Edit)
+        {
+            // Said to the model rather than written down: no layout commands, and nothing replaced or set around the answer.
+            var words = TrySample.Cut(said).Trim();
+            var reply = await Trial.Run(
+                CountTrial,
+                (meter, stop) => kind is TrialKind.Edit edit
+                    ? Edit(edit.Selected, words, dictation.ExtraInstructions, null, stop, meter)
+                    : Ask(words, null, dictation.ExtraInstructions, null, stop, (kind as TrialKind.Question)?.Earlier, meter),
+                token);
+            // An edit's answer is the text that takes the selection's place, or what was asked about it.
+            if (kind is not TrialKind.Edit { Selected: var selected } || reply is not TrialOutcome.Answered edited) return reply;
+            return edited with
+            {
+                Text = SelectionCommand.ReplyOf(edited.Text, selected) switch
+                {
+                    SelectionCommand.Reply.Answer answered => answered.Text,
+                    SelectionCommand.Reply.Rewrite rewrite => rewrite.Text,
+                    _ => edited.Text,
+                },
+            };
+        }
         var pairs = _settings.VocabularyReplacements;
+        var layout = LaidOutTranscript(TrySample.Cut(said));
         string Written(string text) => layout.Around(VocabularyEntry.Replace(text, pairs).Text);
         // The clean-up is off: the text goes in as it was said, and nothing is asked.
-        if (mode is null && dictation.EffectiveStrength == PolishStrength.Off) return new TrialOutcome.Answered(Written(layout.Body), null, null, 0);
+        if (kind is TrialKind.CleanUp && dictation.EffectiveStrength == PolishStrength.Off) return new TrialOutcome.Answered(Written(layout.Body), null, null, 0);
         var outcome = await Trial.Run(
             CountTrial,
-            (meter, stop) => mode is null
-                ? Polish(layout.Body, dictation, null, null, null, null, stop, dictatedLineBreaks: layout.DictatedBreaks, meter: meter)
-                : CustomAnswer(layout.Body, mode, dictation, null, stop, meter: meter),
+            (meter, stop) => kind is TrialKind.Own { Mode: var mode }
+                ? CustomAnswer(layout.Body, mode, dictation, null, stop, meter: meter)
+                : Polish(layout.Body, dictation, (kind as TrialKind.Translation)?.Target, null, null, null, stop,
+                         dictatedLineBreaks: layout.DictatedBreaks, meter: meter),
             token);
         return outcome is TrialOutcome.Answered answer ? answer with { Text = Written(answer.Text) } : outcome;
     }

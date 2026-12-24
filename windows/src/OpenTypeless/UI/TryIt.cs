@@ -3,174 +3,131 @@
 using System.ComponentModel;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Documents;
 using OpenTypeless.Input;
 using OpenTypeless.Services;
+using OpenTypeless.Session;
 using TypelessCore;
 
 namespace OpenTypeless.UI;
 
 /// <summary>
-/// "Try it" (WO-178), the last thing under a mode's instruction and on Dictate's page: a box with the last dictation as
-/// it was said (<see cref="TrySample"/>), a button that runs it as a dictation would go
-/// (<see cref="Session.SessionController.Try"/>), and under it the text that came back in a quiet box with Copy (WO-187) and, for a mode, "Use as example"
-/// (WO-195), with the model that answered, how long it took and what it cost under it, and on Style what clean-up changed, folded. Nothing is sent before the button is pressed, and nothing runs again by itself: a result made before the
-/// text, the instruction, the strength or a rule changed is grey and says so. The last result stays, dimmed, while
-/// another is on its way, so the page doesn't jump. While it runs the button is Stop, Esc stops it
-/// (<see cref="Stop"/>, which the editor's page asks first), and so does leaving the page. As macOS' <c>TryIt</c>.
+/// The stage of a mode's page, which is also where it's tried (WO-178; 4.0, WO-216: all five kinds). It opens on the mode's
+/// sample, what's said in a field to change in place; "Try it" runs that text as the mode would take it
+/// (<see cref="SessionController.Try"/>), and what comes back takes the sample's place, with the model that answered, how long it
+/// took and what it cost, Copy, and for a mode of the speaker's own "Use as example" (WO-195). Edit selection has the text
+/// selected in a small field over what's said. Dictate marks what clean-up changed: struck on the left, underlined on the right.
+/// Nothing is sent before the button is pressed, and nothing runs again by itself: a result made before the text, the
+/// instruction, the strength or a rule changed is grey and says so. While it runs Esc stops it (<see cref="Stop"/>, which the
+/// page asks first), as leaving the page does. As macOS' <c>TryIt</c>.
 /// </summary>
 internal sealed class TryIt : UserControl
 {
     /// <summary>
-    /// What the pictures show as the result of a trial (<c>modes-mode-try-&lt;lang&gt;.png</c>, <c>modes-dictate-&lt;lang&gt;.png</c>):
+    /// What the pictures show as the result of a trial (<c>modes-try-&lt;lang&gt;.png</c>, <c>modes-dictate-&lt;lang&gt;.png</c>):
     /// no request is made for them.
     /// </summary>
     internal static (string Text, TrialOutcome.Answered Answer, ModeContext Context)? Sample { get; set; }
 
-    /// <summary>A line of the box's 14 px text, as WinUI sets it.</summary>
-    private const double LineDips = 20;
-    /// <summary>The box is as tall as its text, from two lines to eight, with its padding and its 1 px edges, then scrolls.</summary>
-    private const double BoxMin = 2 * LineDips + 2 * Space.S + 2;
-    private const double BoxMax = 8 * LineDips + 2 * Space.S + 2;
-    /// <summary>A result is as tall as it is up to twelve lines of the reading text (<see cref="Ui.Style"/>), then scrolls.</summary>
-    private const double ResultMax = 12 * 22;
-
     private readonly AppSettings _settings = AppSettings.Shared;
     private readonly SettingsWindow _window;
-    /// <summary>The mode tried; null: the clean-up.</summary>
+    private readonly HomeMode? _builtIn;
+    /// <summary>The mode of the speaker's own tried; null: a built-in one, <see cref="_builtIn"/>.</summary>
     private readonly string? _modeId;
-    private readonly TextBox _text;
-    private readonly TextBlock _count = Ui.Text("", TextRole.Detail, Sheet.SecondaryBrush);
-    private readonly Button _button = new();
-    private readonly ProgressRing _ring = new() { IsActive = false, Width = IconSize.Large, Height = IconSize.Large, VerticalAlignment = VerticalAlignment.Center };
-    /// <summary>Holds the line that says there's no key and opens the provider's card.</summary>
-    private readonly StackPanel _key = new() { HorizontalAlignment = HorizontalAlignment.Left };
+    private readonly TextBox _said;
+    /// <summary>Edit selection's selected text; null for the others.</summary>
+    private readonly TextBox? _selected;
+    private readonly TextBlock _got = Stage.Text("");
+    /// <summary>What each of the samples would take in their place, unseen, so the stage keeps its height as Dictate's strength changes (WO-180).</summary>
+    private readonly Grid _room = new() { Opacity = 0, IsHitTestVisible = false, Visibility = Visibility.Collapsed };
+    /// <summary>What's said with what clean-up dropped struck through, over the field until it's typed in (Dictate).</summary>
+    private readonly TextBlock _marks = Ui.Text("", TextRole.Reading, Sheet.SecondaryBrush, wrap: true);
+    /// <summary>The text those marks are on; null: none.</summary>
+    private string? _marked;
+    private readonly Stage _stage;
+    private readonly Button _button;
+    /// <summary>"Groq has no API key yet ›", where the hint stands.</summary>
+    private Button? _keyLink;
     private ProviderId? _keyOf;
-    private readonly TextBlock _problem = Ui.Text("", TextRole.Detail, Brand.WarningBrush, wrap: true);
-    private readonly TextBlock _result = Ui.Text("", TextRole.Reading, Sheet.PrimaryBrush, wrap: true);
-    /// <summary>What may be wrong with a mode's answer (WO-205), as the capsule would say it after a dictation.</summary>
-    private readonly TextBlock _fault = Ui.Text("", TextRole.Detail, Brand.WarningBrush, wrap: true);
-    private readonly TextBlock _line = Ui.Text("", TextRole.Detail, Sheet.SecondaryBrush, wrap: true);
-    /// <summary>What clean-up changed (WO-187), folded; empty for a mode, whose result is a rewrite.</summary>
-    private readonly Border _changes = new() { Visibility = Visibility.Collapsed };
-    /// <summary>Whether it's open, as it was left for the last result; the pictures show it open, as History's.</summary>
-    private bool _changesOpen = UISnapshots.Active;
-    private readonly StackPanel _answered;
+    /// <summary>"Use your last dictation", where the hint stands while there's nothing in the field.</summary>
+    private Button? _last;
 
     /// <summary>The trial under way.</summary>
     private CancellationTokenSource? _running;
-    /// <summary>What the last one gave, what it was made with (<see cref="Recipe"/>; null in the pictures, where it's never out of date) and its line.</summary>
-    private (string[]? Recipe, string Line)? _shown;
+    /// <summary>What stands in what you get: a sample or a result, the text it was made from, what it was made with
+    /// (<see cref="Recipe"/>; null for a sample and in the pictures, where it's never out of date) and its line.</summary>
+    private (string Said, string? Selected, string[]? Recipe, string Line)? _shown;
+    /// <summary>The question before the one in the field, and its answer (Ask): the sample's, until another question is put in alone (<see cref="Fill"/>).</summary>
+    private ModeSample? _earlier;
+    /// <summary>The sample the page opened on, or was given last.</summary>
+    private ModeSample? _sample;
+    private bool _isResult;
     private bool _isReady = true;
+    /// <summary>The result's text as it came back, for Copy.</summary>
+    private string _answer = "";
     /// <summary>"Use as example" (WO-195), for a mode; its tooltip is its holder's, which has one while the link is off.</summary>
     private readonly Button? _use;
     private readonly Border _useHolder = new() { Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent) };
-    /// <summary>
-    /// Told what was said and what came back, each time a trial has a result (WO-201: a mode without an example shows its last
-    /// one at the top of its page).
-    /// </summary>
-    public Action<ModeExample>? Answered { get; set; }
 
-    /// <summary>The text the last result was made from; null in the pictures, where it's the box's.</summary>
-    private string? _saidThen;
-
-    public TryIt(SettingsWindow window, string? modeId = null)
+    /// <param name="builtIn">The built-in mode it's for; null with <paramref name="modeId"/>.</param>
+    /// <param name="modeId">The mode of the speaker's own it's for.</param>
+    public TryIt(SettingsWindow window, HomeMode? builtIn, string? modeId = null)
     {
         _window = window;
+        _builtIn = builtIn;
         _modeId = modeId;
         IsTabStop = false;
 
-        var title = L("在这里试试", "Try it here");
-        var sample = UISnapshots.Active ? Sample : null;
-        _text = new TextBox
+        _said = Stage.Field("", Title);
+        _said.TextChanged += (_, _) => OnTextChanged(_said);
+        _marks.IsHitTestVisible = false;
+        _marks.Visibility = Visibility.Collapsed;
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(_marks, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+        _said.GotFocus += (_, _) => ShowMarks();
+        _said.LostFocus += (_, _) => ShowMarks();
+        FrameworkElement said = new Grid { Children = { _said, _marks } };
+        if (builtIn == HomeMode.EditSelection)
         {
-            // AcceptsReturn and TextWrapping before Text (WO-131): a TextBox that is single-line when its Text is set keeps
-            // only the first line.
-            AcceptsReturn = true,
-            TextWrapping = TextWrapping.Wrap,
-            Text = FirstText(sample?.Text),
-            CornerRadius = new CornerRadius(Sheet.ControlRadius),
-            Padding = new Thickness(Space.S),
-            MinHeight = BoxMin,
-            MaxHeight = BoxMax,
-        };
-        ScrollViewer.SetVerticalScrollBarVisibility(_text, ScrollBarVisibility.Auto);
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_text, title);
-        _text.TextChanged += (_, _) => OnTextChanged();
-        _button.Click += (_, _) =>
-        {
-            if (!Stop()) _ = Start();
-        };
-        _result.IsTextSelectionEnabled = true;
-
-        var heading = Ui.Text(title, TextRole.RowTitle, Sheet.PrimaryBrush);
-        heading.VerticalAlignment = VerticalAlignment.Center;
-        var help = new HelpTip(
-            L("按听写的方式处理这段文字：开始时是你上一次听写的原话，可以修改。按下按钮才会发送。结果不会插入，也不会存进历史记录，点「复制」才会复制；费用计入本月花费。",
-              "Runs this text as a dictation would go. It starts with your last dictation as it was said, and you can change it. Nothing is sent until you press the button. The result isn't inserted or kept in History, and it's copied only when you press Copy; its cost counts in the month's spend."),
-            title);
-        _count.VerticalAlignment = VerticalAlignment.Center;
-        Grid.SetColumn(_count, 1);
-        var head = new Grid
-        {
-            ColumnDefinitions = { new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }, new ColumnDefinition { Width = GridLength.Auto } },
-            Children = { new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.XS, Children = { heading, help } }, _count },
-        };
-        // The box, Space.M under the button: the page's own spacing and XS more. Copy at its top right; for a mode "Use as
-        // example" beside it, both over the text, which keeps the box's width.
-        var copy = CopyLink();
-        FrameworkElement inside;
-        if (modeId is null)
-        {
-            Grid.SetColumn(copy, 1);
-            inside = new Grid
-            {
-                ColumnSpacing = Space.M,
-                ColumnDefinitions = { new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }, new ColumnDefinition { Width = GridLength.Auto } },
-                Children = { Bounded(_result), copy },
-            };
+            _selected = Stage.Field("", L("选中的文字", "Selected text"));
+            _selected.MinHeight = 20 + 2 * Space.S;
+            _selected.TextChanged += (_, _) => OnTextChanged(_selected);
+            // Over the soft selection, as it looks in the app in front.
+            var fill = new Border { CornerRadius = new CornerRadius(Space.XS), Margin = new Thickness(-Space.XS, 0, -Space.XS, 0), IsHitTestVisible = false };
+            fill.Loaded += (_, _) => fill.Background = Brand.SelectionBrush(Brand.ThemeOf(fill));
+            fill.ActualThemeChanged += (_, _) => fill.Background = Brand.SelectionBrush(Brand.ThemeOf(fill));
+            said = new StackPanel { Spacing = Space.M, Children = { new Grid { Children = { fill, _selected } }, said } };
         }
-        else
+
+        var copy = CopyLink();
+        var actions = new List<FrameworkElement>();
+        if (modeId is not null)
         {
             _use = Sheet.Link(L("用作示例", "Use as example"), () => ModeExamplesSection.Use(Example, modeId));
-            _use.MinHeight = 0;
-            _use.Height = copy.Height;
             _useHolder.Child = _use;
-            inside = new StackPanel
-            {
-                Spacing = Space.S,
-                Children =
-                {
-                    new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.L, HorizontalAlignment = HorizontalAlignment.Right, Children = { _useHolder, copy } },
-                    Bounded(_result),
-                },
-            };
+            actions.Add(_useHolder);
         }
-        var box = Box(inside);
-        _answered = new StackPanel
+        actions.Add(copy);
+        _button = Stage.InkButton(L("试一下", "Try it"), () =>
         {
-            Spacing = Space.S,
-            Margin = new Thickness(0, Space.XS, 0, 0),
-            Children = { box, _fault, _line, _changes },
-            Visibility = Visibility.Collapsed,
-        };
-        _problem.Visibility = Visibility.Collapsed;
-        Content = new StackPanel
+            if (!Stop()) _ = Start();
+        });
+        var help = L("按下按钮才会发送。结果不会插入，也不会存进历史记录，点「复制」才会复制；费用计入本月花费。",
+                     "Nothing is sent until you press the button. The result isn't inserted or kept in History, and it's copied only when you press Copy; its cost counts in the month's spend.");
+        ToolTipService.SetToolTip(_button, help);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(_button, help);
+        _stage = new Stage(said, new Grid { Children = { _room, Stage.Bounded(_got) } }, button: _button, actions: actions);
+        if (builtIn == HomeMode.EditSelection) _stage.SaidTitle = Stage.SelectedLabel;
+        if (builtIn == HomeMode.Ask)
         {
-            Spacing = Space.S,
-            Padding = new Thickness(0, Space.M, 0, Space.M),
-            Children =
-            {
-                head,
-                EditorFade.Around(_text),
-                new StackPanel { Orientation = Orientation.Horizontal, Spacing = Sheet.ControlGap, Children = { _button, _ring } },
-                _key,
-                _problem,
-                _answered,
-            },
-        };
-        if (sample is { } made)
+            _stage.SaidTitle = L("你问的", "What you ask");
+            _stage.GotTitle = L("回答", "Answer");
+        }
+        Content = _stage;
+        if (UISnapshots.Active && Sample is { } made)
         {
-            ShowAnswer(made.Answer, null, made.Context, modeId is null ? CleanupDiff.Diff(FirstText(made.Text), made.Answer.Text) : null);
+            _said.Text = made.Text;
+            ShowAnswer(made.Answer, made.Text, null, null, made.Context);
+            if (builtIn == HomeMode.Dictate) Mark(CleanupDiff.Diff(made.Text, made.Answer.Text, ignoringCase: true), made.Text);
         }
         Update();
 
@@ -191,26 +148,151 @@ internal sealed class TryIt : UserControl
         };
     }
 
-    /// <summary>A quiet box like History's, on the sheet's control fill.</summary>
-    private static Border Box(FrameworkElement content) => new()
-    {
-        Child = content,
-        Padding = new Thickness(Space.M),
-        CornerRadius = new CornerRadius(Sheet.ControlRadius),
-        Background = Sheet.ControlFillBrush,
-    };
+    public static string Title => L("在这里试试", "Try it here");
 
-    /// <summary><paramref name="text"/>, at most <see cref="ResultMax"/> tall, then scrolling with its edges faded.</summary>
-    private static Grid Bounded(TextBlock text) => EditorFade.Around(new ScrollViewer
-    {
-        Content = text,
-        MaxHeight = ResultMax,
-        VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-        HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-        IsTabStop = false,
-    });
+    // MARK: The sample
 
-    /// <summary>Copy, a quiet link that says "Copied" for a moment; as wide as the longer of the two, so the text beside it doesn't move.</summary>
+    /// <summary>
+    /// What stands there before a trial (<see cref="ModeSamples"/>): it follows the mode, but not over a result or a text that's
+    /// been typed. Null, for a mode with nothing to show yet: the last dictation as it was said, and where its result will be.
+    /// <paramref name="after"/>: the question before it (Ask), and its answer.
+    /// </summary>
+    public void ShowSample(ModeSample? sample, ModeSample? after = null)
+    {
+        if (_isResult || _running is not null) return;
+        if (_sample is null && after is not null)
+        {
+            _earlier = after;
+            _stage.Earlier = (after.Said, after.Got);
+        }
+        // The first one: the page opens on it.
+        var untouched = _sample is null ? _said.Text.Length == 0 : Said == _sample.Said && (_selected is null || Lines(_selected) == _sample.Selected);
+        if (_sample == sample && _sample is not null) return;
+        if (!untouched && _shown is not null) return;
+        _sample = sample ?? new ModeSample(FirstText(), "");
+        _shown = (_sample.Said, _sample.Selected, null, "");
+        if (_selected is not null) _selected.Text = _sample.Selected ?? "";
+        _said.Text = _sample.Said;
+        _got.Inlines.Clear();
+        _got.Text = _sample.Got.Length > 0 ? _sample.Got : NothingYet;
+        _answer = _sample.Got;
+        ClearMarks();
+        Update();
+    }
+
+    /// <summary>Marks what the sample drops and adds (Dictate): the words struck on the left, underlined on the right.</summary>
+    public void MarkSample()
+    {
+        if (_isResult || _running is not null || _sample is not { } sample || Said != sample.Said) return;
+        Mark(CleanupDiff.Diff(sample.Said, sample.Got, ignoringCase: true), sample.Said);
+    }
+
+    /// <summary>Texts that will stand in what you get as something is chosen on the page: the stage is as tall as the tallest from the start.</summary>
+    public void KeepRoomFor(IEnumerable<string> texts)
+    {
+        _room.Children.Clear();
+        foreach (var text in texts)
+        {
+            var block = Ui.Text(text, TextRole.Stage, wrap: true);
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(block, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+            _room.Children.Add(block);
+        }
+        _room.Visibility = _room.Children.Count > 0 && !_isResult ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private static string NothingYet => L("试一下，结果会显示在这里。", "Try it, and the result shows here.");
+
+    /// <summary>
+    /// Puts <paramref name="question"/> in the field alone, to try (Ask's examples, the last dictation), and the keyboard in it: no
+    /// question before it, no sample's result.
+    /// </summary>
+    public void Fill(string question)
+    {
+        Stop();
+        _earlier = null;
+        _stage.Earlier = null;
+        _isResult = false;
+        _sample = new ModeSample(question, "", _selected is { } box ? Lines(box) : null);
+        _shown = (question, _sample.Selected, null, "");
+        _answer = "";
+        _got.Inlines.Clear();
+        _got.Text = NothingYet;
+        ClearMarks();
+        _stage.Note = null;
+        _stage.State = StageState.Sample;
+        _said.Text = question;
+        _said.Focus(FocusState.Programmatic);
+        _said.SelectionStart = question.Length;
+    }
+
+    /// <summary>The newest dictation as it was said, or the page's own sentence. The pictures don't depend on what History holds.</summary>
+    private static string FirstText() => UISnapshots.Active ? UiLines.TrialSampleRaw : LastDictation ?? UiLines.TrialSampleRaw;
+
+    private static string? LastDictation => TrySample.Text(Candidates, "") is { Length: > 0 } last ? last : null;
+
+    /// <summary>What went in for it, which is what one would select and change (Edit selection).</summary>
+    private static string? LastInsertion => TrySample.Selection(Candidates, "") is { Length: > 0 } last ? last : null;
+
+    private static IEnumerable<TrySample.Candidate> Candidates =>
+        HistoryStore.Shared.Records.Select(r => new TrySample.Candidate(r.Status.PruningKind(), r.Kind, r.RawText, r.OutputText));
+
+    // MARK: What clean-up changed
+
+    /// <summary>What's dropped struck on the left and what's added underlined on the right; nothing changed, or null (too long to compare), marks nothing.</summary>
+    private void Mark(List<CleanupDiff.Segment>? segments, string said)
+    {
+        ClearMarks();
+        if (segments is null || !CleanupDiff.HasChanges(segments)) return;
+        foreach (var (part, isStruck) in CleanupDiff.StruckRuns(said, _answer))
+        {
+            var run = new Run { Text = part };
+            if (isStruck) run.TextDecorations = Windows.UI.Text.TextDecorations.Strikethrough;
+            _marks.Inlines.Add(run);
+        }
+        // Drawn over the words, not read: Narrator reads the field.
+        _marked = said;
+        var got = new List<Run>();
+        foreach (var segment in segments)
+        {
+            if (segment.Kind == CleanupDiff.Kind.Removed) continue;
+            if (segment.Kind != CleanupDiff.Kind.Added)
+            {
+                got.Add(new Run { Text = segment.Text });
+                continue;
+            }
+            // The words, not the space beside them.
+            var (lead, body, trail) = CleanupDiff.StrikeParts(segment.Text);
+            got.Add(new Run { Text = lead });
+            got.Add(new Run { Text = body, TextDecorations = Windows.UI.Text.TextDecorations.Underline });
+            got.Add(new Run { Text = trail });
+        }
+        // The segments are the text cut up; were one ever not, it stands as it came.
+        if (string.Concat(got.Select(run => run.Text)) == _answer)
+        {
+            _got.Inlines.Clear();
+            foreach (var run in got) _got.Inlines.Add(run);
+        }
+        ShowMarks();
+    }
+
+    private void ClearMarks()
+    {
+        _marked = null;
+        _marks.Inlines.Clear();
+        ShowMarks();
+    }
+
+    /// <summary>The marks stand over the field while it's not typed in and still says what they're on; the field takes the click all the same.</summary>
+    private void ShowMarks()
+    {
+        var shows = _marked is { } marked && Said == marked && _said.FocusState == FocusState.Unfocused;
+        _marks.Visibility = shows ? Visibility.Visible : Visibility.Collapsed;
+        _said.Opacity = shows ? 0 : 1;
+    }
+
+    // MARK: Its state
+
+    /// <summary>Copy, a quiet link that says "Copied" for a moment; as wide as the longer of the two, so nothing beside it moves.</summary>
     private Button CopyLink()
     {
         var idle = Ui.Text(L("复制", "Copy"), TextRole.Detail, Sheet.SecondaryBrush);
@@ -219,10 +301,6 @@ internal sealed class TryIt : UserControl
         done.Opacity = 0;
         var link = Sheet.Link("", () => { });
         link.Content = new Grid { Children = { idle, done } };
-        // No taller than a line of the result, so the box's text starts where its padding says.
-        link.MinHeight = 0;
-        link.Height = 22; // spacing-exempt: the reading text's line
-        link.VerticalAlignment = VerticalAlignment.Top;
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(link, idle.Text);
         void Say(bool copied)
         {
@@ -240,34 +318,6 @@ internal sealed class TryIt : UserControl
         return link;
     }
 
-    /// <summary>The result's text as it came back, for Copy.</summary>
-    private string _answer = "";
-
-    /// <summary>
-    /// What clean-up changed, with History's marks, folded as it was left (WO-187): null or nothing changed shows none. Drawn
-    /// only while it's open.
-    /// </summary>
-    private void ShowChanges(List<CleanupDiff.Segment>? segments)
-    {
-        var shows = segments is not null && CleanupDiff.HasChanges(segments);
-        _changes.Visibility = shows ? Visibility.Visible : Visibility.Collapsed;
-        _changes.Child = null;
-        if (!shows) return;
-        var holder = new Border();
-        _changes.Child = HistoryPage.Disclosure(L("整理改了什么", "What clean-up changed"), holder, _changesOpen, open =>
-        {
-            _changesOpen = open;
-            if (!open)
-            {
-                holder.Child = null;
-                return;
-            }
-            var view = new StackPanel { Spacing = Space.S, Children = { Box(Bounded(HistoryPage.ChangesText(segments!))) } };
-            if (HistoryPage.CleanupCaption(segments!) is { } caption) view.Children.Add(Ui.Text(caption, TextRole.Detail, Sheet.SecondaryBrush, wrap: true));
-            holder.Child = view;
-        });
-    }
-
     /// <summary>False while the page shows something that isn't kept, such as an instruction that's too long.</summary>
     public bool IsReady
     {
@@ -279,26 +329,31 @@ internal sealed class TryIt : UserControl
         }
     }
 
-    /// <summary>The newest dictation as it was said, or the page's own sentence. The pictures don't depend on what History holds.</summary>
-    private static string FirstText(string? sample) => UISnapshots.Active
-        ? sample ?? UiLines.TrialSampleRaw
-        : TrySample.Text(HistoryStore.Shared.Records.Select(r => new TrySample.Candidate(r.Status.PruningKind(), r.Kind, r.RawText)),
-                         UiLines.TrialSampleRaw);
+    private static string Lines(TextBox box) => box.Text.Replace("\r\n", "\n").Replace('\r', '\n');
 
-    private string Said => _text.Text.Replace("\r\n", "\n").Replace('\r', '\n');
+    private string Said => Lines(_said);
 
     /// <summary>The last result as an example: what was said, and what came out.</summary>
-    private ModeExample Example => new(_saidThen ?? Said, _answer);
+    private ModeExample Example => new(_shown?.Said ?? Said, _answer);
 
     private CustomMode? Mode => _modeId is { } id ? _settings.CustomModeById(id) : null;
 
+    /// <summary>What the text is run as now; null when it can't be: a mode that's gone, nothing selected, a language with no name.</summary>
+    private SessionController.TrialKind? Kind => _builtIn switch
+    {
+        HomeMode.Dictate => new SessionController.TrialKind.CleanUp(),
+        HomeMode.Ask => new SessionController.TrialKind.Question(_earlier is { } before ? [new AskTurn(before.Said, before.Got)] : null),
+        HomeMode.EditSelection => _selected is { } box && Lines(box).Trim() is { Length: > 0 } text ? new SessionController.TrialKind.Edit(text) : null,
+        HomeMode.Translate => _settings.ChosenTranslationTarget is { } target ? new SessionController.TrialKind.Translation(target) : null,
+        _ => Mode is { } mode ? new SessionController.TrialKind.Own(mode) : null,
+    };
+
     /// <summary>Whether there's a request to make at all: with the clean-up off the text goes in as it was said.</summary>
-    private bool Asks => _modeId != null || _settings.PolishStrength != PolishStrength.Off;
+    private bool Asks => _builtIn != HomeMode.Dictate || _settings.PolishStrength != PolishStrength.Off;
 
-    private bool LacksKey => Asks && !(UISnapshots.Active && Sample != null)
-                             && (_settings.PolishEndpoint is null || !_settings.IsConfigured(_settings.PolishProvider));
+    private bool LacksKey => !UISnapshots.Active && Asks && (_settings.PolishEndpoint is null || !_settings.IsConfigured(_settings.PolishProvider));
 
-    private bool CanRun => _isReady && !LacksKey && (_modeId == null || Mode != null) && !string.IsNullOrWhiteSpace(_text.Text);
+    private bool CanRun => _isReady && !LacksKey && !string.IsNullOrWhiteSpace(_said.Text) && Kind is not null;
 
     /// <summary>What the result depends on that can change on the page. Kept in memory only.</summary>
     private string[] Recipe()
@@ -308,69 +363,107 @@ internal sealed class TryIt : UserControl
         var model = (mode is null ? null : CustomModes.Model(mode, _settings.PolishProvider)) ?? _settings.PolishModel;
         var about = _settings.AboutMe;
         string[] request = [Said, _settings.PolishProvider.RawValue(), model, dictation.Language];
-        return mode is null
-            ? [.. request, dictation.EffectiveStrength.ToString(), dictation.ExtraInstructions]
-            : [.. request, mode.Instruction, about.Name, about.SignOff, about.Work,
-               .. ModeExamples.Sent(mode.Examples).SelectMany(pair => new[] { pair.Said, pair.Wanted })];
+        if (mode is not null)
+        {
+            return [.. request, mode.Instruction, about.Name, about.SignOff, about.Work,
+                    .. ModeExamples.Sent(mode.Examples).SelectMany(pair => new[] { pair.Said, pair.Wanted })];
+        }
+        return _builtIn switch
+        {
+            HomeMode.Ask => [.. request, _earlier?.Said ?? "", dictation.ExtraInstructions, about.Name, about.SignOff, about.Work],
+            HomeMode.EditSelection => [.. request, dictation.ExtraInstructions, _selected is { } box ? Lines(box) : ""],
+            HomeMode.Translate => [.. request, dictation.ExtraInstructions, _settings.ChosenTranslationTarget?.Id ?? ""],
+            _ => [.. request, dictation.EffectiveStrength.ToString(), dictation.ExtraInstructions],
+        };
     }
 
-    private void OnTextChanged()
+    private void OnTextChanged(TextBox box)
     {
-        var cut = TrySample.Cut(_text.Text);
-        if (cut.Length != _text.Text.Length)
+        var cut = TrySample.Cut(box.Text);
+        if (cut.Length != box.Text.Length)
         {
             // Raises this again, with the text cut.
-            _text.Text = cut;
-            _text.SelectionStart = cut.Length;
+            box.Text = cut;
+            box.SelectionStart = cut.Length;
             return;
         }
+        ShowMarks();
         Update();
     }
 
     private void OnSettingsChanged(object? sender, PropertyChangedEventArgs e) => DispatcherQueue.TryEnqueue(Update);
 
-    /// <summary>The counter, the button, the line about a missing key, and whether the result is out of date.</summary>
-    private void Update()
+    /// <summary>What stands where the hint does: why it can't run, a text to start from, or nothing but the hint.</summary>
+    private Button? InsteadOfHint()
     {
-        _count.Text = ShortcutPage.Counter(TextMetrics.CharacterCount(_text.Text), TrySample.Limit, 1_800) ?? "";
-        _button.Content = _running != null ? L("停止", "Stop") : L("试一下", "Try it");
-        _button.IsEnabled = _running != null || CanRun;
-        _ring.IsActive = _running != null;
-        _ring.Visibility = _running != null ? Visibility.Visible : Visibility.Collapsed;
-        var lacksKey = LacksKey;
-        _key.Visibility = lacksKey ? Visibility.Visible : Visibility.Collapsed;
-        var provider = _settings.PolishProvider;
-        if (lacksKey && _keyOf != provider)
+        if (LacksKey)
         {
-            _keyOf = provider;
-            _key.Children.Clear();
-            var name = provider.DisplayName();
-            _key.Children.Add(Sheet.Link(L($"{name} 还没有配置 API Key", $"{name} has no API key yet") + " ›",
-                                         () => _window.Land(new SettingsAnchor(SettingsPage.AI, provider.DisplayName()))));
+            var provider = _settings.PolishProvider;
+            if (_keyLink is null || _keyOf != provider)
+            {
+                _keyOf = provider;
+                var name = provider.DisplayName();
+                _keyLink = Sheet.Link(L($"{name} 还没有配置 API Key", $"{name} has no API key yet") + " ›",
+                                      () => _window.Land(new SettingsAnchor(SettingsPage.AI, provider.DisplayName())));
+                _keyLink.HorizontalAlignment = HorizontalAlignment.Left;
+            }
+            return _keyLink;
         }
-        _answered.Opacity = _running != null ? 0.5 : 1;
-        if (_shown is not { } shown) return;
-        if (_use is not null)
+        // Said to be written down, so not to Ask; Edit selection takes it as the text selected.
+        var edits = _selected is not null;
+        if (_builtIn == HomeMode.Ask || UISnapshots.Active || !string.IsNullOrWhiteSpace((_selected ?? _said).Text)
+            || (edits ? LastInsertion : LastDictation) is null) return null;
+        if (_last is null)
         {
-            var refusal = ModeExamples.Refusal(Example, Mode?.Examples);
-            _use.IsEnabled = refusal is null && _running == null;
-            var why = refusal?.Message() ?? L("把这段原话和结果加为示例，你可以再修改", "Adds what was said and this result as an example, for you to correct");
-            ToolTipService.SetToolTip(_useHolder, why);
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(_use, why);
+            _last = Sheet.Link(L("用上一次听写", "Use your last dictation"), () =>
+            {
+                if (_selected is { } box) box.Text = LastInsertion ?? "";
+                else if (LastDictation is { } text) Fill(text);
+            });
+            _last.HorizontalAlignment = HorizontalAlignment.Left;
         }
-        var stale = _running == null && shown.Recipe is { } recipe && !recipe.SequenceEqual(Recipe());
-        _result.Foreground = stale ? Sheet.SecondaryBrush : Sheet.PrimaryBrush;
-        _fault.Visibility = _fault.Text.Length > 0 && !stale ? Visibility.Visible : Visibility.Collapsed;
-        _line.Text = stale ? L("之后有改动——请再试一次", "Changed since — try again") : shown.Line;
+        return _last;
     }
 
-    private void ShowAnswer(TrialOutcome.Answered answer, string[]? recipe, ModeContext context, List<CleanupDiff.Segment>? changes)
+    /// <summary>The button, the hint, and whether what you get is out of date.</summary>
+    private void Update()
     {
-        _result.Text = _answer = answer.Text;
-        _fault.Text = answer.Fault?.Note(answer.Missing) ?? "";
-        ShowChanges(changes);
-        _shown = (recipe, Line(answer, context));
-        _answered.Visibility = Visibility.Visible;
+        _button.Content = _running != null ? L("停止", "Stop") : L("试一下", "Try it");
+        _button.IsEnabled = _running != null || CanRun;
+        _stage.InsteadOfHint = InsteadOfHint();
+        _stage.Hint = ShortcutPage.Counter(TextMetrics.CharacterCount(_said.Text), TrySample.Limit, 1_800) ?? L("改几个字再试", "Change a few words");
+        if (_running != null)
+        {
+            _stage.State = StageState.Running;
+            return;
+        }
+        if (_shown is not { } shown) return;
+        // A sample is what its own text gives, a result what everything it was made with gives.
+        var stale = shown.Recipe is { } recipe ? !recipe.SequenceEqual(Recipe())
+            : !UISnapshots.Active && (Said != shown.Said || (_selected is { } box && Lines(box) != shown.Selected));
+        _got.Foreground = stale || _answer.Length == 0 ? Sheet.SecondaryBrush : Sheet.PrimaryBrush;
+        if (!_isResult) return;
+        _stage.Line = stale ? L("之后有改动——请再试一次", "Changed since — try again") : shown.Line;
+        if (_use is null) return;
+        var refusal = ModeExamples.Refusal(Example, Mode?.Examples);
+        _use.IsEnabled = refusal is null;
+        var why = refusal?.Message() ?? L("把这段原话和结果加为示例，你可以再修改", "Adds what was said and this result as an example, for you to correct");
+        ToolTipService.SetToolTip(_useHolder, why);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(_use, why);
+    }
+
+    private void ShowAnswer(TrialOutcome.Answered answer, string said, string? selected, string[]? recipe, ModeContext context)
+    {
+        _got.Inlines.Clear();
+        _got.Text = _answer = answer.Text;
+        ClearMarks();
+        _room.Visibility = Visibility.Collapsed;
+        // As the capsule would say it after a dictation (WO-205).
+        _stage.Note = answer.Fault?.Note(answer.Missing);
+        _isResult = true;
+        _shown = (said, selected, recipe, Line(answer, context));
+        _stage.Line = _shown.Value.Line;
+        _stage.State = StageState.Result;
     }
 
     /// <summary>
@@ -398,16 +491,17 @@ internal sealed class TryIt : UserControl
 
     private async Task Start()
     {
-        if (_running != null || !CanRun) return;
-        var mode = Mode;
+        if (_running != null || !CanRun || Kind is not { } kind) return;
+        var context = Mode?.Context ?? ModeContext.None;
         var recipe = Recipe();
         var cancel = _running = new CancellationTokenSource();
-        _problem.Visibility = Visibility.Collapsed;
         Update();
         var said = Said;
-        var outcome = await _window.Controller.Try(said, mode, cancel.Token);
+        var selected = _selected is { } box ? Lines(box) : null;
+        var outcome = await _window.Controller.Try(said, kind, cancel.Token);
         // History's comparison, which is bounded (null past it), off the UI thread.
-        var changes = mode is null && outcome is TrialOutcome.Answered { Text: var cleaned } ? await Task.Run(() => CleanupDiff.Diff(said, cleaned)) : null;
+        var changes = kind is SessionController.TrialKind.CleanUp && outcome is TrialOutcome.Answered { Text: var cleaned }
+            ? await Task.Run(() => CleanupDiff.Diff(said, cleaned, ignoringCase: true)) : null;
         // Stopped, or the page is gone: another one may be under way.
         var isCurrent = ReferenceEquals(_running, cancel);
         cancel.Dispose();
@@ -416,28 +510,32 @@ internal sealed class TryIt : UserControl
         switch (outcome)
         {
             case TrialOutcome.Answered answer:
-                _saidThen = said;
-                ShowAnswer(answer, recipe, mode?.Context ?? ModeContext.None, changes);
-                Answered?.Invoke(new ModeExample(said, answer.Text));
+                ShowAnswer(answer, said, selected, recipe, context);
+                if (kind is SessionController.TrialKind.CleanUp) Mark(changes, said);
                 UndoNotes.Say(_button, answer.Text);
                 break;
             case TrialOutcome.Failed failed:
-                _shown = null;
-                _answered.Visibility = Visibility.Collapsed;
-                _problem.Text = failed.Reason;
-                _problem.Visibility = Visibility.Visible;
+                _stage.Problem = failed.Reason;
+                _stage.State = StageState.Error;
                 UndoNotes.Say(_button, failed.Reason);
+                break;
+            default:
+                _stage.State = Before;
                 break;
         }
         Update();
     }
 
-    /// <summary>Stops the trial under way; false when there's none. The result before it stays.</summary>
+    /// <summary>What the stage goes back to when a trial is stopped: the result before it, or the sample.</summary>
+    private StageState Before => _isResult ? StageState.Result : StageState.Sample;
+
+    /// <summary>Stops the trial under way; false when there's none. What stood there before it stays.</summary>
     public bool Stop()
     {
         if (_running is not { } cancel) return false;
         _running = null;
         cancel.Cancel();
+        _stage.State = Before;
         Update();
         return true;
     }

@@ -543,10 +543,11 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
     /// What a translation dictation is translated into; null while translation mode is off, or another language is picked
     /// without a name.
     /// </summary>
-    public TranslationTarget? TranslationTarget =>
-        TranslationEnabled
-            ? TypelessCore.TranslationTarget.From(TranslationLanguage == OtherTranslationLanguage ? TranslationOtherLanguage : TranslationLanguage)
-            : null;
+    public TranslationTarget? TranslationTarget => TranslationEnabled ? ChosenTranslationTarget : null;
+
+    /// <summary>What Translate is set to, on or off (WO-216: its page tries it either way); null for another language without a name.</summary>
+    public TranslationTarget? ChosenTranslationTarget =>
+        TypelessCore.TranslationTarget.From(TranslationLanguage == OtherTranslationLanguage ? TranslationOtherLanguage : TranslationLanguage);
 
     /// <summary>
     /// Send the text around the cursor with the transcript, for the clean-up to spell names by (see CursorContextReader).
@@ -1137,6 +1138,16 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
         var modes = CustomModes;
         if (!ModeList.CanMove(id, steps, modes)) return false;
         SaveCustomModes(ModeList.Moved(id, steps, modes), CustomModeSlots);
+        return true;
+    }
+
+    /// <summary>Puts the mode with this ID at the place <paramref name="to"/> of the list, as a drag drops it (WO-216); false when it's there already.</summary>
+    public bool PlaceCustomMode(string id, int to)
+    {
+        var modes = CustomModes;
+        var after = ModeList.MovedTo(id, to, modes);
+        if (after.SequenceEqual(modes)) return false;
+        SaveCustomModes(after, CustomModeSlots);
         return true;
     }
 

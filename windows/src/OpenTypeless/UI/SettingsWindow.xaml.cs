@@ -111,12 +111,12 @@ public sealed partial class SettingsWindow : Window
         Nav.PaneFooter = _status;
         _status.Click += (_, _) => OpenStatus();
         _status.SizeChanged += (_, _) => FitVersion();
-        // WO-177: a click on the page that's shown already changes no selection; Modes goes back to its rows from a
-        // mode's page, and the other pages do nothing.
+        // A click on the page that's shown already changes no selection; where Modes shows a mode alone its list comes back
+        // (WO-177), and the other pages do nothing.
         Nav.ItemInvoked += (_, args) =>
         {
             if (args.InvokedItemContainer is NavigationViewItem { Tag: SettingsPlace place } && _page.Place() == place && PageHost.Content is ShortcutPage keys)
-                keys.BackToRows();
+                keys.ShowList();
         };
         _status.ActualThemeChanged += (_, _) => UpdateStatus(force: true);
         _controller.StateChanged += OnStateChanged;
@@ -206,7 +206,6 @@ public sealed partial class SettingsWindow : Window
         _refresh.Stop();
         AppWindow.Hide();
         _pageRequest++; // a page a click asked for just before isn't built for a hidden window
-        Origin = null;
         SetPage(null); // lets pages stop timers and recorders, like SwiftUI's onDisappear
         ModelLists.Forget();
         ClearSearch();
@@ -253,33 +252,6 @@ public sealed partial class SettingsWindow : Window
     /// </summary>
     public void Land(SettingsAnchor anchor)
     {
-        Origin = null;
-        LandOn(anchor, null);
-    }
-
-    /// <summary>
-    /// Lands on a mode's page (WO-194) from the page shown, which its Back returns to, on <paramref name="returningTo"/>. As
-    /// macOS'.
-    /// </summary>
-    public void Land(SettingsAnchor anchor, SettingsAnchor returningTo)
-    {
-        Origin = anchor.Page == SettingsPage.Modes && PageHost.Content is PageBase { PageId: not SettingsPage.Modes } from
-            ? new PageOrigin(from.PageId, from.ScrollOffset, returningTo) : null;
-        LandOn(anchor, null);
-    }
-
-    /// <summary>History, shown already, on the dictation <paramref name="record"/>, its comparison open (WO-219).</summary>
-    public void ShowInHistory(string record) => (PageHost.Content as HistoryPage)?.OpenEntry(record);
-
-    /// <summary>Back to the page a mode's page was opened from, as it was left.</summary>
-    internal void GoBack(PageOrigin origin)
-    {
-        Origin = null;
-        LandOn(origin.Row, origin.Offset);
-    }
-
-    private void LandOn(SettingsAnchor anchor, double? offset)
-    {
         Landing = anchor;
         try
         {
@@ -289,19 +261,16 @@ public sealed partial class SettingsWindow : Window
         {
             Landing = null;
         }
-        (PageHost.Content as PageBase)?.Land(anchor, hold: UISnapshots.Active, offset);
+        (PageHost.Content as PageBase)?.Land(anchor, hold: UISnapshots.Active);
     }
 
-    /// <summary>
-    /// Where the mode's page shown was opened from; null: from Modes' rows, or from outside the pages (search, the
-    /// tray panel), which goes back to them.
-    /// </summary>
-    internal PageOrigin? Origin { get; private set; }
+    /// <summary>Lands as <see cref="Land(SettingsAnchor)"/> does: no page has a way back since Modes is one view (WO-216). For Home's tiles.</summary>
+    public void Land(SettingsAnchor anchor, SettingsAnchor returningTo) => Land(anchor);
 
-    /// <summary>A mode's page is opened from Modes' own rows: Back is theirs.</summary>
-    internal void ForgetOrigin() => Origin = null;
+    /// <summary>History, shown already, on the dictation <paramref name="record"/>, its comparison open (WO-219).</summary>
+    public void ShowInHistory(string record) => (PageHost.Content as HistoryPage)?.OpenEntry(record);
 
-    /// <summary>The landing a page is being built for, so Modes opens on the mode's page it's on rather than on its rows first.</summary>
+    /// <summary>The landing a page is being built for, so Modes opens on the mode it's on rather than on another first.</summary>
     internal SettingsAnchor? Landing { get; private set; }
 
     /// <summary>The page shown (UIMeasure).</summary>
@@ -486,7 +455,6 @@ public sealed partial class SettingsWindow : Window
     private void ShowPage(SettingsPage page)
     {
         _pageRequest++;
-        if (page != SettingsPage.Modes) Origin = null;
         ShowHead(page);
         SetPage(page switch
         {

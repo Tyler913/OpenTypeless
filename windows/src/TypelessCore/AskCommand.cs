@@ -192,11 +192,12 @@ public static class AskCommand
     /// set. Throws when no answer came back.
     /// </summary>
     public static Task<SegmentedPolishResult> Run(string question, PolishRoute primary, PolishRoute? backup,
-                                                  Action<string>? onPartial = null, CancellationToken cancellationToken = default)
+                                                  Action<string>? onPartial = null, CancellationToken cancellationToken = default,
+                                                  RequestMeter? meter = null)
     {
         var policy = new RetryPolicy(MaxAttempts: 2, RetriesTimeouts: false);
         return Run(question, (partial, token) => policy.Run(
-                       (_, ct) => HedgedPolish.Run(question, primary, backup, cancellationToken: ct, onPartial: partial),
+                       (_, ct) => HedgedPolish.Run(question, primary, backup, cancellationToken: ct, onPartial: partial, meter: meter),
                        cancellationToken: token),
                    onPartial, cancellationToken);
     }

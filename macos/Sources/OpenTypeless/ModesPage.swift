@@ -337,7 +337,7 @@ struct ModePaneCard<Links: View, Content: View>: View {
                 Spacer(minLength: 0)
                 links
             }
-            .padding(.horizontal, Sheet.panelInset)
+            // The name on the card's edge, as drawn (4.0) and as `CardSection`'s.
             .padding(.bottom, Sheet.labelGap)
             VStack(alignment: .leading, spacing: 0) { content }
                 .padding(.horizontal, Sheet.panelInset)

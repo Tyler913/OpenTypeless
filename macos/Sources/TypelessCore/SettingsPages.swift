@@ -63,13 +63,13 @@ public enum SettingsPages {
 
     /// The page `raw` opens (`target` without a mode's pane), today's raw value; nil for a name no page has had.
     public static func page(_ raw: String?) -> String? {
-        guard let target = target(raw) else { return nil }
+        guard let target = Self.target(raw) else { return nil }
         return all.contains(target) ? target : place(of: target)
     }
 
     /// The pane of Modes `raw` names, one of `modePanes` or a mode's ID; nil when it names none.
     public static func modePane(_ raw: String?) -> String? {
-        guard let target = target(raw), target.hasPrefix("modes/") else { return nil }
+        guard let target = Self.target(raw), target.hasPrefix("modes/") else { return nil }
         return String(target.dropFirst("modes/".count))
     }
 }

@@ -3,7 +3,7 @@ using System.Globalization;
 namespace TypelessCore;
 
 /// <summary>
-/// "Try it" (WO-178), at the end of a custom mode's editor and of Style's AI clean-up: what its field starts with. The same
+/// "Try it" (WO-178), in the stage of every mode's page: what its field starts with. The same
 /// as the macOS app's, with shared cases in <c>testdata/try-sample-cases.json</c>.
 /// </summary>
 public static class TrySample
@@ -29,6 +29,13 @@ public static class TrySample
         }
         return sample;
     }
+
+    /// <summary>
+    /// What Edit selection's trial has selected (4.0, WO-216): <paramref name="text"/>, the page's own sample or what was typed over
+    /// it, as an edit would take it: without white space at its ends, at most <see cref="Limit"/> characters. Null when nothing's
+    /// left: there's nothing to edit. macOS: <c>selection</c>.
+    /// </summary>
+    public static string? Selection(string text) => text.Trim() is { Length: > 0 } selected ? Cut(selected) : null;
 
     /// <summary>Something said to be written down: a dictation, in a mode or not, or a translation.</summary>
     private static bool IsSpoken(HistoryKind kind) => kind is HistoryKind.Dictation or HistoryKind.Translation;

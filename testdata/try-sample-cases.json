@@ -1,5 +1,5 @@
 {
-  "comment": "WO-178: what a trial starts with (TrySample). `records` are newest first: `status` is HistoryPruning's kind, `kind` HistoryKind's. `times` repeats the text. Without a dictation that fits, it is the page's own sample sentence, here \"SAMPLE\".",
+  "comment": "WO-178: what a trial starts with (TrySample). `records` are newest first: `status` is HistoryPruning's kind, `kind` HistoryKind's. `times` repeats the text. Without a dictation that fits, it is the page's own sample sentence, here \"SAMPLE\". `selections` (WO-216): what Edit selection's trial has selected; null: nothing.",
   "samples": [
     { "name": "the newest finished dictation",
       "records": [ { "status": "finished", "kind": "dictation", "text": "um tell Dana I'll be late" }, { "status": "finished", "kind": "dictation", "text": "older" } ],
@@ -44,5 +44,11 @@
     { "text": "a", "times": 2001, "expected": "a", "expectedTimes": 2000 },
     { "text": "字", "times": 2500, "expected": "字", "expectedTimes": 2000 },
     { "text": "👩‍👩‍👧", "times": 2001, "expected": "👩‍👩‍👧", "expectedTimes": 2000 }
+  ],
+  "selections": [
+    { "text": "Send me the report today.", "times": 1, "expected": "Send me the report today.", "expectedTimes": 1 },
+    { "text": " \n Send it.\n", "times": 1, "expected": "Send it.", "expectedTimes": 1 },
+    { "text": " \n\t", "times": 1, "expected": null, "expectedTimes": 1 },
+    { "text": "字", "times": 2500, "expected": "字", "expectedTimes": 2000 }
   ]
 }

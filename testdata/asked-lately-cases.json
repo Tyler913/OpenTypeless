@@ -1,0 +1,10 @@
+{
+  "comment": "WO-216: Asked lately on Ask's page. `records` are newest first: `status` is HistoryPruning's kind, `kind` HistoryKind's. `expected`: id, question, answer as shown.",
+  "lists": [
+    {"name": "nothing in History", "records": [], "expected": []},
+    {"name": "only questions", "records": [{"id": "1", "status": "finished", "kind": "dictation", "question": "hello", "answer": ""}, {"id": "2", "status": "finished", "kind": "question", "question": "What is this?", "answer": "A test."}, {"id": "3", "status": "finished", "kind": "edit", "question": "shorter", "answer": "Short."}], "expected": [["2", "What is this?", "A test."]]},
+    {"name": "four at most, the newest", "records": [{"id": "1", "status": "finished", "kind": "question", "question": "Q1", "answer": "A1"}, {"id": "2", "status": "finished", "kind": "question", "question": "Q2", "answer": "A2"}, {"id": "3", "status": "finished", "kind": "question", "question": "Q3", "answer": "A3"}, {"id": "4", "status": "finished", "kind": "question", "question": "Q4", "answer": "A4"}, {"id": "5", "status": "finished", "kind": "question", "question": "Q5", "answer": "A5"}, {"id": "6", "status": "finished", "kind": "question", "question": "Q6", "answer": "A6"}], "expected": [["1", "Q1", "A1"], ["2", "Q2", "A2"], ["3", "Q3", "A3"], ["4", "Q4", "A4"]]},
+    {"name": "none without an answer, or still under way", "records": [{"id": "1", "status": "inProgress", "kind": "question", "question": "Half", "answer": "Hal"}, {"id": "2", "status": "failed", "kind": "question", "question": "Lost", "answer": ""}, {"id": "3", "status": "finished", "kind": "question", "question": "Silent", "answer": " "}, {"id": "4", "status": "finished", "kind": "question", "question": "Heard", "answer": "Yes."}], "expected": [["4", "Heard", "Yes."]]},
+    {"name": "on one line each", "records": [{"id": "1", "status": "finished", "kind": "question", "question": " Which\n one? ", "answer": "First:\n\n- this\n- that"}], "expected": [["1", "Which one?", "First: - this - that"]]}
+  ]
+}

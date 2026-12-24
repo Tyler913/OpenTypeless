@@ -2412,7 +2412,7 @@ public sealed partial class SessionController
     /// models and routes, and the speaker's clean-up preferences <paramref name="instructions"/>.
     /// </summary>
     private async Task<SegmentedPolishResult> Ask(string question, string? selection, string instructions, Action<string>? onPartial,
-                                                  CancellationToken token, IReadOnlyList<AskTurn>? earlier = null)
+                                                  CancellationToken token, IReadOnlyList<AskTurn>? earlier = null, RequestMeter? meter = null)
     {
         if (_settings.PolishEndpoint is not { } endpoint || !_settings.IsConfigured(_settings.PolishProvider))
         {
@@ -2425,7 +2425,7 @@ public sealed partial class SessionController
             ? Route(backupEndpoint, _settings.PolishBackupModel, instructions, null, selection: selection, ask: true)
             : null;
         if (backup != null) backup = backup with { Options = backup.Options with { Earlier = earlier, AboutMe = _settings.AboutMe } };
-        return await AskCommand.Run(question, primary, backup, onPartial, token);
+        return await AskCommand.Run(question, primary, backup, onPartial, token, meter);
     }
 
     /// <summary>
@@ -2531,7 +2531,7 @@ public sealed partial class SessionController
     /// the speaker's clean-up preferences <paramref name="instructions"/>.
     /// </summary>
     private async Task<SegmentedPolishResult> Edit(string selection, string instruction, string instructions, Action<string>? onPartial,
-                                                   CancellationToken token)
+                                                   CancellationToken token, RequestMeter? meter = null)
     {
         if (_settings.PolishEndpoint is not { } endpoint || !_settings.IsConfigured(_settings.PolishProvider))
         {
@@ -2541,7 +2541,7 @@ public sealed partial class SessionController
         var backup = _settings.PolishBackupEndpoint is { } backupEndpoint
             ? Route(backupEndpoint, _settings.PolishBackupModel, instructions, null, selection: selection)
             : null;
-        return await SelectionCommand.Run(instruction, primary, backup, onPartial, token);
+        return await SelectionCommand.Run(instruction, primary, backup, onPartial, token, meter);
     }
 
     /// <summary>

@@ -1,5 +1,5 @@
 {
-  "_comment": "WO-188: the speaker's own modes as a list. examples: the names of the modes there are, and which of the starters (by name) New mode then marks Added. freeNames: the name a new mode gets beside the modes named. blank: whether a mode made blank stays when its editor is left with this instruction. moves: the modes by ID, one moved so many places down (up when negative), and the order after (moved false: it couldn't go there). copies (WO-202): the names of the modes, the one duplicated, and the names after, the copy right after it (null: no copy).",
+  "_comment": "WO-188: the speaker's own modes as a list. examples: the names of the modes there are, and which of the starters (by name) New mode then marks Added. freeNames: the name a new mode gets beside the modes named. blank: whether a mode made blank stays when its editor is left with this instruction. moves: the modes by ID, one moved so many places down (up when negative), and the order after (moved false: it couldn't go there). copies (WO-202): the names of the modes, the one duplicated, and the names after, the copy right after it (null: no copy). drops (WO-216): one dragged to a place of the list that comes out, 0 the first.",
   "examples": [
     {"name": "no modes: every example is offered", "starters": ["Email reply", "Bullet notes"], "modes": [], "added": []},
     {"name": "one is used, whatever its case and spaces", "starters": ["Email reply", "Bullet notes"], "modes": [" email REPLY "], "added": ["Email reply"]},
@@ -43,5 +43,14 @@
     {"name": "a long name is cut to make room", "modes": ["Protokoll einer Besprech"], "copy": "Protokoll einer Besprech", "expected": ["Protokoll einer Besprech", "Protokoll einer Bespre 2"]},
     {"name": "six already", "modes": ["A", "B", "C", "D", "E", "F"], "copy": "A", "expected": null},
     {"name": "a mode that's gone", "modes": ["A"], "copy": "X", "expected": null}
+  ],
+  "drops": [
+    {"name": "the last one first", "modes": ["A", "B", "C"], "move": "C", "to": 0, "expected": ["C", "A", "B"]},
+    {"name": "the first one last", "modes": ["A", "B", "C"], "move": "A", "to": 2, "expected": ["B", "C", "A"]},
+    {"name": "one down", "modes": ["A", "B", "C"], "move": "A", "to": 1, "expected": ["B", "A", "C"]},
+    {"name": "where it is", "modes": ["A", "B", "C"], "move": "B", "to": 1, "expected": ["A", "B", "C"]},
+    {"name": "past the end", "modes": ["A", "B", "C"], "move": "A", "to": 9, "expected": ["B", "C", "A"]},
+    {"name": "before the start", "modes": ["A", "B", "C"], "move": "C", "to": -1, "expected": ["C", "A", "B"]},
+    {"name": "a mode that's gone", "modes": ["A", "B"], "move": "X", "to": 0, "expected": ["A", "B"]}
   ]
 }

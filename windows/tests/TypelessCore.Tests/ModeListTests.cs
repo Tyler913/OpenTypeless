@@ -70,6 +70,17 @@ public class ModeListTests
         }
     }
 
+    /// <summary>WO-216: one dragged to its place.</summary>
+    [Fact]
+    public void DropsFollowSharedCases()
+    {
+        foreach (var item in Cases("drops"))
+        {
+            var after = ModeList.Moved((string)item!["move"]!, Named(item["modes"]), (int)item["to"]!).Select(mode => mode.Id).ToList();
+            Assert.True(Strings(item["expected"]).SequenceEqual(after), $"{item["name"]}: {string.Join(", ", after)}");
+        }
+    }
+
     /// <summary>WO-202: a copy's name and place, and that it has everything the mode has but its ID.</summary>
     [Fact]
     public void CopiesFollowSharedCases()

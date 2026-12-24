@@ -107,6 +107,17 @@ public static class ModeList
         return list;
     }
 
+    /// <summary>
+    /// <paramref name="modes"/> with the mode <paramref name="id"/> at the place <paramref name="to"/> of the list that comes out
+    /// (0 the first), as a drag drops it (4.0, WO-216); a place past an end is that end. As they are for a mode that isn't there.
+    /// macOS: <c>moved(id, to:)</c>.
+    /// </summary>
+    public static List<CustomMode> Moved(string id, IReadOnlyList<CustomMode> modes, int to)
+    {
+        var index = IndexOf(id, modes);
+        return index < 0 ? modes.ToList() : Moved(id, Math.Clamp(to, 0, modes.Count - 1) - index, modes);
+    }
+
     private static int IndexOf(string id, IReadOnlyList<CustomMode> modes)
     {
         for (var index = 0; index < modes.Count; index++)

@@ -37,4 +37,15 @@ public class TrySampleTests
             Assert.Equal(Text(item!, "expected", "expectedTimes"), TrySample.Cut(Text(item!, "text", "times")));
         }
     }
+
+    /// <summary>WO-216: what Edit selection's trial has selected.</summary>
+    [Fact]
+    public void ASelectionIsAsItWouldBeRead()
+    {
+        foreach (var item in Cases("selections"))
+        {
+            var expected = item!["expected"] is null ? null : Text(item, "expected", "expectedTimes");
+            Assert.Equal(expected, TrySample.Selection(Text(item, "text", "times")));
+        }
+    }
 }

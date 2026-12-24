@@ -864,7 +864,7 @@ private struct TryStep: View {
                     .foregroundStyle(Sheet.secondary)
                     .accessibilityAddTraits(.isHeader)
                     .padding(.top, Space.m)
-                FixedModeSample(sample: ModeSample(said: UiLines.strengthSampleRaw, got: UiLines.strengthSampleStandard))
+                FixedModeSample(sample: ModeSample(said: UiLines.strengthSampleRaw, got: UiLines.strengthSampleStandard), framed: false)
             }
             .padding(.horizontal, Space.l)
         }

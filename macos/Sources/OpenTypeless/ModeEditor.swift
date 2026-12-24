@@ -96,9 +96,9 @@ struct ModeEditor<Key: View, KeyProblem: View>: View {
 
     private var textSection: some View {
         let edit = CustomModes.edited(mode, name: name, instruction: instruction, existing: settings.customModes)
-        return CardSection(title: ModePageText.does) {
-            OwnModeSample(sample: ModeSamples.own(examples: mode.examples, trial: trial, starter: starterSample),
-                          scroll: navigation.scroll)
+        let sample = OwnModeSample(sample: ModeSamples.own(examples: mode.examples, trial: trial, starter: starterSample),
+                                   scroll: navigation.scroll)
+        return CardSection(title: ModePageText.does, lead: AnyView(sample)) {
             CardRow(title: L("名称", "Name"), growsTrailing: true) {
                 HStack(spacing: Sheet.controlGap) {
                     if let counter = CustomModeText.counter(name.count, limit: CustomModes.nameLimit, from: 20) {

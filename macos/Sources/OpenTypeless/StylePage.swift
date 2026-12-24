@@ -421,7 +421,11 @@ struct NoteEditor: View {
     var fitLines: ClosedRange<Int>? = nil
     /// It takes the keyboard as it appears (an example just added, WO-195); never in the pictures.
     var takesFocus = false
+    /// On the stage (4.0, `StageField`): in the reading size and the quiet colour of what's said, with a fill and an edge only
+    /// while it's pointed at or typed in.
+    var onStage = false
     @FocusState private var focused: Bool
+    @State private var hovering = false
     @Environment(\.settingsCards) private var onSheet
 
     /// The height now: `collapsedHeight` while empty and unfocused, else `height`.
@@ -434,9 +438,10 @@ struct NoteEditor: View {
         let radius = onSheet ? Sheet.controlRadius : Radius.control
         let field = RoundedRectangle(cornerRadius: radius, style: .continuous)
         let paper = self.paper && !onSheet
-        let fill = onSheet ? Sheet.controlFill : paper ? Color.clear : Color(nsColor: .textBackgroundColor)
-        let rest = onSheet || paper ? Color.clear : Color.primary.opacity(0.10)
-        let style: TextStyle = paper ? .reading : .body
+        let stageFill = Brand.ink.opacity(hovering || focused ? 0.05 : 0)
+        let fill = onStage ? stageFill : onSheet ? Sheet.controlFill : paper ? Color.clear : Color(nsColor: .textBackgroundColor)
+        let rest = onSheet || onStage || paper ? Color.clear : Color.primary.opacity(0.10)
+        let style: TextStyle = paper || onStage ? .reading : .body
         let inset: CGFloat = paper ? 0 : Space.s
         editor
             .textStyle(style)
@@ -464,6 +469,7 @@ struct NoteEditor: View {
             )
             .animation(Motion.reduced ? nil : Motion.quick, value: focused)
             .animation(Motion.reduced ? nil : Motion.quick, value: currentHeight)
+            .onHover { inside in if self.onStage { self.hovering = inside } }
             .onAppear {
                 guard takesFocus, !UISnapshots.active else { return }
                 DispatchQueue.main.async { self.focused = true }

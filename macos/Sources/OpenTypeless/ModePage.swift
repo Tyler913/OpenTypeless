@@ -96,8 +96,8 @@ struct ModeUse: View {
 // MARK: - Dictate's left side
 
 /// What Dictate does with what was said (WO-194; Style's AI clean-up before): at the top what the strength chosen does to one
-/// sentence, said and inserted, the words it drops struck through in grey as History shows a change (`ModeSampleView`,
-/// WO-201); then the clean-up strength, the four side by side, and what the chosen one does in a line; then a trial of it
+/// sentence, said and inserted, the words it drops struck through in grey as History shows a change (`Stage`,
+/// WO-201); then, in the card under it, the clean-up strength, the four side by side, and what the chosen one does in a line; then a trial of it
 /// (`TryIt`, WO-178). The strength's one home (WO-98): Style, AI
 /// providers and this mode's row show it, and Apps can override it. The sentences are fixed pairs (`UiLines`), not a model's
 /// output. Windows: `DictateStrength`.
@@ -108,9 +108,8 @@ struct DictateStrength: View {
     @Environment(\.settingsLanding) private var landing
 
     var body: some View {
-        CardSection(title: ModePageText.does, landingSection: HomeMode.dictate.title) {
-            sample(settings.polishStrength)
-            CardDivider()
+        CardSection(title: ModePageText.does, landingSection: HomeMode.dictate.title,
+                    lead: AnyView(sample(settings.polishStrength).padding(.bottom, Space.l))) {
             strength(settings.polishStrength)
                 .padding(.vertical, Space.m)
                 .modifier(LandingTarget(landing: landsOn(UiLines.strengthTitle), scrollID: SettingsLanding.rowScrollID))
@@ -145,9 +144,9 @@ struct DictateStrength: View {
     }
 
     private func sample(_ strength: PolishStrength) -> some View {
-        ModeSampleView {
+        Stage {
             Text(StrengthText.before(strength))
-                .textStyle(.rowTitle)
+                .textStyle(.reading)
                 .foregroundStyle(Sheet.secondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityLabel(UiLines.strengthSampleRaw)
@@ -155,7 +154,7 @@ struct DictateStrength: View {
             // The finished sentence alone, a size larger (WO-180).
             steady(strength) {
                 Text(StrengthText.result($0))
-                    .textStyle(.reading)
+                    .textStyle(.stage)
                     .foregroundStyle(Sheet.primary)
                     .fixedSize(horizontal: false, vertical: true)
             }

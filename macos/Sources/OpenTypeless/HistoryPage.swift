@@ -58,7 +58,7 @@ struct HistoryPage: View {
         // The sheets' frame (round 11a): `Sheet.columnMax` wide at most, centred, so History's title stands where every
         // settings page's does (`SheetPlacement`) at every width. The scaffold pads `Space.xxl`; the column below adds
         // the rest of `Sheet.padding`. In a window wider than `HistoryWidth.wideWindow` (WO-99) History drops that
-        // column, as Mail does: the list gets `ListDetailLayout.wideList` and the detail the rest.
+        // column, as Mail does: the list gets its `wide` width (`ListDetailLayout.history`) and the detail the rest.
         GeometryReader { proxy in
         let wide = HistoryWidth.isWide(page: proxy.size.width)
         PageScaffold(page: .history, scrolls: false, maxWidth: wide ? nil : Sheet.columnMax + 2 * (Sheet.padding - Space.xxl),
@@ -80,35 +80,13 @@ struct HistoryPage: View {
                     // WO-114: the list narrowed where the detail would be under 360, or the two one at a time.
                     // From the page's own width, not measured from the panes (WO-197): a measured width came a layout
                     // late, so opening the page and each step of a resize laid a long dictation out at two widths.
-                    let panes = ListDetailLayout.panes(width: Double(HistoryWidth.panes(page: proxy.size.width)), wide: wide)
-                    let alone = panes.oneAtATime && detailAlone && selected != nil
-                    ZStack(alignment: .topLeading) {
-                        if !panes.oneAtATime {
-                            HistoryPanes(list: CGFloat(panes.list)) {
-                                listPane(records, shown: shown, counts: counts, kind: kind, selected: selected,
-                                         oneAtATime: false)
-                                detailPane(shown, records: records, selected: selected, docked: panes.compact, alone: false)
-                            }
-                        } else if alone {
-                            detailPane(shown, records: records, selected: selected, docked: true, alone: true)
-                        } else {
-                            listPane(records, shown: shown, counts: counts, kind: kind, selected: selected,
-                                     oneAtATime: true)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                    // Esc or ⌘[ (and the View menu's Back) go back to the list while the detail is shown alone.
-                    .onExitCommand {
-                        if alone { self.detailAlone = false }
-                    }
-                    .background {
-                        if alone {
-                            Button { self.detailAlone = false } label: { EmptyView() }
-                                .keyboardShortcut("[", modifiers: .command)
-                                .opacity(0)
-                                .allowsHitTesting(false)
-                                .accessibilityHidden(true)
-                        }
+                    let panes = ListDetailFrame.panes(page: proxy.size.width, list: ListDetailLayout.history)
+                    ListDetail(panes: panes, title: SettingsPage.history.title, hasChoice: selected != nil,
+                               detailAlone: $detailAlone) {
+                        listPane(records, shown: shown, counts: counts, kind: kind, selected: selected,
+                                 oneAtATime: panes.oneAtATime)
+                    } detail: {
+                        detailPane(shown, records: records, selected: selected, docked: panes.compact)
                     }
                     .frame(maxHeight: .infinity)
                 }
@@ -212,63 +190,41 @@ struct HistoryPage: View {
         }
     }
 
-    /// The selected dictation's pane. One dictation's detail crossfades into the next's (WO-20); with Reduce Motion it
-    /// swaps. No card round it (round 11): a hairline down its leading edge parts it from the list, but for the detail
-    /// shown `alone` (WO-114), which has "‹ History" at its top-left instead. `docked`: its action bar under its text.
+    /// The selected dictation's pane. One dictation's detail crossfades into the next's (WO-20, `Motion.choice`); with Reduce
+    /// Motion it swaps. No card round it (round 11). `docked`: its action bar under its text.
     private func detailPane(_ shown: HistoryListMemo<DictationRecord>.Shown, records: [DictationRecord],
-                            selected: DictationRecord.ID?, docked: Bool, alone: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            if alone {
-                Button { self.detailAlone = false } label: {
-                    Text(verbatim: "‹\u{00A0}" + SettingsPage.history.title)
-                        .textStyle(.body)
-                        .foregroundStyle(Sheet.secondary)
-                        .lineLimit(1)
-                        .fitProbe("‹\u{00A0}" + SettingsPage.history.title, .body)
-                }
-                .buttonStyle(.plain)
-                .pointerStyle(.link)
-                .padding(.horizontal, Space.l)
-                .padding(.top, Space.s)
-                .accessibilityLabel(SettingsPage.history.title)
-            }
-            ZStack {
-                if let selected, let record = shown.record(selected) {
-                    HistoryDetail(record: record, controller: controller, history: history, files: files,
-                                  comparisons: comparisons,
-                                  delete: { self.deleteWithUndo(record, in: records) },
-                                  select: { id in
-                                      // A record the search or the chip hides: they go, so it shows.
-                                      if !shown.contains(id) {
-                                          self.query = ""
-                                          self.kindFilter = nil
-                                      }
-                                      self.selection = id
-                                  },
-                                  docked: docked,
-                                  opening: opened?.record == record.id ? opened : nil)
-                        .id(record.id)
-                        .transition(.opacity)
-                } else {
-                    Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity)
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .animation(Motion.reduced ? nil : Motion.standard, value: selected)
-            // "Deleted dictation · Undo" just above the detail's floating bar (its 40 and the 16 under it),
-            // while the delete can be undone (WO-69).
-            .overlay(alignment: .bottom) {
-                self.undoNote
-                    .padding(.bottom, Space.l + FloatingActionBarMetrics.item + 2 * Space.xs + Space.s)
-                    .animation(Motion.reduced ? nil : Motion.quick, value: self.history.undoable?.id)
-            }
-            .clipped()
-        }
-        .overlay(alignment: .leading) {
-            if !alone {
-                Rectangle().fill(Sheet.hairline).frame(width: 1).accessibilityHidden(true)
+                            selected: DictationRecord.ID?, docked: Bool) -> some View {
+        ZStack {
+            if let selected, let record = shown.record(selected) {
+                HistoryDetail(record: record, controller: controller, history: history, files: files,
+                              comparisons: comparisons,
+                              delete: { self.deleteWithUndo(record, in: records) },
+                              select: { id in
+                                  // A record the search or the chip hides: they go, so it shows.
+                                  if !shown.contains(id) {
+                                      self.query = ""
+                                      self.kindFilter = nil
+                                  }
+                                  self.selection = id
+                              },
+                              docked: docked,
+                              opening: opened?.record == record.id ? opened : nil)
+                    .id(record.id)
+                    .transition(.opacity)
+            } else {
+                Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .animation(Motion.choice, value: selected)
+        // "Deleted dictation · Undo" just above the detail's floating bar (its 40 and the 16 under it),
+        // while the delete can be undone (WO-69).
+        .overlay(alignment: .bottom) {
+            self.undoNote
+                .padding(.bottom, Space.l + FloatingActionBarMetrics.item + 2 * Space.xs + Space.s)
+                .animation(Motion.reduced ? nil : Motion.quick, value: self.history.undoable?.id)
+        }
+        .clipped()
         // The detail's building blocks as the sheet draws them: its banners outlined, its divider a hairline.
         .environment(\.settingsCards, true)
     }
@@ -764,10 +720,9 @@ struct HistoryPage: View {
     }
 }
 
-/// History's list from the keyboard (WO-69), once it has the focus: ↑/↓ move the selection across the day sections and
-/// scroll it into view, ⌥↑/⌥↓ (or ⌘↑/⌘↓, Home/End) go to the first or last dictation, ⌘C copies the selected one's
-/// text, ⌫ / ⌘⌫ deletes it (with Undo; ⌘Z undoes), Space plays or pauses its recording, Return (one at a time,
-/// WO-114) shows it alone.
+/// History's list from the keyboard (WO-69), once it has the focus: what every such list has (`ListDetailKeys`: the arrows,
+/// Home and End, Return), and ⌘C copies the selected one's text, ⌫ / ⌘⌫ deletes it (with Undo; ⌘Z undoes), Space plays or
+/// pauses its recording.
 private struct HistoryListKeys: ViewModifier {
     let records: [DictationRecord]
     let selected: DictationRecord.ID?
@@ -785,30 +740,9 @@ private struct HistoryListKeys: ViewModifier {
         return records.first { $0.id == selected }
     }
 
-    /// The dictation `offset` rows from the selected one, held at either end; the first when none is selected.
-    private func step(_ offset: Int) -> DictationRecord.ID? {
-        guard let selected, let index = records.firstIndex(where: { $0.id == selected }) else { return records.first?.id }
-        return records[min(max(index + offset, 0), records.count - 1)].id
-    }
-
     func body(content: Content) -> some View {
         content
-            .focusable()
-            .focused(focus)
-            .focusEffectDisabled()
-            .onKeyPress(keys: [.upArrow, .downArrow, .home, .end]) { press in
-                let toEnd = press.modifiers.contains(.option) || press.modifiers.contains(.command)
-                let target: DictationRecord.ID?
-                switch press.key {
-                case .home: target = records.first?.id
-                case .end: target = records.last?.id
-                case .upArrow: target = toEnd ? records.first?.id : step(-1)
-                default: target = toEnd ? records.last?.id : step(1)
-                }
-                guard let target else { return .ignored }
-                move(target)
-                return .handled
-            }
+            .modifier(ListDetailKeys(ids: { self.records.map(\.id) }, selected: selected, focus: focus, move: move, open: open))
             .onKeyPress(keys: [.delete, .deleteForward], phases: .down) { _ in
                 guard let record else { return .ignored }
                 delete(record)
@@ -817,11 +751,6 @@ private struct HistoryListKeys: ViewModifier {
             .onKeyPress(.space, phases: .down) { _ in
                 guard let record else { return .ignored }
                 play(record)
-                return .handled
-            }
-            .onKeyPress(.return, phases: .down) { _ in
-                guard record != nil, let open else { return .ignored }
-                open()
                 return .handled
             }
             // ⌘C and ⌘Z reach the list as the Edit menu's Copy and Undo; without the menu, as keys.
@@ -838,27 +767,6 @@ private struct HistoryListKeys: ViewModifier {
                 }
                 return .handled
             }
-    }
-}
-
-/// The list and the detail side by side, 16 apart, no card round them (round 9): the list `list` wide, from
-/// `ListDetailLayout` (320, less, down to 240, when the column is narrow, 36 % of it; 220 where the detail would be under
-/// 360, WO-114; `wideList` in a wide window, WO-99), the detail the rest.
-private struct HistoryPanes: Layout {
-    var list: CGFloat
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        proposal.replacingUnspecifiedDimensions()
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        guard subviews.count == 2 else { return }
-        let gap = Space.l
-        let list = min(self.list, max(0, bounds.width - gap))
-        subviews[0].place(at: CGPoint(x: bounds.minX, y: bounds.minY),
-                          proposal: ProposedViewSize(width: list, height: bounds.height))
-        subviews[1].place(at: CGPoint(x: bounds.minX + list + gap, y: bounds.minY),
-                          proposal: ProposedViewSize(width: max(0, bounds.width - list - gap), height: bounds.height))
     }
 }
 

@@ -82,8 +82,9 @@ internal class Stage : UserControl
     /// <summary>
     /// A stage of <paramref name="said"/> and <paramref name="got"/>. <paramref name="framed"/> false inside a card that isn't
     /// the stage's own (the onboarding's example): no card, no wash and no padding, the two sides one over the other and close.
+    /// <paramref name="said"/> null: what's written alone, the whole width of the card (a dictation that went in as it was said).
     /// </summary>
-    public Stage(FrameworkElement said, FrameworkElement got, bool framed = true, Button? button = null,
+    public Stage(FrameworkElement? said, FrameworkElement got, bool framed = true, Button? button = null,
                  IReadOnlyList<FrameworkElement>? actions = null)
     {
         IsTabStop = false;
@@ -106,12 +107,13 @@ internal class Stage : UserControl
         var sides = new StageSides(framed,
             Heading(_saidLabel, heading, framed, Bar(3, 7, Brand.VoiceFillBrush), Bar(3, 14, Brand.VoiceFillBrush), Bar(3, 10, Brand.VoiceFillBrush)),
             _earlierSaid,
-            said,
+            said ?? new Border { Visibility = Visibility.Collapsed },
             new FootPanel(button, _hintHolder, Space.M, spreads: false),
             Heading(_gotLabel, heading, false, Bar(2, 16, Brand.CaretBrush)),
             _earlierGot,
             written,
             _gotFoot);
+        if (said is null) sides.SaidIsShown = false;
         if (framed)
         {
             // Windows keeps a hairline round it, as round every panel (App.xaml).
@@ -136,7 +138,7 @@ internal class Stage : UserControl
     /// <summary>The name over what's said: <see cref="SaidLabel"/>, or <see cref="SelectedLabel"/>.</summary>
     public string SaidTitle { set => _saidLabel.Text = value; }
 
-    /// <summary>The name over what's written: <see cref="GotLabel"/>, or "Answer".</summary>
+    /// <summary>The name over what's written: <see cref="GotLabel"/>, "Answer" (Ask), or "Written" (Words).</summary>
     public string GotTitle { set => _gotLabel.Text = value; }
 
     /// <summary>
@@ -475,6 +477,17 @@ internal sealed class StageSides : Panel
     private const int Rows = 4;
     private readonly bool _framed;
     private readonly Windows.Foundation.Rect[] _places = new Windows.Foundation.Rect[2 * Rows];
+    private bool _saidIsShown = true;
+
+    /// <summary>False: what's written alone, across the whole width.</summary>
+    public bool SaidIsShown
+    {
+        set
+        {
+            _saidIsShown = value;
+            for (var i = 0; i < Rows; i++) Children[i].Visibility = value ? Visibility.Visible : Visibility.Collapsed;
+        }
+    }
 
     public StageSides(bool framed, params FrameworkElement[] parts)
     {
@@ -486,7 +499,7 @@ internal sealed class StageSides : Panel
     {
         var width = double.IsFinite(availableSize.Width) ? availableSize.Width : StageLayout.SideBySideFrom - 2 * StageLayout.Inset;
         var split = StageLayout.For(width);
-        return new Windows.Foundation.Size(width, _framed && split.SideBySide ? Beside(split) : Stacked(width));
+        return new Windows.Foundation.Size(width, _framed && _saidIsShown && split.SideBySide ? Beside(split) : Stacked(width));
     }
 
     private double Tall(int index, double width)
@@ -525,7 +538,7 @@ internal sealed class StageSides : Panel
                 // them, a foot's from its words.
                 y += (i % Rows) switch
                 {
-                    0 => i == 0 ? 0 : side,
+                    0 => y == 0 ? 0 : side,
                     1 => heading,
                     2 => _places[i - 1].Height > 0 ? Space.M : heading,
                     _ => foot,

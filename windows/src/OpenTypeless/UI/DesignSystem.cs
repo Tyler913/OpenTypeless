@@ -1625,14 +1625,21 @@ public sealed class CardSection : UserControl
         }
     }
 
-    /// <summary>What stands at the end of the title's line: a link or two (a mode's examples, "History ›"). Set once.</summary>
+    /// <summary>What stands at the end of the title's line, over the rows' trailing edge (4.0: the vocabulary's Import and Export). Set once.</summary>
     internal FrameworkElement Accessory
     {
         set
         {
-            value.HorizontalAlignment = HorizontalAlignment.Right;
+            var heading = (Grid)Heading;
+            heading.ColumnSpacing = Space.M;
+            heading.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            heading.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            _title.VerticalAlignment = VerticalAlignment.Center;
             value.VerticalAlignment = VerticalAlignment.Center;
-            ((Grid)Heading).Children.Add(value);
+            // The line stays as tall as the labels beside it that have none.
+            value.Margin = new Thickness(0, -Space.S, 0, -Space.S);
+            Grid.SetColumn(value, 1);
+            heading.Children.Add(value);
         }
     }
 

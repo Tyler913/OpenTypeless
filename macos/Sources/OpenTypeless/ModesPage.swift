@@ -29,7 +29,7 @@ enum ModePick: Hashable {
             return builtInModes.first { $0.title == anchor.section }.map { ModePick.builtIn($0) } ?? .keys
         }
         guard let row = anchor.row else { return nil }
-        if row == keysTitle { return .keys }
+        if row == keysTitle, !anchor.opens { return .keys }
         let own = settings.customModes.first { $0.name == row }.map { ModePick.own($0.id) }
         let fixed = builtInModes.first { $0.title == row }.map { ModePick.builtIn($0) }
         return anchor.opens ? own ?? fixed : fixed ?? own

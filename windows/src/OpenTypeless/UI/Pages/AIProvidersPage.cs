@@ -10,12 +10,12 @@ using TypelessCore;
 namespace OpenTypeless.UI;
 
 /// <summary>
-/// AI providers (WO-100), the Models and Providers pages as one, since each pointed at the other: under the title the
-/// month's spend in a line that lands on Spending (WO-107, <see cref="SpendLine"/>), the two steps (speech to text,
+/// AI providers (WO-100), the Models and Providers pages as one, since each pointed at the other: at its top
+/// the month's spend, which lands on Spending (WO-107, <see cref="SpendLine"/>), with Add provider at the line's end; the two steps (speech to text,
 /// clean-up: <see cref="ModelsPage"/>, over them the keys they miss, each pasted there, WO-181), then Providers
 /// (<see cref="ProvidersPage"/>: yours, and the rest folded under More providers), then Spending, which covers the whole
 /// pipeline. One column (WO-101, <see cref="PageLayout.Single"/>), its bounded lists
-/// at full width; Add provider at the title's end opens More providers, as macOS' <c>AIProvidersPage</c>. A Fix, Add key or search result for
+/// at full width; Add provider opens More providers, as macOS' <c>AIProvidersPage</c>. A Fix, Add key or search result for
 /// either part lands here: each part opens what hides its row first (<see cref="PageBase.RevealPart"/>).
 /// </summary>
 public sealed class AIProvidersPage : PageBase
@@ -25,21 +25,32 @@ public sealed class AIProvidersPage : PageBase
     private readonly ProvidersPage _providers;
     private readonly AppSettings _settings = AppSettings.Shared;
     /// <summary>Where the spend line goes, empty before the first priced dictation.</summary>
-    /// Collapsed until it has a line (WO-121): a visible empty one took the body's 24 of spacing, so the banner or first
-    /// section sat 48 under the title rather than Sheet.TitleBottom, as on the other pages.
-    private readonly ContentControl _spend = new() { HorizontalContentAlignment = HorizontalAlignment.Left, Visibility = Visibility.Collapsed };
+    private readonly ContentControl _spend = new() { HorizontalContentAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed };
     private string? _spendShown;
 
-    public AIProvidersPage(SettingsWindow window, SessionController controller) : base(SettingsPage.AI, help: ProvidersPage.Help)
+    public AIProvidersPage(SettingsWindow window, SessionController controller) : base(SettingsPage.AI)
     {
         _window = window;
         _models = new ModelsPage(window, controller);
         _providers = new ProvidersPage(window);
-        Body.Children.Add(_spend);
+        // The page's own line under the tabs (WO-217): the spend, and at its end the providers' "?" and Add provider.
+        var help = new HelpTip(ProvidersPage.Help, SettingsPage.AI.Title()) { VerticalAlignment = VerticalAlignment.Center };
+        var add = new ContentControl { Content = _providers.DetachAccessory(), VerticalAlignment = VerticalAlignment.Center, IsTabStop = false };
+        Grid.SetColumn(help, 1);
+        Grid.SetColumn(add, 2);
+        Body.Children.Add(new Grid
+        {
+            ColumnSpacing = Space.S,
+            ColumnDefinitions =
+            {
+                new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }, new ColumnDefinition { Width = GridLength.Auto },
+                new ColumnDefinition { Width = GridLength.Auto },
+            },
+            Children = { _spend, help, add },
+        });
         Body.Children.Add(_models);
         Body.Children.Add(_providers);
         Body.Children.Add(_models.Closing);
-        Accessory = _providers.DetachAccessory();
         RefreshSpend();
         UsageStore.Shared.Changed += OnUsageChanged;
         _settings.PropertyChanged += OnSettingsChanged;

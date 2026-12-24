@@ -22,7 +22,7 @@ namespace OpenTypeless.UI;
 /// </summary>
 public enum SettingsOpenSource { Popover, Menu, Dock, Link, Launch }
 
-/// <summary>The settings window: a Mica window with a sidebar of nine pages in four groups, kept alive while hidden.</summary>
+/// <summary>The settings window: a Mica window with a sidebar of six places (WO-217), kept alive while hidden.</summary>
 public sealed partial class SettingsWindow : Window
 {
     private readonly SessionController _controller;
@@ -69,7 +69,7 @@ public sealed partial class SettingsWindow : Window
     public SettingsWindow(SessionController controller)
     {
         _controller = controller;
-        _status = StatusChip(out _statusDot, out _statusText);
+        _status = Foot(out _statusDot, out _statusText, out _version);
         InitializeComponent();
         Hwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
 
@@ -107,25 +107,22 @@ public sealed partial class SettingsWindow : Window
             AnnounceResults();
         };
         BuildNavigation();
-        // The status chip at the sidebar's foot (round 9): it follows the session's state as it changes. Under it the
-        // app's version and its links (3.0: About moved here from General, as macOS has it).
-        Nav.PaneFooter = new StackPanel { Children = { _status, AboutLine() } };
-        _status.Click += (_, _) =>
-        {
-            if (!Shows(SettingsPage.Home)) Navigate(SettingsPage.Home);
-        };
+        // The status and the version at the sidebar's foot (round 9, WO-217): it follows the session's state as it changes.
+        Nav.PaneFooter = _status;
+        _status.Click += (_, _) => OpenStatus();
+        _status.SizeChanged += (_, _) => FitVersion();
         // WO-177: a click on the page that's shown already changes no selection; Modes goes back to its rows from a
         // mode's page, and the other pages do nothing.
         Nav.ItemInvoked += (_, args) =>
         {
-            if (args.InvokedItemContainer is NavigationViewItem { Tag: SettingsPage page } && Shows(page) && PageHost.Content is ShortcutPage keys)
+            if (args.InvokedItemContainer is NavigationViewItem { Tag: SettingsPlace place } && _page.Place() == place && PageHost.Content is ShortcutPage keys)
                 keys.BackToRows();
         };
-        _status.ActualThemeChanged += (_, _) => UpdateStatusChip(force: true);
+        _status.ActualThemeChanged += (_, _) => UpdateStatus(force: true);
         _controller.StateChanged += OnStateChanged;
 
-        // Find a setting, in the sidebar under the app's name (WO-22); Ctrl+F gives it the focus (on History, History's
-        // own search box takes it). Ctrl+1…9 open the pages (BuildNavigation).
+        // Find a setting, in the sidebar under the app's name (WO-22); Ctrl+K gives it the focus (WO-217), and so does Ctrl+F
+        // but on History, whose own search box takes it. Ctrl+1…6 open the places (BuildNavigation).
         _search.TextChanged += OnSearchTextChanged;
         _search.QuerySubmitted += OnSearchSubmitted;
         _search.Loaded += (_, _) => WidenSuggestions();
@@ -135,6 +132,13 @@ public sealed partial class SettingsWindow : Window
             var find = new KeyboardAccelerator { Key = Windows.System.VirtualKey.F, Modifiers = Windows.System.VirtualKeyModifiers.Control };
             find.Invoked += OnFind;
             root.KeyboardAccelerators.Add(find);
+            var search = new KeyboardAccelerator { Key = Windows.System.VirtualKey.K, Modifiers = Windows.System.VirtualKeyModifiers.Control };
+            search.Invoked += (_, e) =>
+            {
+                e.Handled = true;
+                _search.Focus(FocusState.Keyboard);
+            };
+            root.KeyboardAccelerators.Add(search);
             root.KeyboardAcceleratorPlacementMode = KeyboardAcceleratorPlacementMode.Hidden;
         }
     }
@@ -223,7 +227,7 @@ public sealed partial class SettingsWindow : Window
     public void Navigate(SettingsPage page)
     {
         _page = page;
-        var item = Nav.MenuItems.OfType<NavigationViewItem>().FirstOrDefault(i => (SettingsPage)i.Tag == page);
+        var item = Nav.MenuItems.OfType<NavigationViewItem>().FirstOrDefault(i => i.Tag is SettingsPlace place && place == page.Place());
         if (item != null && !ReferenceEquals(Nav.SelectedItem, item))
         {
             _navigating = true;
@@ -382,9 +386,8 @@ public sealed partial class SettingsWindow : Window
         var path = result.Path.Length > 0 ? OneLine(Ui.Text(result.Path, TextRole.Caption, Ui.Secondary)) : null;
         var text = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center, Children = { title } };
         if (path != null) text.Children.Add(path);
-        // The page's glyph in its hue, as in the sidebar (round 9).
-        var icon = Ui.Icon(PageHue.Glyph(page), IconSize.Medium,
-                           page == SettingsPage.Home && !Brand.HighContrast ? Ui.Secondary : PageHue.Brush(page));
+        // The page's glyph, quiet as the sidebar's (WO-217); a place of one page has the sidebar's own.
+        var icon = Ui.Icon(page.IsTab() && page != SettingsPage.Words ? PageHue.Glyph(page) : page.Place().Glyph(), IconSize.Medium, Ui.Secondary);
         icon.VerticalAlignment = VerticalAlignment.Center;
         var view = new Grid { ColumnSpacing = Space.M, Padding = new Thickness(0, Space.XS, 0, Space.XS), Tag = result };
         view.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -452,9 +455,11 @@ public sealed partial class SettingsWindow : Window
 
     private void OnSelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
     {
-        if (args.SelectedItem is NavigationViewItem { Tag: SettingsPage page })
+        if (args.SelectedItem is NavigationViewItem { Tag: SettingsPlace place })
         {
-            _page = page;
+            // A click opens the place's first tab; Navigate has set the page already.
+            if (_page.Place() != place) _page = place.Pages()[0];
+            var page = _page;
             if (_navigating)
             {
                 ShowPage(page);
@@ -482,6 +487,7 @@ public sealed partial class SettingsWindow : Window
     {
         _pageRequest++;
         if (page != SettingsPage.Modes) Origin = null;
+        ShowHead(page);
         SetPage(page switch
         {
             SettingsPage.Home => new HomePage(this, _controller),
@@ -506,225 +512,171 @@ public sealed partial class SettingsWindow : Window
         PageHost.Content = page;
     }
 
+    /// <summary>The pages that fix what still stands in the way of a dictation, as <see cref="UpdateSetupBadges"/> last found them.</summary>
+    private HashSet<SettingsPage> _attention = [];
+
+    /// <summary>
+    /// The head with the place's tabs over <paramref name="page"/> (<see cref="PlaceHead"/>), none for a place of one page. The
+    /// head of the place shown already stays, so the tab clicked keeps the focus.
+    /// </summary>
+    private void ShowHead(SettingsPage page)
+    {
+        if (!page.IsTab())
+        {
+            HeadHost.Content = null;
+            return;
+        }
+        if (HeadHost.Content is not PlaceHead head || head.Place != page.Place())
+        {
+            head = new PlaceHead(page.Place(), Navigate);
+            HeadHost.Content = head;
+        }
+        head.Show(page, _attention);
+    }
+
     private void BuildNavigation()
     {
         Nav.MenuItems.Clear();
-        // In groups (WO-100, WO-103): Home and History; Dictation under its small label; then AI providers and General,
-        // apart by the group gap alone, as macOS separates its groups.
+        HeadHost.Content = null; // in another language, its next page makes it again
         var number = 0;
-        for (var index = 0; index < SettingsPageInfo.Groups.Length; index++)
+        foreach (var place in SettingsPlaceInfo.All)
         {
-            var group = SettingsPageInfo.Groups[index];
-            if (index > 0) Nav.MenuItems.Add(GroupHeader(SettingsPageInfo.GroupTitle(index)));
-            foreach (var page in group)
+            var item = new NavigationViewItem
             {
-                var item = new NavigationViewItem
-                {
-                    Tag = page,
-                    Content = page.Title(),
-                    // The icon box is 16 px: the 16 px drawing, unscaled; in the page's hue (UpdateNavigationIcons).
-                    Icon = Ui.Icon(PageHue.Glyph(page), IconSize.Medium),
-                    // Its Ctrl+number in the tooltip (WO-22).
-                    KeyboardAcceleratorPlacementMode = KeyboardAcceleratorPlacementMode.Auto,
-                };
-                // Ctrl+1…9 in the sidebar's order: opens the page as a click does, without landing anywhere; on the
-                // page already shown, nothing happens (it isn't built again, WO-26).
-                var accelerator = new KeyboardAccelerator
-                {
-                    Key = (Windows.System.VirtualKey)((int)Windows.System.VirtualKey.Number1 + number++),
-                    Modifiers = Windows.System.VirtualKeyModifiers.Control,
-                };
-                accelerator.Invoked += (_, e) =>
-                {
-                    e.Handled = true;
-                    if (!Shows(page)) Navigate(page);
-                };
-                item.KeyboardAccelerators.Add(accelerator);
-                Nav.MenuItems.Add(item);
-            }
+                Tag = place,
+                Content = place.Title(),
+                // The icon box is 16 px: the 16 px drawing, unscaled (UpdateNavigationIcons).
+                Icon = Ui.Icon(place.Glyph(), IconSize.Medium),
+                // Its Ctrl+number in the tooltip (WO-22).
+                KeyboardAcceleratorPlacementMode = KeyboardAcceleratorPlacementMode.Auto,
+            };
+            // Ctrl+1…6 in the sidebar's order: opens the place as a click does, without landing anywhere; on the place
+            // already shown, nothing happens (its page isn't built again, WO-26).
+            var accelerator = new KeyboardAccelerator
+            {
+                Key = (Windows.System.VirtualKey)((int)Windows.System.VirtualKey.Number1 + number++),
+                Modifiers = Windows.System.VirtualKeyModifiers.Control,
+            };
+            accelerator.Invoked += (_, e) =>
+            {
+                e.Handled = true;
+                if (_page.Place() != place || !Shows(_page)) Navigate(place.Pages()[0]);
+            };
+            item.KeyboardAccelerators.Add(accelerator);
+            Nav.MenuItems.Add(item);
         }
-        var find = L("查找设置", "Find a setting");
-        _search.PlaceholderText = find;
-        AutomationProperties.SetName(_search, find);
+        // Its shortcut in the empty box, as macOS shows ⌘K at its end (WO-217).
+        _search.PlaceholderText = L("搜索", "Search") + " · Ctrl+K";
+        AutomationProperties.SetName(_search, L("查找设置", "Find a setting"));
         ClearSearch();
         UpdateNavigationIcons();
         UpdateSetupBadges();
     }
 
     /// <summary>
-    /// The pages' glyphs in their hues (round 9, <see cref="PageHue"/>), as Windows 11 Settings colours its navigation, with
-    /// no tile: the selected page's filled and the others regular, as in Fluent apps. Home's in the text colour, as it has
-    /// no hue; in high contrast, every glyph in the system's button text colour.
+    /// The places' glyphs (WO-217): quiet, with no hue of their own, since amber and crimson say what's said and what's
+    /// written; the chosen place's filled and in the text colour, the others regular and secondary, as in Fluent apps.
     /// </summary>
     private void UpdateNavigationIcons()
     {
         foreach (var item in Nav.MenuItems.OfType<NavigationViewItem>())
         {
-            if (item is not { Tag: SettingsPage page, Icon: FontIcon icon }) continue;
-            Ui.SetGlyph(icon, PageHue.Glyph(page), filled: ReferenceEquals(item, Nav.SelectedItem));
-            icon.Foreground = page == SettingsPage.Home && !Brand.HighContrast ? Ui.Primary : PageHue.Brush(page);
+            if (item is not { Tag: SettingsPlace place, Icon: FontIcon icon }) continue;
+            var chosen = ReferenceEquals(item, Nav.SelectedItem);
+            Ui.SetGlyph(icon, place.Glyph(), filled: chosen);
+            icon.Foreground = chosen ? Ui.Primary : Ui.Secondary;
         }
     }
 
     /// <summary>
-    /// The status chip at the sidebar's foot (round 9, as on macOS): a capsule 28 tall, the subtle fill, a dot and one line.
-    /// An ink dot and "Ready · Right Alt" at rest, amber and "Recording", crimson and "Processing", the warning dot and
-    /// "Needs setup" while something stands in the way of a dictation. A click opens Home.
+    /// The sidebar's foot (WO-217, where the status chip and the About line were): a dot, the state and the version on one
+    /// line. An ink dot and "Ready · Right Alt" at rest, amber and "Recording", crimson and "Processing", the warning dot and
+    /// "Needs setup" while something stands in the way of a dictation, which a click leads to then; otherwise it opens Home.
+    /// The app's mark is in the title bar; the project's links are on General, in About &amp; diagnostics.
     /// </summary>
     private readonly Button _status;
     private readonly Microsoft.UI.Xaml.Shapes.Ellipse _statusDot;
     private readonly TextBlock _statusText;
-    /// <summary>What the chip shows now; it's changed only when this changes (no redraw on an activation or a keystroke).</summary>
+    private readonly TextBlock _version;
+    /// <summary>What the foot shows now; it's changed only when this changes (no redraw on an activation or a keystroke).</summary>
     private string? _statusKey;
 
-    private static Button StatusChip(out Microsoft.UI.Xaml.Shapes.Ellipse dot, out TextBlock text)
+    private static Button Foot(out Microsoft.UI.Xaml.Shapes.Ellipse dot, out TextBlock text, out TextBlock version)
     {
         dot = new Microsoft.UI.Xaml.Shapes.Ellipse { Width = StatusDot, Height = StatusDot, VerticalAlignment = VerticalAlignment.Center };
-        text = Ui.Text("", TextRole.Body, Ui.Secondary);
+        text = Ui.Text("", TextRole.Caption, Ui.Secondary);
         text.MaxLines = 1;
         text.TextTrimming = TextTrimming.CharacterEllipsis;
         text.VerticalAlignment = VerticalAlignment.Center;
+        version = Ui.Text(Updater.Shared.CurrentVersion.ToString(), TextRole.Caption, Ui.Secondary);
+        version.MaxLines = 1;
+        version.VerticalAlignment = VerticalAlignment.Center;
+        Grid.SetColumn(text, 1);
+        Grid.SetColumn(version, 2);
         return new Button
         {
-            Content = TextRow.After(dot, text, Space.S),
-            Height = StatusHeight,
-            CornerRadius = new CornerRadius(StatusHeight / 2),
-            Padding = new Thickness(Space.M, 0, Space.M, 0),
-            // 4 above and below (WO-103), as macOS's 4 between the chip and the About line, so the pages fit over it.
-            Margin = new Thickness(Space.M, Space.XS, Space.M, Space.XS),
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            HorizontalContentAlignment = HorizontalAlignment.Left,
-            BorderThickness = new Thickness(0),
-            Background = Palette.Theme("SubtleFillColorSecondaryBrush"),
-        };
-    }
-
-    /// <summary>
-    /// A group's label in the sidebar (WO-103), or with no <paramref name="title"/> the gap alone before a group: as macOS's
-    /// <c>Section</c> header, small (the Caption role) and secondary, its text on the items' text edge, its row
-    /// <see cref="GroupLabelHeight"/> tall with the text at its foot. The header's own template drew the title in 14 px
-    /// semibold, in the items' colour, on a 40 px row, so it read as one more page; this one shows its content as given.
-    /// </summary>
-    private static NavigationViewItemHeader GroupHeader(string? title)
-    {
-        var header = new NavigationViewItemHeader
-        {
-            Template = GroupHeaderTemplate,
-            Height = title is null ? GroupGap : GroupLabelHeight,
-            MinHeight = 0,
-        };
-        if (title is null) return header;
-        var label = Ui.Text(title, TextRole.Caption, Ui.Secondary);
-        label.MaxLines = 1;
-        label.TextTrimming = TextTrimming.CharacterEllipsis;
-        label.VerticalAlignment = VerticalAlignment.Bottom;
-        label.Margin = new Thickness(ItemTextInset, 0, Space.M, Space.XS);
-        header.Content = label;
-        return header;
-    }
-
-    /// <summary>A header that shows its content as it is, filling its row (<see cref="GroupHeader"/>).</summary>
-    private static ControlTemplate GroupHeaderTemplate => (ControlTemplate)Microsoft.UI.Xaml.Markup.XamlReader.Load(
-        "<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' TargetType='NavigationViewItemHeader'>" +
-        "<ContentPresenter Content='{TemplateBinding Content}' HorizontalAlignment='Stretch' VerticalAlignment='Stretch' />" +
-        "</ControlTemplate>");
-
-    /// <summary>A group label's row (WO-103): at most 28, as macOS's section header sits over its items.</summary>
-    private const double GroupLabelHeight = 28;
-    /// <summary>The gap before a group with no label (WO-103).</summary>
-    private const double GroupGap = Space.M;
-    /// <summary>
-    /// Where an item's text starts, from the pane's edge: the item's 4 px margin, its icon column (the compact pane's 48
-    /// less 8) and its content's 4 px margin (the NavigationViewItem template's NavigationViewItemButtonMargin,
-    /// SmallerIconWidth and NavigationViewItemContentPresenterMargin).
-    /// </summary>
-    private const double ItemTextInset = 48;
-
-    /// <summary>
-    /// The sidebar's last line (3.0, as on macOS): "OpenTypeless 3.0.0" (open source, MIT, in its tooltip) and three quiet
-    /// icon buttons, the project on GitHub, every release and a new issue (<see cref="ProjectLinks"/>).
-    /// </summary>
-    private static Grid AboutLine()
-    {
-        var version = Ui.Text($"OpenTypeless {Updater.Shared.CurrentVersion}", TextRole.Caption, Ui.Secondary);
-        version.MaxLines = 1;
-        version.TextTrimming = TextTrimming.CharacterEllipsis;
-        version.VerticalAlignment = VerticalAlignment.Center;
-        version.Margin = new Thickness(Space.M, 0, 0, 0);
-        ToolTipService.SetToolTip(version, UiLines.OpenSourceLicence);
-        var github = new Image { Width = IconSize.Regular, Height = IconSize.Regular, Stretch = Microsoft.UI.Xaml.Media.Stretch.Uniform };
-        void LoadGitHub()
-        {
-            var dark = Brand.ThemeOf(github) == ElementTheme.Dark;
-            github.Source = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage(new Uri($"ms-appx:///Assets/Logos/github{(dark ? "-dark" : "")}.png"));
-        }
-        LoadGitHub();
-        github.ActualThemeChanged += (_, _) => LoadGitHub();
-        var links = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            // The links touch (each has its own hover square), as on macOS, so the version line keeps its room.
-            Spacing = 0,
-            VerticalAlignment = VerticalAlignment.Center,
-            Children =
+            Content = new Grid
             {
-                AboutLink(github, L("项目主页", "Project page"), L("开源，MIT 许可证", "Open source, MIT licence"), ProjectLinks.Repository),
-                AboutLink(Ui.Icon(Glyphs.News, IconSize.Regular, Ui.Secondary), L("所有版本", "All releases"),
-                          L("每个版本及其改动", "Every version and what changed"), ProjectLinks.Releases),
-                AboutLink(Ui.Icon(Glyphs.Message, IconSize.Regular, Ui.Secondary), L("报告问题", "Report an issue"),
-                          L("先在「关于与诊断」里复制诊断信息", "Copy diagnostics first, under About & diagnostics"), ProjectLinks.NewIssue),
+                ColumnSpacing = Space.S,
+                ColumnDefinitions =
+                {
+                    new ColumnDefinition { Width = GridLength.Auto },
+                    new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
+                    new ColumnDefinition { Width = GridLength.Auto },
+                },
+                Children = { dot, text, version },
             },
-        };
-        var line = new Grid
-        {
-            Height = StatusHeight,
-            // 8 from the sidebar's foot, as on macOS (WO-103).
-            Margin = new Thickness(Space.M, 0, Space.M, Space.S),
-            ColumnDefinitions =
-            {
-                new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
-                new ColumnDefinition { Width = GridLength.Auto },
-            },
-        };
-        Grid.SetColumn(links, 1);
-        line.Children.Add(version);
-        line.Children.Add(links);
-        return line;
-    }
-
-    /// <summary>One of the sidebar's links: an icon on a subtle square under the pointer, its title as the tooltip and Narrator's name.</summary>
-    private static Button AboutLink(UIElement icon, string title, string help, Uri url)
-    {
-        var link = new Button
-        {
-            Content = icon,
-            Width = AboutLinkSide,
-            Height = AboutLinkSide,
-            Padding = new Thickness(0),
-            BorderThickness = new Thickness(0),
+            Height = FootHeight,
             CornerRadius = Card.Radius,
+            Padding = new Thickness(FootPadding, 0, FootPadding, 0),
+            // 8 from the sidebar's foot, as on macOS (WO-103).
+            Margin = new Thickness(Space.S, Space.XS, Space.S, Space.S),
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            BorderThickness = new Thickness(0),
             Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent),
         };
-        link.Click += (_, _) => Updater.OpenInBrowser(url);
-        ToolTipService.SetToolTip(link, title + " · " + help);
-        AutomationProperties.SetName(link, title);
-        AutomationProperties.SetHelpText(link, help);
-        return link;
     }
 
-    private const double AboutLinkSide = 24;
+    /// <summary>The version stands beside the state only where both fit whole: a long state ("Configuration requise") has the line.</summary>
+    private void FitVersion()
+    {
+        var room = _status.ActualWidth - 2 * FootPadding;
+        if (room <= 0) return;
+        double Width(string text)
+        {
+            var probe = Ui.Text(text, TextRole.Caption);
+            probe.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
+            return Math.Ceiling(probe.DesiredSize.Width);
+        }
+        var fits = StatusDot + Space.S + Width(_statusText.Text) + Space.S + Width(_version.Text) <= room;
+        var visibility = fits ? Visibility.Visible : Visibility.Collapsed;
+        if (_version.Visibility != visibility) _version.Visibility = visibility;
+    }
 
-    /// <summary>The session's state changed (on any thread): the chip, on the UI thread, unless the window is closing for good.</summary>
+    /// <summary>A click on the foot: to what still stands in the way of a dictation, else to Home.</summary>
+    private void OpenStatus()
+    {
+        if (SetupIssues.Current(_settings) is [var issue, ..])
+        {
+            if (SetupIssues.Anchor(_settings, issue.Page) is { } anchor) Land(anchor);
+            else if (!Shows(issue.Page)) Navigate(issue.Page);
+        }
+        else if (!Shows(SettingsPage.Home)) Navigate(SettingsPage.Home);
+    }
+
+    /// <summary>The session's state changed (on any thread): the foot, on the UI thread, unless the window is closing for good.</summary>
     private void OnStateChanged() => DispatcherQueue.TryEnqueue(() =>
     {
-        if (!_allowClose) UpdateStatusChip();
+        if (!_allowClose) UpdateStatus();
     });
 
-    private const double StatusHeight = 28;
+    private const double FootHeight = 32;
+    private const double FootPadding = Space.M;
     private const double StatusDot = 8;
 
-    /// <summary>Sets the chip's dot and line from the session's state and the setup issues, when they say something new.</summary>
-    private void UpdateStatusChip(bool force = false)
+    /// <summary>Sets the foot's dot and line from the session's state and the setup issues, when they say something new.</summary>
+    private void UpdateStatus(bool force = false)
     {
         var (text, brush, kind) = _controller.State switch
         {
@@ -740,26 +692,29 @@ public sealed partial class SettingsWindow : Window
         _statusDot.Fill = brush;
         AutomationProperties.SetName(_status, text);
         AutomationProperties.SetLiveSetting(_status, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
-        ToolTipService.SetToolTip(_status, SettingsPage.Home.Title());
+        AutomationProperties.SetHelpText(_status, $"OpenTypeless {_version.Text}");
+        ToolTipService.SetToolTip(_status, $"OpenTypeless {_version.Text} · {UiLines.OpenSourceLicence}");
+        FitVersion();
     }
 
     /// <summary>
-    /// A warning dot at the end of each page that fixes what still stands in the way of a dictation (a missing key, or
+    /// A warning dot at the end of each place, and on each of its tabs, with the page that fixes what still stands in the way of a dictation (a missing key, or
     /// with on-device recognition its model; microphone permission): the list Home and the tray panel show.
     /// </summary>
     private void UpdateSetupBadges()
     {
-        UpdateStatusChip();
-        var pages = SetupIssues.Current(_settings).Select(issue => issue.Page).ToHashSet();
+        UpdateStatus();
+        _attention = SetupIssues.Current(_settings).Select(issue => issue.Page).ToHashSet();
+        if (HeadHost.Content is PlaceHead head) head.Show(_page, _attention);
         var name = L("需要处理", "Needs attention");
         foreach (var item in Nav.MenuItems.OfType<NavigationViewItem>())
         {
-            if (item.Tag is not SettingsPage page) continue;
-            var needed = pages.Contains(page);
+            if (item.Tag is not SettingsPlace place) continue;
+            var needed = _attention.Any(page => page.Place() == place);
             if (needed && item.InfoBadge == null)
             {
                 // An InfoBadge with neither a value nor an icon is a dot. The attention style places it as Fluent's, and
-                // its own size makes it 8 × 8 as the status chip's dot and macOS' sidebar dot (WO-67: Fluent's 4 px dot
+                // its own size makes it 8 × 8 as the foot's dot and macOS' sidebar dot (WO-67: Fluent's 4 px dot
                 // was barely visible).
                 var badge = new InfoBadge { Background = Brand.WarningBrush };
                 if (Palette.Resource<Style?>("AttentionDotInfoBadgeStyle", null) is { } style) badge.Style = style;

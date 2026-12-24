@@ -134,7 +134,7 @@ public static class UISnapshots
                 sizes.Add($"{language.RawValue()}: work area {area.Width} × {area.Height} px at ({area.X}, {area.Y}), scale {scale:0.##}");
                 foreach (var page in SettingsPageInfo.All)
                 {
-                    var name = $"{language.RawValue()}-{page.RawValue()}";
+                    var name = $"{language.RawValue()}-{page.PictureName()}";
                     // Every page is laid out wide first, then shrunk to the default and to the minimum in the same
                     // window, so a view that measured itself once and never shrinks shows up (the heatmap of 306b88c).
                     // From the work area's corner, so the wide window is on the screen as far as it fits.
@@ -167,7 +167,7 @@ public static class UISnapshots
                 window.AppWindow.Resize(new Windows.Graphics.SizeInt32((int)Math.Round(defaultWidth * scale), (int)Math.Round(defaultHeight * scale)));
                 await CaptureLanded(window, Path.Combine(directory, $"landed-{language.RawValue()}.png"), sizes);
                 await CaptureSearch(window, language, Path.Combine(directory, $"search-{language.RawValue()}.png"));
-                await CaptureModelsWarning(window, Path.Combine(directory, $"warning-{language.RawValue()}-ai.png"));
+                await CaptureModelsWarning(window, Path.Combine(directory, $"warning-{language.RawValue()}-settings-ai.png"));
                 if (crowded)
                 {
                     var (_, wideWidth, wideHeight) = SettingsSizes[0];
@@ -568,14 +568,14 @@ public static class UISnapshots
     }
 
     /// <summary>
-    /// The provider clean-up is moved to for <c>warning-&lt;lang&gt;-ai.png</c>: one the snapshots never have a key
+    /// The provider clean-up is moved to for <c>warning-&lt;lang&gt;-settings-ai.png</c>: one the snapshots never have a key
     /// for (the seeded scenarios give OpenRouter one), so its step shows the pipeline's warning. Groq, or SiliconFlow
     /// when clean-up is already on Groq.
     /// </summary>
     private const ProviderId WarningProvider = ProviderId.Groq;
 
     /// <summary>
-    /// <c>warning-&lt;lang&gt;-ai.png</c> (round 9, WO-42; Models' steps are on AI providers since WO-100): at the default size with clean-up on a provider
+    /// <c>warning-&lt;lang&gt;-settings-ai.png</c> (round 9, WO-42; Models' steps are on AI providers since WO-100): at the default size with clean-up on a provider
     /// that has no key (<see cref="WarningProvider"/>), so the pipeline's warning shows beside a step that is set up (in
     /// the seeded scenarios; in the first-run ones both steps have none). The page is built after the switch; the
     /// clean-up provider and model are put back afterwards, since they are the app's saved settings.
@@ -758,7 +758,7 @@ public static class UISnapshots
             {
                 window.Navigate(page);
                 await Task.Delay(900);
-                var name = $"crowded-{language.RawValue()}-{page.RawValue()}.png";
+                var name = $"crowded-{language.RawValue()}-{page.PictureName()}.png";
                 sizes.Add($"{name}: window {window.AppWindow.Size.Width} × {window.AppWindow.Size.Height} px, "
                           + $"client {window.AppWindow.ClientSize.Width} × {window.AppWindow.ClientSize.Height} px");
                 await Capture((FrameworkElement)window.Content, Path.Combine(directory, name));

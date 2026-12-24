@@ -11,8 +11,17 @@ namespace OpenTypeless.UI;
 // design-tokens: strict (scripts/ci/test_design_tokens.py: text takes its size from a TextRole)
 // design-spacing: strict (scripts/ci/test_design_tokens.py: paddings and spacings on the 4-pt grid)
 
-/// <summary>The settings window's pages (WO-100, 3.15): their raw values are <see cref="TypelessCore.SettingsPages.All"/>.</summary>
-public enum SettingsPage { Home, History, Keys, Recording, Words, Style, Apps, AI, General }
+/// <summary>
+/// The settings window's pages (WO-100, WO-217): their raw values are <see cref="TypelessCore.SettingsPages.All"/>, a tab's
+/// after its place's ("settings/ai"). What the sidebar lists is <see cref="SettingsPlace"/>.
+/// </summary>
+public enum SettingsPage { Home, History, Modes, Words, You, Apps, General, Recording, AI }
+
+/// <summary>
+/// The sidebar's places, top to bottom (WO-217): what you come back to look at, then what shapes your text, then the app
+/// itself. Settings has three pages and Words two, as tabs in the place's head (<see cref="PlaceHead"/>).
+/// </summary>
+public enum SettingsPlace { Home, History, Modes, Words, Apps, Settings }
 
 /// <summary>How a settings page lays its sections out (WO-101): two columns only where its halves are peers.</summary>
 public enum PageLayout
@@ -25,47 +34,90 @@ public enum PageLayout
     Single,
 }
 
+public static class SettingsPlaceInfo
+{
+    public static readonly SettingsPlace[] All =
+        [SettingsPlace.Home, SettingsPlace.History, SettingsPlace.Modes, SettingsPlace.Words, SettingsPlace.Apps, SettingsPlace.Settings];
+
+    /// <summary>The place's pages, in its tabs' order.</summary>
+    public static IReadOnlyList<SettingsPage> Pages(this SettingsPlace place) => place switch
+    {
+        SettingsPlace.Home => [SettingsPage.Home],
+        SettingsPlace.History => [SettingsPage.History],
+        SettingsPlace.Modes => [SettingsPage.Modes],
+        SettingsPlace.Words => [SettingsPage.Words, SettingsPage.You],
+        SettingsPlace.Apps => [SettingsPage.Apps],
+        _ => [SettingsPage.General, SettingsPage.Recording, SettingsPage.AI],
+    };
+
+    public static string Title(this SettingsPlace place) =>
+        place == SettingsPlace.Settings ? L("设置", "Settings") : place.Pages()[0].Title();
+
+    /// <summary>The place's Fluent glyph in the sidebar.</summary>
+    public static string Glyph(this SettingsPlace place) => place switch
+    {
+        SettingsPlace.Home => Glyphs.Home,
+        SettingsPlace.History => Glyphs.History,
+        SettingsPlace.Modes => Glyphs.Layers,
+        SettingsPlace.Words => Glyphs.Dictionary,
+        SettingsPlace.Apps => Glyphs.AllApps,
+        _ => Glyphs.Options,
+    };
+}
+
 public static class SettingsPageInfo
 {
     public static readonly SettingsPage[] All =
-        [SettingsPage.Home, SettingsPage.History, SettingsPage.Modes, SettingsPage.Recording, SettingsPage.Words, SettingsPage.You,
-         SettingsPage.Apps, SettingsPage.AI, SettingsPage.General];
+        [SettingsPage.Home, SettingsPage.History, SettingsPage.Modes, SettingsPage.Words, SettingsPage.You, SettingsPage.Apps,
+         SettingsPage.General, SettingsPage.Recording, SettingsPage.AI];
+
+    public static string RawValue(this SettingsPage page) => page switch
+    {
+        SettingsPage.You => "words/you",
+        SettingsPage.General => "settings/general",
+        SettingsPage.Recording => "settings/recording",
+        SettingsPage.AI => "settings/ai",
+        _ => page.ToString().ToLowerInvariant(),
+    };
+
+    /// <summary>The page's name in a picture's: "settings-ai" in <c>default-en-settings-ai.png</c>. As macOS' <c>SettingsPage.id</c>.</summary>
+    public static string PictureName(this SettingsPage page) => page.RawValue().Replace('/', '-');
+
+    /// <summary>The place of the sidebar the page is in.</summary>
+    public static SettingsPlace Place(this SettingsPage page) => page switch
+    {
+        SettingsPage.Home => SettingsPlace.Home,
+        SettingsPage.History => SettingsPlace.History,
+        SettingsPage.Modes => SettingsPlace.Modes,
+        SettingsPage.Words or SettingsPage.You => SettingsPlace.Words,
+        SettingsPage.Apps => SettingsPlace.Apps,
+        _ => SettingsPlace.Settings,
+    };
+
+    /// <summary>Whether the page is one of its place's tabs: <see cref="PlaceHead"/> has its title then, not the page.</summary>
+    public static bool IsTab(this SettingsPage page) => page.Place().Pages().Count > 1;
 
     /// <summary>
-    /// The sidebar, top to bottom (WO-100, WO-103): what you come back to look at; then Dictation, how it behaves; then the
-    /// services behind it and the app itself. Only Dictation has a label (<see cref="GroupTitle"/>): the last group stands
-    /// apart by the group gap alone, so the list fits at the minimum size.
+    /// The page <paramref name="raw"/> names: today's raw value, or a name an earlier version used
+    /// (<see cref="TypelessCore.SettingsPages.Page"/>).
     /// </summary>
-    public static readonly SettingsPage[][] Groups =
-    [
-        [SettingsPage.Home, SettingsPage.History],
-        [SettingsPage.Modes, SettingsPage.Recording, SettingsPage.Words, SettingsPage.You, SettingsPage.Apps],
-        [SettingsPage.AI, SettingsPage.General],
-    ];
-
-    /// <summary>The label over the sidebar's group <paramref name="index"/> (<see cref="Groups"/>); null for the first and the last.</summary>
-    public static string? GroupTitle(int index) => index == 1 ? L("听写", "Dictation") : null;
-
-    public static string RawValue(this SettingsPage page) => page.ToString().ToLowerInvariant();
-
-    /// <summary>The page <paramref name="raw"/> names: today's raw value, or a name 3.14 and earlier used (<see cref="TypelessCore.SettingsPages.Page"/>).</summary>
     public static SettingsPage? Parse(string? raw) =>
         TypelessCore.SettingsPages.Page(raw) is { } page ? All.Cast<SettingsPage?>().FirstOrDefault(p => p!.Value.RawValue() == page) : null;
 
     public static string Title(this SettingsPage page) => page switch
     {
         SettingsPage.Home => L("主页", "Home"),
-        SettingsPage.Modes => L("按键与模式", "Keys & modes"),
-        SettingsPage.Recording => L("录音与文字", "Recording & text"),
+        SettingsPage.Modes => L("模式", "Modes"),
         SettingsPage.Words => L("词汇", "Words"),
-        SettingsPage.You => L("风格", "Style"),
+        SettingsPage.You => L("你", "You"),
         SettingsPage.Apps => L("应用", "Apps"),
-        SettingsPage.AI => L("AI 服务商", "AI providers"),
         SettingsPage.General => L("通用", "General"),
+        SettingsPage.Recording => L("录音与文字", "Recording & text"),
+        SettingsPage.AI => L("AI 服务商", "AI providers"),
         _ => L("历史记录", "History"),
     };
 
-    /// <summary>How the page lays its sections out (WO-101): Keys &amp; modes, Recording &amp; text and General in two columns, the other settings pages in one.</summary>
+    /// <summary>How the page lays its sections out (WO-101): Modes, Recording &amp; text and General in two columns, the other settings pages in one.</summary>
     public static PageLayout Layout(this SettingsPage page) => page switch
     {
         SettingsPage.Modes or SettingsPage.Recording or SettingsPage.General => PageLayout.TwoColumn,
@@ -81,10 +133,27 @@ public static class SettingsPageInfo
 /// <paramref name="Opens"/>: the row's own page rather than the row (one of the speaker's modes, from Home's tile or the
 /// panel, WO-194).
 /// </summary>
-public sealed record SettingsAnchor(SettingsPage Page, string Section, string? Row = null, bool Opens = false);
+public sealed record SettingsAnchor(SettingsPage Page, string Section, string? Row = null, bool Opens = false)
+{
+    /// <summary>
+    /// Where <c>modes/&lt;pane&gt;</c> leads (WO-217): a built-in mode's page, the keys, or the editor of the speaker's mode
+    /// with that ID; null for a name with no pane, or a mode there isn't (Modes opens then). As macOS' <c>pane</c>.
+    /// </summary>
+    internal static SettingsAnchor? Pane(string? raw, AppSettings settings) => TypelessCore.SettingsPages.ModePane(raw) switch
+    {
+        null => null,
+        "dictate" => HomeMode.Dictate.Anchor(),
+        "ask" => HomeMode.Ask.Anchor(),
+        "edit" => HomeMode.EditSelection.Anchor(),
+        "translate" => HomeMode.Translate.Anchor(),
+        "keys" => new SettingsAnchor(SettingsPage.Modes, L("听写快捷键", "Dictation shortcut")),
+        var pane => settings.CustomModes.FirstOrDefault(mode => string.Equals(mode.Id, pane, StringComparison.OrdinalIgnoreCase)) is { } custom
+            ? new SettingsAnchor(SettingsPage.Modes, HomeModes.SectionTitle, custom.Name, Opens: true) : null,
+    };
+}
 
 /// <summary>
-/// The page a mode's page was opened from, other than Keys &amp; modes itself (WO-194): Back returns to it, scrolled as it
+/// The page a mode's page was opened from, other than Modes itself (WO-194): Back returns to it, scrolled as it
 /// was left, on the row it was opened from. As macOS' <c>PageOrigin</c>.
 /// </summary>
 public sealed record PageOrigin(SettingsPage Page, double Offset, SettingsAnchor Row);
@@ -131,8 +200,8 @@ public abstract class PageBase : UserControl
     public SettingsPage PageId { get; }
 
     /// <summary>
-    /// Whether the page is a quiet sheet (round 11): every settings page (General, Shortcut, Vocabulary &amp; Style, Apps,
-    /// Providers, Models), not Home or History. The shared rows, sections and controls take the sheet's look on it.
+    /// Whether the page is a quiet sheet (round 11): every settings page (Modes, Words, You, Apps and Settings'
+    /// three), not Home or History. The shared rows, sections and controls take the sheet's look on it.
     /// </summary>
     public bool IsSheet => PageId is not (SettingsPage.Home or SettingsPage.History);
 
@@ -188,9 +257,18 @@ public abstract class PageBase : UserControl
                 }
                 : new StackPanel { Spacing = 20, Padding = new Thickness(36, showsTitle ? Space.S : Space.L, 36, 36) };
             var sheetFrame = formWidth && IsSheet && maxWidth == null;
-            if (showsTitle) stack.Children.Add(sheetFrame ? Held(header) : header);
+            // On a tab the place's head over the page has the title (PlaceHead), and the rest of the gap under it is here.
+            if (page.IsTab()) stack.Padding = new Thickness(Sheet.Padding, PlaceHead.BelowHead, Sheet.Padding, Sheet.Padding);
+            else if (showsTitle) stack.Children.Add(sheetFrame ? Held(header) : header);
             stack.Children.Add(sheetFrame ? Held(Body) : Body);
             if (maxWidth is { } width) stack.MaxWidth = width;
+            else if (sheetFrame && page.IsTab())
+            {
+                // As wide as the head over it (WO-217: the tabs and the cards end on one line, and nothing jumps from one tab
+                // to the next).
+                stack.MaxWidth = SheetFrameWidth;
+                OneColumn(false);
+            }
             else if (sheetFrame && page.Layout() == PageLayout.Single)
             {
                 // WO-101: a page of one column (its halves weren't peers) is at most SinglePageMax wide and centred, its
@@ -210,7 +288,7 @@ public abstract class PageBase : UserControl
             var host = new Grid { Children = { stack } };
             // 3.0: where two columns don't fit, the frame narrows to the one column and centres it, so its margins match
             // on both sides (as macOS' SheetPlacement).
-            if (sheetFrame && page.Layout() != PageLayout.Single) host.SizeChanged += (_, e) => FitFrame(e.NewSize.Width);
+            if (sheetFrame && (page.Layout() != PageLayout.Single || page.IsTab())) host.SizeChanged += (_, e) => FitFrame(e.NewSize.Width);
             // The sheet's page colour on the scroller (a UserControl draws no background of its own), so it fills the
             // content area under a short page too.
             Content = new ScrollViewer
@@ -265,7 +343,7 @@ public abstract class PageBase : UserControl
     }
 
     /// <summary>
-    /// "‹ Keys &amp; modes" where the title stands (WO-170: a page shown in this one's place, a mode's editor), as tall as
+    /// "‹ Modes" where the title stands (WO-170: a page shown in this one's place, a mode's editor), as tall as
     /// the title's line, so what's under it starts where every page does; <paramref name="back"/> null puts the title back.
     /// Returns the button, for the page to focus. As macOS' <c>PageBack</c>.
     /// </summary>
@@ -345,7 +423,7 @@ public abstract class PageBase : UserControl
 
     /// <summary>The title and its "?", which <see cref="ShowBack"/> takes the place of.</summary>
     private readonly Grid _titleRow;
-    /// <summary>"‹ Keys &amp; modes" with the shown page's name (<see cref="_place"/>), while a page is shown in this one's place.</summary>
+    /// <summary>"‹ Modes" with the shown page's name (<see cref="_place"/>), while a page is shown in this one's place.</summary>
     private Grid? _backRow;
     private TextBlock? _place;
 
@@ -392,9 +470,13 @@ public abstract class PageBase : UserControl
     {
         if (_stack == null || width <= 0) return;
         var two = width - 2 * Sheet.Padding >= Sheet.TwoColumnsFrom;
-        _stack.MaxWidth = two ? SheetFrameWidth : Sheet.SingleColumnMax + 2 * Sheet.Padding;
-        OneColumn(!_usesColumns || !two);
+        _stack.MaxWidth = SheetWidth(width);
+        OneColumn(!PageId.IsTab() && (!_usesColumns || !two));
     }
+
+    /// <summary>The sheet's frame for a content area <paramref name="width"/> wide, margins included (<see cref="FitFrame"/>), which a place's head takes too.</summary>
+    internal static double SheetWidth(double width) =>
+        width - 2 * Sheet.Padding >= Sheet.TwoColumnsFrom ? SheetFrameWidth : Sheet.SingleColumnMax + 2 * Sheet.Padding;
 
     /// <summary>The columns that hold the title row and the sections on a sheet to one column (<see cref="Held"/>).</summary>
     private readonly List<ColumnDefinition> _columnLimits = [];

@@ -68,7 +68,7 @@ enum FitProbe {
     /// `textrects.txt` gets every probed text of the page (`.fitProbe`) and every marked one (`.textRect`) that's in them,
     /// and in every picture what its contrast is measured of (WO-223, `Measured`, in a ninth column), as "picture, text,
     /// left, top, right, bottom, width, height" in points from the top left.
-    static let rectPictures = ["modes-custom-mode-edit-", "modes-custom-mode-context-", "history-redone-", "onboarding-", "default-en-recording",
+    static let rectPictures = ["modes-custom-mode-edit-", "modes-custom-mode-context-", "history-redone-", "onboarding-", "default-en-settings-recording",
                                "popover-", "modes-custom-modes-full-"]
     nonisolated(unsafe) private static var rects: [String] = []
     /// What check_snapshots.py measures the drawn contrast of, in every picture it's in (WO-223).

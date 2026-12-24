@@ -83,13 +83,15 @@ public static class Glyphs
     public const string Upload       = "\uE04B"; // arrow_upload
     public const string Compose      = "\uE04C"; // compose
     public const string Star         = "\uE04D"; // star
+    public const string Layers       = "\uE04E"; // layer
+    public const string Options      = "\uE04F"; // options
 
     // Windows' own symbol font (Segoe Fluent Icons), not Assets/Fonts/FluentIcons.ttf: draw these in a FontIcon
     // with no FontFamily set.
     public const string Undo         = "\uE7A7"; // Segoe Fluent Icons: Undo
 
     internal const char First = '\uE000';
-    internal const char Last = '\uE04D';
+    internal const char Last = '\uE04F';
     internal const int Size16 = 0x100;
     internal const int Size24 = 0x200;
     internal const int Filled = 0x400;

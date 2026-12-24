@@ -727,6 +727,30 @@ public sealed class GeneralPage : PageBase
                      "Settings, recent timings and the app’s log, with no dictated text and no keys. Paste it into a bug report"),
             Trailing = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S, Children = { showLog, copy } },
         });
+        // The project's links (WO-217: they were at the sidebar's foot).
+        _diagnostics.Body.Add(LinkRow(Glyphs.Code, L("项目主页", "Project page"), L("开源，MIT 许可证", "Open source, MIT licence"), ProjectLinks.Repository));
+        _diagnostics.Body.Add(LinkRow(Glyphs.News, L("所有版本", "All releases"), L("每个版本及其改动", "Every version and what changed"), ProjectLinks.Releases));
+        _diagnostics.Body.Add(LinkRow(Glyphs.Message, L("报告问题", "Report an issue"),
+                                      L("先在「关于与诊断」里复制诊断信息", "Copy diagnostics first, under About & diagnostics"), ProjectLinks.NewIssue));
+    }
+
+    /// <summary>One of the project's pages on GitHub: what it is, and at the row's end the arrow that opens it in the browser.</summary>
+    private static CardRow LinkRow(string glyph, string title, string help, Uri url)
+    {
+        var open = new Button
+        {
+            Content = Ui.Icon(Glyphs.OpenInNew, IconSize.Regular, Sheet.SecondaryBrush),
+            Width = Sheet.ControlHeight, Height = Sheet.ControlHeight, MinWidth = 0, MinHeight = 0,
+            Padding = new Thickness(0),
+            BorderThickness = new Thickness(0),
+            CornerRadius = new CornerRadius(Sheet.ControlRadius),
+            Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent),
+        };
+        open.Click += (_, _) => Updater.OpenInBrowser(url);
+        ToolTipService.SetToolTip(open, title + " · " + help);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(open, title);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(open, help);
+        return new CardRow { Glyph = glyph, Title = title, Trailing = open };
     }
 
     private string UpdateStatus()

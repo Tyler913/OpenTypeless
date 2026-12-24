@@ -230,6 +230,9 @@ def read_ui(report):
     if report.get("inactive"):
         notes.append(f"{report['inactive']} opening(s) of Settings waited for an activation that macOS didn't give "
                      "(250 ms at most, WO-36): a runner without anyone at it.")
+    # WO-216, macOS: told, without a budget yet; the order's target is 100 ms.
+    if switches := report.get("mode_switch"):
+        notes.append(f"Another mode chosen in Modes: {statistics.median(switches):.1f} ms, at most {max(switches):.1f} ms.")
     if report.get("without_frame"):
         notes.append(f"{report['without_frame']} time(s) no frame came within a second; those numbers are the layout's alone.")
     notes += [parts_of(name, report["parts"][key]) for key, name, *_ in METRICS if report.get("parts", {}).get(key)]

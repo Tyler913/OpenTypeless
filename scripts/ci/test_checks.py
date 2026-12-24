@@ -2989,6 +2989,9 @@ class MeasurementChecks(unittest.TestCase):
         self.assertEqual(times["first_open"], [900.0])
         self.assertEqual(len(times), 5)
         self.assertEqual(len(notes), 1)
+        # WO-216: how long another mode's pane takes, told by macOS.
+        self.assertEqual(run_measurements.read_ui(report | {"mode_switch": [40.0, 60.0, 80.0]})[1][1:],
+                         ["Another mode chosen in Modes: 60.0 ms, at most 80.0 ms."])
         for wrong in ({"words": 5}, {"history": 200}, {"words_open": [1.0] * 9}):
             with self.assertRaises(ValueError):
                 run_measurements.read_ui(report | wrong)

@@ -2,7 +2,7 @@ import AppKit
 import TypelessCore
 
 /// `OpenTypeless --measure-ui <file.json>` times what the settings window's budgets are about (WO-208), in the real window
-/// with its real layout: opening it, opening Words and History, and a keystroke in Words' find field, each `runs` times
+/// with its real layout: opening it, opening Words and History, a keystroke in Words' find field and another mode chosen in Modes (WO-216), each `runs` times
 /// after one to warm up. The settings and the history are what the run is given (OPENTYPELESS_SUPPORT_DIR, and settings as
 /// arguments): `scripts/ci/run_measurements.py` puts 1,000 words and 5,000 dictations there and judges the numbers. As
 /// Windows' `UIMeasure`.
@@ -48,6 +48,7 @@ enum UIMeasure {
         // The first opening makes the window and is what warms the rest up; it's told too, without a budget.
         let first = try open()
         var settings: [Double] = [], words: [Double] = [], keystroke: [Double] = [], history: [Double] = []
+        var modes: [Double] = []
         for run in 0...runs {
             windows.currentWindow?.close()
             UISnapshots.pumpEvents(for: settle)
@@ -65,6 +66,10 @@ enum UIMeasure {
             })
             if let typed { throw typed }
 
+            // From Dictate's pane to Ask's, as a click in the list or a link chooses it.
+            _ = try time(windows) { windows.navigation.land(on: HomeMode.anchor(.dictate)) }
+            modes.append(try time(windows) { windows.navigation.land(on: HomeMode.anchor(.ask)) })
+
             _ = try time(windows) { windows.navigation.page = .home }
             history.append(try time(windows) { windows.navigation.page = .history })
             _ = try time(windows) { windows.navigation.page = .home }
@@ -80,6 +85,7 @@ enum UIMeasure {
             "words_open": Array(words.dropFirst()),
             "words_keystroke": Array(keystroke.dropFirst()),
             "history_open": Array(history.dropFirst()),
+            "mode_switch": Array(modes.dropFirst()),
         ]
         try JSONSerialization.data(withJSONObject: report, options: [.sortedKeys]).write(to: file)
         windows.currentWindow?.close()

@@ -9,7 +9,7 @@ import UniformTypeIdentifiers
 // MARK: - Style
 
 /// The place Words (4.0, WO-218): on the stage what its words put right, under it the vocabulary and the snippets on the left
-/// and You on the right (`WordsHalves`). Where there's no room for two halves, Words and You are its tabs, a page each
+/// and You on the right (`SheetPairs`). Where there's no room for two halves, Words and You are its tabs, a page each
 /// (WO-217), and this draws the one chosen. As Windows' `StylePage`.
 struct StylePage: View {
     enum Part { case words, style }
@@ -51,13 +51,16 @@ struct StylePage: View {
         SheetPlacement(width: width).column >= Sheet.twoColumnsFrom
     }
 
+    /// You's width beside Words, whatever the page's.
+    private static let youWidth: CGFloat = 332
+
     var body: some View {
         GeometryReader { outer in
             let wide = Self.isWide(outer.size.width)
             PageScaffold(page: part == .words ? .words : .you) {
                 if wide || part == .words { WordStage(sample: WordSample.of(rows.rows)) }
                 if wide {
-                    WordsHalves {
+                    SheetPairs(second: Self.youWidth) {
                         words(most: Self.listMost(outer.size.height))
                         CardSection(title: L("你", "You"), fills: true) { YouCard(settings: settings) }
                     }
@@ -1445,35 +1448,6 @@ private struct WordStage: View {
             styled.append(piece)
         }
         return styled
-    }
-}
-
-/// Words on the left and You on the right, both as tall as the taller: each half's last panel takes what's left
-/// (`CardSection.fills`), so the two end on one line. Always two views.
-private struct WordsHalves: Layout {
-    /// You's width, whatever the page's.
-    private static let you: CGFloat = 332
-
-    private func widths(_ width: CGFloat) -> (words: CGFloat, you: CGFloat) {
-        (max(0, width - Self.you - Sheet.gutter), Self.you)
-    }
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? Sheet.columnMax
-        guard subviews.count == 2 else { return CGSize(width: width, height: 0) }
-        let split = widths(width)
-        let left = subviews[0].sizeThatFits(ProposedViewSize(width: split.words, height: nil)).height
-        let right = subviews[1].sizeThatFits(ProposedViewSize(width: split.you, height: nil)).height
-        return CGSize(width: width, height: max(left, right))
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        guard subviews.count == 2 else { return }
-        let split = widths(bounds.width)
-        subviews[0].place(at: CGPoint(x: bounds.minX, y: bounds.minY), anchor: .topLeading,
-                          proposal: ProposedViewSize(width: split.words, height: bounds.height))
-        subviews[1].place(at: CGPoint(x: bounds.maxX - split.you, y: bounds.minY), anchor: .topLeading,
-                          proposal: ProposedViewSize(width: split.you, height: bounds.height))
     }
 }
 

@@ -8,12 +8,12 @@ import UniformTypeIdentifiers
 
 // MARK: - Models
 
-/// The two steps on top of AI providers (WO-100; the Models page before), in one column (round 11 §4): a section for each
-/// step of the pipeline, speech to text then clean-up, each led by the model it uses (the provider's mark, the model's short name, the provider and its price
-/// under it, Change opening the picker), then the step's few everyday settings, and everything else (hosts, prices to
-/// enter, backups, offline recognition) folded under the step's More options. The providers the steps use without a key
-/// are asked for theirs in a banner above the steps (`MissingKeysBanner`). Spending (`SpendLimitSection`) is the page's last section, after the
-/// providers (`AIProvidersPage`).
+/// The two steps on top of AI providers (WO-100; the Models page before). On the stage (4.0) the way from your voice to the
+/// cursor with the model of each step on it (`ModelFlow`: the maker's mark, the model's short name, its step and provider,
+/// Change opening the picker); under it a section for each step's everyday settings, everything else (hosts, prices to enter,
+/// speech's backup, offline recognition) folded under the step's More options, whose line says what they are. The providers
+/// the steps use without a key are asked for theirs in a banner above the stage (`MissingKeysBanner`). Providers and Spending
+/// follow (`AIProvidersPage`).
 struct ModelsPage: View {
     @ObservedObject var settings: AppSettings
     @ObservedObject var navigation: SettingsNavigation
@@ -38,12 +38,17 @@ struct ModelsPage: View {
     private var polishMoreShown: Bool { polishMoreOpen ?? false }
 
     var body: some View {
-        // WO-100/101: one column, speech to text then clean-up, on AI providers above the providers themselves.
         VStack(alignment: .leading, spacing: Space.xl) {
             // The providers the steps use with no key yet: where each key is pasted, above the steps (WO-181).
             MissingKeysBanner(settings: settings)
-            speechSection
-            cleanUpSection
+            ModelFlow {
+                speechCard
+                cleanUpCard
+            }
+            SheetPairs {
+                speechSection
+                cleanUpSection
+            }
         }
         .task(id: "\(settings.sttProvider.rawValue)|\(settings.apiKey(for: settings.sttProvider).count)") {
             sttModels = await loadModels(settings.sttProvider, speech: true)
@@ -98,36 +103,68 @@ struct ModelsPage: View {
         .onChange(of: navigation.landing?.serial) { openForLanding() }
     }
 
+    // MARK: The stage
+
+    @ViewBuilder private var speechCard: some View {
+        if settings.speechEngine == .onDevice {
+            // On-device is an engine beside the providers: no model to change, no key, price or backup.
+            FlowCard(section: Self.speechTitle, name: L("设备端", "On-device"), detail: Self.speechTitle) {
+                SymbolMark(symbol: "laptopcomputer")
+            } trailing: {
+                EmptyView()
+            }
+        } else {
+            FlowCard(section: Self.speechTitle, row: Self.modelTitle, name: Self.shortName(settings.sttModel, settings.sttProvider),
+                     detail: "\(Self.speechTitle) · \(settings.sttProvider.displayName)", help: speechModelHelp) {
+                ProviderMark.view(model: settings.sttModel, provider: settings.sttProvider, size: StepMetrics.markSide)
+            } trailing: {
+                ModelChange(provider: settings.sttProvider, options: ProviderID.allCases.filter(\.supportsSTT),
+                            settings: settings, model: $settings.sttModel, models: sttModels, speech: true) { settings.selectSTTProvider($0) }
+            }
+        }
+    }
+
+    /// The model stays in view while clean-up is off (keeping its value), and says so under its name.
+    private var cleanUpCard: some View {
+        let state = settings.polishEnabled ? settings.polishProvider.displayName : PolishStrength.off.displayName
+        return FlowCard(section: Self.cleanUpTitle, row: Self.modelTitle,
+                        name: Self.shortName(settings.polishModel, settings.polishProvider),
+                        detail: "\(Self.cleanUpTitle) · \(state)", help: cleanUpModelHelp) {
+            ProviderMark.view(model: settings.polishModel, provider: settings.polishProvider, size: StepMetrics.markSide)
+                .opacity(settings.polishEnabled ? 1 : 0.5)
+        } trailing: {
+            ModelChange(provider: settings.polishProvider, options: ProviderID.allCases.filter(\.supportsChat),
+                        settings: settings, model: $settings.polishModel, models: chatModels) { settings.selectPolishProvider($0) }
+        }
+    }
+
+    /// What the speech model takes of the vocabulary, and where its price comes from.
+    private var speechModelHelp: String? {
+        PriceText.joined(
+            VocabularyHints.style(provider: settings.sttProvider, model: settings.sttModel) != nil
+                ? L("你的词汇表会作为拼写提示一起发给这个模型", "Your vocabulary is sent to this model as spelling hints")
+                : L("这个模型不接收词汇提示，词汇表只用于文字整理", "This model takes no vocabulary hints; your vocabulary is used in clean-up only"),
+            PriceText.help(prices.catalog, provider: settings.sttProvider))
+    }
+
+    private var cleanUpModelHelp: String? {
+        PriceText.joined(
+            settings.polishProvider.minimisesReasoning
+                ? L("推理会自动关闭或降到最低，以减少延迟", "Reasoning is turned off or minimised for speed") : nil,
+            PriceText.help(prices.catalog, provider: settings.polishProvider))
+    }
+
+    /// Whether both steps' folds are closed: their panels then end on one line.
+    private var isEven: Bool { !sttMoreShown && !polishMoreShown }
+
     // MARK: Speech to text
 
     private var speechSection: some View {
         CardSection(title: Self.speechTitle,
-                    help: L("长语音会在停顿处自动切成 ≤28 秒的片段，边录边转，每片失败会自动重试。",
-                            "Long recordings are split at pauses into ≤28 s segments that are transcribed while you talk, each retried on failure.")) {
-            if settings.speechEngine == .onDevice {
-                // On-device is an engine beside the providers: no model to change, no key, price or backup.
-                StepRow(name: L("设备端", "On-device"),
-                        detail: L("免费、离线；准确率不如云端模型。", "Free and offline; less accurate than cloud models.")) {
-                    SymbolMark(symbol: "laptopcomputer")
-                } trailing: {
-                    EmptyView()
-                }
-            } else {
-                StepRow(landingRow: Self.modelTitle,
-                        name: Self.shortName(settings.sttModel, settings.sttProvider),
-                        detail: stepDetail(settings.sttProvider, settings.sttModel, speech: true),
-                        help: PriceText.joined(
-                            VocabularyHints.style(provider: settings.sttProvider, model: settings.sttModel) != nil
-                                ? L("你的词汇表会作为拼写提示一起发给这个模型", "Your vocabulary is sent to this model as spelling hints")
-                                : L("这个模型不接收词汇提示，词汇表只用于文字整理", "This model takes no vocabulary hints; your vocabulary is used in clean-up only"),
-                            PriceText.help(prices.catalog, provider: settings.sttProvider))) {
-                    ProviderMark.view(model: settings.sttModel, provider: settings.sttProvider, size: StepMetrics.markSide)
-                } trailing: {
-                    ModelChange(provider: settings.sttProvider, options: ProviderID.allCases.filter(\.supportsSTT),
-                                settings: settings, model: $settings.sttModel, models: sttModels, speech: true) { settings.selectSTTProvider($0) }
-                }
-            }
-            CardDivider()
+                    help: PriceText.joined(L("长语音会在停顿处自动切成 ≤28 秒的片段，边录边转，每片失败会自动重试。",
+                                             "Long recordings are split at pauses into ≤28 s segments that are transcribed while you talk, each retried on failure."),
+                                           settings.speechEngine == .onDevice ? nil : speechModelHelp),
+                    fills: isEven) {
             CardRow(icon: "waveform.circle", title: Self.whereTitle,
                     help: L("「这台 Mac」用 macOS 自带的语音识别在这台 Mac 上转写：不需要 API Key，录音不会离开电脑。第一次用某种语言时会先下载它的语音模型。文字整理仍然用下面的服务商；没有配置时，文字按识别结果直接插入。",
                             "On this Mac uses the speech recognition built into macOS: no API key, and your recording never leaves it. A language's speech model is downloaded the first time you use it. Clean-up still uses its provider below; without one, the text goes in as recognised.")) {
@@ -216,25 +253,10 @@ struct ModelsPage: View {
     private var cleanUpSection: some View {
         // What clean-up does and where its strength lives, as Speech to text's ⓘ says how it transcribes (round 13a).
         CardSection(title: Self.cleanUpTitle,
-                    help: L("说完后，语言模型会先整理文字再插入：补好标点，去掉口头禅和改口，需要时分段、整理成列表，意思不变。改动多少由整理强度决定，在「模式」的「听写」里设置；某个应用还可以在「应用」页单独设置。",
-                            "After speech to text, a language model tidies the text before it goes in: punctuation, fillers and false starts, and paragraphs or lists where they help, keeping your meaning. How much it changes is its strength, set under Dictate in Modes; an app can have its own on the Apps page.")) {
-            // The model stays in view while clean-up is off (keeping its value), and says so under its name.
-            StepRow(landingRow: Self.modelTitle,
-                    name: Self.shortName(settings.polishModel, settings.polishProvider),
-                    detail: settings.polishEnabled
-                        ? stepDetail(settings.polishProvider, settings.polishModel, speech: false)
-                        : "\(settings.polishProvider.displayName) · \(PolishStrength.off.displayName)",
-                    help: PriceText.joined(
-                        settings.polishProvider.minimisesReasoning
-                            ? L("推理会自动关闭或降到最低，以减少延迟", "Reasoning is turned off or minimised for speed") : nil,
-                        PriceText.help(prices.catalog, provider: settings.polishProvider))) {
-                ProviderMark.view(model: settings.polishModel, provider: settings.polishProvider, size: StepMetrics.markSide)
-                    .opacity(settings.polishEnabled ? 1 : 0.5)
-            } trailing: {
-                ModelChange(provider: settings.polishProvider, options: ProviderID.allCases.filter(\.supportsChat),
-                            settings: settings, model: $settings.polishModel, models: chatModels) { settings.selectPolishProvider($0) }
-            }
-            CardDivider()
+                    help: PriceText.joined(L("说完后，语言模型会先整理文字再插入：补好标点，去掉口头禅和改口，需要时分段、整理成列表，意思不变。改动多少由整理强度决定，在「模式」的「听写」里设置；某个应用还可以在「应用」页单独设置。",
+                                             "After speech to text, a language model tidies the text before it goes in: punctuation, fillers and false starts, and paragraphs or lists where they help, keeping your meaning. How much it changes is its strength, set under Dictate in Modes; an app can have its own on the Apps page."),
+                                           cleanUpModelHelp),
+                    fills: isEven) {
             // The strength's one home is Dictate's page (WO-194): here its value, on a button that lands there (WO-181).
             CardRow(icon: "sparkles", title: L("整理强度", "Strength"), help: StrengthText.help) {
                 SetElsewhere(title: L("整理强度", "Strength"), value: settings.polishStrength.displayName, place: UiLines.strengthHome) {
@@ -242,8 +264,18 @@ struct ModelsPage: View {
                                          returningTo: SettingsAnchor(page: .ai, section: Self.cleanUpTitle, row: L("整理强度", "Strength")))
                 }
             }
-            // Off: the host, the price and the backup are hidden, and keep their values.
+            // Off: the backup, the host and the price are hidden, and keep their values.
             if settings.polishEnabled {
+                CardDivider()
+                CardRow(title: Self.backupTitle,
+                        help: L("首选模型 \(hedgeDelayLabel) 内还没开始输出、或请求失败时，同时请求备用模型，用先出字的那个",
+                                "If the main model hasn't started answering within \(hedgeDelayLabel), or fails, the backup is asked too and the first to answer wins")) {
+                    BackupMenu(isOn: $settings.polishBackupEnabled,
+                               name: Self.shortName(settings.polishBackupModel, settings.polishBackupProvider)) {
+                        self.settings.polishBackupEnabled = true
+                        self.polishMoreOpen = true
+                    }
+                }
                 CardDivider()
                 polishMore
             }
@@ -251,7 +283,7 @@ struct ModelsPage: View {
     }
 
     /// Clean-up's More options, folded under one row as speech to text's are: OpenRouter's host (or the price to enter for
-    /// another provider), then the backup's switch and what it uses while it's on.
+    /// another provider), then what the backup uses while it's on (its switch is the pop-up over them).
     @ViewBuilder private var polishMore: some View {
         FoldRow(icon: "slider.horizontal.3", title: Self.moreTitle, summary: polishMoreSummary,
                 isOpen: Binding(get: { polishMoreShown }, set: { polishMoreOpen = $0 })) {
@@ -265,11 +297,6 @@ struct ModelsPage: View {
                     CardDivider(inset: FoldIndent.divider)
                     PriceRow(settings: settings, provider: settings.polishProvider, model: settings.polishModel, speech: false)
                 }
-                CardDivider(inset: FoldIndent.divider)
-                CardRow(title: Self.backupTitle,
-                        help: L("首选模型 \(hedgeDelayLabel) 内还没开始输出、或请求失败时，同时请求备用模型，用先出字的那个",
-                                "If the main model hasn't started answering within \(hedgeDelayLabel), or fails, the backup is asked too and the first to answer wins"),
-                        isOn: $settings.polishBackupEnabled)
                 if settings.polishBackupEnabled {
                     CardDivider(inset: FoldIndent.divider)
                     CardRow(title: L("备用服务商", "Backup provider")) {
@@ -303,16 +330,10 @@ struct ModelsPage: View {
     static var moreTitle: String { L("更多选项", "More options") }
     static var backupTitle: String { L("太慢或失败时用备用", "Backup when slow or failing") }
 
-    /// Under a step's model: its provider, then its price when one is known (OpenRouter's live one for a clean-up model,
-    /// or the one entered for another provider's).
-    private func stepDetail(_ provider: ProviderID, _ model: String, speech: Bool) -> String {
-        var parts = [provider.displayName]
-        if let price = PriceText.caption(prices.catalog, provider: provider, model: model, speech: speech) {
-            parts.append(price)
-        } else if let price = PriceText.entered(settings, provider: provider, model: model, speech: speech) {
-            parts.append(price)
-        }
-        return parts.joined(separator: " · ")
+    /// A clean-up model's price when one is known: OpenRouter's live one, or the one entered for another provider's.
+    private func price(_ provider: ProviderID, _ model: String) -> String? {
+        PriceText.caption(prices.catalog, provider: provider, model: model, speech: false)
+            ?? PriceText.entered(settings, provider: provider, model: model, speech: false)
     }
 
     /// Where speech becomes text (WO-181; "Engine" before): with a provider online, or on this Mac.
@@ -344,17 +365,14 @@ struct ModelsPage: View {
         return parts.joined(separator: " · ")
     }
 
-    /// Clean-up's More options while closed, as speech to text's say it: the backup's model or "No backup", then, for an
-    /// OpenRouter backup, its host ("Backup: deepseek-v4.1-flash · Automatic host").
+    /// Clean-up's More options while closed: who runs the model and what it costs ("Automatic host · In $0.25 · Out $1.50 /
+    /// 1M tokens"), or for another provider's model its price, or that it has none yet.
     private var polishMoreSummary: String {
-        guard settings.polishBackupEnabled else { return L("无备用", "No backup") }
-        let name = Self.shortName(settings.polishBackupModel, settings.polishBackupProvider)
-        var parts = [L("备用：\(name)", "Backup: \(name)")]
-        if settings.polishBackupProvider == .openrouter {
-            parts.append(settings.openRouterHost(for: settings.polishBackupModel).map { L("托管方：\($0)", "Host: \($0)") }
-                ?? L("自动选择托管方", "Automatic host"))
-        }
-        return parts.joined(separator: " · ")
+        let price = self.price(settings.polishProvider, settings.polishModel)
+        guard settings.polishProvider == .openrouter else { return price ?? PriceText.none }
+        let host = settings.openRouterHost(for: settings.polishModel).map { L("托管方：\($0)", "Host: \($0)") }
+            ?? L("自动选择托管方", "Automatic host")
+        return [host, price].compactMap { $0 }.joined(separator: " · ")
     }
 
     /// The model's short name, the last part of its ID ("mai-transcribe-2" for "microsoft/mai-transcribe-2"), or the
@@ -372,7 +390,7 @@ struct ModelsPage: View {
     }
 
     private static var polishMoreRows: Set<String> {
-        [L("托管方", "Host"), L("价格", "Price"), backupTitle, L("备用服务商", "Backup provider"), L("备用模型 ID", "Backup model ID")]
+        [L("托管方", "Host"), L("价格", "Price"), L("备用服务商", "Backup provider"), L("备用模型 ID", "Backup model ID")]
     }
 
     /// Opens the fold a landing's row is in: a search result inside a closed fold shows its row.
@@ -411,57 +429,36 @@ private enum StepMetrics {
     static let markSide: CGFloat = 28
 }
 
-/// The row that leads a step: its mark, the model's short name (the row's "?" beside it), the provider and the price
-/// under it, and what changes it at the end (Change). A sheet's row, a little taller for its mark. A landing on
-/// `landingRow` in this section ("Model") lights it. A provider without a key is the page's warning above the steps.
-private struct StepRow<Mark: View, Trailing: View>: View {
-    var landingRow: String? = nil
+/// The backup of clean-up as its row's pop-up: none, or the model it uses, and a way to choose another (its provider and
+/// its model stand under More options, which that opens).
+private struct BackupMenu: View {
+    @Binding var isOn: Bool
     let name: String
-    let detail: String?
-    var help: String? = nil
-    @ViewBuilder var mark: Mark
-    @ViewBuilder var trailing: Trailing
-    @Environment(\.settingsLanding) private var landing
-    @Environment(\.landingSection) private var section
-    @State private var hovering = false
-
-    private var landsHere: Bool {
-        landingRow != nil && landing?.anchor.row == landingRow && landing?.anchor.section == section
-    }
+    let choose: () -> Void
 
     var body: some View {
-        HStack(spacing: Space.m) {
-            mark
-            VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: Space.xs) {
-                    Text(name)
-                        .textStyle(.body)
-                        .foregroundStyle(Sheet.primary)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                    if let help { HelpTip(text: help, topic: landingRow ?? name, revealed: hovering) }
-                }
-                if let detail {
-                    // Two lines where one is too narrow, as on Windows (WO-67: "In $0.825 · Out $4.13 / 1M t…").
-                    Text(detail)
-                        .textStyle(.detail)
-                        .foregroundStyle(Sheet.secondary)
-                        .lineLimit(2)
-                        .truncationMode(.tail)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .fitProbe(detail, .detail)
-                        .help(detail)
-                }
+        let none = L("无备用", "No backup")
+        let value = isOn ? name : none
+        Menu {
+            Picker(ModelsPage.backupTitle, selection: $isOn) {
+                Text(none).tag(false)
+                Text(name).tag(true)
             }
-            Spacer(minLength: Space.l)
-            trailing
+            .pickerStyle(.inline)
+            .labelsHidden()
+            Divider()
+            Button(L("选择备用模型…", "Choose the backup…"), action: choose)
+        } label: {
+            Text(value).lineLimit(1).truncationMode(.middle)
         }
-        .padding(.vertical, Space.s)
-        .frame(minHeight: RowMetrics.sheetMinHeight)
-        .contentShape(Rectangle())
-        .onHover { hovering = $0 }
-        .accessibilityElement(children: .contain)
-        .modifier(LandingTarget(landing: landsHere ? landing : nil, scrollID: SettingsLanding.rowScrollID))
+        .menuStyle(.button)
+        .buttonStyle(SheetButtonStyle(popUp: true))
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .textRect(value, insets: EdgeInsets(top: 0, leading: 10, bottom: 0, trailing: 2 * Space.s + IconSize.small))
+        .help(value)
+        .accessibilityLabel(ModelsPage.backupTitle)
+        .accessibilityValue(value)
     }
 }
 
@@ -617,6 +614,9 @@ private struct OfflineModelRow: View {
 /// An OpenRouter model's price as the caption under it, and where that price comes from (WO-29). Other providers' prices
 /// are entered in a row of their own (`PriceRow`, under More options); once entered, a clean-up model's shows under it.
 private enum PriceText {
+    /// Said where a model of another provider's has no price entered.
+    static var none: String { L("还没填价格", "No price entered yet") }
+
     /// The price entered for a provider other than OpenRouter's clean-up model, as OpenRouter's caption says it; nil for
     /// a speech model (its price is per minute, entered under More options) or none entered.
     static func entered(_ settings: AppSettings, provider: ProviderID, model: String, speech: Bool) -> String? {
@@ -694,15 +694,14 @@ private struct PriceRow: View {
     let provider: ProviderID
     let model: String
     let speech: Bool
-    /// The row's icon at the top of the card (`PriceRow.symbol`); none inside a fold.
-    var icon: String? = nil
+    /// The model's name, where the rows are a list of prices (Spending); Price beside the model itself.
+    var title = L("价格", "Price")
 
-    static let symbol = "dollarsign.circle"
     /// A price's figure inside its field (round 11: the sheet's filled field, 8 of padding each side).
     static let fieldWidth: CGFloat = 56
 
     var body: some View {
-        CardRow(icon: icon, title: L("价格", "Price"), help: subtitle) {
+        CardRow(title: title, help: subtitle) {
             if provider == .openrouter {
                 Text(openRouterPrice).textStyle(.detail).foregroundStyle(Sheet.secondary)
             } else if speech {
@@ -734,7 +733,8 @@ private struct PriceRow: View {
     }
 
     private var openRouterPrice: String {
-        PriceText.caption(prices.catalog, provider: provider, model: model, speech: speech) ?? "—"
+        PriceText.caption(prices.catalog, provider: provider, model: model, speech: speech)
+            ?? (speech ? L("按实际扣费", "As billed") : "—")
     }
 
     private func field(_ keyPath: WritableKeyPath<ModelPrice, Double?>) -> some View {
@@ -753,83 +753,129 @@ private struct PriceRow: View {
     }
 }
 
-/// The monthly spending limit: off by default; when on, a reminder in the capsule as this month's spend nears it and
-/// when it reaches it (see `SpendLimit`). It never stops a dictation.
-/// AI providers' spend line under its title (WO-107): "This month $0.41 · No limit ›", or "This month · Limit $5, $0.41
-/// used ›" while a limit is set; it lands on Spending, the page's last section. The month's figure is Home's "This month"
-/// (`UsageStore`'s ledger). Not shown before the first priced dictation: there's nothing to say yet. As Windows'
-/// `ModelsPage.SpendLine`.
-struct SpendSummaryLine: View {
-    @ObservedObject var settings: AppSettings
-    @ObservedObject var navigation: SettingsNavigation
-    @ObservedObject var usage = UsageStore.shared
-
-    var body: some View {
-        if usage.ledger.totals().cost > 0 {
-            Button(Self.text(month: usage.ledger.month(CalendarDay(Date())).cost, limit: settings.activeSpendLimit)) {
-                navigation.land(on: Self.anchor)
-            }
-            .buttonStyle(SheetLinkButtonStyle())
-            .help(L("查看花费和每月上限", "See the spending and the monthly limit"))
-            .accessibilityHint(L("查看花费和每月上限", "See the spending and the monthly limit"))
-        }
-    }
-
-    /// Where it lands: Spending, the section of the limit.
-    static var anchor: SettingsAnchor { SettingsAnchor(page: .ai, section: L("花费", "Spending")) }
-
-    static func text(month: Double, limit: Double?) -> String {
-        let spent = UsageFormat.spend(month)
-        guard let limit else { return L("本月 \(spent) · 未设上限 ›", "This month \(spent) · No limit ›") }
-        let cap = UsageFormat.spend(limit)
-        return L("本月 · 上限 \(cap)，已用 \(spent) ›", "This month · Limit \(cap), \(spent) used ›")
-    }
-}
-
+/// Spending: what this month has cost with its two steps, the monthly limit (off by default; when on, a reminder in the
+/// capsule as this month's spend nears it and when it reaches it, `SpendLimit`; it never stops a dictation), and the prices
+/// it's counted with. Windows: `SpendLimitSection`.
 struct SpendLimitSection: View {
     @ObservedObject var settings: AppSettings
     @ObservedObject var usage = UsageStore.shared
+    @Environment(\.settingsLanding) private var landing
+    @State private var pricesOpen = false
 
     var body: some View {
-        // Where the prices come from, under the section (round 11 §4: a price note at the page's end).
-        CardSection(title: L("花费", "Spending"),
-                    footer: L("OpenRouter 的价格实时更新；其他服务商的价格在各步骤的「更多选项」里填写。",
-                              "OpenRouter's prices are live; enter other providers' prices under each step's More options.")) {
+        CardSection(title: Self.title, fills: !pricesOpen) {
+            CardRow(title: L("本月", "This month"), subtitle: month.cost > 0 ? SpendText.split(month) : nil) {
+                FigureText(value: UsageFormat.spend(month.cost), style: .title2).fixedSize()
+            }
+            CardDivider()
             // What it does is in its "?": a reminder only, never a stop.
-            CardRow(icon: PriceRow.symbol, title: L("每月花费上限", "Monthly spending limit"),
-                    help: Self.help, isOn: $settings.spendLimitEnabled)
-            if settings.spendLimitEnabled {
-                CardDivider()
-                CardRow(icon: "chart.bar", title: L("上限", "Limit"), subtitle: spentLine) {
-                    HStack(spacing: Space.xs) {
-                        TextField("", value: Binding<Double>(
-                            get: { settings.monthlySpendLimit },
-                            set: { settings.monthlySpendLimit = $0.isFinite ? max(0, $0) : 0 }
-                        ), format: .number.precision(.fractionLength(0...2)))
-                        // It always holds a number at rest; cleared to type another, it shows the "$".
-                        .fieldPrompt("$", isEmpty: false, isLabel: true, alignment: .trailing)
-                        .multilineTextAlignment(.trailing)
-                        .sheetField(width: PriceRow.fieldWidth)
-                        Text(L("美元/月", "$/month")).textStyle(.detail).foregroundStyle(Sheet.secondary)
-                    }
+            CardRow(title: L("每月花费上限", "Monthly spending limit"),
+                    subtitle: L("到了会提醒，不会停下", "It reminds you, never stops you"), help: Self.help) {
+                HStack(spacing: Space.m) {
+                    if settings.spendLimitEnabled { limitField }
+                    RowSwitch(title: L("每月花费上限", "Monthly spending limit"), isOn: $settings.spendLimitEnabled)
                 }
-                // This month against the limit, a thin bar under its row (round 9 §4.9).
-                if settings.monthlySpendLimit > 0 {
-                    ProgressView(value: min(spent / settings.monthlySpendLimit, 1))
-                        .progressViewStyle(.linear)
-                        .tint(spent >= settings.monthlySpendLimit ? Brand.warning : Sheet.accent)
-                        .padding(.bottom, Space.s)
-                        .accessibilityLabel(spentLine)
+            }
+            // This month against the limit, a thin bar under its row (round 9 §4.9).
+            if settings.spendLimitEnabled, settings.monthlySpendLimit > 0 {
+                ProgressView(value: min(month.cost / settings.monthlySpendLimit, 1))
+                    .progressViewStyle(.linear)
+                    .tint(month.cost >= settings.monthlySpendLimit ? Brand.warning : Sheet.accent)
+                    .padding(.bottom, Space.s)
+                    .accessibilityLabel(spentLine)
+            }
+            if !priced.isEmpty {
+                CardDivider()
+                FoldRow(title: L("价格", "Prices"), summary: pricesLine, isOpen: $pricesOpen) { EmptyView() }
+                if pricesOpen {
+                    ForEach(priced) { model in
+                        CardDivider(inset: FoldIndent.divider)
+                        PriceRow(settings: settings, provider: model.provider, model: model.model, speech: model.speech,
+                                 title: ModelsPage.shortName(model.model, model.provider))
+                    }
+                    .padding(.leading, FoldIndent.rows)
                 }
             }
         }
     }
 
-    private var spent: Double { usage.ledger.month(CalendarDay(Date())).cost }
+    static var title: String { L("花费", "Spending") }
+
+    /// A model a step uses, whose price stands under Prices.
+    private struct Priced: Identifiable {
+        let provider: ProviderID
+        let model: String
+        let speech: Bool
+        var id: String { "\(provider.rawValue)|\(model)|\(speech)" }
+    }
+
+    /// The models in use online, each once: speech to text's and its backup, clean-up's and its backup.
+    private var priced: [Priced] {
+        var models: [Priced] = []
+        func add(_ provider: ProviderID, _ model: String, speech: Bool) {
+            let item = Priced(provider: provider, model: model, speech: speech)
+            if !models.contains(where: { $0.id == item.id }) { models.append(item) }
+        }
+        if settings.speechEngine == .provider {
+            add(settings.sttProvider, settings.sttModel, speech: true)
+            if settings.sttBackupEnabled { add(settings.sttBackupProvider, settings.sttBackupModel, speech: true) }
+        }
+        if settings.polishEnabled {
+            add(settings.polishProvider, settings.polishModel, speech: false)
+            if settings.polishBackupEnabled { add(settings.polishBackupProvider, settings.polishBackupModel, speech: false) }
+        }
+        return models
+    }
+
+    /// Prices while it's closed: the first model in use that has none, which its requests are left out of the spend for;
+    /// else where they come from.
+    private var pricesLine: String {
+        let missing = priced.first { model in
+            guard model.provider != .openrouter else { return false }
+            let price = settings.customPrice(model.provider, model.model.trimmingCharacters(in: .whitespaces))
+            return model.speech ? price?.perMinute == nil : price?.inputPerMillion == nil || price?.outputPerMillion == nil
+        }
+        if let missing {
+            let name = ModelsPage.shortName(missing.model, missing.provider)
+            return L("\(name) 还没有价格，没有计入花费", "\(name) has no price, so it isn't counted")
+        }
+        return L("OpenRouter 的价格实时更新，其他服务商的自己填", "OpenRouter's are live; you enter other providers'")
+    }
+
+    /// The limit, its unit inside the field. What search calls Limit lands on it.
+    private var limitField: some View {
+        HStack(spacing: Space.xs) {
+            TextField("", value: Binding<Double>(
+                get: { settings.monthlySpendLimit },
+                set: { settings.monthlySpendLimit = $0.isFinite ? max(0, $0) : 0 }
+            ), format: .number.precision(.fractionLength(0...2)))
+            // It always holds a number at rest; cleared to type another, it shows the "$".
+            .fieldPrompt("$", isEmpty: false, isLabel: true, alignment: .trailing)
+            .multilineTextAlignment(.trailing)
+            .textFieldStyle(.plain)
+            .textStyle(.body)
+            .foregroundStyle(Sheet.primary)
+            .frame(width: Self.limitWidth)
+            .accessibilityLabel(L("上限", "Limit"))
+            Text(L("美元/月", "$/month")).textStyle(.detail).foregroundStyle(Sheet.secondary).fixedSize()
+        }
+        .padding(.horizontal, Space.s)
+        .frame(height: Sheet.controlHeight)
+        .background(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).fill(Sheet.controlFill))
+        .modifier(LandingTarget(landing: landsOnLimit ? landing : nil, scrollID: SettingsLanding.rowScrollID))
+    }
+
+    private static let limitWidth: CGFloat = 40
+
+    private var landsOnLimit: Bool {
+        landing?.anchor.section == Self.title && landing?.anchor.row == L("上限", "Limit")
+    }
+
+    private var month: UsageTotals { usage.ledger.month(CalendarDay(Date())) }
 
     /// What this month has cost so far, against the limit.
     private var spentLine: String {
-        let spent = UsageFormat.money(usage.ledger.month(CalendarDay(Date())).cost)
+        let spent = UsageFormat.money(month.cost)
         return L("本月已花费 \(spent)", "\(spent) spent this month")
     }
 

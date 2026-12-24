@@ -2036,6 +2036,49 @@ struct SheetStatus: View {
     }
 }
 
+/// Two sections side by side where two columns fit, both as tall as the taller, so what stands under them starts on one line
+/// and panels that fill (`CardSection.fills`) end on one; one under the other where they don't (4.0: AI providers' pairs,
+/// Words beside You). Always two views.
+struct SheetPairs: Layout {
+    /// The second section's own width; nil: both as wide as each other.
+    var second: CGFloat? = nil
+
+    /// The two widths side by side, or nil where one goes under the other.
+    private func widths(_ width: CGFloat) -> (CGFloat, CGFloat)? {
+        guard width >= Sheet.twoColumnsFrom else { return nil }
+        let right = second ?? (width - Sheet.gutter) / 2
+        return (width - Sheet.gutter - right, right)
+    }
+
+    private func height(_ subview: LayoutSubview, _ width: CGFloat) -> CGFloat {
+        subview.sizeThatFits(ProposedViewSize(width: width, height: nil)).height
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? Sheet.columnMax
+        guard subviews.count == 2 else { return CGSize(width: width, height: 0) }
+        guard let (left, right) = widths(width) else {
+            return CGSize(width: width, height: height(subviews[0], width) + Space.xl + height(subviews[1], width))
+        }
+        return CGSize(width: width, height: max(height(subviews[0], left), height(subviews[1], right)))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard subviews.count == 2 else { return }
+        guard let (left, right) = widths(bounds.width) else {
+            let first = height(subviews[0], bounds.width)
+            let offered = ProposedViewSize(width: bounds.width, height: nil)
+            subviews[0].place(at: CGPoint(x: bounds.minX, y: bounds.minY), anchor: .topLeading, proposal: offered)
+            subviews[1].place(at: CGPoint(x: bounds.minX, y: bounds.minY + first + Space.xl), anchor: .topLeading, proposal: offered)
+            return
+        }
+        subviews[0].place(at: CGPoint(x: bounds.minX, y: bounds.minY), anchor: .topLeading,
+                          proposal: ProposedViewSize(width: left, height: bounds.height))
+        subviews[1].place(at: CGPoint(x: bounds.maxX - right, y: bounds.minY), anchor: .topLeading,
+                          proposal: ProposedViewSize(width: right, height: bounds.height))
+    }
+}
+
 /// Two columns of a sheet's sections (round 11 §1): side by side and equal, `Sheet.gutter` apart, when the width it's
 /// given is at least `Sheet.twoColumnsFrom`; below that one column of at most `Sheet.singleColumnMax`, at the leading
 /// edge, the left sections first and then the right ones, `Space.xl` apart as sections are. Sections never split. Each

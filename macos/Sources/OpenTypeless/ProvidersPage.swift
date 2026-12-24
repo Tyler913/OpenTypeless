@@ -8,16 +8,14 @@ import UniformTypeIdentifiers
 
 // MARK: - Providers
 
-/// What the providers part of AI providers keeps while the page is open (WO-100: held by `AIProvidersPage`, so Add
-/// provider at the page's title and the list share it): the rows open, the providers shown since the page opened, so a
+/// What the providers part of AI providers keeps while the page is open (WO-100: held by `AIProvidersPage`): the rows open, the providers shown since the page opened, so a
 /// provider whose key was just cleared doesn't vanish under the pointer, and the one just added, whose key field takes the
 /// focus as its row opens.
 final class ProvidersModel: ObservableObject {
     @Published var expanded: Set<ProviderID> = []
     @Published var shown: Set<ProviderID> = []
     @Published var justAdded: ProviderID?
-    /// More providers' list, folded by default; Add provider at the page's title opens it (WO-181), and so does a landing
-    /// on its row. Open in the crowded snapshot, so CI sees the bounded list.
+    /// Add provider's list, folded by default; a landing on its row opens it. Open in the crowded snapshot, so CI sees the bounded list.
     @Published var addOpen = false
 
     /// OpenRouter always (the one we recommend), then every provider set up or shown since the page opened, and those
@@ -43,26 +41,6 @@ final class ProvidersModel: ObservableObject {
         shown.insert(id)
         expanded.insert(id)
         justAdded = id
-    }
-}
-
-/// Add provider at AI providers' title (round 11 §1: the page's one quiet action): opens More providers and scrolls to it
-/// (WO-181, in place of a menu that listed them a second time). Nothing when every provider is on the page.
-struct ProvidersAddButton: View {
-    @ObservedObject var settings: AppSettings
-    @ObservedObject var model: ProvidersModel
-    let navigation: SettingsNavigation
-
-    var body: some View {
-        if !model.available(settings).isEmpty {
-            Button {
-                model.addOpen = true
-                navigation.land(on: ProvidersPage.moreAnchor)
-            } label: {
-                Label(L("添加服务商", "Add provider"), systemImage: "plus")
-            }
-            .fixedSize()
-        }
     }
 }
 
@@ -98,8 +76,8 @@ private enum ProviderListItem: Identifiable {
 /// Providers, the providers part of AI providers (WO-100; its own page before; one section since WO-181): a list of rows,
 /// one per provider you use or set up (its mark, its name, what it's used for under it, and where it stands at the end:
 /// Key …a1b2, Add key, Recommended or Failing), OpenRouter first, the one we recommend, the local ones after the cloud
-/// ones and on-device recognition last; a row opens in place to its key, its address and Test. Under them one row, More
-/// providers, opens the rest in place: those on this computer or your own server, then the cloud ones, one search field
+/// ones and on-device recognition last; a row opens in place to its key, its address and Test. Under them one row, Add
+/// provider (4.0; More providers before, which search still calls it), opens the rest in place: those on this computer or your own server, then the cloud ones, one search field
 /// over them all, a row each with Add. A key a step is missing is pasted in the banner over the steps
 /// (`MissingKeysBanner`), so its row stays closed.
 struct ProvidersPage: View {
@@ -109,12 +87,12 @@ struct ProvidersPage: View {
     /// ⌘Z on the page brings back the provider removed last (WO-79).
     @StateObject private var undoKeys = PageUndoKeys()
 
-    /// The page's "?" (AI providers takes it).
+    /// The section's "?".
     static var help: String {
         L("填写 API Key。语音转文字和文字整理可以使用不同的服务商。",
           "Add API keys. Speech to text and clean-up can use different providers.")
-            + "\n\n" + L("「服务商」列出你在用的和设置过的：点开一个可以填写 Key 和接口地址、测试或移除。其他的都在「更多服务商」里，点「添加」即可加入。",
-                          "Providers lists the ones you use or set up: open one to enter its key and address, test it or remove it. The rest are in More providers, each with Add.")
+            + "\n\n" + L("「服务商」列出你在用的和设置过的：点开一个可以填写 Key 和接口地址、测试或移除。其他的都在「添加服务商」里，点「添加」即可加入。",
+                          "Providers lists the ones you use or set up: open one to enter its key and address, test it or remove it. The rest are under Add provider, each with Add.")
             + "\n\n" + L("Key 只保存在这台 Mac 上，存放在只有你的账户能读取的文件里。",
                           "Keys stay on this Mac, in a file only your account can read.")
     }
@@ -124,7 +102,7 @@ struct ProvidersPage: View {
         let available = model.available(settings)
         // WO-51: every list on the page scrolls inside its panel past a few rows, with a search field over it, so the page
         // keeps its proportions however many providers there are. Yours open in place: room for one open.
-        CardSection(title: Self.title) {
+        CardSection(title: Self.title, help: Self.help, fills: !model.addOpen && model.expanded.isEmpty) {
             BoundedList(items: Self.listedItems(listed), searchPrompt: Self.searchPrompt,
                         searchKey: { $0.searchText }, maxHeight: BoundedListMetrics.tallMaxHeight,
                         reveal: model.justAdded.map { ProviderListItem.provider($0).id }) { item in
@@ -132,9 +110,7 @@ struct ProvidersPage: View {
             }
             if !available.isEmpty {
                 CardDivider()
-                FoldRow(icon: "plus.circle", title: Self.moreTitle, summary: Self.moreSummary(available), isOpen: $model.addOpen) {
-                    EmptyView()
-                }
+                MoreProvidersRow(summary: Self.moreSummary(available), isOpen: $model.addOpen)
                 if model.addOpen {
                     BoundedList(items: Self.moreItems(available), searchPrompt: Self.searchPrompt, searchKey: { $0.searchText },
                                 divided: true) { item in
@@ -168,12 +144,11 @@ struct ProvidersPage: View {
     @Environment(\.settingsLanding) private var landing
 
     static var title: String { L("服务商", "Providers") }
+    /// What search calls the row Add provider.
     static var moreTitle: String { L("更多服务商", "More providers") }
-    /// More providers' row, where Add provider lands.
-    static var moreAnchor: SettingsAnchor { SettingsAnchor(page: .ai, section: title, row: moreTitle) }
     static var searchPrompt: String { L("搜索服务商", "Search providers") }
 
-    /// More providers' line while it's closed: a local one and the first two cloud ones ("Ollama · OpenAI · Groq · …").
+    /// Add provider's line while it's closed: a local one and the first two cloud ones ("Ollama · OpenAI · Groq · …").
     static func moreSummary(_ ids: [ProviderID]) -> String {
         let named = Array(ids.filter { $0.group == .local }.prefix(1)) + ids.filter { $0.group != .local }
         let names = named.prefix(3).map(\.displayName)
@@ -187,7 +162,7 @@ struct ProvidersPage: View {
         return items
     }
 
-    /// More providers' rows: those on this computer or your own server under their name, then the cloud ones under theirs.
+    /// Its rows: those on this computer or your own server under their name, then the cloud ones under theirs.
     private static func moreItems(_ ids: [ProviderID]) -> [ProviderListItem] {
         let local = ids.filter { $0.group == .local }
         let cloud = ids.filter { $0.group != .local }
@@ -730,6 +705,44 @@ private struct OnDeviceRow: View {
         .padding(.vertical, Space.s)
         .frame(minHeight: RowMetrics.sheetMinHeight)
         .accessibilityElement(children: .contain)
+    }
+}
+
+/// The list's last row (4.0): Add provider with a + where the others have their marks, and what there is to add under it; it
+/// opens the rest in place.
+private struct MoreProvidersRow: View {
+    let summary: String
+    @Binding var isOpen: Bool
+    @Environment(\.settingsLanding) private var landing
+
+    private var landsHere: Bool {
+        landing?.anchor.section == ProvidersPage.title && landing?.anchor.row == ProvidersPage.moreTitle
+    }
+
+    var body: some View {
+        Button { withAnimation(Motion.reduced ? nil : Motion.quick) { self.isOpen.toggle() } } label: {
+            HStack(spacing: Space.m) {
+                GlyphMark(symbol: "plus", size: ProviderRowMetrics.markSide)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(L("添加服务商", "Add provider")).textStyle(.body).foregroundStyle(Sheet.primary)
+                    Text(summary).textStyle(.detail).foregroundStyle(Sheet.secondary)
+                        .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: Space.l)
+                Image(systemName: "chevron.right")
+                    .font(.icon(IconSize.small, weight: .semibold))
+                    .foregroundStyle(Sheet.secondary)
+                    .rotationEffect(.degrees(isOpen ? 90 : 0))
+                    .frame(width: IconSize.medium, height: IconSize.medium)
+                    .accessibilityHidden(true)
+            }
+            .padding(.vertical, Space.s)
+            .frame(minHeight: RowMetrics.sheetMinHeight)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityValue(isOpen ? L("已展开", "Expanded") : L("已收起", "Collapsed"))
+        .modifier(LandingTarget(landing: landsHere ? landing : nil, scrollID: SettingsLanding.rowScrollID))
     }
 }
 

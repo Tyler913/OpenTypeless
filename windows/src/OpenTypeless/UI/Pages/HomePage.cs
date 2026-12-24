@@ -88,9 +88,9 @@ public sealed class HomePage : PageBase
     /// <summary>The stage band's least height.</summary>
     private const double StageMinHeight = 172;
     /// <summary>The Activity card's width beside Recent, which takes the rest.</summary>
-    private const double ActivityWidth = 340;
+    private const double ActivityWidth = HomeLayout.ActivityWidth;
     /// <summary>From this width of the page's column Recent and Activity stand side by side; under it one over the other.</summary>
-    private const double SideBySideFrom = 720;
+    private const double SideBySideFrom = HomeLayout.SideBySideFrom;
     /// <summary>The first-run checklist's column in the stage band.</summary>
     private const double ChecklistWidth = 300;
     /// <summary>The first-run intro's line beside the checklist: it wraps at this width.</summary>
@@ -1111,7 +1111,7 @@ public sealed class HomePage : PageBase
     }
 
     /// <summary>How many dictations Recent lists: as many as stand beside the Activity card at two lines each (4.0).</summary>
-    private const int RecentRows = 6;
+    private const int RecentRows = HomeLayout.RecentRows;
 
     /// <summary>
     /// The last few dictations: the start of each on up to two lines, then when it was said and how long it took, or the mode

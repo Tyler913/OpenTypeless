@@ -9446,15 +9446,6 @@ extension Translations {
     "fr": "Fournisseurs d’IA",
     "de": "KI-Anbieter"
   },
-  "Dictation": {
-    "ja": "音声入力",
-    "ko": "받아쓰기",
-    "es": "Dictado",
-    "pt": "Ditado",
-    "ru": "Диктовка",
-    "fr": "Dictée",
-    "de": "Diktat"
-  },
   "Recording & text": {
     "ja": "録音とテキスト",
     "ko": "녹음 및 텍스트",
@@ -9472,15 +9463,6 @@ extension Translations {
     "ru": "Слова",
     "fr": "Mots",
     "de": "Wörter"
-  },
-  "Style": {
-    "ja": "スタイル",
-    "ko": "스타일",
-    "es": "Estilo",
-    "pt": "Estilo",
-    "ru": "Стиль",
-    "fr": "Style",
-    "de": "Stil"
   },
   "Clean-up strength": {
     "ja": "整形の強さ",

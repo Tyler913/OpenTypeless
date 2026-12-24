@@ -6,28 +6,100 @@ import TypelessCore
 // design-tokens: strict (scripts/ci/test_design_tokens.py: text takes its size from a TextStyle)
 // design-spacing: strict (scripts/ci/test_design_tokens.py: paddings and spacings on the 4-pt grid)
 
-/// The settings window's pages, in the sidebar's order (WO-100). 3.14 and earlier named some pages otherwise: `parse(_:)`
+/// The settings window's pages (WO-100, WO-217): their raw values are `TypelessCore.SettingsPages.all`, a tab's after its
+/// place's (`settings/ai`). What the sidebar lists is `SettingsPlace`. Earlier versions named pages otherwise: `parse(_:)`
 /// takes those names too.
 enum SettingsPage: String, CaseIterable, Identifiable {
-    case home, history, keys, recording, words, style, apps, ai, general
+    case home, history, modes, words, you = "words/you", apps, general = "settings/general", recording = "settings/recording", ai = "settings/ai"
 
-    var id: String { rawValue }
+    /// The page's name in a picture's: `settings-ai` in `default-en-settings-ai.png`.
+    var id: String { rawValue.replacingOccurrences(of: "/", with: "-") }
 
     var title: String {
         switch self {
         case .home: return L("主页", "Home")
         case .history: return L("历史记录", "History")
-        case .keys: return L("按键与模式", "Keys & modes")
-        case .recording: return L("录音与文字", "Recording & text")
+        case .modes: return L("模式", "Modes")
         case .words: return L("词汇", "Words")
-        case .style: return L("风格", "Style")
+        case .you: return L("你", "You")
         case .apps: return L("应用", "Apps")
-        case .ai: return L("AI 服务商", "AI providers")
         case .general: return L("通用", "General")
+        case .recording: return L("录音与文字", "Recording & text")
+        case .ai: return L("AI 服务商", "AI providers")
         }
     }
 
-    /// The page's name in `language` (WO-113: the sidebar is measured from the names in every UI language).
+    /// The outline symbol of a search result on the page; a place's in the sidebar is `SettingsPlace.symbol`.
+    var symbol: String {
+        switch self {
+        case .you: return "person"
+        case .general: return "gearshape"
+        case .recording: return "mic"
+        case .ai: return "cpu"
+        case .home, .history, .modes, .words, .apps: return place.symbol
+        }
+    }
+
+    /// How the page lays its sections out (WO-101): two columns where its two halves are peers, else one column of at
+    /// most `Sheet.singlePageMax`, centred; on a tab (`isTab`) it's as wide as the head over it. Home and History lay
+    /// themselves out.
+    enum Layout { case own, twoColumn, single }
+
+    var layout: Layout {
+        switch self {
+        case .home, .history: return .own
+        case .modes, .recording, .general: return .twoColumn
+        case .words, .you, .apps, .ai: return .single
+        }
+    }
+
+    /// The place of the sidebar the page is in.
+    var place: SettingsPlace {
+        switch self {
+        case .home: return .home
+        case .history: return .history
+        case .modes: return .modes
+        case .words, .you: return .words
+        case .apps: return .apps
+        case .general, .recording, .ai: return .settings
+        }
+    }
+
+    /// Whether the page is one of its place's tabs: `PlaceHead` has its title then, not the page.
+    var isTab: Bool { place.pages.count > 1 }
+
+    /// The page `raw` names: today's raw value, or a name an earlier version used ("keys", "style", "providers"), as
+    /// `TypelessCore.SettingsPages.page` maps them; nil for anything else.
+    static func parse(_ raw: String?) -> SettingsPage? {
+        guard let raw, let page = SettingsPages.page(raw) else { return nil }
+        return SettingsPage(rawValue: page)
+    }
+}
+
+/// The sidebar's places, top to bottom (WO-217): what you come back to look at, then what shapes your text, then the app
+/// itself. Settings has three pages and Words two, as tabs in the place's head (`PlaceHead`).
+enum SettingsPlace: String, CaseIterable, Identifiable {
+    case home, history, modes, words, apps, settings
+
+    var id: String { rawValue }
+
+    /// Its pages, in its tabs' order.
+    var pages: [SettingsPage] {
+        switch self {
+        case .home: return [.home]
+        case .history: return [.history]
+        case .modes: return [.modes]
+        case .words: return [.words, .you]
+        case .apps: return [.apps]
+        case .settings: return [.general, .recording, .ai]
+        }
+    }
+
+    var title: String {
+        self == .settings ? L("设置", "Settings") : (pages.first ?? .home).title
+    }
+
+    /// The place's name in `language` (WO-113: the sidebar is measured from the names in every UI language).
     func title(in language: AppLanguage) -> String {
         inLanguage(language) { self.title }
     }
@@ -35,44 +107,12 @@ enum SettingsPage: String, CaseIterable, Identifiable {
     var symbol: String {
         switch self {
         case .home: return "house"
-        case .history: return "clock"
-        case .keys: return "keyboard"
-        case .recording: return "mic"
+        case .history: return "clock.arrow.circlepath"
+        case .modes: return "square.3.layers.3d"
         case .words: return "character.book.closed"
-        case .style: return "textformat"
         case .apps: return "square.grid.2x2"
-        case .ai: return "cpu"
-        case .general: return "gearshape"
+        case .settings: return "slider.horizontal.3"
         }
-    }
-
-    /// How the page lays its sections out (WO-101): two columns where its two halves are peers, else one column of at
-    /// most `Sheet.singlePageMax`, centred. Home and History lay themselves out.
-    enum Layout { case own, twoColumn, single }
-
-    var layout: Layout {
-        switch self {
-        case .home, .history: return .own
-        case .keys, .recording, .general: return .twoColumn
-        case .words, .style, .apps, .ai: return .single
-        }
-    }
-
-    /// The page `raw` names: today's raw value, or a name 3.14 and earlier used ("shortcut", "providers", "models",
-    /// "vocabulary"), as `TypelessCore.SettingsPages.page` maps them; nil for anything else.
-    static func parse(_ raw: String?) -> SettingsPage? {
-        guard let raw, let page = SettingsPages.page(raw) else { return nil }
-        return SettingsPage(rawValue: page)
-    }
-
-    /// The sidebar, top to bottom (WO-100, WO-103): what you come back to look at; then Dictation, how it behaves; then
-    /// the services behind it and the app itself. Only Dictation has a label (`groupTitle(_:)`): the last group stands
-    /// apart by the group gap alone, as System Settings separates its groups, so the list fits at the minimum size.
-    static let groups: [[SettingsPage]] = [[.home, .history], [.keys, .recording, .words, .style, .apps], [.ai, .general]]
-
-    /// The label over the sidebar's group `index` (`groups`); nil for the first and the last.
-    static func groupTitle(_ index: Int) -> String? {
-        index == 1 ? L("听写", "Dictation") : nil
     }
 }
 
@@ -86,6 +126,22 @@ struct SettingsAnchor: Equatable {
     var row: String? = nil
     var scrollID: AnyHashable? = nil
     var opens = false
+
+    /// Where `modes/<pane>` leads (WO-217): a built-in mode's page, the keys, or the editor of the speaker's mode with that
+    /// ID; nil for a name with no pane, or a mode there isn't (Modes opens then).
+    @MainActor static func pane(_ raw: String?, settings: AppSettings) -> SettingsAnchor? {
+        guard let pane = SettingsPages.modePane(raw) else { return nil }
+        switch pane {
+        case "dictate": return HomeMode.anchor(.dictate)
+        case "ask": return HomeMode.anchor(.ask)
+        case "edit": return HomeMode.anchor(.editSelection)
+        case "translate": return HomeMode.anchor(.translate)
+        case "keys": return SettingsAnchor(page: .modes, section: L("听写快捷键", "Dictation shortcut"))
+        default:
+            guard let mode = settings.customModes.first(where: { $0.id.caseInsensitiveCompare(pane) == .orderedSame }) else { return nil }
+            return SettingsAnchor(page: .modes, section: HomeMode.sectionTitle, row: mode.name, opens: true)
+        }
+    }
 }
 
 /// A landing under way: its anchor, whether the highlight shows, and a number telling it from the landing before.
@@ -106,7 +162,7 @@ struct SettingsLanding: Equatable {
     static let focusWait: TimeInterval = 0.5
 }
 
-/// The page a mode's page was opened from, other than Keys & modes itself (WO-194): Back returns to it, scrolled as it was
+/// The page a mode's page was opened from, other than Modes itself (WO-194): Back returns to it, scrolled as it was
 /// left, with VoiceOver on the row it was opened from.
 struct PageOrigin: Equatable {
     let page: SettingsPage
@@ -120,13 +176,13 @@ final class SettingsNavigation: ObservableObject {
     @Published var page: SettingsPage = .home {
         didSet {
             if landing?.anchor.page != page { landing = nil }
-            if page != .keys, origin != nil { origin = nil }
+            if page != .modes, origin != nil { origin = nil }
             if page != .history, historyEntry != nil { historyEntry = nil }
         }
     }
     /// The dictation History opens on, its comparison open (WO-219); nil once the page has taken it.
     @Published var historyEntry: HistoryEntryRequest?
-    /// Where the mode's page shown was opened from; nil: from Keys & modes' rows, or from outside the pages (search, the
+    /// Where the mode's page shown was opened from; nil: from Modes' rows, or from outside the pages (search, the
     /// panel), which goes back to them.
     @Published private(set) var origin: PageOrigin?
     /// How far the page shown is scrolled, to come back to.
@@ -137,7 +193,7 @@ final class SettingsNavigation: ObservableObject {
     @Published var isWindowOpen = true
     /// The landing on the page shown, if any (`land(on:)`).
     @Published private(set) var landing: SettingsLanding?
-    /// Counts the clicks in the sidebar on the page that's shown already (WO-177): Keys & modes goes back to itself from a
+    /// Counts the clicks in the sidebar on the page that's shown already (WO-177): Modes goes back to itself from a
     /// mode's editor, and the other pages do nothing.
     @Published private(set) var clicksOnShownPage = 0
     /// The sidebar's search: its own object, so typing in it redraws the sidebar and not the page.
@@ -185,10 +241,10 @@ final class SettingsNavigation: ObservableObject {
     func land(on anchor: SettingsAnchor, returningTo row: SettingsAnchor) {
         let from = PageOrigin(page: page, offset: scroll.offset, row: row)
         land(on: anchor)
-        if anchor.page == .keys, from.page != .keys { origin = from }
+        if anchor.page == .modes, from.page != .modes { origin = from }
     }
 
-    /// A mode's page is opened from Keys & modes' own rows: Back is theirs.
+    /// A mode's page is opened from Modes' own rows: Back is theirs.
     func forgetOrigin() {
         if origin != nil { origin = nil }
     }
@@ -197,6 +253,17 @@ final class SettingsNavigation: ObservableObject {
     func goBack(to origin: PageOrigin) {
         if let row = origin.row { land(on: row, scrolls: false) } else { page = origin.page }
         scroll.restore(origin.offset)
+    }
+
+    /// Opens a place as a click in the sidebar does: on its first tab, or on the tab that's shown already.
+    func show(_ place: SettingsPlace) {
+        guard page.place != place, let first = place.pages.first else { return }
+        page = first
+    }
+
+    /// Leads to what still stands in the way of a dictation, as Home's Fix does.
+    func fix(_ issue: SetupIssue) {
+        if let anchor = issue.anchor { land(on: anchor) } else { page = issue.page }
     }
 
     /// The sidebar's selected page was clicked.
@@ -343,27 +410,45 @@ struct SettingsDetailView: View {
         if !navigation.isWindowOpen {
             Color.clear
         } else {
-            // A quick crossfade from one page to the next (WO-20): opacity only, no slide (Windows' entrance is its own
+            // A quick crossfade from one place to the next (WO-20): opacity only, no slide (Windows' entrance is its own
             // motion there). None with Reduce Motion.
             ZStack {
-                page
-                    // WO-126: its probed texts are this page's, for the snapshots' side check (`FitProbe.Scope`).
-                    .fitProbeScope(navigation.page.id)
-                    .id(navigation.page)
+                place(of: navigation.page)
+                    .id(navigation.page.place)
                     .transition(.opacity)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .animation(Motion.reduced ? nil : Motion.quick, value: navigation.page)
+            .animation(Motion.reduced ? nil : Motion.quick, value: navigation.page.place)
         }
     }
 
-    @ViewBuilder private var page: some View {
-        switch navigation.page {
+    /// A place's page, under the head with its tabs where it has some (WO-217). The head stays as a tab is chosen, so the
+    /// tabs keep the keyboard's and VoiceOver's focus, and only the chosen tab's page is built.
+    private func place(of shown: SettingsPage) -> some View {
+        VStack(spacing: 0) {
+            if shown.isTab {
+                PlaceHead(page: shown, settings: settings) { self.navigation.page = $0 }
+                    .fitProbeScope(shown.id)
+            }
+            ZStack {
+                page(shown)
+                    // WO-126: its probed texts are this page's, for the snapshots' side check (`FitProbe.Scope`).
+                    .fitProbeScope(shown.id)
+                    .id(shown)
+                    .transition(.opacity)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .animation(Motion.reduced ? nil : Motion.quick, value: shown)
+        }
+    }
+
+    @ViewBuilder private func page(_ shown: SettingsPage) -> some View {
+        switch shown {
         case .home: HomePage(settings: settings, navigation: navigation, controller: controller)
-        case .keys: ShortcutPage(settings: settings, navigation: navigation)
+        case .modes: ShortcutPage(settings: settings, navigation: navigation)
         case .recording: GeneralPage(settings: settings, part: .recording)
         case .words: StylePage(settings: settings, part: .words)
-        case .style: StylePage(settings: settings, part: .style)
+        case .you: StylePage(settings: settings, part: .style)
         case .apps: AppsPage(settings: settings)
         case .ai: AIProvidersPage(settings: settings, navigation: navigation, controller: controller)
         case .general: GeneralPage(settings: settings, part: .general)
@@ -373,8 +458,97 @@ struct SettingsDetailView: View {
     }
 }
 
+/// The head of a place with tabs (WO-217: Settings, Words): the place's name where every page's title stands, and its tabs at
+/// the end of the line, the chosen one raised as `SheetSegmented` raises its choice. A tab that fixes what still stands in
+/// the way of a dictation has the sidebar's warning dot. It stays over the page as the page scrolls. Windows' `PlaceHead`.
+struct PlaceHead: View {
+    let page: SettingsPage
+    @ObservedObject var settings: AppSettings
+    @ObservedObject private var permissions = PermissionsMonitor.shared
+    let select: (SettingsPage) -> Void
+
+    init(page: SettingsPage, settings: AppSettings, select: @escaping (SettingsPage) -> Void) {
+        self.page = page
+        _settings = ObservedObject(wrappedValue: settings)
+        self.select = select
+    }
+
+    /// The rest of the gap to the first section is the page's own (`belowHead`), which scrolls.
+    static let bottom: CGFloat = Space.s
+    static let height: CGFloat = Sheet.titleTop + Space.xxl + PlaceHead.bottom
+    static let belowHead: CGFloat = Sheet.titleBottom - PlaceHead.bottom
+
+    var body: some View {
+        GeometryReader { outer in
+            let frame = SheetPlacement(width: outer.size.width)
+            HStack(spacing: Space.m) {
+                Text(page.place.title)
+                    .textStyle(.pageTitle)
+                    .foregroundStyle(Sheet.primary)
+                    .lineLimit(1)
+                    .fitProbe(page.place.title, .pageTitle)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 0)
+                tabs
+            }
+            .frame(width: frame.column, height: Space.xxl)
+            .padding(.top, Sheet.titleTop)
+            .padding(.leading, frame.leading)
+        }
+        .frame(height: Self.height)
+        .background(Sheet.page)
+    }
+
+    private var tabs: some View {
+        let attention = Set(SetupIssue.current(settings: settings, permissions: permissions).map(\.page))
+        return HStack(spacing: 2) {
+            ForEach(page.place.pages) { tab in
+                self.tab(tab, needsAttention: attention.contains(tab))
+            }
+        }
+        .padding(2)
+        .background(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).fill(Sheet.controlFill))
+        .fixedSize()
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(page.place.title)
+    }
+
+    private func tab(_ tab: SettingsPage, needsAttention: Bool) -> some View {
+        let chosen = tab == page
+        return Button { self.select(tab) } label: {
+            HStack(spacing: Space.xs) {
+                Text(tab.title)
+                    .textStyle(.body)
+                    .foregroundStyle(chosen ? Sheet.primary : Sheet.secondary)
+                    .lineLimit(1)
+                    .fitProbe(tab.title, .body)
+                if needsAttention {
+                    Circle()
+                        .fill(Brand.warning)
+                        .frame(width: SidebarMetrics.dot, height: SidebarMetrics.dot)
+                }
+            }
+            .padding(.horizontal, Space.m)
+            .frame(height: Sheet.controlHeight - 4)
+            .background {
+                if chosen {
+                    let shape = RoundedRectangle(cornerRadius: Sheet.controlRadius - 2, style: .continuous)
+                    shape.fill(Surface.card).overlay(shape.strokeBorder(Theme.cardBorder, lineWidth: 1))
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(tab.title)
+        .accessibilityValue(needsAttention ? L("需要处理", "Needs attention") : "")
+        // The page's one-line description, as Windows' Narrator reads it (round 9's masthead line).
+        .accessibilityHint(PageHue.subtitle(tab))
+        .accessibilityAddTraits(chosen ? .isSelected : [])
+    }
+}
+
 /// Native sidebar list on its own opaque surface (WO-43; on 2.14.1 a floating Liquid Glass panel). The selection is the List's own
-/// (`List(selection:)` bound to `navigation.page`), so the arrow keys, type-select, Full Keyboard Access and VoiceOver's
+/// (`List(selection:)` bound to the page's place), so the arrow keys, type-select, Full Keyboard Access and VoiceOver's
 /// "selected" come from the system's table as before; only its drawing is the app's. The system draws a focused sidebar's
 /// selection in the accent, ink: a near-black slab in Light mode, which turned light grey whenever another view had the
 /// focus. Here the selected row is a soft tint, the same in every focus state (`SidebarSelection`).
@@ -382,15 +556,13 @@ struct SettingsSidebar: View {
     @ObservedObject var navigation: SettingsNavigation
     @ObservedObject var settings: AppSettings
     @ObservedObject var permissions = PermissionsMonitor.shared
-    /// The search field under the app's name (WO-22): while it holds text, its results take the pages' place.
+    /// The search field at the top (WO-22): while it holds text, its results take the places' room.
     @ObservedObject var search: SettingsSearch
-    /// What the status chip at the sidebar's foot says (round 9). Not observed here: only the chip watches it, so a
-    /// dictation starting or ending redraws the chip and nothing else in the sidebar.
+    /// What the sidebar's foot says (round 9). Not observed here: only the foot watches it, so a dictation starting or
+    /// ending redraws the foot and nothing else in the sidebar.
     let status: SidebarStatus
-    /// The window is about as low as it goes (WO-193): the rows and the name stand closer, so every page is in sight.
-    @State private var tight = false
 
-    /// `status` is the settings window's, which follows its session; without one (a sidebar drawn on its own) the chip
+    /// `status` is the settings window's, which follows its session; without one (a sidebar drawn on its own) the foot
     /// shows dictation at rest.
     init(navigation: SettingsNavigation, settings: AppSettings, status: SidebarStatus? = nil) {
         _navigation = ObservedObject(wrappedValue: navigation)
@@ -399,67 +571,28 @@ struct SettingsSidebar: View {
         self.status = status ?? SidebarStatus(controller: nil)
     }
 
-    /// The pages that fix what still stands in the way of a dictation: the list Home and the menu-bar panel show.
-    private var attentionPages: Set<SettingsPage> {
-        Set(SetupIssue.current(settings: settings, permissions: permissions).map(\.page))
+    /// The places with a page that fixes what still stands in the way of a dictation: the list Home and the menu-bar panel
+    /// show.
+    private var attentionPlaces: Set<SettingsPlace> {
+        Set(SetupIssue.current(settings: settings, permissions: permissions).map(\.page.place))
     }
 
     var body: some View {
-        let attention = attentionPages
-        let current = navigation.page
+        let attention = attentionPlaces
+        let current = navigation.page.place
         let searching = search.isSearching
-        List(selection: Binding<SettingsPage?>(
-            get: { navigation.page },
-            set: { if let page = $0 { navigation.page = page } }
+        List(selection: Binding<SettingsPlace?>(
+            get: { navigation.page.place },
+            set: { if let place = $0 { navigation.show(place) } }
         )) {
-            // In groups (WO-100, WO-103): Home and History; Dictation under its small label; then AI providers and
-            // General, apart by the group gap alone, as System Settings separates its groups.
-            ForEach(Array(SettingsPage.groups.enumerated()), id: \.offset) { index, group in
-                let first = index == 0
-                if first || !searching {
-                Section {
-                    // The name heads the first group, so it sits inside the sidebar's own panel (macOS 26 floats the
-                    // sidebar; a safe-area inset sat outside it, on the window, with the panel's edge as a seam under it).
-                    // The search field under it, as in System Settings, stays put while its results replace the pages.
-                    if first {
-                        header(current: current)
-                        searchField
-                        if searching { results }
-                    }
-                    if !searching {
-                    ForEach(group) { page in
-                        // Round 9: each page on its hue tile (20 pt, drawn once into an image and cached, so the rows
-                        // cost no layers and draw the same on every update), 8 pt to its name, the row 32 tall. The
-                        // selected page keeps the regular weight (its tile already marks the row): its name in ink on
-                        // the soft fill. A page that fixes a setup issue has a warning dot at its end.
-                        HStack(spacing: Space.s) {
-                            HueTile(page: page)
-                            // WO-113: probed, so a name cut at the minimum is in trimmed.txt and clipped.txt.
-                            Text(page.title).lineLimit(1).fitProbe(page.title, nil)
-                            Spacer(minLength: 0)
-                            if attention.contains(page) {
-                                Circle()
-                                    .fill(Brand.warning)
-                                    .frame(width: SidebarMetrics.dot, height: SidebarMetrics.dot)
-                                    .accessibilityLabel(L("需要处理", "Needs attention"))
-                            }
-                        }
-                        .padding(.vertical, tight ? SidebarMetrics.tightRow : Space.xs)
-                        // The snapshots' sidebar.txt (WO-103): where the last page's row ends.
-                        .background { if UISnapshots.active && page == SettingsPage.groups.last?.last { SidebarProbe(part: .lastRow) } }
-                        .modifier(SelectedRowInk(isSelected: page == current))
-                        .modifier(ClickOnShownPage(isShown: page == current) { navigation.clickedShownPage() })
-                        .listItemTint(.monochrome)
-                        .listRowBackground(SidebarSelection(isSelected: page == current))
-                        .tag(page)
-                    }
-                    }
-                } header: {
-                    if let title = SettingsPage.groupTitle(index), !searching {
-                        // The system draws it at about 1.9:1.
-                        Text(title).foregroundStyle(Sheet.secondary)
-                    }
-                }
+            // The search first, as in System Settings, so it sits inside the sidebar's own panel; it stays put while its
+            // results take the places' room.
+            searchField(current: current)
+            if searching {
+                results
+            } else {
+                ForEach(SettingsPlace.allCases) { place in
+                    row(place, current: current, needsAttention: attention.contains(place))
                 }
             }
         }
@@ -468,47 +601,85 @@ struct SettingsSidebar: View {
         // key or active state, changes what it draws.
         .scrollContentBackground(.hidden)
         .background(Surface.sidebar.ignoresSafeArea())
-        // The status chip and, under it, the app's version and its links (3.0: About moved here from General, as open
-        // source apps keep it), pinned 8 from the sidebar's foot. On the sidebar's own surface (WO-103), so a row the
-        // list scrolls under it is hidden rather than drawn through the chip.
+        // The app's status and version (WO-217), pinned 12 from the sidebar's foot. On the sidebar's own surface (WO-103),
+        // so a row the list scrolls under it is hidden rather than drawn through it.
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            VStack(spacing: Space.xs) {
-                SidebarStatusChip(status: status, navigation: navigation)
-                SidebarAbout()
-            }
-            .background { if UISnapshots.active { SidebarProbe(part: .footer) } }
-            .padding(.horizontal, SidebarSelection.inset)
-            .padding(.bottom, Space.s)
-            .frame(maxWidth: .infinity)
-            .background(Surface.sidebar.ignoresSafeArea())
+            SidebarFoot(status: status, navigation: navigation)
+                .background { if UISnapshots.active { SidebarProbe(part: .footer) } }
+                .padding(.horizontal, SidebarSelection.inset)
+                .padding(.bottom, Space.s)
+                .frame(maxWidth: .infinity)
+                .background(Surface.sidebar.ignoresSafeArea())
         }
-        // A flag that changes only across the threshold, as Home's `wide`; the sidebar's height doesn't depend on it.
-        .onGeometryChange(for: Bool.self) { $0.size.height < SidebarMetrics.tightBelow } action: { self.tight = $0 }
         .id(settings.appLanguage)
+    }
+
+    /// A place's row (WO-217): its outline symbol and its name, quiet, with no tile (amber and crimson say what's said and
+    /// what's written, so nothing else in the window is a colour of its own); the chosen one in ink on the soft fill. A place
+    /// with a page that fixes a setup issue has the warning dot at its end.
+    private func row(_ place: SettingsPlace, current: SettingsPlace, needsAttention: Bool) -> some View {
+        let isCurrent = place == current
+        return HStack(spacing: Space.s) {
+            Image(systemName: place.symbol)
+                .font(.icon(IconSize.medium))
+                .foregroundStyle(isCurrent ? Brand.ink : Sheet.secondary)
+                .frame(width: IconSize.large, height: IconSize.large)
+                .accessibilityHidden(true)
+            // WO-113: probed, so a name cut at the minimum is in trimmed.txt and clipped.txt.
+            Text(place.title).lineLimit(1).fitProbe(place.title, nil)
+            Spacer(minLength: 0)
+            if needsAttention {
+                Circle()
+                    .fill(Brand.warning)
+                    .frame(width: SidebarMetrics.dot, height: SidebarMetrics.dot)
+                    .accessibilityLabel(L("需要处理", "Needs attention"))
+            }
+        }
+        .padding(.vertical, Space.xs)
+        // The snapshots' sidebar.txt (WO-103): where the last place's row ends.
+        .background { if UISnapshots.active && place == SettingsPlace.allCases.last { SidebarProbe(part: .lastRow) } }
+        .modifier(SelectedRowInk(isSelected: isCurrent))
+        .modifier(ClickOnShownPage(isShown: isCurrent) { navigation.clickedShownPage() })
+        .listItemTint(.monochrome)
+        .listRowBackground(SidebarSelection(isSelected: isCurrent))
+        .tag(place)
     }
 
     /// A native search field, edge to edge with the selection below it (WO-26): no row insets, as the header has none,
     /// and out past the sidebar's own row margin, which leaves even an inset-less row 5 pt inside the selection's 10 pt
     /// on either side, so the field and the selected page share one left edge (and one right edge).
-    private var searchField: some View {
+    ///
+    /// ⌘K at its end while it's empty, which gives it the focus (⌘F does too, but on History).
+    private func searchField(current: SettingsPlace) -> some View {
         SidebarSearchField(search: search)
+            .overlay(alignment: .trailing) {
+                if search.query.isEmpty {
+                    Text(verbatim: "⌘K")
+                        .textStyle(.caption)
+                        .foregroundStyle(Sheet.secondary)
+                        .padding(.trailing, Space.s)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+            }
+            // From inside the list's first row, the table the rows are in is found and its own highlight turned off.
+            .background(SystemSelectionHidden(place: current).accessibilityHidden(true))
+            .padding(.top, Space.s)
             .padding(.horizontal, SidebarSelection.inset - Self.rowMargin) // spacing-exempt: the sidebar's own row margin
             .padding(.bottom, Space.s)
             .listRowInsets(EdgeInsets())
             .selectionDisabled()
     }
 
-    /// A result's "Page › Section" as it's drawn (WO-104): a line breaks only after " › ", never inside the page's name
+    /// A result's "Settings › AI providers" as it's drawn (WO-104): a line breaks only after " › ", never inside a page's name
     /// ("Recording & / text › Microphone" was three lines). Non-breaking spaces and hyphens in the name, word joiners
     /// between its letters where they are Chinese, Japanese or Korean (which break anywhere), and a non-breaking space
     /// before the "›". The section may still wrap. VoiceOver reads `path` as it is.
     static func wrappingPath(_ result: SettingsIndex.Result) -> String {
-        let page = unbroken(result.pageTitle)
-        switch result.entry.kind {
-        case .row: return page + "\u{00A0}› " + (result.sectionTitle ?? "")
-        case .section: return page
-        case .page: return ""
-        }
+        var steps = result.pathSteps
+        guard let last = steps.popLast() else { return "" }
+        let isSection = result.entry.kind == .row && last == result.sectionTitle && !steps.isEmpty
+        return steps.map { unbroken($0) + "\u{00A0}› " }.joined() + (isSection ? last : unbroken(last))
     }
 
     /// `text` with no place a line may break.
@@ -524,7 +695,7 @@ struct SettingsSidebar: View {
     /// field drew at 15 pt, the selection at 10 pt).
     private static let rowMargin: CGFloat = 15
 
-    /// The results: each with its page's symbol, the row's title and "Page › Section" under it; the one ↓ and ↑ have
+    /// The results: each with its page's symbol, the row's title and where it is under it; the one ↓ and ↑ have
     /// selected on the soft fill. A click or Return opens it.
     @ViewBuilder private var results: some View {
         let results = search.results
@@ -553,7 +724,10 @@ struct SettingsSidebar: View {
                         }
                         .fixedSize(horizontal: false, vertical: true)
                     } icon: {
-                        HueTile(page: SettingsPage.parse(result.entry.page) ?? .general)
+                        Image(systemName: (SettingsPage.parse(result.entry.page) ?? .general).symbol)
+                            .font(.icon(IconSize.medium))
+                            .foregroundStyle(selected ? Brand.ink : Sheet.secondary)
+                            .frame(width: IconSize.large, height: IconSize.large)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
@@ -567,29 +741,6 @@ struct SettingsSidebar: View {
                 .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
-    }
-
-    /// The app's name above the pages: a row without a tag, so it is never selected or highlighted. Its own padding,
-    /// as when it sat above the list, in place of the row's insets, so the pages below keep their place.
-    private func header(current: SettingsPage) -> some View {
-        HStack(spacing: Space.s) {
-            AppTile(size: SidebarMetrics.appTile)
-            // Its whole width (WO-103): at the minimum size the name was cut to "OpenTypel…".
-            Text("OpenTypeless").textStyle(.title3).fixedSize()
-            Spacer(minLength: 0)
-        }
-        // The sidebar keeps its own row margin even with zero insets (the tile sat 10 pt right of the row icons at
-        // Space.l, WO-09 review K3), so 6 pt more lines the tile's left edge up with the icons'.
-        .padding(.leading, 6) // spacing-exempt: lines the tile up with the page icons past the sidebar's row margin
-        .padding(.trailing, Space.l)
-        // Round 9: 52 tall, the search field 8 under it.
-        .frame(height: tight ? SidebarMetrics.tightHeader : SidebarMetrics.header)
-        // From inside the list's first row, the table the rows are in is found and its own highlight turned off.
-        .background(SystemSelectionHidden(page: current).accessibilityHidden(true))
-        .listRowInsets(EdgeInsets())
-        .selectionDisabled()
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isHeader)
     }
 }
 
@@ -627,44 +778,35 @@ struct SidebarProbe: NSViewRepresentable {
     }
 }
 
-/// The sidebar's sizes (round 9 §4.1): its width, the app's header row, the status chip at its foot and the dots.
+/// The sidebar's sizes (round 9 §4.1, WO-217): its width, its foot and the dots.
 enum SidebarMetrics {
-    /// The least the sidebar is wide (round 9 §4.1), and the most it grows to for a long page name.
-    static let minimumWidth: CGFloat = 232
+    /// The least the sidebar is wide (4.0's pictures), and the most it grows to for a long name.
+    static let minimumWidth: CGFloat = 208
     static let maximumWidth: CGFloat = 280
-    /// What a page's row takes besides its name: the list's margins and the selection's inset on both sides, the hue
-    /// tile and its gap (3.16.0's snapshots: of a 220 sidebar, the name had 133), and the warning dot with its gap.
+    /// What a place's row takes besides its name: the list's margins and the selection's inset on both sides, the symbol
+    /// and its gap (3.16.0's snapshots: of a 220 sidebar, the name had 133), and the warning dot with its gap.
     static let rowChrome: CGFloat = 87 + SidebarMetrics.dot + Space.s
-    /// The sidebar's width (WO-113): wide enough for its longest page name in every UI language, at the sidebar's
-    /// font, so no name is cut at the minimum window ("Enregistrement et te…" in French, at 860). Between
-    /// `minimumWidth` and `maximumWidth`; the page beside it gives the room (`SettingsWindowController.makeWindow`).
-    /// The same in every language, so the window's minimum doesn't change with it.
+    /// The sidebar's width (WO-113): wide enough for its longest name in every UI language, at the sidebar's font, so no
+    /// name is cut at the minimum window. Between `minimumWidth` and `maximumWidth`; the page beside it gives the room
+    /// (`SettingsWindowController.makeWindow`). The same in every language, so the window's minimum doesn't change with it.
     static let width: CGFloat = {
         let font = NSFont.systemFont(ofSize: NSFont.systemFontSize)
         var widest: CGFloat = 0
         for language in AppLanguage.supported {
-            for page in SettingsPage.allCases {
-                let name = page.title(in: language) as NSString
+            for place in SettingsPlace.allCases {
+                let name = place.title(in: language) as NSString
                 widest = max(widest, ceil(name.size(withAttributes: [.font: font]).width))
             }
         }
         return min(SidebarMetrics.maximumWidth, max(SidebarMetrics.minimumWidth, widest + SidebarMetrics.rowChrome))
     }()
-    static let header: CGFloat = 52
-    /// Under this height (the window less its toolbar) the nine pages, 36 each, don't fit between the name and the status
-    /// chip (WO-193): at the smallest window, 540 with a 38 toolbar, they ended 28 under the chip's top. There the rows are
-    /// 32 (`tightRow` over and under each, for 4) and the name's row 40, 48 less in all.
-    static let tightBelow: CGFloat = 548
-    static let tightRow: CGFloat = 2
-    static let tightHeader: CGFloat = 40
-    static let appTile: CGFloat = 28
-    static let chip: CGFloat = 28
+    /// The foot's row, and the app's tile (or the state's dot) in it.
+    static let foot: CGFloat = 32
+    static let footTile: CGFloat = 20
     static let dot: CGFloat = 8
-    /// One of the links under the chip (3.0).
-    static let link: CGFloat = 24
 }
 
-/// What the sidebar's status chip says (round 9): ready, with the dictation key; recording; processing; or that something
+/// What the sidebar's foot says (round 9): ready, with the dictation key; recording; processing; or that something
 /// still needs setting up. Its own object, which publishes only when that changes: it watches the session's state, the
 /// settings and the permissions, works the chip's state out again from them on the next turn of the run loop, and keeps
 /// it if it's the same. So typing in a settings field, the window activating or the permissions being polled never
@@ -713,12 +855,15 @@ final class SidebarStatus: ObservableObject {
     }
 }
 
-/// The status chip at the sidebar's foot (round 9): a capsule 28 tall across the sidebar less its selection insets, a
-/// dot and one line. An ink dot and "Ready · Fn" at rest, amber and "Recording", crimson and "Processing", the warning
-/// dot and "Needs setup" while something stands in the way of a dictation. A click opens Home.
-private struct SidebarStatusChip: View {
+/// The sidebar's foot (WO-217, where the status chip, the About line and the app's name were): the app's tile, "Ready · Fn"
+/// and the version on one line. While recording an amber dot stands in the tile's place, while processing a crimson one, and
+/// while something stands in the way of a dictation the warning dot with "Needs setup"; a click leads there then, and to Home
+/// otherwise. The links to the project are on General, in About & diagnostics.
+private struct SidebarFoot: View {
     @ObservedObject var status: SidebarStatus
     let navigation: SettingsNavigation
+    @ObservedObject private var updater = Updater.shared
+    @State private var hovering = false
 
     private var text: String {
         switch status.kind {
@@ -729,106 +874,70 @@ private struct SidebarStatusChip: View {
         }
     }
 
-    private var dot: Color {
+    /// The state's dot; nil at rest, where the app's tile stands.
+    private var dot: Color? {
         switch status.kind {
-        case .ready: return Brand.ink
+        case .ready: return nil
         case .recording: return Brand.voiceFill
         case .processing: return Brand.caret
         case .needsSetup: return Brand.warning
         }
     }
 
+    private func open() {
+        let issues = SetupIssue.current(settings: AppSettings.shared, permissions: PermissionsMonitor.shared)
+        if status.kind == .needsSetup, let issue = issues.first {
+            navigation.fix(issue)
+        } else if navigation.page != .home {
+            navigation.page = .home
+        }
+    }
+
     var body: some View {
         let text = text
-        Button {
-            if navigation.page != .home { navigation.page = .home }
-        } label: {
-            HStack(spacing: Space.s) {
-                Circle()
-                    .fill(dot)
-                    .frame(width: SidebarMetrics.dot, height: SidebarMetrics.dot)
-                Text(text)
-                    .textStyle(.body)
-                    .foregroundStyle(Sheet.secondary)
-                    .lineLimit(1)
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal, Space.m)
-            .frame(maxWidth: .infinity, minHeight: SidebarMetrics.chip)
-            .background(Capsule().fill(Brand.tile))
-            .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
-        .help(SettingsPage.home.title)
-        .accessibilityLabel(text)
-        .accessibilityHint(SettingsPage.home.title)
-        .accessibilityAddTraits(.updatesFrequently)
-    }
-}
-
-/// The sidebar's last line (3.0): "OpenTypeless 3.0.0" (open source, MIT, in its tooltip) and three quiet icon buttons,
-/// the project on GitHub, every release and a new issue (`ProjectLinks`). Windows has the same line under its chip.
-private struct SidebarAbout: View {
-    @ObservedObject private var updater = Updater.shared
-
-    var body: some View {
-        // The links touch (each has its own hover square), so the version line keeps its room and never truncates.
-        HStack(spacing: 0) {
-            Text("OpenTypeless \(updater.currentVersionText)")
-                .textStyle(.caption)
-                .foregroundStyle(Sheet.secondary)
-                .lineLimit(1)
-                .fixedSize()
-                .help(UiLines.openSourceLicence)
-                .padding(.leading, Space.m)
-                .layoutPriority(1)
-            Spacer(minLength: Space.xs)
-            SidebarLink(title: L("项目主页", "Project page"), help: L("开源，MIT 许可证", "Open source, MIT licence"),
-                        url: ProjectLinks.repository) {
-                if let image = LogoImages.image("github") {
-                    Image(nsImage: image).resizable().renderingMode(.template).aspectRatio(contentMode: .fit)
-                        .frame(width: IconSize.regular, height: IconSize.regular)
-                } else {
-                    Image(systemName: "chevron.left.forwardslash.chevron.right").font(.icon(IconSize.small))
+        Button(action: open) {
+            // Where a long state and the version don't fit side by side, the state has the line.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Space.s) {
+                    state(text).fixedSize()
+                    Spacer(minLength: 0)
+                    Text(updater.currentVersionText)
+                        .textStyle(.caption)
+                        .foregroundStyle(Sheet.secondary)
+                        .fixedSize()
                 }
+                state(text)
             }
-            SidebarLink(title: L("所有版本", "All releases"), help: L("每个版本及其改动", "Every version and what changed"),
-                        url: ProjectLinks.releases) {
-                Image(systemName: "newspaper").font(.icon(IconSize.small))
-            }
-            SidebarLink(title: L("报告问题", "Report an issue"), help: L("先在「关于与诊断」里复制诊断信息", "Copy diagnostics first, under About & diagnostics"),
-                        url: ProjectLinks.newIssue) {
-                Image(systemName: "text.bubble").font(.icon(IconSize.small))
-            }
-        }
-        .frame(height: SidebarMetrics.chip)
-        .accessibilityElement(children: .contain)
-    }
-}
-
-/// One of the sidebar's links: an icon in the secondary colour on a soft square under the pointer, its title as the
-/// tooltip and VoiceOver's label.
-private struct SidebarLink<Icon: View>: View {
-    let title: String
-    let help: String
-    let url: URL
-    @ViewBuilder var icon: Icon
-    @State private var hovering = false
-
-    var body: some View {
-        Button { NSWorkspace.shared.open(url) } label: {
-            icon
-                .foregroundStyle(hovering ? .primary : .secondary)
-                .frame(width: SidebarMetrics.link, height: SidebarMetrics.link)
-                .background(RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
-                    .fill(hovering ? Brand.selection : Color.clear))
-                .contentShape(Rectangle())
+            .padding(.horizontal, Space.s)
+            .frame(maxWidth: .infinity, minHeight: SidebarMetrics.foot, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(hovering ? Brand.selection : Color.clear))
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
-        .help(title + " · " + help)
-        .accessibilityLabel(title)
-        .accessibilityHint(help)
+        .help("OpenTypeless \(updater.currentVersionText) · " + UiLines.openSourceLicence)
+        .accessibilityLabel(text)
+        .accessibilityValue("OpenTypeless \(updater.currentVersionText)")
+        .accessibilityHint(status.kind == .needsSetup ? L("需要处理", "Needs attention") : SettingsPage.home.title)
+        .accessibilityAddTraits(.updatesFrequently)
+    }
+
+    /// The app's tile or the state's dot, and what it says.
+    private func state(_ text: String) -> some View {
+        HStack(spacing: Space.s) {
+            if let dot {
+                Circle()
+                    .fill(dot)
+                    .frame(width: SidebarMetrics.dot, height: SidebarMetrics.dot)
+                    .frame(width: SidebarMetrics.footTile, height: SidebarMetrics.footTile)
+            } else {
+                AppTile(size: SidebarMetrics.footTile)
+            }
+            Text(text)
+                .textStyle(.caption)
+                .foregroundStyle(Sheet.secondary)
+                .lineLimit(1)
+        }
     }
 }
 
@@ -913,8 +1022,8 @@ enum SettingsOpenTrace {
 /// keys, type-select, Full Keyboard Access and VoiceOver's "selected" work as before; and with no highlight a row is
 /// never "emphasized", so the system doesn't turn its text white either.
 private struct SystemSelectionHidden: NSViewRepresentable {
-    /// The selected page (kept for the 2.14.1 behaviour, which re-applied the setting when it changed).
-    let page: SettingsPage
+    /// The selected place (kept for the 2.14.1 behaviour, which re-applied the setting when it changed).
+    let place: SettingsPlace
 
     func makeNSView(context: Context) -> Probe { Probe() }
 
@@ -1140,7 +1249,7 @@ private struct SidebarSearchField: NSViewRepresentable {
     }
 }
 
-/// A page shown in another's place (WO-170: a mode's editor, in Keys & modes'): what its "‹" says, and what it does. The
+/// A page shown in another's place (WO-170: a mode's editor, in Modes'): what its "‹" says, and what it does. The
 /// title's place on the sheet is this button's, and beside it `place`, the page's own name (WO-187: the mode's).
 struct PageBack {
     let title: String
@@ -1163,7 +1272,7 @@ struct PageScaffold<Accessory: View, Content: View>: View {
     /// A sheet whose sections stand in two columns (`SheetColumns`, round 11): its column is up to `Sheet.columnMax` wide;
     /// a sheet of one column is up to `Sheet.singleColumnMax`.
     var wide = false
-    /// On a page in another's place: "‹ Keys & modes" where the title stands, and the page's name.
+    /// On a page in another's place: "‹ Modes" where the title stands, and the page's name.
     var back: PageBack? = nil
     @ViewBuilder var accessory: Accessory
     @ViewBuilder var content: Content
@@ -1232,9 +1341,14 @@ struct PageScaffold<Accessory: View, Content: View>: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
-                        sheetTitle
-                            .padding(.top, Sheet.titleTop)
-                            .padding(.bottom, Sheet.titleBottom)
+                        if page.isTab {
+                            // The place's head over the page has the title and its tabs (`PlaceHead`).
+                            Color.clear.frame(height: PlaceHead.belowHead)
+                        } else {
+                            sheetTitle
+                                .padding(.top, Sheet.titleTop)
+                                .padding(.bottom, Sheet.titleBottom)
+                        }
                         VStack(alignment: .leading, spacing: Space.xl) { content }
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
@@ -1389,7 +1503,7 @@ private struct PageScrollProbe: NSViewRepresentable {
     }
 }
 
-/// "‹ Keys & modes" where a sheet's title stands (WO-170), as tall as the title's line, so the page under it starts where
+/// "‹ Modes" where a sheet's title stands (WO-170), as tall as the title's line, so the page under it starts where
 /// every page does. As it appears it takes VoiceOver's focus, and the keyboard's with full keyboard access on, unless
 /// something on the page asks for it after. `PageBack.place` is the page's title beside it (WO-187), on the same baseline,
 /// and gives way first where there's no room.
@@ -1458,8 +1572,11 @@ struct SheetPlacement {
     }
 
     /// The page's own column in it (WO-101): a two-column page (`wide`) fills it; a `.single` page is at most
-    /// `Sheet.singlePageMax`, centred in it; any other sheet takes its left `Sheet.singleColumnMax`. As Windows' `PageBase`.
+    /// `Sheet.singlePageMax`, centred in it, but as wide as the head over it on a tab (WO-217: the tabs and the cards end on
+    /// one line, and nothing jumps from one tab to the next); any other sheet takes its left `Sheet.singleColumnMax`. As
+    /// Windows' `PageBase`.
     func frame(for page: SettingsPage, wide: Bool) -> (leading: CGFloat, width: CGFloat) {
+        if page.isTab { return (leading, column) }
         if page.layout == .single {
             let width = min(column, Sheet.singlePageMax)
             return (leading + (column - width) / 2, width)
@@ -1496,14 +1613,14 @@ extension SettingsPage {
     /// Whether the page is a quiet sheet of settings (`PageScaffold.sheetPage`): every page but Home and History.
     var drawsCards: Bool {
         switch self {
-        case .keys, .recording, .words, .style, .apps, .ai, .general: return true
-        default: return false
+        case .home, .history: return false
+        case .modes, .words, .you, .apps, .general, .recording, .ai: return true
         }
     }
 }
 
 /// Where an opening of the settings window came from, for its `app.log` line (`settings-open from=…`): the menu-bar
-/// panel, a menu (the status item's command menu, the app menu, ⌘1…⌘9), the Dock or Finder opening the app again, a
+/// panel, a menu (the status item's command menu, the app menu, ⌘1…⌘6), the Dock or Finder opening the app again, a
 /// link or a request from inside the app (opentypeless://, a file opened with the app, a Fix), or the launch itself.
 /// The same names as on Windows.
 enum SettingsOpenSource: String {
@@ -1524,7 +1641,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
 
     /// Opens the window, on `page` if one is given (with none, on the page it showed last). On a page that fixes a
     /// current setup issue (the launch, the panel's and Home's Fix), it lands on the fix: the permission's row, the
-    /// provider's card. `landsOnIssue` false (⌘1…⌘9) opens the page as a sidebar click does.
+    /// provider's card. `landsOnIssue` false (⌘1…⌘6) opens the page as a sidebar click does.
     ///
     /// One step, so the sidebar draws once (WO-28: its material flickered dark and grey when it opened from the panel):
     /// only values that change are published (each write redraws the sidebar, equal or not), the app is activated and
@@ -1532,6 +1649,12 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     func show(page: SettingsPage? = nil, landsOnIssue: Bool = true, from source: SettingsOpenSource = .link) {
         // Building the window and its page is the main thread's step (see `AppLog.step`), for the hang watch.
         AppLog.during("settings.open") { showNow(page: page, landsOnIssue: landsOnIssue, from: source) }
+    }
+
+    /// Opens the window on a place, as a click in the sidebar does (⌘1…⌘6): on the tab that's shown already, or its first.
+    func show(place: SettingsPlace) {
+        let shown = navigation.page
+        show(page: shown.place == place ? shown : place.pages.first, landsOnIssue: false, from: .menu)
     }
 
     private func showNow(page: SettingsPage?, landsOnIssue: Bool, from source: SettingsOpenSource) {
@@ -1653,8 +1776,13 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
             .lazy.filter { $0.page == page }.compactMap(\.anchor).first
     }
 
+    /// The page's name, a tab's after its place's: "Settings · AI providers".
+    private static func windowTitle(_ page: SettingsPage) -> String {
+        page.title == page.place.title ? page.title : page.place.title + " · " + page.title
+    }
+
     private func updateTitle() {
-        let title = navigation.page.title
+        let title = Self.windowTitle(navigation.page)
         if window?.title != title { window?.title = title }
     }
 
@@ -1666,6 +1794,11 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         } else {
             navigation.search.focusRequest += 1
         }
+    }
+
+    /// ⌘K (the Edit menu's Find a Setting…): the sidebar's search field takes the focus, on every page.
+    @objc func searchSettings(_ sender: Any?) {
+        navigation.search.focusRequest += 1
     }
 
     /// The window stays around for next time, but its page goes (see `SettingsNavigation.isWindowOpen`), and the search
@@ -1722,7 +1855,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         )
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .hidden
-        window.title = navigation.page.title
+        window.title = windowTitle(navigation.page)
         window.toolbar = SidebarToolbar.make(identifier: "settings")
         window.toolbarStyle = .unifiedCompact
         window.contentViewController = split

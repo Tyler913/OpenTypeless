@@ -1118,8 +1118,8 @@ public sealed class HomePage : PageBase
         foreach (var mode in custom)
         {
             var name = mode.Name;
-            var tile = new ModeTile(name, CustomCaption(mode), SettingsPage.Keys,
-                                    () => OpenMode(new SettingsAnchor(SettingsPage.Keys, HomeModes.SectionTitle, name, Opens: true), name), Glyphs.Sparkle);
+            var tile = new ModeTile(name, CustomCaption(mode), SettingsPage.Modes,
+                                    () => OpenMode(new SettingsAnchor(SettingsPage.Modes, HomeModes.SectionTitle, name, Opens: true), name), Glyphs.Sparkle);
             _customTiles[name] = tile;
             tiles.Add(tile);
         }
@@ -1161,7 +1161,7 @@ public sealed class HomePage : PageBase
         });
         var link = new Microsoft.UI.Xaml.Documents.Hyperlink { UnderlineStyle = Microsoft.UI.Xaml.Documents.UnderlineStyle.None };
         link.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = L("用法 ›", "How it works ›") });
-        link.Click += (_, _) => _window.Land(new SettingsAnchor(SettingsPage.Keys, L("用法", "How it works")));
+        link.Click += (_, _) => _window.Land(new SettingsAnchor(SettingsPage.Modes, L("用法", "How it works")));
         text.Inlines.Add(link);
         return text;
     }
@@ -1247,7 +1247,7 @@ public sealed class HomePage : PageBase
         if (mode == HomeMode.Translate)
         {
             var chord = key + " + " + _settings.TranslationChord.KeyCap();
-            // The target named in the app's language and kept whole, as the panel and Keys & modes name it (WO-111).
+            // The target named in the app's language and kept whole, as the panel and Modes name it (WO-111).
             return _settings.TranslationTarget is { } target
                 ? TypelessCore.TranslationTarget.ChordCaption(chord, target.LocalizedName()) : chord;
         }
@@ -1514,7 +1514,7 @@ public sealed class HomePage : PageBase
     }
 
     /// <summary>
-    /// "Teach a mode" (WO-210): a quiet row that looks like the modes' tiles, the rest of it opening Keys &amp; modes › Your
+    /// "Teach a mode" (WO-210): a quiet row that looks like the modes' tiles, the rest of it opening Modes › Your
     /// modes, where the examples and a blank one wait, and ✕ at its end. Either ends the offer for good. As macOS'
     /// <c>TeachModeRow</c>.
     /// </summary>
@@ -1523,7 +1523,7 @@ public sealed class HomePage : PageBase
         var title = L("教一个你自己的模式", "Teach a mode");
         var line = L("告诉它怎么改写你的话，比如“写成回复邮件”，再给它一个按键。",
                      "Say how to rewrite your words, such as “reply as an email”, and give it a key of its own.");
-        var icon = Ui.Icon(Glyphs.Sparkle, IconSize.Large, PageHue.Brush(SettingsPage.Keys));
+        var icon = Ui.Icon(Glyphs.Sparkle, IconSize.Large, PageHue.Brush(SettingsPage.Modes));
         icon.VerticalAlignment = VerticalAlignment.Center;
         var words = new StackPanel
         {
@@ -1558,7 +1558,7 @@ public sealed class HomePage : PageBase
         open.Click += (_, _) =>
         {
             // The page has gone when the setting changes, so it isn't drawn again for nobody.
-            _window.Land(new SettingsAnchor(SettingsPage.Keys, HomeModes.SectionTitle, L("你的模式", "Your modes")));
+            _window.Land(new SettingsAnchor(SettingsPage.Modes, HomeModes.SectionTitle, L("你的模式", "Your modes")));
             _settings.TeachModeSettled = true;
         };
         var close = StylePage.RemoveButton(L("不再显示", "Don't show again"));

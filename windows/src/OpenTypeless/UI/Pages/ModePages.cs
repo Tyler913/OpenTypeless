@@ -11,7 +11,7 @@ namespace OpenTypeless.UI;
 
 /// <summary>
 /// The page every mode opens, the built-in ones (<see cref="BuiltInPage"/>, WO-194) and the speaker's own
-/// (<see cref="ModeEditor"/>), in Keys &amp; modes' place: what the mode does on the left and how it runs on the right
+/// (<see cref="ModeEditor"/>), in Modes' place: what the mode does on the left and how it runs on the right
 /// (<see cref="ModeColumns"/>), the way back and the mode's name where the title stands (<see cref="ShortcutPage"/>). As
 /// macOS' <c>ModePage</c>.
 /// </summary>
@@ -279,7 +279,7 @@ internal sealed class DictatePage : BuiltInPage
 
         Runs.Body.Add(KeyRow(ShortcutPage.DictationKeyHelp));
         Runs.Body.Add(ModelRow);
-        var style = Sheet.Link(L("你的偏好和风格", "Your preferences and style") + " ›", () => Window.Navigate(SettingsPage.Style));
+        var style = Sheet.Link(L("你的偏好和风格", "Your preferences and style") + " ›", () => Window.Navigate(SettingsPage.You));
         style.HorizontalAlignment = HorizontalAlignment.Left;
         Runs.Body.Add(new Grid { MinHeight = Sheet.RowMinHeight, Children = { style } });
         Refresh();

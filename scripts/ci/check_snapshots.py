@@ -246,19 +246,19 @@ APPS_CLOSED_PICTURE = "apps-closed-{language}.png"
 # Then a website first and open, and every one closed with Add website's field, wrong (WO-209).
 APPS_WEBSITE_PICTURES = ("apps-website-{language}.png", "apps-website-error-{language}.png")
 # And the sample Email reply's editor (WO-170) at the size the window opens at, its Context on "Selected text" and the app
-# it runs in as a chip (WO-152, WO-156: `keys-custom-mode-context-<lang>.png`), in the same scenario: listed with the
+# it runs in as a chip (WO-152, WO-156: `modes-custom-mode-context-<lang>.png`), in the same scenario: listed with the
 # page's custom-mode pictures.
-CUSTOM_MODE_CONTEXT_PICTURE = "keys-custom-mode-context-{language}.png"
-# Then Keys & modes at that size with New mode's chooser open (WO-188: `keys-new-mode-<lang>.png`).
-NEW_MODE_PICTURE = "keys-new-mode-{language}.png"
+CUSTOM_MODE_CONTEXT_PICTURE = "modes-custom-mode-context-{language}.png"
+# Then Keys & modes at that size with New mode's chooser open (WO-188: `modes-new-mode-<lang>.png`).
+NEW_MODE_PICTURE = "modes-new-mode-{language}.png"
 # And the sample Email reply's editor again, scrolled to its two examples, their fold open (WO-195:
-# `keys-mode-examples-<lang>.png`).
-MODE_EXAMPLES_PICTURE = "keys-mode-examples-{language}.png"
+# `modes-mode-examples-<lang>.png`).
+MODE_EXAMPLES_PICTURE = "modes-mode-examples-{language}.png"
 # Then the built-in modes' pages (WO-194), as their rows open them, at that size: Dictate's with a made-up trial, Ask's,
 # Edit selection's and Translate's; and Dictate's in German, there and at the minimum, its sides stacked, and Ask's in
 # German at the minimum (WO-201).
-MODE_PAGES_PICTURES = ("keys-dictate-en.png", "keys-ask-en.png", "keys-edit-en.png", "keys-translate-en.png",
-                       "keys-dictate-de.png", "narrow-de-keys-dictate.png", "narrow-de-keys-ask.png")
+MODE_PAGES_PICTURES = ("modes-dictate-en.png", "modes-ask-en.png", "modes-edit-en.png", "modes-translate-en.png",
+                       "modes-dictate-de.png", "narrow-de-modes-dictate.png", "narrow-de-modes-ask.png")
 
 # And Home with its "Teach a mode" (WO-210), which needs no mode of the speaker's own: at the size the window opens at, and in
 # German at the minimum, scrolled to the row, in the same scenario.
@@ -276,18 +276,18 @@ POPOVER_ASK = "ask"
 # And in English the panel with six modes, three listed over "All modes ›" (WO-193), its picture after the Ask tile's.
 POPOVER_MODES = "modes"
 # Then, on Keys & modes, the speaker's own modes in Modes (WO-125), sample modes landed on, in every off-screen scenario: at the size the
-# window opens at (`keys-custom-modes-<lang>.png`) and at the minimum (`narrow-<lang>-keys-custom-modes.png`), and a mode's
-# editor at the minimum, its sides stacked (`narrow-<lang>-keys-mode-editor.png`, WO-170); in English also the editor on a
+# window opens at (`modes-custom-modes-<lang>.png`) and at the minimum (`narrow-<lang>-modes-custom-modes.png`), and a mode's
+# editor at the minimum, its sides stacked (`narrow-<lang>-modes-mode-editor.png`, WO-170); in English also the editor on a
 # long instruction at the size the window opens at, its model's picker on 60 made-up models (WO-171), and six modes, "6 of
 # 6 modes".
 CUSTOM_MODES_PAGE = "keys"
-CUSTOM_MODES_PICTURES = ("keys-custom-modes-{language}.png", "narrow-{language}-keys-custom-modes.png",
-                         "narrow-{language}-keys-mode-editor.png")
-CUSTOM_MODES_ENGLISH = ("keys-custom-mode-edit-en.png", "keys-mode-model-picker-en.png", "keys-custom-modes-full-en.png")
+CUSTOM_MODES_PICTURES = ("modes-custom-modes-{language}.png", "narrow-{language}-modes-custom-modes.png",
+                         "narrow-{language}-modes-mode-editor.png")
+CUSTOM_MODES_ENGLISH = ("modes-custom-mode-edit-en.png", "modes-mode-model-picker-en.png", "modes-custom-modes-full-en.png")
 # "Try it" with a made-up result (WO-178), every off-screen scenario of the language, by (language, page): at the end of a
 # mode's editor at the size the window opens at, and in German at the end of the editor's first side at the minimum. Dictate's
-# trial is in `keys-dictate-en.png` (WO-194).
-TRY_PICTURES = {("en", "keys"): ("keys-mode-try-en.png",), ("de", "keys"): ("narrow-de-keys-mode-try.png",)}
+# trial is in `modes-dictate-en.png` (WO-194).
+TRY_PICTURES = {("en", "keys"): ("modes-mode-try-en.png",), ("de", "keys"): ("narrow-de-modes-mode-try.png",)}
 # Then Words wide with made-up snippets whose texts hold variables, shown as tokens, one open in its editor with the
 # variables listed, scrolled to the page's end (`words-snippets-<lang>.png`, WO-94). Every off-screen scenario.
 SNIPPETS_PAGE = "words"
@@ -1100,9 +1100,9 @@ INK_CONTRAST = 60
 TEXT_RECTS_FILE = "textrects.txt"
 SAMPLE_INSTRUCTION = "Turn what I said into a reply email"
 INK_TEXTS = {
-    "keys-custom-mode-edit-en.png": (("the instruction", SAMPLE_INSTRUCTION),),
+    "modes-custom-mode-edit-en.png": (("the instruction", SAMPLE_INSTRUCTION),),
     # WO-156: a mode with the selected text as its context (WO-152) and the clean-up's model (WO-161).
-    "keys-custom-mode-context-en.png": (("the instruction", SAMPLE_INSTRUCTION),
+    "modes-custom-mode-context-en.png": (("the instruction", SAMPLE_INSTRUCTION),
                                         ("the Context row's value", "Selected text"),
                                         ("the Model row's value", "Same as clean-up")),
     # WO-146: History's detail on the record redone twice, the newest of its two earlier versions.
@@ -1140,13 +1140,13 @@ HELP_MIN = 3
 HELP_MARK = "help"
 # ...but not in a picture of something open over the page (a sheet, a menu, the model picker): it covers and dims the page's "?"s,
 # which the page's own pictures show.
-HELP_COVERED = ("general-sync-kept-*.png", "keys-mode-model-picker-*.png", "keys-new-mode-*.png")
+HELP_COVERED = ("general-sync-kept-*.png", "modes-mode-model-picker-*.png", "modes-new-mode-*.png")
 # Texts drawn on one line (WO-223): the pictures, what's in the text, and the most points or DIPs its rectangle is tall. A
 # caption's line is 14 (macOS) or 16 (Windows), a row title's 17 or 20: between one line of it and two.
 ONE_LINE = (
     ("popover-*.png", "→", 22),
     ("popover-en-modes.png", "Förmliche E-Mail-Antwort", 30),
-    ("keys-custom-modes-full-en.png", "Förmliche E-Mail-Antwort", 30),
+    ("modes-custom-modes-full-en.png", "Förmliche E-Mail-Antwort", 30),
 )
 # Settings rows laid out taller than their text needs (WO-184, Windows): `<picture>\t<row>\t<DIPs>`, empty when none is.
 TALL_ROWS_FILE = "rows.txt"

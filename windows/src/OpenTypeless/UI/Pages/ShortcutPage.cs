@@ -16,7 +16,7 @@ using TypelessCore;
 namespace OpenTypeless.UI;
 
 /// <summary>
-/// Keys &amp; modes (WO-100; it was Shortcut). WO-169: the left column is the keys (the dictation key with how it works as its
+/// Modes (WO-100; it was Shortcut). WO-169: the left column is the keys (the dictation key with how it works as its
 /// foot, Finish and send, the other shortcuts), the right one the modes, the family Home shows (one name each, Home's): one
 /// card with a row per mode, Dictate first, then the speaker's own, and New mode. A row opens the mode's page in this one's
 /// place (WO-194: <see cref="BuiltInPage"/>; one of the speaker's own its editor, <see cref="ModeEditor"/>, WO-170). Two columns (WO-101), one on a narrow window.
@@ -47,9 +47,9 @@ public sealed class ShortcutPage : PageBase
     private ModeEditor? _editor;
     /// <summary>The key the editor shows: drawn again only when it changes.</summary>
     private (Hotkey? Shortcut, bool Recording, string? Refusal)? _editorKey;
-    /// <summary>The custom mode, by name, whose editor the snapshots open (<c>keys-custom-mode-edit-en.png</c>, WO-170); null: none.</summary>
+    /// <summary>The custom mode, by name, whose editor the snapshots open (<c>modes-custom-mode-edit-en.png</c>, WO-170); null: none.</summary>
     internal static string? OpenCustomInSnapshots;
-    /// <summary>The picture that shows New mode's chooser (<c>keys-new-mode-en.png</c>, WO-188).</summary>
+    /// <summary>The picture that shows New mode's chooser (<c>modes-new-mode-en.png</c>, WO-188).</summary>
     internal static bool ChoosesInSnapshots;
     private readonly AppSettings _settings = AppSettings.Shared;
     private readonly HotkeyRecorder _recorder;
@@ -81,7 +81,7 @@ public sealed class ShortcutPage : PageBase
     private DropDownButton? _keyChip;
     private bool _held;
 
-    public ShortcutPage(SettingsWindow window) : base(SettingsPage.Keys)
+    public ShortcutPage(SettingsWindow window) : base(SettingsPage.Modes)
     {
         _window = window;
         // On the mode's page a landing asks for (Home's tiles, search, AI providers' and Style's strength), so the rows don't
@@ -324,7 +324,7 @@ public sealed class ShortcutPage : PageBase
     }
 
     /// <summary>
-    /// The editor of <paramref name="mode"/> in the page's place, "‹ Keys &amp; modes" where the title stands. Drawn once and
+    /// The editor of <paramref name="mode"/> in the page's place, "‹ Modes" where the title stands. Drawn once and
     /// kept: a change made in it, or a key recorded, only refreshes it. A mode just made has its name selected to type over;
     /// one that was opened has the focus on the way back, which Narrator reads.
     /// </summary>
@@ -609,7 +609,7 @@ public sealed class ShortcutPage : PageBase
         FrameworkElement chip = action is { } chipAction ? ActionChip(chipAction, shortcut, recording) : new StackPanel();
         var id = custom.Id;
         var opens = OpensChevron(custom.Name, () => OpenEditor(id));
-        var (head, row) = ModeLine(custom.Name, Glyphs.Sparkle, PageHue.Brush(SettingsPage.Keys), AppsLine(custom), chip,
+        var (head, row) = ModeLine(custom.Name, Glyphs.Sparkle, PageHue.Brush(SettingsPage.Modes), AppsLine(custom), chip,
                                    custom.IsOn, on => _settings.SetCustomModeOn(id, on), [opens], _customFamily, cutsLine: true);
         OpensOnClick(head, () => OpenEditor(id));
         var menu = new MenuFlyout();
@@ -713,7 +713,7 @@ public sealed class ShortcutPage : PageBase
                 Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(opens, line);
             }
         }
-        var (head, row) = ModeLine(title, Glyphs.Add, PageHue.Brush(SettingsPage.Keys), line, null, null, null,
+        var (head, row) = ModeLine(title, Glyphs.Add, PageHue.Brush(SettingsPage.Modes), line, null, null, null,
                                    opens is null ? [] : [opens], null);
         _ownRows[NewModeKey] = (row, opens);
         if (full) head.Opacity = 0.55;
@@ -759,7 +759,7 @@ public sealed class ShortcutPage : PageBase
     /// <summary>A row of the chooser: its glyph, its name and one line; the whole row is the button. An example's tooltip is its whole instruction.</summary>
     private static Button ChooserRow(string glyph, string title, string text, bool isAdded, Action pick, string? tip = null)
     {
-        var icon = Ui.Icon(glyph, IconSize.Medium, isAdded ? Sheet.SecondaryBrush : PageHue.Brush(SettingsPage.Keys));
+        var icon = Ui.Icon(glyph, IconSize.Medium, isAdded ? Sheet.SecondaryBrush : PageHue.Brush(SettingsPage.Modes));
         icon.Width = IconSize.Large;
         icon.VerticalAlignment = VerticalAlignment.Center;
         var line = Ui.Text(text, TextRole.Detail, Sheet.SecondaryBrush);
@@ -811,7 +811,7 @@ public sealed class ShortcutPage : PageBase
 
     /// <summary>
     /// The Modes card with New mode's chooser drawn in the page beside its row, over the left column, as its picture shows it
-    /// (<c>keys-new-mode-en.png</c>): a flyout is a window of its own that no picture holds.
+    /// (<c>modes-new-mode-en.png</c>): a flyout is a window of its own that no picture holds.
     /// </summary>
     private Grid WithSampleChooser(CardSection modes)
     {

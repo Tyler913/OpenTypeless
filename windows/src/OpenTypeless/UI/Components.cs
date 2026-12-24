@@ -34,12 +34,12 @@ public static class PageHue
     {
         SettingsPage.Home => null,
         SettingsPage.History => Hue.History,
-        SettingsPage.Keys => Hue.Shortcut,
+        SettingsPage.Modes => Hue.Shortcut,
         SettingsPage.Recording => Hue.Recording,
         // Words keeps the old Vocabulary & Style's teal and its dictionary; Style takes the green Providers had, and AI
         // providers the blue of Models (WO-100).
         SettingsPage.Words => Hue.Style,
-        SettingsPage.Style => Hue.Providers,
+        SettingsPage.You => Hue.Providers,
         SettingsPage.Apps => Hue.Apps,
         SettingsPage.AI => Hue.Models,
         _ => Hue.General,
@@ -57,10 +57,10 @@ public static class PageHue
     {
         SettingsPage.Home => Glyphs.Home,
         SettingsPage.History => Glyphs.History,
-        SettingsPage.Keys => Glyphs.Keyboard,
+        SettingsPage.Modes => Glyphs.Keyboard,
         SettingsPage.Recording => Glyphs.Microphone,
         SettingsPage.Words => Glyphs.Dictionary,
-        SettingsPage.Style => Glyphs.Font,
+        SettingsPage.You => Glyphs.Font,
         SettingsPage.Apps => Glyphs.AllApps,
         SettingsPage.AI => Glyphs.Component,
         _ => Glyphs.Settings,
@@ -72,10 +72,10 @@ public static class PageHue
     /// </summary>
     public static string Subtitle(SettingsPage page) => page switch
     {
-        SettingsPage.Keys => L("按住一个键说话；再加几个键，就能提问、翻译或用语音编辑。", "Hold a key to talk. Add keys to ask, translate or edit by voice."),
+        SettingsPage.Modes => L("按住一个键说话；再加几个键，就能提问、翻译或用语音编辑。", "Hold a key to talk. Add keys to ask, translate or edit by voice."),
         SettingsPage.Recording => L("听写需要的权限、麦克风，以及文字怎么插入", "What dictation needs, the microphone, and how text goes in"),
         SettingsPage.Words => L("要拼对的名字、学到的词和快捷短语", "Names to spell right, words it learned, and snippets"),
-        SettingsPage.Style => L("整理时怎么写你的文字", "How clean-up writes your text"),
+        SettingsPage.You => L("整理时怎么写你的文字", "How clean-up writes your text"),
         SettingsPage.Apps => L("给不同应用设置不同的整理方式和排版", "Different clean-up and layout for the apps you dictate into"),
         SettingsPage.AI => L("用哪些模型把语音变成文字、再整理，用你自己的 API Key", "The models that turn speech into text and clean it up, with your own API keys"),
         SettingsPage.General => L("应用本身：语言、启动、设置文件和更新", "The app itself: language, startup, settings file and updates"),
@@ -199,7 +199,7 @@ public sealed class StatTile : UserControl
 /// One of Home's mode tiles (round 9): a 20 px glyph in its page's hue, the title in Headline on up to two lines, the chord or
 /// state in secondary Caption on up to two (round 9b: German and French captions were cut even at the widest window),
 /// a switch with no On/Off text, and at the end a small "›" saying the tile opens its settings row (WO-98, as the Get
-/// started Fix does): the sheet's switch and that order, as on Keys &amp; modes (WO-223). The switch is the setting itself: the page sets <see cref="Switch"/>'s IsOn and handles its Toggled
+/// started Fix does): the sheet's switch and that order, as on Modes (WO-223). The switch is the setting itself: the page sets <see cref="Switch"/>'s IsOn and handles its Toggled
 /// as the setting's own row does. A mode with nothing to switch (Dictate, Ask: their key is the setting) is made with
 /// <c>switches: false</c> and shows none. Clicking the rest of the tile calls <c>open</c>, which opens the mode's page, as
 /// settings search does.
@@ -244,7 +244,7 @@ public sealed class ModeTile : UserControl
         AutomationProperties.SetName(_body, title);
         AutomationProperties.SetHelpText(_body, page.Title());
         AutomationProperties.SetName(Switch, title);
-        // The app's own switch, as on Keys & modes, not the system's dark dot in an outline (WO-223).
+        // The app's own switch, as on Modes, not the system's dark dot in an outline (WO-223).
         Sheet.Shape(Switch);
         CardRow.AlignSwitchEdge(Switch);
         Switch.HorizontalAlignment = HorizontalAlignment.Right;
@@ -398,11 +398,11 @@ public static class HomeModes
 
     public static SettingsPage Page(this HomeMode mode) => mode switch
     {
-        // Modes are one family on Keys & modes (WO-100); learning your style is how clean-up writes, and Live preview is how
+        // Modes are one family on Modes (WO-100); learning your style is how clean-up writes, and Live preview is how
         // the capsule looks while recording (WO-169).
-        HomeMode.LearnStyle => SettingsPage.Style,
+        HomeMode.LearnStyle => SettingsPage.You,
         HomeMode.LivePreview => SettingsPage.Recording,
-        _ => SettingsPage.Keys,
+        _ => SettingsPage.Modes,
     };
 
     public static string Glyph(this HomeMode mode) => mode switch
@@ -416,14 +416,14 @@ public static class HomeModes
     };
 
     /// <summary>
-    /// Where a mode's tile lands (the settings index's titles): on the mode's own page in Keys &amp; modes (WO-194), whose
+    /// Where a mode's tile lands (the settings index's titles): on the mode's own page in Modes (WO-194), whose
     /// section is the name the tile shows; Live preview's is a row in Recording &amp; text's While recording (WO-169).
     /// </summary>
     public static SettingsAnchor Anchor(this HomeMode mode) => mode switch
     {
         HomeMode.LivePreview => new SettingsAnchor(SettingsPage.Recording, L("录音时", "While recording"), mode.Title()),
-        HomeMode.LearnStyle => new SettingsAnchor(SettingsPage.Style, L("写作风格", "Writing style"), L("学习我的写作风格", "Learn my writing style")),
-        _ => new SettingsAnchor(SettingsPage.Keys, mode.Title()),
+        HomeMode.LearnStyle => new SettingsAnchor(SettingsPage.You, L("写作风格", "Writing style"), L("学习我的写作风格", "Learn my writing style")),
+        _ => new SettingsAnchor(SettingsPage.Modes, mode.Title()),
     };
 }
 
@@ -885,10 +885,10 @@ public static class UiLines
     /// <summary>The onboarding's chips (with "Hold to talk", which exists).</summary>
     public static string AiCleanUp => L("AI 整理", "AI clean-up");
     /// <summary>Where the strength is set, for the tooltip of AI providers' Strength row and Style's.</summary>
-    public static string StrengthHome => L("在「按键与模式」里设置", "Set in Keys & modes");
+    public static string StrengthHome => L("在「模式」里设置", "Set in Modes");
     public static string StrengthTitle => L("整理强度", "Clean-up strength");
     /// <summary>The strength's one home (WO-194): Dictate's page.</summary>
-    public static SettingsAnchor StrengthAnchor => new(SettingsPage.Keys, HomeMode.Dictate.Title(), StrengthTitle);
+    public static SettingsAnchor StrengthAnchor => new(SettingsPage.Modes, HomeMode.Dictate.Title(), StrengthTitle);
     public static string OpenSourceShort => L("开源 · MIT", "Open source · MIT");
     /// <summary>The clean-up strength samples: what was said, then Light, Standard and Polished, each a step further.</summary>
     public static string StrengthSampleRaw => L("嗯那个我觉得我们，呃，周五发吧", "um so I think we should, uh, ship it Friday");

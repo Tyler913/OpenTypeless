@@ -114,7 +114,7 @@ public sealed partial class SettingsWindow : Window
         {
             if (!Shows(SettingsPage.Home)) Navigate(SettingsPage.Home);
         };
-        // WO-177: a click on the page that's shown already changes no selection; Keys & modes goes back to its rows from a
+        // WO-177: a click on the page that's shown already changes no selection; Modes goes back to its rows from a
         // mode's page, and the other pages do nothing.
         Nav.ItemInvoked += (_, args) =>
         {
@@ -259,7 +259,7 @@ public sealed partial class SettingsWindow : Window
     /// </summary>
     public void Land(SettingsAnchor anchor, SettingsAnchor returningTo)
     {
-        Origin = anchor.Page == SettingsPage.Keys && PageHost.Content is PageBase { PageId: not SettingsPage.Keys } from
+        Origin = anchor.Page == SettingsPage.Modes && PageHost.Content is PageBase { PageId: not SettingsPage.Modes } from
             ? new PageOrigin(from.PageId, from.ScrollOffset, returningTo) : null;
         LandOn(anchor, null);
     }
@@ -289,15 +289,15 @@ public sealed partial class SettingsWindow : Window
     }
 
     /// <summary>
-    /// Where the mode's page shown was opened from; null: from Keys &amp; modes' rows, or from outside the pages (search, the
+    /// Where the mode's page shown was opened from; null: from Modes' rows, or from outside the pages (search, the
     /// tray panel), which goes back to them.
     /// </summary>
     internal PageOrigin? Origin { get; private set; }
 
-    /// <summary>A mode's page is opened from Keys &amp; modes' own rows: Back is theirs.</summary>
+    /// <summary>A mode's page is opened from Modes' own rows: Back is theirs.</summary>
     internal void ForgetOrigin() => Origin = null;
 
-    /// <summary>The landing a page is being built for, so Keys &amp; modes opens on the mode's page it's on rather than on its rows first.</summary>
+    /// <summary>The landing a page is being built for, so Modes opens on the mode's page it's on rather than on its rows first.</summary>
     internal SettingsAnchor? Landing { get; private set; }
 
     /// <summary>The page shown (UIMeasure).</summary>
@@ -481,14 +481,14 @@ public sealed partial class SettingsWindow : Window
     private void ShowPage(SettingsPage page)
     {
         _pageRequest++;
-        if (page != SettingsPage.Keys) Origin = null;
+        if (page != SettingsPage.Modes) Origin = null;
         SetPage(page switch
         {
             SettingsPage.Home => new HomePage(this, _controller),
-            SettingsPage.Keys => new ShortcutPage(this),
+            SettingsPage.Modes => new ShortcutPage(this),
             SettingsPage.Recording => new GeneralPage(this, SettingsPage.Recording),
             SettingsPage.Words => new StylePage(this, SettingsPage.Words),
-            SettingsPage.Style => new StylePage(this, SettingsPage.Style),
+            SettingsPage.You => new StylePage(this, SettingsPage.You),
             SettingsPage.AI => new AIProvidersPage(this, _controller),
             SettingsPage.General => new GeneralPage(this, SettingsPage.General),
             SettingsPage.Apps => new AppsPage(this),

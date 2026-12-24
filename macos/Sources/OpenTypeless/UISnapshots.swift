@@ -5,7 +5,7 @@ import TypelessCore
 /// Whether the settings pages' folds are open in a snapshot (WO-104): closed in every picture, and in layout.txt, as a
 /// user first sees them, but in the ones taken to show what's inside, a long page scrolled to its end (`bottom-*`) and
 /// the links at the minimum size (`links-*`). The folds that follow it: General's Links (`LinksSection`, moved there
-/// from Keys & modes by WO-105). General isn't one of the `bottomPages`, so today it opens only for `links-*`.
+/// from Modes by WO-105). General isn't one of the `bottomPages`, so today it opens only for `links-*`.
 @MainActor
 final class SnapshotFolds: ObservableObject {
     static let shared = SnapshotFolds()
@@ -52,7 +52,7 @@ enum UISnapshots {
         active = true
         AppSettings.shared.showSampleAppProfiles(sampleAppProfiles)
         // WO-125: the seeded scenarios (dark, en-light-used: the ones with a key) have the sample modes on every page
-        // (Keys & modes, Home's tiles, the panel's "Your modes · 3"); the first-run ones have none but in their own
+        // (Modes, Home's tiles, the panel's "Your modes · 3"); the first-run ones have none but in their own
         // pictures (`captureCustomModes`). Never saved.
         let restoreModes = seededRun && !live
             ? AppSettings.shared.showSnapshotModes(sampleModes, keys: sampleModeKeys) : nil
@@ -97,14 +97,14 @@ enum UISnapshots {
             for page in SettingsPage.allCases {
                 let navigation = SettingsNavigation()
                 navigation.page = page
-                let url = dir.appendingPathComponent("settings-\(language.rawValue)-\(page.rawValue).png")
+                let url = dir.appendingPathComponent("settings-\(language.rawValue)-\(page.id).png")
                 if live {
                     let window = SettingsWindowController.makeWindow(navigation: navigation, controller: controller)
                     window.center()
                     try showAndCapture(window, to: url)
                     // Every page also at the size the window opens at (`SettingsWindowSize.opening`), two columns where
                     // the page has them, from the same real window: the README's pictures. Best effort.
-                    captureLive(window, to: dir.appendingPathComponent("opening-\(language.rawValue)-\(page.rawValue).png")) {
+                    captureLive(window, to: dir.appendingPathComponent("opening-\(language.rawValue)-\(page.id).png")) {
                         window.setContentSize(SettingsWindowSize.opening)
                         window.center()
                     }
@@ -118,7 +118,7 @@ enum UISnapshots {
                     // Home and History also at the other sizes (round 9, WO-42), from the same real window: wide, then
                     // the minimum, as a user drags it. Best effort.
                     if liveResizedPages.contains(page) {
-                        let name = "\(language.rawValue)-\(page.rawValue).png"
+                        let name = "\(language.rawValue)-\(page.id).png"
                         for (size, prefix) in [(settingsWide, "wide-"), (settingsMinimum, "narrow-")] {
                             // WO-72: no taller or wider than the screen's visible frame lets it be (the CI screen is
                             // shorter than 1000 pt), and that size logged, which check_snapshots.py checks against.
@@ -144,7 +144,7 @@ enum UISnapshots {
                     // One view in one window goes through the sizes a user drags it through: wide, then the default,
                     // then the minimum, captured after each resize. A view that measured itself and never shrank (the
                     // activity grid before 306b88c) shows up in the default and narrow pictures.
-                    let name = "\(language.rawValue)-\(page.rawValue).png"
+                    let name = "\(language.rawValue)-\(page.id).png"
                     // Every page wide too (round 11: the settings pages go to two columns there).
                     let wide = true
                     // `--bottom`: the long pages at the default size scrolled to their end too, right after their
@@ -164,7 +164,7 @@ enum UISnapshots {
                         (settingsDefault, url),
                         (settingsMinimum, dir.appendingPathComponent("narrow-" + name)),
                     ], scrolledToEnd: end.map { (settingsDefault, $0) })
-                    // `--links`: General's links (WO-105; they were on Keys & modes) at the minimum size, the
+                    // `--links`: General's links (WO-105; they were on Modes) at the minimum size, the
                     // disclosure's header (with its count) at the top and its rows under it, opened for this picture
                     // (WO-19 R3, WO-104). The grouped form lays out only what it shows, so the page isn't scrolled to
                     // them: the page's scaffold holds the Links section alone, at the page's own width beside the
@@ -173,8 +173,11 @@ enum UISnapshots {
                         let section = HStack(spacing: 0) {
                             SettingsSidebar(navigation: navigation, settings: AppSettings.shared).frame(width: SidebarMetrics.width)
                             Divider()
-                            PageScaffold(page: .general) { LinksSection(settings: AppSettings.shared) }
-                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            VStack(spacing: 0) {
+                                PlaceHead(page: .general, settings: AppSettings.shared) { _ in }
+                                PageScaffold(page: .general) { LinksSection(settings: AppSettings.shared) }
+                                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            }
                         }
                         .background(Color(nsColor: .windowBackgroundColor))
                         .environment(\.controlActiveState, .key)
@@ -191,7 +194,7 @@ enum UISnapshots {
             if !live { try captureAskAndSync(language: language, controller: controller, dir: dir) }
             // WO-94: snippets with variables, in every scenario that lists the pages.
             if !live { try captureSnippetVariables(language: language, controller: controller, dir: dir) }
-            // WO-125: the speaker's own modes in Keys & modes, in every scenario that lists the pages.
+            // WO-125: the speaker's own modes on their page, in every scenario that lists the pages.
             if !live { try captureCustomModes(language: language, controller: controller, dir: dir) }
             if !live { try captureTrials(language: language, controller: controller, dir: dir) }
             if historyLong {
@@ -463,12 +466,12 @@ enum UISnapshots {
                  to: dir.appendingPathComponent("search-\(language.rawValue).png"))
     }
 
-    /// The provider clean-up is moved to for `warning-<lang>-ai.png`: one the snapshots never have a key for (the
+    /// The provider clean-up is moved to for `warning-<lang>-settings-ai.png`: one the snapshots never have a key for (the
     /// seeded scenarios give OpenRouter one), so its step shows the pipeline's warning. Groq, or SiliconFlow when clean-up
     /// is already on Groq.
     static let warningProvider = ProviderID.groq
 
-    /// `warning-<lang>-ai.png` (round 9, WO-42; Models' steps are on AI providers since WO-100): at the default size with clean-up on a provider that has no
+    /// `warning-<lang>-settings-ai.png` (round 9, WO-42; Models' steps are on AI providers since WO-100): at the default size with clean-up on a provider that has no
     /// key (`warningProvider`), so the pipeline's warning shows beside a step that is set up (in the seeded scenarios;
     /// in the first-run ones both steps have none). The clean-up provider and model are put back afterwards: they are
     /// the app's saved settings.
@@ -484,7 +487,7 @@ enum UISnapshots {
         let navigation = SettingsNavigation()
         navigation.page = .ai
         try save(NSHostingView(rootView: settingsView(navigation, controller: controller)), size: settingsDefault,
-                 to: dir.appendingPathComponent("warning-\(language.rawValue)-ai.png"))
+                 to: dir.appendingPathComponent("warning-\(language.rawValue)-settings-ai.png"))
     }
 
     /// `--live`: `search-<lang>.png` from the real Settings window on Recording & text (WO-26). The sidebar's search field takes
@@ -602,9 +605,9 @@ enum UISnapshots {
     static var links: Bool { CommandLine.arguments.contains("--links") && !live }
 
     /// The pages long enough to have something below the fold (check_snapshots.py's BOTTOM_PAGES).
-    static let bottomPages: [SettingsPage] = [.keys, .recording, .apps, .ai]
+    static let bottomPages: [SettingsPage] = [.modes, .recording, .apps, .ai]
 
-    /// The README's live pictures that WO-100 renamed: AI providers is also captured as `opening-<lang>-models.png`
+    /// The README's live pictures that WO-100 renamed: AI providers (`settings-ai`) is also captured as `opening-<lang>-models.png`
     /// (check_snapshots.py's README_ALIASES), the name scripts/readme_images.py takes models.png from.
     static let readmeAliases: [SettingsPage: String] = [.ai: "models"]
 
@@ -730,7 +733,7 @@ enum UISnapshots {
             let navigation = SettingsNavigation()
             navigation.page = page
             try save(NSHostingView(rootView: settingsView(navigation, controller: controller)), size: settingsWide,
-                     to: dir.appendingPathComponent("crowded-\(language.rawValue)-\(page.rawValue).png"))
+                     to: dir.appendingPathComponent("crowded-\(language.rawValue)-\(page.id).png"))
             if page == .ai { try captureProviderRemoved(language: language, controller: controller, dir: dir) }
         }
         settings.vocabulary = terms.filter { $0 != "Neovim" }.joined(separator: ", ")
@@ -920,7 +923,7 @@ enum UISnapshots {
                         isModifierOnly: false, keyLabel: key.1))
     }
 
-    /// Six modes, the most there can be (`keys-custom-modes-full-en.png`): the samples and three more, without keys.
+    /// Six modes, the most there can be (`modes-custom-modes-full-en.png`): the samples and three more, without keys.
     static let fullModes: [CustomMode] = sampleModes + [
         CustomMode(id: "snapshot-mode-bullets", name: "Bullet notes",
                    instruction: "Turn what I said into short bullet points, one a line, each starting with “- ”."),
@@ -933,32 +936,32 @@ enum UISnapshots {
     /// A run with sample data and a key (run_snapshots.py's seeded scenarios: dark, and en-light-used).
     static var seededRun: Bool { !(ProcessInfo.processInfo.environment["OPENROUTER_API_KEY"] ?? "").isEmpty }
 
-    /// WO-125: the speaker's own modes in Keys & modes › Modes, landed on as a search lands (the page scrolled to their
+    /// WO-125: the speaker's own modes in Modes, landed on as a search lands (the page scrolled to their
     /// heading, its highlight held), with the sample modes where the scenario has none of its own. As Windows.
-    /// - `keys-custom-modes-<lang>.png` at the size the window opens at, and `narrow-<lang>-keys-custom-modes.png` at the
+    /// - `modes-custom-modes-<lang>.png` at the size the window opens at, and `narrow-<lang>-modes-custom-modes.png` at the
     ///   minimum: "Your modes · 3 of 6", the three modes' rows and New mode with its starters.
-    /// - `narrow-<lang>-keys-mode-editor.png` (WO-170): Email reply's editor at the minimum, its sides stacked.
-    /// - English: `keys-custom-mode-edit-en.png`, the same editor at the size the window opens at, on its long instruction;
-    ///   `keys-mode-model-picker-en.png` (WO-171), its model's picker on a made-up list of 60; and
-    ///   `keys-custom-modes-full-en.png`, six modes and "6 of 6 modes".
+    /// - `narrow-<lang>-modes-mode-editor.png` (WO-170): Email reply's editor at the minimum, its sides stacked.
+    /// - English: `modes-custom-mode-edit-en.png`, the same editor at the size the window opens at, on its long instruction;
+    ///   `modes-mode-model-picker-en.png` (WO-171), its model's picker on a made-up list of 60; and
+    ///   `modes-custom-modes-full-en.png`, six modes and "6 of 6 modes".
     private static func captureCustomModes(language: AppLanguage, controller: SessionController, dir: URL) throws {
         let settings = AppSettings.shared
         let restore = settings.customModes.isEmpty ? settings.showSnapshotModes(sampleModes, keys: sampleModeKeys) : nil
         defer { restore?() }
-        let yours = SettingsAnchor(page: .keys, section: HomeMode.sectionTitle, row: L("你的模式", "Your modes"))
+        let yours = SettingsAnchor(page: .modes, section: HomeMode.sectionTitle, row: L("你的模式", "Your modes"))
         try captureLanded(on: yours, controller: controller, size: settingsOpening,
-                          to: dir.appendingPathComponent("keys-custom-modes-\(language.rawValue).png"))
+                          to: dir.appendingPathComponent("modes-custom-modes-\(language.rawValue).png"))
         try captureLanded(on: yours, controller: controller, size: settingsMinimum,
-                          to: dir.appendingPathComponent("narrow-\(language.rawValue)-keys-custom-modes.png"))
+                          to: dir.appendingPathComponent("narrow-\(language.rawValue)-modes-custom-modes.png"))
         let email = sampleModes[0]
         let restoreEmail = settings.customMode(id: email.id) == nil ? settings.showSnapshotModes(sampleModes, keys: sampleModeKeys) : nil
         do {
             defer { restoreEmail?() }
             try captureModeEditor(email, controller: controller, size: settingsMinimum,
-                                  to: dir.appendingPathComponent("narrow-\(language.rawValue)-keys-mode-editor.png"))
+                                  to: dir.appendingPathComponent("narrow-\(language.rawValue)-modes-mode-editor.png"))
             if language == .en {
                 try captureModeEditor(email, controller: controller, size: settingsOpening,
-                                      to: dir.appendingPathComponent("keys-custom-mode-edit-\(language.rawValue).png"))
+                                      to: dir.appendingPathComponent("modes-custom-mode-edit-\(language.rawValue).png"))
                 ModelLists.sample = sampleModels
                 ModeEditorMetrics.showsPickerInSnapshots = true
                 defer {
@@ -966,14 +969,14 @@ enum UISnapshots {
                     ModeEditorMetrics.showsPickerInSnapshots = false
                 }
                 try captureModeEditor(email, controller: controller, size: settingsOpening,
-                                      to: dir.appendingPathComponent("keys-mode-model-picker-\(language.rawValue).png"))
+                                      to: dir.appendingPathComponent("modes-mode-model-picker-\(language.rawValue).png"))
             }
         }
         guard language == .en else { return }
         let restoreFull = settings.showSnapshotModes(fullModes, keys: sampleModeKeys)
         defer { restoreFull() }
         try captureLanded(on: yours, controller: controller, size: settingsOpening,
-                          to: dir.appendingPathComponent("keys-custom-modes-full-\(language.rawValue).png"))
+                          to: dir.appendingPathComponent("modes-custom-modes-full-\(language.rawValue).png"))
         // WO-193: the panel with six modes, three of them listed over "All modes ›".
         let panel = MenuPopoverView(controller: controller, openSettings: { _ in }, close: {})
             .background(Color(nsColor: .windowBackgroundColor))
@@ -981,19 +984,19 @@ enum UISnapshots {
         try save(panelHost, size: panelHost.fittingSize, to: dir.appendingPathComponent("popover-\(language.rawValue)-modes.png"))
     }
 
-    /// A mode's editor (WO-170), in Keys & modes' place, as a click on its row opens it.
+    /// A mode's editor (WO-170), in Modes' place, as a click on its row opens it.
     private static func captureModeEditor(_ mode: CustomMode, controller: SessionController, size: NSSize, to url: URL) throws {
         ModeRowMetrics.openCustomInSnapshots = mode.name
         defer { ModeRowMetrics.openCustomInSnapshots = nil }
         let keys = SettingsNavigation()
-        keys.page = .keys
+        keys.page = .modes
         try save(NSHostingView(rootView: settingsView(keys, controller: controller)), size: size, to: url)
     }
 
     /// WO-178: "Try it" with a made-up result, once a custom mode's pictures are taken; nothing is sent. As Windows.
-    /// - English: `keys-mode-try-en.png`, Email reply's editor at the size the window opens at, its context on "Selected
+    /// - English: `modes-mode-try-en.png`, Email reply's editor at the size the window opens at, its context on "Selected
     ///   text", scrolled to its end, where the trial is.
-    /// - German: `narrow-de-keys-mode-try.png`, the editor at the minimum, scrolled to the trial at the end of its first side.
+    /// - German: `narrow-de-modes-mode-try.png`, the editor at the minimum, scrolled to the trial at the end of its first side.
     private static func captureTrials(language: AppLanguage, controller: SessionController, dir: URL) throws {
         guard language == .en || language == .de else { return }
         var email = sampleModes[0]
@@ -1008,21 +1011,21 @@ enum UISnapshots {
         ModeRowMetrics.openCustomInSnapshots = email.name
         defer { ModeRowMetrics.openCustomInSnapshots = nil }
         let keys = SettingsNavigation()
-        keys.page = .keys
+        keys.page = .modes
         guard language == .en else {
             // One side under the other: the trial ends the first one, under the instruction's 12 lines and its examples.
             return try saveScrolled(NSHostingView(rootView: settingsView(keys, controller: controller)), size: settingsMinimum,
-                                    down: 460, to: dir.appendingPathComponent("narrow-\(language.rawValue)-keys-mode-try.png"))
+                                    down: 460, to: dir.appendingPathComponent("narrow-\(language.rawValue)-modes-mode-try.png"))
         }
         try save(NSHostingView(rootView: settingsView(keys, controller: controller)), sizes: [(settingsOpening, nil)],
-                 scrolledToEnd: (settingsOpening, dir.appendingPathComponent("keys-mode-try-\(language.rawValue).png")))
+                 scrolledToEnd: (settingsOpening, dir.appendingPathComponent("modes-mode-try-\(language.rawValue).png")))
     }
 
-    /// WO-194 (with `--history-long`, en-light-used): the built-in modes' pages, in Keys & modes' place, as a click on their
-    /// rows opens them, at the size the window opens at: `keys-dictate-en.png`, with a made-up result of its trial and what
-    /// clean-up changed, `keys-ask-en.png` (Ask on right ⌥), `keys-edit-en.png` and `keys-translate-en.png`; then
-    /// `keys-dictate-de.png`, and at the minimum, their sides stacked, `narrow-de-keys-dictate.png` and
-    /// `narrow-de-keys-ask.png` (WO-201), all three without a result.
+    /// WO-194 (with `--history-long`, en-light-used): the built-in modes' pages, in Modes' place, as a click on their
+    /// rows opens them, at the size the window opens at: `modes-dictate-en.png`, with a made-up result of its trial and what
+    /// clean-up changed, `modes-ask-en.png` (Ask on right ⌥), `modes-edit-en.png` and `modes-translate-en.png`; then
+    /// `modes-dictate-de.png`, and at the minimum, their sides stacked, `narrow-de-modes-dictate.png` and
+    /// `narrow-de-modes-ask.png` (WO-201), all three without a result.
     /// Nothing is sent. As Windows.
     private static func captureModePages(controller: SessionController, dir: URL) throws {
         let settings = AppSettings.shared
@@ -1035,16 +1038,16 @@ enum UISnapshots {
             try save(NSHostingView(rootView: settingsView(keys, controller: controller)), size: size,
                      to: dir.appendingPathComponent(name + ".png"))
         }
-        try captureDictateTried { try capture(.dictate, size: settingsOpening, as: "keys-dictate-en") }
-        try capture(.ask, size: settingsOpening, as: "keys-ask-en")
-        try capture(.editSelection, size: settingsOpening, as: "keys-edit-en")
-        try capture(.translate, size: settingsOpening, as: "keys-translate-en")
+        try captureDictateTried { try capture(.dictate, size: settingsOpening, as: "modes-dictate-en") }
+        try capture(.ask, size: settingsOpening, as: "modes-ask-en")
+        try capture(.editSelection, size: settingsOpening, as: "modes-edit-en")
+        try capture(.translate, size: settingsOpening, as: "modes-translate-en")
         let language = UserDefaults.standard.string(forKey: AppLanguage.defaultsKey)
         UserDefaults.standard.set(AppLanguage.de.rawValue, forKey: AppLanguage.defaultsKey)
         defer { UserDefaults.standard.set(language, forKey: AppLanguage.defaultsKey) }
-        try capture(.dictate, size: settingsOpening, as: "keys-dictate-de")
-        try capture(.dictate, size: settingsMinimum, as: "narrow-de-keys-dictate")
-        try capture(.ask, size: settingsMinimum, as: "narrow-de-keys-ask")
+        try capture(.dictate, size: settingsOpening, as: "modes-dictate-de")
+        try capture(.dictate, size: settingsMinimum, as: "narrow-de-modes-dictate")
+        try capture(.ask, size: settingsMinimum, as: "narrow-de-modes-ask")
     }
 
     /// Set for the pictures of Home's "Teach a mode" (WO-210); no other picture of Home shows it.
@@ -1213,10 +1216,10 @@ enum UISnapshots {
     }
 
     /// The first line of the sample Email reply's instruction, its whole instruction in
-    /// `keys-custom-mode-context-<lang>.png` (WO-156).
+    /// `modes-custom-mode-context-<lang>.png` (WO-156).
     static let contextSampleInstruction = "Turn what I said into a reply email: a greeting, short paragraphs and a sign-off."
 
-    /// WO-156 (with `--history-long`, en-light-used): `keys-custom-mode-context-<lang>.png`, the sample Email reply's
+    /// WO-156 (with `--history-long`, en-light-used): `modes-custom-mode-context-<lang>.png`, the sample Email reply's
     /// editor at the size the window opens at, on a short instruction, with its Context on "Selected text" (WO-152) and the
     /// app it runs in as a chip. Nothing is saved. As Windows.
     private static func captureCustomModeContext(language: AppLanguage, controller: SessionController, dir: URL) throws {
@@ -1228,10 +1231,10 @@ enum UISnapshots {
         let restore = AppSettings.shared.showSnapshotModes([email] + Array(sampleModes.dropFirst()), keys: sampleModeKeys)
         defer { restore() }
         try captureModeEditor(email, controller: controller, size: settingsOpening,
-                              to: dir.appendingPathComponent("keys-custom-mode-context-\(language.rawValue).png"))
+                              to: dir.appendingPathComponent("modes-custom-mode-context-\(language.rawValue).png"))
     }
 
-    /// WO-188 (with `--history-long`, en-light-used): `keys-new-mode-<lang>.png`, Keys & modes at the size the window opens at
+    /// WO-188 (with `--history-long`, en-light-used): `modes-new-mode-<lang>.png`, Modes at the size the window opens at
     /// with the sample modes and New mode's chooser open, Email reply already a mode. Nothing is made. As Windows.
     private static func captureNewMode(language: AppLanguage, controller: SessionController, dir: URL) throws {
         let restore = AppSettings.shared.showSnapshotModes(sampleModes, keys: sampleModeKeys)
@@ -1239,12 +1242,12 @@ enum UISnapshots {
         ModeRowMetrics.choosesInSnapshots = true
         defer { ModeRowMetrics.choosesInSnapshots = false }
         let keys = SettingsNavigation()
-        keys.page = .keys
+        keys.page = .modes
         try save(NSHostingView(rootView: settingsView(keys, controller: controller)), size: settingsOpening,
-                 to: dir.appendingPathComponent("keys-new-mode-\(language.rawValue).png"))
+                 to: dir.appendingPathComponent("modes-new-mode-\(language.rawValue).png"))
     }
 
-    /// WO-195 (with `--history-long`, en-light-used): `keys-mode-examples-<lang>.png`, the sample Email reply's editor at the
+    /// WO-195 (with `--history-long`, en-light-used): `modes-mode-examples-<lang>.png`, the sample Email reply's editor at the
     /// size the window opens at, scrolled to its two examples under the instruction, their fold open; the second has one
     /// field filled and says so (WO-203). Nothing is saved. As Windows.
     private static func captureModeExamples(language: AppLanguage, controller: SessionController, dir: URL) throws {
@@ -1264,9 +1267,9 @@ enum UISnapshots {
             ModeExamplesMetrics.opensInSnapshots = false
         }
         let keys = SettingsNavigation()
-        keys.page = .keys
+        keys.page = .modes
         try saveScrolled(NSHostingView(rootView: settingsView(keys, controller: controller)), size: settingsOpening,
-                         down: 460, to: dir.appendingPathComponent("keys-mode-examples-\(language.rawValue).png"))
+                         down: 460, to: dir.appendingPathComponent("modes-mode-examples-\(language.rawValue).png"))
     }
 
     /// The sync row's folder and status in `general-sync-on-<lang>.png` (WO-84), in place of `FolderSync`'s: a folder
@@ -1275,7 +1278,7 @@ enum UISnapshots {
 
     /// WO-84: what the Ask and sync features look like once switched on, which no other picture shows. Each is set
     /// through the app's own settings (and put back) or a snapshot flag; nothing is asked, recorded or synced.
-    /// - `shortcut-ask-set-<lang>.png`: Keys & modes with Ask on right ⌥, one of its ready-made keys (WO-105).
+    /// - `shortcut-ask-set-<lang>.png`: Modes with Ask on right ⌥, one of its ready-made keys (WO-105).
     /// - `popover-<lang>-ask.png`: the menu-bar panel's Ask tile with its key (without one it says "Set a key", WO-98, WO-104).
     /// - `history-question-<lang>.png`: History on a sample question (never saved), its badge and Answer section.
     /// - `general-sync-on-<lang>.png`: General with the sync row on a sample iCloud Drive folder, synced 2 min ago.
@@ -1286,7 +1289,7 @@ enum UISnapshots {
         settings.setShortcut(.rightOption, for: .ask)
         defer { settings.setShortcut(previous, for: .ask) }
         let shortcut = SettingsNavigation()
-        shortcut.page = .keys
+        shortcut.page = .modes
         try save(NSHostingView(rootView: settingsView(shortcut, controller: controller)), size: settingsWide,
                  to: dir.appendingPathComponent("shortcut-ask-set-\(language.rawValue).png"))
         let popover = MenuPopoverView(controller: controller, openSettings: { _ in }, close: {})

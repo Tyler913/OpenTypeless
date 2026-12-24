@@ -601,7 +601,7 @@ private struct AppProfileFold: View {
                     ForEach(settings.customModes) { mode in
                         Text(Self.modeName(mode)).tag(String?.some(mode.id))
                     }
-                    // A mode deleted since it was chosen, kept as it was saved: Undo in Keys & modes brings it back.
+                    // A mode deleted since it was chosen, kept as it was saved: Undo in Modes brings it back.
                     if current.modeChoice(in: settings.customModes) == .deleted, let id = current.modeID {
                         Text(Self.modeDeletedName).tag(String?.some(id))
                     }
@@ -776,7 +776,7 @@ private struct AppProfileFold: View {
         }
     }
 
-    /// The Mode pop-up's choice: "New mode…" opens Keys & modes › Your modes and leaves the profile as it is.
+    /// The Mode pop-up's choice: "New mode…" opens Modes › Your modes and leaves the profile as it is.
     private var modeSelection: Binding<String?> {
         Binding(
             get: { current.modeID },
@@ -793,10 +793,10 @@ private struct AppProfileFold: View {
     /// The tag of "New mode…", which no mode's UUID can be.
     private static let newModeTag = "\u{1}new-mode"
 
-    /// Settings lands on Keys & modes' New mode row (the `.openSettings` notification, as onboarding's link opens it).
+    /// Settings lands on Modes' New mode row (the `.openSettings` notification, as onboarding's link opens it).
     private static func openNewMode() {
         NotificationCenter.default.post(name: .openSettings, object: nil, userInfo: [
-            "page": SettingsPage.keys.rawValue, "section": HomeMode.sectionTitle, "row": L("新建模式", "New mode"),
+            "page": SettingsPage.modes.rawValue, "section": HomeMode.sectionTitle, "row": L("新建模式", "New mode"),
         ])
     }
 
@@ -852,11 +852,11 @@ private struct AppProfileFold: View {
 
     private var preferencesHelp: String {
         guard !isSite else {
-            return L("只在这个网站上生效：整理时加在「风格」里的整理偏好之后，在这里用你的模式时也交给模式（模式的说明优先）。例如：「语气正式一些」「落款写 Sam」。",
-                     "On this website only. They're added after your clean-up preferences under Style, and go with your mode when one runs here (its instruction wins). e.g. “Use a more formal tone”, “Sign off as Sam”.")
+            return L("只在这个网站上生效：整理时加在「词汇 › 你」里的整理偏好之后，在这里用你的模式时也交给模式（模式的说明优先）。例如：「语气正式一些」「落款写 Sam」。",
+                     "On this website only. They're added after your clean-up preferences under You in Words, and go with your mode when one runs here (its instruction wins). e.g. “Use a more formal tone”, “Sign off as Sam”.")
         }
-        return L("只在这个应用里生效：整理时加在「风格」里的整理偏好之后，在这里用你的模式时也交给模式（模式的说明优先）。例如：「语气正式一些」「落款写 Sam」。",
-                 "In this app only. They're added after your clean-up preferences under Style, and go with your mode when one runs here (its instruction wins). e.g. “Use a more formal tone”, “Sign off as Sam”.")
+        return L("只在这个应用里生效：整理时加在「词汇 › 你」里的整理偏好之后，在这里用你的模式时也交给模式（模式的说明优先）。例如：「语气正式一些」「落款写 Sam」。",
+                 "In this app only. They're added after your clean-up preferences under You in Words, and go with your mode when one runs here (its instruction wins). e.g. “Use a more formal tone”, “Sign off as Sam”.")
     }
 
     /// The caption of the strength and the layout under a mode that runs (WO-141): they're for when it can't. nil without.

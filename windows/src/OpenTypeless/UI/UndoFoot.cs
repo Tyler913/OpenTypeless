@@ -156,7 +156,7 @@ public sealed class UndoFootModel
     /// <summary>Apps' Undo (its profiles), for as long as the app runs.</summary>
     public static UndoFootModel Apps { get; } = new();
 
-    /// <summary>Keys &amp; modes' Undo (its own modes, WO-125), for as long as the app runs.</summary>
+    /// <summary>Modes' Undo (its own modes, WO-125), for as long as the app runs.</summary>
     public static UndoFootModel Keys { get; } = new();
 
     // Not UndoableRemovals.Lifetime read into a static: an instance field, set when each model is made.

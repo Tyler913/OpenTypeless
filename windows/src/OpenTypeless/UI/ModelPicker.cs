@@ -299,7 +299,7 @@ internal sealed class ModelLists
     /// <summary>How often the lists were forgotten: one asked for before that isn't kept when it comes (WO-177).</summary>
     private int _forgotten;
 
-    /// <summary>What the pictures list in place of a provider's models (<c>keys-mode-model-picker-en.png</c>); null otherwise.</summary>
+    /// <summary>What the pictures list in place of a provider's models (<c>modes-mode-model-picker-en.png</c>); null otherwise.</summary>
     internal static IReadOnlyList<ModelInfo>? Sample { get; set; }
 
     /// <summary>With <see cref="Sample"/>: those used lately.</summary>

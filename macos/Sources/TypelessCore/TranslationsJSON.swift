@@ -4928,14 +4928,14 @@ extension Translations {
     "fr": "Si « {0} » échoue : {1}",
     "de": "Falls „{0}“ nicht läuft: {1}"
   },
-  "In this app only. They're added after your clean-up preferences under Style, and go with your mode when one runs here (its instruction wins). e.g. “Use a more formal tone”, “Sign off as Sam”.": {
-    "ja": "このアプリでだけ使われます。「スタイル」の整形の好みのあとに加わり、ここでモードを使うときはモードにも渡されます（モードの指示が優先）。例：「よりていねいな口調にする」「署名は Sam にする」。",
-    "ko": "이 앱에서만 적용됩니다. ‘스타일’의 다듬기 선호 설정 뒤에 덧붙여지며, 여기서 모드를 쓸 때는 모드에도 전달됩니다(모드의 지시가 우선). 예: “더 격식 있는 어조로”, “서명은 Sam으로”.",
-    "es": "Solo en esta app. Se añaden tras tus preferencias de limpieza de Estilo y van con tu modo cuando se usa aquí (su instrucción manda). p. ej., «Usa un tono más formal», «Firma como Sam».",
-    "pt": "Só neste app. São adicionadas depois das suas preferências de limpeza em Estilo e vão com o seu modo quando ele é usado aqui (a instrução dele prevalece). ex.: “Use um tom mais formal”, “Assine como Sam”.",
-    "ru": "Только в этом приложении. Добавляются после ваших предпочтений очистки из раздела «Стиль» и передаются вашему режиму, когда он работает здесь (его инструкция важнее). Например: «Пиши более официально», «Подписывайся как Sam».",
-    "fr": "Dans cette app uniquement. Ajoutées après vos préférences de nettoyage de Style, et transmises à votre mode quand il s’exécute ici (son instruction l’emporte). p. ex. « Ton plus formel », « Signer Sam ».",
-    "de": "Nur in dieser App. Werden nach deinen Vorlieben für die Bereinigung unter „Stil“ angefügt und gehen an deinen Modus, wenn er hier läuft (seine Anweisung hat Vorrang). z. B. „Förmlicheren Ton verwenden“, „Mit Sam unterschreiben“."
+  "In this app only. They're added after your clean-up preferences under You in Words, and go with your mode when one runs here (its instruction wins). e.g. “Use a more formal tone”, “Sign off as Sam”.": {
+    "ja": "このアプリでだけ使われます。「単語」の「あなた」にある整形の好みのあとに加わり、ここでモードを使うときはモードにも渡されます（モードの指示が優先）。例：「よりていねいな口調にする」「署名は Sam にする」。",
+    "ko": "이 앱에서만 적용됩니다. ‘단어’의 ‘나’에 있는 다듬기 선호 설정 뒤에 덧붙여지며, 여기서 모드를 쓸 때는 모드에도 전달됩니다(모드의 지시가 우선). 예: “더 격식 있는 어조로”, “서명은 Sam으로”.",
+    "es": "Solo en esta app. Se añaden tras tus preferencias de limpieza de Palabras › Tú y van con tu modo cuando se usa aquí (su instrucción manda). p. ej., «Usa un tono más formal», «Firma como Sam».",
+    "pt": "Só neste app. São adicionadas depois das suas preferências de limpeza em Palavras › Você e vão com o seu modo quando ele é usado aqui (a instrução dele prevalece). ex.: “Use um tom mais formal”, “Assine como Sam”.",
+    "ru": "Только в этом приложении. Добавляются после ваших предпочтений очистки из раздела «Слова» › «Вы» и передаются вашему режиму, когда он работает здесь (его инструкция важнее). Например: «Пиши более официально», «Подписывайся как Sam».",
+    "fr": "Dans cette app uniquement. Ajoutées après vos préférences de nettoyage (Mots › Vous), et transmises à votre mode quand il s’exécute ici (son instruction l’emporte). p. ex. « Ton plus formel », « Signer Sam ».",
+    "de": "Nur in dieser App. Werden nach deinen Vorlieben für die Bereinigung unter „Wörter“ › „Du“ angefügt und gehen an deinen Modus, wenn er hier läuft (seine Anweisung hat Vorrang). z. B. „Förmlicheren Ton verwenden“, „Mit Sam unterschreiben“."
   },
   "Uses your usual settings": {
     "ja": "いつもの設定を使用",
@@ -8204,14 +8204,14 @@ extension Translations {
     "fr": "Dossier de synchronisation",
     "de": "Sync-Ordner"
   },
-  "Pick the same folder (iCloud Drive, OneDrive, Dropbox…) on each Mac and PC. These stay the same on all of them, merged entry by entry:\n• Words: vocabulary, corrections, stars, learned and forgotten terms\n• Snippets\n• Modes: examples, model and order\n• App settings\n• Style: clean-up rules, writing style note, About me (name, sign-off, work)\nA mode’s key stays on its computer. API keys are never written to the folder.": {
-    "ja": "各 Mac と PC で同じフォルダ（iCloud Drive、OneDrive、Dropbox など）を選びます。次の内容がすべてで同じに保たれ、項目ごとにマージされます：\n• 単語：語彙、修正ペア、星、学習した語と忘れた語\n• スニペット\n• モード：例、モデル、順番\n• アプリ設定\n• スタイル：整形ルール、文体メモ、「自分について」（名前、結びの言葉、仕事）\nモードのキーはそれぞれのコンピュータに残ります。API キーがフォルダに書き込まれることはありません。",
-    "ko": "각 Mac과 PC에서 같은 폴더(iCloud Drive, OneDrive, Dropbox…)를 고르세요. 다음 내용이 모두에서 같게 유지되고 항목별로 병합됩니다:\n• 단어: 어휘, 교정 쌍, 별표, 학습한 단어와 잊은 단어\n• 스니펫\n• 모드: 예시, 모델, 순서\n• 앱 설정\n• 스타일: 정리 규칙, 글쓰기 스타일 메모, ‘내 소개’(이름, 맺음말, 하는 일)\n모드의 키는 각 컴퓨터에 남습니다. API 키는 폴더에 절대 기록되지 않습니다.",
-    "es": "Elige la misma carpeta (iCloud Drive, OneDrive, Dropbox…) en cada Mac y PC. Esto se mantiene igual en todos, combinado entrada por entrada:\n• Palabras: vocabulario, correcciones, estrellas, términos aprendidos y olvidados\n• Fragmentos\n• Modos: ejemplos, modelo y orden\n• Ajustes de apps\n• Estilo: reglas de limpieza, nota de estilo, «Sobre mí» (nombre, despedida, trabajo)\nLa tecla de cada modo se queda en su ordenador. Las claves de API nunca se escriben en la carpeta.",
-    "pt": "Escolha a mesma pasta (iCloud Drive, OneDrive, Dropbox…) em cada Mac e PC. Isto fica igual em todos, mesclado item por item:\n• Palavras: vocabulário, correções, estrelas, termos aprendidos e esquecidos\n• Atalhos de texto\n• Modos: exemplos, modelo e ordem\n• Ajustes de apps\n• Estilo: regras de limpeza, nota de estilo, “Sobre mim” (nome, despedida, trabalho)\nA tecla de cada modo fica no próprio computador. As chaves de API nunca são gravadas na pasta.",
-    "ru": "Выберите одну и ту же папку (iCloud Drive, OneDrive, Dropbox…) на каждом Mac и ПК. Везде будет одинаковым, объединяясь запись за записью:\n• Слова: словарь, исправления, звёздочки, выученные и забытые слова\n• Фрагменты\n• Режимы: примеры, модель и порядок\n• Настройки приложений\n• Стиль: правила обработки, заметка о стиле, «Обо мне» (имя, подпись, работа)\nКлавиша режима остаётся на своём компьютере. Ключи API никогда не записываются в папку.",
-    "fr": "Choisissez le même dossier (iCloud Drive, OneDrive, Dropbox…) sur chaque Mac et PC. Ceci reste identique partout, fusionné entrée par entrée :\n• Mots : vocabulaire, corrections, étoiles, termes appris et oubliés\n• Extraits\n• Modes : exemples, modèle et ordre\n• Réglages des apps\n• Style : règles de nettoyage, note de style, « À propos de moi » (nom, formule de fin, travail)\nLa touche d’un mode reste sur son ordinateur. Les clés d’API ne sont jamais écrites dans le dossier.",
-    "de": "Wähle auf jedem Mac und PC denselben Ordner (iCloud Drive, OneDrive, Dropbox…). Folgendes bleibt überall gleich, Eintrag für Eintrag zusammengeführt:\n• Wörter: Vokabular, Korrekturen, Sterne, gelernte und vergessene Begriffe\n• Textbausteine\n• Modi: Beispiele, Modell und Reihenfolge\n• App-Einstellungen\n• Stil: Aufräumregeln, Stilnotiz, „Über mich“ (Name, Grußformel, Arbeit)\nDie Taste eines Modus bleibt auf ihrem Computer. API-Schlüssel werden nie in den Ordner geschrieben."
+  "Pick the same folder (iCloud Drive, OneDrive, Dropbox…) on each Mac and PC. These stay the same on all of them, merged entry by entry:\n• Words: vocabulary, corrections, stars, learned and forgotten terms\n• Snippets\n• Modes: examples, model and order\n• App settings\n• You: clean-up rules, writing style note, About me (name, sign-off, work)\nA mode’s key stays on its computer. API keys are never written to the folder.": {
+    "ja": "各 Mac と PC で同じフォルダ（iCloud Drive、OneDrive、Dropbox など）を選びます。次の内容がすべてで同じに保たれ、項目ごとにマージされます：\n• 単語：語彙、修正ペア、星、学習した語と忘れた語\n• スニペット\n• モード：例、モデル、順番\n• アプリ設定\n• あなた：整形ルール、文体メモ、「自分について」（名前、結びの言葉、仕事）\nモードのキーはそれぞれのコンピュータに残ります。API キーがフォルダに書き込まれることはありません。",
+    "ko": "각 Mac과 PC에서 같은 폴더(iCloud Drive, OneDrive, Dropbox…)를 고르세요. 다음 내용이 모두에서 같게 유지되고 항목별로 병합됩니다:\n• 단어: 어휘, 교정 쌍, 별표, 학습한 단어와 잊은 단어\n• 스니펫\n• 모드: 예시, 모델, 순서\n• 앱 설정\n• 나: 정리 규칙, 글쓰기 스타일 메모, ‘내 소개’(이름, 맺음말, 하는 일)\n모드의 키는 각 컴퓨터에 남습니다. API 키는 폴더에 절대 기록되지 않습니다.",
+    "es": "Elige la misma carpeta (iCloud Drive, OneDrive, Dropbox…) en cada Mac y PC. Esto se mantiene igual en todos, combinado entrada por entrada:\n• Palabras: vocabulario, correcciones, estrellas, términos aprendidos y olvidados\n• Fragmentos\n• Modos: ejemplos, modelo y orden\n• Ajustes de apps\n• Tú: reglas de limpieza, nota de estilo, «Sobre mí» (nombre, despedida, trabajo)\nLa tecla de cada modo se queda en su ordenador. Las claves de API nunca se escriben en la carpeta.",
+    "pt": "Escolha a mesma pasta (iCloud Drive, OneDrive, Dropbox…) em cada Mac e PC. Isto fica igual em todos, mesclado item por item:\n• Palavras: vocabulário, correções, estrelas, termos aprendidos e esquecidos\n• Atalhos de texto\n• Modos: exemplos, modelo e ordem\n• Ajustes de apps\n• Você: regras de limpeza, nota de estilo, “Sobre mim” (nome, despedida, trabalho)\nA tecla de cada modo fica no próprio computador. As chaves de API nunca são gravadas na pasta.",
+    "ru": "Выберите одну и ту же папку (iCloud Drive, OneDrive, Dropbox…) на каждом Mac и ПК. Везде будет одинаковым, объединяясь запись за записью:\n• Слова: словарь, исправления, звёздочки, выученные и забытые слова\n• Фрагменты\n• Режимы: примеры, модель и порядок\n• Настройки приложений\n• Вы: правила обработки, заметка о стиле, «Обо мне» (имя, подпись, работа)\nКлавиша режима остаётся на своём компьютере. Ключи API никогда не записываются в папку.",
+    "fr": "Choisissez le même dossier (iCloud Drive, OneDrive, Dropbox…) sur chaque Mac et PC. Ceci reste identique partout, fusionné entrée par entrée :\n• Mots : vocabulaire, corrections, étoiles, termes appris et oubliés\n• Extraits\n• Modes : exemples, modèle et ordre\n• Réglages des apps\n• Vous : règles de nettoyage, note de style, « À propos de moi » (nom, formule de fin, travail)\nLa touche d’un mode reste sur son ordinateur. Les clés d’API ne sont jamais écrites dans le dossier.",
+    "de": "Wähle auf jedem Mac und PC denselben Ordner (iCloud Drive, OneDrive, Dropbox…). Folgendes bleibt überall gleich, Eintrag für Eintrag zusammengeführt:\n• Wörter: Vokabular, Korrekturen, Sterne, gelernte und vergessene Begriffe\n• Textbausteine\n• Modi: Beispiele, Modell und Reihenfolge\n• App-Einstellungen\n• Du: Aufräumregeln, Stilnotiz, „Über mich“ (Name, Grußformel, Arbeit)\nDie Taste eines Modus bleibt auf ihrem Computer. API-Schlüssel werden nie in den Ordner geschrieben."
   },
   "Stop Syncing": {
     "ja": "同期を停止",
@@ -8582,14 +8582,14 @@ extension Translations {
     "fr": "{0} modes au-delà de la limite de {1} non ajoutés",
     "de": "{0} Modi über dem Limit von {1} nicht hinzugefügt"
   },
-  "Shares your words, snippets, modes, app settings and Style page with your other computers. No keys.": {
-    "ja": "語彙、スニペット、モード、アプリ設定、「スタイル」ページをほかのコンピュータと共有します。キーは含みません。",
-    "ko": "어휘, 스니펫, 모드, 앱 설정, ‘스타일’ 페이지를 다른 컴퓨터와 공유합니다. 키는 포함되지 않습니다.",
-    "es": "Comparte palabras, fragmentos, modos, ajustes de apps y la página Estilo. Sin claves.",
-    "pt": "Compartilha palavras, atalhos de texto, modos, ajustes de apps e a página Estilo. Sem chaves.",
-    "ru": "Синхронизирует слова, фрагменты, режимы, настройки приложений и страницу «Стиль». Без ключей.",
-    "fr": "Partage vos mots, extraits, modes, réglages des apps et la page Style. Sans clés.",
-    "de": "Teilt Wörter, Textbausteine, Modi, App-Einstellungen und die Seite „Stil“. Ohne Schlüssel."
+  "Shares your words, snippets, modes, app settings and style with your other computers. No keys.": {
+    "ja": "語彙、スニペット、モード、アプリ設定、文体をほかのコンピュータと共有します。キーは含みません。",
+    "ko": "어휘, 스니펫, 모드, 앱 설정, 문체를 다른 컴퓨터와 공유합니다. 키는 포함되지 않습니다.",
+    "es": "Comparte palabras, fragmentos, modos, ajustes de apps y tu estilo. Sin claves.",
+    "pt": "Compartilha palavras, atalhos de texto, modos, ajustes de apps e o seu estilo. Sem chaves.",
+    "ru": "Синхронизирует слова, фрагменты, режимы, настройки приложений и ваш стиль. Без ключей.",
+    "fr": "Partage vos mots, extraits, modes, réglages des apps et votre style. Sans clés.",
+    "de": "Teilt Wörter, Textbausteine, Modi, App-Einstellungen und deinen Stil. Ohne Schlüssel."
   },
   "{0} changes in {1} of {2} paragraphs": {
     "ja": "{2} 段落中 {1} 段落に {0} か所の変更",
@@ -9455,15 +9455,6 @@ extension Translations {
     "fr": "Dictée",
     "de": "Diktat"
   },
-  "Keys & modes": {
-    "ja": "キーとモード",
-    "ko": "키와 모드",
-    "es": "Teclas y modos",
-    "pt": "Teclas e modos",
-    "ru": "Клавиши и режимы",
-    "fr": "Touches et modes",
-    "de": "Tasten & Modi"
-  },
   "Recording & text": {
     "ja": "録音とテキスト",
     "ko": "녹음 및 텍스트",
@@ -9617,14 +9608,14 @@ extension Translations {
     "fr": "Utilisé : choisissez d’abord un autre fournisseur plus haut",
     "de": "In Verwendung: Wähle zuerst oben einen anderen Anbieter"
   },
-  "After speech to text, a language model tidies the text before it goes in: punctuation, fillers and false starts, and paragraphs or lists where they help, keeping your meaning. How much it changes is its strength, set under Dictate in Keys & modes; an app can have its own on the Apps page.": {
-    "ja": "文字起こしのあと、挿入する前に言語モデルがテキストを整えます。句読点を付け、フィラーや言い直しを取り除き、必要なら段落やリストにします。意味は変えません。どれだけ変えるかは「キーとモード」の「音声入力」で設定する強さで決まり、アプリごとの設定は「アプリ」ページで行えます。",
-    "ko": "음성 인식 후, 삽입하기 전에 언어 모델이 텍스트를 다듬습니다. 문장 부호를 넣고, 군말과 말 바꿈을 지우고, 필요하면 문단이나 목록으로 정리하며 뜻은 그대로 둡니다. 얼마나 바꿀지는 '키와 모드'의 '받아쓰기'에서 정하는 강도로 결정되고, 앱별 설정은 '앱' 페이지에서 할 수 있습니다.",
-    "es": "Tras la transcripción, un modelo de lenguaje arregla el texto antes de insertarlo: puntuación, muletillas y titubeos, y párrafos o listas donde ayudan, sin cambiar lo que quieres decir. Cuánto cambia lo decide su intensidad, que se ajusta en Dictar, en Teclas y modos; cada app puede tener la suya en la página Apps.",
-    "pt": "Depois da transcrição, um modelo de linguagem ajeita o texto antes de inseri-lo: pontuação, vícios de linguagem e hesitações, e parágrafos ou listas quando ajudam, mantendo o que você quis dizer. Quanto ele muda é a intensidade, definida em Ditar, em Teclas e modos; cada app pode ter a sua na página Apps.",
-    "ru": "После распознавания языковая модель приводит текст в порядок перед вставкой: расставляет знаки препинания, убирает слова-паразиты и оговорки, при необходимости разбивает на абзацы или списки, не меняя смысла. Насколько сильно — задаёт степень, которая настраивается в «Клавиши и режимы», «Диктовка»; для отдельного приложения — на странице «Приложения».",
-    "fr": "Après la transcription, un modèle de langage met le texte au propre avant de l’insérer : ponctuation, mots de remplissage et faux départs, paragraphes ou listes quand c’est utile, sans changer ce que vous voulez dire. Son intensité, réglée sous Dicter dans Touches et modes, décide à quel point il le modifie ; une app peut avoir la sienne dans la page Apps.",
-    "de": "Nach der Spracherkennung bringt ein Sprachmodell den Text in Form, bevor er eingefügt wird: Satzzeichen, Füllwörter und Versprecher, bei Bedarf Absätze oder Listen, ohne den Sinn zu ändern. Wie stark es eingreift, legt die Stärke fest, die du unter Diktieren in Tasten & Modi einstellst; eine App kann auf der Seite Apps ihre eigene haben."
+  "After speech to text, a language model tidies the text before it goes in: punctuation, fillers and false starts, and paragraphs or lists where they help, keeping your meaning. How much it changes is its strength, set under Dictate in Modes; an app can have its own on the Apps page.": {
+    "ja": "文字起こしのあと、挿入する前に言語モデルがテキストを整えます。句読点を付け、フィラーや言い直しを取り除き、必要なら段落やリストにします。意味は変えません。どれだけ変えるかは「モード」の「音声入力」で設定する強さで決まり、アプリごとの設定は「アプリ」ページで行えます。",
+    "ko": "음성 인식 후, 삽입하기 전에 언어 모델이 텍스트를 다듬습니다. 문장 부호를 넣고, 군말과 말 바꿈을 지우고, 필요하면 문단이나 목록으로 정리하며 뜻은 그대로 둡니다. 얼마나 바꿀지는 '모드'의 '받아쓰기'에서 정하는 강도로 결정되고, 앱별 설정은 '앱' 페이지에서 할 수 있습니다.",
+    "es": "Tras la transcripción, un modelo de lenguaje arregla el texto antes de insertarlo: puntuación, muletillas y titubeos, y párrafos o listas donde ayudan, sin cambiar lo que quieres decir. Cuánto cambia lo decide su intensidad, que se ajusta en Dictar, en Modos; cada app puede tener la suya en la página Apps.",
+    "pt": "Depois da transcrição, um modelo de linguagem ajeita o texto antes de inseri-lo: pontuação, vícios de linguagem e hesitações, e parágrafos ou listas quando ajudam, mantendo o que você quis dizer. Quanto ele muda é a intensidade, definida em Ditar, em Modos; cada app pode ter a sua na página Apps.",
+    "ru": "После распознавания языковая модель приводит текст в порядок перед вставкой: расставляет знаки препинания, убирает слова-паразиты и оговорки, при необходимости разбивает на абзацы или списки, не меняя смысла. Насколько сильно — задаёт степень, которая настраивается в «Режимы» › «Диктовка»; для отдельного приложения — на странице «Приложения».",
+    "fr": "Après la transcription, un modèle de langage met le texte au propre avant de l’insérer : ponctuation, mots de remplissage et faux départs, paragraphes ou listes quand c’est utile, sans changer ce que vous voulez dire. Son intensité, réglée sous Dicter dans Modes, décide à quel point il le modifie ; une app peut avoir la sienne dans la page Apps.",
+    "de": "Nach der Spracherkennung bringt ein Sprachmodell den Text in Form, bevor er eingefügt wird: Satzzeichen, Füllwörter und Versprecher, bei Bedarf Absätze oder Listen, ohne den Sinn zu ändern. Wie stark es eingreift, legt die Stärke fest, die du unter Diktieren in Modi einstellst; eine App kann auf der Seite Apps ihre eigene haben."
   },
   "Download the speech model in Settings → AI providers first": {
     "ja": "先に 設定 → AI プロバイダ で音声モデルをダウンロードしてください",
@@ -9698,14 +9689,14 @@ extension Translations {
     "fr": "Plus :",
     "de": "Mehr:"
   },
-  "Set them up in Keys & modes ›": {
-    "ja": "「キーとモード」で設定 ›",
-    "ko": "「키와 모드」에서 설정 ›",
-    "es": "Configúralos en Teclas y modos ›",
-    "pt": "Configure em Teclas e modos ›",
-    "ru": "Настройте в «Клавишах и режимах» ›",
-    "fr": "À régler dans Touches et modes ›",
-    "de": "In Tasten & Modi einrichten ›"
+  "Set them up in Modes ›": {
+    "ja": "「モード」で設定 ›",
+    "ko": "「모드」에서 설정 ›",
+    "es": "Configúralos en Modos ›",
+    "pt": "Configure em Modos ›",
+    "ru": "Настройте в «Режимах» ›",
+    "fr": "À régler dans Modes ›",
+    "de": "In Modi einrichten ›"
   },
   "Translate uses this key too — pick another": {
     "ja": "「翻訳」もこのキーを使っています — 別のキーを選んでください",
@@ -10103,14 +10094,14 @@ extension Translations {
     "fr": "Nouveau « {0} »",
     "de": "Neu: „{0}“"
   },
-  "Set in Keys & modes": {
-    "ja": "「キーとモード」で設定",
-    "ko": "키와 모드에서 설정",
-    "es": "Configurar en Teclas y modos",
-    "pt": "Definir em Teclas e modos",
-    "ru": "Настраивается в «Клавиши и режимы»",
-    "fr": "À régler dans Touches et modes",
-    "de": "In „Tasten & Modi“ festlegen"
+  "Set in Modes": {
+    "ja": "「モード」で設定",
+    "ko": "모드에서 설정",
+    "es": "Configurar en Modos",
+    "pt": "Definir em Modos",
+    "ru": "Настраивается в «Режимы»",
+    "fr": "À régler dans Modes",
+    "de": "In „Modi“ festlegen"
   },
   "Start from an example, or a blank one": {
     "ja": "例から始めるか、空白から始めます",
@@ -11606,14 +11597,14 @@ extension Translations {
     "fr": "Tant qu’un site figure ici, l’app demande au navigateur au premier plan l’adresse de sa page au début d’un enregistrement, puis avant d’envoyer le texte à votre place, et ne garde que le nom du site (mail.google.com) pour cette seule dictée, même dans une fenêtre privée. Il n’est jamais journalisé, conservé dans l’Historique ni envoyé ; un navigateur qui ne donne pas l’adresse utilise ses propres réglages.",
     "de": "Solange hier eine Website steht, fragt die App den Browser im Vordergrund beim Start einer Aufnahme und noch einmal vor dem automatischen Senden des Textes nach der Adresse seiner Seite und behält nur den Namen der Website (mail.google.com) für dieses eine Diktat, auch in einem privaten Fenster. Er wird nie protokolliert, im Verlauf gespeichert oder gesendet; gibt ein Browser die Adresse nicht her, gelten seine eigenen Einstellungen."
   },
-  "On this website only. They're added after your clean-up preferences under Style, and go with your mode when one runs here (its instruction wins). e.g. “Use a more formal tone”, “Sign off as Sam”.": {
-    "ja": "このウェブサイトでだけ使われます。「スタイル」の整形の好みのあとに加わり、ここでモードを使うときはモードにも渡されます（モードの指示が優先）。例：「よりていねいな口調にする」「署名は Sam にする」。",
-    "ko": "이 웹사이트에서만 적용됩니다. ‘스타일’의 다듬기 선호 설정 뒤에 덧붙여지며, 여기서 모드를 쓸 때는 모드에도 전달됩니다(모드의 지시가 우선). 예: “더 격식 있는 어조로”, “서명은 Sam으로”.",
-    "es": "Solo en este sitio web. Se añaden tras tus preferencias de limpieza de Estilo y van con tu modo cuando se usa aquí (su instrucción manda). p. ej., «Usa un tono más formal», «Firma como Sam».",
-    "pt": "Só neste site. São adicionadas depois das suas preferências de limpeza em Estilo e vão com o seu modo quando ele é usado aqui (a instrução dele prevalece). ex.: “Use um tom mais formal”, “Assine como Sam”.",
-    "ru": "Только на этом сайте. Добавляются после ваших предпочтений очистки из раздела «Стиль» и передаются вашему режиму, когда он работает здесь (его инструкция важнее). Например: «Пиши более официально», «Подписывайся как Sam».",
-    "fr": "Sur ce site uniquement. Ajoutées après vos préférences de nettoyage de Style, et transmises à votre mode quand il s’exécute ici (son instruction l’emporte). p. ex. « Ton plus formel », « Signer Sam ».",
-    "de": "Nur auf dieser Website. Werden nach deinen Vorlieben für die Bereinigung unter „Stil“ angefügt und gehen an deinen Modus, wenn er hier läuft (seine Anweisung hat Vorrang). z. B. „Förmlicheren Ton verwenden“, „Mit Sam unterschreiben“."
+  "On this website only. They're added after your clean-up preferences under You in Words, and go with your mode when one runs here (its instruction wins). e.g. “Use a more formal tone”, “Sign off as Sam”.": {
+    "ja": "このウェブサイトでだけ使われます。「単語」の「あなた」にある整形の好みのあとに加わり、ここでモードを使うときはモードにも渡されます（モードの指示が優先）。例：「よりていねいな口調にする」「署名は Sam にする」。",
+    "ko": "이 웹사이트에서만 적용됩니다. ‘단어’의 ‘나’에 있는 다듬기 선호 설정 뒤에 덧붙여지며, 여기서 모드를 쓸 때는 모드에도 전달됩니다(모드의 지시가 우선). 예: “더 격식 있는 어조로”, “서명은 Sam으로”.",
+    "es": "Solo en este sitio web. Se añaden tras tus preferencias de limpieza de Palabras › Tú y van con tu modo cuando se usa aquí (su instrucción manda). p. ej., «Usa un tono más formal», «Firma como Sam».",
+    "pt": "Só neste site. São adicionadas depois das suas preferências de limpeza em Palavras › Você e vão com o seu modo quando ele é usado aqui (a instrução dele prevalece). ex.: “Use um tom mais formal”, “Assine como Sam”.",
+    "ru": "Только на этом сайте. Добавляются после ваших предпочтений очистки из раздела «Слова» › «Вы» и передаются вашему режиму, когда он работает здесь (его инструкция важнее). Например: «Пиши более официально», «Подписывайся как Sam».",
+    "fr": "Sur ce site uniquement. Ajoutées après vos préférences de nettoyage (Mots › Vous), et transmises à votre mode quand il s’exécute ici (son instruction l’emporte). p. ex. « Ton plus formel », « Signer Sam ».",
+    "de": "Nur auf dieser Website. Werden nach deinen Vorlieben für die Bereinigung unter „Wörter“ › „Du“ angefügt und gehen an deinen Modus, wenn er hier läuft (seine Anweisung hat Vorrang). z. B. „Förmlicheren Ton verwenden“, „Mit Sam unterschreiben“."
   },
   "What the dictation key does on this website. With one of your modes, what you say is rewritten as its instruction asks; if the mode is deleted or off, it's cleaned up as usual.": {
     "ja": "このウェブサイトで音声入力キーを押したときの動作です。自分のモードを選ぶと、話した内容がその指示どおりに書き直されます。モードを削除するかオフにすると、いつもどおり整形されます。",
@@ -11623,6 +11614,15 @@ extension Translations {
     "ru": "Что делает клавиша диктовки на этом сайте. С одним из ваших режимов сказанное переписывается так, как просит его инструкция; если режим удалён или выключен, текст очищается как обычно.",
     "fr": "Ce que fait la touche de dictée sur ce site. Avec l’un de vos modes, ce que vous dites est réécrit comme le demande son instruction ; si le mode est supprimé ou désactivé, le texte est nettoyé comme d’habitude.",
     "de": "Was die Diktiertaste auf dieser Website tut. Mit einem deiner Modi wird das Gesagte so umgeschrieben, wie seine Anweisung es verlangt; ist der Modus gelöscht oder aus, wird wie gewohnt bereinigt."
+  },
+  "You": {
+    "ja": "あなた",
+    "ko": "나",
+    "es": "Tú",
+    "pt": "Você",
+    "ru": "Вы",
+    "fr": "Vous",
+    "de": "Du"
   }
 }
 

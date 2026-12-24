@@ -268,7 +268,7 @@ struct ModeEditor<Key: View, KeyProblem: View>: View {
         _ = settings.updateCustomMode(chosen)
     }
 
-    /// The picker as the pictures show it (`keys-mode-model-picker-en.png`): in the page, beside its row, since a popover is
+    /// The picker as the pictures show it (`modes-mode-model-picker-en.png`): in the page, beside its row, since a popover is
     /// a window of its own that no picture holds.
     @ViewBuilder private var samplePicker: some View {
         if UISnapshots.active, ModeEditorMetrics.showsPickerInSnapshots {
@@ -318,7 +318,7 @@ enum ModeEditorMetrics {
     /// The widest the model's button gets; a longer name is cut at its end, whole in the tooltip and the line under it.
     static let modelMax: CGFloat = 220
 
-    /// The pictures open the model's picker (`keys-mode-model-picker-en.png`).
+    /// The pictures open the model's picker (`modes-mode-model-picker-en.png`).
     nonisolated(unsafe) static var showsPickerInSnapshots = false
     /// What was typed in the modes' editors and couldn't be kept (WO-177), for as long as the app runs. Main thread only.
     nonisolated(unsafe) static var drafts = ModeDrafts()

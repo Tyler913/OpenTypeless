@@ -13,7 +13,7 @@ namespace OpenTypeless.UI;
 /// The two pages General became (WO-100), each two columns on a wide window (<see cref="SheetColumns"/>, WO-101):
 /// Recording &amp; text, how dictation reaches your text (Permissions, Inserting text) beside the microphone and how it
 /// behaves while you talk (Microphone, While recording); and General, the App page (WO-105: Preferences and Settings file
-/// beside Updates, Links and About &amp; diagnostics). Press Enter after inserting went to Keys &amp; modes' Finish and send.
+/// beside Updates, Links and About &amp; diagnostics). Press Enter after inserting went to Modes' Finish and send.
 /// Every setting is a row the settings search lands on, as on macOS.
 /// </summary>
 public sealed class GeneralPage : PageBase
@@ -59,8 +59,8 @@ public sealed class GeneralPage : PageBase
     private readonly CardRow _syncRow = new()
     {
         Glyph = Glyphs.Sync, Title = L("同步文件夹", "Sync folder"), DetailBelow = true, ShowsHelp = true,
-        Help = L("在每台 Mac 和 PC 上选同一个文件夹（iCloud 云盘、OneDrive、Dropbox…）。这些内容会在它们之间保持一致，逐条合并：\n• 词汇：词汇表、纠正对、星标、学到的和忘记的词\n• 快捷短语\n• 模式：示例、模型与顺序\n• 应用设置\n• 风格：整理规则、写作风格说明、“关于我”（名字、落款、工作）\n模式的按键留在各自的电脑上。API 密钥永远不会写进去。",
-                 "Pick the same folder (iCloud Drive, OneDrive, Dropbox…) on each Mac and PC. These stay the same on all of them, merged entry by entry:\n• Words: vocabulary, corrections, stars, learned and forgotten terms\n• Snippets\n• Modes: examples, model and order\n• App settings\n• Style: clean-up rules, writing style note, About me (name, sign-off, work)\nA mode’s key stays on its computer. API keys are never written to the folder."),
+        Help = L("在每台 Mac 和 PC 上选同一个文件夹（iCloud 云盘、OneDrive、Dropbox…）。这些内容会在它们之间保持一致，逐条合并：\n• 词汇：词汇表、纠正对、星标、学到的和忘记的词\n• 快捷短语\n• 模式：示例、模型与顺序\n• 应用设置\n• 你：整理规则、写作风格说明、“关于我”（名字、落款、工作）\n模式的按键留在各自的电脑上。API 密钥永远不会写进去。",
+                 "Pick the same folder (iCloud Drive, OneDrive, Dropbox…) on each Mac and PC. These stay the same on all of them, merged entry by entry:\n• Words: vocabulary, corrections, stars, learned and forgotten terms\n• Snippets\n• Modes: examples, model and order\n• App settings\n• You: clean-up rules, writing style note, About me (name, sign-off, work)\nA mode’s key stays on its computer. API keys are never written to the folder."),
     };
     /// <summary>Whether the sync row's buttons are the ones for a folder picked, and with Review… (null before they're made).</summary>
     private (bool Folder, bool Review)? _syncButtonsFor;
@@ -153,7 +153,7 @@ public sealed class GeneralPage : PageBase
             otherAudioRow.Subtitle = choice.Line();
         };
         recording.Body.Add(otherAudioRow);
-        // WO-169: Live preview is how the capsule looks while recording; it stood among the modes on Keys & modes.
+        // WO-169: Live preview is how the capsule looks while recording; it stood among the modes on Modes.
         recording.Body.Add(new CardRow
         {
             Glyph = Glyphs.Message, Title = L("实时预览", "Live preview"),
@@ -412,8 +412,8 @@ public sealed class GeneralPage : PageBase
         // Off, what it shares (WO-84).
         var subtitle = shownFolder is { } folder
             ? SyncFolderLabel(folder) + rest
-            : L("与你的其他电脑共享词汇、快捷短语、模式、应用设置和“风格”页。不含任何密钥。",
-                "Shares your words, snippets, modes, app settings and Style page with your other computers. No keys.");
+            : L("与你的其他电脑共享词汇、快捷短语、模式、应用设置和你的风格。不含任何密钥。",
+                "Shares your words, snippets, modes, app settings and style with your other computers. No keys.");
         if (_syncRow.Subtitle != subtitle) _syncRow.Subtitle = subtitle;
         // The full path in the tooltip and the accessible name (WO-89).
         _syncRow.DetailTip = shownFolder is { } fullFolder ? fullFolder + rest : null;

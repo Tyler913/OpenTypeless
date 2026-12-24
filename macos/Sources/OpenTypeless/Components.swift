@@ -22,12 +22,12 @@ enum PageHue {
         switch page {
         case .home: return nil
         case .history: return Hue.history
-        case .keys: return Hue.shortcut
+        case .modes: return Hue.shortcut
         case .recording: return Hue.recording
         // Words keeps the old Vocabulary & Style's teal and its dictionary; Style takes the green Providers had, and AI
         // providers the blue of Models (WO-100).
         case .words: return Hue.style
-        case .style: return Hue.providers
+        case .you: return Hue.providers
         case .apps: return Hue.apps
         case .ai: return Hue.models
         case .general: return Hue.general
@@ -44,10 +44,10 @@ enum PageHue {
         switch page {
         case .home: return "house.fill"
         case .history: return "clock.arrow.circlepath"
-        case .keys: return "keyboard.fill"
+        case .modes: return "square.3.layers.3d.down.right"
         case .recording: return "mic.fill"
         case .words: return "character.book.closed.fill"
-        case .style: return "textformat"
+        case .you: return "person.fill"
         case .apps: return "square.grid.2x2.fill"
         case .ai: return "cpu.fill"
         case .general: return "gearshape.fill"
@@ -59,10 +59,10 @@ enum PageHue {
     static func subtitle(_ page: SettingsPage) -> String {
         switch page {
         case .home, .history: return ""
-        case .keys: return L("按住一个键说话；再加几个键，就能提问、翻译或用语音编辑。", "Hold a key to talk. Add keys to ask, translate or edit by voice.")
+        case .modes: return L("按住一个键说话；再加几个键，就能提问、翻译或用语音编辑。", "Hold a key to talk. Add keys to ask, translate or edit by voice.")
         case .recording: return L("听写需要的权限、麦克风，以及文字怎么插入", "What dictation needs, the microphone, and how text goes in")
         case .words: return L("要拼对的名字、学到的词和快捷短语", "Names to spell right, words it learned, and snippets")
-        case .style: return L("整理时怎么写你的文字", "How clean-up writes your text")
+        case .you: return L("整理时怎么写你的文字", "How clean-up writes your text")
         case .apps: return L("给不同应用设置不同的整理方式和排版", "Different clean-up and layout for the apps you dictate into")
         case .ai: return L("用哪些模型把语音变成文字、再整理，用你自己的 API Key", "The models that turn speech into text and clean it up, with your own API keys")
         case .general: return L("应用本身：语言、启动、设置文件和更新", "The app itself: language, startup, settings file and updates")
@@ -428,11 +428,11 @@ enum HomeMode: CaseIterable {
 
     var page: SettingsPage {
         switch self {
-        // WO-100: every mode's key and switch is on Keys & modes; learning the style is Style's, and Live preview is how
+        // WO-100: every mode's key and switch is on Modes; learning the style is on You, and Live preview is how
         // recording looks (WO-169).
-        case .learnStyle: return .style
+        case .learnStyle: return .you
         case .livePreview: return .recording
-        case .dictate, .ask, .editSelection, .translate: return .keys
+        case .dictate, .ask, .editSelection, .translate: return .modes
         }
     }
 
@@ -440,7 +440,7 @@ enum HomeMode: CaseIterable {
         switch self {
         case .dictate: return "mic"
         case .ask: return ShortcutAction.ask.symbol
-        // The outline of its row in Keys & modes, everywhere (WO-182): the "translate" symbol is a filled glyph.
+        // The outline of its row in Modes, everywhere (WO-182): the "translate" symbol is a filled glyph.
         case .translate: return "character.bubble"
         case .editSelection: return "text.cursor"
         case .livePreview: return "text.bubble"
@@ -790,11 +790,11 @@ enum UiLines {
     /// The onboarding's chips (with "Hold to talk", which exists).
     static var aiCleanUp: String { L("AI 整理", "AI clean-up") }
     /// Where the strength is set, for AI providers' Strength row and Style's.
-    static var strengthHome: String { L("在「按键与模式」里设置", "Set in Keys & modes") }
+    static var strengthHome: String { L("在「模式」里设置", "Set in Modes") }
     static var strengthTitle: String { L("整理强度", "Clean-up strength") }
     /// The strength's one home (WO-194): Dictate's page.
     static var strengthAnchor: SettingsAnchor {
-        SettingsAnchor(page: .keys, section: HomeMode.dictate.title, row: strengthTitle)
+        SettingsAnchor(page: .modes, section: HomeMode.dictate.title, row: strengthTitle)
     }
     static var openSourceShort: String { L("开源 · MIT", "Open source · MIT") }
 

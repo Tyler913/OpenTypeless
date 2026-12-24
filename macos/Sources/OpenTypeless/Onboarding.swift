@@ -218,20 +218,20 @@ struct OnboardingView: View {
         .frame(height: 76)
     }
 
-    /// The last step's "Set them up in Keys & modes ›" (WO-108): the guide closes, as Start dictating closes it, and
-    /// Settings opens on Keys & modes' Modes (the `.openSettings` notification, as the capsule's links open a page).
+    /// The last step's "Set them up in Modes ›" (WO-108): the guide closes, as Start dictating closes it, and
+    /// Settings opens on Modes' Modes (the `.openSettings` notification, as the capsule's links open a page).
     private func openModes() {
         finish()
         NotificationCenter.default.post(name: .openSettings, object: nil,
-                                        userInfo: ["page": SettingsPage.keys.rawValue, "section": HomeMode.sectionTitle])
+                                        userInfo: ["page": SettingsPage.modes.rawValue, "section": HomeMode.sectionTitle])
     }
 
-    /// The last step's "Your modes" (WO-138): the guide closes, and Settings lands on Keys & modes › Your modes, as the
+    /// The last step's "Your modes" (WO-138): the guide closes, and Settings lands on Modes › Your modes, as the
     /// panel's Your modes tile lands.
     private func openYourModes() {
         finish()
         NotificationCenter.default.post(name: .openSettings, object: nil, userInfo: [
-            "page": SettingsPage.keys.rawValue, "section": HomeMode.sectionTitle, "row": L("你的模式", "Your modes"),
+            "page": SettingsPage.modes.rawValue, "section": HomeMode.sectionTitle, "row": L("你的模式", "Your modes"),
         ])
     }
 
@@ -912,7 +912,7 @@ private struct TryStep: View {
 /// three rows of one card, the key at the left and what it does beside it (WO-183: as three cards side by side they
 /// needed more of the window than the other steps, and a German or French line still wrapped into a narrow column). Under
 /// them, one line that hands over to the other modes (WO-108): Ask, Translate and Edit selection, each by its glyph and
-/// name, then Your modes (WO-138), a link to Keys & modes › Your modes, and a link to Keys & modes' Modes.
+/// name, then Your modes (WO-138), a link to Modes › Your modes, and a link to Modes' Modes.
 private struct DoneStep: View {
     @ObservedObject var settings: AppSettings
     let openModes: () -> Void
@@ -950,7 +950,7 @@ private struct DoneStep: View {
         .padding(.horizontal, StepFrame.side)
     }
 
-    /// "More: Ask · Translate · Edit selection · Your modes — set them up in Keys & modes ›" (WO-112, WO-138): one line
+    /// "More: Ask · Translate · Edit selection · Your modes — set them up in Modes ›" (WO-112, WO-138): one line
     /// where it fits; where a language makes it longer than the step's text width, it wraps, centred, between whole
     /// pieces ("More: Ask", "· Translate", "· Edit selection", "· Your modes —", the link), so it's never wider than the
     /// step. The link wraps inside itself only if it alone is wider than the step, and its "›" stays with its last word.
@@ -981,7 +981,7 @@ private struct DoneStep: View {
         .frame(maxWidth: .infinity)
     }
 
-    /// "· ✦ Your modes —" (WO-138): your own modes, by the sparkles of their rows, a link to Keys & modes › Your modes.
+    /// "· ✦ Your modes —" (WO-138): your own modes, by the sparkles of their rows, a link to Modes › Your modes.
     private var yourModes: some View {
         let title = L("你的模式", "Your modes")
         return HStack(spacing: Space.s) {
@@ -990,7 +990,7 @@ private struct DoneStep: View {
                 HStack(spacing: Space.xs) {
                     Image(systemName: "sparkles")
                         .font(.icon(IconSize.small))
-                        .foregroundStyle(PageHue.color(.keys))
+                        .foregroundStyle(PageHue.color(.modes))
                         .accessibilityHidden(true)
                     Text(title).textStyle(.caption).lineLimit(1).fitProbe(title, .caption)
                 }
@@ -1004,7 +1004,7 @@ private struct DoneStep: View {
 
     private var link: some View {
         // A no-break space before "›", so it never starts a line on its own.
-        Button(L("在「按键与模式」中设置 ›", "Set them up in Keys & modes ›").replacingOccurrences(of: " ›", with: "\u{00A0}›"),
+        Button(L("在「模式」中设置 ›", "Set them up in Modes ›").replacingOccurrences(of: " ›", with: "\u{00A0}›"),
                action: openModes)
             .buttonStyle(.link)
             .font(TextStyle.caption.font())

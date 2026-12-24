@@ -389,7 +389,7 @@ final class TrialModel: ObservableObject {
     /// The field is as tall as its text, from two lines to eight, then scrolls.
     nonisolated static let fieldLines: ClosedRange<Int> = 2...8
 
-    /// What the pictures show as the result of a trial (`keys-mode-try-<lang>.png`, `keys-dictate-<lang>.png`): no request is
+    /// What the pictures show as the result of a trial (`modes-mode-try-<lang>.png`, `modes-dictate-<lang>.png`): no request is
     /// made for them.
     nonisolated(unsafe) static var sample: (text: String, shown: Shown)?
 

@@ -153,8 +153,8 @@ public sealed class AppsPage : PageBase
         return opened;
     }
 
-    /// <summary>The Mode pop-up's "New mode…" (WO-135): Settings lands on Keys &amp; modes' New mode row.</summary>
-    private void OpenNewMode() => _window.Land(new SettingsAnchor(SettingsPage.Keys, HomeModes.SectionTitle, L("新建模式", "New mode")));
+    /// <summary>The Mode pop-up's "New mode…" (WO-135): Settings lands on Modes' New mode row.</summary>
+    private void OpenNewMode() => _window.Land(new SettingsAnchor(SettingsPage.Modes, HomeModes.SectionTitle, L("新建模式", "New mode")));
 
     /// <summary>
     /// Removes the profile, with Undo in the list's foot (WO-68), which puts the whole profile back at its place, its
@@ -611,7 +611,7 @@ internal sealed class AppProfileFold : UserControl
     /// <param name="changed">Told each change, so the app's row says what it changes now.</param>
     /// <param name="onClose">Esc: the page closes the fold.</param>
     /// <param name="onRemove">Remove: the page takes the profile away, with Undo (WO-68).</param>
-    /// <param name="onNewMode">The Mode pop-up's "New mode…": Settings opens Keys &amp; modes' New mode (WO-135).</param>
+    /// <param name="onNewMode">The Mode pop-up's "New mode…": Settings opens Modes' New mode (WO-135).</param>
     public AppProfileFold(AppProfile profile, Action<AppProfile> changed, Action onClose, Action onRemove, Action onNewMode)
     {
         _profile = profile;
@@ -828,17 +828,17 @@ internal sealed class AppProfileFold : UserControl
         : L("这个应用的偏好", "Preferences for this app");
 
     private static string PreferencesHelp(AppProfile profile) => profile.Site != null
-        ? L("只在这个网站上生效：整理时加在「风格」里的整理偏好之后，在这里用你的模式时也交给模式（模式的说明优先）。例如：「语气正式一些」「落款写 Sam」。",
-            "On this website only. They're added after your clean-up preferences under Style, and go with your mode when one runs here (its instruction wins). e.g. “Use a more formal tone”, “Sign off as Sam”.")
-        : L("只在这个应用里生效：整理时加在「风格」里的整理偏好之后，在这里用你的模式时也交给模式（模式的说明优先）。例如：「语气正式一些」「落款写 Sam」。",
-            "In this app only. They're added after your clean-up preferences under Style, and go with your mode when one runs here (its instruction wins). e.g. “Use a more formal tone”, “Sign off as Sam”.");
+        ? L("只在这个网站上生效：整理时加在「词汇 › 你」里的整理偏好之后，在这里用你的模式时也交给模式（模式的说明优先）。例如：「语气正式一些」「落款写 Sam」。",
+            "On this website only. They're added after your clean-up preferences under You in Words, and go with your mode when one runs here (its instruction wins). e.g. “Use a more formal tone”, “Sign off as Sam”.")
+        : L("只在这个应用里生效：整理时加在「词汇 › 你」里的整理偏好之后，在这里用你的模式时也交给模式（模式的说明优先）。例如：「语气正式一些」「落款写 Sam」。",
+            "In this app only. They're added after your clean-up preferences under You in Words, and go with your mode when one runs here (its instruction wins). e.g. “Use a more formal tone”, “Sign off as Sam”.");
 
     /// <summary>The caption of the strength and the layout under a mode that runs (WO-141): they're for when it can't.</summary>
     internal static string CantRunCaption(CustomMode mode) => L($"“{mode.Name}”无法运行时", $"If “{mode.Name}” can't run");
 
     /// <summary>
     /// The Mode pop-up (WO-135): "Dictate (clean-up)", each of the speaker's modes by name, a mode deleted since it was
-    /// chosen as "Mode deleted", then "New mode…", which opens Keys &amp; modes and leaves the profile as it is.
+    /// chosen as "Mode deleted", then "New mode…", which opens Modes and leaves the profile as it is.
     /// </summary>
     private ComboBox ModeBox(Action onNewMode)
     {
@@ -847,7 +847,7 @@ internal sealed class AppProfileFold : UserControl
         List<string?> ids = [null, .. modes.Select(m => (string?)m.Id)];
         box.Items.Add(DictateName);
         foreach (var mode in modes) box.Items.Add(ModeName(mode));
-        // Kept as it was saved: Undo in Keys & modes brings the mode back.
+        // Kept as it was saved: Undo in Modes brings the mode back.
         if (_profile.ModeChoiceIn(modes) is AppProfile.ModeChoice.Deleted)
         {
             ids.Add(_profile.ModeId);

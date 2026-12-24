@@ -447,8 +447,8 @@ public sealed class ModelsPage : PageBase
         var polish = new CardSection
         {
             Title = CleanUpTitle,
-            Help = L("说完后，语言模型会先整理文字再插入：补好标点，去掉口头禅和改口，需要时分段、整理成列表，意思不变。改动多少由整理强度决定，在「按键与模式」的「听写」里设置；某个应用还可以在「应用」页单独设置。",
-                     "After speech to text, a language model tidies the text before it goes in: punctuation, fillers and false starts, and paragraphs or lists where they help, keeping your meaning. How much it changes is its strength, set under Dictate in Keys & modes; an app can have its own on the Apps page."),
+            Help = L("说完后，语言模型会先整理文字再插入：补好标点，去掉口头禅和改口，需要时分段、整理成列表，意思不变。改动多少由整理强度决定，在「模式」的「听写」里设置；某个应用还可以在「应用」页单独设置。",
+                     "After speech to text, a language model tidies the text before it goes in: punctuation, fillers and false starts, and paragraphs or lists where they help, keeping your meaning. How much it changes is its strength, set under Dictate in Modes; an app can have its own on the Apps page."),
         };
         // The model stays in view while clean-up is off (keeping its value), and says so under its name.
         var mark = ProviderMark.Make(_settings.PolishModel, _settings.PolishProvider, StepRow.MarkSide);
@@ -748,7 +748,7 @@ public sealed class ModelsPage : PageBase
 
     /// <summary>
     /// The models <paramref name="id"/> lists for a step, as this page's pickers list them; a mode's Model row (WO-161,
-    /// Keys &amp; modes) lists the clean-up provider's from here too, so there's one list.
+    /// Modes) lists the clean-up provider's from here too, so there's one list.
     /// </summary>
     internal static async Task<List<ModelInfo>> LoadModels(AppSettings settings, ProviderId id, bool speech)
     {

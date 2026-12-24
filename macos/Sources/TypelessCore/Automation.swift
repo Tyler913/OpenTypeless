@@ -83,12 +83,12 @@ public enum AppLink: Equatable, Sendable {
         }
     }
 
-    /// The page an `opentypeless://settings?page=…` link opens on (WO-100): the page's raw value, the names 3.14 and
-    /// earlier used mapped to today's pages (`SettingsPages.page`); nil for any other link, a settings link with no page,
+    /// Where an `opentypeless://settings?page=…` link opens (WO-100, WO-217): the page's raw value or `modes/<pane>`, the
+    /// names 3.25 and earlier used mapped to today's (`SettingsPages.target`); nil for any other link, a settings link with no page,
     /// or a page this version doesn't know (the window then opens on the page it showed last).
     public static func settingsPage(_ link: String) -> String? {
         guard let parts = split(link), parts.action == "settings", let page = parts.query["page"] else { return nil }
-        return SettingsPages.page(page)
+        return SettingsPages.target(page)
     }
 
     /// The action (lower case) and the query (names in lower case, values decoded) of an opentypeless: link; nil for

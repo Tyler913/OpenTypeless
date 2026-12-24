@@ -21,7 +21,7 @@ namespace OpenTypeless.UI;
 /// </summary>
 internal sealed class ModeEditor : UserControl
 {
-    /// <summary>The pictures draw the model's picker in the page (<c>keys-mode-model-picker-en.png</c>): a flyout is a window of its own that no picture holds.</summary>
+    /// <summary>The pictures draw the model's picker in the page (<c>modes-mode-model-picker-en.png</c>): a flyout is a window of its own that no picture holds.</summary>
     internal static bool ShowsPickerInSnapshots { get; set; }
 
     /// <summary>What was typed in the modes' editors and couldn't be kept (WO-177), for as long as the app runs.</summary>

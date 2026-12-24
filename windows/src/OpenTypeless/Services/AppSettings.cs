@@ -1007,7 +1007,7 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
     public ShortcutMap Shortcuts => MapOfShortcuts(onModesOnly: true);
 
     /// <summary>
-    /// Every action's shortcut, a custom mode's slot even while its mode is off: what Keys &amp; modes checks a new key
+    /// Every action's shortcut, a custom mode's slot even while its mode is off: what Modes checks a new key
     /// against, so turning a mode on never finds its key taken.
     /// </summary>
     public ShortcutMap RecordedShortcuts => MapOfShortcuts(onModesOnly: false);

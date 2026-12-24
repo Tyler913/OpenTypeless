@@ -40,7 +40,7 @@ enum AboutMeText {
     }
 
     /// Where the card is, for the mode editor's link.
-    static var anchor: SettingsAnchor { SettingsAnchor(page: .style, section: heading) }
+    static var anchor: SettingsAnchor { SettingsAnchor(page: .you, section: heading) }
 }
 
 /// Style's About me: the speaker's name, how they sign off (one line or two) and what they do, each optional and kept as

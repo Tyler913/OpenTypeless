@@ -28,6 +28,9 @@ import Testing
                 if let title = item["title"] as? String {
                     #expect(results.first?.title == title, "\(name) on \(platform)")
                 }
+                if let path = item["path"] as? String {
+                    #expect(results.first?.path == path, "\(name) on \(platform)")
+                }
                 if let count = item["count"] as? Int {
                     #expect(results.count == count, "\(name) on \(platform): \(results.map(\.entry.key))")
                 }
@@ -43,10 +46,10 @@ import Testing
         // The permission row shows as what it is (WO-104), beside the Microphone section; it lands by its own title.
         #expect(english?.title == "Microphone permission")
         #expect(english?.rowTitle == "Microphone")
-        #expect(english?.path == "Recording & text › Permissions")
+        #expect(english?.path == "Settings › Recording & text")
         let chinese = SettingsIndex.search("mic", language: .zh).first
         #expect(chinese?.title == "麦克风权限")
-        #expect(chinese?.path == "录音与文字 › 权限")
+        #expect(chinese?.path == "设置 › 录音与文字")
         let section = SettingsIndex.search("snippets", language: .en).first
         #expect(section?.title == "Snippets")
         #expect(section?.path == "Words")
@@ -55,7 +58,7 @@ import Testing
 
     @Test func everyEntryHasAPageAndTheRightTitles() {
         let pages = Set(SettingsIndex.entries.filter { $0.kind == .page }.map(\.page))
-        #expect(pages == ["home", "history", "keys", "recording", "words", "style", "apps", "ai", "general"])
+        #expect(pages == Set(SettingsPages.all))
         for entry in SettingsIndex.entries {
             #expect(pages.contains(entry.page), "\(entry.key)")
             switch entry.kind {

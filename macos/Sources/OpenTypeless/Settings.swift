@@ -136,7 +136,7 @@ final class AppSettings: ObservableObject {
     /// Send the text around the cursor with the transcript, for the clean-up to spell names by (see CursorContextReader).
     /// Off by default: it goes to the clean-up provider.
     @AppStorage("useCursorContext") var useCursorContext: Bool = false
-    /// The folder the vocabulary, snippets, modes, app settings and the Style page are synced through (WO-76,
+    /// The folder the vocabulary, snippets, modes, app settings and the You page are synced through (WO-76,
     /// see `FolderSync`); "" while sync is off, the default. Never exported in a settings file.
     @AppStorage("syncFolder") var syncFolder: String = ""
     /// Learned terms the user removed; never learned again (lowercased).
@@ -273,7 +273,7 @@ final class AppSettings: ObservableObject {
         return ShortcutMap(chords)
     }
 
-    /// Every action's shortcut, a custom mode's slot even while its mode is off: what Keys & modes checks a new key
+    /// Every action's shortcut, a custom mode's slot even while its mode is off: what Modes checks a new key
     /// against, so turning a mode on never finds its key taken.
     var recordedShortcutMap: ShortcutMap {
         var chords: [ShortcutAction: KeyChord] = [:]

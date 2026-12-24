@@ -5,7 +5,7 @@ import TypelessCore
 
 // MARK: - A mode's page (WO-194)
 
-/// The page every mode opens, the built-in ones and the speaker's own (`ModeEditor`), in Keys & modes' place: the way back
+/// The page every mode opens, the built-in ones and the speaker's own (`ModeEditor`), in Modes' place: the way back
 /// and the mode's name where the title stands, what the mode does on the left and how it runs on the right, one under the
 /// other where the page is narrow. Esc, ⌘[ and a mouse's back button go back too; Esc stays with what needs it
 /// (`yieldsEscape`). Windows: `ModePage`.
@@ -28,7 +28,7 @@ struct ModePage<Does: View, Runs: View>: View {
     }
 
     var body: some View {
-        PageScaffold(page: .keys, wide: true, back: back) {
+        PageScaffold(page: .modes, wide: true, back: back) {
             ModeColumns {
                 VStack(alignment: .leading, spacing: Space.xl) { does }
                 VStack(alignment: .leading, spacing: Space.xl) { runs }

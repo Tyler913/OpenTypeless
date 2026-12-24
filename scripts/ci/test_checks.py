@@ -201,7 +201,7 @@ class SnapshotChecks(unittest.TestCase):
                           "history-filter-questions-en.png", "history-custom-en.png", "narrow-en-history-list.png",
                           "history-redone-en.png", "apps-mode-en.png", "apps-closed-en.png",
                           "apps-website-en.png", "apps-website-error-en.png",
-                          "keys-custom-mode-context-en.png", "keys-new-mode-en.png", "keys-mode-examples-en.png",
+                          "modes-custom-mode-context-en.png", "modes-new-mode-en.png", "modes-mode-examples-en.png",
                           *check_snapshots.MODE_PAGES_PICTURES, *check_snapshots.HOME_TEACH_PICTURES})
         # WO-93: the German one at the minimum comes after the Undo; WO-99: then the conversation and the Questions chip.
         self.assertEqual(names[names.index("history-deleted-en.png") + 1:names.index("history-deleted-en.png") + 4],
@@ -215,8 +215,8 @@ class SnapshotChecks(unittest.TestCase):
                      "narrow-de-history-long.png", "history-conversation-en.png", "history-filter-questions-en.png",
                      "history-custom-en.png", "narrow-en-history-list.png", "history-redone-en.png", "apps-mode-en.png",
                      "apps-closed-en.png", "apps-website-en.png", "apps-website-error-en.png",
-                     "keys-custom-mode-context-en.png", "keys-new-mode-en.png",
-                     "keys-mode-examples-en.png", *check_snapshots.MODE_PAGES_PICTURES,
+                     "modes-custom-mode-context-en.png", "modes-new-mode-en.png",
+                     "modes-mode-examples-en.png", *check_snapshots.MODE_PAGES_PICTURES,
                      *check_snapshots.HOME_TEACH_PICTURES):
             picture(name).save(self.directory / name)
         self.assertEqual(check(self.directory, "en", used=True), [])
@@ -272,10 +272,10 @@ class SnapshotChecks(unittest.TestCase):
         # (`hud-answer-followup-listening.png`, WO-96); 76 with nine pages (WO-100: General split in two, Vocabulary &
         # Style in two, Providers and Models in one); 77 with Translate's options open in Modes (WO-105); 78 with the
         # capsule's last second of a hands-free pause (`hud-finishing.png`, WO-115); 83 with the speaker's own modes
-        # (WO-125: `keys-custom-modes-en.png`, `narrow-en-keys-custom-modes.png`, `keys-custom-mode-edit-en.png`,
-        # `keys-custom-modes-full-en.png`, off screen only, and `hud-custom.png`); 85 with a mode's editor at the minimum
-        # and its model's picker (`narrow-en-keys-mode-editor.png`, WO-170, `keys-mode-model-picker-en.png`, WO-171); 87
-        # with "Try it" in a mode's editor and on Style (`keys-mode-try-en.png`, `style-try-en.png`, WO-178); 86
+        # (WO-125: `modes-custom-modes-en.png`, `narrow-en-modes-custom-modes.png`, `modes-custom-mode-edit-en.png`,
+        # `modes-custom-modes-full-en.png`, off screen only, and `hud-custom.png`); 85 with a mode's editor at the minimum
+        # and its model's picker (`narrow-en-modes-mode-editor.png`, WO-170, `modes-mode-model-picker-en.png`, WO-171); 87
+        # with "Try it" in a mode's editor and on Style (`modes-mode-try-en.png`, `style-try-en.png`, WO-178); 86
         # without Words scrolled to its end, which fits one screen since 3.22.0 (`bottom-en-words.png`); 84 without
         # Translate's options open in Modes and "Try it" on Style, whose places are the modes' pages in en-light-used
         # (WO-194); 85 with another mode picked while speaking (`hud-mode.png`, WO-207);
@@ -288,13 +288,13 @@ class SnapshotChecks(unittest.TestCase):
         self.assertIn("popover-en-modes.png", expected_files("en"))
         self.assertEqual(len(expected_files("en") - batch_c), 86)
         switched_on = {"shortcut-ask-set-en.png", "history-question-en.png", "general-sync-on-en.png", "popover-en-ask.png",
-                       "general-sync-kept-en.png", "words-snippets-en.png", "keys-custom-modes-en.png",
-                       "keys-custom-mode-edit-en.png", "keys-mode-model-picker-en.png", "keys-custom-modes-full-en.png",
-                       "keys-mode-try-en.png"}
+                       "general-sync-kept-en.png", "words-snippets-en.png", "modes-custom-modes-en.png",
+                       "modes-custom-mode-edit-en.png", "modes-mode-model-picker-en.png", "modes-custom-modes-full-en.png",
+                       "modes-mode-try-en.png"}
         self.assertTrue(switched_on <= expected_files("en"))
         resized = {name for name in expected_files("en")
                    if name.startswith(("default-", "narrow-", "wide-", "bottom-", "crowded-", "providers-removed-"))}
-        # 38 with `narrow-en-keys-custom-modes.png` (WO-125); 39 with `narrow-en-keys-mode-editor.png` (WO-170); 38 without
+        # 38 with `narrow-en-modes-custom-modes.png` (WO-125); 39 with `narrow-en-modes-mode-editor.png` (WO-170); 38 without
         # `bottom-en-words.png` (3.22.0).
         self.assertEqual(len(resized), 38)
         # WO-26: the search and the landing are taken live too, from the real window; round 9 (WO-42): Home and History
@@ -895,33 +895,33 @@ class SnapshotChecks(unittest.TestCase):
         # the same sample modes.
         for language in ("en", "zh", "de", "fr"):
             names = inventory(language)
-            self.assertIn(f"keys-custom-modes-{language}.png", names)
-            self.assertIn(f"narrow-{language}-keys-custom-modes.png", names)
-            self.assertIn(f"narrow-{language}-keys-mode-editor.png", names)
-            self.assertEqual("keys-mode-model-picker-en.png" in names, language == "en")
+            self.assertIn(f"modes-custom-modes-{language}.png", names)
+            self.assertIn(f"narrow-{language}-modes-custom-modes.png", names)
+            self.assertIn(f"narrow-{language}-modes-mode-editor.png", names)
+            self.assertEqual("modes-mode-model-picker-en.png" in names, language == "en")
             self.assertIn("hud-custom.png", names)
             self.assertIn("hud-mode.png", names)
-            self.assertEqual("keys-custom-modes-full-en.png" in names, language == "en")
+            self.assertEqual("modes-custom-modes-full-en.png" in names, language == "en")
         self.assertTrue({"history-custom-en.png", "narrow-en-history-list.png"} <= expected_files("en", used=True))
         self.assertFalse({"history-custom-en.png", "narrow-en-history-list.png"} & expected_files("en"))
         for path in ("macos/Sources/OpenTypeless/UISnapshots.swift", "windows/src/OpenTypeless/UI/UISnapshots.cs"):
             text = (ROOT / path).read_text()
-            for name in ('"hud-custom"', '"hud-mode"', "keys-custom-modes-", "-keys-custom-modes.png", "keys-custom-mode-edit-",
-                         "-keys-mode-editor.png", "keys-mode-model-picker-",
-                         "keys-custom-modes-full-", "history-custom-", "-history-list.png", '"Email reply"',
+            for name in ('"hud-custom"', '"hud-mode"', "modes-custom-modes-", "-modes-custom-modes.png", "modes-custom-mode-edit-",
+                         "-modes-mode-editor.png", "modes-mode-model-picker-",
+                         "modes-custom-modes-full-", "history-custom-", "-history-list.png", '"Email reply"',
                          '"Notes de réunion"', '"Förmliche E-Mail-Antwort"'):
                 self.assertIn(name, text, path)
 
     def test_a_trial_is_pictured_by_both_apps(self):
         # WO-178: "Try it" with a made-up result, in a mode's editor in English, at the minimum in German; on Dictate's page
         # in its own picture (WO-194).
-        self.assertIn("keys-mode-try-en.png", inventory("en"))
-        self.assertIn("narrow-de-keys-mode-try.png", inventory("de"))
+        self.assertIn("modes-mode-try-en.png", inventory("en"))
+        self.assertIn("narrow-de-modes-mode-try.png", inventory("de"))
         for language, live in (("fr", False), ("zh", False), ("en", True)):
             self.assertFalse([name for name in inventory(language, live=live) if "-try-" in name or "-try." in name], language)
         for path in ("macos/Sources/OpenTypeless/UISnapshots.swift", "windows/src/OpenTypeless/UI/UISnapshots.cs"):
             text = (ROOT / path).read_text()
-            for name in ("keys-mode-try-", "-keys-mode-try.png"):
+            for name in ("modes-mode-try-", "-modes-mode-try.png"):
                 self.assertIn(name, text, path)
 
     def test_a_trial_goes_nowhere_but_its_page(self):
@@ -980,44 +980,44 @@ class SnapshotChecks(unittest.TestCase):
     def test_mode_context_is_pictured_by_both_apps(self):
         # WO-156: a mode's editor with its Context row (Selected text) in view, in en-light-used only, from both apps,
         # with that row in the ink check.
-        name = "keys-custom-mode-context-en.png"
+        name = "modes-custom-mode-context-en.png"
         self.assertIn(name, inventory("en", used=True))
         for language in ("zh", "de"):
-            self.assertNotIn(f"keys-custom-mode-context-{language}.png", expected_files(language, used=True))
+            self.assertNotIn(f"modes-custom-mode-context-{language}.png", expected_files(language, used=True))
         self.assertNotIn(name, expected_files("en"))
         self.assertNotIn(name, expected_files("en", live=True, used=True))
         self.assertEqual([start for _, start in check_snapshots.INK_TEXTS[name]],
                          [check_snapshots.SAMPLE_INSTRUCTION, "Selected text", "Same as clean-up"])
         for path in ("macos/Sources/OpenTypeless/UISnapshots.swift", "windows/src/OpenTypeless/UI/UISnapshots.cs"):
-            self.assertIn("keys-custom-mode-context-", (ROOT / path).read_text(), path)
+            self.assertIn("modes-custom-mode-context-", (ROOT / path).read_text(), path)
 
     def test_new_modes_chooser_is_pictured_by_both_apps(self):
         # WO-188: Keys & modes with New mode's chooser open, in en-light-used only, right after the mode with its context.
         names = inventory("en", used=True)
-        self.assertEqual(names[names.index("keys-custom-mode-context-en.png") + 1], "keys-new-mode-en.png")
+        self.assertEqual(names[names.index("modes-custom-mode-context-en.png") + 1], "modes-new-mode-en.png")
         for language in ("zh", "de"):
-            self.assertNotIn(f"keys-new-mode-{language}.png", expected_files(language, used=True))
-        self.assertNotIn("keys-new-mode-en.png", expected_files("en"))
+            self.assertNotIn(f"modes-new-mode-{language}.png", expected_files(language, used=True))
+        self.assertNotIn("modes-new-mode-en.png", expected_files("en"))
         for path in ("macos/Sources/OpenTypeless/UISnapshots.swift", "windows/src/OpenTypeless/UI/UISnapshots.cs"):
-            self.assertIn("keys-new-mode-", (ROOT / path).read_text(), path)
+            self.assertIn("modes-new-mode-", (ROOT / path).read_text(), path)
 
     def test_a_modes_examples_are_pictured_by_both_apps(self):
         # WO-195: a mode's editor scrolled to its examples, in en-light-used only, right after New mode's chooser.
         names = inventory("en", used=True)
-        self.assertEqual(names[names.index("keys-new-mode-en.png") + 1], "keys-mode-examples-en.png")
+        self.assertEqual(names[names.index("modes-new-mode-en.png") + 1], "modes-mode-examples-en.png")
         for language in ("zh", "de"):
-            self.assertNotIn(f"keys-mode-examples-{language}.png", expected_files(language, used=True))
-        self.assertNotIn("keys-mode-examples-en.png", expected_files("en"))
+            self.assertNotIn(f"modes-mode-examples-{language}.png", expected_files(language, used=True))
+        self.assertNotIn("modes-mode-examples-en.png", expected_files("en"))
         for path in ("macos/Sources/OpenTypeless/UISnapshots.swift", "windows/src/OpenTypeless/UI/UISnapshots.cs"):
-            self.assertIn("keys-mode-examples-", (ROOT / path).read_text(), path)
+            self.assertIn("modes-mode-examples-", (ROOT / path).read_text(), path)
 
     def test_the_modes_pages_are_pictured_by_both_apps(self):
         # WO-194: Dictate's, Ask's, Edit selection's and Translate's pages, and in German Dictate's and (WO-201) Ask's at the
         # minimum, in en-light-used only, right after a mode's examples; the pictures of what they replace are gone.
         names = inventory("en", used=True)
-        pages = ["keys-dictate-en.png", "keys-ask-en.png", "keys-edit-en.png", "keys-translate-en.png", "keys-dictate-de.png",
-                 "narrow-de-keys-dictate.png", "narrow-de-keys-ask.png"]
-        start = names.index("keys-mode-examples-en.png") + 1
+        pages = ["modes-dictate-en.png", "modes-ask-en.png", "modes-edit-en.png", "modes-translate-en.png", "modes-dictate-de.png",
+                 "narrow-de-modes-dictate.png", "narrow-de-modes-ask.png"]
+        start = names.index("modes-mode-examples-en.png") + 1
         self.assertEqual(names[start:start + len(pages)], pages)
         self.assertFalse(set(pages) & expected_files("en"))
         for language in ("zh", "de"):
@@ -1028,7 +1028,7 @@ class SnapshotChecks(unittest.TestCase):
             text = (ROOT / path).read_text()
             for name in pages:
                 self.assertIn(name.removesuffix(".png"), text, path)
-            for name in ("keys-modes-open", "style-try"):
+            for name in ("modes-modes-open", "style-try"):
                 self.assertNotIn(name, text, path)
 
     def test_homes_offer_to_teach_a_mode_is_pictured_by_both_apps(self):
@@ -1282,7 +1282,7 @@ class CutGateChecks(unittest.TestCase):
         self.assertEqual(len(errors), 1, errors)
         self.assertTrue(errors[0].startswith("default-de-ai.png: new text cut off"), errors)
         self.assertEqual(check_snapshots.baseline_names("shortcut-ask-set-de.png"),
-                         {"shortcut-ask-set-de.png", "keys-ask-set-de.png"})
+                         {"shortcut-ask-set-de.png", "modes-ask-set-de.png"})
         self.assertEqual(check_snapshots.baseline_names("hud-error.png"), {"hud-error.png"})
 
     def test_a_new_word_break_fails(self):
@@ -1397,7 +1397,7 @@ class CutGateChecks(unittest.TestCase):
         self.assertEqual(scope("onboarding-en-3-permission.png"), "onboarding-3")
         self.assertEqual(scope("default-zh-keys.png"), "keys")
         self.assertEqual(scope("crowded-en-words-undo.png"), "words")
-        self.assertEqual(scope("keys-custom-modes-full-en.png"), "keys")
+        self.assertEqual(scope("modes-custom-modes-full-en.png"), "keys")
         self.assertEqual(scope("shortcut-ask-set-de.png"), "keys")
         self.assertEqual(scope("landed-fr.png"), "recording")
         self.assertEqual(scope("providers-removed-en.png"), "ai")
@@ -1535,7 +1535,7 @@ class InkChecks(unittest.TestCase):
 
     def test_a_named_text_with_ink_passes_and_a_blank_or_missing_one_fails(self):
         # WO-176: found by its words wherever its row is.
-        name = "keys-custom-mode-context-en.png"
+        name = "modes-custom-mode-context-en.png"
         with tempfile.TemporaryDirectory() as directory:
             folder = Path(directory)
 
@@ -1752,7 +1752,7 @@ class InkChecks(unittest.TestCase):
                 self.assertEqual(len(check_snapshots.help_errors(folder)), count, ink)
                 self.assertEqual(check_snapshots.prompt_errors(folder), [])
             # The last one's too faint, but not where a sheet or a menu lies over the page.
-            for picture, count in (("general-sync-on-en.png", 1), ("general-sync-kept-en.png", 0), ("keys-new-mode-en.png", 0)):
+            for picture, count in (("general-sync-on-en.png", 1), ("general-sync-kept-en.png", 0), ("modes-new-mode-en.png", 0)):
                 shutil.copy(folder / "default-en-style.png", folder / picture)
                 (folder / "textrects.txt").write_text(f"{picture}\t? Links\t10\t15\t70\t30\t200\t100\thelp\n", encoding="utf-8")
                 self.assertEqual(len(check_snapshots.help_errors(folder)), count, picture)
@@ -1784,12 +1784,12 @@ class InkChecks(unittest.TestCase):
                              [f"popover-de.png: “{translate}” is 28 tall, over 22: on two lines, with room for one"])
             self.assertEqual(len(check(folder, "de")) - len([e for e in check(folder, "de") if "over 22" not in e]), 1)
             self.assertIn("isn't in the picture", errors(("popover-de.png", "Übersetzen", 17))[0])
-            modes, page = "popover-en-modes.png", "keys-custom-modes-full-en.png"
+            modes, page = "popover-en-modes.png", "modes-custom-modes-full-en.png"
             self.assertEqual(errors((modes, "→ English", 14), (modes, name, 17), (page, name, 20)), [])
             self.assertEqual([e.split(":")[0] for e in errors((modes, "→ English", 14), (modes, name, 40), (page, name, 40))],
                              [modes, page])
             # The same text where it has no such room, and a picture that isn't in the table.
-            self.assertEqual(errors(("narrow-en-keys-custom-modes.png", name, 40), ("default-en-recording.png", "a → b", 40)), [])
+            self.assertEqual(errors(("narrow-en-modes-custom-modes.png", name, 40), ("default-en-recording.png", "a → b", 40)), [])
         # Both apps write those pictures' rectangles (their lists are the same, above), and the made-up mode has the name.
         swift = (ROOT / "macos/Sources/OpenTypeless/FitProbe.swift").read_text(encoding="utf-8")
         starts = tuple(re.findall(r'"([^"]+)"', re.search(r"rectPictures = \[(.*?)\]", swift, re.S).group(1)))

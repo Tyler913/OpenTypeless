@@ -16,7 +16,7 @@ namespace OpenTypeless.UI;
 /// </summary>
 internal sealed class ModeExamplesSection : UserControl
 {
-    /// <summary>The pictures show the fold open (<c>keys-mode-examples-en.png</c>).</summary>
+    /// <summary>The pictures show the fold open (<c>modes-mode-examples-en.png</c>).</summary>
     internal static bool OpensInSnapshots { get; set; }
 
     /// <summary>The pair a trial's result was just made into, for the section to open it. In memory only.</summary>

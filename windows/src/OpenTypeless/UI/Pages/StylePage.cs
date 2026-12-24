@@ -114,7 +114,7 @@ public sealed class StylePage : PageBase
     /// <param name="window">The settings window.</param>
     /// <param name="part">
     /// Which of the two pages Vocabulary &amp; Style became (WO-100): <see cref="SettingsPage.Words"/> (Vocabulary with
-    /// what it learned, Snippets) or <see cref="SettingsPage.Style"/> (the strength in a row that opens its home, About me, Writing style,
+    /// what it learned, Snippets) or <see cref="SettingsPage.You"/> (the strength in a row that opens its home, About me, Writing style,
     /// Clean-up preferences). Each is one column (WO-101), its bounded lists at full width.
     /// </param>
     public StylePage(SettingsWindow window, SettingsPage part) : base(part)
@@ -138,7 +138,7 @@ public sealed class StylePage : PageBase
 
         // WO-100: the words (Vocabulary with its field, words, import and export and the two ways spelling is picked up;
         // Snippets), or how it's written (the clean-up strength in a row that opens Dictate's page (WO-194), About me (WO-186),
-        // Writing style, Clean-up preferences), one under the other (WO-101). Translation is a mode, on Keys & modes. As on macOS.
+        // Writing style, Clean-up preferences), one under the other (WO-101). Translation is a mode, on Modes. As on macOS.
         // Only its own part is built (WO-215): Style made the rows of every word, and Words the fields of Style.
         if (part == SettingsPage.Words) BuildWords();
         else BuildStyle();
@@ -903,7 +903,7 @@ public sealed class StylePage : PageBase
         var title = UiLines.StrengthTitle;
         _strengthRow.Title = title;
         _strengthRow.Trailing = ModePage.SetElsewhere(title, _settings.PolishStrength.DisplayName(), UiLines.StrengthHome,
-            () => _window.Land(UiLines.StrengthAnchor, returningTo: new SettingsAnchor(SettingsPage.Style, UiLines.AiCleanUp, title)));
+            () => _window.Land(UiLines.StrengthAnchor, returningTo: new SettingsAnchor(SettingsPage.You, UiLines.AiCleanUp, title)));
     }
 
     private readonly CardRow _strengthRow = new();

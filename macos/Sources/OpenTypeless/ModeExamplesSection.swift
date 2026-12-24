@@ -273,7 +273,7 @@ enum ModeExamplesMetrics {
     /// A field is as tall as its text, from two lines to six, then scrolls.
     static let fieldLines: ClosedRange<Int> = 2...6
 
-    /// The pictures show the fold open (`keys-mode-examples-en.png`).
+    /// The pictures show the fold open (`modes-mode-examples-en.png`).
     nonisolated(unsafe) static var opensInSnapshots = false
     /// The pair a trial's result was just made into, for the page to open it. Main thread only; in memory only.
     nonisolated(unsafe) static var used: ModeExample?

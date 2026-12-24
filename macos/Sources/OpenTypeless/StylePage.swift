@@ -8,7 +8,7 @@ import UniformTypeIdentifiers
 
 // MARK: - Style
 
-/// Two pages (WO-100; one Vocabulary & Style page before): Words, the names to spell right, what it learned and the
+/// Two pages (WO-100; one Vocabulary & Style page before; tabs of Words since WO-217): Words, the names to spell right, what it learned and the
 /// snippets; and Style, how clean-up writes. One column each (WO-101). As Windows' `StylePage`.
 struct StylePage: View {
     enum Part { case words, style }
@@ -50,7 +50,7 @@ struct StylePage: View {
         // words with the learned ones among them, import and export, and the two ways spelling is picked up), Snippets.
         // Style: the clean-up strength in a row that opens Dictate's page, its home (WO-194), About me (WO-186), Writing style,
         // Clean-up preferences.
-        // Translation is a mode on Keys & modes.
+        // Translation is a mode on Modes.
         Group {
             switch part {
             case .words:
@@ -70,7 +70,7 @@ struct StylePage: View {
                 }
                 }
             case .style:
-                PageScaffold(page: .style) {
+                PageScaffold(page: .you) {
                 strengthSection
                 AboutMeCard(settings: settings)
                 StyleSection(settings: settings)
@@ -112,7 +112,7 @@ struct StylePage: View {
             CardRow(title: row) {
                 SetElsewhere(title: row, value: settings.polishStrength.displayName, place: UiLines.strengthHome) {
                     self.host?.navigation.land(on: UiLines.strengthAnchor,
-                                               returningTo: SettingsAnchor(page: .style, section: title, row: row))
+                                               returningTo: SettingsAnchor(page: .you, section: title, row: row))
                 }
             }
         }

@@ -10,7 +10,7 @@ using TypelessCore;
 namespace OpenTypeless.UI;
 
 /// <summary>
-/// opentypeless:// links on General (WO-105; they were on Keys &amp; modes): whether they may start a dictation, and the
+/// opentypeless:// links on General (WO-105; they were on Modes): whether they may start a dictation, and the
 /// links folded under one row. As macOS' <c>LinksSection</c>.
 /// </summary>
 internal sealed class LinksSection

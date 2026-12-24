@@ -68,8 +68,8 @@ enum FitProbe {
     /// `textrects.txt` gets every probed text of the page (`.fitProbe`) and every marked one (`.textRect`) that's in them,
     /// and in every picture what its contrast is measured of (WO-223, `Measured`, in a ninth column), as "picture, text,
     /// left, top, right, bottom, width, height" in points from the top left.
-    static let rectPictures = ["keys-custom-mode-edit-", "keys-custom-mode-context-", "history-redone-", "onboarding-", "default-en-recording",
-                               "popover-", "keys-custom-modes-full-"]
+    static let rectPictures = ["modes-custom-mode-edit-", "modes-custom-mode-context-", "history-redone-", "onboarding-", "default-en-recording",
+                               "popover-", "modes-custom-modes-full-"]
     nonisolated(unsafe) private static var rects: [String] = []
     /// What check_snapshots.py measures the drawn contrast of, in every picture it's in (WO-223).
     enum Measured: String {
@@ -177,8 +177,10 @@ enum FitProbe {
     /// The pages a picture's name can name (WO-126): `SettingsPage`'s ids.
     static let pages = Set(SettingsPage.allCases.map(\.id))
     /// Pictures named after what they show rather than after a page (WO-126): their first word, and the page.
-    static let pictureAliases = ["landed": "recording", "links": "general", "providers": "ai", "shortcut": "keys"]
-    /// Pictures whose page is their third word, after the language: `default-en-keys.png`, `narrow-de-history-long.png`.
+    static let pictureAliases = ["landed": "settings-recording", "links": "settings-general", "general": "settings-general",
+                                 "providers": "settings-ai", "shortcut": "modes"]
+    /// Pictures whose page follows the language: `default-en-modes.png`, `wide-de-settings-ai.png`,
+    /// `narrow-de-history-long.png`.
     static let sizedPrefixes: Set<String> = ["default", "settings", "wide", "narrow", "bottom", "crowded", "warning",
                                              "opening"]
 
@@ -186,9 +188,11 @@ enum FitProbe {
     /// for a picture of no page (the HUD, the panel, the Scratchpad, search's results), which checks only probes with
     /// no scope. The same table as check_snapshots.py's `picture_scope`:
     /// - `onboarding-<lang>-<n>.png` (and `…-<n>-permission`): `onboarding-<n>`;
-    /// - `<size>-<lang>-<page>….png` (`default`, `settings`, `wide`, `narrow`, `bottom`, `crowded`, `warning`): the page;
-    /// - `<page>-….png` (`history-long-en.png`, `keys-custom-modes-en.png`, `general-sync-on-en.png`): the page;
-    /// - `landed-*` Recording & text, `links-*` General, `providers-removed-*` AI providers, `shortcut-ask-set-*` Keys.
+    /// - `<size>-<lang>-<page>….png` (`default`, `settings`, `wide`, `narrow`, `bottom`, `crowded`, `warning`): the page,
+    ///   the longest there is (`words-you` before `words`, WO-217);
+    /// - `<page>-….png` (`history-long-en.png`, `modes-custom-modes-en.png`): the page;
+    /// - `landed-*` Recording & text, `links-*` and `general-*` General, `providers-removed-*` AI providers,
+    ///   `shortcut-ask-set-*` Modes.
     static func scope(ofPicture picture: String) -> String? {
         let stem = picture.hasSuffix(".png") ? String(picture.dropLast(4)) : picture
         let words = stem.split(separator: "-", omittingEmptySubsequences: false).map(String.init)
@@ -197,7 +201,9 @@ enum FitProbe {
             return words.count >= 3 ? "onboarding-\(words[2])" : nil
         }
         if sizedPrefixes.contains(first) {
-            return words.count >= 3 && pages.contains(words[2]) ? words[2] : nil
+            guard words.count >= 3 else { return nil }
+            if words.count >= 4, pages.contains("\(words[2])-\(words[3])") { return "\(words[2])-\(words[3])" }
+            return pages.contains(words[2]) ? words[2] : nil
         }
         if pages.contains(first) { return first }
         return pictureAliases[first]

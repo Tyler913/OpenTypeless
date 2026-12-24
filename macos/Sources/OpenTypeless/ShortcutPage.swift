@@ -164,13 +164,13 @@ struct ShortcutPage: View {
 
     /// The built-in mode whose page `anchor` is on: its section is the mode's name. The mode's row is in Modes.
     private static func builtInMode(for anchor: SettingsAnchor) -> HomeMode? {
-        guard anchor.page == .keys else { return nil }
+        guard anchor.page == .modes else { return nil }
         return builtIn.first { $0.title == anchor.section }
     }
 
     /// The speaker's own mode whose editor `anchor` opens.
     private static func ownMode(for anchor: SettingsAnchor, in settings: AppSettings) -> ModeEdited? {
-        guard anchor.page == .keys, anchor.opens, let name = anchor.row else { return nil }
+        guard anchor.page == .modes, anchor.opens, let name = anchor.row else { return nil }
         return settings.customModes.first { $0.name == name }.map { ModeEdited(id: $0.id) }
     }
 
@@ -221,7 +221,7 @@ struct ShortcutPage: View {
         .onChange(of: settings.hotkey) { held.hotkey = settings.hotkey }
         // A landing is on a mode's page, or on the page's rows (search, the way back), which closes the one that's open.
         .onChange(of: navigation.landing?.serial) {
-            guard let anchor = self.navigation.landing?.anchor, anchor.page == .keys else { return }
+            guard let anchor = self.navigation.landing?.anchor, anchor.page == .modes else { return }
             _ = self.settleBlank()
             self.rowsOffset = nil
             self.editing = Self.ownMode(for: anchor, in: self.settings)
@@ -258,7 +258,7 @@ struct ShortcutPage: View {
     /// the speaker's own, and New mode. Below `Sheet.twoColumnsFrom` one column: the dictation key, the modes,
     /// Finish and send, the other shortcuts.
     private var keysPage: some View {
-        PageScaffold(page: .keys, wide: true) {
+        PageScaffold(page: .modes, wide: true) {
             SheetColumns {
                 dictationSection
                 if let message = recorder.message { warning(message) }
@@ -286,7 +286,7 @@ struct ShortcutPage: View {
     // MARK: A mode's page (WO-170, WO-194)
 
     /// The page a mode's page goes back to: the one it was opened from, or this one's rows.
-    private var backTo: String { (navigation.origin?.page ?? .keys).title }
+    private var backTo: String { (navigation.origin?.page ?? .modes).title }
 
     private func editor(_ mode: CustomMode, isNew: Bool) -> some View {
         let action = settings.slot(of: mode.id).flatMap { ShortcutAction.customMode($0) }
@@ -371,7 +371,7 @@ struct ShortcutPage: View {
 
     /// Lands on a mode's row: the page as it was left where the row was opened, else scrolled to it.
     private func landOnRow(_ row: String) {
-        navigation.land(on: SettingsAnchor(page: .keys, section: HomeMode.sectionTitle, row: row), scrolls: rowsOffset == nil)
+        navigation.land(on: SettingsAnchor(page: .modes, section: HomeMode.sectionTitle, row: row), scrolls: rowsOffset == nil)
         if let rowsOffset { navigation.scroll.restore(rowsOffset) }
         rowsOffset = nil
     }
@@ -697,7 +697,7 @@ struct ShortcutPage: View {
         let isOn = Binding<Bool>(get: { self.settings.customMode(id: id)?.isOn ?? false },
                                  set: { self.settings.setCustomMode(id, on: $0) })
         return VStack(alignment: .leading, spacing: 0) {
-            ModeLine(title: custom.name, symbol: "sparkles", page: .keys, line: appsLine(custom), cutsLine: true, isOn: isOn,
+            ModeLine(title: custom.name, symbol: "sparkles", page: .modes, line: appsLine(custom), cutsLine: true, isOn: isOn,
                      family: customFamily.member(id),
                      end: .opens(focus: $focusedRow, row: id, action: { self.open(custom) }), actions: actions) {
                 ShortcutChip(caps: shortcut?.keyCaps, recording: recording) {
@@ -807,7 +807,7 @@ struct ShortcutPage: View {
         } else {
             end = .chooses(focus: $focusedRow, row: Self.newMode, action: { self.choosesMode = true })
         }
-        return ModeLine(title: title, symbol: "plus", page: .keys, line: line, end: end) { EmptyView() }
+        return ModeLine(title: title, symbol: "plus", page: .modes, line: line, end: end) { EmptyView() }
         .opacity(full ? 0.55 : 1)
         .popover(isPresented: $choosesMode, arrowEdge: .bottom) { modeChooser }
         .anchorPreference(key: NewModeRowBounds.self, value: .bounds) { Optional($0) }
@@ -825,7 +825,7 @@ struct ShortcutPage: View {
         }
     }
 
-    /// The chooser as its picture shows it (`keys-new-mode-en.png`): in the page, beside its row, since a popover is a window of
+    /// The chooser as its picture shows it (`modes-new-mode-en.png`): in the page, beside its row, since a popover is a window of
     /// its own that no picture holds.
     @ViewBuilder private func sampleChooser(beside row: Anchor<CGRect>?) -> some View {
         if UISnapshots.active, ModeRowMetrics.choosesInSnapshots, let row {
@@ -1007,7 +1007,7 @@ struct ShortcutPage: View {
                 modelRow(L("整理模型", "Clean-up model"), isAsked: settings.polishStrength != .off)
                 CardDivider()
                 HStack(spacing: 0) {
-                    Button(L("你的偏好和风格", "Your preferences and style") + " ›") { self.navigation.page = .style }
+                    Button(L("你的偏好和风格", "Your preferences and style") + " ›") { self.navigation.page = .you }
                         .buttonStyle(SheetLinkButtonStyle())
                     Spacer(minLength: 0)
                 }
@@ -1488,7 +1488,7 @@ private struct NewModeRowBounds: PreferenceKey {
     }
 }
 
-/// A mode's row in Keys & modes' Modes card (WO-105, WO-169): its glyph, its name with one quiet line under it only when
+/// A mode's row in Modes' Modes card (WO-105, WO-169): its glyph, its name with one quiet line under it only when
 /// there's something to say, and at its end its keys, its switch and what opens it. The glyph
 /// centres on the name and line (`rowText`), also when the controls stack under them (WO-110), not on the whole row.
 private struct ModeLine<Trailing: View>: View {
@@ -1598,9 +1598,9 @@ enum ModeRowMetrics {
     /// Where a mode's name starts: past its glyph and the gap.
     static let textInset: CGFloat = IconSize.large + Space.m
 
-    /// The custom mode, by name, whose editor the snapshots open (`keys-custom-mode-edit-en.png`, WO-170); nil: none.
+    /// The custom mode, by name, whose editor the snapshots open (`modes-custom-mode-edit-en.png`, WO-170); nil: none.
     nonisolated(unsafe) static var openCustomInSnapshots: String?
-    /// The picture that shows New mode's chooser (`keys-new-mode-en.png`, WO-188).
+    /// The picture that shows New mode's chooser (`modes-new-mode-en.png`, WO-188).
     nonisolated(unsafe) static var choosesInSnapshots = false
 
     /// The row's glyph: the tile's (Translate's outline bubble, as Home draws it).
@@ -1834,7 +1834,7 @@ private struct ChooserRow: View {
             HStack(spacing: Space.s) {
                 Image(systemName: symbol)
                     .font(.icon(IconSize.medium))
-                    .foregroundStyle(isAdded ? Sheet.secondary : PageHue.color(.keys))
+                    .foregroundStyle(isAdded ? Sheet.secondary : PageHue.color(.modes))
                     .frame(width: IconSize.large)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 0) {

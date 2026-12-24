@@ -271,7 +271,7 @@ final class ModelLists: ObservableObject {
     /// How often the lists were forgotten: one asked for before that isn't kept when it comes (WO-177).
     private var forgotten = 0
 
-    /// What the pictures list in place of a provider's models (`keys-mode-model-picker-en.png`); nil otherwise.
+    /// What the pictures list in place of a provider's models (`modes-mode-model-picker-en.png`); nil otherwise.
     static var sample: [APIClient.ModelInfo]?
     /// With `sample`: those used lately, and what one costs. OpenAI's have none, as a model whose price isn't known.
     static let sampleRecent = ["google/gemini-sample-1-flash-lite", "anthropic/claude-sample-2", "openai/gpt-sample-3-mini"]

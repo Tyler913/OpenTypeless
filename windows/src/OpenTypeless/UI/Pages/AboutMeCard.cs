@@ -58,7 +58,7 @@ internal static class AboutMeText
     }
 
     /// <summary>Where the card is, for the mode editor's link.</summary>
-    public static SettingsAnchor Anchor => new(SettingsPage.Style, Heading);
+    public static SettingsAnchor Anchor => new(SettingsPage.You, Heading);
 }
 
 /// <summary>

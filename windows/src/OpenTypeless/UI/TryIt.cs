@@ -21,7 +21,7 @@ namespace OpenTypeless.UI;
 internal sealed class TryIt : UserControl
 {
     /// <summary>
-    /// What the pictures show as the result of a trial (<c>keys-mode-try-&lt;lang&gt;.png</c>, <c>keys-dictate-&lt;lang&gt;.png</c>):
+    /// What the pictures show as the result of a trial (<c>modes-mode-try-&lt;lang&gt;.png</c>, <c>modes-dictate-&lt;lang&gt;.png</c>):
     /// no request is made for them.
     /// </summary>
     internal static (string Text, TrialOutcome.Answered Answer, ModeContext Context)? Sample { get; set; }

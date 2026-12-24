@@ -96,7 +96,7 @@ public sealed partial class SessionController
 
     /// <summary>
     /// Asks for Settings on <paramref name="page"/>, landing on <paramref name="section"/> (and <paramref name="row"/> in
-    /// it): onboarding's "Set them up in Keys &amp; modes ›" (WO-108).
+    /// it): onboarding's "Set them up in Modes ›" (WO-108).
     /// </summary>
     public void RequestSettingsLanding(string page, string section, string? row = null) => LandSettingsRequested?.Invoke(page, section, row);
 

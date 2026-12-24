@@ -127,10 +127,10 @@ struct HomePage: View {
         return TeachMode.isOffered(dictations: dictations, modes: settings.customModes.count, settled: settled, hasNotice: hasNotice)
     }
 
-    /// Taken up: to Keys & modes › Your modes, where the examples and a blank one wait. It isn't offered again.
+    /// Taken up: to Modes › Your modes, where the examples and a blank one wait. It isn't offered again.
     private func takeUpMode() {
         settings.teachModeSettled = true
-        navigation.land(on: SettingsAnchor(page: .keys, section: HomeMode.sectionTitle, row: L("你的模式", "Your modes")))
+        navigation.land(on: SettingsAnchor(page: .modes, section: HomeMode.sectionTitle, row: L("你的模式", "Your modes")))
     }
 
     /// Closed: it isn't offered again.
@@ -883,7 +883,7 @@ private struct SpendDetails: View {
 // MARK: - Modes
 
 /// "Teach a mode" (WO-210), once, to someone who dictates and has no mode of their own (`TeachMode`): a quiet row that looks
-/// like the modes' tiles, the rest of it opening Keys & modes › Your modes, and ✕ at its end. Windows: `HomePage.TeachRow`.
+/// like the modes' tiles, the rest of it opening Modes › Your modes, and ✕ at its end. Windows: `HomePage.TeachRow`.
 private struct TeachModeRow: View {
     let open: () -> Void
     let close: () -> Void
@@ -898,7 +898,7 @@ private struct TeachModeRow: View {
                     HStack(spacing: Space.m) {
                         Image(systemName: "sparkles")
                             .font(.icon(IconSize.large))
-                            .foregroundStyle(PageHue.color(.keys))
+                            .foregroundStyle(PageHue.color(.modes))
                             .frame(width: IconSize.hero, height: IconSize.hero)
                             .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 2) {
@@ -961,8 +961,8 @@ private struct ModesRow: View {
                     }
                 }
                 ForEach(custom) { mode in
-                    ModeTile(title: mode.name, caption: caption(mode), page: .keys, symbol: "sparkles") {
-                        self.open(SettingsAnchor(page: .keys, section: HomeMode.sectionTitle, row: mode.name, opens: true), from: mode.name)
+                    ModeTile(title: mode.name, caption: caption(mode), page: .modes, symbol: "sparkles") {
+                        self.open(SettingsAnchor(page: .modes, section: HomeMode.sectionTitle, row: mode.name, opens: true), from: mode.name)
                     }
                 }
             }
@@ -985,7 +985,7 @@ private struct ModesRow: View {
                 .foregroundStyle(Sheet.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Button(L("用法 ›", "How it works ›")) {
-                navigation.land(on: SettingsAnchor(page: .keys, section: L("用法", "How it works")))
+                navigation.land(on: SettingsAnchor(page: .modes, section: L("用法", "How it works")))
             }
             .buttonStyle(.link)
             .font(TextStyle.caption.font())
@@ -1014,7 +1014,7 @@ private struct ModesRow: View {
             return settings.shortcut(for: .ask)?.displayName ?? HomeMode.setAKey
         case .translate:
             let chord = key + " + " + settings.translationChord.keyCap
-            // The target named in the app's language and kept whole, as the panel and Keys & modes name it (WO-111).
+            // The target named in the app's language and kept whole, as the panel and Modes name it (WO-111).
             return settings.translationTarget.map { TranslationTarget.chordCaption(keys: chord, into: $0.localizedName()) } ?? chord
         default:
             return key + " + " + settings.commandChord.keyCap
@@ -1033,16 +1033,16 @@ private struct ModesRow: View {
 }
 
 extension HomeMode {
-    /// Where a mode's tile lands (the settings index's titles): on the mode's own page in Keys & modes (WO-194), whose section
+    /// Where a mode's tile lands (the settings index's titles): on the mode's own page in Modes (WO-194), whose section
     /// is the name the tile shows; Live preview's is a row in Recording & text's While recording (WO-169).
     static func anchor(_ mode: HomeMode) -> SettingsAnchor {
         switch mode {
         case .dictate, .ask, .editSelection, .translate:
-            return SettingsAnchor(page: .keys, section: mode.title)
+            return SettingsAnchor(page: .modes, section: mode.title)
         case .livePreview:
             return SettingsAnchor(page: .recording, section: L("录音时", "While recording"), row: mode.title)
         case .learnStyle:
-            return SettingsAnchor(page: .style, section: L("写作风格", "Writing style"),
+            return SettingsAnchor(page: .you, section: L("写作风格", "Writing style"),
                                   row: L("学习我的写作风格", "Learn my writing style"))
         }
     }

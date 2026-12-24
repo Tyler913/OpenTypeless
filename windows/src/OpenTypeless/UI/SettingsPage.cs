@@ -28,7 +28,7 @@ public enum PageLayout
 public static class SettingsPageInfo
 {
     public static readonly SettingsPage[] All =
-        [SettingsPage.Home, SettingsPage.History, SettingsPage.Keys, SettingsPage.Recording, SettingsPage.Words, SettingsPage.Style,
+        [SettingsPage.Home, SettingsPage.History, SettingsPage.Modes, SettingsPage.Recording, SettingsPage.Words, SettingsPage.You,
          SettingsPage.Apps, SettingsPage.AI, SettingsPage.General];
 
     /// <summary>
@@ -39,7 +39,7 @@ public static class SettingsPageInfo
     public static readonly SettingsPage[][] Groups =
     [
         [SettingsPage.Home, SettingsPage.History],
-        [SettingsPage.Keys, SettingsPage.Recording, SettingsPage.Words, SettingsPage.Style, SettingsPage.Apps],
+        [SettingsPage.Modes, SettingsPage.Recording, SettingsPage.Words, SettingsPage.You, SettingsPage.Apps],
         [SettingsPage.AI, SettingsPage.General],
     ];
 
@@ -55,10 +55,10 @@ public static class SettingsPageInfo
     public static string Title(this SettingsPage page) => page switch
     {
         SettingsPage.Home => L("主页", "Home"),
-        SettingsPage.Keys => L("按键与模式", "Keys & modes"),
+        SettingsPage.Modes => L("按键与模式", "Keys & modes"),
         SettingsPage.Recording => L("录音与文字", "Recording & text"),
         SettingsPage.Words => L("词汇", "Words"),
-        SettingsPage.Style => L("风格", "Style"),
+        SettingsPage.You => L("风格", "Style"),
         SettingsPage.Apps => L("应用", "Apps"),
         SettingsPage.AI => L("AI 服务商", "AI providers"),
         SettingsPage.General => L("通用", "General"),
@@ -68,7 +68,7 @@ public static class SettingsPageInfo
     /// <summary>How the page lays its sections out (WO-101): Keys &amp; modes, Recording &amp; text and General in two columns, the other settings pages in one.</summary>
     public static PageLayout Layout(this SettingsPage page) => page switch
     {
-        SettingsPage.Keys or SettingsPage.Recording or SettingsPage.General => PageLayout.TwoColumn,
+        SettingsPage.Modes or SettingsPage.Recording or SettingsPage.General => PageLayout.TwoColumn,
         SettingsPage.Home or SettingsPage.History => PageLayout.Own,
         _ => PageLayout.Single,
     };

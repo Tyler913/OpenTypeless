@@ -28,8 +28,8 @@ public static class TrimAudit
     /// texts with room for one line stand on one (its ONE_LINE, WO-223). The same as
     /// macOS' <c>FitProbe.rectPictures</c>.
     /// </summary>
-    public static readonly string[] RectPictures = ["keys-custom-mode-edit-", "keys-custom-mode-context-", "history-redone-", "onboarding-", "default-en-recording",
-                                                     "popover-", "keys-custom-modes-full-"];
+    public static readonly string[] RectPictures = ["modes-custom-mode-edit-", "modes-custom-mode-context-", "history-redone-", "onboarding-", "default-en-recording",
+                                                     "popover-", "modes-custom-modes-full-"];
 
     /// <summary>Whether <paramref name="block"/> is meant to be cut off (<see cref="Expected"/>).</summary>
     public static bool IsExpected(TextBlock block) => block.GetValue(ExpectedProperty) is true;

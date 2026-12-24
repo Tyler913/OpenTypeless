@@ -413,6 +413,15 @@
     "fr": "Activité",
     "de": "Aktivität"
   },
+  "The stronger the color, the more you dictated that day": {
+    "ja": "色が濃いほど、その日はたくさん音声入力しました",
+    "ko": "색이 진할수록 그날 더 많이 받아쓴 것입니다",
+    "es": "Cuanto más intenso el color, más dictaste ese día",
+    "pt": "Quanto mais forte a cor, mais você ditou nesse dia",
+    "ru": "Чем насыщеннее цвет, тем больше вы надиктовали в этот день",
+    "fr": "Plus la couleur est vive, plus vous avez dicté ce jour-là",
+    "de": "Je kräftiger die Farbe, desto mehr hast du an dem Tag diktiert"
+  },
   "not downloaded yet": {
     "ja": "未取得",
     "ko": "아직 다운로드하지 않음",

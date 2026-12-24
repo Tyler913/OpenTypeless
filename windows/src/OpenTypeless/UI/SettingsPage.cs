@@ -248,14 +248,14 @@ public abstract class PageBase : UserControl
         else if (scrolls)
         {
             // On a sheet the title 8 under the title bar and 28 over the first section (round 11 §1), 40 in from the
-            // sides; Home keeps its own (36 in, its band 16 under the title bar).
+            // sides; Home the same sides, its band 16 under the title bar.
             var stack = _stack = IsSheet
                 ? new StackPanel
                 {
                     Spacing = Sheet.TitleBottom,
                     Padding = new Thickness(Sheet.Padding, Sheet.TitleTop, Sheet.Padding, Sheet.Padding),
                 }
-                : new StackPanel { Spacing = 20, Padding = new Thickness(36, showsTitle ? Space.S : Space.L, 36, 36) };
+                : new StackPanel { Spacing = 20, Padding = new Thickness(Sheet.Padding, showsTitle ? Space.S : Space.L, Sheet.Padding, Space.XL) };
             var sheetFrame = formWidth && IsSheet && maxWidth == null;
             // On a tab the place's head over the page has the title (PlaceHead), and the rest of the gap under it is here.
             if (page.IsTab()) stack.Padding = new Thickness(Sheet.Padding, PlaceHead.BelowHead, Sheet.Padding, Sheet.Padding);

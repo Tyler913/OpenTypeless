@@ -13,6 +13,13 @@ enum StageLabel {
     static var selected: String { L("选中的文字和你说的", "What you select and say") }
 }
 
+/// What was asked before what stands on the stage, and its answer (Ask's page): a line of its own over the two sides' words, so
+/// each answer starts where its question does.
+struct StageTurn: Equatable {
+    let said: String
+    let got: String
+}
+
 /// What the stage shows on its written side.
 enum StageState: Equatable {
     /// Something that stands there by itself: a mode's sample, the newest dictation. No result's line, no actions.
@@ -60,13 +67,15 @@ struct Stage<Said: View, Got: View, Control: View, Actions: View>: View {
     let line: String?
     /// What may be wrong with the result, under it with the warning triangle ("Check: 45 is missing").
     let note: String?
+    /// The question and answer before this one. Nil: none.
+    let earlier: StageTurn?
     let said: Said
     let got: Got
     let control: Control
     let actions: Actions
 
     init(state: StageState = .sample, framed: Bool = true, saidLabel: String = StageLabel.said, gotLabel: String = StageLabel.got,
-         hint: String? = nil, line: String? = nil, note: String? = nil,
+         hint: String? = nil, line: String? = nil, note: String? = nil, earlier: StageTurn? = nil,
          @ViewBuilder said: () -> Said, @ViewBuilder got: () -> Got,
          @ViewBuilder button: () -> Control, @ViewBuilder actions: () -> Actions) {
         self.state = state
@@ -76,6 +85,7 @@ struct Stage<Said: View, Got: View, Control: View, Actions: View>: View {
         self.hint = hint
         self.line = line
         self.note = note
+        self.earlier = earlier
         self.said = said()
         self.got = got()
         self.control = button()
@@ -97,16 +107,18 @@ struct Stage<Said: View, Got: View, Control: View, Actions: View>: View {
         }
     }
 
-    /// Six views always, for `StageSides`: the heading, the words and the foot of each side.
+    /// Eight views always, for `StageSides`: the heading, what came before, the words and the foot of each side.
     private var sides: some View {
         StageSides(framed: framed) {
             StageHeading(label: saidLabel, height: headingHeight, ruled: framed) { VoiceMark() }
+            HStack(spacing: 0) { if let earlier { StageSaid(earlier.said) } else { nothing } }
             VStack(alignment: .leading, spacing: Space.xs) { said }
                 .frame(maxWidth: .infinity, alignment: .topLeading)
                 .accessibilityElement(children: .contain)
                 .accessibilityLabel(saidLabel)
             HStack(spacing: 0) { if hasSaidFoot { saidFoot } else { nothing } }
             StageHeading(label: gotLabel, height: headingHeight, ruled: false) { CaretMark() }
+            HStack(spacing: 0) { if let earlier { StageText(earlier.got) } else { nothing } }
             VStack(alignment: .leading, spacing: Space.m) { written }
                 .frame(maxWidth: .infinity, alignment: .topLeading)
                 .accessibilityElement(children: .contain)
@@ -118,7 +130,7 @@ struct Stage<Said: View, Got: View, Control: View, Actions: View>: View {
 
     private var hasSaidFoot: Bool { hint != nil || isRunning || Control.self != EmptyView.self }
     private var hasGotFoot: Bool { state == .result || (isRunning && line != nil) }
-    /// A foot that isn't there: a view of no size, so there are always six.
+    /// A foot that isn't there: a view of no size, so there are always eight.
     private var nothing: some View { Color.clear.frame(width: 0, height: 0).accessibilityHidden(true) }
 
     private var headingHeight: CGFloat { framed ? 20 : Space.l }
@@ -204,9 +216,9 @@ extension Stage where Control == EmptyView, Actions == EmptyView {
     }
 }
 
-/// The stage's two sides beside each other, or one over the other where the card is narrow (`StageLayout`). Six views: the
-/// heading, the words and the foot of what's said, then of what's written. A foot with nothing in it takes no room. Beside
-/// each other the feet stand on one line under the taller side; one over the other each stands under its own words.
+/// The stage's two sides beside each other, or one over the other where the card is narrow (`StageLayout`). Eight views: the
+/// heading, what came before, the words and the foot of what's said, then of what's written. One with nothing in it takes no
+/// room. Beside each other the feet stand on one line under the taller side; one over the other each stands under its own words.
 private struct StageSides: Layout {
     let framed: Bool
 
@@ -224,27 +236,38 @@ private struct StageSides: Layout {
         guard framed, split.sideBySide else { return stacked(subviews, width: width) }
         let said = CGFloat(split.said), got = CGFloat(split.got), gap = CGFloat(StageLayout.gap)
         // The rule after "What you say" runs on to just before the caret.
-        let widths: [CGFloat] = [said + gap - Space.s, said, said, got, got, got]
-        let heights: [CGFloat] = (0..<6).map { height(subviews[$0], widths[$0]) }
-        let heading = max(heights[0], heights[3]), words = max(heights[1], heights[4]), foot = max(heights[2], heights[5])
-        let wordsTop = heading + Space.s
-        let footTop = wordsTop + words + 20
-        let tops: [CGFloat] = [0, wordsTop, footTop, 0, wordsTop, footTop]
-        let frames = (0..<6).map { (index: Int) -> CGRect in
-            let x: CGFloat = index < 3 ? 0 : said + gap
-            return CGRect(x: x, y: tops[index], width: widths[index], height: heights[index])
+        let widths: [CGFloat] = [said + gap - Space.s, said, said, said, got, got, got, got]
+        let heights: [CGFloat] = (0..<8).map { height(subviews[$0], widths[$0]) }
+        // A row's two views start on one line, and the next row under the taller of them.
+        let rows: [CGFloat] = (0..<4).map { max(heights[$0], heights[$0 + 4]) }
+        let before = rows[0] + Space.s
+        let words = before + (rows[1] > 0 ? rows[1] + Space.l : 0)
+        let foot = words + rows[2] + 20
+        let tops: [CGFloat] = [0, before, words, foot]
+        let frames = (0..<8).map { (index: Int) -> CGRect in
+            let x: CGFloat = index < 4 ? 0 : said + gap
+            return CGRect(x: x, y: tops[index % 4], width: widths[index], height: heights[index])
         }
-        return Placed(frames: frames, height: foot > 0 ? footTop + foot : wordsTop + words)
+        return Placed(frames: frames, height: rows[3] > 0 ? foot + rows[3] : words + rows[2])
     }
 
     private func stacked(_ subviews: Subviews, width: CGFloat) -> Placed {
-        // Over each view: a heading's room from the side before it, the words' from their heading, a foot's from its words.
-        let gaps: [CGFloat] = framed ? [0, Space.s, Space.m, 20, Space.s, Space.m]
-            : [0, Space.xs, Space.s, Space.m, Space.xs, Space.s]
+        // Over each view: a heading's room from the side before it, the words' from their heading or what came before them, a
+        // foot's from its words.
+        let heading: CGFloat = framed ? Space.s : Space.xs
+        let foot: CGFloat = framed ? Space.m : Space.s
+        let side: CGFloat = framed ? 20 : Space.m
         var result = Placed()
-        for index in 0..<6 {
+        for index in 0..<8 {
             let tall = height(subviews[index], width)
-            let top = tall > 0 ? result.height + gaps[index] : result.height
+            let gap: CGFloat
+            switch index % 4 {
+            case 0: gap = index == 0 ? 0 : side
+            case 1: gap = heading
+            case 2: gap = result.frames[index - 1].height > 0 ? Space.m : heading
+            default: gap = foot
+            }
+            let top = tall > 0 ? result.height + gap : result.height
             result.frames.append(CGRect(x: 0, y: top, width: width, height: tall))
             result.height = top + tall
         }
@@ -257,13 +280,13 @@ private struct StageSides: Layout {
     }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        guard subviews.count == 6 else { return .zero }
+        guard subviews.count == 8 else { return .zero }
         let width = self.width(proposal)
         return CGSize(width: width, height: placed(subviews, width: width).height)
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        guard subviews.count == 6 else { return }
+        guard subviews.count == 8 else { return }
         for (index, frame) in placed(subviews, width: bounds.width).frames.enumerated() {
             subviews[index].place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY), anchor: .topLeading,
                                   proposal: ProposedViewSize(width: frame.width, height: frame.height))
@@ -373,10 +396,15 @@ struct StageField: View {
     let label: String
     var placeholder = ""
     var lines: ClosedRange<Int> = 2...8
+    /// It takes the keyboard as it appears; never in the pictures.
+    var takesFocus = false
+    /// The text's colour: what's said is quiet; a text that's there to be read (an own mode's instruction) isn't.
+    var ink: Color = Sheet.secondary
 
     var body: some View {
-        NoteEditor(text: $text, placeholder: placeholder, height: 0, fadesEdges: true, fitLines: lines, onStage: true)
-            .foregroundStyle(Sheet.secondary)
+        NoteEditor(text: $text, placeholder: placeholder, height: 0, fadesEdges: true, fitLines: lines, takesFocus: takesFocus,
+                   onStage: true)
+            .foregroundStyle(ink)
             // Its text on the side's edges, the fill round it past them: the field's own inset, and the text view's 5 pt.
             .padding(.horizontal, -(Space.s + 5)) // spacing-exempt: the text view's line fragment padding
             .padding(.vertical, -Space.s)
@@ -387,16 +415,22 @@ struct StageField: View {
 /// What came out, the largest running text in the app: selectable, up to twelve lines, then it scrolls. `isStale`: made before
 /// something changed, so it's quiet (say so in the stage's `line`).
 struct StageText: View {
-    let text: String
+    let text: Text
     let isStale: Bool
 
     init(_ text: String, isStale: Bool = false) {
-        self.text = text
+        self.text = Text(text)
+        self.isStale = isStale
+    }
+
+    /// With marks of its own: what clean-up added, underlined (Dictate's page).
+    init(marked text: AttributedString, isStale: Bool = false) {
+        self.text = Text(text)
         self.isStale = isStale
     }
 
     var body: some View {
-        BoundedText(text: Text(text), style: .stage)
+        BoundedText(text: text, style: .stage)
             .foregroundStyle(isStale ? Sheet.secondary : Sheet.primary)
     }
 }

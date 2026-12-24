@@ -1,9 +1,10 @@
 // design-tokens: strict
 // design-spacing: strict (scripts/ci/test_design_tokens.py: padding and spacing on the 4-pt grid, Space)
+import AppKit
 import SwiftUI
 import TypelessCore
 
-// MARK: - Try it (WO-178)
+// MARK: - Try it (WO-178, 4.0)
 
 /// What a trial needs of the settings window: the session that runs it, and the way to AI providers.
 struct TrialHost {
@@ -23,143 +24,271 @@ extension EnvironmentValues {
     }
 }
 
-/// "Try it" (WO-178), the last thing under a mode's instruction and on Dictate's page: a field with the last dictation
-/// as it was said (`TrySample`), a button that runs it as a dictation would go (`SessionController.trial`), and under it the
-/// text that came back in a quiet box with Copy (WO-187) and, for a mode, "Use as example" (WO-195), with the model that answered, how long it took and what it cost
-/// under it, and on Style what clean-up changed, folded. Nothing is sent before the button is pressed, and nothing runs
-/// again by itself: a result made before the text, the instruction, the strength or a rule changed is grey and says so.
-/// The last result stays, dimmed, while another is on its way, so the page doesn't jump. While it runs the button is Stop,
-/// Esc stops it (`isRunning` tells the editor, which goes back on Esc otherwise), and so does leaving the page. Windows:
-/// `TryIt`.
-struct TryIt: View {
-    /// The mode tried; nil: the clean-up.
-    private let mode: CustomMode?
-    /// False while the page shows something that isn't kept, such as an instruction that's too long.
-    private let isReady: Bool
-    private let isRunning: Binding<Bool>
-    /// Told what was said and what came back, each time a trial has a result (WO-201: a mode without an example shows its last
-    /// one at the top of its page).
-    private let answered: ((ModeExample) -> Void)?
-    @ObservedObject private var settings = AppSettings.shared
-    @StateObject private var trial = TrialModel()
-    @Environment(\.trialHost) private var host
+/// What a trial runs what was said as (`SessionController.trial`): each of the five kinds of mode.
+enum TrialKind {
+    case cleanUp
+    case mode(CustomMode)
+    /// `earlier`: the questions before this one, oldest first.
+    case ask(earlier: [AskTurn])
+    /// `selection`: the text selected, which is changed or asked about.
+    case edit(selection: String)
+    case translate(TranslationTarget)
+}
 
-    init(mode: CustomMode? = nil, isReady: Bool = true, isRunning: Binding<Bool> = .constant(false),
-         answered: ((ModeExample) -> Void)? = nil) {
-        self.mode = mode
-        self.answered = answered
+/// Whose stage it is.
+enum TrialSubject {
+    case dictate, ask, edit
+    /// Into the language with this code, or the name typed for another.
+    case translate(String)
+    case own(CustomMode)
+
+    var ownMode: CustomMode? {
+        if case let .own(mode) = self { return mode }
+        return nil
+    }
+
+    var isDictate: Bool {
+        if case .dictate = self { return true }
+        return false
+    }
+
+    var isEdit: Bool {
+        if case .edit = self { return true }
+        return false
+    }
+
+    var isAsk: Bool {
+        if case .ask = self { return true }
+        return false
+    }
+}
+
+/// "Try it" in the stage at the top of every mode's pane (WO-178; 4.0: all five kinds). What's said is a field, which starts with
+/// the mode's sample (Edit selection has a second one over it, the text selected), and the sample's result stands on the right.
+/// The button runs it as a dictation would go (`SessionController.trial`), and what came back takes the sample's place, with the
+/// model that answered, how long it took and what it cost under it, Copy, and for a mode of the speaker's own "Use as example"
+/// (WO-195). Nothing is sent before the button is pressed, and nothing runs again by itself: a result made before the text, the
+/// instruction, the strength or a rule changed is grey and says so. The last result stays, dimmed, while another is on its way, so
+/// the page doesn't jump. While it runs the button is Stop, Esc stops it, and so does leaving the pane. Windows: `ModeStage`.
+struct ModeStage: View {
+    let subject: TrialSubject
+    @ObservedObject var trial: TrialModel
+    /// False while the pane shows something that isn't kept, such as an instruction that's too long.
+    var isReady = true
+    @ObservedObject private var settings = AppSettings.shared
+    /// What's said is being typed in, on Dictate's pane, where it otherwise stands with what clean-up drops struck through.
+    @State private var types = false
+    @Environment(\.trialHost) private var host
+    @Environment(\.settingsLanding) private var landing
+
+    init(_ subject: TrialSubject, trial: TrialModel, isReady: Bool = true) {
+        self.subject = subject
+        self.trial = trial
         self.isReady = isReady
-        self.isRunning = isRunning
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            CardDivider()
-            VStack(alignment: .leading, spacing: Space.s) {
-                heading
-                NoteEditor(text: $trial.text, placeholder: "", height: 0, fadesEdges: true, fitLines: TrialModel.fieldLines)
-                    .accessibilityLabel(Self.title)
-                controls
-                if let problem = trial.problem {
-                    Text(problem).textStyle(.detail).foregroundStyle(Brand.warning)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                if let shown = trial.shown { result(shown) }
+        Stage(state: state, saidLabel: saidLabel, gotLabel: subject.isAsk ? L("回答", "Answer") : StageLabel.got,
+              hint: hint, line: line, note: note, earlier: trial.earlier) {
+            said
+        } got: {
+            got
+        } button: {
+            button
+        } actions: {
+            if let shown = trial.shown {
+                if let mode = subject.ownMode { useAsExample(shown, mode) }
+                CopyResult(text: shown.answer.text)
             }
-            .padding(.vertical, Space.m)
         }
-        .background { if trial.isRunning { StopKey { self.trial.stop() } } }
+        .modifier(LandingTarget(landing: landsHere, scrollID: SettingsLanding.rowScrollID))
+        .background { if trial.isRunning { EscapeKey { self.trial.stop() }.accessibilityHidden(true) } }
         .onChange(of: trial.text) { _, text in
             let cut = TrySample.cut(text)
             if cut.count != text.count { self.trial.text = cut }
         }
+        .onChange(of: trial.selected) { _, text in
+            let cut = TrySample.cut(text)
+            if cut.count != text.count { self.trial.selected = cut }
+        }
         .onChange(of: trial.isRunning) { _, running in
-            self.isRunning.wrappedValue = running
-            // It has just ended, and what it gave is in already.
-            if !running, let shown = trial.shown, let said = shown.said {
-                self.answered?(ModeExample(said: said, wanted: shown.answer.text))
-            }
+            // What came back stands with its changes marked.
+            if !running { self.types = false }
         }
         .onDisappear { self.trial.stop() }
     }
 
-    private static var title: String { L("在这里试试", "Try it here") }
+    static var title: String { L("在这里试试", "Try it here") }
 
-    private var heading: some View {
-        HStack(spacing: Sheet.controlGap) {
-            Text(Self.title).textStyle(.rowTitle).foregroundStyle(Sheet.primary)
-            HelpTip(text: L("按听写的方式处理这段文字：开始时是你上一次听写的原话，可以修改。按下按钮才会发送。结果不会插入，也不会存进历史记录，点「复制」才会复制；费用计入本月花费。",
-                            "Runs this text as a dictation would go. It starts with your last dictation as it was said, and you can change it. Nothing is sent until you press the button. The result isn't inserted or kept in History, and it's copied only when you press Copy; its cost counts in the month's spend."),
-                    topic: Self.title)
-            Spacer(minLength: 0)
-            if let counter = CustomModeText.counter(trial.text.count, limit: TrySample.limit, from: 1_800) {
-                Text(counter).textStyle(.detail, numeric: true).foregroundStyle(Sheet.secondary)
-            }
+    /// Search's "Try it here" (Dictate's).
+    private var landsHere: SettingsLanding? {
+        guard subject.isDictate, let landing, landing.anchor.section == HomeMode.dictate.title,
+              landing.anchor.row == Self.title else { return nil }
+        return landing
+    }
+
+    // MARK: What's said
+
+    private var saidLabel: String {
+        switch subject {
+        case .ask: return L("你问的", "What you ask")
+        case .edit: return StageLabel.selected
+        case .dictate, .translate, .own: return StageLabel.said
         }
+    }
+
+    @ViewBuilder private var said: some View {
+        if subject.isEdit {
+            StageField(text: $trial.selected, label: L("选中的文字", "Selected text"), lines: 1...6, ink: Sheet.primary)
+                .background {
+                    // As a selection in a text, with the field's own fill and edge over it.
+                    RoundedRectangle(cornerRadius: Space.xs, style: .continuous)
+                        .fill(Brand.selection)
+                        .padding(.horizontal, -Space.xs)
+                }
+                .padding(.bottom, Space.m)
+        }
+        if let struck, !types {
+            Button { self.types = true } label: {
+                Text(struck)
+                    .textStyle(.reading)
+                    .foregroundStyle(Sheet.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .topLeading)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Self.title)
+            .accessibilityValue(trial.text)
+        } else {
+            StageField(text: $trial.text, label: Self.title, lines: TrialModel.fieldLines, takesFocus: types)
+        }
+    }
+
+    /// Dictate's sentence with the words clean-up drops struck through: the sample's at the strength chosen, or what the result
+    /// shown was made of; nil once either is out of date, and on the other panes, where the result is a rewrite.
+    private var struck: AttributedString? {
+        guard subject.isDictate, trial.problem == nil else { return nil }
+        if let shown = trial.shown {
+            guard !isStale, !shown.changes.isEmpty else { return nil }
+            return TrialMarks.struck(shown.changes)
+        }
+        return trial.isSample ? StrengthText.before(settings.polishStrength) : nil
+    }
+
+    // MARK: What came of it
+
+    @ViewBuilder private var got: some View {
+        if let shown = trial.shown {
+            result(shown)
+        } else if subject.isDictate, trial.sample != nil {
+            strengthSample
+        } else if let sample = trial.sample {
+            StageText(sample.got, isStale: !trial.isSample)
+        } else {
+            Text(L("试一下，结果会显示在这里。", "Try it, and the result shows here."))
+                .textStyle(.reading)
+                .foregroundStyle(Sheet.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    @ViewBuilder private func result(_ shown: TrialModel.Shown) -> some View {
+        if subject.isDictate, !isStale, CleanupDiff.hasChanges(shown.changes) {
+            StageText(marked: TrialMarks.added(shown.changes))
+                // The marks are visual only: VoiceOver reads the text and then what changed.
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(CleanupComparisons.spoken(shown.changes))
+            if let caption = CleanupComparisons.caption(shown.changes) {
+                Text(caption)
+                    .textStyle(.detail, numeric: true)
+                    .foregroundStyle(Sheet.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        } else {
+            StageText(shown.answer.text, isStale: isStale)
+        }
+    }
+
+    /// What the strength chosen makes of the sample, as tall as the tallest of the four, so the stage keeps its height as the
+    /// strength changes (WO-180).
+    private var strengthSample: some View {
+        ZStack(alignment: .topLeading) {
+            ForEach(PolishStrength.allCases) { strength in
+                strengthResult(strength).hidden().accessibilityHidden(true)
+            }
+            strengthResult(settings.polishStrength)
+                .foregroundStyle(trial.isSample ? Sheet.primary : Sheet.secondary)
+                .textSelection(.enabled)
+        }
+    }
+
+    private func strengthResult(_ strength: PolishStrength) -> some View {
+        Text(StrengthText.result(strength))
+            .textStyle(.stage)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    // MARK: The foot
+
+    private var state: StageState {
+        if trial.isRunning { return .running }
+        if let problem = trial.problem { return .error(problem) }
+        return trial.shown == nil ? .sample : .result
+    }
+
+    /// The result was made before something it depends on changed. In the pictures it never is.
+    private var isStale: Bool {
+        guard !trial.isRunning, let made = trial.shown?.recipe else { return false }
+        return made != recipe
+    }
+
+    /// "Change a few words"; the counter near the most a trial takes. No hint beside the way to a missing key.
+    private var hint: String? {
+        if lacksKey { return nil }
+        let count = max(trial.text.count, subject.isEdit ? trial.selected.count : 0)
+        return CustomModeText.counter(count, limit: TrySample.limit, from: 1_800) ?? L("改几个字再试", "Change a few words")
     }
 
     /// The button, and why it's off when it's for want of a key, which opens the provider's card.
-    private var controls: some View {
-        VStack(alignment: .leading, spacing: Space.xs) {
-            HStack(spacing: Sheet.controlGap) {
-                Button(trial.isRunning ? L("停止", "Stop") : L("试一下", "Try it")) {
-                    if self.trial.isRunning { self.trial.stop() } else { self.start() }
-                }
-                .buttonStyle(SheetButtonStyle())
-                .disabled(!trial.isRunning && !canRun)
-                if trial.isRunning { ProgressView().controlSize(.small) }
-                Spacer(minLength: 0)
+    @ViewBuilder private var button: some View {
+        HStack(spacing: Space.m) {
+            Button(trial.isRunning ? L("停止", "Stop") : L("试一下", "Try it")) {
+                if self.trial.isRunning { self.trial.stop() } else { self.start() }
             }
-            if lacksKey {
-                let provider = settings.polishProvider.displayName
-                Button(L("\(provider) 还没有配置 API Key", "\(provider) has no API key yet") + " ›") { self.openProvider() }
-                    .buttonStyle(SheetLinkButtonStyle())
-            }
+            .buttonStyle(StageButtonStyle())
+            .disabled(!trial.isRunning && !canRun)
+            .help(Self.help)
+            if lacksKey { keyLink }
         }
     }
 
-    /// The result in a box like History's, `Space.m` under the button, Copy at its top right and one line under it (WO-187).
-    private func result(_ shown: TrialModel.Shown) -> some View {
-        let isStale = !trial.isRunning && (shown.recipe.map { $0 != self.recipe } ?? false)
-        return VStack(alignment: .leading, spacing: Space.s) {
-            box(shown, isStale: isStale).modifier(ResultBox())
-            // WO-205: what the capsule would say after a dictation.
-            if !isStale, let fault = shown.answer.fault {
-                Text(fault.note(missing: shown.answer.missing)).textStyle(.detail).foregroundStyle(Brand.warning)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            Text(isStale ? L("之后有改动——请再试一次", "Changed since — try again") : Self.line(shown))
-                .textStyle(.detail)
-                .foregroundStyle(Sheet.secondary)
+    private static var help: String {
+        L("按下按钮才会发送。结果不会插入，也不会存进历史记录，点「复制」才会复制；费用计入本月花费。",
+          "Nothing is sent until you press the button. The result isn't inserted or kept in History, and it's copied only when you press Copy; its cost counts in the month's spend.")
+    }
+
+    private var keyLink: some View {
+        let provider = settings.polishProvider.displayName
+        return Button { self.openProvider() } label: {
+            Text(L("\(provider) 还没有配置 API Key", "\(provider) has no API key yet") + " ›")
+                .lineLimit(2)
+                .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
-            // A mode's result is a rewrite, so there's nothing to compare word by word.
-            if mode == nil, CleanupDiff.hasChanges(shown.changes) { TrialChanges(segments: shown.changes) }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.top, Space.xs)
-        .opacity(trial.isRunning ? 0.5 : 1)
-        .animation(Motion.reduced ? nil : Motion.quick, value: trial.isRunning)
+        .buttonStyle(SheetLinkButtonStyle())
     }
 
-    /// The text, and what can be done with it: Copy beside it; for a mode "Use as example" too, both over the text, which
-    /// keeps the box's width.
-    @ViewBuilder private func box(_ shown: TrialModel.Shown, isStale: Bool) -> some View {
-        let text = BoundedText(text: Text(shown.answer.text)).foregroundStyle(isStale ? Sheet.secondary : Sheet.primary)
-        if let mode {
-            VStack(alignment: .leading, spacing: Space.s) {
-                HStack(spacing: Space.l) {
-                    Spacer(minLength: 0)
-                    useAsExample(shown, mode)
-                    CopyResult(text: shown.answer.text)
-                }
-                text
-            }
-        } else {
-            HStack(alignment: .firstTextBaseline, spacing: Space.m) {
-                text
-                CopyResult(text: shown.answer.text)
-            }
-        }
+    /// Under a result: what ran, or that something changed since.
+    private var line: String? {
+        guard let shown = trial.shown else { return nil }
+        return isStale ? L("之后有改动——请再试一次", "Changed since — try again") : Self.line(shown)
+    }
+
+    /// WO-205: what the capsule would say after a dictation.
+    private var note: String? {
+        guard !isStale, let answer = trial.shown?.answer else { return nil }
+        return answer.fault?.note(missing: answer.missing)
     }
 
     /// Makes what was said and what came out an example of the mode, to correct where the examples are (WO-195). Off, its
@@ -169,9 +298,8 @@ struct TryIt: View {
         let refusal = ModeExamples.refusal(of: example, beside: mode.examples ?? [])
         // The tooltip is the row's, so it's there while the button is off.
         return HStack(spacing: 0) {
-            Button(L("用作示例", "Use as example")) { ModeExamplesSection.use(example, for: mode.id, in: self.settings) }
+            Button(L("用作示例", "Use as example")) { ModeExamplesText.use(example, for: mode.id, in: self.settings) }
                 .buttonStyle(SheetLinkButtonStyle())
-                .frame(height: Space.l)
                 .fixedSize(horizontal: true, vertical: false)
                 .disabled(refusal != nil || trial.isRunning)
                 .accessibilityHint(refusal?.message ?? "")
@@ -203,33 +331,57 @@ struct TryIt: View {
     // MARK: Running it
 
     /// Whether there's a request to make at all: with the clean-up off the text goes in as it was said.
-    private var asks: Bool { mode != nil || settings.polishStrength != .off }
+    private var asks: Bool { !subject.isDictate || settings.polishStrength != .off }
 
     private var lacksKey: Bool {
-        guard asks, TrialModel.sample == nil else { return false }
+        guard asks, !UISnapshots.active || TrialModel.picture == nil else { return false }
         return settings.polishEndpoint == nil || !settings.isConfigured(settings.polishProvider)
     }
 
     private var canRun: Bool {
-        isReady && host != nil && !lacksKey && !trial.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        isReady && host != nil && kind != nil && !lacksKey && !Self.isBlank(trial.text)
+            && !(subject.isEdit && Self.isBlank(trial.selected))
+    }
+
+    private static func isBlank(_ text: String) -> Bool {
+        text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    /// What it runs as; nil for a translation into a language that isn't named yet.
+    private var kind: TrialKind? {
+        switch subject {
+        case .dictate: return .cleanUp
+        case .ask: return .ask(earlier: trial.earlier.map { [AskTurn(question: $0.said, answer: $0.got)] } ?? [])
+        case .edit: return .edit(selection: trial.selected)
+        case let .translate(language): return TranslationTarget(language).map { .translate($0) }
+        case let .own(mode): return .mode(mode)
+        }
     }
 
     /// What the result depends on that can change on the page. Kept in memory only.
     private var recipe: [String] {
         let dictation = settings.globalDictationSettings
-        let own = mode.flatMap { CustomModes.model(of: $0, provider: self.settings.polishProvider) }
+        let own = subject.ownMode.flatMap { CustomModes.model(of: $0, provider: self.settings.polishProvider) }
         let request = [trial.text, settings.polishProvider.rawValue, own ?? settings.polishModel, dictation.language]
-        if let mode {
+        switch subject {
+        case let .own(mode):
             let about = settings.aboutMe
             let examples = ModeExamples.sent(mode.examples ?? []).flatMap { [$0.said, $0.wanted] }
             return request + [mode.instruction, about.name, about.signOff, about.work] + examples
+        case .ask:
+            return request + [trial.earlier?.said ?? "", dictation.extraInstructions]
+        case .edit:
+            return request + [trial.selected, dictation.extraInstructions]
+        case let .translate(language):
+            return request + [language, dictation.extraInstructions]
+        case .dictate:
+            return request + [dictation.effectiveStrength.rawValue, dictation.extraInstructions]
         }
-        return request + [dictation.effectiveStrength.rawValue, dictation.extraInstructions]
     }
 
     private func start() {
-        guard canRun, let host else { return }
-        trial.run(mode, recipe: recipe, with: host.controller)
+        guard canRun, let kind, let host else { return }
+        trial.run(kind, recipe: recipe, with: host.controller)
     }
 
     private func openProvider() {
@@ -238,13 +390,29 @@ struct TryIt: View {
     }
 }
 
-/// A quiet box like History's, on the sheet's control fill.
-private struct ResultBox: ViewModifier {
-    func body(content: Content) -> some View {
-        content
-            .padding(Space.m)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).fill(Sheet.controlFill))
+/// What clean-up changed, on the stage's two sides (WO-187, 4.0; a fold under the result before): what it dropped is struck
+/// through where it was said, what it added underlined where it's written. Quieter than History's comparison, which has both in
+/// one text.
+enum TrialMarks {
+    static func struck(_ segments: [CleanupDiff.Segment]) -> AttributedString {
+        segments.filter { $0.kind != .added }.reduce(into: AttributedString()) { text, segment in
+            guard segment.kind == .removed else { return text.append(AttributedString(segment.text)) }
+            // The words struck, the spaces round them plain (round 13a).
+            let parts = CleanupDiff.strikeParts(segment.text)
+            var body = AttributedString(parts.body)
+            body[AttributeScopes.SwiftUIAttributes.StrikethroughStyleAttribute.self] = Text.LineStyle.single
+            text.append(AttributedString(parts.lead) + body + AttributedString(parts.trail))
+        }
+    }
+
+    static func added(_ segments: [CleanupDiff.Segment]) -> AttributedString {
+        segments.filter { $0.kind != .removed }.reduce(into: AttributedString()) { text, segment in
+            var run = AttributedString(segment.text)
+            if segment.kind == .added {
+                run[AttributeScopes.SwiftUIAttributes.UnderlineStyleAttribute.self] = Text.LineStyle(pattern: .solid, color: Brand.caret)
+            }
+            text.append(run)
+        }
     }
 }
 
@@ -332,52 +500,53 @@ struct CopyResult: View {
     }
 }
 
-/// What clean-up changed (WO-187): the result with History's marks, folded until it's asked for; the pictures show it open,
-/// as History's.
-private struct TrialChanges: View {
-    let segments: [CleanupDiff.Segment]
-    @State private var isOpen = UISnapshots.active
+/// Esc, for as long as it's in the window, wherever the page's focus is: what a trial under way is stopped with. A local monitor,
+/// as `PageUndoKeys`, so it sees Esc before a text field takes it, and before a list and its detail go back on it. Esc stays with an
+/// input method composing, a search field, and any popover or menu, which has a window of its own.
+private struct EscapeKey: NSViewRepresentable {
+    let action: () -> Void
 
-    var body: some View {
-        DisclosureGroup(isExpanded: $isOpen) {
-            VStack(alignment: .leading, spacing: Space.s) {
-                BoundedText(text: Text(CleanupComparisons.attributed(segments)))
-                    .foregroundStyle(Sheet.primary)
-                    // The strike-through and tint are visual only: VoiceOver reads the text and then what changed.
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(CleanupComparisons.spoken(segments))
-                    .modifier(ResultBox())
-                if let caption = CleanupComparisons.caption(segments) {
-                    Text(caption)
-                        .textStyle(.detail)
-                        .foregroundStyle(Sheet.secondary)
-                        .monospacedDigit()
-                }
+    func makeNSView(context: Context) -> Probe { Probe() }
+
+    func updateNSView(_ probe: Probe, context: Context) { probe.action = action }
+
+    static func dismantleNSView(_ probe: Probe, coordinator: ()) { probe.stop() }
+
+    final class Probe: NSView {
+        var action: () -> Void = {}
+        private var monitor: Any?
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            stop()
+            guard window != nil, !UISnapshots.active else { return }
+            monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+                guard let self, event.window === self.window, self.isEscape(event) else { return event }
+                self.action()
+                return nil
             }
-            .padding(.top, Space.s)
-        } label: {
-            Text(L("整理改了什么", "What clean-up changed"))
-                .textStyle(.body)
-                .foregroundStyle(Sheet.secondary)
+        }
+
+        func stop() {
+            if let monitor { NSEvent.removeMonitor(monitor) }
+            monitor = nil
+        }
+
+        private func isEscape(_ event: NSEvent) -> Bool {
+            let modifiers = event.modifierFlags.intersection(.deviceIndependentFlagsMask).subtracting([.capsLock, .numericPad, .function])
+            guard event.keyCode == 53, modifiers.isEmpty else { return false }
+            guard let text = window?.firstResponder as? NSTextView else { return true }
+            return !text.hasMarkedText() && !(text.delegate is NSSearchField)
         }
     }
 }
 
-/// Esc stops the trial, wherever the page's focus is.
-private struct StopKey: View {
-    let action: () -> Void
-
-    var body: some View {
-        BackKeys(yieldsEscape: false, onlyEscape: true, action: action).accessibilityHidden(true)
-    }
-}
-
-/// One page's trial: its text, the one under way, and what the last one gave. All of it goes with the page.
+/// One pane's trial: its texts, the one under way, and what the last one gave. All of it goes with the pane.
 @MainActor
 final class TrialModel: ObservableObject {
     struct Shown {
         let answer: Trial.Answer
-        /// What it was made with (`TryIt.recipe`); nil in the pictures, where it's never out of date.
+        /// What it was made with (`ModeStage.recipe`); nil in the pictures, where it's never out of date.
         let recipe: [String]?
         /// What the mode takes in a dictation and a trial doesn't read.
         let context: ModeContext
@@ -387,46 +556,104 @@ final class TrialModel: ObservableObject {
         var said: String? = nil
     }
 
-    /// The field is as tall as its text, from two lines to eight, then scrolls.
-    nonisolated static let fieldLines: ClosedRange<Int> = 2...8
+    /// The field is as tall as its text up to eight lines, then scrolls.
+    nonisolated static let fieldLines: ClosedRange<Int> = 1...8
 
     /// What the pictures show as the result of a trial (`modes-mode-try-<lang>.png`, `modes-dictate-<lang>.png`): no request is
     /// made for them.
-    nonisolated(unsafe) static var sample: (text: String, shown: Shown)?
+    nonisolated(unsafe) static var picture: (text: String, shown: Shown)?
 
     @Published var text: String
+    /// Edit selection: the text selected.
+    @Published var selected: String
+    /// Ask: the question before this one, and its answer.
+    @Published private(set) var earlier: StageTurn?
+    /// What stands on the stage before the first trial; nil: nothing of its own to show.
+    @Published private(set) var sample: ModeSample?
     @Published private(set) var isRunning = false
     @Published private(set) var shown: Shown?
     /// Why the last one gave nothing.
     @Published private(set) var problem: String?
     private var task: Task<Void, Never>?
 
-    init() {
+    /// Starts with `sample`; without one (a mode of the speaker's own that has no example) with their last dictation.
+    init(_ sample: ModeSample?, after earlier: ModeSample? = nil) {
+        self.sample = sample
+        self.earlier = earlier.map { StageTurn(said: $0.said, got: $0.got) }
+        selected = sample?.selected ?? ""
         if UISnapshots.active {
             // The pictures don't depend on what History holds.
-            text = Self.sample?.text ?? UiLines.trialSampleRaw
-            shown = Self.sample?.shown
+            text = Self.picture?.text ?? sample?.said ?? UiLines.trialSampleRaw
+            shown = Self.picture?.shown
         } else {
-            text = TrySample.text(HistoryStore.shared.records.lazy.map {
-                TrySample.Candidate(status: $0.status.pruningKind, kind: $0.kind, transcript: $0.rawText)
-            }, sample: UiLines.trialSampleRaw)
+            text = sample?.said ?? Self.lastDictation
         }
     }
 
-    func run(_ mode: CustomMode?, recipe: [String], with controller: SessionController) {
+    /// The sample stands as it was: what's on the right is what comes of what's on the left.
+    var isSample: Bool {
+        guard let sample else { return false }
+        return text == sample.said && selected == sample.selected ?? ""
+    }
+
+    /// Another sample for the same pane (Translate, into another language); what was typed or tried stays.
+    func show(_ new: ModeSample) {
+        let untouched = isSample
+        sample = new
+        guard untouched, shown == nil, !isRunning else { return }
+        text = new.said
+        selected = new.selected ?? ""
+    }
+
+    /// Puts `said` in the field, alone: no sample, no question before it, no result.
+    func fill(_ said: String, selected: String = "") {
+        stop()
+        sample = nil
+        earlier = nil
+        shown = nil
+        problem = nil
+        text = said
+        self.selected = selected
+    }
+
+    // MARK: The speaker's own words (WO-178)
+
+    /// The last dictation as it was said, or the page's own sentence while there's none.
+    static var lastDictation: String { TrySample.text(candidates, sample: UiLines.trialSampleRaw) }
+
+    /// What went in for it, which is what one would select and change.
+    static var lastInsertion: String { TrySample.selection(candidates, sample: ModeSamples.edit.selected ?? "") }
+
+    /// Whether History has a dictation to start with.
+    static var hasDictation: Bool { !TrySample.text(candidates, sample: "").isEmpty }
+
+    private static var candidates: some Sequence<TrySample.Candidate> {
+        HistoryStore.shared.records.lazy.map {
+            TrySample.Candidate(status: $0.status.pruningKind, kind: $0.kind, transcript: $0.rawText, text: $0.outputText)
+        }
+    }
+
+    // MARK: Running
+
+    func run(_ kind: TrialKind, recipe: [String], with controller: SessionController) {
         guard !isRunning else { return }
         isRunning = true
         problem = nil
         let said = text
         task = Task { [weak self] in
-            let outcome = await controller.trial(said, mode: mode)
-            // Stopped, or the page is gone: another one may be under way.
+            let outcome = await controller.trial(said, as: kind)
+            // Stopped, or the pane is gone: another one may be under way.
             guard !Task.isCancelled else { return }
             var changes: [CleanupDiff.Segment] = []
-            if mode == nil, case let .answered(answer) = outcome { changes = await Self.changes(from: said, to: answer.text) }
+            if case .cleanUp = kind, case let .answered(answer) = outcome { changes = await Self.changes(from: said, to: answer.text) }
             guard !Task.isCancelled, let self else { return }
-            self.finish(outcome, of: said, recipe: recipe, context: mode?.context ?? .nothing, changes: changes)
+            self.finish(outcome, of: said, recipe: recipe, context: Self.context(of: kind), changes: changes)
         }
+    }
+
+    private static func context(of kind: TrialKind) -> ModeContext {
+        if case let .mode(mode) = kind { return mode.context ?? .nothing }
+        return .nothing
     }
 
     /// History's comparison, which is bounded (`CleanupDiff.maxCells`); empty when it's too long to compare.

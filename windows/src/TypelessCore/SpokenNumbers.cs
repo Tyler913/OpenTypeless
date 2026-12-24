@@ -345,7 +345,7 @@ internal static class SpokenNumbers
 
     private static int HanDigit(int c) => c switch
     {
-        '零' or '〇' => 0, '一' => 1, '二' or '两' or '兩' => 2, '三' => 3, '四' => 4, '五' => 5, '六' => 6, '七' => 7, '八' => 8, '九' => 9, _ => -1,
+        '零' or '〇' => 0, '一' or '幺' => 1, '二' or '两' or '兩' => 2, '三' => 3, '四' => 4, '五' => 5, '六' => 6, '七' => 7, '八' => 8, '九' => 9, _ => -1,
     };
 
     private static long HanFactor(int c) => c switch
@@ -391,6 +391,11 @@ internal static class SpokenNumbers
         var end = start;
         while (end < text.Length && (HanDigit(text[end]) >= 0 || HanFactor(text[end]) > 0)) end++;
         var number = new Number { Start = start, End = end, Spoken = true };
+        // 一三八零零一三八: a number read out one by one is its digits, however they're grouped.
+        if (end - start >= 2 && IsReadOut(text, start, end))
+        {
+            for (var i = start; i < end; i++) number.Digits += (char)('0' + HanDigit(text[i]));
+        }
         if (HanValue(text, start, end) is { } value)
         {
             number.Readings.Add([value * Unit]);
@@ -425,19 +430,29 @@ internal static class SpokenNumbers
         return number;
     }
 
-    /// <summary>The value of the characters: 三千五百, 一万二, 二〇二六; null when they aren't one number (七八百, 万一).</summary>
-    private static long? HanValue(int[] text, int start, int end)
+    private static bool IsReadOut(int[] text, int start, int end)
     {
-        var digits = true;
-        var zero = false;
         for (var i = start; i < end; i++)
         {
-            digits &= HanDigit(text[i]) >= 0;
-            zero |= HanDigit(text[i]) == 0;
+            if (HanDigit(text[i]) < 0) return false;
         }
-        if (digits)
+        return true;
+    }
+
+    /// <summary>The value of the characters: 三千五百, 一万二, 二〇二六; null when they aren't one number (七八百, 七八九, 万一).</summary>
+    private static long? HanValue(int[] text, int start, int end)
+    {
+        var zero = false;
+        var counts = end - start > 1;
+        for (var i = start; i < end; i++)
         {
-            if (end - start > 12 || (end - start == 2 && !zero)) return null;
+            zero |= HanDigit(text[i]) == 0;
+            counts &= i == start || HanDigit(text[i]) == HanDigit(text[i - 1]) + 1;
+        }
+        if (IsReadOut(text, start, end))
+        {
+            // 七八九个 is seven to nine, and 一二三 is counting.
+            if (end - start > 12 || (end - start == 2 && !zero) || (counts && !zero)) return null;
             long read = 0;
             for (var i = start; i < end; i++) read = read * 10 + HanDigit(text[i]);
             return read;
@@ -692,6 +707,148 @@ internal static class SpokenNumbers
         return numbers;
     }
 
+    // MARK: One number in other parts
+
+    /// <summary>
+    /// Whether the digits of the number at <paramref name="index"/> are there in other groups, with those beside it: "138 0013
+    /// 8000" is "13800138000" (WO-219). <paramref name="first"/> and <paramref name="last"/>: the numbers it's one of, itself
+    /// alone when nothing beside it is.
+    /// </summary>
+    internal static bool InGroups(List<Number> numbers, int index, int[] text, Lookup lookup, out int first, out int last)
+    {
+        (first, last) = (index, index);
+        if (numbers[index].Digits.Length == 0) return false;
+        while (first > 0 && index - first < 8 && AreBeside(numbers[first - 1], numbers[first], text)) first--;
+        while (last + 1 < numbers.Count && last - index < 8 && AreBeside(numbers[last], numbers[last + 1], text)) last++;
+        for (var from = first; from <= index; from++)
+        {
+            for (var to = index; to <= last; to++)
+            {
+                if (to > from && lookup.HasDigits(string.Concat(numbers.Skip(from).Take(to - from + 1).Select(number => number.Digits)))) return true;
+            }
+        }
+        // Too short for a number in groups: two of their own.
+        if (numbers.Skip(first).Take(last - first + 1).Sum(number => number.Digits.Length) < 7) (first, last) = (index, index);
+        return false;
+    }
+
+    private static bool AreBeside(Number one, Number other, int[] text)
+    {
+        if (one.Digits.Length == 0 || other.Digits.Length == 0 || other.Start - one.End is < 1 or > 3) return false;
+        for (var i = one.End; i < other.Start; i++)
+        {
+            if (!IsSpace(text[i]) && text[i] is not ('-' or '.' or ',' or '/' or '(' or ')' or '·' or '、')) return false;
+        }
+        return true;
+    }
+
+    /// <summary>A unit's words, and those of one that has <c>Ratio</c> of it.</summary>
+    private static readonly (long Ratio, string[] Small, string[] Large)[] Scales =
+    [
+        (60, ["seconds", "second", "secs", "sec", "sekunden", "secondes", "segundos", "секунд", "秒", "초"],
+             ["minutes", "minute", "mins", "min", "minuten", "minutos", "minuto", "минуты", "минут", "分钟", "分", "분"]),
+        (60, ["minutes", "minute", "mins", "min", "minuten", "minutos", "минут", "分钟", "分", "분"],
+             ["hours", "hour", "hrs", "hr", "h", "stunden", "stunde", "heures", "heure", "horas", "hora", "час", "часа", "часов", "个小时", "小时",
+              "个钟头", "钟头", "時間", "시간"]),
+        (24, ["hours", "hour", "hrs", "stunden", "heures", "horas", "часов", "часа", "个小时", "小时", "時間", "시간"],
+             ["days", "day", "tage", "tagen", "tag", "jours", "jour", "días", "día", "dias", "dia", "дня", "дней", "день", "天", "日"]),
+        (7, ["days", "tage", "tagen", "jours", "días", "dias", "дней", "天", "日"],
+            ["weeks", "week", "wochen", "woche", "semaines", "semaine", "semanas", "semana", "недели", "недель", "个星期", "星期", "周", "週間"]),
+        (12, ["months", "month", "monate", "monaten", "mois", "meses", "месяцев", "个月", "か月", "ヶ月", "개월"],
+             ["years", "year", "jahre", "jahren", "jahr", "ans", "an", "años", "año", "anos", "ano", "года", "лет", "год", "年", "년"]),
+    ];
+
+    /// <summary>What's said in the place of the point: "19 dollars 99", 3块5, 1米75.</summary>
+    private static readonly string[] InPlaceOfPoint =
+    [
+        "dollars", "dollar", "bucks", "pounds", "euros", "euro", "francs", "franken", "pesos", "reais", "meters", "metres", "meter", "mètres",
+        "mètre", "metros", "块", "塊", "元", "米",
+    ];
+
+    /// <summary>What's said before an hour that hasn't come yet: "quarter to 8" and "halb 8" are 7:45 and 7:30.</summary>
+    private static readonly string[] BeforeHour =
+        ["quarter to", "quarter till", "quarter of", "viertel vor", "dreiviertel", "halb", "para as", "差一刻", "差五分", "差十分", "差5分", "差10分"];
+
+    /// <summary>What's said after one: "9 heures moins le quart".</summary>
+    private static readonly string[] LessThanHour = ["moins", "heures moins", "h moins", "menos"];
+
+    /// <summary>What makes a number half a one more.</summary>
+    private static readonly string[] AndHalf =
+        ["and a half", "einhalb", "et demi", "et demie", "y medio", "y media", "e meio", "e meia", "个半", "半", "年半", "天半", "小时半", "時間半"];
+
+    /// <summary>
+    /// Whether the number at <paramref name="index"/> is there in other units, with the one beside it that it goes with (WO-219):
+    /// "1 hour 20" is "80 minutes", and the other way round; 3个半小时 is 210 分钟, "19 dollars 99" is $19.99, "quarter to 8" is 7:45.
+    /// </summary>
+    internal static bool InOtherUnits(List<Number> numbers, int index, int[] text, Lookup lookup)
+    {
+        var number = numbers[index];
+        if (Whole(number) is not { } value) return false;
+        if (AndHalf.Any(half => FollowsAt(text, number.End, half) >= 0) && lookup.HasAny(value * Unit + Unit / 2)) return true;
+        if (value <= 24 && lookup.HasAny((value - 1) * Unit)
+            && (After(text, UnitStart(number, text), LessThanHour) >= 0
+                || BeforeHour.Any(cue => LastEnd(text, cue, Math.Max(0, number.Start - 14), number.Start) is >= 0 and var at && number.Start - at <= 1))) return true;
+        // "19 dollars 99": 19.99, for the 19 and for the 99.
+        bool IsWithPoint(Number one, Number other) =>
+            Whole(one) is { } units && Whole(other) is { } part and < 100 && After(text, UnitStart(one, text), InPlaceOfPoint) is >= 0 and var end
+            && other.Start - end is >= 0 and <= 5
+            && (lookup.HasAny(units * Unit + part * 10) || (part < 10 && lookup.HasAny(units * Unit + part * 100)));
+        if ((index + 1 < numbers.Count && IsWithPoint(number, numbers[index + 1])) || (index > 0 && IsWithPoint(numbers[index - 1], number))) return true;
+        foreach (var (ratio, small, large) in Scales)
+        {
+            // "80 minutes": 1 hour and 20.
+            if (After(text, UnitStart(number, text), small) >= 0 && value > ratio && lookup.HasParts(value / ratio, value % ratio, large)) return true;
+            // "3 hours 20": 200 minutes, for the 3.
+            if (After(text, UnitStart(number, text), large) is >= 0 and var unitEnd && index + 1 < numbers.Count && Whole(numbers[index + 1]) is { } rest && rest < ratio
+                && numbers[index + 1].Start - unitEnd <= 5 && lookup.HasExactly(value * ratio + rest)) return true;
+            // And for the 20.
+            if (value >= ratio) continue;
+            var before = index > 0 ? numbers[index - 1] : null;
+            if (before != null && Whole(before) is { } more && After(text, UnitStart(before, text), large) is >= 0 and var end && number.Start - end is >= 0 and <= 5
+                && lookup.HasExactly(more * ratio + value)) return true;
+            // "An hour and 20 minutes": the one is said without a number.
+            var from = Math.Max(before?.End ?? 0, number.Start - 14);
+            if (large.Any(word => LastEnd(text, word, from, number.Start) is >= 0 and var at && number.Start - at <= 5)
+                && lookup.HasExactly(ratio + value)) return true;
+        }
+        return false;
+    }
+
+    /// <summary>The number's value when it's a plain whole one.</summary>
+    private static long? Whole(Number number) =>
+        number.Readings.Count > 0 && number.Readings[0] is [var value] && value > 0 && value % Unit == 0 && value < 100_000 * Unit ? value / Unit : null;
+
+    /// <summary>Where its unit may start, attached ("80min") or not.</summary>
+    private static int UnitStart(Number number, int[] text)
+    {
+        var at = number.End;
+        while (number.Digits.Length > 0 && at > number.Start && IsLetter(text[at - 1])) at--;
+        return at;
+    }
+
+    /// <summary>Where one of <paramref name="words"/> ends that follows <paramref name="end"/>, after a space or a hyphen or none; -1 without.</summary>
+    private static int After(int[] text, int end, string[] words) => words.Select(word => FollowsAt(text, end, word)).Max();
+
+    private static int FollowsAt(int[] text, int end, string word)
+    {
+        var at = end < text.Length && (IsSpace(text[end]) || text[end] == '-') ? end + 1 : end;
+        if (!StartsWith(text, at, word)) return -1;
+        var after = at + word.EnumerateRunes().Count();
+        return IsLetter(text[at]) && after < text.Length && IsLetter(text[after]) ? -1 : after;
+    }
+
+    /// <summary>Where <paramref name="word"/> last ends between the two places, a whole word; -1 without.</summary>
+    private static int LastEnd(int[] text, string word, int from, int to)
+    {
+        var length = word.EnumerateRunes().Count();
+        for (var i = to - length; i >= from; i--)
+        {
+            if (!StartsWith(text, i, word)) continue;
+            if (!IsLetter(text[i]) || ((i == 0 || !IsLetter(text[i - 1])) && (i + length >= text.Length || !IsLetter(text[i + length])))) return i + length;
+        }
+        return -1;
+    }
+
     // MARK: A text's numbers, to look one up
 
     /// <summary>What stands for a number, or for a part of one, in the languages an answer may be in.</summary>
@@ -744,6 +901,10 @@ internal static class SpokenNumbers
         private readonly HashSet<long> _values = [];
         private readonly bool _half, _quarter;
         private readonly string _digits;
+        /// <summary>From one number to another ("101–103"), when there aren't many between them.</summary>
+        private readonly List<(long From, long To)> _ranges = [];
+        private readonly HashSet<string> _words;
+        private readonly string _text;
 
         internal Lookup(int[] text)
         {
@@ -751,7 +912,14 @@ internal static class SpokenNumbers
             {
                 foreach (var reading in number.Readings) _values.UnionWith(reading);
             }
-            Read(text, null).ForEach(Add);
+            var written = Read(text, null);
+            written.ForEach(Add);
+            for (var i = 0; i + 1 < written.Count; i++)
+            {
+                if (written[i + 1].Start - written[i].End is < 1 or > 3 || Whole(written[i]) is not { } from || Whole(written[i + 1]) is not { } to
+                    || to <= from || to - from > 20) continue;
+                if (text[written[i].End..written[i + 1].Start].Any(c => c is '-' or '–' or '—' or '~')) _ranges.Add((from * Unit, to * Unit));
+            }
             foreach (var language in Languages)
             {
                 foreach (var number in Read(text, language).Where(n => n.Spoken)) Add(number);
@@ -761,6 +929,8 @@ internal static class SpokenNumbers
             for (var i = 0; i < text.Length; i++)
             {
                 if (IsDigit(text[i])) digits.Append((char)text[i]);
+                // 一三八 零零一三: read out one by one, in groups or not.
+                else if (HanDigit(text[i]) >= 0 && (IsDigitBeside(text, i, -1) || IsDigitBeside(text, i, 1))) digits.Append((char)('0' + HanDigit(text[i])));
                 // 三成 is 30 %.
                 if (text[i] == '成' && i > 0 && Tenths(text[i - 1]) is > 0 and var tenths) _values.Add(tenths * 10 * Unit);
                 if (!IsLetter(text[i])) continue;
@@ -769,6 +939,7 @@ internal static class SpokenNumbers
                 words.Add(Text(text, start, i + 1));
             }
             _digits = digits.ToString();
+            _words = words;
             foreach (var word in words)
             {
                 if (Meanings.TryGetValue(word, out var values)) _values.UnionWith(values.Select(v => v * Unit));
@@ -777,17 +948,26 @@ internal static class SpokenNumbers
                     if (Months[month].Contains(word)) _values.Add((month + 1) * Unit);
                 }
             }
-            var all = Text(text, 0, text.Length);
-            bool Has(string word) => IsCjk(char.ConvertToUtf32(word, 0)) ? all.Contains(word, StringComparison.Ordinal) : words.Contains(word);
+            var all = _text = Text(text, 0, text.Length);
             _half = Halves.Overlaps(words) || all.Contains('半');
             _quarter = Quarters.Overlaps(words) || all.Contains('刻');
             foreach (var (count, names) in Units)
             {
-                if (names.Any(Has)) _values.Add(count * Unit);
+                if (names.Any(HasWord)) _values.Add(count * Unit);
             }
             // "An hour and a half": the one goes without saying.
             if (_half) _values.UnionWith([Unit, Unit / 2, 30 * Unit, 50 * Unit, 6 * Unit]);
             if (_quarter) _values.UnionWith([Unit / 4, 3 * Unit / 4, 3 * Unit, 4 * Unit, 15 * Unit, 25 * Unit, 45 * Unit, 75 * Unit]);
+        }
+
+        private bool HasWord(string word) =>
+            IsCjk(char.ConvertToUtf32(word, 0)) ? _text.Contains(word, StringComparison.Ordinal) : _words.Contains(word);
+
+        private static bool IsDigitBeside(int[] text, int at, int step)
+        {
+            var i = at + step;
+            if (i >= 0 && i < text.Length && (IsSpace(text[i]) || text[i] == '-')) i += step;
+            return i >= 0 && i < text.Length && (HanDigit(text[i]) >= 0 || IsDigit(text[i]));
         }
 
         private static long Tenths(int c) => IsDigit(c) ? c - '0' : HanDigit(c);
@@ -797,12 +977,26 @@ internal static class SpokenNumbers
 
         /// <summary>Whether <paramref name="number"/> is in the text, in any way of writing it.</summary>
         internal bool Has(Number number) =>
-            number.Readings.Any(reading => reading.All(Has))
-            || (number.Digits.Length >= 4 && _digits.Contains(number.Digits.TrimStart('0'), StringComparison.Ordinal));
+            number.Readings.Any(reading => reading.All(Has)
+                                           // "1h20" is 80 minutes.
+                                           || (reading is [var hours, var minutes] && minutes < 60 * Unit && _values.Contains(hours * 60 + minutes)))
+            || HasDigits(number.Digits);
+
+        /// <summary>Whether <paramref name="digits"/>, four and more, are in the text one after another, however they're grouped.</summary>
+        internal bool HasDigits(string digits) => digits.Length >= 4 && _digits.Contains(digits.TrimStart('0'), StringComparison.Ordinal);
+
+        /// <summary>Whether <paramref name="value"/>, in thousandths, is there in any way of writing it.</summary>
+        internal bool HasAny(long value) => Has(value);
+
+        internal bool HasExactly(long whole) => _values.Contains(whole * Unit);
+
+        /// <summary>Whether <paramref name="whole"/> of a unit of <paramref name="words"/> and <paramref name="rest"/> of the smaller one are there; one may be "an hour".</summary>
+        internal bool HasParts(long whole, long rest, string[] words) =>
+            (_values.Contains(whole * Unit) || (whole == 1 && words.Any(HasWord))) && (rest == 0 || Has(rest * Unit));
 
         private bool Has(long value)
         {
-            if (_values.Contains(value)) return true;
+            if (_values.Contains(value) || _ranges.Any(range => value > range.From && value < range.To)) return true;
             // "Half a million."
             if (_half && value >= 1000 * Unit && _values.Contains(value * 2)) return true;
             // "An hour and a half" is 1.5.

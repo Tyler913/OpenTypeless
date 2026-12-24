@@ -744,7 +744,10 @@ struct HelpTip: View {
         Button(action: click) {
             Image(systemName: "questionmark.circle")
                 .font(.icon(IconSize.small))
-                .foregroundStyle(hovering || pinned ? .secondary : .tertiary)
+                // The token itself: the system's tertiary is a share of the colour it stands in, and in a line that is
+                // secondary already it came out at 1.4:1 (WO-223).
+                .foregroundStyle(hovering || pinned ? Sheet.primary : Sheet.secondary)
+                .textRect(revealed ? "? " + (topic ?? "") : "", measured: .help)
                 .contentShape(Rectangle().inset(by: -3))
         }
         .buttonStyle(.plain)
@@ -892,6 +895,8 @@ struct CardRow<Trailing: View>: View {
     let title: String
     var subtitle: String? = nil
     var help: String? = nil
+    /// The "?" is there without the pointer over the row too: what the row does can't be told without it (WO-223).
+    var showsHelp = false
     /// Whether the control takes the room the title leaves, up to its own maximum width (the Base URL field, WO-63),
     /// rather than its ideal width.
     var growsTrailing = false
@@ -934,7 +939,7 @@ struct CardRow<Trailing: View>: View {
                 .foregroundStyle(Sheet.primary)
                 .fixedSize(horizontal: false, vertical: true)
                 .fitProbe(title, .rowTitle)
-            if let help { HelpTip(text: help, topic: title, revealed: hovering) }
+            if let help { HelpTip(text: help, topic: title, revealed: hovering || showsHelp) }
         }
     }
 
@@ -998,7 +1003,7 @@ struct CardRow<Trailing: View>: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 5) {
                     Text(title).textStyle(.body).fitProbe(title, .body)
-                    if let help { HelpTip(text: help, topic: title, revealed: hovering) }
+                    if let help { HelpTip(text: help, topic: title, revealed: hovering || showsHelp) }
                 }
                 if let lineBeside {
                     Text(lineBeside)
@@ -1918,8 +1923,8 @@ struct SheetNumberField: View {
 
     var body: some View {
         HStack(spacing: Space.xs) {
-            TextField(title, value: clamped, format: .number)
-                .labelsHidden()
+            TextField("", value: clamped, format: .number)
+                .accessibilityLabel(title)
                 .textFieldStyle(.plain)
                 .multilineTextAlignment(.trailing)
                 .textStyle(.body, numeric: true)
@@ -2157,9 +2162,24 @@ struct BoundedList<Item: Identifiable, Row: View>: View {
     /// Every made row's height, for one that moves up among a long list's first (a word just starred, WO-200): the list's
     /// end is right at once. Not in the view's state, so scrolling draws nothing again.
     @State private var everyHeight = Heights()
+    /// The rows' texts folded for the search, once each (WO-215): folding is most of its work, the same at every keystroke.
+    @State private var folds = Folds()
 
     private final class Heights {
         var byID: [Item.ID: CGFloat] = [:]
+        /// The last row's made: what a long list's row is taken to be until it's made.
+        var last: CGFloat?
+    }
+
+    private final class Folds {
+        private var byID: [Item.ID: (key: String, folded: ListFilter.Folded)] = [:]
+
+        func folded(_ id: Item.ID, key: String) -> ListFilter.Folded {
+            if let known = byID[id], known.key == key { return known.folded }
+            let folded = ListFilter.Folded(key)
+            byID[id] = (key, folded)
+            return folded
+        }
     }
 
     private struct ScrollEdges: Equatable {
@@ -2176,7 +2196,12 @@ struct BoundedList<Item: Identifiable, Row: View>: View {
     private var shown: [Item] {
         guard let searchKey else { return items }
         let text = query ?? (searches ? ownQuery : "")
-        return ListFilter.filter(items, query: text, key: searchKey)
+        return ListFilter.filter(items, query: text, folded: { folds.folded($0.id, key: searchKey($0)) })
+    }
+
+    /// A row's height as far as it's known.
+    private func height(of id: Item.ID, isLong: Bool) -> CGFloat {
+        rowHeights[id] ?? everyHeight.byID[id] ?? (isLong ? everyHeight.last : nil) ?? RowMetrics.sheetMinHeight
     }
 
     var body: some View {
@@ -2187,7 +2212,7 @@ struct BoundedList<Item: Identifiable, Row: View>: View {
         let scrolls = natural > maxHeight + 1
         // Past its most, the list ends partway into a row, so the row cut by the edge says there is more (WO-64).
         let first = isLong ? shown.prefix(BoundedListMetrics.measured) : shown[...]
-        let cut = CGFloat(ListCut.height(rows: first.map { Double(rowHeights[$0.id] ?? everyHeight.byID[$0.id] ?? RowMetrics.sheetMinHeight) },
+        let cut = CGFloat(ListCut.height(rows: first.map { Double(height(of: $0.id, isLong: isLong)) },
                                          maxHeight: Double(maxHeight)))
         VStack(alignment: .leading, spacing: 0) {
             if searches {
@@ -2200,6 +2225,7 @@ struct BoundedList<Item: Identifiable, Row: View>: View {
                     ScrollView(.vertical) {
                         RowStack(isLong: isLong) {
                             ForEach(Array(shown.enumerated()), id: \.element.id) { index, item in
+                                let taken = height(of: item.id, isLong: isLong)
                                 VStack(alignment: .leading, spacing: 0) {
                                     if index > 0 || divided || searches { CardDivider() }
                                     row(item)
@@ -2207,9 +2233,12 @@ struct BoundedList<Item: Identifiable, Row: View>: View {
                                 .id(item.id)
                                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
                                     self.everyHeight.byID[item.id] = height
+                                    self.everyHeight.last = height
                                     // Scrolling a long list makes rows: only the first ones' heights are used.
                                     guard !isLong || index < BoundedListMetrics.measured else { return }
-                                    self.rowHeights[item.id] = height
+                                    // Drawn again only when the list was drawn with another height: a keystroke's new
+                                    // rows are as tall as the ones before (WO-215).
+                                    if (self.rowHeights[item.id] ?? taken) != height { self.rowHeights[item.id] = height }
                                 }
                             }
                             if shown.isEmpty, query == nil {
@@ -2285,6 +2314,72 @@ struct BoundedList<Item: Identifiable, Row: View>: View {
     }
 }
 
+/// What an empty field says, in the secondary colour (WO-223): a text of ours over the field, since SwiftUI draws a field's own
+/// `prompt:` as dark as something typed, whatever colour it's given (9.7:1 beside 5.3:1). Every field's goes through here, a
+/// `TextEditor`'s too, and `check_snapshots.py` measures it in the pictures. The field itself gets neither a title nor a
+/// prompt (`TextField("", …)`), which it would draw under this one.
+struct FieldPrompt: ViewModifier {
+    let prompt: String
+    /// What the field holds is nothing. What's in it before that knows (letters an input method is still composing, a number
+    /// that counts once it's finished) hides the prompt all the same.
+    let isEmpty: Bool
+    /// The prompt is the field's name, for VoiceOver ("Search dictations"); else it's told as a hint while the field is empty.
+    var isLabel = false
+    var alignment: Alignment = .leading
+    var insets = EdgeInsets()
+    /// The text's style, for a field that sets its own under this; nil: the one it's in.
+    var style: TextStyle? = nil
+    /// It may take several lines, as the field does.
+    var wraps = false
+    @FocusState private var focused: Bool
+    /// Whether the field's editor holds something, from the first key pressed in it on; nil at rest.
+    @State private var typed: Bool?
+
+    func body(content: Content) -> some View {
+        named(content)
+            .focused($focused)
+            .onReceive(NotificationCenter.default.publisher(for: NSText.didChangeNotification)) { note in
+                guard self.focused, let editor = note.object as? NSText else { return }
+                self.typed = !editor.string.isEmpty
+            }
+            .onChange(of: focused) { _, now in if !now { self.typed = nil } }
+            // Emptied or filled by something else than the keyboard: a ✕, a word added.
+            .onChange(of: isEmpty) { self.typed = nil }
+            .overlay(alignment: alignment) {
+                if !prompt.isEmpty, typed.map({ !$0 }) ?? isEmpty { shown.padding(insets) }
+            }
+    }
+
+    @ViewBuilder private func named(_ field: Content) -> some View {
+        if isLabel {
+            field.accessibilityLabel(prompt)
+        } else {
+            field.accessibilityHint(isEmpty ? prompt : "")
+        }
+    }
+
+    @ViewBuilder private var shown: some View {
+        if let style { text.textStyle(style) } else { text }
+    }
+
+    private var text: some View {
+        Text(prompt)
+            .foregroundStyle(Sheet.secondary)
+            .lineLimit(wraps ? nil : 1)
+            .textRect(prompt, measured: .prompt)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+}
+
+extension View {
+    /// What this field says while it's empty (see `FieldPrompt`). Before the field's own padding (`sheetField`), so it stands
+    /// where the text will.
+    func fieldPrompt(_ prompt: String, isEmpty: Bool, isLabel: Bool = false, alignment: Alignment = .leading) -> some View {
+        modifier(FieldPrompt(prompt: prompt, isEmpty: isEmpty, isLabel: isLabel, alignment: alignment))
+    }
+}
+
 /// A list's search field on a sheet (WO-51): a magnifier and the text on the control fill, the control's height and
 /// corners, an accent ring while it has the focus (as the vocabulary's add field), a ✕ that clears it, and Esc clears it.
 struct SheetSearchField: View {
@@ -2299,8 +2394,8 @@ struct SheetSearchField: View {
                 .font(.icon(IconSize.small, weight: .semibold))
                 .foregroundStyle(Sheet.secondary)
                 .accessibilityHidden(true)
-            TextField(prompt, text: $text, prompt: Text(prompt).foregroundStyle(Sheet.secondary))
-                .labelsHidden()
+            TextField("", text: $text)
+                .fieldPrompt(prompt, isEmpty: text.isEmpty, isLabel: true)
                 .textFieldStyle(.plain)
                 .textStyle(.body)
                 .foregroundStyle(Sheet.primary)

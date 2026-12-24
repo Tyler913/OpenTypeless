@@ -74,7 +74,8 @@ struct AboutMeCard: View {
 
     /// A field of one line.
     private func line(_ field: AboutMe.Field, text: Binding<String>) -> some View {
-        TextField("", text: text, prompt: Text(AboutMeText.example(field)).foregroundStyle(Sheet.secondary))
+        TextField("", text: text)
+            .fieldPrompt(AboutMeText.example(field), isEmpty: text.wrappedValue.isEmpty)
             .sheetField(lead: Metrics.lead)
     }
 

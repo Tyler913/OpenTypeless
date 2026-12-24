@@ -112,9 +112,11 @@ public enum SyncFolder {
     /// "aboutMe" (WO-186) is a collection of its own and not more of "settings": a version from before it keeps a
     /// collection it doesn't know as it is, but would take a setting it doesn't know for one removed there.
     /// "starred" (WO-196), the words to always get right, stands after "vocabulary", whose words they are: `plan` goes by
-    /// this order. "modes" and "modeOrder" (WO-199) are the speaker's own modes (`SyncFolderModes.swift`).
+    /// this order. "modes" and "modeOrder" (WO-199) are the speaker's own modes (`SyncFolderModes.swift`). "sites" (WO-209),
+    /// the websites with settings, are a collection of their own for the reason "aboutMe" is one, and not more of "profiles":
+    /// a version from before them would keep one there as an app's, and has nothing that runs it.
     public static let collections = ["vocabulary", "learned", "forgotten", "snippets", "profiles", "settings", "aboutMe", "starred",
-                                     "modes", "modeOrder"]
+                                     "modes", "modeOrder", "sites"]
     /// The clean-up preferences that are synced.
     public static let settingNames = ["extraInstructions", "styleNote"]
     /// How long a tombstone is kept: a computer that hasn't synced for longer may bring a removed entry back.
@@ -195,8 +197,9 @@ public enum SyncFolder {
         case "profiles":
             return ["name", "instructions", "polish", "strength", "pressEnter", "language", "layout", "modeID",
                     appField(platform)]
+        case "sites": return ["site", "instructions", "polish", "strength", "pressEnter", "language", "layout", "modeID"]
         case "settings", "aboutMe": return ["name", "value"]
-        case "modes": return ["id", "name", "instruction", "isOn", "context", "model", "modelProvider", "examples"]
+        case "modes": return ["id", "name", "instruction", "isOn", "context", "model", "modelProvider", "examples", "starter"]
         case "modeOrder": return ["ids"]
         default: return []
         }
@@ -232,6 +235,8 @@ public enum SyncFolder {
             return name
         case "modes":
             return text("id")
+        case "sites":
+            return text("site").flatMap { WebSite.host(ofApp: WebSite.prefix + $0) }
         case "modeOrder":
             return orderKey
         default:
@@ -303,6 +308,49 @@ public enum SyncFolder {
         return .object(object)
     }
 
+    /// A website's profile (WO-209) as the file keeps it: by its host, the same on every platform, with its overrides.
+    public static func siteValue(_ profile: AppProfile) -> SyncJSON {
+        var object = (try? JSONEncoder().encode(profile)).flatMap(SyncJSON.parse)?.object ?? [:]
+        for field in ["id", "app", "name"] { object[field] = nil }
+        object["site"] = .string(profile.site ?? "")
+        return .object(object)
+    }
+
+    /// What the file holds of the app profiles: "profiles", the apps', and "sites", the websites'.
+    public static func profileItems(_ profiles: [AppProfile], platform: String) -> Snapshot {
+        ["profiles": items("profiles", profiles.filter { !WebSite.isSite($0.app) }.map { profileValue($0, platform: platform) }),
+         "sites": items("sites", profiles.filter { WebSite.isSite($0.app) }.map { siteValue($0) })]
+    }
+
+    /// The profiles with what a sync brought in place of theirs: each keeps its place and its ID, one that's gone goes, a new
+    /// one comes last. nil for a collection that didn't change, whose profiles stay as they are, as does one that can't be
+    /// synced (no name and no app).
+    public static func mergedProfiles(_ current: [AppProfile], apps: [Item]?, sites: [Item]?, platform: String) -> [AppProfile] {
+        var result: [AppProfile?] = current
+        var added: [AppProfile] = []
+        func merge(_ items: [Item]?, _ collection: String, ofSites: Bool) {
+            guard let items else { return }
+            let places = current.indices.filter { WebSite.isSite(current[$0].app) == ofSites }
+            let values = places.map { ofSites ? siteValue(current[$0]) : profileValue(current[$0], platform: platform) }
+            var place: [String: Int] = [:]
+            for (index, key) in zip(places, keys(collection, values)) {
+                guard let key else { continue }
+                place[key] = index
+                result[index] = nil
+            }
+            for item in items {
+                let index = place[item.key]
+                let id = index.map { current[$0].id } ?? UUID().uuidString
+                let read = ofSites ? siteProfile(from: item.value, id: id) : profile(from: item.value, platform: platform, id: id)
+                guard let read else { continue }
+                if let index { result[index] = read } else { added.append(read) }
+            }
+        }
+        merge(apps, "profiles", ofSites: false)
+        merge(sites, "sites", ofSites: true)
+        return AppProfile.withUniqueIDs(result.compactMap { $0 } + added)
+    }
+
     /// `snapshot` with the modes its app profiles lost: until 3.23.0 a sync left out a profile's `modeID` and so took it off
     /// this computer, while `state`, what the last sync held, kept it. A profile without one takes that one back. For the
     /// first sync after the update only: later, a profile without a mode is one the speaker took it off.
@@ -328,14 +376,26 @@ public enum SyncFolder {
         return try? JSONDecoder().decode(AppProfile.self, from: SyncJSON.object(object).data)
     }
 
+    /// The website's profile a value is (WO-209), with `id`; nil when its host can't be read.
+    public static func siteProfile(from value: SyncJSON, id: String) -> AppProfile? {
+        guard let host = key("sites", value), var object = value.object else { return nil }
+        let site = WebSite.newProfile(host: host, id: id)
+        object["id"] = .string(id)
+        object["app"] = .string(site.app)
+        object["name"] = .string(site.name)
+        return try? JSONDecoder().decode(AppProfile.self, from: SyncJSON.object(object).data)
+    }
+
     /// Whether an entry is one this platform holds: a profile only with an app here (one made on the other platform for
-    /// an app this one hasn't seen stays in the file, untouched), a mode only when it can be one here. The modes' order is
-    /// never one more or one less.
+    /// an app this one hasn't seen stays in the file, untouched, and so does a website an older version wrote there), a
+    /// website only with a host this version can read, a mode only when it can be one here. The modes' order is never one more
+    /// or one less.
     static func appliesHere(_ collection: String, _ value: SyncJSON?, platform: String) -> Bool {
         switch collection {
         case "profiles":
             let app = value?[appField(platform)]?.string?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            return !app.isEmpty
+            return !app.isEmpty && !WebSite.isSite(app)
+        case "sites": return value.flatMap { key("sites", $0) } != nil
         case "modes": return mode(from: value) != nil
         case "modeOrder": return false
         default: return true
@@ -776,8 +836,10 @@ public enum SyncFolder {
         (Array(versions.prefix(keptListLimit)), max(0, versions.count - keptListLimit))
     }
 
-    /// What an entry is called in the list: the term, the snippet's trigger, the app's name, the setting's name.
+    /// What an entry is called in the list: the term, the snippet's trigger, the app's name, the website's host, the setting's
+    /// name.
     public static func keptName(_ collection: String, _ value: SyncJSON, key: String) -> String {
+        if collection == "sites" { return shortened(WebSite.shown(key)) }
         let field: String
         switch collection {
         case "vocabulary", "starred": field = "text"
@@ -813,7 +875,7 @@ public enum SyncFolder {
             return shortened(value["expansion"]?.string ?? "")
         case "settings", "aboutMe":
             return shortened(value["value"]?.string ?? "")
-        case "profiles":
+        case "profiles", "sites":
             var parts: [String] = []
             let instructions = (value["instructions"]?.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             if !instructions.isEmpty { parts.append(instructions) }

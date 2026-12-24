@@ -17,7 +17,12 @@ struct HistoryPage: View {
     @ObservedObject var settings: AppSettings
     let controller: SessionController
     @ObservedObject var files: FileTranscriber
+    /// The dictation to open on (WO-219), and what tells that the page has: selected, with its comparison open.
+    let wanted: HistoryEntryRequest?
+    let taken: () -> Void
     @State private var selection: DictationRecord.ID?
+    /// The request last taken, while its dictation is the one selected.
+    @State private var opened: HistoryEntryRequest?
     @State private var storageBytes: Int64?
     @State private var query = ""
     /// The filter chip chosen under the search field (WO-99); nil for All. A snapshot can open on one.
@@ -157,7 +162,11 @@ struct HistoryPage: View {
                 self.undoDelete()
                 return true
             }
+            openEntry(wanted)
         }
+        .modifier(HistoryEntryRequests(wanted: wanted, selection: selection,
+                                       asked: { self.openEntry(self.wanted) },
+                                       selected: { if self.selection != self.opened?.record { self.opened = nil } }))
         .pageUndoKeys(undoKeys)
         .onChange(of: history.records) {
             search.index(history.records)
@@ -172,6 +181,20 @@ struct HistoryPage: View {
         } message: {
             Text(exportFailure ?? "")
         }
+    }
+
+    /// Shows the dictation `request` asks for, its comparison open (WO-219): the search and the chip that may hide it go. One
+    /// that has gone meanwhile leaves the page as it is.
+    private func openEntry(_ request: HistoryEntryRequest?) {
+        guard let request else { return }
+        if history.records.contains(where: { $0.id == request.record }) {
+            query = ""
+            kindFilter = nil
+            opened = request
+            selection = request.record
+            detailAlone = true
+        }
+        taken()
     }
 
     // MARK: Panes (WO-114)
@@ -222,7 +245,8 @@ struct HistoryPage: View {
                                       }
                                       self.selection = id
                                   },
-                                  docked: docked)
+                                  docked: docked,
+                                  opening: opened?.record == record.id ? opened : nil)
                         .id(record.id)
                         .transition(.opacity)
                 } else {
@@ -453,7 +477,8 @@ struct HistoryPage: View {
     private var searchField: some View {
         HStack(spacing: Space.s) {
             Image(systemName: "magnifyingglass").foregroundStyle(Sheet.secondary)
-            TextField(L("搜索听写内容", "Search dictations"), text: $query)
+            TextField("", text: $query)
+                .fieldPrompt(L("搜索听写内容", "Search dictations"), isEmpty: query.isEmpty, isLabel: true)
                 .textFieldStyle(.plain)
                 .focused($searchFocused)
                 .onReceive(NotificationCenter.default.publisher(for: .historySearchFocus)) { _ in searchFocused = true }
@@ -679,6 +704,7 @@ struct HistoryPage: View {
                                           play: { record in self.play(record) },
                                           undo: { self.undoDelete() },
                                           open: opens ? { self.detailAlone = true } : nil))
+                .onChange(of: opened) { if let opened { proxy.scrollTo(opened.record) } }
             }
         }
     }
@@ -1068,6 +1094,8 @@ private struct HistoryDetail: View {
     /// The action bar under the text's last line rather than floating over it (WO-114): the panes are compact (the list
     /// narrowed, or one at a time), where a floating bar covered the comparison.
     var docked = false
+    /// The request it was opened by (WO-219): its comparison opens, whatever was left closed, and that isn't kept.
+    var opening: HistoryEntryRequest?
     @State private var showSpoken = false
     @State private var showRaw = false
     /// The earlier versions a Redo kept (WO-142): always closed at first (WO-174), open in the picture that shows them.
@@ -1081,6 +1109,8 @@ private struct HistoryDetail: View {
     @State private var redoRunning = false
     /// What clean-up changed, as it was left for the last dictation, on this computer (WO-174, `HistoryChangesOpen`).
     @State private var showChanges = HistoryChangesOpen.saved
+    /// It's opening for `opening`, not by a click on it.
+    @State private var openedForRequest = false
     /// A long comparison shows once the dictation's text is on screen (WO-174): at once in the snapshots, so a picture
     /// never catches it half-way.
     @State private var comparisonReady = UISnapshots.active
@@ -1192,7 +1222,7 @@ private struct HistoryDetail: View {
                             Banner(symbol: "exclamationmark.triangle.fill", color: .orange, text: error) { EmptyView() }
                         } else if let fault = record.modeFault.flatMap({ ModeFault(rawValue: $0) }) {
                             // WO-205: what the capsule said when it went in, quieter than an error.
-                            Banner(symbol: "exclamationmark.circle", color: .gray, text: fault.note) { EmptyView() }
+                            Banner(symbol: "exclamationmark.circle", color: .gray, text: fault.note(missing: record.modeMissing)) { EmptyView() }
                         }
                         if let progress = files.progress[record.id] {
                             VStack(alignment: .leading, spacing: 8) {
@@ -1321,7 +1351,14 @@ private struct HistoryDetail: View {
             guard !Task.isCancelled else { return }
             comparisonReady = true
         }
-        .onChange(of: showChanges) { HistoryChangesOpen.saved = showChanges }
+        .onChange(of: showChanges) {
+            if openedForRequest { openedForRequest = false } else { HistoryChangesOpen.saved = showChanges }
+        }
+        .onChange(of: opening, initial: true) {
+            guard opening != nil, !showChanges else { return }
+            openedForRequest = true
+            showChanges = true
+        }
         .alert(L("无法保存录音", "Couldn't save the recording"), isPresented: Binding(get: { saveFailure != nil }, set: { if !$0 { saveFailure = nil } })) {
             Button(L("好", "OK")) {}
         } message: {
@@ -2377,6 +2414,28 @@ private enum CleanupView: Hashable {
             texts.append(text)
         }
         return HistorySearchIndex.Document(id: record.id, texts: texts)
+    }
+}
+
+/// History asked to open on a dictation (WO-219), each time anew.
+struct HistoryEntryRequest: Equatable {
+    let record: DictationRecord.ID
+    private let id = UUID()
+
+    init(record: DictationRecord.ID) { self.record = record }
+}
+
+/// Follows what History is asked to open on, and what's selected (WO-219), out of the page's own long body.
+private struct HistoryEntryRequests: ViewModifier {
+    let wanted: HistoryEntryRequest?
+    let selection: DictationRecord.ID?
+    let asked: () -> Void
+    let selected: () -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: wanted) { asked() }
+            .onChange(of: selection) { selected() }
     }
 }
 

@@ -15,8 +15,8 @@ namespace OpenTypeless.UI;
 
 /// <summary>
 /// Settings for particular apps (see <see cref="AppProfile"/>), on the quiet sheet (round 11 §4): one column. "App
-/// profiles" starts with the row that adds one, then each app as a row between hairlines: its own icon (it identifies the
-/// app), its name and what it changes on one line. Clicking a row folds its settings open under it, set in as a fold's
+/// profiles" starts with the rows that add an app and a website (WO-209), then each as a row between hairlines: the app's
+/// own icon (it identifies the app) or a website's globe, its name and what it changes on one line. Clicking a row folds its settings open under it, set in as a fold's
 /// rows are, one app at a time. There are none until the user adds one. Below them, the recommended settings for common
 /// apps (see <see cref="RecommendedApps"/>) and the apps they cover. As macOS' AppsPage.
 /// </summary>
@@ -36,8 +36,8 @@ public sealed class AppsPage : PageBase
     /// opened again later). Read and written on the UI thread only.
     /// </summary>
     private static string? s_reopen;
-    /// <summary>The rows as drawn, top to bottom, with each profile's ID, for the focus after a removal or an Undo (WO-83).</summary>
-    private readonly List<(string Id, Control Row)> _rows = [];
+    /// <summary>The profiles as drawn, top to bottom, for the focus after a removal or an Undo (WO-83).</summary>
+    private readonly List<string> _drawn = [];
     private Control? _addRow;
     /// <summary>The open app's settings, while one is open.</summary>
     private AppProfileFold? _fold;
@@ -72,22 +72,24 @@ public sealed class AppsPage : PageBase
         var section = new CardSection { Title = ProfilesTitle };
         _addRow = AddRow();
         section.Body.Add(_addRow);
-        _rows.Clear();
+        section.Body.Add(WebsiteRow());
+        _drawn.Clear();
         _fold = null;
         // WO-51: the apps in a list that scrolls inside the panel past a few rows, with room for one open and a search
         // field over it once there are enough, so forty apps don't run the column down the page (as macOS).
         var list = new BoundedList(L("搜索应用", "Search apps"), BoundedList.TallMaxHeight);
+        Control? openRow = null;
         foreach (var profile in _settings.AppProfiles)
         {
-            var open = profile.Id == _expanded;
-            var row = ProfileRow(profile, open, out var summary);
-            _rows.Add((profile.Id, row));
+            _drawn.Add(profile.Id);
             var key = $"{profile.Name} {profile.App}";
-            if (!open)
+            if (profile.Id != _expanded)
             {
-                list.Add(row, key);
+                // WO-215: made as it comes near what can be seen, as the words' rows are.
+                list.Add(new BoundedList.LazyRow(profile.Id, "", RowHeight, _ => ProfileRow(profile, false, out var _)), key);
                 continue;
             }
+            var row = openRow = ProfileRow(profile, true, out var summary);
             // The row and its settings are one item of the list: the hairline over the row is the list's, the ones in
             // the fold start at its indent.
             var fold = new AppProfileFold(profile, changed =>
@@ -110,10 +112,14 @@ public sealed class AppsPage : PageBase
         if (_refocus is { } request)
         {
             _refocus = null;
-            if (request.Id is { } id) UndoFoot.RefocusAfterUndo(_rows.FirstOrDefault(r => r.Id == id).Row, request.How);
-            else UndoFoot.RefocusAfterRemoval(_rows.Select(r => r.Row).ToList(), request.Index, _addRow, request.How);
+            var id = request.Id ?? (_drawn.Count == 0 ? null : _drawn[Math.Clamp(request.Index, 0, _drawn.Count - 1)]);
+            var target = id == null ? _addRow : id == _expanded ? openRow : list.Make(id) as Control;
+            UndoFoot.FocusWhenReady(target, request.How);
         }
     }
+
+    /// <summary>About how tall an app's row is, a name and one line under it, until it's made.</summary>
+    private const double RowHeight = 48;
 
     private void Close()
     {
@@ -156,7 +162,7 @@ public sealed class AppsPage : PageBase
     /// </summary>
     private void Remove(AppProfile profile)
     {
-        var at = _rows.FindIndex(r => r.Id == profile.Id);
+        var at = _drawn.IndexOf(profile.Id);
         _refocus = (Math.Max(0, at), null, UndoFoot.HowFocused(null, XamlRoot));
         var removal = _settings.RemoveAppProfile(profile.Id);
         _expanded = null;
@@ -256,13 +262,16 @@ public sealed class AppsPage : PageBase
     /// <param name="summary">The row's line of what the app changes, which the open fold keeps up to date.</param>
     private Button ProfileRow(AppProfile profile, bool open, out TextBlock summary)
     {
-        var fallback = Monogram.Make(Monogram.Letters(profile.Name), Monogram.Hue(profile.Name), IconSide);
+        // A website's globe (WO-209): its own icon would have to be fetched.
+        FrameworkElement fallback = profile.Site != null
+            ? ProviderMark.GlyphTile(Glyphs.Globe, IconSide)
+            : Monogram.Make(Monogram.Letters(profile.Name), Monogram.Hue(profile.Name), IconSide);
         var icon = new Grid { Width = IconSide, Height = IconSide, VerticalAlignment = VerticalAlignment.Center, Children = { fallback } };
-        _ = AppProfileFold.ShowIcon(icon, fallback, profile.App, IconSide);
+        if (profile.Site == null) _ = AppProfileFold.ShowIcon(icon, fallback, profile.App, IconSide);
         summary = Ui.Text(AppProfileFold.Summary(profile, _settings.CustomModes), TextRole.Detail, Sheet.SecondaryBrush);
         var button = RowButton(RowContent(icon, Ui.Text(profile.Name, TextRole.RowTitle, Sheet.PrimaryBrush), summary, Chevron(open)));
-        // The app's name and what it matches (its executable) in the tooltip, as the fold's last row shows it quietly.
-        ToolTipService.SetToolTip(button, $"{profile.Name} ({profile.App})");
+        // The app's name and what it matches (its executable, a website's host) in the tooltip, as the fold's last row shows it quietly.
+        ToolTipService.SetToolTip(button, $"{profile.Name} ({profile.Site ?? profile.App})");
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, profile.Name);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(button, open ? L("已展开", "Expanded") : L("已收起", "Collapsed"));
         var id = profile.Id;
@@ -334,7 +343,14 @@ public sealed class AppsPage : PageBase
     /// </summary>
     private Button AddRow()
     {
-        var label = L("添加应用", "Add app");
+        var button = AddRowButton(L("添加应用", "Add app"), L("让某个应用用自己的设置，比如在 Slack 里说完直接发送", "Give an app its own settings, like sending right away in Slack"));
+        button.Click += (_, _) => _ = AppChooser.Show(button, _window.Hwnd, () => _settings.AppProfiles, Add);
+        return button;
+    }
+
+    /// <summary>What the two adding rows show: a "+" where the apps' icons stand, the title and what it's for.</summary>
+    private static Button AddRowButton(string label, string line)
+    {
         var plus = new Border
         {
             Width = IconSide,
@@ -349,12 +365,132 @@ public sealed class AppsPage : PageBase
         plus.Child = glyph;
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(plus, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
         var button = RowButton(RowContent(plus, Ui.Text(label, TextRole.RowTitle, Sheet.PrimaryBrush),
-            Ui.Text(L("让某个应用用自己的设置，比如在 Slack 里说完直接发送", "Give an app its own settings, like sending right away in Slack"),
-                    TextRole.Detail, Sheet.SecondaryBrush),
-            null));
+            Ui.Text(line, TextRole.Detail, Sheet.SecondaryBrush), null));
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, label);
-        button.Click += (_, _) => _ = AppChooser.Show(button, _window.Hwnd, () => _settings.AppProfiles, Add);
         return button;
+    }
+
+    /// <summary>
+    /// The second row (WO-209): "Add website", with a "?" at its end that says what the app asks a browser for and what it
+    /// keeps. A click folds one field open under it, which takes "mail.google.com" or a pasted address; what is wrong with
+    /// one is said under the field, and nothing is added. Enter adds, Esc closes. As macOS' AddWebsiteRow.
+    /// </summary>
+    private StackPanel WebsiteRow()
+    {
+        var label = L("添加网站", "Add website");
+        var button = AddRowButton(label, L("让某个网站用自己的设置，比如在 Gmail 里用更正式的语气", "Give a website its own settings, like a formal tone in Gmail"));
+        // The text stops short of the "?", which stands in the chevrons' column.
+        button.Padding = new Thickness(Space.S, Sheet.RowVerticalPadding, Space.S + IconSize.Medium + Space.M, Sheet.RowVerticalPadding); // spacing-exempt: the sheet's 5
+        var help = new HelpTip(
+            L("只要这里有网站，开始录音时，以及替你发送之前，会向最前面的浏览器要当前网页的地址，只取网站名（如 mail.google.com）用于这一次听写，无痕窗口也一样。它不写进日志和历史记录，也不会发送；浏览器不给地址时，就用浏览器自己的设置。",
+              "While you have a website here, the app asks the browser in front for its page's address as a recording starts, and again before it sends the text for you, and keeps only the site's name (mail.google.com) for that one dictation, in a private window too. It's never logged, kept in History or sent; a browser that doesn't give it uses its own settings."),
+            label)
+        {
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+
+        // One field's few letters: no pop-up of old entries, no spelling marks under an address.
+        var box = StylePage.SheetBox(new TextBox { PlaceholderText = "mail.google.com", IsSpellCheckEnabled = false, IsTextPredictionEnabled = false, Text = UISnapshots.WebsiteTyped ?? "" });
+        var add = Sheet.Prominent(L("添加", "Add"));
+        var error = Ui.Text("", TextRole.Caption, Palette.Brush(Tint.Orange), wrap: true);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(box, L("网址", "Website address"));
+        var line = new Grid
+        {
+            ColumnSpacing = Space.S,
+            ColumnDefinitions =
+            {
+                new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
+                new ColumnDefinition { Width = GridLength.Auto },
+            },
+            Children = { box, add },
+        };
+        Grid.SetColumn(add, 1);
+        var field = new StackPanel
+        {
+            Spacing = Space.XS,
+            Margin = new Thickness(IconSide + Space.M, Space.XS, 0, Space.S),
+            Children = { line, error },
+        };
+
+        void Say(WebSite.Problem? problem)
+        {
+            error.Text = problem is { } found ? WebsiteProblem(found) : "";
+            error.Visibility = problem is null ? Visibility.Collapsed : Visibility.Visible;
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(box, error.Text);
+        }
+        void Open(bool open)
+        {
+            field.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(button, open ? L("已展开", "Expanded") : L("已收起", "Collapsed"));
+            if (open) return;
+            // What was typed is forgotten.
+            box.Text = "";
+            Say(null);
+        }
+        void Submit()
+        {
+            if (string.IsNullOrWhiteSpace(box.Text)) return;
+            var (host, problem) = WebSite.Parse(box.Text);
+            if (host != null)
+            {
+                AddWebsite(host);
+                return;
+            }
+            Say(problem);
+            Announce(box, error.Text);
+        }
+
+        add.IsEnabled = !string.IsNullOrWhiteSpace(box.Text);
+        box.TextChanged += (_, _) =>
+        {
+            add.IsEnabled = !string.IsNullOrWhiteSpace(box.Text);
+            // The snapshots' text may still be told as a change once the box is up; what's said about it stays.
+            if (UISnapshots.WebsiteTyped == null) Say(null);
+        };
+        add.Click += (_, _) => Submit();
+        field.KeyDown += (_, e) =>
+        {
+            if (e.Key == Windows.System.VirtualKey.Escape)
+            {
+                e.Handled = true;
+                Open(false);
+                button.Focus(FocusState.Programmatic);
+            }
+            else if (e.Key == Windows.System.VirtualKey.Enter && ReferenceEquals(e.OriginalSource, box))
+            {
+                e.Handled = true;
+                Submit();
+            }
+        };
+        button.Click += (_, _) =>
+        {
+            var open = field.Visibility == Visibility.Collapsed;
+            Open(open);
+            if (open) box.Focus(FocusState.Programmatic);
+        };
+        Open(UISnapshots.WebsiteTyped != null);
+        // apps-website-error-<lang>.png: what the field says about a word no website is called.
+        if (UISnapshots.WebsiteTyped is { } typed) Say(WebSite.Parse(typed).Problem);
+        return new StackPanel { Children = { new Grid { Children = { button, help } }, field } };
+    }
+
+    /// <summary>What the field says about a text that names no website.</summary>
+    private static string WebsiteProblem(WebSite.Problem problem) => problem switch
+    {
+        WebSite.Problem.NotWeb => L("这不是网站的地址。可以填 mail.google.com 这样的地址。", "That isn't a website's address. Try one like mail.google.com."),
+        WebSite.Problem.Invalid => L("没有网站会叫这个名字，请检查有没有打错。", "No website can be called that. Check for a typo."),
+        _ => L("请填写完整的地址，例如 mail.google.com。", "Type the whole address, like mail.google.com."),
+    };
+
+    /// <summary>Settings for a website (WO-209), opened; one that has them already is opened as it is.</summary>
+    private void AddWebsite(string host)
+    {
+        _undo.Edited();
+        var profile = _settings.AddWebsite(host);
+        _expanded = profile.Id;
+        _refocus = (0, profile.Id, FocusState.Programmatic);
+        Render();
     }
 
     private void Add(RunningApp app)
@@ -490,7 +626,7 @@ internal sealed class AppProfileFold : UserControl
 
         // WO-135: what the dictation key runs here, first, since it decides what the other rows are for.
         var mode = Row(L("模式", "Mode"), ModeBox(onNewMode));
-        mode.Help = ModeHelp;
+        mode.Help = ModeHelp(profile);
         _strengthRow = Row(StrengthTitle, StrengthBox());
         var enter = Row(L("插入后自动回车", "Press Enter after inserting"),
                         OverrideBox(profile.PressEnter, _settings.PressEnterAfterInsert, value => Update(p => p with { PressEnter = value })));
@@ -500,7 +636,7 @@ internal sealed class AppProfileFold : UserControl
 
         // The app's own preferences: the title with its "?", and a field of a few lines under it. They go with the
         // clean-up and, since WO-141, with the mode that runs here, so the title names neither.
-        var heading = PreferencesTitle;
+        var heading = PreferencesTitle(profile);
         // WO-131: AcceptsReturn before Text. A TextBox that's single-line when its Text is set keeps only the first line.
         _instructions = new TextBox
         {
@@ -531,7 +667,7 @@ internal sealed class AppProfileFold : UserControl
             Children =
             {
                 title,
-                new HelpTip(PreferencesHelp, heading)
+                new HelpTip(PreferencesHelp(profile), heading)
                 { VerticalAlignment = VerticalAlignment.Center },
             },
         };
@@ -539,7 +675,7 @@ internal sealed class AppProfileFold : UserControl
 
         // The last row: what the profile matches (selectable) and Remove, quiet. The executable small and
         // in the secondary colour, as macOS (WO-192: in tertiary it was about 3.3:1).
-        var executable = Ui.Text(profile.App, TextRole.Detail, Sheet.SecondaryBrush);
+        var executable = Ui.Text(profile.Site ?? profile.App, TextRole.Detail, Sheet.SecondaryBrush);
         executable.IsTextSelectionEnabled = true;
         executable.TextTrimming = TextTrimming.CharacterEllipsis;
         executable.VerticalAlignment = VerticalAlignment.Center;
@@ -619,11 +755,15 @@ internal sealed class AppProfileFold : UserControl
     private AppProfileSummary.CleanUpLine CleanUpLine() =>
         AppProfileSummary.CleanUpLineOf(_profile, _settings.CustomModes, _settings.DefaultStrengthFor(_profile.App));
 
-    /// <summary>"Standard · as the app does", "Light · Chat", or "If “Email reply” can't run: Standard".</summary>
-    private static string LineSummary(AppProfileSummary.CleanUpLine line)
+    /// <summary>
+    /// "Standard · as the app does", "Light · Chat", or "If “Email reply” can't run: Standard". A website has no layout of
+    /// its own to follow, so Default is the natural one, by name.
+    /// </summary>
+    private static string LineSummary(AppProfileSummary.CleanUpLine line, bool site)
     {
         var said = line.Strength.DisplayName();
-        if (line.NamesLayout) said += " · " + (line.Layout is { } layout ? LayoutName(layout) : L("跟随应用", "as the app does"));
+        if (line.NamesLayout) said += " · " + (line.Layout is { } layout ? LayoutName(layout)
+                                                   : site ? LayoutName(TextLayout.Natural) : L("跟随应用", "as the app does"));
         return line.Mode is { } mode ? L($"“{mode.Name}”无法运行时：{said}", $"If “{mode.Name}” can't run: {said}") : said;
     }
 
@@ -679,15 +819,19 @@ internal sealed class AppProfileFold : UserControl
         var caption = running is { } mode ? CantRunCaption(mode) : null;
         _strengthRow.Subtitle = caption;
         _layoutRow.Subtitle = caption;
-        _line.Summary = LineSummary(CleanUpLine());
+        _line.Summary = LineSummary(CleanUpLine(), _profile.Site != null);
     }
 
     /// <summary>The preferences' title (WO-141: they go with the clean-up and with your modes).</summary>
-    internal static string PreferencesTitle => L("这个应用的偏好", "Preferences for this app");
+    private static string PreferencesTitle(AppProfile profile) => profile.Site != null
+        ? L("这个网站的偏好", "Preferences for this website")
+        : L("这个应用的偏好", "Preferences for this app");
 
-    private static string PreferencesHelp =>
-        L("只在这个应用里生效：整理时加在「风格」里的整理偏好之后，在这里用你的模式时也交给模式（模式的说明优先）。例如：「语气正式一些」「落款写 Sam」。",
-          "In this app only. They're added after your clean-up preferences under Style, and go with your mode when one runs here (its instruction wins). e.g. “Use a more formal tone”, “Sign off as Sam”.");
+    private static string PreferencesHelp(AppProfile profile) => profile.Site != null
+        ? L("只在这个网站上生效：整理时加在「风格」里的整理偏好之后，在这里用你的模式时也交给模式（模式的说明优先）。例如：「语气正式一些」「落款写 Sam」。",
+            "On this website only. They're added after your clean-up preferences under Style, and go with your mode when one runs here (its instruction wins). e.g. “Use a more formal tone”, “Sign off as Sam”.")
+        : L("只在这个应用里生效：整理时加在「风格」里的整理偏好之后，在这里用你的模式时也交给模式（模式的说明优先）。例如：「语气正式一些」「落款写 Sam」。",
+            "In this app only. They're added after your clean-up preferences under Style, and go with your mode when one runs here (its instruction wins). e.g. “Use a more formal tone”, “Sign off as Sam”.");
 
     /// <summary>The caption of the strength and the layout under a mode that runs (WO-141): they're for when it can't.</summary>
     internal static string CantRunCaption(CustomMode mode) => L($"“{mode.Name}”无法运行时", $"If “{mode.Name}” can't run");
@@ -750,9 +894,11 @@ internal sealed class AppProfileFold : UserControl
         _ => DictateName,
     };
 
-    private static string ModeHelp =>
-        L("在这个应用里按听写键时用哪个模式。选你的模式后，说的话按它的说明改写；模式删除或关闭后，照常整理。",
-          "What the dictation key does in this app. With one of your modes, what you say is rewritten as its instruction asks; if the mode is deleted or off, it's cleaned up as usual.");
+    private static string ModeHelp(AppProfile profile) => profile.Site != null
+        ? L("在这个网站上按听写键时用哪个模式。选你的模式后，说的话按它的说明改写；模式删除或关闭后，照常整理。",
+            "What the dictation key does on this website. With one of your modes, what you say is rewritten as its instruction asks; if the mode is deleted or off, it's cleaned up as usual.")
+        : L("在这个应用里按听写键时用哪个模式。选你的模式后，说的话按它的说明改写；模式删除或关闭后，照常整理。",
+            "What the dictation key does in this app. With one of your modes, what you say is rewritten as its instruction asks; if the mode is deleted or off, it's cleaned up as usual.");
 
     /// <summary>On, off, or the global setting (named with its current value).</summary>
     private static ComboBox OverrideBox(bool? value, bool global, Action<bool?> set)

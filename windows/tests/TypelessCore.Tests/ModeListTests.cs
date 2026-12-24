@@ -20,7 +20,7 @@ public class ModeListTests
     {
         foreach (var item in Cases("examples"))
         {
-            var starters = Strings(item!["starters"]).Select(name => new CustomModes.Starter(name, "Do " + name)).ToList();
+            var starters = Strings(item!["starters"]).Select(name => new CustomModes.Starter(name, name, "Do " + name)).ToList();
             var examples = ModeList.Examples(starters, Named(item["modes"]));
             Assert.Equal(starters.Select(s => (s.Name, s.Instruction)), examples.Select(e => (e.Name, e.Instruction)));
             Assert.True(Strings(item["added"]).SequenceEqual(examples.Where(e => e.IsAdded).Select(e => e.Name)), (string)item["name"]!);

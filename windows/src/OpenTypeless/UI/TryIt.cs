@@ -367,7 +367,7 @@ internal sealed class TryIt : UserControl
     private void ShowAnswer(TrialOutcome.Answered answer, string[]? recipe, ModeContext context, List<CleanupDiff.Segment>? changes)
     {
         _result.Text = _answer = answer.Text;
-        _fault.Text = answer.Fault?.Note() ?? "";
+        _fault.Text = answer.Fault?.Note(answer.Missing) ?? "";
         ShowChanges(changes);
         _shown = (recipe, Line(answer, context));
         _answered.Visibility = Visibility.Visible;

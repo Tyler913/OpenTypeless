@@ -142,11 +142,12 @@ public enum SnippetExpander {
         }
 
         var output = ""
+        let japanese = TranscriptJoiner.isJapanese([text])
         // The last character put out, as compared.
         var last: UInt32?
         // Appends a piece, with a space first where it meets an expansion and the two would otherwise run together.
         func append(_ piece: String, first: UInt32, final: UInt32, spaced: Bool) {
-            if spaced, let last, needsSpace(last, first) { output += " " }
+            if spaced, let last, needsSpace(last, first, japanese: japanese) { output += " " }
             output += piece
             last = final
         }
@@ -359,10 +360,12 @@ public enum SnippetExpander {
 
     // MARK: Joining
 
-    /// Two Latin words, or Chinese or Japanese next to a Latin word, spaced the way the clean-up writes them ("发到
-    /// name@example.com 吧"). Korean particles attach to the word before, so nothing goes in next to Hangul.
-    private static func needsSpace(_ a: UInt32, _ b: UInt32) -> Bool {
-        isLatinWord(a) && (isLatinWord(b) || isHanOrKana(b)) || isHanOrKana(a) && isLatinWord(b)
+    /// Two Latin words, or Chinese next to a Latin word, spaced the way the clean-up writes them ("发到 name@example.com 吧");
+    /// not Japanese (`TranscriptJoiner.spacedFromLatin`). Korean particles attach to the word before, so nothing goes in next to
+    /// Hangul.
+    private static func needsSpace(_ a: UInt32, _ b: UInt32, japanese: Bool) -> Bool {
+        if isLatinWord(a) { return isLatinWord(b) || TranscriptJoiner.spacedFromLatin(b, japanese: japanese) }
+        return isLatinWord(b) && TranscriptJoiner.spacedFromLatin(a, japanese: japanese)
     }
 
     // MARK: Characters
@@ -371,15 +374,7 @@ public enum SnippetExpander {
     // ranges, which join transcripts, leave out the supplementary planes).
 
     /// Han in every block (the supplementary planes too, e.g. 𠮷) and kana, where words aren't separated by spaces.
-    static func isHanOrKana(_ value: UInt32) -> Bool {
-        switch value {
-        case 0x3400...0x4DBF, 0x4E00...0x9FFF, 0xF900...0xFAFF, 0x20000...0x3FFFF, // Han
-             0x3040...0x30FF, 0x31F0...0x31FF, 0x1B000...0x1B16F, 0xFF66...0xFF9F: // kana
-            return true
-        default:
-            return false
-        }
-    }
+    static func isHanOrKana(_ value: UInt32) -> Bool { TranscriptJoiner.isHan(value) || TranscriptJoiner.isKana(value) }
 
     /// Hangul syllables and jamo, half-width ones too.
     static func isHangul(_ value: UInt32) -> Bool {

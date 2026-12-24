@@ -213,6 +213,8 @@ public sealed class HistoryPage : PageBase
     /// <summary>A dialog is open (one at a time: a second ShowAsync while one is open would throw).</summary>
     private bool _confirming;
     private string? _selection;
+    /// <summary>The dictation opened from the capsule's note (WO-219): its comparison is open, whatever was left closed, until another is shown.</summary>
+    private string? _opened;
     /// <summary>What the detail was built from, so it's only rebuilt when that changes.</summary>
     private (DictationRecord? Record, bool HasAudio, bool Idle, FileTranscription.Progress? Progress)? _shownDetail;
     /// <summary>The detail's progress line and bar while its file is under way, moved on in place as the file gets further.</summary>
@@ -1289,6 +1291,26 @@ public sealed class HistoryPage : PageBase
     }
 
     /// <summary>
+    /// Opens on the dictation <paramref name="id"/>, its comparison open (WO-219), also where the list and the detail go one
+    /// at a time. One that has gone meanwhile leaves the page as it is.
+    /// </summary>
+    public void OpenEntry(string id)
+    {
+        if (_history.Records.All(r => r.Id != id)) return;
+        _opened = id;
+        // Shown already, it's built again with its comparison open.
+        _shownDetail = null;
+        _detailAlone = true;
+        SelectRecord(id);
+        ShowPanes();
+        // The page may only just have been built: its list scrolls once it's laid out.
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (!_closed && _list.SelectedItem is { } item) _list.ScrollIntoView(item);
+        });
+    }
+
+    /// <summary>
     /// Selects the record <paramref name="id"/> and shows it: a follow-up's chip selects the conversation's first question
     /// (WO-97). A record the search hides clears the search first, so it shows.
     /// </summary>
@@ -1311,7 +1333,7 @@ public sealed class HistoryPage : PageBase
         {
             SelectAndShow();
         }
-        if (_list.SelectedItem is { } item) _list.ScrollIntoView(item);
+        if (_list.IsLoaded && _list.SelectedItem is { } item) _list.ScrollIntoView(item);
     }
 
     private void OnSelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -1340,6 +1362,7 @@ public sealed class HistoryPage : PageBase
             return;
         }
         _shownDetail = shown;
+        if (_opened != record?.Id) _opened = null;
         _detailProgress = null;
         // Its control goes with the detail it was in: another dictation selected, or none left.
         if (RecordingPlayer.Shared.RecordId is { } playing && playing != record?.Id) RecordingPlayer.Shared.Stop();
@@ -1720,11 +1743,12 @@ public sealed class HistoryPage : PageBase
         var title = RedoMenu.ChangesTitle(record);
         var holder = new Border();
         // The snapshots show it open and save nothing.
-        var starts = UISnapshots.Active || AppSettings.Shared.HistoryChangesOpen;
+        var starts = UISnapshots.Active || AppSettings.Shared.HistoryChangesOpen || _opened == record.Id;
         var first = true;
         return Disclosure(title, holder, starts, open =>
         {
             holder.Child = open ? CleanupChangesView(record, navigation) : null;
+            if (!first) _opened = null;
             if (!first && !UISnapshots.Active) AppSettings.Shared.HistoryChangesOpen = open;
             first = false;
         });
@@ -2690,7 +2714,7 @@ public sealed class HistoryPage : PageBase
         if (record.IsFile && record.SourceName is { } name) body.Children.Add(FileName(name));
         if (record.Error is { } error) body.Children.Add(new NoticeBar(Glyphs.Warning, Tint.Orange, error));
         // WO-205: what the capsule said when it went in, quieter than an error.
-        else if (ModeAnswerCheck.Parse(record.ModeFault) is { } fault) body.Children.Add(new NoticeBar(Glyphs.Warning, Tint.Gray, fault.Note()));
+        else if (ModeAnswerCheck.Parse(record.ModeFault) is { } fault) body.Children.Add(new NoticeBar(Glyphs.Warning, Tint.Gray, fault.Note(record.ModeMissing)));
         if (_files.Progress(record.Id) is { } progress)
         {
             var label = Ui.Text(progress.Label, TextRole.RowTitle, Sheet.SecondaryBrush);

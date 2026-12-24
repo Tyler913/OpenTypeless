@@ -20,9 +20,17 @@ import Testing
         let expected: [String]?
     }
 
+    struct StarterCase: Decodable {
+        let name: String
+        let starter: String?
+        let instruction: String
+        let sample: String?
+    }
+
     struct File: Decodable {
         let translations: [TranslationCase]
         let own: [OwnCase]
+        let starters: [StarterCase]
     }
 
     static func cases() throws -> File {
@@ -63,6 +71,49 @@ import Testing
             #expect(sample.map { [$0.said, $0.got] } == item.expected, "\(item.name)")
         }
         #expect(ModeSamples.own(examples: nil, trial: nil, starter: nil) == nil)
+    }
+
+    /// WO-223: a line of its own each, so the last one always has its place.
+    @Test func aResultsLinesFollowSharedCases() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let data = try Data(contentsOf: root.appendingPathComponent("testdata/mode-sample-cases.json"))
+        let file = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        for item in try #require(file["lines"] as? [[String: Any]]) {
+            let got = try #require(item["got"] as? String)
+            let lines = ModeSamples.lines(of: got)
+            let expected = try #require(item["lines"] as? [[Any]])
+            #expect(lines.map(\.text) == expected.compactMap { $0[0] as? String }, "\(got)")
+            #expect(lines.map(\.limit) == expected.compactMap { $0[1] as? Int }, "\(got)")
+        }
+    }
+
+    /// WO-223: a mode made from a starter keeps its sample once its instruction is another, after it's read again too.
+    @Test func aModeKeepsItsStartersSample() throws {
+        let starters = CustomModes.starters
+        #expect(starters.map(\.id) == ["email", "bullets", "meeting", "formal", "prompt", "commit"])
+        for item in try Self.cases().starters {
+            var instruction = item.instruction
+            if instruction.hasPrefix("=") {
+                instruction = try #require(starters.first { $0.id == item.instruction.dropFirst() }).instruction
+            }
+            let mode = CustomMode(id: "x", name: "X", instruction: instruction, starter: item.starter)
+            let wanted = starters.first { $0.id == item.sample }.map { ModeSample(said: $0.said, got: $0.wanted) }
+            #expect(ModeSamples.starter(of: mode) == wanted, "\(item.name)")
+        }
+        for starter in starters {
+            let made = CustomMode(id: "x", name: starter.name, instruction: starter.instruction)
+            // Its name alone changes nothing; the first letter typed in the instruction notes it, the next ones leave it.
+            #expect(CustomModes.edited(made, name: "Another", instruction: starter.instruction, existing: [made]).mode.starter == nil)
+            let first = CustomModes.edited(made, name: starter.name, instruction: starter.instruction + " B", existing: [made]).mode
+            let edited = CustomModes.edited(first, name: starter.name, instruction: "Do something else.", existing: [first]).mode
+            #expect(edited.starter == starter.id)
+            let read = CustomModes.decode(CustomModes.encode([edited])).modes
+            #expect(read == [edited])
+            #expect(ModeSamples.starter(of: edited) == ModeSample(said: starter.said, got: starter.wanted))
+        }
+        let own = CustomMode(id: "x", name: "X", instruction: "Do as I say.")
+        #expect(CustomModes.edited(own, name: "X", instruction: starters[0].instruction, existing: [own]).mode.starter == nil)
     }
 
     /// A mode made from a starter has its sample while its instruction is the starter's, in every language.

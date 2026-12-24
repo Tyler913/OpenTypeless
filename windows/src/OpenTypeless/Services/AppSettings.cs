@@ -1419,6 +1419,13 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
         Reachable(UnreachableGlobalSettings.Applying(AppProfile.Matching(executable, AppProfiles), executable, RecommendationFor(executable)));
 
     /// <summary>
+    /// What a dictation started in the browser <paramref name="executable"/> on <paramref name="host"/> runs with (WO-209):
+    /// the website's settings; null when it has none, so the browser's own stay.
+    /// </summary>
+    public DictationSettings? DictationSettingsForSite(string? host, string? executable) =>
+        WebSite.Matching(host, AppProfiles) is { } site ? Reachable(UnreachableGlobalSettings.Applying(site, executable)) : null;
+
+    /// <summary>
     /// What a retry of a dictation made with the profile <paramref name="id"/> runs with: that profile's settings while it
     /// still exists, the global ones otherwise, with the strength recommended for <paramref name="recommendation"/> (the
     /// kind of app it was made in, as saved) while the recommended settings are on.
@@ -1455,6 +1462,16 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
         var profiles = AppProfiles;
         if (AppProfile.Matching(executable, profiles) is { } existing) return existing;
         var profile = new AppProfile { App = executable, Name = name };
+        AppProfiles = [.. profiles, profile];
+        return profile;
+    }
+
+    /// <summary>Adds settings for the website <paramref name="host"/> (WO-209, as <see cref="WebSite.Parse"/> gives it); one that has them already keeps them.</summary>
+    public AppProfile AddWebsite(string host)
+    {
+        var profiles = AppProfiles;
+        if (profiles.FirstOrDefault(p => p.Site == host) is { } existing) return existing;
+        var profile = WebSite.NewProfile(host);
         AppProfiles = [.. profiles, profile];
         return profile;
     }
@@ -1821,27 +1838,33 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
 
     /// <summary>
     /// What the sync folder shares (see <see cref="TypelessCore.SyncFolder"/>): the vocabulary with its pairs, learned and
-    /// forgotten terms, snippets, app settings, the clean-up preferences, About me (WO-186), the words to always get right
-    /// (WO-196) and the speaker's modes with their order, without their keys (WO-199). Never an API key.
+    /// forgotten terms, snippets, app settings and the websites' (WO-209), the clean-up preferences, About me (WO-186), the
+    /// words to always get right (WO-196) and the speaker's modes with their order, without their keys (WO-199). Never an
+    /// API key.
     /// </summary>
-    public Dictionary<string, List<SyncFolder.Item>> SyncSnapshot() => new(SyncFolder.ModeItems(SyncedModes))
+    public Dictionary<string, List<SyncFolder.Item>> SyncSnapshot()
     {
-        ["vocabulary"] = SyncFolder.Items("vocabulary", VocabularyList.Select(SyncFolder.VocabularyValue)),
-        ["learned"] = SyncFolder.Items("learned", LearnedTerms.Select(t => SyncFolder.LearnedValue(t.Term, t.HeardAs, t.Date))),
-        ["forgotten"] = SyncFolder.Items("forgotten", ForgottenTerms.Distinct().Order(StringComparer.Ordinal).Select(SyncFolder.ForgottenValue)),
-        ["snippets"] = SyncFolder.Items("snippets", Snippets.Select(s => SyncFolder.SnippetValue(s.Trigger, s.Expansion))),
-        ["profiles"] = SyncFolder.Items("profiles", AppProfiles.Select(p => SyncFolder.ProfileValue(p, SyncPlatform))),
-        ["settings"] = SyncFolder.Items("settings", [
-            SyncFolder.SettingValue("extraInstructions", ExtraInstructions),
-            SyncFolder.SettingValue("styleNote", StyleNote),
-        ]),
-        ["aboutMe"] = SyncFolder.Items("aboutMe", [
-            SyncFolder.AboutMeValue(AboutMeField.Name, AboutMeName),
-            SyncFolder.AboutMeValue(AboutMeField.SignOff, AboutMeSignOff),
-            SyncFolder.AboutMeValue(AboutMeField.Work, AboutMeWork),
-        ]),
-        ["starred"] = SyncFolder.Items("starred", StarredWords.Select(SyncFolder.StarredValue)),
-    };
+        var profiles = SyncFolder.ProfileItems(AppProfiles, SyncPlatform);
+        return new(SyncFolder.ModeItems(SyncedModes))
+        {
+            ["vocabulary"] = SyncFolder.Items("vocabulary", VocabularyList.Select(SyncFolder.VocabularyValue)),
+            ["learned"] = SyncFolder.Items("learned", LearnedTerms.Select(t => SyncFolder.LearnedValue(t.Term, t.HeardAs, t.Date))),
+            ["forgotten"] = SyncFolder.Items("forgotten", ForgottenTerms.Distinct().Order(StringComparer.Ordinal).Select(SyncFolder.ForgottenValue)),
+            ["snippets"] = SyncFolder.Items("snippets", Snippets.Select(s => SyncFolder.SnippetValue(s.Trigger, s.Expansion))),
+            ["profiles"] = profiles["profiles"],
+            [SyncFolder.Sites] = profiles[SyncFolder.Sites],
+            ["settings"] = SyncFolder.Items("settings", [
+                SyncFolder.SettingValue("extraInstructions", ExtraInstructions),
+                SyncFolder.SettingValue("styleNote", StyleNote),
+            ]),
+            ["aboutMe"] = SyncFolder.Items("aboutMe", [
+                SyncFolder.AboutMeValue(AboutMeField.Name, AboutMeName),
+                SyncFolder.AboutMeValue(AboutMeField.SignOff, AboutMeSignOff),
+                SyncFolder.AboutMeValue(AboutMeField.Work, AboutMeWork),
+            ]),
+            ["starred"] = SyncFolder.Items("starred", StarredWords.Select(SyncFolder.StarredValue)),
+        };
+    }
 
     /// <summary>
     /// Puts what a sync brought in place of what <paramref name="snapshot"/> held. A collection that didn't change is left
@@ -1892,21 +1915,9 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
             }
             Snippets = [.. synced, .. unsynced];
         }
-        if (Changed("profiles") is { } profileItems && _sampleProfiles is null)
-        {
-            var current = AppProfiles;
-            var ids = new Dictionary<string, string>();
-            var unsynced = new List<AppProfile>();
-            foreach (var (profile, key) in current.Zip(SyncFolder.Keys("profiles", current.Select(p => SyncFolder.ProfileValue(p, SyncPlatform)))))
-            {
-                if (key is null) unsynced.Add(profile);
-                else ids.TryAdd(key, profile.Id);
-            }
-            var synced = profileItems
-                .Select(i => SyncFolder.Profile(i.Value, SyncPlatform, ids.TryGetValue(i.Key, out var id) ? id : Guid.NewGuid().ToString().ToUpperInvariant()))
-                .OfType<AppProfile>();
-            AppProfiles = AppProfile.WithUniqueIds([.. synced, .. unsynced]);
-        }
+        var (apps, sites) = (Changed("profiles"), Changed(SyncFolder.Sites));
+        if (_sampleProfiles is null && (apps ?? sites) is not null)
+            AppProfiles = SyncFolder.MergedProfiles(AppProfiles, apps, sites, SyncPlatform);
         if (Changed("modes") is { } modeItems) ReplaceSyncedModes(SyncFolder.ModesFrom(modeItems), joined);
         if (Changed("settings") is { } settingItems)
         {

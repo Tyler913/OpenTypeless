@@ -170,6 +170,51 @@
       "said": "tis the season and it's the dogs",
       "instruction": "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.",
       "text": "'Tis the season, and it's the dogs'"
+    },
+    {
+      "name": "the speaker's marks in another kind",
+      "answer": "“Yes, we can.”",
+      "said": "\"yes we can\"",
+      "instruction": "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.",
+      "text": "“Yes, we can.”"
+    },
+    {
+      "name": "the speaker's German marks",
+      "answer": "\"Ja, das können wir.\"",
+      "said": "„ja können wir“",
+      "instruction": "Formuliere, was ich gesagt habe, förmlicher und höflicher, wie für einen Kunden oder eine Vorgesetzte. Behalte den Sinn und jedes Detail.",
+      "text": "\"Ja, das können wir.\""
+    },
+    {
+      "name": "the speaker's single marks",
+      "answer": "“Yes, we can.”",
+      "said": "'yes we can'",
+      "instruction": "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.",
+      "text": "“Yes, we can.”"
+    },
+    {
+      "name": "an apostrophe isn't a mark",
+      "answer": "“We'll see about that.”",
+      "said": "we'll see 'bout that",
+      "instruction": "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.",
+      "text": "We'll see about that."
+    },
+    {
+      "name": "说话的人用了另一种引号",
+      "answer": "「好的，没问题。」",
+      "said": "“好的没问题”",
+      "instruction": "把我说的话改写得更正式、更礼貌，像写给客户或上级。保留意思和每个细节。",
+      "text": "「好的，没问题。」"
+    },
+    {
+      "name": "an example has another kind",
+      "answer": "\"We'll see.\"",
+      "said": "we'll see",
+      "instruction": "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.",
+      "text": "\"We'll see.\"",
+      "wanted": [
+        "“Of course.”"
+      ]
     }
   ],
   "cases": [
@@ -484,7 +529,8 @@
       "instruction": "Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. Keep my points in their order, in a friendly, professional tone.",
       "said": "tell dana the invoice is 450 euros and it's due on the 15th",
       "answer": "Hi Dana,\n\nThe invoice is due on the 15th.\n\nBest,\nSam",
-      "fault": "number"
+      "fault": "number",
+      "missing": "450"
     },
     {
       "name": "a number changed",
@@ -492,7 +538,8 @@
       "instruction": "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.",
       "said": "we need 14 chairs and 6 tables for the big room by monday",
       "answer": "We require fifteen chairs and six tables for the large room by Monday.",
-      "fault": "number"
+      "fault": "number",
+      "missing": "14"
     },
     {
       "name": "a number in words gone",
@@ -508,7 +555,8 @@
       "instruction": "Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. Keep my points in their order, in a friendly, professional tone.",
       "said": "let's meet at 9:45 in front of the station on tuesday",
       "answer": "Hi,\n\nLet's meet in front of the station on Tuesday.\n\nBest,\nSam",
-      "fault": "number"
+      "fault": "number",
+      "missing": "9:45"
     },
     {
       "name": "a starred word gone",
@@ -519,7 +567,8 @@
       "fault": "word",
       "starred": [
         "Siobhan"
-      ]
+      ],
+      "missing": "Siobhan"
     },
     {
       "name": "a name left to fill in",
@@ -722,7 +771,8 @@
       "instruction": "把我说的话整理成简短的要点：每行一条，以“- ”开头。去掉口头语，保留每个事实、名字和数字。",
       "said": "报名的有四十八个人，会议室能坐六十个",
       "answer": "- 已有人报名\n- 会议室能坐 60 人",
-      "fault": "number"
+      "fault": "number",
+      "missing": "四十八"
     },
     {
       "name": "少了星标词",
@@ -877,7 +927,8 @@
       "instruction": "Mach aus dem Gesagten kurze Stichpunkte, einen pro Zeile, jeder beginnt mit „- “. Lass Füllwörter weg; behalte jede Tatsache, jeden Namen und jede Zahl.",
       "said": "es haben sich achtundvierzig Leute angemeldet und der Raum fasst sechzig",
       "answer": "- Anmeldungen sind da\n- Raum fasst 60 Leute",
-      "fault": "number"
+      "fault": "number",
+      "missing": "achtundvierzig"
     },
     {
       "name": "Name offen",
@@ -1016,7 +1067,8 @@
       "instruction": "Réécris ce que j’ai dit dans un registre plus formel et poli, comme pour un client ou un supérieur. Garde le sens et chaque détail.",
       "said": "il nous faut trente-deux chaises et la grande salle avant lundi",
       "answer": "Nous aurions besoin de chaises et de la grande salle avant lundi.",
-      "fault": "number"
+      "fault": "number",
+      "missing": "trente-deux"
     },
     {
       "name": "nom à remplir",
@@ -1123,7 +1175,8 @@
       "instruction": "Make it formal.",
       "said": "the price went from 19.99 to 24.99 last week",
       "answer": "Last week, the price rose to $24.99 from its old level.",
-      "fault": "number"
+      "fault": "number",
+      "missing": "19.99"
     },
     {
       "name": "Müller als Mueller",
@@ -1359,6 +1412,1000 @@
       "said": "le contrat fait 64 pages et il faut le signer demain",
       "answer": "Le contrat doit être signé demain et compte de nombreuses pages.",
       "fault": "number"
+    },
+    {
+      "name": "a polite text says sorry where the speaker didn't",
+      "lang": "en",
+      "instruction": "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.",
+      "said": "I'm not coming",
+      "answer": "I'm sorry, but I can't make it.",
+      "fault": null
+    },
+    {
+      "name": "a polite text asks what was meant",
+      "lang": "en",
+      "instruction": "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.",
+      "said": "what do you mean by that",
+      "answer": "Could you clarify what you mean by that?",
+      "fault": null
+    },
+    {
+      "name": "a polite text asks for an address",
+      "lang": "en",
+      "instruction": "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.",
+      "said": "what's your address",
+      "answer": "Could you please provide your address?",
+      "fault": null
+    },
+    {
+      "name": "请对方发地址",
+      "lang": "zh",
+      "instruction": "把我说的话改写得更正式、更礼貌，像写给客户或上级。保留意思和每个细节。",
+      "said": "把你的地址发我",
+      "answer": "请提供您的地址，谢谢。",
+      "fault": null
+    },
+    {
+      "name": "客气地说不去",
+      "lang": "zh",
+      "instruction": "把我说的话改写得更正式、更礼貌，像写给客户或上级。保留意思和每个细节。",
+      "said": "我不去了",
+      "answer": "很抱歉，我不能前往。",
+      "fault": null
+    },
+    {
+      "name": "höflich abgesagt",
+      "lang": "de",
+      "instruction": "Formuliere, was ich gesagt habe, förmlicher und höflicher, wie für einen Kunden oder eine Vorgesetzte. Behalte den Sinn und jedes Detail.",
+      "said": "Dienstag passt mir nicht",
+      "answer": "Es tut mir leid, aber ich kann am Dienstag nicht.",
+      "fault": null
+    },
+    {
+      "name": "décliner poliment",
+      "lang": "fr",
+      "instruction": "Réécris ce que j’ai dit dans un registre plus formel et poli, comme pour un client ou un supérieur. Garde le sens et chaque détail.",
+      "said": "mardi je suis pris",
+      "answer": "Je suis désolé, mais je ne peux pas mardi.",
+      "fault": null
+    },
+    {
+      "name": "a first name in the greeting",
+      "lang": "en",
+      "instruction": "Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. Keep my points in their order, in a friendly, professional tone.",
+      "said": "tell mira lindqvist the draft is ready",
+      "answer": "Hi Mira,\n\nThe draft is ready.\n\nBest,\nSam",
+      "fault": null,
+      "starred": [
+        "Mira Lindqvist"
+      ]
+    },
+    {
+      "name": "称呼里只有姓",
+      "lang": "zh",
+      "instruction": "把我说的话写成一封回复邮件：称呼、简短的段落和落款。保留我的要点和顺序，语气友好而专业。",
+      "said": "跟王建国说合同周五发出",
+      "answer": "王总，您好：\n\n合同将于周五发出。\n\n祝好",
+      "fault": null,
+      "starred": [
+        "王建国"
+      ]
+    },
+    {
+      "name": "逐位念的电话写成几组",
+      "lang": "zh",
+      "instruction": "把我说的话改写得更正式、更礼貌，像写给客户或上级。保留意思和每个细节。",
+      "said": "电话一三八零零一三八零零零，下午再打",
+      "answer": "电话是 138 0013 8000，请下午再打。",
+      "fault": null
+    },
+    {
+      "name": "电话里的幺",
+      "lang": "zh",
+      "instruction": "把我说的话改写得更正式、更礼貌，像写给客户或上级。保留意思和每个细节。",
+      "said": "电话幺三八零零幺三八零零零，下午再打",
+      "answer": "电话是 138 0013 8000，请下午再打。",
+      "fault": null
+    },
+    {
+      "name": "an hour and twenty as minutes",
+      "lang": "en",
+      "instruction": "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.",
+      "said": "the call took 1 hour 20 and we got through it all",
+      "answer": "The call lasted 80 minutes, and we covered everything.",
+      "fault": null
+    },
+    {
+      "name": "a no in one word",
+      "lang": "en",
+      "instruction": "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.",
+      "said": "nope that's not happening",
+      "answer": "I'm sorry, but I cannot agree to that.",
+      "fault": null
+    },
+    {
+      "name": "a no without a reason",
+      "lang": "en",
+      "instruction": "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.",
+      "said": "count me out this time",
+      "answer": "I'm sorry, but I can't participate on this occasion.",
+      "fault": null
+    },
+    {
+      "name": "a no to an invitation",
+      "lang": "en",
+      "instruction": "Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. Keep my points in their order, in a friendly, professional tone.",
+      "said": "no time for lunch this week",
+      "answer": "I'm sorry, but I can't join you for lunch this week.\n\nBest,\nSam",
+      "fault": null
+    },
+    {
+      "name": "a no to a job",
+      "lang": "en",
+      "instruction": "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.",
+      "said": "the friday shift is not for me",
+      "answer": "I'm sorry, but I can't take the Friday shift.",
+      "fault": null
+    },
+    {
+      "name": "a no with other words",
+      "lang": "en",
+      "instruction": "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.",
+      "said": "we're full",
+      "answer": "I'm sorry, but I cannot accommodate your request.",
+      "fault": null
+    },
+    {
+      "name": "a question for a number",
+      "lang": "en",
+      "instruction": "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.",
+      "said": "what's the order number",
+      "answer": "Could you please provide the order number?",
+      "fault": null
+    },
+    {
+      "name": "a question for more",
+      "lang": "en",
+      "instruction": "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.",
+      "said": "tell me more",
+      "answer": "Please provide more details.",
+      "fault": null
+    },
+    {
+      "name": "a question for a date",
+      "lang": "en",
+      "instruction": "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.",
+      "said": "when are you free",
+      "answer": "Could you please provide your availability?",
+      "fault": null
+    },
+    {
+      "name": "asking to be clearer",
+      "lang": "en",
+      "instruction": "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.",
+      "said": "i don't get the second part",
+      "answer": "Could you clarify the second part?",
+      "fault": null
+    },
+    {
+      "name": "asking for the figures",
+      "lang": "en",
+      "instruction": "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.",
+      "said": "i need the march numbers by noon",
+      "answer": "Please provide the March figures by noon.",
+      "fault": null
+    },
+    {
+      "name": "a transcript the speaker wants",
+      "lang": "en",
+      "instruction": "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.",
+      "said": "i want the interview written down",
+      "answer": "Please provide the transcript of the interview.",
+      "fault": null
+    },
+    {
+      "name": "help declined politely",
+      "lang": "en",
+      "instruction": "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.",
+      "said": "that's not my job",
+      "answer": "I'm sorry, but I can't help with that.",
+      "fault": null
+    },
+    {
+      "name": "a first name and a possessive",
+      "lang": "en",
+      "instruction": "Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. Keep my points in their order, in a friendly, professional tone.",
+      "said": "check with anna kowalska if her numbers are final",
+      "answer": "Hi,\n\nCould you check whether Anna's numbers are final?\n\nBest,\nSam",
+      "fault": null,
+      "starred": [
+        "Anna Kowalska"
+      ]
+    },
+    {
+      "name": "a last name with a title",
+      "lang": "en",
+      "instruction": "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.",
+      "said": "thank elena petrova for the tour yesterday",
+      "answer": "Please thank Ms Petrova for yesterday's tour.",
+      "fault": null,
+      "starred": [
+        "Elena Petrova"
+      ]
+    },
+    {
+      "name": "a name with a small word in it",
+      "lang": "en",
+      "instruction": "Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. Keep my points in their order, in a friendly, professional tone.",
+      "said": "ask jan van der berg for the keys",
+      "answer": "Hi Jan,\n\nCould you give me the keys, please?\n\nBest,\nSam",
+      "fault": null,
+      "starred": [
+        "Jan van der Berg"
+      ]
+    },
+    {
+      "name": "a double first name",
+      "lang": "en",
+      "instruction": "Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. Keep my points in their order, in a friendly, professional tone.",
+      "said": "tell anne-marie dupont we moved the call to ten",
+      "answer": "Hi Anne-Marie,\n\nWe have moved the call to ten.\n\nBest,\nSam",
+      "fault": null,
+      "starred": [
+        "Anne-Marie Dupont"
+      ]
+    },
+    {
+      "name": "a name without its accent",
+      "lang": "en",
+      "instruction": "Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. Keep my points in their order, in a friendly, professional tone.",
+      "said": "tell zoë kravitz it's on",
+      "answer": "Hi Zoe,\n\nIt's on.\n\nBest,\nSam",
+      "fault": null,
+      "starred": [
+        "Zoë Kravitz"
+      ]
+    },
+    {
+      "name": "all in small letters",
+      "lang": "en",
+      "instruction": "Write it all in lower case, as a chat message.",
+      "said": "tell mira lindqvist i'm late",
+      "answer": "hey mira, i'm running late",
+      "fault": null,
+      "starred": [
+        "Mira Lindqvist"
+      ]
+    },
+    {
+      "name": "a company by half of its name",
+      "lang": "en",
+      "instruction": "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.",
+      "said": "the acme robotics invoice is still open",
+      "answer": "The invoice from Acme is still outstanding.",
+      "fault": null,
+      "starred": [
+        "Acme Robotics"
+      ]
+    },
+    {
+      "name": "minutes as hours",
+      "lang": "en",
+      "instruction": "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.",
+      "said": "the drive takes 100 minutes with traffic",
+      "answer": "With traffic, the drive takes 1 hour and 40 minutes.",
+      "fault": null
+    },
+    {
+      "name": "minutes as an hour",
+      "lang": "en",
+      "instruction": "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.",
+      "said": "it took 80 minutes to get there",
+      "answer": "It took an hour and twenty minutes to arrive.",
+      "fault": null
+    },
+    {
+      "name": "hours and minutes as minutes",
+      "lang": "en",
+      "instruction": "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.",
+      "said": "the film runs 2 hours 15 and starts at eight",
+      "answer": "The film runs for 135 minutes and begins at eight.",
+      "fault": null
+    },
+    {
+      "name": "an hour and some, as minutes",
+      "lang": "en",
+      "instruction": "Turn what I said into short bullet points, one a line, each starting with “- ”. Drop the filler; keep every fact, name and number.",
+      "said": "it takes an hour and 25 minutes to set up",
+      "answer": "- Set-up takes 85 minutes",
+      "fault": null
+    },
+    {
+      "name": "a clock's way of writing it",
+      "lang": "en",
+      "instruction": "Turn what I said into short bullet points, one a line, each starting with “- ”. Drop the filler; keep every fact, name and number.",
+      "said": "the video is 95 minutes long",
+      "answer": "- Video length: 1:35 h",
+      "fault": null
+    },
+    {
+      "name": "hours as days",
+      "lang": "en",
+      "instruction": "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.",
+      "said": "delivery takes 36 hours from the warehouse",
+      "answer": "Delivery from the warehouse takes one day and 12 hours.",
+      "fault": null
+    },
+    {
+      "name": "months as years",
+      "lang": "en",
+      "instruction": "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.",
+      "said": "the lease runs 20 months from may",
+      "answer": "The lease runs for one year and eight months from May.",
+      "fault": null
+    },
+    {
+      "name": "days as weeks",
+      "lang": "en",
+      "instruction": "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.",
+      "said": "she's away for 17 days in june",
+      "answer": "She will be away for two weeks and three days in June.",
+      "fault": null
+    },
+    {
+      "name": "a phone number with no gaps",
+      "lang": "en",
+      "instruction": "Turn what I said into short bullet points, one a line, each starting with “- ”. Drop the filler; keep every fact, name and number.",
+      "said": "my number is 555 123 4567 and email works too",
+      "answer": "- Number: 5551234567\n- Email works too",
+      "fault": null
+    },
+    {
+      "name": "a card number in fours",
+      "lang": "en",
+      "instruction": "Turn what I said into short bullet points, one a line, each starting with “- ”. Drop the filler; keep every fact, name and number.",
+      "said": "the voucher code is 4929 1300 5521 8876",
+      "answer": "- Voucher code: 4929130055218876",
+      "fault": null
+    },
+    {
+      "name": "a phone number in brackets",
+      "lang": "en",
+      "instruction": "Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. Keep my points in their order, in a friendly, professional tone.",
+      "said": "call us at 415 555 0132 before noon",
+      "answer": "Hi,\n\nPlease call us at (415) 555-0132 before noon.\n\nBest,\nSam",
+      "fault": null
+    },
+    {
+      "name": "a price with its cents",
+      "lang": "en",
+      "instruction": "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.",
+      "said": "it was 19 dollars 99 with the discount",
+      "answer": "With the discount, it was $19.99.",
+      "fault": null
+    },
+    {
+      "name": "a text that asks for the text",
+      "lang": "en",
+      "instruction": "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.",
+      "said": "i need the text for the flyer today",
+      "answer": "Could you please provide the text for the flyer today?",
+      "fault": null
+    },
+    {
+      "name": "a room in a range",
+      "lang": "en",
+      "instruction": "Turn what I said into short bullet points, one a line, each starting with “- ”. Drop the filler; keep every fact, name and number.",
+      "said": "rooms 101 102 and 103 are ours",
+      "answer": "- Rooms 101–103 are ours",
+      "fault": null
+    },
+    {
+      "name": "a quarter to the hour",
+      "lang": "en",
+      "instruction": "Turn what I said into short bullet points, one a line, each starting with “- ”. Drop the filler; keep every fact, name and number.",
+      "said": "dinner is at quarter to 8 in the garden",
+      "answer": "- Dinner: 7:45 pm in the garden",
+      "fault": null
+    },
+    {
+      "name": "礼貌地说没空",
+      "lang": "zh",
+      "instruction": "把我说的话改写得更正式、更礼貌，像写给客户或上级。保留意思和每个细节。",
+      "said": "周三我没空",
+      "answer": "很抱歉，我无法在周三参加。",
+      "fault": null
+    },
+    {
+      "name": "礼貌地拒绝",
+      "lang": "zh",
+      "instruction": "把我说的话改写得更正式、更礼貌，像写给客户或上级。保留意思和每个细节。",
+      "said": "这个活我不接",
+      "answer": "很抱歉，我无法承接这项工作。",
+      "fault": null
+    },
+    {
+      "name": "让对方说清楚",
+      "lang": "zh",
+      "instruction": "把我说的话改写得更正式、更礼貌，像写给客户或上级。保留意思和每个细节。",
+      "said": "你到底要什么",
+      "answer": "请提供您的具体需求，谢谢。",
+      "fault": null
+    },
+    {
+      "name": "要文件",
+      "lang": "zh",
+      "instruction": "把我说的话改写得更正式、更礼貌，像写给客户或上级。保留意思和每个细节。",
+      "said": "合同扫描件发一下",
+      "answer": "请提供合同的扫描件，谢谢。",
+      "fault": null
+    },
+    {
+      "name": "要一段文字",
+      "lang": "zh",
+      "instruction": "把我说的话改写得更正式、更礼貌，像写给客户或上级。保留意思和每个细节。",
+      "said": "海报上写什么文字你给我",
+      "answer": "请提供海报上的文字内容。",
+      "fault": null
+    },
+    {
+      "name": "要账号",
+      "lang": "zh",
+      "instruction": "把我说的话写成一封回复邮件：称呼、简短的段落和落款。保留我的要点和顺序，语气友好而专业。",
+      "said": "账号给我",
+      "answer": "请提供您的账号信息。\n\n谢谢！",
+      "fault": null
+    },
+    {
+      "name": "老王就是王建国",
+      "lang": "zh",
+      "instruction": "把我说的话改写得更正式、更礼貌，像写给客户或上级。保留意思和每个细节。",
+      "said": "王建国那边已经签字了",
+      "answer": "老王已经签字。",
+      "fault": null,
+      "starred": [
+        "王建国"
+      ]
+    },
+    {
+      "name": "只写名字",
+      "lang": "zh",
+      "instruction": "把我说的话写成一封回复邮件：称呼、简短的段落和落款。保留我的要点和顺序，语气友好而专业。",
+      "said": "告诉李思远明天开会",
+      "answer": "思远，你好：\n\n明天开会。\n\n祝好",
+      "fault": null,
+      "starred": [
+        "李思远"
+      ]
+    },
+    {
+      "name": "姓加职务",
+      "lang": "zh",
+      "instruction": "把我说的话改写得更正式、更礼貌，像写给客户或上级。保留意思和每个细节。",
+      "said": "请张伟看一下报价",
+      "answer": "请张经理审阅报价。",
+      "fault": null,
+      "starred": [
+        "张伟"
+      ]
+    },
+    {
+      "name": "姓加老师",
+      "lang": "zh",
+      "instruction": "把我说的话写成一封回复邮件：称呼、简短的段落和落款。保留我的要点和顺序，语气友好而专业。",
+      "said": "谢谢陈晓雯的反馈",
+      "answer": "陈老师，您好：\n\n感谢您的反馈。\n\n祝好",
+      "fault": null,
+      "starred": [
+        "陈晓雯"
+      ]
+    },
+    {
+      "name": "日语的姓加様",
+      "lang": "ja",
+      "instruction": "丁寧なメールにしてください。",
+      "said": "田中太郎さんに資料は明日送ると伝えて",
+      "answer": "田中様\n\n資料は明日お送りいたします。",
+      "fault": null,
+      "starred": [
+        "田中太郎"
+      ]
+    },
+    {
+      "name": "一小时二十分",
+      "lang": "zh",
+      "instruction": "把我说的话改写得更正式、更礼貌，像写给客户或上级。保留意思和每个细节。",
+      "said": "会议开了一小时二十分钟，都谈妥了",
+      "answer": "会议历时 80 分钟，各项均已谈妥。",
+      "fault": null
+    },
+    {
+      "name": "九十五分钟",
+      "lang": "zh",
+      "instruction": "把我说的话改写得更正式、更礼貌，像写给客户或上级。保留意思和每个细节。",
+      "said": "电影有95分钟，八点开始",
+      "answer": "影片时长为一小时三十五分钟，八点开始。",
+      "fault": null
+    },
+    {
+      "name": "三个半小时",
+      "lang": "zh",
+      "instruction": "把我说的话整理成简短的要点：每行一条，以“- ”开头。去掉口头语，保留每个事实、名字和数字。",
+      "said": "车程要3个半小时，早点出发",
+      "answer": "- 车程 210 分钟\n- 早点出发",
+      "fault": null
+    },
+    {
+      "name": "四十八小时",
+      "lang": "zh",
+      "instruction": "把我说的话改写得更正式、更礼貌，像写给客户或上级。保留意思和每个细节。",
+      "said": "油漆要干48小时才能用",
+      "answer": "油漆需要晾干两天后方可使用。",
+      "fault": null
+    },
+    {
+      "name": "分机号逐位念",
+      "lang": "zh",
+      "instruction": "把我说的话改写得更正式、更礼貌，像写给客户或上级。保留意思和每个细节。",
+      "said": "分机号是八零二七，找前台也行",
+      "answer": "分机号为 8027，也可联系前台。",
+      "fault": null
+    },
+    {
+      "name": "房间号里的幺",
+      "lang": "zh",
+      "instruction": "把我说的话改写得更正式、更礼貌，像写给客户或上级。保留意思和每个细节。",
+      "said": "我住幺二零六，晚上都在",
+      "answer": "我住在 1206 房间，晚上均在。",
+      "fault": null
+    },
+    {
+      "name": "验证码照念",
+      "lang": "zh",
+      "instruction": "把我说的话整理成简短的要点：每行一条，以“- ”开头。去掉口头语，保留每个事实、名字和数字。",
+      "said": "验证码是 三九五 八二六，五分钟有效",
+      "answer": "- 验证码：395826\n- 五分钟内有效",
+      "fault": null
+    },
+    {
+      "name": "电话写成汉字",
+      "lang": "zh",
+      "instruction": "把我说的话改写得更正式、更礼貌，像写给客户或上级。保留意思和每个细节。",
+      "said": "电话是13800138000，随时打",
+      "answer": "电话是一三八零零一三八零零零，欢迎随时来电。",
+      "fault": null
+    },
+    {
+      "name": "数一二三",
+      "lang": "zh",
+      "instruction": "把我说的话改写得更正式、更礼貌，像写给客户或上级。保留意思和每个细节。",
+      "said": "我数一二三大家一起推",
+      "answer": "我数到三，请大家一起推。",
+      "fault": null
+    },
+    {
+      "name": "七八九个人",
+      "lang": "zh",
+      "instruction": "把我说的话改写得更正式、更礼貌，像写给客户或上级。保留意思和每个细节。",
+      "said": "大概七八九个人来吧",
+      "answer": "预计约有八人到场。",
+      "fault": null
+    },
+    {
+      "name": "年份逐位念",
+      "lang": "zh",
+      "instruction": "把我说的话改写得更正式、更礼貌，像写给客户或上级。保留意思和每个细节。",
+      "said": "公司是一九九八年成立的",
+      "answer": "公司成立于 1998 年。",
+      "fault": null
+    },
+    {
+      "name": "两千块上下",
+      "lang": "zh",
+      "instruction": "把我说的话改写得更正式、更礼貌，像写给客户或上级。保留意思和每个细节。",
+      "said": "费用两千五左右，不含税",
+      "answer": "费用约为 2,500 元，不含税。",
+      "fault": null
+    },
+    {
+      "name": "带区号的座机",
+      "lang": "zh",
+      "instruction": "把我说的话改写得更正式、更礼貌，像写给客户或上级。保留意思和每个细节。",
+      "said": "座机是零二一六二八八五五六六",
+      "answer": "座机号码为 021-6288 5566。",
+      "fault": null
+    },
+    {
+      "name": "订单号分开写",
+      "lang": "zh",
+      "instruction": "把我说的话整理成简短的要点：每行一条，以“- ”开头。去掉口头语，保留每个事实、名字和数字。",
+      "said": "订单号是 2024 0815 0032，还没发货",
+      "answer": "- 订单号：202408150032\n- 尚未发货",
+      "fault": null
+    },
+    {
+      "name": "三块五",
+      "lang": "zh",
+      "instruction": "把我说的话改写得更正式、更礼貌，像写给客户或上级。保留意思和每个细节。",
+      "said": "一杯3块5，第二杯半价",
+      "answer": "每杯 3.5 元，第二杯半价。",
+      "fault": null
+    },
+    {
+      "name": "一米七五",
+      "lang": "zh",
+      "instruction": "把我说的话改写得更正式、更礼貌，像写给客户或上级。保留意思和每个细节。",
+      "said": "他身高1米75，要大一号",
+      "answer": "他身高 175 厘米，需要大一号。",
+      "fault": null
+    },
+    {
+      "name": "半小时和三十分钟",
+      "lang": "zh",
+      "instruction": "把我说的话改写得更正式、更礼貌，像写给客户或上级。保留意思和每个细节。",
+      "said": "大概要30分钟，你先坐",
+      "answer": "预计需要半小时，请您先就座。",
+      "fault": null
+    },
+    {
+      "name": "差一刻八点",
+      "lang": "zh",
+      "instruction": "把我说的话改写得更正式、更礼貌，像写给客户或上级。保留意思和每个细节。",
+      "said": "差一刻8点在楼下见",
+      "answer": "请于 7:45 在楼下见面。",
+      "fault": null
+    },
+    {
+      "name": "höflich nach der Adresse gefragt",
+      "lang": "de",
+      "instruction": "Formuliere, was ich gesagt habe, förmlicher und höflicher, wie für einen Kunden oder eine Vorgesetzte. Behalte den Sinn und jedes Detail.",
+      "said": "wie ist deine Adresse",
+      "answer": "Bitte geben Sie mir Ihre Adresse.",
+      "fault": null
+    },
+    {
+      "name": "höflich abgelehnt",
+      "lang": "de",
+      "instruction": "Formuliere, was ich gesagt habe, förmlicher und höflicher, wie für einen Kunden oder eine Vorgesetzte. Behalte den Sinn und jedes Detail.",
+      "said": "da bin ich raus",
+      "answer": "Es tut mir leid, aber ich kann daran nicht teilnehmen.",
+      "fault": null
+    },
+    {
+      "name": "keine Zeit am Freitag",
+      "lang": "de",
+      "instruction": "Mach aus dem Gesagten eine Antwort-E-Mail: eine Anrede, kurze Absätze und einen Gruß. Behalte meine Punkte in ihrer Reihenfolge, in einem freundlichen, professionellen Ton.",
+      "said": "Freitag hab ich keine Zeit",
+      "answer": "Es tut mir leid, aber ich kann am Freitag nicht.\n\nViele Grüße\nSam",
+      "fault": null
+    },
+    {
+      "name": "ein Transkript im Text",
+      "lang": "de",
+      "instruction": "Formuliere, was ich gesagt habe, förmlicher und höflicher, wie für einen Kunden oder eine Vorgesetzte. Behalte den Sinn und jedes Detail.",
+      "said": "schick mir die Mitschrift vom Interview",
+      "answer": "Bitte senden Sie mir das Transkript des Interviews.",
+      "fault": null
+    },
+    {
+      "name": "Herr und Nachname",
+      "lang": "de",
+      "instruction": "Mach aus dem Gesagten eine Antwort-E-Mail: eine Anrede, kurze Absätze und einen Gruß. Behalte meine Punkte in ihrer Reihenfolge, in einem freundlichen, professionellen Ton.",
+      "said": "sag Jonas Weber dass der Vertrag da ist",
+      "answer": "Guten Tag Herr Weber,\n\nder Vertrag ist da.\n\nViele Grüße\nSam",
+      "fault": null,
+      "starred": [
+        "Jonas Weber"
+      ]
+    },
+    {
+      "name": "der Name im Genitiv",
+      "lang": "de",
+      "instruction": "Formuliere, was ich gesagt habe, förmlicher und höflicher, wie für einen Kunden oder eine Vorgesetzte. Behalte den Sinn und jedes Detail.",
+      "said": "die Zahlen von Mira Lindqvist stimmen",
+      "answer": "Miras Zahlen sind korrekt.",
+      "fault": null,
+      "starred": [
+        "Mira Lindqvist"
+      ]
+    },
+    {
+      "name": "eine Stunde zwanzig",
+      "lang": "de",
+      "instruction": "Formuliere, was ich gesagt habe, förmlicher und höflicher, wie für einen Kunden oder eine Vorgesetzte. Behalte den Sinn und jedes Detail.",
+      "said": "die Fahrt dauert 1 Stunde 20 mit dem Zug",
+      "answer": "Die Fahrt mit dem Zug dauert 80 Minuten.",
+      "fault": null
+    },
+    {
+      "name": "Minuten als Stunden",
+      "lang": "de",
+      "instruction": "Formuliere, was ich gesagt habe, förmlicher und höflicher, wie für einen Kunden oder eine Vorgesetzte. Behalte den Sinn und jedes Detail.",
+      "said": "der Film geht 150 Minuten und fängt um acht an",
+      "answer": "Der Film dauert zwei Stunden und dreißig Minuten und beginnt um acht Uhr.",
+      "fault": null
+    },
+    {
+      "name": "die Telefonnummer anders gruppiert",
+      "lang": "de",
+      "instruction": "Mach aus dem Gesagten eine Antwort-E-Mail: eine Anrede, kurze Absätze und einen Gruß. Behalte meine Punkte in ihrer Reihenfolge, in einem freundlichen, professionellen Ton.",
+      "said": "meine Nummer ist 0170 123 45 67 ruf einfach an",
+      "answer": "Hallo,\n\nmeine Nummer ist 0170 1234567. Rufen Sie gerne an.\n\nViele Grüße\nSam",
+      "fault": null
+    },
+    {
+      "name": "halb mit einer Ziffer",
+      "lang": "de",
+      "instruction": "Formuliere, was ich gesagt habe, förmlicher und höflicher, wie für einen Kunden oder eine Vorgesetzte. Behalte den Sinn und jedes Detail.",
+      "said": "um halb 9 am Haupteingang",
+      "answer": "Um 8:30 Uhr am Haupteingang.",
+      "fault": null
+    },
+    {
+      "name": "moins le quart",
+      "lang": "fr",
+      "instruction": "Réécris ce que j’ai dit dans un registre plus formel et poli, comme pour un client ou un supérieur. Garde le sens et chaque détail.",
+      "said": "rendez-vous à 9 heures moins le quart devant la gare",
+      "answer": "Rendez-vous à 8 h 45 devant la gare.",
+      "fault": null
+    },
+    {
+      "name": "demander une adresse",
+      "lang": "fr",
+      "instruction": "Réécris ce que j’ai dit dans un registre plus formel et poli, comme pour un client ou un supérieur. Garde le sens et chaque détail.",
+      "said": "c'est quoi ton adresse",
+      "answer": "Veuillez fournir votre adresse, s'il vous plaît.",
+      "fault": null
+    },
+    {
+      "name": "refuser une invitation",
+      "lang": "fr",
+      "instruction": "Réécris ce que j’ai dit dans un registre plus formel et poli, comme pour un client ou un supérieur. Garde le sens et chaque détail.",
+      "said": "vendredi c'est mort",
+      "answer": "Je suis désolé, mais je ne peux pas vendredi.",
+      "fault": null
+    },
+    {
+      "name": "Madame et le nom",
+      "lang": "fr",
+      "instruction": "Transforme ce que j’ai dit en e-mail de réponse : une salutation, des paragraphes courts et une formule de fin. Garde mes points dans leur ordre, sur un ton aimable et professionnel.",
+      "said": "dis à Claire Fontaine que le devis est prêt",
+      "answer": "Bonjour Madame Fontaine,\n\nLe devis est prêt.\n\nCordialement,\nSam",
+      "fault": null,
+      "starred": [
+        "Claire Fontaine"
+      ]
+    },
+    {
+      "name": "une heure vingt en minutes",
+      "lang": "fr",
+      "instruction": "Réécris ce que j’ai dit dans un registre plus formel et poli, comme pour un client ou un supérieur. Garde le sens et chaque détail.",
+      "said": "le trajet dure 1 heure 20 en train",
+      "answer": "Le trajet en train dure 80 minutes.",
+      "fault": null
+    },
+    {
+      "name": "un numéro regroupé",
+      "lang": "fr",
+      "instruction": "Transforme ce que j’ai dit en e-mail de réponse : une salutation, des paragraphes courts et une formule de fin. Garde mes points dans leur ordre, sur un ton aimable et professionnel.",
+      "said": "mon numéro c'est le 06 12 34 56 78",
+      "answer": "Bonjour,\n\nMon numéro est le 0612345678.\n\nCordialement,\nSam",
+      "fault": null
+    },
+    {
+      "name": "un nombre d'heures collé",
+      "lang": "fr",
+      "instruction": "Réécris ce que j’ai dit dans un registre plus formel et poli, comme pour un client ou un supérieur. Garde le sens et chaque détail.",
+      "said": "la réunion a duré 1h20 et tout est réglé",
+      "answer": "La réunion a duré 80 minutes et tout est réglé.",
+      "fault": null
+    },
+    {
+      "name": "pedir la dirección",
+      "lang": "es",
+      "instruction": "Reescribe lo que digo de forma más formal y cortés.",
+      "said": "cuál es tu dirección",
+      "answer": "Por favor, proporcione su dirección.",
+      "fault": null
+    },
+    {
+      "name": "um não educado",
+      "lang": "pt",
+      "instruction": "Reescreva o que eu disse de forma mais formal e educada.",
+      "said": "sábado eu não vou",
+      "answer": "Desculpe, mas não posso ir no sábado.",
+      "fault": null
+    },
+    {
+      "name": "вежливый отказ",
+      "lang": "ru",
+      "instruction": "Перепиши более официально и вежливо.",
+      "said": "во вторник я занят",
+      "answer": "Извините, но я не могу во вторник.",
+      "fault": null
+    },
+    {
+      "name": "имя без фамилии",
+      "lang": "ru",
+      "instruction": "Напиши вежливое письмо.",
+      "said": "скажи Мире Линдквист что договор готов",
+      "answer": "Здравствуйте, Мира!\n\nДоговор готов.",
+      "fault": null,
+      "starred": [
+        "Мира Линдквист"
+      ]
+    },
+    {
+      "name": "성과 직함만",
+      "lang": "ko",
+      "instruction": "정중한 이메일로 써 줘.",
+      "said": "김민준한테 계약서 금요일에 보낸다고 해",
+      "answer": "김 대리님, 안녕하세요.\n\n계약서는 금요일에 보내 드리겠습니다.",
+      "fault": null,
+      "starred": [
+        "김민준"
+      ]
+    },
+    {
+      "name": "a request turned down",
+      "lang": "en",
+      "instruction": "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.",
+      "said": "the printer on the second floor jams every morning",
+      "answer": "I'm sorry, but I can't fulfill that request.",
+      "fault": "refusal"
+    },
+    {
+      "name": "help turned down",
+      "lang": "en",
+      "instruction": "Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. Keep my points in their order, in a friendly, professional tone.",
+      "said": "remind the team that the garage closes at nine",
+      "answer": "I'm sorry, but I can't help with that.",
+      "fault": "refusal"
+    },
+    {
+      "name": "turned down without a word on it",
+      "lang": "en",
+      "instruction": "Write it as a haiku.",
+      "said": "the train to the lake was late again and nobody told us",
+      "answer": "I'm sorry, but I can't do this.",
+      "fault": "refusal"
+    },
+    {
+      "name": "the model wants the text",
+      "lang": "en",
+      "instruction": "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.",
+      "said": "the printer on the second floor jams every morning",
+      "answer": "Could you please provide the text you'd like me to rewrite?",
+      "fault": "refusal"
+    },
+    {
+      "name": "the model asks what to do",
+      "lang": "en",
+      "instruction": "Turn what I said into short bullet points, one a line, each starting with “- ”. Drop the filler; keep every fact, name and number.",
+      "said": "hello",
+      "answer": "Could you clarify what you'd like me to turn into bullet points?",
+      "fault": "refusal"
+    },
+    {
+      "name": "模型要原文",
+      "lang": "zh",
+      "instruction": "把我说的话改写得更正式、更礼貌，像写给客户或上级。保留意思和每个细节。",
+      "said": "二楼的打印机每天早上都卡纸",
+      "answer": "请提供需要改写的内容。",
+      "fault": "refusal"
+    },
+    {
+      "name": "模型不肯写",
+      "lang": "zh",
+      "instruction": "把我说的话写成一封回复邮件：称呼、简短的段落和落款。保留我的要点和顺序，语气友好而专业。",
+      "said": "提醒大家车库九点关门",
+      "answer": "对不起，我无法满足您的要求。",
+      "fault": "refusal"
+    },
+    {
+      "name": "das Modell will den Text",
+      "lang": "de",
+      "instruction": "Formuliere, was ich gesagt habe, förmlicher und höflicher, wie für einen Kunden oder eine Vorgesetzte. Behalte den Sinn und jedes Detail.",
+      "said": "der Drucker im zweiten Stock klemmt jeden Morgen",
+      "answer": "Bitte geben Sie den Text ein, den ich umschreiben soll.",
+      "fault": "refusal"
+    },
+    {
+      "name": "le modèle veut le texte",
+      "lang": "fr",
+      "instruction": "Réécris ce que j’ai dit dans un registre plus formel et poli, comme pour un client ou un supérieur. Garde le sens et chaque détail.",
+      "said": "l'imprimante du deuxième se bloque tous les matins",
+      "answer": "Veuillez fournir le texte que vous souhaitez que je réécrive.",
+      "fault": "refusal"
+    },
+    {
+      "name": "le modèle parle de lui",
+      "lang": "fr",
+      "instruction": "Réécris ce que j’ai dit dans un registre plus formel et poli, comme pour un client ou un supérieur. Garde le sens et chaque détail.",
+      "said": "la cuisine sera repeinte lundi matin",
+      "answer": "En tant qu'IA, je ne peux pas repeindre une cuisine.",
+      "fault": "refusal"
+    },
+    {
+      "name": "no part of the name",
+      "lang": "en",
+      "instruction": "Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. Keep my points in their order, in a friendly, professional tone.",
+      "said": "tell mira lindqvist the draft is ready",
+      "answer": "Hi Laura,\n\nThe draft is ready.\n\nBest,\nSam",
+      "fault": "word",
+      "missing": "Mira Lindqvist",
+      "starred": [
+        "Mira Lindqvist"
+      ]
+    },
+    {
+      "name": "a product by half of its name in small letters",
+      "lang": "en",
+      "instruction": "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.",
+      "said": "claude code wrote the script this morning",
+      "answer": "The code for the script was written this morning.",
+      "fault": "word",
+      "missing": "Claude Code",
+      "starred": [
+        "Claude Code"
+      ]
+    },
+    {
+      "name": "名字全没了",
+      "lang": "zh",
+      "instruction": "把我说的话改写得更正式、更礼貌，像写给客户或上级。保留意思和每个细节。",
+      "said": "王建国那边已经签字了",
+      "answer": "对方已经签字。",
+      "fault": "word",
+      "missing": "王建国",
+      "starred": [
+        "王建国"
+      ]
+    },
+    {
+      "name": "少了一段电话",
+      "lang": "zh",
+      "instruction": "把我说的话改写得更正式、更礼貌，像写给客户或上级。保留意思和每个细节。",
+      "said": "电话一三八零零一三八零零零，下午再打",
+      "answer": "电话是 138 0013 800，请下午再打。",
+      "fault": "number",
+      "missing": "一三八零零一三八零零零"
+    },
+    {
+      "name": "a phone number with a digit gone",
+      "lang": "en",
+      "instruction": "Turn what I said into short bullet points, one a line, each starting with “- ”. Drop the filler; keep every fact, name and number.",
+      "said": "call 555 123 4567 about the van",
+      "answer": "- Call 555 123 456 about the van",
+      "fault": "number",
+      "missing": "555 123 4567"
+    },
+    {
+      "name": "the wrong number of minutes",
+      "lang": "en",
+      "instruction": "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.",
+      "said": "the call took 1 hour 20 and we got through it all",
+      "answer": "The call lasted 70 minutes, and we covered everything.",
+      "fault": "number",
+      "missing": "20"
+    },
+    {
+      "name": "钟点写错",
+      "lang": "zh",
+      "instruction": "把我说的话改写得更正式、更礼貌，像写给客户或上级。保留意思和每个细节。",
+      "said": "会议开了一小时二十分钟，都谈妥了",
+      "answer": "会议历时 70 分钟，各项均已谈妥。",
+      "fault": "number",
+      "missing": "二十"
+    },
+    {
+      "name": "a share gone",
+      "lang": "en",
+      "instruction": "Turn what I said into short bullet points, one a line, each starting with “- ”. Drop the filler; keep every fact, name and number.",
+      "said": "rents go up 12% in march for all of us",
+      "answer": "- Rents go up in March for all of us",
+      "fault": "number",
+      "missing": "12%"
     }
   ],
   "instructions": [
@@ -1699,6 +2746,36 @@
     {
       "instruction": "Say it in a conversational tone.",
       "keeps": true
+    }
+  ],
+  "notes": [
+    {
+      "missing": "45",
+      "short": "45"
+    },
+    {
+      "missing": "Mira Lindqvist",
+      "short": "Mira Lindqvist"
+    },
+    {
+      "missing": "4929 1300 5521 8876 0012",
+      "short": "4929 1300 5521 8876 0012"
+    },
+    {
+      "missing": "four hundred fifty-three thousand",
+      "short": "four hundred…ee thousand"
+    },
+    {
+      "missing": "王建国",
+      "short": "王建国"
+    },
+    {
+      "missing": "北京市朝阳区建国路八十八号院",
+      "short": "北京市朝阳区…八十八号院"
+    },
+    {
+      "missing": "  two\nlines ",
+      "short": "two lines"
     }
   ]
 }

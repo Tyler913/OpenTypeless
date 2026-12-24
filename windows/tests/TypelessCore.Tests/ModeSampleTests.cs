@@ -47,6 +47,42 @@ public class ModeSampleTests
         Assert.Null(ModeSamples.Own(null, null, null));
     }
 
+    /// <summary>WO-223: a line of its own each, so the last one always has its place.</summary>
+    [Fact]
+    public void AResultsLinesFollowSharedCases()
+    {
+        foreach (var item in Cases("lines"))
+            Assert.Equal(item!["lines"]!.AsArray().Select(line => new ModeSamples.Line((string)line![0]!, (int)line[1]!)), ModeSamples.Lines((string)item["got"]!));
+    }
+
+    /// <summary>WO-223: a mode made from a starter keeps its sample once its instruction is another, after it's read again too.</summary>
+    [Fact]
+    public void AModeKeepsItsStartersSample()
+    {
+        foreach (var item in Cases("starters"))
+        {
+            var mode = new CustomMode("x", "X", Asked((string)item!["instruction"]!), Starter: (string?)item["starter"]);
+            var wanted = CustomModes.Starters.FirstOrDefault(starter => starter.Id == (string?)item["sample"]);
+            Assert.True(ModeSamples.Starter(mode) == (wanted is null ? null : new ModeSample(wanted.Said, wanted.Wanted)), (string)item["name"]!);
+        }
+        foreach (var starter in CustomModes.Starters)
+        {
+            var made = new CustomMode("x", starter.Name, starter.Instruction);
+            // Its name alone changes nothing; the first letter typed in the instruction notes it, the next ones leave it.
+            Assert.Null(CustomModes.Edited(made, "Another", starter.Instruction, [made]).Mode.Starter);
+            var edited = CustomModes.Edited(made, starter.Name, starter.Instruction + " B", [made]).Mode;
+            edited = CustomModes.Edited(edited, starter.Name, "Do something else.", [edited]).Mode;
+            Assert.Equal(starter.Id, edited.Starter);
+            var read = Assert.Single(CustomModes.Decode(CustomModes.Encode([edited])).Modes);
+            Assert.Equal(edited, read);
+            Assert.Equal(new ModeSample(starter.Said, starter.Wanted), ModeSamples.Starter(read));
+        }
+        var own = new CustomMode("x", "X", "Do as I say.");
+        Assert.Null(CustomModes.Edited(own, "X", CustomModes.Starters[0].Instruction, [own]).Mode.Starter);
+
+        static string Asked(string text) => text.StartsWith('=') ? CustomModes.Starters.Single(starter => starter.Id == text[1..]).Instruction : text;
+    }
+
     /// <summary>A mode made from a starter has its sample while its instruction is the starter's.</summary>
     [Fact]
     public void StartersHaveASample()
@@ -62,6 +98,7 @@ public class ModeSampleTests
         }
         Assert.Null(ModeSamples.Starter(CustomModes.Starters[0].Instruction + " Be brief."));
         Assert.Null(ModeSamples.Starter(""));
+        Assert.Equal(["email", "bullets", "meeting", "formal", "prompt", "commit"], CustomModes.Starters.Select(s => s.Id));
         Assert.NotNull(ModeSamples.Edit.Selected);
         Assert.Null(ModeSamples.Ask.Selected);
         Assert.Equal(nameof(ModeSample), ModeSamples.Ask.ToString());

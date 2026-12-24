@@ -24,10 +24,12 @@ public static class TrimAudit
 
     /// <summary>
     /// The pictures (by how their names start) whose texts' rectangles the snapshot run writes to <c>textrects.txt</c>
-    /// (WO-176), so the ink check finds a text by its words wherever its row is (check_snapshots.py's INK_TEXTS). The same as
+    /// (WO-176), so the ink check finds a text by its words wherever its row is (check_snapshots.py's INK_TEXTS), and the
+    /// texts with room for one line stand on one (its ONE_LINE, WO-223). The same as
     /// macOS' <c>FitProbe.rectPictures</c>.
     /// </summary>
-    public static readonly string[] RectPictures = ["keys-custom-mode-edit-", "keys-custom-mode-context-", "history-redone-", "onboarding-", "default-en-recording"];
+    public static readonly string[] RectPictures = ["keys-custom-mode-edit-", "keys-custom-mode-context-", "history-redone-", "onboarding-", "default-en-recording",
+                                                     "popover-", "keys-custom-modes-full-"];
 
     /// <summary>Whether <paramref name="block"/> is meant to be cut off (<see cref="Expected"/>).</summary>
     public static bool IsExpected(TextBlock block) => block.GetValue(ExpectedProperty) is true;

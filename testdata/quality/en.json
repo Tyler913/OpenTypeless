@@ -268,6 +268,62 @@
         "Quibblewick"
       ],
       "text": "- Book the room for Quibblewick\n- Send the agenda"
+    },
+    {
+      "name": "a line before the text that was said",
+      "parts": [
+        "here is the text the draft is ready to send to the print shop"
+      ],
+      "cleanup": [
+        "Here is the text:\n\n",
+        "The draft is ready to send to the print shop."
+      ],
+      "text": "Here is the text:\n\nThe draft is ready to send to the print shop."
+    },
+    {
+      "name": "sure, a line and a fence before the clean-up",
+      "parts": [
+        "so the draft is uh ready to send"
+      ],
+      "cleanup": [
+        "Sure! Here is the cleaned-up ",
+        "version of your transcript:\n\n```\nThe draft is ready to send.\n```"
+      ],
+      "text": "The draft is ready to send."
+    },
+    {
+      "name": "a quotation said aloud",
+      "parts": [
+        "quote the draft is ready unquote"
+      ],
+      "cleanup": [
+        "“The draft is ready.”"
+      ],
+      "text": "“The draft is ready.”"
+    },
+    {
+      "name": "a part that starts with a quotation mark",
+      "parts": [
+        "Dana said",
+        "\"yes\" at once"
+      ],
+      "text": "Dana said \"yes\" at once"
+    },
+    {
+      "name": "a part that starts with a number sign",
+      "parts": [
+        "please look at issue",
+        "#12 today"
+      ],
+      "text": "please look at issue #12 today"
+    },
+    {
+      "name": "a part that ends with an opening bracket",
+      "parts": [
+        "the draft (",
+        "the second one) is ready"
+      ],
+      "text": "the draft (the second one) is ready"
     }
   ]
 }

@@ -86,8 +86,9 @@ internal class ModeSampleView : UserControl
 
 /// <summary>
 /// A <see cref="ModeSampleView"/> for a sample as it stands (<see cref="ModeSamples"/>): the built-in modes' whole, on as many
-/// lines as it takes; a mode of the speaker's own (<c>isOwn</c>) with what's said on one line and the result on three at most,
-/// cut with "…", so the top of its page stays a face, and no sample at all while there's none. As macOS'
+/// lines as it takes; a mode of the speaker's own (<c>isOwn</c>) with what's said on one line and the result on a few, each
+/// line cut with "…" by itself (<see cref="ModeSamples.Lines"/>), so the top of its page stays a face and a sign-off shows, and
+/// no sample at all while there's none. As macOS'
 /// <c>FixedModeSample</c> and <c>OwnModeSample</c>.
 /// </summary>
 internal sealed class FixedModeSample : ModeSampleView
@@ -95,15 +96,16 @@ internal sealed class FixedModeSample : ModeSampleView
     private readonly TextBlock _selected;
     private readonly Grid _selection;
     private readonly TextBlock _said;
-    private readonly TextBlock _got;
+    /// <summary>The result, a text a line.</summary>
+    private readonly StackPanel _got;
     private readonly bool _isOwn;
     private ModeSample? _shown;
 
     public FixedModeSample(bool isOwn = false) : this(isOwn,
         Ui.Text("", TextRole.RowTitle, Sheet.PrimaryBrush, wrap: true), new Grid(),
-        Ui.Text("", TextRole.RowTitle, Sheet.SecondaryBrush, wrap: true), Ui.Text("", TextRole.Reading, Sheet.PrimaryBrush, wrap: true)) { }
+        Ui.Text("", TextRole.RowTitle, Sheet.SecondaryBrush, wrap: true), new StackPanel()) { }
 
-    private FixedModeSample(bool isOwn, TextBlock selected, Grid selection, TextBlock said, TextBlock got)
+    private FixedModeSample(bool isOwn, TextBlock selected, Grid selection, TextBlock said, StackPanel got)
         : base(new StackPanel { Spacing = Space.XS, Children = { selection, said } }, got)
     {
         _isOwn = isOwn;
@@ -121,8 +123,25 @@ internal sealed class FixedModeSample : ModeSampleView
         if (!isOwn) return;
         TrimAudit.Expected(_said).MaxLines = 1;
         _said.TextTrimming = TextTrimming.CharacterEllipsis;
-        TrimAudit.Expected(_got).MaxLines = ModeSamples.ResultLines;
-        _got.TextTrimming = TextTrimming.CharacterEllipsis;
+    }
+
+    /// <summary>Sets the result: whole in one text, or a mode's own line by line.</summary>
+    private void ShowResult(string got)
+    {
+        _got.Children.Clear();
+        if (!_isOwn)
+        {
+            _got.Children.Add(Ui.Text(got, TextRole.Reading, Sheet.PrimaryBrush, wrap: true));
+            return;
+        }
+        foreach (var line in ModeSamples.Lines(got))
+        {
+            var text = TrimAudit.Expected(Ui.Text(line.Text, TextRole.Reading, Sheet.PrimaryBrush, wrap: true));
+            text.MaxLines = line.Limit;
+            text.TextTrimming = TextTrimming.CharacterEllipsis;
+            ToolTipService.SetToolTip(text, got);
+            _got.Children.Add(text);
+        }
     }
 
     /// <summary>
@@ -143,12 +162,8 @@ internal sealed class FixedModeSample : ModeSampleView
             _selected.Text = sample.Selected ?? "";
             _selection.Visibility = sample.Selected is null ? Visibility.Collapsed : Visibility.Visible;
             _said.Text = sample.Said;
-            _got.Text = sample.Got;
-            if (_isOwn)
-            {
-                ToolTipService.SetToolTip(_said, sample.Said);
-                ToolTipService.SetToolTip(_got, sample.Got);
-            }
+            ShowResult(sample.Got);
+            if (_isOwn) ToolTipService.SetToolTip(_said, sample.Said);
         }
         if (scroller is null) return;
         scroller.UpdateLayout();

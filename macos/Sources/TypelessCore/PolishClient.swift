@@ -396,6 +396,9 @@ extension APIClient {
         let session = self.session
         // A custom mode's answer comes as it is: `ModeAnswerCheck` takes off what isn't part of it, by its instruction (WO-205).
         let isModes = options.customInstruction != nil
+        // What a model puts round a clean-up comes off, when it wasn't said (WO-213). The partial answers keep it: nothing shows
+        // them, they only move the bar.
+        let isCleanup = !isModes && !asks && selection == nil && options.translation == nil && !options.relayout
         let answering = OnceFlag()
         // Told as the request goes out (not when it's built, nor for one cancelled first), so History says so only when
         // the text around the cursor really went to the provider.
@@ -413,7 +416,7 @@ extension APIClient {
                             return try await Self.readPolishStream(session: session, request: request, messages: messages,
                                                                    reminder: reminder, selection: selection, asks: asks,
                                                                    instruction: instruction, sentContext: sentContext,
-                                                                   isModes: isModes, answering: answering,
+                                                                   isModes: isModes, isCleanup: isCleanup, answering: answering,
                                                                    onPartial: onPartial)
                         } catch let error as URLError where error.code == .timedOut {
                             // No byte for the idle timeout.
@@ -436,10 +439,12 @@ extension APIClient {
     }
 
     /// `selection`: the text an edit works on (its answer is cleaned up as an edit's, by `instruction`), nil for a
-    /// clean-up or translation. `asks`: the answer to a question (about `selection`, if any), cleaned up as one.
+    /// clean-up or translation. `asks`: the answer to a question (about `selection`, if any), cleaned up as one. `isCleanup`:
+    /// `instruction` is what was said, cleaned up (see `CleanupAnswer`).
     private static func readPolishStream(
         session: URLSession, request: URLRequest, messages: [String], reminder: String, selection: String?, asks: Bool,
-        instruction: String, sentContext: Bool, isModes: Bool, answering: OnceFlag, onPartial: (@Sendable (String) -> Void)?
+        instruction: String, sentContext: Bool, isModes: Bool, isCleanup: Bool, answering: OnceFlag,
+        onPartial: (@Sendable (String) -> Void)?
     ) async throws -> PolishResult {
         let (bytes, response) = try await session.bytes(for: request)
         guard let http = response as? HTTPURLResponse else { throw APIError.badResponse("no HTTP response") }
@@ -474,7 +479,7 @@ extension APIClient {
                 }
             }
         }
-        let cleaned: String
+        var cleaned: String
         if isModes {
             cleaned = text.trimmingCharacters(in: .whitespacesAndNewlines)
         } else if asks {
@@ -483,6 +488,7 @@ extension APIClient {
             cleaned = selection.map { Prompts.sanitizeCommandOutput(text, selection: $0, instruction: instruction) }
                 ?? Prompts.sanitizePolishOutput(text, reminder: reminder, sentContext: sentContext)
         }
+        if isCleanup { cleaned = CleanupAnswer.tidied(cleaned, said: instruction) }
         guard !cleaned.isEmpty else { throw APIError.badResponse(L("模型返回了空内容", "the model returned nothing")) }
         if usage == nil || (usage?.inputTokens == nil && usage?.outputTokens == nil && usage?.cost == nil) {
             usage = APIClient.estimatedUsage(messages: messages, output: text)

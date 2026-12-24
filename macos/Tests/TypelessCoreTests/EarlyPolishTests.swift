@@ -16,6 +16,8 @@ final class EarlyPolishServer: URLProtocol {
 
     nonisolated(unsafe) static var latency = 0.0
     nonisolated(unsafe) static var capacity: Int?
+    /// What it puts before every answer.
+    nonisolated(unsafe) static var preamble = ""
     nonisolated(unsafe) static var active = 0
     nonisolated(unsafe) static var waiting: [(request: ObjectIdentifier, start: () -> Void)] = []
     nonisolated(unsafe) static var received: [Received] = []
@@ -28,8 +30,9 @@ final class EarlyPolishServer: URLProtocol {
     private var holdsSlot = false
     private var transcript = ""
 
-    static func reset(latency: Double = 0, capacity: Int? = nil) {
+    static func reset(latency: Double = 0, capacity: Int? = nil, preamble: String = "") {
         lock.withLock {
+            self.preamble = preamble
             self.latency = latency
             self.capacity = capacity
             active = 0
@@ -144,8 +147,9 @@ final class EarlyPolishServer: URLProtocol {
             return .some(self.releaseSlot())
         }
         guard let next else { return }
+        let content = Self.lock.withLock { Self.preamble } + Self.clean(transcript)
         let chunk: [String: Any] = [
-            "choices": [["delta": ["content": Self.clean(transcript)], "finish_reason": "stop"]],
+            "choices": [["delta": ["content": content], "finish_reason": "stop"]],
             "usage": ["prompt_tokens": 100, "completion_tokens": 50],
         ]
         let data = (try? JSONSerialization.data(withJSONObject: chunk)).flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
@@ -173,6 +177,17 @@ final class EarlyPolishServer: URLProtocol {
         let root = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         return try JSONDecoder().decode(Cases.self, from: Data(contentsOf: root.appendingPathComponent("testdata/early-polish-cases.json")))
+    }
+
+    /// WO-213: what a model puts before the text comes off each part's answer.
+    @Test func everyPartOfALongDictationComesWithoutItsExtraLine() async throws {
+        EarlyPolishServer.reset(preamble: "Here is the cleaned text:\n\n")
+        defer { EarlyPolishServer.reset() }
+        let transcript = (1...60).map { "第\($0)件事我们周五再看一下进度。" }.joined()
+        let result = try await SegmentedPolish.run(transcript: transcript, primary: EarlyPolishServer.route(), backup: nil)
+        #expect(result.parts.count > 1)
+        #expect(result.fallbacks.isEmpty)
+        #expect(result.text == transcript)
     }
 
     @Test func sharedAllowedAndAllowanceCases() throws {

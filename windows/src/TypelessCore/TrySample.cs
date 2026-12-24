@@ -50,8 +50,9 @@ public abstract record TrialOutcome
     /// <param name="IsPartial">Some parts of the text came back as they were said.</param>
     /// <param name="Cost">What its requests cost, in USD (WO-187); null when that isn't known for all of them.</param>
     /// <param name="Fault">What may be wrong with a mode's answer (WO-205).</param>
+    /// <param name="Missing">The number or word that fault is about (WO-219).</param>
     public sealed record Answered(string Text, string? Model, ProviderId? Provider, double Seconds, bool IsPartial = false,
-                                  double? Cost = null, ModeFault? Fault = null) : TrialOutcome;
+                                  double? Cost = null, ModeFault? Fault = null, string? Missing = null) : TrialOutcome;
 
     /// <param name="Reason">Why there is no answer, to show as it is.</param>
     public sealed record Failed(string Reason) : TrialOutcome;
@@ -94,7 +95,7 @@ public static class Trial
         {
             return new TrialOutcome.Failed(Problem(result.Parts.FirstOrDefault()));
         }
-        return new TrialOutcome.Answered(result.Text, used.Model, used.Provider, result.TotalSeconds, result.Fallbacks.Count > 0, cost, result.Fault);
+        return new TrialOutcome.Answered(result.Text, used.Model, used.Provider, result.TotalSeconds, result.Fallbacks.Count > 0, cost, result.Fault, result.Missing);
     }
 
     /// <summary>Why no part of an answer can be used: the request's error, or what was wrong with the text.</summary>

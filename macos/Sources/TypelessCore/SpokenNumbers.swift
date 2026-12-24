@@ -352,7 +352,7 @@ enum SpokenNumbers {
     private static func hanDigit(_ c: Scalar) -> Int64 {
         switch c {
         case "零", "〇": return 0
-        case "一": return 1
+        case "一", "幺": return 1
         case "二", "两", "兩": return 2
         case "三": return 3
         case "四": return 4
@@ -409,6 +409,10 @@ enum SpokenNumbers {
         var end = start
         while end < text.count, hanDigit(text[end]) >= 0 || hanFactor(text[end]) > 0 { end += 1 }
         var number = Number(start: start, end: end, spoken: true)
+        // 一三八零零一三八: a number read out one by one is its digits, however they're grouped.
+        if end - start >= 2, isReadOut(text, start, end) {
+            for i in start..<end { number.digits += String(hanDigit(text[i])) }
+        }
         guard let value = hanValue(text, start, end) else {
             // 七八百, 三四个: about so many. Each of them counts as written, and none as said.
             for i in start..<end where hanDigit(text[i]) >= 0 { number.readings.append([hanDigit(text[i]) * unit]) }
@@ -435,15 +439,20 @@ enum SpokenNumbers {
         return number
     }
 
-    /// The value of the characters: 三千五百, 一万二, 二〇二六; nil when they aren't one number (七八百, 万一).
+    private static func isReadOut(_ text: [Scalar], _ start: Int, _ end: Int) -> Bool {
+        text[start..<end].allSatisfy { hanDigit($0) >= 0 }
+    }
+
+    /// The value of the characters: 三千五百, 一万二, 二〇二六; nil when they aren't one number (七八百, 七八九, 万一).
     private static func hanValue(_ text: [Scalar], _ start: Int, _ end: Int) -> Int64? {
-        var digits = true, zero = false
+        var zero = false, counts = end - start > 1
         for i in start..<end {
-            if hanDigit(text[i]) < 0 { digits = false }
             if hanDigit(text[i]) == 0 { zero = true }
+            if i > start, hanDigit(text[i]) != hanDigit(text[i - 1]) + 1 { counts = false }
         }
-        if digits {
-            if end - start > 12 || (end - start == 2 && !zero) { return nil }
+        if isReadOut(text, start, end) {
+            // 七八九个 is seven to nine, and 一二三 is counting.
+            if end - start > 12 || (end - start == 2 && !zero) || (counts && !zero) { return nil }
             var read: Int64 = 0
             for i in start..<end { read = read * 10 + hanDigit(text[i]) }
             return read
@@ -721,6 +730,174 @@ enum SpokenNumbers {
         }
     }
 
+    // MARK: One number in other parts
+
+    /// Whether the digits of the number at `index` are there in other groups, with those beside it: "138 0013 8000" is
+    /// "13800138000" (WO-219). `group`: the numbers it's one of, itself alone when nothing beside it is.
+    static func inGroups(_ numbers: [Number], _ index: Int, _ text: [Scalar], _ lookup: Lookup)
+        -> (isThere: Bool, group: ClosedRange<Int>) {
+        if numbers[index].digits.isEmpty { return (false, index...index) }
+        var first = index, last = index
+        while first > 0, index - first < 8, areBeside(numbers[first - 1], numbers[first], text) { first -= 1 }
+        while last + 1 < numbers.count, last - index < 8, areBeside(numbers[last], numbers[last + 1], text) { last += 1 }
+        for from in first...index {
+            for to in index...last where to > from {
+                if lookup.hasDigits(numbers[from...to].map(\.digits).joined()) { return (true, first...last) }
+            }
+        }
+        // Too short for a number in groups: two of their own.
+        let count = numbers[first...last].reduce(0) { $0 + $1.digits.count }
+        return (false, count < 7 ? index...index : first...last)
+    }
+
+    private static func areBeside(_ one: Number, _ other: Number, _ text: [Scalar]) -> Bool {
+        let gap = other.start - one.end
+        guard !one.digits.isEmpty, !other.digits.isEmpty, gap >= 1, gap <= 3 else { return false }
+        return text[one.end..<other.start].allSatisfy { isSpace($0) || betweenGroups.contains($0) }
+    }
+
+    private static let betweenGroups: [Scalar] = ["-", ".", ",", "/", "(", ")", "·", "、"]
+
+    /// A unit's words, and those of one that has `ratio` of it.
+    private struct Scale {
+        let ratio: Int64
+        let small: [String]
+        let large: [String]
+    }
+
+    private static let scales: [Scale] = [
+        Scale(ratio: 60, small: ["seconds", "second", "secs", "sec", "sekunden", "secondes", "segundos", "секунд", "秒", "초"],
+              large: ["minutes", "minute", "mins", "min", "minuten", "minutos", "minuto", "минуты", "минут", "分钟", "分", "분"]),
+        Scale(ratio: 60, small: ["minutes", "minute", "mins", "min", "minuten", "minutos", "минут", "分钟", "分", "분"],
+              large: ["hours", "hour", "hrs", "hr", "h", "stunden", "stunde", "heures", "heure", "horas", "hora", "час",
+                      "часа", "часов", "个小时", "小时", "个钟头", "钟头", "時間", "시간"]),
+        Scale(ratio: 24, small: ["hours", "hour", "hrs", "stunden", "heures", "horas", "часов", "часа", "个小时", "小时", "時間",
+                                  "시간"],
+              large: ["days", "day", "tage", "tagen", "tag", "jours", "jour", "días", "día", "dias", "dia", "дня", "дней",
+                      "день", "天", "日"]),
+        Scale(ratio: 7, small: ["days", "tage", "tagen", "jours", "días", "dias", "дней", "天", "日"],
+              large: ["weeks", "week", "wochen", "woche", "semaines", "semaine", "semanas", "semana", "недели", "недель",
+                      "个星期", "星期", "周", "週間"]),
+        Scale(ratio: 12, small: ["months", "month", "monate", "monaten", "mois", "meses", "месяцев", "个月", "か月", "ヶ月", "개월"],
+              large: ["years", "year", "jahre", "jahren", "jahr", "ans", "an", "años", "año", "anos", "ano", "года", "лет",
+                      "год", "年", "년"]),
+    ]
+
+    /// What's said in the place of the point: "19 dollars 99", 3块5, 1米75.
+    private static let inPlaceOfPoint: [String] = [
+        "dollars", "dollar", "bucks", "pounds", "euros", "euro", "francs", "franken", "pesos", "reais", "meters", "metres",
+        "meter", "mètres", "mètre", "metros", "块", "塊", "元", "米",
+    ]
+
+    /// What's said before an hour that hasn't come yet: "quarter to 8" and "halb 8" are 7:45 and 7:30.
+    private static let beforeHour: [String] = [
+        "quarter to", "quarter till", "quarter of", "viertel vor", "dreiviertel", "halb", "para as", "差一刻", "差五分", "差十分",
+        "差5分", "差10分",
+    ]
+
+    /// What's said after one: "9 heures moins le quart".
+    private static let lessThanHour: [String] = ["moins", "heures moins", "h moins", "menos"]
+
+    /// What makes a number half a one more.
+    private static let andHalf: [String] = [
+        "and a half", "einhalb", "et demi", "et demie", "y medio", "y media", "e meio", "e meia", "个半", "半", "年半", "天半",
+        "小时半", "時間半",
+    ]
+
+    /// Whether the number at `index` is there in other units, with the one beside it that it goes with (WO-219): "1 hour 20"
+    /// is "80 minutes", and the other way round; 3个半小时 is 210 分钟, "19 dollars 99" is $19.99, "quarter to 8" is 7:45.
+    static func inOtherUnits(_ numbers: [Number], _ index: Int, _ text: [Scalar], _ lookup: Lookup) -> Bool {
+        let number = numbers[index]
+        guard let value = plain(number) else { return false }
+        let unitAt = unitStart(number, text)
+        if andHalf.contains(where: { followsAt(text, number.end, $0) != nil }), lookup.has(value * unit + unit / 2) { return true }
+        if value <= 24, lookup.has((value - 1) * unit) {
+            if after(text, unitAt, lessThanHour) != nil { return true }
+            let from = max(0, number.start - 14)
+            let isComing = beforeHour.contains { cue in
+                guard let at = lastEnd(text, cue, from, number.start) else { return false }
+                return number.start - at <= 1
+            }
+            if isComing { return true }
+        }
+        let before: Number? = index > 0 ? numbers[index - 1] : nil
+        let next: Number? = index + 1 < numbers.count ? numbers[index + 1] : nil
+        // "19 dollars 99": 19.99, for the 19 and for the 99.
+        if let next, isWithPoint(number, next, text, lookup) { return true }
+        if let before, isWithPoint(before, number, text, lookup) { return true }
+        for scale in scales {
+            let ratio = scale.ratio
+            // "80 minutes": 1 hour and 20.
+            if value > ratio, after(text, unitAt, scale.small) != nil,
+               lookup.hasParts(value / ratio, value % ratio, scale.large) { return true }
+            // "3 hours 20": 200 minutes, for the 3.
+            if let next, let rest = plain(next), rest < ratio, let unitEnd = after(text, unitAt, scale.large),
+               next.start - unitEnd <= 5, lookup.hasExactly(value * ratio + rest) { return true }
+            // And for the 20.
+            if value >= ratio { continue }
+            if let before, let more = plain(before), let unitEnd = after(text, unitStart(before, text), scale.large),
+               number.start - unitEnd >= 0, number.start - unitEnd <= 5, lookup.hasExactly(more * ratio + value) { return true }
+            // "An hour and 20 minutes": the one is said without a number.
+            guard lookup.hasExactly(ratio + value) else { continue }
+            let from = max(before?.end ?? 0, number.start - 14)
+            let isOneMore = scale.large.contains { word in
+                guard let at = lastEnd(text, word, from, number.start) else { return false }
+                return number.start - at <= 5
+            }
+            if isOneMore { return true }
+        }
+        return false
+    }
+
+    private static func isWithPoint(_ one: Number, _ other: Number, _ text: [Scalar], _ lookup: Lookup) -> Bool {
+        guard let units = plain(one), let part = plain(other), part < 100,
+              let end = after(text, unitStart(one, text), inPlaceOfPoint) else { return false }
+        let gap = other.start - end
+        guard gap >= 0, gap <= 5 else { return false }
+        return lookup.has(units * unit + part * 10) || (part < 10 && lookup.has(units * unit + part * 100))
+    }
+
+    /// The number's value when it's a plain whole one.
+    private static func plain(_ number: Number) -> Int64? {
+        guard let reading = number.readings.first, reading.count == 1 else { return nil }
+        let value = reading[0]
+        return value > 0 && value % unit == 0 && value < 100_000 * unit ? value / unit : nil
+    }
+
+    /// Where its unit may start, attached ("80min") or not.
+    private static func unitStart(_ number: Number, _ text: [Scalar]) -> Int {
+        var at = number.end
+        while !number.digits.isEmpty, at > number.start, isLetter(text[at - 1]) { at -= 1 }
+        return at
+    }
+
+    /// Where one of `words` ends that follows `end`, after a space or a hyphen or none; nil without.
+    private static func after(_ text: [Scalar], _ end: Int, _ words: [String]) -> Int? {
+        words.compactMap { followsAt(text, end, $0) }.max()
+    }
+
+    private static func followsAt(_ text: [Scalar], _ end: Int, _ word: String) -> Int? {
+        let at = end < text.count && (isSpace(text[end]) || text[end] == "-") ? end + 1 : end
+        guard startsWith(text, at, word) else { return nil }
+        let after = at + word.unicodeScalars.count
+        return isLetter(text[at]) && after < text.count && isLetter(text[after]) ? nil : after
+    }
+
+    /// Where `word` last ends between the two places, a whole word; nil without.
+    private static func lastEnd(_ text: [Scalar], _ word: String, _ from: Int, _ to: Int) -> Int? {
+        let length = word.unicodeScalars.count
+        var i = to - length
+        while i >= from {
+            defer { i -= 1 }
+            guard startsWith(text, i, word) else { continue }
+            if !isLetter(text[i]) { return i + length }
+            let starts = i == 0 || !isLetter(text[i - 1])
+            let ends = i + length >= text.count || !isLetter(text[i + length])
+            if starts, ends { return i + length }
+        }
+        return nil
+    }
+
     // MARK: A text's numbers, to look one up
 
     /// What stands for a number, or for a part of one, in the languages an answer may be in.
@@ -773,12 +950,18 @@ enum SpokenNumbers {
         private let half: Bool
         private let quarter: Bool
         private let digits: String
+        /// From one number to another ("101–103"), when there aren't many between them.
+        private let ranges: [(from: Int64, to: Int64)]
+        private let words: Set<String>
+        private let all: String
 
         init(_ text: [Scalar]) {
             var found: Set<Int64> = []
-            for number in SpokenNumbers.read(text, nil) {
+            let numbers = SpokenNumbers.read(text, nil)
+            for number in numbers {
                 for reading in number.readings { found.formUnion(reading) }
             }
+            ranges = Self.ranges(of: numbers, in: text)
             for language in SpokenNumbers.languages {
                 for number in SpokenNumbers.read(text, language) where number.spoken {
                     for reading in number.readings { found.formUnion(reading) }
@@ -788,7 +971,12 @@ enum SpokenNumbers {
             var written = ""
             var i = 0
             while i < text.count {
-                if SpokenNumbers.isDigit(text[i]) { written.unicodeScalars.append(text[i]) }
+                if SpokenNumbers.isDigit(text[i]) {
+                    written.unicodeScalars.append(text[i])
+                } else if SpokenNumbers.hanDigit(text[i]) >= 0, Self.isDigitBeside(text, i, -1) || Self.isDigitBeside(text, i, 1) {
+                    // 一三八 零零一三: read out one by one, in groups or not.
+                    written += String(SpokenNumbers.hanDigit(text[i]))
+                }
                 // 三成 is 30 %.
                 if text[i] == "成", i > 0 {
                     let before = text[i - 1]
@@ -806,15 +994,11 @@ enum SpokenNumbers {
                 for value in SpokenNumbers.meanings[word] ?? [] { found.insert(value * unit) }
                 for (month, names) in SpokenNumbers.months.enumerated() where names.contains(word) { found.insert(Int64(month + 1) * unit) }
             }
-            let all = SpokenNumbers.text(text, 0, text.count)
+            let whole = SpokenNumbers.text(text, 0, text.count)
             let half = !SpokenNumbers.halves.isDisjoint(with: words) || text.contains("半")
             let quarter = !SpokenNumbers.quarters.isDisjoint(with: words) || text.contains("刻")
             for (count, names) in SpokenNumbers.units {
-                let isThere = names.contains { name in
-                    guard let first = name.unicodeScalars.first, SpokenNumbers.isCJK(first) else { return words.contains(name) }
-                    return all.contains(name)
-                }
-                if isThere { found.insert(count * unit) }
+                if names.contains(where: { Self.has($0, words, whole) }) { found.insert(count * unit) }
             }
             // "An hour and a half": the one goes without saying.
             if half { found.formUnion([unit, unit / 2, 30 * unit, 50 * unit, 6 * unit]) }
@@ -823,8 +1007,35 @@ enum SpokenNumbers {
             }
             values = found
             digits = written
+            self.words = words
+            all = whole
             self.half = half
             self.quarter = quarter
+        }
+
+        private static func has(_ word: String, _ words: Set<String>, _ all: String) -> Bool {
+            guard let first = word.unicodeScalars.first, SpokenNumbers.isCJK(first) else { return words.contains(word) }
+            return all.contains(word)
+        }
+
+        private static func isDigitBeside(_ text: [Scalar], _ at: Int, _ step: Int) -> Bool {
+            var i = at + step
+            if i >= 0, i < text.count, SpokenNumbers.isSpace(text[i]) || text[i] == "-" { i += step }
+            return i >= 0 && i < text.count && (SpokenNumbers.hanDigit(text[i]) >= 0 || SpokenNumbers.isDigit(text[i]))
+        }
+
+        private static func ranges(of numbers: [Number], in text: [Scalar]) -> [(from: Int64, to: Int64)] {
+            let dashes: [Scalar] = ["-", "–", "—", "~"]
+            var found: [(from: Int64, to: Int64)] = []
+            for (one, other) in zip(numbers, numbers.dropFirst()) {
+                let gap = other.start - one.end
+                guard gap >= 1, gap <= 3, let from = SpokenNumbers.plain(one), let to = SpokenNumbers.plain(other),
+                      to > from, to - from <= 20 else { continue }
+                if text[one.end..<other.start].contains(where: { dashes.contains($0) }) {
+                    found.append((from: from * unit, to: to * unit))
+                }
+            }
+            return found
         }
 
         /// How many of one unit make another, so "90 minutes" is there in "1.5 hours".
@@ -832,14 +1043,32 @@ enum SpokenNumbers {
 
         /// Whether `number` is in the text, in any way of writing it.
         func has(_ number: Number) -> Bool {
-            if number.readings.contains(where: { reading in reading.allSatisfy { has($0) } }) { return true }
-            guard number.digits.count >= 4 else { return false }
-            let bare = String(number.digits.drop { $0 == "0" })
+            for reading in number.readings {
+                if reading.allSatisfy({ has($0) }) { return true }
+                // "1h20" is 80 minutes.
+                if reading.count == 2, reading[1] < 60 * unit, values.contains(reading[0] &* 60 &+ reading[1]) { return true }
+            }
+            return hasDigits(number.digits)
+        }
+
+        /// Whether `run`, four digits and more, is in the text one after another, however they're grouped.
+        func hasDigits(_ run: String) -> Bool {
+            guard run.count >= 4 else { return false }
+            let bare = String(run.drop { $0 == "0" })
             return bare.isEmpty || digits.contains(bare)
         }
 
-        private func has(_ value: Int64) -> Bool {
-            if values.contains(value) { return true }
+        func hasExactly(_ whole: Int64) -> Bool { values.contains(whole * unit) }
+
+        /// Whether `whole` of a unit of `names` and `rest` of the smaller one are there; one may be "an hour".
+        func hasParts(_ whole: Int64, _ rest: Int64, _ names: [String]) -> Bool {
+            let isThere = values.contains(whole * unit) || (whole == 1 && names.contains { Self.has($0, words, all) })
+            return isThere && (rest == 0 || has(rest * unit))
+        }
+
+        /// Whether `value`, in thousandths, is there in any way of writing it.
+        func has(_ value: Int64) -> Bool {
+            if values.contains(value) || ranges.contains(where: { value > $0.from && value < $0.to }) { return true }
             // "Half a million."
             if half, value >= 1000 * unit, values.contains(value &* 2) { return true }
             // "An hour and a half" is 1.5.

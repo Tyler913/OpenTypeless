@@ -1352,7 +1352,8 @@ public sealed class HelpTip : UserControl
         _body.MaxWidth = 300;
         _button = new Button
         {
-            Content = Ui.Icon(Glyphs.Help, IconSize.Regular, Ui.Tertiary),
+            // Secondary, not tertiary: a "?" has to be seen (WO-223: at least 3:1, as macOS').
+            Content = Ui.Icon(Glyphs.Help, IconSize.Regular, Ui.Secondary),
             Padding = new Thickness(3),
             MinWidth = 0,
             MinHeight = 0,
@@ -1712,12 +1713,19 @@ public sealed class SectionBody
 /// <see cref="MaxHeightDefault"/> it is the rows, a hairline between them, as the section's other rows are; past it, it
 /// scrolls inside the panel (the scroll bar at the panel's edge), with a fade over the edge that has more rows past it.
 /// From <see cref="SearchFrom"/> rows it has a search field over it (<see cref="TypelessCore.ListFilter"/> keeps the rows it finds),
-/// unless the page says which rows show, from a field of its own (<see cref="Set"/> and <see cref="Show"/>: Words). Such a
-/// list makes a row only as it comes near what can be seen, past <see cref="LazyFrom"/> of them (WO-190). Added to a
+/// unless the page says which rows show, from a field of its own (<see cref="Set"/> and <see cref="Show"/>: Words). Added to a
 /// <see cref="SectionBody"/> as one item, so the section's hairline above it is the line on top of its first row (or
 /// its field). Rows that open in place stay in the list; give such a list <see cref="TallMaxHeight"/>. A page keeps its
 /// proportions with 5 terms or 100, 3 apps or 40, and in two columns a long list doesn't stretch its column.
 /// </summary>
+/// <remarks>
+/// WO-215: rows given as a <see cref="LazyRow"/> are made as they come near what can be seen, and only they are in the
+/// window: a <see cref="RowsPanel"/> puts each at its place, and one that's gone out of sight shows another item instead of a
+/// new one being made (<see cref="LazyRow.Reuses"/>; <see cref="TypelessCore.ListRows"/> says which). What can be seen is made at once, the
+/// rows a list's height past each edge a few at a time while nothing else is to do (<see cref="Fill"/>). A list of up to
+/// <see cref="LazyFrom"/> rows, and any list while a screen reader listens, gets all of them that way. The snapshots get
+/// all of it at once.
+/// </remarks>
 public sealed class BoundedList : UserControl
 {
     /// <summary>The most a list shows before it scrolls inside its panel: about seven rows, so the row cut by the edge says there is more.</summary>
@@ -1729,32 +1737,84 @@ public sealed class BoundedList : UserControl
     /// <summary>The fade over an edge with more rows past it.</summary>
     public const double EdgeFade = 24; // metric: list.edgeFade
 
-    /// <summary>Past this many rows, those given as a <see cref="LazyRow"/> are made as they come near what can be seen (WO-190).</summary>
+    /// <summary>Past this many rows, only those near what can be seen are made (WO-190).</summary>
     public const int LazyFrom = 60; // metric: list.lazyFrom
+
+    /// <summary>How far past what can be seen rows are made at once: two rows, for a small turn of the wheel.</summary>
+    private const double JustPast = 2 * Sheet.RowMinHeight;
+    /// <summary>How many of the others are made at a time.</summary>
+    private const int Chunk = 6;
+    /// <summary>The same while a screen reader waits for all of them.</summary>
+    private const int ReaderChunk = 20;
 
     /// <summary>
     /// A row not made yet (<see cref="Set"/>, <see cref="Add(LazyRow, string)"/>): <paramref name="Id"/> its own,
     /// <paramref name="Drawn"/> all that it shows (as long as that's the same, <see cref="Set"/> leaves the row that's there),
     /// <paramref name="Height"/> about how tall it is, whose room it has until <paramref name="Make"/> makes it.
+    /// <paramref name="Make"/> is given a row of this list's that isn't needed any more, if there's one, to show this in and
+    /// return (<see cref="Reuses"/>), or null: then it makes one.
     /// </summary>
-    public sealed record LazyRow(string Id, string Drawn, double Height, Func<UIElement> Make);
-
-    /// <summary>A row: the row (null until it's made), what holds it with its hairline, and the text the search finds it by.</summary>
-    private sealed class Entry(UIElement? row, Grid holder, Rectangle line, string key)
+    public sealed record LazyRow(string Id, string Drawn, double Height, Func<UIElement?, UIElement> Make)
     {
-        public UIElement? Row { get; set; } = row;
-        public Grid Holder { get; } = holder;
-        public Rectangle Line { get; } = line;
-        public string Key { get; } = key;
-        /// <summary>What it's made from, for a row that's made when it's needed.</summary>
-        public LazyRow? Lazy { get; set; }
+        /// <summary>Its row can show another item of the list later, and is given to that one's <see cref="Make"/>. Off, a row made stays.</summary>
+        public bool Reuses { get; init; }
 
-        /// <summary>
-        /// Whether the row shows, and its hairline. Kept here too, so a keystroke in the search asks WinUI nothing about the
-        /// rows it leaves as they are: of 1,000 words, almost all (WO-208).
-        /// </summary>
-        public bool Shown { get; private set; } = true;
+        /// <summary>Tells the row which it is of how many that show ("12 of 1,000", for a screen reader).</summary>
+        public Action<UIElement, int, int>? Place { get; init; }
+    }
+
+    /// <summary>An item of the list: what its row is made from, or the row it was given, and the text the search finds it by.</summary>
+    private sealed class Entry(string id, string key, double estimate)
+    {
+        public string Id { get; } = id;
+        /// <summary>What it's made from; null for a row given made.</summary>
+        public LazyRow? Lazy { get; set; }
+        /// <summary>Its row in the panel, in sight or not; null while it has none.</summary>
+        public Slot? Row { get; set; }
+        /// <summary>The search, or the page, leaves it in the list.</summary>
+        public bool Shown { get; set; }
+        /// <summary>Its row is needed now (<see cref="Fill"/>).</summary>
+        public bool Wanted { get; set; }
+        /// <summary>Its place among the rows that show.</summary>
+        public int Index { get; set; }
+        /// <summary>Its row shows what it was before (<see cref="Set"/>).</summary>
+        public bool Stale { get; set; }
+        /// <summary>About how tall it is.</summary>
+        public double Estimate { get; set; } = estimate;
+        /// <summary>How tall it was as last laid out; 0: never.</summary>
+        public double Measured { get; set; }
+
+        private TypelessCore.ListFilter.Folded? _folded;
+        /// <summary>The text the search finds it by, folded once.</summary>
+        public TypelessCore.ListFilter.Folded Folded => _folded ??= new TypelessCore.ListFilter.Folded(key);
+    }
+
+    /// <summary>
+    /// A row in the panel: the row and what holds it with its hairline. What's set is kept here too, so nothing asks or tells
+    /// WinUI what's as it was (WO-208).
+    /// </summary>
+    private sealed class Slot
+    {
+        private readonly Rectangle _line = Hairline();
         private bool _lined = true;
+
+        public Slot(Entry entry, UIElement row, bool isFixed)
+        {
+            Entry = entry;
+            Row = row;
+            IsFixed = isFixed;
+            Holder = new Grid { Children = { row, _line } };
+        }
+
+        /// <summary>What it shows; null once that has left the list or has another row.</summary>
+        public Entry? Entry { get; set; }
+        public UIElement Row { get; private set; }
+        public Grid Holder { get; }
+        /// <summary>It never shows another item: a row given made, or one that can't (<see cref="LazyRow.Reuses"/>).</summary>
+        public bool IsFixed { get; }
+        public bool Shown { get; private set; } = true;
+        /// <summary>Which it was told it is, of how many.</summary>
+        public (int, int) Place { get; set; }
 
         public void Show(bool shown)
         {
@@ -1767,15 +1827,35 @@ public sealed class BoundedList : UserControl
         {
             if (lined == _lined) return;
             _lined = lined;
-            Line.Visibility = lined ? Visibility.Visible : Visibility.Collapsed;
+            _line.Visibility = lined ? Visibility.Visible : Visibility.Collapsed;
         }
 
-        /// <summary>Its height as laid out, or about what it will be.</summary>
-        public double Height => Holder.ActualHeight > 0 ? Holder.ActualHeight : Math.Max(Holder.MinHeight, Sheet.RowMinHeight);
+        /// <summary>Another row in place of the one there, under the hairline.</summary>
+        public void Put(UIElement row)
+        {
+            Place = default;
+            if (ReferenceEquals(row, Row)) return;
+            Holder.Children.Remove(Row);
+            Holder.Children.Insert(0, row);
+            Row = row;
+        }
     }
 
     private readonly List<Entry> _entries = [];
-    private readonly StackPanel _rows = new() { Padding = new Thickness(Sheet.PanelInset, 0, Sheet.PanelInset, 0) };
+    /// <summary>The items that show, in their order.</summary>
+    private List<Entry> _shown = [];
+    /// <summary>The panel's children, in their order: the rows made, those out of sight for later among them.</summary>
+    private readonly List<Slot> _slots = [];
+    private readonly RowsPanel _panel;
+    /// <summary>What an item not laid out yet will be, by its estimate: the least that one like it was.</summary>
+    private readonly Dictionary<double, double> _typical = [];
+    /// <summary>The rows' heights together while they're added one after the other.</summary>
+    private double _added;
+    /// <summary>The item the page asked to have made (<see cref="Make"/>), until something else shows.</summary>
+    private string? _requested;
+    /// <summary>The next few rows are to be made once there's nothing else to do.</summary>
+    private bool _more;
+    private bool _filling;
     private readonly ScrollViewer _scroll;
     private readonly Rectangle _topFade = Fade();
     private readonly Rectangle _bottomFade = Fade();
@@ -1783,11 +1863,8 @@ public sealed class BoundedList : UserControl
     private readonly Grid? _searchRow;
     private readonly TextBlock _empty = Ui.Text("", TextRole.Detail, Sheet.SecondaryBrush);
     private readonly Grid _emptyRow;
-    private readonly Rectangle _emptyLine = Hairline();
     /// <summary>The rows that show, of a list whose page says so (<see cref="Show"/>): no field of the list's own. Null: the search says.</summary>
     private IReadOnlySet<string>? _only;
-    /// <summary>A screen reader has the rest of the rows made, a few at a time (<see cref="MakeForReader"/>).</summary>
-    private bool _makingForReader;
     private string _query = "";
     /// <summary>How tall the list gets before it scrolls; it ends partway into a row under that (<see cref="UpdateCut"/>).</summary>
     private readonly double _maxHeight;
@@ -1798,12 +1875,12 @@ public sealed class BoundedList : UserControl
     {
         IsTabStop = false;
         _maxHeight = maxHeight;
-        _emptyRow = new Grid { MinHeight = Sheet.RowMinHeight, Visibility = Visibility.Collapsed, Children = { _empty, _emptyLine } };
+        _panel = new RowsPanel(MeasureRows, ArrangeRows);
+        _emptyRow = new Grid { MinHeight = Sheet.RowMinHeight, Visibility = Visibility.Collapsed, Children = { _empty, Hairline() } };
         _empty.VerticalAlignment = VerticalAlignment.Center;
-        _rows.Children.Add(_emptyRow);
         _scroll = new ScrollViewer
         {
-            Content = _rows,
+            Content = new StackPanel { Padding = new Thickness(Sheet.PanelInset, 0, Sheet.PanelInset, 0), Children = { _panel, _emptyRow } },
             MaxHeight = maxHeight,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
@@ -1820,18 +1897,23 @@ public sealed class BoundedList : UserControl
         };
         _scroll.ViewChanged += (_, _) =>
         {
-            MakeInView();
+            Fill();
             UpdateFades();
         };
         _scroll.SizeChanged += (_, _) => UpdateFades();
-        _rows.SizeChanged += (_, _) =>
+        _panel.SizeChanged += (_, _) =>
         {
-            MakeInView();
+            // The rows' own heights are known now.
+            Fill();
             UpdateCut();
             UpdateFades();
         };
         ActualThemeChanged += (_, _) => PaintFades();
-        Loaded += (_, _) => PaintFades();
+        Loaded += (_, _) =>
+        {
+            PaintFades();
+            Fill();
+        };
 
         var stack = new StackPanel();
         if (searchPrompt != null)
@@ -1886,162 +1968,322 @@ public sealed class BoundedList : UserControl
     public void Add(UIElement row, string searchKey = "")
     {
         CardRow.UseSheetLook(row);
-        var line = Hairline();
-        Add(new Entry(row, new Grid { Children = { row, line } }, line, searchKey));
+        var entry = new Entry("", searchKey, Sheet.RowMinHeight);
+        var slot = entry.Row = new Slot(entry, row, isFixed: true);
+        _slots.Add(slot);
+        _panel.Children.Add(slot.Holder);
+        Add(entry);
     }
 
     /// <summary>
-    /// A row at the end that's made only as it comes near what can be seen (WO-208), once the list holds more than
-    /// <see cref="LazyFrom"/>: for a list with a search field of its own. In a shorter one all of them are made as it's laid
-    /// out, so a page adds those with <see cref="Add(UIElement, string)"/>.
+    /// A row at the end that's made as it comes near what can be seen (WO-208), for a list with a search field of its own.
     /// </summary>
-    public void Add(LazyRow row, string searchKey)
-    {
-        var line = Hairline();
-        Add(new Entry(null, new Grid { MinHeight = row.Height, Children = { line } }, line, searchKey) { Lazy = row });
-    }
+    public void Add(LazyRow row, string searchKey) => Add(new Entry(row.Id, searchKey, row.Height) { Lazy = row });
 
     private void Add(Entry entry)
     {
         var searched = Searching;
         _entries.Add(entry);
-        _rows.Children.Insert(_rows.Children.Count - 1, entry.Holder);
         // The first row has no line over it and shows the list, and the search field comes over all of them. Any other is
         // shown as it is, a line over it; the cut follows as it's laid out.
-        if (_entries.Count == 1 || _query.Trim().Length > 0 || _only != null || Searching != searched) Apply(_query);
+        if (_entries.Count == 1 || _query.Trim().Length > 0 || _only != null || Searching != searched)
+        {
+            Apply(_query);
+            return;
+        }
+        entry.Shown = true;
+        entry.Index = _shown.Count;
+        _shown.Add(entry);
+        // Out of sight, it waits for the list to be laid out.
+        if (_added < (UISnapshots.Active ? 2 : 1) * _maxHeight + JustPast) Fill();
+        _added += HeightOf(entry);
+        InvalidateRows();
     }
 
     /// <summary>
-    /// The list's rows, all at once (WO-190), in place of <see cref="Add"/> for a list whose page says which show
+    /// The list's rows, all at once (WO-190), in place of <see cref="Add(LazyRow, string)"/> for a list whose page says which show
     /// (<see cref="Show"/>, which draws them). A row there already that shows the same stays, wherever it goes, so one
     /// removed takes out one row and one added makes one.
     /// </summary>
     public void Set(IReadOnlyList<LazyRow> rows)
     {
-        var known = new Dictionary<string, Entry>(StringComparer.Ordinal);
-        foreach (var entry in _entries)
-            if (entry.Lazy is { } lazy) known.TryAdd(lazy.Id, entry);
-        List<Entry> entries = [];
-        var staying = new HashSet<Entry>();
+        var known = new Dictionary<string, Entry>(_entries.Count, StringComparer.Ordinal);
+        foreach (var entry in _entries) known.TryAdd(entry.Id, entry);
+        var entries = new List<Entry>(rows.Count);
         foreach (var row in rows)
         {
-            if (known.TryGetValue(row.Id, out var there) && there.Lazy!.Drawn == row.Drawn)
+            if (known.Remove(row.Id, out var there))
             {
-                known.Remove(row.Id);
+                if (there.Lazy?.Drawn != row.Drawn)
+                {
+                    there.Stale = true;
+                    there.Measured = 0;
+                    there.Estimate = row.Height;
+                }
                 there.Lazy = row;
-                staying.Add(there);
-                entries.Add(there);
-                continue;
             }
-            var line = Hairline();
-            entries.Add(new Entry(null, new Grid { MinHeight = row.Height, Children = { line } }, line, "") { Lazy = row });
+            else
+            {
+                there = new Entry(row.Id, "", row.Height) { Lazy = row };
+            }
+            entries.Add(there);
         }
-        // What's left isn't in the list any more, or shows something else now.
-        foreach (var gone in _entries.Where(entry => !staying.Contains(entry))) _rows.Children.Remove(gone.Holder);
-        for (var i = 0; i < entries.Count; i++)
+        // What's left isn't in the list any more: its row is free for another.
+        foreach (var gone in known.Values)
         {
-            var holder = entries[i].Holder;
-            if (ReferenceEquals(_rows.Children[i], holder)) continue;
-            // One that was there and moved stands further down.
-            if (staying.Contains(entries[i])) _rows.Children.Remove(holder);
-            _rows.Children.Insert(i, holder);
+            if (gone.Row is not { } slot) continue;
+            gone.Row = null;
+            slot.Entry = null;
+            if (slot.IsFixed) TakeOut(_slots.IndexOf(slot));
         }
         _entries.Clear();
         _entries.AddRange(entries);
+        _shown = [];
     }
 
-    /// <summary>Shows the rows of <see cref="Set"/> whose ID is one of <paramref name="ids"/>, the others out of sight as they are.</summary>
+    /// <summary>Shows the rows of <see cref="Set"/> whose ID is one of <paramref name="ids"/>.</summary>
     public void Show(IReadOnlySet<string> ids)
     {
+        // The same ones as now (a keystroke that finds what the last one found).
+        if (_only != null && _shown.Count > 0 && _shown.Count == ids.Count && _shown.TrueForAll(entry => ids.Contains(entry.Id))) return;
         _only = ids;
         Apply("");
     }
 
-    /// <summary>Makes the row with <paramref name="id"/> now, in sight or not: the focus goes to it.</summary>
-    public void Make(string id)
+    /// <summary>The row with <paramref name="id"/>, made now, in sight or not: the focus goes to it. Null when it doesn't show.</summary>
+    public UIElement? Make(string id)
     {
-        if (_entries.FirstOrDefault(entry => entry.Lazy?.Id == id) is { } entry) Make(entry);
+        if (_shown.Find(entry => entry.Id == id) is not { } entry) return null;
+        _requested = id;
+        Fill();
+        return entry.Row?.Row;
     }
 
-    private static void Make(Entry entry)
+    private double HeightOf(Entry entry) =>
+        entry.Measured > 0 ? entry.Measured : _typical.TryGetValue(entry.Estimate, out var height) ? height : entry.Estimate;
+
+    /// <summary>
+    /// Has the rows that are needed in the panel, each showing its item, and the others out of sight or showing one that is:
+    /// what can be seen and <see cref="JustPast"/> past it, always; with <paramref name="more"/> a few more of those a list's
+    /// height past each edge (the next Tab, or a turn of the wheel, finds them there) and the last few, where Shift+Tab comes
+    /// in from below. The rest of them, a few at a time, once nothing else is to do.
+    /// </summary>
+    private void Fill(bool more = false)
     {
-        if (entry.Row != null || entry.Lazy is not { } lazy) return;
-        var row = lazy.Make();
+        if (_filling) return;
+        _filling = true;
+        try
+        {
+            if (FillNow(more) && IsLoaded) FillLater();
+        }
+        finally
+        {
+            _filling = false;
+        }
+    }
+
+    private void FillLater()
+    {
+        if (_more) return;
+        _more = DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+        {
+            _more = false;
+            if (IsLoaded) Fill(more: true);
+        });
+    }
+
+    /// <summary>
+    /// Narrator reads from row to row without scrolling, so with a screen reader on every row is made (WO-190).
+    /// </summary>
+    private static bool HasReader => Microsoft.UI.Xaml.Automation.Peers.AutomationPeer.ListenerExists(Microsoft.UI.Xaml.Automation.Peers.AutomationEvents.AutomationFocusChanged);
+
+    /// <summary>The work of <see cref="Fill"/>; whether there are more rows to make.</summary>
+    private bool FillNow(bool more)
+    {
+        var heights = _shown.ConvertAll(HeightOf);
+        var total = 0.0;
+        foreach (var height in heights) total += height;
+        // Where the list stands once what shows now is laid out: it may be shorter than it was.
+        var offset = Math.Min(_scroll.VerticalOffset, Math.Max(0, total - _maxHeight));
+        var (from, to) = TypelessCore.ListRows.Within(heights, offset - JustPast, offset + _maxHeight + JustPast);
+        var atOnce = UISnapshots.Active;
+        var reads = !atOnce && HasReader;
+        var (nearFrom, nearTo) = reads || _shown.Count <= LazyFrom ? (0, _shown.Count)
+            : TypelessCore.ListRows.Within(heights, offset - _maxHeight, offset + 2 * _maxHeight);
+        var last = TypelessCore.ListRows.Within(heights, total - _maxHeight / 2, total).From;
+        var left = atOnce ? int.MaxValue : !more ? 0 : reads ? ReaderChunk : Chunk;
+        var focused = FocusedSlot();
+
+        var waiting = false;
+        var wanted = new List<int>();
+        for (var i = 0; i < _shown.Count; i++)
+        {
+            var entry = _shown[i];
+            entry.Index = i;
+            entry.Wanted = (i >= from && i < to) || (entry.Row is { } slot && (slot.IsFixed || slot == focused)) || entry.Id == _requested;
+            if (!entry.Wanted && ((i >= nearFrom && i < nearTo) || i >= last))
+            {
+                if (entry.Row != null) entry.Wanted = true;
+                else if (left > 0)
+                {
+                    left--;
+                    entry.Wanted = true;
+                }
+                else waiting = true;
+            }
+            if (entry.Wanted) wanted.Add(i);
+        }
+
+        var before = _slots.ToArray();
+        var held = new TypelessCore.ListRows.Held[before.Length];
+        for (var i = 0; i < before.Length; i++)
+        {
+            held[i] = new(before[i].Entry is { Shown: true, Wanted: true } entry ? entry.Index : -1, before[i].IsFixed || before[i] == focused);
+        }
+        var plan = TypelessCore.ListRows.Arrange(held, wanted);
+
+        var changed = false;
+        foreach (var place in plan.Where(place => place.Moves).OrderByDescending(place => place.From))
+        {
+            TakeOut(place.From);
+            changed = true;
+        }
+        var searching = Searching;
+        for (var i = 0; i < plan.Count; i++)
+        {
+            var slot = plan[i].From >= 0 ? before[plan[i].From] : null;
+            if (plan[i].Row < 0)
+            {
+                changed |= slot!.Shown;
+                slot.Show(false);
+                continue;
+            }
+            var entry = _shown[plan[i].Row];
+            if (slot == null || slot.Entry != entry || entry.Stale)
+            {
+                slot = Draw(entry, slot);
+                changed = true;
+            }
+            if (plan[i].From < 0 || plan[i].Moves)
+            {
+                _slots.Insert(i, slot);
+                _panel.Children.Insert(i, slot.Holder);
+            }
+            changed |= !slot.Shown;
+            slot.Show(true);
+            slot.ShowLine(plan[i].Row > 0 || searching);
+            if (entry.Lazy?.Place is { } tell && slot.Place != (plan[i].Row + 1, _shown.Count))
+            {
+                slot.Place = (plan[i].Row + 1, _shown.Count);
+                tell(slot.Row, plan[i].Row + 1, _shown.Count);
+            }
+        }
+        if (changed) InvalidateRows();
+        return waiting;
+    }
+
+    /// <summary><paramref name="entry"/> shown in <paramref name="slot"/>, a row that's free, or in a new one.</summary>
+    private static Slot Draw(Entry entry, Slot? slot)
+    {
+        // Only rows that weren't given made come here.
+        var lazy = entry.Lazy!;
+        var row = lazy.Make(lazy.Reuses ? slot?.Row : null);
         CardRow.UseSheetLook(row);
-        entry.Row = row;
-        // Under its hairline, as Add's.
-        entry.Holder.Children.Insert(0, row);
-        entry.Holder.MinHeight = 0;
+        // Neither the row's last item nor another row of this one's says otherwise from here on.
+        if (slot?.Entry is { } old && old.Row == slot) old.Row = null;
+        if (entry.Row is { } other && other != slot) other.Entry = null;
+        if (slot == null)
+        {
+            slot = new Slot(entry, row, isFixed: !lazy.Reuses);
+        }
+        else
+        {
+            slot.Put(row);
+            slot.Entry = entry;
+        }
+        entry.Row = slot;
+        entry.Stale = false;
+        return slot;
     }
 
-    /// <summary>
-    /// Makes the rows that can be seen, those a list's height past each edge (the next Tab, or a turn of the wheel, finds
-    /// them there) and the last few, where Shift+Tab comes in from below. All of them in a list of no more than
-    /// <see cref="LazyFrom"/>. A row made stays.
-    /// </summary>
-    private void MakeInView()
+    /// <summary>The row the focus is in, which keeps its item: the focus stays on what it was on.</summary>
+    private Slot? FocusedSlot()
     {
-        if (!_entries.Exists(entry => entry.Row == null)) return;
-        if (_entries.Count <= LazyFrom)
+        if (XamlRoot == null || _slots.Count == 0) return null;
+        for (var node = Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(XamlRoot) as DependencyObject;
+             node != null && !ReferenceEquals(node, this); node = VisualTreeHelper.GetParent(node))
         {
-            foreach (var entry in _entries) Make(entry);
-            return;
+            if (node is Grid && _slots.Find(slot => ReferenceEquals(slot.Holder, node)) is { } slot) return slot;
         }
-        // Each height is asked of WinUI once.
-        var shown = _entries.Where(entry => entry.Shown).Select(entry => (Entry: entry, entry.Height)).ToList();
-        var from = _scroll.VerticalOffset - _maxHeight;
-        var to = _scroll.VerticalOffset + 2 * _maxHeight;
-        var total = shown.Sum(row => row.Height);
+        return null;
+    }
+
+    /// <summary>Takes the panel's child at <paramref name="index"/> out.</summary>
+    private void TakeOut(int index)
+    {
+        _slots.RemoveAt(index);
+        _panel.Children.RemoveAt(index);
+    }
+
+    /// <summary>The rows are laid out again: which there are has changed, or where they stand, which their own sizes don't say.</summary>
+    private void InvalidateRows()
+    {
+        _panel.InvalidateMeasure();
+        _panel.InvalidateArrange();
+    }
+
+    /// <summary>Measures the rows there are, <paramref name="width"/> wide: the widest one's width, and the height of all that show.</summary>
+    private Windows.Foundation.Size MeasureRows(double width)
+    {
+        var widest = 0.0;
+        foreach (var slot in _slots)
+        {
+            slot.Holder.Measure(new Windows.Foundation.Size(width, double.PositiveInfinity));
+            if (!slot.Shown || slot.Entry is not { } entry) continue;
+            var size = slot.Holder.DesiredSize;
+            widest = Math.Max(widest, size.Width);
+            if (size.Height <= 0) continue;
+            entry.Measured = size.Height;
+            if (entry.Lazy != null && (!_typical.TryGetValue(entry.Estimate, out var least) || size.Height < least)) _typical[entry.Estimate] = size.Height;
+        }
+        var height = 0.0;
+        foreach (var entry in _shown) height += HeightOf(entry);
+        return new Windows.Foundation.Size(widest, height);
+    }
+
+    /// <summary>Puts each row at its place, as if all of them were there.</summary>
+    private void ArrangeRows(double width)
+    {
+        foreach (var slot in _slots)
+        {
+            if (!slot.Shown) slot.Holder.Arrange(new Windows.Foundation.Rect(0, 0, 0, 0));
+        }
         var top = 0.0;
-        // The heights first: what's made here is laid out later.
-        var near = new List<Entry>();
-        foreach (var (entry, height) in shown)
+        foreach (var entry in _shown)
         {
-            var bottom = top + height;
-            if ((bottom > from && top < to) || bottom > total - _maxHeight / 2) near.Add(entry);
-            top = bottom;
+            var height = HeightOf(entry);
+            if (entry.Row is { Shown: true } slot) slot.Holder.Arrange(new Windows.Foundation.Rect(0, top, width, height));
+            top += height;
         }
-        foreach (var entry in near) Make(entry);
-        MakeForReader();
-    }
-
-    /// <summary>
-    /// Narrator reads from row to row without scrolling, so with a screen reader on the rest of the rows are made too, a few
-    /// at a time while nothing else is to do.
-    /// </summary>
-    private void MakeForReader()
-    {
-        if (_makingForReader || UISnapshots.Active) return;
-        if (!Microsoft.UI.Xaml.Automation.Peers.AutomationPeer.ListenerExists(Microsoft.UI.Xaml.Automation.Peers.AutomationEvents.AutomationFocusChanged)) return;
-        void Next()
-        {
-            _makingForReader = false;
-            var rest = _entries.Where(entry => entry.Row == null).Take(20).ToList();
-            foreach (var entry in rest) Make(entry);
-            if (rest.Count > 0 && IsLoaded) Later();
-        }
-        void Later() => _makingForReader = DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, Next);
-        Later();
     }
 
     /// <summary>Takes <paramref name="row"/> out of the list, the other rows staying as they are (WO-79: a provider whose removal ran out).</summary>
     public void Remove(UIElement row)
     {
-        var index = _entries.FindIndex(e => ReferenceEquals(e.Row, row));
-        if (index < 0) return;
-        var entry = _entries[index];
-        entry.Holder.Children.Remove(row);
-        _rows.Children.Remove(entry.Holder);
-        _entries.RemoveAt(index);
+        if (_entries.Find(entry => ReferenceEquals(entry.Row?.Row, row)) is not { Row: { } slot } entry) return;
+        slot.Holder.Children.Remove(row);
+        TakeOut(_slots.IndexOf(slot));
+        _entries.Remove(entry);
         Apply(_query);
     }
 
     public void Clear()
     {
-        foreach (var entry in _entries)
-            if (entry.Row is { } row) entry.Holder.Children.Remove(row);
+        // The rows may be added again, and a row can only have one parent.
+        foreach (var slot in _slots) slot.Holder.Children.Remove(slot.Row);
+        _slots.Clear();
+        _panel.Children.Clear();
         _entries.Clear();
-        while (_rows.Children.Count > 1) _rows.Children.RemoveAt(0);
         Apply(_query);
     }
 
@@ -2051,13 +2293,18 @@ public sealed class BoundedList : UserControl
     /// </summary>
     public void Reveal(UIElement row)
     {
-        if (_entries.FirstOrDefault(e => ReferenceEquals(e.Row, row)) is not { } entry) return;
+        if (_entries.Find(entry => ReferenceEquals(entry.Row?.Row, row)) is not { Row: { } slot } entry) return;
         DispatcherQueue.TryEnqueue(() =>
         {
-            if (entry.Holder.XamlRoot == null) return;
-            _rows.UpdateLayout();
-            var top = entry.Holder.TransformToVisual(_rows).TransformPoint(new Windows.Foundation.Point(0, 0)).Y;
-            var bottom = top + entry.Holder.ActualHeight;
+            if (slot.Holder.XamlRoot == null || !entry.Shown || slot.Entry != entry) return;
+            _panel.UpdateLayout();
+            var top = 0.0;
+            foreach (var above in _shown)
+            {
+                if (above == entry) break;
+                top += HeightOf(above);
+            }
+            var bottom = top + HeightOf(entry);
             var view = _scroll.VerticalOffset;
             double target;
             if (top < view) target = top;
@@ -2071,24 +2318,25 @@ public sealed class BoundedList : UserControl
     private void Apply(string query)
     {
         _query = query;
+        _requested = null;
         var searching = Searching;
         if (_searchRow != null) _searchRow.Visibility = searching ? Visibility.Visible : Visibility.Collapsed;
-        var first = true;
-        foreach (var entry in _entries)
+        foreach (var entry in _entries) entry.Shown = false;
+        _shown = _only is { } only ? _entries.FindAll(entry => only.Contains(entry.Id))
+            : searching ? TypelessCore.ListFilter.Filter(_entries, query, entry => entry.Folded) : [.. _entries];
+        _added = 0;
+        foreach (var entry in _shown)
         {
-            var shown = _only is { } only ? entry.Lazy is { } lazy && only.Contains(lazy.Id)
-                : !searching || TypelessCore.ListFilter.Matches(entry.Key, query);
-            entry.Show(shown);
-            if (!shown) continue;
-            entry.ShowLine(!first || searching);
-            first = false;
+            entry.Shown = true;
+            _added += HeightOf(entry);
         }
-        var none = first && _entries.Count > 0 && searching;
-        _empty.Text = L($"没有匹配“{query.Trim()}”的项", $"Nothing matches “{query.Trim()}”");
+        var none = _shown.Count == 0 && _entries.Count > 0 && searching;
+        _empty.Text = none ? L($"没有匹配“{query.Trim()}”的项", $"Nothing matches “{query.Trim()}”") : "";
         _emptyRow.Visibility = none ? Visibility.Visible : Visibility.Collapsed;
-        _emptyLine.Visibility = Visibility.Visible;
         Visibility = _entries.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        MakeInView();
+        // Which show may be all that changed, and then no row says so.
+        InvalidateRows();
+        Fill();
         UpdateCut();
         UpdateFades();
     }
@@ -2102,10 +2350,9 @@ public sealed class BoundedList : UserControl
     {
         var rows = new List<double>();
         var total = 0.0;
-        foreach (var entry in _entries)
+        foreach (var entry in _shown)
         {
-            if (!entry.Shown) continue;
-            rows.Add(entry.Holder.ActualHeight);
+            rows.Add(HeightOf(entry));
             total += rows[^1];
             // The row at the edge says where the list ends; the hundreds past it don't.
             if (total > _maxHeight) break;
@@ -2156,6 +2403,21 @@ public sealed class BoundedList : UserControl
         IsHitTestVisible = false,
         Fill = Sheet.HairlineBrush,
     };
+}
+
+/// <summary>
+/// The rows of a <see cref="BoundedList"/> (WO-215), which says how tall each is and where it stands: only some of them are
+/// children, and the others have their room all the same.
+/// </summary>
+internal sealed class RowsPanel(Func<double, Windows.Foundation.Size> measure, Action<double> arrange) : Panel
+{
+    protected override Windows.Foundation.Size MeasureOverride(Windows.Foundation.Size availableSize) => measure(availableSize.Width);
+
+    protected override Windows.Foundation.Size ArrangeOverride(Windows.Foundation.Size finalSize)
+    {
+        arrange(finalSize.Width);
+        return finalSize;
+    }
 }
 
 /// <summary>
@@ -2285,8 +2547,8 @@ public sealed class CardRow : UserControl
         _grid.Background = new SolidColorBrush(Colors.Transparent);
         _title.HelpRevealed = false;
         _grid.PointerEntered += (_, _) => _title.HelpRevealed = true;
-        _grid.PointerExited += (_, _) => _title.HelpRevealed = false;
-        _grid.PointerCanceled += (_, _) => _title.HelpRevealed = false;
+        _grid.PointerExited += (_, _) => _title.HelpRevealed = _showsHelp;
+        _grid.PointerCanceled += (_, _) => _title.HelpRevealed = _showsHelp;
         Content = _grid;
     }
 
@@ -2475,6 +2737,15 @@ public sealed class CardRow : UserControl
 
     /// <summary>What the row's title doesn't say, behind a "?" beside it.</summary>
     public string? Help { get => _title.Help; set => _title.Help = value; }
+
+    /// <summary>The "?" is there without the pointer over the row too: what the row does can't be told without it (WO-223).</summary>
+    public bool ShowsHelp
+    {
+        get => _showsHelp;
+        set => _title.HelpRevealed = _showsHelp = value;
+    }
+
+    private bool _showsHelp;
 
     public object? Trailing
     {
@@ -2978,7 +3249,8 @@ public sealed class ChipPanel : Panel
 
 /// <summary>
 /// Keyboard key caps, e.g. [Right Ctrl] or [Alt] [Space]: solid keys, a face with a hairline round it and a lip under
-/// it, the same as on macOS. High contrast keeps the system's colours.
+/// it, the same as on macOS. High contrast keeps the system's colours. Three keys or more ("Ctrl" "Alt" "3") stand closer
+/// round their words, so the name beside them keeps its line (WO-223: "Förmliche E-Mail-Antwort" in the panel).
 /// </summary>
 public sealed class KeyCaps : UserControl
 {
@@ -3002,6 +3274,7 @@ public sealed class KeyCaps : UserControl
         var theme = _drawnIn = Brand.ThemeOf(this);
         var highContrast = Brand.HighContrast;
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = _large ? Space.S : Space.XS, HorizontalAlignment = HorizontalAlignment.Center };
+        var isTight = !_large && _caps.Count > 2;
         foreach (var cap in _caps)
         {
             var label = new TextBlock
@@ -3016,9 +3289,9 @@ public sealed class KeyCaps : UserControl
             Ui.StyleFont(label, TextRole.Headline);
             var face = new Border
             {
-                MinWidth = _large ? 44 : 24,
+                MinWidth = _large ? 44 : isTight ? 20 : 24,
                 MinHeight = _large ? 38 : 24,
-                Padding = new Thickness(_large ? 14 : 7, 0, _large ? 14 : 7, 0),
+                Padding = new Thickness(_large ? 14 : isTight ? 4 : 7, 0, _large ? 14 : isTight ? 4 : 7, 0),
                 CornerRadius = new CornerRadius(Radius.Keycap),
                 Background = highContrast ? Palette.Theme("ControlFillColorDefaultBrush") : Brand.Brush(KeyCapColors.Face, theme),
                 BorderBrush = highContrast ? Palette.Theme("ControlStrongStrokeColorDefaultBrush") : KeyCapColors.Brush(KeyCapColors.Border, theme),

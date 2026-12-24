@@ -50,6 +50,9 @@ public sealed record SegmentedPolishResult(string Text, IReadOnlyList<SegmentedP
     /// <summary>What may be wrong with a mode's answer, which goes in all the same (WO-205, see <see cref="ModeAnswerCheck"/>); a mode's only.</summary>
     public ModeFault? Fault { get; init; }
 
+    /// <summary>The number or starred word <see cref="Fault"/> is about, as it was said (WO-219); shown and kept in History, never logged.</summary>
+    public string? Missing { get; init; }
+
     /// <summary>Every answer that came back, used or not, for pricing.</summary>
     public IReadOnlyList<HedgedPolishResult> Answers =>
         Parts.SelectMany(p => new[] { p.Rejected, p.Raced, p.Answer }).Append(Relayout).OfType<HedgedPolishResult>().ToList();
@@ -332,10 +335,12 @@ public static class SegmentedPolish
     /// </summary>
     public static string Join(IEnumerable<string> texts, IReadOnlyList<int>? breaks = null)
     {
+        var all = texts.ToList();
+        var japanese = TranscriptJoiner.IsJapanese(all);
         var result = "";
         var previous = "";
         var index = -1;
-        foreach (var text in texts)
+        foreach (var text in all)
         {
             index++;
             var part = text.Trim();
@@ -343,7 +348,7 @@ public static class SegmentedPolish
             var dictated = breaks != null && index < breaks.Count ? breaks[index] : 0;
             if (result.Length > 0 && dictated > 0) result += new string('\n', dictated) + part;
             else if (result.Length > 0 && (previous.Contains('\n') || part.Contains('\n'))) result += "\n\n" + part;
-            else result = TranscriptJoiner.Join([result, part]);
+            else result = TranscriptJoiner.Join([result, part], japanese);
             previous = part;
         }
         return result;

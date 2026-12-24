@@ -25,6 +25,11 @@ public abstract record HudPhase
     public sealed record Answer(string Text) : HudPhase;
     /// <summary>This month's spend has reached a share of the monthly limit, or the limit (see <see cref="SpendLimit"/>).</summary>
     public sealed record Spending(SpendReminder Reminder) : HudPhase;
+    /// <summary>
+    /// What may be wrong with a mode's answer that went in (WO-205, <see cref="ModeAnswerCheck"/>). A click opens History on
+    /// the dictation <c>Record</c>, its comparison open (WO-219).
+    /// </summary>
+    public sealed record Check(string Note, string Record) : HudPhase;
     public sealed record Error(string Message) : HudPhase;
 }
 
@@ -44,10 +49,13 @@ public sealed class HudModel
     public event Action? FinishRequested;
     /// <summary>The "No sound" line's Change: opens General › Microphone.</summary>
     public event Action? ChangeMicrophoneRequested;
+    /// <summary>The check's note clicked (WO-219): opens History on the dictation.</summary>
+    public event Action<string>? ShowCheckRequested;
 
     public void RequestCancel() => CancelRequested?.Invoke();
     public void RequestFinish() => FinishRequested?.Invoke();
     public void RequestChangeMicrophone() => ChangeMicrophoneRequested?.Invoke();
+    public void RequestShowCheck(string record) => ShowCheckRequested?.Invoke(record);
 
     private string? _silentDevice;
     /// <summary>

@@ -32,8 +32,12 @@ public static partial class SyncFolder
     /// "settings": a version from before it keeps a collection it doesn't know as it is, but would take a setting it doesn't
     /// know for one removed there. "starred" (WO-196), the words to always get right, stands after "vocabulary", whose words
     /// they are: <see cref="MakePlan"/> goes by this order. "modes" and "modeOrder" (WO-199) are the speaker's own modes.
+    /// "sites" (WO-209), the websites with settings, are a collection of their own for the reason "aboutMe" is one, and not
+    /// more of "profiles": a version from before them would keep one there as an app's, and has nothing that runs it.
     /// </summary>
-    public static readonly string[] Collections = ["vocabulary", "learned", "forgotten", "snippets", "profiles", "settings", "aboutMe", "starred", Modes, ModeOrder];
+    public static readonly string[] Collections = ["vocabulary", "learned", "forgotten", "snippets", "profiles", "settings", "aboutMe", "starred", Modes, ModeOrder, Sites];
+    /// <summary>The websites with settings of their own (WO-209), by their host.</summary>
+    public const string Sites = "sites";
     /// <summary>The clean-up preferences that are synced.</summary>
     public static readonly string[] SettingNames = ["extraInstructions", "styleNote"];
     /// <summary>How long a tombstone is kept: a computer that hasn't synced for longer may bring a removed entry back.</summary>
@@ -86,8 +90,9 @@ public static partial class SyncFolder
         "forgotten" => ["term"],
         "snippets" => ["trigger", "expansion"],
         "profiles" => ["name", "instructions", "polish", "strength", "pressEnter", "language", "layout", "modeID", AppField(platform)],
+        Sites => ["site", "instructions", "polish", "strength", "pressEnter", "language", "layout", "modeID"],
         "settings" or "aboutMe" => ["name", "value"],
-        Modes => ["id", "name", "instruction", "isOn", "context", "model", "modelProvider", "examples"],
+        Modes => ["id", "name", "instruction", "isOn", "context", "model", "modelProvider", "examples", "starter"],
         ModeOrder => ["ids"],
         _ => [],
     };
@@ -134,6 +139,8 @@ public static partial class SyncFolder
                 return Text("name") is { } about && Enum.GetValues<AboutMeField>().Any(f => AboutMe.RawValue(f) == about) ? about : null;
             case Modes:
                 return Text("id");
+            case Sites:
+                return Text("site") is { } site ? WebSite.HostOf(WebSite.Prefix + site) : null;
             case ModeOrder:
                 return OrderKey;
             default:
@@ -210,6 +217,61 @@ public static partial class SyncFolder
         return json;
     }
 
+    /// <summary>A website's profile (WO-209) as the file keeps it: by its host, the same on every platform, with its overrides.</summary>
+    public static JsonObject SiteValue(AppProfile profile)
+    {
+        var json = profile.ToJson();
+        foreach (var field in new[] { "id", "app", "name" }) json.Remove(field);
+        json["site"] = profile.Site ?? "";
+        return json;
+    }
+
+    /// <summary>What the file holds of the app profiles: "profiles", the apps', and "sites", the websites'.</summary>
+    public static Dictionary<string, List<Item>> ProfileItems(IEnumerable<AppProfile> profiles, string platform)
+    {
+        var all = profiles.ToList();
+        return new()
+        {
+            ["profiles"] = Items("profiles", all.Where(p => !WebSite.IsSite(p.App)).Select(p => ProfileValue(p, platform))),
+            [Sites] = Items(Sites, all.Where(p => WebSite.IsSite(p.App)).Select(SiteValue)),
+        };
+    }
+
+    /// <summary>
+    /// The profiles with what a sync brought in place of theirs: each keeps its place and its ID, one that's gone goes, a
+    /// new one comes last. Null for a collection that didn't change, whose profiles stay as they are, as does one that
+    /// can't be synced (no name and no app).
+    /// </summary>
+    public static List<AppProfile> MergedProfiles(IReadOnlyList<AppProfile> current, IReadOnlyList<Item>? apps, IReadOnlyList<Item>? sites, string platform)
+    {
+        var result = current.Select(p => (AppProfile?)p).ToList();
+        var added = new List<AppProfile>();
+        void Merge(IReadOnlyList<Item>? items, string collection, bool ofSites)
+        {
+            if (items is null) return;
+            var places = Enumerable.Range(0, current.Count).Where(i => WebSite.IsSite(current[i].App) == ofSites).ToList();
+            var keys = Keys(collection, places.Select(i => ofSites ? SiteValue(current[i]) : ProfileValue(current[i], platform)));
+            var place = new Dictionary<string, int>();
+            foreach (var (index, key) in places.Zip(keys))
+            {
+                if (key is null) continue;
+                place[key] = index;
+                result[index] = null;
+            }
+            foreach (var item in items)
+            {
+                var known = place.TryGetValue(item.Key, out var index);
+                var id = known ? current[index].Id : Guid.NewGuid().ToString().ToUpperInvariant();
+                if ((ofSites ? SiteProfile(item.Value, id) : Profile(item.Value, platform, id)) is not { } profile) continue;
+                if (known) result[index] = profile;
+                else added.Add(profile);
+            }
+        }
+        Merge(apps, "profiles", false);
+        Merge(sites, Sites, true);
+        return AppProfile.WithUniqueIds([.. result.OfType<AppProfile>(), .. added]);
+    }
+
     /// <summary>
     /// <paramref name="snapshot"/> with the modes its app profiles lost: until 3.23.0 a sync left out a profile's
     /// <c>modeID</c> and so took it off this computer, while <paramref name="state"/>, what the last sync held, kept it. A
@@ -243,14 +305,28 @@ public static partial class SyncFolder
         return AppProfile.FromJson(json);
     }
 
+    /// <summary>The website's profile a value is (WO-209), with <paramref name="id"/>; null when its host can't be read.</summary>
+    public static AppProfile? SiteProfile(JsonObject value, string id)
+    {
+        if (Key(Sites, value) is not { } host) return null;
+        var json = (JsonObject)value.DeepClone();
+        var site = WebSite.NewProfile(host);
+        json["id"] = id;
+        json["app"] = site.App;
+        json["name"] = site.Name;
+        return AppProfile.FromJson(json);
+    }
+
     /// <summary>
     /// Whether an entry is one this platform holds: a profile only with an app here (one made on the other platform for an
-    /// app this one hasn't seen stays in the file, untouched), a mode only when it can be one here. The modes' order is
+    /// app this one hasn't seen stays in the file, untouched, and so does a website an older version wrote there), a
+    /// website only with a host this version can read, a mode only when it can be one here. The modes' order is
     /// never one more or one less.
     /// </summary>
     internal static bool AppliesHere(string collection, JsonObject? value, string platform) => collection switch
     {
-        "profiles" => (StringOf(value?[AppField(platform)])?.Trim() ?? "").Length > 0,
+        "profiles" => (StringOf(value?[AppField(platform)])?.Trim() ?? "") is { Length: > 0 } app && !WebSite.IsSite(app),
+        Sites => value is not null && Key(Sites, value) is not null,
         Modes => Mode(value) is not null,
         ModeOrder => false,
         _ => true,
@@ -743,9 +819,10 @@ public static partial class SyncFolder
     public static (List<KeptVersion> Listed, int More) ListedKept(IReadOnlyList<KeptVersion> versions) =>
         (versions.Take(KeptListLimit).ToList(), Math.Max(0, versions.Count - KeptListLimit));
 
-    /// <summary>What an entry is called in the list: the term, the snippet's trigger, the app's name, the setting's name.</summary>
+    /// <summary>What an entry is called in the list: the term, the snippet's trigger, the app's name, the website's host, the setting's name.</summary>
     public static string KeptName(string collection, JsonObject value, string key)
     {
+        if (collection == Sites) return Shortened(WebSite.Shown(key));
         var field = collection switch
         {
             "vocabulary" or "starred" => "text",
@@ -787,6 +864,7 @@ public static partial class SyncFolder
             case "aboutMe":
                 return Shortened(StringOf(value["value"]) ?? "");
             case "profiles":
+            case Sites:
             {
                 var parts = new List<string>();
                 if ((StringOf(value["instructions"]) ?? "").Trim() is { Length: > 0 } instructions) parts.Add(instructions);

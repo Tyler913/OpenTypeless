@@ -6,8 +6,8 @@ import TypelessCore
 import UniformTypeIdentifiers
 
 /// Settings for particular apps (see AppProfile), on the quiet sheet (round 11 §4): one column. "App profiles" starts
-/// with the row that adds one, then each app as a row between hairlines: its own icon (it identifies the app), its name
-/// and what it changes in one line. Clicking a row folds its settings open under it, set in as a fold's rows are, one app
+/// with the rows that add an app and a website (WO-209), then each as a row between hairlines: the app's own icon (it
+/// identifies the app) or a website's globe, its name and what it changes in one line. Clicking a row folds its settings open under it, set in as a fold's rows are, one app
 /// at a time. There are none until the user adds one. Below them, the recommended settings for common apps (see
 /// `RecommendedApps`) and the apps they cover.
 struct AppsPage: View {
@@ -41,6 +41,8 @@ struct AppsPage: View {
             SheetColumns {
                 CardSection(title: Self.profilesTitle) {
                     AddAppRow { AppChooser.show(taken: settings.appProfiles) { add(bundleID: $0, name: $1) } }
+                    CardDivider()
+                    AddWebsiteRow { addWebsite(host: $0) }
                     // WO-51: the apps in a list that scrolls inside the panel past a few rows, with room for one open and
                     // a search field over it once there are enough, so forty apps don't run the column down the page.
                     BoundedList(items: settings.appProfiles, searchPrompt: L("搜索应用", "Search apps"),
@@ -100,6 +102,13 @@ struct AppsPage: View {
     private func add(bundleID: String, name: String) {
         undo.edited()
         let profile = settings.addAppProfile(bundleID: bundleID, name: name)
+        withAnimation(Motion.reduced ? nil : Motion.quick) { expanded = profile.id }
+    }
+
+    /// Settings for a website (WO-209), opened; one that has them already is opened as it is.
+    private func addWebsite(host: String) {
+        undo.edited()
+        let profile = settings.addWebsite(host: host)
         withAnimation(Motion.reduced ? nil : Motion.quick) { expanded = profile.id }
     }
 }
@@ -177,29 +186,10 @@ private struct AddAppRow: View {
 
     var body: some View {
         Button(action: add) {
-            HStack(spacing: Space.m) {
-                Image(systemName: "plus")
-                    .font(.icon(IconSize.regular, weight: .medium))
-                    .foregroundStyle(hovering ? Sheet.primary : Sheet.secondary)
-                    .frame(width: AppRowMetrics.iconSide, height: AppRowMetrics.iconSide)
-                    .background(RoundedRectangle(cornerRadius: Radius.tile, style: .continuous).fill(Sheet.controlFill))
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(L("添加应用", "Add app"))
-                        .textStyle(.body)
-                        .foregroundStyle(Sheet.primary)
-                    Text(L("让某个应用用自己的设置，比如在 Slack 里说完直接发送", "Give an app its own settings, like sending right away in Slack"))
-                        .textStyle(.detail)
-                        .foregroundStyle(Sheet.secondary)
-                        .lineLimit(2)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .fitProbe(L("让某个应用用自己的设置，比如在 Slack 里说完直接发送", "Give an app its own settings, like sending right away in Slack"), .detail)
-                }
-                Spacer(minLength: Space.l)
-            }
-            .padding(.vertical, RowMetrics.sheetVerticalPadding)
-            .frame(maxWidth: .infinity, minHeight: RowMetrics.sheetMinHeight, alignment: .leading)
-            .modifier(RowHover(hovering: hovering))
+            AddRowLabel(title: L("添加应用", "Add app"),
+                        line: L("让某个应用用自己的设置，比如在 Slack 里说完直接发送", "Give an app its own settings, like sending right away in Slack"),
+                        hovering: hovering)
+                .modifier(RowHover(hovering: hovering))
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
@@ -207,8 +197,169 @@ private struct AddAppRow: View {
     }
 }
 
-/// An app's row: its real icon at 24 (its monogram on a hue from its name until the icon is found, or when there's none),
-/// its name, and what its profile changes on up to two lines in the secondary colour; a chevron at the end that turns down while
+/// What the two adding rows show: a "+" where the apps' icons stand, the title and what it's for.
+private struct AddRowLabel: View {
+    let title: String
+    let line: String
+    let hovering: Bool
+
+    var body: some View {
+        HStack(spacing: Space.m) {
+            Image(systemName: "plus")
+                .font(.icon(IconSize.regular, weight: .medium))
+                .foregroundStyle(hovering ? Sheet.primary : Sheet.secondary)
+                .frame(width: AppRowMetrics.iconSide, height: AppRowMetrics.iconSide)
+                .background(RoundedRectangle(cornerRadius: Radius.tile, style: .continuous).fill(Sheet.controlFill))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(title)
+                    .textStyle(.body)
+                    .foregroundStyle(Sheet.primary)
+                Text(line)
+                    .textStyle(.detail)
+                    .foregroundStyle(Sheet.secondary)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .fitProbe(line, .detail)
+            }
+            Spacer(minLength: Space.l)
+        }
+        .padding(.vertical, RowMetrics.sheetVerticalPadding)
+        .frame(maxWidth: .infinity, minHeight: RowMetrics.sheetMinHeight, alignment: .leading)
+    }
+}
+
+/// The second row (WO-209): "Add website", with a "?" at its end that says what the app asks a browser for and what it
+/// keeps. A click folds one field open under it, which takes "mail.google.com" or a pasted address; what is wrong with one
+/// is said under the field, and nothing is added. Return adds, Esc closes.
+private struct AddWebsiteRow: View {
+    /// Told the host, as `WebSite.parse` gives it.
+    let add: (String) -> Void
+    @State private var isOpen: Bool
+    @State private var address: String
+    @State private var problem: WebSite.Problem?
+    @State private var hovering = false
+    @FocusState private var focused: Bool
+
+    init(add: @escaping (String) -> Void) {
+        self.add = add
+        // `apps-website-error-<lang>.png`: the field with something no website is called, and what it says about it.
+        let typed = UISnapshots.websiteTyped
+        _isOpen = State(initialValue: typed != nil)
+        _address = State(initialValue: typed ?? "")
+        _problem = State(initialValue: typed.flatMap(Self.problem(in:)))
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 0) {
+                Button(action: toggle) {
+                    AddRowLabel(title: Self.title,
+                                line: L("让某个网站用自己的设置，比如在 Gmail 里用更正式的语气", "Give a website its own settings, like a formal tone in Gmail"),
+                                hovering: hovering)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Self.title)
+                .accessibilityValue(isOpen ? L("已展开", "Expanded") : L("已收起", "Collapsed"))
+                // In the box the rows' chevrons have, so it stands in their column.
+                HelpTip(text: Self.helpText, topic: Self.title)
+                    .frame(width: IconSize.medium, height: IconSize.medium)
+            }
+            .modifier(RowHover(hovering: hovering))
+            .onHover { hovering = $0 }
+            if isOpen {
+                field
+                    .padding(.leading, AppRowMetrics.iconSide + Space.m)
+                    .padding(.top, Space.xs)
+                    .padding(.bottom, Space.s)
+                    .transition(.opacity)
+            }
+        }
+    }
+
+    private var field: some View {
+        VStack(alignment: .leading, spacing: Space.xs) {
+            HStack(spacing: Space.s) {
+                TextField("", text: $address)
+                    .fieldPrompt("mail.google.com", isEmpty: address.isEmpty)
+                    .sheetField()
+                    .focused($focused)
+                    .onSubmit(submit)
+                    .accessibilityLabel(L("网址", "Website address"))
+                    .accessibilityHint(problem.map(Self.message) ?? (address.isEmpty ? "mail.google.com" : ""))
+                Button(L("添加", "Add"), action: submit)
+                    .buttonStyle(SheetButtonStyle(prominent: true))
+                    .disabled(isBlank)
+            }
+            if let problem {
+                Text(Self.message(problem))
+                    .textStyle(.caption)
+                    .foregroundStyle(Brand.voice)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .onChange(of: address) { problem = nil }
+        .onExitCommand(perform: close)
+        .onAppear {
+            guard !UISnapshots.active else { return }
+            DispatchQueue.main.async { self.focused = true }
+        }
+    }
+
+    private static var title: String { L("添加网站", "Add website") }
+
+    /// What is read, when, and what becomes of it, in two sentences.
+    private static var helpText: String {
+        L("只要这里有网站，开始录音时，以及替你发送之前，会向最前面的浏览器要当前网页的地址，只取网站名（如 mail.google.com）用于这一次听写，无痕窗口也一样。它不写进日志和历史记录，也不会发送；浏览器不给地址时，就用浏览器自己的设置。",
+          "While you have a website here, the app asks the browser in front for its page's address as a recording starts, and again before it sends the text for you, and keeps only the site's name (mail.google.com) for that one dictation, in a private window too. It's never logged, kept in History or sent; a browser that doesn't give it uses its own settings.")
+    }
+
+    private var isBlank: Bool { address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+
+    /// What is wrong with a typed address; nil for a website's.
+    private static func problem(in text: String) -> WebSite.Problem? {
+        guard case let .failure(problem) = WebSite.parse(text) else { return nil }
+        return problem
+    }
+
+    private static func message(_ problem: WebSite.Problem) -> String {
+        switch problem {
+        case .notWeb:
+            return L("这不是网站的地址。可以填 mail.google.com 这样的地址。", "That isn't a website's address. Try one like mail.google.com.")
+        case .empty, .incomplete:
+            return L("请填写完整的地址，例如 mail.google.com。", "Type the whole address, like mail.google.com.")
+        case .invalid:
+            return L("没有网站会叫这个名字，请检查有没有打错。", "No website can be called that. Check for a typo.")
+        }
+    }
+
+    private func submit() {
+        guard !isBlank else { return }
+        switch WebSite.parse(address) {
+        case let .success(host):
+            close()
+            add(host)
+        case let .failure(found):
+            problem = found
+            SettingsSearch.announce(Self.message(found))
+        }
+    }
+
+    private func toggle() {
+        if isOpen { close() } else { withAnimation(Motion.reduced ? nil : Motion.quick) { isOpen = true } }
+    }
+
+    /// Closes the field and forgets what was typed.
+    private func close() {
+        withAnimation(Motion.reduced ? nil : Motion.quick) { isOpen = false }
+        address = ""
+        problem = nil
+    }
+}
+
+/// An app's row: its real icon at 24 (its monogram on a hue from its name until the icon is found, or when there's none;
+/// a website's globe, WO-209, whose own icon would have to be fetched), its name, and what its profile changes on up to two lines in the secondary colour; a chevron at the end that turns down while
 /// its settings are open under it. Clicking it opens or closes them.
 private struct AppProfileRow: View {
     let profile: AppProfile
@@ -223,7 +374,9 @@ private struct AppProfileRow: View {
         Button(action: toggle) {
             HStack(spacing: Space.m) {
                 Group {
-                    if let icon {
+                    if profile.site != nil {
+                        GlyphMark(symbol: "globe", size: AppRowMetrics.iconSide)
+                    } else if let icon {
                         Image(nsImage: icon).resizable().frame(width: AppRowMetrics.iconSide, height: AppRowMetrics.iconSide)
                     } else {
                         Monogram(letters: Monogram.letters(profile.name), hue: Monogram.hue(for: profile.name),
@@ -261,12 +414,21 @@ private struct AppProfileRow: View {
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
-        // The app's name and what it matches (its bundle ID) in the tooltip, as the fold's last row shows it quietly.
-        .help(profile.name + " (" + profile.app + ")\n" + AppProfileFold.summary(profile, modes: modes))
+        // The app's name and what it matches (its bundle ID, a website's host) in the tooltip, as the fold's last row shows it quietly.
+        .help(tooltip)
         .accessibilityLabel(profile.name)
         .accessibilityValue(open ? L("已展开", "Expanded") : L("已收起", "Collapsed"))
         .accessibilityHint(AppProfileFold.summary(profile, modes: modes))
-        .task(id: profile.app) { icon = await AppIcons.icon(for: profile.app) }
+        .task(id: profile.app) {
+            guard profile.site == nil else { return }
+            icon = await AppIcons.icon(for: profile.app)
+        }
+    }
+
+    /// Put together by itself: inside the row's chain of modifiers it's more than the compiler works out in time.
+    private var tooltip: String {
+        let matches: String = profile.site ?? profile.app
+        return "\(profile.name) (\(matches))\n\(AppProfileFold.summary(profile, modes: modes))"
     }
 }
 
@@ -432,7 +594,7 @@ private struct AppProfileFold: View {
         VStack(alignment: .leading, spacing: 0) {
             CardDivider()
             // WO-135: what the dictation key runs here, first, since it decides what the other rows are for.
-            CardRow(title: L("模式", "Mode"), help: Self.modeHelp) {
+            CardRow(title: L("模式", "Mode"), help: modeHelp) {
                 SheetPopUp(title: L("模式", "Mode"), selection: modeSelection, value: Self.modeName(current, modes: settings.customModes)) {
                     Text(Self.dictateName).tag(String?.none)
                     if !settings.customModes.isEmpty { Divider() }
@@ -520,7 +682,7 @@ private struct AppProfileFold: View {
     /// opens the two rows.
     private var cleanUpLine: some View {
         FoldRow(title: L("整理与排版", "Clean-up and layout"),
-                summary: Self.lineSummary(Self.cleanUpLine(current, settings: settings)), isOpen: $lineOpen) {
+                summary: Self.lineSummary(Self.cleanUpLine(current, settings: settings), site: isSite), isOpen: $lineOpen) {
             EmptyView()
         }
         .contentShape(Rectangle())
@@ -532,10 +694,13 @@ private struct AppProfileFold: View {
                                       defaultStrength: defaultStrength(for: profile, settings: settings))
     }
 
-    /// "Standard · as the app does", "Light · Chat", or "If “Email reply” can't run: Standard".
-    private static func lineSummary(_ line: AppProfileSummary.CleanUpLine) -> String {
+    /// "Standard · as the app does", "Light · Chat", or "If “Email reply” can't run: Standard". A website has no layout of
+    /// its own to follow, so Default is the natural one, by name.
+    private static func lineSummary(_ line: AppProfileSummary.CleanUpLine, site: Bool) -> String {
         var parts = [line.strength.displayName]
-        if line.namesLayout { parts.append(line.layout.map(layoutName) ?? L("跟随应用", "as the app does")) }
+        if line.namesLayout {
+            parts.append(line.layout.map(layoutName) ?? (site ? layoutName(.natural) : L("跟随应用", "as the app does")))
+        }
         let said = parts.joined(separator: " · ")
         guard let mode = line.mode else { return said }
         return L("“\(mode.name)”无法运行时：\(said)", "If “\(mode.name)” can't run: \(said)")
@@ -576,25 +741,25 @@ private struct AppProfileFold: View {
     private var preferences: some View {
         VStack(alignment: .leading, spacing: Space.s) {
             HStack(spacing: Space.xs) {
-                Text(Self.preferencesTitle)
+                Text(preferencesTitle)
                     .textStyle(.body)
                     .foregroundStyle(Sheet.primary)
-                HelpTip(text: Self.preferencesHelp, topic: Self.preferencesTitle)
+                HelpTip(text: preferencesHelp, topic: preferencesTitle)
             }
             // Style's field (`NoteEditor`), so both pages set the text at one inset and show no scroller until it overflows.
             NoteEditor(text: binding(\.instructions), placeholder: L("例如：「语气正式一些」", "e.g. “Use a more formal tone”"),
                        height: AppFoldMetrics.preferencesHeight, fitLines: AppFoldMetrics.preferencesLines)
-                .accessibilityLabel(Self.preferencesTitle)
+                .accessibilityLabel(preferencesTitle)
         }
         .padding(.vertical, Space.s)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// What the profile matches (its bundle ID, selectable) and Remove, quiet, on the fold's last row: the ID small
+    /// What the profile matches (its bundle ID, a website's host, selectable) and Remove, quiet, on the fold's last row: the ID small
     /// and in the secondary colour (WO-192: in tertiary it was about 1.9:1).
     private var footer: some View {
         HStack(spacing: Space.s) {
-            Text(profile.app)
+            Text(profile.site ?? profile.app)
                 .textStyle(.detail)
                 .foregroundStyle(Sheet.secondary)
                 .lineLimit(1)
@@ -655,9 +820,16 @@ private struct AppProfileFold: View {
         }
     }
 
-    static var modeHelp: String {
-        L("在这个应用里按听写键时用哪个模式。选你的模式后，说的话按它的说明改写；模式删除或关闭后，照常整理。",
-          "What the dictation key does in this app. With one of your modes, what you say is rewritten as its instruction asks; if the mode is deleted or off, it's cleaned up as usual.")
+    /// Whether these are a website's settings (WO-209), which its rows' texts say.
+    private var isSite: Bool { profile.site != nil }
+
+    private var modeHelp: String {
+        guard !isSite else {
+            return L("在这个网站上按听写键时用哪个模式。选你的模式后，说的话按它的说明改写；模式删除或关闭后，照常整理。",
+                     "What the dictation key does on this website. With one of your modes, what you say is rewritten as its instruction asks; if the mode is deleted or off, it's cleaned up as usual.")
+        }
+        return L("在这个应用里按听写键时用哪个模式。选你的模式后，说的话按它的说明改写；模式删除或关闭后，照常整理。",
+                 "What the dictation key does in this app. With one of your modes, what you say is rewritten as its instruction asks; if the mode is deleted or off, it's cleaned up as usual.")
     }
 
     /// One setting of this profile, saved as it's changed.
@@ -674,11 +846,17 @@ private struct AppProfileFold: View {
     }
 
     /// The preferences' title (WO-141: they go with the clean-up and with your modes).
-    static var preferencesTitle: String { L("这个应用的偏好", "Preferences for this app") }
+    private var preferencesTitle: String {
+        isSite ? L("这个网站的偏好", "Preferences for this website") : L("这个应用的偏好", "Preferences for this app")
+    }
 
-    static var preferencesHelp: String {
-        L("只在这个应用里生效：整理时加在「风格」里的整理偏好之后，在这里用你的模式时也交给模式（模式的说明优先）。例如：「语气正式一些」「落款写 Sam」。",
-          "In this app only. They're added after your clean-up preferences under Style, and go with your mode when one runs here (its instruction wins). e.g. “Use a more formal tone”, “Sign off as Sam”.")
+    private var preferencesHelp: String {
+        guard !isSite else {
+            return L("只在这个网站上生效：整理时加在「风格」里的整理偏好之后，在这里用你的模式时也交给模式（模式的说明优先）。例如：「语气正式一些」「落款写 Sam」。",
+                     "On this website only. They're added after your clean-up preferences under Style, and go with your mode when one runs here (its instruction wins). e.g. “Use a more formal tone”, “Sign off as Sam”.")
+        }
+        return L("只在这个应用里生效：整理时加在「风格」里的整理偏好之后，在这里用你的模式时也交给模式（模式的说明优先）。例如：「语气正式一些」「落款写 Sam」。",
+                 "In this app only. They're added after your clean-up preferences under Style, and go with your mode when one runs here (its instruction wins). e.g. “Use a more formal tone”, “Sign off as Sam”.")
     }
 
     /// The caption of the strength and the layout under a mode that runs (WO-141): they're for when it can't. nil without.

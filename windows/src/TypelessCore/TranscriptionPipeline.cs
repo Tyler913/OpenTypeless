@@ -67,9 +67,10 @@ public sealed class PipelineFailure : Exception
 public sealed class TranscriptionPipeline
 {
     private readonly ISpeechTranscriber _client;
-    private readonly TranscriptionOptions _options;
+    // The four that hold the dictation's language are set again only by UseLanguage, before the first chunk is asked.
+    private TranscriptionOptions _options;
     /// <summary>Another provider/model, asked too when the primary is late for a chunk or fails (see <see cref="Transcribe"/>).</summary>
-    private readonly TranscriptionRoute? _backup;
+    private TranscriptionRoute? _backup;
     private readonly TranscriptionLatency _latency;
     private readonly RetryPolicy _policy;
     private readonly Action<int, ChunkState>? _observer;
@@ -79,9 +80,11 @@ public sealed class TranscriptionPipeline
     private readonly Action<string?>? _onSpeculation;
     private readonly CancellationTokenSource _cancellation = new();
     /// <summary>The model on this PC, for the chunks the provider can't be reached for (see <see cref="OfflineFallback"/>).</summary>
-    private readonly OfflineFallbackRoute? _offline;
+    private OfflineFallbackRoute? _offline;
     /// <summary>Whether <see cref="_offline"/> can recognise this dictation's language without the network, asked once as the pipeline starts.</summary>
-    private readonly bool _offlineReady;
+    private bool _offlineReady;
+    /// <summary>A chunk, or the audio of a pause, was handed out with the language as it was. Under the lock.</summary>
+    private bool _asked;
     /// <summary>The dictation has gone over to the model on this PC, for every chunk still to be transcribed. Under the lock.</summary>
     private bool _switchedOffline;
     /// <summary>Chunks the model on this PC transcribed in the provider's place.</summary>
@@ -130,9 +133,16 @@ public sealed class TranscriptionPipeline
     /// still talking, which nothing waits on yet.
     /// </summary>
     public const double RaceSeconds = 10;
+    /// <summary>As much quiet as the microphone otherwise stays open for after the key is let go (see <see cref="EndsQuietAfterStopPress"/>).</summary>
+    private const double QuietSeconds = 0.1;
     private readonly PauseTracker _pauses = new();
     /// <summary>The audio not yet cut into a chunk, being transcribed ahead of time since the speaker paused.</summary>
     private Speculation? _speculation;
+    /// <summary>
+    /// How much had been appended when the dictation key was pressed to stop, while it hasn't been taken back (see
+    /// <see cref="StopPressed"/>). Under the lock.
+    /// </summary>
+    private int? _stopPressedAt;
     /// <summary>The last transcript passed to <c>onSpeculation</c>, and how many changes were worked out so far.</summary>
     private string? _announced;
     private int _announcements;
@@ -170,7 +180,25 @@ public sealed class TranscriptionPipeline
     {
         get
         {
-            lock (_lock) return _speculation is { } speculation && !_pauses.SpeechAfter(speculation.End, before: ReleaseStart);
+            lock (_lock) return _speculation is { } speculation && !SpeechSince(speculation);
+        }
+    }
+
+    /// <summary>
+    /// The dictation key was pressed to stop, and what has come in since ends in <see cref="QuietSeconds"/> of quiet, longer
+    /// than the quiet inside a word (before a "t"): nothing is being said that a moment more of audio would complete. Then the moment a microphone stays open for what was said before the key is counted from
+    /// the press, not from the release (WO-221).
+    /// </summary>
+    public bool EndsQuietAfterStopPress
+    {
+        get
+        {
+            lock (_lock)
+            {
+                // The key's own click is waited out here: it could as well be a word that starts.
+                return _stopPressedAt is { } at && _pauses.SampleCount > at
+                       && (_pauses.LastSpeechEnd() is not { } spoken || _pauses.SampleCount - spoken >= AudioFormat.SampleCount(QuietSeconds));
+            }
         }
     }
 
@@ -226,6 +254,26 @@ public sealed class TranscriptionPipeline
         }
     }
 
+    /// <summary>
+    /// The dictation is in <paramref name="language"/> ("" to auto-detect) after all: a website's setting (WO-209), read
+    /// while the recording was already running. Only while nothing has been asked yet, so that one recording is never heard
+    /// in two languages: returns whether it holds. <paramref name="offline"/>: the model on this PC, for that language.
+    /// </summary>
+    public bool UseLanguage(string language, OfflineFallbackRoute? offline)
+    {
+        var ready = offline?.IsReady() == true;
+        lock (_lock)
+        {
+            if (_asked || _finished || _cancelled) return false;
+            var hint = language.Length == 0 ? null : language;
+            _options = _options with { Language = hint };
+            _backup = _backup is { } backup ? backup with { Options = backup.Options with { Language = hint } } : null;
+            _offline = offline;
+            _offlineReady = ready;
+            return true;
+        }
+    }
+
     public void Append(ReadOnlySpan<short> samples)
     {
         List<AudioChunk> ready;
@@ -254,6 +302,29 @@ public sealed class TranscriptionPipeline
     }
 
     /// <summary>
+    /// The dictation key went down to stop a hands-free recording, which ends as it comes up, unless a digit comes with it
+    /// (WO-221, <see cref="SessionEffect.StopPressed"/>). Nothing is cut and nothing stops: from here on the key's own click
+    /// isn't taken for speech. So the audio of a pause before the press, sent ahead of time, stands however long the key is
+    /// held, and a pause that began just before it is sent ahead while it's held.
+    /// </summary>
+    public void StopPressed()
+    {
+        lock (_lock)
+        {
+            if (_speculate && !_finished && !_cancelled) _stopPressedAt = _pauses.SampleCount;
+        }
+    }
+
+    /// <summary>
+    /// A digit came with that press: the recording goes on as if it hadn't been. The click counts as any sound again, so what
+    /// was sent ahead before it is dropped with the next audio, and all of the audio is sent once more.
+    /// </summary>
+    public void StopTakenBack()
+    {
+        lock (_lock) _stopPressedAt = null;
+    }
+
+    /// <summary>
     /// The recording has ended and all of its audio is in: cuts the last chunk and sends it, without waiting for anything
     /// (WO-208). The app calls it the moment the microphone has stopped, before it closes the recording's file, saves the
     /// record and draws, none of which the request has to wait for. <see cref="Finish"/>, which waits for the text, does it
@@ -274,7 +345,7 @@ public sealed class TranscriptionPipeline
             {
                 // Only silence since the pause (the key's click aside): the speculative answer is the tail's.
                 if (tail != null && tail.Index == speculation.Chunk.Index && tail.StartSample == speculation.Chunk.StartSample
-                    && !_pauses.SpeechAfter(speculation.End, before: ReleaseStart))
+                    && !SpeechSince(speculation))
                 {
                     adopted = speculation;
                     _speculation = null;
@@ -442,10 +513,13 @@ public sealed class TranscriptionPipeline
         get { lock (_lock) return _cancelled; }
     }
 
-    /// <summary>The recording has ended (<see cref="Finish"/> was called), so every chunk still out is holding up the text.</summary>
-    private bool IsFinished
+    /// <summary>
+    /// The recording has ended (<see cref="Finish"/> was called), so every chunk still out is holding up the text, or does as
+    /// soon as the key comes up (<see cref="StopPressed"/>).
+    /// </summary>
+    private bool IsEnding
     {
-        get { lock (_lock) return _finished; }
+        get { lock (_lock) return _finished || _stopPressedAt != null; }
     }
 
     private void Schedule(AudioChunk chunk)
@@ -481,6 +555,7 @@ public sealed class TranscriptionPipeline
             return;
         }
         _results[index] = new ChunkState.Queued();
+        _asked = true;
         var token = _cancellation.Token;
         var task = Task.Run(async () =>
         {
@@ -585,9 +660,13 @@ public sealed class TranscriptionPipeline
     /// </summary>
     private bool IsOnlyThePauseBeforeRelease(AudioChunk chunk) =>
         chunk.Index > 0 && chunk.Index == _tailIndex
-        && !VoiceActivity.ContainsSpeech(chunk.Samples, AudioFormat.SampleCount(ReleaseSeconds));
+        && !VoiceActivity.ContainsSpeech(chunk.Samples, AudioFormat.SampleCount(ReleaseSeconds), _stopPressedAt - chunk.StartSample);
 
     // MARK: - Speculative tail
+
+    /// <summary>Whether anything was said since <paramref name="speculation"/>'s audio, the key's clicks aside. Under the lock.</summary>
+    private bool SpeechSince(Speculation speculation) =>
+        _pauses.SpeechAfter(speculation.End, before: ReleaseStart, pressedAt: _stopPressedAt);
 
     /// <summary>
     /// After new audio: drops the speculation if the speaker has spoken since it started, and starts one when they have
@@ -598,16 +677,17 @@ public sealed class TranscriptionPipeline
     {
         if (_speculation is { } current)
         {
-            if (!_pauses.SpeechAfter(current.End, before: ReleaseStart)) return;
+            if (!SpeechSince(current)) return;
             DropSpeculation();
         }
-        if (_pauses.LastSpeechEnd() is not { } lastSpeech
+        if (_pauses.LastSpeechEnd(_stopPressedAt) is not { } lastSpeech
             || _pauses.SampleCount - lastSpeech < AudioFormat.SampleCount(PauseSeconds)) return;
         if (_chunker.Peek() is not { } chunk || chunk.Duration < 0.3 || AudioLevel.IsSilent(chunk.Samples)) return;
         if (_results.TryGetValue(chunk.Index, out var existing) && existing is ChunkState.Done) return;
 
         var speculation = new Speculation(chunk, CancellationTokenSource.CreateLinkedTokenSource(_cancellation.Token));
         var token = speculation.Cancel.Token;
+        _asked = true;
         speculation.Task = Task.Run(async () =>
         {
             try
@@ -874,10 +954,11 @@ public sealed class TranscriptionPipeline
 
     /// <summary>
     /// How long the primary route has for a chunk before the backup is asked too: nothing for a short chunk sent once the
-    /// recording has ended (see <see cref="RaceSeconds"/>), else until it's late.
+    /// recording has ended (see <see cref="RaceSeconds"/>), or while the key that ends it is down (the backup is asked at the
+    /// release then, see <see cref="Late"/>), else until it's late.
     /// </summary>
     private double HedgeDelay(AudioChunk chunk) =>
-        IsFinished && chunk.Duration <= RaceSeconds ? 0 : _latency.HedgeDelay(chunk.Duration);
+        IsEnding && chunk.Duration <= RaceSeconds ? 0 : _latency.HedgeDelay(chunk.Duration);
 
     private async Task WaitForAll()
     {

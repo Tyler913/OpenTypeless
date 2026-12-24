@@ -155,12 +155,13 @@ public static class SnippetExpander
         }
 
         var output = new StringBuilder(text.Length);
+        var japanese = TranscriptJoiner.IsJapanese(text);
         // The last character put out, as compared.
         int? last = null;
         // Appends a piece, with a space first where it meets an expansion and the two would otherwise run together.
         void Append(ReadOnlySpan<char> piece, int first, int final, bool spaced)
         {
-            if (spaced && last is { } previous && NeedsSpace(previous, first)) output.Append(' ');
+            if (spaced && last is { } previous && NeedsSpace(previous, first, japanese)) output.Append(' ');
             output.Append(piece);
             last = final;
         }
@@ -428,11 +429,13 @@ public static class SnippetExpander
     // MARK: Joining
 
     /// <summary>
-    /// Two Latin words, or Chinese or Japanese next to a Latin word, spaced the way the clean-up writes them ("发到
-    /// name@example.com 吧"). Korean particles attach to the word before, so nothing goes in next to Hangul.
+    /// Two Latin words, or Chinese next to a Latin word, spaced the way the clean-up writes them ("发到 name@example.com 吧");
+    /// not Japanese (<see cref="TranscriptJoiner.SpacedFromLatin"/>). Korean particles attach to the word before, so nothing
+    /// goes in next to Hangul.
     /// </summary>
-    private static bool NeedsSpace(int a, int b) =>
-        (IsLatinWord(a) && (IsLatinWord(b) || IsHanOrKana(b))) || (IsHanOrKana(a) && IsLatinWord(b));
+    private static bool NeedsSpace(int a, int b, bool japanese) =>
+        (IsLatinWord(a) && (IsLatinWord(b) || TranscriptJoiner.SpacedFromLatin(b, japanese)))
+        || (IsLatinWord(b) && TranscriptJoiner.SpacedFromLatin(a, japanese));
 
     // MARK: Characters
     //
@@ -440,9 +443,7 @@ public static class SnippetExpander
     // ranges, which join transcripts, leave out the supplementary planes).
 
     /// <summary>Han in every block (the supplementary planes too, e.g. 𠮷) and kana, where words aren't separated by spaces.</summary>
-    internal static bool IsHanOrKana(int value) =>
-        value is >= 0x3400 and <= 0x4DBF or >= 0x4E00 and <= 0x9FFF or >= 0xF900 and <= 0xFAFF or >= 0x20000 and <= 0x3FFFF // Han
-            or >= 0x3040 and <= 0x30FF or >= 0x31F0 and <= 0x31FF or >= 0x1B000 and <= 0x1B16F or >= 0xFF66 and <= 0xFF9F; // kana
+    internal static bool IsHanOrKana(int value) => TranscriptJoiner.IsHan(value) || TranscriptJoiner.IsKana(value);
 
     /// <summary>Hangul syllables and jamo, half-width ones too.</summary>
     internal static bool IsHangul(int value) =>

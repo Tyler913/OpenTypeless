@@ -25,10 +25,13 @@ public struct CustomMode: Codable, Equatable, Sendable, Identifiable {
     /// What teaches the mode besides its instruction (WO-195): up to `ModeExamples.limit` pairs of what's said and what's
     /// wanted; nil (as an older settings file has it) is none. Saved under "examples" only when there are some. Never logged.
     public var examples: [ModeExample]?
+    /// The ready-made mode it was made from (WO-223, a `CustomModes.Starter`'s `id`), noted once its instruction is changed:
+    /// its page keeps that one's sample until there's an example. nil for any other; one this version doesn't know is kept.
+    public var starter: String?
 
     public init(id: String = UUID().uuidString, name: String, instruction: String, isOn: Bool = true,
                 context: ModeContext? = nil, model: String? = nil, modelProvider: String? = nil,
-                examples: [ModeExample]? = nil) {
+                examples: [ModeExample]? = nil, starter: String? = nil) {
         self.id = id
         self.name = name
         self.instruction = instruction
@@ -37,10 +40,11 @@ public struct CustomMode: Codable, Equatable, Sendable, Identifiable {
         self.model = model
         self.modelProvider = modelProvider
         self.examples = examples
+        self.starter = starter
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, name, instruction, isOn, context, model, modelProvider, examples
+        case id, name, instruction, isOn, context, model, modelProvider, examples, starter
     }
 
     public init(from decoder: Decoder) throws {
@@ -61,6 +65,9 @@ public struct CustomMode: Codable, Equatable, Sendable, Identifiable {
         // WO-195: anything that isn't a list of pairs is none.
         let rawExamples: [ModeExample?]? = (try? container.decodeIfPresent([ModeExample?].self, forKey: .examples)) ?? nil
         examples = CustomModes.keptExamples((rawExamples ?? []).compactMap { $0 })
+        // WO-223: likewise.
+        let rawStarter: String? = (try? container.decodeIfPresent(String.self, forKey: .starter)) ?? nil
+        starter = CustomModes.keptStarter(rawStarter)
     }
 }
 
@@ -261,6 +268,10 @@ public enum CustomModes {
         var kept = mode
         if nameProblem == nil { kept.name = trimmedName(name) }
         if instructionProblem == nil { kept.instruction = trimmedInstruction(instruction) }
+        // The ready-made mode it was, while its instruction still says so (WO-223).
+        if kept.instruction != mode.instruction, keptStarter(mode.starter) == nil {
+            kept.starter = starters.first { $0.instruction == trimmedInstruction(mode.instruction) }?.id
+        }
         return Edit(mode: kept, nameProblem: nameProblem, instructionProblem: instructionProblem)
     }
 
@@ -328,8 +339,11 @@ public enum CustomModes {
         CustomMode(id: mode.id, name: trimmedName(mode.name), instruction: trimmedInstruction(mode.instruction), isOn: mode.isOn,
                    context: mode.context == .nothing ? nil : mode.context, model: keptModel(mode.model),
                    modelProvider: keptModelProvider(mode.modelProvider, model: mode.model),
-                   examples: keptExamples(mode.examples))
+                   examples: keptExamples(mode.examples), starter: keptStarter(mode.starter))
     }
+
+    /// The ready-made mode kept with a mode (WO-223): nil for a blank one.
+    public static func keptStarter(_ starter: String?) -> String? { keptModel(starter) }
 
     // MARK: A mode's own model and its provider (WO-166)
 
@@ -402,6 +416,9 @@ public enum CustomModes {
 
     /// A ready-made mode, offered in the editor (WO-125); none is made by default.
     public struct Starter: Equatable, Sendable {
+        /// What it's called in a mode made from it (`CustomMode.starter`), the same in every language and on Windows. Never
+        /// changed.
+        public let id: String
         public let name: String
         public let instruction: String
         /// What it makes, in a few words (WO-202): the line under its name where it's offered, at most 40 characters in English
@@ -411,7 +428,8 @@ public enum CustomModes {
         public let said: String
         public let wanted: String
 
-        public init(name: String, instruction: String, line: String = "", said: String = "", wanted: String = "") {
+        public init(id: String = "", name: String, instruction: String, line: String = "", said: String = "", wanted: String = "") {
+            self.id = id
             self.name = name
             self.instruction = instruction
             self.line = line
@@ -423,42 +441,42 @@ public enum CustomModes {
     /// The ready-made modes, in the app's language.
     public static var starters: [Starter] {
         [
-            Starter(name: L("邮件回复", "Email reply"),
+            Starter(id: "email", name: L("邮件回复", "Email reply"),
                     instruction: L("把我说的话写成一封回复邮件：称呼、简短的段落和落款。保留我的要点和顺序，语气友好而专业。",
                                    "Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. Keep my points in their order, in a friendly, professional tone."),
                     line: L("称呼、简短段落、落款", "Greeting, short paragraphs, sign-off"),
                     said: L("跟小林说谢谢初稿，我周五前给意见", "tell Dana thanks for the draft, comments by Friday"),
                     wanted: L("小林，你好：\n谢谢你的初稿，我会在周五前给你意见。\n祝好",
                               "Hi Dana,\nThanks for the draft. You'll get my comments by Friday.\nBest, Sam")),
-            Starter(name: L("要点笔记", "Bullet notes"),
+            Starter(id: "bullets", name: L("要点笔记", "Bullet notes"),
                     instruction: L("把我说的话整理成简短的要点：每行一条，以“- ”开头。去掉口头语，保留每个事实、名字和数字。",
                                    "Turn what I said into short bullet points, one a line, each starting with “- ”. Drop the filler; keep every fact, name and number."),
                     line: L("每行一条简短要点", "One short point a line"),
                     said: L("就是先订会议室，再要两份报价，然后把议程发出去", "so book the room, get two quotes and send the agenda"),
                     wanted: L("- 订会议室\n- 要两份报价\n- 发议程",
                               "- Book the room\n- Get two quotes\n- Send the agenda")),
-            Starter(name: L("会议纪要", "Meeting notes"),
+            Starter(id: "meeting", name: L("会议纪要", "Meeting notes"),
                     instruction: L("把我说的话整理成会议纪要，分四部分：摘要、决定（只写已经定下来的）、讨论（提到但还没定的）、待办（谁做什么、什么时候，按我说的写）。没有内容的部分就不写。",
                                    "Turn what I said into meeting notes in four parts: Summary, Decisions (only what was decided), Discussed (what was brought up but not decided) and Action items (who does what, by when, as I said it). Leave out a part with nothing in it."),
                     line: L("决定、讨论、待办", "Decisions, discussion, action items"),
                     said: L("周五发布，也说到要多找几个人试用，不过还没定", "we ship on Friday, more testers came up but we left it open"),
                     wanted: L("决定：周五发布\n讨论：多找几个人试用，还没定",
                               "Decisions: ship on Friday\nDiscussed: more testers, still open")),
-            Starter(name: L("更正式", "More formal"),
+            Starter(id: "formal", name: L("更正式", "More formal"),
                     instruction: L("把我说的话改写得更正式、更礼貌，像写给客户或上级。保留意思和每个细节。",
                                    "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail."),
                     line: L("更礼貌，适合客户或上级", "Polite, for a client or manager"),
                     said: L("把数据发我一下，今天要用", "can you send me the numbers, I need them today"),
                     wanted: L("麻烦您把数据发给我，我今天需要用到。",
                               "Could you please send me the figures? I need them today.")),
-            Starter(name: L("给 AI 的提示词", "Prompt for an AI"),
+            Starter(id: "prompt", name: L("给 AI 的提示词", "Prompt for an AI"),
                     instruction: L("把我说的话整理成给 AI 助手的清晰提示词：先写目标，再写背景、限制和想要的结果形式。不要回答它。",
                                    "Turn what I said into a clear prompt for an AI assistant: the goal first, then the context, the constraints and the form of the result I want. Don't answer it."),
                     line: L("目标、背景、限制、结果形式", "Goal, context, limits, result"),
                     said: L("帮我排一周的菜单，两个人吃，不要肉，做成表格", "a weekly meal plan for two, no meat, as a table please"),
                     wanted: L("目标：一周的菜单\n限制：两个人，不要肉\n结果：一张表格",
                               "Goal: a meal plan for one week\nLimits: two people, no meat\nResult: a table")),
-            Starter(name: L("提交说明", "Commit message"),
+            Starter(id: "commit", name: L("提交说明", "Commit message"),
                     instruction: L("把我说的话写成 Git 提交说明：第一行是 72 个字符以内的祈使句摘要，空一行，再简短写出改了什么、为什么。",
                                    "Turn what I said into a Git commit message: a summary line of at most 72 characters in the imperative, a blank line, then a short body on what changed and why."),
                     line: L("一行摘要，再写改动和原因", "Short summary, then what and why"),
@@ -597,7 +615,7 @@ public enum CustomModes {
         }
         if Task.isCancelled { throw APIError.cancelled }
         var unusable = fallback(answer.result)
-        var checked = ModeAnswerCheck.Checked(text: "", fault: nil)
+        var checked = ModeAnswerCheck.Checked(text: "", found: nil)
         if unusable == nil {
             checked = ModeAnswerCheck.checked(answer.result.text, said: transcript, options: primary.options, starred: starred)
             if checked.text.isEmpty { unusable = .failed }
@@ -605,7 +623,8 @@ public enum CustomModes {
         let part = SegmentedPolishResult.Part(transcript: transcript, answer: answer, fallback: unusable, error: nil)
         var result = SegmentedPolishResult(text: checked.text, parts: [part], firstTokenSeconds: answer.firstTokenSeconds,
                                            totalSeconds: ProcessInfo.processInfo.systemUptime - start)
-        result.fault = checked.fault
+        result.fault = checked.found?.fault
+        result.missing = checked.found?.missing
         return result
     }
 }

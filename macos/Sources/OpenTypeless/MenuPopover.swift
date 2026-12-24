@@ -989,7 +989,8 @@ private struct PanelModeTileFace: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .fitProbe(caption, .caption)
             }
-            Spacer(minLength: 0)
+            // No Spacer after it (the frame below leads): its spacing took 8 of the room the caption is chosen for
+            // (`shortTranslationCaption`), and "Fn + ⇧ → Englisch" stood on two lines (WO-223).
         }
         .padding(.horizontal, Space.m)
         .padding(.vertical, Space.s)

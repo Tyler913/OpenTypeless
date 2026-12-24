@@ -62,7 +62,8 @@ summary at the top (`narrow-de-history-long`, WO-93): the size of `narrow-en-his
 three-turn Ask conversation (`history-conversation-en`) and with its Questions chip on (`history-filter-questions-en`,
 WO-99), and on a made-up dictation redone twice with its earlier versions open (`history-redone-en`, WO-146): the size
 of `wide-en-history`. The same scenario has the Apps page with a mode chosen in the open fold (`apps-mode-en`, WO-146) and with every app
-closed (`apps-closed-en`, WO-173).
+closed (`apps-closed-en`, WO-173), then with a website open (`apps-website-en`) and with Add website's field and what it
+says about a wrong address (`apps-website-error-en`, WO-209).
 
 The cut-line gate (WO-91): each off-screen scenario's *unexpected* cuts, the `trimmed.txt` lines not tagged `expected`
 and every `wordbreaks.txt` line, are compared with the same scenario's in a baseline: the previous run's on the
@@ -97,6 +98,14 @@ The onboarding's titles (WO-183): on the four steps they start at one height, wi
 
 The settings rows (WO-184): none is taller than its text needs (`rows.txt`, Windows), and in Maximum recording's box the
 number and its unit stand on one baseline, within a point.
+
+The prompts (WO-223, macOS): what an empty field says is quieter than something typed and can still be read. In every
+picture `textrects.txt` has the prompts it shows ("prompt" in a ninth column); in each one's rectangle the strongest ink
+is PROMPT_MIN to PROMPT_MAX to the field's fill. The colour in the code says nothing: SwiftUI drew another. A "?" ("help"
+in that column) is at least HELP_MIN.
+
+One line (WO-223): the texts that have the room for one line and once took two (ONE_LINE), by the height of their
+rectangles in `textrects.txt`: the panel's "Fn + ⇧ → Englisch", and a mode's name in the panel and on Keys & modes.
 """
 import argparse
 import fnmatch
@@ -127,8 +136,8 @@ BASELINE_RENAMES = {
 # The README's live pictures that WO-100 renamed (scripts/readme_images.py takes models.png from
 # `opening-<lang>-models.png`): the live run also captures the page under its old name.
 README_ALIASES = {"ai": "models"}
-HUD_STATES = ("recording", "working", "copied", "learned", "spending", "error", "preview", "top", "nosound", "answer",
-              "answer-long", "answer-followup", "answer-followup-listening", "finishing", "custom", "mode")
+HUD_STATES = ("recording", "working", "copied", "learned", "spending", "check", "error", "preview", "top", "nosound",
+              "answer", "answer-long", "answer-followup", "answer-followup-listening", "finishing", "custom", "mode")
 
 # The close button's centre in a live Settings picture, in pixels at 1x (the window is 960 points wide; a 2x capture is
 # scaled), and the 5 × 5 pixels round it, averaged. Red (#FF5F57) in the key window, grey in the background.
@@ -234,6 +243,8 @@ APPS_MODE_PAGE = "apps"
 APPS_MODE_PICTURE = "apps-mode-{language}.png"
 # Then the same page as it opens for the user, every app closed (WO-173).
 APPS_CLOSED_PICTURE = "apps-closed-{language}.png"
+# Then a website first and open, and every one closed with Add website's field, wrong (WO-209).
+APPS_WEBSITE_PICTURES = ("apps-website-{language}.png", "apps-website-error-{language}.png")
 # And the sample Email reply's editor (WO-170) at the size the window opens at, its Context on "Selected text" and the app
 # it runs in as a chip (WO-152, WO-156: `keys-custom-mode-context-<lang>.png`), in the same scenario: listed with the
 # page's custom-mode pictures.
@@ -349,6 +360,7 @@ def settings_pictures(language, page, live=False, used=False):
     if has_history_long(language, live, used) and page == APPS_MODE_PAGE:
         names.append(APPS_MODE_PICTURE.format(language=language))
         names.append(APPS_CLOSED_PICTURE.format(language=language))
+        names += [name.format(language=language) for name in APPS_WEBSITE_PICTURES]
     if not live and page in SWITCHED_ON_PICTURES:
         names.append(f"{SWITCHED_ON_PICTURES[page]}-{language}.png")
         if page == CUSTOM_MODES_PAGE:
@@ -780,7 +792,8 @@ def check(directory, language, live=False, platform=None, used=False):
             + crowded_errors(sizes, language, live) + history_long_errors(directory, language, live, used)
             + layout_errors(directory, language, live) + sidebar_errors(directory, language, live)
             + panel_height_errors(sizes, language, live) + onboarding_title_errors(directory, language)
-            + number_box_errors(directory) + tall_row_errors(directory))
+            + number_box_errors(directory) + tall_row_errors(directory) + prompt_errors(directory)
+            + help_errors(directory) + one_line_errors(directory))
 
 
 def read_layout(directory):
@@ -1118,6 +1131,23 @@ ONBOARDING_CENTRE = 0.1
 NUMBER_BOX = ("default-en-recording.png", "20", "min")
 # ...stand on one baseline within this many points or DIPs. Neither has a letter under its baseline.
 NUMBER_BOX_TOLERANCE = 1
+# An empty field's prompt (WO-223): its contrast to the field, WCAG's. `sheet.secondary` is 5.3:1 on the control fill in Light
+# and 5.9:1 in Dark; something typed is over 9:1.
+PROMPT_MIN, PROMPT_MAX = 4.5, 6.5
+PROMPT_MARK = "prompt"
+# A "?" beside a title (WO-223): one was 1.4:1.
+HELP_MIN = 3
+HELP_MARK = "help"
+# ...but not in a picture of something open over the page (a sheet, a menu, the model picker): it covers and dims the page's "?"s,
+# which the page's own pictures show.
+HELP_COVERED = ("general-sync-kept-*.png", "keys-mode-model-picker-*.png", "keys-new-mode-*.png")
+# Texts drawn on one line (WO-223): the pictures, what's in the text, and the most points or DIPs its rectangle is tall. A
+# caption's line is 14 (macOS) or 16 (Windows), a row title's 17 or 20: between one line of it and two.
+ONE_LINE = (
+    ("popover-*.png", "→", 22),
+    ("popover-en-modes.png", "Förmliche E-Mail-Antwort", 30),
+    ("keys-custom-modes-full-en.png", "Förmliche E-Mail-Antwort", 30),
+)
 # Settings rows laid out taller than their text needs (WO-184, Windows): `<picture>\t<row>\t<DIPs>`, empty when none is.
 TALL_ROWS_FILE = "rows.txt"
 
@@ -1143,16 +1173,46 @@ def ink_share(path, band):
     return inked / total
 
 
-def read_text_rects(directory):
+def one_line_results(directory):
+    """WO-223: [(picture, text, height, limit)] of each ONE_LINE text in `textrects.txt`, in points or DIPs; the height is
+    None where the app wrote the picture's texts and that one isn't among them."""
+    path = Path(directory) / TEXT_RECTS_FILE
+    texts = {}
+    if path.is_file():
+        for line in path.read_text(encoding="utf-8-sig", errors="replace").splitlines():
+            columns = line.split("\t")
+            try:
+                texts.setdefault(columns[0], []).append((columns[1].strip(), float(columns[5]) - float(columns[3])))
+            except (ValueError, IndexError):
+                continue
+    results = []
+    for pattern, part, limit in ONE_LINE:
+        for picture in fnmatch.filter(texts, pattern):
+            found = [(picture, text, height, limit) for text, height in texts[picture] if part in text]
+            results += found or [(picture, part, None, limit)]
+    return results
+
+
+def one_line_errors(directory):
+    """WO-223: one error for each ONE_LINE text that takes two lines, or that isn't where it should be."""
+    return [f"{picture}: “{text}” " + ("isn't in the picture: its words changed (ONE_LINE)" if height is None
+                                       else f"is {height:.0f} tall, over {limit}: on two lines, with room for one")
+            for picture, text, height, limit in one_line_results(directory) if height is None or height > limit]
+
+
+def read_text_rects(directory, mark=None):
     """`textrects.txt` (WO-176) as {picture: [(text, (left, top, right, bottom))]}, the rectangle in fractions of the
     picture's size. {} when the file isn't there; a line that doesn't parse, or a rectangle that isn't wholly in the
-    picture (a text scrolled out of it), is left out."""
+    picture (a text scrolled out of it), is left out. `mark`: only those with it in the ninth column
+    (PROMPT_MARK, HELP_MARK)."""
     path = Path(directory) / TEXT_RECTS_FILE
     rects = {}
     if not path.is_file():
         return rects
     for line in path.read_text(encoding="utf-8-sig", errors="replace").splitlines():
         columns = line.split("\t")
+        if mark and columns[8:9] != [mark]:
+            continue
         try:
             picture, text = columns[0], columns[1].strip()
             left, top, right, bottom, width, height = (float(column) for column in columns[2:8])
@@ -1193,6 +1253,63 @@ def ink_results(directory):
                 break
             results.append((picture, f"{what} (“{start}…”)", min(shares) if shares else None))
     return results
+
+
+def luminance(colour):
+    """WCAG's relative luminance of (red, green, blue), 0 to 255 each."""
+    red, green, blue = (c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in (v / 255 for v in colour))
+    return 0.2126 * red + 0.7152 * green + 0.0722 * blue
+
+
+def contrast(one, other):
+    """WCAG's contrast of two colours, 1 to 21."""
+    low, high = sorted((luminance(one), luminance(other)))
+    return (high + 0.05) / (low + 0.05)
+
+
+def drawn_contrast(image, band):
+    """The contrast of a text in `band` of `image` (RGB): of its strongest ink to what it stands on, the band's commonest
+    colour. A letter's edges are lighter than its stems, so the strongest is the text's own colour; a colour of a pixel or
+    two (the caret's end, a neighbour) doesn't count."""
+    width, height = image.size
+    left, top, right, bottom = band
+    part = image.crop((round(left * width), round(top * height), round(right * width), round(bottom * height)))
+    colours = part.getcolors(max(1, part.width * part.height)) or []
+    if not colours:
+        return 1.0
+    ground = max(colours)[1]
+    return max((contrast(colour, ground) for count, colour in colours if count >= 3), default=1.0)
+
+
+def contrast_results(directory, mark=PROMPT_MARK):
+    """WO-223: [(picture, text, contrast)] for each prompt, or "?", `textrects.txt` has in a picture of `directory`;
+    no "?" of a HELP_COVERED one."""
+    results = []
+    for picture, texts in read_text_rects(directory, mark).items():
+        if mark == HELP_MARK and any(fnmatch.fnmatch(picture, pattern) for pattern in HELP_COVERED):
+            continue
+        try:
+            with Image.open(Path(directory) / picture) as opened:
+                image = opened.convert("RGB")
+        except (OSError, ValueError, SyntaxError):
+            continue  # the inventory check reports it
+        results += [(picture, text, drawn_contrast(image, band)) for text, band in texts]
+    return results
+
+
+def prompt_errors(directory):
+    """WO-223: one error for each prompt as dark as something typed, or too faint to read."""
+    # A sign by itself ("$") may have no pixel all its own colour at 1x, so it's only never too dark.
+    return [f"{picture}: the empty field's “{text}” is {value:.1f}:1 to its field, not {PROMPT_MIN} to {PROMPT_MAX}: "
+            + ("as dark as something typed" if value > PROMPT_MAX else "too faint to read, or not drawn")
+            for picture, text, value in contrast_results(directory)
+            if value > PROMPT_MAX or (value < PROMPT_MIN and sum(map(str.isalnum, text)) > 1)]
+
+
+def help_errors(directory):
+    """WO-223: one error for each "?" too faint to see."""
+    return [f"{picture}: the “{text}” is {value:.1f}:1 to what it stands on, under {HELP_MIN}"
+            for picture, text, value in contrast_results(directory, HELP_MARK) if value < HELP_MIN]
 
 
 def is_blank(share):

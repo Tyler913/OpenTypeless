@@ -160,6 +160,9 @@ public sealed class DictationRecord
     /// <summary>What may be wrong with the mode's answer that went in (WO-205, <see cref="ModeFault"/>'s raw value); null when nothing was found.</summary>
     [JsonPropertyName("modeFault")][JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? ModeFault { get; set; }
 
+    /// <summary>The number or the starred word that fault is about (WO-219), as it was said; the log never has it.</summary>
+    [JsonPropertyName("modeMissing")][JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? ModeMissing { get; set; }
+
     /// <summary>
     /// What went in before the last Redo replaced it, as 3.19.0 kept it (WO-136): read, never written any more. An entry
     /// that has it reads it as its one earlier version (<see cref="Versions"/>), and loses it the first time it's redone
@@ -234,6 +237,7 @@ public sealed class DictationRecord
         }
         VersionLabel = version.Label;
         ModeFault = null;
+        ModeMissing = null;
         Status = DictationStatus.Done;
         Error = null;
     }

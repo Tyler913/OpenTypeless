@@ -38,8 +38,9 @@
    least 4.5:1 on each ground such a text stands on, in Light and Dark; so are WinUI's own secondary text colour and the
    capsule's. The tertiary colour, about 1.9:1 on macOS and 3.3:1 on Windows, is for glyphs, separators and placeholders:
    a text that takes it fails, unless it's hidden from the pointer or from VoiceOver as those are.
-8. Prompts (WO-204). SwiftUI draws a field's `prompt:` in the field's own colour, so an example looked like something typed
-   (9.7:1 beside a placeholder's 5.3:1): each prompt of a `TextField` or `SecureField` says `Sheet.secondary` itself.
+8. Prompts (WO-204, WO-223). SwiftUI draws a field's `prompt:`, and its title without one, as dark as something typed,
+   whatever colour it's given (9.7:1 beside a placeholder's 5.3:1): no `TextField` or `SecureField` has either, each says
+   what it says through `FieldPrompt`. The colour itself is measured in the pictures (check_snapshots.py).
 
     python3 scripts/ci/test_design_tokens.py        (or: python -m unittest discover -s scripts/ci -p 'test_*.py')
 """
@@ -700,14 +701,16 @@ def faint_texts(text, swift, where="<text>"):
 
 
 def dark_prompts(text, where="<text>"):
-    """The fields whose `prompt:` doesn't say the secondary colour itself, as `file:line: …` messages (WO-204)."""
+    """The fields that have a `prompt:` or a title of their own, as `file:line: …` messages (WO-204, WO-223)."""
     problems = []
     for match in re.finditer(r"\b(?:TextField|SecureField)\(", text):
-        for argument in call_arguments(text, match.end()):
-            if re.match(r"prompt:", argument) and not argument.endswith(".foregroundStyle(Sheet.secondary)"):
-                number = text.count("\n", 0, match.start()) + 1
-                problems.append(f"{where}:{number}: a prompt in the field's own colour; "
-                                "add .foregroundStyle(Sheet.secondary) to its Text (WO-204)")
+        if text[text.rfind("\n", 0, match.start()) + 1:match.start()].lstrip().startswith("//"):
+            continue
+        arguments = list(call_arguments(text, match.end()))
+        if arguments[:1] != ['""'] or any(re.match(r"prompt:", argument) for argument in arguments):
+            number = text.count("\n", 0, match.start()) + 1
+            problems.append(f"{where}:{number}: a field with a title or a prompt of SwiftUI's, as dark as what's typed; "
+                            'TextField("", …).fieldPrompt(…) (WO-223)')
     return problems
 
 
@@ -805,10 +808,10 @@ class RepositoryTokens(unittest.TestCase):
         problems, prompts = [], 0
         for path in source_files(SWIFT_SOURCES, ".swift"):
             text = read(path)
-            prompts += text.count("prompt: Text(")
+            prompts += len(re.findall(r"\.fieldPrompt\(|\bFieldPrompt\(", text))
             problems += dark_prompts(text, relative(path))
         self.assertFalse(problems, "\n".join(problems))
-        self.assertGreaterEqual(prompts, 12)
+        self.assertGreaterEqual(prompts, 18)
 
     def test_macos_quiet_text_is_the_tokens(self):
         # The system's `.secondary` is 3.95:1 on white: it's the token's only where the page sets it (sheet pages, History).
@@ -987,8 +990,11 @@ class Parser(unittest.TestCase):
     def test_finds_a_prompt_as_dark_as_text(self):
         field = 'TextField("", text: $a%s)\n    .sheetField()\n'
         self.assertEqual([], dark_prompts(field % ""))
-        self.assertEqual([], dark_prompts(field % ', prompt: Text(L("b", "c (d)")).foregroundStyle(Sheet.secondary)'))
+        self.assertEqual([], dark_prompts('/// `TextField(title, text: a)`\nTextField("", text: $a)\n    .fieldPrompt(b, isEmpty: a.isEmpty)\n'))
+        # Its colour is asked for, and not drawn.
+        self.assertEqual(1, len(dark_prompts(field % ', prompt: Text(L("b", "c (d)")).foregroundStyle(Sheet.secondary)')))
         self.assertEqual(1, len(dark_prompts(field % ', prompt: Text("$")')))
+        self.assertEqual(1, len(dark_prompts('TextField(L("a", "b"), text: $c)\n')))
         self.assertEqual(1, len(dark_prompts('SecureField(a, text: Binding(\n    get: { b }, set: { c($0) }\n), prompt: Text(d))\n')))
         self.assertEqual(1, len(dark_prompts(field % ', prompt: Text("$").foregroundStyle(.tertiary)')))
 

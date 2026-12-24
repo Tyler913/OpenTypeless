@@ -19,16 +19,31 @@ final class LivePreview: @unchecked Sendable {
     private var analyzer: SpeechAnalyzer?
     private var task: Task<Void, Never>?
     private var stopped = false
+    /// How many times it was started: only the last start's words are shown.
+    private var turn = 0
 
     /// `onText` gets everything recognised so far, on a background thread.
     init(onText: @escaping @Sendable (String) -> Void) {
         self.onText = onText
     }
 
-    /// Starts recognising `language` (an ISO code such as "zh", or "" for the system language). Setting up takes a
-    /// moment, and audio from before that isn't previewed.
+    /// Starts recognising `language` (an ISO code such as "zh", or "" for the system language), in place of the one it was
+    /// started in before (a website's settings, WO-209). Setting up takes a moment, and audio from before that isn't previewed.
     func start(language: String) {
-        task = Task { [weak self] in await self?.run(language: language) }
+        let (turn, continuation, analyzer) = lock.withLock { () -> (Int, AsyncStream<AnalyzerInput>.Continuation?, SpeechAnalyzer?) in
+            self.turn += 1
+            defer { self.continuation = nil; self.analyzer = nil }
+            return (self.turn, self.continuation, self.analyzer)
+        }
+        continuation?.finish()
+        task?.cancel()
+        if let analyzer { Task { try? await analyzer.finalizeAndFinishThroughEndOfInput() } }
+        task = Task { [weak self] in await self?.run(language: language, turn: turn) }
+    }
+
+    private func show(_ text: String, turn: Int) {
+        guard lock.withLock({ self.turn == turn }) else { return }
+        onText(text)
     }
 
     func stop() {
@@ -57,7 +72,7 @@ final class LivePreview: @unchecked Sendable {
         stream.yield(AnalyzerInput(buffer: output))
     }
 
-    private func run(language: String) async {
+    private func run(language: String, turn: Int) async {
         // The same locale on-device speech-to-text would pick (see OnDeviceLocale).
         guard let locale = await OnDeviceModels.locale(for: language) else {
             log.debug("no on-device speech model for \(language, privacy: .public)")
@@ -76,7 +91,7 @@ final class LivePreview: @unchecked Sendable {
             let analyzer = SpeechAnalyzer(modules: [transcriber])
             let (stream, continuation) = AsyncStream<AnalyzerInput>.makeStream()
             let ready = lock.withLock { () -> Bool in
-                guard !stopped else { return false }
+                guard !stopped, self.turn == turn else { return false }
                 self.converter = converter
                 self.analyzerFormat = format
                 self.continuation = continuation
@@ -90,9 +105,9 @@ final class LivePreview: @unchecked Sendable {
                 let text = String(result.text.characters)
                 if result.isFinal {
                     finished += text
-                    onText(finished)
+                    show(finished, turn: turn)
                 } else {
-                    onText(finished + text)
+                    show(finished + text, turn: turn)
                 }
             }
         } catch {

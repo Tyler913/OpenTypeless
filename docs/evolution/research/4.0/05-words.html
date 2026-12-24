@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-Hans"><head><meta charset="utf-8"><title>OpenTypeless 4.0.0</title><link rel="stylesheet" href="mock.css"><style>
+.sheet { flex: 1; min-width: 0; padding: 28px 32px 0; }
+.io.short { margin-top: 20px; grid-template-columns: 330px 1fr; padding-bottom: 18px; }
+mark { background: none; color: inherit; text-decoration: underline 2px color-mix(in srgb, var(--caret) 55%, transparent); text-underline-offset: 6px; text-decoration-skip-ink: none; }
+.halves { display: grid; grid-template-columns: 1fr 332px; column-gap: 24px; margin-top: 20px; }
+.halves .label { margin-bottom: 8px; } .next { margin-top: 18px; }
+.find { display: flex; gap: 12px; align-items: center; padding: 10px 0 8px; } .find .seg { height: 28px; padding: 2px; background: var(--fill); font-size: 12px; } .find .seg span { padding: 0 10px; line-height: 24px; }
+.field { background: var(--fill); border-radius: 7px; padding: 4px 12px; line-height: 20px; flex: 1; font-size: 13px; }
+.field.add { display: flex; align-items: center; gap: 8px; color: var(--secondary); height: 28px; padding: 0 10px; }
+.word { min-height: 36px; border-top: 1px solid var(--hairline); gap: 10px; }
+.star { width: 14px; height: 14px; color: var(--secondary); opacity: .55; } .star.on { color: var(--primary); fill: var(--primary); opacity: 1; }
+.learn { gap: 10px; } .snip { min-height: 40px; } .snip .t { font-size: 13px; }
+code { font: 12px/16px "SF Mono", ui-monospace, monospace; background: var(--fill); border-radius: 4px; padding: 1px 4px; }
+.halves > section { display: flex; flex-direction: column; } .halves > section > .panel:last-child { flex: 1; }
+.you { padding: 4px 20px 12px; }
+.f { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 8px; } .f > span { width: 40px; line-height: 28px; }
+hr { border: 0; border-top: 1px solid var(--hairline); margin: 12px 0 2px; }
+.you .row { min-height: 40px; font-weight: 600; } .note { font-size: 14px; line-height: 23px; background: var(--fill); border-radius: 7px; padding: 6px 12px; font-size: 13px; }
+.acts { display: flex; gap: 14px; margin-top: 8px; } .adds { display: flex; gap: 8px; margin-top: 10px; }
+.fig { font-size: 20px; }
+</style>
+<script>if (location.hash === '#dark') document.documentElement.dataset.theme = 'dark'</script></head>
+<body><div class="window">
+<nav class="side">
+  <div class="lights"><i style="background:#FF5F57"></i><i style="background:#FEBC2E"></i><i style="background:#28C840"></i></div>
+  <div class="search"><svg class="i s" viewBox="0 0 24 24" aria-hidden="true"><path d="m21 21-4.34-4.34" /><circle cx="11" cy="11" r="8" /></svg><span>搜索</span>⌘K</div>
+  <div class="nav "><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" /><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg>主页</div>
+  <div class="nav "><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /><path d="M3 3v5h5" /><path d="M12 7v5l4 2" /></svg>历史记录</div>
+  <div class="nav "><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z" /><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12" /><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17" /></svg>模式</div>
+  <div class="nav on"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20" /><path d="m8 13 4-7 4 7" /><path d="M9.1 11h5.7" /></svg>词汇</div>
+  <div class="nav "><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><rect width="7" height="7" x="3" y="3" rx="1" /><rect width="7" height="7" x="14" y="3" rx="1" /><rect width="7" height="7" x="14" y="14" rx="1" /><rect width="7" height="7" x="3" y="14" rx="1" /></svg>应用</div>
+  <div class="nav "><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M14 17H5" /><path d="M19 7h-9" /><circle cx="17" cy="17" r="3" /><circle cx="7" cy="7" r="3" /></svg>设置</div>
+  <div class="foot"><svg class="mark" width="20" height="20" viewBox="0 0 1024 1024" aria-hidden="true"><rect width="1024" height="1024" rx="230" fill="#1E1D20"/><g fill="#FFA000"><rect x="198" y="379" width="106" height="266" rx="53"/><rect x="351" y="256" width="106" height="512" rx="53"/><rect x="505" y="338" width="106" height="348" rx="53"/></g><rect x="689" y="195" width="106" height="635" rx="53" fill="#E8173F"/></svg><span class="grow">就绪 · Fn</span><span class="num">4.0.0</span></div>
+</nav>
+<main class="sheet words">
+  <div class="head"><h1>词汇</h1></div>
+  <div class="panel stage io short">
+    <div><div class="cap"><svg class="mark" height="14" viewBox="0 0 42 52" aria-hidden="true"><g fill="var(--voice-fill)"><rect x="0" y="13" width="10" height="26" rx="5"/><rect x="16" y="1" width="10" height="50" rx="5"/><rect x="32" y="9" width="10" height="34" rx="5"/></g></svg>听到<span class="rule"></span></div><div class="said">把克劳德写的草稿放进 type list，发给欧阳晓晴</div></div>
+    <div><div class="cap"><svg class="mark" height="16" viewBox="0 0 8 52" aria-hidden="true"><rect width="8" height="52" rx="4" fill="var(--caret)"/></svg>写成</div><div class="got">把 <mark>Claude</mark> 写的草稿放进 <mark>Typeless</mark>，发给<mark>欧阳小晴</mark>。</div></div>
+  </div>
+  <div class="halves">
+    <section>
+      <div class="label"><span class="grow">词汇表</span><span class="link">导入<svg class="i s" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></span><span style="width:16px"></span><span class="link">导出<svg class="i s" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></span></div>
+      <div class="panel runs">
+        <div class="find"><div class="field add"><svg class="i s" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /><path d="M12 5v14" /></svg>添加或查找词…</div><div class="seg"><span class="on">全部 61</span><span>学到的 15</span><span>替换 2</span></div></div>
+        <div class="row word"><svg class="i star on" viewBox="0 0 24 24"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z" /></svg><div class="t cut">Kubernetes</div><small>总要写对</small></div><div class="row word"><svg class="i star on" viewBox="0 0 24 24"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z" /></svg><div class="t cut">欧阳小晴</div><small>12 月 23 日学到 · 听成 欧阳晓晴</small></div><div class="row word"><svg class="i star " viewBox="0 0 24 24"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z" /></svg><div class="t cut">Claude</div><small>替换 克劳德</small></div><div class="row word"><svg class="i star " viewBox="0 0 24 24"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z" /></svg><div class="t cut">Typeless</div><small>替换 type list</small></div><div class="row word"><svg class="i star " viewBox="0 0 24 24"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z" /></svg><div class="t cut">SwiftUI</div><small></small></div><div class="row word"><svg class="i star " viewBox="0 0 24 24"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z" /></svg><div class="t cut">OpenRouter</div><small></small></div><div class="row word"><svg class="i star " viewBox="0 0 24 24"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.12 2.12 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.12 2.12 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.12 2.12 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.12 2.12 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.12 2.12 0 0 0 1.597-1.16z" /></svg><div class="t cut">小红书</div><small>12 月 21 日学到 · 听成 小红叔</small></div>
+        <div class="row learn"><div>从我的修改中学习</div><span class="sw on"></span><span class="grow"></span><div>参考光标附近的文字</div><span class="sw "></span></div>
+      </div>
+      <div class="label next"><span class="grow">快捷短语</span><span class="link"><svg class="i s lead" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /><path d="M12 5v14" /></svg>添加快捷短语</span></div>
+      <div class="panel runs">
+        <div class="row snip"><span class="chip">我的邮箱</span><div class="t cut sec">name@example.com</div></div>
+        <div class="row snip"><span class="chip">会议开头</span><div class="t cut sec">今天是 <code>{date}</code>，我们先过一遍上周的待办。</div></div>
+      </div>
+    </section>
+    <section>
+      <div class="label">你</div>
+      <div class="panel you">
+        <div class="row"><div class="t">关于我</div></div>
+        <div class="f"><span>名字</span><div class="field ">小林</div></div>
+        <div class="f"><span>工作</span><div class="field ">产品设计</div></div>
+        <div class="f"><span>落款</span><div class="field ">祝好<br>小林</div></div>
+        <small>你的模式和「提问」会用到这些，整理不会。</small>
+        <hr>
+        <div class="row"><div class="t">学习我的写作风格</div><span class="sw on"></span></div>
+        <div class="note">中文里的英文词前后留空格。<br>聊天的句尾不加句号，少用感叹号。</div>
+        <small class="acts"><span class="grow">12 月 20 日学到</span><span>立即学习</span><span>清除</span></small>
+        <hr>
+        <div class="row"><div class="t">整理偏好</div></div>
+        <div class="note">英文术语保持小写。</div>
+        <div class="adds"><span class="chip"><svg class="i s" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /><path d="M12 5v14" /></svg>不要使用列表</span><span class="chip"><svg class="i s" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /><path d="M12 5v14" /></svg>保留我的口语语气</span></div>
+      </div>
+    </section>
+  </div>
+</main>
+</div></body></html>

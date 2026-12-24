@@ -375,7 +375,7 @@ public class SyncFolderTests : EnglishUi
 
     /// <summary>A mode with everything set. A new field left out here, or in KnownFields, fails the test below.</summary>
     private static readonly CustomMode FullMode = new("MODE-1", "Email reply", "Turn it into an email.", IsOn: false, Context: ModeContext.Selection,
-        Model: "small-1", ModelProvider: "openrouter", Examples: new ExampleList([new ModeExample("tell sam yes", "Hi Sam,\n\nYes.")]));
+        Model: "small-1", ModelProvider: "openrouter", Examples: new ExampleList([new ModeExample("tell sam yes", "Hi Sam,\n\nYes.")]), Starter: "email");
 
     private static readonly Dictionary<string, Dictionary<string, SyncFolder.Entry>> Nothing = [];
 

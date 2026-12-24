@@ -1082,41 +1082,34 @@ private struct TryItCard: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
                 }
-                ZStack(alignment: .topLeading) {
-                    // No scroller: a mouse user's always-visible one drew an empty track in the empty box. Text longer
-                    // than the box still scrolls with the wheel or trackpad, and with the caret.
-                    TextEditor(text: $text)
-                        .textStyle(.reading)
-                        .scrollContentBackground(.hidden)
-                        .scrollIndicators(.never)
-                        .focused($focused)
-                        .padding(Space.s)
-                        .accessibilityLabel(L("在这里试试", "Try it here"))
-                    if text.isEmpty {
-                        // The text view sets its first character 5 pt in from its edge (the line fragment padding).
-                        Text(L("点这里，按住 \(hotkey) 说一句话", "Click here, hold \(hotkey) and say something"))
-                            .textStyle(.reading)
-                            .foregroundStyle(.tertiary)
-                            .padding(.leading, Space.s + 5) // spacing-exempt: lines up with the text view's first character, 5 pt in (its line fragment padding)
-                            .padding(.top, Space.s)
-                            .allowsHitTesting(false)
-                            .accessibilityHidden(true)
+                // No scroller: a mouse user's always-visible one drew an empty track in the empty box. Text longer
+                // than the box still scrolls with the wheel or trackpad, and with the caret.
+                TextEditor(text: $text)
+                    .textStyle(.reading)
+                    .scrollContentBackground(.hidden)
+                    .scrollIndicators(.never)
+                    .focused($focused)
+                    .padding(Space.s)
+                    // The text view sets its first character 5 pt in from its edge (the line fragment padding).
+                    .modifier(FieldPrompt(prompt: L("点这里，按住 \(hotkey) 说一句话", "Click here, hold \(hotkey) and say something"),
+                                          isEmpty: text.isEmpty, alignment: .topLeading,
+                                          insets: EdgeInsets(top: Space.s, leading: Space.s + 5, bottom: 0, trailing: Space.s),
+                                          style: .reading, wraps: true))
+                    .accessibilityLabel(L("在这里试试", "Try it here"))
+                    .frame(height: 120)
+                    .background(field.fill(Sheet.controlFill))
+                    // The text-field look: a 1 pt hairline at rest; focused, a 1.5 pt ink ring at 35 % and a 3 pt halo of ink
+                    // at 8 % outside it, an invitation rather than the grey border that read as disabled.
+                    .overlay(field.strokeBorder(focused ? Brand.ink.opacity(0.35) : Color.primary.opacity(0.10),
+                                                lineWidth: focused ? 1.5 : 1))
+                    .background {
+                        if focused {
+                            RoundedRectangle(cornerRadius: Radius.control + 3, style: .continuous)
+                                .fill(Brand.ink.opacity(0.08))
+                                .padding(-3) // spacing-exempt: the halo's 3 pt stroke, just outside the field
+                        }
                     }
-                }
-                .frame(height: 120)
-                .background(field.fill(Color(nsColor: .textBackgroundColor)))
-                // The text-field look: a 1 pt hairline at rest; focused, a 1.5 pt ink ring at 35 % and a 3 pt halo of ink
-                // at 8 % outside it, an invitation rather than the grey border that read as disabled.
-                .overlay(field.strokeBorder(focused ? Brand.ink.opacity(0.35) : Color.primary.opacity(0.10),
-                                            lineWidth: focused ? 1.5 : 1))
-                .background {
-                    if focused {
-                        RoundedRectangle(cornerRadius: Radius.control + 3, style: .continuous)
-                            .fill(Brand.ink.opacity(0.08))
-                            .padding(-3) // spacing-exempt: the halo's 3 pt stroke, just outside the field
-                    }
-                }
-                .animation(Motion.quick, value: focused)
+                    .animation(Motion.quick, value: focused)
             }
             .padding(Space.l)
             .frame(maxWidth: .infinity, alignment: .leading)

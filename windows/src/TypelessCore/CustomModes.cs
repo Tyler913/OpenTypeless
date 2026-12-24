@@ -33,6 +33,10 @@ namespace TypelessCore;
 /// what's wanted; null (as an older settings file has it) is none. Saved under "examples" only when there are some. Never
 /// logged.
 /// </param>
+/// <param name="Starter">
+/// The ready-made mode it was made from (WO-223, a <see cref="CustomModes.Starter"/>'s ID), noted once its instruction is
+/// changed: its page keeps that one's sample until there's an example. Null for any other; one this version doesn't know is kept.
+/// </param>
 public sealed record CustomMode(
     [property: JsonPropertyName("id")] string Id,
     [property: JsonPropertyName("name")] string Name,
@@ -41,7 +45,8 @@ public sealed record CustomMode(
     [property: JsonPropertyName("context")] ModeContext? Context = null,
     [property: JsonPropertyName("model")] string? Model = null,
     [property: JsonPropertyName("modelProvider")] string? ModelProvider = null,
-    [property: JsonPropertyName("examples")] ExampleList? Examples = null)
+    [property: JsonPropertyName("examples")] ExampleList? Examples = null,
+    [property: JsonPropertyName("starter")] string? Starter = null)
 {
     /// <summary>A new mode, with a new ID.</summary>
     public static CustomMode New(string name, string instruction, bool isOn = true) => new(Guid.NewGuid().ToString().ToUpperInvariant(), name, instruction, isOn);
@@ -313,10 +318,15 @@ public static class CustomModes
     {
         var nameProblem = NameProblem(name, existing.Where(other => other.Id != mode.Id).ToList());
         var instructionProblem = InstructionProblem(instruction);
+        var kept = instructionProblem is null ? TrimmedInstruction(instruction) : mode.Instruction;
+        // The ready-made mode it was, while its instruction still says so (WO-223).
+        var starter = kept == mode.Instruction || KeptStarter(mode.Starter) is not null ? mode.Starter
+            : Starters.FirstOrDefault(made => made.Instruction == TrimmedInstruction(mode.Instruction))?.Id;
         return new Edit(mode with
         {
             Name = nameProblem is null ? TrimmedName(name) : mode.Name,
-            Instruction = instructionProblem is null ? TrimmedInstruction(instruction) : mode.Instruction,
+            Instruction = kept,
+            Starter = starter,
         }, nameProblem, instructionProblem);
     }
 
@@ -395,7 +405,11 @@ public static class CustomModes
         Model = KeptModel(mode.Model),
         ModelProvider = KeptModelProvider(mode.ModelProvider, mode.Model),
         Examples = ModeExamples.KeptList(mode.Examples),
+        Starter = KeptStarter(mode.Starter),
     };
+
+    /// <summary>The ready-made mode kept with a mode (WO-223): null for a blank one.</summary>
+    public static string? KeptStarter(string? starter) => KeptModel(starter);
 
     // MARK: - A mode's own model and its provider (WO-166)
 
@@ -459,7 +473,9 @@ public static class CustomModes
                 // WO-166: likewise its provider, and none without a model.
                 var provider = item["modelProvider"]?.GetValueKind() == JsonValueKind.String ? (string)item["modelProvider"]! : null;
                 modes.Add(new CustomMode((string)item["id"]!, (string)item["name"]!, (string)item["instruction"]!, (bool)item["isOn"]!, context, model,
-                                         KeptModelProvider(provider, model), ModeExamples.Decode(item["examples"])));
+                                         KeptModelProvider(provider, model), ModeExamples.Decode(item["examples"]),
+                                         // WO-223: likewise.
+                                         item["starter"]?.GetValueKind() == JsonValueKind.String ? KeptStarter((string)item["starter"]!) : null));
             }
             else
             {
@@ -487,6 +503,8 @@ public static class CustomModes
             // WO-166: and its provider, only with one.
             if (KeptModelProvider(mode.ModelProvider, mode.Model) is { } provider) item["modelProvider"] = provider;
             item["name"] = mode.Name;
+            // WO-223: likewise.
+            if (KeptStarter(mode.Starter) is { } starter) item["starter"] = starter;
             return (JsonNode)item;
         }).ToArray());
 
@@ -498,6 +516,7 @@ public static class CustomModes
     // MARK: - Starters
 
     /// <summary>A ready-made mode, offered in the editor (WO-125); none is made by default.</summary>
+    /// <param name="Id">What it's called in a mode made from it (<see cref="CustomMode.Starter"/>), the same in every language and on macOS. Never changed.</param>
     /// <param name="Name">Its name.</param>
     /// <param name="Instruction">What it asks for.</param>
     /// <param name="Line">
@@ -506,47 +525,47 @@ public static class CustomModes
     /// </param>
     /// <param name="Said">A sentence said (WO-201), for the top of its page.</param>
     /// <param name="Wanted">What the mode makes of it: made up, never a model's output.</param>
-    public sealed record Starter(string Name, string Instruction, string Line = "", string Said = "", string Wanted = "");
+    public sealed record Starter(string Id, string Name, string Instruction, string Line = "", string Said = "", string Wanted = "");
 
     /// <summary>The ready-made modes, in the app's language.</summary>
     public static IReadOnlyList<Starter> Starters =>
     [
-        new(L("邮件回复", "Email reply"),
+        new("email", L("邮件回复", "Email reply"),
             L("把我说的话写成一封回复邮件：称呼、简短的段落和落款。保留我的要点和顺序，语气友好而专业。",
               "Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. Keep my points in their order, in a friendly, professional tone."),
             L("称呼、简短段落、落款", "Greeting, short paragraphs, sign-off"),
             L("跟小林说谢谢初稿，我周五前给意见", "tell Dana thanks for the draft, comments by Friday"),
             L("小林，你好：\n谢谢你的初稿，我会在周五前给你意见。\n祝好",
               "Hi Dana,\nThanks for the draft. You'll get my comments by Friday.\nBest, Sam")),
-        new(L("要点笔记", "Bullet notes"),
+        new("bullets", L("要点笔记", "Bullet notes"),
             L("把我说的话整理成简短的要点：每行一条，以“- ”开头。去掉口头语，保留每个事实、名字和数字。",
               "Turn what I said into short bullet points, one a line, each starting with “- ”. Drop the filler; keep every fact, name and number."),
             L("每行一条简短要点", "One short point a line"),
             L("就是先订会议室，再要两份报价，然后把议程发出去", "so book the room, get two quotes and send the agenda"),
             L("- 订会议室\n- 要两份报价\n- 发议程",
               "- Book the room\n- Get two quotes\n- Send the agenda")),
-        new(L("会议纪要", "Meeting notes"),
+        new("meeting", L("会议纪要", "Meeting notes"),
             L("把我说的话整理成会议纪要，分四部分：摘要、决定（只写已经定下来的）、讨论（提到但还没定的）、待办（谁做什么、什么时候，按我说的写）。没有内容的部分就不写。",
               "Turn what I said into meeting notes in four parts: Summary, Decisions (only what was decided), Discussed (what was brought up but not decided) and Action items (who does what, by when, as I said it). Leave out a part with nothing in it."),
             L("决定、讨论、待办", "Decisions, discussion, action items"),
             L("周五发布，也说到要多找几个人试用，不过还没定", "we ship on Friday, more testers came up but we left it open"),
             L("决定：周五发布\n讨论：多找几个人试用，还没定",
               "Decisions: ship on Friday\nDiscussed: more testers, still open")),
-        new(L("更正式", "More formal"),
+        new("formal", L("更正式", "More formal"),
             L("把我说的话改写得更正式、更礼貌，像写给客户或上级。保留意思和每个细节。",
               "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail."),
             L("更礼貌，适合客户或上级", "Polite, for a client or manager"),
             L("把数据发我一下，今天要用", "can you send me the numbers, I need them today"),
             L("麻烦您把数据发给我，我今天需要用到。",
               "Could you please send me the figures? I need them today.")),
-        new(L("给 AI 的提示词", "Prompt for an AI"),
+        new("prompt", L("给 AI 的提示词", "Prompt for an AI"),
             L("把我说的话整理成给 AI 助手的清晰提示词：先写目标，再写背景、限制和想要的结果形式。不要回答它。",
               "Turn what I said into a clear prompt for an AI assistant: the goal first, then the context, the constraints and the form of the result I want. Don't answer it."),
             L("目标、背景、限制、结果形式", "Goal, context, limits, result"),
             L("帮我排一周的菜单，两个人吃，不要肉，做成表格", "a weekly meal plan for two, no meat, as a table please"),
             L("目标：一周的菜单\n限制：两个人，不要肉\n结果：一张表格",
               "Goal: a meal plan for one week\nLimits: two people, no meat\nResult: a table")),
-        new(L("提交说明", "Commit message"),
+        new("commit", L("提交说明", "Commit message"),
             L("把我说的话写成 Git 提交说明：第一行是 72 个字符以内的祈使句摘要，空一行，再简短写出改了什么、为什么。",
               "Turn what I said into a Git commit message: a summary line of at most 72 characters in the imperative, a blank line, then a short body on what changed and why."),
             L("一行摘要，再写改动和原因", "Short summary, then what and why"),
@@ -676,10 +695,10 @@ public static class CustomModes
         }
         if (cancellationToken.IsCancellationRequested) throw ApiException.Cancelled();
         var unusable = Fallback(answer.Result);
-        var (text, fault) = unusable == null ? ModeAnswerCheck.Checked(answer.Result.Text, transcript, primary.Options, starred) : ("", null);
+        var (text, found) = unusable == null ? ModeAnswerCheck.Checked(answer.Result.Text, transcript, primary.Options, starred) : ("", null);
         if (text.Length == 0) unusable ??= PolishFallback.Failed;
         var part = new SegmentedPolishResult.Part(transcript, answer, unusable, null);
-        return new SegmentedPolishResult(text, [part], answer.FirstTokenSeconds, clock.Elapsed.TotalSeconds) { Fault = fault };
+        return new SegmentedPolishResult(text, [part], answer.FirstTokenSeconds, clock.Elapsed.TotalSeconds) { Fault = found?.Fault, Missing = found?.Missing };
     }
 }
 

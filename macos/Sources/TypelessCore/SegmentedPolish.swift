@@ -41,6 +41,8 @@ public struct SegmentedPolishResult: Sendable {
     public internal(set) var earlyParts = 0
     /// What may be wrong with a mode's answer, which goes in all the same (WO-205, see `ModeAnswerCheck`); a mode's only.
     public internal(set) var fault: ModeFault? = nil
+    /// The number or starred word `fault` is about, as it was said (WO-219); shown and kept in History, never logged.
+    public internal(set) var missing: String? = nil
 
     /// Every answer that came back, used or not, for pricing.
     public var answers: [HedgedPolishResult] {
@@ -291,6 +293,7 @@ public enum SegmentedPolish {
     /// the last item of a list. `breaks`: the line breaks the speaker dictated before each text (see `SpokenLayout`),
     /// where a long transcript was split at them: exactly those go back in.
     public static func join(_ texts: [String], breaks: [Int] = []) -> String {
+        let japanese = TranscriptJoiner.isJapanese(texts)
         var result = ""
         var previous = ""
         for (index, text) in texts.enumerated() {
@@ -302,7 +305,7 @@ public enum SegmentedPolish {
             } else if !result.isEmpty, previous.contains("\n") || part.contains("\n") {
                 result += "\n\n" + part
             } else {
-                result = TranscriptJoiner.join([result, part])
+                result = TranscriptJoiner.join([result, part], japanese: japanese)
             }
             previous = part
         }

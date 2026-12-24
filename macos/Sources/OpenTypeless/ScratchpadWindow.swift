@@ -412,7 +412,8 @@ struct ScratchpadSidebar: View {
     private var searchField: some View {
         HStack(spacing: Space.s) {
             Image(systemName: "magnifyingglass").foregroundStyle(Sheet.secondary).accessibilityHidden(true)
-            TextField(L("搜索笔记", "Search notes"), text: $model.query)
+            TextField("", text: $model.query)
+                .fieldPrompt(L("搜索笔记", "Search notes"), isEmpty: model.query.isEmpty, isLabel: true)
                 .textFieldStyle(.plain)
                 .focused($searchFocused)
                 .onExitCommand { leaveSearch() }

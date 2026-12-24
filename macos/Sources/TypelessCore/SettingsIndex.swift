@@ -181,7 +181,7 @@ public enum SettingsIndex {
         section("style", ("整理偏好（可选）", "Clean-up preferences (optional)"), "instructions, prompt, tone, 提示词", .both),
         section("style", ("写作风格", "Writing style"), "tone, style, 风格", .both),
         row("style", ("写作风格", "Writing style"), ("学习我的写作风格", "Learn my writing style"), "learn my style, learn, style, tone, 学习", .both),
-        page("apps", ("应用", "Apps"), "app profiles, per app, slack, mail, 应用配置", .both),
+        page("apps", ("应用", "Apps"), "app profiles, per app, slack, mail, website, browser, gmail, 应用配置, 网站, 浏览器, 网址", .both),
         row("apps", ("应用配置", "App profiles"), ("用 AI 整理文字", "Clean up with AI"), "strength, polish, per app, 强度, 润色", .both),
         row("apps", ("应用配置", "App profiles"), ("排版", "Layout"), "format, paragraphs, lists, chat, email, 格式, 分段, 列表", .both),
         section("apps", ("推荐设置", "Recommended settings"), "suggested, 推荐", .both),

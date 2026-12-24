@@ -3,22 +3,25 @@ using System.Text.Json.Nodes;
 namespace TypelessCore;
 
 /// <summary>
-/// Settings for one app. When a dictation starts with that app in front, its overrides apply to the whole dictation:
-/// the speech-to-text language, whether and how it's cleaned up, and whether Enter is pressed after the paste. What a
-/// profile leaves unset follows the global settings. Like VoiceInk's modes and Superwhisper's auto-switching, but matched
-/// by app only: reading a browser's address needs Automation permission and can hang. Nothing about the app (its name,
-/// its window title) goes to the model; only the instructions the user wrote do.
+/// Settings for one app, or for one website (WO-209, see <see cref="WebSite"/>). When a dictation starts with that app in
+/// front, or in a browser on that website, its overrides apply to the whole dictation: the speech-to-text language,
+/// whether and how it's cleaned up, and whether Enter is pressed after the paste. What a profile leaves unset follows the
+/// global settings. Like VoiceInk's modes and Superwhisper's auto-switching. Nothing about the app or the website (its
+/// name, its window title, its address) goes to the model; only the instructions the user wrote do.
 /// </summary>
 public sealed record AppProfile
 {
     public string Id { get; init; } = Guid.NewGuid().ToString().ToUpperInvariant();
     /// <summary>
     /// The app it's for: a bundle ID on macOS ("com.tinyspeck.slackmacgap"), an executable name on Windows ("slack.exe").
-    /// Compared as <see cref="MatchKey"/> does.
+    /// Compared as <see cref="MatchKey"/> does. A website's is "site:" and its host ("site:mail.google.com"), which no app
+    /// is called.
     /// </summary>
     public string App { get; init; } = "";
-    /// <summary>The app's name, shown in Settings and History.</summary>
+    /// <summary>The app's name, shown in Settings and History; a website's is its host, shown in Settings only.</summary>
     public string Name { get; init; } = "";
+    /// <summary>The host this is for ("mail.google.com"); null for an app's profile.</summary>
+    public string? Site => WebSite.HostOf(App);
     /// <summary>Clean-up preferences for this app, added after the global ones; "" adds none.</summary>
     public string Instructions { get; init; } = "";
     /// <summary>
@@ -231,6 +234,13 @@ public sealed record DictationSettings(bool PolishEnabled, bool PressEnter, stri
     public string AppPreferences { get; init; } = "";
 
     /// <summary>
+    /// The browser a website's settings were taken in (WO-209), as <see cref="AppProfile.MatchKey"/> gives it; null for an
+    /// app's settings or none. It stands in for <see cref="ProfileId"/> and <see cref="ProfileName"/>, which a website's
+    /// settings leave null: those go into the log and into History, and which website it was never does.
+    /// </summary>
+    public string? SiteBrowser { get; init; }
+
+    /// <summary>
     /// The custom mode the dictation key runs with these settings (WO-135): the profile's, while it's there and on; null runs
     /// the clean-up.
     /// </summary>
@@ -248,7 +258,7 @@ public sealed record DictationSettings(bool PolishEnabled, bool PressEnter, stri
     /// profile's, else the built-in one of the app (<paramref name="app"/>, or the profile's own), else as it was.
     /// <paramref name="recommendation"/>: the kind of app it is, when the recommended settings are on (see
     /// <see cref="RecommendedApps"/>), whose strength applies unless the profile sets one; it only picks how heavily, never
-    /// whether, so with clean-up off it changes nothing.
+    /// whether, so with clean-up off it changes nothing. A website's profile isn't named in the result (<see cref="SiteBrowser"/>).
     /// </summary>
     public DictationSettings Applying(AppProfile? profile, string? app = null, AppCategory? recommendation = null)
     {
@@ -260,13 +270,15 @@ public sealed record DictationSettings(bool PolishEnabled, bool PressEnter, stri
         }
         if (profile is null) return settings;
         if (profile.Strength is { } strength) settings = settings.WithStrength(strength);
+        var site = WebSite.IsSite(profile.App);
         return settings with
         {
             PressEnter = profile.PressEnter ?? PressEnter,
             Language = profile.Language ?? Language,
             ExtraInstructions = Combine(ExtraInstructions, profile.Instructions),
-            ProfileId = profile.Id,
-            ProfileName = profile.Name,
+            ProfileId = site ? null : profile.Id,
+            ProfileName = site ? null : profile.Name,
+            SiteBrowser = site ? AppProfile.MatchKey(app ?? "") : null,
             Layout = layout,
             ModeId = profile.ModeId,
             AppPreferences = profile.Instructions.Trim(),
@@ -278,9 +290,13 @@ public sealed record DictationSettings(bool PolishEnabled, bool PressEnter, stri
     /// goes in) gets: it has the same profile as the app the dictation was started in, or, like that one, none. Otherwise
     /// the text goes to the clipboard, and Enter isn't pressed: one app's profile never sends the text in another (a
     /// terminal, say), and an app's own profile isn't skipped. Without profiles on either side, the text goes where it
-    /// always has.
+    /// always has. A website's settings suit the browser they were taken in and no other app: the address isn't read a
+    /// second time, so another tab of that browser isn't noticed.
     /// </summary>
-    public bool Suit(string? app, IEnumerable<AppProfile> profiles) => AppProfile.Matching(app, profiles)?.Id == ProfileId;
+    public bool Suit(string? app, IEnumerable<AppProfile> profiles) =>
+        SiteBrowser is { } browser
+            ? app is not null && AppProfile.MatchKey(app) == browser
+            : AppProfile.Matching(app, profiles)?.Id == ProfileId;
 
     /// <summary>
     /// Whether transcripts saved with a recording can stand in for this run's: only when it's cut into the same chunks

@@ -49,9 +49,10 @@ import Testing
             // Delivered in uneven blocks, as a microphone does.
             for i in stride(from: 0, to: audio.count, by: 1234) { tracker.append(Array(audio[i..<min(i + 1234, audio.count)])) }
             #expect(tracker.sampleCount == audio.count)
-            #expect(tracker.lastSpeechEnd() == item["lastSpeechEnd"] as? Int, "\(name)")
+            let pressedAt = item["pressedAt"] as? Int
+            #expect(tracker.lastSpeechEnd(pressedAt: pressedAt) == item["lastSpeechEnd"] as? Int, "\(name)")
             for check in item["speechAfter"] as! [[String: Any]] {
-                let actual = tracker.speechAfter(check["sample"] as! Int, before: check["before"] as? Int)
+                let actual = tracker.speechAfter(check["sample"] as! Int, before: check["before"] as? Int, pressedAt: pressedAt)
                 #expect(actual == check["expected"] as! Bool, "\(name): speech after \(check["sample"]!)")
             }
         }
@@ -295,6 +296,7 @@ extension PipelineTests {
             let run = try JSONDecoder().decode(DictationBench.Run.self, from: Data(line.utf8))
             #expect(run.raw == "hello jon")
             #expect(run.text == "Hello, John.")
+            #expect(run.pressed <= run.released)
             #expect(run.released <= sent && sent <= run.ready)
         }
         #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).isEmpty)
@@ -413,6 +415,154 @@ extension PipelineTests {
         #expect(!pipeline.tailWasSpeculative)
         // The whole tail went out after all (the speculative request may reach the server after it, so not "last").
         #expect(sent.all.contains(AudioFormat.sampleCount(forSeconds: 3.9)))
+    }
+
+    /// WO-221: hands-free, the recording ends as the key comes up. What was sent ahead in the pause before the press stands,
+    /// however long the key is held and however it clicks: the press costs nothing.
+    @Test func thePressThatStopsKeepsWhatWasSentAhead() async throws {
+        defer { MockOpenRouter.delay = nil }
+        for held in [0.1, 0.3, 0.9] {
+            let sent = answerWithSampleCounts()
+            let pipeline = TranscriptionPipeline(client: client(), options: .init(model: "m"))
+            LatencyAudio.feed(pipeline, LatencyAudio.tone(3) + LatencyAudio.silence(0.6))
+            pipeline.stopPressed()
+            LatencyAudio.feed(pipeline, LatencyAudio.silence(0.03) + LatencyAudio.tone(0.06) + LatencyAudio.silence(held - 0.09))
+            #expect(pipeline.endsInCoveredPause, "\(held) s")
+            pipeline.append(LatencyAudio.tone(0.03) + LatencyAudio.silence(0.06))
+            let text = try await pipeline.finish()
+            #expect(pipeline.tailWasSpeculative, "\(held) s")
+            #expect(sent.all.count == 1)
+            #expect(text == "[\(sent.all.first ?? -1)]")
+        }
+    }
+
+    /// A pause that began just before the press is sent ahead while the key is still held.
+    @Test func aPauseGoesOnThroughThePress() async throws {
+        let sent = answerWithSampleCounts()
+        defer { MockOpenRouter.delay = nil }
+        let pipeline = TranscriptionPipeline(client: client(), options: .init(model: "m"))
+        LatencyAudio.feed(pipeline, LatencyAudio.tone(3) + LatencyAudio.silence(0.1))
+        pipeline.stopPressed()
+        #expect(!pipeline.endsQuietAfterStopPress)
+        LatencyAudio.feed(pipeline, LatencyAudio.tone(0.05))
+        #expect(!pipeline.endsQuietAfterStopPress)
+        // The quiet inside a word isn't its end.
+        LatencyAudio.feed(pipeline, LatencyAudio.silence(0.06))
+        #expect(!pipeline.endsQuietAfterStopPress)
+        LatencyAudio.feed(pipeline, LatencyAudio.silence(0.05))
+        #expect(pipeline.endsQuietAfterStopPress)
+        #expect(!pipeline.endsInCoveredPause)
+        LatencyAudio.feed(pipeline, LatencyAudio.silence(0.05))
+        #expect(pipeline.endsInCoveredPause)
+        _ = try await pipeline.finish()
+        #expect(pipeline.tailWasSpeculative)
+        #expect(sent.all.count == 1)
+    }
+
+    /// What's said with the key held is part of the dictation: all of it is sent, whatever went ahead.
+    @Test func aWordSaidWhileTheKeyIsHeldIsSent() async throws {
+        defer { MockOpenRouter.delay = nil }
+        for word in [0.08, 0.09, 0.15, 0.2, 0.5] {
+            _ = answerWithSampleCounts()
+            let pipeline = TranscriptionPipeline(client: client(), options: .init(model: "m"))
+            LatencyAudio.feed(pipeline, LatencyAudio.tone(3) + LatencyAudio.silence(0.6))
+            pipeline.stopPressed()
+            let held = LatencyAudio.silence(0.05) + LatencyAudio.tone(word) + LatencyAudio.silence(0.2)
+            LatencyAudio.feed(pipeline, held)
+            #expect(!pipeline.endsInCoveredPause)
+            let text = try await pipeline.finish()
+            #expect(!pipeline.tailWasSpeculative)
+            #expect(text == "[\(AudioFormat.sampleCount(forSeconds: 3.6) + held.count)]")
+        }
+    }
+
+    /// After a chunk cut at a pause, the rest of it and the clicks of a long press are nothing to transcribe.
+    @Test func thePressAfterAPauseThatWasCutAtSendsNothing() async throws {
+        let sent = answerWithSampleCounts()
+        defer { MockOpenRouter.delay = nil }
+        let pipeline = TranscriptionPipeline(client: client(), options: .init(model: "m"))
+        LatencyAudio.feed(pipeline, LatencyAudio.tone(9) + LatencyAudio.silence(0.8))
+        pipeline.stopPressed()
+        LatencyAudio.feed(pipeline, LatencyAudio.silence(0.04) + LatencyAudio.tone(0.03) + LatencyAudio.silence(0.4))
+        LatencyAudio.feed(pipeline, LatencyAudio.tone(0.03) + LatencyAudio.silence(0.05))
+        let text = try await pipeline.finish()
+        #expect(text == "[\(AudioFormat.sampleCount(forSeconds: 9.15))]")
+        #expect(sent.all.count == 1)
+    }
+
+    /// WO-221: a digit with the key takes the stop back, and the recording goes on without a gap and without a sample twice:
+    /// the audio the text was made of is the recording, sample by sample, wherever the presses fell, and cut where it's cut
+    /// without them.
+    @Test func aDigitTakesTheStopBackWithoutLosingOrDoublingASample() async throws {
+        defer { MockOpenRouter.delay = nil }
+        MockOpenRouter.delay = nil
+        let expected = try await cuts(presses: false)
+        let withPresses = try await cuts(presses: true)
+        #expect(withPresses == expected)
+    }
+
+    /// How long each part is that the text of one recording was made of, with a press, its click and its digit after every
+    /// stretch of it, or without: in the middle of a word, right after one, in a short pause, in one long enough to have been
+    /// sent ahead, and in one that is cut at.
+    private func cuts(presses: Bool) async throws -> [Int] {
+        let stretches: [(quiet: Double, tone: Double, pause: Double)] = [
+            (0, 1.23, 0), (0.3, 2, 0), (0, 1.5, 0.12), (0, 2, 0.5), (0, 3, 0.7), (0, 9, 0.35), (0, 0.4, 1.1),
+        ]
+        let sent = Recorded<[Int16]>()
+        let numbers = NSLock()
+        MockOpenRouter.handler = { _, body in
+            let json = try! JSONSerialization.jsonObject(with: body) as! [String: Any]
+            let data = (json["input_audio"] as! [String: String])["data"]!
+            let samples = WAV.decodeSamples(Data(base64Encoded: data)!)!
+            let number = numbers.withLock { () -> Int in
+                sent.add(samples)
+                return sent.all.count - 1
+            }
+            return (200, try! JSONSerialization.data(withJSONObject: ["text": "part\(number)"]))
+        }
+        let pipeline = TranscriptionPipeline(client: client(), options: .init(model: "m"), trimSilence: false)
+        let press = LatencyAudio.silence(0.02) + LatencyAudio.tone(0.04) + LatencyAudio.silence(0.25)
+        var recording: [Int16] = []
+        for stretch in stretches {
+            let said = LatencyAudio.silence(stretch.quiet) + LatencyAudio.tone(stretch.tone) + LatencyAudio.silence(stretch.pause)
+            recording += said
+            LatencyAudio.feed(pipeline, said)
+            if presses { pipeline.stopPressed() }
+            recording += press
+            LatencyAudio.feed(pipeline, press)
+            if presses { pipeline.stopTakenBack() }
+        }
+        let end = LatencyAudio.tone(0.5)
+        recording += end
+        LatencyAudio.feed(pipeline, end)
+        let text = try await pipeline.finish()
+        let all = sent.all
+        let parts = text.split(separator: " ").compactMap { Int($0.dropFirst("part".count)) }.map { all[$0] }
+        let heard = parts.flatMap { $0 }
+        #expect(heard.count == recording.count)
+        #expect(heard == recording)
+        return parts.map(\.count)
+    }
+
+    /// The shortest word, said right as the key goes down, looks like its click. Once a digit has taken the stop back it's
+    /// speech like any other, also when nothing more is said.
+    @Test func afterADigitWhatSoundedLikeTheClickIsSent() async throws {
+        defer { MockOpenRouter.delay = nil }
+        for quiet in [0, 0.1, 1.0] {
+            _ = answerWithSampleCounts()
+            let pipeline = TranscriptionPipeline(client: client(), options: .init(model: "m"), trimSilence: false)
+            LatencyAudio.feed(pipeline, LatencyAudio.tone(3) + LatencyAudio.silence(0.6))
+            pipeline.stopPressed()
+            LatencyAudio.feed(pipeline, LatencyAudio.silence(0.03) + LatencyAudio.tone(0.06) + LatencyAudio.silence(0.3))
+            #expect(pipeline.endsInCoveredPause)
+            pipeline.stopTakenBack()
+            #expect(!pipeline.endsInCoveredPause)
+            LatencyAudio.feed(pipeline, LatencyAudio.silence(quiet))
+            let text = try await pipeline.finish()
+            // What was sent ahead before the word isn't the answer: at least everything up to 0.3 s after it is.
+            let heard = Int(text.trimmingCharacters(in: CharacterSet(charactersIn: "[]"))) ?? 0
+            #expect(heard >= AudioFormat.sampleCount(forSeconds: 3.99), "\(quiet) s: \(heard)")
+        }
     }
 
     @Test func nothingIsLeftToSendAfterAPauseThatWasCutAt() async throws {

@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="zh-Hans"><head><meta charset="utf-8"><title>OpenTypeless 4.0.0</title><link rel="stylesheet" href="mock.css"><style>
+.sheet { flex: 1; padding: 28px 32px; }
+.flow { margin-top: 20px; height: 124px; padding: 0 24px; display: flex; align-items: center; }
+.flow > i { flex: 1; height: 1px; background: var(--pane); margin: 0 14px; }
+.end { width: 56px; display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; } .end small { white-space: nowrap; }
+.model { width: 292px; height: 64px; border-radius: 10px; background: var(--panel); box-shadow: 0 1px 4px rgba(0,0,0,.08), 0 0 0 1px var(--hairline); display: flex; align-items: center; gap: 12px; padding: 0 14px; }
+.model b { font-weight: 500; font-size: 14px; white-space: nowrap; }
+.logo { width: 28px; height: 28px; border-radius: 7px; background: var(--fill); display: grid; place-items: center; flex: none; } .logo svg { width: 16px; height: 16px; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; column-gap: 24px; row-gap: 24px; margin-top: 24px; }
+.pair .label { margin-bottom: 8px; } .pair .row { min-height: 48px; } .provs .row { min-height: 54px; }
+.fig { font-size: 20px; font-weight: 600; }
+.row > svg.i.s { color: var(--secondary); margin-right: -2px; }
+</style>
+<script>if (location.hash === '#dark') document.documentElement.dataset.theme = 'dark'</script></head>
+<body><div class="window">
+<nav class="side">
+  <div class="lights"><i style="background:#FF5F57"></i><i style="background:#FEBC2E"></i><i style="background:#28C840"></i></div>
+  <div class="search"><svg class="i s" viewBox="0 0 24 24" aria-hidden="true"><path d="m21 21-4.34-4.34" /><circle cx="11" cy="11" r="8" /></svg><span>搜索</span>⌘K</div>
+  <div class="nav "><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" /><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg>主页</div>
+  <div class="nav "><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /><path d="M3 3v5h5" /><path d="M12 7v5l4 2" /></svg>历史记录</div>
+  <div class="nav "><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z" /><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12" /><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17" /></svg>模式</div>
+  <div class="nav "><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20" /><path d="m8 13 4-7 4 7" /><path d="M9.1 11h5.7" /></svg>词汇</div>
+  <div class="nav "><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><rect width="7" height="7" x="3" y="3" rx="1" /><rect width="7" height="7" x="14" y="3" rx="1" /><rect width="7" height="7" x="14" y="14" rx="1" /><rect width="7" height="7" x="3" y="14" rx="1" /></svg>应用</div>
+  <div class="nav on"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M14 17H5" /><path d="M19 7h-9" /><circle cx="17" cy="17" r="3" /><circle cx="7" cy="7" r="3" /></svg>设置</div>
+  <div class="foot"><svg class="mark" width="20" height="20" viewBox="0 0 1024 1024" aria-hidden="true"><rect width="1024" height="1024" rx="230" fill="#1E1D20"/><g fill="#FFA000"><rect x="198" y="379" width="106" height="266" rx="53"/><rect x="351" y="256" width="106" height="512" rx="53"/><rect x="505" y="338" width="106" height="348" rx="53"/></g><rect x="689" y="195" width="106" height="635" rx="53" fill="#E8173F"/></svg><span class="grow">就绪 · Fn</span><span class="num">4.0.0</span></div>
+</nav>
+<main class="sheet">
+  <div class="head"><h1 class="grow">设置</h1><div class="seg"><span>通用</span><span>录音与文字</span><span class="on">AI 服务商</span></div></div>
+  <div class="panel stage flow">
+    <div class="end"><svg class="mark" height="26" viewBox="0 0 42 52" aria-hidden="true"><g fill="var(--voice-fill)"><rect x="0" y="13" width="10" height="26" rx="5"/><rect x="16" y="1" width="10" height="50" rx="5"/><rect x="32" y="9" width="10" height="34" rx="5"/></g></svg><small>你的声音</small></div><i></i>
+    <div class="step"><div class="model"><span class="logo"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="18" height="18" viewBox="0 0 18 18">
+<path fill-rule="nonzero" fill="rgb(94.900513%, 31.37207%, 13.33313%)" fill-opacity="1" d="M 1.5 1.5 L 8.617188 1.5 L 8.617188 8.617188 L 1.5 8.617188 Z M 1.5 1.5 "/>
+<path fill-rule="nonzero" fill="rgb(49.803162%, 72.940063%, 0%)" fill-opacity="1" d="M 9.382812 1.5 L 16.5 1.5 L 16.5 8.617188 L 9.382812 8.617188 Z M 9.382812 1.5 "/>
+<path fill-rule="nonzero" fill="rgb(0%, 64.312744%, 93.72406%)" fill-opacity="1" d="M 1.5 9.382812 L 8.617188 9.382812 L 8.617188 16.5 L 1.5 16.5 Z M 1.5 9.382812 "/>
+<path fill-rule="nonzero" fill="rgb(100%, 72.547913%, 0%)" fill-opacity="1" d="M 9.382812 9.382812 L 16.5 9.382812 L 16.5 16.5 L 9.382812 16.5 Z M 9.382812 9.382812 "/>
+</svg></span><div class="grow"><b>mai-transcribe-2</b><small class="num">语音转文字 · OpenRouter</small></div><span class="btn">更换</span></div></div><i></i>
+    <div class="step"><div class="model"><span class="logo"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="18" height="18" viewBox="0 0 18 18">
+<defs>
+<filter id="filter-remove-color" x="0%" y="0%" width="100%" height="100%">
+<feColorMatrix color-interpolation-filters="sRGB" values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1 0" />
+</filter>
+<clipPath id="clip-0">
+<path clip-rule="nonzero" d="M 0.75 0.753906 L 17.25 0.753906 L 17.25 17.25 L 0.75 17.25 Z M 0.75 0.753906 "/>
+</clipPath>
+<clipPath id="clip-1">
+<path clip-rule="nonzero" d="M 15.460938 8.125 C 14.214844 7.597656 13.082031 6.832031 12.125 5.875 C 10.789062 4.539062 9.835938 2.867188 9.367188 1.035156 C 9.324219 0.871094 9.171875 0.753906 9 0.753906 C 8.828125 0.753906 8.675781 0.871094 8.632812 1.035156 C 8.164062 2.867188 7.210938 4.539062 5.875 5.875 C 4.917969 6.832031 3.785156 7.597656 2.539062 8.125 C 2.050781 8.335938 1.550781 8.503906 1.039062 8.632812 L 1.035156 8.632812 C 0.867188 8.675781 0.75 8.828125 0.75 9 C 0.75 9.171875 0.867188 9.324219 1.035156 9.367188 C 1.546875 9.496094 2.046875 9.664062 2.535156 9.875 L 2.539062 9.875 C 3.785156 10.402344 4.917969 11.167969 5.875 12.125 C 7.210938 13.460938 8.164062 15.132812 8.632812 16.964844 C 8.675781 17.132812 8.828125 17.25 9 17.25 C 9.171875 17.25 9.324219 17.132812 9.367188 16.964844 C 9.496094 16.449219 9.664062 15.953125 9.875 15.460938 C 10.402344 14.214844 11.167969 13.082031 12.125 12.125 C 13.460938 10.789062 15.132812 9.835938 16.964844 9.367188 C 17.132812 9.324219 17.25 9.171875 17.25 9 C 17.25 8.828125 17.132812 8.675781 16.964844 8.632812 C 16.449219 8.503906 15.949219 8.335938 15.460938 8.125 Z M 15.460938 8.125 "/>
+</clipPath>
+<image id="source-9" x="0" y="0" width="18" height="18" xlink:href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABIAAAASCAYAAABWzo5XAAAABmJLR0QA/wD/AP+gvaeTAAAAyElEQVQ4je3SQUpCURSA4a9eSI4cRbSFVqGDnOmsPbQKd9GkFQQ1FwS3IG5AmjlQBMEylK41uPeFPCjfcxj9cDh3cv577j2Hf/4G57ioWpQVzi3coIYV1lVEDfTwgCZOEVIssSkjOkv5JOVrbAsxxnuZjjYY4h5TtFHf6ypgjt0hUc4OIzyhg8uCbFZWlPOKZ3RxtSf6wKKKSCoa4k5ch4A3vOCziog4+jVuxWf3xT88igwTDA5c+j3+nwh4FNcjHNtNTiPFr3wBAq0yEnrGNmIAAAAASUVORK5CYII="/>
+<mask id="mask-0">
+<g filter="url(#filter-remove-color)">
+<use xlink:href="#source-9" transform="matrix(1, 0, 0, 1, 0, 0)"/>
+</g>
+</mask>
+<image id="source-16" x="0" y="0" width="18" height="18" xlink:href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABIAAAASCAYAAABWzo5XAAAABmJLR0QA/wD/AP+gvaeTAAAAo0lEQVQ4je3SPQ5BQRSG4YcroREJNqHRqiW2QGULSkrLswIlhURBVKLwF6EZzeT+Re1NvmZy5j3fJEMxrZBcqiVEC8xLzOWSYItV0dKiRmPccMHgV1EHU6xD+qhnDScZ53Us8cAmZIc7zmkXKilnXczQwD7KAe8iUYIRhmFrLLlmPesramKCXqgeC055gi81vHAMjS6R5FlGktaurcQv/vMn4gODMCYsJ5NnQQAAAABJRU5ErkJggg=="/>
+<mask id="mask-1">
+<g filter="url(#filter-remove-color)">
+<use xlink:href="#source-16" transform="matrix(1, 0, 0, 1, 0, 0)"/>
+</g>
+</mask>
+<image id="source-23" x="0" y="0" width="18" height="18" xlink:href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABIAAAASCAYAAABWzo5XAAAABmJLR0QA/wD/AP+gvaeTAAAAk0lEQVQ4je3RMQrCQBBG4S8mphEUsfUU2lpYW1l5FM9okVoQSysLO0sjFpuApJANayU+GBjY4fHPLH9SGHxjOMcsVTTGGqM+oqLTb7DECZe+ogn22OGGCmVT0bSrZcJdWsGwqWiyTrotVjg3ySrUMaL8rX/iiAPmuOOKR59kXQoshB9MpsQ0djj/8FYLN0xa7Qd4AfJ7EWR3zedNAAAAAElFTkSuQmCC"/>
+<mask id="mask-2">
+<g filter="url(#filter-remove-color)">
+<use xlink:href="#source-23" transform="matrix(1, 0, 0, 1, 0, 0)"/>
+</g>
+</mask>
+</defs>
+<path fill-rule="nonzero" fill="rgb(19.215393%, 52.548218%, 100%)" fill-opacity="1" d="M 15.460938 8.125 C 14.214844 7.597656 13.082031 6.832031 12.125 5.875 C 10.789062 4.539062 9.835938 2.867188 9.367188 1.035156 C 9.324219 0.871094 9.171875 0.753906 9 0.753906 C 8.828125 0.753906 8.675781 0.871094 8.632812 1.035156 C 8.164062 2.867188 7.210938 4.539062 5.875 5.875 C 4.917969 6.832031 3.785156 7.597656 2.539062 8.125 C 2.050781 8.335938 1.550781 8.503906 1.039062 8.632812 L 1.035156 8.632812 C 0.867188 8.675781 0.75 8.828125 0.75 9 C 0.75 9.171875 0.867188 9.324219 1.035156 9.367188 C 1.546875 9.496094 2.046875 9.664062 2.535156 9.875 L 2.539062 9.875 C 3.785156 10.402344 4.917969 11.167969 5.875 12.125 C 7.210938 13.460938 8.164062 15.132812 8.632812 16.964844 C 8.675781 17.132812 8.828125 17.25 9 17.25 C 9.171875 17.25 9.324219 17.132812 9.367188 16.964844 C 9.496094 16.449219 9.664062 15.953125 9.875 15.460938 C 10.402344 14.214844 11.167969 13.082031 12.125 12.125 C 13.460938 10.789062 15.132812 9.835938 16.964844 9.367188 C 17.132812 9.324219 17.25 9.171875 17.25 9 C 17.25 8.828125 17.132812 8.675781 16.964844 8.632812 C 16.449219 8.503906 15.949219 8.335938 15.460938 8.125 Z M 15.460938 8.125 "/>
+<g clip-path="url(#clip-0)">
+<g clip-path="url(#clip-1)">
+<g mask="url(#mask-0)">
+<rect x="-1.8" y="-1.8" width="21.6" height="21.6" fill="rgb(3.137207%, 72.547913%, 38.430786%)" fill-opacity="1"/>
+</g>
+<g mask="url(#mask-1)">
+<rect x="-1.8" y="-1.8" width="21.6" height="21.6" fill="rgb(97.647095%, 27.058411%, 26.274109%)" fill-opacity="1"/>
+</g>
+<g mask="url(#mask-2)">
+<rect x="-1.8" y="-1.8" width="21.6" height="21.6" fill="rgb(98.03772%, 73.724365%, 7.058716%)" fill-opacity="1"/>
+</g>
+</g>
+</g>
+</svg></span><div class="grow"><b>gemini-3.1-flash-lite</b><small class="num">文字整理 · OpenRouter</small></div><span class="btn">更换</span></div></div><i></i>
+    <div class="end"><svg class="mark" height="26" viewBox="0 0 8 52" aria-hidden="true"><rect width="8" height="52" rx="4" fill="var(--caret)"/></svg><small>光标处</small></div>
+  </div>
+  <div class="pair">
+    <section><div class="label">语音转文字</div><div class="panel runs">
+      <div class="row"><div class="t">在哪里转写</div><span class="btn">在线服务商<svg class="i s" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></span></div><div class="row"><div class="t">说话语言</div><span class="btn">自动检测<svg class="i s" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></span></div><div class="row"><div class="t">更多选项<small>无备用 · 离线时用设备端识别</small></div><svg class="i s" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg></div></div></section>
+    <section><div class="label">文字整理</div><div class="panel runs">
+      <div class="row"><div class="t">整理强度</div><span class="btn">标准<svg class="i s" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg></span></div><div class="row"><div class="t">太慢或失败时用备用</div><span class="btn">deepseek-v4.1-flash<svg class="i s" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></span></div><div class="row"><div class="t">更多选项<small>自动选择托管方 · 输入 $0.25，输出 $1.50 / 百万 token</small></div><svg class="i s" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg></div></div></section>
+    <section><div class="label">服务商</div><div class="panel runs provs">
+      <div class="row"><span class="logo"><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="18" height="18" viewBox="0 0 18 18">
+<path fill-rule="evenodd" fill="rgb(0%, 0%, 0%)" fill-opacity="1" d="M 13.992188 2.902344 C 16.097656 2.902344 17.804688 4.609375 17.804688 6.71875 C 17.804688 8.824219 16.097656 10.53125 13.992188 10.53125 L 17.773438 14.316406 C 18.253906 14.796875 17.914062 15.621094 17.234375 15.621094 L 6.359375 15.621094 C 2.847656 15.621094 0 12.773438 0 9.261719 C 0 5.75 2.847656 2.902344 6.359375 2.902344 Z M 6.359375 5.445312 C 4.25 5.445312 2.542969 7.152344 2.542969 9.261719 C 2.542969 11.367188 4.25 13.078125 6.359375 13.078125 C 8.464844 13.078125 10.175781 11.367188 10.175781 9.261719 C 10.175781 7.152344 8.464844 5.445312 6.359375 5.445312 Z M 6.359375 5.445312 "/>
+</svg></span><div class="t">OpenRouter<small>用于语音转文字和文字整理</small></div><span class="link"><svg class="i s lead" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>Key …3f9a</span><svg class="i s" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg></div>
+      <div class="row"><span class="logo"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5a2 2 0 0 1 2 2v8.526a2 2 0 0 0 .212.897l1.068 2.127a1 1 0 0 1-.9 1.45H3.62a1 1 0 0 1-.9-1.45l1.068-2.127A2 2 0 0 0 4 15.526V7a2 2 0 0 1 2-2z" /><path d="M20.054 15.987H3.946" /></svg></span><div class="t">设备端<small>免费、离线；准确率不如云端模型</small></div><svg class="i s" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg></div>
+      <div class="row"><span class="logo"><svg class="i " viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /><path d="M12 5v14" /></svg></span><div class="t">添加服务商<small>Ollama · OpenAI · Groq · …</small></div><svg class="i s" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg></div></div></section>
+    <section><div class="label">花费</div><div class="panel runs provs">
+      <div class="row"><div class="t">本月<small class="num">转写 $0.23 · 整理 $0.13</small></div><span class="fig num">$0.36</span></div>
+      <div class="row"><div class="t">每月花费上限<small>到了会提醒，不会停下</small></div><span class="btn num">5 <span class="sec">美元/月</span></span><span class="sw on"></span></div>
+      <div class="row"><div class="t">价格<small>OpenRouter 的价格实时更新，其他服务商的自己填</small></div><svg class="i s" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg></div></div></section>
+  </div>
+</main>
+</div></body></html>

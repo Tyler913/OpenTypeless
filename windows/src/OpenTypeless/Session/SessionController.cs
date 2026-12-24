@@ -91,6 +91,8 @@ public sealed partial class SessionController
     public event Action<string?>? OpenSettingsRequested;
     /// <summary>Asks the app to open the settings window on a page's section (and row): page, section, row.</summary>
     public event Action<string, string, string?>? LandSettingsRequested;
+    /// <summary>Asks the app to open History on a dictation, by ID, its comparison open (WO-219).</summary>
+    public event Action<string>? ShowInHistoryRequested;
 
     /// <summary>
     /// Asks for Settings on <paramref name="page"/>, landing on <paramref name="section"/> (and <paramref name="row"/> in
@@ -154,6 +156,13 @@ public sealed partial class SessionController
     /// when it started (see <see cref="DictationSettings"/>).
     /// </summary>
     private DictationSettings? _dictationSettings;
+    /// <summary>
+    /// The settings of the last dictation a website had some for (WO-209), by its record's ID, in memory only: a retry right
+    /// after it failed runs with them again. The record itself never says they were a website's, nor whose.
+    /// </summary>
+    private (string RecordId, string Host, DictationSettings Settings)? _siteDictation;
+    /// <summary>A digit picked the running recording's mode (WO-207), which a website's settings then leave alone.</summary>
+    private bool _modePicked;
     private SampleCounter _counter = new();
     /// <summary>
     /// Second keys that switch the recording's mode while the hotkey is held (see <see cref="ModeChords{TMode}"/>): the
@@ -315,6 +324,7 @@ public sealed partial class SessionController
         hudModel.CancelRequested += CapsuleCancelled;
         hudModel.FinishRequested += FinishPressed;
         hudModel.ChangeMicrophoneRequested += ChangeMicrophone;
+        hudModel.ShowCheckRequested += ShowCheck;
         // The Ask card gone for good (✕, Esc, Insert, Copy, Scratchpad, the idle clock, a key or a click elsewhere): its
         // conversation ends with it (WO-96).
         AskCard.Closed += () => _askConversation = AskConversation.After(AskConversation.Outcome.CardClosed, _askConversation);
@@ -379,6 +389,14 @@ public sealed partial class SessionController
                     break;
                 case SessionEffect.FinishRecording:
                     FinishRecording();
+                    break;
+                case SessionEffect.StopPressed:
+                    _stopPressed = Stopwatch.GetTimestamp();
+                    _pipeline?.StopPressed();
+                    break;
+                case SessionEffect.StopTakenBack:
+                    _stopPressed = null;
+                    _pipeline?.StopTakenBack();
                     break;
                 case SessionEffect.SwitchMode switched:
                     SwitchMode(switched.Mode);
@@ -634,7 +652,21 @@ public sealed partial class SessionController
         if (id is not null && custom is null) return;
         if (Mode == RecordingMode.Command) DropSelection();
         _session.Switched(RecordingMode.Dictation, custom?.Id);
+        _modePicked = true;
         if (_record is { } record) record.Translation = null;
+        ReadForMode(custom);
+        Note(custom is null ? "plain dictation (picked while speaking)" : $"mode “{custom.Name}” (custom, picked while speaking)");
+        Hud.Model.Badge = custom is null ? null : CustomModes.Badge(custom.Name);
+        Hud.AnnounceMode(custom?.Name ?? L("听写", "Dictate"));
+        SpeculateAgain();
+    }
+
+    /// <summary>
+    /// The running dictation is <paramref name="custom"/>'s from now on, or (null) the clean-up's: the record says so, what
+    /// the last one read as context is dropped, and what this one takes is read.
+    /// </summary>
+    private void ReadForMode(CustomMode? custom)
+    {
         SetRecordMode(custom);
         DropModeContext();
         if (custom is not null)
@@ -647,9 +679,77 @@ public sealed partial class SessionController
             // The app's mode had no use for it; the field still holds only what the speaker typed.
             StartCursorContextRead();
         }
-        Note(custom is null ? "plain dictation (picked while speaking)" : $"mode “{custom.Name}” (custom, picked while speaking)");
-        Hud.Model.Badge = custom is null ? null : CustomModes.Badge(custom.Name);
-        Hud.AnnounceMode(custom?.Name ?? L("听写", "Dictate"));
+    }
+
+    /// <summary>
+    /// The browser in front as the recording started is on a page (WO-209, <paramref name="reading"/>, null where it didn't
+    /// say): its website's settings apply to this dictation from here on, in place of the browser's own. The recording ran
+    /// all along, so what's under way goes over to them: the spoken language while nothing has been transcribed yet (else
+    /// it stays), the preview, the clean-up's connections, and the mode, unless the speaker picked one meanwhile. Nothing
+    /// says which website it was, here or in the record.
+    /// </summary>
+    private async Task TakeSite(Task<string?> reading, string? browser)
+    {
+        var generation = _session.Generation;
+        var host = await reading.ConfigureAwait(false);
+        if (host is null) return;
+        _dispatcher.TryEnqueue(() =>
+        {
+            if (_session.Generation != generation || State != SessionPhase.Recording) return;
+            if (_settings.DictationSettingsForSite(host, browser) is { } found) UseSite(OnTrial(found), host);
+        });
+    }
+
+    /// <summary>
+    /// Whether the page in front is still the one whose settings this dictation has (WO-209), asked before Enter is pressed
+    /// because of them: in another tab it would send something else. True for a dictation without a website's; a browser
+    /// that doesn't say in time gets no Enter.
+    /// </summary>
+    private async Task<bool> IsOnSamePage()
+    {
+        if (_siteDictation is not { } site || site.RecordId != _record?.Id) return true;
+        if (await SiteReader.Host() == site.Host) return true;
+        Note("Enter not pressed: another page is in front, or the browser didn't say");
+        return false;
+    }
+
+    private void UseSite(DictationSettings dictation, string host)
+    {
+        if (_record is not { } record || _pipeline is not { } pipeline || _dictationSettings is not { } before) return;
+        if (dictation.Language != before.Language)
+        {
+            if (pipeline.UseLanguage(dictation.Language, OfflineRouteFor(dictation.Language))) StartPreview(dictation.Language);
+            else dictation = dictation with { Language = before.Language };
+        }
+        _dictationSettings = dictation;
+        _siteDictation = (record.Id, host, dictation);
+        record.ProfileId = dictation.ProfileId;
+        record.ProfileName = dictation.ProfileName;
+        record.Recommendation = dictation.Recommendation?.Id();
+        record.ChunkLanguage = dictation.Language;
+        Note("a website's settings");
+        if (dictation.PolishEnabled && !before.PolishEnabled) WarmConnections(true);
+        if (!dictation.PolishEnabled)
+        {
+            StopCursorContextRead();
+            _cursorContext = null;
+        }
+        if (Mode == RecordingMode.Dictation && !_modePicked)
+        {
+            var mode = AppProfileMode(dictation);
+            if (mode?.Id != record.CustomModeId)
+            {
+                _session.Switched(RecordingMode.Dictation, mode?.Id);
+                ReadForMode(mode);
+                Hud.Model.Badge = mode is null ? null : CustomModes.Badge(mode.Name);
+                if (mode is not null) Note($"mode “{mode.Name}” (custom, from a website's settings)");
+            }
+            else if (mode is null && dictation.PolishEnabled && !before.PolishEnabled && _settings.UseCursorContext)
+            {
+                StartCursorContextRead();
+            }
+        }
+        _history.Update(record);
         SpeculateAgain();
     }
 
@@ -909,6 +1009,25 @@ public sealed partial class SessionController
         LandSettingsRequested?.Invoke("recording", L("麦克风", "Microphone"), L("输入设备", "Input device"));
     }
 
+    /// <summary>The capsule's "Check: 45 is missing · Show" (WO-219): History opens on that entry, its comparison open.</summary>
+    private void ShowCheck(string record)
+    {
+        AppLog.Info("hud", "mode check: Show");
+        Hud.Show(new HudPhase.Hidden());
+        ShowInHistoryRequested?.Invoke(record);
+    }
+
+    /// <summary>
+    /// Says after a mode's answer went in what's to know about it, once the capsule is free: a likely fault in it (WO-205),
+    /// which a click opens in History (WO-219), before the backup having answered for the mode's own model (WO-165), which
+    /// waits for the next dictation in the mode.
+    /// </summary>
+    private void TellAbout(SegmentedPolishResult answer, CustomMode mode, string record)
+    {
+        if (answer.Fault is { } fault) Hud.ShowWhenFree(new HudPhase.Check(fault.Note(answer.Missing), record), 5);
+        else if (_modeBackupNotices.Notice(mode, _settings.PolishProvider, answer) is { } told) Hud.ShowWhenFree(new HudPhase.Error(told), 3);
+    }
+
     /// <summary>
     /// The name of the input this recording runs on, from the list read off the UI thread (<see cref="MicrophoneList"/>):
     /// the chosen one when it was opened, else the default; "" when it isn't known.
@@ -1003,7 +1122,8 @@ public sealed partial class SessionController
     {
         // The app in front now decides this dictation's settings, once: the text is spoken for it, so switching to another
         // app before the key is released doesn't change them (the paste still checks where focus went).
-        var dictation = OnTrial(_settings.DictationSettingsForApp(FocusProbe.ForegroundExecutable()));
+        var app = FocusProbe.ForegroundExecutable();
+        var dictation = OnTrial(_settings.DictationSettingsForApp(app));
         // First of all, so the connections are ready by the time the first request goes out.
         WarmConnections(dictation.PolishEnabled);
         // A recording playing in History would be heard by the microphone.
@@ -1025,6 +1145,10 @@ public sealed partial class SessionController
                                           "Microphone access needed: Settings → Privacy & security → Microphone")), 4);
             return;
         }
+
+        // WO-209: only while a website has settings, and only a known browser: which page it's on. Read beside the start, which
+        // never waits for it; what comes in time is taken up once the recording runs (TakeSite, below).
+        var site = WebSite.Asks(app, _settings.AppProfiles) ? SiteReader.Host() : null;
 
         // Whether an answer was on the card: a question asked now goes on its conversation (WO-88), and the card stays
         // while it's asked (WO-96, see below).
@@ -1067,29 +1191,16 @@ public sealed partial class SessionController
         // WO-155: this dictation's own count of the mode's requests started ahead of time.
         _modeRequestsAhead = 0;
         _modeRequestsAheadCapped = false;
+        _modePicked = false;
+        _stopPressed = null;
+        _siteDictation = null;
         // WO-152: set again below when this recording's mode takes a context.
         DropModeContext();
         var counter = new SampleCounter();
         // A warm recorder on another input (the choice changed) is reopened on the right one.
         if (_recorder.IsRecording && _openDeviceId != ChosenDeviceId) _recorder.Stop();
         Hud.Model.Preview = "";
-        if (_settings.LivePreview)
-        {
-            var hudModel = Hud.Model;
-            var card = AskCard;
-            _preview = new LivePreview(text =>
-            {
-                var line = LivePreviewText.Tail(text);
-                _dispatcher.TryEnqueue(() =>
-                {
-                    if (_preview == null) return;
-                    hudModel.Preview = line;
-                    // A follow-up's words, also where its question will go on the card it keeps (WO-96).
-                    card.Hear(line);
-                });
-            });
-            _preview.Start(dictation.Language);
-        }
+        if (_settings.LivePreview) StartPreview(dictation.Language);
         // "End hands-free after a pause" (WO-115): Off, the default, watches nothing.
         var pause = _settings.HandsFreePause;
         var silence = pause > 0 ? new SilenceWatch(pause) : null;
@@ -1205,8 +1316,36 @@ public sealed partial class SessionController
         _warmTimer = _dispatcher.CreateTimer();
         _warmTimer.Interval = TimeSpan.FromSeconds(25);
         _warmTimer.IsRepeating = true;
-        _warmTimer.Tick += (_, _) => WarmConnections(dictation.PolishEnabled);
+        _warmTimer.Tick += (_, _) => WarmConnections((_dictationSettings ?? dictation).PolishEnabled);
         _warmTimer.Start();
+        if (site is not null) _ = TakeSite(site, app);
+    }
+
+    /// <summary>
+    /// The words above the capsule as they're recognised, in <paramref name="language"/>; in place of the ones in another
+    /// language, once a website's settings say so (WO-209). Only where they're on: a preview already running, or the start.
+    /// </summary>
+    private void StartPreview(string language)
+    {
+        if (!_settings.LivePreview) return;
+        _preview?.Stop();
+        Hud.Model.Preview = "";
+        var hudModel = Hud.Model;
+        var card = AskCard;
+        LivePreview? preview = null;
+        preview = new LivePreview(text =>
+        {
+            var line = LivePreviewText.Tail(text);
+            _dispatcher.TryEnqueue(() =>
+            {
+                if (_preview == null || _preview != preview) return;
+                hudModel.Preview = line;
+                // A follow-up's words, also where its question will go on the card it keeps (WO-96).
+                card.Hear(line);
+            });
+        });
+        _preview = preview;
+        preview.Start(language);
     }
 
     /// <summary>
@@ -1300,12 +1439,21 @@ public sealed partial class SessionController
         var latency = forFile ? new TranscriptionLatency() : _latencies.GetValueOrDefault(key) ?? new TranscriptionLatency();
         if (!forFile) _latencies[key] = latency;
         // A dictation's chunks go to the model on this PC while the network is down (see OfflineFallback); a file's don't.
-        var offline = !forFile && _settings.OnDeviceWhenOffline ? SpeechModel.OfflineRoute(hint, endpoint) : null;
+        var offline = forFile ? null : OfflineRouteFor(spoken);
         return new TranscriptionPipeline(Client(endpoint, forFile), new TranscriptionOptions(_settings.SttModel, hint, _settings.DictationVocabulary), preset: preset,
                                          backup: backup, latency: latency, speculate: !forFile && speculate, onSpeculation: onSpeculation,
                                          maxConcurrentRequests: forFile ? FileTranscription.MaxConcurrentRequests : 3,
                                          offline: offline);
     }
+
+    /// <summary>
+    /// The model on this PC as the provider's stand-in for a dictation in <paramref name="language"/>, "" to auto-detect;
+    /// null while that's switched off, or where the model has the dictation anyway.
+    /// </summary>
+    private OfflineFallbackRoute? OfflineRouteFor(string language) =>
+        _settings.OnDeviceWhenOffline && DictationEngine != SpeechEngine.OnDevice && _settings.SttEndpoint is { } endpoint
+            ? SpeechModel.OfflineRoute(language.Length == 0 ? null : language, endpoint)
+            : null;
 
     /// <summary>
     /// Notes which of the record's chunks were recognised on this PC in the provider's place (see
@@ -1374,6 +1522,12 @@ public sealed partial class SessionController
     /// </summary>
     private static readonly TimeSpan ReleaseTail = TimeSpan.FromMilliseconds(100);
 
+    /// <summary>
+    /// When the dictation key was pressed to stop a hands-free recording that ends only as it's let go of (WO-221, see
+    /// <see cref="SessionEffect.StopPressed"/>); null while none is, or once a digit came with it.
+    /// </summary>
+    private long? _stopPressed;
+
     private void FinishRecording()
     {
         var released = Stopwatch.GetTimestamp();
@@ -1425,6 +1579,7 @@ public sealed partial class SessionController
         // No waiting when the speaker paused before letting go and that pause is already being transcribed as the last
         // chunk: the moment's (quiet) audio changes nothing then, and the text may be ready at once.
         var waitsForTail = warm && !pipeline.EndsInCoveredPause;
+        var stopPressed = _stopPressed;
         var processing = new CancellationTokenSource();
         _processing = processing;
         var generation = _session.Generation;
@@ -1434,10 +1589,27 @@ public sealed partial class SessionController
         {
             try
             {
-                if (waitsForTail && ReleaseTail - Stopwatch.GetElapsedTime(released) is var tail && tail > TimeSpan.Zero)
+                try
+                {
+                    if (waitsForTail && stopPressed is { } pressed)
+                    {
+                        // The key's press was the end of it (WO-221), so that moment counts from there; while something is
+                        // still being said (or the key still clicks), on to its end, but no longer than from the release.
+                        await Task.Delay(TailLeft(pressed), processing.Token);
+                        while (!pipeline.EndsInCoveredPause && !pipeline.EndsQuietAfterStopPress && TailLeft(released) > TimeSpan.Zero)
+                        {
+                            await Task.Delay(TimeSpan.FromMilliseconds(10), processing.Token);
+                        }
+                    }
+                    else if (waitsForTail)
+                    {
+                        await Task.Delay(TailLeft(released), processing.Token);
+                    }
+                }
+                catch (OperationCanceledException)
                 {
                     // Cancelled meanwhile: Cancel stopped the capture itself.
-                    try { await Task.Delay(tail, processing.Token); } catch (OperationCanceledException) { return; }
+                    return;
                 }
                 // Then the stop sound, which the microphone would have picked up (and muting would have cut off).
                 if (warm) StopCapture(SendLastChunk);
@@ -1450,6 +1622,12 @@ public sealed partial class SessionController
             {
                 FailRun(record, error, generation, processing.Token);
             }
+        }
+
+        static TimeSpan TailLeft(long since)
+        {
+            var left = ReleaseTail - Stopwatch.GetElapsedTime(since);
+            return left > TimeSpan.Zero ? left : TimeSpan.Zero;
         }
     }
 
@@ -1629,6 +1807,7 @@ public sealed partial class SessionController
         var customName = record.CustomModeName ?? custom?.Name ?? "";
         var customFailed = record.IsCustom && custom == null;
         record.ModeFault = null;
+        record.ModeMissing = null;
         if (custom != null && !string.IsNullOrWhiteSpace(body))
         {
             StopCursorContextRead();
@@ -1698,6 +1877,7 @@ public sealed partial class SessionController
                     text = answer.Text;
                     record.PolishedText = layout.Around(answer.Text);
                     record.ModeFault = answer.Fault?.RawValue();
+                    record.ModeMissing = answer.Missing;
                     if (record.ModeFault is { } fault) Note($"custom mode: likely fault ({fault})");
                     record.Status = DictationStatus.Done;
                     // The text going in is the mode's rewrite: edits to it say nothing about what was misheard.
@@ -1919,13 +2099,8 @@ public sealed partial class SessionController
             var delivery = await Deliver(layout.Around(text), notice, generation, dictation, token, watchEdits: !translated,
                                          caret: snippetResult.CaretFromEnd > 0 ? (expanded, snippetResult.CaretFromEnd) : default((string, int)?));
             if (record.Timing != null) record.Timing.Delivery = delivery;
-            // WO-205: a likely fault in the mode's answer; WO-165: the backup answered for the mode's own model. Said after what
-            // the capsule says about the text itself, the fault first: the other one waits for the next dictation in the mode.
-            if (custom != null && !customFailed && polished != null && !token.IsCancellationRequested
-                && (polished.Fault?.Note() ?? _modeBackupNotices.Notice(custom, _settings.PolishProvider, polished)) is { } told)
-            {
-                Hud.ShowWhenFree(new HudPhase.Error(told), 3);
-            }
+            // Said after what the capsule says about the text itself (WO-205, WO-165).
+            if (custom != null && !customFailed && polished != null && !token.IsCancellationRequested) TellAbout(polished, custom, record.Id);
         }
         // Esc came before the text was in place (or while it went in): Cancel has kept the record as cancelled, and so
         // it stays, now with its clean-up.
@@ -2881,7 +3056,7 @@ public sealed partial class SessionController
                     sent = await Send(_session.SendKey, generation, token);
                     if (!IsCurrent(generation, token)) return "pasted";
                 }
-                else if (dictation.PressEnter)
+                else if (dictation.PressEnter && await IsOnSamePage())
                 {
                     // Not into another window that came to the front after the paste, nor once the screen locked.
                     sent = await TextInserter.PressEnter(() => IsCurrent(generation, token) && _session.DeliversByPaste && !FocusMoved && Suits(dictation));
@@ -3317,8 +3492,11 @@ public sealed partial class SessionController
             Hud.Show(new HudPhase.Error(L("找不到这条记录的录音文件", "The recording for this entry is gone")), 3);
             return;
         }
-        // The app profile it was made with, while that still exists; the global settings otherwise.
-        var dictation = _settings.DictationSettingsForProfile(saved.ProfileId, saved.Recommendation);
+        // The app profile it was made with, while that still exists; the global settings otherwise. A website's only right
+        // after the dictation itself (WO-209): its record doesn't say it had any.
+        var dictation = _siteDictation is { } last && last.RecordId == saved.Id
+            ? last.Settings
+            : _settings.DictationSettingsForProfile(saved.ProfileId, saved.Recommendation);
         _dictationSettings = dictation;
         _pasteTarget = target;
         // Its earlier runs were counted; this one is new. (Only its ID: a run of another record still winding down after

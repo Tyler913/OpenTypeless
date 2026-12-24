@@ -1,16 +1,16 @@
 import Foundation
 
-/// Settings for one app. When a dictation starts with that app in front, its overrides apply to the whole dictation:
-/// the speech-to-text language, whether and how it's cleaned up, and whether Return is pressed after the paste. What a
-/// profile leaves unset follows the global settings. Like VoiceInk's modes and Superwhisper's auto-switching, but matched
-/// by app only: reading a browser's address needs Automation permission and can hang. Nothing about the app (its name,
-/// its window title) goes to the model; only the instructions the user wrote do.
+/// Settings for one app, or for one website (WO-209, see `WebSite`). When a dictation starts with that app in front, or in a
+/// browser on that website, its overrides apply to the whole dictation: the speech-to-text language, whether and how it's
+/// cleaned up, and whether Return is pressed after the paste. What a profile leaves unset follows the global settings. Like
+/// VoiceInk's modes and Superwhisper's auto-switching. Nothing about the app or the website (its name, its window title, its
+/// address) goes to the model; only the instructions the user wrote do.
 public struct AppProfile: Codable, Equatable, Identifiable, Sendable {
     public var id: String
     /// The app it's for: a bundle ID on macOS ("com.tinyspeck.slackmacgap"), an executable name on Windows ("slack.exe").
-    /// Compared as `matchKey` does.
+    /// Compared as `matchKey` does. A website's is "site:" and its host ("site:mail.google.com"), which no app is called.
     public var app: String
-    /// The app's name, shown in Settings and History.
+    /// The app's name, shown in Settings and History; a website's is its host, shown in Settings only.
     public var name: String
     /// Clean-up preferences for this app, added after the global ones; "" adds none.
     public var instructions: String
@@ -44,6 +44,9 @@ public struct AppProfile: Codable, Equatable, Identifiable, Sendable {
     enum CodingKeys: String, CodingKey {
         case id, app, name, instructions, polish, strength, pressEnter, language, layout, modeID
     }
+
+    /// The host this is for ("mail.google.com"); nil for an app's profile.
+    public var site: String? { WebSite.host(ofApp: app) }
 
     /// Lenient, so a profile saved by another version still loads: a field that's missing or of the wrong type counts
     /// as unset rather than losing every profile. A missing ID is left empty for `withUniqueIDs` to fill in once.
@@ -221,6 +224,10 @@ public struct DictationSettings: Equatable, Sendable {
     /// The profile's own preferences alone (`AppProfile.instructions`, trimmed; "" without), which a mode gets as data
     /// (WO-141, `PolishOptions.customAppPreferences`): the clean-up gets them in `extraInstructions`, after the global ones.
     public var appPreferences: String = ""
+    /// The browser a website's settings were taken in (WO-209), as `AppProfile.matchKey` gives it; nil for an app's settings or
+    /// none. It stands in for `profileID` and `profileName`, which a website's settings leave nil: those go into the log and
+    /// into History, and which website it was never does.
+    public var siteBrowser: String?
 
     public init(polishEnabled: Bool, pressEnter: Bool, language: String, extraInstructions: String) {
         self.polishEnabled = polishEnabled
@@ -243,7 +250,8 @@ public struct DictationSettings: Equatable, Sendable {
     /// These settings with `profile`'s overrides on top; unchanged without one. The layout is the profile's, else the
     /// built-in one of the app (`app`, or the profile's own), else as it was. `recommendation`: the kind of app it is,
     /// when the recommended settings are on (see `RecommendedApps`), whose strength applies unless the profile sets one;
-    /// it only picks how heavily, never whether, so with clean-up off it changes nothing.
+    /// it only picks how heavily, never whether, so with clean-up off it changes nothing. A website's profile isn't named in
+    /// the result (`siteBrowser`).
     public func applying(_ profile: AppProfile?, app: String? = nil, recommendation: AppCategory? = nil) -> DictationSettings {
         var settings = self
         settings.layout = profile?.layout ?? TextLayout.builtIn(for: app ?? profile?.app) ?? layout
@@ -256,8 +264,10 @@ public struct DictationSettings: Equatable, Sendable {
         settings.pressEnter = profile.pressEnter ?? pressEnter
         settings.language = profile.language ?? language
         settings.extraInstructions = Self.combine(extraInstructions, profile.instructions)
-        settings.profileID = profile.id
-        settings.profileName = profile.name
+        let isSite = WebSite.isSite(profile.app)
+        settings.profileID = isSite ? nil : profile.id
+        settings.profileName = isSite ? nil : profile.name
+        settings.siteBrowser = isSite ? AppProfile.matchKey(app ?? "") : nil
         settings.modeID = profile.modeID
         settings.appPreferences = profile.instructions.trimmingCharacters(in: .whitespacesAndNewlines)
         return settings
@@ -272,9 +282,12 @@ public struct DictationSettings: Equatable, Sendable {
     /// Whether these are the settings `app` (the one in front when the key is released, or when the text goes in) gets:
     /// it has the same profile as the app the dictation was started in, or, like that one, none. Otherwise the text goes
     /// to the clipboard, and Return isn't pressed: one app's profile never sends the text in another (a terminal, say),
-    /// and an app's own profile isn't skipped. Without profiles on either side, the text goes where it always has.
+    /// and an app's own profile isn't skipped. Without profiles on either side, the text goes where it always has. A
+    /// website's settings suit the browser they were taken in and no other app: the address isn't read a second time, so
+    /// another tab of that browser isn't noticed.
     public func suit(_ app: String?, in profiles: [AppProfile]) -> Bool {
-        AppProfile.matching(app, in: profiles)?.id == profileID
+        if let siteBrowser { return app.map { AppProfile.matchKey($0) } == siteBrowser }
+        return AppProfile.matching(app, in: profiles)?.id == profileID
     }
 
     /// Whether transcripts saved with a recording can stand in for this run's: only when it's cut into the same chunks

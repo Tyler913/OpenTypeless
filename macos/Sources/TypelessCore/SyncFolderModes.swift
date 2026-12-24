@@ -149,16 +149,18 @@ extension SyncFolder {
         }
         result["modes"] = modes
 
-        for (key, profile) in entries["profiles"] ?? [:] {
-            guard var value = profile.value?.object, let id = value["modeID"]?.string, let became = successor(id, in: modes),
-                  let gone = modes[id] else { continue }
-            value["modeID"] = .string(became)
-            var entry = profile
-            entry.value = .object(value)
-            entry.base = profile.updatedAt
-            entry.updatedAt = max(profile.updatedAt, gone.updatedAt) + 1
-            entry.device = gone.device
-            result["profiles"]?[key] = entry
+        for collection in ["profiles", "sites"] {
+            for (key, profile) in entries[collection] ?? [:] {
+                guard var value = profile.value?.object, let id = value["modeID"]?.string, let became = successor(id, in: modes),
+                      let gone = modes[id] else { continue }
+                value["modeID"] = .string(became)
+                var entry = profile
+                entry.value = .object(value)
+                entry.base = profile.updatedAt
+                entry.updatedAt = max(profile.updatedAt, gone.updatedAt) + 1
+                entry.device = gone.device
+                result[collection]?[key] = entry
+            }
         }
         return result
     }

@@ -13,7 +13,7 @@ namespace OpenTypeless.UI;
 /// real window with its real layout: opening it, opening Words and History, and a keystroke in Words' find field, each
 /// <see cref="Runs"/> times after one to warm up. The settings and the history are the data folder's
 /// (OPENTYPELESS_DATA_DIR): <c>scripts/ci/run_measurements.py</c> puts 1,000 words and 5,000 dictations there and judges the
-/// numbers. As macOS' <c>UIMeasure</c>.
+/// numbers. As macOS' <c>UIMeasure</c>. Each time is also told in its parts (WO-215, <see cref="Timed"/>).
 /// </summary>
 internal static class UIMeasure
 {
@@ -22,6 +22,24 @@ internal static class UIMeasure
     private static readonly TimeSpan Settle = TimeSpan.FromMilliseconds(150);
     /// <summary>Letters typed in the find field, one a time; some find most of the words, some few.</summary>
     private const string Letters = "aeksotmzilr";
+
+    /// <summary>
+    /// One time in ms, and what it's made of (WO-215): what was asked for (the page or its rows built), the layout, the wait
+    /// for the frame. Of all of them together, how long the garbage collector had everything stand still, and how many of
+    /// its collections were full ones: a page's rows are WinUI objects, which only those let go.
+    /// </summary>
+    private sealed record Timed(double Total, double Build, double Layout, double Frame, double Paused, int Full);
+
+    /// <summary>The clock and the collector's account as a measurement starts.</summary>
+    private readonly record struct Start(long At, TimeSpan Paused, int Full)
+    {
+        public static Start Now() => new(Stopwatch.GetTimestamp(), GC.GetTotalPauseDuration(), GC.CollectionCount(2));
+
+        public Timed Until(long built, long laidOut, long end) => new(
+            Stopwatch.GetElapsedTime(At, end).TotalMilliseconds, Stopwatch.GetElapsedTime(At, built).TotalMilliseconds,
+            Stopwatch.GetElapsedTime(built, laidOut).TotalMilliseconds, Stopwatch.GetElapsedTime(laidOut, end).TotalMilliseconds,
+            (GC.GetTotalPauseDuration() - Paused).TotalMilliseconds, GC.CollectionCount(2) - Full);
+    }
 
     /// <summary>How often no frame came within a second, so that the time is the layout's alone.</summary>
     private static int _withoutFrame;
@@ -39,12 +57,12 @@ internal static class UIMeasure
             var start = Stopwatch.GetTimestamp();
             var window = new SettingsWindow(controller);
             window.Show(SettingsPage.Home, landsOnIssue: false);
-            var first = Stopwatch.GetElapsedTime(start, await Shown(window)).TotalMilliseconds;
+            var first = Stopwatch.GetElapsedTime(start, (await Shown(window)).Drawn).TotalMilliseconds;
 
-            var settings = new List<double>();
-            var words = new List<double>();
-            var keystroke = new List<double>();
-            var history = new List<double>();
+            var settings = new List<Timed>();
+            var words = new List<Timed>();
+            var keystroke = new List<Timed>();
+            var history = new List<Timed>();
             for (var run = 0; run <= Runs; run++)
             {
                 window.Hide();
@@ -57,9 +75,10 @@ internal static class UIMeasure
                 // frame to wait for: what counts is how much of that frame's time it takes.
                 page.Type("");
                 await Task.Delay(Settle);
-                start = Stopwatch.GetTimestamp();
-                page.Type(Letters[run % Letters.Length].ToString());
-                keystroke.Add(Stopwatch.GetElapsedTime(start).TotalMilliseconds);
+                var typed = Start.Now();
+                var found = page.Type(Letters[run % Letters.Length].ToString());
+                var done = Stopwatch.GetTimestamp();
+                keystroke.Add(typed.Until(found, done, done));
                 await Task.Delay(Settle);
 
                 await Time(window, () => window.Navigate(SettingsPage.Home));
@@ -68,6 +87,7 @@ internal static class UIMeasure
             }
             // The first of each warmed up what it runs through.
             foreach (var times in new[] { settings, words, keystroke, history }) times.RemoveAt(0);
+            static double[] Totals(List<Timed> times) => times.Select(time => time.Total).ToArray();
 
             var report = new Dictionary<string, object>
             {
@@ -75,10 +95,17 @@ internal static class UIMeasure
                 ["history"] = HistoryStore.Shared.Records.Count,
                 ["without_frame"] = _withoutFrame,
                 ["first_open"] = first,
-                ["settings_open"] = settings,
-                ["words_open"] = words,
-                ["words_keystroke"] = keystroke,
-                ["history_open"] = history,
+                ["settings_open"] = Totals(settings),
+                ["words_open"] = Totals(words),
+                ["words_keystroke"] = Totals(keystroke),
+                ["history_open"] = Totals(history),
+                ["parts"] = new Dictionary<string, List<Timed>>
+                {
+                    ["settings_open"] = settings,
+                    ["words_open"] = words,
+                    ["words_keystroke"] = keystroke,
+                    ["history_open"] = history,
+                },
             };
             await File.WriteAllTextAsync(file, JsonSerializer.Serialize(report));
             window.CloseForExit();
@@ -95,17 +122,19 @@ internal static class UIMeasure
     }
 
     /// <summary>How long <paramref name="action"/> takes until the window has drawn what it changed; then the rest is let finish.</summary>
-    private static async Task<double> Time(SettingsWindow window, Action action)
+    private static async Task<Timed> Time(SettingsWindow window, Action action)
     {
-        var start = Stopwatch.GetTimestamp();
+        var start = Start.Now();
         action();
-        var time = Stopwatch.GetElapsedTime(start, await Shown(window));
+        var built = Stopwatch.GetTimestamp();
+        var (laidOut, drawn) = await Shown(window);
+        var time = start.Until(built, laidOut, drawn);
         await Task.Delay(Settle);
-        return time.TotalMilliseconds;
+        return time;
     }
 
-    /// <summary>The window laid out and the frame with it drawn: when that was.</summary>
-    private static async Task<long> Shown(SettingsWindow window)
+    /// <summary>The window laid out, and the frame with it drawn: when each was.</summary>
+    private static async Task<(long LaidOut, long Drawn)> Shown(SettingsWindow window)
     {
         (window.Content as FrameworkElement ?? throw new InvalidOperationException("the window shows nothing")).UpdateLayout();
         var laidOut = Stopwatch.GetTimestamp();
@@ -117,12 +146,12 @@ internal static class UIMeasure
         CompositionTarget.Rendered += OnRendered;
         try
         {
-            return await drawn.Task.WaitAsync(TimeSpan.FromSeconds(1));
+            return (laidOut, await drawn.Task.WaitAsync(TimeSpan.FromSeconds(1)));
         }
         catch (TimeoutException)
         {
             _withoutFrame++;
-            return laidOut;
+            return (laidOut, laidOut);
         }
         finally
         {

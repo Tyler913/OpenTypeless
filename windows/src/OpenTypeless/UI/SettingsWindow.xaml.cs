@@ -264,6 +264,9 @@ public sealed partial class SettingsWindow : Window
         LandOn(anchor, null);
     }
 
+    /// <summary>History, shown already, on the dictation <paramref name="record"/>, its comparison open (WO-219).</summary>
+    public void ShowInHistory(string record) => (PageHost.Content as HistoryPage)?.OpenEntry(record);
+
     /// <summary>Back to the page a mode's page was opened from, as it was left.</summary>
     internal void GoBack(PageOrigin origin)
     {

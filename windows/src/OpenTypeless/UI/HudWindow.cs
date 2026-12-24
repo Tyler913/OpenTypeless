@@ -172,6 +172,7 @@ public sealed class HudController
         HudPhase.Learned learned => L("已加入词汇表：", "Added to vocabulary: ") + learned.Terms,
         HudPhase.Answer answer => L("答案已复制：", "Answer copied: ") + answer.Text,
         HudPhase.Spending spending => spending.Reminder.Message,
+        HudPhase.Check check => check.Note,
         HudPhase.Error error => error.Message,
         _ => null,
     };
@@ -270,6 +271,8 @@ public sealed class HudWindow : Window
     /// <summary>A notice's text: up to three lines this wide, so the end of an error (often what to do) still shows.</summary>
     private const double NoticeWidthDips = 340;
     private const int NoticeLines = 3;
+    /// <summary>The room on each side of a notice.</summary>
+    private const double NoticeSideDips = 16;
     /// <summary>
     /// The window is cut to a capsule at the usual height, and to a rounded rectangle with the same corners when a
     /// notice wraps or the preview shows (Windows itself would only round its corners by 8 pixels).
@@ -416,8 +419,11 @@ public sealed class HudWindow : Window
         Win32.ShowWindow(Hwnd, Win32.SW_HIDE);
     }
 
-    /// <summary>Whether the capsule shows its ✕ and ↑ / ■ buttons (and so takes clicks on itself).</summary>
+    /// <summary>Whether the capsule shows its ✕ and ↑ / ■ buttons.</summary>
     private bool HasButtons => _model.Phase is HudPhase.Recording or HudPhase.Working;
+
+    /// <summary>Whether it takes clicks on itself: with its buttons, or as the note that opens History (WO-219).</summary>
+    private bool TakesClicks => HasButtons || _model.Phase is HudPhase.Check;
 
     private void Render()
     {
@@ -436,9 +442,15 @@ public sealed class HudWindow : Window
             _root.Padding = new Thickness(ButtonInsetDips, 0, ButtonInsetDips, 0);
             row = Controls(working);
         }
+        else if (phase is HudPhase.Check check)
+        {
+            // The row brings its own padding, so all of the capsule takes the click.
+            _root.Padding = new Thickness(0);
+            row = CheckRow(check);
+        }
         else
         {
-            _root.Padding = new Thickness(16, 0, 16, 0);
+            _root.Padding = new Thickness(NoticeSideDips, 0, NoticeSideDips, 0);
             row = NoticeRow(phase);
         }
         _noSoundShown = ShowsNoSound;
@@ -639,6 +651,57 @@ public sealed class HudWindow : Window
                 break;
         }
         return row;
+    }
+
+    /// <summary>
+    /// "Check: 45 is missing · Show" (WO-219): what may be wrong with a mode's answer that went in, in the notices' style.
+    /// All of the capsule is the button, as it's gone in a few seconds.
+    /// </summary>
+    private Grid CheckRow(HudPhase.Check check)
+    {
+        var row = new StackPanel
+        {
+            Orientation = Orientation.Horizontal, Spacing = 8,
+            VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center,
+        };
+        row.Children.Add(Ui.Icon(Glyphs.Warning, 14, Palette.Brush(Tint.Orange), filled: true));
+        var note = Notice(check.Note);
+        row.Children.Add(note);
+        var dot = Label("·");
+        dot.Foreground = Ui.Tertiary;
+        AutomationProperties.SetAccessibilityView(dot, AccessibilityView.Raw);
+        row.Children.Add(dot);
+        var show = Label(L("查看", "Show"));
+        show.FontWeight = FontWeights.SemiBold;
+        show.Foreground = Brand.VoiceBrush;
+        row.Children.Add(show);
+        var button = new Grid
+        {
+            Padding = new Thickness(NoticeSideDips, 0, NoticeSideDips, 0),
+            // Transparent rather than none, so the whole capsule takes the click.
+            Background = new SolidColorBrush(Colors.Transparent),
+            AllowFocusOnInteraction = false,
+            Children = { row },
+        };
+        AutomationProperties.SetName(button, check.Note + " · " + show.Text);
+        AutomationProperties.SetHelpText(button, SettingsPage.History.Title());
+        button.PointerPressed += (_, _) => button.Opacity = 0.7;
+        button.PointerReleased += (_, _) => button.Opacity = 1;
+        button.PointerExited += (_, _) => button.Opacity = 1;
+        button.PointerCaptureLost += (_, _) => button.Opacity = 1;
+        button.Tapped += (_, args) =>
+        {
+            args.Handled = true;
+            _model.RequestShowCheck(check.Record);
+        };
+        // The note wraps in what the widest capsule leaves beside Show.
+        var unbounded = new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity);
+        dot.Measure(unbounded);
+        show.Measure(unbounded);
+        // Before XAML can measure, about what the dot and Show take at 13 px.
+        var ends = dot.DesiredSize.Width > 0 && show.DesiredSize.Width > 0 ? dot.DesiredSize.Width + show.DesiredSize.Width : 70;
+        note.MaxWidth = Math.Min(NoticeWidthDips, MaxWidthDips - 4 - 2 * NoticeSideDips - 14 - 3 * row.Spacing - ends);
+        return button;
     }
 
     private bool ShowsPreview => _model.Phase is HudPhase.Recording && _model.Preview.Length > 0;
@@ -992,6 +1055,7 @@ public sealed class HudWindow : Window
         HudPhase.Learned l => Math.Min(372, 150 + l.Terms.Length * 9),
         HudPhase.Answer a => Math.Min(372, 150 + a.Text.Length * 13),
         HudPhase.Spending s => Math.Min(372, 40 + s.Reminder.Message.Length * 13),
+        HudPhase.Check c => Math.Min(MaxWidthDips, 120 + c.Note.Length * 13),
         HudPhase.Error e => Math.Min(372, 40 + e.Message.Length * 13),
         _ => 120,
     };
@@ -1003,12 +1067,12 @@ public sealed class HudWindow : Window
 
     /// <summary>
     /// Clicks never activate the capsule (the text field keeps focus). They fall through to what's below, except while
-    /// the capsule shows its buttons.
+    /// the capsule takes them (<see cref="TakesClicks"/>).
     /// </summary>
     private nint Subclass(nint hwnd, uint msg, nint wParam, nint lParam, nuint id, nuint data)
     {
         if (msg == Win32.WM_MOUSEACTIVATE) return Win32.MA_NOACTIVATE;
-        if (msg == Win32.WM_NCHITTEST && !HasButtons) return Win32.HTTRANSPARENT;
+        if (msg == Win32.WM_NCHITTEST && !TakesClicks) return Win32.HTTRANSPARENT;
         return Win32.DefSubclassProc(hwnd, msg, wParam, lParam);
     }
 }

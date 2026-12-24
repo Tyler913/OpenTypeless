@@ -17,7 +17,7 @@ public sealed record ModeSample(string Said, string Got, string? Selected = null
 /// </summary>
 public static class ModeSamples
 {
-    /// <summary>At most this many lines of a result, the last one ending with "…" when there's more.</summary>
+    /// <summary>At most this many lines of a result: with more, the ones in its middle go, never its last, which signs off.</summary>
     public const int ResultLines = 3;
 
     /// <summary>Ask: a question and its answer.</summary>
@@ -47,6 +47,14 @@ public static class ModeSamples
         return new ModeSample(Sentence(from), Sentence(into));
     }
 
+    /// <summary>
+    /// The sample of the starter <paramref name="mode"/> was made from (WO-223): the one noted in it, or whose instruction it
+    /// still has; null for any other mode.
+    /// </summary>
+    public static ModeSample? Starter(CustomMode mode) =>
+        CustomModes.Starters.FirstOrDefault(starter => starter.Id == mode.Starter) is { Said.Length: > 0 } made
+            ? new ModeSample(made.Said, made.Wanted) : Starter(mode.Instruction);
+
     /// <summary>The sample of the starter whose instruction <paramref name="instruction"/> still is, in the app's language; null for any other.</summary>
     public static ModeSample? Starter(string instruction)
     {
@@ -67,14 +75,30 @@ public static class ModeSamples
     }
 
     /// <summary>
-    /// <paramref name="pair"/> as the page has room for it: what's said on one line, the result's first
-    /// <see cref="ResultLines"/> lines that have something on them.
+    /// <paramref name="pair"/> as the page has room for it: what's said on one line, and of the result's lines that have
+    /// something on them <see cref="ResultLines"/> at most, the last one always: "Hi Priya, / Has the invoice gone out? … / Sam".
     /// </summary>
     internal static ModeSample Shown(ModeExample pair)
     {
         var lines = pair.Wanted.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        var got = string.Join("\n", lines.Take(ResultLines)) + (lines.Length > ResultLines ? " …" : "");
+        if (lines.Length > ResultLines) lines = [.. lines[..(ResultLines - 2)], lines[ResultLines - 2] + " …", lines[^1]];
+        var got = string.Join("\n", lines);
         return new ModeSample(string.Join(" ", pair.Said.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)), got);
+    }
+
+    /// <summary>A line of a result, and how many the page may set it on.</summary>
+    public readonly record struct Line(string Text, int Limit);
+
+    /// <summary>
+    /// The lines of a result as its page sets them (WO-223), each cut with "…" by itself, so a long one in the middle never
+    /// takes the last one's place: one alone on up to <see cref="ResultLines"/>; of several, the last on two, and the ones
+    /// before it on one, or on two when there's only one.
+    /// </summary>
+    public static IReadOnlyList<Line> Lines(string got)
+    {
+        var texts = got.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries);
+        if (texts.Length < 2) return [.. texts.Select(text => new Line(text, ResultLines))];
+        return [.. texts.Select((text, index) => new Line(text, index == texts.Length - 1 || texts.Length == 2 ? 2 : 1))];
     }
 
     private static string Sentence(AppLanguage language)

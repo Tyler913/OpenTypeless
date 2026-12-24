@@ -344,7 +344,7 @@ import Testing
     /// A mode with everything set. A new field left out here, or in `knownFields`, fails the test below.
     private static let fullMode = CustomMode(id: "MODE-1", name: "Email reply", instruction: "Turn it into an email.", isOn: false,
                                              context: .selection, model: "small-1", modelProvider: "openrouter",
-                                             examples: [ModeExample(said: "tell sam yes", wanted: "Hi Sam,\n\nYes.")])
+                                             examples: [ModeExample(said: "tell sam yes", wanted: "Hi Sam,\n\nYes.")], starter: "email")
 
     @Test func aModeComesBackWhole() throws {
         let fields = Mirror(reflecting: Self.fullMode).children

@@ -69,7 +69,7 @@ import Testing
         let cases = try Self.file().panes.cases
         #expect(!cases.isEmpty)
         for item in cases {
-            let panes = HistoryPaneLayout.panes(width: item.width, wide: item.wide)
+            let panes = ListDetailLayout.panes(width: item.width, wide: item.wide)
             #expect(panes.list == item.list, "\(item.width): list \(panes.list)")
             #expect(panes.oneAtATime == item.oneAtATime, "\(item.width): one at a time")
             #expect(panes.compact == item.compact, "\(item.width): compact")

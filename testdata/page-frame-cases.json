@@ -1,0 +1,25 @@
+{
+  "about": "4.0 (WO-218a): the shared frames of the pages (PageFrames on both platforms). modes: ListDetailLayout for Modes' list, 232 wide, 280 in a wide window, folding as History's does (its own cases are in history-kind-cases.json). stage: the two sides inside a stage whose content is so wide (the card less 20 on both sides). runs: which rows of a How it runs card share a line.",
+  "modes": [
+    {"width": 868, "wide": false, "list": 232, "oneAtATime": false, "compact": false},
+    {"width": 608, "wide": false, "list": 232, "oneAtATime": false, "compact": false},
+    {"width": 607, "wide": false, "list": 220, "oneAtATime": false, "compact": true},
+    {"width": 596, "wide": false, "list": 220, "oneAtATime": false, "compact": true},
+    {"width": 595, "wide": false, "list": 595, "oneAtATime": true, "compact": true},
+    {"width": 1200, "wide": true, "list": 280, "oneAtATime": false, "compact": false}
+  ],
+  "stage": [
+    {"content": 612, "said": 232, "got": 348, "sideBySide": true},
+    {"content": 560, "said": 211, "got": 317, "sideBySide": true},
+    {"content": 559, "said": 559, "got": 559, "sideBySide": false},
+    {"content": 860, "said": 331, "got": 497, "sideBySide": true}
+  ],
+  "runs": [
+    {"wide": [false, false, false, false, true], "content": 612, "lines": [[0, 1], [2, 3], [4]]},
+    {"wide": [false, false, false, true], "content": 612, "lines": [[0, 1], [2], [3]]},
+    {"wide": [true, false, false], "content": 560, "lines": [[0], [1, 2]]},
+    {"wide": [false, true, false], "content": 612, "lines": [[0], [1], [2]]},
+    {"wide": [false, false, true], "content": 559, "lines": [[0], [1], [2]]},
+    {"wide": [], "content": 612, "lines": []}
+  ]
+}

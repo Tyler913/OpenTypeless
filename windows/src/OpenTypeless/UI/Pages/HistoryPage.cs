@@ -91,10 +91,10 @@ public sealed class HistoryPage : PageBase
     internal static double ListWidth(double width) => Math.Clamp(Math.Round((width - Space.L) * ListShare), MinListWidth, MaxListWidth);
 
     /// <summary>
-    /// The panes for <paramref name="width"/> (WO-114, <see cref="HistoryPaneLayout"/>): the list narrowed to 220 where
+    /// The panes for <paramref name="width"/> (WO-114, <see cref="ListDetailLayout"/>): the list narrowed to 220 where
     /// the detail would be under 360, or the two one at a time where it still would.
     /// </summary>
-    internal static HistoryPaneLayout.Panes PanesFor(double width, bool wide) => HistoryPaneLayout.For(width, wide);
+    internal static ListDetailLayout.Panes PanesFor(double width, bool wide) => ListDetailLayout.For(width, wide);
 
     /// <summary>The list's width for panes <paramref name="width"/> wide, in a wide window (WO-99) or not.</summary>
     internal static double ListWidth(double width, bool wide) => wide ? WideListWidth : ListWidth(width);
@@ -184,7 +184,7 @@ public sealed class HistoryPage : PageBase
     /// <summary>The list's pane (the search, the chips, the list and its foot), which gives way to the detail in a narrow window (WO-114).</summary>
     private readonly Grid _listPane = new();
     /// <summary>The panes as the page's width last laid them out (WO-114).</summary>
-    private HistoryPaneLayout.Panes _layout = new(MaxListWidth, false, false);
+    private ListDetailLayout.Panes _layout = new(MaxListWidth, false, false);
     /// <summary>
     /// While the list and the detail go one at a time (WO-114), whether the detail is the one shown: a row clicked shows
     /// it, "‹ History", Esc or Alt+Left the list again. A snapshot shows the detail.
@@ -1194,7 +1194,7 @@ public sealed class HistoryPage : PageBase
         var alone = _layout.OneAtATime;
         var detailOnly = alone && _detailAlone;
         var listOnly = alone && !_detailAlone;
-        // At the ordinary widths the list's share is the grid's own to work out (WO-197), as HistoryPaneLayout does: a width
+        // At the ordinary widths the list's share is the grid's own to work out (WO-197), as ListDetailLayout does: a width
         // set here, after the panes were laid out, laid a long dictation out twice at each step of a resize.
         var shares = !alone && !_layout.Compact && _layout.List <= MaxListWidth;
         var listColumn = shares ? new GridLength(ListShare, GridUnitType.Star)

@@ -251,7 +251,7 @@ public static class Sheet
 
     /// <summary>The page's column: centred, at most this wide, <see cref="Padding"/> in from the content area's sides.</summary>
     public const double ColumnMax = 960; // metric: sheet.columnMax
-    public const double Padding = 40; // metric: sheet.padding
+    public const double Padding = 32; // metric: sheet.padding
     /// <summary>
     /// Two columns from this content width up (<see cref="SheetColumns"/>), <see cref="Gutter"/> apart; one column of at
     /// most <see cref="SingleColumnMax"/> below it.
@@ -284,7 +284,7 @@ public static class Sheet
     public const double SwitchKnob = 16; // metric: sheet.switchKnob
     /// <summary>A section's panel (3.0): its corners, and how far its rows are set in from its edges (their hairlines too).</summary>
     public const double PanelRadius = 12; // metric: sheet.panelRadius
-    public const double PanelInset = 16; // metric: sheet.panelInset
+    public const double PanelInset = 20; // metric: sheet.panelInset
     /// <summary>A row on a sheet: no inset and no icon, at least 36 tall, 5 above and below its content.</summary>
     public const double RowMinHeight = 44; // metric: row.sheetMinHeight
     public const double RowVerticalPadding = 8; // metric: row.sheetVerticalPadding
@@ -642,6 +642,8 @@ public enum TextRole
     Caption,
     /// <summary>15 px on 22 px lines: long text people read (the History detail, the Scratchpad editor).</summary>
     Reading,
+    /// <summary>17 px on 29 px lines: what you get, on the stage (4.0, <see cref="Stage"/>), the largest running text in the app.</summary>
+    Stage,
     /// <summary>24 px semibold, tracked −0.015 em: a settings page's plain title on its sheet (round 11, <see cref="Sheet"/>).</summary>
     PageTitle,
     /// <summary>13 px medium: a section's label on a sheet, in the secondary colour (round 11).</summary>
@@ -859,6 +861,8 @@ public static class Motion
     public static readonly TimeSpan Feedback = TimeSpan.FromMilliseconds(1500); // metric: motion.feedback
     /// <summary>Between one tile and the next as a row of them comes in (Home's stat and mode tiles); none with <see cref="Reduced"/>.</summary>
     public static readonly TimeSpan EntranceStagger = TimeSpan.FromMilliseconds(40); // metric: motion.entranceStagger
+    /// <summary>How long it takes for what was chosen to show: a mode, a tab, an entry in a list (4.0). The one motion of a choice (<see cref="ShowChoice"/>).</summary>
+    public static readonly TimeSpan Choice = TimeSpan.FromMilliseconds(180); // metric: motion.choice
     /// <summary>The emphasized curve's control points, for a compositor CubicBezierEasingFunction.</summary>
     public static readonly (float X1, float Y1, float X2, float Y2) EmphasizedEasing = (0.1f, 0.9f, 0.2f, 1f);
 
@@ -876,6 +880,25 @@ public static class Motion
                 return false;
             }
         }
+    }
+
+    /// <summary>
+    /// Lets what was just chosen (a mode's pane, a tab's page, an entry's detail) come in over <see cref="Choice"/>: call it
+    /// once <paramref name="element"/> holds the new content. It starts at half its strength, not at nothing, so holding an
+    /// arrow key down in a list doesn't blink. At once with <see cref="Reduced"/>, before it's on screen, and in the pictures.
+    /// macOS: <c>Motion.choice</c>.
+    /// </summary>
+    public static void ShowChoice(FrameworkElement element)
+    {
+        if (UISnapshots.Active || !element.IsLoaded || Reduced) return;
+        var fade = new Microsoft.UI.Xaml.Media.Animation.DoubleAnimation
+        {
+            From = 0.5, To = 1, Duration = Choice,
+            EasingFunction = new Microsoft.UI.Xaml.Media.Animation.CubicEase { EasingMode = Microsoft.UI.Xaml.Media.Animation.EasingMode.EaseOut },
+        };
+        Microsoft.UI.Xaml.Media.Animation.Storyboard.SetTarget(fade, element);
+        Microsoft.UI.Xaml.Media.Animation.Storyboard.SetTargetProperty(fade, "Opacity");
+        new Microsoft.UI.Xaml.Media.Animation.Storyboard { Children = { fade } }.Begin();
     }
 }
 
@@ -992,16 +1015,16 @@ public static class Ui
         if (Math.Abs(label.Margin.Top - top) > 0.5) label.Margin = new Thickness(label.Margin.Left, top, label.Margin.Right, label.Margin.Bottom);
     }
 
-    /// <summary>Gives <paramref name="block"/> the role's size, weight and face (and for Reading, its line height).</summary>
+    /// <summary>Gives <paramref name="block"/> the role's size, weight and face (and for Reading and Stage, its line height).</summary>
     public static void Style(TextBlock block, TextRole role)
     {
         block.FontSize = SizeOf(role);
         StyleFont(block, role);
         // The sheet's title is set tight (−0.015 em), as the round 11 mockup and macOS' pageTitle.
         if (role == TextRole.PageTitle) block.CharacterSpacing = -15;
-        if (role == TextRole.Reading)
+        if (role is TextRole.Reading or TextRole.Stage)
         {
-            block.LineHeight = 22;
+            block.LineHeight = role == TextRole.Stage ? 29 : 22;
             block.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
         }
     }
@@ -1017,6 +1040,7 @@ public static class Ui
             TextRole.Title3 => 16, // metric: text.title3
             TextRole.Headline or TextRole.Body => 14, // metric: text.headline, text.body
             TextRole.Caption => 12, // metric: text.caption
+            TextRole.Stage => 17, // metric: text.stage
             TextRole.PageTitle => 28, // metric: text.pageTitle
             TextRole.SectionLabel => 13, // metric: text.sectionLabel
             TextRole.RowTitle => 14, // metric: text.rowTitle

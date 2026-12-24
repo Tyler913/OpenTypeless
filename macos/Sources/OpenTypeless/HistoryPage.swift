@@ -58,7 +58,7 @@ struct HistoryPage: View {
         // The sheets' frame (round 11a): `Sheet.columnMax` wide at most, centred, so History's title stands where every
         // settings page's does (`SheetPlacement`) at every width. The scaffold pads `Space.xxl`; the column below adds
         // the rest of `Sheet.padding`. In a window wider than `HistoryWidth.wideWindow` (WO-99) History drops that
-        // column, as Mail does: the list gets `HistoryPaneLayout.wideList` and the detail the rest.
+        // column, as Mail does: the list gets `ListDetailLayout.wideList` and the detail the rest.
         GeometryReader { proxy in
         let wide = HistoryWidth.isWide(page: proxy.size.width)
         PageScaffold(page: .history, scrolls: false, maxWidth: wide ? nil : Sheet.columnMax + 2 * (Sheet.padding - Space.xxl),
@@ -80,7 +80,7 @@ struct HistoryPage: View {
                     // WO-114: the list narrowed where the detail would be under 360, or the two one at a time.
                     // From the page's own width, not measured from the panes (WO-197): a measured width came a layout
                     // late, so opening the page and each step of a resize laid a long dictation out at two widths.
-                    let panes = HistoryPaneLayout.panes(width: Double(HistoryWidth.panes(page: proxy.size.width)), wide: wide)
+                    let panes = ListDetailLayout.panes(width: Double(HistoryWidth.panes(page: proxy.size.width)), wide: wide)
                     let alone = panes.oneAtATime && detailAlone && selected != nil
                     ZStack(alignment: .topLeading) {
                         if !panes.oneAtATime {
@@ -842,7 +842,7 @@ private struct HistoryListKeys: ViewModifier {
 }
 
 /// The list and the detail side by side, 16 apart, no card round them (round 9): the list `list` wide, from
-/// `HistoryPaneLayout` (320, less, down to 240, when the column is narrow, 36 % of it; 220 where the detail would be under
+/// `ListDetailLayout` (320, less, down to 240, when the column is narrow, 36 % of it; 220 where the detail would be under
 /// 360, WO-114; `wideList` in a wide window, WO-99), the detail the rest.
 private struct HistoryPanes: Layout {
     var list: CGFloat

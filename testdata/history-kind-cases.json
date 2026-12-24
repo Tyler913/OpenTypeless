@@ -81,7 +81,7 @@
     }
   ],
   "panes": {
-    "about": "WO-114: History's list and detail for panes a width wide (HistoryPaneLayout on both platforms). The list takes 36 % of what the 16 between them leaves, within 240 and 320 (340 in a wide window). Where the detail would get under 360, the list narrows to 220; where it still would, the list and the detail share the page one at a time, each the panes' whole width. Compact: the list was narrowed or the panes are one at a time.",
+    "about": "WO-114: History's list and detail for panes a width wide (ListDetailLayout on both platforms). The list takes 36 % of what the 16 between them leaves, within 240 and 320 (340 in a wide window). Where the detail would get under 360, the list narrows to 220; where it still would, the list and the detail share the page one at a time, each the panes' whole width. Compact: the list was narrowed or the panes are one at a time.",
     "cases": [
       {"width": 1100, "wide": false, "list": 320, "oneAtATime": false, "compact": false},
       {"width": 868, "wide": false, "list": 307, "oneAtATime": false, "compact": false},

@@ -105,7 +105,9 @@ SHEET_TOKENS = {"sheet.page", "sheet.hairline", "sheet.primary", "sheet.secondar
                 "sheet.controlFillHover", "sheet.accent", "sheet.onAccent", "sheet.switchOff", "sheet.switchOffKnob"}
 REQUIRED_TOKENS |= SHEET_TOKENS
 REQUIRED_PLATFORM_TOKENS = {
-    "macOS": {"accent.system", "switch.on", "switch.off", "switch.offKnob", "surface.canvas", "surface.card", "surface.sidebar", "shadow.card"},
+    "macOS": {"accent.system", "switch.on", "switch.off", "switch.offKnob", "surface.canvas", "surface.card", "surface.sidebar", "shadow.card",
+              # 4.0: the light round a card that has no outline (Windows keeps `sheet.panelBorder` round its panels).
+              "card.lift"},
     "Windows": set(),
 }
 # Tokens whose opacity may differ between the platforms (their colours must still match).
@@ -154,6 +156,8 @@ SHEET_METRICS = (
     "row.sheetMinHeight", "row.sheetVerticalPadding", "text.pageTitle", "text.sectionLabel", "text.detail",
     # 3.0: a section's rows stand in a rounded panel; a row's title is 14 on both.
     "sheet.panelRadius", "sheet.panelInset", "text.rowTitle",
+    # 4.0: what you get on the stage, and the one motion of a choice.
+    "text.stage", "motion.choice",
 )
 # Every number both platforms must define.
 REQUIRED_METRICS = {
@@ -666,6 +670,8 @@ def quiet_grounds(tokens):
         "the sidebar's chip": over("tile", "surface.sidebar"), "the sidebar's selection": over("selection.soft", "surface.sidebar"),
         "Home's hero": tuple(blend(c, o, u) for c, o, u in zip(tokens["stage.tint"][0], (0.10, 0.12), solid("surface.card"))),
         "the onboarding": over("stage.tint", "surface.canvas"),
+        # 4.0: the warm side of the stage, where what's said stands.
+        "the stage": over("stage.tint", "sheet.panel"),
         # The menu-bar panel's cards: the text colour at 5 % on the window.
         "the panel's cards": (blend(0x000000, 0.05, 0xFFFFFF), blend(0xFFFFFF, 0.05, 0x1E1E1E)),
     }

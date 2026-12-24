@@ -186,7 +186,7 @@ struct ModeStage: View {
         } else if let sample = trial.sample {
             StageText(sample.got, isStale: !trial.isSample)
         } else {
-            Text(L("试一下，结果会显示在这里。", "Try it: what you get shows here."))
+            Text(L("试一下，结果会显示在这里。", "Try it, and the result shows here."))
                 .textStyle(.reading)
                 .foregroundStyle(Sheet.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -559,7 +559,7 @@ final class TrialModel: ObservableObject {
     /// The field is as tall as its text up to eight lines, then scrolls.
     nonisolated static let fieldLines: ClosedRange<Int> = 1...8
 
-    /// What the pictures show as the result of a trial (`modes-mode-try-<lang>.png`, `modes-dictate-<lang>.png`): no request is
+    /// What the pictures show as the result of a trial (`modes-try-<lang>.png`, `modes-dictate-<lang>.png`): no request is
     /// made for them.
     nonisolated(unsafe) static var picture: (text: String, shown: Shown)?
 

@@ -936,40 +936,36 @@ enum UISnapshots {
     /// A run with sample data and a key (run_snapshots.py's seeded scenarios: dark, and en-light-used).
     static var seededRun: Bool { !(ProcessInfo.processInfo.environment["OPENROUTER_API_KEY"] ?? "").isEmpty }
 
-    /// WO-125: the speaker's own modes in Modes, landed on as a search lands (the page scrolled to their
-    /// heading, its highlight held), with the sample modes where the scenario has none of its own. As Windows.
-    /// - `modes-custom-modes-<lang>.png` at the size the window opens at, and `narrow-<lang>-modes-custom-modes.png` at the
-    ///   minimum: "Your modes · 3 of 6", the three modes' rows and New mode with its starters.
-    /// - `narrow-<lang>-modes-mode-editor.png` (WO-170): Email reply's editor at the minimum, its sides stacked.
-    /// - English: `modes-custom-mode-edit-en.png`, the same editor at the size the window opens at, on its long instruction;
-    ///   `modes-mode-model-picker-en.png` (WO-171), its model's picker on a made-up list of 60; and
-    ///   `modes-custom-modes-full-en.png`, six modes and "6 of 6 modes".
+    /// WO-125, WO-216: the speaker's own modes in Modes, with the sample modes where the scenario has none of its own. As Windows.
+    /// - `modes-own-<lang>.png` at the size the window opens at: the list, "Your modes · 3 / 6", beside the first one's pane.
+    /// - At the minimum, where the two show one at a time, `narrow-<lang>-modes-list.png` and `narrow-<lang>-modes-own.png`, Email
+    ///   reply's pane, the stage's sides stacked.
+    /// - English: `modes-mode-model-picker-en.png` (WO-171), its model's picker on a made-up list of 60; and
+    ///   `modes-custom-modes-full-en.png`, six modes and "6 / 6".
     private static func captureCustomModes(language: AppLanguage, controller: SessionController, dir: URL) throws {
         let settings = AppSettings.shared
         let restore = settings.customModes.isEmpty ? settings.showSnapshotModes(sampleModes, keys: sampleModeKeys) : nil
         defer { restore?() }
         let yours = SettingsAnchor(page: .modes, section: HomeMode.sectionTitle, row: L("你的模式", "Your modes"))
         try captureLanded(on: yours, controller: controller, size: settingsOpening,
-                          to: dir.appendingPathComponent("modes-custom-modes-\(language.rawValue).png"))
-        try captureLanded(on: yours, controller: controller, size: settingsMinimum,
-                          to: dir.appendingPathComponent("narrow-\(language.rawValue)-modes-custom-modes.png"))
+                          to: dir.appendingPathComponent("modes-own-\(language.rawValue).png"))
+        try captureModes(on: SettingsAnchor(page: .modes, section: HomeMode.sectionTitle), controller: controller, size: settingsMinimum,
+                         to: dir.appendingPathComponent("narrow-\(language.rawValue)-modes-list.png"))
         let email = sampleModes[0]
         let restoreEmail = settings.customMode(id: email.id) == nil ? settings.showSnapshotModes(sampleModes, keys: sampleModeKeys) : nil
         do {
             defer { restoreEmail?() }
-            try captureModeEditor(email, controller: controller, size: settingsMinimum,
-                                  to: dir.appendingPathComponent("narrow-\(language.rawValue)-modes-mode-editor.png"))
+            try captureOwnMode(email, controller: controller, size: settingsMinimum,
+                               to: dir.appendingPathComponent("narrow-\(language.rawValue)-modes-own.png"))
             if language == .en {
-                try captureModeEditor(email, controller: controller, size: settingsOpening,
-                                      to: dir.appendingPathComponent("modes-custom-mode-edit-\(language.rawValue).png"))
                 ModelLists.sample = sampleModels
                 ModeEditorMetrics.showsPickerInSnapshots = true
                 defer {
                     ModelLists.sample = nil
                     ModeEditorMetrics.showsPickerInSnapshots = false
                 }
-                try captureModeEditor(email, controller: controller, size: settingsOpening,
-                                      to: dir.appendingPathComponent("modes-mode-model-picker-\(language.rawValue).png"))
+                try captureOwnMode(email, controller: controller, size: settingsOpening,
+                                   to: dir.appendingPathComponent("modes-mode-model-picker-\(language.rawValue).png"))
             }
         }
         guard language == .en else { return }
@@ -984,71 +980,88 @@ enum UISnapshots {
         try save(panelHost, size: panelHost.fittingSize, to: dir.appendingPathComponent("popover-\(language.rawValue)-modes.png"))
     }
 
-    /// A mode's editor (WO-170), in Modes' place, as a click on its row opens it.
-    private static func captureModeEditor(_ mode: CustomMode, controller: SessionController, size: NSSize, to url: URL) throws {
-        ModeRowMetrics.openCustomInSnapshots = mode.name
-        defer { ModeRowMetrics.openCustomInSnapshots = nil }
+    /// Modes on what `anchor` is on, as a click on its row shows it.
+    private static func captureModes(on anchor: SettingsAnchor, controller: SessionController, size: NSSize, to url: URL) throws {
         let keys = SettingsNavigation()
-        keys.page = .modes
+        keys.land(on: anchor)
         try save(NSHostingView(rootView: settingsView(keys, controller: controller)), size: size, to: url)
     }
 
+    /// The pane of one of the speaker's own (WO-170).
+    private static func ownModeAnchor(_ mode: CustomMode) -> SettingsAnchor {
+        SettingsAnchor(page: .modes, section: HomeMode.sectionTitle, row: mode.name, opens: true)
+    }
+
+    private static func captureOwnMode(_ mode: CustomMode, controller: SessionController, size: NSSize, to url: URL) throws {
+        try captureModes(on: ownModeAnchor(mode), controller: controller, size: size, to: url)
+    }
+
     /// WO-178: "Try it" with a made-up result, once a custom mode's pictures are taken; nothing is sent. As Windows.
-    /// - English: `modes-mode-try-en.png`, Email reply's editor at the size the window opens at, its context on "Selected
-    ///   text", scrolled to its end, where the trial is.
-    /// - German: `narrow-de-modes-mode-try.png`, the editor at the minimum, scrolled to the trial at the end of its first side.
+    /// - English: `modes-try-en.png`, Email reply's pane at the size the window opens at, its context on "Selected text": the
+    ///   result stands in its stage, at the pane's top.
+    /// - German: `narrow-de-modes-try.png`, the same at the minimum, the stage's sides stacked.
     private static func captureTrials(language: AppLanguage, controller: SessionController, dir: URL) throws {
         guard language == .en || language == .de else { return }
         var email = sampleModes[0]
         email.context = .selection
         let restore = AppSettings.shared.showSnapshotModes([email] + Array(sampleModes.dropFirst()), keys: sampleModeKeys)
         defer { restore() }
-        func answer(_ text: String) -> Trial.Answer {
-            Trial.Answer(text: text, model: "google/gemini-3.1-flash-lite", provider: .openrouter, seconds: 1.2, cost: 0.0004)
-        }
-        defer { TrialModel.sample = nil }
-        TrialModel.sample = (trialSampleText, TrialModel.Shown(answer: answer(trialSampleReply), recipe: nil, context: .selection))
-        ModeRowMetrics.openCustomInSnapshots = email.name
-        defer { ModeRowMetrics.openCustomInSnapshots = nil }
-        let keys = SettingsNavigation()
-        keys.page = .modes
-        guard language == .en else {
-            // One side under the other: the trial ends the first one, under the instruction's 12 lines and its examples.
-            return try saveScrolled(NSHostingView(rootView: settingsView(keys, controller: controller)), size: settingsMinimum,
-                                    down: 460, to: dir.appendingPathComponent("narrow-\(language.rawValue)-modes-mode-try.png"))
-        }
-        try save(NSHostingView(rootView: settingsView(keys, controller: controller)), sizes: [(settingsOpening, nil)],
-                 scrolledToEnd: (settingsOpening, dir.appendingPathComponent("modes-mode-try-\(language.rawValue).png")))
+        let answer = Trial.Answer(text: trialSampleReply, model: "google/gemini-3.1-flash-lite", provider: .openrouter, seconds: 1.2,
+                                  cost: 0.0004)
+        TrialModel.picture = (text: trialSampleText, shown: TrialModel.Shown(answer: answer, recipe: nil, context: .selection))
+        defer { TrialModel.picture = nil }
+        let isEnglish = language == .en
+        let name = isEnglish ? "modes-try-\(language.rawValue).png" : "narrow-\(language.rawValue)-modes-try.png"
+        try captureOwnMode(email, controller: controller, size: isEnglish ? settingsOpening : settingsMinimum,
+                           to: dir.appendingPathComponent(name))
     }
 
-    /// WO-194 (with `--history-long`, en-light-used): the built-in modes' pages, in Modes' place, as a click on their
-    /// rows opens them, at the size the window opens at: `modes-dictate-en.png`, with a made-up result of its trial and what
-    /// clean-up changed, `modes-ask-en.png` (Ask on right ⌥), `modes-edit-en.png` and `modes-translate-en.png`; then
-    /// `modes-dictate-de.png`, and at the minimum, their sides stacked, `narrow-de-modes-dictate.png` and
-    /// `narrow-de-modes-ask.png` (WO-201), all three without a result.
-    /// Nothing is sent. As Windows.
+    /// WO-194, WO-216 (with `--history-long`, en-light-used): the built-in modes' panes, as a click on their rows shows them, at the
+    /// size the window opens at: `modes-dictate-en.png`, with a made-up result of its trial and what clean-up changed,
+    /// `modes-ask-en.png` (Ask on right ⌥, four questions asked lately), `modes-edit-en.png`, `modes-translate-en.png` and
+    /// `modes-keys-en.png`, the keys; then Dictate, Ask and the keys in German (`modes-dictate-de.png`…), there and at the minimum,
+    /// the stage's sides stacked (`narrow-de-modes-dictate.png`…). Ask in German has nothing asked yet. Nothing is sent. As Windows.
     private static func captureModePages(controller: SessionController, dir: URL) throws {
         let settings = AppSettings.shared
         let previous = settings.shortcut(for: .ask)
         settings.setShortcut(.rightOption, for: .ask)
         defer { settings.setShortcut(previous, for: .ask) }
-        func capture(_ mode: HomeMode, size: NSSize, as name: String) throws {
-            let keys = SettingsNavigation()
-            keys.land(on: HomeMode.anchor(mode))
-            try save(NSHostingView(rootView: settingsView(keys, controller: controller)), size: size,
-                     to: dir.appendingPathComponent(name + ".png"))
+        func capture(_ anchor: SettingsAnchor, size: NSSize, as name: String) throws {
+            try captureModes(on: anchor, controller: controller, size: size, to: dir.appendingPathComponent(name + ".png"))
         }
-        try captureDictateTried { try capture(.dictate, size: settingsOpening, as: "modes-dictate-en") }
-        try capture(.ask, size: settingsOpening, as: "modes-ask-en")
-        try capture(.editSelection, size: settingsOpening, as: "modes-edit-en")
-        try capture(.translate, size: settingsOpening, as: "modes-translate-en")
+        // The keys' row in the list, in the language of the moment.
+        func keys() -> SettingsAnchor { SettingsAnchor(page: .modes, section: HomeMode.sectionTitle, row: L("按键", "Keys")) }
+        try captureDictateTried { try capture(HomeMode.anchor(.dictate), size: settingsOpening, as: "modes-dictate-en") }
+        AskedLatelyCard.picture = askedSample
+        defer { AskedLatelyCard.picture = [] }
+        try capture(HomeMode.anchor(.ask), size: settingsOpening, as: "modes-ask-en")
+        AskedLatelyCard.picture = []
+        try capture(HomeMode.anchor(.editSelection), size: settingsOpening, as: "modes-edit-en")
+        try capture(HomeMode.anchor(.translate), size: settingsOpening, as: "modes-translate-en")
+        try capture(keys(), size: settingsOpening, as: "modes-keys-en")
         let language = UserDefaults.standard.string(forKey: AppLanguage.defaultsKey)
         UserDefaults.standard.set(AppLanguage.de.rawValue, forKey: AppLanguage.defaultsKey)
         defer { UserDefaults.standard.set(language, forKey: AppLanguage.defaultsKey) }
-        try capture(.dictate, size: settingsOpening, as: "modes-dictate-de")
-        try capture(.dictate, size: settingsMinimum, as: "narrow-de-modes-dictate")
-        try capture(.ask, size: settingsMinimum, as: "narrow-de-modes-ask")
+        try capture(HomeMode.anchor(.dictate), size: settingsOpening, as: "modes-dictate-de")
+        try capture(HomeMode.anchor(.ask), size: settingsOpening, as: "modes-ask-de")
+        try capture(keys(), size: settingsOpening, as: "modes-keys-de")
+        try capture(HomeMode.anchor(.dictate), size: settingsMinimum, as: "narrow-de-modes-dictate")
+        try capture(HomeMode.anchor(.ask), size: settingsMinimum, as: "narrow-de-modes-ask")
+        try capture(keys(), size: settingsMinimum, as: "narrow-de-modes-keys")
     }
+
+    /// What was asked lately in `modes-ask-en.png` (WO-216), made up, with the times as they'd stand there. As Windows'.
+    private static let askedSample = [
+        AskedLatelyCard.Sample(question: "How long does a soft-boiled egg take?",
+                               answer: "About six minutes, from the moment the water boils.", stamp: "10:42 AM"),
+        AskedLatelyCard.Sample(question: "What’s the difference between a merge and a rebase?",
+                               answer: "A merge joins two branches with a new commit; a rebase moves your commits onto the other branch, so the history stays a line.",
+                               stamp: "9:15 AM"),
+        AskedLatelyCard.Sample(question: "Is this email too long?",
+                               answer: "A little. The second paragraph repeats the first; without it, the question at the end is easier to find.",
+                               stamp: "Yesterday"),
+        AskedLatelyCard.Sample(question: "What’s the capital of Australia?", answer: "Canberra.", stamp: "Mon"),
+    ]
 
     /// Set for the pictures of Home's "Teach a mode" (WO-210); no other picture of Home shows it.
     nonisolated(unsafe) static var teachesMode = false
@@ -1082,9 +1095,9 @@ enum UISnapshots {
         let answer = Trial.Answer(text: dictateTriedReply, model: "google/gemini-3.1-flash-lite", provider: .openrouter,
                                   seconds: 1.2, cost: 0.0004)
         let changes = CleanupDiff.diff(raw: UiLines.trialSampleRaw, cleaned: dictateTriedReply) ?? []
-        TrialModel.sample = (UiLines.trialSampleRaw,
-                             TrialModel.Shown(answer: answer, recipe: nil, context: .nothing, changes: changes))
-        defer { TrialModel.sample = nil }
+        TrialModel.picture = (text: UiLines.trialSampleRaw,
+                              shown: TrialModel.Shown(answer: answer, recipe: nil, context: .nothing, changes: changes))
+        defer { TrialModel.picture = nil }
         try capture()
     }
 
@@ -1220,21 +1233,21 @@ enum UISnapshots {
     static let contextSampleInstruction = "Turn what I said into a reply email: a greeting, short paragraphs and a sign-off."
 
     /// WO-156 (with `--history-long`, en-light-used): `modes-custom-mode-context-<lang>.png`, the sample Email reply's
-    /// editor at the size the window opens at, on a short instruction, with its Context on "Selected text" (WO-152) and the
+    /// pane at the size the window opens at, on a short instruction, with its Context on "Selected text" (WO-152) and the
     /// app it runs in as a chip. Nothing is saved. As Windows.
     private static func captureCustomModeContext(language: AppLanguage, controller: SessionController, dir: URL) throws {
         var email = sampleModes[0]
         email.instruction = contextSampleInstruction
         email.context = .selection
-        // What the mode does, shown at the top of its page by its own example (WO-201).
+        // What the mode does, shown on its stage by its own example (WO-201).
         email.examples = [ModeExample(said: "ask Priya if the invoice went out", wanted: "Hi Priya,\n\nHas the invoice gone out?\n\nBest,\nSam")]
         let restore = AppSettings.shared.showSnapshotModes([email] + Array(sampleModes.dropFirst()), keys: sampleModeKeys)
         defer { restore() }
-        try captureModeEditor(email, controller: controller, size: settingsOpening,
-                              to: dir.appendingPathComponent("modes-custom-mode-context-\(language.rawValue).png"))
+        try captureOwnMode(email, controller: controller, size: settingsOpening,
+                           to: dir.appendingPathComponent("modes-custom-mode-context-\(language.rawValue).png"))
     }
 
-    /// WO-188 (with `--history-long`, en-light-used): `modes-new-mode-<lang>.png`, Modes at the size the window opens at
+    /// WO-188 (with `--history-long`, en-light-used): `modes-new-<lang>.png`, Modes at the size the window opens at
     /// with the sample modes and New mode's chooser open, Email reply already a mode. Nothing is made. As Windows.
     private static func captureNewMode(language: AppLanguage, controller: SessionController, dir: URL) throws {
         let restore = AppSettings.shared.showSnapshotModes(sampleModes, keys: sampleModeKeys)
@@ -1244,10 +1257,10 @@ enum UISnapshots {
         let keys = SettingsNavigation()
         keys.page = .modes
         try save(NSHostingView(rootView: settingsView(keys, controller: controller)), size: settingsOpening,
-                 to: dir.appendingPathComponent("modes-new-mode-\(language.rawValue).png"))
+                 to: dir.appendingPathComponent("modes-new-\(language.rawValue).png"))
     }
 
-    /// WO-195 (with `--history-long`, en-light-used): `modes-mode-examples-<lang>.png`, the sample Email reply's editor at the
+    /// WO-195 (with `--history-long`, en-light-used): `modes-mode-examples-<lang>.png`, the sample Email reply's pane at the
     /// size the window opens at, scrolled to its two examples under the instruction, their fold open; the second has one
     /// field filled and says so (WO-203). Nothing is saved. As Windows.
     private static func captureModeExamples(language: AppLanguage, controller: SessionController, dir: URL) throws {
@@ -1260,14 +1273,10 @@ enum UISnapshots {
         ]
         let restore = AppSettings.shared.showSnapshotModes([email] + Array(sampleModes.dropFirst()), keys: sampleModeKeys)
         defer { restore() }
-        ModeRowMetrics.openCustomInSnapshots = email.name
         ModeExamplesMetrics.opensInSnapshots = true
-        defer {
-            ModeRowMetrics.openCustomInSnapshots = nil
-            ModeExamplesMetrics.opensInSnapshots = false
-        }
+        defer { ModeExamplesMetrics.opensInSnapshots = false }
         let keys = SettingsNavigation()
-        keys.page = .modes
+        keys.land(on: ownModeAnchor(email))
         try saveScrolled(NSHostingView(rootView: settingsView(keys, controller: controller)), size: settingsOpening,
                          down: 460, to: dir.appendingPathComponent("modes-mode-examples-\(language.rawValue).png"))
     }
@@ -1278,7 +1287,7 @@ enum UISnapshots {
 
     /// WO-84: what the Ask and sync features look like once switched on, which no other picture shows. Each is set
     /// through the app's own settings (and put back) or a snapshot flag; nothing is asked, recorded or synced.
-    /// - `shortcut-ask-set-<lang>.png`: Modes with Ask on right ⌥, one of its ready-made keys (WO-105).
+    /// - `shortcut-ask-set-<lang>.png`: Modes on Ask, its key right ⌥, one of its ready-made keys (WO-105).
     /// - `popover-<lang>-ask.png`: the menu-bar panel's Ask tile with its key (without one it says "Set a key", WO-98, WO-104).
     /// - `history-question-<lang>.png`: History on a sample question (never saved), its badge and Answer section.
     /// - `general-sync-on-<lang>.png`: General with the sync row on a sample iCloud Drive folder, synced 2 min ago.
@@ -1289,7 +1298,7 @@ enum UISnapshots {
         settings.setShortcut(.rightOption, for: .ask)
         defer { settings.setShortcut(previous, for: .ask) }
         let shortcut = SettingsNavigation()
-        shortcut.page = .modes
+        shortcut.land(on: HomeMode.anchor(.ask))
         try save(NSHostingView(rootView: settingsView(shortcut, controller: controller)), size: settingsWide,
                  to: dir.appendingPathComponent("shortcut-ask-set-\(language.rawValue).png"))
         let popover = MenuPopoverView(controller: controller, openSettings: { _ in }, close: {})

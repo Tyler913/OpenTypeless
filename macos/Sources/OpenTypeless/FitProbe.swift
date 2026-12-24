@@ -68,7 +68,7 @@ enum FitProbe {
     /// `textrects.txt` gets every probed text of the page (`.fitProbe`) and every marked one (`.textRect`) that's in them,
     /// and in every picture what its contrast is measured of (WO-223, `Measured`, in a ninth column), as "picture, text,
     /// left, top, right, bottom, width, height" in points from the top left.
-    static let rectPictures = ["modes-custom-mode-edit-", "modes-custom-mode-context-", "history-redone-", "onboarding-", "default-en-settings-recording",
+    static let rectPictures = ["modes-own-", "modes-custom-mode-context-", "history-redone-", "onboarding-", "default-en-settings-recording",
                                "popover-", "modes-custom-modes-full-"]
     nonisolated(unsafe) private static var rects: [String] = []
     /// What check_snapshots.py measures the drawn contrast of, in every picture it's in (WO-223).
@@ -190,7 +190,7 @@ enum FitProbe {
     /// - `onboarding-<lang>-<n>.png` (and `…-<n>-permission`): `onboarding-<n>`;
     /// - `<size>-<lang>-<page>….png` (`default`, `settings`, `wide`, `narrow`, `bottom`, `crowded`, `warning`): the page,
     ///   the longest there is (`words-you` before `words`, WO-217);
-    /// - `<page>-….png` (`history-long-en.png`, `modes-custom-modes-en.png`): the page;
+    /// - `<page>-….png` (`history-long-en.png`, `modes-own-en.png`): the page;
     /// - `landed-*` Recording & text, `links-*` and `general-*` General, `providers-removed-*` AI providers,
     ///   `shortcut-ask-set-*` Modes.
     static func scope(ofPicture picture: String) -> String? {

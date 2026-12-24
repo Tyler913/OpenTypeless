@@ -164,7 +164,8 @@ struct ShortcutPage: View {
         self.navigation = navigation
         let landed = navigation.landing.flatMap { ModePick.of($0.anchor, in: settings) }
         let last = UISnapshots.active ? nil : navigation.modePick
-        _pick = State(initialValue: landed ?? last ?? .builtIn(.dictate))
+        let yours = navigation.landing.flatMap { ModePick.besideYourModes($0.anchor, in: settings) }
+        _pick = State(initialValue: landed ?? yours ?? last ?? .builtIn(.dictate))
         _detailAlone = State(initialValue: landed != nil)
     }
 
@@ -255,6 +256,7 @@ struct ShortcutPage: View {
     /// A landing chooses the mode it's on; one on the list (its heading, New mode) shows the list.
     private func land(on anchor: SettingsAnchor) {
         if let landed = ModePick.of(anchor, in: settings) { return choose(landed) }
+        if let yours = ModePick.besideYourModes(anchor, in: settings) { choose(yours, opens: false) }
         detailAlone = false
         opensChooser(for: anchor)
     }
@@ -323,7 +325,7 @@ struct ShortcutPage: View {
 
     /// The dictation key with how it works, Finish and send (the send key and Press Return together) and the other shortcuts.
     private var keysPane: some View {
-        ModePane(Self.keysTitle, controls: { EmptyView() }) {
+        ModePane(ModePick.keysTitle, controls: { EmptyView() }) {
             dictationSection
             if let message = recorder.message { warning(message) }
             if shadowsCommonShortcut { warning(Self.shadowsText) }
@@ -573,7 +575,6 @@ struct ShortcutPage: View {
 
     // MARK: The list (4.0)
 
-    private static var keysTitle: String { L("按键", "Keys") }
     private static var newModeTitle: String { L("新建模式", "New mode") }
 
     /// The rows the arrow keys go through, in the list's order.
@@ -604,7 +605,7 @@ struct ShortcutPage: View {
                 .onChange(of: shown) { self.reveal(proxy) }
                 .modifier(LandingScroll(proxy: proxy))
             }
-            ModeListRow(symbol: "keyboard", title: Self.keysTitle, isChosen: shown == .keys) { self.click(.keys) }
+            ModeListRow(symbol: "keyboard", title: ModePick.keysTitle, isChosen: shown == .keys) { self.click(.keys) }
                 .padding(.vertical, Space.s)
         }
         .modifier(ListDetailKeys(ids: { self.picks }, selected: shown, focus: $listFocused,
@@ -888,7 +889,7 @@ struct ShortcutPage: View {
         }
     }
 
-    /// The chooser as its picture shows it (`modes-new-mode-en.png`): in the page, beside its row, since a popover is a window of
+    /// The chooser as its picture shows it (`modes-new-en.png`): in the page, beside its row, since a popover is a window of
     /// its own that no picture holds.
     @ViewBuilder private func sampleChooser(beside row: Anchor<CGRect>?) -> some View {
         if UISnapshots.active, ModeRowMetrics.choosesInSnapshots, let row {
@@ -1043,7 +1044,7 @@ struct ShortcutPage: View {
                 Button(TrialModel.useLastTitle, action: fill).disabled(!TrialModel.hasDictation)
                 Divider()
             }
-            Button(Self.keysTitle) { self.choose(.keys) }
+            Button(ModePick.keysTitle) { self.choose(.keys) }
         }
     }
 

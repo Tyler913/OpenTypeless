@@ -11651,6 +11651,15 @@ extension Translations {
     "fr": "Une minute de plus, environ quatre.",
     "de": "Eine Minute länger, also etwa sieben."
   },
+  "Answers above the capsule": {
+    "ja": "カプセルの上に答えを表示",
+    "ko": "캡슐 위에 답변 표시",
+    "es": "Responde sobre la cápsula",
+    "pt": "Responde acima da cápsula",
+    "ru": "Ответ над капсулой",
+    "fr": "Répond au-dessus de la capsule",
+    "de": "Antwortet über der Kapsel"
+  },
   "Asked lately": {
     "ja": "最近の質問",
     "ko": "최근 질문",
@@ -11660,28 +11669,10 @@ extension Translations {
     "fr": "Questions récentes",
     "de": "Zuletzt gefragt"
   },
-  "What to ask": {
-    "ja": "質問の例",
-    "ko": "이렇게 물어보세요",
-    "es": "Qué puedes preguntar",
-    "pt": "O que perguntar",
-    "ru": "Что можно спросить",
-    "fr": "Exemples de questions",
-    "de": "Was du fragen kannst"
-  },
-  "What you ask": {
-    "ja": "質問",
-    "ko": "질문",
-    "es": "Lo que preguntas",
-    "pt": "O que você pergunta",
-    "ru": "Вы спрашиваете",
-    "fr": "Votre question",
-    "de": "Deine Frage"
-  },
   "Change a few words": {
-    "ja": "少し変えて試す",
-    "ko": "몇 글자만 바꿔 보세요",
-    "es": "Cambia unas palabras",
+    "ja": "少し書き換えてみる",
+    "ko": "몇 단어 바꿔 보기",
+    "es": "Cambia algunas palabras",
     "pt": "Mude algumas palavras",
     "ru": "Измените пару слов",
     "fr": "Changez quelques mots",
@@ -11689,7 +11680,7 @@ extension Translations {
   },
   "Click to rename": {
     "ja": "クリックして名前を変更",
-    "ko": "클릭해서 이름 바꾸기",
+    "ko": "클릭하여 이름 변경",
     "es": "Haz clic para cambiar el nombre",
     "pt": "Clique para renomear",
     "ru": "Нажмите, чтобы переименовать",
@@ -11702,70 +11693,70 @@ extension Translations {
     "es": "Rellenado",
     "pt": "Preenchido",
     "ru": "Заполнено",
-    "fr": "Renseigné",
+    "fr": "Rempli",
     "de": "Ausgefüllt"
   },
   "Give it a key, or an app that uses it.": {
-    "ja": "キーを割り当てるか、このモードを使うアプリを選んでください。",
-    "ko": "키를 지정하거나 이 모드를 쓸 앱을 고르세요.",
-    "es": "Ponle una tecla o elige una app que lo use.",
+    "ja": "キーを設定するか、使うアプリを選んでください。",
+    "ko": "키를 지정하거나 이 모드를 쓸 앱을 선택하세요.",
+    "es": "Dale una tecla o una app que lo use.",
     "pt": "Dê a ele uma tecla ou um app que o use.",
     "ru": "Назначьте клавишу или приложение, где он работает.",
-    "fr": "Attribuez-lui une touche ou une app qui l’utilise.",
+    "fr": "Donnez-lui une touche, ou une app qui l’utilise.",
     "de": "Gib ihm eine Taste oder eine App, die ihn nutzt."
   },
   "Goes with the question": {
     "ja": "質問と一緒に送信",
-    "ko": "질문과 함께 보냄",
+    "ko": "질문과 함께 전송",
     "es": "Va con la pregunta",
     "pt": "Vai com a pergunta",
-    "ru": "Уходит с вопросом",
+    "ru": "Отправляется с вопросом",
     "fr": "Envoyé avec la question",
     "de": "Geht mit der Frage mit"
   },
   "Hold {0} and ask; the answer shows above the capsule. You can follow up.": {
-    "ja": "{0} を押したまま質問すると、答えがカプセルの上に出ます。続けて質問できます。",
-    "ko": "{0} 키를 누른 채 물어보면 답이 캡슐 위에 나옵니다. 이어서 물어볼 수 있습니다.",
-    "es": "Mantén pulsado {0} y pregunta; la respuesta aparece encima de la cápsula. Puedes seguir preguntando.",
+    "ja": "{0} を押したまま質問すると、カプセルの上に答えが表示されます。続けて質問もできます。",
+    "ko": "{0} 키를 누른 채 질문하면 캡슐 위에 답변이 표시됩니다. 이어서 물을 수도 있습니다.",
+    "es": "Mantén {0} y pregunta; la respuesta aparece sobre la cápsula. Puedes seguir preguntando.",
     "pt": "Segure {0} e pergunte; a resposta aparece acima da cápsula. Você pode continuar perguntando.",
-    "ru": "Удерживайте {0} и спросите; ответ появится над капсулой. Можно спросить ещё.",
+    "ru": "Удерживайте {0} и спросите — ответ появится над капсулой. Можно спросить ещё.",
     "fr": "Maintenez {0} et posez votre question ; la réponse s’affiche au-dessus de la capsule. Vous pouvez enchaîner.",
-    "de": "Halte {0} und frag; die Antwort erscheint über der Kapsel. Du kannst nachfragen."
+    "de": "Halte {0} gedrückt und frag; die Antwort erscheint über der Kapsel. Du kannst nachfragen."
   },
   "Hold {0} and speak, press {1}, and the text is written this way.": {
-    "ja": "{0} を押して話している間に {1} を押すと、このモードで書かれます。",
-    "ko": "{0} 키를 누른 채 말하면서 {1}을(를) 누르면 이 모드로 씁니다.",
-    "es": "Mantén pulsado {0} y habla, pulsa {1}, y el texto se escribe así.",
-    "pt": "Segure {0} e fale, pressione {1}, e o texto é escrito assim.",
-    "ru": "Удерживайте {0} и говорите, нажмите {1} — текст будет написан в этом режиме.",
-    "fr": "Maintenez {0} et parlez, appuyez sur {1}, et le texte est écrit ainsi.",
-    "de": "Halte {0} und sprich, drück {1}, und der Text wird so geschrieben."
+    "ja": "{0} を押しながら話し、{1} を押すと、この書き方で入力されます。",
+    "ko": "{0} 키를 누른 채 말하고 {1} 키를 누르면 이 방식으로 작성됩니다.",
+    "es": "Mantén {0} y habla, pulsa {1} y el texto se escribe así.",
+    "pt": "Segure {0} e fale, pressione {1} e o texto é escrito assim.",
+    "ru": "Удерживайте {0} и говорите, нажмите {1} — текст будет написан так.",
+    "fr": "Maintenez {0} et parlez, appuyez sur {1} : le texte est écrit ainsi.",
+    "de": "Halte {0} gedrückt und sprich, drück {1}, und der Text wird so geschrieben."
   },
   "Hold {0} and speak; let go, and the text goes in at the cursor, cleaned up.": {
-    "ja": "{0} を押したまま話し、離すと、整形した文章がカーソル位置に入ります。",
-    "ko": "{0} 키를 누른 채 말하고 놓으면 다듬은 글이 커서 위치에 들어갑니다.",
-    "es": "Mantén pulsado {0} y habla; al soltar, el texto entra en el cursor, ya limpio.",
+    "ja": "{0} を押しながら話し、離すと、整形された文章がカーソル位置に入ります。",
+    "ko": "{0} 키를 누른 채 말하고 떼면 다듬어진 텍스트가 커서 위치에 입력됩니다.",
+    "es": "Mantén {0} y habla; al soltar, el texto entra en el cursor, ya limpio.",
     "pt": "Segure {0} e fale; ao soltar, o texto entra no cursor, já limpo.",
-    "ru": "Удерживайте {0} и говорите; отпустите — и очищенный текст встанет на место курсора.",
+    "ru": "Удерживайте {0} и говорите; отпустите — очищенный текст появится у курсора.",
     "fr": "Maintenez {0} et parlez ; relâchez, et le texte nettoyé s’insère au curseur.",
-    "de": "Halte {0} und sprich; lass los, und der bereinigte Text steht am Cursor."
+    "de": "Halte {0} gedrückt und sprich; lass los, und der bereinigte Text steht am Cursor."
   },
   "Hold {0} and speak; let go, and the text goes in, written this way.": {
-    "ja": "{0} を押したまま話し、離すと、このモードで書いた文章が入ります。",
-    "ko": "{0} 키를 누른 채 말하고 놓으면 이 모드로 쓴 글이 들어갑니다.",
-    "es": "Mantén pulsado {0} y habla; al soltar, entra el texto escrito así.",
-    "pt": "Segure {0} e fale; ao soltar, entra o texto escrito assim.",
-    "ru": "Удерживайте {0} и говорите; отпустите — и появится текст, написанный в этом режиме.",
-    "fr": "Maintenez {0} et parlez ; relâchez, et le texte écrit ainsi s’insère.",
-    "de": "Halte {0} und sprich; lass los, und der so geschriebene Text wird eingefügt."
+    "ja": "{0} を押しながら話し、離すと、この書き方で入力されます。",
+    "ko": "{0} 키를 누른 채 말하고 떼면 이 방식으로 작성된 텍스트가 입력됩니다.",
+    "es": "Mantén {0} y habla; al soltar, el texto entra escrito así.",
+    "pt": "Segure {0} e fale; ao soltar, o texto entra escrito assim.",
+    "ru": "Удерживайте {0} и говорите; отпустите — текст появится, написанный так.",
+    "fr": "Maintenez {0} et parlez ; relâchez, et le texte s’insère, écrit ainsi.",
+    "de": "Halte {0} gedrückt und sprich; lass los, und der Text steht da, so geschrieben."
   },
   "It's off: neither its keys nor its apps run it.": {
-    "ja": "オフです。キーでもアプリでも動きません。",
+    "ja": "オフです。キーでもアプリでも使われません。",
     "ko": "꺼져 있습니다. 키로도 앱에서도 실행되지 않습니다.",
     "es": "Está desactivado: ni sus teclas ni sus apps lo usan.",
     "pt": "Está desativado: nem as teclas nem os apps o usam.",
-    "ru": "Выключен: ни клавиши, ни приложения его не запускают.",
-    "fr": "Il est désactivé : ni ses touches ni ses apps ne le lancent.",
+    "ru": "Выключен: не работает ни по клавишам, ни в приложениях.",
+    "fr": "Désactivé : ni ses touches ni ses apps ne le lancent.",
     "de": "Er ist aus: Weder seine Tasten noch seine Apps starten ihn."
   },
   "Keys": {
@@ -11777,41 +11768,23 @@ extension Translations {
     "fr": "Touches",
     "de": "Tasten"
   },
-  "Nothing is sent until you press the button. The result isn't inserted or kept in History, and it's copied only when you press Copy; its cost counts in the month's spend.": {
-    "ja": "ボタンを押すまで何も送信されません。結果は挿入されず、履歴にも残りません。コピーされるのは「コピー」を押したときだけです。費用は今月の利用額に含まれます。",
-    "ko": "버튼을 누르기 전에는 아무것도 보내지 않습니다. 결과는 삽입되거나 기록에 남지 않으며, 복사를 눌러야만 복사됩니다. 비용은 이번 달 지출에 포함됩니다.",
-    "es": "No se envía nada hasta que pulses el botón. El resultado no se inserta ni se guarda en el historial, y solo se copia si pulsas Copiar; su coste cuenta en el gasto del mes.",
-    "pt": "Nada é enviado até você apertar o botão. O resultado não é inserido nem fica no histórico, e só é copiado quando você aperta Copiar; o custo entra no gasto do mês.",
-    "ru": "Ничего не отправляется, пока вы не нажмёте кнопку. Результат не вставляется и не попадает в историю, а копируется только по кнопке «Копировать»; его стоимость входит в расходы за месяц.",
-    "fr": "Rien n’est envoyé avant que vous appuyiez sur le bouton. Le résultat n’est ni inséré ni gardé dans l’historique, et il n’est copié que si vous cliquez sur Copier ; son coût compte dans les dépenses du mois.",
-    "de": "Erst wenn du auf den Knopf drückst, wird etwas gesendet. Das Ergebnis wird weder eingefügt noch im Verlauf gespeichert und nur kopiert, wenn du auf „Kopieren“ klickst; die Kosten zählen zu den Ausgaben des Monats."
-  },
   "Say how to change it": {
-    "ja": "直し方を話す",
-    "ko": "어떻게 고칠지 말하기",
+    "ja": "どう直すかを話す",
+    "ko": "어떻게 바꿀지 말하기",
     "es": "Di cómo cambiarlo",
     "pt": "Diga como mudar",
-    "ru": "Скажите, как изменить",
-    "fr": "Dites quoi changer",
+    "ru": "Скажите, что изменить",
+    "fr": "Dites comment le changer",
     "de": "Sag, was sich ändern soll"
   },
-  "Answers above the capsule": {
-    "ja": "答えはカプセルの上に",
-    "ko": "답은 캡슐 위에",
-    "es": "Responde sobre la cápsula",
-    "pt": "Responde acima da cápsula",
-    "ru": "Ответ над капсулой",
-    "fr": "Répond au-dessus de la capsule",
-    "de": "Antwort über der Kapsel"
-  },
-  "Try it: what you get shows here.": {
-    "ja": "試すと、結果がここに出ます。",
-    "ko": "사용해 보면 결과가 여기에 나옵니다.",
-    "es": "Pruébalo: el resultado aparece aquí.",
-    "pt": "Experimente: o resultado aparece aqui.",
-    "ru": "Попробуйте: результат появится здесь.",
-    "fr": "Essayez : le résultat s’affiche ici.",
-    "de": "Probier es aus: Das Ergebnis steht dann hier."
+  "Try it, and the result shows here.": {
+    "ja": "試すと、ここに結果が表示されます。",
+    "ko": "시험해 보면 결과가 여기에 표시됩니다.",
+    "es": "Pruébalo y el resultado aparece aquí.",
+    "pt": "Teste e o resultado aparece aqui.",
+    "ru": "Попробуйте — результат появится здесь.",
+    "fr": "Essayez, et le résultat s’affiche ici.",
+    "de": "Probier es aus, das Ergebnis erscheint hier."
   },
   "Use your last dictation": {
     "ja": "前回の音声入力を使う",
@@ -11822,14 +11795,41 @@ extension Translations {
     "fr": "Utiliser votre dernière dictée",
     "de": "Letztes Diktat verwenden"
   },
+  "What to ask": {
+    "ja": "質問の例",
+    "ko": "물어볼 만한 것",
+    "es": "Qué preguntar",
+    "pt": "O que perguntar",
+    "ru": "Что спросить",
+    "fr": "Quoi demander",
+    "de": "Was du fragen kannst"
+  },
+  "What you ask": {
+    "ja": "質問",
+    "ko": "질문",
+    "es": "Lo que preguntas",
+    "pt": "O que você pergunta",
+    "ru": "Ваш вопрос",
+    "fr": "Votre question",
+    "de": "Deine Frage"
+  },
   "When some text is selected as you ask, the question is about it: it goes to the clean-up provider with the question, and is never replaced.": {
-    "ja": "質問するときにテキストを選択していると、それについての質問になります。選択したテキストは質問と一緒に整形プロバイダーに送られ、置き換えられることはありません。",
-    "ko": "질문할 때 텍스트가 선택되어 있으면 그 텍스트에 대한 질문이 됩니다. 선택한 텍스트는 질문과 함께 다듬기 제공업체로 전송되며, 바뀌지 않습니다.",
-    "es": "Si hay texto seleccionado al preguntar, la pregunta trata de él: se envía al proveedor de limpieza con la pregunta y nunca se reemplaza.",
-    "pt": "Se houver texto selecionado quando você pergunta, a pergunta é sobre ele: ele vai para o provedor de limpeza com a pergunta e nunca é substituído.",
-    "ru": "Если при вопросе выделен текст, вопрос будет о нём: он отправится поставщику очистки вместе с вопросом и никогда не заменяется.",
-    "fr": "Si du texte est sélectionné quand vous posez la question, elle porte sur lui : il est envoyé au fournisseur de nettoyage avec la question, et n’est jamais remplacé.",
-    "de": "Wenn beim Fragen Text markiert ist, geht es um ihn: Er wird mit der Frage an deinen Bereinigungsanbieter gesendet und nie ersetzt."
+    "ja": "質問するときに文章を選択していると、その文章についての質問になります。選択した文章は質問と一緒に整形プロバイダーへ送られ、置き換えられることはありません。",
+    "ko": "질문할 때 텍스트가 선택되어 있으면 그 텍스트에 대한 질문이 됩니다. 선택한 텍스트는 질문과 함께 다듬기 제공업체로 전송되며, 절대 바뀌지 않습니다.",
+    "es": "Si hay texto seleccionado al preguntar, la pregunta trata sobre él: se envía con la pregunta al proveedor de limpieza y nunca se reemplaza.",
+    "pt": "Se houver texto selecionado ao perguntar, a pergunta é sobre ele: ele vai com a pergunta ao provedor de limpeza e nunca é substituído.",
+    "ru": "Если при вопросе выделен текст, вопрос будет о нём: он отправляется вместе с вопросом поставщику очистки и никогда не заменяется.",
+    "fr": "Si du texte est sélectionné quand vous posez la question, elle porte sur lui : il est envoyé avec la question au fournisseur de nettoyage et n’est jamais remplacé.",
+    "de": "Ist beim Fragen Text markiert, geht es in der Frage um ihn: Er wird mit der Frage an deinen Bereinigungsanbieter geschickt und nie ersetzt."
+  },
+  "Nothing is sent until you press the button. The result isn't inserted or kept in History, and it's copied only when you press Copy; its cost counts in the month's spend.": {
+    "ja": "ボタンを押すまで何も送信されません。結果は挿入されず、履歴にも残りません。コピーされるのは「コピー」を押したときだけです。費用は今月の利用額に含まれます。",
+    "ko": "버튼을 누르기 전에는 아무것도 보내지 않습니다. 결과는 삽입되거나 기록에 남지 않으며, 복사를 눌러야만 복사됩니다. 비용은 이번 달 지출에 포함됩니다.",
+    "es": "No se envía nada hasta que pulses el botón. El resultado no se inserta ni se guarda en el historial, y solo se copia si pulsas Copiar; su coste cuenta en el gasto del mes.",
+    "pt": "Nada é enviado até você apertar o botão. O resultado não é inserido nem fica no histórico, e só é copiado quando você aperta Copiar; o custo entra no gasto do mês.",
+    "ru": "Ничего не отправляется, пока вы не нажмёте кнопку. Результат не вставляется и не попадает в историю, а копируется только по кнопке «Копировать»; его стоимость входит в расходы за месяц.",
+    "fr": "Rien n’est envoyé avant que vous appuyiez sur le bouton. Le résultat n’est ni inséré ni gardé dans l’historique, et il n’est copié que si vous cliquez sur Copier ; son coût compte dans les dépenses du mois.",
+    "de": "Erst wenn du auf den Knopf drückst, wird etwas gesendet. Das Ergebnis wird weder eingefügt noch im Verlauf gespeichert und nur kopiert, wenn du auf „Kopieren“ klickst; die Kosten zählen zu den Ausgaben des Monats."
   }
 }
 

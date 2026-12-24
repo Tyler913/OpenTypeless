@@ -13,14 +13,23 @@ enum ModePick: Hashable {
     /// The modes over the speaker's own, in the list's order.
     static let builtInModes: [HomeMode] = [.dictate, .ask, .editSelection, .translate]
 
+    static var keysTitle: String { L("按键", "Keys") }
+
+    /// What's shown beside the list's heading "Your modes", which search and the panel land on: the first of them.
+    static func besideYourModes(_ anchor: SettingsAnchor, in settings: AppSettings) -> ModePick? {
+        guard anchor.page == .modes, anchor.section == HomeMode.sectionTitle, anchor.row == L("你的模式", "Your modes") else { return nil }
+        return settings.customModes.first.map { ModePick.own($0.id) }
+    }
+
     /// What `anchor` leads to: a mode by its section (its pane's rows) or by its row under "Modes", an own one first where the
     /// anchor opens it, the keys for their sections; nil for the list itself, its heading and New mode.
-    @MainActor static func of(_ anchor: SettingsAnchor, in settings: AppSettings) -> ModePick? {
+    static func of(_ anchor: SettingsAnchor, in settings: AppSettings) -> ModePick? {
         guard anchor.page == .modes else { return nil }
         guard anchor.section == HomeMode.sectionTitle else {
             return builtInModes.first { $0.title == anchor.section }.map { ModePick.builtIn($0) } ?? .keys
         }
         guard let row = anchor.row else { return nil }
+        if row == keysTitle { return .keys }
         let own = settings.customModes.first { $0.name == row }.map { ModePick.own($0.id) }
         let fixed = builtInModes.first { $0.title == row }.map { ModePick.builtIn($0) }
         return anchor.opens ? own ?? fixed : fixed ?? own

@@ -283,6 +283,9 @@ public sealed class ShortcutPage : PageBase
         Motion.ShowChoice(_paneHost);
     }
 
+    /// <summary>As a click on the mode's row does (<see cref="UIMeasure"/>).</summary>
+    internal void Pick(HomeMode mode) => Choose(RowKey(mode));
+
     /// <summary>The pane of what's chosen: the one that's there follows the settings; another choice's takes its place, scrolled to its top.</summary>
     private void ShowPane()
     {

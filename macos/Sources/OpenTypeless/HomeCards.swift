@@ -359,7 +359,7 @@ struct FigureRow<Accessory: View, Under: View>: View {
                     }
                     if let line {
                         Text(line)
-                            .textStyle(.detail, numeric: true)
+                            .textStyle(.detail)
                             .foregroundStyle(Sheet.secondary)
                             .lineLimit(2)
                             .fixedSize(horizontal: false, vertical: true)
@@ -388,8 +388,7 @@ extension FigureRow where Accessory == EmptyView, Under == EmptyView {
 // MARK: - The strip of modes
 
 /// The modes at the page's foot (4.0): each with its icon and its key, the speaker's own that are on after the four of the
-/// app. A click opens the mode in Modes. Up to six share the card's width, on two lines where one is too narrow; more than
-/// six scroll sideways, half of the next one in sight (`HomeLayout.strip`).
+/// app. A click opens the mode in Modes. They share the card's width, on as many lines as they need (`HomeLayout.strip`).
 struct ModeStrip: View {
     @ObservedObject var settings: AppSettings
     @ObservedObject var navigation: SettingsNavigation
@@ -410,27 +409,9 @@ struct ModeStrip: View {
         let items = self.items
         let need = ModeStripCell.need(items)
         Card {
-            if items.count > HomeLayout.stripModes {
-                GeometryReader { proxy in
-                    let fit = HomeLayout.strip(width: Double(proxy.size.width), modes: items.count, need: need)
-                    ScrollView(.horizontal) {
-                        HStack(spacing: 0) {
-                            ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-                                self.cell(item, scrolls: true)
-                                    .frame(width: CGFloat(fit.cell))
-                                    .overlay(alignment: .leading) { if index > 0 { StripRule() } }
-                            }
-                        }
-                    }
-                    .scrollIndicators(.never)
-                }
-                .frame(height: StripLines.line)
-                .clipShape(RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
-            } else {
-                StripLines(count: items.count, need: need) {
-                    ForEach(items) { self.cell($0, scrolls: false) }
-                    ForEach(items) { _ in StripRule() }
-                }
+            StripLines(count: items.count, need: need) {
+                ForEach(items) { self.cell($0) }
+                ForEach(items) { _ in StripRule() }
             }
         }
         .modifier(LandingTarget(landing: landsHere ? landing : nil, scrollID: SettingsLanding.sectionScrollID))
@@ -443,8 +424,8 @@ struct ModeStrip: View {
         landing?.anchor.page == .home && landing?.anchor.section == HomeMode.sectionTitle && landing?.anchor.row == nil
     }
 
-    private func cell(_ item: Item, scrolls: Bool) -> some View {
-        ModeStripCell(item: item, probed: !scrolls) { self.open(item) }
+    private func cell(_ item: Item) -> some View {
+        ModeStripCell(item: item) { self.open(item) }
     }
 
     private func open(_ item: Item) {
@@ -485,8 +466,6 @@ struct ModeStrip: View {
 /// One mode of the strip: its icon, its name and its key.
 private struct ModeStripCell: View {
     let item: ModeStrip.Item
-    /// Whether its texts are checked for cuts in the pictures: not in a strip that scrolls, where the last is cut on purpose.
-    let probed: Bool
     let open: () -> Void
     @Environment(\.settingsLanding) private var landing
 
@@ -508,13 +487,8 @@ private struct ModeStripCell: View {
                     .frame(width: Self.icon, height: Self.icon)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 0) {
-                    if probed {
-                        title.fitProbe(item.title, .rowTitle, expected: item.isOwn)
-                        caption.fitProbe(item.caption, .detail)
-                    } else {
-                        title
-                        caption
-                    }
+                    title.fitProbe(item.title, .rowTitle, expected: item.isOwn)
+                    caption.fitProbe(item.caption, .detail)
                 }
                 Spacer(minLength: 0)
             }
@@ -565,7 +539,7 @@ private struct StripRule: View {
     }
 }
 
-/// The strip's cells in one line or two, each as wide as the rest (`HomeLayout.strip`): `count` cells, then as many
+/// The strip's cells in their lines, each as wide as the rest (`HomeLayout.strip`): `count` cells, then as many
 /// hairlines, each placed before its cell but for the first of a line.
 private struct StripLines: Layout {
     let count: Int

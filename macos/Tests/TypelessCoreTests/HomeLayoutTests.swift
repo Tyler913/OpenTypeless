@@ -23,7 +23,6 @@ import Testing
         let need: Double
         let perRow: Int
         let cell: Double
-        let scrolls: Bool
     }
 
     struct SpendDay: Decodable {
@@ -68,10 +67,10 @@ import Testing
         }
     }
 
-    @Test func theStripSharesItsWidthOrScrolls() throws {
+    @Test func theStripShowsEveryMode() throws {
         for item in try Self.file().strip {
             let strip = HomeLayout.strip(width: item.width, modes: item.modes, need: item.need)
-            #expect(strip.perRow == item.perRow && strip.scrolls == item.scrolls, "\(item.modes) in \(item.width)")
+            #expect(strip.perRow == item.perRow, "\(item.modes) in \(item.width)")
             #expect(abs(strip.cell - item.cell) < 0.01, "\(item.modes) in \(item.width): \(strip.cell)")
         }
     }

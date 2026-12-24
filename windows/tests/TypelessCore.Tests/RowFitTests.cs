@@ -73,21 +73,6 @@ public class RowFitTests
         }
     }
 
-    /// <summary>4.0: Home's strip, all the modes side by side where they fit, else rows of nearly the same length.</summary>
-    [Theory]
-    [InlineData(6, 890, 148, 6)]
-    [InlineData(6, 890, 160, 3)]
-    [InlineData(6, 570, 160, 3)]
-    [InlineData(6, 570, 200, 2)]
-    [InlineData(4, 570, 200, 2)]
-    [InlineData(7, 890, 148, 4)]
-    [InlineData(8, 890, 148, 4)]
-    [InlineData(9, 890, 148, 5)]
-    [InlineData(1, 890, 148, 1)]
-    [InlineData(5, 100, 148, 1)]
-    public void StripColumns(int count, double width, double least, int columns) =>
-        Assert.Equal(columns, RowFit.StripColumns(count, width, least));
-
     /// <summary>4.0: sixteen weeks in the card beside Recent, as many as fit where the card has the page's width; never past it.</summary>
     [Fact]
     public void ActivityCard()

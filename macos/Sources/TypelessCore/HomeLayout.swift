@@ -53,37 +53,26 @@ public enum HomeLayout {
 
     // The strip of modes
 
-    /// How many modes share the strip's width. With more the strip scrolls sideways, half of the next one in sight.
-    public static let stripModes = 6
-
     public struct Strip: Equatable, Sendable {
         /// How many cells a line has, and how wide each is.
         public let perRow: Int
         public let cell: Double
-        /// One line that scrolls sideways (more than `stripModes`).
-        public let scrolls: Bool
 
-        public init(perRow: Int, cell: Double, scrolls: Bool) {
+        public init(perRow: Int, cell: Double) {
             self.perRow = perRow
             self.cell = cell
-            self.scrolls = scrolls
         }
     }
 
-    /// The strip for `modes` modes in a card `width` wide, where the longest name needs a cell of `need`. Up to six share the
-    /// width in one line, in two lines where one is too narrow, else two and two; more than six stand in one line that scrolls.
+    /// The strip for `modes` modes in a card `width` wide, where the longest name needs a cell of `need`: all in one line where
+    /// they fit, else the fewest lines of nearly the same length (seven in four and three), so none is out of sight.
     public static func strip(width: Double, modes: Int, need: Double) -> Strip {
-        guard modes > 0, width > 0 else { return Strip(perRow: max(1, modes), cell: max(0, width), scrolls: false) }
-        if modes > stripModes {
-            return Strip(perRow: modes, cell: max(need, width / (Double(stripModes) + 0.5)), scrolls: true)
-        }
-        for lines in 1...2 {
-            let perRow = (modes + lines - 1) / lines
-            if perRow <= 2 || need * Double(perRow) <= width {
-                return Strip(perRow: perRow, cell: width / Double(perRow), scrolls: false)
-            }
-        }
-        return Strip(perRow: 2, cell: width / 2, scrolls: false)
+        guard modes > 1, width > 0 else { return Strip(perRow: 1, cell: max(0, width)) }
+        let fits = need > 0 ? Int(min(Double(modes), (width / need).rounded(.down))) : modes
+        let most = max(2, fits)
+        let lines = (modes + most - 1) / most
+        let perRow = (modes + lines - 1) / lines
+        return Strip(perRow: perRow, cell: width / Double(perRow))
     }
 }
 

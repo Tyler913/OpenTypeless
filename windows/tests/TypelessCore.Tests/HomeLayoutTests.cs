@@ -35,13 +35,12 @@ public class HomeLayoutTests
     }
 
     [Fact]
-    public void TheStripSharesItsWidthOrScrolls()
+    public void TheStripShowsEveryMode()
     {
         foreach (var item in Cases()["strip"]!.AsArray())
         {
             var strip = HomeLayout.Strip((double)item!["width"]!, (int)item["modes"]!, (double)item["need"]!);
             Assert.Equal((int)item["perRow"]!, strip.PerRow);
-            Assert.Equal((bool)item["scrolls"]!, strip.Scrolls);
             Assert.InRange(strip.Cell, (double)item["cell"]! - 0.01, (double)item["cell"]! + 0.01);
         }
     }

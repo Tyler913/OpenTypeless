@@ -141,7 +141,7 @@ internal sealed class ModeStrip : UserControl
         protected override Windows.Foundation.Size MeasureOverride(Windows.Foundation.Size availableSize)
         {
             var width = double.IsFinite(availableSize.Width) ? availableSize.Width : leastCell * _cells.Count;
-            _columns = RowFit.StripColumns(_cells.Count, width, leastCell);
+            _columns = HomeLayout.Strip(width, _cells.Count, leastCell).PerRow;
             var cellWidth = width / _columns;
             _rows = Enumerable.Repeat(RowHeight, (_cells.Count + _columns - 1) / _columns).ToArray();
             for (var i = 0; i < _cells.Count; i++)

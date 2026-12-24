@@ -606,3 +606,21 @@ The quality bench: the first 64 recordings went from 58 to 63 right; with 20 new
 look. The owner decides on them.
 
 Version: **3.25.0** (new features; no setting is gone).
+
+## Round 33 (Dec 24, 2026): 4.0.0, the last of the loop
+
+The owner said yes to the pictures in `research/4.0/`, and asked to stop after this version. Orders: `work-orders/round-33.md`.
+
+| WO | What | Kind |
+|---|---|---|
+| WO-217 | Six places instead of nine: Home, History, Modes, Words, Apps, Settings; every older link, name and search result leads on | structure |
+| WO-216 | Modes as one view: the list on the left, the mode on the right, Try it for all five kinds, the order by dragging, "Asked lately" | structure |
+| WO-218 | One look: the stage (what you say, what you get), cards by light, Home, Words beside You, AI providers as the way your voice takes | UI |
+
+CI's first pictures found: Windows closed as the list of modes was shown a second time (an element with two parents); Home's strip of
+modes on macOS scrolled with nothing to say so (it takes a second line now, as Windows); Apps stood on edges of its own.
+
+Not done, and open for later: speakers in files (WO-222, needs a provider), the Ask bench (WO-102, needs a key), corrections per 100
+words by model (WO-220), Home's figures as a picture (WO-224), the first week (WO-225).
+
+Version: **4.0.0** (the whole interface; no setting and no feature is gone).

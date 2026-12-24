@@ -115,7 +115,7 @@ struct ModelsPage: View {
             }
         } else {
             FlowCard(section: Self.speechTitle, row: Self.modelTitle, name: Self.shortName(settings.sttModel, settings.sttProvider),
-                     detail: "\(Self.speechTitle) · \(settings.sttProvider.displayName)", help: speechModelHelp) {
+                     detail: "\(Self.speechTitle)\u{00A0}· \(settings.sttProvider.displayName)", help: speechModelHelp) {
                 ProviderMark.view(model: settings.sttModel, provider: settings.sttProvider, size: StepMetrics.markSide)
             } trailing: {
                 ModelChange(provider: settings.sttProvider, options: ProviderID.allCases.filter(\.supportsSTT),
@@ -129,7 +129,7 @@ struct ModelsPage: View {
         let state = settings.polishEnabled ? settings.polishProvider.displayName : PolishStrength.off.displayName
         return FlowCard(section: Self.cleanUpTitle, row: Self.modelTitle,
                         name: Self.shortName(settings.polishModel, settings.polishProvider),
-                        detail: "\(Self.cleanUpTitle) · \(state)", help: cleanUpModelHelp) {
+                        detail: "\(Self.cleanUpTitle)\u{00A0}· \(state)", help: cleanUpModelHelp) {
             ProviderMark.view(model: settings.polishModel, provider: settings.polishProvider, size: StepMetrics.markSide)
                 .opacity(settings.polishEnabled ? 1 : 0.5)
         } trailing: {

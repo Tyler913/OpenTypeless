@@ -15,14 +15,14 @@
     {"width": 1160, "weeks": 53, "square": 16}
   ],
   "strip": [
-    {"width": 908, "modes": 6, "need": 140, "perRow": 6, "cell": 151.33, "scrolls": false},
-    {"width": 908, "modes": 4, "need": 140, "perRow": 4, "cell": 227, "scrolls": false},
-    {"width": 587, "modes": 6, "need": 140, "perRow": 3, "cell": 195.67, "scrolls": false},
-    {"width": 587, "modes": 5, "need": 140, "perRow": 3, "cell": 195.67, "scrolls": false},
-    {"width": 540, "modes": 4, "need": 140, "perRow": 2, "cell": 270, "scrolls": false},
-    {"width": 300, "modes": 6, "need": 140, "perRow": 2, "cell": 150, "scrolls": false},
-    {"width": 908, "modes": 9, "need": 130, "perRow": 9, "cell": 139.69, "scrolls": true},
-    {"width": 587, "modes": 7, "need": 140, "perRow": 7, "cell": 140, "scrolls": true}
+    {"width": 908, "modes": 6, "need": 140, "perRow": 6, "cell": 151.33},
+    {"width": 908, "modes": 4, "need": 140, "perRow": 4, "cell": 227.0},
+    {"width": 587, "modes": 6, "need": 140, "perRow": 3, "cell": 195.67},
+    {"width": 587, "modes": 5, "need": 140, "perRow": 3, "cell": 195.67},
+    {"width": 540, "modes": 4, "need": 140, "perRow": 2, "cell": 270.0},
+    {"width": 300, "modes": 6, "need": 140, "perRow": 2, "cell": 150.0},
+    {"width": 908, "modes": 9, "need": 130, "perRow": 5, "cell": 181.6},
+    {"width": 587, "modes": 7, "need": 140, "perRow": 4, "cell": 146.75}
   ],
   "spend": {
     "today": "2026-12-24",

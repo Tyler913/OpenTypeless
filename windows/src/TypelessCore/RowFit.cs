@@ -175,21 +175,6 @@ public static class RowFit
     public static double TileWidth(double width, int columns) =>
         Math.Max(0, (width - TileGap * Math.Max(0, columns - 1)) / Math.Max(1, columns));
 
-    // Home's strip of modes (4.0)
-
-    /// <summary>
-    /// How many of <paramref name="count"/> modes stand side by side in Home's strip (4.0), each at least
-    /// <paramref name="least"/> wide: all of them where they fit, else the fewest rows of nearly the same length (six of which
-    /// five fit in two threes, seven in four and three), so no row ends on a single one while another is full.
-    /// </summary>
-    public static int StripColumns(int count, double width, double least)
-    {
-        if (count <= 1) return 1;
-        var most = least > 0 && double.IsFinite(width) ? Math.Clamp((int)Math.Floor(width / least), 1, count) : count;
-        var rows = (count + most - 1) / most;
-        return (count + rows - 1) / rows;
-    }
-
     /// <summary>The least square of Home's activity grid beside Recent (4.0): it has sixteen weeks of them there.</summary>
     public const double ActivityCardCell = 13;
 

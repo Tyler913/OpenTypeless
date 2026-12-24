@@ -46,27 +46,22 @@ public static class HomeLayout
 
     // The strip of modes
 
-    /// <summary>How many modes share the strip's width. With more the strip scrolls sideways, half of the next one in sight.</summary>
-    public const int StripModes = 6;
-
-    /// <summary>How many cells a line has, how wide each is, and whether it's one line that scrolls sideways (more than <see cref="StripModes"/>).</summary>
-    public readonly record struct StripFit(int PerRow, double Cell, bool Scrolls);
+    /// <summary>How many cells a line has, and how wide each is.</summary>
+    public readonly record struct StripFit(int PerRow, double Cell);
 
     /// <summary>
     /// The strip for <paramref name="modes"/> modes in a card <paramref name="width"/> wide, where the longest name needs a cell
-    /// of <paramref name="need"/>. Up to six share the width in one line, in two lines where one is too narrow, else two and two;
-    /// more than six stand in one line that scrolls.
+    /// of <paramref name="need"/>: all in one line where they fit, else the fewest lines of nearly the same length (seven in
+    /// four and three), so none is out of sight.
     /// </summary>
     public static StripFit Strip(double width, int modes, double need)
     {
-        if (modes <= 0 || width <= 0) return new StripFit(Math.Max(1, modes), Math.Max(0, width), false);
-        if (modes > StripModes) return new StripFit(modes, Math.Max(need, width / (StripModes + 0.5)), true);
-        for (var lines = 1; lines <= 2; lines++)
-        {
-            var perRow = (modes + lines - 1) / lines;
-            if (perRow <= 2 || need * perRow <= width) return new StripFit(perRow, width / perRow, false);
-        }
-        return new StripFit(2, width / 2, false);
+        if (modes <= 1 || width <= 0) return new StripFit(1, Math.Max(0, width));
+        var fits = need > 0 ? (int)Math.Min(modes, Math.Floor(width / need)) : modes;
+        var most = Math.Max(2, fits);
+        var lines = (modes + most - 1) / most;
+        var perRow = (modes + lines - 1) / lines;
+        return new StripFit(perRow, width / perRow);
     }
 }
 

@@ -70,14 +70,42 @@ public class ModeListTests
         }
     }
 
-    /// <summary>WO-216: one dragged to its place.</summary>
     [Fact]
-    public void DropsFollowSharedCases()
+    public void DragsFollowSharedCases()
     {
-        foreach (var item in Cases("drops"))
+        foreach (var item in Cases("drags"))
         {
-            var after = ModeList.Moved((string)item!["move"]!, Named(item["modes"]), (int)item["to"]!).Select(mode => mode.Id).ToList();
+            var after = ModeList.MovedTo((string)item!["move"]!, (int)item["to"]!, Named(item["modes"])).Select(mode => mode.Id).ToList();
             Assert.True(Strings(item["expected"]).SequenceEqual(after), $"{item["name"]}: {string.Join(", ", after)}");
+        }
+    }
+
+    /// <summary>"=email": the starter's own instruction, in the language of the run.</summary>
+    private static string Instruction(string text) =>
+        text.StartsWith('=') ? CustomModes.Starters.Single(starter => starter.Id == text[1..]).Instruction : text;
+
+    [Fact]
+    public void IconsFollowSharedCases()
+    {
+        foreach (var item in Cases("icons"))
+        {
+            var mode = new CustomMode("A", "Mine", Instruction((string)item!["instruction"]!)) { Starter = (string?)item["starter"] };
+            Assert.True((string)item["icon"]! == ModeIcons.Of(mode).ToString().ToLowerInvariant(), (string)item["name"]!);
+        }
+        // Every starter has one, and a different one.
+        var icons = CustomModes.Starters.Select(starter => ModeIcons.OfStarter(starter.Id)).ToList();
+        Assert.DoesNotContain(null, icons);
+        Assert.Equal(icons.Count, icons.Distinct().Count());
+    }
+
+    [Fact]
+    public void LinesFollowSharedCases()
+    {
+        foreach (var item in Cases("lines"))
+        {
+            var mode = new CustomMode("A", "Mine", Instruction((string)item!["instruction"]!));
+            var line = (string?)item["line"] ?? CustomModes.Starters.Single(starter => starter.Id == (string)item["starter"]!).Line;
+            Assert.True(line == ModeList.LineOf(mode), (string)item["name"]!);
         }
     }
 

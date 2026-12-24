@@ -1145,7 +1145,7 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
     public bool PlaceCustomMode(string id, int to)
     {
         var modes = CustomModes;
-        var after = ModeList.Moved(id, modes, to);
+        var after = ModeList.MovedTo(id, to, modes);
         if (after.SequenceEqual(modes)) return false;
         SaveCustomModes(after, CustomModeSlots);
         return true;

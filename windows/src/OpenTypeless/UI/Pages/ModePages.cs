@@ -306,14 +306,14 @@ internal sealed class AskPage : BuiltInPage
     private readonly List<Button> _askedRows = [];
     private readonly CardRow _aboutMe;
     /// <summary>What the card shows now, so it's drawn again only when it changes.</summary>
-    private IReadOnlyList<AskedLately.Entry>? _shown;
+    private IReadOnlyList<AskedLately.Asked>? _shown;
 
     /// <summary>The questions the pictures show (<c>modes-ask-&lt;lang&gt;.png</c>), so they don't depend on what History holds; null: History's.</summary>
-    internal static IReadOnlyList<(AskedLately.Entry Entry, string Stamp)>? Sample { get; set; }
+    internal static IReadOnlyList<(AskedLately.Asked Entry, string Stamp)>? Sample { get; set; }
 
     public AskPage(SettingsWindow window) : base(window, HomeMode.Ask)
     {
-        Trial.ShowSample(ModeSamples.Ask);
+        Trial.ShowSample(ModeSamples.AskNext, after: ModeSamples.Ask);
         _asked.Accessory = History();
         _aboutMe = new CardRow { Title = AboutMeText.Heading, Help = AboutMeText.Caption };
         Runs.Add(KeyRow());
@@ -365,8 +365,9 @@ internal sealed class AskPage : BuiltInPage
     private void ShowAsked()
     {
         var entries = UISnapshots.Active ? Sample?.Select(sample => sample.Entry).ToList() ?? []
-            : AskedLately.Shown(HistoryStore.Shared.Records.Select(record =>
-                new AskedLately.Candidate(record.Id, record.Status.PruningKind(), record.Kind, record.RawText, record.Answer ?? "")));
+            : AskedLately.Questions(HistoryStore.Shared.Records.Select(record =>
+                new AskedLately.Candidate(record.Id, record.Status.PruningKind(), record.Kind, record.RawText, record.Answer, record.Date)),
+                isKept: Settings.HistoryRetention != HistoryRetention.None);
         if (_shown is { } shown && shown.SequenceEqual(entries)) return;
         _shown = entries;
         _asked.Title = entries.Count > 0 ? L("最近问过", "Asked lately") : L("可以这样问", "What to ask");
@@ -377,12 +378,11 @@ internal sealed class AskPage : BuiltInPage
         foreach (var row in _askedRows) _asked.Body.Add(row);
     }
 
-    private static string Stamp(AskedLately.Entry entry, int index) =>
-        UISnapshots.Active ? Sample![index].Stamp
-        : HistoryStore.Shared.Records.FirstOrDefault(record => record.Id == entry.Id) is { } record ? PopoverWindow.Stamp(record.Date) : "";
+    private static string Stamp(AskedLately.Asked entry, int index) =>
+        UISnapshots.Active ? Sample![index].Stamp : PopoverWindow.Stamp(entry.Date);
 
     /// <summary>A question and its answer, a line each; a press opens it in History.</summary>
-    private Button Question(AskedLately.Entry entry, string stamp)
+    private Button Question(AskedLately.Asked entry, string stamp)
     {
         var question = OneLine(entry.Question, TextRole.Body, Sheet.PrimaryBrush);
         var answer = OneLine(entry.Answer, TextRole.Detail, Sheet.SecondaryBrush);

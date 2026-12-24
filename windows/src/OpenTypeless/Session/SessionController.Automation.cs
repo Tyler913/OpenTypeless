@@ -445,8 +445,8 @@ public sealed partial class SessionController
     {
         /// <summary>Dictate: the clean-up.</summary>
         internal sealed record CleanUp : TrialKind;
-        /// <summary>Ask: a question, about nothing selected.</summary>
-        internal sealed record Question : TrialKind;
+        /// <summary>Ask: a question, about nothing selected, after the ones in <paramref name="Earlier"/>, oldest first.</summary>
+        internal sealed record Question(IReadOnlyList<AskTurn>? Earlier) : TrialKind;
         /// <summary>Edit selection: how to change <paramref name="Selected"/>.</summary>
         internal sealed record Edit(string Selected) : TrialKind;
         /// <summary>Translate: into <paramref name="Target"/>.</summary>
@@ -474,7 +474,7 @@ public sealed partial class SessionController
                 CountTrial,
                 (meter, stop) => kind is TrialKind.Edit edit
                     ? Edit(edit.Selected, words, dictation.ExtraInstructions, null, stop, meter)
-                    : Ask(words, null, dictation.ExtraInstructions, null, stop, meter: meter),
+                    : Ask(words, null, dictation.ExtraInstructions, null, stop, (kind as TrialKind.Question)?.Earlier, meter),
                 token);
             // An edit's answer is the text that takes the selection's place, or what was asked about it.
             if (kind is not TrialKind.Edit { Selected: var selected } || reply is not TrialOutcome.Answered edited) return reply;

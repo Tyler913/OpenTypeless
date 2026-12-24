@@ -1,51 +1,56 @@
 namespace TypelessCore;
 
 /// <summary>
-/// "Asked lately" on Ask's page (4.0, WO-216): the newest questions History has, with their answers; before the first one,
-/// examples of what to ask. The same as macOS' <c>AskedLately</c>, with shared cases in <c>testdata/asked-lately-cases.json</c>.
+/// "Asked lately", on Ask's page (4.0): the last questions History has, each with the start of its answer, at most
+/// <see cref="Limit"/>; none while History keeps nothing. Before the first question there are <see cref="Examples"/> of what to
+/// ask. Nothing is kept for it, sent or logged. The same as macOS' <c>AskedLately</c>; both test suites read
+/// <c>testdata/asked-lately-cases.json</c>.
 /// </summary>
 public static class AskedLately
 {
-    /// <summary>At most this many questions.</summary>
     public const int Limit = 4;
 
-    /// <summary>A History record, as far as the list looks at it.</summary>
-    /// <param name="Id">The record's ID, which a click opens in History.</param>
-    public readonly record struct Candidate(string Id, HistoryPruning.Kind Status, HistoryKind Kind, string Question, string Answer);
+    /// <summary>A History record, as far as the choice looks at it: its question is as it was said.</summary>
+    public readonly record struct Candidate(string Id, HistoryPruning.Kind Status, HistoryKind Kind, string Question, string? Answer,
+                                            DateTimeOffset Date)
+    {
+        /// <summary>Its texts aren't for a log.</summary>
+        public override string ToString() => nameof(Candidate);
+    }
 
-    /// <summary>A question as the page shows it: its text and its answer, each on one line.</summary>
-    public readonly record struct Entry(string Id, string Question, string Answer);
+    /// <summary>A question asked, on one line, and the start of its answer on another; <paramref name="Id"/> is its History record's.</summary>
+    public sealed record Asked(string Id, string Question, string Answer, DateTimeOffset Date)
+    {
+        /// <summary>Its texts aren't for a log.</summary>
+        public override string ToString() => nameof(Asked);
+    }
 
     /// <summary>
-    /// The newest <see cref="Limit"/> finished questions among <paramref name="records"/>, which are newest first: those with a
-    /// question and an answer. None where History keeps none.
+    /// The newest answered questions among <paramref name="records"/>, which are newest first; one asked again only once, as it
+    /// was asked last. <paramref name="isKept"/>: false while History keeps nothing.
     /// </summary>
-    public static List<Entry> Shown(IEnumerable<Candidate> records)
+    public static IReadOnlyList<Asked> Questions(IEnumerable<Candidate> records, bool isKept = true)
     {
-        var shown = new List<Entry>();
+        var found = new List<Asked>();
+        if (!isKept) return found;
         foreach (var record in records)
         {
             if (record.Kind != HistoryKind.Question || record.Status != HistoryPruning.Kind.Finished) continue;
-            var (question, answer) = (OneLine(record.Question), OneLine(record.Answer));
-            if (question.Length == 0 || answer.Length == 0) continue;
-            shown.Add(new Entry(record.Id, question, answer));
-            if (shown.Count == Limit) break;
+            var question = ListLine.StartOf(record.Question);
+            var answer = ListLine.StartOf(record.Answer ?? "");
+            if (question.Length == 0 || answer.Length == 0
+                || found.Any(asked => asked.Question.ToLowerInvariant() == question.ToLowerInvariant())) continue;
+            found.Add(new Asked(record.Id, question, answer, record.Date));
+            if (found.Count == Limit) break;
         }
-        return shown;
+        return found;
     }
 
-    /// <summary>What to ask, before the first question: something to know, something about the text selected, something to write.</summary>
+    /// <summary>What one might ask, in the app's language: a question of its own, one about the text selected, and one about a word.</summary>
     public static IReadOnlyList<string> Examples =>
     [
-        L("“截至”和“截止”有什么区别？", "What's the difference between “affect” and “effect”?"),
-        L("选中一封信，问：这封信的语气会不会太硬？", "Select an email and ask: does this sound too harsh?"),
-        L("怎么在表格里把两列合成一列？", "How do I join two columns in a spreadsheet?"),
+        L("怎么礼貌地推掉一个会议？", "How do I politely turn down a meeting?"),
+        L("我选中的这段文字主要说了什么？", "What are the main points of the text I selected?"),
+        L("「重要」还可以怎么说？", "What's another word for “important”?"),
     ];
-
-    /// <summary>The start of <paramref name="text"/> with its line breaks and runs of white space as one space; a line never shows more.</summary>
-    private static string OneLine(string text)
-    {
-        var start = text.Length > 400 ? text[..(char.IsHighSurrogate(text[399]) ? 399 : 400)] : text;
-        return string.Join(" ", start.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
-    }
 }

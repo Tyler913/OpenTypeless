@@ -57,6 +57,8 @@ internal sealed class TryIt : UserControl
     /// <summary>What stands in what you get: a sample or a result, the text it was made from, what it was made with
     /// (<see cref="Recipe"/>; null for a sample and in the pictures, where it's never out of date) and its line.</summary>
     private (string Said, string? Selected, string[]? Recipe, string Line)? _shown;
+    /// <summary>The question before the one in the field, and its answer (Ask): the sample's, until another question is put in alone (<see cref="Fill"/>).</summary>
+    private ModeSample? _earlier;
     /// <summary>The sample the page opened on, or was given last.</summary>
     private ModeSample? _sample;
     private bool _isResult;
@@ -149,10 +151,16 @@ internal sealed class TryIt : UserControl
     /// <summary>
     /// What stands there before a trial (<see cref="ModeSamples"/>): it follows the mode, but not over a result or a text that's
     /// been typed. Null, for a mode with nothing to show yet: the last dictation as it was said, and where its result will be.
+    /// <paramref name="after"/>: the question before it (Ask), and its answer.
     /// </summary>
-    public void ShowSample(ModeSample? sample)
+    public void ShowSample(ModeSample? sample, ModeSample? after = null)
     {
         if (_isResult || _running is not null) return;
+        if (_sample is null && after is not null)
+        {
+            _earlier = after;
+            _stage.Earlier = (after.Said, after.Got);
+        }
         // The first one: the page opens on it.
         var untouched = _sample is null ? _said.Text.Length == 0 : Said == _sample.Said && (_selected is null || Lines(_selected) == _sample.Selected);
         if (_sample == sample && _sample is not null) return;
@@ -162,7 +170,7 @@ internal sealed class TryIt : UserControl
         if (_selected is not null) _selected.Text = _sample.Selected ?? "";
         _said.Text = _sample.Said;
         _got.Inlines.Clear();
-        _got.Text = _sample.Got.Length > 0 ? _sample.Got : L("试一下，结果会显示在这里。", "Try it: what you get shows here.");
+        _got.Text = _sample.Got.Length > 0 ? _sample.Got : NothingYet;
         _answer = _sample.Got;
         ClearMarks();
         Update();
@@ -188,10 +196,26 @@ internal sealed class TryIt : UserControl
         _room.Visibility = _room.Children.Count > 0 && !_isResult ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    /// <summary>Puts <paramref name="question"/> in the field, to ask (Ask's examples), and the keyboard in it.</summary>
+    private static string NothingYet => L("试一下，结果会显示在这里。", "Try it, and the result shows here.");
+
+    /// <summary>
+    /// Puts <paramref name="question"/> in the field alone, to try (Ask's examples, the last dictation), and the keyboard in it: no
+    /// question before it, no sample's result.
+    /// </summary>
     public void Fill(string question)
     {
         Stop();
+        _earlier = null;
+        _stage.Earlier = null;
+        _isResult = false;
+        _sample = new ModeSample(question, "", _selected is { } box ? Lines(box) : null);
+        _shown = (question, _sample.Selected, null, "");
+        _answer = "";
+        _got.Inlines.Clear();
+        _got.Text = NothingYet;
+        ClearMarks();
+        _stage.Note = null;
+        _stage.State = StageState.Sample;
         _said.Text = question;
         _said.Focus(FocusState.Programmatic);
         _said.SelectionStart = question.Length;
@@ -200,9 +224,13 @@ internal sealed class TryIt : UserControl
     /// <summary>The newest dictation as it was said, or the page's own sentence. The pictures don't depend on what History holds.</summary>
     private static string FirstText() => UISnapshots.Active ? UiLines.TrialSampleRaw : LastDictation ?? UiLines.TrialSampleRaw;
 
-    private static string? LastDictation =>
-        TrySample.Text(HistoryStore.Shared.Records.Select(r => new TrySample.Candidate(r.Status.PruningKind(), r.Kind, r.RawText)), "")
-            is { Length: > 0 } last ? last : null;
+    private static string? LastDictation => TrySample.Text(Candidates, "") is { Length: > 0 } last ? last : null;
+
+    /// <summary>What went in for it, which is what one would select and change (Edit selection).</summary>
+    private static string? LastInsertion => TrySample.Selection(Candidates, "") is { Length: > 0 } last ? last : null;
+
+    private static IEnumerable<TrySample.Candidate> Candidates =>
+        HistoryStore.Shared.Records.Select(r => new TrySample.Candidate(r.Status.PruningKind(), r.Kind, r.RawText, r.OutputText));
 
     // MARK: What clean-up changed
 
@@ -310,8 +338,8 @@ internal sealed class TryIt : UserControl
     private SessionController.TrialKind? Kind => _builtIn switch
     {
         HomeMode.Dictate => new SessionController.TrialKind.CleanUp(),
-        HomeMode.Ask => new SessionController.TrialKind.Question(),
-        HomeMode.EditSelection => _selected is { } box && TrySample.Selection(Lines(box)) is { } text ? new SessionController.TrialKind.Edit(text) : null,
+        HomeMode.Ask => new SessionController.TrialKind.Question(_earlier is { } before ? [new AskTurn(before.Said, before.Got)] : null),
+        HomeMode.EditSelection => _selected is { } box && Lines(box).Trim() is { Length: > 0 } text ? new SessionController.TrialKind.Edit(text) : null,
         HomeMode.Translate => _settings.ChosenTranslationTarget is { } target ? new SessionController.TrialKind.Translation(target) : null,
         _ => Mode is { } mode ? new SessionController.TrialKind.Own(mode) : null,
     };
@@ -338,7 +366,7 @@ internal sealed class TryIt : UserControl
         }
         return _builtIn switch
         {
-            HomeMode.Ask => [.. request, dictation.ExtraInstructions, about.Name, about.SignOff, about.Work],
+            HomeMode.Ask => [.. request, _earlier?.Said ?? "", dictation.ExtraInstructions, about.Name, about.SignOff, about.Work],
             HomeMode.EditSelection => [.. request, dictation.ExtraInstructions, _selected is { } box ? Lines(box) : ""],
             HomeMode.Translate => [.. request, dictation.ExtraInstructions, _settings.ChosenTranslationTarget?.Id ?? ""],
             _ => [.. request, dictation.EffectiveStrength.ToString(), dictation.ExtraInstructions],
@@ -377,13 +405,16 @@ internal sealed class TryIt : UserControl
             }
             return _keyLink;
         }
-        // Said to be written down, so not to Ask or for an edit.
-        if (_builtIn is HomeMode.Ask or HomeMode.EditSelection || !string.IsNullOrWhiteSpace(_said.Text) || UISnapshots.Active || LastDictation is null) return null;
+        // Said to be written down, so not to Ask; Edit selection takes it as the text selected.
+        var edits = _selected is not null;
+        if (_builtIn == HomeMode.Ask || UISnapshots.Active || !string.IsNullOrWhiteSpace((_selected ?? _said).Text)
+            || (edits ? LastInsertion : LastDictation) is null) return null;
         if (_last is null)
         {
             _last = Sheet.Link(L("用上一次听写", "Use your last dictation"), () =>
             {
-                if (LastDictation is { } text) Fill(text);
+                if (_selected is { } box) box.Text = LastInsertion ?? "";
+                else if (LastDictation is { } text) Fill(text);
             });
             _last.HorizontalAlignment = HorizontalAlignment.Left;
         }

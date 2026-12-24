@@ -25,6 +25,11 @@ public static class ModeSamples
         L("鸡蛋煮几分钟是溏心的？", "How long do I boil an egg so it stays soft?"),
         L("水开后煮六分钟左右。", "About six minutes, from when the water boils."));
 
+    /// <summary>Ask's next question, and its answer (4.0): Ask goes on from what was asked before.</summary>
+    public static ModeSample AskNext => new(
+        L("刚从冰箱里拿出来的呢？", "And straight from the fridge?"),
+        L("多煮一分钟，七分钟左右。", "One minute more, so about seven."));
+
     /// <summary>Edit selection: the text selected, how to change it, and the text after.</summary>
     public static ModeSample Edit => new(
         L("语气友好一点", "Make it friendlier"),
@@ -73,6 +78,13 @@ public static class ModeSamples
             if (Shown(pair) is { Said.Length: > 0, Got.Length: > 0 } sample) return sample;
         return starter is null ? null : Shown(new ModeExample(starter.Said, starter.Got));
     }
+
+    /// <summary>
+    /// A mode of the speaker's own on the stage (4.0), whose said side is the field a trial starts with: its first complete
+    /// example, else <paramref name="starter"/>, the sample of the starter it was made from, both whole; null without either.
+    /// </summary>
+    public static ModeSample? Tried(IEnumerable<ModeExample>? examples, ModeSample? starter) =>
+        ModeExamples.Sent(examples).FirstOrDefault() is { } first ? new ModeSample(first.Said, first.Wanted) : starter;
 
     /// <summary>
     /// <paramref name="pair"/> as the page has room for it: what's said on one line, and of the result's lines that have

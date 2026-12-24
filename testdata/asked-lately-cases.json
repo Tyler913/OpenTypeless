@@ -1,10 +1,26 @@
 {
-  "comment": "WO-216: Asked lately on Ask's page. `records` are newest first: `status` is HistoryPruning's kind, `kind` HistoryKind's. `expected`: id, question, answer as shown.",
-  "lists": [
-    {"name": "nothing in History", "records": [], "expected": []},
-    {"name": "only questions", "records": [{"id": "1", "status": "finished", "kind": "dictation", "question": "hello", "answer": ""}, {"id": "2", "status": "finished", "kind": "question", "question": "What is this?", "answer": "A test."}, {"id": "3", "status": "finished", "kind": "edit", "question": "shorter", "answer": "Short."}], "expected": [["2", "What is this?", "A test."]]},
-    {"name": "four at most, the newest", "records": [{"id": "1", "status": "finished", "kind": "question", "question": "Q1", "answer": "A1"}, {"id": "2", "status": "finished", "kind": "question", "question": "Q2", "answer": "A2"}, {"id": "3", "status": "finished", "kind": "question", "question": "Q3", "answer": "A3"}, {"id": "4", "status": "finished", "kind": "question", "question": "Q4", "answer": "A4"}, {"id": "5", "status": "finished", "kind": "question", "question": "Q5", "answer": "A5"}, {"id": "6", "status": "finished", "kind": "question", "question": "Q6", "answer": "A6"}], "expected": [["1", "Q1", "A1"], ["2", "Q2", "A2"], ["3", "Q3", "A3"], ["4", "Q4", "A4"]]},
-    {"name": "none without an answer, or still under way", "records": [{"id": "1", "status": "inProgress", "kind": "question", "question": "Half", "answer": "Hal"}, {"id": "2", "status": "failed", "kind": "question", "question": "Lost", "answer": ""}, {"id": "3", "status": "finished", "kind": "question", "question": "Silent", "answer": " "}, {"id": "4", "status": "finished", "kind": "question", "question": "Heard", "answer": "Yes."}], "expected": [["4", "Heard", "Yes."]]},
-    {"name": "on one line each", "records": [{"id": "1", "status": "finished", "kind": "question", "question": " Which\n one? ", "answer": "First:\n\n- this\n- that"}], "expected": [["1", "Which one?", "First: - this - that"]]}
+  "_comment": "4.0: Ask's page, asked lately (AskedLately). records are newest first: status is HistoryPruning's kind, kind HistoryKind's. kept: false while History keeps nothing. expected: the questions shown, each [id, question, answer], both on one line. times repeats the records with an ID each.",
+  "cases": [
+    {"name": "a question and its answer", "kept": true,
+     "records": [{"id": "1", "status": "finished", "kind": "question", "question": "What does tuple mean?", "answer": "A fixed list of values."}],
+     "expected": [["1", "What does tuple mean?", "A fixed list of values."]]},
+    {"name": "only questions", "kept": true,
+     "records": [{"id": "1", "status": "finished", "kind": "dictation", "question": "hello", "answer": null}, {"id": "2", "status": "finished", "kind": "edit", "question": "shorter", "answer": "no"}, {"id": "3", "status": "finished", "kind": "question", "question": "Why?", "answer": "Because."}],
+     "expected": [["3", "Why?", "Because."]]},
+    {"name": "only answered ones", "kept": true,
+     "records": [{"id": "1", "status": "inProgress", "kind": "question", "question": "And now?", "answer": null}, {"id": "2", "status": "finished", "kind": "question", "question": "Lost?", "answer": " "}, {"id": "3", "status": "cancelled", "kind": "question", "question": "Stop?", "answer": "Stopped."}, {"id": "4", "status": "finished", "kind": "question", "question": " ", "answer": "Nothing."}],
+     "expected": []},
+    {"name": "at most four, the newest", "kept": true,
+     "records": [{"id": "1", "status": "finished", "kind": "question", "question": "One?", "answer": "1"}, {"id": "2", "status": "finished", "kind": "question", "question": "Two?", "answer": "2"}, {"id": "3", "status": "finished", "kind": "question", "question": "Three?", "answer": "3"}, {"id": "4", "status": "finished", "kind": "question", "question": "Four?", "answer": "4"}, {"id": "5", "status": "finished", "kind": "question", "question": "Five?", "answer": "5"}],
+     "expected": [["1", "One?", "1"], ["2", "Two?", "2"], ["3", "Three?", "3"], ["4", "Four?", "4"]]},
+    {"name": "asked twice, shown once", "kept": true,
+     "records": [{"id": "2", "status": "finished", "kind": "question", "question": "What time is it in Tokyo?", "answer": "Nine."}, {"id": "1", "status": "finished", "kind": "question", "question": "what time is it in tokyo?", "answer": "Eight."}],
+     "expected": [["2", "What time is it in Tokyo?", "Nine."]]},
+    {"name": "an answer of several lines on one", "kept": true,
+     "records": [{"id": "1", "status": "finished", "kind": "question", "question": "Undo a commit?", "answer": "Run this:\n\n- git reset HEAD~1\nYour changes stay."}],
+     "expected": [["1", "Undo a commit?", "Run this: git reset HEAD~1 · Your changes stay."]]},
+    {"name": "History keeps nothing", "kept": false,
+     "records": [{"id": "1", "status": "finished", "kind": "question", "question": "Why?", "answer": "Because."}],
+     "expected": []}
   ]
 }

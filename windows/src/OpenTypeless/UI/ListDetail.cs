@@ -82,6 +82,9 @@ internal sealed class ListDetail : Grid
     /// <summary>Gives the chosen row the keyboard, as the list comes back.</summary>
     public Action? FocusList { get; set; }
 
+    /// <summary>Whether Esc is something else's now: a key being recorded.</summary>
+    public Func<bool>? TakesEscape { get; set; }
+
     /// <summary>
     /// While they go one at a time, whether the detail is the one shown. Setting it moves no focus: for the page's start, and
     /// what it's asked to open; <see cref="ShowDetail"/> and <see cref="ShowList"/> are for what the user does.
@@ -120,8 +123,8 @@ internal sealed class ListDetail : Grid
     {
         page.KeyDown += (_, e) =>
         {
-            if (!Panes.OneAtATime || !_detailAlone) return;
-            if (e.Key is not (VirtualKey.Escape or VirtualKey.GoBack)) return;
+            if (e.Handled || !Panes.OneAtATime || !_detailAlone) return;
+            if (e.Key is not (VirtualKey.Escape or VirtualKey.GoBack) || TakesEscape?.Invoke() == true) return;
             ShowList();
             e.Handled = true;
         };
@@ -133,6 +136,13 @@ internal sealed class ListDetail : Grid
             e.Handled = true;
         };
         page.KeyboardAccelerators.Add(back);
+        // Handled or not: a field takes the press before the page sees it.
+        page.AddHandler(PointerPressedEvent, new PointerEventHandler((_, e) =>
+        {
+            if (!Panes.OneAtATime || !_detailAlone || !e.GetCurrentPoint(page).Properties.IsXButton1Pressed) return;
+            ShowList();
+            e.Handled = true;
+        }), true);
     }
 
     /// <summary>Lays the panes out for <paramref name="width"/>: the list at its width beside the detail, or one of them across it.</summary>

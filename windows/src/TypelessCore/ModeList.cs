@@ -108,14 +108,24 @@ public static class ModeList
     }
 
     /// <summary>
-    /// <paramref name="modes"/> with the mode <paramref name="id"/> at the place <paramref name="to"/> of the list that comes out
-    /// (0 the first), as a drag drops it (4.0, WO-216); a place past an end is that end. As they are for a mode that isn't there.
-    /// macOS: <c>moved(id, to:)</c>.
+    /// <paramref name="modes"/> with the mode <paramref name="id"/> dragged to the place <paramref name="index"/> in the list
+    /// after it (4.0), the first or the last for one past an end, the others in their order; as they are when none is
+    /// <paramref name="id"/>. macOS: <c>moved(_:to:in:)</c>.
     /// </summary>
-    public static List<CustomMode> Moved(string id, IReadOnlyList<CustomMode> modes, int to)
+    public static List<CustomMode> MovedTo(string id, int index, IReadOnlyList<CustomMode> modes)
     {
-        var index = IndexOf(id, modes);
-        return index < 0 ? modes.ToList() : Moved(id, Math.Clamp(to, 0, modes.Count - 1) - index, modes);
+        var from = IndexOf(id, modes);
+        return from < 0 ? modes.ToList() : Moved(id, Math.Clamp(index, 0, modes.Count - 1) - from, modes);
+    }
+
+    /// <summary>
+    /// What <paramref name="mode"/> does, in the list's one line under its name (4.0): its starter's line while the instruction
+    /// is still the starter's, in the app's language; else the instruction, its start on one line.
+    /// </summary>
+    public static string LineOf(CustomMode mode)
+    {
+        var own = CustomModes.TrimmedInstruction(mode.Instruction);
+        return CustomModes.Starters.FirstOrDefault(starter => starter.Instruction == own)?.Line ?? ListLine.StartOf(own);
     }
 
     private static int IndexOf(string id, IReadOnlyList<CustomMode> modes)

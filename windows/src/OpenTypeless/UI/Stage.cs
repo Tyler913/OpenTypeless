@@ -63,6 +63,9 @@ internal class Stage : UserControl
     private readonly TextBlock _line = Ui.Text("", TextRole.Detail, Sheet.SecondaryBrush, wrap: true);
     private readonly TextBlock _problem = Ui.Text("", TextRole.Body, Sheet.PrimaryBrush, wrap: true);
     private readonly TextBlock _note = Ui.Text("", TextRole.Body, Sheet.PrimaryBrush, wrap: true);
+    /// <summary>The question before this one and its answer (<see cref="Earlier"/>), collapsed while there's none.</summary>
+    private readonly TextBlock _earlierSaid = Said("");
+    private readonly TextBlock _earlierGot = Text("");
     private readonly FrameworkElement _got;
     private readonly Grid _problemRow;
     private readonly Grid _noteRow;
@@ -85,6 +88,7 @@ internal class Stage : UserControl
     {
         IsTabStop = false;
         _got = got;
+        _earlierSaid.Visibility = _earlierGot.Visibility = Visibility.Collapsed;
         _hintHolder = new Grid { Children = { _hint, _ring } };
         _problem.IsTextSelectionEnabled = _note.IsTextSelectionEnabled = true;
         _problemRow = Noted(_problem);
@@ -101,9 +105,11 @@ internal class Stage : UserControl
         var heading = framed ? 20 : Space.L;
         var sides = new StageSides(framed,
             Heading(_saidLabel, heading, framed, Bar(3, 7, Brand.VoiceFillBrush), Bar(3, 14, Brand.VoiceFillBrush), Bar(3, 10, Brand.VoiceFillBrush)),
+            _earlierSaid,
             said,
             new FootPanel(button, _hintHolder, Space.M, spreads: false),
             Heading(_gotLabel, heading, false, Bar(2, 16, Brand.CaretBrush)),
+            _earlierGot,
             written,
             _gotFoot);
         if (framed)
@@ -132,6 +138,20 @@ internal class Stage : UserControl
 
     /// <summary>The name over what's written: <see cref="GotLabel"/>, or "Answer".</summary>
     public string GotTitle { set => _gotLabel.Text = value; }
+
+    /// <summary>
+    /// What was asked before what stands on the stage, and its answer (Ask's page): a line of its own over the two sides' words, so
+    /// each answer starts where its question does. Null: none.
+    /// </summary>
+    public (string Said, string Got)? Earlier
+    {
+        set
+        {
+            _earlierSaid.Text = value?.Said ?? "";
+            _earlierGot.Text = value?.Got ?? "";
+            _earlierSaid.Visibility = _earlierGot.Visibility = Shown(value is not null);
+        }
+    }
 
     /// <summary>Something to press where the hint stands, instead of it ("Groq has no API key yet ›"). Null: the hint.</summary>
     public FrameworkElement? InsteadOfHint
@@ -328,29 +348,37 @@ internal class Stage : UserControl
         };
         ScrollViewer.SetVerticalScrollBarVisibility(field, ScrollBarVisibility.Auto);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(field, name);
+        Bare(field, Sheet.Secondary);
+        return field;
+    }
+
+    /// <summary>
+    /// A field that looks like the text in it, <paramref name="ink"/> its colour: a fill only while it's pointed at or typed in (what's
+    /// said on the stage, a mode's name and instruction). High contrast keeps the system's own edge and colours.
+    /// </summary>
+    internal static void Bare(TextBox field, (uint Light, uint Dark) ink)
+    {
         if (Brand.HighContrast)
         {
-            // The system's own edge and colours.
             field.ClearValue(Control.BorderThicknessProperty);
             field.ClearValue(Control.ForegroundProperty);
-            return field;
+            return;
         }
         foreach (var (key, theme) in new[] { ("Light", ElementTheme.Light), ("Dark", ElementTheme.Dark) })
         {
             var clear = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
             var touched = new SolidColorBrush(Brand.Of(Brand.Ink, theme)) { Opacity = 0.05 };
-            var quiet = new SolidColorBrush(Brand.Of(Sheet.Secondary, theme));
+            var text = new SolidColorBrush(Brand.Of(ink, theme));
             field.Resources.ThemeDictionaries[key] = new ResourceDictionary
             {
                 ["TextControlBackground"] = clear,
                 ["TextControlBackgroundPointerOver"] = touched,
                 ["TextControlBackgroundFocused"] = touched,
-                ["TextControlForeground"] = quiet,
-                ["TextControlForegroundPointerOver"] = quiet,
-                ["TextControlForegroundFocused"] = quiet,
+                ["TextControlForeground"] = text,
+                ["TextControlForegroundPointerOver"] = text,
+                ["TextControlForegroundFocused"] = text,
             };
         }
-        return field;
     }
 
     /// <summary>The stage's one button, "Try it": ink, the height and corners of a sheet's buttons. macOS: <c>StageButtonStyle</c>.</summary>
@@ -438,13 +466,15 @@ internal static class StageWash
 
 /// <summary>
 /// The stage's two sides beside each other, or one over the other where the card is narrow (<see cref="StageLayout"/>): the
-/// heading, the words and the foot of what's said, then of what's written. A foot with nothing in it takes no room. Beside each
-/// other the feet stand on one line under the taller side; one over the other each stands under its own words.
+/// heading, what came before, the words and the foot of what's said, then of what's written. One with nothing in it takes no room.
+/// Beside each other the feet stand on one line under the taller side; one over the other each stands under its own words.
 /// </summary>
 internal sealed class StageSides : Panel
 {
+    /// <summary>A side's parts: the heading, what came before, the words, the foot.</summary>
+    private const int Rows = 4;
     private readonly bool _framed;
-    private readonly Windows.Foundation.Rect[] _places = new Windows.Foundation.Rect[6];
+    private readonly Windows.Foundation.Rect[] _places = new Windows.Foundation.Rect[2 * Rows];
 
     public StageSides(bool framed, params FrameworkElement[] parts)
     {
@@ -469,26 +499,38 @@ internal sealed class StageSides : Panel
     private double Beside(StageLayout.Sides split)
     {
         // The rule after "What you say" runs on to just before the caret.
-        double[] widths = [split.Said + StageLayout.Gap - Space.S, split.Said, split.Said, split.Got, split.Got, split.Got];
-        var heights = new double[6];
-        for (var i = 0; i < 6; i++) heights[i] = Tall(i, widths[i]);
-        var words = Math.Max(heights[0], heights[3]) + Space.S;
-        var foot = words + Math.Max(heights[1], heights[4]) + 20;
-        double[] tops = [0, words, foot, 0, words, foot];
-        for (var i = 0; i < 6; i++) _places[i] = new(i < 3 ? 0 : split.Said + StageLayout.Gap, tops[i], widths[i], heights[i]);
-        var feet = Math.Max(heights[2], heights[5]);
-        return feet > 0 ? foot + feet : foot - 20;
+        double Width(int index) => index == 0 ? split.Said + StageLayout.Gap - Space.S : index < Rows ? split.Said : split.Got;
+        var heights = new double[2 * Rows];
+        for (var i = 0; i < heights.Length; i++) heights[i] = Tall(i, Width(i));
+        // A row's two parts start on one line, and the next row under the taller of them.
+        double Row(int row) => Math.Max(heights[row], heights[row + Rows]);
+        var before = Row(0) + Space.S;
+        var words = before + (Row(1) > 0 ? Row(1) + Space.L : 0);
+        var foot = words + Row(2) + 20;
+        double[] tops = [0, before, words, foot];
+        for (var i = 0; i < heights.Length; i++) _places[i] = new(i < Rows ? 0 : split.Said + StageLayout.Gap, tops[i % Rows], Width(i), heights[i]);
+        return Row(3) > 0 ? foot + Row(3) : foot - 20;
     }
 
     private double Stacked(double width)
     {
-        // Over each part: a heading's room from the side before it, the words' from their heading, a foot's from its words.
-        double[] gaps = _framed ? [0, Space.S, Space.M, 20, Space.S, Space.M] : [0, Space.XS, Space.S, Space.M, Space.XS, Space.S];
+        var (heading, foot, side) = _framed ? (Space.S, Space.M, 20.0) : (Space.XS, Space.S, Space.M);
         var y = 0.0;
-        for (var i = 0; i < 6; i++)
+        for (var i = 0; i < _places.Length; i++)
         {
             var tall = Tall(i, width);
-            if (tall > 0) y += gaps[i];
+            if (tall > 0)
+            {
+                // Over each part: a heading's room from the side before it, the words' from their heading or what came before
+                // them, a foot's from its words.
+                y += (i % Rows) switch
+                {
+                    0 => i == 0 ? 0 : side,
+                    1 => heading,
+                    2 => _places[i - 1].Height > 0 ? Space.M : heading,
+                    _ => foot,
+                };
+            }
             _places[i] = new(0, y, width, tall);
             y += tall;
         }

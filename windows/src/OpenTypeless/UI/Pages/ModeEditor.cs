@@ -103,7 +103,7 @@ internal sealed class ModeEditor : UserControl
             BorderThickness = new Thickness(0),
             CornerRadius = new CornerRadius(Sheet.ControlRadius),
             Padding = new Thickness(Space.S, Space.XS, Space.S, Space.XS),
-            // Its text where a built-in mode's name stands, the fill round it past it; as wide as the name.
+            // Its text where the name of a built-in mode stands, the fill round it past it; as wide as the name.
             Margin = new Thickness(-Space.S, 0, 0, 0),
             MinWidth = NameMinWidth,
             MinHeight = ModePage.HeadHeight,

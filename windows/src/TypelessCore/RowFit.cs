@@ -175,6 +175,20 @@ public static class RowFit
     public static double TileWidth(double width, int columns) =>
         Math.Max(0, (width - TileGap * Math.Max(0, columns - 1)) / Math.Max(1, columns));
 
+    /// <summary>The least square of Home's activity grid beside Recent (4.0): it has sixteen weeks of them there.</summary>
+    public const double ActivityCardCell = 13;
+
+    /// <summary>
+    /// The weeks and the square of Home's activity grid (4.0): as many weeks as its width has room for at
+    /// <see cref="ActivityCardCell"/>, up to a year, and the square as big as those weeks allow, so the grid reaches both edges.
+    /// </summary>
+    public static (int Weeks, double Cell) ActivityCard(double width)
+    {
+        var available = Math.Max(0, width - ActivityLabelWidth);
+        var weeks = ActivityWeeks(ActivityCardCell, available);
+        return (weeks, Math.Clamp(ActivityCell(weeks, available), 0, ActivityMaxCell));
+    }
+
     // Home's activity grid (WO-139)
 
     /// <summary>Between two squares of Home's activity grid, across and down.</summary>

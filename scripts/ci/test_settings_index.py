@@ -33,7 +33,7 @@ CS_INDEX = os.path.join(ROOT, "windows", "src", "TypelessCore", "SettingsIndex.c
 SWIFT_UI = os.path.join(ROOT, "macos", "Sources", "OpenTypeless")
 CS_UI = os.path.join(ROOT, "windows", "src", "OpenTypeless", "UI")
 
-PAGES = {"home", "history", "keys", "recording", "words", "style", "apps", "ai", "general"}
+PAGES = {"home", "history", "modes", "words", "words/you", "apps", "settings/general", "settings/recording", "settings/ai"}
 PLATFORMS = {"both": "both", "macos": "macOS", "windows": "windows"}
 
 ENTRY = re.compile(
@@ -174,31 +174,31 @@ class Parser(unittest.TestCase):
 
     SWIFT = '\n'.join([
         '    public static let entries: [Entry] = [',
-        '        page("general", ("通用", "General"), "settings, 设置", .both),',
-        '        section("general", ("权限", "Permissions"), "privacy", .both),',
-        '        row("general", ("权限", "Permissions"), ("辅助功能", "Accessibility"), "", .macOS)',
+        '        page("settings/general", ("通用", "General"), "settings, 设置", .both),',
+        '        section("settings/general", ("权限", "Permissions"), "privacy", .both),',
+        '        row("settings/general", ("权限", "Permissions"), ("辅助功能", "Accessibility"), "", .macOS)',
         '    ]',
         '    private static func page(_ page: String, _ title: (String, String)) -> Entry {',
     ])
     CS = '\n'.join([
-        '        Page("general", ("通用", "General"), "settings, 设置", Platform.Both),',
-        '        Section("general", ("权限", "Permissions"), "privacy", Platform.Both),',
-        '        Row("general", ("权限", "Permissions"), ("辅助功能", "Accessibility"), "", Platform.MacOS),',
+        '        Page("settings/general", ("通用", "General"), "settings, 设置", Platform.Both),',
+        '        Section("settings/general", ("权限", "Permissions"), "privacy", Platform.Both),',
+        '        Row("settings/general", ("权限", "Permissions"), ("辅助功能", "Accessibility"), "", Platform.MacOS),',
     ])
 
     def test_both_forms_read_the_same(self):
         swift, cs = parse_index(self.SWIFT), parse_index(self.CS)
         self.assertEqual(3, len(swift))
         self.assertEqual(swift, cs)
-        self.assertEqual(("page", "general", (("通用", "General"),), ("settings", "设置"), "both"), swift[0])
-        self.assertEqual(("row", "general", (("权限", "Permissions"), ("辅助功能", "Accessibility")), (), "macOS"), swift[2])
+        self.assertEqual(("page", "settings/general", (("通用", "General"),), ("settings", "设置"), "both"), swift[0])
+        self.assertEqual(("row", "settings/general", (("权限", "Permissions"), ("辅助功能", "Accessibility")), (), "macOS"), swift[2])
 
     def test_a_function_definition_is_not_an_entry(self):
         self.assertEqual(3, len(parse_index(self.SWIFT)))
 
     def test_a_line_it_cant_read_is_an_error(self):
         with self.assertRaises(IndexError_):
-            parse_index('        row("general", ("权限", "Permissions"), "no row title", .both),')
+            parse_index('        row("settings/general", ("权限", "Permissions"), "no row title", .both),')
         with self.assertRaises(IndexError_):
             parse_index('        page("nowhere", ("无", "Nowhere"), "", .both),')
         with self.assertRaises(IndexError_):

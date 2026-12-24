@@ -18,16 +18,16 @@ Each must be as wide as the page's `narrow-*` picture and differ from it, so a c
 Finding a setting (WO-22) is captured too: `search-<lang>` (Recording & text behind the sidebar's search with its
 results) and `landed-<lang>` (Recording & text landed on Microphone › Input device, in the middle of the page, its
 highlight held; WO-100), which must differ from the page's first screen as a `bottom-*` picture must, so a landing that
-didn't scroll fails, and, where the scenario has `bottom-<lang>-recording`, from the page's end the same way, so a
+didn't scroll fails, and, where the scenario has `bottom-<lang>-settings-recording`, from the page's end the same way, so a
 landing that only scrolled to the end fails too. A macOS `--live` run takes both from the real Settings window (WO-26):
 the query typed into the sidebar's search field while it has the focus, and the landing; its `landed-*` is compared
-with its own `settings-*-recording` the same way.
+with its own `settings-*-settings-recording` the same way.
 
 A macOS `--live` run is also checked for active windows: in each Settings picture the close button must be red, as it is
 in the key window of the active app (grey means the window was captured in the background). It also captures Home and
 History at the minimum and wide from the real window (round 9, WO-42), checked like the off-screen ones.
 
-AI providers is also captured with clean-up on a provider that has no key (`warning-<lang>-ai`, at the default size,
+AI providers is also captured with clean-up on a provider that has no key (`warning-<lang>-settings-ai`, at the default size,
 not in a live run; round 9, WO-42), so the pipeline's warning is seen beside a step that is set up. It must be the size
 of the page's `settings-*` picture.
 
@@ -105,7 +105,7 @@ is PROMPT_MIN to PROMPT_MAX to the field's fill. The colour in the code says not
 in that column) is at least HELP_MIN.
 
 One line (WO-223): the texts that have the room for one line and once took two (ONE_LINE), by the height of their
-rectangles in `textrects.txt`: the panel's "Fn + ⇧ → Englisch", and a mode's name in the panel and on Keys & modes.
+rectangles in `textrects.txt`: the panel's "Fn + ⇧ → Englisch", and a mode's name in the panel and on Modes.
 """
 import argparse
 import fnmatch
@@ -115,27 +115,36 @@ import sys
 
 from PIL import Image, ImageChops, ImageStat
 
-# The Settings pages (WO-100: in the sidebar's order, History last as before). 3.14 and earlier had general (now split
-# into Recording & text and General), shortcut (keys), providers and models (ai) and style (words and style).
-PAGES = ("home", "keys", "recording", "words", "style", "apps", "ai", "general", "history")
-# How each settings page lays out (WO-101): two columns where its halves are peers, else one. Home and History lay
-# themselves out and aren't listed.
-TWO_COLUMN_PAGES = ("keys", "recording", "general")
-SINGLE_PAGES = ("words", "style", "apps", "ai")
+# The settings window's pages as their pictures name them (WO-217: SettingsPage.id, PictureName): the sidebar's places in
+# their order, History last as before, and for Words and Settings each tab ("words-you", "settings-ai").
+PAGES = ("home", "modes", "words", "words-you", "apps", "settings-general", "settings-recording", "settings-ai", "history")
+# How each settings page lays out (WO-101): two columns where its halves are peers, else one. Home, Modes and
+# History lay themselves out and aren't listed.
+TWO_COLUMN_PAGES = ("settings-recording", "settings-general")
+SINGLE_PAGES = ("apps",)
+# 4.0's pages of pairs under a stage: macOS draws them in one column whose pairs are as tall as each other (`SheetPairs`),
+# Windows in its two-column panel, which keeps the column rule.
+PAIRED_PAGES = ("words", "words-you", "settings-ai")
 LAYOUT_FILE = "layout.txt"
 COLUMN_RATIO_MAX = 2.5  # Sheet.columnRatioMax / Sheet.ColumnRatioMax
-# The cut gate's baseline (WO-100): a picture named after a page 3.14 had is compared as each page its rows went to, so
-# the first run after the regrouping compares the old pictures with the new ones.
+# The cut gate's baseline (WO-100, WO-217): a picture named after a page an earlier version had is compared as each page its
+# rows went to, so the first run after a regrouping compares the old pictures with the new ones, and a page renamed isn't
+# taken for a page of new cuts.
 BASELINE_RENAMES = {
-    "general": ("general", "recording", "keys"),
-    "shortcut": ("keys",),
-    "providers": ("ai",),
-    "models": ("ai",),
-    "style": ("words", "style", "keys"),
+    # 3.15 to 3.25.
+    "keys": ("modes",),
+    "recording": ("settings-recording",),
+    "ai": ("settings-ai",),
+    # 3.14 and earlier; General and Style were later pages' names too.
+    "general": ("settings-general", "settings-recording", "modes"),
+    "shortcut": ("modes",),
+    "providers": ("settings-ai",),
+    "models": ("settings-ai",),
+    "style": ("words-you", "words", "modes"),
 }
 # The README's live pictures that WO-100 renamed (scripts/readme_images.py takes models.png from
 # `opening-<lang>-models.png`): the live run also captures the page under its old name.
-README_ALIASES = {"ai": "models"}
+README_ALIASES = {"settings-ai": "models"}
 HUD_STATES = ("recording", "working", "copied", "learned", "spending", "check", "error", "preview", "top", "nosound",
               "answer", "answer-long", "answer-followup", "answer-followup-listening", "finishing", "custom", "mode")
 
@@ -181,30 +190,30 @@ MAC_HEIGHTS = {"default": OPENING_HEIGHT, "settings": 660, "bottom": 660, "narro
 FIND_PICTURES = ("search", "landed")
 # The page the landing is on, compared with its first screen and its end (WO-100: General's landing moved with
 # Microphone).
-LANDED_PAGE = "recording"
+LANDED_PAGE = "settings-recording"
 MAC_FIND_HEIGHT = 660
 
 # The pages long enough to have something below the fold, captured at the default size scrolled to their end
 # (`bottom-*`), right after their `settings-*` picture, in these languages (light and dark, every off-screen scenario of
 # the language; not a live run). German is the longest language for most keys, so its pages are the longest.
-BOTTOM_PAGES = ("keys", "recording", "apps", "ai")  # Style and General (WO-100) and Words (3.22.0) fit one screen
+BOTTOM_PAGES = ("modes", "settings-recording", "apps", "settings-ai")  # You, General and Words fit one screen
 BOTTOM_LANGUAGES = ("en", "de")
 # The least mean absolute difference (0-255) between a `bottom-*` picture and its `settings-*` picture, in grey, for
 # the scroll to count: an unscrolled capture of the same page differs by a fraction of this (a caret, a hover).
 BOTTOM_DIFFERENCE = 2.0
 
-# General's links (on Keys & modes until WO-105), at the minimum size, scrolled so the disclosure's header (and its count) is at the top
-# (`links-<lang>.png`, right after `narrow-<lang>-general.png`), in these languages, light and dark, not live: German
+# General's links (on Modes until WO-105), at the minimum size, scrolled so the disclosure's header (and its count) is at the top
+# (`links-<lang>.png`, right after `narrow-<lang>-settings-general.png`), in these languages, light and dark, not live: German
 # and French are where a summary or a link would first run out of room (WO-19 R3). Checked against the page's
 # `narrow-*` picture as `bottom-*` is against `settings-*`: the same size, and different by BOTTOM_DIFFERENCE.
-LINKS_PAGE = "general"
+LINKS_PAGE = "settings-general"
 LINKS_LANGUAGES = ("de", "fr")
 
 # The pages whose lists grow with the user's data (WO-51), captured wide with far more in them than anyone starts with
 # (`crowded-<lang>-<page>.png`: 60 vocabulary terms, 14 learned ones, 14 snippets, 24 apps, eleven providers), right
 # after the page's `wide-*` picture, in English (light, dark and the seeded light scenario; not live), so a judge sees
 # that every list stays bounded and the columns keep their proportions. Checked to be the size of the page's `wide-*`.
-CROWDED_PAGES = ("words", "apps", "ai")
+CROWDED_PAGES = ("words", "apps", "settings-ai")
 CROWDED_LANGUAGES = ("en",)
 # Words crowded after one removal, with its Undo foot (`crowded-<lang>-words-undo.png`, WO-68), right after the page's
 # `crowded-*` picture.
@@ -212,7 +221,7 @@ CROWDED_UNDO_PAGE = "words"
 # AI providers crowded with one provider shown as just removed, the app's one Undo look in its row's place
 # (`providers-removed-<lang>.png`, WO-78; a snapshot flag, nothing removed), right after the page's `crowded-*` picture.
 # Checked to be the size of the page's `wide-*`, as `crowded-*` is.
-PROVIDERS_REMOVED_PAGE = "ai"
+PROVIDERS_REMOVED_PAGE = "settings-ai"
 PROVIDERS_REMOVED_PICTURE = "providers-removed"
 
 # History wide on a dictation of about 3,000 characters that clean-up rewrote (round 13b SF-11, WO-64): its first screen
@@ -246,48 +255,47 @@ APPS_CLOSED_PICTURE = "apps-closed-{language}.png"
 # Then a website first and open, and every one closed with Add website's field, wrong (WO-209).
 APPS_WEBSITE_PICTURES = ("apps-website-{language}.png", "apps-website-error-{language}.png")
 # And the sample Email reply's editor (WO-170) at the size the window opens at, its Context on "Selected text" and the app
-# it runs in as a chip (WO-152, WO-156: `keys-custom-mode-context-<lang>.png`), in the same scenario: listed with the
+# it runs in as a chip (WO-152, WO-156: `modes-custom-mode-context-<lang>.png`), in the same scenario: listed with the
 # page's custom-mode pictures.
-CUSTOM_MODE_CONTEXT_PICTURE = "keys-custom-mode-context-{language}.png"
-# Then Keys & modes at that size with New mode's chooser open (WO-188: `keys-new-mode-<lang>.png`).
-NEW_MODE_PICTURE = "keys-new-mode-{language}.png"
+CUSTOM_MODE_CONTEXT_PICTURE = "modes-custom-mode-context-{language}.png"
+# Then Modes at that size with New mode's chooser open (WO-188: `modes-new-<lang>.png`).
+NEW_MODE_PICTURE = "modes-new-{language}.png"
 # And the sample Email reply's editor again, scrolled to its two examples, their fold open (WO-195:
-# `keys-mode-examples-<lang>.png`).
-MODE_EXAMPLES_PICTURE = "keys-mode-examples-{language}.png"
-# Then the built-in modes' pages (WO-194), as their rows open them, at that size: Dictate's with a made-up trial, Ask's,
-# Edit selection's and Translate's; and Dictate's in German, there and at the minimum, its sides stacked, and Ask's in
-# German at the minimum (WO-201).
-MODE_PAGES_PICTURES = ("keys-dictate-en.png", "keys-ask-en.png", "keys-edit-en.png", "keys-translate-en.png",
-                       "keys-dictate-de.png", "narrow-de-keys-dictate.png", "narrow-de-keys-ask.png")
+# `modes-mode-examples-<lang>.png`).
+MODE_EXAMPLES_PICTURE = "modes-mode-examples-{language}.png"
+# Then the built-in modes' panes (WO-194, WO-216), beside the list as their rows open them, at that size: Dictate's with a
+# made-up trial, Ask's with made-up questions asked lately, Edit selection's, Translate's and the keys; and Dictate's, Ask's
+# (nothing asked yet) and the keys in German, there and at the minimum, the stage's sides stacked.
+MODE_PAGES_PICTURES = ("modes-dictate-en.png", "modes-ask-en.png", "modes-edit-en.png", "modes-translate-en.png",
+                       "modes-keys-en.png", "modes-dictate-de.png", "modes-ask-de.png", "modes-keys-de.png",
+                       "narrow-de-modes-dictate.png", "narrow-de-modes-ask.png", "narrow-de-modes-keys.png")
 
 # And Home with its "Teach a mode" (WO-210), which needs no mode of the speaker's own: at the size the window opens at, and in
 # German at the minimum, scrolled to the row, in the same scenario.
 HOME_TEACH_PICTURES = ("default-en-home-teach.png", "narrow-de-home-teach.png")
 
 # Ask and sync switched on (WO-84), wide, after the page's `wide-*` (and crowded, long) pictures, in every off-screen scenario: the
-# Keys & modes page with the Ask shortcut set (`shortcut-ask-set-<lang>.png`), History on a sample question
+# Modes page with the Ask shortcut set (`shortcut-ask-set-<lang>.png`), History on a sample question
 # (`history-question-<lang>.png`) and General with the sync row on a sample folder (`general-sync-on-<lang>.png`). Not
 # live. Then the panel's Ask tile (`popover-<lang>-ask.png`) after its other states.
-SWITCHED_ON_PICTURES = {"keys": "shortcut-ask-set", "history": "history-question", "general": "general-sync-on"}
+SWITCHED_ON_PICTURES = {"modes": "shortcut-ask-set", "history": "history-question", "settings-general": "general-sync-on"}
 # Then General with the sync row once the last sync kept older versions, and the list its Show opens (WO-86), made up.
-SYNC_KEPT_PAGE = "general"
+SYNC_KEPT_PAGE = "settings-general"
 SYNC_KEPT_PICTURE = "general-sync-kept"
 POPOVER_ASK = "ask"
 # And in English the panel with six modes, three listed over "All modes ›" (WO-193), its picture after the Ask tile's.
 POPOVER_MODES = "modes"
-# Then, on Keys & modes, the speaker's own modes in Modes (WO-125), sample modes landed on, in every off-screen scenario: at the size the
-# window opens at (`keys-custom-modes-<lang>.png`) and at the minimum (`narrow-<lang>-keys-custom-modes.png`), and a mode's
-# editor at the minimum, its sides stacked (`narrow-<lang>-keys-mode-editor.png`, WO-170); in English also the editor on a
-# long instruction at the size the window opens at, its model's picker on 60 made-up models (WO-171), and six modes, "6 of
-# 6 modes".
-CUSTOM_MODES_PAGE = "keys"
-CUSTOM_MODES_PICTURES = ("keys-custom-modes-{language}.png", "narrow-{language}-keys-custom-modes.png",
-                         "narrow-{language}-keys-mode-editor.png")
-CUSTOM_MODES_ENGLISH = ("keys-custom-mode-edit-en.png", "keys-mode-model-picker-en.png", "keys-custom-modes-full-en.png")
-# "Try it" with a made-up result (WO-178), every off-screen scenario of the language, by (language, page): at the end of a
-# mode's editor at the size the window opens at, and in German at the end of the editor's first side at the minimum. Dictate's
-# trial is in `keys-dictate-en.png` (WO-194).
-TRY_PICTURES = {("en", "keys"): ("keys-mode-try-en.png",), ("de", "keys"): ("narrow-de-keys-mode-try.png",)}
+# Then, on Modes, the speaker's own modes (WO-125, WO-216), sample modes, in every off-screen scenario: the list beside the
+# first one's pane, its instruction a long one, at the size the window opens at (`modes-own-<lang>.png`); at the minimum, where
+# they show one at a time, the list (`narrow-<lang>-modes-list.png`) and the pane, the stage's sides stacked
+# (`narrow-<lang>-modes-own.png`); in English also its model's picker on 60 made-up models (WO-171), and six modes, "6 / 6".
+CUSTOM_MODES_PAGE = "modes"
+CUSTOM_MODES_PICTURES = ("modes-own-{language}.png", "narrow-{language}-modes-list.png", "narrow-{language}-modes-own.png")
+CUSTOM_MODES_ENGLISH = ("modes-mode-model-picker-en.png", "modes-custom-modes-full-en.png")
+# "Try it" with a made-up result (WO-178), every off-screen scenario of the language, by (language, page): in the stage of
+# a mode's pane at the size the window opens at, and in German at the minimum (WO-216). Dictate's
+# trial is in `modes-dictate-en.png` (WO-194).
+TRY_PICTURES = {("en", "modes"): ("modes-try-en.png",), ("de", "modes"): ("narrow-de-modes-try.png",)}
 # Then Words wide with made-up snippets whose texts hold variables, shown as tokens, one open in its editor with the
 # variables listed, scrolled to the page's end (`words-snippets-<lang>.png`, WO-94). Every off-screen scenario.
 SNIPPETS_PAGE = "words"
@@ -297,9 +305,9 @@ SNIPPETS_PICTURE = "words-snippets"
 OPENING_PREFIX = "default"
 
 # AI providers with clean-up on a provider that has no key (round 9, WO-42): the pipeline with its warning beside a step
-# that is set up (`warning-<lang>-ai.png`, at the default size, right after the page's other pictures). Every off-screen
+# that is set up (`warning-<lang>-settings-ai.png`, at the default size, right after the page's other pictures). Every off-screen
 # scenario, not live. Checked to be the size of the page's `settings-*` picture: the same window, another setting.
-WARNING_PAGE = "ai"
+WARNING_PAGE = "settings-ai"
 
 
 def has_bottom(language, live=False):
@@ -630,7 +638,7 @@ def links_errors(directory, language, live=False):
 
 
 def warning_errors(directory, language, live=False):
-    """`warning-<lang>-ai.png` if it isn't the size of the page's `settings-*` picture: the same window at the
+    """`warning-<lang>-settings-ai.png` if it isn't the size of the page's `settings-*` picture: the same window at the
     default size, with clean-up on a provider that has no key. A picture that is missing or can't be read is left to
     `check`."""
     if live:
@@ -824,13 +832,13 @@ def layout_errors(directory, language, live=False):
     if layout is None:
         return [f"missing {LAYOUT_FILE}: the snapshot run writes each settings page's columns there (WO-101)"]
     errors = []
-    for page in TWO_COLUMN_PAGES + SINGLE_PAGES:
+    for page in TWO_COLUMN_PAGES + SINGLE_PAGES + PAIRED_PAGES:
         picture = f"{OPENING_PREFIX}-{language}-{page}.png"
         if picture not in layout:
             errors.append(f"{LAYOUT_FILE}: no line for {picture}")
             continue
         kind, left, right = layout[picture]
-        wanted = "twoColumn" if page in TWO_COLUMN_PAGES else "single"
+        wanted = kind if page in PAIRED_PAGES else "twoColumn" if page in TWO_COLUMN_PAGES else "single"
         if kind != wanted:
             errors.append(f"{picture}: {LAYOUT_FILE} says {kind}, but the page is {wanted}")
         elif wanted == "twoColumn":
@@ -869,7 +877,7 @@ def read_sidebar(directory):
 
 
 def sidebar_errors(directory, language, live=False):
-    """The sidebar fits (WO-103): a picture whose last row ends below the footer's top (the status chip), or wasn't
+    """The sidebar fits (WO-103): a picture whose last row ends below the footer's top (the status), or wasn't
     drawn; the file missing, or without a page's `narrow-*` picture (the minimum size, where it's tightest). Not in a
     live run, which writes none."""
     if live:
@@ -885,9 +893,9 @@ def sidebar_errors(directory, language, live=False):
     for picture, (bottom, footer) in sorted(sidebar.items()):
         if bottom is None:
             errors.append(f"{picture}: the sidebar's last row wasn't drawn ({SIDEBAR_FILE}): the pages don't fit over "
-                          "the status chip")
+                          "its foot")
         elif bottom > footer:
-            errors.append(f"{picture}: the sidebar's last row ends at {bottom:.0f}, under the status chip at "
+            errors.append(f"{picture}: the sidebar's last row ends at {bottom:.0f}, under its foot at "
                           f"{footer:.0f} ({SIDEBAR_FILE}): the pages don't fit at this size")
     return errors
 
@@ -955,9 +963,10 @@ def wholly_outside(why):
 
 
 # WO-126: the page or step a picture shows, the same table as FitProbe.scope(ofPicture:). macOS writes a side clip's
-# text's own page or step in a fourth column ("scope=keys"), and a side clip of another page or step than the
+# text's own page or step in a fourth column ("scope=modes"), and a side clip of another page or step than the
 # picture's isn't a clip: SwiftUI keeps pages and onboarding steps that aren't drawn laid out.
-SCOPE_ALIASES = {"landed": "recording", "links": "general", "providers": "ai", "shortcut": "keys"}
+SCOPE_ALIASES = {"landed": "settings-recording", "links": "settings-general", "general": "settings-general", "providers": "settings-ai",
+                 "shortcut": "modes"}
 SCOPE_SIZED = ("default", "settings", "wide", "narrow", "bottom", "crowded", "warning", "opening")
 SCOPE_COLUMN = "scope="
 
@@ -965,15 +974,15 @@ SCOPE_COLUMN = "scope="
 def picture_scope(picture):
     """WO-126: the page or onboarding step `picture` shows, or None for a picture of no page (the HUD, the panel, the
     Scratchpad, search's results). `onboarding-<lang>-<n>.png` (and `…-<n>-permission.png`) is `onboarding-<n>`; `<size>-<lang>-<page>….png` its
-    page; `<page>-….png` its page; `landed-*`, `links-*`, `providers-removed-*` and `shortcut-ask-set-*` the page they're
-    on."""
+    page, the longest there is (`words-you` before `words`); `<page>-….png` its page; `landed-*`, `links-*`, `general-*`,
+    `providers-removed-*` and `shortcut-ask-set-*` the page they're on."""
     stem = picture[:-4] if picture.endswith(".png") else picture
     words = stem.split("-")
     first = words[0]
     if first == "onboarding":
         return f"onboarding-{words[2]}" if len(words) >= 3 else None
     if first in SCOPE_SIZED:
-        return words[2] if len(words) >= 3 and words[2] in PAGES else None
+        return next((page for page in ("-".join(words[2:4]), words[2]) if page in PAGES), None) if len(words) >= 3 else None
     if first in PAGES:
         return first
     return SCOPE_ALIASES.get(first)
@@ -1035,8 +1044,8 @@ def is_allowed(picture, text, allowed):
 
 
 def baseline_names(picture):
-    """`picture` and, where it's named after a page 3.14 had (BASELINE_RENAMES), the same name after each page that
-    page's rows went to: `default-en-general.png` is also `default-en-recording.png` and `default-en-keys.png`."""
+    """`picture` and, where it's named after a page an earlier version had (BASELINE_RENAMES), the same name after each page
+    that page's rows went to: `default-en-ai.png` is also `default-en-settings-ai.png`."""
     stem, dot, suffix = picture.rpartition(".")
     parts = (stem if dot else picture).split("-")
     names = [[]]
@@ -1100,9 +1109,9 @@ INK_CONTRAST = 60
 TEXT_RECTS_FILE = "textrects.txt"
 SAMPLE_INSTRUCTION = "Turn what I said into a reply email"
 INK_TEXTS = {
-    "keys-custom-mode-edit-en.png": (("the instruction", SAMPLE_INSTRUCTION),),
+    "modes-own-en.png": (("the instruction", SAMPLE_INSTRUCTION),),
     # WO-156: a mode with the selected text as its context (WO-152) and the clean-up's model (WO-161).
-    "keys-custom-mode-context-en.png": (("the instruction", SAMPLE_INSTRUCTION),
+    "modes-custom-mode-context-en.png": (("the instruction", SAMPLE_INSTRUCTION),
                                         ("the Context row's value", "Selected text"),
                                         ("the Model row's value", "Same as clean-up")),
     # WO-146: History's detail on the record redone twice, the newest of its two earlier versions.
@@ -1128,7 +1137,7 @@ ONBOARDING_CENTRE = 0.1
 
 # The number box (WO-184): Maximum recording's number and its unit in this picture, where textrects.txt has them (Windows:
 # WinUI's field sets its text from its top, macOS' is a text field of the sheet's own)...
-NUMBER_BOX = ("default-en-recording.png", "20", "min")
+NUMBER_BOX = ("default-en-settings-recording.png", "20", "min")
 # ...stand on one baseline within this many points or DIPs. Neither has a letter under its baseline.
 NUMBER_BOX_TOLERANCE = 1
 # An empty field's prompt (WO-223): its contrast to the field, WCAG's. `sheet.secondary` is 5.3:1 on the control fill in Light
@@ -1140,13 +1149,13 @@ HELP_MIN = 3
 HELP_MARK = "help"
 # ...but not in a picture of something open over the page (a sheet, a menu, the model picker): it covers and dims the page's "?"s,
 # which the page's own pictures show.
-HELP_COVERED = ("general-sync-kept-*.png", "keys-mode-model-picker-*.png", "keys-new-mode-*.png")
+HELP_COVERED = ("general-sync-kept-*.png", "modes-mode-model-picker-*.png", "modes-new-*.png")
 # Texts drawn on one line (WO-223): the pictures, what's in the text, and the most points or DIPs its rectangle is tall. A
 # caption's line is 14 (macOS) or 16 (Windows), a row title's 17 or 20: between one line of it and two.
 ONE_LINE = (
     ("popover-*.png", "→", 22),
     ("popover-en-modes.png", "Förmliche E-Mail-Antwort", 30),
-    ("keys-custom-modes-full-en.png", "Förmliche E-Mail-Antwort", 30),
+    ("modes-custom-modes-full-en.png", "Förmliche E-Mail-Antwort", 30),
 )
 # Settings rows laid out taller than their text needs (WO-184, Windows): `<picture>\t<row>\t<DIPs>`, empty when none is.
 TALL_ROWS_FILE = "rows.txt"

@@ -47,6 +47,19 @@ public class ModeSampleTests
         Assert.Null(ModeSamples.Own(null, null, null));
     }
 
+    /// <summary>4.0: whole, on the stage.</summary>
+    [Fact]
+    public void TriedModesFollowSharedCases()
+    {
+        foreach (var item in Cases("tried"))
+        {
+            var starter = Pair(item!["starter"]) is { } pair ? new ModeSample(pair.Said, pair.Wanted) : null;
+            var expected = Pair(item["expected"]) is { } wanted ? new ModeSample(wanted.Said, wanted.Wanted) : null;
+            Assert.True(expected == ModeSamples.Tried(item["examples"]!.AsArray().Select(node => Pair(node)!), starter), (string)item["name"]!);
+        }
+        Assert.Null(ModeSamples.Tried(null, null));
+    }
+
     /// <summary>WO-223: a line of its own each, so the last one always has its place.</summary>
     [Fact]
     public void AResultsLinesFollowSharedCases()

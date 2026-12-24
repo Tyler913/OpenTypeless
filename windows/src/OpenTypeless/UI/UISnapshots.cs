@@ -86,14 +86,14 @@ public static class UISnapshots
     /// default size scrolled to its end, as <c>bottom-&lt;lang&gt;-&lt;page&gt;.png</c>, right after its first screen.
     /// </summary>
     private static readonly SettingsPage[] BottomPages =
-        [SettingsPage.Keys, SettingsPage.Recording, SettingsPage.Apps, SettingsPage.AI];
+        [SettingsPage.Modes, SettingsPage.Recording, SettingsPage.Apps, SettingsPage.AI];
 
     public static async Task Run(string directory)
     {
         Active = true;
         AppSettings.Shared.ShowSampleAppProfiles(SampleAppProfiles);
         // WO-125: the seeded scenarios (dark, en-light-used: the ones with a key) have the sample modes on every page
-        // (Keys & modes, Home's tiles, the panel's "Your modes · 3"); the first-run ones have none but in their own
+        // (Modes, Home's tiles, the panel's "Your modes · 3"); the first-run ones have none but in their own
         // pictures (CaptureCustomModes). Put back as the run ends. As macOS.
         var restoreModes = SeededRun ? AppSettings.Shared.ShowSnapshotModes(SampleModes, SampleModeKeys) : null;
         var args = Environment.GetCommandLineArgs();
@@ -134,7 +134,7 @@ public static class UISnapshots
                 sizes.Add($"{language.RawValue()}: work area {area.Width} × {area.Height} px at ({area.X}, {area.Y}), scale {scale:0.##}");
                 foreach (var page in SettingsPageInfo.All)
                 {
-                    var name = $"{language.RawValue()}-{page.RawValue()}";
+                    var name = $"{language.RawValue()}-{page.PictureName()}";
                     // Every page is laid out wide first, then shrunk to the default and to the minimum in the same
                     // window, so a view that measured itself once and never shrinks shows up (the heatmap of 306b88c).
                     // From the work area's corner, so the wide window is on the screen as far as it fits.
@@ -154,7 +154,7 @@ public static class UISnapshots
                         {
                             await CaptureScrolledToEnd(window, Path.Combine(directory, $"bottom-{name}.png"), sizes);
                         }
-                        // General's links (WO-105; they were on Keys & modes).
+                        // General's links (WO-105; they were on Modes).
                         if (prefix == "narrow" && links && page == SettingsPage.General)
                         {
                             await CaptureLinks(window, Path.Combine(directory, $"links-{language.RawValue()}.png"), sizes);
@@ -167,7 +167,7 @@ public static class UISnapshots
                 window.AppWindow.Resize(new Windows.Graphics.SizeInt32((int)Math.Round(defaultWidth * scale), (int)Math.Round(defaultHeight * scale)));
                 await CaptureLanded(window, Path.Combine(directory, $"landed-{language.RawValue()}.png"), sizes);
                 await CaptureSearch(window, language, Path.Combine(directory, $"search-{language.RawValue()}.png"));
-                await CaptureModelsWarning(window, Path.Combine(directory, $"warning-{language.RawValue()}-ai.png"));
+                await CaptureModelsWarning(window, Path.Combine(directory, $"warning-{language.RawValue()}-settings-ai.png"));
                 if (crowded)
                 {
                     var (_, wideWidth, wideHeight) = SettingsSizes[0];
@@ -212,7 +212,7 @@ public static class UISnapshots
                     // WO-94: snippets with variables, wide too.
                     await CaptureSnippetVariables(window, directory, language, sizes);
                 }
-                // WO-125: the speaker's own modes in Keys & modes, at the size the window opens at and at the minimum.
+                // WO-125: the speaker's own modes in Modes, at the size the window opens at and at the minimum.
                 await CaptureCustomModes(window, directory, language, sizes);
                 // WO-178: "Try it" with a made-up result.
                 await CaptureTrials(window, directory, language, sizes);
@@ -453,7 +453,7 @@ public static class UISnapshots
         var root = (FrameworkElement)window.Content;
         // The folds open for the page's end (WO-104), so what's in them is seen there; closed again after it.
         using var folds = await OpenFolds(root);
-        var scroller = Descendant<PageBase>(root)?.Content as ScrollViewer;
+        var scroller = Descendant<PageBase>(root)?.Scroller;
         if (scroller != null)
         {
             scroller.ChangeView(null, scroller.ScrollableHeight, null, true);
@@ -507,7 +507,7 @@ public static class UISnapshots
         var root = (FrameworkElement)window.Content;
         // Open for this picture alone (WO-104).
         using var folds = await OpenFolds(root);
-        var scroller = Descendant<PageBase>(root)?.Content as ScrollViewer;
+        var scroller = Descendant<PageBase>(root)?.Scroller;
         // The links fold under one row since WO-32 (a FoldGroup, as on the Models page); an Expander before that.
         // General's own Links fold first (WO-105: the page may hold other folds above it).
         FrameworkElement? expander = scroller == null ? null
@@ -562,20 +562,20 @@ public static class UISnapshots
     {
         window.Land(new SettingsAnchor(SettingsPage.Recording, L("麦克风", "Microphone"), L("输入设备", "Input device")));
         await Task.Delay(900);
-        var scroller = Descendant<PageBase>((FrameworkElement)window.Content)?.Content as ScrollViewer;
+        var scroller = Descendant<PageBase>((FrameworkElement)window.Content)?.Scroller;
         log.Add($"{Path.GetFileName(path)}: scrolled to {scroller?.VerticalOffset ?? 0:0} of {scroller?.ScrollableHeight ?? 0:0} DIP");
         await Capture((FrameworkElement)window.Content, path);
     }
 
     /// <summary>
-    /// The provider clean-up is moved to for <c>warning-&lt;lang&gt;-ai.png</c>: one the snapshots never have a key
+    /// The provider clean-up is moved to for <c>warning-&lt;lang&gt;-settings-ai.png</c>: one the snapshots never have a key
     /// for (the seeded scenarios give OpenRouter one), so its step shows the pipeline's warning. Groq, or SiliconFlow
     /// when clean-up is already on Groq.
     /// </summary>
     private const ProviderId WarningProvider = ProviderId.Groq;
 
     /// <summary>
-    /// <c>warning-&lt;lang&gt;-ai.png</c> (round 9, WO-42; Models' steps are on AI providers since WO-100): at the default size with clean-up on a provider
+    /// <c>warning-&lt;lang&gt;-settings-ai.png</c> (round 9, WO-42; Models' steps are on AI providers since WO-100): at the default size with clean-up on a provider
     /// that has no key (<see cref="WarningProvider"/>), so the pipeline's warning shows beside a step that is set up (in
     /// the seeded scenarios; in the first-run ones both steps have none). The page is built after the switch; the
     /// clean-up provider and model are put back afterwards, since they are the app's saved settings.
@@ -758,7 +758,7 @@ public static class UISnapshots
             {
                 window.Navigate(page);
                 await Task.Delay(900);
-                var name = $"crowded-{language.RawValue()}-{page.RawValue()}.png";
+                var name = $"crowded-{language.RawValue()}-{page.PictureName()}.png";
                 sizes.Add($"{name}: window {window.AppWindow.Size.Width} × {window.AppWindow.Size.Height} px, "
                           + $"client {window.AppWindow.ClientSize.Width} × {window.AppWindow.ClientSize.Height} px");
                 await Capture((FrameworkElement)window.Content, Path.Combine(directory, name));
@@ -837,11 +837,11 @@ public static class UISnapshots
             "Turn what I said into a reply email: a greeting, short paragraphs and a sign-off.\n"
             + "Keep my points in their order, in a friendly, professional tone. Don't add facts I didn't say, and keep every name, date and number exactly as I said them.\n"
             + "If I mention an attachment, say it's attached. If I ask a question, put it in its own paragraph near the end.\n"
-            + "Sign off with “Best,” and my first name."),
+            + "Sign off with “Best,” and my first name.", Starter: "email"),
         new("snapshot-mode-notes", "Notes de réunion",
-            "Transforme ce que j’ai dit en notes de réunion : résumé, décisions, puis actions (qui, quoi, quand)."),
+            "Transforme ce que j’ai dit en notes de réunion : résumé, décisions, puis actions (qui, quoi, quand).", Starter: "meeting"),
         new("snapshot-mode-formal", "Förmliche E-Mail-Antwort",
-            "Schreib das Gesagte als förmliche E-Mail-Antwort: Anrede, kurze Absätze, Grußformel. Behalte jeden Punkt."),
+            "Schreib das Gesagte als förmliche E-Mail-Antwort: Anrede, kurze Absätze, Grußformel. Behalte jeden Punkt.", Starter: "formal"),
     ];
 
     /// <summary>The sample modes' keys: Ctrl+Alt+1, Ctrl+Alt+2 and Ctrl+Alt+3.</summary>
@@ -852,7 +852,7 @@ public static class UISnapshots
         new Hotkey(0x33, HotkeyModifiers.Control | HotkeyModifiers.Alt, false, "3"),
     ];
 
-    /// <summary>Six modes, the most there can be (<c>keys-custom-modes-full-en.png</c>): the samples and three more, without keys.</summary>
+    /// <summary>Six modes, the most there can be (<c>modes-custom-modes-full-en.png</c>): the samples and three more, without keys.</summary>
     private static readonly CustomMode[] FullModes =
     [
         .. SampleModes,
@@ -865,13 +865,11 @@ public static class UISnapshots
     private static bool SeededRun => Environment.GetEnvironmentVariable("OPENROUTER_API_KEY") is { Length: > 0 };
 
     /// <summary>
-    /// WO-125: the speaker's own modes in Keys &amp; modes › Modes, landed on as a search lands (the page scrolled to their
-    /// heading), with the sample modes where the scenario has none of its own. <c>keys-custom-modes-&lt;lang&gt;.png</c> at
-    /// the size the window opens at and <c>narrow-&lt;lang&gt;-keys-custom-modes.png</c> at the minimum: "Your modes · 3 of
-    /// 6", the modes' rows and New mode with its starters. <c>narrow-&lt;lang&gt;-keys-mode-editor.png</c> (WO-170): Email
-    /// reply's editor at the minimum, its sides stacked. English: <c>keys-custom-mode-edit-en.png</c>, the same editor at the
-    /// size the window opens at; <c>keys-mode-model-picker-en.png</c> (WO-171), its model's picker on a made-up list of 60;
-    /// and <c>keys-custom-modes-full-en.png</c>, six modes and "6 of 6 modes". As macOS.
+    /// WO-125, WO-216: the speaker's own modes in Modes, with the sample modes where the scenario has none of its own.
+    /// <c>modes-own-&lt;lang&gt;.png</c> at the size the window opens at: the list, "Your modes · 3 / 6", beside Email reply's
+    /// pane, the first of them. At the minimum, where the two show one at a time, <c>narrow-&lt;lang&gt;-modes-list.png</c> and
+    /// <c>narrow-&lt;lang&gt;-modes-own.png</c>. English: <c>modes-mode-model-picker-en.png</c> (WO-171), its model's picker on a
+    /// made-up list of 60; and <c>modes-custom-modes-full-en.png</c>, six modes and "6 / 6". As macOS.
     /// </summary>
     private static async Task CaptureCustomModes(SettingsWindow window, string directory, AppLanguage language, List<string> log)
     {
@@ -880,7 +878,8 @@ public static class UISnapshots
         var scale = WindowHelpers.Scale(window.Hwnd);
         var (_, openWidth, openHeight) = SettingsSizes.First(size => size.Prefix == "default");
         var (_, narrowWidth, narrowHeight) = SettingsSizes.First(size => size.Prefix == "narrow");
-        var yours = new SettingsAnchor(SettingsPage.Keys, HomeModes.SectionTitle, L("你的模式", "Your modes"));
+        var yours = new SettingsAnchor(SettingsPage.Modes, HomeModes.SectionTitle, L("你的模式", "Your modes"));
+        var list = new SettingsAnchor(SettingsPage.Modes, HomeModes.SectionTitle);
         async Task Landed(SettingsAnchor anchor, double width, double height, string name)
         {
             // Away and back, so the page is built again with the modes shown, at this size.
@@ -889,28 +888,27 @@ public static class UISnapshots
             await Task.Delay(300);
             window.Land(anchor);
             await Task.Delay(1200);
-            var scroller = Descendant<PageBase>((FrameworkElement)window.Content)?.Content as ScrollViewer;
+            var scroller = Descendant<PageBase>((FrameworkElement)window.Content)?.Scroller;
             log.Add($"{name}: window {window.AppWindow.Size.Width} × {window.AppWindow.Size.Height} px, "
                     + $"scrolled to {scroller?.VerticalOffset ?? 0:0} of {scroller?.ScrollableHeight ?? 0:0} DIP");
             await Capture((FrameworkElement)window.Content, Path.Combine(directory, name));
         }
         try
         {
-            await Landed(yours, openWidth, openHeight, $"keys-custom-modes-{language.RawValue()}.png");
-            await Landed(yours, narrowWidth, narrowHeight, $"narrow-{language.RawValue()}-keys-custom-modes.png");
+            await Landed(yours, openWidth, openHeight, $"modes-own-{language.RawValue()}.png");
+            await Landed(list, narrowWidth, narrowHeight, $"narrow-{language.RawValue()}-modes-list.png");
             var email = SampleModes[0];
             var restoreEmail = settings.CustomModeById(email.Id) == null ? settings.ShowSnapshotModes(SampleModes, SampleModeKeys) : null;
             try
             {
-                await CaptureModeEditor(window, email, narrowWidth, narrowHeight, directory, $"narrow-{language.RawValue()}-keys-mode-editor.png", log);
+                await CaptureModeEditor(window, email, narrowWidth, narrowHeight, directory, $"narrow-{language.RawValue()}-modes-own.png", log);
                 if (language == AppLanguage.En)
                 {
-                    await CaptureModeEditor(window, email, openWidth, openHeight, directory, $"keys-custom-mode-edit-{language.RawValue()}.png", log);
                     ModelLists.Sample = SampleModels;
                     ModeEditor.ShowsPickerInSnapshots = true;
                     try
                     {
-                        await CaptureModeEditor(window, email, openWidth, openHeight, directory, $"keys-mode-model-picker-{language.RawValue()}.png", log);
+                        await CaptureModeEditor(window, email, openWidth, openHeight, directory, $"modes-mode-model-picker-{language.RawValue()}.png", log);
                     }
                     finally
                     {
@@ -927,7 +925,7 @@ public static class UISnapshots
             var restoreFull = settings.ShowSnapshotModes(FullModes, SampleModeKeys);
             try
             {
-                await Landed(yours, openWidth, openHeight, $"keys-custom-modes-full-{language.RawValue()}.png");
+                await Landed(yours, openWidth, openHeight, $"modes-custom-modes-full-{language.RawValue()}.png");
             }
             finally
             {
@@ -940,7 +938,7 @@ public static class UISnapshots
         }
     }
 
-    /// <summary>A mode's editor (WO-170), in Keys &amp; modes' place, as a click on its row opens it.</summary>
+    /// <summary>The pane of one of the speaker's own (WO-170), as a click on its row opens it.</summary>
     private static async Task CaptureModeEditor(SettingsWindow window, CustomMode mode, double width, double height, string directory,
                                                 string name, List<string> log, double down = 0)
     {
@@ -952,9 +950,9 @@ public static class UISnapshots
             window.Navigate(SettingsPage.Home);
             window.AppWindow.Resize(new Windows.Graphics.SizeInt32((int)Math.Round(width * scale), (int)Math.Round(height * scale)));
             await Task.Delay(300);
-            window.Navigate(SettingsPage.Keys);
+            window.Navigate(SettingsPage.Modes);
             await Task.Delay(1200);
-            var scroller = Descendant<PageBase>((FrameworkElement)window.Content)?.Content as ScrollViewer;
+            var scroller = Descendant<PageBase>((FrameworkElement)window.Content)?.Scroller;
             log.Add($"{name}: window {window.AppWindow.Size.Width} × {window.AppWindow.Size.Height} px, "
                     + $"{scroller?.ScrollableHeight ?? 0:0} DIP to scroll");
             if (down > 0 && scroller is not null)
@@ -973,10 +971,9 @@ public static class UISnapshots
 
     /// <summary>
     /// WO-178: "Try it" with a made-up result, once a custom mode's pictures are taken; nothing is sent. English:
-    /// <c>keys-mode-try-en.png</c>, Email reply's editor at the size the window opens at, its context on "Selected text",
-    /// scrolled to its end, where the trial is. German:
-    /// <c>narrow-de-keys-mode-try.png</c>, the editor at the minimum, scrolled to the trial at the end of its first side. As
-    /// macOS.
+    /// <c>modes-try-en.png</c>, Email reply's pane at the size the window opens at, its context on "Selected text": the result
+    /// stands in its stage, at the pane's top. German: <c>narrow-de-modes-try.png</c>, the same at the minimum, the stage's
+    /// sides stacked. As macOS.
     /// </summary>
     private static async Task CaptureTrials(SettingsWindow window, string directory, AppLanguage language, List<string> log)
     {
@@ -986,36 +983,23 @@ public static class UISnapshots
         var (_, width, height) = SettingsSizes.First(size => size.Prefix == (isEnglish ? "default" : "narrow"));
         var email = SampleModes[0] with { Context = ModeContext.Selection };
         TrialOutcome.Answered Answer(string text) => new(text, "google/gemini-3.1-flash-lite", ProviderId.OpenRouter, 1.2, Cost: 0.0004);
-        async Task Shown(double distance, string name)
+        async Task Shown(string name)
         {
             // Away and back, so the page is built again with the result, at this size.
             window.Navigate(SettingsPage.Home);
             window.AppWindow.Resize(new Windows.Graphics.SizeInt32((int)Math.Round(width * scale), (int)Math.Round(height * scale)));
             await Task.Delay(300);
-            window.Navigate(SettingsPage.Keys);
+            window.Navigate(SettingsPage.Modes);
             await Task.Delay(1200);
-            var root = (FrameworkElement)window.Content;
-            if (Descendant<PageBase>(root)?.Content is ScrollViewer scroller)
-            {
-                scroller.ChangeView(null, Math.Min(distance, scroller.ScrollableHeight), null, true);
-                scroller.UpdateLayout();
-                await Task.Delay(300);
-                log.Add($"{name}: scrolled to {scroller.VerticalOffset:0} of {scroller.ScrollableHeight:0} DIP");
-            }
-            await Capture(root, Path.Combine(directory, name));
+            log.Add($"{name}: {Descendant<PageBase>((FrameworkElement)window.Content)?.Scroller?.ScrollableHeight ?? 0:0} DIP to scroll");
+            await Capture((FrameworkElement)window.Content, Path.Combine(directory, name));
         }
         var restore = AppSettings.Shared.ShowSnapshotModes([email, .. SampleModes.Skip(1)], SampleModeKeys);
         try
         {
             TryIt.Sample = (TrialSampleText, Answer(TrialSampleReply), ModeContext.Selection);
             ShortcutPage.OpenCustomInSnapshots = email.Name;
-            if (!isEnglish)
-            {
-                // One side under the other: the trial ends the first one, under the instruction's 12 lines and its examples.
-                await Shown(460, $"narrow-{language.RawValue()}-keys-mode-try.png");
-                return;
-            }
-            await Shown(double.MaxValue, $"keys-mode-try-{language.RawValue()}.png");
+            await Shown(isEnglish ? $"modes-try-{language.RawValue()}.png" : $"narrow-{language.RawValue()}-modes-try.png");
         }
         finally
         {
@@ -1026,11 +1010,12 @@ public static class UISnapshots
     }
 
     /// <summary>
-    /// WO-194 (with <c>--history-long</c>, en-light-used): the built-in modes' pages, in Keys &amp; modes' place, as a click on
-    /// their rows opens them, at the size the window opens at: <c>keys-dictate-en.png</c>, with a made-up result of its trial and
-    /// what clean-up changed, <c>keys-ask-en.png</c> (Ask on its sample key), <c>keys-edit-en.png</c> and
-    /// <c>keys-translate-en.png</c>; then <c>keys-dictate-de.png</c>, and at the minimum, their sides stacked,
-    /// <c>narrow-de-keys-dictate.png</c> and <c>narrow-de-keys-ask.png</c> (WO-201), all three without a result. Nothing is sent. As macOS.
+    /// WO-194, WO-216 (with <c>--history-long</c>, en-light-used): the built-in modes' panes, as a click on their rows opens
+    /// them, at the size the window opens at: <c>modes-dictate-en.png</c>, with a made-up result of its trial and what clean-up
+    /// changed, <c>modes-ask-en.png</c> (Ask on its sample key, four questions asked lately), <c>modes-edit-en.png</c>,
+    /// <c>modes-translate-en.png</c> and <c>modes-keys-en.png</c>, the keys; then Dictate, Ask and the keys in German
+    /// (<c>modes-dictate-de.png</c>…), there and at the minimum, the stage's sides stacked (<c>narrow-de-modes-dictate.png</c>…).
+    /// Ask in German has nothing asked yet. Nothing is sent. As macOS.
     /// </summary>
     private static async Task CaptureModePages(SettingsWindow window, string directory, List<string> log)
     {
@@ -1038,42 +1023,59 @@ public static class UISnapshots
         var askBefore = settings.Shortcut(ShortcutAction.Ask);
         var languageBefore = settings.AppLanguage;
         var scale = WindowHelpers.Scale(window.Hwnd);
-        async Task Shown(HomeMode mode, string size, string name)
+        async Task Shown(SettingsAnchor anchor, string size, string name)
         {
             var (_, width, height) = SettingsSizes.First(entry => entry.Prefix == size);
             // Away and back, so the page is built again in this language, at this size.
             window.Navigate(SettingsPage.Home);
             window.AppWindow.Resize(new Windows.Graphics.SizeInt32((int)Math.Round(width * scale), (int)Math.Round(height * scale)));
             await Task.Delay(300);
-            window.Land(mode.Anchor());
+            window.Land(anchor);
             await Task.Delay(1200);
-            var scroller = Descendant<PageBase>((FrameworkElement)window.Content)?.Content as ScrollViewer;
+            var scroller = Descendant<PageBase>((FrameworkElement)window.Content)?.Scroller;
             log.Add($"{name}: window {window.AppWindow.Size.Width} × {window.AppWindow.Size.Height} px, "
                     + $"{scroller?.ScrollableHeight ?? 0:0} DIP to scroll");
             await Capture((FrameworkElement)window.Content, Path.Combine(directory, name));
         }
+        static SettingsAnchor Keys() => new(SettingsPage.Modes, HomeModes.SectionTitle, ModesList.KeysTitle);
         settings.SetShortcut(ShortcutAction.Ask, SampleAskShortcut);
         try
         {
             TryIt.Sample = (UiLines.TrialSampleRaw,
                 new TrialOutcome.Answered("Could you send me the slides before lunch?", "google/gemini-3.1-flash-lite", ProviderId.OpenRouter, 1.2, Cost: 0.0004), ModeContext.None);
-            await Shown(HomeMode.Dictate, "default", "keys-dictate-en.png");
+            await Shown(HomeMode.Dictate.Anchor(), "default", "modes-dictate-en.png");
             TryIt.Sample = null;
-            await Shown(HomeMode.Ask, "default", "keys-ask-en.png");
-            await Shown(HomeMode.EditSelection, "default", "keys-edit-en.png");
-            await Shown(HomeMode.Translate, "default", "keys-translate-en.png");
+            AskPage.Sample = AskedSample;
+            await Shown(HomeMode.Ask.Anchor(), "default", "modes-ask-en.png");
+            AskPage.Sample = null;
+            await Shown(HomeMode.EditSelection.Anchor(), "default", "modes-edit-en.png");
+            await Shown(HomeMode.Translate.Anchor(), "default", "modes-translate-en.png");
+            await Shown(Keys(), "default", "modes-keys-en.png");
             settings.AppLanguage = AppLanguage.De;
-            await Shown(HomeMode.Dictate, "default", "keys-dictate-de.png");
-            await Shown(HomeMode.Dictate, "narrow", "narrow-de-keys-dictate.png");
-            await Shown(HomeMode.Ask, "narrow", "narrow-de-keys-ask.png");
+            await Shown(HomeMode.Dictate.Anchor(), "default", "modes-dictate-de.png");
+            await Shown(HomeMode.Ask.Anchor(), "default", "modes-ask-de.png");
+            await Shown(Keys(), "default", "modes-keys-de.png");
+            await Shown(HomeMode.Dictate.Anchor(), "narrow", "narrow-de-modes-dictate.png");
+            await Shown(HomeMode.Ask.Anchor(), "narrow", "narrow-de-modes-ask.png");
+            await Shown(Keys(), "narrow", "narrow-de-modes-keys.png");
         }
         finally
         {
             TryIt.Sample = null;
+            AskPage.Sample = null;
             settings.AppLanguage = languageBefore;
             settings.SetShortcut(ShortcutAction.Ask, askBefore);
         }
     }
+
+    /// <summary>What was asked lately in <c>modes-ask-en.png</c> (WO-216), made up, with the times as they'd stand there. As macOS'.</summary>
+    private static readonly (AskedLately.Asked Entry, string Stamp)[] AskedSample =
+    [
+        (new("snapshot-asked-1", "How long does a soft-boiled egg take?", "About six minutes, from the moment the water boils.", default), "10:42 AM"),
+        (new("snapshot-asked-2", "What’s the difference between a merge and a rebase?", "A merge joins two branches with a new commit; a rebase moves your commits onto the other branch, so the history stays a line.", default), "9:15 AM"),
+        (new("snapshot-asked-3", "Is this email too long?", "A little. The second paragraph repeats the first; without it, the question at the end is easier to find.", default), "Yesterday"),
+        (new("snapshot-asked-4", "What’s the capital of Australia?", "Canberra.", default), "Mon"),
+    ];
 
     /// <summary>Set for the pictures of Home's "Teach a mode" (WO-210); no other picture of Home shows it.</summary>
     public static bool TeachesMode { get; private set; }
@@ -1092,13 +1094,13 @@ public static class UISnapshots
         {
             var (_, width, height) = SettingsSizes.First(entry => entry.Prefix == size);
             // Away and back, so the page is built again in this language, at this size.
-            window.Navigate(SettingsPage.Keys);
+            window.Navigate(SettingsPage.Modes);
             window.AppWindow.Resize(new Windows.Graphics.SizeInt32((int)Math.Round(width * scale), (int)Math.Round(height * scale)));
             await Task.Delay(300);
             window.Navigate(SettingsPage.Home);
             await Task.Delay(1200);
             var root = (FrameworkElement)window.Content;
-            if (distance > 0 && Descendant<PageBase>(root)?.Content is ScrollViewer scroller)
+            if (distance > 0 && Descendant<PageBase>(root)?.Scroller is { } scroller)
             {
                 scroller.ChangeView(null, Math.Min(distance, scroller.ScrollableHeight), null, true);
                 scroller.UpdateLayout();
@@ -1288,12 +1290,12 @@ public static class UISnapshots
 
     /// <summary>
     /// The first line of the sample Email reply's instruction, its whole instruction in
-    /// <c>keys-custom-mode-context-&lt;lang&gt;.png</c> (WO-156).
+    /// <c>modes-custom-mode-context-&lt;lang&gt;.png</c> (WO-156).
     /// </summary>
     private const string ContextSampleInstruction = "Turn what I said into a reply email: a greeting, short paragraphs and a sign-off.";
 
     /// <summary>
-    /// WO-156 (with <c>--history-long</c>, en-light-used): <c>keys-custom-mode-context-&lt;lang&gt;.png</c>, the sample
+    /// WO-156 (with <c>--history-long</c>, en-light-used): <c>modes-custom-mode-context-&lt;lang&gt;.png</c>, the sample
     /// Email reply's editor at the size the window opens at, on a short instruction, with its Context on "Selected text"
     /// (WO-152) and the app it runs in as a chip. Nothing is saved. As macOS.
     /// </summary>
@@ -1311,7 +1313,7 @@ public static class UISnapshots
         try
         {
             var (_, openWidth, openHeight) = SettingsSizes.First(size => size.Prefix == "default");
-            await CaptureModeEditor(window, email, openWidth, openHeight, directory, $"keys-custom-mode-context-{language.RawValue()}.png", log);
+            await CaptureModeEditor(window, email, openWidth, openHeight, directory, $"modes-custom-mode-context-{language.RawValue()}.png", log);
         }
         finally
         {
@@ -1320,7 +1322,7 @@ public static class UISnapshots
     }
 
     /// <summary>
-    /// WO-188 (with <c>--history-long</c>, en-light-used): <c>keys-new-mode-&lt;lang&gt;.png</c>, Keys &amp; modes at the size
+    /// WO-188 (with <c>--history-long</c>, en-light-used): <c>modes-new-&lt;lang&gt;.png</c>, Modes at the size
     /// the window opens at with the sample modes and New mode's chooser open, Email reply already a mode. Nothing is made. As
     /// macOS.
     /// </summary>
@@ -1336,10 +1338,10 @@ public static class UISnapshots
             window.Navigate(SettingsPage.Home);
             window.AppWindow.Resize(new Windows.Graphics.SizeInt32((int)Math.Round(width * scale), (int)Math.Round(height * scale)));
             await Task.Delay(300);
-            window.Navigate(SettingsPage.Keys);
+            window.Navigate(SettingsPage.Modes);
             await Task.Delay(1200);
-            log.Add($"keys-new-mode: window {window.AppWindow.Size.Width} × {window.AppWindow.Size.Height} px");
-            await Capture((FrameworkElement)window.Content, Path.Combine(directory, $"keys-new-mode-{language.RawValue()}.png"));
+            log.Add($"modes-new: window {window.AppWindow.Size.Width} × {window.AppWindow.Size.Height} px");
+            await Capture((FrameworkElement)window.Content, Path.Combine(directory, $"modes-new-{language.RawValue()}.png"));
         }
         finally
         {
@@ -1349,8 +1351,8 @@ public static class UISnapshots
     }
 
     /// <summary>
-    /// WO-195 (with <c>--history-long</c>, en-light-used): <c>keys-mode-examples-&lt;lang&gt;.png</c>, the sample Email
-    /// reply's editor at the size the window opens at, scrolled to its two examples under the instruction, their fold open;
+    /// WO-195 (with <c>--history-long</c>, en-light-used): <c>modes-mode-examples-&lt;lang&gt;.png</c>, the sample Email
+    /// reply's pane at the size the window opens at, scrolled to its two examples under the instruction, their fold open;
     /// the second has one field filled and says so (WO-203). Nothing is saved. As macOS.
     /// </summary>
     private static async Task CaptureModeExamples(SettingsWindow window, string directory, AppLanguage language, List<string> log)
@@ -1370,7 +1372,7 @@ public static class UISnapshots
         try
         {
             var (_, width, height) = SettingsSizes.First(size => size.Prefix == "default");
-            await CaptureModeEditor(window, email, width, height, directory, $"keys-mode-examples-{language.RawValue()}.png", log, down: 460);
+            await CaptureModeEditor(window, email, width, height, directory, $"modes-mode-examples-{language.RawValue()}.png", log, down: 460);
         }
         finally
         {
@@ -1382,7 +1384,7 @@ public static class UISnapshots
     /// <summary>
     /// WO-84: what the Ask and sync features look like once switched on, which no other picture shows. Each is set
     /// through the app's own settings (and put back) or a snapshot flag; nothing is asked, recorded or synced.
-    /// <c>shortcut-ask-set-&lt;lang&gt;.png</c>: Keys &amp; modes with Ask on Right Ctrl, one of its ready-made keys (WO-105).
+    /// <c>shortcut-ask-set-&lt;lang&gt;.png</c>: Modes on Ask, its key Right Ctrl, one of its ready-made ones (WO-105).
     /// <c>history-question-&lt;lang&gt;.png</c>: History on a sample question (never saved), its badge and Answer section.
     /// <c>general-sync-on-&lt;lang&gt;.png</c>: General with the sync row on a sample OneDrive folder, synced 2 min ago.
     /// (The panel's Ask tile, <c>popover-&lt;lang&gt;-ask.png</c>, is taken with the other panels.)
@@ -1396,7 +1398,7 @@ public static class UISnapshots
         {
             window.Navigate(SettingsPage.Home);
             await Task.Delay(300);
-            window.Navigate(SettingsPage.Keys);
+            window.Land(HomeMode.Ask.Anchor());
             await Task.Delay(900);
             var shortcutName = $"shortcut-ask-set-{language.RawValue()}.png";
             log.Add($"{shortcutName}: window {window.AppWindow.Size.Width} × {window.AppWindow.Size.Height} px");
@@ -1771,7 +1773,7 @@ public static class UISnapshots
 
     /// <summary>
     /// The sidebar in <paramref name="root"/>, if it holds one: "<c>&lt;picture&gt;\t&lt;lastRowBottom&gt;\t&lt;footerTop&gt;</c>",
-    /// in DIPs from the picture's top, the last page's item (its whole row) and the pane footer (the status chip's row).
+    /// in DIPs from the picture's top, the last page's item (its whole row) and the pane footer (the foot's row).
     /// An item that isn't laid out (scrolled away, never realised) is "none", which check_snapshots.py fails too.
     /// </summary>
     private static void RecordSidebar(FrameworkElement root, string picture)

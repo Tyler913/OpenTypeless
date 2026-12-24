@@ -3,174 +3,55 @@
 import SwiftUI
 import TypelessCore
 
-// MARK: - A mode's page (WO-194)
+// MARK: - What the modes' panes share (WO-194, 4.0)
 
-/// The page every mode opens, the built-in ones and the speaker's own (`ModeEditor`), in Keys & modes' place: the way back
-/// and the mode's name where the title stands, what the mode does on the left and how it runs on the right, one under the
-/// other where the page is narrow. Esc, ⌘[ and a mouse's back button go back too; Esc stays with what needs it
-/// (`yieldsEscape`). Windows: `ModePage`.
-struct ModePage<Does: View, Runs: View>: View {
-    /// The mode's name.
-    let title: String
-    let back: PageBack
-    let yieldsEscape: Bool
-    let does: Does
-    let runs: Runs
-
-    /// `place` is the title of the page `back` goes to.
-    init(title: String, backTo place: String, yieldsEscape: Bool = false, back: @escaping () -> Void,
-         @ViewBuilder does: () -> Does, @ViewBuilder runs: () -> Runs) {
-        self.title = title
-        self.back = PageBack(title: place, place: title, action: back)
-        self.yieldsEscape = yieldsEscape
-        self.does = does()
-        self.runs = runs()
-    }
-
-    var body: some View {
-        PageScaffold(page: .keys, wide: true, back: back) {
-            ModeColumns {
-                VStack(alignment: .leading, spacing: Space.xl) { does }
-                VStack(alignment: .leading, spacing: Space.xl) { runs }
-            }
-        }
-        .background(BackKeys(yieldsEscape: yieldsEscape, action: back.action).accessibilityHidden(true))
-    }
-}
-
-/// The names of the page's two sides.
+/// The name over how a mode runs (`RunsCard`).
 enum ModePageText {
-    static var does: String { L("做什么", "What it does") }
     static var runs: String { L("怎么运行", "How it runs") }
 }
 
-/// The page's two sides: what the mode does, about 60 %, beside how it runs; under `Sheet.twoColumnsFrom` one under the
-/// other, what it does first. Windows: `ModePage.Columns`.
-struct ModeColumns: Layout {
-    /// The left side's share of two (what the mode does); the rest is how it runs.
-    static let doesShare: CGFloat = 0.58
-
-    /// Each side's width, and whether they stand side by side, for a width offered.
-    private func sides(_ width: CGFloat) -> (does: CGFloat, runs: CGFloat, sideBySide: Bool) {
-        guard width >= Sheet.twoColumnsFrom else { return (width, width, false) }
-        let does = ((width - Sheet.gutter) * Self.doesShare).rounded()
-        return (does, width - Sheet.gutter - does, true)
-    }
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        guard subviews.count == 2 else { return .zero }
-        let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? Sheet.columnMax
-        let sides = self.sides(width)
-        let does = subviews[0].sizeThatFits(ProposedViewSize(width: sides.does, height: nil)).height
-        let runs = subviews[1].sizeThatFits(ProposedViewSize(width: sides.runs, height: nil)).height
-        return CGSize(width: width, height: sides.sideBySide ? max(does, runs) : does + Space.xl + runs)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        guard subviews.count == 2 else { return }
-        let sides = self.sides(bounds.width)
-        let does = ProposedViewSize(width: sides.does, height: nil)
-        subviews[0].place(at: bounds.origin, anchor: .topLeading, proposal: does)
-        let corner = sides.sideBySide
-            ? CGPoint(x: bounds.minX + sides.does + Sheet.gutter, y: bounds.minY)
-            : CGPoint(x: bounds.minX, y: bounds.minY + subviews[0].sizeThatFits(does).height + Space.xl)
-        subviews[1].place(at: corner, anchor: .topLeading, proposal: ProposedViewSize(width: sides.runs, height: nil))
-    }
-}
-
-/// How a built-in mode is used, in one line under its sample (WO-201); everything else about it is in the "?" beside
-/// "What it does".
-struct ModeUse: View {
-    let line: String
-
-    var body: some View {
-        Text(line)
-            .textStyle(.body)
-            .foregroundStyle(Sheet.primary)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.vertical, Space.m)
-    }
-}
-
-// MARK: - Dictate's left side
-
-/// What Dictate does with what was said (WO-194; Style's AI clean-up before): at the top what the strength chosen does to one
-/// sentence, said and inserted, the words it drops struck through in grey as History shows a change (`ModeSampleView`,
-/// WO-201); then the clean-up strength, the four side by side, and what the chosen one does in a line; then a trial of it
-/// (`TryIt`, WO-178). The strength's one home (WO-98): Style, AI
-/// providers and this mode's row show it, and Apps can override it. The sentences are fixed pairs (`UiLines`), not a model's
-/// output. Windows: `DictateStrength`.
+/// The clean-up strength, on Dictate's pane where a mode of the speaker's own has its instruction: the four side by side, and
+/// what the chosen one does in a line; the stage over it shows it on a sentence. The strength's one home (WO-98): Style, AI
+/// providers and this mode's row show it, and Apps can override it. Windows: `DictateStrength`.
 struct DictateStrength: View {
     @ObservedObject var settings: AppSettings
-    /// The trial is running: Esc stops it before it goes back.
-    let isRunning: Binding<Bool>
     @Environment(\.settingsLanding) private var landing
 
     var body: some View {
-        CardSection(title: ModePageText.does, landingSection: HomeMode.dictate.title) {
-            sample(settings.polishStrength)
-            CardDivider()
+        CardSection(title: UiLines.strengthTitle, help: StrengthText.help, landingSection: HomeMode.dictate.title) {
             strength(settings.polishStrength)
                 .padding(.vertical, Space.m)
-                .modifier(LandingTarget(landing: landsOn(UiLines.strengthTitle), scrollID: SettingsLanding.rowScrollID))
-            TryIt(isRunning: isRunning)
-                .modifier(LandingTarget(landing: landsOn(L("在这里试试", "Try it here")), scrollID: SettingsLanding.rowScrollID))
+                .modifier(LandingTarget(landing: landsHere, scrollID: SettingsLanding.rowScrollID))
         }
     }
 
-    /// The landing, when it's on `row` of this page.
-    private func landsOn(_ row: String) -> SettingsLanding? {
-        guard let landing, landing.anchor.section == HomeMode.dictate.title, landing.anchor.row == row else { return nil }
+    /// Search's "Clean-up strength", and the ways here from Style and AI providers.
+    private var landsHere: SettingsLanding? {
+        guard let landing, landing.anchor.section == HomeMode.dictate.title,
+              landing.anchor.row == UiLines.strengthTitle else { return nil }
         return landing
     }
 
     private func strength(_ strength: PolishStrength) -> some View {
-        VStack(alignment: .leading, spacing: Space.m) {
-            HStack(spacing: Space.xs) {
-                Text(UiLines.strengthTitle).textStyle(.rowTitle).foregroundStyle(Sheet.primary)
-                HelpTip(text: StrengthText.help, topic: UiLines.strengthTitle)
-            }
+        VStack(alignment: .leading, spacing: Space.s) {
             // The sheet's neutral segments (round 11a), not the system's green-filled ones.
-            SheetSegmented(L("用 AI 整理文字", "Clean up with AI"), selection: $settings.polishStrength,
-                           options: PolishStrength.allCases) { $0.displayName }
-            steady(strength) {
-                Text(StrengthText.line($0))
-                    .textStyle(.detail)
-                    .foregroundStyle(Sheet.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+            SheetSegmented(L("用 AI 整理文字", "Clean up with AI"), selection: $settings.polishStrength, options: PolishStrength.allCases) { $0.displayName }
+            // As tall as the tallest of the four, so the card keeps its height as the strength changes (WO-180).
+            ZStack(alignment: .topLeading) {
+                ForEach(PolishStrength.allCases) { other in
+                    line(other).hidden().accessibilityHidden(true)
+                }
+                line(strength)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func sample(_ strength: PolishStrength) -> some View {
-        ModeSampleView {
-            Text(StrengthText.before(strength))
-                .textStyle(.rowTitle)
-                .foregroundStyle(Sheet.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityLabel(UiLines.strengthSampleRaw)
-        } got: {
-            // The finished sentence alone, a size larger (WO-180).
-            steady(strength) {
-                Text(StrengthText.result($0))
-                    .textStyle(.reading)
-                    .foregroundStyle(Sheet.primary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-    }
-
-    /// A text at `strength`, as tall as the tallest of the four, so the card keeps its height as the strength changes
-    /// (WO-180).
-    private func steady<Line: View>(_ strength: PolishStrength, @ViewBuilder line: @escaping (PolishStrength) -> Line) -> some View {
-        ZStack(alignment: .topLeading) {
-            ForEach(PolishStrength.allCases) { other in
-                line(other).hidden().accessibilityHidden(true)
-            }
-            line(strength)
-        }
+    private func line(_ strength: PolishStrength) -> some View {
+        Text(StrengthText.line(strength))
+            .textStyle(.detail)
+            .foregroundStyle(Sheet.secondary)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }
 

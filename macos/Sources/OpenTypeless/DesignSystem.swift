@@ -73,7 +73,7 @@ enum Brand {
     /// Crimson: "text lands here", the processing ring, the Home hero rule.
     static let caret = Color.dynamic(light: 0xD41239, dark: 0xFF4D6A) // token: caret
     /// The setup-warning dot, and the triangle's tint where the system symbol isn't multicolor.
-    static let warning = Color.dynamic(light: 0xA87E00, dark: 0xFFD60A) // token: warning
+    static let warning = Color.dynamic(light: 0x8A6700, dark: 0xFFD60A) // token: warning
     /// The soft selection: the selected sidebar row and search result, and the row a search or a Fix lands on. Ink at 8 %
     /// in Light mode; white at 16 % in Dark mode (on the dark sidebar, #141414, white at 10 % came to only #2C2C2C, a step
     /// the eye barely finds; 16 % gives about #3A3A3A).
@@ -172,9 +172,14 @@ enum Surface {
 enum Sheet {
     /// The page behind the sections.
     static let page = Color.dynamic(light: 0xF4F4F2, dark: 0x151515) // token: sheet.page
-    /// A section's panel (3.0): the rounded group its rows stand in, a step off the page, with a 1 px edge.
+    /// A section's panel (3.0): the rounded group its rows stand in, a step off the page. It stands by light (4.0,
+    /// `CardSurface`), with no outline; `panelBorder` is for what floats over a page and a mark's tile. Windows keeps it round
+    /// its panels too, where the system draws so soft a shadow too faint on some screens.
     static let panel = Color.dynamic(light: 0xFFFFFF, dark: 0x1F1F1F) // token: sheet.panel
     static let panelBorder = Color.dynamic(light: 0xE4E4E1, dark: 0x2A2A2A) // token: sheet.panelBorder
+    /// The light round a card (4.0): half a point of it outside the card in Light mode, over `shadow.card`; one in Dark, which
+    /// has no shadow. macOS only.
+    static let lift = Color.dynamic(light: 0x000000, dark: 0xFFFFFF, lightOpacity: 0.05, darkOpacity: 0.04) // token: card.lift
     /// The 1 px line on top of every row (and under a section's label, the first row's line).
     static let hairline = Color.dynamic(light: 0xEDEDEA, dark: 0x2B2B2B) // token: sheet.hairline
     /// A row's title, a control's value.
@@ -197,7 +202,7 @@ enum Sheet {
 
     /// The page's column: centred, at most this wide, `padding` in from the detail area's sides.
     static let columnMax: CGFloat = 960 // metric: sheet.columnMax
-    static let padding: CGFloat = 40 // metric: sheet.padding
+    static let padding: CGFloat = 32 // metric: sheet.padding
     /// Two columns from this content width up (`SheetColumns`), `gutter` apart; one column of at most `singleColumnMax`
     /// below it, which is also how wide a page of one column gets.
     static let twoColumnsFrom: CGFloat = 820 // metric: sheet.twoColumnsFrom
@@ -205,7 +210,6 @@ enum Sheet {
     static let singleColumnMax: CGFloat = 680 // metric: sheet.singleColumnMax
     /// A page laid out in one column (WO-101, `PageLayout.single`): at most this wide, centred in the frame, its bounded
     /// lists at full width. A two-column page below `twoColumnsFrom` keeps `singleColumnMax`.
-    static let singlePageMax: CGFloat = 720 // metric: sheet.singlePageMax
     /// The most a two-column page's taller column may be of its shorter at the size the window opens at (WO-101,
     /// check_snapshots.py's layout check). As Windows.
     static let columnRatioMax: CGFloat = 2.5
@@ -227,7 +231,7 @@ enum Sheet {
     static let switchKnob: CGFloat = 16 // metric: sheet.switchKnob
     /// A section's panel (3.0): its corners, and how far its rows are set in from its edges (their hairlines too).
     static let panelRadius: CGFloat = 12 // metric: sheet.panelRadius
-    static let panelInset: CGFloat = 16 // metric: sheet.panelInset
+    static let panelInset: CGFloat = 20 // metric: sheet.panelInset
 }
 
 /// The capsule's colours: fixed, the same in Light and Dark mode, since the capsule is always a dark object.
@@ -276,6 +280,8 @@ enum TextStyle {
     case caption
     /// 15 pt with 6 pt between lines: long text people read (the History detail, the Scratchpad editor).
     case reading
+    /// 17 pt with 8 pt between lines: what you get, on the stage (4.0, `Stage`), the largest running text in the app.
+    case stage
     /// 28 pt semibold, tight: a settings page's plain title on its sheet (3.0; Windows 28 px Semibold).
     case pageTitle
     /// 14 pt: a row's title on a settings page (3.0; Windows' `RowTitle`, 14 px), a step over `body` so a page of
@@ -297,6 +303,7 @@ enum TextStyle {
         case .headline, .body: return 13 // metric: text.headline, text.body
         case .caption: return 11 // metric: text.caption
         case .reading: return 15 // metric: text.reading
+        case .stage: return 17 // metric: text.stage
         case .pageTitle: return 28 // metric: text.pageTitle
         case .rowTitle: return 14 // metric: text.rowTitle
         case .sectionLabel: return 13 // metric: text.sectionLabel
@@ -308,7 +315,7 @@ enum TextStyle {
         switch self {
         case .hero, .display, .stat, .title2, .title3, .headline, .pageTitle, .sectionLabel: return .semibold
         case .title: return .bold
-        case .body, .caption, .reading, .detail, .rowTitle: return .regular
+        case .body, .caption, .reading, .stage, .detail, .rowTitle: return .regular
         }
     }
 
@@ -330,7 +337,7 @@ enum TextStyle {
 }
 
 extension View {
-    /// Sets the text style: its font, and for `reading` its line spacing, for `display` its tracking.
+    /// Sets the text style: its font, and for `reading` and `stage` its line spacing, for `display` its tracking.
     func textStyle(_ style: TextStyle, numeric: Bool = false) -> some View {
         modifier(TextStyleModifier(style: style, numeric: numeric))
     }
@@ -343,6 +350,7 @@ private struct TextStyleModifier: ViewModifier {
     @ViewBuilder func body(content: Content) -> some View {
         switch style {
         case .reading: content.font(style.font(numeric: numeric)).lineSpacing(6)
+        case .stage: content.font(style.font(numeric: numeric)).lineSpacing(Space.s)
         case .display: content.font(style.font(numeric: numeric)).tracking(-0.5)
         case .hero: content.font(style.font(numeric: numeric)).tracking(-1)
         // −0.015 em.
@@ -408,6 +416,14 @@ enum Motion {
     static let feedback: TimeInterval = 1.5 // metric: motion.feedback
     /// Between one tile and the next as a row of them comes in (Home's stat and mode tiles); none with Reduce Motion.
     static let entranceStagger: TimeInterval = 0.04 // metric: motion.entranceStagger
+    /// How long it takes for what was chosen to show: a mode, a tab, an entry in a list (4.0). The one motion of a choice.
+    static let choiceDuration: TimeInterval = 0.18 // metric: motion.choice
+
+    /// The motion of a choice, for `.animation(Motion.choice, value: …)`: none with Reduce Motion, nor in the pictures.
+    /// Windows: `Motion.ShowChoice`.
+    @MainActor static var choice: Animation? {
+        reduced || UISnapshots.active ? nil : .easeOut(duration: choiceDuration)
+    }
 
     /// System Settings → Accessibility → Display → Reduce motion.
     static var reduced: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
@@ -699,8 +715,33 @@ extension View {
     }
 }
 
-/// A grouped container (round 9): a raised `surface.card` with a hairline edge and, in Light mode, `shadow.card`, on the
-/// settings window's `surface.canvas`.
+/// What a card is drawn on (4.0): its fill, standing off the page by light alone: `shadow.card` and half a point of
+/// `card.lift` round it in Light mode, one point of it in Dark. No outline, but under Increase Contrast, where it has one.
+///
+///     content.background { CardSurface() }                                  // a panel of a settings page
+///     content.background { CardSurface(fill: Surface.card) }                // a card on Home
+struct CardSurface: View {
+    var fill: Color = Sheet.panel
+    var radius: CGFloat = Sheet.panelRadius
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        let edge: CGFloat = colorScheme == .dark ? 1 : 0.5
+        ZStack {
+            shape.inset(by: -edge).fill(Sheet.lift)
+            // Black at 5 %, 1 pt down, a 3 pt blur (a radius of 1.5); clear in Dark mode.
+            shape.fill(fill).shadow(color: Surface.shadow, radius: 1.5, x: 0, y: 1)
+            if contrast == .increased { shape.strokeBorder(Sheet.secondary, lineWidth: 1) }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+/// A grouped container (round 9): a raised `surface.card` on the settings window's `surface.canvas`, standing by light
+/// (`CardSurface`).
 struct Card<Content: View>: View {
     @ViewBuilder var content: Content
     @Environment(\.settingsCards) private var onSheet
@@ -710,14 +751,8 @@ struct Card<Content: View>: View {
             // On a sheet (round 11) a card is flat: its rows stand on the page between their hairlines.
             VStack(alignment: .leading, spacing: 0) { content }
         } else {
-            let shape = RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
             VStack(alignment: .leading, spacing: 0) { content }
-                .background {
-                    shape.fill(Theme.cardFill)
-                        // Black at 5 %, 1 pt down, a 3 pt blur (a radius of 1.5); clear in Dark mode.
-                        .shadow(color: Surface.shadow, radius: 1.5, x: 0, y: 1)
-                }
-                .overlay(shape.strokeBorder(Theme.cardBorder, lineWidth: 1).allowsHitTesting(false))
+                .background { CardSurface(fill: Theme.cardFill, radius: Theme.cardRadius) }
         }
     }
 }
@@ -827,6 +862,12 @@ struct CardSection<Content: View>: View {
     /// The section name its rows are landed on under, when it isn't the title (WO-133: "Your modes · 3 of 6", whose
     /// rows the settings index still finds under "Modes"). A landing on the section alone still needs the title.
     var landingSection: String? = nil
+    /// What stands between the title and the panel as a card of its own (a mode's `Stage`), with its own room under it.
+    var lead: AnyView? = nil
+    /// What stands at the end of the title's line: quiet links that act on the whole section (`SheetLinkButtonStyle`).
+    var accessory: AnyView? = nil
+    /// The panel takes the height the section is given (Words' two halves end on one line, 4.0).
+    var fills = false
     @ViewBuilder var content: Content
     @Environment(\.settingsCards) private var onSheet
     @Environment(\.settingsLanding) private var landing
@@ -841,26 +882,30 @@ struct CardSection<Content: View>: View {
 
     var body: some View {
         if onSheet {
-            // 3.0: the label, set in to the rows' text, 8 over a rounded panel (`Sheet.panel`, a 1 px edge) whose rows
+            // The label on the panel's edge (4.0), 8 over a rounded panel (`CardSurface`) whose rows
             // stand `Sheet.panelInset` in from its sides, a hairline between two of them (`CardDivider`), none above the
-            // first or under the last. A footer under the panel, at the label's inset.
-            let shape = RoundedRectangle(cornerRadius: Sheet.panelRadius, style: .continuous)
+            // first or under the last. A footer under the panel, on the label's edge.
             VStack(alignment: .leading, spacing: 0) {
-                heading
-                    .padding(.horizontal, Sheet.panelInset)
-                    .padding(.bottom, Sheet.labelGap)
+                HStack(spacing: Space.l) {
+                    heading
+                    if let accessory {
+                        Spacer(minLength: 0)
+                        // As tall as the label, so titles beside each other stand on one line.
+                        accessory.frame(height: Space.l)
+                    }
+                }
+                .padding(.bottom, Sheet.labelGap)
+                lead
                 VStack(alignment: .leading, spacing: 0) { content }
                     .padding(.horizontal, Sheet.panelInset)
                     .padding(.vertical, Space.xs)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(shape.fill(Sheet.panel))
-                    .overlay(shape.strokeBorder(Sheet.panelBorder, lineWidth: 1).allowsHitTesting(false))
+                    .frame(maxWidth: .infinity, maxHeight: fills ? CGFloat.infinity : nil, alignment: .topLeading)
+                    .background { CardSurface() }
                 if let footer {
                     Text(footer)
                         .textStyle(.detail)
                         .foregroundStyle(Sheet.secondary)
                         .fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, Sheet.panelInset)
                         .padding(.top, Space.s)
                 }
             }
@@ -869,6 +914,7 @@ struct CardSection<Content: View>: View {
         } else {
             VStack(alignment: .leading, spacing: Space.s) {
                 heading
+                lead
                 Card { content }
                 if let footer {
                     Text(footer)
@@ -1843,28 +1889,49 @@ struct SheetButtonStyle: ButtonStyle {
 /// text sits on its own edges (round 11a: it ended 4 pt inside the column's edge), the hit area 4 pt past them.
 struct SheetLinkButtonStyle: ButtonStyle {
     var style: TextStyle = .detail
+    /// A small symbol after the words: `chevron.right` for a way to another page, `chevron.down` for a menu.
+    var glyph: String? = nil
+    /// One before them, such as `plus`.
+    var leading: String? = nil
 
     func makeBody(configuration: Configuration) -> some View {
-        LinkBody(configuration: configuration, style: style)
+        LinkBody(configuration: configuration, style: style, glyph: glyph, leading: leading)
+    }
+
+    private struct Glyph: View {
+        let name: String
+
+        var body: some View {
+            Image(systemName: name)
+                .font(.icon(IconSize.small, weight: .semibold))
+                .imageScale(.small)
+                .accessibilityHidden(true)
+        }
     }
 
     private struct LinkBody: View {
         let configuration: Configuration
         let style: TextStyle
+        let glyph: String?
+        let leading: String?
         @Environment(\.isEnabled) private var isEnabled
         @State private var hovering = false
 
         var body: some View {
-            configuration.label
-                .textStyle(style)
-                .lineLimit(1)
-                .foregroundStyle(hovering || configuration.isPressed ? Sheet.primary : Sheet.secondary)
-                .padding(.horizontal, Space.xs)
-                .frame(minHeight: Sheet.controlHeight)
-                .contentShape(Rectangle())
-                .opacity(isEnabled ? 1 : 0.4)
-                .onHover { hovering = $0 }
-                .padding(.horizontal, -Space.xs)
+            HStack(spacing: Space.xs) {
+                if let leading { Glyph(name: leading) }
+                configuration.label
+                    .textStyle(style)
+                    .lineLimit(1)
+                if let glyph { Glyph(name: glyph) }
+            }
+            .foregroundStyle(hovering || configuration.isPressed ? Sheet.primary : Sheet.secondary)
+            .padding(.horizontal, Space.xs)
+            .frame(minHeight: Sheet.controlHeight)
+            .contentShape(Rectangle())
+            .opacity(isEnabled ? 1 : 0.4)
+            .onHover { hovering = $0 }
+            .padding(.horizontal, -Space.xs)
         }
     }
 }
@@ -1965,6 +2032,55 @@ struct SheetStatus: View {
         .foregroundStyle(Sheet.secondary)
         .fixedSize()
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// Two sections side by side where two columns fit, both as tall as the taller, so what stands under them starts on one line
+/// and panels that fill (`CardSection.fills`) end on one; one under the other where they don't (4.0: AI providers' pairs,
+/// Words beside You). Always two views.
+struct SheetPairs: Layout {
+    /// The second section's own width; nil: both as wide as each other.
+    var second: CGFloat? = nil
+
+    /// The two widths side by side, or nil where one goes under the other.
+    private func widths(_ width: CGFloat) -> (CGFloat, CGFloat)? {
+        guard width >= Sheet.twoColumnsFrom else { return nil }
+        let right = second ?? (width - Sheet.gutter) / 2
+        return (width - Sheet.gutter - right, right)
+    }
+
+    private func height(_ subview: LayoutSubview, _ width: CGFloat) -> CGFloat {
+        subview.sizeThatFits(ProposedViewSize(width: width, height: nil)).height
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? Sheet.columnMax
+        // One section alone has the whole width (Words with no room for You beside it).
+        if subviews.count == 1 { return CGSize(width: width, height: height(subviews[0], width)) }
+        guard subviews.count == 2 else { return CGSize(width: width, height: 0) }
+        guard let (left, right) = widths(width) else {
+            return CGSize(width: width, height: height(subviews[0], width) + Space.xl + height(subviews[1], width))
+        }
+        return CGSize(width: width, height: max(height(subviews[0], left), height(subviews[1], right)))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        if subviews.count == 1 {
+            return subviews[0].place(at: CGPoint(x: bounds.minX, y: bounds.minY), anchor: .topLeading,
+                                     proposal: ProposedViewSize(width: bounds.width, height: nil))
+        }
+        guard subviews.count == 2 else { return }
+        guard let (left, right) = widths(bounds.width) else {
+            let first = height(subviews[0], bounds.width)
+            let offered = ProposedViewSize(width: bounds.width, height: nil)
+            subviews[0].place(at: CGPoint(x: bounds.minX, y: bounds.minY), anchor: .topLeading, proposal: offered)
+            subviews[1].place(at: CGPoint(x: bounds.minX, y: bounds.minY + first + Space.xl), anchor: .topLeading, proposal: offered)
+            return
+        }
+        subviews[0].place(at: CGPoint(x: bounds.minX, y: bounds.minY), anchor: .topLeading,
+                          proposal: ProposedViewSize(width: left, height: bounds.height))
+        subviews[1].place(at: CGPoint(x: bounds.maxX - right, y: bounds.minY), anchor: .topLeading,
+                          proposal: ProposedViewSize(width: right, height: bounds.height))
     }
 }
 
@@ -2140,6 +2256,8 @@ enum BoundedListMetrics {
 /// top of its first row (or its field). `reveal`: an item brought into view inside the list, the least scroll that shows
 /// it, when it changes (a row just opened or added). Past `BoundedListMetrics.lazyFrom` rows, a row is made as it comes near
 /// what can be seen (WO-190). Rows that open in place stay in the list; give such a list `BoundedListMetrics.tallMaxHeight`.
+/// `rowHeight`: every row is this tall, the hairline over it included (4.0, the vocabulary's words), so nothing is measured
+/// and a keystroke lays out only the rows it brings.
 struct BoundedList<Item: Identifiable, Row: View>: View {
     let items: [Item]
     var searchPrompt: String = ""
@@ -2151,6 +2269,7 @@ struct BoundedList<Item: Identifiable, Row: View>: View {
     var reveal: Item.ID? = nil
     /// How many rows there are without the page's own filter, for a page that passes the ones it leaves; nil: `items`' count.
     var held: Int? = nil
+    var rowHeight: CGFloat? = nil
     @ViewBuilder var row: (Item) -> Row
 
     @State private var ownQuery = ""
@@ -2201,14 +2320,15 @@ struct BoundedList<Item: Identifiable, Row: View>: View {
 
     /// A row's height as far as it's known.
     private func height(of id: Item.ID, isLong: Bool) -> CGFloat {
-        rowHeights[id] ?? everyHeight.byID[id] ?? (isLong ? everyHeight.last : nil) ?? RowMetrics.sheetMinHeight
+        rowHeight ?? rowHeights[id] ?? everyHeight.byID[id] ?? (isLong ? everyHeight.last : nil) ?? RowMetrics.sheetMinHeight
     }
 
     var body: some View {
         let shown = shown
         // By what the list holds, not by what the search leaves of it, so typing doesn't make every row again.
         let isLong = (held ?? items.count) > BoundedListMetrics.lazyFrom
-        let natural = contentHeight ?? CGFloat(max(shown.count, 1)) * RowMetrics.sheetMinHeight
+        let counted = CGFloat(max(shown.count, 1)) * (rowHeight ?? RowMetrics.sheetMinHeight)
+        let natural = rowHeight == nil ? contentHeight ?? counted : counted
         let scrolls = natural > maxHeight + 1
         // Past its most, the list ends partway into a row, so the row cut by the edge says there is more (WO-64).
         let first = isLong ? shown.prefix(BoundedListMetrics.measured) : shown[...]
@@ -2224,23 +2344,7 @@ struct BoundedList<Item: Identifiable, Row: View>: View {
                 ScrollViewReader { proxy in
                     ScrollView(.vertical) {
                         RowStack(isLong: isLong) {
-                            ForEach(Array(shown.enumerated()), id: \.element.id) { index, item in
-                                let taken = height(of: item.id, isLong: isLong)
-                                VStack(alignment: .leading, spacing: 0) {
-                                    if index > 0 || divided || searches { CardDivider() }
-                                    row(item)
-                                }
-                                .id(item.id)
-                                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
-                                    self.everyHeight.byID[item.id] = height
-                                    self.everyHeight.last = height
-                                    // Scrolling a long list makes rows: only the first ones' heights are used.
-                                    guard !isLong || index < BoundedListMetrics.measured else { return }
-                                    // Drawn again only when the list was drawn with another height: a keystroke's new
-                                    // rows are as tall as the ones before (WO-215).
-                                    if (self.rowHeights[item.id] ?? taken) != height { self.rowHeights[item.id] = height }
-                                }
-                            }
+                            if let rowHeight { evenRows(shown, rowHeight) } else { measuredRows(shown, isLong: isLong) }
                             if shown.isEmpty, query == nil {
                                 if divided || searches { CardDivider() }
                                 Text(L("没有匹配“\(ownQuery)”的项", "Nothing matches “\(ownQuery)”"))
@@ -2255,7 +2359,7 @@ struct BoundedList<Item: Identifiable, Row: View>: View {
                         .padding(.horizontal, Sheet.panelInset)
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
                             // Past the most it only says that it scrolls: a long list's grows as its rows are made.
-                            contentHeight = min(height, maxHeight + 2)
+                            if self.rowHeight == nil { self.contentHeight = min(height, self.maxHeight + 2) }
                         }
                     }
                     .padding(.horizontal, -Sheet.panelInset)
@@ -2283,6 +2387,37 @@ struct BoundedList<Item: Identifiable, Row: View>: View {
             }
         }
         .accessibilityElement(children: .contain)
+    }
+
+    /// The rows of a list that doesn't measure them, a hairline over each.
+    private func evenRows(_ shown: [Item], _ height: CGFloat) -> some View {
+        ForEach(shown) { item in
+            VStack(alignment: .leading, spacing: 0) {
+                CardDivider()
+                row(item).frame(maxHeight: .infinity)
+            }
+            .frame(height: height)
+        }
+    }
+
+    private func measuredRows(_ shown: [Item], isLong: Bool) -> some View {
+        ForEach(Array(shown.enumerated()), id: \.element.id) { index, item in
+            let taken = height(of: item.id, isLong: isLong)
+            VStack(alignment: .leading, spacing: 0) {
+                if index > 0 || divided || searches { CardDivider() }
+                row(item)
+            }
+            .id(item.id)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+                self.everyHeight.byID[item.id] = height
+                self.everyHeight.last = height
+                // Scrolling a long list makes rows: only the first ones' heights are used.
+                guard !isLong || index < BoundedListMetrics.measured else { return }
+                // Drawn again only when the list was drawn with another height: a keystroke's new
+                // rows are as tall as the ones before (WO-215).
+                if (self.rowHeights[item.id] ?? taken) != height { self.rowHeights[item.id] = height }
+            }
+        }
     }
 
     /// The rows, all made at once or, in a long list, as they come near what can be seen.

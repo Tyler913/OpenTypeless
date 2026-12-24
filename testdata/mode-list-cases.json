@@ -1,5 +1,5 @@
 {
-  "_comment": "WO-188: the speaker's own modes as a list. examples: the names of the modes there are, and which of the starters (by name) New mode then marks Added. freeNames: the name a new mode gets beside the modes named. blank: whether a mode made blank stays when its editor is left with this instruction. moves: the modes by ID, one moved so many places down (up when negative), and the order after (moved false: it couldn't go there). copies (WO-202): the names of the modes, the one duplicated, and the names after, the copy right after it (null: no copy).",
+  "_comment": "WO-188: the speaker's own modes as a list. examples: the names of the modes there are, and which of the starters (by name) New mode then marks Added. freeNames: the name a new mode gets beside the modes named. blank: whether a mode made blank stays when its editor is left with this instruction. moves: the modes by ID, one moved so many places down (up when negative), and the order after (moved false: it couldn't go there). copies (WO-202): the names of the modes, the one duplicated, and the names after, the copy right after it (null: no copy). drags (4.0): the modes by ID, one dragged to a place in the list (from 0), and the order after. icons (4.0): the starter noted in a mode, its instruction (\"=email\": that starter's own), and its icon's name. lines (4.0): the starter whose line stands under the name, or for \"=\" none, and the line itself for any other instruction.",
   "examples": [
     {"name": "no modes: every example is offered", "starters": ["Email reply", "Bullet notes"], "modes": [], "added": []},
     {"name": "one is used, whatever its case and spaces", "starters": ["Email reply", "Bullet notes"], "modes": [" email REPLY "], "added": ["Email reply"]},
@@ -43,5 +43,31 @@
     {"name": "a long name is cut to make room", "modes": ["Protokoll einer Besprech"], "copy": "Protokoll einer Besprech", "expected": ["Protokoll einer Besprech", "Protokoll einer Bespre 2"]},
     {"name": "six already", "modes": ["A", "B", "C", "D", "E", "F"], "copy": "A", "expected": null},
     {"name": "a mode that's gone", "modes": ["A"], "copy": "X", "expected": null}
+  ],
+  "drags": [
+    {"name": "down two", "modes": ["A", "B", "C", "D"], "move": "A", "to": 2, "expected": ["B", "C", "A", "D"]},
+    {"name": "up to the top", "modes": ["A", "B", "C"], "move": "C", "to": 0, "expected": ["C", "A", "B"]},
+    {"name": "to the end", "modes": ["A", "B", "C"], "move": "A", "to": 2, "expected": ["B", "C", "A"]},
+    {"name": "past the end", "modes": ["A", "B", "C"], "move": "B", "to": 9, "expected": ["A", "C", "B"]},
+    {"name": "over the top", "modes": ["A", "B", "C"], "move": "B", "to": -3, "expected": ["B", "A", "C"]},
+    {"name": "back where it was", "modes": ["A", "B", "C"], "move": "B", "to": 1, "expected": ["A", "B", "C"]},
+    {"name": "a mode that's gone", "modes": ["A", "B"], "move": "X", "to": 0, "expected": ["A", "B"]},
+    {"name": "no modes", "modes": [], "move": "X", "to": 0, "expected": []}
+  ],
+  "icons": [
+    {"name": "noted, whatever its instruction", "starter": "email", "instruction": "Do as I say.", "icon": "mail"},
+    {"name": "noted, its instruction another starter's", "starter": "bullets", "instruction": "=email", "icon": "points"},
+    {"name": "the starter's instruction", "starter": null, "instruction": "=meeting", "icon": "notes"},
+    {"name": "formal", "starter": null, "instruction": "=formal", "icon": "formal"},
+    {"name": "a prompt", "starter": null, "instruction": "=prompt", "icon": "prompt"},
+    {"name": "a commit", "starter": "commit", "instruction": "Mine.", "icon": "code"},
+    {"name": "one of a newer version", "starter": "haiku", "instruction": "Write a haiku.", "icon": "own"},
+    {"name": "one of a newer version, the instruction ours", "starter": "haiku", "instruction": "=email", "icon": "mail"},
+    {"name": "made blank", "starter": null, "instruction": "Do as I say.", "icon": "own"}
+  ],
+  "lines": [
+    {"name": "still the starter's", "instruction": "=email", "starter": "email", "line": null},
+    {"name": "the speaker's own", "instruction": "Write a haiku.", "starter": null, "line": "Write a haiku."},
+    {"name": "several lines on one", "instruction": "Answer as I would:\n- short\n- friendly", "starter": null, "line": "Answer as I would: short · friendly"}
   ]
 }

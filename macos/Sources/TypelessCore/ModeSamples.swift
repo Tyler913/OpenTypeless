@@ -27,6 +27,12 @@ public enum ModeSamples {
                    got: L("水开后煮六分钟左右。", "About six minutes, from when the water boils."))
     }
 
+    /// Ask's next question, and its answer (4.0): Ask goes on from what was asked before.
+    public static var askNext: ModeSample {
+        ModeSample(said: L("刚从冰箱里拿出来的呢？", "And straight from the fridge?"),
+                   got: L("多煮一分钟，七分钟左右。", "One minute more, so about seven."))
+    }
+
     /// Edit selection: the text selected, how to change it, and the text after.
     public static var edit: ModeSample {
         ModeSample(selected: L("今天把报告发我。", "Send me the report today."),
@@ -67,6 +73,12 @@ public enum ModeSamples {
             if !sample.said.isEmpty, !sample.got.isEmpty { return sample }
         }
         return starter.map { shown(ModeExample(said: $0.said, wanted: $0.got)) }
+    }
+
+    /// A mode of the speaker's own on the stage (4.0), whose said side is the field a trial starts with: its first complete
+    /// example, else `starter`, the sample of the starter it was made from, both whole; nil without either.
+    public static func tried(examples: [ModeExample]?, starter: ModeSample?) -> ModeSample? {
+        ModeExamples.sent(examples ?? []).first.map { ModeSample(said: $0.said, got: $0.wanted) } ?? starter
     }
 
     /// `pair` as the page has room for it: what's said on one line, and of the result's lines that have something on them

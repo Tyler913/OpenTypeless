@@ -921,8 +921,7 @@ public sealed class OnboardingWindow : Window
         var heading = Ui.Text(L("示例", "Example"), TextRole.SectionLabel, Sheet.SecondaryBrush);
         heading.Margin = new Thickness(0, Space.M, 0, 0);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(heading, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
-        var sample = new FixedModeSample();
-        sample.Show(new ModeSample(UiLines.StrengthSampleRaw, UiLines.StrengthSampleStandard));
+        var sample = new FixedModeSample(UiLines.StrengthSampleRaw, UiLines.StrengthSampleStandard);
         var card = Card.Make(new StackPanel { Children = { heading, sample } });
         card.Padding = new Thickness(Space.L, 0, Space.L, 0);
         return card;
@@ -1010,7 +1009,7 @@ public sealed class OnboardingWindow : Window
     /// three rows of one card, the key at the left and what it does beside it (WO-183: as three cards side by side they
     /// needed more of the window than the other steps, and a German or French line still wrapped into a narrow column).
     /// Under them, one line that hands over to the other modes (WO-108): Ask, Translate and Edit selection, each by its
-    /// glyph and name, then Your modes (WO-138), a link to Keys &amp; modes › Your modes, and a link to Keys &amp; modes'
+    /// glyph and name, then Your modes (WO-138), a link to Modes › Your modes, and a link to Modes'
     /// Modes.
     /// </summary>
     private FrameworkElement DoneStep()
@@ -1041,7 +1040,7 @@ public sealed class OnboardingWindow : Window
     }
 
     /// <summary>
-    /// "More: Ask · Translate · Edit selection · Your modes — set them up in Keys &amp; modes ›" (WO-112, WO-138): one line
+    /// "More: Ask · Translate · Edit selection · Your modes — set them up in Modes ›" (WO-112, WO-138): one line
     /// where it fits; where a language makes it longer than the step's text width, it wraps, centred, between whole pieces
     /// ("More: Ask", "· Translate", "· Edit selection", "· Your modes —", the link), so it's never wider than the step
     /// (French clipped at both ends).
@@ -1071,7 +1070,7 @@ public sealed class OnboardingWindow : Window
         }
         line.Children.Add(YourModes());
         // A no-break space before "›", so it never starts a line on its own.
-        var label = Ui.Text(L("在「按键与模式」中设置 ›", "Set them up in Keys & modes ›").Replace(" ›", "\u00A0›"), TextRole.Caption, wrap: true);
+        var label = Ui.Text(L("在「模式」中设置 ›", "Set them up in Modes ›").Replace(" ›", "\u00A0›"), TextRole.Caption, wrap: true);
         label.TextAlignment = TextAlignment.Center;
         var link = new HyperlinkButton
         {
@@ -1088,7 +1087,7 @@ public sealed class OnboardingWindow : Window
         link.PointerCaptureLost += (_, _) => label.TextDecorations = global::Windows.UI.Text.TextDecorations.None;
         link.Click += (_, _) =>
         {
-            // The guide closes, as Start dictating closes it, and Settings opens on Keys & modes' Modes: after the window
+            // The guide closes, as Start dictating closes it, and Settings opens on Modes' Modes: after the window
             // that closing opens (Home, or the page with a setup issue), so it's the one shown.
             var queue = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
             Close();
@@ -1101,7 +1100,7 @@ public sealed class OnboardingWindow : Window
 
     /// <summary>
     /// "· ✦ Your modes —" (WO-138): your own modes, by the sparkle of their rows, a link (the system's link colour, as the
-    /// line's last link) that closes the guide and lands on Keys &amp; modes › Your modes, as the panel's tile lands.
+    /// line's last link) that closes the guide and lands on Modes › Your modes, as the panel's tile lands.
     /// </summary>
     private StackPanel YourModes()
     {
@@ -1110,7 +1109,7 @@ public sealed class OnboardingWindow : Window
         lead.VerticalAlignment = VerticalAlignment.Center;
         piece.Children.Add(lead);
         var title = L("你的模式", "Your modes");
-        var glyph = Ui.Icon(Glyphs.Sparkle, IconSize.Small, PageHue.Brush(SettingsPage.Keys));
+        var glyph = Ui.Icon(Glyphs.Sparkle, IconSize.Small, PageHue.Brush(SettingsPage.Modes));
         glyph.VerticalAlignment = VerticalAlignment.Center;
         var name = Ui.Text(title, TextRole.Caption);
         name.VerticalAlignment = VerticalAlignment.Center;

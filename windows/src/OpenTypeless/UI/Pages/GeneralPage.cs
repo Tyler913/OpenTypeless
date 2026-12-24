@@ -13,38 +13,38 @@ namespace OpenTypeless.UI;
 /// The two pages General became (WO-100), each two columns on a wide window (<see cref="SheetColumns"/>, WO-101):
 /// Recording &amp; text, how dictation reaches your text (Permissions, Inserting text) beside the microphone and how it
 /// behaves while you talk (Microphone, While recording); and General, the App page (WO-105: Preferences and Settings file
-/// beside Updates, Links and About &amp; diagnostics). Press Enter after inserting went to Keys &amp; modes' Finish and send.
+/// beside Updates, Links and About &amp; diagnostics). Press Enter after inserting went to Modes' Finish and send.
 /// Every setting is a row the settings search lands on, as on macOS.
 /// </summary>
 public sealed class GeneralPage : PageBase
 {
     private readonly AppSettings _settings = AppSettings.Shared;
-    private readonly CardSection _permissions = new() { Title = L("权限", "Permissions") };
-    private readonly CardRow _microphonePermission;
-    private readonly CardRow _keyboardPermission;
+    private CardSection _permissions = null!;
+    private CardRow _microphonePermission = null!;
+    private CardRow _keyboardPermission = null!;
     /// <summary>The two permissions' fold while both are allowed (WO-184); null while one is missing.</summary>
     private FoldGroup? _permissionsFold;
-    private readonly ToggleSwitch _launchToggle = new() { OnContent = "", OffContent = "", MinWidth = 0 };
-    private readonly CardSection _preferences;
+    private ToggleSwitch _launchToggle = null!;
+    private CardSection _preferences = null!;
     private readonly List<UIElement> _showHomeRow = [];
-    private readonly CardSection _updates = new() { Title = L("更新", "Updates") };
+    private CardSection _updates = null!;
     /// <summary>About &amp; diagnostics (WO-105; diagnostics were under Updates).</summary>
-    private readonly CardSection _diagnostics = new() { Title = L("关于与诊断", "About & diagnostics") };
-    private readonly LinksSection _links = new();
+    private CardSection _diagnostics = null!;
+    private LinksSection _links = null!;
 
     /// <summary>The Links section's fold as last built, for the UI snapshots' <c>links-*</c> pictures (WO-104, WO-105).</summary>
-    internal FoldGroup? LinksFold => _links.Fold;
+    internal FoldGroup? LinksFold => _links?.Fold;
     private readonly Updater _updater = Updater.Shared;
     private readonly DispatcherQueueTimer _timer;
     private string? _launchError;
     private bool _updating;
     private readonly MicrophoneTester _tester = new();
-    private readonly CardSection _microphone = new() { Title = L("麦克风", "Microphone") };
-    private readonly ComboBox _micPicker = new() { MinWidth = 0, MaxWidth = MicrophonePickerMaxWidth };
-    private readonly LevelMeter _meter = new() { Width = Space.XXXL * 2 };
-    private readonly Button _testButton = new();
-    private readonly CardRow _testRow;
-    private readonly CardRow _inputRow;
+    private CardSection _microphone = null!;
+    private ComboBox _micPicker = null!;
+    private LevelMeter _meter = null!;
+    private Button _testButton = null!;
+    private CardRow _testRow = null!;
+    private CardRow _inputRow = null!;
     private List<MicrophoneInfo> _microphones = [];
     private MicrophoneInfo? _defaultMicrophone;
     private string _pickerKey = "";
@@ -54,14 +54,9 @@ public sealed class GeneralPage : PageBase
     private bool _closed;
 
     private readonly SettingsWindow _window;
-    private readonly CardSection _settingsFile = new() { Title = L("设置文件", "Settings file") };
+    private CardSection _settingsFile = null!;
     private readonly FolderSync _sync = FolderSync.Shared;
-    private readonly CardRow _syncRow = new()
-    {
-        Glyph = Glyphs.Sync, Title = L("同步文件夹", "Sync folder"), DetailBelow = true, ShowsHelp = true,
-        Help = L("在每台 Mac 和 PC 上选同一个文件夹（iCloud 云盘、OneDrive、Dropbox…）。这些内容会在它们之间保持一致，逐条合并：\n• 词汇：词汇表、纠正对、星标、学到的和忘记的词\n• 快捷短语\n• 模式：示例、模型与顺序\n• 应用设置\n• 风格：整理规则、写作风格说明、“关于我”（名字、落款、工作）\n模式的按键留在各自的电脑上。API 密钥永远不会写进去。",
-                 "Pick the same folder (iCloud Drive, OneDrive, Dropbox…) on each Mac and PC. These stay the same on all of them, merged entry by entry:\n• Words: vocabulary, corrections, stars, learned and forgotten terms\n• Snippets\n• Modes: examples, model and order\n• App settings\n• Style: clean-up rules, writing style note, About me (name, sign-off, work)\nA mode’s key stays on its computer. API keys are never written to the folder."),
-    };
+    private CardRow _syncRow = null!;
     /// <summary>Whether the sync row's buttons are the ones for a folder picked, and with Review… (null before they're made).</summary>
     private (bool Folder, bool Review)? _syncButtonsFor;
 
@@ -72,8 +67,37 @@ public sealed class GeneralPage : PageBase
     {
         _window = window;
         _part = part;
-        var recordingPage = part == SettingsPage.Recording;
         var columns = new SheetColumns();
+        // Only this page's own rows are made: both pages' were, on each opening of either (4.0).
+        if (part == SettingsPage.Recording) BuildRecording(columns); else BuildGeneral(columns);
+        UseColumns(columns);
+        _timer = DispatcherQueue.GetForCurrentThread().CreateTimer();
+        _timer.Interval = TimeSpan.FromSeconds(1.5);
+        _timer.Tick += (_, _) =>
+        {
+            if (_part == SettingsPage.Recording)
+            {
+                RefreshPermissions();
+                _ = ReadMicrophones();
+            }
+            else
+            {
+                RefreshLaunchState();
+                // "Synced 2 min ago" stays true.
+                RefreshSync();
+            }
+        };
+        _timer.Start();
+    }
+
+    /// <summary>Recording &amp; text: permissions and inserting text beside the microphone and what happens while you talk.</summary>
+    private void BuildRecording(SheetColumns columns)
+    {
+        _permissions = new CardSection { Title = L("权限", "Permissions") };
+        _microphone = new CardSection { Title = L("麦克风", "Microphone") };
+        _micPicker = new ComboBox { MinWidth = 0, MaxWidth = MicrophonePickerMaxWidth };
+        _meter = new LevelMeter { Width = Space.XXXL * 2 };
+        _testButton = new Button();
 
         // Permissions (round 11): a row each, "✓ Allowed" at the end, or "Needed for dictation" and Grant…, in a fold while
         // both are allowed (ShowPermissions, WO-184). Keyboard & paste is always in place on Windows (nothing to grant).
@@ -89,7 +113,7 @@ public sealed class GeneralPage : PageBase
                      "To listen for the shortcut and paste text at the cursor. Windows needs no extra permission, but can’t paste into apps running as administrator (the text goes to the clipboard instead)."),
             Trailing = Sheet.Status(L("已允许", "Allowed")),
         };
-        if (recordingPage) columns.Left.Add(_permissions);
+        columns.Left.Add(_permissions);
 
         // What happens to the text, then what happens while you talk: one list of ten was a wall of switches.
         var dictation = new CardSection { Title = L("插入文字", "Inserting text") };
@@ -121,7 +145,7 @@ public sealed class GeneralPage : PageBase
                      "Say “new line” or “new paragraph” on its own, with a short pause before and after, for a line break or a blank line; 换行 / 新段落 and the other languages’ words work too. Said within a sentence, the words stay as they are; said on their own in a list (“spaces, new line, tabs”), they become a break too."),
             Trailing = Toggle(_settings.SpokenLayoutCommands, on => _settings.SpokenLayoutCommands = on),
         });
-        if (recordingPage) columns.Left.Add(dictation);
+        columns.Left.Add(dictation);
 
         var recording = new CardSection { Title = L("录音时", "While recording") };
         recording.Body.Add(new CardRow
@@ -153,7 +177,7 @@ public sealed class GeneralPage : PageBase
             otherAudioRow.Subtitle = choice.Line();
         };
         recording.Body.Add(otherAudioRow);
-        // WO-169: Live preview is how the capsule looks while recording; it stood among the modes on Keys & modes.
+        // WO-169: Live preview is how the capsule looks while recording; it stood among the modes on Modes.
         recording.Body.Add(new CardRow
         {
             Glyph = Glyphs.Message, Title = L("实时预览", "Live preview"),
@@ -242,14 +266,30 @@ public sealed class GeneralPage : PageBase
         });
         _tester.Changed += RefreshTester;
         // The right column (WO-54): the microphone, then what happens while you talk.
-        if (recordingPage)
-        {
-            columns.Right.Add(_microphone);
-            columns.Right.Add(recording);
-            RefreshMicrophones();
-            RefreshTester();
-        }
+        columns.Right.Add(_microphone);
+        columns.Right.Add(recording);
+        RefreshMicrophones();
+        RefreshTester();
+        RefreshPermissions();
+    }
 
+    /// <summary>
+    /// General, the App page (WO-105): the preferences and the settings file on the left; updates, the links (from Keys &amp;
+    /// modes) and About &amp; diagnostics on the right.
+    /// </summary>
+    private void BuildGeneral(SheetColumns columns)
+    {
+        _launchToggle = new ToggleSwitch { OnContent = "", OffContent = "", MinWidth = 0 };
+        _updates = new CardSection { Title = L("更新", "Updates") };
+        _diagnostics = new CardSection { Title = L("关于与诊断", "About & diagnostics") };
+        _links = new LinksSection();
+        _settingsFile = new CardSection { Title = L("设置文件", "Settings file") };
+        _syncRow = new CardRow
+        {
+            Glyph = Glyphs.Sync, Title = L("同步文件夹", "Sync folder"), DetailBelow = true, ShowsHelp = true,
+            Help = L("在每台 Mac 和 PC 上选同一个文件夹（iCloud 云盘、OneDrive、Dropbox…）。这些内容会在它们之间保持一致，逐条合并：\n• 词汇：词汇表、纠正对、星标、学到的和忘记的词\n• 快捷短语\n• 模式：示例、模型与顺序\n• 应用设置\n• 你：整理规则、写作风格说明、“关于我”（名字、落款、工作）\n模式的按键留在各自的电脑上。API 密钥永远不会写进去。",
+                     "Pick the same folder (iCloud Drive, OneDrive, Dropbox…) on each Mac and PC. These stay the same on all of them, merged entry by entry:\n• Words: vocabulary, corrections, stars, learned and forgotten terms\n• Snippets\n• Modes: examples, model and order\n• App settings\n• You: clean-up rules, writing style note, About me (name, sign-off, work)\nA mode’s key stays on its computer. API keys are never written to the folder."),
+        };
         // Preferences
         _preferences = new CardSection { Title = L("偏好", "Preferences") };
         var language = new ComboBox { MinWidth = 0 };
@@ -306,9 +346,7 @@ public sealed class GeneralPage : PageBase
             Trailing = Sheet.NumberField(typing, L("字/分钟", "wpm"), NumberWidth),
         });
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(typing, L("你的打字速度", "Your typing speed"));
-        // General, the App page (WO-105): the preferences and the settings file on the left; updates, the links (from Keys
-        // & modes) and About & diagnostics on the right.
-        if (!recordingPage) columns.Left.Add(_preferences);
+        columns.Left.Add(_preferences);
 
         // Settings file
         _settingsFile.Body.Add(SettingsFileRow());
@@ -316,38 +354,14 @@ public sealed class GeneralPage : PageBase
         _settingsFile.Body.Add(_syncRow);
         _sync.StatusChanged += RefreshSync;
         RefreshSync();
-        if (!recordingPage)
-        {
-            columns.Left.Add(_settingsFile);
-            columns.Right.Add(_updates);
-            _updater.Changed += RefreshUpdates;
-            RefreshUpdates();
-            columns.Right.Add(_links.Section());
-            columns.Right.Add(_diagnostics);
-            RefreshDiagnostics();
-        }
-
-        UseColumns(columns);
-
-        RefreshPermissions();
+        columns.Left.Add(_settingsFile);
+        columns.Right.Add(_updates);
+        _updater.Changed += RefreshUpdates;
+        RefreshUpdates();
+        columns.Right.Add(_links.Section());
+        columns.Right.Add(_diagnostics);
+        RefreshDiagnostics();
         RefreshLaunchState();
-        _timer = DispatcherQueue.GetForCurrentThread().CreateTimer();
-        _timer.Interval = TimeSpan.FromSeconds(1.5);
-        _timer.Tick += (_, _) =>
-        {
-            if (_part == SettingsPage.Recording)
-            {
-                RefreshPermissions();
-                _ = ReadMicrophones();
-            }
-            else
-            {
-                RefreshLaunchState();
-                // "Synced 2 min ago" stays true.
-                RefreshSync();
-            }
-        };
-        _timer.Start();
     }
 
     protected override void OnClosed()
@@ -412,8 +426,8 @@ public sealed class GeneralPage : PageBase
         // Off, what it shares (WO-84).
         var subtitle = shownFolder is { } folder
             ? SyncFolderLabel(folder) + rest
-            : L("与你的其他电脑共享词汇、快捷短语、模式、应用设置和“风格”页。不含任何密钥。",
-                "Shares your words, snippets, modes, app settings and Style page with your other computers. No keys.");
+            : L("与你的其他电脑共享词汇、快捷短语、模式、应用设置和你的风格。不含任何密钥。",
+                "Shares your words, snippets, modes, app settings and style with your other computers. No keys.");
         if (_syncRow.Subtitle != subtitle) _syncRow.Subtitle = subtitle;
         // The full path in the tooltip and the accessible name (WO-89).
         _syncRow.DetailTip = shownFolder is { } fullFolder ? fullFolder + rest : null;
@@ -727,6 +741,30 @@ public sealed class GeneralPage : PageBase
                      "Settings, recent timings and the app’s log, with no dictated text and no keys. Paste it into a bug report"),
             Trailing = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S, Children = { showLog, copy } },
         });
+        // The project's links (WO-217: they were at the sidebar's foot).
+        _diagnostics.Body.Add(LinkRow(Glyphs.Code, L("项目主页", "Project page"), L("开源，MIT 许可证", "Open source, MIT licence"), ProjectLinks.Repository));
+        _diagnostics.Body.Add(LinkRow(Glyphs.News, L("所有版本", "All releases"), L("每个版本及其改动", "Every version and what changed"), ProjectLinks.Releases));
+        _diagnostics.Body.Add(LinkRow(Glyphs.Message, L("报告问题", "Report an issue"),
+                                      L("先在「关于与诊断」里复制诊断信息", "Copy diagnostics first, under About & diagnostics"), ProjectLinks.NewIssue));
+    }
+
+    /// <summary>One of the project's pages on GitHub: what it is, and at the row's end the arrow that opens it in the browser.</summary>
+    private static CardRow LinkRow(string glyph, string title, string help, Uri url)
+    {
+        var open = new Button
+        {
+            Content = Ui.Icon(Glyphs.OpenInNew, IconSize.Regular, Sheet.SecondaryBrush),
+            Width = Sheet.ControlHeight, Height = Sheet.ControlHeight, MinWidth = 0, MinHeight = 0,
+            Padding = new Thickness(0),
+            BorderThickness = new Thickness(0),
+            CornerRadius = new CornerRadius(Sheet.ControlRadius),
+            Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent),
+        };
+        open.Click += (_, _) => Updater.OpenInBrowser(url);
+        ToolTipService.SetToolTip(open, title + " · " + help);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(open, title);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(open, help);
+        return new CardRow { Glyph = glyph, Title = title, Trailing = open };
     }
 
     private string UpdateStatus()
@@ -932,7 +970,7 @@ public sealed class GeneralPage : PageBase
     /// <summary>A landing on a permission's row (search, Home's setup issues) opens the fold it's in (WO-184).</summary>
     protected override bool RevealForLanding(string section, string? row)
     {
-        if (row == null || section != _permissions.Title || _permissionsFold is not { IsOpen: false } fold) return false;
+        if (row == null || section != _permissions?.Title || _permissionsFold is not { IsOpen: false } fold) return false;
         fold.IsOpen = true;
         return true;
     }

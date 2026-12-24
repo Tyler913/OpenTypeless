@@ -1,5 +1,5 @@
 {
-  "_comment": "WO-201: the sample at the top of a mode's page. translations: the language translations go into (a listed one's code or a name typed in), the UI's language, and the languages the sentence said and the one that comes out are in. own: what a mode of the speaker's own shows, from its examples, its last trial ([said, wanted], null for none) and the sample of the starter it was made from; expected [said, got], null for nothing. lines: the lines of a result and how many the page sets each on. starters: the starter noted in a mode, its instruction (\"=email\": that starter's own) and whose sample its page shows, null for none.",
+  "_comment": "WO-201: the sample at the top of a mode's page. translations: the language translations go into (a listed one's code or a name typed in), the UI's language, and the languages the sentence said and the one that comes out are in. own: what a mode of the speaker's own shows, from its examples, its last trial ([said, wanted], null for none) and the sample of the starter it was made from; expected [said, got], null for nothing. lines: the lines of a result and how many the page sets each on. starters: the starter noted in a mode, its instruction (\"=email\": that starter's own) and whose sample its page shows, null for none. tried (4.0): what the stage of a mode of the speaker's own shows, whole, from its examples and its starter's sample.",
   "translations": [
     {"name": "into English", "target": "en", "ui": "zh", "said": "zh", "got": "en"},
     {"name": "into Chinese", "target": "zh-Hans", "ui": "de", "said": "de", "got": "zh"},
@@ -24,6 +24,11 @@
     {"name": "three lines at most, the last one kept", "examples": [["list", "- a\n- b\n- c\n- d"]], "trial": null, "starter": null, "expected": ["list", "- a\n- b …\n- d"]},
     {"name": "an email keeps its sign-off", "examples": [["ask Priya if the invoice went out", "Hi Priya,\n\nHas the invoice gone out?\n\nBest,\nSam"]], "trial": null, "starter": null, "expected": ["ask Priya if the invoice went out", "Hi Priya,\nHas the invoice gone out? …\nSam"]},
     {"name": "a long letter", "examples": [["mail", "王总：\n您好！\n报告已发出。\n如有问题请联系我。\n此致\n李雷"]], "trial": null, "starter": null, "expected": ["mail", "王总：\n您好！ …\n李雷"]}
+  ],
+  "tried": [
+    {"name": "nothing", "examples": [], "starter": null, "expected": null},
+    {"name": "the starter's", "examples": [], "starter": ["um hello", "Hello."], "expected": ["um hello", "Hello."]},
+    {"name": "the first complete example, whole", "examples": [["um one", ""], ["mail", "Hi,\n\nThanks.\n\nBest,\nSam"]], "starter": ["um hello", "Hello."], "expected": ["mail", "Hi,\n\nThanks.\n\nBest,\nSam"]}
   ],
   "lines": [
     {"got": "", "lines": []},

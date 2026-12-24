@@ -28,6 +28,20 @@ public class TrySampleTests
     }
 
     [Fact]
+    public void TheSelectionIsWhatWentIn()
+    {
+        var cases = Cases("selections");
+        Assert.NotEmpty(cases);
+        foreach (var item in cases)
+        {
+            var records = item!["records"]!.AsArray().Select(r => new TrySample.Candidate(
+                Enum.Parse<HistoryPruning.Kind>((string)r!["status"]!, ignoreCase: true),
+                HistoryKinds.All.Single(k => k.RawValue() == (string)r["kind"]!), (string)r["text"]!, Text(r, "inserted", "times")));
+            Assert.True((string)item["expected"]! == TrySample.Selection(records, "SAMPLE"), (string)item["name"]!);
+        }
+    }
+
+    [Fact]
     public void ALongTextIsCut()
     {
         var cases = Cases("cuts");

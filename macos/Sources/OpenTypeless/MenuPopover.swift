@@ -167,11 +167,11 @@ struct MenuPopoverView: View {
 
     /// The speaker's own modes across the panel. With none made, a quiet line, "New mode ›" (WO-182: a tile saying "Your
     /// modes · 0" took as much room as a mode); with some made but none on, one tile (WO-125), "Your modes · 3". Both open
-    /// Keys & modes › Modes. WO-154: with some on, a small list of them, in the speaker's order and at most `CustomModes.limit`, so
+    /// Modes › Modes. WO-154: with some on, a small list of them, in the speaker's order and at most `CustomModes.limit`, so
     /// it's bounded (`PanelModeList`): each row the mode's name, on up to two lines, and its key as
-    /// Keys & modes shows it, a click opening the mode's page there. On the title's line, "● Runs in Mail" when the
+    /// Modes shows it, a click opening the mode's page there. On the title's line, "● Runs in Mail" when the
     /// app in front has a profile whose mode runs (`AppProfile.frontMode`), and that mode's row has the same dot (WO-160).
-    /// WO-193: at most three rows (`PanelModeList.shown`), then "All modes ›" landing on Keys & modes › Modes.
+    /// WO-193: at most three rows (`PanelModeList.shown`), then "All modes ›" landing on Modes › Modes.
     @ViewBuilder private var yourModes: some View {
         let count = settings.customModes.count
         let title = L("你的模式", "Your modes") + " · " + LocalNumbers.current.count(count)
@@ -179,7 +179,7 @@ struct MenuPopoverView: View {
         if count == 0 {
             newModeLine
         } else if rows.isEmpty {
-            PanelModeTile(title: title, caption: L("在「按键与模式」里设置", "Set in Keys & modes"), symbol: "sparkles", page: .keys,
+            PanelModeTile(title: title, caption: L("在「模式」里设置", "Set in Modes"), symbol: "sparkles", page: .modes,
                           isOn: false, switches: false) {
                 openLanded(Self.yourModesAnchor)
             }
@@ -190,7 +190,7 @@ struct MenuPopoverView: View {
             YourModesList(title: title, rows: rows.prefix(shown.rows).map(panelRow), hasMore: shown.more > 0,
                           front: front.map(Self.frontLine), marked: front?.mode.id, markedApp: front?.appName) { mode in
                 if let mode {
-                    self.openLanded(SettingsAnchor(page: .keys, section: HomeMode.sectionTitle, row: mode.name, opens: true))
+                    self.openLanded(SettingsAnchor(page: .modes, section: HomeMode.sectionTitle, row: mode.name, opens: true))
                 } else {
                     self.openLanded(Self.yourModesAnchor)
                 }
@@ -216,7 +216,7 @@ struct MenuPopoverView: View {
         }
         .buttonStyle(HoverButtonStyle())
         .accessibilityLabel(title)
-        .help(L("在「按键与模式」里设置", "Set in Keys & modes"))
+        .help(L("在「模式」里设置", "Set in Modes"))
     }
 
     /// A mode's row in the Your modes list: the mode and its key's caps, nil when its slot has no key.
@@ -229,9 +229,9 @@ struct MenuPopoverView: View {
         return PanelModeRow(mode: mode, keys: keys)
     }
 
-    /// Keys & modes › Modes › Your modes, where the tile lands (WO-125).
+    /// Modes › Modes › Your modes, where the tile lands (WO-125).
     private static var yourModesAnchor: SettingsAnchor {
-        SettingsAnchor(page: .keys, section: HomeMode.sectionTitle, row: L("你的模式", "Your modes"))
+        SettingsAnchor(page: .modes, section: HomeMode.sectionTitle, row: L("你的模式", "Your modes"))
     }
 
     /// What the dictation key runs in the app in front (WO-154), when its profile's mode runs; nil otherwise. In the
@@ -272,7 +272,7 @@ struct MenuPopoverView: View {
 
     /// Ask, the first of the four (WO-98: a mode, not a hidden shortcut): its keys, and a click asks
     /// hands-free, the recording ending with the Ask key or the capsule's ↑ and the answer in its card (see
-    /// `SessionController.askRequested`). With no key yet, "Set a key" opens Ask's page in Keys & modes, as Home's
+    /// `SessionController.askRequested`). With no key yet, "Set a key" opens Ask's page in Modes, as Home's
     /// tile does (WO-104, WO-194).
     /// Never "on": it's an action, so it keeps the off fill.
     private var askTile: some View {
@@ -292,7 +292,7 @@ struct MenuPopoverView: View {
 
     /// "Fn + ⇧ → Englisch": the keys first, as Home and Edit selection show them (WO-70), then where a translation goes,
     /// whether the mode is on or off (the tile's fill says which), the language named in the app's language
-    /// ("→ Englisch", "→ 英语"; round 9b judge), one name with Keys & modes and Links (WO-111:
+    /// ("→ Englisch", "→ 英语"; round 9b judge), one name with Modes and Links (WO-111:
     /// `TranslationTarget.localizedName`). The target is one unbreakable run and "→" stays with it, so a line breaks only
     /// inside the keys ("Fn + ⇧ / → Englisch", never "Fn + ⇧ → / Englisch"; `TranslationTarget.chordCaption`). The keys
     /// alone when no language is set.
@@ -652,7 +652,7 @@ private struct PanelCleanUpRow: View {
         HStack(spacing: Space.s) {
             Image(systemName: "sparkles")
                 .font(.icon(IconSize.medium))
-                .foregroundStyle(HueGlyph.color(.style))
+                .foregroundStyle(HueGlyph.color(.you))
                 .frame(width: RowMetrics.iconSide)
             Text(L("整理", "Clean-up")).textStyle(.body).lineLimit(1)
         }
@@ -764,10 +764,10 @@ private struct PanelModeRow: Identifiable {
 }
 
 /// The panel's Your modes tile with modes on (WO-154), on the panel's module fill: "Your modes · 3" with the sparkles in
-/// Keys & modes' hue (a click opens Keys & modes › Modes, as the tile with none does), at its end "● Runs in Mail" when
+/// Modes' hue (a click opens Modes › Modes, as the tile with none does), at its end "● Runs in Mail" when
 /// the app in front runs a mode ("In Mail: Email reply" under it when that mode has no row here), then one row a
-/// mode: its name and its keys (or "Not set"). Each row is a click to that mode's row in Keys & modes. The tile is as tall as its rows, of which there are at most `PanelModeList.most`;
-/// with more modes, "All modes ›" under them (WO-193; a click opens Keys & modes › Modes, as the title does); the
+/// mode: its name and its keys (or "Not set"). Each row is a click to that mode's row in Modes. The tile is as tall as its rows, of which there are at most `PanelModeList.most`;
+/// with more modes, "All modes ›" under them (WO-193; a click opens Modes › Modes, as the title does); the
 /// row of the mode the app in front runs has the legend's small dot in the glyph's column, so it adds no height.
 private struct YourModesList: View {
     let title: String
@@ -788,7 +788,7 @@ private struct YourModesList: View {
                 HStack(spacing: Space.s) {
                     Image(systemName: "sparkles")
                         .font(.icon(IconSize.medium))
-                        .foregroundStyle(HueGlyph.color(.keys))
+                        .foregroundStyle(HueGlyph.color(.modes))
                         .frame(width: RowMetrics.iconSide)
                         .accessibilityHidden(true)
                     Text(title)
@@ -806,7 +806,7 @@ private struct YourModesList: View {
             }
             .buttonStyle(HoverButtonStyle())
             .accessibilityLabel(title)
-            .help(L("在「按键与模式」里设置", "Set in Keys & modes"))
+            .help(L("在「模式」里设置", "Set in Modes"))
             if let front, !isMarkedShown {
                 // Under the title, at the rows' text edge: what the app in front runs, when no row shows it.
                 Text(front)
@@ -850,9 +850,9 @@ private struct YourModesList: View {
         .accessibilityHidden(true)
     }
 
-    private var dot: some View { Circle().fill(HueGlyph.color(.keys)).frame(width: 6, height: 6) }
+    private var dot: some View { Circle().fill(HueGlyph.color(.modes)).frame(width: 6, height: 6) }
 
-    /// "All modes ›", at the rows' text edge: a click to Keys & modes › Modes.
+    /// "All modes ›", at the rows' text edge: a click to Modes › Modes.
     private var allButton: some View {
         let title = L("全部模式", "All modes")
         let text = title + "\u{00A0}›"
@@ -873,7 +873,7 @@ private struct YourModesList: View {
         }
         .buttonStyle(HoverButtonStyle())
         .accessibilityLabel(title)
-        .help(L("在「按键与模式」里设置", "Set in Keys & modes"))
+        .help(L("在「模式」里设置", "Set in Modes"))
     }
 
     private func rowButton(_ mode: CustomMode, keys: [String]?) -> some View {
@@ -1097,6 +1097,22 @@ private struct StatusMark: View {
     }
 }
 
+extension RecentStamp {
+    /// A row's short stamp in the app's language (see `Locale.app`): "9:04 PM", "Yesterday", "Wed", "Dec 4",
+    /// "Dec 25, 2025"; in German "21:04", "Gestern", "Mi.", "4. Dez.", in Chinese "21:04", "昨天", "周三", "12月4日". The panel's
+    /// Recent and Ask's Asked lately (4.0).
+    static func text(of date: Date, now: Date = Date()) -> String {
+        let stamp = RecentStamp(date, now: now, calendar: .current)
+        switch stamp.kind {
+        case .time: return date.appFormatted(time: .shortened)
+        case .yesterday: return L("昨天", "Yesterday")
+        case .weekday: return date.formatted(.dateTime.weekday(.abbreviated).locale(.app))
+        case .monthDay: return date.formatted(.dateTime.month(.abbreviated).day().locale(.app))
+        case .monthDayYear: return date.formatted(.dateTime.year().month(.abbreviated).day().locale(.app))
+        }
+    }
+}
+
 /// A dictation in one line, Maccy-dense: its text truncated at the end and a short stamp at the trailing edge
 /// (`RecentStamp`: the time today, "Yesterday", the weekday this week, else the date), so the text keeps the room. Under
 /// the pointer (and once copied) the stamp gives way to the copy glyph (and then the check): "Click to copy" says it for
@@ -1116,19 +1132,6 @@ private struct RecentRow: View {
         return shown + "\n" + meta.joined(separator: " · ")
     }
 
-    /// The row's short stamp in the app's language (see `Locale.app`): "9:04 PM", "Yesterday", "Wed", "Dec 4",
-    /// "Dec 25, 2025"; in German "21:04", "Gestern", "Mi.", "4. Dez.", in Chinese "21:04", "昨天", "周三", "12月4日".
-    static func stamp(of date: Date, now: Date = Date()) -> String {
-        let stamp = RecentStamp(date, now: now, calendar: .current)
-        switch stamp.kind {
-        case .time: return date.appFormatted(time: .shortened)
-        case .yesterday: return L("昨天", "Yesterday")
-        case .weekday: return date.formatted(.dateTime.weekday(.abbreviated).locale(.app))
-        case .monthDay: return date.formatted(.dateTime.month(.abbreviated).day().locale(.app))
-        case .monthDayYear: return date.formatted(.dateTime.year().month(.abbreviated).day().locale(.app))
-        }
-    }
-
     var body: some View {
         let glyph = copied || hovering
         HStack(spacing: Space.s) {
@@ -1141,7 +1144,7 @@ private struct RecentRow: View {
                 .foregroundStyle(.primary)
                 .frame(maxWidth: .infinity, alignment: .leading)
             ZStack(alignment: .trailing) {
-                Text(Self.stamp(of: record.date))
+                Text(RecentStamp.text(of: record.date))
                     .textStyle(.caption, numeric: true)
                     .foregroundStyle(Sheet.secondary)
                     .lineLimit(1)

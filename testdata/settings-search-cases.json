@@ -1,11 +1,11 @@
 {
-  "_comment": "Settings search (SettingsIndex.search / SettingsIndex.Search), shared by the macOS and Windows core tests. Each case: the query, the UI language, the platform where it matters (otherwise both), the expected first result as page/Section/Row in English (null: nothing found), the title it shows where the case names one (title), and the number of results (count) or the least (minCount). WO-125: a case may name the speaker's own modes (modes), each found by its name as a row of Keys & modes › Modes.",
+  "_comment": "Settings search (SettingsIndex.search / SettingsIndex.Search), shared by the macOS and Windows core tests. Each case: the query, the UI language, the platform where it matters (otherwise both), the expected first result as page/Section/Row in English (null: nothing found), the title it shows where the case names one (title), and the number of results (count) or the least (minCount); path: the second line the first result shows (WO-217). WO-125: a case may name the speaker's own modes (modes), each found by its name as a row of Modes.",
   "cases": [
     {
       "name": "A prefix of a row's title",
       "query": "mic",
       "language": "en",
-      "first": "recording/Permissions/Microphone",
+      "first": "settings/recording/Permissions/Microphone",
       "title": "Microphone permission",
       "count": 5
     },
@@ -13,21 +13,21 @@
       "name": "Upper case is the same",
       "query": "MIC",
       "language": "en",
-      "first": "recording/Permissions/Microphone",
+      "first": "settings/recording/Permissions/Microphone",
       "count": 5
     },
     {
       "name": "Full-width letters are the same",
       "query": "ｍｉｃ",
       "language": "en",
-      "first": "recording/Permissions/Microphone",
+      "first": "settings/recording/Permissions/Microphone",
       "count": 5
     },
     {
       "name": "The search picture's query in German",
       "query": "Mik",
       "language": "de",
-      "first": "recording/Permissions/Microphone",
+      "first": "settings/recording/Permissions/Microphone",
       "title": "Mikrofonberechtigung",
       "count": 4
     },
@@ -35,70 +35,70 @@
       "name": "The search picture's query in French",
       "query": "Mic",
       "language": "fr",
-      "first": "recording/Permissions/Microphone",
+      "first": "settings/recording/Permissions/Microphone",
       "count": 5
     },
     {
       "name": "A CJK substring",
       "query": "剪贴",
       "language": "zh",
-      "first": "recording/Inserting text/Restore clipboard",
+      "first": "settings/recording/Inserting text/Restore clipboard",
       "count": 1
     },
     {
       "name": "A CJK prefix in Chinese",
       "query": "麦克",
       "language": "zh",
-      "first": "recording/Permissions/Microphone",
+      "first": "settings/recording/Permissions/Microphone",
       "count": 4
     },
     {
       "name": "Katakana in Japanese",
       "query": "マイ",
       "language": "ja",
-      "first": "recording/Permissions/Microphone",
+      "first": "settings/recording/Permissions/Microphone",
       "count": 4
     },
     {
       "name": "Hangul in Korean",
       "query": "마이",
       "language": "ko",
-      "first": "recording/Permissions/Microphone",
+      "first": "settings/recording/Permissions/Microphone",
       "count": 4
     },
     {
       "name": "A word inside a title",
       "query": "clipboard",
       "language": "en",
-      "first": "recording/Inserting text/Restore clipboard",
+      "first": "settings/recording/Inserting text/Restore clipboard",
       "count": 1
     },
     {
       "name": "An English word in the German UI",
       "query": "clipboard",
       "language": "de",
-      "first": "recording/Inserting text/Restore clipboard",
+      "first": "settings/recording/Inserting text/Restore clipboard",
       "count": 1
     },
     {
       "name": "An English word in the Chinese UI",
       "query": "clipboard",
       "language": "zh",
-      "first": "recording/Inserting text/Restore clipboard",
+      "first": "settings/recording/Inserting text/Restore clipboard",
       "count": 1
     },
     {
       "name": "An accented French title without its accent",
       "query": "peripherique",
       "language": "fr",
-      "first": "recording/Microphone/Input device",
+      "first": "settings/recording/Microphone/Input device",
       "count": 1
     },
     {
       "name": "A French title found with a keyboard's straight apostrophe",
       "query": "style d'ecriture",
       "language": "fr",
-      "first": "style/Writing style/Learn my writing style",
+      "first": "words/you/Writing style/Learn my writing style",
       "count": 2
     },
     {
@@ -112,28 +112,28 @@
       "name": "An extra word",
       "query": "hotkey",
       "language": "en",
-      "first": "keys/Dictation shortcut",
+      "first": "modes/Dictation shortcut",
       "count": 2
     },
     {
       "name": "A Chinese extra word",
       "query": "热键",
       "language": "zh",
-      "first": "keys/Dictation shortcut",
+      "first": "modes/Dictation shortcut",
       "count": 1
     },
     {
       "name": "An extra word for a row",
       "query": "startup",
       "language": "en",
-      "first": "general/Preferences/Open at login",
+      "first": "settings/general/Preferences/Open at login",
       "count": 2
     },
     {
       "name": "A page by an extra word",
       "query": "api key",
       "language": "en",
-      "first": "ai",
+      "first": "settings/ai",
       "count": 1
     },
     {
@@ -161,28 +161,28 @@
       "name": "A prefix in German",
       "query": "Diagnose",
       "language": "de",
-      "first": "general/About & diagnostics/Diagnostics",
+      "first": "settings/general/About & diagnostics/Diagnostics",
       "count": 2
     },
     {
       "name": "Leading and trailing spaces",
       "query": "  diag  ",
       "language": "en",
-      "first": "general/About & diagnostics/Diagnostics",
+      "first": "settings/general/About & diagnostics/Diagnostics",
       "count": 2
     },
     {
       "name": "The version is in Updates (WO-184)",
       "query": "version",
       "language": "en",
-      "first": "general/Updates",
+      "first": "settings/general/Updates",
       "count": 1
     },
     {
       "name": "So is checking for updates",
       "query": "check for updates",
       "language": "en",
-      "first": "general/Updates",
+      "first": "settings/general/Updates",
       "count": 1
     },
     {
@@ -190,7 +190,7 @@
       "query": "accessibility",
       "language": "en",
       "platform": "macOS",
-      "first": "recording/Permissions/Accessibility",
+      "first": "settings/recording/Permissions/Accessibility",
       "title": "Accessibility permission",
       "count": 1
     },
@@ -199,7 +199,7 @@
       "query": "accessibility",
       "language": "en",
       "platform": "windows",
-      "first": "recording/Permissions/Keyboard & paste",
+      "first": "settings/recording/Permissions/Keyboard & paste",
       "title": "Keyboard & paste permission",
       "count": 1
     },
@@ -208,7 +208,7 @@
       "query": "press enter",
       "language": "en",
       "platform": "macOS",
-      "first": "keys/Finish and send/Press Return after inserting",
+      "first": "modes/Finish and send/Press Return after inserting",
       "count": 1
     },
     {
@@ -216,21 +216,21 @@
       "query": "press enter",
       "language": "en",
       "platform": "windows",
-      "first": "keys/Finish and send/Press Enter after inserting",
+      "first": "modes/Finish and send/Press Enter after inserting",
       "count": 1
     },
     {
       "name": "The Engine row, on both platforms since WO-29 (Where it runs since WO-181)",
       "query": "engine",
       "language": "en",
-      "first": "ai/Speech to text/Where it runs",
+      "first": "settings/ai/Speech to text/Where it runs",
       "count": 1
     },
     {
       "name": "The Fallbacks groups' headers (WO-29; Clean-up's since round 9; \"More options\" since round 11), Speech to text's first",
       "query": "fallbacks",
       "language": "en",
-      "first": "ai/Speech to text/More options",
+      "first": "settings/ai/Speech to text/More options",
       "count": 2
     },
     {
@@ -272,35 +272,35 @@
       "name": "More than eight matches stop at eight",
       "query": "s",
       "language": "en",
-      "first": "keys/Dictation shortcut/Start dictating",
+      "first": "modes/Dictation shortcut/Start dictating",
       "count": 8
     },
     {
       "name": "The old Shortcut page's name lands on Keys & modes",
       "query": "shortcut",
       "language": "en",
-      "first": "keys/Dictation shortcut",
+      "first": "modes/Dictation shortcut",
       "count": 4
     },
     {
       "name": "The old Shortcut page's name in Chinese",
       "query": "快捷键",
       "language": "zh",
-      "first": "keys/Dictation shortcut",
+      "first": "modes/Dictation shortcut",
       "count": 3
     },
     {
       "name": "The old Models page's name lands on AI providers",
       "query": "models",
       "language": "en",
-      "first": "ai",
+      "first": "settings/ai",
       "count": 1
     },
     {
       "name": "The old Providers page's name lands on AI providers",
       "query": "providers",
       "language": "en",
-      "first": "ai/Providers/More providers",
+      "first": "settings/ai/Providers/More providers",
       "count": 3
     },
     {
@@ -335,49 +335,49 @@
       "name": "Live preview is on Recording & text, While recording (WO-169)",
       "query": "live preview",
       "language": "en",
-      "first": "recording/While recording/Live preview",
+      "first": "settings/recording/While recording/Live preview",
       "count": 2
     },
     {
       "name": "How it works is the Dictation shortcut's foot, found by its name (WO-169)",
       "query": "how it works",
       "language": "en",
-      "first": "keys/How it works",
+      "first": "modes/How it works",
       "count": 1
     },
     {
       "name": "Learn my style lands on Style, where it's set (WO-169)",
       "query": "learn my style",
       "language": "en",
-      "first": "style/Writing style/Learn my writing style",
+      "first": "words/you/Writing style/Learn my writing style",
       "count": 1
     },
     {
       "name": "Translation mode's old title lands on Translate's row",
       "query": "translation mode",
       "language": "en",
-      "first": "keys/Modes/Translate",
+      "first": "modes/Modes/Translate",
       "count": 2
     },
     {
       "name": "Permissions moved to Recording & text",
       "query": "permissions",
       "language": "en",
-      "first": "recording/Permissions",
+      "first": "settings/recording/Permissions",
       "count": 2
     },
     {
       "name": "Spending is on AI providers",
       "query": "spending",
       "language": "en",
-      "first": "ai/Spending/Monthly spending limit",
+      "first": "settings/ai/Spending/Monthly spending limit",
       "count": 2
     },
     {
       "name": "Strength is on Dictate's page first (WO-194), then an app's own (WO-173)",
       "query": "strength",
       "language": "en",
-      "first": "keys/Dictate/Clean-up strength",
+      "first": "modes/Dictate/Clean-up strength",
       "title": "Clean-up strength",
       "count": 2
     },
@@ -385,28 +385,28 @@
       "name": "Clean-up is the strength's place, then the preferences and AI providers' section (WO-194)",
       "query": "clean-up",
       "language": "en",
-      "first": "keys/Dictate/Clean-up strength",
+      "first": "modes/Dictate/Clean-up strength",
       "count": 3
     },
     {
       "name": "The strengths by name",
       "query": "light",
       "language": "en",
-      "first": "keys/Dictate/Clean-up strength",
+      "first": "modes/Dictate/Clean-up strength",
       "count": 1
     },
     {
       "name": "The strengths by name, Standard",
       "query": "standard",
       "language": "en",
-      "first": "keys/Dictate/Clean-up strength",
+      "first": "modes/Dictate/Clean-up strength",
       "count": 1
     },
     {
       "name": "The strength's old title on Style (WO-194)",
       "query": "ai clean-up",
       "language": "en",
-      "first": "keys/Dictate/Clean-up strength",
+      "first": "modes/Dictate/Clean-up strength",
       "count": 1
     },
     {
@@ -420,42 +420,42 @@
       "name": "The strength's old German title",
       "query": "KI-Bereinigung",
       "language": "de",
-      "first": "keys/Dictate/Clean-up strength",
+      "first": "modes/Dictate/Clean-up strength",
       "count": 1
     },
     {
       "name": "The strength's old French title",
       "query": "nettoyage par ia",
       "language": "fr",
-      "first": "keys/Dictate/Clean-up strength",
+      "first": "modes/Dictate/Clean-up strength",
       "count": 1
     },
     {
       "name": "The strength in Chinese",
       "query": "强度",
       "language": "zh",
-      "first": "keys/Dictate/Clean-up strength",
+      "first": "modes/Dictate/Clean-up strength",
       "count": 2
     },
     {
       "name": "Try it is on Dictate's page (WO-194)",
       "query": "try it",
       "language": "en",
-      "first": "keys/Dictate/Try it here",
+      "first": "modes/Dictate/Try it here",
       "count": 1
     },
     {
       "name": "Try it in Chinese",
       "query": "试",
       "language": "zh",
-      "first": "keys/Dictate/Try it here",
+      "first": "modes/Dictate/Try it here",
       "count": 2
     },
     {
       "name": "Dictate, its tile and its page (WO-194)",
       "query": "dictate",
       "language": "en",
-      "first": "keys/Modes/Dictate",
+      "first": "modes/Modes/Dictate",
       "count": 3
     },
     {
@@ -476,112 +476,112 @@
       "name": "A new page by its name",
       "query": "keys & modes",
       "language": "en",
-      "first": "keys",
+      "first": "modes",
       "count": 1
     },
     {
       "name": "AI providers by its name",
       "query": "AI providers",
       "language": "en",
-      "first": "ai",
+      "first": "settings/ai",
       "count": 1
     },
     {
       "name": "Base URL is in each provider's row (WO-181)",
       "query": "base url",
       "language": "en",
-      "first": "ai/Providers",
+      "first": "settings/ai/Providers",
       "count": 1
     },
     {
       "name": "Add a provider is More providers, in AI providers' Providers (WO-181)",
       "query": "add a provider",
       "language": "en",
-      "first": "ai/Providers/More providers",
+      "first": "settings/ai/Providers/More providers",
       "count": 1
     },
     {
       "name": "Command mode's old title lands on Edit selection's row",
       "query": "command mode",
       "language": "en",
-      "first": "keys/Modes/Edit selection",
+      "first": "modes/Modes/Edit selection",
       "count": 2
     },
     {
       "name": "The old section title too",
       "query": "edit selected text by voice",
       "language": "en",
-      "first": "keys/Modes/Edit selection",
+      "first": "modes/Modes/Edit selection",
       "count": 1
     },
     {
       "name": "A mode by its name on Home",
       "query": "edit selection",
       "language": "en",
-      "first": "keys/Modes/Edit selection",
+      "first": "modes/Modes/Edit selection",
       "count": 4
     },
     {
       "name": "A fold's row, under its mode",
       "query": "translate into",
       "language": "en",
-      "first": "keys/Translate/Translate into",
+      "first": "modes/Translate/Translate into",
       "count": 1
     },
     {
       "name": "Links moved to General",
       "query": "links",
       "language": "en",
-      "first": "general/Links/Let links start dictation",
+      "first": "settings/general/Links/Let links start dictation",
       "count": 2
     },
     {
       "name": "“about” finds Style's About me (WO-186), then General's About and diagnostics",
       "query": "about",
       "language": "en",
-      "first": "style/About me",
+      "first": "words/you/About me",
       "count": 2
     },
     {
       "name": "The old Chinese title of command mode",
       "query": "编辑模式",
       "language": "zh",
-      "first": "keys/Modes/Edit selection",
+      "first": "modes/Modes/Edit selection",
       "count": 1
     },
     {
       "name": "WO-115: the hands-free pause by what it does",
       "query": "auto stop",
       "language": "en",
-      "first": "recording/While recording/End hands-free after a pause",
+      "first": "settings/recording/While recording/End hands-free after a pause",
       "count": 1
     },
     {
       "name": "WO-115: the hands-free pause by its German title",
       "query": "freihändig",
       "language": "de",
-      "first": "recording/While recording/End hands-free after a pause",
+      "first": "settings/recording/While recording/End hands-free after a pause",
       "count": 1
     },
     {
       "name": "WO-115: the hands-free pause in Chinese",
       "query": "停顿",
       "language": "zh",
-      "first": "recording/While recording/End hands-free after a pause",
+      "first": "settings/recording/While recording/End hands-free after a pause",
       "count": 1
     },
     {
       "name": "Your modes lands on the Modes card's own modes",
       "query": "your modes",
       "language": "en",
-      "first": "keys/Modes/Your modes",
+      "first": "modes/Modes/Your modes",
       "count": 1
     },
     {
       "name": "New mode lands on its row",
       "query": "new mode",
       "language": "en",
-      "first": "keys/Modes/New mode",
+      "first": "modes/Modes/New mode",
       "count": 1
     },
     {
@@ -593,7 +593,7 @@
         "Notes de réunion",
         "Förmliche E-Mail-Antwort"
       ],
-      "first": "keys/Modes/Email reply",
+      "first": "modes/Modes/Email reply",
       "title": "Email reply"
     },
     {
@@ -605,7 +605,7 @@
         "Notes de réunion",
         "Förmliche E-Mail-Antwort"
       ],
-      "first": "keys/Modes/Notes de réunion",
+      "first": "modes/Modes/Notes de réunion",
       "title": "Notes de réunion",
       "count": 1
     },
@@ -618,14 +618,14 @@
         "Notes de réunion",
         "Förmliche E-Mail-Antwort"
       ],
-      "first": "keys/Modes/Förmliche E-Mail-Antwort",
+      "first": "modes/Modes/Förmliche E-Mail-Antwort",
       "count": 1
     },
     {
       "name": "A name is in About me (WO-186)",
       "query": "your name",
       "language": "en",
-      "first": "style/About me/Your name",
+      "first": "words/you/About me/Your name",
       "count": 1
     },
     {
@@ -639,57 +639,145 @@
       "name": "A signature is how you sign off",
       "query": "signature",
       "language": "en",
-      "first": "style/About me/How you sign off",
+      "first": "words/you/About me/How you sign off",
       "count": 1
     },
     {
       "name": "sign off",
       "query": "sign off",
       "language": "en",
-      "first": "style/About me/How you sign off",
+      "first": "words/you/About me/How you sign off",
       "count": 1
     },
     {
       "name": "The sign-off in German",
       "query": "Grußformel",
       "language": "de",
-      "first": "style/About me/How you sign off",
+      "first": "words/you/About me/How you sign off",
       "count": 1
     },
     {
       "name": "A signature in German",
       "query": "Signatur",
       "language": "de",
-      "first": "style/About me/How you sign off",
+      "first": "words/you/About me/How you sign off",
       "count": 1
     },
     {
       "name": "The sign-off in French",
       "query": "formule de fin",
       "language": "fr",
-      "first": "style/About me/How you sign off",
+      "first": "words/you/About me/How you sign off",
       "count": 1
     },
     {
       "name": "The name in Chinese",
       "query": "你的名字",
       "language": "zh",
-      "first": "style/About me/Your name",
+      "first": "words/you/About me/Your name",
       "count": 1
     },
     {
       "name": "The sign-off in Chinese",
       "query": "落款",
       "language": "zh",
-      "first": "style/About me/How you sign off",
+      "first": "words/you/About me/How you sign off",
       "count": 1
     },
     {
       "name": "The sign-off in Spanish",
       "query": "despedida",
       "language": "es",
-      "first": "style/About me/How you sign off",
+      "first": "words/you/About me/How you sign off",
       "count": 1
+    },
+    {
+      "name": "WO-217: the old Keys & modes page by its name",
+      "query": "keys & modes",
+      "language": "en",
+      "first": "modes",
+      "path": ""
+    },
+    {
+      "name": "WO-217: and in Chinese",
+      "query": "按键与模式",
+      "language": "zh",
+      "first": "modes"
+    },
+    {
+      "name": "WO-217: Recording & text is a tab of Settings",
+      "query": "recording & text",
+      "language": "en",
+      "first": "settings/recording",
+      "title": "Recording & text",
+      "path": "Settings"
+    },
+    {
+      "name": "WO-217: the old Style page by its name",
+      "query": "style",
+      "language": "en",
+      "first": "words/you/Writing style/Learn my writing style",
+      "path": "Words › You"
+    },
+    {
+      "name": "WO-217: and in Chinese",
+      "query": "风格",
+      "language": "zh",
+      "first": "words/you/Writing style/Learn my writing style",
+      "path": "词汇 › 你"
+    },
+    {
+      "name": "WO-217: a tab's row says the place and the tab",
+      "query": "spoken",
+      "language": "en",
+      "first": "settings/ai/Speech to text/Spoken language",
+      "path": "Settings › AI providers"
+    },
+    {
+      "name": "WO-217: the same in Chinese",
+      "query": "说话语言",
+      "language": "zh",
+      "first": "settings/ai/Speech to text/Spoken language",
+      "path": "设置 › AI 服务商"
+    },
+    {
+      "name": "WO-217: two rows with one title say their section",
+      "query": "stt model",
+      "language": "en",
+      "first": "settings/ai/Speech to text/Model",
+      "path": "AI providers › Speech to text"
+    },
+    {
+      "name": "WO-217: the row that is Modes’ section says Modes once",
+      "query": "new mode",
+      "language": "en",
+      "first": "modes/Modes/New mode",
+      "path": "Modes"
+    },
+    {
+      "name": "WO-217: the sidebar's link to GitHub is on General",
+      "query": "github",
+      "language": "en",
+      "first": "settings/general/About & diagnostics/Project page",
+      "path": "Settings › General"
+    },
+    {
+      "name": "WO-217: the sidebar's link to the release notes",
+      "query": "release notes",
+      "language": "en",
+      "first": "settings/general/About & diagnostics/All releases"
+    },
+    {
+      "name": "WO-217: the sidebar's link for feedback",
+      "query": "feedback",
+      "language": "en",
+      "first": "settings/general/About & diagnostics/Report an issue"
+    },
+    {
+      "name": "WO-217: and in Chinese",
+      "query": "反馈",
+      "language": "zh",
+      "first": "settings/general/About & diagnostics/Report an issue"
     }
   ]
 }

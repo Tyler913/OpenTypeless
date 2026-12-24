@@ -136,7 +136,7 @@ extension ShortcutAction {
         case .openScratchpad: return L("打开草稿本", "Open Scratchpad")
         case .undoLastInsertion: return L("撤销上一次插入", "Undo last insertion")
         case .ask: return L("提问", "Ask")
-        // The slot's own name; Keys & modes shows the mode's (WO-124).
+        // The slot's own name; Modes shows the mode's (WO-124).
         case .customMode1, .customMode2, .customMode3, .customMode4, .customMode5, .customMode6:
             return L("自定义模式 \(customSlot ?? 0)", "Custom mode \(customSlot ?? 0)")
         }

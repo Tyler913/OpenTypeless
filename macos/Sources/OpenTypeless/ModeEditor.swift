@@ -4,16 +4,14 @@ import AppKit
 import SwiftUI
 import TypelessCore
 
-// MARK: - A mode's editor (WO-170)
+// MARK: - A mode of the speaker's own (WO-170, 4.0)
 
-/// What a mode of the speaker's own does and where it runs, on the page every mode has (`ModePage`, WO-194; WO-170: it was
-/// a fold in a column), its name beside the way back (WO-187). On the left its sample (`OwnModeSample`,
-/// WO-201), the name, with a counter from 20 / 24, and the instruction in a box 12 lines tall, with a counter from 1,200 / 1,500 and a link to Style's About me (WO-186), and a trial of it (`TryIt`, WO-178); on the right
-/// whether it's on, its key (`key`, the page's own recorder), the apps it runs in (`ModeApps`), its context (WO-152), its
-/// model (WO-171), and Delete, which the page's list can undo. Each field is kept by itself as it's typed (`CustomModes.edited`, WO-177); one that isn't valid says
-/// why under it, stays as it was in the mode, and waits as it was typed for the editor to come back to it
-/// (`ModeEditorMetrics.drafts`): the page's foot says so once as the editor is left. Esc, ⌘[ and a mouse's back button go back too. Windows:
-/// `ModeEditor`.
+/// The pane of a mode of the speaker's own (`ModePane`): its name, which is typed in where it stands, its switch and its …; the
+/// stage it's tried on, its instruction, as tall as its text, with its examples and About me at the end of that line; and how it
+/// runs: its key (`key`, the page's own recorder), the keys that switch to it while speaking, its context (WO-152), its model
+/// (WO-171) and the apps it runs in (`ModeApps`). Each field is kept by itself as it's typed (`CustomModes.edited`, WO-177); one
+/// that isn't valid says why under it, stays as it was in the mode, and waits as it was typed for the pane to come back to it
+/// (`ModeEditorMetrics.drafts`): the list's foot says so once as the pane is left. Windows: `ModeEditor`.
 struct ModeEditor<Key: View, KeyProblem: View>: View {
     @ObservedObject var settings: AppSettings
     @ObservedObject var navigation: SettingsNavigation
@@ -22,51 +20,56 @@ struct ModeEditor<Key: View, KeyProblem: View>: View {
     let mode: CustomMode
     /// Just made: its name takes the keyboard, all of it selected to type over.
     let isNew: Bool
-    /// Its key is being recorded: Esc is the recorder's.
-    let recordsKey: Bool
-    /// The page it goes back to, by its title.
-    let backTo: String
-    let back: () -> Void
+    /// What its … does besides Delete: move it, copy it.
+    let actions: [RowAction]
     let delete: () -> Void
     let key: Key
     let keyProblem: KeyProblem
     @State private var name: String
     @State private var instruction: String
     @State private var picksModel = false
-    /// A trial of the mode is under way (WO-178): Esc stops it before it goes back.
-    @State private var tries = false
-    /// What the last trial gave while the page is open (WO-201), for the sample at its top.
-    @State private var trial: ModeExample?
-    /// The sample of the starter the mode was made from (`ModeSamples.starter(of:)`); it stays as the instruction is changed.
-    @State private var starterSample: ModeSample?
+    @State private var showsExamples: Bool
+    @State private var hoversName = false
+    /// What the stage starts with: the mode's first example, else the sample of the starter it was made from.
+    private let sample: ModeSample?
     @FocusState private var nameFocused: Bool
 
-    init(settings: AppSettings, navigation: SettingsNavigation, mode: CustomMode, isNew: Bool, recordsKey: Bool,
-         backTo: String, back: @escaping () -> Void, delete: @escaping () -> Void, @ViewBuilder key: () -> Key,
-         @ViewBuilder problem: () -> KeyProblem) {
+    init(settings: AppSettings, navigation: SettingsNavigation, mode: CustomMode, isNew: Bool, actions: [RowAction],
+         delete: @escaping () -> Void, @ViewBuilder key: () -> Key, @ViewBuilder problem: () -> KeyProblem) {
         self.settings = settings
         self.navigation = navigation
         self.lists = navigation.modelLists
         self.mode = mode
         self.isNew = isNew
-        self.recordsKey = recordsKey
-        self.backTo = backTo
-        self.back = back
+        self.actions = actions
         self.delete = delete
         self.key = key()
         self.keyProblem = problem()
+        self.sample = ModeSamples.tried(examples: mode.examples, starter: ModeSamples.starter(of: mode))
         let draft = ModeEditorMetrics.drafts.draft(of: mode.id)
         _name = State(initialValue: draft?.name ?? mode.name)
         _instruction = State(initialValue: draft?.instruction ?? mode.instruction)
-        _starterSample = State(initialValue: ModeSamples.starter(of: mode))
+        _showsExamples = State(initialValue: UISnapshots.active && ModeExamplesMetrics.opensInSnapshots)
+    }
+
+    private var edit: CustomModes.Edit {
+        CustomModes.edited(mode, name: name, instruction: instruction, existing: settings.customModes)
     }
 
     var body: some View {
-        ModePage(title: place, backTo: backTo, yieldsEscape: recordsKey || tries, back: back) {
-            textSection
-        } runs: {
-            optionsSection
-                .overlay(alignment: .topLeading) { samplePicker }
+        let edit = self.edit
+        let sample = self.sample
+        WithTrial({ TrialModel(sample) }) { trial in
+            ModePane(topic: mode.name, use: use) {
+                nameField(problem: edit.nameProblem)
+            } controls: {
+                RowSwitch(title: mode.name, isOn: isOn)
+                menu(trial)
+            } content: {
+                ModeStage(.own(mode), trial: trial, isReady: edit.instructionProblem == nil)
+                instructionCard(problem: edit.instructionProblem)
+                runs
+            }
         }
         // The sync folder brought another computer's edit (WO-199): a field that shows what was kept shows it, and one
         // that's being typed in stays as it is.
@@ -81,68 +84,106 @@ struct ModeEditor<Key: View, KeyProblem: View>: View {
         }
     }
 
-    /// The page's title beside the way back (WO-187): the name as it's typed.
-    private var place: String {
-        let typed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        return typed.isEmpty ? L("新建模式", "New mode") : typed
-    }
-
     /// Whether a field has the text that was kept, but for the spaces around it.
     private static func shows(_ field: String, _ kept: String) -> Bool {
         field.trimmingCharacters(in: .whitespacesAndNewlines) == kept
     }
 
-    // MARK: What it does
+    // MARK: Its name
 
-    private var textSection: some View {
-        let edit = CustomModes.edited(mode, name: name, instruction: instruction, existing: settings.customModes)
-        return CardSection(title: ModePageText.does) {
-            OwnModeSample(sample: ModeSamples.own(examples: mode.examples, trial: trial, starter: starterSample),
-                          scroll: navigation.scroll)
-            CardRow(title: L("名称", "Name"), growsTrailing: true) {
-                HStack(spacing: Sheet.controlGap) {
-                    if let counter = CustomModeText.counter(name.count, limit: CustomModes.nameLimit, from: 20) {
-                        Text(counter).textStyle(.detail, numeric: true).foregroundStyle(Sheet.secondary).fixedSize()
+    /// How it's used now: with the digit while speaking, or with its own key, or that it has neither yet.
+    private var use: String {
+        guard mode.isOn else { return L("已关闭：按键和应用都不会运行它。", "It's off: neither its keys nor its apps run it.") }
+        let hold = settings.hotkey.displayName
+        if settings.modeDigits, let digit = ModeDigits.digit(of: mode.id, in: settings.customModes) {
+            return L("按住 \(hold) 说话时按 \(digit)，这一段就按这个模式写。",
+                     "Hold \(hold) and speak, press \(digit), and the text is written this way.")
+        }
+        let slot = settings.slot(of: mode.id).flatMap { ShortcutAction.customMode($0) }
+        if let own = slot.flatMap({ settings.shortcut(for: $0)?.displayName }) {
+            return L("按住 \(own) 说话，松开后按这个模式写好并插入。",
+                     "Hold \(own) and speak; let go, and the text goes in, written this way.")
+        }
+        return L("给它一个按键，或者选一个用它的应用。", "Give it a key, or an app that uses it.")
+    }
+
+    /// The name where a built-in mode's stands, a field as soon as it's pointed at; why it isn't kept under it.
+    private func nameField(problem: CustomModes.Problem?) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .center, spacing: Space.s) {
+                TextField("", text: $name)
+                    .textFieldStyle(.plain)
+                    .textStyle(.title2)
+                    .foregroundStyle(Sheet.primary)
+                    .focused($nameFocused)
+                    .onSubmit { self.nameFocused = false }
+                    .accessibilityLabel(L("名称", "Name"))
+                    .onChange(of: name) { self.save() }
+                    .textRect(name)
+                    .padding(.horizontal, Space.s)
+                    .frame(height: Space.xxl)
+                    .background {
+                        RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous)
+                            .fill(Sheet.controlFill)
+                            .opacity(nameFocused || hoversName ? 1 : 0)
                     }
-                    TextField("", text: $name)
-                        .sheetField()
-                        .frame(minWidth: ModeEditorMetrics.nameMin, idealWidth: ModeEditorMetrics.nameMin,
-                               maxWidth: ModeEditorMetrics.nameMax)
-                        .focused($nameFocused)
-                        .accessibilityLabel(L("名称", "Name"))
-                        .onChange(of: name) { self.save() }
+                    // Its text on the pane's edge, the fill round it past it.
+                    .padding(.leading, -Space.s)
+                    .onHover { self.hoversName = $0 }
+                    .help(L("点一下改名", "Click to rename"))
+                    .modifier(ModeNameLanding(title: mode.name, landing: navigation.landing))
+                if let counter = CustomModeText.counter(name.count, limit: CustomModes.nameLimit, from: 20) {
+                    Text(counter).textStyle(.detail, numeric: true).foregroundStyle(Sheet.secondary).fixedSize()
                 }
             }
-            if let problem = edit.nameProblem {
-                reason(problem).padding(.bottom, RowMetrics.sheetVerticalPadding)
+            if let problem { reason(problem) }
+        }
+    }
+
+    private func menu(_ trial: TrialModel) -> some View {
+        ModeMenu {
+            Button(TrialModel.useLastTitle) { trial.fill(TrialModel.lastDictation) }.disabled(!TrialModel.hasDictation)
+            Divider()
+            ForEach(actions) { action in
+                Button(action.title, action: action.perform).disabled(action.refusal != nil)
+                if let refusal = action.refusal { Text(refusal) }
             }
-            CardDivider()
-            VStack(alignment: .leading, spacing: Space.s) {
-                HStack(spacing: Sheet.controlGap) {
-                    Text(L("指令", "Instruction")).textStyle(.rowTitle).foregroundStyle(Sheet.primary)
-                    Spacer(minLength: 0)
-                    if let counter = CustomModeText.counter(instruction.count, limit: CustomModes.instructionLimit, from: 1_200) {
-                        Text(counter).textStyle(.detail, numeric: true).foregroundStyle(Sheet.secondary)
-                    }
-                    // Who is speaking, which the instruction can call for (WO-186); no taller than the label.
-                    Button(AboutMeText.link(settings.aboutMe).title) { self.navigation.land(on: AboutMeText.anchor) }
-                        .buttonStyle(SheetLinkButtonStyle())
-                        .frame(height: Space.l)
-                        .help(AboutMeText.link(settings.aboutMe).help)
-                }
-                // The text fades at the edges it's scrolled past (WO-133). The box is always as tall as its most lines, so
-                // the page doesn't move under the hands that type in it.
-                NoteEditor(text: $instruction,
-                           placeholder: L("例如：把我说的话写成一封回复邮件", "For example: turn what I said into a reply email"),
-                           height: 0, fadesEdges: true, fitLines: ModeEditorMetrics.instructionLines)
-                    .accessibilityLabel(L("指令", "Instruction"))
-                    .onChange(of: instruction) { self.save() }
-                if let problem = edit.instructionProblem { reason(problem) }
-                ModeExamplesSection(settings: settings, mode: mode)
+            Divider()
+            Button(L("删除模式", "Delete mode")) { self.delete() }
+        }
+    }
+
+    // MARK: Its instruction
+
+    private func instructionCard(problem: CustomModes.Problem?) -> some View {
+        ModePaneCard(title: L("指令", "Instruction")) {
+            HStack(spacing: Space.l) {
+                Button(ModeExamplesText.link(mode.examples?.count ?? 0) + " ›") { self.showsExamples.toggle() }
+                    .help(ModeExamplesText.help)
+                    .accessibilityValue(showsExamples ? L("已展开", "Expanded") : L("已收起", "Collapsed"))
+                // Who is speaking, which the instruction can call for (WO-186).
+                Button(AboutMeText.link(settings.aboutMe).title) { self.navigation.land(on: AboutMeText.anchor) }
+                    .help(AboutMeText.link(settings.aboutMe).help)
             }
-            .padding(.top, RowMetrics.sheetVerticalPadding)
-            .padding(.bottom, Space.m)
-            TryIt(mode: mode, isReady: edit.instructionProblem == nil, isRunning: $tries) { self.trial = $0 }
+            .buttonStyle(SheetLinkButtonStyle())
+            .fixedSize()
+            // No taller than the title.
+            .frame(height: Space.l)
+        } content: {
+            StageField(text: $instruction, label: L("指令", "Instruction"),
+                       placeholder: L("例如：把我说的话写成一封回复邮件", "For example: turn what I said into a reply email"),
+                       lines: ModeEditorMetrics.instructionLines, ink: Sheet.primary)
+                .onChange(of: instruction) { self.save() }
+                .padding(.vertical, Space.m)
+            if let problem { reason(problem).padding(.bottom, Space.s) }
+            if let counter = CustomModeText.counter(instruction.count, limit: CustomModes.instructionLimit, from: 1_200) {
+                Text(counter)
+                    .textStyle(.detail, numeric: true)
+                    .foregroundStyle(Sheet.secondary)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .padding(.bottom, Space.s)
+            }
+            ModeExamplesSection(settings: settings, mode: mode, isOpen: $showsExamples)
         }
     }
 
@@ -154,33 +195,26 @@ struct ModeEditor<Key: View, KeyProblem: View>: View {
 
     // MARK: How it runs
 
-    private var optionsSection: some View {
-        CardSection(title: ModePageText.runs) {
-            CardRow(title: L("开", "On"), isOn: isOn)
-            CardDivider()
-            CardRow(title: L("按键", "Key"), help: L("按住说话，松开后运行这个模式", "Hold to speak; let go to run the mode")) { key }
-            keyProblem
+    private var runs: some View {
+        RunsCard {
+            RunsRow {
+                CardRow(title: L("按键", "Key"), help: L("按住说话，松开后运行这个模式", "Hold to speak; let go to run the mode")) { key }
+                keyProblem
+            }
             digitRow
-            CardDivider()
-            ModeAppsRow(settings: settings, mode: mode) { self.navigation.page = .apps }
-            CardDivider()
-            CardRow(title: L("上下文", "Context"), help: CustomModeText.contextHelp) {
-                SheetPopUp(title: L("上下文", "Context"), selection: context, value: CustomModeText.contextName(context.wrappedValue)) {
-                    ForEach(ModeContext.allCases, id: \.self) { choice in
-                        Text(CustomModeText.contextName(choice)).tag(choice)
+            RunsRow {
+                CardRow(title: L("上下文", "Context"), help: CustomModeText.contextHelp) {
+                    SheetPopUp(title: L("上下文", "Context"), selection: context, value: CustomModeText.contextName(context.wrappedValue)) {
+                        ForEach(ModeContext.allCases, id: \.self) { choice in
+                            Text(CustomModeText.contextName(choice)).tag(choice)
+                        }
                     }
                 }
             }
-            CardDivider()
-            modelRow
-            CardDivider()
-            HStack(spacing: 0) {
-                Button(L("删除模式", "Delete mode")) { self.delete() }
-                    .buttonStyle(SheetLinkButtonStyle())
-                Spacer(minLength: 0)
-            }
-            .frame(minHeight: RowMetrics.sheetMinHeight)
+            RunsRow { modelRow }
+            RunsRow(wide: true) { ModeAppsRow(settings: settings, mode: mode) { self.navigation.page = .apps } }
         }
+        .overlay(alignment: .topTrailing) { samplePicker }
     }
 
     /// The keys that switch a running dictation to this mode (WO-207, `ModeDigits`): the dictation key, or a combination's
@@ -189,11 +223,13 @@ struct ModeEditor<Key: View, KeyProblem: View>: View {
     @ViewBuilder private var digitRow: some View {
         if let digit = ModeDigits.digit(of: mode.id, in: settings.customModes) {
             let caps = settings.hotkey.digitCaps(digit)
-            CardDivider()
-            CardRow(title: L("说话时", "While you speak"), help: CustomModeText.digitHelp(caps.joined(separator: " + "))) {
-                HStack(spacing: Space.m) {
-                    Chord(keys: caps).opacity(settings.modeDigits ? 1 : 0.5)
-                    RowSwitch(title: L("说话时", "While you speak"), isOn: $settings.modeDigits)
+            RunsRow {
+                CardRow(title: L("说话时", "While you speak"), help: CustomModeText.digitHelp(caps.joined(separator: " + "))) {
+                    HStack(spacing: Space.m) {
+                        Chord(keys: caps).opacity(settings.modeDigits ? 1 : 0.5)
+                        RowSwitch(title: L("说话时", "While you speak"), isOn: $settings.modeDigits)
+                    }
+                    .fixedSize()
                 }
             }
         }
@@ -268,7 +304,7 @@ struct ModeEditor<Key: View, KeyProblem: View>: View {
         _ = settings.updateCustomMode(chosen)
     }
 
-    /// The picker as the pictures show it (`keys-mode-model-picker-en.png`): in the page, beside its row, since a popover is
+    /// The picker as the pictures show it (`modes-mode-model-picker-en.png`): in the page, beside its row, since a popover is
     /// a window of its own that no picture holds.
     @ViewBuilder private var samplePicker: some View {
         if UISnapshots.active, ModeEditorMetrics.showsPickerInSnapshots {
@@ -277,7 +313,9 @@ struct ModeEditor<Key: View, KeyProblem: View>: View {
                 .background(shape.fill(Sheet.panel))
                 .overlay(shape.strokeBorder(Sheet.panelBorder, lineWidth: 1))
                 .shadow(color: .black.opacity(0.2), radius: 12, y: 4)
-                .offset(x: -(ModelPickerMetrics.width + Space.m), y: Space.xxxl)
+                // Over the card, its foot where the row's button is.
+                .fixedSize()
+                .alignmentGuide(.top) { $0[.bottom] }
         }
     }
 
@@ -310,15 +348,12 @@ struct ModeEditor<Key: View, KeyProblem: View>: View {
 }
 
 enum ModeEditorMetrics {
-    /// The instruction's box is always this many lines tall, then scrolls.
-    static let instructionLines: ClosedRange<Int> = 12...12
-    /// The name's field, beside its label: room for `CustomModes.nameLimit` characters.
-    static let nameMin: CGFloat = 200
-    static let nameMax: CGFloat = 240
+    /// The instruction is as tall as its text from two lines to twelve, then it scrolls.
+    static let instructionLines: ClosedRange<Int> = 2...12
     /// The widest the model's button gets; a longer name is cut at its end, whole in the tooltip and the line under it.
     static let modelMax: CGFloat = 220
 
-    /// The pictures open the model's picker (`keys-mode-model-picker-en.png`).
+    /// The pictures open the model's picker (`modes-mode-model-picker-en.png`).
     nonisolated(unsafe) static var showsPickerInSnapshots = false
     /// What was typed in the modes' editors and couldn't be kept (WO-177), for as long as the app runs. Main thread only.
     nonisolated(unsafe) static var drafts = ModeDrafts()
@@ -479,61 +514,6 @@ struct ModeModel {
             detail = nil
             note = L("\(own) 是 \(theirs) 的模型。整理现在用 \(provider.displayName)，所以这个模式用整理的模型。",
                      "\(own) is \(theirs)'s. Clean-up uses \(provider.displayName) now, so this mode uses the clean-up's model.")
-        }
-    }
-}
-
-// MARK: - Going back
-
-/// Esc, ⌘[ and a mouse's back button take a page shown in another's place back (WO-170). A local monitor, as `PageUndoKeys`,
-/// so it sees Esc before a text field takes it. Esc stays with what needs it: a shortcut being recorded (`yieldsEscape`), an
-/// input method composing, a search field, and any popover or menu, which has a window of its own. `onlyEscape`: Esc alone,
-/// for what it stops (`TryIt`).
-struct BackKeys: NSViewRepresentable {
-    let yieldsEscape: Bool
-    var onlyEscape = false
-    let action: () -> Void
-
-    func makeNSView(context: Context) -> Probe { Probe() }
-
-    func updateNSView(_ probe: Probe, context: Context) {
-        probe.yieldsEscape = yieldsEscape
-        probe.onlyEscape = onlyEscape
-        probe.action = action
-    }
-
-    static func dismantleNSView(_ probe: Probe, coordinator: ()) { probe.stop() }
-
-    final class Probe: NSView {
-        var yieldsEscape = false
-        var onlyEscape = false
-        var action: () -> Void = {}
-        private var monitor: Any?
-
-        override func viewDidMoveToWindow() {
-            super.viewDidMoveToWindow()
-            stop()
-            guard window != nil, !UISnapshots.active else { return }
-            monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .otherMouseDown]) { [weak self] event in
-                guard let self, event.window === self.window, self.goesBack(event) else { return event }
-                self.action()
-                return nil
-            }
-        }
-
-        func stop() {
-            if let monitor { NSEvent.removeMonitor(monitor) }
-            monitor = nil
-        }
-
-        private func goesBack(_ event: NSEvent) -> Bool {
-            if event.type == .otherMouseDown { return event.buttonNumber == 3 && !onlyEscape }
-            let modifiers = event.modifierFlags.intersection(.deviceIndependentFlagsMask).subtracting([.capsLock, .numericPad, .function])
-            // By the character, as ⌘Z: layouts move the bracket around.
-            if modifiers == .command { return !onlyEscape && event.charactersIgnoringModifiers == "[" }
-            guard event.keyCode == 53, modifiers.isEmpty, !yieldsEscape else { return false }
-            guard let text = window?.firstResponder as? NSTextView else { return true }
-            return !text.hasMarkedText() && !(text.delegate is NSSearchField)
         }
     }
 }

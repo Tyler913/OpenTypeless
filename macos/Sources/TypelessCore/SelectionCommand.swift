@@ -122,17 +122,20 @@ public enum SelectionCommand {
 
     /// The edit of the routes' selection (their options' `selection`) by `instruction`: in one request, never split in
     /// parts (the selection is one piece of text, at most `maxCharacters`), hedged between the routes and asked a second
-    /// time after a transient failure, like a clean-up. Throws when no answer came back.
+    /// time after a transient failure, like a clean-up. `meter`: a trial's (4.0), told what each request is
+    /// billed at. Throws when no answer came back.
     public static func run(
         instruction: String,
         primary: PolishRoute,
         backup: PolishRoute?,
+        meter: RequestMeter? = nil,
         onPartial: (@Sendable (String) -> Void)? = nil
     ) async throws -> SegmentedPolishResult {
         let policy = RetryPolicy(maxAttempts: 2, retriesTimeouts: false)
         return try await run(instruction: instruction, selection: primary.options.selection ?? "", polish: { partial in
             try await policy.run { _ in
-                try await HedgedPolish.run(transcript: instruction, primary: primary, backup: backup, onPartial: partial)
+                try await HedgedPolish.run(transcript: instruction, primary: primary, backup: backup, meter: meter,
+                                           onPartial: partial)
             }
         }, onPartial: onPartial)
     }

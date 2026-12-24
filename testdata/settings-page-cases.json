@@ -1,56 +1,140 @@
 {
-  "_comment": "The settings window's pages since 3.15 (WO-100), shared by the macOS and Windows core tests. pages: every page's raw value, in the sidebar's order. links: what opentypeless://settings?page=… opens (the page's raw value; null: the window opens on the page it showed last). moves: every entry of the 3.14 settings index (page, page/Section or page/Section/Row, in English, on its platform) and where it is now; each new key must be in SettingsIndex on that platform, so no setting was lost in the regrouping. WO-105 (3.16): the 3.15 keys of the rows Keys & modes, Recording & text and General moved are listed too, with where they are now (the modes' rows in Modes, their options under the mode's name, Links and About & diagnostics on General, Press Return in Finish and send). WO-169 (3.22): Live preview is on Recording & text, While recording; Learn my style's link on Keys & modes went, and its setting is on Style as before. WO-179 (3.23): Spelling went into Vocabulary, whose card holds its two switches. WO-181 (3.23): AI providers has four sections; Your providers, On this computer or your own server and Add a provider are one, Providers, with More providers in it; Engine is Where it runs, and Clean up with AI, a link to Style, is Strength. WO-194 (3.24): the strength's home, Style's AI clean-up before, is Dictate's page in Keys & modes, as Clean-up strength. \"renamed\": the row or section is under another title now (otherwise only its page changed).",
+  "_comment": "The settings window's places and pages since 4.0 (WO-217), shared by the macOS and Windows core tests. places: the sidebar's, in its order. pages: every page's raw value, a place's tabs as place/tab. links: what opentypeless://settings?page=… opens (the page's raw value or modes/<pane>; null: the window opens on the page it showed last). plan: every row of docs/evolution/research/4.0/README.md's table, the setting it's about in short, and where it is now (an entry of the settings index, or a page), which a later step may change but not drop. moves: every entry of the older settings indexes (page, page/Section or page/Section/Row, in English, on its platform) and where it is now; each new key must be in SettingsIndex on that platform, so no setting was lost in the regrouping. WO-105 (3.16): the 3.15 keys of the rows Keys & modes, Recording & text and General moved are listed too, with where they are now (the modes' rows in Modes, their options under the mode's name, Links and About & diagnostics on General, Press Return in Finish and send). WO-169 (3.22): Live preview is on Recording & text, While recording; Learn my style's link on Keys & modes went, and its setting is on Style as before. WO-179 (3.23): Spelling went into Vocabulary, whose card holds its two switches. WO-181 (3.23): AI providers has four sections; Your providers, On this computer or your own server and Add a provider are one, Providers, with More providers in it; Engine is Where it runs, and Clean up with AI, a link to Style, is Strength. WO-194 (3.24): the strength's home, Style's AI clean-up before, is Dictate's page in Keys & modes, as Clean-up strength. \"renamed\": the row or section is under another title now (otherwise only its page changed). WO-217 (4.0): the 3.25 index's own entries are listed too, each now in one of the six places.",
+  "places": [
+    "home",
+    "history",
+    "modes",
+    "words",
+    "apps",
+    "settings"
+  ],
   "pages": [
     "home",
     "history",
-    "keys",
-    "recording",
+    "modes",
     "words",
-    "style",
+    "words/you",
     "apps",
-    "ai",
-    "general"
+    "settings/general",
+    "settings/recording",
+    "settings/ai"
   ],
   "links": [
     {
-      "link": "opentypeless://settings?page=providers",
-      "page": "ai"
+      "link": "opentypeless://settings?page=home",
+      "page": "home"
     },
     {
-      "link": "opentypeless://settings?page=models",
-      "page": "ai"
+      "link": "opentypeless://settings?page=history",
+      "page": "history"
     },
     {
-      "link": "opentypeless://settings?page=shortcut",
-      "page": "keys"
-    },
-    {
-      "link": "opentypeless://settings?page=style",
-      "page": "style"
-    },
-    {
-      "link": "opentypeless://settings?page=vocabulary",
-      "page": "words"
-    },
-    {
-      "link": "opentypeless://settings?page=general",
-      "page": "general"
-    },
-    {
-      "link": "opentypeless://settings?page=Keys",
-      "page": "keys"
-    },
-    {
-      "link": "opentypeless://settings?page=recording",
-      "page": "recording"
+      "link": "opentypeless://settings?page=modes",
+      "page": "modes"
     },
     {
       "link": "opentypeless://settings?page=words",
       "page": "words"
     },
     {
+      "link": "opentypeless://settings?page=words/you",
+      "page": "words/you"
+    },
+    {
+      "link": "opentypeless://settings?page=apps",
+      "page": "apps"
+    },
+    {
+      "link": "opentypeless://settings?page=settings",
+      "page": "settings/general"
+    },
+    {
+      "link": "opentypeless://settings?page=settings/general",
+      "page": "settings/general"
+    },
+    {
+      "link": "opentypeless://settings?page=settings/recording",
+      "page": "settings/recording"
+    },
+    {
+      "link": "opentypeless://settings?page=settings/ai",
+      "page": "settings/ai"
+    },
+    {
+      "link": "opentypeless://settings?page=modes/dictate",
+      "page": "modes/dictate"
+    },
+    {
+      "link": "opentypeless://settings?page=modes/ask",
+      "page": "modes/ask"
+    },
+    {
+      "link": "opentypeless://settings?page=Modes/Edit",
+      "page": "modes/edit"
+    },
+    {
+      "link": "opentypeless://settings?page=modes%2Ftranslate",
+      "page": "modes/translate"
+    },
+    {
+      "link": "opentypeless://settings?page=modes/keys",
+      "page": "modes/keys"
+    },
+    {
+      "link": "opentypeless://settings?page=modes/3F2A9C10-Email",
+      "page": "modes/3F2A9C10-Email"
+    },
+    {
+      "link": "opentypeless://settings?page=modes/",
+      "page": "modes"
+    },
+    {
+      "link": "opentypeless://settings?page=settings/nowhere",
+      "page": "settings/general"
+    },
+    {
+      "link": "opentypeless://settings?page=words/snippets",
+      "page": "words"
+    },
+    {
+      "link": "opentypeless://settings?page=keys",
+      "page": "modes/keys"
+    },
+    {
+      "link": "opentypeless://settings?page=Keys",
+      "page": "modes/keys"
+    },
+    {
+      "link": "opentypeless://settings?page=shortcut",
+      "page": "modes/keys"
+    },
+    {
+      "link": "opentypeless://settings?page=recording",
+      "page": "settings/recording"
+    },
+    {
+      "link": "opentypeless://settings?page=style",
+      "page": "words/you"
+    },
+    {
       "link": "opentypeless://settings?page=ai",
-      "page": "ai"
+      "page": "settings/ai"
+    },
+    {
+      "link": "opentypeless://settings?page=general",
+      "page": "settings/general"
+    },
+    {
+      "link": "opentypeless://settings?page=providers",
+      "page": "settings/ai"
+    },
+    {
+      "link": "opentypeless://settings?page=models",
+      "page": "settings/ai"
+    },
+    {
+      "link": "opentypeless://settings?page=vocabulary",
+      "page": "words"
     },
     {
       "link": "OpenTypeless://Settings/?Page=%20history%20",
@@ -77,6 +161,348 @@
       "page": null
     }
   ],
+  "plan": [
+    {
+      "row": "Sidebar: the app and its version",
+      "now": "settings/general/Updates",
+      "platform": "both"
+    },
+    {
+      "row": "Sidebar: search",
+      "now": "home",
+      "platform": "both"
+    },
+    {
+      "row": "Sidebar: the status",
+      "now": "home",
+      "platform": "both"
+    },
+    {
+      "row": "Sidebar: the link to GitHub",
+      "now": "settings/general/About & diagnostics/Project page",
+      "platform": "both"
+    },
+    {
+      "row": "Sidebar: the link to the release notes",
+      "now": "settings/general/About & diagnostics/All releases",
+      "platform": "both"
+    },
+    {
+      "row": "Sidebar: the link for feedback",
+      "now": "settings/general/About & diagnostics/Report an issue",
+      "platform": "both"
+    },
+    {
+      "row": "Sidebar: the warning dot on AI providers",
+      "now": "settings/ai",
+      "platform": "both"
+    },
+    {
+      "row": "Home: the figure, what it wrote, time saved, activity, recent",
+      "now": "home",
+      "platform": "both"
+    },
+    {
+      "row": "Home: the tiles of the modes",
+      "now": "home/Modes",
+      "platform": "both"
+    },
+    {
+      "row": "Home: the switch of Edit selection",
+      "now": "modes/Modes/Edit selection",
+      "platform": "both"
+    },
+    {
+      "row": "Home: the switch of Translate",
+      "now": "modes/Modes/Translate",
+      "platform": "both"
+    },
+    {
+      "row": "Home: the tile Live preview",
+      "now": "settings/recording/While recording/Live preview",
+      "platform": "both"
+    },
+    {
+      "row": "Home: the tile Learn my style",
+      "now": "words/you/Writing style/Learn my writing style",
+      "platform": "both"
+    },
+    {
+      "row": "Home: first run, teach a mode, prices missing, permissions",
+      "now": "home",
+      "platform": "both"
+    },
+    {
+      "row": "History: all of it",
+      "now": "history",
+      "platform": "both"
+    },
+    {
+      "row": "Apps: profiles",
+      "now": "apps/App profiles/Clean up with AI",
+      "platform": "both"
+    },
+    {
+      "row": "Apps: recommended settings",
+      "now": "apps/Recommended settings",
+      "platform": "both"
+    },
+    {
+      "row": "Keys: dictation shortcut",
+      "now": "modes/Dictation shortcut/Start dictating",
+      "platform": "both"
+    },
+    {
+      "row": "Keys: hold, tap, Esc",
+      "now": "modes/How it works",
+      "platform": "both"
+    },
+    {
+      "row": "Keys: the send key",
+      "now": "modes/Finish and send/Send key",
+      "platform": "both"
+    },
+    {
+      "row": "Keys: Return after inserting",
+      "now": "modes/Finish and send/Press Return after inserting",
+      "platform": "macOS"
+    },
+    {
+      "row": "Keys: Enter after inserting",
+      "now": "modes/Finish and send/Press Enter after inserting",
+      "platform": "windows"
+    },
+    {
+      "row": "Keys: more shortcuts",
+      "now": "modes/More shortcuts",
+      "platform": "both"
+    },
+    {
+      "row": "Modes: the rows with key and state, their order",
+      "now": "modes/Modes",
+      "platform": "both"
+    },
+    {
+      "row": "Modes: New mode",
+      "now": "modes/Modes/New mode",
+      "platform": "both"
+    },
+    {
+      "row": "Modes: the speaker's own, name, instruction, examples, key, context, model",
+      "now": "modes/Modes/Your modes",
+      "platform": "both"
+    },
+    {
+      "row": "Modes: Try it here",
+      "now": "modes/Dictate/Try it here",
+      "platform": "both"
+    },
+    {
+      "row": "Dictate: clean-up strength",
+      "now": "modes/Dictate/Clean-up strength",
+      "platform": "both"
+    },
+    {
+      "row": "Dictate: its page",
+      "now": "modes/Modes/Dictate",
+      "platform": "both"
+    },
+    {
+      "row": "Ask: its page",
+      "now": "modes/Modes/Ask",
+      "platform": "both"
+    },
+    {
+      "row": "Edit selection: its switch key",
+      "now": "modes/Edit selection/Switch key",
+      "platform": "both"
+    },
+    {
+      "row": "Translate: into which language",
+      "now": "modes/Translate/Translate into",
+      "platform": "both"
+    },
+    {
+      "row": "Translate: its switch key",
+      "now": "modes/Translate/Switch key",
+      "platform": "both"
+    },
+    {
+      "row": "Words: vocabulary, stars, import, export",
+      "now": "words/Vocabulary",
+      "platform": "both"
+    },
+    {
+      "row": "Words: learn from my corrections",
+      "now": "words/Vocabulary/Learn from my corrections",
+      "platform": "both"
+    },
+    {
+      "row": "Words: use text around the cursor",
+      "now": "words/Vocabulary/Use text around the cursor to spell names",
+      "platform": "both"
+    },
+    {
+      "row": "Words: snippets",
+      "now": "words/Snippets",
+      "platform": "both"
+    },
+    {
+      "row": "Style: about me",
+      "now": "words/you/About me",
+      "platform": "both"
+    },
+    {
+      "row": "Style: the name",
+      "now": "words/you/About me/Your name",
+      "platform": "both"
+    },
+    {
+      "row": "Style: the sign-off",
+      "now": "words/you/About me/How you sign off",
+      "platform": "both"
+    },
+    {
+      "row": "Style: what you do",
+      "now": "words/you/About me/What you do",
+      "platform": "both"
+    },
+    {
+      "row": "Style: learn my writing style, the note, Learn now, Clear",
+      "now": "words/you/Writing style/Learn my writing style",
+      "platform": "both"
+    },
+    {
+      "row": "Style: clean-up preferences",
+      "now": "words/you/Clean-up preferences (optional)",
+      "platform": "both"
+    },
+    {
+      "row": "Style: clean-up strength",
+      "now": "modes/Dictate/Clean-up strength",
+      "platform": "both"
+    },
+    {
+      "row": "Recording & text: permissions",
+      "now": "settings/recording/Permissions",
+      "platform": "both"
+    },
+    {
+      "row": "Recording & text: inserting text",
+      "now": "settings/recording/Inserting text",
+      "platform": "both"
+    },
+    {
+      "row": "Recording & text: microphone",
+      "now": "settings/recording/Microphone",
+      "platform": "both"
+    },
+    {
+      "row": "Recording & text: while recording",
+      "now": "settings/recording/While recording",
+      "platform": "both"
+    },
+    {
+      "row": "AI providers: the speech model",
+      "now": "settings/ai/Speech to text/Model",
+      "platform": "both"
+    },
+    {
+      "row": "AI providers: the clean-up model",
+      "now": "settings/ai/Clean-up/Model",
+      "platform": "both"
+    },
+    {
+      "row": "AI providers: where it runs",
+      "now": "settings/ai/Speech to text/Where it runs",
+      "platform": "both"
+    },
+    {
+      "row": "AI providers: spoken language",
+      "now": "settings/ai/Speech to text/Spoken language",
+      "platform": "both"
+    },
+    {
+      "row": "AI providers: backup, offline, host, price",
+      "now": "settings/ai/Speech to text/More options",
+      "platform": "both"
+    },
+    {
+      "row": "AI providers: clean-up's backup, host, price",
+      "now": "settings/ai/Clean-up/More options",
+      "platform": "both"
+    },
+    {
+      "row": "AI providers: speech model download",
+      "now": "settings/ai/Speech to text/Speech model",
+      "platform": "both"
+    },
+    {
+      "row": "AI providers: providers, keys, test, address, remove",
+      "now": "settings/ai/Providers",
+      "platform": "both"
+    },
+    {
+      "row": "AI providers: more providers",
+      "now": "settings/ai/Providers/More providers",
+      "platform": "both"
+    },
+    {
+      "row": "AI providers: a key is missing",
+      "now": "settings/ai",
+      "platform": "both"
+    },
+    {
+      "row": "AI providers: this month, limit, prices",
+      "now": "settings/ai/Spending/Monthly spending limit",
+      "platform": "both"
+    },
+    {
+      "row": "General: language",
+      "now": "settings/general/Preferences/Language",
+      "platform": "both"
+    },
+    {
+      "row": "General: open at login",
+      "now": "settings/general/Preferences/Open at login",
+      "platform": "both"
+    },
+    {
+      "row": "General: show Home",
+      "now": "settings/general/Preferences/Show Home when opened at login",
+      "platform": "both"
+    },
+    {
+      "row": "General: typing speed",
+      "now": "settings/general/Preferences/Your typing speed",
+      "platform": "both"
+    },
+    {
+      "row": "General: settings file",
+      "now": "settings/general/Settings file/Export or import settings",
+      "platform": "both"
+    },
+    {
+      "row": "General: sync folder",
+      "now": "settings/general/Settings file/Sync folder",
+      "platform": "both"
+    },
+    {
+      "row": "General: updates",
+      "now": "settings/general/Updates/Check automatically",
+      "platform": "both"
+    },
+    {
+      "row": "General: links",
+      "now": "settings/general/Links/Let links start dictation",
+      "platform": "both"
+    },
+    {
+      "row": "General: diagnostics",
+      "now": "settings/general/About & diagnostics/Diagnostics",
+      "platform": "both"
+    }
+  ],
   "moves": [
     {
       "old": "home",
@@ -100,245 +526,245 @@
     },
     {
       "old": "general",
-      "new": "general",
+      "new": "settings/general",
       "platform": "both"
     },
     {
       "old": "general/Permissions",
-      "new": "recording/Permissions",
+      "new": "settings/recording/Permissions",
       "platform": "both"
     },
     {
       "old": "general/Permissions/Microphone",
-      "new": "recording/Permissions/Microphone",
+      "new": "settings/recording/Permissions/Microphone",
       "platform": "both"
     },
     {
       "old": "general/Permissions/Accessibility",
-      "new": "recording/Permissions/Accessibility",
+      "new": "settings/recording/Permissions/Accessibility",
       "platform": "macOS"
     },
     {
       "old": "general/Permissions/Keyboard & paste",
-      "new": "recording/Permissions/Keyboard & paste",
+      "new": "settings/recording/Permissions/Keyboard & paste",
       "platform": "windows"
     },
     {
       "old": "general/Inserting text",
-      "new": "recording/Inserting text",
+      "new": "settings/recording/Inserting text",
       "platform": "both"
     },
     {
       "old": "general/Inserting text/Restore clipboard",
-      "new": "recording/Inserting text/Restore clipboard",
+      "new": "settings/recording/Inserting text/Restore clipboard",
       "platform": "both"
     },
     {
       "old": "general/Inserting text/Save to Scratchpad when there's nowhere to type",
-      "new": "recording/Inserting text/Save to Scratchpad when there's nowhere to type",
+      "new": "settings/recording/Inserting text/Save to Scratchpad when there's nowhere to type",
       "platform": "both"
     },
     {
       "old": "general/Inserting text/Fit to surrounding text",
-      "new": "recording/Inserting text/Fit to surrounding text",
+      "new": "settings/recording/Inserting text/Fit to surrounding text",
       "platform": "both"
     },
     {
       "old": "general/Inserting text/Press Return after inserting",
-      "new": "keys/Finish and send/Press Return after inserting",
+      "new": "modes/Finish and send/Press Return after inserting",
       "platform": "macOS",
       "renamed": true
     },
     {
       "old": "general/Inserting text/Press Enter after inserting",
-      "new": "keys/Finish and send/Press Enter after inserting",
+      "new": "modes/Finish and send/Press Enter after inserting",
       "platform": "windows",
       "renamed": true
     },
     {
       "old": "general/Inserting text/Say “new line” for a line break",
-      "new": "recording/Inserting text/Say “new line” for a line break",
+      "new": "settings/recording/Inserting text/Say “new line” for a line break",
       "platform": "both"
     },
     {
       "old": "general/While recording",
-      "new": "recording/While recording",
+      "new": "settings/recording/While recording",
       "platform": "both"
     },
     {
       "old": "general/While recording/Sounds",
-      "new": "recording/While recording/Sounds",
+      "new": "settings/recording/While recording/Sounds",
       "platform": "both"
     },
     {
       "old": "general/While recording/Other audio",
-      "new": "recording/While recording/Other audio",
+      "new": "settings/recording/While recording/Other audio",
       "platform": "both"
     },
     {
       "old": "general/While recording/Live preview (beta)",
-      "new": "recording/While recording/Live preview",
+      "new": "settings/recording/While recording/Live preview",
       "platform": "both",
       "renamed": true
     },
     {
       "old": "general/While recording/Capsule position",
-      "new": "recording/While recording/Capsule position",
+      "new": "settings/recording/While recording/Capsule position",
       "platform": "both"
     },
     {
       "old": "general/While recording/Maximum recording",
-      "new": "recording/While recording/Maximum recording",
+      "new": "settings/recording/While recording/Maximum recording",
       "platform": "both"
     },
     {
       "old": "general/Microphone",
-      "new": "recording/Microphone",
+      "new": "settings/recording/Microphone",
       "platform": "both"
     },
     {
       "old": "general/Microphone/Input device",
-      "new": "recording/Microphone/Input device",
+      "new": "settings/recording/Microphone/Input device",
       "platform": "both"
     },
     {
       "old": "general/Microphone/Test microphone",
-      "new": "recording/Microphone/Test microphone",
+      "new": "settings/recording/Microphone/Test microphone",
       "platform": "both"
     },
     {
       "old": "general/Microphone/Keep microphone ready",
-      "new": "recording/Microphone/Keep microphone ready",
+      "new": "settings/recording/Microphone/Keep microphone ready",
       "platform": "both"
     },
     {
       "old": "general/Preferences",
-      "new": "general/Preferences",
+      "new": "settings/general/Preferences",
       "platform": "both"
     },
     {
       "old": "general/Preferences/Language",
-      "new": "general/Preferences/Language",
+      "new": "settings/general/Preferences/Language",
       "platform": "both"
     },
     {
       "old": "general/Preferences/Open at login",
-      "new": "general/Preferences/Open at login",
+      "new": "settings/general/Preferences/Open at login",
       "platform": "both"
     },
     {
       "old": "general/Preferences/Show Home when opened at login",
-      "new": "general/Preferences/Show Home when opened at login",
+      "new": "settings/general/Preferences/Show Home when opened at login",
       "platform": "both"
     },
     {
       "old": "general/Preferences/Your typing speed",
-      "new": "general/Preferences/Your typing speed",
+      "new": "settings/general/Preferences/Your typing speed",
       "platform": "both"
     },
     {
       "old": "general/Settings file",
-      "new": "general/Settings file",
+      "new": "settings/general/Settings file",
       "platform": "both"
     },
     {
       "old": "general/Settings file/Export or import settings",
-      "new": "general/Settings file/Export or import settings",
+      "new": "settings/general/Settings file/Export or import settings",
       "platform": "both"
     },
     {
       "old": "general/Settings file/Sync folder",
-      "new": "general/Settings file/Sync folder",
+      "new": "settings/general/Settings file/Sync folder",
       "platform": "both"
     },
     {
       "old": "general/Updates",
-      "new": "general/Updates",
+      "new": "settings/general/Updates",
       "platform": "both"
     },
     {
       "old": "general/Updates/Check automatically",
-      "new": "general/Updates/Check automatically",
+      "new": "settings/general/Updates/Check automatically",
       "platform": "both"
     },
     {
       "old": "general/Updates/Diagnostics",
-      "new": "general/About & diagnostics/Diagnostics",
+      "new": "settings/general/About & diagnostics/Diagnostics",
       "platform": "both",
       "renamed": true
     },
     {
       "old": "shortcut",
-      "new": "keys",
+      "new": "modes",
       "platform": "both"
     },
     {
       "old": "shortcut/Dictation shortcut",
-      "new": "keys/Dictation shortcut",
+      "new": "modes/Dictation shortcut",
       "platform": "both"
     },
     {
       "old": "shortcut/Dictation shortcut/Start dictating",
-      "new": "keys/Dictation shortcut/Start dictating",
+      "new": "modes/Dictation shortcut/Start dictating",
       "platform": "both"
     },
     {
       "old": "shortcut/Dictation shortcut/Ask",
-      "new": "keys/Modes/Ask",
+      "new": "modes/Modes/Ask",
       "platform": "both",
       "renamed": true
     },
     {
       "old": "shortcut/How it works",
-      "new": "keys/How it works",
+      "new": "modes/How it works",
       "platform": "both"
     },
     {
       "old": "shortcut/Edit selected text by voice",
-      "new": "keys/Modes/Edit selection",
+      "new": "modes/Modes/Edit selection",
       "platform": "both",
       "renamed": true
     },
     {
       "old": "shortcut/Edit selected text by voice/Command mode",
-      "new": "keys/Modes/Edit selection",
+      "new": "modes/Modes/Edit selection",
       "platform": "both",
       "renamed": true
     },
     {
       "old": "shortcut/Edit selected text by voice/Switch key",
-      "new": "keys/Edit selection/Switch key",
+      "new": "modes/Edit selection/Switch key",
       "platform": "both",
       "renamed": true
     },
     {
       "old": "shortcut/Finish and send",
-      "new": "keys/Finish and send",
+      "new": "modes/Finish and send",
       "platform": "both"
     },
     {
       "old": "shortcut/Finish and send/Send key",
-      "new": "keys/Finish and send/Send key",
+      "new": "modes/Finish and send/Send key",
       "platform": "both"
     },
     {
       "old": "shortcut/More shortcuts",
-      "new": "keys/More shortcuts",
+      "new": "modes/More shortcuts",
       "platform": "both"
     },
     {
       "old": "shortcut/Links",
-      "new": "general/Links",
+      "new": "settings/general/Links",
       "platform": "both"
     },
     {
       "old": "shortcut/Links/Let links start dictation",
-      "new": "general/Links/Let links start dictation",
+      "new": "settings/general/Links/Let links start dictation",
       "platform": "both"
     },
     {
       "old": "style",
-      "new": "style",
+      "new": "words/you",
       "platform": "both"
     },
     {
@@ -366,23 +792,23 @@
     },
     {
       "old": "style/AI clean-up",
-      "new": "keys/Dictate/Clean-up strength",
+      "new": "modes/Dictate/Clean-up strength",
       "platform": "both",
       "renamed": true
     },
     {
       "old": "style/Clean-up preferences (optional)",
-      "new": "style/Clean-up preferences (optional)",
+      "new": "words/you/Clean-up preferences (optional)",
       "platform": "both"
     },
     {
       "old": "style/Writing style",
-      "new": "style/Writing style",
+      "new": "words/you/Writing style",
       "platform": "both"
     },
     {
       "old": "style/Writing style/Learn my writing style",
-      "new": "style/Writing style/Learn my writing style",
+      "new": "words/you/Writing style/Learn my writing style",
       "platform": "both"
     },
     {
@@ -392,31 +818,31 @@
     },
     {
       "old": "style/Translation",
-      "new": "keys/Modes/Translate",
+      "new": "modes/Modes/Translate",
       "platform": "both",
       "renamed": true
     },
     {
       "old": "style/Translation/Translation mode",
-      "new": "keys/Modes/Translate",
+      "new": "modes/Modes/Translate",
       "platform": "both",
       "renamed": true
     },
     {
       "old": "style/Translation/Translate into",
-      "new": "keys/Translate/Translate into",
+      "new": "modes/Translate/Translate into",
       "platform": "both",
       "renamed": true
     },
     {
       "old": "style/Translation/Language",
-      "new": "keys/Translate/Language",
+      "new": "modes/Translate/Language",
       "platform": "both",
       "renamed": true
     },
     {
       "old": "style/Translation/Switch key",
-      "new": "keys/Translate/Switch key",
+      "new": "modes/Translate/Switch key",
       "platform": "both",
       "renamed": true
     },
@@ -437,232 +863,232 @@
     },
     {
       "old": "providers",
-      "new": "ai",
+      "new": "settings/ai",
       "platform": "both"
     },
     {
       "old": "models",
-      "new": "ai",
+      "new": "settings/ai",
       "platform": "both"
     },
     {
       "old": "models/Speech to text",
-      "new": "ai/Speech to text",
+      "new": "settings/ai/Speech to text",
       "platform": "both"
     },
     {
       "old": "models/Speech to text/Engine",
-      "new": "ai/Speech to text/Where it runs",
+      "new": "settings/ai/Speech to text/Where it runs",
       "platform": "both",
       "renamed": true
     },
     {
       "old": "models/Speech to text/Model",
-      "new": "ai/Speech to text/Model",
+      "new": "settings/ai/Speech to text/Model",
       "platform": "both"
     },
     {
       "old": "models/Speech to text/Speech model",
-      "new": "ai/Speech to text/Speech model",
+      "new": "settings/ai/Speech to text/Speech model",
       "platform": "both"
     },
     {
       "old": "models/Speech to text/Price",
-      "new": "ai/Speech to text/Price",
+      "new": "settings/ai/Speech to text/Price",
       "platform": "both"
     },
     {
       "old": "models/Speech to text/Host",
-      "new": "ai/Speech to text/Host",
+      "new": "settings/ai/Speech to text/Host",
       "platform": "both"
     },
     {
       "old": "models/Speech to text/Spoken language",
-      "new": "ai/Speech to text/Spoken language",
+      "new": "settings/ai/Speech to text/Spoken language",
       "platform": "both"
     },
     {
       "old": "models/Speech to text/More options",
-      "new": "ai/Speech to text/More options",
+      "new": "settings/ai/Speech to text/More options",
       "platform": "both"
     },
     {
       "old": "models/Speech to text/Backup when slow or failing",
-      "new": "ai/Speech to text/Backup when slow or failing",
+      "new": "settings/ai/Speech to text/Backup when slow or failing",
       "platform": "both"
     },
     {
       "old": "models/Speech to text/Backup provider",
-      "new": "ai/Speech to text/Backup provider",
+      "new": "settings/ai/Speech to text/Backup provider",
       "platform": "both"
     },
     {
       "old": "models/Speech to text/Backup model ID",
-      "new": "ai/Speech to text/Backup model ID",
+      "new": "settings/ai/Speech to text/Backup model ID",
       "platform": "both"
     },
     {
       "old": "models/Speech to text/Use on-device recognition when offline",
-      "new": "ai/Speech to text/Use on-device recognition when offline",
+      "new": "settings/ai/Speech to text/Use on-device recognition when offline",
       "platform": "macOS"
     },
     {
       "old": "models/Speech to text/Use on-device recognition when offline",
-      "new": "ai/Speech to text/Use on-device recognition when offline",
+      "new": "settings/ai/Speech to text/Use on-device recognition when offline",
       "platform": "windows"
     },
     {
       "old": "models/Clean-up",
-      "new": "ai/Clean-up",
+      "new": "settings/ai/Clean-up",
       "platform": "both"
     },
     {
       "old": "models/Clean-up/Clean up with AI",
-      "new": "keys/Dictate/Clean-up strength",
+      "new": "modes/Dictate/Clean-up strength",
       "platform": "both",
       "renamed": true
     },
     {
       "old": "models/Clean-up/Model",
-      "new": "ai/Clean-up/Model",
+      "new": "settings/ai/Clean-up/Model",
       "platform": "both"
     },
     {
       "old": "models/Clean-up/Price",
-      "new": "ai/Clean-up/Price",
+      "new": "settings/ai/Clean-up/Price",
       "platform": "both"
     },
     {
       "old": "models/Clean-up/Host",
-      "new": "ai/Clean-up/Host",
+      "new": "settings/ai/Clean-up/Host",
       "platform": "both"
     },
     {
       "old": "models/Clean-up/More options",
-      "new": "ai/Clean-up/More options",
+      "new": "settings/ai/Clean-up/More options",
       "platform": "both"
     },
     {
       "old": "models/Clean-up/Backup when slow or failing",
-      "new": "ai/Clean-up/Backup when slow or failing",
+      "new": "settings/ai/Clean-up/Backup when slow or failing",
       "platform": "both"
     },
     {
       "old": "models/Clean-up/Backup provider",
-      "new": "ai/Clean-up/Backup provider",
+      "new": "settings/ai/Clean-up/Backup provider",
       "platform": "both"
     },
     {
       "old": "models/Clean-up/Backup model ID",
-      "new": "ai/Clean-up/Backup model ID",
+      "new": "settings/ai/Clean-up/Backup model ID",
       "platform": "both"
     },
     {
       "old": "models/Spending",
-      "new": "ai/Spending",
+      "new": "settings/ai/Spending",
       "platform": "both"
     },
     {
       "old": "models/Spending/Monthly spending limit",
-      "new": "ai/Spending/Monthly spending limit",
+      "new": "settings/ai/Spending/Monthly spending limit",
       "platform": "both"
     },
     {
       "old": "models/Spending/Limit",
-      "new": "ai/Spending/Limit",
+      "new": "settings/ai/Spending/Limit",
       "platform": "both"
     },
     {
       "old": "keys/Dictation shortcut/Ask",
-      "new": "keys/Modes/Ask",
+      "new": "modes/Modes/Ask",
       "platform": "both",
       "renamed": true
     },
     {
       "old": "keys/Edit selected text by voice",
-      "new": "keys/Modes/Edit selection",
+      "new": "modes/Modes/Edit selection",
       "platform": "both",
       "renamed": true
     },
     {
       "old": "keys/Edit selected text by voice/Command mode",
-      "new": "keys/Modes/Edit selection",
+      "new": "modes/Modes/Edit selection",
       "platform": "both",
       "renamed": true
     },
     {
       "old": "keys/Edit selected text by voice/Switch key",
-      "new": "keys/Edit selection/Switch key",
+      "new": "modes/Edit selection/Switch key",
       "platform": "both",
       "renamed": true
     },
     {
       "old": "keys/Translation",
-      "new": "keys/Modes/Translate",
+      "new": "modes/Modes/Translate",
       "platform": "both",
       "renamed": true
     },
     {
       "old": "keys/Translation/Translation mode",
-      "new": "keys/Modes/Translate",
+      "new": "modes/Modes/Translate",
       "platform": "both",
       "renamed": true
     },
     {
       "old": "keys/Translation/Translate into",
-      "new": "keys/Translate/Translate into",
+      "new": "modes/Translate/Translate into",
       "platform": "both",
       "renamed": true
     },
     {
       "old": "keys/Translation/Language",
-      "new": "keys/Translate/Language",
+      "new": "modes/Translate/Language",
       "platform": "both",
       "renamed": true
     },
     {
       "old": "keys/Translation/Switch key",
-      "new": "keys/Translate/Switch key",
+      "new": "modes/Translate/Switch key",
       "platform": "both",
       "renamed": true
     },
     {
       "old": "keys/Live preview",
-      "new": "recording/While recording/Live preview",
+      "new": "settings/recording/While recording/Live preview",
       "platform": "both",
       "renamed": true
     },
     {
       "old": "keys/Live preview/Live preview (beta)",
-      "new": "recording/While recording/Live preview",
+      "new": "settings/recording/While recording/Live preview",
       "platform": "both",
       "renamed": true
     },
     {
       "old": "keys/Modes/Live preview",
-      "new": "recording/While recording/Live preview",
+      "new": "settings/recording/While recording/Live preview",
       "platform": "both",
       "renamed": true
     },
     {
       "old": "keys/Links",
-      "new": "general/Links",
+      "new": "settings/general/Links",
       "platform": "both"
     },
     {
       "old": "keys/Links/Let links start dictation",
-      "new": "general/Links/Let links start dictation",
+      "new": "settings/general/Links/Let links start dictation",
       "platform": "both"
     },
     {
       "old": "recording/Inserting text/Press Return after inserting",
-      "new": "keys/Finish and send/Press Return after inserting",
+      "new": "modes/Finish and send/Press Return after inserting",
       "platform": "macOS",
       "renamed": true
     },
     {
       "old": "recording/Inserting text/Press Enter after inserting",
-      "new": "keys/Finish and send/Press Enter after inserting",
+      "new": "modes/Finish and send/Press Enter after inserting",
       "platform": "windows",
       "renamed": true
     },
@@ -686,33 +1112,453 @@
     },
     {
       "old": "ai/Speech to text/Engine",
-      "new": "ai/Speech to text/Where it runs",
+      "new": "settings/ai/Speech to text/Where it runs",
       "platform": "both",
       "renamed": true
     },
     {
       "old": "ai/Clean-up/Clean up with AI",
-      "new": "keys/Dictate/Clean-up strength",
+      "new": "modes/Dictate/Clean-up strength",
       "platform": "both",
       "renamed": true
     },
     {
       "old": "ai/Your providers",
-      "new": "ai/Providers",
+      "new": "settings/ai/Providers",
       "platform": "both",
       "renamed": true
     },
     {
       "old": "ai/On this computer or your own server",
-      "new": "ai/Providers/More providers",
+      "new": "settings/ai/Providers/More providers",
       "platform": "both",
       "renamed": true
     },
     {
       "old": "ai/Add a provider",
-      "new": "ai/Providers/More providers",
+      "new": "settings/ai/Providers/More providers",
       "platform": "both",
       "renamed": true
+    },
+    {
+      "old": "keys",
+      "new": "modes",
+      "platform": "both"
+    },
+    {
+      "old": "keys/Dictation shortcut",
+      "new": "modes/Dictation shortcut",
+      "platform": "both"
+    },
+    {
+      "old": "keys/Dictation shortcut/Start dictating",
+      "new": "modes/Dictation shortcut/Start dictating",
+      "platform": "both"
+    },
+    {
+      "old": "keys/Modes",
+      "new": "modes/Modes",
+      "platform": "both"
+    },
+    {
+      "old": "keys/Modes/Dictate",
+      "new": "modes/Modes/Dictate",
+      "platform": "both"
+    },
+    {
+      "old": "keys/Dictate/Clean-up strength",
+      "new": "modes/Dictate/Clean-up strength",
+      "platform": "both"
+    },
+    {
+      "old": "keys/Dictate/Try it here",
+      "new": "modes/Dictate/Try it here",
+      "platform": "both"
+    },
+    {
+      "old": "keys/Modes/Ask",
+      "new": "modes/Modes/Ask",
+      "platform": "both"
+    },
+    {
+      "old": "keys/Modes/Edit selection",
+      "new": "modes/Modes/Edit selection",
+      "platform": "both"
+    },
+    {
+      "old": "keys/Edit selection/Switch key",
+      "new": "modes/Edit selection/Switch key",
+      "platform": "both"
+    },
+    {
+      "old": "keys/Modes/Translate",
+      "new": "modes/Modes/Translate",
+      "platform": "both"
+    },
+    {
+      "old": "keys/Translate/Translate into",
+      "new": "modes/Translate/Translate into",
+      "platform": "both"
+    },
+    {
+      "old": "keys/Translate/Language",
+      "new": "modes/Translate/Language",
+      "platform": "both"
+    },
+    {
+      "old": "keys/Translate/Switch key",
+      "new": "modes/Translate/Switch key",
+      "platform": "both"
+    },
+    {
+      "old": "keys/Modes/Your modes",
+      "new": "modes/Modes/Your modes",
+      "platform": "both"
+    },
+    {
+      "old": "keys/Modes/New mode",
+      "new": "modes/Modes/New mode",
+      "platform": "both"
+    },
+    {
+      "old": "keys/How it works",
+      "new": "modes/How it works",
+      "platform": "both"
+    },
+    {
+      "old": "keys/Finish and send",
+      "new": "modes/Finish and send",
+      "platform": "both"
+    },
+    {
+      "old": "keys/Finish and send/Send key",
+      "new": "modes/Finish and send/Send key",
+      "platform": "both"
+    },
+    {
+      "old": "keys/Finish and send/Press Return after inserting",
+      "new": "modes/Finish and send/Press Return after inserting",
+      "platform": "macOS"
+    },
+    {
+      "old": "keys/Finish and send/Press Enter after inserting",
+      "new": "modes/Finish and send/Press Enter after inserting",
+      "platform": "windows"
+    },
+    {
+      "old": "keys/More shortcuts",
+      "new": "modes/More shortcuts",
+      "platform": "both"
+    },
+    {
+      "old": "recording",
+      "new": "settings/recording",
+      "platform": "both"
+    },
+    {
+      "old": "recording/Permissions",
+      "new": "settings/recording/Permissions",
+      "platform": "both"
+    },
+    {
+      "old": "recording/Permissions/Microphone",
+      "new": "settings/recording/Permissions/Microphone",
+      "platform": "both"
+    },
+    {
+      "old": "recording/Permissions/Accessibility",
+      "new": "settings/recording/Permissions/Accessibility",
+      "platform": "macOS"
+    },
+    {
+      "old": "recording/Permissions/Keyboard & paste",
+      "new": "settings/recording/Permissions/Keyboard & paste",
+      "platform": "windows"
+    },
+    {
+      "old": "recording/Inserting text",
+      "new": "settings/recording/Inserting text",
+      "platform": "both"
+    },
+    {
+      "old": "recording/Inserting text/Restore clipboard",
+      "new": "settings/recording/Inserting text/Restore clipboard",
+      "platform": "both"
+    },
+    {
+      "old": "recording/Inserting text/Save to Scratchpad when there's nowhere to type",
+      "new": "settings/recording/Inserting text/Save to Scratchpad when there's nowhere to type",
+      "platform": "both"
+    },
+    {
+      "old": "recording/Inserting text/Fit to surrounding text",
+      "new": "settings/recording/Inserting text/Fit to surrounding text",
+      "platform": "both"
+    },
+    {
+      "old": "recording/Inserting text/Say “new line” for a line break",
+      "new": "settings/recording/Inserting text/Say “new line” for a line break",
+      "platform": "both"
+    },
+    {
+      "old": "recording/Microphone",
+      "new": "settings/recording/Microphone",
+      "platform": "both"
+    },
+    {
+      "old": "recording/Microphone/Input device",
+      "new": "settings/recording/Microphone/Input device",
+      "platform": "both"
+    },
+    {
+      "old": "recording/Microphone/Test microphone",
+      "new": "settings/recording/Microphone/Test microphone",
+      "platform": "both"
+    },
+    {
+      "old": "recording/Microphone/Keep microphone ready",
+      "new": "settings/recording/Microphone/Keep microphone ready",
+      "platform": "both"
+    },
+    {
+      "old": "recording/While recording",
+      "new": "settings/recording/While recording",
+      "platform": "both"
+    },
+    {
+      "old": "recording/While recording/Sounds",
+      "new": "settings/recording/While recording/Sounds",
+      "platform": "both"
+    },
+    {
+      "old": "recording/While recording/Other audio",
+      "new": "settings/recording/While recording/Other audio",
+      "platform": "both"
+    },
+    {
+      "old": "recording/While recording/Live preview",
+      "new": "settings/recording/While recording/Live preview",
+      "platform": "both"
+    },
+    {
+      "old": "recording/While recording/Capsule position",
+      "new": "settings/recording/While recording/Capsule position",
+      "platform": "both"
+    },
+    {
+      "old": "recording/While recording/End hands-free after a pause",
+      "new": "settings/recording/While recording/End hands-free after a pause",
+      "platform": "both"
+    },
+    {
+      "old": "recording/While recording/Maximum recording",
+      "new": "settings/recording/While recording/Maximum recording",
+      "platform": "both"
+    },
+    {
+      "old": "words",
+      "new": "words",
+      "platform": "both"
+    },
+    {
+      "old": "words/Vocabulary",
+      "new": "words/Vocabulary",
+      "platform": "both"
+    },
+    {
+      "old": "words/Vocabulary/Use text around the cursor to spell names",
+      "new": "words/Vocabulary/Use text around the cursor to spell names",
+      "platform": "both"
+    },
+    {
+      "old": "words/Vocabulary/Learn from my corrections",
+      "new": "words/Vocabulary/Learn from my corrections",
+      "platform": "both"
+    },
+    {
+      "old": "words/Snippets",
+      "new": "words/Snippets",
+      "platform": "both"
+    },
+    {
+      "old": "style/About me",
+      "new": "words/you/About me",
+      "platform": "both"
+    },
+    {
+      "old": "style/About me/Your name",
+      "new": "words/you/About me/Your name",
+      "platform": "both"
+    },
+    {
+      "old": "style/About me/How you sign off",
+      "new": "words/you/About me/How you sign off",
+      "platform": "both"
+    },
+    {
+      "old": "style/About me/What you do",
+      "new": "words/you/About me/What you do",
+      "platform": "both"
+    },
+    {
+      "old": "apps/App profiles/Clean up with AI",
+      "new": "apps/App profiles/Clean up with AI",
+      "platform": "both"
+    },
+    {
+      "old": "apps/App profiles/Layout",
+      "new": "apps/App profiles/Layout",
+      "platform": "both"
+    },
+    {
+      "old": "ai",
+      "new": "settings/ai",
+      "platform": "both"
+    },
+    {
+      "old": "ai/Speech to text",
+      "new": "settings/ai/Speech to text",
+      "platform": "both"
+    },
+    {
+      "old": "ai/Speech to text/Where it runs",
+      "new": "settings/ai/Speech to text/Where it runs",
+      "platform": "both"
+    },
+    {
+      "old": "ai/Speech to text/Model",
+      "new": "settings/ai/Speech to text/Model",
+      "platform": "both"
+    },
+    {
+      "old": "ai/Speech to text/Speech model",
+      "new": "settings/ai/Speech to text/Speech model",
+      "platform": "both"
+    },
+    {
+      "old": "ai/Speech to text/Price",
+      "new": "settings/ai/Speech to text/Price",
+      "platform": "both"
+    },
+    {
+      "old": "ai/Speech to text/Host",
+      "new": "settings/ai/Speech to text/Host",
+      "platform": "both"
+    },
+    {
+      "old": "ai/Speech to text/Spoken language",
+      "new": "settings/ai/Speech to text/Spoken language",
+      "platform": "both"
+    },
+    {
+      "old": "ai/Speech to text/More options",
+      "new": "settings/ai/Speech to text/More options",
+      "platform": "both"
+    },
+    {
+      "old": "ai/Speech to text/Backup when slow or failing",
+      "new": "settings/ai/Speech to text/Backup when slow or failing",
+      "platform": "both"
+    },
+    {
+      "old": "ai/Speech to text/Backup provider",
+      "new": "settings/ai/Speech to text/Backup provider",
+      "platform": "both"
+    },
+    {
+      "old": "ai/Speech to text/Backup model ID",
+      "new": "settings/ai/Speech to text/Backup model ID",
+      "platform": "both"
+    },
+    {
+      "old": "ai/Speech to text/Use on-device recognition when offline",
+      "new": "settings/ai/Speech to text/Use on-device recognition when offline",
+      "platform": "macOS"
+    },
+    {
+      "old": "ai/Clean-up",
+      "new": "settings/ai/Clean-up",
+      "platform": "both"
+    },
+    {
+      "old": "ai/Clean-up/Model",
+      "new": "settings/ai/Clean-up/Model",
+      "platform": "both"
+    },
+    {
+      "old": "ai/Clean-up/Price",
+      "new": "settings/ai/Clean-up/Price",
+      "platform": "both"
+    },
+    {
+      "old": "ai/Clean-up/Host",
+      "new": "settings/ai/Clean-up/Host",
+      "platform": "both"
+    },
+    {
+      "old": "ai/Clean-up/More options",
+      "new": "settings/ai/Clean-up/More options",
+      "platform": "both"
+    },
+    {
+      "old": "ai/Clean-up/Backup when slow or failing",
+      "new": "settings/ai/Clean-up/Backup when slow or failing",
+      "platform": "both"
+    },
+    {
+      "old": "ai/Clean-up/Backup provider",
+      "new": "settings/ai/Clean-up/Backup provider",
+      "platform": "both"
+    },
+    {
+      "old": "ai/Clean-up/Backup model ID",
+      "new": "settings/ai/Clean-up/Backup model ID",
+      "platform": "both"
+    },
+    {
+      "old": "ai/Providers",
+      "new": "settings/ai/Providers",
+      "platform": "both"
+    },
+    {
+      "old": "ai/Providers/More providers",
+      "new": "settings/ai/Providers/More providers",
+      "platform": "both"
+    },
+    {
+      "old": "ai/Spending",
+      "new": "settings/ai/Spending",
+      "platform": "both"
+    },
+    {
+      "old": "ai/Spending/Monthly spending limit",
+      "new": "settings/ai/Spending/Monthly spending limit",
+      "platform": "both"
+    },
+    {
+      "old": "ai/Spending/Limit",
+      "new": "settings/ai/Spending/Limit",
+      "platform": "both"
+    },
+    {
+      "old": "general/Links",
+      "new": "settings/general/Links",
+      "platform": "both"
+    },
+    {
+      "old": "general/Links/Let links start dictation",
+      "new": "settings/general/Links/Let links start dictation",
+      "platform": "both"
+    },
+    {
+      "old": "general/About & diagnostics",
+      "new": "settings/general/About & diagnostics",
+      "platform": "both"
+    },
+    {
+      "old": "general/About & diagnostics/Diagnostics",
+      "new": "settings/general/About & diagnostics/Diagnostics",
+      "platform": "both"
     }
   ]
 }

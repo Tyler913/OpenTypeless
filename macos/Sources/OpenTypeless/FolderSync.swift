@@ -4,7 +4,7 @@ import Foundation
 import SystemConfiguration
 import TypelessCore
 
-/// Keeps the vocabulary (with its pairs), snippets, learned terms, modes, app settings and the Style page the same on every
+/// Keeps the vocabulary (with its pairs), snippets, learned terms, modes, app settings and the You page the same on every
 /// Mac and PC that points at one folder (WO-76): General › Settings file › Sync folder. Off until a folder is picked.
 /// `SyncFolder` does the merge; this reads and writes the folder. It syncs at launch, 2 s after a change here, when the
 /// folder changes (a file event on it) and every 5 minutes. A removal waits for its Undo to run out first (WO-78). The

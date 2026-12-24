@@ -11,9 +11,10 @@ using TypelessCore;
 namespace OpenTypeless.UI;
 
 /// <summary>
-/// A word as a sheet's row (WO-179, as macOS' WordRow): the word, under it what it replaces (WO-60) and when and from
-/// what it was learned, and at its end the offer to always replace a misheard form, Add back for a learned word the
-/// vocabulary lost, and ✕, the page's one <see cref="StylePage.RemoveButton"/>. Every row starts with the star of a word to always
+/// A word as a sheet's row (WO-179, as macOS' WordRow): the word, at the row's end what it replaces (WO-60) and when and from
+/// what it was learned (4.0; under the word where they don't both fit), and there, while the row is pointed at or has the
+/// keyboard, the offer to always replace a misheard form, Add back for a learned word the vocabulary lost, and ✕, the page's
+/// one <see cref="StylePage.RemoveButton"/>. Every row starts with the star of a word to always
 /// get right (WO-196, WO-200), so all words stand on one edge; the row's menu (the menu key's too) has it as well.
 /// <para>
 /// One row shows one word after another as the list is scrolled and filtered (WO-215, <see cref="BoundedList.LazyRow.Reuses"/>):
@@ -27,7 +28,12 @@ internal sealed class WordRow : Grid
                                    Action<Correction> Replace, Action<WordList.Row, Control> AddBack);
 
     private readonly Actions _actions;
-    private readonly CardRow _card;
+    /// <summary>A word's row is lower than a setting's (4.0), so more of them show.</summary>
+    internal const double RowHeight = 36; // metric: the picture's 36
+    private readonly WordLine _line;
+    private readonly TextBlock _term = Ui.Text("", TextRole.RowTitle, Sheet.PrimaryBrush, wrap: true);
+    private readonly TextBlock _detail = Ui.Text("", TextRole.Detail, Sheet.SecondaryBrush, wrap: true);
+    private readonly MenuFlyoutItem _removeItem = new() { Text = L("移除", "Remove") };
     private readonly StackPanel _trailing = new() { Orientation = Orientation.Horizontal, Spacing = Space.S };
     /// <summary>The offer and Add back, made for the first word that has them: most have neither.</summary>
     private Button? _replace, _back;
@@ -58,8 +64,9 @@ internal sealed class WordRow : Grid
         Remove = StylePage.RemoveButton("");
         Remove.Click += (_, _) => _actions.Remove(_word, Remove);
         _trailing.Children.Add(Remove);
-        _card = new CardRow { Trailing = _trailing };
-        SetColumn(_card, 1);
+        _line = new WordLine(_term, _detail, _trailing);
+        SetColumn(_line, 1);
+        MinHeight = RowHeight;
 
         Star = new ToggleButton
         {
@@ -73,22 +80,30 @@ internal sealed class WordRow : Grid
             HorizontalContentAlignment = HorizontalAlignment.Left,
         };
         _slot = new Grid { Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent), Children = { Star } };
-        // The star centres on the word and its line, as a mode's glyph does.
-        _card.SizeChanged += (_, _) => ShortcutPage.CentreGlyph(_slot, _card);
+        _slot.VerticalAlignment = VerticalAlignment.Center;
         Children.Add(_slot);
-        Children.Add(_card);
+        Children.Add(_line);
 
-        PointerEntered += (_, _) => ShowStar(pointerOver: true);
-        PointerExited += (_, _) => ShowStar(pointerOver: false);
+        PointerEntered += (_, _) => Point(true);
+        PointerExited += (_, _) => Point(false);
         // Taken out from under the pointer, it isn't told that the pointer left.
-        Unloaded += (_, _) => ShowStar(pointerOver: false);
-        Star.GotFocus += (_, _) => ShowStar(_pointerOver);
-        Star.LostFocus += (_, _) => ShowStar(_pointerOver);
+        Unloaded += (_, _) => Point(false);
+        GotFocus += (_, e) =>
+        {
+            _hasKeyboard = e.OriginalSource is Control { FocusState: FocusState.Keyboard or FocusState.Programmatic };
+            ShowState();
+        };
+        LostFocus += (_, _) =>
+        {
+            _hasKeyboard = false;
+            ShowState();
+        };
         // Checked and Unchecked, which a screen reader's toggle raises too; the rows are drawn again once the button is done.
         Star.Checked += OnToggled;
         Star.Unchecked += OnToggled;
 
-        _menu = new MenuFlyout { Items = { _item } };
+        _menu = new MenuFlyout { Items = { _item, _removeItem } };
+        _removeItem.Click += (_, _) => _actions.Remove(_menuWord ?? _word, Remove);
         _menu.Opening += (_, _) => _menuWord = _word;
         _item.Click += (_, _) =>
         {
@@ -116,8 +131,9 @@ internal sealed class WordRow : Grid
         _proposal = proposal;
         _canStar = canStar;
         var name = new VocabularyEntry(word.Replaces, word.Term).Text;
-        _card.Title = word.Term;
-        _card.Subtitle = line;
+        _term.Text = word.Term;
+        _detail.Text = line ?? "";
+        _detail.Visibility = string.IsNullOrEmpty(line) ? Visibility.Collapsed : Visibility.Visible;
         var remove = L($"移除 {name}", $"Remove {name}");
         AutomationProperties.SetName(Remove, remove);
         ToolTipService.SetToolTip(Remove, word.Learned == null ? remove : L("从词汇表删除，以后不再自动学习", "Remove from the vocabulary and never learn it again"));
@@ -132,26 +148,29 @@ internal sealed class WordRow : Grid
         if (_back != null) _back.Visibility = word.IsMissing ? Visibility.Visible : Visibility.Collapsed;
 
         // Not for a word the vocabulary doesn't hold, which the models aren't told: its column stays empty.
-        _slot.Visibility = word.IsMissing ? Visibility.Collapsed : Visibility.Visible;
-        var menu = word.IsMissing ? null : _menu;
-        if (!ReferenceEquals(ContextFlyout, menu)) ContextFlyout = menu;
-        if (word.IsMissing) return;
+        _slot.Visibility = _item.Visibility = word.IsMissing ? Visibility.Collapsed : Visibility.Visible;
+        if (!ReferenceEquals(ContextFlyout, _menu)) ContextFlyout = _menu;
+        ShowState();
+        if (word.IsMissing)
+        {
+            _menu.Items.Remove(_full);
+            return;
+        }
         Star.IsChecked = word.IsStarred;
         Star.IsEnabled = canStar;
         AutomationProperties.SetName(Star, StylePage.StarName(name));
         AutomationProperties.SetHelpText(Star, canStar ? "" : NoStarLeft);
-        _glyph.Foreground = word.IsStarred ? Brand.Theme("SheetAccentBrush", "AccentTextFillColorPrimaryBrush") : Sheet.SecondaryBrush;
+        _glyph.Foreground = word.IsStarred ? Sheet.PrimaryBrush : Sheet.SecondaryBrush;
         Ui.SetGlyph(_glyph, Glyphs.Star, filled: word.IsStarred);
         Tip(Star, ref _starTip, !canStar ? null
             : word.IsStarred ? L("总要写对这个词：已开启。点一下关闭", "Always get this right: on. Click to turn it off")
             : L("总要写对这个词", "Always get this right"));
         Tip(_slot, ref _slotTip, canStar ? null : NoStarLeft);
-        ShowStar(_pointerOver);
         // A star can always be taken off, and put on while there's room.
         _item.IsChecked = word.IsStarred;
         _item.IsEnabled = canStar;
         if (canStar) _menu.Items.Remove(_full);
-        else if (_menu.Items.Count == 1) _menu.Items.Add(_full);
+        else if (!_menu.Items.Contains(_full)) _menu.Items.Insert(1, _full);
     }
 
     /// <summary>Which it is of how many that show, on the row's first control: "12 of 1,000", for a screen reader.</summary>
@@ -182,12 +201,24 @@ internal sealed class WordRow : Grid
         DispatcherQueue.TryEnqueue(() => _actions.Star(word, !word.IsStarred, Star));
     }
 
-    private void ShowStar(bool pointerOver)
+    private void Point(bool over)
     {
-        _pointerOver = pointerOver;
-        var shows = _word.IsStarred || pointerOver || Star.FocusState == FocusState.Keyboard || UISnapshots.FocusedStar == _word.Id;
-        _glyph.Opacity = !shows ? 0 : _canStar ? 1 : 0.4;
+        _pointerOver = over;
+        ShowState();
     }
+
+    /// <summary>
+    /// A star that's off is a quiet outline (4.0), whole while the row is pointed at or has the keyboard; then the row's actions
+    /// show too.
+    /// </summary>
+    private void ShowState()
+    {
+        var active = _pointerOver || _hasKeyboard || UISnapshots.FocusedStar == _word.Id;
+        _glyph.Opacity = _word.IsStarred ? 1 : !_canStar ? 0.3 : active ? 1 : 0.55;
+        _line.ShowsActions = active;
+    }
+
+    private bool _hasKeyboard;
 
     private Button Replace()
     {
@@ -204,7 +235,7 @@ internal sealed class WordRow : Grid
     {
         var back = new Button { Content = L("加回", "Add back"), VerticalAlignment = VerticalAlignment.Center };
         back.Click += (_, _) => _actions.AddBack(_word, back);
-        // Between the offer and ✕; shaped here, as the row may have shaped its controls already.
+        // Between the offer and ✕.
         _trailing.Children.Insert(_trailing.Children.Count - 1, back);
         Sheet.Shape(back);
         return back;
@@ -212,15 +243,89 @@ internal sealed class WordRow : Grid
 }
 
 /// <summary>
-/// A snippet as a row (round 9 §4.6): its trigger as a chip, an arrow, then what it inserts on one line, cut at the end,
-/// and Edit and Delete. The same as macOS' SnippetRow. One row shows one snippet after another (WO-215), as <see cref="WordRow"/>.
+/// What a word's row says and does (4.0): the word, what's known of it at the line's end, or under it where the two don't fit
+/// beside each other, and the actions, which take the end while they show: the words are laid out for the width that leaves, so
+/// none is laid out anew as the pointer comes and goes.
+/// </summary>
+internal sealed class WordLine : Panel
+{
+    private const double Gap = Space.L;
+    private const double Edge = Space.XS;
+    private readonly FrameworkElement _term, _detail, _actions;
+    private bool _beside, _shows = true;
+
+    public WordLine(FrameworkElement term, FrameworkElement detail, FrameworkElement actions)
+    {
+        (_term, _detail, _actions) = (term, detail, actions);
+        foreach (var child in new UIElement[] { term, detail, actions }) Children.Add(child);
+        ShowsActions = false;
+    }
+
+    /// <summary>Whether the actions are in sight; out of it they still take the keyboard, which brings them back, but no click.</summary>
+    public bool ShowsActions
+    {
+        set
+        {
+            if (_shows == value) return;
+            _shows = value;
+            _actions.Opacity = value ? 1 : 0;
+            _actions.IsHitTestVisible = value;
+            InvalidateArrange();
+        }
+    }
+
+    protected override Windows.Foundation.Size MeasureOverride(Windows.Foundation.Size availableSize)
+    {
+        var width = double.IsFinite(availableSize.Width) ? availableSize.Width : Sheet.SingleColumnMax;
+        var free = new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity);
+        _actions.Measure(free);
+        _term.Measure(free);
+        _detail.Measure(free);
+        var room = Math.Max(0, width - _actions.DesiredSize.Width - Space.S);
+        var detail = Math.Ceiling(_detail.DesiredSize.Width);
+        _beside = detail <= 0 || Math.Ceiling(_term.DesiredSize.Width) + Gap + detail <= room;
+        if (!_beside || _term.DesiredSize.Width > room)
+        {
+            _term.Measure(new Windows.Foundation.Size(room, double.PositiveInfinity));
+            _detail.Measure(new Windows.Foundation.Size(room, double.PositiveInfinity));
+        }
+        var words = _beside ? Math.Max(_term.DesiredSize.Height, _detail.DesiredSize.Height) : _term.DesiredSize.Height + _detail.DesiredSize.Height;
+        return new Windows.Foundation.Size(width, Math.Max(words + 2 * Edge, _actions.DesiredSize.Height));
+    }
+
+    protected override Windows.Foundation.Size ArrangeOverride(Windows.Foundation.Size finalSize)
+    {
+        var (width, height) = (finalSize.Width, finalSize.Height);
+        var actions = _actions.DesiredSize;
+        var (term, detail) = (_term.DesiredSize, _detail.DesiredSize);
+        _actions.Arrange(new Windows.Foundation.Rect(width - actions.Width, (height - actions.Height) / 2, actions.Width, actions.Height));
+        if (_beside)
+        {
+            _term.Arrange(new Windows.Foundation.Rect(0, (height - term.Height) / 2, term.Width, term.Height));
+            var end = _shows ? width - actions.Width - Space.S : width;
+            _detail.Arrange(new Windows.Foundation.Rect(Math.Max(0, end - detail.Width), (height - detail.Height) / 2, detail.Width, detail.Height));
+        }
+        else
+        {
+            var top = (height - term.Height - detail.Height) / 2;
+            _term.Arrange(new Windows.Foundation.Rect(0, top, term.Width, term.Height));
+            _detail.Arrange(new Windows.Foundation.Rect(0, top + term.Height, detail.Width, detail.Height));
+        }
+        return finalSize;
+    }
+}
+
+/// <summary>
+/// A snippet as a row (round 9 §4.6): its trigger as a chip, then what it inserts on one line, cut at the end, and, while the
+/// row is pointed at or has the keyboard (4.0), Edit and Delete. The same as macOS' SnippetRow. One row shows one snippet after another (WO-215), as <see cref="WordRow"/>.
 /// </summary>
 internal sealed class SnippetRow : Grid
 {
     /// <summary>A chip's height (round 9 §4.6): the clean-up examples' and a snippet's trigger; as macOS.</summary>
-    internal const double ChipHeight = 28;
+    internal const double ChipHeight = 24;
+    internal const double RowHeight = 40; // metric: the picture's 40
 
-    private readonly TextBlock _trigger = Ui.Text("", TextRole.Body);
+    private readonly TextBlock _trigger = Ui.Text("", TextRole.Detail);
     // A one-line preview by design (WO-84): its cut is expected, not one of the trims nobody meant. Its variables
     // (WO-94) as tokens.
     private readonly TextBlock _expansion = TrimAudit.Expected(Ui.Text("", TextRole.Body, Ui.Secondary));
@@ -246,30 +351,42 @@ internal sealed class SnippetRow : Grid
             VerticalAlignment = VerticalAlignment.Center,
             Child = _trigger,
         };
-        var arrow = Ui.Icon(Glyphs.ArrowRight, IconSize.Small, Ui.Tertiary);
-        arrow.VerticalAlignment = VerticalAlignment.Center;
         _expansion.VerticalAlignment = VerticalAlignment.Center;
         _expansion.TextTrimming = TextTrimming.CharacterEllipsis;
         _expansion.MaxLines = 1;
         var buttons = new StackPanel
         {
             Orientation = Orientation.Horizontal, Spacing = Space.XS, VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(Space.M, 0, 0, 0),
             Children = { pencil, Delete },
         };
         // A sheet's row (round 11): on the column's edges, the sheet's padding and height.
-        Padding = new Thickness(0, Sheet.RowVerticalPadding, 0, Sheet.RowVerticalPadding); // spacing-exempt: the sheet's 5
-        MinHeight = Sheet.RowMinHeight;
-        ColumnSpacing = Space.S;
-        ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        MinHeight = RowHeight;
+        ColumnSpacing = Space.M;
+        Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
         ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        SetColumn(arrow, 1);
-        SetColumn(_expansion, 2);
-        SetColumn(buttons, 3);
+        SetColumn(_expansion, 1);
+        SetColumn(buttons, 2);
+        // They keep their room, so what's cut stays cut where it was.
+        void Show(bool shows)
+        {
+            buttons.Opacity = shows ? 1 : 0;
+            buttons.IsHitTestVisible = shows;
+        }
+        Show(false);
+        PointerEntered += (_, _) => Show(true);
+        PointerExited += (_, _) => Show(false);
+        Unloaded += (_, _) => Show(false);
+        GotFocus += (_, _) => Show(true);
+        LostFocus += (_, _) => Show(false);
+        // A click on the row opens it, for a finger too, which can't point; one on its buttons is theirs.
+        buttons.Tapped += (_, e) => e.Handled = true;
+        Tapped += (_, _) => edit(_snippet);
+        var remove = new MenuFlyoutItem { Text = L("删除", "Delete") };
+        remove.Click += (_, _) => delete(_snippet, Delete);
+        ContextFlyout = new MenuFlyout { Items = { remove } };
         Children.Add(chip);
-        Children.Add(arrow);
         Children.Add(_expansion);
         Children.Add(buttons);
     }

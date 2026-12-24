@@ -40,12 +40,43 @@ import Testing
         let expected: [String]?
     }
 
+    struct DragCase: Decodable {
+        let name: String
+        let modes: [String]
+        let move: String
+        let to: Int
+        let expected: [String]
+    }
+
+    struct IconCase: Decodable {
+        let name: String
+        let starter: String?
+        let instruction: String
+        let icon: String
+    }
+
+    struct LineCase: Decodable {
+        let name: String
+        let instruction: String
+        let starter: String?
+        let line: String?
+    }
+
     struct File: Decodable {
         let examples: [ExampleCase]
         let freeNames: [NameCase]
         let blank: [BlankCase]
         let moves: [MoveCase]
         let copies: [CopyCase]
+        let drags: [DragCase]
+        let icons: [IconCase]
+        let lines: [LineCase]
+    }
+
+    /// "=email": the starter's own instruction, in the language of the run.
+    static func instruction(_ text: String) throws -> String {
+        guard text.hasPrefix("=") else { return text }
+        return try #require(CustomModes.starters.first { $0.id == String(text.dropFirst()) }).instruction
     }
 
     static func cases() throws -> File {
@@ -96,6 +127,31 @@ import Testing
             let modes = Self.named(item.modes)
             #expect(ModeList.canMove(item.move, by: item.by, in: modes) == item.moved, "\(item.name)")
             #expect(ModeList.moved(item.move, by: item.by, in: modes).map(\.id) == item.expected, "\(item.name)")
+        }
+    }
+
+    @Test func dragsFollowSharedCases() throws {
+        for item in try Self.cases().drags {
+            #expect(ModeList.moved(item.move, to: item.to, in: Self.named(item.modes)).map(\.id) == item.expected, "\(item.name)")
+        }
+    }
+
+    @Test func iconsFollowSharedCases() throws {
+        for item in try Self.cases().icons {
+            let mode = CustomMode(name: "Mine", instruction: try Self.instruction(item.instruction), starter: item.starter)
+            #expect(ModeIcon.of(mode).rawValue == item.icon, "\(item.name)")
+        }
+        // Every starter has one, and a different one.
+        let icons = CustomModes.starters.compactMap { ModeIcon.icon(starter: $0.id) }
+        #expect(icons.count == CustomModes.starters.count)
+        #expect(Set(icons).count == icons.count)
+    }
+
+    @Test func linesFollowSharedCases() throws {
+        for item in try Self.cases().lines {
+            let mode = CustomMode(name: "Mine", instruction: try Self.instruction(item.instruction))
+            let starter = CustomModes.starters.first { $0.id == item.starter }
+            #expect(ModeList.line(of: mode) == item.line ?? starter?.line, "\(item.name)")
         }
     }
 

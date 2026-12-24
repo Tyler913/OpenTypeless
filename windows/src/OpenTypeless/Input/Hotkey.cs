@@ -202,7 +202,7 @@ public static class ShortcutActionText
         ShortcutAction.OpenScratchpad => L("打开草稿本", "Open Scratchpad"),
         ShortcutAction.UndoLastInsertion => L("撤销上一次插入", "Undo last insertion"),
         ShortcutAction.Ask => L("提问", "Ask"),
-        // The slot's own name; Keys & modes shows the mode's (WO-124).
+        // The slot's own name; Modes shows the mode's (WO-124).
         _ when action.CustomSlot() is { } slot => L($"自定义模式 {slot}", $"Custom mode {slot}"),
         _ => action.ToString(),
     };

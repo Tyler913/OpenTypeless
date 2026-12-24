@@ -118,7 +118,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             .store(in: &cancellables)
 
         NotificationCenter.default.addObserver(forName: .openSettings, object: nil, queue: .main) { [weak self] note in
-            let page = SettingsPage.parse(note.userInfo?["page"] as? String)
+            let raw = note.userInfo?["page"] as? String
+            let page = SettingsPage.parse(raw)
             // With a section (the capsule's "No sound · Change"), it lands there instead of on the page's setup issue.
             let section = note.userInfo?["section"] as? String
             let row = note.userInfo?["row"] as? String
@@ -127,10 +128,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             Task { @MainActor in
                 guard let self else { return }
                 if let record { self.settingsWindow.navigation.historyEntry = HistoryEntryRequest(record: record) }
-                self.settingsWindow.show(page: page, landsOnIssue: section == nil, from: .link)
-                if let page, let section {
-                    self.settingsWindow.navigation.land(on: SettingsAnchor(page: page, section: section, row: row))
-                }
+                // A link to a mode (`modes/ask`, WO-217) lands on it.
+                let landing = page.flatMap { page in section.map { SettingsAnchor(page: page, section: $0, row: row) } }
+                    ?? SettingsAnchor.pane(raw, settings: self.settings)
+                self.settingsWindow.show(page: page, landsOnIssue: landing == nil, from: .link)
+                if let landing { self.settingsWindow.navigation.land(on: landing) }
             }
         }
 
@@ -271,16 +273,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // delegate, so it does nothing (and is dimmed) in the app's other windows.
         edit.addItem(withTitle: L("查找…", "Find…"), action: #selector(SettingsWindowController.focusSettingsSearch(_:)),
                      keyEquivalent: "f")
+        // ⌘K: the sidebar's search of the settings, on every page (WO-217).
+        edit.addItem(withTitle: L("查找设置", "Find a setting"), action: #selector(SettingsWindowController.searchSettings(_:)),
+                     keyEquivalent: "k")
         editItem.submenu = edit
         main.addItem(editItem)
 
-        // The settings pages in the sidebar's order, ⌘1…⌘9, opening the window on the page if it's closed.
+        // The sidebar's places in its order, ⌘1…⌘6 (WO-217), opening the window on the place if it's closed.
         let viewItem = NSMenuItem()
         let view = NSMenu(title: L("显示", "View"))
-        for (index, page) in SettingsPage.groups.joined().enumerated() {
-            let item = view.addItem(withTitle: page.title, action: #selector(showPageAction(_:)), keyEquivalent: "\(index + 1)")
+        for (index, place) in SettingsPlace.allCases.enumerated() {
+            let item = view.addItem(withTitle: place.title, action: #selector(showPlaceAction(_:)), keyEquivalent: "\(index + 1)")
             item.target = self
-            item.representedObject = page.rawValue
+            item.representedObject = place.rawValue
         }
         viewItem.submenu = view
         main.addItem(viewItem)
@@ -288,12 +293,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.mainMenu = main
     }
 
-    @objc private func showPageAction(_ sender: NSMenuItem) {
-        guard let raw = sender.representedObject as? String, let page = SettingsPage(rawValue: raw) else { return }
-        settingsWindow.show(page: page, landsOnIssue: false, from: .menu)
+    @objc private func showPlaceAction(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String, let place = SettingsPlace(rawValue: raw) else { return }
+        settingsWindow.show(place: place)
     }
 
-    @objc private func openSettingsAction() { settingsWindow.show(from: .menu) }
+    /// Settings… (⌘,): the sidebar's Settings, on the tab shown there already, or its first.
+    @objc private func openSettingsAction() { settingsWindow.show(place: .settings) }
 
     // MARK: - Status item + popover
 

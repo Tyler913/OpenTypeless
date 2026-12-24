@@ -87,12 +87,12 @@ public abstract record AppLink
     }
 
     /// <summary>
-    /// The page an <c>opentypeless://settings?page=…</c> link opens on (WO-100): the page's raw value, the names 3.14 and
-    /// earlier used mapped to today's pages (<see cref="SettingsPages.Page"/>); null for any other link, a settings link
+    /// Where an <c>opentypeless://settings?page=…</c> link opens (WO-100, WO-217): the page's raw value or
+    /// <c>modes/&lt;pane&gt;</c>, the names 3.25 and earlier used mapped to today's (<see cref="SettingsPages.Target"/>); null for any other link, a settings link
     /// with no page, or a page this version doesn't know (the window then opens on the page it showed last).
     /// </summary>
     public static string? SettingsPage(string? link) =>
-        Split(link) is { Action: "settings" } parts && parts.Query.TryGetValue("page", out var page) ? SettingsPages.Page(page) : null;
+        Split(link) is { Action: "settings" } parts && parts.Query.TryGetValue("page", out var page) ? SettingsPages.Target(page) : null;
 
     /// <summary>The action (lower case) and the query (names in lower case, values decoded) of an opentypeless: link; null for another scheme or a link that's too long.</summary>
     private static (string Action, Dictionary<string, string> Query)? Split(string? link)

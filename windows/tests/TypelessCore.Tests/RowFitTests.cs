@@ -73,6 +73,20 @@ public class RowFitTests
         }
     }
 
+    /// <summary>4.0: sixteen weeks in the card beside Recent, as many as fit where the card has the page's width; never past it.</summary>
+    [Fact]
+    public void ActivityCard()
+    {
+        Assert.Equal(16, RowFit.ActivityCard(298).Weeks);
+        for (var width = 200; width <= 860; width += 3)
+        {
+            var (weeks, cell) = RowFit.ActivityCard(width);
+            Assert.InRange(cell, 10, 16);
+            var total = RowFit.ActivityLabelWidth + weeks * cell + (weeks - 1) * RowFit.ActivityGap;
+            Assert.True(Math.Abs(total - width) < 0.01, $"{width}: {total}");
+        }
+    }
+
     /// <summary>WO-139: Home's activity grid, its weeks from the width, its square from the width and the height, 11 to 16.</summary>
     [Fact]
     public void ActivityGrid()

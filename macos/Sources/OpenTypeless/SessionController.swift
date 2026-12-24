@@ -2119,8 +2119,9 @@ final class SessionController: ObservableObject {
     }
 
     /// The answer to `question` (about `selection`, if any), with the clean-up's provider, models and routes, and the
-    /// speaker's clean-up preferences `instructions`.
+    /// speaker's clean-up preferences `instructions`. `meter`: a trial's.
     private func ask(_ question: String, about selection: String?, earlier: [AskTurn] = [], instructions: String,
+                     meter: RequestMeter? = nil,
                      onPartial: (@Sendable (String) -> Void)? = nil) async throws -> SegmentedPolishResult {
         guard let endpoint = settings.polishEndpoint, settings.isConfigured(settings.polishProvider) else {
             throw APIError.missingAPIKey(settings.polishProvider.displayName)
@@ -2137,7 +2138,7 @@ final class SessionController: ObservableObject {
             backup.options.aboutMe = settings.aboutMe
             return backup
         }
-        return try await AskCommand.run(question: question, primary: primary, backup: backup, onPartial: onPartial)
+        return try await AskCommand.run(question: question, primary: primary, backup: backup, meter: meter, onPartial: onPartial)
     }
 
     /// The answer to `body` by custom mode `mode` (WO-124, see `CustomModes.run`): one request, with the backup route
@@ -2231,7 +2232,7 @@ final class SessionController: ObservableObject {
 
     /// The edit of `selection` by `instruction`, with the clean-up's models and routes, and the speaker's clean-up
     /// preferences `instructions`.
-    private func edit(_ selection: String, by instruction: String, instructions: String,
+    private func edit(_ selection: String, by instruction: String, instructions: String, meter: RequestMeter? = nil,
                       onPartial: (@Sendable (String) -> Void)? = nil) async throws -> SegmentedPolishResult {
         guard let endpoint = settings.polishEndpoint, settings.isConfigured(settings.polishProvider) else {
             throw APIError.missingAPIKey(settings.polishProvider.displayName)
@@ -2241,7 +2242,7 @@ final class SessionController: ObservableObject {
         let backup = settings.polishBackupEndpoint.map {
             route($0, model: settings.polishBackupModel, instructions: instructions, translation: nil, selection: selection)
         }
-        return try await SelectionCommand.run(instruction: instruction, primary: primary, backup: backup,
+        return try await SelectionCommand.run(instruction: instruction, primary: primary, backup: backup, meter: meter,
                                               onPartial: onPartial)
     }
 
@@ -3436,32 +3437,57 @@ final class SessionController: ObservableObject {
 
     // MARK: - A trial
 
-    /// "Try it" (WO-178): `said` through `mode`, or through the clean-up without one, as a dictation of it would go with no
-    /// app profile: the vocabulary, the preferences, the learned style and the backup included. A mode's context isn't
-    /// read. The text goes back to the page that asked and nowhere else: no History entry, no clipboard, no capsule. What
-    /// its requests cost counts in the month's spend. Neither the text nor the instruction is ever logged. Cancelling the
-    /// task stops it.
-    func trial(_ said: String, mode: CustomMode?) async -> Trial.Outcome {
+    /// "Try it" (WO-178; 4.0: all five kinds of mode): `said` as `kind` would take it with no app profile: the vocabulary,
+    /// the preferences, the learned style and the backup included. A mode's context isn't read. The text goes back to the page
+    /// that asked and nowhere else: no History entry, no clipboard, no capsule. What its requests cost counts in the month's
+    /// spend. Neither the text nor the instruction is ever logged. Cancelling the task stops it.
+    func trial(_ said: String, as kind: TrialKind) async -> Trial.Outcome {
         let layout = laidOutTranscript(TrySample.cut(said))
         let dictation = settings.globalDictationSettings
-        let pairs = settings.vocabularyReplacements
-        if mode == nil, dictation.effectiveStrength == .off {
+        if case .cleanUp = kind, dictation.effectiveStrength == .off {
             // The clean-up is off: the text goes in as it was said, and nothing is asked.
-            return .answered(Trial.Answer(text: layout.around(VocabularyEntry.replace(layout.body, pairs: pairs).text),
-                                          model: nil, provider: nil, seconds: 0))
+            let text = VocabularyEntry.replace(layout.body, pairs: settings.vocabularyReplacements).text
+            return .answered(Trial.Answer(text: layout.around(text), model: nil, provider: nil, seconds: 0))
         }
         let outcome = await Trial.run(count: { billed in
             guard !billed.isEmpty else { return nil }
             return self.countTrial(billed)
         }, ask: { meter in
-            if let mode { return try await self.customAnswer(layout.body, mode: mode, dictation: dictation, meter: meter) }
-            return try await self.polish(layout.body, with: dictation, dictatedLineBreaks: layout.dictatedBreaks, meter: meter)
+            switch kind {
+            case let .mode(mode):
+                return try await self.customAnswer(layout.body, mode: mode, dictation: dictation, meter: meter)
+            case .cleanUp:
+                return try await self.polish(layout.body, with: dictation, dictatedLineBreaks: layout.dictatedBreaks, meter: meter)
+            case let .translate(target):
+                return try await self.polish(layout.body, with: dictation, translation: target,
+                                             dictatedLineBreaks: layout.dictatedBreaks, meter: meter)
+            case let .ask(earlier):
+                return try await self.ask(TrySample.cut(said), about: nil, earlier: earlier,
+                                          instructions: dictation.extraInstructions, meter: meter)
+            case let .edit(selection):
+                return try await self.edit(selection, by: TrySample.cut(said), instructions: dictation.extraInstructions, meter: meter)
+            }
         })
         guard case let .answered(answer) = outcome else { return outcome }
-        return .answered(Trial.Answer(text: layout.around(VocabularyEntry.replace(answer.text, pairs: pairs).text),
-                                      model: answer.model, provider: answer.provider, seconds: answer.seconds,
-                                      isPartial: answer.isPartial, cost: answer.cost, fault: answer.fault,
-                                      missing: answer.missing))
+        return .answered(Trial.Answer(text: trialText(answer.text, as: kind, layout: layout), model: answer.model,
+                                      provider: answer.provider, seconds: answer.seconds, isPartial: answer.isPartial,
+                                      cost: answer.cost, fault: answer.fault, missing: answer.missing))
+    }
+
+    /// What a trial's answer reads as: what a dictation, a mode or a translation would put in; an edit's text in place of the
+    /// selection, or the answer about it; Ask's answer as it came.
+    private func trialText(_ text: String, as kind: TrialKind, layout: SpokenLayout.LaidOut) -> String {
+        switch kind {
+        case .cleanUp, .mode, .translate:
+            return layout.around(VocabularyEntry.replace(text, pairs: settings.vocabularyReplacements).text)
+        case .ask:
+            return text
+        case let .edit(selection):
+            switch SelectionCommand.reply(text, selection: selection) {
+            case let .answer(answer): return answer
+            case let .rewrite(rewrite): return SelectionCommand.replacement(for: selection, rewrite: rewrite)
+            }
+        }
     }
 
     /// Counts a trial's requests in the month's spend, and gives back what they cost where each of them has its usage and a

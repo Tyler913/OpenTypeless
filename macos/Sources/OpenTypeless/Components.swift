@@ -22,12 +22,12 @@ enum PageHue {
         switch page {
         case .home: return nil
         case .history: return Hue.history
-        case .keys: return Hue.shortcut
+        case .modes: return Hue.shortcut
         case .recording: return Hue.recording
         // Words keeps the old Vocabulary & Style's teal and its dictionary; Style takes the green Providers had, and AI
         // providers the blue of Models (WO-100).
         case .words: return Hue.style
-        case .style: return Hue.providers
+        case .you: return Hue.providers
         case .apps: return Hue.apps
         case .ai: return Hue.models
         case .general: return Hue.general
@@ -44,10 +44,10 @@ enum PageHue {
         switch page {
         case .home: return "house.fill"
         case .history: return "clock.arrow.circlepath"
-        case .keys: return "keyboard.fill"
+        case .modes: return "square.3.layers.3d.down.right"
         case .recording: return "mic.fill"
         case .words: return "character.book.closed.fill"
-        case .style: return "textformat"
+        case .you: return "person.fill"
         case .apps: return "square.grid.2x2.fill"
         case .ai: return "cpu.fill"
         case .general: return "gearshape.fill"
@@ -59,10 +59,10 @@ enum PageHue {
     static func subtitle(_ page: SettingsPage) -> String {
         switch page {
         case .home, .history: return ""
-        case .keys: return L("按住一个键说话；再加几个键，就能提问、翻译或用语音编辑。", "Hold a key to talk. Add keys to ask, translate or edit by voice.")
+        case .modes: return L("按住一个键说话；再加几个键，就能提问、翻译或用语音编辑。", "Hold a key to talk. Add keys to ask, translate or edit by voice.")
         case .recording: return L("听写需要的权限、麦克风，以及文字怎么插入", "What dictation needs, the microphone, and how text goes in")
         case .words: return L("要拼对的名字、学到的词和快捷短语", "Names to spell right, words it learned, and snippets")
-        case .style: return L("整理时怎么写你的文字", "How clean-up writes your text")
+        case .you: return L("整理时怎么写你的文字", "How clean-up writes your text")
         case .apps: return L("给不同应用设置不同的整理方式和排版", "Different clean-up and layout for the apps you dictate into")
         case .ai: return L("用哪些模型把语音变成文字、再整理，用你自己的 API Key", "The models that turn speech into text and clean it up, with your own API keys")
         case .general: return L("应用本身：语言、启动、设置文件和更新", "The app itself: language, startup, settings file and updates")
@@ -230,166 +230,7 @@ struct FigureText: View {
     }
 }
 
-enum StatTileMetrics {
-    /// A stat tile's height (Home's row of four).
-    static let height: CGFloat = 104
-}
-
-/// One of Home's stat tiles (round 9): a label in secondary `caption`, the figure in `stat` (`FigureText`), one trend
-/// line in `caption`, and an optional accessory under them (the spending limit's bar), on a raised card 104 tall.
-struct StatTile<Accessory: View>: View {
-    let label: String
-    let value: String
-    var trend: String? = nil
-    var help: String? = nil
-    @ViewBuilder var accessory: Accessory
-
-    var body: some View {
-        Card {
-            VStack(alignment: .leading, spacing: Space.xs) {
-                HStack(spacing: Space.xs) {
-                    Text(label).textStyle(.caption).foregroundStyle(Sheet.secondary).lineLimit(1)
-                    if let help { HelpTip(text: help, topic: label) }
-                }
-                FigureText(value: value, style: .stat)
-                if let trend {
-                    // Up to two lines rather than an ellipsis (WO-52).
-                    Text(trend).textStyle(.caption).foregroundStyle(Sheet.secondary)
-                        .lineLimit(2)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                accessory
-            }
-            .padding(Space.l)
-            .frame(maxWidth: .infinity, minHeight: StatTileMetrics.height, alignment: .topLeading)
-        }
-        .accessibilityElement(children: .combine)
-    }
-}
-
-extension StatTile where Accessory == EmptyView {
-    init(label: String, value: String, trend: String? = nil, help: String? = nil) {
-        self.init(label: label, value: value, trend: trend, help: help) { EmptyView() }
-    }
-}
-
 // MARK: - Modes
-
-/// A mode tile's size: Home's row of four (72 tall), or two lines in less room (56).
-enum ModeTileStyle {
-    case regular
-    case compact
-
-    var height: CGFloat { self == .regular ? 72 : 56 }
-}
-
-/// One of Home's mode tiles (round 9): a 20 pt outline glyph in its page's hue, centred in a 24 pt square so the six
-/// line up whatever their symbol's own width, the title in `headline` on up to two lines, the chord or state in secondary
-/// `caption` on up to two (round 9b: German and French captions were cut even at the widest window), a small "›" saying
-/// the tile opens its settings row (WO-98, as the Get started Fix does), and a small switch at the end. The switch is the
-/// setting itself (the page passes the same binding its row uses); a mode with nothing to switch (Dictate, Ask: their
-/// key is the setting) passes nil and shows none. Clicking the rest of the tile calls `open`, which lands on the mode's page
-/// (`navigation.land(on:)`), as settings search does. A landing on `landingRow` in Home's Modes lights the tile.
-struct ModeTile: View {
-    let title: String
-    let caption: String
-    let page: SettingsPage
-    var symbol: String? = nil
-    var isOn: Binding<Bool>? = nil
-    var style: ModeTileStyle = .regular
-    let open: () -> Void
-    @Environment(\.settingsLanding) private var landing
-
-    private var landsHere: Bool {
-        landing?.anchor.page == .home && landing?.anchor.section == HomeMode.sectionTitle && landing?.anchor.row == title
-    }
-
-    var body: some View {
-        Card {
-            HStack(spacing: Space.m) {
-                Button(action: open) {
-                    HStack(spacing: Space.m) {
-                        Image(systemName: symbol ?? PageHue.symbol(page))
-                            .symbolVariant(.none)
-                            .font(.icon(IconSize.large))
-                            .imageScale(.medium)
-                            .foregroundStyle(PageHue.color(page))
-                            .frame(width: IconSize.hero, height: IconSize.hero)
-                            .accessibilityHidden(true)
-                        VStack(alignment: .leading, spacing: 2) {
-                            // Two lines (WO-63): "Auswahl bearbeiten", "Modifier la sélection" were cut at 1180.
-                            Text(title)
-                                .textStyle(.headline)
-                                .lineLimit(2)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .fitProbe(title, .headline)
-                            Text(caption)
-                                .textStyle(.caption)
-                                .foregroundStyle(Sheet.secondary)
-                                .lineLimit(2)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .fitProbe(caption, .caption)
-                        }
-                        .padding(.vertical, Space.s)
-                        Spacer(minLength: 0)
-                        // Where a click goes: the mode's row in Settings (WO-98).
-                        Image(systemName: "chevron.right")
-                            .font(.icon(IconSize.small, weight: .semibold))
-                            .foregroundStyle(Sheet.secondary)
-                            .accessibilityHidden(true)
-                    }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(title)
-                .accessibilityValue(caption)
-                .accessibilityHint(page.title)
-                if let isOn {
-                    Toggle(title, isOn: isOn)
-                        .toggleStyle(InkSwitchStyle())
-                        .labelsHidden()
-                        .controlSize(.mini)
-                }
-            }
-            .padding(.horizontal, Space.l)
-            .frame(maxWidth: .infinity, minHeight: style.height)
-        }
-        .modifier(LandingTarget(landing: landsHere ? landing : nil, scrollID: SettingsLanding.rowScrollID))
-    }
-
-    /// The mini switch's track (`InkSwitchStyle`).
-    private static let switchWidth: CGFloat = 26
-    /// The "›" and the gap before it.
-    private static let chevronWidth: CGFloat = IconSize.small + Space.m
-
-    /// The narrowest a tile keeps each of `titles` and `captions` whole on at most two lines, never broken inside a word
-    /// (WO-63; 3.16.0: German and French were cut at six across), for `TileGrid`'s columns: the tile's insets, glyph,
-    /// the four gaps (glyph, text, the spacer, "›", switch), "›" and switch, and the widest two-line width of a title in
-    /// `headline` or a caption in `caption` (`twoLineWidth`). A tile without a switch is measured as one with it, so the
-    /// six stay one width. Windows: `ModeTile.MinWidth`.
-    static func minWidth(titles: [String], captions: [String]) -> CGFloat {
-        let headline = NSFont.systemFont(ofSize: TextStyle.headline.size, weight: .semibold)
-        let small = NSFont.systemFont(ofSize: TextStyle.caption.size)
-        let title = titles.map { twoLineWidth($0, font: headline) }.max() ?? 0
-        let caption = captions.map { twoLineWidth($0, font: small) }.max() ?? 0
-        return Space.l * 2 + IconSize.hero + Space.m * 3 + chevronWidth + switchWidth + max(title, caption)
-    }
-
-    /// The narrowest width that holds `text` on at most two lines without breaking a word: of every cut at a space, the
-    /// wider of its two lines, the least of them (a text with no space: all of it), with a point or two for rounding.
-    static func twoLineWidth(_ text: String, font: NSFont) -> CGFloat {
-        func width(_ line: String) -> CGFloat { ceil((line as NSString).size(withAttributes: [.font: font]).width) }
-        let words = text.split(separator: " ").map(String.init)
-        guard words.count > 1 else { return width(text) + 2 }
-        var best = CGFloat.greatestFiniteMagnitude
-        for cut in 1..<words.count {
-            let first = words[..<cut].joined(separator: " ")
-            let second = words[cut...].joined(separator: " ")
-            best = min(best, max(width(first), width(second)))
-        }
-        return best + 2
-    }
-}
 
 /// Home's six modes (round 9 §4.2; WO-98: the product's verbs as one family, Dictate and Ask included): their fixed words
 /// and the page each lands on. The key and chord captions ("Fn + ⇧ → English") come from the hotkeys, so Home builds
@@ -428,11 +269,11 @@ enum HomeMode: CaseIterable {
 
     var page: SettingsPage {
         switch self {
-        // WO-100: every mode's key and switch is on Keys & modes; learning the style is Style's, and Live preview is how
+        // WO-100: every mode's key and switch is on Modes; learning the style is on You, and Live preview is how
         // recording looks (WO-169).
-        case .learnStyle: return .style
+        case .learnStyle: return .you
         case .livePreview: return .recording
-        case .dictate, .ask, .editSelection, .translate: return .keys
+        case .dictate, .ask, .editSelection, .translate: return .modes
         }
     }
 
@@ -440,7 +281,7 @@ enum HomeMode: CaseIterable {
         switch self {
         case .dictate: return "mic"
         case .ask: return ShortcutAction.ask.symbol
-        // The outline of its row in Keys & modes, everywhere (WO-182): the "translate" symbol is a filled glyph.
+        // The outline of its row in Modes, everywhere (WO-182): the "translate" symbol is a filled glyph.
         case .translate: return "character.bubble"
         case .editSelection: return "text.cursor"
         case .livePreview: return "text.bubble"
@@ -600,9 +441,9 @@ struct MetaChip: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// The status chip's words when dictation is ready: "Ready · Fn".
+    /// The foot's words (the sidebar's, WO-217) when dictation is ready: "Ready · Fn".
     static func readyText(key: String) -> String { L("就绪 · \(key)", "Ready · \(key)") }
-    /// The status chip's words when something blocks dictation.
+    /// The foot's words (the sidebar's, WO-217) when something blocks dictation.
     static var needsSetupText: String { L("需要设置", "Needs setup") }
 }
 
@@ -790,11 +631,11 @@ enum UiLines {
     /// The onboarding's chips (with "Hold to talk", which exists).
     static var aiCleanUp: String { L("AI 整理", "AI clean-up") }
     /// Where the strength is set, for AI providers' Strength row and Style's.
-    static var strengthHome: String { L("在「按键与模式」里设置", "Set in Keys & modes") }
+    static var strengthHome: String { L("在「模式」里设置", "Set in Modes") }
     static var strengthTitle: String { L("整理强度", "Clean-up strength") }
     /// The strength's one home (WO-194): Dictate's page.
     static var strengthAnchor: SettingsAnchor {
-        SettingsAnchor(page: .keys, section: HomeMode.dictate.title, row: strengthTitle)
+        SettingsAnchor(page: .modes, section: HomeMode.dictate.title, row: strengthTitle)
     }
     static var openSourceShort: String { L("开源 · MIT", "Open source · MIT") }
 

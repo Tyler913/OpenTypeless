@@ -41,7 +41,8 @@ public class SettingsIndexTests
                 if (results.FirstOrDefault()?.Entry.Key != (string?)node["first"]
                     || node["count"] is { } count && results.Count != (int)count
                     || node["minCount"] is { } least && results.Count < (int)least
-                    || node["title"] is { } title && results.FirstOrDefault()?.Title != (string?)title)
+                    || node["title"] is { } title && results.FirstOrDefault()?.Title != (string?)title
+                    || node["path"] is { } path && results.FirstOrDefault()?.Path != (string?)path)
                 {
                     failures.Add($"{name} on {on} ({results.Count}): {keys}");
                 }
@@ -57,10 +58,10 @@ public class SettingsIndexTests
         // The permission row shows as what it is (WO-104), beside the Microphone section; it lands by its own title.
         Assert.Equal("Microphone permission", english.Title);
         Assert.Equal("Microphone", english.RowTitle);
-        Assert.Equal("Recording & text › Permissions", english.Path);
+        Assert.Equal("Settings › Recording & text", english.Path);
         var chinese = SettingsIndex.Search("mic", AppLanguage.Zh)[0];
         Assert.Equal("麦克风权限", chinese.Title);
-        Assert.Equal("录音与文字 › 权限", chinese.Path);
+        Assert.Equal("设置 › 录音与文字", chinese.Path);
         var section = SettingsIndex.Search("snippets", AppLanguage.En)[0];
         Assert.Equal("Snippets", section.Title);
         Assert.Equal("Words", section.Path);
@@ -71,7 +72,7 @@ public class SettingsIndexTests
     public void EveryEntryHasAPageAndTheRightTitles()
     {
         var pages = SettingsIndex.Entries.Where(e => e.Kind == SettingsIndex.Kind.Page).Select(e => e.Page).ToHashSet();
-        Assert.Equal(new[] { "ai", "apps", "general", "history", "home", "keys", "recording", "style", "words" }, pages.Order().ToArray());
+        Assert.Equal(SettingsPages.All.Order(), pages.Order());
         foreach (var entry in SettingsIndex.Entries)
         {
             Assert.Contains(entry.Page, pages);

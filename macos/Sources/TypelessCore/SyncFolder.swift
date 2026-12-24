@@ -91,7 +91,7 @@ public enum SyncJSON: Codable, Equatable, Sendable {
 }
 
 /// Sync through a folder (WO-76): the vocabulary (with its "heard → written" pairs), snippets, learned and forgotten
-/// terms, app settings, the speaker's modes and the Style page, kept the same on every Mac and PC that points at one folder the
+/// terms, app settings, the speaker's modes and the You page, kept the same on every Mac and PC that points at one folder the
 /// user picks (iCloud Drive, OneDrive, Dropbox, Syncthing). Never an API key: only what `snapshot` is given goes in.
 ///
 /// The folder holds one file, `OpenTypeless-sync.json`: for each kind of thing ("collection"), its entries by key, each

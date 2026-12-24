@@ -3,7 +3,8 @@ using System.Globalization;
 namespace TypelessCore;
 
 /// <summary>
-/// "Try it" (WO-178), at the end of a custom mode's editor and of Style's AI clean-up: what its field starts with. The same
+/// "Try it" (WO-178), on the stage of every mode's page (4.0): what its fields start with when the speaker asks for their own
+/// words in place of the sample. The same
 /// as the macOS app's, with shared cases in <c>testdata/try-sample-cases.json</c>.
 /// </summary>
 public static class TrySample
@@ -11,23 +12,33 @@ public static class TrySample
     /// <summary>The longest text a trial takes, in characters.</summary>
     public const int Limit = 2_000;
 
-    /// <summary>A History record, as far as the choice looks at it: its transcript is as it was said.</summary>
-    public readonly record struct Candidate(HistoryPruning.Kind Status, HistoryKind Kind, string Transcript);
+    /// <summary>A History record, as far as the choice looks at it: its transcript is as it was said, <paramref name="Inserted"/> the text that went in.</summary>
+    public readonly record struct Candidate(HistoryPruning.Kind Status, HistoryKind Kind, string Transcript, string Inserted = "");
 
     /// <summary>
     /// The transcript of the newest finished dictation of at most <see cref="Limit"/> characters among
     /// <paramref name="records"/>, which are newest first: never a file's, a question's or an edit's.
     /// <paramref name="sample"/>, the page's own sentence, when there is none.
     /// </summary>
-    public static string Text(IEnumerable<Candidate> records, string sample)
+    public static string Text(IEnumerable<Candidate> records, string sample) => Newest(records, record => record.Transcript) ?? sample;
+
+    /// <summary>
+    /// The text selected that a trial of Edit selection starts with (4.0): what went in for that dictation, which is what one
+    /// would select and change; <paramref name="sample"/>, the page's own, when there is none.
+    /// </summary>
+    public static string Selection(IEnumerable<Candidate> records, string sample) => Newest(records, record => record.Inserted) ?? sample;
+
+    /// <summary><paramref name="text"/> of the newest finished dictation whose text isn't blank nor too long.</summary>
+    private static string? Newest(IEnumerable<Candidate> records, Func<Candidate, string?> text)
     {
         foreach (var record in records)
         {
             if (record.Status != HistoryPruning.Kind.Finished || !IsSpoken(record.Kind)) continue;
-            if (string.IsNullOrWhiteSpace(record.Transcript)) continue;
-            if (Fits(record.Transcript)) return record.Transcript;
+            var found = text(record);
+            if (string.IsNullOrWhiteSpace(found)) continue;
+            if (Fits(found)) return found;
         }
-        return sample;
+        return null;
     }
 
     /// <summary>Something said to be written down: a dictation, in a mode or not, or a translation.</summary>

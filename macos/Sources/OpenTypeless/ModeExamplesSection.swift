@@ -6,17 +6,18 @@ import TypelessCore
 
 // MARK: - A mode's examples (WO-195)
 
-/// What teaches a mode besides its instruction, under it in the mode's editor: one quiet "Add an example" while it has
-/// none, "Examples · 2", folded, once it has. Open, each pair is what's said and what's wanted for it, saved with the mode
-/// as it's typed (`ModeExamples`), and a ✕ with Undo. "Use as example" in a trial (`TryIt`) adds one, which opens the fold
-/// and takes the keyboard to what's wanted, to correct it. Windows: `ModeExamplesSection`.
+/// What teaches a mode besides its instruction, at the foot of the instruction's card: folded, but for its Undo, until the link
+/// at the end of the instruction's line opens it (`ModeExamplesText.link`; 4.0). Open, each pair is what's said and what's
+/// wanted for it, saved with the mode as it's typed (`ModeExamples`), and a ✕ with Undo; a mode with none starts on a blank one.
+/// "Use as example" on the stage (`ModeStage`) adds one, which opens the fold and takes the keyboard to what's wanted, to
+/// correct it. Windows: `ModeExamplesSection`.
 struct ModeExamplesSection: View {
     @ObservedObject var settings: AppSettings
     /// The mode as it's kept now.
     let mode: CustomMode
     @ObservedObject private var undo = UndoFootModel.keys
     @State private var pairs: [Pair]
-    @State private var isOpen: Bool
+    @Binding var isOpen: Bool
     /// The pair that takes the keyboard as it appears, and in which field.
     @State private var fresh: (id: UUID, field: ModeExamples.Field)?
 
@@ -26,31 +27,26 @@ struct ModeExamplesSection: View {
         var example: ModeExample
     }
 
-    init(settings: AppSettings, mode: CustomMode) {
+    init(settings: AppSettings, mode: CustomMode, isOpen: Binding<Bool>) {
         self.settings = settings
         self.mode = mode
         _pairs = State(initialValue: (mode.examples ?? []).map { Pair(example: $0) })
-        _isOpen = State(initialValue: UISnapshots.active && ModeExamplesMetrics.opensInSnapshots)
+        _isOpen = isOpen
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if pairs.isEmpty {
-                addRow
-            } else {
-                DisclosureGroup(isExpanded: $isOpen) {
-                    list.padding(.top, Space.m)
-                } label: {
-                    Text(ModeExamplesText.heading(pairs.count))
-                        .textStyle(.body)
-                        .foregroundStyle(Sheet.secondary)
-                }
-                .padding(.vertical, Space.xs)
+            if isOpen {
+                CardDivider()
+                list.padding(.vertical, Space.m)
             }
             UndoFoot(model: undo, list: ModeExamplesText.undoList(mode.id))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .onChange(of: mode.examples) { _, kept in self.follow(kept ?? []) }
+        .onChange(of: isOpen) { _, opened in
+            if opened, self.pairs.isEmpty { self.add() }
+        }
     }
 
     private var list: some View {
@@ -139,16 +135,6 @@ struct ModeExamplesSection: View {
     private func forgetRemovalWithoutRoom() {
         guard pairs.count >= ModeExamples.limit, undo.current(in: ModeExamplesText.undoList(mode.id)) != nil else { return }
         undo.edited()
-    }
-
-    /// Adds `example`, a trial's, to the mode with `id`; the page's section opens it (`follow`).
-    static func use(_ example: ModeExample, for id: String, in settings: AppSettings) {
-        guard var current = settings.customMode(id: id),
-              ModeExamples.refusal(of: example, beside: current.examples ?? []) == nil,
-              let pair = ModeExamples.kept([example]).first else { return }
-        ModeExamplesMetrics.used = pair
-        current.examples = (current.examples ?? []) + [pair]
-        settings.updateCustomMode(current)
     }
 }
 
@@ -240,9 +226,12 @@ private struct ScrollsIntoView: NSViewRepresentable {
     }
 }
 
-/// The section's words, for the trial's button too.
+/// The section's words, and what the stage's Use as example does.
 enum ModeExamplesText {
     static var title: String { L("示例", "Examples") }
+
+    /// The link that opens and closes them: "Examples · 2", "Add an example" with none.
+    static func link(_ count: Int) -> String { count == 0 ? L("添加示例", "Add an example") : heading(count) }
 
     /// "Examples · 2".
     static func heading(_ count: Int) -> String { title + " · " + LocalNumbers.current.count(count) }
@@ -267,13 +256,23 @@ enum ModeExamplesText {
 
     /// The list its Undo is offered in, one a mode.
     static func undoList(_ modeID: String) -> String { "examples-" + modeID }
+
+    /// Adds `example`, a trial's, to the mode with `id`; the page's section opens it (`follow`).
+    @MainActor static func use(_ example: ModeExample, for id: String, in settings: AppSettings) {
+        guard var current = settings.customMode(id: id),
+              ModeExamples.refusal(of: example, beside: current.examples ?? []) == nil,
+              let pair = ModeExamples.kept([example]).first else { return }
+        ModeExamplesMetrics.used = pair
+        current.examples = (current.examples ?? []) + [pair]
+        settings.updateCustomMode(current)
+    }
 }
 
 enum ModeExamplesMetrics {
     /// A field is as tall as its text, from two lines to six, then scrolls.
     static let fieldLines: ClosedRange<Int> = 2...6
 
-    /// The pictures show the fold open (`keys-mode-examples-en.png`).
+    /// The pictures show the fold open (`modes-mode-examples-en.png`).
     nonisolated(unsafe) static var opensInSnapshots = false
     /// The pair a trial's result was just made into, for the page to open it. Main thread only; in memory only.
     nonisolated(unsafe) static var used: ModeExample?

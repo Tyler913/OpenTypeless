@@ -9,14 +9,15 @@ using TypelessCore;
 namespace OpenTypeless.UI;
 
 /// <summary>
-/// What teaches a mode besides its instruction (WO-195), under it in the mode's editor: one quiet "Add an example" while it
-/// has none, "Examples · 2", folded, once it has. Open, each pair is what's said and what's wanted for it, saved with the
-/// mode as it's typed (<see cref="ModeExamples"/>), and a ✕ with Undo. "Use as example" in a trial (<see cref="TryIt"/>) adds
-/// one, which opens the fold and takes the keyboard to what's wanted, to correct it. As macOS' <c>ModeExamplesSection</c>.
+/// What teaches a mode besides its instruction (WO-195), under it in the mode's pane: a link at the end of the instruction's line
+/// (<see cref="Link"/>, WO-216), "Add an example" while it has none and "Examples · 2 ›" once it has, which opens a card under it.
+/// In it each pair is what's said and what's wanted for it, saved with the mode as it's typed (<see cref="ModeExamples"/>), and a ✕
+/// with Undo. "Use as example" in a trial (<see cref="TryIt"/>) adds one, which opens the card and takes the keyboard to what's
+/// wanted, to correct it. As macOS' <c>ModeExamplesSection</c>.
 /// </summary>
 internal sealed class ModeExamplesSection : UserControl
 {
-    /// <summary>The pictures show the fold open (<c>keys-mode-examples-en.png</c>).</summary>
+    /// <summary>The pictures show the fold open (<c>modes-mode-examples-en.png</c>).</summary>
     internal static bool OpensInSnapshots { get; set; }
 
     /// <summary>The pair a trial's result was just made into, for the section to open it. In memory only.</summary>
@@ -31,10 +32,22 @@ internal sealed class ModeExamplesSection : UserControl
     private readonly AppSettings _settings = AppSettings.Shared;
     private readonly string _modeId;
     private readonly List<Pair> _pairs;
-    private readonly Border _holder = new();
+    /// <summary>The card with the pairs, while it's open.</summary>
+    private readonly Border _holder = new()
+    {
+        Background = Sheet.PanelBrush,
+        BorderBrush = Sheet.PanelBorderBrush,
+        BorderThickness = new Thickness(1),
+        CornerRadius = new CornerRadius(Sheet.PanelRadius),
+        Padding = new Thickness(Sheet.PanelInset, Space.M, Sheet.PanelInset, Space.M),
+        Margin = new Thickness(0, Space.S, 0, 0),
+    };
     /// <summary>The pairs' own panel, emptied before it's drawn again: an element has one parent.</summary>
     private StackPanel? _list;
     private Button? _add;
+
+    /// <summary>"Examples · 2 ›" or "Add an example", for the end of the instruction's line.</summary>
+    public Button Link { get; }
     private bool _open = UISnapshots.Active && OpensInSnapshots;
 
     public static string Title => L("示例", "Examples");
@@ -51,7 +64,18 @@ internal sealed class ModeExamplesSection : UserControl
         _modeId = modeId;
         IsTabStop = false;
         _pairs = Kept.Select(NewPair).ToList();
-        Content = new StackPanel { Children = { _holder, new UndoFoot(UndoFootModel.Keys, UndoList) } };
+        var undo = new UndoFoot(UndoFootModel.Keys, UndoList) { Margin = new Thickness(Sheet.PanelInset, 0, Sheet.PanelInset, 0) };
+        Link = Sheet.Link("", () =>
+        {
+            if (_pairs.Count == 0)
+            {
+                Add();
+                return;
+            }
+            _open = !_open;
+            Draw();
+        });
+        Content = new StackPanel { Children = { _holder, undo } };
         Draw();
         Loaded += (_, _) =>
         {
@@ -72,36 +96,40 @@ internal sealed class ModeExamplesSection : UserControl
 
     // MARK: What it shows
 
-    /// <summary>Draws the link or the fold with the pairs, whose boxes stay the same ones.</summary>
+    /// <summary>Draws the link and, open, the card with the pairs, whose boxes stay the same ones.</summary>
     private void Draw()
     {
         _list?.Children.Clear();
         _list = null;
         _add = null;
-        if (_pairs.Count == 0)
-        {
-            _holder.Child = AddRow();
-            return;
-        }
+        _holder.Child = null;
+        var label = _pairs.Count == 0 ? L("添加示例", "Add an example") : Title + " · " + LocalNumbers.Current.Count(_pairs.Count);
+        ((TextBlock)Link.Content).Text = label + (_open && _pairs.Count > 0 ? "" : " ›");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(Link, label);
+        ToolTipService.SetToolTip(Link, _pairs.Count == 0 ? Help : null);
+        _holder.Visibility = _open && _pairs.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (!_open || _pairs.Count == 0) return;
         var list = _list = new StackPanel { Spacing = Space.L };
         foreach (var pair in _pairs) list.Children.Add(pair.View);
         if (_pairs.Count < ModeExamples.Limit) list.Children.Add(AddRow());
-        _holder.Child = HistoryPage.Disclosure(Title + " · " + LocalNumbers.Current.Count(_pairs.Count), list, _open, open => _open = open);
+        _holder.Child = list;
     }
 
     private StackPanel AddRow()
     {
-        var link = _add = Sheet.Link(L("添加示例", "Add an example"), () =>
-        {
-            if (_pairs.Count >= ModeExamples.Limit) return;
-            var pair = NewPair(new ModeExample());
-            _pairs.Add(pair);
-            _open = true;
-            Draw();
-            ForgetRemovalWithoutRoom();
-            UndoFoot.FocusWhenReady(pair.Said, FocusState.Programmatic);
-        });
+        var link = _add = Sheet.Link(L("添加示例", "Add an example"), Add);
         return new StackPanel { Orientation = Orientation.Horizontal, Spacing = Sheet.ControlGap, Children = { link, new HelpTip(Help, Title) } };
+    }
+
+    private void Add()
+    {
+        if (_pairs.Count >= ModeExamples.Limit) return;
+        var pair = NewPair(new ModeExample());
+        _pairs.Add(pair);
+        _open = true;
+        Draw();
+        ForgetRemovalWithoutRoom();
+        UndoFoot.FocusWhenReady(pair.Said, FocusState.Programmatic);
     }
 
     /// <summary>A pair on the page: its two boxes, and all of it as it's drawn. A blank one isn't kept until something is typed in it.</summary>
@@ -219,7 +247,7 @@ internal sealed class ModeExamplesSection : UserControl
         _pairs.RemoveAt(index);
         Draw();
         Save();
-        UndoFoot.RefocusAfterRemoval(_pairs.Select(other => (Control)other.Remove).ToList(), index, _add, how);
+        UndoFoot.RefocusAfterRemoval(_pairs.Select(other => (Control)other.Remove).ToList(), index, _add ?? Link, how);
         if (removed is null) return;
         var (settings, id) = (_settings, _modeId);
         UndoFootModel.Keys.Offer(L("已移除示例", "Removed example"), UndoList, () =>

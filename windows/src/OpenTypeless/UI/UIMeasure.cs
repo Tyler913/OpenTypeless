@@ -63,6 +63,7 @@ internal static class UIMeasure
             var words = new List<Timed>();
             var keystroke = new List<Timed>();
             var history = new List<Timed>();
+            var mode = new List<Timed>();
             for (var run = 0; run <= Runs; run++)
             {
                 window.Hide();
@@ -83,10 +84,16 @@ internal static class UIMeasure
 
                 await Time(window, () => window.Navigate(SettingsPage.Home));
                 history.Add(await Time(window, () => window.Navigate(SettingsPage.History)));
+
+                // Another mode chosen in Modes' list (WO-216).
+                await Time(window, () => window.Navigate(SettingsPage.Modes));
+                var modes = window.Page as ShortcutPage ?? throw new InvalidOperationException("Modes didn't open");
+                await Time(window, () => modes.Pick(HomeMode.Dictate));
+                mode.Add(await Time(window, () => modes.Pick(HomeMode.Ask)));
                 await Time(window, () => window.Navigate(SettingsPage.Home));
             }
             // The first of each warmed up what it runs through.
-            foreach (var times in new[] { settings, words, keystroke, history }) times.RemoveAt(0);
+            foreach (var times in new[] { settings, words, keystroke, history, mode }) times.RemoveAt(0);
             static double[] Totals(List<Timed> times) => times.Select(time => time.Total).ToArray();
 
             var report = new Dictionary<string, object>
@@ -105,6 +112,7 @@ internal static class UIMeasure
                     ["words_open"] = words,
                     ["words_keystroke"] = keystroke,
                     ["history_open"] = history,
+                    ["mode_switch"] = mode,
                 },
             };
             await File.WriteAllTextAsync(file, JsonSerializer.Serialize(report));

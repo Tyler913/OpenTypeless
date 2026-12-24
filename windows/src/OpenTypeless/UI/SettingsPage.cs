@@ -11,65 +11,117 @@ namespace OpenTypeless.UI;
 // design-tokens: strict (scripts/ci/test_design_tokens.py: text takes its size from a TextRole)
 // design-spacing: strict (scripts/ci/test_design_tokens.py: paddings and spacings on the 4-pt grid)
 
-/// <summary>The settings window's pages (WO-100, 3.15): their raw values are <see cref="TypelessCore.SettingsPages.All"/>.</summary>
-public enum SettingsPage { Home, History, Keys, Recording, Words, Style, Apps, AI, General }
+/// <summary>
+/// The settings window's pages (WO-100, WO-217): their raw values are <see cref="TypelessCore.SettingsPages.All"/>, a tab's
+/// after its place's ("settings/ai"). What the sidebar lists is <see cref="SettingsPlace"/>.
+/// </summary>
+public enum SettingsPage { Home, History, Modes, Words, You, Apps, General, Recording, AI }
+
+/// <summary>
+/// The sidebar's places, top to bottom (WO-217): what you come back to look at, then what shapes your text, then the app
+/// itself. Settings has three pages and Words two, as tabs in the place's head (<see cref="PlaceHead"/>).
+/// </summary>
+public enum SettingsPlace { Home, History, Modes, Words, Apps, Settings }
 
 /// <summary>How a settings page lays its sections out (WO-101): two columns only where its halves are peers.</summary>
 public enum PageLayout
 {
-    /// <summary>Home and History, which lay out their own content.</summary>
+    /// <summary>Home, History and Modes, which lay out their own content.</summary>
     Own,
     /// <summary>Two groups of similar height side by side (<see cref="SheetColumns"/>), one column when the window is narrow.</summary>
     TwoColumn,
-    /// <summary>One column of at most <see cref="Sheet.SinglePageMax"/>, centred, its bounded lists at full width.</summary>
+    /// <summary>One column as wide as the two (4.0), its bounded lists at full width.</summary>
     Single,
+}
+
+public static class SettingsPlaceInfo
+{
+    public static readonly SettingsPlace[] All =
+        [SettingsPlace.Home, SettingsPlace.History, SettingsPlace.Modes, SettingsPlace.Words, SettingsPlace.Apps, SettingsPlace.Settings];
+
+    /// <summary>The place's pages, in its tabs' order.</summary>
+    public static IReadOnlyList<SettingsPage> Pages(this SettingsPlace place) => place switch
+    {
+        SettingsPlace.Home => [SettingsPage.Home],
+        SettingsPlace.History => [SettingsPage.History],
+        SettingsPlace.Modes => [SettingsPage.Modes],
+        SettingsPlace.Words => [SettingsPage.Words, SettingsPage.You],
+        SettingsPlace.Apps => [SettingsPage.Apps],
+        _ => [SettingsPage.General, SettingsPage.Recording, SettingsPage.AI],
+    };
+
+    public static string Title(this SettingsPlace place) =>
+        place == SettingsPlace.Settings ? L("设置", "Settings") : place.Pages()[0].Title();
+
+    /// <summary>The place's Fluent glyph in the sidebar.</summary>
+    public static string Glyph(this SettingsPlace place) => place switch
+    {
+        SettingsPlace.Home => Glyphs.Home,
+        SettingsPlace.History => Glyphs.History,
+        SettingsPlace.Modes => Glyphs.Layers,
+        SettingsPlace.Words => Glyphs.Dictionary,
+        SettingsPlace.Apps => Glyphs.AllApps,
+        _ => Glyphs.Options,
+    };
 }
 
 public static class SettingsPageInfo
 {
     public static readonly SettingsPage[] All =
-        [SettingsPage.Home, SettingsPage.History, SettingsPage.Keys, SettingsPage.Recording, SettingsPage.Words, SettingsPage.Style,
-         SettingsPage.Apps, SettingsPage.AI, SettingsPage.General];
+        [SettingsPage.Home, SettingsPage.History, SettingsPage.Modes, SettingsPage.Words, SettingsPage.You, SettingsPage.Apps,
+         SettingsPage.General, SettingsPage.Recording, SettingsPage.AI];
+
+    public static string RawValue(this SettingsPage page) => page switch
+    {
+        SettingsPage.You => "words/you",
+        SettingsPage.General => "settings/general",
+        SettingsPage.Recording => "settings/recording",
+        SettingsPage.AI => "settings/ai",
+        _ => page.ToString().ToLowerInvariant(),
+    };
+
+    /// <summary>The page's name in a picture's: "settings-ai" in <c>default-en-settings-ai.png</c>. As macOS' <c>SettingsPage.id</c>.</summary>
+    public static string PictureName(this SettingsPage page) => page.RawValue().Replace('/', '-');
+
+    /// <summary>The place of the sidebar the page is in.</summary>
+    public static SettingsPlace Place(this SettingsPage page) => page switch
+    {
+        SettingsPage.Home => SettingsPlace.Home,
+        SettingsPage.History => SettingsPlace.History,
+        SettingsPage.Modes => SettingsPlace.Modes,
+        SettingsPage.Words or SettingsPage.You => SettingsPlace.Words,
+        SettingsPage.Apps => SettingsPlace.Apps,
+        _ => SettingsPlace.Settings,
+    };
+
+    /// <summary>Whether the page is one of its place's tabs: <see cref="PlaceHead"/> has its title then, not the page.</summary>
+    public static bool IsTab(this SettingsPage page) => page.Place().Pages().Count > 1;
 
     /// <summary>
-    /// The sidebar, top to bottom (WO-100, WO-103): what you come back to look at; then Dictation, how it behaves; then the
-    /// services behind it and the app itself. Only Dictation has a label (<see cref="GroupTitle"/>): the last group stands
-    /// apart by the group gap alone, so the list fits at the minimum size.
+    /// The page <paramref name="raw"/> names: today's raw value, or a name an earlier version used
+    /// (<see cref="TypelessCore.SettingsPages.Page"/>).
     /// </summary>
-    public static readonly SettingsPage[][] Groups =
-    [
-        [SettingsPage.Home, SettingsPage.History],
-        [SettingsPage.Keys, SettingsPage.Recording, SettingsPage.Words, SettingsPage.Style, SettingsPage.Apps],
-        [SettingsPage.AI, SettingsPage.General],
-    ];
-
-    /// <summary>The label over the sidebar's group <paramref name="index"/> (<see cref="Groups"/>); null for the first and the last.</summary>
-    public static string? GroupTitle(int index) => index == 1 ? L("听写", "Dictation") : null;
-
-    public static string RawValue(this SettingsPage page) => page.ToString().ToLowerInvariant();
-
-    /// <summary>The page <paramref name="raw"/> names: today's raw value, or a name 3.14 and earlier used (<see cref="TypelessCore.SettingsPages.Page"/>).</summary>
     public static SettingsPage? Parse(string? raw) =>
         TypelessCore.SettingsPages.Page(raw) is { } page ? All.Cast<SettingsPage?>().FirstOrDefault(p => p!.Value.RawValue() == page) : null;
 
     public static string Title(this SettingsPage page) => page switch
     {
         SettingsPage.Home => L("主页", "Home"),
-        SettingsPage.Keys => L("按键与模式", "Keys & modes"),
-        SettingsPage.Recording => L("录音与文字", "Recording & text"),
+        SettingsPage.Modes => L("模式", "Modes"),
         SettingsPage.Words => L("词汇", "Words"),
-        SettingsPage.Style => L("风格", "Style"),
+        SettingsPage.You => L("你", "You"),
         SettingsPage.Apps => L("应用", "Apps"),
-        SettingsPage.AI => L("AI 服务商", "AI providers"),
         SettingsPage.General => L("通用", "General"),
+        SettingsPage.Recording => L("录音与文字", "Recording & text"),
+        SettingsPage.AI => L("AI 服务商", "AI providers"),
         _ => L("历史记录", "History"),
     };
 
-    /// <summary>How the page lays its sections out (WO-101): Keys &amp; modes, Recording &amp; text and General in two columns, the other settings pages in one.</summary>
+    /// <summary>How the page lays its sections out (WO-101): Settings' three and Words beside You in two columns, Apps in one.</summary>
     public static PageLayout Layout(this SettingsPage page) => page switch
     {
-        SettingsPage.Keys or SettingsPage.Recording or SettingsPage.General => PageLayout.TwoColumn,
-        SettingsPage.Home or SettingsPage.History => PageLayout.Own,
+        SettingsPage.Words or SettingsPage.You or SettingsPage.Recording or SettingsPage.General or SettingsPage.AI => PageLayout.TwoColumn,
+        SettingsPage.Home or SettingsPage.History or SettingsPage.Modes => PageLayout.Own,
         _ => PageLayout.Single,
     };
 }
@@ -81,13 +133,24 @@ public static class SettingsPageInfo
 /// <paramref name="Opens"/>: the row's own page rather than the row (one of the speaker's modes, from Home's tile or the
 /// panel, WO-194).
 /// </summary>
-public sealed record SettingsAnchor(SettingsPage Page, string Section, string? Row = null, bool Opens = false);
-
-/// <summary>
-/// The page a mode's page was opened from, other than Keys &amp; modes itself (WO-194): Back returns to it, scrolled as it
-/// was left, on the row it was opened from. As macOS' <c>PageOrigin</c>.
-/// </summary>
-public sealed record PageOrigin(SettingsPage Page, double Offset, SettingsAnchor Row);
+public sealed record SettingsAnchor(SettingsPage Page, string Section, string? Row = null, bool Opens = false)
+{
+    /// <summary>
+    /// Where <c>modes/&lt;pane&gt;</c> leads (WO-217): a built-in mode's page, the keys, or the editor of the speaker's mode
+    /// with that ID; null for a name with no pane, or a mode there isn't (Modes opens then). As macOS' <c>pane</c>.
+    /// </summary>
+    internal static SettingsAnchor? Pane(string? raw, AppSettings settings) => TypelessCore.SettingsPages.ModePane(raw) switch
+    {
+        null => null,
+        "dictate" => HomeMode.Dictate.Anchor(),
+        "ask" => HomeMode.Ask.Anchor(),
+        "edit" => HomeMode.EditSelection.Anchor(),
+        "translate" => HomeMode.Translate.Anchor(),
+        "keys" => new SettingsAnchor(SettingsPage.Modes, L("听写快捷键", "Dictation shortcut")),
+        var pane => settings.CustomModes.FirstOrDefault(mode => string.Equals(mode.Id, pane, StringComparison.OrdinalIgnoreCase)) is { } custom
+            ? new SettingsAnchor(SettingsPage.Modes, HomeModes.SectionTitle, custom.Name, Opens: true) : null,
+    };
+}
 
 /// <summary>
 /// The page's title, with an explanation behind a "?" and controls for the whole page at its end, above the (optionally
@@ -114,9 +177,6 @@ public abstract class PageBase : UserControl
     /// </summary>
     internal const double SheetFrameWidth = Sheet.ColumnMax + 2 * Sheet.Padding;
 
-    /// <summary>A page of one column's frame, margins included (WO-101): <see cref="Sheet.SinglePageMax"/>, centred.</summary>
-    internal const double SinglePageFrameWidth = Sheet.SinglePageMax + 2 * Sheet.Padding;
-
     /// <summary>The content of a page that scrolls: its sections, 24 apart (WO-32), as on macOS.</summary>
     protected readonly StackPanel Body = new() { Spacing = Space.XL };
     /// <summary>The content of a page that doesn't: it's given the height left under the title (a stack would let it grow without end).</summary>
@@ -129,10 +189,14 @@ public abstract class PageBase : UserControl
 
     /// <summary>Which page this is: the settings window lands on the page it already shows without building it again (WO-26).</summary>
     public SettingsPage PageId { get; }
+    /// <summary>Whether <paramref name="page"/> can be landed on here: the page itself, and what stands beside it (Words and You).</summary>
+    public virtual bool Holds(SettingsPage page) => PageId == page;
+    /// <summary>A tab, or a page of one column: its content is as wide as the frame, whatever it lays out.</summary>
+    private bool FillsFrame => PageId.IsTab() || PageId.Layout() == PageLayout.Single;
 
     /// <summary>
-    /// Whether the page is a quiet sheet (round 11): every settings page (General, Shortcut, Vocabulary &amp; Style, Apps,
-    /// Providers, Models), not Home or History. The shared rows, sections and controls take the sheet's look on it.
+    /// Whether the page is a quiet sheet (round 11): every settings page (Modes, Words, You, Apps and Settings'
+    /// three), not Home or History. The shared rows, sections and controls take the sheet's look on it.
     /// </summary>
     public bool IsSheet => PageId is not (SettingsPage.Home or SettingsPage.History);
 
@@ -164,7 +228,7 @@ public abstract class PageBase : UserControl
         // holds the rest. As macOS's VoiceOver hint.
         var description = PageHue.Subtitle(page);
         if (description.Length > 0) Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(_titleText, description);
-        var title = _titleRow = TextRow.Before(_titleText, help != null ? new HelpTip(help, page.Title()) : null, Space.S);
+        var title = TextRow.Before(_titleText, help != null ? new HelpTip(help, page.Title()) : null, Space.S);
         var header = _header = new Grid { ColumnSpacing = 12, MinHeight = Space.XXL };
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -179,23 +243,25 @@ public abstract class PageBase : UserControl
         else if (scrolls)
         {
             // On a sheet the title 8 under the title bar and 28 over the first section (round 11 §1), 40 in from the
-            // sides; Home keeps its own (36 in, its band 16 under the title bar).
+            // sides; Home the same sides, its band 16 under the title bar.
             var stack = _stack = IsSheet
                 ? new StackPanel
                 {
                     Spacing = Sheet.TitleBottom,
                     Padding = new Thickness(Sheet.Padding, Sheet.TitleTop, Sheet.Padding, Sheet.Padding),
                 }
-                : new StackPanel { Spacing = 20, Padding = new Thickness(36, showsTitle ? Space.S : Space.L, 36, 36) };
+                : new StackPanel { Spacing = 20, Padding = new Thickness(Sheet.Padding, showsTitle ? Space.S : Space.L, Sheet.Padding, Space.XL) };
             var sheetFrame = formWidth && IsSheet && maxWidth == null;
-            if (showsTitle) stack.Children.Add(sheetFrame ? Held(header) : header);
+            // On a tab the place's head over the page has the title (PlaceHead), and the rest of the gap under it is here.
+            if (page.IsTab()) stack.Padding = new Thickness(Sheet.Padding, PlaceHead.BelowHead, Sheet.Padding, Sheet.Padding);
+            else if (showsTitle) stack.Children.Add(sheetFrame ? Held(header) : header);
             stack.Children.Add(sheetFrame ? Held(Body) : Body);
             if (maxWidth is { } width) stack.MaxWidth = width;
-            else if (sheetFrame && page.Layout() == PageLayout.Single)
+            else if (sheetFrame && FillsFrame)
             {
-                // WO-101: a page of one column (its halves weren't peers) is at most SinglePageMax wide and centred, its
-                // title row and its bounded lists as wide as the column.
-                stack.MaxWidth = SinglePageFrameWidth;
+                // As wide as the two-column pages (WO-217, 4.0: every page's title and cards stand on the same two edges, and
+                // nothing jumps from one to the next).
+                stack.MaxWidth = SheetFrameWidth;
                 OneColumn(false);
             }
             else if (sheetFrame)
@@ -210,7 +276,7 @@ public abstract class PageBase : UserControl
             var host = new Grid { Children = { stack } };
             // 3.0: where two columns don't fit, the frame narrows to the one column and centres it, so its margins match
             // on both sides (as macOS' SheetPlacement).
-            if (sheetFrame && page.Layout() != PageLayout.Single) host.SizeChanged += (_, e) => FitFrame(e.NewSize.Width);
+            if (sheetFrame) host.SizeChanged += (_, e) => FitFrame(e.NewSize.Width);
             // The sheet's page colour on the scroller (a UserControl draws no background of its own), so it fills the
             // content area under a short page too.
             Content = new ScrollViewer
@@ -264,91 +330,6 @@ public abstract class PageBase : UserControl
         return _accessory;
     }
 
-    /// <summary>
-    /// "‹ Keys &amp; modes" where the title stands (WO-170: a page shown in this one's place, a mode's editor), as tall as
-    /// the title's line, so what's under it starts where every page does; <paramref name="back"/> null puts the title back.
-    /// Returns the button, for the page to focus. As macOS' <c>PageBack</c>.
-    /// </summary>
-    /// <remarks><paramref name="place"/>: the shown page's own name beside it (WO-187: the mode's), its title from then on;
-    /// <see cref="NameBack"/> changes it.</remarks>
-    protected Button? ShowBack(string title, Action? back, string place = "")
-    {
-        if (_backRow != null) _header.Children.Remove(_backRow);
-        // An element has one parent: the button goes into the next row's grid new each time.
-        _backRow = null;
-        _place = null;
-        _titleRow.Visibility = back == null ? Visibility.Visible : Visibility.Collapsed;
-        _accessory.Visibility = _titleRow.Visibility;
-        if (back == null) return null;
-        // The font has the chevron that points right: turned round here.
-        var chevron = Ui.Icon(Glyphs.ChevronRight, IconSize.Regular, Sheet.SecondaryBrush);
-        chevron.VerticalAlignment = VerticalAlignment.Center;
-        chevron.RenderTransformOrigin = new Windows.Foundation.Point(0.5, 0.5);
-        chevron.RenderTransform = new RotateTransform { Angle = 180 };
-        var label = Ui.Text(title, TextRole.Headline, Sheet.SecondaryBrush);
-        label.VerticalAlignment = VerticalAlignment.Center;
-        var button = new Button
-        {
-            Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.XS, Children = { chevron, label } },
-            Padding = new Thickness(Space.XS, 0, Space.XS, 0),
-            Margin = new Thickness(-Space.XS, 0, 0, 0),
-            MinWidth = 0,
-            MinHeight = Space.XXL,
-            CornerRadius = new CornerRadius(Sheet.ControlRadius),
-            Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
-            BorderThickness = new Thickness(0),
-            HorizontalAlignment = HorizontalAlignment.Left,
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, title);
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(button, L("返回", "Back"));
-        ToolTipService.SetToolTip(button, L("返回", "Back"));
-        button.Click += (_, _) => back();
-        // The name takes the room the way back leaves, and is cut first where there isn't enough (whole in its tooltip).
-        var name = _place = Ui.Text("", TextRole.PageTitle, Sheet.PrimaryBrush);
-        name.MaxLines = 1;
-        name.TextWrapping = TextWrapping.NoWrap;
-        name.TextTrimming = TextTrimming.CharacterEllipsis;
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(name, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level1);
-        name.VerticalAlignment = VerticalAlignment.Center;
-        var shift = new TranslateTransform();
-        button.RenderTransform = shift;
-        Grid.SetColumn(name, 1);
-        _backRow = new Grid
-        {
-            ColumnSpacing = Space.M,
-            MinHeight = Space.XXL,
-            ColumnDefinitions = { new ColumnDefinition { Width = GridLength.Auto }, new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) } },
-            Children = { button, name },
-        };
-        // Both are centred in the row: the way back goes down to the name's baseline, as the fonts there are have it.
-        var row = _backRow;
-        row.SizeChanged += (_, _) =>
-        {
-            if (name.ActualHeight <= 0) return;
-            var at = label.TransformToVisual(row).TransformPoint(default).Y - shift.Y + label.BaselineOffset;
-            shift.Y = Math.Round(name.ActualOffset.Y + name.BaselineOffset - at);
-        };
-        NameBack(place);
-        _header.Children.Add(_backRow);
-        return button;
-    }
-
-    /// <summary>The shown page's name beside the way back (WO-187), as it's typed in a mode's editor.</summary>
-    protected void NameBack(string place)
-    {
-        if (_place is not { } name) return;
-        name.Text = place;
-        name.Visibility = place.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-        ToolTipService.SetToolTip(name, place.Length > 0 ? place : null);
-    }
-
-    /// <summary>The title and its "?", which <see cref="ShowBack"/> takes the place of.</summary>
-    private readonly Grid _titleRow;
-    /// <summary>"‹ Keys &amp; modes" with the shown page's name (<see cref="_place"/>), while a page is shown in this one's place.</summary>
-    private Grid? _backRow;
-    private TextBlock? _place;
-
     /// <summary>A landing's <see cref="RevealForLanding"/>, asked of an embedded page by the page that holds it.</summary>
     internal bool RevealPart(string section, string? row) => RevealForLanding(section, row);
 
@@ -392,9 +373,20 @@ public abstract class PageBase : UserControl
     {
         if (_stack == null || width <= 0) return;
         var two = width - 2 * Sheet.Padding >= Sheet.TwoColumnsFrom;
-        _stack.MaxWidth = two ? SheetFrameWidth : Sheet.SingleColumnMax + 2 * Sheet.Padding;
-        OneColumn(!_usesColumns || !two);
+        _stack.MaxWidth = SheetWidth(width);
+        OneColumn(!FillsFrame && (!_usesColumns || !two));
     }
+
+    /// <summary>The sheet's frame for a content area <paramref name="width"/> wide, margins included (<see cref="FitFrame"/>), which a place's head takes too.</summary>
+    internal static double SheetWidth(double width) =>
+        width - 2 * Sheet.Padding >= Sheet.TwoColumnsFrom ? SheetFrameWidth : Sheet.SingleColumnMax + 2 * Sheet.Padding;
+
+    /// <summary>
+    /// Whether a place's two pages stand beside each other in a content area <paramref name="width"/> wide (4.0: Words and You), so
+    /// the head has no tabs and the page has both halves. Where two columns don't fit they're tabs.
+    /// </summary>
+    internal static bool ShowsBothHalves(SettingsPlace place, double width) =>
+        place == SettingsPlace.Words && width - 2 * Sheet.Padding >= Sheet.TwoColumnsFrom;
 
     /// <summary>The columns that hold the title row and the sections on a sheet to one column (<see cref="Held"/>).</summary>
     private readonly List<ColumnDefinition> _columnLimits = [];
@@ -459,8 +451,8 @@ public abstract class PageBase : UserControl
     /// </summary>
     protected virtual bool LandOnOwn(SettingsAnchor anchor, double? offset) => false;
 
-    /// <summary>How far the page is scrolled.</summary>
-    internal double ScrollOffset => (Content as ScrollViewer)?.VerticalOffset ?? 0;
+    /// <summary>What scrolls on the page: the page itself, or the part of it that does (Modes: the mode's pane). Null: nothing.</summary>
+    internal virtual ScrollViewer? Scroller => Content as ScrollViewer;
 
     /// <summary>Scrolls the page to <paramref name="offset"/>, or as far as it goes, at once.</summary>
     protected void ScrollTo(double offset)
@@ -483,11 +475,14 @@ public abstract class PageBase : UserControl
         }
         UpdateLayout();
         var cards = Descendants<CardSection>(this).Where(s => s.Visibility == Visibility.Visible && s.Title == section).ToList();
+        // A named part of a card is a section too (4.0: You's About me).
+        var part = Descendants<CardPart>(this).FirstOrDefault(p => p.Section == section && IsShown(p));
+        var places = part == null ? cards.Cast<FrameworkElement>().ToList() : [part];
         var rows = row == null ? null
-            : cards.SelectMany(s => Descendants<CardRow>(s)).FirstOrDefault(r => r.Title == row && IsShown(r));
+            : places.SelectMany(s => Descendants<CardRow>(s)).FirstOrDefault(r => r.Title == row && IsShown(r));
         // A setting that is a link in another row (About's links, round 11): the row that holds it lights, the link takes the focus.
         var link = rows != null || row == null ? null
-            : cards.SelectMany(s => Descendants<Control>(s)).FirstOrDefault(c => LandingRow.Get(c) == row && IsShown(c));
+            : places.SelectMany(s => Descendants<Control>(s)).FirstOrDefault(c => LandingRow.Get(c) == row && IsShown(c));
         FrameworkElement? target;
         Control? focus = null;
         if (rows != null)
@@ -496,11 +491,19 @@ public abstract class PageBase : UserControl
             target = rows;
             focus = rows.TrailingControl;
         }
-        else if (link != null && Ancestor<CardRow>(link) is { } host)
+        else if (link != null)
         {
-            host.Land(hold);
-            target = host;
+            var host = Ancestor<CardRow>(link);
+            host?.Land(hold);
+            if (host == null) part?.Land(hold);
+            target = (FrameworkElement?)host ?? link;
             focus = link;
+        }
+        else if (part != null)
+        {
+            part.Land(hold);
+            target = part.Head;
+            focus = Descendants<Control>(part).FirstOrDefault(c => c.IsTabStop && c.IsEnabled && IsShown(c) && Ancestor<HelpTip>(c) == null);
         }
         else if (cards.FirstOrDefault() is { } card)
         {
@@ -674,6 +677,35 @@ public sealed class SheetColumns : Panel
     /// <summary>The sections in one column, top to bottom: the left column's, the right column's, then the closing ones.</summary>
     private IEnumerable<UIElement> OneColumnOrder() => _left.Concat(_right).Concat(_last);
 
+    /// <summary>The sections of <see cref="Last"/> that always stand in the right column when two stand (4.0).</summary>
+    private readonly HashSet<UIElement> _staysRight = [];
+
+    /// <summary>As <see cref="StaysInLeftColumn"/>, under the right column's sections (4.0: AI providers' Spending, beside Providers).</summary>
+    public void StaysInRightColumn(UIElement section)
+    {
+        _staysRight.Add(section);
+        InvalidateMeasure();
+    }
+
+    /// <summary>
+    /// The second sections of the two columns start on one line while the first ones differ by less than
+    /// <see cref="EvenMost"/> (4.0): a line that wraps in one of them would set the labels under them a few pixels off.
+    /// Where one is really taller (a fold is open), the columns run on their own.
+    /// </summary>
+    public bool EvensFirst { get; init; }
+
+    private const double EvenMost = 40;
+
+    /// <summary>What <see cref="EvensFirst"/> adds after each column's first section.</summary>
+    private (double Left, double Right) Evened(List<UIElement> left, List<UIElement> right)
+    {
+        if (!EvensFirst) return (0, 0);
+        static UIElement? First(List<UIElement> items) => items.FirstOrDefault(item => item.Visibility == Visibility.Visible);
+        if (First(left) is not { } one || First(right) is not { } other) return (0, 0);
+        var over = one.DesiredSize.Height - other.DesiredSize.Height;
+        return Math.Abs(over) >= EvenMost ? (0, 0) : (Math.Max(0, -over), Math.Max(0, over));
+    }
+
     /// <summary>Whether it's showing two columns (the width it was last laid out at).</summary>
     public bool IsTwoColumns { get; private set; }
 
@@ -726,26 +758,33 @@ public sealed class SheetColumns : Panel
 
     /// <summary>
     /// Never two columns (WO-101): the sections one under the other at the panel's whole width, on a page laid out in one
-    /// column (<see cref="PageLayout.Single"/>), whose frame already holds it to <see cref="Sheet.SinglePageMax"/>.
+    /// column (<see cref="PageLayout.Single"/>).
     /// </summary>
     public bool Single { get; set; }
 
     private bool TwoColumnsAt(double width) => !Single && !double.IsInfinity(width) && width >= Sheet.TwoColumnsFrom;
 
-    private double WidthOfColumn(double width, bool two) =>
-        two ? Math.Max(0, (width - Sheet.Gutter) / 2)
-        : double.IsInfinity(width) ? (Single ? Sheet.SinglePageMax : Sheet.SingleColumnMax)
+    /// <summary>The right column's own width, the left one taking the rest (4.0: Words beside You); null: the two are equal.</summary>
+    public double? RightWidth { get; init; }
+
+    private double WidthOfColumn(double width, bool two, bool right = false) =>
+        two ? right && RightWidth is { } own ? own : Math.Max(0, RightWidth is { } other ? width - Sheet.Gutter - other : (width - Sheet.Gutter) / 2)
+        : double.IsInfinity(width) ? Sheet.SingleColumnMax
         : Single ? width : Math.Min(width, Sheet.SingleColumnMax);
 
     /// <summary>The stack height of <paramref name="items"/> as measured (their desired heights, <see cref="Space.XL"/> between the visible ones).</summary>
-    private static double Stack(IEnumerable<UIElement> items)
+    private static double Stack(IEnumerable<UIElement> items, double afterFirst = 0)
     {
         var height = 0.0;
         var any = false;
         foreach (var item in items)
         {
             if (item.Visibility != Visibility.Visible) continue;
-            if (any) height += Space.XL;
+            if (any)
+            {
+                height += Space.XL + afterFirst;
+                afterFirst = 0;
+            }
             height += item.DesiredSize.Height;
             any = true;
         }
@@ -760,10 +799,10 @@ public sealed class SheetColumns : Panel
     private (List<UIElement> Left, List<UIElement> Right) SplitLast()
     {
         var left = new List<UIElement>(_left.Concat(_last.Where(_staysLeft.Contains)));
-        var right = new List<UIElement>(_right);
-        var free = _last.Where(item => !_staysLeft.Contains(item)).ToList();
+        var right = new List<UIElement>(_right.Concat(_last.Where(_staysRight.Contains)));
+        var free = _last.Where(item => !_staysLeft.Contains(item) && !_staysRight.Contains(item)).ToList();
         var closing = free.Select(item => item.Visibility == Visibility.Visible ? item.DesiredSize.Height : 0).ToList();
-        var lanes = TypelessCore.ColumnBalance.Lanes(Stack(left), Stack(_right), closing, Space.XL);
+        var lanes = TypelessCore.ColumnBalance.Lanes(Stack(left), Stack(right), closing, Space.XL);
         for (var i = 0; i < free.Count; i++) (lanes[i] == 1 ? right : left).Add(free[i]);
         return (left, right);
     }
@@ -772,12 +811,15 @@ public sealed class SheetColumns : Panel
     {
         var two = TwoColumnsAt(availableSize.Width);
         var column = WidthOfColumn(availableSize.Width, two);
-        foreach (var child in Children) child.Measure(new Windows.Foundation.Size(column, double.PositiveInfinity));
+        var narrow = WidthOfColumn(availableSize.Width, two, right: true);
+        foreach (var child in Children)
+            child.Measure(new Windows.Foundation.Size(two && _right.Contains(child) ? narrow : column, double.PositiveInfinity));
         double height;
         if (two)
         {
             var (left, right) = SplitLast();
-            height = Math.Max(Stack(left), Stack(right));
+            var even = Evened(left, right);
+            height = Math.Max(Stack(left, even.Left), Stack(right, even.Right));
         }
         else
         {
@@ -791,7 +833,7 @@ public sealed class SheetColumns : Panel
     {
         var two = IsTwoColumns = TwoColumnsAt(finalSize.Width);
         var column = WidthOfColumn(finalSize.Width, two);
-        void Lay(IEnumerable<UIElement> items, double x)
+        void Lay(IEnumerable<UIElement> items, double x, double width, double afterFirst = 0)
         {
             var y = 0.0;
             var any = false;
@@ -802,8 +844,12 @@ public sealed class SheetColumns : Panel
                     item.Arrange(new Windows.Foundation.Rect(x, y, 0, 0));
                     continue;
                 }
-                if (any) y += Space.XL;
-                item.Arrange(new Windows.Foundation.Rect(x, y, column, item.DesiredSize.Height));
+                if (any)
+                {
+                    y += Space.XL + afterFirst;
+                    afterFirst = 0;
+                }
+                item.Arrange(new Windows.Foundation.Rect(x, y, width, item.DesiredSize.Height));
                 y += item.DesiredSize.Height;
                 any = true;
             }
@@ -811,13 +857,14 @@ public sealed class SheetColumns : Panel
         if (two)
         {
             var (left, right) = SplitLast();
-            Lay(left, 0);
-            Lay(right, column + Sheet.Gutter);
-            ColumnHeights = (Stack(left), Stack(right));
+            var even = Evened(left, right);
+            Lay(left, 0, column, even.Left);
+            Lay(right, column + Sheet.Gutter, WidthOfColumn(finalSize.Width, two, right: true), even.Right);
+            ColumnHeights = (Stack(left, even.Left), Stack(right, even.Right));
         }
         else
         {
-            Lay(OneColumnOrder(), 0);
+            Lay(OneColumnOrder(), 0, column);
             ColumnHeights = null;
         }
         return finalSize;

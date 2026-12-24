@@ -345,7 +345,7 @@ public sealed class PopoverWindow : Window
             .Select(mode => mode.Id + ":" + mode.Name + ":" + string.Join("+", ModeKeys(mode) ?? Array.Empty<string>())));
     }
 
-    /// <summary>The caps of the key of <paramref name="listed"/>'s slot, as Keys &amp; modes shows them; null with no key.</summary>
+    /// <summary>The caps of the key of <paramref name="listed"/>'s slot, as Modes shows them; null with no key.</summary>
     private IReadOnlyList<string>? ModeKeys(CustomMode listed)
     {
         if (_settings.SlotOf(listed.Id) is not { } slot || ShortcutActions.CustomMode(slot) is not { } action) return null;
@@ -737,7 +737,7 @@ public sealed class PopoverWindow : Window
 
         // The speaker's own modes across the panel. With none made, a quiet line, "New mode ›" (WO-182: a tile saying "Your
         // modes · 0" took as much room as a mode); with some made but none on, one tile (WO-125), "Your modes · 3". Both
-        // open Keys & modes › Modes. WO-154: with some on, a small list of them (YourModesList), at most PanelModeList.Most. As macOS'
+        // open Modes › Modes. WO-154: with some on, a small list of them (YourModesList), at most PanelModeList.Most. As macOS'
         // yourModes.
         var modeCount = _settings.CustomModes.Count;
         var yoursTitle = L("你的模式", "Your modes") + " · " + LocalNumbers.Current.Count(modeCount);
@@ -749,8 +749,8 @@ public sealed class PopoverWindow : Window
         }
         else if (listed.Count == 0)
         {
-            var countTile = ModeTile(yoursTitle, L("在「按键与模式」里设置", "Set in Keys & modes"),
-                                     Glyphs.Sparkle, SettingsPage.Keys, false, toggles: false);
+            var countTile = ModeTile(yoursTitle, L("在「模式」里设置", "Set in Modes"),
+                                     Glyphs.Sparkle, SettingsPage.Modes, false, toggles: false);
             countTile.Click += (_, _) =>
             {
                 Dismiss();
@@ -770,7 +770,7 @@ public sealed class PopoverWindow : Window
     /// <summary>
     /// Ask (WO-98: a mode, not a hidden shortcut): its keys, and a click asks hands-free, the recording ending with the Ask
     /// key or the capsule's ↑ and the answer in its card (see SessionController.AskRequested). With no key yet, "Set a key"
-    /// opens Ask's page in Keys &amp; modes, as Home's tile does (WO-104, WO-194). Never "on": it's an action, so it keeps the off
+    /// opens Ask's page in Modes, as Home's tile does (WO-104, WO-194). Never "on": it's an action, so it keeps the off
     /// fill.
     /// </summary>
     private Button AskTile()
@@ -809,8 +809,8 @@ public sealed class PopoverWindow : Window
     private FrameworkElement CleanUpRow()
     {
         var theme = Brand.ThemeOf(_root);
-        var hue = Brand.HighContrast || PageHue.Rgb(SettingsPage.Style) is not { } rgb
-            ? PageHue.Brush(SettingsPage.Style) : new SolidColorBrush(Brand.Rgb(Hue.Glyph(rgb, theme)));
+        var hue = Brand.HighContrast || PageHue.Rgb(SettingsPage.You) is not { } rgb
+            ? PageHue.Brush(SettingsPage.You) : new SolidColorBrush(Brand.Rgb(Hue.Glyph(rgb, theme)));
         var icon = Ui.Icon(Glyphs.Sparkle, IconSize.Medium, hue);
         icon.VerticalAlignment = VerticalAlignment.Center;
         var title = L("整理", "Clean-up");
@@ -874,7 +874,7 @@ public sealed class PopoverWindow : Window
         var line = ListRowButton(Ui.Text(title + "\u00A0›", TextRole.Caption, Ui.Secondary));
         line.Padding = new Thickness(Space.M, Space.XS, Space.M, Space.XS); // the tiles' own inset
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(line, title);
-        ToolTipService.SetToolTip(line, L("在「按键与模式」里设置", "Set in Keys & modes"));
+        ToolTipService.SetToolTip(line, L("在「模式」里设置", "Set in Modes"));
         line.Click += (_, _) =>
         {
             Dismiss();
@@ -893,25 +893,25 @@ public sealed class PopoverWindow : Window
         return front is null ? null : AppProfile.FrontMode(_settings.AppProfiles, _settings.CustomModes, front);
     }
 
-    /// <summary>Keys &amp; modes › Modes › Your modes, where the tile lands (WO-125).</summary>
-    private static SettingsAnchor YourModesAnchor => new(SettingsPage.Keys, HomeModes.SectionTitle, L("你的模式", "Your modes"));
+    /// <summary>Modes › Modes › Your modes, where the tile lands (WO-125).</summary>
+    private static SettingsAnchor YourModesAnchor => new(SettingsPage.Modes, HomeModes.SectionTitle, L("你的模式", "Your modes"));
 
     /// <summary>
     /// The Your modes tile with modes on (WO-154), on the panel's module fill: "Your modes · 3" with the sparkle in Keys &amp;
-    /// modes' hue (a click opens Keys &amp; modes › Modes, as the tile with none does), at its end "● Runs in Outlook" when the
+    /// modes' hue (a click opens Modes › Modes, as the tile with none does), at its end "● Runs in Outlook" when the
     /// app in front runs a mode (<see cref="FrontLegend"/>; "In Outlook: Email reply" under it when that mode has no row
     /// here), then one row a mode, in the speaker's order: its name
     /// on up to two lines, and its keys (or "Not set"), a click opening the mode's page in Keys &amp;
     /// modes. As tall as its rows, of which there are at most <see cref="PanelModeList.Most"/>; with more modes, "All
-    /// modes ›" under them landing on Keys &amp; modes › Modes, as the title does (WO-193). The row of the mode the app in
-    /// front runs has the legend's small dot in Keys &amp; modes' hue in the glyph's column, so it adds no height (WO-160). As macOS'
+    /// modes ›" under them landing on Modes › Modes, as the title does (WO-193). The row of the mode the app in
+    /// front runs has the legend's small dot in Modes' hue in the glyph's column, so it adds no height (WO-160). As macOS'
     /// YourModesList.
     /// </summary>
     private FrameworkElement YourModesList(string title, List<CustomMode> listed)
     {
         var theme = Brand.ThemeOf(_root);
-        var hueColor = Brand.HighContrast || PageHue.Rgb(SettingsPage.Keys) is not { } rgb ? (Windows.UI.Color?)null : Brand.Rgb(Hue.Glyph(rgb, theme));
-        var hue = hueColor is { } shade ? new SolidColorBrush(shade) : PageHue.Brush(SettingsPage.Keys);
+        var hueColor = Brand.HighContrast || PageHue.Rgb(SettingsPage.Modes) is not { } rgb ? (Windows.UI.Color?)null : Brand.Rgb(Hue.Glyph(rgb, theme));
+        var hue = hueColor is { } shade ? new SolidColorBrush(shade) : PageHue.Brush(SettingsPage.Modes);
         var stack = new StackPanel { Spacing = Space.XS, Padding = new Thickness(Space.XS) };
 
         var icon = Ui.Icon(Glyphs.Sparkle, IconSize.Medium, hue);
@@ -934,7 +934,7 @@ public sealed class PopoverWindow : Window
         }
         var header = ListRowButton(headingRow);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(header, title);
-        ToolTipService.SetToolTip(header, L("在「按键与模式」里设置", "Set in Keys & modes"));
+        ToolTipService.SetToolTip(header, L("在「模式」里设置", "Set in Modes"));
         header.Click += (_, _) =>
         {
             Dismiss();
@@ -983,7 +983,7 @@ public sealed class PopoverWindow : Window
             var runsHere = L($"在「{markedApp}」里运行", $"Runs in {markedApp}");
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetItemStatus(row, isMarked ? runsHere + ", " + keyText : keyText);
             ToolTipService.SetToolTip(row, isMarked ? mode.Name + " · " + runsHere : mode.Name);
-            var anchor = new SettingsAnchor(SettingsPage.Keys, HomeModes.SectionTitle, mode.Name, Opens: true);
+            var anchor = new SettingsAnchor(SettingsPage.Modes, HomeModes.SectionTitle, mode.Name, Opens: true);
             row.Click += (_, _) =>
             {
                 Dismiss();
@@ -1004,7 +1004,7 @@ public sealed class PopoverWindow : Window
             moreGrid.Children.Add(moreText);
             var moreRow = ListRowButton(moreGrid);
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(moreRow, moreLabel);
-            ToolTipService.SetToolTip(moreRow, L("在「按键与模式」里设置", "Set in Keys & modes"));
+            ToolTipService.SetToolTip(moreRow, L("在「模式」里设置", "Set in Modes"));
             moreRow.Click += (_, _) =>
             {
                 Dismiss();
@@ -1075,7 +1075,7 @@ public sealed class PopoverWindow : Window
             var languageId = _settings.TranslationLanguage == AppSettings.OtherTranslationLanguage
                 ? _settings.TranslationOtherLanguage : _settings.TranslationLanguage;
             // The keys first, as Home and Edit selection show them (WO-70), then the language named in the app's language
-            // ("Right Alt + Shift → Englisch", "→ 英语"; round 9b judge), one name with Keys & modes and Links (WO-111). The
+            // ("Right Alt + Shift → Englisch", "→ 英语"; round 9b judge), one name with Modes and Links (WO-111). The
             // target is one unbreakable run and "→" stays with it, so a line breaks only inside the keys (never "英 / 语");
             // the keys alone when no language is set. The tile says what fits one line of it (WO-204), "+ Shift → English".
             var chord = _settings.TranslationChord.KeyCap();
@@ -1506,7 +1506,7 @@ public sealed class PopoverWindow : Window
     /// "Wed", "Dec 4", "Dec 25, 2025"; in German "21:04", "Gestern", "Mi", "4. Dez", in Chinese "21:04", "昨天", "周三",
     /// "12月4日".
     /// </summary>
-    private static string Stamp(DateTimeOffset date)
+    internal static string Stamp(DateTimeOffset date)
     {
         var culture = Formatting.DateCulture;
         var dates = culture.DateTimeFormat;

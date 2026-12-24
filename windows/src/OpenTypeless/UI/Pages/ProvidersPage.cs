@@ -15,9 +15,9 @@ namespace OpenTypeless.UI;
 /// it: a list of rows, one per provider you use or set up (its mark, its name, what it's used for under it, and where it
 /// stands at the end: Key …a1b2, Add key, Recommended or Failing), OpenRouter first, the one we recommend, the local ones
 /// after the cloud ones and on-device recognition last; a row opens in place to its key, its address and Test
-/// (<see cref="ProviderRow"/>). Under them one row, More providers, opens the rest in place: those on this computer or
-/// your own server, then the cloud ones, one search field over them all, a row each with Add. Add provider at the title's
-/// end opens it. A key a step is missing is pasted in the banner over the steps (<see cref="MissingKeysBanner"/>), so its
+/// (<see cref="ProviderRow"/>). The list's last row, Add provider (4.0; "More providers" and a button before), opens the rest in
+/// place: those on this computer or your own server, then the cloud ones, one search field over them all, a row each with
+/// Add. A key a step is missing is pasted in the banner over the steps (<see cref="MissingKeysBanner"/>), so its
 /// row stays closed.
 /// </summary>
 public sealed class ProvidersPage : PageBase
@@ -42,16 +42,15 @@ public sealed class ProvidersPage : PageBase
     /// <summary>More providers' row and what it opens; null while every provider is on the page.</summary>
     private FoldGroup? _more;
     /// <summary>
-    /// More providers' list, folded by default; Add provider at the page's title opens it (WO-181), and so does a landing on
-    /// its row. Open in the crowded snapshot, so CI sees the bounded list. As macOS.
+    /// Add provider's list, folded by default; a landing on its row opens it. Open in the crowded snapshot, so CI sees the bounded list. As macOS.
     /// </summary>
     private bool _addOpen = UISnapshots.CrowdedProviders.Count > 0;
 
     /// <summary>What the "?" by AI providers' title says (WO-100): how the providers' keys work, under the steps that use them.</summary>
     internal static string Help => L("填写 API Key。语音转文字和文字整理可以使用不同的服务商。",
                                                                                      "Add API keys. Speech to text and clean-up can use different providers.")
-                                                                                   + "\n\n" + L("「服务商」列出你在用的和设置过的：点开一个可以填写 Key 和接口地址、测试或移除。其他的都在「更多服务商」里，点「添加」即可加入。",
-                                                                                                "Providers lists the ones you use or set up: open one to enter its key and address, test it or remove it. The rest are in More providers, each with Add.")
+                                                                                   + "\n\n" + L("「服务商」列出你在用的和设置过的：点开一个可以填写 Key 和接口地址、测试或移除。其他的都在「添加服务商」里。",
+                                                                                                "Providers lists the ones you use or set up: open one to enter its key and address, test it or remove it. The rest are under Add provider.")
                                                                                    + "\n\n" + L("Key 只保存在这台电脑上，存放在 Windows 凭据管理器里。",
                                                                                                 "Keys stay on this PC, in Windows Credential Manager.");
 
@@ -88,9 +87,11 @@ public sealed class ProvidersPage : PageBase
         });
 
     private static string Title => L("服务商", "Providers");
-    private static string MoreTitle => L("更多服务商", "More providers");
-    /// <summary>More providers' row, where Add provider lands.</summary>
-    private static SettingsAnchor MoreAnchor => new(SettingsPage.AI, Title, MoreTitle);
+    private static string MoreTitle => L("添加服务商", "Add provider");
+
+    /// <summary>The row's name in 3.x, which search and older links may still say.</summary>
+    internal static string? RowNow(string section, string? row) =>
+        section == Title && row == L("更多服务商", "More providers") ? MoreTitle : row;
 
     /// <summary>More providers' line while it's closed: a local one and the first two cloud ones ("Ollama · OpenAI · Groq · …").</summary>
     private static string MoreSummary(List<ProviderId> ids)
@@ -152,7 +153,7 @@ public sealed class ProvidersPage : PageBase
 
         // WO-51: every list on the page scrolls inside its panel past a few rows, with a search field over it, so the page
         // keeps its proportions however many providers there are. Yours open in place: room for one open (as macOS).
-        var section = new CardSection { Title = Title };
+        var section = new CardSection { Title = Title, Help = Help };
         _section = section;
         var list = new BoundedList(SearchPrompt, BoundedList.TallMaxHeight);
         _list = list;
@@ -173,14 +174,13 @@ public sealed class ProvidersPage : PageBase
 
     /// <summary>
     /// The providers not on the page yet, folded under one row that names a few (WO-181): those on this computer or your own
-    /// server under their name, then the cloud ones under theirs, a row each with Add. None, nor Add provider, when every
+    /// server under their name, then the cloud ones under theirs, a row each with Add. None when every
     /// provider is on the page.
     /// </summary>
     private void ShowMore(List<ProviderId> available)
     {
         if (_more != null) _section?.Body.Remove(_more);
         _more = null;
-        Accessory = available.Count > 0 ? AddButton() : null;
         if (available.Count == 0) return;
         var list = new BoundedList(SearchPrompt);
         void Add(string heading, List<ProviderId> ids)
@@ -193,7 +193,7 @@ public sealed class ProvidersPage : PageBase
         }
         Add(GroupTitle(ProviderGroup.Local), available.Where(p => p.Group() == ProviderGroup.Local).ToList());
         Add(L("在线服务商", "Online"), available.Where(p => p.Group() != ProviderGroup.Local).ToList());
-        var more = new FoldGroup(new CardRow { Glyph = Glyphs.Add, Title = MoreTitle }) { Summary = MoreSummary(available) };
+        var more = new FoldGroup(new CardRow { Title = MoreTitle }, mark: ProviderMark.GlyphTile(Glyphs.Add, MarkSide)) { Summary = MoreSummary(available) };
         more.Add(list);
         more.IsOpen = _addOpen;
         more.OpenChanged = open => _addOpen = open;
@@ -201,10 +201,10 @@ public sealed class ProvidersPage : PageBase
         _section?.Body.Add(more);
     }
 
-    /// <summary>About how tall a provider's row in More providers is, until it's made.</summary>
+    /// <summary>About how tall a provider's row under Add provider is, until it's made.</summary>
     private const double AddRowHeight = 52;
 
-    /// <summary>The name of the providers under it, in More providers' list.</summary>
+    /// <summary>The name of the providers under it, in Add provider's list.</summary>
     private static TextBlock ListHeading(string text)
     {
         var heading = Ui.Text(text, TextRole.Detail, Sheet.SecondaryBrush);
@@ -273,7 +273,7 @@ public sealed class ProvidersPage : PageBase
                 if (pageHadFocus) UndoFoot.FocusFirstInside(restored, how);
                 continue;
             }
-            // Its Undo ran out: the notice goes, and the provider is offered under More providers again.
+            // Its Undo ran out: the notice goes, and the provider is offered under Add provider again.
             _slots.Remove(id);
             expired = true;
             _list?.Remove(slot);
@@ -353,28 +353,31 @@ public sealed class ProvidersPage : PageBase
     /// On-device recognition, last of the providers listed: the model on this PC, no key and no provider to set up. It says
     /// whether speech to text uses it, and its link goes up the page to where it's chosen (Speech to text › Where it runs).
     /// </summary>
-    private Grid OnDeviceRow()
+    private Button OnDeviceRow()
     {
-        var tile = ProviderMark.GlyphTile(Glyphs.Drive, MarkSide);
+        var name = L("本机", "On-device");
         var line = Ui.Text(_settings.SpeechEngine == SpeechEngine.OnDevice
                                ? L("用于语音转文字", "Used for speech to text")
                                : L("免费、离线，但不如云端模型准确。", "Free and offline; less accurate than cloud models."),
                            TextRole.Detail, Sheet.SecondaryBrush);
-        var open = Sheet.Link(L("语音转文字", "Speech to text"), () =>
-            _window.Land(new SettingsAnchor(SettingsPage.AI, L("语音转文字", "Speech to text"), ModelsPage.WhereTitle)));
-        ToolTipService.SetToolTip(open, ModelsPage.WhereTitle);
-        // "Speech to text ›": the chevron says it goes elsewhere (round 13a: a bare word read as a status). As macOS.
-        if (open.Content is TextBlock label)
+        var chevron = Ui.Icon(Glyphs.ChevronRight, IconSize.Regular, Sheet.SecondaryBrush);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(chevron, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+        // The whole row leads there, as the others open (4.0).
+        var row = new Button
         {
-            label.VerticalAlignment = VerticalAlignment.Center;
-            var chevron = Ui.Icon(Glyphs.ChevronRight, IconSize.Small, Sheet.SecondaryBrush);
-            chevron.VerticalAlignment = VerticalAlignment.Center;
-            // Two sizes under the rows' chevrons, as its text is under theirs: in their column (WO-193).
-            chevron.Margin = new Thickness(0, 0, 1, 0);
-            open.Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.XS, Children = { label, chevron } };
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(open, label.Text);
-        }
-        return RowGrid(tile, L("本机", "On-device"), line, open);
+            Content = RowGrid(ProviderMark.GlyphTile(Glyphs.Drive, MarkSide), name, line, chevron),
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            Padding = new Thickness(0),
+            Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+            BorderThickness = new Thickness(0),
+            CornerRadius = Card.Radius,
+        };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(row, name);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(row, ModelsPage.WhereTitle);
+        ToolTipService.SetToolTip(row, ModelsPage.WhereTitle);
+        row.Click += (_, _) => _window.Land(new SettingsAnchor(SettingsPage.AI, L("语音转文字", "Speech to text"), ModelsPage.WhereTitle));
+        return row;
     }
 
     /// <summary>
@@ -413,28 +416,6 @@ public sealed class ProvidersPage : PageBase
         if (id.IsLocal()) return L("运行在这台电脑上，不需要 API Key", "Runs on this computer; no API key needed");
         if (id.Group() == ProviderGroup.Local) return L("任何兼容 OpenAI 接口的服务", "Any OpenAI-compatible server");
         return GroupTitle(id.Group());
-    }
-
-    /// <summary>
-    /// Add provider, at the end of the page's title: opens More providers and scrolls to it (WO-181, in place of a menu that
-    /// listed them a second time).
-    /// </summary>
-    private Button AddButton()
-    {
-        var label = L("添加服务商", "Add provider");
-        var add = new Button
-        {
-            Content = new StackPanel
-            {
-                Orientation = Orientation.Horizontal,
-                Spacing = 8,
-                Children = { Ui.Icon(Glyphs.Add, IconSize.Regular), new TextBlock { Text = label } },
-            },
-        };
-        Sheet.Shape(add);
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(add, label);
-        add.Click += (_, _) => _window.Land(MoreAnchor);
-        return add;
     }
 
     private void Add(ProviderId id)
@@ -487,8 +468,8 @@ internal sealed class ProviderRow : UserControl
             new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
             new ColumnDefinition { Width = GridLength.Auto },
             new ColumnDefinition { Width = GridLength.Auto },
-            new ColumnDefinition { Width = GridLength.Auto },
         },
+        RowDefinitions = { new RowDefinition { Height = new GridLength(1, GridUnitType.Star) }, new RowDefinition { Height = GridLength.Auto } },
     };
     private readonly Button _reset = new();
     /// <summary>The address's field: across both columns of its row's end while Reset is hidden, as macOS draws it.</summary>
@@ -504,7 +485,12 @@ internal sealed class ProviderRow : UserControl
     private readonly Button _test = new();
     private readonly Button _remove;
     private readonly Action<bool> _onExpanded;
-    private readonly StackPanel _testResult = new() { Orientation = Orientation.Horizontal, Spacing = Space.XS, VerticalAlignment = VerticalAlignment.Center };
+    /// <summary>What the test found, on a line of its own under the actions (4.0: the card is half as wide), so it's whole.</summary>
+    private readonly Grid _testResult = new()
+    {
+        ColumnSpacing = Space.XS, Margin = new Thickness(0, Space.XS, 0, Space.S), Visibility = Visibility.Collapsed,
+        ColumnDefinitions = { new ColumnDefinition { Width = GridLength.Auto }, new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) } },
+    };
     /// <summary>Shown while Credential Manager refuses the key, which then only lasts until the app quits.</summary>
     private readonly TextBlock _keyError = Ui.Text(KeyNotSaved, TextRole.Detail, foreground: Palette.Brush(Tint.Red), wrap: true);
     private bool _expanded;
@@ -930,17 +916,17 @@ internal sealed class ProviderRow : UserControl
             hint.VerticalAlignment = VerticalAlignment.Center;
             bottom.Children.Add(hint);
         }
-        _testResult.HorizontalAlignment = HorizontalAlignment.Right;
-        Grid.SetColumn(_testResult, 1);
+        Grid.SetRow(_testResult, 1);
+        Grid.SetColumnSpan(_testResult, 3);
         bottom.Children.Add(_testResult);
         _test.Content = L("测试连接", "Test");
         _test.Click += (_, _) => Test();
         Sheet.Shape(_test);
         ToolTipService.SetToolTip(_test, L("检查 API Key，并测三次往返延迟取中位数", "Checks the API key and times three round trips (median)"));
         _remove.VerticalAlignment = _test.VerticalAlignment = VerticalAlignment.Center;
-        Grid.SetColumn(_remove, 2);
+        Grid.SetColumn(_remove, 1);
         bottom.Children.Add(_remove);
-        Grid.SetColumn(_test, 3);
+        Grid.SetColumn(_test, 2);
         bottom.Children.Add(_test);
         AddDetail(bottom);
     }
@@ -956,6 +942,7 @@ internal sealed class ProviderRow : UserControl
         _testing = true;
         _test.Content = L("测试中…", "Testing…");
         _testResult.Children.Clear();
+        _testResult.Visibility = Visibility.Collapsed;
         RefreshHeader();
         (bool Ok, string Text, Tint Tint) result;
         try
@@ -978,13 +965,16 @@ internal sealed class ProviderRow : UserControl
         _test.Content = L("测试连接", "Test");
         var tint = result.Tint;
         var text = Ui.Text(result.Text, TextRole.Detail, Palette.Brush(tint));
-        text.MaxLines = 2;
+        text.MaxLines = 4;
         text.TextWrapping = TextWrapping.Wrap;
         text.TextTrimming = TextTrimming.CharacterEllipsis;
-        text.MaxWidth = 320;
         ToolTipService.SetToolTip(text, result.Text);
-        _testResult.Children.Add(Ui.Icon(result.Ok ? Glyphs.Completed : Glyphs.ErrorBadge, IconSize.Regular, Palette.Brush(tint), filled: true));
+        Grid.SetColumn(text, 1);
+        var mark = Ui.Icon(result.Ok ? Glyphs.Completed : Glyphs.ErrorBadge, IconSize.Regular, Palette.Brush(tint), filled: true);
+        mark.VerticalAlignment = VerticalAlignment.Top;
+        _testResult.Children.Add(mark);
         _testResult.Children.Add(text);
+        _testResult.Visibility = Visibility.Visible;
         RefreshHeader();
     }
 }

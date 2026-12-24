@@ -40,18 +40,93 @@ enum AboutMeText {
     }
 
     /// Where the card is, for the mode editor's link.
-    static var anchor: SettingsAnchor { SettingsAnchor(page: .style, section: heading) }
+    static var anchor: SettingsAnchor { SettingsAnchor(page: .you, section: heading) }
 }
 
-/// Style's About me: the speaker's name, how they sign off (one line or two) and what they do, each optional and kept as
-/// it's typed (`AboutMe.typed`: no control characters, cut at the field's limit), a counter from three quarters of it. The
-/// three fields are as wide as each other, so the card reads as a form. Windows: `AboutMeCard`.
-struct AboutMeCard: View {
+/// You (4.0): what the clean-up and the modes know of the writer, three parts of one card with a hairline between them:
+/// About me (WO-186), the learned writing style and the clean-up preferences. On the right of Words where both have room,
+/// the tab You where they haven't. Each part is what a search or a link lands on, by the names the settings index has
+/// always had for them. Windows: `YouCard`.
+struct YouCard: View {
     @ObservedObject var settings: AppSettings
 
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            AboutMePart(settings: settings)
+            CardDivider()
+            StylePart(settings: settings)
+            CardDivider()
+            PreferencesPart(settings: settings)
+        }
+    }
+}
+
+/// A part's heading in the card, with a control at its end.
+private struct YouHeading<Control: View>: View {
+    let title: String
+    var help: String? = nil
+    /// The index's section, and its row when the heading is one.
+    let section: String
+    var row: String? = nil
+    @ViewBuilder var control: Control
+    @Environment(\.settingsLanding) private var landing
+
+    private static var height: CGFloat { 40 }
+
+    private var landsHere: Bool {
+        guard let anchor = landing?.anchor, anchor.section == section else { return false }
+        return anchor.row == nil || anchor.row == row
+    }
+
+    var body: some View {
+        let scrollID = landing?.anchor.row == nil ? SettingsLanding.sectionScrollID : SettingsLanding.rowScrollID
+        HStack(spacing: Space.s) {
+            Text(title)
+                .textStyle(.rowTitle)
+                .fontWeight(.semibold)
+                .foregroundStyle(Sheet.primary)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+            if let help { HelpTip(text: help, topic: title) }
+            Spacer(minLength: 0)
+            control
+        }
+        .frame(minHeight: Self.height)
+        .modifier(LandingTarget(landing: landsHere ? landing : nil, scrollID: scrollID))
+    }
+}
+
+/// The speaker's name, what they do and how they sign off (one line or two), each optional and kept as it's typed
+/// (`AboutMe.typed`: no control characters, cut at the field's limit), a counter from three quarters of it.
+private struct AboutMePart: View {
+    @ObservedObject var settings: AppSettings
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            YouHeading(title: AboutMeText.heading, section: AboutMeText.heading) { EmptyView() }
+            Grid(alignment: .topLeading, horizontalSpacing: Space.m, verticalSpacing: Space.s) {
+                AboutMeField(field: .name, label: L("名字", "Your name"), text: $settings.aboutMeName)
+                AboutMeField(field: .work, label: L("工作", "Your work"), text: $settings.aboutMeWork)
+                AboutMeField(field: .signOff, label: L("落款", "Sign-off"), text: $settings.aboutMeSignOff)
+            }
+            Text(AboutMeText.caption)
+                .textStyle(.detail)
+                .foregroundStyle(Sheet.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, Space.s)
+                .padding(.bottom, Space.m)
+        }
+    }
+}
+
+/// A line of About me: its label, short beside the field, and the field; the counter under it near its limit.
+private struct AboutMeField: View {
+    let field: AboutMe.Field
+    let label: String
+    @Binding var text: String
+    @Environment(\.settingsLanding) private var landing
+
     private enum Metrics {
-        static let fieldMin: CGFloat = 200
-        static let fieldMax: CGFloat = 320
         /// The sign-off's text view sets its first character 5 pt in (its line fragment padding, as `NoteEditor` says); the
         /// two fields of one line start their text on that line too (WO-204).
         static let lead: CGFloat = 5
@@ -59,43 +134,112 @@ struct AboutMeCard: View {
         static let signOffLines: ClosedRange<Int> = 2...4
     }
 
+    private var title: String { AboutMeText.title(field) }
+
+    private var landsHere: Bool {
+        landing?.anchor.section == AboutMeText.heading && landing?.anchor.row == title
+    }
+
     var body: some View {
-        CardSection(title: AboutMeText.heading, footer: AboutMeText.caption) {
-            row(.name, text: $settings.aboutMeName) { line(.name, text: $settings.aboutMeName) }
-            CardDivider()
-            row(.signOff, text: $settings.aboutMeSignOff) {
-                NoteEditor(text: $settings.aboutMeSignOff, placeholder: AboutMeText.example(.signOff), height: 0,
-                           fadesEdges: true, fitLines: Metrics.signOffLines)
-            }
-            CardDivider()
-            row(.work, text: $settings.aboutMeWork) { line(.work, text: $settings.aboutMeWork) }
-        }
-    }
-
-    /// A field of one line.
-    private func line(_ field: AboutMe.Field, text: Binding<String>) -> some View {
-        TextField("", text: text)
-            .fieldPrompt(AboutMeText.example(field), isEmpty: text.wrappedValue.isEmpty)
-            .sheetField(lead: Metrics.lead)
-    }
-
-    private func row<Box: View>(_ field: AboutMe.Field, text: Binding<String>, @ViewBuilder box: () -> Box) -> some View {
-        let title = AboutMeText.title(field)
-        let counter = CustomModeText.counter(text.wrappedValue.count, limit: field.limit, from: field.limit * 3 / 4)
-        let content = box()
-        return CardRow(title: title, growsTrailing: true) {
-            HStack(spacing: Sheet.controlGap) {
+        let counter = CustomModeText.counter(text.count, limit: field.limit, from: field.limit * 3 / 4)
+        GridRow {
+            Text(label)
+                .textStyle(.rowTitle)
+                .foregroundStyle(Sheet.primary)
+                .lineLimit(1)
+                .fixedSize()
+                .fitProbe(label, .rowTitle)
+                .frame(height: Sheet.controlHeight)
+                .accessibilityHidden(true)
+            VStack(alignment: .trailing, spacing: Space.xs) {
+                box.accessibilityLabel(title)
                 if let counter {
                     Text(counter).textStyle(.detail, numeric: true).foregroundStyle(Sheet.secondary).fixedSize()
                 }
-                content
-                    .frame(minWidth: Metrics.fieldMin, idealWidth: Metrics.fieldMin, maxWidth: Metrics.fieldMax)
-                    .accessibilityLabel(title)
+            }
+            .modifier(LandingTarget(landing: landsHere ? landing : nil, scrollID: SettingsLanding.rowScrollID))
+            // On the cell: what a row of a grid is given goes to each of its cells.
+            .onChange(of: text) { _, typed in
+                let kept = AboutMe.typed(typed, self.field)
+                if kept != typed { self.text = kept }
             }
         }
-        .onChange(of: text.wrappedValue) { _, typed in
-            let kept = AboutMe.typed(typed, field)
-            if kept != typed { text.wrappedValue = kept }
+    }
+
+    @ViewBuilder private var box: some View {
+        if field == .signOff {
+            NoteEditor(text: $text, placeholder: AboutMeText.example(field), height: 0, fadesEdges: true,
+                       fitLines: Metrics.signOffLines)
+        } else {
+            TextField("", text: $text)
+                .fieldPrompt(AboutMeText.example(field), isEmpty: text.isEmpty)
+                .sheetField(lead: Metrics.lead)
+        }
+    }
+}
+
+/// The learned writing style (WO-25): its switch, and while it's on the note, which can be edited, with Learn now and Clear.
+private struct StylePart: View {
+    @ObservedObject var settings: AppSettings
+    @ObservedObject private var learner = StyleLearner.shared
+
+    var body: some View {
+        let title = L("学习我的写作风格", "Learn my writing style")
+        VStack(alignment: .leading, spacing: 0) {
+            YouHeading(title: title,
+                       help: L("根据历史记录里最近的听写和你粘贴后自己改过的文字，总结你的标点、大小写、中英混排、数字格式和语气习惯，写成几行说明，整理时照着做。每听写 50 次自动更新一次，也可以随时点「立即学习」。只学写法，不学内容。这些文字只发给你自己设置的文字整理服务商，费用计入花费。你手动改过的说明不会被自动更新覆盖。关闭后不再学习也不再使用，为此保存的修改记录会删除；说明会保留，点「清除」才会清空。",
+                               "Your recent dictations in History, and the changes you make after a paste, are summed up in a few lines about your punctuation, capitalisation, mixing of languages, number formats and tone, and clean-up follows them. It's updated every 50 dictations, or whenever you press Learn Now. Only how you write is learned, never what you write about. The texts go only to your own clean-up provider, and the request counts toward your spend. A note you've edited isn't replaced automatically. Turned off, nothing is learned or used and the changes kept for it are deleted; the note stays until you press Clear."),
+                       section: L("写作风格", "Writing style"), row: title) {
+                RowSwitch(title: title, isOn: $settings.learnStyle)
+            }
+            if settings.learnStyle {
+                NoteEditor(text: $settings.styleNote,
+                           placeholder: L("学到的写作习惯会显示在这里，你也可以自己修改。",
+                                          "What's learned about how you write shows here. You can edit it too."),
+                           height: 0, fadesEdges: true, fitLines: 2...6)
+                HStack(spacing: Space.l) {
+                    if learner.isLearning { ProgressView().controlSize(.small) }
+                    Spacer(minLength: 0)
+                    Button(L("立即学习", "Learn now")) { self.learner.learnNow() }
+                        .disabled(learner.isLearning)
+                    Button(L("清除", "Clear")) { self.learner.clear() }
+                        .disabled(learner.isLearning || settings.styleNote.isEmpty)
+                }
+                .buttonStyle(SheetLinkButtonStyle())
+                .frame(minHeight: Sheet.controlHeight)
+                .padding(.top, Space.xs)
+                if let problem = learner.problem {
+                    Text(problem)
+                        .textStyle(.detail)
+                        .foregroundStyle(Sheet.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Color.clear.frame(height: Space.s).accessibilityHidden(true)
+            }
+        }
+        .onChange(of: settings.learnStyle) { _, on in
+            if !on { self.learner.switchedOff() }
+        }
+    }
+}
+
+/// The user's own rules for the clean-up: a field, short while it's empty and not being typed in, with examples under it as
+/// chips that add their line.
+private struct PreferencesPart: View {
+    @ObservedObject var settings: AppSettings
+
+    var body: some View {
+        let title = L("整理偏好（可选）", "Clean-up preferences (optional)")
+        VStack(alignment: .leading, spacing: 0) {
+            YouHeading(title: title, section: title) { EmptyView() }
+            VStack(alignment: .leading, spacing: Space.m) {
+                NoteEditor(text: $settings.extraInstructions,
+                           placeholder: L("你自己的整理规则，每行一条", "Your own rules for clean-up, one per line"),
+                           height: 0, fadesEdges: true, fitLines: 2...6)
+                    .accessibilityLabel(title)
+                InstructionExamples(text: $settings.extraInstructions)
+            }
+            .padding(.bottom, Space.m)
         }
     }
 }

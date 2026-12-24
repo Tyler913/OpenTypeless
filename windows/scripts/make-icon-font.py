@@ -120,6 +120,15 @@ ICONS = [
     ("Compose", "compose"),
     # A word to always get right, filled (WO-196), as macOS' star.fill
     ("Star", "star"),
+    # The sidebar's Modes and Settings (WO-217), as macOS' layers and sliders
+    ("Layers", "layer"),
+    ("Options", "options"),
+    # A mode's … menu, and the icons of the modes made from an example (WO-216)
+    ("More", "more_horizontal"),
+    ("Mail", "mail"),
+    ("Notes", "clipboard_text_ltr"),
+    ("Briefcase", "briefcase"),
+    ("Prompt", "prompt"),
 ]
 
 # (constant in Glyphs.cs, code point, Segoe Fluent Icons name): icons drawn from Windows' own symbol font, which a

@@ -30,7 +30,7 @@ struct GeneralPage: View {
         // Round 11: a quiet sheet in two columns on a wide window, one column below `Sheet.twoColumnsFrom`, left first
         // (WO-101: both pages' halves are peers). Recording & text: what dictation needs and where text goes, then the
         // microphone and how it behaves while you talk. General, the App page (WO-105): the preferences and the
-        // settings file, then updates, the links (from Keys & modes) and About & diagnostics. The version is also in the
+        // settings file, then updates, the links (from Modes) and About & diagnostics. The version is also in the
         // sidebar's foot.
         Group {
             switch part {
@@ -110,7 +110,7 @@ struct GeneralPage: View {
                 }
             }
             CardDivider()
-            // WO-169: a mode's row on Keys & modes before (WO-100); it's how recording looks, so it's set here. Home's tile,
+            // WO-169: a mode's row on Modes before (WO-100); it's how recording looks, so it's set here. Home's tile,
             // the panel's and search land on it.
             CardRow(icon: "text.bubble", title: L("实时预览", "Live preview"),
                     subtitle: L("测试版：说话时在录音条里显示识别到的文字", "Beta: show words in the capsule as you speak"),
@@ -390,8 +390,42 @@ private struct DiagnosticsSection: View {
                 }
                 .fixedSize()
             }
+            // The project's links (WO-217: they were at the sidebar's foot).
+            CardDivider()
+            ProjectLinkRow(icon: "chevron.left.forwardslash.chevron.right", title: L("项目主页", "Project page"),
+                           help: L("开源，MIT 许可证", "Open source, MIT licence"), url: ProjectLinks.repository)
+            CardDivider()
+            ProjectLinkRow(icon: "clock.arrow.circlepath", title: L("所有版本", "All releases"),
+                           help: L("每个版本及其改动", "Every version and what changed"), url: ProjectLinks.releases)
+            CardDivider()
+            ProjectLinkRow(icon: "exclamationmark.bubble", title: L("报告问题", "Report an issue"),
+                           help: L("先在「关于与诊断」里复制诊断信息", "Copy diagnostics first, under About & diagnostics"),
+                           url: ProjectLinks.newIssue)
         }
         .onAppear { diagnostics.refresh() }
+    }
+}
+
+/// One of the project's pages on GitHub: what it is, and at the row's end the arrow that opens it in the browser.
+private struct ProjectLinkRow: View {
+    let icon: String
+    let title: String
+    let help: String
+    let url: URL
+
+    var body: some View {
+        CardRow(icon: icon, title: title) {
+            Button { NSWorkspace.shared.open(url) } label: {
+                Image(systemName: "arrow.up.right")
+                    .font(.icon(IconSize.small, weight: .semibold))
+                    .frame(width: IconSize.large, height: IconSize.large)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(SheetLinkButtonStyle(style: .body))
+            .help(help)
+            .accessibilityLabel(title)
+            .accessibilityHint(help)
+        }
     }
 }
 

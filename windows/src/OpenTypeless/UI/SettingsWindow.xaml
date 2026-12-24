@@ -35,7 +35,7 @@
             IsBackButtonVisible="Collapsed"
             IsPaneToggleButtonVisible="False"
             IsSettingsVisible="False"
-            OpenPaneLength="232"
+            OpenPaneLength="208"
             SelectionChanged="OnSelectionChanged">
 
             <!-- The pages sit on the window's Mica like the sidebar does, as in Windows 11 Settings, not on a panel of their own. -->
@@ -43,20 +43,27 @@
                 <SolidColorBrush x:Key="NavigationViewContentBackground" Color="Transparent" />
                 <SolidColorBrush x:Key="NavigationViewContentGridBorderBrush" Color="Transparent" />
                 <!--
-                    WO-103: the pages' rows 36 tall with the item's 2 above and below, as in Windows 11 Settings, so the
-                    nine pages fit over the status chip at the minimum size.
+                    WO-103: the places' rows 36 tall with the item's 2 above and below, as in Windows 11 Settings.
                 -->
                 <x:Double x:Key="NavigationViewItemOnLeftMinHeight">32</x:Double>
             </NavigationView.Resources>
 
-            <ContentControl x:Name="PageHost" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
-                <!-- A page slides up into place as it opens, as in Windows 11 Settings. -->
-                <ContentControl.ContentTransitions>
-                    <TransitionCollection>
-                        <EntranceThemeTransition FromVerticalOffset="24" />
-                    </TransitionCollection>
-                </ContentControl.ContentTransitions>
-            </ContentControl>
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <!-- WO-217: a place's name and its tabs (Settings, Words), over the tab's page; empty on the other places. -->
+                <ContentControl x:Name="HeadHost" Grid.Row="0" HorizontalContentAlignment="Stretch" IsTabStop="False" />
+                <ContentControl x:Name="PageHost" Grid.Row="1" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+                    <!-- A page slides up into place as it opens, as in Windows 11 Settings. -->
+                    <ContentControl.ContentTransitions>
+                        <TransitionCollection>
+                            <EntranceThemeTransition FromVerticalOffset="24" />
+                        </TransitionCollection>
+                    </ContentControl.ContentTransitions>
+                </ContentControl>
+            </Grid>
         </NavigationView>
     </Grid>
 </Window>

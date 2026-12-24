@@ -144,7 +144,12 @@ public partial class App : Application
         _controller.AskCard.ShownChanged += () => _hotkey.SwallowsEscape = _controller.KeepsEscape;
         // So does a redo's capsule (WO-167): it goes up, or something else takes its place.
         _controller.Hud.Model.PhaseChanged += () => _hotkey.SwallowsEscape = _controller.KeepsEscape;
-        _controller.OpenSettingsRequested += page => ShowSettings(SettingsPageInfo.Parse(page), SettingsOpenSource.Link);
+        // A link to a mode (modes/ask, WO-217) lands on it.
+        _controller.OpenSettingsRequested += page =>
+        {
+            if (SettingsAnchor.Pane(page, _settings) is { } mode) ShowSettingsAt(mode, SettingsOpenSource.Link);
+            else ShowSettings(SettingsPageInfo.Parse(page), SettingsOpenSource.Link);
+        };
         // The capsule's "No sound · Change": on its section, instead of the page's setup issue.
         _controller.LandSettingsRequested += (pageName, section, row) =>
         {

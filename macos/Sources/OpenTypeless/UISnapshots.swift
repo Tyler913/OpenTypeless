@@ -1777,7 +1777,7 @@ enum UISnapshots {
     }
 
     /// sidebar.txt's lines (WO-103), "<picture>\t<lastRowBottom>\t<footerTop>", in points from the picture's top: the
-    /// sidebar's last row (`SidebarProbe`) and its footer, the status chip's top, in each picture with a sidebar. A last
+    /// sidebar's last row (`SidebarProbe`) and its footer, its top, in each picture with a sidebar. A last
     /// row that isn't drawn (scrolled away, never laid out) is "none". check_snapshots.py fails a picture whose rows run
     /// under the footer.
     nonisolated(unsafe) private static var sidebarLines: [String] = []

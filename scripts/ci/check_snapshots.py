@@ -891,9 +891,9 @@ def sidebar_errors(directory, language, live=False):
     for picture, (bottom, footer) in sorted(sidebar.items()):
         if bottom is None:
             errors.append(f"{picture}: the sidebar's last row wasn't drawn ({SIDEBAR_FILE}): the pages don't fit over "
-                          "the status")
+                          "its foot")
         elif bottom > footer:
-            errors.append(f"{picture}: the sidebar's last row ends at {bottom:.0f}, under the status at "
+            errors.append(f"{picture}: the sidebar's last row ends at {bottom:.0f}, under its foot at "
                           f"{footer:.0f} ({SIDEBAR_FILE}): the pages don't fit at this size")
     return errors
 

@@ -846,7 +846,7 @@ class SnapshotChecks(unittest.TestCase):
         errors = sidebar_errors(self.directory, "en")
         self.assertEqual(len(errors), 2, errors)
         self.assertTrue(errors[0].startswith(f"narrow-en-{PAGES[0]}.png: the sidebar's last row wasn't drawn"), errors)
-        self.assertTrue(errors[1].startswith("search-en.png: the sidebar's last row ends at 460, under the status chip "
+        self.assertTrue(errors[1].startswith("search-en.png: the sidebar's last row ends at 460, under its foot "
                                              "at 459"), errors)
         self.assertIn(errors[1], check(self.directory, "en"))
         write_sidebar(self.directory, "en", [line for line in lines if not line.startswith("narrow-en-settings-general.png")])

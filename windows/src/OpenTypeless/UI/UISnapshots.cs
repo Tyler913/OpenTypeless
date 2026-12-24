@@ -1771,7 +1771,7 @@ public static class UISnapshots
 
     /// <summary>
     /// The sidebar in <paramref name="root"/>, if it holds one: "<c>&lt;picture&gt;\t&lt;lastRowBottom&gt;\t&lt;footerTop&gt;</c>",
-    /// in DIPs from the picture's top, the last page's item (its whole row) and the pane footer (the status chip's row).
+    /// in DIPs from the picture's top, the last page's item (its whole row) and the pane footer (the foot's row).
     /// An item that isn't laid out (scrolled away, never realised) is "none", which check_snapshots.py fails too.
     /// </summary>
     private static void RecordSidebar(FrameworkElement root, string picture)

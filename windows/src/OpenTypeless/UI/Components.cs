@@ -654,9 +654,9 @@ public sealed class MetaChip : UserControl
         _icon.Foreground = brush ?? Ui.Secondary;
     }
 
-    /// <summary>The status chip's words when dictation is ready: "Ready · Right Alt".</summary>
+    /// <summary>The foot's words (the sidebar's, WO-217) when dictation is ready: "Ready · Right Alt".</summary>
     public static string ReadyText(string key) => L($"就绪 · {key}", $"Ready · {key}");
-    /// <summary>The status chip's words when something blocks dictation.</summary>
+    /// <summary>The foot's words (the sidebar's, WO-217) when something blocks dictation.</summary>
     public static string NeedsSetupText => L("需要设置", "Needs setup");
 }
 

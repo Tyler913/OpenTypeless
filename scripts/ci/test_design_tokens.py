@@ -455,6 +455,7 @@ SPACING_STRICT_FILES = [
     "macos/Sources/OpenTypeless/GeneralPage.swift",
     "macos/Sources/OpenTypeless/ShortcutPage.swift",
     "macos/Sources/OpenTypeless/ModePage.swift",
+    "macos/Sources/OpenTypeless/ModesPage.swift",
     "macos/Sources/OpenTypeless/StylePage.swift",
     "macos/Sources/OpenTypeless/ProvidersPage.swift",
     "macos/Sources/OpenTypeless/ModelsPage.swift",

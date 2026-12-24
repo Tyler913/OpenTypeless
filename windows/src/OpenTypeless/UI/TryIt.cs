@@ -111,6 +111,10 @@ internal sealed class TryIt : UserControl
         {
             if (!Stop()) _ = Start();
         });
+        var help = L("按下按钮才会发送。结果不会插入，也不会存进历史记录，点「复制」才会复制；费用计入本月花费。",
+                     "Nothing is sent until you press the button. The result isn't inserted or kept in History, and it's copied only when you press Copy; its cost counts in the month's spend.");
+        ToolTipService.SetToolTip(_button, help);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(_button, help);
         _stage = new Stage(said, new Grid { Children = { _room, Stage.Bounded(_got) } }, button: _button, actions: actions);
         if (builtIn == HomeMode.EditSelection) _stage.SaidTitle = Stage.SelectedLabel;
         if (builtIn == HomeMode.Ask)

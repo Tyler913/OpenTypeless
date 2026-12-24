@@ -11821,6 +11821,15 @@ extension Translations {
     "ru": "Если при вопросе выделен текст, вопрос будет о нём: он отправляется вместе с вопросом поставщику очистки и никогда не заменяется.",
     "fr": "Si du texte est sélectionné quand vous posez la question, elle porte sur lui : il est envoyé avec la question au fournisseur de nettoyage et n’est jamais remplacé.",
     "de": "Ist beim Fragen Text markiert, geht es in der Frage um ihn: Er wird mit der Frage an deinen Bereinigungsanbieter geschickt und nie ersetzt."
+  },
+  "Nothing is sent until you press the button. The result isn't inserted or kept in History, and it's copied only when you press Copy; its cost counts in the month's spend.": {
+    "ja": "ボタンを押すまで何も送信されません。結果は挿入されず、履歴にも残りません。コピーされるのは「コピー」を押したときだけです。費用は今月の利用額に含まれます。",
+    "ko": "버튼을 누르기 전에는 아무것도 보내지 않습니다. 결과는 삽입되거나 기록에 남지 않으며, 복사를 눌러야만 복사됩니다. 비용은 이번 달 지출에 포함됩니다.",
+    "es": "No se envía nada hasta que pulses el botón. El resultado no se inserta ni se guarda en el historial, y solo se copia si pulsas Copiar; su coste cuenta en el gasto del mes.",
+    "pt": "Nada é enviado até você apertar o botão. O resultado não é inserido nem fica no histórico, e só é copiado quando você aperta Copiar; o custo entra no gasto do mês.",
+    "ru": "Ничего не отправляется, пока вы не нажмёте кнопку. Результат не вставляется и не попадает в историю, а копируется только по кнопке «Копировать»; его стоимость входит в расходы за месяц.",
+    "fr": "Rien n’est envoyé avant que vous appuyiez sur le bouton. Le résultat n’est ni inséré ni gardé dans l’historique, et il n’est copié que si vous cliquez sur Copier ; son coût compte dans les dépenses du mois.",
+    "de": "Erst wenn du auf den Knopf drückst, wird etwas gesendet. Das Ergebnis wird weder eingefügt noch im Verlauf gespeichert und nur kopiert, wenn du auf „Kopieren“ klickst; die Kosten zählen zu den Ausgaben des Monats."
   }
 }
 

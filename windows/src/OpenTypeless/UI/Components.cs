@@ -146,233 +146,26 @@ public static class FigureRuns
     {
         TextRole.Hero => 28,
         TextRole.Stat => 16,
+        TextRole.Title2 => 12, // a figure's row beside Home's activity (4.0)
         _ => 14,
     };
 }
 
 /// <summary>
-/// One of Home's stat tiles (round 9): a label in secondary Caption, the figure in <see cref="TextRole.Stat"/> (numbers
-/// and units split, <see cref="FigureRuns"/>), one trend line in Caption, and an optional accessory under them (the
-/// spending limit's bar), on a card 104 tall. <see cref="Value"/> and <see cref="Trend"/> change it in place.
+/// The modes that come with the app (WO-98: the product's verbs as one family, Dictate and Ask included), and Live preview,
+/// which the panel switches among them: their names, their pictures and where each lands. Their keys come from the hotkeys,
+/// so Home and the panel say those. As macOS' <c>HomeMode</c>.
 /// </summary>
-public sealed class StatTile : UserControl
-{
-    /// <summary>A stat tile's height (Home's row of four).</summary>
-    public const double TileHeight = 104;
-
-    private readonly TextBlock _value;
-    private readonly TextBlock _trend = Ui.Text("", TextRole.Caption, Ui.Secondary);
-
-    public StatTile(string label, string value, string? trend = null, UIElement? accessory = null, string? help = null)
-    {
-        var caption = Ui.Text(label, TextRole.Caption, Ui.Secondary);
-        caption.MaxLines = 1;
-        caption.TextTrimming = TextTrimming.CharacterEllipsis;
-        var head = TextRow.Before(caption, help != null ? new HelpTip(help, label) : null, Space.XS);
-        _value = FigureRuns.Text(value, TextRole.Stat);
-        // Up to two lines rather than an ellipsis (WO-52).
-        _trend.TextWrapping = TextWrapping.Wrap;
-        _trend.MaxLines = 2;
-        _trend.TextTrimming = TextTrimming.CharacterEllipsis;
-        Trend = trend;
-        var stack = new StackPanel { Spacing = Space.XS, Children = { head, _value, _trend } };
-        if (accessory != null) stack.Children.Add(accessory);
-        var card = Card.Make(stack);
-        card.Padding = new Thickness(Space.L);
-        card.MinHeight = TileHeight;
-        Content = card;
-    }
-
-    public string Value { set => FigureRuns.Fill(_value, value, TextRole.Stat); }
-
-    public string? Trend
-    {
-        set
-        {
-            _trend.Text = value ?? "";
-            _trend.Visibility = string.IsNullOrEmpty(value) ? Visibility.Collapsed : Visibility.Visible;
-        }
-    }
-}
-
-/// <summary>
-/// One of Home's mode tiles (round 9): a 20 px glyph in its page's hue, the title in Headline on up to two lines, the chord or
-/// state in secondary Caption on up to two (round 9b: German and French captions were cut even at the widest window),
-/// a switch with no On/Off text, and at the end a small "›" saying the tile opens its settings row (WO-98, as the Get
-/// started Fix does): the sheet's switch and that order, as on Modes (WO-223). The switch is the setting itself: the page sets <see cref="Switch"/>'s IsOn and handles its Toggled
-/// as the setting's own row does. A mode with nothing to switch (Dictate, Ask: their key is the setting) is made with
-/// <c>switches: false</c> and shows none. Clicking the rest of the tile calls <c>open</c>, which opens the mode's page, as
-/// settings search does.
-/// </summary>
-public sealed class ModeTile : UserControl
-{
-    public const double RegularHeight = 72;
-    public const double CompactHeight = 56;
-
-    private readonly TextBlock _caption = Ui.Text("", TextRole.Caption, Ui.Secondary);
-    private readonly Button _body;
-
-    /// <summary>The mode's switch (no On/Off text, its track at the tile's edge); not shown on a tile made without one.</summary>
-    public ToggleSwitch Switch { get; } = new() { OnContent = "", OffContent = "", MinWidth = 0, VerticalAlignment = VerticalAlignment.Center };
-
-    public ModeTile(string title, string caption, SettingsPage page, Action open, string? glyph = null, bool compact = false,
-                    bool switches = true)
-    {
-        var icon = Ui.Icon(glyph ?? PageHue.Glyph(page), IconSize.Large, PageHue.Brush(page));
-        icon.VerticalAlignment = VerticalAlignment.Center;
-        var name = Ui.Text(title, TextRole.Headline);
-        // Two lines (WO-63): even "Learn my style" was cut at 1180, and German and French titles at every size.
-        name.MaxLines = 2;
-        // Between words only (3.16.0: "Übersetze / n"); MinWidth keeps every title whole on two lines.
-        name.TextWrapping = TextWrapping.WrapWholeWords;
-        name.TextTrimming = TextTrimming.CharacterEllipsis;
-        _caption.MaxLines = 2;
-        _caption.TextWrapping = TextWrapping.WrapWholeWords;
-        _caption.TextTrimming = TextTrimming.CharacterEllipsis;
-        _body = new Button
-        {
-            Background = new SolidColorBrush(Colors.Transparent),
-            BorderThickness = new Thickness(0),
-            Padding = new Thickness(0),
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            VerticalAlignment = VerticalAlignment.Stretch,
-            HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            Content = TileBody(icon, name, switches),
-        };
-        Caption = caption;
-        _body.Click += (_, _) => open();
-        AutomationProperties.SetName(_body, title);
-        AutomationProperties.SetHelpText(_body, page.Title());
-        AutomationProperties.SetName(Switch, title);
-        // The app's own switch, as on Modes, not the system's dark dot in an outline (WO-223).
-        Sheet.Shape(Switch);
-        CardRow.AlignSwitchEdge(Switch);
-        Switch.HorizontalAlignment = HorizontalAlignment.Right;
-        // Over the body, in the column its content leaves free before the "›": the rest of the tile, the arrow with it,
-        // is one button.
-        var over = new Grid
-        {
-            ColumnSpacing = Space.M,
-            ColumnDefinitions =
-            {
-                new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
-                new ColumnDefinition { Width = new GridLength(IconSize.Small) },
-            },
-        };
-        if (switches) over.Children.Add(Switch);
-        var grid = new Grid { Children = { _body, over } };
-        var card = Card.Make(grid);
-        card.Padding = new Thickness(Space.L, 0, Space.L, 0);
-        card.MinHeight = compact ? CompactHeight : RegularHeight;
-        Content = card;
-    }
-
-    /// <summary>Gives the tile's body (what opens its settings row) the keyboard focus: a landing on the tile.</summary>
-    public void FocusBody() => _body.Focus(FocusState.Programmatic);
-
-    /// <summary>The chord or state under the title (also what Narrator reads as the tile's value).</summary>
-    public string Caption
-    {
-        set
-        {
-            _caption.Text = value;
-            AutomationProperties.SetFullDescription(_body, value);
-        }
-    }
-
-    /// <summary>The switch's own width once its On/Off room is taken back (<see cref="CardRow.AlignSwitchEdge"/>): its
-    /// track, the sheet's or in high contrast the system's.</summary>
-    private static double SwitchWidth => Sheet.SwitchStyle is null ? 40 : Sheet.SwitchWidth;
-    /// <summary>The "›" and the gap before it.</summary>
-    private const double ChevronWidth = IconSize.Small + Space.M;
-
-    /// <summary>
-    /// The narrowest a tile keeps each of <paramref name="titles"/> and <paramref name="captions"/> whole on at most two
-    /// lines, never broken inside a word (WO-63; 3.16.0: German and French were cut at six across), for Home's columns:
-    /// the card's insets and border, the glyph, the gaps, the switch and the "›", and the widest two-line width of a title
-    /// in <see cref="TextRole.Headline"/> or a caption in <see cref="TextRole.Caption"/> (<see cref="TwoLineWidth"/>). A
-    /// tile without a switch is measured as one with it, so the six stay one width. macOS: <c>ModeTile.minWidth(titles:captions:)</c>.
-    /// </summary>
-    public static double MinWidth(IEnumerable<string> titles, IEnumerable<string> captions)
-    {
-        var headline = Ui.Text("", TextRole.Headline);
-        var small = Ui.Text("", TextRole.Caption);
-        var title = titles.Select(text => TwoLineWidth(headline, text)).DefaultIfEmpty(0).Max();
-        var caption = captions.Select(text => TwoLineWidth(small, text)).DefaultIfEmpty(0).Max();
-        return Space.L * 2 + 2 + IconSize.Large + Space.M * 2 + ChevronWidth + SwitchWidth + Math.Max(title, caption);
-    }
-
-    /// <summary>
-    /// The narrowest width that holds <paramref name="text"/> on at most two lines without breaking a word: of every cut
-    /// at a space, the wider of its two lines, the least of them (a text with no space: all of it), with a pixel or two
-    /// for rounding. macOS: <c>ModeTile.twoLineWidth</c>.
-    /// </summary>
-    internal static double TwoLineWidth(TextBlock like, string text)
-    {
-        var words = text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        if (words.Length < 2) return Math.Ceiling(TextFit.Width(like, text)) + 2;
-        var best = double.MaxValue;
-        for (var cut = 1; cut < words.Length; cut++)
-        {
-            var first = Math.Ceiling(TextFit.Width(like, string.Join(' ', words[..cut])));
-            var second = Math.Ceiling(TextFit.Width(like, string.Join(' ', words[cut..])));
-            best = Math.Min(best, Math.Max(first, second));
-        }
-        return best + 2;
-    }
-
-    /// <summary>
-    /// The glyph, then the title over the caption in the width that's left (a Grid, not a horizontal StackPanel, which
-    /// would give the caption all the width it asks for, so it never wrapped), the switch's room (the switch itself is
-    /// over the body, not in it) and the "›".
-    /// </summary>
-    private Grid TileBody(FontIcon icon, TextBlock name, bool switches)
-    {
-        var words = new StackPanel
-        {
-            Spacing = 2,
-            VerticalAlignment = VerticalAlignment.Center,
-            // Off the card's edges when the caption takes two lines.
-            Padding = new Thickness(0, Space.S, 0, Space.S),
-            Children = { name, _caption },
-        };
-        Grid.SetColumn(words, 1);
-        // Where a click goes: the mode's row in Settings (WO-98), at the tile's end, after the switch.
-        var chevron = Ui.Icon(Glyphs.ChevronRight, IconSize.Small, Ui.Secondary);
-        chevron.VerticalAlignment = VerticalAlignment.Center;
-        chevron.HorizontalAlignment = HorizontalAlignment.Right;
-        AutomationProperties.SetAccessibilityView(chevron, AccessibilityView.Raw);
-        Grid.SetColumn(chevron, 2);
-        return new Grid
-        {
-            ColumnSpacing = Space.M,
-            ColumnDefinitions =
-            {
-                new ColumnDefinition { Width = GridLength.Auto },
-                new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
-                new ColumnDefinition { Width = new GridLength(IconSize.Small + (switches ? Space.M + SwitchWidth : 0)) },
-            },
-            Children = { icon, words, chevron },
-        };
-    }
-}
-
-/// <summary>
-/// Home's six modes (round 9 §4.2; WO-98: the product's verbs as one family, Dictate and Ask included): their fixed
-/// words and the page each lands on. The key and chord captions ("Right Alt + Shift → English") come from the hotkeys, so
-/// Home builds those; Live preview and Learn my style have fixed captions. Dictate and Ask have no switch: their key is
-/// the setting. As macOS' <c>HomeMode</c>.
-/// </summary>
-public enum HomeMode { Dictate, Ask, EditSelection, Translate, LivePreview, LearnStyle }
+public enum HomeMode { Dictate, Ask, EditSelection, Translate, LivePreview }
 
 public static class HomeModes
 {
-    public static readonly HomeMode[] All = [HomeMode.Dictate, HomeMode.Ask, HomeMode.EditSelection, HomeMode.Translate, HomeMode.LivePreview, HomeMode.LearnStyle];
+    public static readonly HomeMode[] All = [HomeMode.Dictate, HomeMode.Ask, HomeMode.EditSelection, HomeMode.Translate, HomeMode.LivePreview];
 
-    /// <summary>The row's title above the tiles.</summary>
+    /// <summary>What the family is called: Home's strip, and the section in Modes.</summary>
     public static string SectionTitle => L("模式", "Modes");
 
-    /// <summary>Ask's caption while it has no key: the tile then opens its page, which sets one.</summary>
+    /// <summary>What a mode without a key says in its place: a click then opens its page, which sets one.</summary>
     public static string SetAKey => L("设置按键", "Set a key");
 
     public static string Title(this HomeMode mode) => mode switch
@@ -381,26 +174,19 @@ public static class HomeModes
         HomeMode.Ask => L("提问", "Ask"),
         HomeMode.Translate => L("翻译", "Translate"),
         HomeMode.EditSelection => L("编辑选中文字", "Edit selection"),
-        HomeMode.LivePreview => L("实时预览", "Live preview"),
-        _ => L("学习写作风格", "Learn my style"),
+        _ => L("实时预览", "Live preview"),
     };
 
     /// <summary>The caption of a mode whose caption isn't a key or chord; null for those.</summary>
     public static string? FixedCaption(this HomeMode mode) => mode switch
     {
         HomeMode.LivePreview => L("边说边显示", "While you speak"),
-        HomeMode.LearnStyle => L("从你发出的文字中学习", "From what you send"),
         _ => null,
     };
 
-    /// <summary>Whether the tile has an on/off switch (Dictate and Ask are on while they have a key).</summary>
-    public static bool Switches(this HomeMode mode) => mode is not (HomeMode.Dictate or HomeMode.Ask);
-
     public static SettingsPage Page(this HomeMode mode) => mode switch
     {
-        // Modes are one family on Modes (WO-100); learning your style is how clean-up writes, and Live preview is how
-        // the capsule looks while recording (WO-169).
-        HomeMode.LearnStyle => SettingsPage.You,
+        // Modes are one family on Modes (WO-100); Live preview is how the capsule looks while recording (WO-169).
         HomeMode.LivePreview => SettingsPage.Recording,
         _ => SettingsPage.Modes,
     };
@@ -411,9 +197,11 @@ public static class HomeModes
         HomeMode.Ask => Glyphs.Help,
         HomeMode.Translate => Glyphs.Translate,
         HomeMode.EditSelection => Glyphs.Edit,
-        HomeMode.LivePreview => Glyphs.Message,
-        _ => Glyphs.Wand,
+        _ => Glyphs.Message,
     };
+
+    /// <summary>The picture of one of the speaker's own modes in Home's strip (4.0).</summary>
+    public static string Glyph(TypelessCore.CustomMode mode) => Glyphs.Sparkle;
 
     /// <summary>
     /// Where a mode's tile lands (the settings index's titles): on the mode's own page in Modes (WO-194), whose
@@ -422,7 +210,6 @@ public static class HomeModes
     public static SettingsAnchor Anchor(this HomeMode mode) => mode switch
     {
         HomeMode.LivePreview => new SettingsAnchor(SettingsPage.Recording, L("录音时", "While recording"), mode.Title()),
-        HomeMode.LearnStyle => new SettingsAnchor(SettingsPage.You, L("写作风格", "Writing style"), L("学习我的写作风格", "Learn my writing style")),
         _ => new SettingsAnchor(SettingsPage.Modes, mode.Title()),
     };
 }

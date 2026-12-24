@@ -121,7 +121,10 @@ PAGES = ("home", "modes", "words", "words-you", "apps", "settings-general", "set
 # How each settings page lays out (WO-101): two columns where its halves are peers, else one. Home, Modes and
 # History lay themselves out and aren't listed.
 TWO_COLUMN_PAGES = ("settings-recording", "settings-general")
-SINGLE_PAGES = ("words", "words-you", "apps", "settings-ai")
+SINGLE_PAGES = ("apps",)
+# 4.0's pages of pairs under a stage: macOS draws them in one column whose pairs are as tall as each other (`SheetPairs`),
+# Windows in its two-column panel, which keeps the column rule.
+PAIRED_PAGES = ("words", "words-you", "settings-ai")
 LAYOUT_FILE = "layout.txt"
 COLUMN_RATIO_MAX = 2.5  # Sheet.columnRatioMax / Sheet.ColumnRatioMax
 # The cut gate's baseline (WO-100, WO-217): a picture named after a page an earlier version had is compared as each page its
@@ -829,13 +832,13 @@ def layout_errors(directory, language, live=False):
     if layout is None:
         return [f"missing {LAYOUT_FILE}: the snapshot run writes each settings page's columns there (WO-101)"]
     errors = []
-    for page in TWO_COLUMN_PAGES + SINGLE_PAGES:
+    for page in TWO_COLUMN_PAGES + SINGLE_PAGES + PAIRED_PAGES:
         picture = f"{OPENING_PREFIX}-{language}-{page}.png"
         if picture not in layout:
             errors.append(f"{LAYOUT_FILE}: no line for {picture}")
             continue
         kind, left, right = layout[picture]
-        wanted = "twoColumn" if page in TWO_COLUMN_PAGES else "single"
+        wanted = kind if page in PAIRED_PAGES else "twoColumn" if page in TWO_COLUMN_PAGES else "single"
         if kind != wanted:
             errors.append(f"{picture}: {LAYOUT_FILE} says {kind}, but the page is {wanted}")
         elif wanted == "twoColumn":

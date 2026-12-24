@@ -73,6 +73,35 @@ public class RowFitTests
         }
     }
 
+    /// <summary>4.0: Home's strip, all the modes side by side where they fit, else rows of nearly the same length.</summary>
+    [Theory]
+    [InlineData(6, 890, 148, 6)]
+    [InlineData(6, 890, 160, 3)]
+    [InlineData(6, 570, 160, 3)]
+    [InlineData(6, 570, 200, 2)]
+    [InlineData(4, 570, 200, 2)]
+    [InlineData(7, 890, 148, 4)]
+    [InlineData(8, 890, 148, 4)]
+    [InlineData(9, 890, 148, 5)]
+    [InlineData(1, 890, 148, 1)]
+    [InlineData(5, 100, 148, 1)]
+    public void StripColumns(int count, double width, double least, int columns) =>
+        Assert.Equal(columns, RowFit.StripColumns(count, width, least));
+
+    /// <summary>4.0: sixteen weeks in the card beside Recent, as many as fit where the card has the page's width; never past it.</summary>
+    [Fact]
+    public void ActivityCard()
+    {
+        Assert.Equal(16, RowFit.ActivityCard(298).Weeks);
+        for (var width = 200; width <= 860; width += 3)
+        {
+            var (weeks, cell) = RowFit.ActivityCard(width);
+            Assert.InRange(cell, 10, 16);
+            var total = RowFit.ActivityLabelWidth + weeks * cell + (weeks - 1) * RowFit.ActivityGap;
+            Assert.True(Math.Abs(total - width) < 0.01, $"{width}: {total}");
+        }
+    }
+
     /// <summary>WO-139: Home's activity grid, its weeks from the width, its square from the width and the height, 11 to 16.</summary>
     [Fact]
     public void ActivityGrid()

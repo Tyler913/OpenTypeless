@@ -25,7 +25,7 @@ import check_gate
 from check_gate import arm64_got_no_runner, failures, only_macos_failed
 from check_snapshots import (BOTTOM_DIFFERENCE, BOTTOM_LANGUAGES, BOTTOM_PAGES, CLOSE_BUTTON, CROWDED_PAGES,
                              LINKS_LANGUAGES, NOT_KEY, bottom_errors, check, expected_files, find_pictures, inventory, is_red, landed_errors,
-                             LAYOUT_FILE, layout_errors, links_errors, PAGES, SIDEBAR_FILE, sidebar_errors,
+                             LAYOUT_FILE, layout_errors, links_errors, PAGES, PAIRED_PAGES, SIDEBAR_FILE, sidebar_errors,
                              SINGLE_PAGES, TWO_COLUMN_PAGES, warning_errors)
 import check_version
 from coverage_summary import dotnet_rows, swift_rows
@@ -103,7 +103,7 @@ def write_layout(directory, language, lines=None):
     """`layout.txt` as the apps write it (WO-101): every settings page at the size the app opens at, the two-column ones
     balanced, the single ones in one column; or `lines` in its place."""
     if lines is None:
-        lines = ([f"default-{language}-{page}.png\ttwoColumn\t600\t500" for page in TWO_COLUMN_PAGES]
+        lines = ([f"default-{language}-{page}.png\ttwoColumn\t600\t500" for page in TWO_COLUMN_PAGES + PAIRED_PAGES]
                  + [f"default-{language}-{page}.png\tsingle\t900\t0" for page in SINGLE_PAGES])
     (Path(directory) / LAYOUT_FILE).write_text("".join(line + "\n" for line in lines), encoding="utf-8")
 
@@ -802,8 +802,8 @@ class SnapshotChecks(unittest.TestCase):
         # WO-101: balanced two-column pages and one-column single pages pass; a two-column page 2.5× off, one in one
         # column, a single page in two, a page missing from layout.txt and no layout.txt at all fail.
         self.assertEqual(layout_errors(self.directory, "en"), [])
-        self.assertEqual(set(TWO_COLUMN_PAGES) | set(SINGLE_PAGES) | {"home", "modes", "history"}, set(PAGES))
-        lines = ([f"default-en-{page}.png\ttwoColumn\t600\t500" for page in TWO_COLUMN_PAGES]
+        self.assertEqual(set(TWO_COLUMN_PAGES) | set(SINGLE_PAGES) | set(PAIRED_PAGES) | {"home", "modes", "history"}, set(PAGES))
+        lines = ([f"default-en-{page}.png\ttwoColumn\t600\t500" for page in TWO_COLUMN_PAGES + PAIRED_PAGES]
                  + [f"default-en-{page}.png\tsingle\t900\t0" for page in SINGLE_PAGES])
         lines[0] = "default-en-settings-recording.png\ttwoColumn\t1000\t400"
         write_layout(self.directory, "en", lines)
@@ -814,20 +814,20 @@ class SnapshotChecks(unittest.TestCase):
         self.assertEqual(len(errors), 1, errors)
         self.assertTrue(errors[0].startswith("default-en-settings-recording.png: its columns are 1300 and 500 tall, 2.6× apart"), errors)
         self.assertIn(errors[0], check(self.directory, "en"))
-        lines[0] = "default-en-settings-recording.png\ttwoColumn\t0\t0"
-        lines[-1] = "default-en-settings-ai.png\tsingle\t700\t600"
+        lines[0] = "default-en-settings-recording.png	twoColumn	0	0"
+        lines[-1] = "default-en-apps.png	single	700	600"
         write_layout(self.directory, "en", lines)
         errors = layout_errors(self.directory, "en")
         self.assertEqual(len(errors), 2, errors)
         self.assertIn("a two-column page in one column", errors[0])
-        self.assertIn("default-en-settings-ai.png: a single page laid out in two columns", errors[1])
-        write_layout(self.directory, "en", lines[1:-1] + ["default-en-settings-ai.png\ttwoColumn\t600\t500"])
+        self.assertIn("default-en-apps.png: a single page laid out in two columns", errors[1])
+        write_layout(self.directory, "en", lines[1:-1] + ["default-en-apps.png\ttwoColumn\t600\t500"])
         errors = layout_errors(self.directory, "en")
         self.assertEqual(errors, ["layout.txt: no line for default-en-settings-recording.png",
-                                  "default-en-settings-ai.png: layout.txt says twoColumn, but the page is single"])
+                                  "default-en-apps.png: layout.txt says twoColumn, but the page is single"])
         # Another language's lines don't count for this one; a live run writes none and isn't asked.
         write_layout(self.directory, "de")
-        self.assertEqual(len(layout_errors(self.directory, "en")), len(TWO_COLUMN_PAGES + SINGLE_PAGES))
+        self.assertEqual(len(layout_errors(self.directory, "en")), len(TWO_COLUMN_PAGES + SINGLE_PAGES + PAIRED_PAGES))
         (self.directory / LAYOUT_FILE).unlink()
         self.assertEqual(layout_errors(self.directory, "en"),
                          ["missing layout.txt: the snapshot run writes each settings page's columns there (WO-101)"])
@@ -1154,13 +1154,18 @@ class SnapshotChecks(unittest.TestCase):
             self.assertIn('"layout.txt"', text)
             self.assertIn('"twoColumn"', text)
             self.assertIn('"single"', text)
-        # WO-100: both apps declare the same layouts as the check, and the live run keeps the README's old picture name.
-        self.assertRegex((ROOT / "macos/Sources/OpenTypeless/SettingsWindow.swift").read_text(),
-                         r"case " + ", ".join(f"\\.{page.split('-')[-1]}" for page in TWO_COLUMN_PAGES) + r": return \.twoColumn")
-        self.assertRegex((ROOT / "macos/Sources/OpenTypeless/SettingsWindow.swift").read_text(),
-                         r"case " + ", ".join(f"\\.{page.split('-')[-1]}" for page in SINGLE_PAGES) + r": return \.single")
-        self.assertIn(" or ".join(f"SettingsPage.{page.split('-')[-1].capitalize()}" for page in TWO_COLUMN_PAGES)
-                      + " => PageLayout.TwoColumn", (ROOT / "windows/src/OpenTypeless/UI/SettingsPage.cs").read_text())
+        # WO-100: both apps declare the layouts the check knows, and the live run keeps the README's old picture name.
+        def declared(text, pattern):
+            return {page.lower() for page in re.findall(r"\.(\w+)", re.search(pattern, text)[1])}
+
+        def named(*pages):
+            return {page.split("-")[-1] for page in pages}
+
+        mac = (ROOT / "macos/Sources/OpenTypeless/SettingsWindow.swift").read_text(encoding="utf-8")
+        windows = (ROOT / "windows/src/OpenTypeless/UI/SettingsPage.cs").read_text(encoding="utf-8")
+        self.assertEqual(declared(mac, r"case ([^:]+): return \.twoColumn"), named(*TWO_COLUMN_PAGES))
+        self.assertEqual(declared(mac, r"case ([^:]+): return \.single"), named(*SINGLE_PAGES, *PAIRED_PAGES))
+        self.assertEqual(declared(windows, r"\n +(SettingsPage[^=\n]+) => PageLayout\.TwoColumn"), named(*TWO_COLUMN_PAGES, *PAIRED_PAGES))
         self.assertIn('static let readmeAliases: [SettingsPage: String] = [.ai: "models"]', swift)
         self.assertIn("static let warningProvider = ProviderID.groq", swift)
         self.assertIn("private const ProviderId WarningProvider = ProviderId.Groq;", cs)

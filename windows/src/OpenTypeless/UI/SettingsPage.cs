@@ -117,10 +117,10 @@ public static class SettingsPageInfo
         _ => L("历史记录", "History"),
     };
 
-    /// <summary>How the page lays its sections out (WO-101): Recording &amp; text and General in two columns, the other settings pages in one.</summary>
+    /// <summary>How the page lays its sections out (WO-101): Settings' three and Words beside You in two columns, Apps in one.</summary>
     public static PageLayout Layout(this SettingsPage page) => page switch
     {
-        SettingsPage.Recording or SettingsPage.General => PageLayout.TwoColumn,
+        SettingsPage.Words or SettingsPage.You or SettingsPage.Recording or SettingsPage.General or SettingsPage.AI => PageLayout.TwoColumn,
         SettingsPage.Home or SettingsPage.History or SettingsPage.Modes => PageLayout.Own,
         _ => PageLayout.Single,
     };
@@ -242,14 +242,14 @@ public abstract class PageBase : UserControl
         else if (scrolls)
         {
             // On a sheet the title 8 under the title bar and 28 over the first section (round 11 §1), 40 in from the
-            // sides; Home keeps its own (36 in, its band 16 under the title bar).
+            // sides; Home the same sides, its band 16 under the title bar.
             var stack = _stack = IsSheet
                 ? new StackPanel
                 {
                     Spacing = Sheet.TitleBottom,
                     Padding = new Thickness(Sheet.Padding, Sheet.TitleTop, Sheet.Padding, Sheet.Padding),
                 }
-                : new StackPanel { Spacing = 20, Padding = new Thickness(36, showsTitle ? Space.S : Space.L, 36, 36) };
+                : new StackPanel { Spacing = 20, Padding = new Thickness(Sheet.Padding, showsTitle ? Space.S : Space.L, Sheet.Padding, Space.XL) };
             var sheetFrame = formWidth && IsSheet && maxWidth == null;
             // On a tab the place's head over the page has the title (PlaceHead), and the rest of the gap under it is here.
             if (page.IsTab()) stack.Padding = new Thickness(Sheet.Padding, PlaceHead.BelowHead, Sheet.Padding, Sheet.Padding);
@@ -387,6 +387,13 @@ public abstract class PageBase : UserControl
     internal static double SheetWidth(double width) =>
         width - 2 * Sheet.Padding >= Sheet.TwoColumnsFrom ? SheetFrameWidth : Sheet.SingleColumnMax + 2 * Sheet.Padding;
 
+    /// <summary>
+    /// Whether a place's two pages stand beside each other in a content area <paramref name="width"/> wide (4.0: Words and You), so
+    /// the head has no tabs and the page has both halves. Where two columns don't fit they're tabs.
+    /// </summary>
+    internal static bool ShowsBothHalves(SettingsPlace place, double width) =>
+        place == SettingsPlace.Words && width - 2 * Sheet.Padding >= Sheet.TwoColumnsFrom;
+
     /// <summary>The columns that hold the title row and the sections on a sheet to one column (<see cref="Held"/>).</summary>
     private readonly List<ColumnDefinition> _columnLimits = [];
 
@@ -474,11 +481,14 @@ public abstract class PageBase : UserControl
         }
         UpdateLayout();
         var cards = Descendants<CardSection>(this).Where(s => s.Visibility == Visibility.Visible && s.Title == section).ToList();
+        // A named part of a card is a section too (4.0: You's About me).
+        var part = Descendants<CardPart>(this).FirstOrDefault(p => p.Section == section && IsShown(p));
+        var places = part == null ? cards.Cast<FrameworkElement>().ToList() : [part];
         var rows = row == null ? null
-            : cards.SelectMany(s => Descendants<CardRow>(s)).FirstOrDefault(r => r.Title == row && IsShown(r));
+            : places.SelectMany(s => Descendants<CardRow>(s)).FirstOrDefault(r => r.Title == row && IsShown(r));
         // A setting that is a link in another row (About's links, round 11): the row that holds it lights, the link takes the focus.
         var link = rows != null || row == null ? null
-            : cards.SelectMany(s => Descendants<Control>(s)).FirstOrDefault(c => LandingRow.Get(c) == row && IsShown(c));
+            : places.SelectMany(s => Descendants<Control>(s)).FirstOrDefault(c => LandingRow.Get(c) == row && IsShown(c));
         FrameworkElement? target;
         Control? focus = null;
         if (rows != null)
@@ -487,11 +497,19 @@ public abstract class PageBase : UserControl
             target = rows;
             focus = rows.TrailingControl;
         }
-        else if (link != null && Ancestor<CardRow>(link) is { } host)
+        else if (link != null)
         {
-            host.Land(hold);
-            target = host;
+            var host = Ancestor<CardRow>(link);
+            host?.Land(hold);
+            if (host == null) part?.Land(hold);
+            target = (FrameworkElement?)host ?? link;
             focus = link;
+        }
+        else if (part != null)
+        {
+            part.Land(hold);
+            target = part.Head;
+            focus = Descendants<Control>(part).FirstOrDefault(c => c.IsTabStop && c.IsEnabled && IsShown(c) && Ancestor<HelpTip>(c) == null);
         }
         else if (cards.FirstOrDefault() is { } card)
         {
@@ -665,6 +683,35 @@ public sealed class SheetColumns : Panel
     /// <summary>The sections in one column, top to bottom: the left column's, the right column's, then the closing ones.</summary>
     private IEnumerable<UIElement> OneColumnOrder() => _left.Concat(_right).Concat(_last);
 
+    /// <summary>The sections of <see cref="Last"/> that always stand in the right column when two stand (4.0).</summary>
+    private readonly HashSet<UIElement> _staysRight = [];
+
+    /// <summary>As <see cref="StaysInLeftColumn"/>, under the right column's sections (4.0: AI providers' Spending, beside Providers).</summary>
+    public void StaysInRightColumn(UIElement section)
+    {
+        _staysRight.Add(section);
+        InvalidateMeasure();
+    }
+
+    /// <summary>
+    /// The second sections of the two columns start on one line while the first ones differ by less than
+    /// <see cref="EvenMost"/> (4.0): a line that wraps in one of them would set the labels under them a few pixels off.
+    /// Where one is really taller (a fold is open), the columns run on their own.
+    /// </summary>
+    public bool EvensFirst { get; init; }
+
+    private const double EvenMost = 40;
+
+    /// <summary>What <see cref="EvensFirst"/> adds after each column's first section.</summary>
+    private (double Left, double Right) Evened(List<UIElement> left, List<UIElement> right)
+    {
+        if (!EvensFirst) return (0, 0);
+        static UIElement? First(List<UIElement> items) => items.FirstOrDefault(item => item.Visibility == Visibility.Visible);
+        if (First(left) is not { } one || First(right) is not { } other) return (0, 0);
+        var over = one.DesiredSize.Height - other.DesiredSize.Height;
+        return Math.Abs(over) >= EvenMost ? (0, 0) : (Math.Max(0, -over), Math.Max(0, over));
+    }
+
     /// <summary>Whether it's showing two columns (the width it was last laid out at).</summary>
     public bool IsTwoColumns { get; private set; }
 
@@ -723,20 +770,27 @@ public sealed class SheetColumns : Panel
 
     private bool TwoColumnsAt(double width) => !Single && !double.IsInfinity(width) && width >= Sheet.TwoColumnsFrom;
 
-    private double WidthOfColumn(double width, bool two) =>
-        two ? Math.Max(0, (width - Sheet.Gutter) / 2)
+    /// <summary>The right column's own width, the left one taking the rest (4.0: Words beside You); null: the two are equal.</summary>
+    public double? RightWidth { get; init; }
+
+    private double WidthOfColumn(double width, bool two, bool right = false) =>
+        two ? right && RightWidth is { } own ? own : Math.Max(0, RightWidth is { } other ? width - Sheet.Gutter - other : (width - Sheet.Gutter) / 2)
         : double.IsInfinity(width) ? (Single ? Sheet.SinglePageMax : Sheet.SingleColumnMax)
         : Single ? width : Math.Min(width, Sheet.SingleColumnMax);
 
     /// <summary>The stack height of <paramref name="items"/> as measured (their desired heights, <see cref="Space.XL"/> between the visible ones).</summary>
-    private static double Stack(IEnumerable<UIElement> items)
+    private static double Stack(IEnumerable<UIElement> items, double afterFirst = 0)
     {
         var height = 0.0;
         var any = false;
         foreach (var item in items)
         {
             if (item.Visibility != Visibility.Visible) continue;
-            if (any) height += Space.XL;
+            if (any)
+            {
+                height += Space.XL + afterFirst;
+                afterFirst = 0;
+            }
             height += item.DesiredSize.Height;
             any = true;
         }
@@ -751,10 +805,10 @@ public sealed class SheetColumns : Panel
     private (List<UIElement> Left, List<UIElement> Right) SplitLast()
     {
         var left = new List<UIElement>(_left.Concat(_last.Where(_staysLeft.Contains)));
-        var right = new List<UIElement>(_right);
-        var free = _last.Where(item => !_staysLeft.Contains(item)).ToList();
+        var right = new List<UIElement>(_right.Concat(_last.Where(_staysRight.Contains)));
+        var free = _last.Where(item => !_staysLeft.Contains(item) && !_staysRight.Contains(item)).ToList();
         var closing = free.Select(item => item.Visibility == Visibility.Visible ? item.DesiredSize.Height : 0).ToList();
-        var lanes = TypelessCore.ColumnBalance.Lanes(Stack(left), Stack(_right), closing, Space.XL);
+        var lanes = TypelessCore.ColumnBalance.Lanes(Stack(left), Stack(right), closing, Space.XL);
         for (var i = 0; i < free.Count; i++) (lanes[i] == 1 ? right : left).Add(free[i]);
         return (left, right);
     }
@@ -763,12 +817,15 @@ public sealed class SheetColumns : Panel
     {
         var two = TwoColumnsAt(availableSize.Width);
         var column = WidthOfColumn(availableSize.Width, two);
-        foreach (var child in Children) child.Measure(new Windows.Foundation.Size(column, double.PositiveInfinity));
+        var narrow = WidthOfColumn(availableSize.Width, two, right: true);
+        foreach (var child in Children)
+            child.Measure(new Windows.Foundation.Size(two && _right.Contains(child) ? narrow : column, double.PositiveInfinity));
         double height;
         if (two)
         {
             var (left, right) = SplitLast();
-            height = Math.Max(Stack(left), Stack(right));
+            var even = Evened(left, right);
+            height = Math.Max(Stack(left, even.Left), Stack(right, even.Right));
         }
         else
         {
@@ -782,7 +839,7 @@ public sealed class SheetColumns : Panel
     {
         var two = IsTwoColumns = TwoColumnsAt(finalSize.Width);
         var column = WidthOfColumn(finalSize.Width, two);
-        void Lay(IEnumerable<UIElement> items, double x)
+        void Lay(IEnumerable<UIElement> items, double x, double width, double afterFirst = 0)
         {
             var y = 0.0;
             var any = false;
@@ -793,8 +850,12 @@ public sealed class SheetColumns : Panel
                     item.Arrange(new Windows.Foundation.Rect(x, y, 0, 0));
                     continue;
                 }
-                if (any) y += Space.XL;
-                item.Arrange(new Windows.Foundation.Rect(x, y, column, item.DesiredSize.Height));
+                if (any)
+                {
+                    y += Space.XL + afterFirst;
+                    afterFirst = 0;
+                }
+                item.Arrange(new Windows.Foundation.Rect(x, y, width, item.DesiredSize.Height));
                 y += item.DesiredSize.Height;
                 any = true;
             }
@@ -802,13 +863,14 @@ public sealed class SheetColumns : Panel
         if (two)
         {
             var (left, right) = SplitLast();
-            Lay(left, 0);
-            Lay(right, column + Sheet.Gutter);
-            ColumnHeights = (Stack(left), Stack(right));
+            var even = Evened(left, right);
+            Lay(left, 0, column, even.Left);
+            Lay(right, column + Sheet.Gutter, WidthOfColumn(finalSize.Width, two, right: true), even.Right);
+            ColumnHeights = (Stack(left, even.Left), Stack(right, even.Right));
         }
         else
         {
-            Lay(OneColumnOrder(), 0);
+            Lay(OneColumnOrder(), 0, column);
             ColumnHeights = null;
         }
         return finalSize;

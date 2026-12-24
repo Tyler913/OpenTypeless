@@ -437,6 +437,15 @@ extension Translations {
     "fr": "Activité",
     "de": "Aktivität"
   },
+  "The stronger the color, the more you dictated that day": {
+    "ja": "色が濃いほど、その日はたくさん音声入力しました",
+    "ko": "색이 진할수록 그날 더 많이 받아쓴 것입니다",
+    "es": "Cuanto más intenso el color, más dictaste ese día",
+    "pt": "Quanto mais forte a cor, mais você ditou nesse dia",
+    "ru": "Чем насыщеннее цвет, тем больше вы надиктовали в этот день",
+    "fr": "Plus la couleur est vive, plus vous avez dicté ce jour-là",
+    "de": "Je kräftiger die Farbe, desto mehr hast du an dem Tag diktiert"
+  },
   "not downloaded yet": {
     "ja": "未取得",
     "ko": "아직 다운로드하지 않음",
@@ -1696,6 +1705,33 @@ extension Translations {
     "ru": "Цена",
     "fr": "Prix",
     "de": "Preis"
+  },
+  "Prices": {
+    "ja": "価格",
+    "ko": "가격",
+    "es": "Precios",
+    "pt": "Preços",
+    "ru": "Цены",
+    "fr": "Prix",
+    "de": "Preise"
+  },
+  "No price set": {
+    "ja": "価格が未設定",
+    "ko": "가격 미설정",
+    "es": "Sin precio",
+    "pt": "Sem preço",
+    "ru": "Цена не указана",
+    "fr": "Aucun prix indiqué",
+    "de": "Kein Preis eingetragen"
+  },
+  "OpenRouter's are live; enter other providers' yourself": {
+    "ja": "OpenRouter の価格は自動更新、ほかのプロバイダは自分で入力",
+    "ko": "OpenRouter는 실시간, 다른 제공업체는 직접 입력",
+    "es": "Los de OpenRouter se actualizan solos; los demás los introduces tú",
+    "pt": "Os do OpenRouter são em tempo real; os dos outros, você informa",
+    "ru": "У OpenRouter — актуальные, у других укажите сами",
+    "fr": "Ceux d’OpenRouter sont à jour ; indiquez vous-même les autres",
+    "de": "Bei OpenRouter immer aktuell; andere trägst du selbst ein"
   },
   "$/min": {
     "ja": "ドル/分",
@@ -5234,6 +5270,15 @@ extension Translations {
     "fr": "Plafond de dépenses mensuel",
     "de": "Monatliches Kostenlimit"
   },
+  "Reminds you, never stops you": {
+    "ja": "お知らせするだけで、止めません",
+    "ko": "알려 주기만 하고 멈추지 않습니다",
+    "es": "Te avisa, no te detiene",
+    "pt": "Avisa você, não interrompe",
+    "ru": "Напомнит, но не остановит",
+    "fr": "Vous prévient, sans rien arrêter",
+    "de": "Erinnert nur, stoppt nichts"
+  },
   "You're reminded in the capsule after a dictation once this month's spend reaches {0}% of the limit, and again when it reaches the limit. It's only a reminder: no dictation is stopped or cancelled. Only requests with a known price count: OpenRouter's, and other providers' models you've entered a price for on this page. Months follow your local time and start over on the 1st, and so do the reminders when you raise the limit.": {
     "ja": "今月の費用が上限の {0}% に達したときと、上限に達したときに、音声入力のあとカプセルで1回ずつお知らせします。お知らせだけで、音声入力を止めたりキャンセルしたりすることはありません。計算に入るのは価格がわかるリクエストだけです：OpenRouter のリクエストと、このページで価格を入力したその他のプロバイダのモデル。月はローカル時間の暦月で、毎月1日にリセットされます。上限を引き上げたときもお知らせはリセットされます。",
     "ko": "이번 달 비용이 한도의 {0}%에 도달하면 한 번, 한도에 도달하면 다시 한 번, 받아쓰기 후 캡슐에서 알려 줍니다. 알림일 뿐이며 받아쓰기를 멈추거나 취소하지 않습니다. 가격을 알 수 있는 요청만 계산합니다: OpenRouter 요청, 그리고 이 페이지에서 가격을 입력한 다른 제공업체의 모델. 월은 현지 시간 기준이며 매월 1일에 다시 시작하고, 한도를 올리면 알림도 다시 시작합니다.",
@@ -5341,6 +5386,33 @@ extension Translations {
     "ru": "Добавить провайдера",
     "fr": "Ajouter un fournisseur",
     "de": "Anbieter hinzufügen"
+  },
+  "Providers lists the ones you use or set up: open one to enter its key and address, test it or remove it. The rest are under Add provider.": {
+    "ja": "「プロバイダ」には使用中のものと設定済みのものが並びます。開くとキーとアドレスの入力、テスト、削除ができます。ほかは「プロバイダを追加」にあります。",
+    "ko": "‘제공업체’에는 사용 중이거나 설정한 제공업체가 표시됩니다. 하나를 열어 키와 주소를 입력하고, 테스트하거나 제거할 수 있습니다. 나머지는 ‘제공업체 추가’에 있습니다.",
+    "es": "Proveedores muestra los que usas o has configurado: abre uno para introducir su clave y su dirección, probarlo o quitarlo. Los demás están en Añadir proveedor.",
+    "pt": "Provedores mostra os que você usa ou configurou: abra um para informar a chave e o endereço, testá-lo ou removê-lo. Os outros ficam em Adicionar provedor.",
+    "ru": "В «Провайдерах» — те, что вы используете или настроили: откройте любой, чтобы ввести ключ и адрес, проверить его или удалить. Остальные — в пункте «Добавить провайдера».",
+    "fr": "Fournisseurs liste ceux que vous utilisez ou avez configurés : ouvrez-en un pour saisir sa clé et son adresse, le tester ou le retirer. Les autres sont sous Ajouter un fournisseur.",
+    "de": "Unter „Anbieter“ stehen die, die du nutzt oder eingerichtet hast: Öffne einen, um Schlüssel und Adresse einzugeben, ihn zu testen oder zu entfernen. Die übrigen stehen unter „Anbieter hinzufügen“."
+  },
+  "Your voice": {
+    "ja": "あなたの声",
+    "ko": "내 목소리",
+    "es": "Tu voz",
+    "pt": "Sua voz",
+    "ru": "Ваш голос",
+    "fr": "Votre voix",
+    "de": "Deine Stimme"
+  },
+  "At the cursor": {
+    "ja": "カーソル位置",
+    "ko": "커서 위치",
+    "es": "En el cursor",
+    "pt": "No cursor",
+    "ru": "У курсора",
+    "fr": "Au curseur",
+    "de": "Am Cursor"
   },
   "Providers": {
     "ja": "プロバイダ",
@@ -11254,6 +11326,51 @@ extension Translations {
     "ru": "Всегда писать правильно",
     "fr": "Toujours l’écrire correctement",
     "de": "Immer richtig schreiben"
+  },
+  "always right": {
+    "ja": "必ず正しく",
+    "ko": "항상 정확히",
+    "es": "siempre bien",
+    "pt": "sempre certo",
+    "ru": "всегда верно",
+    "fr": "toujours juste",
+    "de": "immer richtig"
+  },
+  "Heard": {
+    "ja": "聞こえた言葉",
+    "ko": "들린 말",
+    "es": "Oído",
+    "pt": "Ouvido",
+    "ru": "Услышано",
+    "fr": "Entendu",
+    "de": "Gehört"
+  },
+  "Written": {
+    "ja": "書いた文字",
+    "ko": "적은 글",
+    "es": "Escrito",
+    "pt": "Escrito",
+    "ru": "Записано",
+    "fr": "Écrit",
+    "de": "Geschrieben"
+  },
+  "ask cloud to open the pull request on get hub": {
+    "ja": "クロードにギットハブでプルリクエストを開いてもらって",
+    "ko": "클로드한테 깃 허브에 풀 리퀘스트 열어 달라고 해 줘",
+    "es": "pídele a cloud que abra la pull request en get hub",
+    "pt": "pede pro cloud abrir o pull request no get hub",
+    "ru": "попроси клода открыть пул-реквест на гитхабе",
+    "fr": "demande à claude d’ouvrir la pull request sur guitte hub",
+    "de": "bitte cloud den pull request auf get hub zu öffnen"
+  },
+  "Ask Claude to open the pull request on GitHub.": {
+    "ja": "Claude に GitHub でプルリクエストを開いてもらって。",
+    "ko": "Claude한테 GitHub에 풀 리퀘스트 열어 달라고 해 줘.",
+    "es": "Pídele a Claude que abra la pull request en GitHub.",
+    "pt": "Pede pro Claude abrir o pull request no GitHub.",
+    "ru": "Попроси Claude открыть пул-реквест на GitHub.",
+    "fr": "Demande à Claude d’ouvrir la pull request sur GitHub.",
+    "de": "Bitte Claude, den Pull Request auf GitHub zu öffnen."
   },
   "Always get “{0}” right": {
     "ja": "「{0}」を必ず正しく書く",

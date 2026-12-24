@@ -41,8 +41,8 @@ enum SettingsPage: String, CaseIterable, Identifiable {
     }
 
     /// How the page lays its sections out (WO-101): two columns where its two halves are peers, else one column of at
-    /// most `Sheet.singlePageMax`, centred; on a tab (`isTab`) it's as wide as the head over it. Home and History lay
-    /// themselves out.
+    /// most `Sheet.singlePageMax`, centred; on a tab (`isTab`) it's as wide as the head over it, and Words and AI providers
+    /// put their sections in pairs there (`SheetPairs`). Home and History lay themselves out.
     enum Layout { case own, twoColumn, single }
 
     var layout: Layout {

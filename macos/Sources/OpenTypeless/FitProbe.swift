@@ -448,6 +448,7 @@ private struct FitProbeModifier: ViewModifier {
     let text: String
     /// nil: the font the text inherits (the HUD's notices take theirs from the capsule).
     let style: TextStyle?
+    let numeric: Bool
     let expected: Bool
     @State private var token = FitProbe.Token()
     /// The page or step the text is part of (WO-126), nil outside one.
@@ -479,7 +480,7 @@ private struct FitProbeModifier: ViewModifier {
 
     @ViewBuilder private func styled(_ text: Text) -> some View {
         if let style = self.style {
-            text.textStyle(style)
+            text.textStyle(style, numeric: self.numeric)
         } else {
             text
         }
@@ -554,10 +555,11 @@ extension View {
     /// Records whether this text, `text` in `style`, is cut off or broken inside a word in a snapshot (`FitProbe`).
     /// Put it after the text's own line limit and `fixedSize`, and before any `layoutPriority`. Outside a snapshot run it
     /// changes nothing. `style` nil: the font the text inherits. `expected`: the text is meant to be cut (a dictation's
-    /// preview), so a trim is listed apart and a word break isn't reported.
-    @ViewBuilder func fitProbe(_ text: String, _ style: TextStyle?, expected: Bool = false) -> some View {
+    /// preview), so a trim is listed apart and a word break isn't reported. `numeric`: as the text's own `.textStyle`; without
+    /// it a time in figures of one width was measured with a wider 4, and said to be cut off at some hours of the day.
+    @ViewBuilder func fitProbe(_ text: String, _ style: TextStyle?, numeric: Bool = false, expected: Bool = false) -> some View {
         if FitProbe.recording {
-            modifier(FitProbeModifier(text: text, style: style, expected: expected))
+            modifier(FitProbeModifier(text: text, style: style, numeric: numeric, expected: expected))
         } else {
             self
         }

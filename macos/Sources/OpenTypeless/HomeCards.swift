@@ -206,7 +206,7 @@ private struct RecentRow: View {
         VStack(alignment: .trailing, spacing: 0) {
             Text(record.date.shortStamp)
                 .textStyle(.detail, numeric: true)
-                .fitProbe(record.date.shortStamp, .detail)
+                .fitProbe(record.date.shortStamp, .detail, numeric: true)
             Text(made ?? record.duration.durationLabel)
                 .textStyle(.detail, numeric: true)
                 .truncationMode(.tail)
@@ -274,7 +274,7 @@ struct ActivityCard: View {
             .textStyle(.detail, numeric: true)
             .foregroundStyle(Sheet.secondary)
             .lineLimit(1)
-            .fitProbe(text, .detail)
+            .fitProbe(text, .detail, numeric: true)
     }
 
     private func speedRow(_ all: UsageTotals) -> some View {

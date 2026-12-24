@@ -64,7 +64,7 @@ struct StylePage: View {
                     if wide || part == .words { words(most: Self.listMost(outer.size.height)) }
                     if wide {
                         CardSection(title: L("你", "You"), fills: true) { YouCard(settings: settings) }
-                    } else if part == .you {
+                    } else if part == .style {
                         SheetPanel { YouCard(settings: settings) }
                     }
                 }

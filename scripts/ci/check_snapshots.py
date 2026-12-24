@@ -1138,6 +1138,9 @@ PROMPT_MARK = "prompt"
 # A "?" beside a title (WO-223): one was 1.4:1.
 HELP_MIN = 3
 HELP_MARK = "help"
+# ...but not in a picture of something open over the page (a sheet, a menu, the model picker): it covers and dims the page's "?"s,
+# which the page's own pictures show.
+HELP_COVERED = ("general-sync-kept-*.png", "keys-mode-model-picker-*.png", "keys-new-mode-*.png")
 # Texts drawn on one line (WO-223): the pictures, what's in the text, and the most points or DIPs its rectangle is tall. A
 # caption's line is 14 (macOS) or 16 (Windows), a row title's 17 or 20: between one line of it and two.
 ONE_LINE = (
@@ -1279,9 +1282,12 @@ def drawn_contrast(image, band):
 
 
 def contrast_results(directory, mark=PROMPT_MARK):
-    """WO-223: [(picture, text, contrast)] for each prompt, or "?", `textrects.txt` has in a picture of `directory`."""
+    """WO-223: [(picture, text, contrast)] for each prompt, or "?", `textrects.txt` has in a picture of `directory`;
+    no "?" of a HELP_COVERED one."""
     results = []
     for picture, texts in read_text_rects(directory, mark).items():
+        if mark == HELP_MARK and any(fnmatch.fnmatch(picture, pattern) for pattern in HELP_COVERED):
+            continue
         try:
             with Image.open(Path(directory) / picture) as opened:
                 image = opened.convert("RGB")

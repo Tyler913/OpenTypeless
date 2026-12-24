@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import sys
 import subprocess
 import tempfile
@@ -1750,6 +1751,11 @@ class InkChecks(unittest.TestCase):
                 draw(folder, light, ink, ink, mark="\thelp")
                 self.assertEqual(len(check_snapshots.help_errors(folder)), count, ink)
                 self.assertEqual(check_snapshots.prompt_errors(folder), [])
+            # The last one's too faint, but not where a sheet or a menu lies over the page.
+            for picture, count in (("general-sync-on-en.png", 1), ("general-sync-kept-en.png", 0), ("keys-new-mode-en.png", 0)):
+                shutil.copy(folder / "default-en-style.png", folder / picture)
+                (folder / "textrects.txt").write_text(f"{picture}\t? Links\t10\t15\t70\t30\t200\t100\thelp\n", encoding="utf-8")
+                self.assertEqual(len(check_snapshots.help_errors(folder)), count, picture)
         # The run's summary has the values.
         text = run_snapshots.prompt_report([("de-dark", [("a.png", "Mira", 5.94), ("b.png", "Mira", 5.86)], [("a.png", "? Words", 3.24)]),
                                             ("live", [], [])], "macOS")

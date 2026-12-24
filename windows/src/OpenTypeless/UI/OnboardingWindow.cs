@@ -921,7 +921,7 @@ public sealed class OnboardingWindow : Window
         var heading = Ui.Text(L("示例", "Example"), TextRole.SectionLabel, Sheet.SecondaryBrush);
         heading.Margin = new Thickness(0, Space.M, 0, 0);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(heading, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
-        var sample = new FixedModeSample();
+        var sample = new FixedModeSample(framed: false);
         sample.Show(new ModeSample(UiLines.StrengthSampleRaw, UiLines.StrengthSampleStandard));
         var card = Card.Make(new StackPanel { Children = { heading, sample } });
         card.Padding = new Thickness(Space.L, 0, Space.L, 0);

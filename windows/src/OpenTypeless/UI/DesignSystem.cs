@@ -1606,7 +1606,23 @@ public sealed class CardSection : UserControl
         Body = new SectionBody(card);
         // The title over its highlight, which reaches a little past it on every side.
         Heading = new Grid { Children = { _highlight.Fill, _title }, Margin = new Thickness(Sheet.PanelInset, 0, Sheet.PanelInset, 0) };
-        Content = new StackPanel { Spacing = Sheet.LabelGap, Children = { Heading, card, _footer } };
+        _stack = new StackPanel { Spacing = Sheet.LabelGap, Children = { Heading, card, _footer } };
+        Content = _stack;
+    }
+
+    private readonly StackPanel _stack;
+
+    /// <summary>
+    /// What stands between the title and the panel as a card of its own (a mode's <see cref="Stage"/>), <see cref="Space.L"/> over
+    /// the panel. Set once.
+    /// </summary>
+    internal FrameworkElement Lead
+    {
+        set
+        {
+            value.Margin = new Thickness(0, 0, 0, Space.L - Sheet.LabelGap);
+            _stack.Children.Insert(1, value);
+        }
     }
 
     /// <summary>The section title, for landing on the section (<see cref="PageBase.Land"/>).</summary>

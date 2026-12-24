@@ -124,7 +124,7 @@ internal sealed class ModeEditor : UserControl
         // What it does.
         var text = new CardSection { Title = ModePage.Does };
         _starterSample = ModeSamples.Starter(mode);
-        text.Body.Add(_sample);
+        text.Lead = _sample;
         var nameRow = new CardRow
         {
             Title = L("名称", "Name"),

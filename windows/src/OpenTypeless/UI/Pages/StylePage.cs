@@ -36,13 +36,19 @@ public sealed class StylePage : PageBase
     /// </summary>
     private readonly Border _addField = new();
     private StackPanel? _addRow;
-    /// <summary>How many terms the vocabulary holds, with Import and Export, under the list.</summary>
-    private CardRow? _countRow;
+    /// <summary>How many terms the vocabulary holds, where the segments stand from <see cref="WordList.SegmentsFrom"/> on.</summary>
+    private readonly TextBlock _count = Ui.Text("", TextRole.Detail, Sheet.SecondaryBrush);
+    /// <summary>How many learned words aren't in the vocabulary, under the field.</summary>
+    private readonly TextBlock _notInUse = Ui.Text("", TextRole.Detail, Sheet.SecondaryBrush, wrap: true);
+    /// <summary>The halves built (4.0): both where they stand beside each other, else the page's own.</summary>
+    private bool _hasWords, _hasYou;
+    private readonly StackPanel _wordsHalf = new() { Spacing = Space.XL };
+    private readonly StackPanel _youHalf = new() { Spacing = Space.XL };
     /// <summary>
-    /// The words, newest first, bounded (WO-51; up to about twelve rows, since the page has one such list now) and
-    /// filtered by what's typed in the field.
+    /// The words, newest first, bounded (WO-51; about nine rows, so Snippets shows under it, 4.0) and filtered by what's typed
+    /// in the field.
     /// </summary>
-    private readonly BoundedList _terms = new(null, BoundedList.TallMaxHeight) { Resources = StarResources() };
+    private readonly BoundedList _terms = new(null) { Resources = StarResources() };
     /// <summary>The words of the page as last drawn, all segments' (<see cref="WordList.Rows"/>).</summary>
     private List<WordList.Row> _words = [];
     /// <summary>All, Learned and Replacements, from <see cref="WordList.SegmentsFrom"/> words on.</summary>
@@ -57,10 +63,8 @@ public sealed class StylePage : PageBase
     };
     /// <summary>What a term typed in couldn't go in for (too long, the vocabulary full), under the field.</summary>
     private readonly TextBlock _vocabularyMessage = Ui.Text("", TextRole.Detail, Sheet.SecondaryBrush, wrap: true);
-    private readonly DropDownButton _export = new();
-    private readonly TextBlock _exportLabel = Ui.Text(L("导出", "Export"), TextRole.Body);
-    /// <summary>A tray-out arrow, as macOS' square.and.arrow.up (round-9b judge: Glyphs.Export read as a Tab key).</summary>
-    private readonly FontIcon _exportIcon = Ui.Icon(Glyphs.Upload, IconSize.Regular);
+    private Button? _export;
+    private readonly TextBlock _exportLabel = Ui.Text(L("导出", "Export"), TextRole.Detail, Sheet.SecondaryBrush);
     private readonly CardSection _snippets = new()
     {
         Title = L("快捷短语", "Snippets"),
@@ -79,12 +83,12 @@ public sealed class StylePage : PageBase
     /// Learning how the user writes: the switch, the note (learned, or edited by hand), and Learn now and Clear. Why a run
     /// gave no new note shows under the section until the next one.
     /// </summary>
-    private readonly CardSection _style = new() { Title = L("写作风格", "Writing style") };
     private TextBox? _styleNote;
     /// <summary>The note and its buttons, under the switch and set in to its title, shown while learning is on; null on Words.</summary>
     private StackPanel? _styleDetails;
-    private readonly Button _learnNow = new() { Content = L("立即学习", "Learn now") };
-    private readonly Button _clearStyle = new() { Content = L("清除", "Clear") };
+    private readonly TextBlock _styleProblem = Ui.Text("", TextRole.Detail, Sheet.SecondaryBrush, wrap: true);
+    private readonly Button _learnNow = Sheet.Link(L("立即学习", "Learn now"), () => StyleLearner.Shared.LearnNow());
+    private readonly Button _clearStyle = Sheet.Link(L("清除", "Clear"), () => StyleLearner.Shared.Clear());
     private readonly ProgressRing _learning = new() { IsActive = true, Width = 16, Height = 16, VerticalAlignment = VerticalAlignment.Center };
 
     /// <summary>
@@ -113,9 +117,10 @@ public sealed class StylePage : PageBase
 
     /// <param name="window">The settings window.</param>
     /// <param name="part">
-    /// Which of the two pages Vocabulary &amp; Style became (WO-100): <see cref="SettingsPage.Words"/> (Vocabulary with
-    /// what it learned, Snippets) or <see cref="SettingsPage.You"/> (the strength in a row that opens its home, About me, Writing style,
-    /// Clean-up preferences). Each is one column (WO-101), its bounded lists at full width.
+    /// The page asked for: <see cref="SettingsPage.Words"/> (the stage, Vocabulary with what it learned, Snippets) or
+    /// <see cref="SettingsPage.You"/> (About me, Writing style, Clean-up preferences on one card). Where there's room both stand
+    /// beside each other (4.0, <see cref="PageBase.ShowsBothHalves"/>), whichever was asked for; else the one asked for alone,
+    /// the head's tabs choosing.
     /// </param>
     public StylePage(SettingsWindow window, SettingsPage part) : base(part)
     {
@@ -132,91 +137,102 @@ public sealed class StylePage : PageBase
             _draftExpansion = snippetSample.Expansion;
             _showsVariables = true;
         }
-        // The removals' Undo keys where the lists are.
-        if (part == SettingsPage.Words) _undo.AttachKeys(this);
         _undo.Undone += OnUndone;
 
-        // WO-100: the words (Vocabulary with its field, words, import and export and the two ways spelling is picked up;
-        // Snippets), or how it's written (the clean-up strength in a row that opens Dictate's page (WO-194), About me (WO-186),
-        // Writing style, Clean-up preferences), one under the other (WO-101). Translation is a mode, on Modes. As on macOS.
-        // Only its own part is built (WO-215): Style made the rows of every word, and Words the fields of Style.
-        if (part == SettingsPage.Words) BuildWords();
-        else BuildStyle();
+        // Only what's shown is built (WO-215): You made the rows of every word, and Words the fields of You.
+        var columns = new SheetColumns { RightWidth = YouWidth };
+        columns.Left.Add(_wordsHalf);
+        columns.Right.Add(_youHalf);
+        Body.Children.Add(_stageHolder);
+        UseColumns(columns);
+        // The page takes the room the one before it had; as the window is resized, both halves or the one asked for.
+        ShowHalves(ShowsBothHalves(SettingsPlace.Words, window.PageWidth));
+        SizeChanged += (_, e) => ShowHalves(ShowsBothHalves(SettingsPlace.Words, e.NewSize.Width));
 
         _settings.PropertyChanged += OnSettingsChanged;
         StyleLearner.Shared.Changed += OnStyleChanged;
     }
 
+    /// <summary>You's card beside the words (4.0), as drawn.</summary>
+    private const double YouWidth = 332;
+
+    /// <summary>Where the stage goes: over the words, not over You alone.</summary>
+    private readonly ContentControl _stageHolder = new() { IsTabStop = false, HorizontalContentAlignment = HorizontalAlignment.Stretch };
+
+    /// <summary>Both halves beside each other, or the one the page was asked for; each is built when it's first shown.</summary>
+    private void ShowHalves(bool both)
+    {
+        var (words, you) = (both || PageId == SettingsPage.Words, both || PageId == SettingsPage.You);
+        if (words && !_hasWords) BuildWords();
+        if (you && !_hasYou) BuildYou();
+        _wordsHalf.Visibility = _stageHolder.Visibility = words ? Visibility.Visible : Visibility.Collapsed;
+        _youHalf.Visibility = you ? Visibility.Visible : Visibility.Collapsed;
+    }
+
     private void BuildWords()
     {
-        _countRow = new CardRow { Glyph = Glyphs.Dictionary, Title = TermCount(0), Trailing = TransferButtons() };
+        _hasWords = true;
+        // The removals' Undo keys, once the lists are here.
+        _undo.AttachKeys(this);
+        _stageHolder.Content = WordsStage.Make();
+        _vocabulary.Accessory = TransferButtons();
         VocabularyEditor();
+        _count.VerticalAlignment = VerticalAlignment.Center;
         _nothing.VerticalAlignment = VerticalAlignment.Center;
         _nothingRow.Children.Add(_nothing);
-        foreach (var row in new UIElement[] { _addRow!, _terms, _nothingRow, _vocabularyFoot, _countRow, CursorContextRow(), LearnRow() })
+        foreach (var row in new UIElement[] { _addRow!, _terms, _nothingRow, _vocabularyFoot, new PairLine(LearnRow(), CursorContextRow()) })
             _vocabulary.Body.Add(row);
         RenderTerms();
         RenderSnippets();
-        Body.Children.Add(_vocabulary);
-        Body.Children.Add(_snippets);
+        _wordsHalf.Children.Add(_vocabulary);
+        _wordsHalf.Children.Add(_snippets);
     }
 
-    private void BuildStyle()
+    /// <summary>
+    /// You (4.0): one card with About me (WO-186), Writing style and Clean-up preferences, a hairline between them. The clean-up
+    /// strength's one home is Dictate's page in Modes.
+    /// </summary>
+    private void BuildYou()
     {
-        var preferences = new CardSection { Title = L("整理偏好（可选）", "Clean-up preferences (optional)") };
-        // The field on the sheet's control fill (round 11; round 9 drew it as a sheet of paper on its card), short while
-        // it's empty and not being typed in, with examples under it as chips that add their line. As on macOS.
-        var instructions = Editor(_settings.ExtraInstructions, 120,
+        _hasYou = true;
+        // The field on the sheet's control fill (round 11), short while it's empty and not being typed in, with examples under
+        // it as chips that add their line. As on macOS.
+        var instructions = Editor(_settings.ExtraInstructions, 96,
                                   L("你自己的整理规则，每行一条", "Your own rules for clean-up, one per line"),
                                   text => _settings.ExtraInstructions = text, collapsedHeight: 40);
-        preferences.Body.Add(new StackPanel
-        {
-            Spacing = Space.M, Padding = new Thickness(0, Space.M, 0, Space.M),
-            Children = { instructions, InstructionExamples(instructions) },
-        });
+        var preferences = L("整理偏好（可选）", "Clean-up preferences (optional)");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(instructions, preferences);
 
         // Writing style: the note and its buttons show while the switch is on.
+        var learnTitle = L("学习我的写作风格", "Learn my writing style");
         var learnStyle = new ToggleSwitch { IsOn = _settings.LearnStyle, OnContent = "", OffContent = "", MinWidth = 0 };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(learnStyle, learnTitle);
+        LandingRow.Set(learnStyle, learnTitle);
         learnStyle.Toggled += (_, _) =>
         {
             _settings.LearnStyle = learnStyle.IsOn;
             if (!learnStyle.IsOn) StyleLearner.Shared.SwitchedOff();
             UpdateStyle();
         };
-        var learnRow = new CardRow
-        {
-            // A pen, not "Aa" (round-9 judge: the type metaphors read as font settings); macOS: pencil.and.scribble.
-            Glyph = Glyphs.Edit, Title = L("学习我的写作风格", "Learn my writing style"),
-            Help = L("根据历史记录里最近的听写和你粘贴后自己改过的文字，总结你的标点、大小写、中英混排、数字格式和语气习惯，写成几行说明，整理时照着做。每听写 50 次自动更新一次，也可以随时点「立即学习」。只学写法，不学内容。这些文字只发给你自己设置的文字整理服务商，费用计入花费。你手动改过的说明不会被自动更新覆盖。关闭后不再学习也不再使用，为此保存的修改记录会删除；说明会保留，点「清除」才会清空。",
-                     "Your recent dictations in History, and the changes you make after a paste, are summed up in a few lines about your punctuation, capitalisation, mixing of languages, number formats and tone, and clean-up follows them. It's updated every 50 dictations, or whenever you press Learn Now. Only how you write is learned, never what you write about. The texts go only to your own clean-up provider, and the request counts toward your spend. A note you've edited isn't replaced automatically. Turned off, nothing is learned or used and the changes kept for it are deleted; the note stays until you press Clear."),
-            Trailing = learnStyle,
-        };
-        _styleNote = Editor(_settings.StyleNote, 120, L("学到的写作习惯会显示在这里，你也可以自己修改。",
-                                                        "What's learned about how you write shows here. You can edit it too."),
+        _styleNote = Editor(_settings.StyleNote, 96, L("学到的写作习惯会显示在这里，你也可以自己修改。",
+                                                       "What's learned about how you write shows here. You can edit it too."),
                             text => _settings.StyleNote = text);
-        _learnNow.Click += (_, _) => StyleLearner.Shared.LearnNow();
-        _clearStyle.Click += (_, _) => StyleLearner.Shared.Clear();
-        // The note and its buttons belong to the switch above them: no line between, set in by the sheet's fold indent
-        // (round 11; round 9 set them in to the title, 48).
-        _styleDetails = new StackPanel
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_styleNote, learnTitle);
+        var actions = new StackPanel
         {
-            Spacing = Space.S, Padding = new Thickness(Sheet.FoldIndent, 0, 0, Space.M),
-            Children =
-            {
-                _styleNote,
-                new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S, Children = { _learnNow, _clearStyle, _learning } },
-            },
+            Orientation = Orientation.Horizontal, Spacing = Space.L, HorizontalAlignment = HorizontalAlignment.Right,
+            Children = { _learning, _learnNow, _clearStyle },
         };
-        _style.Body.Add(new StackPanel { Children = { learnRow, _styleDetails } });
+        _styleDetails = new StackPanel { Spacing = Space.XS, Children = { _styleNote, actions, _styleProblem } };
         UpdateStyle();
 
-        var strength = new CardSection { Title = UiLines.AiCleanUp };
-        ShowStrength();
-        strength.Body.Add(_strengthRow);
-        Body.Children.Add(strength);
-        Body.Children.Add(new AboutMeCard().Section);
-        Body.Children.Add(_style);
-        Body.Children.Add(preferences);
+        var card = new CardSection { Title = L("你", "You") };
+        card.Body.Add(new AboutMeCard().Part);
+        card.Body.Add(new CardPart(L("写作风格", "Writing style"), _styleDetails, title: learnTitle, trailing: learnStyle,
+            help: L("根据历史记录里最近的听写和你粘贴后自己改过的文字，总结你的标点、大小写、中英混排、数字格式和语气习惯，写成几行说明，整理时照着做。每听写 50 次自动更新一次，也可以随时点「立即学习」。只学写法，不学内容。这些文字只发给你自己设置的文字整理服务商，费用计入花费。你手动改过的说明不会被自动更新覆盖。关闭后不再学习也不再使用，为此保存的修改记录会删除；说明会保留，点「清除」才会清空。",
+                    "Your recent dictations in History, and the changes you make after a paste, are summed up in a few lines about your punctuation, capitalisation, mixing of languages, number formats and tone, and clean-up follows them. It's updated every 50 dictations, or whenever you press Learn Now. Only how you write is learned, never what you write about. The texts go only to your own clean-up provider, and the request counts toward your spend. A note you've edited isn't replaced automatically. Turned off, nothing is learned or used and the changes kept for it are deleted; the note stays until you press Clear.")));
+        card.Body.Add(new CardPart(preferences, new StackPanel { Spacing = Space.M, Children = { instructions, InstructionExamples(instructions) } }));
+        _youHalf.Children.Add(card);
     }
 
     /// <summary>Shows the note and its buttons while learning is on, what's under way, and why the last run gave no note.</summary>
@@ -229,7 +245,9 @@ public sealed class StylePage : PageBase
         _learnNow.IsEnabled = !learner.IsLearning;
         _clearStyle.IsEnabled = !learner.IsLearning && _settings.StyleNote.Length > 0;
         _learning.Visibility = learner.IsLearning ? Visibility.Visible : Visibility.Collapsed;
-        _style.Footer = on ? learner.Problem : null;
+        var problem = on ? learner.Problem : null;
+        _styleProblem.Text = problem ?? "";
+        _styleProblem.Visibility = string.IsNullOrEmpty(problem) ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private void OnStyleChanged() => DispatcherQueue.TryEnqueue(UpdateStyle);
@@ -257,14 +275,10 @@ public sealed class StylePage : PageBase
                     UpdateStyle();
                 });
                 break;
-            case nameof(AppSettings.PolishStrength) when _styleDetails != null:
-                // The panel changes it too.
-                DispatcherQueue.TryEnqueue(ShowStrength);
-                break;
             case nameof(AppSettings.Vocabulary) or nameof(AppSettings.LearnedTerms) or nameof(AppSettings.StarredWords):
                 // A term was added, removed, learned, forgotten or given a star: show the rows again (the add field keeps its text).
                 // Not when they're drawn already (a removal here draws them at once): the focus stays where it went.
-                DispatcherQueue.TryEnqueue(() => { if (_countRow != null && TermsSignature() != _drawnTerms) RenderTerms(); });
+                DispatcherQueue.TryEnqueue(() => { if (_hasWords && TermsSignature() != _drawnTerms) RenderTerms(); });
                 break;
         }
     }
@@ -352,14 +366,21 @@ public sealed class StylePage : PageBase
             }
         };
         _vocabularyMessage.Visibility = Visibility.Collapsed;
-        _segments.Margin = new Thickness(0, Space.XS, 0, 0);
         // The first row: a sheet row's padding and height, the field across it.
         _addRow = new StackPanel
         {
             Spacing = Space.XS,
             Padding = new Thickness(0, Sheet.RowVerticalPadding, 0, Sheet.RowVerticalPadding), // spacing-exempt: the sheet's 5
             MinHeight = Sheet.RowMinHeight,
-            Children = { _addField, _vocabularyMessage, _segments },
+            // The field keeps room for its prompt, the plus and its padding beside the segments.
+            Children =
+            {
+                new FindLine(TextFit.Width(Ui.Text("", TextRole.Body), _addTerm.PlaceholderText) + IconSize.Small + Space.S + 2 * Space.M + Space.S)
+                {
+                    Children = { _addField, _segments },
+                },
+                _vocabularyMessage, _notInUse,
+            },
         };
     }
 
@@ -443,8 +464,8 @@ public sealed class StylePage : PageBase
     /// </summary>
     private void OnUndone(string list)
     {
-        // Style shows neither list.
-        if (_countRow == null) return;
+        // You shows neither list.
+        if (!_hasWords) return;
         // The focus goes to the row brought back (WO-83).
         if (_undo.LastUndoneKey is { } key) _refocus = new Refocus(list, 0, key, UndoFoot.HowFocused(null, XamlRoot));
         switch (list)
@@ -460,17 +481,16 @@ public sealed class StylePage : PageBase
     /// </summary>
     private void RenderTerms()
     {
-        if (_countRow == null) return; // Style's part of the page
+        if (!_hasWords) return; // You alone
         var vocabulary = _settings.VocabularyList;
         _drawnTerms = TermsSignature();
         _words = WordList.Rows(vocabulary, _settings.LearnedTerms, _settings.StarredWords);
         // The number the segment All says (WO-190: the vocabulary's own count left out a learned word it doesn't hold).
         var (count, notInUse) = WordList.Count(_words);
-        _countRow.Title = TermCount(count);
-        // With no words at all, what will stand here (WO-210).
-        _countRow.Subtitle = count == 0 ? L("你添加的词，以及从你的修改里学到的词，都会列在这里。", "The words you add, and those learned from your corrections, are listed here.")
-            : notInUse == 0 ? null : L($"{notInUse} 个没有在用", $"{notInUse} not in use");
-        _export.IsEnabled = vocabulary.Count > 0;
+        _count.Text = count == 0 ? "" : TermCount(count);
+        _notInUse.Text = notInUse == 0 ? "" : L($"{notInUse} 个没有在用", $"{notInUse} not in use");
+        _notInUse.Visibility = notInUse == 0 ? Visibility.Collapsed : Visibility.Visible;
+        if (_export != null) _export.IsEnabled = vocabulary.Count > 0;
         if (_words.Count >= WordList.SegmentsFrom)
         {
             var filters = Enum.GetValues<WordFilter>();
@@ -488,8 +508,9 @@ public sealed class StylePage : PageBase
         else
         {
             _filter = WordFilter.All;
-            _segments.Child = null;
-            _segments.Visibility = Visibility.Collapsed;
+            // Too few to choose from: how many there are.
+            _segments.Child = _count;
+            _segments.Visibility = count == 0 ? Visibility.Collapsed : Visibility.Visible;
         }
         DrawTerms();
         RefocusTerm();
@@ -513,7 +534,7 @@ public sealed class StylePage : PageBase
             string.Join("\n", [row.Term, row.Replaces ?? "", TermLine(row) ?? "", row.IsMissing ? "missing" : "",
                                row.IsStarred ? "starred" : hasStarRoom ? "" : "no star left",
                                .. row.Learned == null ? [] : replaced[row.Term.ToLowerInvariant()]]),
-            row.Replaces == null && row.Learned == null ? Sheet.RowMinHeight : TermHeightWithLine,
+            WordRow.RowHeight,
             free => TermRow(free, row, pairs, hasStarRoom))
         {
             Reuses = true,
@@ -521,9 +542,6 @@ public sealed class StylePage : PageBase
         }).ToList());
         FilterTerms();
     }
-
-    /// <summary>About how tall a word's row is with a line under the word, until it's made.</summary>
-    private const double TermHeightWithLine = 52;
 
     /// <summary>Shows the rows like what's typed, or says that there are none and what Enter does then. All a keystroke does: one search of the words, and which rows show.</summary>
     private void FilterTerms()
@@ -534,11 +552,13 @@ public sealed class StylePage : PageBase
         var any = _shownTerms.Count > 0;
         // Without a row the list leaves no line of its own behind.
         _terms.Visibility = any ? Visibility.Visible : Visibility.Collapsed;
-        _nothing.Text = any ? "" : query.Length == 0 ? L("这里还没有词", "No words here yet")
+        // With no words at all, what will stand here (WO-210).
+        _nothing.Text = any ? "" : query.Length == 0 && _words.Count == 0
+                ? L("你添加的词，以及从你的修改里学到的词，都会列在这里。", "The words you add, and those learned from your corrections, are listed here.")
+            : query.Length == 0 ? L("这里还没有词", "No words here yet")
             : WordList.Shown(_words, WordFilter.All, query).Count > 0 ? L("这里没有匹配的词", "No match here")
             : L($"没有匹配的词。按回车添加“{query}”", $"No match. Enter adds “{query}”");
-        // Nothing with no words at all: the count under the list says so.
-        _nothingRow.Visibility = any || (query.Length == 0 && _words.Count == 0) ? Visibility.Collapsed : Visibility.Visible;
+        _nothingRow.Visibility = any ? Visibility.Collapsed : Visibility.Visible;
     }
 
     /// <summary>
@@ -570,7 +590,6 @@ public sealed class StylePage : PageBase
     /// <summary>The count's title: how many terms the vocabulary holds.</summary>
     private static string TermCount(int count) => count switch
     {
-        0 => L("还没有词", "No terms yet"),
         1 => L("1 个词", "1 term"),
         _ => L($"{count} 个词", $"{count} terms"),
     };
@@ -627,6 +646,8 @@ public sealed class StylePage : PageBase
     private static string? TermLine(WordList.Row row)
     {
         var parts = new List<string>();
+        // A starred word says what its star is for, where it has nothing else to say.
+        if (row is { IsStarred: true, Replaces: null, Learned: null }) return L("总要写对", "Always right");
         if (row.Replaces is { } replaces) parts.Add(L($"替换“{replaces}”", $"replaces “{replaces}”"));
         if (row.Learned is { } learned)
         {
@@ -663,15 +684,7 @@ public sealed class StylePage : PageBase
     private StackPanel TransferButtons()
     {
         // A menu, as Export's: a word list, or what another dictation app exported (WO-62).
-        var import = new DropDownButton
-        {
-            Content = new StackPanel
-            {
-                Orientation = Orientation.Horizontal, Spacing = Space.XS,
-                // A tray-in arrow, as macOS' square.and.arrow.down (round-9b judge: Glyphs.Import read as a Tab key).
-                Children = { Ui.Icon(Glyphs.Download, IconSize.Regular), Ui.Text(L("导入", "Import"), TextRole.Body) },
-            },
-        };
+        var import = TitleLink(Ui.Text(L("导入", "Import"), TextRole.Detail, Sheet.SecondaryBrush), menu: true);
         ToolTipService.SetToolTip(import, L("从词表文件，或 Wispr Flow、VoiceInk、Aqua Voice 导出的文件添加词汇和快捷短语。保存前会先列出哪些是新的、哪些已经有了、哪些没有导入。Typeless 没有导出功能：为它准备的词表 CSV 可以当作词表文件导入。",
                                             "Add terms and snippets from a word list, or from what Wispr Flow, VoiceInk or Aqua Voice export. Before anything is saved, you see what's new, what you already have and what's left out. Typeless has no export: a word-list CSV made for it imports as a word list."));
         var wordList = new MenuFlyoutItem { Text = L("词表（CSV 或文本）…", "Word list (CSV or text)…") };
@@ -690,12 +703,39 @@ public sealed class StylePage : PageBase
         asCsv.Click += async (_, _) => await ExportVocabulary(csv: true);
         var asText = new MenuFlyoutItem { Text = L("纯文本（每行一个词）…", "Plain text (one term per line)…") };
         asText.Click += async (_, _) => await ExportVocabulary(csv: false);
-        _export.Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.XS, Children = { _exportIcon, _exportLabel } };
+        _export = TitleLink(_exportLabel, menu: true);
         _export.Flyout = new MenuFlyout { Items = { asCsv, asText } };
         _export.IsEnabled = _settings.VocabularyList.Count > 0;
 
-        // At the end of the vocabulary's first row.
-        return new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S, Children = { import, _export } };
+        // At the end of the vocabulary's title line (4.0).
+        return new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.L, Children = { import, _export } };
+    }
+
+    /// <summary>A quiet action at the end of a section's title line (4.0): its words in the secondary colour with a glyph before them, or a menu's chevron after.</summary>
+    private static Button TitleLink(TextBlock label, string? before = null, bool menu = false)
+    {
+        label.VerticalAlignment = VerticalAlignment.Center;
+        var link = Sheet.Link("", () => { });
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.XS };
+        FontIcon Mark(string glyph)
+        {
+            var mark = Ui.Icon(glyph, IconSize.Small, Sheet.SecondaryBrush);
+            mark.VerticalAlignment = VerticalAlignment.Center;
+            return mark;
+        }
+        if (before != null) row.Children.Add(Mark(before));
+        row.Children.Add(label);
+        if (menu)
+        {
+            // The font's chevron points right.
+            var chevron = Mark(Glyphs.ChevronRight);
+            chevron.RenderTransformOrigin = new Windows.Foundation.Point(0.5, 0.5);
+            chevron.RenderTransform = new RotateTransform { Angle = 90 };
+            row.Children.Add(chevron);
+        }
+        link.Content = row;
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(link, label.Text);
+        return link;
     }
 
     /// <summary>Reads the file, then asks before adding what's new to the vocabulary.</summary>
@@ -858,10 +898,8 @@ public sealed class StylePage : PageBase
                                        () => VocabularyTransfer.Data(terms, csv), L("导出失败", "Couldn't export"));
         if (!saved) return;
         _exportLabel.Text = L("已导出", "Exported");
-        Ui.SetGlyph(_exportIcon, Glyphs.CheckMark);
         await Task.Delay(1500);
         _exportLabel.Text = L("导出", "Export");
-        Ui.SetGlyph(_exportIcon, Glyphs.Upload);
     }
 
     /// <summary>The first of the two ways spelling is picked up besides the list (WO-179: the card's last rows; a Spelling section before).</summary>
@@ -892,22 +930,6 @@ public sealed class StylePage : PageBase
         };
     }
 
-    // MARK: Clean-up strength
-
-    /// <summary>
-    /// Where the strengths were until WO-194: the one chosen, on a button that opens them on Dictate's page, which comes back
-    /// here. As macOS' <c>strengthSection</c>.
-    /// </summary>
-    private void ShowStrength()
-    {
-        var title = UiLines.StrengthTitle;
-        _strengthRow.Title = title;
-        _strengthRow.Trailing = ModePage.SetElsewhere(title, _settings.PolishStrength.DisplayName(), UiLines.StrengthHome,
-            () => _window.Land(UiLines.StrengthAnchor, returningTo: new SettingsAnchor(SettingsPage.You, UiLines.AiCleanUp, title)));
-    }
-
-    private readonly CardRow _strengthRow = new();
-
     // MARK: Snippets
 
     /// <summary>
@@ -919,19 +941,27 @@ public sealed class StylePage : PageBase
         _snippets.Body.Clear();
         var snippets = _settings.Snippets;
         var addingNew = _editing is { } open && snippets.All(s => s.Id != open.Id);
-        var add = new Button { Content = L("添加快捷短语", "Add snippet"), IsEnabled = !addingNew };
+        if (_addSnippet == null)
+        {
+            _addSnippet = TitleLink(Ui.Text(L("添加快捷短语", "Add snippet"), TextRole.Detail, Sheet.SecondaryBrush), before: Glyphs.Add);
+            _addSnippet.Click += (_, _) =>
+            {
+                _undo.Edited();
+                Edit(new Snippet());
+            };
+            _snippets.Accessory = _addSnippet;
+        }
+        var add = _addSnippet;
+        add.IsEnabled = !addingNew;
         _snippetRows.Clear();
-        add.Click += (_, _) =>
+        if (snippets.Count == 0 && !addingNew)
         {
-            _undo.Edited();
-            Edit(new Snippet());
-        };
-        _snippets.Body.Add(new CardRow
-        {
-            Glyph = Glyphs.TextExpand, Title = SnippetCount(snippets.Count),
-            Subtitle = snippets.Count == 0 ? L("例如：说「我的邮箱」，插入 name@example.com", "For example, say “my email” to insert name@example.com") : null,
-            Trailing = add,
-        });
+            _snippets.Body.Add(new CardRow
+            {
+                Title = L("还没有快捷短语", "No snippets yet"),
+                Subtitle = L("例如：说「我的邮箱」，插入 name@example.com", "For example, say “my email” to insert name@example.com"),
+            });
+        }
         // WO-51: the snippets in a list that scrolls inside the panel past a few rows, with room for one open editor and a
         // search field over it once there are enough (as macOS).
         var list = new BoundedList(L("搜索快捷短语", "Search snippets"), BoundedList.TallMaxHeight);
@@ -948,7 +978,7 @@ public sealed class StylePage : PageBase
             }
             _snippetRows.Add(snippet.Id);
             // WO-208, WO-215: made as they come near what can be seen, as the words' are.
-            list.Add(new BoundedList.LazyRow(snippet.Id, "", Sheet.RowMinHeight, free => RowFor(free, snippet)) { Reuses = true }, key);
+            list.Add(new BoundedList.LazyRow(snippet.Id, "", SnippetRow.RowHeight, free => RowFor(free, snippet)) { Reuses = true }, key);
         }
         _snippets.Body.Add(list);
         _snippets.Body.Add(_snippetsFoot);
@@ -969,13 +999,8 @@ public sealed class StylePage : PageBase
         UndoFoot.FocusWhenReady(id == null ? add : (list.Make(id) as SnippetRow)?.Delete, request.How);
     }
 
-    /// <summary>The first row's title.</summary>
-    private static string SnippetCount(int count) => count switch
-    {
-        0 => L("还没有快捷短语", "No snippets yet"),
-        1 => L("1 个快捷短语", "1 snippet"),
-        _ => L($"{count} 个快捷短语", $"{count} snippets"),
-    };
+    /// <summary>Add snippet, at the end of the section's title line (4.0).</summary>
+    private Button? _addSnippet;
 
     private void Edit(Snippet snippet)
     {
@@ -1422,7 +1447,7 @@ public sealed class StylePage : PageBase
         var chips = new List<(string Example, Button Chip)>();
         foreach (var example in examples)
         {
-            var label = Ui.Text(example, TextRole.Body);
+            var label = Ui.Text(example, TextRole.Detail);
             label.VerticalAlignment = VerticalAlignment.Center;
             var plus = Ui.Icon(Glyphs.Add, IconSize.Small, Ui.Secondary);
             plus.VerticalAlignment = VerticalAlignment.Center;

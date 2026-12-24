@@ -814,16 +814,16 @@ class SnapshotChecks(unittest.TestCase):
         self.assertTrue(errors[0].startswith("default-en-modes.png: its columns are 1300 and 500 tall, 2.6× apart"), errors)
         self.assertIn(errors[0], check(self.directory, "en"))
         lines[0] = "default-en-modes.png\ttwoColumn\t0\t0"
-        lines[-1] = "default-en-settings-ai.png\tsingle\t700\t600"
+        lines[-1] = "default-en-apps.png\tsingle\t700\t600"
         write_layout(self.directory, "en", lines)
         errors = layout_errors(self.directory, "en")
         self.assertEqual(len(errors), 2, errors)
         self.assertIn("a two-column page in one column", errors[0])
-        self.assertIn("default-en-settings-ai.png: a single page laid out in two columns", errors[1])
-        write_layout(self.directory, "en", lines[1:-1] + ["default-en-settings-ai.png\ttwoColumn\t600\t500"])
+        self.assertIn("default-en-apps.png: a single page laid out in two columns", errors[1])
+        write_layout(self.directory, "en", lines[1:-1] + ["default-en-apps.png\ttwoColumn\t600\t500"])
         errors = layout_errors(self.directory, "en")
         self.assertEqual(errors, ["layout.txt: no line for default-en-modes.png",
-                                  "default-en-settings-ai.png: layout.txt says twoColumn, but the page is single"])
+                                  "default-en-apps.png: layout.txt says twoColumn, but the page is single"])
         # Another language's lines don't count for this one; a live run writes none and isn't asked.
         write_layout(self.directory, "de")
         self.assertEqual(len(layout_errors(self.directory, "en")), len(TWO_COLUMN_PAGES + SINGLE_PAGES))

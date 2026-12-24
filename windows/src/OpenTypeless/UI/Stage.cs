@@ -53,6 +53,7 @@ internal enum StageState
 internal class Stage : UserControl
 {
     private readonly TextBlock _saidLabel = Ui.Text(SaidLabel, TextRole.Detail, Sheet.SecondaryBrush);
+    private readonly TextBlock _gotLabel = Ui.Text(GotLabel, TextRole.Detail, Sheet.SecondaryBrush);
     private readonly TextBlock _hint = Ui.Text("", TextRole.Detail, Sheet.SecondaryBrush, wrap: true);
     private readonly ProgressRing _ring = new()
     {
@@ -97,12 +98,11 @@ internal class Stage : UserControl
         }
         _gotFoot = new FootPanel(_line, done, Space.L, spreads: true);
         var heading = framed ? 20 : Space.L;
-        var gotLabel = Ui.Text(GotLabel, TextRole.Detail, Sheet.SecondaryBrush);
         var sides = new StageSides(framed,
             Heading(_saidLabel, heading, framed, Bar(3, 7, Brand.VoiceFillBrush), Bar(3, 14, Brand.VoiceFillBrush), Bar(3, 10, Brand.VoiceFillBrush)),
             said,
             new FootPanel(button, _hintHolder, Space.M, spreads: false),
-            Heading(gotLabel, heading, false, Bar(2, 16, Brand.CaretBrush)),
+            Heading(_gotLabel, heading, false, Bar(2, 16, Brand.CaretBrush)),
             written,
             _gotFoot);
         if (framed)
@@ -128,6 +128,9 @@ internal class Stage : UserControl
 
     /// <summary>The name over what's said: <see cref="SaidLabel"/>, or <see cref="SelectedLabel"/>.</summary>
     public string SaidTitle { set => _saidLabel.Text = value; }
+
+    /// <summary>The name over what's written: <see cref="GotLabel"/>, or "Written" (Words).</summary>
+    public string GotTitle { set => _gotLabel.Text = value; }
 
     /// <summary>A line beside the button: what to do with this. Null: none.</summary>
     public string? Hint

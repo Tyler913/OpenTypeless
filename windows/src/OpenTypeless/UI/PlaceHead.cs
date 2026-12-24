@@ -89,7 +89,12 @@ internal sealed class PlaceHead : UserControl
             Children = { title, track },
         };
         var host = new Grid { Background = Sheet.PageBrush, Children = { line } };
-        host.SizeChanged += (_, e) => line.MaxWidth = PageBase.SheetWidth(e.NewSize.Width);
+        host.SizeChanged += (_, e) =>
+        {
+            line.MaxWidth = PageBase.SheetWidth(e.NewSize.Width);
+            // Both pages are in sight (4.0: Words and You side by side): nothing to choose.
+            track.Visibility = PageBase.ShowsBothHalves(place, e.NewSize.Width) ? Visibility.Collapsed : Visibility.Visible;
+        };
         Content = host;
         ActualThemeChanged += (_, _) => Apply();
     }

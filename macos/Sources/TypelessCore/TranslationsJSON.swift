@@ -11147,6 +11147,51 @@ extension Translations {
     "fr": "Toujours l’écrire correctement",
     "de": "Immer richtig schreiben"
   },
+  "Always right": {
+    "ja": "必ず正しく",
+    "ko": "항상 정확히",
+    "es": "Siempre bien",
+    "pt": "Sempre certo",
+    "ru": "Всегда верно",
+    "fr": "Toujours juste",
+    "de": "Immer richtig"
+  },
+  "Heard": {
+    "ja": "聞こえた言葉",
+    "ko": "들은 말",
+    "es": "Se oye",
+    "pt": "Ouvido",
+    "ru": "Услышано",
+    "fr": "Entendu",
+    "de": "Gehört"
+  },
+  "Written": {
+    "ja": "書かれる文",
+    "ko": "쓴 글",
+    "es": "Se escribe",
+    "pt": "Escrito",
+    "ru": "Записано",
+    "fr": "Écrit",
+    "de": "Geschrieben"
+  },
+  "put the draft cloud wrote into type list and send it to shavon": {
+    "ja": "クロードが書いた下書きをタイプリストに入れて、高橋さんに送って",
+    "ko": "클로드가 쓴 초안을 타입 리스트에 넣고 서현 씨에게 보내 줘",
+    "es": "pon el borrador que escribió cloud en type list y mándaselo a chioban",
+    "pt": "coloque o rascunho que o cloud escreveu no type list e mande para a chivon",
+    "ru": "положи черновик от клода в тайп лист и отправь шивон",
+    "fr": "mets le brouillon que cloud a écrit dans type list et envoie-le à chivonne",
+    "de": "leg den entwurf den cloud geschrieben hat in type list und schick ihn an schiwon"
+  },
+  "Put the draft [Claude] wrote into [Typeless] and send it to [Siobhan].": {
+    "ja": "[Claude] が書いた下書きを [Typeless] に入れて、[高梨]さんに送って。",
+    "ko": "[Claude]가 쓴 초안을 [Typeless]에 넣고 [서연] 씨에게 보내 줘.",
+    "es": "Pon el borrador que escribió [Claude] en [Typeless] y mándaselo a [Siobhan].",
+    "pt": "Coloque o rascunho que o [Claude] escreveu no [Typeless] e mande para a [Siobhan].",
+    "ru": "Положи черновик от [Claude] в [Typeless] и отправь [Siobhan].",
+    "fr": "Mets le brouillon que [Claude] a écrit dans [Typeless] et envoie-le à [Siobhan].",
+    "de": "Leg den Entwurf, den [Claude] geschrieben hat, in [Typeless] und schick ihn an [Siobhan]."
+  },
   "Always get “{0}” right": {
     "ja": "「{0}」を必ず正しく書く",
     "ko": "“{0}” 항상 정확하게 쓰기",

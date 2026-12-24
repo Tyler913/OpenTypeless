@@ -120,8 +120,8 @@ from PIL import Image, ImageChops, ImageStat
 PAGES = ("home", "modes", "words", "words-you", "apps", "settings-general", "settings-recording", "settings-ai", "history")
 # How each settings page lays out (WO-101): two columns where its halves are peers, else one. Home and History lay
 # themselves out and aren't listed.
-TWO_COLUMN_PAGES = ("modes", "settings-recording", "settings-general", "settings-ai")
-SINGLE_PAGES = ("words", "words-you", "apps")
+TWO_COLUMN_PAGES = ("modes", "words", "words-you", "settings-recording", "settings-general", "settings-ai")
+SINGLE_PAGES = ("apps",)
 LAYOUT_FILE = "layout.txt"
 COLUMN_RATIO_MAX = 2.5  # Sheet.columnRatioMax / Sheet.ColumnRatioMax
 # The cut gate's baseline (WO-100, WO-217): a picture named after a page an earlier version had is compared as each page its

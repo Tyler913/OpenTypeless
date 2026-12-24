@@ -64,11 +64,12 @@ internal static class AboutMeText
 /// <summary>
 /// Style's About me: the speaker's name, how they sign off (one line or two) and what they do, each optional and kept as it's
 /// typed (<see cref="AboutMe.Typed"/>: no control characters, cut at the field's limit), a counter from three quarters of it.
-/// The three fields are as wide as each other, so the card reads as a form. As macOS' <c>AboutMeCard</c>.
+/// The three fields are as wide as each other, so it reads as a form. A part of You's card (4.0). As macOS' <c>AboutMeCard</c>.
 /// </summary>
 internal sealed class AboutMeCard
 {
-    private const double FieldWidth = 320;
+    /// <summary>The least room for a field beside its name: an example whole in it.</summary>
+    private const double FieldLeast = 200;
     /// <summary>A line of the box's 14 px text, as WinUI sets it.</summary>
     private const double LineDips = 20;
     /// <summary>The sign-off's box is as tall as its text, from two lines to four, with its padding and its 1 px edges, then scrolls.</summary>
@@ -78,19 +79,23 @@ internal sealed class AboutMeCard
     private readonly AppSettings _settings = AppSettings.Shared;
     private readonly Dictionary<AboutMeField, TextBox> _boxes = [];
 
-    /// <summary>The section, for the page.</summary>
-    public CardSection Section { get; } = new() { Title = AboutMeText.Heading, Footer = AboutMeText.Caption };
+    /// <summary>The part, for You's card.</summary>
+    public CardPart Part { get; }
 
     public AboutMeCard()
     {
-        foreach (var field in Enum.GetValues<AboutMeField>()) Section.Body.Add(Row(field));
-        Section.Loaded += (_, _) =>
+        var form = new FormRows(FieldLeast);
+        // The work before the sign-off, whose field is the tallest.
+        foreach (var field in new[] { AboutMeField.Name, AboutMeField.Work, AboutMeField.SignOff }) AddRow(form, field);
+        var caption = Ui.Text(AboutMeText.Caption, TextRole.Detail, Sheet.SecondaryBrush, wrap: true);
+        Part = new CardPart(AboutMeText.Heading, new StackPanel { Spacing = Space.S, Children = { form, caption } });
+        Part.Loaded += (_, _) =>
         {
             _settings.PropertyChanged -= OnSettingsChanged;
             _settings.PropertyChanged += OnSettingsChanged;
             foreach (var field in Enum.GetValues<AboutMeField>()) Follow(field);
         };
-        Section.Unloaded += (_, _) => _settings.PropertyChanged -= OnSettingsChanged;
+        Part.Unloaded += (_, _) => _settings.PropertyChanged -= OnSettingsChanged;
     }
 
     private string Kept(AboutMeField field) => field switch
@@ -113,7 +118,7 @@ internal sealed class AboutMeCard
 
     private static string Typed(TextBox box) => box.Text.Replace("\r\n", "\n").Replace('\r', '\n');
 
-    private CardRow Row(AboutMeField field)
+    private void AddRow(FormRows form, AboutMeField field)
     {
         var title = AboutMeText.Title(field);
         var signOff = field == AboutMeField.SignOff;
@@ -125,10 +130,10 @@ internal sealed class AboutMeCard
             TextWrapping = signOff ? TextWrapping.Wrap : TextWrapping.NoWrap,
             Text = Kept(field),
             PlaceholderText = AboutMeText.Example(field),
-            Width = FieldWidth,
         };
         _boxes[field] = box;
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(box, title);
+        LandingRow.Set(box, title);
         FrameworkElement place = box;
         if (signOff)
         {
@@ -168,11 +173,15 @@ internal sealed class AboutMeCard
             Count();
         };
         Count();
-        return new CardRow
+        // The counter comes after the field, at its end, only near the limit.
+        Grid.SetColumn(counter, 1);
+        counter.Margin = new Thickness(Space.S, 0, 0, 0);
+        form.Children.Add(Ui.Text(title, TextRole.RowTitle, Sheet.PrimaryBrush));
+        form.Children.Add(new Grid
         {
-            Title = title,
-            Trailing = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Sheet.ControlGap, Children = { counter, place } },
-        };
+            ColumnDefinitions = { new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }, new ColumnDefinition { Width = GridLength.Auto } },
+            Children = { place, counter },
+        });
     }
 
     /// <summary>A settings file or the sync folder brought another text: shown, unless it's being typed in.</summary>
@@ -192,6 +201,6 @@ internal sealed class AboutMeCard
             nameof(AppSettings.AboutMeWork) => AboutMeField.Work,
             _ => null,
         };
-        if (field is { } changed) Section.DispatcherQueue.TryEnqueue(() => Follow(changed));
+        if (field is { } changed) Part.DispatcherQueue.TryEnqueue(() => Follow(changed));
     }
 }

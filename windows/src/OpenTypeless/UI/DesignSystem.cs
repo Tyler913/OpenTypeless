@@ -1648,6 +1648,24 @@ public sealed class CardSection : UserControl
         }
     }
 
+    /// <summary>What stands at the end of the title's line, over the rows' trailing edge (4.0: the vocabulary's Import and Export). Set once.</summary>
+    internal FrameworkElement Accessory
+    {
+        set
+        {
+            var heading = (Grid)Heading;
+            heading.ColumnSpacing = Space.M;
+            heading.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            heading.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            _title.VerticalAlignment = VerticalAlignment.Center;
+            value.VerticalAlignment = VerticalAlignment.Center;
+            // The line stays as tall as the labels beside it that have none.
+            value.Margin = new Thickness(0, -Space.S, 0, -Space.S);
+            Grid.SetColumn(value, 1);
+            heading.Children.Add(value);
+        }
+    }
+
     /// <summary>The section title, for landing on the section (<see cref="PageBase.Land"/>).</summary>
     internal FrameworkElement Heading { get; }
 

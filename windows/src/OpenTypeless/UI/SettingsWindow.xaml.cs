@@ -483,6 +483,9 @@ public sealed partial class SettingsWindow : Window
     /// <summary>Counts sidebar clicks, so only the last of several quick ones builds its page.</summary>
     private int _pageRequest;
 
+    /// <summary>The room a page has now (0 before the window is first laid out).</summary>
+    internal double PageWidth => PageHost.ActualWidth;
+
     private void ShowPage(SettingsPage page)
     {
         _pageRequest++;

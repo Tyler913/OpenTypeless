@@ -174,37 +174,3 @@ public sealed class HistoryListMemo<T>
         return shown;
     }
 }
-
-/// <summary>
-/// History's list and detail for panes a width wide (WO-114): the list 36 % of what the 16 between them leaves, within
-/// 240 and 320 (340 in a wide window, WO-99). Where the detail would get under <see cref="MinimumDetail"/>, the list
-/// narrows to <see cref="CompactList"/>; where it still would (the window's minimum), the list and the detail share the
-/// page one at a time, as Mail does at small widths: a row selected shows the detail at the panes' whole width with a
-/// back button. The same as macOS (<c>HistoryPaneLayout</c>), with shared cases in <c>testdata/history-kind-cases.json</c>.
-/// </summary>
-public static class HistoryPaneLayout
-{
-    public const double Gap = 16;
-    public const double ListShare = 0.36;
-    public const double NarrowestList = 240;
-    public const double ListWidth = 320;
-    public const double WideList = 340;
-    public const double CompactList = 220;
-    public const double MinimumDetail = 360;
-
-    /// <summary>
-    /// The list's width, and whether the two share the page one at a time (then the list's width is the panes' whole
-    /// width), and whether the panes are compact: the list narrowed, or one at a time.
-    /// </summary>
-    public readonly record struct Panes(double List, bool OneAtATime, bool Compact);
-
-    /// <summary>The panes for <paramref name="width"/>, in a wide window or not.</summary>
-    public static Panes For(double width, bool wide)
-    {
-        if (wide) return new Panes(WideList, false, false);
-        var list = Math.Clamp(Math.Round((width - Gap) * ListShare), NarrowestList, ListWidth);
-        if (width - Gap - list >= MinimumDetail) return new Panes(list, false, false);
-        if (width - Gap - CompactList >= MinimumDetail) return new Panes(CompactList, false, true);
-        return new Panes(Math.Max(0, width), true, true);
-    }
-}

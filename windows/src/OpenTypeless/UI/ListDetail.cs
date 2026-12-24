@@ -1,0 +1,175 @@
+// design-tokens: strict
+// design-spacing: strict (scripts/ci/test_design_tokens.py: padding and spacing on the 4-pt grid, Space)
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+using TypelessCore;
+using Windows.System;
+
+namespace OpenTypeless.UI;
+
+/// <summary>
+/// A list beside what's chosen in it, with a hairline between them; where there's no room for both
+/// (<see cref="ListDetailLayout"/>), one at a time: the list, or the detail alone with "‹ History" at its top-left. Then Esc,
+/// Alt+Left or the mouse's Back show the list again. History's and Modes' frame (4.0, WO-218a; History's before). As macOS'
+/// <c>ListDetail</c>. The list has its own keys (<see cref="ListView"/>); Enter on a row is the page's to pass on
+/// (<see cref="ShowDetail"/>), as a click is.
+/// </summary>
+/// <example>
+/// <code>
+/// _frame = new ListDetail(_listPane, _detailPane, SettingsPage.Modes.Title(), ListDetailLayout.Modes)
+/// {
+///     HasChoice = () => _list.SelectedItem is ModeEntry,
+///     FocusList = () => FocusSelected(FocusState.Keyboard),
+/// };
+/// _frame.InstallKeys(this);
+/// _list.Tapped += (_, e) => { if (IsInEntry(e.OriginalSource)) _frame.ShowDetail(); };
+/// // What was chosen comes in over 180 ms:
+/// _list.SelectionChanged += (_, _) => { Build(_detailPane); Motion.ShowChoice(_detailPane); };
+/// </code>
+/// </example>
+internal sealed class ListDetail : Grid
+{
+    /// <summary>In a window wider than this the page has no frame round it, and the list is its widest (WO-99). As macOS' <c>HistoryWidth</c>.</summary>
+    public const double WideWindow = 1300;
+
+    private readonly ListDetailLayout.ListWidths _widths;
+    private readonly FrameworkElement _list;
+    /// <summary>The detail, with no card round it (round 11): a hairline down its left edge parts it from the list.</summary>
+    private readonly Border _detail = new() { BorderBrush = Sheet.HairlineBrush, BorderThickness = new Thickness(1, 0, 0, 0) };
+    /// <summary>"‹ History" at the detail's top-left while it's shown alone (WO-114).</summary>
+    private readonly HyperlinkButton _back = new() { Padding = new Thickness(0), MinHeight = 0, Visibility = Visibility.Collapsed };
+    private bool _detailAlone;
+
+    /// <param name="title">The page's name, on the way back to the list.</param>
+    /// <param name="widths"><see cref="ListDetailLayout.History"/> or <see cref="ListDetailLayout.Modes"/>.</param>
+    public ListDetail(FrameworkElement list, FrameworkElement detail, string title, ListDetailLayout.ListWidths widths)
+    {
+        _list = list;
+        _widths = widths;
+        Panes = new ListDetailLayout.Panes(widths.Widest, false, false);
+        ColumnSpacing = ListDetailLayout.Gap;
+        _back.Content = Ui.Text("‹\u00A0" + title, TextRole.Body, Sheet.SecondaryBrush);
+        _back.Margin = new Thickness(Space.L, Space.S, Space.L, 0);
+        _back.HorizontalAlignment = HorizontalAlignment.Left;
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_back, title);
+        _back.Click += (_, _) => ShowList();
+        SetRow(detail, 1);
+        _detail.Child = new Grid
+        {
+            RowDefinitions = { new RowDefinition { Height = GridLength.Auto }, new RowDefinition { Height = new GridLength(1, GridUnitType.Star) } },
+            Children = { _back, detail },
+        };
+        ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(widths.Widest) });
+        ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        Children.Add(list);
+        SetColumn(_detail, 1);
+        Children.Add(_detail);
+        // The list follows the panes' width (only the columns change, not the panes, so this doesn't loop, and only where the
+        // layout is another, WO-197).
+        SizeChanged += (_, e) => Apply(e.NewSize.Width);
+    }
+
+    /// <summary>The panes as the width last laid them out.</summary>
+    public ListDetailLayout.Panes Panes { get; private set; }
+
+    /// <summary>Told as the panes become compact, or are no longer (History's bar then docks under its text).</summary>
+    public Action<bool>? CompactChanged { get; set; }
+
+    /// <summary>Whether there's something to show in the detail: with nothing chosen the list stays.</summary>
+    public Func<bool> HasChoice { get; set; } = () => true;
+
+    /// <summary>Gives the chosen row the keyboard, as the list comes back.</summary>
+    public Action? FocusList { get; set; }
+
+    /// <summary>
+    /// While they go one at a time, whether the detail is the one shown. Setting it moves no focus: for the page's start, and
+    /// what it's asked to open; <see cref="ShowDetail"/> and <see cref="ShowList"/> are for what the user does.
+    /// </summary>
+    public bool DetailAlone
+    {
+        get => _detailAlone;
+        set
+        {
+            _detailAlone = value;
+            Show();
+        }
+    }
+
+    /// <summary>One at a time: what's chosen across the whole width, the way back focused. Nothing while there's room for both.</summary>
+    public void ShowDetail()
+    {
+        if (!Panes.OneAtATime || _detailAlone || !HasChoice()) return;
+        DetailAlone = true;
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (IsLoaded && _back.Visibility == Visibility.Visible) _back.Focus(FocusState.Programmatic);
+        });
+    }
+
+    /// <summary>One at a time: back to the list, its chosen row focused.</summary>
+    public void ShowList()
+    {
+        if (!_detailAlone) return;
+        DetailAlone = false;
+        DispatcherQueue.TryEnqueue(() => FocusList?.Invoke());
+    }
+
+    /// <summary>Esc, Alt+Left and the mouse's Back, anywhere on <paramref name="page"/>, while the detail is shown alone.</summary>
+    public void InstallKeys(UIElement page)
+    {
+        page.KeyDown += (_, e) =>
+        {
+            if (!Panes.OneAtATime || !_detailAlone) return;
+            if (e.Key is not (VirtualKey.Escape or VirtualKey.GoBack)) return;
+            ShowList();
+            e.Handled = true;
+        };
+        var back = new KeyboardAccelerator { Key = VirtualKey.Left, Modifiers = VirtualKeyModifiers.Menu };
+        back.Invoked += (_, e) =>
+        {
+            if (!Panes.OneAtATime || !_detailAlone) return;
+            ShowList();
+            e.Handled = true;
+        };
+        page.KeyboardAccelerators.Add(back);
+    }
+
+    /// <summary>Lays the panes out for <paramref name="width"/>: the list at its width beside the detail, or one of them across it.</summary>
+    private void Apply(double width)
+    {
+        var panes = ListDetailLayout.For(width, XamlRoot is { } root && root.Size.Width > WideWindow, _widths);
+        var compactChanged = panes.Compact != Panes.Compact;
+        Panes = panes;
+        Show();
+        if (compactChanged) CompactChanged?.Invoke(panes.Compact);
+    }
+
+    /// <summary>Shows the panes as <see cref="Panes"/> and <see cref="DetailAlone"/> say.</summary>
+    private void Show()
+    {
+        var alone = Panes.OneAtATime;
+        var detailOnly = alone && _detailAlone;
+        var listOnly = alone && !_detailAlone;
+        // At the ordinary widths a list that's a share of the panes is the grid's own to work out (WO-197), as ListDetailLayout
+        // does: a width set here, after the panes were laid out, laid a long dictation out twice at each step of a resize.
+        var shares = _widths.Share > 0 && !alone && !Panes.Compact && Panes.List <= _widths.Widest;
+        var listColumn = shares ? new GridLength(_widths.Share, GridUnitType.Star)
+            : !alone ? new GridLength(Panes.List) : detailOnly ? new GridLength(0) : new GridLength(1, GridUnitType.Star);
+        var detailColumn = listOnly ? new GridLength(0) : new GridLength(shares ? 1 - _widths.Share : 1, GridUnitType.Star);
+        var least = shares ? _widths.Narrowest : 0;
+        var most = shares ? _widths.Widest : double.PositiveInfinity;
+        var (first, second) = (ColumnDefinitions[0], ColumnDefinitions[1]);
+        if (first.MinWidth != least) first.MinWidth = least;
+        if (first.MaxWidth != most) first.MaxWidth = most;
+        if (!first.Width.Equals(listColumn)) first.Width = listColumn;
+        if (!second.Width.Equals(detailColumn)) second.Width = detailColumn;
+        var spacing = alone ? 0 : ListDetailLayout.Gap;
+        if (ColumnSpacing != spacing) ColumnSpacing = spacing;
+        _list.Visibility = detailOnly ? Visibility.Collapsed : Visibility.Visible;
+        _detail.Visibility = listOnly ? Visibility.Collapsed : Visibility.Visible;
+        _back.Visibility = detailOnly ? Visibility.Visible : Visibility.Collapsed;
+        // Alone, the detail has no list beside it to be parted from.
+        _detail.BorderThickness = new Thickness(alone ? 0 : 1, 0, 0, 0);
+    }
+}

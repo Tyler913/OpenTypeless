@@ -973,9 +973,8 @@ struct ShortcutPage: View {
     private func doesSection<Rows: View>(_ mode: HomeMode, sample: ModeSample, use: String, help: String,
                                          @ViewBuilder rows: () -> Rows) -> some View {
         let more = rows()
-        return CardSection(title: ModePageText.does, help: help, landingSection: mode.title) {
-            FixedModeSample(sample: sample)
-            CardDivider()
+        return CardSection(title: ModePageText.does, help: help, landingSection: mode.title,
+                           lead: AnyView(FixedModeSample(sample: sample).padding(.bottom, Space.l))) {
             ModeUse(line: use)
             more
         }

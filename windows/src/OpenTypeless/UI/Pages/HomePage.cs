@@ -411,64 +411,14 @@ public sealed class HomePage : PageBase
     // MARK: Stage band
 
     /// <summary>
-    /// Home's stage band (round 9): the first card, at least 176 tall, with the voice colour's wash (stage.tint) from its
-    /// top-left corner: in Light a linear wash, 40 % of it halfway and clear at 60 % of the width (round 9b: one long
-    /// ramp stepped in visible diagonal bands); in Dark a round glow at 12 %, clear 45 % of the width out from the corner
-    /// (a linear wash over the dark card read as an olive-brown film). High contrast keeps the card's plain fill. The band
-    /// is made again when the theme changes, so the wash follows it.
+    /// Home's stage band (round 9): the first card, at least <see cref="StageMinHeight"/> tall, with the voice colour's wash from
+    /// its top-left corner (<see cref="StageWash"/>, inside the card's 1 px border).
     /// </summary>
-    private Border StageBand(UIElement content)
+    private Border StageBand(UIElement content) => HomeCard(new Grid
     {
-        var holder = new Grid { MinHeight = StageMinHeight };
-        if (!Brand.HighContrast)
-        {
-            // Inside the card's 1 px border.
-            var corner = Math.Max(0, CardRadius - 1);
-            var wash = new Border { IsHitTestVisible = false, CornerRadius = new CornerRadius(corner) };
-            if (Brand.ThemeOf(this) == ElementTheme.Dark)
-            {
-                var tint = Brand.StageTint.Dark;
-                var glow = new RadialGradientBrush
-                {
-                    Center = new Windows.Foundation.Point(0, 0),
-                    GradientOrigin = new Windows.Foundation.Point(0, 0),
-                    RadiusX = StageGlowReach,
-                    RadiusY = StageGlowReach,
-                };
-                glow.GradientStops.Add(new GradientStop { Color = Brand.Rgb(tint, StageGlowOpacity), Offset = 0 });
-                glow.GradientStops.Add(new GradientStop { Color = Brand.Rgb(tint, 0), Offset = 1 });
-                wash.Background = glow;
-                // A round glow: its radius is a share of the width, so its height is set to the same length.
-                wash.SizeChanged += (_, e) =>
-                {
-                    if (e.NewSize.Width > 0 && e.NewSize.Height > 0) glow.RadiusY = StageGlowReach * e.NewSize.Width / e.NewSize.Height;
-                };
-            }
-            else
-            {
-                var tint = Brand.StageTint.Light;
-                var opacity = Brand.StageTint.LightOpacity;
-                wash.Background = new LinearGradientBrush
-                {
-                    StartPoint = new Windows.Foundation.Point(0, 0),
-                    EndPoint = new Windows.Foundation.Point(0.6, 0.5),
-                    GradientStops =
-                    {
-                        new GradientStop { Color = Brand.Rgb(tint, opacity), Offset = 0 },
-                        new GradientStop { Color = Brand.Rgb(tint, opacity * 0.4), Offset = 0.5 },
-                        new GradientStop { Color = Brand.Rgb(tint, 0), Offset = 1 },
-                    },
-                };
-            }
-            holder.Children.Add(wash);
-        }
-        holder.Children.Add(new Border { Padding = new Thickness(Card.FeaturePadding), Child = content });
-        return HomeCard(holder);
-    }
-
-    /// <summary>The Dark glow's opacity, and how far out it reaches as a share of the band's width.</summary>
-    private const double StageGlowOpacity = 0.12;
-    private const double StageGlowReach = 0.45;
+        MinHeight = StageMinHeight,
+        Children = { StageWash.Make(CardRadius - 1), new Border { Padding = new Thickness(Card.FeaturePadding), Child = content } },
+    });
 
     /// <summary>
     /// "Hold [Fn] and speak": how to dictate, with the shortcut's keys as they are on the keyboard. The hands-free and

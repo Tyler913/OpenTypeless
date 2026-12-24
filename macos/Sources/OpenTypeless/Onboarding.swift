@@ -182,7 +182,7 @@ struct OnboardingView: View {
             footer
         }
         .frame(width: Self.size.width, height: Self.size.height)
-        .background { Stage() }
+        .background { StepsWash() }
         .ignoresSafeArea()
     }
 
@@ -329,13 +329,13 @@ private struct StepHeader: View {
     }
 }
 
-// MARK: - Stage
+// MARK: - The wash behind the steps
 
 /// Behind every step (round 9, "Ember Stage"): the stage's amber wash (`stage.tint`) at the top, clear by 45 % of the way
 /// down. The mark's watermark that stood behind the top-right is gone (round 9b judge, must-fix 1): with the steps centred
 /// in a 520-pt column no size or place of it cleared the title, the tagline and the hints, and without the caret's colour
 /// its bars read as grey blobs. Step 1's tile already shows the mark.
-private struct Stage: View {
+private struct StepsWash: View {
     var body: some View {
         LinearGradient(stops: [Gradient.Stop(color: Brand.stageTint, location: 0),
                                Gradient.Stop(color: Brand.stageTint.opacity(0), location: 0.45)],
@@ -864,7 +864,7 @@ private struct TryStep: View {
                     .foregroundStyle(Sheet.secondary)
                     .accessibilityAddTraits(.isHeader)
                     .padding(.top, Space.m)
-                FixedModeSample(sample: ModeSample(said: UiLines.strengthSampleRaw, got: UiLines.strengthSampleStandard))
+                FixedModeSample(sample: ModeSample(said: UiLines.strengthSampleRaw, got: UiLines.strengthSampleStandard), framed: false)
             }
             .padding(.horizontal, Space.l)
         }

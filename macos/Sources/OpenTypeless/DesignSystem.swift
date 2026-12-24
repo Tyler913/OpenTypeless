@@ -73,7 +73,7 @@ enum Brand {
     /// Crimson: "text lands here", the processing ring, the Home hero rule.
     static let caret = Color.dynamic(light: 0xD41239, dark: 0xFF4D6A) // token: caret
     /// The setup-warning dot, and the triangle's tint where the system symbol isn't multicolor.
-    static let warning = Color.dynamic(light: 0xA87E00, dark: 0xFFD60A) // token: warning
+    static let warning = Color.dynamic(light: 0x8A6700, dark: 0xFFD60A) // token: warning
     /// The soft selection: the selected sidebar row and search result, and the row a search or a Fix lands on. Ink at 8 %
     /// in Light mode; white at 16 % in Dark mode (on the dark sidebar, #141414, white at 10 % came to only #2C2C2C, a step
     /// the eye barely finds; 16 % gives about #3A3A3A).
@@ -172,9 +172,14 @@ enum Surface {
 enum Sheet {
     /// The page behind the sections.
     static let page = Color.dynamic(light: 0xF4F4F2, dark: 0x151515) // token: sheet.page
-    /// A section's panel (3.0): the rounded group its rows stand in, a step off the page, with a 1 px edge.
+    /// A section's panel (3.0): the rounded group its rows stand in, a step off the page. It stands by light (4.0,
+    /// `CardSurface`), with no outline; `panelBorder` is for what floats over a page and a mark's tile. Windows keeps it round
+    /// its panels too, where the system draws so soft a shadow too faint on some screens.
     static let panel = Color.dynamic(light: 0xFFFFFF, dark: 0x1F1F1F) // token: sheet.panel
     static let panelBorder = Color.dynamic(light: 0xE4E4E1, dark: 0x2A2A2A) // token: sheet.panelBorder
+    /// The light round a card (4.0): half a point of it outside the card in Light mode, over `shadow.card`; one in Dark, which
+    /// has no shadow. macOS only.
+    static let lift = Color.dynamic(light: 0x000000, dark: 0xFFFFFF, lightOpacity: 0.05, darkOpacity: 0.04) // token: card.lift
     /// The 1 px line on top of every row (and under a section's label, the first row's line).
     static let hairline = Color.dynamic(light: 0xEDEDEA, dark: 0x2B2B2B) // token: sheet.hairline
     /// A row's title, a control's value.
@@ -197,7 +202,7 @@ enum Sheet {
 
     /// The page's column: centred, at most this wide, `padding` in from the detail area's sides.
     static let columnMax: CGFloat = 960 // metric: sheet.columnMax
-    static let padding: CGFloat = 40 // metric: sheet.padding
+    static let padding: CGFloat = 32 // metric: sheet.padding
     /// Two columns from this content width up (`SheetColumns`), `gutter` apart; one column of at most `singleColumnMax`
     /// below it, which is also how wide a page of one column gets.
     static let twoColumnsFrom: CGFloat = 820 // metric: sheet.twoColumnsFrom
@@ -227,7 +232,7 @@ enum Sheet {
     static let switchKnob: CGFloat = 16 // metric: sheet.switchKnob
     /// A section's panel (3.0): its corners, and how far its rows are set in from its edges (their hairlines too).
     static let panelRadius: CGFloat = 12 // metric: sheet.panelRadius
-    static let panelInset: CGFloat = 16 // metric: sheet.panelInset
+    static let panelInset: CGFloat = 20 // metric: sheet.panelInset
 }
 
 /// The capsule's colours: fixed, the same in Light and Dark mode, since the capsule is always a dark object.
@@ -276,6 +281,8 @@ enum TextStyle {
     case caption
     /// 15 pt with 6 pt between lines: long text people read (the History detail, the Scratchpad editor).
     case reading
+    /// 17 pt with 8 pt between lines: what you get, on the stage (4.0, `Stage`), the largest running text in the app.
+    case stage
     /// 28 pt semibold, tight: a settings page's plain title on its sheet (3.0; Windows 28 px Semibold).
     case pageTitle
     /// 14 pt: a row's title on a settings page (3.0; Windows' `RowTitle`, 14 px), a step over `body` so a page of
@@ -297,6 +304,7 @@ enum TextStyle {
         case .headline, .body: return 13 // metric: text.headline, text.body
         case .caption: return 11 // metric: text.caption
         case .reading: return 15 // metric: text.reading
+        case .stage: return 17 // metric: text.stage
         case .pageTitle: return 28 // metric: text.pageTitle
         case .rowTitle: return 14 // metric: text.rowTitle
         case .sectionLabel: return 13 // metric: text.sectionLabel
@@ -308,7 +316,7 @@ enum TextStyle {
         switch self {
         case .hero, .display, .stat, .title2, .title3, .headline, .pageTitle, .sectionLabel: return .semibold
         case .title: return .bold
-        case .body, .caption, .reading, .detail, .rowTitle: return .regular
+        case .body, .caption, .reading, .stage, .detail, .rowTitle: return .regular
         }
     }
 
@@ -330,7 +338,7 @@ enum TextStyle {
 }
 
 extension View {
-    /// Sets the text style: its font, and for `reading` its line spacing, for `display` its tracking.
+    /// Sets the text style: its font, and for `reading` and `stage` its line spacing, for `display` its tracking.
     func textStyle(_ style: TextStyle, numeric: Bool = false) -> some View {
         modifier(TextStyleModifier(style: style, numeric: numeric))
     }
@@ -343,6 +351,7 @@ private struct TextStyleModifier: ViewModifier {
     @ViewBuilder func body(content: Content) -> some View {
         switch style {
         case .reading: content.font(style.font(numeric: numeric)).lineSpacing(6)
+        case .stage: content.font(style.font(numeric: numeric)).lineSpacing(Space.s)
         case .display: content.font(style.font(numeric: numeric)).tracking(-0.5)
         case .hero: content.font(style.font(numeric: numeric)).tracking(-1)
         // −0.015 em.
@@ -408,6 +417,14 @@ enum Motion {
     static let feedback: TimeInterval = 1.5 // metric: motion.feedback
     /// Between one tile and the next as a row of them comes in (Home's stat and mode tiles); none with Reduce Motion.
     static let entranceStagger: TimeInterval = 0.04 // metric: motion.entranceStagger
+    /// How long it takes for what was chosen to show: a mode, a tab, an entry in a list (4.0). The one motion of a choice.
+    static let choiceDuration: TimeInterval = 0.18 // metric: motion.choice
+
+    /// The motion of a choice, for `.animation(Motion.choice, value: …)`: none with Reduce Motion, nor in the pictures.
+    /// Windows: `Motion.ShowChoice`.
+    @MainActor static var choice: Animation? {
+        reduced || UISnapshots.active ? nil : .easeOut(duration: choiceDuration)
+    }
 
     /// System Settings → Accessibility → Display → Reduce motion.
     static var reduced: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
@@ -699,8 +716,33 @@ extension View {
     }
 }
 
-/// A grouped container (round 9): a raised `surface.card` with a hairline edge and, in Light mode, `shadow.card`, on the
-/// settings window's `surface.canvas`.
+/// What a card is drawn on (4.0): its fill, standing off the page by light alone: `shadow.card` and half a point of
+/// `card.lift` round it in Light mode, one point of it in Dark. No outline, but under Increase Contrast, where it has one.
+///
+///     content.background { CardSurface() }                                  // a panel of a settings page
+///     content.background { CardSurface(fill: Surface.card) }                // a card on Home
+struct CardSurface: View {
+    var fill: Color = Sheet.panel
+    var radius: CGFloat = Sheet.panelRadius
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        let edge: CGFloat = colorScheme == .dark ? 1 : 0.5
+        ZStack {
+            shape.inset(by: -edge).fill(Sheet.lift)
+            // Black at 5 %, 1 pt down, a 3 pt blur (a radius of 1.5); clear in Dark mode.
+            shape.fill(fill).shadow(color: Surface.shadow, radius: 1.5, x: 0, y: 1)
+            if contrast == .increased { shape.strokeBorder(Sheet.secondary, lineWidth: 1) }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+/// A grouped container (round 9): a raised `surface.card` on the settings window's `surface.canvas`, standing by light
+/// (`CardSurface`).
 struct Card<Content: View>: View {
     @ViewBuilder var content: Content
     @Environment(\.settingsCards) private var onSheet
@@ -710,14 +752,8 @@ struct Card<Content: View>: View {
             // On a sheet (round 11) a card is flat: its rows stand on the page between their hairlines.
             VStack(alignment: .leading, spacing: 0) { content }
         } else {
-            let shape = RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
             VStack(alignment: .leading, spacing: 0) { content }
-                .background {
-                    shape.fill(Theme.cardFill)
-                        // Black at 5 %, 1 pt down, a 3 pt blur (a radius of 1.5); clear in Dark mode.
-                        .shadow(color: Surface.shadow, radius: 1.5, x: 0, y: 1)
-                }
-                .overlay(shape.strokeBorder(Theme.cardBorder, lineWidth: 1).allowsHitTesting(false))
+                .background { CardSurface(fill: Theme.cardFill, radius: Theme.cardRadius) }
         }
     }
 }
@@ -827,6 +863,8 @@ struct CardSection<Content: View>: View {
     /// The section name its rows are landed on under, when it isn't the title (WO-133: "Your modes · 3 of 6", whose
     /// rows the settings index still finds under "Modes"). A landing on the section alone still needs the title.
     var landingSection: String? = nil
+    /// What stands between the title and the panel as a card of its own (a mode's `Stage`), with its own room under it.
+    var lead: AnyView? = nil
     @ViewBuilder var content: Content
     @Environment(\.settingsCards) private var onSheet
     @Environment(\.settingsLanding) private var landing
@@ -841,20 +879,19 @@ struct CardSection<Content: View>: View {
 
     var body: some View {
         if onSheet {
-            // 3.0: the label, set in to the rows' text, 8 over a rounded panel (`Sheet.panel`, a 1 px edge) whose rows
+            // 3.0: the label, set in to the rows' text, 8 over a rounded panel (`CardSurface`) whose rows
             // stand `Sheet.panelInset` in from its sides, a hairline between two of them (`CardDivider`), none above the
             // first or under the last. A footer under the panel, at the label's inset.
-            let shape = RoundedRectangle(cornerRadius: Sheet.panelRadius, style: .continuous)
             VStack(alignment: .leading, spacing: 0) {
                 heading
                     .padding(.horizontal, Sheet.panelInset)
                     .padding(.bottom, Sheet.labelGap)
+                lead
                 VStack(alignment: .leading, spacing: 0) { content }
                     .padding(.horizontal, Sheet.panelInset)
                     .padding(.vertical, Space.xs)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(shape.fill(Sheet.panel))
-                    .overlay(shape.strokeBorder(Sheet.panelBorder, lineWidth: 1).allowsHitTesting(false))
+                    .background { CardSurface() }
                 if let footer {
                     Text(footer)
                         .textStyle(.detail)
@@ -869,6 +906,7 @@ struct CardSection<Content: View>: View {
         } else {
             VStack(alignment: .leading, spacing: Space.s) {
                 heading
+                lead
                 Card { content }
                 if let footer {
                     Text(footer)

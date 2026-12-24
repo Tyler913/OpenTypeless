@@ -251,15 +251,16 @@ private struct ResultBox: ViewModifier {
 /// A result's text, selectable, as tall as it is up to `lines` lines, then it scrolls, fading at each edge it's scrolled
 /// past. The height comes from the same text, hidden, in the same layout pass (as `EditorHeight`), so it's right on the
 /// first frame.
-private struct BoundedText: View {
+struct BoundedText: View {
     let text: Text
+    var style: TextStyle = .reading
     @State private var edges = ScrollEdges()
 
     static let lines = 12
 
     var body: some View {
         text
-            .textStyle(.reading)
+            .textStyle(style)
             .lineLimit(Self.lines)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .topLeading)
@@ -275,7 +276,7 @@ private struct BoundedText: View {
 
     private var whole: some View {
         text
-            .textStyle(.reading)
+            .textStyle(style)
             .textSelection(.enabled)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .topLeading)
@@ -305,7 +306,7 @@ private struct BoundedText: View {
 }
 
 /// Copy, a quiet link that says "Copied" for a moment; as wide as the longer of the two, so the text beside it doesn't move.
-private struct CopyResult: View {
+struct CopyResult: View {
     let text: String
     @State private var copied = false
 

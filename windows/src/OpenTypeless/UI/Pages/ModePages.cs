@@ -273,7 +273,7 @@ internal sealed class DictatePage : BuiltInPage
     public DictatePage(SettingsWindow window) : base(window, HomeMode.Dictate)
     {
         _trial = new TryIt(window);
-        Does.Body.Add(_strength.Sample);
+        Does.Lead = _strength.Sample;
         Does.Body.Add(new LandingBlock(_strength, UiLines.StrengthTitle));
         Does.Body.Add(new LandingBlock(_trial, L("在这里试试", "Try it here")));
 
@@ -304,7 +304,7 @@ internal sealed class AskPage : BuiltInPage
         Does.Help = ShortcutAction.Ask.Subtitle();
         var sample = new FixedModeSample();
         sample.Show(ModeSamples.Ask);
-        Does.Body.Add(sample);
+        Does.Lead = sample;
         Does.Body.Add(_use);
         Runs.Body.Add(KeyRow());
         Runs.Body.Add(ModelRow);
@@ -343,7 +343,7 @@ internal sealed class EditPage : BuiltInPage
                          "To ask about anything, selected or not, use Ask (its own key).");
         var sample = new FixedModeSample();
         sample.Show(ModeSamples.Edit);
-        Does.Body.Add(sample);
+        Does.Lead = sample;
         Does.Body.Add(_use);
         Runs.Body.Add(OnRow(_on));
         Runs.Body.Add(_chordRow);
@@ -381,7 +381,7 @@ internal sealed class TranslatePage : BuiltInPage
         _chord = ChordBox(() => Settings.TranslationChord, chord => Settings.TranslationChord = chord);
         Does.Help = L("说什么语言都可以。只需一次模型请求，和整理一样快；翻译不可用时，会改为插入整理后的原文。",
                       "Speak in any language. It takes one model request, as quick as a clean-up. When the translation can't be used, the cleaned-up original goes in instead.");
-        Does.Body.Add(_sample);
+        Does.Lead = _sample;
         Does.Body.Add(_use);
         foreach (var row in _languages.Rows) Does.Body.Add(row);
         Runs.Body.Add(OnRow(_on));

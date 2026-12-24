@@ -257,42 +257,20 @@ struct SetupIssue: Identifiable {
 
 // MARK: - Stage band
 
-/// Home's stage band (round 9): the first card, at least 176 tall, with the voice colour's wash (`stage.tint`) from its
-/// top-leading corner: in Light a linear wash, 40 % of it halfway and clear at 60 % of its width; in Dark a round glow at 12 %, clear 45 % of
-/// the width out from the corner (round 9b: a linear wash over the dark card read as an olive-brown film).
+/// Home's stage band (round 9): the first card, at least 176 tall, with the voice colour's wash from its top-leading corner
+/// (`StageWash`).
 private struct StageBand<Content: View>: View {
     @ViewBuilder var content: Content
-    @Environment(\.colorScheme) private var colorScheme
 
     static var minHeight: CGFloat { 176 }
-    /// The Dark glow's strength against the token's own (12 % of 14 %). Computed: a generic type has no stored statics.
-    private static var darkGlow: Double { 0.12 / 0.14 }
-    /// How far out the Dark glow reaches, as a share of the band's width.
-    private static var darkReach: CGFloat { 0.45 }
 
     var body: some View {
         Card {
             content
                 .padding(FeatureCardMetrics.padding)
                 .frame(maxWidth: .infinity, minHeight: Self.minHeight, alignment: .topLeading)
-                .background { wash.accessibilityHidden(true) }
+                .background { StageWash() }
                 .clipShape(RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
-        }
-    }
-
-    @ViewBuilder private var wash: some View {
-        if colorScheme == .dark {
-            GeometryReader { proxy in
-                RadialGradient(colors: [Brand.stageTint.opacity(Self.darkGlow), Brand.stageTint.opacity(0)],
-                               center: .topLeading, startRadius: 0,
-                               endRadius: max(1, proxy.size.width * Self.darkReach))
-            }
-        } else {
-            // 40 % of it halfway: a shorter, steeper ramp, as Windows draws it (where one long ramp showed bands).
-            LinearGradient(stops: [Gradient.Stop(color: Brand.stageTint, location: 0),
-                                   Gradient.Stop(color: Brand.stageTint.opacity(0.4), location: 0.5),
-                                   Gradient.Stop(color: Brand.stageTint.opacity(0), location: 1)],
-                           startPoint: .topLeading, endPoint: UnitPoint(x: 0.6, y: 0.5))
         }
     }
 }

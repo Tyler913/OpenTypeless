@@ -27,7 +27,7 @@ internal sealed class DictateStrength : UserControl
     /// </summary>
     private readonly TextBlock[] _lines = new TextBlock[Strengths.Length];
     private readonly TextBlock[] _results = new TextBlock[Strengths.Length];
-    private readonly TextBlock _raw = Ui.Text("", TextRole.RowTitle, Sheet.SecondaryBrush, wrap: true);
+    private readonly TextBlock _raw = Ui.Text("", TextRole.Reading, Sheet.SecondaryBrush, wrap: true);
     private PolishStrength? _shown;
 
     public DictateStrength()
@@ -48,7 +48,7 @@ internal sealed class DictateStrength : UserControl
         for (var i = 0; i < Strengths.Length; i++)
         {
             _lines[i] = Ui.Text(StrengthText.Line(Strengths[i]), TextRole.Detail, Sheet.SecondaryBrush, wrap: true);
-            _results[i] = Ui.Text(StrengthText.Result(Strengths[i]), TextRole.Reading, Sheet.PrimaryBrush, wrap: true);
+            _results[i] = Ui.Text(StrengthText.Result(Strengths[i]), TextRole.Stage, Sheet.PrimaryBrush, wrap: true);
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(_results[i], StrengthText.Line(Strengths[i]));
         }
         var line = new Grid();
@@ -68,11 +68,11 @@ internal sealed class DictateStrength : UserControl
         };
         var results = new Grid();
         foreach (var text in _results) results.Children.Add(text);
-        Sample = new ModeSampleView(_raw, results);
+        Sample = new Stage(_raw, results);
     }
 
     /// <summary>The sentence as said, and as the chosen strength writes it.</summary>
-    public ModeSampleView Sample { get; }
+    public Stage Sample { get; }
 
     /// <summary>Follows the setting, which the panel changes too.</summary>
     public void Refresh()

@@ -910,11 +910,11 @@ enum UISnapshots {
             Keep my points in their order, in a friendly, professional tone. Don't add facts I didn't say, and keep every name, date and number exactly as I said them.
             If I mention an attachment, say it's attached. If I ask a question, put it in its own paragraph near the end.
             Sign off with “Best,” and my first name.
-            """),
+            """, starter: "email"),
         CustomMode(id: "snapshot-mode-notes", name: "Notes de réunion",
-                   instruction: "Transforme ce que j’ai dit en notes de réunion : résumé, décisions, puis actions (qui, quoi, quand)."),
+                   instruction: "Transforme ce que j’ai dit en notes de réunion : résumé, décisions, puis actions (qui, quoi, quand).", starter: "meeting"),
         CustomMode(id: "snapshot-mode-formal", name: "Förmliche E-Mail-Antwort",
-                   instruction: "Schreib das Gesagte als förmliche E-Mail-Antwort: Anrede, kurze Absätze, Grußformel. Behalte jeden Punkt."),
+                   instruction: "Schreib das Gesagte als förmliche E-Mail-Antwort: Anrede, kurze Absätze, Grußformel. Behalte jeden Punkt.", starter: "formal"),
     ]
 
     /// The sample modes' keys: ⌃⌥1, ⌃⌥2 and ⌃⌥3.

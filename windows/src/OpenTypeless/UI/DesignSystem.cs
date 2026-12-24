@@ -263,7 +263,6 @@ public static class Sheet
     /// A page laid out in one column (WO-101, <see cref="PageLayout.Single"/>): at most this wide, centred in the frame, its
     /// bounded lists at full width. A two-column page below <see cref="TwoColumnsFrom"/> keeps <see cref="SingleColumnMax"/>.
     /// </summary>
-    public const double SinglePageMax = 720; // metric: sheet.singlePageMax
     /// <summary>The most a two-column page's taller column may be over its shorter one at the size the window opens at (WO-101, check_snapshots.py).</summary>
     public const double ColumnRatioMax = 2.5;
     /// <summary>The title: 8 under the title bar, 28 above the first section. Sections are 24 apart in a column (<see cref="Space.XL"/>).</summary>

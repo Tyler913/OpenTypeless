@@ -837,11 +837,11 @@ public static class UISnapshots
             "Turn what I said into a reply email: a greeting, short paragraphs and a sign-off.\n"
             + "Keep my points in their order, in a friendly, professional tone. Don't add facts I didn't say, and keep every name, date and number exactly as I said them.\n"
             + "If I mention an attachment, say it's attached. If I ask a question, put it in its own paragraph near the end.\n"
-            + "Sign off with “Best,” and my first name."),
+            + "Sign off with “Best,” and my first name.", Starter: "email"),
         new("snapshot-mode-notes", "Notes de réunion",
-            "Transforme ce que j’ai dit en notes de réunion : résumé, décisions, puis actions (qui, quoi, quand)."),
+            "Transforme ce que j’ai dit en notes de réunion : résumé, décisions, puis actions (qui, quoi, quand).", Starter: "meeting"),
         new("snapshot-mode-formal", "Förmliche E-Mail-Antwort",
-            "Schreib das Gesagte als förmliche E-Mail-Antwort: Anrede, kurze Absätze, Grußformel. Behalte jeden Punkt."),
+            "Schreib das Gesagte als förmliche E-Mail-Antwort: Anrede, kurze Absätze, Grußformel. Behalte jeden Punkt.", Starter: "formal"),
     ];
 
     /// <summary>The sample modes' keys: Ctrl+Alt+1, Ctrl+Alt+2 and Ctrl+Alt+3.</summary>

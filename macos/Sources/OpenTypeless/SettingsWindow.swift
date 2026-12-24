@@ -40,9 +40,9 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         }
     }
 
-    /// How the page lays its sections out (WO-101): two columns where its two halves are peers, else one column of at
-    /// most `Sheet.singlePageMax`, centred; on a tab (`isTab`) it's as wide as the head over it, and Words and AI providers
-    /// put their sections in pairs there (`SheetPairs`). Home, History and Modes lay themselves out.
+    /// How the page lays its sections out (WO-101): two columns where its two halves are peers, else one column as wide
+    /// (4.0: every page's title and cards stand on the same two edges); Words and AI providers put their sections in pairs in
+    /// it (`SheetPairs`). Home, History and Modes lay themselves out.
     enum Layout { case own, twoColumn, single }
 
     var layout: Layout {
@@ -1310,8 +1310,7 @@ struct PageScaffold<Accessory: View, Content: View>: View {
                     }
                     .environment(\.settingsCards, true)
                     .environment(\.sheetSingleColumn, page.layout == .single)
-                    // WO-101: a page of two peer halves fills the frame; a page of one column (`.single`) is at most
-                    // `Sheet.singlePageMax`, centred in it.
+                    // WO-101: a page of two peer halves fills the frame, and so does a page of one column (`.single`).
                     .frame(width: frame.width, alignment: .leading)
                     .padding(.leading, frame.leading)
                     .padding(.bottom, Space.xxxl)
@@ -1409,16 +1408,11 @@ struct SheetPlacement {
         leading = max(Sheet.padding, (width - column) / 2)
     }
 
-    /// The page's own column in it (WO-101): a two-column page (`wide`) fills it; a `.single` page is at most
-    /// `Sheet.singlePageMax`, centred in it, but as wide as the head over it on a tab (WO-217: the tabs and the cards end on
-    /// one line, and nothing jumps from one tab to the next); any other sheet takes its left `Sheet.singleColumnMax`. As
-    /// Windows' `PageBase`.
+    /// The page's own column in it (WO-101): a two-column page (`wide`) fills it, and so does a tab or a
+    /// `.single` page (WO-217: the cards of every page end on one line, and nothing jumps from one to the next); any other
+    /// sheet takes its left `Sheet.singleColumnMax`. As Windows' `PageBase`.
     func frame(for page: SettingsPage, wide: Bool) -> (leading: CGFloat, width: CGFloat) {
-        if page.isTab { return (leading, column) }
-        if page.layout == .single {
-            let width = min(column, Sheet.singlePageMax)
-            return (leading + (column - width) / 2, width)
-        }
+        if page.isTab || page.layout == .single { return (leading, column) }
         return (leading, wide ? column : min(column, Sheet.singleColumnMax))
     }
 }

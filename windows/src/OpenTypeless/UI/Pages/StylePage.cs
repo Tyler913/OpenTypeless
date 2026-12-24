@@ -201,7 +201,7 @@ public sealed class StylePage : PageBase
         // it as chips that add their line. As on macOS.
         var instructions = Editor(_settings.ExtraInstructions, 96,
                                   L("你自己的整理规则，每行一条", "Your own rules for clean-up, one per line"),
-                                  text => _settings.ExtraInstructions = text, collapsedHeight: 40);
+                                  text => _settings.ExtraInstructions = text, collapsedHeight: 60);
         var preferences = L("整理偏好（可选）", "Clean-up preferences (optional)");
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(instructions, preferences);
 

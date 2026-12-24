@@ -30,7 +30,7 @@ public enum PageLayout
     Own,
     /// <summary>Two groups of similar height side by side (<see cref="SheetColumns"/>), one column when the window is narrow.</summary>
     TwoColumn,
-    /// <summary>One column of at most <see cref="Sheet.SinglePageMax"/>, centred, its bounded lists at full width.</summary>
+    /// <summary>One column as wide as the two (4.0), its bounded lists at full width.</summary>
     Single,
 }
 
@@ -177,9 +177,6 @@ public abstract class PageBase : UserControl
     /// </summary>
     internal const double SheetFrameWidth = Sheet.ColumnMax + 2 * Sheet.Padding;
 
-    /// <summary>A page of one column's frame, margins included (WO-101): <see cref="Sheet.SinglePageMax"/>, centred.</summary>
-    internal const double SinglePageFrameWidth = Sheet.SinglePageMax + 2 * Sheet.Padding;
-
     /// <summary>The content of a page that scrolls: its sections, 24 apart (WO-32), as on macOS.</summary>
     protected readonly StackPanel Body = new() { Spacing = Space.XL };
     /// <summary>The content of a page that doesn't: it's given the height left under the title (a stack would let it grow without end).</summary>
@@ -192,6 +189,8 @@ public abstract class PageBase : UserControl
 
     /// <summary>Which page this is: the settings window lands on the page it already shows without building it again (WO-26).</summary>
     public SettingsPage PageId { get; }
+    /// <summary>A tab, or a page of one column: its content is as wide as the frame, whatever it lays out.</summary>
+    private bool FillsFrame => PageId.IsTab() || PageId.Layout() == PageLayout.Single;
 
     /// <summary>
     /// Whether the page is a quiet sheet (round 11): every settings page (Modes, Words, You, Apps and Settings'
@@ -256,18 +255,11 @@ public abstract class PageBase : UserControl
             else if (showsTitle) stack.Children.Add(sheetFrame ? Held(header) : header);
             stack.Children.Add(sheetFrame ? Held(Body) : Body);
             if (maxWidth is { } width) stack.MaxWidth = width;
-            else if (sheetFrame && page.IsTab())
+            else if (sheetFrame && FillsFrame)
             {
-                // As wide as the head over it (WO-217: the tabs and the cards end on one line, and nothing jumps from one tab
-                // to the next).
+                // As wide as the two-column pages (WO-217, 4.0: every page's title and cards stand on the same two edges, and
+                // nothing jumps from one to the next).
                 stack.MaxWidth = SheetFrameWidth;
-                OneColumn(false);
-            }
-            else if (sheetFrame && page.Layout() == PageLayout.Single)
-            {
-                // WO-101: a page of one column (its halves weren't peers) is at most SinglePageMax wide and centred, its
-                // title row and its bounded lists as wide as the column.
-                stack.MaxWidth = SinglePageFrameWidth;
                 OneColumn(false);
             }
             else if (sheetFrame)
@@ -282,7 +274,7 @@ public abstract class PageBase : UserControl
             var host = new Grid { Children = { stack } };
             // 3.0: where two columns don't fit, the frame narrows to the one column and centres it, so its margins match
             // on both sides (as macOS' SheetPlacement).
-            if (sheetFrame && (page.Layout() != PageLayout.Single || page.IsTab())) host.SizeChanged += (_, e) => FitFrame(e.NewSize.Width);
+            if (sheetFrame) host.SizeChanged += (_, e) => FitFrame(e.NewSize.Width);
             // The sheet's page colour on the scroller (a UserControl draws no background of its own), so it fills the
             // content area under a short page too.
             Content = new ScrollViewer
@@ -380,7 +372,7 @@ public abstract class PageBase : UserControl
         if (_stack == null || width <= 0) return;
         var two = width - 2 * Sheet.Padding >= Sheet.TwoColumnsFrom;
         _stack.MaxWidth = SheetWidth(width);
-        OneColumn(!PageId.IsTab() && (!_usesColumns || !two));
+        OneColumn(!FillsFrame && (!_usesColumns || !two));
     }
 
     /// <summary>The sheet's frame for a content area <paramref name="width"/> wide, margins included (<see cref="FitFrame"/>), which a place's head takes too.</summary>
@@ -764,7 +756,7 @@ public sealed class SheetColumns : Panel
 
     /// <summary>
     /// Never two columns (WO-101): the sections one under the other at the panel's whole width, on a page laid out in one
-    /// column (<see cref="PageLayout.Single"/>), whose frame already holds it to <see cref="Sheet.SinglePageMax"/>.
+    /// column (<see cref="PageLayout.Single"/>).
     /// </summary>
     public bool Single { get; set; }
 
@@ -775,7 +767,7 @@ public sealed class SheetColumns : Panel
 
     private double WidthOfColumn(double width, bool two, bool right = false) =>
         two ? right && RightWidth is { } own ? own : Math.Max(0, RightWidth is { } other ? width - Sheet.Gutter - other : (width - Sheet.Gutter) / 2)
-        : double.IsInfinity(width) ? (Single ? Sheet.SinglePageMax : Sheet.SingleColumnMax)
+        : double.IsInfinity(width) ? Sheet.SingleColumnMax
         : Single ? width : Math.Min(width, Sheet.SingleColumnMax);
 
     /// <summary>The stack height of <paramref name="items"/> as measured (their desired heights, <see cref="Space.XL"/> between the visible ones).</summary>

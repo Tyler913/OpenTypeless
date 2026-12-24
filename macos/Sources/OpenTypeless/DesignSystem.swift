@@ -210,7 +210,6 @@ enum Sheet {
     static let singleColumnMax: CGFloat = 680 // metric: sheet.singleColumnMax
     /// A page laid out in one column (WO-101, `PageLayout.single`): at most this wide, centred in the frame, its bounded
     /// lists at full width. A two-column page below `twoColumnsFrom` keeps `singleColumnMax`.
-    static let singlePageMax: CGFloat = 720 // metric: sheet.singlePageMax
     /// The most a two-column page's taller column may be of its shorter at the size the window opens at (WO-101,
     /// check_snapshots.py's layout check). As Windows.
     static let columnRatioMax: CGFloat = 2.5

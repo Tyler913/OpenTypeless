@@ -54,7 +54,7 @@ internal sealed class ModesList : UserControl
 
     private readonly ListView _list;
     private readonly List<Row> _rows = [];
-    private readonly TextBlock _count = Ui.Text("", TextRole.Detail, Sheet.SecondaryBrush);
+    private TextBlock _count = Ui.Text("", TextRole.Detail, Sheet.SecondaryBrush);
     /// <summary>Where a dragged mode will stand.</summary>
     private readonly Rectangle _mark = new()
     {
@@ -200,10 +200,10 @@ internal sealed class ModesList : UserControl
     private ListViewItem Heading()
     {
         var name = Ui.Text(L("你的模式", "Your modes"), TextRole.SectionLabel, Sheet.SecondaryBrush);
+        // A new one each time: the last is still the old heading's child, though its Parent is null once that's out of the list.
+        _count = Ui.Text(_count.Text, TextRole.Detail, Sheet.SecondaryBrush);
         name.VerticalAlignment = _count.VerticalAlignment = VerticalAlignment.Bottom;
         AutomationProperties.SetHeadingLevel(name, AutomationHeadingLevel.Level2);
-        // An element has one parent: the count comes out of the heading before.
-        (_count.Parent as Grid)?.Children.Remove(_count);
         Grid.SetColumn(_count, 1);
         var item = Item(HeadingKey, HeadingHeight, new Grid
         {

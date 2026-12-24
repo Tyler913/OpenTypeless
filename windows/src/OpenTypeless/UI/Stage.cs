@@ -53,6 +53,7 @@ internal enum StageState
 internal class Stage : UserControl
 {
     private readonly TextBlock _saidLabel = Ui.Text(SaidLabel, TextRole.Detail, Sheet.SecondaryBrush);
+    private readonly TextBlock _gotLabel = Ui.Text(GotLabel, TextRole.Detail, Sheet.SecondaryBrush);
     private readonly TextBlock _hint = Ui.Text("", TextRole.Detail, Sheet.SecondaryBrush, wrap: true);
     private readonly ProgressRing _ring = new()
     {
@@ -65,7 +66,8 @@ internal class Stage : UserControl
     private readonly FrameworkElement _got;
     private readonly Grid _problemRow;
     private readonly Grid _noteRow;
-    private readonly FrameworkElement _hintHolder;
+    private readonly Grid _hintHolder;
+    private FrameworkElement? _instead;
     private readonly FootPanel _gotFoot;
     private StageState _state = StageState.Sample;
 
@@ -97,12 +99,11 @@ internal class Stage : UserControl
         }
         _gotFoot = new FootPanel(_line, done, Space.L, spreads: true);
         var heading = framed ? 20 : Space.L;
-        var gotLabel = Ui.Text(GotLabel, TextRole.Detail, Sheet.SecondaryBrush);
         var sides = new StageSides(framed,
             Heading(_saidLabel, heading, framed, Bar(3, 7, Brand.VoiceFillBrush), Bar(3, 14, Brand.VoiceFillBrush), Bar(3, 10, Brand.VoiceFillBrush)),
             said,
             new FootPanel(button, _hintHolder, Space.M, spreads: false),
-            Heading(gotLabel, heading, false, Bar(2, 16, Brand.CaretBrush)),
+            Heading(_gotLabel, heading, false, Bar(2, 16, Brand.CaretBrush)),
             written,
             _gotFoot);
         if (framed)
@@ -128,6 +129,22 @@ internal class Stage : UserControl
 
     /// <summary>The name over what's said: <see cref="SaidLabel"/>, or <see cref="SelectedLabel"/>.</summary>
     public string SaidTitle { set => _saidLabel.Text = value; }
+
+    /// <summary>The name over what's written: <see cref="GotLabel"/>, or "Answer".</summary>
+    public string GotTitle { set => _gotLabel.Text = value; }
+
+    /// <summary>Something to press where the hint stands, instead of it ("Groq has no API key yet ›"). Null: the hint.</summary>
+    public FrameworkElement? InsteadOfHint
+    {
+        set
+        {
+            if (ReferenceEquals(_instead, value)) return;
+            if (_instead is { } before) _hintHolder.Children.Remove(before);
+            _instead = value;
+            if (value is not null) _hintHolder.Children.Add(value);
+            Apply();
+        }
+    }
 
     /// <summary>A line beside the button: what to do with this. Null: none.</summary>
     public string? Hint
@@ -189,8 +206,10 @@ internal class Stage : UserControl
         _problemRow.Visibility = Shown(_state == StageState.Error);
         _noteRow.Visibility = Shown(_state == StageState.Result && _note.Text.Length > 0);
         // The hint keeps its place under the spinner, so nothing beside it moves.
-        _hintHolder.Visibility = Shown(_hint.Text.Length > 0 || running);
+        _hintHolder.Visibility = Shown(_hint.Text.Length > 0 || _instead is not null || running);
         _hint.Opacity = running ? 0 : 1;
+        _hint.Visibility = Shown(_instead is null);
+        if (_instead is { } instead) instead.Visibility = Shown(!running);
         _ring.IsActive = running;
         _ring.Visibility = Shown(running);
         _line.Visibility = Shown(line);

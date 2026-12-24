@@ -1625,6 +1625,17 @@ public sealed class CardSection : UserControl
         }
     }
 
+    /// <summary>What stands at the end of the title's line: a link or two (a mode's examples, "History ›"). Set once.</summary>
+    internal FrameworkElement Accessory
+    {
+        set
+        {
+            value.HorizontalAlignment = HorizontalAlignment.Right;
+            value.VerticalAlignment = VerticalAlignment.Center;
+            ((Grid)Heading).Children.Add(value);
+        }
+    }
+
     /// <summary>The section title, for landing on the section (<see cref="PageBase.Land"/>).</summary>
     internal FrameworkElement Heading { get; }
 

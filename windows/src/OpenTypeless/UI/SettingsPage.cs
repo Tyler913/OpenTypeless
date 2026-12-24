@@ -26,7 +26,7 @@ public enum SettingsPlace { Home, History, Modes, Words, Apps, Settings }
 /// <summary>How a settings page lays its sections out (WO-101): two columns only where its halves are peers.</summary>
 public enum PageLayout
 {
-    /// <summary>Home and History, which lay out their own content.</summary>
+    /// <summary>Home, History and Modes, which lay out their own content.</summary>
     Own,
     /// <summary>Two groups of similar height side by side (<see cref="SheetColumns"/>), one column when the window is narrow.</summary>
     TwoColumn,
@@ -117,11 +117,11 @@ public static class SettingsPageInfo
         _ => L("历史记录", "History"),
     };
 
-    /// <summary>How the page lays its sections out (WO-101): Modes, Recording &amp; text and General in two columns, the other settings pages in one.</summary>
+    /// <summary>How the page lays its sections out (WO-101): Recording &amp; text and General in two columns, the other settings pages in one.</summary>
     public static PageLayout Layout(this SettingsPage page) => page switch
     {
-        SettingsPage.Modes or SettingsPage.Recording or SettingsPage.General => PageLayout.TwoColumn,
-        SettingsPage.Home or SettingsPage.History => PageLayout.Own,
+        SettingsPage.Recording or SettingsPage.General => PageLayout.TwoColumn,
+        SettingsPage.Home or SettingsPage.History or SettingsPage.Modes => PageLayout.Own,
         _ => PageLayout.Single,
     };
 }
@@ -151,12 +151,6 @@ public sealed record SettingsAnchor(SettingsPage Page, string Section, string? R
             ? new SettingsAnchor(SettingsPage.Modes, HomeModes.SectionTitle, custom.Name, Opens: true) : null,
     };
 }
-
-/// <summary>
-/// The page a mode's page was opened from, other than Modes itself (WO-194): Back returns to it, scrolled as it
-/// was left, on the row it was opened from. As macOS' <c>PageOrigin</c>.
-/// </summary>
-public sealed record PageOrigin(SettingsPage Page, double Offset, SettingsAnchor Row);
 
 /// <summary>
 /// The page's title, with an explanation behind a "?" and controls for the whole page at its end, above the (optionally
@@ -233,7 +227,7 @@ public abstract class PageBase : UserControl
         // holds the rest. As macOS's VoiceOver hint.
         var description = PageHue.Subtitle(page);
         if (description.Length > 0) Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(_titleText, description);
-        var title = _titleRow = TextRow.Before(_titleText, help != null ? new HelpTip(help, page.Title()) : null, Space.S);
+        var title = TextRow.Before(_titleText, help != null ? new HelpTip(help, page.Title()) : null, Space.S);
         var header = _header = new Grid { ColumnSpacing = 12, MinHeight = Space.XXL };
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -341,91 +335,6 @@ public abstract class PageBase : UserControl
         _header.Children.Remove(_accessory);
         return _accessory;
     }
-
-    /// <summary>
-    /// "‹ Modes" where the title stands (WO-170: a page shown in this one's place, a mode's editor), as tall as
-    /// the title's line, so what's under it starts where every page does; <paramref name="back"/> null puts the title back.
-    /// Returns the button, for the page to focus. As macOS' <c>PageBack</c>.
-    /// </summary>
-    /// <remarks><paramref name="place"/>: the shown page's own name beside it (WO-187: the mode's), its title from then on;
-    /// <see cref="NameBack"/> changes it.</remarks>
-    protected Button? ShowBack(string title, Action? back, string place = "")
-    {
-        if (_backRow != null) _header.Children.Remove(_backRow);
-        // An element has one parent: the button goes into the next row's grid new each time.
-        _backRow = null;
-        _place = null;
-        _titleRow.Visibility = back == null ? Visibility.Visible : Visibility.Collapsed;
-        _accessory.Visibility = _titleRow.Visibility;
-        if (back == null) return null;
-        // The font has the chevron that points right: turned round here.
-        var chevron = Ui.Icon(Glyphs.ChevronRight, IconSize.Regular, Sheet.SecondaryBrush);
-        chevron.VerticalAlignment = VerticalAlignment.Center;
-        chevron.RenderTransformOrigin = new Windows.Foundation.Point(0.5, 0.5);
-        chevron.RenderTransform = new RotateTransform { Angle = 180 };
-        var label = Ui.Text(title, TextRole.Headline, Sheet.SecondaryBrush);
-        label.VerticalAlignment = VerticalAlignment.Center;
-        var button = new Button
-        {
-            Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.XS, Children = { chevron, label } },
-            Padding = new Thickness(Space.XS, 0, Space.XS, 0),
-            Margin = new Thickness(-Space.XS, 0, 0, 0),
-            MinWidth = 0,
-            MinHeight = Space.XXL,
-            CornerRadius = new CornerRadius(Sheet.ControlRadius),
-            Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
-            BorderThickness = new Thickness(0),
-            HorizontalAlignment = HorizontalAlignment.Left,
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, title);
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(button, L("返回", "Back"));
-        ToolTipService.SetToolTip(button, L("返回", "Back"));
-        button.Click += (_, _) => back();
-        // The name takes the room the way back leaves, and is cut first where there isn't enough (whole in its tooltip).
-        var name = _place = Ui.Text("", TextRole.PageTitle, Sheet.PrimaryBrush);
-        name.MaxLines = 1;
-        name.TextWrapping = TextWrapping.NoWrap;
-        name.TextTrimming = TextTrimming.CharacterEllipsis;
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(name, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level1);
-        name.VerticalAlignment = VerticalAlignment.Center;
-        var shift = new TranslateTransform();
-        button.RenderTransform = shift;
-        Grid.SetColumn(name, 1);
-        _backRow = new Grid
-        {
-            ColumnSpacing = Space.M,
-            MinHeight = Space.XXL,
-            ColumnDefinitions = { new ColumnDefinition { Width = GridLength.Auto }, new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) } },
-            Children = { button, name },
-        };
-        // Both are centred in the row: the way back goes down to the name's baseline, as the fonts there are have it.
-        var row = _backRow;
-        row.SizeChanged += (_, _) =>
-        {
-            if (name.ActualHeight <= 0) return;
-            var at = label.TransformToVisual(row).TransformPoint(default).Y - shift.Y + label.BaselineOffset;
-            shift.Y = Math.Round(name.ActualOffset.Y + name.BaselineOffset - at);
-        };
-        NameBack(place);
-        _header.Children.Add(_backRow);
-        return button;
-    }
-
-    /// <summary>The shown page's name beside the way back (WO-187), as it's typed in a mode's editor.</summary>
-    protected void NameBack(string place)
-    {
-        if (_place is not { } name) return;
-        name.Text = place;
-        name.Visibility = place.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-        ToolTipService.SetToolTip(name, place.Length > 0 ? place : null);
-    }
-
-    /// <summary>The title and its "?", which <see cref="ShowBack"/> takes the place of.</summary>
-    private readonly Grid _titleRow;
-    /// <summary>"‹ Modes" with the shown page's name (<see cref="_place"/>), while a page is shown in this one's place.</summary>
-    private Grid? _backRow;
-    private TextBlock? _place;
 
     /// <summary>A landing's <see cref="RevealForLanding"/>, asked of an embedded page by the page that holds it.</summary>
     internal bool RevealPart(string section, string? row) => RevealForLanding(section, row);
@@ -541,8 +450,8 @@ public abstract class PageBase : UserControl
     /// </summary>
     protected virtual bool LandOnOwn(SettingsAnchor anchor, double? offset) => false;
 
-    /// <summary>How far the page is scrolled.</summary>
-    internal double ScrollOffset => (Content as ScrollViewer)?.VerticalOffset ?? 0;
+    /// <summary>What scrolls on the page: the page itself, or the part of it that does (Modes: the mode's pane). Null: nothing.</summary>
+    internal virtual ScrollViewer? Scroller => Content as ScrollViewer;
 
     /// <summary>Scrolls the page to <paramref name="offset"/>, or as far as it goes, at once.</summary>
     protected void ScrollTo(double offset)

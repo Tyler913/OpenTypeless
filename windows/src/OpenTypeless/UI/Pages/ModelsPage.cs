@@ -11,13 +11,11 @@ using TypelessCore;
 namespace OpenTypeless.UI;
 
 /// <summary>
-/// The models, the top part of AI providers (WO-100: it was the Models page), as macOS draws them: a section for each step
-/// of the pipeline, speech to text then clean-up, each led by the model it uses (<see cref="StepRow"/>: the provider's mark, the
-/// model's short name, the provider and its price under it, Change opening the picker), then the step's few everyday
-/// settings, and everything else (hosts, prices to enter, backups, offline recognition) folded under the step's More
-/// options. A provider a step uses without a key is asked for it in a banner above the steps
-/// (<see cref="MissingKeysBanner"/>, WO-181). Spending is in <see cref="Closing"/>, which AI providers puts last, since it
-/// covers the whole pipeline.
+/// The models, AI providers' stage and its two steps (4.0, WO-218), as macOS draws them. The page's own body is the stage
+/// (<see cref="PipelineStage"/>: the way your voice takes, each step's model with Change) and over it the keys the steps miss
+/// (<see cref="MissingKeysBanner"/>, WO-181). The page that holds it lays out the sections: <see cref="Speech"/> beside
+/// <see cref="CleanUp"/>, each with the step's few everyday settings and everything else (hosts, prices, offline recognition)
+/// folded under its More options, and <see cref="Spending"/>.
 /// </summary>
 public sealed class ModelsPage : PageBase
 {
@@ -34,11 +32,13 @@ public sealed class ModelsPage : PageBase
     /// <summary>Each step's Change (round 11, round 9b's chip), which opens the provider, the models and a field for any ID.</summary>
     private readonly ModelChip _sttChip;
     private readonly ModelChip _chatChip;
-    private readonly ModelField _backupField = new(speech: false);
     private readonly ModelField _sttBackupField = new(speech: true);
     private string? _sttKey, _chatKey, _backupKey, _sttBackupKey;
-    /// <summary>The rows that lead the two steps, and the backups' model rows; the chips and fields are taken out of them before a new render.</summary>
-    private StepRow? _sttStep, _chatStep;
+    /// <summary>Clean-up's backup, on its row (4.0): the model, or that there's none, and the picker that has both.</summary>
+    private readonly ModelChip _backupChip;
+    /// <summary>The two models on the stage.</summary>
+    private readonly ModelCard _sttCard, _chatCard;
+    /// <summary>The rows the backups are chosen in; the chip and the field are taken out of them before a new render.</summary>
     private CardRow? _backupRow, _sttBackupRow;
     private readonly PriceEditor _sttPrice = new(speech: true);
     private readonly PriceEditor _chatPrice = new(speech: false);
@@ -61,8 +61,17 @@ public sealed class ModelsPage : PageBase
     /// <summary>Above the steps, the keys they miss, each pasted there (WO-181); no room of its own while there are none.</summary>
     private readonly MissingKeysBanner _missingKeys = new();
 
-    /// <summary>The spending limit: the last section of AI providers, under the providers (WO-100), drawn with the steps.</summary>
-    internal StackPanel Closing { get; } = new() { Spacing = Space.XL };
+    /// <summary>The sections, each in a holder that keeps its place in the page's columns while its content is drawn again.</summary>
+    internal ContentControl Speech { get; } = Holder();
+    internal ContentControl CleanUp { get; } = Holder();
+    internal ContentControl Spending { get; } = Holder();
+
+    private static ContentControl Holder() => new() { IsTabStop = false, HorizontalContentAlignment = HorizontalAlignment.Stretch };
+
+    /// <summary>Spending's rows, which follow the usage without the section being drawn again (its limit may be being typed).</summary>
+    private CardRow? _monthRow, _pricesRow;
+    private TextBlock? _monthFigure;
+    private ProgressBar? _monthBar;
 
     public ModelsPage(SettingsWindow window, SessionController controller) : base(SettingsPage.AI, embedded: true)
     {
@@ -74,22 +83,34 @@ public sealed class ModelsPage : PageBase
             _settings.SelectPolishProvider(id);
             _controller.RefreshModelInfo();
         });
-        // A landing on a step's Model lights its row and focuses its Change (round 11: the row's title is the model).
-        _sttChip.LandsAs(ModelTitle);
-        _chatChip.LandsAs(ModelTitle);
+        _backupChip = new ModelChip(ProviderIdExtensions.All.Where(p => p.SupportsChat()), id =>
+        {
+            _settings.SelectPolishBackupProvider(id);
+            _settings.PolishBackupEnabled = true;
+            _controller.RefreshModelInfo();
+        }, none: () =>
+        {
+            _settings.PolishBackupEnabled = false;
+            _controller.RefreshModelInfo();
+        });
+        _sttCard = new ModelCard(_sttChip);
+        _chatCard = new ModelCard(_chatChip);
         _sttChip.ModelChosen = text =>
         {
             _settings.SttModel = text;
-            _sttStep?.ShowName(ShortName(text, _settings.SttProvider));
+            ShowModels();
+            ShowSpeechHelp();
+            ShowSummaries();
             _sttPrice.Show(_settings.SttProvider, text);
             _sttHost.Show(_settings.SttProvider, text);
         };
         _chatChip.ModelChosen = text =>
         {
             _settings.PolishModel = text;
-            _chatStep?.ShowName(ShortName(text, _settings.PolishProvider));
+            ShowModels();
             _chatPrice.Show(_settings.PolishProvider, text);
             _chatHost.Show(_settings.PolishProvider, text);
+            ShowSummaries();
             _controller.RefreshModelInfo();
         };
         _sttBackupField.TextChanged = text =>
@@ -98,20 +119,26 @@ public sealed class ModelsPage : PageBase
             _sttBackupPrice.Show(_settings.SttBackupProvider, text);
             ShowSummaries();
         };
-        _backupField.TextChanged = text =>
+        _backupChip.ModelChosen = text =>
         {
             _settings.PolishBackupModel = text;
+            // One chosen while there was none: it's used from now on.
+            _settings.PolishBackupEnabled = true;
             _backupPrice.Show(_settings.PolishBackupProvider, text);
             _backupHost.Show(_settings.PolishBackupProvider, text);
             ShowSummaries();
             _controller.RefreshModelInfo();
         };
-        // The backup's host is in clean-up's More options summary.
-        _backupHost.Changed = ShowSummaries;
+        // The model's host and its price are in clean-up's More options summary.
+        _chatHost.Changed = ShowSummaries;
+        _chatPrice.Changed = ShowSummaries;
+        _sttPrice.Changed = ShowSummaries;
         _settings.PropertyChanged += OnSettingsChanged;
         PriceStore.Shared.Changed += OnPricesChanged;
         SpeechModel.Shared.Store.Changed += OnModelChanged;
+        UsageStore.Shared.Changed += OnUsageChanged;
         Body.Children.Add(_missingKeys);
+        Body.Children.Add(new PipelineStage(_sttCard, _chatCard));
         Render();
         PriceStore.Shared.RefreshIfStale();
     }
@@ -121,7 +148,11 @@ public sealed class ModelsPage : PageBase
         _settings.PropertyChanged -= OnSettingsChanged;
         PriceStore.Shared.Changed -= OnPricesChanged;
         SpeechModel.Shared.Store.Changed -= OnModelChanged;
+        UsageStore.Shared.Changed -= OnUsageChanged;
     }
+
+    /// <summary>The usage changed (from any thread): the month's figure follows.</summary>
+    private void OnUsageChanged() => DispatcherQueue.TryEnqueue(ShowSpending);
 
     private void OnModelChanged() => DispatcherQueue.TryEnqueue(() =>
     {
@@ -133,6 +164,7 @@ public sealed class ModelsPage : PageBase
 
     private void ShowPrices()
     {
+        ShowSummaries();
         _sttPrice.Show(_settings.SttProvider, _settings.SttModel);
         _chatPrice.Show(_settings.PolishProvider, _settings.PolishModel);
         _backupPrice.Show(_settings.PolishBackupProvider, _settings.PolishBackupModel);
@@ -153,7 +185,9 @@ public sealed class ModelsPage : PageBase
 
     private void OnSettingsChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is { } name && StructuralProperties.Contains(name)) DispatcherQueue.TryEnqueue(Render);
+        if (e.PropertyName is not { } name) return;
+        if (StructuralProperties.Contains(name)) DispatcherQueue.TryEnqueue(Render);
+        else if (name == nameof(AppSettings.MonthlySpendLimit)) DispatcherQueue.TryEnqueue(ShowSpending);
     }
 
     private static string SpeechTitle => L("语音转文字", "Speech to text");
@@ -169,11 +203,33 @@ public sealed class ModelsPage : PageBase
         [L("托管方", "Host"), L("价格", "Price"), BackupTitle, L("备用服务商", "Backup provider"), L("备用模型 ID", "Backup model ID"),
          L("离线时用本机识别", "Use on-device recognition when offline"), L("语音模型", "Speech model")];
 
-    private static string[] PolishMoreRows =>
-        [L("托管方", "Host"), L("价格", "Price"), BackupTitle, L("备用服务商", "Backup provider"), L("备用模型 ID", "Backup model ID")];
+    private static string[] PolishMoreRows => [L("托管方", "Host"), L("价格", "Price")];
 
     /// <summary>A landing on a provider whose key a step misses (a Fix): the banner's field for it takes the focus.</summary>
     internal bool LandOnMissingKey(string section) => _missingKeys.LandOn(section);
+
+    /// <summary>
+    /// A landing on what isn't a row of its section's card (4.0): a step's Model, whose card on the stage lights and whose
+    /// Change takes the focus. False for everything else.
+    /// </summary>
+    internal bool LandOnModel(string section, string? row, bool hold)
+    {
+        if (row != ModelTitle || (section != SpeechTitle && section != CleanUpTitle)) return false;
+        var (card, chip) = section == SpeechTitle ? (_sttCard, _sttChip) : (_chatCard, _chatChip);
+        card.Land(hold);
+        if (!UISnapshots.Active && !chip.FocusButton()) Announce(this, $"{section}, {row}");
+        Centre(card);
+        return true;
+    }
+
+    /// <summary>
+    /// The rows of 3.x that are parts of another now, by the row that has them: clean-up's backup provider and model are in the
+    /// backup's picker, the limit's amount beside its switch.
+    /// </summary>
+    internal static string? RowNow(string section, string? row) =>
+        section == CleanUpTitle && (row == L("备用服务商", "Backup provider") || row == L("备用模型 ID", "Backup model ID")) ? BackupTitle
+        : section == SpendingTitle && row == L("上限", "Limit") ? LimitTitle
+        : row;
 
     protected override bool RevealForLanding(string section, string? row)
     {
@@ -186,7 +242,10 @@ public sealed class ModelsPage : PageBase
         return true;
     }
 
-    /// <summary>What each More options says while it's closed: the backup's model or that there's none, and offline recognition.</summary>
+    /// <summary>
+    /// What each More options says while it's closed: speech to text's backup and offline recognition; who hosts the clean-up's
+    /// model and what it costs. A model that costs but has no price here says so, since its spend isn't counted.
+    /// </summary>
     private void ShowSummaries()
     {
         if (_sttMore != null)
@@ -204,47 +263,63 @@ public sealed class ModelsPage : PageBase
                     ? L("离线时用本机识别", "On-device when offline")
                     : L("离线识别需下载语音模型", "Offline needs the speech model"));
             }
-            _sttMore.Summary = string.Join(" · ", parts);
+            if (HasNoPrice(_settings.SttProvider, _settings.SttModel)) parts.Add(NoPrice);
+            _sttMore.Summary = TypelessCore.ListLine.WrappingBetweenItems(string.Join(" · ", parts));
         }
         if (_polishMore != null)
         {
-            // As speech to text's say it, then, for an OpenRouter backup, its host ("Backup: deepseek-v4.1-flash · Automatic host").
-            if (!_settings.PolishBackupEnabled)
+            var parts = new List<string>();
+            if (_settings.PolishProvider == ProviderId.OpenRouter)
             {
-                _polishMore.Summary = L("无备用", "No backup");
+                parts.Add(_settings.OpenRouterHost(_settings.PolishModel.Trim()) is { } host
+                    ? L($"托管方：{host}", $"Host: {host}")
+                    : L("自动选择托管方", "Automatic host"));
             }
-            else
-            {
-                var name = ShortName(_settings.PolishBackupModel, _settings.PolishBackupProvider);
-                var parts = new List<string> { L($"备用：{name}", $"Backup: {name}") };
-                if (_settings.PolishBackupProvider == ProviderId.OpenRouter)
-                {
-                    parts.Add(_settings.OpenRouterHost(_settings.PolishBackupModel.Trim()) is { } host
-                        ? L($"托管方：{host}", $"Host: {host}")
-                        : L("自动选择托管方", "Automatic host"));
-                }
-                _polishMore.Summary = string.Join(" · ", parts);
-            }
+            if (PriceEditor.Line(_settings.PolishProvider, _settings.PolishModel, speech: false) is { } price) parts.Add(price);
+            else if (HasNoPrice(_settings.PolishProvider, _settings.PolishModel)) parts.Add(NoPrice);
+            _polishMore.Summary = parts.Count == 0 ? null : TypelessCore.ListLine.WrappingBetweenItems(string.Join(" · ", parts));
         }
     }
 
+    private static string NoPrice => L("没有填价格", "No price set");
+
+    /// <summary>Whether a model that's paid for has no price the app knows: another provider's than OpenRouter, not on this PC, none entered.</summary>
+    private bool HasNoPrice(ProviderId provider, string model) =>
+        provider != ProviderId.OpenRouter && provider.Group() != ProviderGroup.Local && model.Trim().Length > 0
+        && _settings.CustomPrice(provider, model.Trim()) is not ({ PerMinute: not null } or { InputPerMillion: not null } or { OutputPerMillion: not null });
+
+    /// <summary>The two models on the stage as they are now.</summary>
+    private void ShowModels()
+    {
+        _sttChip.Show(_settings.SttProvider, _settings.SttModel);
+        _chatChip.Show(_settings.PolishProvider, _settings.PolishModel);
+        if (_settings.SpeechEngine == SpeechEngine.OnDevice)
+        {
+            _sttCard.Show(ProviderMark.GlyphTile(Glyphs.Drive, MarkSide), L("本机", "On-device"), SpeechTitle, changes: false);
+        }
+        else
+        {
+            _sttCard.Show(ProviderMark.Make(_settings.SttModel, _settings.SttProvider, MarkSide), ShortName(_settings.SttModel, _settings.SttProvider),
+                          $"{SpeechTitle} · {_settings.SttProvider.DisplayName()}", _settings.SttModel);
+        }
+        // The model stays in view while clean-up is off (keeping its value), and says so under its name.
+        var off = !_settings.PolishEnabled;
+        _chatCard.Show(ProviderMark.Make(_settings.PolishModel, _settings.PolishProvider, MarkSide), ShortName(_settings.PolishModel, _settings.PolishProvider),
+                       $"{CleanUpTitle} · {(off ? PolishStrength.Off.DisplayName() : _settings.PolishProvider.DisplayName())}", _settings.PolishModel, off);
+    }
+
+    /// <summary>A model's mark on the stage, as tall as a provider's in the list.</summary>
+    private const double MarkSide = ProvidersPage.MarkSide;
+
     private void Render()
     {
-        // The banner stays in the page, so a key being pasted into it keeps its field; its lines follow the steps.
-        while (Body.Children.Count > 1) Body.Children.RemoveAt(Body.Children.Count - 1);
         _missingKeys.Refresh();
         // The chips and fields survive re-renders (they keep focus and caret, and a chip its picker); release them from
         // their old rows first.
-        foreach (var step in new[] { _sttStep, _chatStep })
-        {
-            if (step != null) step.Row.Trailing = null;
-        }
         foreach (var row in new[] { _backupRow, _sttBackupRow })
         {
             if (row != null) row.Trailing = null;
         }
-        _sttStep = null;
-        _chatStep = null;
         _backupRow = null;
         _sttBackupRow = null;
         foreach (var editor in new[] { _sttPrice, _chatPrice, _backupPrice, _sttBackupPrice })
@@ -252,29 +327,35 @@ public sealed class ModelsPage : PageBase
             if (editor.Row != null) editor.Row.Trailing = null;
             editor.Row = null;
             editor.ModelRow = null;
-            editor.ModelLead = null;
         }
         foreach (var picker in new[] { _sttHost, _chatHost, _backupHost }) picker.Detach();
         _sttMore = null;
         _polishMore = null;
-        _sttChip.Show(_settings.SttProvider, _settings.SttModel);
-        _chatChip.Show(_settings.PolishProvider, _settings.PolishModel);
-        _backupField.Text = _settings.PolishBackupModel;
+        _backupChip.Show(_settings.PolishBackupProvider, _settings.PolishBackupModel, off: !_settings.PolishBackupEnabled);
         _sttBackupField.Text = _settings.SttBackupModel;
+        ShowModels();
 
-        // WO-101: one column, as the page they're on (as macOS): speech to text, then clean-up; the spending limit closes
-        // the page, under the providers.
-        Body.Children.Add(SpeechSection());
-        Body.Children.Add(CleanUpSection());
-        Closing.Children.Clear();
-        Closing.Children.Add(SpendLimitSection());
+        Speech.Content = SpeechSection();
+        CleanUp.Content = CleanUpSection();
+        Spending.Content = SpendingSection();
 
         ShowPrices();
-        ShowSummaries();
+        ShowSpending();
         _sttHost.Show(_settings.SttProvider, _settings.SttModel);
         if (_settings.PolishEnabled) _chatHost.Show(_settings.PolishProvider, _settings.PolishModel);
         if (_settings.PolishEnabled) _backupHost.Show(_settings.PolishBackupProvider, _settings.PolishBackupModel);
         LoadModelsIfNeeded();
+    }
+
+    private CardSection? _speechSection;
+
+    /// <summary>Speech to text's "?": how it transcribes, and whether the model on the stage takes the vocabulary.</summary>
+    private void ShowSpeechHelp()
+    {
+        if (_speechSection is not { } section) return;
+        section.Help = L("长语音会在停顿处自动切成 ≤28 秒的片段，边录边转，每片失败会自动重试。",
+                         "Long recordings are split at pauses into ≤28 s segments that are transcribed while you talk, each retried on failure.")
+                       + (_settings.SpeechEngine == SpeechEngine.OnDevice ? "" : "\n\n" + VocabularyHintNote());
     }
 
     private CardSection SpeechSection()
@@ -282,34 +363,14 @@ public sealed class ModelsPage : PageBase
         var stt = new CardSection
         {
             Title = SpeechTitle,
-            Help = L("长语音会在停顿处自动切成 ≤28 秒的片段，边录边转，每片失败会自动重试。",
-                     "Long recordings are split at pauses into ≤28 s segments that are transcribed while you talk, each retried on failure."),
         };
         // On-device recognition is an engine beside the providers: no key, no model ID, price or backup.
         var onDevice = _settings.SpeechEngine == SpeechEngine.OnDevice;
+        _speechSection = stt;
+        ShowSpeechHelp();
         _modelRow = null;
         _modelBar = null;
         _modelShown = null;
-        if (onDevice)
-        {
-            stt.Body.Add(new StepRow(SymbolMark(Glyphs.Drive), new CardRow
-            {
-                Title = L("本机", "On-device"),
-                Subtitle = L("免费、离线，但不如云端模型准确。", "Free and offline; less accurate than cloud models."),
-            }));
-        }
-        else
-        {
-            _sttStep = new StepRow(ProviderMark.Make(_settings.SttModel, _settings.SttProvider, StepRow.MarkSide), new CardRow
-            {
-                Title = ShortName(_settings.SttModel, _settings.SttProvider),
-                Trailing = _sttChip,
-            });
-            _sttPrice.ModelRow = _sttStep.Row;
-            _sttPrice.ModelLead = _settings.SttProvider.DisplayName();
-            _sttPrice.ModelHelp = VocabularyHintNote;
-            stt.Body.Add(_sttStep);
-        }
         // Where speech becomes text (WO-181; "Engine" before) as the sheet's pop-up (round 11 §2), as macOS draws it.
         var engine = new ComboBox { MinWidth = 0 };
         engine.Items.Add(L("在线服务商", "Online"));
@@ -448,72 +509,52 @@ public sealed class ModelsPage : PageBase
         {
             Title = CleanUpTitle,
             Help = L("说完后，语言模型会先整理文字再插入：补好标点，去掉口头禅和改口，需要时分段、整理成列表，意思不变。改动多少由整理强度决定，在「模式」的「听写」里设置；某个应用还可以在「应用」页单独设置。",
-                     "After speech to text, a language model tidies the text before it goes in: punctuation, fillers and false starts, and paragraphs or lists where they help, keeping your meaning. How much it changes is its strength, set under Dictate in Modes; an app can have its own on the Apps page."),
+                     "After speech to text, a language model tidies the text before it goes in: punctuation, fillers and false starts, and paragraphs or lists where they help, keeping your meaning. How much it changes is its strength, set under Dictate in Modes; an app can have its own on the Apps page.")
+                   + (_settings.PolishProvider.MinimisesReasoning()
+                          ? "\n\n" + L("推理会自动关闭或降到最低，以减少延迟", "Reasoning is turned off or minimised for speed") : ""),
         };
-        // The model stays in view while clean-up is off (keeping its value), and says so under its name.
-        var mark = ProviderMark.Make(_settings.PolishModel, _settings.PolishProvider, StepRow.MarkSide);
-        if (!_settings.PolishEnabled) mark.Opacity = 0.5;
-        _chatStep = new StepRow(mark, new CardRow
-        {
-            Title = ShortName(_settings.PolishModel, _settings.PolishProvider),
-            Trailing = _chatChip,
-        });
-        _chatPrice.ModelRow = _chatStep.Row;
-        _chatPrice.ModelLead = _settings.PolishEnabled
-            ? _settings.PolishProvider.DisplayName()
-            : $"{_settings.PolishProvider.DisplayName()} · {PolishStrength.Off.DisplayName()}";
-        _chatPrice.ModelPriceShown = _settings.PolishEnabled;
-        _chatPrice.ModelHelp = () => _settings.PolishProvider.MinimisesReasoning()
-            ? L("推理会自动关闭或降到最低，以减少延迟", "Reasoning is turned off or minimised for speed") : null;
-        polish.Body.Add(_chatStep);
         polish.Body.Add(StrengthRow());
-        // Off: the host, the price and the backup are hidden, and keep their values.
-        if (_settings.PolishEnabled) polish.Body.Add(PolishMore());
+        // Off: the backup, the host and the price are hidden, and keep their values.
+        if (_settings.PolishEnabled)
+        {
+            polish.Body.Add(BackupRow());
+            polish.Body.Add(PolishMore());
+        }
         return polish;
     }
 
-    /// <summary>
-    /// Clean-up's More options, folded under one row as speech to text's are: OpenRouter's host (or the price to enter
-    /// for another provider), then the backup's switch and what it uses while it's on.
-    /// </summary>
-    private FoldGroup PolishMore()
+    /// <summary>Clean-up's backup (4.0: on the card, in place of a switch and two rows in More options): its model, or that there's none.</summary>
+    private CardRow BackupRow()
     {
-        var group = new FoldGroup(new CardRow { Glyph = Glyphs.Settings, Title = MoreTitle });
-        if (_settings.PolishProvider == ProviderId.OpenRouter) _chatHost.AddTo(group);
-        else group.Add(PriceRow(_chatPrice));
-        var backup = new ToggleSwitch { IsOn = _settings.PolishBackupEnabled, OnContent = "", OffContent = "", MinWidth = 0 };
-        backup.Toggled += (_, _) =>
-        {
-            // Turning the backup on keeps the fold open, to show what it will use.
-            if (backup.IsOn) _polishMoreOpen = true;
-            _settings.PolishBackupEnabled = backup.IsOn;
-            _controller.RefreshModelInfo();
-        };
         var delay = HedgedPolish.DefaultHedgeDelay.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + L(" 秒", " s");
-        group.Add(new CardRow
+        return _backupRow = new CardRow
         {
             Title = BackupTitle,
             Help = L($"首选模型 {delay} 内还没开始输出、或请求失败时，同时请求备用模型，用先出字的那个",
-                     $"If the main model hasn't started answering within {delay}, or fails, the backup is asked too and the first to answer wins"),
-            Trailing = backup,
-        });
+                     $"If the main model hasn't started answering within {delay}, or fails, the backup is asked too and the first to answer wins")
+                   + "\n\n" + L("选一个不同厂商的快速模型，两边不容易同时变慢", "Pick a fast model from another vendor so both are rarely slow at once"),
+            Trailing = _backupChip,
+        };
+    }
+
+    /// <summary>
+    /// Clean-up's More options, folded under one row as speech to text's are: who hosts the model and its price (OpenRouter's,
+    /// or the one to enter for another provider), then the same of the backup, by its name.
+    /// </summary>
+    private FoldGroup PolishMore()
+    {
+        var group = new FoldGroup(new CardRow { Title = MoreTitle });
+        if (_settings.PolishProvider == ProviderId.OpenRouter) _chatHost.AddTo(group);
+        group.Add(PriceRow(_chatPrice));
         if (_settings.PolishBackupEnabled)
         {
-            group.Add(new CardRow
-            {
-                Title = L("备用服务商", "Backup provider"),
-                Trailing = ProviderPicker(_settings.PolishBackupProvider, ProviderIdExtensions.All.Where(p => p.SupportsChat()), id =>
-                {
-                    _settings.SelectPolishBackupProvider(id);
-                    _controller.RefreshModelInfo();
-                }),
-            });
-            _backupRow = new CardRow { Title = L("备用模型 ID", "Backup model ID"), Trailing = _backupField };
-            _backupPrice.ModelRow = _backupRow;
-            _backupPrice.ModelHelp = () => L("选一个不同厂商的快速模型，两边不容易同时变慢", "Pick a fast model from another vendor so both are rarely slow at once");
-            group.Add(_backupRow);
+            var backup = L($"备用：{ShortName(_settings.PolishBackupModel, _settings.PolishBackupProvider)}",
+                           $"Backup: {ShortName(_settings.PolishBackupModel, _settings.PolishBackupProvider)}");
+            _backupHost.Of = backup;
             _backupHost.AddTo(group);
-            if (_settings.PolishBackupProvider != ProviderId.OpenRouter) group.Add(PriceRow(_backupPrice));
+            var price = PriceRow(_backupPrice);
+            price.Subtitle = backup;
+            group.Add(price);
         }
         group.IsOpen = _polishMoreOpen ?? false;
         group.OpenChanged = open => _polishMoreOpen = open;
@@ -521,85 +562,117 @@ public sealed class ModelsPage : PageBase
         return group;
     }
 
+    private static string SpendingTitle => L("花费", "Spending");
+    private static string LimitTitle => L("每月花费上限", "Monthly spending limit");
+
     /// <summary>
-    /// The monthly spending limit: off by default; when on, a reminder in the capsule as this month's spend nears it and
-    /// when it reaches it (see <see cref="SpendLimit"/>). It never stops a dictation. Under it, where the prices come from
-    /// (round 11 §4: a price note at the page's end).
+    /// Spending (4.0): this month with its split, against the limit where one is set; the limit, off by default, a reminder in
+    /// the capsule as the month's spend nears it and when it reaches it (see <see cref="SpendLimit"/>), never a stop; and
+    /// where the prices come from, which leads to where they're entered.
     /// </summary>
-    private CardSection SpendLimitSection()
+    private CardSection SpendingSection()
     {
-        var section = new CardSection
-        {
-            Title = L("花费", "Spending"),
-            Footer = L("OpenRouter 的价格实时更新；其他服务商的价格在各步骤的「更多选项」里填写。",
-                       "OpenRouter's prices are live; enter other providers' prices under each step's More options."),
-        };
+        var section = new CardSection { Title = SpendingTitle };
+        _monthFigure = Ui.Text("", TextRole.Title2, Sheet.PrimaryBrush);
+        _monthFigure.VerticalAlignment = VerticalAlignment.Center;
+        Microsoft.UI.Xaml.Documents.Typography.SetNumeralAlignment(_monthFigure, FontNumeralAlignment.Tabular);
+        _monthRow = new CardRow { Title = L("本月", "This month"), Trailing = _monthFigure };
+        _monthBar = new ProgressBar { Maximum = 1, Margin = new Thickness(0, 0, 0, Space.M), Visibility = Visibility.Collapsed };
+        section.Body.Add(new StackPanel { Children = { _monthRow, _monthBar } });
+
         var enabled = new ToggleSwitch { IsOn = _settings.SpendLimitEnabled, OnContent = "", OffContent = "", MinWidth = 0 };
         enabled.Toggled += (_, _) => _settings.SpendLimitEnabled = enabled.IsOn;
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(enabled, LimitTitle);
+        var end = new StackPanel { Orientation = Orientation.Horizontal };
+        if (_settings.SpendLimitEnabled)
+        {
+            var amount = new NumberBox
+            {
+                Width = 64,
+                Minimum = 0,
+                Value = _settings.MonthlySpendLimit,
+                PlaceholderText = "$",
+                NumberFormatter = new Windows.Globalization.NumberFormatting.DecimalFormatter { FractionDigits = 0, IsDecimalPointAlwaysDisplayed = false },
+            };
+            amount.ValueChanged += (_, e) =>
+            {
+                if (!double.IsNaN(e.NewValue)) _settings.MonthlySpendLimit = Math.Max(0, e.NewValue);
+            };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(amount, L("上限", "Limit"));
+            // The figure with its unit inside one filled field (round 11 §2), as General's numbers.
+            end.Children.Add(Sheet.UnitField(amount, L("美元/月", "$/month")));
+        }
+        end.Children.Add(enabled);
         var percent = (int)Math.Round(SpendLimit.WarningFraction * 100);
         section.Body.Add(new CardRow
         {
-            // What it does is in its "?": a reminder only, never a stop.
-            Glyph = Glyphs.Money, Title = L("每月花费上限", "Monthly spending limit"),
+            Title = LimitTitle,
+            Subtitle = L("到了会提醒，不会停下", "Reminds you, never stops you"),
             Help = L($"本月花费到上限的 {percent}% 时提醒一次，到上限时再提醒一次，在听写后的录音浮窗里。只是提醒，不会停止或取消听写。只计入知道价格的请求：OpenRouter 的请求，以及在本页填了价格的其他服务商的模型。按本地时间的自然月计算，每月 1 日重新开始；调高上限后，提醒也会重新开始。",
                      $"You're reminded in the capsule after a dictation once this month's spend reaches {percent}% of the limit, and again when it reaches the limit. It's only a reminder: no dictation is stopped or cancelled. Only requests with a known price count: OpenRouter's, and other providers' models you've entered a price for on this page. Months follow your local time and start over on the 1st, and so do the reminders when you raise the limit."),
-            Trailing = enabled,
+            Trailing = end,
         });
-        if (!_settings.SpendLimitEnabled) return section;
 
-        var amount = new NumberBox
+        _pricesRow = new CardRow { Title = L("价格", "Prices") };
+        if (PriceHome() is { } home)
         {
-            Width = 80,
-            Minimum = 0,
-            Value = _settings.MonthlySpendLimit,
-            PlaceholderText = "$",
-            NumberFormatter = new Windows.Globalization.NumberFormatting.DecimalFormatter { FractionDigits = 0, IsDecimalPointAlwaysDisplayed = false },
-        };
-        amount.ValueChanged += (_, e) =>
-        {
-            if (!double.IsNaN(e.NewValue)) _settings.MonthlySpendLimit = Math.Max(0, e.NewValue);
-        };
-        var cost = UsageStore.Shared.Ledger.Month(UsageStore.Today).Cost;
-        var spent = UsageFormat.Money(cost);
-        var limitRow = new CardRow
-        {
-            Glyph = Glyphs.DataUsage, Title = L("上限", "Limit"),
-            Subtitle = L($"本月已花费 {spent}", $"{spent} spent this month"),
-            // The figure with its unit inside one filled field (round 11 §2), as General's numbers.
-            Trailing = Sheet.UnitField(amount, L("美元/月", "$/month")),
-        };
-        if (_settings.MonthlySpendLimit <= 0)
-        {
-            section.Body.Add(limitRow);
-            return section;
+            var open = OpenButton(L("价格", "Prices"), () => _window.Land(home));
+            _pricesRow.Trailing = open;
         }
-        // This month against the limit, a thin bar under its row (round 9 §4.9), in the sheet's calm green.
-        var over = cost >= _settings.MonthlySpendLimit;
-        var bar = new ProgressBar
-        {
-            Maximum = 1,
-            Value = Math.Min(cost / _settings.MonthlySpendLimit, 1),
-            Margin = new Thickness(0, 0, 0, Space.S),
-            Foreground = over ? Brand.WarningBrush : Brand.Theme("SheetAccentBrush", "AccentFillColorDefaultBrush"),
-        };
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(bar, limitRow.Subtitle ?? "");
-        section.Body.Add(new StackPanel { Children = { limitRow, bar } });
+        section.Body.Add(_pricesRow);
         return section;
     }
 
-    /// <summary>A step's mark when it isn't a provider's: a glyph on the sheet's control fill, the size of a provider's mark.</summary>
-    private static Border SymbolMark(string glyph)
+    /// <summary>The chevron at a row's end that leads elsewhere, on the column's edge as a fold's is (WO-193).</summary>
+    private static Button OpenButton(string name, Action open)
     {
-        var tile = new Border
+        var button = new Button
         {
-            Width = StepRow.MarkSide,
-            Height = StepRow.MarkSide,
-            CornerRadius = new CornerRadius(Radius.Tile),
-            Background = Sheet.ControlFillBrush,
-            Child = Ui.Icon(glyph, IconSize.Medium, Sheet.SecondaryBrush),
+            Content = Ui.Icon(Glyphs.ChevronRight, IconSize.Regular, Sheet.SecondaryBrush),
+            Padding = new Thickness(Space.S),
+            Margin = new Thickness(0, 0, -Space.S, 0),
+            MinWidth = 0,
+            MinHeight = 0,
+            Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+            BorderThickness = new Thickness(0),
+            VerticalAlignment = VerticalAlignment.Center,
         };
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(tile, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
-        return tile;
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, name);
+        button.Click += (_, _) => open();
+        return button;
+    }
+
+    /// <summary>Where a price is entered or read: the step whose provider isn't OpenRouter, else clean-up's; null while neither has one.</summary>
+    private SettingsAnchor? PriceHome()
+    {
+        var speech = _settings.SpeechEngine == SpeechEngine.Provider && _settings.SttProvider != ProviderId.OpenRouter;
+        var price = L("价格", "Price");
+        if (speech && (!_settings.PolishEnabled || !HasNoPrice(_settings.PolishProvider, _settings.PolishModel)))
+            return new SettingsAnchor(SettingsPage.AI, SpeechTitle, price);
+        return _settings.PolishEnabled ? new SettingsAnchor(SettingsPage.AI, CleanUpTitle, price) : null;
+    }
+
+    /// <summary>This month's figure, its split and its bar, and what isn't in it, as the usage and the limit are now.</summary>
+    private void ShowSpending()
+    {
+        if (_monthRow is not { } row || _monthFigure is not { } figure || _monthBar is not { } bar || _pricesRow is not { } prices) return;
+        var month = UsageStore.Shared.Ledger.Month(UsageStore.Today);
+        figure.Text = UsageFormat.Spend(month.Cost);
+        row.Subtitle = month.Cost > 0 ? TypelessCore.ListLine.WrappingBetweenItems(HomePage.SplitText(month)) : null;
+        prices.Subtitle = month.Unpriced > 0
+            ? L($"有 {month.Unpriced} 次请求的模型没有价格，没有计入花费。", $"{month.Unpriced} requests used a model with no price, so they aren't in the spend.")
+            : L("OpenRouter 的价格实时更新，其他服务商的自己填", "OpenRouter's are live; enter other providers' yourself");
+        // This month against the limit, a thin bar under its row (round 9 §4.9), in the sheet's calm green.
+        if (_settings.ActiveSpendLimit is not { } limit || limit <= 0)
+        {
+            bar.Visibility = Visibility.Collapsed;
+            return;
+        }
+        bar.Visibility = Visibility.Visible;
+        bar.Value = Math.Min(month.Cost / limit, 1);
+        bar.Foreground = month.Cost >= limit ? Brand.WarningBrush : Brand.Theme("SheetAccentBrush", "AccentFillColorDefaultBrush");
+        var spent = UsageFormat.Money(month.Cost);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(bar, L($"本月已花费 {spent}", $"{spent} spent this month"));
     }
 
     /// <summary>
@@ -735,8 +808,8 @@ public sealed class ModelsPage : PageBase
         if (_settings.PolishEnabled && backupKey != _backupKey)
         {
             _backupKey = backupKey;
-            _backupField.SetModels([]);
-            _ = Load(_settings.PolishBackupProvider, false, backupKey, () => _backupKey, _backupField.SetModels);
+            _backupChip.SetModels([]);
+            _ = Load(_settings.PolishBackupProvider, false, backupKey, () => _backupKey, _backupChip.SetModels);
         }
     }
 
@@ -885,39 +958,6 @@ internal sealed class ModelField : UserControl
 }
 
 /// <summary>
-/// The row that leads a step (round 11 §4), as macOS' <c>StepRow</c>: the step's mark, then a sheet's row whose title is
-/// the model's short name, with the provider and its price under it (<see cref="PriceEditor.ModelLead"/>) and Change at
-/// its end. A little taller than a row, for its mark. A landing on the step's Model finds Change by
-/// <see cref="LandingRow"/> and lights this row.
-/// </summary>
-internal sealed class StepRow : Grid
-{
-    /// <summary>A step's mark: a provider's monogram, or a glyph on the control fill.</summary>
-    public const double MarkSide = 28;
-
-    public StepRow(FrameworkElement mark, CardRow row)
-    {
-        Row = row;
-        ColumnSpacing = Space.M;
-        Padding = new Thickness(0, Space.XS, 0, Space.XS);
-        ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        mark.VerticalAlignment = VerticalAlignment.Center;
-        // Narrator skips the mark: the row's title and the line under it say the model and the provider.
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(mark, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
-        Children.Add(mark);
-        SetColumn(row, 1);
-        Children.Add(row);
-    }
-
-    /// <summary>The sheet's row beside the mark.</summary>
-    public CardRow Row { get; }
-
-    /// <summary>Shows a model just picked as the row's title.</summary>
-    public void ShowName(string name) => Row.Title = name;
-}
-
-/// <summary>
 /// A step's Change (round 11, in place of round 9b's chip): a sheet button at the end of the step's row. It opens the
 /// shared picker (<see cref="ModelPicker"/>) with the provider's drop-down over its models. Picking a provider draws the page
 /// again, and the picker opens again on that provider's models.
@@ -926,7 +966,11 @@ internal sealed class ModelChip : UserControl
 {
     private readonly ProviderId[] _options;
     private readonly Action<ProviderId> _selectProvider;
-    private readonly Button _button = new();
+    private readonly Button _button;
+    /// <summary>A backup's: the model's short name on the drop-down, and "No backup" over the providers in the picker.</summary>
+    private readonly TextBlock? _value;
+    private readonly FontIcon? _noneTick;
+    private bool _off;
     private readonly Flyout _flyout = new();
     private readonly Grid _providerRow = new() { ColumnSpacing = Space.S };
     private readonly ModelPicker _picker;
@@ -941,13 +985,26 @@ internal sealed class ModelChip : UserControl
     /// <param name="options">The providers its drop-down has.</param>
     /// <param name="selectProvider">Told the provider picked.</param>
     /// <param name="speech">The speech step's: its models have no price per token and none used lately (WO-189).</param>
-    public ModelChip(IEnumerable<ProviderId> options, Action<ProviderId> selectProvider, bool speech = false)
+    /// <param name="none">
+    /// A backup, which there may be none of (4.0): a drop-down with the model's name in place of Change, whose picker has "No
+    /// backup" over the providers; told that it was picked.
+    /// </param>
+    public ModelChip(IEnumerable<ProviderId> options, Action<ProviderId> selectProvider, bool speech = false, Action? none = null)
     {
+        _button = none == null ? new Button() : new DropDownButton();
         _options = options.ToArray();
         _selectProvider = selectProvider;
 
         // The sheet's button (round 11 §2): its fill from the page's resources, 26 tall with the control's corners.
-        _button.Content = L("更换", "Change");
+        if (none == null)
+        {
+            _button.Content = L("更换", "Change");
+        }
+        else
+        {
+            _value = new TextBlock { MaxLines = 1, MaxWidth = 200, TextTrimming = TextTrimming.CharacterEllipsis };
+            _button.Content = _value;
+        }
         Sheet.Shape(_button);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(_button, L("选择服务商和模型", "Choose the provider and the model"));
 
@@ -957,7 +1014,36 @@ internal sealed class ModelChip : UserControl
         var providerLabel = Ui.Text(L("服务商", "Provider"), TextRole.Body, Ui.Secondary);
         providerLabel.VerticalAlignment = VerticalAlignment.Center;
         _providerRow.Children.Add(providerLabel);
-        _picker = new ModelPicker(_providerRow) { Chosen = Use };
+        UIElement header = _providerRow;
+        if (none != null)
+        {
+            _noneTick = Ui.Icon(Glyphs.CheckMark, IconSize.Regular, Brand.InkBrush);
+            _noneTick.VerticalAlignment = VerticalAlignment.Center;
+            var label = Ui.Text(NoBackup, TextRole.Body);
+            Grid.SetColumn(label, 1);
+            _none = new Button
+            {
+                Content = new Grid
+                {
+                    ColumnSpacing = Space.S,
+                    ColumnDefinitions = { new ColumnDefinition { Width = GridLength.Auto }, new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) } },
+                    Children = { _noneTick, label },
+                },
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                HorizontalContentAlignment = HorizontalAlignment.Stretch,
+                Padding = new Thickness(Space.S, Space.XS, Space.S, Space.XS),
+                Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+                BorderThickness = new Thickness(0),
+            };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_none, NoBackup);
+            _none.Click += (_, _) =>
+            {
+                _flyout.Hide();
+                if (!_off) none();
+            };
+            header = new StackPanel { Spacing = Space.S, Children = { _none, _providerRow } };
+        }
+        _picker = new ModelPicker(header) { Chosen = Use };
         _flyout.Content = _picker;
         _flyout.Placement = Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.BottomEdgeAlignedRight;
         _flyout.Opened += (_, _) => _picker.Open(_model, speech ? null : _provider);
@@ -965,31 +1051,54 @@ internal sealed class ModelChip : UserControl
 
         VerticalAlignment = VerticalAlignment.Center;
         // A provider picked in the picker drew the page again: open the picker again where the chip now is.
-        Loaded += (_, _) =>
-        {
-            if (!_reopen) return;
-            _reopen = false;
-            _flyout.ShowAt(_button);
-        };
+        Loaded += (_, _) => Reopen();
         Content = _button;
     }
 
-    /// <summary>A landing on <paramref name="row"/> (the step's Model) lights the row Change is in and focuses it (<see cref="LandingRow"/>).</summary>
-    public void LandsAs(string row) => LandingRow.Set(_button, row);
+    private void Reopen()
+    {
+        if (!_reopen || !IsLoaded) return;
+        _reopen = false;
+        _flyout.ShowAt(_button);
+    }
+
+    private readonly Button? _none;
+
+    private static string NoBackup => L("无备用", "No backup");
+
+    /// <summary>A landing on the step's Model: Change takes the focus.</summary>
+    public bool FocusButton() => _button.Focus(FocusState.Programmatic);
 
     /// <summary>Shows the step's provider and model: in Change's tooltip and name, and in the picker.</summary>
-    public void Show(ProviderId provider, string model)
+    /// <param name="provider">The provider.</param>
+    /// <param name="model">The model's ID.</param>
+    /// <param name="off">A backup there's none of: what it was stays in the picker, to choose again.</param>
+    public void Show(ProviderId provider, string model, bool off = false)
     {
         _provider = provider;
         _model = model.Trim();
+        _off = off;
+        // A provider picked in the picker: open it again on that provider's models, once the page is drawn.
+        if (_reopen) DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, Reopen);
         // The whole ID, which the step's row shortens.
         ToolTipService.SetToolTip(_button, _model.Length == 0 ? provider.DisplayName() : $"{provider.DisplayName()} · {_model}");
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_button, L($"模型：{provider.DisplayName()}，{_model}", $"Model: {provider.DisplayName()}, {_model}"));
+        if (_value != null)
+        {
+            _value.Text = off ? NoBackup : ModelsPage.ShortName(_model, provider);
+            _noneTick!.Opacity = off ? 1 : 0;
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetItemStatus(_none!, off ? L("已选中", "Selected") : "");
+            if (off)
+            {
+                ToolTipService.SetToolTip(_button, null);
+                Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_button, NoBackup);
+            }
+        }
         // The provider's drop-down, for the provider shown.
         if (_providerRow.Children.Count > 1) _providerRow.Children.RemoveAt(1);
         var picker = ModelsPage.ProviderPicker(provider, _options, id =>
         {
-            if (id == _provider) return;
+            if (id == _provider && !_off) return;
             _reopen = true;
             _flyout.Hide();
             _selectProvider(id);
@@ -1004,7 +1113,7 @@ internal sealed class ModelChip : UserControl
     private void Use(string id)
     {
         _flyout.Hide();
-        if (id == _model) return;
+        if (id == _model && !_off) return;
         Show(_provider, id);
         ModelChosen?.Invoke(id);
     }
@@ -1115,7 +1224,7 @@ internal sealed class PriceEditor : UserControl
     private CardRow? _row;
 
     /// <summary>
-    /// The model's row: an OpenRouter model's price is the caption under it, and where that price comes from joins the
+    /// The backup's model row: an OpenRouter model's price is the caption under it, and where that price comes from joins the
     /// row's "?" after <see cref="ModelHelp"/>.
     /// </summary>
     public CardRow? ModelRow
@@ -1133,39 +1242,21 @@ internal sealed class PriceEditor : UserControl
     /// <summary>What the model's row's "?" says before the price's note.</summary>
     public Func<string?>? ModelHelp;
 
-    /// <summary>
-    /// The start of the line under a step's model (round 11 §4: its provider), the price after it: OpenRouter's live one,
-    /// or for a clean-up model of another provider the one entered under More options. Null for a backup's model row,
-    /// whose line is the price alone (OpenRouter's) or nothing.
-    /// </summary>
-    public string? ModelLead
+    /// <summary>Told when a price is typed: More options says it while it's closed.</summary>
+    public Action? Changed;
+
+    /// <summary>A clean-up model's price in one line: OpenRouter's live one, or the one entered. Null while there's none, and for a speech model, which OpenRouter bills in ways a line can't say ahead.</summary>
+    public static string? Line(ProviderId provider, string model, bool speech)
     {
-        get => _lead;
-        set
-        {
-            _lead = value;
-            _shown = null;
-        }
-    }
-
-    private string? _lead;
-
-    /// <summary>False keeps the price off the step's line (clean-up while it's off: the line says Off instead).</summary>
-    public bool ModelPriceShown { get; set; } = true;
-
-    /// <summary>"Provider · price", or whichever of the two there is.</summary>
-    private string? LeadWith(string? price)
-    {
-        if (!ModelPriceShown) price = null;
-        return _lead is { Length: > 0 } lead ? price is { Length: > 0 } ? $"{lead} · {price}" : lead : price;
-    }
-
-    /// <summary>A clean-up model's price as entered, as OpenRouter's caption says it; null without both figures.</summary>
-    private string? Entered(ModelPrice? price) =>
-        !_speech && price is { InputPerMillion: { } input, OutputPerMillion: { } output }
+        model = model.Trim();
+        var price = speech || model.Length == 0 ? null
+            : provider == ProviderId.OpenRouter ? PriceStore.Shared.Catalog.Price(model) : AppSettings.Shared.CustomPrice(provider, model);
+        if (provider == ProviderId.OpenRouter && price != null) price = price with { InputPerMillion = price.InputPerMillion ?? 0, OutputPerMillion = price.OutputPerMillion ?? 0 };
+        return price is { InputPerMillion: { } input, OutputPerMillion: { } output }
             ? L($"输入 {UsageFormat.Rate(input)} · 输出 {UsageFormat.Rate(output)} / 百万 token",
                 $"In {UsageFormat.Rate(input)} · Out {UsageFormat.Rate(output)} / 1M tokens")
             : null;
+    }
 
     /// <summary>Two explanations as one "?", a blank line between them.</summary>
     private static string? Joined(string? first, string? second) =>
@@ -1186,25 +1277,20 @@ internal sealed class PriceEditor : UserControl
 
         if (provider == ProviderId.OpenRouter)
         {
-            var price = catalog.Price(model);
             var help = catalog.IsEmpty
                 ? L("正在从 OpenRouter 获取最新价格…", "Getting the latest prices from OpenRouter…")
                 : L($"OpenRouter 实时价格，更新于 {Formatting.ShortStamp(catalog.FetchedAt)}。实际按每次请求的扣费计算。",
                     $"Live from OpenRouter, updated {Formatting.ShortStamp(catalog.FetchedAt)}. Each request counts what OpenRouter billed.");
             if (Row != null) Row.Help = help;
-            string? text;
             // A speech model is billed as OpenRouter charges it, which a caption can't say ahead: nothing under it (round 9).
-            if (_speech) text = null;
-            else if (price is { } p)
-                text = L($"输入 {UsageFormat.Rate(p.InputPerMillion ?? 0)} · 输出 {UsageFormat.Rate(p.OutputPerMillion ?? 0)} / 百万 token",
-                         $"In {UsageFormat.Rate(p.InputPerMillion ?? 0)} · Out {UsageFormat.Rate(p.OutputPerMillion ?? 0)} / 1M tokens");
-            else text = model.Length == 0 ? null : L("OpenRouter 没有列出这个模型", "Not listed on OpenRouter");
+            var text = Line(provider, model, _speech)
+                       ?? (_speech || model.Length == 0 || catalog.IsEmpty ? null : L("OpenRouter 没有列出这个模型", "Not listed on OpenRouter"));
             if (ModelRow != null)
             {
-                ModelRow.Subtitle = LeadWith(text);
+                ModelRow.Subtitle = text;
                 ModelRow.Help = Joined(ModelHelp?.Invoke(), help);
             }
-            Content = Ui.Text(text ?? "—", TextRole.Caption, Ui.Secondary);
+            Content = Ui.Text(text ?? "—", TextRole.RowTitle, Sheet.SecondaryBrush);
             IsEnabled = true;
             return;
         }
@@ -1212,8 +1298,7 @@ internal sealed class PriceEditor : UserControl
         var current = _settings.CustomPrice(provider, model);
         if (ModelRow != null)
         {
-            // A step's line: the provider and the price entered; a backup's row: nothing under it.
-            ModelRow.Subtitle = _lead == null ? null : LeadWith(Entered(current));
+            ModelRow.Subtitle = null;
             ModelRow.Help = ModelHelp?.Invoke();
         }
 
@@ -1259,8 +1344,7 @@ internal sealed class PriceEditor : UserControl
     {
         _settings.SetCustomPrice(provider, model, price);
         remember(price);
-        // The step's line follows the price as it's typed.
-        if (ModelRow != null && _lead != null) ModelRow.Subtitle = LeadWith(Entered(price));
+        Changed?.Invoke();
     }
 
     private static NumberBox Box(double? value, Action<double?> changed)
@@ -1310,6 +1394,9 @@ internal sealed class HostPicker
 
     /// <summary>Told when a host is picked: clean-up's Fallbacks say the backup's in their summary.</summary>
     public Action? Changed;
+
+    /// <summary>Whose host it is, under the row's title, where two stand in one fold (the backup's).</summary>
+    public string? Of { set => _row.Subtitle = value; }
 
     /// <summary>Puts the divider and row at the end of a card (after the model row).</summary>
     public void AddTo(SectionBody body)
@@ -1465,7 +1552,8 @@ internal sealed class FoldGroup : UserControl
 
     /// <param name="header">The header row; its trailing content is set here.</param>
     /// <param name="control">What the header holds before the chevron (the group's switch), if anything.</param>
-    public FoldGroup(CardRow header, Control? control = null)
+    /// <param name="mark">A mark before the header, in the marks' column of a list it ends (4.0: Add provider's plus).</param>
+    public FoldGroup(CardRow header, Control? control = null, FrameworkElement? mark = null)
     {
         _header = header;
         _glyph.RenderTransformOrigin = new Windows.Foundation.Point(0.5, 0.5);
@@ -1488,12 +1576,25 @@ internal sealed class FoldGroup : UserControl
         if (control != null) trailing.Children.Add(control);
         trailing.Children.Add(_chevron);
         header.Trailing = trailing;
-        Content = new StackPanel { Children = { header, _rows } };
+        Content = new StackPanel { Children = { Marked(header, mark), _rows } };
         Loaded += (_, _) =>
         {
             if (!_sheet && Sheet.IsOn(this)) UseSheetLook();
         };
         Apply();
+    }
+
+    private static FrameworkElement Marked(CardRow header, FrameworkElement? mark)
+    {
+        if (mark == null) return header;
+        mark.VerticalAlignment = VerticalAlignment.Center;
+        Grid.SetColumn(header, 1);
+        return new Grid
+        {
+            ColumnSpacing = Space.M,
+            ColumnDefinitions = { new ColumnDefinition { Width = GridLength.Auto }, new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) } },
+            Children = { mark, header },
+        };
     }
 
     private bool _sheet;

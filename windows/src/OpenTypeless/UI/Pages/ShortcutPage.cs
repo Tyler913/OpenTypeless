@@ -55,7 +55,7 @@ public sealed class ShortcutPage : PageBase
     private (Hotkey? Shortcut, bool Recording, string? Refusal)? _editorKey;
     /// <summary>The mode edited as it was made, when it was made blank (WO-188): left without an instruction, it isn't kept.</summary>
     private CustomMode? _blank;
-    /// <summary>The custom mode, by name, whose pane the snapshots open (<c>modes-custom-mode-edit-en.png</c>, WO-170); null: none.</summary>
+    /// <summary>The custom mode, by name, whose pane the snapshots open (<c>modes-own-en.png</c>, WO-170); null: none.</summary>
     internal static string? OpenCustomInSnapshots;
     /// <summary>The picture that shows New mode's chooser (<c>modes-new-en.png</c>, WO-188).</summary>
     internal static bool ChoosesInSnapshots;
@@ -745,6 +745,7 @@ public sealed class ShortcutPage : PageBase
         }
         if (!ofModes) return name.Length > 0 ? ModesList.KeysKey : null;
         if (_settings.CustomModes.Find(mode => mode.Name == name) is { } own) return own.Id;
+        if (name == ModesList.KeysTitle) return ModesList.KeysKey;
         return name == L("你的模式", "Your modes") ? _settings.CustomModes.FirstOrDefault()?.Id : null;
     }
 

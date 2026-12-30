@@ -106,7 +106,7 @@ struct ModelPicker<Header: View>: View {
     }
 
     /// What a row's price is of, at the end of the first heading.
-    private static var priceNote: String { L("输入 · 输出 / 百万 token", "In · Out / 1M tokens") }
+    private static var priceNote: String { L("输入 / 输出，每百万 token", "In / out per 1M tokens") }
 
     /// The provider's price for a model, as AI providers says it; nil when it isn't known.
     private func price(_ id: String) -> ModelPrice? {

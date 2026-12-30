@@ -34,14 +34,15 @@ internal sealed class PipelineStage : UserControl
 }
 
 /// <summary>
-/// A step on <see cref="PipelineStage"/> as a row: its name, its model and provider in the secondary colour (a warning sign
-/// while the provider has no key), and Change at its end. A landing on the step's Model lights it (<see cref="Land"/>).
+/// A step on <see cref="PipelineStage"/> as a row: its name, its model and provider in the secondary colour ("Needs a key"
+/// while the provider has none), and Change at its end. A landing on the step's Model lights it (<see cref="Land"/>).
 /// </summary>
 internal sealed class ModelCard : UserControl
 {
     private readonly TextBlock _step = Ui.Text("", TextRole.RowTitle, Sheet.PrimaryBrush);
     private readonly TextBlock _line = Ui.Text("", TextRole.Detail, Sheet.SecondaryBrush);
-    private readonly FontIcon _warning = Ui.Icon(Glyphs.Warning, IconSize.Small, Brand.WarningBrush, filled: true);
+    // Plain words before Change (4.4b: was a warning sign on each row, under the banner's own). As on macOS.
+    private readonly TextBlock _warning = Ui.Text(L("需要 Key", "Needs a key"), TextRole.Detail, Sheet.SecondaryBrush);
     private readonly ModelChip _change;
     private readonly Grid _box;
     private LandingHighlight? _highlight;
@@ -57,11 +58,10 @@ internal sealed class ModelCard : UserControl
         _line.VerticalAlignment = VerticalAlignment.Center;
         _warning.VerticalAlignment = VerticalAlignment.Center;
         _warning.Visibility = Visibility.Collapsed;
-        AutomationProperties.SetName(_warning, L("需要 Key", "Needs a key"));
-        ToolTipService.SetToolTip(_warning, L("需要 Key", "Needs a key"));
+        _warning.MaxLines = 1;
         change.VerticalAlignment = VerticalAlignment.Center;
-        Grid.SetColumn(_warning, 1);
-        Grid.SetColumn(_line, 2);
+        Grid.SetColumn(_line, 1);
+        Grid.SetColumn(_warning, 2);
         Grid.SetColumn(change, 3);
         var row = new Grid
         {
@@ -70,10 +70,10 @@ internal sealed class ModelCard : UserControl
             Padding = new Thickness(0, Space.S, 0, Space.S),
             ColumnDefinitions =
             {
+                new ColumnDefinition { Width = GridLength.Auto }, new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
                 new ColumnDefinition { Width = GridLength.Auto }, new ColumnDefinition { Width = GridLength.Auto },
-                new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }, new ColumnDefinition { Width = GridLength.Auto },
             },
-            Children = { _step, _warning, _line, change },
+            Children = { _step, _line, _warning, change },
         };
         _box = new Grid { Children = { row } };
         Content = _box;
@@ -83,12 +83,12 @@ internal sealed class ModelCard : UserControl
     /// <param name="name">The model's short name.</param>
     /// <param name="provider">The step's provider, or what it does instead; empty: the name alone.</param>
     /// <param name="whole">The model's whole ID, for the line's tooltip.</param>
-    /// <param name="missingKey">The provider has no key yet: a warning sign before the model.</param>
+    /// <param name="missingKey">The provider has no key yet: "Needs a key" before Change.</param>
     /// <param name="changes">Whether there's a model to change here (not with on-device recognition).</param>
     public void Show(string step, string name, string provider, string? whole = null, bool missingKey = false, bool changes = true)
     {
         _step.Text = step;
-        _line.Text = provider.Length == 0 ? name : $"{name}\u00A0· {provider}";
+        _line.Text = provider.Length == 0 ? name : name + L("（", " (") + provider + L("）", ")");
         ToolTipService.SetToolTip(_line, string.IsNullOrEmpty(whole) ? null : whole);
         _warning.Visibility = missingKey ? Visibility.Visible : Visibility.Collapsed;
         _change.Visibility = changes ? Visibility.Visible : Visibility.Collapsed;

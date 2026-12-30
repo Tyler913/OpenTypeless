@@ -547,12 +547,12 @@ enum UISnapshots {
         LandingProbe.centred = 0
         FitProbe.reset()
         let view = NSHostingView(rootView: settingsView(navigation, controller: controller))
-        let window = NSWindow(contentRect: NSRect(origin: NSPoint(x: -10000, y: -10000), size: size),
-                              styleMask: [.borderless], backing: .buffered, defer: false)
+        let window = SnapshotWindow(contentRect: NSRect(origin: NSPoint(x: -10000, y: -10000), size: size),
+                                    styleMask: [.borderless], backing: .buffered, defer: false)
         window.isOpaque = false
         window.backgroundColor = .clear
         window.contentView = view
-        window.orderFrontRegardless()
+        present(window)
         defer { retire(window) }
         view.frame = NSRect(origin: .zero, size: size)
         // The page scrolls 0.15 s after it appears, the row's probe 0.3 s after the row does.
@@ -1112,12 +1112,12 @@ enum UISnapshots {
     /// `view` laid out at `size` and captured with its page scrolled `distance` points down.
     private static func saveScrolled(_ view: NSView, size: NSSize, down distance: CGFloat, to url: URL) throws {
         FitProbe.reset()
-        let window = NSWindow(contentRect: NSRect(origin: NSPoint(x: -10000, y: -10000), size: size),
-                              styleMask: [.borderless], backing: .buffered, defer: false)
+        let window = SnapshotWindow(contentRect: NSRect(origin: NSPoint(x: -10000, y: -10000), size: size),
+                                    styleMask: [.borderless], backing: .buffered, defer: false)
         window.isOpaque = false
         window.backgroundColor = .clear
         window.contentView = view
-        window.orderFrontRegardless()
+        present(window)
         defer { retire(window) }
         view.frame = NSRect(origin: .zero, size: size)
         settle(view)
@@ -1718,9 +1718,9 @@ enum UISnapshots {
         let origin = live
             ? NSPoint(x: (NSScreen.main?.frame.midX ?? 800) - size.width / 2, y: (NSScreen.main?.frame.midY ?? 500) - size.height / 2)
             : NSPoint(x: -10000, y: -10000)
-        let window = NSWindow(contentRect: NSRect(origin: origin, size: size),
-                              styleMask: titled ? [.titled, .closable, .miniaturizable, .fullSizeContentView] : [.borderless],
-                              backing: .buffered, defer: false)
+        let window = SnapshotWindow(contentRect: NSRect(origin: origin, size: size),
+                                    styleMask: titled ? [.titled, .closable, .miniaturizable, .fullSizeContentView] : [.borderless],
+                                    backing: .buffered, defer: false)
         if titled {
             window.titlebarAppearsTransparent = true
             window.titleVisibility = .hidden
@@ -1736,7 +1736,7 @@ enum UISnapshots {
             if let url = sizes.compactMap(\.url).first { try showAndCapture(window, to: url) }
             return
         }
-        window.orderFrontRegardless()
+        present(window)
         defer { retire(window) }
         for (size, url) in sizes {
             let layoutPicture = layoutPage != nil && url?.lastPathComponent.hasPrefix("default-") == true
@@ -1769,6 +1769,22 @@ enum UISnapshots {
                 try writeBitmap(of: view, to: end.url)
             }
         }
+    }
+
+    nonisolated(unsafe) private static var activationTried = false
+
+    /// Orders an off-screen picture's window in and makes it key. AppKit's own controls (the switches) draw from the
+    /// window's real key state, not `controlActiveState`: in a background window an on switch goes grey, as it does
+    /// everywhere on macOS, and the pictures showed on switches looking off. Nothing is left focused.
+    private static func present(_ window: NSWindow) {
+        window.orderFrontRegardless()
+        if !NSApp.isActive && !activationTried {
+            activationTried = true
+            requestActivation()
+        }
+        window.makeKey()
+        if NSApp.isActive { pumpEvents(for: 0.5, until: { window.isKeyWindow }) }
+        window.makeFirstResponder(nil)
     }
 
     /// Lays `view` out, lets the run loop turn, and lays it out again: a view that recounts from its measured width
@@ -1865,4 +1881,10 @@ enum UISnapshots {
         clip.setBoundsOrigin(clip.constrainBoundsRect(target).origin)
         scrollView.reflectScrolledClipView(clip)
     }
+}
+
+/// The off-screen pictures' window: one that can be key even without a title bar (`UISnapshots.present`).
+final class SnapshotWindow: NSWindow {
+    override var canBecomeKey: Bool { true }
+    override var canBecomeMain: Bool { true }
 }

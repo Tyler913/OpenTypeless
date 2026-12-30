@@ -1,12 +1,13 @@
 {
-  "about": "4.0 (WO-218): what stands on Words' stage (WordSample on both platforms). samples: the vocabulary as it's stored and the learned words, what was heard, and what's written with its words between brackets; said null: the app's own example, whose words Claude and GitHub are marked. marked: a text with each word's first place between brackets.",
+  "about": "4.0 (WO-218): what stands on Words' stage (WordSample on both platforms). samples: the vocabulary as it's stored and the learned words, what was heard, and what's written with its words between brackets; said null: the app's own example, whose words Claude and GitHub are marked. line (4.4): the sample as the one line under Words' title. marked: a text with each word's first place between brackets.",
   "samples": [
     {
       "name": "Pairs and learned words, newest first, at most three",
       "vocabulary": ["Kubernetes", "cloud code → Claude Code", "Mira", "type list → Typeless", "Storybook"],
       "learned": [{"term": "Mira", "heardAs": ["mirror", "mere a"]}, {"term": "Storybook", "heardAs": ["story book"]}],
       "said": "story book · type list · mere a",
-      "got": "[Storybook] · [Typeless] · [Mira]"
+      "got": "[Storybook] · [Typeless] · [Mira]",
+      "line": "story book → Storybook, type list → Typeless, mere a → Mira"
     },
     {
       "name": "No misheard form yet: the example",
@@ -20,7 +21,8 @@
       "vocabulary": ["the very long thing that was heard → LongThing", "get hub → GitHub"],
       "learned": [{"term": "Typeless", "heardAs": ["type list"]}],
       "said": "get hub",
-      "got": "[GitHub]"
+      "got": "[GitHub]",
+      "line": "get hub → GitHub"
     },
     {
       "name": "An empty list",

@@ -328,7 +328,7 @@ import Testing
         #expect(ConnectionCheck(message: "", milliseconds: 299).speed == .fast)
         #expect(ConnectionCheck(message: "", milliseconds: 300).speed == .fine)
         #expect(ConnectionCheck(message: "", milliseconds: 1000).speed == .slow)
-        #expect(ConnectionCheck(message: "ok", milliseconds: 182.6).summary == "ok · 183 ms")
+        #expect(ConnectionCheck(message: "ok", milliseconds: 182.6).summary == "ok (183 ms)")
     }
 }
 
@@ -591,7 +591,7 @@ extension PipelineTests {
         }
         let check = try await APIClient(endpoint: .openRouter(apiKey: "k"), session: MockOpenRouter.session()).checkConnection()
         #expect(calls == 3)
-        #expect(check.summary.hasPrefix(L("Key 有效", "Key is valid")) && check.summary.hasSuffix(" ms"))
+        #expect(check.summary.hasPrefix(L("Key 有效", "Key is valid")) && check.summary.hasSuffix(" ms)"))
 
         MockOpenRouter.handler = { _, _ in (401, Data(#"{"error":{"message":"No auth credentials found"}}"#.utf8)) }
         await #expect(throws: APIError.self) {

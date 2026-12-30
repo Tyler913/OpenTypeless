@@ -1202,7 +1202,7 @@ public sealed class ShortcutPage : PageBase
             L("Esc 取消", "Esc to cancel") + "\n" + L("录音或处理中均可取消", "Cancels recording or processing"));
         var title = L("用法", "How it works");
         var line = new ChipPanel { Spacing = Space.M, LineSpacing = Space.XS, VerticalAlignment = VerticalAlignment.Center };
-        line.Children.Add(Legend(hotkey.KeyCaps, L("按住说话", "Hold to talk") + " · " + L("轻点免手持", "Tap for hands-free")));
+        line.Children.Add(Legend(hotkey.KeyCaps, L("按住说话", "Hold to talk") + ListLine.ItemSeparator + L("轻点免手持", "Tap for hands-free")));
         line.Children.Add(Legend(["Esc"], L("取消", "Cancel")));
         line.Children.Add(new HelpTip(help, title));
         return new LandingBlock(line, title)

@@ -500,15 +500,6 @@ extension Translations {
     "fr": "et parlez",
     "de": "und sprich"
   },
-  "Tap for hands-free · Esc to cancel": {
-    "ja": "1回タップでハンズフリー · Esc でキャンセル",
-    "ko": "한 번 탭하면 핸즈프리 · Esc로 취소",
-    "es": "Toca una vez para manos libres · Esc para cancelar",
-    "pt": "Toque uma vez para mãos livres · Esc cancela",
-    "ru": "Одно нажатие — режим без рук · Esc — отмена",
-    "fr": "Appuyez une fois pour les mains libres · Échap pour annuler",
-    "de": "Einmal tippen für freihändig · Esc bricht ab"
-  },
   "Fix": {
     "ja": "設定する",
     "ko": "설정",
@@ -1292,15 +1283,6 @@ extension Translations {
     "fr": "Un seul modificateur (Fn, ⌘ droite…) ou une combinaison (⌥ Espace, F5…)",
     "de": "Eine einzelne Sondertaste (Fn, rechte ⌘ …) oder eine Kombination (⌥ Leertaste, F5 …)"
   },
-  "Hold {0} to talk, tap it for hands-free, Esc to cancel": {
-    "ja": "{0} を押したまま話す、1回タップでハンズフリー、Esc でキャンセル",
-    "ko": "{0}을(를) 누른 채 말하기, 한 번 탭하면 핸즈프리, Esc로 취소",
-    "es": "Mantén {0} para hablar, tócala una vez para manos libres, Esc para cancelar",
-    "pt": "Segure {0} para falar, toque uma vez para mãos livres, Esc cancela",
-    "ru": "Удерживайте {0} и говорите, одно нажатие — режим без рук, Esc — отмена",
-    "fr": "Maintenez {0} pour parler, appuyez une fois pour les mains libres, Échap pour annuler",
-    "de": "Halte {0} zum Sprechen, tippe einmal für freihändig, Esc bricht ab"
-  },
   "Hold to talk": {
     "ja": "押したまま話す",
     "ko": "누른 채 말하기",
@@ -1777,24 +1759,6 @@ extension Translations {
     "ru": "Нет в списке OpenRouter",
     "fr": "Absent d’OpenRouter",
     "de": "Nicht bei OpenRouter gelistet"
-  },
-  "In {0} · Out {1} / 1M tokens": {
-    "ja": "入力 {0} · 出力 {1} / 100万トークン",
-    "ko": "입력 {0} · 출력 {1} / 100만 토큰",
-    "es": "Entrada {0} · Salida {1} / 1 M tokens",
-    "pt": "Entrada {0} · Saída {1} / 1 mi tokens",
-    "ru": "Вход {0} · Выход {1} / 1 млн токенов",
-    "fr": "Entrée {0} · Sortie {1} / 1 M jetons",
-    "de": "Eingabe {0} · Ausgabe {1} / 1 Mio. Tokens"
-  },
-  "In · Out / 1M tokens": {
-    "ja": "入力 · 出力 / 100万トークン",
-    "ko": "입력 · 출력 / 100만 토큰",
-    "es": "Entrada · Salida / 1 M tokens",
-    "pt": "Entrada · Saída / 1 mi tokens",
-    "ru": "Вход · Выход / 1 млн токенов",
-    "fr": "Entrée · Sortie / 1 M jetons",
-    "de": "Eingabe · Ausgabe / 1 Mio. Tokens"
   },
   "Used lately": {
     "ja": "最近使用",
@@ -6062,15 +6026,6 @@ extension Translations {
     "fr": "Modifications",
     "de": "Änderungen"
   },
-  "Removed {0} words · added {1}": {
-    "ja": "{0} 語を削除 · {1} 語を追加",
-    "ko": "{0}단어 삭제 · {1}단어 추가",
-    "es": "Palabras eliminadas: {0} · añadidas: {1}",
-    "pt": "Palavras removidas: {0} · adicionadas: {1}",
-    "ru": "Удалено слов: {0} · добавлено: {1}",
-    "fr": "Mots supprimés : {0} · ajoutés : {1}",
-    "de": "Wörter entfernt: {0} · hinzugefügt: {1}"
-  },
   "Removed {0} words": {
     "ja": "{0} 語を削除",
     "ko": "{0}단어 삭제",
@@ -6097,15 +6052,6 @@ extension Translations {
     "ru": "Слишком длинный текст для сравнения. Смотрите исходную расшифровку.",
     "fr": "Trop long pour être comparé. Consultez la transcription brute.",
     "de": "Zu lang zum Vergleichen. Siehe Rohtranskript."
-  },
-  "Removed 1 word · added {0}": {
-    "ja": "1 語を削除 · {0} 語を追加",
-    "ko": "1단어 삭제 · {0}단어 추가",
-    "es": "1 palabra eliminada · añadidas: {0}",
-    "pt": "1 palavra removida · adicionadas: {0}",
-    "ru": "Удалено 1 слово · добавлено: {0}",
-    "fr": "1 mot supprimé · ajoutés : {0}",
-    "de": "1 Wort entfernt · hinzugefügt: {0}"
   },
   "Removed 1 word": {
     "ja": "1 語を削除",
@@ -7322,15 +7268,6 @@ extension Translations {
     "fr": "En échec",
     "de": "Fehlerhaft"
   },
-  "Open source · MIT licence": {
-    "ja": "オープンソース · MIT ライセンス",
-    "ko": "오픈 소스 · MIT 라이선스",
-    "es": "Código abierto · licencia MIT",
-    "pt": "Código aberto · licença MIT",
-    "ru": "Открытый код · лицензия MIT",
-    "fr": "Open source · licence MIT",
-    "de": "Open Source · MIT-Lizenz"
-  },
   "um so I think we should, uh, ship it Friday": {
     "ja": "えっと、たぶん、あの、金曜に出せばいいと思う",
     "ko": "음 그러니까 우리, 어, 금요일에 내면 될 것 같아",
@@ -7375,15 +7312,6 @@ extension Translations {
     "ru": "Очистка ИИ",
     "fr": "Nettoyage par IA",
     "de": "KI-Bereinigung"
-  },
-  "Open source · MIT": {
-    "ja": "オープンソース · MIT",
-    "ko": "오픈 소스 · MIT",
-    "es": "Código abierto · MIT",
-    "pt": "Código aberto · MIT",
-    "ru": "Открытый код · MIT",
-    "fr": "Open source · MIT",
-    "de": "Open Source · MIT"
   },
   "Release to finish": {
     "ja": "離すと終了",
@@ -9005,15 +8933,6 @@ extension Translations {
     "fr": "« {0} »",
     "de": "„{0}“"
   },
-  " · {0} of {1} parts started early": {
-    "ja": " · {1} 区間中 {0} 区間は早めに整理開始",
-    "ko": " · {1}개 구간 중 {0}개 미리 정리 시작",
-    "es": " · {0} de {1} partes empezadas antes",
-    "pt": " · {0} de {1} partes iniciadas antes",
-    "ru": " · {0} из {1} частей начаты заранее",
-    "fr": " · {0} parties sur {1} commencées en avance",
-    "de": " · {0} von {1} Teilen vorab begonnen"
-  },
   "{0} of {1} parts started early": {
     "ja": "{1} 区間中 {0} 区間は早めに開始",
     "ko": "{1}개 구간 중 {0}개 미리 시작",
@@ -9184,15 +9103,6 @@ extension Translations {
     "ru": "Продолжение: {0}",
     "fr": "Suite : {0}",
     "de": "Weiter zu: {0}"
-  },
-  "Following up · question {0}": {
-    "ja": "続けて質問 · {0} 問目",
-    "ko": "이어서 질문 · {0}번째 질문",
-    "es": "Continuando · pregunta {0}",
-    "pt": "Continuando · pergunta {0}",
-    "ru": "Продолжение · вопрос {0}",
-    "fr": "Suite · question {0}",
-    "de": "Nachfrage · Frage {0}"
   },
   "1 question": {
     "ja": "1 件の質問",
@@ -10229,15 +10139,6 @@ extension Translations {
     "fr": "Avant de refaire",
     "de": "Vor der Neubearbeitung"
   },
-  "Translated · {0}": {
-    "ja": "翻訳 · {0}",
-    "ko": "번역 · {0}",
-    "es": "Traducido · {0}",
-    "pt": "Traduzido · {0}",
-    "ru": "Перевод · {0}",
-    "fr": "Traduit · {0}",
-    "de": "Übersetzt · {0}"
-  },
   "As said": {
     "ja": "話したまま",
     "ko": "말한 그대로",
@@ -10247,15 +10148,6 @@ extension Translations {
     "fr": "Tel que dit",
     "de": "Wie gesagt"
   },
-  "Clean-up · {0}": {
-    "ja": "整形 · {0}",
-    "ko": "다듬기 · {0}",
-    "es": "Limpieza · {0}",
-    "pt": "Limpeza · {0}",
-    "ru": "Очистка · {0}",
-    "fr": "Nettoyage · {0}",
-    "de": "Bereinigung · {0}"
-  },
   "This transcript is too long for a mode (about 90 minutes of English or 24,000 Chinese characters at most)": {
     "ja": "この文字起こしはモードには長すぎます（最大で英語約 90 分、または中国語 24,000 字）",
     "ko": "이 전사는 모드로 처리하기에 너무 깁니다(최대 영어 약 90분 또는 중국어 24,000자)",
@@ -10264,24 +10156,6 @@ extension Translations {
     "ru": "Эта расшифровка слишком длинная для режима (не больше примерно 90 минут на английском или 24 000 китайских иероглифов)",
     "fr": "Cette transcription est trop longue pour un mode (au maximum environ 90 minutes en anglais ou 24 000 caractères chinois)",
     "de": "Dieses Transkript ist zu lang für einen Modus (höchstens etwa 90 Minuten Englisch oder 24.000 chinesische Zeichen)"
-  },
-  "Earlier versions · {0}": {
-    "ja": "以前のバージョン · {0}",
-    "ko": "이전 버전 · {0}",
-    "es": "Versiones anteriores · {0}",
-    "pt": "Versões anteriores · {0}",
-    "ru": "Прежние версии · {0}",
-    "fr": "Versions précédentes · {0}",
-    "de": "Frühere Versionen · {0}"
-  },
-  "Earlier versions · {0} · last {1}": {
-    "ja": "以前のバージョン · {0} · 最新 {1}",
-    "ko": "이전 버전 · {0} · 최근 {1}",
-    "es": "Versiones anteriores · {0} · última {1}",
-    "pt": "Versões anteriores · {0} · última {1}",
-    "ru": "Прежние версии · {0} · последняя {1}",
-    "fr": "Versions précédentes · {0} · dernière {1}",
-    "de": "Frühere Versionen · {0} · zuletzt {1}"
   },
   "Use this version": {
     "ja": "このバージョンを使う",
@@ -10597,15 +10471,6 @@ extension Translations {
     "ru": "{0} — модель {1}. Очистка сейчас использует {2}, поэтому режим работает на её модели.",
     "fr": "{0} vient de {1}. Le nettoyage utilise maintenant {2}, donc ce mode utilise le modèle du nettoyage.",
     "de": "{0} ist von {1}. Die Bereinigung nutzt jetzt {2}, daher nutzt dieser Modus deren Modell."
-  },
-  "{0} · now {1}": {
-    "ja": "{0} · 現在は {1}",
-    "ko": "{0} · 현재 {1}",
-    "es": "{0} · ahora {1}",
-    "pt": "{0} · agora {1}",
-    "ru": "{0} · сейчас {1}",
-    "fr": "{0} · actuellement {1}",
-    "de": "{0} · jetzt {1}"
   },
   "Instruction kept as it was": {
     "ja": "指示は変更されていません",
@@ -11767,6 +11632,159 @@ extension Translations {
     "ru": "Примеры ({0})",
     "fr": "Exemples ({0})",
     "de": "Beispiele ({0})"
+  },
+  ",": {
+    "ja": "、",
+    "ko": ",",
+    "es": ",",
+    "pt": ",",
+    "ru": ",",
+    "fr": ",",
+    "de": ","
+  },
+  ": ": {
+    "ja": "：",
+    "ko": ": ",
+    "es": ": ",
+    "pt": ": ",
+    "ru": ": ",
+    "fr": " : ",
+    "de": ": "
+  },
+  "Today: ": {
+    "ja": "今日：",
+    "ko": "오늘: ",
+    "es": "Hoy: ",
+    "pt": "Hoje: ",
+    "ru": "Сегодня: ",
+    "fr": "Aujourd’hui : ",
+    "de": "Heute: "
+  },
+  "Earlier versions ({0})": {
+    "ja": "以前のバージョン（{0}）",
+    "ko": "이전 버전 ({0})",
+    "es": "Versiones anteriores ({0})",
+    "pt": "Versões anteriores ({0})",
+    "ru": "Прежние версии ({0})",
+    "fr": "Versions précédentes ({0})",
+    "de": "Frühere Versionen ({0})"
+  },
+  "Earlier versions ({0}, last {1})": {
+    "ja": "以前のバージョン（{0}、最新 {1}）",
+    "ko": "이전 버전 ({0}, 최근 {1})",
+    "es": "Versiones anteriores ({0}, última {1})",
+    "pt": "Versões anteriores ({0}, última {1})",
+    "ru": "Прежние версии ({0}, последняя {1})",
+    "fr": "Versions précédentes ({0}, dernière {1})",
+    "de": "Frühere Versionen ({0}, zuletzt {1})"
+  },
+  "In / out per 1M tokens": {
+    "ja": "入力 / 出力、100万トークンあたり",
+    "ko": "입력 / 출력, 100만 토큰당",
+    "es": "Entrada / salida por 1 M tokens",
+    "pt": "Entrada / saída por 1 mi tokens",
+    "ru": "Вход / выход за 1 млн токенов",
+    "fr": "Entrée / sortie par 1 M jetons",
+    "de": "Eingabe / Ausgabe pro 1 Mio. Tokens"
+  },
+  "In {0}, out {1} per 1M tokens": {
+    "ja": "入力 {0}、出力 {1}、100万トークンあたり",
+    "ko": "입력 {0}, 출력 {1}, 100만 토큰당",
+    "es": "Entrada {0}, salida {1} por 1 M tokens",
+    "pt": "Entrada {0}, saída {1} por 1 mi tokens",
+    "ru": "Вход {0}, выход {1} за 1 млн токенов",
+    "fr": "Entrée {0}, sortie {1} par 1 M jetons",
+    "de": "Eingabe {0}, Ausgabe {1} pro 1 Mio. Tokens"
+  },
+  "Tap it for hands-free, Esc to cancel": {
+    "ja": "1回タップでハンズフリー、Esc でキャンセル",
+    "ko": "한 번 탭하면 핸즈프리, Esc로 취소",
+    "es": "Tócala una vez para manos libres, Esc para cancelar",
+    "pt": "Toque uma vez para mãos livres, Esc cancela",
+    "ru": "Одно нажатие — режим без рук, Esc — отмена",
+    "fr": "Appuyez une fois pour les mains libres, Échap pour annuler",
+    "de": "Tippe einmal für freihändig, Esc bricht ab"
+  },
+  "{0} (now {1})": {
+    "ja": "{0}（現在は {1}）",
+    "ko": "{0} (현재 {1})",
+    "es": "{0} (ahora {1})",
+    "pt": "{0} (agora {1})",
+    "ru": "{0} (сейчас {1})",
+    "fr": "{0} (actuellement {1})",
+    "de": "{0} (jetzt {1})"
+  },
+  ", {0} of {1} parts started early": {
+    "ja": "、{1} 区間中 {0} 区間は早めに整理開始",
+    "ko": ", {1}개 구간 중 {0}개 미리 정리 시작",
+    "es": ", {0} de {1} partes empezadas antes",
+    "pt": ", {0} de {1} partes iniciadas antes",
+    "ru": ", {0} из {1} частей начаты заранее",
+    "fr": ", {0} parties sur {1} commencées en avance",
+    "de": ", {0} von {1} Teilen vorab begonnen"
+  },
+  "Following up, question {0}": {
+    "ja": "続けて質問、{0} 問目",
+    "ko": "이어서 질문, {0}번째 질문",
+    "es": "Continuando, pregunta {0}",
+    "pt": "Continuando, pergunta {0}",
+    "ru": "Продолжение, вопрос {0}",
+    "fr": "Suite, question {0}",
+    "de": "Nachfrage, Frage {0}"
+  },
+  "Open source, MIT": {
+    "ja": "オープンソース、MIT",
+    "ko": "오픈 소스, MIT",
+    "es": "Código abierto, MIT",
+    "pt": "Código aberto, MIT",
+    "ru": "Открытый код, MIT",
+    "fr": "Open source, MIT",
+    "de": "Open Source, MIT"
+  },
+  "Removed 1 word, added {0}": {
+    "ja": "1 語を削除、{0} 語を追加",
+    "ko": "1단어 삭제, {0}단어 추가",
+    "es": "1 palabra eliminada, añadidas: {0}",
+    "pt": "1 palavra removida, adicionadas: {0}",
+    "ru": "Удалено 1 слово, добавлено: {0}",
+    "fr": "1 mot supprimé, ajoutés : {0}",
+    "de": "1 Wort entfernt, hinzugefügt: {0}"
+  },
+  "Removed {0} words, added {1}": {
+    "ja": "{0} 語を削除、{1} 語を追加",
+    "ko": "{0}단어 삭제, {1}단어 추가",
+    "es": "Palabras eliminadas: {0}, añadidas: {1}",
+    "pt": "Palavras removidas: {0}, adicionadas: {1}",
+    "ru": "Удалено слов: {0}, добавлено: {1}",
+    "fr": "Mots supprimés : {0}, ajoutés : {1}",
+    "de": "Wörter entfernt: {0}, hinzugefügt: {1}"
+  },
+  "Tap for hands-free, Esc to cancel": {
+    "ja": "1回タップでハンズフリー、Esc でキャンセル",
+    "ko": "한 번 탭하면 핸즈프리, Esc로 취소",
+    "es": "Toca una vez para manos libres, Esc para cancelar",
+    "pt": "Toque uma vez para mãos livres, Esc cancela",
+    "ru": "Одно нажатие — режим без рук, Esc — отмена",
+    "fr": "Appuyez une fois pour les mains libres, Échap pour annuler",
+    "de": "Einmal tippen für freihändig, Esc bricht ab"
+  },
+  "Translated: {0}": {
+    "ja": "翻訳：{0}",
+    "ko": "번역: {0}",
+    "es": "Traducido: {0}",
+    "pt": "Traduzido: {0}",
+    "ru": "Перевод: {0}",
+    "fr": "Traduit : {0}",
+    "de": "Übersetzt: {0}"
+  },
+  "cloud → Claude, get hub → GitHub": {
+    "ja": "クロード → Claude、get hub → GitHub",
+    "ko": "클로드 → Claude, get hub → GitHub",
+    "es": "cloud → Claude, get hub → GitHub",
+    "pt": "cloud → Claude, get hub → GitHub",
+    "ru": "клод → Claude, get hub → GitHub",
+    "fr": "cloud → Claude, get hub → GitHub",
+    "de": "cloud → Claude, get hub → GitHub"
   }
 }
 

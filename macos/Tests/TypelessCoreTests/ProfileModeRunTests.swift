@@ -286,7 +286,7 @@ final class ProfileModeServer: URLProtocol {
         #expect(messages.first?.contains("<instruction>") == true)
         #expect(outcome.parts.count == 1 && outcome.parts.first?.transcript == transcript)
         // The text it had goes in as a version (WO-142).
-        let versions = RedoVersions.push(EarlierVersion(text: "Tell Sam the meeting moved.", label: "Clean-up · Standard"),
+        let versions = RedoVersions.push(EarlierVersion(text: "Tell Sam the meeting moved.", label: "Clean-up: Standard"),
                                          into: [], current: outcome.text)
         #expect(versions.map(\.text) == ["Tell Sam the meeting moved."])
         // Past the limit, the menu says why and nothing runs.
@@ -420,11 +420,11 @@ final class ProfileModeServer: URLProtocol {
     /// version, and Use this version puts it back, with the mode's text kept in its place.
     @Test func redoTwiceAndUseTheOriginal() throws {
         var versions: [EarlierVersion] = []
-        let original = EarlierVersion(text: "Tell Sam the meeting moved to Thursday.", label: "Clean-up · Standard",
+        let original = EarlierVersion(text: "Tell Sam the meeting moved to Thursday.", label: "Clean-up: Standard",
                                       polishedText: "Tell Sam the meeting moved to Thursday.")
         var current = original
         // Clean up again, polished.
-        let polished = EarlierVersion(text: "Please tell Sam that the meeting has moved to Thursday.", label: "Clean-up · Polished")
+        let polished = EarlierVersion(text: "Please tell Sam that the meeting has moved to Thursday.", label: "Clean-up: Polished")
         versions = RedoVersions.push(current, into: versions, current: polished.text)
         current = polished
         // Then as a mode.
@@ -432,11 +432,11 @@ final class ProfileModeServer: URLProtocol {
                                   mode: CustomModes.recordMode)
         versions = RedoVersions.push(current, into: versions, current: mode.text)
         current = mode
-        #expect(versions.map(\.label) == ["Clean-up · Polished", "Clean-up · Standard"])
+        #expect(versions.map(\.label) == ["Clean-up: Polished", "Clean-up: Standard"])
         #expect(versions.last == original)
         let used = try #require(RedoVersions.use(1, of: versions, current: current))
         #expect(used.chosen == original)
-        #expect(used.versions.map(\.label) == ["Email reply", "Clean-up · Polished"])
+        #expect(used.versions.map(\.label) == ["Email reply", "Clean-up: Polished"])
     }
 
     @Test func aPastDictationRedoneAsSlotOnesMode() async throws {

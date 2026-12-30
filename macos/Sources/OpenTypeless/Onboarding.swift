@@ -374,7 +374,9 @@ private struct ProviderStep: View {
     @FocusState private var keyFocused: Bool
 
     var body: some View {
-        VStack(spacing: Space.xl) {
+        // Space.l between the parts (was xl): with five providers, the key and the models the step ran under the footer, and
+        // the scroller's gutter took 18 pt off the right of every part.
+        VStack(spacing: Space.l) {
             StepHeader(title: L("连接服务商", "Connect a provider"),
                        subtitle: L("录音会用自己的 API Key 发给所选服务商转写和整理。推荐 OpenRouter：一个 Key 同时用于两步。",
                                    "Recordings go to the chosen provider, with your own API key. OpenRouter is recommended: one key covers both transcription and clean-up."))
@@ -486,7 +488,7 @@ private struct ProviderTile: View {
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, Space.m)
-            .frame(maxWidth: .infinity, minHeight: 30, alignment: .leading)
+            .frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

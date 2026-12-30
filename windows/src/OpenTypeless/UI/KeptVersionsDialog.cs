@@ -255,7 +255,7 @@ public sealed class KeptVersionsDialog
             "modes" => L($"模式“{name}”", $"Mode “{name}”"),
             "settings" => name == "styleNote" ? L("写作风格说明", "Writing style note") : L("整理规则", "Clean-up rules"),
             // The card's name with its field's (WO-186).
-            "aboutMe" => AboutMeText.Heading + (Enum.GetValues<AboutMeField>().Where(f => AboutMe.RawValue(f) == name).Select(f => " · " + AboutMeText.Title(f)).FirstOrDefault() ?? ""),
+            "aboutMe" => AboutMeText.Heading + (Enum.GetValues<AboutMeField>().Where(f => AboutMe.RawValue(f) == name).Select(f => L("：", ": ") + AboutMeText.Title(f)).FirstOrDefault() ?? ""),
             _ => name,
         };
     }

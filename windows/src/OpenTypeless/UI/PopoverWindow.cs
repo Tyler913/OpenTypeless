@@ -644,7 +644,7 @@ public sealed class PopoverWindow : Window
     {
         var totals = UsageStore.Shared.Ledger.Today(UsageStore.Today);
         var line = UsageFormat.Today(totals, _settings.TypingWordsPerMinute) is { } summary
-            ? L("今天", "Today") + " · " + summary : L("今天还没有听写", "No dictations yet today");
+            ? L("今天：", "Today: ") + summary : L("今天还没有听写", "No dictations yet today");
         var text = Ui.Text(line, TextRole.Caption, Ui.Secondary);
         text.TextTrimming = TextTrimming.CharacterEllipsis;
         text.MaxLines = 1;
@@ -689,15 +689,15 @@ public sealed class PopoverWindow : Window
         if (_clock != null && Clock() is var time && _clock.Text != time) _clock.Text = time;
     }
 
-    private static string RestLine => L("轻点进入免手持 · Esc 取消", "Tap for hands-free · Esc to cancel");
+    private static string RestLine => L("轻点进入免手持，Esc 取消", "Tap for hands-free, Esc to cancel");
 
     /// <summary>"Release to finish · Esc to cancel"; hands-free "Tap Right Alt to finish · Esc to cancel".</summary>
     private static string RecordingLine(bool handsFree, string key) =>
-        (handsFree ? L($"轻点 {key} 结束", $"Tap {key} to finish") : L("松开结束", "Release to finish")) + " · " + L("Esc 取消", "Esc to cancel");
+        (handsFree ? L($"轻点 {key} 结束", $"Tap {key} to finish") : L("松开结束", "Release to finish")) + ListLine.ItemSeparator + L("Esc 取消", "Esc to cancel");
 
     /// <summary>"Transcribing… · Esc to cancel", then "Cleaning up… · Esc to cancel".</summary>
     private static string ProcessingLine(bool cleaningUp) =>
-        (cleaningUp ? L("正在整理…", "Cleaning up…") : L("正在转写…", "Transcribing…")) + " · " + L("Esc 取消", "Esc to cancel");
+        (cleaningUp ? L("正在整理…", "Cleaning up…") : L("正在转写…", "Transcribing…")) + ListLine.ItemSeparator + L("Esc 取消", "Esc to cancel");
 
     /// <summary>
     /// The four actions as rows, in Home's order (<see cref="HomePage.PanelModes"/>, WO-106: one list for both): Ask, which
@@ -945,7 +945,7 @@ public sealed class PopoverWindow : Window
             var markedApp = frontMode?.AppName ?? "";
             var runsHere = L($"在「{markedApp}」里运行", $"Runs in {markedApp}");
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetItemStatus(row, isMarked ? runsHere + ", " + keyText : keyText);
-            ToolTipService.SetToolTip(row, isMarked ? mode.Name + " · " + runsHere : mode.Name);
+            ToolTipService.SetToolTip(row, isMarked ? mode.Name + ListLine.ItemSeparator + runsHere : mode.Name);
             var anchor = new SettingsAnchor(SettingsPage.Modes, HomeModes.SectionTitle, mode.Name, Opens: true);
             row.Click += (_, _) =>
             {
@@ -1051,28 +1051,33 @@ public sealed class PopoverWindow : Window
 
     /// <summary>
     /// A row of the panel's modes (4.4, in place of round 9's tiles): the name, and at its end one secondary word, the state
-    /// or the keys. A switch that's on has a check before its name in ink, as a menu's item does. Narrator reads the title,
+    /// or the keys. A switch that's on has a check at its end in ink. Narrator reads the title,
     /// then On or Off (or, for an action, its keys).
     /// </summary>
     private static Button ModeRow(string title, string value, bool isOn, bool toggles = true, string? help = null)
     {
-        var grid = ListRowGrid();
-        var check = Ui.Icon(Glyphs.CheckMark, IconSize.Small, Brand.InkBrush);
-        check.VerticalAlignment = VerticalAlignment.Center;
-        check.Opacity = isOn ? 1 : 0;
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(check, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
-        grid.Children.Add(check);
+        // The name at the panel's margin, as Clean-up's; the check at the row's end (4.4b: it stood before the name, an
+        // empty column on every row that's off). As on macOS.
+        var grid = new Grid { ColumnSpacing = Space.S };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(IconSize.Small) });
         var name = Ui.Text(title, TextRole.Body, wrap: true);
         name.MaxLines = 2;
         name.TextTrimming = TextTrimming.CharacterEllipsis;
         name.VerticalAlignment = VerticalAlignment.Center;
-        Grid.SetColumn(name, 1);
         grid.Children.Add(name);
         var state = Ui.Text(value, TextRole.Caption, Ui.Secondary);
         state.TextTrimming = TextTrimming.CharacterEllipsis;
         state.VerticalAlignment = VerticalAlignment.Center;
-        Grid.SetColumn(state, 2);
+        Grid.SetColumn(state, 1);
         grid.Children.Add(state);
+        var check = Ui.Icon(Glyphs.CheckMark, IconSize.Small, Brand.InkBrush);
+        check.VerticalAlignment = VerticalAlignment.Center;
+        check.Opacity = isOn ? 1 : 0;
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(check, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+        Grid.SetColumn(check, 2);
+        grid.Children.Add(check);
         var button = ListRowButton(grid);
         button.MinHeight = 28;
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, title);
@@ -1352,7 +1357,7 @@ public sealed class PopoverWindow : Window
         var shown = text.Length > 300 ? text[..300] + "…" : text;
         var meta = new List<string> { record.Date.ToLocalTime().ToString("g", Formatting.DateCulture), Formatting.DurationLabel(record.Duration) };
         if (record.ProfileName is { } profile) meta.Add(profile);
-        return shown + "\n" + string.Join(" · ", meta);
+        return shown + "\n" + string.Join(ListLine.ItemSeparator, meta);
     }
 
     /// <summary>

@@ -556,7 +556,7 @@ public struct ConnectionCheck: Sendable, Equatable {
     public var speed: Speed { milliseconds < 300 ? .fast : milliseconds < 1000 ? .fine : .slow }
 
     /// "Key is valid · 182 ms"
-    public var summary: String { message + " · \(Int(milliseconds.rounded())) ms" }
+    public var summary: String { message + " (\(Int(milliseconds.rounded())) ms)" }
 
     public static func median(_ values: [Double]) -> Double {
         let sorted = values.sorted()

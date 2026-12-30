@@ -53,9 +53,7 @@ struct HomePage: View {
                 if ledger.isEmpty || openedEmpty == true {
                     TryItCard(hotkey: settings.hotkey.displayName, controller: controller)
                 }
-                if ledger.isEmpty {
-                    FirstRunHint(hotkey: settings.hotkey.displayName)
-                } else {
+                if !ledger.isEmpty {
                     inUse(ledger: ledger, today: today, wpm: wpm)
                 }
                 ModeStrip(settings: settings, navigation: navigation)
@@ -252,7 +250,7 @@ private struct HotkeyLine: View {
     var style: TextStyle = .title2
 
     var body: some View {
-        let hint = L("轻点进入免手持 · Esc 取消", "Tap for hands-free · Esc to cancel")
+        let hint = L("轻点进入免手持，Esc 取消", "Tap for hands-free, Esc to cancel")
         HStack(spacing: Space.s) {
             Text(L("按住", "Hold"))
             InlineKeys(caps: settings.hotkey.keyCaps)
@@ -268,18 +266,16 @@ private struct HotkeyLine: View {
     }
 }
 
-/// The shortcut's keys inside a sentence ("Hold [Fn] and speak"): the keys' names in the line's own font, in a thin
-/// outline, like a key in a menu or a manual, not a raised key. Windows: `HomePage.InlineKeys`.
+/// The shortcut's keys inside a sentence ("Hold Fn and speak"): the keys' names in the line's own font, semibold, with no
+/// box (4.4b: was a thin outline). Windows: `HomePage.InlineKeys`.
 struct InlineKeys: View {
     let caps: [String]
 
     var body: some View {
         Text(caps.joined(separator: " "))
-            .fontWeight(.medium)
+            .fontWeight(.semibold)
             .lineLimit(1)
             .fixedSize()
-            .padding(.horizontal, Space.xs + 1) // spacing-exempt: optical inset in a hairline box
-            .overlay(RoundedRectangle(cornerRadius: Space.xs, style: .continuous).strokeBorder(Color.primary.opacity(0.25), lineWidth: 1))
     }
 }
 
@@ -393,6 +389,12 @@ private struct FirstRunStage: View {
             HotkeyLine(settings: settings, style: .title)
             Text(UiLines.firstRunLine)
                 .textStyle(.body)
+                .foregroundStyle(Sheet.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(width: lineWidth, alignment: .leading)
+            // 4.4: what the key does, in this card under its line (was a loose line under Try it). Windows: FirstRunHint.
+            Text(L("轻点一下免手持，Esc 取消", "Tap it for hands-free, Esc to cancel"))
+                .textStyle(.detail)
                 .foregroundStyle(Sheet.secondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(width: lineWidth, alignment: .leading)
@@ -593,23 +595,6 @@ private struct TryItMark: View {
     }
 }
 
-/// Home's first run, under Try it: what the key does, as one quiet line (4.3, in place of three tip columns).
-/// Windows: `HomePage.FirstRunHint`.
-private struct FirstRunHint: View {
-    let hotkey: String
-
-    var body: some View {
-        let text = L("按住 \(hotkey) 说话，轻点一下免手持，Esc 取消", "Hold \(hotkey) to talk, tap it for hands-free, Esc to cancel")
-        Text(text)
-            .textStyle(.detail)
-            .foregroundStyle(Sheet.secondary)
-            .fixedSize(horizontal: false, vertical: true)
-            .fitProbe(text, .detail)
-            .padding(.horizontal, Sheet.panelInset)
-            .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
 /// What the dictation key does: hold it, tap it, and Esc. As three rows (the onboarding ends on this card), or as three
 /// columns side by side (Home's first run).
 struct DictationTips: View {
@@ -754,7 +739,7 @@ private struct HomeCard<Content: View>: View {
 /// The last 30 days as bars, one a day ending today, scaled to the busiest of them, as Screen Time draws a week: a day
 /// with words in the heatmap's middle grey (`shade(2)`), today darker (`shade(4)`; amber is for recording only), a day
 /// without a 2 pt stub so the baseline reads. No average line (4.3), no numbers on the chart; "Last 30 days" under it.
-/// The numbers are written here rather than as design tokens (WO-16): 72 pt tall in a column of 320 to 560 pt, 3 pt
+/// The numbers are written here rather than as design tokens (WO-16): 40 pt tall in a column of 320 to 560 pt, 3 pt
 /// gaps, bars at most 16 pt wide with a 1.5 pt radius.
 private struct TrendChart: View {
     /// Words per day, oldest first; the last is today.
@@ -765,7 +750,7 @@ private struct TrendChart: View {
     static let width: CGFloat = 320
     /// The widest it grows, beside the figure in a wide band or under it in a narrow one.
     static let maxWidth: CGFloat = 560
-    private static let height: CGFloat = 72
+    private static let height: CGFloat = 40 // 4.4: low bars, a note not a dashboard (was 72)
     private static let gap: CGFloat = 3
     private static let maxBar: CGFloat = 16
     private static let radius: CGFloat = 1.5
@@ -930,7 +915,6 @@ struct ActivityHeatmap: View {
     }
 
     private func grid(_ columns: [[HeatmapCell]], cell: CGFloat, firstWeekday: Int, labels: DayLabels) -> some View {
-        let months = monthLabels(columns, labels: labels)
         return HStack(alignment: .top, spacing: gap) {
             VStack(alignment: .leading, spacing: gap) {
                 Color.clear.frame(height: monthRow - gap)
@@ -946,11 +930,8 @@ struct ActivityHeatmap: View {
             .frame(width: labelWidth - gap, alignment: .leading)
             ForEach(columns.indices, id: \.self) { week in
                 VStack(alignment: .leading, spacing: gap) {
-                    Text(months[week] ?? "")
-                        .textStyle(.caption)
-                        .foregroundStyle(Sheet.secondary)
-                        .fixedSize()
-                        .frame(width: cell, height: monthRow - gap, alignment: .topLeading)
+                    // 4.4: no month names over the weeks (the hovered day's bubble has the date); the row is the "?"'s.
+                    Color.clear.frame(width: cell, height: monthRow - gap)
                     ForEach(0..<7) { day in
                         let item = columns[week][day]
                         RoundedRectangle(cornerRadius: Self.squareRadius)
@@ -987,20 +968,6 @@ struct ActivityHeatmap: View {
             .fixedSize()
             .position(x: min(max(x, 95), max(95, width - 95)), y: spot.day < 3 ? y + 22 : y - 22)
             .allowsHitTesting(false)
-    }
-
-    /// Month names above the first week that starts in that month, the current month's too once it has two columns
-    /// (WO-39: data ran to Dec 13 under a last label of "Nov").
-    private func monthLabels(_ columns: [[HeatmapCell]], labels names: DayLabels) -> [Int: String] {
-        var labels: [Int: String] = [:]
-        var lastMonth = -1
-        for (week, column) in columns.enumerated() {
-            let first = column[0].date
-            guard first.month != lastMonth, week <= columns.count - 2 else { continue }
-            if lastMonth != -1 || first.day <= 7 { labels[week] = names.month(first.month) }
-            lastMonth = first.month
-        }
-        return labels
     }
 
     /// Empty days a faint neutral, busier days the amber ramp (`heat1`…`heat3`, opaque so they stay amber in Dark mode)

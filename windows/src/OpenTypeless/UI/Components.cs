@@ -321,8 +321,8 @@ public sealed class Chord : UserControl
 }
 
 /// <summary>
-/// A letter tile for something with no icon of its own (a provider, an app without one): its first letter or two in ink on
-/// the neutral <see cref="Brand.Tile"/> fill (4.3; the coloured hues read as generated). Narrator skips it: the name is
+/// A letter for something with no icon of its own (an app without one): its first letter or two in the secondary colour,
+/// with no tile (4.4b). Narrator skips it: the name is
 /// beside it.
 /// </summary>
 public static class Monogram
@@ -348,11 +348,9 @@ public static class Monogram
             CornerRadius = new CornerRadius(Radius.Tile),
             Child = letter,
         };
-        // 4.3: neutral always, a grey tile with the letter in ink; `hue` is kept for callers but no longer drawn.
-        letter.Foreground = Sheet.PrimaryBrush;
-        // The neutral fill follows the theme, as a chip's does.
-        tile.Loaded += (_, _) => tile.Background = Brand.TileBrush(Brand.ThemeOf(tile));
-        tile.ActualThemeChanged += (_, _) => tile.Background = Brand.TileBrush(Brand.ThemeOf(tile));
+        // 4.4b: the letter alone in the secondary colour, no tile (a column of grey tiles read as icons still loading);
+        // `hue` is kept for callers but no longer drawn. As on macOS.
+        letter.Foreground = Sheet.SecondaryBrush;
         AutomationProperties.SetAccessibilityView(tile, AccessibilityView.Raw);
         return tile;
     }
@@ -658,7 +656,7 @@ public static class UiLines
     /// <summary>Providers.</summary>
     public static string Failing => L("连接失败", "Failing");
     /// <summary>General's About card.</summary>
-    public static string OpenSourceLicence => L("开源 · MIT 许可", "Open source · MIT licence");
+    public static string OpenSourceLicence => L("开源，MIT 许可", "Open source, MIT licence");
     /// <summary>Home's first run, under the hotkey line.</summary>
     public static string FirstRunLine => L("松开后，整理好的文字插入到光标处。", "Release to insert the cleaned-up text at the cursor.");
     /// <summary>The onboarding's chips (with "Hold to talk", which exists).</summary>
@@ -668,7 +666,7 @@ public static class UiLines
     public static string StrengthTitle => L("整理强度", "Clean-up strength");
     /// <summary>The strength's one home (WO-194): Dictate's page.</summary>
     public static SettingsAnchor StrengthAnchor => new(SettingsPage.Modes, HomeMode.Dictate.Title(), StrengthTitle);
-    public static string OpenSourceShort => L("开源 · MIT", "Open source · MIT");
+    public static string OpenSourceShort => L("开源，MIT", "Open source, MIT");
     /// <summary>The clean-up strength samples: what was said, then Light, Standard and Polished, each a step further.</summary>
     public static string StrengthSampleRaw => L("嗯那个我觉得我们，呃，周五发吧", "um so I think we should, uh, ship it Friday");
     public static string StrengthSampleLight => L("那个我觉得我们周五发吧。", "So I think we should ship it Friday.");

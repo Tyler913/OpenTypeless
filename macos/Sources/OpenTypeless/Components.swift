@@ -375,17 +375,15 @@ struct Monogram: View {
     var size: CGFloat = RowMetrics.iconSide
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: Radius.tile,
-                                     style: .continuous)
         // Two letters at the one-letter scale ran wider than the tile ("Gm" showed as "G…"): smaller, and never cut.
         Text(letters)
             .font(.system(size: size * (letters.count > 1 ? 0.46 : 0.62), weight: .semibold)) // token-exempt: icon (a monogram's letters scale with its tile)
             .lineLimit(1)
             .minimumScaleFactor(0.6)
-            // 4.3: neutral always, a grey tile with the letter in ink; `hue` is kept for callers but no longer drawn.
-            .foregroundStyle(Brand.ink)
+            // 4.4b: the letter alone in the secondary colour, no tile (a column of grey tiles read as icons still
+            // loading); `hue` is kept for callers but no longer drawn.
+            .foregroundStyle(Sheet.secondary)
             .frame(width: size, height: size)
-            .background(shape.fill(Brand.tile))
             .accessibilityHidden(true)
     }
 
@@ -625,7 +623,7 @@ enum UiLines {
     /// Providers.
     static var failing: String { L("连接失败", "Failing") }
     /// General's About card.
-    static var openSourceLicence: String { L("开源 · MIT 许可", "Open source · MIT licence") }
+    static var openSourceLicence: String { L("开源，MIT 许可", "Open source, MIT licence") }
     /// Home's first run, under the hotkey line.
     static var firstRunLine: String { L("松开后，整理好的文字插入到光标处。", "Release to insert the cleaned-up text at the cursor.") }
     /// The onboarding's chips (with "Hold to talk", which exists).
@@ -637,7 +635,7 @@ enum UiLines {
     static var strengthAnchor: SettingsAnchor {
         SettingsAnchor(page: .modes, section: HomeMode.dictate.title, row: strengthTitle)
     }
-    static var openSourceShort: String { L("开源 · MIT", "Open source · MIT") }
+    static var openSourceShort: String { L("开源，MIT", "Open source, MIT") }
 
     /// The clean-up strength samples: what was said, then Light, Standard and Polished, each a step further.
     static var strengthSampleRaw: String { L("嗯那个我觉得我们，呃，周五发吧", "um so I think we should, uh, ship it Friday") }

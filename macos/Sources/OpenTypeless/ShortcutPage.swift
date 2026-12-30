@@ -655,19 +655,10 @@ struct ShortcutPage: View {
     private var builtInRows: some View {
         ForEach(ModePick.builtInModes, id: \.self) { mode in
             let row = ModePick.builtIn(mode)
-            ModeListRow(symbol: ModeRowMetrics.symbol(mode), title: mode.title, line: line(of: mode), key: key(of: mode),
+            // 4.5: the name and its value at the end, no caption under it.
+            ModeListRow(symbol: ModeRowMetrics.symbol(mode), title: mode.title, key: key(of: mode),
                         isChosen: shown == row) { self.click(row) }
                 .id(row)
-        }
-    }
-
-    private func line(of mode: HomeMode) -> String? {
-        switch mode {
-        case .dictate: return strengthLine
-        case .ask: return L("答案显示在胶囊上方", "Answers above the capsule")
-        case .editSelection: return L("说出怎么改", "Say how to change it")
-        case .translate: return "→ " + translationTarget
-        case .livePreview, .learnStyle: return nil
         }
     }
 
@@ -684,13 +675,6 @@ struct ShortcutPage: View {
         }
     }
 
-    /// Dictate's line: "Standard clean-up".
-    private var strengthLine: String {
-        guard settings.polishStrength != .off else { return L("不整理", "No clean-up") }
-        let strength = settings.polishStrength.displayName
-        return L("整理：\(strength)", "\(strength) clean-up")
-    }
-
     // MARK: The speaker's own modes (WO-125)
 
     /// "Your modes" and how many of the six there are, with the help WO-125 wrote; with none, what a mode is in a sentence.
@@ -698,7 +682,13 @@ struct ShortcutPage: View {
     private var yourModesHeading: some View {
         let count = settings.customModes.count
         let name = L("自定义模式", "Custom modes")
-        let landing = navigation.landing.flatMap { $0.anchor.section == HomeMode.sectionTitle && $0.anchor.row == name ? $0 : nil }
+        // 4.5: a landing here scrolls to it but draws no fill: a plain header, no bar behind it.
+        let landing = navigation.landing.flatMap { found -> SettingsLanding? in
+            guard found.anchor.section == HomeMode.sectionTitle, found.anchor.row == name else { return nil }
+            var quiet = found
+            quiet.lit = false
+            return quiet
+        }
         return VStack(alignment: .leading, spacing: Space.xs) {
             HStack(alignment: .firstTextBaseline, spacing: Space.xs) {
                 Text(name)
@@ -746,7 +736,7 @@ struct ShortcutPage: View {
         let place = drag?.place(among: count)
         let isDragged = drag?.id == mode.id
         let actions = self.moves(of: mode) + [duplicate(mode)]
-        return ModeListRow(symbol: ModeIcon.of(mode).symbol, title: mode.name, line: ModeList.line(of: mode), key: ownKey(of: mode),
+        return ModeListRow(symbol: ModeIcon.of(mode).symbol, title: mode.name, key: ownKey(of: mode),
                            isChosen: shown == row) { self.click(row) }
             .contextMenu {
                 ForEach(actions) { action in
@@ -1286,16 +1276,6 @@ struct ShortcutPage: View {
     /// The language translations go into as `TranslationTarget` takes it: a listed one's code, or the name typed for another.
     private var translationLanguageID: String {
         settings.translationLanguage == AppSettings.otherTranslationLanguage ? settings.translationOtherLanguage : settings.translationLanguage
-    }
-
-    /// The language translations go into, in the app's language (WO-111: "→ Englisch", as the panel says it); another
-    /// language by the name typed for it.
-    private var translationTarget: String {
-        if settings.translationLanguage == AppSettings.otherTranslationLanguage {
-            let name = settings.translationOtherLanguage.trimmingCharacters(in: .whitespaces)
-            return name.isEmpty ? L("其他…", "Other…") : name
-        }
-        return TranslationLanguage(rawValue: settings.translationLanguage)?.localizedName() ?? settings.translationLanguage
     }
 
     /// An action and its shortcut (Raycast's and Superwhisper's recorders): the keys as a chip, or a dim "Not set"; a

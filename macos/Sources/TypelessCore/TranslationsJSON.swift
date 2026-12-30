@@ -9365,24 +9365,6 @@ extension Translations {
     "fr": "Intensité du nettoyage",
     "de": "Stärke der Bereinigung"
   },
-  "{0} clean-up": {
-    "ja": "整形：{0}",
-    "ko": "다듬기: {0}",
-    "es": "Limpieza: {0}",
-    "pt": "Limpeza: {0}",
-    "ru": "Очистка: {0}",
-    "fr": "Nettoyage : {0}",
-    "de": "Bereinigung: {0}"
-  },
-  "No clean-up": {
-    "ja": "整形なし",
-    "ko": "다듬지 않음",
-    "es": "Sin limpieza",
-    "pt": "Sem limpeza",
-    "ru": "Без очистки",
-    "fr": "Sans nettoyage",
-    "de": "Keine Bereinigung"
-  },
   "Not used while clean-up is off": {
     "ja": "整形がオフの間は使いません",
     "ko": "다듬기가 꺼져 있으면 쓰지 않습니다",
@@ -11417,15 +11399,6 @@ extension Translations {
     "fr": "Une minute de plus, environ quatre.",
     "de": "Eine Minute länger, also etwa sieben."
   },
-  "Answers above the capsule": {
-    "ja": "カプセルの上に答えを表示",
-    "ko": "캡슐 위에 답변 표시",
-    "es": "Responde sobre la cápsula",
-    "pt": "Responde acima da cápsula",
-    "ru": "Ответ над капсулой",
-    "fr": "Répond au-dessus de la capsule",
-    "de": "Antwortet über der Kapsel"
-  },
   "Recent questions": {
     "ja": "最近の質問",
     "ko": "최근 질문",
@@ -11533,15 +11506,6 @@ extension Translations {
     "ru": "Клавиши",
     "fr": "Touches",
     "de": "Tasten"
-  },
-  "Say how to change it": {
-    "ja": "どう直すかを話す",
-    "ko": "어떻게 바꿀지 말하기",
-    "es": "Di cómo cambiarlo",
-    "pt": "Diga como mudar",
-    "ru": "Скажите, что изменить",
-    "fr": "Dites comment le changer",
-    "de": "Sag, was sich ändern soll"
   },
   "The result shows here.": {
     "ja": "試すと、ここに結果が表示されます。",

@@ -590,15 +590,6 @@ extension Translations {
     "fr": "Historique",
     "de": "Verlauf"
   },
-  "No API key for {0}": {
-    "ja": "{0} の API キーが未設定です",
-    "ko": "{0} API 키 없음",
-    "es": "No hay clave de API para {0}",
-    "pt": "Sem chave de API para {0}",
-    "ru": "Нет API-ключа для {0}",
-    "fr": "Aucune clé API pour {0}",
-    "de": "Kein API-Schlüssel für {0}"
-  },
   "No {0} key": {
     "ja": "{0} のキー未設定",
     "ko": "{0} 키 없음",

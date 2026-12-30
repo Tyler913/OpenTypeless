@@ -340,6 +340,8 @@ public sealed class HomePage : PageBase
         else
         {
             body.Add(_strip = Strip());
+            // Recent's empty line (4.8), where the dictations will show, so the page doesn't stop under the modes.
+            body.Add(Recent());
         }
     }
 
@@ -975,16 +977,16 @@ public sealed class HomePage : PageBase
         // 4.8: the shared plain link, no "›" (it read as a web link), as macOS' SheetLinkButtonStyle.
         var all = Sheet.Link(SettingsPage.History.Title(), () => _window.Navigate(SettingsPage.History));
         AutomationProperties.SetName(all, SettingsPage.History.Title());
+        // With nothing to list, no link: History would be empty too.
+        if (records.Count == 0) all.Visibility = Visibility.Collapsed;
 
         FrameworkElement list;
         if (records.Count == 0)
         {
-            // Dictations were counted, but history keeps none: turned off, or cleared.
-            var none = Ui.Text(L("还没有听写记录", "No dictations yet"), TextRole.Body, Ui.Secondary, wrap: true);
-            none.HorizontalAlignment = HorizontalAlignment.Center;
-            none.VerticalAlignment = VerticalAlignment.Center;
-            none.Margin = new Thickness(RowInset, Space.XL, RowInset, Space.XL);
-            list = none;
+            // None yet, or history keeps none (turned off, or cleared): one quiet line under a rule, as macOS (4.8).
+            var none = Ui.Text(L("还没有听写记录", "No dictations yet"), TextRole.Detail, Ui.Secondary, wrap: true);
+            none.Margin = new Thickness(RowInset, Space.S, RowInset, Space.S);
+            list = new StackPanel { Children = { RowRule(), none } };
         }
         else
         {
@@ -1000,8 +1002,8 @@ public sealed class HomePage : PageBase
                 rows.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
                 Grid.SetRow(rule, rows.RowDefinitions.Count - 1);
                 rows.Children.Add(rule);
-                // The rows share the card's height, up to a point: three don't spread over room for six.
-                rows.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star), MinHeight = RecentRowHeight, MaxHeight = RecentRowMost });
+                // 4.8: each row as tall as its text (a one-line row was as tall as a two-line one).
+                rows.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
                 var row = RecentRow(record, record == records[0], metaWidth);
                 Grid.SetRow(row, rows.RowDefinitions.Count - 1);
                 rows.Children.Add(row);
@@ -1104,9 +1106,6 @@ public sealed class HomePage : PageBase
         });
     }
 
-    /// <summary>A row of two lines, and the tallest a row of a short list gets.</summary>
-    private const double RecentRowHeight = 56;
-    private const double RecentRowMost = 64;
     private const double MetaLeastWidth = 72;
     private const double MetaMostWidth = 200;
 
@@ -1117,19 +1116,24 @@ public sealed class HomePage : PageBase
         text.TextTrimming = TextTrimming.CharacterEllipsis;
         text.TextWrapping = TextWrapping.Wrap;
         text.MaxLines = 2;
-        text.VerticalAlignment = VerticalAlignment.Center;
+        text.VerticalAlignment = VerticalAlignment.Top;
         var mode = ModeOf(record);
         // One line, "7:38 PM, 12s" (4.6.1), in the secondary colour.
         var meta = Ui.Text(MetaLine(record), TextRole.Caption, foreground: Ui.Secondary);
         meta.TextAlignment = TextAlignment.Right;
         meta.TextTrimming = TextTrimming.CharacterEllipsis;
         meta.Width = metaWidth;
-        meta.VerticalAlignment = VerticalAlignment.Center;
+        // 4.8: on the first line's baseline (was centred on the row), as macOS' .firstTextBaseline.
+        meta.VerticalAlignment = VerticalAlignment.Top;
+        void AlignMeta() => Ui.AlignFirstBaseline(meta, text);
+        text.SizeChanged += (_, _) => AlignMeta();
+        meta.SizeChanged += (_, _) => AlignMeta();
         // A mode's name may be longer than the times' column: whole in the row's tooltip.
         if (mode != null) TrimAudit.Expected(meta);
         // The copy icon shows under the pointer, and turns into a tick for a moment once clicked.
         var icon = Ui.Icon(Glyphs.Copy, IconSize.Small, Ui.Secondary);
-        icon.VerticalAlignment = VerticalAlignment.Center;
+        icon.VerticalAlignment = VerticalAlignment.Top;
+        icon.Margin = new Thickness(0, Space.XS, 0, 0); // about the first line's middle
         icon.Opacity = 0;
 
         var grid = new Grid
@@ -1154,8 +1158,8 @@ public sealed class HomePage : PageBase
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            VerticalContentAlignment = VerticalAlignment.Center,
-            Padding = new Thickness(RowInset, Space.XS, RowInset, Space.XS),
+            VerticalContentAlignment = VerticalAlignment.Top,
+            Padding = new Thickness(RowInset, Space.S, RowInset, Space.S),
             Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
             BorderThickness = new Thickness(0),
             CornerRadius = new CornerRadius(Radius.Control),
@@ -1245,7 +1249,8 @@ internal static class SetupIssues
             var name = settings.SttProvider.DisplayName();
             items.Add(settings.SpeechEngine == SpeechEngine.OnDevice
                           ? (issue.Message, SettingsPage.AI)
-                          : (L($"还没有配置 {name} 的 API Key", $"No API key for {name}"), SettingsPage.AI));
+                          // 4.8: the panel's few words everywhere, so the checklist keeps it on one line ("Key" wrapped).
+                          : (L($"未配置 {name} Key", $"No {name} key"), SettingsPage.AI));
         }
         if (!Permissions.MicrophoneGranted) items.Add((L("需要麦克风权限", "Microphone permission needed"), SettingsPage.Recording));
         return items;

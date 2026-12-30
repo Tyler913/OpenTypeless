@@ -1128,10 +1128,8 @@ public sealed class PopoverWindow : Window
                 if (SetupIssues.Anchor(_settings, page) is { } anchor) OpenLanded(anchor);
                 else _openSettings(page);
             };
-            // 4.5: the missing key in a few words, so it stands on one line beside Fix in the panel's width; Home keeps the sentence.
-            var shown = page == SettingsPage.AI && _settings.SpeechEngine != SpeechEngine.OnDevice
-                ? L($"未配置 {_settings.SttProvider.DisplayName()} Key", $"No {_settings.SttProvider.DisplayName()} key") : text;
-            stack.Children.Add(WarningNotice.Make(Glyphs.Warning, shown, fix));
+            // The missing key in a few words (SetupIssues, 4.8: Home says the same), on one line beside Fix.
+            stack.Children.Add(WarningNotice.Make(Glyphs.Warning, text, fix));
         }
         if (failed != null)
         {

@@ -45,12 +45,15 @@ struct MenuPopoverView: View {
                 recent
                 Divider()
             }
-            modes
-            Divider()
-            yourModes
-            Divider()
-            PanelCleanUpRow(strength: $settings.polishStrength)
-            spendModule
+            // A group, so the stack stays within ten views.
+            Group {
+                modes
+                Divider()
+                yourModes
+                Divider()
+                PanelCleanUpRow(strength: $settings.polishStrength)
+                spendModule
+            }
             Divider()
             band
         }

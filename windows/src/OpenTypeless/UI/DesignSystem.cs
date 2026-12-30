@@ -295,6 +295,14 @@ public static class Sheet
     /// <summary>A section's panel and its edge (3.0); in high contrast the system's card brushes.</summary>
     public static Brush PanelBrush => Brand.Theme("SheetPanelBrush", "CardBackgroundFillColorDefaultBrush");
     public static Brush PanelBorderBrush => Brand.Theme("SheetPanelBorderBrush", "CardStrokeColorDefaultBrush");
+    /// <summary>
+    /// 4.5: the chosen segment of the app's segmented controls (<c>SegmentedChoice</c>, the place's tabs, the panel's strengths)
+    /// filled with the user's accent, its words on it in the system's text-on-accent; a text link in the accent's text colour.
+    /// The system's own brushes, so high contrast keeps its colours. macOS: <c>ChosenSegment</c>, <c>Sheet.link</c>.
+    /// </summary>
+    public static Brush ChosenBrush => Palette.Theme("AccentFillColorDefaultBrush");
+    public static Brush OnChosenBrush => Palette.Theme("TextOnAccentFillColorPrimaryBrush");
+    public static Brush LinkBrush => Palette.Theme("AccentTextFillColorPrimaryBrush");
 
     /// <summary>
     /// The system controls' own brushes re-keyed to the sheet's (WinUI's lightweight styling), for a sheet page's
@@ -401,7 +409,8 @@ public static class Sheet
     /// </summary>
     public static Button Link(string text, Action click)
     {
-        var label = Ui.Text(text, TextRole.Detail, SecondaryBrush);
+        // 4.5: in the accent's text colour (was the quiet secondary), as the system's links.
+        var label = Ui.Text(text, TextRole.Detail, LinkBrush);
         var button = new Button
         {
             Content = label,

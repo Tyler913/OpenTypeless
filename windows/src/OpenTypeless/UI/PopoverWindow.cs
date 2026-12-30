@@ -798,9 +798,10 @@ public sealed class PopoverWindow : Window
                 Padding = new Thickness(0),
                 HorizontalAlignment = HorizontalAlignment.Stretch,
                 CornerRadius = new CornerRadius(0),
-                Background = on ? Brand.SelectionBrush(Brand.ThemeOf(row)) : new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+                // 4.5: the chosen strength in the accent, as the settings' segments.
+                Background = on ? Sheet.ChosenBrush : new SolidColorBrush(Microsoft.UI.Colors.Transparent),
                 BorderThickness = new Thickness(0),
-                Foreground = on ? Ui.Primary : Ui.Secondary,
+                Foreground = on ? Sheet.OnChosenBrush : Ui.Secondary,
             };
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(segment, title + ", " + option.DisplayName());
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetItemStatus(segment, on ? L("已选择", "Selected") : "");

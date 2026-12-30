@@ -117,8 +117,9 @@ internal sealed class PlaceHead : UserControl
         foreach (var (page, (tab, text, dot)) in _tabs)
         {
             var chosen = page == _chosen;
-            tab.Background = chosen ? Brand.SelectionBrush(Brand.ThemeOf(this)) : new SolidColorBrush(Microsoft.UI.Colors.Transparent);
-            text.Foreground = chosen ? Sheet.PrimaryBrush : Sheet.SecondaryBrush;
+            // 4.5: the chosen tab in the accent, as a segmented control's chosen segment.
+            tab.Background = chosen ? Sheet.ChosenBrush : new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+            text.Foreground = chosen ? Sheet.OnChosenBrush : Sheet.SecondaryBrush;
             string[] status = [.. chosen ? new[] { L("已选择", "Selected") } : [],
                                .. dot.Visibility == Visibility.Visible ? new[] { L("需要处理", "Needs attention") } : []];
             AutomationProperties.SetItemStatus(tab, string.Join(", ", status));

@@ -1702,13 +1702,15 @@ class InkChecks(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             folder = Path(directory)
             self.assertEqual(check_snapshots.onboarding_title_errors(folder, "en"), [])
-            steps = [line(1, "OpenTypeless", 240, 62, 440), line(1, "Hold a key and speak.", 100, 100, 540),
-                     line(2, "Connect a provider", 200, 62, 440), line(3, "Try it out", 240, 63.5, 400)]
+            # 4.3: left-aligned, from the steps' side (44 of 640), step 1's after its tile.
+            steps = [line(1, "OpenTypeless", 80, 62, 220), line(1, "Hold a key and speak.", 44, 100, 540),
+                     line(2, "Connect a provider", 44, 62, 240), line(3, "Try it out", 44, 63.5, 140)]
             rects = folder / "textrects.txt"
-            rects.write_text("".join(steps + [line(4, "You're all set", 230, 62, 410),
-                                              line(4, "a note at the side", 0, 10, 80)]), encoding="utf-8")
+            rects.write_text("".join(steps + [line(4, "You're all set", 44, 62, 200),
+                                              line(4, "a note at the side", 0, 10, 80),
+                                              line(4, "something in the middle", 300, 20, 400)]), encoding="utf-8")
             self.assertEqual(check_snapshots.onboarding_title_errors(folder, "en"), [])
-            rects.write_text("".join(steps + [line(4, "You're all set", 230, 74, 410)]), encoding="utf-8")
+            rects.write_text("".join(steps + [line(4, "You're all set", 44, 74, 200)]), encoding="utf-8")
             errors = check_snapshots.onboarding_title_errors(folder, "en")
             self.assertEqual(len(errors), 1, errors)
             self.assertTrue(errors[0].startswith("onboarding-en-4.png: its title starts at"), errors)

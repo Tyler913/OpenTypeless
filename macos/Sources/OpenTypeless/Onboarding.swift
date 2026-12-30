@@ -53,17 +53,6 @@ enum Onboarding {
         settings.polishProvider = id
         settings.polishModel = models.chat
     }
-
-    /// The shortcut as one large key: a combination's last key with the others under it ("Space" over "⌥ +"), a
-    /// one-sided modifier's key with its side under it ("⌘" over "Right"), or the key alone ("Fn").
-    static func largeKey(_ caps: [String]) -> (text: String, detail: String?) {
-        guard let last = caps.last else { return ("?", nil) }
-        if caps.count > 1 { return (last, caps.dropLast().joined(separator: " ") + " +") }
-        for side in [L("左", "Left "), L("右", "Right ")] where last.hasPrefix(side) && last.count > side.count {
-            return (String(last.dropFirst(side.count)), side.trimmingCharacters(in: .whitespaces))
-        }
-        return (last, nil)
-    }
 }
 
 enum OnboardingStep: Int, CaseIterable {
@@ -156,7 +145,6 @@ struct OnboardingView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            StepDots(current: step).padding(.top, Space.xxl + Space.xs)
             // Every step scrolls, as on Windows, and the footer (Continue) stays outside it: a long language or both
             // permission rows on the try step make a step taller than the room, which would otherwise be clipped.
             ScrollView(.vertical) {
@@ -171,6 +159,7 @@ struct OnboardingView: View {
                     }
                 }
                 .frame(maxWidth: .infinity)
+                .padding(.top, Space.xxl + Space.s)
             }
             .scrollBounceBehavior(.basedOnSize)
             // WO-126: its probed texts are this step's, as `onboarding-<lang>-<n>.png` names it (`FitProbe.Scope`).
@@ -186,36 +175,35 @@ struct OnboardingView: View {
         .ignoresSafeArea()
     }
 
-    @ViewBuilder private var footer: some View {
-        HStack {
+    /// A setup assistant's footer: where the guide is ("1 / 4") at the left, the buttons at the right, the default last.
+    private var footer: some View {
+        HStack(spacing: Space.s) {
+            StepCount(current: step)
+            Spacer()
             switch step {
             case .welcome:
-                SkipButton(title: L("跳过引导", "Skip the tour"), action: finish)
-                Spacer()
+                Button(L("跳过引导", "Skip the tour"), action: finish).buttonStyle(SheetButtonStyle())
                 Button(L("继续", "Continue")) { go(.provider) }
-                    .buttonStyle(InkButtonStyle())
+                    .buttonStyle(SheetButtonStyle(prominent: true))
                     .keyboardShortcut(.defaultAction)
             case .provider:
-                SkipButton(title: L("稍后设置", "Set up later"), action: { go(.tryIt) })
-                Spacer()
+                Button(L("稍后设置", "Set up later")) { go(.tryIt) }.buttonStyle(SheetButtonStyle())
                 // As on Windows: with the On-device tile chosen, the button says what it does.
                 Button(onDevice ? L("使用设备端识别", "Use on-device recognition") : L("继续", "Continue"), action: proceed)
-                    .buttonStyle(InkButtonStyle())
+                    .buttonStyle(SheetButtonStyle(prominent: true))
                     .keyboardShortcut(.defaultAction)
                     .disabled(!onDevice && trimmedKey.isEmpty)
             case .tryIt:
                 // One way on (WO-193): a Skip beside it did the same.
-                Spacer()
                 Button(needsKey ? L("跳过试用", "Skip this step") : L("继续", "Continue")) { go(.done) }
-                    .buttonStyle(InkButtonStyle())
+                    .buttonStyle(SheetButtonStyle(prominent: true))
             case .done:
-                Spacer()
-                Button(L("开始使用", "Start dictating"), action: finish).buttonStyle(InkButtonStyle())
+                Button(L("开始使用", "Start dictating"), action: finish).buttonStyle(SheetButtonStyle(prominent: true))
             }
         }
         .padding(.horizontal, StepFrame.side)
-        .padding(.bottom, Space.xl)
-        .frame(height: 76)
+        .padding(.bottom, Space.l)
+        .frame(height: 64)
     }
 
     /// The last step's "Set them up in Modes ›" (WO-108): the guide closes, as Start dictating closes it, and
@@ -266,40 +254,16 @@ struct OnboardingView: View {
     }
 }
 
-/// Where the guide is: the current step an ink capsule, the others small dots.
-private struct StepDots: View {
+/// Where the guide is, as plain text: "1 / 4".
+private struct StepCount: View {
     let current: OnboardingStep
 
     var body: some View {
-        HStack(spacing: Space.s) {
-            ForEach(OnboardingStep.allCases, id: \.self) { step in
-                Capsule()
-                    .fill(step == current ? AnyShapeStyle(Brand.ink) : AnyShapeStyle(Color.primary.opacity(0.15)))
-                    .frame(width: step == current ? 18 : 6, height: 6)
-            }
-        }
-        .animation(Motion.reduced ? nil : Motion.standard, value: current)
-        .accessibilityElement()
-        .accessibilityLabel(L("第 \(current.rawValue + 1) 步，共 \(OnboardingStep.allCases.count) 步",
-                              "Step \(current.rawValue + 1) of \(OnboardingStep.allCases.count)"))
-    }
-}
-
-private struct SkipButton: View {
-    let title: String
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Text(title)
-                .textStyle(.body)
-                .foregroundStyle(Sheet.secondary)
-                .padding(.horizontal, Space.m)
-                .padding(.vertical, Space.xs)
-        }
-        .buttonStyle(HoverButtonStyle())
-        // Its text, not its padding, at the steps' side, as far in as Continue is at the other (WO-193).
-        .padding(.leading, -Space.m)
+        let total = OnboardingStep.allCases.count
+        Text(verbatim: "\(current.rawValue + 1) / \(total)")
+            .textStyle(.caption)
+            .foregroundStyle(Sheet.secondary)
+            .accessibilityLabel(L("第 \(current.rawValue + 1) 步，共 \(total) 步", "Step \(current.rawValue + 1) of \(total)"))
     }
 }
 
@@ -309,22 +273,20 @@ private enum StepFrame {
     static let titleTop: CGFloat = 20
 }
 
-/// Title and subtitle at the top of a step, the title at the same height on every one (WO-183).
+/// Title and text at the top of a step, both from the left edge, the title at the same height on every one (WO-183).
 private struct StepHeader: View {
     let title: String
     let subtitle: String
 
     var body: some View {
-        VStack(spacing: Space.s) {
-            Text(title).textStyle(.title).accessibilityAddTraits(.isHeader).fitProbe(title, .title)
+        VStack(alignment: .leading, spacing: Space.s) {
+            Text(title).textStyle(.title2).accessibilityAddTraits(.isHeader).fitProbe(title, .title2)
             Text(subtitle)
                 .textStyle(.body)
-                .foregroundStyle(Sheet.secondary)
-                .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .fitProbe(subtitle, .body)
-                .frame(maxWidth: 520)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.top, StepFrame.titleTop)
     }
 }
@@ -338,31 +300,28 @@ private struct StepsWash: View {
 
 // MARK: - Welcome
 
-/// The first step shows rather than tells (round 9 §4.11): the name with the app's tile beside it, at the height of every
-/// step's title (WO-183: over the name, the tile put it 110 lower than the next step's), the promise, then a dictation as
-/// it was said and as it lands, and three chips for what the app is.
+/// The first step: the app's tile and name, at the height of every step's title (WO-183), one line on what it does, then a
+/// dictation as it was said and as it lands. Everything from the left edge, as the other steps.
 private struct WelcomeStep: View {
     var body: some View {
-        VStack(spacing: 0) {
+        VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: Space.s) {
-                AppTile(size: 32)
+                AppTile(size: 28)
                 Text("OpenTypeless")
-                    .textStyle(.title)
+                    .textStyle(.title2)
                     .accessibilityAddTraits(.isHeader)
-                    .fitProbe("OpenTypeless", .title)
+                    .fitProbe("OpenTypeless", .title2)
             }
             .padding(.top, StepFrame.titleTop)
             Text(L("按住快捷键说话，松开后文字插入到光标处。", "Hold a key and speak. Release to insert the text at the cursor."))
-                .textStyle(.title2)
-                .foregroundStyle(Sheet.secondary)
-                .multilineTextAlignment(.center)
+                .textStyle(.body)
                 .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: BeforeAfterCard.width)
                 .padding(.top, Space.s)
             BeforeAfterCard()
-                .padding(.top, Space.xxxl)
+                .padding(.top, Space.xl)
             Spacer(minLength: Space.l)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, StepFrame.side)
     }
 }
@@ -371,9 +330,6 @@ private struct WelcomeStep: View {
 /// cleaned line under it, each under a plain small label. The result is Standard's, the strength the app starts with.
 /// (4.3: no coloured glyphs, no strike-through animation.)
 private struct BeforeAfterCard: View {
-    static let width: CGFloat = 520
-    static let height: CGFloat = 132
-
     private let raw = UiLines.strengthSampleRaw
     private let cleaned = UiLines.strengthSampleStandard
 
@@ -390,8 +346,7 @@ private struct BeforeAfterCard: View {
                     .foregroundStyle(.primary)
             }
         }
-        .frame(width: Self.width)
-        .frame(minHeight: Self.height)
+        .frame(maxWidth: .infinity)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: "\(raw) → \(cleaned)"))
     }
@@ -644,7 +599,7 @@ private struct TryStep: View {
     private var needsAccessibility: Bool { permissionsMissing || !axGranted }
 
     var body: some View {
-        VStack(spacing: Space.l) {
+        VStack(alignment: .leading, spacing: Space.l) {
             StepHeader(title: L("试一试", "Try it out"), subtitle: subtitle)
             if needsMicrophone || needsAccessibility { permissionsCard }
             if needsKey {
@@ -687,11 +642,11 @@ private struct TryStep: View {
                  "Click in the box below, hold \(settings.hotkey.displayName) and say something. Release, and the text appears here.")
     }
 
-    /// The shortcut as one large key, lit amber while it's held (round 9 §4.11, as on Shortcut), and right under it,
-    /// centred, the one caveat about it (not while a permission is missing: that comes first, and needs the room).
+    /// The shortcut's key caps, pressed while it's held, and under them the one caveat about it (not while a permission
+    /// is missing: that comes first, and needs the room).
     private var shortcut: some View {
-        VStack(spacing: Space.s) {
-            LargeKey(caps: settings.hotkey.keyCaps, held: controller.state == .recording)
+        VStack(alignment: .leading, spacing: Space.s) {
+            StepKeys(caps: settings.hotkey.keyCaps, held: controller.state == .recording)
             if settings.hotkey == .fn, !needsMicrophone, !needsAccessibility {
                 (Text(L("轻点 Fn 会弹出表情面板？", "Tapping Fn opens the emoji picker?"))
                     .font(TextStyle.caption.font())
@@ -701,9 +656,7 @@ private struct TryStep: View {
                          "In Keyboard Settings, set “Press 🌐 key to” to “Do Nothing”."))
                     .font(TextStyle.caption.font())
                     .foregroundStyle(Sheet.secondary))
-                    .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: BeforeAfterCard.width)
             }
         }
     }
@@ -770,10 +723,10 @@ private struct TryStep: View {
                     .fitProbe(message, .body)
                 HStack(spacing: Space.s) {
                     Button(L("填写 API Key", "Add a key"), action: addKey)
-                        .buttonStyle(InkButtonStyle(prominent: true, large: false))
+                        .buttonStyle(SheetButtonStyle(prominent: true))
                     if onDeviceReady {
                         Button(L("用本机试用", "Try on this Mac"), action: tryOnDevice)
-                            .buttonStyle(InkButtonStyle(prominent: false, large: false))
+                            .buttonStyle(SheetButtonStyle())
                             .help(L("用本机识别试一次，不改设置", "Tries on-device recognition once; settings stay as they are"))
                     }
                 }
@@ -839,11 +792,9 @@ private struct TryStep: View {
 
 // MARK: - Done
 
-/// The last step (round 9 §4.11): the title and where the app waits, then the three gestures of the dictation key as
-/// three rows of one card, the key at the left and what it does beside it (WO-183: as three cards side by side they
-/// needed more of the window than the other steps, and a German or French line still wrapped into a narrow column). Under
-/// them, one line that hands over to the other modes (WO-108): Ask, Translate and Edit selection, each by its glyph and
-/// name, then Your modes (WO-138), a link to Modes › Your modes, and a link to Modes' Modes.
+/// The last step: the title and where the app waits, then the three gestures of the dictation key as a plain list, the
+/// key at the left and what it does beside it (WO-183). Under them, one line that hands over to the other modes (WO-108):
+/// Ask, Translate and Edit selection, then Your modes (WO-138), a link to Modes › Your modes, and a link to Modes' Modes.
 private struct DoneStep: View {
     @ObservedObject var settings: AppSettings
     let openModes: () -> Void
@@ -853,31 +804,28 @@ private struct DoneStep: View {
     private static let modes: [HomeMode] = [.ask, .translate, .editSelection]
 
     var body: some View {
-        VStack(spacing: Space.xl) {
+        VStack(alignment: .leading, spacing: Space.xl) {
             StepHeader(title: L("设置完成", "Setup complete"),
                        subtitle: L("OpenTypeless 在菜单栏运行。在任何应用里按住 \(settings.hotkey.displayName) 听写。",
                                    "OpenTypeless runs in the menu bar. Hold \(settings.hotkey.displayName) in any app to dictate."))
-            Card {
+            VStack(alignment: .leading, spacing: Space.m) {
                 GestureRow(title: L("按住说话", "Hold to talk"),
                            detail: L("按住快捷键说话，松开后自动整理并插入到光标处",
                                      "Hold the shortcut while you speak; release to clean up and insert")) {
-                    LargeKey(caps: settings.hotkey.keyCaps, held: true)
+                    StepKeys(caps: settings.hotkey.keyCaps)
                 }
-                CardDivider(inset: GestureMetrics.textInset)
-                // Pressed once: the key in a 2-pt ink ring at 30 %, where the held key has its amber one (round 9b judge:
-                // a hand cursor on the cap's corner read as a captured mouse pointer).
                 GestureRow(title: L("轻点：免手持", "Tap: hands-free"),
                            detail: L("用于长段口述，再按一次结束", "For long dictation. Press again to stop")) {
-                    LargeKey(caps: settings.hotkey.keyCaps, held: false, tapped: true)
+                    StepKeys(caps: settings.hotkey.keyCaps)
                 }
-                CardDivider(inset: GestureMetrics.textInset)
                 GestureRow(title: L("Esc 取消", "Esc to cancel"),
                            detail: L("录音或处理中均可取消", "Cancels recording or processing")) {
-                    LargeKey(caps: ["esc"], held: false)
+                    StepKeys(caps: ["esc"])
                 }
             }
             moreModes
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, StepFrame.side)
     }
 
@@ -886,7 +834,7 @@ private struct DoneStep: View {
     /// pieces ("More: Ask", "· Translate", "· Edit selection", "· Your modes —", the link), so it's never wider than the
     /// step. The link wraps inside itself only if it alone is wider than the step, and its "›" stays with its last word.
     private var moreModes: some View {
-        CenteredFlow(spacing: Space.s, lineSpacing: Space.xs) {
+        CenteredFlow(spacing: Space.s, lineSpacing: Space.xs, centred: false) {
             ForEach(Array(Self.modes.enumerated()), id: \.element) { index, mode in
                 HStack(spacing: Space.s) {
                     if index == 0 {
@@ -949,6 +897,8 @@ private struct DoneStep: View {
 private struct CenteredFlow: Layout {
     var spacing: CGFloat
     var lineSpacing: CGFloat
+    /// False: each row from the left edge.
+    var centred = true
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         arrange(width: proposal.width ?? .infinity, subviews: subviews).size
@@ -994,7 +944,7 @@ private struct CenteredFlow: Layout {
         var y: CGFloat = 0
         for (rowIndex, row) in rows.enumerated() {
             let height = row.map { sizes[$0].height }.max() ?? 0
-            var left = max(0, (total - rowWidths[rowIndex]) / 2)
+            var left = centred ? max(0, (total - rowWidths[rowIndex]) / 2) : 0
             for index in row {
                 let size = sizes[index]
                 frames[index] = CGRect(x: left, y: y + (height - size.height) / 2, width: size.width, height: size.height)
@@ -1008,23 +958,21 @@ private struct CenteredFlow: Layout {
 }
 
 private enum GestureMetrics {
-    /// The key's column: a key with its ring, and as much again round it as the card has at its edge.
-    static let keySide: CGFloat = KeyCapLargeMetrics.width + 2 * Space.xs
-    /// Where a row's text, and the hairline over it, start.
-    static let textInset: CGFloat = Space.l + keySide + Space.l
+    /// The keys' column, wide enough for a two-key shortcut, so every row's text starts at one place.
+    static let keySide: CGFloat = 128
 }
 
-/// One gesture of the dictation key (WO-183): the key as it's used, and its name with a line under it beside the key. As
-/// Windows' `GestureRow`.
+/// One gesture of the dictation key (WO-183): the key, and its name with a line under it beside the key. As Windows'
+/// `GestureRow`.
 private struct GestureRow<Illustration: View>: View {
     let title: String
     let detail: String
     @ViewBuilder var illustration: Illustration
 
     var body: some View {
-        HStack(spacing: Space.l) {
+        HStack(spacing: Space.m) {
             illustration
-                .frame(width: GestureMetrics.keySide, height: KeyCapLargeMetrics.height + 2 * Space.xs)
+                .frame(width: GestureMetrics.keySide, alignment: .leading)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
@@ -1039,31 +987,21 @@ private struct GestureRow<Illustration: View>: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.horizontal, Space.l)
-        .padding(.vertical, Space.xs)
         .accessibilityElement(children: .combine)
     }
 }
 
-/// The dictation shortcut as one `KeyCapLarge` (`Onboarding.largeKey`). Held, the key sits down on its lip inside an
-/// amber ring with an amber glow: the voice colour, as the capsule shows it while recording. Tapped ("pressed once"),
-/// the key stays up inside a 2-pt ink ring at 30 %.
-private struct LargeKey: View {
+/// The dictation shortcut as ordinary key caps (`KeyCaps`, about 40 pt). Held, they sit a point lower and a little
+/// darker; no ring.
+private struct StepKeys: View {
     let caps: [String]
-    let held: Bool
-    var tapped = false
+    var held = false
 
     var body: some View {
-        let key = Onboarding.largeKey(caps)
-        KeyCapLarge(text: key.text, detail: key.detail, state: held ? .pressed : .idle)
-            .overlay {
-                if held || tapped {
-                    RoundedRectangle(cornerRadius: Radius.keycapLarge + Space.xs, style: .continuous)
-                        .strokeBorder(held ? Brand.voiceFill : Brand.ink.opacity(0.3), lineWidth: 2)
-                        .padding(-Space.xs)
-                        .allowsHitTesting(false)
-                }
-            }
+        KeyCaps(caps: caps, large: true)
+            .fixedSize()
+            .offset(y: held ? 1 : 0)
+            .opacity(held ? 0.75 : 1)
             .animation(Motion.reduced ? nil : Motion.standard, value: held)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(caps.joined(separator: " "))

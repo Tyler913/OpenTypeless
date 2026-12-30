@@ -1131,9 +1131,10 @@ PANEL_WIDTH = 340  # PanelMetrics.width, PopoverWindow.WidthDips: tells the pict
 PANEL_HEIGHT_TOLERANCE = 1  # points (WO-182)
 
 # The onboarding's frame (WO-183): how far apart the four steps' titles may start, in shares of the window's height
-# (2 points of 580 on macOS; Windows' window is a little taller), and how far from the middle a title's centre may be.
+# (2 points of 580 on macOS; Windows' window is a little taller), and where a title's left edge may be (4.3: titles
+# start at the steps' left side, 44 of 640, or after step 1's tile; nothing hugging the window's edge).
 ONBOARDING_TITLE_TOLERANCE = 2 / 580
-ONBOARDING_CENTRE = 0.1
+ONBOARDING_TITLE_LEFT = (0.04, 0.2)
 
 # The number box (WO-184): Maximum recording's number and its unit in this picture, where textrects.txt has them (Windows:
 # WinUI's field sets its text from its top, macOS' is a text field of the sheet's own)...
@@ -1375,14 +1376,15 @@ def panel_height_errors(sizes, language, live=False):
 
 
 def onboarding_title_errors(directory, language):
-    """The onboarding's titles start at one height (WO-183): in `textrects.txt`, the topmost centred text of each of
-    `onboarding-<lang>-1…4` within ONBOARDING_TITLE_TOLERANCE of the first step's (step 1's title has the app's tile beside
-    it, hence not exactly centred). A step without a rectangle isn't compared."""
+    """The onboarding's titles start at one height (WO-183): in `textrects.txt`, the topmost text of each of
+    `onboarding-<lang>-1…4` whose left edge is in ONBOARDING_TITLE_LEFT (4.3: the titles are left-aligned; step 1's has
+    the app's tile before it) within ONBOARDING_TITLE_TOLERANCE of the first step's. A step without one isn't compared."""
     rects = read_text_rects(directory)
+    low, high = ONBOARDING_TITLE_LEFT
     first, errors = None, []
     for step in range(1, 5):
         name = f"onboarding-{language}-{step}.png"
-        tops = [top for _, (left, top, right, _) in rects.get(name, []) if abs((left + right) / 2 - 0.5) <= ONBOARDING_CENTRE]
+        tops = [top for _, (left, top, _, _) in rects.get(name, []) if low <= left <= high]
         if not tops:
             continue
         first = min(tops) if first is None else first

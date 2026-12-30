@@ -11192,15 +11192,6 @@ extension Translations {
     "fr": "Mode : {0}",
     "de": "Modus: {0}"
   },
-  "Add website": {
-    "ja": "ウェブサイトを追加",
-    "ko": "웹사이트 추가",
-    "es": "Añadir sitio web",
-    "pt": "Adicionar site",
-    "ru": "Добавить сайт",
-    "fr": "Ajouter un site",
-    "de": "Website hinzufügen"
-  },
   "Give a website its own settings, like a formal tone in Gmail": {
     "ja": "ウェブサイトごとの設定を使えます（例：Gmail ではていねいな口調）",
     "ko": "웹사이트별 설정을 쓸 수 있습니다. 예: Gmail에서는 격식 있는 어조",
@@ -11209,6 +11200,42 @@ extension Translations {
     "ru": "Отдельные настройки для сайта, например официальный тон в Gmail",
     "fr": "Donnez à un site ses propres réglages, comme un ton formel dans Gmail",
     "de": "Eigene Einstellungen für eine Website, etwa förmlicher Ton in Gmail"
+  },
+  "Add app…": {
+    "ja": "アプリを追加…",
+    "ko": "앱 추가…",
+    "es": "Añadir app…",
+    "pt": "Adicionar app…",
+    "ru": "Добавить приложение…",
+    "fr": "Ajouter une app…",
+    "de": "App hinzufügen…"
+  },
+  "Add website…": {
+    "ja": "ウェブサイトを追加…",
+    "ko": "웹사이트 추가…",
+    "es": "Añadir sitio web…",
+    "pt": "Adicionar site…",
+    "ru": "Добавить сайт…",
+    "fr": "Ajouter un site…",
+    "de": "Website hinzufügen…"
+  },
+  "Add an app or a website": {
+    "ja": "アプリまたはウェブサイトを追加",
+    "ko": "앱 또는 웹사이트 추가",
+    "es": "Añadir una app o un sitio web",
+    "pt": "Adicionar um app ou um site",
+    "ru": "Добавить приложение или сайт",
+    "fr": "Ajouter une app ou un site",
+    "de": "App oder Website hinzufügen"
+  },
+  "No app profiles yet": {
+    "ja": "アプリ別の設定はまだありません",
+    "ko": "아직 앱별 설정이 없습니다",
+    "es": "Aún no hay perfiles de apps",
+    "pt": "Nenhum perfil de app ainda",
+    "ru": "Профилей приложений пока нет",
+    "fr": "Aucun profil d’app pour l’instant",
+    "de": "Noch keine App-Profile"
   },
   "Website address": {
     "ja": "ウェブサイトのアドレス",

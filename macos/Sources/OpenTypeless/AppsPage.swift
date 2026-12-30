@@ -94,7 +94,7 @@ struct AppsPage: View {
             Button(L("添加网站…", "Add website…")) {
                 withAnimation(Motion.reduced ? nil : Motion.quick) { addingWebsite = true }
             }
-            .help(WebsiteField.helpText)
+            .help(L("为单个网站单独设置，比如在 Gmail 里用更正式的语气", "Give a website its own settings, like a formal tone in Gmail"))
         } label: {
             Text(L("添加", "Add"))
         }

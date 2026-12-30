@@ -690,7 +690,7 @@ public sealed class StylePage : PageBase
     }
 
     /// <summary>A quiet action at the end of a section's title line (4.0): its words in the secondary colour with a glyph before them, or a menu's chevron after.</summary>
-    private static Button TitleLink(TextBlock label, string? before = null, bool menu = false)
+    internal static Button TitleLink(TextBlock label, string? before = null, bool menu = false)
     {
         label.VerticalAlignment = VerticalAlignment.Center;
         var link = Sheet.Link("", () => { });

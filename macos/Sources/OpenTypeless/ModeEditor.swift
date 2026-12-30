@@ -113,7 +113,7 @@ struct ModeEditor<Key: View, KeyProblem: View>: View {
             HStack(alignment: .center, spacing: Space.s) {
                 TextField("", text: $name)
                     .textFieldStyle(.plain)
-                    .textStyle(.title2)
+                    .textStyle(.pageTitle)
                     .foregroundStyle(Sheet.primary)
                     .focused($nameFocused)
                     .onSubmit { self.nameFocused = false }

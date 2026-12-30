@@ -452,7 +452,7 @@ struct SheetSegmented<Value: Hashable>: View {
                 .accessibilityAddTraits(chosen ? .isSelected : [])
             }
         }
-        .background(ControlSurface())
+        .background(ControlSurface(fill: Sheet.segmentTrack))
         .clipShape(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).strokeBorder(Sheet.panelBorder, lineWidth: 1))
         .opacity(isEnabled ? 1 : 0.5)

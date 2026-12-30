@@ -663,8 +663,8 @@ public sealed partial class SettingsWindow : Window
         {
             SessionPhase.Recording => (L("录音中", "Recording"), Brand.VoiceFillBrush, "recording"),
             SessionPhase.Processing => (L("处理中", "Processing"), Brand.CaretBrush, "processing"),
-            // 4.3: the resting dot and plain words; the warning dot is the sidebar row's alone.
-            _ when SetupIssues.Current(_settings).Count > 0 => (MetaChip.NeedsSetupText, Brand.InkBrush, "setup"),
+            // 4.7: the one warning dot on screen (the sidebar's and the tab's are gone).
+            _ when SetupIssues.Current(_settings).Count > 0 => (MetaChip.NeedsSetupText, Brand.WarningBrush, "setup"),
             _ => (MetaChip.ReadyText(_settings.Hotkey.DisplayName), Brand.InkBrush, "ready"),
         };
         var key = kind + "\u001F" + text;
@@ -680,8 +680,9 @@ public sealed partial class SettingsWindow : Window
     }
 
     /// <summary>
-    /// A warning dot at the end of each place, and on each of its tabs, with the page that fixes what still stands in the way of a dictation (a missing key, or
-    /// with on-device recognition its model; microphone permission): the list Home and the tray panel show.
+    /// The places and tabs with the page that fixes what still stands in the way of a dictation (a missing key, or with
+    /// on-device recognition its model; microphone permission): the list Home and the tray panel show. 4.7: said to Narrator
+    /// only; the foot's warning dot is the one on screen (three dots at once read as generated).
     /// </summary>
     private void UpdateSetupBadges()
     {
@@ -693,28 +694,7 @@ public sealed partial class SettingsWindow : Window
         {
             if (item.Tag is not SettingsPlace place) continue;
             var needed = _attention.Any(page => page.Place() == place);
-            if (needed && item.InfoBadge == null)
-            {
-                // An InfoBadge with neither a value nor an icon is a dot. The attention style places it as Fluent's, and
-                // its own size makes it 8 × 8 as the foot's dot and macOS' sidebar dot (WO-67: Fluent's 4 px dot
-                // was barely visible).
-                var badge = new InfoBadge { Background = Brand.WarningBrush };
-                if (Palette.Resource<Style?>("AttentionDotInfoBadgeStyle", null) is { } style) badge.Style = style;
-                badge.Width = StatusDot;
-                badge.Height = StatusDot;
-                badge.MinWidth = StatusDot;
-                badge.MinHeight = StatusDot;
-                badge.CornerRadius = new CornerRadius(StatusDot / 2);
-                badge.VerticalAlignment = VerticalAlignment.Center;
-                AutomationProperties.SetName(badge, name);
-                item.InfoBadge = badge;
-                AutomationProperties.SetItemStatus(item, name);
-            }
-            else if (!needed && item.InfoBadge != null)
-            {
-                item.InfoBadge = null;
-                AutomationProperties.SetItemStatus(item, "");
-            }
+            AutomationProperties.SetItemStatus(item, needed ? name : "");
         }
     }
 

@@ -578,41 +578,33 @@ private struct OnDeviceCard: View {
     }
 }
 
-/// The two models the chosen provider will be set up with.
+/// The two models the chosen provider will be set up with: 4.6, a plain note under the key's box, a line each (was a third
+/// framed box with the makers' logos).
 private struct ModelSummary: View {
     let provider: ProviderID
 
     var body: some View {
         let models = Onboarding.models(for: provider)
-        VStack(alignment: .leading, spacing: Space.s) {
-            Card {
-                row(icon: "waveform", title: L("语音转文字", "Speech to text"), model: models.stt)
-                CardDivider(inset: Self.textInset)
-                row(icon: "text.badge.checkmark", title: L("文字整理", "Clean-up"), model: models.chat)
-            }
+        VStack(alignment: .leading, spacing: Space.xs) {
+            line(L("语音转文字", "Speech to text"), models.stt)
+            line(L("文字整理", "Clean-up"), models.chat)
             Text(L("之后可以随时在「设置 → AI 服务商」里更换。", "You can change them any time in Settings → AI providers."))
                 .textStyle(.caption)
                 .foregroundStyle(Sheet.secondary)
-                .padding(.horizontal, Space.xs)
+                .fixedSize(horizontal: false, vertical: true)
         }
+        // 4.7: at the content's left edge and the key box's width (it was centred in the step's VStack).
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// Where a row's title starts: the padding, the badge and the gap after it.
-    private static let textInset: CGFloat = Space.m + 24 + Space.m
-
-    /// A step, and its model behind the mark of who makes it (3.0: its logo, `ProviderMark`).
-    private func row(icon: String, title: String, model: String) -> some View {
-        return HStack(spacing: Space.m) {
-            IconBadge(symbol: icon, size: 24)
-            Text(title).textStyle(.body)
-            Spacer()
-            HStack(spacing: Space.s) {
-                ProviderMark.view(model: model, provider: provider, size: RowMetrics.iconSide)
-                Text(model).textStyle(.caption).foregroundStyle(Sheet.secondary).textSelection(.enabled)
-            }
+    /// "Speech to text  microsoft/mai-transcribe-2": the step, then its model.
+    private func line(_ title: String, _ model: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+            Text(title).textStyle(.caption).foregroundStyle(Sheet.primary)
+            Text(model).textStyle(.caption).foregroundStyle(Sheet.secondary).textSelection(.enabled)
+                .lineLimit(1).truncationMode(.middle)
         }
-        .padding(.horizontal, Space.m)
-        .padding(.vertical, Space.s)
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -749,35 +741,26 @@ private struct TryStep: View {
         }
     }
 
-    /// In the box's place while there's no key: what's missing and the ways on (WO-183), on the warning tint, as the
-    /// menu-bar panel's notices and the same as Windows'.
+    /// In the box's place while there's no key: what's missing and the ways on (WO-183), the same as Windows'. 4.6: plain
+    /// text and a bordered button (was the last tinted callout, with a key glyph).
     private var keyNotice: some View {
-        let shape = RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
         let message = L("还没有填写 API Key，听写暂时用不了。", "There's no API key yet, so dictation can't work.")
-        return HStack(alignment: .firstTextBaseline, spacing: Space.m) {
-            Image(systemName: "key.fill")
-                .font(.icon(IconSize.medium))
-                .foregroundStyle(Brand.warning)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: Space.m) {
-                Text(message)
-                    .textStyle(.body)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .fitProbe(message, .body)
-                HStack(spacing: Space.s) {
-                    Button(L("填写 API Key", "Add a key"), action: addKey)
-                        .buttonStyle(SheetButtonStyle(prominent: true))
-                    if onDeviceReady {
-                        Button(L("用本机试用", "Try on this Mac"), action: tryOnDevice)
-                            .buttonStyle(SheetButtonStyle())
-                            .help(L("用本机识别试一次，不改设置", "Tries on-device recognition once; settings stay as they are"))
-                    }
+        return VStack(alignment: .leading, spacing: Space.m) {
+            Text(message)
+                .textStyle(.body)
+                .fixedSize(horizontal: false, vertical: true)
+                .fitProbe(message, .body)
+            HStack(spacing: Space.s) {
+                Button(L("填写 API Key", "Add a key"), action: addKey)
+                    .buttonStyle(SheetButtonStyle())
+                if onDeviceReady {
+                    Button(L("用本机试用", "Try on this Mac"), action: tryOnDevice)
+                        .buttonStyle(SheetButtonStyle())
+                        .help(L("用本机识别试一次，不改设置", "Tries on-device recognition once; settings stay as they are"))
                 }
             }
-            Spacer(minLength: 0)
         }
-        .padding(Space.l)
-        .background(shape.fill(Brand.warning.opacity(0.12)))
+        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .contain)
     }
 

@@ -1046,7 +1046,7 @@ private struct HistoryDetail: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            // The date in title2, the play control and any status at its end; the facts under it as chips.
+            // The date (17 pt semibold), the play control and any status at its end; the facts under it as one line.
             VStack(alignment: .leading, spacing: Space.s) {
                 HStack(alignment: .center, spacing: Space.s) {
                     // The day and the time apart, so a narrow column shortens the day and never loses the time: first
@@ -1060,7 +1060,8 @@ private struct HistoryDetail: View {
                         dateLine(day: HistoryDetailDate.dayWithoutYear(record.date) ?? record.date.appFormatted(date: .abbreviated),
                                  separated: true, cut: true)
                     }
-                    .textStyle(.title2)
+                    // 4.6: 17 pt semibold, a document's heading (was title2's 20).
+                    .font(TextStyle.stat.font().weight(.semibold)) // a weight variant of stat, never another size
                     .accessibilityElement(children: .combine)
                     .accessibilityAddTraits(.isHeader)
                     Spacer(minLength: Space.s)
@@ -1077,29 +1078,27 @@ private struct HistoryDetail: View {
                         PlaybackControl(record: record, player: RecordingPlayer.shared, controller: controller)
                     }
                 }
-                // The facts as a quiet line (round 11): each a small symbol and its words in the secondary colour.
-                ChipFlow(spacing: Space.m, lineSpacing: Space.xs) {
+                // The facts as one plain line (4.6: no symbols before them): "12 s, 14 words, $0.0006"; a follow-up's link
+                // to its first question after it.
+                let plain = chips.filter { $0.opens == nil }.map { $0.text }.joined(separator: ListLine.itemSeparator)
+                VStack(alignment: .leading, spacing: Space.xs) {
+                    if !plain.isEmpty {
+                        Text(plain)
+                            .textStyle(.detail, numeric: true)
+                            .foregroundStyle(Sheet.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                     ForEach(Array(chips.enumerated()), id: \.offset) { _, chip in
-                        let chipView = HStack(spacing: Space.xs) {
-                            Image(systemName: chip.symbol)
-                                .font(.icon(IconSize.small))
-                                .accessibilityHidden(true)
-                            // Underlined when it's a link (WO-97).
-                            Text(chip.text).textStyle(.detail, numeric: true).lineLimit(1).underline(chip.opens != nil)
-                        }
                         if let target = chip.opens {
                             // A follow-up's "Follow-up to: …" (WO-97): a link to the conversation's first question.
-                            Button { select(target) } label: { chipView }
-                                .buttonStyle(.plain)
-                                .foregroundStyle(Sheet.secondary)
-                                .pointerStyle(.link)
-                                .help(L("显示第一个问题", "Show the first question"))
-                                .accessibilityElement(children: .combine)
-                                .accessibilityHint(L("显示第一个问题", "Show the first question"))
-                        } else {
-                            chipView
-                                .foregroundStyle(Sheet.secondary)
-                                .accessibilityElement(children: .combine)
+                            Button { select(target) } label: {
+                                Text(chip.text).textStyle(.detail, numeric: true).lineLimit(1).underline()
+                            }
+                            .buttonStyle(.plain)
+                            .foregroundStyle(Sheet.secondary)
+                            .pointerStyle(.link)
+                            .help(L("显示第一个问题", "Show the first question"))
+                            .accessibilityHint(L("显示第一个问题", "Show the first question"))
                         }
                     }
                 }
@@ -1183,7 +1182,10 @@ private struct HistoryDetail: View {
                             if !turns.isEmpty { conversation(turns) }
                             // What clean-up changed, right under the text (WO-174); it stays as it was left.
                             if CleanupComparisons.applies(to: record) {
+                                // 4.6: Changes / Raw on the title's row, not a layer of its own under it.
                                 disclosure(RedoMenu.changesTitle(record), isExpanded: $showChanges) {
+                                    if showChanges { cleanupSegments }
+                                } content: {
                                     if showChanges { cleanupChanges(proxy) }
                                 }
                             } else if record.polishedText != nil, !record.rawText.isEmpty, !hasTwoSides {
@@ -1233,7 +1235,8 @@ private struct HistoryDetail: View {
                         Color.clear.frame(height: docked ? 0 : Self.barBand)
                     }
                 }
-                // The actions float over the text's bottom edge (round 9), centred, 16 above the card's: Copy, Re-transcribe
+                // The actions float over the text's bottom edge (round 9), at the column's right (4.7: was centred, a web
+                // pattern), 16 above the card's: Copy, Re-transcribe
                 // (or Cancel), More (⋯: clean up again, translate, the recording), then Delete after a divider. Copy and
                 // Re-transcribe keep their labels when they fit (round 9b: they do at the default size), else all are icons.
                 .overlay(alignment: .bottom) {
@@ -1336,12 +1339,14 @@ private struct HistoryDetail: View {
             Divider().frame(height: Space.l)
             self.deleteButton
         }
+        // 4.7: at the text column's trailing edge, as a window's action buttons stand (centred read as a web page's bar).
+        .frame(maxWidth: .infinity, alignment: .trailing)
         // As tall whatever it says (WO-197): docked, it takes its height from the text's, whose place in the changes it
         // shows, so it mustn't grow or shrink with that.
         .frame(height: FloatingActionBarMetrics.item + 2 * Space.xs)
         .padding(.horizontal, Space.l)
         .padding(.bottom, Space.l)
-        // Centred under the text's column (WO-99), not the whole pane.
+        // Under the text's column (WO-99), not the whole pane.
         .frame(maxWidth: Self.column)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -1508,26 +1513,21 @@ private struct HistoryDetail: View {
     }
 
     /// At the row's end in every tier. The dictation goes at once, recording too, with "Deleted dictation · Undo" over
-    /// the bar for a few seconds instead of a confirmation (WO-69). The glyph is painted red itself (WO-52): through the
-    /// button's role it came out near-white in the window's pictures, invisible on the bar in Light mode. Dimmed with
-    /// the bar's other actions when it's off.
+    /// the bar for a few seconds instead of a confirmation (WO-69). 4.7: grey as the bar's other glyphs (a red trash beside
+    /// them read as generated; red is for a confirmation's button). Dimmed with the bar's other actions when it's off.
     private var deleteButton: some View {
         Button {
             delete()
         } label: {
             Image(systemName: "trash")
                 .symbolRenderingMode(.monochrome)
-                .foregroundStyle(Self.deleteRed)
+                .foregroundStyle(Sheet.secondary)
         }
             .disabled(files.isActive(record.id) || controller.isWorking(on: record.id))
             .help(L("删除", "Delete"))
             .accessibilityLabel(L("删除", "Delete"))
             .fixedSize()
     }
-
-    /// Delete's red: darker than the system red in Light mode (6:1 on the bar's white, the system red is 3.6:1), the
-    /// system red in Dark mode.
-    private static let deleteRed = Color.dynamic(light: 0xC4161C, dark: 0xFF453A)
 
     private func revealRecording() {
         NSWorkspace.shared.activateFileViewerSelecting([record.audioURL])
@@ -1596,14 +1596,26 @@ private struct HistoryDetail: View {
     /// `content`, folded away under `title`.
     private func disclosure<Content: View>(_ title: String, isExpanded: Binding<Bool>,
                                            @ViewBuilder content: () -> Content) -> some View {
-        // Built here, not in DisclosureGroup's escaping closure, which can't capture the non-escaping `content`.
+        disclosure(title, isExpanded: isExpanded, accessory: { EmptyView() }, content: content)
+    }
+
+    /// A disclosure with `accessory` at the end of its title's row.
+    private func disclosure<Accessory: View, Content: View>(_ title: String, isExpanded: Binding<Bool>,
+                                                            @ViewBuilder accessory: () -> Accessory,
+                                                            @ViewBuilder content: () -> Content) -> some View {
+        // Built here, not in DisclosureGroup's escaping closures, which can't capture the non-escaping builders.
         let inner = content()
+        let end = accessory()
         return DisclosureGroup(isExpanded: isExpanded) {
             inner.padding(.top, Space.s)
         } label: {
-            Text(title)
-                .textStyle(.body)
-                .foregroundStyle(Sheet.secondary)
+            HStack(spacing: Space.s) {
+                Text(title)
+                    .textStyle(.body)
+                    .foregroundStyle(Sheet.secondary)
+                Spacer(minLength: Space.s)
+                end
+            }
         }
     }
 
@@ -1735,23 +1747,33 @@ private struct HistoryDetail: View {
             .background(ControlSurface())
     }
 
+    /// The comparison when it's ready to show; nil while it's worked out.
+    private var cleanupOutcome: CleanupComparisons.Outcome? {
+        let compared = comparisons.outcome(for: record)
+        return comparisonReady || compared?.isLong == false ? compared : nil
+    }
+
+    /// Changes / Raw transcript, on the disclosure's title row (4.6).
+    private var cleanupSegments: some View {
+        let tooLong = cleanupOutcome?.isTooLong ?? false
+        return SheetSegmented(RedoMenu.changesTitle(record),
+                              selection: Binding(get: { tooLong ? .raw : cleanupView }, set: { cleanupView = $0 }),
+                              options: [CleanupView.changes, .raw]) {
+            $0 == .changes ? L("改动", "Changes") : L("原始转写", "Raw transcript")
+        }
+        // Nothing to compare when it's too long: the raw transcript is all there is.
+        .disabled(tooLong)
+        .fixedSize()
+    }
+
     /// What clean-up changed, or the raw transcript: removed words struck through in grey, added or changed ones underlined
-    /// on a light amber tint, everything else as it went in, and how many words changed under it. A long dictation
+    /// on a light amber tint, everything else as it went in (4.6: no "Removed 4 words" under it). A long dictation
     /// (`CleanupDiff.BlockList.isLong`) shows only its changed paragraphs (`LongCleanupChanges`, WO-85); a shorter one
     /// shows whole, as before. `proxy` scrolls the detail to a change.
     @ViewBuilder private func cleanupChanges(_ proxy: ScrollViewProxy) -> some View {
-        let compared = comparisons.outcome(for: record)
-        let outcome = comparisonReady || compared?.isLong == false ? compared : nil
+        let outcome = cleanupOutcome
         let tooLong = outcome?.isTooLong ?? false
         VStack(alignment: .leading, spacing: Space.s) {
-            // Neutral segments (round 11a): the system's segmented control took the sheet's green as its fill.
-            SheetSegmented(RedoMenu.changesTitle(record),
-                           selection: Binding(get: { tooLong ? .raw : cleanupView }, set: { cleanupView = $0 }),
-                           options: [CleanupView.changes, .raw]) {
-                $0 == .changes ? L("改动", "Changes") : L("原始转写", "Raw transcript")
-            }
-            // Nothing to compare when it's too long: the raw transcript is all there is.
-            .disabled(tooLong)
             if tooLong {
                 Text(L("内容太长，无法比较。请查看原始转写。", "Too long to compare. See the raw transcript."))
                     .textStyle(.detail)
@@ -1778,12 +1800,7 @@ private struct HistoryDetail: View {
                         // The strike-through and tint are visual only: VoiceOver reads the text and then what changed.
                         .accessibilityLabel(CleanupComparisons.spoken(segments))
                 }
-                if let caption = CleanupComparisons.caption(segments) {
-                    Text(caption)
-                        .textStyle(.detail)
-                        .foregroundStyle(Sheet.secondary)
-                        .monospacedDigit()
-                }
+                // 4.6: no "Removed 4 words" under it: the strikes say it.
             } else {
                 ProgressView().controlSize(.small).frame(maxWidth: .infinity, minHeight: 40)
             }

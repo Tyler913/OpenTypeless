@@ -305,10 +305,10 @@ struct SpendPeriodMenu: View {
 }
 
 enum SpendText {
-    /// "Speech $2.12 · Clean-up $2.55": what the two steps cost of `totals`.
+    /// "Speech $2.12, Clean-up $2.55": what the two steps cost of `totals`.
     static func split(_ totals: UsageTotals) -> String {
-        L("转写 \(UsageFormat.spend(totals.transcriptionCost)) · 整理 \(UsageFormat.spend(totals.cleanupCost))",
-          "Speech \(UsageFormat.spend(totals.transcriptionCost)) · Clean-up \(UsageFormat.spend(totals.cleanupCost))")
+        L("转写 \(UsageFormat.spend(totals.transcriptionCost))，整理 \(UsageFormat.spend(totals.cleanupCost))",
+          "Speech \(UsageFormat.spend(totals.transcriptionCost)), Clean-up \(UsageFormat.spend(totals.cleanupCost))")
     }
 }
 

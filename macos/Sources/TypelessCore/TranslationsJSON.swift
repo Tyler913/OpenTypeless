@@ -2714,14 +2714,14 @@ extension Translations {
     "fr": "{0} mots",
     "de": "{0} Wörter"
   },
-  "Speech {0} · Clean-up {1}": {
-    "ja": "音声 {0} · 整形 {1}",
-    "ko": "음성 {0} · 정리 {1}",
-    "es": "Voz {0} · Limpieza {1}",
-    "pt": "Fala {0} · Limpeza {1}",
-    "ru": "Речь {0} · Обработка {1}",
-    "fr": "Voix {0} · Nettoyage {1}",
-    "de": "Sprache {0} · Bereinigung {1}"
+  "Speech {0}, Clean-up {1}": {
+    "ja": "音声 {0}、整形 {1}",
+    "ko": "음성 {0}, 정리 {1}",
+    "es": "Voz {0}, Limpieza {1}",
+    "pt": "Fala {0}, Limpeza {1}",
+    "ru": "Речь {0}, Обработка {1}",
+    "fr": "Voix {0}, Nettoyage {1}",
+    "de": "Sprache {0}, Bereinigung {1}"
   },
   "{0}: 1 dictation, {1} words": {
     "ja": "{0}：聞き取り 1 回 · {1} 語",
@@ -7304,14 +7304,14 @@ extension Translations {
     "fr": "D’après ce que vous envoyez",
     "de": "Aus dem, was du sendest"
   },
-  "Ready · {0}": {
-    "ja": "準備完了 · {0}",
-    "ko": "준비됨 · {0}",
-    "es": "Listo · {0}",
-    "pt": "Pronto · {0}",
-    "ru": "Готово · {0}",
-    "fr": "Prêt · {0}",
-    "de": "Bereit · {0}"
+  "Ready ({0})": {
+    "ja": "準備完了（{0}）",
+    "ko": "준비됨 ({0})",
+    "es": "Listo ({0})",
+    "pt": "Pronto ({0})",
+    "ru": "Готово ({0})",
+    "fr": "Prêt ({0})",
+    "de": "Bereit ({0})"
   },
   "Needs setup": {
     "ja": "設定が必要",
@@ -11758,6 +11758,33 @@ extension Translations {
     "ru": "Свои режимы ({0})",
     "fr": "Modes perso ({0})",
     "de": "Eigene Modi ({0})"
+  },
+  "Microphone, Accessibility": {
+    "ja": "マイク、アクセシビリティ",
+    "ko": "마이크, 손쉬운 사용",
+    "es": "Micrófono, Accesibilidad",
+    "pt": "Microfone, Acessibilidade",
+    "ru": "Микрофон, Универсальный доступ",
+    "fr": "Micro, Accessibilité",
+    "de": "Mikrofon, Bedienungshilfen"
+  },
+  "Microphone, Keyboard & paste": {
+    "ja": "マイク、キーボードとペースト",
+    "ko": "마이크, 키보드 및 붙여넣기",
+    "es": "Micrófono, Teclado y pegado",
+    "pt": "Microfone, Teclado e colagem",
+    "ru": "Микрофон, Клавиатура и вставка",
+    "fr": "Micro, Clavier et collage",
+    "de": "Mikrofon, Tastatur & Einfügen"
+  },
+  "Examples ({0})": {
+    "ja": "例（{0}）",
+    "ko": "예시 ({0})",
+    "es": "Ejemplos ({0})",
+    "pt": "Exemplos ({0})",
+    "ru": "Примеры ({0})",
+    "fr": "Exemples ({0})",
+    "de": "Beispiele ({0})"
   }
 }
 

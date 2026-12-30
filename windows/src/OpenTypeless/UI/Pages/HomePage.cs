@@ -1327,10 +1327,10 @@ public sealed class HomePage : PageBase
         return button;
     }
 
-    /// <summary>"Speech $2.12 · Clean-up $2.55": what the two steps cost of <paramref name="totals"/>.</summary>
+    /// <summary>"Speech $2.12, Clean-up $2.55": what the two steps cost of <paramref name="totals"/>.</summary>
     internal static string SplitText(UsageTotals totals) =>
-        L($"转写 {UsageFormat.Spend(totals.TranscriptionCost)} · 整理 {UsageFormat.Spend(totals.CleanupCost)}",
-          $"Speech {UsageFormat.Spend(totals.TranscriptionCost)} · Clean-up {UsageFormat.Spend(totals.CleanupCost)}");
+        L($"转写 {UsageFormat.Spend(totals.TranscriptionCost)}，整理 {UsageFormat.Spend(totals.CleanupCost)}",
+          $"Speech {UsageFormat.Spend(totals.TranscriptionCost)}, Clean-up {UsageFormat.Spend(totals.CleanupCost)}");
 
     /// <summary>Clean-up's colour in the month's split: ink at half strength (speech's is the voice colour).</summary>
     private static Brush CleanupBrush() => ActivityHeatmap.Faded(Brand.InkBrush, 0.5);

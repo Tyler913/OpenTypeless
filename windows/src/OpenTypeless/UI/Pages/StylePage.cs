@@ -68,7 +68,7 @@ public sealed class StylePage : PageBase
     private readonly CardSection _snippets = new()
     {
         Title = L("快捷短语", "Snippets"),
-        Help = L("说出触发词，插入时会换成你写好的内容，一字不改，句子中间说也行。触发词会作为词汇提示交给语音识别和整理，让它原样保留。最好选一个平时不会说的说法，免得误替换。",
+        Help = L("说出触发词时，插入写好的内容，一字不改，句子中间也可以。触发词会作为词汇提示交给语音识别和整理，以便原样保留。最好选平时不会说的说法，避免误替换。",
                  "Say a trigger and the text you wrote goes in instead, word for word, even mid-sentence. Triggers go to speech-to-text and clean-up as vocabulary, so they come through intact. Pick a phrase you wouldn't otherwise say, so it isn't replaced by accident."),
     };
     /// <summary>The snippet open in the editor; a new one isn't in the list until it's saved.</summary>
@@ -204,13 +204,13 @@ public sealed class StylePage : PageBase
         // The field on the sheet's control fill (round 11), short while it's empty and not being typed in, with examples under
         // it as chips that add their line. As on macOS.
         var instructions = Editor(_settings.ExtraInstructions, 96,
-                                  L("你自己的整理规则，每行一条", "Your own rules for clean-up, one per line"),
+                                  L("整理规则，每行一条", "Clean-up rules, one per line"),
                                   text => _settings.ExtraInstructions = text, collapsedHeight: 60);
         var preferences = L("整理偏好（可选）", "Clean-up preferences (optional)");
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(instructions, preferences);
 
         // Writing style: the note and its buttons show while the switch is on.
-        var learnTitle = L("学习我的写作风格", "Learn my writing style");
+        var learnTitle = L("学习写作风格", "Learn writing style");
         var learnStyle = new ToggleSwitch { IsOn = _settings.LearnStyle, OnContent = "", OffContent = "", MinWidth = 0 };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(learnStyle, learnTitle);
         LandingRow.Set(learnStyle, learnTitle);
@@ -220,8 +220,8 @@ public sealed class StylePage : PageBase
             if (!learnStyle.IsOn) StyleLearner.Shared.SwitchedOff();
             UpdateStyle();
         };
-        _styleNote = Editor(_settings.StyleNote, 96, L("学到的写作习惯会显示在这里，你也可以自己修改。",
-                                                       "What's learned about how you write shows here. You can edit it too."),
+        _styleNote = Editor(_settings.StyleNote, 96, L("学到的写作习惯显示在这里，可以修改。",
+                                                       "Learned writing habits show here, and can be edited."),
                             text => _settings.StyleNote = text);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_styleNote, learnTitle);
         var actions = new StackPanel
@@ -232,7 +232,7 @@ public sealed class StylePage : PageBase
         _styleDetails = new StackPanel { Spacing = Space.XS, Children = { _styleNote, actions, _styleProblem } };
         UpdateStyle();
 
-        var card = new CardSection { Title = L("你", "You") };
+        var card = new CardSection { Title = L("个人", "Personal") };
         card.Body.Add(new AboutMeCard().Part);
         card.Body.Add(new CardPart(L("写作风格", "Writing style"), _styleDetails, title: learnTitle, trailing: learnStyle,
             help: L("根据历史记录里最近的听写和你粘贴后自己改过的文字，总结你的标点、大小写、中英混排、数字格式和语气习惯，写成几行说明，整理时照着做。每听写 50 次自动更新一次，也可以随时点「立即学习」。只学写法，不学内容。这些文字只发给你自己设置的文字整理服务商，费用计入花费。你手动改过的说明不会被自动更新覆盖。关闭后不再学习也不再使用，为此保存的修改记录会删除；说明会保留，点「清除」才会清空。",
@@ -331,7 +331,7 @@ public sealed class StylePage : PageBase
         _addField.Padding = new Thickness(Space.M, 0, Space.M, 0);
         _addField.Child = inside;
         // The accent's edge while it has the focus, none at rest.
-        _addTerm.GotFocus += (_, _) => _addField.BorderBrush = Brand.Brush(Sheet.Accent, Brand.ThemeOf(_addField), 0.6);
+        _addTerm.GotFocus += (_, _) => _addField.BorderBrush = Palette.Theme("AccentFillColorDefaultBrush");
         _addTerm.LostFocus += (_, _) => _addField.BorderBrush = clear;
         _addTerm.KeyDown += (_, e) =>
         {
@@ -561,7 +561,7 @@ public sealed class StylePage : PageBase
         _terms.Visibility = any ? Visibility.Visible : Visibility.Collapsed;
         // With no words at all, what will stand here (WO-210).
         _nothing.Text = any ? "" : query.Length == 0 && _words.Count == 0
-                ? L("你添加的词，以及从你的修改里学到的词，都会列在这里。", "The words you add, and those learned from your corrections, are listed here.")
+                ? L("添加的词和从修改中学到的词都列在这里。", "Added words and words learned from corrections are listed here.")
             : query.Length == 0 ? L("这里还没有词", "No words here yet")
             : WordList.Shown(_words, WordFilter.All, query).Count > 0 ? L("这里没有匹配的词", "No match here")
             : L($"没有匹配的词。按回车添加“{query}”", $"No match. Enter adds “{query}”");
@@ -840,8 +840,8 @@ public sealed class StylePage : PageBase
             if (snippets.Known > 0) parts.Add(L($"已经有的快捷短语：{snippets.Known}", $"Already in your snippets: {snippets.Known}"));
             if (snippets.Conflicting > 0)
             {
-                parts.Add(L($"触发词和你已有的快捷短语相同，保留你的，没有导入：{snippets.Conflicting}",
-                            $"Left out, a snippet of yours has the same trigger (yours is kept): {snippets.Conflicting}"));
+                parts.Add(L($"已有相同触发词的快捷短语，保留现有的，未导入：{snippets.Conflicting}",
+                            $"Left out, an existing snippet has the same trigger (it's kept): {snippets.Conflicting}"));
             }
             if (snippets.TooLong > 0)
             {
@@ -883,8 +883,8 @@ public sealed class StylePage : PageBase
         }
         if (plan.SameHeard > 0)
         {
-            parts.Add(L($"同一个听到的说法已经有纠正，保留你的，没有导入：{plan.SameHeard}",
-                        $"Left out, the same heard form is already corrected (yours is kept): {plan.SameHeard}"));
+            parts.Add(L($"同一个听到的说法已有纠正，保留现有的，未导入：{plan.SameHeard}",
+                        $"Left out, the same heard form is already corrected (the existing one is kept): {plan.SameHeard}"));
         }
         if (plan.Known == 1)
         {
@@ -930,7 +930,7 @@ public sealed class StylePage : PageBase
         toggle.Toggled += (_, _) => _settings.LearnFromEdits = toggle.IsOn;
         return new CardRow
         {
-            Glyph = Glyphs.Lightbulb, Title = L("从我的修改中学习", "Learn from my corrections"),
+            Glyph = Glyphs.Lightbulb, Title = L("从修改中学习", "Learn from corrections"),
             Help = L("粘贴后如果你改了某个识别错的词（比如把 TypeList 改成 Typeless），离开输入框或发送后会自动把它加进词汇表。能读取的输入框直接比较前后内容；读不到的会跟随你粘贴后的按键，但用中文、日文、韩文输入法打的字跟随不了。只学发音相近的改动，不学改写、改数字和普通词替换。一切都在本机完成。",
                      "If you fix a misrecognised word after pasting (say TypeList → Typeless), it's added to the vocabulary once you leave the field or send. Where the field can be read, its text is compared; where it can't, the keys you press after the paste are followed, though not text typed with a Chinese, Japanese or Korean input method. Only sound-alike fixes are learned, never rewrites, changed numbers or ordinary word swaps. All of it stays on this PC."),
             Trailing = toggle,
@@ -1152,7 +1152,7 @@ public sealed class StylePage : PageBase
         taken.TextWrapping = TextWrapping.WrapWholeWords;
         var cancel = new Button { Content = L("取消", "Cancel") };
         var save = Sheet.Prominent(L("保存", "Save"));
-        var triggerTitle = L("当我说", "When I say");
+        var triggerTitle = L("触发词", "Trigger");
         var expansionTitle = L("插入", "Insert");
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(trigger, triggerTitle);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(expansion, expansionTitle);
@@ -1439,53 +1439,41 @@ public sealed class StylePage : PageBase
     }
 
     /// <summary>
-    /// Examples of clean-up preferences under the field, as chips: clicking one adds its line to the text (on a line of its
-    /// own after what's there). One already in the text isn't offered. The same as macOS' InstructionExamples.
+    /// Examples of clean-up preferences under the field, in one Add an Example menu (4.3: was a row of chips): picking one
+    /// adds its line to the text (on a line of its own after what's there). One already in the text isn't offered. The same
+    /// as macOS' InstructionExamples.
     /// </summary>
-    private static ChipPanel InstructionExamples(TextBox editor)
+    private static Button InstructionExamples(TextBox editor)
     {
         string[] examples =
         [
             L("不要使用列表", "Never use bullet lists"),
-            L("保留我的口语语气", "Keep my casual tone"),
+            L("保留口语语气", "Keep a casual tone"),
             L("英文术语保持小写", "Keep technical terms lowercase"),
         ];
-        var panel = new ChipPanel();
-        var chips = new List<(string Example, Button Chip)>();
-        foreach (var example in examples)
+        var button = TitleLink(Ui.Text(L("添加示例", "Add an example"), TextRole.Detail, Sheet.SecondaryBrush), menu: true);
+        button.HorizontalAlignment = HorizontalAlignment.Left;
+        var menu = new MenuFlyout();
+        IEnumerable<string> Offered() { var text = Normalize(editor.Text); return examples.Where(example => !text.Contains(example)); }
+        menu.Opening += (_, _) =>
         {
-            var label = Ui.Text(example, TextRole.Detail);
-            label.VerticalAlignment = VerticalAlignment.Center;
-            var plus = Ui.Icon(Glyphs.Add, IconSize.Small, Ui.Secondary);
-            plus.VerticalAlignment = VerticalAlignment.Center;
-            var chip = new Button
+            menu.Items.Clear();
+            foreach (var example in Offered())
             {
-                Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.XS, Children = { plus, label } },
-                Height = SnippetRow.ChipHeight,
-                MinHeight = 0,
-                Padding = new Thickness(Space.M, 0, Space.M, 0),
-                CornerRadius = new CornerRadius(SnippetRow.ChipHeight / 2),
-                BorderThickness = new Thickness(0),
-            };
-            // The sheet's control fill (round 11), as its buttons and fields.
-            chip.Background = Sheet.ControlFillBrush;
-            Ui.Label(chip, L($"添加「{example}」", $"Add “{example}”"));
-            chip.Click += (_, _) =>
-            {
-                var kept = Normalize(editor.Text).Trim();
-                editor.Text = kept.Length == 0 ? example : kept + "\n" + example;
-                editor.SelectionStart = editor.Text.Length;
-            };
-            chips.Add((example, chip));
-            panel.Children.Add(chip);
-        }
-        void Offer()
-        {
-            var text = Normalize(editor.Text);
-            foreach (var (example, chip) in chips) chip.Visibility = text.Contains(example) ? Visibility.Collapsed : Visibility.Visible;
-        }
+                var item = new MenuFlyoutItem { Text = example };
+                item.Click += (_, _) =>
+                {
+                    var kept = Normalize(editor.Text).Trim();
+                    editor.Text = kept.Length == 0 ? example : kept + "\n" + example;
+                    editor.SelectionStart = editor.Text.Length;
+                };
+                menu.Items.Add(item);
+            }
+        };
+        button.Flyout = menu;
+        void Offer() => button.Visibility = Offered().Any() ? Visibility.Visible : Visibility.Collapsed;
         editor.TextChanged += (_, _) => Offer();
         Offer();
-        return panel;
+        return button;
     }
 }

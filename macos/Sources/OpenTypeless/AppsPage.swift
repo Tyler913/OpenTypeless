@@ -32,9 +32,9 @@ struct AppsPage: View {
 
     var body: some View {
         PageScaffold(page: .apps,
-                     help: L("给一个应用添加配置后，在它里面听写时就用这里的设置，比如在 Slack 里说完直接发送，在邮件里用更正式的语气。其他应用照常使用你平时的设置。",
-                             "Add an app to give it its own settings: send messages right away in Slack, say, or a more formal tone in your email app. Everywhere else your usual settings apply.")
-                         + "\n\n" + L("开始录音时在最前面的应用决定用哪个配置，松开按键前换到别的应用也不变。配置里设为「默认」的项目跟随你平时的设置。",
+                     help: L("为应用添加配置后，在其中听写时使用这里的设置，比如在 Slack 里插入后直接发送，在邮件里用更正式的语气。其他应用使用默认设置。",
+                             "Add an app to give it its own settings: send messages right away in Slack, say, or a more formal tone in an email app. Other apps use the defaults.")
+                         + "\n\n" + L("开始录音时位于最前面的应用决定使用哪个配置，录音中途切换应用不影响。设为「默认」的项目使用默认设置。",
                                        "The app in front when you start recording decides which profile is used, even if you switch apps before you finish. Whatever a profile leaves on Default follows your usual settings."),
                      wide: true) {
             // 3.0: two columns on a wide window, your apps on the left, the recommended settings on the right.
@@ -186,12 +186,12 @@ private struct AddAppRow: View {
 
     var body: some View {
         Button(action: add) {
-            AddRowLabel(title: L("添加应用", "Add app"),
-                        line: L("让某个应用用自己的设置，比如在 Slack 里说完直接发送", "Give an app its own settings, like sending right away in Slack"),
-                        hovering: hovering)
+            AddRowLabel(title: L("添加应用", "Add app"), hovering: hovering)
                 .modifier(RowHover(hovering: hovering))
         }
         .buttonStyle(.plain)
+        // What it's for, on hover only (4.3: no line under the title).
+        .help(L("为单个应用单独设置，比如在 Slack 里插入后直接发送", "Give an app its own settings, like sending right away in Slack"))
         .onHover { hovering = $0 }
         .accessibilityLabel(L("添加应用", "Add app"))
     }
@@ -200,7 +200,6 @@ private struct AddAppRow: View {
 /// What the two adding rows show: a "+" where the apps' icons stand, the title and what it's for.
 private struct AddRowLabel: View {
     let title: String
-    let line: String
     let hovering: Bool
 
     var body: some View {
@@ -209,18 +208,12 @@ private struct AddRowLabel: View {
                 .font(.icon(IconSize.regular, weight: .medium))
                 .foregroundStyle(hovering ? Sheet.primary : Sheet.secondary)
                 .frame(width: AppRowMetrics.iconSide, height: AppRowMetrics.iconSide)
-                .background(RoundedRectangle(cornerRadius: Radius.tile, style: .continuous).fill(Sheet.controlFill))
+                .background(ControlSurface(radius: Radius.tile))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 0) {
                 Text(title)
                     .textStyle(.body)
                     .foregroundStyle(Sheet.primary)
-                Text(line)
-                    .textStyle(.detail)
-                    .foregroundStyle(Sheet.secondary)
-                    .lineLimit(2)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .fitProbe(line, .detail)
             }
             Spacer(minLength: Space.l)
         }
@@ -254,12 +247,11 @@ private struct AddWebsiteRow: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 0) {
                 Button(action: toggle) {
-                    AddRowLabel(title: Self.title,
-                                line: L("让某个网站用自己的设置，比如在 Gmail 里用更正式的语气", "Give a website its own settings, like a formal tone in Gmail"),
-                                hovering: hovering)
+                    AddRowLabel(title: Self.title, hovering: hovering)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .help(L("为单个网站单独设置，比如在 Gmail 里用更正式的语气", "Give a website its own settings, like a formal tone in Gmail"))
                 .accessibilityLabel(Self.title)
                 .accessibilityValue(isOpen ? L("已展开", "Expanded") : L("已收起", "Collapsed"))
                 // In the box the rows' chevrons have, so it stands in their column.
@@ -770,7 +762,8 @@ private struct AppProfileFold: View {
                 Text(L("移除", "Remove")).textStyle(.detail)
             }
             .buttonStyle(.plain)
-            .foregroundStyle(.red)
+            // 4.3: secondary, not red; Remove has Undo (WO-68).
+            .foregroundStyle(Sheet.secondary)
             .frame(minHeight: Sheet.controlHeight)
             .contentShape(Rectangle())
         }
@@ -825,10 +818,10 @@ private struct AppProfileFold: View {
 
     private var modeHelp: String {
         guard !isSite else {
-            return L("在这个网站上按听写键时用哪个模式。选你的模式后，说的话按它的说明改写；模式删除或关闭后，照常整理。",
+            return L("在这个网站上听写键使用的模式。选择自定义模式时，原话按其指令改写；模式删除或关闭后照常整理。",
                      "What the dictation key does on this website. With one of your modes, what you say is rewritten as its instruction asks; if the mode is deleted or off, it's cleaned up as usual.")
         }
-        return L("在这个应用里按听写键时用哪个模式。选你的模式后，说的话按它的说明改写；模式删除或关闭后，照常整理。",
+        return L("在这个应用里听写键使用的模式。选择自定义模式时，原话按其指令改写；模式删除或关闭后照常整理。",
                  "What the dictation key does in this app. With one of your modes, what you say is rewritten as its instruction asks; if the mode is deleted or off, it's cleaned up as usual.")
     }
 
@@ -852,11 +845,11 @@ private struct AppProfileFold: View {
 
     private var preferencesHelp: String {
         guard !isSite else {
-            return L("只在这个网站上生效：整理时加在「词汇 › 你」里的整理偏好之后，在这里用你的模式时也交给模式（模式的说明优先）。例如：「语气正式一些」「落款写 Sam」。",
-                     "On this website only. They're added after your clean-up preferences under You in Words, and go with your mode when one runs here (its instruction wins). e.g. “Use a more formal tone”, “Sign off as Sam”.")
+            return L("仅对这个网站生效：整理时加在「词汇 › 个人」的整理偏好之后；在这里运行自定义模式时也一并交给模式（以模式的指令为准）。例如：「语气正式一些」「落款写 Sam」。",
+                     "On this website only. They're added after the clean-up preferences under Personal in Words, and go with a custom mode when one runs here (its instruction wins). e.g. “Use a more formal tone”, “Sign off as Sam”.")
         }
-        return L("只在这个应用里生效：整理时加在「词汇 › 你」里的整理偏好之后，在这里用你的模式时也交给模式（模式的说明优先）。例如：「语气正式一些」「落款写 Sam」。",
-                 "In this app only. They're added after your clean-up preferences under You in Words, and go with your mode when one runs here (its instruction wins). e.g. “Use a more formal tone”, “Sign off as Sam”.")
+        return L("仅对这个应用生效：整理时加在「词汇 › 个人」的整理偏好之后；在这里运行自定义模式时也一并交给模式（以模式的指令为准）。例如：「语气正式一些」「落款写 Sam」。",
+                 "In this app only. They're added after the clean-up preferences under Personal in Words, and go with a custom mode when one runs here (its instruction wins). e.g. “Use a more formal tone”, “Sign off as Sam”.")
     }
 
     /// The caption of the strength and the layout under a mode that runs (WO-141): they're for when it can't. nil without.
@@ -887,7 +880,7 @@ private struct AppProfileFold: View {
             case .preferences: return L("自定义偏好", "Own preferences")
             }
         }
-        return parts.isEmpty ? L("全部跟随你平时的设置", "Uses your usual settings") : parts.joined(separator: " · ")
+        return parts.isEmpty ? L("全部使用默认设置", "Uses the defaults") : parts.joined(separator: " · ")
     }
 
     /// The strength this app gets when its profile leaves it on Default: the one recommended for it while the recommended
@@ -984,7 +977,7 @@ private struct RecommendedAppsSection: View {
         CardSection(title: L("推荐设置", "Recommended settings")) {
             // The rows under it say what each kind gets, so the switch needs no line of its own (WO-34).
             CardRow(icon: "slider.horizontal.3", title: L("常用应用的推荐设置", "Recommended settings for common apps"),
-                    help: L("下面这些常用应用自动用推荐的整理强度。只改整理强度，不会自动回车，也不改说话语言；文字整理关闭时不起作用。给某个应用添加配置并设了整理强度，就按你的配置来。",
+                    help: L("下面这些常用应用使用推荐的整理强度。只改整理强度，不自动回车，不改说话语言；文字整理关闭时不起作用。应用自己的配置里设了整理强度时，以配置为准。",
                             "These common apps get the recommended clean-up strength. Only the strength changes, never Return or the spoken language, and nothing while clean-up is off. An app's own profile with a strength set wins."),
                     isOn: $settings.recommendedAppSettings)
             ForEach(AppCategory.allCases) { kind in

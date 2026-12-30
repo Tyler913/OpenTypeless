@@ -105,7 +105,7 @@ public sealed class GeneralPage : PageBase
         _microphonePermission = new CardRow
         {
             Glyph = Glyphs.Microphone, Title = L("麦克风", "Microphone"),
-            Help = L("用来录下你的语音", "To record your voice"),
+            Help = L("用于录音", "For recording"),
         };
         _keyboardPermission = new CardRow
         {
@@ -121,7 +121,7 @@ public sealed class GeneralPage : PageBase
         dictation.Body.Add(new CardRow
         {
             Glyph = Glyphs.Paste, Title = L("恢复剪贴板", "Restore clipboard"),
-            Help = L("插入文字后，把剪贴板恢复成原来的内容", "Put your previous clipboard back after inserting"),
+            Help = L("插入后恢复原来的剪贴板内容", "Restores the clipboard after inserting"),
             Trailing = Toggle(_settings.RestoreClipboard, on => _settings.RestoreClipboard = on),
         });
         dictation.Body.Add(new CardRow
@@ -134,7 +134,6 @@ public sealed class GeneralPage : PageBase
         dictation.Body.Add(new CardRow
         {
             Glyph = Glyphs.Font, Title = L("贴合前后文", "Fit to surrounding text"),
-            Subtitle = L("自动调整空格、大小写和标点", "Match spacing, capitals and punctuation"),
             Help = L("插入到已有文字中间时，按光标前后的文字补上缺的空格、把句中的首字母改成小写、去掉会提前结束句子的句号。读不到光标附近的文字时（比如密码框），按原样插入。",
                      "When you dictate into existing text, adds a missing space, lowercases a capital in mid-sentence and drops a full stop that would end the sentence early, going by the text around the cursor. Where that can't be read (a password field, some apps), the text goes in as it is."),
             Trailing = Toggle(_settings.FitToSurroundingText, on => _settings.FitToSurroundingText = on),
@@ -152,7 +151,7 @@ public sealed class GeneralPage : PageBase
         recording.Body.Add(new CardRow
         {
             Glyph = Glyphs.Volume, Title = L("提示音", "Sounds"),
-            Help = L("开始和结束录音时播放轻提示音", "Soft chime when recording starts and stops"),
+            Help = L("录音开始和结束时播放提示音", "Chime when recording starts and stops"),
             Trailing = Toggle(_settings.PlaySounds, on => _settings.PlaySounds = on),
         });
         // What other apps' sound does while you talk (WO-61; it was a mute switch): a pop-up, as macOS'.
@@ -182,7 +181,7 @@ public sealed class GeneralPage : PageBase
         recording.Body.Add(new CardRow
         {
             Glyph = Glyphs.Message, Title = L("实时预览", "Live preview"),
-            Subtitle = L("测试版：说话时在录音条里显示识别到的文字", "Beta: show words in the capsule as you speak"),
+            Subtitle = L("测试版", "Beta"),
             Help = L("说话时在录音条上方显示识别到的文字，由 Windows 语音识别提供：需要安装对应语言的语音包，并在「隐私和安全性 → 语音」里打开在线语音识别（语音会发送给微软识别），它使用默认麦克风。只是预览：插入的文字仍然来自语音转文字服务商。",
                      "Shows what you're saying above the capsule as you talk, recognised by Windows speech recognition. It needs the language's speech pack and online speech recognition on under Privacy & security → Speech (your voice is then sent to Microsoft to recognise), and listens to the default microphone. Only a preview: the inserted text still comes from your speech-to-text provider."),
             Trailing = Toggle(_settings.LivePreview, on => _settings.LivePreview = on),
@@ -216,7 +215,6 @@ public sealed class GeneralPage : PageBase
         recording.Body.Add(new CardRow
         {
             Glyph = Glyphs.Pause, Title = L("停顿后结束免手持录音", "End hands-free after a pause"),
-            Subtitle = L("你不再说话时自动结束并插入文字", "Stops and inserts when you stop talking"),
             Help = L("只用于免手持录音（轻按一下快捷键开始的录音），不影响按住说话、提问和编辑选中文字。从你说出第一句话后开始计时；最后一秒录音条显示“即将结束…”，这时再说话就会继续录音。按 Esc 仍会取消整段听写。",
                      "Only for hands-free dictation (started with a tap on the shortcut), never for hold-to-talk, Ask or Edit selection. The pause counts from the first thing you say; in its last second the capsule shows “Finishing…”, and speaking again keeps recording. Esc still cancels the whole dictation."),
             Trailing = pause,
@@ -226,7 +224,7 @@ public sealed class GeneralPage : PageBase
         recording.Body.Add(new CardRow
         {
             Glyph = Glyphs.Timer, Title = L("单次最长录音", "Maximum recording"),
-            Help = L("到时间会自动结束并处理", "Stops and processes automatically at the limit"),
+            Help = L("到时自动结束并处理", "Stops and processes automatically at the limit"),
             Trailing = Sheet.NumberField(minutes, L("分钟", "min"), MinutesWidth()),
         });
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(minutes, L("单次最长录音", "Maximum recording"));
@@ -260,7 +258,6 @@ public sealed class GeneralPage : PageBase
         _microphone.Body.Add(new CardRow
         {
             Glyph = Glyphs.Flash, Title = L("预热麦克风", "Keep microphone ready"),
-            Subtitle = L("录音开始得更快", "Starts recording faster"),
             Help = L("按下快捷键立刻开始录音，并带上按键前的一小段，第一个字不会被吞掉（蓝牙耳机尤其明显）。麦克风会一直开着，蓝牙耳机会切到通话模式，音乐音质会下降。",
                      "Recording starts the instant you press the key and includes the moment before it, so the first word isn't clipped (noticeable with Bluetooth headsets). The microphone stays on, and Bluetooth headphones switch to call mode, which lowers music quality."),
             Trailing = Toggle(_settings.KeepMicrophoneWarm, on => _settings.KeepMicrophoneWarm = on),
@@ -288,8 +285,8 @@ public sealed class GeneralPage : PageBase
         _syncRow = new CardRow
         {
             Glyph = Glyphs.Sync, Title = L("同步文件夹", "Sync folder"), DetailBelow = true, ShowsHelp = true,
-            Help = L("在每台 Mac 和 PC 上选同一个文件夹（iCloud 云盘、OneDrive、Dropbox…）。这些内容会在它们之间保持一致，逐条合并：\n• 词汇：词汇表、纠正对、星标、学到的和忘记的词\n• 快捷短语\n• 模式：示例、模型与顺序\n• 应用设置\n• 你：整理规则、写作风格说明、“关于我”（名字、落款、工作）\n模式的按键留在各自的电脑上。API 密钥永远不会写进去。",
-                     "Pick the same folder (iCloud Drive, OneDrive, Dropbox…) on each Mac and PC. These stay the same on all of them, merged entry by entry:\n• Words: vocabulary, corrections, stars, learned and forgotten terms\n• Snippets\n• Modes: examples, model and order\n• App settings\n• You: clean-up rules, writing style note, About me (name, sign-off, work)\nA mode’s key stays on its computer. API keys are never written to the folder."),
+            Help = L("在每台 Mac 和 PC 上选同一个文件夹（iCloud 云盘、OneDrive、Dropbox…）。以下内容在各台电脑间逐条合并、保持一致：\n• 词汇：词汇表、纠正对、星标、学到的和忘记的词\n• 快捷短语\n• 模式：示例、模型与顺序\n• 应用设置\n• 个人：整理规则、写作风格说明、个人信息（名字、落款、工作）\n模式的按键只保存在各自的电脑上。API 密钥不会写入这个文件夹。",
+                     "Pick the same folder (iCloud Drive, OneDrive, Dropbox…) on each Mac and PC. These stay the same on all of them, merged entry by entry:\n• Words: vocabulary, corrections, stars, learned and forgotten terms\n• Snippets\n• Modes: examples, model and order\n• App settings\n• Personal: clean-up rules, writing style note, personal info (name, sign-off, work)\nA mode’s key stays on its computer. API keys are never written to the folder."),
         };
         // Preferences
         _preferences = new CardSection { Title = L("偏好", "Preferences") };
@@ -339,14 +336,13 @@ public sealed class GeneralPage : PageBase
                                  () => _settings.TypingWordsPerMinute);
         _preferences.Body.Add(new CardRow
         {
-            Glyph = Glyphs.Speed, Title = L("你的打字速度", "Your typing speed"),
-            Subtitle = L("用来计算节省的时间", "Used to work out time saved"),
+            Glyph = Glyphs.Speed, Title = L("打字速度", "Typing speed"),
             Help = L("用来计算节省的时间（默认每分钟 100 字）", "Used to work out the time saved (100 wpm by default)") + "\n\n"
                 + L("「节省的时间」= 按这个速度打出同样的字所需的时间 − 一次听写的全部用时：先说话，再等文字出来。",
                     "“Time saved” is how long typing the same words at this speed would take, minus the whole time a dictation took: speaking, then waiting for the text."),
             Trailing = Sheet.NumberField(typing, L("字/分钟", "wpm"), NumberWidth),
         });
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(typing, L("你的打字速度", "Your typing speed"));
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(typing, L("打字速度", "Typing speed"));
         columns.Left.Add(_preferences);
 
         // Settings file
@@ -427,8 +423,8 @@ public sealed class GeneralPage : PageBase
         // Off, what it shares (WO-84).
         var subtitle = shownFolder is { } folder
             ? SyncFolderLabel(folder) + rest
-            : L("与你的其他电脑共享词汇、快捷短语、模式、应用设置和你的风格。不含任何密钥。",
-                "Shares your words, snippets, modes, app settings and style with your other computers. No keys.");
+            : L("在多台电脑间同步词汇、快捷短语、模式、应用设置和风格，不含密钥。",
+                "Syncs words, snippets, modes, app settings and style between computers. No keys.");
         if (_syncRow.Subtitle != subtitle) _syncRow.Subtitle = subtitle;
         // The full path in the tooltip and the accessible name (WO-89).
         _syncRow.DetailTip = shownFolder is { } fullFolder ? fullFolder + rest : null;
@@ -694,7 +690,7 @@ public sealed class GeneralPage : PageBase
         _updates.Body.Add(new CardRow
         {
             Glyph = Glyphs.Sync, Title = L("自动检查更新", "Check automatically"),
-            Help = L("每天一次，在后台下载，由你决定何时安装", "Once a day. Downloads in the background; installs when you choose"),
+            Help = L("每天一次，后台下载，手动安装", "Daily. Downloads in the background, installs on request"),
             Trailing = Toggle(_settings.AutoCheckUpdates, on => _settings.AutoCheckUpdates = on),
         });
         if (_updater.Update is { } update)
@@ -786,7 +782,7 @@ public sealed class GeneralPage : PageBase
                                                  $"Downloading {version}… {(int)(_updater.Progress * 100)}%"),
             Updater.UpdatePhase.Ready => _updater.InstallPending
                 ? L("这次听写结束后自动重启并更新", "Restarts to update when this dictation finishes")
-                : L($"{version} 已下载，重启即可完成更新", $"{version} is downloaded. Restart to finish updating"),
+                : L($"{version} 已下载，重启后完成更新", $"{version} is downloaded. Restart to finish updating"),
             Updater.UpdatePhase.Installing => L("正在重启…", "Restarting…"),
             _ => _updater.Error ?? "",
         };
@@ -931,7 +927,7 @@ public sealed class GeneralPage : PageBase
         // Always in the row (round-9 judge), flat at rest, so the row shows what Test does before it's pressed. As on macOS.
         if (!_tester.IsRunning) _meter.Set(0, 0);
         _testButton.Content = _tester.IsRunning ? L("停止", "Stop") : L("测试", "Test");
-        var subtitle = _tester.IsRunning ? L("说几句话，音量条应该随你的声音起伏", "Say something: the bar should rise and fall with your voice") : "";
+        var subtitle = _tester.IsRunning ? L("说几句话，音量条应随声音起伏", "Say something; the level should move with your voice") : "";
         if (_testRow.Subtitle != subtitle) _testRow.Subtitle = subtitle;
         RefreshMicrophoneFooter();
     }
@@ -954,7 +950,7 @@ public sealed class GeneralPage : PageBase
         }
         var header = new CardRow
         {
-            Glyph = Glyphs.CheckMark, Title = L("麦克风", "Microphone") + " · " + L("键盘与粘贴", "Keyboard & paste"),
+            Glyph = Glyphs.CheckMark, Title = L("麦克风、键盘与粘贴", "Microphone, Keyboard & paste"),
         };
         var fold = new FoldGroup(header, new ContentControl
         {

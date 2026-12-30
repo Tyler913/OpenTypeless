@@ -224,7 +224,7 @@
     },
     {
       "row": "Home: the tile Learn my style",
-      "now": "words/you/Writing style/Learn my writing style",
+      "now": "words/you/Writing style/Learn writing style",
       "platform": "both"
     },
     {
@@ -289,12 +289,12 @@
     },
     {
       "row": "Modes: the speaker's own, name, instruction, examples, key, context, model",
-      "now": "modes/Modes/Your modes",
+      "now": "modes/Modes/Custom modes",
       "platform": "both"
     },
     {
-      "row": "Modes: Try it here",
-      "now": "modes/Dictate/Try it here",
+      "row": "Modes: Try it out",
+      "now": "modes/Dictate/Try it out",
       "platform": "both"
     },
     {
@@ -334,7 +334,7 @@
     },
     {
       "row": "Words: learn from my corrections",
-      "now": "words/Vocabulary/Learn from my corrections",
+      "now": "words/Vocabulary/Learn from corrections",
       "platform": "both"
     },
     {
@@ -349,27 +349,27 @@
     },
     {
       "row": "Style: about me",
-      "now": "words/you/About me",
+      "now": "words/you/Personal info",
       "platform": "both"
     },
     {
       "row": "Style: the name",
-      "now": "words/you/About me/Your name",
+      "now": "words/you/Personal info/Your name",
       "platform": "both"
     },
     {
       "row": "Style: the sign-off",
-      "now": "words/you/About me/How you sign off",
+      "now": "words/you/Personal info/Sign-off",
       "platform": "both"
     },
     {
       "row": "Style: what you do",
-      "now": "words/you/About me/What you do",
+      "now": "words/you/Personal info/What you do",
       "platform": "both"
     },
     {
       "row": "Style: learn my writing style, the note, Learn now, Clear",
-      "now": "words/you/Writing style/Learn my writing style",
+      "now": "words/you/Writing style/Learn writing style",
       "platform": "both"
     },
     {
@@ -474,7 +474,7 @@
     },
     {
       "row": "General: typing speed",
-      "now": "settings/general/Preferences/Your typing speed",
+      "now": "settings/general/Preferences/Typing speed",
       "platform": "both"
     },
     {
@@ -659,8 +659,9 @@
     },
     {
       "old": "general/Preferences/Your typing speed",
-      "new": "settings/general/Preferences/Your typing speed",
-      "platform": "both"
+      "new": "settings/general/Preferences/Typing speed",
+      "platform": "both",
+      "renamed": true
     },
     {
       "old": "general/Settings file",
@@ -786,7 +787,7 @@
     },
     {
       "old": "style/Spelling/Learn from my corrections",
-      "new": "words/Vocabulary/Learn from my corrections",
+      "new": "words/Vocabulary/Learn from corrections",
       "platform": "both",
       "renamed": true
     },
@@ -808,8 +809,9 @@
     },
     {
       "old": "style/Writing style/Learn my writing style",
-      "new": "words/you/Writing style/Learn my writing style",
-      "platform": "both"
+      "new": "words/you/Writing style/Learn writing style",
+      "platform": "both",
+      "renamed": true
     },
     {
       "old": "style/Snippets",
@@ -1106,7 +1108,7 @@
     },
     {
       "old": "words/Spelling/Learn from my corrections",
-      "new": "words/Vocabulary/Learn from my corrections",
+      "new": "words/Vocabulary/Learn from corrections",
       "platform": "both",
       "renamed": true
     },
@@ -1172,8 +1174,9 @@
     },
     {
       "old": "keys/Dictate/Try it here",
-      "new": "modes/Dictate/Try it here",
-      "platform": "both"
+      "new": "modes/Dictate/Try it out",
+      "platform": "both",
+      "renamed": true
     },
     {
       "old": "keys/Modes/Ask",
@@ -1212,8 +1215,9 @@
     },
     {
       "old": "keys/Modes/Your modes",
-      "new": "modes/Modes/Your modes",
-      "platform": "both"
+      "new": "modes/Modes/Custom modes",
+      "platform": "both",
+      "renamed": true
     },
     {
       "old": "keys/Modes/New mode",
@@ -1372,8 +1376,9 @@
     },
     {
       "old": "words/Vocabulary/Learn from my corrections",
-      "new": "words/Vocabulary/Learn from my corrections",
-      "platform": "both"
+      "new": "words/Vocabulary/Learn from corrections",
+      "platform": "both",
+      "renamed": true
     },
     {
       "old": "words/Snippets",
@@ -1382,23 +1387,27 @@
     },
     {
       "old": "style/About me",
-      "new": "words/you/About me",
-      "platform": "both"
+      "new": "words/you/Personal info",
+      "platform": "both",
+      "renamed": true
     },
     {
       "old": "style/About me/Your name",
-      "new": "words/you/About me/Your name",
-      "platform": "both"
+      "new": "words/you/Personal info/Your name",
+      "platform": "both",
+      "renamed": true
     },
     {
       "old": "style/About me/How you sign off",
-      "new": "words/you/About me/How you sign off",
-      "platform": "both"
+      "new": "words/you/Personal info/Sign-off",
+      "platform": "both",
+      "renamed": true
     },
     {
       "old": "style/About me/What you do",
-      "new": "words/you/About me/What you do",
-      "platform": "both"
+      "new": "words/you/Personal info/What you do",
+      "platform": "both",
+      "renamed": true
     },
     {
       "old": "apps/App profiles/Clean up with AI",

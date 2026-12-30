@@ -195,8 +195,9 @@ struct OnboardingView: View {
                     .disabled(!onDevice && trimmedKey.isEmpty)
             case .tryIt:
                 // One way on (WO-193): a Skip beside it did the same.
+                // Skipping isn't the default: with no key, Add a key above is (4.3).
                 Button(needsKey ? L("跳过试用", "Skip this step") : L("继续", "Continue")) { go(.done) }
-                    .buttonStyle(SheetButtonStyle(prominent: true))
+                    .buttonStyle(SheetButtonStyle(prominent: !needsKey))
             case .done:
                 Button(L("开始使用", "Start dictating"), action: finish).buttonStyle(SheetButtonStyle(prominent: true))
             }

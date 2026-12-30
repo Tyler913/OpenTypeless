@@ -281,8 +281,10 @@ public sealed class OnboardingWindow : Window
                 break;
             case OnboardingStep.TryIt:
                 // One way on (WO-193): a Skip beside it did the same.
-                buttons.Children.Add(PrimaryButton(NeedsKey ? L("跳过试用", "Skip this step") : L("继续", "Continue"),
-                                                   () => Go(OnboardingStep.Done)));
+                // Skipping isn't the default: with no key, Add a key above is (4.3), as macOS'.
+                buttons.Children.Add(NeedsKey
+                    ? SecondaryButton(L("跳过试用", "Skip this step"), () => Go(OnboardingStep.Done))
+                    : PrimaryButton(L("继续", "Continue"), () => Go(OnboardingStep.Done)));
                 break;
             default:
                 buttons.Children.Add(PrimaryButton(L("开始使用", "Start dictating"), Close));

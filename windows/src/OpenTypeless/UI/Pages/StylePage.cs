@@ -331,7 +331,7 @@ public sealed class StylePage : PageBase
         _addField.Padding = new Thickness(Space.M, 0, Space.M, 0);
         _addField.Child = inside;
         // The accent's edge while it has the focus, none at rest.
-        _addTerm.GotFocus += (_, _) => _addField.BorderBrush = Brand.Brush(Sheet.Accent, Brand.ThemeOf(_addField), 0.6);
+        _addTerm.GotFocus += (_, _) => _addField.BorderBrush = Palette.Theme("AccentFillColorDefaultBrush");
         _addTerm.LostFocus += (_, _) => _addField.BorderBrush = clear;
         _addTerm.KeyDown += (_, e) =>
         {

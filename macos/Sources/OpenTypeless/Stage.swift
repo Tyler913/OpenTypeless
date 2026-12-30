@@ -400,7 +400,7 @@ private struct StageNote: View {
     }
 }
 
-/// The stage's one button, "Try it": ink, the height and corners of a sheet's buttons. Windows: `Stage.InkButton`.
+/// The stage's one button, "Try it": the default button, the height and corners of a sheet's buttons. Windows: `Stage.InkButton`.
 struct StageButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         StageButtonBody(configuration: configuration)
@@ -413,17 +413,24 @@ struct StageButtonStyle: ButtonStyle {
 
         var body: some View {
             let shape = RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous)
-            let strength: Double = configuration.isPressed ? 0.8 : hovering ? 0.9 : 1
+            let pressed = configuration.isPressed
+            // The default button in the user's accent (4.3: was ink); disabled, a plain bordered one, as AppKit's.
             configuration.label
-                .textStyle(.headline)
+                .textStyle(.body)
                 .lineLimit(1)
-                .foregroundStyle(Brand.onInk)
+                .foregroundStyle(isEnabled ? Sheet.onAccent : Sheet.primary)
                 .padding(.horizontal, Space.l)
                 .frame(height: Sheet.controlHeight)
-                .background(shape.fill(Brand.ink.opacity(strength)))
+                .background {
+                    if isEnabled {
+                        shape.fill(Sheet.accent).overlay(shape.fill(Color.black.opacity(pressed ? 0.15 : 0)))
+                    } else {
+                        ControlSurface()
+                    }
+                }
                 .contentShape(shape)
                 .fixedSize()
-                .opacity(isEnabled ? 1 : 0.4)
+                .opacity(isEnabled ? 1 : 0.5)
                 .onHover { self.hovering = $0 }
         }
     }

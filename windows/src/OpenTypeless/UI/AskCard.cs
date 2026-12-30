@@ -295,7 +295,7 @@ public sealed class AskCardWindow : Window
     /// line under one fades into the card. Never hit: scrolling and clicks go to the answer under them.</summary>
     private readonly Microsoft.UI.Xaml.Shapes.Rectangle _fadeTop = FadeOverlay(VerticalAlignment.Top);
     private readonly Microsoft.UI.Xaml.Shapes.Rectangle _fadeBottom = FadeOverlay(VerticalAlignment.Bottom);
-    private readonly Grid _buttons = new() { ColumnSpacing = Space.S };
+    private readonly Grid _buttons = new() { ColumnSpacing = Space.M };
     private (RectInt32 Rect, bool GrowsDown)? _anchor;
     private bool _visible;
     /// <summary>While the answer streams in, the card keeps its end in view (WO-90), until the user scrolls up; scrolling
@@ -424,10 +424,9 @@ public sealed class AskCardWindow : Window
         var insert = new Button { Content = L("插入", "Insert"), Style = (Style)Application.Current.Resources["AccentButtonStyle"] };
         ToolTipService.SetToolTip(insert, L("把答案插入到光标处", "Puts the answer at the cursor"));
         insert.Click += (_, _) => _controller.OnInsert?.Invoke();
-        var copy = new Button { Content = L("复制", "Copy") };
-        copy.Click += (_, _) => _controller.OnCopy?.Invoke();
-        var keep = new Button { Content = L("在草稿本中打开", "Open in Scratchpad") };
-        keep.Click += (_, _) => _controller.OnScratchpad?.Invoke();
+        // Insert is the default button; the other two are text actions (4.3), as macOS'.
+        var copy = Sheet.Link(L("复制", "Copy"), () => _controller.OnCopy?.Invoke());
+        var keep = Sheet.Link(L("在草稿本中打开", "Open in Scratchpad"), () => _controller.OnScratchpad?.Invoke());
         Grid.SetColumn(copy, 1);
         Grid.SetColumn(keep, 2);
         foreach (var element in new FrameworkElement[] { insert, copy, keep }) _buttons.Children.Add(element);

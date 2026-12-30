@@ -73,7 +73,7 @@ public sealed class UndoNote : UserControl
         var dot = Ui.Text("·", TextRole.RowTitle, Sheet.SecondaryBrush);
         dot.VerticalAlignment = VerticalAlignment.Center;
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(dot, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
-        var label = Ui.Text(L("撤销", "Undo"), TextRole.RowTitle, Brand.Theme("SheetAccentBrush", "AccentTextFillColorPrimaryBrush"));
+        var label = Ui.Text(L("撤销", "Undo"), TextRole.RowTitle, Palette.Theme("AccentTextFillColorPrimaryBrush"));
         label.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
         var button = UndoButton = new Button
         {

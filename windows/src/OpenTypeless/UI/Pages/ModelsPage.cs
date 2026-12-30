@@ -669,7 +669,7 @@ public sealed class ModelsPage : PageBase
         }
         bar.Visibility = Visibility.Visible;
         bar.Value = Math.Min(month.Cost / limit, 1);
-        bar.Foreground = month.Cost >= limit ? Brand.WarningBrush : Brand.Theme("SheetAccentBrush", "AccentFillColorDefaultBrush");
+        bar.Foreground = month.Cost >= limit ? Brand.WarningBrush : Palette.Theme("AccentFillColorDefaultBrush");
         var spent = UsageFormat.Money(month.Cost);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(bar, L($"本月已花费 {spent}", $"{spent} spent this month"));
     }

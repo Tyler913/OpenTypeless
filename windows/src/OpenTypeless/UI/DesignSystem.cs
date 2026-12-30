@@ -241,10 +241,6 @@ public static class Sheet
     /// <summary>The fill of a pop-up, a button and a field (4.3): a step off the panel, inside a 1 px PanelBorder line.</summary>
     public static readonly (uint Light, uint Dark) ControlFill = (0xF8F8F7, 0x2A2A2A); // token: sheet.controlFill
     public static readonly (uint Light, uint Dark) ControlFillHover = (0xEEEEEC, 0x2E2E2E); // token: sheet.controlFillHover
-    /// <summary>An "on" switch's track, a prominent button and the selection: ink (4.3; was a calm green).</summary>
-    public static readonly (uint Light, uint Dark) Accent = (0x2C2C30, 0xE6E6EA); // token: sheet.accent
-    /// <summary>An "on" switch's knob, and text on an <see cref="Accent"/> fill.</summary>
-    public static readonly (uint Light, uint Dark) OnAccent = (0xFFFFFF, 0x141416); // token: sheet.onAccent
     /// <summary>An "off" switch: a neutral track and knob.</summary>
     public static readonly (uint Light, uint Dark) SwitchOff = (0xDCDCD9, 0x3A3A3A); // token: sheet.switchOff
     public static readonly (uint Light, uint Dark) SwitchOffKnob = (0xFFFFFF, 0x9A9A9A); // token: sheet.switchOffKnob
@@ -382,46 +378,20 @@ public static class Sheet
     }
 
     /// <summary>
-    /// A sheet's prominent button (WO-180, a snippet's Save): <see cref="Accent"/> with <see cref="OnAccent"/> text, the
-    /// height and corners of the buttons beside it, dimmed while it can't be pressed. As macOS'
-    /// <c>SheetButtonStyle(prominent: true)</c>. In high contrast, the system's accent button.
+    /// A sheet's prominent button (WO-180, a snippet's Save): the system's accent button (4.3: was re-filled with ink), the
+    /// height and corners of the buttons beside it. As macOS' <c>SheetButtonStyle(prominent: true)</c>.
     /// </summary>
-    public static Button Prominent(string text)
+    public static Button Prominent(string text) => new()
     {
-        var button = new Button
-        {
-            Content = text,
-            Style = (Style)Application.Current.Resources["AccentButtonStyle"],
-            CornerRadius = new CornerRadius(ControlRadius),
-            MinHeight = ControlHeight,
-            Height = ControlHeight,
-            FontSize = Ui.SizeOf(TextRole.RowTitle),
-            Padding = new Thickness(Space.M, 0, Space.M, 0),
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        if (Brand.HighContrast) return button;
-        foreach (var (name, theme) in new[] { ("Light", ElementTheme.Light), ("Dark", ElementTheme.Dark) })
-        {
-            SolidColorBrush Of((uint Light, uint Dark) token, double opacity = 1) => new(Brand.Of(token, theme)) { Opacity = opacity };
-            var clear = new SolidColorBrush(Colors.Transparent);
-            button.Resources.ThemeDictionaries[name] = new ResourceDictionary
-            {
-                ["AccentButtonBackground"] = Of(Accent),
-                ["AccentButtonBackgroundPointerOver"] = Of(Accent, 0.9),
-                ["AccentButtonBackgroundPressed"] = Of(Accent, 0.8),
-                ["AccentButtonBackgroundDisabled"] = Of(Accent, 0.4),
-                ["AccentButtonForeground"] = Of(OnAccent),
-                ["AccentButtonForegroundPointerOver"] = Of(OnAccent),
-                ["AccentButtonForegroundPressed"] = Of(OnAccent),
-                ["AccentButtonForegroundDisabled"] = Of(OnAccent),
-                ["AccentButtonBorderBrush"] = clear,
-                ["AccentButtonBorderBrushPointerOver"] = clear,
-                ["AccentButtonBorderBrushPressed"] = clear,
-                ["AccentButtonBorderBrushDisabled"] = clear,
-            };
-        }
-        return button;
-    }
+        Content = text,
+        Style = (Style)Application.Current.Resources["AccentButtonStyle"],
+        CornerRadius = new CornerRadius(ControlRadius),
+        MinHeight = ControlHeight,
+        Height = ControlHeight,
+        FontSize = Ui.SizeOf(TextRole.RowTitle),
+        Padding = new Thickness(Space.M, 0, Space.M, 0),
+        VerticalAlignment = VerticalAlignment.Center,
+    };
 
     /// <summary>
     /// A link-like action at a row's end (§2: "Show log", "Project page"): text only, in the secondary colour. Its text

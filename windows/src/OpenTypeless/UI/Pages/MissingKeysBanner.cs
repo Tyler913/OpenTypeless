@@ -139,7 +139,7 @@ internal sealed class MissingKeysBanner : UserControl
             : Sheet.HairlineBrush;
     }
 
-    private static Brush AccentBrush => Brand.Theme("SheetAccentBrush", "AccentFillColorDefaultBrush");
+    private static Brush AccentBrush => Palette.Theme("AccentFillColorDefaultBrush");
 
     /// <summary>Every line on one row, the fields in one column, where they all fit; else every line on two.</summary>
     private void LayOut()

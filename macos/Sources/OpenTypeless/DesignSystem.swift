@@ -1518,7 +1518,46 @@ struct RowSwitch: View {
     var body: some View {
         // A sheet's rows take the small switch, as System Settings' do; a mode tile keeps its own (.mini) size.
         let size: ControlSize = onSheet && (controlSize == .regular || controlSize == .large) ? .small : controlSize
-        Toggle(title, isOn: $isOn).toggleStyle(.switch).labelsHidden().controlSize(size)
+        if UISnapshots.active && !UISnapshots.live {
+            // 4.5: the off-screen pictures' AppKit switch drew as in a background window (on in pale grey) even with the
+            // window key; they draw the key window's switch instead. The app and the live run keep the system's.
+            Toggle(title, isOn: $isOn).toggleStyle(KeyWindowSwitchStyle(size: size)).labelsHidden()
+        } else {
+            Toggle(title, isOn: $isOn).toggleStyle(.switch).labelsHidden().controlSize(size).tint(Sheet.accent)
+        }
+    }
+}
+
+/// The system switch as a key window draws it (macOS 26's small switch, measured: a 44 × 18 track, a 26 × 20 knob): on in
+/// the accent. Off-screen pictures only (`RowSwitch`).
+struct KeyWindowSwitchStyle: ToggleStyle {
+    let size: ControlSize
+
+    private var scale: CGFloat {
+        switch size {
+        case .mini: return 0.75
+        case .small: return 1
+        default: return 1.2
+        }
+    }
+
+    func makeBody(configuration: Configuration) -> some View {
+        let track = CGSize(width: 44 * scale, height: 18 * scale)
+        let knob = CGSize(width: 26 * scale, height: 20 * scale)
+        let on = configuration.isOn
+        return ZStack(alignment: on ? .trailing : .leading) {
+            Capsule().fill(on ? Sheet.accent : Sheet.switchOff).frame(width: track.width, height: track.height)
+            Capsule()
+                .fill(Color.white)
+                .shadow(color: Color.black.opacity(0.18), radius: 1, y: 0.5)
+                .frame(width: knob.width, height: knob.height)
+        }
+        .frame(width: track.width, height: knob.height)
+        .contentShape(Rectangle())
+        .onTapGesture { configuration.isOn.toggle() }
+        .accessibilityElement()
+        .accessibilityAddTraits(.isButton)
+        .accessibilityValue(on ? L("开", "On") : L("关", "Off"))
     }
 }
 

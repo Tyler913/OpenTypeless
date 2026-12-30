@@ -1772,6 +1772,7 @@ enum UISnapshots {
     }
 
     nonisolated(unsafe) private static var activationTried = false
+    nonisolated(unsafe) private static var keyStateLogged = false
 
     /// Orders an off-screen picture's window in and makes it key. AppKit's own controls (the switches) draw from the
     /// window's real key state, not `controlActiveState`: in a background window an on switch goes grey, as it does
@@ -1785,6 +1786,11 @@ enum UISnapshots {
         window.makeKey()
         if NSApp.isActive { pumpEvents(for: 0.5, until: { window.isKeyWindow }) }
         window.makeFirstResponder(nil)
+        // 4.5: said once, for the record; the pictures' switches no longer depend on it (`KeyWindowSwitchStyle`).
+        if !keyStateLogged {
+            keyStateLogged = true
+            print("off-screen pictures: app active: \(NSApp.isActive), window key: \(window.isKeyWindow)")
+        }
     }
 
     /// Lays `view` out, lets the run loop turn, and lays it out again: a view that recounts from its measured width

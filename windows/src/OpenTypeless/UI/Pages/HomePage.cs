@@ -145,7 +145,8 @@ public sealed class HomePage : PageBase
     protected override void OnClosed()
     {
         _renderDelay.Stop();
-        _window.AppWindow.Changed -= OnWindowChanged;
+        // A window already closed has no AppWindow left to stop listening to.
+        if (_window.AppWindow is { } appWindow) appWindow.Changed -= OnWindowChanged;
         _usage.Changed -= OnChanged;
         _prices.Changed -= OnChanged;
         _history.Changed -= OnChanged;

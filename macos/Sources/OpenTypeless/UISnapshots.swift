@@ -1514,9 +1514,12 @@ enum UISnapshots {
         while !done() {
             let now = Date()
             guard now < deadline else { return false }
-            if let event = NSApp.nextEvent(matching: .any, until: min(deadline, now.addingTimeInterval(0.05)),
-                                           inMode: .default, dequeue: true) {
-                NSApp.sendEvent(event)
+            // A pool per event, as `NSApp.run()` drains one: what the event let go of is freed then, not at the run's end.
+            autoreleasepool {
+                if let event = NSApp.nextEvent(matching: .any, until: min(deadline, now.addingTimeInterval(0.05)),
+                                               inMode: .default, dequeue: true) {
+                    NSApp.sendEvent(event)
+                }
             }
         }
         return true

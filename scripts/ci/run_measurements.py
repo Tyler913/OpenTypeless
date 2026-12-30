@@ -235,6 +235,8 @@ def read_ui(report):
         notes.append(f"Another mode chosen in Modes: {statistics.median(switches):.1f} ms, at most {max(switches):.1f} ms.")
     if memory := report.get("memory"):
         notes.append(memory_note(memory, report.get("reopen_after_release")))
+        if report.get("window_freed") is False:
+            notes.append("The released settings window was not freed: something still holds it.")
     if report.get("without_frame"):
         notes.append(f"{report['without_frame']} time(s) no frame came within a second; those numbers are the layout's alone.")
     notes += [parts_of(name, report["parts"][key]) for key, name, *_ in METRICS if report.get("parts", {}).get(key)]

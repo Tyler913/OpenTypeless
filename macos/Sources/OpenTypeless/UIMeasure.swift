@@ -49,10 +49,10 @@ enum UIMeasure {
         }
 
         // The first opening makes the window and is what warms the rest up; it's told too, without a budget.
-        let first = try open()
+        let first = try autoreleasepool { try open() }
         var settings: [Double] = [], words: [Double] = [], keystroke: [Double] = [], history: [Double] = []
         var modes: [Double] = []
-        for run in 0...runs {
+        for run in 0...runs { try autoreleasepool {
             windows.currentWindow?.close()
             UISnapshots.pumpEvents(for: settle)
             settings.append(try open())
@@ -76,25 +76,31 @@ enum UIMeasure {
             _ = try time(windows) { windows.navigation.page = .home }
             history.append(try time(windows) { windows.navigation.page = .history })
             _ = try time(windows) { windows.navigation.page = .home }
-        }
+        } }
 
         // With the window open on Home after every page has been seen; closed and kept; then released, as 20 s after a
         // close does (`SettingsWindowController.releaseWindow`); and the opening that has to build it again.
         let shown = MemoryUse.megabytes ?? 0
-        windows.currentWindow?.close()
+        weak var made = windows.currentWindow
+        autoreleasepool { () -> Void in windows.currentWindow?.close() }
         UISnapshots.pumpEvents(for: 1)
         let closed = MemoryUse.megabytes ?? 0
-        windows.releaseWindow()
+        autoreleasepool { windows.releaseWindow() }
         UISnapshots.pumpEvents(for: 2)
         let released = MemoryUse.megabytes ?? 0
-        let rebuilt = try open()
-        windows.currentWindow?.close()
-        windows.releaseWindow()
+        // Whether the window itself was freed: if something still holds it, so is all it drew.
+        let freed = made == nil
+        let rebuilt = try autoreleasepool { try open() }
+        autoreleasepool {
+            windows.currentWindow?.close()
+            windows.releaseWindow()
+        }
 
         // The first of each warmed up what it runs through.
         let report: [String: Any] = [
             "memory": ["idle": idle, "open": shown, "closed": closed, "released": released],
             "reopen_after_release": rebuilt,
+            "window_freed": freed,
             "words": AppSettings.shared.vocabularyList.count,
             "history": HistoryStore.shared.records.count,
             "inactive": inactive,

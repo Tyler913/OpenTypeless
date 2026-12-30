@@ -475,7 +475,7 @@ public class ConnectionCheckTests
         var check = await new ApiClient(ProviderEndpoint.OpenRouter("k"), MockOpenRouter.Client()).CheckConnection();
         Assert.Equal(3, calls);
         Assert.StartsWith(L("Key 有效", "Key is valid"), check.Summary);
-        Assert.EndsWith(" ms", check.Summary);
+        Assert.EndsWith(" ms)", check.Summary);
         Assert.True(check.Milliseconds >= 0);
     }
 

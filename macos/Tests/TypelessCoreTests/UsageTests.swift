@@ -591,7 +591,7 @@ extension PipelineTests {
         }
         let check = try await APIClient(endpoint: .openRouter(apiKey: "k"), session: MockOpenRouter.session()).checkConnection()
         #expect(calls == 3)
-        #expect(check.summary.hasPrefix(L("Key 有效", "Key is valid")) && check.summary.hasSuffix(" ms"))
+        #expect(check.summary.hasPrefix(L("Key 有效", "Key is valid")) && check.summary.hasSuffix(" ms)"))
 
         MockOpenRouter.handler = { _, _ in (401, Data(#"{"error":{"message":"No auth credentials found"}}"#.utf8)) }
         await #expect(throws: APIError.self) {

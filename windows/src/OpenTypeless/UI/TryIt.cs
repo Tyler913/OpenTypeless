@@ -55,6 +55,15 @@ internal sealed class TryIt : UserControl
     private Button? _open;
     /// <summary>It was pressed: the field shows before anything was tried.</summary>
     private bool _opened;
+    /// <summary>
+    /// 4.6: <see cref="Compact"/>, links on the line under the pane's description in place of the stage (the button alone in a
+    /// row of its own floated). Pulled up into the description's bottom margin.
+    /// </summary>
+    private readonly StackPanel _compactLine = new() { Orientation = Orientation.Horizontal, Spacing = Space.L, Margin = new Thickness(0, -Space.L, 0, 0) };
+    private readonly Button _compactTry;
+    private Button? _compactOpen;
+    private Button? _compactKey;
+    private ProviderId? _compactKeyOf;
 
     /// <summary>The trial under way.</summary>
     private CancellationTokenSource? _running;
@@ -127,6 +136,9 @@ internal sealed class TryIt : UserControl
                      "Nothing is sent until you press the button. The result isn't inserted or kept in History, and it's copied only when you press Copy; its cost counts in the month's spend.");
         ToolTipService.SetToolTip(_button, help);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(_button, help);
+        _compactTry = Sheet.Link(L("试一下", "Try it"), () => _ = Start());
+        ToolTipService.SetToolTip(_compactTry, help);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(_compactTry, help);
         // 4.4: no panel of its own on a mode's page; what's said over what's written, close, as a block of the page. 4.5: the
         // button under what's written, and in from the column's sides as the sections' rows are.
         _stage = new Stage(said, new Grid { Children = { _room, Stage.Bounded(_got) } }, framed: false, button: _button, actions: actions,
@@ -140,7 +152,7 @@ internal sealed class TryIt : UserControl
             _stage.SaidTitle = L("问题", "What you ask");
             _stage.GotTitle = L("回答", "Answer");
         }
-        Content = _stage;
+        if (Content is null) Content = _stage;
         if (UISnapshots.Active && Sample is { } made)
         {
             _said.Text = made.Text;
@@ -445,10 +457,7 @@ internal sealed class TryIt : UserControl
             if (_keyLink is null || _keyOf != provider)
             {
                 _keyOf = provider;
-                var name = provider.DisplayName();
-                _keyLink = Sheet.Link(L($"{name} 还没有配置 API Key", $"{name} has no API key yet") + " ›",
-                                      () => _window.Land(new SettingsAnchor(SettingsPage.AI, provider.DisplayName())));
-                _keyLink.HorizontalAlignment = HorizontalAlignment.Left;
+                _keyLink = KeyLink(provider);
             }
             return _keyLink;
         }
@@ -479,9 +488,54 @@ internal sealed class TryIt : UserControl
         return _last;
     }
 
+    /// <summary>"Groq has no API key yet ›", which opens the provider's card.</summary>
+    private Button KeyLink(ProviderId provider)
+    {
+        var name = provider.DisplayName();
+        var link = Sheet.Link(L($"{name} 还没有配置 API Key", $"{name} has no API key yet") + " ›",
+                              () => _window.Land(new SettingsAnchor(SettingsPage.AI, provider.DisplayName())));
+        link.HorizontalAlignment = HorizontalAlignment.Left;
+        return link;
+    }
+
+    /// <summary>The compact line's links: Try it, then the way to a missing key or "Change a few words".</summary>
+    private void UpdateCompactLine()
+    {
+        _compactTry.IsEnabled = CanRun;
+        Button after;
+        if (LacksKey)
+        {
+            var provider = _settings.PolishProvider;
+            if (_compactKey is null || _compactKeyOf != provider)
+            {
+                _compactKeyOf = provider;
+                _compactKey = KeyLink(provider);
+            }
+            after = _compactKey;
+        }
+        else
+        {
+            after = _compactOpen ??= Sheet.Link(L("改几个字再试", "Change a few words"), () =>
+            {
+                _opened = true;
+                Update();
+                // The field is back in the tree after the layout pass.
+                DispatcherQueue.TryEnqueue(() => _said.Focus(FocusState.Programmatic));
+            });
+        }
+        if (_compactLine.Children.Count == 2 && ReferenceEquals(_compactLine.Children[1], after)) return;
+        _compactLine.Children.Clear();
+        _compactLine.Children.Add(_compactTry);
+        _compactLine.Children.Add(after);
+    }
+
     /// <summary>The button, the hint, and whether what you get is out of date.</summary>
     private void Update()
     {
+        var compact = Compact;
+        if (compact) UpdateCompactLine();
+        FrameworkElement shown = compact ? _compactLine : _stage;
+        if (!ReferenceEquals(Content, shown)) Content = shown;
         _button.Content = _running != null ? L("停止", "Stop") : L("试一下", "Try it");
         _button.IsEnabled = _running != null || CanRun;
         _stage.OnlyFoot = Compact;

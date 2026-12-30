@@ -91,8 +91,9 @@ struct ModeStage: View {
 
     var body: some View {
         content
-        // 4.5: in from the column's sides as the sections' rows are, so the field's fill stays inside the column.
-        .padding(.horizontal, Sheet.panelInset)
+        // 4.5: in from the column's sides as the sections' rows are, so the field's fill stays inside the column. Compact,
+        // a line of the head's, on its edge.
+        .padding(.horizontal, isCompact ? 0 : Sheet.panelInset)
         .modifier(LandingTarget(landing: landsHere, scrollID: SettingsLanding.rowScrollID))
         .background { if trial.isRunning { EscapeKey { self.trial.stop() }.accessibilityHidden(true) } }
         .onChange(of: trial.text) { _, text in
@@ -118,9 +119,16 @@ struct ModeStage: View {
 
     @ViewBuilder private var content: some View {
         if isCompact {
-            HStack(spacing: Space.m) {
-                button
-                if !lacksKey {
+            // 4.6: links on the line under the pane's description, not a row of its own with a button (it floated).
+            HStack(spacing: Space.l) {
+                Button(L("试一下", "Try it")) { self.start() }
+                    .buttonStyle(SheetLinkButtonStyle())
+                    .fixedSize()
+                    .disabled(!canRun)
+                    .help(Self.help)
+                if lacksKey {
+                    keyLink
+                } else {
                     Button(L("改几个字再试", "Change a few words")) {
                         self.opened = true
                         if self.subject.isDictate { self.types = true }
@@ -130,7 +138,8 @@ struct ModeStage: View {
                 }
                 Spacer(minLength: 0)
             }
-            .padding(.vertical, Space.m)
+            // Up to the description, the head's own spacing under it (the head ends `Space.l` lower).
+            .padding(.top, -(Space.l - Space.xs))
         } else {
             // 4.4: no panel of its own on a mode's page; what's said over what's written, close, as a block of the page. 4.5:
             // the button under what's written, so the two sides stand together.

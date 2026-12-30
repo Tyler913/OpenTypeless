@@ -193,7 +193,12 @@ public sealed class ProvidersPage : PageBase
         }
         Add(GroupTitle(ProviderGroup.Local), available.Where(p => p.Group() == ProviderGroup.Local).ToList());
         Add(L("在线服务商", "Online"), available.Where(p => p.Group() != ProviderGroup.Local).ToList());
-        var more = new FoldGroup(new CardRow { Title = MoreTitle }, mark: new Border { Width = MarkSide, Height = MarkSide }) { Summary = MoreSummary(available) };
+        // 4.4: what there is to add on the right, in one line, not under the title.
+        var names = Ui.Text(MoreSummary(available), TextRole.Detail, Sheet.SecondaryBrush);
+        names.TextTrimming = TextTrimming.CharacterEllipsis;
+        names.VerticalAlignment = VerticalAlignment.Center;
+        var more = new FoldGroup(new CardRow { Title = MoreTitle }, control: new ContentControl { Content = names, IsTabStop = false, VerticalAlignment = VerticalAlignment.Center },
+                                 mark: new Border { Width = MarkSide, Height = MarkSide });
         more.Add(list);
         more.IsOpen = _addOpen;
         more.OpenChanged = open => _addOpen = open;
@@ -336,6 +341,8 @@ public sealed class ProvidersPage : PageBase
         line.TextWrapping = TextWrapping.Wrap;
         line.MaxLines = 2;
         line.TextTrimming = TextTrimming.CharacterEllipsis;
+        // 4.4: an empty line takes no room, so the row is one line.
+        if (string.IsNullOrEmpty(line.Text)) line.Visibility = Visibility.Collapsed;
         var texts = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { title, line } };
         Grid.SetColumn(texts, 1);
         grid.Children.Add(texts);
@@ -356,9 +363,9 @@ public sealed class ProvidersPage : PageBase
     private Button OnDeviceRow()
     {
         var name = L("本机", "On-device");
-        var line = Ui.Text(_settings.SpeechEngine == SpeechEngine.OnDevice
-                               ? L("用于语音转文字", "Used for speech to text")
-                               : L("免费、离线，但不如云端模型准确。", "Free and offline; less accurate than cloud models."),
+        // 4.4: a line only while speech to text uses it; what it is otherwise is the tooltip.
+        var about = L("免费、离线，但不如云端模型准确。", "Free and offline; less accurate than cloud models.");
+        var line = Ui.Text(_settings.SpeechEngine == SpeechEngine.OnDevice ? L("用于语音转文字", "Used for speech to text") : "",
                            TextRole.Detail, Sheet.SecondaryBrush);
         var chevron = Ui.Icon(Glyphs.ChevronRight, IconSize.Regular, Sheet.SecondaryBrush);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(chevron, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
@@ -375,7 +382,7 @@ public sealed class ProvidersPage : PageBase
         };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(row, name);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(row, ModelsPage.WhereTitle);
-        ToolTipService.SetToolTip(row, ModelsPage.WhereTitle);
+        ToolTipService.SetToolTip(row, about + "\n" + ModelsPage.WhereTitle);
         row.Click += (_, _) => _window.Land(new SettingsAnchor(SettingsPage.AI, L("语音转文字", "Speech to text"), ModelsPage.WhereTitle));
         return row;
     }
@@ -561,8 +568,11 @@ internal sealed class ProviderRow : UserControl
 
     public void RefreshHeader()
     {
-        // What it's used for; the key's last four stand in the status (round 11a M1: "✓ Key …a1b2").
-        _usage.Text = UsageLine();
+        // What it's used for, as the tooltip (4.4: the row is one line; the steps at the page's top name the provider);
+        // the key's last four stand in the status (round 11a M1: "✓ Key …a1b2").
+        _usage.Text = "";
+        _usage.Visibility = Visibility.Collapsed;
+        ToolTipService.SetToolTip(_toggle, UsageLine());
         if (!_settings.IsConfigured(_id))
         {
             // OpenRouter, the default, until it has a key or the user adds it: it counts as set up while a step uses it,

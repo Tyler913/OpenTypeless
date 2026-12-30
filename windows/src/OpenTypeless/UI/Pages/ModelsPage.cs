@@ -263,8 +263,13 @@ public sealed class ModelsPage : PageBase
                     ? L("离线时用本机识别", "On-device when offline")
                     : L("离线识别需下载语音模型", "Offline needs the speech model"));
             }
-            if (HasNoPrice(_settings.SttProvider, _settings.SttModel)) parts.Add(NoPrice);
-            _sttMore.Summary = TypelessCore.ListLine.WrappingBetweenItems(string.Join(TypelessCore.ListLine.ItemSeparator, parts));
+            var noPrice = HasNoPrice(_settings.SttProvider, _settings.SttModel);
+            if (noPrice) parts.Add(NoPrice);
+            var line = string.Join(TypelessCore.ListLine.ItemSeparator, parts);
+            // 4.4: under the title only when it warns (the offline model to download, a missing price); else the tooltip.
+            var warns = noPrice || (_settings.OnDeviceWhenOffline && SpeechModel.Shared.Store.State is not ModelState.Ready);
+            _sttMore.Summary = warns ? TypelessCore.ListLine.WrappingBetweenItems(line) : null;
+            _sttMore.Tip = warns ? null : line;
         }
         if (_polishMore != null)
         {
@@ -276,7 +281,10 @@ public sealed class ModelsPage : PageBase
             var price = PriceEditor.Line(_settings.PolishProvider, _settings.PolishModel, speech: false)
                 ?? (HasNoPrice(_settings.PolishProvider, _settings.PolishModel) ? NoPrice : null);
             var summary = price is null ? host : host is null ? price : price + L("（", " (") + host + L("）", ")");
-            _polishMore.Summary = summary is null ? null : TypelessCore.ListLine.WrappingBetweenItems(summary);
+            // 4.4: under the title only when the price is missing; else the tooltip.
+            var warns = price is null || price == NoPrice;
+            _polishMore.Summary = summary is null || !warns ? null : TypelessCore.ListLine.WrappingBetweenItems(summary);
+            _polishMore.Tip = warns ? null : summary;
         }
     }
 
@@ -655,9 +663,12 @@ public sealed class ModelsPage : PageBase
         var month = UsageStore.Shared.Ledger.Month(UsageStore.Today);
         figure.Text = UsageFormat.Spend(month.Cost);
         row.Subtitle = month.Cost > 0 ? TypelessCore.ListLine.WrappingBetweenItems(HomePage.SplitText(month)) : null;
+        // 4.4: a line under Prices only when something isn't counted; where they come from is the tooltip.
         prices.Subtitle = month.Unpriced > 0
             ? L($"有 {month.Unpriced} 次请求的模型没有价格，没有计入花费。", $"{month.Unpriced} requests used a model with no price, so they aren't in the spend.")
-            : L("OpenRouter 的价格实时更新，其他服务商的自己填", "OpenRouter's are live; enter other providers' yourself");
+            : null;
+        ToolTipService.SetToolTip(prices, month.Unpriced > 0 ? null
+            : L("OpenRouter 的价格实时更新，其他服务商的自己填", "OpenRouter's are live; enter other providers' yourself"));
         // This month against the limit, a thin bar under its row (round 9 §4.9), in the sheet's calm green.
         if (_settings.ActiveSpendLimit is not { } limit || limit <= 0)
         {
@@ -1634,6 +1645,12 @@ internal sealed class FoldGroup : UserControl
             _summary = value;
             if (!_open) _header.Subtitle = value;
         }
+    }
+
+    /// <summary>4.4: the header's tooltip, the summary that isn't shown under its title (only a warning is).</summary>
+    public string? Tip
+    {
+        set => ToolTipService.SetToolTip(_header, string.IsNullOrEmpty(value) ? null : value);
     }
 
     /// <summary>Adds a row at the end of the group, a hairline above it that follows the row's visibility.</summary>

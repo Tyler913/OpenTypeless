@@ -376,22 +376,19 @@ private struct AppProfileRow: View {
                     }
                 }
                 .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(profile.name)
-                        .textStyle(.body)
-                        .foregroundStyle(Sheet.primary)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                    // Up to two lines (round 13c SF-10: "Bereinigung: Normal · English · Eigene Vorlieben für…" was cut).
-                    Text(AppProfileFold.summary(profile, modes: modes))
-                        .textStyle(.detail)
-                        .foregroundStyle(Sheet.secondary)
-                        .lineLimit(2)
-                        .truncationMode(.tail)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .fitProbe(AppProfileFold.summary(profile, modes: modes), .detail)
-                }
+                Text(profile.name)
+                    .textStyle(.body)
+                    .foregroundStyle(Sheet.primary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .layoutPriority(1)
                 Spacer(minLength: Space.l)
+                // 4.4: what's set, on the right in one line (was a second line under the name); whole in VoiceOver's hint.
+                Text(AppProfileFold.summary(profile, modes: modes))
+                    .textStyle(.detail)
+                    .foregroundStyle(Sheet.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
                 Image(systemName: "chevron.right")
                     .font(.icon(IconSize.small, weight: .semibold))
                     .foregroundStyle(Sheet.secondary)
@@ -673,9 +670,14 @@ private struct AppProfileFold: View {
     /// "Clean-up and layout ›" (WO-173): the strength and the layout in words while it's closed. A click anywhere on it
     /// opens the two rows.
     private var cleanUpLine: some View {
-        FoldRow(title: L("整理与排版", "Clean-up and layout"),
-                summary: Self.lineSummary(Self.cleanUpLine(current, settings: settings), site: isSite), isOpen: $lineOpen) {
-            EmptyView()
+        let line = Self.cleanUpLine(current, settings: settings)
+        let summary = Self.lineSummary(line, site: isSite)
+        // 4.4: the strength and the layout on the right, one line; under a mode that runs, the fallback stays a line under.
+        return FoldRow(title: L("整理与排版", "Clean-up and layout"), summary: summary, showsSummary: line.mode != nil,
+                       isOpen: $lineOpen) {
+            if !lineOpen && line.mode == nil {
+                Text(summary).textStyle(.detail).foregroundStyle(Sheet.secondary).lineLimit(1)
+            }
         }
         .contentShape(Rectangle())
         .onTapGesture { withAnimation(Motion.reduced ? nil : Motion.quick) { lineOpen.toggle() } }

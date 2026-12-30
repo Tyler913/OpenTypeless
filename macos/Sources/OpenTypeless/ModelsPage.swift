@@ -196,6 +196,7 @@ struct ModelsPage: View {
     @ViewBuilder private var sttMore: some View {
         FoldRow(icon: "slider.horizontal.3", title: Self.moreTitle, summary: sttMoreSummary,
                 help: L("请求太慢或失败时，同时请求备用服务商；断网时，在本机识别。", "A backup provider for when a request is slow or fails, and on-device recognition while the network is down."),
+                showsSummary: settings.onDeviceWhenOffline && offlineModelMissing,
                 isOpen: Binding(get: { sttMoreShown }, set: { sttMoreOpen = $0 })) {
             EmptyView()
         }
@@ -282,6 +283,7 @@ struct ModelsPage: View {
     /// another provider), then what the backup uses while it's on (its switch is the pop-up over them).
     @ViewBuilder private var polishMore: some View {
         FoldRow(icon: "slider.horizontal.3", title: Self.moreTitle, summary: polishMoreSummary,
+                showsSummary: price(settings.polishProvider, settings.polishModel) == nil,
                 isOpen: Binding(get: { polishMoreShown }, set: { polishMoreOpen = $0 })) {
             EmptyView()
         }
@@ -763,7 +765,7 @@ struct SpendLimitSection: View {
             }
             if !priced.isEmpty {
                 CardDivider()
-                FoldRow(title: L("价格", "Prices"), summary: pricesLine, isOpen: $pricesOpen) { EmptyView() }
+                FoldRow(title: L("价格", "Prices"), summary: pricesLine, showsSummary: missingPrice != nil, isOpen: $pricesOpen) { EmptyView() }
                 if pricesOpen {
                     ForEach(priced) { model in
                         CardDivider(inset: FoldIndent.divider)
@@ -807,16 +809,20 @@ struct SpendLimitSection: View {
     /// Prices while it's closed: the first model in use that has none, which its requests are left out of the spend for;
     /// else where they come from.
     private var pricesLine: String {
-        let missing = priced.first { model in
-            guard model.provider != .openrouter else { return false }
-            let price = settings.customPrice(model.provider, model.model.trimmingCharacters(in: .whitespaces))
-            return model.speech ? price?.perMinute == nil : price?.inputPerMillion == nil || price?.outputPerMillion == nil
-        }
-        if let missing {
+        if let missing = missingPrice {
             let name = ModelsPage.shortName(missing.model, missing.provider)
             return L("\(name) 还没有价格，没有计入花费", "\(name) has no price, so it isn't counted")
         }
         return L("OpenRouter 的价格实时更新，其他服务商的自己填", "OpenRouter's are live; you enter other providers'")
+    }
+
+    /// The first model in use that has no price (its line is then a warning, under the title).
+    private var missingPrice: Priced? {
+        priced.first { model in
+            guard model.provider != .openrouter else { return false }
+            let price = settings.customPrice(model.provider, model.model.trimmingCharacters(in: .whitespaces))
+            return model.speech ? price?.perMinute == nil : price?.inputPerMillion == nil || price?.outputPerMillion == nil
+        }
     }
 
     /// The limit, its unit inside the field. What search calls Limit lands on it.

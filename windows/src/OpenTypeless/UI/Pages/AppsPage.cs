@@ -223,10 +223,43 @@ public sealed class AppsPage : PageBase
     /// The icon, the two lines and the chevron of a row: the icon <see cref="IconSide"/> wide, 12 to the text, the name
     /// in the row title's role and the line under it in the detail role and the secondary colour.
     /// </summary>
-    private static Grid RowContent(UIElement icon, TextBlock title, TextBlock line, FontIcon? chevron)
+    /// <param name="beside">4.4: the line on the right of the title, one line (an app's row), not under it.</param>
+    private static Grid RowContent(UIElement icon, TextBlock title, TextBlock line, FontIcon? chevron, bool beside = false)
     {
         title.MaxLines = 1;
         title.TextTrimming = TextTrimming.CharacterEllipsis;
+        if (beside)
+        {
+            title.VerticalAlignment = VerticalAlignment.Center;
+            line.MaxLines = 1;
+            line.TextWrapping = TextWrapping.NoWrap;
+            line.TextTrimming = TextTrimming.CharacterEllipsis;
+            line.TextAlignment = TextAlignment.Right;
+            line.HorizontalAlignment = HorizontalAlignment.Right;
+            line.VerticalAlignment = VerticalAlignment.Center;
+            var row = new Grid
+            {
+                ColumnSpacing = Space.M,
+                ColumnDefinitions =
+                {
+                    new ColumnDefinition { Width = GridLength.Auto },
+                    new ColumnDefinition { Width = GridLength.Auto },
+                    new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
+                    new ColumnDefinition { Width = GridLength.Auto },
+                },
+            };
+            row.Children.Add(icon);
+            Grid.SetColumn(title, 1);
+            row.Children.Add(title);
+            Grid.SetColumn(line, 2);
+            row.Children.Add(line);
+            if (chevron != null)
+            {
+                Grid.SetColumn(chevron, 3);
+                row.Children.Add(chevron);
+            }
+            return row;
+        }
         // The line under the name takes up to two lines, as on macOS (round 13c SF-10: German and French "Eigene
         // Einstellungen für eine App, etwa sofort senden in Sl…" and a profile's summary were cut at the column's width).
         line.TextWrapping = TextWrapping.Wrap;
@@ -269,7 +302,7 @@ public sealed class AppsPage : PageBase
         var icon = new Grid { Width = IconSide, Height = IconSide, VerticalAlignment = VerticalAlignment.Center, Children = { fallback } };
         if (profile.Site == null) _ = AppProfileFold.ShowIcon(icon, fallback, profile.App, IconSide);
         summary = Ui.Text(AppProfileFold.Summary(profile, _settings.CustomModes), TextRole.Detail, Sheet.SecondaryBrush);
-        var button = RowButton(RowContent(icon, Ui.Text(profile.Name, TextRole.RowTitle, Sheet.PrimaryBrush), summary, Chevron(open)));
+        var button = RowButton(RowContent(icon, Ui.Text(profile.Name, TextRole.RowTitle, Sheet.PrimaryBrush), summary, Chevron(open), beside: true));
         // The app's name and what it matches (its executable, a website's host) in the tooltip, as the fold's last row shows it quietly.
         ToolTipService.SetToolTip(button, $"{profile.Name} ({profile.Site ?? profile.App})");
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, profile.Name);
@@ -608,6 +641,8 @@ internal sealed class AppProfileFold : UserControl
     private readonly StackPanel _preferences;
     /// <summary>"Clean-up and layout ›" (WO-173): the strength and the layout, in words while it's closed.</summary>
     private readonly FoldGroup _line;
+    /// <summary>4.4: the strength and the layout on the line's right while it's closed.</summary>
+    private readonly TextBlock _lineValue = Ui.Text("", TextRole.Detail, Sheet.SecondaryBrush);
 
     private readonly Action<AppProfile> _changed;
 
@@ -716,7 +751,11 @@ internal sealed class AppProfileFold : UserControl
         // WO-173: the strength and the layout under one line, open from the start when the app has one of its own (never
         // hidden). A click anywhere on the line opens and closes it, as the chevron does.
         var lineHeader = new CardRow { Title = L("整理与排版", "Clean-up and layout") };
-        _line = new FoldGroup(lineHeader);
+        _lineValue.MaxLines = 1;
+        _lineValue.TextTrimming = TextTrimming.CharacterEllipsis;
+        _lineValue.VerticalAlignment = VerticalAlignment.Center;
+        _line = new FoldGroup(lineHeader, control: new ContentControl { Content = _lineValue, IsTabStop = false, VerticalAlignment = VerticalAlignment.Center });
+        _line.OpenChanged = _ => ShowLineValue();
         _line.UseSheetLook();
         _line.Add(_strengthRow);
         _line.Add(_layoutRow);
@@ -823,8 +862,19 @@ internal sealed class AppProfileFold : UserControl
         var caption = running is { } mode ? CantRunCaption(mode) : null;
         _strengthRow.Subtitle = caption;
         _layoutRow.Subtitle = caption;
-        _line.Summary = LineSummary(CleanUpLine(), _profile.Site != null);
+        // 4.4: the strength and the layout on the right; under a mode that runs, the fallback is a line under the title.
+        var said = LineSummary(CleanUpLine(), _profile.Site != null);
+        _lineUnder = running != null;
+        _line.Summary = _lineUnder ? said : null;
+        _line.Tip = _lineUnder ? null : said;
+        _lineValue.Text = said;
+        ShowLineValue();
     }
+
+    private bool _lineUnder;
+
+    private void ShowLineValue() =>
+        _lineValue.Visibility = !_lineUnder && !_line.IsOpen ? Visibility.Visible : Visibility.Collapsed;
 
     /// <summary>The preferences' title (WO-141: they go with the clean-up and with your modes).</summary>
     private static string PreferencesTitle(AppProfile profile) => profile.Site != null

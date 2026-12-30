@@ -67,8 +67,8 @@ public enum HomeLayout {
 }
 
 /// "Hold Fn and speak" (Home, the menu-bar panel): the sentence round the shortcut's keys, one plain space either side of
-/// them, none where both sides are CJK ("按住右 Alt 说话"); the key's weight alone marks it (4.5: a gap of `Space.s` beside
-/// it read as a double space). The same as Windows (`HoldLine`).
+/// them, CJK beside CJK too ("按住 右 Alt 说话": 4.5 dropped that one and the key ran into the word); the key's weight alone
+/// marks it (4.5: a gap of `Space.s` beside it read as a double space). The same as Windows (`HoldLine`).
 public enum HoldLine {
     public static func parts(lead: String, keys: [String], tail: String) -> (lead: String, key: String, tail: String) {
         let key = keys.joined(separator: " ")
@@ -77,8 +77,7 @@ public enum HoldLine {
 
     private static func gap(_ before: Character?, _ after: Character?) -> String {
         guard let before, let after, !before.isWhitespace, !after.isWhitespace else { return "" }
-        func cjk(_ c: Character) -> Bool { c.unicodeScalars.first.map { RowFit.isIdeographic($0.value) } ?? false }
-        return cjk(before) && cjk(after) ? "" : " "
+        return " "
     }
 }
 

@@ -58,8 +58,8 @@ public static class HomeLayout
 
 /// <summary>
 /// "Hold Right Alt and speak" (Home, the tray panel): the sentence round the shortcut's keys, one plain space either side
-/// of them, none where both sides are CJK ("按住右 Alt 说话"); the key's weight alone marks it (4.5: a gap of Space.S beside
-/// it read as a double space). The same as macOS (<c>HoldLine</c>).
+/// of them, CJK beside CJK too ("按住 右 Alt 说话": 4.5 dropped that one and the key ran into the word); the key's weight
+/// alone marks it (4.5: a gap of Space.S beside it read as a double space). The same as macOS (<c>HoldLine</c>).
 /// </summary>
 public static class HoldLine
 {
@@ -75,7 +75,7 @@ public static class HoldLine
     private static string Gap(System.Text.Rune? before, System.Text.Rune? after)
     {
         if (before is not { } b || after is not { } a || System.Text.Rune.IsWhiteSpace(b) || System.Text.Rune.IsWhiteSpace(a)) return "";
-        return RowFit.IsIdeographic(b.Value) && RowFit.IsIdeographic(a.Value) ? "" : " ";
+        return " ";
     }
 }
 

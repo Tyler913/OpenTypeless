@@ -142,7 +142,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Read now, off the main thread, so the Recording & text page has its microphone list the first time it opens.
         SystemStatus.shared.refresh()
         PriceStore.shared.refreshIfStale()
-        LaunchAtLogin.enableByDefaultOnce()
+        // Measuring on CI's runner (`IdleMeasure`): no login item there.
+        if IdleMeasure.file == nil { LaunchAtLogin.enableByDefaultOnce() }
         // Speech-to-text on this Mac: the spoken language's model is fetched now if it isn't there yet.
         if settings.speechEngine == .onDevice {
             let language = settings.sttLanguage
@@ -151,7 +152,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         updater.canInstallNow = { [weak self] in self?.controller.state == .idle }
-        updater.start()
+        // Nor an update check, which could install one.
+        if IdleMeasure.file == nil { updater.start() }
         // From a few seconds on, so the launch itself (the first window drawn) isn't reported.
         StallWatch.shared.start()
         // Launching reads every dictation (most of it decoded off the main thread and dropped) and draws the first window:
@@ -166,6 +168,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Sleep, wake, lock and unlock, and the audio devices coming and going, in the log.
         SystemEvents.start()
         Microphones.logChanges()
+
+        // Ready for the hotkey: how long that took from the process's start, and the memory then, in app.log.
+        let launch = IdleMeasure.sinceProcessStart
+        let launchMemory = MemoryUse.megabytes
+        if let launch, let launchMemory {
+            AppLog.info("launch", "ready \(Int((launch * 1000).rounded())) ms after the process started, memory \(launchMemory) MB")
+        }
+        if let file = IdleMeasure.file {
+            IdleMeasure.run(to: file, launch: launch, memory: launchMemory) { [weak self] in
+                self?.settingsWindow.show(page: .home, from: .launch)
+            }
+            return
+        }
 
         // The very first launch shows the guide, which asks for the microphone and Accessibility on its "Try it" step.
         if Onboarding.shouldShow(settings) {
@@ -212,6 +227,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// opentypeless:// links (see `AppLink`), and audio and video files opened with the app (Finder's Open With, or
     /// dropped on its icon): History offers to transcribe them.
     func application(_ application: NSApplication, open urls: [URL]) {
+        // AppKit may take the report's path on the command line for a file to open: nothing is, while measuring.
+        guard IdleMeasure.file == nil else { return }
         let links = urls.filter { $0.scheme?.lowercased() == AppLink.scheme }
         for url in links {
             if let link = AppLink(url.absoluteString) {

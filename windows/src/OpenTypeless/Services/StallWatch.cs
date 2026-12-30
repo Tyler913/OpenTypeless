@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.Runtime.InteropServices;
 using Microsoft.UI.Dispatching;
 using TypelessCore;
 
@@ -9,8 +10,12 @@ namespace OpenTypeless.Services;
 /// Notes in the log when the UI thread was blocked (docs/DESIGN.md §Diagnostics), so a report of "typing lagged" or "it
 /// froze" can be checked, as the macOS app does for its main thread.
 /// <para>
-/// A timer on the thread pool sends the UI thread a ping every 100 ms, one at a time. A ping that runs 250 ms or more
-/// after it was sent means the thread was blocked that long: <c>[perf] UI thread blocked 612 ms</c>. At most one line per
+/// A timer on the thread pool sends the UI thread a ping every 100 ms, one at a time, when the UI thread has run since the
+/// last look: a thread that hasn't used a cycle (<c>QueryThreadCycleTime</c>) since was waiting for messages, not blocked,
+/// and waking it for nothing ten times a second was most of the idle app's work. After a second of that the looks are
+/// every 500 ms, and the first ping after a quiet look counts from at most 100 ms back, as the ping a 100 ms timer would
+/// have sent. A ping that runs 250 ms or more after it was sent means the thread was blocked that long:
+/// <c>[perf] UI thread blocked 612 ms</c>. At most one line per
 /// 10 s; the stalls in between are counted into the next line (", 3 more since"). Only the time goes in, never text, a
 /// window title or an app name.
 /// </para>
@@ -52,6 +57,26 @@ public sealed class StallWatch
     /// suspended), not the UI thread: what's out then isn't a hang.
     /// </summary>
     private static readonly TimeSpan SleepGap = TimeSpan.FromSeconds(5);
+    /// <summary>How often the UI thread is looked at once it has been quiet for <see cref="QuietTicksBeforeSlow"/> looks.</summary>
+    private static readonly TimeSpan QuietInterval = TimeSpan.FromMilliseconds(500);
+    private const int QuietTicksBeforeSlow = 10;
+    /// <summary>
+    /// The cycles the dispatcher may still spend after a ping's answer has read the count (about half a millisecond):
+    /// within them, the next look takes the thread for quiet, else every ping would bring on the next.
+    /// </summary>
+    private const ulong AnswerSlack = 2_000_000;
+
+    [DllImport("kernel32.dll")]
+    private static extern uint GetCurrentThreadId();
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern nint OpenThread(uint access, [MarshalAs(UnmanagedType.Bool)] bool inherit, uint threadId);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool QueryThreadCycleTime(nint thread, out ulong cycles);
+
+    private const uint ThreadQueryLimitedInformation = 0x0800;
 
     /// <summary>Guards everything below.</summary>
     private readonly object _lock = new();
@@ -75,6 +100,14 @@ public sealed class StallWatch
     private long? _lastTick;
     /// <summary>The last "last responsive" refresh of the marker (a <see cref="Stopwatch"/> timestamp).</summary>
     private long? _lastHeartbeat;
+    /// <summary>The UI thread, to read its cycle count from the thread pool; 0 when it couldn't be opened (then every look pings).</summary>
+    private nint _uiThread;
+    /// <summary>The UI thread's cycle count at the last look, or at the last answer (<see cref="_afterAnswer"/>).</summary>
+    private ulong _cycles;
+    private bool _afterAnswer;
+    /// <summary>Looks in a row that found the UI thread quiet; from <see cref="QuietTicksBeforeSlow"/> on, they're slower.</summary>
+    private int _quietTicks;
+    private bool _slow;
 
     private StallWatch() { }
 
@@ -86,6 +119,8 @@ public sealed class StallWatch
         {
             if (_timer != null) return;
             _dispatcher = dispatcher;
+            // On the UI thread (App.OnLaunched): its own ID.
+            if (_uiThread == 0) _uiThread = OpenThread(ThreadQueryLimitedInformation, false, GetCurrentThreadId());
             _paused = false;
             Begin();
         }
@@ -98,6 +133,9 @@ public sealed class StallWatch
         _waiting = false;
         _hangLines = 0;
         _lastTick = null;
+        _quietTicks = 0;
+        _slow = false;
+        _afterAnswer = false;
         _timer = new System.Threading.Timer(_ => Tick(), null, StartDelay, Interval);
     }
 
@@ -150,6 +188,7 @@ public sealed class StallWatch
         {
             if (_timer == null || _dispatcher == null) return;
             var now = Stopwatch.GetTimestamp();
+            var previous = _lastTick;
             if (_lastTick is { } last && Stopwatch.GetElapsedTime(last, now) > SleepGap)
             {
                 // The timer itself stopped: whatever ping is out was waiting through that, not on a busy UI thread.
@@ -168,8 +207,34 @@ public sealed class StallWatch
             }
             else
             {
+                if (UiCycles() is { } cycles)
+                {
+                    var ran = cycles - _cycles > (_afterAnswer ? AnswerSlack : 0);
+                    _cycles = cycles;
+                    _afterAnswer = false;
+                    if (!ran)
+                    {
+                        // Waiting for messages since the last look: nothing to ping.
+                        if (++_quietTicks >= QuietTicksBeforeSlow && !_slow)
+                        {
+                            _slow = true;
+                            _timer.Change(QuietInterval, QuietInterval);
+                        }
+                        return;
+                    }
+                }
+                // From a quiet look, the ping a 100 ms timer would have sent: at most 100 ms back, never before that look.
+                var from = now;
+                if (_slow && previous is { } before)
+                    from = Math.Max(before, now - (long)(Interval.TotalSeconds * Stopwatch.Frequency));
+                if (_slow)
+                {
+                    _slow = false;
+                    _timer.Change(Interval, Interval);
+                }
+                _quietTicks = 0;
                 _waiting = true;
-                _sentAt = now;
+                _sentAt = from;
                 _hangLines = 0;
             }
             dispatcher = _dispatcher;
@@ -188,6 +253,9 @@ public sealed class StallWatch
         }
     }
 
+    /// <summary>The UI thread's cycle count so far; null when it can't be read.</summary>
+    private ulong? UiCycles() => _uiThread != 0 && QueryThreadCycleTime(_uiThread, out var cycles) ? cycles : null;
+
     /// <summary>On the UI thread: the ping ran <paramref name="blocked"/> after it was sent. Only queues a log line.</summary>
     private void Answered(TimeSpan blocked, int generation)
     {
@@ -198,6 +266,12 @@ public sealed class StallWatch
             // A ping from before a pause: the resume has already started a new round.
             if (generation != _generation) return;
             _waiting = false;
+            // What the thread has run so far, this ping included: the next look sees whether it ran again.
+            if (UiCycles() is { } cycles)
+            {
+                _cycles = cycles;
+                _afterAnswer = true;
+            }
             var now = Stopwatch.GetTimestamp();
             if (_lastHeartbeat is not { } beat || Stopwatch.GetElapsedTime(beat, now) >= Diagnostics.HeartbeatInterval)
             {

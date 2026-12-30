@@ -182,7 +182,8 @@ public partial class App : Application
         LaunchAtLogin.RefreshPathIfRegistered();
         if (!LaunchAtLogin.IsDevelopmentBuild) InstallerRegistration.SyncVersion(Updater.Shared.CurrentVersion.ToString());
         LinkProtocol.Register();
-        LaunchAtLogin.EnableByDefaultOnce(_settings);
+        // Measuring on CI's runner (IdleMeasure): no login entry there.
+        if (Program.IdleMeasureFile == null) LaunchAtLogin.EnableByDefaultOnce(_settings);
         _ = UsageStore.Shared; // counts the dictations History already has, the first time
         // History's records and the usage ledger still waiting to be written when the process ends some other way than
         // Quit (Quit and Windows ending the session flush them first).
@@ -198,12 +199,23 @@ public partial class App : Application
         PriceStore.Shared.RefreshIfStale();
         Updater.Shared.CanInstallNow = () => _controller.State == TypelessCore.SessionPhase.Idle;
         Updater.Shared.Quit = Quit;
-        Updater.Shared.Start();
+        // Nor an update check, which could install one.
+        if (Program.IdleMeasureFile == null) Updater.Shared.Start();
         // From a few seconds on, so the launch itself (the first window drawn) isn't reported.
         StallWatch.Shared.Start(dispatcher);
         // Launching touches far more than waiting for the hotkey needs (the history read, the first window): given back
         // once the app has settled, if nothing is open by then.
         ScheduleIdleTrim();
+
+        // Ready for the hotkey: how long that took from the process's start, and the memory then, in app.log.
+        var launch = IdleMeasure.SinceProcessStart();
+        var launchMemory = MemoryUse.Now();
+        AppLog.Info("launch", $"ready {launch.TotalMilliseconds:F0} ms after the process started, memory {launchMemory.WorkingSet} MB working set, {launchMemory.Private} MB private");
+        if (Program.IdleMeasureFile is { } idleFile)
+        {
+            _ = IdleMeasure.Run(idleFile, launch, launchMemory, () => ShowSettings(SettingsPage.Home, SettingsOpenSource.Launch), Quit);
+            return;
+        }
 
         // The very first launch shows the guide; it marks itself as seen as soon as it appears.
         if (Onboarding.ShouldShow(_settings))

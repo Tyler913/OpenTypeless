@@ -3014,6 +3014,29 @@ class MeasurementChecks(unittest.TestCase):
         self.assertEqual(run_measurements.memory_note(windows),
                          "Memory: no window yet 100.0 MB working set, 80.0 MB private; released 100.0 MB working set, 80.0 MB private.")
 
+    def test_the_launch_and_the_idle_app_are_told(self):
+        mac = {"history": 5000, "launch_ms": 812.4, "launch_memory": 41.25,
+               "background": {"seconds": 60.0, "cpu_seconds": 0.12, "interrupt_wakeups": 310, "idle_wakeups": 12, "memory": 41.0},
+               "settings_open": {"seconds": 60.0, "cpu_seconds": 0.6, "interrupt_wakeups": 900, "idle_wakeups": 40, "memory": 120.0}}
+        times, notes = run_measurements.read_idle(mac)
+        self.assertEqual(times, {"launch": [812.4]})
+        self.assertEqual(notes, [
+            "Launch: ready for the hotkey 812 ms after the process started, memory 41.2 MB.",
+            "Idle 60 s in the background, no window: 0.120 s of CPU (0.20 %), 310 wakeups (5.2/s), 12 out of idle; memory 41.0 MB.",
+            "Idle 60 s with Settings open on Home: 0.600 s of CPU (1.00 %), 900 wakeups (15.0/s), 40 out of idle; memory 120.0 MB.",
+        ])
+        windows = {"history": 5000, "launch_ms": 1500.0, "launch_memory": {"working_set": 90.0, "private": 70.0},
+                   "background": {"seconds": 60.0, "cpu_seconds": 0.3, "working_set": 80.0, "private": 60.0}}
+        self.assertEqual(run_measurements.read_idle(windows)[1], [
+            "Launch: ready for the hotkey 1500 ms after the process started, memory 90.0 MB working set, 70.0 MB private.",
+            "Idle 60 s in the background, no window: 0.300 s of CPU (0.50 %); memory 80.0 MB working set, 60.0 MB private.",
+        ])
+        with self.assertRaises(ValueError):
+            run_measurements.read_idle(mac | {"history": 200})
+        # Told in the table, without a budget.
+        rows, failed, told = run_measurements.judge("windows", times, json.loads(run_measurements.BUDGETS.read_text(encoding="utf-8")))
+        self.assertIn("for information", [row for row in rows if row[0].startswith("Launch")][0])
+
     def test_a_windows_times_are_told_in_their_parts(self):
         runs = [{"Total": 10.0 + run, "Build": 6.0, "Layout": 3.0, "Frame": 1.0 + run, "Paused": 0.0, "Full": 0} for run in range(9)]
         runs.append({"Total": 300.0, "Build": 7.0, "Layout": 290.0, "Frame": 3.0, "Paused": 280.0, "Full": 1})
@@ -3059,15 +3082,16 @@ class MeasurementChecks(unittest.TestCase):
             step = step[:step.index("\n\n")]
             self.assertIn(f"run_measurements.py {name} ", step)
             self.assertIn(f"matrix.arch == '{arch}'", step)
-            self.assertIn("timeout-minutes: 6\n", step)
+            self.assertIn("timeout-minutes: 10\n", step)
             self.assertIn(f"name: measurements-{name}-", workflow)
-        # A hang of both still ends before the step's six minutes.
-        self.assertLess(run_measurements.DICTATION_TIMEOUT + run_measurements.UI_TIMEOUT, 330)
+        # A hang of all three still ends before the step's ten minutes.
+        self.assertLess(run_measurements.DICTATION_TIMEOUT + run_measurements.UI_TIMEOUT + run_measurements.IDLE_TIMEOUT, 570)
 
     def test_both_apps_have_what_is_run(self):
         for path, flags in (("macos/Sources/OpenTypeless/main.swift", ("--measure-dictation", "--runs", "--measure-ui")),
+                            ("macos/Sources/OpenTypeless/UIMeasure.swift", ("--measure-idle",)),
                             ("windows/src/OpenTypeless.Cli/Program.cs", ("--measure-dictation", "--runs")),
-                            ("windows/src/OpenTypeless/Program.cs", ("--measure-ui",))):
+                            ("windows/src/OpenTypeless/Program.cs", ("--measure-ui", "--measure-idle"))):
             source = (ROOT / path).read_text(encoding="utf-8")
             for flag in flags:
                 self.assertIn(f'"{flag}"', source, path)

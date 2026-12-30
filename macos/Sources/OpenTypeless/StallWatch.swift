@@ -5,8 +5,12 @@ import TypelessCore
 /// "it froze" can be checked: the hotkey's event tap runs on the main thread, so every key on the Mac waits while it's
 /// busy.
 ///
-/// A timer on a background queue sends the main thread a ping every 100 ms, one at a time. A ping that runs 250 ms or
-/// more after it was sent means the thread was blocked that long: `[perf] main thread blocked 612 ms`. At most one line
+/// A timer on a background queue sends the main thread a ping every 100 ms, one at a time, while the main thread is awake:
+/// a run-loop observer parks the timer as the thread goes to wait for events and starts it again as the thread wakes. A
+/// thread that waits isn't blocked, and an idle menu-bar app's main thread waits nearly all the time, so it isn't woken
+/// ten times a second for nothing (it was most of the idle app's wakeups). A ping that runs 250 ms or more after it was
+/// sent means the thread was blocked that long: `[perf] main thread blocked 612 ms`. The first ping after a wake counts
+/// from the wake (at most one interval back), as a ping sent then would have. At most one line
 /// per 10 s; the stalls in between are counted into the next line (", 3 more since"). Only the time goes in, never text,
 /// a window title or an app name.
 ///
@@ -14,7 +18,8 @@ import TypelessCore
 /// main thread: `[perf] main thread not responding for 2 s (doing: audio.start for 2 s)` at 2 s, 10 s, 30 s and every
 /// 60 s after (`Diagnostics.hangLineDue`), with the main thread's breadcrumb (`AppLog.step`), so a hang that ends in a
 /// force-quit still leaves where it was stuck. Its "blocked" line follows if it ever comes back, however long that took.
-/// Each answer also refreshes the unclean-exit marker's "last responsive" time, at most every 30 s (`AppLog.responsive`).
+/// Each answer also refreshes the unclean-exit marker's "last responsive" time, at most every 30 s (`AppLog.responsive`),
+/// and so does the main thread going to wait, which only a responsive thread does.
 ///
 /// Started a few seconds after launch, so the launch itself isn't reported; never in the UI snapshots (they don't launch
 /// the app delegate); stopped at quit. Paused while the Mac sleeps (`NSWorkspace`'s `willSleepNotification` until its
@@ -64,6 +69,18 @@ final class StallWatch: @unchecked Sendable {
     private var lastTick: TimeInterval?
     /// The last "last responsive" refresh of the marker (system uptime).
     private var lastHeartbeat: TimeInterval?
+
+    /// What the main thread's run-loop observer and `queue` share, under `gate`: the timer, whether it's parked while the
+    /// main thread waits, when it may first tick, and when the main thread last woke (for the first ping after it).
+    private let gate = NSLock()
+    private var armed: DispatchSourceTimer?
+    private var parked = false
+    private var startsAt = DispatchTime.now()
+    private var wokeAt: TimeInterval?
+    /// The observer of the main run loop's waits and wakes, and the last refresh of the marker made as it waits. Only
+    /// touched on the main thread.
+    private var runLoopObserver: CFRunLoopObserver?
+    private var waitHeartbeat: TimeInterval?
     /// The sleep and wake observers on `NSWorkspace`'s own notification centre (its notifications aren't posted to the
     /// default one). Only touched on the main thread.
     private var observers: [NSObjectProtocol] = []
@@ -83,6 +100,14 @@ final class StallWatch: @unchecked Sendable {
                 },
             ]
         }
+        if runLoopObserver == nil {
+            let activities = CFRunLoopActivity.afterWaiting.rawValue | CFRunLoopActivity.beforeWaiting.rawValue
+            let observer = CFRunLoopObserverCreateWithHandler(nil, activities, true, 0) { [weak self] _, activity in
+                if activity == .afterWaiting { self?.mainWoke() } else { self?.mainWaits() }
+            }
+            CFRunLoopAddObserver(CFRunLoopGetMain(), observer, .commonModes)
+            runLoopObserver = observer
+        }
         queue.async {
             guard self.timer == nil else { return }
             self.paused = false
@@ -96,9 +121,15 @@ final class StallWatch: @unchecked Sendable {
         let center = NSWorkspace.shared.notificationCenter
         observers.forEach { center.removeObserver($0) }
         observers = []
+        if let runLoopObserver {
+            CFRunLoopRemoveObserver(CFRunLoopGetMain(), runLoopObserver, .commonModes)
+            CFRunLoopObserverInvalidate(runLoopObserver)
+        }
+        runLoopObserver = nil
         queue.sync {
             timer?.cancel()
             timer = nil
+            disarm()
             paused = false
         }
     }
@@ -109,6 +140,7 @@ final class StallWatch: @unchecked Sendable {
             guard let timer = self.timer else { return }
             timer.cancel()
             self.timer = nil
+            self.disarm()
             self.paused = true
             self.hangLines = 0
         }
@@ -132,10 +164,52 @@ final class StallWatch: @unchecked Sendable {
         let timer = DispatchSource.makeTimerSource(queue: queue)
         // A ping measures from when it is sent, so the leeway costs no accuracy: it lets the system run these ten wakes a
         // second together with others it has due, which matters for a menu-bar app that otherwise sits still all day.
-        timer.schedule(deadline: .now() + Self.startDelay, repeating: Self.interval, leeway: Self.leeway)
+        let startsAt = DispatchTime.now() + Self.startDelay
+        timer.schedule(deadline: startsAt, repeating: Self.interval, leeway: Self.leeway)
         timer.setEventHandler { [weak self] in self?.tick() }
         self.timer = timer
+        gate.lock()
+        armed = timer
+        parked = false
+        self.startsAt = startsAt
+        wokeAt = nil
+        gate.unlock()
         timer.resume()
+    }
+
+    /// On `queue`: the timer is gone (cancelled by `pause` or `stop`); the observer leaves it be.
+    private func disarm() {
+        gate.lock()
+        armed = nil
+        parked = false
+        wokeAt = nil
+        gate.unlock()
+    }
+
+    /// On the main thread, as it wakes: the timer runs again, from an interval on (or from `startDelay` after the start).
+    private func mainWoke() {
+        let now = ProcessInfo.processInfo.systemUptime
+        gate.lock()
+        defer { gate.unlock() }
+        guard let armed, parked else { return }
+        parked = false
+        wokeAt = now
+        armed.schedule(deadline: max(DispatchTime.now() + Self.interval, startsAt), repeating: Self.interval, leeway: Self.leeway)
+    }
+
+    /// On the main thread, as it goes to wait for events: no pings until it wakes. The thread is responsive, so the
+    /// marker's "last responsive" time is refreshed too, at most every 30 s.
+    private func mainWaits() {
+        let now = ProcessInfo.processInfo.systemUptime
+        if waitHeartbeat.map({ now - $0 >= Diagnostics.heartbeatInterval }) ?? true {
+            waitHeartbeat = now
+            AppLog.responsive()
+        }
+        gate.lock()
+        defer { gate.unlock() }
+        guard let armed, !parked else { return }
+        parked = true
+        armed.schedule(deadline: .distantFuture, repeating: .never)
     }
 
     /// On `queue`: pings the main thread, unless the last ping hasn't run yet: then it's still blocked, measured when the
@@ -143,7 +217,17 @@ final class StallWatch: @unchecked Sendable {
     private func tick() {
         let now = ProcessInfo.processInfo.systemUptime
         defer { lastTick = now }
-        if let lastTick, now - lastTick > Self.sleepGap {
+        gate.lock()
+        let woke = wokeAt
+        wokeAt = nil
+        gate.unlock()
+        if woke != nil {
+            // The first tick since the main thread woke: the timer was parked while it waited, so the gap since the last
+            // tick is no sleep, and a ping out from before the wait (it can't be: a waiting thread has run it) is dropped.
+            if waiting { generation += 1 }
+            waiting = false
+            hangLines = 0
+        } else if let lastTick, now - lastTick > Self.sleepGap {
             // The timer itself stopped: whatever ping is out was waiting through that, not on a busy main thread.
             generation += 1
             waiting = false
@@ -158,12 +242,14 @@ final class StallWatch: @unchecked Sendable {
                                                        stepSeconds: step?.seconds))
             return
         }
+        // Right after a wake, from the wake, as the ping the parked timer didn't send would have (at most one interval back).
+        let from = woke.map { max($0, now - Self.interval) } ?? now
         waiting = true
-        sentAt = now
+        sentAt = from
         hangLines = 0
         let generation = self.generation
         DispatchQueue.main.async { [weak self] in
-            let blocked = ProcessInfo.processInfo.systemUptime - now
+            let blocked = ProcessInfo.processInfo.systemUptime - from
             self?.queue.async { self?.answered(blocked: blocked, generation: generation) }
         }
     }

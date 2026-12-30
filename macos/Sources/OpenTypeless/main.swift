@@ -51,7 +51,9 @@ if CommandLine.arguments.contains("--eval-polish") {
 let app = NSApplication.shared
 
 if let index = CommandLine.arguments.firstIndex(of: "--snapshot-ui"), CommandLine.arguments.count > index + 1 {
-    app.setActivationPolicy(.accessory)
+    // `OpenTypeless --measure-idle <file.json>` launches as usual and measures the launch and the idle app (see `IdleMeasure`):
+// the app delegate reads the flag.
+app.setActivationPolicy(.accessory)
     do {
         try MainActor.assumeIsolated { try UISnapshots.run(outputDirectory: CommandLine.arguments[index + 1]) }
         exit(0)
@@ -67,6 +69,8 @@ if let index = CommandLine.arguments.firstIndex(of: "--measure-ui"), CommandLine
     exit(MainActor.assumeIsolated { UIMeasure.run(file: file) })
 }
 
+// `OpenTypeless --measure-idle <file.json>` launches as usual and measures the launch and the idle app (see `IdleMeasure`):
+// the app delegate reads the flag.
 app.setActivationPolicy(.accessory)
 let delegate = MainActor.assumeIsolated { AppDelegate() }
 app.delegate = delegate

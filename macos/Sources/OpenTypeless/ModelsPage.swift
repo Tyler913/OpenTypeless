@@ -8,9 +8,9 @@ import UniformTypeIdentifiers
 
 // MARK: - Models
 
-/// The two steps on top of AI providers (WO-100; the Models page before). On the stage (4.0) the way from your voice to the
-/// cursor with the model of each step on it (`ModelFlow`: the maker's mark, the model's short name, its step and provider,
-/// Change opening the picker); under it a section for each step's everyday settings, everything else (hosts, prices to enter,
+/// The two steps on top of AI providers (WO-100; the Models page before). On top the two steps as plain rows (`ModelFlow`,
+/// 4.4: the step, the model's short name and its provider, Change opening the picker); under it a section for each step's
+/// everyday settings, everything else (hosts, prices to enter,
 /// speech's backup, offline recognition) folded under the step's More options, whose line says what they are. The providers
 /// the steps use without a key are asked for theirs in a banner above the stage (`MissingKeysBanner`). Providers and Spending
 /// follow (`AIProvidersPage`).
@@ -43,6 +43,7 @@ struct ModelsPage: View {
             MissingKeysBanner(settings: settings)
             ModelFlow {
                 speechCard
+            } cleanUp: {
                 cleanUpCard
             }
             SheetPairs {
@@ -108,31 +109,26 @@ struct ModelsPage: View {
     @ViewBuilder private var speechCard: some View {
         if settings.speechEngine == .onDevice {
             // On-device is an engine beside the providers: no model to change, no key, price or backup.
-            FlowCard(section: Self.speechTitle, name: L("设备端", "On-device"), detail: Self.speechTitle) {
-                SymbolMark(symbol: "laptopcomputer")
-            } trailing: {
+            FlowCard(section: Self.speechTitle, name: L("设备端", "On-device"), detail: "") {
                 EmptyView()
             }
         } else {
             FlowCard(section: Self.speechTitle, row: Self.modelTitle, name: Self.shortName(settings.sttModel, settings.sttProvider),
-                     detail: "\(Self.speechTitle)\u{00A0}· \(settings.sttProvider.displayName)", help: speechModelHelp) {
-                ProviderMark.view(model: settings.sttModel, provider: settings.sttProvider, size: StepMetrics.markSide)
-            } trailing: {
+                     detail: settings.sttProvider.displayName, help: speechModelHelp,
+                     missingKey: !settings.isConfigured(settings.sttProvider)) {
                 ModelChange(provider: settings.sttProvider, options: ProviderID.allCases.filter(\.supportsSTT),
                             settings: settings, model: $settings.sttModel, models: sttModels, speech: true) { settings.selectSTTProvider($0) }
             }
         }
     }
 
-    /// The model stays in view while clean-up is off (keeping its value), and says so under its name.
+    /// The model stays in view while clean-up is off (keeping its value), and says so beside its name.
     private var cleanUpCard: some View {
         let state = settings.polishEnabled ? settings.polishProvider.displayName : PolishStrength.off.displayName
         return FlowCard(section: Self.cleanUpTitle, row: Self.modelTitle,
                         name: Self.shortName(settings.polishModel, settings.polishProvider),
-                        detail: "\(Self.cleanUpTitle)\u{00A0}· \(state)", help: cleanUpModelHelp) {
-            ProviderMark.view(model: settings.polishModel, provider: settings.polishProvider, size: StepMetrics.markSide)
-                .opacity(settings.polishEnabled ? 1 : 0.5)
-        } trailing: {
+                        detail: state, help: cleanUpModelHelp,
+                        missingKey: settings.polishEnabled && !settings.isConfigured(settings.polishProvider)) {
             ModelChange(provider: settings.polishProvider, options: ProviderID.allCases.filter(\.supportsChat),
                         settings: settings, model: $settings.polishModel, models: chatModels) { settings.selectPolishProvider($0) }
         }
@@ -424,11 +420,6 @@ struct ModelsPage: View {
 
 // MARK: A step's model (round 11 §4)
 
-private enum StepMetrics {
-    /// A step's mark: a provider's monogram, or a symbol on the control fill.
-    static let markSide: CGFloat = 28
-}
-
 /// The backup of clean-up as its row's pop-up: none, or the model it uses, and a way to choose another (its provider and
 /// its model stand under More options, which that opens).
 private struct BackupMenu: View {
@@ -491,20 +482,6 @@ private struct ModelChange: View {
                     }
                 }
             }
-    }
-}
-
-/// A step's mark when it isn't a provider's: a symbol on the sheet's control fill, the size of a provider's mark.
-private struct SymbolMark: View {
-    let symbol: String
-
-    var body: some View {
-        Image(systemName: symbol)
-            .font(.icon(IconSize.medium))
-            .foregroundStyle(Sheet.secondary)
-            .frame(width: StepMetrics.markSide, height: StepMetrics.markSide)
-            .background(ControlSurface(radius: Radius.tile))
-            .accessibilityHidden(true)
     }
 }
 

@@ -281,8 +281,10 @@ public sealed class OnboardingWindow : Window
                 break;
             case OnboardingStep.TryIt:
                 // One way on (WO-193): a Skip beside it did the same.
-                buttons.Children.Add(PrimaryButton(NeedsKey ? L("跳过试用", "Skip this step") : L("继续", "Continue"),
-                                                   () => Go(OnboardingStep.Done)));
+                // Skipping isn't the default: with no key, Add a key above is (4.3), as macOS'.
+                buttons.Children.Add(NeedsKey
+                    ? SecondaryButton(L("跳过试用", "Skip this step"), () => Go(OnboardingStep.Done))
+                    : PrimaryButton(L("继续", "Continue"), () => Go(OnboardingStep.Done)));
                 break;
             default:
                 buttons.Children.Add(PrimaryButton(L("开始使用", "Start dictating"), Close));
@@ -395,31 +397,25 @@ public sealed class OnboardingWindow : Window
             L("录音会用自己的 API Key 发给所选服务商转写和整理。推荐 OpenRouter：一个 Key 同时用于两步。",
               "Recordings go to the chosen provider, with your own API key. OpenRouter is recommended: one key covers both transcription and clean-up.")));
 
-        // The providers, recommended first, and last on-device recognition: no key at all. Five equal tiles; a name too
-        // long for one line takes two, and the others grow with it. One choice of five, so a RadioButtons group: the
-        // arrow keys move the choice, Tab enters and leaves the group once, and Narrator says "OpenRouter, Recommended,
-        // selected, 1 of 5".
+        // The providers, recommended first, and last on-device recognition: no key at all. A plain radio list, one line a
+        // provider (4.4: was a row of tiles with a ring). One choice of five, so a RadioButtons group: the arrow keys move
+        // the choice, Tab enters and leaves the group once, and Narrator says "OpenRouter, Recommended, selected, 1 of 5".
         var count = Onboarding.Providers.Length + 1;
         var tiles = new List<RadioButton>();
         for (var i = 0; i < Onboarding.Providers.Length; i++)
         {
             var id = Onboarding.Providers[i];
             tiles.Add(ProviderTile(id, id == ProviderId.SiliconFlow ? L("硅基流动", "SiliconFlow") : id.DisplayName(),
-                                   id == ProviderId.OpenRouter ? L("推荐", "Recommended") : null,
-                                   selected: !_onDevice && id == _provider, i, count));
+                                   id == ProviderId.OpenRouter ? L("推荐", "Recommended") : null, i, count));
         }
-        tiles.Add(ProviderTile(null, L("本机", "On-device"), L("不用 Key", "No key"), selected: _onDevice, count - 1, count));
+        tiles.Add(ProviderTile(null, L("本机", "On-device"), L("不用 Key", "No key"), count - 1, count));
         var chosen = _onDevice ? count - 1 : Math.Max(0, Array.IndexOf(Onboarding.Providers, _provider));
-        var choices = new RadioButtons { MaxColumns = count, HorizontalAlignment = HorizontalAlignment.Stretch };
+        var choices = new RadioButtons { MaxColumns = 1, HorizontalAlignment = HorizontalAlignment.Stretch };
         // No room for the empty header above the tiles.
         choices.Resources["RadioButtonsTopHeaderMargin"] = new Thickness(0);
         foreach (var tile in tiles) choices.Items.Add(tile);
         choices.SelectedIndex = chosen;
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(choices, L("连接服务商", "Connect a provider"));
-        // The group's own layout fills columns first and wraps a column that doesn't fit by a hair: in 2.9.0 that put
-        // OpenAI on a row of its own, under OpenRouter (WO-18). TileRow lays the tiles out instead: one row, always, in
-        // the order above, as wide as the key card.
-        choices.Loaded += (_, _) => TileRow.Install(choices);
         // Choosing again with the keyboard keeps the focus on the group after the step is drawn anew.
         var focusChoice = _focusProviderChoice;
         _focusProviderChoice = false;
@@ -543,91 +539,42 @@ public sealed class OnboardingWindow : Window
     }
 
     /// <summary>
-    /// A choice on the provider step (round 9 §4.11): the provider's monogram (32, on its hue; a shield on the neutral tile for
-    /// On-device), the name and a line under it (a no-break space keeps the height when there's none), on the card's
-    /// fill, about 104 × 72. Chosen, it gets a 2 px ink ring and its line turns ink; the fill stays. A radio button in a
-    /// <see cref="RadioButtons"/> group, so Narrator hears a selection ("selected, 1 of 5"); it's re-templated to the bare
-    /// card (no circle, no accent slab), and the look follows <paramref name="selected"/>, as the step is drawn anew on
-    /// every choice.
+    /// A choice on the provider step (4.4): a radio button, the system's own, with the provider's logo, its name and a short
+    /// secondary word after it ("Recommended", "No key"). In a <see cref="RadioButtons"/> group, so Narrator hears a
+    /// selection ("selected, 1 of 5").
     /// </summary>
-    private static RadioButton ProviderTile(ProviderId? provider, string name, string? caption, bool selected, int index, int count)
+    private static RadioButton ProviderTile(ProviderId? provider, string name, string? caption, int index, int count)
     {
-        FrameworkElement mark;
-        if (provider is { } id)
+        var shield = Ui.Icon(Glyphs.Shield, IconSize.Medium, Ui.Secondary);
+        shield.HorizontalAlignment = HorizontalAlignment.Center;
+        shield.VerticalAlignment = VerticalAlignment.Center;
+        FrameworkElement mark = provider is { } id
+            ? ProviderMark.Make(id, ProviderMarkSide)
+            : new Border { Width = ProviderMarkSide, Height = ProviderMarkSide, Child = shield };
+        mark.VerticalAlignment = VerticalAlignment.Center;
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(mark, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+        var title = Ui.Text(name, TextRole.Body);
+        title.VerticalAlignment = VerticalAlignment.Center;
+        var line = Ui.Text(caption ?? "", TextRole.Caption, Ui.Secondary);
+        line.VerticalAlignment = VerticalAlignment.Center;
+        var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S, Children = { mark, title } };
+        if (caption != null) content.Children.Add(line);
+        var choice = new RadioButton
         {
-            mark = ProviderMark.Make(id, ProviderMarkSide);
-        }
-        else
-        {
-            var shield = Ui.Icon(Glyphs.Shield, IconSize.Medium, Ui.Secondary);
-            shield.HorizontalAlignment = HorizontalAlignment.Center;
-            shield.VerticalAlignment = VerticalAlignment.Center;
-            var neutral = new Border
-            {
-                Width = ProviderMarkSide,
-                Height = ProviderMarkSide,
-                CornerRadius = new CornerRadius(Radius.Tile),
-                Child = shield,
-            };
-            neutral.Loaded += (_, _) => neutral.Background = Brand.TileBrush(Brand.ThemeOf(neutral));
-            neutral.ActualThemeChanged += (_, _) => neutral.Background = Brand.TileBrush(Brand.ThemeOf(neutral));
-            mark = neutral;
-        }
-        mark.HorizontalAlignment = HorizontalAlignment.Center;
-        mark.Margin = new Thickness(0, 0, 0, Space.XS);
-        var title = Centered(Ui.Text(name, TextRole.Headline, wrap: true));
-        title.MaxLines = 2;
-        var line = Centered(Ui.Text(caption ?? "\u00A0", TextRole.Caption, foreground: selected ? Brand.InkBrush : Ui.Secondary));
-        line.MaxLines = 1;
-        line.TextTrimming = TextTrimming.CharacterEllipsis;
-        var fill = Palette.Theme("CardBackgroundFillColorDefaultBrush");
-        var hover = Palette.Theme("ControlFillColorSecondaryBrush");
-        var ring = selected ? Brand.InkBrush : Palette.Theme("CardStrokeColorDefaultBrush");
-        // The 2 px ring takes a pixel more of the edge, so the padding gives one back and the text doesn't move.
-        var edge = selected ? 2 : 1;
-        var tile = new RadioButton
-        {
-            Template = TileTemplate(),
             HorizontalAlignment = HorizontalAlignment.Stretch,
-            VerticalAlignment = VerticalAlignment.Stretch,
-            HorizontalContentAlignment = HorizontalAlignment.Center,
-            VerticalContentAlignment = VerticalAlignment.Center,
-            Padding = new Thickness(Space.XS + 1 - edge, Space.S + 1 - edge, Space.XS + 1 - edge, Space.S + 1 - edge),
             MinWidth = 0,
-            MinHeight = ProviderTileMinHeight,
-            CornerRadius = new CornerRadius(Radius.KeycapLarge),
-            Background = fill,
-            BorderBrush = ring,
-            BorderThickness = new Thickness(edge),
-            Foreground = Ui.Primary,
-            Content = new StackPanel { Spacing = 2, Children = { mark, title, line } },
+            MinHeight = ProviderRowMinHeight,
+            Content = content,
         };
-        tile.PointerEntered += (_, _) => tile.Background = hover;
-        tile.PointerExited += (_, _) => tile.Background = fill;
-        tile.PointerCaptureLost += (_, _) => tile.Background = fill;
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(tile, caption == null ? name : $"{name}, {caption}");
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetPositionInSet(tile, index + 1);
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetSizeOfSet(tile, count);
-        return tile;
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(choice, caption == null ? name : $"{name}, {caption}");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetPositionInSet(choice, index + 1);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetSizeOfSet(choice, count);
+        return choice;
     }
 
-    /// <summary>A provider tile's monogram, and the least a tile is tall (round 9 §4.11: 104 × 72).</summary>
-    private const double ProviderMarkSide = 32;
-    private const double ProviderTileMinHeight = 72;
-
-    /// <summary>
-    /// The tile's template: the border and the content, nothing else. A radio button's circle and checked glyph are
-    /// left out; the focus rectangle is the system's, drawn outside the template.
-    /// </summary>
-    private static ControlTemplate TileTemplate() => (ControlTemplate)Microsoft.UI.Xaml.Markup.XamlReader.Load(
-        "<ControlTemplate xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" TargetType=\"RadioButton\">" +
-        "<Border Background=\"{TemplateBinding Background}\" BorderBrush=\"{TemplateBinding BorderBrush}\"" +
-        " BorderThickness=\"{TemplateBinding BorderThickness}\" CornerRadius=\"{TemplateBinding CornerRadius}\"" +
-        " Padding=\"{TemplateBinding Padding}\">" +
-        "<ContentPresenter Content=\"{TemplateBinding Content}\" Foreground=\"{TemplateBinding Foreground}\"" +
-        " HorizontalAlignment=\"{TemplateBinding HorizontalContentAlignment}\"" +
-        " VerticalAlignment=\"{TemplateBinding VerticalContentAlignment}\"/>" +
-        "</Border></ControlTemplate>");
+    /// <summary>A provider's logo on its row, and the least a row is tall.</summary>
+    private const double ProviderMarkSide = 24;
+    private const double ProviderRowMinHeight = 28;
 
     /// <summary>What on-device recognition is, in place of the key and models when its chip is chosen.</summary>
     private static FrameworkElement OnDeviceCard()
@@ -1148,99 +1095,6 @@ internal sealed class HeldKey : UserControl
             _keys.Opacity = value ? 0.75 : 1;
             _keys.RenderTransform = value ? new TranslateTransform { Y = 1 } : null;
         }
-    }
-}
-
-/// <summary>
-/// The provider tiles' layout, in place of the <see cref="RadioButtons"/> group's own: every tile on one row, in order, the
-/// row as wide as the group (the key card under it). The group keeps everything else: one tab stop, the arrow keys,
-/// "selected, 1 of 5". Each tile is a whole number of physical pixels wide, and they differ by a pixel at most (see
-/// <see cref="Widths"/>), so the row can neither run past the card's edge nor stop short of it. The tiles are all as tall
-/// as the tallest, so a name that takes two lines makes the whole row grow.
-/// </summary>
-internal sealed class TileRow : NonVirtualizingLayout
-{
-    /// <summary>The gap between tiles.</summary>
-    private const double Gap = Space.S;
-
-    private readonly FrameworkElement _owner;
-    private double[] _widths = [];
-    private double _height;
-
-    private TileRow(FrameworkElement owner) => _owner = owner;
-
-    /// <summary>Lays <paramref name="group"/>'s items out on one row (its template's repeater, once it's loaded).</summary>
-    public static void Install(RadioButtons group)
-    {
-        if (Repeater(group) is { } repeater && repeater.Layout is not TileRow) repeater.Layout = new TileRow(group);
-    }
-
-    private static ItemsRepeater? Repeater(DependencyObject parent)
-    {
-        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
-        {
-            var child = VisualTreeHelper.GetChild(parent, i);
-            if (child is ItemsRepeater repeater) return repeater;
-            if (Repeater(child) is { } found) return found;
-        }
-        return null;
-    }
-
-    /// <summary>
-    /// <paramref name="count"/> widths for a row <paramref name="width"/> DIPs wide with <see cref="Gap"/> between them, at
-    /// <paramref name="scale"/> physical pixels per DIP. Each is floor((width − gaps) · scale / count) whole pixels; the
-    /// pixels left over (fewer than <paramref name="count"/>) go one each to the last tiles, and the last tile also takes
-    /// any part of a pixel, so the widths add up to the row exactly and differ by a pixel at most.
-    /// </summary>
-    internal static double[] Widths(double width, int count, double scale)
-    {
-        if (count <= 0) return [];
-        var room = Math.Max(0, width - Gap * (count - 1));
-        var pixels = room * scale;
-        // A hair of tolerance, so 504 · 1.25 / 5 = 126 can't floor to 125 by rounding error.
-        var each = Math.Floor(pixels / count + 1e-6);
-        var extra = (int)Math.Clamp(Math.Floor(pixels - each * count + 1e-6), 0, count - 1);
-        var widths = new double[count];
-        for (var i = 0; i < count - 1; i++) widths[i] = (each + (i >= count - extra ? 1 : 0)) / scale;
-        widths[count - 1] = Math.Max(0, room - widths.Take(count - 1).Sum());
-        return widths;
-    }
-
-    protected override Windows.Foundation.Size MeasureOverride(NonVirtualizingLayoutContext context, Windows.Foundation.Size availableSize)
-    {
-        var children = context.Children;
-        _height = 0;
-        if (children.Count == 0)
-        {
-            _widths = [];
-            return new Windows.Foundation.Size(0, 0);
-        }
-        if (double.IsInfinity(availableSize.Width))
-        {
-            // No width to fill (never so on the provider step): each tile as wide as it wants.
-            foreach (var child in children) child.Measure(availableSize);
-            _widths = children.Select(c => c.DesiredSize.Width).ToArray();
-        }
-        else
-        {
-            var scale = _owner.XamlRoot?.RasterizationScale ?? 1;
-            _widths = Widths(availableSize.Width, children.Count, scale);
-            for (var i = 0; i < children.Count; i++) children[i].Measure(new Windows.Foundation.Size(_widths[i], double.PositiveInfinity));
-        }
-        foreach (var child in children) _height = Math.Max(_height, child.DesiredSize.Height);
-        return new Windows.Foundation.Size(_widths.Sum() + Gap * (children.Count - 1), _height);
-    }
-
-    protected override Windows.Foundation.Size ArrangeOverride(NonVirtualizingLayoutContext context, Windows.Foundation.Size finalSize)
-    {
-        var children = context.Children;
-        var x = 0.0;
-        for (var i = 0; i < children.Count && i < _widths.Length; i++)
-        {
-            children[i].Arrange(new Windows.Foundation.Rect(x, 0, _widths[i], _height));
-            x += _widths[i] + Gap;
-        }
-        return finalSize;
     }
 }
 

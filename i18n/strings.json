@@ -2015,15 +2015,6 @@
     "fr": "toujours juste",
     "de": "immer richtig"
   },
-  "Use text around the cursor": {
-    "ja": "カーソル周辺の文字を参考にする",
-    "ko": "커서 주변 텍스트 참고",
-    "es": "Usar el texto junto al cursor",
-    "pt": "Usar o texto perto do cursor",
-    "ru": "Учитывать текст у курсора",
-    "fr": "Utiliser le texte autour du curseur",
-    "de": "Text um den Cursor nutzen"
-  },
   "Remove from the vocabulary and never learn it again": {
     "ja": "語彙から削除し、今後は学習しない",
     "ko": "어휘에서 삭제하고 다시 학습하지 않기",
@@ -2708,14 +2699,14 @@
     "fr": "{0} mots",
     "de": "{0} Wörter"
   },
-  "Speech {0} · Clean-up {1}": {
-    "ja": "音声 {0} · 整形 {1}",
-    "ko": "음성 {0} · 정리 {1}",
-    "es": "Voz {0} · Limpieza {1}",
-    "pt": "Fala {0} · Limpeza {1}",
-    "ru": "Речь {0} · Обработка {1}",
-    "fr": "Voix {0} · Nettoyage {1}",
-    "de": "Sprache {0} · Bereinigung {1}"
+  "Speech {0}, Clean-up {1}": {
+    "ja": "音声 {0}、整形 {1}",
+    "ko": "음성 {0}, 정리 {1}",
+    "es": "Voz {0}, Limpieza {1}",
+    "pt": "Fala {0}, Limpeza {1}",
+    "ru": "Речь {0}, Обработка {1}",
+    "fr": "Voix {0}, Nettoyage {1}",
+    "de": "Sprache {0}, Bereinigung {1}"
   },
   "{0}: 1 dictation, {1} words": {
     "ja": "{0}：聞き取り 1 回 · {1} 語",
@@ -5327,24 +5318,6 @@
     "fr": "Fournisseurs liste ceux que vous utilisez ou avez configurés : ouvrez-en un pour saisir sa clé et son adresse, le tester ou le retirer. Les autres sont sous Ajouter un fournisseur.",
     "de": "Unter „Anbieter“ stehen die, die du nutzt oder eingerichtet hast: Öffne einen, um Schlüssel und Adresse einzugeben, ihn zu testen oder zu entfernen. Die übrigen stehen unter „Anbieter hinzufügen“."
   },
-  "Voice": {
-    "ja": "音声",
-    "ko": "음성",
-    "es": "Voz",
-    "pt": "Voz",
-    "ru": "Голос",
-    "fr": "Voix",
-    "de": "Stimme"
-  },
-  "At the cursor": {
-    "ja": "カーソル位置",
-    "ko": "커서 위치",
-    "es": "En el cursor",
-    "pt": "No cursor",
-    "ru": "У курсора",
-    "fr": "Au curseur",
-    "de": "Am Cursor"
-  },
   "Providers": {
     "ja": "プロバイダ",
     "ko": "제공업체",
@@ -7316,14 +7289,14 @@
     "fr": "D’après ce que vous envoyez",
     "de": "Aus dem, was du sendest"
   },
-  "Ready · {0}": {
-    "ja": "準備完了 · {0}",
-    "ko": "준비됨 · {0}",
-    "es": "Listo · {0}",
-    "pt": "Pronto · {0}",
-    "ru": "Готово · {0}",
-    "fr": "Prêt · {0}",
-    "de": "Bereit · {0}"
+  "Ready ({0})": {
+    "ja": "準備完了（{0}）",
+    "ko": "준비됨 ({0})",
+    "es": "Listo ({0})",
+    "pt": "Pronto ({0})",
+    "ru": "Готово ({0})",
+    "fr": "Prêt ({0})",
+    "de": "Bereit ({0})"
   },
   "Needs setup": {
     "ja": "設定が必要",
@@ -7666,15 +7639,6 @@
     "ru": "Пиши технические термины строчными",
     "fr": "Termes techniques en minuscules",
     "de": "Fachbegriffe kleinschreiben"
-  },
-  "Add “{0}”": {
-    "ja": "「{0}」を追加",
-    "ko": "“{0}” 추가",
-    "es": "Añadir «{0}»",
-    "pt": "Adicionar “{0}”",
-    "ru": "Добавить «{0}»",
-    "fr": "Ajouter « {0} »",
-    "de": "„{0}“ hinzufügen"
   },
   "e.g. “Use a more formal tone”": {
     "ja": "例：「もっと丁寧な口調で」",
@@ -11752,5 +11716,50 @@
     "ru": "Ничего не отправляется, пока вы не нажмёте кнопку. Результат не вставляется и не попадает в историю, а копируется только по кнопке «Копировать»; его стоимость входит в расходы за месяц.",
     "fr": "Rien n’est envoyé avant que vous appuyiez sur le bouton. Le résultat n’est ni inséré ni gardé dans l’historique, et il n’est copié que si vous cliquez sur Copier ; son coût compte dans les dépenses du mois.",
     "de": "Erst wenn du auf den Knopf drückst, wird etwas gesendet. Das Ergebnis wird weder eingefügt noch im Verlauf gespeichert und nur kopiert, wenn du auf „Kopieren“ klickst; die Kosten zählen zu den Ausgaben des Monats."
+  },
+  "Needs a key": {
+    "ja": "キーが必要",
+    "ko": "키 필요",
+    "es": "Necesita una clave",
+    "pt": "Precisa de uma chave",
+    "ru": "Нужен ключ",
+    "fr": "Clé requise",
+    "de": "Schlüssel nötig"
+  },
+  "Custom modes ({0})": {
+    "ja": "カスタムモード（{0}）",
+    "ko": "사용자 모드 ({0})",
+    "es": "Modos propios ({0})",
+    "pt": "Modos próprios ({0})",
+    "ru": "Свои режимы ({0})",
+    "fr": "Modes perso ({0})",
+    "de": "Eigene Modi ({0})"
+  },
+  "Microphone, Accessibility": {
+    "ja": "マイク、アクセシビリティ",
+    "ko": "마이크, 손쉬운 사용",
+    "es": "Micrófono, Accesibilidad",
+    "pt": "Microfone, Acessibilidade",
+    "ru": "Микрофон, Универсальный доступ",
+    "fr": "Micro, Accessibilité",
+    "de": "Mikrofon, Bedienungshilfen"
+  },
+  "Microphone, Keyboard & paste": {
+    "ja": "マイク、キーボードとペースト",
+    "ko": "마이크, 키보드 및 붙여넣기",
+    "es": "Micrófono, Teclado y pegado",
+    "pt": "Microfone, Teclado e colagem",
+    "ru": "Микрофон, Клавиатура и вставка",
+    "fr": "Micro, Clavier et collage",
+    "de": "Mikrofon, Tastatur & Einfügen"
+  },
+  "Examples ({0})": {
+    "ja": "例（{0}）",
+    "ko": "예시 ({0})",
+    "es": "Ejemplos ({0})",
+    "pt": "Exemplos ({0})",
+    "ru": "Примеры ({0})",
+    "fr": "Exemples ({0})",
+    "de": "Beispiele ({0})"
   }
 }

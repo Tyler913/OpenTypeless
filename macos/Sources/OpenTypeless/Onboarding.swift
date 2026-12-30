@@ -195,8 +195,9 @@ struct OnboardingView: View {
                     .disabled(!onDevice && trimmedKey.isEmpty)
             case .tryIt:
                 // One way on (WO-193): a Skip beside it did the same.
+                // Skipping isn't the default: with no key, Add a key above is (4.3).
                 Button(needsKey ? L("跳过试用", "Skip this step") : L("继续", "Continue")) { go(.done) }
-                    .buttonStyle(SheetButtonStyle(prominent: true))
+                    .buttonStyle(SheetButtonStyle(prominent: !needsKey))
             case .done:
                 Button(L("开始使用", "Start dictating"), action: finish).buttonStyle(SheetButtonStyle(prominent: true))
             }
@@ -378,8 +379,9 @@ private struct ProviderStep: View {
                        subtitle: L("录音会用自己的 API Key 发给所选服务商转写和整理。推荐 OpenRouter：一个 Key 同时用于两步。",
                                    "Recordings go to the chosen provider, with your own API key. OpenRouter is recommended: one key covers both transcription and clean-up."))
 
-            // The providers, recommended first, and last the recognizer on this Mac: no key at all.
-            HStack(spacing: Space.s) {
+            // The providers, recommended first, and last the recognizer on this Mac: no key at all. A plain radio list, one
+            // line a provider (4.4: was a row of tiles with a ring).
+            Card {
                 ForEach(Onboarding.providers) { id in
                     ProviderTile(provider: id, name: id == .siliconflow ? L("硅基流动", "SiliconFlow") : id.displayName,
                                  caption: id == .openrouter ? L("推荐", "Recommended") : nil,
@@ -387,12 +389,12 @@ private struct ProviderStep: View {
                         provider = id
                         onDevice = false
                     }
+                    CardDivider(inset: ProviderTile.textInset)
                 }
                 ProviderTile(provider: nil, name: L("设备端", "On-device"), caption: L("不用 Key", "No key"), selected: onDevice) {
                     onDevice = true
                 }
             }
-            .fixedSize(horizontal: false, vertical: true)
             // One group for VoiceOver, named like the Windows tiles' RadioButtons (WO-14 review).
             .accessibilityElement(children: .contain)
             .accessibilityLabel(L("连接服务商", "Connect a provider"))
@@ -448,14 +450,14 @@ private struct ProviderStep: View {
     }
 }
 
-/// A choice on the provider step (round 9 §4.11): the provider's monogram (32, on its hue; a shield on the neutral tile for
-/// On-device), the name and a line under it (a non-breaking space keeps the height when there's none), on the card's
-/// fill, about 104 × 72. Chosen, it gets a 2 pt ink ring and its line turns ink; the fill stays.
+/// A choice on the provider step (4.4, a radio list in place of round 9's tiles): a radio mark, the chosen one filled in
+/// the accent, the provider's logo, its name and a short secondary word after it ("Recommended", "No key").
 private struct ProviderTile: View {
-    static let markSide: CGFloat = 32
-    static let minHeight: CGFloat = 72
+    static let markSide: CGFloat = 24
+    /// Where a row's name starts: the padding, the radio, the logo and the gaps.
+    static let textInset: CGFloat = Space.m + IconSize.medium + Space.s + markSide + Space.s
 
-    /// Nil: the On-device tile.
+    /// Nil: the On-device row.
     let provider: ProviderID?
     let name: String
     let caption: String?
@@ -463,27 +465,29 @@ private struct ProviderTile: View {
     let action: () -> Void
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: Radius.keycapLarge, style: .continuous)
         Button(action: action) {
-            VStack(spacing: 2) {
-                mark.padding(.bottom, Space.xs)
+            HStack(spacing: Space.s) {
+                Image(systemName: selected ? "largecircle.fill.circle" : "circle")
+                    .font(.icon(IconSize.medium))
+                    .foregroundStyle(selected ? AnyShapeStyle(Sheet.accent) : AnyShapeStyle(Sheet.secondary))
+                    .frame(width: IconSize.medium)
+                    .accessibilityHidden(true)
+                mark
                 Text(name)
-                    .textStyle(.headline)
+                    .textStyle(.body)
                     .foregroundStyle(.primary)
-                    .multilineTextAlignment(.center)
-                    .lineLimit(2)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text(caption ?? "\u{00A0}")
-                    .textStyle(.caption)
-                    .foregroundStyle(selected ? AnyShapeStyle(Brand.ink) : AnyShapeStyle(Sheet.secondary))
                     .lineLimit(1)
+                if let caption {
+                    Text(caption)
+                        .textStyle(.caption)
+                        .foregroundStyle(Sheet.secondary)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 0)
             }
-            .frame(maxWidth: .infinity, minHeight: Self.minHeight, maxHeight: .infinity)
-            .padding(.horizontal, Space.xs)
-            .padding(.vertical, Space.s)
-            .background(shape.fill(Theme.cardFill))
-            .overlay(shape.strokeBorder(selected ? Brand.ink : Theme.hairline, lineWidth: selected ? 2 : 1))
-            .contentShape(shape)
+            .padding(.horizontal, Space.m)
+            .frame(maxWidth: .infinity, minHeight: 30, alignment: .leading)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(caption.map { "\(name), \($0)" } ?? name)
@@ -498,7 +502,6 @@ private struct ProviderTile: View {
                 .font(.icon(IconSize.medium))
                 .foregroundStyle(Sheet.secondary)
                 .frame(width: Self.markSide, height: Self.markSide)
-                .background(RoundedRectangle(cornerRadius: Radius.tile, style: .continuous).fill(Brand.tile))
                 .accessibilityHidden(true)
         }
     }

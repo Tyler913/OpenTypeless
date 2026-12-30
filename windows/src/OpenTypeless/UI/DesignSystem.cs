@@ -229,10 +229,11 @@ public static class Sheet
     /// <summary>The page behind the sections.</summary>
     public static readonly (uint Light, uint Dark) Page = (0xF6F6F5, 0x19191A); // token: sheet.page
     /// <summary>A section's panel (3.0): the rounded group its rows stand in, a step off the page, with a 1 px edge.</summary>
-    public static readonly (uint Light, uint Dark) Panel = (0xFFFFFF, 0x1F1F1F); // token: sheet.panel
+    /// <remarks>4.3: the page itself, held by <see cref="PanelBorder"/> alone.</remarks>
+    public static readonly (uint Light, uint Dark) Panel = (0xF6F6F5, 0x19191A); // token: sheet.panel
     public static readonly (uint Light, uint Dark) PanelBorder = (0xE2E2DF, 0x303030); // token: sheet.panelBorder
     /// <summary>The 1 px line on top of every row (and under a section's label, the first row's line).</summary>
-    public static readonly (uint Light, uint Dark) Hairline = (0xEDEDEA, 0x2B2B2B); // token: sheet.hairline
+    public static readonly (uint Light, uint Dark) Hairline = (0xE5E5E2, 0x2B2B2B); // token: sheet.hairline
     /// <summary>A row's title, a control's value.</summary>
     public static readonly (uint Light, uint Dark) Primary = (0x1C1C1C, 0xEDEDED); // token: sheet.primary
     /// <summary>A section's label, a row's description, a status value ("✓ Allowed"), a link-like action: at least 4.5:1 on every
@@ -241,10 +242,6 @@ public static class Sheet
     /// <summary>The fill of a pop-up, a button and a field (4.3): a step off the panel, inside a 1 px PanelBorder line.</summary>
     public static readonly (uint Light, uint Dark) ControlFill = (0xF8F8F7, 0x2A2A2A); // token: sheet.controlFill
     public static readonly (uint Light, uint Dark) ControlFillHover = (0xEEEEEC, 0x2E2E2E); // token: sheet.controlFillHover
-    /// <summary>An "on" switch's track, a prominent button and the selection: ink (4.3; was a calm green).</summary>
-    public static readonly (uint Light, uint Dark) Accent = (0x2C2C30, 0xE6E6EA); // token: sheet.accent
-    /// <summary>An "on" switch's knob, and text on an <see cref="Accent"/> fill.</summary>
-    public static readonly (uint Light, uint Dark) OnAccent = (0xFFFFFF, 0x141416); // token: sheet.onAccent
     /// <summary>An "off" switch: a neutral track and knob.</summary>
     public static readonly (uint Light, uint Dark) SwitchOff = (0xDCDCD9, 0x3A3A3A); // token: sheet.switchOff
     public static readonly (uint Light, uint Dark) SwitchOffKnob = (0xFFFFFF, 0x9A9A9A); // token: sheet.switchOffKnob
@@ -382,46 +379,20 @@ public static class Sheet
     }
 
     /// <summary>
-    /// A sheet's prominent button (WO-180, a snippet's Save): <see cref="Accent"/> with <see cref="OnAccent"/> text, the
-    /// height and corners of the buttons beside it, dimmed while it can't be pressed. As macOS'
-    /// <c>SheetButtonStyle(prominent: true)</c>. In high contrast, the system's accent button.
+    /// A sheet's prominent button (WO-180, a snippet's Save): the system's accent button (4.3: was re-filled with ink), the
+    /// height and corners of the buttons beside it. As macOS' <c>SheetButtonStyle(prominent: true)</c>.
     /// </summary>
-    public static Button Prominent(string text)
+    public static Button Prominent(string text) => new()
     {
-        var button = new Button
-        {
-            Content = text,
-            Style = (Style)Application.Current.Resources["AccentButtonStyle"],
-            CornerRadius = new CornerRadius(ControlRadius),
-            MinHeight = ControlHeight,
-            Height = ControlHeight,
-            FontSize = Ui.SizeOf(TextRole.RowTitle),
-            Padding = new Thickness(Space.M, 0, Space.M, 0),
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        if (Brand.HighContrast) return button;
-        foreach (var (name, theme) in new[] { ("Light", ElementTheme.Light), ("Dark", ElementTheme.Dark) })
-        {
-            SolidColorBrush Of((uint Light, uint Dark) token, double opacity = 1) => new(Brand.Of(token, theme)) { Opacity = opacity };
-            var clear = new SolidColorBrush(Colors.Transparent);
-            button.Resources.ThemeDictionaries[name] = new ResourceDictionary
-            {
-                ["AccentButtonBackground"] = Of(Accent),
-                ["AccentButtonBackgroundPointerOver"] = Of(Accent, 0.9),
-                ["AccentButtonBackgroundPressed"] = Of(Accent, 0.8),
-                ["AccentButtonBackgroundDisabled"] = Of(Accent, 0.4),
-                ["AccentButtonForeground"] = Of(OnAccent),
-                ["AccentButtonForegroundPointerOver"] = Of(OnAccent),
-                ["AccentButtonForegroundPressed"] = Of(OnAccent),
-                ["AccentButtonForegroundDisabled"] = Of(OnAccent),
-                ["AccentButtonBorderBrush"] = clear,
-                ["AccentButtonBorderBrushPointerOver"] = clear,
-                ["AccentButtonBorderBrushPressed"] = clear,
-                ["AccentButtonBorderBrushDisabled"] = clear,
-            };
-        }
-        return button;
-    }
+        Content = text,
+        Style = (Style)Application.Current.Resources["AccentButtonStyle"],
+        CornerRadius = new CornerRadius(ControlRadius),
+        MinHeight = ControlHeight,
+        Height = ControlHeight,
+        FontSize = Ui.SizeOf(TextRole.RowTitle),
+        Padding = new Thickness(Space.M, 0, Space.M, 0),
+        VerticalAlignment = VerticalAlignment.Center,
+    };
 
     /// <summary>
     /// A link-like action at a row's end (§2: "Show log", "Project page"): text only, in the secondary colour. Its text
@@ -632,9 +603,9 @@ public enum TextRole
     Title,
     /// <summary>20 px semibold: secondary figures, the History detail heading.</summary>
     Title2,
-    /// <summary>56 px semibold Display: the one hero figure of Home's stage band (round 9).</summary>
+    /// <summary>24 px regular Display: the one hero figure of Home's stage band (4.4: was 32 semibold).</summary>
     Hero,
-    /// <summary>28 px semibold Display: a stat tile's number (<see cref="StatTile"/>).</summary>
+    /// <summary>20 px regular Display: a figure beside its row (Home's activity rows, 4.4).</summary>
     Stat,
     /// <summary>16 px semibold: a card's title (<see cref="Card.Feature"/>), a provider's or an app's name.</summary>
     Title3,
@@ -1036,10 +1007,10 @@ public static class Ui
     /// <summary>The role's size: also a control's own text on a sheet (its buttons and pop-ups take the row title's).</summary>
     public static double SizeOf(TextRole role) => role switch // token-exempt: definition
         {
-            TextRole.Hero => 32, // metric: text.hero
+            TextRole.Hero => 24, // metric: text.hero
             TextRole.Display => 40, // metric: text.display
             TextRole.Title => 22, // metric: text.title
-            TextRole.Stat => 24, // metric: text.stat
+            TextRole.Stat => 20, // metric: text.stat
             TextRole.Title2 => 20, // metric: text.title2
             TextRole.Title3 => 16, // metric: text.title3
             TextRole.Headline or TextRole.Body => 14, // metric: text.headline, text.body
@@ -1072,6 +1043,8 @@ public static class Ui
         if (font.Family is { } family) block.FontFamily = new FontFamily(family);
         // A section's label is medium (round 11). The CJK faces have no medium, so there it keeps their regular.
         if (role == TextRole.SectionLabel && font.Weight == TypelessCore.UiFontWeight.Normal) block.FontWeight = FontWeights.SemiBold;
+        // 4.4: the figures regular, so Home reads as a page, not a dashboard.
+        if (role is TextRole.Hero or TextRole.Stat) block.FontWeight = FontWeights.Normal;
     }
 
     private static TypelessCore.UiFontRole FontRoleOf(TextRole role) => role switch
@@ -1335,8 +1308,9 @@ public static class Card
     /// <summary>A card. <paramref name="large"/> is kept for the pages that ask for it; every card now has the same corners.</summary>
     public static Border Make(UIElement? child = null, bool large = false) => new()
     {
-        Background = Palette.Theme("CardBackgroundFillColorDefaultBrush"),
-        BorderBrush = Palette.Theme("CardStrokeColorDefaultBrush"),
+        // 4.3: no fill of its own, the page through it, held by the sheet's panel line (high contrast: the system's).
+        Background = Brand.HighContrast ? Palette.Theme("CardBackgroundFillColorDefaultBrush") : new SolidColorBrush(Colors.Transparent),
+        BorderBrush = Brand.HighContrast ? Palette.Theme("CardStrokeColorDefaultBrush") : Sheet.PanelBorderBrush,
         BorderThickness = new Thickness(1),
         CornerRadius = LargeRadius,
         Child = child,

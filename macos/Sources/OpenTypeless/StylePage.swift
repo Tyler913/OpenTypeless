@@ -113,22 +113,14 @@ struct StylePage: View {
         }
     }
 
-    /// The two ways spelling is picked up besides the list (WO-179), on one line under it, or a row each where they don't fit.
+    /// The two ways spelling is picked up besides the list (WO-179): a row each, the switch at the row's end (4.3: side by
+    /// side, the first switch stood mid-line).
     private var spellingRows: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: Space.l) {
-                SpellingSwitch(title: L("从修改中学习", "Learn from corrections"), help: Self.learnHelp, isOn: $settings.learnFromEdits)
-                Spacer(minLength: 0)
-                SpellingSwitch(title: L("参考光标附近的文字拼写名字", "Use text around the cursor to spell names"),
-                               shown: L("参考光标附近的文字", "Use text around the cursor"), help: Self.contextHelp,
-                               isOn: $settings.useCursorContext)
-            }
-            VStack(alignment: .leading, spacing: 0) {
-                CardRow(title: L("从修改中学习", "Learn from corrections"), help: Self.learnHelp, isOn: $settings.learnFromEdits)
-                CardDivider()
-                CardRow(title: L("参考光标附近的文字拼写名字", "Use text around the cursor to spell names"), help: Self.contextHelp,
-                        isOn: $settings.useCursorContext)
-            }
+        VStack(alignment: .leading, spacing: 0) {
+            CardRow(title: L("从修改中学习", "Learn from corrections"), help: Self.learnHelp, isOn: $settings.learnFromEdits)
+            CardDivider()
+            CardRow(title: L("参考光标附近的文字拼写名字", "Use text around the cursor to spell names"), help: Self.contextHelp,
+                    isOn: $settings.useCursorContext)
         }
     }
 
@@ -435,8 +427,9 @@ struct NoteEditor: View {
     }
 }
 
-/// Examples of clean-up preferences under the field, as chips: clicking one adds its line to the text (on a line of its
-/// own after what's there). One already in the text isn't offered. The same as Windows' `InstructionExamples`.
+/// Examples of clean-up preferences under the field, in one Add an Example menu (4.3: was a row of chips): picking one adds
+/// its line to the text (on a line of its own after what's there). One already in the text isn't offered. The same as
+/// Windows' `InstructionExamples`.
 struct InstructionExamples: View {
     @Binding var text: String
 
@@ -450,25 +443,17 @@ struct InstructionExamples: View {
     var body: some View {
         let offered = Self.examples.filter { !text.contains($0) }
         if !offered.isEmpty {
-            ChipFlow {
+            Menu {
                 ForEach(offered, id: \.self) { example in
-                    Button { add(example) } label: {
-                        HStack(spacing: Space.xs) {
-                            Image(systemName: "plus")
-                                .font(.icon(IconSize.small, weight: .semibold))
-                                .foregroundStyle(.secondary)
-                            Text(example).textStyle(.body).lineLimit(1)
-                        }
-                        .padding(.horizontal, Space.m)
-                        .frame(height: StyleChipMetrics.height)
-                        // 4.3: a small bordered button, not a pill.
-                        .background(ControlSurface(radius: Radius.tile))
-                        .contentShape(RoundedRectangle(cornerRadius: Radius.tile, style: .continuous))
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(L("添加「\(example)」", "Add “\(example)”"))
+                    Button(example) { add(example) }
                 }
+            } label: {
+                Text(L("添加示例", "Add an example"))
             }
+            .menuStyle(.button)
+            .buttonStyle(SheetLinkButtonStyle(glyph: "chevron.down"))
+            .menuIndicator(.hidden)
+            .fixedSize()
         }
     }
 
@@ -1475,34 +1460,3 @@ struct SheetPanel<Content: View>: View {
     }
 }
 
-/// A switch right after its words, two of them on a line under the vocabulary. `title` is what search and VoiceOver call it,
-/// `shown` a shorter name for the line.
-private struct SpellingSwitch: View {
-    let title: String
-    var shown: String? = nil
-    let help: String
-    @Binding var isOn: Bool
-    @Environment(\.settingsLanding) private var landing
-    @Environment(\.landingSection) private var section
-    @State private var hovering = false
-
-    private var landsHere: Bool { landing?.anchor.row == title && landing?.anchor.section == section }
-
-    var body: some View {
-        let words = shown ?? title
-        HStack(spacing: Space.s) {
-            Text(words)
-                .textStyle(.rowTitle)
-                .foregroundStyle(Sheet.primary)
-                .lineLimit(1)
-                .fixedSize()
-                .fitProbe(words, .rowTitle)
-            HelpTip(text: help, topic: title, revealed: hovering)
-            RowSwitch(title: title, isOn: $isOn)
-        }
-        .frame(minHeight: RowMetrics.sheetMinHeight)
-        .contentShape(Rectangle())
-        .onHover { self.hovering = $0 }
-        .modifier(LandingTarget(landing: landsHere ? landing : nil, scrollID: SettingsLanding.rowScrollID))
-    }
-}

@@ -12,7 +12,7 @@ namespace OpenTypeless.UI;
 
 /// <summary>
 /// The models, AI providers' stage and its two steps (4.0, WO-218), as macOS draws them. The page's own body is the stage
-/// (<see cref="PipelineStage"/>: the way your voice takes, each step's model with Change) and over it the keys the steps miss
+/// (<see cref="PipelineStage"/>: the two steps as rows, each with its model and Change) and over it the keys the steps miss
 /// (<see cref="MissingKeysBanner"/>, WO-181). The page that holds it lays out the sections: <see cref="Speech"/> beside
 /// <see cref="CleanUp"/>, each with the step's few everyday settings and everything else (hosts, prices, offline recognition)
 /// folded under its More options, and <see cref="Spending"/>.
@@ -295,21 +295,19 @@ public sealed class ModelsPage : PageBase
         _chatChip.Show(_settings.PolishProvider, _settings.PolishModel);
         if (_settings.SpeechEngine == SpeechEngine.OnDevice)
         {
-            _sttCard.Show(ProviderMark.GlyphTile(Glyphs.Drive, MarkSide), L("本机", "On-device"), SpeechTitle, changes: false);
+            _sttCard.Show(SpeechTitle, L("本机", "On-device"), "", changes: false);
         }
         else
         {
-            _sttCard.Show(ProviderMark.Make(_settings.SttModel, _settings.SttProvider, MarkSide), ShortName(_settings.SttModel, _settings.SttProvider),
-                          $"{SpeechTitle} · {_settings.SttProvider.DisplayName()}", _settings.SttModel);
+            _sttCard.Show(SpeechTitle, ShortName(_settings.SttModel, _settings.SttProvider), _settings.SttProvider.DisplayName(), _settings.SttModel,
+                          missingKey: !_settings.IsConfigured(_settings.SttProvider));
         }
-        // The model stays in view while clean-up is off (keeping its value), and says so under its name.
+        // The model stays in view while clean-up is off (keeping its value), and says so beside its name.
         var off = !_settings.PolishEnabled;
-        _chatCard.Show(ProviderMark.Make(_settings.PolishModel, _settings.PolishProvider, MarkSide), ShortName(_settings.PolishModel, _settings.PolishProvider),
-                       $"{CleanUpTitle} · {(off ? PolishStrength.Off.DisplayName() : _settings.PolishProvider.DisplayName())}", _settings.PolishModel, off);
+        _chatCard.Show(CleanUpTitle, ShortName(_settings.PolishModel, _settings.PolishProvider),
+                       off ? PolishStrength.Off.DisplayName() : _settings.PolishProvider.DisplayName(), _settings.PolishModel,
+                       missingKey: !off && !_settings.IsConfigured(_settings.PolishProvider));
     }
-
-    /// <summary>A model's mark on the stage, as tall as a provider's in the list.</summary>
-    private const double MarkSide = ProvidersPage.MarkSide;
 
     private void Render()
     {
@@ -669,7 +667,7 @@ public sealed class ModelsPage : PageBase
         }
         bar.Visibility = Visibility.Visible;
         bar.Value = Math.Min(month.Cost / limit, 1);
-        bar.Foreground = month.Cost >= limit ? Brand.WarningBrush : Brand.Theme("SheetAccentBrush", "AccentFillColorDefaultBrush");
+        bar.Foreground = month.Cost >= limit ? Brand.WarningBrush : Palette.Theme("AccentFillColorDefaultBrush");
         var spent = UsageFormat.Money(month.Cost);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(bar, L($"本月已花费 {spent}", $"{spent} spent this month"));
     }

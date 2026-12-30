@@ -362,7 +362,7 @@ internal class Stage : UserControl
         var button = new Button
         {
             Content = text,
-            // The app's accent is ink (App.xaml).
+            // The system's accent button (4.3: no ink re-key in App.xaml).
             Style = (Style)Application.Current.Resources["AccentButtonStyle"],
             CornerRadius = new CornerRadius(Sheet.ControlRadius),
             MinHeight = Sheet.ControlHeight,

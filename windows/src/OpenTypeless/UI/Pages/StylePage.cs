@@ -331,7 +331,7 @@ public sealed class StylePage : PageBase
         _addField.Padding = new Thickness(Space.M, 0, Space.M, 0);
         _addField.Child = inside;
         // The accent's edge while it has the focus, none at rest.
-        _addTerm.GotFocus += (_, _) => _addField.BorderBrush = Brand.Brush(Sheet.Accent, Brand.ThemeOf(_addField), 0.6);
+        _addTerm.GotFocus += (_, _) => _addField.BorderBrush = Palette.Theme("AccentFillColorDefaultBrush");
         _addTerm.LostFocus += (_, _) => _addField.BorderBrush = clear;
         _addTerm.KeyDown += (_, e) =>
         {
@@ -1439,10 +1439,11 @@ public sealed class StylePage : PageBase
     }
 
     /// <summary>
-    /// Examples of clean-up preferences under the field, as chips: clicking one adds its line to the text (on a line of its
-    /// own after what's there). One already in the text isn't offered. The same as macOS' InstructionExamples.
+    /// Examples of clean-up preferences under the field, in one Add an Example menu (4.3: was a row of chips): picking one
+    /// adds its line to the text (on a line of its own after what's there). One already in the text isn't offered. The same
+    /// as macOS' InstructionExamples.
     /// </summary>
-    private static ChipPanel InstructionExamples(TextBox editor)
+    private static Button InstructionExamples(TextBox editor)
     {
         string[] examples =
         [
@@ -1450,43 +1451,29 @@ public sealed class StylePage : PageBase
             L("保留口语语气", "Keep a casual tone"),
             L("英文术语保持小写", "Keep technical terms lowercase"),
         ];
-        var panel = new ChipPanel();
-        var chips = new List<(string Example, Button Chip)>();
-        foreach (var example in examples)
+        var button = TitleLink(Ui.Text(L("添加示例", "Add an example"), TextRole.Detail, Sheet.SecondaryBrush), menu: true);
+        button.HorizontalAlignment = HorizontalAlignment.Left;
+        var menu = new MenuFlyout();
+        IEnumerable<string> Offered() { var text = Normalize(editor.Text); return examples.Where(example => !text.Contains(example)); }
+        menu.Opening += (_, _) =>
         {
-            var label = Ui.Text(example, TextRole.Detail);
-            label.VerticalAlignment = VerticalAlignment.Center;
-            var plus = Ui.Icon(Glyphs.Add, IconSize.Small, Ui.Secondary);
-            plus.VerticalAlignment = VerticalAlignment.Center;
-            var chip = new Button
+            menu.Items.Clear();
+            foreach (var example in Offered())
             {
-                Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.XS, Children = { plus, label } },
-                Height = SnippetRow.ChipHeight,
-                MinHeight = 0,
-                Padding = new Thickness(Space.M, 0, Space.M, 0),
-                CornerRadius = new CornerRadius(Radius.Tile),
-                BorderThickness = new Thickness(1),
-                BorderBrush = Sheet.PanelBorderBrush,
-            };
-            // 4.3: a small bordered button, not a pill.
-            chip.Background = Sheet.ControlFillBrush;
-            Ui.Label(chip, L($"添加「{example}」", $"Add “{example}”"));
-            chip.Click += (_, _) =>
-            {
-                var kept = Normalize(editor.Text).Trim();
-                editor.Text = kept.Length == 0 ? example : kept + "\n" + example;
-                editor.SelectionStart = editor.Text.Length;
-            };
-            chips.Add((example, chip));
-            panel.Children.Add(chip);
-        }
-        void Offer()
-        {
-            var text = Normalize(editor.Text);
-            foreach (var (example, chip) in chips) chip.Visibility = text.Contains(example) ? Visibility.Collapsed : Visibility.Visible;
-        }
+                var item = new MenuFlyoutItem { Text = example };
+                item.Click += (_, _) =>
+                {
+                    var kept = Normalize(editor.Text).Trim();
+                    editor.Text = kept.Length == 0 ? example : kept + "\n" + example;
+                    editor.SelectionStart = editor.Text.Length;
+                };
+                menu.Items.Add(item);
+            }
+        };
+        button.Flyout = menu;
+        void Offer() => button.Visibility = Offered().Any() ? Visibility.Visible : Visibility.Collapsed;
         editor.TextChanged += (_, _) => Offer();
         Offer();
-        return panel;
+        return button;
     }
 }

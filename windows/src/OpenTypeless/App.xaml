@@ -11,10 +11,9 @@
 
             <!--
                 The design tokens' Brand colours as brushes that follow the theme (UI/DesignSystem.cs `Brand` holds the
-                same values; scripts/ci/test_design_tokens.py keeps them equal), and the app accent: ink. WinUI's accent
-                brushes read the SystemAccentColor ramp (AccentFillColorDefaultBrush is Dark1 in Light, Light2 in Dark),
-                and the brushes are set too, so every control takes the ink accent. No HighContrast dictionary: high
-                contrast keeps the system's own colours.
+                same values; scripts/ci/test_design_tokens.py keeps them equal). The accent is the user's own (4.3: the
+                SystemAccentColor ramp isn't re-keyed any more). No HighContrast dictionary: high contrast keeps the
+                system's own colours.
             -->
             <ResourceDictionary.ThemeDictionaries>
                 <ResourceDictionary x:Key="Light">
@@ -27,33 +26,15 @@
 
                     <!-- The quiet sheet (round 11, UI/DesignSystem.cs `Sheet`): the settings pages' colours. -->
                     <SolidColorBrush x:Key="SheetPageBrush" Color="#F6F6F5" />
-                    <SolidColorBrush x:Key="SheetHairlineBrush" Color="#EDEDEA" />
+                    <SolidColorBrush x:Key="SheetHairlineBrush" Color="#E5E5E2" />
                     <SolidColorBrush x:Key="SheetPrimaryBrush" Color="#1C1C1C" />
                     <SolidColorBrush x:Key="SheetSecondaryBrush" Color="#626262" />
                     <SolidColorBrush x:Key="SheetControlFillBrush" Color="#F8F8F7" />
                     <SolidColorBrush x:Key="SheetControlFillHoverBrush" Color="#EEEEEC" />
-                    <SolidColorBrush x:Key="SheetAccentBrush" Color="#2C2C30" />
-                    <SolidColorBrush x:Key="SheetOnAccentBrush" Color="#FFFFFF" />
                     <SolidColorBrush x:Key="SheetSwitchOffBrush" Color="#DCDCD9" />
                     <SolidColorBrush x:Key="SheetSwitchOffKnobBrush" Color="#FFFFFF" />
-                    <SolidColorBrush x:Key="SheetPanelBrush" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="SheetPanelBrush" Color="#F6F6F5" />
                     <SolidColorBrush x:Key="SheetPanelBorderBrush" Color="#E2E2DF" />
-
-                    <Color x:Key="SystemAccentColor">#2C2C30</Color>
-                    <Color x:Key="SystemAccentColorDark1">#2C2C30</Color>
-                    <Color x:Key="SystemAccentColorDark2">#232326</Color>
-                    <Color x:Key="SystemAccentColorDark3">#18181A</Color>
-                    <Color x:Key="SystemAccentColorLight1">#B8B8BF</Color>
-                    <Color x:Key="SystemAccentColorLight2">#E6E6EA</Color>
-                    <Color x:Key="SystemAccentColorLight3">#F4F4F6</Color>
-
-                    <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="#2C2C30" />
-                    <SolidColorBrush x:Key="AccentFillColorSecondaryBrush" Color="#2C2C30" Opacity="0.9" />
-                    <SolidColorBrush x:Key="AccentFillColorTertiaryBrush" Color="#2C2C30" Opacity="0.8" />
-                    <SolidColorBrush x:Key="AccentTextFillColorPrimaryBrush" Color="#232326" />
-                    <SolidColorBrush x:Key="AccentTextFillColorSecondaryBrush" Color="#18181A" />
-                    <SolidColorBrush x:Key="AccentTextFillColorTertiaryBrush" Color="#2C2C30" />
-                    <SolidColorBrush x:Key="TextOnAccentFillColorPrimaryBrush" Color="#FFFFFF" />
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="Dark">
                     <SolidColorBrush x:Key="BrandInkBrush" Color="#E6E6EA" />
@@ -69,33 +50,15 @@
                     <SolidColorBrush x:Key="SheetSecondaryBrush" Color="#A9A9A9" />
                     <SolidColorBrush x:Key="SheetControlFillBrush" Color="#2A2A2A" />
                     <SolidColorBrush x:Key="SheetControlFillHoverBrush" Color="#2E2E2E" />
-                    <SolidColorBrush x:Key="SheetAccentBrush" Color="#E6E6EA" />
-                    <SolidColorBrush x:Key="SheetOnAccentBrush" Color="#141416" />
                     <SolidColorBrush x:Key="SheetSwitchOffBrush" Color="#3A3A3A" />
                     <SolidColorBrush x:Key="SheetSwitchOffKnobBrush" Color="#9A9A9A" />
-                    <SolidColorBrush x:Key="SheetPanelBrush" Color="#1F1F1F" />
+                    <SolidColorBrush x:Key="SheetPanelBrush" Color="#19191A" />
                     <SolidColorBrush x:Key="SheetPanelBorderBrush" Color="#303030" />
-
-                    <Color x:Key="SystemAccentColor">#E6E6EA</Color>
-                    <Color x:Key="SystemAccentColorDark1">#2C2C30</Color>
-                    <Color x:Key="SystemAccentColorDark2">#232326</Color>
-                    <Color x:Key="SystemAccentColorDark3">#18181A</Color>
-                    <Color x:Key="SystemAccentColorLight1">#B8B8BF</Color>
-                    <Color x:Key="SystemAccentColorLight2">#E6E6EA</Color>
-                    <Color x:Key="SystemAccentColorLight3">#F4F4F6</Color>
-
-                    <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="#E6E6EA" />
-                    <SolidColorBrush x:Key="AccentFillColorSecondaryBrush" Color="#E6E6EA" Opacity="0.9" />
-                    <SolidColorBrush x:Key="AccentFillColorTertiaryBrush" Color="#E6E6EA" Opacity="0.8" />
-                    <SolidColorBrush x:Key="AccentTextFillColorPrimaryBrush" Color="#F4F4F6" />
-                    <SolidColorBrush x:Key="AccentTextFillColorSecondaryBrush" Color="#F4F4F6" />
-                    <SolidColorBrush x:Key="AccentTextFillColorTertiaryBrush" Color="#E6E6EA" />
-                    <SolidColorBrush x:Key="TextOnAccentFillColorPrimaryBrush" Color="#141416" />
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
             <!--
                 The quiet sheet's switch (round 11 §2, UI/DesignSystem.cs `Sheet`): 36 × 20, a 16 px knob 2 in from the
-                track's edge (Sheet.SwitchWidth, SwitchHeight, SwitchKnob), a neutral track off and ink on. The
+                track's edge (Sheet.SwitchWidth, SwitchHeight, SwitchKnob), a neutral track off and the system accent on. The
                 ToggleSwitch itself, with WinUI's template parts and states (the knob drags and animates as the system
                 switch's does); only the drawing is the sheet's. Set by Sheet.Shape on a sheet page's rows, never in high
                 contrast (there the system switch stays).
@@ -191,9 +154,9 @@
                                     <Grid x:Name="SwitchAreaGrid" Grid.ColumnSpan="2" Background="Transparent" Control.IsTemplateFocusTarget="True" />
                                     <Grid x:Name="SwitchArea" Width="36" Height="20" VerticalAlignment="Center">
                                         <Rectangle x:Name="OuterBorder" RadiusX="10" RadiusY="10" Fill="{ThemeResource SheetSwitchOffBrush}" />
-                                        <Rectangle x:Name="SwitchKnobBounds" RadiusX="10" RadiusY="10" Fill="{ThemeResource SheetAccentBrush}" Opacity="0" />
+                                        <Rectangle x:Name="SwitchKnobBounds" RadiusX="10" RadiusY="10" Fill="{ThemeResource AccentFillColorDefaultBrush}" Opacity="0" />
                                         <Grid x:Name="SwitchKnob" HorizontalAlignment="Left" Width="20" Height="20">
-                                            <Ellipse x:Name="SwitchKnobOn" Width="16" Height="16" Fill="{ThemeResource SheetOnAccentBrush}" Opacity="0" />
+                                            <Ellipse x:Name="SwitchKnobOn" Width="16" Height="16" Fill="{ThemeResource TextOnAccentFillColorPrimaryBrush}" Opacity="0" />
                                             <Ellipse x:Name="SwitchKnobOff" Width="16" Height="16" Fill="{ThemeResource SheetSwitchOffKnobBrush}" />
                                             <Grid.RenderTransform>
                                                 <TranslateTransform x:Name="KnobTranslateTransform" />
@@ -220,8 +183,8 @@
                 </Setter>
             </Style>
 
-            <!-- The onboarding provider tiles, the app's one RadioButtons group: the template reads its spacing from
-                 here, not from the group's own resources (WO-14 review R1). Space.S between tiles, none between rows. -->
+            <!-- The onboarding providers, the app's one RadioButtons group (4.4: one column): the template reads its
+                 spacing from here, not from the group's own resources (WO-14 review R1). None between rows. -->
             <x:Double x:Key="RadioButtonsColumnSpacing">8</x:Double>
             <x:Double x:Key="RadioButtonsRowSpacing">0</x:Double>
         </ResourceDictionary>

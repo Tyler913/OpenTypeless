@@ -37,25 +37,12 @@ extension NSColor {
 }
 
 /// The brand's colour roles. Colour means state, and the brand owns two states: amber is the voice (recording), crimson
-/// is the caret (text landing). Ink is everything at rest. The macOS system accent is `systemAccent` (`accent.system`):
-/// ink in Light mode, a mid grey in Dark mode. Errors stay the system red, success the system green.
+/// is the caret (text landing). Ink is everything at rest. Switches, default buttons and focus take the user's system
+/// accent (4.3: the app sets none). Errors stay the system red, success the system green.
 enum Brand {
     /// Everything at rest: the app's own selection, fills, focus, step dots and brand-neutral icons. On Windows it is also
     /// the system accent.
     static let ink = Color.dynamic(light: 0x2C2C30, dark: 0xE6E6EA) // token: ink
-    /// The system accent (the asset catalog's `AccentColor`): the colour AppKit draws white on, in the selected sidebar
-    /// row, an "on" switch, a checkbox and a default button. Ink in Light mode; a mid grey in Dark mode, where white on
-    /// ink would be unreadable. macOS only. App code uses `Brand.ink` with `Brand.onInk`, never the accent with white.
-    static let systemAccent = Color.dynamic(light: 0x2C2C30, dark: 0x757579) // token: accent.system
-    /// An "on" switch's track (`InkSwitchStyle`, WO-37): ink in both modes, as a Windows switch draws "on", with an
-    /// `onInk` knob, so "on" stands at least 3:1 off the card and the canvas in Light and Dark alike, and stays ink while
-    /// the window is inactive (AppKit's own switch turned grey then, and in Dark drew "on" about 1.5:1 off "off").
-    /// macOS only: Windows' `ToggleSwitch` already draws this from the accent ramp.
-    static let switchOn = Color.dynamic(light: 0x2C2C30, dark: 0xE6E6EA) // token: switch.on
-    /// An "off" switch's track: the text colour faint, as AppKit's own off track, under a white (Light) or light grey
-    /// (Dark) knob, `switch.offKnob`.
-    static let switchOff = Color.dynamic(light: 0x2C2C30, dark: 0xFFFFFF, lightOpacity: 0.14, darkOpacity: 0.20) // token: switch.off
-    static let switchOffKnob = Color.dynamic(light: 0xFFFFFF, dark: 0xD6D6DA) // token: switch.offKnob
     /// Text and glyphs on an `ink` fill.
     static let onInk = Color.dynamic(light: 0xFFFFFF, dark: 0x141416) // token: onInk
     /// Amber text and icons on the page background (4.7:1 on white).
@@ -153,7 +140,8 @@ enum HueGlyph {
 /// where the system's card brushes on Mica already do this.
 enum Surface {
     static let canvas = Color.dynamic(light: 0xF6F6F7, dark: 0x1C1C1E) // token: surface.canvas
-    static let card = Color.dynamic(light: 0xFFFFFF, dark: 0x2A2A2D) // token: surface.card
+    // 4.3: the canvas itself; a card is only its hairline.
+    static let card = Color.dynamic(light: 0xF6F6F7, dark: 0x1C1C1E) // token: surface.card
     /// The settings sidebar (WO-43): opaque and a step dimmer than the canvas, as Linear's sidebar, in place of the
     /// system's Liquid Glass panel, whose material changed with the window's key state and what lay under it, so the
     /// sidebar flashed dark and grey as the window opened from the menu-bar panel. In Light a single step under the
@@ -174,13 +162,14 @@ enum Sheet {
     /// A section's panel (3.0): the rounded group its rows stand in, a step off the page. It stands by light (4.0,
     /// `CardSurface`), with no outline; `panelBorder` is for what floats over a page and a mark's tile. Windows keeps it round
     /// its panels too, where the system draws so soft a shadow too faint on some screens.
-    static let panel = Color.dynamic(light: 0xFFFFFF, dark: 0x1F1F1F) // token: sheet.panel
+    /// 4.3: the page itself, held by `panelBorder` alone.
+    static let panel = Color.dynamic(light: 0xF6F6F5, dark: 0x19191A) // token: sheet.panel
     static let panelBorder = Color.dynamic(light: 0xE2E2DF, dark: 0x303030) // token: sheet.panelBorder
     /// The light round a card (4.0): half a point of it outside the card in Light mode, over `shadow.card`; one in Dark, which
     /// has no shadow. macOS only.
     static let lift = Color.dynamic(light: 0x000000, dark: 0xFFFFFF, lightOpacity: 0.0, darkOpacity: 0.0) // token: card.lift
     /// The 1 px line on top of every row (and under a section's label, the first row's line).
-    static let hairline = Color.dynamic(light: 0xEDEDEA, dark: 0x2B2B2B) // token: sheet.hairline
+    static let hairline = Color.dynamic(light: 0xE5E5E2, dark: 0x2B2B2B) // token: sheet.hairline
     /// A row's title, a control's value.
     static let primary = Color.dynamic(light: 0x1C1C1C, dark: 0xEDEDED) // token: sheet.primary
     /// A section's label, a row's description, a status value ("✓ Allowed"), a link-like action: the quiet text of the
@@ -191,10 +180,10 @@ enum Sheet {
     /// The fill of a pop-up, a button and a field (4.3): a step off the panel, inside a `panelBorder` line (`ControlSurface`).
     static let controlFill = Color.dynamic(light: 0xF8F8F7, dark: 0x2A2A2A) // token: sheet.controlFill
     static let controlFillHover = Color.dynamic(light: 0xEEEEEC, dark: 0x2E2E2E) // token: sheet.controlFillHover
-    /// An "on" switch's track, a prominent button and the selection: ink (4.3; was a calm green).
-    static let accent = Color.dynamic(light: 0x2C2C30, dark: 0xE6E6EA) // token: sheet.accent
-    /// An "on" switch's knob, and text on an `accent` fill.
-    static let onAccent = Color.dynamic(light: 0xFFFFFF, dark: 0x141416) // token: sheet.onAccent
+    /// A prominent button, a focus ring, a meter: the user's system accent (4.3; was ink, then a calm green before that).
+    static let accent = Color.accentColor
+    /// Text on an `accent` fill: white, as AppKit draws it on the accent.
+    static let onAccent = Color.white
     /// An "off" switch: a neutral track and knob.
     static let switchOff = Color.dynamic(light: 0xDCDCD9, dark: 0x3A3A3A) // token: sheet.switchOff
     static let switchOffKnob = Color.dynamic(light: 0xFFFFFF, dark: 0x9A9A9A) // token: sheet.switchOffKnob
@@ -259,13 +248,13 @@ enum KeyCapColors {
 /// Old sizes map as 9–11.5 → caption; 12–12.5 → caption if secondary, else body; 13–14 → body (headline if bold);
 /// 15–16 → body (reading for editors); 17–22 → title2; 24–32 → title; 36–40 → display.
 enum TextStyle {
-    /// 32 pt semibold, tabular: the one hero figure of Home's stage band (4.3: was 40).
+    /// 24 pt regular, tabular: the one hero figure of Home's stage band (4.4: was 32 semibold, a dashboard's number).
     case hero
     /// 40 pt semibold Rounded: one hero figure per screen, the onboarding title.
     case display
     /// 22 pt semibold: page titles (the masthead), the Home headline, onboarding step titles (4.3: was 28 bold).
     case title
-    /// 24 pt semibold, tabular: a stat tile's number (`StatTile`).
+    /// 20 pt regular, tabular: a figure beside its row (Home's activity rows; 4.4: was title2, semibold).
     case stat
     /// 20 pt semibold: secondary figures, the History detail heading.
     case title2
@@ -293,10 +282,10 @@ enum TextStyle {
 
     var size: CGFloat {
         switch self {
-        case .hero: return 32 // metric: text.hero
+        case .hero: return 24 // metric: text.hero
         case .display: return 40 // metric: text.display
         case .title: return 22 // metric: text.title
-        case .stat: return 24 // metric: text.stat
+        case .stat: return 20 // metric: text.stat
         case .title2: return 20 // metric: text.title2
         case .title3: return 15 // metric: text.title3
         case .headline, .body: return 13 // metric: text.headline, text.body
@@ -313,8 +302,9 @@ enum TextStyle {
     var weight: Font.Weight {
         switch self {
         // 4.3: no bold anywhere; a Mac window's title weight.
-        case .hero, .display, .stat, .title, .title2, .title3, .headline, .pageTitle, .sectionLabel: return .semibold
-        case .body, .caption, .reading, .stage, .detail, .rowTitle: return .regular
+        case .display, .title, .title2, .title3, .headline, .pageTitle, .sectionLabel: return .semibold
+        // 4.4: the figures regular, so Home reads as a page, not a dashboard.
+        case .hero, .stat, .body, .caption, .reading, .stage, .detail, .rowTitle: return .regular
         }
     }
 
@@ -329,9 +319,9 @@ enum TextStyle {
     }
 
     /// The font of the unit words beside a figure in this style ("h", "min", "小时", "wpm"): half its size, regular, so
-    /// "9 h 24 min" reads as Apple Fitness sets it (`FigureText`). `hero` takes `stat`'s size, `stat` `title3`'s.
+    /// "9 h 24 min" reads as Apple Fitness sets it (`FigureText`). `hero` takes `title3`'s size, `stat` `body`'s.
     var unitFont: Font {
-        let unit: CGFloat = self == .hero ? TextStyle.title2.size : self == .stat ? TextStyle.title3.size : TextStyle.body.size
+        let unit: CGFloat = self == .hero ? TextStyle.title3.size : self == .stat ? TextStyle.body.size : TextStyle.body.size
         return Font.system(size: unit, weight: .regular) // token-exempt: definition
     }
 }
@@ -352,7 +342,6 @@ private struct TextStyleModifier: ViewModifier {
         case .reading: content.font(style.font(numeric: numeric)).lineSpacing(6)
         case .stage: content.font(style.font(numeric: numeric)).lineSpacing(Space.s)
         case .display: content.font(style.font(numeric: numeric)).tracking(-0.5)
-        case .hero: content.font(style.font(numeric: numeric)).tracking(-0.5)
         // −0.015 em.
         case .pageTitle: content.font(style.font(numeric: numeric)).tracking(-0.33)
         default: content.font(style.font(numeric: numeric))
@@ -1517,72 +1506,18 @@ struct LandingProbe: NSViewRepresentable {
 }
 
 /// The switch at the end of a row: every switch in the app goes through it (`CardRow(isOn:)` and the rows that end in
-/// one), drawn by `InkSwitchStyle`. It carries the row's title as its hidden label, so VoiceOver says what it turns on
+/// one), the system switch in the user's accent (4.3; was the app's own ink switch). It carries the row's title as its hidden label, so VoiceOver says what it turns on
 /// (the title the row shows is a separate text).
 struct RowSwitch: View {
     let title: String
     @Binding var isOn: Bool
-
-    var body: some View {
-        Toggle(title, isOn: $isOn).toggleStyle(InkSwitchStyle()).labelsHidden()
-    }
-}
-
-/// The app's switch (WO-37): an ink track with an `onInk` knob when on (`switch.on`), a faint track with a white or
-/// light grey knob when off (`switch.off`, `switch.offKnob`), drawn by the app so that "on" is ink in Light and Dark mode
-/// and while the window is inactive, at least 3:1 off the card, as a Windows switch draws it. AppKit's own switch took
-/// the tint only while its window was key and in Dark mode drew "on" about 1.5:1 off "off". The size follows the
-/// control size (regular in a row, `.mini` on a mode tile). For VoiceOver and the keyboard it is a plain toggle with
-/// the toggle's own label (`accessibilityRepresentation`); Space or a click flips it; it dims when disabled.
-struct InkSwitchStyle: ToggleStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        InkSwitch(configuration: configuration)
-    }
-}
-
-private struct InkSwitch: View {
-    let configuration: ToggleStyleConfiguration
-    @Environment(\.controlSize) private var controlSize
-    @Environment(\.isEnabled) private var isEnabled
     @Environment(\.settingsCards) private var onSheet
-
-    /// Track width, track height and the knob's side for the control size. On a sheet (round 11 §2) a row's switch is
-    /// 28 × 16 with a 12 knob.
-    private var metrics: (width: CGFloat, height: CGFloat, knob: CGFloat) {
-        if onSheet, controlSize == .regular || controlSize == .large {
-            return (Sheet.switchWidth, Sheet.switchHeight, Sheet.switchKnob)
-        }
-        switch controlSize {
-        case .mini: return (26, 15, 11)
-        case .small: return (32, 18, 14)
-        default: return (38, 22, 18)
-        }
-    }
+    @Environment(\.controlSize) private var controlSize
 
     var body: some View {
-        let m = metrics
-        let on = configuration.isOn
-        let inset = (m.height - m.knob) / 2
-        Button {
-            withAnimation(Motion.reduced ? nil : Motion.quick) { configuration.isOn.toggle() }
-        } label: {
-            ZStack(alignment: on ? .trailing : .leading) {
-                // On a sheet: an ink track with a light knob when on (4.3), a neutral track and knob when off, flat.
-                Capsule().fill(onSheet ? (on ? Sheet.accent : Sheet.switchOff) : (on ? Brand.switchOn : Brand.switchOff))
-                Circle()
-                    .fill(onSheet ? (on ? Sheet.onAccent : Sheet.switchOffKnob) : (on ? Brand.onInk : Brand.switchOffKnob))
-                    .shadow(color: .black.opacity(on || onSheet ? 0 : 0.18), radius: 1, x: 0, y: 0.5)
-                    .frame(width: m.knob, height: m.knob)
-                    .padding(inset)
-            }
-            .frame(width: m.width, height: m.height)
-            .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
-        .opacity(isEnabled ? 1 : 0.4)
-        .accessibilityRepresentation {
-            Toggle(isOn: configuration.$isOn) { configuration.label }
-        }
+        // A sheet's rows take the small switch, as System Settings' do; a mode tile keeps its own (.mini) size.
+        let size: ControlSize = onSheet && (controlSize == .regular || controlSize == .large) ? .small : controlSize
+        Toggle(title, isOn: $isOn).toggleStyle(.switch).labelsHidden().controlSize(size)
     }
 }
 
@@ -1776,11 +1711,11 @@ struct HoverButtonStyle: ButtonStyle {
     }
 }
 
-/// The app's own button with weight (round 9b judge, "one light-on-dark accent"): an ink fill with `onInk` text, dark in
-/// Light mode and light in Dark mode, as Windows draws its accent button. `.borderedProminent` takes the system accent
-/// instead, whose Dark value (`accent.system`, the mid grey AppKit draws white on) read as a disabled button. With
-/// `prominent: false` the quiet twin: ink text inside a hairline of ink, on no fill. `large` is the onboarding's footer
-/// size (at least 120 wide, as on Windows), else a small control's. Disabled, either fades to 40 %.
+/// A button outside the sheets (the onboarding, the Ask card, the menu-bar panel), drawn as the system's: `prominent`
+/// is the default button, the user's accent with white text (4.3: was an ink fill); else a plain bordered one. Drawn by
+/// the app, not `.borderedProminent`, because the Ask card's panel is never key and AppKit greyed the accent there.
+/// `large` is the onboarding's footer size (at least 120 wide, as on Windows), else a small control's. Disabled, a
+/// default button loses its fill, as AppKit's does.
 struct InkButtonStyle: ButtonStyle {
     var prominent = true
     var large = true
@@ -1797,29 +1732,26 @@ struct InkButtonStyle: ButtonStyle {
         @State private var hovering = false
 
         var body: some View {
-            let shape = RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
+            let shape = RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous)
             let pressed = configuration.isPressed
+            let filled = prominent && isEnabled
             configuration.label
-                .font((large ? TextStyle.body : TextStyle.caption).font().weight(.medium))
-                .foregroundStyle(prominent ? Brand.onInk : Brand.ink)
+                .font((large ? TextStyle.body : TextStyle.caption).font())
+                .foregroundStyle(filled ? Sheet.onAccent : Sheet.primary)
                 .lineLimit(1)
                 .padding(.horizontal, large ? Space.l + Space.xs : Space.s)
                 .padding(.vertical, large ? Space.s : Space.xs)
                 .frame(minWidth: large ? 120 : nil)
                 .background {
-                    if prominent {
-                        shape.fill(Brand.ink.opacity(pressed ? 0.8 : hovering ? 0.9 : 1))
+                    if filled {
+                        shape.fill(Sheet.accent)
+                            .overlay(shape.fill(Color.black.opacity(pressed ? 0.15 : 0)))
                     } else {
-                        shape.fill(Color.primary.opacity(pressed ? 0.10 : hovering ? 0.06 : 0))
-                    }
-                }
-                .overlay {
-                    if !prominent {
-                        shape.strokeBorder(Brand.ink.opacity(0.35), lineWidth: 1)
+                        ControlSurface(fill: hovering || pressed ? Sheet.controlFillHover : Sheet.controlFill)
                     }
                 }
                 .contentShape(shape)
-                .opacity(isEnabled ? 1 : 0.4)
+                .opacity(isEnabled ? 1 : 0.5)
                 .onHover { hovering = $0 }
         }
     }
@@ -1840,7 +1772,7 @@ struct SheetHairline: View {
 
 /// A button on a sheet (4.3): the control's height and corners, on a `ControlSurface` (fill and 1 px border; a step darker
 /// under the pointer), 13 pt text. `popUp` is a menu's look: the value in a softer colour and the system's up-down chevron.
-/// `prominent` fills it with the accent, for the one action that must stand out (Restart to update). `PageScaffold` sets
+/// `prominent` is the default button: the user's accent with white text (4.3: was ink), unfilled while disabled. `PageScaffold` sets
 /// it on every sheet, so a button there that names no style of its own takes it. Disabled, it fades to 40 %.
 struct SheetButtonStyle: ButtonStyle {
     var popUp = false
@@ -1860,6 +1792,7 @@ struct SheetButtonStyle: ButtonStyle {
         var body: some View {
             let shape = RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous)
             let pressed = configuration.isPressed
+            let filled = prominent && isEnabled
             HStack(spacing: Space.s) {
                 configuration.label
                     .lineLimit(1)
@@ -1872,13 +1805,14 @@ struct SheetButtonStyle: ButtonStyle {
                 }
             }
             .textStyle(.body)
-            .foregroundStyle(prominent ? Sheet.onAccent : popUp ? Sheet.primary.opacity(0.8) : Sheet.primary)
+            .foregroundStyle(filled ? Sheet.onAccent : popUp ? Sheet.primary.opacity(0.8) : Sheet.primary)
             .padding(.leading, popUp ? 10 : Space.m)
             .padding(.trailing, popUp ? Space.s : Space.m)
             .frame(height: Sheet.controlHeight)
             .background {
-                if prominent {
-                    shape.fill(Sheet.accent.opacity(pressed ? 0.8 : hovering ? 0.9 : 1))
+                if filled {
+                    shape.fill(Sheet.accent)
+                        .overlay(shape.fill(Color.black.opacity(pressed ? 0.15 : 0)))
                 } else {
                     ControlSurface(fill: hovering || pressed ? Sheet.controlFillHover : Sheet.controlFill)
                         .overlay(shape.fill(Color.primary.opacity(pressed ? 0.06 : 0)))

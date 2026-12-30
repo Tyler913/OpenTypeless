@@ -230,11 +230,14 @@ private struct ScrollsIntoView: NSViewRepresentable {
 enum ModeExamplesText {
     static var title: String { L("示例", "Examples") }
 
-    /// The link that opens and closes them: "Examples · 2", "Add an example" with none.
+    /// The link that opens and closes them: "Examples (2)", "Add an example" with none.
     static func link(_ count: Int) -> String { count == 0 ? L("添加示例", "Add an example") : heading(count) }
 
     /// "Examples · 2".
-    static func heading(_ count: Int) -> String { title + " · " + LocalNumbers.current.count(count) }
+    static func heading(_ count: Int) -> String {
+        let number = LocalNumbers.current.count(count)
+        return L("示例（\(number)）", "Examples (\(number))")
+    }
 
     static func name(_ field: ModeExamples.Field) -> String {
         switch field {

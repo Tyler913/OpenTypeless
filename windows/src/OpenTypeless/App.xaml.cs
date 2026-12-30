@@ -183,7 +183,7 @@ public partial class App : Application
         if (!LaunchAtLogin.IsDevelopmentBuild) InstallerRegistration.SyncVersion(Updater.Shared.CurrentVersion.ToString());
         LinkProtocol.Register();
         // Measuring on CI's runner (IdleMeasure): no login entry there.
-        if (Program.IdleMeasureFile == null) LaunchAtLogin.EnableByDefaultOnce(_settings);
+        if (!Program.MeasuresLaunch) LaunchAtLogin.EnableByDefaultOnce(_settings);
         _ = UsageStore.Shared; // counts the dictations History already has, the first time
         // History's records and the usage ledger still waiting to be written when the process ends some other way than
         // Quit (Quit and Windows ending the session flush them first).
@@ -200,7 +200,7 @@ public partial class App : Application
         Updater.Shared.CanInstallNow = () => _controller.State == TypelessCore.SessionPhase.Idle;
         Updater.Shared.Quit = Quit;
         // Nor an update check, which could install one.
-        if (Program.IdleMeasureFile == null) Updater.Shared.Start();
+        if (!Program.MeasuresLaunch) Updater.Shared.Start();
         // From a few seconds on, so the launch itself (the first window drawn) isn't reported.
         StallWatch.Shared.Start(dispatcher);
         // Launching touches far more than waiting for the hotkey needs (the history read, the first window): given back
@@ -214,6 +214,11 @@ public partial class App : Application
         if (Program.IdleMeasureFile is { } idleFile)
         {
             _ = IdleMeasure.Run(idleFile, launch, launchMemory, () => ShowSettings(SettingsPage.Home, SettingsOpenSource.Launch), Quit);
+            return;
+        }
+        if (Program.SoakMeasureFile is { } soakFile)
+        {
+            _ = SoakMeasure.Run(soakFile, _controller, Quit);
             return;
         }
 

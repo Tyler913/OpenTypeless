@@ -43,7 +43,7 @@ WORDS = 1000
 DICTATIONS = 5000
 # Together with the seeding they keep the step under the three minutes it may add to a job, a hang included.
 DICTATION_TIMEOUT = 90
-UI_TIMEOUT = 75
+UI_TIMEOUT = 150
 # The fence: this much over what was measured, and never so little that the clock and a busy runner decide.
 FENCE = 1.25
 FENCE_LEAST_MS = 5
@@ -233,6 +233,10 @@ def read_ui(report):
     # WO-216, macOS: told, without a budget yet; the order's target is 100 ms.
     if switches := report.get("mode_switch"):
         notes.append(f"Another mode chosen in Modes: {statistics.median(switches):.1f} ms, at most {max(switches):.1f} ms.")
+    if memory := report.get("memory"):
+        notes.append(memory_note(memory, report.get("reopen_after_release")))
+        if report.get("window_freed") is False:
+            notes.append("The released settings window was not freed: something still holds it.")
     if report.get("without_frame"):
         notes.append(f"{report['without_frame']} time(s) no frame came within a second; those numbers are the layout's alone.")
     notes += [parts_of(name, report["parts"][key]) for key, name, *_ in METRICS if report.get("parts", {}).get(key)]
@@ -240,6 +244,21 @@ def read_ui(report):
     if switches := report.get("parts", {}).get("mode_switch"):
         notes.append(f"{parts_of('Another mode chosen in Modes', switches)} In all {statistics.median(run['Total'] for run in switches):.1f} ms.")
     return times, notes
+
+
+def memory_note(memory, reopen=None):
+    """The app's memory with 5,000 dictations: before Settings opens, open, closed and kept, and once the closed window is
+    released. macOS gives one number per moment (the physical footprint, as Activity Monitor), Windows two (the working
+    set, as Task Manager, and the private bytes)."""
+    def told(value):
+        if isinstance(value, dict):
+            return f"{value['working_set']:.1f} MB working set, {value['private']:.1f} MB private"
+        return f"{value:.1f} MB"
+    moments = (("idle", "no window yet"), ("open", "Settings open"), ("closed", "closed, kept"), ("released", "released"))
+    line = "Memory: " + "; ".join(f"{name} {told(memory[key])}" for key, name in moments if key in memory) + "."
+    if reopen is not None:
+        line += f" Settings built again after its release in {reopen:.0f} ms."
+    return line
 
 
 def parts_of(name, runs):

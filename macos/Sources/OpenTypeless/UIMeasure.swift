@@ -36,6 +36,9 @@ enum UIMeasure {
         guard UISnapshots.pumpEvents(for: 30, until: { HistoryStore.shared.isLoaded }) else {
             throw Failure("the history wasn't read within 30 s")
         }
+        // The memory the app holds (MB, Activity Monitor's count): with no window yet, the 5,000 dictations read.
+        UISnapshots.pumpEvents(for: 1)
+        let idle = MemoryUse.megabytes ?? 0
         var inactive = 0
         /// Opens the window on Home, as the menu-bar panel's Settings does once the app is active.
         func open() throws -> Double {
@@ -46,15 +49,18 @@ enum UIMeasure {
         }
 
         // The first opening makes the window and is what warms the rest up; it's told too, without a budget.
-        let first = try open()
+        let first = try autoreleasepool { try open() }
+        // What each page adds, the first time it's seen (the first run), and what the release leaves.
+        var steps: [String: [String: Double]] = ["0 idle": MemoryUse.snapshot, "1 home": MemoryUse.snapshot]
         var settings: [Double] = [], words: [Double] = [], keystroke: [Double] = [], history: [Double] = []
         var modes: [Double] = []
-        for run in 0...runs {
+        for run in 0...runs { try autoreleasepool {
             windows.currentWindow?.close()
             UISnapshots.pumpEvents(for: settle)
             settings.append(try open())
 
             words.append(try time(windows) { windows.navigation.page = .words })
+            if run == 0 { steps["2 words"] = MemoryUse.snapshot }
             // From an empty field each time, the focus in it.
             let field = try findField(in: windows)
             try enter("", in: field)
@@ -69,14 +75,83 @@ enum UIMeasure {
             // From Dictate's pane to Ask's, as a click in the list or a link chooses it.
             _ = try time(windows) { windows.navigation.land(on: HomeMode.anchor(.dictate)) }
             modes.append(try time(windows) { windows.navigation.land(on: HomeMode.anchor(.ask)) })
+            if run == 0 { steps["3 modes"] = MemoryUse.snapshot }
 
             _ = try time(windows) { windows.navigation.page = .home }
             history.append(try time(windows) { windows.navigation.page = .history })
+            if run == 0 { steps["4 history"] = MemoryUse.snapshot }
             _ = try time(windows) { windows.navigation.page = .home }
+        } }
+
+        // What a step leaves behind each time it's done: eight times over, malloc's live bytes before and after (MB). A
+        // step that frees what it made leaves about nothing.
+        var leaks: [String: Double] = [:]
+        func leak(_ name: String, _ step: () throws -> Void) throws {
+            UISnapshots.pumpEvents(for: 0.5)
+            let before = MemoryUse.malloc.inUse
+            for _ in 0..<8 { try autoreleasepool { try step() } }
+            UISnapshots.pumpEvents(for: 1)
+            leaks[name] = ((MemoryUse.malloc.inUse - before) * 10).rounded() / 10
+        }
+        try leak("home") {
+            _ = try time(windows) { windows.navigation.page = .words }
+            _ = try time(windows) { windows.navigation.page = .home }
+        }
+        try leak("words") {
+            _ = try time(windows) { windows.navigation.page = .words }
+            _ = try time(windows) { windows.navigation.page = .apps }
+        }
+        try leak("history") {
+            _ = try time(windows) { windows.navigation.page = .history }
+            _ = try time(windows) { windows.navigation.page = .apps }
+        }
+        try leak("modes") {
+            _ = try time(windows) { windows.navigation.land(on: HomeMode.anchor(.dictate)) }
+            _ = try time(windows) { windows.navigation.land(on: HomeMode.anchor(.ask)) }
+            _ = try time(windows) { windows.navigation.page = .apps }
+        }
+        try leak("apps") {
+            _ = try time(windows) { windows.navigation.page = .apps }
+            _ = try time(windows) { windows.navigation.page = .words }
+        }
+        try leak("reopen") {
+            windows.currentWindow?.close()
+            UISnapshots.pumpEvents(for: settle)
+            _ = try open()
+        }
+        _ = try time(windows) { windows.navigation.page = .home }
+        UISnapshots.pumpEvents(for: 1)
+        // History's state objects alive now, on Home: one page's worth would be none.
+        let alive = LiveObjects.counts
+        heap(next: file)
+
+        // With the window open on Home after every page has been seen; closed and kept; then released, as 20 s after a
+        // close does (`SettingsWindowController.releaseWindow`); and the opening that has to build it again.
+        let shown = MemoryUse.megabytes ?? 0
+        weak var made = windows.currentWindow
+        autoreleasepool { () -> Void in windows.currentWindow?.close() }
+        UISnapshots.pumpEvents(for: 1)
+        let closed = MemoryUse.megabytes ?? 0
+        autoreleasepool { windows.releaseWindow() }
+        UISnapshots.pumpEvents(for: 2)
+        let released = MemoryUse.megabytes ?? 0
+        steps["5 released"] = MemoryUse.snapshot
+        // Whether the window itself was freed: if something still holds it, so is all it drew.
+        let freed = made == nil
+        let rebuilt = try autoreleasepool { try open() }
+        autoreleasepool {
+            windows.currentWindow?.close()
+            windows.releaseWindow()
         }
 
         // The first of each warmed up what it runs through.
         let report: [String: Any] = [
+            "memory": ["idle": idle, "open": shown, "closed": closed, "released": released],
+            "reopen_after_release": rebuilt,
+            "window_freed": freed,
+            "memory_steps": steps,
+            "memory_leaks": leaks,
+            "alive_on_home": alive,
             "words": AppSettings.shared.vocabularyList.count,
             "history": HistoryStore.shared.records.count,
             "inactive": inactive,
@@ -88,7 +163,6 @@ enum UIMeasure {
             "mode_switch": Array(modes.dropFirst()),
         ]
         try JSONSerialization.data(withJSONObject: report, options: [.sortedKeys]).write(to: file)
-        windows.currentWindow?.close()
     }
 
     /// How many ms `action` takes until the window shows what it changed: every update it asked for made (the main thread has
@@ -110,6 +184,43 @@ enum UIMeasure {
         let window = windows.currentWindow
         throw Failure("the settings window didn't come on screen within 5 s (app active: \(NSApp.isActive), window "
                       + (window == nil ? "not made" : "visible: \(window?.isVisible == true), key: \(window?.isKeyWindow == true)") + ")")
+    }
+
+    /// The largest kinds of object on the heap by their total size (`heap`), in heap.txt beside the report: what the
+    /// visits left behind. Best effort; at most 40 s.
+    private static func heap(next file: URL) {
+        let pid = String(ProcessInfo.processInfo.processIdentifier)
+        let folder = file.deletingLastPathComponent()
+        _ = tool("/usr/bin/heap", ["--sortBySize", pid], to: folder.appendingPathComponent("heap.txt"))
+        // What holds a History page's state left behind: the reference tree to one of them (`leaks --traceTree`).
+        var roots = ""
+        for name in ["HistorySearch", "HistoryListState"] {
+            let listing = tool("/usr/bin/heap", ["-addresses=\(name)", pid], to: nil)
+            // Its lines are "0x600003a1c000: OpenTypeless.(HistorySearch in $…) (48 bytes)"; the header has other addresses.
+            let address = listing.split(separator: "\n").lazy.compactMap { line -> Substring? in
+                guard line.contains(name), let range = line.range(of: "0x[0-9a-f]+(?=:)", options: .regularExpression) else { return nil }
+                return line[range]
+            }.first
+            guard let address else { roots += "== \(name): none found\n\(listing.prefix(2000))\n"; continue }
+            roots += "== \(name) \(address)\n" + tool("/usr/bin/leaks", ["--traceTree=\(address)", pid], to: nil) + "\n"
+        }
+        try? roots.write(to: folder.appendingPathComponent("roots.txt"), atomically: true, encoding: .utf8)
+    }
+
+    /// Runs a tool on this process, at most 40 s; its output, also written to `file` if given.
+    private static func tool(_ path: String, _ arguments: [String], to file: URL?) -> String {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: path)
+        process.arguments = arguments
+        let pipe = Pipe()
+        process.standardOutput = pipe
+        process.standardError = pipe
+        do { try process.run() } catch { return "\(path) didn't run: \(error.localizedDescription)" }
+        DispatchQueue.global().asyncAfter(deadline: .now() + 40) { if process.isRunning { process.terminate() } }
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        if let file { try? data.write(to: file) }
+        return String(decoding: data, as: UTF8.self)
     }
 
     private static var uptime: TimeInterval { ProcessInfo.processInfo.systemUptime }

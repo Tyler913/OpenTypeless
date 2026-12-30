@@ -118,12 +118,36 @@ jobs:
       # minute and a half, three at most; once is enough, on the x64 runner, and not for a release tag.
       - name: Measure what the user waits for
         if: ${{ matrix.arch == 'x64' && !startsWith(github.ref, 'refs/tags/') }}
-        timeout-minutes: 4
+        timeout-minutes: 6
         shell: pwsh
         run: |
           $folder = Join-Path $env:RUNNER_TEMP 'OpenTypeless 便携版\OpenTypeless'
+          $env:OPENTYPELESS_DUMP = Join-Path $env:RUNNER_TEMP 'ui.dmp'
           python ../scripts/ci/run_measurements.py windows "$folder\OpenTypeless.exe" "$env:RUNNER_TEMP\measurements" --cli "$folder\OpenTypeless.Cli.exe"
           if ($LASTEXITCODE) { throw 'The app got slower than its budgets allow' }
+
+      # The leak hunt (4.2.1): what keeps pages the settings window has left alive, from the dump --measure-ui took on Home.
+      # Report only, into the measurements; the dump itself isn't kept.
+      - name: Find what holds the pages left
+        if: ${{ matrix.arch == 'x64' && !startsWith(github.ref, 'refs/tags/') }}
+        continue-on-error: true
+        timeout-minutes: 8
+        shell: pwsh
+        run: |
+          $dump = Join-Path $env:RUNNER_TEMP 'ui.dmp'
+          if (-not (Test-Path $dump)) { Write-Output 'No dump'; exit 0 }
+          dotnet tool install -g dotnet-dump | Out-Null
+          $out = Join-Path $env:RUNNER_TEMP 'measurements\roots.txt'
+          dotnet-dump analyze $dump -c 'dumpheap -stat -type OpenTypeless.UI' -c exit | Out-File $out
+          foreach ($type in 'OpenTypeless.UI.HomePage', 'OpenTypeless.UI.HistoryPage', 'OpenTypeless.UI.ShortcutPage') {
+            $addresses = dotnet-dump analyze $dump -c "dumpheap -type $type -short" -c exit |
+              Select-String '([0-9a-fA-F]{12,16})\s*$' | ForEach-Object { $_.Matches[0].Groups[1].Value } | Select-Object -First 2
+            foreach ($address in $addresses) {
+              "===== $type $address" | Out-File $out -Append
+              dotnet-dump analyze $dump -c "gcroot $address" -c exit | Out-File $out -Append
+            }
+          }
+          Get-Content $out | Select-Object -First 200
 
       # The on-device speech model (240 MB, pinned by commit and SHA-256), kept between runs so it's downloaded once
       # rather than on every push. Both architectures use the same files.

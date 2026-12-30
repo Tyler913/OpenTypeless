@@ -19,7 +19,8 @@ public partial class App : Application
     private readonly HotkeyMonitor _hotkey = HotkeyMonitor.Shared;
     private SessionController _controller = null!;
     private TrayIcon _tray = null!;
-    private PopoverWindow _popover = null!;
+    /// <summary>The tray panel, built on its first opening, as the tray's menu and the capsule are.</summary>
+    private PopoverWindow? _popover;
     private TrayMenu _trayMenu = null!;
     private SettingsWindow? _settingsWindow;
     private OnboardingWindow? _onboarding;
@@ -87,14 +88,13 @@ public partial class App : Application
         AppLog.ShowCopied = () => _controller.Hud.Show(new HudPhase.Copied(), 1.6);
         _tray = new TrayIcon();
         TextInserter.ClipboardOwner = _tray.Hwnd;
-        _popover = new PopoverWindow(_controller, page => ShowSettings(page, SettingsOpenSource.Popover), Quit,
-                                     anchor => ShowSettingsAt(anchor, SettingsOpenSource.Popover));
+        PanelClock.Follow(_controller);
         _trayMenu = new TrayMenu(_controller, page => ShowSettings(page, SettingsOpenSource.Menu), Quit);
-        _tray.Clicked += rect => _popover.Toggle(rect);
+        _tray.Clicked += rect => Popover().Toggle(rect);
         // The secondary click (and Shift+F10 or the Menu key) shows the command menu; an open panel closes first.
         _tray.ContextMenuRequested += point =>
         {
-            _popover.Dismiss();
+            _popover?.Dismiss();
             _trayMenu.Show(point);
         };
         // No pings while the PC sleeps, so the wait across it isn't taken for a stall.
@@ -386,11 +386,14 @@ public partial class App : Application
         _modelUnload.Start();
     }
 
+    private PopoverWindow Popover() => _popover ??= new PopoverWindow(_controller,
+        page => ShowSettings(page, SettingsOpenSource.Popover), Quit, anchor => ShowSettingsAt(anchor, SettingsOpenSource.Popover));
+
     private void Quit()
     {
         // Quitting takes the UI thread for a moment on purpose: that isn't a stall to log.
         StallWatch.Shared.Stop();
-        _popover.Dismiss();
+        _popover?.Dismiss();
         // Quitting mid-recording keeps what was said, retryable from History; so does a file being transcribed.
         if (_controller.State != TypelessCore.SessionPhase.Idle) _controller.StopForQuit();
         _controller.StopFilesForQuit();

@@ -3,8 +3,8 @@ import Foundation
 /// Home as 4.0 draws it (WO-218): Recent beside Activity, its four figures as plain rows (4.6), and the list of modes at
 /// the page's foot. The same as Windows (`HomeLayout`), with shared cases in `testdata/home-page-cases.json`.
 public enum HomeLayout {
-    /// Between the page's cards, across and down.
-    public static let gap: Double = 16
+    /// Between the page's sections, across and down (4.6.1: 24, sections without panels).
+    public static let gap: Double = 24
     /// Activity's card beside Recent, whatever the page's width: two figures across.
     public static let activityWidth: Double = 340
     /// The narrowest page with the two beside each other; under it Activity stands under Recent, as wide as the page.

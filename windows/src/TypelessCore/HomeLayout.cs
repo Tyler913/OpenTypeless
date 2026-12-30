@@ -6,8 +6,8 @@ namespace TypelessCore;
 /// </summary>
 public static class HomeLayout
 {
-    /// <summary>Between the page's cards, across and down.</summary>
-    public const double Gap = 16;
+    /// <summary>Between the page's sections, across and down (4.6.1: 24, sections without panels).</summary>
+    public const double Gap = 24;
     /// <summary>Activity's card beside Recent, whatever the page's width: two figures across.</summary>
     public const double ActivityWidth = 340;
     /// <summary>The narrowest page with the two beside each other; under it Activity stands under Recent, as wide as the page.</summary>

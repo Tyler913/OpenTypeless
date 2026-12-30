@@ -343,7 +343,7 @@ extension View {
 /// belongs to. As `paper` (round 9 §4.6, the clean-up preferences), it has no field of its own: the card is the sheet,
 /// the text in the reading size, with no fill, edge or ring; the caret shows the focus, as on a page of Notes. On a quiet
 /// sheet (round 11), which has no card to be the paper, every one is a field on the sheet's control fill, with the
-/// control's corners and no edge at rest; the ink ring and halo while it has the focus.
+/// control's corners and its 1 px `panelBorder` at rest; the ink ring and halo while it has the focus.
 struct NoteEditor: View {
     @Binding var text: String
     let placeholder: String
@@ -381,7 +381,8 @@ struct NoteEditor: View {
         let paper = self.paper && !onSheet
         let stageFill = Brand.ink.opacity(hovering || focused ? 0.05 : 0)
         let fill = onStage ? stageFill : onSheet ? Sheet.controlFill : paper ? Color.clear : Color(nsColor: .textBackgroundColor)
-        let rest = onSheet || onStage || paper ? Color.clear : Color.primary.opacity(0.10)
+        // On a sheet the control's own hairline, as `ControlSurface` (the one-line fields beside it have it).
+        let rest = onSheet ? Sheet.panelBorder : onStage || paper ? Color.clear : Color.primary.opacity(0.10)
         let style: TextStyle = paper || onStage ? .reading : .body
         let inset: CGFloat = paper ? 0 : Space.s
         editor

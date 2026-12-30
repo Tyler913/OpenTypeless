@@ -666,7 +666,7 @@ public sealed record ConnectionCheck(string Message, double Milliseconds)
     public SpeedRating Speed => Milliseconds < 300 ? SpeedRating.Fast : Milliseconds < 1000 ? SpeedRating.Fine : SpeedRating.Slow;
 
     /// <summary>"Key is valid · 182 ms"</summary>
-    public string Summary => Message + $" · {(int)Math.Round(Milliseconds, MidpointRounding.AwayFromZero)} ms";
+    public string Summary => Message + $" ({(int)Math.Round(Milliseconds, MidpointRounding.AwayFromZero)} ms)";
 
     public static double Median(IReadOnlyList<double> values)
     {

@@ -50,7 +50,7 @@ struct FlowCard<Trailing: View>: View {
                 .foregroundStyle(Sheet.primary)
                 .lineLimit(1)
                 .fixedSize()
-            Text(detail.isEmpty ? name : "\(name)\u{00A0}· \(detail)")
+            Text(detail.isEmpty ? name : name + L("（", " (") + detail + L("）", ")"))
                 .textStyle(.detail)
                 .foregroundStyle(Sheet.secondary)
                 .lineLimit(1)

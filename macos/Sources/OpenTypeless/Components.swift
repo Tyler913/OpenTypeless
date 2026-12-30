@@ -623,7 +623,7 @@ enum UiLines {
     /// Providers.
     static var failing: String { L("连接失败", "Failing") }
     /// General's About card.
-    static var openSourceLicence: String { L("开源 · MIT 许可", "Open source · MIT licence") }
+    static var openSourceLicence: String { L("开源，MIT 许可", "Open source, MIT licence") }
     /// Home's first run, under the hotkey line.
     static var firstRunLine: String { L("松开后，整理好的文字插入到光标处。", "Release to insert the cleaned-up text at the cursor.") }
     /// The onboarding's chips (with "Hold to talk", which exists).
@@ -635,7 +635,7 @@ enum UiLines {
     static var strengthAnchor: SettingsAnchor {
         SettingsAnchor(page: .modes, section: HomeMode.dictate.title, row: strengthTitle)
     }
-    static var openSourceShort: String { L("开源 · MIT", "Open source · MIT") }
+    static var openSourceShort: String { L("开源，MIT", "Open source, MIT") }
 
     /// The clean-up strength samples: what was said, then Light, Standard and Polished, each a step further.
     static var strengthSampleRaw: String { L("嗯那个我觉得我们，呃，周五发吧", "um so I think we should, uh, ship it Friday") }

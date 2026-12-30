@@ -656,7 +656,7 @@ public static class UiLines
     /// <summary>Providers.</summary>
     public static string Failing => L("连接失败", "Failing");
     /// <summary>General's About card.</summary>
-    public static string OpenSourceLicence => L("开源 · MIT 许可", "Open source · MIT licence");
+    public static string OpenSourceLicence => L("开源，MIT 许可", "Open source, MIT licence");
     /// <summary>Home's first run, under the hotkey line.</summary>
     public static string FirstRunLine => L("松开后，整理好的文字插入到光标处。", "Release to insert the cleaned-up text at the cursor.");
     /// <summary>The onboarding's chips (with "Hold to talk", which exists).</summary>
@@ -666,7 +666,7 @@ public static class UiLines
     public static string StrengthTitle => L("整理强度", "Clean-up strength");
     /// <summary>The strength's one home (WO-194): Dictate's page.</summary>
     public static SettingsAnchor StrengthAnchor => new(SettingsPage.Modes, HomeMode.Dictate.Title(), StrengthTitle);
-    public static string OpenSourceShort => L("开源 · MIT", "Open source · MIT");
+    public static string OpenSourceShort => L("开源，MIT", "Open source, MIT");
     /// <summary>The clean-up strength samples: what was said, then Light, Standard and Polished, each a step further.</summary>
     public static string StrengthSampleRaw => L("嗯那个我觉得我们，呃，周五发吧", "um so I think we should, uh, ship it Friday");
     public static string StrengthSampleLight => L("那个我觉得我们周五发吧。", "So I think we should ship it Friday.");

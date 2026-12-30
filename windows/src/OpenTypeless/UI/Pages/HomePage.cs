@@ -320,11 +320,7 @@ public sealed class HomePage : PageBase
 
         // Before the first dictation: somewhere to try the key right here, and what it does.
         if (ledger.IsEmpty || _openedEmpty) body.Add(TryItCard());
-        if (ledger.IsEmpty)
-        {
-            body.Add(FirstRunHint());
-        }
-        else
+        if (!ledger.IsEmpty)
         {
             var all = ledger.Totals();
             var todayTotals = ledger.Today(today);
@@ -360,7 +356,7 @@ public sealed class HomePage : PageBase
     {
         var longest = L($"最长连续 {streaks.Longest} 天", $"Longest streak {streaks.Longest} days");
         if (streaks.Current <= 0) return longest;
-        return L($"连续 {streaks.Current} 天", $"{streaks.Current}-day streak") + " · " + longest;
+        return L($"连续 {streaks.Current} 天", $"{streaks.Current}-day streak") + ListLine.ItemSeparator + longest;
     }
 
     /// <summary>Straight to the setting that fixes an issue (WO-22): the permission's row, the provider's card, the model's row.</summary>
@@ -407,7 +403,7 @@ public sealed class HomePage : PageBase
             },
         };
         AutomationProperties.SetHeadingLevel(line, AutomationHeadingLevel.Level1);
-        var hint = L("轻点进入免手持 · Esc 取消", "Tap for hands-free · Esc to cancel");
+        var hint = L("轻点进入免手持，Esc 取消", "Tap for hands-free, Esc to cancel");
         AutomationProperties.SetHelpText(line, hint);
         var fitted = new Viewbox
         {
@@ -524,11 +520,13 @@ public sealed class HomePage : PageBase
     {
         var line = Ui.Text(UiLines.FirstRunLine, TextRole.Body, foreground: Ui.Secondary, wrap: true);
         line.HorizontalAlignment = HorizontalAlignment.Left;
+        // 4.4: what the key does, under the line in this card (was a loose line under Try it). macOS: FirstRunStage.
+        var hint = FirstRunHint();
         var scratchpad = ScratchpadButton();
         scratchpad.HorizontalAlignment = HorizontalAlignment.Left;
         // Its glyph, not its padding, at the edge of the texts over and under it (WO-193).
         scratchpad.Margin = new Thickness(-Space.S, Space.XS, 0, 0);
-        var intro = new StackPanel { Spacing = Space.S, Children = { HotkeyLine(TextRole.Title), line, scratchpad } };
+        var intro = new StackPanel { Spacing = Space.S, Children = { HotkeyLine(TextRole.Title), line, hint, scratchpad } };
         var checklist = new SetupChecklist(Checklist()) { Width = ChecklistWidth };
         var grid = new Grid
         {
@@ -550,10 +548,10 @@ public sealed class HomePage : PageBase
             if (width <= 0) return;
             // The intro as it is beside the checklist, its line wrapping at 300 (round 9b: a fixed threshold stacked
             // the checklist under the intro where macOS sets them side by side).
-            line.MaxWidth = IntroLineWidth;
+            line.MaxWidth = hint.MaxWidth = IntroLineWidth;
             intro.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
             var fits = intro.DesiredSize.Width + Space.XL + ChecklistWidth <= width;
-            line.MaxWidth = fits ? IntroLineWidth : double.PositiveInfinity;
+            line.MaxWidth = hint.MaxWidth = fits ? IntroLineWidth : double.PositiveInfinity;
             if (wide == fits) return;
             wide = fits;
             grid.ColumnSpacing = fits ? Space.XL : 0;
@@ -627,8 +625,13 @@ public sealed class HomePage : PageBase
     }
 
     /// <summary>One of the two cards: its title and what stands at the title's end, then its content, the card's inset in from the sides.</summary>
-    private static Border PanelCard(string title, FrameworkElement trailing, FrameworkElement content)
+    private static Border PanelCard(string? title, FrameworkElement trailing, FrameworkElement content)
     {
+        if (title is null)
+        {
+            // 4.4: a card without a title line (Activity): its content from the top (the grid's empty month row is the inset).
+            return HomeCard(new Border { Padding = new Thickness(0, 0, 0, Space.S), Child = content });
+        }
         var label = Ui.Text(title, TextRole.Headline);
         label.VerticalAlignment = VerticalAlignment.Center;
         AutomationProperties.SetHeadingLevel(label, AutomationHeadingLevel.Level2);
@@ -673,8 +676,6 @@ public sealed class HomePage : PageBase
     /// </summary>
     private Border ActivityCard(UsageLedger ledger, (int Current, int Longest) streaks, UsageTotals all, UsageTotals today, UsageTotals month, int wpm)
     {
-        // 4.1: no streak beside the title; a count of days in a row read like a game.
-        var streak = new TextBlock();
 
         var rows = new Grid();
         void Add(FrameworkElement row, bool ruled = true)
@@ -719,7 +720,8 @@ public sealed class HomePage : PageBase
                    UsageFormat.Count(all.Dictations), L($"本月 {UsageFormat.Count(month.Dictations)}", $"{UsageFormat.Count(month.Dictations)} this month")));
 
         Add(Spend(today, month, all));
-        return PanelCard(L("使用记录", "Activity"), streak, rows);
+        // 4.4: no "Activity" title over the grid; the grid says what it is.
+        return PanelCard(null, new TextBlock(), rows);
     }
 
     /// <summary>A figure's row: what it is over its line in secondary, the figure at the end, its unit small beside it.</summary>
@@ -867,13 +869,13 @@ public sealed class HomePage : PageBase
             // The target named in the app's language and kept whole, as the panel and Modes name it (WO-111).
             var whole = mode == HomeMode.Translate && _settings.TranslationTarget is { } target
                 ? TypelessCore.TranslationTarget.ChordCaption(keys, target.LocalizedName()) : keys;
-            cells.Add(new ModeStrip.Cell(mode.Title(), mode.Glyph(), keys, mode.Title() + " · " + whole, Opens(pane, mode.Title()), off));
+            cells.Add(new ModeStrip.Cell(mode.Title(), mode.Glyph(), keys, mode.Title() + ListLine.ItemSeparator + whole, Opens(pane, mode.Title()), off));
         }
         foreach (var mode in _settings.CustomModes.Where(m => m.IsOn))
         {
             var action = _settings.SlotOf(mode.Id) is { } slot ? ShortcutActions.CustomMode(slot) : null;
             var keys = action is { } bound && _settings.Shortcut(bound) is { } key ? key.DisplayName : HomeModes.SetAKey;
-            cells.Add(new ModeStrip.Cell(mode.Name, HomeModes.Glyph(mode), keys, mode.Name + " · " + keys, Opens(mode.Id, mode.Name)));
+            cells.Add(new ModeStrip.Cell(mode.Name, HomeModes.Glyph(mode), keys, mode.Name + ListLine.ItemSeparator + keys, Opens(mode.Id, mode.Name)));
         }
         return cells;
     }
@@ -947,13 +949,12 @@ public sealed class HomePage : PageBase
     /// words land here. What's typed or said in it lives only as long as the page. The page's hero until then: the
     /// onboarding's amber wash over its top, and the brand mark before its title showing what the key is doing.
     /// </summary>
-    /// <summary>Home's first run, under Try it: what the key does, as one quiet line (4.3, in place of three tip columns). macOS: <c>FirstRunHint</c>.</summary>
+    /// <summary>Home's first run: what the key does, as one quiet line in the stage under its line (4.4). macOS: <c>FirstRunStage</c>.</summary>
     private TextBlock FirstRunHint()
     {
-        var key = _settings.Hotkey.DisplayName;
-        var hint = Ui.Text(L($"按住 {key} 说话，轻点一下免手持，Esc 取消", $"Hold {key} to talk, tap it for hands-free, Esc to cancel"),
+        var hint = Ui.Text(L("轻点一下免手持，Esc 取消", "Tap it for hands-free, Esc to cancel"),
                            TextRole.Detail, foreground: Ui.Secondary, wrap: true);
-        hint.Margin = new Thickness(Sheet.PanelInset, 0, Sheet.PanelInset, 0);
+        hint.HorizontalAlignment = HorizontalAlignment.Left;
         return hint;
     }
 
@@ -1299,7 +1300,7 @@ public sealed class HomePage : PageBase
         };
         AutomationProperties.SetName(button, record.OutputText);
         AutomationProperties.SetFullDescription(button, said.Text + ", " + note.Text);
-        ToolTipService.SetToolTip(button, mode is null ? L("点击复制", "Click to copy") : mode + " · " + Formatting.DurationLabel(record.Duration) + "\n" + L("点击复制", "Click to copy"));
+        ToolTipService.SetToolTip(button, mode is null ? L("点击复制", "Click to copy") : mode + ListLine.ItemSeparator + Formatting.DurationLabel(record.Duration) + "\n" + L("点击复制", "Click to copy"));
         var copied = false;
         button.PointerEntered += (_, _) => icon.Opacity = 1;
         button.PointerExited += (_, _) => icon.Opacity = copied ? 1 : 0;
@@ -1827,20 +1828,12 @@ internal sealed class ActivityHeatmap : UserControl
             Label(WeekdayName((firstWeekday + row) % 7), 0, Math.Round(_down[row] + (down[row].Square - LabelHeight) / 2));
         }
 
-        var lastMonth = -1;
         var squares = new List<Windows.Foundation.Rect>[5];
         for (var level = 0; level < squares.Length; level++) squares[level] = [];
         Windows.Foundation.Rect? ring = null;
         for (var week = 0; week < columns.Count; week++)
         {
-            var first = columns[week][0].Date;
-            // Month names above the first week that starts in that month, the current one too from its second week (skipped
-            // only in the last week, too close to the edge).
-            if (first.Month != lastMonth && week <= columns.Count - 2)
-            {
-                if (lastMonth != -1 || first.Day <= 7) Label(MonthName(first.Month), _across[week], 0);
-                lastMonth = first.Month;
-            }
+            // 4.4: no month names over the weeks (the date is the hovered day's bubble); their row is the "?"'s.
             for (var day = 0; day < 7; day++)
             {
                 var cell = columns[week][day];
@@ -2042,10 +2035,8 @@ internal sealed class ActivityHeatmap : UserControl
     internal static SolidColorBrush Faded(Brush brush, double opacity) =>
         new(brush is SolidColorBrush solid ? solid.Color : Brand.Of(Brand.VoiceFill, ElementTheme.Light)) { Opacity = opacity * ((brush as SolidColorBrush)?.Opacity ?? 1) };
 
-    // Labels in the UI language: "Sep" / "9月", "Mon" / "周一", "Sep 28" / "9月28日".
+    // Labels in the UI language: "Mon" / "周一", "Sep 28" / "9月28日".
     private static DateTimeFormatInfo Dates => Localization.Resolved.Culture().DateTimeFormat;
-
-    private static string MonthName(int month) => Dates.AbbreviatedMonthNames[month - 1];
 
     private static string WeekdayName(int weekday) => Dates.AbbreviatedDayNames[weekday];
 
@@ -2056,7 +2047,7 @@ internal sealed class ActivityHeatmap : UserControl
 /// The last 30 days as bars, one a day ending today, scaled to the busiest of them, as Screen Time draws a week: a day
 /// with words in the heatmap's middle grey (<c>Shade(2)</c>), today darker (<c>Shade(4)</c>; amber is for recording
 /// only), a day without a 2 px stub so the baseline reads. No average line (4.3), no numbers on the chart; "Last 30 days" under it. Narrator reads it as one picture named "Last 30 days: 18,240 words, 412 today". The
-/// numbers are written here rather than as design tokens (WO-16): 84 px tall in a column of 320 to 560 px (round 9's
+/// numbers are written here rather than as design tokens (WO-16): 40 px tall in a column of 320 to 560 px (round 9's
 /// stage band; round 9b lets it take the room the hero figure leaves), 3 px gaps, bars at most 16 px wide with Fluent's
 /// smallest radius (2).
 /// </summary>
@@ -2067,7 +2058,7 @@ internal sealed class TrendChart : UserControl
     public const double ColumnWidth = 320;
     /// <summary>The widest it grows, beside the figure in a wide band or under it in a narrow one (round 9b).</summary>
     public const double MaxColumnWidth = 560;
-    private const double ChartHeight = 84;
+    private const double ChartHeight = 40; // 4.4: low bars, a note not a dashboard (was 84)
     private const double Gap = 3;
     private const double MaxBar = 16;
     private const double BarRadius = 2;

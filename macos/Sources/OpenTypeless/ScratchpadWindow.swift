@@ -866,7 +866,7 @@ final class ScratchpadToolbar: NSObject, NSToolbarDelegate, NSToolbarItemValidat
             var subtitle = ""
             if let id = self.model.selection, let note = self.store.notes.note(id), note.deleted == nil {
                 subtitle = L("编辑于 \(note.modified.shortStamp)", "Edited \(note.modified.shortStamp)")
-                if let length = note.length { subtitle += " · " + length }
+                if let length = note.length { subtitle += ListLine.itemSeparator + length }
             }
             if window.subtitle != subtitle { window.subtitle = subtitle }
             if window.title != L("草稿本", "Scratchpad") { window.title = L("草稿本", "Scratchpad") }

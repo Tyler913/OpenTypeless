@@ -644,7 +644,7 @@ public sealed class PopoverWindow : Window
     {
         var totals = UsageStore.Shared.Ledger.Today(UsageStore.Today);
         var line = UsageFormat.Today(totals, _settings.TypingWordsPerMinute) is { } summary
-            ? L("今天", "Today") + " · " + summary : L("今天还没有听写", "No dictations yet today");
+            ? L("今天：", "Today: ") + summary : L("今天还没有听写", "No dictations yet today");
         var text = Ui.Text(line, TextRole.Caption, Ui.Secondary);
         text.TextTrimming = TextTrimming.CharacterEllipsis;
         text.MaxLines = 1;
@@ -689,15 +689,15 @@ public sealed class PopoverWindow : Window
         if (_clock != null && Clock() is var time && _clock.Text != time) _clock.Text = time;
     }
 
-    private static string RestLine => L("轻点进入免手持 · Esc 取消", "Tap for hands-free · Esc to cancel");
+    private static string RestLine => L("轻点进入免手持，Esc 取消", "Tap for hands-free, Esc to cancel");
 
     /// <summary>"Release to finish · Esc to cancel"; hands-free "Tap Right Alt to finish · Esc to cancel".</summary>
     private static string RecordingLine(bool handsFree, string key) =>
-        (handsFree ? L($"轻点 {key} 结束", $"Tap {key} to finish") : L("松开结束", "Release to finish")) + " · " + L("Esc 取消", "Esc to cancel");
+        (handsFree ? L($"轻点 {key} 结束", $"Tap {key} to finish") : L("松开结束", "Release to finish")) + ListLine.ItemSeparator + L("Esc 取消", "Esc to cancel");
 
     /// <summary>"Transcribing… · Esc to cancel", then "Cleaning up… · Esc to cancel".</summary>
     private static string ProcessingLine(bool cleaningUp) =>
-        (cleaningUp ? L("正在整理…", "Cleaning up…") : L("正在转写…", "Transcribing…")) + " · " + L("Esc 取消", "Esc to cancel");
+        (cleaningUp ? L("正在整理…", "Cleaning up…") : L("正在转写…", "Transcribing…")) + ListLine.ItemSeparator + L("Esc 取消", "Esc to cancel");
 
     /// <summary>
     /// The four actions as rows, in Home's order (<see cref="HomePage.PanelModes"/>, WO-106: one list for both): Ask, which
@@ -945,7 +945,7 @@ public sealed class PopoverWindow : Window
             var markedApp = frontMode?.AppName ?? "";
             var runsHere = L($"在「{markedApp}」里运行", $"Runs in {markedApp}");
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetItemStatus(row, isMarked ? runsHere + ", " + keyText : keyText);
-            ToolTipService.SetToolTip(row, isMarked ? mode.Name + " · " + runsHere : mode.Name);
+            ToolTipService.SetToolTip(row, isMarked ? mode.Name + ListLine.ItemSeparator + runsHere : mode.Name);
             var anchor = new SettingsAnchor(SettingsPage.Modes, HomeModes.SectionTitle, mode.Name, Opens: true);
             row.Click += (_, _) =>
             {
@@ -1357,7 +1357,7 @@ public sealed class PopoverWindow : Window
         var shown = text.Length > 300 ? text[..300] + "…" : text;
         var meta = new List<string> { record.Date.ToLocalTime().ToString("g", Formatting.DateCulture), Formatting.DurationLabel(record.Duration) };
         if (record.ProfileName is { } profile) meta.Add(profile);
-        return shown + "\n" + string.Join(" · ", meta);
+        return shown + "\n" + string.Join(ListLine.ItemSeparator, meta);
     }
 
     /// <summary>

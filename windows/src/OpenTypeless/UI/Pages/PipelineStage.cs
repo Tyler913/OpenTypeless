@@ -88,7 +88,7 @@ internal sealed class ModelCard : UserControl
     public void Show(string step, string name, string provider, string? whole = null, bool missingKey = false, bool changes = true)
     {
         _step.Text = step;
-        _line.Text = provider.Length == 0 ? name : $"{name}\u00A0· {provider}";
+        _line.Text = provider.Length == 0 ? name : name + L("（", " (") + provider + L("）", ")");
         ToolTipService.SetToolTip(_line, string.IsNullOrEmpty(whole) ? null : whole);
         _warning.Visibility = missingKey ? Visibility.Visible : Visibility.Collapsed;
         _change.Visibility = changes ? Visibility.Visible : Visibility.Collapsed;

@@ -15,7 +15,7 @@
         Dark (SidebarTint), the pages on a layer of the sheet's page colour with the system's hairline and corner, as
         Windows 11 Settings' content layer. High contrast keeps the system's colours.
     -->
-    <Grid Background="{ThemeResource SidebarTint}">
+    <Grid>
         <Grid.Resources>
             <ResourceDictionary>
                 <ResourceDictionary.ThemeDictionaries>
@@ -36,6 +36,9 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
+
+        <!-- The tint behind the title bar and sidebar: a child, since the Grid's own attributes are read before its Resources. -->
+        <Border Grid.RowSpan="2" Background="{ThemeResource SidebarTint}" />
 
         <!--
             The native title bar (WinAppSDK 1.7+), as Windows 11 Settings': the app's icon and name, said once, here; the

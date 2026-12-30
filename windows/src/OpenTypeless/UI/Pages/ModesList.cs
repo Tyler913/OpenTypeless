@@ -148,6 +148,22 @@ internal sealed class ModesList : UserControl
         };
     }
 
+    /// <summary>
+    /// Its page is left. The list is a drop target and a drag source, which WinUI registers outside the page's own tree, and
+    /// its rows are elements put in as items: it lets go of both, so nothing native holds the rows, or the page through them.
+    /// </summary>
+    public void Close()
+    {
+        _list.SelectionChanged -= OnSelectionChanged;
+        _list.DragItemsStarting -= OnDragStarting;
+        _list.DragOver -= OnDragOver;
+        _list.Drop -= OnDrop;
+        _list.CanDragItems = false;
+        _list.AllowDrop = false;
+        _list.Items.Clear();
+        _rows.Clear();
+    }
+
     // MARK: What it shows
 
     /// <summary>

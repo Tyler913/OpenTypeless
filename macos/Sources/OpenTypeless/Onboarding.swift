@@ -1118,7 +1118,6 @@ private struct LargeKey: View {
                         .allowsHitTesting(false)
                 }
             }
-            .shadow(color: held ? Brand.voiceFill.opacity(0.45) : .clear, radius: Space.s)
             .animation(Motion.reduced ? nil : Motion.standard, value: held)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(caps.joined(separator: " "))

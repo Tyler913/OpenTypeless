@@ -998,35 +998,9 @@ public sealed class HomePage : PageBase
             Padding = new Thickness(Space.L),
             Children = { header, box },
         };
-        return _tryCard = HomeCard(new Grid { Children = { Wash(), content } });
+        return _tryCard = HomeCard(new Grid { Children = { content } });
     }
 
-    /// <summary>
-    /// The onboarding's wash inside the Try-it card: the voice colour at 7 % (6 % in Dark), fading to clear over the
-    /// card's top 120 px, its top corners the card's inner ones. High contrast keeps the card's plain fill. The card is
-    /// made again when the theme changes, so the wash follows it.
-    /// </summary>
-    private Border Wash()
-    {
-        var wash = new Border { Height = 120, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false };
-        if (Brand.HighContrast) return wash;
-        var dark = Brand.ThemeOf(this) == ElementTheme.Dark;
-        var rgb = dark ? Brand.VoiceFill.Dark : Brand.VoiceFill.Light;
-        // Inside the card's 1 px border.
-        var corner = Math.Max(0, CardRadius - 1);
-        wash.CornerRadius = new CornerRadius(corner, corner, 0, 0);
-        wash.Background = new LinearGradientBrush
-        {
-            StartPoint = new Windows.Foundation.Point(0.5, 0),
-            EndPoint = new Windows.Foundation.Point(0.5, 1),
-            GradientStops =
-            {
-                new GradientStop { Color = Brand.Rgb(rgb, dark ? 0.06 : 0.07), Offset = 0 },
-                new GradientStop { Color = Brand.Rgb(rgb, 0), Offset = 1 },
-            },
-        };
-        return wash;
-    }
 
     /// <summary>
     /// The brand mark (24 px) in a 32 px neutral circle, as the tray panel's status mark draws it but without its arc:
@@ -2065,11 +2039,14 @@ internal sealed class ActivityHeatmap : UserControl
     public static Brush Shade(int level, ElementTheme theme, bool highContrast) => level switch
     {
         0 => Faded(Ui.Primary, 0.07),
-        1 => highContrast ? Faded(Brand.VoiceFillBrush, 0.3) : Brand.Brush(Brand.Heat1, theme),
-        2 => highContrast ? Faded(Brand.VoiceFillBrush, 0.5) : Brand.Brush(Brand.Heat2, theme),
-        3 => highContrast ? Faded(Brand.VoiceFillBrush, 0.75) : Brand.Brush(Brand.Heat3, theme),
-        _ => Faded(Brand.VoiceFillBrush, 1),
+        // 4.1: a grey ramp in ink, not amber (a wall of orange squares looked generated); as macOS.
+        1 => highContrast ? Faded(Brand.VoiceFillBrush, 0.3) : Ink(theme, 0.14),
+        2 => highContrast ? Faded(Brand.VoiceFillBrush, 0.5) : Ink(theme, 0.28),
+        3 => highContrast ? Faded(Brand.VoiceFillBrush, 0.75) : Ink(theme, 0.48),
+        _ => highContrast ? Faded(Brand.VoiceFillBrush, 1) : Ink(theme, 0.72),
     };
+
+    private static SolidColorBrush Ink(ElementTheme theme, double opacity) => new(Brand.Rgb(theme == ElementTheme.Dark ? Brand.Ink.Dark : Brand.Ink.Light, opacity));
 
     /// <summary>A new brush in <paramref name="brush"/>'s colour at <paramref name="opacity"/>: a theme's brush is shared, and isn't faded in place.</summary>
     internal static SolidColorBrush Faded(Brush brush, double opacity) =>
@@ -2156,7 +2133,7 @@ internal sealed class TrendChart : UserControl
         // fill is all but invisible on a card.
         Draw(day => _words[day] <= 0, ActivityHeatmap.Faded(Ui.Primary, 0.07));
         Draw(day => _words[day] > 0 && day < count - 1, ActivityHeatmap.Shade(2, theme, highContrast));
-        Draw(day => _words[day] > 0 && day == count - 1, ActivityHeatmap.Shade(4, theme, highContrast));
+        Draw(day => _words[day] > 0 && day == count - 1, highContrast ? ActivityHeatmap.Shade(4, theme, highContrast) : ActivityHeatmap.Faded(Brand.VoiceFillBrush, 1));
         var active = _words.Where(words => words > 0).ToArray();
         if (active.Length == 0) return;
         // On a pixel's centre, so the 1 px dashes are crisp.

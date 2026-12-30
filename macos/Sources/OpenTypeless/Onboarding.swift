@@ -367,97 +367,43 @@ private struct WelcomeStep: View {
     }
 }
 
-/// A dictation before and after clean-up, on one card: what was said (the clean-up strength sample's raw line), its
-/// fillers struck through one by one, 120 ms apart, and under it the cleaned line sliding in, in reading ink. The
-/// strikes are `CleanupDiff`'s removed runs, as History draws them. The result is Standard's, the strength the app starts
-/// with (WO-183: Polished's says it a little differently, which the app wouldn't); the words that stay are in the primary
-/// colour, only the dropped ones are grey. With Reduce Motion, and in the snapshots, it is
-/// drawn finished.
+/// A dictation before and after clean-up, on one card: what was said (the clean-up strength sample's raw line) and the
+/// cleaned line under it, each under a plain small label. The result is Standard's, the strength the app starts with.
+/// (4.3: no coloured glyphs, no strike-through animation.)
 private struct BeforeAfterCard: View {
     static let width: CGFloat = 520
     static let height: CGFloat = 132
 
-    @State private var struck = 0
-    @State private var cleanedShown = false
-
     private let raw = UiLines.strengthSampleRaw
     private let cleaned = UiLines.strengthSampleStandard
 
-    /// The raw line's runs, each with the step at which it's struck (0: never): each step strikes a removed run's words
-    /// or mark, and the whitespace round them stays plain.
-    private var runs: [(text: String, step: Int)] {
-        let segments = CleanupDiff.diff(raw: raw, cleaned: cleaned) ?? [CleanupDiff.Segment(.same, raw)]
-        var runs: [(text: String, step: Int)] = []
-        var step = 0
-        for segment in segments where segment.kind != .added {
-            if segment.kind == .removed {
-                // The words struck, the spaces round them never (round 13a: "~~um so ~~I").
-                let parts = CleanupDiff.strikeParts(segment.text)
-                if !parts.body.isEmpty { step += 1 }
-                if !parts.lead.isEmpty { runs.append((parts.lead, 0)) }
-                if !parts.body.isEmpty { runs.append((parts.body, step)) }
-                if !parts.trail.isEmpty { runs.append((parts.trail, 0)) }
-            } else {
-                runs.append((segment.text, 0))
-            }
-        }
-        return runs
-    }
-
-    private var steps: Int { runs.reduce(0) { max($0, $1.step) } }
-
-    private var rawLine: Text {
-        runs.reduce(Text(verbatim: "")) { line, run in
-            let isStruck = run.step > 0 && run.step <= struck
-            return line + Text(verbatim: run.text)
-                .strikethrough(isStruck)
-                .foregroundColor(isStruck ? Sheet.secondary : Color.primary)
-        }
-    }
-
     var body: some View {
         FeatureCard {
-            HStack(alignment: .firstTextBaseline, spacing: Space.m) {
-                Image(systemName: "waveform")
-                    .font(.icon(IconSize.medium))
-                    .foregroundStyle(Brand.voiceFill)
-                    .frame(width: IconSize.hero)
-                rawLine
+            side(StageLabel.said) {
+                Text(raw)
                     .textStyle(.body)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .foregroundStyle(Sheet.secondary)
             }
-            HStack(alignment: .firstTextBaseline, spacing: Space.m) {
-                Image(systemName: "text.cursor")
-                    .font(.icon(IconSize.medium))
-                    .foregroundStyle(Brand.caret)
-                    .frame(width: IconSize.hero)
+            side(StageLabel.got) {
                 Text(cleaned)
                     .textStyle(.reading)
                     .foregroundStyle(.primary)
-                    .fixedSize(horizontal: false, vertical: true)
             }
-            .opacity(cleanedShown ? 1 : 0)
-            .offset(y: cleanedShown ? 0 : Space.s)
         }
         .frame(width: Self.width)
         .frame(minHeight: Self.height)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: "\(raw) → \(cleaned)"))
-        .task { await play() }
     }
 
-    private func play() async {
-        guard !Motion.reduced, !UISnapshots.active else {
-            struck = steps
-            cleanedShown = true
-            return
+    private func side<Words: View>(_ label: String, @ViewBuilder words: () -> Words) -> some View {
+        VStack(alignment: .leading, spacing: Space.xs) {
+            Text(label)
+                .textStyle(.detail)
+                .foregroundStyle(Sheet.secondary)
+            words().fixedSize(horizontal: false, vertical: true)
         }
-        try? await Task.sleep(nanoseconds: 600_000_000)
-        for step in 0..<steps {
-            struck = step + 1
-            try? await Task.sleep(nanoseconds: 120_000_000)
-        }
-        withAnimation(Motion.emphasized) { cleanedShown = true }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

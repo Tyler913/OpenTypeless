@@ -189,16 +189,6 @@ private struct RecentRow: View {
         .padding(.horizontal, Sheet.panelInset)
         .padding(.vertical, Space.s)
         .frame(maxWidth: .infinity, minHeight: HomeCardMetrics.recentRow, maxHeight: fills ? CGFloat.infinity : nil, alignment: .leading)
-        .overlay(alignment: .leading) {
-            if isNewest {
-                // The newest stands at the caret, as the text it was.
-                Capsule()
-                    .fill(Brand.caret)
-                    .frame(width: 2, height: 16)
-                    .padding(.leading, Space.s)
-                    .accessibilityHidden(true)
-            }
-        }
         .onHover { self.hovering = $0 }
     }
 

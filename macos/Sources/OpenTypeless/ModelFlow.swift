@@ -13,8 +13,8 @@ struct ModelFlow<Cards: View>: View {
 
     var body: some View {
         ModelFlowLayout {
-            FlowEnd(label: L("你的声音", "Your voice")) { FlowVoice() }
-            FlowEnd(label: L("光标处", "At the cursor")) { Capsule().fill(Brand.caret).frame(width: 4, height: 26) }
+            FlowEnd(label: L("你的声音", "Your voice"))
+            FlowEnd(label: L("光标处", "At the cursor"))
             cards
             FlowLine()
             FlowLine()
@@ -29,51 +29,39 @@ struct ModelFlow<Cards: View>: View {
     }
 }
 
-/// An end of the way: its mark, and its name under it.
-private struct FlowEnd<Mark: View>: View {
+/// An end of the way: its name, plain (4.3: no amber bars or crimson caret over it).
+private struct FlowEnd: View {
     let label: String
-    @ViewBuilder var mark: Mark
 
     var body: some View {
-        VStack(spacing: Space.s) {
-            mark.frame(height: 26).accessibilityHidden(true)
-            Text(label)
-                .textStyle(.detail)
-                .foregroundStyle(Sheet.secondary)
-                .lineLimit(1)
-                .fixedSize()
-                .fitProbe(label, .detail)
-        }
-        .accessibilityElement(children: .combine)
+        Text(label)
+            .textStyle(.detail)
+            .foregroundStyle(Sheet.secondary)
+            .lineLimit(1)
+            .fixedSize()
+            .fitProbe(label, .detail)
     }
 }
 
-/// The logo's voice bars, in amber.
-private struct FlowVoice: View {
-    private static let bars: [CGFloat] = [13, 25, 17]
-
-    var body: some View {
-        HStack(spacing: 3) { // spacing-exempt: a glyph, not a layout
-            ForEach(Self.bars, id: \.self) { height in
-                Capsule().fill(Brand.voiceFill).frame(width: 5, height: height)
-            }
-        }
-    }
-}
-
+/// A plain arrow between two steps, centred in the room it's given.
 private struct FlowLine: View {
     var body: some View {
-        Rectangle().fill(Sheet.hairline).frame(height: 1).accessibilityHidden(true)
+        Image(systemName: "arrow.right")
+            .font(.icon(IconSize.small))
+            .foregroundStyle(Sheet.secondary)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .accessibilityHidden(true)
     }
 }
 
-/// Seven views: the two ends, the two cards and the three lines between them. On one line the cards are as wide as each
+/// Seven views: the two ends, the two cards and the three arrows between them. On one line the cards are as wide as each
 /// other, at most `cardMax`, and the lines share the rest. Where the cards would be narrower than `cardMin`, the ends stand
 /// at the two ends of a first line with one line between them, and the cards under it, one over the other.
 private struct ModelFlowLayout: Layout {
     private static let cardMin: CGFloat = 260
     private static let cardMax: CGFloat = 312
     private static let lineMin: CGFloat = 16
+    private static let arrowHeight: CGFloat = 16
 
     private struct Measured {
         var isWide = false
@@ -122,12 +110,12 @@ private struct ModelFlowLayout: Layout {
             place(subviews[0], x: x, y: bounds.midY, size: first)
             x += first.width + Space.m
             for index in 0..<2 {
-                place(subviews[4 + index], x: x, y: bounds.midY, size: CGSize(width: line, height: 1))
+                place(subviews[4 + index], x: x, y: bounds.midY, size: CGSize(width: line, height: Self.arrowHeight))
                 x += line + Space.m
                 place(subviews[2 + index], x: x, y: bounds.midY, size: CGSize(width: measured.card, height: measured.cardHeights[index]))
                 x += measured.card + Space.m
             }
-            place(subviews[6], x: x, y: bounds.midY, size: CGSize(width: line, height: 1))
+            place(subviews[6], x: x, y: bounds.midY, size: CGSize(width: line, height: Self.arrowHeight))
             place(subviews[1], x: bounds.maxX - last.width, y: bounds.midY, size: last)
         } else {
             let end = max(first.height, last.height)
@@ -135,7 +123,7 @@ private struct ModelFlowLayout: Layout {
             place(subviews[0], x: bounds.minX, y: middle, size: first)
             place(subviews[1], x: bounds.maxX - last.width, y: middle, size: last)
             let line = max(0, bounds.width - first.width - last.width - 2 * Space.m)
-            place(subviews[4], x: bounds.minX + first.width + Space.m, y: middle, size: CGSize(width: line, height: 1))
+            place(subviews[4], x: bounds.minX + first.width + Space.m, y: middle, size: CGSize(width: line, height: Self.arrowHeight))
             // The other two have nothing to join here.
             for index in 5..<7 {
                 place(subviews[index], x: bounds.minX, y: middle, size: .zero)

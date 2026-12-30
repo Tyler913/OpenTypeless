@@ -2505,12 +2505,12 @@ public sealed class HistoryPage : PageBase
             }
         }
         // The custom mode it ran (WO-125), by the name it had then.
-        if (record.IsCustom && record.CustomModeName is { } mode) chips.Add((mode, Glyphs.Sparkle));
+        if (record.IsCustom && record.CustomModeName is { } mode) chips.Add((mode, Glyphs.Compose));
         if (record.ProfileName is { } profile) chips.Add((profile, Glyphs.AllApps));
         if (AppCategories.From(record.Recommendation) is { } kind)
         {
             var strength = kind.Strength().DisplayName();
-            chips.Add((L($"推荐设置：{strength}", $"Recommended: {strength}"), Glyphs.Wand));
+            chips.Add((L($"推荐设置：{strength}", $"Recommended: {strength}"), Glyphs.Options));
         }
         // Recognised on this PC while the network was down: Re-transcribe asks the provider again.
         if (record.OnDeviceChunks is { Count: > 0 }) chips.Add((L("本机识别（离线）", "On-device (offline)"), Glyphs.Cloud));

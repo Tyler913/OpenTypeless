@@ -242,8 +242,8 @@ struct ActivityCard: View {
         let all = ledger.totals()
         let todayTotals = ledger.today(today)
         let month = ledger.month(today)
-        HomeSection(title: L("活跃度", "Activity")) {
-            streakLine
+        HomeSection(title: L("使用记录", "Activity")) {
+            EmptyView()
         } content: {
             VStack(alignment: .leading, spacing: 0) {
                 ActivityHeatmap(ledger: ledger, today: today)
@@ -263,26 +263,13 @@ struct ActivityCard: View {
         }
     }
 
-    /// "4-day streak · longest 13 days", or the longest alone while no streak runs.
-    private var streakLine: some View {
-        let streaks = ledger.streaks(today: today)
-        let longest = L("最长连续 \(streaks.longest) 天", "Longest streak \(streaks.longest) days")
-        let text = streaks.current > 0
-            ? L("连续 \(streaks.current) 天", "\(streaks.current)-day streak") + " · " + L("最长 \(streaks.longest) 天", "longest \(streaks.longest) days")
-            : longest
-        return Text(text)
-            .textStyle(.detail, numeric: true)
-            .foregroundStyle(Sheet.secondary)
-            .lineLimit(1)
-            .fitProbe(text, .detail, numeric: true)
-    }
-
     private func speedRow(_ all: UsageTotals) -> some View {
         let value = all.speakingWordsPerMinute.map { L("\(Int($0.rounded())) 字/分钟", "\(Int($0.rounded())) wpm") } ?? "—"
-        let line = all.speakingWordsPerMinute.map {
-            let ratio = LocalNumbers.current.decimal($0 / Double(wpm), digits: 1)
-            return L("是打字的 \(ratio) 倍", "\(ratio)× your typing speed")
-        } ?? L("说几句就能算出来", "Dictate a little to see it")
+        // This month's speed beside the overall one (4.1: "1.5× your typing speed" read like a sales line).
+        let month = ledger.month(today).speakingWordsPerMinute
+        let line = all.speakingWordsPerMinute == nil
+            ? L("说几句就能算出来", "Dictate a little to see it")
+            : month.map { L("本月 \(Int($0.rounded()))", "\(Int($0.rounded())) this month") }
         return FigureRow(title: L("说话速度", "Speaking speed"), value: value, line: line)
     }
 

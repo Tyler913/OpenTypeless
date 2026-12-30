@@ -295,30 +295,8 @@ public sealed class OnboardingWindow : Window
         RenderFooter();
     }
 
-    /// <summary>
-    /// The stage (round 9, "Ember Stage"): <see cref="Brand.StageTint"/> at the top, clear by 45 % of the way down the
-    /// window. High contrast keeps the system's plain background.
-    /// </summary>
-    private void RenderWash()
-    {
-        if (Brand.HighContrast || Content is not FrameworkElement root)
-        {
-            _wash.Background = null;
-            return;
-        }
-        var dark = Brand.ThemeOf(root) == ElementTheme.Dark;
-        var tint = dark ? Brand.Rgb(Brand.StageTint.Dark, Brand.StageTint.DarkOpacity) : Brand.Rgb(Brand.StageTint.Light, Brand.StageTint.LightOpacity);
-        _wash.Background = new LinearGradientBrush
-        {
-            StartPoint = new Windows.Foundation.Point(0.5, 0),
-            EndPoint = new Windows.Foundation.Point(0.5, 1),
-            GradientStops =
-            {
-                new GradientStop { Color = tint, Offset = 0 },
-                new GradientStop { Color = Windows.UI.Color.FromArgb(0, tint.R, tint.G, tint.B), Offset = 0.45 },
-            },
-        };
-    }
+    /// <summary>Behind the steps: the window's plain background (4.1; the amber wash at the top is gone, as on macOS).</summary>
+    private void RenderWash() => _wash.Background = null;
 
     /// <summary>A step dot's new width, animated (Motion.Standard, decelerating) unless animation effects are off.</summary>
     private static void ResizeDot(Border dot, double width, bool animated)
@@ -463,35 +441,6 @@ public sealed class OnboardingWindow : Window
         var name = Ui.Text("OpenTypeless", TextRole.Title);
         name.VerticalAlignment = VerticalAlignment.Center;
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(name, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level1);
-        hero.Children.Add(new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            Spacing = Space.S,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            Margin = new Thickness(0, TitleTop, 0, 0),
-            Children = { new AppTile { TileSize = 32, VerticalAlignment = VerticalAlignment.Center }, name },
-        });
-        var tagline = Centered(Ui.Text(L("按住一个键说话，松开后整理好的文字就出现在光标处。", "Hold a key and speak. Let go, and clean text appears at your cursor."),
-                                       TextRole.Title2, foreground: Ui.Secondary, wrap: true), maxWidth: BeforeAfter.CardWidth);
-        tagline.Margin = new Thickness(0, Space.S, 0, 0);
-        hero.Children.Add(tagline);
-        var card = new BeforeAfter();
-        card.HorizontalAlignment = HorizontalAlignment.Center;
-        card.Margin = new Thickness(0, Space.XXXL, 0, 0);
-        hero.Children.Add(card);
-        hero.Children.Add(new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            Spacing = Space.S,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            Margin = new Thickness(0, Space.XL, 0, 0),
-            Children =
-            {
-                new MetaChip(L("按住说话", "Hold to talk"), Glyphs.Microphone),
-                new MetaChip(UiLines.AiCleanUp, Glyphs.Sparkle),
-                new MetaChip(UiLines.OpenSourceShort, Glyphs.Code),
-            },
-        });
         return hero;
     }
 
@@ -1057,7 +1006,7 @@ public sealed class OnboardingWindow : Window
             var lead = Ui.Text(i == 0 ? L("更多：", "More:") : "·", TextRole.Caption, foreground: Ui.Secondary);
             lead.VerticalAlignment = VerticalAlignment.Center;
             piece.Children.Add(lead);
-            var glyph = Ui.Icon(modes[i].Glyph(), IconSize.Small, PageHue.Brush(modes[i].Page()));
+            var glyph = Ui.Icon(modes[i].Glyph(), IconSize.Small, Sheet.SecondaryBrush);
             glyph.VerticalAlignment = VerticalAlignment.Center;
             var name = Ui.Text(modes[i].Title(), TextRole.Caption);
             name.VerticalAlignment = VerticalAlignment.Center;
@@ -1109,7 +1058,7 @@ public sealed class OnboardingWindow : Window
         lead.VerticalAlignment = VerticalAlignment.Center;
         piece.Children.Add(lead);
         var title = L("你的模式", "Your modes");
-        var glyph = Ui.Icon(Glyphs.Sparkle, IconSize.Small, PageHue.Brush(SettingsPage.Modes));
+        var glyph = Ui.Icon(Glyphs.Compose, IconSize.Small, Sheet.SecondaryBrush);
         glyph.VerticalAlignment = VerticalAlignment.Center;
         var name = Ui.Text(title, TextRole.Caption);
         name.VerticalAlignment = VerticalAlignment.Center;

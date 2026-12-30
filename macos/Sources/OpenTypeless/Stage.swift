@@ -338,35 +338,10 @@ private struct CaretMark: View {
     }
 }
 
-/// The voice colour's wash (`stage.tint`), from the top-leading corner of the stage and of Home's band: in Light a linear
-/// wash, 40 % of it halfway and clear at 60 % of the width; in Dark a round glow at 12 %, clear 45 % of the width out from the
-/// corner (round 9b: a linear wash over the dark card read as an olive-brown film).
+/// Where the amber wash used to be (4.1: a warm gradient on every hero card was the first thing that made the app look
+/// generated). The card's own flat fill shows through; kept as a view so the places that drew the wash need no change.
 struct StageWash: View {
-    @Environment(\.colorScheme) private var colorScheme
-
-    /// The Dark glow's strength against the token's own (12 % of 14 %), and how far it reaches, as a share of the width.
-    private static let darkGlow: Double = 0.12 / 0.14
-    private static let darkReach: CGFloat = 0.45
-
-    var body: some View {
-        wash.allowsHitTesting(false).accessibilityHidden(true)
-    }
-
-    @ViewBuilder private var wash: some View {
-        if colorScheme == .dark {
-            GeometryReader { proxy in
-                RadialGradient(colors: [Brand.stageTint.opacity(Self.darkGlow), Brand.stageTint.opacity(0)],
-                               center: .topLeading, startRadius: 0,
-                               endRadius: max(1, proxy.size.width * Self.darkReach))
-            }
-        } else {
-            // 40 % of it halfway: a shorter, steeper ramp, as Windows draws it (where one long ramp showed bands).
-            LinearGradient(stops: [Gradient.Stop(color: Brand.stageTint, location: 0),
-                                   Gradient.Stop(color: Brand.stageTint.opacity(0.4), location: 0.5),
-                                   Gradient.Stop(color: Brand.stageTint.opacity(0), location: 1)],
-                           startPoint: .topLeading, endPoint: UnitPoint(x: 0.6, y: 0.5))
-        }
-    }
+    var body: some View { Color.clear.allowsHitTesting(false).accessibilityHidden(true) }
 }
 
 // MARK: - What stands on it

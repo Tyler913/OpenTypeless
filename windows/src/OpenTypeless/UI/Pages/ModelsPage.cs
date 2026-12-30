@@ -693,7 +693,7 @@ public sealed class ModelsPage : PageBase
         var title = L("整理强度", "Strength");
         var open = ModePage.SetElsewhere(title, _settings.PolishStrength.DisplayName(), UiLines.StrengthHome,
                                          () => _window.Land(UiLines.StrengthAnchor, returningTo: new SettingsAnchor(SettingsPage.AI, CleanUpTitle, title)));
-        return new CardRow { Glyph = Glyphs.Sparkle, Title = title, Help = StrengthText.Help, Trailing = open };
+        return new CardRow { Glyph = Glyphs.Compose, Title = title, Help = StrengthText.Help, Trailing = open };
     }
 
     /// <summary>

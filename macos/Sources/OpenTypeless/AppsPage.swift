@@ -983,7 +983,7 @@ private struct RecommendedAppsSection: View {
     var body: some View {
         CardSection(title: L("推荐设置", "Recommended settings")) {
             // The rows under it say what each kind gets, so the switch needs no line of its own (WO-34).
-            CardRow(icon: "wand.and.stars", title: L("常用应用的推荐设置", "Recommended settings for common apps"),
+            CardRow(icon: "slider.horizontal.3", title: L("常用应用的推荐设置", "Recommended settings for common apps"),
                     help: L("下面这些常用应用自动用推荐的整理强度。只改整理强度，不会自动回车，也不改说话语言；文字整理关闭时不起作用。给某个应用添加配置并设了整理强度，就按你的配置来。",
                             "These common apps get the recommended clean-up strength. Only the strength changes, never Return or the spoken language, and nothing while clean-up is off. An app's own profile with a strength set wins."),
                     isOn: $settings.recommendedAppSettings)

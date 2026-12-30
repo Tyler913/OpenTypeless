@@ -403,7 +403,7 @@ private struct TeachModeRow: View {
             HStack(spacing: Space.m) {
                 Button(action: open) {
                     HStack(spacing: Space.m) {
-                        Image(systemName: "sparkles")
+                        Image(systemName: "square.and.pencil")
                             .font(.icon(IconSize.large))
                             .foregroundStyle(Sheet.secondary)
                             .frame(width: IconSize.hero, height: IconSize.hero)
@@ -897,7 +897,7 @@ struct ActivityHeatmap: View {
             // grid's empty top-leading corner, over the weekday labels, shown while the pointer is over the grid.
             .overlay(alignment: .topLeading) {
                 HelpTip(text: summary + "\n" + L("颜色越深，说得越多。", "The stronger the colour, the more you dictated."),
-                        topic: L("活跃度", "Activity"), revealed: pointerInside)
+                        topic: L("使用记录", "Activity"), revealed: pointerInside)
                     .frame(height: monthRow - gap)
             }
             .onHover { self.pointerInside = $0 }
@@ -911,13 +911,13 @@ struct ActivityHeatmap: View {
         let days = UsageFormat.count(summary.days)
         var text: String
         if summary.dictations == 0 {
-            text = L("活跃度，最近 \(weeks) 周：还没有听写", "Activity, last \(weeks) weeks: no dictations yet")
+            text = L("使用记录，最近 \(weeks) 周：还没有听写", "Activity, last \(weeks) weeks: no dictations yet")
         } else if summary.dictations == 1 {
-            text = L("活跃度，最近 \(weeks) 周：1 天，1 次听写", "Activity, last \(weeks) weeks: 1 dictation on 1 day")
+            text = L("使用记录，最近 \(weeks) 周：1 天，1 次听写", "Activity, last \(weeks) weeks: 1 dictation on 1 day")
         } else if summary.days == 1 {
-            text = L("活跃度，最近 \(weeks) 周：1 天，\(total) 次听写", "Activity, last \(weeks) weeks: \(total) dictations on 1 day")
+            text = L("使用记录，最近 \(weeks) 周：1 天，\(total) 次听写", "Activity, last \(weeks) weeks: \(total) dictations on 1 day")
         } else {
-            text = L("活跃度，最近 \(weeks) 周：\(days) 天，\(total) 次听写",
+            text = L("使用记录，最近 \(weeks) 周：\(days) 天，\(total) 次听写",
                      "Activity, last \(weeks) weeks: \(total) dictations on \(days) days")
         }
         if let weekday = summary.busiestWeekday {

@@ -201,7 +201,7 @@ public static class HomeModes
     };
 
     /// <summary>The picture of one of the speaker's own modes in Home's strip (4.0).</summary>
-    public static string Glyph(TypelessCore.CustomMode mode) => Glyphs.Sparkle;
+    public static string Glyph(TypelessCore.CustomMode mode) => Glyphs.Compose;
 
     /// <summary>
     /// Where a mode's tile lands (the settings index's titles): on the mode's own page in Modes (WO-194), whose

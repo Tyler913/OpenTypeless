@@ -170,6 +170,8 @@ final class FolderSync: ObservableObject {
         poll = Timer.scheduledTimer(withTimeInterval: SyncFolder.pollInterval, repeats: true) { [weak self] _ in
             self?.syncNow()
         }
+        // The folder's own events sync at once; the poll only catches what they missed, so it needn't be on the minute.
+        poll?.tolerance = 30
         status = .syncing
         syncNow()
     }

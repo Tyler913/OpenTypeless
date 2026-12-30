@@ -435,6 +435,8 @@ final class EarlyPolishServer: URLProtocol {
             try await Task.sleep(nanoseconds: 150_000_000)
         }
         let sentEarly = EarlyPolishServer.receivedCount
+        // The early requests still waiting for their answer as the key is let go: those come before anything asked now.
+        let pendingAtRelease = sentEarly - EarlyPolishServer.answeredCount
         start = ProcessInfo.processInfo.systemUptime
         let result = try await SegmentedPolish.run(transcript: whole, primary: EarlyPolishServer.route(), backup: nil, early: early)
         let after = ProcessInfo.processInfo.systemUptime - start
@@ -452,7 +454,12 @@ final class EarlyPolishServer: URLProtocol {
         // waiting took 3.1 s there, and 4.5 s took 5.4 s).
         let left = Set(EarlyPolishServer.allReceived.dropFirst(sentEarly))
         #expect(!left.isEmpty && left.count <= 3, "\(left.count) parts asked for at release")
-        if cap != nil { #expect(after < before) }
+        // Sooner, counted in the provider's turns rather than timed (a slow Intel runner once took 5.7 s for 5.0 s of turns):
+        // what's still waiting at release plus what's asked then takes fewer turns of `cap` than every part asked at release.
+        if let cap {
+            let turnsAfter = (pendingAtRelease + left.count + cap - 1) / cap, turnsBefore = (parts + cap - 1) / cap
+            #expect(turnsAfter < turnsBefore, "\(turnsAfter) turns after release, \(turnsBefore) without early parts")
+        }
         EarlyPolishServer.reset()
     }
 

@@ -77,7 +77,6 @@ struct GeneralPage: View {
                     isOn: $settings.saveToScratchpad)
             CardDivider()
             CardRow(icon: "character.cursor.ibeam", title: L("贴合前后文", "Fit to surrounding text"),
-                    subtitle: L("自动调整空格、大小写和标点", "Match spacing, capitals and punctuation"),
                     help: L("插入到已有文字中间时，按光标前后的文字补上缺的空格、把句中的首字母改成小写、去掉会提前结束句子的句号。读不到光标附近的文字时（比如密码框），按原样插入。",
                             "When you dictate into existing text, adds a missing space, lowercases a capital in mid-sentence and drops a full stop that would end the sentence early, going by the text around the cursor. Where that can't be read (a password field, some apps), the text goes in as it is."),
                     isOn: $settings.fitToSurroundingText)
@@ -113,7 +112,7 @@ struct GeneralPage: View {
             // WO-169: a mode's row on Modes before (WO-100); it's how recording looks, so it's set here. Home's tile,
             // the panel's and search land on it.
             CardRow(icon: "text.bubble", title: L("实时预览", "Live preview"),
-                    subtitle: L("测试版：说话时在录音条中显示识别结果", "Beta: show words in the capsule as you speak"),
+                    subtitle: L("测试版", "Beta"),
                     help: L("说话时在录音条上方显示识别到的文字，由这台 Mac 本地识别。只是预览：插入的文字仍然来自语音转文字服务商。第一次使用会下载对应语言的语音模型。",
                             "Shows what you're saying above the capsule as you talk, recognised on this Mac. Only a preview: the inserted text still comes from your speech-to-text provider. The first time, macOS downloads a speech model for your language."),
                     isOn: $settings.livePreview)
@@ -130,7 +129,6 @@ struct GeneralPage: View {
             CardDivider()
             // WO-115: a hands-free dictation ends by itself once you stop talking (see `SilenceStop`). Off by default.
             CardRow(icon: "pause.circle", title: L("停顿后结束免手持录音", "End hands-free after a pause"),
-                    subtitle: L("检测到停顿后结束并插入", "Stops and inserts after a pause"),
                     help: L("只用于免手持录音（轻按一下快捷键开始的录音），不影响按住说话、提问和编辑选中文字。从你说出第一句话后开始计时；最后一秒录音条显示“即将结束…”，这时再说话就会继续录音。按 Esc 仍会取消整段听写。",
                             "Only for hands-free dictation (started with a tap on the shortcut), never for hold-to-talk, Ask or Edit selection. The pause counts from the first thing you say; in its last second the capsule shows “Finishing…”, and speaking again keeps recording. Esc still cancels the whole dictation.")) {
                 SheetPopUp(title: L("停顿后结束免手持录音", "End hands-free after a pause"),
@@ -183,7 +181,6 @@ struct GeneralPage: View {
             }
             CardDivider()
             CardRow(icon: "bolt", title: L("预热麦克风", "Keep microphone ready"),
-                    subtitle: L("录音开始得更快", "Starts recording faster"),
                     help: L("按下快捷键立刻开始录音，并带上按键前的一小段，第一个字不会被吞掉（AirPods 这类耳机尤其明显）。麦克风会一直开着，蓝牙耳机会切到通话模式，音乐音质会下降。",
                             "Recording starts the instant you press the key and includes the moment before it, so the first word isn't clipped (noticeable with AirPods). The microphone stays on, and Bluetooth headphones switch to call mode, which lowers music quality."),
                     isOn: $settings.keepMicrophoneWarm)
@@ -234,7 +231,6 @@ struct GeneralPage: View {
             }
             CardDivider()
             CardRow(icon: "gauge.with.dots.needle.67percent", title: L("打字速度", "Typing speed"),
-                    subtitle: L("用于计算节省的时间", "Used to work out time saved"),
                     help: L("用来计算节省的时间（默认每分钟 100 字）", "Used to work out the time saved (100 wpm by default)") + "\n\n"
                         + L("「节省的时间」= 按这个速度打出同样的字所需的时间 − 一次听写的全部用时：先说话，再等文字出来。",
                             "“Time saved” is how long typing the same words at this speed would take, minus the whole time a dictation took: speaking, then waiting for the text.")) {

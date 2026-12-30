@@ -210,7 +210,9 @@ internal sealed class CardPart : UserControl
     /// <param name="trailing">What's at the end of its line: its switch.</param>
     /// <param name="help">Its "?".</param>
     /// <param name="content">What's under the line.</param>
-    public CardPart(string section, UIElement content, string? title = null, FrameworkElement? trailing = null, string? help = null)
+    /// <param name="headless">4.4: no title line (the section over the card says it); a short head stays for landings.</param>
+    public CardPart(string section, UIElement content, string? title = null, FrameworkElement? trailing = null, string? help = null,
+                    bool headless = false)
     {
         IsTabStop = false;
         Section = section;
@@ -230,6 +232,11 @@ internal sealed class CardPart : UserControl
             if (trailing is Control control) Sheet.Shape(control);
             Grid.SetColumn(trailing, 1);
             _head.Children.Add(trailing);
+        }
+        if (headless)
+        {
+            _title.Visibility = Visibility.Collapsed;
+            _head.MinHeight = Space.S;
         }
         Content = new StackPanel { Padding = new Thickness(0, Space.XS, 0, Space.M), Children = { _head, content } };
     }

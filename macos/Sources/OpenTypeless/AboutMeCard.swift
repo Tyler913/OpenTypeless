@@ -68,6 +68,8 @@ private struct YouHeading<Control: View>: View {
     /// The index's section, and its row when the heading is one.
     let section: String
     var row: String? = nil
+    /// 4.4: no title (the section over the card says it); a short space stays for landings.
+    var hidden = false
     @ViewBuilder var control: Control
     @Environment(\.settingsLanding) private var landing
 
@@ -80,6 +82,18 @@ private struct YouHeading<Control: View>: View {
 
     var body: some View {
         let scrollID = landing?.anchor.row == nil ? SettingsLanding.sectionScrollID : SettingsLanding.rowScrollID
+        if hidden {
+            Color.clear
+                .frame(maxWidth: .infinity)
+                .frame(height: Space.m)
+                .accessibilityHidden(true)
+                .modifier(LandingTarget(landing: landsHere ? landing : nil, scrollID: scrollID))
+        } else {
+            shown(scrollID: scrollID)
+        }
+    }
+
+    private func shown(scrollID: String) -> some View {
         HStack(spacing: Space.s) {
             Text(title)
                 .textStyle(.rowTitle)
@@ -103,7 +117,8 @@ private struct AboutMePart: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            YouHeading(title: AboutMeText.heading, section: AboutMeText.heading) { EmptyView() }
+            // 4.4: no "Personal info" over the fields: the section over the card says Personal.
+            YouHeading(title: AboutMeText.heading, section: AboutMeText.heading, hidden: true) { EmptyView() }
             Grid(alignment: .topLeading, horizontalSpacing: Space.m, verticalSpacing: Space.s) {
                 AboutMeField(field: .name, label: L("名字", "Your name"), text: $settings.aboutMeName)
                 AboutMeField(field: .work, label: L("工作", "Your work"), text: $settings.aboutMeWork)

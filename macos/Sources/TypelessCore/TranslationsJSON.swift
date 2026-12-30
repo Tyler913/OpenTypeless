@@ -1292,6 +1292,15 @@ extension Translations {
     "fr": "Un seul modificateur (Fn, ⌘ droite…) ou une combinaison (⌥ Espace, F5…)",
     "de": "Eine einzelne Sondertaste (Fn, rechte ⌘ …) oder eine Kombination (⌥ Leertaste, F5 …)"
   },
+  "Hold {0} to talk, tap it for hands-free, Esc to cancel": {
+    "ja": "{0} を押したまま話す、1回タップでハンズフリー、Esc でキャンセル",
+    "ko": "{0}을(를) 누른 채 말하기, 한 번 탭하면 핸즈프리, Esc로 취소",
+    "es": "Mantén {0} para hablar, tócala una vez para manos libres, Esc para cancelar",
+    "pt": "Segure {0} para falar, toque uma vez para mãos livres, Esc cancela",
+    "ru": "Удерживайте {0} и говорите, одно нажатие — режим без рук, Esc — отмена",
+    "fr": "Maintenez {0} pour parler, appuyez une fois pour les mains libres, Échap pour annuler",
+    "de": "Halte {0} zum Sprechen, tippe einmal für freihändig, Esc bricht ab"
+  },
   "Hold to talk": {
     "ja": "押したまま話す",
     "ko": "누른 채 말하기",

@@ -323,7 +323,7 @@ public sealed class HomePage : PageBase
         if (ledger.IsEmpty || _openedEmpty) body.Add(TryItCard());
         if (ledger.IsEmpty)
         {
-            body.Add(DictationTips.Make(columns: true));
+            body.Add(FirstRunHint());
         }
         else
         {
@@ -948,6 +948,16 @@ public sealed class HomePage : PageBase
     /// words land here. What's typed or said in it lives only as long as the page. The page's hero until then: the
     /// onboarding's amber wash over its top, and the brand mark before its title showing what the key is doing.
     /// </summary>
+    /// <summary>Home's first run, under Try it: what the key does, as one quiet line (4.3, in place of three tip columns). macOS: <c>FirstRunHint</c>.</summary>
+    private TextBlock FirstRunHint()
+    {
+        var key = _settings.Hotkey.DisplayName;
+        var hint = Ui.Text(L($"按住 {key} 说话，轻点一下免手持，Esc 取消", $"Hold {key} to talk, tap it for hands-free, Esc to cancel"),
+                           TextRole.Detail, foreground: Ui.Secondary, wrap: true);
+        hint.Margin = new Thickness(Sheet.PanelInset, 0, Sheet.PanelInset, 0);
+        return hint;
+    }
+
     private Border TryItCard()
     {
         var hotkey = _settings.Hotkey.DisplayName;
@@ -1734,7 +1744,7 @@ internal sealed class ActivityHeatmap : UserControl
         {
             if (RowFit.ActivityCard(e.NewSize.Width) != _metrics) Render();
         };
-        // The amber is the theme's: drawn again when it changes.
+        // The greys are the theme's: drawn again when it changes.
         ActualThemeChanged += (_, _) => Render();
         // The "?" in the grid's corner shows while the pointer is over the grid (it's always there for the keyboard).
         PointerEntered += (_, _) => SetPointerInside(true);
@@ -2034,9 +2044,8 @@ internal sealed class ActivityHeatmap : UserControl
 
 /// <summary>
 /// The last 30 days as bars, one a day ending today, scaled to the busiest of them, as Screen Time draws a week: a day
-/// with words in the heatmap's middle amber (<see cref="Brand.Heat2"/>), today in full amber (its top shade), a day
-/// without a 2 px stub so the baseline reads, and a dashed line at the average of the days with words. No numbers on the
-/// chart; "Last 30 days" under it. Narrator reads it as one picture named "Last 30 days: 18,240 words, 412 today". The
+/// with words in the heatmap's middle grey (<c>Shade(2)</c>), today darker (<c>Shade(4)</c>; amber is for recording
+/// only), a day without a 2 px stub so the baseline reads. No average line (4.3), no numbers on the chart; "Last 30 days" under it. Narrator reads it as one picture named "Last 30 days: 18,240 words, 412 today". The
 /// numbers are written here rather than as design tokens (WO-16): 84 px tall in a column of 320 to 560 px (round 9's
 /// stage band; round 9b lets it take the room the hero figure leaves), 3 px gaps, bars at most 16 px wide with Fluent's
 /// smallest radius (2).
@@ -2071,11 +2080,11 @@ internal sealed class TrendChart : UserControl
         {
             if (e.NewSize.Width != e.PreviousSize.Width) Render(e.NewSize.Width);
         };
-        // The amber is the theme's: drawn again when it changes.
+        // The greys are the theme's: drawn again when it changes.
         ActualThemeChanged += (_, _) => Render(ActualWidth);
     }
 
-    /// <summary>The bars, each (width − 29 × 3) / 30 wide up to 16 px and then set against the trailing edge, with the average line across them.</summary>
+    /// <summary>The bars, each (width − 29 × 3) / 30 wide up to 16 px and then set against the trailing edge.</summary>
     private void Render(double width)
     {
         _bars.Children.Clear();
@@ -2103,21 +2112,7 @@ internal sealed class TrendChart : UserControl
         // fill is all but invisible on a card.
         Draw(day => _words[day] <= 0, ActivityHeatmap.Faded(Ui.Primary, 0.07));
         Draw(day => _words[day] > 0 && day < count - 1, ActivityHeatmap.Shade(2, theme, highContrast));
-        Draw(day => _words[day] > 0 && day == count - 1, highContrast ? ActivityHeatmap.Shade(4, theme, highContrast) : ActivityHeatmap.Faded(Brand.VoiceFillBrush, 1));
-        var active = _words.Where(words => words > 0).ToArray();
-        if (active.Length == 0) return;
-        // On a pixel's centre, so the 1 px dashes are crisp.
-        var y = Math.Floor(ChartHeight - ChartHeight * active.Average() / busiest) + 0.5;
-        _bars.Children.Add(new Microsoft.UI.Xaml.Shapes.Line
-        {
-            X1 = left,
-            X2 = left + span,
-            Y1 = y,
-            Y2 = y,
-            Stroke = ActivityHeatmap.Faded(Ui.Secondary, 0.5),
-            StrokeThickness = 1,
-            StrokeDashArray = new DoubleCollection { 3, 3 },
-        });
+        Draw(day => _words[day] > 0 && day == count - 1, ActivityHeatmap.Shade(4, theme, highContrast));
     }
 
     /// <summary>One element for Narrator, a picture named by the summary, instead of its label and 30 unnamed bars.</summary>

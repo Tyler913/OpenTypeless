@@ -54,7 +54,7 @@ struct HomePage: View {
                     TryItCard(hotkey: settings.hotkey.displayName, controller: controller)
                 }
                 if ledger.isEmpty {
-                    DictationTips(layout: .columns)
+                    FirstRunHint(hotkey: settings.hotkey.displayName)
                 } else {
                     inUse(ledger: ledger, today: today, wpm: wpm)
                 }
@@ -597,6 +597,23 @@ private struct TryItMark: View {
     }
 }
 
+/// Home's first run, under Try it: what the key does, as one quiet line (4.3, in place of three tip columns).
+/// Windows: `HomePage.FirstRunHint`.
+private struct FirstRunHint: View {
+    let hotkey: String
+
+    var body: some View {
+        let text = L("按住 \(hotkey) 说话，轻点一下免手持，Esc 取消", "Hold \(hotkey) to talk, tap it for hands-free, Esc to cancel")
+        Text(text)
+            .textStyle(.detail)
+            .foregroundStyle(Sheet.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+            .fitProbe(text, .detail)
+            .padding(.horizontal, Sheet.panelInset)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
 /// What the dictation key does: hold it, tap it, and Esc. As three rows (the onboarding ends on this card), or as three
 /// columns side by side (Home's first run).
 struct DictationTips: View {
@@ -739,11 +756,10 @@ private struct HomeCard<Content: View>: View {
 }
 
 /// The last 30 days as bars, one a day ending today, scaled to the busiest of them, as Screen Time draws a week: a day
-/// with words in the heatmap's middle amber (`heat2`), today in full amber (its top shade), a day without a 2 pt stub so
-/// the baseline reads, and a dashed line at the average of the days with words. No numbers on the chart; "Last 30 days"
-/// under it. The numbers are written here rather than as design tokens (WO-16): 72 pt tall in a column of 320 to 560 pt
-/// (round 9's stage band; round 9b lets it take the room the hero figure leaves), 3 pt gaps, bars at most 16 pt wide
-/// with a 1.5 pt radius.
+/// with words in the heatmap's middle grey (`shade(2)`), today darker (`shade(4)`; amber is for recording only), a day
+/// without a 2 pt stub so the baseline reads. No average line (4.3), no numbers on the chart; "Last 30 days" under it.
+/// The numbers are written here rather than as design tokens (WO-16): 72 pt tall in a column of 320 to 560 pt, 3 pt
+/// gaps, bars at most 16 pt wide with a 1.5 pt radius.
 private struct TrendChart: View {
     /// Words per day, oldest first; the last is today.
     let words: [Int]
@@ -782,29 +798,16 @@ private struct TrendChart: View {
         return L("最近 30 天：\(total) 字，今天 \(today) 字", "Last 30 days: \(total) words, \(today) today")
     }
 
-    /// The bars, each (width − 29 × 3) / 30 wide up to 16 pt and then set against the trailing edge, with the average
-    /// line across them.
+    /// The bars, each (width − 29 × 3) / 30 wide up to 16 pt and then set against the trailing edge.
     private func bars(width: CGFloat) -> some View {
         let count = max(1, words.count)
         let bar = max(1, min(Self.maxBar, (width - Self.gap * CGFloat(count - 1)) / CGFloat(count)))
-        let span = bar * CGFloat(count) + Self.gap * CGFloat(count - 1)
         let busiest = max(1, words.max() ?? 0)
-        let active = words.filter { $0 > 0 }
-        let average = active.isEmpty ? 0 : CGFloat(active.reduce(0, +)) / CGFloat(active.count)
-        let averageHeight = Self.height * average / CGFloat(busiest)
-        return ZStack(alignment: .bottomTrailing) {
-            HStack(alignment: .bottom, spacing: Self.gap) {
-                ForEach(Array(words.enumerated()), id: \.offset) { index, value in
-                    RoundedRectangle(cornerRadius: Self.radius, style: .continuous)
-                        .fill(Self.fill(value, today: index == words.count - 1))
-                        .frame(width: bar, height: Self.barHeight(value, busiest: busiest))
-                }
-            }
-            if average > 0 {
-                AverageLine()
-                    .stroke(Color.secondary.opacity(0.5), style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
-                    .frame(width: span, height: 1)
-                    .offset(y: 0.5 - averageHeight)
+        return HStack(alignment: .bottom, spacing: Self.gap) {
+            ForEach(Array(words.enumerated()), id: \.offset) { index, value in
+                RoundedRectangle(cornerRadius: Self.radius, style: .continuous)
+                    .fill(Self.fill(value, today: index == words.count - 1))
+                    .frame(width: bar, height: Self.barHeight(value, busiest: busiest))
             }
         }
         .frame(width: max(0, width), height: Self.height, alignment: .bottomTrailing)
@@ -816,17 +819,7 @@ private struct TrendChart: View {
 
     private static func fill(_ words: Int, today: Bool) -> Color {
         if words <= 0 { return Color(nsColor: .quaternarySystemFill) }
-        return today ? Brand.voiceFill : ActivityHeatmap.shade(2)
-    }
-
-    /// A horizontal line through the middle of its frame.
-    private struct AverageLine: Shape {
-        func path(in rect: CGRect) -> Path {
-            var path = Path()
-            path.move(to: CGPoint(x: rect.minX, y: rect.midY))
-            path.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
-            return path
-        }
+        return ActivityHeatmap.shade(today ? 4 : 2)
     }
 }
 
@@ -1018,7 +1011,7 @@ struct ActivityHeatmap: View {
         switch level {
         case 0: return Color.primary.opacity(0.07)
         // 4.1: a grey ramp in ink, not amber; a wall of orange squares was one of the app's loudest generated tells.
-        // Amber stays for the voice itself (today's bar in the 30-day chart, recording).
+        // Amber stays for the voice itself (recording).
         case 1: return Brand.ink.opacity(0.14)
         case 2: return Brand.ink.opacity(0.28)
         case 3: return Brand.ink.opacity(0.48)

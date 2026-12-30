@@ -681,7 +681,8 @@ internal sealed class AppProfileFold : UserControl
         executable.VerticalAlignment = VerticalAlignment.Center;
         var remove = new Button
         {
-            Content = Ui.Text(L("移除", "Remove"), TextRole.Detail, Palette.Theme("SystemFillColorCriticalBrush")),
+            // 4.3: secondary, not red; Remove has Undo (WO-68).
+            Content = Ui.Text(L("移除", "Remove"), TextRole.Detail, Sheet.SecondaryBrush),
             Padding = new Thickness(Space.XS, 0, Space.XS, 0),
             // Its text at the card's edge, as macOS' and Sheet.Link's.
             Margin = new Thickness(0, 0, -Space.XS, 0),

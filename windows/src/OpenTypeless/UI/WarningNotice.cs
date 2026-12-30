@@ -7,13 +7,13 @@ namespace OpenTypeless.UI;
 
 /// <summary>
 /// What needs setting up before a dictation works, the same in the tray panel, the onboarding and Home (WO-191): the glyph
-/// in the warning colour, the text (wrapping when it must) and the action, on that colour at 12 % with the card's
-/// hairline, as macOS' banner draws it. An InfoBar has a stronger yellow of its own, a black glyph, and in German put its
+/// in the warning colour, the text (wrapping when it must) and the action, on a neutral ground with the card's hairline
+/// (the onboarding's, <c>below</c>: on that colour at 12 %), as macOS' banner draws it. An InfoBar has a stronger yellow of its own, a black glyph, and in German put its
 /// button on a line of its own.
 /// </summary>
 internal static class WarningNotice
 {
-    /// <summary>How much of the warning colour the notice's ground is.</summary>
+    /// <summary>How much of the warning colour the onboarding notice's ground is.</summary>
     private const double Ground = 0.12;
 
     /// <param name="below">The action stands under the text rather than at the line's end: the onboarding, where it's the step's next move.</param>
@@ -54,7 +54,8 @@ internal static class WarningNotice
         };
         void Paint()
         {
-            box.Background = Brand.HighContrast ? Palette.Theme("ControlFillColorSecondaryBrush") : Brand.Brush(Brand.Warning, Brand.ThemeOf(box), Ground);
+            // 4.3: a neutral ground in the panel and on Home, as macOS' banner; the onboarding's step keeps the tint.
+            box.Background = Brand.HighContrast || !below ? Palette.Theme("ControlFillColorSecondaryBrush") : Brand.Brush(Brand.Warning, Brand.ThemeOf(box), Ground);
             icon.Foreground = Brand.WarningBrush;
         }
         Paint();

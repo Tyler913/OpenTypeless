@@ -349,9 +349,8 @@ struct MenuPopoverView: View {
         if !items.isEmpty || failedRecord != nil || updater.update != nil {
             VStack(spacing: Space.s) {
                 ForEach(items, id: \.text) { item in
-                    // The triangle in the system's own yellow (multicolor, see `Banner`), on a warning tint, with Fix as
-                    // an ink button (round 9b judge: a grey card with a grey mini button read as disabled; Windows shows
-                    // its warning bar).
+                    // The triangle in the system's own yellow (multicolor, see `Banner`) on the banner's neutral fill
+                    // (4.3: no amber wash), with Fix as an ink button so it doesn't read as disabled.
                     Banner(symbol: "exclamationmark.triangle.fill", color: Brand.warning, text: item.text) {
                         // Lands on the setting that fixes it, as Home's Fix does (WO-104).
                         Button(L("设置", "Fix")) {
@@ -360,7 +359,6 @@ struct MenuPopoverView: View {
                             .buttonStyle(InkButtonStyle(prominent: false, large: false))
                             .fixedSize()
                     }
-                    .background(RoundedRectangle(cornerRadius: Radius.banner, style: .continuous).fill(Brand.warning.opacity(0.12)))
                 }
                 if let failed = failedRecord {
                     Banner(symbol: "arrow.clockwise.circle.fill", color: .red,
@@ -896,7 +894,12 @@ private struct YourModesList: View {
                     .fitProbe(mode.name, .body)
                 Spacer(minLength: Space.s)
                 if let keys {
-                    KeyCaps(caps: keys).fixedSize()
+                    // Plain text, as a menu shows a shortcut (4.3: no boxed caps).
+                    Text(keys.joined())
+                        .textStyle(.caption)
+                        .foregroundStyle(Sheet.secondary)
+                        .lineLimit(1)
+                        .fixedSize()
                 } else {
                     Text(L("未设置", "Not set"))
                         .textStyle(.caption)

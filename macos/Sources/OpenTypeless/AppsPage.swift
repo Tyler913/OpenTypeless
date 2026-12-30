@@ -770,7 +770,8 @@ private struct AppProfileFold: View {
                 Text(L("移除", "Remove")).textStyle(.detail)
             }
             .buttonStyle(.plain)
-            .foregroundStyle(.red)
+            // 4.3: secondary, not red; Remove has Undo (WO-68).
+            .foregroundStyle(Sheet.secondary)
             .frame(minHeight: Sheet.controlHeight)
             .contentShape(Rectangle())
         }

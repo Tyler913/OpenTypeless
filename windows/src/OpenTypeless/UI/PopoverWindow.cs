@@ -963,8 +963,9 @@ public sealed class PopoverWindow : Window
             name.MaxLines = 2;
             name.TextTrimming = TextTrimming.CharacterEllipsis;
             name.VerticalAlignment = VerticalAlignment.Center;
+            // Plain text, as a menu shows a shortcut (4.3: no boxed caps).
             FrameworkElement trailing = keys is not null
-                ? new KeyCaps { Caps = keys, VerticalAlignment = VerticalAlignment.Center }
+                ? Ui.Text(string.Join("+", keys), TextRole.Caption, Ui.Secondary)
                 : Ui.Text(L("未设置", "Not set"), TextRole.Caption, Ui.Secondary);
             trailing.VerticalAlignment = VerticalAlignment.Center;
             var rowGrid = ListRowGrid();

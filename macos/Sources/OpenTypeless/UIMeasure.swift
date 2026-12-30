@@ -189,18 +189,37 @@ enum UIMeasure {
     /// The largest kinds of object on the heap by their total size (`heap`), in heap.txt beside the report: what the
     /// visits left behind. Best effort; at most 40 s.
     private static func heap(next file: URL) {
+        let pid = String(ProcessInfo.processInfo.processIdentifier)
+        let folder = file.deletingLastPathComponent()
+        _ = tool("/usr/bin/heap", ["--sortBySize", pid], to: folder.appendingPathComponent("heap.txt"))
+        // What holds a History page's state left behind: the reference tree to one of them (`leaks --traceTree`).
+        var roots = ""
+        for name in ["HistorySearch", "HistoryListState"] {
+            let listing = tool("/usr/bin/heap", ["-addresses=\(name)", pid], to: nil)
+            let address = listing.split(separator: "\n").lazy.compactMap { line -> Substring? in
+                guard let range = line.range(of: "0x[0-9a-f]+", options: .regularExpression) else { return nil }
+                return line[range]
+            }.first
+            guard let address else { roots += "== \(name): none found\n\(listing.prefix(2000))\n"; continue }
+            roots += "== \(name) \(address)\n" + tool("/usr/bin/leaks", ["--traceTree=\(address)", pid], to: nil) + "\n"
+        }
+        try? roots.write(to: folder.appendingPathComponent("roots.txt"), atomically: true, encoding: .utf8)
+    }
+
+    /// Runs a tool on this process, at most 40 s; its output, also written to `file` if given.
+    private static func tool(_ path: String, _ arguments: [String], to file: URL?) -> String {
         let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/heap")
-        process.arguments = ["--sortBySize", String(ProcessInfo.processInfo.processIdentifier)]
-        let output = file.deletingLastPathComponent().appendingPathComponent("heap.txt")
-        FileManager.default.createFile(atPath: output.path, contents: nil)
-        guard let handle = try? FileHandle(forWritingTo: output) else { return }
-        process.standardOutput = handle
-        process.standardError = handle
-        do { try process.run() } catch { return }
+        process.executableURL = URL(fileURLWithPath: path)
+        process.arguments = arguments
+        let pipe = Pipe()
+        process.standardOutput = pipe
+        process.standardError = pipe
+        do { try process.run() } catch { return "\(path) didn't run: \(error.localizedDescription)" }
         DispatchQueue.global().asyncAfter(deadline: .now() + 40) { if process.isRunning { process.terminate() } }
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
         process.waitUntilExit()
-        try? handle.close()
+        if let file { try? data.write(to: file) }
+        return String(decoding: data, as: UTF8.self)
     }
 
     private static var uptime: TimeInterval { ProcessInfo.processInfo.systemUptime }

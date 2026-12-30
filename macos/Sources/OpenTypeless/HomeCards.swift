@@ -5,8 +5,8 @@ import TypelessCore
 // design-tokens: strict (scripts/ci/test_design_tokens.py: text takes a TextStyle, symbols an IconSize)
 // design-spacing: strict (scripts/ci/test_design_tokens.py: padding and spacing on the 4-pt grid, Space)
 
-// Home's cards under the stage (4.0, WO-218): Recent beside the four figures, and the list of modes.
-// Their widths are `HomeLayout`'s, shared with Windows.
+// Home's sections under the stage (4.0, WO-218): Recent beside the four figures with the list of modes under them.
+// Their widths are `HomeLayout`'s, shared with Windows. 4.6.1: no panels; a header over each and 24 between them.
 
 // MARK: - The two columns
 
@@ -57,51 +57,44 @@ struct HomeColumns: Layout {
     }
 }
 
-/// The measures the two cards share, so their rows' lines and titles sit alike.
-private enum HomeCardMetrics {
-    static let header: CGFloat = 40
-    static let top: CGFloat = 4
-    static let bottom: CGFloat = 8
+/// The measures the sections share, so their rows' lines and titles sit alike.
+enum HomeCardMetrics {
+    static let header: CGFloat = 32
+    /// A row's text in from its hover's edge; the list is pulled out by as much, so the text stands on the page's edge.
+    static let rowInset: CGFloat = Space.s
     /// A row of Recent: two lines of text and the room round them.
     static let recentRow: CGFloat = 60
     /// A row of the figures, and of the modes: one line and the room round it.
     static let figureRow: CGFloat = 36
 }
 
-/// One of the two cards: its title, what stands at the end of that line, and the content, set in from the card's sides by
-/// each row itself (Recent's take the pointer from edge to edge).
-private struct HomeSection<Trailing: View, Content: View>: View {
-    /// Nil: no title line (4.4: the figures say what they are).
-    let title: String?
+/// One of Home's sections (4.6.1: no panel): its title on the page's edge, what stands at the end of that line, then the
+/// rows, a hairline over each. The rows' hover reaches `rowInset` past the text on both sides.
+struct HomeSection<Trailing: View, Content: View>: View {
+    let title: String
     @ViewBuilder var trailing: Trailing
     @ViewBuilder var content: Content
 
     var body: some View {
-        Card {
-            VStack(alignment: .leading, spacing: 0) {
-                if let title {
-                    // Beside the title, or under it where the two don't fit on one line.
-                    ViewThatFits(in: .horizontal) {
-                        HStack(spacing: Space.s) {
-                            heading(title)
-                            Spacer(minLength: 0)
-                            trailing.fixedSize()
-                        }
-                        .frame(height: HomeCardMetrics.header)
-                        VStack(alignment: .leading, spacing: 0) {
-                            heading(title)
-                            trailing
-                        }
-                        .padding(.vertical, Space.s)
-                    }
-                    .padding(.horizontal, Sheet.panelInset)
+        VStack(alignment: .leading, spacing: 0) {
+            // Beside the title, or under it where the two don't fit on one line.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Space.s) {
+                    heading(title)
+                    Spacer(minLength: 0)
+                    trailing.fixedSize()
                 }
-                content
+                .frame(height: HomeCardMetrics.header, alignment: .top)
+                VStack(alignment: .leading, spacing: 0) {
+                    heading(title)
+                    trailing
+                }
+                .padding(.bottom, Space.s)
             }
-            .padding(.top, HomeCardMetrics.top)
-            .padding(.bottom, HomeCardMetrics.bottom)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            VStack(alignment: .leading, spacing: 0) { content }
+                .padding(.horizontal, -HomeCardMetrics.rowInset)
         }
+        .frame(maxWidth: .infinity, alignment: .topLeading)
     }
 
     private func heading(_ title: String) -> some View {
@@ -129,13 +122,13 @@ struct RecentCard: View {
                 .buttonStyle(SheetLinkButtonStyle(glyph: "chevron.right"))
         } content: {
             ForEach(Array(records.enumerated()), id: \.element.id) { index, record in
-                SheetHairline().padding(.horizontal, Sheet.panelInset)
+                SheetHairline().padding(.horizontal, HomeCardMetrics.rowInset)
                 Button { self.copy(record) } label: {
                     // As many as the card holds share its height; fewer keep to their own.
                     RecentRow(record: record, isNewest: index == 0, copied: self.copiedID == record.id,
                               fills: records.count == HomeLayout.recentRows)
                 }
-                .buttonStyle(HoverButtonStyle(cornerRadius: 0))
+                .buttonStyle(HoverButtonStyle(cornerRadius: Radius.control))
                 .help(L("点击复制", "Click to copy"))
             }
         }
@@ -151,8 +144,8 @@ struct RecentCard: View {
     }
 }
 
-/// One of Recent's rows: its text, and at the end the time over the mode's name or the length, which Copy replaces under
-/// the pointer and "Copied" after a click.
+/// One of Recent's rows: its text, and at the end one line, the time and the mode's name or the length ("7:38 PM, 12s"),
+/// which Copy replaces under the pointer and "Copied" after a click.
 private struct RecentRow: View {
     let record: DictationRecord
     let isNewest: Bool
@@ -160,9 +153,9 @@ private struct RecentRow: View {
     let fills: Bool
     @State private var hovering = false
 
-    /// The end's least and most width: a time over a length, and "Yesterday 11:50 PM" whole.
+    /// The end's least and most width: "7:38 PM, 12s", and "Yesterday 11:50 PM, 1:35" whole.
     private static let endMin: CGFloat = 72
-    private static let endMax: CGFloat = 120
+    private static let endMax: CGFloat = 200
 
     var body: some View {
         let text = record.outputText.asListLine
@@ -190,25 +183,24 @@ private struct RecentRow: View {
             }
             .animation(Motion.reduced ? nil : Motion.quick, value: copied || hovering)
         }
-        .padding(.horizontal, Sheet.panelInset)
+        .padding(.horizontal, HomeCardMetrics.rowInset)
         .padding(.vertical, Space.s)
         .frame(maxWidth: .infinity, minHeight: HomeCardMetrics.recentRow, maxHeight: fills ? CGFloat.infinity : nil, alignment: .leading)
         .onHover { self.hovering = $0 }
     }
 
+    /// "7:38 PM, 12s" on one line (4.6.1: was the time over the length).
     private var end: some View {
-        VStack(alignment: .trailing, spacing: 0) {
-            Text(record.date.shortStamp)
-                .textStyle(.detail, numeric: true)
-                .fitProbe(record.date.shortStamp, .detail, numeric: true)
-            Text(made ?? record.duration.durationLabel)
-                .textStyle(.detail, numeric: true)
-                .truncationMode(.tail)
-        }
-        .lineLimit(1)
-        .foregroundStyle(Sheet.secondary)
-        .frame(minWidth: Self.endMin, maxWidth: Self.endMax, alignment: .trailing)
-        .fixedSize(horizontal: true, vertical: false)
+        let line = record.date.shortStamp + ListLine.itemSeparator + (made ?? record.duration.durationLabel)
+        return Text(line)
+            .textStyle(.detail, numeric: true)
+            .lineLimit(1)
+            .truncationMode(.tail)
+            // A mode's own name may be cut; the time and a length never are.
+            .fitProbe(line, .detail, numeric: true, expected: made != nil)
+            .foregroundStyle(Sheet.secondary)
+            .frame(minWidth: Self.endMin, maxWidth: Self.endMax, alignment: .trailing)
+            .fixedSize(horizontal: true, vertical: false)
     }
 
     /// The mode that made it, where one ran: one of the speaker's own by its name, or Ask, Edit selection or Translate.
@@ -237,19 +229,21 @@ struct ActivityCard: View {
         let all = ledger.totals()
         let todayTotals = ledger.today(today)
         let month = ledger.month(today)
-        HomeSection(title: nil) {
+        // 4.6.1: a header as every section has, so its rows start level with Recent's.
+        HomeSection(title: L("使用记录", "Activity")) {
             EmptyView()
         } content: {
             VStack(alignment: .leading, spacing: 0) {
+                SheetHairline().padding(.horizontal, HomeCardMetrics.rowInset)
                 FigureRow(title: L("总字数", "Words dictated"), value: UsageFormat.count(all.words),
                           line: L("本月 \(UsageFormat.count(month.words))", "\(UsageFormat.count(month.words)) this month"))
-                SheetHairline().padding(.horizontal, Sheet.panelInset)
+                SheetHairline().padding(.horizontal, HomeCardMetrics.rowInset)
                 speedRow(all)
-                SheetHairline().padding(.horizontal, Sheet.panelInset)
+                SheetHairline().padding(.horizontal, HomeCardMetrics.rowInset)
                 FigureRow(title: L("听写次数", "Dictations"), value: UsageFormat.count(all.dictations),
                           line: L("今天 \(UsageFormat.count(todayTotals.dictations))",
                                   "\(UsageFormat.count(todayTotals.dictations)) today"))
-                SheetHairline().padding(.horizontal, Sheet.panelInset)
+                SheetHairline().padding(.horizontal, HomeCardMetrics.rowInset)
                 spendRow
             }
             .frame(maxWidth: .infinity, alignment: .topLeading)
@@ -333,7 +327,7 @@ struct FigureRow<Accessory: View, Under: View>: View {
             .frame(minHeight: HomeCardMetrics.figureRow - 2 * Space.s)
             under
         }
-        .padding(.horizontal, Sheet.panelInset)
+        .padding(.horizontal, HomeCardMetrics.rowInset)
         .padding(.vertical, Space.s)
         .frame(maxWidth: .infinity, alignment: .topLeading)
         .contentShape(Rectangle())
@@ -350,9 +344,10 @@ extension FigureRow where Accessory == EmptyView, Under == EmptyView {
 
 // MARK: - The modes
 
-/// The modes at the page's foot (4.0): each with its key, the speaker's own that are on after the four of the app. One
-/// plain row a mode, its name on the left and its key on the right, as the menu-bar panel lists them (4.6: was a strip of
-/// cells with hairlines between). A click opens the mode in Modes.
+/// The modes (4.0): each with its key, the speaker's own that are on after the four of the app. One plain row a mode, its
+/// name on the left in the regular weight and its key or "Off" on the right, as the menu-bar panel lists them (4.6: was a
+/// strip of cells). Under the figures once there are dictations (4.6.1), at the page's foot before. A click opens the
+/// mode in Modes.
 struct ModeStrip: View {
     @ObservedObject var settings: AppSettings
     @ObservedObject var navigation: SettingsNavigation
@@ -370,14 +365,13 @@ struct ModeStrip: View {
 
     var body: some View {
         let items = self.items
-        Card {
-            VStack(alignment: .leading, spacing: 0) {
-                ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-                    if index > 0 { SheetHairline().padding(.horizontal, Sheet.panelInset) }
-                    ModeStripRow(item: item) { self.open(item) }
-                }
+        HomeSection(title: HomeMode.sectionTitle) {
+            EmptyView()
+        } content: {
+            ForEach(items) { item in
+                SheetHairline().padding(.horizontal, HomeCardMetrics.rowInset)
+                ModeStripRow(item: item) { self.open(item) }
             }
-            .padding(.vertical, Space.xs)
         }
         .modifier(LandingTarget(landing: landsHere ? landing : nil, scrollID: SettingsLanding.sectionScrollID))
         .accessibilityElement(children: .contain)
@@ -432,8 +426,10 @@ private struct ModeStripRow: View {
     var body: some View {
         Button(action: open) {
             HStack(spacing: Space.m) {
+                // Regular in every language and whether it's on or off: the value at the end says which (4.6.1).
                 Text(item.title)
                     .textStyle(.rowTitle)
+                    .fontWeight(.regular)
                     .foregroundStyle(Sheet.primary)
                     .lineLimit(1)
                     .truncationMode(.tail)
@@ -446,12 +442,12 @@ private struct ModeStripRow: View {
                     .fixedSize()
                     .fitProbe(item.caption, .rowTitle, numeric: true)
             }
-            .padding(.horizontal, Sheet.panelInset)
+            .padding(.horizontal, HomeCardMetrics.rowInset)
             .padding(.vertical, Space.s)
             .frame(maxWidth: .infinity, minHeight: HomeCardMetrics.figureRow, alignment: .leading)
             .contentShape(Rectangle())
         }
-        .buttonStyle(HoverButtonStyle(cornerRadius: 0))
+        .buttonStyle(HoverButtonStyle(cornerRadius: Radius.control))
         .help(item.title)
         .accessibilityLabel(item.title)
         .accessibilityValue(item.caption)

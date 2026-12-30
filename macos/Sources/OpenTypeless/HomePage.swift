@@ -5,10 +5,10 @@ import TypelessCore
 // design-spacing: strict (scripts/ci/test_design_tokens.py: padding and spacing on the 4-pt grid, Space)
 
 /// The first page (4.0, WO-218). In use it opens on the stage: how to dictate, the time dictating saved and the last 30 days.
-/// Under it stand the last few dictations beside the activity of the last weeks with the four figures (`HomeColumns`), and
-/// at the foot the strip of modes, each with its key, which open in Modes (`ModeStrip`). At the size the window opens at
-/// all of it is in sight. Before the first dictation the stage holds the setup checklist, and a box to try the key in, how
-/// the key works and the strip follow.
+/// Under it stand the last few dictations beside the four figures with the modes under them, each with its key, which open
+/// in Modes (`HomeColumns`, `ModeStrip`). At the size the window opens at all of it is in sight. Before the first dictation
+/// the stage holds the setup checklist, and a box to try the key in and the modes follow. 4.6.1: no panels; each section
+/// has its header, 24 apart.
 struct HomePage: View {
     @ObservedObject var settings: AppSettings
     @ObservedObject var navigation: SettingsNavigation
@@ -33,7 +33,7 @@ struct HomePage: View {
         // `HistoryWidth.wideWindow` (WO-106) the column grows to `PageFrame.wideMaxWidth`. Measured as a flag that changes
         // only across the threshold, so a live resize doesn't work out the figures again on every frame (WO-109's lesson).
         PageScaffold(page: .home, maxWidth: wide ? nil : PageFrame.maxWidth, showsTitle: false) {
-            VStack(alignment: .leading, spacing: Space.l) {
+            VStack(alignment: .leading, spacing: Space.xl) {
                 if ledger.isEmpty {
                     StageBand {
                         FirstRunStage(settings: settings, items: checklist(ledger: ledger))
@@ -52,10 +52,11 @@ struct HomePage: View {
                 if ledger.isEmpty || openedEmpty == true {
                     TryItCard(hotkey: settings.hotkey.displayName)
                 }
-                if !ledger.isEmpty {
+                if ledger.isEmpty {
+                    ModeStrip(settings: settings, navigation: navigation)
+                } else {
                     inUse(ledger: ledger, today: today, wpm: wpm)
                 }
-                ModeStrip(settings: settings, navigation: navigation)
             }
             // Filling the column, its content on the leading edge as before; centred in a wide window.
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -67,8 +68,8 @@ struct HomePage: View {
         .task { prices.refreshIfStale(maxAge: 60 * 60) }
     }
 
-    /// The page in use: the stage, a notice of requests no price covers, the recent dictations beside the activity, and once
-    /// the offer to teach a mode. The strip of modes follows.
+    /// The page in use: the stage, a notice of requests no price covers, the recent dictations beside the figures and the
+    /// modes under them (4.6.1: so the two columns end together), and once the offer to teach a mode.
     @ViewBuilder
     private func inUse(ledger: UsageLedger, today: CalendarDay, wpm: Int) -> some View {
         let all = ledger.totals()
@@ -90,7 +91,10 @@ struct HomePage: View {
         // With nothing in History (it's off, or was cleared) the activity has the page's width.
         HomeColumns {
             if !recent.isEmpty { RecentCard(records: recent) { self.navigation.page = .history } }
-            ActivityCard(settings: settings, ledger: ledger, today: today, wpm: wpm, spendHelp: spendHelp)
+            VStack(alignment: .leading, spacing: Space.xl) {
+                ActivityCard(settings: settings, ledger: ledger, today: today, wpm: wpm, spendHelp: spendHelp)
+                ModeStrip(settings: settings, navigation: navigation)
+            }
         }
         if offersMode(dictations: all.dictations, unpriced: all.unpriced) {
             TeachModeRow { takeUpMode() } close: { settleMode() }
@@ -226,21 +230,13 @@ struct SetupIssue: Identifiable {
 
 // MARK: - Stage band
 
-/// Home's stage: the first card, at least 172 tall, with the voice colour's wash from its top-leading corner
-/// (`StageWash`).
+/// Home's stage: the page's head (4.6.1: no panel, no wash; as tall as what it holds).
 private struct StageBand<Content: View>: View {
     @ViewBuilder var content: Content
 
-    static var minHeight: CGFloat { 172 }
-
     var body: some View {
-        Card {
-            content
-                .padding(FeatureCardMetrics.padding)
-                .frame(maxWidth: .infinity, minHeight: Self.minHeight, alignment: .topLeading)
-                .background { StageWash() }
-                .clipShape(RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
-        }
+        content
+            .frame(maxWidth: .infinity, alignment: .topLeading)
     }
 }
 
@@ -284,8 +280,9 @@ private struct ScratchpadButton: View {
     }
 }
 
-/// The band in use: the hotkey line and Open Scratchpad; the last 30 days as bars on the right (under the line when the
-/// band is narrow), with the time saved in them as one line over the bars (4.6: was a hero figure under "Time saved").
+/// The band in use: the hotkey line with the time saved in the last 30 days as a secondary line under it (4.6.1: was
+/// centred over the bars); Open Scratchpad and the 30 days as bars on the right, the bars' foot on the line's (under the
+/// lines when the band is narrow).
 private struct InUseStage: View {
     @ObservedObject var settings: AppSettings
     let recent: UsageTotals
@@ -295,36 +292,32 @@ private struct InUseStage: View {
     var body: some View {
         // Wide: the line and the bars side by side; narrow (the window near its minimum): the bars under the line.
         ViewThatFits(in: .horizontal) {
-            HStack(alignment: .top, spacing: Space.xl) {
-                HotkeyLine(settings: settings)
-                    .fixedSize(horizontal: true, vertical: false)
-                // The bars take the room the line leaves, 320 to 560 wide, against the trailing edge.
+            HStack(alignment: .bottom, spacing: Space.xl) {
+                VStack(alignment: .leading, spacing: Space.s) {
+                    HotkeyLine(settings: settings)
+                    savedLine
+                }
+                .fixedSize(horizontal: true, vertical: false)
+                // The bars take the room the lines leave, 320 to 560 wide, against the trailing edge.
                 VStack(alignment: .trailing, spacing: Space.s) {
                     ScratchpadButton()
-                    Spacer(minLength: 0)
-                    chart
+                    TrendChart(words: trend)
                         .frame(minWidth: TrendChart.width, maxWidth: TrendChart.maxWidth)
                 }
                 .frame(maxWidth: .infinity, alignment: .trailing)
             }
-            VStack(alignment: .leading, spacing: Space.m) {
+            VStack(alignment: .leading, spacing: Space.s) {
                 HStack(alignment: .firstTextBaseline, spacing: Space.s) {
                     HotkeyLine(settings: settings)
                     Spacer(minLength: Space.s)
                     ScratchpadButton()
                 }
+                savedLine
                 // Narrow: as wide as the band, up to 560.
-                chart
+                TrendChart(words: trend)
                     .frame(maxWidth: TrendChart.maxWidth)
+                    .padding(.top, Space.xs)
             }
-        }
-    }
-
-    /// "Saved 9 h 7 min in the last 30 days" over the bars; the rule it's counted by (WO-30) is its tooltip.
-    private var chart: some View {
-        VStack(alignment: .leading, spacing: Space.s) {
-            savedLine
-            TrendChart(words: trend)
         }
     }
 
@@ -442,7 +435,6 @@ private struct TeachModeRow: View {
                 .accessibilityValue(line)
                 RemoveButton(label: L("不再显示", "Don't show again"), action: close)
             }
-            .padding(.horizontal, Space.l)
         }
     }
 }
@@ -477,7 +469,7 @@ private struct TryItCard: View {
     var body: some View {
         let field = RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
         HomeCard {
-            VStack(alignment: .leading, spacing: Space.m) {
+            VStack(alignment: .leading, spacing: Space.s) {
                 // 4.6: no mark before the title, no "Not saved" at its end: the box's prompt says it.
                 Text(L("试用", "Try it out"))
                     .textStyle(.headline)
@@ -496,7 +488,8 @@ private struct TryItCard: View {
                                           insets: EdgeInsets(top: Space.s, leading: Space.s + 5, bottom: 0, trailing: Space.s),
                                           style: .reading, wraps: true))
                     .accessibilityLabel(L("试用", "Try it out"))
-                    .frame(height: 120)
+                    // 4.6.1: two lines tall while empty (was 120), growing with what's said into it, then it scrolls.
+                    .modifier(EditorHeight(height: 0, fitLines: Self.lines, text: text, style: .reading, inset: Space.s))
                     .background(field.fill(Sheet.controlFill))
                     // The text-field look: a 1 pt hairline at rest; focused, a 1.5 pt ink ring at 35 % and a 3 pt halo of ink
                     // at 8 % outside it, an invitation rather than the grey border that read as disabled.
@@ -511,15 +504,16 @@ private struct TryItCard: View {
                     }
                     .animation(Motion.quick, value: focused)
             }
-            .padding(Space.l)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .clipShape(RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
         }
         // Ready to speak into as Home first appears, but only in a window the user is working in: focus is never taken
         // from another app.
         .onAppear(perform: focusIfKey)
         .onChange(of: activeState) { focusIfKey() }
     }
+
+    /// The box's height in lines: two while empty, at most eight before it scrolls.
+    private static let lines: ClosedRange<Int> = 2...8
 
     private func focusIfKey() {
         guard !offeredFocus, activeState == .key else { return }
@@ -658,14 +652,13 @@ struct DictationTips: View {
     }
 }
 
-/// Home's own look: the settings cards' radius (round 9).
-/// A card on Home: the raised settings card (round 9: `surface.card` with a hairline and, in Light, `shadow.card`, on the
-/// canvas).
+/// A section on Home (4.6.1): no panel, its content on the page, the sections 24 apart (was a card with a hairline).
 private struct HomeCard<Content: View>: View {
     @ViewBuilder var content: Content
 
     var body: some View {
-        Card { content }
+        VStack(alignment: .leading, spacing: 0) { content }
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

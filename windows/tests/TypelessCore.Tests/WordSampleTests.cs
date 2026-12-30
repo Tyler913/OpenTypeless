@@ -29,6 +29,7 @@ public class WordSampleTests
             {
                 Assert.True((string)said! == sample.Said, $"{name}: {sample.Said}");
                 Assert.True((string)item["got"]! == Written(sample.Got), $"{name}: {Written(sample.Got)}");
+                if (item["line"] is { } line) Assert.True((string)line! == sample.Line, $"{name}: {sample.Line}");
             }
             else
             {

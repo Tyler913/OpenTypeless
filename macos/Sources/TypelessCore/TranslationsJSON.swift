@@ -11776,6 +11776,15 @@ extension Translations {
     "ru": "Перевод: {0}",
     "fr": "Traduit : {0}",
     "de": "Übersetzt: {0}"
+  },
+  "cloud → Claude, get hub → GitHub": {
+    "ja": "クロード → Claude、get hub → GitHub",
+    "ko": "클로드 → Claude, get hub → GitHub",
+    "es": "cloud → Claude, get hub → GitHub",
+    "pt": "cloud → Claude, get hub → GitHub",
+    "ru": "клод → Claude, get hub → GitHub",
+    "fr": "cloud → Claude, get hub → GitHub",
+    "de": "cloud → Claude, get hub → GitHub"
   }
 }
 

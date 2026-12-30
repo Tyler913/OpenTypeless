@@ -119,7 +119,8 @@ internal sealed class TryIt : UserControl
                      "Nothing is sent until you press the button. The result isn't inserted or kept in History, and it's copied only when you press Copy; its cost counts in the month's spend.");
         ToolTipService.SetToolTip(_button, help);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(_button, help);
-        _stage = new Stage(said, new Grid { Children = { _room, Stage.Bounded(_got) } }, button: _button, actions: actions);
+        // 4.4: no panel of its own on a mode's page; what's said over what's written, close, as a block of the page.
+        _stage = new Stage(said, new Grid { Children = { _room, Stage.Bounded(_got) } }, framed: false, button: _button, actions: actions);
         if (builtIn == HomeMode.EditSelection) _stage.SaidTitle = Stage.SelectedLabel;
         if (builtIn == HomeMode.Ask)
         {

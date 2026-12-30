@@ -1417,33 +1417,19 @@ private struct SnippetVariablesList: View {
 
 // MARK: - The page's own parts (4.0)
 
-/// Words' stage: how words of the list are heard, and what's written for them, each underlined (`WordSample`).
+/// Words' example under the title (4.4: one plain secondary line, not a stage panel): how words of the list are heard and
+/// what's written for them, "get hub → GitHub" (`WordSample.line`). Windows: `WordsStage`.
 private struct WordStage: View {
     let sample: WordSample
 
     var body: some View {
-        Stage(saidLabel: L("听到", "Heard"), gotLabel: L("写成", "Written")) {
-            StageSaid(sample.said)
-        } got: {
-            Text(written)
-                .textStyle(.stage)
-                .foregroundStyle(Sheet.primary)
-                .textSelection(.enabled)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-    }
-
-    private var written: AttributedString {
-        var styled = AttributedString()
-        for run in sample.got {
-            var piece = AttributedString(run.text)
-            if run.isWord {
-                piece[AttributeScopes.SwiftUIAttributes.UnderlineStyleAttribute.self] =
-                    Text.LineStyle(pattern: .solid, color: Brand.caret.opacity(0.55))
-            }
-            styled.append(piece)
-        }
-        return styled
+        Text(sample.line)
+            .textStyle(.body)
+            .foregroundStyle(Sheet.secondary)
+            .lineLimit(1)
+            .truncationMode(.tail)
+            .textSelection(.enabled)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

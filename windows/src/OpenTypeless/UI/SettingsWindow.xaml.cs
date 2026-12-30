@@ -95,17 +95,16 @@ public sealed partial class SettingsWindow : Window
 
         _language = Localization.Resolved;
         _settings.PropertyChanged += OnSettingsChanged;
-        _refresh = DispatcherQueue.CreateTimer();
+        // Owned timers: one ticking into the window itself would keep a released window alive (OwnedTimer).
+        _refresh = OwnedTimer.Create(DispatcherQueue, this, static (window, _) => window.UpdateSetupBadges());
         _refresh.Interval = TimeSpan.FromSeconds(1.5);
-        _refresh.Tick += (_, _) => UpdateSetupBadges();
-        _announce = DispatcherQueue.CreateTimer();
-        _announce.Interval = AnnounceDelay;
-        _announce.IsRepeating = false;
-        _announce.Tick += (timer, _) =>
+        _announce = OwnedTimer.Create(DispatcherQueue, this, static (window, timer) =>
         {
             timer.Stop();
-            AnnounceResults();
-        };
+            window.AnnounceResults();
+        });
+        _announce.Interval = AnnounceDelay;
+        _announce.IsRepeating = false;
         BuildNavigation();
         // The status and the version at the sidebar's foot (round 9, WO-217): it follows the session's state as it changes.
         Nav.PaneFooter = _status;
@@ -201,8 +200,12 @@ public sealed partial class SettingsWindow : Window
         UpdateSetupBadges();
     }
 
+    /// <summary>The window was hidden (closed by the user, or by a step that hides it); App releases it a while later.</summary>
+    public event Action? Hidden;
+
     public void Hide()
     {
+        Hidden?.Invoke();
         _refresh.Stop();
         AppWindow.Hide();
         _pageRequest++; // a page a click asked for just before isn't built for a hidden window
@@ -215,6 +218,7 @@ public sealed partial class SettingsWindow : Window
     {
         // A tick after Close would change the sidebar of a torn-down window (E_UNEXPECTED, and the process ends).
         _refresh.Stop();
+        _announce.Stop();
         _allowClose = true;
         _settings.PropertyChanged -= OnSettingsChanged;
         _controller.StateChanged -= OnStateChanged;

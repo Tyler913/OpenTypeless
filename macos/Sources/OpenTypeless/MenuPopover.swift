@@ -723,6 +723,10 @@ private struct PanelSegmentRow: Layout {
 /// The app in front other than this one (WO-154), by bundle ID, for the panel's "In Mail: Email reply": the last app
 /// activated that isn't OpenTypeless, as the panel's Paste last dictation goes to the app that had focus before it
 /// opened. Nil until one is known.
+///
+/// Every switch between apps is noted, but only published while the panel is open: the panel's view is kept from launch
+/// and watches this, so publishing each Cmd-Tab would have it work out its body for nothing all day. Opening it publishes
+/// the app noted last first.
 @MainActor
 final class PanelFrontApp: ObservableObject {
     static let shared = PanelFrontApp()
@@ -730,17 +734,30 @@ final class PanelFrontApp: ObservableObject {
     /// reply in the seeded scenarios, so `popover-*.png` show the line.
     nonisolated static let inSnapshots = "com.apple.mail"
     @Published private(set) var bundleID: String?
+    /// The last app activated that isn't this one, published or not.
+    private var latest: String?
+    /// The panel is open (or opening): changes are published as they come.
+    private var shown = false
     private var observer: NSObjectProtocol?
 
     private init() {
-        bundleID = PanelFrontApp.other(NSWorkspace.shared.frontmostApplication)
+        latest = PanelFrontApp.other(NSWorkspace.shared.frontmostApplication)
+        bundleID = latest
         observer = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification,
                                                                      object: nil, queue: .main) { [weak self] note in
             let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
             MainActor.assumeIsolated {
-                if let id = PanelFrontApp.other(app), self?.bundleID != id { self?.bundleID = id }
+                guard let self, let id = PanelFrontApp.other(app) else { return }
+                self.latest = id
+                if self.shown, self.bundleID != id { self.bundleID = id }
             }
         }
+    }
+
+    /// The panel opens (before it's measured) or has closed.
+    func setShown(_ shown: Bool) {
+        self.shown = shown
+        if shown, bundleID != latest { bundleID = latest }
     }
 
     /// The app's bundle ID; nil for this app or one without an ID.

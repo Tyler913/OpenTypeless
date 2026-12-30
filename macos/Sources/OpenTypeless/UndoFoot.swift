@@ -339,7 +339,12 @@ extension View {
     func pageUndoKeys(_ keys: PageUndoKeys) -> some View {
         background(PageUndoWindow(keys: keys))
             .onAppear { keys.start() }
-            .onDisappear { keys.stop() }
+            // `undo` holds the page (its view, and with it every state object it owns, PageUndoKeys among them): a cycle
+            // that kept each History page left, with its copies of the 5,000 dictations, for as long as the app ran.
+            .onDisappear {
+                keys.stop()
+                keys.undo = nil
+            }
     }
 }
 

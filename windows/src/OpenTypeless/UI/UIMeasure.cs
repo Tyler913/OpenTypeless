@@ -41,6 +41,9 @@ internal static class UIMeasure
             (GC.GetTotalPauseDuration() - Paused).TotalMilliseconds, GC.CollectionCount(2) - Full);
     }
 
+    [System.Runtime.InteropServices.DllImport("dbghelp.dll", SetLastError = true)]
+    private static extern bool MiniDumpWriteDump(nint process, uint processId, nint file, int type, nint exception, nint userStream, nint callback);
+
     /// <summary>How often no frame came within a second, so that the time is the layout's alone.</summary>
     private static int _withoutFrame;
 
@@ -53,11 +56,19 @@ internal static class UIMeasure
             HistoryStore.Shared.WhenLoaded(() => loaded.TrySetResult());
             await loaded.Task.WaitAsync(TimeSpan.FromSeconds(30));
 
+            // The memory the app holds (MB, Task Manager's working set and the private bytes): with no window yet, the
+            // 5,000 dictations read.
+            await Task.Delay(TimeSpan.FromSeconds(1));
+            var idle = MemoryUse.Now();
+            // What each page adds the first time it's seen (the first run), and what the release leaves.
+            var steps = new Dictionary<string, Dictionary<string, double>> { ["0 idle"] = MemoryUse.Snapshot() };
+
             // The first opening makes the window and is what warms the rest up; it's told too, without a budget.
             var start = Stopwatch.GetTimestamp();
             var window = new SettingsWindow(controller);
             window.Show(SettingsPage.Home, landsOnIssue: false);
             var first = Stopwatch.GetElapsedTime(start, (await Shown(window)).Drawn).TotalMilliseconds;
+            steps["1 home"] = MemoryUse.Snapshot();
 
             var settings = new List<Timed>();
             var words = new List<Timed>();
@@ -71,6 +82,7 @@ internal static class UIMeasure
                 settings.Add(await Time(window, () => window.Show(SettingsPage.Home, landsOnIssue: false)));
 
                 words.Add(await Time(window, () => window.Navigate(SettingsPage.Words)));
+                if (run == 0) steps["2 words"] = MemoryUse.Snapshot();
                 var page = window.Page as StylePage ?? throw new InvalidOperationException("Words didn't open");
                 // From an empty field each time. A keystroke is all done before the frame it's in is drawn, so there's no
                 // frame to wait for: what counts is how much of that frame's time it takes.
@@ -84,14 +96,97 @@ internal static class UIMeasure
 
                 await Time(window, () => window.Navigate(SettingsPage.Home));
                 history.Add(await Time(window, () => window.Navigate(SettingsPage.History)));
+                if (run == 0) steps["4 history"] = MemoryUse.Snapshot();
 
                 // Another mode chosen in Modes' list (WO-216).
                 await Time(window, () => window.Navigate(SettingsPage.Modes));
                 var modes = window.Page as ShortcutPage ?? throw new InvalidOperationException("Modes didn't open");
                 await Time(window, () => modes.Pick(HomeMode.Dictate));
                 mode.Add(await Time(window, () => modes.Pick(HomeMode.Ask)));
+                if (run == 0) steps["5 modes"] = MemoryUse.Snapshot();
                 await Time(window, () => window.Navigate(SettingsPage.Home));
             }
+            // With the window open on Home after every page has been seen; hidden and kept; then released, as App does 20 s
+            // after it's hidden; and the opening that has to build it again.
+            // What a step leaves behind each time it's done: eight times over, after a full collection before and after, the
+            // private bytes and the managed heap (MB). A step that frees what it made leaves about nothing.
+            var leaks = new Dictionary<string, Dictionary<string, double>>();
+            async Task Leak(string name, Func<Task> step)
+            {
+                await Task.Delay(500);
+                var before = await Collected();
+                for (var i = 0; i < 8; i++) await step();
+                await Task.Delay(1000);
+                var after = await Collected();
+                leaks[name] = new()
+                {
+                    ["private"] = Math.Round(after["private"] - before["private"], 1),
+                    ["managed_heap"] = Math.Round(after["managed_heap"] - before["managed_heap"], 1),
+                };
+            }
+            static async Task<Dictionary<string, double>> Collected()
+            {
+                await Task.Run(() =>
+                {
+                    GC.Collect(2, GCCollectionMode.Forced, blocking: true, compacting: true);
+                    GC.WaitForPendingFinalizers();
+                    GC.Collect(2, GCCollectionMode.Forced, blocking: true, compacting: true);
+                });
+                return MemoryUse.Snapshot();
+            }
+            Task Visit(SettingsPage page) => Time(window, () => window.Navigate(page));
+            await Leak("home", async () => { await Visit(SettingsPage.Words); await Visit(SettingsPage.Home); });
+            await Leak("words", async () => { await Visit(SettingsPage.Words); await Visit(SettingsPage.Apps); });
+            await Leak("history", async () => { await Visit(SettingsPage.History); await Visit(SettingsPage.Apps); });
+            await Leak("modes", async () =>
+            {
+                await Visit(SettingsPage.Modes);
+                var list = window.Page as ShortcutPage ?? throw new InvalidOperationException("Modes didn't open");
+                await Time(window, () => list.Pick(HomeMode.Dictate));
+                await Time(window, () => list.Pick(HomeMode.Ask));
+                await Visit(SettingsPage.Apps);
+            });
+            await Leak("apps", async () => { await Visit(SettingsPage.Apps); await Visit(SettingsPage.Words); });
+            await Leak("reopen", async () =>
+            {
+                window.Hide();
+                await Task.Delay(Settle);
+                await Time(window, () => window.Show(SettingsPage.Home, landsOnIssue: false));
+            });
+            await Visit(SettingsPage.Home);
+            await Task.Delay(1000);
+            await Collected();
+            // The pages alive now, on Home: only Home itself should be.
+            var alive = PageBase.Alive();
+            // CI's leak hunt: a full dump of the process now (OPENTYPELESS_DUMP), whose pages' roots the workflow then reads.
+            if (Environment.GetEnvironmentVariable("OPENTYPELESS_DUMP") is { Length: > 0 } dump)
+            {
+                await Task.Run(() =>
+                {
+                    using var stream = new FileStream(dump, FileMode.Create, FileAccess.ReadWrite, FileShare.None);
+                    using var process = Process.GetCurrentProcess();
+                    // MiniDumpWithFullMemory (2), so the managed heap is all there.
+                    if (!MiniDumpWriteDump(process.Handle, (uint)process.Id, stream.SafeFileHandle.DangerousGetHandle(), 2, 0, 0, 0))
+                        File.WriteAllText(dump + ".error.txt", "MiniDumpWriteDump failed: " + System.Runtime.InteropServices.Marshal.GetLastWin32Error());
+                });
+            }
+
+            var open = MemoryUse.Now();
+            window.Hide();
+            await Task.Delay(TimeSpan.FromSeconds(1));
+            var closed = MemoryUse.Now();
+            window.CloseForExit();
+            await MemoryUse.Trim("measured release");
+            await Task.Delay(TimeSpan.FromSeconds(1));
+            var released = MemoryUse.Now();
+            steps["6 released"] = MemoryUse.Snapshot();
+            start = Stopwatch.GetTimestamp();
+            window = new SettingsWindow(controller);
+            window.Show(SettingsPage.Home, landsOnIssue: false);
+            var rebuilt = Stopwatch.GetElapsedTime(start, (await Shown(window)).Drawn).TotalMilliseconds;
+            static Dictionary<string, double> Memory((double WorkingSet, double Private) at) =>
+                new() { ["working_set"] = at.WorkingSet, ["private"] = at.Private };
+
             // The first of each warmed up what it runs through.
             foreach (var times in new[] { settings, words, keystroke, history, mode }) times.RemoveAt(0);
             static double[] Totals(List<Timed> times) => times.Select(time => time.Total).ToArray();
@@ -102,6 +197,14 @@ internal static class UIMeasure
                 ["history"] = HistoryStore.Shared.Records.Count,
                 ["without_frame"] = _withoutFrame,
                 ["first_open"] = first,
+                ["reopen_after_release"] = rebuilt,
+                ["memory_steps"] = steps,
+                ["memory_leaks"] = leaks,
+                ["alive_on_home"] = alive,
+                ["memory"] = new Dictionary<string, Dictionary<string, double>>
+                {
+                    ["idle"] = Memory(idle), ["open"] = Memory(open), ["closed"] = Memory(closed), ["released"] = Memory(released),
+                },
                 ["settings_open"] = Totals(settings),
                 ["words_open"] = Totals(words),
                 ["words_keystroke"] = Totals(keystroke),

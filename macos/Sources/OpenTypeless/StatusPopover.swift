@@ -41,6 +41,8 @@ final class StatusPopover: NSObject, NSPopoverDelegate {
             rootView.permissions.objectWillChange.map { _ in () }.eraseToAnyPublisher(),
             rootView.usage.objectWillChange.map { _ in () }.eraseToAnyPublisher()
         )
+        // Closed, there's nothing to fit, and opening measures it anyway: no debounce timer for each change all day.
+        .filter { [weak self] _ in self?.popover.isShown == true }
         .debounce(for: .milliseconds(100), scheduler: RunLoop.main)
         .sink { [weak self] in self?.refit() }
     }
@@ -48,6 +50,7 @@ final class StatusPopover: NSObject, NSPopoverDelegate {
     func show(from button: NSStatusBarButton) {
         self.button = button
         PermissionsMonitor.shared.setWatching(true, by: .popover)
+        PanelFrontApp.shared.setShown(true)
         popover.contentSize = fittingSize()
         // Its fade back, after `closeAtOnce` turned it off.
         popover.animates = true
@@ -76,6 +79,7 @@ final class StatusPopover: NSObject, NSPopoverDelegate {
     func popoverDidClose(_ notification: Notification) {
         settled = false
         PermissionsMonitor.shared.setWatching(false, by: .popover)
+        PanelFrontApp.shared.setShown(false)
     }
 
     /// Grows or shrinks the open popover to its content, so a banner that appears doesn't push the footer out of it.

@@ -136,6 +136,7 @@ public partial class App : Application
             _tray.SetState(_controller.State);
             if (_controller.State != TypelessCore.SessionPhase.Idle) return;
             Updater.Shared.SessionBecameIdle();
+            _dispatcher?.TryEnqueue(ScheduleIdleTrim);
             // A warm microphone that failed during the dictation is opened again.
             _dispatcher?.TryEnqueue(_controller.UpdateWarmMicrophone);
         };
@@ -154,16 +155,16 @@ public partial class App : Application
         _controller.LandSettingsRequested += (pageName, section, row) =>
         {
             if (SettingsPageInfo.Parse(pageName) is not { } target) return;
-            _settingsWindow ??= new SettingsWindow(_controller);
-            _settingsWindow.Show(target, landsOnIssue: false, from: SettingsOpenSource.Link);
-            _settingsWindow.Land(new SettingsAnchor(target, section, row));
+            var window = Settings();
+            window.Show(target, landsOnIssue: false, from: SettingsOpenSource.Link);
+            window.Land(new SettingsAnchor(target, section, row));
         };
         // The capsule's "Check: … · Show" (WO-219): History, on that dictation.
         _controller.ShowInHistoryRequested += record =>
         {
-            _settingsWindow ??= new SettingsWindow(_controller);
-            _settingsWindow.Show(SettingsPage.History, landsOnIssue: false, from: SettingsOpenSource.Link);
-            _settingsWindow.ShowInHistory(record);
+            var window = Settings();
+            window.Show(SettingsPage.History, landsOnIssue: false, from: SettingsOpenSource.Link);
+            window.ShowInHistory(record);
         };
         var dispatcher = DispatcherQueue.GetForCurrentThread();
         _dispatcher = dispatcher;
@@ -200,6 +201,9 @@ public partial class App : Application
         Updater.Shared.Start();
         // From a few seconds on, so the launch itself (the first window drawn) isn't reported.
         StallWatch.Shared.Start(dispatcher);
+        // Launching touches far more than waiting for the hotkey needs (the history read, the first window): given back
+        // once the app has settled, if nothing is open by then.
+        ScheduleIdleTrim();
 
         // The very first launch shows the guide; it marks itself as seen as soon as it appears.
         if (Onboarding.ShouldShow(_settings))
@@ -273,15 +277,113 @@ public partial class App : Application
 
     private void ShowSettings(SettingsPage? page, SettingsOpenSource from)
     {
-        _settingsWindow ??= new SettingsWindow(_controller);
-        _settingsWindow.Show(page, from: from);
+        Settings().Show(page, from: from);
     }
 
     /// <summary>The settings window landed on <paramref name="anchor"/> (WO-104: the tray panel's Fix and Ask's "Set a key").</summary>
     private void ShowSettingsAt(SettingsAnchor anchor, SettingsOpenSource from)
     {
-        _settingsWindow ??= new SettingsWindow(_controller);
-        _settingsWindow.Show(anchor, from);
+        Settings().Show(anchor, from);
+    }
+
+    /// <summary>How long a hidden settings window is kept, so that opening it again right away is as quick as before.</summary>
+    private static readonly TimeSpan SettingsReleaseDelay = TimeSpan.FromSeconds(20);
+    /// <summary>How long the app waits, idle with no window, before it gives back what a dictation used.</summary>
+    private static readonly TimeSpan IdleTrimDelay = TimeSpan.FromMinutes(2);
+    private DispatcherQueueTimer? _releaseSettings;
+    private DispatcherQueueTimer? _idleTrim;
+
+    /// <summary>The settings window, made again if it was released.</summary>
+    private SettingsWindow Settings()
+    {
+        _releaseSettings?.Stop();
+        if (_settingsWindow is { } shown) return shown;
+        var window = new SettingsWindow(_controller);
+        window.Hidden += ScheduleSettingsRelease;
+        _settingsWindow = window;
+        return window;
+    }
+
+    private void ScheduleSettingsRelease()
+    {
+        if (_dispatcher is null) return;
+        if (_releaseSettings is null)
+        {
+            _releaseSettings = _dispatcher.CreateTimer();
+            _releaseSettings.Interval = SettingsReleaseDelay;
+            _releaseSettings.IsRepeating = false;
+            _releaseSettings.Tick += (timer, _) =>
+            {
+                timer.Stop();
+                ReleaseSettings();
+            };
+        }
+        _releaseSettings.Stop();
+        _releaseSettings.Start();
+    }
+
+    /// <summary>
+    /// The hidden settings window is closed for good, its whole visual tree with it, and the memory goes back (the owner saw
+    /// 150 MB with no window open). The next opening builds it again, on the page asked for or Home.
+    /// </summary>
+    private void ReleaseSettings()
+    {
+        if (_settingsWindow is not { IsVisible: false } window) return;
+        _settingsWindow = null;
+        window.Hidden -= ScheduleSettingsRelease;
+        window.CloseForExit();
+        _ = MemoryUse.Trim("settings window released");
+    }
+
+    /// <summary>Some minutes after a dictation, with no window open, what it used is given back too.</summary>
+    private void ScheduleIdleTrim()
+    {
+        if (_dispatcher is null) return;
+        if (_idleTrim is null)
+        {
+            _idleTrim = _dispatcher.CreateTimer();
+            _idleTrim.Interval = IdleTrimDelay;
+            _idleTrim.IsRepeating = false;
+            _idleTrim.Tick += (timer, _) =>
+            {
+                timer.Stop();
+                if (_controller.State == TypelessCore.SessionPhase.Idle && _settingsWindow is not { IsVisible: true })
+                    _ = MemoryUse.Trim("idle");
+            };
+        }
+        _idleTrim.Stop();
+        _idleTrim.Start();
+        ScheduleModelUnload();
+    }
+
+    /// <summary>How long the on-device model stays loaded after a dictation: it holds some 250 MB.</summary>
+    private static readonly TimeSpan ModelIdleUnload = TimeSpan.FromMinutes(15);
+    private DispatcherQueueTimer? _modelUnload;
+
+    /// <summary>
+    /// The on-device speech model, once loaded, stayed for as long as the app ran. A quarter of an hour without a dictation
+    /// lets it go; the next hotkey press loads it again in the background as the recording starts (SessionController's
+    /// Warm), so only a very short first dictation can wait for it.
+    /// </summary>
+    private void ScheduleModelUnload()
+    {
+        if (_dispatcher is null || !SpeechModel.Shared.Transcriber.IsLoaded) return;
+        if (_modelUnload is null)
+        {
+            _modelUnload = _dispatcher.CreateTimer();
+            _modelUnload.Interval = ModelIdleUnload;
+            _modelUnload.IsRepeating = false;
+            _modelUnload.Tick += async (timer, _) =>
+            {
+                timer.Stop();
+                if (_controller.State != TypelessCore.SessionPhase.Idle) return;
+                await SpeechModel.Shared.Transcriber.Unload();
+                AppLog.Info("model", "on-device model unloaded after 15 min without a dictation");
+                _ = MemoryUse.Trim("model unloaded");
+            };
+        }
+        _modelUnload.Stop();
+        _modelUnload.Start();
     }
 
     private void Quit()

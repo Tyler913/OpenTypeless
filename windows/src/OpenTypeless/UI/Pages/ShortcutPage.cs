@@ -139,10 +139,9 @@ public sealed class ShortcutPage : PageBase
         _recorder.Changed += Render;
         _actionRecorder.Changed += Render;
         _settings.PropertyChanged += OnSettingsChanged;
-        _heldTimer = DispatcherQueue.GetForCurrentThread().CreateTimer();
+        _heldTimer = OwnedTimer.Create(DispatcherQueue.GetForCurrentThread(), this, static (page, _) => page.PollHeld());
         _heldTimer.Interval = TimeSpan.FromMilliseconds(50);
         _heldTimer.IsRepeating = true;
-        _heldTimer.Tick += (_, _) => PollHeld();
         // The snapshots draw the page at rest: no key is held there.
         if (!UISnapshots.Active) _heldTimer.Start();
         Render();

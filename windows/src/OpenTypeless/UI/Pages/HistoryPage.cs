@@ -276,10 +276,9 @@ public sealed class HistoryPage : PageBase
         InstallHead();
         Fill.Children.Add(_content);
         // A new search rebuilds the whole list, so a burst of typing does that once, when it pauses (WO-56: 120 ms, as on macOS).
-        _searchDelay = DispatcherQueue.GetForCurrentThread().CreateTimer();
+        _searchDelay = OwnedTimer.Create(DispatcherQueue.GetForCurrentThread(), this, static (page, _) => page.RunSearch(rebuild: true));
         _searchDelay.Interval = TimeSpan.FromMilliseconds(120);
         _searchDelay.IsRepeating = false;
-        _searchDelay.Tick += (_, _) => _ = RunSearch(rebuild: true);
         _search.TextChanged += (_, _) =>
         {
             _searchDelay.Stop();
@@ -312,6 +311,9 @@ public sealed class HistoryPage : PageBase
         RecordingPlayer.Shared.Stop();
         _history.Changed -= OnHistoryChanged;
         _files.Changed -= Update;
+        // The 5,000 rows' entries too, should the page itself be kept (see PageBase.Close).
+        _list.ItemsSource = null;
+        _entries = [];
     }
 
     private void OnHistoryChanged()

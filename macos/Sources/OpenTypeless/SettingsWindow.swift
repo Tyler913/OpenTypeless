@@ -822,7 +822,7 @@ final class SidebarStatus: ObservableObject {
     }
 }
 
-/// The sidebar's foot (WO-217, where the status chip, the About line and the app's name were): the app's tile, "Ready · Fn"
+/// The sidebar's foot (WO-217, where the status chip, the About line and the app's name were): the app's tile, "Ready (Fn)"
 /// and the version on one line. While recording an amber dot stands in the tile's place, while processing a crimson one;
 /// while something stands in the way of a dictation it says "Needs setup" beside the tile; a click leads there then, and to Home
 /// otherwise. The links to the project are on General, in About & diagnostics.

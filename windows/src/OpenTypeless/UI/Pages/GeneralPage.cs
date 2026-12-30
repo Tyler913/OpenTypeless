@@ -950,7 +950,7 @@ public sealed class GeneralPage : PageBase
         }
         var header = new CardRow
         {
-            Glyph = Glyphs.CheckMark, Title = L("麦克风", "Microphone") + " · " + L("键盘与粘贴", "Keyboard & paste"),
+            Glyph = Glyphs.CheckMark, Title = L("麦克风、键盘与粘贴", "Microphone, Keyboard & paste"),
         };
         var fold = new FoldGroup(header, new ContentControl
         {

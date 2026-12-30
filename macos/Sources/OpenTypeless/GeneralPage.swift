@@ -452,9 +452,9 @@ private struct PermissionsSection: View {
         .onChange(of: landing?.serial) { openForLanding() }
     }
 
-    /// "Microphone · Accessibility", "✓ All allowed" and the chevron.
+    /// "Microphone, Accessibility", "✓ All allowed" and the chevron.
     private var fold: some View {
-        let title = L("麦克风", "Microphone") + " · " + L("辅助功能", "Accessibility")
+        let title = L("麦克风、辅助功能", "Microphone, Accessibility")
         return CardRow(icon: "checkmark.circle", title: title) {
             HStack(spacing: Space.m) {
                 SheetStatus(text: L("全部已允许", "All allowed"))

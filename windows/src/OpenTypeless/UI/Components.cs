@@ -141,11 +141,11 @@ public static class FigureRuns
         AutomationProperties.SetName(block, value);
     }
 
-    /// <summary>The unit words' size beside a figure in <paramref name="role"/>: Hero's are Stat's size, Stat's Title3's.</summary>
+    /// <summary>The unit words' size beside a figure in <paramref name="role"/>: Hero's are Title3's size, Stat's 13.</summary>
     public static double UnitSize(TextRole role) => role switch // token-exempt: definition
     {
-        TextRole.Hero => 20,
-        TextRole.Stat => 16,
+        TextRole.Hero => 16,
+        TextRole.Stat => 13,
         TextRole.Title2 => 12, // a figure's row beside Home's activity (4.0)
         _ => 14,
     };
@@ -433,8 +433,8 @@ public sealed class MetaChip : UserControl
         _icon.Foreground = brush ?? Ui.Secondary;
     }
 
-    /// <summary>The foot's words (the sidebar's, WO-217) when dictation is ready: "Ready · Right Alt".</summary>
-    public static string ReadyText(string key) => L($"就绪 · {key}", $"Ready · {key}");
+    /// <summary>The foot's words (the sidebar's, WO-217) when dictation is ready: "Ready (Right Alt)".</summary>
+    public static string ReadyText(string key) => L($"就绪（{key}）", $"Ready ({key})");
     /// <summary>The foot's words (the sidebar's, WO-217) when something blocks dictation.</summary>
     public static string NeedsSetupText => L("需要设置", "Needs setup");
 }

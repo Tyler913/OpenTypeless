@@ -558,8 +558,7 @@ private struct LiveTryItMark: View {
     }
 }
 
-/// The brand mark (`VoiceBars`, 24 pt) in a 32 pt neutral circle, as the menu-bar panel's status mark draws it but
-/// without its ring: ink at rest; the bars amber and breathing while a dictation is recording; the caret crimson while
+/// The brand mark (`VoiceBars`) at 16 pt, alone (4.4: no grey circle under it): ink at rest; the bars amber and breathing while a dictation is recording; the caret crimson while
 /// it's processed. With Reduce Motion nothing moves.
 private struct TryItMark: View {
     let state: SessionController.State
@@ -573,7 +572,7 @@ private struct TryItMark: View {
             case .processing: Face(bars: Brand.ink, caret: Brand.caret, breathing: false)
             }
         }
-        .frame(width: Space.xxl, height: Space.xxl)
+        .frame(width: IconSize.medium, height: IconSize.medium)
         .accessibilityHidden(true)
     }
 
@@ -584,11 +583,8 @@ private struct TryItMark: View {
         @State private var dimmed = false
 
         var body: some View {
-            ZStack {
-                Circle().fill(Color.primary.opacity(0.07))
-                VoiceBars(size: IconSize.hero, barColor: bars, caretColor: caret)
-                    .opacity(breathing && dimmed ? 0.55 : 1)
-            }
+            VoiceBars(size: IconSize.medium, barColor: bars, caretColor: caret)
+                .opacity(breathing && dimmed ? 0.55 : 1)
             .onAppear {
                 guard breathing, !Motion.reduced else { return }
                 withAnimation(Motion.standard.repeatForever(autoreverses: true)) { dimmed = true }
@@ -868,6 +864,8 @@ struct ActivityHeatmap: View {
     }
 
     private let gap = CGFloat(HomeLayout.squareGap)
+    /// 4.4: near-square days (was a quarter of the square, which read as a generated chart).
+    static let squareRadius: CGFloat = 1
     /// The weekday labels' column, the gap after it included.
     private let labelWidth = CGFloat(HomeLayout.labelWidth)
     private let monthRow: CGFloat = 20
@@ -955,12 +953,12 @@ struct ActivityHeatmap: View {
                         .frame(width: cell, height: monthRow - gap, alignment: .topLeading)
                     ForEach(0..<7) { day in
                         let item = columns[week][day]
-                        RoundedRectangle(cornerRadius: cell / 4)
+                        RoundedRectangle(cornerRadius: Self.squareRadius)
                             .fill(item.isFuture ? Color.clear : Self.shade(item.level))
                             // Today: a 1.5 pt ring of ink inside the square, whatever its shade.
                             .overlay {
                                 if item.date == today {
-                                    RoundedRectangle(cornerRadius: cell / 4).strokeBorder(Sheet.primary, lineWidth: 1.5)
+                                    RoundedRectangle(cornerRadius: Self.squareRadius).strokeBorder(Sheet.primary, lineWidth: 1.5)
                                 }
                             }
                             .frame(width: cell, height: cell)

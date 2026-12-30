@@ -565,7 +565,7 @@ public sealed partial class SettingsWindow : Window
 
     /// <summary>
     /// The sidebar's foot (WO-217, where the status chip and the About line were): a dot, the state and the version on one
-    /// line. An ink dot and "Ready · Right Alt" at rest, amber and "Recording", crimson and "Processing", the ink dot and
+    /// line. An ink dot and "Ready (Right Alt)" at rest, amber and "Recording", crimson and "Processing", the ink dot and
     /// "Needs setup" (4.3) while something stands in the way of a dictation, which a click leads to then; otherwise it opens Home.
     /// The app's mark is in the title bar; the project's links are on General, in About &amp; diagnostics.
     /// </summary>

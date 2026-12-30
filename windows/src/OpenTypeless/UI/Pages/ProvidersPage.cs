@@ -193,7 +193,7 @@ public sealed class ProvidersPage : PageBase
         }
         Add(GroupTitle(ProviderGroup.Local), available.Where(p => p.Group() == ProviderGroup.Local).ToList());
         Add(L("在线服务商", "Online"), available.Where(p => p.Group() != ProviderGroup.Local).ToList());
-        var more = new FoldGroup(new CardRow { Title = MoreTitle }, mark: ProviderMark.GlyphTile(Glyphs.Add, MarkSide)) { Summary = MoreSummary(available) };
+        var more = new FoldGroup(new CardRow { Title = MoreTitle }, mark: new Border { Width = MarkSide, Height = MarkSide }) { Summary = MoreSummary(available) };
         more.Add(list);
         more.IsOpen = _addOpen;
         more.OpenChanged = open => _addOpen = open;
@@ -1028,17 +1028,13 @@ internal static class ProviderMark
     public static Border Make(string model, ProviderId provider, double size) =>
         ModelLogo.ForModel(model) is { } logo ? LogoTile(logo, size) : Make(provider, size);
 
-    /// <summary>The neutral tile every mark stands on: the sheet's page colour with the panel's edge, corners a quarter of its side.</summary>
+    /// <summary>The room every mark stands in, <paramref name="size"/> square (4.4: no tile under it; a grey tile behind each logo read as generated).</summary>
     private static Border Tile(double size, UIElement child)
     {
         var tile = new Border
         {
             Width = size,
             Height = size,
-            CornerRadius = new CornerRadius(Math.Round(size / 4)),
-            Background = Sheet.PageBrush,
-            BorderBrush = Sheet.PanelBorderBrush,
-            BorderThickness = new Thickness(1),
             Child = child,
         };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(tile, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);

@@ -156,17 +156,14 @@ enum LogoImages {
     }
 }
 
-/// The neutral tile every mark stands on: the sheet's page colour with the panel's edge, its corners a quarter of its side.
+/// The room every mark stands in, `size` square (4.4: no tile under it; a grey tile behind each logo read as generated).
 struct MarkTile<Content: View>: View {
     let size: CGFloat
     @ViewBuilder var content: Content
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: (size / 4).rounded(), style: .continuous)
         content
             .frame(width: size, height: size)
-            .background(shape.fill(Sheet.page))
-            .overlay(shape.strokeBorder(Sheet.panelBorder, lineWidth: 1))
             .accessibilityHidden(true)
     }
 }

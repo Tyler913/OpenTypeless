@@ -183,8 +183,8 @@
                 </Setter>
             </Style>
 
-            <!-- The onboarding provider tiles, the app's one RadioButtons group: the template reads its spacing from
-                 here, not from the group's own resources (WO-14 review R1). Space.S between tiles, none between rows. -->
+            <!-- The onboarding providers, the app's one RadioButtons group (4.4: one column): the template reads its
+                 spacing from here, not from the group's own resources (WO-14 review R1). None between rows. -->
             <x:Double x:Key="RadioButtonsColumnSpacing">8</x:Double>
             <x:Double x:Key="RadioButtonsRowSpacing">0</x:Double>
         </ResourceDictionary>

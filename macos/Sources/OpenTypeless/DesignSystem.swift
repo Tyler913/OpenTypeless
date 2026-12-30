@@ -248,13 +248,13 @@ enum KeyCapColors {
 /// Old sizes map as 9–11.5 → caption; 12–12.5 → caption if secondary, else body; 13–14 → body (headline if bold);
 /// 15–16 → body (reading for editors); 17–22 → title2; 24–32 → title; 36–40 → display.
 enum TextStyle {
-    /// 32 pt semibold, tabular: the one hero figure of Home's stage band (4.3: was 40).
+    /// 24 pt regular, tabular: the one hero figure of Home's stage band (4.4: was 32 semibold, a dashboard's number).
     case hero
     /// 40 pt semibold Rounded: one hero figure per screen, the onboarding title.
     case display
     /// 22 pt semibold: page titles (the masthead), the Home headline, onboarding step titles (4.3: was 28 bold).
     case title
-    /// 24 pt semibold, tabular: a stat tile's number (`StatTile`).
+    /// 20 pt regular, tabular: a figure beside its row (Home's activity rows; 4.4: was title2, semibold).
     case stat
     /// 20 pt semibold: secondary figures, the History detail heading.
     case title2
@@ -282,10 +282,10 @@ enum TextStyle {
 
     var size: CGFloat {
         switch self {
-        case .hero: return 32 // metric: text.hero
+        case .hero: return 24 // metric: text.hero
         case .display: return 40 // metric: text.display
         case .title: return 22 // metric: text.title
-        case .stat: return 24 // metric: text.stat
+        case .stat: return 20 // metric: text.stat
         case .title2: return 20 // metric: text.title2
         case .title3: return 15 // metric: text.title3
         case .headline, .body: return 13 // metric: text.headline, text.body
@@ -302,8 +302,9 @@ enum TextStyle {
     var weight: Font.Weight {
         switch self {
         // 4.3: no bold anywhere; a Mac window's title weight.
-        case .hero, .display, .stat, .title, .title2, .title3, .headline, .pageTitle, .sectionLabel: return .semibold
-        case .body, .caption, .reading, .stage, .detail, .rowTitle: return .regular
+        case .display, .title, .title2, .title3, .headline, .pageTitle, .sectionLabel: return .semibold
+        // 4.4: the figures regular, so Home reads as a page, not a dashboard.
+        case .hero, .stat, .body, .caption, .reading, .stage, .detail, .rowTitle: return .regular
         }
     }
 
@@ -318,9 +319,9 @@ enum TextStyle {
     }
 
     /// The font of the unit words beside a figure in this style ("h", "min", "小时", "wpm"): half its size, regular, so
-    /// "9 h 24 min" reads as Apple Fitness sets it (`FigureText`). `hero` takes `stat`'s size, `stat` `title3`'s.
+    /// "9 h 24 min" reads as Apple Fitness sets it (`FigureText`). `hero` takes `title3`'s size, `stat` `body`'s.
     var unitFont: Font {
-        let unit: CGFloat = self == .hero ? TextStyle.title2.size : self == .stat ? TextStyle.title3.size : TextStyle.body.size
+        let unit: CGFloat = self == .hero ? TextStyle.title3.size : self == .stat ? TextStyle.body.size : TextStyle.body.size
         return Font.system(size: unit, weight: .regular) // token-exempt: definition
     }
 }
@@ -341,7 +342,6 @@ private struct TextStyleModifier: ViewModifier {
         case .reading: content.font(style.font(numeric: numeric)).lineSpacing(6)
         case .stage: content.font(style.font(numeric: numeric)).lineSpacing(Space.s)
         case .display: content.font(style.font(numeric: numeric)).tracking(-0.5)
-        case .hero: content.font(style.font(numeric: numeric)).tracking(-0.5)
         // −0.015 em.
         case .pageTitle: content.font(style.font(numeric: numeric)).tracking(-0.33)
         default: content.font(style.font(numeric: numeric))

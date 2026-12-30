@@ -603,9 +603,9 @@ public enum TextRole
     Title,
     /// <summary>20 px semibold: secondary figures, the History detail heading.</summary>
     Title2,
-    /// <summary>56 px semibold Display: the one hero figure of Home's stage band (round 9).</summary>
+    /// <summary>24 px regular Display: the one hero figure of Home's stage band (4.4: was 32 semibold).</summary>
     Hero,
-    /// <summary>28 px semibold Display: a stat tile's number (<see cref="StatTile"/>).</summary>
+    /// <summary>20 px regular Display: a figure beside its row (Home's activity rows, 4.4).</summary>
     Stat,
     /// <summary>16 px semibold: a card's title (<see cref="Card.Feature"/>), a provider's or an app's name.</summary>
     Title3,
@@ -1007,10 +1007,10 @@ public static class Ui
     /// <summary>The role's size: also a control's own text on a sheet (its buttons and pop-ups take the row title's).</summary>
     public static double SizeOf(TextRole role) => role switch // token-exempt: definition
         {
-            TextRole.Hero => 32, // metric: text.hero
+            TextRole.Hero => 24, // metric: text.hero
             TextRole.Display => 40, // metric: text.display
             TextRole.Title => 22, // metric: text.title
-            TextRole.Stat => 24, // metric: text.stat
+            TextRole.Stat => 20, // metric: text.stat
             TextRole.Title2 => 20, // metric: text.title2
             TextRole.Title3 => 16, // metric: text.title3
             TextRole.Headline or TextRole.Body => 14, // metric: text.headline, text.body
@@ -1043,6 +1043,8 @@ public static class Ui
         if (font.Family is { } family) block.FontFamily = new FontFamily(family);
         // A section's label is medium (round 11). The CJK faces have no medium, so there it keeps their regular.
         if (role == TextRole.SectionLabel && font.Weight == TypelessCore.UiFontWeight.Normal) block.FontWeight = FontWeights.SemiBold;
+        // 4.4: the figures regular, so Home reads as a page, not a dashboard.
+        if (role is TextRole.Hero or TextRole.Stat) block.FontWeight = FontWeights.Normal;
     }
 
     private static TypelessCore.UiFontRole FontRoleOf(TextRole role) => role switch

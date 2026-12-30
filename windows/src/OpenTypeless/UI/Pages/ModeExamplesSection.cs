@@ -10,7 +10,7 @@ namespace OpenTypeless.UI;
 
 /// <summary>
 /// What teaches a mode besides its instruction (WO-195), under it in the mode's pane: a link at the end of the instruction's line
-/// (<see cref="Link"/>, WO-216), "Add an example" while it has none and "Examples · 2 ›" once it has, which opens a card under it.
+/// (<see cref="Link"/>, WO-216), "Add an example" while it has none and "Examples (2) ›" once it has, which opens a card under it.
 /// In it each pair is what's said and what's wanted for it, saved with the mode as it's typed (<see cref="ModeExamples"/>), and a ✕
 /// with Undo. "Use as example" in a trial (<see cref="TryIt"/>) adds one, which opens the card and takes the keyboard to what's
 /// wanted, to correct it. As macOS' <c>ModeExamplesSection</c>.
@@ -46,11 +46,14 @@ internal sealed class ModeExamplesSection : UserControl
     private StackPanel? _list;
     private Button? _add;
 
-    /// <summary>"Examples · 2 ›" or "Add an example", for the end of the instruction's line.</summary>
+    /// <summary>"Examples (2) ›" or "Add an example", for the end of the instruction's line.</summary>
     public Button Link { get; }
     private bool _open = UISnapshots.Active && OpensInSnapshots;
 
     public static string Title => L("示例", "Examples");
+
+    /// <summary>"Examples (3)".</summary>
+    private static string ExamplesHeading(string number) => L($"示例（{number}）", $"Examples ({number})");
 
     private static string Help =>
         L("示例比指令更直观：原话是什么，应该写成什么。最多 3 个。两栏都填写的示例会随指令发给整理服务商，用来示范格式和语气。",
@@ -103,7 +106,7 @@ internal sealed class ModeExamplesSection : UserControl
         _list = null;
         _add = null;
         _holder.Child = null;
-        var label = _pairs.Count == 0 ? L("添加示例", "Add an example") : Title + " · " + LocalNumbers.Current.Count(_pairs.Count);
+        var label = _pairs.Count == 0 ? L("添加示例", "Add an example") : ExamplesHeading(LocalNumbers.Current.Count(_pairs.Count));
         ((TextBlock)Link.Content).Text = label + (_open && _pairs.Count > 0 ? "" : " ›");
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(Link, label);
         ToolTipService.SetToolTip(Link, _pairs.Count == 0 ? Help : null);

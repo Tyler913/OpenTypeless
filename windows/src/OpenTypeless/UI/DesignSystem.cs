@@ -239,7 +239,7 @@ public static class Sheet
     /// ground it stands on (WO-192, test_design_tokens.py). Elsewhere <see cref="Ui.Secondary"/>, about 6:1.</summary>
     public static readonly (uint Light, uint Dark) Secondary = (0x626262, 0xA9A9A9); // token: sheet.secondary
     /// <summary>The fill of a pop-up, a button and a field (4.3): a step off the panel, inside a 1 px PanelBorder line.</summary>
-    public static readonly (uint Light, uint Dark) ControlFill = (0xF8F8F7, 0x252525); // token: sheet.controlFill
+    public static readonly (uint Light, uint Dark) ControlFill = (0xF8F8F7, 0x2A2A2A); // token: sheet.controlFill
     public static readonly (uint Light, uint Dark) ControlFillHover = (0xEEEEEC, 0x2E2E2E); // token: sheet.controlFillHover
     /// <summary>An "on" switch's track, a prominent button and the selection: ink (4.3; was a calm green).</summary>
     public static readonly (uint Light, uint Dark) Accent = (0x2C2C30, 0xE6E6EA); // token: sheet.accent

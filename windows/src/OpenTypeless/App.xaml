@@ -67,7 +67,7 @@
                     <SolidColorBrush x:Key="SheetHairlineBrush" Color="#2B2B2B" />
                     <SolidColorBrush x:Key="SheetPrimaryBrush" Color="#EDEDED" />
                     <SolidColorBrush x:Key="SheetSecondaryBrush" Color="#A9A9A9" />
-                    <SolidColorBrush x:Key="SheetControlFillBrush" Color="#252525" />
+                    <SolidColorBrush x:Key="SheetControlFillBrush" Color="#2A2A2A" />
                     <SolidColorBrush x:Key="SheetControlFillHoverBrush" Color="#2E2E2E" />
                     <SolidColorBrush x:Key="SheetAccentBrush" Color="#E6E6EA" />
                     <SolidColorBrush x:Key="SheetOnAccentBrush" Color="#141416" />

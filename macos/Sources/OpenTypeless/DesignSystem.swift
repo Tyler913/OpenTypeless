@@ -189,7 +189,7 @@ enum Sheet {
     /// `.tertiary` is for glyphs, separators and placeholders only.
     static let secondary = Color.dynamic(light: 0x626262, dark: 0xA9A9A9) // token: sheet.secondary
     /// The fill of a pop-up, a button and a field (4.3): a step off the panel, inside a `panelBorder` line (`ControlSurface`).
-    static let controlFill = Color.dynamic(light: 0xF8F8F7, dark: 0x252525) // token: sheet.controlFill
+    static let controlFill = Color.dynamic(light: 0xF8F8F7, dark: 0x2A2A2A) // token: sheet.controlFill
     static let controlFillHover = Color.dynamic(light: 0xEEEEEC, dark: 0x2E2E2E) // token: sheet.controlFillHover
     /// An "on" switch's track, a prominent button and the selection: ink (4.3; was a calm green).
     static let accent = Color.dynamic(light: 0x2C2C30, dark: 0xE6E6EA) // token: sheet.accent

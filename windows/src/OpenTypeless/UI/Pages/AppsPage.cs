@@ -680,7 +680,7 @@ internal sealed class AppProfileFold : UserControl
             AcceptsReturn = true,
             TextWrapping = TextWrapping.Wrap,
             Text = profile.Instructions,
-            PlaceholderText = L("例如：「语气正式一些」", "e.g. “Use a more formal tone”"),
+            // 4.7: no "e.g." inside it (one too many across the app); the "?" has the examples.
             Padding = new Thickness(Space.S, Space.XS, Space.S, Space.XS),
             MinHeight = PreferencesHeight(1),
             MaxHeight = PreferencesHeight(4),

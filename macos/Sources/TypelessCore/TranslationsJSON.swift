@@ -7556,15 +7556,6 @@ extension Translations {
     "fr": "Termes techniques en minuscules",
     "de": "Fachbegriffe kleinschreiben"
   },
-  "e.g. “Use a more formal tone”": {
-    "ja": "例：「もっと丁寧な口調で」",
-    "ko": "예: “더 격식 있는 말투로”",
-    "es": "p. ej., «Usa un tono más formal»",
-    "pt": "ex.: “Use um tom mais formal”",
-    "ru": "Например: «Пиши более официально»",
-    "fr": "p. ex. « Adopte un ton plus formel »",
-    "de": "z. B. „Einen förmlicheren Ton verwenden“"
-  },
   "Automatic host": {
     "ja": "ホストは自動",
     "ko": "호스트 자동",
@@ -11722,6 +11713,15 @@ extension Translations {
     "ru": "У режимов «Спросить», «Перевод» и «Правка выделения» свои клавиши: настройте их в разделе [Режимы](guide://modes) или [создайте свои](guide://your-modes).",
     "fr": "Demander, Traduire et Modifier la sélection ont chacun leur touche : réglez-les dans [Modes](guide://modes) ou [créez les vôtres](guide://your-modes).",
     "de": "Fragen, Übersetzen und Auswahl bearbeiten haben je eine eigene Taste: richte sie unter [Modi](guide://modes) ein oder [erstelle eigene](guide://your-modes)."
+  },
+  "Quit": {
+    "ja": "終了",
+    "ko": "종료",
+    "es": "Salir",
+    "pt": "Sair",
+    "ru": "Выйти",
+    "fr": "Quitter",
+    "de": "Beenden"
   }
 }
 

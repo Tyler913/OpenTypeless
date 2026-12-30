@@ -121,14 +121,15 @@ struct ModeStage: View {
         if isCompact {
             // 4.6: links on the line under the pane's description, not a row of its own with a button (it floated).
             HStack(spacing: Space.l) {
-                Button(L("试一下", "Try it")) { self.start() }
-                    .buttonStyle(SheetLinkButtonStyle())
-                    .fixedSize()
-                    .disabled(!canRun)
-                    .help(Self.help)
+                // 4.7: with no key only the key's link (a disabled Try it beside it read as a second, paler link).
                 if lacksKey {
                     keyLink
                 } else {
+                    Button(L("试一下", "Try it")) { self.start() }
+                        .buttonStyle(SheetLinkButtonStyle())
+                        .fixedSize()
+                        .disabled(!canRun)
+                        .help(Self.help)
                     Button(L("改几个字再试", "Change a few words")) {
                         self.opened = true
                         if self.subject.isDictate { self.types = true }

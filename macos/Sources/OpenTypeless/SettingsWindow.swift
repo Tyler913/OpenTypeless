@@ -1497,6 +1497,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         if let page, navigation.page != page { navigation.page = page }
         if !navigation.isWindowOpen { navigation.isWindowOpen = true }
         PermissionsMonitor.shared.setWatching(true, by: .settingsWindow)
+        cancelRelease()
         if window == nil {
             let window = Self.makeWindow(navigation: navigation, controller: controller)
             window.delegate = self
@@ -1633,12 +1634,54 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         navigation.search.focusRequest += 1
     }
 
-    /// The window stays around for next time, but its page goes (see `SettingsNavigation.isWindowOpen`), and the search
-    /// and any landing with it.
+    /// The window stays around for a moment, but its page goes (see `SettingsNavigation.isWindowOpen`), and the search
+    /// and any landing with it. Once it has stayed closed for `releaseDelay` the window itself goes too (`releaseWindow`).
     func windowWillClose(_ notification: Notification) {
         navigation.isWindowOpen = false
         navigation.reset()
         PermissionsMonitor.shared.setWatching(false, by: .settingsWindow)
+        scheduleRelease()
+    }
+
+    /// How long a closed window is kept, so that opening it again right away is as quick as before.
+    static let releaseDelay: TimeInterval = 20
+
+    private var pendingRelease: DispatchWorkItem?
+
+    private func scheduleRelease() {
+        cancelRelease()
+        // The pictures' runs keep their windows; `--measure-ui` releases its own to measure what that gives back.
+        if UISnapshots.active { return }
+        let release = DispatchWorkItem { [weak self] in self?.releaseWindow() }
+        pendingRelease = release
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.releaseDelay, execute: release)
+    }
+
+    private func cancelRelease() {
+        pendingRelease?.cancel()
+        pendingRelease = nil
+    }
+
+    /// A closed window and everything in it go (its sidebar, its page's view graph, the layers they drew into), and malloc
+    /// gives the memory back: a menu-bar app that only dictates doesn't carry the whole settings window around (the
+    /// owner saw 150 MB with the window closed). The next opening builds it again. The navigation stays, so it opens on
+    /// the page it showed last.
+    func releaseWindow() {
+        cancelRelease()
+        guard let window, !window.isVisible else { return }
+        let before = MemoryUse.megabytes
+        titleUpdates = nil
+        window.delegate = nil
+        window.toolbar = nil
+        window.contentViewController = nil
+        self.window = nil
+        // The views let go of what they held on the next turn of the run loop (autoreleased), then malloc gives it back.
+        DispatchQueue.main.async {
+            MemoryUse.giveBack()
+            if let before, let after = MemoryUse.megabytes {
+                AppLog.info("memory", "settings window released: memory \(before) → \(after) MB")
+            }
+        }
     }
 
     /// An AppKit split view: the sidebar beside the page on its own opaque surface (WO-43), not AppKit's floating Liquid

@@ -154,6 +154,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         updater.start()
         // From a few seconds on, so the launch itself (the first window drawn) isn't reported.
         StallWatch.shared.start()
+        // What the app holds once it has settled, in app.log, for a report about its memory.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 60) { MemoryUse.log("a minute after launch") }
         // Sleep, wake, lock and unlock, and the audio devices coming and going, in the log.
         SystemEvents.start()
         Microphones.logChanges()

@@ -36,6 +36,9 @@ enum UIMeasure {
         guard UISnapshots.pumpEvents(for: 30, until: { HistoryStore.shared.isLoaded }) else {
             throw Failure("the history wasn't read within 30 s")
         }
+        // The memory the app holds (MB, Activity Monitor's count): with no window yet, the 5,000 dictations read.
+        UISnapshots.pumpEvents(for: 1)
+        let idle = MemoryUse.megabytes ?? 0
         var inactive = 0
         /// Opens the window on Home, as the menu-bar panel's Settings does once the app is active.
         func open() throws -> Double {
@@ -75,8 +78,23 @@ enum UIMeasure {
             _ = try time(windows) { windows.navigation.page = .home }
         }
 
+        // With the window open on Home after every page has been seen; closed and kept; then released, as 20 s after a
+        // close does (`SettingsWindowController.releaseWindow`); and the opening that has to build it again.
+        let shown = MemoryUse.megabytes ?? 0
+        windows.currentWindow?.close()
+        UISnapshots.pumpEvents(for: 1)
+        let closed = MemoryUse.megabytes ?? 0
+        windows.releaseWindow()
+        UISnapshots.pumpEvents(for: 2)
+        let released = MemoryUse.megabytes ?? 0
+        let rebuilt = try open()
+        windows.currentWindow?.close()
+        windows.releaseWindow()
+
         // The first of each warmed up what it runs through.
         let report: [String: Any] = [
+            "memory": ["idle": idle, "open": shown, "closed": closed, "released": released],
+            "reopen_after_release": rebuilt,
             "words": AppSettings.shared.vocabularyList.count,
             "history": HistoryStore.shared.records.count,
             "inactive": inactive,
@@ -88,7 +106,6 @@ enum UIMeasure {
             "mode_switch": Array(modes.dropFirst()),
         ]
         try JSONSerialization.data(withJSONObject: report, options: [.sortedKeys]).write(to: file)
-        windows.currentWindow?.close()
     }
 
     /// How many ms `action` takes until the window shows what it changed: every update it asked for made (the main thread has

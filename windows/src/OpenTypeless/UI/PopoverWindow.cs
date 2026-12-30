@@ -832,7 +832,7 @@ public sealed class PopoverWindow : Window
 
     /// <summary>
     /// What the dictation key runs in the app that was in front as the panel opened (WO-154), when its profile's mode runs;
-    /// null otherwise. The title's line names the app (<see cref="FrontLegend"/>), and the mode's row has the dot (WO-160).
+    /// null otherwise. The title's line names the app (<see cref="FrontLegend"/>), and the mode's row has the check (WO-160).
     /// </summary>
     private AppProfile.FrontModeLine? FrontMode()
     {
@@ -844,40 +844,31 @@ public sealed class PopoverWindow : Window
     private static SettingsAnchor YourModesAnchor => new(SettingsPage.Modes, HomeModes.SectionTitle, L("自定义模式", "Custom modes"));
 
     /// <summary>
-    /// The Your modes tile with modes on (WO-154), on the panel's module fill: "Your modes · 3" with the sparkle in Keys &amp;
-    /// modes' hue (a click opens Modes › Modes, as the tile with none does), at its end "● Runs in Outlook" when the
-    /// app in front runs a mode (<see cref="FrontLegend"/>; "In Outlook: Email reply" under it when that mode has no row
-    /// here), then one row a mode, in the speaker's order: its name
-    /// on up to two lines, and its keys (or "Not set"), a click opening the mode's page in Keys &amp;
-    /// modes. As tall as its rows, of which there are at most <see cref="PanelModeList.Most"/>; with more modes, "All
-    /// modes ›" under them landing on Modes › Modes, as the title does (WO-193). The row of the mode the app in
-    /// front runs has the legend's small dot in Modes' hue in the glyph's column, so it adds no height (WO-160). As macOS'
-    /// YourModesList.
+    /// The Your modes section with modes on (WO-154): "Your modes (3)" as plain words (a click opens Modes › Modes), at its
+    /// end "Runs in Outlook" when the app in front runs a mode (<see cref="FrontLegend"/>; "In Outlook: Email reply" under it
+    /// when that mode has no row here), then one row a mode, in the speaker's order: its name on up to two lines, and its keys
+    /// (or "Not set"), a click opening the mode's page in Modes. At most <see cref="PanelModeList.Most"/> rows; with more
+    /// modes, "All modes ›" under them landing on Modes › Modes, as the title does (WO-193). 4.7: no pencil before the title,
+    /// no bullet before "Runs in", and the row of the mode the app in front runs has a check at its end, as a menu marks its
+    /// item (WO-160 had a dot before the name). As macOS' YourModesList.
     /// </summary>
     private FrameworkElement YourModesList(string title, List<CustomMode> listed)
     {
-        var theme = Brand.ThemeOf(_root);
-        // 4.1: ink, not the page's hue (a colour per mode looked generated).
-        var hueColor = Brand.HighContrast ? (Windows.UI.Color?)null : Brand.Rgb(theme == ElementTheme.Dark ? Brand.Ink.Dark : Brand.Ink.Light);
-        var hue = hueColor is { } shade ? new SolidColorBrush(shade) : PageHue.Brush(SettingsPage.Modes);
         var stack = new StackPanel { Spacing = Space.XS };
 
-        var icon = Ui.Icon(Glyphs.Compose, IconSize.Medium, hue);
-        icon.VerticalAlignment = VerticalAlignment.Center;
         var heading = Ui.Text(title, TextRole.Body);
         heading.TextTrimming = TextTrimming.CharacterEllipsis;
         heading.VerticalAlignment = VerticalAlignment.Center;
         var headingRow = ListRowGrid();
-        headingRow.Children.Add(icon);
-        Grid.SetColumn(heading, 1);
         headingRow.Children.Add(heading);
         var frontMode = FrontMode();
         var (shownRows, moreRows) = PanelModeList.Shown(listed.Count);
         var isFrontShown = frontMode is { } inFront && listed.Take(shownRows).Any(mode => mode.Id == inFront.Mode.Id);
         if (isFrontShown)
         {
-            var legend = FrontLegend(frontMode!.AppName, hue);
-            Grid.SetColumn(legend, 2);
+            var legend = FrontLegend(frontMode!.AppName);
+            Grid.SetColumn(legend, 1);
+            Grid.SetColumnSpan(legend, 2);
             headingRow.Children.Add(legend);
         }
         var header = ListRowButton(headingRow);
@@ -896,7 +887,7 @@ public sealed class PopoverWindow : Window
             var frontText = Ui.Text(front, TextRole.Caption, Ui.Secondary, wrap: true);
             frontText.MaxLines = 2;
             frontText.TextTrimming = TextTrimming.CharacterEllipsis;
-            frontText.Margin = new Thickness(Space.S + IconSize.Medium + Space.S, 0, Space.S, 0);
+            frontText.Margin = new Thickness(Space.S, 0, Space.S, 0);
             stack.Children.Add(frontText);
         }
 
@@ -915,16 +906,17 @@ public sealed class PopoverWindow : Window
                 ? Ui.Text(string.Join("+", keys), TextRole.Caption, Ui.Secondary)
                 : Ui.Text(L("未设置", "Not set"), TextRole.Caption, Ui.Secondary);
             trailing.VerticalAlignment = VerticalAlignment.Center;
+            // The check at the row's end for the mode the app in front runs, as the switches' rows above.
+            var check = Ui.Icon(Glyphs.CheckMark, IconSize.Small, Brand.InkBrush);
+            check.VerticalAlignment = VerticalAlignment.Center;
+            check.Opacity = isMarked ? 1 : 0;
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(check, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
             var rowGrid = ListRowGrid();
-            if (isMarked)
-            {
-                // The glyph's column: the dot for the mode the app in front runs.
-                rowGrid.Children.Add(Dot(hue));
-            }
-            Grid.SetColumn(name, 1);
             rowGrid.Children.Add(name);
-            Grid.SetColumn(trailing, 2);
+            Grid.SetColumn(trailing, 1);
             rowGrid.Children.Add(trailing);
+            Grid.SetColumn(check, 2);
+            rowGrid.Children.Add(check);
             var row = ListRowButton(rowGrid);
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(row, mode.Name);
             var keyText = keys is not null ? string.Join(" + ", keys) : L("未设置", "Not set");
@@ -948,8 +940,7 @@ public sealed class PopoverWindow : Window
             moreText.TextTrimming = TextTrimming.CharacterEllipsis;
             moreText.VerticalAlignment = VerticalAlignment.Center;
             var moreGrid = ListRowGrid();
-            Grid.SetColumn(moreText, 1);
-            Grid.SetColumnSpan(moreText, 2);
+            Grid.SetColumnSpan(moreText, 3);
             moreGrid.Children.Add(moreText);
             var moreRow = ListRowButton(moreGrid);
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(moreRow, moreLabel);
@@ -965,40 +956,30 @@ public sealed class PopoverWindow : Window
         return stack;
     }
 
-    /// <summary>The side of the dot on the row of the mode the app in front runs (WO-160), as macOS'.</summary>
-    private const double MarkDot = 6;
     /// <summary>The most room the legend's text has beside the title; the marked row's tooltip has a longer app's name whole.</summary>
     private const double LegendMax = 144;
 
-    private static Microsoft.UI.Xaml.Shapes.Ellipse Dot(Brush hue) => new()
-    {
-        Width = MarkDot,
-        Height = MarkDot,
-        Fill = hue,
-        HorizontalAlignment = HorizontalAlignment.Center,
-        VerticalAlignment = VerticalAlignment.Center,
-    };
-
     /// <summary>
-    /// "● Runs in Outlook" at the end of the title's line: what the dot on a row below says (WO-204; it was a line of its own,
-    /// "In Outlook: Email reply", which said the row's name again).
+    /// "Runs in Outlook" at the end of the title's line, plain secondary text: what the check on a row below says (WO-204;
+    /// 4.7: no bullet).
     /// </summary>
-    private static StackPanel FrontLegend(string app, Brush hue)
+    private static TextBlock FrontLegend(string app)
     {
         var text = Ui.Text(L($"在「{app}」里运行", $"Runs in {app}"), TextRole.Caption, Ui.Secondary);
         text.MaxWidth = LegendMax;
         text.TextTrimming = TextTrimming.CharacterEllipsis;
         text.VerticalAlignment = VerticalAlignment.Center;
-        return new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.XS, Children = { Dot(hue), text } };
+        text.HorizontalAlignment = HorizontalAlignment.Right;
+        return text;
     }
 
-    /// <summary>A row of the Your modes list: the glyph's column (16 wide, empty under the title), the text, the keys.</summary>
+    /// <summary>A row of the Your modes list: the text, the keys, and the check's column (as <see cref="ModeRow"/>).</summary>
     private static Grid ListRowGrid()
     {
         var grid = new Grid { ColumnSpacing = Space.S };
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(IconSize.Medium) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(IconSize.Small) });
         return grid;
     }
 

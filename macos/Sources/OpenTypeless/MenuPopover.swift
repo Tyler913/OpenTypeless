@@ -19,7 +19,7 @@ struct MenuPopoverView: View {
     @ObservedObject var updater = Updater.shared
     @ObservedObject var permissions = PermissionsMonitor.shared
     @ObservedObject var usage = UsageStore.shared
-    /// The app in front, for the Your modes tile's "● Runs in Mail" (WO-154, WO-204).
+    /// The app in front, for the Your modes tile's "Runs in Mail" (WO-154, WO-204).
     @ObservedObject var frontApp = PanelFrontApp.shared
     /// Opens the settings window on a page; it closes the panel itself, at once, first (WO-28).
     let openSettings: (SettingsPage?) -> Void
@@ -158,8 +158,8 @@ struct MenuPopoverView: View {
     /// modes · 0" took as much room as a mode); with some made but none on, one tile (WO-125), "Your modes · 3". Both open
     /// Modes › Modes. WO-154: with some on, a small list of them, in the speaker's order and at most `CustomModes.limit`, so
     /// it's bounded (`PanelModeList`): each row the mode's name, on up to two lines, and its key as
-    /// Modes shows it, a click opening the mode's page there. On the title's line, "● Runs in Mail" when the
-    /// app in front has a profile whose mode runs (`AppProfile.frontMode`), and that mode's row has the same dot (WO-160).
+    /// Modes shows it, a click opening the mode's page there. On the title's line, "Runs in Mail" when the
+    /// app in front has a profile whose mode runs (`AppProfile.frontMode`), and that mode's row has a check (WO-160).
     /// WO-193: at most three rows (`PanelModeList.shown`), then "All modes ›" landing on Modes › Modes.
     @ViewBuilder private var yourModes: some View {
         let count = settings.customModes.count
@@ -751,19 +751,18 @@ private struct PanelModeRow: Identifiable {
     var id: String { mode.id }
 }
 
-/// The panel's Your modes tile with modes on (WO-154), on the panel's module fill: "Your modes · 3" with the sparkles in
-/// Modes' hue (a click opens Modes › Modes, as the tile with none does), at its end "● Runs in Mail" when
-/// the app in front runs a mode ("In Mail: Email reply" under it when that mode has no row here), then one row a
-/// mode: its name and its keys (or "Not set"). Each row is a click to that mode's row in Modes. The tile is as tall as its rows, of which there are at most `PanelModeList.most`;
-/// with more modes, "All modes ›" under them (WO-193; a click opens Modes › Modes, as the title does); the
-/// row of the mode the app in front runs has the legend's small dot in the glyph's column, so it adds no height.
+/// The panel's Your modes section with modes on (WO-154): "Your modes (3)" as plain words (a click opens Modes › Modes), at
+/// its end "Runs in Mail" when the app in front runs a mode ("In Mail: Email reply" under it when that mode has no row here),
+/// then one row a mode: its name and its keys (or "Not set"). Each row is a click to that mode's row in Modes; at most
+/// `PanelModeList.most`, with "All modes ›" under them when there are more (WO-193). 4.7: the row of the mode the app in front
+/// runs has a check at its end, as a menu marks its item.
 private struct YourModesList: View {
     let title: String
     let rows: [PanelModeRow]
     /// There are more modes on than `rows`: "All modes ›" stands under them.
     let hasMore: Bool
     let front: String?
-    /// The ID of the mode the front line names, whose row has the dot; nil with no line.
+    /// The ID of the mode the front line names, whose row has the check; nil with no line.
     let marked: String?
     /// The app the front line names, for the marked row's "Runs in Mail".
     let markedApp: String?
@@ -773,12 +772,8 @@ private struct YourModesList: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Space.xs) {
             Button { self.open(nil) } label: {
+                // 4.7: the header's words alone (no pencil), at the rows' edge.
                 HStack(spacing: Space.s) {
-                    Image(systemName: "square.and.pencil")
-                        .font(.icon(IconSize.medium))
-                        .foregroundStyle(HueGlyph.color(.modes))
-                        .frame(width: RowMetrics.iconSide)
-                        .accessibilityHidden(true)
                     Text(title)
                         .textStyle(.body)
                         .foregroundStyle(.primary)
@@ -803,8 +798,7 @@ private struct YourModesList: View {
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
                     .fitProbe(front, .caption)
-                    .padding(.leading, Space.s + RowMetrics.iconSide + Space.s)
-                    .padding(.trailing, Space.s)
+                    .padding(.horizontal, Space.s)
             }
             VStack(spacing: 1) {
                 ForEach(rows) { row in
@@ -820,23 +814,18 @@ private struct YourModesList: View {
     /// Whether the mode that the app in front runs has a row here.
     private var isMarkedShown: Bool { rows.contains { $0.id == marked } }
 
-    /// "● Runs in Mail" at the end of the title's line: what the dot on a row below says (WO-204; it was a line of its own,
-    /// "In Mail: Email reply", which said the row's name again). The row's own label says it for VoiceOver.
+    /// "Runs in Mail" at the end of the title's line, plain secondary text: what the check on a row below says (WO-204; 4.7:
+    /// no bullet). The row's own label says it for VoiceOver.
     private func legend(_ app: String) -> some View {
         let text = L("在「\(app)」里运行", "Runs in \(app)")
-        return HStack(spacing: Space.xs) {
-            dot
-            Text(text)
-                .textStyle(.caption)
-                .foregroundStyle(Sheet.secondary)
-                .lineLimit(1)
-                .truncationMode(.tail)
-                .fitProbe(text, .caption)
-        }
-        .accessibilityHidden(true)
+        return Text(text)
+            .textStyle(.caption)
+            .foregroundStyle(Sheet.secondary)
+            .lineLimit(1)
+            .truncationMode(.tail)
+            .fitProbe(text, .caption)
+            .accessibilityHidden(true)
     }
-
-    private var dot: some View { Circle().fill(HueGlyph.color(.modes)).frame(width: 6, height: 6) }
 
     /// "All modes ›", at the rows' text edge: a click to Modes › Modes.
     private var allButton: some View {
@@ -849,7 +838,6 @@ private struct YourModesList: View {
                     .foregroundStyle(Sheet.secondary)
                     .lineLimit(1)
                     .fitProbe(text, .caption)
-                    .padding(.leading, RowMetrics.iconSide + Space.s)
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, Space.s)
@@ -869,14 +857,6 @@ private struct YourModesList: View {
         let runsHere = L("在「\(app)」里运行", "Runs in \(app)")
         return Button { self.open(mode) } label: {
             HStack(spacing: Space.s) {
-                // The glyph's column: the dot for the mode the app in front runs, empty otherwise.
-                ZStack {
-                    if isMarked {
-                        dot
-                    }
-                }
-                .frame(width: RowMetrics.iconSide)
-                .accessibilityHidden(true)
                 // Whole, on up to two lines: a name is at most 24 characters (`CustomModes.nameLimit`).
                 Text(mode.name)
                     .textStyle(.body)
@@ -899,6 +879,13 @@ private struct YourModesList: View {
                         .lineLimit(1)
                         .fixedSize()
                 }
+                // 4.7: the mode the app in front runs has a check at the end, as a menu marks its item (was a dot before the name).
+                Image(systemName: "checkmark")
+                    .font(.icon(IconSize.small, weight: .semibold))
+                    .foregroundStyle(Sheet.accent)
+                    .frame(width: PanelMetrics.checkColumn)
+                    .opacity(isMarked ? 1 : 0)
+                    .accessibilityHidden(true)
             }
             .padding(.horizontal, Space.s)
             .padding(.vertical, Space.xs)

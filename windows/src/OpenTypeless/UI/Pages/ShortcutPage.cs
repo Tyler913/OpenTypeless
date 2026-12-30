@@ -867,8 +867,7 @@ public sealed class ShortcutPage : PageBase
         var value = shortcut?.DisplayName ?? L("未设置", "Not set");
         var chip = new DropDownButton
         {
-            Content = shortcut != null ? new KeyCaps { Caps = shortcut.KeyCaps, VerticalAlignment = VerticalAlignment.Center }
-                                       : Ui.Text(value, TextRole.RowTitle, Sheet.SecondaryBrush),
+            Content = shortcut != null ? KeysText(shortcut.KeyCaps) : Ui.Text(value, TextRole.RowTitle, Sheet.SecondaryBrush),
             Flyout = flyout,
             BorderThickness = new Thickness(0),
         };
@@ -993,7 +992,7 @@ public sealed class ShortcutPage : PageBase
         flyout.Items.Add(record);
         var chip = new DropDownButton
         {
-            Content = new KeyCaps { Caps = hotkey.KeyCaps, VerticalAlignment = VerticalAlignment.Center },
+            Content = KeysText(hotkey.KeyCaps),
             Flyout = flyout,
             BorderThickness = new Thickness(0),
         };
@@ -1279,6 +1278,35 @@ public sealed class ShortcutPage : PageBase
     };
 
     /// <summary>
+    /// 4.5: a shortcut's keys as one plain text ("Ctrl + Alt + 1"), as the system's shortcut fields write them, no key caps.
+    /// macOS: <c>ShortcutText</c>.
+    /// </summary>
+    internal static TextBlock KeysText(IReadOnlyList<string> caps)
+    {
+        var text = Ui.Text(string.Join(" + ", caps), TextRole.RowTitle, Sheet.PrimaryBrush);
+        text.VerticalAlignment = VerticalAlignment.Center;
+        return text;
+    }
+
+    /// <summary>The keys as <see cref="KeysText"/> in a field's box, for a shortcut shown and not recorded there. macOS: <c>ShortcutFace</c>.</summary>
+    internal static Border KeysField(IReadOnlyList<string> caps)
+    {
+        var field = new Border
+        {
+            Background = Sheet.ControlFillBrush,
+            BorderBrush = Sheet.PanelBorderBrush,
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(Sheet.ControlRadius),
+            Padding = new Thickness(Space.M, 0, Space.M, 0),
+            Height = Sheet.ControlHeight,
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = KeysText(caps),
+        };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(field, string.Join(" + ", caps));
+        return field;
+    }
+
+    /// <summary>
     /// An action's shortcut as a chip at its row's end (round 11, as macOS' ShortcutChip): its keys on the control fill, or
     /// a dim "Not set" with only a hairline round it; while recording, "Press the new shortcut…" on an amber edge. 26 tall,
     /// as the sheet's controls. A click records a new one, or stops recording.
@@ -1287,7 +1315,7 @@ public sealed class ShortcutPage : PageBase
     {
         UIElement face;
         if (recording) face = Ui.Text(L("请按下新的快捷键…", "Press the new shortcut…"), TextRole.Detail, Sheet.PrimaryBrush);
-        else if (shortcut != null) face = new KeyCaps { Caps = shortcut.KeyCaps };
+        else if (shortcut != null) face = KeysText(shortcut.KeyCaps);
         else face = Ui.Text(L("未设置", "Not set"), TextRole.RowTitle, Sheet.SecondaryBrush);
         var unset = shortcut == null && !recording;
         var chip = new Button
@@ -1297,7 +1325,7 @@ public sealed class ShortcutPage : PageBase
             MinHeight = Sheet.ControlHeight,
             Height = Sheet.ControlHeight,
             CornerRadius = new CornerRadius(Sheet.ControlRadius),
-            Padding = new Thickness(recording || unset ? Space.M : Space.XS, 0, recording || unset ? Space.M : Space.XS, 0),
+            Padding = new Thickness(Space.M, 0, Space.M, 0),
             HorizontalContentAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
         };

@@ -509,7 +509,8 @@ struct ShortcutPage: View {
             Divider()
             Button(L("录制快捷键", "Record shortcut")) { recordHotkey() }
         } label: {
-            KeyCaps(caps: hotkey.keyCaps)
+            // 4.5: the keys as plain text ("Fn", "⌥Space"), as System Settings' shortcut fields, no key caps.
+            Text(ShortcutText.of(hotkey.keyCaps)).textStyle(.body).lineLimit(1)
         }
         .menuStyle(.button)
         .buttonStyle(SheetButtonStyle(popUp: true))
@@ -1009,7 +1010,7 @@ struct ShortcutPage: View {
                 Button(L("清除快捷键", "Clear shortcut")) { settings.setShortcut(nil, for: .ask) }
             }
         } label: {
-            if let shortcut { KeyCaps(caps: shortcut.keyCaps) } else { Text(value) }
+            Text(shortcut.map { ShortcutText.of($0.keyCaps) } ?? value).lineLimit(1)
         }
         .menuStyle(.button)
         .buttonStyle(SheetButtonStyle(popUp: true))
@@ -1644,16 +1645,17 @@ private struct ShortcutChip: View {
                 if recording {
                     Text(L("请按下新的快捷键…", "Press the new shortcut…")).textStyle(.detail).lineLimit(1)
                 } else if let caps {
-                    KeyCaps(caps: caps)
+                    // 4.5: one field with the keys as text ("⌃⌥1"), as System Settings' recorder, no key caps.
+                    Text(ShortcutText.of(caps)).textStyle(.body).foregroundStyle(Sheet.primary).lineLimit(1)
                 } else {
                     Text(L("未设置", "Not set")).textStyle(.body).foregroundStyle(Sheet.secondary)
                 }
             }
-            .padding(.horizontal, recording || unset ? Space.m : Space.xs)
+            .padding(.horizontal, Space.m)
             .frame(height: Sheet.controlHeight)
             .background(shape.fill(unset ? Color.clear : Sheet.controlFill))
             .overlay(
-                shape.strokeBorder(recording ? Brand.voice : unset ? Sheet.hairline : Color.clear,
+                shape.strokeBorder(recording ? Brand.voice : unset ? Sheet.hairline : Sheet.panelBorder,
                                    style: StrokeStyle(lineWidth: 1, dash: unset ? [3, 2] : [CGFloat]()))
             )
             .contentShape(shape)
@@ -1664,6 +1666,37 @@ private struct ShortcutChip: View {
         .help(recording ? L("Esc 取消", "Esc to cancel") : L("录制快捷键", "Record shortcut"))
         .accessibilityLabel(L("录制快捷键", "Record shortcut"))
         .accessibilityValue(caps?.joined(separator: " ") ?? L("未设置", "Not set"))
+    }
+}
+
+/// A shortcut's keys as one plain text, as System Settings writes them (4.5): signs run together ("⌃⌥1"), a key with a name
+/// stands apart from the next ("Fn 1", "⌥ Space").
+enum ShortcutText {
+    static func of(_ caps: [String]) -> String {
+        var text = ""
+        for (index, cap) in caps.enumerated() {
+            if index > 0, cap.count > 1 || caps[index - 1].count > 1 { text += " " }
+            text += cap
+        }
+        return text
+    }
+}
+
+/// The keys as `ShortcutText` in a field's box, for a shortcut shown and not recorded here (a mode's keys while you speak).
+struct ShortcutFace: View {
+    let caps: [String]
+
+    var body: some View {
+        Text(ShortcutText.of(caps))
+            .textStyle(.body)
+            .foregroundStyle(Sheet.primary)
+            .lineLimit(1)
+            .padding(.horizontal, Space.m)
+            .frame(height: Sheet.controlHeight)
+            .background(ControlSurface())
+            .fixedSize()
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(caps.joined(separator: " + "))
     }
 }
 

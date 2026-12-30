@@ -11749,6 +11749,15 @@ extension Translations {
     "ru": "Нужен ключ",
     "fr": "Clé requise",
     "de": "Schlüssel nötig"
+  },
+  "Custom modes ({0})": {
+    "ja": "カスタムモード（{0}）",
+    "ko": "사용자 모드 ({0})",
+    "es": "Modos propios ({0})",
+    "pt": "Modos próprios ({0})",
+    "ru": "Свои режимы ({0})",
+    "fr": "Modes perso ({0})",
+    "de": "Eigene Modi ({0})"
   }
 }
 

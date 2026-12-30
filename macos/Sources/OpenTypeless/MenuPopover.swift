@@ -10,7 +10,8 @@ import TypelessCore
 /// hold card (how to dictate or what's under way, the live line, today's figures), what needs fixing, the last three
 /// dictations (WO-193: the part used most, so it's right under the status), the four actions, your modes and Clean-up's
 /// strengths, this month's spend, and a band of commands. It says each thing once: the state only on the hold card (round
-/// 9b judge: a header pill said "Recording" a second time), what needs fixing only in its banner.
+/// 9b judge: a header pill said "Recording" a second time), what needs fixing only in its banner. 4.4: one list, a
+/// hairline between its groups, no grey sub-panels.
 struct MenuPopoverView: View {
     @ObservedObject var controller: SessionController
     @ObservedObject var settings = AppSettings.shared
@@ -34,18 +35,24 @@ struct MenuPopoverView: View {
     private var state: SessionController.State { snapshotState ?? controller.state }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Space.m) {
+        // 4.4: one list, a hairline between its groups (was a stack of grey sub-panels).
+        VStack(alignment: .leading, spacing: Space.s) {
             header
             holdCard
             warnings
-            if hasRecent { recent }
-            modes
-            spendModule
-            // The band's buttons have their own room round their glyphs (WO-204).
-            VStack(spacing: Space.s) {
+            Divider()
+            if hasRecent {
+                recent
                 Divider()
-                band
             }
+            modes
+            Divider()
+            yourModes
+            Divider()
+            PanelCleanUpRow(strength: $settings.polishStrength)
+            spendModule
+            Divider()
+            band
         }
         .padding([.top, .horizontal], Space.m)
         .padding(.bottom, Space.s)
@@ -76,15 +83,13 @@ struct MenuPopoverView: View {
         .frame(minHeight: PanelMetrics.header)
     }
 
-    /// What the app is doing, as a Control Center module: the app's mark in a neutral circle, coloured by the state
-    /// (ink at rest, amber bars while recording, a crimson caret and ring while processing), how to dictate, the live
-    /// line (`PanelLiveLine`) and today's figures.
+    /// What the app is doing: how to dictate (or "Recording 0:07", "Processing"), the live line (`PanelLiveLine`) and
+    /// today's figures, as plain lines (4.4: no grey module, no mark in a circle).
     ///
     /// WO-182: it's as tall in every state, so nothing under it moves under the pointer when a recording starts: every
     /// line it can show is laid out in it, hidden, and what's true now stands in the middle of that.
     private var holdCard: some View {
         HStack(spacing: Space.m) {
-            StatusMark(state: state, still: snapshotState != nil)
             ZStack(alignment: .leading) {
                 ForEach(PanelLiveLine.every(key: settings.hotkey.displayName), id: \.self) { line in
                     VStack(alignment: .leading, spacing: Space.xs) {
@@ -105,8 +110,8 @@ struct MenuPopoverView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(Space.m)
-        .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(Color.primary.opacity(0.05)))
+        .padding(.horizontal, Space.s)
+        .padding(.vertical, Space.xs)
     }
 
     /// "Hold Fn and speak", the key a small outlined label in the sentence.
@@ -143,25 +148,14 @@ struct MenuPopoverView: View {
             .lineLimit(1)
     }
 
-    /// The four actions two by two, in Home's order (`HomeMode.panel`, WO-106: one list for both): Ask, which asks or
-    /// lands on its key, and Edit selection, Translate and Live preview, which switch on and off with a click. A tile
-    /// that's on stands on its page's hue with its glyph filled; the glyph is in that hue, the only colour on it. Then your
-    /// own modes, and the setting people change most, Clean-up's strength, as a row of segments across the panel (WO-182:
-    /// it was a tile with a menu, which looked like the actions beside it).
+    /// The four actions as rows, in Home's order (`HomeMode.panel`, WO-106: one list for both): Ask, which asks or lands on
+    /// its key, and Edit selection, Translate and Live preview, which switch on and off with a click (4.4: was a grid of
+    /// tiles). A row that's on has a check before its name, as a menu's item does; at its end its keys, or On or Off.
     private var modes: some View {
-        let tiles = HomeMode.panel
-        return VStack(spacing: Space.s) {
-            ForEach(Array(stride(from: 0, to: tiles.count, by: 2)), id: \.self) { start in
-                HStack(spacing: Space.s) {
-                    ForEach(tiles[start..<min(start + 2, tiles.count)], id: \.self) { mode in
-                        modeTile(mode)
-                    }
-                }
-                // Each row as tall as its taller tile, when a title takes two lines.
-                .fixedSize(horizontal: false, vertical: true)
+        VStack(spacing: 1) {
+            ForEach(HomeMode.panel, id: \.self) { mode in
+                modeRow(mode)
             }
-            yourModes
-            PanelCleanUpRow(strength: $settings.polishStrength)
         }
     }
 
@@ -174,16 +168,14 @@ struct MenuPopoverView: View {
     /// WO-193: at most three rows (`PanelModeList.shown`), then "All modes ›" landing on Modes › Modes.
     @ViewBuilder private var yourModes: some View {
         let count = settings.customModes.count
-        let title = L("自定义模式", "Custom modes") + " · " + LocalNumbers.current.count(count)
+        let title = L("自定义模式（\(LocalNumbers.current.count(count))）", "Custom modes (\(LocalNumbers.current.count(count)))")
         let rows = PanelModeList.rows(modes: settings.customModes, slots: settings.customModeSlots)
         if count == 0 {
             newModeLine
         } else if rows.isEmpty {
-            PanelModeTile(title: title, caption: L("在「模式」里设置", "Set in Modes"), symbol: "square.and.pencil", page: .modes,
-                          isOn: false, switches: false) {
+            PanelSwitchRow(title: title, value: L("在「模式」里设置", "Set in Modes"), switches: false) {
                 openLanded(Self.yourModesAnchor)
             }
-            .fixedSize(horizontal: false, vertical: true)
         } else {
             let shown = PanelModeList.shown(count: rows.count)
             let front = frontMode
@@ -210,7 +202,7 @@ struct MenuPopoverView: View {
                     .fitProbe(title + "\u{00A0}›", .caption)
                 Spacer(minLength: 0)
             }
-            .padding(.horizontal, Space.m) // the tiles' own inset
+            .padding(.horizontal, Space.s) // the rows' own inset
             .padding(.vertical, Space.xs)
             .contentShape(Rectangle())
         }
@@ -248,23 +240,32 @@ struct MenuPopoverView: View {
         return L("在「\(name)」里：\(mode)", "In \(name): \(mode)")
     }
 
-    /// A tile of the four: Ask's, or a mode's switch.
-    @ViewBuilder private func modeTile(_ mode: HomeMode) -> some View {
+    /// A row of the four: Ask's, or a mode's switch.
+    @ViewBuilder private func modeRow(_ mode: HomeMode) -> some View {
         if mode == .ask {
-            askTile
+            askRow
         } else {
             let setting = mode.setting(settings)
-            PanelModeTile(title: mode.title, caption: panelCaption(mode), symbol: mode.symbol, page: mode.page,
-                          isOn: setting?.wrappedValue ?? false, whole: mode == .translate ? translationCaption : nil) {
+            let isOn = setting?.wrappedValue ?? false
+            PanelSwitchRow(title: mode.title, value: rowValue(mode, isOn: isOn), isOn: isOn, help: panelHelp(mode)) {
                 if let setting { setting.wrappedValue.toggle() }
             }
         }
     }
 
-    /// A switch's caption: Translate's keys and language, Edit selection's chord, a mode's fixed line.
-    private func panelCaption(_ mode: HomeMode) -> String {
+    /// What a switch says at its end: its keys (Translate's with its language), or for one without keys "On" or "Off".
+    private func rowValue(_ mode: HomeMode, isOn: Bool) -> String {
         switch mode {
-        case .translate: return shortTranslationCaption
+        case .translate: return translationCaption
+        case .editSelection: return settings.hotkey.displayName + " + " + settings.commandChord.keyCap
+        default: return isOn ? L("开", "On") : L("关", "Off")
+        }
+    }
+
+    /// A switch's tooltip: Translate's keys and language, Edit selection's chord, a mode's fixed line.
+    private func panelHelp(_ mode: HomeMode) -> String {
+        switch mode {
+        case .translate: return translationCaption
         case .editSelection: return settings.hotkey.displayName + " + " + settings.commandChord.keyCap
         default: return mode.fixedCaption ?? ""
         }
@@ -275,11 +276,10 @@ struct MenuPopoverView: View {
     /// `SessionController.askRequested`). With no key yet, "Set a key" opens Ask's page in Modes, as Home's
     /// tile does (WO-104, WO-194).
     /// Never "on": it's an action, so it keeps the off fill.
-    private var askTile: some View {
+    private var askRow: some View {
         let action = ShortcutAction.ask
         let keys = settings.shortcut(for: action)
-        return PanelModeTile(title: HomeMode.ask.title, caption: keys?.displayName ?? HomeMode.setAKey,
-                             symbol: HomeMode.ask.symbol, page: HomeMode.ask.page, isOn: false, switches: false) {
+        return PanelSwitchRow(title: HomeMode.ask.title, value: keys?.displayName ?? HomeMode.setAKey, switches: false) {
             if keys != nil {
                 close()
                 controller.askRequested()
@@ -304,21 +304,6 @@ struct MenuPopoverView: View {
         return TranslationTarget.chordCaption(keys: keys, into: target.localizedName())
     }
 
-    /// `translationCaption`, or what fits one line of the tile (WO-204: "+ ⇧ → Englisch"); the tooltip has all of it.
-    private var shortTranslationCaption: String {
-        let id = settings.translationLanguage == AppSettings.otherTranslationLanguage
-            ? settings.translationOtherLanguage : settings.translationLanguage
-        guard let target = TranslationTarget(id) else { return translationCaption }
-        let chord = settings.translationChord.keyCap
-        let tile: CGFloat = (StatusPopover.width - 2 * Space.m - Space.s) / 2
-        let room: CGFloat = tile - 2 * Space.m - RowMetrics.iconSide - Space.s
-        let font = NSFont.systemFont(ofSize: TextStyle.caption.size)
-        return target.panelCaption(keys: settings.hotkey.displayName + " + " + chord, chord: chord) { text in
-            // A point for rounding.
-            (text as NSString).size(withAttributes: [.font: font]).width + 1 <= room
-        }
-    }
-
     /// This month's spend against the monthly limit, while one is set (see `SpendLimit`): the amount, and the same bar
     /// as on Home.
     @ViewBuilder private var spendModule: some View {
@@ -331,9 +316,8 @@ struct MenuPopoverView: View {
                 }
                 LimitBar(spent: month.spent, limit: month.limit)
             }
-            .padding(.horizontal, Space.m)
-            .padding(.vertical, Space.s)
-            .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(Color.primary.opacity(0.05)))
+            .padding(.horizontal, Space.s)
+            .padding(.vertical, Space.xs)
         }
     }
 
@@ -496,7 +480,8 @@ enum PanelMetrics {
     static let header: CGFloat = 32
     static let appTile: CGFloat = 22
     static let bandButton: CGFloat = 32
-    static let modeTile: CGFloat = 48
+    /// The check column before a mode's name (4.4).
+    static let checkColumn: CGFloat = RowMetrics.iconSide
     static let recentRows = 3
 }
 
@@ -638,22 +623,15 @@ private struct PanelCleanUpRow: View {
                 segments
             }
         }
-        .padding(.horizontal, Space.m)
-        .padding(.vertical, Space.s)
+        .padding(.horizontal, Space.s)
+        .padding(.vertical, Space.xs)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(Color.primary.opacity(0.05)))
         .accessibilityElement(children: .contain)
         .accessibilityLabel(L("整理", "Clean-up"))
     }
 
     private var name: some View {
-        HStack(spacing: Space.s) {
-            Image(systemName: "square.and.pencil")
-                .font(.icon(IconSize.medium))
-                .foregroundStyle(HueGlyph.color(.you))
-                .frame(width: RowMetrics.iconSide)
-            Text(L("整理", "Clean-up")).textStyle(.body).lineLimit(1)
-        }
+        Text(L("整理", "Clean-up")).textStyle(.body).lineLimit(1)
         .fixedSize()
         .accessibilityHidden(true) // the group's own label
     }
@@ -838,8 +816,6 @@ private struct YourModesList: View {
                 }
             }
         }
-        .padding(Space.xs)
-        .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(Color.primary.opacity(0.05)))
     }
 
     /// Whether the mode that the app in front runs has a row here.
@@ -937,100 +913,54 @@ private struct YourModesList: View {
     }
 }
 
-/// A mode tile of the panel (round 9): a click switches the mode on or off.
-private struct PanelModeTile: View {
+/// A row of the panel's modes (4.4, in place of round 9's tiles): the name, and at its end one secondary word, the state
+/// or the keys. A switch that's on has a check before its name in the accent, as a menu's item does; a click switches it,
+/// or for an action (Ask) runs it.
+private struct PanelSwitchRow: View {
     let title: String
-    let caption: String
-    let symbol: String
-    let page: SettingsPage
-    let isOn: Bool
+    let value: String
+    var isOn = false
     /// Whether it's a switch (On or Off for VoiceOver); an action (Ask) is not.
     var switches = true
-    /// The whole caption, for the tooltip and VoiceOver, where the tile says less of it (WO-204).
-    var whole: String? = nil
-    let toggle: () -> Void
+    /// The tooltip, where the row says less.
+    var help: String? = nil
+    let action: () -> Void
 
     var body: some View {
-        Button(action: toggle) {
-            PanelModeTileFace(title: title, caption: caption, symbol: symbol, page: page, isOn: isOn)
-        }
-        .buttonStyle(.plain)
-        .frame(maxWidth: .infinity)
-        .accessibilityLabel(title)
-        .accessibilityValue(switches ? (isOn ? L("开", "On") : L("关", "Off")) : "")
-        .accessibilityHint(whole ?? caption)
-        .accessibilityAddTraits(isOn ? .isSelected : [])
-        // The whole caption, should its second line still cut it.
-        .help(whole ?? caption)
-    }
-}
-
-/// What a mode tile shows: its glyph 16 in its page's hue (filled while on; the lifted hue in Dark, `HueGlyph`), the title
-/// in `body` on up to two lines (round 9b judge: "Auswahl bear…" in German), the state or chord in `caption` on one; at
-/// least 48 tall, growing with a title of two lines. On, it stands on its page's hue at 13 % with a filled check in that
-/// hue in its top corner (round 9b judge: the soft selection alone was 1.05:1 off the others in Light); off, on the panel's
-/// module fill. No ring: a 1.5-pt ink ring read as the keyboard focus (round 13b SF-12, WO-64). With Increase Contrast
-/// on, the ring comes back, since the fill may not show.
-private struct PanelModeTileFace: View {
-    let title: String
-    let caption: String
-    let symbol: String
-    let page: SettingsPage
-    let isOn: Bool
-    @State private var hovering = false
-    @Environment(\.colorSchemeContrast) private var contrast
-
-    var body: some View {
-        let shape = RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
-        let hue = HueGlyph.color(page)
-        HStack(spacing: Space.s) {
-            Image(systemName: symbol)
-                .symbolVariant(isOn ? .fill : .none)
-                .font(.icon(IconSize.medium))
-                .foregroundStyle(hue)
-                .frame(width: RowMetrics.iconSide)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 0) {
+        Button(action: action) {
+            HStack(spacing: Space.s) {
+                Image(systemName: "checkmark")
+                    .font(.icon(IconSize.small, weight: .semibold))
+                    .foregroundStyle(Sheet.accent)
+                    .frame(width: PanelMetrics.checkColumn)
+                    .opacity(isOn ? 1 : 0)
+                    .accessibilityHidden(true)
                 Text(title)
                     .textStyle(.body)
                     .foregroundStyle(.primary)
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
                     .fitProbe(title, .body)
-                // A second line when the caption needs one (round 13c SF-10: "Pendant que vo…"), the row growing with it.
-                Text(caption)
+                    .layoutPriority(1)
+                Spacer(minLength: Space.s)
+                Text(value)
                     .textStyle(.caption)
                     .foregroundStyle(Sheet.secondary)
-                    .lineLimit(2)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .fitProbe(caption, .caption)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .fitProbe(value, .caption)
             }
-            // No Spacer after it (the frame below leads): its spacing took 8 of the room the caption is chosen for
-            // (`shortTranslationCaption`), and "Fn + ⇧ → Englisch" stood on two lines (WO-223).
+            .padding(.horizontal, Space.s)
+            .padding(.vertical, Space.xs)
+            .frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
+            .contentShape(Rectangle())
         }
-        .padding(.horizontal, Space.m)
-        .padding(.vertical, Space.s)
-        .frame(maxWidth: .infinity, minHeight: PanelMetrics.modeTile, maxHeight: .infinity, alignment: .leading)
-        // The check sits in the tile's corner, over the padding, so it takes no width from the title (round 13c MF-1:
-        // beside the title it broke German "Bereinigung" as "Bereinigun / g").
-        .overlay(alignment: .topTrailing) {
-            if isOn {
-                Image(systemName: "checkmark.circle.fill")
-                    .font(.icon(IconSize.small, weight: .semibold))
-                    .foregroundStyle(hue)
-                    .padding(Space.xs)
-                    .accessibilityHidden(true)
-                    .allowsHitTesting(false)
-            }
-        }
-        .background(shape.fill(isOn ? hue.opacity(hovering ? 0.18 : 0.13) : Color.primary.opacity(hovering ? 0.08 : 0.05)))
-        .overlay {
-            if isOn, contrast == .increased {
-                shape.strokeBorder(Brand.ink, lineWidth: 1.5).allowsHitTesting(false)
-            }
-        }
-        .contentShape(shape)
-        .onHover { hovering = $0 }
+        .buttonStyle(HoverButtonStyle())
+        .accessibilityLabel(title)
+        .accessibilityValue(switches ? (isOn ? L("开", "On") : L("关", "Off")) : value)
+        .accessibilityHint(help ?? "")
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+        .help(help ?? value)
     }
 }
 
@@ -1055,61 +985,6 @@ private struct BandButton: View {
         .buttonStyle(HoverButtonStyle(cornerRadius: Radius.control))
         .help(shortcut.map { "\(title) (\($0))" } ?? title)
         .accessibilityLabel(title)
-    }
-}
-
-/// The status module's mark: the brand's voice bars and caret (`VoiceBars`) in a neutral circle. At rest all ink; while
-/// recording the bars are amber and breathe; while processing the caret is crimson and a crimson arc turns round the
-/// circle once every 1.2 s. With Reduce Motion nothing moves: the bars stay still and the arc stands at 30 %.
-private struct StatusMark: View {
-    let state: SessionController.State
-    /// Held still whatever Reduce Motion says: the snapshots' frames.
-    var still = false
-
-    var body: some View {
-        // A fresh view per state, so each one starts its own motion as it appears.
-        Group {
-            switch state {
-            case .idle: Mark(bars: Brand.ink, caret: Brand.ink, pulsing: false, ring: false, forcedStill: still)
-            case .recording: Mark(bars: Brand.voiceFill, caret: Brand.ink, pulsing: true, ring: false, forcedStill: still)
-            case .processing: Mark(bars: Brand.ink, caret: Brand.caret, pulsing: false, ring: true, forcedStill: still)
-            }
-        }
-        .frame(width: 34, height: 34)
-        .accessibilityHidden(true)
-    }
-
-    private struct Mark: View {
-        let bars: Color
-        let caret: Color
-        let pulsing: Bool
-        let ring: Bool
-        let forcedStill: Bool
-        @State private var moving = false
-
-        var body: some View {
-            let still = Motion.reduced || forcedStill
-            ZStack {
-                Circle().fill(Color.primary.opacity(0.07))
-                VoiceBars(size: 22, barColor: bars, caretColor: caret)
-                    .opacity(pulsing && moving ? 0.55 : 1)
-                if ring {
-                    Circle()
-                        .inset(by: 1)
-                        .trim(from: 0, to: 0.3)
-                        .stroke(Brand.caret, style: StrokeStyle(lineWidth: 2, lineCap: .round))
-                        .rotationEffect(.degrees(moving ? 270 : -90))
-                }
-            }
-            .onAppear {
-                guard !still else { return }
-                if pulsing {
-                    withAnimation(Motion.standard.repeatForever(autoreverses: true)) { moving = true }
-                } else if ring {
-                    withAnimation(.linear(duration: 1.2).repeatForever(autoreverses: false)) { moving = true }
-                }
-            }
-        }
     }
 }
 

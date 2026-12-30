@@ -211,9 +211,25 @@ public abstract class PageBase : UserControl
     /// scroller of its own, its sections laid out in the page that holds it (<see cref="DetachAccessory"/>,
     /// <see cref="RevealPart"/>).
     /// </param>
+    /// <summary>Every page made, weakly: <c>--measure-ui</c> counts the ones still alive after a collection (pages left must go).</summary>
+    private static readonly List<WeakReference<PageBase>> Made = [];
+
+    private static void Track(PageBase page)
+    {
+        if (Program.MeasureFile is null) return;
+        Made.RemoveAll(weak => !weak.TryGetTarget(out _));
+        Made.Add(new WeakReference<PageBase>(page));
+    }
+
+    /// <summary>The pages alive now, by type.</summary>
+    internal static Dictionary<string, int> Alive() => Made
+        .Select(weak => weak.TryGetTarget(out var page) ? page.GetType().Name : null)
+        .OfType<string>().GroupBy(name => name).ToDictionary(group => group.Key, group => group.Count());
+
     protected PageBase(SettingsPage page, string? help = null, bool scrolls = true, bool formWidth = true, double? maxWidth = null,
                        bool showsTitle = true, bool embedded = false)
     {
+        Track(this);
         _embedded = embedded;
         PageId = page;
         // Before the page's controls are made, so their templates find the sheet's brushes.
@@ -312,6 +328,10 @@ public abstract class PageBase : UserControl
         if (_closed) return;
         _closed = true;
         OnClosed();
+        // What it showed goes with it. WinUI can keep a page left behind alive from its native side (CI found every Home,
+        // History and Modes page made still alive, with nothing managed holding them); without its content, what stays
+        // is the page's shell, not its rows and their text.
+        Content = null;
     }
 
     /// <summary>Controls for the whole page, at the end of the title: one quiet action (round 11 §1).</summary>

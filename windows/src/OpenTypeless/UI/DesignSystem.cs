@@ -3220,13 +3220,13 @@ public sealed class LandingHighlight
         if (hold) return;
         if (_timer == null)
         {
-            _timer = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread().CreateTimer();
-            _timer.IsRepeating = false;
-            _timer.Tick += (timer, _) =>
+            // Owned (OwnedTimer): kept in a field, a tick into this highlight would keep it, and the page under it, alive.
+            _timer = OwnedTimer.Create(Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread(), this, static (highlight, timer) =>
             {
                 timer.Stop();
-                Fade();
-            };
+                highlight.Fade();
+            });
+            _timer.IsRepeating = false;
         }
         _timer.Interval = Motion.Feedback;
         _timer.Start();

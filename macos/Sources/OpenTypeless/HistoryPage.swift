@@ -1926,6 +1926,8 @@ private struct LongCleanupChanges: View, Equatable {
         }
         .onDisappear {
             self.keys.stop()
+            // `step` holds this view and its state objects, `keys` among them: let go, or they're never freed.
+            self.keys.step = nil
             self.navigation.end()
         }
     }
@@ -2287,6 +2289,8 @@ private enum CleanupView: Hashable {
 /// are every dictation, or what the search found (see `HistorySearch`), under the chip in force. While a new search runs
 /// the last one's finds stay; after a change to the records the search runs again at once, without the pause.
 @MainActor private final class HistoryListState: ObservableObject {
+    init() { LiveObjects.made("HistoryListState") }
+    deinit { LiveObjects.freed("HistoryListState") }
     let memo = HistoryListMemo<DictationRecord>(id: \.id, kind: \.kind)
     /// The list's day sections, for the list as last filtered and the day it was grouped on ("Today" moves at midnight).
     private var grouped: (filterings: Int, today: Date, sections: [HistoryPage.DaySection])?
@@ -2305,6 +2309,8 @@ private enum CleanupView: Hashable {
 /// waits for typing to pause (`debounce`), and a newer one cancels the one before. The main thread only filters the
 /// records by the IDs found.
 @MainActor private final class HistorySearch: ObservableObject {
+    init() { LiveObjects.made("HistorySearch") }
+    deinit { LiveObjects.freed("HistorySearch") }
     /// The IDs of the dictations the search found; nil while the field is empty (or before the first search answers).
     @Published private(set) var matches: Set<DictationRecord.ID>? {
         didSet { revision &+= 1 }
@@ -2414,6 +2420,8 @@ private struct ComparisonRequest: Equatable {
 /// it's shown and kept, by record, while the page is open.
 /// Style's Try it (WO-187) draws its marks and says its counts the same way.
 @MainActor final class CleanupComparisons: ObservableObject {
+    init() { LiveObjects.made("CleanupComparisons") }
+    deinit { LiveObjects.freed("CleanupComparisons") }
     enum Outcome: Sendable {
         /// The segments, and their blocks for a long dictation (WO-85), both worked out off the main thread.
         case compared([CleanupDiff.Segment], CleanupDiff.BlockList)

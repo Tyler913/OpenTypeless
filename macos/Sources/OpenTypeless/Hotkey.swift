@@ -376,6 +376,9 @@ final class HotkeyMonitor {
         healthTimer = Timer.scheduledTimer(withTimeInterval: Self.healthInterval, repeats: true) { [weak self] _ in
             self?.checkTap(reason: nil)
         }
+        // A second either way changes nothing for a check every few seconds, and lets the wake share others' (a wake and
+        // an unlock still check at once).
+        healthTimer?.tolerance = 1
         return true
     }
 

@@ -71,23 +71,24 @@ public sealed class GeneralPage : PageBase
         // Only this page's own rows are made: both pages' were, on each opening of either (4.0).
         if (part == SettingsPage.Recording) BuildRecording(columns); else BuildGeneral(columns);
         UseColumns(columns);
-        _timer = DispatcherQueue.GetForCurrentThread().CreateTimer();
+        _timer = OwnedTimer.Create(DispatcherQueue.GetForCurrentThread(), this, static (page, _) => page.Refresh());
         _timer.Interval = TimeSpan.FromSeconds(1.5);
-        _timer.Tick += (_, _) =>
-        {
-            if (_part == SettingsPage.Recording)
-            {
-                RefreshPermissions();
-                _ = ReadMicrophones();
-            }
-            else
-            {
-                RefreshLaunchState();
-                // "Synced 2 min ago" stays true.
-                RefreshSync();
-            }
-        };
         _timer.Start();
+    }
+
+    private void Refresh()
+    {
+        if (_part == SettingsPage.Recording)
+        {
+            RefreshPermissions();
+            _ = ReadMicrophones();
+        }
+        else
+        {
+            RefreshLaunchState();
+            // "Synced 2 min ago" stays true.
+            RefreshSync();
+        }
     }
 
     /// <summary>Recording &amp; text: permissions and inserting text beside the microphone and what happens while you talk.</summary>

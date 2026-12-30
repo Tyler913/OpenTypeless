@@ -28,6 +28,8 @@ final class StallWatch: @unchecked Sendable {
 
     /// How often the main thread is pinged.
     static let interval: TimeInterval = 0.1
+    /// How late a ping may go, for the system to fold it in with its other wakes.
+    static let leeway: DispatchTimeInterval = .milliseconds(50)
     /// A ping that waited this long is a stall.
     static let threshold: TimeInterval = 0.25
     /// A ping that waited longer than this wasn't a stall but a sleep (the timer and the main thread were both stopped),
@@ -128,7 +130,9 @@ final class StallWatch: @unchecked Sendable {
         hangLines = 0
         lastTick = nil
         let timer = DispatchSource.makeTimerSource(queue: queue)
-        timer.schedule(deadline: .now() + Self.startDelay, repeating: Self.interval, leeway: .milliseconds(20))
+        // A ping measures from when it is sent, so the leeway costs no accuracy: it lets the system run these ten wakes a
+        // second together with others it has due, which matters for a menu-bar app that otherwise sits still all day.
+        timer.schedule(deadline: .now() + Self.startDelay, repeating: Self.interval, leeway: Self.leeway)
         timer.setEventHandler { [weak self] in self?.tick() }
         self.timer = timer
         timer.resume()

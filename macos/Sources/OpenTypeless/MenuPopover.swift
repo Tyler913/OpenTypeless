@@ -174,7 +174,7 @@ struct MenuPopoverView: View {
     /// WO-193: at most three rows (`PanelModeList.shown`), then "All modes ›" landing on Modes › Modes.
     @ViewBuilder private var yourModes: some View {
         let count = settings.customModes.count
-        let title = L("你的模式", "Your modes") + " · " + LocalNumbers.current.count(count)
+        let title = L("自定义模式", "Custom modes") + " · " + LocalNumbers.current.count(count)
         let rows = PanelModeList.rows(modes: settings.customModes, slots: settings.customModeSlots)
         if count == 0 {
             newModeLine
@@ -231,7 +231,7 @@ struct MenuPopoverView: View {
 
     /// Modes › Modes › Your modes, where the tile lands (WO-125).
     private static var yourModesAnchor: SettingsAnchor {
-        SettingsAnchor(page: .modes, section: HomeMode.sectionTitle, row: L("你的模式", "Your modes"))
+        SettingsAnchor(page: .modes, section: HomeMode.sectionTitle, row: L("自定义模式", "Custom modes"))
     }
 
     /// What the dictation key runs in the app in front (WO-154), when its profile's mode runs; nil otherwise. In the
@@ -608,7 +608,7 @@ private struct PanelLiveLine: View {
          processing(cleaningUp: true)]
     }
 
-    static var rest: String { L("轻点一下进入免手持 · Esc 取消", "Tap once for hands-free · Esc to cancel") }
+    static var rest: String { L("轻点进入免手持 · Esc 取消", "Tap for hands-free · Esc to cancel") }
 
     /// "Release to finish · Esc to cancel"; hands-free "Tap Fn to finish · Esc to cancel".
     static func recording(handsFree: Bool, key: String) -> String {

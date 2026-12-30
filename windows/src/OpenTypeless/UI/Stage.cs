@@ -36,7 +36,7 @@ internal enum StageState
 /// </code>
 /// Try it, whose said side is a field:
 /// <code>
-/// _field = Stage.Field(sample.Said, L("在这里试试", "Try it here"));
+/// _field = Stage.Field(sample.Said, L("试用", "Try it out"));
 /// _got = Stage.Text(sample.Got);
 /// _stage = new Stage(_field, Stage.Bounded(_got), button: Stage.InkButton(L("试一下", "Try it"), Run), actions: [use, copy])
 /// {
@@ -73,10 +73,10 @@ internal class Stage : UserControl
     private readonly FootPanel _gotFoot;
     private StageState _state = StageState.Sample;
 
-    public static string SaidLabel => L("你说的", "What you say");
-    public static string GotLabel => L("你得到的", "What you get");
+    public static string SaidLabel => L("原话", "As said");
+    public static string GotLabel => L("整理后", "Result");
     /// <summary>Edit selection's said side, which starts with the text selected.</summary>
-    public static string SelectedLabel => L("选中的文字和你说的", "What you select and say");
+    public static string SelectedLabel => L("选中文字与原话", "Selection and what was said");
 
     /// <summary>
     /// A stage of <paramref name="said"/> and <paramref name="got"/>. <paramref name="framed"/> false inside a card that isn't

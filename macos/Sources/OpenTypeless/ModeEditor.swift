@@ -104,7 +104,7 @@ struct ModeEditor<Key: View, KeyProblem: View>: View {
             return L("按住 \(own) 说话，松开后按这个模式写好并插入。",
                      "Hold \(own) and speak; let go, and the text goes in, written this way.")
         }
-        return L("给它一个按键，或者选一个用它的应用。", "Give it a key, or an app that uses it.")
+        return L("设置一个按键，或选择使用它的应用。", "Set a key, or an app that uses it.")
     }
 
     /// The name where a built-in mode's stands, a field as soon as it's pointed at; why it isn't kept under it.
@@ -130,7 +130,7 @@ struct ModeEditor<Key: View, KeyProblem: View>: View {
                     // Its text on the pane's edge, the fill round it past it.
                     .padding(.leading, -Space.s)
                     .onHover { self.hoversName = $0 }
-                    .help(L("点一下改名", "Click to rename"))
+                    .help(L("点按改名", "Click to rename"))
                     .modifier(ModeNameLanding(title: mode.name, landing: navigation.landing))
                 if let counter = CustomModeText.counter(name.count, limit: CustomModes.nameLimit, from: 20) {
                     Text(counter).textStyle(.detail, numeric: true).foregroundStyle(Sheet.secondary).fixedSize()

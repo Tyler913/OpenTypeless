@@ -135,7 +135,7 @@ XAML_BRAND_BRUSHES = {
 
 # Numbers that differ by design (DESIGN.md §UI): name -> (macOS, Windows). Anything not here must be equal.
 PLATFORM_METRICS = {
-    # text.title is 28 on both since WO-37 (round 9); a card's title is 15 pt / 16 px.
+    # text.title is 22 on both since 4.3 (28 before); a card's title is 15 pt / 16 px.
     "text.title3": (15, 16), "text.headline": (13, 14), "text.body": (13, 14), "text.caption": (11, 12),
     "radius.control": (6, 4), "radius.keycap": (7, 5),
     # macOS' standard and emphasized are springs (their response); Windows has Fluent's durations.

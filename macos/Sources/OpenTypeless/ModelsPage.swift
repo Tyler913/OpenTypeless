@@ -142,7 +142,7 @@ struct ModelsPage: View {
     private var speechModelHelp: String? {
         PriceText.joined(
             VocabularyHints.style(provider: settings.sttProvider, model: settings.sttModel) != nil
-                ? L("你的词汇表会作为拼写提示一起发给这个模型", "Your vocabulary is sent to this model as spelling hints")
+                ? L("词汇表会作为拼写提示发给这个模型", "The vocabulary goes to this model as spelling hints")
                 : L("这个模型不接收词汇提示，词汇表只用于文字整理", "This model takes no vocabulary hints; your vocabulary is used in clean-up only"),
             PriceText.help(prices.catalog, provider: settings.sttProvider))
     }
@@ -770,7 +770,7 @@ struct SpendLimitSection: View {
             CardDivider()
             // What it does is in its "?": a reminder only, never a stop.
             CardRow(title: L("每月花费上限", "Monthly spending limit"),
-                    subtitle: L("到了会提醒，不会停下", "It reminds you, never stops you"), help: Self.help) {
+                    subtitle: L("到达时提醒，不中断听写", "Reminds at the limit; never stops dictation"), help: Self.help) {
                 HStack(spacing: Space.m) {
                     if settings.spendLimitEnabled { limitField }
                     RowSwitch(title: L("每月花费上限", "Monthly spending limit"), isOn: $settings.spendLimitEnabled)

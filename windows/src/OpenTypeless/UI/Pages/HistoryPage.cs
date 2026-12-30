@@ -3225,7 +3225,7 @@ public sealed class HistoryPage : PageBase
     {
         if (!e.DataView.Contains(StandardDataFormats.StorageItems)) return;
         e.AcceptedOperation = DataPackageOperation.Copy;
-        e.DragUIOverride.Caption = L("松开即可转写音频或视频文件", "Drop audio or video files to transcribe them");
+        e.DragUIOverride.Caption = L("松开以转写音频或视频文件", "Drop audio or video files to transcribe them");
     }
 
     private async void OnDrop(object sender, DragEventArgs e)

@@ -167,9 +167,9 @@ enum Exports {
         }
     }
 
-    private static var noPermission: String { L("没有权限使用这个位置，换个文件夹试试。", "No permission to use that location. Try another folder.") }
+    private static var noPermission: String { L("没有权限使用这个位置，请换一个文件夹。", "No permission to use that location. Try another folder.") }
     private static var outOfSpace: String { L("磁盘空间不足。", "There isn't enough space on the disk.") }
-    private static var readOnly: String { L("这个位置是只读的，换个文件夹试试。", "That location is read-only. Try another folder.") }
+    private static var readOnly: String { L("这个位置是只读的，请换一个文件夹。", "That location is read-only. Try another folder.") }
     private static var gone: String { L("文件已经不在了。", "The file is no longer there.") }
 }
 

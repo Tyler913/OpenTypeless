@@ -72,12 +72,12 @@ public static class PageHue
     /// </summary>
     public static string Subtitle(SettingsPage page) => page switch
     {
-        SettingsPage.Modes => L("按住一个键说话；再加几个键，就能提问、翻译或用语音编辑。", "Hold a key to talk. Add keys to ask, translate or edit by voice."),
+        SettingsPage.Modes => L("按住一个键说话。另设按键可提问、翻译或语音编辑。", "Hold a key to talk. Add keys to ask, translate or edit by voice."),
         SettingsPage.Recording => L("听写需要的权限、麦克风，以及文字怎么插入", "What dictation needs, the microphone, and how text goes in"),
         SettingsPage.Words => L("要拼对的名字、学到的词和快捷短语", "Names to spell right, words it learned, and snippets"),
-        SettingsPage.You => L("整理时怎么写你的文字", "How clean-up writes your text"),
+        SettingsPage.You => L("整理时的写法", "How clean-up writes"),
         SettingsPage.Apps => L("给不同应用设置不同的整理方式和排版", "Different clean-up and layout for the apps you dictate into"),
-        SettingsPage.AI => L("用哪些模型把语音变成文字、再整理，用你自己的 API Key", "The models that turn speech into text and clean it up, with your own API keys"),
+        SettingsPage.AI => L("转写和整理所用的模型与 API Key", "Models for transcription and clean-up, and their API keys"),
         SettingsPage.General => L("应用本身：语言、启动、设置文件和更新", "The app itself: language, startup, settings file and updates"),
         _ => "",
     };
@@ -660,7 +660,7 @@ public static class UiLines
     /// <summary>General's About card.</summary>
     public static string OpenSourceLicence => L("开源 · MIT 许可", "Open source · MIT licence");
     /// <summary>Home's first run, under the hotkey line.</summary>
-    public static string FirstRunLine => L("松开，整理好的文字就出现在光标处。", "Let go, and clean text appears at your cursor.");
+    public static string FirstRunLine => L("松开后，整理好的文字插入到光标处。", "Release to insert the cleaned-up text at the cursor.");
     /// <summary>The onboarding's chips (with "Hold to talk", which exists).</summary>
     public static string AiCleanUp => L("AI 整理", "AI clean-up");
     /// <summary>Where the strength is set, for the tooltip of AI providers' Strength row and Style's.</summary>

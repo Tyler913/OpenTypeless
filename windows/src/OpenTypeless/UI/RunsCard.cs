@@ -16,7 +16,7 @@ namespace OpenTypeless.UI;
 /// </summary>
 /// <example>
 /// <code>
-/// var runs = new RunsCard { Title = L("怎么运行", "How it runs") };
+/// var runs = new RunsCard { Title = L("运行方式", "How it runs") };
 /// runs.Add(KeyRow());
 /// runs.Add(ModelRow);
 /// runs.Add(_apps, wide: true);

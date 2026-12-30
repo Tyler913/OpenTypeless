@@ -163,7 +163,7 @@ internal sealed class WordRow : Grid
         _glyph.Foreground = word.IsStarred ? Sheet.PrimaryBrush : Sheet.SecondaryBrush;
         Ui.SetGlyph(_glyph, Glyphs.Star, filled: word.IsStarred);
         Tip(Star, ref _starTip, !canStar ? null
-            : word.IsStarred ? L("总要写对这个词：已开启。点一下关闭", "Always get this right: on. Click to turn it off")
+            : word.IsStarred ? L("总要写对：已开启，点按关闭", "Always get this right: on. Click to turn it off")
             : L("总要写对这个词", "Always get this right"));
         Tip(_slot, ref _slotTip, canStar ? null : NoStarLeft);
         // A star can always be taken off, and put on while there's room.

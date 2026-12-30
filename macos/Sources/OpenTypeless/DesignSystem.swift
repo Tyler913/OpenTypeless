@@ -259,13 +259,13 @@ enum KeyCapColors {
 /// Old sizes map as 9–11.5 → caption; 12–12.5 → caption if secondary, else body; 13–14 → body (headline if bold);
 /// 15–16 → body (reading for editors); 17–22 → title2; 24–32 → title; 36–40 → display.
 enum TextStyle {
-    /// 56 pt semibold Rounded, tabular: the one hero figure of Home's stage band (round 9).
+    /// 32 pt semibold, tabular: the one hero figure of Home's stage band (4.3: was 40).
     case hero
     /// 40 pt semibold Rounded: one hero figure per screen, the onboarding title.
     case display
-    /// 28 pt bold: page titles (the masthead), the Home headline, onboarding step titles.
+    /// 22 pt semibold: page titles (the masthead), the Home headline, onboarding step titles (4.3: was 28 bold).
     case title
-    /// 28 pt semibold Rounded, tabular: a stat tile's number (`StatTile`).
+    /// 24 pt semibold, tabular: a stat tile's number (`StatTile`).
     case stat
     /// 20 pt semibold: secondary figures, the History detail heading.
     case title2
@@ -281,7 +281,7 @@ enum TextStyle {
     case reading
     /// 17 pt with 8 pt between lines: what you get, on the stage (4.0, `Stage`), the largest running text in the app.
     case stage
-    /// 28 pt semibold, tight: a settings page's plain title on its sheet (3.0; Windows 28 px Semibold).
+    /// 22 pt semibold, tight: a page's plain title on its sheet (4.3: was 28, a web dashboard's size; Windows 22 px).
     case pageTitle
     /// 14 pt: a row's title on a settings page (3.0; Windows' `RowTitle`, 14 px), a step over `body` so a page of
     /// settings reads without leaning in.
@@ -293,17 +293,17 @@ enum TextStyle {
 
     var size: CGFloat {
         switch self {
-        case .hero: return 40 // metric: text.hero
+        case .hero: return 32 // metric: text.hero
         case .display: return 40 // metric: text.display
-        case .title: return 28 // metric: text.title
-        case .stat: return 28 // metric: text.stat
+        case .title: return 22 // metric: text.title
+        case .stat: return 24 // metric: text.stat
         case .title2: return 20 // metric: text.title2
         case .title3: return 15 // metric: text.title3
         case .headline, .body: return 13 // metric: text.headline, text.body
         case .caption: return 11 // metric: text.caption
         case .reading: return 15 // metric: text.reading
         case .stage: return 17 // metric: text.stage
-        case .pageTitle: return 28 // metric: text.pageTitle
+        case .pageTitle: return 22 // metric: text.pageTitle
         case .rowTitle: return 14 // metric: text.rowTitle
         case .sectionLabel: return 13 // metric: text.sectionLabel
         case .detail: return 12 // metric: text.detail
@@ -312,8 +312,8 @@ enum TextStyle {
 
     var weight: Font.Weight {
         switch self {
-        case .hero, .display, .stat, .title2, .title3, .headline, .pageTitle, .sectionLabel: return .semibold
-        case .title: return .bold
+        // 4.3: no bold anywhere; a Mac window's title weight.
+        case .hero, .display, .stat, .title, .title2, .title3, .headline, .pageTitle, .sectionLabel: return .semibold
         case .body, .caption, .reading, .stage, .detail, .rowTitle: return .regular
         }
     }
@@ -352,9 +352,9 @@ private struct TextStyleModifier: ViewModifier {
         case .reading: content.font(style.font(numeric: numeric)).lineSpacing(6)
         case .stage: content.font(style.font(numeric: numeric)).lineSpacing(Space.s)
         case .display: content.font(style.font(numeric: numeric)).tracking(-0.5)
-        case .hero: content.font(style.font(numeric: numeric)).tracking(-1)
+        case .hero: content.font(style.font(numeric: numeric)).tracking(-0.5)
         // −0.015 em.
-        case .pageTitle: content.font(style.font(numeric: numeric)).tracking(-0.42)
+        case .pageTitle: content.font(style.font(numeric: numeric)).tracking(-0.33)
         default: content.font(style.font(numeric: numeric))
         }
     }

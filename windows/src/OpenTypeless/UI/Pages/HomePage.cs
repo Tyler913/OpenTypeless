@@ -408,7 +408,7 @@ public sealed class HomePage : PageBase
             },
         };
         AutomationProperties.SetHeadingLevel(line, AutomationHeadingLevel.Level1);
-        var hint = L("轻点一下进入免手持 · Esc 取消", "Tap once for hands-free · Esc to cancel");
+        var hint = L("轻点进入免手持 · Esc 取消", "Tap for hands-free · Esc to cancel");
         AutomationProperties.SetHelpText(line, hint);
         var fitted = new Viewbox
         {
@@ -456,8 +456,7 @@ public sealed class HomePage : PageBase
         var typing = UsageFormat.Duration(all.TypingSeconds(wpm));
         // The rule (WO-30): typing the words at this speed, less the whole time the dictations took, speaking and then
         // waiting for the text. The figure alone (WO-33): how it is counted is the "?"'s to say.
-        var help = all.Words == 0 ? null : L(
-            $"按每分钟 {wpm} 字打出这 {words} 个字要 {typing}，节省的时间要减去听写花掉的全部时间：说话，再加上等文字出来。打字速度可以在「通用」里修改。",
+        var help = all.Words == 0 ? null : L($"按每分钟 {wpm} 字计算，打出这 {words} 个字需要 {typing}；节省的时间已减去听写的全部耗时（说话和等待文字）。打字速度可在「通用」里修改。",
             $"Typing these {words} words at {wpm} wpm would take {typing}; time saved takes away the whole time dictating took, speaking and then waiting for the text. Change the typing speed under General.");
         var title = new TitleLine(Ui.Text(L("节省的时间", "Time saved"), TextRole.Caption, foreground: Ui.Secondary)) { Help = help };
         var value = new Viewbox
@@ -711,7 +710,7 @@ public sealed class HomePage : PageBase
         }
         else
         {
-            speedLine = L("说几句就能算出来", "Dictate a little to see it");
+            speedLine = L("听写几次后显示", "Shows after a few dictations");
         }
         var perMinute = speed is { } s ? UsageFormat.Count((long)Math.Round(s, MidpointRounding.AwayFromZero)) : null;
         Add(Figure(L("说话速度", "Speaking speed"), speedLine, perMinute is null ? "—" : L($"{perMinute} 字/分钟", $"{perMinute} wpm")));
@@ -952,7 +951,7 @@ public sealed class HomePage : PageBase
     private Border TryItCard()
     {
         var hotkey = _settings.Hotkey.DisplayName;
-        var hint = L($"点这里，按住 {hotkey} 说一句话", $"Click here, hold {hotkey} and say something");
+        var hint = L($"点此处，按住 {hotkey} 说话", $"Click here, hold {hotkey} and say something");
         var box = _tryBox ??= TryBox();
         box.PlaceholderText = hint;
         // The same card on every redraw, so the box keeps its focus; only the hint follows a new shortcut.
@@ -966,10 +965,10 @@ public sealed class HomePage : PageBase
             Child = TryItMark(_controller?.State ?? SessionPhase.Idle),
         };
         AutomationProperties.SetAccessibilityView(_tryMark, AccessibilityView.Raw);
-        var title = Ui.Text(L("在这里试试", "Try it here"), TextRole.Headline);
+        var title = Ui.Text(L("试用", "Try it out"), TextRole.Headline);
         title.VerticalAlignment = VerticalAlignment.Center;
         AutomationProperties.SetHeadingLevel(title, AutomationHeadingLevel.Level2);
-        var saved = Ui.Text(L("这里的内容不会保存", "Nothing here is saved"), TextRole.Caption, foreground: Ui.Secondary);
+        var saved = Ui.Text(L("内容不保存", "Not saved"), TextRole.Caption, foreground: Ui.Secondary);
         saved.VerticalAlignment = VerticalAlignment.Center;
         saved.TextTrimming = TextTrimming.CharacterEllipsis;
         var header = new Grid { ColumnSpacing = Space.S };
@@ -1050,7 +1049,7 @@ public sealed class HomePage : PageBase
     {
         var box = new TextBox { AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, Height = 120, FontSize = ReadingSize() };
         ScrollViewer.SetVerticalScrollBarVisibility(box, ScrollBarVisibility.Auto);
-        AutomationProperties.SetName(box, L("在这里试试", "Try it here"));
+        AutomationProperties.SetName(box, L("试用", "Try it out"));
         // Ready to speak into as Home first appears, but only while the settings window is the one in front: focus is
         // never taken from another app. After the window has come forward (Show brings it to the front once it's built).
         // Loaded comes again when the box has moved into a new card: a focus it had then is given back, caret and all.
@@ -1170,9 +1169,9 @@ public sealed class HomePage : PageBase
     /// </summary>
     private Border TeachRow()
     {
-        var title = L("教一个你自己的模式", "Teach a mode");
-        var line = L("告诉它怎么改写你的话，比如“写成回复邮件”，再给它一个按键。",
-                     "Say how to rewrite your words, such as “reply as an email”, and give it a key of its own.");
+        var title = L("新建自定义模式", "New custom mode");
+        var line = L("写明怎么改写，比如“写成回复邮件”，再设一个按键。",
+                     "Say how to rewrite, such as “reply as an email”, and give it a key.");
         var icon = Ui.Icon(Glyphs.Compose, IconSize.Large, Sheet.SecondaryBrush);
         icon.VerticalAlignment = VerticalAlignment.Center;
         var words = new StackPanel
@@ -1208,7 +1207,7 @@ public sealed class HomePage : PageBase
         open.Click += (_, _) =>
         {
             // The page has gone when the setting changes, so it isn't drawn again for nobody.
-            _window.Land(new SettingsAnchor(SettingsPage.Modes, HomeModes.SectionTitle, L("你的模式", "Your modes")));
+            _window.Land(new SettingsAnchor(SettingsPage.Modes, HomeModes.SectionTitle, L("自定义模式", "Custom modes")));
             _settings.TeachModeSettled = true;
         };
         var close = StylePage.RemoveButton(L("不再显示", "Don't show again"));
@@ -1483,8 +1482,8 @@ public sealed class HomePage : PageBase
     {
         var catalog = _prices.Catalog;
         var updated = catalog.IsEmpty ? L("还没有下载", "not downloaded yet") : Formatting.ShortStamp(catalog.FetchedAt);
-        return L($"OpenRouter 按每次请求实际扣费计算（价格表更新于 {updated}）。其他服务商按你在「AI 服务商」里填写的价格计算。",
-                 $"OpenRouter requests count what OpenRouter billed for them (price list updated {updated}). Other providers use the prices you set under AI providers.");
+        return L($"OpenRouter 按每次请求的实际扣费计算（价格表更新于 {updated}）。其他服务商按「AI 服务商」里填写的价格计算。",
+                 $"OpenRouter requests count what OpenRouter billed for them (price list updated {updated}). Other providers use the prices set under AI providers.");
     }
 }
 
@@ -1538,10 +1537,10 @@ internal static class DictationTips
     [
         (Glyphs.Microphone, L("按住说话", "Hold to talk"),
          L("按住快捷键说话，松开后自动整理并插入到光标处", "Hold the shortcut while you speak; release to clean up and insert")),
-        (Glyphs.TouchPointer, L("轻点一下：免手持", "Tap once: hands-free"),
-         L("适合长段口述，说完再按一次结束", "For long dictation — press again when done")),
+        (Glyphs.TouchPointer, L("轻点：免手持", "Tap: hands-free"),
+         L("用于长段口述，再按一次结束", "For long dictation. Press again to stop")),
         (Glyphs.Cancel, L("Esc 取消", "Esc to cancel"),
-         L("录音或处理过程中随时取消", "Cancel any time while recording or processing")),
+         L("录音或处理中均可取消", "Cancels recording or processing")),
     ];
 
     public static Border Make(bool columns = false) => columns ? Columns() : Rows();
@@ -1998,8 +1997,8 @@ internal sealed class ActivityHeatmap : UserControl
         if (cell.Dictations == 0) return L($"{date}：没有听写", $"{date}: no dictation");
         var words = UsageFormat.Count(cell.Words);
         return cell.Dictations == 1
-            ? L($"{date}：1 次听写 · {words} 字", $"{date}: 1 dictation · {words} words")
-            : L($"{date}：{cell.Dictations} 次听写 · {words} 字", $"{date}: {cell.Dictations} dictations · {words} words");
+            ? L($"{date}：1 次听写，{words} 字", $"{date}: 1 dictation, {words} words")
+            : L($"{date}：{cell.Dictations} 次听写，{words} 字", $"{date}: {cell.Dictations} dictations, {words} words");
     }
 
     /// <summary>

@@ -53,8 +53,8 @@ internal sealed class ModeExamplesSection : UserControl
     public static string Title => L("示例", "Examples");
 
     private static string Help =>
-        L("示例比指令更能说明你想要的样子：你说了什么，应该写成什么。最多 3 个。两栏都填好的示例会随指令一起发给整理服务商，让它知道你想要的格式和语气。",
-          "An example shows what an instruction can only describe: what you say, and what should be written for it. Up to 3. Those with both fields filled go to the clean-up provider with the instruction, to show the form and the tone you want.");
+        L("示例比指令更直观：原话是什么，应该写成什么。最多 3 个。两栏都填写的示例会随指令发给整理服务商，用来示范格式和语气。",
+          "An example shows what an instruction can only describe: what was said, and what should be written for it. Up to 3. Those with both fields filled go to the clean-up provider with the instruction, to show the form and the tone.");
 
     /// <summary>The list its Undo is offered in, one a mode.</summary>
     private string UndoList => "examples-" + _modeId;
@@ -139,7 +139,7 @@ internal sealed class ModeExamplesSection : UserControl
         private static string Text(TextBox box) => box.Text.Replace("\r\n", "\n").Replace('\r', '\n');
     }
 
-    private static string NameOf(ExampleField field) => field == ExampleField.Said ? L("我说的", "What I say") : L("我想要的", "What I want");
+    private static string NameOf(ExampleField field) => field == ExampleField.Said ? L("原话", "As said") : L("写成", "Written");
 
     private static string UnusedUntil(string field) => L($"填好「{field}」后才会用到这个示例。", $"Not used until “{field}” is filled in too.");
 

@@ -1036,16 +1036,16 @@ public static class Ui
     /// <summary>The role's size: also a control's own text on a sheet (its buttons and pop-ups take the row title's).</summary>
     public static double SizeOf(TextRole role) => role switch // token-exempt: definition
         {
-            TextRole.Hero => 40, // metric: text.hero
+            TextRole.Hero => 32, // metric: text.hero
             TextRole.Display => 40, // metric: text.display
-            TextRole.Title => 28, // metric: text.title
-            TextRole.Stat => 28, // metric: text.stat
+            TextRole.Title => 22, // metric: text.title
+            TextRole.Stat => 24, // metric: text.stat
             TextRole.Title2 => 20, // metric: text.title2
             TextRole.Title3 => 16, // metric: text.title3
             TextRole.Headline or TextRole.Body => 14, // metric: text.headline, text.body
             TextRole.Caption => 12, // metric: text.caption
             TextRole.Stage => 17, // metric: text.stage
-            TextRole.PageTitle => 28, // metric: text.pageTitle
+            TextRole.PageTitle => 22, // metric: text.pageTitle
             TextRole.SectionLabel => 13, // metric: text.sectionLabel
             TextRole.RowTitle => 14, // metric: text.rowTitle
             TextRole.Detail => 12, // metric: text.detail

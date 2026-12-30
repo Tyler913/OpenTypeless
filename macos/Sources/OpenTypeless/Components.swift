@@ -59,12 +59,12 @@ enum PageHue {
     static func subtitle(_ page: SettingsPage) -> String {
         switch page {
         case .home, .history: return ""
-        case .modes: return L("按住一个键说话；再加几个键，就能提问、翻译或用语音编辑。", "Hold a key to talk. Add keys to ask, translate or edit by voice.")
+        case .modes: return L("按住一个键说话。另设按键可提问、翻译或语音编辑。", "Hold a key to talk. Add keys to ask, translate or edit by voice.")
         case .recording: return L("听写需要的权限、麦克风，以及文字怎么插入", "What dictation needs, the microphone, and how text goes in")
         case .words: return L("要拼对的名字、学到的词和快捷短语", "Names to spell right, words it learned, and snippets")
-        case .you: return L("整理时怎么写你的文字", "How clean-up writes your text")
+        case .you: return L("整理时的写法", "How clean-up writes")
         case .apps: return L("给不同应用设置不同的整理方式和排版", "Different clean-up and layout for the apps you dictate into")
-        case .ai: return L("用哪些模型把语音变成文字、再整理，用你自己的 API Key", "The models that turn speech into text and clean it up, with your own API keys")
+        case .ai: return L("转写和整理所用的模型与 API Key", "Models for transcription and clean-up, and their API keys")
         case .general: return L("应用本身：语言、启动、设置文件和更新", "The app itself: language, startup, settings file and updates")
         }
     }
@@ -257,7 +257,7 @@ enum HomeMode: CaseIterable {
         switch self {
         case .dictate, .ask, .translate, .editSelection: return nil
         case .livePreview: return L("边说边显示", "While you speak")
-        case .learnStyle: return L("从你发出的文字中学习", "From what you send")
+        case .learnStyle: return L("从发出的文字中学习", "From sent text")
         }
     }
 
@@ -627,7 +627,7 @@ enum UiLines {
     /// General's About card.
     static var openSourceLicence: String { L("开源 · MIT 许可", "Open source · MIT licence") }
     /// Home's first run, under the hotkey line.
-    static var firstRunLine: String { L("松开，整理好的文字就出现在光标处。", "Let go, and clean text appears at your cursor.") }
+    static var firstRunLine: String { L("松开后，整理好的文字插入到光标处。", "Release to insert the cleaned-up text at the cursor.") }
     /// The onboarding's chips (with "Hold to talk", which exists).
     static var aiCleanUp: String { L("AI 整理", "AI clean-up") }
     /// Where the strength is set, for AI providers' Strength row and Style's.

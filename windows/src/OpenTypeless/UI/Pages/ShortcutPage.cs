@@ -578,8 +578,8 @@ public sealed class ShortcutPage : PageBase
         if (_settings.CustomModes.Count == 0)
         {
             // What one is, while there's none to see.
-            var what = Ui.Text(L("你自己的模式会按你的要求改写你说的话，有自己的按键。",
-                                 "A mode of your own rewrites what you say the way you ask, with a key of its own."), TextRole.Detail, Sheet.SecondaryBrush, wrap: true);
+            var what = Ui.Text(L("自定义模式按指令改写原话，有独立的按键。",
+                                 "A custom mode rewrites what was said by its instruction, on a key of its own."), TextRole.Detail, Sheet.SecondaryBrush, wrap: true);
             what.Margin = new Thickness(Space.S, Space.XS, Space.S, Space.S);
             rows.Children.Add(what);
         }
@@ -755,7 +755,7 @@ public sealed class ShortcutPage : PageBase
         if (!ofModes) return name.Length > 0 ? ModesList.KeysKey : null;
         if (_settings.CustomModes.Find(mode => mode.Name == name) is { } own) return own.Id;
         if (name == ModesList.KeysTitle) return ModesList.KeysKey;
-        return name == L("你的模式", "Your modes") ? _settings.CustomModes.FirstOrDefault()?.Id : null;
+        return name == L("自定义模式", "Custom modes") ? _settings.CustomModes.FirstOrDefault()?.Id : null;
     }
 
     /// <summary>
@@ -773,7 +773,7 @@ public sealed class ShortcutPage : PageBase
         }
         if (section == HomeModes.SectionTitle)
         {
-            var isNew = row == L("新建模式", "New mode") || (row == L("你的模式", "Your modes") && _settings.CustomModes.Count == 0);
+            var isNew = row == L("新建模式", "New mode") || (row == L("自定义模式", "Custom modes") && _settings.CustomModes.Count == 0);
             if (row is null || isNew) _panes.DetailAlone = false;
             if (UISnapshots.Active) return true;
             if (!isNew) FocusChoice();
@@ -928,7 +928,7 @@ public sealed class ShortcutPage : PageBase
     /// <summary>With Right Alt, the AltGr caution (round 13a: a full row read as primary text on any layout).</summary>
     private static string? AltGrCaution(Hotkey hotkey) =>
         hotkey.IsModifierOnly && hotkey.KeyCode == Hotkey.VK_RMENU && KeyboardLayouts.AnyHasAltGr()
-            ? L("在德语、法语等键盘布局里，右 Alt 是 AltGr，用来输入 @、€ 等字符。如果你要用它打字，请换一个快捷键。",
+            ? L("在德语、法语等键盘布局里，右 Alt 是 AltGr，用来输入 @、€ 等字符。如果要用它打字，请换一个快捷键。",
                 "On keyboard layouts such as German or French, Right Alt is AltGr and types characters like @ and €. If you use it for typing, pick another shortcut.")
             : null;
 
@@ -1058,7 +1058,7 @@ public sealed class ShortcutPage : PageBase
             actions.Body.Add(new CardRow
             {
                 Glyph = Glyphs.Info, Title = L("Ctrl + Alt 快捷键会挡住 AltGr 字符", "Ctrl + Alt shortcuts block AltGr characters"),
-                Help = L("在德语、法语等键盘布局里，Ctrl + Alt 加字母就是 AltGr，用来输入 @、€ 等字符，这个快捷键会挡住它们。如果你要用它们打字，请换一个快捷键。",
+                Help = L("在德语、法语等键盘布局里，Ctrl + Alt 加字母就是 AltGr，用来输入 @、€ 等字符，这个快捷键会挡住它们。如果要输入这些字符，请换一个快捷键。",
                          "On keyboard layouts such as German or French, Ctrl + Alt with a letter is AltGr, which types characters like @ and €, so this shortcut would block them. If you type those, pick another shortcut."),
             });
         }
@@ -1192,11 +1192,11 @@ public sealed class ShortcutPage : PageBase
         // With the pause stop on (WO-115), Tap once says a pause ends it too, with the setting's value (WO-123).
         var tapLine = pause > 0
             ? L($"适合长段口述，说完再按一次或停顿 {SilenceStop.Title(pause)} 结束", $"For long dictation — press again, or pause {SilenceStop.Title(pause)}, when done")
-            : L("适合长段口述，说完再按一次结束", "For long dictation — press again when done");
+            : L("用于长段口述，再按一次结束", "For long dictation. Press again to stop");
         var help = string.Join("\n\n",
             L("按住说话", "Hold to talk") + "\n" + L("按住快捷键说话，松开后自动整理并插入到光标处", "Hold the shortcut while you speak; release to clean up and insert"),
-            L("轻点一下：免手持", "Tap once: hands-free") + "\n" + tapLine,
-            L("Esc 取消", "Esc to cancel") + "\n" + L("录音或处理过程中随时取消", "Cancel any time while recording or processing"));
+            L("轻点：免手持", "Tap: hands-free") + "\n" + tapLine,
+            L("Esc 取消", "Esc to cancel") + "\n" + L("录音或处理中均可取消", "Cancels recording or processing"));
         var title = L("用法", "How it works");
         var line = new ChipPanel { Spacing = Space.M, LineSpacing = Space.XS, VerticalAlignment = VerticalAlignment.Center };
         line.Children.Add(Legend(hotkey.KeyCaps, L("按住说话", "Hold to talk") + " · " + L("轻点免手持", "Tap for hands-free")));
@@ -1263,7 +1263,7 @@ public sealed class ShortcutPage : PageBase
         send.Body.Add(new CardRow
         {
             Glyph = Glyphs.Enter, Title = L("插入后自动回车", "Press Enter after inserting"),
-            Subtitle = L("用发送键结束时，改为按发送键", "When you end with the send key, it's pressed instead"),
+            Subtitle = L("用发送键结束时，改为按发送键", "Ending with the send key presses it instead"),
             Help = L("文字粘贴进去后自动按一次回车，在聊天框或给 AI 写提示词时直接发送。文字只复制到剪贴板时不会按。",
                      "Presses Enter once the text is pasted, so a chat message or AI prompt is sent right away. Not pressed when the text only goes to the clipboard."),
             Trailing = GeneralPage.Toggle(_settings.PressEnterAfterInsert, on => _settings.PressEnterAfterInsert = on),

@@ -21,7 +21,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .history: return L("历史记录", "History")
         case .modes: return L("模式", "Modes")
         case .words: return L("词汇", "Words")
-        case .you: return L("你", "You")
+        case .you: return L("个人", "Personal")
         case .apps: return L("应用", "Apps")
         case .general: return L("通用", "General")
         case .recording: return L("录音与文字", "Recording & text")

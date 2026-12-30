@@ -823,8 +823,8 @@ final class SidebarStatus: ObservableObject {
 }
 
 /// The sidebar's foot (WO-217, where the status chip, the About line and the app's name were): the app's tile, "Ready · Fn"
-/// and the version on one line. While recording an amber dot stands in the tile's place, while processing a crimson one, and
-/// while something stands in the way of a dictation the warning dot with "Needs setup"; a click leads there then, and to Home
+/// and the version on one line. While recording an amber dot stands in the tile's place, while processing a crimson one;
+/// while something stands in the way of a dictation it says "Needs setup" beside the tile; a click leads there then, and to Home
 /// otherwise. The links to the project are on General, in About & diagnostics.
 private struct SidebarFoot: View {
     @ObservedObject var status: SidebarStatus
@@ -847,7 +847,8 @@ private struct SidebarFoot: View {
         case .ready: return nil
         case .recording: return Brand.voiceFill
         case .processing: return Brand.caret
-        case .needsSetup: return Brand.warning
+        // 4.3: plain words beside the tile; the warning dot is the sidebar row's alone.
+        case .needsSetup: return nil
         }
     }
 
@@ -1258,10 +1259,11 @@ struct PageScaffold<Accessory: View, Content: View>: View {
                 if showsTitle { header }
                 content
             }
-            .padding(.horizontal, Space.xxl)
+            // `Sheet.padding` in from the sides, as the sheets (4.3: 24, was 32) and Windows.
+            .padding(.horizontal, Sheet.padding)
             .padding(.top, Space.xl)
             .padding(.bottom, Space.xxl)
-            .frame(maxWidth: maxWidth.map { $0 + 2 * Space.xxl } ?? .infinity, alignment: .leading)
+            .frame(maxWidth: maxWidth.map { $0 + 2 * Sheet.padding } ?? .infinity, alignment: .leading)
             .frame(maxWidth: .infinity)
 
             if scrolls {

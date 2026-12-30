@@ -251,7 +251,7 @@ public static class Sheet
 
     /// <summary>The page's column: centred, at most this wide, <see cref="Padding"/> in from the content area's sides.</summary>
     public const double ColumnMax = 960; // metric: sheet.columnMax
-    public const double Padding = 32; // metric: sheet.padding
+    public const double Padding = 24; // metric: sheet.padding
     /// <summary>
     /// Two columns from this content width up (<see cref="SheetColumns"/>), <see cref="Gutter"/> apart; one column of at
     /// most <see cref="SingleColumnMax"/> below it.
@@ -283,10 +283,10 @@ public static class Sheet
     public const double SwitchKnob = 16; // metric: sheet.switchKnob
     /// <summary>A section's panel (3.0): its corners, and how far its rows are set in from its edges (their hairlines too).</summary>
     public const double PanelRadius = 6; // metric: sheet.panelRadius
-    public const double PanelInset = 20; // metric: sheet.panelInset
+    public const double PanelInset = 14; // metric: sheet.panelInset
     /// <summary>A row on a sheet: no inset and no icon, at least 36 tall, 5 above and below its content.</summary>
-    public const double RowMinHeight = 44; // metric: row.sheetMinHeight
-    public const double RowVerticalPadding = 8; // metric: row.sheetVerticalPadding
+    public const double RowMinHeight = 36; // metric: row.sheetMinHeight
+    public const double RowVerticalPadding = 6; // metric: row.sheetVerticalPadding
 
     /// <summary>The theme brushes (App.xaml); in high contrast, where App.xaml has none, the system's own.</summary>
     public static Brush PageBrush => Brand.Theme("SheetPageBrush", "SolidBackgroundFillColorBaseBrush");
@@ -2562,13 +2562,9 @@ public sealed class CardRow : UserControl
     /// <summary>Where the text starts in a row with a glyph: a section's hairline under it starts here (48).</summary>
     public const double TextInsetWithIcon = Inset + GlyphSide + GlyphGap;
     /// <summary>The row's height at least, with a title alone and with a line under it.</summary>
-    private const double MinRowHeight = 48; // metric: row.minHeight
-    private const double MinRowHeightWithSubtitle = 56; // metric: row.minHeightWithSubtitle
+    private const double MinRowHeight = 36; // metric: row.minHeight
+    private const double MinRowHeightWithSubtitle = 44; // metric: row.minHeightWithSubtitle
 
-    /// <summary>The glyph: 16 px, in the secondary text colour, centred in <see cref="GlyphSide"/>.</summary>
-    private FontIcon? _icon;
-    /// <summary>The glyph's frame: no fill, no corners (round 9), only the room the glyph is centred in. Made only for a row that shows one (4.0): a sheet's rows don't.</summary>
-    private Border? _tile;
     private string _glyph = "";
     private readonly Grid _grid;
     private readonly TitleLine _title = new(Ui.Text("", TextRole.Body));
@@ -2595,8 +2591,6 @@ public sealed class CardRow : UserControl
         {
             if (!_sheet && Sheet.IsOn(this)) SheetLook = true;
         };
-        // As the row goes into the page, before it's measured: by then a section has said whether it's a sheet's.
-        Loading += (_, _) => ShowTile();
         _subtitle.Visibility = Visibility.Collapsed;
         var text = _textStack = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center, Children = { _title, _subtitle } };
         _grid = new Grid
@@ -2633,35 +2627,13 @@ public sealed class CardRow : UserControl
     }
 
     /// <summary>
-    /// The Fluent glyph the row leads with (no tile since round 9). On a sheet (round 11) it isn't drawn: it stays for
-    /// the code that reads it.
+    /// The Fluent glyph the row was given. Not drawn since 4.3 (a glyph before every row read as a template): it stays
+    /// for the code that reads it.
     /// </summary>
     public string Glyph
     {
         get => _glyph;
-        set
-        {
-            _glyph = value;
-            if (_icon != null) Ui.SetGlyph(_icon, value);
-            else if (IsLoaded) ShowTile();
-        }
-    }
-
-    private void ShowTile()
-    {
-        if (_sheet || _glyph.Length == 0 || _tile != null) return;
-        _icon = Ui.Icon(_glyph, IconSize.Medium, Ui.Secondary);
-        _icon.HorizontalAlignment = HorizontalAlignment.Center;
-        _icon.VerticalAlignment = VerticalAlignment.Center;
-        _tile = new Border
-        {
-            Width = GlyphSide,
-            Height = GlyphSide,
-            Margin = new Thickness(0, 0, GlyphGap, 0),
-            VerticalAlignment = VerticalAlignment.Center,
-            Child = _icon,
-        };
-        _grid.Children.Insert(0, _tile);
+        set => _glyph = value;
     }
 
     /// <summary>
@@ -2678,7 +2650,6 @@ public sealed class CardRow : UserControl
         {
             if (!value || _sheet) return;
             _sheet = true;
-            if (_tile != null) _tile.Visibility = Visibility.Collapsed;
             _grid.Padding = new Thickness(0, Sheet.RowVerticalPadding, 0, Sheet.RowVerticalPadding); // spacing-exempt: the sheet's row padding (a token)
             _grid.MinHeight = Sheet.RowMinHeight;
             Ui.Style(_title.Label, TextRole.RowTitle);
@@ -2948,7 +2919,7 @@ public sealed class CardRow : UserControl
             var margin = _trailing.Margin;
             var trailing = _trailing.DesiredSize.Width - margin.Left - margin.Right;
             if (trailing > 0) trailing += TrailingGap;
-            var lead = _grid.Padding.Left + _grid.Padding.Right + (_tile is { Visibility: Visibility.Visible } ? GlyphSide + GlyphGap : 0);
+            var lead = _grid.Padding.Left + _grid.Padding.Right;
             var measured = new TypelessCore.RowFit.FamilyRow(availableSize.Width, lead, trailing, TitleNeed(), LineNeed());
             stack = TypelessCore.RowFit.FamilyStacks([measured]);
             // A row of a family (WO-123) stacks as the family does: if any of its rows would, they all do.
@@ -2985,7 +2956,7 @@ public sealed class CardRow : UserControl
             _textStack.HorizontalAlignment = HorizontalAlignment.Stretch;
             return;
         }
-        var lead = _grid.Padding.Left + _grid.Padding.Right + (_tile is { Visibility: Visibility.Visible } ? GlyphSide + GlyphGap : 0);
+        var lead = _grid.Padding.Left + _grid.Padding.Right;
         var scale = XamlRoot?.RasterizationScale ?? 1;
         // A hair of tolerance, so a whole width isn't floored a pixel by a rounding error.
         var width = Math.Max(0, Math.Floor((available - lead - taken) * scale + 1e-3) / scale);

@@ -140,9 +140,9 @@ PLATFORM_METRICS = {
     "radius.control": (6, 4), "radius.keycap": (7, 5),
     # macOS' standard and emphasized are springs (their response); Windows has Fluent's durations.
     "motion.quick": (0.12, 0.083), "motion.standard": (0.3, 0.167), "motion.emphasized": (0.42, 0.333),
-    # A settings row (WO-37): macOS' inset and gap (14, 10: text at 44), Windows' on its grid (16, 12: text at 48), and
-    # Windows' 48 for a row of one line, as Windows 11 Settings. The glyph's frame and a two-line row are the same.
-    "row.inset": (14, 16), "row.glyphGap": (10, 12), "row.minHeight": (44, 48),
+    # A settings row (WO-37): macOS' inset and gap (14, 10), Windows' on its grid (16, 12). Since 4.3 a row of one line
+    # is 36 on both (denser, as System Settings), so row.minHeight is no longer a difference.
+    "row.inset": (14, 16), "row.glyphGap": (10, 12),
 }
 # Numbers only one platform has: macOS' banner radius, Windows 11's overlay radius. (A card's radius, `radius.card`, and
 # the row icon's tile, `radius.tile`, are the same on both since WO-32.)

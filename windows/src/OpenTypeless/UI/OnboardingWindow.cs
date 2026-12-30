@@ -590,7 +590,7 @@ public sealed class OnboardingWindow : Window
             Children =
             {
                 ModelRow(Glyphs.Speech, L("语音转文字", "Speech to text"), stt, _provider),
-                new CardDivider { Inset = CardRow.TextInsetWithIcon },
+                new CardDivider { Inset = CardRow.Inset },
                 ModelRow(Glyphs.Paragraph, L("文字整理", "Clean-up"), chat, _provider),
             },
         }));
@@ -704,7 +704,7 @@ public sealed class OnboardingWindow : Window
                     Help = L("语音在这台电脑上识别，录音不会离开电脑。文字整理仍然需要一个服务商；没有的话，文字会按原话插入。",
                              "Speech is recognised on this PC; your recordings never leave it. Clean-up still needs a provider; without one, your words go in as spoken."),
                 },
-                new CardDivider { Inset = CardRow.TextInsetWithIcon },
+                new CardDivider { Inset = CardRow.Inset },
                 ModelRow(Glyphs.Download, L("语音模型", "Speech model"), $"{model.DisplayName} · {size}"),
             },
         });

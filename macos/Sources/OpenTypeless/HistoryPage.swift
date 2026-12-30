@@ -56,12 +56,11 @@ struct HistoryPage: View {
         let kind = shown.kind
         let records = shown.records
         // The sheets' frame (round 11a): `Sheet.columnMax` wide at most, centred, so History's title stands where every
-        // settings page's does (`SheetPlacement`) at every width. The scaffold pads `Space.xxl`; the column below adds
-        // the rest of `Sheet.padding`. In a window wider than `HistoryWidth.wideWindow` (WO-99) History drops that
-        // column, as Mail does: the list gets its `wide` width (`ListDetailLayout.history`) and the detail the rest.
+        // settings page's does (`SheetPlacement`) at every width. The scaffold pads `Sheet.padding`. In a window wider
+        // than `HistoryWidth.wideWindow` (WO-99) History drops that column, as Mail does: the list gets its `wide` width (`ListDetailLayout.history`) and the detail the rest.
         GeometryReader { proxy in
         let wide = HistoryWidth.isWide(page: proxy.size.width)
-        PageScaffold(page: .history, scrolls: false, maxWidth: wide ? nil : Sheet.columnMax + 2 * (Sheet.padding - Space.xxl),
+        PageScaffold(page: .history, scrolls: false, maxWidth: wide ? nil : Sheet.columnMax,
                      showsTitle: false) {
             VStack(alignment: .leading, spacing: 0) {
                 head(records)
@@ -91,8 +90,7 @@ struct HistoryPage: View {
                     .frame(maxHeight: .infinity)
                 }
             }
-            // The sheet's measures (round 11 §1): 40 in from the sides, the title 8 under the toolbar.
-            .padding(.horizontal, Sheet.padding - Space.xxl)
+            // The sheet's measures (round 11 §1): the title 8 under the toolbar; the sides are the scaffold's.
             .padding(.top, Sheet.titleTop - Space.xl)
             .frame(maxHeight: .infinity, alignment: .top)
             .foregroundStyle(Sheet.primary, Sheet.secondary)

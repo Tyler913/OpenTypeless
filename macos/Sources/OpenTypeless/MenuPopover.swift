@@ -663,12 +663,11 @@ private struct PanelCleanUpRow: View {
         return Button { strength = option } label: {
             Text(option.displayName)
                 .textStyle(.detail)
-                .foregroundStyle(chosen ? Sheet.primary : Sheet.secondary)
                 .lineLimit(1)
                 .fitProbe(option.displayName, .detail)
                 .frame(maxWidth: .infinity)
                 .frame(height: Sheet.controlHeight)
-                .background { if chosen { Rectangle().fill(Brand.selection) } }
+                .modifier(ChosenSegment(chosen: chosen))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

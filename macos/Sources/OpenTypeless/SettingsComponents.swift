@@ -440,12 +440,11 @@ struct SheetSegmented<Value: Hashable>: View {
                 Button { selection = option } label: {
                     Text(face(option))
                         .textStyle(.body)
-                        .foregroundStyle(chosen ? Sheet.primary : Sheet.secondary)
                         .lineLimit(1)
                         .padding(.horizontal, Space.m)
                         .frame(height: Sheet.controlHeight)
-                        // 4.3: a flat bordered group, the chosen segment a plain fill (no pill inside the pill).
-                        .background { if chosen { Rectangle().fill(Brand.selection) } }
+                        // 4.3: a flat bordered group, the chosen segment a plain fill (no pill inside the pill); 4.5: in the accent.
+                        .modifier(ChosenSegment(chosen: chosen))
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)

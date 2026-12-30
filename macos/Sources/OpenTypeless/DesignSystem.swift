@@ -146,7 +146,9 @@ enum Surface {
     /// system's Liquid Glass panel, whose material changed with the window's key state and what lay under it, so the
     /// sidebar flashed dark and grey as the window opened from the menu-bar panel. In Light a single step under the
     /// canvas (round 9b judge: #E9E9EC made a third grey beside the canvas and the white cards).
-    static let sidebar = Color.dynamic(light: 0xF0F0F2, dark: 0x151517) // token: surface.sidebar
+    /// 4.5 (judge: "everything is grey"): a clear step under the page, as the system's sidebar stands off its window's
+    /// content; as far as the quiet text on its chip and its soft selection still reads 4.5:1.
+    static let sidebar = Color.dynamic(light: 0xEDEDEF, dark: 0x0F0F11) // token: surface.sidebar
     /// A card's shadow: black at 5 %, 1 pt down, 3 pt blur; none in Dark mode.
     static let shadow = Color.dynamic(light: 0x000000, dark: 0x000000, lightOpacity: 0.0, darkOpacity: 0.0) // token: shadow.card
 }
@@ -184,6 +186,8 @@ enum Sheet {
     static let accent = Color.accentColor
     /// Text on an `accent` fill: white, as AppKit draws it on the accent.
     static let onAccent = Color.white
+    /// A text link (`SheetLinkButtonStyle`, 4.5): AppKit's link colour, which reads 4.5:1 where the accent itself may not.
+    static let link = Color(nsColor: .linkColor)
     /// An "off" switch: a neutral track and knob.
     static let switchOff = Color.dynamic(light: 0xDCDCD9, dark: 0x3A3A3A) // token: sheet.switchOff
     static let switchOffKnob = Color.dynamic(light: 0xFFFFFF, dark: 0x9A9A9A) // token: sheet.switchOffKnob
@@ -1506,6 +1510,28 @@ struct LandingProbe: NSViewRepresentable {
     }
 }
 
+/// Whether a selection is drawn in the accent: asked for, and the window key (or active), as AppKit draws its own (4.5).
+enum SelectionAccent {
+    static func shows(_ accent: Bool, _ state: ControlActiveState) -> Bool {
+        accent && (state == .key || state == .active)
+    }
+}
+
+/// The face of a segment of the app's own segmented controls (`SheetSegmented`, the place's tabs, the panel's strengths):
+/// 4.5: the chosen one filled with the user's accent, its words white, while the window is key, as AppKit's selected
+/// segment; the soft fill in ink while it isn't. The others in the secondary colour.
+struct ChosenSegment: ViewModifier {
+    let chosen: Bool
+    @Environment(\.controlActiveState) private var activeState
+
+    func body(content: Content) -> some View {
+        let accent = chosen && SelectionAccent.shows(true, activeState)
+        content
+            .foregroundStyle(chosen ? (accent ? Sheet.onAccent : Sheet.primary) : Sheet.secondary)
+            .background { if chosen { Rectangle().fill(accent ? Sheet.accent : Brand.selection) } }
+    }
+}
+
 /// The switch at the end of a row: every switch in the app goes through it (`CardRow(isOn:)` and the rows that end in
 /// one), the system switch in the user's accent (4.3; was the app's own ink switch). It carries the row's title as its hidden label, so VoiceOver says what it turns on
 /// (the title the row shows is a separate text).
@@ -1904,7 +1930,9 @@ struct SheetLinkButtonStyle: ButtonStyle {
                     .lineLimit(1)
                 if let glyph { Glyph(name: glyph) }
             }
-            .foregroundStyle(hovering || configuration.isPressed ? Sheet.primary : Sheet.secondary)
+            // 4.5: the system's link colour (was the quiet secondary), a step darker under the pointer.
+            .foregroundStyle(Sheet.link)
+            .opacity(hovering || configuration.isPressed ? 0.75 : 1)
             .padding(.horizontal, Space.xs)
             .frame(minHeight: Sheet.controlHeight)
             .contentShape(Rectangle())

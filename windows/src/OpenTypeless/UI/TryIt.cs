@@ -534,8 +534,8 @@ internal sealed class TryIt : UserControl
     {
         var compact = Compact;
         if (compact) UpdateCompactLine();
-        FrameworkElement shown = compact ? _compactLine : _stage;
-        if (!ReferenceEquals(Content, shown)) Content = shown;
+        FrameworkElement view = compact ? _compactLine : _stage;
+        if (!ReferenceEquals(Content, view)) Content = view;
         _button.Content = _running != null ? L("停止", "Stop") : L("试一下", "Try it");
         _button.IsEnabled = _running != null || CanRun;
         _stage.OnlyFoot = Compact;

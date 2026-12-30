@@ -227,10 +227,10 @@ public static class KeyCapColors
 public static class Sheet
 {
     /// <summary>The page behind the sections.</summary>
-    public static readonly (uint Light, uint Dark) Page = (0xF4F4F2, 0x151515); // token: sheet.page
+    public static readonly (uint Light, uint Dark) Page = (0xF6F6F5, 0x19191A); // token: sheet.page
     /// <summary>A section's panel (3.0): the rounded group its rows stand in, a step off the page, with a 1 px edge.</summary>
     public static readonly (uint Light, uint Dark) Panel = (0xFFFFFF, 0x1F1F1F); // token: sheet.panel
-    public static readonly (uint Light, uint Dark) PanelBorder = (0xE4E4E1, 0x2A2A2A); // token: sheet.panelBorder
+    public static readonly (uint Light, uint Dark) PanelBorder = (0xE2E2DF, 0x303030); // token: sheet.panelBorder
     /// <summary>The 1 px line on top of every row (and under a section's label, the first row's line).</summary>
     public static readonly (uint Light, uint Dark) Hairline = (0xEDEDEA, 0x2B2B2B); // token: sheet.hairline
     /// <summary>A row's title, a control's value.</summary>
@@ -238,13 +238,13 @@ public static class Sheet
     /// <summary>A section's label, a row's description, a status value ("✓ Allowed"), a link-like action: at least 4.5:1 on every
     /// ground it stands on (WO-192, test_design_tokens.py). Elsewhere <see cref="Ui.Secondary"/>, about 6:1.</summary>
     public static readonly (uint Light, uint Dark) Secondary = (0x626262, 0xA9A9A9); // token: sheet.secondary
-    /// <summary>The fill of a pop-up, a button and a field (no border).</summary>
-    public static readonly (uint Light, uint Dark) ControlFill = (0xF0F0EE, 0x2C2C2C); // token: sheet.controlFill
-    public static readonly (uint Light, uint Dark) ControlFillHover = (0xE6E6E3, 0x363636); // token: sheet.controlFillHover
-    /// <summary>An "on" switch's track and the selection: a calm green.</summary>
-    public static readonly (uint Light, uint Dark) Accent = (0x3E9B6E, 0x5FB38A); // token: sheet.accent
+    /// <summary>The fill of a pop-up, a button and a field (4.3): a step off the panel, inside a 1 px PanelBorder line.</summary>
+    public static readonly (uint Light, uint Dark) ControlFill = (0xF8F8F7, 0x252525); // token: sheet.controlFill
+    public static readonly (uint Light, uint Dark) ControlFillHover = (0xEEEEEC, 0x2E2E2E); // token: sheet.controlFillHover
+    /// <summary>An "on" switch's track, a prominent button and the selection: ink (4.3; was a calm green).</summary>
+    public static readonly (uint Light, uint Dark) Accent = (0x2C2C30, 0xE6E6EA); // token: sheet.accent
     /// <summary>An "on" switch's knob, and text on an <see cref="Accent"/> fill.</summary>
-    public static readonly (uint Light, uint Dark) OnAccent = (0xFFFFFF, 0xF2F2F2); // token: sheet.onAccent
+    public static readonly (uint Light, uint Dark) OnAccent = (0xFFFFFF, 0x141416); // token: sheet.onAccent
     /// <summary>An "off" switch: a neutral track and knob.</summary>
     public static readonly (uint Light, uint Dark) SwitchOff = (0xDCDCD9, 0x3A3A3A); // token: sheet.switchOff
     public static readonly (uint Light, uint Dark) SwitchOffKnob = (0xFFFFFF, 0x9A9A9A); // token: sheet.switchOffKnob
@@ -274,7 +274,7 @@ public static class Sheet
     public const double FoldIndent = 16; // metric: sheet.foldIndent
     /// <summary>A pop-up's, a button's and a field's height and corners.</summary>
     public const double ControlHeight = 28; // metric: sheet.controlHeight
-    public const double ControlRadius = 7; // metric: sheet.controlRadius
+    public const double ControlRadius = 5; // metric: sheet.controlRadius
     /// <summary>Between two controls at a row's end.</summary>
     public const double ControlGap = 10; // metric: sheet.controlGap
     /// <summary>The switch: 28 × 16, a 12 px knob 2 in from the track's edge (App.xaml's SheetToggleSwitchStyle draws it so).</summary>
@@ -282,7 +282,7 @@ public static class Sheet
     public const double SwitchHeight = 20; // metric: sheet.switchHeight
     public const double SwitchKnob = 16; // metric: sheet.switchKnob
     /// <summary>A section's panel (3.0): its corners, and how far its rows are set in from its edges (their hairlines too).</summary>
-    public const double PanelRadius = 12; // metric: sheet.panelRadius
+    public const double PanelRadius = 6; // metric: sheet.panelRadius
     public const double PanelInset = 20; // metric: sheet.panelInset
     /// <summary>A row on a sheet: no inset and no icon, at least 36 tall, 5 above and below its content.</summary>
     public const double RowMinHeight = 44; // metric: row.sheetMinHeight
@@ -837,9 +837,9 @@ public static class Radius
     public const double Overlay = 8; // metric: radius.overlay
     public const double Keycap = 5; // metric: radius.keycap
     /// <summary>A card's corners: a section's grouped card (<see cref="CardSection"/>), and every <see cref="Card.Make"/>.</summary>
-    public const double Group = 12; // metric: radius.card
+    public const double Group = 6; // metric: radius.card
     /// <summary>A small neutral tile's corners (a chip's); since round 9 a row's glyph has no tile.</summary>
-    public const double Tile = 7; // metric: radius.tile
+    public const double Tile = 4; // metric: radius.tile
     /// <summary>A <see cref="KeyCapLarge"/>, the 72 × 64 keys of the Shortcut page's picker and the onboarding.</summary>
     public const double KeycapLarge = 10; // metric: radius.keycapLarge
 }

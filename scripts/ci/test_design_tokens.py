@@ -854,7 +854,8 @@ class RepositoryTokens(unittest.TestCase):
             self.assertGreater(luminance(card[mode]), luminance(canvas[mode]),
                                f"the card #{card[mode]:06X} should be lighter than the canvas #{canvas[mode]:06X}")
         self.assertEqual(0xFFFFFF, card[0], "surface.card in Light should be white")
-        self.assertEqual((0.05, 0.0), self.swift["shadow.card"][1], "shadow.card: black at 5 % in Light, none in Dark")
+        # 4.3: cards are flat, held by a hairline (`sheet.panelBorder`), not a lift shadow (an aesthetic rule, not contrast).
+        self.assertEqual((0.0, 0.0), self.swift["shadow.card"][1], "shadow.card: none in either mode")
 
     def test_both_platforms_have_the_same_values(self):
         problems = compare_tokens(self.swift, self.cs)

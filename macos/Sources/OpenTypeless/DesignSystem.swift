@@ -152,15 +152,15 @@ enum HueGlyph {
 /// hairline (`Theme.cardBorder`) and, in Light mode only, `shadow`, so a card is raised off the page as on Windows,
 /// where the system's card brushes on Mica already do this.
 enum Surface {
-    static let canvas = Color.dynamic(light: 0xF3F3F5, dark: 0x1C1C1E) // token: surface.canvas
+    static let canvas = Color.dynamic(light: 0xF6F6F7, dark: 0x1C1C1E) // token: surface.canvas
     static let card = Color.dynamic(light: 0xFFFFFF, dark: 0x2A2A2D) // token: surface.card
     /// The settings sidebar (WO-43): opaque and a step dimmer than the canvas, as Linear's sidebar, in place of the
     /// system's Liquid Glass panel, whose material changed with the window's key state and what lay under it, so the
     /// sidebar flashed dark and grey as the window opened from the menu-bar panel. In Light a single step under the
     /// canvas (round 9b judge: #E9E9EC made a third grey beside the canvas and the white cards).
-    static let sidebar = Color.dynamic(light: 0xEEEEF1, dark: 0x151517) // token: surface.sidebar
+    static let sidebar = Color.dynamic(light: 0xF0F0F2, dark: 0x151517) // token: surface.sidebar
     /// A card's shadow: black at 5 %, 1 pt down, 3 pt blur; none in Dark mode.
-    static let shadow = Color.dynamic(light: 0x000000, dark: 0x000000, lightOpacity: 0.05, darkOpacity: 0.0) // token: shadow.card
+    static let shadow = Color.dynamic(light: 0x000000, dark: 0x000000, lightOpacity: 0.0, darkOpacity: 0.0) // token: shadow.card
 }
 
 /// The quiet sheet (round 11, docs/evolution/research/design-direction-round11.md §3): the colours of every settings page
@@ -170,15 +170,15 @@ enum Surface {
 /// switch and `SheetButtonStyle`) take these whenever they are on a sheet (`\.settingsCards`, set by `PageScaffold`).
 enum Sheet {
     /// The page behind the sections.
-    static let page = Color.dynamic(light: 0xF4F4F2, dark: 0x151515) // token: sheet.page
+    static let page = Color.dynamic(light: 0xF6F6F5, dark: 0x19191A) // token: sheet.page
     /// A section's panel (3.0): the rounded group its rows stand in, a step off the page. It stands by light (4.0,
     /// `CardSurface`), with no outline; `panelBorder` is for what floats over a page and a mark's tile. Windows keeps it round
     /// its panels too, where the system draws so soft a shadow too faint on some screens.
     static let panel = Color.dynamic(light: 0xFFFFFF, dark: 0x1F1F1F) // token: sheet.panel
-    static let panelBorder = Color.dynamic(light: 0xE4E4E1, dark: 0x2A2A2A) // token: sheet.panelBorder
+    static let panelBorder = Color.dynamic(light: 0xE2E2DF, dark: 0x303030) // token: sheet.panelBorder
     /// The light round a card (4.0): half a point of it outside the card in Light mode, over `shadow.card`; one in Dark, which
     /// has no shadow. macOS only.
-    static let lift = Color.dynamic(light: 0x000000, dark: 0xFFFFFF, lightOpacity: 0.05, darkOpacity: 0.04) // token: card.lift
+    static let lift = Color.dynamic(light: 0x000000, dark: 0xFFFFFF, lightOpacity: 0.0, darkOpacity: 0.0) // token: card.lift
     /// The 1 px line on top of every row (and under a section's label, the first row's line).
     static let hairline = Color.dynamic(light: 0xEDEDEA, dark: 0x2B2B2B) // token: sheet.hairline
     /// A row's title, a control's value.
@@ -188,13 +188,13 @@ enum Sheet {
     /// (test_design_tokens.py). `.secondary` is this one too on a sheet page and in History, which set it as theirs.
     /// `.tertiary` is for glyphs, separators and placeholders only.
     static let secondary = Color.dynamic(light: 0x626262, dark: 0xA9A9A9) // token: sheet.secondary
-    /// The fill of a pop-up, a button and a field (no border).
-    static let controlFill = Color.dynamic(light: 0xF0F0EE, dark: 0x2C2C2C) // token: sheet.controlFill
-    static let controlFillHover = Color.dynamic(light: 0xE6E6E3, dark: 0x363636) // token: sheet.controlFillHover
-    /// An "on" switch's track and the selection: a calm green.
-    static let accent = Color.dynamic(light: 0x3E9B6E, dark: 0x5FB38A) // token: sheet.accent
+    /// The fill of a pop-up, a button and a field (4.3): a step off the panel, inside a `panelBorder` line (`ControlSurface`).
+    static let controlFill = Color.dynamic(light: 0xF8F8F7, dark: 0x252525) // token: sheet.controlFill
+    static let controlFillHover = Color.dynamic(light: 0xEEEEEC, dark: 0x2E2E2E) // token: sheet.controlFillHover
+    /// An "on" switch's track, a prominent button and the selection: ink (4.3; was a calm green).
+    static let accent = Color.dynamic(light: 0x2C2C30, dark: 0xE6E6EA) // token: sheet.accent
     /// An "on" switch's knob, and text on an `accent` fill.
-    static let onAccent = Color.dynamic(light: 0xFFFFFF, dark: 0xF2F2F2) // token: sheet.onAccent
+    static let onAccent = Color.dynamic(light: 0xFFFFFF, dark: 0x141416) // token: sheet.onAccent
     /// An "off" switch: a neutral track and knob.
     static let switchOff = Color.dynamic(light: 0xDCDCD9, dark: 0x3A3A3A) // token: sheet.switchOff
     static let switchOffKnob = Color.dynamic(light: 0xFFFFFF, dark: 0x9A9A9A) // token: sheet.switchOffKnob
@@ -221,7 +221,7 @@ enum Sheet {
     static let foldIndent: CGFloat = 16 // metric: sheet.foldIndent
     /// A pop-up's, a button's and a field's height and corners.
     static let controlHeight: CGFloat = 28 // metric: sheet.controlHeight
-    static let controlRadius: CGFloat = 7 // metric: sheet.controlRadius
+    static let controlRadius: CGFloat = 5 // metric: sheet.controlRadius
     /// Between two controls at a row's end.
     static let controlGap: CGFloat = 10 // metric: sheet.controlGap
     /// The switch: 28 × 16, a 12 pt knob 2 in from the track's edge.
@@ -229,7 +229,7 @@ enum Sheet {
     static let switchHeight: CGFloat = 20 // metric: sheet.switchHeight
     static let switchKnob: CGFloat = 16 // metric: sheet.switchKnob
     /// A section's panel (3.0): its corners, and how far its rows are set in from its edges (their hairlines too).
-    static let panelRadius: CGFloat = 12 // metric: sheet.panelRadius
+    static let panelRadius: CGFloat = 6 // metric: sheet.panelRadius
     static let panelInset: CGFloat = 20 // metric: sheet.panelInset
 }
 
@@ -393,11 +393,11 @@ enum Space {
 enum Radius {
     static let control: CGFloat = 6 // metric: radius.control
     static let keycap: CGFloat = 7 // metric: radius.keycap
-    static let banner: CGFloat = 12 // metric: radius.banner
+    static let banner: CGFloat = 6 // metric: radius.banner
     /// A card's corners (WO-32): every settings card, Home's and History's, the same on Windows (`Radius.Group`).
-    static let card: CGFloat = 12 // metric: radius.card
+    static let card: CGFloat = 6 // metric: radius.card
     /// A small neutral tile's corners (a chip's, the vocabulary's add field); since round 9 a row's icon has no tile.
-    static let tile: CGFloat = 7 // metric: radius.tile
+    static let tile: CGFloat = 4 // metric: radius.tile
     /// The sidebar's 20 pt `HueTile` (macOS only: Windows' navigation colours its glyph, with no tile).
     static let hueTileSmall: CGFloat = 5 // metric: radius.hueTileSmall
     /// A `KeyCapLarge`, the 72 × 64 keys of the Shortcut page's picker and the onboarding.
@@ -715,28 +715,22 @@ extension View {
     }
 }
 
-/// What a card is drawn on (4.0): its fill, standing off the page by light alone: `shadow.card` and half a point of
-/// `card.lift` round it in Light mode, one point of it in Dark. No outline, but under Increase Contrast, where it has one.
+/// What a card is drawn on (4.3): its fill inside a 1 px `sheet.panelBorder` hairline, flat, with no shadow or lift.
+/// Under Increase Contrast the line is `sheet.secondary`.
 ///
 ///     content.background { CardSurface() }                                  // a panel of a settings page
 ///     content.background { CardSurface(fill: Surface.card) }                // a card on Home
 struct CardSurface: View {
     var fill: Color = Sheet.panel
     var radius: CGFloat = Sheet.panelRadius
-    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
-        let edge: CGFloat = colorScheme == .dark ? 1 : 0.5
-        ZStack {
-            shape.inset(by: -edge).fill(Sheet.lift)
-            // Black at 5 %, 1 pt down, a 3 pt blur (a radius of 1.5); clear in Dark mode.
-            shape.fill(fill).shadow(color: Surface.shadow, radius: 1.5, x: 0, y: 1)
-            if contrast == .increased { shape.strokeBorder(Sheet.secondary, lineWidth: 1) }
-        }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
+        shape.fill(fill)
+            .overlay(shape.strokeBorder(contrast == .increased ? Sheet.secondary : Sheet.panelBorder, lineWidth: 1))
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 }
 

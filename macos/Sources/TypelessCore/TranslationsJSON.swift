@@ -617,6 +617,15 @@ extension Translations {
     "fr": "Aucune clé API pour {0}",
     "de": "Kein API-Schlüssel für {0}"
   },
+  "No {0} key": {
+    "ja": "{0} のキー未設定",
+    "ko": "{0} 키 없음",
+    "es": "Sin clave de {0}",
+    "pt": "Sem chave da {0}",
+    "ru": "Нет ключа {0}",
+    "fr": "Pas de clé {0}",
+    "de": "Kein {0}-Schlüssel"
+  },
   "Accessibility permission needed": {
     "ja": "アクセシビリティの許可が必要です",
     "ko": "손쉬운 사용 권한 필요",

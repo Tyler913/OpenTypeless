@@ -25,8 +25,8 @@ struct ModelFlow<Speech: View, CleanUp: View>: View {
     }
 }
 
-/// A step as a row: its name, then its model and provider in the secondary colour, a warning sign while the provider has
-/// no key, and Change. What search calls Model in the step's section lands here.
+/// A step as a row: its name, then its model and provider in the secondary colour, "Needs a key" while the provider has
+/// none, and Change. What search calls Model in the step's section lands here.
 struct FlowCard<Trailing: View>: View {
     /// The step's section in the settings index, and the row in it; nil: nothing lands here.
     let section: String
@@ -50,22 +50,21 @@ struct FlowCard<Trailing: View>: View {
                 .foregroundStyle(Sheet.primary)
                 .lineLimit(1)
                 .fixedSize()
-            HStack(spacing: Space.xs) {
-                if missingKey {
-                    Image(systemName: "exclamationmark.triangle.fill")
-                        .font(.icon(IconSize.small))
-                        .foregroundStyle(Brand.warning)
-                        .help(L("需要 Key", "Needs a key"))
-                        .accessibilityLabel(L("需要 Key", "Needs a key"))
-                }
-                Text(detail.isEmpty ? name : "\(name)\u{00A0}· \(detail)")
+            Text(detail.isEmpty ? name : "\(name)\u{00A0}· \(detail)")
+                .textStyle(.detail)
+                .foregroundStyle(Sheet.secondary)
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .help([name, help].compactMap { $0 }.joined(separator: "\n\n"))
+            if missingKey {
+                // Plain words before Change (4.4b: was a warning sign on each row, under the banner's own).
+                Text(L("需要 Key", "Needs a key"))
                     .textStyle(.detail)
                     .foregroundStyle(Sheet.secondary)
                     .lineLimit(1)
-                    .truncationMode(.middle)
+                    .fixedSize()
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .help([name, help].compactMap { $0 }.joined(separator: "\n\n"))
             trailing.fixedSize()
         }
         .padding(.vertical, Space.s)

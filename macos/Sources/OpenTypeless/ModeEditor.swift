@@ -158,7 +158,7 @@ struct ModeEditor<Key: View, KeyProblem: View>: View {
     private func instructionCard(problem: CustomModes.Problem?) -> some View {
         ModePaneCard(title: L("指令", "Instruction")) {
             HStack(spacing: Space.l) {
-                Button(ModeExamplesText.link(mode.examples?.count ?? 0) + " ›") { self.showsExamples.toggle() }
+                Button(ModeExamplesText.link(mode.examples?.count ?? 0)) { self.showsExamples.toggle() }
                     .help(ModeExamplesText.help)
                     .accessibilityValue(showsExamples ? L("已展开", "Expanded") : L("已收起", "Collapsed"))
                 // Who is speaking, which the instruction can call for (WO-186).
@@ -385,7 +385,7 @@ private struct ModeAppsRow: View {
                         ModeAppChip(name: app.name) { self.remove(app.id) }
                     }
                     if shown.more > 0 {
-                        Button(L("还有 \(shown.more) 个", "and \(shown.more) more") + " ›", action: openApps)
+                        Button(L("还有 \(shown.more) 个", "and \(shown.more) more"), action: openApps)
                             .buttonStyle(SheetLinkButtonStyle(style: .body))
                     }
                 }

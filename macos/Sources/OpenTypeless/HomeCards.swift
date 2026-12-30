@@ -119,7 +119,7 @@ struct RecentCard: View {
     var body: some View {
         HomeSection(title: L("最近", "Recent")) {
             Button(action: openHistory) { Text(SettingsPage.history.title) }
-                .buttonStyle(SheetLinkButtonStyle(glyph: "chevron.right"))
+                .buttonStyle(SheetLinkButtonStyle())
         } content: {
             ForEach(Array(records.enumerated()), id: \.element.id) { index, record in
                 SheetHairline().padding(.horizontal, HomeCardMetrics.rowInset)

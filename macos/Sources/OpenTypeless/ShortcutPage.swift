@@ -1083,7 +1083,7 @@ struct ShortcutPage: View {
             RunsRow { modelRow(L("整理模型", "Clean-up model"), isAsked: settings.polishStrength != .off) }
             RunsRow(wide: true) {
                 HStack(spacing: 0) {
-                    Button(L("偏好与风格", "Preferences and style") + " ›") { self.navigation.page = .you }
+                    Button(L("偏好与风格", "Preferences and style")) { self.navigation.page = .you }
                         .buttonStyle(SheetLinkButtonStyle())
                     Spacer(minLength: 0)
                 }
@@ -1099,7 +1099,7 @@ struct ShortcutPage: View {
         let model = ModelsPage.shortName(settings.polishModel, provider)
         let line = isAsked ? model + L("（", " (") + provider.displayName + L("）", ")") : L("关闭整理时不使用", "Not used while clean-up is off")
         return CardRow(title: title, subtitle: line, detailBelow: true) {
-            Button(SettingsPage.ai.title + " ›") {
+            Button(SettingsPage.ai.title) {
                 self.navigation.land(on: SettingsAnchor(page: .ai, section: ModelsPage.cleanUpTitle, row: ModelsPage.modelTitle))
             }
             .buttonStyle(SheetLinkButtonStyle())
@@ -1146,10 +1146,10 @@ struct ShortcutPage: View {
         let who = [about.name, about.work].filter { !$0.isEmpty }.joined(separator: ListLine.itemSeparator)
         let value = !who.isEmpty ? who : about.signs ? L("已填写", "Filled in") : L("填写名字", "Add a name")
         return Button { self.navigation.land(on: AboutMeText.anchor) } label: {
-            Text(value + " ›")
+            Text(value)
                 .lineLimit(1)
                 .truncationMode(.middle)
-                .fitProbe(value + " ›", .detail, expected: !who.isEmpty)
+                .fitProbe(value, .detail, expected: !who.isEmpty)
         }
         .buttonStyle(SheetLinkButtonStyle())
         .frame(maxWidth: 160, alignment: .trailing)

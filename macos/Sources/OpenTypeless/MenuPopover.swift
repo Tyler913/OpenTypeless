@@ -185,16 +185,16 @@ struct MenuPopoverView: View {
         }
     }
 
-    /// "New mode ›" on its own quiet line, in the secondary colour with no fill until the pointer is over it.
+    /// "New mode" on its own quiet line (4.8: no chevron), in the secondary colour with no fill until the pointer is over it.
     private var newModeLine: some View {
         let title = L("新建模式", "New mode")
         return Button { openLanded(Self.yourModesAnchor) } label: {
             HStack(spacing: 0) {
-                Text(title + "\u{00A0}›")
+                Text(title)
                     .textStyle(.caption)
                     .foregroundStyle(Sheet.secondary)
                     .lineLimit(1)
-                    .fitProbe(title + "\u{00A0}›", .caption)
+                    .fitProbe(title, .caption)
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, Space.s) // the rows' own inset
@@ -845,10 +845,10 @@ private struct YourModesList: View {
             .accessibilityHidden(true)
     }
 
-    /// "All modes ›", at the rows' text edge: a click to Modes › Modes.
+    /// "All modes", at the rows' text edge (4.8: no chevron): a click to Modes › Modes.
     private var allButton: some View {
         let title = L("全部模式", "All modes")
-        let text = title + "\u{00A0}›"
+        let text = title
         return Button { self.open(nil) } label: {
             HStack(spacing: Space.s) {
                 MenuCheck(isOn: false) // at the names' edge

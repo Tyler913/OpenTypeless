@@ -972,21 +972,9 @@ public sealed class HomePage : PageBase
     private Border Recent()
     {
         var records = _history.Records.Where(r => r.OutputText.Length > 0).Take(RecentRows).ToList();
-        var chevron = Ui.Icon(Glyphs.ChevronRight, IconSize.Small, Ui.Secondary);
-        chevron.VerticalAlignment = VerticalAlignment.Center;
-        var all = new HyperlinkButton
-        {
-            // Its hover reaches past the text on both sides; the "›" ends where the rows do.
-            Padding = new Thickness(Space.S, Space.XS, Space.S, Space.XS),
-            Margin = new Thickness(0, 0, -Space.S, 0),
-            Content = new StackPanel
-            {
-                Orientation = Orientation.Horizontal, Spacing = Space.XS,
-                Children = { Ui.Text(SettingsPage.History.Title(), TextRole.Body, foreground: Ui.Secondary), chevron },
-            },
-        };
+        // 4.8: the shared plain link, no "›" (it read as a web link), as macOS' SheetLinkButtonStyle.
+        var all = Sheet.Link(SettingsPage.History.Title(), () => _window.Navigate(SettingsPage.History));
         AutomationProperties.SetName(all, SettingsPage.History.Title());
-        all.Click += (_, _) => _window.Navigate(SettingsPage.History);
 
         FrameworkElement list;
         if (records.Count == 0)

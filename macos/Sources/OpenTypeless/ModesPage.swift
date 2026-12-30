@@ -448,7 +448,7 @@ struct AskedLatelyCard: View {
 
     private func asked<Rows: View>(@ViewBuilder rows: () -> Rows) -> some View {
         ModePaneCard(title: L("最近的提问", "Recent questions")) {
-            Button(SettingsPage.history.title + " ›", action: openHistory)
+            Button(SettingsPage.history.title, action: openHistory)
                 .buttonStyle(SheetLinkButtonStyle())
                 .frame(height: Space.l)
         } content: {

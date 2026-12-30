@@ -816,11 +816,11 @@ public sealed class PopoverWindow : Window
         };
     }
 
-    /// <summary>"New mode ›" on its own quiet line, in the secondary colour with no fill until the pointer is over it.</summary>
+    /// <summary>"New mode" (4.8: no chevron) on its own quiet line, in the secondary colour with no fill until the pointer is over it.</summary>
     private Button NewModeLine()
     {
         var title = L("新建模式", "New mode");
-        var line = ListRowButton(Ui.Text(title + "\u00A0›", TextRole.Caption, Ui.Secondary));
+        var line = ListRowButton(Ui.Text(title, TextRole.Caption, Ui.Secondary));
         line.Padding = new Thickness(Space.S, Space.XS, Space.S, Space.XS); // the rows' own inset
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(line, title);
         ToolTipService.SetToolTip(line, L("在「模式」里设置", "Set in Modes"));
@@ -931,9 +931,9 @@ public sealed class PopoverWindow : Window
         }
         if (moreRows > 0)
         {
-            // "All modes ›", at the rows' text edge.
+            // "All modes", at the names' edge (4.8: no chevron).
             var moreLabel = L("全部模式", "All modes");
-            var moreText = Ui.Text(moreLabel + "\u00A0›", TextRole.Caption, Ui.Secondary);
+            var moreText = Ui.Text(moreLabel, TextRole.Caption, Ui.Secondary);
             moreText.TextTrimming = TextTrimming.CharacterEllipsis;
             moreText.VerticalAlignment = VerticalAlignment.Center;
             var moreGrid = ListRowGrid(checks: true);

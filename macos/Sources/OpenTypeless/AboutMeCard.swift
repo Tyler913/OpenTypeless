@@ -85,7 +85,8 @@ private struct YouHeading<Control: View>: View {
         if hidden {
             Color.clear
                 .frame(maxWidth: .infinity)
-                .frame(height: Space.m)
+                // Round 10: as far under the label as the vocabulary's field stands under its own (`VocabularyList`).
+                .frame(height: Space.s)
                 .accessibilityHidden(true)
                 .modifier(LandingTarget(landing: landsHere ? landing : nil, scrollID: scrollID))
         } else {

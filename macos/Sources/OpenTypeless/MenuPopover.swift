@@ -168,7 +168,7 @@ struct MenuPopoverView: View {
         if count == 0 {
             newModeLine
         } else if rows.isEmpty {
-            PanelSwitchRow(title: title, value: L("在「模式」里设置", "Set in Modes"), switches: false) {
+            PanelSwitchRow(title: title, value: L("在「模式」里设置", "Set in Modes"), switches: false, checks: false) {
                 openLanded(Self.yourModesAnchor)
             }
         } else {
@@ -424,7 +424,8 @@ struct MenuPopoverView: View {
     }
 
     private func bandRow(words: Bool) -> some View {
-        HStack(spacing: Space.xs) {
+        // 4.8: no gap between buttons, so the words stand 16 pt apart (each pads 8 pt a side), secondary, as a menu's footer.
+        HStack(spacing: 0) {
             BandButton(symbol: "clock", title: L("历史", "History"), label: words ? L("历史", "History") : nil) {
                 openSettings(.history)
             }
@@ -497,8 +498,8 @@ enum PanelMetrics {
     static let bandButton: CGFloat = 32
     /// A worded command's height (4.7), a menu item's.
     static let wordButton: CGFloat = 24
-    /// The check column at a mode row's end (4.4b), the names at the panel's own margin as Clean-up's.
-    static let checkColumn: CGFloat = IconSize.small
+    /// The leading check column of a mode or switch row (4.8), as a menu's.
+    static let checkColumn: CGFloat = 16
     static let recentRows = 3
 }
 
@@ -771,8 +772,8 @@ private struct PanelModeRow: Identifiable {
 /// The panel's Your modes section with modes on (WO-154): "Your modes (3)" as plain words (a click opens Modes › Modes), at
 /// its end "Runs in Mail" when the app in front runs a mode ("In Mail: Email reply" under it when that mode has no row here),
 /// then one row a mode: its name and its keys (or "Not set"). Each row is a click to that mode's row in Modes; at most
-/// `PanelModeList.most`, with "All modes ›" under them when there are more (WO-193). 4.7: the row of the mode the app in front
-/// runs has a check at its end, as a menu marks its item.
+/// `PanelModeList.most`, with "All modes ›" under them when there are more (WO-193). 4.8: the row of the mode the app in front
+/// runs has a check in a leading column, as a menu marks its item.
 private struct YourModesList: View {
     let title: String
     let rows: [PanelModeRow]
@@ -850,6 +851,7 @@ private struct YourModesList: View {
         let text = title + "\u{00A0}›"
         return Button { self.open(nil) } label: {
             HStack(spacing: Space.s) {
+                MenuCheck(isOn: false) // at the names' edge
                 Text(text)
                     .textStyle(.caption)
                     .foregroundStyle(Sheet.secondary)
@@ -874,6 +876,8 @@ private struct YourModesList: View {
         let runsHere = L("在「\(app)」里运行", "Runs in \(app)")
         return Button { self.open(mode) } label: {
             HStack(spacing: Space.s) {
+                // 4.8: the check in a leading column, as a menu marks its item; the keys stay at the end.
+                MenuCheck(isOn: isMarked)
                 // Whole, on up to two lines: a name is at most 24 characters (`CustomModes.nameLimit`).
                 Text(mode.name)
                     .textStyle(.body)
@@ -896,13 +900,6 @@ private struct YourModesList: View {
                         .lineLimit(1)
                         .fixedSize()
                 }
-                // 4.7: the mode the app in front runs has a check at the end, as a menu marks its item (was a dot before the name).
-                Image(systemName: "checkmark")
-                    .font(.icon(IconSize.small, weight: .semibold))
-                    .foregroundStyle(Sheet.accent)
-                    .frame(width: PanelMetrics.checkColumn)
-                    .opacity(isMarked ? 1 : 0)
-                    .accessibilityHidden(true)
             }
             .padding(.horizontal, Space.s)
             .padding(.vertical, Space.xs)
@@ -917,7 +914,7 @@ private struct YourModesList: View {
 }
 
 /// A row of the panel's modes (4.4, in place of round 9's tiles): the name, and at its end one secondary word, the state
-/// or the keys. A switch that's on has a check at its end in the accent; a click switches it,
+/// or the keys. A switch that's on has a check in the leading column in the accent; a click switches it,
 /// or for an action (Ask) runs it.
 private struct PanelSwitchRow: View {
     let title: String
@@ -927,11 +924,15 @@ private struct PanelSwitchRow: View {
     var switches = true
     /// The tooltip, where the row says less.
     var help: String? = nil
+    /// Whether it has the leading check column (the Custom modes count row, a heading, has none).
+    var checks = true
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             HStack(spacing: Space.s) {
+                // 4.8: the check in a leading column, as a menu's (round 10 judge); the value stays right-aligned.
+                if checks { MenuCheck(isOn: isOn) }
                 Text(title)
                     .textStyle(.body)
                     .foregroundStyle(.primary)
@@ -946,13 +947,6 @@ private struct PanelSwitchRow: View {
                     .lineLimit(1)
                     .truncationMode(.middle)
                     .fitProbe(value, .caption)
-                // The check at the row's end (4.4b: it stood before the name, an empty column on every row that's off).
-                Image(systemName: "checkmark")
-                    .font(.icon(IconSize.small, weight: .semibold))
-                    .foregroundStyle(Sheet.accent)
-                    .frame(width: PanelMetrics.checkColumn)
-                    .opacity(isOn ? 1 : 0)
-                    .accessibilityHidden(true)
             }
             .padding(.horizontal, Space.s)
             .padding(.vertical, Space.xs)
@@ -965,6 +959,20 @@ private struct PanelSwitchRow: View {
         .accessibilityHint(help ?? "")
         .accessibilityAddTraits(isOn ? .isSelected : [])
         .help(help ?? value)
+    }
+}
+
+/// A menu's leading check column: the check where `isOn`, else empty room so the names line up.
+private struct MenuCheck: View {
+    let isOn: Bool
+
+    var body: some View {
+        Image(systemName: "checkmark")
+            .font(.icon(IconSize.small, weight: .semibold))
+            .foregroundStyle(Sheet.accent)
+            .frame(width: PanelMetrics.checkColumn, alignment: .leading)
+            .opacity(isOn ? 1 : 0)
+            .accessibilityHidden(true)
     }
 }
 

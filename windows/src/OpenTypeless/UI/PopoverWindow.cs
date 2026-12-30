@@ -689,7 +689,7 @@ public sealed class PopoverWindow : Window
     /// <summary>
     /// The four actions as rows, in Home's order (<see cref="HomePage.PanelModes"/>, WO-106: one list for both): Ask, which
     /// asks or lands on its key, and Edit selection, Translate and Live preview, which switch on and off with a click (4.4:
-    /// was a grid of tiles). A row that's on has a check before its name, as a menu's item does; at its end its keys, or
+    /// was a grid of tiles). A row that's on has a check in a leading column, as a menu's item does; at its end its keys, or
     /// On or Off. As on macOS.
     /// </summary>
     private FrameworkElement Modes()
@@ -713,7 +713,7 @@ public sealed class PopoverWindow : Window
         if (modeCount == 0) return NewModeLine();
         if (listed.Count == 0)
         {
-            var countRow = ModeRow(yoursTitle, L("在「模式」里设置", "Set in Modes"), false, toggles: false);
+            var countRow = ModeRow(yoursTitle, L("在「模式」里设置", "Set in Modes"), false, toggles: false, checks: false);
             countRow.Click += (_, _) =>
             {
                 Dismiss();
@@ -851,8 +851,8 @@ public sealed class PopoverWindow : Window
     /// when that mode has no row here), then one row a mode, in the speaker's order: its name on up to two lines, and its keys
     /// (or "Not set"), a click opening the mode's page in Modes. At most <see cref="PanelModeList.Most"/> rows; with more
     /// modes, "All modes ›" under them landing on Modes › Modes, as the title does (WO-193). 4.7: no pencil before the title,
-    /// no bullet before "Runs in", and the row of the mode the app in front runs has a check at its end, as a menu marks its
-    /// item (WO-160 had a dot before the name). As macOS' YourModesList.
+    /// no bullet before "Runs in", and the row of the mode the app in front runs has a check in a leading column (4.8), as a
+    /// menu marks its item. As macOS' YourModesList.
     /// </summary>
     private FrameworkElement YourModesList(string title, List<CustomMode> listed)
     {
@@ -861,7 +861,7 @@ public sealed class PopoverWindow : Window
         var heading = Ui.Text(title, TextRole.Body);
         heading.TextTrimming = TextTrimming.CharacterEllipsis;
         heading.VerticalAlignment = VerticalAlignment.Center;
-        var headingRow = ListRowGrid();
+        var headingRow = ListRowGrid(checks: false);
         headingRow.Children.Add(heading);
         var frontMode = FrontMode();
         var (shownRows, moreRows) = PanelModeList.Shown(listed.Count);
@@ -870,7 +870,6 @@ public sealed class PopoverWindow : Window
         {
             var legend = FrontLegend(frontMode!.AppName);
             Grid.SetColumn(legend, 1);
-            Grid.SetColumnSpan(legend, 2);
             headingRow.Children.Add(legend);
         }
         var header = ListRowButton(headingRow);
@@ -908,17 +907,13 @@ public sealed class PopoverWindow : Window
                 ? Ui.Text(string.Join("+", keys), TextRole.Caption, Ui.Secondary)
                 : Ui.Text(L("未设置", "Not set"), TextRole.Caption, Ui.Secondary);
             trailing.VerticalAlignment = VerticalAlignment.Center;
-            // The check at the row's end for the mode the app in front runs, as the switches' rows above.
-            var check = Ui.Icon(Glyphs.CheckMark, IconSize.Small, Brand.InkBrush);
-            check.VerticalAlignment = VerticalAlignment.Center;
-            check.Opacity = isMarked ? 1 : 0;
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(check, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
-            var rowGrid = ListRowGrid();
+            // 4.8: the check in a leading column for the mode the app in front runs, as a menu's; the keys stay at the end.
+            var rowGrid = ListRowGrid(checks: true);
+            rowGrid.Children.Add(MenuCheck(isMarked));
+            Grid.SetColumn(name, 1);
             rowGrid.Children.Add(name);
-            Grid.SetColumn(trailing, 1);
+            Grid.SetColumn(trailing, 2);
             rowGrid.Children.Add(trailing);
-            Grid.SetColumn(check, 2);
-            rowGrid.Children.Add(check);
             var row = ListRowButton(rowGrid);
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(row, mode.Name);
             var keyText = keys is not null ? string.Join(" + ", keys) : L("未设置", "Not set");
@@ -941,8 +936,9 @@ public sealed class PopoverWindow : Window
             var moreText = Ui.Text(moreLabel + "\u00A0›", TextRole.Caption, Ui.Secondary);
             moreText.TextTrimming = TextTrimming.CharacterEllipsis;
             moreText.VerticalAlignment = VerticalAlignment.Center;
-            var moreGrid = ListRowGrid();
-            Grid.SetColumnSpan(moreText, 3);
+            var moreGrid = ListRowGrid(checks: true);
+            Grid.SetColumn(moreText, 1);
+            Grid.SetColumnSpan(moreText, 2);
             moreGrid.Children.Add(moreText);
             var moreRow = ListRowButton(moreGrid);
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(moreRow, moreLabel);
@@ -975,14 +971,31 @@ public sealed class PopoverWindow : Window
         return text;
     }
 
-    /// <summary>A row of the Your modes list: the text, the keys, and the check's column (as <see cref="ModeRow"/>).</summary>
-    private static Grid ListRowGrid()
+    /// <summary>The leading check column's width (4.8), a menu's; as macOS' <c>PanelMetrics.checkColumn</c>.</summary>
+    private const double CheckColumn = 16;
+
+    /// <summary>
+    /// A row of the panel's lists: with <paramref name="checks"/>, the leading check column (column 0), the text (1) and the
+    /// keys or value (2); without, the text (0) and its end (1). As <see cref="ModeRow"/>.
+    /// </summary>
+    private static Grid ListRowGrid(bool checks)
     {
         var grid = new Grid { ColumnSpacing = Space.S };
+        if (checks) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(CheckColumn) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(IconSize.Small) });
         return grid;
+    }
+
+    /// <summary>A menu's leading check: the check where <paramref name="isOn"/>, else empty room so the names line up.</summary>
+    private static FrameworkElement MenuCheck(bool isOn)
+    {
+        var check = Ui.Icon(Glyphs.CheckMark, IconSize.Small, Brand.InkBrush);
+        check.VerticalAlignment = VerticalAlignment.Center;
+        check.HorizontalAlignment = HorizontalAlignment.Left;
+        check.Opacity = isOn ? 1 : 0;
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(check, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+        return check;
     }
 
     /// <summary>A row of the Your modes list as a button with no fill until the pointer is over it, as Recent's rows.</summary>
@@ -1020,33 +1033,30 @@ public sealed class PopoverWindow : Window
 
     /// <summary>
     /// A row of the panel's modes (4.4, in place of round 9's tiles): the name, and at its end one secondary word, the state
-    /// or the keys. A switch that's on has a check at its end in ink. Narrator reads the title,
+    /// or the keys. A switch that's on has a check in the leading column in ink. Narrator reads the title,
     /// then On or Off (or, for an action, its keys).
     /// </summary>
-    private static Button ModeRow(string title, string value, bool isOn, bool toggles = true, string? help = null)
+    private static Button ModeRow(string title, string value, bool isOn, bool toggles = true, string? help = null, bool checks = true)
     {
-        // The name at the panel's margin, as Clean-up's; the check at the row's end (4.4b: it stood before the name, an
-        // empty column on every row that's off). As on macOS.
-        var grid = new Grid { ColumnSpacing = Space.S };
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(IconSize.Small) });
+        // 4.8: the check in a leading column, as a menu's (round 10 judge); the value stays right-aligned. As on macOS.
+        var grid = ListRowGrid(checks);
+        var first = 0;
+        if (checks)
+        {
+            grid.Children.Add(MenuCheck(isOn));
+            first = 1;
+        }
         var name = Ui.Text(title, TextRole.Body, wrap: true);
         name.MaxLines = 2;
         name.TextTrimming = TextTrimming.CharacterEllipsis;
         name.VerticalAlignment = VerticalAlignment.Center;
+        Grid.SetColumn(name, first);
         grid.Children.Add(name);
         var state = Ui.Text(value, TextRole.Caption, Ui.Secondary);
         state.TextTrimming = TextTrimming.CharacterEllipsis;
         state.VerticalAlignment = VerticalAlignment.Center;
-        Grid.SetColumn(state, 1);
+        Grid.SetColumn(state, first + 1);
         grid.Children.Add(state);
-        var check = Ui.Icon(Glyphs.CheckMark, IconSize.Small, Brand.InkBrush);
-        check.VerticalAlignment = VerticalAlignment.Center;
-        check.Opacity = isOn ? 1 : 0;
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(check, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
-        Grid.SetColumn(check, 2);
-        grid.Children.Add(check);
         var button = ListRowButton(grid);
         button.MinHeight = 28;
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, title);
@@ -1345,14 +1355,14 @@ public sealed class PopoverWindow : Window
             probe.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
             total += Math.Ceiling(probe.DesiredSize.Width) + 2 * Space.S;
         }
-        // The grid's six gaps, the divider with its margins, and room between the two groups.
-        total += 6 * Space.XS + 1 + 2 * Space.XS + Space.S;
+        // Room between the two groups (4.8: no gaps between the buttons, nor a divider).
+        total += Space.S;
         return total <= WidthDips - 2 * Space.S;
     }
 
     /// <summary>
     /// The commands along the bottom (round 9, the same on both platforms): History, Scratchpad, Paste last dictation and
-    /// Undo last insertion together at the start, Quit alone at the end past a divider (Settings moved to the header). 4.7:
+    /// Undo last insertion together at the start, Quit alone at the end (Settings moved to the header). 4.7:
     /// short words, as a menu's footer has them (five bare glyphs with a power button read as generated), or the glyphs where
     /// <paramref name="words"/> is false. Each is named in full by its tooltip, with its shortcut when it has one, and for
     /// Narrator; the tray icon's menu still lists them by name.
@@ -1360,12 +1370,12 @@ public sealed class PopoverWindow : Window
     private FrameworkElement Band(bool words)
     {
         var labels = BandWords;
-        var grid = new Grid { ColumnSpacing = Space.XS };
+        // 4.8: no gap between buttons, so the words stand 16 px apart (each pads 8 a side), secondary, as a menu's footer.
+        var grid = new Grid { ColumnSpacing = 0 };
         // Ask is a tile of the modes now (WO-98), above the switches.
         const int leading = 4;
         for (var i = 0; i < leading; i++) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
         var history = BandCommand(Glyphs.History, L("历史", "History"), label: words ? labels[0] : null);
@@ -1416,18 +1426,8 @@ public sealed class PopoverWindow : Window
             Grid.SetColumn(start[i], i);
             grid.Children.Add(start[i]);
         }
-        // Quit stands apart: a hairline divider before it.
-        var divider = new Border
-        {
-            Width = 1,
-            Height = Space.L,
-            Background = Palette.Theme("DividerStrokeColorDefaultBrush"),
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(Space.XS, 0, Space.XS, 0),
-        };
-        Grid.SetColumn(divider, leading + 1);
-        grid.Children.Add(divider);
-        Grid.SetColumn(quit, leading + 2);
+        // Quit alone at the end, as on macOS (4.8: no divider before it).
+        Grid.SetColumn(quit, leading + 1);
         grid.Children.Add(quit);
         return grid;
     }

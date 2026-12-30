@@ -4,7 +4,7 @@ using System.Text.Json.Nodes;
 namespace TypelessCore.Tests;
 
 /// <summary>Words' stage (WO-218); the same cases on macOS.</summary>
-public class WordSampleTests
+public class WordSampleTests : EnglishUi
 {
     /// <summary>testdata/word-sample-cases.json, shared with the macOS tests.</summary>
     private static JsonNode Cases([CallerFilePath] string source = "") =>

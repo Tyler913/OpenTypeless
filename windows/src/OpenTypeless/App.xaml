@@ -26,14 +26,14 @@
 
                     <!-- The quiet sheet (round 11, UI/DesignSystem.cs `Sheet`): the settings pages' colours. -->
                     <SolidColorBrush x:Key="SheetPageBrush" Color="#F6F6F5" />
-                    <SolidColorBrush x:Key="SheetHairlineBrush" Color="#EDEDEA" />
+                    <SolidColorBrush x:Key="SheetHairlineBrush" Color="#E5E5E2" />
                     <SolidColorBrush x:Key="SheetPrimaryBrush" Color="#1C1C1C" />
                     <SolidColorBrush x:Key="SheetSecondaryBrush" Color="#626262" />
                     <SolidColorBrush x:Key="SheetControlFillBrush" Color="#F8F8F7" />
                     <SolidColorBrush x:Key="SheetControlFillHoverBrush" Color="#EEEEEC" />
                     <SolidColorBrush x:Key="SheetSwitchOffBrush" Color="#DCDCD9" />
                     <SolidColorBrush x:Key="SheetSwitchOffKnobBrush" Color="#FFFFFF" />
-                    <SolidColorBrush x:Key="SheetPanelBrush" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="SheetPanelBrush" Color="#F6F6F5" />
                     <SolidColorBrush x:Key="SheetPanelBorderBrush" Color="#E2E2DF" />
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="Dark">
@@ -52,7 +52,7 @@
                     <SolidColorBrush x:Key="SheetControlFillHoverBrush" Color="#2E2E2E" />
                     <SolidColorBrush x:Key="SheetSwitchOffBrush" Color="#3A3A3A" />
                     <SolidColorBrush x:Key="SheetSwitchOffKnobBrush" Color="#9A9A9A" />
-                    <SolidColorBrush x:Key="SheetPanelBrush" Color="#1F1F1F" />
+                    <SolidColorBrush x:Key="SheetPanelBrush" Color="#19191A" />
                     <SolidColorBrush x:Key="SheetPanelBorderBrush" Color="#303030" />
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>

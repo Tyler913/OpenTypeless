@@ -229,10 +229,11 @@ public static class Sheet
     /// <summary>The page behind the sections.</summary>
     public static readonly (uint Light, uint Dark) Page = (0xF6F6F5, 0x19191A); // token: sheet.page
     /// <summary>A section's panel (3.0): the rounded group its rows stand in, a step off the page, with a 1 px edge.</summary>
-    public static readonly (uint Light, uint Dark) Panel = (0xFFFFFF, 0x1F1F1F); // token: sheet.panel
+    /// <remarks>4.3: the page itself, held by <see cref="PanelBorder"/> alone.</remarks>
+    public static readonly (uint Light, uint Dark) Panel = (0xF6F6F5, 0x19191A); // token: sheet.panel
     public static readonly (uint Light, uint Dark) PanelBorder = (0xE2E2DF, 0x303030); // token: sheet.panelBorder
     /// <summary>The 1 px line on top of every row (and under a section's label, the first row's line).</summary>
-    public static readonly (uint Light, uint Dark) Hairline = (0xEDEDEA, 0x2B2B2B); // token: sheet.hairline
+    public static readonly (uint Light, uint Dark) Hairline = (0xE5E5E2, 0x2B2B2B); // token: sheet.hairline
     /// <summary>A row's title, a control's value.</summary>
     public static readonly (uint Light, uint Dark) Primary = (0x1C1C1C, 0xEDEDED); // token: sheet.primary
     /// <summary>A section's label, a row's description, a status value ("✓ Allowed"), a link-like action: at least 4.5:1 on every
@@ -1305,8 +1306,9 @@ public static class Card
     /// <summary>A card. <paramref name="large"/> is kept for the pages that ask for it; every card now has the same corners.</summary>
     public static Border Make(UIElement? child = null, bool large = false) => new()
     {
-        Background = Palette.Theme("CardBackgroundFillColorDefaultBrush"),
-        BorderBrush = Palette.Theme("CardStrokeColorDefaultBrush"),
+        // 4.3: no fill of its own, the page through it, held by the sheet's panel line (high contrast: the system's).
+        Background = Brand.HighContrast ? Palette.Theme("CardBackgroundFillColorDefaultBrush") : new SolidColorBrush(Colors.Transparent),
+        BorderBrush = Brand.HighContrast ? Palette.Theme("CardStrokeColorDefaultBrush") : Sheet.PanelBorderBrush,
         BorderThickness = new Thickness(1),
         CornerRadius = LargeRadius,
         Child = child,

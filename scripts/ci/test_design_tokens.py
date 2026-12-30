@@ -840,14 +840,16 @@ class RepositoryTokens(unittest.TestCase):
         self.assertLessEqual(contrast(sidebar[0], canvas[0]), 1.06,
                              f"Light: the sidebar #{sidebar[0]:06X} should be a single step under the canvas #{canvas[0]:06X}")
 
-    def test_macos_cards_stand_off_the_canvas(self):
-        # Round 9: a raised white card on a grey canvas in Light mode (Windows' own look), a lighter card in Dark.
-        canvas, card = self.swift["surface.canvas"][0], self.swift["surface.card"][0]
-        for mode in (0, 1):
-            self.assertGreater(luminance(card[mode]), luminance(canvas[mode]),
-                               f"the card #{card[mode]:06X} should be lighter than the canvas #{canvas[mode]:06X}")
-        self.assertEqual(0xFFFFFF, card[0], "surface.card in Light should be white")
-        # 4.3: cards are flat, held by a hairline (`sheet.panelBorder`), not a lift shadow (an aesthetic rule, not contrast).
+    def test_cards_and_panels_are_the_page(self):
+        # 4.3 (an aesthetic rule; round 9 had a raised white card): a card or a panel is the ground it stands on, within
+        # 2 %, held by its hairline (`sheet.panelBorder`), with no lift shadow. Text on them is checked as on the page.
+        for card, ground in (("surface.card", "surface.canvas"), ("sheet.panel", "sheet.page")):
+            for tokens in (self.swift, self.cs) if card.startswith("sheet.") else (self.swift,):
+                for mode in (0, 1):
+                    a, b = tokens[card][0][mode], tokens[ground][0][mode]
+                    self.assertLessEqual(contrast(a, b), 1.02, f"{card} #{a:06X} should be {ground} #{b:06X}")
+                    border = tokens["sheet.panelBorder"][0][mode]
+                    self.assertGreaterEqual(contrast(border, a), 1.1, f"sheet.panelBorder #{border:06X} on {card} #{a:06X}")
         self.assertEqual((0.0, 0.0), self.swift["shadow.card"][1], "shadow.card: none in either mode")
 
     def test_both_platforms_have_the_same_values(self):

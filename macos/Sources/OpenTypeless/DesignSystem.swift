@@ -140,7 +140,8 @@ enum HueGlyph {
 /// where the system's card brushes on Mica already do this.
 enum Surface {
     static let canvas = Color.dynamic(light: 0xF6F6F7, dark: 0x1C1C1E) // token: surface.canvas
-    static let card = Color.dynamic(light: 0xFFFFFF, dark: 0x2A2A2D) // token: surface.card
+    // 4.3: the canvas itself; a card is only its hairline.
+    static let card = Color.dynamic(light: 0xF6F6F7, dark: 0x1C1C1E) // token: surface.card
     /// The settings sidebar (WO-43): opaque and a step dimmer than the canvas, as Linear's sidebar, in place of the
     /// system's Liquid Glass panel, whose material changed with the window's key state and what lay under it, so the
     /// sidebar flashed dark and grey as the window opened from the menu-bar panel. In Light a single step under the
@@ -161,13 +162,14 @@ enum Sheet {
     /// A section's panel (3.0): the rounded group its rows stand in, a step off the page. It stands by light (4.0,
     /// `CardSurface`), with no outline; `panelBorder` is for what floats over a page and a mark's tile. Windows keeps it round
     /// its panels too, where the system draws so soft a shadow too faint on some screens.
-    static let panel = Color.dynamic(light: 0xFFFFFF, dark: 0x1F1F1F) // token: sheet.panel
+    /// 4.3: the page itself, held by `panelBorder` alone.
+    static let panel = Color.dynamic(light: 0xF6F6F5, dark: 0x19191A) // token: sheet.panel
     static let panelBorder = Color.dynamic(light: 0xE2E2DF, dark: 0x303030) // token: sheet.panelBorder
     /// The light round a card (4.0): half a point of it outside the card in Light mode, over `shadow.card`; one in Dark, which
     /// has no shadow. macOS only.
     static let lift = Color.dynamic(light: 0x000000, dark: 0xFFFFFF, lightOpacity: 0.0, darkOpacity: 0.0) // token: card.lift
     /// The 1 px line on top of every row (and under a section's label, the first row's line).
-    static let hairline = Color.dynamic(light: 0xEDEDEA, dark: 0x2B2B2B) // token: sheet.hairline
+    static let hairline = Color.dynamic(light: 0xE5E5E2, dark: 0x2B2B2B) // token: sheet.hairline
     /// A row's title, a control's value.
     static let primary = Color.dynamic(light: 0x1C1C1C, dark: 0xEDEDED) // token: sheet.primary
     /// A section's label, a row's description, a status value ("✓ Allowed"), a link-like action: the quiet text of the

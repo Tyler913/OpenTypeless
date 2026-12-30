@@ -6,8 +6,8 @@ import TypelessCore
 // design-tokens: strict
 // design-spacing: strict
 
-/// The panel shown when clicking the menu-bar icon (round 9 §4.10). Top to bottom: the hold card, Settings at its end (4.6:
-/// no header with the app's tile and name), the hold card (how to dictate or what's under way, the live line, today's figures), what needs fixing, the last three
+/// The panel shown when clicking the menu-bar icon (round 9 §4.10). Top to bottom: the hold card (how to dictate or what's
+/// under way, the live line, today's figures) with Settings at its end (4.6: no header), what needs fixing, the last three
 /// dictations (WO-193: the part used most, so it's right under the status), the four actions, your modes and Clean-up's
 /// strengths, this month's spend, and a band of commands. It says each thing once: the state only on the hold card (round
 /// 9b judge: a header pill said "Recording" a second time), what needs fixing only in its banner. 4.4: one list, a

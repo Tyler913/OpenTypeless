@@ -78,8 +78,6 @@ public sealed class PopoverWindow : Window
     private TextBlock? _clock;
     /// <summary>Four times a second while the panel is open and a dictation under way: the live line's clock and stage.</summary>
     private readonly DispatcherQueueTimer _tick;
-    /// <summary>When the recording under way started, set as the session starts recording, open or not.</summary>
-    private DateTimeOffset? _recordingSince;
 
     private enum TaskbarEdge { Bottom, Top, Left, Right }
 
@@ -136,11 +134,6 @@ public sealed class PopoverWindow : Window
         };
         // The Brand brushes are resolved as the content is built, so a theme switch while it's open builds it again.
         _root.ActualThemeChanged += (_, _) => RefreshIfOpen();
-        _controller.StateChanged += () => DispatcherQueue.TryEnqueue(() =>
-        {
-            if (_controller.State == SessionPhase.Recording) _recordingSince ??= DateTimeOffset.Now;
-            else _recordingSince = null;
-        });
         _controller.StateChanged += RefreshIfOpen;
         // The modes' switches and Clean-up's strength, changed here or in Settings (only a change the panel shows rebuilds it).
         _settings.PropertyChanged += (_, _) => RefreshIfOpen();
@@ -676,7 +669,7 @@ public sealed class PopoverWindow : Window
     /// <summary>"0:07", the time so far of the recording under way; empty while it isn't known.</summary>
     private string Clock()
     {
-        var elapsed = SnapshotState != null ? TimeSpan.FromSeconds(7) : DateTimeOffset.Now - _recordingSince;
+        var elapsed = SnapshotState != null ? TimeSpan.FromSeconds(7) : DateTimeOffset.Now - PanelClock.RecordingSince;
         if (elapsed is not { } time) return "";
         var seconds = Math.Max(0, (int)time.TotalSeconds);
         return $"{seconds / 60}:{seconds % 60:00}";
@@ -1805,5 +1798,25 @@ internal sealed class BesideOrUnderPanel : Panel
             control.Arrange(new Windows.Foundation.Rect(0, top, finalSize.Width, Math.Max(0, finalSize.Height - top)));
         }
         return finalSize;
+    }
+}
+
+/// <summary>
+/// When the recording under way started, for the panel's clock: followed from launch, open or not, while the panel itself
+/// is only built on its first opening (a window kept hidden from launch on would hold its memory for nothing until then).
+/// </summary>
+internal static class PanelClock
+{
+    public static DateTimeOffset? RecordingSince { get; private set; }
+
+    /// <summary>Starts following <paramref name="controller"/>'s state, once, on the UI thread.</summary>
+    public static void Follow(SessionController controller)
+    {
+        var queue = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
+        controller.StateChanged += () => queue.TryEnqueue(() =>
+        {
+            if (controller.State == SessionPhase.Recording) RecordingSince ??= DateTimeOffset.Now;
+            else RecordingSince = null;
+        });
     }
 }

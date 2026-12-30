@@ -70,6 +70,17 @@ public class LocalizationTests
     }
 
     [Fact]
+    public void OneLanguagesColumnIsTheWholeTablesColumn()
+    {
+        foreach (var language in TypelessCore.Localization.Supported.Where(l => l is not (AppLanguage.Zh or AppLanguage.En)))
+        {
+            var column = Translations.For(language);
+            Assert.Equal(Translations.Table.Count, column.Count);
+            foreach (var (key, translations) in Translations.Table) Assert.Equal(translations[language.RawValue()], column[key]);
+        }
+    }
+
+    [Fact]
     public void SystemLanguagesMatchByLanguageCode()
     {
         Assert.Equal(AppLanguage.Pt, Matching("pt-BR"));

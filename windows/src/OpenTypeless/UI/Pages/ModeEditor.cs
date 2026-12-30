@@ -309,6 +309,9 @@ internal sealed class ModeEditor : UserControl
     /// <summary>Esc stops a trial under way before anything else; false when there's none.</summary>
     public bool StopTrial() => _trial.Stop();
 
+    /// <summary>The editor is left: its trial stops listening (<see cref="TryIt.Close"/>).</summary>
+    public void Close() => _trial.Close();
+
     // MARK: - What it does
 
     private void Count()

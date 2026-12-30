@@ -137,6 +137,8 @@ internal sealed class TryIt : UserControl
 
         Loaded += (_, _) =>
         {
+            // WinUI can raise Loaded after Unloaded when a pane is put in and taken out quickly; a closed trial stays deaf.
+            if (_closed) return;
             _settings.PropertyChanged -= OnSettingsChanged;
             _settings.PropertyChanged += OnSettingsChanged;
             Update();
@@ -153,6 +155,19 @@ internal sealed class TryIt : UserControl
     }
 
     public static string Title => L("试用", "Try it out");
+
+    private bool _closed;
+
+    /// <summary>
+    /// Its pane is left: it stops listening to the settings for good. Unloaded alone can't be trusted with that, since a
+    /// late Loaded would put the subscription back, and the settings would then keep the trial, and what it reaches, alive.
+    /// </summary>
+    public void Close()
+    {
+        _closed = true;
+        _settings.PropertyChanged -= OnSettingsChanged;
+        Stop();
+    }
 
     // MARK: The sample
 

@@ -94,8 +94,7 @@ public static class Localization
     {
         AppLanguage.Zh => zh.Text,
         AppLanguage.En or AppLanguage.System => en.Text,
-        _ => Translations.Table.TryGetValue(en.Key, out var translations)
-             && translations.TryGetValue(language.RawValue(), out var template)
+        _ => Translations.For(language).TryGetValue(en.Key, out var template)
             ? language == AppLanguage.Fr ? Translations.JoiningFigures(Translations.Fill(template, en.Arguments)) : Translations.Fill(template, en.Arguments)
             : en.Text,
     };
@@ -151,12 +150,61 @@ public readonly struct LocalizedText
 internal static class Translations
 {
     /// <summary>English template → language code → translation, from i18n/strings.json.</summary>
-    public static readonly Dictionary<string, Dictionary<string, string>> Table = Load();
+    /// <summary>Every language's translations, by English template (the tests read it; the app reads <see cref="For"/>).</summary>
+    public static Dictionary<string, Dictionary<string, string>> Table => All.Value;
 
-    private static Dictionary<string, Dictionary<string, string>> Load()
+    private static readonly Lazy<Dictionary<string, Dictionary<string, string>>> All = new(() =>
     {
         using var stream = typeof(Translations).Assembly.GetManifestResourceStream("strings.json");
         return stream is null ? [] : JsonSerializer.Deserialize<Dictionary<string, Dictionary<string, string>>>(stream) ?? [];
+    });
+
+    private static readonly Dictionary<AppLanguage, Dictionary<string, string>> Columns = [];
+
+    /// <summary>
+    /// A language's translations, by English template: each language's column of strings.json is read the first time
+    /// it's needed (a few milliseconds) and kept, so the app holds the UI's language, and a translation sample's, rather
+    /// than all seven.
+    /// </summary>
+    public static Dictionary<string, string> For(AppLanguage language)
+    {
+        lock (Columns)
+        {
+            if (Columns.TryGetValue(language, out var entries)) return entries;
+            entries = Column(language.RawValue());
+            Columns[language] = entries;
+            return entries;
+        }
+    }
+
+    /// <summary>The translations into <paramref name="code"/> ("ja"), read from strings.json without keeping the rest.</summary>
+    private static Dictionary<string, string> Column(string code)
+    {
+        var entries = new Dictionary<string, string>();
+        using var stream = typeof(Translations).Assembly.GetManifestResourceStream("strings.json");
+        if (stream is null) return entries;
+        var bytes = new byte[stream.Length];
+        stream.ReadExactly(bytes);
+        var reader = new Utf8JsonReader(bytes, new JsonReaderOptions { CommentHandling = JsonCommentHandling.Skip });
+        if (!reader.Read() || reader.TokenType != JsonTokenType.StartObject) return entries;
+        while (reader.Read() && reader.TokenType == JsonTokenType.PropertyName)
+        {
+            var key = reader.GetString()!;
+            if (!reader.Read()) break;
+            if (reader.TokenType != JsonTokenType.StartObject)
+            {
+                reader.Skip();
+                continue;
+            }
+            while (reader.Read() && reader.TokenType == JsonTokenType.PropertyName)
+            {
+                var language = reader.ValueTextEquals(code);
+                if (!reader.Read()) break;
+                if (language && reader.TokenType == JsonTokenType.String) entries[key] = reader.GetString()!;
+                else reader.Skip();
+            }
+        }
+        return entries;
     }
 
     /// <summary>

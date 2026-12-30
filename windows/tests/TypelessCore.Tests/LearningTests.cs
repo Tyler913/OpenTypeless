@@ -96,7 +96,8 @@ public class HedgedPolishTests
     [Fact]
     public async Task PartialTextComesOnlyFromTheStreamThatWon()
     {
-        var server = new MockChatServer(new() { ["primary"] = new(Delay: 2, Text: "A"), ["backup"] = new(Text: "B") });
+        // Room as in the test above: a busy runner once took the backup past a 2 s primary.
+        var server = new MockChatServer(new() { ["primary"] = new(Delay: 4, Text: "A"), ["backup"] = new(Text: "B") });
         var partials = new System.Collections.Concurrent.ConcurrentQueue<string>();
         var outcome = await HedgedPolish.Run("x", server.Route("primary"), server.Route("backup"), hedgeDelay: 0.2,
                                              onPartial: partials.Enqueue);

@@ -186,6 +186,9 @@ public sealed class ShortcutPage : PageBase
         _actionRecorder.Stop();
         _heldTimer.Stop();
         _settings.PropertyChanged -= OnSettingsChanged;
+        _recorder.Changed -= Render;
+        _actionRecorder.Changed -= Render;
+        _list.Close();
     }
 
     private void OnSettingsChanged(object? sender, PropertyChangedEventArgs e)
@@ -336,6 +339,7 @@ public sealed class ShortcutPage : PageBase
         _paneHost.Child = null;
         if (_editor is not { } left) return;
         _editor = null;
+        left.Close();
         SettleBlank(left.Id);
         if (_settings.CustomModeById(left.Id) is { } mode && ModeEditor.Drafts.KeptLine(mode) is { } line)
             UndoFootModel.Keys.Tell(line, ModesUndoList);

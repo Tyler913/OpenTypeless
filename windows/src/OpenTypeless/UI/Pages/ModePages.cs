@@ -196,7 +196,7 @@ internal abstract class BuiltInPage : UserControl
     public bool StopTrial() => Trial.Stop();
 
     /// <summary>The pane is left.</summary>
-    public virtual void Close() { }
+    public virtual void Close() => Trial.Close();
 
     /// <summary>The key's row, with what's wrong with the key under it, for a mode whose key is set here.</summary>
     protected StackPanel KeyRow(string? help = null)
@@ -442,7 +442,11 @@ internal sealed class AskPage : BuiltInPage
         return button;
     }
 
-    public override void Close() => HistoryStore.Shared.Changed -= ShowAsked;
+    public override void Close()
+    {
+        base.Close();
+        HistoryStore.Shared.Changed -= ShowAsked;
+    }
 }
 
 /// <summary>
@@ -529,6 +533,7 @@ internal sealed class TranslatePage : BuiltInPage
 
     public override void Close()
     {
+        base.Close();
         Settings.PropertyChanged -= OnLanguageTyped;
         _languages.Close();
     }

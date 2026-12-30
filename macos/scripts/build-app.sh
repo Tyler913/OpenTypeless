@@ -25,11 +25,7 @@ cd "$(dirname "$0")/.."
 
 APP_NAME="OpenTypeless"
 BUNDLE_ID="local.opentypeless.app"
-<<<<<<< HEAD
 VERSION="4.4.1"
-=======
-VERSION="4.4.0"
->>>>>>> origin/main
 IDENTITY_NAME="OpenTypeless Dev"
 INSTALLED="/Applications/$APP_NAME.app"
 STAGING_DIR=".build/app-staging"

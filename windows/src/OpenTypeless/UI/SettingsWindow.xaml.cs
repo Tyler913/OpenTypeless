@@ -92,6 +92,9 @@ public sealed partial class SettingsWindow : Window
             e.Cancel = true;
             Hide();
         };
+        // One native subscription for the window's life, passed on as a managed event: a page that listened to the
+        // AppWindow itself was held from native code by its handler, so every Home left behind stayed (CI, Dec 30).
+        AppWindow.Changed += (_, args) => WindowChanged?.Invoke(args);
 
         _language = Localization.Resolved;
         _settings.PropertyChanged += OnSettingsChanged;
@@ -202,6 +205,9 @@ public sealed partial class SettingsWindow : Window
 
     /// <summary>The window was hidden (closed by the user, or by a step that hides it); App releases it a while later.</summary>
     public event Action? Hidden;
+
+    /// <summary>The AppWindow changed (shown, hidden, minimised, moved): for pages, which mustn't listen to it themselves.</summary>
+    public event Action<Microsoft.UI.Windowing.AppWindowChangedEventArgs>? WindowChanged;
 
     public void Hide()
     {

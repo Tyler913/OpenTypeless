@@ -162,7 +162,9 @@ public sealed class UndoFootModel
     // Not UndoableRemovals.Lifetime read into a static: an instance field, set when each model is made.
     private readonly PendingDeletes<Pending> _stack = new(UndoableRemovals.Lifetime);
     private DispatcherQueueTimer? _timer;
-    private FrameworkElement? _announcer;
+    // Weak: the models live as long as the app, and the page last attached would otherwise stay with them (CI, Dec 30).
+    private WeakReference<FrameworkElement>? _announcer;
+    private FrameworkElement? Announcer => _announcer?.TryGetTarget(out var root) == true ? root : null;
 
     /// <summary>Something was offered, undone, run out or ended.</summary>
     public event Action? Changed;
@@ -199,7 +201,7 @@ public sealed class UndoFootModel
         Schedule();
         EndNote();
         Changed?.Invoke();
-        if (_announcer is { } from) UndoNotes.Announce(from, message);
+        if (Announcer is { } from) UndoNotes.Announce(from, message);
     }
 
     // The line a list's foot says once where Undo stands, with nothing to undo (WO-177: what a mode's editor couldn't keep).
@@ -218,7 +220,7 @@ public sealed class UndoFootModel
         EndNote();
         _told = (list, message);
         Changed?.Invoke();
-        if (_announcer is { } from) UndoNotes.Say(from, message);
+        if (Announcer is { } from) UndoNotes.Say(from, message);
     }
 
     /// <summary>The foot shows the line: its time starts.</summary>
@@ -280,7 +282,7 @@ public sealed class UndoFootModel
     /// </summary>
     public void AttachKeys(FrameworkElement root)
     {
-        _announcer = root;
+        _announcer = new(root);
         PageUndoKeys.Attach(root, () => !IsEmpty, () => Undo());
     }
 

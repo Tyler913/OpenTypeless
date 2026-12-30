@@ -293,7 +293,7 @@ enum TextStyle {
 
     var size: CGFloat {
         switch self {
-        case .hero: return 56 // metric: text.hero
+        case .hero: return 40 // metric: text.hero
         case .display: return 40 // metric: text.display
         case .title: return 28 // metric: text.title
         case .stat: return 28 // metric: text.stat
@@ -321,8 +321,9 @@ enum TextStyle {
     /// The font. `numeric` gives tabular digits, and for `title2` the Rounded design (`display` is always Rounded, `hero`
     /// and `stat` always Rounded and tabular).
     func font(numeric: Bool = false) -> Font {
+        // 4.1: figures in the plain system face, not Rounded (a giant rounded number read like a fitness app's mock-up).
         let figure = self == .hero || self == .stat
-        let rounded = figure || self == .display || (numeric && self == .title2)
+        let rounded = self == .display || (numeric && self == .title2)
         let font = Font.system(size: size, weight: weight, design: rounded ? .rounded : .default) // token-exempt: definition
         return numeric || figure ? font.monospacedDigit() : font
     }
@@ -330,7 +331,7 @@ enum TextStyle {
     /// The font of the unit words beside a figure in this style ("h", "min", "小时", "wpm"): half its size, regular, so
     /// "9 h 24 min" reads as Apple Fitness sets it (`FigureText`). `hero` takes `stat`'s size, `stat` `title3`'s.
     var unitFont: Font {
-        let unit: CGFloat = self == .hero ? TextStyle.stat.size : self == .stat ? TextStyle.title3.size : TextStyle.body.size
+        let unit: CGFloat = self == .hero ? TextStyle.title2.size : self == .stat ? TextStyle.title3.size : TextStyle.body.size
         return Font.system(size: unit, weight: .regular) // token-exempt: definition
     }
 }

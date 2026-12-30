@@ -43,7 +43,7 @@ WORDS = 1000
 DICTATIONS = 5000
 # Together with the seeding they keep the step under the three minutes it may add to a job, a hang included.
 DICTATION_TIMEOUT = 90
-UI_TIMEOUT = 75
+UI_TIMEOUT = 150
 # The fence: this much over what was measured, and never so little that the clock and a busy runner decide.
 FENCE = 1.25
 FENCE_LEAST_MS = 5

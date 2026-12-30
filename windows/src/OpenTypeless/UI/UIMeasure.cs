@@ -105,6 +105,53 @@ internal static class UIMeasure
             }
             // With the window open on Home after every page has been seen; hidden and kept; then released, as App does 20 s
             // after it's hidden; and the opening that has to build it again.
+            // What a step leaves behind each time it's done: eight times over, after a full collection before and after, the
+            // private bytes and the managed heap (MB). A step that frees what it made leaves about nothing.
+            var leaks = new Dictionary<string, Dictionary<string, double>>();
+            async Task Leak(string name, Func<Task> step)
+            {
+                await Task.Delay(500);
+                var before = await Collected();
+                for (var i = 0; i < 8; i++) await step();
+                await Task.Delay(1000);
+                var after = await Collected();
+                leaks[name] = new()
+                {
+                    ["private"] = Math.Round(after["private"] - before["private"], 1),
+                    ["managed_heap"] = Math.Round(after["managed_heap"] - before["managed_heap"], 1),
+                };
+            }
+            static async Task<Dictionary<string, double>> Collected()
+            {
+                await Task.Run(() =>
+                {
+                    GC.Collect(2, GCCollectionMode.Forced, blocking: true, compacting: true);
+                    GC.WaitForPendingFinalizers();
+                    GC.Collect(2, GCCollectionMode.Forced, blocking: true, compacting: true);
+                });
+                return MemoryUse.Snapshot();
+            }
+            Task Visit(SettingsPage page) => Time(window, () => window.Navigate(page));
+            await Leak("home", async () => { await Visit(SettingsPage.Words); await Visit(SettingsPage.Home); });
+            await Leak("words", async () => { await Visit(SettingsPage.Words); await Visit(SettingsPage.Apps); });
+            await Leak("history", async () => { await Visit(SettingsPage.History); await Visit(SettingsPage.Apps); });
+            await Leak("modes", async () =>
+            {
+                await Visit(SettingsPage.Modes);
+                var list = window.Page as ShortcutPage ?? throw new InvalidOperationException("Modes didn't open");
+                await Time(window, () => list.Pick(HomeMode.Dictate));
+                await Time(window, () => list.Pick(HomeMode.Ask));
+                await Visit(SettingsPage.Apps);
+            });
+            await Leak("apps", async () => { await Visit(SettingsPage.Apps); await Visit(SettingsPage.Words); });
+            await Leak("reopen", async () =>
+            {
+                window.Hide();
+                await Task.Delay(Settle);
+                await Time(window, () => window.Show(SettingsPage.Home, landsOnIssue: false));
+            });
+            await Visit(SettingsPage.Home);
+
             var open = MemoryUse.Now();
             window.Hide();
             await Task.Delay(TimeSpan.FromSeconds(1));
@@ -133,6 +180,7 @@ internal static class UIMeasure
                 ["first_open"] = first,
                 ["reopen_after_release"] = rebuilt,
                 ["memory_steps"] = steps,
+                ["memory_leaks"] = leaks,
                 ["memory"] = new Dictionary<string, Dictionary<string, double>>
                 {
                     ["idle"] = Memory(idle), ["open"] = Memory(open), ["closed"] = Memory(closed), ["released"] = Memory(released),

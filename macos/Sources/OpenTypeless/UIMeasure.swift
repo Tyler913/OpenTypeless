@@ -83,6 +83,44 @@ enum UIMeasure {
             _ = try time(windows) { windows.navigation.page = .home }
         } }
 
+        // What a step leaves behind each time it's done: eight times over, malloc's live bytes before and after (MB). A
+        // step that frees what it made leaves about nothing.
+        var leaks: [String: Double] = [:]
+        func leak(_ name: String, _ step: () throws -> Void) throws {
+            UISnapshots.pumpEvents(for: 0.5)
+            let before = MemoryUse.malloc.inUse
+            for _ in 0..<8 { try autoreleasepool { try step() } }
+            UISnapshots.pumpEvents(for: 1)
+            leaks[name] = ((MemoryUse.malloc.inUse - before) * 10).rounded() / 10
+        }
+        try leak("home") {
+            _ = try time(windows) { windows.navigation.page = .words }
+            _ = try time(windows) { windows.navigation.page = .home }
+        }
+        try leak("words") {
+            _ = try time(windows) { windows.navigation.page = .words }
+            _ = try time(windows) { windows.navigation.page = .apps }
+        }
+        try leak("history") {
+            _ = try time(windows) { windows.navigation.page = .history }
+            _ = try time(windows) { windows.navigation.page = .apps }
+        }
+        try leak("modes") {
+            _ = try time(windows) { windows.navigation.land(on: HomeMode.anchor(.dictate)) }
+            _ = try time(windows) { windows.navigation.land(on: HomeMode.anchor(.ask)) }
+            _ = try time(windows) { windows.navigation.page = .apps }
+        }
+        try leak("apps") {
+            _ = try time(windows) { windows.navigation.page = .apps }
+            _ = try time(windows) { windows.navigation.page = .words }
+        }
+        try leak("reopen") {
+            windows.currentWindow?.close()
+            UISnapshots.pumpEvents(for: settle)
+            _ = try open()
+        }
+        _ = try time(windows) { windows.navigation.page = .home }
+
         // With the window open on Home after every page has been seen; closed and kept; then released, as 20 s after a
         // close does (`SettingsWindowController.releaseWindow`); and the opening that has to build it again.
         let shown = MemoryUse.megabytes ?? 0
@@ -108,6 +146,7 @@ enum UIMeasure {
             "reopen_after_release": rebuilt,
             "window_freed": freed,
             "memory_steps": steps,
+            "memory_leaks": leaks,
             "words": AppSettings.shared.vocabularyList.count,
             "history": HistoryStore.shared.records.count,
             "inactive": inactive,

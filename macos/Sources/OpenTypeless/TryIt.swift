@@ -78,6 +78,8 @@ struct ModeStage: View {
     @ObservedObject private var settings = AppSettings.shared
     /// What's said is being typed in, on Dictate's pane, where it otherwise stands with what clean-up drops struck through.
     @State private var types = false
+    /// "Change a few words" was pressed: the field shows before anything was tried.
+    @State private var opened = false
     @Environment(\.trialHost) private var host
     @Environment(\.settingsLanding) private var landing
 
@@ -88,20 +90,9 @@ struct ModeStage: View {
     }
 
     var body: some View {
-        // 4.4: no panel of its own on a mode's page; what's said over what's written, close, as a block of the page.
-        Stage(state: state, framed: false, saidLabel: saidLabel, gotLabel: subject.isAsk ? L("回答", "Answer") : StageLabel.got,
-              hint: hint, line: line, note: note, earlier: trial.earlier) {
-            said
-        } got: {
-            got
-        } button: {
-            button
-        } actions: {
-            if let shown = trial.shown {
-                if let mode = subject.ownMode { useAsExample(shown, mode) }
-                CopyResult(text: shown.answer.text)
-            }
-        }
+        content
+        // 4.5: in from the column's sides as the sections' rows are, so the field's fill stays inside the column.
+        .padding(.horizontal, Sheet.panelInset)
         .modifier(LandingTarget(landing: landsHere, scrollID: SettingsLanding.rowScrollID))
         .background { if trial.isRunning { EscapeKey { self.trial.stop() }.accessibilityHidden(true) } }
         .onChange(of: trial.text) { _, text in
@@ -117,6 +108,46 @@ struct ModeStage: View {
             if !running { self.types = false }
         }
         .onDisappear { self.trial.stop() }
+    }
+
+    /// 4.5: before anything is tried the page shows the button alone, no sample sentence (the demo is the onboarding's and
+    /// History's); what's said and what's written appear with a trial, a text put in, or "Change a few words".
+    private var isCompact: Bool {
+        !opened && trial.isSample && trial.shown == nil && !trial.isRunning && trial.problem == nil
+    }
+
+    @ViewBuilder private var content: some View {
+        if isCompact {
+            HStack(spacing: Space.m) {
+                button
+                if !lacksKey {
+                    Button(L("改几个字再试", "Change a few words")) {
+                        self.opened = true
+                        if self.subject.isDictate { self.types = true }
+                    }
+                    .buttonStyle(SheetLinkButtonStyle())
+                    .fixedSize()
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.vertical, Space.m)
+        } else {
+            // 4.4: no panel of its own on a mode's page; what's said over what's written, close, as a block of the page. 4.5:
+            // the button under what's written, so the two sides stand together.
+            Stage(state: state, framed: false, saidLabel: saidLabel, gotLabel: subject.isAsk ? L("回答", "Answer") : StageLabel.got,
+                  hint: hint, line: line, note: note, earlier: trial.earlier, footLast: true) {
+                said
+            } got: {
+                got
+            } button: {
+                button
+            } actions: {
+                if let shown = trial.shown {
+                    if let mode = subject.ownMode { useAsExample(shown, mode) }
+                    CopyResult(text: shown.answer.text)
+                }
+            }
+        }
     }
 
     static var title: String { L("试用", "Try it out") }
@@ -147,6 +178,7 @@ struct ModeStage: View {
                         .fill(Brand.selection)
                         .padding(.horizontal, -Space.xs)
                 }
+                .padding(.top, Space.s)
                 .padding(.bottom, Space.m)
         }
         if let struck, !types {
@@ -157,12 +189,16 @@ struct ModeStage: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .topLeading)
                     .contentShape(Rectangle())
+                    // Where the field's text stands, so nothing moves as it's clicked into.
+                    .padding(.vertical, Space.s)
             }
             .buttonStyle(.plain)
             .accessibilityLabel(Self.title)
             .accessibilityValue(trial.text)
         } else {
+            // 4.5: the field's fill reaches 8 pt past its text; this keeps it 4 pt under the label, off the label.
             StageField(text: $trial.text, label: Self.title, lines: TrialModel.fieldLines, takesFocus: types)
+                .padding(.vertical, Space.s)
         }
     }
 

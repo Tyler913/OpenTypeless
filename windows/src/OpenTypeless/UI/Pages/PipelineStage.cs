@@ -10,56 +10,38 @@ using Microsoft.UI.Xaml.Shapes;
 namespace OpenTypeless.UI;
 
 /// <summary>
-/// AI providers' stage (4.0, WO-218): the way your voice takes. Your voice, the model that
-/// writes it down, the one that cleans it up, and the cursor, with a plain arrow between each two. Beside each other where the
-/// card is at least <see cref="PipelinePath.AcrossFrom"/> wide; in a narrower one the two models stand one over the other between the
-/// voice and the caret. As macOS' <c>PipelineStage</c>.
+/// AI providers' stage (4.4): the two steps a dictation goes through, as two plain rows in one panel with a hairline
+/// between them, each with its model, its provider and Change (was a diagram, voice → model → model → cursor). As macOS'
+/// <c>ModelFlow</c>.
 /// </summary>
 internal sealed class PipelineStage : UserControl
 {
     public PipelineStage(ModelCard speech, ModelCard cleanUp)
     {
         IsTabStop = false;
+        var line = new Rectangle { Height = 1, Fill = Sheet.HairlineBrush, IsHitTestVisible = false };
+        AutomationProperties.SetAccessibilityView(line, AccessibilityView.Raw);
         Content = new Border
         {
             Background = Sheet.PanelBrush,
             BorderBrush = Sheet.PanelBorderBrush,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(Sheet.PanelRadius),
-            Child = new Grid
-            {
-                Children =
-                {
-                    StageWash.Make(Sheet.PanelRadius - 1),
-                    new PipelinePath(End(L("语音", "Voice")), speech, cleanUp, End(L("光标处", "At the cursor")))
-                    {
-                        Margin = new Thickness(Space.XL, Sheet.PanelInset, Space.XL, Sheet.PanelInset),
-                    },
-                },
-            },
+            Padding = new Thickness(Sheet.PanelInset, 0, Sheet.PanelInset, 0),
+            Child = new StackPanel { Children = { speech, line, cleanUp } },
         };
-    }
-
-    /// <summary>One end of the way: its name, plain (4.3: no amber bars or crimson caret over it).</summary>
-    private static TextBlock End(string name)
-    {
-        var label = Ui.Text(name, TextRole.Detail, Sheet.SecondaryBrush);
-        label.HorizontalAlignment = HorizontalAlignment.Center;
-        label.VerticalAlignment = VerticalAlignment.Center;
-        return label;
     }
 }
 
 /// <summary>
-/// A step's model on <see cref="PipelineStage"/>: its mark, its short name, the step and its provider under it, and Change at its
-/// end. A landing on the step's Model lights it (<see cref="Land"/>).
+/// A step on <see cref="PipelineStage"/> as a row: its name, its model and provider in the secondary colour (a warning sign
+/// while the provider has no key), and Change at its end. A landing on the step's Model lights it (<see cref="Land"/>).
 /// </summary>
 internal sealed class ModelCard : UserControl
 {
-    private const double Corner = 10; // metric: radius.keycapLarge
-    private readonly Border _mark = new() { VerticalAlignment = VerticalAlignment.Center };
-    private readonly TextBlock _name = Ui.Text("", TextRole.RowTitle, Sheet.PrimaryBrush);
-    private readonly TextBlock _line = Ui.Text("", TextRole.Detail, Sheet.SecondaryBrush, wrap: true);
+    private readonly TextBlock _step = Ui.Text("", TextRole.RowTitle, Sheet.PrimaryBrush);
+    private readonly TextBlock _line = Ui.Text("", TextRole.Detail, Sheet.SecondaryBrush);
+    private readonly FontIcon _warning = Ui.Icon(Glyphs.Warning, IconSize.Small, Brand.WarningBrush, filled: true);
     private readonly ModelChip _change;
     private readonly Grid _box;
     private LandingHighlight? _highlight;
@@ -68,154 +50,58 @@ internal sealed class ModelCard : UserControl
     {
         IsTabStop = false;
         _change = change;
-        _name.MaxLines = 1;
-        _name.TextTrimming = TextTrimming.CharacterEllipsis;
-        AutomationProperties.SetAccessibilityView(_mark, AccessibilityView.Raw);
-        var texts = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { _name, _line } };
-        Grid.SetColumn(texts, 1);
-        Grid.SetColumn(change, 2);
+        _step.MaxLines = 1;
+        _step.VerticalAlignment = VerticalAlignment.Center;
+        _line.MaxLines = 1;
+        _line.TextTrimming = TextTrimming.CharacterEllipsis;
+        _line.VerticalAlignment = VerticalAlignment.Center;
+        _warning.VerticalAlignment = VerticalAlignment.Center;
+        _warning.Visibility = Visibility.Collapsed;
+        AutomationProperties.SetName(_warning, L("需要 Key", "Needs a key"));
+        ToolTipService.SetToolTip(_warning, L("需要 Key", "Needs a key"));
+        change.VerticalAlignment = VerticalAlignment.Center;
+        Grid.SetColumn(_warning, 1);
+        Grid.SetColumn(_line, 2);
+        Grid.SetColumn(change, 3);
         var row = new Grid
         {
             ColumnSpacing = Space.M,
-            MinHeight = 62, // 64 with the border
-            Padding = new Thickness(Space.M, Space.S, Space.M, Space.S),
+            MinHeight = 44,
+            Padding = new Thickness(0, Space.S, 0, Space.S),
             ColumnDefinitions =
             {
-                new ColumnDefinition { Width = GridLength.Auto }, new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
-                new ColumnDefinition { Width = GridLength.Auto },
+                new ColumnDefinition { Width = GridLength.Auto }, new ColumnDefinition { Width = GridLength.Auto },
+                new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }, new ColumnDefinition { Width = GridLength.Auto },
             },
-            Children = { _mark, texts, change },
+            Children = { _step, _warning, _line, change },
         };
         _box = new Grid { Children = { row } };
-        Content = new Border
-        {
-            Background = Sheet.PanelBrush,
-            BorderBrush = Sheet.PanelBorderBrush,
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(Corner),
-            Child = _box,
-        };
+        Content = _box;
     }
 
-    /// <param name="mark">The model's mark.</param>
+    /// <param name="step">The step's name.</param>
     /// <param name="name">The model's short name.</param>
-    /// <param name="line">The step and its provider, or what the step does instead.</param>
-    /// <param name="whole">The model's whole ID, for the name's tooltip.</param>
-    /// <param name="off">The step doesn't run: the mark stands back.</param>
+    /// <param name="provider">The step's provider, or what it does instead; empty: the name alone.</param>
+    /// <param name="whole">The model's whole ID, for the line's tooltip.</param>
+    /// <param name="missingKey">The provider has no key yet: a warning sign before the model.</param>
     /// <param name="changes">Whether there's a model to change here (not with on-device recognition).</param>
-    public void Show(FrameworkElement mark, string name, string line, string? whole = null, bool off = false, bool changes = true)
+    public void Show(string step, string name, string provider, string? whole = null, bool missingKey = false, bool changes = true)
     {
-        mark.Opacity = off ? 0.5 : 1;
-        _mark.Child = mark;
-        _name.Text = name;
-        _name.Foreground = off ? Sheet.SecondaryBrush : Sheet.PrimaryBrush;
-        _line.Text = TypelessCore.ListLine.WrappingBetweenItems(line);
-        ToolTipService.SetToolTip(_name, string.IsNullOrEmpty(whole) ? null : whole);
+        _step.Text = step;
+        _line.Text = provider.Length == 0 ? name : $"{name}\u00A0· {provider}";
+        ToolTipService.SetToolTip(_line, string.IsNullOrEmpty(whole) ? null : whole);
+        _warning.Visibility = missingKey ? Visibility.Visible : Visibility.Collapsed;
         _change.Visibility = changes ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    /// <summary>Lights the card with the soft selection, as a landed row is.</summary>
+    /// <summary>Lights the row with the soft selection, as a landed row is.</summary>
     public void Land(bool hold)
     {
         if (_highlight == null)
         {
-            _highlight = new LandingHighlight(new Thickness(0), new CornerRadius(Corner - 1));
+            _highlight = new LandingHighlight(new Thickness(-Space.S, 0, -Space.S, 0), Card.Radius);
             _box.Children.Insert(0, _highlight.Fill);
         }
         _highlight.Light(hold);
-    }
-}
-
-/// <summary>The voice, the two models and the caret on their way, and the arrows between them.</summary>
-internal sealed class PipelinePath : Panel
-{
-    /// <summary>The narrowest way with everything on one line; under it the models stand one over the other.</summary>
-    public const double AcrossFrom = 760;
-    /// <summary>The least room for a line between two of them, and how far it stops before each.</summary>
-    private const double LineRoom = 32;
-    private const double LineInset = Space.S;
-    private const double MostModel = 340;
-
-    private readonly FrameworkElement _voice, _speech, _cleanUp, _caret;
-    private readonly TextBlock[] _lines = [Arrow("→"), Arrow("↓"), Arrow("→")];
-    private bool _across;
-    private double _model;
-
-    public PipelinePath(FrameworkElement voice, FrameworkElement speech, FrameworkElement cleanUp, FrameworkElement caret)
-    {
-        (_voice, _speech, _cleanUp, _caret) = (voice, speech, cleanUp, caret);
-        foreach (var element in new UIElement[] { voice, _lines[0], speech, _lines[1], cleanUp, _lines[2], caret }) Children.Add(element);
-    }
-
-    private static TextBlock Arrow(string glyph)
-    {
-        var arrow = Ui.Text(glyph, TextRole.Body, Sheet.SecondaryBrush);
-        arrow.IsHitTestVisible = false;
-        arrow.HorizontalAlignment = HorizontalAlignment.Center;
-        arrow.TextAlignment = TextAlignment.Center;
-        AutomationProperties.SetAccessibilityView(arrow, AccessibilityView.Raw);
-        return arrow;
-    }
-
-    /// <summary>The two ends' names are of any length: both take the wider's room, so the models stand in the middle.</summary>
-    private double EndWidth => Math.Max(_voice.DesiredSize.Width, _caret.DesiredSize.Width);
-
-    protected override Windows.Foundation.Size MeasureOverride(Windows.Foundation.Size availableSize)
-    {
-        var width = double.IsFinite(availableSize.Width) ? availableSize.Width : AcrossFrom;
-        var free = new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity);
-        _voice.Measure(free);
-        _caret.Measure(free);
-        _across = width >= AcrossFrom;
-        _model = _across
-            ? Math.Min(MostModel, Math.Floor((width - 2 * EndWidth - 3 * LineRoom) / 2))
-            : Math.Max(0, width - 2 * EndWidth - 2 * LineRoom);
-        var model = new Windows.Foundation.Size(_model, double.PositiveInfinity);
-        _speech.Measure(model);
-        _cleanUp.Measure(model);
-        foreach (var line in _lines) line.Measure(free);
-        var tall = Math.Max(_speech.DesiredSize.Height, _cleanUp.DesiredSize.Height);
-        var ends = Math.Max(_voice.DesiredSize.Height, _caret.DesiredSize.Height);
-        // 124 tall with the card's insets, as drawn.
-        return new Windows.Foundation.Size(width, _across ? Math.Max(82, Math.Max(tall, ends)) : 2 * tall + Space.XL);
-    }
-
-    protected override Windows.Foundation.Size ArrangeOverride(Windows.Foundation.Size finalSize)
-    {
-        var (width, height, end) = (finalSize.Width, finalSize.Height, EndWidth);
-        var tall = Math.Max(_speech.DesiredSize.Height, _cleanUp.DesiredSize.Height);
-        void End(FrameworkElement element, double left, double middle) =>
-            element.Arrange(new Windows.Foundation.Rect(left, middle - element.DesiredSize.Height / 2, end, element.DesiredSize.Height));
-        // An arrow centred in the room between two of them.
-        void Across(TextBlock arrow, double from, double to, double y) =>
-            arrow.Arrange(new Windows.Foundation.Rect(from + LineInset, Math.Round(y - arrow.DesiredSize.Height / 2),
-                Math.Max(0, to - from - 2 * LineInset), arrow.DesiredSize.Height));
-        if (_across)
-        {
-            var room = (width - 2 * end - 2 * _model) / 3;
-            var middle = height / 2;
-            var first = Math.Round(end + room);
-            var second = Math.Round(end + 2 * room + _model);
-            End(_voice, 0, middle);
-            End(_caret, width - end, middle);
-            _speech.Arrange(new Windows.Foundation.Rect(first, Math.Round(middle - tall / 2), _model, tall));
-            _cleanUp.Arrange(new Windows.Foundation.Rect(second, Math.Round(middle - tall / 2), _model, tall));
-            Across(_lines[0], end, first, middle);
-            Across(_lines[1], first + _model, second, middle);
-            Across(_lines[2], second + _model, width - end, middle);
-            return finalSize;
-        }
-        var left = Math.Round((width - _model) / 2);
-        var under = tall + Space.XL;
-        _speech.Arrange(new Windows.Foundation.Rect(left, 0, _model, tall));
-        _cleanUp.Arrange(new Windows.Foundation.Rect(left, under, _model, tall));
-        // The voice beside the first model, the caret beside the second: the way goes down between them.
-        End(_voice, 0, tall / 2);
-        End(_caret, width - end, under + tall / 2);
-        Across(_lines[0], end, left, tall / 2);
-        _lines[1].Arrange(new Windows.Foundation.Rect(left, Math.Round(tall + (Space.XL - _lines[1].DesiredSize.Height) / 2), _model,
-            _lines[1].DesiredSize.Height));
-        Across(_lines[2], left + _model, width - end, under + tall / 2);
-        return finalSize;
     }
 }

@@ -5327,24 +5327,6 @@
     "fr": "Fournisseurs liste ceux que vous utilisez ou avez configurés : ouvrez-en un pour saisir sa clé et son adresse, le tester ou le retirer. Les autres sont sous Ajouter un fournisseur.",
     "de": "Unter „Anbieter“ stehen die, die du nutzt oder eingerichtet hast: Öffne einen, um Schlüssel und Adresse einzugeben, ihn zu testen oder zu entfernen. Die übrigen stehen unter „Anbieter hinzufügen“."
   },
-  "Voice": {
-    "ja": "音声",
-    "ko": "음성",
-    "es": "Voz",
-    "pt": "Voz",
-    "ru": "Голос",
-    "fr": "Voix",
-    "de": "Stimme"
-  },
-  "At the cursor": {
-    "ja": "カーソル位置",
-    "ko": "커서 위치",
-    "es": "En el cursor",
-    "pt": "No cursor",
-    "ru": "У курсора",
-    "fr": "Au curseur",
-    "de": "Am Cursor"
-  },
   "Providers": {
     "ja": "プロバイダ",
     "ko": "제공업체",
@@ -11752,5 +11734,14 @@
     "ru": "Ничего не отправляется, пока вы не нажмёте кнопку. Результат не вставляется и не попадает в историю, а копируется только по кнопке «Копировать»; его стоимость входит в расходы за месяц.",
     "fr": "Rien n’est envoyé avant que vous appuyiez sur le bouton. Le résultat n’est ni inséré ni gardé dans l’historique, et il n’est copié que si vous cliquez sur Copier ; son coût compte dans les dépenses du mois.",
     "de": "Erst wenn du auf den Knopf drückst, wird etwas gesendet. Das Ergebnis wird weder eingefügt noch im Verlauf gespeichert und nur kopiert, wenn du auf „Kopieren“ klickst; die Kosten zählen zu den Ausgaben des Monats."
+  },
+  "Needs a key": {
+    "ja": "キーが必要",
+    "ko": "키 필요",
+    "es": "Necesita una clave",
+    "pt": "Precisa de uma chave",
+    "ru": "Нужен ключ",
+    "fr": "Clé requise",
+    "de": "Schlüssel nötig"
   }
 }

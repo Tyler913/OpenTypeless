@@ -66,6 +66,22 @@ public enum HomeLayout {
     }
 }
 
+/// "Hold Fn and speak" (Home, the menu-bar panel): the sentence round the shortcut's keys, one plain space either side of
+/// them, none where both sides are CJK ("按住右 Alt 说话"); the key's weight alone marks it (4.5: a gap of `Space.s` beside
+/// it read as a double space). The same as Windows (`HoldLine`).
+public enum HoldLine {
+    public static func parts(lead: String, keys: [String], tail: String) -> (lead: String, key: String, tail: String) {
+        let key = keys.joined(separator: " ")
+        return (lead + gap(lead.last, key.first), key, gap(key.last, tail.first) + tail)
+    }
+
+    private static func gap(_ before: Character?, _ after: Character?) -> String {
+        guard let before, let after, !before.isWhitespace, !after.isWhitespace else { return "" }
+        func cjk(_ c: Character) -> Bool { c.unicodeScalars.first.map { RowFit.isIdeographic($0.value) } ?? false }
+        return cjk(before) && cjk(after) ? "" : " "
+    }
+}
+
 /// The time Home's spend row and AI providers' Spending count (4.0): this month unless another is chosen.
 public enum SpendPeriod: String, CaseIterable, Sendable {
     case today, month, all

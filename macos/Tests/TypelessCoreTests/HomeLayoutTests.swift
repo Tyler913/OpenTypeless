@@ -16,6 +16,13 @@ import Testing
         let gap: Double
     }
 
+    struct HoldLineCase: Decodable {
+        let lead: String
+        let keys: [String]
+        let tail: String
+        let parts: [String]
+    }
+
     struct StripCase: Decodable {
         let width: Double
         let modes: Int
@@ -41,6 +48,7 @@ import Testing
     struct File: Decodable {
         let columns: [ColumnsCase]
         let figures: FiguresCase
+        let holdLine: [HoldLineCase]
         let strip: [StripCase]
         let spend: SpendCase
     }
@@ -62,6 +70,13 @@ import Testing
         let figures = try Self.file().figures
         #expect(HomeLayout.figureColumns == figures.columns)
         #expect(HomeLayout.figureGap == figures.gap)
+    }
+
+    @Test func theHoldLineHasOneSpaceBesideTheKey() throws {
+        for item in try Self.file().holdLine {
+            let parts = HoldLine.parts(lead: item.lead, keys: item.keys, tail: item.tail)
+            #expect([parts.lead, parts.key, parts.tail] == item.parts, "\(item.lead) \(item.keys)")
+        }
     }
 
     @Test func theStripShowsEveryMode() throws {

@@ -117,14 +117,10 @@ struct MenuPopoverView: View {
         .padding(.vertical, Space.xs)
     }
 
-    /// "Hold Fn and speak", the key in semibold in the sentence.
+    /// "Hold Fn and speak", the key in semibold in the sentence, one plain space beside it.
     private var holdTitle: some View {
-        HStack(spacing: Space.s) {
-            Text(L("按住", "Hold"))
-            InlineKeys(caps: settings.hotkey.keyCaps)
-            Text(L("说话", "and speak"))
-        }
-        .textStyle(.headline)
+        InlineKeys.sentence(settings.hotkey.keyCaps)
+            .textStyle(.headline)
     }
 
     /// The hold card's title: how to dictate, "Recording 0:07", or "Processing", each as tall as the row with the keycap.

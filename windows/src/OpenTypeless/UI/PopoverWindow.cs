@@ -598,17 +598,11 @@ public sealed class PopoverWindow : Window
         }
     }
 
-    /// <summary>"Hold Right Alt and speak", the key a small outlined label in the sentence.</summary>
+    /// <summary>"Hold Right Alt and speak", the key in its weight in the sentence, one plain space beside it.</summary>
     private StackPanel HoldTitle() => new()
     {
         Orientation = Orientation.Horizontal,
-        Spacing = Space.S,
-        Children =
-        {
-            Centered(Ui.Text(L("按住", "Hold"), TextRole.Headline)),
-            InlineKeys.Make(_settings.Hotkey.KeyCaps, TextRole.Headline),
-            Centered(Ui.Text(L("说话", "and speak"), TextRole.Headline)),
-        },
+        Children = { InlineKeys.Sentence(_settings.Hotkey.KeyCaps, TextRole.Headline) },
     };
 
     /// <summary>

@@ -251,31 +251,23 @@ private struct HotkeyLine: View {
 
     var body: some View {
         let hint = L("轻点进入免手持，Esc 取消", "Tap for hands-free, Esc to cancel")
-        HStack(spacing: Space.s) {
-            Text(L("按住", "Hold"))
-            InlineKeys(caps: settings.hotkey.keyCaps)
-            Text(L("说话", "and speak"))
-        }
-        .textStyle(style)
-        .lineLimit(1)
-        .minimumScaleFactor(0.7)
-        .help(hint)
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isHeader)
-        .accessibilityHint(hint)
+        InlineKeys.sentence(settings.hotkey.keyCaps)
+            .textStyle(style)
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .help(hint)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityHint(hint)
     }
 }
 
-/// The shortcut's keys inside a sentence ("Hold Fn and speak"): the keys' names in the line's own font, semibold, with no
-/// box (4.4b: was a thin outline). Windows: `HomePage.InlineKeys`.
-struct InlineKeys: View {
-    let caps: [String]
-
-    var body: some View {
-        Text(caps.joined(separator: " "))
-            .fontWeight(.semibold)
-            .lineLimit(1)
-            .fixedSize()
+/// "Hold Fn and speak" as one run of text: a plain space either side of the keys (`HoldLine`), the words regular and the
+/// keys semibold, so weight alone marks them (4.5: three views `Space.s` apart read as double spaces). Windows:
+/// `HomePage.InlineKeys`.
+enum InlineKeys {
+    static func sentence(_ caps: [String]) -> Text {
+        let parts = HoldLine.parts(lead: L("按住", "Hold"), keys: caps, tail: L("说话", "and speak"))
+        return Text("\(Text(verbatim: parts.lead).fontWeight(.regular))\(Text(verbatim: parts.key).fontWeight(.semibold))\(Text(verbatim: parts.tail).fontWeight(.regular))")
     }
 }
 

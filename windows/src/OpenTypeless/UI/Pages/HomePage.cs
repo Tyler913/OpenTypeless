@@ -385,23 +385,7 @@ public sealed class HomePage : PageBase
     /// </summary>
     private Viewbox HotkeyLine(TextRole role)
     {
-        TextBlock Word(string text)
-        {
-            var block = Ui.Text(text, role);
-            block.VerticalAlignment = VerticalAlignment.Center;
-            return block;
-        }
-        var line = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            Spacing = Space.S,
-            Children =
-            {
-                Word(L("按住", "Hold")),
-                InlineKeys.Make(_settings.Hotkey.KeyCaps, role),
-                Word(L("说话", "and speak")),
-            },
-        };
+        var line = InlineKeys.Sentence(_settings.Hotkey.KeyCaps, role);
         AutomationProperties.SetHeadingLevel(line, AutomationHeadingLevel.Level1);
         var hint = L("轻点进入免手持，Esc 取消", "Tap for hands-free, Esc to cancel");
         AutomationProperties.SetHelpText(line, hint);
@@ -2113,16 +2097,23 @@ internal sealed class TrendChart : UserControl
 }
 
 /// <summary>
-/// The shortcut's keys inside a sentence ("Hold Right Alt and speak"): the keys' names in the line's own text style,
-/// semibold, with no box (4.4b: was a thin outline). As macOS' <c>InlineKeys</c>.
+/// "Hold Right Alt and speak" as one block of text: a plain space either side of the keys (<see cref="HoldLine"/>), the
+/// words regular and the keys in the role's heading weight (semibold where the role has none), so weight alone marks them
+/// (4.5: three blocks Space.S apart read as double spaces). As macOS' <c>InlineKeys</c>.
 /// </summary>
 internal static class InlineKeys
 {
-    public static Border Make(IReadOnlyList<string> caps, TextRole role)
+    public static TextBlock Sentence(IReadOnlyList<string> caps, TextRole role)
     {
-        var text = Ui.Text(string.Join(" ", caps), role);
-        text.FontWeight = FontWeights.SemiBold;
-        text.VerticalAlignment = VerticalAlignment.Center;
-        return new Border { Child = text, VerticalAlignment = VerticalAlignment.Center };
+        var (lead, key, tail) = HoldLine.Parts(L("按住", "Hold"), caps, L("说话", "and speak"));
+        var block = Ui.Text(lead + key + tail, role);
+        var heavy = block.FontWeight.Weight > FontWeights.Normal.Weight ? block.FontWeight : FontWeights.SemiBold;
+        block.Inlines.Clear();
+        block.FontWeight = FontWeights.Normal;
+        block.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = lead });
+        block.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = key, FontWeight = heavy });
+        block.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = tail });
+        block.VerticalAlignment = VerticalAlignment.Center;
+        return block;
     }
 }

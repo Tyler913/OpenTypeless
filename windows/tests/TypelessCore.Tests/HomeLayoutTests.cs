@@ -32,6 +32,17 @@ public class HomeLayoutTests
     }
 
     [Fact]
+    public void TheHoldLineHasOneSpaceBesideTheKey()
+    {
+        foreach (var item in Cases()["holdLine"]!.AsArray())
+        {
+            var keys = item!["keys"]!.AsArray().Select(k => (string)k!).ToList();
+            var (lead, key, tail) = HoldLine.Parts((string)item["lead"]!, keys, (string)item["tail"]!);
+            Assert.Equal(item["parts"]!.AsArray().Select(p => (string)p!).ToArray(), new[] { lead, key, tail });
+        }
+    }
+
+    [Fact]
     public void TheStripShowsEveryMode()
     {
         foreach (var item in Cases()["strip"]!.AsArray())

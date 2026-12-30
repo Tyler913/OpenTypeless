@@ -56,6 +56,29 @@ public static class HomeLayout
     }
 }
 
+/// <summary>
+/// "Hold Right Alt and speak" (Home, the tray panel): the sentence round the shortcut's keys, one plain space either side
+/// of them, none where both sides are CJK ("按住右 Alt 说话"); the key's weight alone marks it (4.5: a gap of Space.S beside
+/// it read as a double space). The same as macOS (<c>HoldLine</c>).
+/// </summary>
+public static class HoldLine
+{
+    public static (string Lead, string Key, string Tail) Parts(string lead, IReadOnlyList<string> keys, string tail)
+    {
+        var key = string.Join(" ", keys);
+        return (lead + Gap(Last(lead), First(key)), key, Gap(Last(key), First(tail)) + tail);
+    }
+
+    private static System.Text.Rune? First(string text) => text.Length == 0 ? null : text.EnumerateRunes().First();
+    private static System.Text.Rune? Last(string text) => text.Length == 0 ? null : text.EnumerateRunes().Last();
+
+    private static string Gap(System.Text.Rune? before, System.Text.Rune? after)
+    {
+        if (before is not { } b || after is not { } a || System.Text.Rune.IsWhiteSpace(b) || System.Text.Rune.IsWhiteSpace(a)) return "";
+        return RowFit.IsIdeographic(b.Value) && RowFit.IsIdeographic(a.Value) ? "" : " ";
+    }
+}
+
 /// <summary>The time Home's spend row and AI providers' Spending count (4.0): this month unless another is chosen.</summary>
 public enum SpendPeriod { Today, Month, All }
 

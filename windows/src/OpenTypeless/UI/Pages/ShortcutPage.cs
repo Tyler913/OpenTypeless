@@ -1263,7 +1263,7 @@ public sealed class ShortcutPage : PageBase
         send.Body.Add(new CardRow
         {
             Glyph = Glyphs.Enter, Title = L("插入后自动回车", "Press Enter after inserting"),
-            Subtitle = L("用发送键结束时，改为按发送键", "When you end with the send key, it's pressed instead"),
+            Subtitle = L("用发送键结束时，改为按发送键", "Ending with the send key presses it instead"),
             Help = L("文字粘贴进去后自动按一次回车，在聊天框或给 AI 写提示词时直接发送。文字只复制到剪贴板时不会按。",
                      "Presses Enter once the text is pasted, so a chat message or AI prompt is sent right away. Not pressed when the text only goes to the clipboard."),
             Trailing = GeneralPage.Toggle(_settings.PressEnterAfterInsert, on => _settings.PressEnterAfterInsert = on),

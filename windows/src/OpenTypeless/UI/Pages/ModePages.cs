@@ -474,7 +474,7 @@ internal sealed class EditPage : BuiltInPage
     {
         if (_on.IsOn != Settings.CommandModeEnabled) _on.IsOn = Settings.CommandModeEnabled;
         Show(_chord, Settings.CommandChord);
-        _chordRow.Subtitle = Settings.CommandChordClashes ? L("和「翻译」的切换键相同，请换一个", "Translate uses this key too — pick another") : null;
+        _chordRow.Subtitle = Settings.CommandChordClashes ? L("和「翻译」的切换键相同，请换一个", "Translate uses this key. Pick another") : null;
         var hold = Settings.Hotkey.DisplayName;
         var key = Settings.CommandChord.Label();
         Use.Text = L($"选中文字，按住 {hold} 再按 {key}，说出怎么改。", $"Select text, hold {hold}, press {key}, and say how to change it.");

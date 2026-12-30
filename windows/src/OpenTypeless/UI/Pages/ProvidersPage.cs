@@ -433,7 +433,7 @@ public sealed class ProvidersPage : PageBase
         ProviderGroup.Both => L("语音转文字和文字整理", "Speech to text and clean-up"),
         ProviderGroup.Chat => L("文字整理", "Clean-up"),
         ProviderGroup.Speech => L("语音转文字", "Speech to text"),
-        _ => L("本机或自建服务", "On this computer or your own server"),
+        _ => L("本机或自建服务", "On this computer or a self-hosted server"),
     };
 }
 
@@ -535,7 +535,7 @@ internal sealed class ProviderRow : UserControl
             if (_settings.IsInUse(_id)) return;
             if (_settings.RemoveProvider(_id)) onRemoved();
         });
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(_remove, L("10 秒内可以撤销", "You can undo this for 10 seconds"));
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(_remove, L("10 秒内可以撤销", "Can be undone for 10 seconds"));
         BuildDetails(focusKey);
         Content = new StackPanel { Children = { _toggle, _details } };
         RefreshHeader();

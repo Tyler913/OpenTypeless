@@ -278,7 +278,7 @@
     "fr": "Pour toujours",
     "de": "Für immer"
   },
-  "Interrupted last time (audio saved — you can retry)": {
+  "Interrupted last time (audio saved, can be retried)": {
     "ja": "前回は中断されました（音声は保存済み。再試行できます）",
     "ko": "지난번에 중단됨 (오디오 저장됨 — 다시 시도 가능)",
     "es": "Se interrumpió la última vez (audio guardado; puedes reintentarlo)",
@@ -710,7 +710,7 @@
     "fr": "Aucune parole détectée",
     "de": "Keine Sprache erkannt"
   },
-  "Failed — retry from the menu bar": {
+  "Failed. Retry from the menu bar": {
     "ja": "失敗しました。メニューバーから再試行できます",
     "ko": "실패 — 메뉴 막대에서 다시 시도하세요",
     "es": "Falló: reinténtalo desde la barra de menús",
@@ -5507,7 +5507,7 @@
     "fr": "Moonshot Kimi",
     "de": "Moonshot Kimi"
   },
-  "On this computer or your own server": {
+  "On this computer or a self-hosted server": {
     "ja": "このコンピュータまたは自前のサーバ",
     "ko": "이 컴퓨터 또는 자체 서버",
     "es": "En este ordenador o tu propio servidor",
@@ -5947,24 +5947,6 @@
     "ru": "Добавить пример",
     "fr": "Ajouter un exemple",
     "de": "Beispiel hinzufügen"
-  },
-  "What I say": {
-    "ja": "話す内容",
-    "ko": "내가 하는 말",
-    "es": "Lo que digo",
-    "pt": "O que eu digo",
-    "ru": "Что я говорю",
-    "fr": "Ce que je dis",
-    "de": "Was ich sage"
-  },
-  "What I want": {
-    "ja": "ほしい結果",
-    "ko": "원하는 결과",
-    "es": "Lo que quiero",
-    "pt": "O que eu quero",
-    "ru": "Что я хочу получить",
-    "fr": "Ce que je veux",
-    "de": "Was ich möchte"
   },
   "Not used until “{0}” is filled in too.": {
     "ja": "「{0}」も入力すると使われます。",
@@ -7757,7 +7739,7 @@
     "fr": "Ceux d’OpenRouter sont à jour ; vous saisissez les autres",
     "de": "OpenRouter-Preise sind aktuell; andere trägst du ein"
   },
-  "It reminds you, never stops you": {
+  "Reminds at the limit; never stops dictation": {
     "ja": "お知らせするだけで、止めません",
     "ko": "알려 주기만 하고 멈추지 않아요",
     "es": "Te avisa, nunca te detiene",
@@ -8270,7 +8252,7 @@
     "fr": "Enregistrée",
     "de": "Gespeichert"
   },
-  "You can undo this for 10 seconds": {
+  "Can be undone for 10 seconds": {
     "ja": "10 秒間は取り消せます",
     "ko": "10초 동안 실행 취소할 수 있습니다",
     "es": "Puedes deshacerlo durante 10 segundos",
@@ -9737,7 +9719,7 @@
     "fr": "À régler dans Modes ›",
     "de": "In Modi einrichten ›"
   },
-  "Translate uses this key too — pick another": {
+  "Translate uses this key. Pick another": {
     "ja": "「翻訳」もこのキーを使っています — 別のキーを選んでください",
     "ko": "「번역」도 이 키를 사용합니다 — 다른 키를 고르세요",
     "es": "Traducir también usa esta tecla: elige otra",
@@ -9746,7 +9728,7 @@
     "fr": "Traduire utilise aussi cette touche — choisissez-en une autre",
     "de": "Übersetzen nutzt diese Taste auch – wähl eine andere"
   },
-  "When you end with the send key, it's pressed instead": {
+  "Ending with the send key presses it instead": {
     "ja": "送信キーで終えたときは、代わりに送信キーを押します",
     "ko": "보내기 키로 끝내면 대신 보내기 키를 누릅니다",
     "es": "Si terminas con la tecla de envío, se pulsa esa en su lugar",
@@ -11681,7 +11663,7 @@
     "fr": "Rempli",
     "de": "Ausgefüllt"
   },
-  "Give it a key, or an app that uses it.": {
+  "Set a key, or an app that uses it.": {
     "ja": "キーを設定するか、使うアプリを選んでください。",
     "ko": "키를 지정하거나 이 모드를 쓸 앱을 선택하세요.",
     "es": "Dale una tecla o una app que lo use.",

@@ -139,7 +139,7 @@ internal sealed class ModeExamplesSection : UserControl
         private static string Text(TextBox box) => box.Text.Replace("\r\n", "\n").Replace('\r', '\n');
     }
 
-    private static string NameOf(ExampleField field) => field == ExampleField.Said ? L("我说的", "What I say") : L("我想要的", "What I want");
+    private static string NameOf(ExampleField field) => field == ExampleField.Said ? L("原话", "As said") : L("写成", "Written");
 
     private static string UnusedUntil(string field) => L($"填好「{field}」后才会用到这个示例。", $"Not used until “{field}” is filled in too.");
 

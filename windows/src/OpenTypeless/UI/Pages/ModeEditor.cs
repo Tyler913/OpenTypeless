@@ -259,7 +259,7 @@ internal sealed class ModeEditor : UserControl
             : _settings.ModeDigits && ModeDigits.DigitFor(Id, _settings.CustomModes) is { } digit
                 ? L($"按住 {hold} 说话时按 {digit}，这一段就按这个模式写。", $"Hold {hold} and speak, press {digit}, and the text is written this way.")
             : own is not null ? L($"按住 {own} 说话，松开后按这个模式写好并插入。", $"Hold {own} and speak; let go, and the text goes in, written this way.")
-            : L("给它一个按键，或者选一个用它的应用。", "Give it a key, or an app that uses it.");
+            : L("设置一个按键，或选择使用它的应用。", "Set a key, or an app that uses it.");
     }
 
     /// <summary>

@@ -1192,7 +1192,7 @@ struct ShortcutPage: View {
                 RunsCard(landingSection: HomeMode.editSelection.title) {
                     RunsRow {
                         switchKeyRow($settings.commandChord,
-                                     clash: settings.commandChordClashes ? L("和「翻译」的切换键相同，请换一个", "Translate uses this key too — pick another") : nil)
+                                     clash: settings.commandChordClashes ? L("和「翻译」的切换键相同，请换一个", "Translate uses this key. Pick another") : nil)
                     }
                     RunsRow { modelRow() }
                 }
@@ -1393,7 +1393,7 @@ struct ShortcutPage: View {
             }
             CardDivider()
             CardRow(icon: "return", title: L("插入后自动回车", "Press Return after inserting"),
-                    subtitle: L("用发送键结束时，改为按发送键", "When you end with the send key, it's pressed instead"),
+                    subtitle: L("用发送键结束时，改为按发送键", "Ending with the send key presses it instead"),
                     help: L("文字粘贴进去后自动按一次回车，在聊天框或给 AI 写提示词时直接发送。文字只复制到剪贴板时不会按。",
                             "Presses Return once the text is pasted, so a chat message or AI prompt is sent right away. Not pressed when the text only goes to the clipboard."),
                     isOn: $settings.pressEnterAfterInsert)

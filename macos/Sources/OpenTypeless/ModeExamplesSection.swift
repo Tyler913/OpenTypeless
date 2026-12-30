@@ -238,8 +238,8 @@ enum ModeExamplesText {
 
     static func name(_ field: ModeExamples.Field) -> String {
         switch field {
-        case .said: return L("我说的", "What I say")
-        case .wanted: return L("我想要的", "What I want")
+        case .said: return L("原话", "As said")
+        case .wanted: return L("写成", "Written")
         }
     }
 

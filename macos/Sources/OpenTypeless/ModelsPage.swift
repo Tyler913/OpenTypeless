@@ -770,7 +770,7 @@ struct SpendLimitSection: View {
             CardDivider()
             // What it does is in its "?": a reminder only, never a stop.
             CardRow(title: L("每月花费上限", "Monthly spending limit"),
-                    subtitle: L("到了会提醒，不会停下", "It reminds you, never stops you"), help: Self.help) {
+                    subtitle: L("到达时提醒，不中断听写", "Reminds at the limit; never stops dictation"), help: Self.help) {
                 HStack(spacing: Space.m) {
                     if settings.spendLimitEnabled { limitField }
                     RowSwitch(title: L("每月花费上限", "Monthly spending limit"), isOn: $settings.spendLimitEnabled)

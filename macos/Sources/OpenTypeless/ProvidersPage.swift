@@ -251,7 +251,7 @@ extension ProviderGroup {
         case .both: return L("语音转文字和文字整理", "Speech to text and clean-up")
         case .chat: return L("文字整理", "Clean-up")
         case .speech: return L("语音转文字", "Speech to text")
-        case .local: return L("本机或自建服务", "On this computer or your own server")
+        case .local: return L("本机或自建服务", "On this computer or a self-hosted server")
         }
     }
 }
@@ -579,7 +579,7 @@ private struct ProviderRow: View {
             .help(settings.isInUse(id)
                   ? L("正在使用，先在上面换成别的服务商", "In use: choose another provider above first")
                   : L("移除这个服务商和它的 API Key", "Removes this provider and its API key"))
-            .accessibilityHint(L("10 秒内可以撤销", "You can undo this for 10 seconds"))
+            .accessibilityHint(L("10 秒内可以撤销", "Can be undone for 10 seconds"))
             Button(testing ? L("测试中…", "Testing…") : L("测试连接", "Test")) { test() }
                 .help(L("检查 API Key，并测三次往返延迟取中位数", "Checks the API key and times three round trips (median)"))
                 .disabled(testing || settings.endpoint(for: id) == nil)

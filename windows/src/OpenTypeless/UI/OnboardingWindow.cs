@@ -629,13 +629,13 @@ public sealed class OnboardingWindow : Window
 
     /// <summary>A step and its model; with <paramref name="provider"/>, behind the mark of who makes it (3.0: its logo, <see cref="ProviderMark"/>).</summary>
     /// <summary>"Speech to text  microsoft/mai-transcribe-2": a step, then its model, in a line of the provider step's note.</summary>
-    private static StackPanel ModelLine(string title, string model)
+    private static Grid ModelLine(string title, string model)
     {
         var name = Ui.Text(title, TextRole.Caption, foreground: Sheet.PrimaryBrush);
         var text = Ui.Text(model, TextRole.Caption, foreground: Ui.Secondary);
         text.IsTextSelectionEnabled = true;
         text.TextTrimming = TextTrimming.CharacterEllipsis;
-        var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S, Children = { name, text } };
+        var line = TextRow.After(name, text, Space.S);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(line, $"{title} {model}");
         return line;
     }

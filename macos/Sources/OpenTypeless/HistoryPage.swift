@@ -1235,7 +1235,8 @@ private struct HistoryDetail: View {
                         Color.clear.frame(height: docked ? 0 : Self.barBand)
                     }
                 }
-                // The actions float over the text's bottom edge (round 9), centred, 16 above the card's: Copy, Re-transcribe
+                // The actions float over the text's bottom edge (round 9), at the column's right (4.7: was centred, a web
+                // pattern), 16 above the card's: Copy, Re-transcribe
                 // (or Cancel), More (⋯: clean up again, translate, the recording), then Delete after a divider. Copy and
                 // Re-transcribe keep their labels when they fit (round 9b: they do at the default size), else all are icons.
                 .overlay(alignment: .bottom) {
@@ -1338,12 +1339,14 @@ private struct HistoryDetail: View {
             Divider().frame(height: Space.l)
             self.deleteButton
         }
+        // 4.7: at the text column's trailing edge, as a window's action buttons stand (centred read as a web page's bar).
+        .frame(maxWidth: .infinity, alignment: .trailing)
         // As tall whatever it says (WO-197): docked, it takes its height from the text's, whose place in the changes it
         // shows, so it mustn't grow or shrink with that.
         .frame(height: FloatingActionBarMetrics.item + 2 * Space.xs)
         .padding(.horizontal, Space.l)
         .padding(.bottom, Space.l)
-        // Centred under the text's column (WO-99), not the whole pane.
+        // Under the text's column (WO-99), not the whole pane.
         .frame(maxWidth: Self.column)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -1510,26 +1513,21 @@ private struct HistoryDetail: View {
     }
 
     /// At the row's end in every tier. The dictation goes at once, recording too, with "Deleted dictation · Undo" over
-    /// the bar for a few seconds instead of a confirmation (WO-69). The glyph is painted red itself (WO-52): through the
-    /// button's role it came out near-white in the window's pictures, invisible on the bar in Light mode. Dimmed with
-    /// the bar's other actions when it's off.
+    /// the bar for a few seconds instead of a confirmation (WO-69). 4.7: grey as the bar's other glyphs (a red trash beside
+    /// them read as generated; red is for a confirmation's button). Dimmed with the bar's other actions when it's off.
     private var deleteButton: some View {
         Button {
             delete()
         } label: {
             Image(systemName: "trash")
                 .symbolRenderingMode(.monochrome)
-                .foregroundStyle(Self.deleteRed)
+                .foregroundStyle(Sheet.secondary)
         }
             .disabled(files.isActive(record.id) || controller.isWorking(on: record.id))
             .help(L("删除", "Delete"))
             .accessibilityLabel(L("删除", "Delete"))
             .fixedSize()
     }
-
-    /// Delete's red: darker than the system red in Light mode (6:1 on the bar's white, the system red is 3.6:1), the
-    /// system red in Dark mode.
-    private static let deleteRed = Color.dynamic(light: 0xC4161C, dark: 0xFF453A)
 
     private func revealRecording() {
         NSWorkspace.shared.activateFileViewerSelecting([record.audioURL])

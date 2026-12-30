@@ -2697,7 +2697,8 @@ public sealed class HistoryPage : PageBase
             if (details.Count > 0) body.Children.Add(DetailsList(details));
         }
 
-        // The actions float over the text's bottom edge (round 9), centred, 16 above the card's: Copy, Re-transcribe (or
+        // The actions float over the text's bottom edge (round 9), at the text column's right (4.7: was centred, a web
+        // pattern), 16 above the card's: Copy, Re-transcribe (or
         // Cancel), More (⋯: clean up again, translate, the recording), then Delete after a divider, as quiet buttons in
         // the bar's acrylic (round 9b judge: bordered buttons in a bordered bar, stretched across the pane). Copy and
         // Re-transcribe keep their labels when they fit (they do at the default size), otherwise every action is an icon
@@ -2859,7 +2860,8 @@ public sealed class HistoryPage : PageBase
         buttons.Children.Add(leading);
         var delete = new Button
         {
-            Content = Ui.Icon(Glyphs.Delete, IconSize.Medium, Palette.Brush(Tint.Red)),
+            // 4.7: grey as the bar's other glyphs (a red trash beside them read as generated; red is for a confirmation's button).
+            Content = Ui.Icon(Glyphs.Delete, IconSize.Medium, Sheet.SecondaryBrush),
             // Nor while it's the dictation being recorded or processed (WO-79).
             IsEnabled = !active && !_controller.IsWorkingOn(record.Id),
         };
@@ -2878,10 +2880,10 @@ public sealed class HistoryPage : PageBase
         };
         buttons.Children.Add(separator);
         buttons.Children.Add(delete);
-        // The bar: FloatingActionBar's acrylic, corners and shadow, centred over the text and sized to its buttons.
+        // The bar: FloatingActionBar's acrylic, corners and shadow, at the text column's right and sized to its buttons.
         var floating = FloatingActionBar.Make(Array.Empty<ICommandBarElement>());
         floating.Child = buttons;
-        floating.HorizontalAlignment = HorizontalAlignment.Center;
+        floating.HorizontalAlignment = HorizontalAlignment.Right;
         floating.Margin = new Thickness(Space.L, 0, Space.L, Space.L);
 
         var layout = new Grid();

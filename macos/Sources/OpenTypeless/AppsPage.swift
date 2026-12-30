@@ -186,12 +186,12 @@ private struct AddAppRow: View {
 
     var body: some View {
         Button(action: add) {
-            AddRowLabel(title: L("添加应用", "Add app"),
-                        line: L("为单个应用单独设置，比如在 Slack 里插入后直接发送", "Give an app its own settings, like sending right away in Slack"),
-                        hovering: hovering)
+            AddRowLabel(title: L("添加应用", "Add app"), hovering: hovering)
                 .modifier(RowHover(hovering: hovering))
         }
         .buttonStyle(.plain)
+        // What it's for, on hover only (4.3: no line under the title).
+        .help(L("为单个应用单独设置，比如在 Slack 里插入后直接发送", "Give an app its own settings, like sending right away in Slack"))
         .onHover { hovering = $0 }
         .accessibilityLabel(L("添加应用", "Add app"))
     }
@@ -200,7 +200,6 @@ private struct AddAppRow: View {
 /// What the two adding rows show: a "+" where the apps' icons stand, the title and what it's for.
 private struct AddRowLabel: View {
     let title: String
-    let line: String
     let hovering: Bool
 
     var body: some View {
@@ -215,12 +214,6 @@ private struct AddRowLabel: View {
                 Text(title)
                     .textStyle(.body)
                     .foregroundStyle(Sheet.primary)
-                Text(line)
-                    .textStyle(.detail)
-                    .foregroundStyle(Sheet.secondary)
-                    .lineLimit(2)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .fitProbe(line, .detail)
             }
             Spacer(minLength: Space.l)
         }
@@ -254,12 +247,11 @@ private struct AddWebsiteRow: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 0) {
                 Button(action: toggle) {
-                    AddRowLabel(title: Self.title,
-                                line: L("为单个网站单独设置，比如在 Gmail 里用更正式的语气", "Give a website its own settings, like a formal tone in Gmail"),
-                                hovering: hovering)
+                    AddRowLabel(title: Self.title, hovering: hovering)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .help(L("为单个网站单独设置，比如在 Gmail 里用更正式的语气", "Give a website its own settings, like a formal tone in Gmail"))
                 .accessibilityLabel(Self.title)
                 .accessibilityValue(isOpen ? L("已展开", "Expanded") : L("已收起", "Collapsed"))
                 // In the box the rows' chevrons have, so it stands in their column.

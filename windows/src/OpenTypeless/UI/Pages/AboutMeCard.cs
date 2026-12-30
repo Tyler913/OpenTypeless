@@ -14,16 +14,16 @@ namespace OpenTypeless.UI;
 /// </summary>
 internal static class AboutMeText
 {
-    public static string Heading => L("关于我", "About me");
+    public static string Heading => L("个人信息", "Personal info");
 
     /// <summary>Where it's used, under the card and as the link's tooltip once there's a name.</summary>
-    public static string Caption => L("你的模式和「提问」会用到这些，整理不会。", "Your modes and Ask use this. Clean-up doesn't.");
+    public static string Caption => L("自定义模式和「提问」会用到，整理不会。", "Used by custom modes and Ask, not by clean-up.");
 
     public static string Title(AboutMeField field) => field switch
     {
-        AboutMeField.Name => L("你的名字", "Your name"),
-        AboutMeField.SignOff => L("你的落款", "How you sign off"),
-        _ => L("你的工作", "What you do"),
+        AboutMeField.Name => L("名字", "Your name"),
+        AboutMeField.SignOff => L("落款", "Sign-off"),
+        _ => L("工作", "What you do"),
     };
 
     /// <summary>An example in the empty field; the name needs none.</summary>
@@ -44,12 +44,12 @@ internal static class AboutMeText
         void Say()
         {
             var signs = settings.AboutMe.Signs;
-            var title = signs ? Heading : L("填写你的名字", "Add your name");
+            var title = signs ? Heading : L("填写名字", "Add a name");
             ((TextBlock)link.Content).Text = title + " ›";
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(link, title);
             ToolTipService.SetToolTip(link, signs ? Caption
-                : L("落款需要你的名字。你的模式和「提问」会用到，整理不会。",
-                    "A sign-off needs your name. Your modes and Ask use it, clean-up doesn't."));
+                : L("落款需要名字。自定义模式和「提问」会用到，整理不会。",
+                    "A sign-off needs a name. Used by custom modes and Ask, not by clean-up."));
         }
         Say();
         // Back from the card, where the name may have been typed.

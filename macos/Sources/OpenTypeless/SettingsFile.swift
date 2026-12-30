@@ -218,8 +218,8 @@ struct SyncFolderRow: View {
         TimelineView(.periodic(from: .now, by: 30)) { context in
             CardRow(icon: "arrow.triangle.2.circlepath", title: L("同步文件夹", "Sync folder"),
                     subtitle: subtitle(at: context.date),
-                    help: L("在每台 Mac 和 PC 上选同一个文件夹（iCloud 云盘、OneDrive、Dropbox…）。这些内容会在它们之间保持一致，逐条合并：\n• 词汇：词汇表、纠正对、星标、学到的和忘记的词\n• 快捷短语\n• 模式：示例、模型与顺序\n• 应用设置\n• 你：整理规则、写作风格说明、“关于我”（名字、落款、工作）\n模式的按键留在各自的电脑上。API 密钥永远不会写进去。",
-                            "Pick the same folder (iCloud Drive, OneDrive, Dropbox…) on each Mac and PC. These stay the same on all of them, merged entry by entry:\n• Words: vocabulary, corrections, stars, learned and forgotten terms\n• Snippets\n• Modes: examples, model and order\n• App settings\n• You: clean-up rules, writing style note, About me (name, sign-off, work)\nA mode’s key stays on its computer. API keys are never written to the folder."),
+                    help: L("在每台 Mac 和 PC 上选同一个文件夹（iCloud 云盘、OneDrive、Dropbox…）。以下内容在各台电脑间逐条合并、保持一致：\n• 词汇：词汇表、纠正对、星标、学到的和忘记的词\n• 快捷短语\n• 模式：示例、模型与顺序\n• 应用设置\n• 个人：整理规则、写作风格说明、个人信息（名字、落款、工作）\n模式的按键只保存在各自的电脑上。API 密钥不会写入这个文件夹。",
+                            "Pick the same folder (iCloud Drive, OneDrive, Dropbox…) on each Mac and PC. These stay the same on all of them, merged entry by entry:\n• Words: vocabulary, corrections, stars, learned and forgotten terms\n• Snippets\n• Modes: examples, model and order\n• App settings\n• Personal: clean-up rules, writing style note, personal info (name, sign-off, work)\nA mode’s key stays on its computer. API keys are never written to the folder."),
                     showsHelp: true,
                     detailBelow: true,
                     detailHelp: detailHelp(at: context.date)) {
@@ -266,7 +266,7 @@ struct SyncFolderRow: View {
         panel.canCreateDirectories = true
         panel.allowsMultipleSelection = false
         panel.prompt = L("同步到这里", "Sync Here")
-        panel.message = L("在你的每台电脑上选同一个文件夹，比如 iCloud 云盘里的一个文件夹。",
+        panel.message = L("每台电脑选同一个文件夹，比如 iCloud 云盘里的。",
                           "Pick the same folder on each of your computers, such as one in iCloud Drive.")
         let iCloud = FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent("Library/Mobile Documents/com~apple~CloudDocs", isDirectory: true)
@@ -286,8 +286,8 @@ struct SyncFolderRow: View {
     /// Off, what it shares (WO-84).
     private func subtitle(at now: Date) -> String? {
         guard let folder else {
-            return L("与你的其他电脑共享词汇、快捷短语、模式、应用设置和你的风格。不含任何密钥。",
-                     "Shares your words, snippets, modes, app settings and style with your other computers. No keys.")
+            return L("在多台电脑间同步词汇、快捷短语、模式、应用设置和风格，不含密钥。",
+                     "Syncs words, snippets, modes, app settings and style between computers. No keys.")
         }
         let place = Self.displayPath(folder)
         guard let line = Self.statusLine(UISnapshots.syncSample?.status ?? sync.status, now: now) else { return place }

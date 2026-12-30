@@ -355,7 +355,9 @@ struct AskCardView: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
         .frame(width: Self.width, alignment: .leading)
-        .glassEffect(HUDView.glass, in: .rect(cornerRadius: 16))
+        // A plain window-coloured panel with a hairline edge; the panel's own shadow sets it off.
+        .background(Color(nsColor: .windowBackgroundColor), in: .rect(cornerRadius: 10))
+        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color(nsColor: .separatorColor), lineWidth: 0.5))
         .accessibilityElement(children: .contain)
         .accessibilityLabel(L("答案", "Answer"))
     }
@@ -534,16 +536,16 @@ struct AskCardView: View {
 
     @ViewBuilder private var footer: some View {
         if model.stage == .answered {
-            HStack(spacing: 8) {
-                // The app's own ink fill, not `.borderedProminent` (WO-90): the panel is never key, and AppKit drew the
-                // system accent of a window that isn't key as grey, so Insert looked like Copy (`hud-answer` dark, live).
+            HStack(spacing: Space.m) {
+                // Drawn by the app, not `.borderedProminent` (WO-90): the panel is never key, and AppKit drew the accent of
+                // a window that isn't key as grey, so Insert looked like Copy. The other two are text actions (4.3).
                 Button(L("插入", "Insert")) { model.onInsert() }
                     .buttonStyle(InkButtonStyle(prominent: true, large: false))
                     .help(L("把答案插入到光标处", "Puts the answer at the cursor"))
                 Button(L("复制", "Copy")) { model.onCopy() }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(SheetLinkButtonStyle())
                 Button(L("在草稿本中打开", "Open in Scratchpad")) { model.onScratchpad() }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(SheetLinkButtonStyle())
                 Spacer(minLength: 0)
             }
             .controlSize(.small)

@@ -156,17 +156,14 @@ enum LogoImages {
     }
 }
 
-/// The neutral tile every mark stands on: the sheet's page colour with the panel's edge, its corners a quarter of its side.
+/// The room every mark stands in, `size` square (4.4: no tile under it; a grey tile behind each logo read as generated).
 struct MarkTile<Content: View>: View {
     let size: CGFloat
     @ViewBuilder var content: Content
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: (size / 4).rounded(), style: .continuous)
         content
             .frame(width: size, height: size)
-            .background(shape.fill(Sheet.page))
-            .overlay(shape.strokeBorder(Sheet.panelBorder, lineWidth: 1))
             .accessibilityHidden(true)
     }
 }
@@ -433,7 +430,7 @@ struct SheetSegmented<Value: Hashable>: View {
     @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
-        HStack(spacing: 2) {
+        HStack(spacing: 0) {
             ForEach(options, id: \.self) { option in
                 let chosen = option == selection
                 Button { selection = option } label: {
@@ -442,13 +439,9 @@ struct SheetSegmented<Value: Hashable>: View {
                         .foregroundStyle(chosen ? Sheet.primary : Sheet.secondary)
                         .lineLimit(1)
                         .padding(.horizontal, Space.m)
-                        .frame(height: Sheet.controlHeight - 4)
-                        .background {
-                            if chosen {
-                                let shape = RoundedRectangle(cornerRadius: Sheet.controlRadius - 2, style: .continuous)
-                                shape.fill(Surface.card).overlay(shape.strokeBorder(Theme.cardBorder, lineWidth: 1))
-                            }
-                        }
+                        .frame(height: Sheet.controlHeight)
+                        // 4.3: a flat bordered group, the chosen segment a plain fill (no pill inside the pill).
+                        .background { if chosen { Rectangle().fill(Brand.selection) } }
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -456,8 +449,9 @@ struct SheetSegmented<Value: Hashable>: View {
                 .accessibilityAddTraits(chosen ? .isSelected : [])
             }
         }
-        .padding(2)
-        .background(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).fill(Sheet.controlFill))
+        .background(ControlSurface())
+        .clipShape(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).strokeBorder(Sheet.panelBorder, lineWidth: 1))
         .opacity(isEnabled ? 1 : 0.5)
         .animation(Motion.choice, value: selection)
         .fixedSize()

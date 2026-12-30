@@ -85,7 +85,7 @@ public sealed class StyleLearner
         var texts = HistoryStore.Shared.Records.Where(IsEligible).Select(r => r.FinalText).ToList();
         if (StyleLearning.Sample(texts, LoadEdits()) is not { } sample)
         {
-            SetProblem(L("可以学习的文字还不够，多听写一些再试", "Not enough texts to learn from yet. Dictate a little more first"));
+            SetProblem(L("可学习的文字还不够，请多听写一些", "Not enough texts to learn from yet. Dictate a little more first"));
             return;
         }
         var provider = _settings.PolishProvider;

@@ -12,7 +12,7 @@ namespace OpenTypeless.UI;
 
 /// <summary>
 /// The models, AI providers' stage and its two steps (4.0, WO-218), as macOS draws them. The page's own body is the stage
-/// (<see cref="PipelineStage"/>: the way your voice takes, each step's model with Change) and over it the keys the steps miss
+/// (<see cref="PipelineStage"/>: the two steps as rows, each with its model and Change) and over it the keys the steps miss
 /// (<see cref="MissingKeysBanner"/>, WO-181). The page that holds it lays out the sections: <see cref="Speech"/> beside
 /// <see cref="CleanUp"/>, each with the step's few everyday settings and everything else (hosts, prices, offline recognition)
 /// folded under its More options, and <see cref="Spending"/>.
@@ -180,7 +180,7 @@ public sealed class ModelsPage : PageBase
     }
 
     private string VocabularyHintNote() => VocabularyHints.StyleFor(_settings.SttProvider, _settings.SttModel) != null
-        ? L("你的词汇表会作为拼写提示一起发给这个模型", "Your vocabulary is sent to this model as spelling hints")
+        ? L("词汇表会作为拼写提示发给这个模型", "The vocabulary goes to this model as spelling hints")
         : L("这个模型不接收词汇提示，词汇表只用于文字整理", "This model takes no vocabulary hints; your vocabulary is used in clean-up only");
 
     private void OnSettingsChanged(object? sender, PropertyChangedEventArgs e)
@@ -295,21 +295,19 @@ public sealed class ModelsPage : PageBase
         _chatChip.Show(_settings.PolishProvider, _settings.PolishModel);
         if (_settings.SpeechEngine == SpeechEngine.OnDevice)
         {
-            _sttCard.Show(ProviderMark.GlyphTile(Glyphs.Drive, MarkSide), L("本机", "On-device"), SpeechTitle, changes: false);
+            _sttCard.Show(SpeechTitle, L("本机", "On-device"), "", changes: false);
         }
         else
         {
-            _sttCard.Show(ProviderMark.Make(_settings.SttModel, _settings.SttProvider, MarkSide), ShortName(_settings.SttModel, _settings.SttProvider),
-                          $"{SpeechTitle} · {_settings.SttProvider.DisplayName()}", _settings.SttModel);
+            _sttCard.Show(SpeechTitle, ShortName(_settings.SttModel, _settings.SttProvider), _settings.SttProvider.DisplayName(), _settings.SttModel,
+                          missingKey: !_settings.IsConfigured(_settings.SttProvider));
         }
-        // The model stays in view while clean-up is off (keeping its value), and says so under its name.
+        // The model stays in view while clean-up is off (keeping its value), and says so beside its name.
         var off = !_settings.PolishEnabled;
-        _chatCard.Show(ProviderMark.Make(_settings.PolishModel, _settings.PolishProvider, MarkSide), ShortName(_settings.PolishModel, _settings.PolishProvider),
-                       $"{CleanUpTitle} · {(off ? PolishStrength.Off.DisplayName() : _settings.PolishProvider.DisplayName())}", _settings.PolishModel, off);
+        _chatCard.Show(CleanUpTitle, ShortName(_settings.PolishModel, _settings.PolishProvider),
+                       off ? PolishStrength.Off.DisplayName() : _settings.PolishProvider.DisplayName(), _settings.PolishModel,
+                       missingKey: !off && !_settings.IsConfigured(_settings.PolishProvider));
     }
-
-    /// <summary>A model's mark on the stage, as tall as a provider's in the list.</summary>
-    private const double MarkSide = ProvidersPage.MarkSide;
 
     private void Render()
     {
@@ -607,7 +605,6 @@ public sealed class ModelsPage : PageBase
         section.Body.Add(new CardRow
         {
             Title = LimitTitle,
-            Subtitle = L("到了会提醒，不会停下", "Reminds you, never stops you"),
             Help = L($"本月花费到上限的 {percent}% 时提醒一次，到上限时再提醒一次，在听写后的录音浮窗里。只是提醒，不会停止或取消听写。只计入知道价格的请求：OpenRouter 的请求，以及在本页填了价格的其他服务商的模型。按本地时间的自然月计算，每月 1 日重新开始；调高上限后，提醒也会重新开始。",
                      $"You're reminded in the capsule after a dictation once this month's spend reaches {percent}% of the limit, and again when it reaches the limit. It's only a reminder: no dictation is stopped or cancelled. Only requests with a known price count: OpenRouter's, and other providers' models you've entered a price for on this page. Months follow your local time and start over on the 1st, and so do the reminders when you raise the limit."),
             Trailing = end,
@@ -670,7 +667,7 @@ public sealed class ModelsPage : PageBase
         }
         bar.Visibility = Visibility.Visible;
         bar.Value = Math.Min(month.Cost / limit, 1);
-        bar.Foreground = month.Cost >= limit ? Brand.WarningBrush : Brand.Theme("SheetAccentBrush", "AccentFillColorDefaultBrush");
+        bar.Foreground = month.Cost >= limit ? Brand.WarningBrush : Palette.Theme("AccentFillColorDefaultBrush");
         var spent = UsageFormat.Money(month.Cost);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(bar, L($"本月已花费 {spent}", $"{spent} spent this month"));
     }
@@ -1120,8 +1117,8 @@ internal sealed class ModelChip : UserControl
 }
 
 /// <summary>
-/// A choice of a few options as segments, as macOS draws a segmented control (round 9b): the options side by side on
-/// the neutral tile, the chosen one raised on the card's fill and stroke. For Engine and Clean up with AI, which a
+/// A choice of a few options as segments, as macOS draws a segmented control (4.3): the options side by side in one
+/// bordered group, the chosen one a plain selection fill. For Engine and Clean up with AI, which a
 /// drop-down and a SelectorBar drew as a list and as the page's tabs. Each segment is a button; Narrator hears which is
 /// chosen as its status.
 /// </summary>
@@ -1148,7 +1145,7 @@ internal sealed class SegmentedChoice : UserControl
     public SegmentedChoice(IReadOnlyList<string> labels, int selected, string name)
     {
         _selected = selected;
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2 };
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 0 };
         for (var i = 0; i < labels.Count; i++)
         {
             var index = i;
@@ -1157,8 +1154,9 @@ internal sealed class SegmentedChoice : UserControl
                 Content = labels[i],
                 MinWidth = 0,
                 MinHeight = 0,
-                Padding = new Thickness(Space.M, 2, Space.M, 2),
-                CornerRadius = new CornerRadius(Radius.Control),
+                Padding = new Thickness(Space.M, 4, Space.M, 4),
+                CornerRadius = new CornerRadius(0),
+                BorderThickness = new Thickness(0),
             };
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(segment, labels[i]);
             segment.Click += (_, _) =>
@@ -1171,17 +1169,19 @@ internal sealed class SegmentedChoice : UserControl
             _segments.Add(segment);
             row.Children.Add(segment);
         }
-        // On the sheet's control fill (round 11 §2), the chosen segment raised on the card's fill and stroke.
+        // 4.3: one flat bordered group on the control fill, the chosen segment a plain fill (no pill inside the pill).
         var track = new Border
         {
-            Padding = new Thickness(2),
             CornerRadius = new CornerRadius(Sheet.ControlRadius),
+            BorderBrush = Sheet.PanelBorderBrush,
+            BorderThickness = new Thickness(1),
             Background = Sheet.ControlFillBrush,
             VerticalAlignment = VerticalAlignment.Center,
             Child = row,
         };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(this, name);
         Content = track;
+        ActualThemeChanged += (_, _) => Apply();
         Apply();
     }
 
@@ -1191,9 +1191,7 @@ internal sealed class SegmentedChoice : UserControl
         {
             var segment = _segments[i];
             var chosen = i == _selected;
-            segment.Background = chosen ? Palette.Theme("CardBackgroundFillColorDefaultBrush") : new SolidColorBrush(Microsoft.UI.Colors.Transparent);
-            segment.BorderBrush = chosen ? Palette.Theme("CardStrokeColorDefaultBrush") : new SolidColorBrush(Microsoft.UI.Colors.Transparent);
-            segment.BorderThickness = new Thickness(1);
+            segment.Background = chosen ? Brand.SelectionBrush(Brand.ThemeOf(this)) : new SolidColorBrush(Microsoft.UI.Colors.Transparent);
             segment.Foreground = chosen ? Ui.Primary : Ui.Secondary;
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetItemStatus(segment, chosen ? L("已选择", "Selected") : "");
         }

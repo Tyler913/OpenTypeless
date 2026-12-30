@@ -286,6 +286,6 @@ public static class UsageFormat
         var saved = totals.SavedSeconds(wordsPerMinute);
         if (saved < 1) return L($"{words} 字", $"{words} words");
         var time = Duration(saved);
-        return L($"{words} 字 · 节省 {time}", $"{words} words · {time} saved");
+        return L($"{words} 字，节省 {time}", $"{words} words, {time} saved");
     }
 }

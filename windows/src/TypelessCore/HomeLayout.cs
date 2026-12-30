@@ -49,6 +49,9 @@ public static class HomeLayout
     /// <summary>How many cells a line has, and how wide each is.</summary>
     public readonly record struct StripFit(int PerRow, double Cell);
 
+    /// <summary>The least cell of the strip, whatever its names: without an icon a short name made seven narrow columns (4.3).</summary>
+    public const double StripLeastCell = 168;
+
     /// <summary>
     /// The strip for <paramref name="modes"/> modes in a card <paramref name="width"/> wide, where the longest name needs a cell
     /// of <paramref name="need"/>: all in one line where they fit, else the fewest lines of nearly the same length (seven in

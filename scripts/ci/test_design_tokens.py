@@ -6,10 +6,9 @@
    before the comment, in order, and its opacities the decimal numbers (with a point) there, in order; no decimals
    means fully opaque. Both platforms must define the same tokens with the same values (only `hud.fill`'s opacity may
    differ: a region-cut window on Windows can't be translucent). Windows' App.xaml theme dictionaries must hold the
-   same Brand colours as brushes, and the accent ramp WinUI reads must be ink. The platform-only tokens are macOS' own
-   (REQUIRED_PLATFORM_TOKENS): `accent.system`, the asset catalog's AccentColor, ink in Light mode and a mid grey that
-   carries white in Dark mode; the app's switch (`switch.*`, WO-37); and the raised cards on their canvas
-   (`surface.*`, `shadow.card`, round 9). The page and monogram hues keep 25° from amber and crimson (greys aside) and
+   same Brand colours as brushes, and leave the accent ramp alone (4.3: the user's system accent, on macOS too: no
+   AccentColor, no NSAccentColorName). The platform-only tokens are macOS' own (REQUIRED_PLATFORM_TOKENS): the cards on
+   their canvas (`surface.*`, `shadow.card`, round 9). The page and monogram hues keep 25° from amber and crimson (greys aside) and
    carry white at 4.5:1; their lifted twins for glyphs in Dark (`hue.<page>.dark`, round 9b) keep each hue within 5°
    and stand 4.5:1 on the dark cards and 3:1 on an "on" mode tile. macOS' Light sidebar is one step under the canvas.
 2. Lint. In a .swift file under macos/Sources/OpenTypeless or a .cs file under windows/src/OpenTypeless that says
@@ -56,6 +55,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 SWIFT_TOKENS = os.path.join(ROOT, "macos", "Sources", "OpenTypeless", "DesignSystem.swift")
 CS_TOKENS = os.path.join(ROOT, "windows", "src", "OpenTypeless", "UI", "DesignSystem.cs")
 APP_XAML = os.path.join(ROOT, "windows", "src", "OpenTypeless", "App.xaml")
+BUILD_APP = os.path.join(ROOT, "macos", "scripts", "build-app.sh")
 ACCENT_COLORSET = os.path.join(ROOT, "macos", "Resources", "Assets.xcassets", "AccentColor.colorset", "Contents.json")
 SWIFT_SOURCES = os.path.join(ROOT, "macos", "Sources", "OpenTypeless")
 CS_SOURCES = os.path.join(ROOT, "windows", "src", "OpenTypeless")
@@ -102,24 +102,18 @@ REQUIRED_TOKENS = {
 # Round 11 (design-direction-round11.md §3): the quiet sheet's colours on the settings pages, the same names and values on
 # both (macOS' `Sheet`, Windows' `Sheet` and App.xaml's `Sheet…Brush` brushes).
 SHEET_TOKENS = {"sheet.page", "sheet.hairline", "sheet.primary", "sheet.secondary", "sheet.controlFill",
-                "sheet.controlFillHover", "sheet.accent", "sheet.onAccent", "sheet.switchOff", "sheet.switchOffKnob"}
+                "sheet.controlFillHover", "sheet.switchOff", "sheet.switchOffKnob"}
 REQUIRED_TOKENS |= SHEET_TOKENS
 REQUIRED_PLATFORM_TOKENS = {
-    "macOS": {"accent.system", "switch.on", "switch.off", "switch.offKnob", "surface.canvas", "surface.card", "surface.sidebar", "shadow.card",
+    "macOS": {"surface.canvas", "surface.card", "surface.sidebar", "shadow.card",
               # 4.0: the light round a card that has no outline (Windows keeps `sheet.panelBorder` round its panels).
               "card.lift"},
     "Windows": set(),
 }
 # Tokens whose opacity may differ between the platforms (their colours must still match).
 OPACITY_MAY_DIFFER = {"hud.fill"}
-# Tokens only one platform defines, and which. `accent.system` is the macOS system accent (the asset catalog's
-# AccentColor): AppKit draws white on it (the selected sidebar row, an "on" switch, a checkbox, the default button), so
-# in Dark mode it is a mid grey instead of near-white ink. WinUI takes the text colour on the accent from App.xaml, so
-# Windows keeps ink with onInk and needs no such token.
+# Tokens only one platform defines, and which.
 PLATFORM_ONLY = {name: platform for platform, names in REQUIRED_PLATFORM_TOKENS.items() for name in names}
-# The window and a grouped-form row in macOS Dark mode, which an "on" switch track in the dark accent must stand out from.
-MACOS_DARK_WINDOW = 0x1E1E1E
-MACOS_DARK_FORM_ROW = 0x2C2C2E
 # App.xaml's Brand brushes, by token.
 XAML_BRAND_BRUSHES = {
     "BrandInkBrush": "ink", "BrandOnInkBrush": "onInk", "BrandVoiceBrush": "voice",
@@ -127,22 +121,21 @@ XAML_BRAND_BRUSHES = {
     # Round 11: the quiet sheet's colours, as brushes for the settings pages' controls (SheetToggleSwitchStyle, Sheet.*Brush).
     "SheetPageBrush": "sheet.page", "SheetHairlineBrush": "sheet.hairline", "SheetPrimaryBrush": "sheet.primary",
     "SheetSecondaryBrush": "sheet.secondary", "SheetControlFillBrush": "sheet.controlFill",
-    "SheetControlFillHoverBrush": "sheet.controlFillHover", "SheetAccentBrush": "sheet.accent",
-    "SheetOnAccentBrush": "sheet.onAccent", "SheetSwitchOffBrush": "sheet.switchOff", "SheetSwitchOffKnobBrush": "sheet.switchOffKnob",
+    "SheetControlFillHoverBrush": "sheet.controlFillHover", "SheetSwitchOffBrush": "sheet.switchOff", "SheetSwitchOffKnobBrush": "sheet.switchOffKnob",
     # 3.0: a section's panel.
     "SheetPanelBrush": "sheet.panel", "SheetPanelBorderBrush": "sheet.panelBorder",
 }
 
 # Numbers that differ by design (DESIGN.md §UI): name -> (macOS, Windows). Anything not here must be equal.
 PLATFORM_METRICS = {
-    # text.title is 28 on both since WO-37 (round 9); a card's title is 15 pt / 16 px.
+    # text.title is 22 on both since 4.3 (28 before); a card's title is 15 pt / 16 px.
     "text.title3": (15, 16), "text.headline": (13, 14), "text.body": (13, 14), "text.caption": (11, 12),
     "radius.control": (6, 4), "radius.keycap": (7, 5),
     # macOS' standard and emphasized are springs (their response); Windows has Fluent's durations.
     "motion.quick": (0.12, 0.083), "motion.standard": (0.3, 0.167), "motion.emphasized": (0.42, 0.333),
-    # A settings row (WO-37): macOS' inset and gap (14, 10: text at 44), Windows' on its grid (16, 12: text at 48), and
-    # Windows' 48 for a row of one line, as Windows 11 Settings. The glyph's frame and a two-line row are the same.
-    "row.inset": (14, 16), "row.glyphGap": (10, 12), "row.minHeight": (44, 48),
+    # A settings row (WO-37): macOS' inset and gap (14, 10), Windows' on its grid (16, 12). Since 4.3 a row of one line
+    # is 36 on both (denser, as System Settings), so row.minHeight is no longer a difference.
+    "row.inset": (14, 16), "row.glyphGap": (10, 12),
 }
 # Numbers only one platform has: macOS' banner radius, Windows 11's overlay radius. (A card's radius, `radius.card`, and
 # the row icon's tile, `radius.tile`, are the same on both since WO-32.)
@@ -847,14 +840,17 @@ class RepositoryTokens(unittest.TestCase):
         self.assertLessEqual(contrast(sidebar[0], canvas[0]), 1.06,
                              f"Light: the sidebar #{sidebar[0]:06X} should be a single step under the canvas #{canvas[0]:06X}")
 
-    def test_macos_cards_stand_off_the_canvas(self):
-        # Round 9: a raised white card on a grey canvas in Light mode (Windows' own look), a lighter card in Dark.
-        canvas, card = self.swift["surface.canvas"][0], self.swift["surface.card"][0]
-        for mode in (0, 1):
-            self.assertGreater(luminance(card[mode]), luminance(canvas[mode]),
-                               f"the card #{card[mode]:06X} should be lighter than the canvas #{canvas[mode]:06X}")
-        self.assertEqual(0xFFFFFF, card[0], "surface.card in Light should be white")
-        self.assertEqual((0.05, 0.0), self.swift["shadow.card"][1], "shadow.card: black at 5 % in Light, none in Dark")
+    def test_cards_and_panels_are_the_page(self):
+        # 4.3 (an aesthetic rule; round 9 had a raised white card): a card or a panel is the ground it stands on, within
+        # 2 %, held by its hairline (`sheet.panelBorder`), with no lift shadow. Text on them is checked as on the page.
+        for card, ground in (("surface.card", "surface.canvas"), ("sheet.panel", "sheet.page")):
+            for tokens in (self.swift, self.cs) if card.startswith("sheet.") else (self.swift,):
+                for mode in (0, 1):
+                    a, b = tokens[card][0][mode], tokens[ground][0][mode]
+                    self.assertLessEqual(contrast(a, b), 1.02, f"{card} #{a:06X} should be {ground} #{b:06X}")
+                    border = tokens["sheet.panelBorder"][0][mode]
+                    self.assertGreaterEqual(contrast(border, a), 1.1, f"sheet.panelBorder #{border:06X} on {card} #{a:06X}")
+        self.assertEqual((0.0, 0.0), self.swift["shadow.card"][1], "shadow.card: none in either mode")
 
     def test_both_platforms_have_the_same_values(self):
         problems = compare_tokens(self.swift, self.cs)
@@ -870,50 +866,19 @@ class RepositoryTokens(unittest.TestCase):
                 expected = self.cs[token][0][index]
                 if entries.get(key, (None,))[0] != expected:
                     problems.append(f"App.xaml {theme} {key} should be #{expected:06X} ({token})")
-            ink = self.cs["ink"][0][index]
-            # WinUI's AccentFillColorDefaultBrush reads Dark1 in Light and Light2 in Dark.
-            ramp = "SystemAccentColorDark1" if theme == "Light" else "SystemAccentColorLight2"
-            for key in (ramp, "SystemAccentColor", "AccentFillColorDefaultBrush"):
-                if entries.get(key, (None,))[0] != ink:
-                    problems.append(f"App.xaml {theme} {key} should be ink #{ink:06X}")
+            # 4.3: the accent is the user's own (an aesthetic rule; was ink): App.xaml re-keys none of WinUI's accent.
+            for key in entries:
+                if key.startswith(("SystemAccentColor", "AccentFillColor", "AccentTextFillColor", "TextOnAccentFillColor")):
+                    problems.append(f"App.xaml {theme} sets {key}: the system accent should apply")
         self.assertFalse(problems, "\n".join(problems))
 
-    def test_macos_accent_colour_is_accent_system(self):
-        light, dark = colorset_colours(read(ACCENT_COLORSET))
-        self.assertEqual(self.swift["accent.system"][0], (light, dark),
-                         "AccentColor.colorset should be accent.system (light, dark)")
-        # Ink in Light mode, as on Windows; only the Dark value is the system accent's own.
-        self.assertEqual(self.swift["accent.system"][0][0], self.swift["ink"][0][0], "accent.system in Light should be ink")
-
-    def test_macos_switch_reads_as_on(self):
-        # WO-37: an ink track with an onInk knob (as a Windows switch), drawn by the app so it stays ink while the window
-        # is inactive. "On" stands 3:1 off the card and the canvas in both modes (a non-text control), clearly apart from
-        # "off" (the faint track over the card), and the knob 3:1 on the track.
-        on = self.swift["switch.on"][0]
-        self.assertEqual(on, self.swift["ink"][0], "switch.on should be ink in both modes")
-        knob = self.swift["onInk"][0]
-        (off_colours, off_opacities) = self.swift["switch.off"]
-        for mode, name in ((0, "Light"), (1, "Dark")):
-            for surface in ("surface.card", "surface.canvas"):
-                under = self.swift[surface][0][mode]
-                self.assertGreaterEqual(contrast(on[mode], under), 3.0, f"{name}: switch.on on {surface}")
-            card = self.swift["surface.card"][0][mode]
-            off = blend(off_colours[mode], off_opacities[mode], card)
-            self.assertGreaterEqual(contrast(on[mode], off), 3.0, f"{name}: on #{on[mode]:06X} against off #{off:06X}")
-            self.assertGreaterEqual(contrast(knob[mode], on[mode]), 3.0, f"{name}: the knob on the track")
-        # Dark "on" is far lighter than the dim accent AppKit drew it in before.
-        self.assertGreater(luminance(on[1]), luminance(self.swift["accent.system"][0][1]) * 1.5)
-        self.assertGreaterEqual(contrast(on[1], MACOS_DARK_FORM_ROW), 4.5, "Dark switch.on on a form row")
-
-    def test_macos_accent_carries_white(self):
-        light, dark = self.swift["accent.system"][0]
-        white = 0xFFFFFF
-        # The selected sidebar row's label and symbol, and a default button's title, are white on the accent.
-        self.assertGreaterEqual(contrast(white, light), 4.5, f"white on #{light:06X}")
-        self.assertGreaterEqual(contrast(white, dark), 4.5, f"white on #{dark:06X}")
-        # An "on" switch track in Dark mode is a non-text control: 3:1 against what it sits on.
-        self.assertGreaterEqual(contrast(dark, MACOS_DARK_FORM_ROW), 3.0, f"#{dark:06X} on a form row")
-        self.assertGreaterEqual(contrast(dark, MACOS_DARK_WINDOW), 3.0, f"#{dark:06X} on the window")
+    def test_macos_sets_no_accent(self):
+        # 4.3 (an aesthetic rule; was ink): no AccentColor of the app's own and no NSAccentColorName, so the user's macOS
+        # accent applies, and switches are the system's (their contrast is AppKit's).
+        self.assertFalse(os.path.exists(ACCENT_COLORSET), "macos/Resources/Assets.xcassets should have no AccentColor")
+        self.assertNotIn("<key>NSAccentColorName</key>", read(BUILD_APP), "build-app.sh should name no accent colour")
+        swift = read(os.path.join(SWIFT_SOURCES, "DesignSystem.swift"))
+        self.assertNotIn("InkSwitchStyle()", swift, "RowSwitch should be the system switch")
 
     def test_heat_ramp_stays_amber_in_the_dark(self):
         # Equal on both platforms (test_both_platforms_have_the_same_values), so macOS' values stand for both.
@@ -1045,9 +1010,9 @@ class Parser(unittest.TestCase):
         self.assertTrue(any("extra" in p and "not on Windows" in p for p in problems))
 
     def test_a_platform_only_token_is_on_its_platform_alone(self):
-        swift = parse_tokens("static let systemAccent = Color.dynamic(light: 0x2C2C30, dark: 0x757579) // token: accent.system\n")
+        swift = parse_tokens("static let canvas = Color.dynamic(light: 0xF2F2F0, dark: 0x1E1E1E) // token: surface.canvas\n")
         self.assertEqual([], compare_tokens(swift, {}))
-        problems = compare_tokens(swift, parse_tokens("A = (0x2C2C30, 0x757579); // token: accent.system\n"))
+        problems = compare_tokens(swift, parse_tokens("A = (0xF2F2F0, 0x1E1E1E); // token: surface.canvas\n"))
         self.assertEqual(1, len(problems), problems)
         self.assertIn("macOS-only", problems[0])
         # Any other token still has to be on both.

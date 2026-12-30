@@ -91,9 +91,9 @@ struct ProvidersPage: View {
     static var help: String {
         L("填写 API Key。语音转文字和文字整理可以使用不同的服务商。",
           "Add API keys. Speech to text and clean-up can use different providers.")
-            + "\n\n" + L("「服务商」列出你在用的和设置过的：点开一个可以填写 Key 和接口地址、测试或移除。其他的都在「添加服务商」里，点「添加」即可加入。",
+            + "\n\n" + L("「服务商」列出在用和设置过的服务商：展开可以填写 Key 和接口地址、测试或移除。其余的在「添加服务商」里。",
                           "Providers lists the ones you use or set up: open one to enter its key and address, test it or remove it. The rest are under Add provider, each with Add.")
-            + "\n\n" + L("Key 只保存在这台 Mac 上，存放在只有你的账户能读取的文件里。",
+            + "\n\n" + L("Key 只保存在本机，仅当前用户可读。",
                           "Keys stay on this Mac, in a file only your account can read.")
     }
 
@@ -251,7 +251,7 @@ extension ProviderGroup {
         case .both: return L("语音转文字和文字整理", "Speech to text and clean-up")
         case .chat: return L("文字整理", "Clean-up")
         case .speech: return L("语音转文字", "Speech to text")
-        case .local: return L("本机或自建服务", "On this computer or your own server")
+        case .local: return L("本机或自建服务", "On this computer or a self-hosted server")
         }
     }
 }
@@ -455,7 +455,7 @@ private struct ProviderRow: View {
             .padding(.horizontal, Space.s)
             .frame(maxWidth: .infinity, alignment: .leading)
             .frame(height: Sheet.controlHeight)
-            .background(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).fill(Sheet.controlFill))
+            .background(ControlSurface())
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -579,7 +579,7 @@ private struct ProviderRow: View {
             .help(settings.isInUse(id)
                   ? L("正在使用，先在上面换成别的服务商", "In use: choose another provider above first")
                   : L("移除这个服务商和它的 API Key", "Removes this provider and its API key"))
-            .accessibilityHint(L("10 秒内可以撤销", "You can undo this for 10 seconds"))
+            .accessibilityHint(L("10 秒内可以撤销", "Can be undone for 10 seconds"))
             Button(testing ? L("测试中…", "Testing…") : L("测试连接", "Test")) { test() }
                 .help(L("检查 API Key，并测三次往返延迟取中位数", "Checks the API key and times three round trips (median)"))
                 .disabled(testing || settings.endpoint(for: id) == nil)
@@ -722,7 +722,8 @@ private struct MoreProvidersRow: View {
     var body: some View {
         Button { withAnimation(Motion.reduced ? nil : Motion.quick) { self.isOpen.toggle() } } label: {
             HStack(spacing: Space.m) {
-                GlyphMark(symbol: "plus", size: ProviderRowMetrics.markSide)
+                // 4.4: no "+" tile; the mark's column stays, so the text lines up with the providers'.
+                Color.clear.frame(width: ProviderRowMetrics.markSide, height: ProviderRowMetrics.markSide).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(L("添加服务商", "Add provider")).textStyle(.body).foregroundStyle(Sheet.primary)
                     Text(summary).textStyle(.detail).foregroundStyle(Sheet.secondary)

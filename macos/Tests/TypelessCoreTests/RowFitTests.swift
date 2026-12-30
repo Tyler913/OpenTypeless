@@ -168,7 +168,7 @@ import Testing
         #expect(RowFit.activityMinCell == 11)
         #expect(RowFit.activityMaxCell == 16)
         #expect(RowFit.activityTallCell == 18)
-        #expect(RowFit.activityGap == 3)
+        #expect(RowFit.activityGap == 2)
         for item in file.activityGrid {
             let fit = RowFit.activityGrid(width: item.width, height: item.height, monthRow: item.monthRow)
             #expect(fit.weeks == item.weeks, "\(item.name)")

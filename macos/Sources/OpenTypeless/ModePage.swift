@@ -20,9 +20,11 @@ struct DictateStrength: View {
     var body: some View {
         CardSection(title: UiLines.strengthTitle, help: StrengthText.help, landingSection: HomeMode.dictate.title) {
             strength(settings.polishStrength)
-                .padding(.vertical, Space.m)
+                .padding(.vertical, Space.xs)
                 .modifier(LandingTarget(landing: landsHere, scrollID: SettingsLanding.rowScrollID))
         }
+        // Round 10: one control and its line need no panel; the title, the segments and the line stand on the page.
+        .environment(\.bareSections, true)
     }
 
     /// Search's "Clean-up strength", and the ways here from Style and AI providers.

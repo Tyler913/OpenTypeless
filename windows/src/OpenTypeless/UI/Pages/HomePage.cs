@@ -1089,7 +1089,7 @@ public sealed class HomePage : PageBase
 
     /// <summary>
     /// The last few dictations: the start of each on up to two lines, then when it was said and how long it took, or the mode
-    /// that ran; the caret stands at the newest. A click copies one; History has the rest.
+    /// that ran. A click copies one; History has the rest.
     /// </summary>
     private Border Recent()
     {
@@ -1238,9 +1238,6 @@ public sealed class HomePage : PageBase
     private const double RecentRowHeight = 56;
     private const double RecentRowMost = 64;
     private const double MetaLeastWidth = 72;
-    /// <summary>The mark's caret, as tall as a line of the text it stands at.</summary>
-    private const double CaretHeight = 16;
-    private const double CaretWidth = 3;
 
     private Button RecentRow(DictationRecord record, bool newest, double metaWidth)
     {
@@ -1275,22 +1272,6 @@ public sealed class HomePage : PageBase
             },
             Children = { text },
         };
-        if (newest)
-        {
-            // "You are here": what was written last, in the card's margin beside the text.
-            var caret = new Border
-            {
-                Width = CaretWidth,
-                Height = CaretHeight,
-                CornerRadius = new CornerRadius(CaretWidth / 2),
-                Background = Brand.CaretBrush,
-                HorizontalAlignment = HorizontalAlignment.Left,
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(-Space.M, 0, 0, 0),
-            };
-            AutomationProperties.SetAccessibilityView(caret, AccessibilityView.Raw);
-            grid.Children.Add(caret);
-        }
         Grid.SetColumn(icon, 1);
         grid.Children.Add(icon);
         Grid.SetColumn(meta, 2);

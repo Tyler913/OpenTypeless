@@ -53,6 +53,11 @@ internal static class UIMeasure
             HistoryStore.Shared.WhenLoaded(() => loaded.TrySetResult());
             await loaded.Task.WaitAsync(TimeSpan.FromSeconds(30));
 
+            // The memory the app holds (MB, Task Manager's working set and the private bytes): with no window yet, the
+            // 5,000 dictations read.
+            await Task.Delay(TimeSpan.FromSeconds(1));
+            var idle = MemoryUse.Now();
+
             // The first opening makes the window and is what warms the rest up; it's told too, without a budget.
             var start = Stopwatch.GetTimestamp();
             var window = new SettingsWindow(controller);
@@ -92,6 +97,23 @@ internal static class UIMeasure
                 mode.Add(await Time(window, () => modes.Pick(HomeMode.Ask)));
                 await Time(window, () => window.Navigate(SettingsPage.Home));
             }
+            // With the window open on Home after every page has been seen; hidden and kept; then released, as App does 20 s
+            // after it's hidden; and the opening that has to build it again.
+            var open = MemoryUse.Now();
+            window.Hide();
+            await Task.Delay(TimeSpan.FromSeconds(1));
+            var closed = MemoryUse.Now();
+            window.CloseForExit();
+            await MemoryUse.Trim("measured release");
+            await Task.Delay(TimeSpan.FromSeconds(1));
+            var released = MemoryUse.Now();
+            start = Stopwatch.GetTimestamp();
+            window = new SettingsWindow(controller);
+            window.Show(SettingsPage.Home, landsOnIssue: false);
+            var rebuilt = Stopwatch.GetElapsedTime(start, (await Shown(window)).Drawn).TotalMilliseconds;
+            static Dictionary<string, double> Memory((double WorkingSet, double Private) at) =>
+                new() { ["working_set"] = at.WorkingSet, ["private"] = at.Private };
+
             // The first of each warmed up what it runs through.
             foreach (var times in new[] { settings, words, keystroke, history, mode }) times.RemoveAt(0);
             static double[] Totals(List<Timed> times) => times.Select(time => time.Total).ToArray();
@@ -102,6 +124,11 @@ internal static class UIMeasure
                 ["history"] = HistoryStore.Shared.Records.Count,
                 ["without_frame"] = _withoutFrame,
                 ["first_open"] = first,
+                ["reopen_after_release"] = rebuilt,
+                ["memory"] = new Dictionary<string, Dictionary<string, double>>
+                {
+                    ["idle"] = Memory(idle), ["open"] = Memory(open), ["closed"] = Memory(closed), ["released"] = Memory(released),
+                },
                 ["settings_open"] = Totals(settings),
                 ["words_open"] = Totals(words),
                 ["words_keystroke"] = Totals(keystroke),

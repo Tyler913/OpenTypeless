@@ -3001,6 +3001,16 @@ class MeasurementChecks(unittest.TestCase):
             with self.assertRaises(ValueError):
                 run_measurements.read_ui(report | wrong)
 
+    def test_the_memory_is_told_with_the_times(self):
+        report = {"words": 1000, "history": 5000, "first_open": 900.0, "reopen_after_release": 210.4,
+                  "memory": {"idle": 48.0, "open": 131.5, "closed": 129.0, "released": 62.25}}
+        _, notes = run_measurements.read_ui(report)
+        self.assertEqual(notes, ["Memory: no window yet 48.0 MB; Settings open 131.5 MB; closed, kept 129.0 MB; released 62.2 MB. "
+                                 "Settings built again after its release in 210 ms."])
+        windows = {key: {"working_set": 100.0, "private": 80.0} for key in ("idle", "released")}
+        self.assertEqual(run_measurements.memory_note(windows),
+                         "Memory: no window yet 100.0 MB working set, 80.0 MB private; released 100.0 MB working set, 80.0 MB private.")
+
     def test_a_windows_times_are_told_in_their_parts(self):
         runs = [{"Total": 10.0 + run, "Build": 6.0, "Layout": 3.0, "Frame": 1.0 + run, "Paused": 0.0, "Full": 0} for run in range(9)]
         runs.append({"Total": 300.0, "Build": 7.0, "Layout": 290.0, "Frame": 3.0, "Paused": 280.0, "Full": 1})

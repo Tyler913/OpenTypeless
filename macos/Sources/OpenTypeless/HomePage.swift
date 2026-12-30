@@ -519,13 +519,6 @@ private struct TryItCard: View {
             }
             .padding(Space.l)
             .frame(maxWidth: .infinity, alignment: .leading)
-            // The onboarding's wash: the voice colour at 7 % (6 % in Dark), fading to clear over the card's top 120 pt.
-            .background(alignment: .top) {
-                LinearGradient(colors: [Brand.voiceFill.opacity(colorScheme == .dark ? 0.06 : 0.07), Brand.voiceFill.opacity(0)],
-                               startPoint: .top, endPoint: .bottom)
-                    .frame(height: 120)
-                    .accessibilityHidden(true)
-            }
             .clipShape(RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
         }
         // Ready to speak into as Home first appears, but only in a window the user is working in: focus is never taken
@@ -808,7 +801,7 @@ private struct TrendChart: View {
 
     private static func fill(_ words: Int, today: Bool) -> Color {
         if words <= 0 { return Color(nsColor: .quaternarySystemFill) }
-        return today ? Brand.voiceFill : Brand.heat2
+        return today ? Brand.voiceFill : ActivityHeatmap.shade(2)
     }
 
     /// A horizontal line through the middle of its frame.
@@ -1009,10 +1002,12 @@ struct ActivityHeatmap: View {
     static func shade(_ level: Int) -> Color {
         switch level {
         case 0: return Color.primary.opacity(0.07)
-        case 1: return Brand.heat1
-        case 2: return Brand.heat2
-        case 3: return Brand.heat3
-        default: return Brand.voiceFill
+        // 4.1: a grey ramp in ink, not amber; a wall of orange squares was one of the app's loudest generated tells.
+        // Amber stays for the voice itself (today's bar in the 30-day chart, recording).
+        case 1: return Brand.ink.opacity(0.14)
+        case 2: return Brand.ink.opacity(0.28)
+        case 3: return Brand.ink.opacity(0.48)
+        default: return Brand.ink.opacity(0.72)
         }
     }
 

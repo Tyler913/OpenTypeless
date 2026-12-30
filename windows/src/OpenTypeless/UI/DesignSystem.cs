@@ -1618,6 +1618,7 @@ public sealed class CardSection : UserControl
             CornerRadius = new CornerRadius(Sheet.PanelRadius),
             Padding = new Thickness(Sheet.PanelInset, Space.XS, Sheet.PanelInset, Space.XS),
         };
+        _card = card;
         Body = new SectionBody(card);
         // The title over its highlight, which reaches a little past it on every side.
         Heading = new Grid { Children = { _title }, Margin = new Thickness(Sheet.PanelInset, 0, Sheet.PanelInset, 0) };
@@ -1626,6 +1627,21 @@ public sealed class CardSection : UserControl
     }
 
     private readonly StackPanel _stack;
+    private readonly Border _card;
+
+    /// <summary>
+    /// The section without its panel (4.6.1, Words; macOS' <c>bareSections</c>): the label over the rows, both on the
+    /// column's edge, no fill or edge round them. Only a page that asks for it; every other section keeps its panel.
+    /// </summary>
+    internal void DropPanel()
+    {
+        _card.Background = null;
+        _card.BorderBrush = null;
+        _card.BorderThickness = new Thickness(0);
+        _card.Padding = new Thickness(0);
+        Heading.Margin = new Thickness(0);
+        _footer.Margin = new Thickness(0, Space.XS, 0, 0);
+    }
 
     /// <summary>
     /// What stands between the title and the panel as a card of its own (a mode's <see cref="Stage"/>), <see cref="Space.L"/> over

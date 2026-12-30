@@ -176,6 +176,9 @@ public sealed class StylePage : PageBase
     private void BuildWords()
     {
         _hasWords = true;
+        // 4.6.1: no panels on Words; each section is its label over its rows, 24 apart.
+        _vocabulary.DropPanel();
+        _snippets.DropPanel();
         // The removals' Undo keys, once the lists are here.
         _undo.AttachKeys(this);
         _vocabulary.Accessory = TransferButtons();
@@ -230,6 +233,7 @@ public sealed class StylePage : PageBase
         UpdateStyle();
 
         var card = new CardSection { Title = L("个人", "Personal") };
+        card.DropPanel();
         card.Body.Add(new AboutMeCard().Part);
         card.Body.Add(new CardPart(L("写作风格", "Writing style"), _styleDetails, title: learnTitle, trailing: learnStyle,
             help: L("根据历史记录里最近的听写和你粘贴后自己改过的文字，总结你的标点、大小写、中英混排、数字格式和语气习惯，写成几行说明，整理时照着做。每听写 50 次自动更新一次，也可以随时点「立即学习」。只学写法，不学内容。这些文字只发给你自己设置的文字整理服务商，费用计入花费。你手动改过的说明不会被自动更新覆盖。关闭后不再学习也不再使用，为此保存的修改记录会删除；说明会保留，点「清除」才会清空。",
@@ -959,11 +963,10 @@ public sealed class StylePage : PageBase
         _snippetRows.Clear();
         if (snippets.Count == 0 && !addingNew)
         {
-            _snippets.Body.Add(new CardRow
-            {
-                Title = L("还没有快捷短语", "No snippets yet"),
-                Subtitle = L("例如：说「我的邮箱」，插入 name@example.com", "For example, say “my email” to insert name@example.com"),
-            });
+            // One line (4.6.1): the example is its tooltip, so the page keeps one "e.g." (the add field's).
+            var none = new CardRow { Title = L("还没有快捷短语", "No snippets yet") };
+            ToolTipService.SetToolTip(none, L("例如：说「我的邮箱」，插入 name@example.com", "For example, say “my email” to insert name@example.com"));
+            _snippets.Body.Add(none);
         }
         // WO-51: the snippets in a list that scrolls inside the panel past a few rows, with room for one open editor and a
         // search field over it once there are enough (as macOS).

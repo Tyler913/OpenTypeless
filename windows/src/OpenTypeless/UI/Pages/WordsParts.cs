@@ -211,7 +211,8 @@ internal sealed class CardPart : UserControl
         if (headless)
         {
             _title.Visibility = Visibility.Collapsed;
-            _head.MinHeight = Space.S;
+            // Round 10: 8 under the label with the part's own 4, so its first row stands level with the vocabulary's field.
+            _head.MinHeight = Space.XS;
         }
         Content = new StackPanel { Padding = new Thickness(0, Space.XS, 0, Space.M), Children = { _head, content } };
     }

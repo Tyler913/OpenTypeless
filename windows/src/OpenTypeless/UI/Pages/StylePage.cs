@@ -28,14 +28,13 @@ public sealed class StylePage : PageBase
                  "Comma- or line-separated: names, products, projects. Speech-to-text models that take them get these as spelling hints, and clean-up uses these spellings to fix recognition errors. Write “TypeList → Typeless” to always replace what was heard with your spelling.") + "\n\n"
             + L($"语音模型大约只收 100 个提示。给最重要的词点上星标（「总要写对这个词」），它们就排在最前面，最多 {WordList.StarLimit} 个。",
                 $"Speech models take about a hundred hints. Star the words that matter most (“Always get this right”) to put them first, up to {WordList.StarLimit}."),
-        // One of the few "?" kept (4.5): how to write a replacement isn't obvious.
-        HelpIcon = true,
+        // Round 10: no "?"; the help is the title's tooltip.
     };
     // 4.6: the example that stood alone under the title is the prompt, where a replacement is typed.
     private readonly TextBox _addTerm = new() { PlaceholderText = L("添加或查找词，比如 get hub → GitHub", "Add or find a word, e.g. get hub → GitHub") };
     /// <summary>
-    /// The field across the first row, as macOS' addField: a + and <see cref="_addTerm"/> on the sheet's control fill, an
-    /// accent edge while it has the focus; what couldn't go in, and the segments, under it.
+    /// The field across the first row, as macOS' addField: <see cref="_addTerm"/> in the TextBox's own look; what couldn't
+    /// go in, and the segments, under it.
     /// </summary>
     private readonly Border _addField = new();
     private StackPanel? _addRow;
@@ -293,7 +292,7 @@ public sealed class StylePage : PageBase
     // MARK: Vocabulary rows
 
     /// <summary>
-    /// The add field at the top of the vocabulary (round 11): a + and the box on the sheet's control fill across the row,
+    /// The add field at the top of the vocabulary (round 11): a sheet's box (<see cref="SheetBox"/>) across the row,
     /// adding what's typed on Enter or at a comma (a pasted list is split at commas, 、 and line breaks), what couldn't go
     /// in under it. The stored value stays the comma-separated string the prompts and VocabularyHints read; adding goes
     /// through ImportVocabulary, so duplicates and over-long terms are left out as an import leaves them out. The same as
@@ -302,38 +301,10 @@ public sealed class StylePage : PageBase
     private void VocabularyEditor()
     {
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_addTerm, _addTerm.PlaceholderText);
-        _addTerm.VerticalAlignment = VerticalAlignment.Center;
-        // A bare box on the field's fill, so the fill is the field: no fill, edge or accent line of its own.
-        _addTerm.MinHeight = 0;
-        _addTerm.Padding = new Thickness(0, Space.XS, 0, Space.XS);
-        _addTerm.BorderThickness = new Thickness(0);
-        var clear = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
-        foreach (var key in new[]
-        {
-            "TextControlBackground", "TextControlBackgroundPointerOver", "TextControlBackgroundFocused",
-            "TextControlBorderBrush", "TextControlBorderBrushPointerOver", "TextControlBorderBrushFocused",
-        })
-        {
-            _addTerm.Resources[key] = clear;
-        }
-        var plus = Ui.Icon(Glyphs.Add, IconSize.Small, Sheet.SecondaryBrush);
-        plus.VerticalAlignment = VerticalAlignment.Center;
-        var inside = new Grid { ColumnSpacing = Space.S, VerticalAlignment = VerticalAlignment.Center };
-        inside.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        inside.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        inside.Children.Add(plus);
-        Grid.SetColumn(_addTerm, 1);
-        inside.Children.Add(_addTerm);
-        _addField.MinHeight = Sheet.ControlHeight;
-        _addField.CornerRadius = new CornerRadius(Sheet.ControlRadius);
-        _addField.Background = Sheet.ControlFillBrush;
-        _addField.BorderThickness = new Thickness(1);
-        _addField.BorderBrush = clear;
-        _addField.Padding = new Thickness(Space.M, 0, Space.M, 0);
-        _addField.Child = inside;
-        // The accent's edge while it has the focus, none at rest.
-        _addTerm.GotFocus += (_, _) => _addField.BorderBrush = Palette.Theme("AccentFillColorDefaultBrush");
-        _addTerm.LostFocus += (_, _) => _addField.BorderBrush = clear;
+        // Round 10: the TextBox's own look, as the page's other fields (SheetBox; was a + on a grey bar), no icon.
+        SheetBox(_addTerm);
+        _addTerm.HorizontalAlignment = HorizontalAlignment.Stretch;
+        _addField.Child = _addTerm;
         _addTerm.KeyDown += (_, e) =>
         {
             if (e.Key == Windows.System.VirtualKey.Escape && _addTerm.Text.Length > 0)
@@ -379,10 +350,10 @@ public sealed class StylePage : PageBase
             Spacing = Space.XS,
             Padding = new Thickness(0, Sheet.RowVerticalPadding, 0, Sheet.RowVerticalPadding), // spacing-exempt: the sheet's 5
             MinHeight = Sheet.RowMinHeight,
-            // The field keeps room for its prompt, the plus and its padding beside the segments.
+            // The field keeps room for its prompt and its padding beside the segments.
             Children =
             {
-                new FindLine(TextFit.Width(Ui.Text("", TextRole.Body), _addTerm.PlaceholderText) + IconSize.Small + Space.S + 2 * Space.M + Space.S)
+                new FindLine(TextFit.Width(Ui.Text("", TextRole.Body), _addTerm.PlaceholderText) + 2 * Space.S + 2 + Space.S)
                 {
                     Children = { _addField, _segments },
                 },
@@ -964,7 +935,14 @@ public sealed class StylePage : PageBase
         if (snippets.Count == 0 && !addingNew)
         {
             // One line (4.6.1): the example is its tooltip, so the page keeps one "e.g." (the add field's).
-            var none = new CardRow { Title = L("还没有快捷短语", "No snippets yet") };
+            // Round 10: quiet, in the detail size, so it doesn't read as a snippet.
+            var noneText = Ui.Text(L("还没有快捷短语", "No snippets yet"), TextRole.Detail, Sheet.SecondaryBrush, wrap: true);
+            noneText.VerticalAlignment = VerticalAlignment.Center;
+            var none = new Grid
+            {
+                MinHeight = Sheet.RowMinHeight, Padding = new Thickness(0, Sheet.RowVerticalPadding, 0, Sheet.RowVerticalPadding), // spacing-exempt: the sheet's 5
+                Children = { noneText },
+            };
             ToolTipService.SetToolTip(none, L("例如：说「我的邮箱」，插入 name@example.com", "For example, say “my email” to insert name@example.com"));
             _snippets.Body.Add(none);
         }

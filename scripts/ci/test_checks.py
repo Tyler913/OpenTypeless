@@ -3056,10 +3056,10 @@ class MeasurementChecks(unittest.TestCase):
             step = step[:step.index("\n\n")]
             self.assertIn(f"run_measurements.py {name} ", step)
             self.assertIn(f"matrix.arch == '{arch}'", step)
-            self.assertIn("timeout-minutes: 4\n", step)
+            self.assertIn("timeout-minutes: 6\n", step)
             self.assertIn(f"name: measurements-{name}-", workflow)
-        # A hang of both still ends before the step's four minutes.
-        self.assertLess(run_measurements.DICTATION_TIMEOUT + run_measurements.UI_TIMEOUT, 180)
+        # A hang of both still ends before the step's six minutes.
+        self.assertLess(run_measurements.DICTATION_TIMEOUT + run_measurements.UI_TIMEOUT, 330)
 
     def test_both_apps_have_what_is_run(self):
         for path, flags in (("macos/Sources/OpenTypeless/main.swift", ("--measure-dictation", "--runs", "--measure-ui")),

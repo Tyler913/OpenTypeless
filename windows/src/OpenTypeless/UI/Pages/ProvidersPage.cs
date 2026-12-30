@@ -198,7 +198,8 @@ public sealed class ProvidersPage : PageBase
         names.TextTrimming = TextTrimming.CharacterEllipsis;
         names.VerticalAlignment = VerticalAlignment.Center;
         var more = new FoldGroup(new CardRow { Title = MoreTitle }, control: new ContentControl { Content = names, IsTabStop = false, VerticalAlignment = VerticalAlignment.Center },
-                                 mark: new Border { Width = MarkSide, Height = MarkSide });
+                                 // 4.5: a "+" in the marks' column, as the providers' glyph marks.
+                                 mark: ProviderMark.GlyphTile(Glyphs.Add, MarkSide));
         more.Add(list);
         more.IsOpen = _addOpen;
         more.OpenChanged = open => _addOpen = open;

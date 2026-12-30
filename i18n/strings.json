@@ -2987,7 +2987,7 @@
     "fr": "Connectez un fournisseur",
     "de": "Anbieter verbinden"
   },
-  "Your recording goes to a provider you choose, with your own API key. OpenRouter is recommended: one key covers both transcription and clean-up.": {
+  "Recordings go to the chosen provider, with your own API key. OpenRouter is recommended: one key covers both transcription and clean-up.": {
     "ja": "録音は、あなた自身の API キーで、選んだプロバイダに送られます。おすすめは OpenRouter：1 つのキーで文字起こしと整形の両方に使えます。",
     "ko": "녹음은 직접 고른 제공업체로 내 API 키를 사용해 전송됩니다. OpenRouter를 추천합니다. 키 하나로 음성 인식과 다듬기를 모두 할 수 있습니다.",
     "es": "Tu grabación va al proveedor que elijas, con tu propia clave de API. Recomendamos OpenRouter: una sola clave sirve para la transcripción y la limpieza.",
@@ -3050,7 +3050,7 @@
     "fr": "Essayez",
     "de": "Probier es aus"
   },
-  "Click in the box below, hold {0} and say something. Let go, and your words appear here.": {
+  "Click in the box below, hold {0} and say something. Release, and the text appears here.": {
     "ja": "下の欄をクリックし、{0} を押したまま何か話してください。離すと、話した内容がここに表示されます。",
     "ko": "아래 칸을 클릭한 뒤 {0} 키를 누른 채 말해 보세요. 손을 떼면 말한 내용이 여기에 나타납니다.",
     "es": "Haz clic en el cuadro de abajo, mantén {0} y di algo. Al soltar, tus palabras aparecerán aquí.",
@@ -4715,7 +4715,7 @@
     "fr": "Apps",
     "de": "Apps"
   },
-  "Add an app to give it its own settings: send messages right away in Slack, say, or a more formal tone in your email app. Everywhere else your usual settings apply.": {
+  "Add an app to give it its own settings: send messages right away in Slack, say, or a more formal tone in an email app. Other apps use the defaults.": {
     "ja": "アプリを追加すると、そのアプリ専用の設定を使えます。たとえば Slack では話し終えたらすぐ送信、メールアプリではよりていねいな口調に。それ以外のアプリではいつもの設定が使われます。",
     "ko": "앱을 추가하면 그 앱만의 설정을 쓸 수 있습니다. 예를 들어 Slack에서는 말하자마자 바로 보내고, 메일 앱에서는 더 격식 있는 어조로. 다른 앱에서는 평소 설정이 그대로 적용됩니다.",
     "es": "Añade una app para darle sus propios ajustes: enviar los mensajes al momento en Slack, por ejemplo, o un tono más formal en tu app de correo. En todas las demás se aplican tus ajustes habituales.",
@@ -4994,7 +4994,7 @@
     "fr": "Si « {0} » échoue : {1}",
     "de": "Falls „{0}“ nicht läuft: {1}"
   },
-  "In this app only. They're added after your clean-up preferences under You in Words, and go with your mode when one runs here (its instruction wins). e.g. “Use a more formal tone”, “Sign off as Sam”.": {
+  "In this app only. They're added after the clean-up preferences under Personal in Words, and go with a custom mode when one runs here (its instruction wins). e.g. “Use a more formal tone”, “Sign off as Sam”.": {
     "ja": "このアプリでだけ使われます。「単語」の「あなた」にある整形の好みのあとに加わり、ここでモードを使うときはモードにも渡されます（モードの指示が優先）。例：「よりていねいな口調にする」「署名は Sam にする」。",
     "ko": "이 앱에서만 적용됩니다. ‘단어’의 ‘나’에 있는 다듬기 선호 설정 뒤에 덧붙여지며, 여기서 모드를 쓸 때는 모드에도 전달됩니다(모드의 지시가 우선). 예: “더 격식 있는 어조로”, “서명은 Sam으로”.",
     "es": "Solo en esta app. Se añaden tras tus preferencias de limpieza de Palabras › Tú y van con tu modo cuando se usa aquí (su instrucción manda). p. ej., «Usa un tono más formal», «Firma como Sam».",
@@ -6038,7 +6038,7 @@
     "fr": "Trop long pour un exemple : 600 caractères dits et 1 200 de résultat au maximum.",
     "de": "Zu lang für ein Beispiel: höchstens 600 Zeichen Gesagtes und 1.200 Zeichen Ergebnis."
   },
-  "An example shows what an instruction can only describe: what you say, and what should be written for it. Up to 3. Those with both fields filled go to the clean-up provider with the instruction, to show the form and the tone you want.": {
+  "An example shows what an instruction can only describe: what was said, and what should be written for it. Up to 3. Those with both fields filled go to the clean-up provider with the instruction, to show the form and the tone.": {
     "ja": "指示では説明しきれないことを、例で示せます。話す内容と、それをどう書いてほしいかです。3 つまで追加できます。両方の欄を入力した例は、ほしい形式と口調を示すために、指示と一緒に整形プロバイダーへ送られます。",
     "ko": "예시는 지시만으로 설명하기 어려운 것을 보여 줍니다. 내가 하는 말과 그것을 어떻게 써야 하는지입니다. 최대 3개. 두 칸을 모두 채운 예시는 원하는 형식과 어조를 알려 주기 위해 지시와 함께 다듬기 제공업체로 전송됩니다.",
     "es": "Un ejemplo muestra lo que una instrucción solo puede describir: lo que dices y lo que debe escribirse. Hasta 3. Los que tienen los dos campos rellenos se envían al proveedor de limpieza con la instrucción, para mostrar la forma y el tono que quieres.",
@@ -8081,7 +8081,7 @@
     "fr": "Importer depuis {0} ?",
     "de": "Aus {0} importieren?"
   },
-  "Left out, a snippet of yours has the same trigger (yours is kept): {0}": {
+  "Left out, an existing snippet has the same trigger (it's kept): {0}": {
     "ja": "同じトリガーのスニペットがすでにあるため取り込まない（既存のものを残します）：{0}",
     "ko": "같은 트리거의 스니펫이 이미 있어 제외(기존 것을 유지): {0}",
     "es": "Fuera, uno de tus fragmentos tiene el mismo activador (se mantiene el tuyo): {0}",
@@ -8162,7 +8162,7 @@
     "fr": "Laissés de côté, contenant une virgule, un saut de ligne ou une flèche, que le vocabulaire ne peut pas garder : {0}",
     "de": "Weggelassen, mit Komma, Zeilenumbruch oder Pfeil, die das Vokabular nicht speichern kann: {0}"
   },
-  "Left out, the same heard form is already corrected (yours is kept): {0}": {
+  "Left out, the same heard form is already corrected (the existing one is kept): {0}": {
     "ja": "同じ聞き取り表記はすでに修正されているため取り込まない（今のものを残します）：{0}",
     "ko": "같은 들린 표현이 이미 교정되어 있어 제외(기존 항목 유지): {0}",
     "es": "Fuera, esa forma oída ya se corrige (se queda la tuya): {0}",
@@ -8288,7 +8288,7 @@
     "fr": "Dossier de synchronisation",
     "de": "Sync-Ordner"
   },
-  "Pick the same folder (iCloud Drive, OneDrive, Dropbox…) on each Mac and PC. These stay the same on all of them, merged entry by entry:\n• Words: vocabulary, corrections, stars, learned and forgotten terms\n• Snippets\n• Modes: examples, model and order\n• App settings\n• You: clean-up rules, writing style note, About me (name, sign-off, work)\nA mode’s key stays on its computer. API keys are never written to the folder.": {
+  "Pick the same folder (iCloud Drive, OneDrive, Dropbox…) on each Mac and PC. These stay the same on all of them, merged entry by entry:\n• Words: vocabulary, corrections, stars, learned and forgotten terms\n• Snippets\n• Modes: examples, model and order\n• App settings\n• Personal: clean-up rules, writing style note, personal info (name, sign-off, work)\nA mode’s key stays on its computer. API keys are never written to the folder.": {
     "ja": "各 Mac と PC で同じフォルダ（iCloud Drive、OneDrive、Dropbox など）を選びます。次の内容がすべてで同じに保たれ、項目ごとにマージされます：\n• 単語：語彙、修正ペア、星、学習した語と忘れた語\n• スニペット\n• モード：例、モデル、順番\n• アプリ設定\n• あなた：整形ルール、文体メモ、「自分について」（名前、結びの言葉、仕事）\nモードのキーはそれぞれのコンピュータに残ります。API キーがフォルダに書き込まれることはありません。",
     "ko": "각 Mac과 PC에서 같은 폴더(iCloud Drive, OneDrive, Dropbox…)를 고르세요. 다음 내용이 모두에서 같게 유지되고 항목별로 병합됩니다:\n• 단어: 어휘, 교정 쌍, 별표, 학습한 단어와 잊은 단어\n• 스니펫\n• 모드: 예시, 모델, 순서\n• 앱 설정\n• 나: 정리 규칙, 글쓰기 스타일 메모, ‘내 소개’(이름, 맺음말, 하는 일)\n모드의 키는 각 컴퓨터에 남습니다. API 키는 폴더에 절대 기록되지 않습니다.",
     "es": "Elige la misma carpeta (iCloud Drive, OneDrive, Dropbox…) en cada Mac y PC. Esto se mantiene igual en todos, combinado entrada por entrada:\n• Palabras: vocabulario, correcciones, estrellas, términos aprendidos y olvidados\n• Fragmentos\n• Modos: ejemplos, modelo y orden\n• Ajustes de apps\n• Tú: reglas de limpieza, nota de estilo, «Sobre mí» (nombre, despedida, trabajo)\nLa tecla de cada modo se queda en su ordenador. Las claves de API nunca se escriben en la carpeta.",
@@ -9674,7 +9674,7 @@
     "fr": "Vous pouvez les changer à tout moment dans Réglages → Fournisseurs d’IA.",
     "de": "Du kannst sie jederzeit unter Einstellungen → KI-Anbieter ändern."
   },
-  "OpenRouter requests count what OpenRouter billed for them (price list updated {0}). Other providers use the prices you set under AI providers.": {
+  "OpenRouter requests count what OpenRouter billed for them (price list updated {0}). Other providers use the prices set under AI providers.": {
     "ja": "OpenRouter のリクエストは実際の請求額で計算します（価格表の更新：{0}）。その他のプロバイダは「AI プロバイダ」で設定した価格で計算します。",
     "ko": "OpenRouter 요청은 실제 청구된 금액으로 계산합니다(가격표 업데이트: {0}). 다른 제공업체는 ‘AI 제공업체’에서 설정한 가격을 사용합니다.",
     "es": "Las solicitudes a OpenRouter cuentan lo que OpenRouter cobró (lista de precios actualizada: {0}). Otros proveedores usan los precios que fijes en Proveedores de IA.",
@@ -10016,7 +10016,7 @@
     "fr": "{0} des modes perso du fichier n’ont pas été importés : vous pouvez en avoir {1} au plus.",
     "de": "{0} der eigenen Modi aus der Datei wurden nicht importiert: Du kannst höchstens {1} haben."
   },
-  "A mode of your own rewrites what you say as your instruction asks: hold its key and speak, and the result goes in at the cursor. The instruction is sent with what you say to the clean-up model.": {
+  "A custom mode rewrites what was said as its instruction asks: hold its key and speak, and the result goes in at the cursor. The instruction is sent with what was said to the clean-up model.": {
     "ja": "自分のモードは、話した内容を指示どおりに書き換えます。キーを押したまま話すと、結果がカーソル位置に入ります。指示は話した内容と一緒にクリーンアップ用モデルに送られます。",
     "ko": "나만의 모드는 말한 내용을 지시대로 바꿔 씁니다. 키를 누른 채 말하면 결과가 커서 위치에 들어갑니다. 지시는 말한 내용과 함께 정리 모델로 전송됩니다.",
     "es": "Un modo propio reescribe lo que dices como pide tu instrucción: mantén su tecla y habla, y el resultado se inserta en el cursor. La instrucción se envía con lo que dices al modelo de limpieza.",
@@ -11465,7 +11465,7 @@
     "fr": "Le texte sélectionné ou celui du presse-papiers va au fournisseur de nettoyage (et à son fournisseur de secours, s’il y en a un) avec l’instruction, comme référence. Il est lu quand vous commencez à dicter, ou quand vous passez à ce mode en parlant ; une reprise n’en envoie pas.",
     "de": "Der ausgewählte Text oder der Text in der Zwischenablage geht mit der Anweisung als Referenz an deinen Bereinigungsanbieter (und an seinen Ersatz, wenn einer eingerichtet ist). Er wird gelesen, wenn du zu diktieren beginnst oder beim Sprechen zu diesem Modus wechselst; beim Wiederholen wird keiner gesendet."
   },
-  "Start speaking, then press {0}: what you said already counts, and the whole dictation is finished in this mode. With 0 for the number it's plain dictation again. The switch is for all your modes; off, the numbers stay with the app in front.": {
+  "Start speaking, then press {0}: what was said already counts, and the whole dictation is finished in this mode. With 0 for the number it's plain dictation again. The switch is for all custom modes; off, the numbers stay with the app in front.": {
     "ja": "話し始めてから {0} を押すと、それまでに話した分も含めて、全体がこのモードで仕上がります。数字を 0 にすると普通の音声入力に戻ります。このスイッチはすべてのモードに共通で、オフにすると数字キーは手前のアプリに渡されます。",
     "ko": "말하기 시작한 뒤 {0}을(를) 누르면 이미 말한 부분까지 전체가 이 모드로 마무리됩니다. 숫자 대신 0을 누르면 일반 받아쓰기로 돌아갑니다. 이 스위치는 모든 모드에 함께 적용되며, 끄면 숫자 키는 앞에 있는 앱으로 갑니다.",
     "es": "Empieza a hablar y pulsa {0}: lo que ya has dicho también cuenta, y todo el dictado se termina en este modo. Con 0 en lugar del número vuelve el dictado normal. El interruptor vale para todos tus modos; si está desactivado, los números son de la app que tienes delante.",
@@ -11564,7 +11564,7 @@
     "fr": "Tant qu’un site figure ici, l’app demande au navigateur au premier plan l’adresse de sa page au début d’un enregistrement, puis avant d’envoyer le texte à votre place, et ne garde que le nom du site (mail.google.com) pour cette seule dictée, même dans une fenêtre privée. Il n’est jamais journalisé, conservé dans l’Historique ni envoyé ; un navigateur qui ne donne pas l’adresse utilise ses propres réglages.",
     "de": "Solange hier eine Website steht, fragt die App den Browser im Vordergrund beim Start einer Aufnahme und noch einmal vor dem automatischen Senden des Textes nach der Adresse seiner Seite und behält nur den Namen der Website (mail.google.com) für dieses eine Diktat, auch in einem privaten Fenster. Er wird nie protokolliert, im Verlauf gespeichert oder gesendet; gibt ein Browser die Adresse nicht her, gelten seine eigenen Einstellungen."
   },
-  "On this website only. They're added after your clean-up preferences under You in Words, and go with your mode when one runs here (its instruction wins). e.g. “Use a more formal tone”, “Sign off as Sam”.": {
+  "On this website only. They're added after the clean-up preferences under Personal in Words, and go with a custom mode when one runs here (its instruction wins). e.g. “Use a more formal tone”, “Sign off as Sam”.": {
     "ja": "このウェブサイトでだけ使われます。「単語」の「あなた」にある整形の好みのあとに加わり、ここでモードを使うときはモードにも渡されます（モードの指示が優先）。例：「よりていねいな口調にする」「署名は Sam にする」。",
     "ko": "이 웹사이트에서만 적용됩니다. ‘단어’의 ‘나’에 있는 다듬기 선호 설정 뒤에 덧붙여지며, 여기서 모드를 쓸 때는 모드에도 전달됩니다(모드의 지시가 우선). 예: “더 격식 있는 어조로”, “서명은 Sam으로”.",
     "es": "Solo en este sitio web. Se añaden tras tus preferencias de limpieza de Palabras › Tú y van con tu modo cuando se usa aquí (su instrucción manda). p. ej., «Usa un tono más formal», «Firma como Sam».",

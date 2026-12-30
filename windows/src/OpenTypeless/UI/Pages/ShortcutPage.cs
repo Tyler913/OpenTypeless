@@ -928,7 +928,7 @@ public sealed class ShortcutPage : PageBase
     /// <summary>With Right Alt, the AltGr caution (round 13a: a full row read as primary text on any layout).</summary>
     private static string? AltGrCaution(Hotkey hotkey) =>
         hotkey.IsModifierOnly && hotkey.KeyCode == Hotkey.VK_RMENU && KeyboardLayouts.AnyHasAltGr()
-            ? L("在德语、法语等键盘布局里，右 Alt 是 AltGr，用来输入 @、€ 等字符。如果你要用它打字，请换一个快捷键。",
+            ? L("在德语、法语等键盘布局里，右 Alt 是 AltGr，用来输入 @、€ 等字符。如果要用它打字，请换一个快捷键。",
                 "On keyboard layouts such as German or French, Right Alt is AltGr and types characters like @ and €. If you use it for typing, pick another shortcut.")
             : null;
 
@@ -1058,7 +1058,7 @@ public sealed class ShortcutPage : PageBase
             actions.Body.Add(new CardRow
             {
                 Glyph = Glyphs.Info, Title = L("Ctrl + Alt 快捷键会挡住 AltGr 字符", "Ctrl + Alt shortcuts block AltGr characters"),
-                Help = L("在德语、法语等键盘布局里，Ctrl + Alt 加字母就是 AltGr，用来输入 @、€ 等字符，这个快捷键会挡住它们。如果你要用它们打字，请换一个快捷键。",
+                Help = L("在德语、法语等键盘布局里，Ctrl + Alt 加字母就是 AltGr，用来输入 @、€ 等字符，这个快捷键会挡住它们。如果要输入这些字符，请换一个快捷键。",
                          "On keyboard layouts such as German or French, Ctrl + Alt with a letter is AltGr, which types characters like @ and €, so this shortcut would block them. If you type those, pick another shortcut."),
             });
         }

@@ -265,8 +265,8 @@ struct StylePage: View {
             }
             if snippets.known > 0 { parts.append(L("已经有的快捷短语：\(snippets.known)", "Already in your snippets: \(snippets.known)")) }
             if snippets.conflicting > 0 {
-                parts.append(L("触发词和你已有的快捷短语相同，保留你的，没有导入：\(snippets.conflicting)",
-                               "Left out, a snippet of yours has the same trigger (yours is kept): \(snippets.conflicting)"))
+                parts.append(L("已有相同触发词的快捷短语，保留现有的，未导入：\(snippets.conflicting)",
+                               "Left out, an existing snippet has the same trigger (it's kept): \(snippets.conflicting)"))
             }
             if snippets.tooLong > 0 {
                 let trigger = SnippetExpander.maxTriggerLength, text = SnippetExpander.maxExpansionLength
@@ -320,8 +320,8 @@ struct StylePage: View {
             parts.append(L("词汇表最多 \(limit) 个词，另有 \(plan.overLimit) 个没有导入。", "The vocabulary holds up to \(limit) terms, so \(plan.overLimit) more are left out."))
         }
         if plan.sameHeard > 0 {
-            parts.append(L("同一个听到的说法已经有纠正，保留你的，没有导入：\(plan.sameHeard)",
-                           "Left out, the same heard form is already corrected (yours is kept): \(plan.sameHeard)"))
+            parts.append(L("同一个听到的说法已有纠正，保留现有的，未导入：\(plan.sameHeard)",
+                           "Left out, the same heard form is already corrected (the existing one is kept): \(plan.sameHeard)"))
         }
         if plan.known == 1 {
             parts.append(L("另有 1 个已经在词汇表里。", "1 more is already in your vocabulary."))
@@ -1078,7 +1078,7 @@ private struct SnippetSection: View {
 
     var body: some View {
         CardSection(title: L("快捷短语", "Snippets"),
-                    help: L("说出触发词，插入时会换成你写好的内容，一字不改，句子中间说也行。触发词会作为词汇提示交给语音识别和整理，让它原样保留。最好选一个平时不会说的说法，免得误替换。",
+                    help: L("说出触发词时，插入写好的内容，一字不改，句子中间也可以。触发词会作为词汇提示交给语音识别和整理，以便原样保留。最好选平时不会说的说法，避免误替换。",
                             "Say a trigger and the text you wrote goes in instead, word for word, even mid-sentence. Triggers go to speech-to-text and clean-up as vocabulary, so they come through intact. Pick a phrase you wouldn't otherwise say, so it isn't replaced by accident."),
                     accessory: AnyView(addLink), fills: true) {
             rows

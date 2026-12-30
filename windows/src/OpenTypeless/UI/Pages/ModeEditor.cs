@@ -281,8 +281,8 @@ internal sealed class ModeEditor : UserControl
 
     /// <summary>The "While you speak" row's help (WO-207): what the digit does, and whose switch it is. As macOS' <c>CustomModeText.digitHelp</c>.</summary>
     private static string DigitHelp(string keys) =>
-        L($"开始说话后按 {keys}：已经说的话也算，整段听写都按这个模式完成。把数字换成 0，就回到普通听写。这个开关对你的所有模式生效；关掉后，数字键仍归前面的应用。",
-          $"Start speaking, then press {keys}: what you said already counts, and the whole dictation is finished in this mode. With 0 for the number it's plain dictation again. The switch is for all your modes; off, the numbers stay with the app in front.");
+        L($"开始说话后按 {keys}：已经说的部分也算在内，整段听写按这个模式完成。按 0 回到普通听写。这个开关对所有自定义模式生效；关闭后，数字键交给最前面的应用。",
+          $"Start speaking, then press {keys}: what was said already counts, and the whole dictation is finished in this mode. With 0 for the number it's plain dictation again. The switch is for all custom modes; off, the numbers stay with the app in front.");
 
     /// <summary>
     /// The sync folder brought another computer's edit (WO-199): a box that shows what was kept shows it, and one that's

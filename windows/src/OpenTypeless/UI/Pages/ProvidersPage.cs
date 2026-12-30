@@ -49,7 +49,7 @@ public sealed class ProvidersPage : PageBase
     /// <summary>What the "?" by AI providers' title says (WO-100): how the providers' keys work, under the steps that use them.</summary>
     internal static string Help => L("填写 API Key。语音转文字和文字整理可以使用不同的服务商。",
                                                                                      "Add API keys. Speech to text and clean-up can use different providers.")
-                                                                                   + "\n\n" + L("「服务商」列出你在用的和设置过的：点开一个可以填写 Key 和接口地址、测试或移除。其他的都在「添加服务商」里。",
+                                                                                   + "\n\n" + L("「服务商」列出在用和设置过的服务商：展开可以填写 Key 和接口地址、测试或移除。其余的在「添加服务商」里。",
                                                                                                 "Providers lists the ones you use or set up: open one to enter its key and address, test it or remove it. The rest are under Add provider.")
                                                                                    + "\n\n" + L("Key 只保存在这台电脑上，存放在 Windows 凭据管理器里。",
                                                                                                 "Keys stay on this PC, in Windows Credential Manager.");

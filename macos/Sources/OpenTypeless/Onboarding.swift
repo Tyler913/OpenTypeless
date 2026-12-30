@@ -474,8 +474,8 @@ private struct ProviderStep: View {
     var body: some View {
         VStack(spacing: Space.xl) {
             StepHeader(title: L("连接服务商", "Connect a provider"),
-                       subtitle: L("录音会用你自己的 API Key 发给你选的服务商转写和整理。推荐 OpenRouter：一个 Key 就能同时用于两步。",
-                                   "Your recording goes to a provider you choose, with your own API key. OpenRouter is recommended: one key covers both transcription and clean-up."))
+                       subtitle: L("录音会用自己的 API Key 发给所选服务商转写和整理。推荐 OpenRouter：一个 Key 同时用于两步。",
+                                   "Recordings go to the chosen provider, with your own API key. OpenRouter is recommended: one key covers both transcription and clean-up."))
 
             // The providers, recommended first, and last the recognizer on this Mac: no key at all.
             HStack(spacing: Space.s) {
@@ -737,8 +737,8 @@ private struct TryStep: View {
         if needsKey {
             return L("填写 API Key 后可在这里试用。", "Add an API key to try it here.")
         }
-        return L("点一下下面的框，按住 \(settings.hotkey.displayName) 说一句话，松开后文字就会出现在这里。",
-                 "Click in the box below, hold \(settings.hotkey.displayName) and say something. Let go, and your words appear here.")
+        return L("点击下面的框，按住 \(settings.hotkey.displayName) 说一句话，松开后文字显示在这里。",
+                 "Click in the box below, hold \(settings.hotkey.displayName) and say something. Release, and the text appears here.")
     }
 
     /// The shortcut as one large key, lit amber while it's held (round 9 §4.11, as on Shortcut), and right under it,

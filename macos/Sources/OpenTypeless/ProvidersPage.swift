@@ -91,7 +91,7 @@ struct ProvidersPage: View {
     static var help: String {
         L("填写 API Key。语音转文字和文字整理可以使用不同的服务商。",
           "Add API keys. Speech to text and clean-up can use different providers.")
-            + "\n\n" + L("「服务商」列出你在用的和设置过的：点开一个可以填写 Key 和接口地址、测试或移除。其他的都在「添加服务商」里，点「添加」即可加入。",
+            + "\n\n" + L("「服务商」列出在用和设置过的服务商：展开可以填写 Key 和接口地址、测试或移除。其余的在「添加服务商」里。",
                           "Providers lists the ones you use or set up: open one to enter its key and address, test it or remove it. The rest are under Add provider, each with Add.")
             + "\n\n" + L("Key 只保存在本机，仅当前用户可读。",
                           "Keys stay on this Mac, in a file only your account can read.")

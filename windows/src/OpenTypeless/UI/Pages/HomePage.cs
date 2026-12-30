@@ -456,8 +456,7 @@ public sealed class HomePage : PageBase
         var typing = UsageFormat.Duration(all.TypingSeconds(wpm));
         // The rule (WO-30): typing the words at this speed, less the whole time the dictations took, speaking and then
         // waiting for the text. The figure alone (WO-33): how it is counted is the "?"'s to say.
-        var help = all.Words == 0 ? null : L(
-            $"按每分钟 {wpm} 字打出这 {words} 个字要 {typing}，节省的时间要减去听写花掉的全部时间：说话，再加上等文字出来。打字速度可以在「通用」里修改。",
+        var help = all.Words == 0 ? null : L($"按每分钟 {wpm} 字计算，打出这 {words} 个字需要 {typing}；节省的时间已减去听写的全部耗时（说话和等待文字）。打字速度可在「通用」里修改。",
             $"Typing these {words} words at {wpm} wpm would take {typing}; time saved takes away the whole time dictating took, speaking and then waiting for the text. Change the typing speed under General.");
         var title = new TitleLine(Ui.Text(L("节省的时间", "Time saved"), TextRole.Caption, foreground: Ui.Secondary)) { Help = help };
         var value = new Viewbox
@@ -1502,8 +1501,8 @@ public sealed class HomePage : PageBase
     {
         var catalog = _prices.Catalog;
         var updated = catalog.IsEmpty ? L("还没有下载", "not downloaded yet") : Formatting.ShortStamp(catalog.FetchedAt);
-        return L($"OpenRouter 按每次请求实际扣费计算（价格表更新于 {updated}）。其他服务商按你在「AI 服务商」里填写的价格计算。",
-                 $"OpenRouter requests count what OpenRouter billed for them (price list updated {updated}). Other providers use the prices you set under AI providers.");
+        return L($"OpenRouter 按每次请求的实际扣费计算（价格表更新于 {updated}）。其他服务商按「AI 服务商」里填写的价格计算。",
+                 $"OpenRouter requests count what OpenRouter billed for them (price list updated {updated}). Other providers use the prices set under AI providers.");
     }
 }
 

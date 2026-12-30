@@ -68,7 +68,7 @@ public sealed class StylePage : PageBase
     private readonly CardSection _snippets = new()
     {
         Title = L("快捷短语", "Snippets"),
-        Help = L("说出触发词，插入时会换成你写好的内容，一字不改，句子中间说也行。触发词会作为词汇提示交给语音识别和整理，让它原样保留。最好选一个平时不会说的说法，免得误替换。",
+        Help = L("说出触发词时，插入写好的内容，一字不改，句子中间也可以。触发词会作为词汇提示交给语音识别和整理，以便原样保留。最好选平时不会说的说法，避免误替换。",
                  "Say a trigger and the text you wrote goes in instead, word for word, even mid-sentence. Triggers go to speech-to-text and clean-up as vocabulary, so they come through intact. Pick a phrase you wouldn't otherwise say, so it isn't replaced by accident."),
     };
     /// <summary>The snippet open in the editor; a new one isn't in the list until it's saved.</summary>
@@ -840,8 +840,8 @@ public sealed class StylePage : PageBase
             if (snippets.Known > 0) parts.Add(L($"已经有的快捷短语：{snippets.Known}", $"Already in your snippets: {snippets.Known}"));
             if (snippets.Conflicting > 0)
             {
-                parts.Add(L($"触发词和你已有的快捷短语相同，保留你的，没有导入：{snippets.Conflicting}",
-                            $"Left out, a snippet of yours has the same trigger (yours is kept): {snippets.Conflicting}"));
+                parts.Add(L($"已有相同触发词的快捷短语，保留现有的，未导入：{snippets.Conflicting}",
+                            $"Left out, an existing snippet has the same trigger (it's kept): {snippets.Conflicting}"));
             }
             if (snippets.TooLong > 0)
             {
@@ -883,8 +883,8 @@ public sealed class StylePage : PageBase
         }
         if (plan.SameHeard > 0)
         {
-            parts.Add(L($"同一个听到的说法已经有纠正，保留你的，没有导入：{plan.SameHeard}",
-                        $"Left out, the same heard form is already corrected (yours is kept): {plan.SameHeard}"));
+            parts.Add(L($"同一个听到的说法已有纠正，保留现有的，未导入：{plan.SameHeard}",
+                        $"Left out, the same heard form is already corrected (the existing one is kept): {plan.SameHeard}"));
         }
         if (plan.Known == 1)
         {

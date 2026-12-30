@@ -451,8 +451,8 @@ public sealed class OnboardingWindow : Window
         _key = _settings.SavedApiKey(_provider);
         var panel = StepPanel(Space.L);
         panel.Children.Add(Header(L("连接服务商", "Connect a provider"),
-            L("录音会用你自己的 API Key 发给你选的服务商转写和整理。推荐 OpenRouter：一个 Key 就能同时用于两步。",
-              "Your recording goes to a provider you choose, with your own API key. OpenRouter is recommended: one key covers both transcription and clean-up.")));
+            L("录音会用自己的 API Key 发给所选服务商转写和整理。推荐 OpenRouter：一个 Key 同时用于两步。",
+              "Recordings go to the chosen provider, with your own API key. OpenRouter is recommended: one key covers both transcription and clean-up.")));
 
         // The providers, recommended first, and last on-device recognition: no key at all. Five equal tiles; a name too
         // long for one line takes two, and the others grow with it. One choice of five, so a RadioButtons group: the
@@ -766,8 +766,8 @@ public sealed class OnboardingWindow : Window
         var panel = StepPanel(Space.L);
         panel.Children.Add(Header(L("试一试", "Try it out"), needsKey
             ? L("填写 API Key 后可在这里试用。", "Add an API key to try it here.")
-            : L($"点一下下面的框，按住 {hotkey.DisplayName} 说一句话，松开后文字就会出现在这里。",
-                $"Click in the box below, hold {hotkey.DisplayName} and say something. Let go, and your words appear here.")));
+            : L($"点击下面的框，按住 {hotkey.DisplayName} 说一句话，松开后文字显示在这里。",
+                $"Click in the box below, hold {hotkey.DisplayName} and say something. Release, and the text appears here.")));
         if (needsMicrophone)
         {
             var grant = new Button { Content = L("授权…", "Grant…") };
@@ -800,7 +800,7 @@ public sealed class OnboardingWindow : Window
         if (hotkey.IsModifierOnly && hotkey.KeyCode == Hotkey.VK_RMENU && KeyboardLayouts.AnyHasAltGr())
         {
             key.Children.Add(Centered(Ui.Text(
-                L("在德语、法语等键盘布局里，右 Alt 是 AltGr，用来输入 @、€ 等字符。如果你要用它打字，请换一个快捷键。",
+                L("在德语、法语等键盘布局里，右 Alt 是 AltGr，用来输入 @、€ 等字符。如果要用它打字，请换一个快捷键。",
                   "On keyboard layouts such as German or French, Right Alt is AltGr and types characters like @ and €. If you use it for typing, pick another shortcut."),
                 TextRole.Caption, foreground: Ui.Secondary, wrap: true), maxWidth: BeforeAfter.CardWidth));
         }

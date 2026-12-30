@@ -705,8 +705,8 @@ struct ShortcutPage: View {
                     .textStyle(.sectionLabel)
                     .foregroundStyle(Sheet.secondary)
                     .accessibilityAddTraits(.isHeader)
-                HelpTip(text: L("你自己的模式按你写的指令改写你说的话：按住它的按键说话，松开后结果插入到光标处。指令会和你说的话一起发给整理模型。",
-                                "A mode of your own rewrites what you say as your instruction asks: hold its key and speak, and the result goes in at the cursor. The instruction is sent with what you say to the clean-up model."),
+                HelpTip(text: L("自定义模式按指令改写原话：按住它的按键说话，松开后结果插入到光标处。指令会和原话一起发给整理模型。",
+                                "A custom mode rewrites what was said as its instruction asks: hold its key and speak, and the result goes in at the cursor. The instruction is sent with what was said to the clean-up model."),
                         topic: name)
                 Spacer(minLength: 0)
                 if count > 0 {
@@ -1182,7 +1182,7 @@ struct ShortcutPage: View {
         let key = settings.hotkey.displayName
         return WithTrial({ TrialModel(ModeSamples.edit) }) { trial in
             ModePane(HomeMode.editSelection.title,
-                     use: L("选中文字，按住 \(key) 再按一下 \(chord.label)，说出怎么改。",
+                     use: L("选中文字，按住 \(key) 再按 \(chord.label)，说出怎么改。",
                             "Select text, hold \(key), press \(chord.label), and say how to change it."),
                      help: Self.editHelp, controls: {
                          RowSwitch(title: HomeMode.editSelection.title, isOn: $settings.commandModeEnabled)
@@ -1228,7 +1228,7 @@ struct ShortcutPage: View {
         let language = translationLanguageID
         return WithTrial({ TrialModel(ModeSamples.translation(into: language)) }) { trial in
             ModePane(HomeMode.translate.title,
-                     use: L("按住 \(key) 再按一下 \(chord.label)，然后说话；插入的是翻译。",
+                     use: L("按住 \(key) 再按 \(chord.label)，然后说话，插入的是译文。",
                             "Hold \(key), press \(chord.label), and speak; the translation goes in."),
                      help: L("说什么语言都可以。只需一次模型请求，和整理一样快；翻译不可用时，会改为插入整理后的原文。",
                              "Speak in any language. It takes one model request, as quick as a clean-up. When the translation can't be used, the cleaned-up original goes in instead."),
@@ -1742,8 +1742,8 @@ enum CustomModeText {
 
     /// The "While you speak" row's help (WO-207): what the digit does, and whose switch it is. `keys`: "Right ⌥ + 2".
     static func digitHelp(_ keys: String) -> String {
-        L("开始说话后按 \(keys)：已经说的话也算，整段听写都按这个模式完成。把数字换成 0，就回到普通听写。这个开关对你的所有模式生效；关掉后，数字键仍归前面的应用。",
-          "Start speaking, then press \(keys): what you said already counts, and the whole dictation is finished in this mode. With 0 for the number it's plain dictation again. The switch is for all your modes; off, the numbers stay with the app in front.")
+        L("开始说话后按 \(keys)：已经说的部分也算在内，整段听写按这个模式完成。按 0 回到普通听写。这个开关对所有自定义模式生效；关闭后，数字键交给最前面的应用。",
+          "Start speaking, then press \(keys): what was said already counts, and the whole dictation is finished in this mode. With 0 for the number it's plain dictation again. The switch is for all custom modes; off, the numbers stay with the app in front.")
     }
 
     /// The Model row's help (WO-161).

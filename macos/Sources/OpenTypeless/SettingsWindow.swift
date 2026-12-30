@@ -430,7 +430,7 @@ struct SettingsDetailView: View {
 
 /// The head of a place with tabs (WO-217: Settings, Words): the place's name where every page's title stands, and its tabs at
 /// the end of the line, the chosen one raised as `SheetSegmented` raises its choice. A tab that fixes what still stands in
-/// the way of a dictation has the sidebar's warning dot. It stays over the page as the page scrolls. Windows' `PlaceHead`.
+/// the way of a dictation says so to VoiceOver (4.7: no dot; the sidebar foot's is the one). It stays over the page as the page scrolls. Windows' `PlaceHead`.
 struct PlaceHead: View {
     let page: SettingsPage
     @ObservedObject var settings: AppSettings
@@ -477,7 +477,7 @@ struct PlaceHead: View {
                 self.tab(tab, needsAttention: attention.contains(tab))
             }
         }
-        .background(ControlSurface())
+        .background(ControlSurface(fill: Sheet.segmentTrack))
         .clipShape(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).strokeBorder(Sheet.panelBorder, lineWidth: 1))
         .fixedSize()
@@ -488,21 +488,14 @@ struct PlaceHead: View {
     private func tab(_ tab: SettingsPage, needsAttention: Bool) -> some View {
         let chosen = tab == page
         return Button { self.select(tab) } label: {
-            HStack(spacing: Space.xs) {
-                Text(tab.title)
-                    .textStyle(.body)
-                    .lineLimit(1)
-                    .fitProbe(tab.title, .body)
-                if needsAttention {
-                    Circle()
-                        .fill(Brand.warning)
-                        .frame(width: SidebarMetrics.dot, height: SidebarMetrics.dot)
-                }
-            }
-            .padding(.horizontal, Space.m)
-            .frame(height: Sheet.controlHeight)
-            .modifier(ChosenSegment(chosen: chosen))
-            .contentShape(Rectangle())
+            Text(tab.title)
+                .textStyle(.body)
+                .lineLimit(1)
+                .fitProbe(tab.title, .body)
+                .padding(.horizontal, Space.m)
+                .frame(height: Sheet.controlHeight)
+                .modifier(ChosenSegment(chosen: chosen))
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(tab.title)
@@ -582,33 +575,31 @@ struct SettingsSidebar: View {
 
     /// A place's row (WO-217): its outline symbol and its name, quiet, with no tile (amber and crimson say what's said and
     /// what's written, so nothing else in the window is a colour of its own); the chosen one in ink on the soft fill. A place
-    /// with a page that fixes a setup issue has the warning dot at its end.
+    /// with a page that fixes a setup issue says so to VoiceOver (4.7: no dot; the foot's is the one on screen).
     private func row(_ place: SettingsPlace, current: SettingsPlace, needsAttention: Bool) -> some View {
         let isCurrent = place == current
         return HStack(spacing: Space.s) {
             Image(systemName: place.symbol)
                 .font(.icon(IconSize.medium))
-                // The chosen row's ink (`SelectedRowInk`): white on the accent, as the text.
+                // The chosen row's ink (`SelectedRowInk`), as the text.
                 .foregroundStyle(isCurrent ? AnyShapeStyle(HierarchicalShapeStyle.primary) : AnyShapeStyle(Sheet.secondary))
                 .frame(width: IconSize.large, height: IconSize.large)
                 .accessibilityHidden(true)
             // WO-113: probed, so a name cut at the minimum is in trimmed.txt and clipped.txt.
             Text(place.title).lineLimit(1).fitProbe(place.title, nil)
             Spacer(minLength: 0)
-            if needsAttention {
-                Circle()
-                    .fill(Brand.warning)
-                    .frame(width: SidebarMetrics.dot, height: SidebarMetrics.dot)
-                    .accessibilityLabel(L("需要处理", "Needs attention"))
-            }
         }
+        .accessibilityElement(children: .combine)
+        .accessibilityValue(needsAttention ? L("需要处理", "Needs attention") : "")
         .padding(.vertical, Space.xs)
         // The snapshots' sidebar.txt (WO-103): where the last place's row ends.
         .background { if UISnapshots.active && place == SettingsPlace.allCases.last { SidebarProbe(part: .lastRow) } }
-        .modifier(SelectedRowInk(isSelected: isCurrent, accent: true))
+        // 4.6: the soft selection in ink, as the system's sidebar draws it while the list doesn't have the focus (4.5's accent
+        // fill was one blue block too many).
+        .modifier(SelectedRowInk(isSelected: isCurrent))
         .modifier(ClickOnShownPage(isShown: isCurrent) { navigation.clickedShownPage() })
         .listItemTint(.monochrome)
-        .listRowBackground(SidebarSelection(isSelected: isCurrent, accent: true))
+        .listRowBackground(SidebarSelection(isSelected: isCurrent))
         .tag(place)
     }
 
@@ -824,7 +815,7 @@ final class SidebarStatus: ObservableObject {
 
 /// The sidebar's foot (WO-217, where the status chip, the About line and the app's name were): the app's tile, "Ready (Fn)"
 /// and the version on one line. While recording an amber dot stands in the tile's place, while processing a crimson one;
-/// while something stands in the way of a dictation it says "Needs setup" beside the tile; a click leads there then, and to Home
+/// while something stands in the way of a dictation a warning dot (4.7: the window's only one) and "Needs setup"; a click leads there then, and to Home
 /// otherwise. The links to the project are on General, in About & diagnostics.
 private struct SidebarFoot: View {
     @ObservedObject var status: SidebarStatus
@@ -847,8 +838,8 @@ private struct SidebarFoot: View {
         case .ready: return nil
         case .recording: return Brand.voiceFill
         case .processing: return Brand.caret
-        // 4.3: plain words beside the tile; the warning dot is the sidebar row's alone.
-        case .needsSetup: return nil
+        // 4.7: the one warning dot on screen (the sidebar row's and the tab's are gone).
+        case .needsSetup: return Brand.warning
         }
     }
 

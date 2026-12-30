@@ -63,5 +63,5 @@
     "lmstudio": "lmstudio",
     "custom": null
   },
-  "monochrome": ["elevenlabs", "github", "grok", "groq", "lmstudio", "moonshot", "ollama", "openai", "openrouter", "xai"]
+  "monochrome": ["anthropic", "assemblyai", "bailian", "cohere", "deepseek", "doubao", "elevenlabs", "gemini", "github", "google", "grok", "groq", "huggingface", "kimi", "lmstudio", "meta", "microsoft", "minimax", "mistral", "moonshot", "nvidia", "ollama", "openai", "openrouter", "perplexity", "qwen", "siliconflow", "volcengine", "xai", "zhipu"]
 }

@@ -11,31 +11,6 @@ using TypelessCore;
 
 namespace OpenTypeless.UI;
 
-/// <summary>
-/// Words' example under the title (4.4: one plain secondary line, not a stage panel): how words of the list are heard and
-/// what's written for them, "get hub → GitHub" (<see cref="WordSample.Line"/>). As macOS' <c>WordStage</c>.
-/// </summary>
-internal sealed class WordsStage : UserControl
-{
-    private readonly TextBlock _line = Ui.Text("", TextRole.Body, Sheet.SecondaryBrush);
-
-    public WordsStage()
-    {
-        IsTabStop = false;
-        _line.TextTrimming = TextTrimming.CharacterEllipsis;
-        _line.MaxLines = 1;
-        _line.IsTextSelectionEnabled = true;
-        Content = _line;
-    }
-
-    /// <summary>Shows <paramref name="sample"/>.</summary>
-    public void Show(WordSample sample)
-    {
-        var line = sample.Line;
-        if (_line.Text != line) _line.Text = line;
-    }
-}
-
 /// <summary>What's written on a stage (<see cref="Stage.Text"/>) with its words marked: each over a crimson line.</summary>
 internal sealed class MarkedText : Panel
 {

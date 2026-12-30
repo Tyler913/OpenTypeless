@@ -521,9 +521,10 @@ enum SetupStep: CaseIterable {
     }
 }
 
-/// Home's first-run checklist (round 9): "Get started" with a progress ring and "1 of 4", then a row of 32 per step: a
-/// 16 pt mark (an ink check when done, a warning dot when it blocks dictation, an empty ring otherwise), the title (on
-/// up to two lines), and its small button. The items are the existing `SetupIssue`s plus the try step; Home builds them.
+/// Home's first-run checklist (round 9): "Get started" with "1 of 4" in secondary text (4.6.1: no progress ring), then a
+/// row of 32 per step: a 16 pt mark as the system draws a checklist's (`checkmark.circle` when done, `circle` otherwise),
+/// the title (on up to two lines), and its small button. The items are the existing `SetupIssue`s plus the try step;
+/// Home builds them.
 struct SetupChecklist: View {
     enum StepState { case done, blocking, todo }
 
@@ -545,9 +546,8 @@ struct SetupChecklist: View {
                 Text(L("开始使用", "Get started")).textStyle(.headline).accessibilityAddTraits(.isHeader)
                 Spacer(minLength: Space.s)
                 Text(Self.progressText(done: done, total: items.count))
-                    .textStyle(.caption)
+                    .textStyle(.caption, numeric: true)
                     .foregroundStyle(Sheet.secondary)
-                ProgressRing(fraction: items.isEmpty ? 0 : Double(done) / Double(items.count))
             }
             .padding(.bottom, Space.xs)
             ForEach(items) { item in
@@ -575,18 +575,24 @@ struct SetupChecklist: View {
     static func progressText(done: Int, total: Int) -> String { L("\(done)/\(total)", "\(done) of \(total)") }
 
     @ViewBuilder private func mark(_ state: StepState) -> some View {
+        // 4.6.1: the system's checklist glyphs, no amber dot; what still blocks has its button.
         Group {
             switch state {
             case .done:
-                Image(systemName: "checkmark.circle.fill")
+                Image(systemName: "checkmark.circle")
                     .font(.icon(IconSize.medium))
-                    .foregroundStyle(Brand.ink)
+                    .foregroundStyle(Sheet.secondary)
                     .accessibilityLabel(L("已完成", "Done"))
             case .blocking:
-                Circle().fill(Brand.warning).frame(width: Space.s, height: Space.s)
+                Image(systemName: "circle")
+                    .font(.icon(IconSize.medium))
+                    .foregroundStyle(Sheet.secondary)
                     .accessibilityLabel(L("听写需要它", "Needed for dictation"))
             case .todo:
-                Circle().strokeBorder(.tertiary, lineWidth: 1.5)
+                Image(systemName: "circle")
+                    .font(.icon(IconSize.medium))
+                    .foregroundStyle(Sheet.secondary)
+                    .accessibilityHidden(true)
             }
         }
         .frame(width: IconSize.medium, height: IconSize.medium)
@@ -595,24 +601,6 @@ struct SetupChecklist: View {
 
 enum SetupChecklistMetrics {
     static let rowHeight: CGFloat = 32
-    static let ringSide: CGFloat = 20
-}
-
-/// A small determinate ring: the tile colour all round, ink for the part done.
-struct ProgressRing: View {
-    let fraction: Double
-
-    var body: some View {
-        ZStack {
-            Circle().stroke(Brand.tile, lineWidth: 2.5)
-            Circle()
-                .trim(from: 0, to: max(0, min(1, fraction)))
-                .stroke(Brand.ink, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
-                .rotationEffect(.degrees(-90))
-        }
-        .frame(width: SetupChecklistMetrics.ringSide, height: SetupChecklistMetrics.ringSide)
-        .accessibilityHidden(true)
-    }
 }
 
 // MARK: - Shared words

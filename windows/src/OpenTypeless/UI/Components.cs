@@ -512,9 +512,9 @@ public static class SetupSteps
 }
 
 /// <summary>
-/// Home's first-run checklist (round 9): "Get started" with "1 of 4" and a 20 px progress ring, then a row of 32 per
-/// step: a 16 px mark (an ink check when done, a warning dot when it blocks dictation, an empty ring otherwise), the
-/// title (on up to two lines), and its button. The items are the existing setup issues plus the try step; Home builds them.
+/// Home's first-run checklist (round 9): "Get started" with "1 of 4" in the secondary colour (4.6.1: no progress ring),
+/// then a row of 32 per step: a 16 px mark as a checklist's (the checkmark circle when done, an empty circle otherwise),
+/// the title (on up to two lines), and its button. The items are the existing setup issues plus the try step; Home builds them.
 /// </summary>
 public sealed class SetupChecklist : UserControl
 {
@@ -523,7 +523,6 @@ public sealed class SetupChecklist : UserControl
     public sealed record Item(string Id, string Title, StepState State, string? ActionTitle = null, Action? Action = null);
 
     public const double RowHeight = 32;
-    public const double RingSide = 20;
 
     public SetupChecklist(IReadOnlyList<Item> items)
     {
@@ -532,34 +531,6 @@ public sealed class SetupChecklist : UserControl
         AutomationProperties.SetHeadingLevel(title, AutomationHeadingLevel.Level2);
         var count = Ui.Text(ProgressText(done, items.Count), TextRole.Caption, Ui.Secondary);
         count.VerticalAlignment = VerticalAlignment.Center;
-        var ring = new ProgressRing
-        {
-            IsActive = true,
-            IsIndeterminate = false,
-            Minimum = 0,
-            Maximum = Math.Max(1, items.Count),
-            Value = done,
-            Width = RingSide,
-            Height = RingSide,
-            Foreground = Brand.InkBrush,
-        };
-        AutomationProperties.SetAccessibilityView(ring, AccessibilityView.Raw);
-        // Its track (WO-97), as macOS draws it: a second ring, full, in the tile's subtle colour under the value, so
-        // "2 of 4" sits beside a ring half done, not a half-arc that looks clipped.
-        var track = new ProgressRing
-        {
-            IsActive = true,
-            IsIndeterminate = false,
-            Minimum = 0,
-            Maximum = 1,
-            Value = 1,
-            Width = RingSide,
-            Height = RingSide,
-        };
-        track.Loaded += (_, _) => track.Foreground = Brand.TileBrush(Brand.ThemeOf(track));
-        track.ActualThemeChanged += (_, _) => track.Foreground = Brand.TileBrush(Brand.ThemeOf(track));
-        AutomationProperties.SetAccessibilityView(track, AccessibilityView.Raw);
-        var rings = new Grid { Width = RingSide, Height = RingSide, VerticalAlignment = VerticalAlignment.Center, Children = { track, ring } };
         var head = new Grid
         {
             ColumnSpacing = Space.S,
@@ -568,14 +539,11 @@ public sealed class SetupChecklist : UserControl
             {
                 new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
                 new ColumnDefinition { Width = GridLength.Auto },
-                new ColumnDefinition { Width = GridLength.Auto },
             },
         };
         Grid.SetColumn(count, 1);
-        Grid.SetColumn(rings, 2);
         head.Children.Add(title);
         head.Children.Add(count);
-        head.Children.Add(rings);
         var stack = new StackPanel { Children = { head } };
         foreach (var item in items) stack.Children.Add(Row(item));
         Content = stack;
@@ -583,6 +551,10 @@ public sealed class SetupChecklist : UserControl
 
     /// <summary>"1 of 4".</summary>
     public static string ProgressText(int done, int total) => L($"{done}/{total}", $"{done} of {total}");
+
+    /// <summary>The open step's circle, the size of the checkmark circle's ring (Fluent draws it 2 px in from its box).</summary>
+    private static Ellipse EmptyCircle() =>
+        new() { Width = IconSize.Medium - 2, Height = IconSize.Medium - 2, Stroke = Ui.Secondary, StrokeThickness = 1 };
 
     private static Grid Row(Item item)
     {
@@ -621,20 +593,21 @@ public sealed class SetupChecklist : UserControl
 
     private static FrameworkElement Mark(StepState state)
     {
+        // 4.6.1: a checklist's marks, in the secondary colour, no amber dot; what still blocks has its button.
         FrameworkElement mark;
         switch (state)
         {
             case StepState.Done:
-                mark = Ui.Icon(Glyphs.Completed, IconSize.Medium, Brand.InkBrush, filled: true);
+                mark = Ui.Icon(Glyphs.Completed, IconSize.Medium, Ui.Secondary);
                 AutomationProperties.SetName(mark, L("已完成", "Done"));
                 break;
             case StepState.Blocking:
-                mark = new Ellipse { Width = Space.S, Height = Space.S, Fill = Brand.WarningBrush };
+                mark = EmptyCircle();
                 ToolTipService.SetToolTip(mark, L("听写需要它", "Needed for dictation"));
                 AutomationProperties.SetName(mark, L("听写需要它", "Needed for dictation"));
                 break;
             default:
-                mark = new Ellipse { Width = IconSize.Medium, Height = IconSize.Medium, Stroke = Ui.Tertiary, StrokeThickness = 1.5 };
+                mark = EmptyCircle();
                 break;
         }
         return new Grid

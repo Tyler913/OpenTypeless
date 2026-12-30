@@ -105,7 +105,7 @@ public sealed class HomePage : PageBase
         _renderDelay = OwnedTimer.Create(DispatcherQueue.GetForCurrentThread(), this, static (page, _) => page.RenderIfChanged());
         _renderDelay.Interval = TimeSpan.FromMilliseconds(250);
         _renderDelay.IsRepeating = false;
-        _window.AppWindow.Changed += OnWindowChanged;
+        _window.WindowChanged += OnWindowChanged;
         _usage.Changed += OnChanged;
         _prices.Changed += OnChanged;
         _history.Changed += OnChanged;
@@ -144,8 +144,7 @@ public sealed class HomePage : PageBase
     protected override void OnClosed()
     {
         _renderDelay.Stop();
-        // A window already closed has no AppWindow left to stop listening to.
-        if (_window.AppWindow is { } appWindow) appWindow.Changed -= OnWindowChanged;
+        _window.WindowChanged -= OnWindowChanged;
         _usage.Changed -= OnChanged;
         _prices.Changed -= OnChanged;
         _history.Changed -= OnChanged;
@@ -172,7 +171,7 @@ public sealed class HomePage : PageBase
         };
 
     /// <summary>Back from minimised: what changed meanwhile is drawn now, once.</summary>
-    private void OnWindowChanged(Microsoft.UI.Windowing.AppWindow sender, Microsoft.UI.Windowing.AppWindowChangedEventArgs args)
+    private void OnWindowChanged(Microsoft.UI.Windowing.AppWindowChangedEventArgs args)
     {
         if (_stale && WindowShowing) RenderIfChanged();
     }

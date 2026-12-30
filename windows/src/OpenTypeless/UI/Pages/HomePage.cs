@@ -969,8 +969,8 @@ public sealed class HomePage : PageBase
 
         _tryMark = new Border
         {
-            Width = Space.XXL,
-            Height = Space.XXL,
+            Width = IconSize.Medium,
+            Height = IconSize.Medium,
             VerticalAlignment = VerticalAlignment.Center,
             Child = TryItMark(_controller?.State ?? SessionPhase.Idle),
         };
@@ -1011,7 +1011,7 @@ public sealed class HomePage : PageBase
 
 
     /// <summary>
-    /// The brand mark (24 px) in a 32 px neutral circle, as the tray panel's status mark draws it but without its arc:
+    /// The brand mark alone at 16 px (4.4: no grey circle under it):
     /// ink at rest; the bars amber and breathing while a dictation is recording; the caret crimson while it's processed.
     /// With animations off nothing moves.
     /// </summary>
@@ -1019,14 +1019,14 @@ public sealed class HomePage : PageBase
     {
         var mark = new VoiceBars
         {
-            TileSize = IconSize.Hero,
+            TileSize = IconSize.Medium,
             BarBrush = state == SessionPhase.Recording ? Brand.VoiceFillBrush : Brand.InkBrush,
             CaretBrush = state == SessionPhase.Processing ? Brand.CaretBrush : Brand.InkBrush,
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
         };
-        var circle = new Grid { Width = Space.XXL, Height = Space.XXL };
-        circle.Children.Add(new Border { CornerRadius = new CornerRadius(Space.XXL / 2), Background = ActivityHeatmap.Faded(Ui.Primary, 0.07) });
+        // 4.4: the mark alone at 16 px, no grey circle under it.
+        var circle = new Grid { Width = IconSize.Medium, Height = IconSize.Medium };
         circle.Children.Add(mark);
         if (state == SessionPhase.Recording) mark.Loaded += (_, _) => Breathe(mark);
         return circle;

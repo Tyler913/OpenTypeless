@@ -683,16 +683,18 @@ private struct OnDeviceRow: View {
                                                    row: ModelsPage.whereTitle))
             } label: {
                 // The chevron in the box the rows' chevrons have, so it stands in their column (WO-193); the box is the gap too.
+                // 4.7: grey like the other rows' values (was the link blue).
                 HStack(spacing: 0) {
-                    Text(L("语音转文字", "Speech to text"))
+                    Text(L("语音转文字", "Speech to text")).textStyle(.detail)
                     Image(systemName: "chevron.right")
                         .font(.icon(IconSize.small, weight: .semibold))
-                        .imageScale(.small)
                         .frame(width: IconSize.medium, height: IconSize.medium)
                         .accessibilityHidden(true)
                 }
+                .foregroundStyle(Sheet.secondary)
+                .contentShape(Rectangle())
             }
-            .buttonStyle(SheetLinkButtonStyle(style: .body))
+            .buttonStyle(.plain)
             .accessibilityLabel(L("语音转文字", "Speech to text"))
             .help(ModelsPage.whereTitle)
         }

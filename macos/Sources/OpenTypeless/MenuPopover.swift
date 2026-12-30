@@ -6,8 +6,8 @@ import TypelessCore
 // design-tokens: strict
 // design-spacing: strict
 
-/// The panel shown when clicking the menu-bar icon (round 9 §4.10). Top to bottom: the header (the app, Settings), the
-/// hold card (how to dictate or what's under way, the live line, today's figures), what needs fixing, the last three
+/// The panel shown when clicking the menu-bar icon (round 9 §4.10). Top to bottom: the hold card, Settings at its end (4.6:
+/// no header with the app's tile and name), the hold card (how to dictate or what's under way, the live line, today's figures), what needs fixing, the last three
 /// dictations (WO-193: the part used most, so it's right under the status), the four actions, your modes and Clean-up's
 /// strengths, this month's spend, and a band of commands. It says each thing once: the state only on the hold card (round
 /// 9b judge: a header pill said "Recording" a second time), what needs fixing only in its banner. 4.4: one list, a
@@ -37,8 +37,7 @@ struct MenuPopoverView: View {
     var body: some View {
         // 4.4: one list, a hairline between its groups (was a stack of grey sub-panels).
         VStack(alignment: .leading, spacing: Space.s) {
-            header
-            holdCard
+            top
             warnings
             Divider()
             if hasRecent {
@@ -65,13 +64,11 @@ struct MenuPopoverView: View {
 
     // MARK: Sections
 
-    /// The app's tile and name, and Settings at the end (round 9: the gear moved here from the commands). The state is
-    /// the hold card's, just under it: amber bars while recording, the crimson caret and ring while processing.
-    private var header: some View {
-        HStack(spacing: Space.s) {
-            AppTile(size: PanelMetrics.appTile)
-            Text("OpenTypeless").textStyle(.headline)
-            Spacer(minLength: Space.s)
+    /// The hold card first, Settings at its end (round 9: the gear moved up from the commands; 4.6: the app's tile and name
+    /// over it went, a generated panel's header).
+    private var top: some View {
+        HStack(alignment: .top, spacing: Space.s) {
+            holdCard
             Button { openSettings(nil) } label: {
                 Image(systemName: "gearshape")
                     .font(.icon(IconSize.medium))
@@ -83,7 +80,6 @@ struct MenuPopoverView: View {
             .help(L("设置", "Settings"))
             .accessibilityLabel(L("设置", "Settings"))
         }
-        .frame(minHeight: PanelMetrics.header)
     }
 
     /// What the app is doing: how to dictate (or "Recording 0:07", "Processing"), the live line (`PanelLiveLine`) and
@@ -483,8 +479,6 @@ struct MenuPopoverView: View {
 
 /// The panel's sizes (round 9 §4.10).
 enum PanelMetrics {
-    static let header: CGFloat = 32
-    static let appTile: CGFloat = 22
     static let bandButton: CGFloat = 32
     /// The check column at a mode row's end (4.4b), the names at the panel's own margin as Clean-up's.
     static let checkColumn: CGFloat = IconSize.small

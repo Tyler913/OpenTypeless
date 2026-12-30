@@ -448,7 +448,7 @@ public sealed class PopoverWindow : Window
 
     private FrameworkElement BuildContent()
     {
-        // Round 9 (§4.10), as on macOS: the header, the hold card, what needs fixing, the last three dictations (WO-193: the
+        // Round 9 (§4.10), as on macOS: the hold card with Settings at its end (4.6: no header), what needs fixing, the last three dictations (WO-193: the
         // part used most, so it's right under the status), the modes and Clean-up, this month's spend, and the band of
         // commands along the bottom.
         // At the top, not stretched: its height is then the content's own, whatever the window's is (WO-175).
@@ -458,8 +458,7 @@ public sealed class PopoverWindow : Window
             VerticalAlignment = VerticalAlignment.Top,
         };
         // 4.4: one list, a hairline between its groups (was a stack of grey sub-panels).
-        stack.Children.Add(Header());
-        stack.Children.Add(StatusModule());
+        stack.Children.Add(Top());
         if (Warnings() is { } warnings) stack.Children.Add(warnings);
         stack.Children.Add(Hairline());
         if (Recent() is { } recent)
@@ -500,36 +499,28 @@ public sealed class PopoverWindow : Window
     }
 
     /// <summary>The panel's sizes (round 9 §4.10), as macOS' <c>PanelMetrics</c>.</summary>
-    private const double HeaderHeight = 32;
-    private const double HeaderTile = 22;
     private const double BandButtonSide = 32;
     private const int RecentRows = 3;
 
     /// <summary>
-    /// The app's tile and name, and Settings at the end (round 9: the gear moved here from the band), its glyph a size up
-    /// from the band's so it doesn't look smaller than them (round 9b judge). The state is the hold card's, just under it:
-    /// a header pill said "Recording" a second time (round 9b judge).
+    /// The hold card first, Settings at its end (round 9: the gear moved up from the band; 4.6: the app's tile and name over it
+    /// went, a generated panel's header), its glyph a size up from the band's so it doesn't look smaller than them (round 9b
+    /// judge). As macOS' <c>top</c>.
     /// </summary>
-    private FrameworkElement Header()
+    private FrameworkElement Top()
     {
-        var grid = new Grid { ColumnSpacing = Space.S, MinHeight = HeaderHeight };
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var grid = new Grid { ColumnSpacing = Space.S };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var tile = new AppTile { TileSize = HeaderTile, VerticalAlignment = VerticalAlignment.Center };
-        grid.Children.Add(tile);
-        var name = Ui.Text("OpenTypeless", TextRole.Headline);
-        name.VerticalAlignment = VerticalAlignment.Center;
-        Grid.SetColumn(name, 1);
-        grid.Children.Add(name);
+        grid.Children.Add(StatusModule());
         var settings = BandCommand(Glyphs.Settings, L("设置", "Settings"), iconSize: IconSize.Large);
-        settings.VerticalAlignment = VerticalAlignment.Center;
+        settings.VerticalAlignment = VerticalAlignment.Top;
         settings.Click += (_, _) =>
         {
             Dismiss();
             _openSettings(null);
         };
-        Grid.SetColumn(settings, 2);
+        Grid.SetColumn(settings, 1);
         grid.Children.Add(settings);
         return grid;
     }

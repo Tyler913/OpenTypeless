@@ -543,9 +543,12 @@ public sealed class OnboardingWindow : Window
     /// </summary>
     private static RadioButton ProviderTile(ProviderId? provider, string name, string? caption, int index, int count)
     {
+        var shield = Ui.Icon(Glyphs.Shield, IconSize.Medium, Ui.Secondary);
+        shield.HorizontalAlignment = HorizontalAlignment.Center;
+        shield.VerticalAlignment = VerticalAlignment.Center;
         FrameworkElement mark = provider is { } id
             ? ProviderMark.Make(id, ProviderMarkSide)
-            : new Border { Width = ProviderMarkSide, Height = ProviderMarkSide, Child = Ui.Icon(Glyphs.Shield, IconSize.Medium, Ui.Secondary) };
+            : new Border { Width = ProviderMarkSide, Height = ProviderMarkSide, Child = shield };
         mark.VerticalAlignment = VerticalAlignment.Center;
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(mark, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
         var title = Ui.Text(name, TextRole.Body);

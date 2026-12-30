@@ -1749,10 +1749,6 @@ private struct HistoryDetail: View {
             .background(ControlSurface())
     }
 
-    /// What clean-up changed, or the raw transcript: removed words struck through in grey, added or changed ones underlined
-    /// on a light amber tint, everything else as it went in, and how many words changed under it. A long dictation
-    /// (`CleanupDiff.BlockList.isLong`) shows only its changed paragraphs (`LongCleanupChanges`, WO-85); a shorter one
-    /// shows whole, as before. `proxy` scrolls the detail to a change.
     /// The comparison when it's ready to show; nil while it's worked out.
     private var cleanupOutcome: CleanupComparisons.Outcome? {
         let compared = comparisons.outcome(for: record)
@@ -1772,6 +1768,10 @@ private struct HistoryDetail: View {
         .fixedSize()
     }
 
+    /// What clean-up changed, or the raw transcript: removed words struck through in grey, added or changed ones underlined
+    /// on a light amber tint, everything else as it went in (4.6: no "Removed 4 words" under it). A long dictation
+    /// (`CleanupDiff.BlockList.isLong`) shows only its changed paragraphs (`LongCleanupChanges`, WO-85); a shorter one
+    /// shows whole, as before. `proxy` scrolls the detail to a change.
     @ViewBuilder private func cleanupChanges(_ proxy: ScrollViewProxy) -> some View {
         let outcome = cleanupOutcome
         let tooLong = outcome?.isTooLong ?? false

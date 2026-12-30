@@ -196,7 +196,7 @@ MAC_FIND_HEIGHT = 660
 # The pages long enough to have something below the fold, captured at the default size scrolled to their end
 # (`bottom-*`), right after their `settings-*` picture, in these languages (light and dark, every off-screen scenario of
 # the language; not a live run). German is the longest language for most keys, so its pages are the longest.
-BOTTOM_PAGES = ("modes", "settings-recording", "apps", "settings-ai")  # You, General and Words fit one screen
+BOTTOM_PAGES = ("settings-recording", "apps", "settings-ai")  # You, General, Words and (4.3, denser rows) Modes fit one screen
 BOTTOM_LANGUAGES = ("en", "de")
 # The least mean absolute difference (0-255) between a `bottom-*` picture and its `settings-*` picture, in grey, for
 # the scroll to count: an unscrolled capture of the same page differs by a fraction of this (a caret, a hover).
@@ -1377,12 +1377,13 @@ def panel_height_errors(sizes, language, live=False):
 
 def onboarding_title_errors(directory, language):
     """The onboarding's titles start at one height (WO-183): in `textrects.txt`, the topmost text of each of
-    `onboarding-<lang>-1…4` whose left edge is in ONBOARDING_TITLE_LEFT (4.3: the titles are left-aligned; step 1's has
+    `onboarding-<lang>-2…4` whose left edge is in ONBOARDING_TITLE_LEFT (4.3: the titles are left-aligned; step 1 has
     the app's tile before it) within ONBOARDING_TITLE_TOLERANCE of the first step's. A step without one isn't compared."""
     rects = read_text_rects(directory)
     low, high = ONBOARDING_TITLE_LEFT
     first, errors = None, []
-    for step in range(1, 5):
+    # 4.3: step 1 is the welcome, the name beside the app's tile; the steps after it share one title height.
+    for step in range(2, 5):
         name = f"onboarding-{language}-{step}.png"
         tops = [top for _, (left, top, _, _) in rects.get(name, []) if low <= left <= high]
         if not tops:

@@ -287,7 +287,8 @@ class SnapshotChecks(unittest.TestCase):
         # Round 27, batch C: the panel with six modes (`popover-en-modes.png`, WO-193).
         batch_c.add("popover-en-modes.png")
         self.assertIn("popover-en-modes.png", expected_files("en"))
-        self.assertEqual(len(expected_files("en") - batch_c), 85)
+        # 4.3: 84, Modes no longer scrolled to its end (`bottom-en-modes.png`): it fits one screen.
+        self.assertEqual(len(expected_files("en") - batch_c), 84)
         switched_on = {"shortcut-ask-set-en.png", "history-question-en.png", "general-sync-on-en.png", "popover-en-ask.png",
                        "general-sync-kept-en.png", "words-snippets-en.png", "modes-own-en.png",
                        "modes-mode-model-picker-en.png", "modes-custom-modes-full-en.png",
@@ -296,8 +297,8 @@ class SnapshotChecks(unittest.TestCase):
         resized = {name for name in expected_files("en")
                    if name.startswith(("default-", "narrow-", "wide-", "bottom-", "crowded-", "providers-removed-"))}
         # 38 with `narrow-en-modes-custom-modes.png` (WO-125); 39 with `narrow-en-modes-mode-editor.png` (WO-170); 38 without
-        # `bottom-en-words.png` (3.22.0).
-        self.assertEqual(len(resized), 38)
+        # `bottom-en-words.png` (3.22.0); 37 without `bottom-en-modes.png` (4.3).
+        self.assertEqual(len(resized), 37)
         # WO-26: the search and the landing are taken live too, from the real window; round 9 (WO-42): Home and History
         # at the minimum and wide too, resizing the real window; Models' warning off screen only.
         self.assertTrue(LIVE_RESIZED <= resized)
@@ -594,7 +595,7 @@ class SnapshotChecks(unittest.TestCase):
             self.assertEqual(bottoms, sorted(f"bottom-{language}-{page}.png" for page in BOTTOM_PAGES)
                              if language in BOTTOM_LANGUAGES else [], language)
             self.assertFalse([n for n in inventory(language, live=True) if n.startswith("bottom-")], language)
-        self.assertEqual(set(BOTTOM_PAGES), {"modes", "settings-recording", "apps", "settings-ai"})
+        self.assertEqual(set(BOTTOM_PAGES), {"settings-recording", "apps", "settings-ai"})
         # A pair that differs (the picture's lower half is other content) passes, on both platforms.
         for platform in ("macos", "windows"):
             self.assertEqual(check(self.directory, "en", platform=platform), [])
@@ -1307,7 +1308,7 @@ class CutGateChecks(unittest.TestCase):
                  ("settings-de-style.png", "settings-de-words-you.png"),
                  ("settings-de-keys.png", "settings-de-modes.png"),
                  ("narrow-de-keys.png", "narrow-de-modes.png"),
-                 ("warning-de-ai.png", "warning-de-settings-ai.png"), ("bottom-de-keys.png", "bottom-de-modes.png")]
+                 ("warning-de-ai.png", "warning-de-settings-ai.png"), ("bottom-de-recording.png", "bottom-de-settings-recording.png")]
         self.write(self.before, trimmed=[(old, "Lang") for old, _ in moved], breaks=[(old, "Wort", "Wort") for old, _ in moved])
         self.write(self.now, trimmed=[(new, "Lang") for _, new in moved], breaks=[(new, "Wort", "Wort") for _, new in moved])
         self.assertEqual(check_snapshots.new_cut_errors(self.now, self.before, allowed=[]), [])

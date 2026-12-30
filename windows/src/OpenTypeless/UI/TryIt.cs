@@ -498,7 +498,7 @@ internal sealed class TryIt : UserControl
         return link;
     }
 
-    /// <summary>The compact line's links: Try it, then the way to a missing key or "Change a few words".</summary>
+    /// <summary>The compact line's links: Try it and "Change a few words", or the way to a missing key alone.</summary>
     private void UpdateCompactLine()
     {
         _compactTry.IsEnabled = CanRun;
@@ -523,9 +523,12 @@ internal sealed class TryIt : UserControl
                 DispatcherQueue.TryEnqueue(() => _said.Focus(FocusState.Programmatic));
             });
         }
-        if (_compactLine.Children.Count == 2 && ReferenceEquals(_compactLine.Children[1], after)) return;
+        // 4.7: with no key only the key's link (a disabled Try it beside it read as a second, paler link).
+        var withTry = !LacksKey;
+        var count = withTry ? 2 : 1;
+        if (_compactLine.Children.Count == count && ReferenceEquals(_compactLine.Children[count - 1], after)) return;
         _compactLine.Children.Clear();
-        _compactLine.Children.Add(_compactTry);
+        if (withTry) _compactLine.Children.Add(_compactTry);
         _compactLine.Children.Add(after);
     }
 

@@ -32,9 +32,8 @@ enum StageState: Equatable {
     case error(String)
 }
 
-/// The app's one picture of what it does, the first thing on a page: what you say on the left and warm, what you get on the
-/// right and clear. The voice's amber bars stand over what's said and the crimson caret over what's written, the app's own
-/// marks in what they mean everywhere, and nothing else on the page is amber or crimson. The foot has the button and the
+/// The app's one picture of what it does, the first thing on a page: what you say on the left, quiet, what you get on the
+/// right in full ink, each under a plain small label (4.3: no amber bars or crimson caret). The foot has the button and the
 /// hint under what's said, the result's line and its actions under what's written. In a card narrower than
 /// `StageLayout.sideBySideFrom` what's said stands over what's written, each with its own foot. It's a card of its own: don't
 /// put it in a `CardSection`'s rows, but over them (`CardSection(lead:)`) or by itself. Windows: `Stage`.
@@ -110,14 +109,14 @@ struct Stage<Said: View, Got: View, Control: View, Actions: View>: View {
     /// Eight views always, for `StageSides`: the heading, what came before, the words and the foot of each side.
     private var sides: some View {
         StageSides(framed: framed) {
-            StageHeading(label: saidLabel, height: headingHeight, ruled: framed) { VoiceMark() }
+            StageHeading(label: saidLabel, height: headingHeight)
             HStack(spacing: 0) { if let earlier { StageSaid(earlier.said) } else { nothing } }
             VStack(alignment: .leading, spacing: Space.xs) { said }
                 .frame(maxWidth: .infinity, alignment: .topLeading)
                 .accessibilityElement(children: .contain)
                 .accessibilityLabel(saidLabel)
             HStack(spacing: 0) { if hasSaidFoot { saidFoot } else { nothing } }
-            StageHeading(label: gotLabel, height: headingHeight, ruled: false) { CaretMark() }
+            StageHeading(label: gotLabel, height: headingHeight)
             HStack(spacing: 0) { if let earlier { StageText(earlier.got) } else { nothing } }
             VStack(alignment: .leading, spacing: Space.m) { written }
                 .frame(maxWidth: .infinity, alignment: .topLeading)
@@ -235,8 +234,7 @@ private struct StageSides: Layout {
         let split = StageLayout.sides(content: Double(width))
         guard framed, split.sideBySide else { return stacked(subviews, width: width) }
         let said = CGFloat(split.said), got = CGFloat(split.got), gap = CGFloat(StageLayout.gap)
-        // The rule after "What you say" runs on to just before the caret.
-        let widths: [CGFloat] = [said + gap - Space.s, said, said, said, got, got, got, got]
+        let widths: [CGFloat] = [said, said, said, said, got, got, got, got]
         let heights: [CGFloat] = (0..<8).map { height(subviews[$0], widths[$0]) }
         // A row's two views start on one line, and the next row under the taller of them.
         let rows: [CGFloat] = (0..<4).map { max(heights[$0], heights[$0 + 4]) }
@@ -294,47 +292,20 @@ private struct StageSides: Layout {
     }
 }
 
-/// A side's mark and name; what's said has a hairline after it that runs on to the caret. Seen only: the side's words have
-/// its name for VoiceOver.
-private struct StageHeading<Mark: View>: View {
+/// A side's name, a plain small label. Seen only: the side's words have its name for VoiceOver.
+private struct StageHeading: View {
     let label: String
     let height: CGFloat
-    let ruled: Bool
-    @ViewBuilder var mark: Mark
 
     var body: some View {
-        HStack(spacing: Space.s) {
-            mark
-            Text(label)
-                .textStyle(.detail)
-                .foregroundStyle(Sheet.secondary)
-                .lineLimit(1)
-                .fixedSize()
-                .fitProbe(label, .detail)
-            if ruled { SheetHairline().padding(.leading, Space.xs) }
-        }
-        .frame(maxWidth: .infinity, minHeight: height, alignment: .leading)
-        .accessibilityHidden(true)
-    }
-}
-
-/// The logo's three bars of a voice, in amber.
-private struct VoiceMark: View {
-    private static let bars: [CGFloat] = [7, 14, 10]
-
-    var body: some View {
-        HStack(spacing: 2) { // spacing-exempt: a glyph, not a layout
-            ForEach(Self.bars, id: \.self) { height in
-                Capsule().fill(Brand.voiceFill).frame(width: 3, height: height)
-            }
-        }
-    }
-}
-
-/// The logo's caret, in crimson.
-private struct CaretMark: View {
-    var body: some View {
-        Capsule().fill(Brand.caret).frame(width: 2, height: 16)
+        Text(label)
+            .textStyle(.detail)
+            .foregroundStyle(Sheet.secondary)
+            .lineLimit(1)
+            .fixedSize()
+            .fitProbe(label, .detail)
+            .frame(maxWidth: .infinity, minHeight: height, alignment: .leading)
+            .accessibilityHidden(true)
     }
 }
 

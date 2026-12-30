@@ -403,7 +403,7 @@ public sealed class HomePage : PageBase
             Children =
             {
                 Word(L("按住", "Hold")),
-                new KeyCaps { Caps = _settings.Hotkey.KeyCaps, Large = true, VerticalAlignment = VerticalAlignment.Center },
+                InlineKeys.Make(_settings.Hotkey.KeyCaps, role),
                 Word(L("说话", "and speak")),
             },
         };
@@ -1089,7 +1089,7 @@ public sealed class HomePage : PageBase
 
     /// <summary>
     /// The last few dictations: the start of each on up to two lines, then when it was said and how long it took, or the mode
-    /// that ran; the caret stands at the newest. A click copies one; History has the rest.
+    /// that ran. A click copies one; History has the rest.
     /// </summary>
     private Border Recent()
     {
@@ -1238,9 +1238,6 @@ public sealed class HomePage : PageBase
     private const double RecentRowHeight = 56;
     private const double RecentRowMost = 64;
     private const double MetaLeastWidth = 72;
-    /// <summary>The mark's caret, as tall as a line of the text it stands at.</summary>
-    private const double CaretHeight = 16;
-    private const double CaretWidth = 3;
 
     private Button RecentRow(DictationRecord record, bool newest, double metaWidth)
     {
@@ -1275,22 +1272,6 @@ public sealed class HomePage : PageBase
             },
             Children = { text },
         };
-        if (newest)
-        {
-            // "You are here": what was written last, in the card's margin beside the text.
-            var caret = new Border
-            {
-                Width = CaretWidth,
-                Height = CaretHeight,
-                CornerRadius = new CornerRadius(CaretWidth / 2),
-                Background = Brand.CaretBrush,
-                HorizontalAlignment = HorizontalAlignment.Left,
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(-Space.M, 0, 0, 0),
-            };
-            AutomationProperties.SetAccessibilityView(caret, AccessibilityView.Raw);
-            grid.Children.Add(caret);
-        }
         Grid.SetColumn(icon, 1);
         grid.Children.Add(icon);
         Grid.SetColumn(meta, 2);
@@ -2154,5 +2135,27 @@ internal sealed class TrendChart : UserControl
         protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Image;
 
         protected override string GetClassNameCore() => nameof(TrendChart);
+    }
+}
+
+/// <summary>
+/// The shortcut's keys inside a sentence ("Hold [Right Alt] and speak"): the keys' names in the line's own text style, in a
+/// thin outline, like a key in a menu or a manual, not a raised key. As macOS' <c>InlineKeys</c>.
+/// </summary>
+internal static class InlineKeys
+{
+    public static Border Make(IReadOnlyList<string> caps, TextRole role)
+    {
+        var text = Ui.Text(string.Join(" ", caps), role);
+        text.VerticalAlignment = VerticalAlignment.Center;
+        return new Border
+        {
+            Child = text,
+            Padding = new Thickness(Space.XS + 1, 0, Space.XS + 1, 0),
+            CornerRadius = new CornerRadius(Space.XS),
+            BorderThickness = new Thickness(1),
+            BorderBrush = Palette.Theme("ControlStrongStrokeColorDefaultBrush"),
+            VerticalAlignment = VerticalAlignment.Center,
+        };
     }
 }

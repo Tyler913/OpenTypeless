@@ -604,7 +604,7 @@ public sealed class PopoverWindow : Window
         }
     }
 
-    /// <summary>"Hold Right Alt and speak". Space.S each side of the keycap, so it reads as a key in the sentence.</summary>
+    /// <summary>"Hold Right Alt and speak", the key a small outlined label in the sentence.</summary>
     private StackPanel HoldTitle() => new()
     {
         Orientation = Orientation.Horizontal,
@@ -612,7 +612,7 @@ public sealed class PopoverWindow : Window
         Children =
         {
             Centered(Ui.Text(L("按住", "Hold"), TextRole.Headline)),
-            new KeyCaps { Caps = _settings.Hotkey.KeyCaps, VerticalAlignment = VerticalAlignment.Center },
+            InlineKeys.Make(_settings.Hotkey.KeyCaps, TextRole.Headline),
             Centered(Ui.Text(L("说话", "and speak"), TextRole.Headline)),
         },
     };

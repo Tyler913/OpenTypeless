@@ -109,11 +109,11 @@ struct MenuPopoverView: View {
         .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(Color.primary.opacity(0.05)))
     }
 
-    /// "Hold Fn and speak". Space.s each side of the keycap, so it reads as a key in the sentence rather than crowding it.
+    /// "Hold Fn and speak", the key a small outlined label in the sentence.
     private var holdTitle: some View {
         HStack(spacing: Space.s) {
             Text(L("按住", "Hold"))
-            KeyCaps(caps: settings.hotkey.keyCaps)
+            InlineKeys(caps: settings.hotkey.keyCaps)
             Text(L("说话", "and speak"))
         }
         .textStyle(.headline)

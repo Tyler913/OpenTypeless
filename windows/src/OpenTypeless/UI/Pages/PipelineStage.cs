@@ -10,8 +10,8 @@ using Microsoft.UI.Xaml.Shapes;
 namespace OpenTypeless.UI;
 
 /// <summary>
-/// AI providers' stage (4.0, WO-218): the way your voice takes, on the stage's own wash. The voice's amber bars, the model that
-/// writes it down, the one that cleans it up, and the crimson caret, with a line between each two. Beside each other where the
+/// AI providers' stage (4.0, WO-218): the way your voice takes. Your voice, the model that
+/// writes it down, the one that cleans it up, and the cursor, with a plain arrow between each two. Beside each other where the
 /// card is at least <see cref="PipelinePath.AcrossFrom"/> wide; in a narrower one the two models stand one over the other between the
 /// voice and the caret. As macOS' <c>PipelineStage</c>.
 /// </summary>
@@ -20,9 +20,6 @@ internal sealed class PipelineStage : UserControl
     public PipelineStage(ModelCard speech, ModelCard cleanUp)
     {
         IsTabStop = false;
-        const double tall = 26;
-        var voice = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 3, HorizontalAlignment = HorizontalAlignment.Center }; // spacing-exempt: the logo's gap at this size
-        foreach (var height in new[] { tall / 2, tall, 17 }) voice.Children.Add(Bar(5, height, Brand.VoiceFillBrush));
         Content = new Border
         {
             Background = Sheet.PanelBrush,
@@ -34,7 +31,7 @@ internal sealed class PipelineStage : UserControl
                 Children =
                 {
                     StageWash.Make(Sheet.PanelRadius - 1),
-                    new PipelinePath(End(voice, L("你的声音", "Your voice")), speech, cleanUp, End(Bar(4, tall, Brand.CaretBrush), L("光标处", "At the cursor")))
+                    new PipelinePath(End(L("你的声音", "Your voice")), speech, cleanUp, End(L("光标处", "At the cursor")))
                     {
                         Margin = new Thickness(Space.XL, Sheet.PanelInset, Space.XL, Sheet.PanelInset),
                     },
@@ -43,19 +40,13 @@ internal sealed class PipelineStage : UserControl
         };
     }
 
-    private static Rectangle Bar(double width, double height, Brush fill) => new()
+    /// <summary>One end of the way: its name, plain (4.3: no amber bars or crimson caret over it).</summary>
+    private static TextBlock End(string name)
     {
-        Width = width, Height = height, RadiusX = width / 2, RadiusY = width / 2, Fill = fill,
-        HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-    };
-
-    /// <summary>One end of the way: its mark, as tall as the other's, and its name under it.</summary>
-    private static StackPanel End(FrameworkElement mark, string name)
-    {
-        AutomationProperties.SetAccessibilityView(mark, AccessibilityView.Raw);
         var label = Ui.Text(name, TextRole.Detail, Sheet.SecondaryBrush);
         label.HorizontalAlignment = HorizontalAlignment.Center;
-        return new StackPanel { Spacing = Space.S, Children = { mark, label } };
+        label.VerticalAlignment = VerticalAlignment.Center;
+        return label;
     }
 }
 
@@ -135,7 +126,7 @@ internal sealed class ModelCard : UserControl
     }
 }
 
-/// <summary>The voice, the two models and the caret on their way, and the lines between them.</summary>
+/// <summary>The voice, the two models and the caret on their way, and the arrows between them.</summary>
 internal sealed class PipelinePath : Panel
 {
     /// <summary>The narrowest way with everything on one line; under it the models stand one over the other.</summary>
@@ -143,11 +134,10 @@ internal sealed class PipelinePath : Panel
     /// <summary>The least room for a line between two of them, and how far it stops before each.</summary>
     private const double LineRoom = 32;
     private const double LineInset = Space.S;
-    private const double Hairline = 1;
     private const double MostModel = 340;
 
     private readonly FrameworkElement _voice, _speech, _cleanUp, _caret;
-    private readonly Rectangle[] _lines = [Line(), Line(), Line()];
+    private readonly TextBlock[] _lines = [Arrow("→"), Arrow("↓"), Arrow("→")];
     private bool _across;
     private double _model;
 
@@ -157,11 +147,14 @@ internal sealed class PipelinePath : Panel
         foreach (var element in new UIElement[] { voice, _lines[0], speech, _lines[1], cleanUp, _lines[2], caret }) Children.Add(element);
     }
 
-    private static Rectangle Line()
+    private static TextBlock Arrow(string glyph)
     {
-        var line = new Rectangle { Fill = Sheet.HairlineBrush, IsHitTestVisible = false };
-        AutomationProperties.SetAccessibilityView(line, AccessibilityView.Raw);
-        return line;
+        var arrow = Ui.Text(glyph, TextRole.Body, Sheet.SecondaryBrush);
+        arrow.IsHitTestVisible = false;
+        arrow.HorizontalAlignment = HorizontalAlignment.Center;
+        arrow.TextAlignment = TextAlignment.Center;
+        AutomationProperties.SetAccessibilityView(arrow, AccessibilityView.Raw);
+        return arrow;
     }
 
     /// <summary>The two ends' names are of any length: both take the wider's room, so the models stand in the middle.</summary>
@@ -193,8 +186,10 @@ internal sealed class PipelinePath : Panel
         var tall = Math.Max(_speech.DesiredSize.Height, _cleanUp.DesiredSize.Height);
         void End(FrameworkElement element, double left, double middle) =>
             element.Arrange(new Windows.Foundation.Rect(left, middle - element.DesiredSize.Height / 2, end, element.DesiredSize.Height));
-        void Across(Rectangle line, double from, double to, double y) =>
-            line.Arrange(new Windows.Foundation.Rect(from + LineInset, Math.Round(y), Math.Max(0, to - from - 2 * LineInset), Hairline));
+        // An arrow centred in the room between two of them.
+        void Across(TextBlock arrow, double from, double to, double y) =>
+            arrow.Arrange(new Windows.Foundation.Rect(from + LineInset, Math.Round(y - arrow.DesiredSize.Height / 2),
+                Math.Max(0, to - from - 2 * LineInset), arrow.DesiredSize.Height));
         if (_across)
         {
             var room = (width - 2 * end - 2 * _model) / 3;
@@ -218,7 +213,8 @@ internal sealed class PipelinePath : Panel
         End(_voice, 0, tall / 2);
         End(_caret, width - end, under + tall / 2);
         Across(_lines[0], end, left, tall / 2);
-        _lines[1].Arrange(new Windows.Foundation.Rect(Math.Round(width / 2), tall + LineInset / 2, Hairline, Space.XL - LineInset));
+        _lines[1].Arrange(new Windows.Foundation.Rect(left, Math.Round(tall + (Space.XL - _lines[1].DesiredSize.Height) / 2), _model,
+            _lines[1].DesiredSize.Height));
         Across(_lines[2], left + _model, width - end, under + tall / 2);
         return finalSize;
     }

@@ -1352,152 +1352,36 @@ internal sealed class TileRow : NonVirtualizingLayout
 }
 
 /// <summary>
-/// A dictation before and after clean-up, on one card (round 9 §4.11, the welcome step): what was said (the clean-up
-/// strength sample's raw line), its fillers struck through one by one, 120 ms apart, and under it the cleaned line
-/// sliding in, in the reading style. The strikes are <see cref="CleanupDiff"/>'s removed runs, as History draws them.
-/// With animation effects off, and in the snapshots, it is drawn finished. The same card as macOS'
-/// <c>BeforeAfterCard</c>.
+/// A dictation before and after clean-up, on one card (the welcome step): what was said (the clean-up strength sample's raw
+/// line) and the cleaned line under it, each under a plain small label (4.3: no coloured glyphs, no strike-through animation).
+/// The same card as macOS' <c>BeforeAfterCard</c>.
 /// </summary>
 internal sealed class BeforeAfter : UserControl
 {
     public const double CardWidth = 520;
     public const double CardHeight = 132;
-    private static readonly TimeSpan StrikeInterval = TimeSpan.FromMilliseconds(120);
-    private static readonly TimeSpan FirstStrike = TimeSpan.FromMilliseconds(600);
-
-    /// <summary>The raw line's runs, each with the step at which it's struck (0: never).</summary>
-    private readonly List<(Microsoft.UI.Xaml.Documents.Run Run, int Step)> _runs = [];
-    private readonly StackPanel _cleaned;
-    private readonly TranslateTransform _slide = new();
-    private readonly int _steps;
-    private DispatcherQueueTimer? _timer;
-    private int _struck;
 
     public BeforeAfter()
     {
         var raw = UiLines.StrengthSampleRaw;
         var cleaned = UiLines.StrengthSampleStandard;
-        var line = new TextBlock { TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
-        Ui.Style(line, TextRole.Body);
-        line.Foreground = Ui.Primary;
-        // Each step strikes a removed run's words or mark; the whitespace round them stays plain (round 13a: "~~um so ~~I").
-        var step = 0;
-        void Add(string text, int at)
-        {
-            if (text.Length == 0) return;
-            var run = new Microsoft.UI.Xaml.Documents.Run { Text = text };
-            _runs.Add((run, at));
-            line.Inlines.Add(run);
-        }
-        foreach (var segment in CleanupDiff.Diff(raw, cleaned) ?? new List<CleanupDiff.Segment> { new(CleanupDiff.Kind.Same, raw) })
-        {
-            if (segment.Kind == CleanupDiff.Kind.Added) continue;
-            if (segment.Kind == CleanupDiff.Kind.Removed)
-            {
-                var (lead, body, trail) = CleanupDiff.StrikeParts(segment.Text);
-                if (body.Length > 0) step++;
-                Add(lead, 0);
-                Add(body, step);
-                Add(trail, 0);
-            }
-            else
-            {
-                Add(segment.Text, 0);
-            }
-        }
-        _steps = step;
-
-        var result = new TextBlock { Text = cleaned, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
-        Ui.Style(result, TextRole.Reading);
-        result.Foreground = Ui.Primary;
-        _cleaned = Row(Glyphs.Paragraph, Brand.CaretBrush, result);
-        _cleaned.RenderTransform = _slide;
-
-        var card = Card.Feature(new StackPanel { Spacing = Space.M, Children = { Row(Glyphs.Speech, Brand.VoiceFillBrush, line), _cleaned } });
+        var said = Ui.Text(raw, TextRole.Body, Ui.Secondary, wrap: true);
+        var result = Ui.Text(cleaned, TextRole.Reading, Ui.Primary, wrap: true);
+        var card = Card.Feature(new StackPanel { Spacing = Space.M, Children = { Side(Stage.SaidLabel, said), Side(Stage.GotLabel, result) } });
         card.Width = CardWidth;
         card.HorizontalAlignment = HorizontalAlignment.Center;
-        // The card hugs its two lines (WO-54: a 132 minimum on the card left ~55 empty under them); the room stays round
-        // it, the card centred in it, as macOS' frame does, so the step doesn't move as the cleaned line slides in.
+        // The card hugs its two lines; the room stays round it, the card centred in it, as macOS' frame does.
         card.VerticalAlignment = VerticalAlignment.Center;
         MinHeight = CardHeight;
         Content = card;
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(this, $"{raw} → {cleaned}");
-
-        Loaded += (_, _) => Play();
-        Unloaded += (_, _) => _timer?.Stop();
     }
 
-    /// <summary>A line of the card: its glyph (the voice in amber, the text in crimson), then the text.</summary>
-    private static StackPanel Row(string glyph, Brush brush, TextBlock text)
+    /// <summary>A side of the card: its small label, then the text.</summary>
+    private static StackPanel Side(string label, TextBlock text)
     {
-        var icon = Ui.Icon(glyph, IconSize.Medium, brush);
-        icon.Width = IconSize.Hero;
-        icon.VerticalAlignment = VerticalAlignment.Top;
-        icon.Margin = new Thickness(0, 2, 0, 0);
-        text.MaxWidth = CardWidth - 2 * Card.FeaturePadding - IconSize.Hero - Space.M;
-        return new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.M, Children = { icon, text } };
-    }
-
-    private void Play()
-    {
-        _timer?.Stop();
-        if (Motion.Reduced || UISnapshots.Active || _steps == 0)
-        {
-            Strike(_steps);
-            _cleaned.Opacity = 1;
-            _slide.Y = 0;
-            return;
-        }
-        Strike(0);
-        _cleaned.Opacity = 0;
-        _slide.Y = Space.S;
-        _timer = DispatcherQueue.CreateTimer();
-        _timer.Interval = FirstStrike;
-        _timer.Tick += (timer, _) =>
-        {
-            timer.Interval = StrikeInterval;
-            Strike(_struck + 1);
-            if (_struck < _steps) return;
-            timer.Stop();
-            Reveal();
-        };
-        _timer.Start();
-    }
-
-    private void Strike(int struck)
-    {
-        _struck = struck;
-        foreach (var (run, step) in _runs)
-        {
-            var isStruck = step > 0 && step <= struck;
-            run.TextDecorations = isStruck ? global::Windows.UI.Text.TextDecorations.Strikethrough : global::Windows.UI.Text.TextDecorations.None;
-            if (isStruck) run.Foreground = Ui.Secondary;
-            else run.ClearValue(Microsoft.UI.Xaml.Documents.TextElement.ForegroundProperty);
-        }
-    }
-
-    /// <summary>The cleaned line fades in and rises into place (Motion.Emphasized).</summary>
-    private void Reveal()
-    {
-        var fade = new DoubleAnimation { To = 1, Duration = Motion.Emphasized, EnableDependentAnimation = true };
-        Storyboard.SetTarget(fade, _cleaned);
-        Storyboard.SetTargetProperty(fade, "Opacity");
-        var rise = new DoubleAnimation
-        {
-            To = 0,
-            Duration = Motion.Emphasized,
-            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
-            EnableDependentAnimation = true,
-        };
-        Storyboard.SetTarget(rise, _slide);
-        Storyboard.SetTargetProperty(rise, "Y");
-        var storyboard = new Storyboard { Children = { fade, rise } };
-        storyboard.Completed += (_, _) =>
-        {
-            _cleaned.Opacity = 1;
-            _slide.Y = 0;
-        };
-        storyboard.Begin();
+        text.MaxWidth = CardWidth - 2 * Card.FeaturePadding;
+        return new StackPanel { Spacing = Space.XS, Children = { Ui.Text(label, TextRole.Detail, Ui.Secondary), text } };
     }
 }
 

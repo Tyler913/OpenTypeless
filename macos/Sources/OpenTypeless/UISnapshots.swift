@@ -16,6 +16,10 @@ final class SnapshotFolds: ObservableObject {
 /// the UI without screen-recording permission.
 @MainActor
 enum UISnapshots {
+    /// What the HUD pictures sit on: a plain grey desktop (the same greys as the Windows snapshots').
+    static let hudBackdrop = LinearGradient(colors: [Color(red: 0x8E / 255.0, green: 0x91 / 255.0, blue: 0x96 / 255.0),
+                                                     Color(red: 0x6B / 255.0, green: 0x6E / 255.0, blue: 0x73 / 255.0)],
+                                            startPoint: .leading, endPoint: .trailing)
     /// Set first thing in `run`, before any view exists: pages show fixed samples instead of asking the system (the Apps
     /// page doesn't look up running apps or icons, which can stall on a CI machine).
     nonisolated(unsafe) static var active = false
@@ -300,7 +304,7 @@ enum UISnapshots {
             // A busy backdrop, to judge the glass against real content.
             let hud = HUDView(model: model)
             let view = live ? AnyView(hud) : AnyView(hud.background(
-                LinearGradient(colors: [.orange, .pink, .blue], startPoint: .leading, endPoint: .trailing))
+                UISnapshots.hudBackdrop)
                 .environment(\.controlActiveState, .key))
             try save(NSHostingView(rootView: view), size: NSSize(width: 420, height: height), to: dir.appendingPathComponent("\(name).png"))
         }
@@ -347,7 +351,7 @@ enum UISnapshots {
         ask.stage = .answered
         let card = AskCardView(model: ask).padding(Space.l)
         let cardView = live ? AnyView(card) : AnyView(card.background(
-            LinearGradient(colors: [.orange, .pink, .blue], startPoint: .leading, endPoint: .trailing))
+            UISnapshots.hudBackdrop)
             .environment(\.controlActiveState, .key))
         let cardHost = NSHostingView(rootView: cardView)
         try save(cardHost, size: NSSize(width: AskCardView.width + 2 * Space.l, height: cardHost.fittingSize.height),
@@ -360,7 +364,7 @@ enum UISnapshots {
         long.showsEnd = true
         let longCard = AskCardView(model: long).padding(Space.l)
         let longView = live ? AnyView(longCard) : AnyView(longCard.background(
-            LinearGradient(colors: [.orange, .pink, .blue], startPoint: .leading, endPoint: .trailing))
+            UISnapshots.hudBackdrop)
             .environment(\.controlActiveState, .key))
         let longHost = NSHostingView(rootView: longView)
         try save(longHost, size: NSSize(width: AskCardView.width + 2 * Space.l, height: longHost.fittingSize.height),
@@ -373,7 +377,7 @@ enum UISnapshots {
         followUp.stage = .answered
         let followUpCard = AskCardView(model: followUp).padding(Space.l)
         let followUpView = live ? AnyView(followUpCard) : AnyView(followUpCard.background(
-            LinearGradient(colors: [.orange, .pink, .blue], startPoint: .leading, endPoint: .trailing))
+            UISnapshots.hudBackdrop)
             .environment(\.controlActiveState, .key))
         let followUpHost = NSHostingView(rootView: followUpView)
         try save(followUpHost, size: NSSize(width: AskCardView.width + 2 * Space.l, height: followUpHost.fittingSize.height),
@@ -389,7 +393,7 @@ enum UISnapshots {
         listening.stage = .answered
         let listeningCard = AskCardView(model: listening).padding(Space.l)
         let listeningView = live ? AnyView(listeningCard) : AnyView(listeningCard.background(
-            LinearGradient(colors: [.orange, .pink, .blue], startPoint: .leading, endPoint: .trailing))
+            UISnapshots.hudBackdrop)
             .environment(\.controlActiveState, .key))
         let listeningHost = NSHostingView(rootView: listeningView)
         try save(listeningHost, size: NSSize(width: AskCardView.width + 2 * Space.l, height: listeningHost.fittingSize.height),
@@ -1606,7 +1610,7 @@ enum UISnapshots {
         let frame = NSRect(x: screen.frame.midX - size.width / 2, y: screen.frame.midY - size.height / 2,
                            width: size.width, height: size.height)
         let busy = ZStack {
-            LinearGradient(colors: [.orange, .pink, .blue], startPoint: .leading, endPoint: .trailing)
+            UISnapshots.hudBackdrop
             VStack(spacing: Space.xs) {
                 ForEach(0..<6) { index in
                     Text("Weekly sync notes: the onboarding flow is done, the billing migration is on track.")

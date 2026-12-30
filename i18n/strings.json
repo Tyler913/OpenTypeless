@@ -11716,5 +11716,14 @@
     "ru": "У режимов «Спросить», «Перевод» и «Правка выделения» свои клавиши: настройте их в разделе [Режимы](guide://modes) или [создайте свои](guide://your-modes).",
     "fr": "Demander, Traduire et Modifier la sélection ont chacun leur touche : réglez-les dans [Modes](guide://modes) ou [créez les vôtres](guide://your-modes).",
     "de": "Fragen, Übersetzen und Auswahl bearbeiten haben je eine eigene Taste: richte sie unter [Modi](guide://modes) ein oder [erstelle eigene](guide://your-modes)."
+  },
+  "Quit": {
+    "ja": "終了",
+    "ko": "종료",
+    "es": "Salir",
+    "pt": "Sair",
+    "ru": "Выйти",
+    "fr": "Quitter",
+    "de": "Beenden"
   }
 }

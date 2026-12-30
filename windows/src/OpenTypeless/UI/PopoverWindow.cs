@@ -482,7 +482,7 @@ public sealed class PopoverWindow : Window
             BorderBrush = Palette.Theme("DividerStrokeColorDefaultBrush"),
             BorderThickness = new Thickness(0, 1, 0, 0),
             Padding = new Thickness(Space.S),
-            Child = Band(),
+            Child = Band(BandWordsFit()),
         };
         var grid = new Grid { Width = WidthDips };
         grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
@@ -500,6 +500,8 @@ public sealed class PopoverWindow : Window
 
     /// <summary>The panel's sizes (round 9 §4.10), as macOS' <c>PanelMetrics</c>.</summary>
     private const double BandButtonSide = 32;
+    /// <summary>A worded command's height (4.7), a menu item's; as macOS' <c>PanelMetrics.wordButton</c>.</summary>
+    private const double BandWordHeight = 24;
     private const int RecentRows = 3;
 
     /// <summary>
@@ -1330,14 +1332,34 @@ public sealed class PopoverWindow : Window
         return shown + "\n" + string.Join(ListLine.ItemSeparator, meta);
     }
 
-    /// <summary>
-    /// The commands, as a band of icon buttons (round 9, the same on both platforms): History, Scratchpad, Paste last
-    /// dictation and Undo last insertion together at the start, Quit alone at the end past a divider (Settings moved to the
-    /// header). Each is named by its tooltip, with its shortcut when it has one, and for Narrator; the tray icon's menu
-    /// still lists them by name.
-    /// </summary>
-    private FrameworkElement Band()
+    /// <summary>The band's short words (4.7): History, Scratchpad, Paste, Undo, then Quit.</summary>
+    private static string[] BandWords => [L("历史", "History"), L("草稿本", "Scratchpad"), L("粘贴", "Paste"), L("撤销", "Undo"), L("退出", "Quit")];
+
+    /// <summary>Whether the band's words fit the panel's width in this language; the glyphs stand in where they don't. As macOS' ViewThatFits.</summary>
+    private static bool BandWordsFit()
     {
+        double total = 0;
+        foreach (var word in BandWords)
+        {
+            var probe = Ui.Text(word, TextRole.Caption);
+            probe.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
+            total += Math.Ceiling(probe.DesiredSize.Width) + 2 * Space.S;
+        }
+        // The grid's six gaps, the divider with its margins, and room between the two groups.
+        total += 6 * Space.XS + 1 + 2 * Space.XS + Space.S;
+        return total <= WidthDips - 2 * Space.S;
+    }
+
+    /// <summary>
+    /// The commands along the bottom (round 9, the same on both platforms): History, Scratchpad, Paste last dictation and
+    /// Undo last insertion together at the start, Quit alone at the end past a divider (Settings moved to the header). 4.7:
+    /// short words, as a menu's footer has them (five bare glyphs with a power button read as generated), or the glyphs where
+    /// <paramref name="words"/> is false. Each is named in full by its tooltip, with its shortcut when it has one, and for
+    /// Narrator; the tray icon's menu still lists them by name.
+    /// </summary>
+    private FrameworkElement Band(bool words)
+    {
+        var labels = BandWords;
         var grid = new Grid { ColumnSpacing = Space.XS };
         // Ask is a tile of the modes now (WO-98), above the switches.
         const int leading = 4;
@@ -1346,7 +1368,7 @@ public sealed class PopoverWindow : Window
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-        var history = BandCommand(Glyphs.History, L("历史", "History"));
+        var history = BandCommand(Glyphs.History, L("历史", "History"), label: words ? labels[0] : null);
         history.Click += (_, _) =>
         {
             Dismiss();
@@ -1354,7 +1376,8 @@ public sealed class PopoverWindow : Window
         };
 
         // The Scratchpad, to dictate a note.
-        var scratchpad = BandCommand(Glyphs.Page, L("草稿本", "Scratchpad"), _settings.Shortcut(ShortcutAction.OpenScratchpad)?.DisplayName);
+        var scratchpad = BandCommand(Glyphs.Page, L("草稿本", "Scratchpad"), _settings.Shortcut(ShortcutAction.OpenScratchpad)?.DisplayName,
+                                     label: words ? labels[1] : null);
         scratchpad.Click += (_, _) =>
         {
             Dismiss();
@@ -1364,7 +1387,7 @@ public sealed class PopoverWindow : Window
         // Puts the newest dictation at the cursor of the window that had focus before the panel opened.
         var action = ShortcutAction.PasteLastDictation;
         var pasteLast = BandCommand(Glyphs.Paste, action.Title(), _settings.Shortcut(action)?.DisplayName,
-                                    enabled: State == SessionPhase.Idle && _history.Records.Count > 0);
+                                    enabled: State == SessionPhase.Idle && _history.Records.Count > 0, label: words ? labels[2] : null);
         pasteLast.Click += (_, _) =>
         {
             Dismiss();
@@ -1376,14 +1399,15 @@ public sealed class PopoverWindow : Window
         // The Undo arrow, as macOS' arrow.uturn.backward: a ✕ beside Quit read as "close the panel" (WO-20), and the Enter
         // arrow (↵) read as "press Enter" (round 9b judge). The bundled font has no undo arrow yet, so it's drawn here.
         var undoLast = BandCommand("", undoAction.Title(), _settings.Shortcut(undoAction)?.DisplayName,
-                                   enabled: State == SessionPhase.Idle && _controller.LastInsertion != null, content: UndoArrow());
+                                   enabled: State == SessionPhase.Idle && _controller.LastInsertion != null,
+                                   content: words ? null : UndoArrow(), label: words ? labels[3] : null);
         undoLast.Click += (_, _) =>
         {
             Dismiss();
             _controller.UndoLastInsertion(null);
         };
 
-        var quit = BandCommand(Glyphs.Power, L("退出 OpenTypeless", "Quit OpenTypeless"));
+        var quit = BandCommand(Glyphs.Power, L("退出 OpenTypeless", "Quit OpenTypeless"), label: words ? labels[4] : null);
         quit.Click += (_, _) => _quit();
 
         Button[] start = [history, scratchpad, pasteLast, undoLast];
@@ -1410,12 +1434,24 @@ public sealed class PopoverWindow : Window
 
     /// <summary>
     /// A command of the band (or the header's Settings, at <paramref name="iconSize"/>): <see cref="Command"/> in a 32 × 32
-    /// target, showing <paramref name="content"/> in place of the glyph when it's given.
+    /// target, showing <paramref name="content"/> in place of the glyph when it's given; with <paramref name="label"/>, that
+    /// short word in a menu item's height instead (4.7), the tooltip keeping <paramref name="title"/>.
     /// </summary>
     private static Button BandCommand(string glyph, string title, string? shortcut = null, bool enabled = true,
-                                      double iconSize = IconSize.Medium, FrameworkElement? content = null)
+                                      double iconSize = IconSize.Medium, FrameworkElement? content = null, string? label = null)
     {
         var button = Command(glyph, title, shortcut, enabled, iconSize);
+        if (label != null)
+        {
+            var word = Ui.Text(label, TextRole.Caption, Ui.Secondary);
+            word.MaxLines = 1;
+            button.Content = word;
+            button.MinWidth = 0;
+            button.Height = BandWordHeight;
+            button.Padding = new Thickness(Space.S, 0, Space.S, 0);
+            button.VerticalContentAlignment = VerticalAlignment.Center;
+            return button;
+        }
         if (content != null) button.Content = content;
         button.Width = BandButtonSide;
         button.Height = BandButtonSide;

@@ -411,30 +411,44 @@ struct MenuPopoverView: View {
         }
     }
 
-    /// The commands, as a band of icon buttons (round 9, the same on both platforms): History, Scratchpad, Paste last
-    /// dictation and Undo last insertion together at the start, Quit alone at the end. Each is named by its tooltip (with
-    /// its shortcut, when it has one) and for VoiceOver; the status item's right-click menu still lists them by name.
-    /// Every glyph is an outline: Paste last is the bare clipboard here (round 9b judge: `doc.on.clipboard` drew heavy).
+    /// The commands along the bottom (round 9, the same on both platforms): History, Scratchpad, Paste last dictation and
+    /// Undo last insertion together at the start, Quit alone at the end. 4.7: short words, as a menu's footer has them (a
+    /// row of five bare glyphs with a power button read as generated); where the words don't fit the panel's width (a long
+    /// language), the outline glyphs. Each is named in full by its tooltip (with its shortcut, when it has one) and for
+    /// VoiceOver; the status item's right-click menu still lists them by name.
     private var band: some View {
+        ViewThatFits(in: .horizontal) {
+            bandRow(words: true)
+            bandRow(words: false)
+        }
+    }
+
+    private func bandRow(words: Bool) -> some View {
         HStack(spacing: Space.xs) {
-            BandButton(symbol: "clock", title: L("历史", "History")) { openSettings(.history) }
+            BandButton(symbol: "clock", title: L("历史", "History"), label: words ? L("历史", "History") : nil) {
+                openSettings(.history)
+            }
             BandButton(symbol: ShortcutAction.openScratchpad.symbol, title: L("草稿本", "Scratchpad"),
+                       label: words ? L("草稿本", "Scratchpad") : nil,
                        shortcut: settings.shortcut(for: .openScratchpad)?.displayName) {
                 close()
                 ScratchpadWindowController.shared.show()
             }
-            pasteLastButton
-            undoLastButton
+            pasteLastButton(words: words)
+            undoLastButton(words: words)
             Spacer(minLength: Space.s)
-            BandButton(symbol: "power", title: L("退出 OpenTypeless", "Quit OpenTypeless")) { NSApp.terminate(nil) }
+            BandButton(symbol: "power", title: L("退出 OpenTypeless", "Quit OpenTypeless"), label: words ? L("退出", "Quit") : nil) {
+                NSApp.terminate(nil)
+            }
         }
     }
 
     /// Puts the newest dictation at the cursor of the app that had focus before the panel opened (see
     /// `SessionController.pasteLastDictation`); its tooltip shows the shortcut, when there is one.
-    private var pasteLastButton: some View {
+    private func pasteLastButton(words: Bool) -> some View {
         let action = ShortcutAction.pasteLastDictation
-        return BandButton(symbol: "clipboard", title: action.title, shortcut: settings.shortcut(for: action)?.displayName) {
+        return BandButton(symbol: "clipboard", title: action.title, label: words ? L("粘贴", "Paste") : nil,
+                          shortcut: settings.shortcut(for: action)?.displayName) {
             close()
             controller.pasteLastDictation(releasing: nil)
         }
@@ -443,9 +457,10 @@ struct MenuPopoverView: View {
 
     /// Takes back what the last dictation put at the cursor of the app that had focus before the panel opened (see
     /// `SessionController.undoLastInsertion`).
-    private var undoLastButton: some View {
+    private func undoLastButton(words: Bool) -> some View {
         let action = ShortcutAction.undoLastInsertion
-        return BandButton(symbol: action.symbol, title: action.title, shortcut: settings.shortcut(for: action)?.displayName) {
+        return BandButton(symbol: action.symbol, title: action.title, label: words ? L("撤销", "Undo") : nil,
+                          shortcut: settings.shortcut(for: action)?.displayName) {
             close()
             controller.undoLastInsertion(releasing: nil)
         }
@@ -480,6 +495,8 @@ struct MenuPopoverView: View {
 /// The panel's sizes (round 9 §4.10).
 enum PanelMetrics {
     static let bandButton: CGFloat = 32
+    /// A worded command's height (4.7), a menu item's.
+    static let wordButton: CGFloat = 24
     /// The check column at a mode row's end (4.4b), the names at the panel's own margin as Clean-up's.
     static let checkColumn: CGFloat = IconSize.small
     static let recentRows = 3
@@ -951,23 +968,37 @@ private struct PanelSwitchRow: View {
     }
 }
 
-/// An icon button of the panel's band: a 16 pt outline symbol in a 32 × 32 target, highlighted under the pointer, named
+/// A command of the panel's band: a short word (4.7), or where the words don't fit a 16 pt outline symbol in a 32 × 32 target, highlighted under the pointer, named
 /// by its tooltip (with the shortcut, when there is one) and for VoiceOver; disabled, it fades to 40 %.
 private struct BandButton: View {
     let symbol: String
     let title: String
+    /// 4.7: a short word in place of the symbol (the tooltip keeps `title`).
+    var label: String? = nil
     var shortcut: String? = nil
     let action: () -> Void
     @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: symbol)
-                .font(.icon(IconSize.medium))
-                .foregroundStyle(Sheet.secondary)
-                .frame(width: PanelMetrics.bandButton, height: PanelMetrics.bandButton)
-                .opacity(isEnabled ? 1 : 0.4)
-                .contentShape(Rectangle())
+            Group {
+                if let label {
+                    Text(label)
+                        .textStyle(.caption)
+                        .foregroundStyle(Sheet.secondary)
+                        .lineLimit(1)
+                        .fixedSize()
+                        .padding(.horizontal, Space.s)
+                        .frame(height: PanelMetrics.wordButton)
+                } else {
+                    Image(systemName: symbol)
+                        .font(.icon(IconSize.medium))
+                        .foregroundStyle(Sheet.secondary)
+                        .frame(width: PanelMetrics.bandButton, height: PanelMetrics.bandButton)
+                }
+            }
+            .opacity(isEnabled ? 1 : 0.4)
+            .contentShape(Rectangle())
         }
         .buttonStyle(HoverButtonStyle(cornerRadius: Radius.control))
         .help(shortcut.map { "\(title) (\($0))" } ?? title)

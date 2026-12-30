@@ -187,7 +187,7 @@ private struct AddAppRow: View {
     var body: some View {
         Button(action: add) {
             AddRowLabel(title: L("添加应用", "Add app"),
-                        line: L("让某个应用用自己的设置，比如在 Slack 里说完直接发送", "Give an app its own settings, like sending right away in Slack"),
+                        line: L("为单个应用单独设置，比如在 Slack 里插入后直接发送", "Give an app its own settings, like sending right away in Slack"),
                         hovering: hovering)
                 .modifier(RowHover(hovering: hovering))
         }
@@ -255,7 +255,7 @@ private struct AddWebsiteRow: View {
             HStack(spacing: 0) {
                 Button(action: toggle) {
                     AddRowLabel(title: Self.title,
-                                line: L("让某个网站用自己的设置，比如在 Gmail 里用更正式的语气", "Give a website its own settings, like a formal tone in Gmail"),
+                                line: L("为单个网站单独设置，比如在 Gmail 里用更正式的语气", "Give a website its own settings, like a formal tone in Gmail"),
                                 hovering: hovering)
                         .contentShape(Rectangle())
                 }
@@ -887,7 +887,7 @@ private struct AppProfileFold: View {
             case .preferences: return L("自定义偏好", "Own preferences")
             }
         }
-        return parts.isEmpty ? L("全部跟随你平时的设置", "Uses your usual settings") : parts.joined(separator: " · ")
+        return parts.isEmpty ? L("全部使用默认设置", "Uses the defaults") : parts.joined(separator: " · ")
     }
 
     /// The strength this app gets when its profile leaves it on Default: the one recommended for it while the recommended

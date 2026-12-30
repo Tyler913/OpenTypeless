@@ -34,7 +34,7 @@ internal sealed class PipelineStage : UserControl
                 Children =
                 {
                     StageWash.Make(Sheet.PanelRadius - 1),
-                    new PipelinePath(End(voice, L("你的声音", "Your voice")), speech, cleanUp, End(Bar(4, tall, Brand.CaretBrush), L("光标处", "At the cursor")))
+                    new PipelinePath(End(voice, L("语音", "Voice")), speech, cleanUp, End(Bar(4, tall, Brand.CaretBrush), L("光标处", "At the cursor")))
                     {
                         Margin = new Thickness(Space.XL, Sheet.PanelInset, Space.XL, Sheet.PanelInset),
                     },

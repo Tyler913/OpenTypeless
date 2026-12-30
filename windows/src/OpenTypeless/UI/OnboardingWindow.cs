@@ -347,7 +347,7 @@ public sealed class OnboardingWindow : Window
                 break;
             case OnboardingStep.TryIt:
                 // One way on (WO-193): a Skip beside it did the same.
-                _footer.Children.Add(PrimaryButton(NeedsKey ? L("不试了，继续", "Continue without trying") : L("继续", "Continue"),
+                _footer.Children.Add(PrimaryButton(NeedsKey ? L("跳过试用", "Skip this step") : L("继续", "Continue"),
                                                    () => Go(OnboardingStep.Done)));
                 break;
             default:
@@ -765,7 +765,7 @@ public sealed class OnboardingWindow : Window
         var needsMicrophone = _permissionMissing || !_micGranted;
         var panel = StepPanel(Space.L);
         panel.Children.Add(Header(L("试一试", "Try it out"), needsKey
-            ? L("先填写一个 API Key，就能在这里说一句话试试。", "Add an API key first, then say something here and watch it land.")
+            ? L("填写 API Key 后可在这里试用。", "Add an API key to try it here.")
             : L($"点一下下面的框，按住 {hotkey.DisplayName} 说一句话，松开后文字就会出现在这里。",
                 $"Click in the box below, hold {hotkey.DisplayName} and say something. Let go, and your words appear here.")));
         if (needsMicrophone)
@@ -775,7 +775,7 @@ public sealed class OnboardingWindow : Window
             panel.Children.Add(Card.Make(new CardRow
             {
                 Glyph = Glyphs.Microphone, Title = L("麦克风", "Microphone"),
-                Subtitle = L("用来录下你的语音", "To record your voice"), Trailing = grant,
+                Subtitle = L("用于录音", "For recording"), Trailing = grant,
             }));
         }
         else if (_settings.SpeechEngine == SpeechEngine.OnDevice && SpeechModel.SetupIssue(_settings) is { } issue)
@@ -814,7 +814,7 @@ public sealed class OnboardingWindow : Window
             AcceptsReturn = true,
             TextWrapping = TextWrapping.Wrap,
             Text = _tryText,
-            PlaceholderText = L("你说的话会出现在这里…", "Your words will appear here…"),
+            PlaceholderText = L("听写的文字显示在这里…", "Dictated text shows here…"),
             Height = needsMicrophone ? 88 : 120,
         };
         ScrollViewer.SetVerticalScrollBarVisibility(_tryBox, ScrollBarVisibility.Auto);
@@ -853,7 +853,7 @@ public sealed class OnboardingWindow : Window
         var ways = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S, Children = { add } };
         if (!UISnapshots.Active && SpeechModel.Shared.IsReady)
         {
-            var here = new Button { Content = L("在这台电脑上试试", "Try on this PC") };
+            var here = new Button { Content = L("用本机试用", "Try on this PC") };
             ToolTipService.SetToolTip(here, L("用这台电脑上的识别试一次，不改变任何设置", "Tries it with the recognition on this PC; no setting changes"));
             here.Click += (_, _) => TryOnDevice();
             ways.Children.Add(here);
@@ -942,7 +942,7 @@ public sealed class OnboardingWindow : Window
             SessionPhase.Recording => (L("正在听…", "Listening…"), Palette.Brush(Tint.Red)),
             SessionPhase.Processing => (L("正在整理…", "Writing…"), Ui.Secondary),
             _ when _tryError != null => (_tryError, Palette.Brush(Tint.Red)),
-            _ when !string.IsNullOrWhiteSpace(_tryText) => (L("成功了！在任何能打字的地方都可以这样用。", "It works! Use it anywhere you can type."), Palette.Brush(Tint.Green)),
+            _ when !string.IsNullOrWhiteSpace(_tryText) => (L("可以用了。任何能输入文字的地方都能听写。", "Done. Dictation works anywhere you can type."), Palette.Brush(Tint.Green)),
             _ => ("", null),
         };
         if (_tryKey != null) _tryKey.Held = _controller.State == SessionPhase.Recording;
@@ -964,9 +964,9 @@ public sealed class OnboardingWindow : Window
     private FrameworkElement DoneStep()
     {
         var panel = StepPanel(Space.XL);
-        panel.Children.Add(Header(L("一切就绪", "You're all set"),
-            L($"OpenTypeless 在系统托盘里待命。在任何应用里按住 {_settings.Hotkey.DisplayName} 就能听写。",
-              $"OpenTypeless waits in the system tray. Hold {_settings.Hotkey.DisplayName} in any app to dictate.")));
+        panel.Children.Add(Header(L("设置完成", "Setup complete"),
+            L($"OpenTypeless 在系统托盘运行。在任何应用里按住 {_settings.Hotkey.DisplayName} 听写。",
+              $"OpenTypeless runs in the system tray. Hold {_settings.Hotkey.DisplayName} in any app to dictate.")));
         var caps = _settings.Hotkey.KeyCaps;
         // Pressed once: the key in a 2-px ink ring at 30 %, where the held key has its amber one (round 9b judge: a hand
         // cursor above the cap read as a captured mouse pointer). Esc is the same component, so all three keys sit alike.
@@ -977,11 +977,11 @@ public sealed class OnboardingWindow : Window
                 GestureRow(new HeldKey(caps) { Held = true }, L("按住说话", "Hold to talk"),
                            L("按住快捷键说话，松开后自动整理并插入到光标处", "Hold the shortcut while you speak; release to clean up and insert")),
                 new CardDivider { Inset = GestureTextInset },
-                GestureRow(new HeldKey(caps) { Tapped = true }, L("轻点一下：免手持", "Tap once: hands-free"),
-                           L("适合长段口述，说完再按一次结束", "For long dictation — press again when done")),
+                GestureRow(new HeldKey(caps) { Tapped = true }, L("轻点：免手持", "Tap: hands-free"),
+                           L("用于长段口述，再按一次结束", "For long dictation. Press again to stop")),
                 new CardDivider { Inset = GestureTextInset },
                 GestureRow(new HeldKey(["Esc"]), L("Esc 取消", "Esc to cancel"),
-                           L("录音或处理过程中随时取消", "Cancel any time while recording or processing")),
+                           L("录音或处理中均可取消", "Cancels recording or processing")),
             },
         }));
         panel.Children.Add(MoreModes());
@@ -1057,7 +1057,7 @@ public sealed class OnboardingWindow : Window
         var lead = Ui.Text("·", TextRole.Caption, foreground: Ui.Secondary);
         lead.VerticalAlignment = VerticalAlignment.Center;
         piece.Children.Add(lead);
-        var title = L("你的模式", "Your modes");
+        var title = L("自定义模式", "Custom modes");
         var glyph = Ui.Icon(Glyphs.Compose, IconSize.Small, Sheet.SecondaryBrush);
         glyph.VerticalAlignment = VerticalAlignment.Center;
         var name = Ui.Text(title, TextRole.Caption);
@@ -1080,7 +1080,7 @@ public sealed class OnboardingWindow : Window
             var queue = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
             Close();
             queue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low,
-                             () => _controller.RequestSettingsLanding("keys", HomeModes.SectionTitle, L("你的模式", "Your modes")));
+                             () => _controller.RequestSettingsLanding("keys", HomeModes.SectionTitle, L("自定义模式", "Custom modes")));
         };
         piece.Children.Add(link);
         var dash = Ui.Text("—", TextRole.Caption, foreground: Ui.Secondary);

@@ -106,7 +106,7 @@ struct HistoryPage: View {
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
                     .strokeBorder(Brand.ink, style: StrokeStyle(lineWidth: 2, dash: [6, 4]))
                     .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Brand.ink.opacity(0.06)))
-                    .overlay(Label(L("松开即可转写音频或视频文件", "Drop audio or video files to transcribe them"), systemImage: "waveform")
+                    .overlay(Label(L("松开以转写音频或视频文件", "Drop audio or video files to transcribe them"), systemImage: "waveform")
                         .textStyle(.headline).foregroundStyle(Brand.ink))
                     .padding(12)
                     .allowsHitTesting(false)

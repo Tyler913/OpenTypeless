@@ -268,7 +268,7 @@ struct ActivityCard: View {
         // This month's speed beside the overall one (4.1: "1.5× your typing speed" read like a sales line).
         let month = ledger.month(today).speakingWordsPerMinute
         let line = all.speakingWordsPerMinute == nil
-            ? L("说几句就能算出来", "Dictate a little to see it")
+            ? L("听写几次后显示", "Shows after a few dictations")
             : month.map { L("本月 \(Int($0.rounded()))", "\(Int($0.rounded())) this month") }
         return FigureRow(title: L("说话速度", "Speaking speed"), value: value, line: line)
     }

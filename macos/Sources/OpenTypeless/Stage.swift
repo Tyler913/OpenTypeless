@@ -7,10 +7,10 @@ import TypelessCore
 
 /// The words over the stage's two sides.
 enum StageLabel {
-    static var said: String { L("你说的", "What you say") }
-    static var got: String { L("你得到的", "What you get") }
+    static var said: String { L("原话", "As said") }
+    static var got: String { L("整理后", "Result") }
     /// Edit selection's said side, which starts with the text selected.
-    static var selected: String { L("选中的文字和你说的", "What you select and say") }
+    static var selected: String { L("选中文字与原话", "Selection and what was said") }
 }
 
 /// What was asked before what stands on the stage, and its answer (Ask's page): a line of its own over the two sides' words, so
@@ -46,7 +46,7 @@ enum StageState: Equatable {
 /// Try it, whose said side is a field:
 ///
 ///     Stage(state: trial.state, hint: L("改几个字再试", "Change a few words"), line: trial.line, note: trial.fault) {
-///         StageField(text: $trial.text, label: L("在这里试试", "Try it here"))
+///         StageField(text: $trial.text, label: L("试用", "Try it out"))
 ///     } got: {
 ///         StageText(trial.text ?? sample.got, isStale: trial.isStale)
 ///     } button: {
@@ -364,7 +364,7 @@ struct StageSaid: View {
 /// What's said, to change in place (Try it): the same text in the same place as `StageSaid`, with a fill and an edge round it
 /// only while it's pointed at or typed in. As tall as its text within `lines`, then it scrolls.
 ///
-///     StageField(text: $trial.text, label: L("在这里试试", "Try it here"))
+///     StageField(text: $trial.text, label: L("试用", "Try it out"))
 struct StageField: View {
     @Binding var text: String
     /// What VoiceOver says for it.

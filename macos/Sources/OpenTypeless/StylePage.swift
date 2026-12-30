@@ -63,7 +63,7 @@ struct StylePage: View {
                 SheetPairs(second: Self.youWidth) {
                     if wide || part == .words { words(most: Self.listMost(outer.size.height)) }
                     if wide {
-                        CardSection(title: L("你", "You"), fills: true) { YouCard(settings: settings) }
+                        CardSection(title: L("个人", "Personal"), fills: true) { YouCard(settings: settings) }
                     } else if part == .style {
                         SheetPanel { YouCard(settings: settings) }
                     }
@@ -117,14 +117,14 @@ struct StylePage: View {
     private var spellingRows: some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: Space.l) {
-                SpellingSwitch(title: L("从我的修改中学习", "Learn from my corrections"), help: Self.learnHelp, isOn: $settings.learnFromEdits)
+                SpellingSwitch(title: L("从修改中学习", "Learn from corrections"), help: Self.learnHelp, isOn: $settings.learnFromEdits)
                 Spacer(minLength: 0)
                 SpellingSwitch(title: L("参考光标附近的文字拼写名字", "Use text around the cursor to spell names"),
                                shown: L("参考光标附近的文字", "Use text around the cursor"), help: Self.contextHelp,
                                isOn: $settings.useCursorContext)
             }
             VStack(alignment: .leading, spacing: 0) {
-                CardRow(title: L("从我的修改中学习", "Learn from my corrections"), help: Self.learnHelp, isOn: $settings.learnFromEdits)
+                CardRow(title: L("从修改中学习", "Learn from corrections"), help: Self.learnHelp, isOn: $settings.learnFromEdits)
                 CardDivider()
                 CardRow(title: L("参考光标附近的文字拼写名字", "Use text around the cursor to spell names"), help: Self.contextHelp,
                         isOn: $settings.useCursorContext)
@@ -443,7 +443,7 @@ struct InstructionExamples: View {
     /// The examples, in the app's language: the clean-up model reads them as they're written.
     static var examples: [String] {
         [L("不要使用列表", "Never use bullet lists"),
-         L("保留我的口语语气", "Keep my casual tone"),
+         L("保留口语语气", "Keep a casual tone"),
          L("英文术语保持小写", "Keep technical terms lowercase")]
     }
 
@@ -666,7 +666,7 @@ private struct VocabularyList: View {
     /// many the vocabulary doesn't hold, so nothing uses them.
     private func lineUnder(_ rows: [WordList.Row], shown: [WordList.Row], notInUse: Int) -> String? {
         if rows.isEmpty, WordList.query(entry).isEmpty {
-            return L("你添加的词，以及从你的修改里学到的词，都会列在这里。", "The words you add, and those learned from your corrections, are listed here.")
+            return L("添加的词和从修改中学到的词都列在这里。", "Added words and words learned from corrections are listed here.")
         }
         if shown.isEmpty { return Self.nothing(in: rows, query: entry) }
         return notInUse == 0 ? nil : L("\(notInUse) 个没有在用", "\(notInUse) not in use")
@@ -833,7 +833,7 @@ enum StarredWordsText {
     static func name(_ word: String) -> String { L("总要写对“\(word)”", "Always get “\(word)” right") }
 
     /// The star's tooltip.
-    static var starred: String { L("总要写对这个词：已开启。点一下关闭", "Always get this right: on. Click to turn it off") }
+    static var starred: String { L("总要写对：已开启，点按关闭", "Always get this right: on. Click to turn it off") }
 
     /// Under the menu's item, when every star is taken.
     static var full: String {
@@ -1324,7 +1324,7 @@ private struct SnippetEditor: View {
         .rowPadding(.vertical, Space.m) // as Windows (WO-27)
     }
 
-    private static var triggerTitle: String { L("当我说", "When I say") }
+    private static var triggerTitle: String { L("触发词", "Trigger") }
 
     /// A field's name over it (WO-180).
     private func fieldLabel(_ title: String) -> some View {

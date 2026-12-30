@@ -878,7 +878,7 @@ public static class UISnapshots
         var scale = WindowHelpers.Scale(window.Hwnd);
         var (_, openWidth, openHeight) = SettingsSizes.First(size => size.Prefix == "default");
         var (_, narrowWidth, narrowHeight) = SettingsSizes.First(size => size.Prefix == "narrow");
-        var yours = new SettingsAnchor(SettingsPage.Modes, HomeModes.SectionTitle, L("你的模式", "Your modes"));
+        var yours = new SettingsAnchor(SettingsPage.Modes, HomeModes.SectionTitle, L("自定义模式", "Custom modes"));
         var list = new SettingsAnchor(SettingsPage.Modes, HomeModes.SectionTitle);
         async Task Landed(SettingsAnchor anchor, double width, double height, string name)
         {

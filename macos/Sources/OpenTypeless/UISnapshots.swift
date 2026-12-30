@@ -946,7 +946,7 @@ enum UISnapshots {
         let settings = AppSettings.shared
         let restore = settings.customModes.isEmpty ? settings.showSnapshotModes(sampleModes, keys: sampleModeKeys) : nil
         defer { restore?() }
-        let yours = SettingsAnchor(page: .modes, section: HomeMode.sectionTitle, row: L("你的模式", "Your modes"))
+        let yours = SettingsAnchor(page: .modes, section: HomeMode.sectionTitle, row: L("自定义模式", "Custom modes"))
         try captureLanded(on: yours, controller: controller, size: settingsOpening,
                           to: dir.appendingPathComponent("modes-own-\(language.rawValue).png"))
         try captureModes(on: SettingsAnchor(page: .modes, section: HomeMode.sectionTitle), controller: controller, size: settingsMinimum,

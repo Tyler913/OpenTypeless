@@ -112,7 +112,7 @@ internal sealed class ModeEditor : UserControl
         Stage.Bare(_name, Sheet.Primary);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_name, L("名称", "Name"));
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(_name, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
-        ToolTipService.SetToolTip(_name, L("点一下改名", "Click to rename"));
+        ToolTipService.SetToolTip(_name, L("点按改名", "Click to rename"));
         _nameCount.VerticalAlignment = VerticalAlignment.Center;
         _instruction = new TextBox
         {

@@ -13,7 +13,7 @@ struct ModelFlow<Cards: View>: View {
 
     var body: some View {
         ModelFlowLayout {
-            FlowEnd(label: L("你的声音", "Your voice")) { FlowVoice() }
+            FlowEnd(label: L("语音", "Voice")) { FlowVoice() }
             FlowEnd(label: L("光标处", "At the cursor")) { Capsule().fill(Brand.caret).frame(width: 4, height: 26) }
             cards
             FlowLine()

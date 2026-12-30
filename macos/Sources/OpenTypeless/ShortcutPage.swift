@@ -473,15 +473,15 @@ struct ShortcutPage: View {
     private static func howItWorksHelp(tapOnce: String) -> String {
         let hold = L("按住说话", "Hold to talk") + "\n"
             + L("按住快捷键说话，松开后自动整理并插入到光标处", "Hold the shortcut while you speak; release to clean up and insert")
-        let tap = L("轻点一下：免手持", "Tap once: hands-free") + "\n" + tapOnce
-        let esc = L("Esc 取消", "Esc to cancel") + "\n" + L("录音或处理过程中随时取消", "Cancel any time while recording or processing")
+        let tap = L("轻点：免手持", "Tap: hands-free") + "\n" + tapOnce
+        let esc = L("Esc 取消", "Esc to cancel") + "\n" + L("录音或处理中均可取消", "Cancels recording or processing")
         return [hold, tap, esc].joined(separator: "\n\n")
     }
 
     /// Tap once's line (WO-123): with the pause stop on (WO-115), that a pause ends it too, with the setting's value.
     private var tapOnceLine: String {
         let pause = SilenceStop.choice(settings.handsFreePause)
-        guard pause > 0 else { return L("适合长段口述，说完再按一次结束", "For long dictation — press again when done") }
+        guard pause > 0 else { return L("用于长段口述，再按一次结束", "For long dictation. Press again to stop") }
         let seconds = SilenceStop.title(pause)
         return L("适合长段口述，说完再按一次或停顿 \(seconds) 结束", "For long dictation — press again, or pause \(seconds), when done")
     }
@@ -697,7 +697,7 @@ struct ShortcutPage: View {
     /// "Your modes" in search and the panel lands here.
     private var yourModesHeading: some View {
         let count = settings.customModes.count
-        let name = L("你的模式", "Your modes")
+        let name = L("自定义模式", "Custom modes")
         let landing = navigation.landing.flatMap { $0.anchor.section == HomeMode.sectionTitle && $0.anchor.row == name ? $0 : nil }
         return VStack(alignment: .leading, spacing: Space.xs) {
             HStack(alignment: .firstTextBaseline, spacing: Space.xs) {
@@ -716,7 +716,7 @@ struct ShortcutPage: View {
                 }
             }
             if count == 0 {
-                Text(L("你自己的模式会按你的要求改写你说的话，有自己的按键。", "A mode of your own rewrites what you say the way you ask, with a key of its own."))
+                Text(L("自定义模式按指令改写原话，有独立的按键。", "A custom mode rewrites what was said by its instruction, on a key of its own."))
                     .textStyle(.detail)
                     .foregroundStyle(Sheet.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -1092,7 +1092,7 @@ struct ShortcutPage: View {
             RunsRow { modelRow(L("整理模型", "Clean-up model"), isAsked: settings.polishStrength != .off) }
             RunsRow(wide: true) {
                 HStack(spacing: 0) {
-                    Button(L("你的偏好和风格", "Your preferences and style") + " ›") { self.navigation.page = .you }
+                    Button(L("偏好与风格", "Preferences and style") + " ›") { self.navigation.page = .you }
                         .buttonStyle(SheetLinkButtonStyle())
                     Spacer(minLength: 0)
                 }
@@ -1153,7 +1153,7 @@ struct ShortcutPage: View {
     private var aboutMeLink: some View {
         let about = settings.aboutMe
         let who = [about.name, about.work].filter { !$0.isEmpty }.joined(separator: " · ")
-        let value = !who.isEmpty ? who : about.signs ? L("已填写", "Filled in") : L("填写你的名字", "Add your name")
+        let value = !who.isEmpty ? who : about.signs ? L("已填写", "Filled in") : L("填写名字", "Add a name")
         return Button { self.navigation.land(on: AboutMeText.anchor) } label: {
             Text(value + " ›")
                 .lineLimit(1)

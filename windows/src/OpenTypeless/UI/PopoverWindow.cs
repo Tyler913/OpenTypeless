@@ -695,7 +695,7 @@ public sealed class PopoverWindow : Window
         if (_clock != null && Clock() is var time && _clock.Text != time) _clock.Text = time;
     }
 
-    private static string RestLine => L("轻点一下进入免手持 · Esc 取消", "Tap once for hands-free · Esc to cancel");
+    private static string RestLine => L("轻点进入免手持 · Esc 取消", "Tap for hands-free · Esc to cancel");
 
     /// <summary>"Release to finish · Esc to cancel"; hands-free "Tap Right Alt to finish · Esc to cancel".</summary>
     private static string RecordingLine(bool handsFree, string key) =>
@@ -740,7 +740,7 @@ public sealed class PopoverWindow : Window
         // open Modes › Modes. WO-154: with some on, a small list of them (YourModesList), at most PanelModeList.Most. As macOS'
         // yourModes.
         var modeCount = _settings.CustomModes.Count;
-        var yoursTitle = L("你的模式", "Your modes") + " · " + LocalNumbers.Current.Count(modeCount);
+        var yoursTitle = L("自定义模式", "Custom modes") + " · " + LocalNumbers.Current.Count(modeCount);
         var listed = PanelModeList.Rows(_settings.CustomModes, _settings.CustomModeSlots);
         FrameworkElement yours;
         if (modeCount == 0)
@@ -894,7 +894,7 @@ public sealed class PopoverWindow : Window
     }
 
     /// <summary>Modes › Modes › Your modes, where the tile lands (WO-125).</summary>
-    private static SettingsAnchor YourModesAnchor => new(SettingsPage.Modes, HomeModes.SectionTitle, L("你的模式", "Your modes"));
+    private static SettingsAnchor YourModesAnchor => new(SettingsPage.Modes, HomeModes.SectionTitle, L("自定义模式", "Custom modes"));
 
     /// <summary>
     /// The Your modes tile with modes on (WO-154), on the panel's module fill: "Your modes · 3" with the sparkle in Keys &amp;

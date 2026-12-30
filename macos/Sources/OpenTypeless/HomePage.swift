@@ -109,7 +109,7 @@ struct HomePage: View {
     /// Taken up: to Modes › Your modes, where the examples and a blank one wait. It isn't offered again.
     private func takeUpMode() {
         settings.teachModeSettled = true
-        navigation.land(on: SettingsAnchor(page: .modes, section: HomeMode.sectionTitle, row: L("你的模式", "Your modes")))
+        navigation.land(on: SettingsAnchor(page: .modes, section: HomeMode.sectionTitle, row: L("自定义模式", "Custom modes")))
     }
 
     /// Closed: it isn't offered again.
@@ -252,7 +252,7 @@ private struct HotkeyLine: View {
     var style: TextStyle = .title2
 
     var body: some View {
-        let hint = L("轻点一下进入免手持 · Esc 取消", "Tap once for hands-free · Esc to cancel")
+        let hint = L("轻点进入免手持 · Esc 取消", "Tap for hands-free · Esc to cancel")
         HStack(spacing: Space.s) {
             Text(L("按住", "Hold"))
             KeyCaps(caps: settings.hotkey.keyCaps, large: true)
@@ -396,9 +396,9 @@ private struct TeachModeRow: View {
     let close: () -> Void
 
     var body: some View {
-        let title = L("教一个你自己的模式", "Teach a mode")
-        let line = L("告诉它怎么改写你的话，比如“写成回复邮件”，再给它一个按键。",
-                     "Say how to rewrite your words, such as “reply as an email”, and give it a key of its own.")
+        let title = L("新建自定义模式", "New custom mode")
+        let line = L("写明怎么改写，比如“写成回复邮件”，再设一个按键。",
+                     "Say how to rewrite, such as “reply as an email”, and give it a key.")
         HomeCard {
             HStack(spacing: Space.m) {
                 Button(action: open) {
@@ -449,7 +449,7 @@ extension HomeMode {
             return SettingsAnchor(page: .recording, section: L("录音时", "While recording"), row: mode.title)
         case .learnStyle:
             return SettingsAnchor(page: .you, section: L("写作风格", "Writing style"),
-                                  row: L("学习我的写作风格", "Learn my writing style"))
+                                  row: L("学习写作风格", "Learn writing style"))
         }
     }
 }
@@ -478,11 +478,11 @@ private struct TryItCard: View {
                     } else {
                         TryItMark(state: .idle)
                     }
-                    Text(L("在这里试试", "Try it here"))
+                    Text(L("试用", "Try it out"))
                         .textStyle(.headline)
                         .accessibilityAddTraits(.isHeader)
                     Spacer(minLength: Space.s)
-                    Text(L("这里的内容不会保存", "Nothing here is saved"))
+                    Text(L("内容不保存", "Not saved"))
                         .textStyle(.caption)
                         .foregroundStyle(Sheet.secondary)
                         .lineLimit(1)
@@ -497,11 +497,11 @@ private struct TryItCard: View {
                     .focused($focused)
                     .padding(Space.s)
                     // The text view sets its first character 5 pt in from its edge (the line fragment padding).
-                    .modifier(FieldPrompt(prompt: L("点这里，按住 \(hotkey) 说一句话", "Click here, hold \(hotkey) and say something"),
+                    .modifier(FieldPrompt(prompt: L("点此处，按住 \(hotkey) 说话", "Click here, hold \(hotkey) and say something"),
                                           isEmpty: text.isEmpty, alignment: .topLeading,
                                           insets: EdgeInsets(top: Space.s, leading: Space.s + 5, bottom: 0, trailing: Space.s),
                                           style: .reading, wraps: true))
-                    .accessibilityLabel(L("在这里试试", "Try it here"))
+                    .accessibilityLabel(L("试用", "Try it out"))
                     .frame(height: 120)
                     .background(field.fill(Sheet.controlFill))
                     // The text-field look: a 1 pt hairline at rest; focused, a 1.5 pt ink ring at 35 % and a 3 pt halo of ink
@@ -611,10 +611,10 @@ struct DictationTips: View {
             Tip(symbol: "mic.fill", outline: "mic", title: L("按住说话", "Hold to talk"),
                 subtitle: L("按住快捷键说话，松开后自动整理并插入到光标处",
                             "Hold the shortcut while you speak; release to clean up and insert")),
-            Tip(symbol: "hand.tap.fill", outline: "hand.tap", title: L("轻点一下：免手持", "Tap once: hands-free"),
-                subtitle: L("适合长段口述，说完再按一次结束", "For long dictation — press again when done")),
+            Tip(symbol: "hand.tap.fill", outline: "hand.tap", title: L("轻点：免手持", "Tap: hands-free"),
+                subtitle: L("用于长段口述，再按一次结束", "For long dictation. Press again to stop")),
             Tip(symbol: "escape", outline: "escape", title: L("Esc 取消", "Esc to cancel"),
-                subtitle: L("录音或处理过程中随时取消", "Cancel any time while recording or processing")),
+                subtitle: L("录音或处理中均可取消", "Cancels recording or processing")),
         ]
     }
 
@@ -889,7 +889,7 @@ struct ActivityHeatmap: View {
             // The same for the keyboard, since the grid itself can't take focus, and what the shades mean: a "?" in the
             // grid's empty top-leading corner, over the weekday labels, shown while the pointer is over the grid.
             .overlay(alignment: .topLeading) {
-                HelpTip(text: summary + "\n" + L("颜色越深，说得越多。", "The stronger the colour, the more you dictated."),
+                HelpTip(text: summary + "\n" + L("颜色越深，听写越多。", "Darker means more dictation."),
                         topic: L("使用记录", "Activity"), revealed: pointerInside)
                     .frame(height: monthRow - gap)
             }
@@ -1016,8 +1016,8 @@ struct ActivityHeatmap: View {
         guard item.dictations > 0 else { return L("\(date)：没有听写", "\(date): no dictation") }
         let words = UsageFormat.count(item.words)
         return item.dictations == 1
-            ? L("\(date)：1 次听写 · \(words) 字", "\(date): 1 dictation · \(words) words")
-            : L("\(date)：\(item.dictations) 次听写 · \(words) 字", "\(date): \(item.dictations) dictations · \(words) words")
+            ? L("\(date)：1 次听写，\(words) 字", "\(date): 1 dictation, \(words) words")
+            : L("\(date)：\(item.dictations) 次听写，\(words) 字", "\(date): \(item.dictations) dictations, \(words) words")
     }
 }
 

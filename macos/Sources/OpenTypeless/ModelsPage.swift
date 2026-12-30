@@ -142,7 +142,7 @@ struct ModelsPage: View {
     private var speechModelHelp: String? {
         PriceText.joined(
             VocabularyHints.style(provider: settings.sttProvider, model: settings.sttModel) != nil
-                ? L("你的词汇表会作为拼写提示一起发给这个模型", "Your vocabulary is sent to this model as spelling hints")
+                ? L("词汇表会作为拼写提示发给这个模型", "The vocabulary goes to this model as spelling hints")
                 : L("这个模型不接收词汇提示，词汇表只用于文字整理", "This model takes no vocabulary hints; your vocabulary is used in clean-up only"),
             PriceText.help(prices.catalog, provider: settings.sttProvider))
     }

@@ -578,8 +578,8 @@ public sealed class ShortcutPage : PageBase
         if (_settings.CustomModes.Count == 0)
         {
             // What one is, while there's none to see.
-            var what = Ui.Text(L("你自己的模式会按你的要求改写你说的话，有自己的按键。",
-                                 "A mode of your own rewrites what you say the way you ask, with a key of its own."), TextRole.Detail, Sheet.SecondaryBrush, wrap: true);
+            var what = Ui.Text(L("自定义模式按指令改写原话，有独立的按键。",
+                                 "A custom mode rewrites what was said by its instruction, on a key of its own."), TextRole.Detail, Sheet.SecondaryBrush, wrap: true);
             what.Margin = new Thickness(Space.S, Space.XS, Space.S, Space.S);
             rows.Children.Add(what);
         }
@@ -755,7 +755,7 @@ public sealed class ShortcutPage : PageBase
         if (!ofModes) return name.Length > 0 ? ModesList.KeysKey : null;
         if (_settings.CustomModes.Find(mode => mode.Name == name) is { } own) return own.Id;
         if (name == ModesList.KeysTitle) return ModesList.KeysKey;
-        return name == L("你的模式", "Your modes") ? _settings.CustomModes.FirstOrDefault()?.Id : null;
+        return name == L("自定义模式", "Custom modes") ? _settings.CustomModes.FirstOrDefault()?.Id : null;
     }
 
     /// <summary>
@@ -773,7 +773,7 @@ public sealed class ShortcutPage : PageBase
         }
         if (section == HomeModes.SectionTitle)
         {
-            var isNew = row == L("新建模式", "New mode") || (row == L("你的模式", "Your modes") && _settings.CustomModes.Count == 0);
+            var isNew = row == L("新建模式", "New mode") || (row == L("自定义模式", "Custom modes") && _settings.CustomModes.Count == 0);
             if (row is null || isNew) _panes.DetailAlone = false;
             if (UISnapshots.Active) return true;
             if (!isNew) FocusChoice();
@@ -1192,11 +1192,11 @@ public sealed class ShortcutPage : PageBase
         // With the pause stop on (WO-115), Tap once says a pause ends it too, with the setting's value (WO-123).
         var tapLine = pause > 0
             ? L($"适合长段口述，说完再按一次或停顿 {SilenceStop.Title(pause)} 结束", $"For long dictation — press again, or pause {SilenceStop.Title(pause)}, when done")
-            : L("适合长段口述，说完再按一次结束", "For long dictation — press again when done");
+            : L("用于长段口述，再按一次结束", "For long dictation. Press again to stop");
         var help = string.Join("\n\n",
             L("按住说话", "Hold to talk") + "\n" + L("按住快捷键说话，松开后自动整理并插入到光标处", "Hold the shortcut while you speak; release to clean up and insert"),
-            L("轻点一下：免手持", "Tap once: hands-free") + "\n" + tapLine,
-            L("Esc 取消", "Esc to cancel") + "\n" + L("录音或处理过程中随时取消", "Cancel any time while recording or processing"));
+            L("轻点：免手持", "Tap: hands-free") + "\n" + tapLine,
+            L("Esc 取消", "Esc to cancel") + "\n" + L("录音或处理中均可取消", "Cancels recording or processing"));
         var title = L("用法", "How it works");
         var line = new ChipPanel { Spacing = Space.M, LineSpacing = Space.XS, VerticalAlignment = VerticalAlignment.Center };
         line.Children.Add(Legend(hotkey.KeyCaps, L("按住说话", "Hold to talk") + " · " + L("轻点免手持", "Tap for hands-free")));

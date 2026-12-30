@@ -343,7 +343,7 @@ public sealed class AppsPage : PageBase
     /// </summary>
     private Button AddRow()
     {
-        var button = AddRowButton(L("添加应用", "Add app"), L("让某个应用用自己的设置，比如在 Slack 里说完直接发送", "Give an app its own settings, like sending right away in Slack"));
+        var button = AddRowButton(L("添加应用", "Add app"), L("为单个应用单独设置，比如在 Slack 里插入后直接发送", "Give an app its own settings, like sending right away in Slack"));
         button.Click += (_, _) => _ = AppChooser.Show(button, _window.Hwnd, () => _settings.AppProfiles, Add);
         return button;
     }
@@ -378,7 +378,7 @@ public sealed class AppsPage : PageBase
     private StackPanel WebsiteRow()
     {
         var label = L("添加网站", "Add website");
-        var button = AddRowButton(label, L("让某个网站用自己的设置，比如在 Gmail 里用更正式的语气", "Give a website its own settings, like a formal tone in Gmail"));
+        var button = AddRowButton(label, L("为单个网站单独设置，比如在 Gmail 里用更正式的语气", "Give a website its own settings, like a formal tone in Gmail"));
         // The text stops short of the "?", which stands in the chevrons' column.
         button.Padding = new Thickness(Space.S, Sheet.RowVerticalPadding, Space.S + IconSize.Medium + Space.M, Sheet.RowVerticalPadding); // spacing-exempt: the sheet's 5
         var help = new HelpTip(
@@ -1020,7 +1020,7 @@ internal sealed class AppProfileFold : UserControl
             AppProfileSummary.Part.CleanUpPreferences => L("自定义整理偏好", "Own clean-up preferences"),
             _ => L("自定义偏好", "Own preferences"),
         }).ToList();
-        return parts.Count == 0 ? L("全部跟随你平时的设置", "Uses your usual settings") : string.Join(" · ", parts);
+        return parts.Count == 0 ? L("全部使用默认设置", "Uses the defaults") : string.Join(" · ", parts);
     }
 
     /// <summary>

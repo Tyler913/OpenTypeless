@@ -206,7 +206,7 @@ struct OnboardingView: View {
             case .tryIt:
                 // One way on (WO-193): a Skip beside it did the same.
                 Spacer()
-                Button(needsKey ? L("不试了，继续", "Continue without trying") : L("继续", "Continue")) { go(.done) }
+                Button(needsKey ? L("跳过试用", "Skip this step") : L("继续", "Continue")) { go(.done) }
                     .buttonStyle(InkButtonStyle())
             case .done:
                 Spacer()
@@ -231,7 +231,7 @@ struct OnboardingView: View {
     private func openYourModes() {
         finish()
         NotificationCenter.default.post(name: .openSettings, object: nil, userInfo: [
-            "page": SettingsPage.modes.rawValue, "section": HomeMode.sectionTitle, "row": L("你的模式", "Your modes"),
+            "page": SettingsPage.modes.rawValue, "section": HomeMode.sectionTitle, "row": L("自定义模式", "Custom modes"),
         ])
     }
 
@@ -352,7 +352,7 @@ private struct WelcomeStep: View {
                     .fitProbe("OpenTypeless", .title)
             }
             .padding(.top, StepFrame.titleTop)
-            Text(L("按住一个键说话，松开后整理好的文字就出现在光标处。", "Hold a key and speak. Let go, and clean text appears at your cursor."))
+            Text(L("按住快捷键说话，松开后文字插入到光标处。", "Hold a key and speak. Release to insert the text at the cursor."))
                 .textStyle(.title2)
                 .foregroundStyle(Sheet.secondary)
                 .multilineTextAlignment(.center)
@@ -735,7 +735,7 @@ private struct TryStep: View {
 
     private var subtitle: String {
         if needsKey {
-            return L("先填写一个 API Key，就能在这里说一句话试试。", "Add an API key first, then say something here and watch it land.")
+            return L("填写 API Key 后可在这里试用。", "Add an API key to try it here.")
         }
         return L("点一下下面的框，按住 \(settings.hotkey.displayName) 说一句话，松开后文字就会出现在这里。",
                  "Click in the box below, hold \(settings.hotkey.displayName) and say something. Let go, and your words appear here.")
@@ -771,7 +771,7 @@ private struct TryStep: View {
             .focused($focused)
             .padding(Space.s)
             // Lined up with the text view's first character, 5 pt in (its line fragment padding).
-            .modifier(FieldPrompt(prompt: L("你说的话会出现在这里…", "Your words will appear here…"), isEmpty: text.isEmpty,
+            .modifier(FieldPrompt(prompt: L("听写的文字显示在这里…", "Dictated text shows here…"), isEmpty: text.isEmpty,
                                   alignment: .topLeading,
                                   insets: EdgeInsets(top: Space.s, leading: Space.s + 5, bottom: 0, trailing: Space.s),
                                   style: .body, wraps: true))
@@ -785,7 +785,7 @@ private struct TryStep: View {
         Card {
             if needsMicrophone {
                 CardRow(icon: "mic", title: L("麦克风", "Microphone"),
-                        subtitle: L("用来录下你的语音", "To record your voice")) {
+                        subtitle: L("用于录音", "For recording")) {
                     Button(L("授权…", "Grant…")) {
                         if Permissions.microphoneAsked { Permissions.openMicrophoneSettings() }
                         Permissions.requestMicrophone { _ in micGranted = Permissions.microphoneGranted }
@@ -826,9 +826,9 @@ private struct TryStep: View {
                     Button(L("填写 API Key", "Add a key"), action: addKey)
                         .buttonStyle(InkButtonStyle(prominent: true, large: false))
                     if onDeviceReady {
-                        Button(L("在这台 Mac 上试试", "Try on this Mac"), action: tryOnDevice)
+                        Button(L("用本机试用", "Try on this Mac"), action: tryOnDevice)
                             .buttonStyle(InkButtonStyle(prominent: false, large: false))
-                            .help(L("用这台 Mac 上的识别试一次，不改变任何设置", "Tries it with the recognition on this Mac; no setting changes"))
+                            .help(L("用本机识别试一次，不改设置", "Tries on-device recognition once; settings stay as they are"))
                     }
                 }
             }
@@ -869,7 +869,7 @@ private struct TryStep: View {
                 Label(error, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
                     .font(TextStyle.caption.font()).lineLimit(1).help(error)
             } else if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                Label(L("成功了！在任何能打字的地方都可以这样用。", "It works! Use it anywhere you can type."), systemImage: "checkmark.circle.fill")
+                Label(L("可以用了。任何能输入文字的地方都能听写。", "Done. Dictation works anywhere you can type."), systemImage: "checkmark.circle.fill")
                     .foregroundStyle(.green)
                     .font(TextStyle.caption.font().weight(.medium))
             }
@@ -908,9 +908,9 @@ private struct DoneStep: View {
 
     var body: some View {
         VStack(spacing: Space.xl) {
-            StepHeader(title: L("一切就绪", "You're all set"),
-                       subtitle: L("OpenTypeless 在菜单栏里待命。在任何应用里按住 \(settings.hotkey.displayName) 就能听写。",
-                                   "OpenTypeless waits in the menu bar. Hold \(settings.hotkey.displayName) in any app to dictate."))
+            StepHeader(title: L("设置完成", "Setup complete"),
+                       subtitle: L("OpenTypeless 在菜单栏运行。在任何应用里按住 \(settings.hotkey.displayName) 听写。",
+                                   "OpenTypeless runs in the menu bar. Hold \(settings.hotkey.displayName) in any app to dictate."))
             Card {
                 GestureRow(title: L("按住说话", "Hold to talk"),
                            detail: L("按住快捷键说话，松开后自动整理并插入到光标处",
@@ -920,13 +920,13 @@ private struct DoneStep: View {
                 CardDivider(inset: GestureMetrics.textInset)
                 // Pressed once: the key in a 2-pt ink ring at 30 %, where the held key has its amber one (round 9b judge:
                 // a hand cursor on the cap's corner read as a captured mouse pointer).
-                GestureRow(title: L("轻点一下：免手持", "Tap once: hands-free"),
-                           detail: L("适合长段口述，说完再按一次结束", "For long dictation — press again when done")) {
+                GestureRow(title: L("轻点：免手持", "Tap: hands-free"),
+                           detail: L("用于长段口述，再按一次结束", "For long dictation. Press again to stop")) {
                     LargeKey(caps: settings.hotkey.keyCaps, held: false, tapped: true)
                 }
                 CardDivider(inset: GestureMetrics.textInset)
                 GestureRow(title: L("Esc 取消", "Esc to cancel"),
-                           detail: L("录音或处理过程中随时取消", "Cancel any time while recording or processing")) {
+                           detail: L("录音或处理中均可取消", "Cancels recording or processing")) {
                     LargeKey(caps: ["esc"], held: false)
                 }
             }
@@ -968,7 +968,7 @@ private struct DoneStep: View {
 
     /// "· ✦ Your modes —" (WO-138): your own modes, by the sparkles of their rows, a link to Modes › Your modes.
     private var yourModes: some View {
-        let title = L("你的模式", "Your modes")
+        let title = L("自定义模式", "Custom modes")
         return HStack(spacing: Space.s) {
             Text("·").textStyle(.caption).foregroundStyle(Sheet.secondary).accessibilityHidden(true)
             Button(action: openYourModes) {

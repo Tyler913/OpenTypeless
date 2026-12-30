@@ -18,7 +18,7 @@ namespace OpenTypeless.UI;
 internal static class ModePage
 {
     /// <summary>The name of the last card.</summary>
-    public static string Runs => L("怎么运行", "How it runs");
+    public static string Runs => L("运行方式", "How it runs");
 
     /// <summary>The height of the pane's first line, whose name stands on the list's title's.</summary>
     public const double HeadHeight = 36;
@@ -273,7 +273,7 @@ internal sealed class DictatePage : BuiltInPage
         strength.Body.Add(new LandingBlock(_strength, UiLines.StrengthTitle));
         Runs.Add(KeyRow(ShortcutPage.DictationKeyHelp));
         Runs.Add(ModelRow);
-        var style = Sheet.Link(L("你的偏好和风格", "Your preferences and style") + " ›", () => Window.Navigate(SettingsPage.You));
+        var style = Sheet.Link(L("偏好与风格", "Preferences and style") + " ›", () => Window.Navigate(SettingsPage.You));
         style.HorizontalAlignment = HorizontalAlignment.Left;
         Runs.Add(new Grid { MinHeight = Sheet.RowMinHeight, Children = { style } }, wide: true);
         Build(null, null, strength);
@@ -352,7 +352,7 @@ internal sealed class AskPage : BuiltInPage
         var link = Sheet.Link("", () => Window.Land(AboutMeText.Anchor));
         // As much of it as there's room for in half a card.
         var value = TrimAudit.Expected((TextBlock)link.Content);
-        value.Text = (who.Length > 0 ? who : about.Signs ? L("已填写", "Filled in") : L("填写你的名字", "Add your name")) + " ›";
+        value.Text = (who.Length > 0 ? who : about.Signs ? L("已填写", "Filled in") : L("填写名字", "Add a name")) + " ›";
         value.MaxLines = 1;
         value.MaxWidth = 160;
         value.TextTrimming = TextTrimming.CharacterEllipsis;
@@ -370,7 +370,7 @@ internal sealed class AskPage : BuiltInPage
                 isKept: Settings.HistoryRetention != HistoryRetention.None);
         if (_shown is { } shown && shown.SequenceEqual(entries)) return;
         _shown = entries;
-        _asked.Title = entries.Count > 0 ? L("最近问过", "Asked lately") : L("可以这样问", "What to ask");
+        _asked.Title = entries.Count > 0 ? L("最近的提问", "Recent questions") : L("示例问题", "Example questions");
         foreach (var row in _askedRows) _asked.Body.Remove(row);
         _askedRows.Clear();
         for (var i = 0; i < entries.Count; i++) _askedRows.Add(Question(entries[i], Stamp(entries[i], i)));

@@ -118,7 +118,7 @@ struct ModeStage: View {
         .onDisappear { self.trial.stop() }
     }
 
-    static var title: String { L("在这里试试", "Try it here") }
+    static var title: String { L("试用", "Try it out") }
 
     /// Search's "Try it here" (Dictate's).
     private var landsHere: SettingsLanding? {
@@ -131,7 +131,7 @@ struct ModeStage: View {
 
     private var saidLabel: String {
         switch subject {
-        case .ask: return L("你问的", "What you ask")
+        case .ask: return L("问题", "What you ask")
         case .edit: return StageLabel.selected
         case .dictate, .translate, .own: return StageLabel.said
         }
@@ -186,7 +186,7 @@ struct ModeStage: View {
         } else if let sample = trial.sample {
             StageText(sample.got, isStale: !trial.isSample)
         } else {
-            Text(L("试一下，结果会显示在这里。", "Try it, and the result shows here."))
+            Text(L("试用后，结果显示在这里。", "The result shows here."))
                 .textStyle(.reading)
                 .foregroundStyle(Sheet.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -282,7 +282,7 @@ struct ModeStage: View {
     /// Under a result: what ran, or that something changed since.
     private var line: String? {
         guard let shown = trial.shown else { return nil }
-        return isStale ? L("改过了，再试一次", "Changed since — try again") : Self.line(shown)
+        return isStale ? L("已修改，再试一次", "Changed. Try again") : Self.line(shown)
     }
 
     /// WO-205: what the capsule would say after a dictation.
@@ -305,7 +305,7 @@ struct ModeStage: View {
                 .accessibilityHint(refusal?.message ?? "")
         }
         .contentShape(Rectangle())
-        .help(refusal?.message ?? L("把这段原话和结果加为示例，你可以再修改", "Adds what was said and this result as an example, for you to correct"))
+        .help(refusal?.message ?? L("把原话和结果加为示例，可再修改", "Adds the original and this result as an example to edit"))
     }
 
     /// "gemini-3.1-flash-lite · 1.2 s · $0.0004": what ran, how long it took and what it cost where that's known, and what a
@@ -621,7 +621,7 @@ final class TrialModel: ObservableObject {
     /// The last dictation as it was said, or the page's own sentence while there's none.
     static var lastDictation: String { TrySample.text(candidates, sample: UiLines.trialSampleRaw) }
 
-    static var useLastTitle: String { L("用上一次听写", "Use your last dictation") }
+    static var useLastTitle: String { L("用上一次听写", "Use last dictation") }
 
     /// What went in for it, which is what one would select and change.
     static var lastInsertion: String { TrySample.selection(candidates, sample: ModeSamples.edit.selected ?? "") }

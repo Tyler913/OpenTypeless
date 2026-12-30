@@ -266,7 +266,7 @@ struct SyncFolderRow: View {
         panel.canCreateDirectories = true
         panel.allowsMultipleSelection = false
         panel.prompt = L("同步到这里", "Sync Here")
-        panel.message = L("在你的每台电脑上选同一个文件夹，比如 iCloud 云盘里的一个文件夹。",
+        panel.message = L("每台电脑选同一个文件夹，比如 iCloud 云盘里的。",
                           "Pick the same folder on each of your computers, such as one in iCloud Drive.")
         let iCloud = FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent("Library/Mobile Documents/com~apple~CloudDocs", isDirectory: true)
@@ -286,8 +286,8 @@ struct SyncFolderRow: View {
     /// Off, what it shares (WO-84).
     private func subtitle(at now: Date) -> String? {
         guard let folder else {
-            return L("与你的其他电脑共享词汇、快捷短语、模式、应用设置和你的风格。不含任何密钥。",
-                     "Shares your words, snippets, modes, app settings and style with your other computers. No keys.")
+            return L("在多台电脑间同步词汇、快捷短语、模式、应用设置和风格，不含密钥。",
+                     "Syncs words, snippets, modes, app settings and style between computers. No keys.")
         }
         let place = Self.displayPath(folder)
         guard let line = Self.statusLine(UISnapshots.syncSample?.status ?? sync.status, now: now) else { return place }

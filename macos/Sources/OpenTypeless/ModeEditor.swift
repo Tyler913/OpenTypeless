@@ -130,7 +130,7 @@ struct ModeEditor<Key: View, KeyProblem: View>: View {
                     // Its text on the pane's edge, the fill round it past it.
                     .padding(.leading, -Space.s)
                     .onHover { self.hoversName = $0 }
-                    .help(L("点一下改名", "Click to rename"))
+                    .help(L("点按改名", "Click to rename"))
                     .modifier(ModeNameLanding(title: mode.name, landing: navigation.landing))
                 if let counter = CustomModeText.counter(name.count, limit: CustomModes.nameLimit, from: 20) {
                     Text(counter).textStyle(.detail, numeric: true).foregroundStyle(Sheet.secondary).fixedSize()

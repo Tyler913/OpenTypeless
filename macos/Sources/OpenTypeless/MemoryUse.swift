@@ -25,6 +25,21 @@ enum MemoryUse {
         footprint.map { (Double($0) / 1_048_576 * 10).rounded() / 10 }
     }
 
+    /// What malloc's zones hold for the app's objects and what they have taken from the system for that, in MB: a big gap
+    /// is memory freed but kept.
+    static var malloc: (inUse: Double, allocated: Double) {
+        var stats = malloc_statistics_t()
+        malloc_zone_statistics(nil, &stats)
+        func mb(_ bytes: Int) -> Double { (Double(bytes) / 1_048_576 * 10).rounded() / 10 }
+        return (mb(Int(stats.size_in_use)), mb(Int(stats.size_allocated)))
+    }
+
+    /// The footprint and malloc's two numbers, for the measurements.
+    static var snapshot: [String: Double] {
+        let zones = malloc
+        return ["footprint": megabytes ?? 0, "malloc_in_use": zones.inUse, "malloc_allocated": zones.allocated]
+    }
+
     /// Freed memory that malloc still keeps for later goes back to the system, so the footprint drops with it.
     static func giveBack() {
         malloc_zone_pressure_relief(nil, 0)

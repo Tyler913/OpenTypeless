@@ -29,6 +29,18 @@ internal static class MemoryUse
         return (Megabytes(process.WorkingSet64), Megabytes(process.PrivateMemorySize64));
     }
 
+    /// <summary>The working set, the private bytes, and the managed heap's live size and what the GC has committed, in MB.</summary>
+    public static Dictionary<string, double> Snapshot()
+    {
+        var (workingSet, privateBytes) = Now();
+        var gc = GC.GetGCMemoryInfo();
+        return new()
+        {
+            ["working_set"] = workingSet, ["private"] = privateBytes,
+            ["managed_heap"] = Megabytes(gc.HeapSizeBytes), ["managed_committed"] = Megabytes(gc.TotalCommittedBytes),
+        };
+    }
+
     private static double Megabytes(long bytes) => Math.Round(bytes / 1_048_576.0, 1);
 
     /// <summary>Gives back what the app freed (on a background thread, so the UI thread never waits for finalizers).</summary>

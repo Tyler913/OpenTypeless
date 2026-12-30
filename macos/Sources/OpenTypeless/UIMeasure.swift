@@ -50,6 +50,8 @@ enum UIMeasure {
 
         // The first opening makes the window and is what warms the rest up; it's told too, without a budget.
         let first = try autoreleasepool { try open() }
+        // What each page adds, the first time it's seen (the first run), and what the release leaves.
+        var steps: [String: [String: Double]] = ["0 idle": MemoryUse.snapshot, "1 home": MemoryUse.snapshot]
         var settings: [Double] = [], words: [Double] = [], keystroke: [Double] = [], history: [Double] = []
         var modes: [Double] = []
         for run in 0...runs { try autoreleasepool {
@@ -58,6 +60,7 @@ enum UIMeasure {
             settings.append(try open())
 
             words.append(try time(windows) { windows.navigation.page = .words })
+            if run == 0 { steps["2 words"] = MemoryUse.snapshot }
             // From an empty field each time, the focus in it.
             let field = try findField(in: windows)
             try enter("", in: field)
@@ -72,9 +75,11 @@ enum UIMeasure {
             // From Dictate's pane to Ask's, as a click in the list or a link chooses it.
             _ = try time(windows) { windows.navigation.land(on: HomeMode.anchor(.dictate)) }
             modes.append(try time(windows) { windows.navigation.land(on: HomeMode.anchor(.ask)) })
+            if run == 0 { steps["3 modes"] = MemoryUse.snapshot }
 
             _ = try time(windows) { windows.navigation.page = .home }
             history.append(try time(windows) { windows.navigation.page = .history })
+            if run == 0 { steps["4 history"] = MemoryUse.snapshot }
             _ = try time(windows) { windows.navigation.page = .home }
         } }
 
@@ -88,6 +93,7 @@ enum UIMeasure {
         autoreleasepool { windows.releaseWindow() }
         UISnapshots.pumpEvents(for: 2)
         let released = MemoryUse.megabytes ?? 0
+        steps["5 released"] = MemoryUse.snapshot
         // Whether the window itself was freed: if something still holds it, so is all it drew.
         let freed = made == nil
         let rebuilt = try autoreleasepool { try open() }
@@ -101,6 +107,7 @@ enum UIMeasure {
             "memory": ["idle": idle, "open": shown, "closed": closed, "released": released],
             "reopen_after_release": rebuilt,
             "window_freed": freed,
+            "memory_steps": steps,
             "words": AppSettings.shared.vocabularyList.count,
             "history": HistoryStore.shared.records.count,
             "inactive": inactive,

@@ -57,12 +57,15 @@ internal static class UIMeasure
             // 5,000 dictations read.
             await Task.Delay(TimeSpan.FromSeconds(1));
             var idle = MemoryUse.Now();
+            // What each page adds the first time it's seen (the first run), and what the release leaves.
+            var steps = new Dictionary<string, Dictionary<string, double>> { ["0 idle"] = MemoryUse.Snapshot() };
 
             // The first opening makes the window and is what warms the rest up; it's told too, without a budget.
             var start = Stopwatch.GetTimestamp();
             var window = new SettingsWindow(controller);
             window.Show(SettingsPage.Home, landsOnIssue: false);
             var first = Stopwatch.GetElapsedTime(start, (await Shown(window)).Drawn).TotalMilliseconds;
+            steps["1 home"] = MemoryUse.Snapshot();
 
             var settings = new List<Timed>();
             var words = new List<Timed>();
@@ -76,6 +79,7 @@ internal static class UIMeasure
                 settings.Add(await Time(window, () => window.Show(SettingsPage.Home, landsOnIssue: false)));
 
                 words.Add(await Time(window, () => window.Navigate(SettingsPage.Words)));
+                if (run == 0) steps["2 words"] = MemoryUse.Snapshot();
                 var page = window.Page as StylePage ?? throw new InvalidOperationException("Words didn't open");
                 // From an empty field each time. A keystroke is all done before the frame it's in is drawn, so there's no
                 // frame to wait for: what counts is how much of that frame's time it takes.
@@ -89,12 +93,14 @@ internal static class UIMeasure
 
                 await Time(window, () => window.Navigate(SettingsPage.Home));
                 history.Add(await Time(window, () => window.Navigate(SettingsPage.History)));
+                if (run == 0) steps["4 history"] = MemoryUse.Snapshot();
 
                 // Another mode chosen in Modes' list (WO-216).
                 await Time(window, () => window.Navigate(SettingsPage.Modes));
                 var modes = window.Page as ShortcutPage ?? throw new InvalidOperationException("Modes didn't open");
                 await Time(window, () => modes.Pick(HomeMode.Dictate));
                 mode.Add(await Time(window, () => modes.Pick(HomeMode.Ask)));
+                if (run == 0) steps["5 modes"] = MemoryUse.Snapshot();
                 await Time(window, () => window.Navigate(SettingsPage.Home));
             }
             // With the window open on Home after every page has been seen; hidden and kept; then released, as App does 20 s
@@ -107,6 +113,7 @@ internal static class UIMeasure
             await MemoryUse.Trim("measured release");
             await Task.Delay(TimeSpan.FromSeconds(1));
             var released = MemoryUse.Now();
+            steps["6 released"] = MemoryUse.Snapshot();
             start = Stopwatch.GetTimestamp();
             window = new SettingsWindow(controller);
             window.Show(SettingsPage.Home, landsOnIssue: false);
@@ -125,6 +132,7 @@ internal static class UIMeasure
                 ["without_frame"] = _withoutFrame,
                 ["first_open"] = first,
                 ["reopen_after_release"] = rebuilt,
+                ["memory_steps"] = steps,
                 ["memory"] = new Dictionary<string, Dictionary<string, double>>
                 {
                     ["idle"] = Memory(idle), ["open"] = Memory(open), ["closed"] = Memory(closed), ["released"] = Memory(released),

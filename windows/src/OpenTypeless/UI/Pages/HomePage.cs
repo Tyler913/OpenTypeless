@@ -1823,6 +1823,9 @@ internal sealed class ActivityHeatmap : UserControl
 
     private void Render()
     {
+        // Out of the window (its page closed, the window closing): nothing to draw into. A size change can still arrive
+        // then, and adding squares to a torn-down tree throws (0x800F1000).
+        if (XamlRoot is null) return;
         Hover(null);
         _metrics = RowFit.ActivityCard(ActualWidth);
         var (weeks, cellSize) = _metrics;

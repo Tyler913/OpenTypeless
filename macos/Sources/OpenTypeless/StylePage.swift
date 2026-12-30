@@ -340,7 +340,7 @@ extension View {
             .textStyle(.body)
             .padding(.horizontal, Space.s)
             .frame(height: Sheet.controlHeight)
-            .background(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).fill(Sheet.controlFill))
+            .background(ControlSurface())
     }
 }
 
@@ -461,9 +461,9 @@ struct InstructionExamples: View {
                         }
                         .padding(.horizontal, Space.m)
                         .frame(height: StyleChipMetrics.height)
-                        // The sheet's control fill (round 11), as its buttons and fields.
-                        .background(Capsule().fill(Sheet.controlFill))
-                        .contentShape(Capsule())
+                        // 4.3: a small bordered button, not a pill.
+                        .background(ControlSurface(radius: Radius.tile))
+                        .contentShape(RoundedRectangle(cornerRadius: Radius.tile, style: .continuous))
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(L("添加「\(example)」", "Add “\(example)”"))
@@ -1151,7 +1151,7 @@ private struct SnippetRow: View {
                 .truncationMode(.middle)
                 .padding(.horizontal, Space.m)
                 .frame(height: Space.xl)
-                .background(Capsule().fill(Sheet.controlFill))
+                .background(ControlSurface(radius: Radius.tile))
                 .layoutPriority(1)
             Text(Self.previewText(snippet.expansion))
                 .textStyle(.body)

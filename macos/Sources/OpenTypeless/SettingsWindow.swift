@@ -472,13 +472,14 @@ struct PlaceHead: View {
 
     private var tabs: some View {
         let attention = Set(SetupIssue.current(settings: settings, permissions: permissions).map(\.page))
-        return HStack(spacing: 2) {
+        return HStack(spacing: 0) {
             ForEach(page.place.pages) { tab in
                 self.tab(tab, needsAttention: attention.contains(tab))
             }
         }
-        .padding(2)
-        .background(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).fill(Sheet.controlFill))
+        .background(ControlSurface())
+        .clipShape(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).strokeBorder(Sheet.panelBorder, lineWidth: 1))
         .fixedSize()
         .accessibilityElement(children: .contain)
         .accessibilityLabel(page.place.title)
@@ -500,13 +501,8 @@ struct PlaceHead: View {
                 }
             }
             .padding(.horizontal, Space.m)
-            .frame(height: Sheet.controlHeight - 4)
-            .background {
-                if chosen {
-                    let shape = RoundedRectangle(cornerRadius: Sheet.controlRadius - 2, style: .continuous)
-                    shape.fill(Surface.card).overlay(shape.strokeBorder(Theme.cardBorder, lineWidth: 1))
-                }
-            }
+            .frame(height: Sheet.controlHeight)
+            .background { if chosen { Rectangle().fill(Brand.selection) } }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

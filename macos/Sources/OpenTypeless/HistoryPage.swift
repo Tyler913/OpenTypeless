@@ -458,7 +458,7 @@ struct HistoryPage: View {
         .padding(.horizontal, Space.m)
         // The sheet's field (round 11 §2): its fill and corners, a little taller than a row's control for a field you type in.
         .frame(height: Sheet.controlHeight + Space.xs)
-        .background(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).fill(Sheet.controlFill))
+        .background(ControlSurface())
         // On the title's edge, as the hairlines under it (round 11a).
         .padding(.bottom, Space.s)
     }
@@ -905,10 +905,10 @@ private struct HistoryFilterChip: View {
                 .foregroundStyle(selected ? Sheet.page : Sheet.primary)
                 .padding(.horizontal, Space.s + Space.xs)
                 .frame(minHeight: Self.height)
-                .background(Capsule().fill(selected ? Sheet.primary : Sheet.controlFill))
-                .contentShape(Capsule())
+                .background(ControlSurface(fill: selected ? Sheet.primary : Sheet.controlFill, radius: Radius.tile))
+                .contentShape(RoundedRectangle(cornerRadius: Radius.tile, style: .continuous))
         }
-        .buttonStyle(HoverButtonStyle(cornerRadius: Self.height / 2))
+        .buttonStyle(HoverButtonStyle(cornerRadius: Radius.tile))
         .help(name)
         .accessibilityLabel(name)
         .accessibilityAddTraits(selected ? .isSelected : [])
@@ -978,7 +978,7 @@ struct QuestionBadge: View {
             .textStyle(.detail)
             .foregroundStyle(Sheet.secondary)
             .padding(.horizontal, Space.xs)
-            .overlay(Capsule().strokeBorder(Sheet.secondary.opacity(0.5), lineWidth: 1))
+            .overlay(RoundedRectangle(cornerRadius: Radius.tile, style: .continuous).strokeBorder(Sheet.secondary.opacity(0.5), lineWidth: 1))
             .padding(.leading, Space.xs)
             .lineLimit(1)
             .fixedSize()
@@ -1710,7 +1710,7 @@ private struct HistoryDetail: View {
         }
         .padding(Space.m)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).fill(Sheet.controlFill))
+        .background(ControlSurface())
     }
 
     /// A version's text: selectable, folded at `RedoVersions.foldedLines` when `folded`.
@@ -1733,7 +1733,7 @@ private struct HistoryDetail: View {
             .textSelection(.enabled)
             .padding(Space.m)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).fill(Sheet.controlFill))
+            .background(ControlSurface())
     }
 
     /// What clean-up changed, or the raw transcript: removed words struck through in grey, added or changed ones underlined
@@ -1775,7 +1775,7 @@ private struct HistoryDetail: View {
                         .textSelection(.enabled)
                         .padding(Space.m)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).fill(Sheet.controlFill))
+                        .background(ControlSurface())
                         // The strike-through and tint are visual only: VoiceOver reads the text and then what changed.
                         .accessibilityLabel(CleanupComparisons.spoken(segments))
                 }
@@ -1902,7 +1902,7 @@ private struct LongCleanupChanges: View, Equatable {
             }
             .padding(Space.m)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).fill(Sheet.controlFill))
+            .background(ControlSurface())
         }
         .background(ChangeKeysWindow(keys: keys))
         .onAppear {

@@ -734,6 +734,21 @@ struct CardSurface: View {
     }
 }
 
+/// What a control on a sheet is drawn on (4.3): `sheet.controlFill` inside a 1 px `sheet.panelBorder`, the control's corners.
+///
+///     field.background(ControlSurface())
+struct ControlSurface: View {
+    var fill: Color = Sheet.controlFill
+    var radius: CGFloat = Sheet.controlRadius
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        shape.fill(fill)
+            .overlay(shape.strokeBorder(Sheet.panelBorder, lineWidth: 1))
+            .allowsHitTesting(false)
+    }
+}
+
 /// A grouped container (round 9): a raised `surface.card` on the settings window's `surface.canvas`, standing by light
 /// (`CardSurface`).
 struct Card<Content: View>: View {
@@ -1555,7 +1570,7 @@ private struct InkSwitch: View {
             withAnimation(Motion.reduced ? nil : Motion.quick) { configuration.isOn.toggle() }
         } label: {
             ZStack(alignment: on ? .trailing : .leading) {
-                // On a sheet: a calm green track with a light knob when on, a neutral track and knob when off, flat.
+                // On a sheet: an ink track with a light knob when on (4.3), a neutral track and knob when off, flat.
                 Capsule().fill(onSheet ? (on ? Sheet.accent : Sheet.switchOff) : (on ? Brand.switchOn : Brand.switchOff))
                 Circle()
                     .fill(onSheet ? (on ? Sheet.onAccent : Sheet.switchOffKnob) : (on ? Brand.onInk : Brand.switchOffKnob))
@@ -1826,8 +1841,8 @@ struct SheetHairline: View {
     }
 }
 
-/// A button on a sheet (round 11 §2): 26 tall, 8 pt corners, filled with `sheet.controlFill` (a step lighter under the
-/// pointer), no border, 13 pt text. `popUp` is a menu's look: the value in a softer colour and a small chevron after it.
+/// A button on a sheet (4.3): the control's height and corners, on a `ControlSurface` (fill and 1 px border; a step darker
+/// under the pointer), 13 pt text. `popUp` is a menu's look: the value in a softer colour and the system's up-down chevron.
 /// `prominent` fills it with the accent, for the one action that must stand out (Restart to update). `PageScaffold` sets
 /// it on every sheet, so a button there that names no style of its own takes it. Disabled, it fades to 40 %.
 struct SheetButtonStyle: ButtonStyle {
@@ -1852,7 +1867,7 @@ struct SheetButtonStyle: ButtonStyle {
                 configuration.label
                     .lineLimit(1)
                 if popUp {
-                    Image(systemName: "chevron.down")
+                    Image(systemName: "chevron.up.chevron.down")
                         .font(.icon(IconSize.small, weight: .semibold))
                         .imageScale(.small)
                         .foregroundStyle(Sheet.secondary)
@@ -1868,7 +1883,7 @@ struct SheetButtonStyle: ButtonStyle {
                 if prominent {
                     shape.fill(Sheet.accent.opacity(pressed ? 0.8 : hovering ? 0.9 : 1))
                 } else {
-                    shape.fill(hovering || pressed ? Sheet.controlFillHover : Sheet.controlFill)
+                    ControlSurface(fill: hovering || pressed ? Sheet.controlFillHover : Sheet.controlFill)
                         .overlay(shape.fill(Color.primary.opacity(pressed ? 0.06 : 0)))
                 }
             }
@@ -2003,7 +2018,7 @@ struct SheetNumberField: View {
         .padding(.leading, 10)
         .padding(.trailing, Space.xs)
         .frame(height: Sheet.controlHeight)
-        .background(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).fill(Sheet.controlFill))
+        .background(ControlSurface())
         .fixedSize()
         .accessibilityElement(children: .contain)
     }
@@ -2544,7 +2559,7 @@ struct SheetSearchField: View {
         }
         .padding(.horizontal, Space.m)
         .frame(maxWidth: .infinity, minHeight: Sheet.controlHeight, alignment: .leading)
-        .background(shape.fill(Sheet.controlFill))
+        .background(ControlSurface())
         .overlay(shape.strokeBorder(Sheet.accent.opacity(focused ? 0.6 : 0), lineWidth: 1))
         .contentShape(shape)
         .onTapGesture { focused = true }

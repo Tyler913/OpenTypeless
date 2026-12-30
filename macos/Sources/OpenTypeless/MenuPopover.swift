@@ -662,18 +662,18 @@ private struct PanelCleanUpRow: View {
 
     /// The four, drawn as the settings pages' segments (`SheetSegmented`) and as wide as the row gives them.
     private var segments: some View {
-        PanelSegmentRow(padding: Space.s, spacing: 2) {
+        PanelSegmentRow(padding: Space.s, spacing: 0) {
             ForEach(PolishStrength.allCases) { option in
                 segment(option)
             }
         }
-        .padding(2)
-        .background(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).fill(Sheet.controlFill))
+        .background(ControlSurface())
+        .clipShape(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).strokeBorder(Sheet.panelBorder, lineWidth: 1))
     }
 
     private func segment(_ option: PolishStrength) -> some View {
         let chosen = option == strength
-        let shape = RoundedRectangle(cornerRadius: Sheet.controlRadius - 2, style: .continuous)
         return Button { strength = option } label: {
             Text(option.displayName)
                 .textStyle(.detail)
@@ -681,12 +681,8 @@ private struct PanelCleanUpRow: View {
                 .lineLimit(1)
                 .fitProbe(option.displayName, .detail)
                 .frame(maxWidth: .infinity)
-                .frame(height: Sheet.controlHeight - 4)
-                .background {
-                    if chosen {
-                        shape.fill(Surface.card).overlay(shape.strokeBorder(Theme.cardBorder, lineWidth: 1))
-                    }
-                }
+                .frame(height: Sheet.controlHeight)
+                .background { if chosen { Rectangle().fill(Brand.selection) } }
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

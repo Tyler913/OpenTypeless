@@ -503,7 +503,7 @@ private struct SymbolMark: View {
             .font(.icon(IconSize.medium))
             .foregroundStyle(Sheet.secondary)
             .frame(width: StepMetrics.markSide, height: StepMetrics.markSide)
-            .background(RoundedRectangle(cornerRadius: Radius.tile, style: .continuous).fill(Sheet.controlFill))
+            .background(ControlSurface(radius: Radius.tile))
             .accessibilityHidden(true)
     }
 }
@@ -520,7 +520,7 @@ extension View {
             .padding(.leading, lead)
             .padding(.horizontal, Space.s)
             .frame(height: Sheet.controlHeight)
-            .background(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).fill(Sheet.controlFill))
+            .background(ControlSurface())
     }
 }
 
@@ -861,7 +861,7 @@ struct SpendLimitSection: View {
         }
         .padding(.horizontal, Space.s)
         .frame(height: Sheet.controlHeight)
-        .background(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).fill(Sheet.controlFill))
+        .background(ControlSurface())
         .modifier(LandingTarget(landing: landsOnLimit ? landing : nil, scrollID: SettingsLanding.rowScrollID))
     }
 

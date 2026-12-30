@@ -1628,7 +1628,7 @@ extension View {
             .textStyle(.body)
             .padding(.horizontal, Space.s)
             .frame(height: Sheet.controlHeight)
-            .background(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).fill(Sheet.controlFill))
+            .background(ControlSurface())
     }
 }
 

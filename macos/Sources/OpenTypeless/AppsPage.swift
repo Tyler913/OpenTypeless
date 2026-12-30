@@ -209,7 +209,7 @@ private struct AddRowLabel: View {
                 .font(.icon(IconSize.regular, weight: .medium))
                 .foregroundStyle(hovering ? Sheet.primary : Sheet.secondary)
                 .frame(width: AppRowMetrics.iconSide, height: AppRowMetrics.iconSide)
-                .background(RoundedRectangle(cornerRadius: Radius.tile, style: .continuous).fill(Sheet.controlFill))
+                .background(ControlSurface(radius: Radius.tile))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 0) {
                 Text(title)

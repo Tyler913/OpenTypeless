@@ -367,9 +367,8 @@ struct Chord: View {
 
 // MARK: - Monogram
 
-/// A letter tile for something with no icon of its own (a provider, an app without one): its first letter or two on a
-/// hue from the eight monogram hues (`Hue.monograms`), picked by `hue(for:)` from a stable id so a provider keeps its
-/// colour; or, with no hue, the neutral `tile` fill with the letter in secondary ink (the look rows had before round 9).
+/// A letter tile for something with no icon of its own (a provider, an app without one): its first letter or two in ink
+/// on the neutral `tile` fill (4.3; the coloured hues read as generated).
 struct Monogram: View {
     let letters: String
     var hue: UInt32? = nil
@@ -383,9 +382,10 @@ struct Monogram: View {
             .font(.system(size: size * (letters.count > 1 ? 0.46 : 0.62), weight: .semibold)) // token-exempt: icon (a monogram's letters scale with its tile)
             .lineLimit(1)
             .minimumScaleFactor(0.6)
-            .foregroundStyle(hue == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(Color.white))
+            // 4.3: neutral always, a grey tile with the letter in ink; `hue` is kept for callers but no longer drawn.
+            .foregroundStyle(Brand.ink)
             .frame(width: size, height: size)
-            .background(shape.fill(hue.map { Color(hex: $0) } ?? Brand.tile))
+            .background(shape.fill(Brand.tile))
             .accessibilityHidden(true)
     }
 
@@ -437,7 +437,7 @@ struct MetaChip: View {
         }
         .padding(.horizontal, Space.s)
         .frame(height: MetaChipMetrics.height)
-        .background(Capsule().fill(Brand.tile))
+        .background(RoundedRectangle(cornerRadius: Radius.tile, style: .continuous).fill(Brand.tile))
         .accessibilityElement(children: .combine)
     }
 

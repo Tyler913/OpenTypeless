@@ -470,7 +470,7 @@ private struct ModeAppChip: View {
         .padding(.leading, Space.m)
         .padding(.trailing, Space.s)
         .frame(height: StyleChipMetrics.height)
-        .background(Capsule().fill(Sheet.controlFill))
+        .background(ControlSurface(radius: Radius.tile))
     }
 }
 

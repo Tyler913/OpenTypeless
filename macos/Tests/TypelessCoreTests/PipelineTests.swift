@@ -322,6 +322,43 @@ extension PipelineTests {
         #expect(bodies.last?["temperature"] == nil)
     }
 
+    @Test func aConnectionLostMidAnswerIsANetworkError() async throws {
+        // The network goes away after the first token: a failure, not a hang nor a half answer taken for the whole one,
+        // and one that asking again can help (as on Windows).
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [DroppingStream.self]
+        let client = APIClient(endpoint: .openRouter(apiKey: "k"), session: URLSession(configuration: config))
+        do {
+            _ = try await client.polish(transcript: "x", options: PolishOptions(model: "m"))
+            Issue.record("a stream that broke off answered")
+        } catch {
+            let api = APIError.from(error)
+            #expect(api.isRetryable)
+            #expect(api.networkFailure == .connectionLost)
+        }
+    }
+
+    @Test func aTranscriptionWhoseConnectionIsLostIsSentAgain() async throws {
+        // Each chunk's first request finds the connection gone, as after a sleep or a network change: sent again, and
+        // the text is whole.
+        ResettingTranscriptions.attempts = [:]
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [ResettingTranscriptions.self]
+        let client = APIClient(endpoint: .openRouter(apiKey: "test"), session: URLSession(configuration: config))
+        let pipeline = TranscriptionPipeline(
+            client: client, options: .init(model: "m"), policy: RetryPolicy(maxAttempts: 3, baseDelay: 0.01),
+            trimSilence: false, speculate: false
+        )
+        let audio = speech(seconds: 40)
+        pipeline.append(audio)
+        let text = try await pipeline.finish()
+        let counts = text.split(separator: "]").map { Int($0.drop(while: { $0 == "[" || $0 == " " }))! }
+        #expect(counts.reduce(0, +) == audio.count)
+        let attempts = ResettingTranscriptions.lock.withLock { ResettingTranscriptions.attempts }
+        #expect(attempts.count >= 2)
+        #expect(attempts.values.allSatisfy { $0 == 2 })
+    }
+
     @Test func cutOffAnswersAreTruncated() async throws {
         let client = APIClient(endpoint: .openRouter(apiKey: "k"), session: MockOpenRouter.session())
         func polish(_ sse: String) async throws -> APIClient.PolishResult {
@@ -449,5 +486,60 @@ extension PipelineTests {
         }
         let result = try await client.polish(transcript: "original", options: .init(model: "m"))
         #expect(result.text == "partial" && !result.truncated)
+    }
+}
+
+/// A clean-up stream whose connection is lost after its first token.
+final class DroppingStream: URLProtocol {
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func stopLoading() {}
+
+    override func startLoading() {
+        let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil,
+                                       headerFields: ["Content-Type": "text/event-stream"])!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Data("data: {\"choices\":[{\"delta\":{\"content\":\"partial\"}}]}\n\n".utf8))
+        client?.urlProtocol(self, didFailWithError: URLError(.networkConnectionLost))
+    }
+}
+
+/// Answers every chunk with its sample count, after a lost connection on its first try.
+final class ResettingTranscriptions: URLProtocol {
+    nonisolated(unsafe) static var attempts: [String: Int] = [:]
+    static let lock = NSLock()
+
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func stopLoading() {}
+
+    override func startLoading() {
+        var body = request.httpBody ?? Data()
+        if body.isEmpty, let stream = request.httpBodyStream {
+            stream.open()
+            var buffer = [UInt8](repeating: 0, count: 65536)
+            while stream.hasBytesAvailable {
+                let n = stream.read(&buffer, maxLength: buffer.count)
+                if n <= 0 { break }
+                body.append(buffer, count: n)
+            }
+            stream.close()
+        }
+        let json = try! JSONSerialization.jsonObject(with: body) as! [String: Any]
+        let audio = json["input_audio"] as! [String: String]
+        let key = audio["data"]!
+        let attempt = Self.lock.withLock { () -> Int in
+            Self.attempts[key, default: 0] += 1
+            return Self.attempts[key]!
+        }
+        if attempt == 1 {
+            client?.urlProtocol(self, didFailWithError: URLError(.networkConnectionLost))
+            return
+        }
+        let samples = WAV.decodeSamples(Data(base64Encoded: key)!)!
+        let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: try! JSONSerialization.data(withJSONObject: ["text": "[\(samples.count)]"]))
+        client?.urlProtocolDidFinishLoading(self)
     }
 }

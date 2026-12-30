@@ -13,6 +13,10 @@ For run_measurements.py, which times what the apps do around it (WO-208), it doe
 goes out whole and the stream ends right behind the last token, so nothing of the server's is in the numbers. Every
 request is stamped either way, by the clock the apps' own stamps use: when it was all here, when its answer went out,
 and when the last token did.
+
+For the soak (run_measurements.py --soak), `faults` drops chosen requests the way a network that goes away does:
+{"transcription": {3, 9}, "completion": {5}} hangs up on the 3rd and 9th transcription requests without an answer, and
+on the 5th clean-up after its first token. A dictation must still end, with its text or with a clear error.
 """
 import base64
 import io
@@ -83,12 +87,14 @@ def transcribe(samples):
 class Server(ThreadingHTTPServer):
     daemon_threads = True
 
-    def __init__(self, measuring=False):
+    def __init__(self, measuring=False, faults=None):
         super().__init__(("127.0.0.1", 0), Handler)
         self.lock = threading.Lock()
         self.log = []
         self.measuring = measuring
         self.fail_next_transcription = not measuring
+        self.faults = {kind: set(numbers) for kind, numbers in (faults or {}).items()}
+        self.counts = {}
 
     @property
     def base_url(self):
@@ -97,6 +103,12 @@ class Server(ThreadingHTTPServer):
     def record(self, entry):
         with self.lock:
             self.log.append(entry)
+
+    def dropped(self, kind):
+        """Whether this request of `kind` (its number counted from 1) is one `faults` drops."""
+        with self.lock:
+            number = self.counts[kind] = self.counts.get(kind, 0) + 1
+            return number in self.faults.get(kind, ())
 
     def take_failure(self):
         with self.lock:
@@ -182,6 +194,11 @@ class Handler(BaseHTTPRequestHandler):
             return
         entry["seconds"] = len(samples) / SAMPLE_RATE
         entry["model"] = request.get("model")
+        if self.server.dropped("transcription"):
+            # The network went away: no answer, the connection closed.
+            entry["status"] = "dropped"
+            self.close_connection = True
+            return
         if self.server.take_failure():
             entry["status"] = 503
             self.send_json(503, {"error": {"message": "Provider returned error", "code": 503}})
@@ -212,6 +229,12 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "text/event-stream; charset=utf-8")
         self.send_header("Transfer-Encoding", "chunked")
         self.end_headers()
+        if self.server.dropped("completion"):
+            # Gone mid-answer: the first token, then the connection closed without the stream's end.
+            entry["status"] = "dropped"
+            self.write_piece(tokens[0])
+            self.close_connection = True
+            return
         if self.server.measuring:
             for index, token in enumerate(tokens):
                 if index == len(tokens) - 1:

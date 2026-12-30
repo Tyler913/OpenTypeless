@@ -3090,8 +3090,10 @@ class MeasurementChecks(unittest.TestCase):
     def test_both_apps_have_what_is_run(self):
         for path, flags in (("macos/Sources/OpenTypeless/main.swift", ("--measure-dictation", "--runs", "--measure-ui")),
                             ("macos/Sources/OpenTypeless/UIMeasure.swift", ("--measure-idle",)),
+                            ("macos/Sources/OpenTypeless/SoakMeasure.swift", ("--measure-soak", "--soak-runs", "--recording-audio")),
                             ("windows/src/OpenTypeless.Cli/Program.cs", ("--measure-dictation", "--runs")),
-                            ("windows/src/OpenTypeless/Program.cs", ("--measure-ui", "--measure-idle"))):
+                            ("windows/src/OpenTypeless/Program.cs", ("--measure-ui", "--measure-idle", "--measure-soak",
+                                                                     "--soak-runs", "--recording-audio"))):
             source = (ROOT / path).read_text(encoding="utf-8")
             for flag in flags:
                 self.assertIn(f'"{flag}"', source, path)
@@ -3100,6 +3102,66 @@ class MeasurementChecks(unittest.TestCase):
             for key, *_ in (*run_measurements.METRICS[3:], ("first_open",)):
                 self.assertIn(f'"{key}"', source, path)
             self.assertRegex(source, r"(?i)runs = 10\b", path)
+
+
+class SoakChecks(unittest.TestCase):
+    """run_measurements.py --soak: the memory's line, how the dictations ended, and the requests dropped on purpose."""
+
+    @staticmethod
+    def report(**changes):
+        points = [{"dictations": n, "private": 100 + n * 0.02, "working_set": 150.0} for n in range(0, 101, 10)]
+        ended = {"ended": True, "state": "Idle", "status": "Done", "error": None, "text": "a"}
+        report = {"runs": 100, "audio_seconds": 1.3, "seconds": 300, "memory": points,
+                  "outcomes": [dict(ended, number=n) for n in range(101)], "microphone_lost": dict(ended, number=-1)}
+        report.update(changes)
+        return report
+
+    def test_the_slope_is_per_hundred_dictations(self):
+        points = [{"dictations": n, "private": 50 + n * 0.1} for n in range(0, 101, 10)]
+        self.assertAlmostEqual(run_measurements.slope(points, "private"), 10.0)
+        self.assertEqual(run_measurements.slope(points[:1], "private"), 0.0)
+
+    def test_a_flat_line_and_dictations_that_all_ended_are_told_as_such(self):
+        _, notes = run_measurements.read_soak(self.report())
+        self.assertIn("+2.0 MB per 100", notes[0])
+        self.assertIn("✅ flat", notes[0])
+        self.assertIn("✅ every one ended", notes[1])
+        self.assertIn("✅ it ended done", notes[-1])
+
+    def test_a_steep_line_and_a_stuck_dictation_are_pointed_out(self):
+        points = [{"dictations": n, "private": 100 + n * 0.2, "working_set": 150.0} for n in range(0, 101, 10)]
+        outcomes = [{"number": 7, "ended": False, "state": "Processing", "status": "Processing"},
+                    {"number": 8, "ended": True, "state": "Idle", "status": None},
+                    {"number": 9, "ended": True, "state": "Idle", "status": "Recording"}]
+        _, notes = run_measurements.read_soak(self.report(memory=points, outcomes=outcomes))
+        self.assertIn("⚠️ steeper", notes[0])
+        self.assertIn("dictation 7: still processing", notes[1])
+        self.assertIn("dictation 8: no record", notes[1])
+        self.assertIn("dictation 9: its record left recording", notes[1])
+
+    def test_the_provider_hangs_up_on_the_requests_it_was_told_to(self):
+        import http.client
+        body = json.dumps({"stream": True, "messages": [{"role": "user", "content": "<transcript>\nab cd\n</transcript>"}]})
+        with fake_provider.Server(measuring=True, faults={"completion": {2}}) as server:
+            def ask():
+                connection = http.client.HTTPConnection("127.0.0.1", server.server_address[1], timeout=5)
+                connection.request("POST", "/api/v1/chat/completions", body.encode(),
+                                   {"Authorization": f"Bearer {fake_provider.API_KEY}", "Content-Type": "application/json"})
+                return connection.getresponse().read()
+            self.assertIn(b"[DONE]", ask())
+            with self.assertRaises(http.client.IncompleteRead):
+                ask()
+            self.assertIn(b"[DONE]", ask())
+
+    def test_the_soak_has_its_own_step_that_fails_nothing(self):
+        for name in ("macos", "windows"):
+            workflow = (ROOT / f".github/workflows/{name}.yml").read_text(encoding="utf-8")
+            step = workflow[workflow.index("- name: Soak many dictations in a row\n"):]
+            step = step[:step.index("\n\n")]
+            self.assertIn("continue-on-error: true", step)
+            self.assertIn(f"run_measurements.py {name} ", step)
+            self.assertIn("--soak", step)
+        self.assertLess(run_measurements.SOAK_TIMEOUT, 12 * 60)
 
 
 class OnDeviceChecks(unittest.TestCase):

@@ -143,7 +143,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         SystemStatus.shared.refresh()
         PriceStore.shared.refreshIfStale()
         // Measuring on CI's runner (`IdleMeasure`): no login item there.
-        if IdleMeasure.file == nil { LaunchAtLogin.enableByDefaultOnce() }
+        if !SoakMeasure.measuresLaunch { LaunchAtLogin.enableByDefaultOnce() }
         // Speech-to-text on this Mac: the spoken language's model is fetched now if it isn't there yet.
         if settings.speechEngine == .onDevice {
             let language = settings.sttLanguage
@@ -153,7 +153,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         updater.canInstallNow = { [weak self] in self?.controller.state == .idle }
         // Nor an update check, which could install one.
-        if IdleMeasure.file == nil { updater.start() }
+        if !SoakMeasure.measuresLaunch { updater.start() }
         // From a few seconds on, so the launch itself (the first window drawn) isn't reported.
         StallWatch.shared.start()
         // Launching reads every dictation (most of it decoded off the main thread and dropped) and draws the first window:
@@ -179,6 +179,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             IdleMeasure.run(to: file, launch: launch, memory: launchMemory) { [weak self] in
                 self?.settingsWindow.show(page: .home, from: .launch)
             }
+            return
+        }
+        if let file = SoakMeasure.file {
+            SoakMeasure.run(to: file, controller: controller)
             return
         }
 
@@ -228,7 +232,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// dropped on its icon): History offers to transcribe them.
     func application(_ application: NSApplication, open urls: [URL]) {
         // AppKit may take the report's path on the command line for a file to open: nothing is, while measuring.
-        guard IdleMeasure.file == nil else { return }
+        guard !SoakMeasure.measuresLaunch else { return }
         let links = urls.filter { $0.scheme?.lowercased() == AppLink.scheme }
         for url in links {
             if let link = AppLink(url.absoluteString) {

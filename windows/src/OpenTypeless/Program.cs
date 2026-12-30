@@ -20,6 +20,18 @@ public static class Program
     /// </summary>
     public static string? IdleMeasureFile { get; private set; }
 
+    /// <summary>
+    /// <c>OpenTypeless.exe --measure-soak &lt;file.json&gt; [--soak-runs 100] [--recording-audio &lt;long.wav&gt;]</c> launches as
+    /// usual and dictates through the app's own session, recorder, history and capsule, the microphone replaced by
+    /// OPENTYPELESS_TEST_AUDIO (see <c>SoakMeasure</c>).
+    /// </summary>
+    public static string? SoakMeasureFile { get; private set; }
+    public static int SoakRuns { get; private set; } = 100;
+    public static string? SoakRecordingAudio { get; private set; }
+
+    /// <summary>Launched as usual to be measured on CI's runner: no login entry, no update check there.</summary>
+    public static bool MeasuresLaunch => IdleMeasureFile != null || SoakMeasureFile != null;
+
     /// <summary>The exit code of either.</summary>
     internal static int SnapshotExitCode { get; set; }
 
@@ -49,6 +61,12 @@ public static class Program
         if (measure >= 0 && measure + 1 < args.Length) MeasureFile = Path.GetFullPath(args[measure + 1]);
         var idle = Array.IndexOf(args, "--measure-idle");
         if (idle >= 0 && idle + 1 < args.Length) IdleMeasureFile = Path.GetFullPath(args[idle + 1]);
+        var soak = Array.IndexOf(args, "--measure-soak");
+        if (soak >= 0 && soak + 1 < args.Length) SoakMeasureFile = Path.GetFullPath(args[soak + 1]);
+        var soakRuns = Array.IndexOf(args, "--soak-runs");
+        if (soakRuns >= 0 && soakRuns + 1 < args.Length && int.TryParse(args[soakRuns + 1], out var runs) && runs > 0) SoakRuns = runs;
+        var recording = Array.IndexOf(args, "--recording-audio");
+        if (recording >= 0 && recording + 1 < args.Length) SoakRecordingAudio = Path.GetFullPath(args[recording + 1]);
         LaunchedAtLogin = args.Contains("--autostart");
         LaunchLink = Services.LinkProtocol.LinkIn(args);
 

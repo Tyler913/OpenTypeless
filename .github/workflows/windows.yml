@@ -140,8 +140,15 @@ jobs:
           $out = Join-Path $env:RUNNER_TEMP 'measurements\roots.txt'
           dotnet-dump analyze $dump -c 'dumpheap -stat -type OpenTypeless.UI' -c exit | Out-File $out
           foreach ($type in 'OpenTypeless.UI.HomePage', 'OpenTypeless.UI.HistoryPage', 'OpenTypeless.UI.ShortcutPage') {
-            $addresses = dotnet-dump analyze $dump -c "dumpheap -type $type -short" -c exit |
-              Select-String '([0-9a-fA-F]{12,16})\s*$' | ForEach-Object { $_.Matches[0].Groups[1].Value } | Select-Object -First 2
+            # -type matches by substring, so HomePage+<>c's closures came first: the exact type's method table, from
+            # -stat's line whose class name is exactly $type, then that table's objects only.
+            $mt = dotnet-dump analyze $dump -c "dumpheap -stat -type $type" -c exit | ForEach-Object {
+              $fields = $_.Trim() -split '\s+'
+              if ($fields.Count -ge 4 -and $fields[-1] -ceq $type -and $fields[0] -match '^(0x)?[0-9a-fA-F]{8,16}$') { $fields[0] }
+            } | Select-Object -First 1
+            if (-not $mt) { "===== ${type}: no objects" | Out-File $out -Append; continue }
+            $addresses = dotnet-dump analyze $dump -c "dumpheap -mt $mt -short" -c exit |
+              Select-String '^\s*(0x)?([0-9a-fA-F]{12,16})\s*$' | ForEach-Object { $_.Matches[0].Groups[2].Value } | Select-Object -First 2
             foreach ($address in $addresses) {
               "===== $type $address" | Out-File $out -Append
               dotnet-dump analyze $dump -c "gcroot $address" -c exit | Out-File $out -Append

@@ -113,6 +113,8 @@ final class AudioRecorder {
     private let log = Logger(subsystem: "local.opentypeless.app", category: "audio")
     /// Main thread.
     private(set) var isRecording = false
+    /// What stands in for the microphone while OPENTYPELESS_TEST_AUDIO is set (see `TestAudioPlayer`). Main thread.
+    private var testPlayer: TestAudioPlayer?
 
     /// The gain currently applied (for diagnostics).
     var currentGain: Float { lock.withLock { current?.gain.gain } ?? 1 }
@@ -214,6 +216,23 @@ final class AudioRecorder {
 
     func start() throws {
         guard !isRecording else { return }
+        if let path = TestAudioPlayer.path {
+            let player = try TestAudioPlayer(path: path)
+            player.start(onSamples: { [weak self] samples in
+                self?.onSamples?(samples)
+                self?.onLevel?(AudioLevel.rms(samples))
+            }, onLost: { [weak self] in
+                DispatchQueue.main.async {
+                    guard let self, self.testPlayer === player else { return }
+                    self.testPlayer = nil
+                    self.isRecording = false
+                    self.onFailure?(RecorderError.noInput)
+                }
+            })
+            testPlayer = player
+            isRecording = true
+            return
+        }
         guard AudioRecorder.stuck.allowsStart else {
             AppLog.info("audio", "start refused: an earlier start is still stuck")
             throw RecorderError.notResponding
@@ -246,6 +265,11 @@ final class AudioRecorder {
     func stop() {
         guard isRecording else { return }
         isRecording = false
+        if let player = testPlayer {
+            testPlayer = nil
+            player.stop()
+            return
+        }
         openedDeviceUID = nil
         let capture = lock.withLock { () -> Capture? in
             defer { current = nil }
@@ -476,4 +500,86 @@ private final class RunBox<T>: @unchecked Sendable {
     let lock = NSLock()
     var result: Result<T, Error>?
     var abandoned = false
+}
+
+/// Developer aid and CI's soak (`SoakMeasure`): OPENTYPELESS_TEST_AUDIO=<16 kHz mono WAV> stands in for the microphone,
+/// streamed from its start at speaking speed in 40 ms blocks at each recording, then silence, so the whole app can be run
+/// end to end on a Mac without a usable microphone. OPENTYPELESS_TEST_AUDIO_LOST_AFTER=<seconds> makes it go away that far
+/// in, as an unplugged microphone with nothing to go on with does. As on Windows (AudioRecorder.PlayTestAudio).
+final class TestAudioPlayer: @unchecked Sendable {
+    /// Read as each recording starts, so a measurement can change it between two.
+    static var path: String? {
+        guard let value = getenv("OPENTYPELESS_TEST_AUDIO") else { return nil }
+        let path = String(cString: value)
+        return path.isEmpty ? nil : path
+    }
+
+    /// The CPU time (seconds) the last player's thread used in all of its life: what delivering the audio costs.
+    nonisolated(unsafe) static var lastThreadCPU: TimeInterval = 0
+
+    private let samples: [Int16]
+    private let lostAfter: TimeInterval?
+    private let lock = NSLock()
+    private var stopped = false
+    private let done = DispatchSemaphore(value: 0)
+
+    init(path: String) throws {
+        guard let data = FileManager.default.contents(atPath: path), let samples = WAV.decodeSamples(data) else {
+            throw AudioRecorder.RecorderError.noInput
+        }
+        self.samples = samples
+        if let value = getenv("OPENTYPELESS_TEST_AUDIO_LOST_AFTER"), let seconds = Double(String(cString: value)), seconds > 0 {
+            lostAfter = seconds
+        } else {
+            lostAfter = nil
+        }
+    }
+
+    private var isStopped: Bool { lock.withLock { stopped } }
+
+    /// Starts delivering on a thread of its own; `onLost` when the microphone goes away (OPENTYPELESS_TEST_AUDIO_LOST_AFTER).
+    func start(onSamples: @escaping ([Int16]) -> Void, onLost: @escaping () -> Void) {
+        let thread = Thread { [self] in
+            defer {
+                TestAudioPlayer.lastThreadCPU = ThreadCPU.current
+                done.signal()
+            }
+            let block = 640
+            let begun = ProcessInfo.processInfo.systemUptime
+            var sent = 0
+            while !isStopped {
+                Thread.sleep(forTimeInterval: 0.01)
+                let elapsed = ProcessInfo.processInfo.systemUptime - begun
+                if let lostAfter, elapsed >= lostAfter {
+                    onLost()
+                    return
+                }
+                let due = Int(elapsed * Double(AudioFormat.sampleRate))
+                while sent + block <= due {
+                    let first = sent
+                    onSamples((0..<block).map { first + $0 < samples.count ? samples[first + $0] : 0 })
+                    sent += block
+                }
+            }
+        }
+        thread.name = "OpenTypeless test audio"
+        thread.qualityOfService = .userInteractive
+        thread.start()
+    }
+
+    /// Stops it; what it played has been delivered on return.
+    func stop() {
+        lock.withLock { stopped = true }
+        _ = done.wait(timeout: .now() + 2)
+    }
+}
+
+/// The calling thread's CPU time, for the measurements.
+enum ThreadCPU {
+    /// In seconds, user and system; 0 when the kernel doesn't say.
+    static var current: TimeInterval {
+        var time = timespec()
+        guard clock_gettime(CLOCK_THREAD_CPUTIME_ID, &time) == 0 else { return 0 }
+        return TimeInterval(time.tv_sec) + TimeInterval(time.tv_nsec) / 1_000_000_000
+    }
 }

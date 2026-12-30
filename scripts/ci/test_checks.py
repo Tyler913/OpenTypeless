@@ -3090,6 +3090,7 @@ class MeasurementChecks(unittest.TestCase):
     def test_both_apps_have_what_is_run(self):
         for path, flags in (("macos/Sources/OpenTypeless/main.swift", ("--measure-dictation", "--runs", "--measure-ui")),
                             ("macos/Sources/OpenTypeless/UIMeasure.swift", ("--measure-idle",)),
+                            ("macos/Sources/OpenTypeless/SoakMeasure.swift", ("--measure-soak", "--soak-runs", "--recording-audio")),
                             ("windows/src/OpenTypeless.Cli/Program.cs", ("--measure-dictation", "--runs")),
                             ("windows/src/OpenTypeless/Program.cs", ("--measure-ui", "--measure-idle", "--measure-soak",
                                                                      "--soak-runs", "--recording-audio"))):
@@ -3153,7 +3154,7 @@ class SoakChecks(unittest.TestCase):
             self.assertIn(b"[DONE]", ask())
 
     def test_the_soak_has_its_own_step_that_fails_nothing(self):
-        for name in ("windows",):
+        for name in ("macos", "windows"):
             workflow = (ROOT / f".github/workflows/{name}.yml").read_text(encoding="utf-8")
             step = workflow[workflow.index("- name: Soak many dictations in a row\n"):]
             step = step[:step.index("\n\n")]

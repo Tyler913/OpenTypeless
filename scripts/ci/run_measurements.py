@@ -395,8 +395,8 @@ def read_soak(report):
     """The soak's notes: the memory's line, how the dictations ended, the long recording and the lost microphone."""
     notes = []
     points = report["memory"]
-    # macOS gives the physical footprint (`memory`), Windows the private bytes and the working set.
-    keys = [(key, name) for key, name in (("memory", "footprint"), ("private", "private"), ("working_set", "working set"))
+    # macOS gives the physical footprint, Windows the private bytes and the working set.
+    keys = [(key, name) for key, name in (("footprint", "footprint"), ("private", "private"), ("working_set", "working set"))
             if all(key in point for point in points)]
     if len(points) >= 2:
         lines = [f"{name} {points[0][key]:.1f} → {points[-1][key]:.1f} MB, {slope(points, key):+.1f} MB per 100"

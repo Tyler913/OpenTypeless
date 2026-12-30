@@ -427,8 +427,9 @@ struct NoteEditor: View {
     }
 }
 
-/// Examples of clean-up preferences under the field, as chips: clicking one adds its line to the text (on a line of its
-/// own after what's there). One already in the text isn't offered. The same as Windows' `InstructionExamples`.
+/// Examples of clean-up preferences under the field, in one Add an Example menu (4.3: was a row of chips): picking one adds
+/// its line to the text (on a line of its own after what's there). One already in the text isn't offered. The same as
+/// Windows' `InstructionExamples`.
 struct InstructionExamples: View {
     @Binding var text: String
 
@@ -442,25 +443,17 @@ struct InstructionExamples: View {
     var body: some View {
         let offered = Self.examples.filter { !text.contains($0) }
         if !offered.isEmpty {
-            ChipFlow {
+            Menu {
                 ForEach(offered, id: \.self) { example in
-                    Button { add(example) } label: {
-                        HStack(spacing: Space.xs) {
-                            Image(systemName: "plus")
-                                .font(.icon(IconSize.small, weight: .semibold))
-                                .foregroundStyle(.secondary)
-                            Text(example).textStyle(.body).lineLimit(1)
-                        }
-                        .padding(.horizontal, Space.m)
-                        .frame(height: StyleChipMetrics.height)
-                        // 4.3: a small bordered button, not a pill.
-                        .background(ControlSurface(radius: Radius.tile))
-                        .contentShape(RoundedRectangle(cornerRadius: Radius.tile, style: .continuous))
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(L("添加「\(example)」", "Add “\(example)”"))
+                    Button(example) { add(example) }
                 }
+            } label: {
+                Text(L("添加示例", "Add an example"))
             }
+            .menuStyle(.button)
+            .buttonStyle(SheetLinkButtonStyle(glyph: "chevron.down"))
+            .menuIndicator(.hidden)
+            .fixedSize()
         }
     }
 

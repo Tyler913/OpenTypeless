@@ -113,22 +113,14 @@ struct StylePage: View {
         }
     }
 
-    /// The two ways spelling is picked up besides the list (WO-179), on one line under it, or a row each where they don't fit.
+    /// The two ways spelling is picked up besides the list (WO-179): a row each, the switch at the row's end (4.3: side by
+    /// side, the first switch stood mid-line).
     private var spellingRows: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: Space.l) {
-                SpellingSwitch(title: L("从修改中学习", "Learn from corrections"), help: Self.learnHelp, isOn: $settings.learnFromEdits)
-                Spacer(minLength: 0)
-                SpellingSwitch(title: L("参考光标附近的文字拼写名字", "Use text around the cursor to spell names"),
-                               shown: L("参考光标附近的文字", "Use text around the cursor"), help: Self.contextHelp,
-                               isOn: $settings.useCursorContext)
-            }
-            VStack(alignment: .leading, spacing: 0) {
-                CardRow(title: L("从修改中学习", "Learn from corrections"), help: Self.learnHelp, isOn: $settings.learnFromEdits)
-                CardDivider()
-                CardRow(title: L("参考光标附近的文字拼写名字", "Use text around the cursor to spell names"), help: Self.contextHelp,
-                        isOn: $settings.useCursorContext)
-            }
+        VStack(alignment: .leading, spacing: 0) {
+            CardRow(title: L("从修改中学习", "Learn from corrections"), help: Self.learnHelp, isOn: $settings.learnFromEdits)
+            CardDivider()
+            CardRow(title: L("参考光标附近的文字拼写名字", "Use text around the cursor to spell names"), help: Self.contextHelp,
+                    isOn: $settings.useCursorContext)
         }
     }
 
@@ -1475,34 +1467,3 @@ struct SheetPanel<Content: View>: View {
     }
 }
 
-/// A switch right after its words, two of them on a line under the vocabulary. `title` is what search and VoiceOver call it,
-/// `shown` a shorter name for the line.
-private struct SpellingSwitch: View {
-    let title: String
-    var shown: String? = nil
-    let help: String
-    @Binding var isOn: Bool
-    @Environment(\.settingsLanding) private var landing
-    @Environment(\.landingSection) private var section
-    @State private var hovering = false
-
-    private var landsHere: Bool { landing?.anchor.row == title && landing?.anchor.section == section }
-
-    var body: some View {
-        let words = shown ?? title
-        HStack(spacing: Space.s) {
-            Text(words)
-                .textStyle(.rowTitle)
-                .foregroundStyle(Sheet.primary)
-                .lineLimit(1)
-                .fixedSize()
-                .fitProbe(words, .rowTitle)
-            HelpTip(text: help, topic: title, revealed: hovering)
-            RowSwitch(title: title, isOn: $isOn)
-        }
-        .frame(minHeight: RowMetrics.sheetMinHeight)
-        .contentShape(Rectangle())
-        .onHover { self.hovering = $0 }
-        .modifier(LandingTarget(landing: landsHere ? landing : nil, scrollID: SettingsLanding.rowScrollID))
-    }
-}

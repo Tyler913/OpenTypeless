@@ -26,6 +26,7 @@ internal sealed class ModeStrip : UserControl
     public sealed record Cell(string Title, string Glyph, string Keys, string Whole, Action Open, bool IsOff = false);
 
     private readonly Dictionary<string, Button> _buttons = [];
+    private const double OwnNameMost = 240;
 
     public ModeStrip(IReadOnlyList<Cell> cells)
     {
@@ -33,7 +34,8 @@ internal sealed class ModeStrip : UserControl
         var name = Ui.Text("", TextRole.Body);
         var keys = Ui.Text("", TextRole.Caption);
         var widest = cells.Select(cell => Math.Max(TwoLineWidth(name, cell.Title), TwoLineWidth(keys, cell.Keys))).DefaultIfEmpty(0).Max();
-        var strip = new StripPanel(Sheet.PanelInset + widest + Space.XS);
+        // A floor so short names don't make seven slivers, a cap so a long name of one's own is cut, not given the line.
+        var strip = new StripPanel(Math.Max(HomeLayout.StripLeastCell, Sheet.PanelInset + Math.Min(widest, OwnNameMost) + Space.XS));
         foreach (var cell in cells)
         {
             var button = Make(cell);

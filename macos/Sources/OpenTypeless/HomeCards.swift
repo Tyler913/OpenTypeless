@@ -493,7 +493,7 @@ private struct ModeStripCell: View {
             let title = width(item.title, name)
             return max(item.isOwn ? min(ownNameMost, title) : title, width(item.caption, small))
         }.max() ?? 0
-        return Double(Sheet.panelInset + widest + 2 * Space.xs + 2)
+        return max(HomeLayout.stripLeastCell, Double(Sheet.panelInset + widest + 2 * Space.xs + 2))
     }
 }
 

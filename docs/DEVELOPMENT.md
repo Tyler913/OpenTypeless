@@ -98,6 +98,9 @@ Useful command-line modes of the built binary (from `macos/`):
 # 30 dictations of a short recording, a line of JSON each; the settings window and its pages, into a JSON file
 .build/release/OpenTypeless --measure-dictation speech.wav --runs 30
 OPENTYPELESS_SUPPORT_DIR=/path/to/sample-data .build/release/OpenTypeless --measure-ui /tmp/ui.json
+# The launch and the idle app: launched as usual, ready time and memory, then CPU and wakeups over 60 s with no window
+# and 60 s with Settings open; it quits by itself
+OPENTYPELESS_SUPPORT_DIR=/path/to/sample-data .build/release/OpenTypeless --measure-idle /tmp/idle.json
 
 # Evaluate clean-up prompts and models (see eval/README.md)
 .build/debug/OpenTypeless --eval-polish ../eval/polish-holdout.json --model google/gemini-3.8-flash ...
@@ -133,6 +136,7 @@ OpenTypeless.Cli --transcribe-file speech.m4a --chunks-only
 # 30 dictations of a short recording, a line of JSON each; the settings window and its pages, into a JSON file
 OpenTypeless.Cli --measure-dictation speech.wav --runs 30
 OpenTypeless.exe --measure-ui C:\temp\ui.json   # with OPENTYPELESS_DATA_DIR pointing at sample data
+OpenTypeless.exe --measure-idle C:\temp\idle.json   # the launch and the idle app, as on macOS; quits by itself
 
 # Evaluate clean-up prompts and models (see eval/README.md)
 OpenTypeless.Cli --eval-polish ..\eval\polish-holdout.json --models google/gemini-3.8-flash --out ...

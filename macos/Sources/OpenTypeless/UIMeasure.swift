@@ -39,6 +39,9 @@ enum UIMeasure {
         // The memory the app holds (MB, Activity Monitor's count): with no window yet, the 5,000 dictations read.
         UISnapshots.pumpEvents(for: 1)
         let idle = MemoryUse.megabytes ?? 0
+        // Taken here, before any window, as Windows takes it: it was taken after the first opening, so "0 idle" read the
+        // window's memory too (68 MB against memory.idle's 40).
+        let beforeWindow = MemoryUse.snapshot
         var inactive = 0
         /// Opens the window on Home, as the menu-bar panel's Settings does once the app is active.
         func open() throws -> Double {
@@ -51,7 +54,7 @@ enum UIMeasure {
         // The first opening makes the window and is what warms the rest up; it's told too, without a budget.
         let first = try autoreleasepool { try open() }
         // What each page adds, the first time it's seen (the first run), and what the release leaves.
-        var steps: [String: [String: Double]] = ["0 idle": MemoryUse.snapshot, "1 home": MemoryUse.snapshot]
+        var steps: [String: [String: Double]] = ["0 idle": beforeWindow, "1 home": MemoryUse.snapshot]
         var settings: [Double] = [], words: [Double] = [], keystroke: [Double] = [], history: [Double] = []
         var modes: [Double] = []
         for run in 0...runs { try autoreleasepool {
@@ -136,6 +139,8 @@ enum UIMeasure {
         UISnapshots.pumpEvents(for: 2)
         let released = MemoryUse.megabytes ?? 0
         steps["5 released"] = MemoryUse.snapshot
+        // What holds the memory the released window leaves over the idle app's: the regions by kind, in vmmap.txt.
+        regions(next: file)
         // Whether the window itself was freed: if something still holds it, so is all it drew.
         let freed = made == nil
         let rebuilt = try autoreleasepool { try open() }
@@ -205,6 +210,18 @@ enum UIMeasure {
             roots += "== \(name) \(address)\n" + tool("/usr/bin/leaks", ["--traceTree=\(address)", pid], to: nil) + "\n"
         }
         try? roots.write(to: folder.appendingPathComponent("roots.txt"), atomically: true, encoding: .utf8)
+    }
+
+    /// The memory's regions by kind (`vmmap --summary`: MALLOC, IOSurface, CoreAnimation, __DATA, CG image) and the
+    /// footprint's own account of them (`footprint`, where the runner has it), in vmmap.txt beside the report. Best effort.
+    private static func regions(next file: URL) {
+        let pid = String(ProcessInfo.processInfo.processIdentifier)
+        var text = "== at the released state: memory \(MemoryUse.megabytes ?? 0) MB\n\n== vmmap --summary\n"
+        text += tool("/usr/bin/vmmap", ["--summary", pid], to: nil)
+        text += "\n\n== footprint\n"
+        text += FileManager.default.isExecutableFile(atPath: "/usr/bin/footprint")
+            ? tool("/usr/bin/footprint", [pid], to: nil) : "/usr/bin/footprint isn't on this runner\n"
+        try? text.write(to: file.deletingLastPathComponent().appendingPathComponent("vmmap.txt"), atomically: true, encoding: .utf8)
     }
 
     /// Runs a tool on this process, at most 40 s; its output, also written to `file` if given.
@@ -298,5 +315,98 @@ enum UIMeasure {
         guard let editor = field.currentEditor() as? NSTextView else { throw Failure("the find field doesn't take the focus") }
         editor.insertText(text, replacementRange: NSRange(location: 0, length: (editor.string as NSString).length))
         guard editor.string == text else { throw Failure("the find field holds “\(editor.string)” instead of “\(text)”") }
+    }
+}
+
+/// `OpenTypeless --measure-idle <file.json>` launches the app as usual, with its status item, key tap, stall watch and the
+/// rest, and measures what it costs while nobody uses it: how long the launch took and what it left in memory, then the CPU
+/// time and the wakeups over `seconds` in the background with no window, and the same again with the settings window open
+/// on Home. Nothing that reaches past the run is done (no login item, no update check, no permission asked). The report is
+/// read by `scripts/ci/run_measurements.py`, as Windows' `IdleMeasure`.
+enum IdleMeasure {
+    /// The report's path, when the app was launched to measure.
+    static let file: String? = {
+        let arguments = CommandLine.arguments
+        guard let index = arguments.firstIndex(of: "--measure-idle"), arguments.count > index + 1 else { return nil }
+        return arguments[index + 1]
+    }()
+    /// How long each idle stretch is measured.
+    static let seconds: TimeInterval = 60
+    /// How long after the history is read in, or the window opened, before the measuring starts.
+    static let settle: TimeInterval = 15
+
+    /// What the process has used so far: its CPU time (user and system, seconds) and how often it woke the processor, by
+    /// an interrupt (timers included) and out of the package's idle state.
+    struct Usage {
+        let cpu: TimeInterval
+        let interruptWakeups: UInt64
+        let idleWakeups: UInt64
+
+        static var now: Usage {
+            var usage = rusage()
+            _ = getrusage(RUSAGE_SELF, &usage)
+            func seconds(_ time: timeval) -> TimeInterval { TimeInterval(time.tv_sec) + TimeInterval(time.tv_usec) / 1_000_000 }
+            var power = task_power_info_data_t()
+            var count = mach_msg_type_number_t(MemoryLayout<task_power_info_data_t>.size / MemoryLayout<integer_t>.size)
+            let result = withUnsafeMutablePointer(to: &power) {
+                $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
+                    task_info(mach_task_self_, task_flavor_t(TASK_POWER_INFO), $0, &count)
+                }
+            }
+            let known = result == KERN_SUCCESS
+            return Usage(cpu: seconds(usage.ru_utime) + seconds(usage.ru_stime),
+                         interruptWakeups: known ? power.task_interrupt_wakeups : 0,
+                         idleWakeups: known ? power.task_platform_idle_wakeups : 0)
+        }
+    }
+
+    /// How long ago the process started, by the kernel's account (seconds); nil if it doesn't say.
+    static var sinceProcessStart: TimeInterval? {
+        var info = kinfo_proc()
+        var size = MemoryLayout<kinfo_proc>.stride
+        var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, getpid()]
+        guard sysctl(&mib, u_int(mib.count), &info, &size, nil, 0) == 0, size > 0 else { return nil }
+        let start = info.kp_proc.p_un.__p_starttime
+        let started = TimeInterval(start.tv_sec) + TimeInterval(start.tv_usec) / 1_000_000
+        return Date().timeIntervalSince1970 - started
+    }
+
+    /// Measures, from the moment the launch was done (`launch`, seconds since the process started; `memory`, MB then),
+    /// and ends the app. `openSettings` opens the settings window on Home.
+    @MainActor static func run(to file: String, launch: TimeInterval?, memory: Double?, openSettings: @escaping @MainActor () -> Void) {
+        Task { @MainActor in
+            var report: [String: Any] = [:]
+            if let launch { report["launch_ms"] = launch * 1000 }
+            if let memory { report["launch_memory"] = memory }
+            while !HistoryStore.shared.isLoaded { try? await Task.sleep(nanoseconds: 100_000_000) }
+            try? await Task.sleep(nanoseconds: UInt64(settle * 1_000_000_000))
+            report["background"] = await stretch()
+            openSettings()
+            try? await Task.sleep(nanoseconds: UInt64(settle * 1_000_000_000))
+            report["settings_open"] = await stretch()
+            report["history"] = HistoryStore.shared.records.count
+            do {
+                try JSONSerialization.data(withJSONObject: report, options: [.sortedKeys]).write(to: URL(fileURLWithPath: file))
+                exit(0)
+            } catch {
+                fputs("measuring the idle app failed: \(error.localizedDescription)\n", stderr)
+                exit(1)
+            }
+        }
+    }
+
+    /// `seconds` of doing nothing: the CPU time and the wakeups they took, and the memory at their end.
+    @MainActor private static func stretch() async -> [String: Double] {
+        let before = Usage.now
+        let start = ProcessInfo.processInfo.systemUptime
+        try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
+        let after = Usage.now
+        return [
+            "seconds": ProcessInfo.processInfo.systemUptime - start,
+            "cpu_seconds": after.cpu - before.cpu,
+            "interrupt_wakeups": Double(after.interruptWakeups &- before.interruptWakeups),
+            "idle_wakeups": Double(after.idleWakeups &- before.idleWakeups),
+            "memory": MemoryUse.megabytes ?? 0,
+        ]
     }
 }

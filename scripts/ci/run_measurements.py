@@ -3,7 +3,7 @@
 
     run_measurements.py <macos | windows> <app executable> <output dir> [--cli OpenTypeless.Cli.exe]
 
-Two runs of the release build that ships. Nothing leaves the runner and no API key is spent.
+Three runs of the release build that ships. Nothing leaves the runner and no API key is spent.
 
 - `--measure-dictation` (the macOS binary, or Windows' OpenTypeless.Cli.exe): RUNS dictations of 1.3 s of synthetic
   speech through the app's own pipeline (DictationBench), against the local fake provider. From letting go of the key to
@@ -13,6 +13,9 @@ Two runs of the release build that ships. Nothing leaves the runner and no API k
   of the same machine. Not in it: the microphone, the 100 ms it's left open after the release, the capsule, the paste.
 - `--measure-ui` (the app itself, UIMeasure): its settings window with 1,000 words and 5,000 dictations: opening Settings,
   Words and History, and a keystroke in Words' find field. Ten times each after one to warm up.
+- `--measure-idle` (the app itself, launched as usual, IdleMeasure): how long from the process's start until it's ready
+  for the hotkey and its memory then, then the CPU time (and on macOS the wakeups) over 60 s in the background with no
+  window and 60 s with Settings open on Home. Told, without a budget.
 
 The table goes to the job's summary; `measurements.json` in the output folder has every number. The budgets are in
 measure-budgets.json. A number over its target is only told. The fence, 25 % over what the runners were measured to take,
@@ -43,7 +46,9 @@ WORDS = 1000
 DICTATIONS = 5000
 # Together with the seeding they keep the step under the three minutes it may add to a job, a hang included.
 DICTATION_TIMEOUT = 90
-UI_TIMEOUT = 150
+UI_TIMEOUT = 180
+# The launch, then 60 s in the background and 60 s with Settings open, each after 15 s to settle.
+IDLE_TIMEOUT = 240
 # The fence: this much over what was measured, and never so little that the clock and a busy runner decide.
 FENCE = 1.25
 FENCE_LEAST_MS = 5
@@ -66,6 +71,7 @@ METRICS = (
 INFORMATION = (
     ("transcript_to_clean_up", "Transcript in → clean-up request sent"),
     ("first_open", "The first opening of Settings, its window made"),
+    ("launch", "Launch: the process started → ready for the hotkey"),
 )
 
 
@@ -191,11 +197,20 @@ def ui_settings():
 
 
 def measure_ui(executable, output, data):
+    return read_ui(launch(executable, output, data, "--measure-ui", "ui", UI_TIMEOUT))
+
+
+def measure_idle(executable, output, data):
+    return read_idle(launch(executable, output, data, "--measure-idle", "idle", IDLE_TIMEOUT))
+
+
+def launch(executable, output, data, flag, name, timeout):
+    """Runs the app with `flag` on 1,000 words and 5,000 dictations; the report it wrote (`name`.json, kept)."""
     seed(data)
-    file = output / "ui.json"
+    file = output / f"{name}.json"
     file.unlink(missing_ok=True)
     values = ui_settings()
-    arguments = [str(executable), "--measure-ui", str(file)]
+    arguments = [str(executable), flag, str(file)]
     env = dict(os.environ, OPENTYPELESS_DATA_DIR=str(data), OPENTYPELESS_SUPPORT_DIR=str(data),
                OPENROUTER_API_KEY=fake_provider.API_KEY)
     if executable.suffix.lower() == ".exe":
@@ -204,14 +219,48 @@ def measure_ui(executable, output, data):
         for key, value in values.items():
             arguments += [f"-{key}", run_dictation.plist(value)]
     try:
-        run(arguments, env, UI_TIMEOUT, output, "ui")
+        run(arguments, env, timeout, output, name)
     except RuntimeError as error:
         # The Windows app has no console: what went wrong is in a file.
         told = Path(f"{file}.error.txt")
         if told.exists():
             raise RuntimeError(f"{error} — {told.read_text(encoding='utf-8').splitlines()[0]}") from error
         raise
-    return read_ui(json.loads(file.read_text(encoding="utf-8")))
+    return json.loads(file.read_text(encoding="utf-8"))
+
+
+def read_idle(report):
+    """The launch's time, as a number told without a budget, and what the idle app cost, as notes. macOS gives the memory
+    as one number and its wakeups too; Windows the working set and the private bytes, and no wakeups."""
+    if report["history"] != DICTATIONS:
+        raise ValueError(f"the app had {report['history']} dictations, not {DICTATIONS}")
+    times, notes = {}, []
+    if "launch_ms" in report:
+        times["launch"] = [report["launch_ms"]]
+        memory = report.get("launch_memory")
+        notes.append(f"Launch: ready for the hotkey {report['launch_ms']:.0f} ms after the process started"
+                     + (f", memory {told_memory(memory)}." if memory is not None else "."))
+    for key, name in (("background", "in the background, no window"), ("settings_open", "with Settings open on Home")):
+        if stretch := report.get(key):
+            notes.append(idle_note(name, stretch))
+    return times, notes
+
+
+def told_memory(value):
+    if isinstance(value, dict):
+        return f"{value['working_set']:.1f} MB working set, {value['private']:.1f} MB private"
+    return f"{value:.1f} MB"
+
+
+def idle_note(name, stretch):
+    """`Idle 60 s in the background, no window: 0.120 s of CPU (0.20 %), 310 wakeups (5.2/s), 12 out of idle; memory 41.0 MB.`"""
+    seconds = stretch["seconds"]
+    line = f"Idle {seconds:.0f} s {name}: {stretch['cpu_seconds']:.3f} s of CPU ({100 * stretch['cpu_seconds'] / seconds:.2f} %)"
+    if "interrupt_wakeups" in stretch:
+        line += (f", {stretch['interrupt_wakeups']:.0f} wakeups ({stretch['interrupt_wakeups'] / seconds:.1f}/s), "
+                 f"{stretch['idle_wakeups']:.0f} out of idle")
+    memory = stretch["memory"] if "memory" in stretch else {"working_set": stretch["working_set"], "private": stretch["private"]}
+    return line + f"; memory {told_memory(memory)}."
 
 
 def read_ui(report):
@@ -250,10 +299,7 @@ def memory_note(memory, reopen=None):
     """The app's memory with 5,000 dictations: before Settings opens, open, closed and kept, and once the closed window is
     released. macOS gives one number per moment (the physical footprint, as Activity Monitor), Windows two (the working
     set, as Task Manager, and the private bytes)."""
-    def told(value):
-        if isinstance(value, dict):
-            return f"{value['working_set']:.1f} MB working set, {value['private']:.1f} MB private"
-        return f"{value:.1f} MB"
+    told = told_memory
     moments = (("idle", "no window yet"), ("open", "Settings open"), ("closed", "closed, kept"), ("released", "released"))
     line = "Memory: " + "; ".join(f"{name} {told(memory[key])}" for key, name in moments if key in memory) + "."
     if reopen is not None:
@@ -364,6 +410,7 @@ def main():
         times, notes, problems = measure((
             ("The dictation", lambda: measure_dictation((args.cli or args.executable).resolve(strict=True), output, data / "dictation")),
             ("The windows", lambda: measure_ui(args.executable.resolve(strict=True), output, data / "windows")),
+            ("The idle app", lambda: measure_idle(args.executable.resolve(strict=True), output, data / "idle")),
         ))
     if not report(args.platform, times, notes, problems, budgets, output):
         raise SystemExit(1)

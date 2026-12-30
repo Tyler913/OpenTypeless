@@ -288,3 +288,84 @@ internal static class UIMeasure
         }
     }
 }
+
+/// <summary>
+/// <c>OpenTypeless.exe --measure-idle &lt;file.json&gt;</c> launches the app as usual, with its tray icon, keyboard hook,
+/// stall watch and the rest, and measures what it costs while nobody uses it: how long the launch took and what it left in
+/// memory, then the CPU time over <see cref="Seconds"/> in the background with no window, and the same again with the
+/// settings window open on Home. Nothing that reaches past the run is done (no login entry, no update check). The report
+/// is read by <c>scripts/ci/run_measurements.py</c>, as macOS' <c>IdleMeasure</c>.
+/// </summary>
+internal static class IdleMeasure
+{
+    /// <summary>How long each idle stretch is measured.</summary>
+    private static readonly TimeSpan Seconds = TimeSpan.FromSeconds(60);
+    /// <summary>How long after the history is read in, or the window opened, before the measuring starts.</summary>
+    private static readonly TimeSpan Settle = TimeSpan.FromSeconds(15);
+
+    /// <summary>How long ago the process started, by Windows' account.</summary>
+    public static TimeSpan SinceProcessStart()
+    {
+        using var process = Process.GetCurrentProcess();
+        return DateTime.Now - process.StartTime;
+    }
+
+    /// <summary>The CPU time (user and kernel) the process has used so far.</summary>
+    private static TimeSpan Cpu()
+    {
+        using var process = Process.GetCurrentProcess();
+        return process.TotalProcessorTime;
+    }
+
+    /// <summary>Measures from the moment the launch was done, and ends the app with <paramref name="quit"/>.</summary>
+    public static async Task Run(string file, TimeSpan launch, (double WorkingSet, double Private) memory, Action openSettings,
+                                 Action quit)
+    {
+        try
+        {
+            var loaded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            HistoryStore.Shared.WhenLoaded(() => loaded.TrySetResult());
+            await loaded.Task.WaitAsync(TimeSpan.FromSeconds(30));
+            await Task.Delay(Settle);
+            var background = await Stretch();
+            openSettings();
+            await Task.Delay(Settle);
+            var open = await Stretch();
+            var report = new Dictionary<string, object>
+            {
+                ["launch_ms"] = launch.TotalMilliseconds,
+                ["launch_memory"] = new Dictionary<string, double> { ["working_set"] = memory.WorkingSet, ["private"] = memory.Private },
+                ["background"] = background,
+                ["settings_open"] = open,
+                ["history"] = HistoryStore.Shared.Records.Count,
+            };
+            await File.WriteAllTextAsync(file, JsonSerializer.Serialize(report));
+        }
+        catch (Exception error)
+        {
+            Program.SnapshotExitCode = 1;
+            await File.WriteAllTextAsync(file + ".error.txt", error.ToString());
+        }
+        finally
+        {
+            quit();
+        }
+    }
+
+    /// <summary><see cref="Seconds"/> of doing nothing: the CPU time they took, and the memory at their end.</summary>
+    private static async Task<Dictionary<string, double>> Stretch()
+    {
+        var before = Cpu();
+        var start = Stopwatch.GetTimestamp();
+        await Task.Delay(Seconds);
+        var cpu = Cpu() - before;
+        var (workingSet, privateBytes) = MemoryUse.Now();
+        return new()
+        {
+            ["seconds"] = Stopwatch.GetElapsedTime(start).TotalSeconds,
+            ["cpu_seconds"] = cpu.TotalSeconds,
+            ["working_set"] = workingSet,
+            ["private"] = privateBytes,
+        };
+    }
+}

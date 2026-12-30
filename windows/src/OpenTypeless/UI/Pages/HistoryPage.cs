@@ -760,8 +760,9 @@ public sealed class HistoryPage : PageBase
             MinHeight = ChipHeight,
             MinWidth = 0,
             Padding = new Thickness(Space.M, 0, Space.M, 0),
-            CornerRadius = new CornerRadius(ChipHeight / 2),
-            BorderThickness = new Thickness(0),
+            CornerRadius = new CornerRadius(Radius.Tile),
+            BorderThickness = new Thickness(1),
+            BorderBrush = Sheet.PanelBorderBrush,
             Background = selected ? Sheet.PrimaryBrush : Sheet.ControlFillBrush,
             VerticalContentAlignment = VerticalAlignment.Center,
         };

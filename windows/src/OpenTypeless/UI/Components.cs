@@ -321,10 +321,9 @@ public sealed class Chord : UserControl
 }
 
 /// <summary>
-/// A letter tile for something with no icon of its own (a provider, an app without one): its first letter or two on a hue
-/// from the eight monogram hues (<see cref="Hue.Monograms"/>), picked by <see cref="Hue(string)"/> from a stable id so a
-/// provider keeps its colour; or, with no hue, the neutral <see cref="Brand.Tile"/> fill with the letter in the secondary
-/// text colour (the look rows had before round 9). Narrator skips it: the name is beside it.
+/// A letter tile for something with no icon of its own (a provider, an app without one): its first letter or two in ink on
+/// the neutral <see cref="Brand.Tile"/> fill (4.3; the coloured hues read as generated). Narrator skips it: the name is
+/// beside it.
 /// </summary>
 public static class Monogram
 {
@@ -349,18 +348,11 @@ public static class Monogram
             CornerRadius = new CornerRadius(Radius.Tile),
             Child = letter,
         };
-        if (hue is { } rgb && !Brand.HighContrast)
-        {
-            tile.Background = new SolidColorBrush(Brand.Rgb(rgb));
-            letter.Foreground = new SolidColorBrush(Colors.White);
-        }
-        else
-        {
-            letter.Foreground = Ui.Secondary;
-            // The neutral fill follows the theme, as a chip's does.
-            tile.Loaded += (_, _) => tile.Background = Brand.TileBrush(Brand.ThemeOf(tile));
-            tile.ActualThemeChanged += (_, _) => tile.Background = Brand.TileBrush(Brand.ThemeOf(tile));
-        }
+        // 4.3: neutral always, a grey tile with the letter in ink; `hue` is kept for callers but no longer drawn.
+        letter.Foreground = Sheet.PrimaryBrush;
+        // The neutral fill follows the theme, as a chip's does.
+        tile.Loaded += (_, _) => tile.Background = Brand.TileBrush(Brand.ThemeOf(tile));
+        tile.ActualThemeChanged += (_, _) => tile.Background = Brand.TileBrush(Brand.ThemeOf(tile));
         AutomationProperties.SetAccessibilityView(tile, AccessibilityView.Raw);
         return tile;
     }
@@ -418,7 +410,7 @@ public sealed class MetaChip : UserControl
         var chip = new Border
         {
             Height = ChipHeight,
-            CornerRadius = new CornerRadius(ChipHeight / 2),
+            CornerRadius = new CornerRadius(Radius.Tile),
             Padding = new Thickness(Space.S, 0, Space.S, 0),
             VerticalAlignment = VerticalAlignment.Center,
             Child = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.XS, Children = { _icon, _text } },

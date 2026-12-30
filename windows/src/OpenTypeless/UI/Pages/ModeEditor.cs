@@ -396,7 +396,9 @@ internal sealed class ModeEditor : UserControl
         return new Border
         {
             Background = Sheet.ControlFillBrush,
-            CornerRadius = new CornerRadius(Sheet.ControlHeight / 2),
+            BorderBrush = Sheet.PanelBorderBrush,
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(Radius.Tile),
             Height = Sheet.ControlHeight,
             Padding = new Thickness(Space.M, 0, Space.S, 0),
             Child = content,

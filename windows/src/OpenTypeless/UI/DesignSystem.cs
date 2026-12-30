@@ -300,7 +300,7 @@ public static class Sheet
 
     /// <summary>
     /// The system controls' own brushes re-keyed to the sheet's (WinUI's lightweight styling), for a sheet page's
-    /// resources: buttons and pop-ups filled with <see cref="ControlFill"/> and no border, fields the same, the text in
+    /// resources: buttons and pop-ups filled with <see cref="ControlFill"/> inside a <see cref="PanelBorder"/> hairline, fields the same, the text in
     /// <see cref="Primary"/> and their placeholders in <see cref="Secondary"/>, and a message bar (InfoBar) flat, a hairline box with no fill. Controls with a style of
     /// their own (the accent button) keep it. Null in high contrast, which keeps the system's colours.
     /// </summary>
@@ -322,11 +322,12 @@ public static class Sheet
             Set(Of(ControlFillHover), "ButtonBackgroundPointerOver", "ButtonBackgroundPressed", "ComboBoxBackgroundPointerOver",
                 "ComboBoxBackgroundPressed", "TextControlBackgroundPointerOver", "ToggleButtonBackgroundPointerOver",
                 "ToggleButtonBackgroundPressed");
-            Set(clear, "ButtonBorderBrush", "ButtonBorderBrushPointerOver", "ButtonBorderBrushPressed", "ButtonBorderBrushDisabled",
+            // 4.3: controls keep a 1 px hairline round their fill (as macOS' ControlSurface), not a bare filled pill.
+            Set(Of(PanelBorder), "ButtonBorderBrush", "ButtonBorderBrushPointerOver", "ButtonBorderBrushPressed", "ButtonBorderBrushDisabled",
                 "ComboBoxBorderBrush", "ComboBoxBorderBrushPointerOver", "ComboBoxBorderBrushPressed", "ComboBoxBorderBrushFocused",
                 "TextControlBorderBrush", "TextControlBorderBrushPointerOver", "ToggleButtonBorderBrush",
-                "ToggleButtonBorderBrushPointerOver", "ToggleButtonBorderBrushPressed",
-                "InfoBarErrorSeverityBackgroundBrush", "InfoBarWarningSeverityBackgroundBrush",
+                "ToggleButtonBorderBrushPointerOver", "ToggleButtonBorderBrushPressed");
+            Set(clear, "InfoBarErrorSeverityBackgroundBrush", "InfoBarWarningSeverityBackgroundBrush",
                 "InfoBarSuccessSeverityBackgroundBrush", "InfoBarInformationalSeverityBackgroundBrush");
             Set(Of(Primary), "ButtonForeground", "ButtonForegroundPointerOver", "ButtonForegroundPressed", "ComboBoxForeground",
                 "ComboBoxForegroundPointerOver", "ComboBoxForegroundPressed", "ComboBoxForegroundFocused", "ToggleButtonForeground",
@@ -352,7 +353,7 @@ public static class Sheet
         return resources;
     }
 
-    /// <summary>App.xaml's switch for a sheet (28 × 16, the calm green when on); null in high contrast, which keeps the system's.</summary>
+    /// <summary>App.xaml's switch for a sheet (36 × 20, ink when on); null in high contrast, which keeps the system's.</summary>
     public static Style? SwitchStyle => Brand.HighContrast ? null : Palette.Resource<Style?>("SheetToggleSwitchStyle", null);
 
     /// <summary>
@@ -481,6 +482,8 @@ public static class Sheet
         return new Border
         {
             Background = ControlFillBrush,
+            BorderBrush = PanelBorderBrush,
+            BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(ControlRadius),
             Padding = new Thickness(0, 0, Space.M, 0),
             VerticalAlignment = VerticalAlignment.Center,
@@ -569,6 +572,8 @@ public static class Sheet
         return new Border
         {
             Background = ControlFillBrush,
+            BorderBrush = PanelBorderBrush,
+            BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(ControlRadius),
             Height = ControlHeight,
             MinWidth = width,
@@ -1317,7 +1322,7 @@ public sealed class VoiceBars : UserControl
 
 /// <summary>
 /// A grouped container with a hairline border: Windows 11's card fill and stroke, with the app's card corners (WO-32,
-/// <see cref="OpenTypeless.UI.Radius.Group"/>, the same 12 as macOS), so a section's card, Home's and History's match.
+/// <see cref="OpenTypeless.UI.Radius.Group"/>, the same 6 as macOS), so a section's card, Home's and History's match.
 /// </summary>
 public static class Card
 {

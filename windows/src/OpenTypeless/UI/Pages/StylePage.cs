@@ -1464,10 +1464,11 @@ public sealed class StylePage : PageBase
                 Height = SnippetRow.ChipHeight,
                 MinHeight = 0,
                 Padding = new Thickness(Space.M, 0, Space.M, 0),
-                CornerRadius = new CornerRadius(SnippetRow.ChipHeight / 2),
-                BorderThickness = new Thickness(0),
+                CornerRadius = new CornerRadius(Radius.Tile),
+                BorderThickness = new Thickness(1),
+                BorderBrush = Sheet.PanelBorderBrush,
             };
-            // The sheet's control fill (round 11), as its buttons and fields.
+            // 4.3: a small bordered button, not a pill.
             chip.Background = Sheet.ControlFillBrush;
             Ui.Label(chip, L($"添加「{example}」", $"Add “{example}”"));
             chip.Click += (_, _) =>

@@ -345,7 +345,9 @@ internal sealed class SnippetRow : Grid
         var chip = new Border
         {
             Background = Sheet.ControlFillBrush,
-            CornerRadius = new CornerRadius(ChipHeight / 2),
+            BorderBrush = Sheet.PanelBorderBrush,
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(Radius.Tile),
             Height = ChipHeight,
             Padding = new Thickness(Space.M, 0, Space.M, 0),
             VerticalAlignment = VerticalAlignment.Center,

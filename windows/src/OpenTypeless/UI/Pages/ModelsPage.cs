@@ -1120,8 +1120,8 @@ internal sealed class ModelChip : UserControl
 }
 
 /// <summary>
-/// A choice of a few options as segments, as macOS draws a segmented control (round 9b): the options side by side on
-/// the neutral tile, the chosen one raised on the card's fill and stroke. For Engine and Clean up with AI, which a
+/// A choice of a few options as segments, as macOS draws a segmented control (4.3): the options side by side in one
+/// bordered group, the chosen one a plain selection fill. For Engine and Clean up with AI, which a
 /// drop-down and a SelectorBar drew as a list and as the page's tabs. Each segment is a button; Narrator hears which is
 /// chosen as its status.
 /// </summary>
@@ -1148,7 +1148,7 @@ internal sealed class SegmentedChoice : UserControl
     public SegmentedChoice(IReadOnlyList<string> labels, int selected, string name)
     {
         _selected = selected;
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2 };
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 0 };
         for (var i = 0; i < labels.Count; i++)
         {
             var index = i;
@@ -1157,8 +1157,9 @@ internal sealed class SegmentedChoice : UserControl
                 Content = labels[i],
                 MinWidth = 0,
                 MinHeight = 0,
-                Padding = new Thickness(Space.M, 2, Space.M, 2),
-                CornerRadius = new CornerRadius(Radius.Control),
+                Padding = new Thickness(Space.M, 4, Space.M, 4),
+                CornerRadius = new CornerRadius(0),
+                BorderThickness = new Thickness(0),
             };
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(segment, labels[i]);
             segment.Click += (_, _) =>
@@ -1171,17 +1172,19 @@ internal sealed class SegmentedChoice : UserControl
             _segments.Add(segment);
             row.Children.Add(segment);
         }
-        // On the sheet's control fill (round 11 §2), the chosen segment raised on the card's fill and stroke.
+        // 4.3: one flat bordered group on the control fill, the chosen segment a plain fill (no pill inside the pill).
         var track = new Border
         {
-            Padding = new Thickness(2),
             CornerRadius = new CornerRadius(Sheet.ControlRadius),
+            BorderBrush = Sheet.PanelBorderBrush,
+            BorderThickness = new Thickness(1),
             Background = Sheet.ControlFillBrush,
             VerticalAlignment = VerticalAlignment.Center,
             Child = row,
         };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(this, name);
         Content = track;
+        ActualThemeChanged += (_, _) => Apply();
         Apply();
     }
 
@@ -1191,9 +1194,7 @@ internal sealed class SegmentedChoice : UserControl
         {
             var segment = _segments[i];
             var chosen = i == _selected;
-            segment.Background = chosen ? Palette.Theme("CardBackgroundFillColorDefaultBrush") : new SolidColorBrush(Microsoft.UI.Colors.Transparent);
-            segment.BorderBrush = chosen ? Palette.Theme("CardStrokeColorDefaultBrush") : new SolidColorBrush(Microsoft.UI.Colors.Transparent);
-            segment.BorderThickness = new Thickness(1);
+            segment.Background = chosen ? Brand.SelectionBrush(Brand.ThemeOf(this)) : new SolidColorBrush(Microsoft.UI.Colors.Transparent);
             segment.Foreground = chosen ? Ui.Primary : Ui.Secondary;
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetItemStatus(segment, chosen ? L("已选择", "Selected") : "");
         }

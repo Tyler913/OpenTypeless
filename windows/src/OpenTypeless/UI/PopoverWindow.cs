@@ -822,7 +822,7 @@ public sealed class PopoverWindow : Window
             HorizontalAlignment = HorizontalAlignment.Left,
             Children = { icon, Centered(Ui.Text(title, TextRole.Body)) },
         };
-        var row = new PanelSegmentRow { Side = Space.S, Spacing = 2 };
+        var row = new PanelSegmentRow { Side = Space.S, Spacing = 0 };
         var chosen = _settings.PolishStrength;
         foreach (var option in PolishStrengths.All)
         {
@@ -833,13 +833,12 @@ public sealed class PopoverWindow : Window
                 Content = Ui.Text(option.DisplayName(), TextRole.Detail),
                 MinWidth = 0,
                 MinHeight = 0,
-                Height = Sheet.ControlHeight - 4,
+                Height = Sheet.ControlHeight - 2,
                 Padding = new Thickness(0),
                 HorizontalAlignment = HorizontalAlignment.Stretch,
-                CornerRadius = new CornerRadius(Radius.Control),
-                Background = on ? Palette.Theme("CardBackgroundFillColorDefaultBrush") : new SolidColorBrush(Microsoft.UI.Colors.Transparent),
-                BorderBrush = on ? Palette.Theme("CardStrokeColorDefaultBrush") : new SolidColorBrush(Microsoft.UI.Colors.Transparent),
-                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(0),
+                Background = on ? Brand.SelectionBrush(Brand.ThemeOf(row)) : new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+                BorderThickness = new Thickness(0),
                 Foreground = on ? Ui.Primary : Ui.Secondary,
             };
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(segment, title + ", " + option.DisplayName());
@@ -853,11 +852,12 @@ public sealed class PopoverWindow : Window
             };
             row.Children.Add(segment);
         }
-        // On the settings pages' own track (SegmentedChoice).
+        // The settings pages' own flat bordered group (SegmentedChoice).
         var track = new Border
         {
-            Padding = new Thickness(2),
             CornerRadius = new CornerRadius(Sheet.ControlRadius),
+            BorderBrush = Sheet.PanelBorderBrush,
+            BorderThickness = new Thickness(1),
             Background = Sheet.ControlFillBrush,
             Child = row,
         };

@@ -12,7 +12,7 @@ namespace OpenTypeless.UI;
 
 /// <summary>
 /// The head of a place with tabs (WO-217: Settings, Words): the place's name where every page's title stands, and its tabs at
-/// the end of the line, the chosen one raised as <see cref="SegmentedChoice"/> raises its choice. A tab that fixes what still
+/// the end of the line, the chosen one filled as <see cref="SegmentedChoice"/> fills its choice. A tab that fixes what still
 /// stands in the way of a dictation has the sidebar's warning dot. It stays over the page as the page scrolls and as a tab is
 /// chosen, so the tabs keep the keyboard focus and only the chosen tab's page is built. As macOS' <c>PlaceHead</c>.
 /// </summary>
@@ -40,7 +40,7 @@ internal sealed class PlaceHead : UserControl
         title.VerticalAlignment = VerticalAlignment.Center;
         AutomationProperties.SetHeadingLevel(title, AutomationHeadingLevel.Level1);
 
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2 };
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 0 };
         foreach (var page in place.Pages())
         {
             var text = Ui.Text(page.Title(), TextRole.Body);
@@ -54,10 +54,10 @@ internal sealed class PlaceHead : UserControl
                 Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.XS, Children = { text, dot } },
                 MinWidth = 0,
                 MinHeight = 0,
-                Height = Sheet.ControlHeight - 4,
+                Height = Sheet.ControlHeight - 2,
                 Padding = new Thickness(Space.M, 0, Space.M, 0),
-                CornerRadius = new CornerRadius(Radius.Control),
-                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(0),
+                BorderThickness = new Thickness(0),
             };
             AutomationProperties.SetName(tab, page.Title());
             // The page's one-line description, which Narrator reads with the other pages' titles.
@@ -69,10 +69,12 @@ internal sealed class PlaceHead : UserControl
             _tabs[page] = (tab, text, dot);
             row.Children.Add(tab);
         }
+        // 4.3: one flat bordered group, the chosen tab a plain selection fill.
         var track = new Border
         {
-            Padding = new Thickness(2),
             CornerRadius = new CornerRadius(Sheet.ControlRadius),
+            BorderBrush = Sheet.PanelBorderBrush,
+            BorderThickness = new Thickness(1),
             Background = Sheet.ControlFillBrush,
             VerticalAlignment = VerticalAlignment.Center,
             Child = row,
@@ -115,8 +117,7 @@ internal sealed class PlaceHead : UserControl
         foreach (var (page, (tab, text, dot)) in _tabs)
         {
             var chosen = page == _chosen;
-            tab.Background = chosen ? Palette.Theme("CardBackgroundFillColorDefaultBrush") : new SolidColorBrush(Microsoft.UI.Colors.Transparent);
-            tab.BorderBrush = chosen ? Palette.Theme("CardStrokeColorDefaultBrush") : new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+            tab.Background = chosen ? Brand.SelectionBrush(Brand.ThemeOf(this)) : new SolidColorBrush(Microsoft.UI.Colors.Transparent);
             text.Foreground = chosen ? Sheet.PrimaryBrush : Sheet.SecondaryBrush;
             string[] status = [.. chosen ? new[] { L("已选择", "Selected") } : [],
                                .. dot.Visibility == Visibility.Visible ? new[] { L("需要处理", "Needs attention") } : []];

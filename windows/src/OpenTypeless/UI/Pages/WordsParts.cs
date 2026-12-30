@@ -183,7 +183,7 @@ internal sealed class CardPart : UserControl
     /// <param name="section">The name search and links know it by.</param>
     /// <param name="title">The name it shows, if another.</param>
     /// <param name="trailing">What's at the end of its line: its switch.</param>
-    /// <param name="help">Its "?".</param>
+    /// <param name="help">Its explanation, the title's tooltip.</param>
     /// <param name="content">What's under the line.</param>
     /// <param name="headless">4.4: no title line (the section over the card says it); a short head stays for landings.</param>
     public CardPart(string section, UIElement content, string? title = null, FrameworkElement? trailing = null, string? help = null,
@@ -191,7 +191,13 @@ internal sealed class CardPart : UserControl
     {
         IsTabStop = false;
         Section = section;
-        _title = new TitleLine(Ui.Text(title ?? section, TextRole.Headline, Sheet.PrimaryBrush)) { Help = help, VerticalAlignment = VerticalAlignment.Center };
+        _title = new TitleLine(Ui.Text(title ?? section, TextRole.Headline, Sheet.PrimaryBrush)) { VerticalAlignment = VerticalAlignment.Center };
+        // Round 10: the help is the title's tooltip, no "?" (as macOS' YouHeading).
+        if (!string.IsNullOrEmpty(help))
+        {
+            ToolTipService.SetToolTip(_title.Label, help);
+            AutomationProperties.SetHelpText(_title.Label, help);
+        }
         AutomationProperties.SetHeadingLevel(_title.Label, AutomationHeadingLevel.Level3);
         _head = new Grid
         {
@@ -211,7 +217,8 @@ internal sealed class CardPart : UserControl
         if (headless)
         {
             _title.Visibility = Visibility.Collapsed;
-            _head.MinHeight = Space.S;
+            // Round 10: 8 under the label with the part's own 4, so its first row stands level with the vocabulary's field.
+            _head.MinHeight = Space.XS;
         }
         Content = new StackPanel { Padding = new Thickness(0, Space.XS, 0, Space.M), Children = { _head, content } };
     }

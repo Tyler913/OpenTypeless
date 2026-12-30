@@ -62,8 +62,6 @@ enum HomeCardMetrics {
     static let header: CGFloat = 32
     /// A row's text in from its hover's edge; the list is pulled out by as much, so the text stands on the page's edge.
     static let rowInset: CGFloat = Space.s
-    /// A row of Recent: two lines of text and the room round them.
-    static let recentRow: CGFloat = 60
     /// A row of the figures, and of the modes: one line and the room round it.
     static let figureRow: CGFloat = 36
 }
@@ -118,15 +116,25 @@ struct RecentCard: View {
 
     var body: some View {
         HomeSection(title: L("最近", "Recent")) {
-            Button(action: openHistory) { Text(SettingsPage.history.title) }
-                .buttonStyle(SheetLinkButtonStyle(glyph: "chevron.right"))
+            if !records.isEmpty {
+                Button(action: openHistory) { Text(SettingsPage.history.title) }
+                    .buttonStyle(SheetLinkButtonStyle())
+            }
         } content: {
+            if records.isEmpty {
+                // 4.8: before the first dictation, one quiet line, so the page doesn't stop under the modes.
+                SheetHairline().padding(.horizontal, HomeCardMetrics.rowInset)
+                Text(L("还没有听写记录", "No dictations yet"))
+                    .textStyle(.detail)
+                    .foregroundStyle(Sheet.secondary)
+                    .padding(.horizontal, HomeCardMetrics.rowInset)
+                    .padding(.vertical, Space.s)
+            }
             ForEach(Array(records.enumerated()), id: \.element.id) { index, record in
                 SheetHairline().padding(.horizontal, HomeCardMetrics.rowInset)
                 Button { self.copy(record) } label: {
-                    // As many as the card holds share its height; fewer keep to their own.
-                    RecentRow(record: record, isNewest: index == 0, copied: self.copiedID == record.id,
-                              fills: records.count == HomeLayout.recentRows)
+                    // 4.8: each row as tall as its text (a one-line row was as tall as a two-line one).
+                    RecentRow(record: record, isNewest: index == 0, copied: self.copiedID == record.id)
                 }
                 .buttonStyle(HoverButtonStyle(cornerRadius: Radius.control))
                 .help(L("点击复制", "Click to copy"))
@@ -150,7 +158,6 @@ private struct RecentRow: View {
     let record: DictationRecord
     let isNewest: Bool
     let copied: Bool
-    let fills: Bool
     @State private var hovering = false
 
     /// The end's least and most width: "7:38 PM, 12s", and "Yesterday 11:50 PM, 1:35" whole.
@@ -159,7 +166,8 @@ private struct RecentRow: View {
 
     var body: some View {
         let text = record.outputText.asListLine
-        HStack(spacing: Space.m) {
+        // The time on the first line's baseline (4.8: was centred on the row).
+        HStack(alignment: .firstTextBaseline, spacing: Space.m) {
             Text(text)
                 .textStyle(.rowTitle)
                 .lineSpacing(Space.xs)
@@ -185,7 +193,7 @@ private struct RecentRow: View {
         }
         .padding(.horizontal, HomeCardMetrics.rowInset)
         .padding(.vertical, Space.s)
-        .frame(maxWidth: .infinity, minHeight: HomeCardMetrics.recentRow, maxHeight: fills ? CGFloat.infinity : nil, alignment: .leading)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .onHover { self.hovering = $0 }
     }
 

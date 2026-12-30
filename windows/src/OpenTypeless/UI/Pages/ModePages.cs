@@ -273,6 +273,8 @@ internal sealed class DictatePage : BuiltInPage
         Trial.KeepRoomFor(PolishStrengths.All.Select(StrengthText.Result));
         var strength = new CardSection { Title = UiLines.StrengthTitle, Help = StrengthText.Help };
         strength.Body.Add(new LandingBlock(_strength, UiLines.StrengthTitle));
+        // Round 10: one control and its line need no panel.
+        strength.DropPanel();
         Runs.Add(KeyRow(ShortcutPage.DictationKeyHelp));
         Runs.Add(ModelRow);
         var style = Sheet.Link(L("偏好与风格", "Preferences and style") + " ›", () => Window.Navigate(SettingsPage.You));

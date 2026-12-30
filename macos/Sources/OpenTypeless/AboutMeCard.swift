@@ -16,8 +16,8 @@ enum AboutMeText {
     /// The mode editor's link to the card: "About me ›", or "Add your name ›" while there's neither a name nor a sign-off
     /// (WO-203), which its tooltip gives the reason for.
     static func link(_ about: AboutMe) -> (title: String, help: String) {
-        if about.signs { return (title: heading + " ›", help: caption) }
-        return (title: L("填写名字", "Add a name") + " ›",
+        if about.signs { return (title: heading, help: caption) }
+        return (title: L("填写名字", "Add a name"),
                 help: L("落款需要名字。自定义模式和「提问」会用到，整理不会。",
                         "A sign-off needs a name. Used by custom modes and Ask, not by clean-up."))
     }
@@ -85,7 +85,8 @@ private struct YouHeading<Control: View>: View {
         if hidden {
             Color.clear
                 .frame(maxWidth: .infinity)
-                .frame(height: Space.m)
+                // Round 10: as far under the label as the vocabulary's field stands under its own (`VocabularyList`).
+                .frame(height: Space.s)
                 .accessibilityHidden(true)
                 .modifier(LandingTarget(landing: landsHere ? landing : nil, scrollID: scrollID))
         } else {

@@ -105,8 +105,7 @@ struct StylePage: View {
                         help: L("用逗号或换行分隔，比如人名、产品名、项目名。支持的语音模型会把它们当作拼写提示，整理时也会按这里的写法纠正识别错误。写成「TypeList → Typeless」，以后识别出左边的词就一律换成右边的写法。",
                                 "Comma- or line-separated: names, products, projects. Speech-to-text models that take them get these as spelling hints, and clean-up uses these spellings to fix recognition errors. Write “TypeList → Typeless” to always replace what was heard with your spelling.") + "\n\n"
                             + StarredWordsText.help,
-                        // One of the few "?" kept (4.5): how to write a replacement isn't obvious.
-                        helpIcon: true,
+                        // Round 10: no "?"; the help is the label's tooltip.
                         accessory: AnyView(transferLinks)) {
                 VocabularyList(settings: settings, undo: undo, made: made, maxHeight: most)
                 CardDivider()
@@ -671,16 +670,13 @@ private struct VocabularyList: View {
         return L("没有匹配的词。按回车添加“\(typed)”", "No match. Return adds “\(typed)”")
     }
 
-    /// The field across the row, on the sheet's control fill: a + and the text, an accent ring while it has the focus.
+    /// The field across the row, as the page's other fields (round 10: was a grey bar with a +): the control fill inside
+    /// its 1 px edge, no icon, an accent ring while it has the focus.
     private var addField: some View {
         let shape = RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous)
         // 4.6: the example that stood alone under the title is here, where a replacement is typed.
         let prompt = L("添加或查找词，比如 get hub → GitHub", "Add or find a word, e.g. get hub → GitHub")
         return HStack(spacing: Space.s) {
-            Image(systemName: "plus")
-                .font(.icon(IconSize.small, weight: .semibold))
-                .foregroundStyle(Sheet.secondary)
-                .accessibilityHidden(true)
             TextField("", text: $entry)
                 .fieldPrompt(prompt, isEmpty: entry.isEmpty, isLabel: true)
                 .textFieldStyle(.plain)
@@ -694,9 +690,9 @@ private struct VocabularyList: View {
                     if entry.contains(where: Self.isSeparator) { addTyped() }
                 }
         }
-        .padding(.horizontal, Space.m)
+        .padding(.horizontal, Space.s)
         .frame(maxWidth: .infinity, minHeight: Sheet.controlHeight, alignment: .leading)
-        .background(shape.fill(Sheet.controlFill))
+        .background(ControlSurface())
         .overlay(shape.strokeBorder(Sheet.accent.opacity(fieldFocused ? 0.6 : 0), lineWidth: 1))
         .contentShape(shape)
         .onTapGesture { fieldFocused = true }
@@ -1088,10 +1084,14 @@ private struct SnippetSection: View {
     @ViewBuilder private var rows: some View {
         if settings.snippets.isEmpty, !addingNew {
             // One line (4.6.1): the example is its tooltip, so the page keeps one "e.g." (the add field's).
-            CardRow(title: L("还没有快捷短语", "No snippets yet")) {
-                EmptyView()
-            }
-            .help(L("例如：说「我的邮箱」，插入 name@example.com", "For example, say “my email” to insert name@example.com"))
+            // Round 10: quiet, in the detail size, so it doesn't read as a snippet.
+            Text(L("还没有快捷短语", "No snippets yet"))
+                .textStyle(.detail)
+                .foregroundStyle(Sheet.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.vertical, RowMetrics.sheetVerticalPadding)
+                .frame(maxWidth: .infinity, minHeight: WordRow.height, alignment: .leading)
+                .help(L("例如：说「我的邮箱」，插入 name@example.com", "For example, say “my email” to insert name@example.com"))
         }
         // WO-51: the snippets in a list that scrolls inside the panel past a few rows, with room for one open editor and
         // a search field over it once there are enough.

@@ -1914,11 +1914,12 @@ struct SheetButtonStyle: ButtonStyle {
     }
 }
 
-/// A link-like action on a sheet ("Show log", "Project page"): text only, secondary, `primary` under the pointer. Its
-/// text sits on its own edges (round 11a: it ended 4 pt inside the column's edge), the hit area 4 pt past them.
+/// A link-like action on a sheet ("Show log", "Project page"): plain text in the link colour. Its text sits on its own
+/// edges (round 11a: it ended 4 pt inside the column's edge), the hit area 4 pt past them. 4.8: no "›" after a link (it
+/// read as a web link); a real action is a small bordered button instead.
 struct SheetLinkButtonStyle: ButtonStyle {
     var style: TextStyle = .detail
-    /// A small symbol after the words: `chevron.right` for a way to another page, `chevron.down` for a menu.
+    /// A small symbol after the words: `chevron.down` for a menu. `chevron.right` is dropped (4.8).
     var glyph: String? = nil
     /// One before them, such as `plus`.
     var leading: String? = nil
@@ -1952,7 +1953,7 @@ struct SheetLinkButtonStyle: ButtonStyle {
                 configuration.label
                     .textStyle(style)
                     .lineLimit(1)
-                if let glyph { Glyph(name: glyph) }
+                if let glyph, glyph != "chevron.right" { Glyph(name: glyph) }
             }
             // 4.5: the system's link colour (was the quiet secondary), a step darker under the pointer.
             .foregroundStyle(Sheet.link)

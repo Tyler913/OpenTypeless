@@ -54,6 +54,8 @@ struct HomePage: View {
                 }
                 if ledger.isEmpty {
                     ModeStrip(settings: settings, navigation: navigation)
+                    // Recent's empty line (4.8), where the dictations will show.
+                    RecentCard(records: []) { self.navigation.page = .history }
                 } else {
                     inUse(ledger: ledger, today: today, wpm: wpm)
                 }
@@ -205,7 +207,8 @@ struct SetupIssue: Identifiable {
         var issues: [SetupIssue] = []
         if !settings.speechReady {
             let provider = settings.sttProvider
-            issues.append(SetupIssue(text: L("还没有配置 \(provider.displayName) 的 API Key", "No API key for \(provider.displayName)"),
+            // 4.8: the panel's few words everywhere, so Home's checklist keeps it on one line (Windows wrapped "Key").
+            issues.append(SetupIssue(text: L("未配置 \(provider.displayName) Key", "No \(provider.displayName) key"),
                                      page: .ai,
                                      // The card, by the identity AI providers lists it with (`ProviderID.id`).
                                      anchor: SettingsAnchor(page: .ai, section: provider.displayName, scrollID: provider.id),

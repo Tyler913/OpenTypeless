@@ -367,7 +367,7 @@ public sealed class HistoryPage : PageBase
     }
 
     /// <summary>
-    /// The head, as a sheet's title row (round 11 §1): the title in <see cref="TextRole.PageTitle"/> with its "?", Export
+    /// The head, as a sheet's title row (round 11 §1): the title in <see cref="TextRole.PageTitle"/> (its explanation the tooltip), Export
     /// and Transcribe File… at its end as the sheet's filled buttons. While History is empty only Transcribe File… shows:
     /// there's nothing to export. How many dictations there are is at the list's foot.
     /// </summary>
@@ -378,7 +378,10 @@ public sealed class HistoryPage : PageBase
         title.TextTrimming = TextTrimming.CharacterEllipsis;
         title.VerticalAlignment = VerticalAlignment.Center;
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(title, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level1);
-        var left = TextRow.Before(title, new HelpTip(Help, SettingsPage.History.Title()) { VerticalAlignment = VerticalAlignment.Center }, Space.S);
+        // 4.5: the explanation as the title's tooltip; no "?" on the title row (as macOS).
+        ToolTipService.SetToolTip(title, Help);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(title, Help);
+        var left = TextRow.Before(title, null, Space.S);
         left.VerticalAlignment = VerticalAlignment.Center;
         var export = ExportButton();
         var transcribe = _headTranscribe = TranscribeButton();
@@ -2447,12 +2450,13 @@ public sealed class HistoryPage : PageBase
             // Copies the question (WO-97): the bar's Copy and Ctrl+C copy the answer as it came.
             var copyQuestion = Sheet.Link(L("复制问题", "Copy question"), () => TextInserter.CopyToClipboard(output));
             copyQuestion.IsEnabled = output.Length > 0;
-            return new Stage(Stage.Said(output), reply, button: copyQuestion) { GotTitle = L("答案", "Answer") };
+            return new Stage(Stage.Said(output), reply, framed: false, button: copyQuestion) { GotTitle = L("答案", "Answer") };
         }
         if (output.Length == 0) return Selectable(L("（没有文字）", "(no text)"), Sheet.SecondaryBrush);
         if (record.IsRequest) return Selectable(output, Sheet.PrimaryBrush);
         rawShown = record.RawText.Length > 0 && !string.Equals(record.RawText, output, StringComparison.Ordinal) && IsShort(record.RawText);
-        return new Stage(rawShown ? Stage.Said(record.RawText) : null, Got(output));
+        // 4.5: unframed, plain text on the page; the diff under it keeps the one box (as macOS).
+        return new Stage(rawShown ? Stage.Said(record.RawText) : null, Got(output), framed: false);
 
         static TextBlock Selectable(string text, Microsoft.UI.Xaml.Media.Brush brush)
         {

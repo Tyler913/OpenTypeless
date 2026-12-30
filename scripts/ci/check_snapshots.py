@@ -94,7 +94,8 @@ the right edge must be one colour in each row of pixels. Content pushed past a s
 The panel holds still (WO-182): `popover-<lang>-recording` and `popover-<lang>-processing` must be as tall as
 `popover-<lang>`, within a point, so nothing moves under the pointer when a dictation starts. Not in a live run.
 
-The onboarding's titles (WO-183): on the four steps they start at one height, within 2 points, as `textrects.txt` says.
+The onboarding's titles (WO-183): on the four steps they start at one height, within 2 points, as `textrects.txt` says
+(4.5: each step has its own height, the window's top edge stays).
 
 The settings rows (WO-184): none is taller than its text needs (`rows.txt`, Windows), and in Maximum recording's box the
 number and its unit stand on one baseline, within a point.
@@ -1130,10 +1131,12 @@ PANEL_FRAME = 3
 PANEL_WIDTH = 340  # PanelMetrics.width, PopoverWindow.WidthDips: tells the picture's scale
 PANEL_HEIGHT_TOLERANCE = 1  # points (WO-182)
 
-# The onboarding's frame (WO-183): how far apart the four steps' titles may start, in shares of the window's height
-# (2 points of 580 on macOS; Windows' window is a little taller), and where a title's left edge may be (4.3: titles
-# start at the steps' left side, 44 of 640, or after step 1's tile; nothing hugging the window's edge).
-ONBOARDING_TITLE_TOLERANCE = 2 / 580
+# The onboarding's frame (WO-183): how far apart the four steps' titles may start, in points of the 640-wide window
+# (4.5: each step has its own height, so not in shares of it; the window grows and shrinks from its top edge), and where
+# a title's left edge may be (4.3: titles start at the steps' left side, 44 of 640, or after step 1's tile; nothing
+# hugging the window's edge).
+ONBOARDING_WIDTH = 640
+ONBOARDING_TITLE_TOLERANCE = 2
 ONBOARDING_TITLE_LEFT = (0.04, 0.2)
 
 # The number box (WO-184): Maximum recording's number and its unit in this picture, where textrects.txt has them (Windows:
@@ -1380,18 +1383,39 @@ def onboarding_title_errors(directory, language):
     `onboarding-<lang>-2…4` whose left edge is in ONBOARDING_TITLE_LEFT (4.3: the titles are left-aligned; step 1 has
     the app's tile before it) within ONBOARDING_TITLE_TOLERANCE of the first step's. A step without one isn't compared."""
     rects = read_text_rects(directory)
+    sizes = text_rect_sizes(directory)
     low, high = ONBOARDING_TITLE_LEFT
     first, errors = None, []
     # 4.3: step 1 is the welcome, the name beside the app's tile; the steps after it share one title height.
     for step in range(2, 5):
         name = f"onboarding-{language}-{step}.png"
         tops = [top for _, (left, top, _, _) in rects.get(name, []) if low <= left <= high]
-        if not tops:
+        if not tops or name not in sizes:
             continue
-        first = min(tops) if first is None else first
-        if abs(min(tops) - first) > ONBOARDING_TITLE_TOLERANCE:
-            errors.append(f"{name}: its title starts at {min(tops):.1%} of the height, the first step's at {first:.1%}")
+        width, height = sizes[name]
+        # From the top, in points of a window ONBOARDING_WIDTH wide (Windows' rectangles are in pixels).
+        top = min(tops) * height * ONBOARDING_WIDTH / width
+        first = top if first is None else first
+        if abs(top - first) > ONBOARDING_TITLE_TOLERANCE:
+            errors.append(f"{name}: its title starts {top:.0f} pt from the top, the first step's {first:.0f} pt")
     return errors
+
+
+def text_rect_sizes(directory):
+    """{picture: (width, height)} as `textrects.txt` gives each picture's size, the units its rectangles are in."""
+    path = Path(directory) / TEXT_RECTS_FILE
+    sizes = {}
+    if not path.is_file():
+        return sizes
+    for line in path.read_text(encoding="utf-8-sig", errors="replace").splitlines():
+        columns = line.split("\t")
+        try:
+            width, height = float(columns[6]), float(columns[7])
+        except (ValueError, IndexError):
+            continue
+        if width > 0 and height > 0:
+            sizes.setdefault(columns[0], (width, height))
+    return sizes
 
 
 def ink_bottom(path, band):

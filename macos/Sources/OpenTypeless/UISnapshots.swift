@@ -234,14 +234,14 @@ enum UISnapshots {
                     try showAndCapture(window, to: url)
                 } else {
                     let page = view.background(Color(nsColor: .windowBackgroundColor)).environment(\.controlActiveState, .key)
-                    try save(NSHostingView(rootView: page), size: OnboardingView.size, to: url)
+                    try save(NSHostingView(rootView: page), size: view.stepSize, to: url)
                 }
             }
             // WO-183: the try step while the permissions are missing, which stand before the box.
             if language == .en, !live {
-                let view = OnboardingView(controller: controller, step: .tryIt, permissionsMissing: true, finish: {})
-                    .background(Color(nsColor: .windowBackgroundColor)).environment(\.controlActiveState, .key)
-                try save(NSHostingView(rootView: view), size: OnboardingView.size,
+                let step = OnboardingView(controller: controller, step: .tryIt, permissionsMissing: true, finish: {})
+                let view = step.background(Color(nsColor: .windowBackgroundColor)).environment(\.controlActiveState, .key)
+                try save(NSHostingView(rootView: view), size: step.stepSize,
                          to: dir.appendingPathComponent("onboarding-en-3-permission.png"))
             }
             // The Scratchpad with sample notes (never saved), the newest selected.

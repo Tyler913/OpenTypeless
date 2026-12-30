@@ -356,15 +356,6 @@ extension Translations {
     "fr": "Record : {0} jours d’affilée",
     "de": "Längste Serie: {0} Tage"
   },
-  "Darker means more dictation.": {
-    "ja": "色が濃いほど、たくさん話した日です。",
-    "ko": "색이 진할수록 많이 말한 날입니다.",
-    "es": "Cuanto más intenso el color, más dictaste.",
-    "pt": "Quanto mais forte a cor, mais você ditou.",
-    "ru": "Чем насыщеннее цвет, тем больше вы диктовали.",
-    "fr": "Plus la couleur est soutenue, plus vous avez dicté.",
-    "de": "Je kräftiger die Farbe, desto mehr hast du diktiert."
-  },
   "Spend": {
     "ja": "費用",
     "ko": "비용",
@@ -9536,24 +9527,6 @@ extension Translations {
     "fr": "Bêta",
     "de": "Beta"
   },
-  "More:": {
-    "ja": "ほかにも：",
-    "ko": "더 보기:",
-    "es": "Más:",
-    "pt": "Mais:",
-    "ru": "Ещё:",
-    "fr": "Plus :",
-    "de": "Mehr:"
-  },
-  "Set them up in Modes ›": {
-    "ja": "「モード」で設定 ›",
-    "ko": "「모드」에서 설정 ›",
-    "es": "Configúralos en Modos ›",
-    "pt": "Configure em Modos ›",
-    "ru": "Настройте в «Режимах» ›",
-    "fr": "À régler dans Modes ›",
-    "de": "In Modi einrichten ›"
-  },
   "Translate uses this key. Pick another": {
     "ja": "「翻訳」もこのキーを使っています — 別のキーを選んでください",
     "ko": "「번역」도 이 키를 사용합니다 — 다른 키를 고르세요",
@@ -11758,6 +11731,15 @@ extension Translations {
     "ru": "клод → Claude, get hub → GitHub",
     "fr": "cloud → Claude, get hub → GitHub",
     "de": "cloud → Claude, get hub → GitHub"
+  },
+  "Ask, Translate and Edit selection each have their own key: set them up in [Modes](guide://modes), or [make your own](guide://your-modes).": {
+    "ja": "質問する、翻訳、選択範囲を編集にはそれぞれ専用のキーがあります。[モード](guide://modes)で設定するか、[自分のモードを作成](guide://your-modes)できます。",
+    "ko": "질문하기, 번역, 선택 영역 편집에는 각각 전용 키가 있습니다. [모드](guide://modes)에서 설정하거나 [나만의 모드를 만들](guide://your-modes) 수 있습니다.",
+    "es": "Preguntar, Traducir y Editar selección tienen cada uno su tecla: configúralos en [Modos](guide://modes) o [crea los tuyos](guide://your-modes).",
+    "pt": "Perguntar, Traduzir e Editar seleção têm cada um a sua tecla: configure-os em [Modos](guide://modes) ou [crie os seus](guide://your-modes).",
+    "ru": "У режимов «Спросить», «Перевод» и «Правка выделения» свои клавиши: настройте их в разделе [Режимы](guide://modes) или [создайте свои](guide://your-modes).",
+    "fr": "Demander, Traduire et Modifier la sélection ont chacun leur touche : réglez-les dans [Modes](guide://modes) ou [créez les vôtres](guide://your-modes).",
+    "de": "Fragen, Übersetzen und Auswahl bearbeiten haben je eine eigene Taste: richte sie unter [Modi](guide://modes) ein oder [erstelle eigene](guide://your-modes)."
   }
 }
 

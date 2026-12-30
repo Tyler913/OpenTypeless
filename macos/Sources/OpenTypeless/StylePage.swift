@@ -104,6 +104,8 @@ struct StylePage: View {
                         help: L("用逗号或换行分隔，比如人名、产品名、项目名。支持的语音模型会把它们当作拼写提示，整理时也会按这里的写法纠正识别错误。写成「TypeList → Typeless」，以后识别出左边的词就一律换成右边的写法。",
                                 "Comma- or line-separated: names, products, projects. Speech-to-text models that take them get these as spelling hints, and clean-up uses these spellings to fix recognition errors. Write “TypeList → Typeless” to always replace what was heard with your spelling.") + "\n\n"
                             + StarredWordsText.help,
+                        // One of the few "?" kept (4.5): how to write a replacement isn't obvious.
+                        helpIcon: true,
                         accessory: AnyView(transferLinks)) {
                 VocabularyList(settings: settings, undo: undo, made: made, maxHeight: most)
                 CardDivider()

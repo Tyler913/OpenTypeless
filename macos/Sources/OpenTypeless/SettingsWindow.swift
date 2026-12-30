@@ -1247,7 +1247,8 @@ struct PageScaffold<Accessory: View, Content: View>: View {
                 .textStyle(.title)
                 .lineLimit(1)
                 .accessibilityAddTraits(.isHeader)
-            if let help { HelpTip(text: help, topic: page.title) }
+                // 4.5: the page's explanation as the title's tooltip, not a "?" beside every title.
+                .help(help ?? "")
             Spacer(minLength: Space.m)
             accessory
         }
@@ -1352,7 +1353,8 @@ struct PageScaffold<Accessory: View, Content: View>: View {
                 .accessibilityAddTraits(.isHeader)
                 // The page's one-line description, as Windows' Narrator reads it with the title (round 9's masthead line).
                 .accessibilityHint(PageHue.subtitle(page))
-            if let help { HelpTip(text: help, topic: page.title) }
+                // 4.5: the page's explanation as the title's tooltip, not a "?" beside every title.
+                .help(help ?? "")
             Spacer(minLength: Space.m)
             accessory
         }

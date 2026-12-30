@@ -1661,7 +1661,41 @@ public sealed class CardSection : UserControl
 
     public string Title { get => _title.Label.Text; set => _title.Label.Text = value; }
 
-    public string? Help { get => _title.Help; set => _title.Help = value; }
+    /// <summary>
+    /// What the section is, as the title's tooltip, or behind a "?" where <see cref="HelpIcon"/> (4.5: a "?" on every
+    /// section read as generated; it stays only where a term needs explaining). As macOS' <c>SectionTitle</c>.
+    /// </summary>
+    public string? Help
+    {
+        get => _help;
+        set
+        {
+            _help = value;
+            ShowHelp();
+        }
+    }
+
+    /// <summary>The help behind a "?" rather than as the title's tooltip.</summary>
+    public bool HelpIcon
+    {
+        get => _helpIcon;
+        set
+        {
+            _helpIcon = value;
+            ShowHelp();
+        }
+    }
+
+    private string? _help;
+    private bool _helpIcon;
+
+    private void ShowHelp()
+    {
+        var text = string.IsNullOrEmpty(_help) ? null : _help;
+        _title.Help = _helpIcon ? text : null;
+        ToolTipService.SetToolTip(_title.Label, _helpIcon ? null : text);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(_title.Label, _helpIcon ? "" : text ?? "");
+    }
 
     public string? Footer
     {

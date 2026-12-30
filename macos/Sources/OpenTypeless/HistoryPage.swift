@@ -242,7 +242,9 @@ struct HistoryPage: View {
                 .foregroundStyle(Sheet.primary)
                 .lineLimit(1)
                 .accessibilityAddTraits(.isHeader)
-            HelpTip(text: Self.help, topic: SettingsPage.history.title)
+                // 4.5: the explanation as the title's tooltip; no "?" on the title row.
+                .help(Self.help)
+                .accessibilityHint(Self.help)
             Spacer(minLength: Space.m)
             // While History is empty the empty state's own Transcribe File… is the page's one action (round 11a).
             if !history.records.isEmpty {

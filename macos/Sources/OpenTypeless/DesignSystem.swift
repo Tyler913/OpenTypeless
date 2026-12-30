@@ -824,10 +824,12 @@ struct HelpTip: View {
     }
 }
 
-/// A section's title, with its explanation behind a "?".
+/// A section's title, with its explanation as the title's tooltip, or behind a "?" where `helpIcon` (4.5: a "?" on every
+/// section read as generated; it stays only where a term needs explaining).
 struct SectionTitle: View {
     let title: String
     var help: String? = nil
+    var helpIcon = false
     @Environment(\.settingsCards) private var onSheet
 
     var body: some View {
@@ -845,8 +847,10 @@ struct SectionTitle: View {
                     .textStyle(.headline)
                     .foregroundStyle(.primary)
             }
-            if let help { HelpTip(text: help, topic: title) }
+            if let help, helpIcon { HelpTip(text: help, topic: title) }
         }
+        .help(helpIcon ? "" : help ?? "")
+        .accessibilityHint(helpIcon ? "" : help ?? "")
         .padding(.leading, onSheet ? 0 : RowMetrics.inset)
     }
 }
@@ -856,6 +860,8 @@ struct SectionTitle: View {
 struct CardSection<Content: View>: View {
     let title: String
     var help: String? = nil
+    /// The help behind a "?" rather than as the title's tooltip (`SectionTitle`).
+    var helpIcon = false
     var footer: String? = nil
     /// The section name its rows are landed on under, when it isn't the title (WO-133: "Your modes · 3 of 6", whose
     /// rows the settings index still finds under "Modes"). A landing on the section alone still needs the title.
@@ -874,7 +880,7 @@ struct CardSection<Content: View>: View {
     private var landsHere: Bool { landing?.anchor.section == title && landing?.anchor.row == nil }
 
     private var heading: some View {
-        SectionTitle(title: title, help: help)
+        SectionTitle(title: title, help: help, helpIcon: helpIcon)
             .modifier(LandingTarget(landing: landsHere ? landing : nil, scrollID: SettingsLanding.sectionScrollID))
     }
 

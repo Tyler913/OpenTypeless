@@ -28,6 +28,8 @@ public sealed class StylePage : PageBase
                  "Comma- or line-separated: names, products, projects. Speech-to-text models that take them get these as spelling hints, and clean-up uses these spellings to fix recognition errors. Write “TypeList → Typeless” to always replace what was heard with your spelling.") + "\n\n"
             + L($"语音模型大约只收 100 个提示。给最重要的词点上星标（「总要写对这个词」），它们就排在最前面，最多 {WordList.StarLimit} 个。",
                 $"Speech models take about a hundred hints. Star the words that matter most (“Always get this right”) to put them first, up to {WordList.StarLimit}."),
+        // One of the few "?" kept (4.5): how to write a replacement isn't obvious.
+        HelpIcon = true,
     };
     private readonly TextBox _addTerm = new() { PlaceholderText = L("添加或查找词…", "Add or find a word…") };
     /// <summary>

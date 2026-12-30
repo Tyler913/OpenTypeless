@@ -356,9 +356,8 @@ public sealed class AppsPage : PageBase
             Width = IconSide,
             Height = IconSide,
             VerticalAlignment = VerticalAlignment.Center,
-            CornerRadius = new CornerRadius(Radius.Tile),
-            Background = Sheet.ControlFillBrush,
         };
+        // The glyph alone in the icons' column (4.4b: was on a tile). As on macOS.
         var glyph = Ui.Icon(Glyphs.Add, IconSize.Regular, Sheet.SecondaryBrush);
         glyph.HorizontalAlignment = HorizontalAlignment.Center;
         glyph.VerticalAlignment = VerticalAlignment.Center;

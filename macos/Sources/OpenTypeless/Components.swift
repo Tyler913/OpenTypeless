@@ -375,17 +375,15 @@ struct Monogram: View {
     var size: CGFloat = RowMetrics.iconSide
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: Radius.tile,
-                                     style: .continuous)
         // Two letters at the one-letter scale ran wider than the tile ("Gm" showed as "G…"): smaller, and never cut.
         Text(letters)
             .font(.system(size: size * (letters.count > 1 ? 0.46 : 0.62), weight: .semibold)) // token-exempt: icon (a monogram's letters scale with its tile)
             .lineLimit(1)
             .minimumScaleFactor(0.6)
-            // 4.3: neutral always, a grey tile with the letter in ink; `hue` is kept for callers but no longer drawn.
-            .foregroundStyle(Brand.ink)
+            // 4.4b: the letter alone in the secondary colour, no tile (a column of grey tiles read as icons still
+            // loading); `hue` is kept for callers but no longer drawn.
+            .foregroundStyle(Sheet.secondary)
             .frame(width: size, height: size)
-            .background(shape.fill(Brand.tile))
             .accessibilityHidden(true)
     }
 

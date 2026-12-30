@@ -207,8 +207,8 @@ private struct AddRowLabel: View {
             Image(systemName: "plus")
                 .font(.icon(IconSize.regular, weight: .medium))
                 .foregroundStyle(hovering ? Sheet.primary : Sheet.secondary)
+                // The glyph alone in the icons' column (4.4b: was on a tile).
                 .frame(width: AppRowMetrics.iconSide, height: AppRowMetrics.iconSide)
-                .background(ControlSurface(radius: Radius.tile))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 0) {
                 Text(title)
@@ -459,12 +459,10 @@ private enum AppIcons {
         let text = AppMonogram.letter(name)
         let image = NSImage(size: NSSize(width: 16, height: 16), flipped: false) { rect in
             let letter = text as NSString
-            // Radius 7 on 28 pt, scaled to 16.
-            NSColor.labelColor.withAlphaComponent(0.08).setFill()
-            NSBezierPath(roundedRect: rect, xRadius: 4, yRadius: 4).fill()
+            // The letter alone, as the card's rows show it (4.4b: no tile).
             let attributes: [NSAttributedString.Key: Any] = [
                 .font: NSFont.systemFont(ofSize: NSFont.smallSystemFontSize, weight: .semibold),
-                .foregroundColor: NSColor.labelColor,
+                .foregroundColor: NSColor.secondaryLabelColor,
             ]
             let size = letter.size(withAttributes: attributes)
             letter.draw(at: NSPoint(x: rect.midX - size.width / 2, y: rect.midY - size.height / 2), withAttributes: attributes)
@@ -528,14 +526,10 @@ struct AppMonogram: View {
     let name: String
 
     var body: some View {
-        RoundedRectangle(cornerRadius: Radius.tile, style: .continuous)
-            .fill(Brand.tile)
+        Text(Self.letter(name))
+            .textStyle(.headline)
+            .foregroundStyle(Sheet.secondary)
             .frame(width: RowMetrics.iconSide, height: RowMetrics.iconSide)
-            .overlay {
-                Text(Self.letter(name))
-                    .textStyle(.headline)
-                    .foregroundStyle(.primary)
-            }
             .accessibilityHidden(true)
     }
 

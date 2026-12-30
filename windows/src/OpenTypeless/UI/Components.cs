@@ -321,8 +321,8 @@ public sealed class Chord : UserControl
 }
 
 /// <summary>
-/// A letter tile for something with no icon of its own (a provider, an app without one): its first letter or two in ink on
-/// the neutral <see cref="Brand.Tile"/> fill (4.3; the coloured hues read as generated). Narrator skips it: the name is
+/// A letter for something with no icon of its own (an app without one): its first letter or two in the secondary colour,
+/// with no tile (4.4b). Narrator skips it: the name is
 /// beside it.
 /// </summary>
 public static class Monogram
@@ -348,11 +348,9 @@ public static class Monogram
             CornerRadius = new CornerRadius(Radius.Tile),
             Child = letter,
         };
-        // 4.3: neutral always, a grey tile with the letter in ink; `hue` is kept for callers but no longer drawn.
-        letter.Foreground = Sheet.PrimaryBrush;
-        // The neutral fill follows the theme, as a chip's does.
-        tile.Loaded += (_, _) => tile.Background = Brand.TileBrush(Brand.ThemeOf(tile));
-        tile.ActualThemeChanged += (_, _) => tile.Background = Brand.TileBrush(Brand.ThemeOf(tile));
+        // 4.4b: the letter alone in the secondary colour, no tile (a column of grey tiles read as icons still loading);
+        // `hue` is kept for callers but no longer drawn. As on macOS.
+        letter.Foreground = Sheet.SecondaryBrush;
         AutomationProperties.SetAccessibilityView(tile, AccessibilityView.Raw);
         return tile;
     }

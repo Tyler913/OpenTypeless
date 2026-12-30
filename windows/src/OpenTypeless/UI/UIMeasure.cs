@@ -155,6 +155,16 @@ internal static class UIMeasure
             await Collected();
             // The pages alive now, on Home: only Home itself should be.
             var alive = PageBase.Alive();
+            // CI's leak hunt: a dump of the process now (OPENTYPELESS_DUMP), whose pages' roots the workflow then reads.
+            if (Environment.GetEnvironmentVariable("OPENTYPELESS_DUMP") is { Length: > 0 } dump
+                && Path.Combine(AppContext.BaseDirectory, "createdump.exe") is var createdump && File.Exists(createdump))
+            {
+                using var dumping = Process.Start(new ProcessStartInfo(createdump, $"--withheap -f \"{dump}\" {Environment.ProcessId}")
+                {
+                    UseShellExecute = false, CreateNoWindow = true,
+                });
+                await Task.Run(() => dumping?.WaitForExit(60_000));
+            }
 
             var open = MemoryUse.Now();
             window.Hide();

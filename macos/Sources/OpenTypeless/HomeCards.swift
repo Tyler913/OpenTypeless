@@ -325,13 +325,16 @@ struct FigureCell<Accessory: View, Under: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.xs) {
-            HStack(spacing: Space.xs) {
-                Text(title)
-                    .textStyle(.detail)
-                    .foregroundStyle(Sheet.secondary)
-                    .lineLimit(1)
-                    .fitProbe(title, .detail)
-                accessory
+            // The accessory under the label where the column is too narrow for both (a long period name).
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Space.xs) {
+                    label
+                    accessory
+                }
+                VStack(alignment: .leading, spacing: Space.xs) {
+                    label
+                    accessory
+                }
             }
             FigureText(value: value, style: .stat)
                 .fixedSize()
@@ -341,6 +344,16 @@ struct FigureCell<Accessory: View, Under: View>: View {
         .contentShape(Rectangle())
         .help(line ?? "")
         .accessibilityElement(children: Accessory.self == EmptyView.self ? .combine : .contain)
+    }
+}
+
+extension FigureCell {
+    fileprivate var label: some View {
+        Text(title)
+            .textStyle(.detail)
+            .foregroundStyle(Sheet.secondary)
+            .lineLimit(1)
+            .fitProbe(title, .detail)
     }
 }
 

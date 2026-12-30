@@ -268,18 +268,16 @@ private struct HotkeyLine: View {
     }
 }
 
-/// The shortcut's keys inside a sentence ("Hold [Fn] and speak"): the keys' names in the line's own font, in a thin
-/// outline, like a key in a menu or a manual, not a raised key. Windows: `HomePage.InlineKeys`.
+/// The shortcut's keys inside a sentence ("Hold Fn and speak"): the keys' names in the line's own font, semibold, with no
+/// box (4.4b: was a thin outline). Windows: `HomePage.InlineKeys`.
 struct InlineKeys: View {
     let caps: [String]
 
     var body: some View {
         Text(caps.joined(separator: " "))
-            .fontWeight(.medium)
+            .fontWeight(.semibold)
             .lineLimit(1)
             .fixedSize()
-            .padding(.horizontal, Space.xs + 1) // spacing-exempt: optical inset in a hairline box
-            .overlay(RoundedRectangle(cornerRadius: Space.xs, style: .continuous).strokeBorder(Color.primary.opacity(0.25), lineWidth: 1))
     }
 }
 

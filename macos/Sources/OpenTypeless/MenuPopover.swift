@@ -117,7 +117,7 @@ struct MenuPopoverView: View {
         .padding(.vertical, Space.xs)
     }
 
-    /// "Hold Fn and speak", the key a small outlined label in the sentence.
+    /// "Hold Fn and speak", the key in semibold in the sentence.
     private var holdTitle: some View {
         HStack(spacing: Space.s) {
             Text(L("按住", "Hold"))

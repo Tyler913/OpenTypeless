@@ -2143,23 +2143,16 @@ internal sealed class TrendChart : UserControl
 }
 
 /// <summary>
-/// The shortcut's keys inside a sentence ("Hold [Right Alt] and speak"): the keys' names in the line's own text style, in a
-/// thin outline, like a key in a menu or a manual, not a raised key. As macOS' <c>InlineKeys</c>.
+/// The shortcut's keys inside a sentence ("Hold Right Alt and speak"): the keys' names in the line's own text style,
+/// semibold, with no box (4.4b: was a thin outline). As macOS' <c>InlineKeys</c>.
 /// </summary>
 internal static class InlineKeys
 {
     public static Border Make(IReadOnlyList<string> caps, TextRole role)
     {
         var text = Ui.Text(string.Join(" ", caps), role);
+        text.FontWeight = FontWeights.SemiBold;
         text.VerticalAlignment = VerticalAlignment.Center;
-        return new Border
-        {
-            Child = text,
-            Padding = new Thickness(Space.XS + 1, 0, Space.XS + 1, 0),
-            CornerRadius = new CornerRadius(Space.XS),
-            BorderThickness = new Thickness(1),
-            BorderBrush = Palette.Theme("ControlStrongStrokeColorDefaultBrush"),
-            VerticalAlignment = VerticalAlignment.Center,
-        };
+        return new Border { Child = text, VerticalAlignment = VerticalAlignment.Center };
     }
 }

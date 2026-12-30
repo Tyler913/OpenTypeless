@@ -102,10 +102,9 @@ public sealed class HomePage : PageBase
         _controller = controller;
         Body.Spacing = Space.L;
         _openedEmpty = _usage.Ledger.IsEmpty;
-        _renderDelay = DispatcherQueue.GetForCurrentThread().CreateTimer();
+        _renderDelay = OwnedTimer.Create(DispatcherQueue.GetForCurrentThread(), this, static (page, _) => page.RenderIfChanged());
         _renderDelay.Interval = TimeSpan.FromMilliseconds(250);
         _renderDelay.IsRepeating = false;
-        _renderDelay.Tick += (_, _) => RenderIfChanged();
         _window.AppWindow.Changed += OnWindowChanged;
         _usage.Changed += OnChanged;
         _prices.Changed += OnChanged;

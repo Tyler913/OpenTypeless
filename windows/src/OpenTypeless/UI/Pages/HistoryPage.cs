@@ -276,10 +276,9 @@ public sealed class HistoryPage : PageBase
         InstallHead();
         Fill.Children.Add(_content);
         // A new search rebuilds the whole list, so a burst of typing does that once, when it pauses (WO-56: 120 ms, as on macOS).
-        _searchDelay = DispatcherQueue.GetForCurrentThread().CreateTimer();
+        _searchDelay = OwnedTimer.Create(DispatcherQueue.GetForCurrentThread(), this, static (page, _) => page.RunSearch(rebuild: true));
         _searchDelay.Interval = TimeSpan.FromMilliseconds(120);
         _searchDelay.IsRepeating = false;
-        _searchDelay.Tick += (_, _) => _ = RunSearch(rebuild: true);
         _search.TextChanged += (_, _) =>
         {
             _searchDelay.Stop();

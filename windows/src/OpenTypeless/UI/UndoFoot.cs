@@ -225,10 +225,10 @@ public sealed class UndoFootModel
     public void ToldShown()
     {
         if (_told is null || _toldTimer is not null || DispatcherQueue.GetForCurrentThread() is not { } queue) return;
-        var timer = _toldTimer = queue.CreateTimer();
+        // Owned (OwnedTimer): the page holds the model, and a tick held from native code that reached the model would keep both.
+        var timer = _toldTimer = OwnedTimer.Create(queue, this, static (model, _) => model.EndNote());
         timer.IsRepeating = false;
         timer.Interval = UndoableRemovals.Lifetime;
-        timer.Tick += (_, _) => EndNote();
         timer.Start();
     }
 
@@ -305,15 +305,16 @@ public sealed class UndoFootModel
     {
         var queue = DispatcherQueue.GetForCurrentThread();
         if (queue is null) return null;
-        var timer = queue.CreateTimer();
+        var timer = OwnedTimer.Create(queue, this, static (model, _) => model.Expire());
         timer.IsRepeating = false;
-        timer.Tick += (_, _) =>
-        {
-            var expired = _stack.Expire(DateTimeOffset.Now);
-            Schedule();
-            if (expired.Count > 0) Changed?.Invoke();
-        };
         return timer;
+    }
+
+    private void Expire()
+    {
+        var expired = _stack.Expire(DateTimeOffset.Now);
+        Schedule();
+        if (expired.Count > 0) Changed?.Invoke();
     }
 }
 

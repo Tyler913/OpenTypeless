@@ -99,7 +99,7 @@ public sealed class ProvidersPage : PageBase
         var names = ids.Where(id => id.Group() == ProviderGroup.Local).Take(1).Concat(ids.Where(id => id.Group() != ProviderGroup.Local))
             .Take(3).Select(id => id.DisplayName()).ToList();
         if (ids.Count > names.Count) names.Add("…");
-        return string.Join(" · ", names);
+        return string.Join(ListLine.ItemSeparator, names);
     }
 
     /// <summary>A provider list's search field's placeholder (WO-51).</summary>

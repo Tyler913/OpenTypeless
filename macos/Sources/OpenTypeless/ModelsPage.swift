@@ -358,17 +358,18 @@ struct ModelsPage: View {
                 ? L("离线识别需下载语音模型", "Offline needs the speech model")
                 : L("离线时用设备端识别", "On-device when offline"))
         }
-        return parts.joined(separator: " · ")
+        return parts.joined(separator: ListLine.itemSeparator)
     }
 
-    /// Clean-up's More options while closed: who runs the model and what it costs ("Automatic host · In $0.25 · Out $1.50 /
-    /// 1M tokens"), or for another provider's model its price, or that it has none yet.
+    /// Clean-up's More options while closed: who runs the model and what it costs ("In $0.25, out $1.50 per 1M tokens
+    /// (Automatic host)"), or for another provider's model its price, or that it has none yet.
     private var polishMoreSummary: String {
         let price = self.price(settings.polishProvider, settings.polishModel)
         guard settings.polishProvider == .openrouter else { return price ?? PriceText.none }
         let host = settings.openRouterHost(for: settings.polishModel).map { L("托管方：\($0)", "Host: \($0)") }
             ?? L("自动选择托管方", "Automatic host")
-        return [host, price].compactMap { $0 }.joined(separator: " · ")
+        guard let price else { return host }
+        return price + L("（", " (") + host + L("）", ")")
     }
 
     /// The model's short name, the last part of its ID ("mai-transcribe-2" for "microsoft/mai-transcribe-2"), or the
@@ -468,7 +469,7 @@ private struct ModelChange: View {
 
     var body: some View {
         Button(L("更换", "Change")) { open.toggle() }
-            .help(model.trimmingCharacters(in: .whitespaces).isEmpty ? provider.displayName : "\(provider.displayName) · \(model)")
+            .help(model.trimmingCharacters(in: .whitespaces).isEmpty ? provider.displayName : "\(provider.displayName)" + L("：", ": ") + model)
             .accessibilityLabel(L("模型", "Model"))
             .accessibilityValue("\(provider.displayName), \(model)")
             .accessibilityHint(L("选择服务商和模型", "Choose the provider and the model"))
@@ -602,7 +603,7 @@ private enum PriceText {
               let input = price.inputPerMillion, let output = price.outputPerMillion else { return nil }
         let inText = UsageFormat.rate(input)
         let outText = UsageFormat.rate(output)
-        return L("输入 \(inText) · 输出 \(outText) / 百万 token", "In \(inText) · Out \(outText) / 1M tokens")
+        return L("输入 \(inText)，输出 \(outText)，每百万 token", "In \(inText), out \(outText) per 1M tokens")
     }
 
     static func caption(_ catalog: PriceCatalog, provider: ProviderID, model: String, speech: Bool) -> String? {
@@ -614,7 +615,7 @@ private enum PriceText {
         }
         let input = UsageFormat.rate(price.inputPerMillion ?? 0)
         let output = UsageFormat.rate(price.outputPerMillion ?? 0)
-        return L("输入 \(input) · 输出 \(output) / 百万 token", "In \(input) · Out \(output) / 1M tokens")
+        return L("输入 \(input)，输出 \(output)，每百万 token", "In \(input), out \(output) per 1M tokens")
     }
 
     static func help(_ catalog: PriceCatalog, provider: ProviderID) -> String? {

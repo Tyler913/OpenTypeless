@@ -58,7 +58,7 @@ struct FlowCard<Trailing: View>: View {
                         .help(L("需要 Key", "Needs a key"))
                         .accessibilityLabel(L("需要 Key", "Needs a key"))
                 }
-                Text(detail.isEmpty ? name : "\(name)\u{00A0}· \(detail)")
+                Text(detail.isEmpty ? name : name + L("（", " (") + detail + L("）", ")"))
                     .textStyle(.detail)
                     .foregroundStyle(Sheet.secondary)
                     .lineLimit(1)

@@ -508,7 +508,7 @@ internal sealed class TryIt : UserControl
         if (answer.IsPartial) parts.Add(L("部分未整理", "Partly without clean-up"));
         if (context == ModeContext.Selection) parts.Add(L("试用时没有选中的文字", "Tried without the selected text"));
         if (context == ModeContext.Clipboard) parts.Add(L("试用时没有剪贴板内容", "Tried without the clipboard"));
-        return string.Join(" · ", parts);
+        return string.Join(ListLine.ItemSeparator, parts);
     }
 
     private async Task Start()

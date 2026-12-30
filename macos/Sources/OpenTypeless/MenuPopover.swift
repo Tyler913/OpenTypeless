@@ -144,7 +144,7 @@ struct MenuPopoverView: View {
     private var todayLine: some View {
         let wpm = Double(min(300, max(10, settings.typingWordsPerMinute)))
         let summary = UsageFormat.today(usage.ledger.today(CalendarDay(Date())), wordsPerMinute: wpm)
-        let text = summary.map { L("今天", "Today") + " · " + $0 } ?? L("今天还没有听写", "No dictations yet today")
+        let text = summary.map { L("今天：", "Today: ") + $0 } ?? L("今天还没有听写", "No dictations yet today")
         return Text(text)
             .textStyle(.caption, numeric: true)
             .foregroundStyle(Sheet.secondary)
@@ -594,17 +594,17 @@ private struct PanelLiveLine: View {
          processing(cleaningUp: true)]
     }
 
-    static var rest: String { L("轻点进入免手持 · Esc 取消", "Tap for hands-free · Esc to cancel") }
+    static var rest: String { L("轻点进入免手持，Esc 取消", "Tap for hands-free, Esc to cancel") }
 
-    /// "Release to finish · Esc to cancel"; hands-free "Tap Fn to finish · Esc to cancel".
+    /// "Release to finish, Esc to cancel"; hands-free "Tap Fn to finish, Esc to cancel".
     static func recording(handsFree: Bool, key: String) -> String {
         let finish = handsFree ? L("轻点 \(key) 结束", "Tap \(key) to finish") : L("松开结束", "Release to finish")
-        return finish + " · " + L("Esc 取消", "Esc to cancel")
+        return finish + ListLine.itemSeparator + L("Esc 取消", "Esc to cancel")
     }
 
     /// "Transcribing… · Esc to cancel", then "Cleaning up… · Esc to cancel".
     static func processing(cleaningUp: Bool) -> String {
-        (cleaningUp ? L("正在整理…", "Cleaning up…") : L("正在转写…", "Transcribing…")) + " · " + L("Esc 取消", "Esc to cancel")
+        (cleaningUp ? L("正在整理…", "Cleaning up…") : L("正在转写…", "Transcribing…")) + ListLine.itemSeparator + L("Esc 取消", "Esc to cancel")
     }
 }
 
@@ -912,7 +912,7 @@ private struct YourModesList: View {
         .buttonStyle(HoverButtonStyle())
         .accessibilityLabel(mode.name)
         .accessibilityValue(isMarked ? runsHere + ", " + keyText : keyText)
-        .help(isMarked ? mode.name + " · " + runsHere : mode.name)
+        .help(isMarked ? mode.name + ListLine.itemSeparator + runsHere : mode.name)
     }
 }
 
@@ -1023,7 +1023,7 @@ private struct RecentRow: View {
         let shown = text.count > 300 ? String(text.prefix(300)) + "…" : text
         var meta = [record.date.appFormatted(date: .abbreviated, time: .shortened), record.duration.durationLabel]
         if let profile = record.profileName { meta.append(profile) }
-        return shown + "\n" + meta.joined(separator: " · ")
+        return shown + "\n" + meta.joined(separator: ListLine.itemSeparator)
     }
 
     var body: some View {

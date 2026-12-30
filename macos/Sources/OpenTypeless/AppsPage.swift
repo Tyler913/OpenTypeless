@@ -693,7 +693,7 @@ private struct AppProfileFold: View {
         if line.namesLayout {
             parts.append(line.layout.map(layoutName) ?? (site ? layoutName(.natural) : L("跟随应用", "as the app does")))
         }
-        let said = parts.joined(separator: " · ")
+        let said = parts.joined(separator: ListLine.itemSeparator)
         guard let mode = line.mode else { return said }
         return L("“\(mode.name)”无法运行时：\(said)", "If “\(mode.name)” can't run: \(said)")
     }
@@ -880,7 +880,7 @@ private struct AppProfileFold: View {
             case .preferences: return L("自定义偏好", "Own preferences")
             }
         }
-        return parts.isEmpty ? L("全部使用默认设置", "Uses the defaults") : parts.joined(separator: " · ")
+        return parts.isEmpty ? L("全部使用默认设置", "Uses the defaults") : parts.joined(separator: ListLine.itemSeparator)
     }
 
     /// The strength this app gets when its profile leaves it on Default: the one recommended for it while the recommended

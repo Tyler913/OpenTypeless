@@ -496,7 +496,7 @@ public class ConnectionCheckTests
         Assert.Equal(ConnectionCheck.SpeedRating.Fast, new ConnectionCheck("", 299).Speed);
         Assert.Equal(ConnectionCheck.SpeedRating.Fine, new ConnectionCheck("", 300).Speed);
         Assert.Equal(ConnectionCheck.SpeedRating.Slow, new ConnectionCheck("", 1000).Speed);
-        Assert.Equal("ok · 183 ms", new ConnectionCheck("ok", 182.6).Summary);
+        Assert.Equal("ok (183 ms)", new ConnectionCheck("ok", 182.6).Summary);
     }
 }
 

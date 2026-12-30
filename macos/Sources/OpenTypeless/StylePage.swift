@@ -1032,7 +1032,7 @@ private struct WordRow: View, Equatable {
             }
         }
         if parts.isEmpty { return row.isStarred ? L("总要写对", "always right") : nil }
-        return parts.joined(separator: " · ")
+        return parts.joined(separator: ListLine.itemSeparator)
     }
 
     /// "Dec 10", with the year when it isn't this one's.

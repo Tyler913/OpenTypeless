@@ -325,7 +325,7 @@ struct ModeStage: View {
         case .clipboard: parts.append(L("试用时没有剪贴板内容", "Tried without the clipboard"))
         case .nothing: break
         }
-        return parts.joined(separator: " · ")
+        return parts.joined(separator: ListLine.itemSeparator)
     }
 
     // MARK: Running it

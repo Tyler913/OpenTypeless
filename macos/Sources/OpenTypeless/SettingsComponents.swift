@@ -294,7 +294,7 @@ struct HostRow: View {
     /// "DeepInfra · turbo" for the tag "deepinfra/turbo".
     private func label(_ tag: String) -> String {
         guard let host = hosts.first(where: { $0.tag == tag }) else { return tag }
-        let variant = tag.split(separator: "/", maxSplits: 1).dropFirst().first.map { " · \($0)" } ?? ""
+        let variant = tag.split(separator: "/", maxSplits: 1).dropFirst().first.map { " (\($0))" } ?? ""
         return host.name + variant
     }
 
@@ -303,7 +303,7 @@ struct HostRow: View {
         var parts: [String] = []
         if let price = host.inputPrice { parts.append(L("输入 \(UsageFormat.rate(price * 1_000_000)) / 百万", "\(UsageFormat.rate(price * 1_000_000)) / 1M in")) }
         if let uptime = host.uptime, uptime < 99.5 { parts.append(L("可用率 \(Int(uptime))%", "\(Int(uptime))% up")) }
-        return label(host.tag) + (parts.isEmpty ? "" : " — " + parts.joined(separator: " · "))
+        return label(host.tag) + (parts.isEmpty ? "" : " — " + parts.joined(separator: ListLine.itemSeparator))
     }
 }
 

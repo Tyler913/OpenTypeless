@@ -152,7 +152,7 @@ struct ProvidersPage: View {
     static func moreSummary(_ ids: [ProviderID]) -> String {
         let named = Array(ids.filter { $0.group == .local }.prefix(1)) + ids.filter { $0.group != .local }
         let names = named.prefix(3).map(\.displayName)
-        return (names + (ids.count > names.count ? ["…"] : [])).joined(separator: " · ")
+        return (names + (ids.count > names.count ? ["…"] : [])).joined(separator: ListLine.itemSeparator)
     }
 
     /// The providers listed, then on-device recognition.

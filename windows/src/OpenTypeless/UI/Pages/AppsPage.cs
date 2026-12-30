@@ -766,7 +766,7 @@ internal sealed class AppProfileFold : UserControl
     private static string LineSummary(AppProfileSummary.CleanUpLine line, bool site)
     {
         var said = line.Strength.DisplayName();
-        if (line.NamesLayout) said += " · " + (line.Layout is { } layout ? LayoutName(layout)
+        if (line.NamesLayout) said += ListLine.ItemSeparator + (line.Layout is { } layout ? LayoutName(layout)
                                                    : site ? LayoutName(TextLayout.Natural) : L("跟随应用", "as the app does"));
         return line.Mode is { } mode ? L($"“{mode.Name}”无法运行时：{said}", $"If “{mode.Name}” can't run: {said}") : said;
     }
@@ -1024,7 +1024,7 @@ internal sealed class AppProfileFold : UserControl
             AppProfileSummary.Part.CleanUpPreferences => L("自定义整理偏好", "Own clean-up preferences"),
             _ => L("自定义偏好", "Own preferences"),
         }).ToList();
-        return parts.Count == 0 ? L("全部使用默认设置", "Uses the defaults") : string.Join(" · ", parts);
+        return parts.Count == 0 ? L("全部使用默认设置", "Uses the defaults") : string.Join(ListLine.ItemSeparator, parts);
     }
 
     /// <summary>

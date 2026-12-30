@@ -356,7 +356,7 @@ public sealed class HomePage : PageBase
     {
         var longest = L($"最长连续 {streaks.Longest} 天", $"Longest streak {streaks.Longest} days");
         if (streaks.Current <= 0) return longest;
-        return L($"连续 {streaks.Current} 天", $"{streaks.Current}-day streak") + " · " + longest;
+        return L($"连续 {streaks.Current} 天", $"{streaks.Current}-day streak") + ListLine.ItemSeparator + longest;
     }
 
     /// <summary>Straight to the setting that fixes an issue (WO-22): the permission's row, the provider's card, the model's row.</summary>
@@ -869,13 +869,13 @@ public sealed class HomePage : PageBase
             // The target named in the app's language and kept whole, as the panel and Modes name it (WO-111).
             var whole = mode == HomeMode.Translate && _settings.TranslationTarget is { } target
                 ? TypelessCore.TranslationTarget.ChordCaption(keys, target.LocalizedName()) : keys;
-            cells.Add(new ModeStrip.Cell(mode.Title(), mode.Glyph(), keys, mode.Title() + " · " + whole, Opens(pane, mode.Title()), off));
+            cells.Add(new ModeStrip.Cell(mode.Title(), mode.Glyph(), keys, mode.Title() + ListLine.ItemSeparator + whole, Opens(pane, mode.Title()), off));
         }
         foreach (var mode in _settings.CustomModes.Where(m => m.IsOn))
         {
             var action = _settings.SlotOf(mode.Id) is { } slot ? ShortcutActions.CustomMode(slot) : null;
             var keys = action is { } bound && _settings.Shortcut(bound) is { } key ? key.DisplayName : HomeModes.SetAKey;
-            cells.Add(new ModeStrip.Cell(mode.Name, HomeModes.Glyph(mode), keys, mode.Name + " · " + keys, Opens(mode.Id, mode.Name)));
+            cells.Add(new ModeStrip.Cell(mode.Name, HomeModes.Glyph(mode), keys, mode.Name + ListLine.ItemSeparator + keys, Opens(mode.Id, mode.Name)));
         }
         return cells;
     }
@@ -1300,7 +1300,7 @@ public sealed class HomePage : PageBase
         };
         AutomationProperties.SetName(button, record.OutputText);
         AutomationProperties.SetFullDescription(button, said.Text + ", " + note.Text);
-        ToolTipService.SetToolTip(button, mode is null ? L("点击复制", "Click to copy") : mode + " · " + Formatting.DurationLabel(record.Duration) + "\n" + L("点击复制", "Click to copy"));
+        ToolTipService.SetToolTip(button, mode is null ? L("点击复制", "Click to copy") : mode + ListLine.ItemSeparator + Formatting.DurationLabel(record.Duration) + "\n" + L("点击复制", "Click to copy"));
         var copied = false;
         button.PointerEntered += (_, _) => icon.Opacity = 1;
         button.PointerExited += (_, _) => icon.Opacity = copied ? 1 : 0;

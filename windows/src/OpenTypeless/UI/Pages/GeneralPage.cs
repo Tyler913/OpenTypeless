@@ -419,7 +419,7 @@ public sealed class GeneralPage : PageBase
         var status = sample is { } canned
             ? SyncStatusLine(FolderSync.StatusKind.Synced, canned.At, canned.Changes, null, now)
             : SyncStatusLine(_sync.Kind, _sync.SyncedAt, _sync.RecentChanges, _sync.Failure, now);
-        var rest = (status is { } line ? " · " + line : "") + (keptShown ? " · " + KeptLine(kept.Count) : "");
+        var rest = (status is { } line ? ListLine.ItemSeparator + line : "") + (keptShown ? ListLine.ItemSeparator + KeptLine(kept.Count) : "");
         // Off, what it shares (WO-84).
         var subtitle = shownFolder is { } folder
             ? SyncFolderLabel(folder) + rest
@@ -758,7 +758,7 @@ public sealed class GeneralPage : PageBase
             Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent),
         };
         open.Click += (_, _) => Updater.OpenInBrowser(url);
-        ToolTipService.SetToolTip(open, title + " · " + help);
+        ToolTipService.SetToolTip(open, title + "\n" + help);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(open, title);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(open, help);
         return new CardRow { Glyph = glyph, Title = title, Trailing = open };

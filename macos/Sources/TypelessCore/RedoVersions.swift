@@ -192,11 +192,11 @@ public enum RedoVersions {
         if let name = modeName.map(CustomModes.trimmedName), !name.isEmpty { return name }
         if let translation {
             let language = translation.localizedName()
-            return L("翻译 · \(language)", "Translated · \(language)")
+            return L("翻译：\(language)", "Translated: \(language)")
         }
         if asSaid || strength == .off { return L("原话", "As said") }
         let name = strength.displayName
-        return L("整理 · \(name)", "Clean-up · \(name)")
+        return L("整理：\(name)", "Clean-up: \(name)")
     }
 
     private static func same(_ a: String, _ b: String) -> Bool {

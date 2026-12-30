@@ -153,7 +153,7 @@ internal sealed class ModelPicker : StackPanel
     {
         var shown = ModelChoices.Of(_models, _recent, typed == _model ? "" : typed);
         // What a price is of, at the end of the first heading.
-        var note = _models.Any(m => Price(m.Id) != null) ? L("输入 · 输出 / 百万 token", "In · Out / 1M tokens") : null;
+        var note = _models.Any(m => Price(m.Id) != null) ? L("输入 / 输出，每百万 token", "In / out per 1M tokens") : null;
         List<Line> lines = [];
         if (shown.Recent.Count > 0) lines.Add(new Line(null, L("最近用过", "Used lately"), note));
         lines.AddRange(shown.Recent.Select(id => new Line(id)));

@@ -328,7 +328,7 @@ import Testing
         #expect(ConnectionCheck(message: "", milliseconds: 299).speed == .fast)
         #expect(ConnectionCheck(message: "", milliseconds: 300).speed == .fine)
         #expect(ConnectionCheck(message: "", milliseconds: 1000).speed == .slow)
-        #expect(ConnectionCheck(message: "ok", milliseconds: 182.6).summary == "ok · 183 ms")
+        #expect(ConnectionCheck(message: "ok", milliseconds: 182.6).summary == "ok (183 ms)")
     }
 }
 

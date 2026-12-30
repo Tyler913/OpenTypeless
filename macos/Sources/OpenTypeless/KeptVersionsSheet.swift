@@ -115,7 +115,7 @@ struct KeptVersionsSheet: View {
         case "aboutMe":
             // The card's name with its field's (WO-186).
             guard let field = AboutMe.Field(rawValue: name) else { return AboutMeText.heading }
-            return AboutMeText.heading + " · " + AboutMeText.title(field)
+            return AboutMeText.heading + L("：", ": ") + AboutMeText.title(field)
         default: return name
         }
     }

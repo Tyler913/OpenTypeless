@@ -312,6 +312,9 @@ public sealed class HistoryPage : PageBase
         RecordingPlayer.Shared.Stop();
         _history.Changed -= OnHistoryChanged;
         _files.Changed -= Update;
+        // The 5,000 rows' entries too, should the page itself be kept (see PageBase.Close).
+        _list.ItemsSource = null;
+        _entries = [];
     }
 
     private void OnHistoryChanged()

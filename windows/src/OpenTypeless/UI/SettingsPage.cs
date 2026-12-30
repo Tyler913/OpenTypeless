@@ -328,6 +328,10 @@ public abstract class PageBase : UserControl
         if (_closed) return;
         _closed = true;
         OnClosed();
+        // What it showed goes with it. WinUI can keep a page left behind alive from its native side (CI found every Home,
+        // History and Modes page made still alive, with nothing managed holding them); without its content, what stays
+        // is the page's shell, not its rows and their text.
+        Content = null;
     }
 
     /// <summary>Controls for the whole page, at the end of the title: one quiet action (round 11 §1).</summary>

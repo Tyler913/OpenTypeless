@@ -345,7 +345,7 @@ struct FigureRow<Accessory: View, Under: View>: View {
                     under
                 }
                 Spacer(minLength: 0)
-                FigureText(value: value, style: .title2)
+                FigureText(value: value, style: .stat)
                     .fixedSize()
             }
             .padding(.vertical, Space.s)

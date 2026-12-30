@@ -868,6 +868,8 @@ struct ActivityHeatmap: View {
     }
 
     private let gap = CGFloat(HomeLayout.squareGap)
+    /// 4.4: near-square days (was a quarter of the square, which read as a generated chart).
+    static let squareRadius: CGFloat = 1
     /// The weekday labels' column, the gap after it included.
     private let labelWidth = CGFloat(HomeLayout.labelWidth)
     private let monthRow: CGFloat = 20
@@ -955,12 +957,12 @@ struct ActivityHeatmap: View {
                         .frame(width: cell, height: monthRow - gap, alignment: .topLeading)
                     ForEach(0..<7) { day in
                         let item = columns[week][day]
-                        RoundedRectangle(cornerRadius: cell / 4)
+                        RoundedRectangle(cornerRadius: Self.squareRadius)
                             .fill(item.isFuture ? Color.clear : Self.shade(item.level))
                             // Today: a 1.5 pt ring of ink inside the square, whatever its shade.
                             .overlay {
                                 if item.date == today {
-                                    RoundedRectangle(cornerRadius: cell / 4).strokeBorder(Sheet.primary, lineWidth: 1.5)
+                                    RoundedRectangle(cornerRadius: Self.squareRadius).strokeBorder(Sheet.primary, lineWidth: 1.5)
                                 }
                             }
                             .frame(width: cell, height: cell)

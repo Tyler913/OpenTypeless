@@ -141,11 +141,11 @@ public static class FigureRuns
         AutomationProperties.SetName(block, value);
     }
 
-    /// <summary>The unit words' size beside a figure in <paramref name="role"/>: Hero's are Stat's size, Stat's Title3's.</summary>
+    /// <summary>The unit words' size beside a figure in <paramref name="role"/>: Hero's are Title3's size, Stat's 13.</summary>
     public static double UnitSize(TextRole role) => role switch // token-exempt: definition
     {
-        TextRole.Hero => 20,
-        TextRole.Stat => 16,
+        TextRole.Hero => 16,
+        TextRole.Stat => 13,
         TextRole.Title2 => 12, // a figure's row beside Home's activity (4.0)
         _ => 14,
     };

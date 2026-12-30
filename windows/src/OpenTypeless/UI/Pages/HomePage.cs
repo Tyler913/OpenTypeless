@@ -738,7 +738,7 @@ public sealed class HomePage : PageBase
     {
         var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { title } };
         if (line != null) words.Children.Add(Ui.Text(line, TextRole.Caption, Ui.Secondary, wrap: true));
-        var figure = FigureRuns.Text(value, TextRole.Title2);
+        var figure = FigureRuns.Text(value, TextRole.Stat);
         figure.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetColumn(figure, 1);
         return new Grid
@@ -1722,6 +1722,8 @@ internal sealed class TipsPanel : Panel
 internal sealed class ActivityHeatmap : UserControl
 {
     private const double Gap = RowFit.ActivityGap;
+    /// <summary>4.4: near-square days (was a quarter of the square).</summary>
+    private const double SquareRadius = 1;
     /// <summary>The weekday labels' column, the gap after it included.</summary>
     private const double LabelWidth = RowFit.ActivityLabelWidth;
     /// <summary>A Caption line, the month row's and a weekday's, and the gap under the month row.</summary>
@@ -1851,14 +1853,14 @@ internal sealed class ActivityHeatmap : UserControl
         }
         for (var level = 0; level < squares.Length; level++)
         {
-            if (ShapeRun.Rounded(squares[level], cellSize / 4, Shade(level, theme, highContrast)) is { } shade) canvas.Children.Add(shade);
+            if (ShapeRun.Rounded(squares[level], SquareRadius, Shade(level, theme, highContrast)) is { } shade) canvas.Children.Add(shade);
         }
         if (ring is { } at)
         {
             // Today: a 1.5 px ring inside the square, whatever its shade.
             var here = new Microsoft.UI.Xaml.Shapes.Rectangle
             {
-                Width = at.Width, Height = at.Height, RadiusX = cellSize / 4, RadiusY = cellSize / 4,
+                Width = at.Width, Height = at.Height, RadiusX = SquareRadius, RadiusY = SquareRadius,
                 Stroke = Ui.Primary, StrokeThickness = 1.5, IsHitTestVisible = false,
             };
             Canvas.SetLeft(here, at.X);

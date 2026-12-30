@@ -1,14 +1,14 @@
 namespace TypelessCore;
 
 /// <summary>
-/// Home as 4.0 draws it (WO-218): Recent beside Activity and its four figures, the grid of weeks in that card, and the strip of
-/// modes at the page's foot. The same as macOS (<c>HomeLayout</c>), with shared cases in <c>testdata/home-page-cases.json</c>.
+/// Home as 4.0 draws it (WO-218): Recent beside Activity, its four figures in a 2 × 2 grid (4.5), and the strip of modes at
+/// the page's foot. The same as macOS (<c>HomeLayout</c>), with shared cases in <c>testdata/home-page-cases.json</c>.
 /// </summary>
 public static class HomeLayout
 {
     /// <summary>Between the page's cards, across and down.</summary>
     public const double Gap = 16;
-    /// <summary>Activity's card beside Recent, whatever the page's width: 16 weeks and a line of figures.</summary>
+    /// <summary>Activity's card beside Recent, whatever the page's width: two figures across.</summary>
     public const double ActivityWidth = 340;
     /// <summary>The narrowest page with the two beside each other; under it Activity stands under Recent, as wide as the page.</summary>
     public const double SideBySideFrom = 720;
@@ -22,27 +22,15 @@ public static class HomeLayout
         ? new Columns(width - Gap - ActivityWidth, ActivityWidth, true)
         : new Columns(width, width, false);
 
-    // The grid of weeks
+    // The figures
 
-    /// <summary>The weekday names' column, the gap after it included.</summary>
-    public const double LabelWidth = 28;
-    /// <summary>The least weeks shown, what the card beside Recent has room for, and the most.</summary>
-    public const int Weeks = 16;
-    public const int MostWeeks = 53;
-    /// <summary>The largest a day's square gets: a wider card shows more weeks instead (4.4: small days, was 16).</summary>
-    public const double MostSquare = 10;
-    /// <summary>Between two squares, as in <see cref="RowFit"/>.</summary>
-    public const double SquareGap = RowFit.ActivityGap;
-
-    /// <summary>How many weeks a grid <paramref name="width"/> wide shows, and a day's square with which they fill it.</summary>
-    public static (int Weeks, double Square) Activity(double width)
-    {
-        var room = Math.Max(0, width - LabelWidth);
-        var fits = (int)Math.Ceiling((room + SquareGap) / (MostSquare + SquareGap));
-        var weeks = Math.Min(MostWeeks, Math.Max(Weeks, fits));
-        var square = (room - SquareGap * (weeks - 1)) / weeks;
-        return (weeks, Math.Max(4, Math.Min(MostSquare, square)));
-    }
+    /// <summary>
+    /// Words, speed, dictations and spend as a 2 × 2 grid, a label over each value, at their own height from the card's top
+    /// (4.5: no grid of weeks; the 30-day bars say the trend).
+    /// </summary>
+    public const int FigureColumns = 2;
+    /// <summary>Between two figures, across and down.</summary>
+    public const double FigureGap = 16;
 
     // The strip of modes
 

@@ -20,8 +20,8 @@ namespace OpenTypeless.UI;
 /// <summary>
 /// The first page. In use (4.0, WO-218) it opens on the stage band: how to dictate, the time dictating saved in hero
 /// figures and the last 30 days beside it. Under it the last dictations, two lines of each, beside a card of what they
-/// add up to: sixteen weeks of activity and four figures (words, speed, dictations, this month's spend with the rest of the
-/// spend a click away). At the foot, the strip of modes with their keys. Before the first dictation the band holds the
+/// add up to: four figures in a 2 × 2 grid (words, speed, dictations, this month's spend with the rest of the spend a
+/// click away; 4.5: no grid of weeks). At the foot, the strip of modes with their keys. Before the first dictation the band holds the
 /// setup checklist instead of figures, and a box to try the key in, how the key works and the strip follow.
 /// </summary>
 public sealed class HomePage : PageBase
@@ -665,40 +665,36 @@ public sealed class HomePage : PageBase
 
     /// <summary>The cards' title line.</summary>
     private const double HeaderHeight = 40;
-    /// <summary>A figure's row under the activity grid.</summary>
-    private const double FigureRowHeight = 48;
-
     /// <summary>
-    /// What the dictations add up to (4.0): the streaks after the title, the activity grid, and under it a row for each figure
-    /// between hairlines: the words, the speed, the dictations, and the spend with its period, which opens the rest of it
-    /// (today, the month's split, all time, the price list's date) on a click. While a monthly limit is set its bar stands
-    /// in the split's place.
+    /// What the dictations add up to (4.0), as a plain 2 × 2 grid of a label over each value (4.5: no grid of weeks, the
+    /// 30-day bars say the trend; rows at their own height from the top, not stretched to Recent's): the words, the speed,
+    /// the dictations, and the spend with its period, which opens the rest of it (today, the month's split, all time, the
+    /// price list's date) on a click. While a monthly limit is set its bar stands under the spend.
     /// </summary>
     private Border ActivityCard(UsageLedger ledger, (int Current, int Longest) streaks, UsageTotals all, UsageTotals today, UsageTotals month, int wpm)
     {
-
-        var rows = new Grid();
-        void Add(FrameworkElement row, bool ruled = true)
+        var grid = new Grid
         {
-            if (ruled)
-            {
-                var rule = new CardDivider { Inset = Sheet.PanelInset, Margin = new Thickness(0, 0, Sheet.PanelInset, 0) };
-                rows.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-                Grid.SetRow(rule, rows.RowDefinitions.Count - 1);
-                rows.Children.Add(rule);
-            }
-            rows.RowDefinitions.Add(ruled
-                ? new RowDefinition { Height = new GridLength(1, GridUnitType.Star), MinHeight = FigureRowHeight }
-                : new RowDefinition { Height = GridLength.Auto });
-            Grid.SetRow(row, rows.RowDefinitions.Count - 1);
-            rows.Children.Add(row);
+            ColumnSpacing = HomeLayout.FigureGap,
+            RowSpacing = HomeLayout.FigureGap,
+            Padding = new Thickness(Sheet.PanelInset, Space.M, Sheet.PanelInset, 0),
+            VerticalAlignment = VerticalAlignment.Top,
+        };
+        for (var i = 0; i < HomeLayout.FigureColumns; i++)
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        void Add(FrameworkElement cell, int index)
+        {
+            cell.VerticalAlignment = VerticalAlignment.Top;
+            Grid.SetColumn(cell, index % HomeLayout.FigureColumns);
+            Grid.SetRow(cell, index / HomeLayout.FigureColumns);
+            grid.Children.Add(cell);
         }
 
-        Add(new ActivityHeatmap { Margin = new Thickness(Sheet.PanelInset, Space.XS, Sheet.PanelInset, Space.S), Ledger = ledger }, ruled: false);
-
-        // The month's words; today's are the tooltip (WO-52: "today" is the dictations' line).
-        Add(Figure(L("总字数", "Words dictated"), L($"本月 {UsageFormat.Count(month.Words)}", $"{UsageFormat.Count(month.Words)} this month"),
-                   UsageFormat.Count(all.Words), L($"今天 {UsageFormat.Count(today.Words)}", $"{UsageFormat.Count(today.Words)} today")));
+        // The month's words are the tooltip, as today's dictations are theirs.
+        Add(Figure(L("总字数", "Words dictated"), UsageFormat.Count(all.Words),
+                   L($"本月 {UsageFormat.Count(month.Words)}", $"{UsageFormat.Count(month.Words)} this month")), 0);
 
         var speed = all.SpeakingWordsPerMinute;
         string speedLine;
@@ -713,82 +709,64 @@ public sealed class HomePage : PageBase
             speedLine = L("听写几次后显示", "Shows after a few dictations");
         }
         var perMinute = speed is { } s ? UsageFormat.Count((long)Math.Round(s, MidpointRounding.AwayFromZero)) : null;
-        Add(Figure(L("说话速度", "Speaking speed"), speedLine, perMinute is null ? "—" : L($"{perMinute} 字/分钟", $"{perMinute} wpm")));
+        Add(Figure(L("说话速度", "Speaking speed"), perMinute is null ? "—" : L($"{perMinute} 字/分钟", $"{perMinute} wpm"), speedLine), 1);
 
-        // Today's dictations; the month's are the tooltip.
-        Add(Figure(L("听写次数", "Dictations"), L($"今天 {UsageFormat.Count(today.Dictations)}", $"{UsageFormat.Count(today.Dictations)} today"),
-                   UsageFormat.Count(all.Dictations), L($"本月 {UsageFormat.Count(month.Dictations)}", $"{UsageFormat.Count(month.Dictations)} this month")));
+        Add(Figure(L("听写次数", "Dictations"), UsageFormat.Count(all.Dictations),
+                   L($"今天 {UsageFormat.Count(today.Dictations)}", $"{UsageFormat.Count(today.Dictations)} today")), 2);
 
-        Add(Spend(today, month, all));
-        // 4.4: no "Activity" title over the grid; the grid says what it is.
-        return PanelCard(null, new TextBlock(), rows);
+        Add(Spend(today, month, all), 3);
+        // 4.4: no "Activity" title; the figures say what they are.
+        return PanelCard(null, new TextBlock(), grid);
     }
 
-    /// <summary>A figure's row: what it is over its line in secondary, the figure at the end, its unit small beside it.</summary>
-    private static Grid Figure(string title, string line, string value, string? help = null)
+    /// <summary>A figure: what it is in secondary over the figure, its unit small beside it; its line is the tooltip.</summary>
+    private static StackPanel Figure(string title, string value, string? help = null)
     {
-        var row = FigureRow(Ui.Text(title, TextRole.Body, wrap: true), line, value);
-        row.Padding = new Thickness(Sheet.PanelInset, Space.XS, Sheet.PanelInset, Space.XS);
-        // So that all of the row counts for the tooltip, not only its text.
-        row.Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
-        if (help != null) ToolTipService.SetToolTip(row, help);
-        return row;
+        var cell = FigureCell(Ui.Text(title, TextRole.Detail, Ui.Secondary), value);
+        // So that all of the cell counts for the tooltip, not only its text.
+        cell.Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+        if (!string.IsNullOrEmpty(help)) ToolTipService.SetToolTip(cell, help);
+        return cell;
     }
 
-    private static Grid FigureRow(FrameworkElement title, string? line, string value)
-    {
-        var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { title } };
-        if (line != null) words.Children.Add(Ui.Text(line, TextRole.Caption, Ui.Secondary, wrap: true));
-        var figure = FigureRuns.Text(value, TextRole.Stat);
-        figure.VerticalAlignment = VerticalAlignment.Center;
-        Grid.SetColumn(figure, 1);
-        return new Grid
-        {
-            ColumnSpacing = Space.M,
-            ColumnDefinitions =
-            {
-                new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
-                new ColumnDefinition { Width = GridLength.Auto },
-            },
-            Children = { words, figure },
-        };
-    }
+    private static StackPanel FigureCell(FrameworkElement title, string value) =>
+        new() { Spacing = Space.XS, Children = { title, FigureRuns.Text(value, TextRole.Stat) } };
 
     /// <summary>
-    /// The spend's row, all of it the button that opens the rest: "Spend", its period with a small "⌄", the month's split
-    /// between speech and clean-up or, while one is set, the limit's bar, and the month's amount.
+    /// The spend's figure, all of it the button that opens the rest: "Spend" and its period with a small "⌄" over the month's
+    /// amount, while one is set the limit's bar under it; the month's split is its tooltip.
     /// </summary>
     private Button Spend(UsageTotals today, UsageTotals month, UsageTotals all)
     {
         var limit = _settings.ActiveSpendLimit;
         var value = UsageFormat.Spend(month.Cost);
-        var title = Ui.Text(L("花费", "Spend"), TextRole.Body);
+        var title = Ui.Text(L("花费", "Spend"), TextRole.Detail, Ui.Secondary);
         title.TextTrimming = TextTrimming.CharacterEllipsis;
-        var period = Ui.Text(L("本月", "This month"), TextRole.Caption, Ui.Secondary);
+        var period = Ui.Text(L("本月", "This month"), TextRole.Detail, Ui.Secondary);
         period.VerticalAlignment = VerticalAlignment.Center;
         var chevron = Ui.Icon(Glyphs.ChevronRight, IconSize.Small, Ui.Secondary);
         chevron.RenderTransformOrigin = new Windows.Foundation.Point(0.5, 0.5);
         chevron.RenderTransform = new RotateTransform { Angle = 90 };
         chevron.VerticalAlignment = VerticalAlignment.Center;
         var name = TextRow.Before(title, new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.XS, Children = { period, chevron } }, Space.S);
-        // Two lines where one is too narrow, broken after the "·" only (WO-52: it ended in "Speech $0.19 · Cl…").
-        var split = limit is null && month.Cost > 0 ? ListLine.WrappingBetweenItems(SplitText(month)) : null;
-        FrameworkElement content = FigureRow(name, split, value);
-        if (limit is { } cap) content = new StackPanel { Spacing = Space.XS, Children = { content, LimitBar(month.Cost, cap, new Thickness(0)) } };
+        var split = limit is null && month.Cost > 0 ? SplitText(month) : null;
+        var content = FigureCell(name, value);
+        if (limit is { } cap) content.Children.Add(LimitBar(month.Cost, cap, new Thickness(0)));
         var spend = new Button
         {
             Content = content,
-            // Its hover reaches a little past the text, which stays on the rows' lines.
-            Margin = new Thickness(Sheet.PanelInset - Space.S, 0, Sheet.PanelInset - Space.S, 0),
+            // Its hover reaches a little past the text, which stays on the other figures' lines.
+            Margin = new Thickness(-Space.S, -Space.XS, -Space.S, -Space.XS),
             Padding = new Thickness(Space.S, Space.XS, Space.S, Space.XS),
             Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
             BorderThickness = new Thickness(0),
             CornerRadius = new CornerRadius(Sheet.ControlRadius),
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Stretch,
-            HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            VerticalContentAlignment = VerticalAlignment.Center,
+            HorizontalContentAlignment = HorizontalAlignment.Left,
+            VerticalContentAlignment = VerticalAlignment.Top,
         };
+        if (split != null) ToolTipService.SetToolTip(spend, split);
         spend.Click += (_, _) =>
         {
             // Made on the click: it isn't opened with most visits of the page.
@@ -1718,6 +1696,7 @@ internal sealed class TipsPanel : Panel
 /// colour (crimson means what's written now). The width decides weeks and squares (<see cref="RowFit.ActivityCard"/>), so the
 /// grid reaches both edges of the card, and its height follows. The day under the pointer says its date, dictations and words
 /// in a bubble; what the shades mean is the "?"'s to say. The squares are one shape a shade (<see cref="ShapeRun"/>).
+/// 4.5: no longer on Home (the 30-day bars say the trend); its <see cref="Faded"/> and <see cref="Shade"/> still serve them.
 /// </summary>
 internal sealed class ActivityHeatmap : UserControl
 {

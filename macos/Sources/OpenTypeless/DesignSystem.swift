@@ -255,7 +255,7 @@ enum TextStyle {
     case display
     /// 22 pt semibold: page titles (the masthead), the Home headline, onboarding step titles (4.3: was 28 bold).
     case title
-    /// 20 pt regular, tabular: a figure beside its row (Home's activity rows; 4.4: was title2, semibold).
+    /// 17 pt regular, tabular: a figure under its label (Home's 2 × 2 figures; 4.5: was 20 beside its row).
     case stat
     /// 20 pt semibold: secondary figures, the History detail heading.
     case title2
@@ -286,7 +286,7 @@ enum TextStyle {
         case .hero: return 24 // metric: text.hero
         case .display: return 40 // metric: text.display
         case .title: return 22 // metric: text.title
-        case .stat: return 20 // metric: text.stat
+        case .stat: return 17 // metric: text.stat
         case .title2: return 20 // metric: text.title2
         case .title3: return 15 // metric: text.title3
         case .headline, .body: return 13 // metric: text.headline, text.body

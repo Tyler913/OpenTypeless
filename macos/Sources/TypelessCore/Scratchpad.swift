@@ -352,7 +352,8 @@ public struct ScratchpadSearch: Sendable {
             isTitle = false
             guard let offset = position(of: needle, in: HistorySearchIndex.fold(line)) else { continue }
             var characters = Characters(line)
-            let match = place(of: needle, foldedAt: offset, in: &characters)
+            let match = mapped(needle, foldedAt: offset, in: line, characters: &characters)
+                ?? place(of: needle, foldedAt: offset, in: &characters)
             if holdsTitle, match.upperBound <= titleShown { return nil }
             guard match.lowerBound > farIn else {
                 let end = characters.clamp(lineLength)
@@ -391,6 +392,61 @@ public struct ScratchpadSearch: Sendable {
 
         func text(_ range: Range<Int>) -> String { String(line[starts[range.lowerBound]..<starts[range.upperBound]]) }
         func isWhitespace(_ index: Int) -> Bool { line[starts[index]].isWhitespace }
+    }
+
+    /// Which characters of `line` the match is, from each character's own fold, in one walk: a line's folded text is its
+    /// characters' folds end to end, but for white space, which is one space however much of it there is. ASCII, CJK
+    /// ideographs and full-width ASCII, most of what's written, are counted without folding (one byte, three, one). With
+    /// any other character before the match's end, the range is checked by `place`'s own rule: the match is in it, and
+    /// not in it without its first or last character. Nil when that fails, and `place` searches instead, a fold a step:
+    /// that was most of a search's time (WO-185).
+    private static func mapped(_ needle: [UInt8], foldedAt offset: Int, in line: String, characters: inout Characters) -> Range<Int>? {
+        let space = UInt8(ascii: " ")
+        let matchEnd = offset + needle.count
+        var count = 0, index = 0
+        var lastWasSpace = false
+        var first: Int?
+        var plain = true
+        for character in line {
+            var length: Int
+            let scalars = character.unicodeScalars
+            if scalars.count == 1, let value = scalars.first?.value, let bytes = plainLength(value) {
+                if value == 0x20 {
+                    length = lastWasSpace ? 0 : 1
+                    lastWasSpace = true
+                } else {
+                    length = bytes
+                    lastWasSpace = false
+                }
+            } else {
+                plain = false
+                let folded = HistorySearchIndex.fold(String(character))
+                length = folded.count
+                if lastWasSpace, folded.first == space { length -= 1 }
+                if let last = folded.last { lastWasSpace = last == space }
+            }
+            if first == nil, count + length > offset { first = index }
+            count += length
+            index += 1
+            if first != nil, count >= matchEnd { break }
+        }
+        guard let first, count >= matchEnd, characters.clamp(index) == index else { return nil }
+        let end = index
+        if !plain {
+            func holds(_ range: Range<Int>) -> Bool { position(of: needle, in: HistorySearchIndex.fold(characters.text(range))) != nil }
+            guard holds(first..<end), !holds((first + 1)..<end), !holds(first..<(end - 1)) else { return nil }
+        }
+        return first..<end
+    }
+
+    /// How many bytes a character folds to when it's one of those that fold by themselves: ASCII from the space to "~"
+    /// (white space aside, which `mapped` counts), CJK ideographs, full-width ASCII. Nil for any other.
+    private static func plainLength(_ value: UInt32) -> Int? {
+        switch value {
+        case 0x20...0x7E, 0xFF01...0xFF5E: return 1
+        case 0x4E00...0x9FFF: return 3
+        default: return nil
+        }
     }
 
     /// Which of `characters` the match is, given where it starts in their folded text (folding can add and drop

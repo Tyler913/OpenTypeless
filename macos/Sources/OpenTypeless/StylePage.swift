@@ -67,6 +67,8 @@ struct StylePage: View {
                         SheetPanel { YouCard(settings: settings) }
                     }
                 }
+                // 4.6.1: no panels on Words; each section is its label over its rows, 24 apart.
+                .environment(\.bareSections, true)
             }
         }
         .undoFootKeys(undo)
@@ -1085,10 +1087,11 @@ private struct SnippetSection: View {
 
     @ViewBuilder private var rows: some View {
         if settings.snippets.isEmpty, !addingNew {
-            CardRow(title: L("还没有快捷短语", "No snippets yet"),
-                    subtitle: L("例如：说「我的邮箱」，插入 name@example.com", "For example, say “my email” to insert name@example.com")) {
+            // One line (4.6.1): the example is its tooltip, so the page keeps one "e.g." (the add field's).
+            CardRow(title: L("还没有快捷短语", "No snippets yet")) {
                 EmptyView()
             }
+            .help(L("例如：说「我的邮箱」，插入 name@example.com", "For example, say “my email” to insert name@example.com"))
         }
         // WO-51: the snippets in a list that scrolls inside the panel past a few rows, with room for one open editor and
         // a search field over it once there are enough.
@@ -1421,16 +1424,18 @@ private struct SnippetVariablesList: View {
 
 // MARK: - The page's own parts (4.0)
 
-/// A panel with no label over it: a section's look (`CardSection`), for a page whose tab says what it is.
+/// A panel with no label over it: a section's look (`CardSection`), for a page whose tab says what it is. With
+/// `bareSections` (Words, 4.6.1) only its rows.
 struct SheetPanel<Content: View>: View {
     @ViewBuilder var content: Content
+    @Environment(\.bareSections) private var bare
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) { content }
-            .padding(.horizontal, Sheet.panelInset)
-            .padding(.vertical, Space.xs)
+            .padding(.horizontal, bare ? 0 : Sheet.panelInset)
+            .padding(.vertical, bare ? 0 : Space.xs)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background { CardSurface() }
+            .background { if !bare { CardSurface() } }
     }
 }
 

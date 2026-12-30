@@ -692,6 +692,19 @@ private struct SheetSingleColumnKey: EnvironmentKey {
     static let defaultValue = false
 }
 
+extension EnvironmentValues {
+    /// True on a page whose sections have no panel (4.6.1: Words): a `CardSection` on a sheet is its label over its rows,
+    /// the rows on the label's edge, with no fill or hairline round them. Off everywhere else.
+    var bareSections: Bool {
+        get { self[BareSectionsKey.self] }
+        set { self[BareSectionsKey.self] = newValue }
+    }
+}
+
+private struct BareSectionsKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
 private struct SettingsCardsKey: EnvironmentKey {
     static let defaultValue = false
 }
@@ -882,6 +895,7 @@ struct CardSection<Content: View>: View {
     @ViewBuilder var content: Content
     @Environment(\.settingsCards) private var onSheet
     @Environment(\.settingsLanding) private var landing
+    @Environment(\.bareSections) private var bare
 
     /// A landing on this section with no row in it (or none found in it).
     private var landsHere: Bool { landing?.anchor.section == title && landing?.anchor.row == nil }
@@ -908,10 +922,10 @@ struct CardSection<Content: View>: View {
                 .padding(.bottom, Sheet.labelGap)
                 lead
                 VStack(alignment: .leading, spacing: 0) { content }
-                    .padding(.horizontal, Sheet.panelInset)
-                    .padding(.vertical, Space.xs)
+                    .padding(.horizontal, bare ? 0 : Sheet.panelInset)
+                    .padding(.vertical, bare ? 0 : Space.xs)
                     .frame(maxWidth: .infinity, maxHeight: fills ? CGFloat.infinity : nil, alignment: .topLeading)
-                    .background { CardSurface() }
+                    .background { if !bare { CardSurface() } }
                 if let footer {
                     Text(footer)
                         .textStyle(.detail)

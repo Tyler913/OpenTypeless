@@ -88,7 +88,8 @@ struct ModeStage: View {
     }
 
     var body: some View {
-        Stage(state: state, saidLabel: saidLabel, gotLabel: subject.isAsk ? L("回答", "Answer") : StageLabel.got,
+        // 4.4: no panel of its own on a mode's page; what's said over what's written, close, as a block of the page.
+        Stage(state: state, framed: false, saidLabel: saidLabel, gotLabel: subject.isAsk ? L("回答", "Answer") : StageLabel.got,
               hint: hint, line: line, note: note, earlier: trial.earlier) {
             said
         } got: {
@@ -325,7 +326,7 @@ struct ModeStage: View {
         case .clipboard: parts.append(L("试用时没有剪贴板内容", "Tried without the clipboard"))
         case .nothing: break
         }
-        return parts.joined(separator: " · ")
+        return parts.joined(separator: ListLine.itemSeparator)
     }
 
     // MARK: Running it

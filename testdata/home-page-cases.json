@@ -1,5 +1,5 @@
 {
-  "about": "4.0 (WO-218): Home's layout (HomeLayout on both platforms). columns: Recent beside Activity on a page so wide, or over it. activity: how many weeks the grid shows and a day's square, to 0.01. strip: the modes at the page's foot, `need` the cell the longest name needs. spend: what each period counts, the last day being `today`.",
+  "about": "4.0 (WO-218): Home's layout (HomeLayout on both platforms). columns: Recent beside Activity on a page so wide, or over it. activity: how many weeks the grid shows and a day's square (at most 10 since 4.4), to 0.01. strip: the modes at the page's foot, `need` the cell the longest name needs. spend: what each period counts, the last day being `today`.",
   "columns": [
     {"width": 908, "recent": 552, "activity": 340, "sideBySide": true},
     {"width": 720, "recent": 364, "activity": 340, "sideBySide": true},
@@ -7,12 +7,12 @@
     {"width": 1200, "recent": 844, "activity": 340, "sideBySide": true}
   ],
   "activity": [
-    {"width": 300, "weeks": 16, "square": 15.12},
+    {"width": 300, "weeks": 23, "square": 9.91},
     {"width": 0, "weeks": 16, "square": 4},
-    {"width": 314, "weeks": 16, "square": 16},
-    {"width": 547, "weeks": 29, "square": 15.97},
-    {"width": 647, "weeks": 35, "square": 15.74},
-    {"width": 1160, "weeks": 53, "square": 16}
+    {"width": 314, "weeks": 24, "square": 10},
+    {"width": 547, "weeks": 44, "square": 9.84},
+    {"width": 647, "weeks": 52, "square": 9.94},
+    {"width": 1160, "weeks": 53, "square": 10}
   ],
   "strip": [
     {"width": 908, "modes": 6, "need": 140, "perRow": 6, "cell": 151.33},

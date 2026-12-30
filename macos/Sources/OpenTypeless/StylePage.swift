@@ -343,7 +343,7 @@ extension View {
 /// belongs to. As `paper` (round 9 §4.6, the clean-up preferences), it has no field of its own: the card is the sheet,
 /// the text in the reading size, with no fill, edge or ring; the caret shows the focus, as on a page of Notes. On a quiet
 /// sheet (round 11), which has no card to be the paper, every one is a field on the sheet's control fill, with the
-/// control's corners and no edge at rest; the ink ring and halo while it has the focus.
+/// control's corners and its 1 px `panelBorder` at rest; the ink ring and halo while it has the focus.
 struct NoteEditor: View {
     @Binding var text: String
     let placeholder: String
@@ -381,7 +381,8 @@ struct NoteEditor: View {
         let paper = self.paper && !onSheet
         let stageFill = Brand.ink.opacity(hovering || focused ? 0.05 : 0)
         let fill = onStage ? stageFill : onSheet ? Sheet.controlFill : paper ? Color.clear : Color(nsColor: .textBackgroundColor)
-        let rest = onSheet || onStage || paper ? Color.clear : Color.primary.opacity(0.10)
+        // On a sheet the control's own hairline, as `ControlSurface` (the one-line fields beside it have it).
+        let rest = onSheet ? Sheet.panelBorder : onStage || paper ? Color.clear : Color.primary.opacity(0.10)
         let style: TextStyle = paper || onStage ? .reading : .body
         let inset: CGFloat = paper ? 0 : Space.s
         editor
@@ -1032,7 +1033,7 @@ private struct WordRow: View, Equatable {
             }
         }
         if parts.isEmpty { return row.isStarred ? L("总要写对", "always right") : nil }
-        return parts.joined(separator: " · ")
+        return parts.joined(separator: ListLine.itemSeparator)
     }
 
     /// "Dec 10", with the year when it isn't this one's.
@@ -1417,33 +1418,19 @@ private struct SnippetVariablesList: View {
 
 // MARK: - The page's own parts (4.0)
 
-/// Words' stage: how words of the list are heard, and what's written for them, each underlined (`WordSample`).
+/// Words' example under the title (4.4: one plain secondary line, not a stage panel): how words of the list are heard and
+/// what's written for them, "get hub → GitHub" (`WordSample.line`). Windows: `WordsStage`.
 private struct WordStage: View {
     let sample: WordSample
 
     var body: some View {
-        Stage(saidLabel: L("听到", "Heard"), gotLabel: L("写成", "Written")) {
-            StageSaid(sample.said)
-        } got: {
-            Text(written)
-                .textStyle(.stage)
-                .foregroundStyle(Sheet.primary)
-                .textSelection(.enabled)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-    }
-
-    private var written: AttributedString {
-        var styled = AttributedString()
-        for run in sample.got {
-            var piece = AttributedString(run.text)
-            if run.isWord {
-                piece[AttributeScopes.SwiftUIAttributes.UnderlineStyleAttribute.self] =
-                    Text.LineStyle(pattern: .solid, color: Brand.caret.opacity(0.55))
-            }
-            styled.append(piece)
-        }
-        return styled
+        Text(sample.line)
+            .textStyle(.body)
+            .foregroundStyle(Sheet.secondary)
+            .lineLimit(1)
+            .truncationMode(.tail)
+            .textSelection(.enabled)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

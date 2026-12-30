@@ -152,7 +152,7 @@ struct ProvidersPage: View {
     static func moreSummary(_ ids: [ProviderID]) -> String {
         let named = Array(ids.filter { $0.group == .local }.prefix(1)) + ids.filter { $0.group != .local }
         let names = named.prefix(3).map(\.displayName)
-        return (names + (ids.count > names.count ? ["…"] : [])).joined(separator: " · ")
+        return (names + (ids.count > names.count ? ["…"] : [])).joined(separator: ListLine.itemSeparator)
     }
 
     /// The providers listed, then on-device recognition.
@@ -300,12 +300,8 @@ private struct ProviderRow: View {
             Button { withAnimation(Motion.reduced ? nil : Motion.quick) { expanded.toggle() } } label: {
                 HStack(spacing: Space.m) {
                     ProviderMark.view(id, size: ProviderRowMetrics.markSide)
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text(id.displayName).textStyle(.body).foregroundStyle(Sheet.primary)
-                        // Up to two lines (WO-63): "Used for speech to text and clean-up" was cut at 1180.
-                        Text(usage).textStyle(.detail).foregroundStyle(Sheet.secondary)
-                            .lineLimit(2).fixedSize(horizontal: false, vertical: true)
-                    }
+                    // 4.4: the name alone, one line; what it's used for is the tooltip (the steps at the page's top name it).
+                    Text(id.displayName).textStyle(.body).foregroundStyle(Sheet.primary)
                     Spacer(minLength: Space.l)
                     status
                     Image(systemName: "chevron.right")
@@ -320,6 +316,8 @@ private struct ProviderRow: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .help(usage)
+            .accessibilityHint(usage)
             .accessibilityValue(expanded ? L("已展开", "Expanded") : L("已收起", "Collapsed"))
             .modifier(LandingTarget(landing: landsHere ? landing : nil, scrollID: SettingsLanding.rowScrollID))
 
@@ -674,14 +672,16 @@ private struct OnDeviceRow: View {
     var body: some View {
         HStack(spacing: Space.m) {
             GlyphMark(symbol: "laptopcomputer", size: ProviderRowMetrics.markSide)
+            // 4.4: a line only while speech to text uses it; what it is otherwise is the tooltip.
             VStack(alignment: .leading, spacing: 0) {
                 Text(L("设备端", "On-device")).textStyle(.body).foregroundStyle(Sheet.primary)
-                Text(settings.speechEngine == .onDevice
-                     ? L("用于语音转文字", "Used for speech to text")
-                     : L("免费、离线；准确率不如云端模型。", "Free and offline; less accurate than cloud models."))
-                    .textStyle(.detail).foregroundStyle(Sheet.secondary)
-                    .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                if settings.speechEngine == .onDevice {
+                    Text(L("用于语音转文字", "Used for speech to text"))
+                        .textStyle(.detail).foregroundStyle(Sheet.secondary)
+                        .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                }
             }
+            .help(L("免费、离线；准确率不如云端模型。", "Free and offline; less accurate than cloud models."))
             Spacer(minLength: Space.l)
             // "Speech to text ›": the chevron says it goes elsewhere (round 13a: a bare word read as a status). As Windows.
             Button {
@@ -724,12 +724,12 @@ private struct MoreProvidersRow: View {
             HStack(spacing: Space.m) {
                 // 4.4: no "+" tile; the mark's column stays, so the text lines up with the providers'.
                 Color.clear.frame(width: ProviderRowMetrics.markSide, height: ProviderRowMetrics.markSide).accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(L("添加服务商", "Add provider")).textStyle(.body).foregroundStyle(Sheet.primary)
-                    Text(summary).textStyle(.detail).foregroundStyle(Sheet.secondary)
-                        .lineLimit(2).fixedSize(horizontal: false, vertical: true)
-                }
+                Text(L("添加服务商", "Add provider")).textStyle(.body).foregroundStyle(Sheet.primary)
+                    .lineLimit(1).fixedSize()
                 Spacer(minLength: Space.l)
+                // 4.4: what there is to add on the right, one line, not under the title.
+                Text(summary).textStyle(.detail).foregroundStyle(Sheet.secondary)
+                    .lineLimit(1).truncationMode(.tail)
                 Image(systemName: "chevron.right")
                     .font(.icon(IconSize.small, weight: .semibold))
                     .foregroundStyle(Sheet.secondary)

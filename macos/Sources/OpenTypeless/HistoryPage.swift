@@ -271,7 +271,7 @@ struct HistoryPage: View {
         switch (dictations, questions) {
         case (_, 0): return countLine(dictations)
         case (0, _): return questionCountLine(questions)
-        default: return countLine(dictations) + " · " + questionCountLine(questions)
+        default: return countLine(dictations) + ListLine.itemSeparator + questionCountLine(questions)
         }
     }
 
@@ -364,10 +364,9 @@ struct HistoryPage: View {
     private func footerRow(short: Bool, count: String, inAll: Bool) -> some View {
         HStack(spacing: Space.xs) {
             HStack(spacing: Space.xs) {
-                Text(count)
+                Text(sizeText == nil ? count : count + L("，", ","))
                     .textStyle(.detail, numeric: true)
                 if let sizeText {
-                    Text(verbatim: "·").textStyle(.detail)
                     Text(inAll ? L("共 \(sizeText)", "\(sizeText) in all") : sizeText)
                         .textStyle(.detail, numeric: true)
                         .help(L("录音和转写占用的空间。每分钟录音约 1.9 MB；转写失败的录音会一直保留，方便重试。",
@@ -801,9 +800,8 @@ private struct HistoryRow: View {
                 }
                 // Then, quietly: the time and the length, and a status when it isn't simply done.
                 HStack(spacing: Space.xs) {
-                    Text(record.date.appFormatted(time: .shortened))
+                    Text(record.date.appFormatted(time: .shortened) + L("，", ","))
                         .textStyle(.detail, numeric: true)
-                    Text(verbatim: "·").textStyle(.detail)
                     Text(record.duration.durationLabel)
                         .textStyle(.detail, numeric: true)
                         .monospacedDigit()
@@ -1637,9 +1635,9 @@ private struct HistoryDetail: View {
     /// "Earlier versions · 2 · last 10:52" (WO-174): how many, and when the newest was replaced, when that's known.
     private static func versionsTitle(_ versions: [EarlierVersion]) -> String {
         guard let last = versions.first?.at?.shortStamp else {
-            return L("较早的版本 · \(versions.count)", "Earlier versions · \(versions.count)")
+            return L("较早的版本（\(versions.count)）", "Earlier versions (\(versions.count))")
         }
-        return L("较早的版本 · \(versions.count) · 最近 \(last)", "Earlier versions · \(versions.count) · last \(last)")
+        return L("较早的版本（\(versions.count)，最近 \(last)）", "Earlier versions (\(versions.count), last \(last))")
     }
 
     /// The earlier versions (WO-142), each in a light box: what made it and when, its text (folded at
@@ -1672,7 +1670,7 @@ private struct HistoryDetail: View {
         let scrolls = unfolded && display.scrolls
         return VStack(alignment: .leading, spacing: Space.xs) {
             // The label and the time it was replaced, as one line that wraps whole if it must.
-            Text(version.at.map { version.label + " · " + $0.shortStamp } ?? version.label)
+            Text(version.at.map { version.label + ListLine.itemSeparator + $0.shortStamp } ?? version.label)
                 .textStyle(.headline)
                 .foregroundStyle(Sheet.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -2551,8 +2549,8 @@ private struct ComparisonRequest: Equatable {
         case (0, _): return L("新增 \(a) 字", "Added \(a) words")
         case (1, 0): return L("删去 1 字", "Removed 1 word")
         case (_, 0): return L("删去 \(r) 字", "Removed \(r) words")
-        case (1, _): return L("删去 1 字 · 新增 \(a) 字", "Removed 1 word · added \(a)")
-        default: return L("删去 \(r) 字 · 新增 \(a) 字", "Removed \(r) words · added \(a)")
+        case (1, _): return L("删去 1 字，新增 \(a) 字", "Removed 1 word, added \(a)")
+        default: return L("删去 \(r) 字，新增 \(a) 字", "Removed \(r) words, added \(a)")
         }
     }
 }
@@ -2914,7 +2912,7 @@ enum HistoryDetails {
                 value += L("（首字 \(seconds(first))）", " (first token \(seconds(first)))")
             }
             if let early = timing.polishPartsEarly, let parts = timing.polishParts {
-                value += L(" · \(early)/\(parts) 段提前开始整理", " · \(early) of \(parts) parts started early")
+                value += L("，\(early)/\(parts) 段提前开始整理", ", \(early) of \(parts) parts started early")
             }
             rows.append(Row(name: L("整理", "Clean-up"), value: value))
         }

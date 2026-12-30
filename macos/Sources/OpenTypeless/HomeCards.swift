@@ -70,28 +70,31 @@ private enum HomeCardMetrics {
 /// One of the two cards: its title, what stands at the end of that line, and the content, set in from the card's sides by
 /// each row itself (Recent's take the pointer from edge to edge).
 private struct HomeSection<Trailing: View, Content: View>: View {
-    let title: String
+    /// Nil: no title line (4.4: Activity's grid says what it is).
+    let title: String?
     @ViewBuilder var trailing: Trailing
     @ViewBuilder var content: Content
 
     var body: some View {
         Card {
             VStack(alignment: .leading, spacing: 0) {
-                // Beside the title, or under it where the two don't fit on one line.
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: Space.s) {
-                        heading
-                        Spacer(minLength: 0)
-                        trailing.fixedSize()
+                if let title {
+                    // Beside the title, or under it where the two don't fit on one line.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: Space.s) {
+                            heading(title)
+                            Spacer(minLength: 0)
+                            trailing.fixedSize()
+                        }
+                        .frame(height: HomeCardMetrics.header)
+                        VStack(alignment: .leading, spacing: 0) {
+                            heading(title)
+                            trailing
+                        }
+                        .padding(.vertical, Space.s)
                     }
-                    .frame(height: HomeCardMetrics.header)
-                    VStack(alignment: .leading, spacing: 0) {
-                        heading
-                        trailing
-                    }
-                    .padding(.vertical, Space.s)
+                    .padding(.horizontal, Sheet.panelInset)
                 }
-                .padding(.horizontal, Sheet.panelInset)
                 content
             }
             .padding(.top, HomeCardMetrics.top)
@@ -100,7 +103,7 @@ private struct HomeSection<Trailing: View, Content: View>: View {
         }
     }
 
-    private var heading: some View {
+    private func heading(_ title: String) -> some View {
         Text(title)
             .font(TextStyle.rowTitle.font().weight(.semibold)) // a weight variant of rowTitle, never another size
             .foregroundStyle(Sheet.primary)
@@ -232,7 +235,7 @@ struct ActivityCard: View {
         let all = ledger.totals()
         let todayTotals = ledger.today(today)
         let month = ledger.month(today)
-        HomeSection(title: L("使用记录", "Activity")) {
+        HomeSection(title: nil) {
             EmptyView()
         } content: {
             VStack(alignment: .leading, spacing: 0) {

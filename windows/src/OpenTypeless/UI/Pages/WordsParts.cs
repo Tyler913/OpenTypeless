@@ -12,29 +12,27 @@ using TypelessCore;
 namespace OpenTypeless.UI;
 
 /// <summary>
-/// The stage of Words (4.0, WO-218): how words of the list are heard and what's written for them (<see cref="WordSample"/>), each
-/// word over a crimson line. As macOS' <c>WordsStage</c>.
+/// Words' example under the title (4.4: one plain secondary line, not a stage panel): how words of the list are heard and
+/// what's written for them, "get hub → GitHub" (<see cref="WordSample.Line"/>). As macOS' <c>WordStage</c>.
 /// </summary>
 internal sealed class WordsStage : UserControl
 {
-    private readonly TextBlock _said = Stage.Said("");
-    private readonly MarkedText _got = new();
-    private string? _shown;
+    private readonly TextBlock _line = Ui.Text("", TextRole.Body, Sheet.SecondaryBrush);
 
     public WordsStage()
     {
         IsTabStop = false;
-        Content = new Stage(_said, _got) { SaidTitle = L("听到", "Heard"), GotTitle = L("写成", "Written") };
+        _line.TextTrimming = TextTrimming.CharacterEllipsis;
+        _line.MaxLines = 1;
+        _line.IsTextSelectionEnabled = true;
+        Content = _line;
     }
 
-    /// <summary>Shows <paramref name="sample"/>; the one that's there stays as it is.</summary>
+    /// <summary>Shows <paramref name="sample"/>.</summary>
     public void Show(WordSample sample)
     {
-        var key = sample.Said + "\n" + string.Concat(sample.Got.Select(run => run.Text));
-        if (key == _shown) return;
-        _shown = key;
-        _said.Text = sample.Said;
-        _got.Show(sample.Got);
+        var line = sample.Line;
+        if (_line.Text != line) _line.Text = line;
     }
 }
 
@@ -212,7 +210,9 @@ internal sealed class CardPart : UserControl
     /// <param name="trailing">What's at the end of its line: its switch.</param>
     /// <param name="help">Its "?".</param>
     /// <param name="content">What's under the line.</param>
-    public CardPart(string section, UIElement content, string? title = null, FrameworkElement? trailing = null, string? help = null)
+    /// <param name="headless">4.4: no title line (the section over the card says it); a short head stays for landings.</param>
+    public CardPart(string section, UIElement content, string? title = null, FrameworkElement? trailing = null, string? help = null,
+                    bool headless = false)
     {
         IsTabStop = false;
         Section = section;
@@ -232,6 +232,11 @@ internal sealed class CardPart : UserControl
             if (trailing is Control control) Sheet.Shape(control);
             Grid.SetColumn(trailing, 1);
             _head.Children.Add(trailing);
+        }
+        if (headless)
+        {
+            _title.Visibility = Visibility.Collapsed;
+            _head.MinHeight = Space.S;
         }
         Content = new StackPanel { Padding = new Thickness(0, Space.XS, 0, Space.M), Children = { _head, content } };
     }

@@ -266,7 +266,7 @@ public class ProfileModeRunTests
         Assert.Contains("<instruction>", Assert.Single(server.SystemMessages));
         Assert.Equal(transcript, Assert.Single(outcome.Parts).Transcript);
         // The text it had goes in as a version (WO-142).
-        var versions = RedoVersions.Push(new EarlierVersion { Text = "Tell Sam the meeting moved.", Label = "Clean-up · Standard" }, [], outcome.Text);
+        var versions = RedoVersions.Push(new EarlierVersion { Text = "Tell Sam the meeting moved.", Label = "Clean-up: Standard" }, [], outcome.Text);
         Assert.Equal("Tell Sam the meeting moved.", Assert.Single(versions).Text);
         // Past the limit, the menu says why and nothing runs.
         Assert.False(CustomModes.FitsFile(new string('x', CustomModes.FileTranscriptLimit + 1)));
@@ -400,22 +400,22 @@ public class ProfileModeRunTests
     public void RedoTwiceAndUseTheOriginal()
     {
         var versions = new List<EarlierVersion>();
-        var current = new EarlierVersion { Text = "Tell Sam the meeting moved to Thursday.", Label = "Clean-up · Standard", PolishedText = "Tell Sam the meeting moved to Thursday." };
+        var current = new EarlierVersion { Text = "Tell Sam the meeting moved to Thursday.", Label = "Clean-up: Standard", PolishedText = "Tell Sam the meeting moved to Thursday." };
         var original = current;
         // Clean up again, polished.
-        var polished = new EarlierVersion { Text = "Please tell Sam that the meeting has moved to Thursday.", Label = "Clean-up · Polished" };
+        var polished = new EarlierVersion { Text = "Please tell Sam that the meeting has moved to Thursday.", Label = "Clean-up: Polished" };
         versions = RedoVersions.Push(current, versions, polished.Text);
         current = polished;
         // Then as a mode.
         var mode = new EarlierVersion { Text = "Hi Sam,\n\nThe meeting has moved to Thursday.", Label = "Email reply", Mode = CustomModes.RecordMode };
         versions = RedoVersions.Push(current, versions, mode.Text);
         current = mode;
-        Assert.Equal(["Clean-up · Polished", "Clean-up · Standard"], versions.Select(v => v.Label));
+        Assert.Equal(["Clean-up: Polished", "Clean-up: Standard"], versions.Select(v => v.Label));
         Assert.Equal(original, versions[1]);
         var used = RedoVersions.Use(1, versions, current);
         Assert.NotNull(used);
         Assert.Equal(original, used!.Value.Chosen);
-        Assert.Equal(["Email reply", "Clean-up · Polished"], used.Value.Versions.Select(v => v.Label));
+        Assert.Equal(["Email reply", "Clean-up: Polished"], used.Value.Versions.Select(v => v.Label));
     }
 
     [Fact]

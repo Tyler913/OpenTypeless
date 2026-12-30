@@ -435,7 +435,7 @@ internal sealed class ModeEditor : UserControl
             menu.Items.Clear();
             foreach (var app in ModeApps.Candidates(Id, _settings.AppProfiles, _settings.CustomModes))
             {
-                var item = new MenuFlyoutItem { Text = app.Now is { } now ? L($"{app.Name} · 现在是「{now}」", $"{app.Name} · now {now}") : app.Name };
+                var item = new MenuFlyoutItem { Text = app.Now is { } now ? L($"{app.Name}（现在是「{now}」）", $"{app.Name} (now {now})") : app.Name };
                 item.Click += (_, _) => Apply(ModeApps.Adding(Id, app.Id, _settings.AppProfiles));
                 menu.Items.Add(item);
             }

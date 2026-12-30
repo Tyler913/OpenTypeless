@@ -202,11 +202,11 @@ public class RedoVersionTests : EnglishUi
     {
         var german = new TranslationTarget(TranslationLanguage.German);
         Assert.Equal("Email reply", RedoVersions.Label(" Email reply ", german, false, PolishStrength.Standard));
-        Assert.Equal("Translated · " + german.LocalizedName(), RedoVersions.Label(null, german, false, PolishStrength.Standard));
+        Assert.Equal("Translated: " + german.LocalizedName(), RedoVersions.Label(null, german, false, PolishStrength.Standard));
         Assert.Equal("As said", RedoVersions.Label(null, null, true, PolishStrength.Standard));
         Assert.Equal("As said", RedoVersions.Label("  ", null, false, PolishStrength.Off));
-        Assert.Equal("Clean-up · Standard", RedoVersions.Label(null, null, false, PolishStrength.Standard));
-        Assert.Equal("Clean-up · Polished", RedoVersions.Label(null, null, false, PolishStrength.Polished));
+        Assert.Equal("Clean-up: Standard", RedoVersions.Label(null, null, false, PolishStrength.Standard));
+        Assert.Equal("Clean-up: Polished", RedoVersions.Label(null, null, false, PolishStrength.Polished));
     }
 
     [Fact]

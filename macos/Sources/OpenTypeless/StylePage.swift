@@ -384,7 +384,8 @@ struct NoteEditor: View {
         let stageFill = Brand.ink.opacity(hovering || focused ? 0.05 : 0)
         let fill = onStage ? stageFill : onSheet ? Sheet.controlFill : paper ? Color.clear : Color(nsColor: .textBackgroundColor)
         // On a sheet the control's own hairline, as `ControlSurface` (the one-line fields beside it have it).
-        let rest = onSheet ? Sheet.panelBorder : onStage || paper ? Color.clear : Color.primary.opacity(0.10)
+        // On the stage none at rest, even on a sheet (4.6: a mode's instruction was framed twice, inside its panel's hairline).
+        let rest = onStage || paper ? Color.clear : onSheet ? Sheet.panelBorder : Color.primary.opacity(0.10)
         let style: TextStyle = paper || onStage ? .reading : .body
         let inset: CGFloat = paper ? 0 : Space.s
         editor

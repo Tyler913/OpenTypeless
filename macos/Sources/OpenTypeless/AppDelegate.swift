@@ -154,6 +154,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         updater.start()
         // From a few seconds on, so the launch itself (the first window drawn) isn't reported.
         StallWatch.shared.start()
+        // Launching reads every dictation (most of it decoded off the main thread and dropped) and draws the first window:
+        // what of that is freed goes back to the system once the app has settled, as on Windows, instead of staying with
+        // malloc for a later that a launch at login may never bring. Not mid-dictation, which is using it.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 30) { [weak self] in
+            guard self?.controller.state == .idle else { return }
+            MemoryUse.giveBack()
+        }
         // What the app holds once it has settled, in app.log, for a report about its memory.
         DispatchQueue.main.asyncAfter(deadline: .now() + 60) { MemoryUse.log("a minute after launch") }
         // Sleep, wake, lock and unlock, and the audio devices coming and going, in the log.

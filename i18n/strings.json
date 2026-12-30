@@ -1286,6 +1286,15 @@
     "fr": "Un seul modificateur (Fn, ⌘ droite…) ou une combinaison (⌥ Espace, F5…)",
     "de": "Eine einzelne Sondertaste (Fn, rechte ⌘ …) oder eine Kombination (⌥ Leertaste, F5 …)"
   },
+  "Hold {0} to talk, tap it for hands-free, Esc to cancel": {
+    "ja": "{0} を押したまま話す、1回タップでハンズフリー、Esc でキャンセル",
+    "ko": "{0}을(를) 누른 채 말하기, 한 번 탭하면 핸즈프리, Esc로 취소",
+    "es": "Mantén {0} para hablar, tócala una vez para manos libres, Esc para cancelar",
+    "pt": "Segure {0} para falar, toque uma vez para mãos livres, Esc cancela",
+    "ru": "Удерживайте {0} и говорите, одно нажатие — режим без рук, Esc — отмена",
+    "fr": "Maintenez {0} pour parler, appuyez une fois pour les mains libres, Échap pour annuler",
+    "de": "Halte {0} zum Sprechen, tippe einmal für freihändig, Esc bricht ab"
+  },
   "Hold to talk": {
     "ja": "押したまま話す",
     "ko": "누른 채 말하기",
@@ -5228,15 +5237,6 @@
     "fr": "Plafond de dépenses mensuel",
     "de": "Monatliches Kostenlimit"
   },
-  "Reminds you, never stops you": {
-    "ja": "お知らせするだけで、止めません",
-    "ko": "알려 주기만 하고 멈추지 않습니다",
-    "es": "Te avisa, no te detiene",
-    "pt": "Avisa você, não interrompe",
-    "ru": "Напомнит, но не остановит",
-    "fr": "Vous prévient, sans rien arrêter",
-    "de": "Erinnert nur, stoppt nichts"
-  },
   "You're reminded in the capsule after a dictation once this month's spend reaches {0}% of the limit, and again when it reaches the limit. It's only a reminder: no dictation is stopped or cancelled. Only requests with a known price count: OpenRouter's, and other providers' models you've entered a price for on this page. Months follow your local time and start over on the 1st, and so do the reminders when you raise the limit.": {
     "ja": "今月の費用が上限の {0}% に達したときと、上限に達したときに、音声入力のあとカプセルで1回ずつお知らせします。お知らせだけで、音声入力を止めたりキャンセルしたりすることはありません。計算に入るのは価格がわかるリクエストだけです：OpenRouter のリクエストと、このページで価格を入力したその他のプロバイダのモデル。月はローカル時間の暦月で、毎月1日にリセットされます。上限を引き上げたときもお知らせはリセットされます。",
     "ko": "이번 달 비용이 한도의 {0}%에 도달하면 한 번, 한도에 도달하면 다시 한 번, 받아쓰기 후 캡슐에서 알려 줍니다. 알림일 뿐이며 받아쓰기를 멈추거나 취소하지 않습니다. 가격을 알 수 있는 요청만 계산합니다: OpenRouter 요청, 그리고 이 페이지에서 가격을 입력한 다른 제공업체의 모델. 월은 현지 시간 기준이며 매월 1일에 다시 시작하고, 한도를 올리면 알림도 다시 시작합니다.",
@@ -7739,15 +7739,6 @@
     "fr": "Ceux d’OpenRouter sont à jour ; vous saisissez les autres",
     "de": "OpenRouter-Preise sind aktuell; andere trägst du ein"
   },
-  "Reminds at the limit; never stops dictation": {
-    "ja": "お知らせするだけで、止めません",
-    "ko": "알려 주기만 하고 멈추지 않아요",
-    "es": "Te avisa, nunca te detiene",
-    "pt": "Avisa você, nunca interrompe",
-    "ru": "Напоминает, но не останавливает",
-    "fr": "Un rappel, jamais un arrêt",
-    "de": "Erinnert dich, stoppt nie"
-  },
   "Host: {0}": {
     "ja": "ホスト: {0}",
     "ko": "호스트: {0}",
@@ -7810,33 +7801,6 @@
     "ru": "Микрофон не отвечает. Звук macOS занят, попробуйте ещё раз чуть позже",
     "fr": "Le micro ne répond pas. L’audio de macOS est occupé, réessayez dans un instant",
     "de": "Das Mikrofon reagiert nicht. Der Ton von macOS ist ausgelastet, versuche es gleich noch einmal"
-  },
-  "Match spacing, capitals and punctuation": {
-    "ja": "スペース、大文字、句読点を合わせる",
-    "ko": "띄어쓰기, 대소문자, 문장부호 맞추기",
-    "es": "Ajusta espacios, mayúsculas y puntuación",
-    "pt": "Ajusta espaços, maiúsculas e pontuação",
-    "ru": "Подгоняет пробелы, заглавные буквы и знаки препинания",
-    "fr": "Ajuste espaces, majuscules et ponctuation",
-    "de": "Passt Leerzeichen, Großschreibung und Satzzeichen an"
-  },
-  "Starts recording faster": {
-    "ja": "録音がすぐに始まります",
-    "ko": "녹음이 더 빨리 시작됩니다",
-    "es": "La grabación empieza antes",
-    "pt": "A gravação começa mais rápido",
-    "ru": "Запись начинается быстрее",
-    "fr": "L’enregistrement démarre plus vite",
-    "de": "Die Aufnahme startet schneller"
-  },
-  "Used to work out time saved": {
-    "ja": "節約できた時間の計算に使います",
-    "ko": "절약한 시간을 계산하는 데 쓰입니다",
-    "es": "Sirve para calcular el tiempo ahorrado",
-    "pt": "Usado para calcular o tempo economizado",
-    "ru": "Нужна для подсчёта сэкономленного времени",
-    "fr": "Sert à calculer le temps gagné",
-    "de": "Damit wird die gesparte Zeit berechnet"
   },
   "Change": {
     "ja": "変更",
@@ -9692,14 +9656,14 @@
     "fr": "À propos et diagnostic",
     "de": "Info & Diagnose"
   },
-  "Beta: show words in the capsule as you speak": {
-    "ja": "ベータ：話している間、カプセルに言葉を表示",
-    "ko": "베타: 말하는 동안 캡슐에 단어 표시",
-    "es": "Beta: muestra las palabras en la cápsula mientras hablas",
-    "pt": "Beta: mostra as palavras na cápsula enquanto você fala",
-    "ru": "Бета: слова в капсуле, пока вы говорите",
-    "fr": "Bêta : affiche les mots dans la capsule pendant que vous parlez",
-    "de": "Beta: zeigt die Wörter in der Kapsel, während du sprichst"
+  "Beta": {
+    "ja": "ベータ",
+    "ko": "베타",
+    "es": "Beta",
+    "pt": "Beta",
+    "ru": "Бета",
+    "fr": "Bêta",
+    "de": "Beta"
   },
   "More:": {
     "ja": "ほかにも：",
@@ -9745,15 +9709,6 @@
     "ru": "Завершать режим без рук после паузы",
     "fr": "Terminer les mains libres après une pause",
     "de": "Freihändig nach einer Pause beenden"
-  },
-  "Stops and inserts after a pause": {
-    "ja": "話し終えると自動で終了して入力します",
-    "ko": "말을 멈추면 끝내고 텍스트를 입력합니다",
-    "es": "Termina e inserta cuando dejas de hablar",
-    "pt": "Termina e insere quando você para de falar",
-    "ru": "Завершает и вставляет текст, когда вы замолкаете",
-    "fr": "Termine et insère quand vous arrêtez de parler",
-    "de": "Beendet und fügt ein, wenn du aufhörst zu sprechen"
   },
   "Only for hands-free dictation (started with a tap on the shortcut), never for hold-to-talk, Ask or Edit selection. The pause counts from the first thing you say; in its last second the capsule shows “Finishing…”, and speaking again keeps recording. Esc still cancels the whole dictation.": {
     "ja": "ハンズフリーの音声入力（ショートカットを1回タップして開始）だけに使われ、押したまま話す、質問する、選択範囲を編集には使われません。間は最初に話したときから数えます。最後の1秒はカプセルに「まもなく終了…」と表示され、そこでまた話すと録音が続きます。Esc では今までどおり音声入力全体がキャンセルされます。",

@@ -134,7 +134,6 @@ public sealed class GeneralPage : PageBase
         dictation.Body.Add(new CardRow
         {
             Glyph = Glyphs.Font, Title = L("贴合前后文", "Fit to surrounding text"),
-            Subtitle = L("自动调整空格、大小写和标点", "Match spacing, capitals and punctuation"),
             Help = L("插入到已有文字中间时，按光标前后的文字补上缺的空格、把句中的首字母改成小写、去掉会提前结束句子的句号。读不到光标附近的文字时（比如密码框），按原样插入。",
                      "When you dictate into existing text, adds a missing space, lowercases a capital in mid-sentence and drops a full stop that would end the sentence early, going by the text around the cursor. Where that can't be read (a password field, some apps), the text goes in as it is."),
             Trailing = Toggle(_settings.FitToSurroundingText, on => _settings.FitToSurroundingText = on),
@@ -182,7 +181,7 @@ public sealed class GeneralPage : PageBase
         recording.Body.Add(new CardRow
         {
             Glyph = Glyphs.Message, Title = L("实时预览", "Live preview"),
-            Subtitle = L("测试版：说话时在录音条中显示识别结果", "Beta: show words in the capsule as you speak"),
+            Subtitle = L("测试版", "Beta"),
             Help = L("说话时在录音条上方显示识别到的文字，由 Windows 语音识别提供：需要安装对应语言的语音包，并在「隐私和安全性 → 语音」里打开在线语音识别（语音会发送给微软识别），它使用默认麦克风。只是预览：插入的文字仍然来自语音转文字服务商。",
                      "Shows what you're saying above the capsule as you talk, recognised by Windows speech recognition. It needs the language's speech pack and online speech recognition on under Privacy & security → Speech (your voice is then sent to Microsoft to recognise), and listens to the default microphone. Only a preview: the inserted text still comes from your speech-to-text provider."),
             Trailing = Toggle(_settings.LivePreview, on => _settings.LivePreview = on),
@@ -216,7 +215,6 @@ public sealed class GeneralPage : PageBase
         recording.Body.Add(new CardRow
         {
             Glyph = Glyphs.Pause, Title = L("停顿后结束免手持录音", "End hands-free after a pause"),
-            Subtitle = L("检测到停顿后结束并插入", "Stops and inserts after a pause"),
             Help = L("只用于免手持录音（轻按一下快捷键开始的录音），不影响按住说话、提问和编辑选中文字。从你说出第一句话后开始计时；最后一秒录音条显示“即将结束…”，这时再说话就会继续录音。按 Esc 仍会取消整段听写。",
                      "Only for hands-free dictation (started with a tap on the shortcut), never for hold-to-talk, Ask or Edit selection. The pause counts from the first thing you say; in its last second the capsule shows “Finishing…”, and speaking again keeps recording. Esc still cancels the whole dictation."),
             Trailing = pause,
@@ -260,7 +258,6 @@ public sealed class GeneralPage : PageBase
         _microphone.Body.Add(new CardRow
         {
             Glyph = Glyphs.Flash, Title = L("预热麦克风", "Keep microphone ready"),
-            Subtitle = L("录音开始得更快", "Starts recording faster"),
             Help = L("按下快捷键立刻开始录音，并带上按键前的一小段，第一个字不会被吞掉（蓝牙耳机尤其明显）。麦克风会一直开着，蓝牙耳机会切到通话模式，音乐音质会下降。",
                      "Recording starts the instant you press the key and includes the moment before it, so the first word isn't clipped (noticeable with Bluetooth headsets). The microphone stays on, and Bluetooth headphones switch to call mode, which lowers music quality."),
             Trailing = Toggle(_settings.KeepMicrophoneWarm, on => _settings.KeepMicrophoneWarm = on),
@@ -340,7 +337,6 @@ public sealed class GeneralPage : PageBase
         _preferences.Body.Add(new CardRow
         {
             Glyph = Glyphs.Speed, Title = L("打字速度", "Typing speed"),
-            Subtitle = L("用于计算节省的时间", "Used to work out time saved"),
             Help = L("用来计算节省的时间（默认每分钟 100 字）", "Used to work out the time saved (100 wpm by default)") + "\n\n"
                 + L("「节省的时间」= 按这个速度打出同样的字所需的时间 − 一次听写的全部用时：先说话，再等文字出来。",
                     "“Time saved” is how long typing the same words at this speed would take, minus the whole time a dictation took: speaking, then waiting for the text."),

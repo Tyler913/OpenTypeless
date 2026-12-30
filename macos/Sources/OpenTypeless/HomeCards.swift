@@ -364,7 +364,7 @@ extension FigureRow where Accessory == EmptyView, Under == EmptyView {
 
 // MARK: - The strip of modes
 
-/// The modes at the page's foot (4.0): each with its icon and its key, the speaker's own that are on after the four of the
+/// The modes at the page's foot (4.0): each with its key, the speaker's own that are on after the four of the
 /// app. A click opens the mode in Modes. They share the card's width, on as many lines as they need (`HomeLayout.strip`).
 struct ModeStrip: View {
     @ObservedObject var settings: AppSettings
@@ -440,13 +440,12 @@ struct ModeStrip: View {
     private static func symbol(of mode: CustomMode) -> String { ModeIcon.of(mode).symbol }
 }
 
-/// One mode of the strip: its icon, its name and its key.
+/// One mode of the strip: its name and its key.
 private struct ModeStripCell: View {
     let item: ModeStrip.Item
     let open: () -> Void
     @Environment(\.settingsLanding) private var landing
 
-    private static let icon: CGFloat = 20
     /// The longest name of the speaker's own that widens the cells; a longer one is cut, its whole in the tooltip.
     private static let ownNameMost: CGFloat = 128
 
@@ -456,17 +455,10 @@ private struct ModeStripCell: View {
 
     var body: some View {
         Button(action: open) {
-            HStack(spacing: Space.m) {
-                Image(systemName: item.symbol)
-                    .symbolVariant(.none)
-                    .font(.icon(IconSize.medium))
-                    .foregroundStyle(Sheet.secondary)
-                    .frame(width: Self.icon, height: Self.icon)
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 0) {
-                    title.fitProbe(item.title, .rowTitle, expected: item.isOwn)
-                    caption.fitProbe(item.caption, .detail)
-                }
+            // No icon (4.3): the name and the key are enough.
+            VStack(alignment: .leading, spacing: 0) {
+                title.fitProbe(item.title, .rowTitle, expected: item.isOwn)
+                caption.fitProbe(item.caption, .detail)
             }
             .padding(.leading, Sheet.panelInset - Space.xs)
             .padding(.trailing, Space.xs)
@@ -501,7 +493,7 @@ private struct ModeStripCell: View {
             let title = width(item.title, name)
             return max(item.isOwn ? min(ownNameMost, title) : title, width(item.caption, small))
         }.max() ?? 0
-        return Double(Sheet.panelInset + icon + Space.m + widest + 2 * Space.xs + 2)
+        return Double(Sheet.panelInset + widest + 2 * Space.xs + 2)
     }
 }
 

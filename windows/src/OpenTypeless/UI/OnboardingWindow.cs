@@ -70,43 +70,6 @@ public static class Onboarding
         settings.PolishProvider = id;
         settings.PolishModel = chat;
     }
-
-    /// <summary>
-    /// The shortcut as one large key: a combination's last key with the others under it ("Space" over "Alt +"), a
-    /// one-sided modifier's key with its side under it ("Ctrl" over "Right"), or the key alone.
-    /// </summary>
-    public static (string Text, string? Detail) LargeKey(IReadOnlyList<string> caps)
-    {
-        if (caps.Count == 0) return ("?", null);
-        var last = caps[caps.Count - 1];
-        if (caps.Count > 1) return (last, string.Join(" ", caps.Take(caps.Count - 1)) + " +");
-        foreach (var side in new[] { L("左 ", "Left "), L("右 ", "Right ") })
-        {
-            if (last.StartsWith(side, StringComparison.Ordinal) && last.Length > side.Length) return (last[side.Length..], side.Trim());
-            // Where the language puts the side after the key (WO-112: German "Alt rechts", French "Alt droite", which
-            // filled the cap edge to edge on one line): "Alt" over "rechts", as English's "Alt" over "Right".
-            var word = " " + side.Trim();
-            if (word.Length > 1 && last.Length > word.Length && last.EndsWith(word, StringComparison.OrdinalIgnoreCase))
-            {
-                return (last[..^word.Length], last[(last.Length - word.Length + 1)..]);
-            }
-        }
-        return (last, null);
-    }
-
-    /// <summary>
-    /// <see cref="LargeKey"/>, then, where the key's name is still wider than the cap less <see cref="Space.S"/> on each
-    /// side and has a space, the name on two lines: its first word over the rest (WO-112). <paramref name="width"/> says
-    /// how wide a text is in the cap's face.
-    /// </summary>
-    public static (string Text, string? Detail) LargeKey(IReadOnlyList<string> caps, Func<string, double> width)
-    {
-        var (text, detail) = LargeKey(caps);
-        if (detail != null) return (text, detail);
-        var space = text.IndexOf(' ');
-        if (space <= 0 || space == text.Length - 1 || width(text) <= KeyCapLarge.KeyWidth - 2 * Space.S) return (text, null);
-        return (text[..space], text[(space + 1)..]);
-    }
 }
 
 public enum OnboardingStep { Welcome, Provider, TryIt, Done }
@@ -114,14 +77,15 @@ public enum OnboardingStep { Welcome, Provider, TryIt, Done }
 /// <summary>The guide's own window; closing it at any step ends the guide.</summary>
 public sealed class OnboardingWindow : Window
 {
-    /// <summary>The shortest the window is made to fit a small screen, in DIPs: the dots, some of the step, and the footer.</summary>
+    /// <summary>The shortest the window is made to fit a small screen, in DIPs: some of the step, and the footer.</summary>
     private const double MinimumHeight = 420;
 
     private readonly SessionController _controller;
     private readonly AppSettings _settings = AppSettings.Shared;
     private readonly HistoryStore _history = HistoryStore.Shared;
     private readonly Action _onClose;
-    private readonly StackPanel _dots = new() { Orientation = Orientation.Horizontal, Spacing = Space.S, HorizontalAlignment = HorizontalAlignment.Center };
+    /// <summary>Where the guide is, as plain text at the footer's left: "1 / 4".</summary>
+    private readonly TextBlock _count = Ui.Text("", TextRole.Caption, foreground: Ui.Secondary);
     /// <summary>
     /// The stage behind every step (round 9): the amber wash at the top, clear by 45 % of the way down, from the window's
     /// top edge (it spans the title bar's row too). The mark's watermark that stood behind the top-right is gone (round 9b
@@ -135,7 +99,7 @@ public sealed class OnboardingWindow : Window
         VerticalContentAlignment = VerticalAlignment.Stretch,
         ContentTransitions = new TransitionCollection { new ContentThemeTransition { HorizontalOffset = 48 } },
     };
-    private readonly Grid _footer = new() { Padding = new Thickness(StepSide, 0, StepSide, 24), Height = 76 };
+    private readonly Grid _footer = new() { Padding = new Thickness(StepSide, 0, StepSide, Space.L), Height = 64 };
     private readonly DispatcherQueueTimer _permissionTimer;
     private OnboardingStep _step;
     private bool _closingForExit;
@@ -196,23 +160,16 @@ public sealed class OnboardingWindow : Window
             RowDefinitions =
             {
                 new RowDefinition { Height = GridLength.Auto },
-                new RowDefinition { Height = GridLength.Auto },
                 new RowDefinition { Height = new GridLength(1, GridUnitType.Star) },
                 new RowDefinition { Height = GridLength.Auto },
             },
         };
-        Grid.SetRowSpan(_wash, 4);
+        Grid.SetRowSpan(_wash, 3);
         root.Children.Add(_wash);
         root.Children.Add(titleBar);
-        foreach (var _ in Enum.GetValues<OnboardingStep>())
-        {
-            _dots.Children.Add(new Border { Width = 6, Height = 6, CornerRadius = new CornerRadius(3), VerticalAlignment = VerticalAlignment.Center });
-        }
-        Grid.SetRow(_dots, 1);
-        root.Children.Add(_dots);
-        Grid.SetRow(_stepHost, 2);
+        Grid.SetRow(_stepHost, 1);
         root.Children.Add(_stepHost);
-        Grid.SetRow(_footer, 3);
+        Grid.SetRow(_footer, 2);
         root.Children.Add(_footer);
         Content = root;
         SetTitleBar(titleBar);
@@ -269,16 +226,10 @@ public sealed class OnboardingWindow : Window
     private void Render(bool animated)
     {
         RenderWash();
-        // The current step an ink capsule, the others small dots.
-        foreach (var step in Enum.GetValues<OnboardingStep>())
-        {
-            var current = step == _step;
-            var dot = (Border)_dots.Children[(int)step];
-            dot.Background = current ? Brand.InkBrush : Palette.Brush(Tint.Gray, 0.35);
-            ResizeDot(dot, current ? 18 : 6, animated);
-        }
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_dots,
-            L($"第 {(int)_step + 1} 步，共 {Enum.GetValues<OnboardingStep>().Length} 步", $"Step {(int)_step + 1} of {Enum.GetValues<OnboardingStep>().Length}"));
+        var total = Enum.GetValues<OnboardingStep>().Length;
+        _count.Text = $"{(int)_step + 1} / {total}";
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_count,
+            L($"第 {(int)_step + 1} 步，共 {total} 步", $"Step {(int)_step + 1} of {total}"));
 
         var transitions = _stepHost.ContentTransitions;
         if (!animated) _stepHost.ContentTransitions = null;
@@ -298,92 +249,68 @@ public sealed class OnboardingWindow : Window
     /// <summary>Behind the steps: the window's plain background (4.1; the amber wash at the top is gone, as on macOS).</summary>
     private void RenderWash() => _wash.Background = null;
 
-    /// <summary>A step dot's new width, animated (Motion.Standard, decelerating) unless animation effects are off.</summary>
-    private static void ResizeDot(Border dot, double width, bool animated)
-    {
-        if (!animated || Motion.Reduced || dot.Width == width)
-        {
-            dot.Width = width;
-            return;
-        }
-        var resize = new DoubleAnimation
-        {
-            To = width,
-            Duration = Motion.Standard,
-            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
-            EnableDependentAnimation = true,
-        };
-        Storyboard.SetTarget(resize, dot);
-        Storyboard.SetTargetProperty(resize, "Width");
-        var storyboard = new Storyboard { Children = { resize } };
-        storyboard.Completed += (_, _) =>
-        {
-            // Hand the width back to the dot itself, so a later change starts from it.
-            dot.Width = width;
-            storyboard.Stop();
-        };
-        storyboard.Begin();
-    }
-
+    /// <summary>A setup assistant's footer: "1 / 4" at the left, the buttons at the right, the default last.</summary>
     private void RenderFooter()
     {
         _footer.Children.Clear();
         _continue = null;
+        _count.VerticalAlignment = VerticalAlignment.Center;
+        _footer.Children.Add(_count);
+        var buttons = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = Space.S,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
         switch (_step)
         {
             case OnboardingStep.Welcome:
-                _footer.Children.Add(SkipButton(L("跳过引导", "Skip the tour"), Close));
+                buttons.Children.Add(SecondaryButton(L("跳过引导", "Skip the tour"), Close));
                 var next = PrimaryButton(L("继续", "Continue"), () => Go(OnboardingStep.Provider));
                 next.Loaded += (_, _) => next.Focus(FocusState.Programmatic);
-                _footer.Children.Add(next);
+                buttons.Children.Add(next);
                 break;
             case OnboardingStep.Provider:
-                _footer.Children.Add(SkipButton(L("稍后设置", "Set up later"), () => Go(OnboardingStep.TryIt)));
+                buttons.Children.Add(SecondaryButton(L("稍后设置", "Set up later"), () => Go(OnboardingStep.TryIt)));
                 _continue = _onDevice
                     ? PrimaryButton(L("使用本机识别", "Use on-device recognition"), UseOnDevice)
                     : PrimaryButton(L("继续", "Continue"), SaveKey);
                 _continue.IsEnabled = _onDevice || _key.Trim().Length > 0;
-                _footer.Children.Add(_continue);
+                buttons.Children.Add(_continue);
                 break;
             case OnboardingStep.TryIt:
                 // One way on (WO-193): a Skip beside it did the same.
-                _footer.Children.Add(PrimaryButton(NeedsKey ? L("跳过试用", "Skip this step") : L("继续", "Continue"),
+                buttons.Children.Add(PrimaryButton(NeedsKey ? L("跳过试用", "Skip this step") : L("继续", "Continue"),
                                                    () => Go(OnboardingStep.Done)));
                 break;
             default:
-                _footer.Children.Add(PrimaryButton(L("开始使用", "Start dictating"), Close));
+                buttons.Children.Add(PrimaryButton(L("开始使用", "Start dictating"), Close));
                 break;
         }
+        _footer.Children.Add(buttons);
     }
 
-    private static Button SkipButton(string text, Action action)
+    /// <summary>A standard button at the sheet's control height and corners.</summary>
+    private static Button SecondaryButton(string text, Action action)
     {
         var button = new Button
         {
-            Content = Ui.Text(text, TextRole.Body, foreground: Ui.Secondary),
-            HorizontalAlignment = HorizontalAlignment.Left,
+            Content = text,
+            CornerRadius = new CornerRadius(Sheet.ControlRadius),
+            MinHeight = Sheet.ControlHeight,
+            Height = Sheet.ControlHeight,
+            Padding = new Thickness(Space.M, 0, Space.M, 0),
             VerticalAlignment = VerticalAlignment.Center,
-            Background = new SolidColorBrush(Colors.Transparent),
-            BorderThickness = new Thickness(0),
-            Padding = new Thickness(Space.M, Space.XS, Space.M, Space.XS),
-            // Its text, not its padding, at the steps' side, as far in as Continue is at the other (WO-193).
-            Margin = new Thickness(-Space.M, 0, 0, 0),
         };
         button.Click += (_, _) => action();
         return button;
     }
 
+    /// <summary>The default button: the sheet's prominent one (<see cref="Sheet.Prominent"/>), as Save is elsewhere.</summary>
     private static Button PrimaryButton(string text, Action action)
     {
-        var button = new Button
-        {
-            Content = text,
-            Style = (Style)Application.Current.Resources["AccentButtonStyle"],
-            HorizontalAlignment = HorizontalAlignment.Right,
-            VerticalAlignment = VerticalAlignment.Center,
-            MinWidth = 120,
-            Padding = new Thickness(20, 8, 20, 8),
-        };
+        var button = Sheet.Prominent(text);
         button.Click += (_, _) => action();
         return button;
     }
@@ -392,17 +319,19 @@ public sealed class OnboardingWindow : Window
     private const double StepSide = 44;
     private const double TitleTop = 20;
 
-    private static StackPanel Header(string title, string subtitle) => new()
+    /// <summary>Title and text at the top of a step, both from the left edge.</summary>
+    private static StackPanel Header(string title, string subtitle)
     {
-        Spacing = 8,
-        HorizontalAlignment = HorizontalAlignment.Center,
-        Margin = new Thickness(0, TitleTop, 0, 0),
-        Children =
+        var heading = Ui.Text(title, TextRole.Title2, wrap: true);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(heading, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level1);
+        return new StackPanel
         {
-            Centered(Ui.Text(title, TextRole.Title)),
-            Centered(Ui.Text(subtitle, TextRole.Body, foreground: Ui.Secondary, wrap: true), maxWidth: 520),
-        },
-    };
+            Spacing = Space.S,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            Margin = new Thickness(0, TitleTop, 0, 0),
+            Children = { heading, Ui.Text(subtitle, TextRole.Body, wrap: true) },
+        };
+    }
 
     private static TextBlock Centered(TextBlock text, double maxWidth = double.PositiveInfinity)
     {
@@ -430,17 +359,29 @@ public sealed class OnboardingWindow : Window
     // MARK: Welcome
 
     /// <summary>
-    /// The first step shows rather than tells (round 9 §4.11): the name with the app's tile beside it, at the height of
-    /// every step's title (WO-183: over the name, the tile put it 110 lower than the next step's), the promise, then a
-    /// dictation as it was said and as it lands, and three chips for what the app is.
+    /// The first step: the app's tile and name, at the height of every step's title (WO-183), one line on what it does,
+    /// then a dictation as it was said and as it lands. Everything from the left edge, as the other steps; as macOS'.
     /// </summary>
     private FrameworkElement WelcomeStep()
     {
         var hero = StepPanel(0);
         hero.Padding = new Thickness(StepSide, 0, StepSide, Space.L);
-        var name = Ui.Text("OpenTypeless", TextRole.Title);
+        var name = Ui.Text("OpenTypeless", TextRole.Title2);
         name.VerticalAlignment = VerticalAlignment.Center;
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(name, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level1);
+        hero.Children.Add(new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = Space.S,
+            Margin = new Thickness(0, TitleTop, 0, 0),
+            Children = { new AppTile { TileSize = 28, VerticalAlignment = VerticalAlignment.Center }, name },
+        });
+        var tagline = Ui.Text(L("按住快捷键说话，松开后文字插入到光标处。", "Hold a key and speak. Release to insert the text at the cursor."),
+                              TextRole.Body, wrap: true);
+        tagline.Margin = new Thickness(0, Space.S, 0, 0);
+        hero.Children.Add(tagline);
+        var card = new BeforeAfter { Margin = new Thickness(0, Space.XL, 0, 0) };
+        hero.Children.Add(card);
         return hero;
     }
 
@@ -590,7 +531,7 @@ public sealed class OnboardingWindow : Window
             Children =
             {
                 ModelRow(Glyphs.Speech, L("语音转文字", "Speech to text"), stt, _provider),
-                new CardDivider { Inset = CardRow.TextInsetWithIcon },
+                new CardDivider { Inset = CardRow.Inset },
                 ModelRow(Glyphs.Paragraph, L("文字整理", "Clean-up"), chat, _provider),
             },
         }));
@@ -704,7 +645,7 @@ public sealed class OnboardingWindow : Window
                     Help = L("语音在这台电脑上识别，录音不会离开电脑。文字整理仍然需要一个服务商；没有的话，文字会按原话插入。",
                              "Speech is recognised on this PC; your recordings never leave it. Clean-up still needs a provider; without one, your words go in as spoken."),
                 },
-                new CardDivider { Inset = CardRow.TextInsetWithIcon },
+                new CardDivider { Inset = CardRow.Inset },
                 ModelRow(Glyphs.Download, L("语音模型", "Speech model"), $"{model.DisplayName} · {size}"),
             },
         });
@@ -792,17 +733,16 @@ public sealed class OnboardingWindow : Window
             return panel;
         }
 
-        // The shortcut as one large key, lit amber while it's held (round 9 §4.11, as on Shortcut), and right under it,
-        // centred, the one caveat about it.
-        _tryKey = new HeldKey(hotkey.KeyCaps) { HorizontalAlignment = HorizontalAlignment.Center };
-        var key = new StackPanel { Spacing = Space.S, HorizontalAlignment = HorizontalAlignment.Center, Children = { _tryKey } };
+        // The shortcut's key caps, pressed while it's held, and under them the one caveat about it.
+        _tryKey = new HeldKey(hotkey.KeyCaps) { HorizontalAlignment = HorizontalAlignment.Left };
+        var key = new StackPanel { Spacing = Space.S, HorizontalAlignment = HorizontalAlignment.Stretch, Children = { _tryKey } };
         // Only where a layout has AltGr (WO-67: it showed on a US layout, where it isn't true).
         if (hotkey.IsModifierOnly && hotkey.KeyCode == Hotkey.VK_RMENU && KeyboardLayouts.AnyHasAltGr())
         {
-            key.Children.Add(Centered(Ui.Text(
+            key.Children.Add(Ui.Text(
                 L("在德语、法语等键盘布局里，右 Alt 是 AltGr，用来输入 @、€ 等字符。如果要用它打字，请换一个快捷键。",
                   "On keyboard layouts such as German or French, Right Alt is AltGr and types characters like @ and €. If you use it for typing, pick another shortcut."),
-                TextRole.Caption, foreground: Ui.Secondary, wrap: true), maxWidth: BeforeAfter.CardWidth));
+                TextRole.Caption, foreground: Ui.Secondary, wrap: true));
         }
         panel.Children.Add(key);
 
@@ -834,7 +774,7 @@ public sealed class OnboardingWindow : Window
         // Caption, in its medium weight: a weight variant of the role, never another size.
         _tryStatus = Ui.Text("", TextRole.Caption);
         _tryStatus.FontWeight = FontWeights.Medium;
-        _tryStatus.HorizontalAlignment = HorizontalAlignment.Center;
+        _tryStatus.HorizontalAlignment = HorizontalAlignment.Left;
         _tryStatus.TextTrimming = TextTrimming.CharacterEllipsis;
         _tryStatus.MinHeight = 18;
         panel.Children.Add(_tryStatus);
@@ -848,7 +788,7 @@ public sealed class OnboardingWindow : Window
     /// </summary>
     private Border KeyNotice()
     {
-        var add = new Button { Content = L("填写 API Key", "Add a key"), Style = (Style)Application.Current.Resources["AccentButtonStyle"] };
+        var add = Sheet.Prominent(L("填写 API Key", "Add a key"));
         add.Click += (_, _) => Go(OnboardingStep.Provider);
         var ways = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S, Children = { add } };
         if (!UISnapshots.Active && SpeechModel.Shared.IsReady)
@@ -954,12 +894,10 @@ public sealed class OnboardingWindow : Window
     // MARK: Done
 
     /// <summary>
-    /// The last step (round 9 §4.11): the title and where the app waits, then the three gestures of the dictation key as
-    /// three rows of one card, the key at the left and what it does beside it (WO-183: as three cards side by side they
-    /// needed more of the window than the other steps, and a German or French line still wrapped into a narrow column).
-    /// Under them, one line that hands over to the other modes (WO-108): Ask, Translate and Edit selection, each by its
-    /// glyph and name, then Your modes (WO-138), a link to Modes › Your modes, and a link to Modes'
-    /// Modes.
+    /// The last step: the title and where the app waits, then the three gestures of the dictation key as a plain list, the
+    /// key at the left and what it does beside it (WO-183). Under them, one line that hands over to the other modes
+    /// (WO-108): Ask, Translate and Edit selection, then Your modes (WO-138), a link to Modes › Your modes, and a link to
+    /// Modes' Modes. As macOS'.
     /// </summary>
     private FrameworkElement DoneStep()
     {
@@ -968,22 +906,19 @@ public sealed class OnboardingWindow : Window
             L($"OpenTypeless 在系统托盘运行。在任何应用里按住 {_settings.Hotkey.DisplayName} 听写。",
               $"OpenTypeless runs in the system tray. Hold {_settings.Hotkey.DisplayName} in any app to dictate.")));
         var caps = _settings.Hotkey.KeyCaps;
-        // Pressed once: the key in a 2-px ink ring at 30 %, where the held key has its amber one (round 9b judge: a hand
-        // cursor above the cap read as a captured mouse pointer). Esc is the same component, so all three keys sit alike.
-        panel.Children.Add(Card.Make(new StackPanel
+        panel.Children.Add(new StackPanel
         {
+            Spacing = Space.M,
             Children =
             {
-                GestureRow(new HeldKey(caps) { Held = true }, L("按住说话", "Hold to talk"),
+                GestureRow(new HeldKey(caps), L("按住说话", "Hold to talk"),
                            L("按住快捷键说话，松开后自动整理并插入到光标处", "Hold the shortcut while you speak; release to clean up and insert")),
-                new CardDivider { Inset = GestureTextInset },
-                GestureRow(new HeldKey(caps) { Tapped = true }, L("轻点：免手持", "Tap: hands-free"),
+                GestureRow(new HeldKey(caps), L("轻点：免手持", "Tap: hands-free"),
                            L("用于长段口述，再按一次结束", "For long dictation. Press again to stop")),
-                new CardDivider { Inset = GestureTextInset },
                 GestureRow(new HeldKey(["Esc"]), L("Esc 取消", "Esc to cancel"),
                            L("录音或处理中均可取消", "Cancels recording or processing")),
             },
-        }));
+        });
         panel.Children.Add(MoreModes());
         return panel;
     }
@@ -998,7 +933,7 @@ public sealed class OnboardingWindow : Window
     /// </summary>
     private FrameworkElement MoreModes()
     {
-        var line = new CenteredFlow { Spacing = Space.S, LineSpacing = Space.XS, HorizontalAlignment = HorizontalAlignment.Stretch };
+        var line = new CenteredFlow { Spacing = Space.S, LineSpacing = Space.XS, Centred = false, HorizontalAlignment = HorizontalAlignment.Stretch };
         HomeMode[] modes = [HomeMode.Ask, HomeMode.Translate, HomeMode.EditSelection];
         for (var i = 0; i < modes.Length; i++)
         {
@@ -1020,7 +955,6 @@ public sealed class OnboardingWindow : Window
         line.Children.Add(YourModes());
         // A no-break space before "›", so it never starts a line on its own.
         var label = Ui.Text(L("在「模式」中设置 ›", "Set them up in Modes ›").Replace(" ›", "\u00A0›"), TextRole.Caption, wrap: true);
-        label.TextAlignment = TextAlignment.Center;
         var link = new HyperlinkButton
         {
             Padding = new Thickness(0),
@@ -1150,21 +1084,16 @@ public sealed class OnboardingWindow : Window
     private static bool HasColour(global::Windows.UI.Color colour) =>
         Math.Max(colour.R, Math.Max(colour.G, colour.B)) - Math.Min(colour.R, Math.Min(colour.G, colour.B)) >= 24;
 
-    /// <summary>
-    /// The key's column in a gesture's row: a key, the room round it and its 2-px ring. Any narrower and WinUI cuts the
-    /// key's right edge off.
-    /// </summary>
-    private const double GestureKeySide = KeyCapLarge.KeyWidth + 2 * (Space.XS + 2);
-    /// <summary>Where a gesture's text, and the hairline over it, start.</summary>
-    private const double GestureTextInset = Space.L + GestureKeySide + Space.L;
+    /// <summary>The keys' column in a gesture's row, wide enough for a two-key shortcut, so every row's text starts at one place.</summary>
+    private const double GestureKeySide = 128;
 
     /// <summary>
-    /// One gesture of the dictation key (WO-183): the key as it's used, and its name with a line under it beside the key.
-    /// The same as macOS' <c>GestureRow</c>.
+    /// One gesture of the dictation key (WO-183): the key, and its name with a line under it beside the key. The same as
+    /// macOS' <c>GestureRow</c>.
     /// </summary>
     private static Grid GestureRow(HeldKey key, string title, string detail)
     {
-        key.HorizontalAlignment = HorizontalAlignment.Center;
+        key.HorizontalAlignment = HorizontalAlignment.Left;
         key.VerticalAlignment = VerticalAlignment.Center;
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(key, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
         var words = new StackPanel
@@ -1179,9 +1108,7 @@ public sealed class OnboardingWindow : Window
         };
         var row = new Grid
         {
-            ColumnSpacing = Space.L,
-            Padding = new Thickness(Space.L, Space.XS, Space.L, Space.XS),
-            MinHeight = KeyCapLarge.KeyHeight + 4 * Space.XS,
+            ColumnSpacing = Space.M,
             ColumnDefinitions =
             {
                 new ColumnDefinition { Width = new GridLength(GestureKeySide) },
@@ -1195,35 +1122,20 @@ public sealed class OnboardingWindow : Window
 }
 
 /// <summary>
-/// The dictation shortcut as one <see cref="KeyCapLarge"/> (<see cref="Onboarding.LargeKey"/>). Held, the key sits down on
-/// its lip inside an amber ring on the stage's amber: the voice colour, as the capsule shows it while recording. Tapped
-/// ("pressed once"), the key stays up inside a 2-px ink ring at 30 %. The same key as macOS' <c>LargeKey</c>.
+/// The dictation shortcut as ordinary key caps (<see cref="KeyCaps"/>, about 40 px). Held, they sit a pixel lower and a
+/// little fainter; no ring. As macOS' <c>StepKeys</c>.
 /// </summary>
 internal sealed class HeldKey : UserControl
 {
-    private readonly KeyCapLarge _key;
-    private readonly Border _ring;
+    private readonly KeyCaps _keys;
     private bool _held;
-    private bool _tapped;
 
     public HeldKey(IReadOnlyList<string> caps)
     {
-        var face = Ui.Text("", TextRole.Title3);
-        var (text, detail) = Onboarding.LargeKey(caps, label => TextFit.Width(face, label));
-        _key = new KeyCapLarge(text, detail);
-        _ring = new Border
-        {
-            CornerRadius = new CornerRadius(Radius.KeycapLarge + Space.XS),
-            BorderThickness = new Thickness(2),
-            Child = _key,
-        };
-        Content = _ring;
+        _keys = new KeyCaps { Caps = caps, Large = true };
+        Content = _keys;
         IsTabStop = false;
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(this, string.Join(" ", caps));
-        // The stage's amber is the theme's: drawn again once the key knows its theme, and when it changes.
-        Loaded += (_, _) => Render();
-        ActualThemeChanged += (_, _) => Render();
-        Render();
     }
 
     public bool Held
@@ -1233,28 +1145,9 @@ internal sealed class HeldKey : UserControl
         {
             if (_held == value) return;
             _held = value;
-            Render();
+            _keys.Opacity = value ? 0.75 : 1;
+            _keys.RenderTransform = value ? new TranslateTransform { Y = 1 } : null;
         }
-    }
-
-    public bool Tapped
-    {
-        get => _tapped;
-        set
-        {
-            if (_tapped == value) return;
-            _tapped = value;
-            Render();
-        }
-    }
-
-    private void Render()
-    {
-        _key.State = _held ? KeyCapState.Pressed : KeyCapState.Idle;
-        _ring.BorderBrush = _held ? Brand.VoiceFillBrush
-            : _tapped ? (Brand.HighContrast ? Ui.Primary : Brand.Brush(Brand.Ink, Brand.ThemeOf(this), 0.3))
-            : new SolidColorBrush(Colors.Transparent);
-        _ring.Background = _held && !Brand.HighContrast ? Brand.StageTintBrush(Brand.ThemeOf(this)) : null;
     }
 }
 
@@ -1358,9 +1251,6 @@ internal sealed class TileRow : NonVirtualizingLayout
 /// </summary>
 internal sealed class BeforeAfter : UserControl
 {
-    public const double CardWidth = 520;
-    public const double CardHeight = 132;
-
     public BeforeAfter()
     {
         var raw = UiLines.StrengthSampleRaw;
@@ -1368,11 +1258,7 @@ internal sealed class BeforeAfter : UserControl
         var said = Ui.Text(raw, TextRole.Body, Ui.Secondary, wrap: true);
         var result = Ui.Text(cleaned, TextRole.Reading, Ui.Primary, wrap: true);
         var card = Card.Feature(new StackPanel { Spacing = Space.M, Children = { Side(Stage.SaidLabel, said), Side(Stage.GotLabel, result) } });
-        card.Width = CardWidth;
-        card.HorizontalAlignment = HorizontalAlignment.Center;
-        // The card hugs its two lines; the room stays round it, the card centred in it, as macOS' frame does.
-        card.VerticalAlignment = VerticalAlignment.Center;
-        MinHeight = CardHeight;
+        card.HorizontalAlignment = HorizontalAlignment.Stretch;
         Content = card;
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(this, $"{raw} → {cleaned}");
     }
@@ -1380,7 +1266,6 @@ internal sealed class BeforeAfter : UserControl
     /// <summary>A side of the card: its small label, then the text.</summary>
     private static StackPanel Side(string label, TextBlock text)
     {
-        text.MaxWidth = CardWidth - 2 * Card.FeaturePadding;
         return new StackPanel { Spacing = Space.XS, Children = { Ui.Text(label, TextRole.Detail, Ui.Secondary), text } };
     }
 }
@@ -1394,6 +1279,8 @@ internal sealed class CenteredFlow : Panel
 {
     public double Spacing { get; set; } = Space.S;
     public double LineSpacing { get; set; } = Space.XS;
+    /// <summary>False: each row from the left edge.</summary>
+    public bool Centred { get; set; } = true;
 
     protected override Windows.Foundation.Size MeasureOverride(Windows.Foundation.Size availableSize)
     {
@@ -1431,7 +1318,7 @@ internal sealed class CenteredFlow : Panel
         for (var r = 0; r < rows.Count; r++)
         {
             var height = rows[r].Max(child => child.DesiredSize.Height);
-            var left = Math.Max(0, (total - rowWidths[r]) / 2);
+            var left = Centred ? Math.Max(0, (total - rowWidths[r]) / 2) : 0;
             foreach (var child in rows[r])
             {
                 var size = child.DesiredSize;

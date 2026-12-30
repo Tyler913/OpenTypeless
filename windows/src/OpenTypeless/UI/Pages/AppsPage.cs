@@ -348,7 +348,7 @@ public sealed class AppsPage : PageBase
         return button;
     }
 
-    /// <summary>What the two adding rows show: a "+" where the apps' icons stand, the title and what it's for.</summary>
+    /// <summary>What the two adding rows show: a "+" where the apps' icons stand and the title; what it's for in a tooltip.</summary>
     private static Button AddRowButton(string label, string line)
     {
         var plus = new Border
@@ -364,8 +364,11 @@ public sealed class AppsPage : PageBase
         glyph.VerticalAlignment = VerticalAlignment.Center;
         plus.Child = glyph;
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(plus, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
-        var button = RowButton(RowContent(plus, Ui.Text(label, TextRole.RowTitle, Sheet.PrimaryBrush),
-            Ui.Text(line, TextRole.Detail, Sheet.SecondaryBrush), null));
+        // 4.3: no line under the title; RowContent still takes one, collapsed.
+        var under = Ui.Text("", TextRole.Detail, Sheet.SecondaryBrush);
+        under.Visibility = Visibility.Collapsed;
+        var button = RowButton(RowContent(plus, Ui.Text(label, TextRole.RowTitle, Sheet.PrimaryBrush), under, null));
+        ToolTipService.SetToolTip(button, line);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, label);
         return button;
     }
@@ -681,7 +684,8 @@ internal sealed class AppProfileFold : UserControl
         executable.VerticalAlignment = VerticalAlignment.Center;
         var remove = new Button
         {
-            Content = Ui.Text(L("移除", "Remove"), TextRole.Detail, Palette.Theme("SystemFillColorCriticalBrush")),
+            // 4.3: secondary, not red; Remove has Undo (WO-68).
+            Content = Ui.Text(L("移除", "Remove"), TextRole.Detail, Sheet.SecondaryBrush),
             Padding = new Thickness(Space.XS, 0, Space.XS, 0),
             // Its text at the card's edge, as macOS' and Sheet.Link's.
             Margin = new Thickness(0, 0, -Space.XS, 0),

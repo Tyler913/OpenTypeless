@@ -201,7 +201,7 @@ enum Sheet {
 
     /// The page's column: centred, at most this wide, `padding` in from the detail area's sides.
     static let columnMax: CGFloat = 960 // metric: sheet.columnMax
-    static let padding: CGFloat = 32 // metric: sheet.padding
+    static let padding: CGFloat = 24 // metric: sheet.padding
     /// Two columns from this content width up (`SheetColumns`), `gutter` apart; one column of at most `singleColumnMax`
     /// below it, which is also how wide a page of one column gets.
     static let twoColumnsFrom: CGFloat = 820 // metric: sheet.twoColumnsFrom
@@ -230,7 +230,7 @@ enum Sheet {
     static let switchKnob: CGFloat = 16 // metric: sheet.switchKnob
     /// A section's panel (3.0): its corners, and how far its rows are set in from its edges (their hairlines too).
     static let panelRadius: CGFloat = 6 // metric: sheet.panelRadius
-    static let panelInset: CGFloat = 20 // metric: sheet.panelInset
+    static let panelInset: CGFloat = 14 // metric: sheet.panelInset
 }
 
 /// The capsule's colours: fixed, the same in Light and Dark mode, since the capsule is always a dark object.
@@ -458,17 +458,16 @@ enum RowMetrics {
     static let iconSide: CGFloat = 20 // metric: row.glyph
     /// Between a row's glyph and its title.
     static let iconGap: CGFloat = 10 // metric: row.glyphGap
-    /// Where a row's text starts when it leads with a `RowIcon`: a hairline under such rows starts here, not under the
-    /// glyph. 44 (14 + 20 + 10).
-    static let textInset: CGFloat = inset + iconSide + iconGap
+    /// Where a card row's text starts, and a hairline under it: `inset`, since rows draw no glyph (4.3).
+    static let textInset: CGFloat = inset
     /// A row's height at least: with only a title, and with a line under it.
-    static let minHeight: CGFloat = 44 // metric: row.minHeight
-    static let minHeightWithSubtitle: CGFloat = 56 // metric: row.minHeightWithSubtitle
+    static let minHeight: CGFloat = 36 // metric: row.minHeight
+    static let minHeightWithSubtitle: CGFloat = 44 // metric: row.minHeightWithSubtitle
     /// A row's padding above and below its content.
-    static let verticalPadding: CGFloat = 8
-    /// A row on a sheet (round 11): no inset and no icon, at least 36 tall, 5 above and below its content.
-    static let sheetMinHeight: CGFloat = 44 // metric: row.sheetMinHeight
-    static let sheetVerticalPadding: CGFloat = 8 // metric: row.sheetVerticalPadding
+    static let verticalPadding: CGFloat = 6
+    /// A row on a sheet: no inset and no icon, at least 36 tall, 6 above and below its content (4.3: denser, as System Settings).
+    static let sheetMinHeight: CGFloat = 36 // metric: row.sheetMinHeight
+    static let sheetVerticalPadding: CGFloat = 6 // metric: row.sheetVerticalPadding
 }
 
 /// The app's mark: three voice bars running into a text caret, so what you say becomes text at your cursor. The same
@@ -945,7 +944,7 @@ struct CardSection<Content: View>: View {
 /// With `detailBelow` (WO-89: the sync row's folder, status and kept versions), the title and the control share the first
 /// line, and the line runs under both, across the whole row, wrapping freely up to `detailBelowLines` lines.
 struct CardRow<Trailing: View>: View {
-    /// An SF Symbol, drawn on a neutral tile before the title.
+    /// An SF Symbol for the row; not drawn (4.3).
     var icon: String? = nil
     let title: String
     var subtitle: String? = nil
@@ -1086,10 +1085,8 @@ struct CardRow<Trailing: View>: View {
     }
 
     private var cardRow: some View {
+        // `icon` isn't drawn since 4.3 (a glyph before every row read as a template); it stays for search and accessibility.
         HStack(spacing: 0) {
-            if let icon {
-                RowIcon(symbol: icon).padding(.trailing, RowMetrics.iconGap)
-            }
             if detailBelow, let subtitle {
                 // Under the title and the control both, across the row (WO-89).
                 VStack(alignment: .leading, spacing: Space.xs) {

@@ -565,8 +565,8 @@ public sealed partial class SettingsWindow : Window
 
     /// <summary>
     /// The sidebar's foot (WO-217, where the status chip and the About line were): a dot, the state and the version on one
-    /// line. An ink dot and "Ready · Right Alt" at rest, amber and "Recording", crimson and "Processing", the warning dot and
-    /// "Needs setup" while something stands in the way of a dictation, which a click leads to then; otherwise it opens Home.
+    /// line. An ink dot and "Ready · Right Alt" at rest, amber and "Recording", crimson and "Processing", the ink dot and
+    /// "Needs setup" (4.3) while something stands in the way of a dictation, which a click leads to then; otherwise it opens Home.
     /// The app's mark is in the title bar; the project's links are on General, in About &amp; diagnostics.
     /// </summary>
     private readonly Button _status;
@@ -657,7 +657,8 @@ public sealed partial class SettingsWindow : Window
         {
             SessionPhase.Recording => (L("录音中", "Recording"), Brand.VoiceFillBrush, "recording"),
             SessionPhase.Processing => (L("处理中", "Processing"), Brand.CaretBrush, "processing"),
-            _ when SetupIssues.Current(_settings).Count > 0 => (MetaChip.NeedsSetupText, Brand.WarningBrush, "setup"),
+            // 4.3: the resting dot and plain words; the warning dot is the sidebar row's alone.
+            _ when SetupIssues.Current(_settings).Count > 0 => (MetaChip.NeedsSetupText, Brand.InkBrush, "setup"),
             _ => (MetaChip.ReadyText(_settings.Hotkey.DisplayName), Brand.InkBrush, "ready"),
         };
         var key = kind + "\u001F" + text;

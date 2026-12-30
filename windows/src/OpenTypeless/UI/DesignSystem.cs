@@ -266,9 +266,9 @@ public static class Sheet
     /// </summary>
     /// <summary>The most a two-column page's taller column may be over its shorter one at the size the window opens at (WO-101, check_snapshots.py).</summary>
     public const double ColumnRatioMax = 2.5;
-    /// <summary>The title: 8 under the title bar, 28 above the first section. Sections are 24 apart in a column (<see cref="Space.XL"/>).</summary>
+    /// <summary>The title: 12 under the title bar, 12 above the first section (4.6: was 24). Sections are 24 apart in a column (<see cref="Space.XL"/>).</summary>
     public const double TitleTop = 12; // metric: sheet.titleTop
-    public const double TitleBottom = 24; // metric: sheet.titleBottom
+    public const double TitleBottom = 12; // metric: sheet.titleBottom
     /// <summary>Between a section's label and its first row's hairline.</summary>
     public const double LabelGap = 8; // metric: sheet.labelGap
     /// <summary>How far a folded group's rows are set in.</summary>
@@ -1030,7 +1030,7 @@ public static class Ui
             TextRole.Headline or TextRole.Body => 14, // metric: text.headline, text.body
             TextRole.Caption => 12, // metric: text.caption
             TextRole.Stage => 17, // metric: text.stage
-            TextRole.PageTitle => 22, // metric: text.pageTitle
+            TextRole.PageTitle => 17, // metric: text.pageTitle
             TextRole.SectionLabel => 13, // metric: text.sectionLabel
             TextRole.RowTitle => 14, // metric: text.rowTitle
             TextRole.Detail => 12, // metric: text.detail

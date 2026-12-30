@@ -61,7 +61,7 @@ internal static class ModePage
     /// <summary>A built-in mode's name, or Keys, with its "?".</summary>
     public static Grid Name(string title, string? help)
     {
-        var name = Ui.Text(title, TextRole.Title2, Sheet.PrimaryBrush);
+        var name = Ui.Text(title, TextRole.PageTitle, Sheet.PrimaryBrush);
         name.VerticalAlignment = VerticalAlignment.Center;
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(name, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
         // 4.5: the explanation as the name's tooltip, not a "?".

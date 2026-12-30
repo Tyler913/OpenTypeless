@@ -208,9 +208,9 @@ enum Sheet {
     /// The most a two-column page's taller column may be of its shorter at the size the window opens at (WO-101,
     /// check_snapshots.py's layout check). As Windows.
     static let columnRatioMax: CGFloat = 2.5
-    /// The title: 8 under the toolbar, 28 above the first section. Sections are 24 apart in a column (`Space.xl`).
+    /// The title: 12 under the toolbar, 12 above the first section (4.6: was 24). Sections are 24 apart in a column (`Space.xl`).
     static let titleTop: CGFloat = 12 // metric: sheet.titleTop
-    static let titleBottom: CGFloat = 24 // metric: sheet.titleBottom
+    static let titleBottom: CGFloat = 12 // metric: sheet.titleBottom
     /// Between a section's label and its first row's hairline.
     static let labelGap: CGFloat = 8 // metric: sheet.labelGap
     /// How far a folded group's rows are set in (`FoldRow`).
@@ -278,7 +278,7 @@ enum TextStyle {
     case reading
     /// 17 pt with 8 pt between lines: what you get, on the stage (4.0, `Stage`), the largest running text in the app.
     case stage
-    /// 22 pt semibold, tight: a page's plain title on its sheet (4.3: was 28, a web dashboard's size; Windows 22 px).
+    /// 17 pt semibold, tight: a page's plain title on its sheet (4.6: was 22, 28 before 4.3; Windows 17 px).
     case pageTitle
     /// 14 pt: a row's title on a settings page (3.0; Windows' `RowTitle`, 14 px), a step over `body` so a page of
     /// settings reads without leaning in.
@@ -300,7 +300,7 @@ enum TextStyle {
         case .caption: return 11 // metric: text.caption
         case .reading: return 15 // metric: text.reading
         case .stage: return 17 // metric: text.stage
-        case .pageTitle: return 22 // metric: text.pageTitle
+        case .pageTitle: return 17 // metric: text.pageTitle
         case .rowTitle: return 14 // metric: text.rowTitle
         case .sectionLabel: return 13 // metric: text.sectionLabel
         case .detail: return 12 // metric: text.detail

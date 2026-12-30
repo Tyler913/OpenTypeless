@@ -196,8 +196,9 @@ enum UIMeasure {
         var roots = ""
         for name in ["HistorySearch", "HistoryListState"] {
             let listing = tool("/usr/bin/heap", ["-addresses=\(name)", pid], to: nil)
+            // Its lines are "0x600003a1c000: OpenTypeless.(HistorySearch in $…) (48 bytes)"; the header has other addresses.
             let address = listing.split(separator: "\n").lazy.compactMap { line -> Substring? in
-                guard let range = line.range(of: "0x[0-9a-f]+", options: .regularExpression) else { return nil }
+                guard line.contains(name), let range = line.range(of: "0x[0-9a-f]+(?=:)", options: .regularExpression) else { return nil }
                 return line[range]
             }.first
             guard let address else { roots += "== \(name): none found\n\(listing.prefix(2000))\n"; continue }

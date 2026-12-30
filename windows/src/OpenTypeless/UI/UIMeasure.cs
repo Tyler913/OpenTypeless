@@ -41,6 +41,9 @@ internal static class UIMeasure
             (GC.GetTotalPauseDuration() - Paused).TotalMilliseconds, GC.CollectionCount(2) - Full);
     }
 
+    [System.Runtime.InteropServices.DllImport("dbghelp.dll", SetLastError = true)]
+    private static extern bool MiniDumpWriteDump(nint process, uint processId, nint file, int type, nint exception, nint userStream, nint callback);
+
     /// <summary>How often no frame came within a second, so that the time is the layout's alone.</summary>
     private static int _withoutFrame;
 
@@ -155,15 +158,17 @@ internal static class UIMeasure
             await Collected();
             // The pages alive now, on Home: only Home itself should be.
             var alive = PageBase.Alive();
-            // CI's leak hunt: a dump of the process now (OPENTYPELESS_DUMP), whose pages' roots the workflow then reads.
-            if (Environment.GetEnvironmentVariable("OPENTYPELESS_DUMP") is { Length: > 0 } dump
-                && Path.Combine(AppContext.BaseDirectory, "createdump.exe") is var createdump && File.Exists(createdump))
+            // CI's leak hunt: a full dump of the process now (OPENTYPELESS_DUMP), whose pages' roots the workflow then reads.
+            if (Environment.GetEnvironmentVariable("OPENTYPELESS_DUMP") is { Length: > 0 } dump)
             {
-                using var dumping = Process.Start(new ProcessStartInfo(createdump, $"--withheap -f \"{dump}\" {Environment.ProcessId}")
+                await Task.Run(() =>
                 {
-                    UseShellExecute = false, CreateNoWindow = true,
+                    using var stream = new FileStream(dump, FileMode.Create, FileAccess.ReadWrite, FileShare.None);
+                    using var process = Process.GetCurrentProcess();
+                    // MiniDumpWithFullMemory (2), so the managed heap is all there.
+                    if (!MiniDumpWriteDump(process.Handle, (uint)process.Id, stream.SafeFileHandle.DangerousGetHandle(), 2, 0, 0, 0))
+                        File.WriteAllText(dump + ".error.txt", "MiniDumpWriteDump failed: " + System.Runtime.InteropServices.Marshal.GetLastWin32Error());
                 });
-                await Task.Run(() => dumping?.WaitForExit(60_000));
             }
 
             var open = MemoryUse.Now();

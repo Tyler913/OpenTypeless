@@ -136,7 +136,7 @@ public partial class App : Application
             _tray.SetState(_controller.State);
             if (_controller.State != TypelessCore.SessionPhase.Idle) return;
             Updater.Shared.SessionBecameIdle();
-            ScheduleIdleTrim();
+            _dispatcher?.TryEnqueue(ScheduleIdleTrim);
             // A warm microphone that failed during the dictation is opened again.
             _dispatcher?.TryEnqueue(_controller.UpdateWarmMicrophone);
         };
@@ -201,6 +201,9 @@ public partial class App : Application
         Updater.Shared.Start();
         // From a few seconds on, so the launch itself (the first window drawn) isn't reported.
         StallWatch.Shared.Start(dispatcher);
+        // Launching touches far more than waiting for the hotkey needs (the history read, the first window): given back
+        // once the app has settled, if nothing is open by then.
+        ScheduleIdleTrim();
 
         // The very first launch shows the guide; it marks itself as seen as soon as it appears.
         if (Onboarding.ShouldShow(_settings))
@@ -345,11 +348,42 @@ public partial class App : Application
             {
                 timer.Stop();
                 if (_controller.State == TypelessCore.SessionPhase.Idle && _settingsWindow is not { IsVisible: true })
-                    _ = MemoryUse.Trim("idle after a dictation");
+                    _ = MemoryUse.Trim("idle");
             };
         }
         _idleTrim.Stop();
         _idleTrim.Start();
+        ScheduleModelUnload();
+    }
+
+    /// <summary>How long the on-device model stays loaded after a dictation: it holds some 250 MB.</summary>
+    private static readonly TimeSpan ModelIdleUnload = TimeSpan.FromMinutes(15);
+    private DispatcherQueueTimer? _modelUnload;
+
+    /// <summary>
+    /// The on-device speech model, once loaded, stayed for as long as the app ran. A quarter of an hour without a dictation
+    /// lets it go; the next hotkey press loads it again in the background as the recording starts (SessionController's
+    /// Warm), so only a very short first dictation can wait for it.
+    /// </summary>
+    private void ScheduleModelUnload()
+    {
+        if (_dispatcher is null || !SpeechModel.Shared.Transcriber.IsLoaded) return;
+        if (_modelUnload is null)
+        {
+            _modelUnload = _dispatcher.CreateTimer();
+            _modelUnload.Interval = ModelIdleUnload;
+            _modelUnload.IsRepeating = false;
+            _modelUnload.Tick += async (timer, _) =>
+            {
+                timer.Stop();
+                if (_controller.State != TypelessCore.SessionPhase.Idle) return;
+                await SpeechModel.Shared.Transcriber.Unload();
+                AppLog.Info("model", "on-device model unloaded after 15 min without a dictation");
+                _ = MemoryUse.Trim("model unloaded");
+            };
+        }
+        _modelUnload.Stop();
+        _modelUnload.Start();
     }
 
     private void Quit()

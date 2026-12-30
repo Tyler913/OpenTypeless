@@ -11,9 +11,8 @@ import Testing
         let sideBySide: Bool
     }
 
-    struct FiguresCase: Decodable {
-        let columns: Int
-        let gap: Double
+    struct TrendCase: Decodable {
+        let days: Int
     }
 
     struct HoldLineCase: Decodable {
@@ -21,14 +20,6 @@ import Testing
         let keys: [String]
         let tail: String
         let parts: [String]
-    }
-
-    struct StripCase: Decodable {
-        let width: Double
-        let modes: Int
-        let need: Double
-        let perRow: Int
-        let cell: Double
     }
 
     struct SpendDay: Decodable {
@@ -47,9 +38,8 @@ import Testing
 
     struct File: Decodable {
         let columns: [ColumnsCase]
-        let figures: FiguresCase
+        let trend: TrendCase
         let holdLine: [HoldLineCase]
-        let strip: [StripCase]
         let spend: SpendCase
     }
 
@@ -66,24 +56,14 @@ import Testing
         }
     }
 
-    @Test func theFiguresStandTwoByTwo() throws {
-        let figures = try Self.file().figures
-        #expect(HomeLayout.figureColumns == figures.columns)
-        #expect(HomeLayout.figureGap == figures.gap)
+    @Test func theBarsAndTheTimeSavedCountTheSameDays() throws {
+        #expect(HomeLayout.trendDays == (try Self.file().trend.days))
     }
 
     @Test func theHoldLineHasOneSpaceBesideTheKey() throws {
         for item in try Self.file().holdLine {
             let parts = HoldLine.parts(lead: item.lead, keys: item.keys, tail: item.tail)
             #expect([parts.lead, parts.key, parts.tail] == item.parts, "\(item.lead) \(item.keys)")
-        }
-    }
-
-    @Test func theStripShowsEveryMode() throws {
-        for item in try Self.file().strip {
-            let strip = HomeLayout.strip(width: item.width, modes: item.modes, need: item.need)
-            #expect(strip.perRow == item.perRow, "\(item.modes) in \(item.width)")
-            #expect(abs(strip.cell - item.cell) < 0.01, "\(item.modes) in \(item.width): \(strip.cell)")
         }
     }
 

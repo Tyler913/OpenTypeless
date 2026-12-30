@@ -1046,7 +1046,7 @@ private struct HistoryDetail: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            // The date in title2, the play control and any status at its end; the facts under it as chips.
+            // The date (17 pt semibold), the play control and any status at its end; the facts under it as one line.
             VStack(alignment: .leading, spacing: Space.s) {
                 HStack(alignment: .center, spacing: Space.s) {
                     // The day and the time apart, so a narrow column shortens the day and never loses the time: first
@@ -1060,7 +1060,8 @@ private struct HistoryDetail: View {
                         dateLine(day: HistoryDetailDate.dayWithoutYear(record.date) ?? record.date.appFormatted(date: .abbreviated),
                                  separated: true, cut: true)
                     }
-                    .textStyle(.title2)
+                    // 4.6: 17 pt semibold, a document's heading (was title2's 20).
+                    .font(TextStyle.stat.font().weight(.semibold)) // a weight variant of stat, never another size
                     .accessibilityElement(children: .combine)
                     .accessibilityAddTraits(.isHeader)
                     Spacer(minLength: Space.s)
@@ -1077,29 +1078,27 @@ private struct HistoryDetail: View {
                         PlaybackControl(record: record, player: RecordingPlayer.shared, controller: controller)
                     }
                 }
-                // The facts as a quiet line (round 11): each a small symbol and its words in the secondary colour.
-                ChipFlow(spacing: Space.m, lineSpacing: Space.xs) {
+                // The facts as one plain line (4.6: no symbols before them): "12 s, 14 words, $0.0006"; a follow-up's link
+                // to its first question after it.
+                let plain = chips.filter { $0.opens == nil }.map { $0.text }.joined(separator: ListLine.itemSeparator)
+                VStack(alignment: .leading, spacing: Space.xs) {
+                    if !plain.isEmpty {
+                        Text(plain)
+                            .textStyle(.detail, numeric: true)
+                            .foregroundStyle(Sheet.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                     ForEach(Array(chips.enumerated()), id: \.offset) { _, chip in
-                        let chipView = HStack(spacing: Space.xs) {
-                            Image(systemName: chip.symbol)
-                                .font(.icon(IconSize.small))
-                                .accessibilityHidden(true)
-                            // Underlined when it's a link (WO-97).
-                            Text(chip.text).textStyle(.detail, numeric: true).lineLimit(1).underline(chip.opens != nil)
-                        }
                         if let target = chip.opens {
                             // A follow-up's "Follow-up to: …" (WO-97): a link to the conversation's first question.
-                            Button { select(target) } label: { chipView }
-                                .buttonStyle(.plain)
-                                .foregroundStyle(Sheet.secondary)
-                                .pointerStyle(.link)
-                                .help(L("显示第一个问题", "Show the first question"))
-                                .accessibilityElement(children: .combine)
-                                .accessibilityHint(L("显示第一个问题", "Show the first question"))
-                        } else {
-                            chipView
-                                .foregroundStyle(Sheet.secondary)
-                                .accessibilityElement(children: .combine)
+                            Button { select(target) } label: {
+                                Text(chip.text).textStyle(.detail, numeric: true).lineLimit(1).underline()
+                            }
+                            .buttonStyle(.plain)
+                            .foregroundStyle(Sheet.secondary)
+                            .pointerStyle(.link)
+                            .help(L("显示第一个问题", "Show the first question"))
+                            .accessibilityHint(L("显示第一个问题", "Show the first question"))
                         }
                     }
                 }
@@ -1183,7 +1182,10 @@ private struct HistoryDetail: View {
                             if !turns.isEmpty { conversation(turns) }
                             // What clean-up changed, right under the text (WO-174); it stays as it was left.
                             if CleanupComparisons.applies(to: record) {
+                                // 4.6: Changes / Raw on the title's row, not a layer of its own under it.
                                 disclosure(RedoMenu.changesTitle(record), isExpanded: $showChanges) {
+                                    if showChanges { cleanupSegments }
+                                } content: {
                                     if showChanges { cleanupChanges(proxy) }
                                 }
                             } else if record.polishedText != nil, !record.rawText.isEmpty, !hasTwoSides {
@@ -1596,14 +1598,26 @@ private struct HistoryDetail: View {
     /// `content`, folded away under `title`.
     private func disclosure<Content: View>(_ title: String, isExpanded: Binding<Bool>,
                                            @ViewBuilder content: () -> Content) -> some View {
-        // Built here, not in DisclosureGroup's escaping closure, which can't capture the non-escaping `content`.
+        disclosure(title, isExpanded: isExpanded, accessory: { EmptyView() }, content: content)
+    }
+
+    /// A disclosure with `accessory` at the end of its title's row.
+    private func disclosure<Accessory: View, Content: View>(_ title: String, isExpanded: Binding<Bool>,
+                                                            @ViewBuilder accessory: () -> Accessory,
+                                                            @ViewBuilder content: () -> Content) -> some View {
+        // Built here, not in DisclosureGroup's escaping closures, which can't capture the non-escaping builders.
         let inner = content()
+        let end = accessory()
         return DisclosureGroup(isExpanded: isExpanded) {
             inner.padding(.top, Space.s)
         } label: {
-            Text(title)
-                .textStyle(.body)
-                .foregroundStyle(Sheet.secondary)
+            HStack(spacing: Space.s) {
+                Text(title)
+                    .textStyle(.body)
+                    .foregroundStyle(Sheet.secondary)
+                Spacer(minLength: Space.s)
+                end
+            }
         }
     }
 
@@ -1735,23 +1749,33 @@ private struct HistoryDetail: View {
             .background(ControlSurface())
     }
 
+    /// The comparison when it's ready to show; nil while it's worked out.
+    private var cleanupOutcome: CleanupComparisons.Outcome? {
+        let compared = comparisons.outcome(for: record)
+        return comparisonReady || compared?.isLong == false ? compared : nil
+    }
+
+    /// Changes / Raw transcript, on the disclosure's title row (4.6).
+    private var cleanupSegments: some View {
+        let tooLong = cleanupOutcome?.isTooLong ?? false
+        return SheetSegmented(RedoMenu.changesTitle(record),
+                              selection: Binding(get: { tooLong ? .raw : cleanupView }, set: { cleanupView = $0 }),
+                              options: [CleanupView.changes, .raw]) {
+            $0 == .changes ? L("改动", "Changes") : L("原始转写", "Raw transcript")
+        }
+        // Nothing to compare when it's too long: the raw transcript is all there is.
+        .disabled(tooLong)
+        .fixedSize()
+    }
+
     /// What clean-up changed, or the raw transcript: removed words struck through in grey, added or changed ones underlined
-    /// on a light amber tint, everything else as it went in, and how many words changed under it. A long dictation
+    /// on a light amber tint, everything else as it went in (4.6: no "Removed 4 words" under it). A long dictation
     /// (`CleanupDiff.BlockList.isLong`) shows only its changed paragraphs (`LongCleanupChanges`, WO-85); a shorter one
     /// shows whole, as before. `proxy` scrolls the detail to a change.
     @ViewBuilder private func cleanupChanges(_ proxy: ScrollViewProxy) -> some View {
-        let compared = comparisons.outcome(for: record)
-        let outcome = comparisonReady || compared?.isLong == false ? compared : nil
+        let outcome = cleanupOutcome
         let tooLong = outcome?.isTooLong ?? false
         VStack(alignment: .leading, spacing: Space.s) {
-            // Neutral segments (round 11a): the system's segmented control took the sheet's green as its fill.
-            SheetSegmented(RedoMenu.changesTitle(record),
-                           selection: Binding(get: { tooLong ? .raw : cleanupView }, set: { cleanupView = $0 }),
-                           options: [CleanupView.changes, .raw]) {
-                $0 == .changes ? L("改动", "Changes") : L("原始转写", "Raw transcript")
-            }
-            // Nothing to compare when it's too long: the raw transcript is all there is.
-            .disabled(tooLong)
             if tooLong {
                 Text(L("内容太长，无法比较。请查看原始转写。", "Too long to compare. See the raw transcript."))
                     .textStyle(.detail)
@@ -1778,12 +1802,7 @@ private struct HistoryDetail: View {
                         // The strike-through and tint are visual only: VoiceOver reads the text and then what changed.
                         .accessibilityLabel(CleanupComparisons.spoken(segments))
                 }
-                if let caption = CleanupComparisons.caption(segments) {
-                    Text(caption)
-                        .textStyle(.detail)
-                        .foregroundStyle(Sheet.secondary)
-                        .monospacedDigit()
-                }
+                // 4.6: no "Removed 4 words" under it: the strikes say it.
             } else {
                 ProgressView().controlSize(.small).frame(maxWidth: .infinity, minHeight: 40)
             }

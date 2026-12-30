@@ -13,10 +13,9 @@ namespace OpenTypeless.UI;
 // design-spacing: strict (scripts/ci/test_design_tokens.py: padding and spacing on the 4-pt grid, Space)
 
 /// <summary>
-/// Home's strip (4.0, WO-218): every mode that can run, its name and its keys, in one panel at the page's foot, equal
-/// cells with a hairline between them; a click opens the mode's page. As many across as keep every name and key whole on
-/// at most two lines; more modes than that stand in rows of nearly the same length (six in two threes, seven in four and
-/// three), so none is out of sight. As macOS' <c>ModeStrip</c>.
+/// Home's modes (4.0, WO-218): every mode that can run, one plain row each in a panel at the page's foot, its name on the
+/// left and its keys at the end in the secondary colour, as the tray panel lists them (4.6: was a strip of cells with
+/// upright hairlines between them); a click opens the mode's page. As macOS' <c>ModeStrip</c>.
 /// </summary>
 internal sealed class ModeStrip : UserControl
 {
@@ -26,142 +25,62 @@ internal sealed class ModeStrip : UserControl
     public sealed record Cell(string Title, string Glyph, string Keys, string Whole, Action Open, bool IsOff = false);
 
     private readonly Dictionary<string, Button> _buttons = [];
-    private const double OwnNameMost = 240;
 
     public ModeStrip(IReadOnlyList<Cell> cells)
     {
         IsTabStop = false;
-        var name = Ui.Text("", TextRole.Body);
-        var keys = Ui.Text("", TextRole.Caption);
-        var widest = cells.Select(cell => Math.Max(TwoLineWidth(name, cell.Title), TwoLineWidth(keys, cell.Keys))).DefaultIfEmpty(0).Max();
-        // A floor so short names don't make seven slivers, a cap so a long name of one's own is cut, not given the line.
-        var strip = new StripPanel(Math.Max(HomeLayout.StripLeastCell, Sheet.PanelInset + Math.Min(widest, OwnNameMost) + Space.XS));
+        var rows = new StackPanel { Padding = new Thickness(0, Space.XS, 0, Space.XS) };
         foreach (var cell in cells)
         {
+            if (rows.Children.Count > 0)
+            {
+                var rule = new CardDivider { Inset = Sheet.PanelInset, Margin = new Thickness(0, 0, Sheet.PanelInset, 0) };
+                AutomationProperties.SetAccessibilityView(rule, AccessibilityView.Raw);
+                rows.Children.Add(rule);
+            }
             var button = Make(cell);
             _buttons.TryAdd(cell.Title, button);
-            strip.Add(button);
+            rows.Children.Add(button);
         }
-        var card = HomePage.HomeCard(strip);
+        var card = HomePage.HomeCard(rows);
         AutomationProperties.SetName(this, HomeModes.SectionTitle);
         AutomationProperties.SetLandmarkType(this, AutomationLandmarkType.Navigation);
         Content = card;
     }
 
-    /// <summary>The cell of the mode named <paramref name="title"/>, for a landing on it.</summary>
+    /// <summary>The row of the mode named <paramref name="title"/>, for a landing on it.</summary>
     public Button? Named(string title) => _buttons.GetValueOrDefault(title);
 
     private static Button Make(Cell cell)
     {
-        var name = Line(cell.Title, TextRole.Body, null);
-        var keys = Line(cell.Keys, TextRole.Caption, Ui.Secondary);
-        // One that's off stands back; its state is in words under its name.
+        var name = Ui.Text(cell.Title, TextRole.Body);
+        name.TextTrimming = TextTrimming.CharacterEllipsis;
+        name.VerticalAlignment = VerticalAlignment.Center;
+        // One that's off stands back; its state is in words at its end.
         if (cell.IsOff) name.Foreground = Ui.Secondary;
-        // No icon (4.3): the name and the keys are enough.
-        var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { name, keys } };
+        var keys = Ui.Text(cell.Keys, TextRole.Body, Ui.Secondary);
+        keys.VerticalAlignment = VerticalAlignment.Center;
+        Grid.SetColumn(keys, 1);
+        var line = new Grid { ColumnSpacing = Space.M, Children = { name, keys } };
+        line.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var button = new Button
         {
             Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
             BorderThickness = new Thickness(0),
-            Padding = new Thickness(Sheet.PanelInset, Space.S, Space.XS, Space.S),
+            CornerRadius = new CornerRadius(0),
+            MinHeight = HomePage.FigureRowHeight,
+            Padding = new Thickness(Sheet.PanelInset, Space.XS, Sheet.PanelInset, Space.XS),
             HorizontalAlignment = HorizontalAlignment.Stretch,
-            VerticalAlignment = VerticalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
             VerticalContentAlignment = VerticalAlignment.Center,
-            Content = words,
+            Content = line,
         };
         AutomationProperties.SetName(button, cell.Title);
         AutomationProperties.SetFullDescription(button, cell.IsOff ? cell.Keys : cell.Whole);
         ToolTipService.SetToolTip(button, cell.Whole);
         button.Click += (_, _) => cell.Open();
         return button;
-
-        static TextBlock Line(string text, TextRole role, Brush? brush)
-        {
-            var line = Ui.Text(text, role, brush);
-            line.MaxLines = 2;
-            line.TextWrapping = TextWrapping.WrapWholeWords;
-            line.TextTrimming = TextTrimming.CharacterEllipsis;
-            return line;
-        }
-    }
-
-    /// <summary>
-    /// The narrowest width that holds <paramref name="text"/> on at most two lines without breaking a word: of every cut
-    /// at a space, the wider of its two lines, the least of them (a text with no space: all of it), with a pixel or two
-    /// for rounding.
-    /// </summary>
-    internal static double TwoLineWidth(TextBlock like, string text)
-    {
-        var words = text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        if (words.Length < 2) return Math.Ceiling(TextFit.Width(like, text)) + 2;
-        var best = double.MaxValue;
-        for (var cut = 1; cut < words.Length; cut++)
-        {
-            var first = Math.Ceiling(TextFit.Width(like, string.Join(' ', words[..cut])));
-            var second = Math.Ceiling(TextFit.Width(like, string.Join(' ', words[cut..])));
-            best = Math.Min(best, Math.Max(first, second));
-        }
-        return best + 2;
-    }
-
-    /// <summary>The cells in their rows, with the hairlines between them.</summary>
-    private sealed class StripPanel(double leastCell) : Panel
-    {
-        private const double RowHeight = 64;
-        private const double Hairline = 1;
-        private readonly List<Button> _cells = [];
-        /// <summary>One before each cell but the first: upright inside a row, lying over the first of a row.</summary>
-        private readonly List<Microsoft.UI.Xaml.Shapes.Rectangle> _rules = [];
-        private double[] _rows = [];
-        private int _columns = 1;
-
-        public void Add(Button cell)
-        {
-            if (_cells.Count > 0)
-            {
-                var rule = new Microsoft.UI.Xaml.Shapes.Rectangle { Fill = Palette.Theme("DividerStrokeColorDefaultBrush") };
-                AutomationProperties.SetAccessibilityView(rule, AccessibilityView.Raw);
-                _rules.Add(rule);
-                Children.Add(rule);
-            }
-            _cells.Add(cell);
-            Children.Add(cell);
-        }
-
-        protected override Windows.Foundation.Size MeasureOverride(Windows.Foundation.Size availableSize)
-        {
-            var width = double.IsFinite(availableSize.Width) ? availableSize.Width : leastCell * _cells.Count;
-            _columns = HomeLayout.Strip(width, _cells.Count, leastCell).PerRow;
-            var cellWidth = width / _columns;
-            _rows = Enumerable.Repeat(RowHeight, (_cells.Count + _columns - 1) / _columns).ToArray();
-            for (var i = 0; i < _cells.Count; i++)
-            {
-                _cells[i].Measure(new Windows.Foundation.Size(cellWidth, double.PositiveInfinity));
-                _rows[i / _columns] = Math.Max(_rows[i / _columns], _cells[i].DesiredSize.Height);
-            }
-            foreach (var rule in _rules) rule.Measure(new Windows.Foundation.Size(width, RowHeight));
-            return new Windows.Foundation.Size(width, _rows.Sum());
-        }
-
-        protected override Windows.Foundation.Size ArrangeOverride(Windows.Foundation.Size finalSize)
-        {
-            var cellWidth = finalSize.Width / _columns;
-            double top = 0;
-            for (var i = 0; i < _cells.Count; i++)
-            {
-                var column = i % _columns;
-                if (i > 0 && column == 0) top += _rows[i / _columns - 1];
-                var height = _rows[i / _columns];
-                var left = Math.Round(column * cellWidth);
-                _cells[i].Arrange(new Windows.Foundation.Rect(left, top, Math.Round((column + 1) * cellWidth) - left, height));
-                if (i == 0) continue;
-                _rules[i - 1].Arrange(column == 0
-                    ? new Windows.Foundation.Rect(Sheet.PanelInset, top, Math.Max(0, finalSize.Width - 2 * Sheet.PanelInset), Hairline)
-                    : new Windows.Foundation.Rect(left, top + Space.M, Hairline, Math.Max(0, height - 2 * Space.M)));
-            }
-            return finalSize;
-        }
     }
 }
 

@@ -1,6 +1,6 @@
 import Foundation
 
-/// Home as 4.0 draws it (WO-218): Recent beside Activity, its four figures in a 2 × 2 grid (4.5), and the strip of modes at
+/// Home as 4.0 draws it (WO-218): Recent beside Activity, its four figures as plain rows (4.6), and the list of modes at
 /// the page's foot. The same as Windows (`HomeLayout`), with shared cases in `testdata/home-page-cases.json`.
 public enum HomeLayout {
     /// Between the page's cards, across and down.
@@ -30,40 +30,10 @@ public enum HomeLayout {
         return Columns(recent: width - gap - activityWidth, activity: activityWidth, sideBySide: true)
     }
 
-    // The figures
+    // The stage
 
-    /// Words, speed, dictations and spend as a 2 × 2 grid, a label over each value, at their own height from the card's top
-    /// (4.5: no grid of weeks; the 30-day bars say the trend).
-    public static let figureColumns = 2
-    /// Between two figures, across and down.
-    public static let figureGap: Double = 16
-
-    // The strip of modes
-
-    public struct Strip: Equatable, Sendable {
-        /// How many cells a line has, and how wide each is.
-        public let perRow: Int
-        public let cell: Double
-
-        public init(perRow: Int, cell: Double) {
-            self.perRow = perRow
-            self.cell = cell
-        }
-    }
-
-    /// The least cell of the strip, whatever its names: without an icon a short name made seven narrow columns (4.3).
-    public static let stripLeastCell: Double = 168
-
-    /// The strip for `modes` modes in a card `width` wide, where the longest name needs a cell of `need`: all in one line where
-    /// they fit, else the fewest lines of nearly the same length (seven in four and three), so none is out of sight.
-    public static func strip(width: Double, modes: Int, need: Double) -> Strip {
-        guard modes > 1, width > 0 else { return Strip(perRow: 1, cell: max(0, width)) }
-        let fits = need > 0 ? Int(min(Double(modes), (width / need).rounded(.down))) : modes
-        let most = max(2, fits)
-        let lines = (modes + most - 1) / most
-        let perRow = (modes + lines - 1) / lines
-        return Strip(perRow: perRow, cell: width / Double(perRow))
-    }
+    /// The days the stage's bars draw, and the time saved over them counts (4.6: "Saved 9 h 7 min in the last 30 days").
+    public static let trendDays = 30
 }
 
 /// "Hold Fn and speak" (Home, the menu-bar panel): the sentence round the shortcut's keys, one plain space either side of

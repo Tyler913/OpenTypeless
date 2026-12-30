@@ -12,8 +12,7 @@ import TypelessCore
 struct HomePage: View {
     @ObservedObject var settings: AppSettings
     @ObservedObject var navigation: SettingsNavigation
-    /// The dictation session, whose state the Try-it card's mark shows (amber while recording, the crimson caret while
-    /// processing). Without one the mark stays at rest.
+    /// The dictation session (4.6: the Try-it card no longer shows its state).
     var controller: SessionController? = nil
     @ObservedObject var usage = UsageStore.shared
     @ObservedObject var prices = PriceStore.shared
@@ -51,7 +50,7 @@ struct HomePage: View {
                 }
                 // Before the first dictation: somewhere to try the key right here, and what it does.
                 if ledger.isEmpty || openedEmpty == true {
-                    TryItCard(hotkey: settings.hotkey.displayName, controller: controller)
+                    TryItCard(hotkey: settings.hotkey.displayName)
                 }
                 if !ledger.isEmpty {
                     inUse(ledger: ledger, today: today, wpm: wpm)
@@ -76,8 +75,10 @@ struct HomePage: View {
         // Words per day over the last 30 days, oldest first: the last is today.
         let trend = (0..<TrendChart.days).map { ledger.day(today.adding(days: $0 - (TrendChart.days - 1)))?.words ?? 0 }
         let recent = Array(history.records.lazy.filter { !$0.outputText.isEmpty }.prefix(HomeLayout.recentRows))
+        // The time saved over the same 30 days as the bars.
+        let lately = ledger.totals(from: today.adding(days: 1 - TrendChart.days), to: today)
         StageBand {
-            InUseStage(settings: settings, all: all, wpm: wpm, trend: trend)
+            InUseStage(settings: settings, recent: lately, wpm: wpm, trend: trend)
         }
         if all.unpriced > 0 {
             Banner(symbol: "exclamationmark.triangle.fill", color: Brand.warning,
@@ -283,30 +284,25 @@ private struct ScratchpadButton: View {
     }
 }
 
-/// The band in use: the hotkey line, "Time saved" with its "?" over the hero figure; the last 30 days
-/// as bars on the right (under the figure when the band is narrow), Open Scratchpad above them.
+/// The band in use: the hotkey line and Open Scratchpad; the last 30 days as bars on the right (under the line when the
+/// band is narrow), with the time saved in them as one line over the bars (4.6: was a hero figure under "Time saved").
 private struct InUseStage: View {
     @ObservedObject var settings: AppSettings
-    let all: UsageTotals
+    let recent: UsageTotals
     let wpm: Int
     let trend: [Int]
 
     var body: some View {
-        // Wide: the figure and the bars side by side; narrow (the window near its minimum, a long figure): the bars under
-        // the figure.
+        // Wide: the line and the bars side by side; narrow (the window near its minimum): the bars under the line.
         ViewThatFits(in: .horizontal) {
             HStack(alignment: .top, spacing: Space.xl) {
-                VStack(alignment: .leading, spacing: Space.m) {
-                    HotkeyLine(settings: settings)
-                    hero
-                }
-                .fixedSize(horizontal: true, vertical: false)
-                // The bars take the room the figure leaves, 320 to 560 wide (round 9b: at 1600 the band had 420 pt of
-                // nothing between them), against the trailing edge.
+                HotkeyLine(settings: settings)
+                    .fixedSize(horizontal: true, vertical: false)
+                // The bars take the room the line leaves, 320 to 560 wide, against the trailing edge.
                 VStack(alignment: .trailing, spacing: Space.s) {
                     ScratchpadButton()
                     Spacer(minLength: 0)
-                    TrendChart(words: trend)
+                    chart
                         .frame(minWidth: TrendChart.width, maxWidth: TrendChart.maxWidth)
                 }
                 .frame(maxWidth: .infinity, alignment: .trailing)
@@ -317,33 +313,37 @@ private struct InUseStage: View {
                     Spacer(minLength: Space.s)
                     ScratchpadButton()
                 }
-                hero
                 // Narrow: as wide as the band, up to 560.
-                TrendChart(words: trend)
+                chart
                     .frame(maxWidth: TrendChart.maxWidth)
             }
         }
     }
 
-    /// "Time saved" and its "?" (the rule it's counted by, WO-30) over the figure in `hero`.
-    private var hero: some View {
-        let words = UsageFormat.count(all.words)
-        let typing = UsageFormat.duration(all.typingSeconds(wordsPerMinute: Double(wpm)))
-        let help: String? = all.words > 0
-            ? L("按每分钟 \(wpm) 字计算，打出这 \(words) 个字需要 \(typing)；节省的时间已减去听写的全部耗时（说话和等待文字）。打字速度可在「通用」里修改。",
-                "Typing these \(words) words at \(wpm) wpm would take \(typing); time saved takes away the whole time dictating took, speaking and then waiting for the text. Change the typing speed under General.")
-            : nil
-        let title = L("节省的时间", "Time saved")
-        return VStack(alignment: .leading, spacing: Space.xs) {
-            HStack(spacing: Space.xs) {
-                Text(title)
-                    .textStyle(.detail)
-                    .foregroundStyle(Sheet.secondary)
-                if let help { HelpTip(text: help, topic: title) }
-            }
-            FigureText(value: UsageFormat.duration(all.savedSeconds(wordsPerMinute: Double(wpm))), style: .hero)
-                .minimumScaleFactor(0.5)
+    /// "Saved 9 h 7 min in the last 30 days" over the bars; the rule it's counted by (WO-30) is its tooltip.
+    private var chart: some View {
+        VStack(alignment: .leading, spacing: Space.s) {
+            savedLine
+            TrendChart(words: trend)
         }
+    }
+
+    private var savedLine: some View {
+        let words = UsageFormat.count(recent.words)
+        let typing = UsageFormat.duration(recent.typingSeconds(wordsPerMinute: Double(wpm)))
+        let saved = UsageFormat.duration(recent.savedSeconds(wordsPerMinute: Double(wpm)))
+        let text = recent.words > 0
+            ? L("最近 30 天节省了 \(saved)", "Saved \(saved) in the last 30 days")
+            : L("最近 30 天没有听写", "No dictations in the last 30 days")
+        let help = L("按每分钟 \(wpm) 字计算，打出这 \(words) 个字需要 \(typing)；节省的时间已减去听写的全部耗时（说话和等待文字）。打字速度可在「通用」里修改。",
+                     "Typing these \(words) words at \(wpm) wpm would take \(typing); time saved takes away the whole time dictating took, speaking and then waiting for the text. Change the typing speed under General.")
+        return Text(text)
+            .textStyle(.body, numeric: true)
+            .foregroundStyle(Sheet.secondary)
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+            .fitProbe(text, .body, numeric: true)
+            .help(recent.words > 0 ? help : "")
     }
 }
 
@@ -464,13 +464,10 @@ extension HomeMode {
 }
 
 /// Before the first dictation, a box to try the key in, right on Home: click in it, hold the key and speak, and the
-/// words land here. What's typed or said in it lives only as long as the page. The page's hero until then: the
-/// onboarding's amber wash over its top, and the brand mark before its title showing what the key is doing.
+/// words land here. What's typed or said in it lives only as long as the page, as its prompt says.
 private struct TryItCard: View {
     /// The shortcut's name, for the hint inside the empty box.
     let hotkey: String
-    /// The session whose state the mark shows; nil keeps it at rest.
-    let controller: SessionController?
     @State private var text = ""
     @State private var offeredFocus = false
     @FocusState private var focused: Bool
@@ -481,22 +478,10 @@ private struct TryItCard: View {
         let field = RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
         HomeCard {
             VStack(alignment: .leading, spacing: Space.m) {
-                HStack(alignment: .center, spacing: Space.s) {
-                    if let controller {
-                        LiveTryItMark(controller: controller)
-                    } else {
-                        TryItMark(state: .idle)
-                    }
-                    Text(L("试用", "Try it out"))
-                        .textStyle(.headline)
-                        .accessibilityAddTraits(.isHeader)
-                    Spacer(minLength: Space.s)
-                    Text(L("内容不保存", "Not saved"))
-                        .textStyle(.caption)
-                        .foregroundStyle(Sheet.secondary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                }
+                // 4.6: no mark before the title, no "Not saved" at its end: the box's prompt says it.
+                Text(L("试用", "Try it out"))
+                    .textStyle(.headline)
+                    .accessibilityAddTraits(.isHeader)
                 // No scroller: a mouse user's always-visible one drew an empty track in the empty box. Text longer
                 // than the box still scrolls with the wheel or trackpad, and with the caret.
                 TextEditor(text: $text)
@@ -506,7 +491,7 @@ private struct TryItCard: View {
                     .focused($focused)
                     .padding(Space.s)
                     // The text view sets its first character 5 pt in from its edge (the line fragment padding).
-                    .modifier(FieldPrompt(prompt: L("点此处，按住 \(hotkey) 说话", "Click here, hold \(hotkey) and say something"),
+                    .modifier(FieldPrompt(prompt: L("点此处，按住 \(hotkey) 说话（不会保存）", "Click here and hold \(hotkey) to speak (not saved)"),
                                           isEmpty: text.isEmpty, alignment: .topLeading,
                                           insets: EdgeInsets(top: Space.s, leading: Space.s + 5, bottom: 0, trailing: Space.s),
                                           style: .reading, wraps: true))
@@ -540,50 +525,6 @@ private struct TryItCard: View {
         guard !offeredFocus, activeState == .key else { return }
         offeredFocus = true
         focused = true
-    }
-}
-
-/// The Try-it card's mark, following the session as it changes.
-private struct LiveTryItMark: View {
-    @ObservedObject var controller: SessionController
-
-    var body: some View {
-        TryItMark(state: controller.state)
-    }
-}
-
-/// The brand mark (`VoiceBars`) at 16 pt, alone (4.4: no grey circle under it): ink at rest; the bars amber and breathing while a dictation is recording; the caret crimson while
-/// it's processed. With Reduce Motion nothing moves.
-private struct TryItMark: View {
-    let state: SessionController.State
-
-    var body: some View {
-        // A fresh view per state, so the breathing starts (and stops) with the recording.
-        Group {
-            switch state {
-            case .idle: Face(bars: Brand.ink, caret: Brand.ink, breathing: false)
-            case .recording: Face(bars: Brand.voiceFill, caret: Brand.ink, breathing: true)
-            case .processing: Face(bars: Brand.ink, caret: Brand.caret, breathing: false)
-            }
-        }
-        .frame(width: IconSize.medium, height: IconSize.medium)
-        .accessibilityHidden(true)
-    }
-
-    private struct Face: View {
-        let bars: Color
-        let caret: Color
-        let breathing: Bool
-        @State private var dimmed = false
-
-        var body: some View {
-            VoiceBars(size: IconSize.medium, barColor: bars, caretColor: caret)
-                .opacity(breathing && dimmed ? 0.55 : 1)
-            .onAppear {
-                guard breathing, !Motion.reduced else { return }
-                withAnimation(Motion.standard.repeatForever(autoreverses: true)) { dimmed = true }
-            }
-        }
     }
 }
 
@@ -730,14 +671,14 @@ private struct HomeCard<Content: View>: View {
 
 /// The last 30 days as bars, one a day ending today, scaled to the busiest of them, as Screen Time draws a week: a day
 /// with words in a middle grey (`DayShade.shade(2)`), today darker (`shade(4)`; amber is for recording only), a day
-/// without a 2 pt stub so the baseline reads. No average line (4.3), no numbers on the chart; "Last 30 days" under it.
+/// without a 2 pt stub so the baseline reads. No average line (4.3), no numbers on the chart; the stage's line over it.
 /// The numbers are written here rather than as design tokens (WO-16): 40 pt tall in a column of 320 to 560 pt, 3 pt
 /// gaps, bars at most 16 pt wide with a 1.5 pt radius.
 private struct TrendChart: View {
     /// Words per day, oldest first; the last is today.
     let words: [Int]
 
-    static let days = 30
+    static let days = HomeLayout.trendDays
     /// The chart's least column in the stage band, beside the figure.
     static let width: CGFloat = 320
     /// The widest it grows, beside the figure in a wide band or under it in a narrow one.
@@ -749,16 +690,11 @@ private struct TrendChart: View {
     private static let stub: CGFloat = 2
 
     var body: some View {
-        VStack(alignment: .trailing, spacing: Space.xs) {
-            GeometryReader { proxy in
-                bars(width: proxy.size.width)
-            }
-            .frame(height: Self.height)
-            Text(L("最近 30 天", "Last 30 days"))
-                .textStyle(.detail)
-                .foregroundStyle(Sheet.secondary)
-                .lineLimit(1)
+        // No "Last 30 days" under it (4.6): the line over it says so.
+        GeometryReader { proxy in
+            bars(width: proxy.size.width)
         }
+        .frame(height: Self.height)
         // One element for VoiceOver: its summary.
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(summary)

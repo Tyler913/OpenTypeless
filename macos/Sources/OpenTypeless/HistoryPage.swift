@@ -1926,6 +1926,8 @@ private struct LongCleanupChanges: View, Equatable {
         }
         .onDisappear {
             self.keys.stop()
+            // `step` holds this view and its state objects, `keys` among them: let go, or they're never freed.
+            self.keys.step = nil
             self.navigation.end()
         }
     }

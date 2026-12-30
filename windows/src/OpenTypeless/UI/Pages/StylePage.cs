@@ -31,7 +31,8 @@ public sealed class StylePage : PageBase
         // One of the few "?" kept (4.5): how to write a replacement isn't obvious.
         HelpIcon = true,
     };
-    private readonly TextBox _addTerm = new() { PlaceholderText = L("添加或查找词…", "Add or find a word…") };
+    // 4.6: the example that stood alone under the title is the prompt, where a replacement is typed.
+    private readonly TextBox _addTerm = new() { PlaceholderText = L("添加或查找词，比如 get hub → GitHub", "Add or find a word, e.g. get hub → GitHub") };
     /// <summary>
     /// The field across the first row, as macOS' addField: a + and <see cref="_addTerm"/> on the sheet's control fill, an
     /// accent edge while it has the focus; what couldn't go in, and the segments, under it.
@@ -119,7 +120,7 @@ public sealed class StylePage : PageBase
 
     /// <param name="window">The settings window.</param>
     /// <param name="part">
-    /// The page asked for: <see cref="SettingsPage.Words"/> (the stage, Vocabulary with what it learned, Snippets) or
+    /// The page asked for: <see cref="SettingsPage.Words"/> (Vocabulary with what it learned, Snippets) or
     /// <see cref="SettingsPage.You"/> (About me, Writing style, Clean-up preferences on one card). Where there's room both stand
     /// beside each other (4.0, <see cref="PageBase.ShowsBothHalves"/>), whichever was asked for; else the one asked for alone,
     /// the head's tabs choosing.
@@ -145,7 +146,6 @@ public sealed class StylePage : PageBase
         var columns = new SheetColumns { RightWidth = YouWidth };
         columns.Left.Add(_wordsHalf);
         columns.Right.Add(_youHalf);
-        Body.Children.Add(_stageHolder);
         UseColumns(columns);
         // The page takes the room the one before it had; as the window is resized, both halves or the one asked for.
         ShowHalves(ShowsBothHalves(SettingsPlace.Words, window.PageWidth));
@@ -158,10 +158,6 @@ public sealed class StylePage : PageBase
     /// <summary>You's card beside the words (4.0), as drawn.</summary>
     private const double YouWidth = 332;
 
-    /// <summary>Where the stage goes: over the words, not over You alone.</summary>
-    /// <summary>What words of the list are heard as, and what's written.</summary>
-    private WordsStage? _stage;
-    private readonly ContentControl _stageHolder = new() { IsTabStop = false, HorizontalContentAlignment = HorizontalAlignment.Stretch };
 
     /// <summary>Words and You are both here while they stand beside each other: a landing on either doesn't make the page again.</summary>
     public override bool Holds(SettingsPage page) =>
@@ -173,7 +169,7 @@ public sealed class StylePage : PageBase
         var (words, you) = (both || PageId == SettingsPage.Words, both || PageId == SettingsPage.You);
         if (words && !_hasWords) BuildWords();
         if (you && !_hasYou) BuildYou();
-        _wordsHalf.Visibility = _stageHolder.Visibility = words ? Visibility.Visible : Visibility.Collapsed;
+        _wordsHalf.Visibility = words ? Visibility.Visible : Visibility.Collapsed;
         _youHalf.Visibility = you ? Visibility.Visible : Visibility.Collapsed;
     }
 
@@ -182,7 +178,6 @@ public sealed class StylePage : PageBase
         _hasWords = true;
         // The removals' Undo keys, once the lists are here.
         _undo.AttachKeys(this);
-        _stageHolder.Content = _stage = new WordsStage();
         _vocabulary.Accessory = TransferButtons();
         VocabularyEditor();
         _count.VerticalAlignment = VerticalAlignment.Center;
@@ -493,7 +488,6 @@ public sealed class StylePage : PageBase
         var vocabulary = _settings.VocabularyList;
         _drawnTerms = TermsSignature();
         _words = WordList.Rows(vocabulary, _settings.LearnedTerms, _settings.StarredWords);
-        _stage?.Show(WordSample.Of(_words));
         // The number the segment All says (WO-190: the vocabulary's own count left out a learned word it doesn't hold).
         var (count, notInUse) = WordList.Count(_words);
         _count.Text = count == 0 ? "" : TermCount(count);

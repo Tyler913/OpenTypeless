@@ -8,8 +8,8 @@ import UniformTypeIdentifiers
 
 // MARK: - Style
 
-/// The place Words (4.0, WO-218): on the stage what its words put right, under it the vocabulary and the snippets on the left
-/// and You on the right (`SheetPairs`). Where there's no room for two halves, Words and You are its tabs, a page each
+/// The place Words (4.0, WO-218): the vocabulary and the snippets on the left and You on the right (`SheetPairs`); 4.6: the
+/// sample line under the title is the add field's prompt. Where there's no room for two halves, Words and You are its tabs, a page each
 /// (WO-217), and this draws the one chosen. As Windows' `StylePage`.
 struct StylePage: View {
     enum Part { case words, style }
@@ -58,7 +58,6 @@ struct StylePage: View {
         GeometryReader { outer in
             let wide = Self.isWide(outer.size.width)
             PageScaffold(page: part == .words ? .words : .you) {
-                if wide || part == .words { WordStage(sample: WordSample.of(rows.rows)) }
                 // Words keeps its place as You comes beside it or goes: what's being typed there (a snippet, a word) stays.
                 SheetPairs(second: Self.youWidth) {
                     if wide || part == .words { words(most: Self.listMost(outer.size.height)) }
@@ -672,7 +671,8 @@ private struct VocabularyList: View {
     /// The field across the row, on the sheet's control fill: a + and the text, an accent ring while it has the focus.
     private var addField: some View {
         let shape = RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous)
-        let prompt = L("添加或查找词…", "Add or find a word…")
+        // 4.6: the example that stood alone under the title is here, where a replacement is typed.
+        let prompt = L("添加或查找词，比如 get hub → GitHub", "Add or find a word, e.g. get hub → GitHub")
         return HStack(spacing: Space.s) {
             Image(systemName: "plus")
                 .font(.icon(IconSize.small, weight: .semibold))
@@ -1419,22 +1419,6 @@ private struct SnippetVariablesList: View {
 }
 
 // MARK: - The page's own parts (4.0)
-
-/// Words' example under the title (4.4: one plain secondary line, not a stage panel): how words of the list are heard and
-/// what's written for them, "get hub → GitHub" (`WordSample.line`). Windows: `WordsStage`.
-private struct WordStage: View {
-    let sample: WordSample
-
-    var body: some View {
-        Text(sample.line)
-            .textStyle(.body)
-            .foregroundStyle(Sheet.secondary)
-            .lineLimit(1)
-            .truncationMode(.tail)
-            .textSelection(.enabled)
-            .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
 
 /// A panel with no label over it: a section's look (`CardSection`), for a page whose tab says what it is.
 struct SheetPanel<Content: View>: View {

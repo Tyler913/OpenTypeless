@@ -6119,14 +6119,14 @@
     "fr": "remplace « {0} »",
     "de": "ersetzt „{0}“"
   },
-  "Add or find a word…": {
-    "ja": "語句を追加・検索…",
-    "ko": "단어 추가 또는 찾기…",
-    "es": "Añade o busca una palabra…",
-    "pt": "Adicione ou busque uma palavra…",
-    "ru": "Добавить или найти слово…",
-    "fr": "Ajouter ou chercher un mot…",
-    "de": "Wort hinzufügen oder suchen…"
+  "Add or find a word, e.g. get hub → GitHub": {
+    "ja": "語句を追加・検索（例：get hub → GitHub）",
+    "ko": "단어 추가 또는 찾기 (예: get hub → GitHub)",
+    "es": "Añade o busca una palabra, p. ej. get hub → GitHub",
+    "pt": "Adicione ou busque uma palavra, ex.: get hub → GitHub",
+    "ru": "Добавить или найти слово, например get hub → GitHub",
+    "fr": "Ajouter ou chercher un mot, p. ex. get hub → GitHub",
+    "de": "Wort hinzufügen oder suchen, z. B. get hub → GitHub"
   },
   "Words shown": {
     "ja": "表示する語句",

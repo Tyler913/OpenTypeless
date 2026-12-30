@@ -1915,8 +1915,12 @@ internal sealed class ActivityHeatmap : UserControl
         };
         _help = help;
 
-        if (_overlay.Parent is Panel previous) previous.Children.Remove(_overlay);
-        var host = new SummaryHost { Content = new Grid { Children = { canvas, _overlay } } };
+        // Out of the grid drawn last, by the grid itself: its Parent isn't always told (a grid drawn and dropped before it
+        // was laid out), and adding a child that has a parent throws 0x800F1000.
+        if (_overlayGrid?.Children.IndexOf(_overlay) is int index and >= 0) _overlayGrid.Children.RemoveAt(index);
+        else if (_overlay.Parent is Panel previous) previous.Children.Remove(_overlay);
+        _overlayGrid = new Grid { Children = { canvas, _overlay } };
+        var host = new SummaryHost { Content = _overlayGrid };
         AutomationProperties.SetName(host, summary);
         // A transparent fill, so the pointer between two squares is still over the grid (the "?" doesn't flicker).
         Content = new Grid
@@ -2006,6 +2010,8 @@ internal sealed class ActivityHeatmap : UserControl
         Visibility = Visibility.Collapsed,
     };
     private readonly Canvas _overlay = new() { IsHitTestVisible = false };
+    /// <summary>The grid the overlay is in now.</summary>
+    private Grid? _overlayGrid;
 
     /// <summary>The bubble's text: the Caption role, a weight heavier.</summary>
     private static TextBlock BubbleText()

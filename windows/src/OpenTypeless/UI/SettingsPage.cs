@@ -211,9 +211,25 @@ public abstract class PageBase : UserControl
     /// scroller of its own, its sections laid out in the page that holds it (<see cref="DetachAccessory"/>,
     /// <see cref="RevealPart"/>).
     /// </param>
+    /// <summary>Every page made, weakly: <c>--measure-ui</c> counts the ones still alive after a collection (pages left must go).</summary>
+    private static readonly List<WeakReference<PageBase>> Made = [];
+
+    private static void Track(PageBase page)
+    {
+        if (Program.MeasureFile is null) return;
+        Made.RemoveAll(weak => !weak.TryGetTarget(out _));
+        Made.Add(new WeakReference<PageBase>(page));
+    }
+
+    /// <summary>The pages alive now, by type.</summary>
+    internal static Dictionary<string, int> Alive() => Made
+        .Select(weak => weak.TryGetTarget(out var page) ? page.GetType().Name : null)
+        .OfType<string>().GroupBy(name => name).ToDictionary(group => group.Key, group => group.Count());
+
     protected PageBase(SettingsPage page, string? help = null, bool scrolls = true, bool formWidth = true, double? maxWidth = null,
                        bool showsTitle = true, bool embedded = false)
     {
+        Track(this);
         _embedded = embedded;
         PageId = page;
         // Before the page's controls are made, so their templates find the sheet's brushes.

@@ -51,3 +51,12 @@ enum MemoryUse {
         AppLog.info("memory", "memory \(megabytes) MB (\(why))")
     }
 }
+
+/// How many of a few classes are alive (made and not yet freed), for `--measure-ui` to tell whether pages it left are freed.
+/// Counted in their `init` and `deinit`; on the main thread in practice, so a plain counter.
+enum LiveObjects {
+    nonisolated(unsafe) private(set) static var counts: [String: Int] = [:]
+
+    static func made(_ name: String) { counts[name, default: 0] += 1 }
+    static func freed(_ name: String) { counts[name, default: 0] -= 1 }
+}

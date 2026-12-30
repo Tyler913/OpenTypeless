@@ -120,6 +120,10 @@ enum UIMeasure {
             _ = try open()
         }
         _ = try time(windows) { windows.navigation.page = .home }
+        UISnapshots.pumpEvents(for: 1)
+        // History's state objects alive now, on Home: one page's worth would be none.
+        let alive = LiveObjects.counts
+        heap(next: file)
 
         // With the window open on Home after every page has been seen; closed and kept; then released, as 20 s after a
         // close does (`SettingsWindowController.releaseWindow`); and the opening that has to build it again.
@@ -147,6 +151,7 @@ enum UIMeasure {
             "window_freed": freed,
             "memory_steps": steps,
             "memory_leaks": leaks,
+            "alive_on_home": alive,
             "words": AppSettings.shared.vocabularyList.count,
             "history": HistoryStore.shared.records.count,
             "inactive": inactive,
@@ -179,6 +184,23 @@ enum UIMeasure {
         let window = windows.currentWindow
         throw Failure("the settings window didn't come on screen within 5 s (app active: \(NSApp.isActive), window "
                       + (window == nil ? "not made" : "visible: \(window?.isVisible == true), key: \(window?.isKeyWindow == true)") + ")")
+    }
+
+    /// The largest kinds of object on the heap by their total size (`heap`), in heap.txt beside the report: what the
+    /// visits left behind. Best effort; at most 40 s.
+    private static func heap(next file: URL) {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/heap")
+        process.arguments = ["--sortBySize", String(ProcessInfo.processInfo.processIdentifier)]
+        let output = file.deletingLastPathComponent().appendingPathComponent("heap.txt")
+        FileManager.default.createFile(atPath: output.path, contents: nil)
+        guard let handle = try? FileHandle(forWritingTo: output) else { return }
+        process.standardOutput = handle
+        process.standardError = handle
+        do { try process.run() } catch { return }
+        DispatchQueue.global().asyncAfter(deadline: .now() + 40) { if process.isRunning { process.terminate() } }
+        process.waitUntilExit()
+        try? handle.close()
     }
 
     private static var uptime: TimeInterval { ProcessInfo.processInfo.systemUptime }

@@ -151,6 +151,10 @@ internal static class UIMeasure
                 await Time(window, () => window.Show(SettingsPage.Home, landsOnIssue: false));
             });
             await Visit(SettingsPage.Home);
+            await Task.Delay(1000);
+            await Collected();
+            // The pages alive now, on Home: only Home itself should be.
+            var alive = PageBase.Alive();
 
             var open = MemoryUse.Now();
             window.Hide();
@@ -181,6 +185,7 @@ internal static class UIMeasure
                 ["reopen_after_release"] = rebuilt,
                 ["memory_steps"] = steps,
                 ["memory_leaks"] = leaks,
+                ["alive_on_home"] = alive,
                 ["memory"] = new Dictionary<string, Dictionary<string, double>>
                 {
                     ["idle"] = Memory(idle), ["open"] = Memory(open), ["closed"] = Memory(closed), ["released"] = Memory(released),

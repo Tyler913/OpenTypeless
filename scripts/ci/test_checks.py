@@ -3020,6 +3020,29 @@ class MeasurementChecks(unittest.TestCase):
         self.assertEqual(run_measurements.memory_note(windows),
                          "Memory: no window yet 100.0 MB working set, 80.0 MB private; released 100.0 MB working set, 80.0 MB private.")
 
+    def test_the_launch_and_the_idle_app_are_told(self):
+        mac = {"history": 5000, "launch_ms": 812.4, "launch_memory": 41.25,
+               "background": {"seconds": 60.0, "cpu_seconds": 0.12, "interrupt_wakeups": 310, "idle_wakeups": 12, "memory": 41.0},
+               "settings_open": {"seconds": 60.0, "cpu_seconds": 0.6, "interrupt_wakeups": 900, "idle_wakeups": 40, "memory": 120.0}}
+        times, notes = run_measurements.read_idle(mac)
+        self.assertEqual(times, {"launch": [812.4]})
+        self.assertEqual(notes, [
+            "Launch: ready for the hotkey 812 ms after the process started, memory 41.2 MB.",
+            "Idle 60 s in the background, no window: 0.120 s of CPU (0.20 %), 310 wakeups (5.2/s), 12 out of idle; memory 41.0 MB.",
+            "Idle 60 s with Settings open on Home: 0.600 s of CPU (1.00 %), 900 wakeups (15.0/s), 40 out of idle; memory 120.0 MB.",
+        ])
+        windows = {"history": 5000, "launch_ms": 1500.0, "launch_memory": {"working_set": 90.0, "private": 70.0},
+                   "background": {"seconds": 60.0, "cpu_seconds": 0.3, "working_set": 80.0, "private": 60.0}}
+        self.assertEqual(run_measurements.read_idle(windows)[1], [
+            "Launch: ready for the hotkey 1500 ms after the process started, memory 90.0 MB working set, 70.0 MB private.",
+            "Idle 60 s in the background, no window: 0.300 s of CPU (0.50 %); memory 80.0 MB working set, 60.0 MB private.",
+        ])
+        with self.assertRaises(ValueError):
+            run_measurements.read_idle(mac | {"history": 200})
+        # Told in the table, without a budget.
+        rows, failed, told = run_measurements.judge("windows", times, json.loads(run_measurements.BUDGETS.read_text(encoding="utf-8")))
+        self.assertIn("for information", [row for row in rows if row[0].startswith("Launch")][0])
+
     def test_a_windows_times_are_told_in_their_parts(self):
         runs = [{"Total": 10.0 + run, "Build": 6.0, "Layout": 3.0, "Frame": 1.0 + run, "Paused": 0.0, "Full": 0} for run in range(9)]
         runs.append({"Total": 300.0, "Build": 7.0, "Layout": 290.0, "Frame": 3.0, "Paused": 280.0, "Full": 1})
@@ -3065,15 +3088,18 @@ class MeasurementChecks(unittest.TestCase):
             step = step[:step.index("\n\n")]
             self.assertIn(f"run_measurements.py {name} ", step)
             self.assertIn(f"matrix.arch == '{arch}'", step)
-            self.assertIn("timeout-minutes: 6\n", step)
+            self.assertIn("timeout-minutes: 10\n", step)
             self.assertIn(f"name: measurements-{name}-", workflow)
-        # A hang of both still ends before the step's six minutes.
-        self.assertLess(run_measurements.DICTATION_TIMEOUT + run_measurements.UI_TIMEOUT, 330)
+        # A hang of all three still ends before the step's ten minutes.
+        self.assertLess(run_measurements.DICTATION_TIMEOUT + run_measurements.UI_TIMEOUT + run_measurements.IDLE_TIMEOUT, 570)
 
     def test_both_apps_have_what_is_run(self):
         for path, flags in (("macos/Sources/OpenTypeless/main.swift", ("--measure-dictation", "--runs", "--measure-ui")),
+                            ("macos/Sources/OpenTypeless/UIMeasure.swift", ("--measure-idle",)),
+                            ("macos/Sources/OpenTypeless/SoakMeasure.swift", ("--measure-soak", "--soak-runs", "--recording-audio")),
                             ("windows/src/OpenTypeless.Cli/Program.cs", ("--measure-dictation", "--runs")),
-                            ("windows/src/OpenTypeless/Program.cs", ("--measure-ui",))):
+                            ("windows/src/OpenTypeless/Program.cs", ("--measure-ui", "--measure-idle", "--measure-soak",
+                                                                     "--soak-runs", "--recording-audio"))):
             source = (ROOT / path).read_text(encoding="utf-8")
             for flag in flags:
                 self.assertIn(f'"{flag}"', source, path)
@@ -3082,6 +3108,66 @@ class MeasurementChecks(unittest.TestCase):
             for key, *_ in (*run_measurements.METRICS[3:], ("first_open",)):
                 self.assertIn(f'"{key}"', source, path)
             self.assertRegex(source, r"(?i)runs = 10\b", path)
+
+
+class SoakChecks(unittest.TestCase):
+    """run_measurements.py --soak: the memory's line, how the dictations ended, and the requests dropped on purpose."""
+
+    @staticmethod
+    def report(**changes):
+        points = [{"dictations": n, "private": 100 + n * 0.02, "working_set": 150.0} for n in range(0, 101, 10)]
+        ended = {"ended": True, "state": "Idle", "status": "Done", "error": None, "text": "a"}
+        report = {"runs": 100, "audio_seconds": 1.3, "seconds": 300, "memory": points,
+                  "outcomes": [dict(ended, number=n) for n in range(101)], "microphone_lost": dict(ended, number=-1)}
+        report.update(changes)
+        return report
+
+    def test_the_slope_is_per_hundred_dictations(self):
+        points = [{"dictations": n, "private": 50 + n * 0.1} for n in range(0, 101, 10)]
+        self.assertAlmostEqual(run_measurements.slope(points, "private"), 10.0)
+        self.assertEqual(run_measurements.slope(points[:1], "private"), 0.0)
+
+    def test_a_flat_line_and_dictations_that_all_ended_are_told_as_such(self):
+        _, notes = run_measurements.read_soak(self.report())
+        self.assertIn("+2.0 MB per 100", notes[0])
+        self.assertIn("✅ flat", notes[0])
+        self.assertIn("✅ every one ended", notes[1])
+        self.assertIn("✅ it ended done", notes[-1])
+
+    def test_a_steep_line_and_a_stuck_dictation_are_pointed_out(self):
+        points = [{"dictations": n, "private": 100 + n * 0.2, "working_set": 150.0} for n in range(0, 101, 10)]
+        outcomes = [{"number": 7, "ended": False, "state": "Processing", "status": "Processing"},
+                    {"number": 8, "ended": True, "state": "Idle", "status": None},
+                    {"number": 9, "ended": True, "state": "Idle", "status": "Recording"}]
+        _, notes = run_measurements.read_soak(self.report(memory=points, outcomes=outcomes))
+        self.assertIn("⚠️ steeper", notes[0])
+        self.assertIn("dictation 7: still processing", notes[1])
+        self.assertIn("dictation 8: no record", notes[1])
+        self.assertIn("dictation 9: its record left recording", notes[1])
+
+    def test_the_provider_hangs_up_on_the_requests_it_was_told_to(self):
+        import http.client
+        body = json.dumps({"stream": True, "messages": [{"role": "user", "content": "<transcript>\nab cd\n</transcript>"}]})
+        with fake_provider.Server(measuring=True, faults={"completion": {2}}) as server:
+            def ask():
+                connection = http.client.HTTPConnection("127.0.0.1", server.server_address[1], timeout=5)
+                connection.request("POST", "/api/v1/chat/completions", body.encode(),
+                                   {"Authorization": f"Bearer {fake_provider.API_KEY}", "Content-Type": "application/json"})
+                return connection.getresponse().read()
+            self.assertIn(b"[DONE]", ask())
+            with self.assertRaises(http.client.IncompleteRead):
+                ask()
+            self.assertIn(b"[DONE]", ask())
+
+    def test_the_soak_has_its_own_step_that_fails_nothing(self):
+        for name in ("macos", "windows"):
+            workflow = (ROOT / f".github/workflows/{name}.yml").read_text(encoding="utf-8")
+            step = workflow[workflow.index("- name: Soak many dictations in a row\n"):]
+            step = step[:step.index("\n\n")]
+            self.assertIn("continue-on-error: true", step)
+            self.assertIn(f"run_measurements.py {name} ", step)
+            self.assertIn("--soak", step)
+        self.assertLess(run_measurements.SOAK_TIMEOUT, 12 * 60)
 
 
 class OnDeviceChecks(unittest.TestCase):

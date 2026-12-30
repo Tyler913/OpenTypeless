@@ -113,18 +113,32 @@ jobs:
 
       # WO-208: what the user waits for, in the packaged app: release → request and last token → text over 30 dictations
       # against the fake provider (OpenTypeless.Cli.exe --measure-dictation), and the real settings window with 1,000 words
-      # and 5,000 dictations (OpenTypeless.exe --measure-ui). The table is on the run's summary page. A slow number fails
-      # nothing until measure-budgets.json has what the runners take; a run that gives none is an error annotation. About a
-      # minute and a half, three at most; once is enough, on the x64 runner, and not for a release tag.
+      # and 5,000 dictations (OpenTypeless.exe --measure-ui), and the launch and the idle app's CPU (--measure-idle, told
+      # only). The table is on the run's summary page. A slow number fails nothing until measure-budgets.json has what the
+      # runners take; a run that gives none is an error annotation. About four minutes and a half, nine at most; once is
+      # enough, on the x64 runner, and not for a release tag.
       - name: Measure what the user waits for
         if: ${{ matrix.arch == 'x64' && !startsWith(github.ref, 'refs/tags/') }}
-        timeout-minutes: 6
+        timeout-minutes: 10
         shell: pwsh
         run: |
           $folder = Join-Path $env:RUNNER_TEMP 'OpenTypeless 便携版\OpenTypeless'
           $env:OPENTYPELESS_DUMP = Join-Path $env:RUNNER_TEMP 'ui.dmp'
           python ../scripts/ci/run_measurements.py windows "$folder\OpenTypeless.exe" "$env:RUNNER_TEMP\measurements" --cli "$folder\OpenTypeless.Cli.exe"
           if ($LASTEXITCODE) { throw 'The app got slower than its budgets allow' }
+
+      # The soak: 100 dictations in a row through the app's own session, recorder, History and capsule (OpenTypeless.exe
+      # --measure-soak), a recording for a microphone and the fake provider dropping a few requests on purpose; the memory
+      # every ten and its slope, how each ended, the CPU during a 40 s recording, a microphone that goes away. Told on the
+      # summary page, never failing the job. About six minutes.
+      - name: Soak many dictations in a row
+        if: ${{ matrix.arch == 'x64' && !startsWith(github.ref, 'refs/tags/') }}
+        continue-on-error: true
+        timeout-minutes: 12
+        shell: pwsh
+        run: |
+          $folder = Join-Path $env:RUNNER_TEMP 'OpenTypeless 便携版\OpenTypeless'
+          python ../scripts/ci/run_measurements.py windows "$folder\OpenTypeless.exe" "$env:RUNNER_TEMP\measurements\soak" --soak
 
       # The leak hunt (4.2.1): what keeps pages the settings window has left alive, from the dump --measure-ui took on Home.
       # Report only, into the measurements; the dump itself isn't kept.

@@ -3,7 +3,7 @@
 
     run_measurements.py <macos | windows> <app executable> <output dir> [--cli OpenTypeless.Cli.exe]
 
-Two runs of the release build that ships. Nothing leaves the runner and no API key is spent.
+Three runs of the release build that ships. Nothing leaves the runner and no API key is spent.
 
 - `--measure-dictation` (the macOS binary, or Windows' OpenTypeless.Cli.exe): RUNS dictations of 1.3 s of synthetic
   speech through the app's own pipeline (DictationBench), against the local fake provider. From letting go of the key to
@@ -13,6 +13,16 @@ Two runs of the release build that ships. Nothing leaves the runner and no API k
   of the same machine. Not in it: the microphone, the 100 ms it's left open after the release, the capsule, the paste.
 - `--measure-ui` (the app itself, UIMeasure): its settings window with 1,000 words and 5,000 dictations: opening Settings,
   Words and History, and a keystroke in Words' find field. Ten times each after one to warm up.
+- `--measure-idle` (the app itself, launched as usual, IdleMeasure): how long from the process's start until it's ready
+  for the hotkey and its memory then, then the CPU time (and on macOS the wakeups) over 60 s in the background with no
+  window and 60 s with Settings open on Home. Told, without a budget.
+
+`--soak` runs another measurement instead, in its own CI step (it takes minutes): `--measure-soak`, the app itself
+dictating SOAK_RUNS times in a row through its own session, recorder, history and capsule, a press and a release of
+the key apart, the microphone replaced by a recording (OPENTYPELESS_TEST_AUDIO) and the fake provider dropping a few
+requests on purpose (SOAK_FAULTS). The memory every ten dictations and its slope per hundred; how each dictation ended
+(none may stay recording or processing); the CPU and the memory's peak during one long recording; a dictation whose
+microphone goes away. All of it told, as notes: nothing in it fails the job.
 
 The table goes to the job's summary; `measurements.json` in the output folder has every number. The budgets are in
 measure-budgets.json. A number over its target is only told. The fence, 25 % over what the runners were measured to take,
@@ -43,7 +53,9 @@ WORDS = 1000
 DICTATIONS = 5000
 # Together with the seeding they keep the step under the three minutes it may add to a job, a hang included.
 DICTATION_TIMEOUT = 90
-UI_TIMEOUT = 150
+UI_TIMEOUT = 180
+# The launch, then 60 s in the background and 60 s with Settings open, each after 15 s to settle.
+IDLE_TIMEOUT = 240
 # The fence: this much over what was measured, and never so little that the clock and a busy runner decide.
 FENCE = 1.25
 FENCE_LEAST_MS = 5
@@ -66,6 +78,7 @@ METRICS = (
 INFORMATION = (
     ("transcript_to_clean_up", "Transcript in → clean-up request sent"),
     ("first_open", "The first opening of Settings, its window made"),
+    ("launch", "Launch: the process started → ready for the hotkey"),
 )
 
 
@@ -191,11 +204,20 @@ def ui_settings():
 
 
 def measure_ui(executable, output, data):
+    return read_ui(launch(executable, output, data, "--measure-ui", "ui", UI_TIMEOUT))
+
+
+def measure_idle(executable, output, data):
+    return read_idle(launch(executable, output, data, "--measure-idle", "idle", IDLE_TIMEOUT))
+
+
+def launch(executable, output, data, flag, name, timeout):
+    """Runs the app with `flag` on 1,000 words and 5,000 dictations; the report it wrote (`name`.json, kept)."""
     seed(data)
-    file = output / "ui.json"
+    file = output / f"{name}.json"
     file.unlink(missing_ok=True)
     values = ui_settings()
-    arguments = [str(executable), "--measure-ui", str(file)]
+    arguments = [str(executable), flag, str(file)]
     env = dict(os.environ, OPENTYPELESS_DATA_DIR=str(data), OPENTYPELESS_SUPPORT_DIR=str(data),
                OPENROUTER_API_KEY=fake_provider.API_KEY)
     if executable.suffix.lower() == ".exe":
@@ -204,14 +226,48 @@ def measure_ui(executable, output, data):
         for key, value in values.items():
             arguments += [f"-{key}", run_dictation.plist(value)]
     try:
-        run(arguments, env, UI_TIMEOUT, output, "ui")
+        run(arguments, env, timeout, output, name)
     except RuntimeError as error:
         # The Windows app has no console: what went wrong is in a file.
         told = Path(f"{file}.error.txt")
         if told.exists():
             raise RuntimeError(f"{error} — {told.read_text(encoding='utf-8').splitlines()[0]}") from error
         raise
-    return read_ui(json.loads(file.read_text(encoding="utf-8")))
+    return json.loads(file.read_text(encoding="utf-8"))
+
+
+def read_idle(report):
+    """The launch's time, as a number told without a budget, and what the idle app cost, as notes. macOS gives the memory
+    as one number and its wakeups too; Windows the working set and the private bytes, and no wakeups."""
+    if report["history"] != DICTATIONS:
+        raise ValueError(f"the app had {report['history']} dictations, not {DICTATIONS}")
+    times, notes = {}, []
+    if "launch_ms" in report:
+        times["launch"] = [report["launch_ms"]]
+        memory = report.get("launch_memory")
+        notes.append(f"Launch: ready for the hotkey {report['launch_ms']:.0f} ms after the process started"
+                     + (f", memory {told_memory(memory)}." if memory is not None else "."))
+    for key, name in (("background", "in the background, no window"), ("settings_open", "with Settings open on Home")):
+        if stretch := report.get(key):
+            notes.append(idle_note(name, stretch))
+    return times, notes
+
+
+def told_memory(value):
+    if isinstance(value, dict):
+        return f"{value['working_set']:.1f} MB working set, {value['private']:.1f} MB private"
+    return f"{value:.1f} MB"
+
+
+def idle_note(name, stretch):
+    """`Idle 60 s in the background, no window: 0.120 s of CPU (0.20 %), 310 wakeups (5.2/s), 12 out of idle; memory 41.0 MB.`"""
+    seconds = stretch["seconds"]
+    line = f"Idle {seconds:.0f} s {name}: {stretch['cpu_seconds']:.3f} s of CPU ({100 * stretch['cpu_seconds'] / seconds:.2f} %)"
+    if "interrupt_wakeups" in stretch:
+        line += (f", {stretch['interrupt_wakeups']:.0f} wakeups ({stretch['interrupt_wakeups'] / seconds:.1f}/s), "
+                 f"{stretch['idle_wakeups']:.0f} out of idle")
+    memory = stretch["memory"] if "memory" in stretch else {"working_set": stretch["working_set"], "private": stretch["private"]}
+    return line + f"; memory {told_memory(memory)}."
 
 
 def read_ui(report):
@@ -250,10 +306,7 @@ def memory_note(memory, reopen=None):
     """The app's memory with 5,000 dictations: before Settings opens, open, closed and kept, and once the closed window is
     released. macOS gives one number per moment (the physical footprint, as Activity Monitor), Windows two (the working
     set, as Task Manager, and the private bytes)."""
-    def told(value):
-        if isinstance(value, dict):
-            return f"{value['working_set']:.1f} MB working set, {value['private']:.1f} MB private"
-        return f"{value:.1f} MB"
+    told = told_memory
     moments = (("idle", "no window yet"), ("open", "Settings open"), ("closed", "closed, kept"), ("released", "released"))
     line = "Memory: " + "; ".join(f"{name} {told(memory[key])}" for key, name in moments if key in memory) + "."
     if reopen is not None:
@@ -271,6 +324,136 @@ def parts_of(name, runs):
             f"(medians). The slowest: {slowest['Build']:.1f}, {slowest['Layout']:.1f} and {slowest['Frame']:.1f} ms, "
             f"{slowest['Paused']:.1f} ms of it garbage collection. A full collection in "
             f"{sum(run['Full'] > 0 for run in runs)} of {len(runs)}.")
+
+
+# MARK: The soak
+
+SOAK_RUNS = 100
+# Six minutes or so on a runner: 101 dictations of about three seconds each, then the long recording.
+SOAK_TIMEOUT = 600
+# Which requests the fake provider hangs up on (counted from 1, the warm-up's included): transcriptions without an
+# answer, clean-ups after their first token.
+SOAK_FAULTS = {"transcription": {12, 47, 83}, "completion": {25, 60, 95}}
+# About 40 seconds of speech, for the CPU and memory while recording.
+RECORDING_WORDS = 54
+# A line steeper than this many MB per hundred dictations is pointed out.
+SOAK_SLOPE_NOTE = 5.0
+
+
+def soak_settings(base_url):
+    values = run_dictation.settings(base_url)
+    values.update({"didShowOnboarding": True, "playSounds": False, "historyRetention": "forever"})
+    return values
+
+
+def measure_soak(executable, output, data):
+    """Runs the soak; its report (soak.json, kept) and the notes it makes."""
+    short, long = output / "soak.wav", output / "soak-recording.wav"
+    dictation_audio.write(short, SPOKEN, LEAD_SECONDS, tail=0)
+    dictation_audio.write(long, dictation_audio.script(RECORDING_WORDS))
+    file = output / "soak.json"
+    file.unlink(missing_ok=True)
+    with fake_provider.Server(measuring=True, faults=SOAK_FAULTS) as server:
+        arguments, env = run_dictation.command(executable, short, soak_settings(server.base_url), data)
+        arguments = [arguments[0], "--measure-soak", str(file), "--soak-runs", str(SOAK_RUNS),
+                     "--recording-audio", str(long), *arguments[4:]]
+        env["OPENTYPELESS_TEST_AUDIO"] = str(short)
+        try:
+            run(arguments, env, SOAK_TIMEOUT, output, "soak")
+        except RuntimeError as error:
+            told = Path(f"{file}.error.txt")
+            if told.exists():
+                raise RuntimeError(f"{error} — {told.read_text(encoding='utf-8').splitlines()[0]}") from error
+            raise
+        finally:
+            (output / "soak-requests.json").write_text(json.dumps(list(server.log), ensure_ascii=False, indent=1),
+                                                       encoding="utf-8")
+    return read_soak(json.loads(file.read_text(encoding="utf-8")))
+
+
+def slope(points, key):
+    """The least-squares line through (dictations, `key`): MB per hundred dictations."""
+    xs = [point["dictations"] for point in points]
+    ys = [point[key] for point in points]
+    mean_x, mean_y = statistics.fmean(xs), statistics.fmean(ys)
+    spread = sum((x - mean_x) ** 2 for x in xs)
+    return 100 * sum((x - mean_x) * (y - mean_y) for x, y in zip(xs, ys)) / spread if spread else 0.0
+
+
+def ended_badly(outcome):
+    """What's wrong with how a dictation ended, or None: stuck, no record, or a record left recording or processing."""
+    if not outcome.get("ended"):
+        return f"still {outcome.get('state', '?').lower()} a minute after the key was let go of"
+    if outcome.get("status") is None:
+        return "no record in History"
+    if outcome["status"].lower() in ("recording", "processing"):
+        return f"its record left {outcome['status'].lower()}"
+    return None
+
+
+def read_soak(report):
+    """The soak's notes: the memory's line, how the dictations ended, the long recording and the lost microphone."""
+    notes = []
+    points = report["memory"]
+    # macOS gives the physical footprint, Windows the private bytes and the working set.
+    keys = [(key, name) for key, name in (("footprint", "footprint"), ("private", "private"), ("working_set", "working set"))
+            if all(key in point for point in points)]
+    if len(points) >= 2:
+        lines = [f"{name} {points[0][key]:.1f} → {points[-1][key]:.1f} MB, {slope(points, key):+.1f} MB per 100"
+                 for key, name in keys]
+        steep = [name for key, name in keys if slope(points, key) > SOAK_SLOPE_NOTE]
+        mark = f"⚠️ steeper than {SOAK_SLOPE_NOTE:g} MB per 100 ({', '.join(steep)})" if steep else "✅ flat"
+        notes.append(f"Soak, {report['runs']} dictations of {report['audio_seconds']:.1f} s in a row "
+                     f"({report['seconds']:.0f} s) after one to warm up, memory every ten: {'; '.join(lines)}. {mark}.")
+    if collected := report.get("collected"):
+        notes.append("After a full collection at the end: " + ", ".join(
+            f"{name} {collected[key]:.1f} MB" for key, name in (*keys, ("managed_heap", "managed heap")) if key in collected) + ".")
+    outcomes = report["outcomes"]
+    statuses = {}
+    for outcome in outcomes:
+        statuses[outcome.get("status") or "none"] = statuses.get(outcome.get("status") or "none", 0) + 1
+    bad = [(outcome["number"], problem) for outcome in outcomes if (problem := ended_badly(outcome))]
+    errors = sorted({outcome["error"] for outcome in outcomes if outcome.get("error")})
+    faults = sum(len(numbers) for numbers in SOAK_FAULTS.values())
+    line = (f"Soak outcomes with {faults} requests dropped on purpose: "
+            + ", ".join(f"{count} {status.lower()}" for status, count in sorted(statuses.items())) + ".")
+    line += (" ❌ " + "; ".join(f"dictation {number}: {problem}" for number, problem in bad[:5]) + "."
+             if bad else " ✅ every one ended, with a record.")
+    if errors:
+        line += " Errors told: " + "; ".join(f"“{error}”" for error in errors[:4]) + "."
+    notes.append(line)
+    if recording := report.get("recording"):
+        problem = ended_badly(recording | {"number": 0})
+        notes.append(f"While recording {recording['seconds']:.0f} s: CPU {recording['process_cpu_percent']:.1f} % of one core "
+                     f"for the app ({recording['cores']} cores), {recording['ui_thread_cpu_percent']:.1f} % on the UI thread "
+                     f"(the capsule), {recording['capture_thread_cpu_percent']:.1f} % on the capture thread; memory at most "
+                     + told_memory({"working_set": recording["peak_working_set"], "private": recording["peak_private"]}
+                                   if "peak_private" in recording else recording["peak_memory"])
+                     + (f". ❌ It {problem}." if problem else "."))
+    if lost := report.get("microphone_lost"):
+        problem = ended_badly(lost)
+        notes.append("The microphone gone a second into a dictation: "
+                     + (f"❌ {problem}." if problem else
+                        f"✅ it ended {lost['status'].lower()}" + (f", “{lost['error']}”" if lost.get("error") else "")
+                        + (f", with “{lost['text']}”" if lost.get("text") else ", with no text") + "."))
+    return {}, notes
+
+
+def soak_report(platform, notes, problems, output):
+    """The soak's own section of the job's summary. It fails nothing."""
+    lines = [f"### Many dictations in a row ({platform})", ""]
+    lines += [f"- ❌ {problem}" for problem in problems]
+    lines += [f"- {note}" for note in notes]
+    text = "\n".join(lines) + "\n"
+    (output / "summary.md").write_text(text, encoding="utf-8")
+    (output / "measurements.json").write_text(json.dumps({"platform": platform, "problems": problems, "notes": notes},
+                                                         ensure_ascii=False, indent=1), encoding="utf-8")
+    print(text)
+    for problem in problems:
+        print(f"::warning title=Soak ({platform})::{problem}".replace("\n", " "))
+    if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(summary, "a", encoding="utf-8") as file:
+            file.write(text + "\n")
 
 
 # MARK: The report
@@ -351,12 +534,19 @@ def main():
     parser.add_argument("executable", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--cli", type=Path, help="what runs --measure-dictation, when it isn't the app itself")
+    parser.add_argument("--soak", action="store_true", help="the soak instead (--measure-soak); told only")
     args = parser.parse_args()
     # Windows runners write to a pipe in the ANSI code page, which has no Chinese.
     for stream in (sys.stdout, sys.stderr):
         stream.reconfigure(encoding="utf-8", errors="replace")
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=True)
+    if args.soak:
+        with tempfile.TemporaryDirectory(prefix="opentypeless-soak-", ignore_cleanup_errors=True) as folder:
+            _, notes, problems = measure((
+                ("The soak", lambda: measure_soak(args.executable.resolve(strict=True), output, Path(folder) / "soak")),))
+        soak_report(args.platform, notes, problems, output)
+        return
     budgets = json.loads(BUDGETS.read_text(encoding="utf-8"))
     # Thousands of files, so not in the output folder, which is uploaded.
     with tempfile.TemporaryDirectory(prefix="opentypeless-measure-", ignore_cleanup_errors=True) as folder:
@@ -364,6 +554,7 @@ def main():
         times, notes, problems = measure((
             ("The dictation", lambda: measure_dictation((args.cli or args.executable).resolve(strict=True), output, data / "dictation")),
             ("The windows", lambda: measure_ui(args.executable.resolve(strict=True), output, data / "windows")),
+            ("The idle app", lambda: measure_idle(args.executable.resolve(strict=True), output, data / "idle")),
         ))
     if not report(args.platform, times, notes, problems, budgets, output):
         raise SystemExit(1)

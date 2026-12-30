@@ -467,6 +467,89 @@ public class PipelineTests
     }
 
     [Fact]
+    public async Task AConnectionLostMidAnswerIsANetworkError()
+    {
+        // The network goes away after the first token: a failure, not a hang nor a half answer taken for the whole one.
+        // Its callers read it as every failure (ApiException.From): a lost connection, which asking again can help.
+        var client = new ApiClient(ProviderEndpoint.OpenRouter("k"), new HttpClient(new DroppingHandler()));
+        var thrown = await Assert.ThrowsAnyAsync<Exception>(() => client.Polish("x", new PolishOptions("m"), idleTimeout: 5, totalTimeout: 10));
+        var error = ApiException.From(thrown);
+        Assert.Equal(ApiErrorKind.Network, error.Kind);
+        Assert.Equal(NetworkFailure.ConnectionLost, error.Offline);
+        Assert.True(error.IsRetryable);
+    }
+
+    [Fact]
+    public async Task ATranscriptionWhoseConnectionIsLostIsSentAgain()
+    {
+        // Each chunk's first request finds the connection gone, as after a sleep or a network change: sent again, and
+        // the text is whole.
+        var attempts = new Dictionary<string, int>();
+        var client = new ApiClient(ProviderEndpoint.OpenRouter("test"), new HttpClient(new ResettingHandler(attempts))
+        {
+            Timeout = System.Threading.Timeout.InfiniteTimeSpan,
+        });
+        var pipeline = new TranscriptionPipeline(client, new TranscriptionOptions("m"), policy: new RetryPolicy(3, 0.01),
+                                                 trimSilence: false, speculate: false);
+        var audio = Speech(40);
+        pipeline.Append(audio);
+        var text = await pipeline.Finish();
+        var counts = text.Split(']', StringSplitOptions.RemoveEmptyEntries).Select(s => int.Parse(s.TrimStart('[', ' '))).ToList();
+        Assert.Equal(audio.Length, counts.Sum());
+        Assert.True(attempts.Count >= 2);
+        Assert.All(attempts.Values, count => Assert.Equal(2, count));
+    }
+
+    /// <summary>Answers every chunk with its sample count, after a connection reset on its first try.</summary>
+    private sealed class ResettingHandler(Dictionary<string, int> attempts) : HttpMessageHandler
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var (key, samples) = Audio(await request.Content!.ReadAsByteArrayAsync(cancellationToken));
+            int attempt;
+            lock (attempts) attempt = attempts[key] = attempts.GetValueOrDefault(key) + 1;
+            if (attempt == 1)
+                throw new HttpRequestException(HttpRequestError.ConnectionError, "reset",
+                                               new IOException("reset", new SocketException((int)SocketError.ConnectionReset)));
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new ByteArrayContent(MockOpenRouter.Utf8(new JsonObject { ["text"] = $"[{samples.Length}]" }.ToJsonString())),
+            };
+        }
+    }
+
+    /// <summary>A clean-up stream whose connection is reset after its first token.</summary>
+    private sealed class DroppingHandler : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(new DroppingStream()) });
+
+        private sealed class DroppingStream : Stream
+        {
+            private bool _sentFirst;
+            public override bool CanRead => true;
+            public override bool CanSeek => false;
+            public override bool CanWrite => false;
+            public override long Length => throw new NotSupportedException();
+            public override long Position { get => 0; set => throw new NotSupportedException(); }
+            public override void Flush() { }
+            public override int Read(byte[] buffer, int offset, int count) => ReadAsync(buffer.AsMemory(offset, count)).AsTask().Result;
+            public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+            public override void SetLength(long value) => throw new NotSupportedException();
+            public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+            public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+            {
+                if (_sentFirst) throw new IOException("reset", new SocketException((int)SocketError.ConnectionReset));
+                _sentFirst = true;
+                var first = Encoding.UTF8.GetBytes("data: {\"choices\":[{\"delta\":{\"content\":\"partial\"}}]}\n\n");
+                first.CopyTo(buffer);
+                return ValueTask.FromResult(first.Length);
+            }
+        }
+    }
+
+    [Fact]
     public async Task StreamErrorKeepsItsStatus()
     {
         var client = new ApiClient(ProviderEndpoint.OpenRouter("k"), MockOpenRouter.Client());

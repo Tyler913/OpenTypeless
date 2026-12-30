@@ -65,7 +65,18 @@ public sealed class AudioRecorder
         Stop();
         var capture = new CaptureContext();
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var thread = new Thread(() => CaptureLoop(capture, started)) { IsBackground = true, Name = "OpenTypeless capture", Priority = ThreadPriority.AboveNormal };
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                CaptureLoop(capture, started);
+            }
+            finally
+            {
+                // What capturing costs, for the measurements (SoakMeasure): a GetThreadTimes as the thread ends.
+                ThreadCpu.CaptureEnded();
+            }
+        }) { IsBackground = true, Name = "OpenTypeless capture", Priority = ThreadPriority.AboveNormal };
         thread.SetApartmentState(ApartmentState.MTA);
         _capture = capture;
         _thread = thread;
@@ -232,6 +243,11 @@ public sealed class AudioRecorder
             return;
         }
         if (!started.TrySetResult()) return;
+        // OPENTYPELESS_TEST_AUDIO_LOST_AFTER=<seconds>: the test microphone goes away that far in, as an unplugged one with
+        // nothing to reopen on does (see CaptureLoop), so a measurement can see the dictation end on it.
+        var lostAfter = double.TryParse(Environment.GetEnvironmentVariable("OPENTYPELESS_TEST_AUDIO_LOST_AFTER"),
+                                        System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture,
+                                        out var lost) && lost > 0 ? lost : double.PositiveInfinity;
         const int block = 640; // 40 ms
         var clock = System.Diagnostics.Stopwatch.StartNew();
         var sent = 0;
@@ -239,6 +255,13 @@ public sealed class AudioRecorder
         while (!capture.StopRequested)
         {
             capture.Wake.WaitOne(10);
+            if (clock.Elapsed.TotalSeconds >= lostAfter)
+            {
+                if (ReferenceEquals(_capture, capture)) _isRecording = false;
+                Flush(pending);
+                OnFailure?.Invoke(new RecorderException("the test microphone went away"));
+                return;
+            }
             var due = (int)(clock.Elapsed.TotalSeconds * AudioFormat.SampleRate);
             while (sent + block <= due)
             {

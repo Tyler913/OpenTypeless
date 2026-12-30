@@ -1051,28 +1051,33 @@ public sealed class PopoverWindow : Window
 
     /// <summary>
     /// A row of the panel's modes (4.4, in place of round 9's tiles): the name, and at its end one secondary word, the state
-    /// or the keys. A switch that's on has a check before its name in ink, as a menu's item does. Narrator reads the title,
+    /// or the keys. A switch that's on has a check at its end in ink. Narrator reads the title,
     /// then On or Off (or, for an action, its keys).
     /// </summary>
     private static Button ModeRow(string title, string value, bool isOn, bool toggles = true, string? help = null)
     {
-        var grid = ListRowGrid();
-        var check = Ui.Icon(Glyphs.CheckMark, IconSize.Small, Brand.InkBrush);
-        check.VerticalAlignment = VerticalAlignment.Center;
-        check.Opacity = isOn ? 1 : 0;
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(check, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
-        grid.Children.Add(check);
+        // The name at the panel's margin, as Clean-up's; the check at the row's end (4.4b: it stood before the name, an
+        // empty column on every row that's off). As on macOS.
+        var grid = new Grid { ColumnSpacing = Space.S };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(IconSize.Small) });
         var name = Ui.Text(title, TextRole.Body, wrap: true);
         name.MaxLines = 2;
         name.TextTrimming = TextTrimming.CharacterEllipsis;
         name.VerticalAlignment = VerticalAlignment.Center;
-        Grid.SetColumn(name, 1);
         grid.Children.Add(name);
         var state = Ui.Text(value, TextRole.Caption, Ui.Secondary);
         state.TextTrimming = TextTrimming.CharacterEllipsis;
         state.VerticalAlignment = VerticalAlignment.Center;
-        Grid.SetColumn(state, 2);
+        Grid.SetColumn(state, 1);
         grid.Children.Add(state);
+        var check = Ui.Icon(Glyphs.CheckMark, IconSize.Small, Brand.InkBrush);
+        check.VerticalAlignment = VerticalAlignment.Center;
+        check.Opacity = isOn ? 1 : 0;
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(check, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+        Grid.SetColumn(check, 2);
+        grid.Children.Add(check);
         var button = ListRowButton(grid);
         button.MinHeight = 28;
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, title);

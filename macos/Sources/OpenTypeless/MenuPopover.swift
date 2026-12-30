@@ -153,7 +153,7 @@ struct MenuPopoverView: View {
 
     /// The four actions as rows, in Home's order (`HomeMode.panel`, WO-106: one list for both): Ask, which asks or lands on
     /// its key, and Edit selection, Translate and Live preview, which switch on and off with a click (4.4: was a grid of
-    /// tiles). A row that's on has a check before its name, as a menu's item does; at its end its keys, or On or Off.
+    /// tiles). A row starts at the panel's margin, as Clean-up; at its end its keys, or On or Off, and a check while it's on.
     private var modes: some View {
         VStack(spacing: 1) {
             ForEach(HomeMode.panel, id: \.self) { mode in
@@ -483,8 +483,8 @@ enum PanelMetrics {
     static let header: CGFloat = 32
     static let appTile: CGFloat = 22
     static let bandButton: CGFloat = 32
-    /// The check column before a mode's name (4.4).
-    static let checkColumn: CGFloat = RowMetrics.iconSide
+    /// The check column at a mode row's end (4.4b), the names at the panel's own margin as Clean-up's.
+    static let checkColumn: CGFloat = IconSize.small
     static let recentRows = 3
 }
 
@@ -917,7 +917,7 @@ private struct YourModesList: View {
 }
 
 /// A row of the panel's modes (4.4, in place of round 9's tiles): the name, and at its end one secondary word, the state
-/// or the keys. A switch that's on has a check before its name in the accent, as a menu's item does; a click switches it,
+/// or the keys. A switch that's on has a check at its end in the accent; a click switches it,
 /// or for an action (Ask) runs it.
 private struct PanelSwitchRow: View {
     let title: String
@@ -932,12 +932,6 @@ private struct PanelSwitchRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: Space.s) {
-                Image(systemName: "checkmark")
-                    .font(.icon(IconSize.small, weight: .semibold))
-                    .foregroundStyle(Sheet.accent)
-                    .frame(width: PanelMetrics.checkColumn)
-                    .opacity(isOn ? 1 : 0)
-                    .accessibilityHidden(true)
                 Text(title)
                     .textStyle(.body)
                     .foregroundStyle(.primary)
@@ -952,6 +946,13 @@ private struct PanelSwitchRow: View {
                     .lineLimit(1)
                     .truncationMode(.middle)
                     .fitProbe(value, .caption)
+                // The check at the row's end (4.4b: it stood before the name, an empty column on every row that's off).
+                Image(systemName: "checkmark")
+                    .font(.icon(IconSize.small, weight: .semibold))
+                    .foregroundStyle(Sheet.accent)
+                    .frame(width: PanelMetrics.checkColumn)
+                    .opacity(isOn ? 1 : 0)
+                    .accessibilityHidden(true)
             }
             .padding(.horizontal, Space.s)
             .padding(.vertical, Space.xs)

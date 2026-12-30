@@ -13,9 +13,10 @@ namespace OpenTypeless.UI;
 // design-spacing: strict (scripts/ci/test_design_tokens.py: padding and spacing on the 4-pt grid, Space)
 
 /// <summary>
-/// Home's modes (4.0, WO-218): every mode that can run, one plain row each in a panel at the page's foot, its name on the
-/// left and its keys at the end in the secondary colour, as the tray panel lists them (4.6: was a strip of cells with
-/// upright hairlines between them); a click opens the mode's page. As macOS' <c>ModeStrip</c>.
+/// Home's modes (4.0, WO-218): every mode that can run, one plain row each under the header "Modes" (4.6.1: no panel; under
+/// the figures once there are dictations), its name on the left, regular and in the primary colour whether it's on or off,
+/// and its keys or "Off" at the end in the secondary colour, as the tray panel lists them; a click opens the mode's page.
+/// As macOS' <c>ModeStrip</c>.
 /// </summary>
 internal sealed class ModeStrip : UserControl
 {
@@ -29,20 +30,18 @@ internal sealed class ModeStrip : UserControl
     public ModeStrip(IReadOnlyList<Cell> cells)
     {
         IsTabStop = false;
-        var rows = new StackPanel { Padding = new Thickness(0, Space.XS, 0, Space.XS) };
+        var rows = new StackPanel();
         foreach (var cell in cells)
         {
-            if (rows.Children.Count > 0)
-            {
-                var rule = new CardDivider { Inset = Sheet.PanelInset, Margin = new Thickness(0, 0, Sheet.PanelInset, 0) };
-                AutomationProperties.SetAccessibilityView(rule, AccessibilityView.Raw);
-                rows.Children.Add(rule);
-            }
+            // A hairline over every row, the first's under the header.
+            var rule = HomePage.RowRule();
+            AutomationProperties.SetAccessibilityView(rule, AccessibilityView.Raw);
+            rows.Children.Add(rule);
             var button = Make(cell);
             _buttons.TryAdd(cell.Title, button);
             rows.Children.Add(button);
         }
-        var card = HomePage.HomeCard(rows);
+        var card = HomePage.Section(HomeModes.SectionTitle, new TextBlock(), rows);
         AutomationProperties.SetName(this, HomeModes.SectionTitle);
         AutomationProperties.SetLandmarkType(this, AutomationLandmarkType.Navigation);
         Content = card;
@@ -56,8 +55,7 @@ internal sealed class ModeStrip : UserControl
         var name = Ui.Text(cell.Title, TextRole.Body);
         name.TextTrimming = TextTrimming.CharacterEllipsis;
         name.VerticalAlignment = VerticalAlignment.Center;
-        // One that's off stands back; its state is in words at its end.
-        if (cell.IsOff) name.Foreground = Ui.Secondary;
+        // 4.6.1: every name alike (one that was off stood back in grey and read as a lighter weight); "Off" at its end says it.
         var keys = Ui.Text(cell.Keys, TextRole.Body, Ui.Secondary);
         keys.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetColumn(keys, 1);
@@ -68,9 +66,9 @@ internal sealed class ModeStrip : UserControl
         {
             Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
             BorderThickness = new Thickness(0),
-            CornerRadius = new CornerRadius(0),
+            CornerRadius = new CornerRadius(Radius.Control),
             MinHeight = HomePage.FigureRowHeight,
-            Padding = new Thickness(Sheet.PanelInset, Space.XS, Sheet.PanelInset, Space.XS),
+            Padding = new Thickness(HomePage.RowInset, Space.XS, HomePage.RowInset, Space.XS),
             HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
             VerticalContentAlignment = VerticalAlignment.Center,

@@ -84,7 +84,7 @@ struct HomeSection<Trailing: View, Content: View>: View {
                     Spacer(minLength: 0)
                     trailing.fixedSize()
                 }
-                .frame(height: HomeCardMetrics.header, alignment: .top)
+                .frame(height: HomeCardMetrics.header)
                 VStack(alignment: .leading, spacing: 0) {
                     heading(title)
                     trailing

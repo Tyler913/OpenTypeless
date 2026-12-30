@@ -1300,7 +1300,8 @@ private struct HistoryDetail: View {
         let folded = !showWholeSaid && RedoVersions.folds(raw)
         // Folded, only the start is laid out; the line limit still ends it with "…".
         let shown = folded ? String(raw.prefix((RedoVersions.foldedLines + 1) * RedoVersions.charactersPerLine)) : raw
-        return Stage(saidLabel: L("听到", "Heard"), gotLabel: L("写成", "Written")) {
+        // 4.5: unframed, plain text on the page; the diff under it keeps the one box.
+        return Stage(framed: false, saidLabel: L("听到", "Heard"), gotLabel: L("写成", "Written")) {
             Text(shown)
                 .textStyle(.reading)
                 .foregroundStyle(Sheet.secondary)

@@ -2216,11 +2216,11 @@ public static class UISnapshots
     }
 
     /// <summary>
-    /// The backdrop the macOS HUD snapshots are drawn on, so the two platforms' pictures compare: SwiftUI's orange, pink
-    /// and blue in light mode, left to right (UISnapshots.swift).
+    /// The backdrop the macOS HUD snapshots are drawn on, so the two platforms' pictures compare: a plain grey desktop,
+    /// left to right (UISnapshots.swift, hudBackdrop).
     /// </summary>
     private static readonly (double Offset, byte R, byte G, byte B)[] HudBackdrop =
-        [(0, 0xFF, 0x95, 0x00), (0.5, 0xFF, 0x2D, 0x55), (1, 0x00, 0x7A, 0xFF)];
+        [(0, 0x8E, 0x91, 0x96), (1, 0x6B, 0x6E, 0x73)];
 
     /// <summary>The macOS snapshots' HUD canvas in DIPs, and the gap between the capsule and its anchored edge (HUDController.edge).</summary>
     private const double HudCanvasWidth = 420, HudCanvasHeight = 110, HudEdge = 24;

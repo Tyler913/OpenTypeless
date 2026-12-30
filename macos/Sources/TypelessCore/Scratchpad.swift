@@ -329,6 +329,30 @@ public struct ScratchpadSearch: Sendable {
     private static let blockLength = 32
 
     private var index = HistorySearchIndex()
+    /// Each note's lines as `line` reads them, by ID, while its text stays the same: a keystroke then searches folded
+    /// bytes and walks the one line that holds the match, instead of splitting, trimming and folding every hit's text
+    /// again (most of a keystroke's time, WO-185). Only the notes of the last search are kept, and a note's only once
+    /// it was a hit.
+    private var noteLines: [String: NoteLines] = [:]
+
+    /// A note's non-empty lines, trimmed, with their folded text.
+    struct NoteLines: Sendable {
+        struct Line: Sendable {
+            let text: String
+            let folded: [UInt8]
+        }
+
+        let text: String
+        let lines: [Line]
+
+        init(_ text: String) {
+            self.text = text
+            lines = text.split(whereSeparator: \.isNewline).compactMap { part in
+                let line = part.trimmingCharacters(in: .whitespacesAndNewlines)
+                return line.isEmpty ? nil : Line(text: line, folded: HistorySearchIndex.fold(line))
+            }
+        }
+    }
 
     public init() {}
 
@@ -337,24 +361,45 @@ public struct ScratchpadSearch: Sendable {
         index = index.updated(notes.map { HistorySearchIndex.Document(id: $0.id, texts: [$0.text]) })
         guard let found = index.matches(query) else { return nil }
         let ids = Set(found)
-        return notes.filter { ids.contains($0.id) }.map { Hit(note: $0, line: Self.line(matching: query, in: $0.text)) }
+        let needle = Self.needle(query)
+        var kept: [String: NoteLines] = [:]
+        kept.reserveCapacity(min(notes.count, noteLines.count + ids.count))
+        var hits: [Hit] = []
+        for note in notes {
+            var lines = noteLines[note.id]
+            if let cached = lines, cached.text != note.text { lines = nil }
+            if ids.contains(note.id) {
+                let prepared = lines ?? NoteLines(note.text)
+                kept[note.id] = prepared
+                hits.append(Hit(note: note, line: Self.line(needle: needle, in: prepared.lines)))
+            } else if let lines {
+                kept[note.id] = lines
+            }
+        }
+        noteLines = kept
+        return hits
     }
 
     /// See `Hit.line`.
     static func line(matching query: String, in text: String) -> String? {
-        let needle = HistorySearchIndex.fold(query.trimmingCharacters(in: .whitespacesAndNewlines))
+        line(needle: needle(query), in: NoteLines(text).lines)
+    }
+
+    /// What's typed, as it's searched for in the folded lines.
+    private static func needle(_ query: String) -> [UInt8] {
+        HistorySearchIndex.fold(query.trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+
+    /// See `Hit.line`: `needle` in a note's `lines`, the first of them its title.
+    private static func line(needle: [UInt8], in lines: [NoteLines.Line]) -> String? {
         guard !needle.isEmpty else { return nil }
-        var isTitle = true
-        for part in text.split(whereSeparator: \.isNewline) {
-            let line = part.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !line.isEmpty else { continue }
-            let holdsTitle = isTitle
-            isTitle = false
-            guard let offset = position(of: needle, in: HistorySearchIndex.fold(line)) else { continue }
+        for (number, prepared) in lines.enumerated() {
+            guard let offset = position(of: needle, in: prepared.folded) else { continue }
+            let line = prepared.text
             var characters = Characters(line)
             let match = mapped(needle, foldedAt: offset, in: line, characters: &characters)
                 ?? place(of: needle, foldedAt: offset, in: &characters)
-            if holdsTitle, match.upperBound <= titleShown { return nil }
+            if number == 0, match.upperBound <= titleShown { return nil }
             guard match.lowerBound > farIn else {
                 let end = characters.clamp(lineLength)
                 return characters.text(0..<end)

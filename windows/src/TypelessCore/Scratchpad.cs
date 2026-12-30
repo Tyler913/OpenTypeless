@@ -428,6 +428,27 @@ public sealed class ScratchpadSearch
     private const int BlockLength = 32;
 
     private HistorySearchIndex _index = HistorySearchIndex.Empty;
+    /// <summary>
+    /// Each note's lines as <see cref="Line(string, string)"/> reads them, by ID, while its text stays the same: a keystroke
+    /// then searches folded text and places the match in the one line that holds it, instead of splitting, trimming and
+    /// folding every hit's text again (most of a keystroke's time, WO-185). Only the notes of the last search are kept,
+    /// and a note's only once it was a hit.
+    /// </summary>
+    private Dictionary<string, NoteLines> _noteLines = [];
+
+    /// <summary>A note's non-empty lines, trimmed, with their folded text.</summary>
+    private sealed class NoteLines
+    {
+        public string Text { get; }
+        public (string Text, string Folded)[] Lines { get; }
+
+        public NoteLines(string text)
+        {
+            Text = text;
+            Lines = WellFormed(text).Split(Scratchpad.NewLines).Select(part => part.Trim()).Where(line => line.Length > 0)
+                .Select(line => (line, HistorySearchIndex.Fold(line))).ToArray();
+        }
+    }
 
     /// <summary>The notes of <paramref name="notes"/> that hold <paramref name="query"/>, in their order; null when it's blank (everything is listed).</summary>
     public List<Hit>? Hits(string query, IReadOnlyList<ScratchpadNote> notes)
@@ -435,29 +456,48 @@ public sealed class ScratchpadSearch
         _index = _index.Updated(notes.Select(note => new HistorySearchIndex.Document(note.Id, [WellFormed(note.Text)])).ToList());
         if (_index.Matches(WellFormed(query)) is not { } found) return null;
         var ids = found.ToHashSet();
-        return notes.Where(note => ids.Contains(note.Id)).Select(note => new Hit(note, Line(query, note.Text))).ToList();
+        var needle = Needle(query);
+        var kept = new Dictionary<string, NoteLines>();
+        var hits = new List<Hit>();
+        foreach (var note in notes)
+        {
+            var lines = _noteLines.GetValueOrDefault(note.Id);
+            if (lines != null && lines.Text != note.Text) lines = null;
+            if (ids.Contains(note.Id))
+            {
+                lines ??= new NoteLines(note.Text);
+                kept[note.Id] = lines;
+                hits.Add(new Hit(note, Line(needle, lines.Lines)));
+            }
+            else if (lines != null)
+            {
+                kept[note.Id] = lines;
+            }
+        }
+        _noteLines = kept;
+        return hits;
     }
 
     /// <summary>See <see cref="Hit"/>.</summary>
-    internal static string? Line(string query, string text)
+    internal static string? Line(string query, string text) => Line(Needle(query), new NoteLines(text).Lines);
+
+    /// <summary>What's typed, as it's searched for in the folded lines.</summary>
+    private static string Needle(string query) => HistorySearchIndex.Fold(WellFormed(query).Trim());
+
+    /// <summary>See <see cref="Hit"/>: <paramref name="needle"/> in a note's <paramref name="lines"/>, the first of them its title.</summary>
+    private static string? Line(string needle, (string Text, string Folded)[] lines)
     {
-        var needle = HistorySearchIndex.Fold(WellFormed(query).Trim());
         if (needle.Length == 0) return null;
-        var isTitle = true;
-        foreach (var part in WellFormed(text).Split(Scratchpad.NewLines))
+        for (var number = 0; number < lines.Length; number++)
         {
-            var line = part.Trim();
-            if (line.Length == 0) continue;
-            var holdsTitle = isTitle;
-            isTitle = false;
-            var folded = HistorySearchIndex.Fold(line);
+            var (line, folded) = lines[number];
             var offset = folded.IndexOf(needle, StringComparison.Ordinal);
             if (offset < 0) continue;
             var characters = new Characters(line);
             var (first, end) = FoldsOneToOne(line, offset + needle.Length)
                 ? (offset, offset + needle.Length)
                 : Place(needle, offset, characters);
-            if (holdsTitle && end <= TitleShown) return null;
+            if (number == 0 && end <= TitleShown) return null;
             if (first <= FarIn) return characters.Text(0, characters.Clamp(LineLength));
             // From a word's start where there's one in the characters before the match.
             characters.Clamp(end);

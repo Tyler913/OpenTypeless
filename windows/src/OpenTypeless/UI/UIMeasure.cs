@@ -109,10 +109,12 @@ internal static class UIMeasure
             // With the window open on Home after every page has been seen; hidden and kept; then released, as App does 20 s
             // after it's hidden; and the opening that has to build it again.
             // What a step leaves behind each time it's done: eight times over, after a full collection before and after, the
-            // private bytes and the managed heap (MB). A step that frees what it made leaves about nothing.
+            // private bytes and the managed heap (MB). A step that frees what it made leaves about nothing. The step runs once
+            // first, untimed, so what its first run fills once (a cache, a font, a template) isn't counted as left behind.
             var leaks = new Dictionary<string, Dictionary<string, double>>();
             async Task Leak(string name, Func<Task> step)
             {
+                await step();
                 await Task.Delay(500);
                 var before = await Collected();
                 for (var i = 0; i < 8; i++) await step();
@@ -122,16 +124,31 @@ internal static class UIMeasure
                 {
                     ["private"] = Math.Round(after["private"] - before["private"], 1),
                     ["managed_heap"] = Math.Round(after["managed_heap"] - before["managed_heap"], 1),
+                    ["managed_committed"] = Math.Round(after["managed_committed"] - before["managed_committed"], 1),
                 };
             }
+            // A page left is freed in turns: a collection lets go of its wrappers, then WinUI releases its native side on the
+            // UI thread, and only the next collection frees what that held. Collected back to back on a worker, the last
+            // page left was still counted (History's +7.7 MB, given back in the next probe as Modes' -8.5). So three rounds
+            // with the UI thread let run between them, the last one giving the freed memory back to Windows too, so the
+            // private bytes say what is still in use.
             static async Task<Dictionary<string, double>> Collected()
             {
-                await Task.Run(() =>
+                for (var round = 0; round < 3; round++)
                 {
-                    GC.Collect(2, GCCollectionMode.Forced, blocking: true, compacting: true);
-                    GC.WaitForPendingFinalizers();
-                    GC.Collect(2, GCCollectionMode.Forced, blocking: true, compacting: true);
-                });
+                    var last = round == 2;
+                    await Task.Run(() =>
+                    {
+                        GC.Collect(2, GCCollectionMode.Forced, blocking: true, compacting: true);
+                        GC.WaitForPendingFinalizers();
+                        if (last)
+                        {
+                            System.Runtime.GCSettings.LargeObjectHeapCompactionMode = System.Runtime.GCLargeObjectHeapCompactionMode.CompactOnce;
+                            GC.Collect(2, GCCollectionMode.Aggressive, blocking: true, compacting: true);
+                        }
+                    });
+                    if (!last) await Task.Delay(200);
+                }
                 return MemoryUse.Snapshot();
             }
             Task Visit(SettingsPage page) => Time(window, () => window.Navigate(page));

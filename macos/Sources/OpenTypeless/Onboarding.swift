@@ -593,7 +593,8 @@ private struct ModelSummary: View {
                 .foregroundStyle(Sheet.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(.horizontal, Space.xs)
+        // 4.7: at the content's left edge and the key box's width (it was centred in the step's VStack).
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     /// "Speech to text  microsoft/mai-transcribe-2": the step, then its model.

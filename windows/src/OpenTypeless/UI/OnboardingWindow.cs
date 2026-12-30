@@ -551,7 +551,8 @@ public sealed class OnboardingWindow : Window
 
         // Models: 4.6, a plain note under the key's box, a line each (was a third framed box with the makers' logos). As macOS.
         var (stt, chat) = Onboarding.Models(_provider);
-        var models = new StackPanel { Spacing = Space.XS, Margin = new Thickness(Space.XS, 0, Space.XS, 0) };
+        // 4.7: at the content's left edge and the key box's width, as macOS.
+        var models = new StackPanel { Spacing = Space.XS, HorizontalAlignment = HorizontalAlignment.Stretch };
         models.Children.Add(ModelLine(L("语音转文字", "Speech to text"), stt));
         models.Children.Add(ModelLine(L("文字整理", "Clean-up"), chat));
         var note = Ui.Text(L("之后可以随时在「设置 → AI 服务商」里更换。", "You can change them any time in Settings → AI providers."), TextRole.Caption, foreground: Ui.Secondary, wrap: true);

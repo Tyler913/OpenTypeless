@@ -81,7 +81,8 @@ final class OnboardingWindowController: NSObject, NSWindowDelegate {
     func show() {
         // Marked as soon as it appears, so it never comes back, however this launch ends.
         Onboarding.markShown()
-        let view = OnboardingView(controller: controller, finish: { [weak self] in self?.window?.close() })
+        let view = OnboardingView(controller: controller, finish: { [weak self] in self?.window?.close() },
+                                  resize: { [weak self] size in self?.fit(size) })
         let window = Self.makeWindow(view)
         window.delegate = self
         window.center()
@@ -91,8 +92,9 @@ final class OnboardingWindowController: NSObject, NSWindowDelegate {
     }
 
     static func makeWindow(_ view: OnboardingView) -> NSWindow {
+        let size = view.stepSize
         let window = NSWindow(
-            contentRect: NSRect(origin: .zero, size: OnboardingView.size),
+            contentRect: NSRect(origin: .zero, size: size),
             styleMask: [.titled, .closable, .fullSizeContentView],
             backing: .buffered,
             defer: false
@@ -101,10 +103,23 @@ final class OnboardingWindowController: NSObject, NSWindowDelegate {
         window.titleVisibility = .hidden
         window.title = "OpenTypeless"
         window.isMovableByWindowBackground = true
-        window.contentViewController = NSHostingController(rootView: view)
-        window.setContentSize(OnboardingView.size)
+        let hosting = NSHostingController(rootView: view)
+        // The window sets the size (`fit`), each step's own; the view follows it.
+        hosting.sizingOptions = []
+        window.contentViewController = hosting
+        window.setContentSize(size)
         window.isReleasedWhenClosed = false
         return window
+    }
+
+    /// A step's size (4.5): the window grows or shrinks to it, its top edge where it was, so the titles stay put.
+    private func fit(_ size: NSSize) {
+        guard let window else { return }
+        let content = window.contentRect(forFrameRect: window.frame)
+        var frame = window.frame
+        frame.size.height += size.height - content.height
+        frame.origin.y = window.frame.maxY - frame.height
+        window.setFrame(frame, display: true, animate: !Motion.reduced)
     }
 
     func windowWillClose(_ notification: Notification) {
@@ -115,7 +130,25 @@ final class OnboardingWindowController: NSObject, NSWindowDelegate {
 }
 
 struct OnboardingView: View {
+    /// The tallest step's size, the provider step's: its list, key and models fill it.
     static let size = NSSize(width: 640, height: 580)
+
+    /// Each step's size (4.5: the others were 580 with their lower half empty): 440, the provider step 580, and the try
+    /// step 88 taller while it lists the permissions. Windows: `OnboardingWindow.StepHeight`, 40 more for its title bar.
+    static func size(for step: OnboardingStep, needsPermissions: Bool) -> NSSize {
+        switch step {
+        case .provider: return size
+        case .tryIt: return NSSize(width: size.width, height: needsPermissions ? 528 : 440)
+        case .welcome, .done: return NSSize(width: size.width, height: 440)
+        }
+    }
+
+    /// This step's size, as it is now.
+    var stepSize: NSSize { Self.size(for: step, needsPermissions: needsPermissions) }
+
+    private var needsPermissions: Bool {
+        permissionsMissing || !Permissions.microphoneGranted || !Permissions.accessibilityGranted
+    }
 
     @ObservedObject private var settings = AppSettings.shared
     private let controller: SessionController
@@ -129,13 +162,16 @@ struct OnboardingView: View {
     /// Snapshots only (`onboarding-en-3-permission.png`): the try step as it is while the permissions are missing.
     private let permissionsMissing: Bool
     private let finish: () -> Void
+    /// Asks the window for a step's size.
+    private let resize: (NSSize) -> Void
 
     init(controller: SessionController, step: OnboardingStep = .welcome, permissionsMissing: Bool = false,
-         finish: @escaping () -> Void) {
+         finish: @escaping () -> Void, resize: @escaping (NSSize) -> Void = { _ in }) {
         self.controller = controller
         _step = State(initialValue: step)
         self.permissionsMissing = permissionsMissing
         self.finish = finish
+        self.resize = resize
     }
 
     private var trimmedKey: String { key.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -170,7 +206,9 @@ struct OnboardingView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             footer
         }
-        .frame(width: Self.size.width, height: Self.size.height)
+        // As tall as the window, which takes each step's own height (`stepSize`).
+        .frame(width: Self.size.width)
+        .frame(maxHeight: .infinity)
         .background { StepsWash() }
         .ignoresSafeArea()
     }
@@ -252,6 +290,7 @@ struct OnboardingView: View {
         controller.triesOnDevice = false
         triesOnDevice = false
         withAnimation(Motion.reduced ? nil : Motion.emphasized) { step = next }
+        resize(Self.size(for: next, needsPermissions: needsPermissions))
     }
 }
 

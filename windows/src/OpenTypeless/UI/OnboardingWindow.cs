@@ -151,8 +151,9 @@ public sealed class OnboardingWindow : Window
             presenter.IsMaximizable = false;
             presenter.IsMinimizable = false;
         }
-        // 640 × 620, shorter on a screen whose work area can't hold it (every step scrolls; the footer stays).
-        WindowHelpers.SizeToWorkArea(this, Hwnd, 640, 620, 640, MinimumHeight);
+        // 640 wide and the step's height (StepHeight), shorter on a screen whose work area can't hold it (every step
+        // scrolls; the footer stays).
+        WindowHelpers.SizeToWorkArea(this, Hwnd, 640, StepHeight(), 640, MinimumHeight);
 
         var titleBar = new Grid { Height = 40, Background = new SolidColorBrush(Colors.Transparent) };
         var root = new Grid
@@ -220,7 +221,36 @@ public sealed class OnboardingWindow : Window
         _controller.TriesOnDevice = _triesOnDevice = false;
         _step = step;
         if (step == OnboardingStep.TryIt) _tryStarted = DateTimeOffset.Now;
+        FitStep();
         Render(animated: true);
+    }
+
+    /// <summary>
+    /// The step's height in DIPs (4.5: every step was 620, the lower half of most of them empty): 480, the provider step
+    /// 620, the try step 88 taller while it lists the microphone. As macOS' <c>OnboardingView.size(for:)</c>, 40 more for
+    /// the title bar.
+    /// </summary>
+    private double StepHeight() => _step switch
+    {
+        OnboardingStep.Provider => 620,
+        OnboardingStep.TryIt => _permissionMissing || !Permissions.MicrophoneGranted ? 568 : 480,
+        _ => 480,
+    };
+
+    /// <summary>
+    /// The window to the step's height, its top edge where it was so the titles stay put; never taller than the work area,
+    /// and moved up where it would reach past its foot.
+    /// </summary>
+    private void FitStep()
+    {
+        var area = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary).WorkArea;
+        var scale = WindowHelpers.Scale(Hwnd);
+        var height = (int)Math.Round(Math.Max(MinimumHeight * scale, Math.Min(StepHeight() * scale, area.Height)));
+        if (height == AppWindow.Size.Height) return;
+        AppWindow.Resize(new SizeInt32(AppWindow.Size.Width, height));
+        var position = AppWindow.Position;
+        var top = Math.Max(area.Y, Math.Min(position.Y, area.Y + area.Height - height));
+        if (top != position.Y) AppWindow.Move(new PointInt32(position.X, top));
     }
 
     private void Render(bool animated)

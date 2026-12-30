@@ -10151,10 +10151,10 @@ extension Translations {
   "Custom modes": {
     "ja": "カスタムモード",
     "ko": "사용자 모드",
-    "es": "Modos personalizados",
-    "pt": "Modos personalizados",
+    "es": "Modos propios",
+    "pt": "Modos próprios",
     "ru": "Свои режимы",
-    "fr": "Modes personnalisés",
+    "fr": "Modes perso",
     "de": "Eigene Modi"
   },
   "Mode": {

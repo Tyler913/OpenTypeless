@@ -1560,8 +1560,8 @@ struct RowSwitch: View {
     }
 }
 
-/// The system switch as a key window draws it (macOS 26's small switch, measured: a 44 × 18 track, a 26 × 20 knob): on in
-/// the accent. Off-screen pictures only (`RowSwitch`).
+/// The system switch as a key window draws it: on in the accent, the round knob inside the track (1pt inset), AppKit's
+/// proportions (38 × 22 track, 20 knob at the small size). Off-screen pictures only (`RowSwitch`).
 struct KeyWindowSwitchStyle: ToggleStyle {
     let size: ControlSize
 
@@ -1574,17 +1574,20 @@ struct KeyWindowSwitchStyle: ToggleStyle {
     }
 
     func makeBody(configuration: Configuration) -> some View {
-        let track = CGSize(width: 44 * scale, height: 18 * scale)
-        let knob = CGSize(width: 26 * scale, height: 20 * scale)
+        // 4.6: the knob had been taller than the track and stuck out past it in light mode.
+        let track = CGSize(width: 38 * scale, height: 22 * scale)
+        let inset: CGFloat = 1
+        let knob = track.height - 2 * inset
         let on = configuration.isOn
         return ZStack(alignment: on ? .trailing : .leading) {
-            Capsule().fill(on ? Sheet.accent : Sheet.switchOff).frame(width: track.width, height: track.height)
-            Capsule()
+            Capsule().fill(on ? Sheet.accent : Sheet.switchOff)
+            Circle()
                 .fill(Color.white)
-                .shadow(color: Color.black.opacity(0.18), radius: 1, y: 0.5)
-                .frame(width: knob.width, height: knob.height)
+                .shadow(color: Color.black.opacity(0.18), radius: 0.5, y: 0.5)
+                .frame(width: knob, height: knob)
+                .padding(inset)
         }
-        .frame(width: track.width, height: knob.height)
+        .frame(width: track.width, height: track.height)
         .contentShape(Rectangle())
         .onTapGesture { configuration.isOn.toggle() }
         .accessibilityElement()

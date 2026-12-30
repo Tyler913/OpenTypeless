@@ -649,7 +649,7 @@ private struct PanelCleanUpRow: View {
                 segment(option)
             }
         }
-        .background(ControlSurface())
+        .background(ControlSurface(fill: Sheet.segmentTrack))
         .clipShape(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).strokeBorder(Sheet.panelBorder, lineWidth: 1))
     }

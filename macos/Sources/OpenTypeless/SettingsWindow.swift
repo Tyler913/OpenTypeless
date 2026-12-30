@@ -477,7 +477,7 @@ struct PlaceHead: View {
                 self.tab(tab, needsAttention: attention.contains(tab))
             }
         }
-        .background(ControlSurface())
+        .background(ControlSurface(fill: Sheet.segmentTrack))
         .clipShape(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).strokeBorder(Sheet.panelBorder, lineWidth: 1))
         .fixedSize()
@@ -588,7 +588,7 @@ struct SettingsSidebar: View {
         return HStack(spacing: Space.s) {
             Image(systemName: place.symbol)
                 .font(.icon(IconSize.medium))
-                // The chosen row's ink (`SelectedRowInk`): white on the accent, as the text.
+                // The chosen row's ink (`SelectedRowInk`), as the text.
                 .foregroundStyle(isCurrent ? AnyShapeStyle(HierarchicalShapeStyle.primary) : AnyShapeStyle(Sheet.secondary))
                 .frame(width: IconSize.large, height: IconSize.large)
                 .accessibilityHidden(true)
@@ -605,10 +605,12 @@ struct SettingsSidebar: View {
         .padding(.vertical, Space.xs)
         // The snapshots' sidebar.txt (WO-103): where the last place's row ends.
         .background { if UISnapshots.active && place == SettingsPlace.allCases.last { SidebarProbe(part: .lastRow) } }
-        .modifier(SelectedRowInk(isSelected: isCurrent, accent: true))
+        // 4.6: the soft selection in ink, as the system's sidebar draws it while the list doesn't have the focus (4.5's accent
+        // fill was one blue block too many).
+        .modifier(SelectedRowInk(isSelected: isCurrent))
         .modifier(ClickOnShownPage(isShown: isCurrent) { navigation.clickedShownPage() })
         .listItemTint(.monochrome)
-        .listRowBackground(SidebarSelection(isSelected: isCurrent, accent: true))
+        .listRowBackground(SidebarSelection(isSelected: isCurrent))
         .tag(place)
     }
 

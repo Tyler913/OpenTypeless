@@ -792,7 +792,7 @@ public sealed class PopoverWindow : Window
                 Padding = new Thickness(0),
                 HorizontalAlignment = HorizontalAlignment.Stretch,
                 CornerRadius = new CornerRadius(0),
-                // 4.5: the chosen strength in the accent, as the settings' segments.
+                // 4.6: the chosen strength a neutral raised fill, as the settings' segments.
                 Background = on ? Sheet.ChosenBrush : new SolidColorBrush(Microsoft.UI.Colors.Transparent),
                 BorderThickness = new Thickness(0),
                 Foreground = on ? Sheet.OnChosenBrush : Ui.Secondary,
@@ -814,7 +814,7 @@ public sealed class PopoverWindow : Window
             CornerRadius = new CornerRadius(Sheet.ControlRadius),
             BorderBrush = Sheet.PanelBorderBrush,
             BorderThickness = new Thickness(1),
-            Background = Sheet.ControlFillBrush,
+            Background = Sheet.SegmentTrackBrush,
             Child = row,
         };
         return new BesideOrUnderPanel

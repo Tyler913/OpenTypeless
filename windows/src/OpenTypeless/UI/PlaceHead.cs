@@ -75,7 +75,7 @@ internal sealed class PlaceHead : UserControl
             CornerRadius = new CornerRadius(Sheet.ControlRadius),
             BorderBrush = Sheet.PanelBorderBrush,
             BorderThickness = new Thickness(1),
-            Background = Sheet.ControlFillBrush,
+            Background = Sheet.SegmentTrackBrush,
             VerticalAlignment = VerticalAlignment.Center,
             Child = row,
         };
@@ -117,7 +117,7 @@ internal sealed class PlaceHead : UserControl
         foreach (var (page, (tab, text, dot)) in _tabs)
         {
             var chosen = page == _chosen;
-            // 4.5: the chosen tab in the accent, as a segmented control's chosen segment.
+            // 4.6: the chosen tab a neutral raised fill, as a segmented control's chosen segment.
             tab.Background = chosen ? Sheet.ChosenBrush : new SolidColorBrush(Microsoft.UI.Colors.Transparent);
             text.Foreground = chosen ? Sheet.OnChosenBrush : Sheet.SecondaryBrush;
             string[] status = [.. chosen ? new[] { L("已选择", "Selected") } : [],

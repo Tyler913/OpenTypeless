@@ -246,6 +246,9 @@ public static class Sheet
     /// <summary>An "off" switch: a neutral track and knob.</summary>
     public static readonly (uint Light, uint Dark) SwitchOff = (0xDCDCD9, 0x3A3A3A); // token: sheet.switchOff
     public static readonly (uint Light, uint Dark) SwitchOffKnob = (0xFFFFFF, 0x9A9A9A); // token: sheet.switchOffKnob
+    /// <summary>A segmented control (4.6): a neutral track, the chosen segment a raised neutral fill (was the accent).</summary>
+    public static readonly (uint Light, uint Dark) SegmentTrack = (0xE9E9E7, 0x2A2A2A); // token: sheet.segmentTrack
+    public static readonly (uint Light, uint Dark) SegmentThumb = (0xFFFFFF, 0x4A4A4A); // token: sheet.segmentThumb
 
     /// <summary>The page's column: centred, at most this wide, <see cref="Padding"/> in from the content area's sides.</summary>
     public const double ColumnMax = 960; // metric: sheet.columnMax
@@ -296,12 +299,13 @@ public static class Sheet
     public static Brush PanelBrush => Brand.Theme("SheetPanelBrush", "CardBackgroundFillColorDefaultBrush");
     public static Brush PanelBorderBrush => Brand.Theme("SheetPanelBorderBrush", "CardStrokeColorDefaultBrush");
     /// <summary>
-    /// 4.5: the chosen segment of the app's segmented controls (<c>SegmentedChoice</c>, the place's tabs, the panel's strengths)
-    /// filled with the user's accent, its words on it in the system's text-on-accent; a text link in the accent's text colour.
-    /// The system's own brushes, so high contrast keeps its colours. macOS: <c>ChosenSegment</c>, <c>Sheet.link</c>.
+    /// The app's segmented controls (<c>SegmentedChoice</c>, the place's tabs, the panel's strengths): 4.6, a neutral track and
+    /// the chosen segment a raised neutral fill in ink (4.5's accent fill was one blue block too many). High contrast keeps
+    /// the system's highlight. A text link in the accent's text colour. macOS: <c>ChosenSegment</c>, <c>Sheet.link</c>.
     /// </summary>
-    public static Brush ChosenBrush => Palette.Theme("AccentFillColorDefaultBrush");
-    public static Brush OnChosenBrush => Palette.Theme("TextOnAccentFillColorPrimaryBrush");
+    public static Brush SegmentTrackBrush => Brand.Theme("SheetSegmentTrackBrush", "ControlFillColorDefaultBrush");
+    public static Brush ChosenBrush => Brand.HighContrast ? Palette.Theme("AccentFillColorDefaultBrush") : Brand.Theme("SheetSegmentThumbBrush");
+    public static Brush OnChosenBrush => Brand.HighContrast ? Palette.Theme("TextOnAccentFillColorPrimaryBrush") : PrimaryBrush;
     public static Brush LinkBrush => Palette.Theme("AccentTextFillColorPrimaryBrush");
 
     /// <summary>

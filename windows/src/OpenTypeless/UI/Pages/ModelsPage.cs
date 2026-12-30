@@ -1185,7 +1185,7 @@ internal sealed class SegmentedChoice : UserControl
             CornerRadius = new CornerRadius(Sheet.ControlRadius),
             BorderBrush = Sheet.PanelBorderBrush,
             BorderThickness = new Thickness(1),
-            Background = Sheet.ControlFillBrush,
+            Background = Sheet.SegmentTrackBrush,
             VerticalAlignment = VerticalAlignment.Center,
             Child = row,
         };
@@ -1201,7 +1201,7 @@ internal sealed class SegmentedChoice : UserControl
         {
             var segment = _segments[i];
             var chosen = i == _selected;
-            // 4.5: the chosen one in the accent.
+            // 4.6: the chosen one a neutral raised fill.
             segment.Background = chosen ? Sheet.ChosenBrush : new SolidColorBrush(Microsoft.UI.Colors.Transparent);
             segment.Foreground = chosen ? Sheet.OnChosenBrush : Ui.Secondary;
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetItemStatus(segment, chosen ? L("已选择", "Selected") : "");

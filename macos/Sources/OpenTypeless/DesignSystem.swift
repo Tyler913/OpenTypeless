@@ -191,6 +191,9 @@ enum Sheet {
     /// An "off" switch: a neutral track and knob.
     static let switchOff = Color.dynamic(light: 0xDCDCD9, dark: 0x3A3A3A) // token: sheet.switchOff
     static let switchOffKnob = Color.dynamic(light: 0xFFFFFF, dark: 0x9A9A9A) // token: sheet.switchOffKnob
+    /// A segmented control (4.6): a neutral track, the chosen segment a raised neutral fill, as AppKit's (was the accent).
+    static let segmentTrack = Color.dynamic(light: 0xE9E9E7, dark: 0x2A2A2A) // token: sheet.segmentTrack
+    static let segmentThumb = Color.dynamic(light: 0xFFFFFF, dark: 0x4A4A4A) // token: sheet.segmentThumb
 
     /// The page's column: centred, at most this wide, `padding` in from the detail area's sides.
     static let columnMax: CGFloat = 960 // metric: sheet.columnMax
@@ -1523,18 +1526,16 @@ enum SelectionAccent {
     }
 }
 
-/// The face of a segment of the app's own segmented controls (`SheetSegmented`, the place's tabs, the panel's strengths):
-/// 4.5: the chosen one filled with the user's accent, its words white, while the window is key, as AppKit's selected
-/// segment; the soft fill in ink while it isn't. The others in the secondary colour.
+/// The face of a segment of the app's own segmented controls (`SheetSegmented`, the place's tabs, the panel's strengths), on
+/// their `segmentTrack`: 4.6, the chosen one the neutral raised fill in ink, as AppKit's segmented control (4.5's accent fill
+/// was one blue block too many). The others in the secondary colour.
 struct ChosenSegment: ViewModifier {
     let chosen: Bool
-    @Environment(\.controlActiveState) private var activeState
 
     func body(content: Content) -> some View {
-        let accent = chosen && SelectionAccent.shows(true, activeState)
         content
-            .foregroundStyle(chosen ? (accent ? Sheet.onAccent : Sheet.primary) : Sheet.secondary)
-            .background { if chosen { Rectangle().fill(accent ? Sheet.accent : Brand.selection) } }
+            .foregroundStyle(chosen ? Sheet.primary : Sheet.secondary)
+            .background { if chosen { Rectangle().fill(Sheet.segmentThumb) } }
     }
 }
 

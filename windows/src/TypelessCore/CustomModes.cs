@@ -211,12 +211,12 @@ public static class CustomModes
     public static string RedoFailure(string modeName, bool isFile, PolishFallback? fallback, bool timedOut = false, bool ownModel = false) =>
         isFile && timedOut
             ? ownModel
-                ? L($"“{modeName}”回答得太慢——请重试，或给它换一个更快的模型",
+                ? L($"“{modeName}”回答得太慢，请重试，或给它换一个更快的模型",
                     $"“{modeName}” took too long to answer — try again, or choose a faster model for it")
-                : L($"“{modeName}”回答得太慢——请重试，或换一个更快的整理模型",
+                : L($"“{modeName}”回答得太慢，请重试，或换一个更快的整理模型",
                     $"“{modeName}” took too long to answer — try again, or choose a faster clean-up model")
         : isFile && fallback == PolishFallback.Truncated
-            ? L($"“{modeName}”的结果太长，一次请求写不完——长文件最适合用做总结的模式",
+            ? L($"“{modeName}”的结果太长，一次请求写不完。长文件适合用做总结的模式",
                 $"“{modeName}”'s answer was too long for one request — a mode that summarises works best on a long file")
             : L($"未能运行“{modeName}”，记录没有改动", $"Couldn't run “{modeName}” — the entry is unchanged");
 

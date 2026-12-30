@@ -675,9 +675,8 @@ public sealed class HomePage : PageBase
     /// </summary>
     private Border ActivityCard(UsageLedger ledger, (int Current, int Longest) streaks, UsageTotals all, UsageTotals today, UsageTotals month, int wpm)
     {
-        var streak = Ui.Text(StreakLine(streaks), TextRole.Caption, Ui.Secondary);
-        streak.TextWrapping = TextWrapping.WrapWholeWords;
-        streak.TextAlignment = TextAlignment.Right;
+        // 4.1: no streak beside the title; a count of days in a row read like a game.
+        var streak = new TextBlock();
 
         var rows = new Grid();
         void Add(FrameworkElement row, bool ruled = true)
@@ -704,10 +703,11 @@ public sealed class HomePage : PageBase
 
         var speed = all.SpeakingWordsPerMinute;
         string speedLine;
-        if (speed is { } v)
+        if (speed is not null)
         {
-            var ratio = LocalNumbers.Current.Decimal(v / wpm, 1);
-            speedLine = L($"是打字的 {ratio} 倍", $"{ratio}× your typing speed");
+            // This month's speed (4.1: "1.5× your typing speed" read like a sales line).
+            var m = month.SpeakingWordsPerMinute is { } mv ? UsageFormat.Count((long)Math.Round(mv, MidpointRounding.AwayFromZero)) : null;
+            speedLine = m is null ? "" : L($"本月 {m}", $"{m} this month");
         }
         else
         {
@@ -721,7 +721,7 @@ public sealed class HomePage : PageBase
                    UsageFormat.Count(all.Dictations), L($"本月 {UsageFormat.Count(month.Dictations)}", $"{UsageFormat.Count(month.Dictations)} this month")));
 
         Add(Spend(today, month, all));
-        return PanelCard(L("活跃度", "Activity"), streak, rows);
+        return PanelCard(L("使用记录", "Activity"), streak, rows);
     }
 
     /// <summary>A figure's row: what it is over its line in secondary, the figure at the end, its unit small beside it.</summary>
@@ -1199,7 +1199,7 @@ public sealed class HomePage : PageBase
         var title = L("教一个你自己的模式", "Teach a mode");
         var line = L("告诉它怎么改写你的话，比如“写成回复邮件”，再给它一个按键。",
                      "Say how to rewrite your words, such as “reply as an email”, and give it a key of its own.");
-        var icon = Ui.Icon(Glyphs.Sparkle, IconSize.Large, PageHue.Brush(SettingsPage.Modes));
+        var icon = Ui.Icon(Glyphs.Compose, IconSize.Large, Sheet.SecondaryBrush);
         icon.VerticalAlignment = VerticalAlignment.Center;
         var words = new StackPanel
         {
@@ -1903,7 +1903,7 @@ internal sealed class ActivityHeatmap : UserControl
         // for the keyboard (the grid can't take focus), in the grid's empty top-left corner over the weekday labels,
         // shown while the pointer is over the grid like a row's "?".
         var summary = Summary(ActivitySummary.Of(columns));
-        var help = new HelpTip(summary + "\n" + L("颜色越浓，那天听写得越多", "The stronger the color, the more you dictated that day"), L("活跃度", "Activity"))
+        var help = new HelpTip(summary + "\n" + L("颜色越浓，那天听写得越多", "The stronger the color, the more you dictated that day"), L("使用记录", "Activity"))
         {
             Revealed = _pointerInside,
             HorizontalAlignment = HorizontalAlignment.Left,
@@ -1958,10 +1958,10 @@ internal sealed class ActivityHeatmap : UserControl
         var days = UsageFormat.Count(summary.Days);
         var text = (summary.Dictations, summary.Days) switch
         {
-            (0, _) => L($"活跃度，最近 {weeks} 周：还没有听写", $"Activity, last {weeks} weeks: no dictations yet"),
-            (1, _) => L($"活跃度，最近 {weeks} 周：1 天，1 次听写", $"Activity, last {weeks} weeks: 1 dictation on 1 day"),
-            (_, 1) => L($"活跃度，最近 {weeks} 周：1 天，{total} 次听写", $"Activity, last {weeks} weeks: {total} dictations on 1 day"),
-            _ => L($"活跃度，最近 {weeks} 周：{days} 天，{total} 次听写", $"Activity, last {weeks} weeks: {total} dictations on {days} days"),
+            (0, _) => L($"使用记录，最近 {weeks} 周：还没有听写", $"Activity, last {weeks} weeks: no dictations yet"),
+            (1, _) => L($"使用记录，最近 {weeks} 周：1 天，1 次听写", $"Activity, last {weeks} weeks: 1 dictation on 1 day"),
+            (_, 1) => L($"使用记录，最近 {weeks} 周：1 天，{total} 次听写", $"Activity, last {weeks} weeks: {total} dictations on 1 day"),
+            _ => L($"使用记录，最近 {weeks} 周：{days} 天，{total} 次听写", $"Activity, last {weeks} weeks: {total} dictations on {days} days"),
         };
         if (summary.BusiestWeekday is { } weekday)
         {

@@ -495,6 +495,6 @@ internal static class ModeIconGlyphs
         ModeIcon.Formal => Glyphs.Briefcase,
         ModeIcon.Prompt => Glyphs.Prompt,
         ModeIcon.Code => Glyphs.Code,
-        _ => Glyphs.Sparkle,
+        _ => Glyphs.Compose,
     };
 }

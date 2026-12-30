@@ -450,7 +450,7 @@ internal sealed class TryIt : UserControl
             : !UISnapshots.Active && (Said != shown.Said || (_selected is { } box && Lines(box) != shown.Selected));
         _got.Foreground = stale || _answer.Length == 0 ? Sheet.SecondaryBrush : Sheet.PrimaryBrush;
         if (!_isResult) return;
-        _stage.Line = stale ? L("之后有改动——请再试一次", "Changed since — try again") : shown.Line;
+        _stage.Line = stale ? L("改过了，再试一次", "Changed since — try again") : shown.Line;
         if (_use is null) return;
         var refusal = ModeExamples.Refusal(Example, Mode?.Examples);
         _use.IsEnabled = refusal is null;

@@ -143,10 +143,9 @@ enum HueGlyph {
     }
 
     /// A page's glyph colour: its hue in Light mode, the lifted hue in Dark mode; ink for Home.
-    static func color(_ page: SettingsPage) -> Color {
-        guard let hue = PageHue.hex(page) else { return Brand.ink }
-        return Color.dynamic(light: hue, dark: dark(hue))
-    }
+    /// 4.1: ink for every page. The menu-bar panel tinted each mode's glyph in its own colour, and a rainbow of icons was
+    /// one of the first things that made the app look generated.
+    static func color(_ page: SettingsPage) -> Color { Brand.ink }
 }
 
 /// The surfaces of the settings window (round 9, macOS only): the detail area is `canvas`, every card `card` with a

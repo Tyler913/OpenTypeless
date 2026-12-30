@@ -1848,10 +1848,10 @@ private struct HistoryDetail: View {
             }
         }
         // The custom mode it ran (WO-125), by the name it had then.
-        if record.isCustom, let mode = record.customModeName { chips.append((mode, "sparkles", nil)) }
+        if record.isCustom, let mode = record.customModeName { chips.append((mode, "square.and.pencil", nil)) }
         if let profile = record.profileName { chips.append((profile, "app.badge", nil)) }
         if let kind = record.recommendation.flatMap(AppCategory.init(rawValue:)) {
-            chips.append((L("推荐设置：\(kind.strength.displayName)", "Recommended: \(kind.strength.displayName)"), "wand.and.stars", nil))
+            chips.append((L("推荐设置：\(kind.strength.displayName)", "Recommended: \(kind.strength.displayName)"), "slider.horizontal.3", nil))
         }
         // Recognised on this Mac while the network was down: Re-transcribe asks the provider again.
         if record.onDeviceChunks?.isEmpty == false { chips.append((L("设备端识别（离线）", "On-device (offline)"), "wifi.slash", nil)) }

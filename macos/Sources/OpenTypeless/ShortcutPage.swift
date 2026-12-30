@@ -1369,7 +1369,7 @@ struct ShortcutPage: View {
         case .openScratchpad: return "note.text"
         case .undoLastInsertion: return "arrow.uturn.backward"
         case .ask: return "questionmark.bubble"
-        case .customMode1, .customMode2, .customMode3, .customMode4, .customMode5, .customMode6: return "sparkles"
+        case .customMode1, .customMode2, .customMode3, .customMode4, .customMode5, .customMode6: return "square.and.pencil"
         }
     }
 

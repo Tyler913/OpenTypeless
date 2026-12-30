@@ -179,7 +179,7 @@ struct MenuPopoverView: View {
         if count == 0 {
             newModeLine
         } else if rows.isEmpty {
-            PanelModeTile(title: title, caption: L("在「模式」里设置", "Set in Modes"), symbol: "sparkles", page: .modes,
+            PanelModeTile(title: title, caption: L("在「模式」里设置", "Set in Modes"), symbol: "square.and.pencil", page: .modes,
                           isOn: false, switches: false) {
                 openLanded(Self.yourModesAnchor)
             }
@@ -650,7 +650,7 @@ private struct PanelCleanUpRow: View {
 
     private var name: some View {
         HStack(spacing: Space.s) {
-            Image(systemName: "sparkles")
+            Image(systemName: "square.and.pencil")
                 .font(.icon(IconSize.medium))
                 .foregroundStyle(HueGlyph.color(.you))
                 .frame(width: RowMetrics.iconSide)
@@ -786,7 +786,7 @@ private struct YourModesList: View {
         VStack(alignment: .leading, spacing: Space.xs) {
             Button { self.open(nil) } label: {
                 HStack(spacing: Space.s) {
-                    Image(systemName: "sparkles")
+                    Image(systemName: "square.and.pencil")
                         .font(.icon(IconSize.medium))
                         .foregroundStyle(HueGlyph.color(.modes))
                         .frame(width: RowMetrics.iconSide)

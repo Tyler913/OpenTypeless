@@ -1279,7 +1279,7 @@ public sealed class ShortcutPage : PageBase
         // back is the font's own, and macOS's arrow.uturn.backward's shape.
         ShortcutAction.UndoLastInsertion => Glyphs.Enter,
         ShortcutAction.Ask => Glyphs.Help,
-        _ when action.CustomSlot() is not null => Glyphs.Sparkle,
+        _ when action.CustomSlot() is not null => Glyphs.Compose,
         _ => Glyphs.Page,
     };
 

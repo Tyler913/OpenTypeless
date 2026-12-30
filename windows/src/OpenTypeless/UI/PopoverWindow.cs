@@ -750,7 +750,7 @@ public sealed class PopoverWindow : Window
         else if (listed.Count == 0)
         {
             var countTile = ModeTile(yoursTitle, L("在「模式」里设置", "Set in Modes"),
-                                     Glyphs.Sparkle, SettingsPage.Modes, false, toggles: false);
+                                     Glyphs.Compose, SettingsPage.Modes, false, toggles: false);
             countTile.Click += (_, _) =>
             {
                 Dismiss();
@@ -809,9 +809,9 @@ public sealed class PopoverWindow : Window
     private FrameworkElement CleanUpRow()
     {
         var theme = Brand.ThemeOf(_root);
-        var hue = Brand.HighContrast || PageHue.Rgb(SettingsPage.You) is not { } rgb
-            ? PageHue.Brush(SettingsPage.You) : new SolidColorBrush(Brand.Rgb(Hue.Glyph(rgb, theme)));
-        var icon = Ui.Icon(Glyphs.Sparkle, IconSize.Medium, hue);
+        // 4.1: the panel's glyphs in ink, not a colour per page (a rainbow of tinted icons looked generated).
+        var hue = Brand.HighContrast ? PageHue.Brush(SettingsPage.You) : new SolidColorBrush(Brand.Rgb(theme == ElementTheme.Dark ? Brand.Ink.Dark : Brand.Ink.Light));
+        var icon = Ui.Icon(Glyphs.Compose, IconSize.Medium, hue);
         icon.VerticalAlignment = VerticalAlignment.Center;
         var title = L("整理", "Clean-up");
         var name = new StackPanel
@@ -910,11 +910,12 @@ public sealed class PopoverWindow : Window
     private FrameworkElement YourModesList(string title, List<CustomMode> listed)
     {
         var theme = Brand.ThemeOf(_root);
-        var hueColor = Brand.HighContrast || PageHue.Rgb(SettingsPage.Modes) is not { } rgb ? (Windows.UI.Color?)null : Brand.Rgb(Hue.Glyph(rgb, theme));
+        // 4.1: ink, not the page's hue (a colour per mode looked generated).
+        var hueColor = Brand.HighContrast ? (Windows.UI.Color?)null : Brand.Rgb(theme == ElementTheme.Dark ? Brand.Ink.Dark : Brand.Ink.Light);
         var hue = hueColor is { } shade ? new SolidColorBrush(shade) : PageHue.Brush(SettingsPage.Modes);
         var stack = new StackPanel { Spacing = Space.XS, Padding = new Thickness(Space.XS) };
 
-        var icon = Ui.Icon(Glyphs.Sparkle, IconSize.Medium, hue);
+        var icon = Ui.Icon(Glyphs.Compose, IconSize.Medium, hue);
         icon.VerticalAlignment = VerticalAlignment.Center;
         var heading = Ui.Text(title, TextRole.Body);
         heading.TextTrimming = TextTrimming.CharacterEllipsis;
@@ -1101,7 +1102,8 @@ public sealed class PopoverWindow : Window
     private Button ModeTile(string title, string caption, string glyph, SettingsPage page, bool isOn, bool toggles = true, string? whole = null)
     {
         var theme = Brand.ThemeOf(_root);
-        var hueColor = Brand.HighContrast || PageHue.Rgb(page) is not { } rgb ? (Windows.UI.Color?)null : Brand.Rgb(Hue.Glyph(rgb, theme));
+        // 4.1: ink, not the page's hue (a colour per mode looked generated).
+        var hueColor = Brand.HighContrast ? (Windows.UI.Color?)null : Brand.Rgb(theme == ElementTheme.Dark ? Brand.Ink.Dark : Brand.Ink.Light);
         var hue = hueColor is { } shade ? new SolidColorBrush(shade) : PageHue.Brush(page);
         var icon = Ui.Icon(glyph, IconSize.Medium, hue, filled: isOn);
         icon.VerticalAlignment = VerticalAlignment.Center;

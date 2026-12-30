@@ -404,66 +404,13 @@ internal class Stage : UserControl
 }
 
 /// <summary>
-/// The voice colour's wash (<see cref="Brand.StageTint"/>), from the top-left corner of the stage and of Home's band: in Light a
-/// linear wash, 40 % of it halfway and clear at 60 % of the width (round 9b: one long ramp stepped in visible diagonal bands); in
-/// Dark a round glow at 12 %, clear 45 % of the width out from the corner (a linear wash over the dark card read as an
-/// olive-brown film). High contrast keeps the card's plain fill. As macOS' <c>StageWash</c>.
+/// Where the amber wash used to be (4.1: a warm gradient on every hero card made the app look generated). An empty, clear
+/// layer, so the places that stacked the wash under their content need no change. As macOS' <c>StageWash</c>.
 /// </summary>
 internal static class StageWash
 {
-    /// <summary>The Dark glow's opacity, and how far out it reaches as a share of the width.</summary>
-    private const double GlowOpacity = 0.12;
-    private const double GlowReach = 0.45;
-
-    /// <summary>The wash, its corners <paramref name="corner"/> (inside the card's 1 px border), following the theme.</summary>
-    public static Border Make(double corner)
-    {
-        var wash = new Border { IsHitTestVisible = false, CornerRadius = new CornerRadius(Math.Max(0, corner)) };
-        void Round(double width, double height)
-        {
-            // A round glow: its radius is a share of the width, so its height is set to the same length.
-            if (width > 0 && height > 0 && wash.Background is RadialGradientBrush glow) glow.RadiusY = GlowReach * width / height;
-        }
-        void Paint()
-        {
-            wash.Background = Brand.HighContrast ? null : Brand.ThemeOf(wash) == ElementTheme.Dark ? Glow() : Ramp();
-            Round(wash.ActualWidth, wash.ActualHeight);
-        }
-        wash.SizeChanged += (_, e) => Round(e.NewSize.Width, e.NewSize.Height);
-        wash.Loaded += (_, _) => Paint();
-        wash.ActualThemeChanged += (_, _) => Paint();
-        return wash;
-    }
-
-    private static RadialGradientBrush Glow()
-    {
-        var glow = new RadialGradientBrush
-        {
-            Center = new Windows.Foundation.Point(0, 0),
-            GradientOrigin = new Windows.Foundation.Point(0, 0),
-            RadiusX = GlowReach,
-            RadiusY = GlowReach,
-        };
-        glow.GradientStops.Add(new GradientStop { Color = Brand.Rgb(Brand.StageTint.Dark, GlowOpacity), Offset = 0 });
-        glow.GradientStops.Add(new GradientStop { Color = Brand.Rgb(Brand.StageTint.Dark, 0), Offset = 1 });
-        return glow;
-    }
-
-    private static LinearGradientBrush Ramp()
-    {
-        var (tint, opacity) = (Brand.StageTint.Light, Brand.StageTint.LightOpacity);
-        return new LinearGradientBrush
-        {
-            StartPoint = new Windows.Foundation.Point(0, 0),
-            EndPoint = new Windows.Foundation.Point(0.6, 0.5),
-            GradientStops =
-            {
-                new GradientStop { Color = Brand.Rgb(tint, opacity), Offset = 0 },
-                new GradientStop { Color = Brand.Rgb(tint, opacity * 0.4), Offset = 0.5 },
-                new GradientStop { Color = Brand.Rgb(tint, 0), Offset = 1 },
-            },
-        };
-    }
+    public static Border Make(double corner) =>
+        new() { IsHitTestVisible = false, CornerRadius = new CornerRadius(Math.Max(0, corner)) };
 }
 
 /// <summary>

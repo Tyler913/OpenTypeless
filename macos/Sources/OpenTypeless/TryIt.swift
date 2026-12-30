@@ -282,7 +282,7 @@ struct ModeStage: View {
     /// Under a result: what ran, or that something changed since.
     private var line: String? {
         guard let shown = trial.shown else { return nil }
-        return isStale ? L("之后有改动——请再试一次", "Changed since — try again") : Self.line(shown)
+        return isStale ? L("改过了，再试一次", "Changed since — try again") : Self.line(shown)
     }
 
     /// WO-205: what the capsule would say after a dictation.

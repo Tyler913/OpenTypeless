@@ -303,7 +303,7 @@ public sealed class AppsPage : PageBase
         // A website's globe (WO-209): its own icon would have to be fetched.
         FrameworkElement fallback = profile.Site != null
             ? ProviderMark.GlyphTile(Glyphs.Globe, IconSide)
-            : Monogram.Make(Monogram.Letters(profile.Name), Monogram.Hue(profile.Name), IconSide);
+            : ProviderMark.GlyphTile(Glyphs.AllApps, IconSide); // 4.8: a generic app mark, not a 9 px letter
         var icon = new Grid { Width = IconSide, Height = IconSide, VerticalAlignment = VerticalAlignment.Center, Children = { fallback } };
         if (profile.Site == null) _ = AppProfileFold.ShowIcon(icon, fallback, profile.App, IconSide);
         summary = Ui.Text(AppProfileFold.Summary(profile, _settings.CustomModes), TextRole.Detail, Sheet.SecondaryBrush);

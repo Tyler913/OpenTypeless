@@ -337,8 +337,8 @@ private struct AppProfileRow: View {
                     } else if let icon {
                         Image(nsImage: icon).resizable().frame(width: AppRowMetrics.iconSide, height: AppRowMetrics.iconSide)
                     } else {
-                        Monogram(letters: Monogram.letters(profile.name), hue: Monogram.hue(for: profile.name),
-                                 size: AppRowMetrics.iconSide)
+                        // 4.8: a generic app mark until (or unless) the real icon is found; a 9 pt letter read as a glitch.
+                        GlyphMark(symbol: "app", size: AppRowMetrics.iconSide)
                     }
                 }
                 .accessibilityHidden(true)

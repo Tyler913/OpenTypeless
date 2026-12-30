@@ -917,8 +917,8 @@ private struct PanelSwitchRow: View {
     var switches = true
     /// The tooltip, where the row says less.
     var help: String? = nil
-    /// Whether it has the leading check column (the Custom modes count row, a heading, has none).
-    var checks = true
+    /// Whether it has the leading check column (4.8b: the switch rows have none, their value says it; one left edge).
+    var checks = false
     let action: () -> Void
 
     var body: some View {

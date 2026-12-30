@@ -1036,9 +1036,9 @@ public sealed class PopoverWindow : Window
     /// or the keys. A switch that's on has a check in the leading column in ink. Narrator reads the title,
     /// then On or Off (or, for an action, its keys).
     /// </summary>
-    private static Button ModeRow(string title, string value, bool isOn, bool toggles = true, string? help = null, bool checks = true)
+    private static Button ModeRow(string title, string value, bool isOn, bool toggles = true, string? help = null, bool checks = false)
     {
-        // 4.8: the check in a leading column, as a menu's (round 10 judge); the value stays right-aligned. As on macOS.
+        // 4.8b: switch rows have no check column (their value says On or Off), so the panel keeps one left edge. As on macOS.
         var grid = ListRowGrid(checks);
         var first = 0;
         if (checks)

@@ -258,7 +258,7 @@ struct ModelsPage: View {
                                            cleanUpModelHelp),
                     fills: isEven) {
             // The strength's one home is Dictate's page (WO-194): here its value, on a button that lands there (WO-181).
-            CardRow(icon: "sparkles", title: L("整理强度", "Strength"), help: StrengthText.help) {
+            CardRow(icon: "square.and.pencil", title: L("整理强度", "Strength"), help: StrengthText.help) {
                 SetElsewhere(title: L("整理强度", "Strength"), value: settings.polishStrength.displayName, place: UiLines.strengthHome) {
                     self.navigation.land(on: UiLines.strengthAnchor,
                                          returningTo: SettingsAnchor(page: .ai, section: Self.cleanUpTitle, row: L("整理强度", "Strength")))

@@ -285,7 +285,7 @@ enum HomeMode: CaseIterable {
         case .translate: return "character.bubble"
         case .editSelection: return "text.cursor"
         case .livePreview: return "text.bubble"
-        case .learnStyle: return "wand.and.stars"
+        case .learnStyle: return "slider.horizontal.3"
         }
     }
 }

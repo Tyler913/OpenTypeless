@@ -331,18 +331,9 @@ private struct StepHeader: View {
 
 // MARK: - The wash behind the steps
 
-/// Behind every step (round 9, "Ember Stage"): the stage's amber wash (`stage.tint`) at the top, clear by 45 % of the way
-/// down. The mark's watermark that stood behind the top-right is gone (round 9b judge, must-fix 1): with the steps centred
-/// in a 520-pt column no size or place of it cleared the title, the tagline and the hints, and without the caret's colour
-/// its bars read as grey blobs. Step 1's tile already shows the mark.
+/// Behind every step: nothing (4.1). The amber wash at the top went with Home's, for a plain window.
 private struct StepsWash: View {
-    var body: some View {
-        LinearGradient(stops: [Gradient.Stop(color: Brand.stageTint, location: 0),
-                               Gradient.Stop(color: Brand.stageTint.opacity(0), location: 0.45)],
-                       startPoint: .top, endPoint: .bottom)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
-    }
+    var body: some View { Color.clear.allowsHitTesting(false).accessibilityHidden(true) }
 }
 
 // MARK: - Welcome
@@ -370,12 +361,6 @@ private struct WelcomeStep: View {
                 .padding(.top, Space.s)
             BeforeAfterCard()
                 .padding(.top, Space.xxxl)
-            HStack(spacing: Space.s) {
-                MetaChip(text: L("按住说话", "Hold to talk"), symbol: "mic")
-                MetaChip(text: UiLines.aiCleanUp, symbol: "sparkles")
-                MetaChip(text: UiLines.openSourceShort, symbol: "chevron.left.forwardslash.chevron.right")
-            }
-            .padding(.top, Space.xl)
             Spacer(minLength: Space.l)
         }
         .padding(.horizontal, StepFrame.side)
@@ -967,7 +952,7 @@ private struct DoneStep: View {
                     HStack(spacing: Space.xs) {
                         Image(systemName: ModeRowMetrics.symbol(mode))
                             .font(.icon(IconSize.small))
-                            .foregroundStyle(PageHue.color(mode.page))
+                            .foregroundStyle(Sheet.secondary)
                             .accessibilityHidden(true)
                         Text(mode.title).textStyle(.caption).lineLimit(1).fitProbe(mode.title, .caption)
                     }
@@ -988,9 +973,9 @@ private struct DoneStep: View {
             Text("·").textStyle(.caption).foregroundStyle(Sheet.secondary).accessibilityHidden(true)
             Button(action: openYourModes) {
                 HStack(spacing: Space.xs) {
-                    Image(systemName: "sparkles")
+                    Image(systemName: "square.and.pencil")
                         .font(.icon(IconSize.small))
-                        .foregroundStyle(PageHue.color(.modes))
+                        .foregroundStyle(Sheet.secondary)
                         .accessibilityHidden(true)
                     Text(title).textStyle(.caption).lineLimit(1).fitProbe(title, .caption)
                 }

@@ -323,15 +323,6 @@
     "fr": "{0} mots/min",
     "de": "{0} Wörter/Min."
   },
-  "{0}× your typing speed": {
-    "ja": "タイピングの {0} 倍",
-    "ko": "타이핑의 {0}배",
-    "es": "{0}× tu velocidad al teclear",
-    "pt": "{0}× sua velocidade de digitação",
-    "ru": "{0}× скорости набора",
-    "fr": "{0}× votre vitesse de frappe",
-    "de": "{0}× so schnell wie Tippen"
-  },
   "Dictate a little to see it": {
     "ja": "少し話すと表示されます",
     "ko": "조금 말하면 표시됩니다",
@@ -358,15 +349,6 @@
     "ru": "Рекордная серия: {0} дн.",
     "fr": "Record : {0} jours d’affilée",
     "de": "Längste Serie: {0} Tage"
-  },
-  "longest {0} days": {
-    "ja": "最長 {0} 日",
-    "ko": "최장 {0}일",
-    "es": "récord: {0} días",
-    "pt": "recorde: {0} dias",
-    "ru": "рекорд: {0} дн.",
-    "fr": "record : {0} jours",
-    "de": "längste: {0} Tage"
   },
   "The stronger the colour, the more you dictated.": {
     "ja": "色が濃いほど、たくさん話した日です。",

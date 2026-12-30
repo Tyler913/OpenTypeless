@@ -168,7 +168,7 @@ extension ShortcutAction {
         case .openScratchpad: return "square.and.pencil"
         case .undoLastInsertion: return "arrow.uturn.backward"
         case .ask: return "questionmark.bubble"
-        case .customMode1, .customMode2, .customMode3, .customMode4, .customMode5, .customMode6: return "sparkles"
+        case .customMode1, .customMode2, .customMode3, .customMode4, .customMode5, .customMode6: return "square.and.pencil"
         }
     }
 }

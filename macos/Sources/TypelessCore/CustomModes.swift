@@ -173,13 +173,13 @@ public enum CustomModes {
                                    ownModel: Bool = false) -> String {
         if isFile, timedOut {
             return ownModel
-                ? L("“\(modeName)”回答得太慢——请重试，或给它换一个更快的模型",
+                ? L("“\(modeName)”回答得太慢，请重试，或给它换一个更快的模型",
                     "“\(modeName)” took too long to answer — try again, or choose a faster model for it")
-                : L("“\(modeName)”回答得太慢——请重试，或换一个更快的整理模型",
+                : L("“\(modeName)”回答得太慢，请重试，或换一个更快的整理模型",
                     "“\(modeName)” took too long to answer — try again, or choose a faster clean-up model")
         }
         if isFile, fallback == .truncated {
-            return L("“\(modeName)”的结果太长，一次请求写不完——长文件最适合用做总结的模式",
+            return L("“\(modeName)”的结果太长，一次请求写不完。长文件适合用做总结的模式",
                      "“\(modeName)”'s answer was too long for one request — a mode that summarises works best on a long file")
         }
         return L("未能运行“\(modeName)”，记录没有改动", "Couldn't run “\(modeName)” — the entry is unchanged")

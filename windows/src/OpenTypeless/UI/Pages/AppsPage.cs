@@ -300,7 +300,7 @@ public sealed class AppsPage : PageBase
         section.Body.Add(new CardRow
         {
             // The rows under it say what each kind gets, so the switch needs no line of its own (WO-34).
-            Glyph = Glyphs.Wand, Title = L("常用应用的推荐设置", "Recommended settings for common apps"),
+            Glyph = Glyphs.Options, Title = L("常用应用的推荐设置", "Recommended settings for common apps"),
             Help = L("下面这些常用应用自动用推荐的整理强度。只改整理强度，不会自动按回车，也不改说话语言；文字整理关闭时不起作用。给某个应用添加配置并设了整理强度，就按你的配置来。",
                      "These common apps get the recommended clean-up strength. Only the strength changes, never Enter or the spoken language, and nothing while clean-up is off. An app's own profile with a strength set wins."),
             Trailing = toggle,

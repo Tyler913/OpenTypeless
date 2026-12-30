@@ -50,7 +50,7 @@ extension ModeIcon {
         case .formal: return "briefcase"
         case .prompt: return "text.bubble"
         case .code: return "chevron.left.forwardslash.chevron.right"
-        case .own: return "sparkles"
+        case .own: return "square.and.pencil"
         }
     }
 }

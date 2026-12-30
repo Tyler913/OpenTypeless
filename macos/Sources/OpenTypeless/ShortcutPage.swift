@@ -696,9 +696,9 @@ struct ShortcutPage: View {
                     .textStyle(.sectionLabel)
                     .foregroundStyle(Sheet.secondary)
                     .accessibilityAddTraits(.isHeader)
-                HelpTip(text: L("自定义模式按指令改写原话：按住它的按键说话，松开后结果插入到光标处。指令会和原话一起发给整理模型。",
-                                "A custom mode rewrites what was said as its instruction asks: hold its key and speak, and the result goes in at the cursor. The instruction is sent with what was said to the clean-up model."),
-                        topic: name)
+                    // 4.5: the explanation as the header's tooltip, not a "?".
+                    .help(L("自定义模式按指令改写原话：按住它的按键说话，松开后结果插入到光标处。指令会和原话一起发给整理模型。",
+                            "A custom mode rewrites what was said as its instruction asks: hold its key and speak, and the result goes in at the cursor. The instruction is sent with what was said to the clean-up model."))
                 Spacer(minLength: 0)
                 if count > 0 {
                     Text(verbatim: "\(count) / \(CustomModes.limit)")

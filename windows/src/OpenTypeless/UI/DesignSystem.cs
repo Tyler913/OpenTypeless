@@ -295,6 +295,14 @@ public static class Sheet
     /// <summary>A section's panel and its edge (3.0); in high contrast the system's card brushes.</summary>
     public static Brush PanelBrush => Brand.Theme("SheetPanelBrush", "CardBackgroundFillColorDefaultBrush");
     public static Brush PanelBorderBrush => Brand.Theme("SheetPanelBorderBrush", "CardStrokeColorDefaultBrush");
+    /// <summary>
+    /// 4.5: the chosen segment of the app's segmented controls (<c>SegmentedChoice</c>, the place's tabs, the panel's strengths)
+    /// filled with the user's accent, its words on it in the system's text-on-accent; a text link in the accent's text colour.
+    /// The system's own brushes, so high contrast keeps its colours. macOS: <c>ChosenSegment</c>, <c>Sheet.link</c>.
+    /// </summary>
+    public static Brush ChosenBrush => Palette.Theme("AccentFillColorDefaultBrush");
+    public static Brush OnChosenBrush => Palette.Theme("TextOnAccentFillColorPrimaryBrush");
+    public static Brush LinkBrush => Palette.Theme("AccentTextFillColorPrimaryBrush");
 
     /// <summary>
     /// The system controls' own brushes re-keyed to the sheet's (WinUI's lightweight styling), for a sheet page's
@@ -401,7 +409,8 @@ public static class Sheet
     /// </summary>
     public static Button Link(string text, Action click)
     {
-        var label = Ui.Text(text, TextRole.Detail, SecondaryBrush);
+        // 4.5: in the accent's text colour (was the quiet secondary), as the system's links.
+        var label = Ui.Text(text, TextRole.Detail, LinkBrush);
         var button = new Button
         {
             Content = label,
@@ -606,7 +615,7 @@ public enum TextRole
     Title2,
     /// <summary>24 px regular Display: the one hero figure of Home's stage band (4.4: was 32 semibold).</summary>
     Hero,
-    /// <summary>20 px regular Display: a figure beside its row (Home's activity rows, 4.4).</summary>
+    /// <summary>17 px regular Display: a figure under its label (Home's 2 × 2 figures; 4.5: was 20 beside its row).</summary>
     Stat,
     /// <summary>16 px semibold: a card's title (<see cref="Card.Feature"/>), a provider's or an app's name.</summary>
     Title3,
@@ -1011,7 +1020,7 @@ public static class Ui
             TextRole.Hero => 24, // metric: text.hero
             TextRole.Display => 40, // metric: text.display
             TextRole.Title => 22, // metric: text.title
-            TextRole.Stat => 20, // metric: text.stat
+            TextRole.Stat => 17, // metric: text.stat
             TextRole.Title2 => 20, // metric: text.title2
             TextRole.Title3 => 16, // metric: text.title3
             TextRole.Headline or TextRole.Body => 14, // metric: text.headline, text.body
@@ -1661,7 +1670,41 @@ public sealed class CardSection : UserControl
 
     public string Title { get => _title.Label.Text; set => _title.Label.Text = value; }
 
-    public string? Help { get => _title.Help; set => _title.Help = value; }
+    /// <summary>
+    /// What the section is, as the title's tooltip, or behind a "?" where <see cref="HelpIcon"/> (4.5: a "?" on every
+    /// section read as generated; it stays only where a term needs explaining). As macOS' <c>SectionTitle</c>.
+    /// </summary>
+    public string? Help
+    {
+        get => _help;
+        set
+        {
+            _help = value;
+            ShowHelp();
+        }
+    }
+
+    /// <summary>The help behind a "?" rather than as the title's tooltip.</summary>
+    public bool HelpIcon
+    {
+        get => _helpIcon;
+        set
+        {
+            _helpIcon = value;
+            ShowHelp();
+        }
+    }
+
+    private string? _help;
+    private bool _helpIcon;
+
+    private void ShowHelp()
+    {
+        var text = string.IsNullOrEmpty(_help) ? null : _help;
+        _title.Help = _helpIcon ? text : null;
+        ToolTipService.SetToolTip(_title.Label, _helpIcon ? null : text);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(_title.Label, _helpIcon ? "" : text ?? "");
+    }
 
     public string? Footer
     {

@@ -66,18 +66,13 @@ struct MissingKeysBanner: View {
     var body: some View {
         let ids = self.ids
         if !ids.isEmpty {
-            let shape = RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous)
-            let color = ids.allSatisfy { checks[$0] == .works } ? Sheet.accent : Brand.warning
+            // 4.5: inline, as the system's own notes: the triangle and the words on the page, no box or coloured edge.
             ViewThatFits(in: .horizontal) {
                 rows(ids)
                 stacked(ids)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, Space.m)
-            .padding(.vertical, Space.s)
-            // The panel's fill, so the field reads as one.
-            .background(shape.fill(Sheet.panel))
-            .overlay(shape.strokeBorder(color.opacity(0.45), lineWidth: 1).allowsHitTesting(false))
+            .padding(.vertical, Space.xs)
             .onAppear { focusForLanding() }
             .onChange(of: landing?.serial) { focusForLanding() }
             .onChange(of: focused) { old, _ in

@@ -356,15 +356,6 @@ extension Translations {
     "fr": "Record : {0} jours d’affilée",
     "de": "Längste Serie: {0} Tage"
   },
-  "Darker means more dictation.": {
-    "ja": "色が濃いほど、たくさん話した日です。",
-    "ko": "색이 진할수록 많이 말한 날입니다.",
-    "es": "Cuanto más intenso el color, más dictaste.",
-    "pt": "Quanto mais forte a cor, mais você ditou.",
-    "ru": "Чем насыщеннее цвет, тем больше вы диктовали.",
-    "fr": "Plus la couleur est soutenue, plus vous avez dicté.",
-    "de": "Je kräftiger die Farbe, desto mehr hast du diktiert."
-  },
   "Spend": {
     "ja": "費用",
     "ko": "비용",
@@ -616,6 +607,15 @@ extension Translations {
     "ru": "Нет API-ключа для {0}",
     "fr": "Aucune clé API pour {0}",
     "de": "Kein API-Schlüssel für {0}"
+  },
+  "No {0} key": {
+    "ja": "{0} のキー未設定",
+    "ko": "{0} 키 없음",
+    "es": "Sin clave de {0}",
+    "pt": "Sem chave da {0}",
+    "ru": "Нет ключа {0}",
+    "fr": "Pas de clé {0}",
+    "de": "Kein {0}-Schlüssel"
   },
   "Accessibility permission needed": {
     "ja": "アクセシビリティの許可が必要です",
@@ -9356,24 +9356,6 @@ extension Translations {
     "fr": "Intensité du nettoyage",
     "de": "Stärke der Bereinigung"
   },
-  "{0} clean-up": {
-    "ja": "整形：{0}",
-    "ko": "다듬기: {0}",
-    "es": "Limpieza: {0}",
-    "pt": "Limpeza: {0}",
-    "ru": "Очистка: {0}",
-    "fr": "Nettoyage : {0}",
-    "de": "Bereinigung: {0}"
-  },
-  "No clean-up": {
-    "ja": "整形なし",
-    "ko": "다듬지 않음",
-    "es": "Sin limpieza",
-    "pt": "Sem limpeza",
-    "ru": "Без очистки",
-    "fr": "Sans nettoyage",
-    "de": "Keine Bereinigung"
-  },
   "Not used while clean-up is off": {
     "ja": "整形がオフの間は使いません",
     "ko": "다듬기가 꺼져 있으면 쓰지 않습니다",
@@ -9544,24 +9526,6 @@ extension Translations {
     "ru": "Бета",
     "fr": "Bêta",
     "de": "Beta"
-  },
-  "More:": {
-    "ja": "ほかにも：",
-    "ko": "더 보기:",
-    "es": "Más:",
-    "pt": "Mais:",
-    "ru": "Ещё:",
-    "fr": "Plus :",
-    "de": "Mehr:"
-  },
-  "Set them up in Modes ›": {
-    "ja": "「モード」で設定 ›",
-    "ko": "「모드」에서 설정 ›",
-    "es": "Configúralos en Modos ›",
-    "pt": "Configure em Modos ›",
-    "ru": "Настройте в «Режимах» ›",
-    "fr": "À régler dans Modes ›",
-    "de": "In Modi einrichten ›"
   },
   "Translate uses this key. Pick another": {
     "ja": "「翻訳」もこのキーを使っています — 別のキーを選んでください",
@@ -11408,15 +11372,6 @@ extension Translations {
     "fr": "Une minute de plus, environ quatre.",
     "de": "Eine Minute länger, also etwa sieben."
   },
-  "Answers above the capsule": {
-    "ja": "カプセルの上に答えを表示",
-    "ko": "캡슐 위에 답변 표시",
-    "es": "Responde sobre la cápsula",
-    "pt": "Responde acima da cápsula",
-    "ru": "Ответ над капсулой",
-    "fr": "Répond au-dessus de la capsule",
-    "de": "Antwortet über der Kapsel"
-  },
   "Recent questions": {
     "ja": "最近の質問",
     "ko": "최근 질문",
@@ -11524,15 +11479,6 @@ extension Translations {
     "ru": "Клавиши",
     "fr": "Touches",
     "de": "Tasten"
-  },
-  "Say how to change it": {
-    "ja": "どう直すかを話す",
-    "ko": "어떻게 바꿀지 말하기",
-    "es": "Di cómo cambiarlo",
-    "pt": "Diga como mudar",
-    "ru": "Скажите, что изменить",
-    "fr": "Dites comment le changer",
-    "de": "Sag, was sich ändern soll"
   },
   "The result shows here.": {
     "ja": "試すと、ここに結果が表示されます。",
@@ -11785,6 +11731,15 @@ extension Translations {
     "ru": "клод → Claude, get hub → GitHub",
     "fr": "cloud → Claude, get hub → GitHub",
     "de": "cloud → Claude, get hub → GitHub"
+  },
+  "Ask, Translate and Edit selection each have their own key: set them up in [Modes](guide://modes), or [make your own](guide://your-modes).": {
+    "ja": "質問する、翻訳、選択範囲を編集にはそれぞれ専用のキーがあります。[モード](guide://modes)で設定するか、[自分のモードを作成](guide://your-modes)できます。",
+    "ko": "질문하기, 번역, 선택 영역 편집에는 각각 전용 키가 있습니다. [모드](guide://modes)에서 설정하거나 [나만의 모드를 만들](guide://your-modes) 수 있습니다.",
+    "es": "Preguntar, Traducir y Editar selección tienen cada uno su tecla: configúralos en [Modos](guide://modes) o [crea los tuyos](guide://your-modes).",
+    "pt": "Perguntar, Traduzir e Editar seleção têm cada um a sua tecla: configure-os em [Modos](guide://modes) ou [crie os seus](guide://your-modes).",
+    "ru": "У режимов «Спросить», «Перевод» и «Правка выделения» свои клавиши: настройте их в разделе [Режимы](guide://modes) или [создайте свои](guide://your-modes).",
+    "fr": "Demander, Traduire et Modifier la sélection ont chacun leur touche : réglez-les dans [Modes](guide://modes) ou [créez les vôtres](guide://your-modes).",
+    "de": "Fragen, Übersetzen und Auswahl bearbeiten haben je eine eigene Taste: richte sie unter [Modi](guide://modes) ein oder [erstelle eigene](guide://your-modes)."
   }
 }
 

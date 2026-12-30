@@ -273,7 +273,8 @@ internal sealed class ModeEditor : UserControl
         _digitKeys.Visibility = place is null ? Visibility.Collapsed : Visibility.Visible;
         if (place is not { } digit) return;
         var caps = _settings.Hotkey.DigitCaps(digit);
-        if (!_digitCaps.SequenceEqual(caps)) _digitKeys.Child = new Chord(_digitCaps = caps);
+        // 4.5: the keys as text in one field, no key caps.
+        if (!_digitCaps.SequenceEqual(caps)) _digitKeys.Child = ShortcutPage.KeysField(_digitCaps = caps);
         _digitCard.Help = DigitHelp(string.Join(" + ", caps));
         if (_digits.IsOn != _settings.ModeDigits) _digits.IsOn = _settings.ModeDigits;
         _digitKeys.Opacity = _settings.ModeDigits ? 1 : 0.5;

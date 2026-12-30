@@ -1,11 +1,11 @@
 import Foundation
 
-/// Home as 4.0 draws it (WO-218): Recent beside Activity and its four figures, the grid of weeks in that card, and the strip of
-/// modes at the page's foot. The same as Windows (`HomeLayout`), with shared cases in `testdata/home-page-cases.json`.
+/// Home as 4.0 draws it (WO-218): Recent beside Activity, its four figures in a 2 × 2 grid (4.5), and the strip of modes at
+/// the page's foot. The same as Windows (`HomeLayout`), with shared cases in `testdata/home-page-cases.json`.
 public enum HomeLayout {
     /// Between the page's cards, across and down.
     public static let gap: Double = 16
-    /// Activity's card beside Recent, whatever the page's width: 16 weeks and a line of figures.
+    /// Activity's card beside Recent, whatever the page's width: two figures across.
     public static let activityWidth: Double = 340
     /// The narrowest page with the two beside each other; under it Activity stands under Recent, as wide as the page.
     public static let sideBySideFrom: Double = 720
@@ -30,26 +30,13 @@ public enum HomeLayout {
         return Columns(recent: width - gap - activityWidth, activity: activityWidth, sideBySide: true)
     }
 
-    // The grid of weeks
+    // The figures
 
-    /// The weekday names' column, the gap after it included.
-    public static let labelWidth: Double = 28
-    /// The least weeks shown, what the card beside Recent has room for, and the most.
-    public static let weeks = 16
-    public static let mostWeeks = 53
-    /// The largest a day's square gets: a wider card shows more weeks instead (4.4: small days, was 16).
-    public static let mostSquare: Double = 10
-    /// Between two squares, as in `RowFit`.
-    public static var squareGap: Double { RowFit.activityGap }
-
-    /// How many weeks a grid `width` wide shows, and a day's square with which they fill it.
-    public static func activity(width: Double) -> (weeks: Int, square: Double) {
-        let room = max(0, width - labelWidth)
-        let fits = Int(((room + squareGap) / (mostSquare + squareGap)).rounded(.up))
-        let weeks = min(mostWeeks, max(Self.weeks, fits))
-        let square = (room - squareGap * Double(weeks - 1)) / Double(weeks)
-        return (weeks, max(4, min(mostSquare, square)))
-    }
+    /// Words, speed, dictations and spend as a 2 × 2 grid, a label over each value, at their own height from the card's top
+    /// (4.5: no grid of weeks; the 30-day bars say the trend).
+    public static let figureColumns = 2
+    /// Between two figures, across and down.
+    public static let figureGap: Double = 16
 
     // The strip of modes
 
@@ -76,6 +63,22 @@ public enum HomeLayout {
         let lines = (modes + most - 1) / most
         let perRow = (modes + lines - 1) / lines
         return Strip(perRow: perRow, cell: width / Double(perRow))
+    }
+}
+
+/// "Hold Fn and speak" (Home, the menu-bar panel): the sentence round the shortcut's keys, one plain space either side of
+/// them, none where both sides are CJK ("按住右 Alt 说话"); the key's weight alone marks it (4.5: a gap of `Space.s` beside
+/// it read as a double space). The same as Windows (`HoldLine`).
+public enum HoldLine {
+    public static func parts(lead: String, keys: [String], tail: String) -> (lead: String, key: String, tail: String) {
+        let key = keys.joined(separator: " ")
+        return (lead + gap(lead.last, key.first), key, gap(key.last, tail.first) + tail)
+    }
+
+    private static func gap(_ before: Character?, _ after: Character?) -> String {
+        guard let before, let after, !before.isWhitespace, !after.isWhitespace else { return "" }
+        func cjk(_ c: Character) -> Bool { c.unicodeScalars.first.map { RowFit.isIdeographic($0.value) } ?? false }
+        return cjk(before) && cjk(after) ? "" : " "
     }
 }
 

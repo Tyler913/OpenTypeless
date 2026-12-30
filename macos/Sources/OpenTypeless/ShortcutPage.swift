@@ -509,7 +509,8 @@ struct ShortcutPage: View {
             Divider()
             Button(L("录制快捷键", "Record shortcut")) { recordHotkey() }
         } label: {
-            KeyCaps(caps: hotkey.keyCaps)
+            // 4.5: the keys as plain text ("Fn", "⌥Space"), as System Settings' shortcut fields, no key caps.
+            Text(ShortcutText.of(hotkey.keyCaps)).textStyle(.body).lineLimit(1)
         }
         .menuStyle(.button)
         .buttonStyle(SheetButtonStyle(popUp: true))
@@ -655,19 +656,10 @@ struct ShortcutPage: View {
     private var builtInRows: some View {
         ForEach(ModePick.builtInModes, id: \.self) { mode in
             let row = ModePick.builtIn(mode)
-            ModeListRow(symbol: ModeRowMetrics.symbol(mode), title: mode.title, line: line(of: mode), key: key(of: mode),
+            // 4.5: the name and its value at the end, no caption under it.
+            ModeListRow(symbol: ModeRowMetrics.symbol(mode), title: mode.title, key: key(of: mode),
                         isChosen: shown == row) { self.click(row) }
                 .id(row)
-        }
-    }
-
-    private func line(of mode: HomeMode) -> String? {
-        switch mode {
-        case .dictate: return strengthLine
-        case .ask: return L("答案显示在胶囊上方", "Answers above the capsule")
-        case .editSelection: return L("说出怎么改", "Say how to change it")
-        case .translate: return "→ " + translationTarget
-        case .livePreview, .learnStyle: return nil
         }
     }
 
@@ -684,13 +676,6 @@ struct ShortcutPage: View {
         }
     }
 
-    /// Dictate's line: "Standard clean-up".
-    private var strengthLine: String {
-        guard settings.polishStrength != .off else { return L("不整理", "No clean-up") }
-        let strength = settings.polishStrength.displayName
-        return L("整理：\(strength)", "\(strength) clean-up")
-    }
-
     // MARK: The speaker's own modes (WO-125)
 
     /// "Your modes" and how many of the six there are, with the help WO-125 wrote; with none, what a mode is in a sentence.
@@ -698,16 +683,22 @@ struct ShortcutPage: View {
     private var yourModesHeading: some View {
         let count = settings.customModes.count
         let name = L("自定义模式", "Custom modes")
-        let landing = navigation.landing.flatMap { $0.anchor.section == HomeMode.sectionTitle && $0.anchor.row == name ? $0 : nil }
+        // 4.5: a landing here scrolls to it but draws no fill: a plain header, no bar behind it.
+        let landing = navigation.landing.flatMap { found -> SettingsLanding? in
+            guard found.anchor.section == HomeMode.sectionTitle, found.anchor.row == name else { return nil }
+            var quiet = found
+            quiet.lit = false
+            return quiet
+        }
         return VStack(alignment: .leading, spacing: Space.xs) {
             HStack(alignment: .firstTextBaseline, spacing: Space.xs) {
                 Text(name)
                     .textStyle(.sectionLabel)
                     .foregroundStyle(Sheet.secondary)
                     .accessibilityAddTraits(.isHeader)
-                HelpTip(text: L("自定义模式按指令改写原话：按住它的按键说话，松开后结果插入到光标处。指令会和原话一起发给整理模型。",
-                                "A custom mode rewrites what was said as its instruction asks: hold its key and speak, and the result goes in at the cursor. The instruction is sent with what was said to the clean-up model."),
-                        topic: name)
+                    // 4.5: the explanation as the header's tooltip, not a "?".
+                    .help(L("自定义模式按指令改写原话：按住它的按键说话，松开后结果插入到光标处。指令会和原话一起发给整理模型。",
+                            "A custom mode rewrites what was said as its instruction asks: hold its key and speak, and the result goes in at the cursor. The instruction is sent with what was said to the clean-up model."))
                 Spacer(minLength: 0)
                 if count > 0 {
                     Text(verbatim: "\(count) / \(CustomModes.limit)")
@@ -746,7 +737,7 @@ struct ShortcutPage: View {
         let place = drag?.place(among: count)
         let isDragged = drag?.id == mode.id
         let actions = self.moves(of: mode) + [duplicate(mode)]
-        return ModeListRow(symbol: ModeIcon.of(mode).symbol, title: mode.name, line: ModeList.line(of: mode), key: ownKey(of: mode),
+        return ModeListRow(symbol: ModeIcon.of(mode).symbol, title: mode.name, key: ownKey(of: mode),
                            isChosen: shown == row) { self.click(row) }
             .contextMenu {
                 ForEach(actions) { action in
@@ -1019,7 +1010,7 @@ struct ShortcutPage: View {
                 Button(L("清除快捷键", "Clear shortcut")) { settings.setShortcut(nil, for: .ask) }
             }
         } label: {
-            if let shortcut { KeyCaps(caps: shortcut.keyCaps) } else { Text(value) }
+            Text(shortcut.map { ShortcutText.of($0.keyCaps) } ?? value).lineLimit(1)
         }
         .menuStyle(.button)
         .buttonStyle(SheetButtonStyle(popUp: true))
@@ -1286,16 +1277,6 @@ struct ShortcutPage: View {
     /// The language translations go into as `TranslationTarget` takes it: a listed one's code, or the name typed for another.
     private var translationLanguageID: String {
         settings.translationLanguage == AppSettings.otherTranslationLanguage ? settings.translationOtherLanguage : settings.translationLanguage
-    }
-
-    /// The language translations go into, in the app's language (WO-111: "→ Englisch", as the panel says it); another
-    /// language by the name typed for it.
-    private var translationTarget: String {
-        if settings.translationLanguage == AppSettings.otherTranslationLanguage {
-            let name = settings.translationOtherLanguage.trimmingCharacters(in: .whitespaces)
-            return name.isEmpty ? L("其他…", "Other…") : name
-        }
-        return TranslationLanguage(rawValue: settings.translationLanguage)?.localizedName() ?? settings.translationLanguage
     }
 
     /// An action and its shortcut (Raycast's and Superwhisper's recorders): the keys as a chip, or a dim "Not set"; a
@@ -1664,16 +1645,17 @@ private struct ShortcutChip: View {
                 if recording {
                     Text(L("请按下新的快捷键…", "Press the new shortcut…")).textStyle(.detail).lineLimit(1)
                 } else if let caps {
-                    KeyCaps(caps: caps)
+                    // 4.5: one field with the keys as text ("⌃⌥1"), as System Settings' recorder, no key caps.
+                    Text(ShortcutText.of(caps)).textStyle(.body).foregroundStyle(Sheet.primary).lineLimit(1)
                 } else {
                     Text(L("未设置", "Not set")).textStyle(.body).foregroundStyle(Sheet.secondary)
                 }
             }
-            .padding(.horizontal, recording || unset ? Space.m : Space.xs)
+            .padding(.horizontal, Space.m)
             .frame(height: Sheet.controlHeight)
             .background(shape.fill(unset ? Color.clear : Sheet.controlFill))
             .overlay(
-                shape.strokeBorder(recording ? Brand.voice : unset ? Sheet.hairline : Color.clear,
+                shape.strokeBorder(recording ? Brand.voice : unset ? Sheet.hairline : Sheet.panelBorder,
                                    style: StrokeStyle(lineWidth: 1, dash: unset ? [3, 2] : [CGFloat]()))
             )
             .contentShape(shape)
@@ -1684,6 +1666,37 @@ private struct ShortcutChip: View {
         .help(recording ? L("Esc 取消", "Esc to cancel") : L("录制快捷键", "Record shortcut"))
         .accessibilityLabel(L("录制快捷键", "Record shortcut"))
         .accessibilityValue(caps?.joined(separator: " ") ?? L("未设置", "Not set"))
+    }
+}
+
+/// A shortcut's keys as one plain text, as System Settings writes them (4.5): signs run together ("⌃⌥1"), a key with a name
+/// stands apart from the next ("Fn 1", "⌥ Space").
+enum ShortcutText {
+    static func of(_ caps: [String]) -> String {
+        var text = ""
+        for (index, cap) in caps.enumerated() {
+            if index > 0, cap.count > 1 || caps[index - 1].count > 1 { text += " " }
+            text += cap
+        }
+        return text
+    }
+}
+
+/// The keys as `ShortcutText` in a field's box, for a shortcut shown and not recorded here (a mode's keys while you speak).
+struct ShortcutFace: View {
+    let caps: [String]
+
+    var body: some View {
+        Text(ShortcutText.of(caps))
+            .textStyle(.body)
+            .foregroundStyle(Sheet.primary)
+            .lineLimit(1)
+            .padding(.horizontal, Space.m)
+            .frame(height: Sheet.controlHeight)
+            .background(ControlSurface())
+            .fixedSize()
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(caps.joined(separator: " + "))
     }
 }
 

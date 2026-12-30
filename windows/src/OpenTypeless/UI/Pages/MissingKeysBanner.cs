@@ -67,13 +67,10 @@ internal sealed class MissingKeysBanner : UserControl
     public MissingKeysBanner()
     {
         IsTabStop = false;
+        // 4.5: inline, as the system's own notes: the triangle and the words on the page, no box or coloured edge.
         _border = new Border
         {
-            CornerRadius = new CornerRadius(Sheet.ControlRadius),
-            Padding = new Thickness(Space.M, Space.S, Space.M, Space.S),
-            BorderThickness = new Thickness(1),
-            // The panel's fill, so the field reads as one.
-            Background = Sheet.PanelBrush,
+            Padding = new Thickness(0, Space.XS, 0, Space.XS),
             Child = _rows,
         };
         Content = _border;
@@ -83,7 +80,6 @@ internal sealed class MissingKeysBanner : UserControl
             _width = e.NewSize.Width;
             LayOut();
         };
-        ActualThemeChanged += (_, _) => Paint();
         Refresh();
     }
 
@@ -110,7 +106,6 @@ internal sealed class MissingKeysBanner : UserControl
             _rows.Children.Insert(_lines.IndexOf(line), line);
         }
         Visibility = _lines.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        Paint();
         LayOut();
     }
 
@@ -128,15 +123,6 @@ internal sealed class MissingKeysBanner : UserControl
             AnimationDesired = !Motion.Reduced && !UISnapshots.Active,
         });
         return true;
-    }
-
-    /// <summary>The edge in the warning's colour, or the calm green once every key here works.</summary>
-    private void Paint()
-    {
-        var works = _lines.Count > 0 && _lines.All(line => line.State == State.Works);
-        _border.BorderBrush = (works ? AccentBrush : Brand.WarningBrush) is SolidColorBrush solid
-            ? new SolidColorBrush(solid.Color) { Opacity = 0.45 }
-            : Sheet.HairlineBrush;
     }
 
     private static Brush AccentBrush => Palette.Theme("AccentFillColorDefaultBrush");

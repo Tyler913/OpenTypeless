@@ -5,7 +5,7 @@ import TypelessCore
 // design-tokens: strict (scripts/ci/test_design_tokens.py: text takes a TextStyle, symbols an IconSize)
 // design-spacing: strict (scripts/ci/test_design_tokens.py: padding and spacing on the 4-pt grid, Space)
 
-// Home's cards under the stage (4.0, WO-218): Recent beside Activity with its four figures, and the strip of modes.
+// Home's cards under the stage (4.0, WO-218): Recent beside the four figures, and the strip of modes.
 // Their widths are `HomeLayout`'s, shared with Windows.
 
 // MARK: - The two columns
@@ -63,14 +63,12 @@ private enum HomeCardMetrics {
     static let bottom: CGFloat = 8
     /// A row of Recent: two lines of text and the room round them.
     static let recentRow: CGFloat = 60
-    /// A figure's row under the activity.
-    static let figureRow: CGFloat = 54
 }
 
 /// One of the two cards: its title, what stands at the end of that line, and the content, set in from the card's sides by
 /// each row itself (Recent's take the pointer from edge to edge).
 private struct HomeSection<Trailing: View, Content: View>: View {
-    /// Nil: no title line (4.4: Activity's grid says what it is).
+    /// Nil: no title line (4.4: the figures say what they are).
     let title: String?
     @ViewBuilder var trailing: Trailing
     @ViewBuilder var content: Content
@@ -221,8 +219,8 @@ private struct RecentRow: View {
 
 // MARK: - Activity and the figures
 
-/// The last weeks' activity and under it the four figures, a row each: words, speed, dictations, and the spend of the
-/// chosen time.
+/// The four figures as a plain 2 × 2 grid, each a label over its value (4.5: no grid of weeks, the 30-day bars say the
+/// trend): words, speed, dictations, and the spend of the chosen time. Each figure's own line is its tooltip.
 struct ActivityCard: View {
     @ObservedObject var settings: AppSettings
     let ledger: UsageLedger
@@ -238,44 +236,45 @@ struct ActivityCard: View {
         HomeSection(title: nil) {
             EmptyView()
         } content: {
-            VStack(alignment: .leading, spacing: 0) {
-                ActivityHeatmap(ledger: ledger, today: today)
-                    .padding(.top, Space.xs)
-                    .padding(.bottom, Space.s)
-                FigureRow(title: L("总字数", "Words dictated"), value: UsageFormat.count(all.words),
-                          line: L("本月 \(UsageFormat.count(month.words))", "\(UsageFormat.count(month.words)) this month"))
-                    .help(L("今天 \(UsageFormat.count(todayTotals.words))", "\(UsageFormat.count(todayTotals.words)) today"))
-                speedRow(all)
-                FigureRow(title: L("听写次数", "Dictations"), value: UsageFormat.count(all.dictations),
-                          line: L("今天 \(UsageFormat.count(todayTotals.dictations))",
-                                  "\(UsageFormat.count(todayTotals.dictations)) today"))
-                    .help(L("本月 \(UsageFormat.count(month.dictations))", "\(UsageFormat.count(month.dictations)) this month"))
-                spendRow
+            // Rows at their own height, from the top: the card is as tall as Recent beside it (4.4 stretched them).
+            Grid(alignment: .topLeading, horizontalSpacing: Space.l, verticalSpacing: Space.l) { // HomeLayout.figureGap
+                GridRow {
+                    FigureCell(title: L("总字数", "Words dictated"), value: UsageFormat.count(all.words),
+                               line: L("本月 \(UsageFormat.count(month.words))", "\(UsageFormat.count(month.words)) this month"))
+                    speedCell(all)
+                }
+                GridRow {
+                    FigureCell(title: L("听写次数", "Dictations"), value: UsageFormat.count(all.dictations),
+                               line: L("今天 \(UsageFormat.count(todayTotals.dictations))",
+                                       "\(UsageFormat.count(todayTotals.dictations)) today"))
+                    spendCell
+                }
             }
             .padding(.horizontal, Sheet.panelInset)
+            .padding(.top, Space.m)
+            .frame(maxWidth: .infinity, alignment: .topLeading)
         }
     }
 
-    private func speedRow(_ all: UsageTotals) -> some View {
+    private func speedCell(_ all: UsageTotals) -> some View {
         let value = all.speakingWordsPerMinute.map { L("\(Int($0.rounded())) 字/分钟", "\(Int($0.rounded())) wpm") } ?? "—"
         // This month's speed beside the overall one (4.1: "1.5× your typing speed" read like a sales line).
         let month = ledger.month(today).speakingWordsPerMinute
         let line = all.speakingWordsPerMinute == nil
             ? L("听写几次后显示", "Shows after a few dictations")
             : month.map { L("本月 \(Int($0.rounded()))", "\(Int($0.rounded())) this month") }
-        return FigureRow(title: L("说话速度", "Speaking speed"), value: value, line: line)
+        return FigureCell(title: L("说话速度", "Speaking speed"), value: value, line: line)
     }
 
     /// What it cost in the time chosen, and how that splits; with a monthly limit, how much of it this month has used.
-    private var spendRow: some View {
+    private var spendCell: some View {
         let totals = period.totals(in: ledger, today: today)
         let limit = period == .month ? settings.activeSpendLimit : nil
         let split = limit == nil && totals.cost > 0 ? SpendText.split(totals) : nil
-        return FigureRow(title: L("花费", "Spend"), value: UsageFormat.spend(totals.cost), line: split) {
-            HStack(spacing: Space.xs) {
-                SpendPeriodMenu(period: $period)
-                HelpTip(text: spendHelp, topic: L("花费", "Spend"))
-            }
+        return FigureCell(title: L("花费", "Spend"), value: UsageFormat.spend(totals.cost), line: split) {
+            SpendPeriodMenu(period: $period)
+            // One of the few "?" kept: how a spend is counted isn't obvious.
+            HelpTip(text: spendHelp, topic: L("花费", "Spend"))
         } under: {
             if let limit { LimitBar(spent: totals.cost, limit: limit) }
         }
@@ -315,9 +314,9 @@ enum SpendText {
     }
 }
 
-/// A figure on a line of its own: what it counts with a line under it, and the figure at the end. `accessory` stands after
-/// the title, `under` below the line.
-struct FigureRow<Accessory: View, Under: View>: View {
+/// One of the four figures: what it counts over the figure, `accessory` after the label, `under` below the figure. The
+/// figure's `line` (this month, today) is its tooltip.
+struct FigureCell<Accessory: View, Under: View>: View {
     let title: String
     let value: String
     var line: String? = nil
@@ -325,41 +324,40 @@ struct FigureRow<Accessory: View, Under: View>: View {
     @ViewBuilder var under: Under
 
     var body: some View {
-        VStack(spacing: 0) {
-            SheetHairline()
-            HStack(spacing: Space.m) {
-                VStack(alignment: .leading, spacing: 0) {
-                    HStack(spacing: Space.s) {
-                        Text(title)
-                            .textStyle(.rowTitle)
-                            .foregroundStyle(Sheet.primary)
-                            .lineLimit(1)
-                            .fitProbe(title, .rowTitle)
-                        accessory
-                    }
-                    if let line {
-                        Text(line)
-                            .textStyle(.detail)
-                            .foregroundStyle(Sheet.secondary)
-                            .lineLimit(2)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .fitProbe(line, .detail)
-                    }
-                    under
+        VStack(alignment: .leading, spacing: Space.xs) {
+            // The accessory under the label where the column is too narrow for both (a long period name).
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Space.xs) {
+                    label
+                    accessory
                 }
-                Spacer(minLength: 0)
-                FigureText(value: value, style: .stat)
-                    .fixedSize()
+                VStack(alignment: .leading, spacing: Space.xs) {
+                    label
+                    accessory
+                }
             }
-            .padding(.vertical, Space.s)
-            .frame(maxHeight: .infinity)
+            FigureText(value: value, style: .stat)
+                .fixedSize()
+            under
         }
-        .frame(minHeight: HomeCardMetrics.figureRow)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .contentShape(Rectangle())
+        .help(line ?? "")
         .accessibilityElement(children: Accessory.self == EmptyView.self ? .combine : .contain)
     }
 }
 
-extension FigureRow where Accessory == EmptyView, Under == EmptyView {
+extension FigureCell {
+    fileprivate var label: some View {
+        Text(title)
+            .textStyle(.detail)
+            .foregroundStyle(Sheet.secondary)
+            .lineLimit(1)
+            .fitProbe(title, .detail)
+    }
+}
+
+extension FigureCell where Accessory == EmptyView, Under == EmptyView {
     init(title: String, value: String, line: String? = nil) {
         self.init(title: title, value: value, line: line, accessory: { EmptyView() }, under: { EmptyView() })
     }

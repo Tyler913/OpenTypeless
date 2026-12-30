@@ -491,7 +491,6 @@ struct PlaceHead: View {
             HStack(spacing: Space.xs) {
                 Text(tab.title)
                     .textStyle(.body)
-                    .foregroundStyle(chosen ? Sheet.primary : Sheet.secondary)
                     .lineLimit(1)
                     .fitProbe(tab.title, .body)
                 if needsAttention {
@@ -502,7 +501,7 @@ struct PlaceHead: View {
             }
             .padding(.horizontal, Space.m)
             .frame(height: Sheet.controlHeight)
-            .background { if chosen { Rectangle().fill(Brand.selection) } }
+            .modifier(ChosenSegment(chosen: chosen))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -589,7 +588,8 @@ struct SettingsSidebar: View {
         return HStack(spacing: Space.s) {
             Image(systemName: place.symbol)
                 .font(.icon(IconSize.medium))
-                .foregroundStyle(isCurrent ? Brand.ink : Sheet.secondary)
+                // The chosen row's ink (`SelectedRowInk`): white on the accent, as the text.
+                .foregroundStyle(isCurrent ? AnyShapeStyle(HierarchicalShapeStyle.primary) : AnyShapeStyle(Sheet.secondary))
                 .frame(width: IconSize.large, height: IconSize.large)
                 .accessibilityHidden(true)
             // WO-113: probed, so a name cut at the minimum is in trimmed.txt and clipped.txt.
@@ -605,10 +605,10 @@ struct SettingsSidebar: View {
         .padding(.vertical, Space.xs)
         // The snapshots' sidebar.txt (WO-103): where the last place's row ends.
         .background { if UISnapshots.active && place == SettingsPlace.allCases.last { SidebarProbe(part: .lastRow) } }
-        .modifier(SelectedRowInk(isSelected: isCurrent))
+        .modifier(SelectedRowInk(isSelected: isCurrent, accent: true))
         .modifier(ClickOnShownPage(isShown: isCurrent) { navigation.clickedShownPage() })
         .listItemTint(.monochrome)
-        .listRowBackground(SidebarSelection(isSelected: isCurrent))
+        .listRowBackground(SidebarSelection(isSelected: isCurrent, accent: true))
         .tag(place)
     }
 
@@ -943,29 +943,35 @@ final class SidebarToolbar: NSObject, NSToolbarDelegate {
 }
 
 /// The selected sidebar row's fill, drawn by the app: a rounded rectangle with the inset and height of the system's own
-/// selection (10 pt in from the row's edges, the row's full height), whatever has the keyboard focus: the soft selection,
-/// `Brand.selection` (token `selection.soft`).
+/// selection (10 pt in from the row's edges, the row's full height), whatever has the keyboard focus. 4.5: a place's row
+/// (`accent`) in the user's accent while the window is key, as System Settings' sidebar, the soft selection
+/// (`Brand.selection`, token `selection.soft`) while it isn't; a search result keeps the soft one.
 private struct SidebarSelection: View {
     let isSelected: Bool
+    var accent = false
+    @Environment(\.controlActiveState) private var activeState
 
     /// The system selection's own inset from the row's edges, which the search field lines up with too.
     static let inset: CGFloat = 10
 
     var body: some View {
+        let fill: Color = !isSelected ? .clear : SelectionAccent.shows(accent, activeState) ? Sheet.accent : Brand.selection
         RoundedRectangle(cornerRadius: 8, style: .continuous)
-            .fill(isSelected ? Brand.selection : Color.clear)
+            .fill(fill)
             .padding(.horizontal, Self.inset) // spacing-exempt: the system selection's own inset
     }
 }
 
-/// The selected row's name and symbol in ink, dark in Light mode and light in Dark mode on the soft fill, never the
-/// white the system gives a row on its accent-coloured selection. Other rows keep the sidebar's own colours.
+/// The selected row's name and symbol: white on the accent (4.5, a place's row in a key window), else in ink, dark in
+/// Light mode and light in Dark mode on the soft fill. Other rows keep the sidebar's own colours.
 private struct SelectedRowInk: ViewModifier {
     let isSelected: Bool
+    var accent = false
+    @Environment(\.controlActiveState) private var activeState
 
     @ViewBuilder func body(content: Content) -> some View {
         if isSelected {
-            content.foregroundStyle(Brand.ink)
+            content.foregroundStyle(SelectionAccent.shows(accent, activeState) ? Sheet.onAccent : Brand.ink)
         } else {
             content
         }
@@ -1241,7 +1247,8 @@ struct PageScaffold<Accessory: View, Content: View>: View {
                 .textStyle(.title)
                 .lineLimit(1)
                 .accessibilityAddTraits(.isHeader)
-            if let help { HelpTip(text: help, topic: page.title) }
+                // 4.5: the page's explanation as the title's tooltip, not a "?" beside every title.
+                .help(help ?? "")
             Spacer(minLength: Space.m)
             accessory
         }
@@ -1346,7 +1353,8 @@ struct PageScaffold<Accessory: View, Content: View>: View {
                 .accessibilityAddTraits(.isHeader)
                 // The page's one-line description, as Windows' Narrator reads it with the title (round 9's masthead line).
                 .accessibilityHint(PageHue.subtitle(page))
-            if let help { HelpTip(text: help, topic: page.title) }
+                // 4.5: the page's explanation as the title's tooltip, not a "?" beside every title.
+                .help(help ?? "")
             Spacer(minLength: Space.m)
             accessory
         }

@@ -81,7 +81,8 @@ final class OnboardingWindowController: NSObject, NSWindowDelegate {
     func show() {
         // Marked as soon as it appears, so it never comes back, however this launch ends.
         Onboarding.markShown()
-        let view = OnboardingView(controller: controller, finish: { [weak self] in self?.window?.close() })
+        let view = OnboardingView(controller: controller, finish: { [weak self] in self?.window?.close() },
+                                  resize: { [weak self] size in self?.fit(size) })
         let window = Self.makeWindow(view)
         window.delegate = self
         window.center()
@@ -91,8 +92,9 @@ final class OnboardingWindowController: NSObject, NSWindowDelegate {
     }
 
     static func makeWindow(_ view: OnboardingView) -> NSWindow {
+        let size = view.stepSize
         let window = NSWindow(
-            contentRect: NSRect(origin: .zero, size: OnboardingView.size),
+            contentRect: NSRect(origin: .zero, size: size),
             styleMask: [.titled, .closable, .fullSizeContentView],
             backing: .buffered,
             defer: false
@@ -101,10 +103,23 @@ final class OnboardingWindowController: NSObject, NSWindowDelegate {
         window.titleVisibility = .hidden
         window.title = "OpenTypeless"
         window.isMovableByWindowBackground = true
-        window.contentViewController = NSHostingController(rootView: view)
-        window.setContentSize(OnboardingView.size)
+        let hosting = NSHostingController(rootView: view)
+        // The window sets the size (`fit`), each step's own; the view follows it.
+        hosting.sizingOptions = []
+        window.contentViewController = hosting
+        window.setContentSize(size)
         window.isReleasedWhenClosed = false
         return window
+    }
+
+    /// A step's size (4.5): the window grows or shrinks to it, its top edge where it was, so the titles stay put.
+    private func fit(_ size: NSSize) {
+        guard let window else { return }
+        let content = window.contentRect(forFrameRect: window.frame)
+        var frame = window.frame
+        frame.size.height += size.height - content.height
+        frame.origin.y = window.frame.maxY - frame.height
+        window.setFrame(frame, display: true, animate: !Motion.reduced)
     }
 
     func windowWillClose(_ notification: Notification) {
@@ -115,7 +130,25 @@ final class OnboardingWindowController: NSObject, NSWindowDelegate {
 }
 
 struct OnboardingView: View {
+    /// The tallest step's size, the provider step's: its list, key and models fill it.
     static let size = NSSize(width: 640, height: 580)
+
+    /// Each step's size (4.5: the others were 580 with their lower half empty): 440, the provider step 580, and the try
+    /// step 88 taller while it lists the permissions. Windows: `OnboardingWindow.StepHeight`, 40 more for its title bar.
+    static func size(for step: OnboardingStep, needsPermissions: Bool) -> NSSize {
+        switch step {
+        case .provider: return size
+        case .tryIt: return NSSize(width: size.width, height: needsPermissions ? 528 : 440)
+        case .welcome, .done: return NSSize(width: size.width, height: 440)
+        }
+    }
+
+    /// This step's size, as it is now.
+    var stepSize: NSSize { Self.size(for: step, needsPermissions: needsPermissions) }
+
+    private var needsPermissions: Bool {
+        permissionsMissing || !Permissions.microphoneGranted || !Permissions.accessibilityGranted
+    }
 
     @ObservedObject private var settings = AppSettings.shared
     private let controller: SessionController
@@ -129,13 +162,16 @@ struct OnboardingView: View {
     /// Snapshots only (`onboarding-en-3-permission.png`): the try step as it is while the permissions are missing.
     private let permissionsMissing: Bool
     private let finish: () -> Void
+    /// Asks the window for a step's size.
+    private let resize: (NSSize) -> Void
 
     init(controller: SessionController, step: OnboardingStep = .welcome, permissionsMissing: Bool = false,
-         finish: @escaping () -> Void) {
+         finish: @escaping () -> Void, resize: @escaping (NSSize) -> Void = { _ in }) {
         self.controller = controller
         _step = State(initialValue: step)
         self.permissionsMissing = permissionsMissing
         self.finish = finish
+        self.resize = resize
     }
 
     private var trimmedKey: String { key.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -170,7 +206,9 @@ struct OnboardingView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             footer
         }
-        .frame(width: Self.size.width, height: Self.size.height)
+        // As tall as the window, which takes each step's own height (`stepSize`).
+        .frame(width: Self.size.width)
+        .frame(maxHeight: .infinity)
         .background { StepsWash() }
         .ignoresSafeArea()
     }
@@ -252,6 +290,7 @@ struct OnboardingView: View {
         controller.triesOnDevice = false
         triesOnDevice = false
         withAnimation(Motion.reduced ? nil : Motion.emphasized) { step = next }
+        resize(Self.size(for: next, needsPermissions: needsPermissions))
     }
 }
 
@@ -580,8 +619,8 @@ private struct ModelSummary: View {
 // MARK: - Try it
 
 /// The first dictation (WO-183): what stands in its way first, a missing permission, then either the way to a key (with
-/// none, a key and a box would invite someone to try what can't work) over an example of what will come of it (WO-210), or
-/// the shortcut as one large key and the box the words land in.
+/// none, a key and a box would invite someone to try what can't work; 4.5: no example under it, step 1 has one), or the
+/// shortcut as one large key and the box the words land in.
 private struct TryStep: View {
     @ObservedObject var settings: AppSettings
     @ObservedObject var controller: SessionController
@@ -609,7 +648,6 @@ private struct TryStep: View {
             if needsMicrophone || needsAccessibility { permissionsCard }
             if needsKey {
                 keyNotice
-                example
             } else {
                 shortcut
                 box
@@ -743,22 +781,6 @@ private struct TryStep: View {
         .accessibilityElement(children: .contain)
     }
 
-    /// Under the way to a key, what this page will do once there is one (WO-210): the clean-up's sample as a mode's page shows
-    /// one, under a heading that says it's an example.
-    private var example: some View {
-        Card {
-            VStack(alignment: .leading, spacing: 0) {
-                Text(L("示例", "Example"))
-                    .textStyle(.sectionLabel)
-                    .foregroundStyle(Sheet.secondary)
-                    .accessibilityAddTraits(.isHeader)
-                    .padding(.top, Space.m)
-                FixedModeSample(sample: ModeSample(said: UiLines.strengthSampleRaw, got: UiLines.strengthSampleStandard))
-            }
-            .padding(.horizontal, Space.l)
-        }
-    }
-
     /// The status line, in caption; medium weight is a weight variant of caption, never another size.
     @ViewBuilder private var status: some View {
         switch controller.state {
@@ -798,15 +820,12 @@ private struct TryStep: View {
 // MARK: - Done
 
 /// The last step: the title and where the app waits, then the three gestures of the dictation key as a plain list, the
-/// key at the left and what it does beside it (WO-183). Under them, one line that hands over to the other modes (WO-108):
-/// Ask, Translate and Edit selection, then Your modes (WO-138), a link to Modes › Your modes, and a link to Modes' Modes.
+/// key at the left and what it does beside it (WO-183). Under them one plain sentence that hands over to the other modes
+/// (WO-108, WO-138; 4.5: was a strip of icons and '·'), with a link to Modes' Modes and one to Modes › Your modes.
 private struct DoneStep: View {
     @ObservedObject var settings: AppSettings
     let openModes: () -> Void
     let openYourModes: () -> Void
-
-    /// The modes the line names, in that order.
-    private static let modes: [HomeMode] = [.ask, .translate, .editSelection]
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.xl) {
@@ -825,7 +844,11 @@ private struct DoneStep: View {
                 }
                 GestureRow(title: L("Esc 取消", "Esc to cancel"),
                            detail: L("录音或处理中均可取消", "Cancels recording or processing")) {
-                    StepKeys(caps: ["esc"])
+                    // As wide as the shortcut's keys where they're wider, so every row's text starts at one place.
+                    ZStack(alignment: .leading) {
+                        StepKeys(caps: settings.hotkey.keyCaps).hidden()
+                        StepKeys(caps: ["esc"])
+                    }
                 }
             }
             moreModes
@@ -834,137 +857,28 @@ private struct DoneStep: View {
         .padding(.horizontal, StepFrame.side)
     }
 
-    /// "More: Ask · Translate · Edit selection · Your modes — set them up in Modes ›" (WO-112, WO-138): one line
-    /// where it fits; where a language makes it longer than the step's text width, it wraps, centred, between whole
-    /// pieces ("More: Ask", "· Translate", "· Edit selection", "· Your modes —", the link), so it's never wider than the
-    /// step. The link wraps inside itself only if it alone is wider than the step, and its "›" stays with its last word.
+    /// "Ask, Translate and Edit selection each have their own key: set them up in Modes, or make your own." as one
+    /// sentence that wraps where it must, its two links in the link colour.
     private var moreModes: some View {
-        CenteredFlow(spacing: Space.s, lineSpacing: Space.xs, centred: false) {
-            ForEach(Array(Self.modes.enumerated()), id: \.element) { index, mode in
-                HStack(spacing: Space.s) {
-                    if index == 0 {
-                        Text(L("更多：", "More:")).textStyle(.caption).foregroundStyle(Sheet.secondary)
-                            .fitProbe(L("更多：", "More:"), .caption)
-                    } else {
-                        Text("·").textStyle(.caption).foregroundStyle(Sheet.secondary).accessibilityHidden(true)
-                    }
-                    HStack(spacing: Space.xs) {
-                        Image(systemName: ModeRowMetrics.symbol(mode))
-                            .font(.icon(IconSize.small))
-                            .foregroundStyle(Sheet.secondary)
-                            .accessibilityHidden(true)
-                        Text(mode.title).textStyle(.caption).lineLimit(1).fitProbe(mode.title, .caption)
-                    }
-                }
-                .fixedSize()
-                .accessibilityElement(children: .combine)
-            }
-            yourModes
-            link
-        }
-        .frame(maxWidth: .infinity)
-    }
-
-    /// "· ✦ Your modes —" (WO-138): your own modes, by the sparkles of their rows, a link to Modes › Your modes.
-    private var yourModes: some View {
-        let title = L("自定义模式", "Custom modes")
-        return HStack(spacing: Space.s) {
-            Text("·").textStyle(.caption).foregroundStyle(Sheet.secondary).accessibilityHidden(true)
-            Button(action: openYourModes) {
-                HStack(spacing: Space.xs) {
-                    Image(systemName: "square.and.pencil")
-                        .font(.icon(IconSize.small))
-                        .foregroundStyle(Sheet.secondary)
-                        .accessibilityHidden(true)
-                    Text(title).textStyle(.caption).lineLimit(1).fitProbe(title, .caption)
-                }
-            }
-            .buttonStyle(.link)
-            .accessibilityLabel(title)
-            Text("—").textStyle(.caption).foregroundStyle(Sheet.secondary).accessibilityHidden(true)
-        }
-        .fixedSize()
-    }
-
-    private var link: some View {
-        // A no-break space before "›", so it never starts a line on its own.
-        Button(L("在「模式」中设置 ›", "Set them up in Modes ›").replacingOccurrences(of: " ›", with: "\u{00A0}›"),
-               action: openModes)
-            .buttonStyle(.link)
-            .font(TextStyle.caption.font())
-            .multilineTextAlignment(.center)
+        let sentence = L("提问、翻译和编辑选中文字各有自己的按键，可以在[「模式」](guide://modes)里设置，也可以[创建自己的模式](guide://your-modes)。",
+                         "Ask, Translate and Edit selection each have their own key: set them up in [Modes](guide://modes), or [make your own](guide://your-modes).")
+        let text = (try? AttributedString(markdown: sentence)) ?? AttributedString(sentence)
+        return Text(text)
+            .textStyle(.body)
+            .foregroundStyle(Sheet.secondary)
+            .tint(.accentColor)
             .fixedSize(horizontal: false, vertical: true)
-    }
-}
-
-/// Pieces laid out in rows, each row centred, a new row starting where the next piece doesn't fit (the onboarding's
-/// last line, WO-112). A piece wider than the whole width is offered that width, so it wraps inside itself.
-private struct CenteredFlow: Layout {
-    var spacing: CGFloat
-    var lineSpacing: CGFloat
-    /// False: each row from the left edge.
-    var centred = true
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        arrange(width: proposal.width ?? .infinity, subviews: subviews).size
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let laid = arrange(width: bounds.width, subviews: subviews)
-        for (subview, frame) in zip(subviews, laid.frames) {
-            subview.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY),
-                          proposal: ProposedViewSize(frame.size))
-        }
-    }
-
-    /// Each piece's frame, and the size of them all.
-    private func arrange(width: CGFloat, subviews: Subviews) -> (frames: [CGRect], size: CGSize) {
-        var sizes: [CGSize] = []
-        for subview in subviews {
-            var size = subview.sizeThatFits(.unspecified)
-            if width.isFinite, size.width > width {
-                size = subview.sizeThatFits(ProposedViewSize(width: width, height: nil))
-                size.width = min(size.width, width)
-            }
-            sizes.append(size)
-        }
-        var rows: [[Int]] = []
-        var x: CGFloat = 0
-        for (index, size) in sizes.enumerated() {
-            if rows.isEmpty || (x > 0 && x + size.width > width) {
-                rows.append([])
-                x = 0
-            }
-            rows[rows.count - 1].append(index)
-            x += size.width + spacing
-        }
-        var rowWidths: [CGFloat] = []
-        for row in rows {
-            let pieces = row.map { sizes[$0].width }.reduce(0, +)
-            rowWidths.append(pieces + spacing * CGFloat(max(row.count - 1, 0)))
-        }
-        let widest = rowWidths.max() ?? 0
-        let total = width.isFinite ? width : widest
-        var frames = [CGRect](repeating: .zero, count: sizes.count)
-        var y: CGFloat = 0
-        for (rowIndex, row) in rows.enumerated() {
-            let height = row.map { sizes[$0].height }.max() ?? 0
-            var left = centred ? max(0, (total - rowWidths[rowIndex]) / 2) : 0
-            for index in row {
-                let size = sizes[index]
-                frames[index] = CGRect(x: left, y: y + (height - size.height) / 2, width: size.width, height: size.height)
-                left += size.width + spacing
-            }
-            y += height + lineSpacing
-        }
-        let height = rows.isEmpty ? 0 : y - lineSpacing
-        return (frames, CGSize(width: total, height: height))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .environment(\.openURL, OpenURLAction { url in
+                if url.host == "your-modes" { openYourModes() } else { openModes() }
+                return .handled
+            })
     }
 }
 
 private enum GestureMetrics {
-    /// The keys' column, wide enough for a two-key shortcut, so every row's text starts at one place.
-    static let keySide: CGFloat = 128
+    /// The keys' least column (4.5: was 128, which left a gutter after one key); a wider shortcut widens it.
+    static let keySide: CGFloat = 56
 }
 
 /// One gesture of the dictation key (WO-183): the key, and its name with a line under it beside the key. As Windows'
@@ -977,7 +891,7 @@ private struct GestureRow<Illustration: View>: View {
     var body: some View {
         HStack(spacing: Space.m) {
             illustration
-                .frame(width: GestureMetrics.keySide, alignment: .leading)
+                .frame(minWidth: GestureMetrics.keySide, alignment: .leading)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)

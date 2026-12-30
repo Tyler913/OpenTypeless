@@ -101,7 +101,8 @@ private struct YouHeading<Control: View>: View {
                 .foregroundStyle(Sheet.primary)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
-            if let help { HelpTip(text: help, topic: title) }
+                // 4.5: the explanation as the heading's tooltip, no "?".
+                .help(help ?? "")
             Spacer(minLength: 0)
             control
         }

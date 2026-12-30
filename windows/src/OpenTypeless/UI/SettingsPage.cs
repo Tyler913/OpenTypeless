@@ -240,11 +240,13 @@ public abstract class PageBase : UserControl
         _titleText.TextTrimming = TextTrimming.CharacterEllipsis;
         _titleText.VerticalAlignment = VerticalAlignment.Center;
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(_titleText, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level1);
-        // The page's one-line description (round 9's masthead line), which Narrator reads with the title; the page's "?"
-        // holds the rest. As macOS's VoiceOver hint.
+        // The page's one-line description (round 9's masthead line), which Narrator reads with the title; the title's
+        // tooltip holds the rest. As macOS's VoiceOver hint.
         var description = PageHue.Subtitle(page);
         if (description.Length > 0) Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(_titleText, description);
-        var title = TextRow.Before(_titleText, help != null ? new HelpTip(help, page.Title()) : null, Space.S);
+        // 4.5: the page's explanation as the title's tooltip, not a "?" beside every title.
+        if (help != null) ToolTipService.SetToolTip(_titleText, help);
+        var title = TextRow.Before(_titleText, null, Space.S);
         var header = _header = new Grid { ColumnSpacing = 12, MinHeight = Space.XXL };
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });

@@ -263,7 +263,7 @@ struct ModePane<Name: View, Controls: View, Content: View>: View {
                         .foregroundStyle(Sheet.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                         .fitProbe(use, .body)
-                    if let help { HelpTip(text: help, topic: topic) }
+                        .help(help ?? "")
                 }
             }
         }

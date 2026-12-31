@@ -2592,15 +2592,15 @@ private struct PlaybackControl: View {
                     .monospacedDigit()
                     .foregroundStyle(Sheet.secondary)
             }
-            // 4.8: a borderless icon button (was a grey 32 pt circle), its target still `side` square.
+            // A 32 pt circle (round 9).
             Button { player.toggle(record) } label: {
                 Image(systemName: playing ? "pause.fill" : "play.fill")
                     .font(.icon(IconSize.regular))
-                    .foregroundStyle(Sheet.secondary)
                     .frame(width: Self.side, height: Self.side)
-                    .contentShape(Rectangle())
+                    .background(Circle().fill(Brand.tile))
+                    .contentShape(Circle())
             }
-            .buttonStyle(.borderless)
+            .buttonStyle(.plain)
             // The microphone would hear it.
             .disabled(controller.state != .idle)
             .help(playing ? L("暂停", "Pause") : L("播放录音", "Play recording"))

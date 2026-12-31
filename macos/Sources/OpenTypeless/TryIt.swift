@@ -318,7 +318,7 @@ struct ModeStage: View {
     private var keyLink: some View {
         let provider = settings.polishProvider.displayName
         return Button { self.openProvider() } label: {
-            Text(L("\(provider) 还没有配置 API Key", "\(provider) has no API key yet"))
+            Text(L("\(provider) 还没有配置 API Key", "\(provider) has no API key yet") + " ›")
                 .lineLimit(2)
                 .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)

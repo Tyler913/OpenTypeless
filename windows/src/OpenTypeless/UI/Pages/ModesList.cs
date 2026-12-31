@@ -103,14 +103,8 @@ internal sealed class ModesList : UserControl
             Margin = new Thickness(-Space.XS, 0, -Space.XS, 0),
         };
         AutomationProperties.SetName(_list, SettingsPage.Modes.Title());
-        // The chosen row on the sidebar's soft selection (round 10), not a card; per theme, so it follows a switch.
-        foreach (var theme in new[] { ElementTheme.Light, ElementTheme.Dark })
-        {
-            var themed = new ResourceDictionary();
-            foreach (var key in new[] { "ListViewItemBackgroundSelected", "ListViewItemBackgroundSelectedPointerOver", "ListViewItemBackgroundSelectedPressed" })
-                themed[key] = Brand.SelectionBrush(theme);
-            _list.Resources.ThemeDictionaries[theme.ToString()] = themed;
-        }
+        foreach (var key in new[] { "ListViewItemBackgroundSelected", "ListViewItemBackgroundSelectedPointerOver", "ListViewItemBackgroundSelectedPressed" })
+            _list.Resources[key] = Sheet.PanelBrush;
         _list.SelectionChanged += OnSelectionChanged;
         _list.PreviewKeyDown += OnKey;
         _list.PreviewKeyUp += (_, _) => _byArrow = false;

@@ -3065,9 +3065,8 @@ public sealed class HistoryPage : PageBase
         var player = RecordingPlayer.Shared;
         var time = Ui.Text("", TextRole.Caption, Ui.Secondary);
         time.VerticalAlignment = VerticalAlignment.Center;
-        var icon = Ui.Icon(Glyphs.Play, IconSize.Regular, Sheet.SecondaryBrush, filled: true);
-        // The microphone would hear it. 4.8: a subtle button, no fill or border until the pointer is over it (was a grey
-        // 32 px circle), as macOS' borderless one.
+        var icon = Ui.Icon(Glyphs.Play, IconSize.Regular, filled: true);
+        // The microphone would hear it. A 32 px circle (round 9).
         var button = new Button
         {
             Content = icon,
@@ -3075,13 +3074,9 @@ public sealed class HistoryPage : PageBase
             Width = PlaySide,
             Height = PlaySide,
             Padding = new Thickness(0),
-            CornerRadius = new CornerRadius(Radius.Control),
-            Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent),
-            BorderBrush = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent),
+            CornerRadius = new CornerRadius(PlaySide / 2),
             VerticalAlignment = VerticalAlignment.Center,
         };
-        // The glyph's colour is set on it, so dim it here while it can't play, as a disabled button's own content.
-        if (!button.IsEnabled) icon.Opacity = 0.45;
         var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { time, button } };
         void Refresh()
         {

@@ -340,8 +340,6 @@ public sealed class HomePage : PageBase
         else
         {
             body.Add(_strip = Strip());
-            // Recent's empty line (4.8), where the dictations will show, so the page doesn't stop under the modes.
-            body.Add(Recent());
         }
     }
 
@@ -974,19 +972,31 @@ public sealed class HomePage : PageBase
     private Border Recent()
     {
         var records = _history.Records.Where(r => r.OutputText.Length > 0).Take(RecentRows).ToList();
-        // 4.8: the shared plain link, no "›" (it read as a web link), as macOS' SheetLinkButtonStyle.
-        var all = Sheet.Link(SettingsPage.History.Title(), () => _window.Navigate(SettingsPage.History));
+        var chevron = Ui.Icon(Glyphs.ChevronRight, IconSize.Small, Ui.Secondary);
+        chevron.VerticalAlignment = VerticalAlignment.Center;
+        var all = new HyperlinkButton
+        {
+            // Its hover reaches past the text on both sides; the "›" ends where the rows do.
+            Padding = new Thickness(Space.S, Space.XS, Space.S, Space.XS),
+            Margin = new Thickness(0, 0, -Space.S, 0),
+            Content = new StackPanel
+            {
+                Orientation = Orientation.Horizontal, Spacing = Space.XS,
+                Children = { Ui.Text(SettingsPage.History.Title(), TextRole.Body, foreground: Ui.Secondary), chevron },
+            },
+        };
         AutomationProperties.SetName(all, SettingsPage.History.Title());
-        // With nothing to list, no link: History would be empty too.
-        if (records.Count == 0) all.Visibility = Visibility.Collapsed;
+        all.Click += (_, _) => _window.Navigate(SettingsPage.History);
 
         FrameworkElement list;
         if (records.Count == 0)
         {
-            // None yet, or history keeps none (turned off, or cleared): one quiet line under a rule, as macOS (4.8).
-            var none = Ui.Text(L("还没有听写记录", "No dictations yet"), TextRole.Detail, Ui.Secondary, wrap: true);
-            none.Margin = new Thickness(RowInset, Space.S, RowInset, Space.S);
-            list = new StackPanel { Children = { RowRule(), none } };
+            // Dictations were counted, but history keeps none: turned off, or cleared.
+            var none = Ui.Text(L("还没有听写记录", "No dictations yet"), TextRole.Body, Ui.Secondary, wrap: true);
+            none.HorizontalAlignment = HorizontalAlignment.Center;
+            none.VerticalAlignment = VerticalAlignment.Center;
+            none.Margin = new Thickness(RowInset, Space.XL, RowInset, Space.XL);
+            list = none;
         }
         else
         {
@@ -1002,8 +1012,8 @@ public sealed class HomePage : PageBase
                 rows.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
                 Grid.SetRow(rule, rows.RowDefinitions.Count - 1);
                 rows.Children.Add(rule);
-                // 4.8: each row as tall as its text (a one-line row was as tall as a two-line one).
-                rows.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                // The rows share the card's height, up to a point: three don't spread over room for six.
+                rows.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star), MinHeight = RecentRowHeight, MaxHeight = RecentRowMost });
                 var row = RecentRow(record, record == records[0], metaWidth);
                 Grid.SetRow(row, rows.RowDefinitions.Count - 1);
                 rows.Children.Add(row);
@@ -1106,6 +1116,9 @@ public sealed class HomePage : PageBase
         });
     }
 
+    /// <summary>A row of two lines, and the tallest a row of a short list gets.</summary>
+    private const double RecentRowHeight = 56;
+    private const double RecentRowMost = 64;
     private const double MetaLeastWidth = 72;
     private const double MetaMostWidth = 200;
 
@@ -1116,24 +1129,19 @@ public sealed class HomePage : PageBase
         text.TextTrimming = TextTrimming.CharacterEllipsis;
         text.TextWrapping = TextWrapping.Wrap;
         text.MaxLines = 2;
-        text.VerticalAlignment = VerticalAlignment.Top;
+        text.VerticalAlignment = VerticalAlignment.Center;
         var mode = ModeOf(record);
         // One line, "7:38 PM, 12s" (4.6.1), in the secondary colour.
         var meta = Ui.Text(MetaLine(record), TextRole.Caption, foreground: Ui.Secondary);
         meta.TextAlignment = TextAlignment.Right;
         meta.TextTrimming = TextTrimming.CharacterEllipsis;
         meta.Width = metaWidth;
-        // 4.8: on the first line's baseline (was centred on the row), as macOS' .firstTextBaseline.
-        meta.VerticalAlignment = VerticalAlignment.Top;
-        void AlignMeta() => Ui.AlignFirstBaseline(meta, text);
-        text.SizeChanged += (_, _) => AlignMeta();
-        meta.SizeChanged += (_, _) => AlignMeta();
+        meta.VerticalAlignment = VerticalAlignment.Center;
         // A mode's name may be longer than the times' column: whole in the row's tooltip.
         if (mode != null) TrimAudit.Expected(meta);
         // The copy icon shows under the pointer, and turns into a tick for a moment once clicked.
         var icon = Ui.Icon(Glyphs.Copy, IconSize.Small, Ui.Secondary);
-        icon.VerticalAlignment = VerticalAlignment.Top;
-        icon.Margin = new Thickness(0, Space.XS, 0, 0); // about the first line's middle
+        icon.VerticalAlignment = VerticalAlignment.Center;
         icon.Opacity = 0;
 
         var grid = new Grid
@@ -1158,8 +1166,8 @@ public sealed class HomePage : PageBase
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            VerticalContentAlignment = VerticalAlignment.Top,
-            Padding = new Thickness(RowInset, Space.S, RowInset, Space.S),
+            VerticalContentAlignment = VerticalAlignment.Center,
+            Padding = new Thickness(RowInset, Space.XS, RowInset, Space.XS),
             Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
             BorderThickness = new Thickness(0),
             CornerRadius = new CornerRadius(Radius.Control),
@@ -1249,8 +1257,7 @@ internal static class SetupIssues
             var name = settings.SttProvider.DisplayName();
             items.Add(settings.SpeechEngine == SpeechEngine.OnDevice
                           ? (issue.Message, SettingsPage.AI)
-                          // 4.8: the panel's few words everywhere, so the checklist keeps it on one line ("Key" wrapped).
-                          : (L($"未配置 {name} Key", $"No {name} key"), SettingsPage.AI));
+                          : (L($"还没有配置 {name} 的 API Key", $"No API key for {name}"), SettingsPage.AI));
         }
         if (!Permissions.MicrophoneGranted) items.Add((L("需要麦克风权限", "Microphone permission needed"), SettingsPage.Recording));
         return items;

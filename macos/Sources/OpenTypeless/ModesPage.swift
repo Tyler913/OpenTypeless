@@ -84,7 +84,7 @@ struct ModeListButtonStyle: ButtonStyle {
 }
 
 /// A row of Modes' list: its icon, its name with its key at the end, and at most one line of what it does. The chosen one is
-/// on the sidebar's soft selection. The whole row is the target. Windows: `ModesList.MakeRow`.
+/// lifted on a card. The whole row is the target. Windows: `ModesList.MakeRow`.
 struct ModeListRow: View {
     let symbol: String
     let title: String
@@ -165,9 +165,7 @@ struct ModeListRow: View {
 
     @ViewBuilder private var fill: some View {
         if isChosen {
-            // The sidebar's soft selection (round 10), no card.
-            RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous)
-                .fill(Brand.selection)
+            CardSurface(radius: Sheet.controlRadius)
         } else {
             RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous)
                 .fill(Sheet.controlFill)
@@ -450,7 +448,7 @@ struct AskedLatelyCard: View {
 
     private func asked<Rows: View>(@ViewBuilder rows: () -> Rows) -> some View {
         ModePaneCard(title: L("最近的提问", "Recent questions")) {
-            Button(SettingsPage.history.title, action: openHistory)
+            Button(SettingsPage.history.title + " ›", action: openHistory)
                 .buttonStyle(SheetLinkButtonStyle())
                 .frame(height: Space.l)
         } content: {

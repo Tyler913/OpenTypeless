@@ -408,19 +408,13 @@ public static class Sheet
     };
 
     /// <summary>
-    /// A link-like action at a row's end (§2: "Show log", "Project page"): plain text in the accent's text colour. Its text
-    /// sits on its own edges (round 11a: it ended 4 px inside the column's edge), the hit area 4 px past them. 4.8: never a
-    /// "›" after it (it read as a web link), even where a caller's text ends in one, now or when it's set later.
+    /// A link-like action at a row's end (§2: "Show log", "Project page"): text only, in the secondary colour. Its text
+    /// sits on its own edges (round 11a: it ended 4 px inside the column's edge), the hit area 4 px past them.
     /// </summary>
     public static Button Link(string text, Action click)
     {
         // 4.5: in the accent's text colour (was the quiet secondary), as the system's links.
-        var label = Ui.Text(WithoutChevron(text), TextRole.Detail, LinkBrush);
-        label.RegisterPropertyChangedCallback(TextBlock.TextProperty, (_, _) =>
-        {
-            var plain = WithoutChevron(label.Text);
-            if (plain != label.Text) label.Text = plain;
-        });
+        var label = Ui.Text(text, TextRole.Detail, LinkBrush);
         var button = new Button
         {
             Content = label,
@@ -442,10 +436,6 @@ public static class Sheet
         button.Loaded += (_, _) => Dim();
         return button;
     }
-
-    /// <summary>The text without a trailing "›" (and the space before it): links carry none (4.8).</summary>
-    public static string WithoutChevron(string text) =>
-        text.EndsWith('›') ? text[..^1].TrimEnd(' ', '\u00A0') : text;
 
     /// <summary>A status value at a row's end (§2: "✓ Allowed"): a small check and the secondary text, no pill.</summary>
     public static StackPanel Status(string text, bool check = true)

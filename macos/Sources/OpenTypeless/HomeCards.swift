@@ -189,6 +189,16 @@ private struct RecentRow: View {
         .padding(.horizontal, Sheet.panelInset)
         .padding(.vertical, Space.s)
         .frame(maxWidth: .infinity, minHeight: HomeCardMetrics.recentRow, maxHeight: fills ? CGFloat.infinity : nil, alignment: .leading)
+        .overlay(alignment: .leading) {
+            if isNewest {
+                // The newest stands at the caret, as the text it was.
+                Capsule()
+                    .fill(Brand.caret)
+                    .frame(width: 2, height: 16)
+                    .padding(.leading, Space.s)
+                    .accessibilityHidden(true)
+            }
+        }
         .onHover { self.hovering = $0 }
     }
 
@@ -258,7 +268,7 @@ struct ActivityCard: View {
         // This month's speed beside the overall one (4.1: "1.5× your typing speed" read like a sales line).
         let month = ledger.month(today).speakingWordsPerMinute
         let line = all.speakingWordsPerMinute == nil
-            ? L("听写几次后显示", "Shows after a few dictations")
+            ? L("说几句就能算出来", "Dictate a little to see it")
             : month.map { L("本月 \(Int($0.rounded()))", "\(Int($0.rounded())) this month") }
         return FigureRow(title: L("说话速度", "Speaking speed"), value: value, line: line)
     }
@@ -305,10 +315,10 @@ struct SpendPeriodMenu: View {
 }
 
 enum SpendText {
-    /// "Speech $2.12, Clean-up $2.55": what the two steps cost of `totals`.
+    /// "Speech $2.12 · Clean-up $2.55": what the two steps cost of `totals`.
     static func split(_ totals: UsageTotals) -> String {
-        L("转写 \(UsageFormat.spend(totals.transcriptionCost))，整理 \(UsageFormat.spend(totals.cleanupCost))",
-          "Speech \(UsageFormat.spend(totals.transcriptionCost)), Clean-up \(UsageFormat.spend(totals.cleanupCost))")
+        L("转写 \(UsageFormat.spend(totals.transcriptionCost)) · 整理 \(UsageFormat.spend(totals.cleanupCost))",
+          "Speech \(UsageFormat.spend(totals.transcriptionCost)) · Clean-up \(UsageFormat.spend(totals.cleanupCost))")
     }
 }
 
@@ -345,7 +355,7 @@ struct FigureRow<Accessory: View, Under: View>: View {
                     under
                 }
                 Spacer(minLength: 0)
-                FigureText(value: value, style: .stat)
+                FigureText(value: value, style: .title2)
                     .fixedSize()
             }
             .padding(.vertical, Space.s)
@@ -364,7 +374,7 @@ extension FigureRow where Accessory == EmptyView, Under == EmptyView {
 
 // MARK: - The strip of modes
 
-/// The modes at the page's foot (4.0): each with its key, the speaker's own that are on after the four of the
+/// The modes at the page's foot (4.0): each with its icon and its key, the speaker's own that are on after the four of the
 /// app. A click opens the mode in Modes. They share the card's width, on as many lines as they need (`HomeLayout.strip`).
 struct ModeStrip: View {
     @ObservedObject var settings: AppSettings
@@ -440,12 +450,13 @@ struct ModeStrip: View {
     private static func symbol(of mode: CustomMode) -> String { ModeIcon.of(mode).symbol }
 }
 
-/// One mode of the strip: its name and its key.
+/// One mode of the strip: its icon, its name and its key.
 private struct ModeStripCell: View {
     let item: ModeStrip.Item
     let open: () -> Void
     @Environment(\.settingsLanding) private var landing
 
+    private static let icon: CGFloat = 20
     /// The longest name of the speaker's own that widens the cells; a longer one is cut, its whole in the tooltip.
     private static let ownNameMost: CGFloat = 128
 
@@ -455,10 +466,17 @@ private struct ModeStripCell: View {
 
     var body: some View {
         Button(action: open) {
-            // No icon (4.3): the name and the key are enough.
-            VStack(alignment: .leading, spacing: 0) {
-                title.fitProbe(item.title, .rowTitle, expected: item.isOwn)
-                caption.fitProbe(item.caption, .detail)
+            HStack(spacing: Space.m) {
+                Image(systemName: item.symbol)
+                    .symbolVariant(.none)
+                    .font(.icon(IconSize.medium))
+                    .foregroundStyle(Sheet.secondary)
+                    .frame(width: Self.icon, height: Self.icon)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 0) {
+                    title.fitProbe(item.title, .rowTitle, expected: item.isOwn)
+                    caption.fitProbe(item.caption, .detail)
+                }
             }
             .padding(.leading, Sheet.panelInset - Space.xs)
             .padding(.trailing, Space.xs)
@@ -493,7 +511,7 @@ private struct ModeStripCell: View {
             let title = width(item.title, name)
             return max(item.isOwn ? min(ownNameMost, title) : title, width(item.caption, small))
         }.max() ?? 0
-        return max(HomeLayout.stripLeastCell, Double(Sheet.panelInset + widest + 2 * Space.xs + 2))
+        return Double(Sheet.panelInset + icon + Space.m + widest + 2 * Space.xs + 2)
     }
 }
 

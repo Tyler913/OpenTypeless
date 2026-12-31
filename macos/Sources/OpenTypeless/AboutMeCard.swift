@@ -8,25 +8,25 @@ import TypelessCore
 /// The words of Style's About me, which the mode editor's link and the sync folder's kept versions say too. Windows:
 /// `AboutMeText`.
 enum AboutMeText {
-    static var heading: String { L("个人信息", "Personal info") }
+    static var heading: String { L("关于我", "About me") }
 
     /// Where it's used, under the card and as the link's tooltip once there's a name.
-    static var caption: String { L("自定义模式和「提问」会用到，整理不会。", "Used by custom modes and Ask, not by clean-up.") }
+    static var caption: String { L("你的模式和「提问」会用到这些，整理不会。", "Your modes and Ask use this. Clean-up doesn't.") }
 
     /// The mode editor's link to the card: "About me ›", or "Add your name ›" while there's neither a name nor a sign-off
     /// (WO-203), which its tooltip gives the reason for.
     static func link(_ about: AboutMe) -> (title: String, help: String) {
         if about.signs { return (title: heading + " ›", help: caption) }
-        return (title: L("填写名字", "Add a name") + " ›",
-                help: L("落款需要名字。自定义模式和「提问」会用到，整理不会。",
-                        "A sign-off needs a name. Used by custom modes and Ask, not by clean-up."))
+        return (title: L("填写你的名字", "Add your name") + " ›",
+                help: L("落款需要你的名字。你的模式和「提问」会用到，整理不会。",
+                        "A sign-off needs your name. Your modes and Ask use it, clean-up doesn't."))
     }
 
     static func title(_ field: AboutMe.Field) -> String {
         switch field {
-        case .name: return L("名字", "Your name")
-        case .signOff: return L("落款", "Sign-off")
-        case .work: return L("工作", "What you do")
+        case .name: return L("你的名字", "Your name")
+        case .signOff: return L("你的落款", "How you sign off")
+        case .work: return L("你的工作", "What you do")
         }
     }
 
@@ -184,7 +184,7 @@ private struct StylePart: View {
     @ObservedObject private var learner = StyleLearner.shared
 
     var body: some View {
-        let title = L("学习写作风格", "Learn writing style")
+        let title = L("学习我的写作风格", "Learn my writing style")
         VStack(alignment: .leading, spacing: 0) {
             YouHeading(title: title,
                        help: L("根据历史记录里最近的听写和你粘贴后自己改过的文字，总结你的标点、大小写、中英混排、数字格式和语气习惯，写成几行说明，整理时照着做。每听写 50 次自动更新一次，也可以随时点「立即学习」。只学写法，不学内容。这些文字只发给你自己设置的文字整理服务商，费用计入花费。你手动改过的说明不会被自动更新覆盖。关闭后不再学习也不再使用，为此保存的修改记录会删除；说明会保留，点「清除」才会清空。",
@@ -194,8 +194,8 @@ private struct StylePart: View {
             }
             if settings.learnStyle {
                 NoteEditor(text: $settings.styleNote,
-                           placeholder: L("学到的写作习惯显示在这里，可以修改。",
-                                          "Learned writing habits show here, and can be edited."),
+                           placeholder: L("学到的写作习惯会显示在这里，你也可以自己修改。",
+                                          "What's learned about how you write shows here. You can edit it too."),
                            height: 0, fadesEdges: true, fitLines: 2...6)
                 HStack(spacing: Space.l) {
                     if learner.isLearning { ProgressView().controlSize(.small) }
@@ -234,7 +234,7 @@ private struct PreferencesPart: View {
             YouHeading(title: title, section: title) { EmptyView() }
             VStack(alignment: .leading, spacing: Space.m) {
                 NoteEditor(text: $settings.extraInstructions,
-                           placeholder: L("整理规则，每行一条", "Clean-up rules, one per line"),
+                           placeholder: L("你自己的整理规则，每行一条", "Your own rules for clean-up, one per line"),
                            height: 0, fadesEdges: true, fitLines: 2...6)
                     .accessibilityLabel(title)
                 InstructionExamples(text: $settings.extraInstructions)

@@ -147,9 +147,11 @@ jobs:
           codesign --verify --deep --strict "$app"
           archs="$(lipo -archs "$app/Contents/MacOS/OpenTypeless")"
           [[ "$archs" == "$expected" ]] || { echo "::error::The app is built for $archs, not $expected"; exit 1; }
-          # No accent of the app's own (4.3): the user's macOS accent applies, so Info.plist names none.
+          # The app's accent (Assets.xcassets' AccentColor), which build-app.sh compiles with actool: without it the
+          # app falls back to the system blue.
           accent="$(plutil -extract NSAccentColorName raw -o - "$app/Contents/Info.plist" 2>/dev/null || true)"
-          [[ -z "$accent" ]] || { echo "::error::Info.plist sets NSAccentColorName = '$accent' (the system accent should apply)"; exit 1; }
+          [[ "$accent" == AccentColor ]] || { echo "::error::Info.plist has no NSAccentColorName = AccentColor (found: '$accent')"; exit 1; }
+          [[ -f "$app/Contents/Resources/Assets.car" ]] || { echo "::error::No compiled asset catalog (Contents/Resources/Assets.car)"; exit 1; }
           ditto -x -k "$zip" "$RUNNER_TEMP/zip"
           cmp "$app/Contents/MacOS/OpenTypeless" "$RUNNER_TEMP/zip/OpenTypeless.app/Contents/MacOS/OpenTypeless"
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then

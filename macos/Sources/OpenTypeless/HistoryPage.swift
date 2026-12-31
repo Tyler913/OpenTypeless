@@ -56,11 +56,12 @@ struct HistoryPage: View {
         let kind = shown.kind
         let records = shown.records
         // The sheets' frame (round 11a): `Sheet.columnMax` wide at most, centred, so History's title stands where every
-        // settings page's does (`SheetPlacement`) at every width. The scaffold pads `Sheet.padding`. In a window wider
-        // than `HistoryWidth.wideWindow` (WO-99) History drops that column, as Mail does: the list gets its `wide` width (`ListDetailLayout.history`) and the detail the rest.
+        // settings page's does (`SheetPlacement`) at every width. The scaffold pads `Space.xxl`; the column below adds
+        // the rest of `Sheet.padding`. In a window wider than `HistoryWidth.wideWindow` (WO-99) History drops that
+        // column, as Mail does: the list gets its `wide` width (`ListDetailLayout.history`) and the detail the rest.
         GeometryReader { proxy in
         let wide = HistoryWidth.isWide(page: proxy.size.width)
-        PageScaffold(page: .history, scrolls: false, maxWidth: wide ? nil : Sheet.columnMax,
+        PageScaffold(page: .history, scrolls: false, maxWidth: wide ? nil : Sheet.columnMax + 2 * (Sheet.padding - Space.xxl),
                      showsTitle: false) {
             VStack(alignment: .leading, spacing: 0) {
                 head(records)
@@ -90,7 +91,8 @@ struct HistoryPage: View {
                     .frame(maxHeight: .infinity)
                 }
             }
-            // The sheet's measures (round 11 §1): the title 8 under the toolbar; the sides are the scaffold's.
+            // The sheet's measures (round 11 §1): 40 in from the sides, the title 8 under the toolbar.
+            .padding(.horizontal, Sheet.padding - Space.xxl)
             .padding(.top, Sheet.titleTop - Space.xl)
             .frame(maxHeight: .infinity, alignment: .top)
             .foregroundStyle(Sheet.primary, Sheet.secondary)
@@ -104,7 +106,7 @@ struct HistoryPage: View {
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
                     .strokeBorder(Brand.ink, style: StrokeStyle(lineWidth: 2, dash: [6, 4]))
                     .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Brand.ink.opacity(0.06)))
-                    .overlay(Label(L("松开以转写音频或视频文件", "Drop audio or video files to transcribe them"), systemImage: "waveform")
+                    .overlay(Label(L("松开即可转写音频或视频文件", "Drop audio or video files to transcribe them"), systemImage: "waveform")
                         .textStyle(.headline).foregroundStyle(Brand.ink))
                     .padding(12)
                     .allowsHitTesting(false)
@@ -456,7 +458,7 @@ struct HistoryPage: View {
         .padding(.horizontal, Space.m)
         // The sheet's field (round 11 §2): its fill and corners, a little taller than a row's control for a field you type in.
         .frame(height: Sheet.controlHeight + Space.xs)
-        .background(ControlSurface())
+        .background(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).fill(Sheet.controlFill))
         // On the title's edge, as the hairlines under it (round 11a).
         .padding(.bottom, Space.s)
     }
@@ -903,10 +905,10 @@ private struct HistoryFilterChip: View {
                 .foregroundStyle(selected ? Sheet.page : Sheet.primary)
                 .padding(.horizontal, Space.s + Space.xs)
                 .frame(minHeight: Self.height)
-                .background(ControlSurface(fill: selected ? Sheet.primary : Sheet.controlFill, radius: Radius.tile))
-                .contentShape(RoundedRectangle(cornerRadius: Radius.tile, style: .continuous))
+                .background(Capsule().fill(selected ? Sheet.primary : Sheet.controlFill))
+                .contentShape(Capsule())
         }
-        .buttonStyle(HoverButtonStyle(cornerRadius: Radius.tile))
+        .buttonStyle(HoverButtonStyle(cornerRadius: Self.height / 2))
         .help(name)
         .accessibilityLabel(name)
         .accessibilityAddTraits(selected ? .isSelected : [])
@@ -976,7 +978,7 @@ struct QuestionBadge: View {
             .textStyle(.detail)
             .foregroundStyle(Sheet.secondary)
             .padding(.horizontal, Space.xs)
-            .overlay(RoundedRectangle(cornerRadius: Radius.tile, style: .continuous).strokeBorder(Sheet.secondary.opacity(0.5), lineWidth: 1))
+            .overlay(Capsule().strokeBorder(Sheet.secondary.opacity(0.5), lineWidth: 1))
             .padding(.leading, Space.xs)
             .lineLimit(1)
             .fixedSize()
@@ -1708,7 +1710,7 @@ private struct HistoryDetail: View {
         }
         .padding(Space.m)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(ControlSurface())
+        .background(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).fill(Sheet.controlFill))
     }
 
     /// A version's text: selectable, folded at `RedoVersions.foldedLines` when `folded`.
@@ -1731,7 +1733,7 @@ private struct HistoryDetail: View {
             .textSelection(.enabled)
             .padding(Space.m)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(ControlSurface())
+            .background(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).fill(Sheet.controlFill))
     }
 
     /// What clean-up changed, or the raw transcript: removed words struck through in grey, added or changed ones underlined
@@ -1773,7 +1775,7 @@ private struct HistoryDetail: View {
                         .textSelection(.enabled)
                         .padding(Space.m)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(ControlSurface())
+                        .background(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).fill(Sheet.controlFill))
                         // The strike-through and tint are visual only: VoiceOver reads the text and then what changed.
                         .accessibilityLabel(CleanupComparisons.spoken(segments))
                 }
@@ -1900,7 +1902,7 @@ private struct LongCleanupChanges: View, Equatable {
             }
             .padding(Space.m)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(ControlSurface())
+            .background(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).fill(Sheet.controlFill))
         }
         .background(ChangeKeysWindow(keys: keys))
         .onAppear {

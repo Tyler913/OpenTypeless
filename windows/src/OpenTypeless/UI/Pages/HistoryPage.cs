@@ -762,9 +762,8 @@ public sealed class HistoryPage : PageBase
             MinHeight = ChipHeight,
             MinWidth = 0,
             Padding = new Thickness(Space.M, 0, Space.M, 0),
-            CornerRadius = new CornerRadius(Radius.Tile),
-            BorderThickness = new Thickness(1),
-            BorderBrush = Sheet.PanelBorderBrush,
+            CornerRadius = new CornerRadius(ChipHeight / 2),
+            BorderThickness = new Thickness(0),
             Background = selected ? Sheet.PrimaryBrush : Sheet.ControlFillBrush,
             VerticalContentAlignment = VerticalAlignment.Center,
         };
@@ -3227,7 +3226,7 @@ public sealed class HistoryPage : PageBase
     {
         if (!e.DataView.Contains(StandardDataFormats.StorageItems)) return;
         e.AcceptedOperation = DataPackageOperation.Copy;
-        e.DragUIOverride.Caption = L("松开以转写音频或视频文件", "Drop audio or video files to transcribe them");
+        e.DragUIOverride.Caption = L("松开即可转写音频或视频文件", "Drop audio or video files to transcribe them");
     }
 
     private async void OnDrop(object sender, DragEventArgs e)

@@ -13,7 +13,7 @@ namespace OpenTypeless.UI;
 // design-spacing: strict (scripts/ci/test_design_tokens.py: padding and spacing on the 4-pt grid, Space)
 
 /// <summary>
-/// Home's strip (4.0, WO-218): every mode that can run, its name and its keys, in one panel at the page's foot, equal
+/// Home's strip (4.0, WO-218): every mode that can run, its icon, its name and its keys, in one panel at the page's foot, equal
 /// cells with a hairline between them; a click opens the mode's page. As many across as keep every name and key whole on
 /// at most two lines; more modes than that stand in rows of nearly the same length (six in two threes, seven in four and
 /// three), so none is out of sight. As macOS' <c>ModeStrip</c>.
@@ -26,7 +26,6 @@ internal sealed class ModeStrip : UserControl
     public sealed record Cell(string Title, string Glyph, string Keys, string Whole, Action Open, bool IsOff = false);
 
     private readonly Dictionary<string, Button> _buttons = [];
-    private const double OwnNameMost = 240;
 
     public ModeStrip(IReadOnlyList<Cell> cells)
     {
@@ -34,8 +33,7 @@ internal sealed class ModeStrip : UserControl
         var name = Ui.Text("", TextRole.Body);
         var keys = Ui.Text("", TextRole.Caption);
         var widest = cells.Select(cell => Math.Max(TwoLineWidth(name, cell.Title), TwoLineWidth(keys, cell.Keys))).DefaultIfEmpty(0).Max();
-        // A floor so short names don't make seven slivers, a cap so a long name of one's own is cut, not given the line.
-        var strip = new StripPanel(Math.Max(HomeLayout.StripLeastCell, Sheet.PanelInset + Math.Min(widest, OwnNameMost) + Space.XS));
+        var strip = new StripPanel(Sheet.PanelInset + IconSize.Medium + Space.S + widest + Space.XS);
         foreach (var cell in cells)
         {
             var button = Make(cell);
@@ -53,12 +51,14 @@ internal sealed class ModeStrip : UserControl
 
     private static Button Make(Cell cell)
     {
+        var icon = Ui.Icon(cell.Glyph, IconSize.Medium, Ui.Secondary);
+        icon.VerticalAlignment = VerticalAlignment.Center;
         var name = Line(cell.Title, TextRole.Body, null);
         var keys = Line(cell.Keys, TextRole.Caption, Ui.Secondary);
         // One that's off stands back; its state is in words under its name.
         if (cell.IsOff) name.Foreground = Ui.Secondary;
-        // No icon (4.3): the name and the keys are enough.
         var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { name, keys } };
+        Grid.SetColumn(words, 1);
         var button = new Button
         {
             Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
@@ -68,7 +68,16 @@ internal sealed class ModeStrip : UserControl
             VerticalAlignment = VerticalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
             VerticalContentAlignment = VerticalAlignment.Center,
-            Content = words,
+            Content = new Grid
+            {
+                ColumnSpacing = Space.S,
+                ColumnDefinitions =
+                {
+                    new ColumnDefinition { Width = GridLength.Auto },
+                    new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
+                },
+                Children = { icon, words },
+            },
         };
         AutomationProperties.SetName(button, cell.Title);
         AutomationProperties.SetFullDescription(button, cell.IsOff ? cell.Keys : cell.Whole);

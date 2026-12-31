@@ -286,6 +286,10 @@ public sealed class HudWindow : Window
     /// <summary>Holds <see cref="_root"/>, the capsule's content.</summary>
     private readonly Grid _frame = new();
     private readonly Grid _root = new();
+    /// <summary>The glow round the capsule as a recording starts, in a window of its own behind this one.</summary>
+    private readonly HudGlow _glow = new();
+    /// <summary>A recording has started: the glow blooms once the capsule is placed and showing.</summary>
+    private bool _bloomPending;
     private readonly Stopwatch _frameClock = new();
     private TimeSpan _lastFrame;
     private bool _animating;
@@ -294,6 +298,8 @@ public sealed class HudWindow : Window
     private ProgressArc? _ring;
     /// <summary>The ring closing round the ↑ in the last second of a hands-free pause (WO-115; a new one each time it's drawn).</summary>
     private ProgressArc? _finishRing;
+    /// <summary>The phase drawn last, to see a recording start (and let the glow bloom).</summary>
+    private HudPhase? _rendered;
     /// <summary>Animations are off (Settings → Accessibility → Visual effects), read as the capsule is drawn.</summary>
     private bool _reduced;
     private readonly TextBlock _preview = new()
@@ -397,11 +403,18 @@ public sealed class HudWindow : Window
             Win32.ShowWindow(Hwnd, Win32.SW_SHOWNOACTIVATE);
             Win32.SetWindowPos(Hwnd, Win32.HWND_TOPMOST, 0, 0, 0, 0, Win32.SWP_NOMOVE | Win32.SWP_NOSIZE | Win32.SWP_NOACTIVATE);
         }
+        if (_bloomPending)
+        {
+            _bloomPending = false;
+            _glow.Bloom(_placed, WindowHelpers.Scale(Hwnd), Hwnd);
+        }
     }
 
     public void HideHud()
     {
         _visible = false;
+        _bloomPending = false;
+        _glow.Stop();
         SetAnimating(false);
         Win32.ShowWindow(Hwnd, Win32.SW_HIDE);
     }
@@ -417,6 +430,8 @@ public sealed class HudWindow : Window
         // The waveform and preview line are reused: release them from the previous layout before rebuilding.
         Release(_root);
         var phase = _model.Phase;
+        var bloom = phase is HudPhase.Recording && _rendered is not HudPhase.Recording;
+        _rendered = phase;
         _reduced = Motion.Reduced;
         var working = phase is HudPhase.Working;
         _ring = null;
@@ -484,6 +499,7 @@ public sealed class HudWindow : Window
             _root.Children.Add(row);
         }
         SetAnimating(working);
+        if (bloom) _bloomPending = true;
         if (_visible) Resize();
     }
 
@@ -966,6 +982,7 @@ public sealed class HudWindow : Window
         // "Finishing…"'s notice, as wide as it measured (about 130 before XAML can measure), never wider than the window.
         var noticeDips = _finishingNotice is { } notice ? (notice.DesiredSize.Width > 1 ? Math.Ceiling(notice.DesiredSize.Width) : 130) : 0;
         Shape(width, height, scale, (int)Math.Round(Math.Min(noticeDips, widthDips) * scale));
+        _glow.Follow(_placed, scale);
     }
 
     private RectInt32 _placed;

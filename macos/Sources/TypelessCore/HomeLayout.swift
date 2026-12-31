@@ -64,9 +64,6 @@ public enum HomeLayout {
         }
     }
 
-    /// The least cell of the strip, whatever its names: without an icon a short name made seven narrow columns (4.3).
-    public static let stripLeastCell: Double = 168
-
     /// The strip for `modes` modes in a card `width` wide, where the longest name needs a cell of `need`: all in one line where
     /// they fit, else the fewest lines of nearly the same length (seven in four and three), so none is out of sight.
     public static func strip(width: Double, modes: Int, need: Double) -> Strip {

@@ -17,7 +17,7 @@ enum ModePick: Hashable {
 
     /// What's shown beside the list's heading "Your modes", which search and the panel land on: the first of them.
     static func besideYourModes(_ anchor: SettingsAnchor, in settings: AppSettings) -> ModePick? {
-        guard anchor.page == .modes, anchor.section == HomeMode.sectionTitle, anchor.row == L("自定义模式", "Custom modes") else { return nil }
+        guard anchor.page == .modes, anchor.section == HomeMode.sectionTitle, anchor.row == L("你的模式", "Your modes") else { return nil }
         return settings.customModes.first.map { ModePick.own($0.id) }
     }
 
@@ -447,7 +447,7 @@ struct AskedLatelyCard: View {
     }
 
     private func asked<Rows: View>(@ViewBuilder rows: () -> Rows) -> some View {
-        ModePaneCard(title: L("最近的提问", "Recent questions")) {
+        ModePaneCard(title: L("最近问过", "Asked lately")) {
             Button(SettingsPage.history.title + " ›", action: openHistory)
                 .buttonStyle(SheetLinkButtonStyle())
                 .frame(height: Space.l)
@@ -457,7 +457,7 @@ struct AskedLatelyCard: View {
     }
 
     private var examples: some View {
-        ModePaneCard(title: L("示例问题", "Example questions")) {
+        ModePaneCard(title: L("可以这样问", "What to ask")) {
             EmptyView()
         } content: {
             ForEach(Array(AskedLately.examples.enumerated()), id: \.offset) { index, example in

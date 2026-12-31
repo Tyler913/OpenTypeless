@@ -107,20 +107,20 @@
     {"name": "a point under the floor: three", "width": 927, "count": 8, "minTile": 220, "columns": 3, "tile": 298.33}
   ],
   "activityGrid": [
-    {"name": "macOS beside the figures: the height gives 18, the square grows to the right edge (was 37 weeks of 11.35)", "width": 560, "height": 170, "monthRow": 16, "weeks": 26, "cell": 18.3846, "idealHeight": 106.75},
-    {"name": "no height to go by: the width alone", "width": 560, "height": 0, "monthRow": 16, "weeks": 40, "cell": 11.25, "idealHeight": 106.75},
-    {"name": "stacked under the figures: the ideal height gives back the width's square", "width": 560, "height": 106.75, "monthRow": 16, "weeks": 40, "cell": 11.25, "idealHeight": 106.75},
-    {"name": "wide, a tall card: 18, grown to the right edge (was 53 weeks of 15.32)", "width": 1000, "height": 300, "monthRow": 16, "weeks": 48, "cell": 18.2083, "idealHeight": 126},
-    {"name": "wide, 53 weeks, a short card: the height decides", "width": 1000, "height": 120, "monthRow": 16, "weeks": 53, "cell": 13.1429, "idealHeight": 126},
-    {"name": "very wide, 53 weeks: at most 16", "width": 1400, "height": 0, "monthRow": 16, "weeks": 53, "cell": 16, "idealHeight": 126},
-    {"name": "very wide and tall: 53 weeks, grown to the right edge (was 16)", "width": 1400, "height": 400, "monthRow": 16, "weeks": 53, "cell": 23.8491, "idealHeight": 126},
-    {"name": "a height under the least square's: at least 11", "width": 1000, "height": 90, "monthRow": 16, "weeks": 53, "cell": 11, "idealHeight": 126},
-    {"name": "narrow: 13 weeks", "width": 200, "height": 0, "monthRow": 16, "weeks": 13, "cell": 11.0769, "idealHeight": 105.5385},
-    {"name": "too narrow for 4 weeks: 4 at the least square", "width": 50, "height": 0, "monthRow": 16, "weeks": 4, "cell": 11, "idealHeight": 105},
-    {"name": "Windows' month row: the height decides", "width": 1000, "height": 120, "monthRow": 20, "weeks": 53, "cell": 12.5714, "idealHeight": 130},
-    {"name": "Windows beside the figures: the height gives 18, the square grows to the right edge (was 36 weeks of 11.19)", "width": 540, "height": 170, "monthRow": 20, "weeks": 25, "cell": 18.4, "idealHeight": 109.5385},
-    {"name": "Home's default size on macOS: one more week rather than past the height", "width": 485, "height": 157, "monthRow": 16, "weeks": 23, "cell": 17.7826, "idealHeight": 105},
-    {"name": "Home's default size on Windows: one more week rather than past the height", "width": 487, "height": 164, "monthRow": 20, "weeks": 22, "cell": 18.7727, "idealHeight": 109.4},
-    {"name": "stacked, the height rounded up a little: the same weeks", "width": 560, "height": 107, "monthRow": 16, "weeks": 40, "cell": 11.25, "idealHeight": 106.75}
+    {"name": "macOS beside the figures: the height gives 18, the square grows to the right edge (was 37 weeks of 11.35)", "width": 560, "height": 170, "monthRow": 16, "weeks": 25, "cell": 18.24, "idealHeight": 113.4595},
+    {"name": "no height to go by: the width alone", "width": 560, "height": 0, "monthRow": 16, "weeks": 37, "cell": 11.3514, "idealHeight": 113.4595},
+    {"name": "stacked under the figures: the ideal height gives back the width's square", "width": 560, "height": 113.4595, "monthRow": 16, "weeks": 37, "cell": 11.3514, "idealHeight": 113.4595},
+    {"name": "wide, a tall card: 18, grown to the right edge (was 53 weeks of 15.32)", "width": 1000, "height": 300, "monthRow": 16, "weeks": 46, "cell": 18.1087, "idealHeight": 132},
+    {"name": "wide, 53 weeks, a short card: the height decides", "width": 1000, "height": 120, "monthRow": 16, "weeks": 53, "cell": 12.2857, "idealHeight": 132},
+    {"name": "very wide, 53 weeks: at most 16", "width": 1400, "height": 0, "monthRow": 16, "weeks": 53, "cell": 16, "idealHeight": 132},
+    {"name": "very wide and tall: 53 weeks, grown to the right edge (was 16)", "width": 1400, "height": 400, "monthRow": 16, "weeks": 53, "cell": 22.8679, "idealHeight": 132},
+    {"name": "a height under the least square's: at least 11", "width": 1000, "height": 90, "monthRow": 16, "weeks": 53, "cell": 11, "idealHeight": 132},
+    {"name": "narrow: 12 weeks", "width": 200, "height": 0, "monthRow": 16, "weeks": 12, "cell": 11.25, "idealHeight": 112.75},
+    {"name": "too narrow for 4 weeks: 4 at the least square", "width": 50, "height": 0, "monthRow": 16, "weeks": 4, "cell": 11, "idealHeight": 111},
+    {"name": "Windows' month row: the height decides", "width": 1000, "height": 120, "monthRow": 20, "weeks": 53, "cell": 11.7143, "idealHeight": 136},
+    {"name": "Windows beside the figures: the height gives 18, the square grows to the right edge (was 36 weeks of 11.19)", "width": 540, "height": 170, "monthRow": 20, "weeks": 24, "cell": 18.2917, "idealHeight": 116.3611},
+    {"name": "Home's default size on macOS: one more week rather than past the height", "width": 485, "height": 157, "monthRow": 16, "weeks": 23, "cell": 16.8261, "idealHeight": 112.75},
+    {"name": "Home's default size on Windows: one more week rather than past the height", "width": 487, "height": 164, "monthRow": 20, "weeks": 22, "cell": 17.8182, "idealHeight": 117.1875},
+    {"name": "stacked, the height rounded up a little: the same weeks", "width": 560, "height": 114, "monthRow": 16, "weeks": 37, "cell": 11.3514, "idealHeight": 113.4595}
   ]
 }

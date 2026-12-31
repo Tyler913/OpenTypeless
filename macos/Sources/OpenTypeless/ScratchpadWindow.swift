@@ -573,8 +573,7 @@ struct ScratchpadDetail: View {
                             .accessibilityHidden(true)
                         }
                     }
-                    // The system's text background: a page to write on (the cards are the canvas since 4.3).
-                    .background(Color(nsColor: .textBackgroundColor))
+                    .background(Surface.card)
             } else {
                 VStack(spacing: Space.m) {
                     Image(systemName: "note.text").font(.icon(IconSize.hero)).foregroundStyle(.tertiary)

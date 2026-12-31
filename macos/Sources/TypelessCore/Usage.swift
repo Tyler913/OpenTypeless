@@ -242,7 +242,7 @@ public enum UsageFormat {
     /// "12,345"
     public static func count(_ value: Int) -> String { LocalNumbers.current.count(value) }
 
-    /// Today in one line, for the menu-bar panel: "1,240 words, 9 min saved", only the words while speaking hasn't saved
+    /// Today in one line, for the menu-bar panel: "1,240 words · 9 min saved", only the words while speaking hasn't saved
     /// a second yet, and nil before the day's first dictation.
     public static func today(_ totals: UsageTotals, wordsPerMinute: Double) -> String? {
         guard totals.words > 0 else { return nil }
@@ -250,6 +250,6 @@ public enum UsageFormat {
         let saved = totals.savedSeconds(wordsPerMinute: wordsPerMinute)
         guard saved >= 1 else { return L("\(words) 字", "\(words) words") }
         let time = duration(saved)
-        return L("\(words) 字，节省 \(time)", "\(words) words, \(time) saved")
+        return L("\(words) 字 · 节省 \(time)", "\(words) words · \(time) saved")
     }
 }

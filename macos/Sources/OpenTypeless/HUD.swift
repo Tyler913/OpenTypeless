@@ -68,6 +68,8 @@ final class HUDModel: ObservableObject {
     /// below it and a notice that wraps grows downwards; else it stands on its bottom edge and they go upwards (see
     /// `HUDAnchor`).
     @Published var growsDown = false
+    /// Counts the recordings started, so the glow behind the capsule blooms once at the start of each.
+    @Published private(set) var recordingStarts = 0
     /// The input a recording has heard nothing from, by name ("" when it has none), while the line above (or below) the
     /// capsule says so ("No sound from … · Change", see `NoSoundWatch`); nil otherwise.
     @Published private(set) var silentDevice: String?
@@ -178,6 +180,10 @@ final class HUDModel: ObservableObject {
     func resetLevels() {
         levels.reset()
     }
+
+    func recordingStarted() {
+        recordingStarts += 1
+    }
 }
 
 /// The recent input levels the capsule's waveform shows. Its own object, so the ~20 updates a second redraw only the
@@ -273,9 +279,9 @@ final class HUDController {
     private var waiting: (phase: HUDModel.Phase, hideAfter: Double)?
     /// The phase VoiceOver was last told about (see `announce`); nil once the capsule has gone.
     private var announced: HUDModel.Phase?
-    /// Room for the capsule and the live preview line, above it or below it.
+    /// Room for the capsule with its glow and the live preview line, above it or below it.
     private static let size = NSSize(width: 460, height: 124)
-    /// The panel reaches this far past the capsule's anchored edge (`HUDView` keeps it clear).
+    /// The panel reaches this far past the capsule's anchored edge, for the glow (`HUDView` keeps it clear).
     static let edge: CGFloat = 24
     /// The capsule's anchored edge is 46 pt from the Dock (as it always was) or from the menu bar, and 8 pt from the line
     /// being typed into; all of the panel stays on the screen.
@@ -291,7 +297,7 @@ final class HUDController {
 
     init() {
         model.onLayout = { [weak self] in self?.updateMouse() }
-        // Made up front, so the first recording shows at once.
+        // Made up front, so its view is already there to see the first recording start (and bloom for it).
         panel = makePanel()
     }
 
@@ -456,12 +462,13 @@ final class HUDController {
         reveal(location)
     }
 
-    /// Places the panel for `location` and shows it.
+    /// Places the panel for `location` and shows it, with the glow for the recording that started.
     private func reveal(_ location: CaretLocator.Location) {
         locating = false
         guard let panel, model.phase != .hidden else { return }
         place(panel, location)
         panel.orderFrontRegardless()
+        if model.phase == .recording { model.recordingStarted() }
         if model.phase.takesClicks { watchMouse() } else { stopWatchingMouse() }
     }
 
@@ -554,7 +561,7 @@ struct HUDView: View {
 
     var body: some View {
         GlassEffectContainer {
-            // The capsule is always the middle child, so it stays the same view when
+            // The capsule is always the middle child, so it stays the same view (and its glow doesn't bloom again) when
             // the preview moves to its other side.
             VStack(spacing: 8) {
                 if !model.growsDown { preview }
@@ -606,13 +613,16 @@ struct HUDView: View {
     }
 
     private var capsule: some View {
-        // In a ZStack, so the modifiers below belong to one view whichever phase it shows.
+        // In a ZStack, so the modifiers below belong to one view whichever phase it shows. On `content` itself, a
+        // `switch`, each branch had its own: moving between them (hidden, controls, a notice) made a new glow, which
+        // bloomed again for the last recording, and the outgoing hidden branch bloomed round its 1 pt sliver.
         ZStack { content }
             .frame(minHeight: Self.height)
             .glassEffect(Self.glass, in: .rect(cornerRadius: Self.height / 2))
             .glassEffectID("hud", in: glass)
             .accessibilityElement(children: .contain)
             .accessibilityLabel("OpenTypeless")
+            .background { RecordingGlow(trigger: model.recordingStarts) }
             .onGeometryChange(for: CGRect.self) { proxy in
                 proxy.frame(in: .global)
             } action: { frame in
@@ -752,6 +762,126 @@ private struct SendButton: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(working ? L("停止", "Stop") : L("完成", "Done"))
+    }
+}
+
+/// The glow round the capsule as a recording starts: a halo of halftone dots over a soft wash of colour, cyan-blue above,
+/// teal at the sides and yellow-green below, seen through the glass too; it fades within two seconds. It's only in the
+/// view while it shows: blurred, it's work to draw, and the snapshots' offscreen rendering can't draw it at all. With
+/// Reduce Motion it doesn't show.
+private struct RecordingGlow: View {
+    /// `HUDModel.recordingStarts`: each new value blooms once.
+    let trigger: Int
+    @State private var shown = false
+    @State private var glow = 0.0
+    /// The bloom running now, so the end of an earlier one doesn't take it away.
+    @State private var bloom = 0
+
+    var body: some View {
+        ZStack {
+            if shown {
+                ZStack {
+                    Capsule()
+                        .fill(LinearGradient(gradient: Halftone.gradient, startPoint: .top, endPoint: .bottom))
+                        .padding(-8)
+                        .blur(radius: 10)
+                        .opacity(0.4)
+                    HalftoneHalo()
+                        .padding(-Halftone.margin)
+                }
+                .opacity(glow)
+                .scaleEffect(0.96 + 0.04 * glow)
+            }
+        }
+        .allowsHitTesting(false)
+        // `initial`: the panel's view may first be drawn for the recording that has just started.
+        .onChange(of: trigger, initial: true) {
+            if trigger > 0 { start() }
+        }
+    }
+
+    private func start() {
+        guard !Motion.reduced else { return }
+        let current = bloom + 1
+        bloom = current
+        // Shown in the same animation, so it fades in (a view only just added has no earlier opacity to animate from).
+        withAnimation(.easeOut(duration: 0.35)) {
+            shown = true
+            glow = 1
+        } completion: {
+            withAnimation(.easeInOut(duration: 1.1).delay(0.35)) { glow = 0 } completion: {
+                if bloom == current { shown = false }
+            }
+        }
+    }
+}
+
+/// The glow's pattern and colours, the same as the Windows glow's.
+private enum Halftone {
+    /// How far the dots reach beyond the capsule, and how far apart they are.
+    static let margin: CGFloat = 22
+    static let spacing: CGFloat = 3.4
+    /// Top to bottom: cyan-blue, teal, green, yellow-green.
+    static let stops: [(location: CGFloat, red: CGFloat, green: CGFloat, blue: CGFloat)] = [
+        (0, 70, 170, 245), (0.4, 40, 200, 210), (0.7, 90, 215, 130), (1, 195, 238, 85),
+    ]
+
+    static var gradient: Gradient {
+        Gradient(stops: stops.map { .init(color: color($0.red, $0.green, $0.blue), location: $0.location) })
+    }
+
+    /// The colour `t` of the way down (0…1).
+    static func shade(_ t: CGFloat) -> Color {
+        let t = min(max(t, 0), 1)
+        let index = stops.firstIndex { $0.location >= t } ?? stops.count - 1
+        guard index > 0 else { return color(stops[0].red, stops[0].green, stops[0].blue) }
+        let from = stops[index - 1], to = stops[index]
+        let f = (t - from.location) / (to.location - from.location)
+        return color(from.red + (to.red - from.red) * f, from.green + (to.green - from.green) * f,
+                     from.blue + (to.blue - from.blue) * f)
+    }
+
+    private static func color(_ red: CGFloat, _ green: CGFloat, _ blue: CGFloat) -> Color {
+        Color(red: red / 255, green: green / 255, blue: blue / 255)
+    }
+}
+
+/// Halftone dots round the capsule, on a grid turned 45°: as large as they get next to it, shrinking to nothing
+/// `Halftone.margin` away. Laid out `Halftone.margin` beyond the capsule on every side.
+private struct HalftoneHalo: View {
+    var body: some View {
+        Canvas { context, size in
+            let margin = Halftone.margin, spacing = Halftone.spacing
+            let capsule = CGRect(origin: .zero, size: size).insetBy(dx: margin, dy: margin)
+            guard capsule.width > 0, capsule.height > 0 else { return }
+            let radius = min(capsule.height / 2, capsule.width / 2, 22)
+            let halfWidth = capsule.width / 2, halfHeight = capsule.height / 2
+            // The points of a square grid `step` apart whose row and column add up to an even number: a grid turned 45°
+            // with neighbours `spacing` apart.
+            let step = spacing / CGFloat(2).squareRoot()
+            var row = 0
+            var y: CGFloat = 0
+            while y <= size.height {
+                var dots = Path()
+                var x = row % 2 == 0 ? 0 : step
+                while x <= size.width {
+                    // How far outside the capsule; under it the glass would only blur the dots.
+                    let qx = abs(x - size.width / 2) - (halfWidth - radius)
+                    let qy = abs(y - size.height / 2) - (halfHeight - radius)
+                    let outside = hypot(max(qx, 0), max(qy, 0)) + min(max(qx, qy), 0) - radius
+                    let strength = 1 - min(max(outside / margin, 0), 1)
+                    if outside >= 0, strength > 0 {
+                        let r = 0.42 * spacing * strength.squareRoot()
+                        dots.addEllipse(in: CGRect(x: x - r, y: y - r, width: 2 * r, height: 2 * r))
+                    }
+                    x += 2 * step
+                }
+                context.fill(dots, with: .color(Halftone.shade(y / size.height).opacity(0.9)))
+                y += step
+                row += 1
+            }
+        }
+        .allowsHitTesting(false)
     }
 }
 

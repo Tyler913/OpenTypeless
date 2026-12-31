@@ -76,7 +76,7 @@ final class StyleLearner: ObservableObject {
         }
         let texts = HistoryStore.shared.records.filter(Self.isEligible).map(\.finalText)
         guard let sample = StyleLearning.sample(texts: texts, edits: loadEdits()) else {
-            problem = L("可学习的文字还不够，请多听写一些", "Not enough texts to learn from yet. Dictate a little more first")
+            problem = L("可以学习的文字还不够，多听写一些再试", "Not enough texts to learn from yet. Dictate a little more first")
             return
         }
         let provider = settings.polishProvider

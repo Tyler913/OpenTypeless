@@ -222,7 +222,7 @@ internal sealed class ModesList : UserControl
     /// <summary>"Your modes · 3 / 6", no choice and no stop for the keyboard.</summary>
     private ListViewItem Heading()
     {
-        var name = Ui.Text(L("自定义模式", "Custom modes"), TextRole.SectionLabel, Sheet.SecondaryBrush);
+        var name = Ui.Text(L("你的模式", "Your modes"), TextRole.SectionLabel, Sheet.SecondaryBrush);
         // A new one each time: the last is still the old heading's child, though its Parent is null once that's out of the list.
         _count = Ui.Text(_count.Text, TextRole.Detail, Sheet.SecondaryBrush);
         name.VerticalAlignment = _count.VerticalAlignment = VerticalAlignment.Bottom;

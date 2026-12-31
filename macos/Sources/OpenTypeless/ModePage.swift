@@ -7,7 +7,7 @@ import TypelessCore
 
 /// The name over how a mode runs (`RunsCard`).
 enum ModePageText {
-    static var runs: String { L("运行方式", "How it runs") }
+    static var runs: String { L("怎么运行", "How it runs") }
 }
 
 /// The clean-up strength, on Dictate's pane where a mode of the speaker's own has its instruction: the four side by side, and

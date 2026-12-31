@@ -322,7 +322,7 @@ public sealed class HomePage : PageBase
         if (ledger.IsEmpty || _openedEmpty) body.Add(TryItCard());
         if (ledger.IsEmpty)
         {
-            body.Add(FirstRunHint());
+            body.Add(DictationTips.Make(columns: true));
         }
         else
         {
@@ -402,12 +402,12 @@ public sealed class HomePage : PageBase
             Children =
             {
                 Word(L("按住", "Hold")),
-                InlineKeys.Make(_settings.Hotkey.KeyCaps, role),
+                new KeyCaps { Caps = _settings.Hotkey.KeyCaps, Large = true, VerticalAlignment = VerticalAlignment.Center },
                 Word(L("说话", "and speak")),
             },
         };
         AutomationProperties.SetHeadingLevel(line, AutomationHeadingLevel.Level1);
-        var hint = L("轻点进入免手持 · Esc 取消", "Tap for hands-free · Esc to cancel");
+        var hint = L("轻点一下进入免手持 · Esc 取消", "Tap once for hands-free · Esc to cancel");
         AutomationProperties.SetHelpText(line, hint);
         var fitted = new Viewbox
         {
@@ -455,7 +455,8 @@ public sealed class HomePage : PageBase
         var typing = UsageFormat.Duration(all.TypingSeconds(wpm));
         // The rule (WO-30): typing the words at this speed, less the whole time the dictations took, speaking and then
         // waiting for the text. The figure alone (WO-33): how it is counted is the "?"'s to say.
-        var help = all.Words == 0 ? null : L($"按每分钟 {wpm} 字计算，打出这 {words} 个字需要 {typing}；节省的时间已减去听写的全部耗时（说话和等待文字）。打字速度可在「通用」里修改。",
+        var help = all.Words == 0 ? null : L(
+            $"按每分钟 {wpm} 字打出这 {words} 个字要 {typing}，节省的时间要减去听写花掉的全部时间：说话，再加上等文字出来。打字速度可以在「通用」里修改。",
             $"Typing these {words} words at {wpm} wpm would take {typing}; time saved takes away the whole time dictating took, speaking and then waiting for the text. Change the typing speed under General.");
         var title = new TitleLine(Ui.Text(L("节省的时间", "Time saved"), TextRole.Caption, foreground: Ui.Secondary)) { Help = help };
         var value = new Viewbox
@@ -709,7 +710,7 @@ public sealed class HomePage : PageBase
         }
         else
         {
-            speedLine = L("听写几次后显示", "Shows after a few dictations");
+            speedLine = L("说几句就能算出来", "Dictate a little to see it");
         }
         var perMinute = speed is { } s ? UsageFormat.Count((long)Math.Round(s, MidpointRounding.AwayFromZero)) : null;
         Add(Figure(L("说话速度", "Speaking speed"), speedLine, perMinute is null ? "—" : L($"{perMinute} 字/分钟", $"{perMinute} wpm")));
@@ -737,7 +738,7 @@ public sealed class HomePage : PageBase
     {
         var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { title } };
         if (line != null) words.Children.Add(Ui.Text(line, TextRole.Caption, Ui.Secondary, wrap: true));
-        var figure = FigureRuns.Text(value, TextRole.Stat);
+        var figure = FigureRuns.Text(value, TextRole.Title2);
         figure.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetColumn(figure, 1);
         return new Grid
@@ -947,20 +948,10 @@ public sealed class HomePage : PageBase
     /// words land here. What's typed or said in it lives only as long as the page. The page's hero until then: the
     /// onboarding's amber wash over its top, and the brand mark before its title showing what the key is doing.
     /// </summary>
-    /// <summary>Home's first run, under Try it: what the key does, as one quiet line (4.3, in place of three tip columns). macOS: <c>FirstRunHint</c>.</summary>
-    private TextBlock FirstRunHint()
-    {
-        var key = _settings.Hotkey.DisplayName;
-        var hint = Ui.Text(L($"按住 {key} 说话，轻点一下免手持，Esc 取消", $"Hold {key} to talk, tap it for hands-free, Esc to cancel"),
-                           TextRole.Detail, foreground: Ui.Secondary, wrap: true);
-        hint.Margin = new Thickness(Sheet.PanelInset, 0, Sheet.PanelInset, 0);
-        return hint;
-    }
-
     private Border TryItCard()
     {
         var hotkey = _settings.Hotkey.DisplayName;
-        var hint = L($"点此处，按住 {hotkey} 说话", $"Click here, hold {hotkey} and say something");
+        var hint = L($"点这里，按住 {hotkey} 说一句话", $"Click here, hold {hotkey} and say something");
         var box = _tryBox ??= TryBox();
         box.PlaceholderText = hint;
         // The same card on every redraw, so the box keeps its focus; only the hint follows a new shortcut.
@@ -968,16 +959,16 @@ public sealed class HomePage : PageBase
 
         _tryMark = new Border
         {
-            Width = IconSize.Medium,
-            Height = IconSize.Medium,
+            Width = Space.XXL,
+            Height = Space.XXL,
             VerticalAlignment = VerticalAlignment.Center,
             Child = TryItMark(_controller?.State ?? SessionPhase.Idle),
         };
         AutomationProperties.SetAccessibilityView(_tryMark, AccessibilityView.Raw);
-        var title = Ui.Text(L("试用", "Try it out"), TextRole.Headline);
+        var title = Ui.Text(L("在这里试试", "Try it here"), TextRole.Headline);
         title.VerticalAlignment = VerticalAlignment.Center;
         AutomationProperties.SetHeadingLevel(title, AutomationHeadingLevel.Level2);
-        var saved = Ui.Text(L("内容不保存", "Not saved"), TextRole.Caption, foreground: Ui.Secondary);
+        var saved = Ui.Text(L("这里的内容不会保存", "Nothing here is saved"), TextRole.Caption, foreground: Ui.Secondary);
         saved.VerticalAlignment = VerticalAlignment.Center;
         saved.TextTrimming = TextTrimming.CharacterEllipsis;
         var header = new Grid { ColumnSpacing = Space.S };
@@ -1010,7 +1001,7 @@ public sealed class HomePage : PageBase
 
 
     /// <summary>
-    /// The brand mark alone at 16 px (4.4: no grey circle under it):
+    /// The brand mark (24 px) in a 32 px neutral circle, as the tray panel's status mark draws it but without its arc:
     /// ink at rest; the bars amber and breathing while a dictation is recording; the caret crimson while it's processed.
     /// With animations off nothing moves.
     /// </summary>
@@ -1018,14 +1009,14 @@ public sealed class HomePage : PageBase
     {
         var mark = new VoiceBars
         {
-            TileSize = IconSize.Medium,
+            TileSize = IconSize.Hero,
             BarBrush = state == SessionPhase.Recording ? Brand.VoiceFillBrush : Brand.InkBrush,
             CaretBrush = state == SessionPhase.Processing ? Brand.CaretBrush : Brand.InkBrush,
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
         };
-        // 4.4: the mark alone at 16 px, no grey circle under it.
-        var circle = new Grid { Width = IconSize.Medium, Height = IconSize.Medium };
+        var circle = new Grid { Width = Space.XXL, Height = Space.XXL };
+        circle.Children.Add(new Border { CornerRadius = new CornerRadius(Space.XXL / 2), Background = ActivityHeatmap.Faded(Ui.Primary, 0.07) });
         circle.Children.Add(mark);
         if (state == SessionPhase.Recording) mark.Loaded += (_, _) => Breathe(mark);
         return circle;
@@ -1058,7 +1049,7 @@ public sealed class HomePage : PageBase
     {
         var box = new TextBox { AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, Height = 120, FontSize = ReadingSize() };
         ScrollViewer.SetVerticalScrollBarVisibility(box, ScrollBarVisibility.Auto);
-        AutomationProperties.SetName(box, L("试用", "Try it out"));
+        AutomationProperties.SetName(box, L("在这里试试", "Try it here"));
         // Ready to speak into as Home first appears, but only while the settings window is the one in front: focus is
         // never taken from another app. After the window has come forward (Show brings it to the front once it's built).
         // Loaded comes again when the box has moved into a new card: a focus it had then is given back, caret and all.
@@ -1097,7 +1088,7 @@ public sealed class HomePage : PageBase
 
     /// <summary>
     /// The last few dictations: the start of each on up to two lines, then when it was said and how long it took, or the mode
-    /// that ran. A click copies one; History has the rest.
+    /// that ran; the caret stands at the newest. A click copies one; History has the rest.
     /// </summary>
     private Border Recent()
     {
@@ -1178,9 +1169,9 @@ public sealed class HomePage : PageBase
     /// </summary>
     private Border TeachRow()
     {
-        var title = L("新建自定义模式", "New custom mode");
-        var line = L("写明怎么改写，比如“写成回复邮件”，再设一个按键。",
-                     "Say how to rewrite, such as “reply as an email”, and give it a key.");
+        var title = L("教一个你自己的模式", "Teach a mode");
+        var line = L("告诉它怎么改写你的话，比如“写成回复邮件”，再给它一个按键。",
+                     "Say how to rewrite your words, such as “reply as an email”, and give it a key of its own.");
         var icon = Ui.Icon(Glyphs.Compose, IconSize.Large, Sheet.SecondaryBrush);
         icon.VerticalAlignment = VerticalAlignment.Center;
         var words = new StackPanel
@@ -1216,7 +1207,7 @@ public sealed class HomePage : PageBase
         open.Click += (_, _) =>
         {
             // The page has gone when the setting changes, so it isn't drawn again for nobody.
-            _window.Land(new SettingsAnchor(SettingsPage.Modes, HomeModes.SectionTitle, L("自定义模式", "Custom modes")));
+            _window.Land(new SettingsAnchor(SettingsPage.Modes, HomeModes.SectionTitle, L("你的模式", "Your modes")));
             _settings.TeachModeSettled = true;
         };
         var close = StylePage.RemoveButton(L("不再显示", "Don't show again"));
@@ -1246,6 +1237,9 @@ public sealed class HomePage : PageBase
     private const double RecentRowHeight = 56;
     private const double RecentRowMost = 64;
     private const double MetaLeastWidth = 72;
+    /// <summary>The mark's caret, as tall as a line of the text it stands at.</summary>
+    private const double CaretHeight = 16;
+    private const double CaretWidth = 3;
 
     private Button RecentRow(DictationRecord record, bool newest, double metaWidth)
     {
@@ -1280,6 +1274,22 @@ public sealed class HomePage : PageBase
             },
             Children = { text },
         };
+        if (newest)
+        {
+            // "You are here": what was written last, in the card's margin beside the text.
+            var caret = new Border
+            {
+                Width = CaretWidth,
+                Height = CaretHeight,
+                CornerRadius = new CornerRadius(CaretWidth / 2),
+                Background = Brand.CaretBrush,
+                HorizontalAlignment = HorizontalAlignment.Left,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(-Space.M, 0, 0, 0),
+            };
+            AutomationProperties.SetAccessibilityView(caret, AccessibilityView.Raw);
+            grid.Children.Add(caret);
+        }
         Grid.SetColumn(icon, 1);
         grid.Children.Add(icon);
         Grid.SetColumn(meta, 2);
@@ -1326,10 +1336,10 @@ public sealed class HomePage : PageBase
         return button;
     }
 
-    /// <summary>"Speech $2.12, Clean-up $2.55": what the two steps cost of <paramref name="totals"/>.</summary>
+    /// <summary>"Speech $2.12 · Clean-up $2.55": what the two steps cost of <paramref name="totals"/>.</summary>
     internal static string SplitText(UsageTotals totals) =>
-        L($"转写 {UsageFormat.Spend(totals.TranscriptionCost)}，整理 {UsageFormat.Spend(totals.CleanupCost)}",
-          $"Speech {UsageFormat.Spend(totals.TranscriptionCost)}, Clean-up {UsageFormat.Spend(totals.CleanupCost)}");
+        L($"转写 {UsageFormat.Spend(totals.TranscriptionCost)} · 整理 {UsageFormat.Spend(totals.CleanupCost)}",
+          $"Speech {UsageFormat.Spend(totals.TranscriptionCost)} · Clean-up {UsageFormat.Spend(totals.CleanupCost)}");
 
     /// <summary>Clean-up's colour in the month's split: ink at half strength (speech's is the voice colour).</summary>
     private static Brush CleanupBrush() => ActivityHeatmap.Faded(Brand.InkBrush, 0.5);
@@ -1491,8 +1501,8 @@ public sealed class HomePage : PageBase
     {
         var catalog = _prices.Catalog;
         var updated = catalog.IsEmpty ? L("还没有下载", "not downloaded yet") : Formatting.ShortStamp(catalog.FetchedAt);
-        return L($"OpenRouter 按每次请求的实际扣费计算（价格表更新于 {updated}）。其他服务商按「AI 服务商」里填写的价格计算。",
-                 $"OpenRouter requests count what OpenRouter billed for them (price list updated {updated}). Other providers use the prices set under AI providers.");
+        return L($"OpenRouter 按每次请求实际扣费计算（价格表更新于 {updated}）。其他服务商按你在「AI 服务商」里填写的价格计算。",
+                 $"OpenRouter requests count what OpenRouter billed for them (price list updated {updated}). Other providers use the prices you set under AI providers.");
     }
 }
 
@@ -1546,10 +1556,10 @@ internal static class DictationTips
     [
         (Glyphs.Microphone, L("按住说话", "Hold to talk"),
          L("按住快捷键说话，松开后自动整理并插入到光标处", "Hold the shortcut while you speak; release to clean up and insert")),
-        (Glyphs.TouchPointer, L("轻点：免手持", "Tap: hands-free"),
-         L("用于长段口述，再按一次结束", "For long dictation. Press again to stop")),
+        (Glyphs.TouchPointer, L("轻点一下：免手持", "Tap once: hands-free"),
+         L("适合长段口述，说完再按一次结束", "For long dictation — press again when done")),
         (Glyphs.Cancel, L("Esc 取消", "Esc to cancel"),
-         L("录音或处理中均可取消", "Cancels recording or processing")),
+         L("录音或处理过程中随时取消", "Cancel any time while recording or processing")),
     ];
 
     public static Border Make(bool columns = false) => columns ? Columns() : Rows();
@@ -1721,8 +1731,6 @@ internal sealed class TipsPanel : Panel
 internal sealed class ActivityHeatmap : UserControl
 {
     private const double Gap = RowFit.ActivityGap;
-    /// <summary>4.4: near-square days (was a quarter of the square).</summary>
-    private const double SquareRadius = 1;
     /// <summary>The weekday labels' column, the gap after it included.</summary>
     private const double LabelWidth = RowFit.ActivityLabelWidth;
     /// <summary>A Caption line, the month row's and a weekday's, and the gap under the month row.</summary>
@@ -1745,7 +1753,7 @@ internal sealed class ActivityHeatmap : UserControl
         {
             if (RowFit.ActivityCard(e.NewSize.Width) != _metrics) Render();
         };
-        // The greys are the theme's: drawn again when it changes.
+        // The amber is the theme's: drawn again when it changes.
         ActualThemeChanged += (_, _) => Render();
         // The "?" in the grid's corner shows while the pointer is over the grid (it's always there for the keyboard).
         PointerEntered += (_, _) => SetPointerInside(true);
@@ -1852,14 +1860,14 @@ internal sealed class ActivityHeatmap : UserControl
         }
         for (var level = 0; level < squares.Length; level++)
         {
-            if (ShapeRun.Rounded(squares[level], SquareRadius, Shade(level, theme, highContrast)) is { } shade) canvas.Children.Add(shade);
+            if (ShapeRun.Rounded(squares[level], cellSize / 4, Shade(level, theme, highContrast)) is { } shade) canvas.Children.Add(shade);
         }
         if (ring is { } at)
         {
             // Today: a 1.5 px ring inside the square, whatever its shade.
             var here = new Microsoft.UI.Xaml.Shapes.Rectangle
             {
-                Width = at.Width, Height = at.Height, RadiusX = SquareRadius, RadiusY = SquareRadius,
+                Width = at.Width, Height = at.Height, RadiusX = cellSize / 4, RadiusY = cellSize / 4,
                 Stroke = Ui.Primary, StrokeThickness = 1.5, IsHitTestVisible = false,
             };
             Canvas.SetLeft(here, at.X);
@@ -2017,8 +2025,8 @@ internal sealed class ActivityHeatmap : UserControl
         if (cell.Dictations == 0) return L($"{date}：没有听写", $"{date}: no dictation");
         var words = UsageFormat.Count(cell.Words);
         return cell.Dictations == 1
-            ? L($"{date}：1 次听写，{words} 字", $"{date}: 1 dictation, {words} words")
-            : L($"{date}：{cell.Dictations} 次听写，{words} 字", $"{date}: {cell.Dictations} dictations, {words} words");
+            ? L($"{date}：1 次听写 · {words} 字", $"{date}: 1 dictation · {words} words")
+            : L($"{date}：{cell.Dictations} 次听写 · {words} 字", $"{date}: {cell.Dictations} dictations · {words} words");
     }
 
     /// <summary>
@@ -2054,8 +2062,9 @@ internal sealed class ActivityHeatmap : UserControl
 
 /// <summary>
 /// The last 30 days as bars, one a day ending today, scaled to the busiest of them, as Screen Time draws a week: a day
-/// with words in the heatmap's middle grey (<c>Shade(2)</c>), today darker (<c>Shade(4)</c>; amber is for recording
-/// only), a day without a 2 px stub so the baseline reads. No average line (4.3), no numbers on the chart; "Last 30 days" under it. Narrator reads it as one picture named "Last 30 days: 18,240 words, 412 today". The
+/// with words in the heatmap's middle amber (<see cref="Brand.Heat2"/>), today in full amber (its top shade), a day
+/// without a 2 px stub so the baseline reads, and a dashed line at the average of the days with words. No numbers on the
+/// chart; "Last 30 days" under it. Narrator reads it as one picture named "Last 30 days: 18,240 words, 412 today". The
 /// numbers are written here rather than as design tokens (WO-16): 84 px tall in a column of 320 to 560 px (round 9's
 /// stage band; round 9b lets it take the room the hero figure leaves), 3 px gaps, bars at most 16 px wide with Fluent's
 /// smallest radius (2).
@@ -2090,11 +2099,11 @@ internal sealed class TrendChart : UserControl
         {
             if (e.NewSize.Width != e.PreviousSize.Width) Render(e.NewSize.Width);
         };
-        // The greys are the theme's: drawn again when it changes.
+        // The amber is the theme's: drawn again when it changes.
         ActualThemeChanged += (_, _) => Render(ActualWidth);
     }
 
-    /// <summary>The bars, each (width − 29 × 3) / 30 wide up to 16 px and then set against the trailing edge.</summary>
+    /// <summary>The bars, each (width − 29 × 3) / 30 wide up to 16 px and then set against the trailing edge, with the average line across them.</summary>
     private void Render(double width)
     {
         _bars.Children.Clear();
@@ -2122,7 +2131,21 @@ internal sealed class TrendChart : UserControl
         // fill is all but invisible on a card.
         Draw(day => _words[day] <= 0, ActivityHeatmap.Faded(Ui.Primary, 0.07));
         Draw(day => _words[day] > 0 && day < count - 1, ActivityHeatmap.Shade(2, theme, highContrast));
-        Draw(day => _words[day] > 0 && day == count - 1, ActivityHeatmap.Shade(4, theme, highContrast));
+        Draw(day => _words[day] > 0 && day == count - 1, highContrast ? ActivityHeatmap.Shade(4, theme, highContrast) : ActivityHeatmap.Faded(Brand.VoiceFillBrush, 1));
+        var active = _words.Where(words => words > 0).ToArray();
+        if (active.Length == 0) return;
+        // On a pixel's centre, so the 1 px dashes are crisp.
+        var y = Math.Floor(ChartHeight - ChartHeight * active.Average() / busiest) + 0.5;
+        _bars.Children.Add(new Microsoft.UI.Xaml.Shapes.Line
+        {
+            X1 = left,
+            X2 = left + span,
+            Y1 = y,
+            Y2 = y,
+            Stroke = ActivityHeatmap.Faded(Ui.Secondary, 0.5),
+            StrokeThickness = 1,
+            StrokeDashArray = new DoubleCollection { 3, 3 },
+        });
     }
 
     /// <summary>One element for Narrator, a picture named by the summary, instead of its label and 30 unnamed bars.</summary>
@@ -2139,27 +2162,5 @@ internal sealed class TrendChart : UserControl
         protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Image;
 
         protected override string GetClassNameCore() => nameof(TrendChart);
-    }
-}
-
-/// <summary>
-/// The shortcut's keys inside a sentence ("Hold [Right Alt] and speak"): the keys' names in the line's own text style, in a
-/// thin outline, like a key in a menu or a manual, not a raised key. As macOS' <c>InlineKeys</c>.
-/// </summary>
-internal static class InlineKeys
-{
-    public static Border Make(IReadOnlyList<string> caps, TextRole role)
-    {
-        var text = Ui.Text(string.Join(" ", caps), role);
-        text.VerticalAlignment = VerticalAlignment.Center;
-        return new Border
-        {
-            Child = text,
-            Padding = new Thickness(Space.XS + 1, 0, Space.XS + 1, 0),
-            CornerRadius = new CornerRadius(Space.XS),
-            BorderThickness = new Thickness(1),
-            BorderBrush = Palette.Theme("ControlStrongStrokeColorDefaultBrush"),
-            VerticalAlignment = VerticalAlignment.Center,
-        };
     }
 }

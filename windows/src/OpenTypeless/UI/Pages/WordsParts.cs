@@ -161,13 +161,14 @@ internal sealed class FindLine(double least) : Panel
 }
 
 /// <summary>
-/// Two rows, one under the other with a hairline between them, each switch at its row's end (the vocabulary's two ways to
-/// learn a spelling; 4.3: side by side, the first switch stood mid-line, under its words).
+/// Two short rows on one line, each as wide as it needs, the second at the line's end (4.0: the vocabulary's two ways to learn a
+/// spelling); one under the other with a hairline between them where they don't both fit.
 /// </summary>
 internal sealed class PairLine : Panel
 {
     private readonly CardRow _first, _second;
     private readonly Rectangle _line = new() { Height = 1, Fill = Sheet.HairlineBrush, IsHitTestVisible = false };
+    private bool _beside;
 
     public PairLine(CardRow first, CardRow second)
     {
@@ -180,19 +181,36 @@ internal sealed class PairLine : Panel
     protected override Windows.Foundation.Size MeasureOverride(Windows.Foundation.Size availableSize)
     {
         var width = double.IsFinite(availableSize.Width) ? availableSize.Width : Sheet.SingleColumnMax;
-        _first.Measure(new Windows.Foundation.Size(width, double.PositiveInfinity));
-        _second.Measure(new Windows.Foundation.Size(width, double.PositiveInfinity));
+        var free = new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity);
+        _first.Measure(free);
+        _second.Measure(free);
+        // A pixel each for rounding, so a title that fits isn't wrapped.
+        var (first, second) = (Math.Ceiling(_first.DesiredSize.Width) + 1, Math.Ceiling(_second.DesiredSize.Width) + 1);
+        _beside = first + Space.XL + second <= width;
+        _first.Measure(new Windows.Foundation.Size(_beside ? first : width, double.PositiveInfinity));
+        _second.Measure(new Windows.Foundation.Size(_beside ? second : width, double.PositiveInfinity));
         _line.Measure(new Windows.Foundation.Size(width, 1));
-        return new Windows.Foundation.Size(width, _first.DesiredSize.Height + _second.DesiredSize.Height);
+        var (one, two) = (_first.DesiredSize.Height, _second.DesiredSize.Height);
+        return new Windows.Foundation.Size(width, _beside ? Math.Max(one, two) : one + two);
     }
 
     protected override Windows.Foundation.Size ArrangeOverride(Windows.Foundation.Size finalSize)
     {
         var width = finalSize.Width;
-        var under = _first.DesiredSize.Height;
-        _first.Arrange(new Windows.Foundation.Rect(0, 0, width, under));
-        _line.Arrange(new Windows.Foundation.Rect(0, under, width, 1));
-        _second.Arrange(new Windows.Foundation.Rect(0, under, width, _second.DesiredSize.Height));
+        if (_beside)
+        {
+            var second = Math.Ceiling(_second.DesiredSize.Width);
+            _first.Arrange(new Windows.Foundation.Rect(0, 0, Math.Ceiling(_first.DesiredSize.Width), finalSize.Height));
+            _second.Arrange(new Windows.Foundation.Rect(width - second, 0, second, finalSize.Height));
+            _line.Arrange(default);
+        }
+        else
+        {
+            var under = _first.DesiredSize.Height;
+            _first.Arrange(new Windows.Foundation.Rect(0, 0, width, under));
+            _line.Arrange(new Windows.Foundation.Rect(0, under, width, 1));
+            _second.Arrange(new Windows.Foundation.Rect(0, under, width, _second.DesiredSize.Height));
+        }
         return finalSize;
     }
 }

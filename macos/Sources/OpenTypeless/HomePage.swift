@@ -54,7 +54,7 @@ struct HomePage: View {
                     TryItCard(hotkey: settings.hotkey.displayName, controller: controller)
                 }
                 if ledger.isEmpty {
-                    FirstRunHint(hotkey: settings.hotkey.displayName)
+                    DictationTips(layout: .columns)
                 } else {
                     inUse(ledger: ledger, today: today, wpm: wpm)
                 }
@@ -109,7 +109,7 @@ struct HomePage: View {
     /// Taken up: to Modes › Your modes, where the examples and a blank one wait. It isn't offered again.
     private func takeUpMode() {
         settings.teachModeSettled = true
-        navigation.land(on: SettingsAnchor(page: .modes, section: HomeMode.sectionTitle, row: L("自定义模式", "Custom modes")))
+        navigation.land(on: SettingsAnchor(page: .modes, section: HomeMode.sectionTitle, row: L("你的模式", "Your modes")))
     }
 
     /// Closed: it isn't offered again.
@@ -145,8 +145,8 @@ struct HomePage: View {
     private var spendHelp: String {
         let catalog = prices.catalog
         let updated = catalog.isEmpty ? L("还没有下载", "not downloaded yet") : catalog.fetchedAt.shortStamp
-        return L("OpenRouter 按每次请求的实际扣费计算（价格表更新于 \(updated)）。其他服务商按「AI 服务商」里填写的价格计算。",
-                 "OpenRouter requests count what OpenRouter billed for them (price list updated \(updated)). Other providers use the prices set under AI providers.")
+        return L("OpenRouter 按每次请求实际扣费计算（价格表更新于 \(updated)）。其他服务商按你在「AI 服务商」里填写的价格计算。",
+                 "OpenRouter requests count what OpenRouter billed for them (price list updated \(updated)). Other providers use the prices you set under AI providers.")
     }
 }
 
@@ -252,10 +252,10 @@ private struct HotkeyLine: View {
     var style: TextStyle = .title2
 
     var body: some View {
-        let hint = L("轻点进入免手持 · Esc 取消", "Tap for hands-free · Esc to cancel")
+        let hint = L("轻点一下进入免手持 · Esc 取消", "Tap once for hands-free · Esc to cancel")
         HStack(spacing: Space.s) {
             Text(L("按住", "Hold"))
-            InlineKeys(caps: settings.hotkey.keyCaps)
+            KeyCaps(caps: settings.hotkey.keyCaps, large: true)
             Text(L("说话", "and speak"))
         }
         .textStyle(style)
@@ -265,21 +265,6 @@ private struct HotkeyLine: View {
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
         .accessibilityHint(hint)
-    }
-}
-
-/// The shortcut's keys inside a sentence ("Hold [Fn] and speak"): the keys' names in the line's own font, in a thin
-/// outline, like a key in a menu or a manual, not a raised key. Windows: `HomePage.InlineKeys`.
-struct InlineKeys: View {
-    let caps: [String]
-
-    var body: some View {
-        Text(caps.joined(separator: " "))
-            .fontWeight(.medium)
-            .lineLimit(1)
-            .fixedSize()
-            .padding(.horizontal, Space.xs + 1) // spacing-exempt: optical inset in a hairline box
-            .overlay(RoundedRectangle(cornerRadius: Space.xs, style: .continuous).strokeBorder(Color.primary.opacity(0.25), lineWidth: 1))
     }
 }
 
@@ -342,7 +327,7 @@ private struct InUseStage: View {
         let words = UsageFormat.count(all.words)
         let typing = UsageFormat.duration(all.typingSeconds(wordsPerMinute: Double(wpm)))
         let help: String? = all.words > 0
-            ? L("按每分钟 \(wpm) 字计算，打出这 \(words) 个字需要 \(typing)；节省的时间已减去听写的全部耗时（说话和等待文字）。打字速度可在「通用」里修改。",
+            ? L("按每分钟 \(wpm) 字打出这 \(words) 个字要 \(typing)，节省的时间要减去听写花掉的全部时间：说话，再加上等文字出来。打字速度可以在「通用」里修改。",
                 "Typing these \(words) words at \(wpm) wpm would take \(typing); time saved takes away the whole time dictating took, speaking and then waiting for the text. Change the typing speed under General.")
             : nil
         let title = L("节省的时间", "Time saved")
@@ -411,9 +396,9 @@ private struct TeachModeRow: View {
     let close: () -> Void
 
     var body: some View {
-        let title = L("新建自定义模式", "New custom mode")
-        let line = L("写明怎么改写，比如“写成回复邮件”，再设一个按键。",
-                     "Say how to rewrite, such as “reply as an email”, and give it a key.")
+        let title = L("教一个你自己的模式", "Teach a mode")
+        let line = L("告诉它怎么改写你的话，比如“写成回复邮件”，再给它一个按键。",
+                     "Say how to rewrite your words, such as “reply as an email”, and give it a key of its own.")
         HomeCard {
             HStack(spacing: Space.m) {
                 Button(action: open) {
@@ -464,7 +449,7 @@ extension HomeMode {
             return SettingsAnchor(page: .recording, section: L("录音时", "While recording"), row: mode.title)
         case .learnStyle:
             return SettingsAnchor(page: .you, section: L("写作风格", "Writing style"),
-                                  row: L("学习写作风格", "Learn writing style"))
+                                  row: L("学习我的写作风格", "Learn my writing style"))
         }
     }
 }
@@ -493,11 +478,11 @@ private struct TryItCard: View {
                     } else {
                         TryItMark(state: .idle)
                     }
-                    Text(L("试用", "Try it out"))
+                    Text(L("在这里试试", "Try it here"))
                         .textStyle(.headline)
                         .accessibilityAddTraits(.isHeader)
                     Spacer(minLength: Space.s)
-                    Text(L("内容不保存", "Not saved"))
+                    Text(L("这里的内容不会保存", "Nothing here is saved"))
                         .textStyle(.caption)
                         .foregroundStyle(Sheet.secondary)
                         .lineLimit(1)
@@ -512,11 +497,11 @@ private struct TryItCard: View {
                     .focused($focused)
                     .padding(Space.s)
                     // The text view sets its first character 5 pt in from its edge (the line fragment padding).
-                    .modifier(FieldPrompt(prompt: L("点此处，按住 \(hotkey) 说话", "Click here, hold \(hotkey) and say something"),
+                    .modifier(FieldPrompt(prompt: L("点这里，按住 \(hotkey) 说一句话", "Click here, hold \(hotkey) and say something"),
                                           isEmpty: text.isEmpty, alignment: .topLeading,
                                           insets: EdgeInsets(top: Space.s, leading: Space.s + 5, bottom: 0, trailing: Space.s),
                                           style: .reading, wraps: true))
-                    .accessibilityLabel(L("试用", "Try it out"))
+                    .accessibilityLabel(L("在这里试试", "Try it here"))
                     .frame(height: 120)
                     .background(field.fill(Sheet.controlFill))
                     // The text-field look: a 1 pt hairline at rest; focused, a 1.5 pt ink ring at 35 % and a 3 pt halo of ink
@@ -558,7 +543,8 @@ private struct LiveTryItMark: View {
     }
 }
 
-/// The brand mark (`VoiceBars`) at 16 pt, alone (4.4: no grey circle under it): ink at rest; the bars amber and breathing while a dictation is recording; the caret crimson while
+/// The brand mark (`VoiceBars`, 24 pt) in a 32 pt neutral circle, as the menu-bar panel's status mark draws it but
+/// without its ring: ink at rest; the bars amber and breathing while a dictation is recording; the caret crimson while
 /// it's processed. With Reduce Motion nothing moves.
 private struct TryItMark: View {
     let state: SessionController.State
@@ -572,7 +558,7 @@ private struct TryItMark: View {
             case .processing: Face(bars: Brand.ink, caret: Brand.caret, breathing: false)
             }
         }
-        .frame(width: IconSize.medium, height: IconSize.medium)
+        .frame(width: Space.xxl, height: Space.xxl)
         .accessibilityHidden(true)
     }
 
@@ -583,30 +569,16 @@ private struct TryItMark: View {
         @State private var dimmed = false
 
         var body: some View {
-            VoiceBars(size: IconSize.medium, barColor: bars, caretColor: caret)
-                .opacity(breathing && dimmed ? 0.55 : 1)
+            ZStack {
+                Circle().fill(Color.primary.opacity(0.07))
+                VoiceBars(size: IconSize.hero, barColor: bars, caretColor: caret)
+                    .opacity(breathing && dimmed ? 0.55 : 1)
+            }
             .onAppear {
                 guard breathing, !Motion.reduced else { return }
                 withAnimation(Motion.standard.repeatForever(autoreverses: true)) { dimmed = true }
             }
         }
-    }
-}
-
-/// Home's first run, under Try it: what the key does, as one quiet line (4.3, in place of three tip columns).
-/// Windows: `HomePage.FirstRunHint`.
-private struct FirstRunHint: View {
-    let hotkey: String
-
-    var body: some View {
-        let text = L("按住 \(hotkey) 说话，轻点一下免手持，Esc 取消", "Hold \(hotkey) to talk, tap it for hands-free, Esc to cancel")
-        Text(text)
-            .textStyle(.detail)
-            .foregroundStyle(Sheet.secondary)
-            .fixedSize(horizontal: false, vertical: true)
-            .fitProbe(text, .detail)
-            .padding(.horizontal, Sheet.panelInset)
-            .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -639,10 +611,10 @@ struct DictationTips: View {
             Tip(symbol: "mic.fill", outline: "mic", title: L("按住说话", "Hold to talk"),
                 subtitle: L("按住快捷键说话，松开后自动整理并插入到光标处",
                             "Hold the shortcut while you speak; release to clean up and insert")),
-            Tip(symbol: "hand.tap.fill", outline: "hand.tap", title: L("轻点：免手持", "Tap: hands-free"),
-                subtitle: L("用于长段口述，再按一次结束", "For long dictation. Press again to stop")),
+            Tip(symbol: "hand.tap.fill", outline: "hand.tap", title: L("轻点一下：免手持", "Tap once: hands-free"),
+                subtitle: L("适合长段口述，说完再按一次结束", "For long dictation — press again when done")),
             Tip(symbol: "escape", outline: "escape", title: L("Esc 取消", "Esc to cancel"),
-                subtitle: L("录音或处理中均可取消", "Cancels recording or processing")),
+                subtitle: L("录音或处理过程中随时取消", "Cancel any time while recording or processing")),
         ]
     }
 
@@ -752,10 +724,11 @@ private struct HomeCard<Content: View>: View {
 }
 
 /// The last 30 days as bars, one a day ending today, scaled to the busiest of them, as Screen Time draws a week: a day
-/// with words in the heatmap's middle grey (`shade(2)`), today darker (`shade(4)`; amber is for recording only), a day
-/// without a 2 pt stub so the baseline reads. No average line (4.3), no numbers on the chart; "Last 30 days" under it.
-/// The numbers are written here rather than as design tokens (WO-16): 72 pt tall in a column of 320 to 560 pt, 3 pt
-/// gaps, bars at most 16 pt wide with a 1.5 pt radius.
+/// with words in the heatmap's middle amber (`heat2`), today in full amber (its top shade), a day without a 2 pt stub so
+/// the baseline reads, and a dashed line at the average of the days with words. No numbers on the chart; "Last 30 days"
+/// under it. The numbers are written here rather than as design tokens (WO-16): 72 pt tall in a column of 320 to 560 pt
+/// (round 9's stage band; round 9b lets it take the room the hero figure leaves), 3 pt gaps, bars at most 16 pt wide
+/// with a 1.5 pt radius.
 private struct TrendChart: View {
     /// Words per day, oldest first; the last is today.
     let words: [Int]
@@ -794,16 +767,29 @@ private struct TrendChart: View {
         return L("最近 30 天：\(total) 字，今天 \(today) 字", "Last 30 days: \(total) words, \(today) today")
     }
 
-    /// The bars, each (width − 29 × 3) / 30 wide up to 16 pt and then set against the trailing edge.
+    /// The bars, each (width − 29 × 3) / 30 wide up to 16 pt and then set against the trailing edge, with the average
+    /// line across them.
     private func bars(width: CGFloat) -> some View {
         let count = max(1, words.count)
         let bar = max(1, min(Self.maxBar, (width - Self.gap * CGFloat(count - 1)) / CGFloat(count)))
+        let span = bar * CGFloat(count) + Self.gap * CGFloat(count - 1)
         let busiest = max(1, words.max() ?? 0)
-        return HStack(alignment: .bottom, spacing: Self.gap) {
-            ForEach(Array(words.enumerated()), id: \.offset) { index, value in
-                RoundedRectangle(cornerRadius: Self.radius, style: .continuous)
-                    .fill(Self.fill(value, today: index == words.count - 1))
-                    .frame(width: bar, height: Self.barHeight(value, busiest: busiest))
+        let active = words.filter { $0 > 0 }
+        let average = active.isEmpty ? 0 : CGFloat(active.reduce(0, +)) / CGFloat(active.count)
+        let averageHeight = Self.height * average / CGFloat(busiest)
+        return ZStack(alignment: .bottomTrailing) {
+            HStack(alignment: .bottom, spacing: Self.gap) {
+                ForEach(Array(words.enumerated()), id: \.offset) { index, value in
+                    RoundedRectangle(cornerRadius: Self.radius, style: .continuous)
+                        .fill(Self.fill(value, today: index == words.count - 1))
+                        .frame(width: bar, height: Self.barHeight(value, busiest: busiest))
+                }
+            }
+            if average > 0 {
+                AverageLine()
+                    .stroke(Color.secondary.opacity(0.5), style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
+                    .frame(width: span, height: 1)
+                    .offset(y: 0.5 - averageHeight)
             }
         }
         .frame(width: max(0, width), height: Self.height, alignment: .bottomTrailing)
@@ -815,7 +801,17 @@ private struct TrendChart: View {
 
     private static func fill(_ words: Int, today: Bool) -> Color {
         if words <= 0 { return Color(nsColor: .quaternarySystemFill) }
-        return ActivityHeatmap.shade(today ? 4 : 2)
+        return today ? Brand.voiceFill : ActivityHeatmap.shade(2)
+    }
+
+    /// A horizontal line through the middle of its frame.
+    private struct AverageLine: Shape {
+        func path(in rect: CGRect) -> Path {
+            var path = Path()
+            path.move(to: CGPoint(x: rect.minX, y: rect.midY))
+            path.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
+            return path
+        }
     }
 }
 
@@ -864,8 +860,6 @@ struct ActivityHeatmap: View {
     }
 
     private let gap = CGFloat(HomeLayout.squareGap)
-    /// 4.4: near-square days (was a quarter of the square, which read as a generated chart).
-    static let squareRadius: CGFloat = 1
     /// The weekday labels' column, the gap after it included.
     private let labelWidth = CGFloat(HomeLayout.labelWidth)
     private let monthRow: CGFloat = 20
@@ -895,7 +889,7 @@ struct ActivityHeatmap: View {
             // The same for the keyboard, since the grid itself can't take focus, and what the shades mean: a "?" in the
             // grid's empty top-leading corner, over the weekday labels, shown while the pointer is over the grid.
             .overlay(alignment: .topLeading) {
-                HelpTip(text: summary + "\n" + L("颜色越深，听写越多。", "Darker means more dictation."),
+                HelpTip(text: summary + "\n" + L("颜色越深，说得越多。", "The stronger the colour, the more you dictated."),
                         topic: L("使用记录", "Activity"), revealed: pointerInside)
                     .frame(height: monthRow - gap)
             }
@@ -953,12 +947,12 @@ struct ActivityHeatmap: View {
                         .frame(width: cell, height: monthRow - gap, alignment: .topLeading)
                     ForEach(0..<7) { day in
                         let item = columns[week][day]
-                        RoundedRectangle(cornerRadius: Self.squareRadius)
+                        RoundedRectangle(cornerRadius: cell / 4)
                             .fill(item.isFuture ? Color.clear : Self.shade(item.level))
                             // Today: a 1.5 pt ring of ink inside the square, whatever its shade.
                             .overlay {
                                 if item.date == today {
-                                    RoundedRectangle(cornerRadius: Self.squareRadius).strokeBorder(Sheet.primary, lineWidth: 1.5)
+                                    RoundedRectangle(cornerRadius: cell / 4).strokeBorder(Sheet.primary, lineWidth: 1.5)
                                 }
                             }
                             .frame(width: cell, height: cell)
@@ -1009,7 +1003,7 @@ struct ActivityHeatmap: View {
         switch level {
         case 0: return Color.primary.opacity(0.07)
         // 4.1: a grey ramp in ink, not amber; a wall of orange squares was one of the app's loudest generated tells.
-        // Amber stays for the voice itself (recording).
+        // Amber stays for the voice itself (today's bar in the 30-day chart, recording).
         case 1: return Brand.ink.opacity(0.14)
         case 2: return Brand.ink.opacity(0.28)
         case 3: return Brand.ink.opacity(0.48)
@@ -1022,8 +1016,8 @@ struct ActivityHeatmap: View {
         guard item.dictations > 0 else { return L("\(date)：没有听写", "\(date): no dictation") }
         let words = UsageFormat.count(item.words)
         return item.dictations == 1
-            ? L("\(date)：1 次听写，\(words) 字", "\(date): 1 dictation, \(words) words")
-            : L("\(date)：\(item.dictations) 次听写，\(words) 字", "\(date): \(item.dictations) dictations, \(words) words")
+            ? L("\(date)：1 次听写 · \(words) 字", "\(date): 1 dictation · \(words) words")
+            : L("\(date)：\(item.dictations) 次听写 · \(words) 字", "\(date): \(item.dictations) dictations · \(words) words")
     }
 }
 

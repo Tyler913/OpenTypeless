@@ -21,7 +21,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .history: return L("历史记录", "History")
         case .modes: return L("模式", "Modes")
         case .words: return L("词汇", "Words")
-        case .you: return L("个人", "Personal")
+        case .you: return L("你", "You")
         case .apps: return L("应用", "Apps")
         case .general: return L("通用", "General")
         case .recording: return L("录音与文字", "Recording & text")
@@ -472,14 +472,13 @@ struct PlaceHead: View {
 
     private var tabs: some View {
         let attention = Set(SetupIssue.current(settings: settings, permissions: permissions).map(\.page))
-        return HStack(spacing: 0) {
+        return HStack(spacing: 2) {
             ForEach(page.place.pages) { tab in
                 self.tab(tab, needsAttention: attention.contains(tab))
             }
         }
-        .background(ControlSurface())
-        .clipShape(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).strokeBorder(Sheet.panelBorder, lineWidth: 1))
+        .padding(2)
+        .background(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).fill(Sheet.controlFill))
         .fixedSize()
         .accessibilityElement(children: .contain)
         .accessibilityLabel(page.place.title)
@@ -501,8 +500,13 @@ struct PlaceHead: View {
                 }
             }
             .padding(.horizontal, Space.m)
-            .frame(height: Sheet.controlHeight)
-            .background { if chosen { Rectangle().fill(Brand.selection) } }
+            .frame(height: Sheet.controlHeight - 4)
+            .background {
+                if chosen {
+                    let shape = RoundedRectangle(cornerRadius: Sheet.controlRadius - 2, style: .continuous)
+                    shape.fill(Surface.card).overlay(shape.strokeBorder(Theme.cardBorder, lineWidth: 1))
+                }
+            }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -822,9 +826,9 @@ final class SidebarStatus: ObservableObject {
     }
 }
 
-/// The sidebar's foot (WO-217, where the status chip, the About line and the app's name were): the app's tile, "Ready (Fn)"
-/// and the version on one line. While recording an amber dot stands in the tile's place, while processing a crimson one;
-/// while something stands in the way of a dictation it says "Needs setup" beside the tile; a click leads there then, and to Home
+/// The sidebar's foot (WO-217, where the status chip, the About line and the app's name were): the app's tile, "Ready · Fn"
+/// and the version on one line. While recording an amber dot stands in the tile's place, while processing a crimson one, and
+/// while something stands in the way of a dictation the warning dot with "Needs setup"; a click leads there then, and to Home
 /// otherwise. The links to the project are on General, in About & diagnostics.
 private struct SidebarFoot: View {
     @ObservedObject var status: SidebarStatus
@@ -847,8 +851,7 @@ private struct SidebarFoot: View {
         case .ready: return nil
         case .recording: return Brand.voiceFill
         case .processing: return Brand.caret
-        // 4.3: plain words beside the tile; the warning dot is the sidebar row's alone.
-        case .needsSetup: return nil
+        case .needsSetup: return Brand.warning
         }
     }
 
@@ -1259,11 +1262,10 @@ struct PageScaffold<Accessory: View, Content: View>: View {
                 if showsTitle { header }
                 content
             }
-            // `Sheet.padding` in from the sides, as the sheets (4.3: 24, was 32) and Windows.
-            .padding(.horizontal, Sheet.padding)
+            .padding(.horizontal, Space.xxl)
             .padding(.top, Space.xl)
             .padding(.bottom, Space.xxl)
-            .frame(maxWidth: maxWidth.map { $0 + 2 * Sheet.padding } ?? .infinity, alignment: .leading)
+            .frame(maxWidth: maxWidth.map { $0 + 2 * Space.xxl } ?? .infinity, alignment: .leading)
             .frame(maxWidth: .infinity)
 
             if scrolls {

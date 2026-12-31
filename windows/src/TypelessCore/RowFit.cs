@@ -176,7 +176,7 @@ public static class RowFit
         Math.Max(0, (width - TileGap * Math.Max(0, columns - 1)) / Math.Max(1, columns));
 
     /// <summary>The least square of Home's activity grid beside Recent (4.0): it has sixteen weeks of them there.</summary>
-    public const double ActivityCardCell = 14; // 4.4: 13 with a 3 px gap; 16 weeks beside Recent still
+    public const double ActivityCardCell = 13;
 
     /// <summary>
     /// The weeks and the square of Home's activity grid (4.0): as many weeks as its width has room for at
@@ -192,7 +192,7 @@ public static class RowFit
     // Home's activity grid (WO-139)
 
     /// <summary>Between two squares of Home's activity grid, across and down.</summary>
-    public const double ActivityGap = 2; // 4.4: was 3
+    public const double ActivityGap = 3;
     /// <summary>The least square: the number of weeks is what fits the width at this size.</summary>
     public const double ActivityMinCell = 11;
     /// <summary>The largest square without a height to go by, where the width has room for it.</summary>

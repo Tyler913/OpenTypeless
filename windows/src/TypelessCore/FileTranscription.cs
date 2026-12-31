@@ -117,7 +117,7 @@ public static class FileTranscription
     /// </summary>
     public static string InterruptedMessage(bool isFile, bool hasAudio) => isFile && !hasAudio
         ? L("上次运行中断，文件还没读完，请重新转写这个文件", "Interrupted last time while reading the file — transcribe the file again")
-        : L("上次运行中断（音频已保存，可以重试）", "Interrupted last time (audio saved, can be retried)");
+        : L("上次运行中断（音频已保存，可重试）", "Interrupted last time (audio saved — you can retry)");
 
     /// <summary>
     /// What transcribing <paramref name="seconds"/> of audio should cost at <paramref name="price"/>, in USD; null when the

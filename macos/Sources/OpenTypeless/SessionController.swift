@@ -1431,7 +1431,7 @@ final class SessionController: ObservableObject {
     /// so this is the only last resort it needs.)
     private func failIfUnfinished(_ recordID: String, generation: Int) {
         guard isCurrent(generation) else { return }
-        let message = L("转写失败，可在菜单栏重试", "Failed. Retry from the menu bar")
+        let message = L("转写失败，可在菜单栏重试", "Failed — retry from the menu bar")
         note("run failed: it ended without a result")
         AppLog.info("session", "\(recordID) failed: ended without a result")
         let stored = history.records.first(where: { $0.id == recordID })
@@ -1524,7 +1524,7 @@ final class SessionController: ObservableObject {
                                    ? L("转写失败，问题没有发出", "Transcription failed — the question wasn't sent")
                                    : record.isCommand
                                    ? L("转写失败，选中的文字没有改动", "Transcription failed — your text is unchanged")
-                                   : L("转写失败，可在菜单栏重试", "Failed. Retry from the menu bar")), hideAfter: 4)
+                                   : L("转写失败，可在菜单栏重试", "Failed — retry from the menu bar")), hideAfter: 4)
         } catch {
             if APIError.from(error) == .cancelled || !isCurrent(generation) { return }
             AppLog.info("session", "\(record.id) failed: \(AppLog.kind(of: error))")

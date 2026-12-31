@@ -109,7 +109,7 @@ public static class SettingsPageInfo
         SettingsPage.Home => L("主页", "Home"),
         SettingsPage.Modes => L("模式", "Modes"),
         SettingsPage.Words => L("词汇", "Words"),
-        SettingsPage.You => L("个人", "Personal"),
+        SettingsPage.You => L("你", "You"),
         SettingsPage.Apps => L("应用", "Apps"),
         SettingsPage.General => L("通用", "General"),
         SettingsPage.Recording => L("录音与文字", "Recording & text"),

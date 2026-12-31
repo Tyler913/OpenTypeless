@@ -230,19 +230,16 @@ private struct ScrollsIntoView: NSViewRepresentable {
 enum ModeExamplesText {
     static var title: String { L("示例", "Examples") }
 
-    /// The link that opens and closes them: "Examples (2)", "Add an example" with none.
+    /// The link that opens and closes them: "Examples · 2", "Add an example" with none.
     static func link(_ count: Int) -> String { count == 0 ? L("添加示例", "Add an example") : heading(count) }
 
     /// "Examples · 2".
-    static func heading(_ count: Int) -> String {
-        let number = LocalNumbers.current.count(count)
-        return L("示例（\(number)）", "Examples (\(number))")
-    }
+    static func heading(_ count: Int) -> String { title + " · " + LocalNumbers.current.count(count) }
 
     static func name(_ field: ModeExamples.Field) -> String {
         switch field {
-        case .said: return L("原话", "As said")
-        case .wanted: return L("写成", "Written")
+        case .said: return L("我说的", "What I say")
+        case .wanted: return L("我想要的", "What I want")
         }
     }
 
@@ -253,8 +250,8 @@ enum ModeExamplesText {
     }
 
     static var help: String {
-        L("示例比指令更直观：原话是什么，应该写成什么。最多 3 个。两栏都填写的示例会随指令发给整理服务商，用来示范格式和语气。",
-          "An example shows what an instruction can only describe: what was said, and what should be written for it. Up to 3. Those with both fields filled go to the clean-up provider with the instruction, to show the form and the tone.")
+        L("示例比指令更能说明你想要的样子：你说了什么，应该写成什么。最多 3 个。两栏都填好的示例会随指令一起发给整理服务商，让它知道你想要的格式和语气。",
+          "An example shows what an instruction can only describe: what you say, and what should be written for it. Up to 3. Those with both fields filled go to the clean-up provider with the instruction, to show the form and the tone you want.")
     }
 
     /// The list its Undo is offered in, one a mode.

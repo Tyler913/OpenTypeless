@@ -156,7 +156,7 @@ public enum RowFit {
     // Home's activity grid (WO-139)
 
     /// Between two squares of Home's activity grid, across and down.
-    public static let activityGap: Double = 2 // 4.4: was 3
+    public static let activityGap: Double = 3
     /// The least square: the number of weeks is what fits the width at this size.
     public static let activityMinCell: Double = 11
     /// The largest square without a height to go by, where the width has room for it.

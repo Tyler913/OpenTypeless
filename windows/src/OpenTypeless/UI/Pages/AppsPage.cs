@@ -48,9 +48,9 @@ public sealed class AppsPage : PageBase
     private const string UndoList = "apps";
 
     public AppsPage(SettingsWindow window) : base(SettingsPage.Apps, help:
-        L("为应用添加配置后，在其中听写时使用这里的设置，比如在 Slack 里插入后直接发送，在邮件里用更正式的语气。其他应用使用默认设置。",
-          "Add an app to give it its own settings: send messages right away in Slack, say, or a more formal tone in an email app. Other apps use the defaults.")
-        + "\n\n" + L("开始录音时位于最前面的应用决定使用哪个配置，录音中途切换应用不影响。设为「默认」的项目使用默认设置。",
+        L("给一个应用添加配置后，在它里面听写时就用这里的设置，比如在 Slack 里说完直接发送，在邮件里用更正式的语气。其他应用照常使用你平时的设置。",
+          "Add an app to give it its own settings: send messages right away in Slack, say, or a more formal tone in your email app. Everywhere else your usual settings apply.")
+        + "\n\n" + L("开始录音时在最前面的应用决定用哪个配置，松开按键前换到别的应用也不变。配置里设为「默认」的项目跟随你平时的设置。",
                       "The app in front when you start recording decides which profile is used, even if you switch apps before you finish. Whatever a profile leaves on Default follows your usual settings."))
     {
         _window = window;
@@ -301,7 +301,7 @@ public sealed class AppsPage : PageBase
         {
             // The rows under it say what each kind gets, so the switch needs no line of its own (WO-34).
             Glyph = Glyphs.Options, Title = L("常用应用的推荐设置", "Recommended settings for common apps"),
-            Help = L("下面这些常用应用使用推荐的整理强度。只改整理强度，不自动按回车，不改说话语言；文字整理关闭时不起作用。应用自己的配置里设了整理强度时，以配置为准。",
+            Help = L("下面这些常用应用自动用推荐的整理强度。只改整理强度，不会自动按回车，也不改说话语言；文字整理关闭时不起作用。给某个应用添加配置并设了整理强度，就按你的配置来。",
                      "These common apps get the recommended clean-up strength. Only the strength changes, never Enter or the spoken language, and nothing while clean-up is off. An app's own profile with a strength set wins."),
             Trailing = toggle,
         });
@@ -343,12 +343,12 @@ public sealed class AppsPage : PageBase
     /// </summary>
     private Button AddRow()
     {
-        var button = AddRowButton(L("添加应用", "Add app"), L("为单个应用单独设置，比如在 Slack 里插入后直接发送", "Give an app its own settings, like sending right away in Slack"));
+        var button = AddRowButton(L("添加应用", "Add app"), L("让某个应用用自己的设置，比如在 Slack 里说完直接发送", "Give an app its own settings, like sending right away in Slack"));
         button.Click += (_, _) => _ = AppChooser.Show(button, _window.Hwnd, () => _settings.AppProfiles, Add);
         return button;
     }
 
-    /// <summary>What the two adding rows show: a "+" where the apps' icons stand and the title; what it's for in a tooltip.</summary>
+    /// <summary>What the two adding rows show: a "+" where the apps' icons stand, the title and what it's for.</summary>
     private static Button AddRowButton(string label, string line)
     {
         var plus = new Border
@@ -364,11 +364,8 @@ public sealed class AppsPage : PageBase
         glyph.VerticalAlignment = VerticalAlignment.Center;
         plus.Child = glyph;
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(plus, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
-        // 4.3: no line under the title; RowContent still takes one, collapsed.
-        var under = Ui.Text("", TextRole.Detail, Sheet.SecondaryBrush);
-        under.Visibility = Visibility.Collapsed;
-        var button = RowButton(RowContent(plus, Ui.Text(label, TextRole.RowTitle, Sheet.PrimaryBrush), under, null));
-        ToolTipService.SetToolTip(button, line);
+        var button = RowButton(RowContent(plus, Ui.Text(label, TextRole.RowTitle, Sheet.PrimaryBrush),
+            Ui.Text(line, TextRole.Detail, Sheet.SecondaryBrush), null));
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, label);
         return button;
     }
@@ -381,7 +378,7 @@ public sealed class AppsPage : PageBase
     private StackPanel WebsiteRow()
     {
         var label = L("添加网站", "Add website");
-        var button = AddRowButton(label, L("为单个网站单独设置，比如在 Gmail 里用更正式的语气", "Give a website its own settings, like a formal tone in Gmail"));
+        var button = AddRowButton(label, L("让某个网站用自己的设置，比如在 Gmail 里用更正式的语气", "Give a website its own settings, like a formal tone in Gmail"));
         // The text stops short of the "?", which stands in the chevrons' column.
         button.Padding = new Thickness(Space.S, Sheet.RowVerticalPadding, Space.S + IconSize.Medium + Space.M, Sheet.RowVerticalPadding); // spacing-exempt: the sheet's 5
         var help = new HelpTip(
@@ -684,8 +681,7 @@ internal sealed class AppProfileFold : UserControl
         executable.VerticalAlignment = VerticalAlignment.Center;
         var remove = new Button
         {
-            // 4.3: secondary, not red; Remove has Undo (WO-68).
-            Content = Ui.Text(L("移除", "Remove"), TextRole.Detail, Sheet.SecondaryBrush),
+            Content = Ui.Text(L("移除", "Remove"), TextRole.Detail, Palette.Theme("SystemFillColorCriticalBrush")),
             Padding = new Thickness(Space.XS, 0, Space.XS, 0),
             // Its text at the card's edge, as macOS' and Sheet.Link's.
             Margin = new Thickness(0, 0, -Space.XS, 0),
@@ -832,10 +828,10 @@ internal sealed class AppProfileFold : UserControl
         : L("这个应用的偏好", "Preferences for this app");
 
     private static string PreferencesHelp(AppProfile profile) => profile.Site != null
-        ? L("仅对这个网站生效：整理时加在「词汇 › 个人」的整理偏好之后；在这里运行自定义模式时也一并交给模式（以模式的指令为准）。例如：「语气正式一些」「落款写 Sam」。",
-            "On this website only. They're added after the clean-up preferences under Personal in Words, and go with a custom mode when one runs here (its instruction wins). e.g. “Use a more formal tone”, “Sign off as Sam”.")
-        : L("仅对这个应用生效：整理时加在「词汇 › 个人」的整理偏好之后；在这里运行自定义模式时也一并交给模式（以模式的指令为准）。例如：「语气正式一些」「落款写 Sam」。",
-            "In this app only. They're added after the clean-up preferences under Personal in Words, and go with a custom mode when one runs here (its instruction wins). e.g. “Use a more formal tone”, “Sign off as Sam”.");
+        ? L("只在这个网站上生效：整理时加在「词汇 › 你」里的整理偏好之后，在这里用你的模式时也交给模式（模式的说明优先）。例如：「语气正式一些」「落款写 Sam」。",
+            "On this website only. They're added after your clean-up preferences under You in Words, and go with your mode when one runs here (its instruction wins). e.g. “Use a more formal tone”, “Sign off as Sam”.")
+        : L("只在这个应用里生效：整理时加在「词汇 › 你」里的整理偏好之后，在这里用你的模式时也交给模式（模式的说明优先）。例如：「语气正式一些」「落款写 Sam」。",
+            "In this app only. They're added after your clean-up preferences under You in Words, and go with your mode when one runs here (its instruction wins). e.g. “Use a more formal tone”, “Sign off as Sam”.");
 
     /// <summary>The caption of the strength and the layout under a mode that runs (WO-141): they're for when it can't.</summary>
     internal static string CantRunCaption(CustomMode mode) => L($"“{mode.Name}”无法运行时", $"If “{mode.Name}” can't run");
@@ -899,9 +895,9 @@ internal sealed class AppProfileFold : UserControl
     };
 
     private static string ModeHelp(AppProfile profile) => profile.Site != null
-        ? L("在这个网站上听写键使用的模式。选择自定义模式时，原话按其指令改写；模式删除或关闭后照常整理。",
+        ? L("在这个网站上按听写键时用哪个模式。选你的模式后，说的话按它的说明改写；模式删除或关闭后，照常整理。",
             "What the dictation key does on this website. With one of your modes, what you say is rewritten as its instruction asks; if the mode is deleted or off, it's cleaned up as usual.")
-        : L("在这个应用里听写键使用的模式。选择自定义模式时，原话按其指令改写；模式删除或关闭后照常整理。",
+        : L("在这个应用里按听写键时用哪个模式。选你的模式后，说的话按它的说明改写；模式删除或关闭后，照常整理。",
             "What the dictation key does in this app. With one of your modes, what you say is rewritten as its instruction asks; if the mode is deleted or off, it's cleaned up as usual.");
 
     /// <summary>On, off, or the global setting (named with its current value).</summary>
@@ -1024,7 +1020,7 @@ internal sealed class AppProfileFold : UserControl
             AppProfileSummary.Part.CleanUpPreferences => L("自定义整理偏好", "Own clean-up preferences"),
             _ => L("自定义偏好", "Own preferences"),
         }).ToList();
-        return parts.Count == 0 ? L("全部使用默认设置", "Uses the defaults") : string.Join(" · ", parts);
+        return parts.Count == 0 ? L("全部跟随你平时的设置", "Uses your usual settings") : string.Join(" · ", parts);
     }
 
     /// <summary>

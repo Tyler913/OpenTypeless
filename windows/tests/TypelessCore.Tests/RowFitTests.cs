@@ -96,7 +96,7 @@ public class RowFitTests
         Assert.Equal(11, RowFit.ActivityMinCell);
         Assert.Equal(16, RowFit.ActivityMaxCell);
         Assert.Equal(18, RowFit.ActivityTallCell);
-        Assert.Equal(2, RowFit.ActivityGap);
+        Assert.Equal(3, RowFit.ActivityGap);
         foreach (var item in cases)
         {
             var name = (string)item!["name"]!;

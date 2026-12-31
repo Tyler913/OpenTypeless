@@ -191,12 +191,12 @@ public static class Exports
     /// <summary>The usual failures in the app's words; anything else as the system describes it.</summary>
     public static string Message(Exception e) => e switch
     {
-        UnauthorizedAccessException or SecurityException => L("没有权限使用这个位置，请换一个文件夹。", "No permission to use that location. Try another folder."),
+        UnauthorizedAccessException or SecurityException => L("没有权限使用这个位置，换个文件夹试试。", "No permission to use that location. Try another folder."),
         FileNotFoundException or DirectoryNotFoundException => L("文件已经不在了。", "The file is no longer there."),
         // ERROR_HANDLE_DISK_FULL, ERROR_DISK_FULL
         IOException when (e.HResult & 0xFFFF) is 39 or 112 => L("磁盘空间不足。", "There isn't enough space on the disk."),
         // ERROR_WRITE_PROTECT
-        IOException when (e.HResult & 0xFFFF) is 19 => L("这个位置是只读的，请换一个文件夹。", "That location is read-only. Try another folder."),
+        IOException when (e.HResult & 0xFFFF) is 19 => L("这个位置是只读的，换个文件夹试试。", "That location is read-only. Try another folder."),
         _ => e.Message,
     };
 

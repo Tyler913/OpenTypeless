@@ -123,7 +123,7 @@ internal sealed class TryIt : UserControl
         if (builtIn == HomeMode.EditSelection) _stage.SaidTitle = Stage.SelectedLabel;
         if (builtIn == HomeMode.Ask)
         {
-            _stage.SaidTitle = L("问题", "What you ask");
+            _stage.SaidTitle = L("你问的", "What you ask");
             _stage.GotTitle = L("回答", "Answer");
         }
         Content = _stage;
@@ -154,7 +154,7 @@ internal sealed class TryIt : UserControl
         };
     }
 
-    public static string Title => L("试用", "Try it out");
+    public static string Title => L("在这里试试", "Try it here");
 
     private bool _closed;
 
@@ -221,7 +221,7 @@ internal sealed class TryIt : UserControl
         _room.Visibility = _room.Children.Count > 0 && !_isResult ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private static string NothingYet => L("试用后，结果显示在这里。", "The result shows here.");
+    private static string NothingYet => L("试一下，结果会显示在这里。", "Try it, and the result shows here.");
 
     /// <summary>
     /// Puts <paramref name="question"/> in the field alone, to try (Ask's examples, the last dictation), and the keyboard in it: no
@@ -437,7 +437,7 @@ internal sealed class TryIt : UserControl
             || (edits ? LastInsertion : LastDictation) is null) return null;
         if (_last is null)
         {
-            _last = Sheet.Link(L("用上一次听写", "Use last dictation"), () =>
+            _last = Sheet.Link(L("用上一次听写", "Use your last dictation"), () =>
             {
                 if (_selected is { } box) box.Text = LastInsertion ?? "";
                 else if (LastDictation is { } text) Fill(text);
@@ -465,11 +465,11 @@ internal sealed class TryIt : UserControl
             : !UISnapshots.Active && (Said != shown.Said || (_selected is { } box && Lines(box) != shown.Selected));
         _got.Foreground = stale || _answer.Length == 0 ? Sheet.SecondaryBrush : Sheet.PrimaryBrush;
         if (!_isResult) return;
-        _stage.Line = stale ? L("已修改，再试一次", "Changed. Try again") : shown.Line;
+        _stage.Line = stale ? L("改过了，再试一次", "Changed since — try again") : shown.Line;
         if (_use is null) return;
         var refusal = ModeExamples.Refusal(Example, Mode?.Examples);
         _use.IsEnabled = refusal is null;
-        var why = refusal?.Message() ?? L("把原话和结果加为示例，可再修改", "Adds the original and this result as an example to edit");
+        var why = refusal?.Message() ?? L("把这段原话和结果加为示例，你可以再修改", "Adds what was said and this result as an example, for you to correct");
         ToolTipService.SetToolTip(_useHolder, why);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(_use, why);
     }

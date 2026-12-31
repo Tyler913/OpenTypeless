@@ -278,7 +278,7 @@
     "fr": "Pour toujours",
     "de": "Für immer"
   },
-  "Interrupted last time (audio saved, can be retried)": {
+  "Interrupted last time (audio saved — you can retry)": {
     "ja": "前回は中断されました（音声は保存済み。再試行できます）",
     "ko": "지난번에 중단됨 (오디오 저장됨 — 다시 시도 가능)",
     "es": "Se interrumpió la última vez (audio guardado; puedes reintentarlo)",
@@ -323,7 +323,7 @@
     "fr": "{0} mots/min",
     "de": "{0} Wörter/Min."
   },
-  "Shows after a few dictations": {
+  "Dictate a little to see it": {
     "ja": "少し話すと表示されます",
     "ko": "조금 말하면 표시됩니다",
     "es": "Dicta un poco para verla",
@@ -350,7 +350,7 @@
     "fr": "Record : {0} jours d’affilée",
     "de": "Längste Serie: {0} Tage"
   },
-  "Darker means more dictation.": {
+  "The stronger the colour, the more you dictated.": {
     "ja": "色が濃いほど、たくさん話した日です。",
     "ko": "색이 진할수록 많이 말한 날입니다.",
     "es": "Cuanto más intenso el color, más dictaste.",
@@ -494,7 +494,7 @@
     "fr": "et parlez",
     "de": "und sprich"
   },
-  "Tap for hands-free · Esc to cancel": {
+  "Tap once for hands-free · Esc to cancel": {
     "ja": "1回タップでハンズフリー · Esc でキャンセル",
     "ko": "한 번 탭하면 핸즈프리 · Esc로 취소",
     "es": "Toca una vez para manos libres · Esc para cancelar",
@@ -710,7 +710,7 @@
     "fr": "Aucune parole détectée",
     "de": "Keine Sprache erkannt"
   },
-  "Failed. Retry from the menu bar": {
+  "Failed — retry from the menu bar": {
     "ja": "失敗しました。メニューバーから再試行できます",
     "ko": "실패 — 메뉴 막대에서 다시 시도하세요",
     "es": "Falló: reinténtalo desde la barra de menús",
@@ -800,7 +800,7 @@
     "fr": "Micro",
     "de": "Mikrofon"
   },
-  "For recording": {
+  "To record your voice": {
     "ja": "音声を録音するため",
     "ko": "음성을 녹음하는 데 사용",
     "es": "Para grabar tu voz",
@@ -854,7 +854,7 @@
     "fr": "Ouvrir à la connexion",
     "de": "Bei der Anmeldung öffnen"
   },
-  "Runs in the menu bar after login": {
+  "Waits in the menu bar after you log in": {
     "ja": "ログイン後、メニューバーで待機します",
     "ko": "로그인 후 메뉴 막대에서 대기합니다",
     "es": "Espera en la barra de menús al iniciar sesión",
@@ -908,7 +908,7 @@
     "fr": "Restaurer le presse-papiers",
     "de": "Zwischenablage wiederherstellen"
   },
-  "Restores the clipboard after inserting": {
+  "Put your previous clipboard back after inserting": {
     "ja": "挿入後に元のクリップボードの内容に戻します",
     "ko": "삽입 후 이전 클립보드 내용을 되돌립니다",
     "es": "Recupera el contenido anterior del portapapeles tras insertar",
@@ -998,7 +998,7 @@
     "fr": "Sons",
     "de": "Töne"
   },
-  "Chime when recording starts and stops": {
+  "Soft chime when recording starts and stops": {
     "ja": "録音の開始時と終了時に小さな音を鳴らします",
     "ko": "녹음 시작과 종료 시 부드러운 알림음",
     "es": "Un tono suave al empezar y terminar de grabar",
@@ -1043,14 +1043,14 @@
     "fr": "Le « temps gagné » est le temps qu’il faudrait pour taper les mêmes mots à cette vitesse, moins toute la durée de la dictée : parler, puis attendre le texte.",
     "de": "„Gesparte Zeit“ ist, wie lange das Tippen derselben Wörter bei diesem Tempo dauern würde, abzüglich der ganzen Zeit, die das Diktat gedauert hat: Sprechen und dann auf den Text warten."
   },
-  "Typing speed": {
-    "ja": "タイピング速度",
-    "ko": "타자 속도",
-    "es": "Velocidad de escritura",
-    "pt": "Velocidade de digitação",
-    "ru": "Скорость печати",
-    "fr": "Vitesse de frappe",
-    "de": "Tippgeschwindigkeit"
+  "Your typing speed": {
+    "ja": "あなたのタイピング速度",
+    "ko": "내 타이핑 속도",
+    "es": "Tu velocidad de escritura",
+    "pt": "Sua velocidade de digitação",
+    "ru": "Ваша скорость набора",
+    "fr": "Votre vitesse de frappe",
+    "de": "Deine Tippgeschwindigkeit"
   },
   "Used to work out the time saved (100 wpm by default)": {
     "ja": "節約できた時間の計算に使います（デフォルトは毎分 100 字）",
@@ -1124,7 +1124,7 @@
     "fr": "Vérifier automatiquement",
     "de": "Automatisch suchen"
   },
-  "Daily. Downloads in the background, installs on request": {
+  "Once a day. Downloads in the background; installs when you choose": {
     "ja": "1日1回。バックグラウンドでダウンロードし、インストールのタイミングは自分で選べます",
     "ko": "하루에 한 번. 백그라운드에서 다운로드하고, 설치 시점은 직접 선택합니다",
     "es": "Una vez al día. Descarga en segundo plano; se instala cuando tú decidas",
@@ -1286,15 +1286,6 @@
     "fr": "Un seul modificateur (Fn, ⌘ droite…) ou une combinaison (⌥ Espace, F5…)",
     "de": "Eine einzelne Sondertaste (Fn, rechte ⌘ …) oder eine Kombination (⌥ Leertaste, F5 …)"
   },
-  "Hold {0} to talk, tap it for hands-free, Esc to cancel": {
-    "ja": "{0} を押したまま話す、1回タップでハンズフリー、Esc でキャンセル",
-    "ko": "{0}을(를) 누른 채 말하기, 한 번 탭하면 핸즈프리, Esc로 취소",
-    "es": "Mantén {0} para hablar, tócala una vez para manos libres, Esc para cancelar",
-    "pt": "Segure {0} para falar, toque uma vez para mãos livres, Esc cancela",
-    "ru": "Удерживайте {0} и говорите, одно нажатие — режим без рук, Esc — отмена",
-    "fr": "Maintenez {0} pour parler, appuyez une fois pour les mains libres, Échap pour annuler",
-    "de": "Halte {0} zum Sprechen, tippe einmal für freihändig, Esc bricht ab"
-  },
   "Hold to talk": {
     "ja": "押したまま話す",
     "ko": "누른 채 말하기",
@@ -1313,7 +1304,7 @@
     "fr": "Maintenez le raccourci pendant que vous parlez ; relâchez pour nettoyer et insérer",
     "de": "Halte das Tastenkürzel beim Sprechen; beim Loslassen wird bereinigt und eingefügt"
   },
-  "Tap: hands-free": {
+  "Tap once: hands-free": {
     "ja": "1回タップ：ハンズフリー",
     "ko": "한 번 탭: 핸즈프리",
     "es": "Un toque: manos libres",
@@ -1322,7 +1313,7 @@
     "fr": "Un appui : mains libres",
     "de": "Einmal tippen: freihändig"
   },
-  "For long dictation. Press again to stop": {
+  "For long dictation — press again when done": {
     "ja": "長い音声入力向け。終わったらもう一度押します",
     "ko": "긴 받아쓰기용 — 끝나면 다시 누르세요",
     "es": "Para dictados largos: vuelve a pulsar al terminar",
@@ -1340,7 +1331,7 @@
     "fr": "Échap pour annuler",
     "de": "Esc bricht ab"
   },
-  "Cancels recording or processing": {
+  "Cancel any time while recording or processing": {
     "ja": "録音中や処理中はいつでもキャンセルできます",
     "ko": "녹음 또는 처리 중 언제든지 취소",
     "es": "Cancela en cualquier momento mientras se graba o procesa",
@@ -1853,14 +1844,14 @@
     "fr": "Vocabulaire",
     "de": "Vokabular"
   },
-  "Learn from corrections": {
-    "ja": "修正から学習",
-    "ko": "수정 내용에서 학습",
-    "es": "Aprender de las correcciones",
-    "pt": "Aprender com as correções",
-    "ru": "Учиться на исправлениях",
-    "fr": "Apprendre des corrections",
-    "de": "Aus Korrekturen lernen"
+  "Learn from my corrections": {
+    "ja": "自分の修正から学習",
+    "ko": "내 수정 내용에서 학습",
+    "es": "Aprender de mis correcciones",
+    "pt": "Aprender com minhas correções",
+    "ru": "Учиться на моих исправлениях",
+    "fr": "Apprendre de mes corrections",
+    "de": "Aus meinen Korrekturen lernen"
   },
   "Clean-up preferences (optional)": {
     "ja": "整形の好み（任意）",
@@ -1880,14 +1871,14 @@
     "fr": "Style d’écriture",
     "de": "Schreibstil"
   },
-  "Learn writing style": {
-    "ja": "文体を学習",
-    "ko": "글쓰기 스타일 학습",
-    "es": "Aprender el estilo de escritura",
-    "pt": "Aprender o estilo de escrita",
-    "ru": "Изучать стиль письма",
-    "fr": "Apprendre le style d’écriture",
-    "de": "Schreibstil lernen"
+  "Learn my writing style": {
+    "ja": "自分の文体を学習",
+    "ko": "내 글쓰기 스타일 학습",
+    "es": "Aprender mi estilo de escritura",
+    "pt": "Aprender meu estilo de escrita",
+    "ru": "Изучать мой стиль письма",
+    "fr": "Apprendre mon style d’écriture",
+    "de": "Meinen Schreibstil lernen"
   },
   "Your recent dictations in History, and the changes you make after a paste, are summed up in a few lines about your punctuation, capitalisation, mixing of languages, number formats and tone, and clean-up follows them. It's updated every 50 dictations, or whenever you press Learn Now. Only how you write is learned, never what you write about. The texts go only to your own clean-up provider, and the request counts toward your spend. A note you've edited isn't replaced automatically. Turned off, nothing is learned or used and the changes kept for it are deleted; the note stays until you press Clear.": {
     "ja": "履歴にある最近の音声入力と、ペースト後に自分で直した文章から、句読点、大文字と小文字、言語の混ぜ方、数字の書き方、口調の癖を数行にまとめ、整形はそれに従います。50 回の音声入力ごとに自動で更新され、「今すぐ学習」でいつでも更新できます。学ぶのは書き方だけで、内容は学びません。文章は自分で設定した整形プロバイダーにだけ送られ、そのリクエストも支出に含まれます。手で編集したメモは自動では置き換えられません。オフにすると学習も使用もされず、そのために保存した修正記録は削除されます。メモは「消去」を押すまで残ります。",
@@ -1898,7 +1889,7 @@
     "fr": "Vos dictées récentes de l’historique et les modifications que vous faites après un collage sont résumées en quelques lignes sur votre ponctuation, vos majuscules, votre mélange de langues, l’écriture des nombres et votre ton, et le nettoyage les suit. La note est mise à jour toutes les 50 dictées, ou quand vous cliquez sur Apprendre maintenant. Seule votre façon d’écrire est apprise, jamais ce dont vous parlez. Les textes ne vont qu’à votre propre fournisseur de nettoyage, et la requête compte dans vos dépenses. Une note que vous avez modifiée n’est pas remplacée automatiquement. Désactivé, rien n’est appris ni utilisé et les modifications gardées pour cela sont supprimées ; la note reste jusqu’à ce que vous cliquiez sur Effacer.",
     "de": "Deine letzten Diktate im Verlauf und die Änderungen, die du nach dem Einfügen machst, werden in ein paar Zeilen zu Zeichensetzung, Groß- und Kleinschreibung, Sprachmischung, Zahlenformaten und Ton zusammengefasst, und die Bereinigung richtet sich danach. Die Notiz wird alle 50 Diktate aktualisiert oder wenn du auf „Jetzt lernen“ klickst. Gelernt wird nur, wie du schreibst, nie worüber. Die Texte gehen nur an deinen eigenen Bereinigungsanbieter, und die Anfrage zählt zu deinen Ausgaben. Eine Notiz, die du bearbeitet hast, wird nicht automatisch ersetzt. Ausgeschaltet wird nichts gelernt oder verwendet, und die dafür gespeicherten Änderungen werden gelöscht; die Notiz bleibt, bis du auf „Löschen“ klickst."
   },
-  "Learned writing habits show here, and can be edited.": {
+  "What's learned about how you write shows here. You can edit it too.": {
     "ja": "学習した書き方の癖がここに表示されます。自分で編集することもできます。",
     "ko": "학습한 글쓰기 습관이 여기에 표시됩니다. 직접 수정할 수도 있습니다.",
     "es": "Aquí aparece lo que se aprende sobre cómo escribes. También puedes editarlo.",
@@ -2014,6 +2005,15 @@
     "ru": "всегда верно",
     "fr": "toujours juste",
     "de": "immer richtig"
+  },
+  "Use text around the cursor": {
+    "ja": "カーソル周辺の文字を参考にする",
+    "ko": "커서 주변 텍스트 참고",
+    "es": "Usar el texto junto al cursor",
+    "pt": "Usar o texto perto do cursor",
+    "ru": "Учитывать текст у курсора",
+    "fr": "Utiliser le texte autour du curseur",
+    "de": "Text um den Cursor nutzen"
   },
   "Remove from the vocabulary and never learn it again": {
     "ja": "語彙から削除し、今後は学習しない",
@@ -2699,16 +2699,16 @@
     "fr": "{0} mots",
     "de": "{0} Wörter"
   },
-  "Speech {0}, Clean-up {1}": {
-    "ja": "音声 {0}、整形 {1}",
-    "ko": "음성 {0}, 정리 {1}",
-    "es": "Voz {0}, Limpieza {1}",
-    "pt": "Fala {0}, Limpeza {1}",
-    "ru": "Речь {0}, Обработка {1}",
-    "fr": "Voix {0}, Nettoyage {1}",
-    "de": "Sprache {0}, Bereinigung {1}"
+  "Speech {0} · Clean-up {1}": {
+    "ja": "音声 {0} · 整形 {1}",
+    "ko": "음성 {0} · 정리 {1}",
+    "es": "Voz {0} · Limpieza {1}",
+    "pt": "Fala {0} · Limpeza {1}",
+    "ru": "Речь {0} · Обработка {1}",
+    "fr": "Voix {0} · Nettoyage {1}",
+    "de": "Sprache {0} · Bereinigung {1}"
   },
-  "{0}: 1 dictation, {1} words": {
+  "{0}: 1 dictation · {1} words": {
     "ja": "{0}：聞き取り 1 回 · {1} 語",
     "ko": "{0}: 받아쓰기 1회 · {1}단어",
     "es": "{0}: 1 dictado · {1} palabras",
@@ -2717,7 +2717,7 @@
     "fr": "{0} : 1 dictée · {1} mots",
     "de": "{0}: 1 Diktat · {1} Wörter"
   },
-  "{0}: {1} dictations, {2} words": {
+  "{0}: {1} dictations · {2} words": {
     "ja": "{0}：聞き取り {1} 回 · {2} 語",
     "ko": "{0}: 받아쓰기 {1}회 · {2}단어",
     "es": "{0}: {1} dictados · {2} palabras",
@@ -2798,7 +2798,7 @@
     "fr": "Tester le micro",
     "de": "Mikrofon testen"
   },
-  "Say something; the level should move with your voice": {
+  "Say something: the bar should rise and fall with your voice": {
     "ja": "何か話してください。声に合わせてバーが上下するはずです",
     "ko": "말해 보세요. 목소리에 따라 막대가 오르내려야 합니다",
     "es": "Di algo: la barra debería subir y bajar con tu voz",
@@ -2960,7 +2960,7 @@
     "fr": "{0} {1}",
     "de": "{0}, {1}"
   },
-  "Hold a key and speak. Release to insert the text at the cursor.": {
+  "Hold a key and speak. Let go, and clean text appears at your cursor.": {
     "ja": "キーを押したまま話して、離すと整った文章がカーソル位置に入力されます。",
     "ko": "키를 누른 채 말하고 손을 떼면 다듬어진 글이 커서 위치에 입력됩니다.",
     "es": "Mantén una tecla y habla. Al soltarla, el texto limpio aparece en el cursor.",
@@ -2987,7 +2987,7 @@
     "fr": "Connectez un fournisseur",
     "de": "Anbieter verbinden"
   },
-  "Recordings go to the chosen provider, with your own API key. OpenRouter is recommended: one key covers both transcription and clean-up.": {
+  "Your recording goes to a provider you choose, with your own API key. OpenRouter is recommended: one key covers both transcription and clean-up.": {
     "ja": "録音は、あなた自身の API キーで、選んだプロバイダに送られます。おすすめは OpenRouter：1 つのキーで文字起こしと整形の両方に使えます。",
     "ko": "녹음은 직접 고른 제공업체로 내 API 키를 사용해 전송됩니다. OpenRouter를 추천합니다. 키 하나로 음성 인식과 다듬기를 모두 할 수 있습니다.",
     "es": "Tu grabación va al proveedor que elijas, con tu propia clave de API. Recomendamos OpenRouter: una sola clave sirve para la transcripción y la limpieza.",
@@ -3050,7 +3050,7 @@
     "fr": "Essayez",
     "de": "Probier es aus"
   },
-  "Click in the box below, hold {0} and say something. Release, and the text appears here.": {
+  "Click in the box below, hold {0} and say something. Let go, and your words appear here.": {
     "ja": "下の欄をクリックし、{0} を押したまま何か話してください。離すと、話した内容がここに表示されます。",
     "ko": "아래 칸을 클릭한 뒤 {0} 키를 누른 채 말해 보세요. 손을 떼면 말한 내용이 여기에 나타납니다.",
     "es": "Haz clic en el cuadro de abajo, mantén {0} y di algo. Al soltar, tus palabras aparecerán aquí.",
@@ -3077,7 +3077,7 @@
     "fr": "Ajouter une clé",
     "de": "Schlüssel hinzufügen"
   },
-  "Dictated text shows here…": {
+  "Your words will appear here…": {
     "ja": "話した内容がここに表示されます…",
     "ko": "말한 내용이 여기에 나타납니다…",
     "es": "Tus palabras aparecerán aquí…",
@@ -3122,7 +3122,7 @@
     "fr": "Rédaction…",
     "de": "Schreibe…"
   },
-  "Done. Dictation works anywhere you can type.": {
+  "It works! Use it anywhere you can type.": {
     "ja": "成功です！文字を入力できる場所ならどこでも使えます。",
     "ko": "성공입니다! 글을 입력할 수 있는 곳이라면 어디서든 쓸 수 있습니다.",
     "es": "¡Funciona! Úsalo en cualquier lugar donde puedas escribir.",
@@ -3131,16 +3131,16 @@
     "fr": "Ça marche ! Utilisez-le partout où vous pouvez écrire.",
     "de": "Es funktioniert! Nutze es überall, wo du tippen kannst."
   },
-  "Setup complete": {
-    "ja": "設定完了",
-    "ko": "설정 완료",
-    "es": "Configuración completa",
-    "pt": "Configuração concluída",
-    "ru": "Настройка завершена",
-    "fr": "Configuration terminée",
-    "de": "Einrichtung abgeschlossen"
+  "You're all set": {
+    "ja": "準備完了です",
+    "ko": "모든 준비가 끝났습니다",
+    "es": "Todo listo",
+    "pt": "Tudo pronto",
+    "ru": "Всё готово",
+    "fr": "Tout est prêt",
+    "de": "Alles bereit"
   },
-  "OpenTypeless runs in the menu bar. Hold {0} in any app to dictate.": {
+  "OpenTypeless waits in the menu bar. Hold {0} in any app to dictate.": {
     "ja": "OpenTypeless はメニューバーで待機しています。どのアプリでも {0} を押したまま話すと入力できます。",
     "ko": "OpenTypeless는 메뉴 막대에서 대기합니다. 어떤 앱에서든 {0} 키를 누른 채 말하면 받아쓰기가 됩니다.",
     "es": "OpenTypeless espera en la barra de menús. Mantén {0} en cualquier app para dictar.",
@@ -3149,7 +3149,7 @@
     "fr": "OpenTypeless vous attend dans la barre des menus. Maintenez {0} dans n’importe quelle app pour dicter.",
     "de": "OpenTypeless wartet in der Menüleiste. Halte {0} in einer beliebigen App gedrückt, um zu diktieren."
   },
-  "OpenTypeless runs in the system tray. Hold {0} in any app to dictate.": {
+  "OpenTypeless waits in the system tray. Hold {0} in any app to dictate.": {
     "ja": "OpenTypeless は通知領域で待機しています。どのアプリでも {0} を押したまま話すと入力できます。",
     "ko": "OpenTypeless는 시스템 트레이에서 대기합니다. 어떤 앱에서든 {0} 키를 누른 채 말하면 받아쓰기가 됩니다.",
     "es": "OpenTypeless espera en la bandeja del sistema. Mantén {0} en cualquier app para dictar.",
@@ -3221,7 +3221,7 @@
     "fr": "Séparés par des virgules ou des retours à la ligne : noms, produits, projets. Les modèles de transcription qui l’acceptent les reçoivent comme indications d’orthographe, et le nettoyage utilise ces graphies pour corriger les erreurs de reconnaissance. Écrivez « TypeList → Typeless » pour toujours remplacer ce qui a été entendu par votre graphie.",
     "de": "Durch Kommas oder Zeilenumbrüche getrennt: Namen, Produkte, Projekte. Spracherkennungsmodelle, die das unterstützen, bekommen sie als Schreibhinweise, und die Bereinigung korrigiert mit diesen Schreibweisen Erkennungsfehler. Schreib „TypeList → Typeless“, damit das Gehörte immer durch deine Schreibweise ersetzt wird."
   },
-  "The vocabulary goes to this model as spelling hints": {
+  "Your vocabulary is sent to this model as spelling hints": {
     "ja": "語彙を綴りのヒントとしてこのモデルに渡します",
     "ko": "어휘를 철자 힌트로 이 모델에 함께 보냅니다",
     "es": "Tu vocabulario se envía a este modelo como pistas de ortografía",
@@ -4715,7 +4715,7 @@
     "fr": "Apps",
     "de": "Apps"
   },
-  "Add an app to give it its own settings: send messages right away in Slack, say, or a more formal tone in an email app. Other apps use the defaults.": {
+  "Add an app to give it its own settings: send messages right away in Slack, say, or a more formal tone in your email app. Everywhere else your usual settings apply.": {
     "ja": "アプリを追加すると、そのアプリ専用の設定を使えます。たとえば Slack では話し終えたらすぐ送信、メールアプリではよりていねいな口調に。それ以外のアプリではいつもの設定が使われます。",
     "ko": "앱을 추가하면 그 앱만의 설정을 쓸 수 있습니다. 예를 들어 Slack에서는 말하자마자 바로 보내고, 메일 앱에서는 더 격식 있는 어조로. 다른 앱에서는 평소 설정이 그대로 적용됩니다.",
     "es": "Añade una app para darle sus propios ajustes: enviar los mensajes al momento en Slack, por ejemplo, o un tono más formal en tu app de correo. En todas las demás se aplican tus ajustes habituales.",
@@ -4994,7 +4994,7 @@
     "fr": "Si « {0} » échoue : {1}",
     "de": "Falls „{0}“ nicht läuft: {1}"
   },
-  "In this app only. They're added after the clean-up preferences under Personal in Words, and go with a custom mode when one runs here (its instruction wins). e.g. “Use a more formal tone”, “Sign off as Sam”.": {
+  "In this app only. They're added after your clean-up preferences under You in Words, and go with your mode when one runs here (its instruction wins). e.g. “Use a more formal tone”, “Sign off as Sam”.": {
     "ja": "このアプリでだけ使われます。「単語」の「あなた」にある整形の好みのあとに加わり、ここでモードを使うときはモードにも渡されます（モードの指示が優先）。例：「よりていねいな口調にする」「署名は Sam にする」。",
     "ko": "이 앱에서만 적용됩니다. ‘단어’의 ‘나’에 있는 다듬기 선호 설정 뒤에 덧붙여지며, 여기서 모드를 쓸 때는 모드에도 전달됩니다(모드의 지시가 우선). 예: “더 격식 있는 어조로”, “서명은 Sam으로”.",
     "es": "Solo en esta app. Se añaden tras tus preferencias de limpieza de Palabras › Tú y van con tu modo cuando se usa aquí (su instrucción manda). p. ej., «Usa un tono más formal», «Firma como Sam».",
@@ -5003,14 +5003,14 @@
     "fr": "Dans cette app uniquement. Ajoutées après vos préférences de nettoyage (Mots › Vous), et transmises à votre mode quand il s’exécute ici (son instruction l’emporte). p. ex. « Ton plus formel », « Signer Sam ».",
     "de": "Nur in dieser App. Werden nach deinen Vorlieben für die Bereinigung unter „Wörter“ › „Du“ angefügt und gehen an deinen Modus, wenn er hier läuft (seine Anweisung hat Vorrang). z. B. „Förmlicheren Ton verwenden“, „Mit Sam unterschreiben“."
   },
-  "Uses the defaults": {
-    "ja": "すべて既定の設定",
-    "ko": "모두 기본 설정 사용",
-    "es": "Usa los ajustes predeterminados",
-    "pt": "Usa as configurações padrão",
-    "ru": "Используются настройки по умолчанию",
-    "fr": "Utilise les réglages par défaut",
-    "de": "Verwendet die Standardeinstellungen"
+  "Uses your usual settings": {
+    "ja": "いつもの設定を使用",
+    "ko": "평소 설정 사용",
+    "es": "Usa tus ajustes habituales",
+    "pt": "Usa suas configurações de sempre",
+    "ru": "Обычные настройки",
+    "fr": "Utilise vos réglages habituels",
+    "de": "Nutzt deine üblichen Einstellungen"
   },
   "Choose a program…": {
     "ja": "プログラムを選択…",
@@ -5228,6 +5228,15 @@
     "fr": "Plafond de dépenses mensuel",
     "de": "Monatliches Kostenlimit"
   },
+  "Reminds you, never stops you": {
+    "ja": "お知らせするだけで、止めません",
+    "ko": "알려 주기만 하고 멈추지 않습니다",
+    "es": "Te avisa, no te detiene",
+    "pt": "Avisa você, não interrompe",
+    "ru": "Напомнит, но не остановит",
+    "fr": "Vous prévient, sans rien arrêter",
+    "de": "Erinnert nur, stoppt nichts"
+  },
   "You're reminded in the capsule after a dictation once this month's spend reaches {0}% of the limit, and again when it reaches the limit. It's only a reminder: no dictation is stopped or cancelled. Only requests with a known price count: OpenRouter's, and other providers' models you've entered a price for on this page. Months follow your local time and start over on the 1st, and so do the reminders when you raise the limit.": {
     "ja": "今月の費用が上限の {0}% に達したときと、上限に達したときに、音声入力のあとカプセルで1回ずつお知らせします。お知らせだけで、音声入力を止めたりキャンセルしたりすることはありません。計算に入るのは価格がわかるリクエストだけです：OpenRouter のリクエストと、このページで価格を入力したその他のプロバイダのモデル。月はローカル時間の暦月で、毎月1日にリセットされます。上限を引き上げたときもお知らせはリセットされます。",
     "ko": "이번 달 비용이 한도의 {0}%에 도달하면 한 번, 한도에 도달하면 다시 한 번, 받아쓰기 후 캡슐에서 알려 줍니다. 알림일 뿐이며 받아쓰기를 멈추거나 취소하지 않습니다. 가격을 알 수 있는 요청만 계산합니다: OpenRouter 요청, 그리고 이 페이지에서 가격을 입력한 다른 제공업체의 모델. 월은 현지 시간 기준이며 매월 1일에 다시 시작하고, 한도를 올리면 알림도 다시 시작합니다.",
@@ -5317,6 +5326,24 @@
     "ru": "В «Провайдерах» — те, что вы используете или настроили: откройте любой, чтобы ввести ключ и адрес, проверить его или удалить. Остальные — в пункте «Добавить провайдера».",
     "fr": "Fournisseurs liste ceux que vous utilisez ou avez configurés : ouvrez-en un pour saisir sa clé et son adresse, le tester ou le retirer. Les autres sont sous Ajouter un fournisseur.",
     "de": "Unter „Anbieter“ stehen die, die du nutzt oder eingerichtet hast: Öffne einen, um Schlüssel und Adresse einzugeben, ihn zu testen oder zu entfernen. Die übrigen stehen unter „Anbieter hinzufügen“."
+  },
+  "Your voice": {
+    "ja": "あなたの声",
+    "ko": "내 목소리",
+    "es": "Tu voz",
+    "pt": "Sua voz",
+    "ru": "Ваш голос",
+    "fr": "Votre voix",
+    "de": "Deine Stimme"
+  },
+  "At the cursor": {
+    "ja": "カーソル位置",
+    "ko": "커서 위치",
+    "es": "En el cursor",
+    "pt": "No cursor",
+    "ru": "У курсора",
+    "fr": "Au curseur",
+    "de": "Am Cursor"
   },
   "Providers": {
     "ja": "プロバイダ",
@@ -5480,7 +5507,7 @@
     "fr": "Moonshot Kimi",
     "de": "Moonshot Kimi"
   },
-  "On this computer or a self-hosted server": {
+  "On this computer or your own server": {
     "ja": "このコンピュータまたは自前のサーバ",
     "ko": "이 컴퓨터 또는 자체 서버",
     "es": "En este ordenador o tu propio servidor",
@@ -5894,6 +5921,15 @@
     "fr": "Action requise",
     "de": "Erfordert Aufmerksamkeit"
   },
+  "Try it here": {
+    "ja": "ここで試す",
+    "ko": "여기서 해 보기",
+    "es": "Pruébalo aquí",
+    "pt": "Experimente aqui",
+    "ru": "Попробуйте здесь",
+    "fr": "Essayez ici",
+    "de": "Hier ausprobieren"
+  },
   "Examples": {
     "ja": "例",
     "ko": "예시",
@@ -5920,6 +5956,24 @@
     "ru": "Добавить пример",
     "fr": "Ajouter un exemple",
     "de": "Beispiel hinzufügen"
+  },
+  "What I say": {
+    "ja": "話す内容",
+    "ko": "내가 하는 말",
+    "es": "Lo que digo",
+    "pt": "O que eu digo",
+    "ru": "Что я говорю",
+    "fr": "Ce que je dis",
+    "de": "Was ich sage"
+  },
+  "What I want": {
+    "ja": "ほしい結果",
+    "ko": "원하는 결과",
+    "es": "Lo que quiero",
+    "pt": "O que eu quero",
+    "ru": "Что я хочу получить",
+    "fr": "Ce que je veux",
+    "de": "Was ich möchte"
   },
   "Not used until “{0}” is filled in too.": {
     "ja": "「{0}」も入力すると使われます。",
@@ -5957,7 +6011,7 @@
     "fr": "Utiliser comme exemple",
     "de": "Als Beispiel verwenden"
   },
-  "Adds the original and this result as an example to edit": {
+  "Adds what was said and this result as an example, for you to correct": {
     "ja": "話した内容とこの結果を例として追加します。あとから直せます",
     "ko": "말한 내용과 이 결과를 예시로 추가합니다. 추가한 뒤 고칠 수 있습니다",
     "es": "Añade lo dicho y este resultado como ejemplo, para que lo corrijas",
@@ -5993,7 +6047,7 @@
     "fr": "Trop long pour un exemple : 600 caractères dits et 1 200 de résultat au maximum.",
     "de": "Zu lang für ein Beispiel: höchstens 600 Zeichen Gesagtes und 1.200 Zeichen Ergebnis."
   },
-  "An example shows what an instruction can only describe: what was said, and what should be written for it. Up to 3. Those with both fields filled go to the clean-up provider with the instruction, to show the form and the tone.": {
+  "An example shows what an instruction can only describe: what you say, and what should be written for it. Up to 3. Those with both fields filled go to the clean-up provider with the instruction, to show the form and the tone you want.": {
     "ja": "指示では説明しきれないことを、例で示せます。話す内容と、それをどう書いてほしいかです。3 つまで追加できます。両方の欄を入力した例は、ほしい形式と口調を示すために、指示と一緒に整形プロバイダーへ送られます。",
     "ko": "예시는 지시만으로 설명하기 어려운 것을 보여 줍니다. 내가 하는 말과 그것을 어떻게 써야 하는지입니다. 최대 3개. 두 칸을 모두 채운 예시는 원하는 형식과 어조를 알려 주기 위해 지시와 함께 다듬기 제공업체로 전송됩니다.",
     "es": "Un ejemplo muestra lo que una instrucción solo puede describir: lo que dices y lo que debe escribirse. Hasta 3. Los que tienen los dos campos rellenos se envían al proveedor de limpieza con la instrucción, para mostrar la forma y el tono que quieres.",
@@ -6002,7 +6056,7 @@
     "fr": "Un exemple montre ce qu’une instruction ne peut que décrire : ce que vous dites et ce qui doit être écrit. Jusqu’à 3. Ceux dont les deux champs sont remplis sont envoyés au fournisseur de nettoyage avec l’instruction, pour montrer la forme et le ton voulus.",
     "de": "Ein Beispiel zeigt, was eine Anweisung nur beschreiben kann: was du sagst und was daraus werden soll. Bis zu 3. Beispiele mit beiden Feldern gehen mit der Anweisung an deinen Bereinigungsanbieter und zeigen, welche Form und welchen Ton du möchtest."
   },
-  "Not saved": {
+  "Nothing here is saved": {
     "ja": "ここの内容は保存されません",
     "ko": "여기 내용은 저장되지 않습니다",
     "es": "Nada de esto se guarda",
@@ -6398,7 +6452,7 @@
     "fr": "Ajouter {0}",
     "de": "{0} hinzufügen"
   },
-  "{0} words, {1} saved": {
+  "{0} words · {1} saved": {
     "ja": "{0} 語 · {1} 節約",
     "ko": "{0}단어 · {1} 절약",
     "es": "{0} palabras · {1} ahorrados",
@@ -7145,7 +7199,7 @@
     "fr": "Un nettoyage et une mise en forme propres à chaque app où vous dictez",
     "de": "Eigene Bereinigung und Formatierung für die Apps, in die du diktierst"
   },
-  "Release to insert the cleaned-up text at the cursor.": {
+  "Let go, and clean text appears at your cursor.": {
     "ja": "離すと、整ったテキストがカーソル位置に現れます。",
     "ko": "손을 떼면 다듬어진 텍스트가 커서 위치에 나타납니다.",
     "es": "Suelta y el texto limpio aparece en tu cursor.",
@@ -7280,7 +7334,7 @@
     "fr": "En parlant",
     "de": "Beim Sprechen"
   },
-  "From sent text": {
+  "From what you send": {
     "ja": "送信した文章から",
     "ko": "보낸 글에서",
     "es": "De lo que envías",
@@ -7289,14 +7343,14 @@
     "fr": "D’après ce que vous envoyez",
     "de": "Aus dem, was du sendest"
   },
-  "Ready ({0})": {
-    "ja": "準備完了（{0}）",
-    "ko": "준비됨 ({0})",
-    "es": "Listo ({0})",
-    "pt": "Pronto ({0})",
-    "ru": "Готово ({0})",
-    "fr": "Prêt ({0})",
-    "de": "Bereit ({0})"
+  "Ready · {0}": {
+    "ja": "準備完了 · {0}",
+    "ko": "준비됨 · {0}",
+    "es": "Listo · {0}",
+    "pt": "Pronto · {0}",
+    "ru": "Готово · {0}",
+    "fr": "Prêt · {0}",
+    "de": "Bereit · {0}"
   },
   "Needs setup": {
     "ja": "設定が必要",
@@ -7604,14 +7658,14 @@
     "fr": "Actuel : {0}",
     "de": "Aktuell: {0}"
   },
-  "Clean-up rules, one per line": {
-    "ja": "整形ルール（1 行に 1 つ）",
-    "ko": "정리 규칙, 한 줄에 하나",
-    "es": "Reglas de limpieza, una por línea",
-    "pt": "Regras de limpeza, uma por linha",
-    "ru": "Правила очистки, по одному на строку",
-    "fr": "Règles de nettoyage, une par ligne",
-    "de": "Bereinigungsregeln, eine pro Zeile"
+  "Your own rules for clean-up, one per line": {
+    "ja": "整形のための自分のルールを1行に1つずつ",
+    "ko": "다듬기에 쓸 나만의 규칙을 한 줄에 하나씩",
+    "es": "Tus propias reglas para la limpieza, una por línea",
+    "pt": "Suas próprias regras para a limpeza, uma por linha",
+    "ru": "Ваши правила для очистки, по одному в строке",
+    "fr": "Vos propres règles de nettoyage, une par ligne",
+    "de": "Deine eigenen Regeln für die Bereinigung, eine pro Zeile"
   },
   "Never use bullet lists": {
     "ja": "箇条書きは使わない",
@@ -7622,14 +7676,14 @@
     "fr": "Jamais de listes à puces",
     "de": "Keine Aufzählungen verwenden"
   },
-  "Keep a casual tone": {
-    "ja": "くだけた口調を保つ",
+  "Keep my casual tone": {
+    "ja": "くだけた口調を残す",
     "ko": "편한 말투 유지",
-    "es": "Mantener un tono informal",
-    "pt": "Manter um tom informal",
-    "ru": "Сохранять разговорный тон",
-    "fr": "Garder un ton familier",
-    "de": "Lockeren Ton beibehalten"
+    "es": "Mantén mi tono informal",
+    "pt": "Mantenha meu tom informal",
+    "ru": "Сохраняй мой разговорный тон",
+    "fr": "Garde mon ton décontracté",
+    "de": "Meinen lockeren Ton beibehalten"
   },
   "Keep technical terms lowercase": {
     "ja": "専門用語は小文字のまま",
@@ -7639,6 +7693,15 @@
     "ru": "Пиши технические термины строчными",
     "fr": "Termes techniques en minuscules",
     "de": "Fachbegriffe kleinschreiben"
+  },
+  "Add “{0}”": {
+    "ja": "「{0}」を追加",
+    "ko": "“{0}” 추가",
+    "es": "Añadir «{0}»",
+    "pt": "Adicionar “{0}”",
+    "ru": "Добавить «{0}»",
+    "fr": "Ajouter « {0} »",
+    "de": "„{0}“ hinzufügen"
   },
   "e.g. “Use a more formal tone”": {
     "ja": "例：「もっと丁寧な口調で」",
@@ -7703,6 +7766,15 @@
     "fr": "Ceux d’OpenRouter sont à jour ; vous saisissez les autres",
     "de": "OpenRouter-Preise sind aktuell; andere trägst du ein"
   },
+  "It reminds you, never stops you": {
+    "ja": "お知らせするだけで、止めません",
+    "ko": "알려 주기만 하고 멈추지 않아요",
+    "es": "Te avisa, nunca te detiene",
+    "pt": "Avisa você, nunca interrompe",
+    "ru": "Напоминает, но не останавливает",
+    "fr": "Un rappel, jamais un arrêt",
+    "de": "Erinnert dich, stoppt nie"
+  },
   "Host: {0}": {
     "ja": "ホスト: {0}",
     "ko": "호스트: {0}",
@@ -7765,6 +7837,33 @@
     "ru": "Микрофон не отвечает. Звук macOS занят, попробуйте ещё раз чуть позже",
     "fr": "Le micro ne répond pas. L’audio de macOS est occupé, réessayez dans un instant",
     "de": "Das Mikrofon reagiert nicht. Der Ton von macOS ist ausgelastet, versuche es gleich noch einmal"
+  },
+  "Match spacing, capitals and punctuation": {
+    "ja": "スペース、大文字、句読点を合わせる",
+    "ko": "띄어쓰기, 대소문자, 문장부호 맞추기",
+    "es": "Ajusta espacios, mayúsculas y puntuación",
+    "pt": "Ajusta espaços, maiúsculas e pontuação",
+    "ru": "Подгоняет пробелы, заглавные буквы и знаки препинания",
+    "fr": "Ajuste espaces, majuscules et ponctuation",
+    "de": "Passt Leerzeichen, Großschreibung und Satzzeichen an"
+  },
+  "Starts recording faster": {
+    "ja": "録音がすぐに始まります",
+    "ko": "녹음이 더 빨리 시작됩니다",
+    "es": "La grabación empieza antes",
+    "pt": "A gravação começa mais rápido",
+    "ru": "Запись начинается быстрее",
+    "fr": "L’enregistrement démarre plus vite",
+    "de": "Die Aufnahme startet schneller"
+  },
+  "Used to work out time saved": {
+    "ja": "節約できた時間の計算に使います",
+    "ko": "절약한 시간을 계산하는 데 쓰입니다",
+    "es": "Sirve para calcular el tiempo ahorrado",
+    "pt": "Usado para calcular o tempo economizado",
+    "ru": "Нужна для подсчёта сэкономленного времени",
+    "fr": "Sert à calculer le temps gagné",
+    "de": "Damit wird die gesparte Zeit berechnet"
   },
   "Change": {
     "ja": "変更",
@@ -7991,7 +8090,7 @@
     "fr": "Importer depuis {0} ?",
     "de": "Aus {0} importieren?"
   },
-  "Left out, an existing snippet has the same trigger (it's kept): {0}": {
+  "Left out, a snippet of yours has the same trigger (yours is kept): {0}": {
     "ja": "同じトリガーのスニペットがすでにあるため取り込まない（既存のものを残します）：{0}",
     "ko": "같은 트리거의 스니펫이 이미 있어 제외(기존 것을 유지): {0}",
     "es": "Fuera, uno de tus fragmentos tiene el mismo activador (se mantiene el tuyo): {0}",
@@ -8072,7 +8171,7 @@
     "fr": "Laissés de côté, contenant une virgule, un saut de ligne ou une flèche, que le vocabulaire ne peut pas garder : {0}",
     "de": "Weggelassen, mit Komma, Zeilenumbruch oder Pfeil, die das Vokabular nicht speichern kann: {0}"
   },
-  "Left out, the same heard form is already corrected (the existing one is kept): {0}": {
+  "Left out, the same heard form is already corrected (yours is kept): {0}": {
     "ja": "同じ聞き取り表記はすでに修正されているため取り込まない（今のものを残します）：{0}",
     "ko": "같은 들린 표현이 이미 교정되어 있어 제외(기존 항목 유지): {0}",
     "es": "Fuera, esa forma oída ya se corrige (se queda la tuya): {0}",
@@ -8180,7 +8279,7 @@
     "fr": "Enregistrée",
     "de": "Gespeichert"
   },
-  "Can be undone for 10 seconds": {
+  "You can undo this for 10 seconds": {
     "ja": "10 秒間は取り消せます",
     "ko": "10초 동안 실행 취소할 수 있습니다",
     "es": "Puedes deshacerlo durante 10 segundos",
@@ -8198,7 +8297,7 @@
     "fr": "Dossier de synchronisation",
     "de": "Sync-Ordner"
   },
-  "Pick the same folder (iCloud Drive, OneDrive, Dropbox…) on each Mac and PC. These stay the same on all of them, merged entry by entry:\n• Words: vocabulary, corrections, stars, learned and forgotten terms\n• Snippets\n• Modes: examples, model and order\n• App settings\n• Personal: clean-up rules, writing style note, personal info (name, sign-off, work)\nA mode’s key stays on its computer. API keys are never written to the folder.": {
+  "Pick the same folder (iCloud Drive, OneDrive, Dropbox…) on each Mac and PC. These stay the same on all of them, merged entry by entry:\n• Words: vocabulary, corrections, stars, learned and forgotten terms\n• Snippets\n• Modes: examples, model and order\n• App settings\n• You: clean-up rules, writing style note, About me (name, sign-off, work)\nA mode’s key stays on its computer. API keys are never written to the folder.": {
     "ja": "各 Mac と PC で同じフォルダ（iCloud Drive、OneDrive、Dropbox など）を選びます。次の内容がすべてで同じに保たれ、項目ごとにマージされます：\n• 単語：語彙、修正ペア、星、学習した語と忘れた語\n• スニペット\n• モード：例、モデル、順番\n• アプリ設定\n• あなた：整形ルール、文体メモ、「自分について」（名前、結びの言葉、仕事）\nモードのキーはそれぞれのコンピュータに残ります。API キーがフォルダに書き込まれることはありません。",
     "ko": "각 Mac과 PC에서 같은 폴더(iCloud Drive, OneDrive, Dropbox…)를 고르세요. 다음 내용이 모두에서 같게 유지되고 항목별로 병합됩니다:\n• 단어: 어휘, 교정 쌍, 별표, 학습한 단어와 잊은 단어\n• 스니펫\n• 모드: 예시, 모델, 순서\n• 앱 설정\n• 나: 정리 규칙, 글쓰기 스타일 메모, ‘내 소개’(이름, 맺음말, 하는 일)\n모드의 키는 각 컴퓨터에 남습니다. API 키는 폴더에 절대 기록되지 않습니다.",
     "es": "Elige la misma carpeta (iCloud Drive, OneDrive, Dropbox…) en cada Mac y PC. Esto se mantiene igual en todos, combinado entrada por entrada:\n• Palabras: vocabulario, correcciones, estrellas, términos aprendidos y olvidados\n• Fragmentos\n• Modos: ejemplos, modelo y orden\n• Ajustes de apps\n• Tú: reglas de limpieza, nota de estilo, «Sobre mí» (nombre, despedida, trabajo)\nLa tecla de cada modo se queda en su ordenador. Las claves de API nunca se escriben en la carpeta.",
@@ -8576,7 +8675,7 @@
     "fr": "{0} modes au-delà de la limite de {1} non ajoutés",
     "de": "{0} Modi über dem Limit von {1} nicht hinzugefügt"
   },
-  "Syncs words, snippets, modes, app settings and style between computers. No keys.": {
+  "Shares your words, snippets, modes, app settings and style with your other computers. No keys.": {
     "ja": "語彙、スニペット、モード、アプリ設定、文体をほかのコンピュータと共有します。キーは含みません。",
     "ko": "어휘, 스니펫, 모드, 앱 설정, 문체를 다른 컴퓨터와 공유합니다. 키는 포함되지 않습니다.",
     "es": "Comparte palabras, fragmentos, modos, ajustes de apps y tu estilo. Sin claves.",
@@ -9053,14 +9152,14 @@
     "fr": "Toutes les variables",
     "de": "Alle Variablen"
   },
-  "Trigger": {
-    "ja": "トリガー",
-    "ko": "트리거",
-    "es": "Activador",
-    "pt": "Gatilho",
-    "ru": "Триггер",
-    "fr": "Déclencheur",
-    "de": "Auslöser"
+  "When I say": {
+    "ja": "話す言葉",
+    "ko": "이렇게 말하면",
+    "es": "Cuando digo",
+    "pt": "Quando eu disser",
+    "ru": "Когда я говорю",
+    "fr": "Quand je dis",
+    "de": "Wenn ich sage"
   },
   "e.g. my email": {
     "ja": "例：私のメール",
@@ -9467,14 +9566,14 @@
     "fr": "Inutilisé quand le nettoyage est désactivé",
     "de": "Nicht verwendet, solange die Bereinigung aus ist"
   },
-  "Preferences and style": {
-    "ja": "好みとスタイル",
-    "ko": "선호와 스타일",
-    "es": "Preferencias y estilo",
-    "pt": "Preferências e estilo",
-    "ru": "Предпочтения и стиль",
-    "fr": "Préférences et style",
-    "de": "Vorlieben und Stil"
+  "Your preferences and style": {
+    "ja": "自分の好みと文体",
+    "ko": "내 선호 설정과 스타일",
+    "es": "Tus preferencias y tu estilo",
+    "pt": "Suas preferências e seu estilo",
+    "ru": "Ваши предпочтения и стиль",
+    "fr": "Vos préférences et votre style",
+    "de": "Deine Vorlieben und dein Stil"
   },
   "Select text, hold {0}, press {1}, and say how to change it.": {
     "ja": "テキストを選択し、{0} を押したまま {1} を押して、どう直すかを話します。",
@@ -9521,7 +9620,7 @@
     "fr": "Les noms à bien écrire, les mots appris et les extraits",
     "de": "Namen richtig schreiben, gelernte Wörter und Textbausteine"
   },
-  "How clean-up writes": {
+  "How clean-up writes your text": {
     "ja": "整形がテキストをどう書くか",
     "ko": "다듬기가 텍스트를 쓰는 방식",
     "es": "Cómo escribe tu texto la limpieza",
@@ -9530,7 +9629,7 @@
     "fr": "Comment le nettoyage écrit votre texte",
     "de": "Wie die Bereinigung deinen Text schreibt"
   },
-  "Models for transcription and clean-up, and their API keys": {
+  "The models that turn speech into text and clean it up, with your own API keys": {
     "ja": "音声をテキストにして整えるモデルと、あなた自身の API キー",
     "ko": "음성을 텍스트로 바꾸고 다듬는 모델, 내 API 키로",
     "es": "Los modelos que pasan la voz a texto y lo limpian, con tus propias claves de API",
@@ -9584,7 +9683,7 @@
     "fr": "Vous pouvez les changer à tout moment dans Réglages → Fournisseurs d’IA.",
     "de": "Du kannst sie jederzeit unter Einstellungen → KI-Anbieter ändern."
   },
-  "OpenRouter requests count what OpenRouter billed for them (price list updated {0}). Other providers use the prices set under AI providers.": {
+  "OpenRouter requests count what OpenRouter billed for them (price list updated {0}). Other providers use the prices you set under AI providers.": {
     "ja": "OpenRouter のリクエストは実際の請求額で計算します（価格表の更新：{0}）。その他のプロバイダは「AI プロバイダ」で設定した価格で計算します。",
     "ko": "OpenRouter 요청은 실제 청구된 금액으로 계산합니다(가격표 업데이트: {0}). 다른 제공업체는 ‘AI 제공업체’에서 설정한 가격을 사용합니다.",
     "es": "Las solicitudes a OpenRouter cuentan lo que OpenRouter cobró (lista de precios actualizada: {0}). Otros proveedores usan los precios que fijes en Proveedores de IA.",
@@ -9620,14 +9719,14 @@
     "fr": "À propos et diagnostic",
     "de": "Info & Diagnose"
   },
-  "Beta": {
-    "ja": "ベータ",
-    "ko": "베타",
-    "es": "Beta",
-    "pt": "Beta",
-    "ru": "Бета",
-    "fr": "Bêta",
-    "de": "Beta"
+  "Beta: show words in the capsule as you speak": {
+    "ja": "ベータ：話している間、カプセルに言葉を表示",
+    "ko": "베타: 말하는 동안 캡슐에 단어 표시",
+    "es": "Beta: muestra las palabras en la cápsula mientras hablas",
+    "pt": "Beta: mostra as palavras na cápsula enquanto você fala",
+    "ru": "Бета: слова в капсуле, пока вы говорите",
+    "fr": "Bêta : affiche les mots dans la capsule pendant que vous parlez",
+    "de": "Beta: zeigt die Wörter in der Kapsel, während du sprichst"
   },
   "More:": {
     "ja": "ほかにも：",
@@ -9647,7 +9746,7 @@
     "fr": "À régler dans Modes ›",
     "de": "In Modi einrichten ›"
   },
-  "Translate uses this key. Pick another": {
+  "Translate uses this key too — pick another": {
     "ja": "「翻訳」もこのキーを使っています — 別のキーを選んでください",
     "ko": "「번역」도 이 키를 사용합니다 — 다른 키를 고르세요",
     "es": "Traducir también usa esta tecla: elige otra",
@@ -9656,7 +9755,7 @@
     "fr": "Traduire utilise aussi cette touche — choisissez-en une autre",
     "de": "Übersetzen nutzt diese Taste auch – wähl eine andere"
   },
-  "Ending with the send key presses it instead": {
+  "When you end with the send key, it's pressed instead": {
     "ja": "送信キーで終えたときは、代わりに送信キーを押します",
     "ko": "보내기 키로 끝내면 대신 보내기 키를 누릅니다",
     "es": "Si terminas con la tecla de envío, se pulsa esa en su lugar",
@@ -9673,6 +9772,15 @@
     "ru": "Завершать режим без рук после паузы",
     "fr": "Terminer les mains libres après une pause",
     "de": "Freihändig nach einer Pause beenden"
+  },
+  "Stops and inserts when you stop talking": {
+    "ja": "話し終えると自動で終了して入力します",
+    "ko": "말을 멈추면 끝내고 텍스트를 입력합니다",
+    "es": "Termina e inserta cuando dejas de hablar",
+    "pt": "Termina e insere quando você para de falar",
+    "ru": "Завершает и вставляет текст, когда вы замолкаете",
+    "fr": "Termine et insère quand vous arrêtez de parler",
+    "de": "Beendet und fügt ein, wenn du aufhörst zu sprechen"
   },
   "Only for hands-free dictation (started with a tap on the shortcut), never for hold-to-talk, Ask or Edit selection. The pause counts from the first thing you say; in its last second the capsule shows “Finishing…”, and speaking again keeps recording. Esc still cancels the whole dictation.": {
     "ja": "ハンズフリーの音声入力（ショートカットを1回タップして開始）だけに使われ、押したまま話す、質問する、選択範囲を編集には使われません。間は最初に話したときから数えます。最後の1秒はカプセルに「まもなく終了…」と表示され、そこでまた話すと録音が続きます。Esc では今までどおり音声入力全体がキャンセルされます。",
@@ -9917,7 +10025,7 @@
     "fr": "{0} des modes perso du fichier n’ont pas été importés : vous pouvez en avoir {1} au plus.",
     "de": "{0} der eigenen Modi aus der Datei wurden nicht importiert: Du kannst höchstens {1} haben."
   },
-  "A custom mode rewrites what was said as its instruction asks: hold its key and speak, and the result goes in at the cursor. The instruction is sent with what was said to the clean-up model.": {
+  "A mode of your own rewrites what you say as your instruction asks: hold its key and speak, and the result goes in at the cursor. The instruction is sent with what you say to the clean-up model.": {
     "ja": "自分のモードは、話した内容を指示どおりに書き換えます。キーを押したまま話すと、結果がカーソル位置に入ります。指示は話した内容と一緒にクリーンアップ用モデルに送られます。",
     "ko": "나만의 모드는 말한 내용을 지시대로 바꿔 씁니다. 키를 누른 채 말하면 결과가 커서 위치에 들어갑니다. 지시는 말한 내용과 함께 정리 모델로 전송됩니다.",
     "es": "Un modo propio reescribe lo que dices como pide tu instrucción: mantén su tecla y habla, y el resultado se inserta en el cursor. La instrucción se envía con lo que dices al modelo de limpieza.",
@@ -10106,14 +10214,14 @@
     "fr": "Mets en forme ce que j’ai dit.",
     "de": "Bring das Gesagte in Ordnung."
   },
-  "Custom modes": {
-    "ja": "カスタムモード",
-    "ko": "사용자 모드",
-    "es": "Modos propios",
-    "pt": "Modos próprios",
-    "ru": "Свои режимы",
-    "fr": "Modes perso",
-    "de": "Eigene Modi"
+  "Your modes": {
+    "ja": "自分のモード",
+    "ko": "내 모드",
+    "es": "Tus modos",
+    "pt": "Seus modos",
+    "ru": "Ваши режимы",
+    "fr": "Vos modes",
+    "de": "Deine Modi"
   },
   "Mode": {
     "ja": "モード",
@@ -10475,7 +10583,7 @@
     "fr": "S’exécute dans {0}",
     "de": "Läuft in {0}"
   },
-  "A custom mode rewrites what was said by its instruction, on a key of its own.": {
+  "A mode of your own rewrites what you say the way you ask, with a key of its own.": {
     "ja": "自分のモードは、話した内容を指示どおりに書き換えます。専用のキーを持ちます。",
     "ko": "내 모드는 말한 내용을 원하는 방식대로 고쳐 씁니다. 전용 키가 있습니다.",
     "es": "Un modo propio reescribe lo que dices como tú le pidas, con su propia tecla.",
@@ -10637,7 +10745,7 @@
     "fr": "Essayer",
     "de": "Ausprobieren"
   },
-  "Changed. Try again": {
+  "Changed since — try again": {
     "ja": "その後に変更されています。もう一度試してください",
     "ko": "그 후에 변경되었습니다. 다시 해 보세요",
     "es": "Ha cambiado desde entonces; prueba otra vez",
@@ -10745,16 +10853,16 @@
     "fr": "Aucune dictée aujourd’hui",
     "de": "Heute noch keine Diktate"
   },
-  "Skip this step": {
-    "ja": "このステップをスキップ",
-    "ko": "이 단계 건너뛰기",
-    "es": "Omitir este paso",
-    "pt": "Pular esta etapa",
-    "ru": "Пропустить шаг",
-    "fr": "Passer cette étape",
-    "de": "Schritt überspringen"
+  "Continue without trying": {
+    "ja": "試さずに続ける",
+    "ko": "건너뛰고 계속",
+    "es": "Continuar sin probar",
+    "pt": "Continuar sem testar",
+    "ru": "Продолжить без пробы",
+    "fr": "Continuer sans essayer",
+    "de": "Ohne Test weiter"
   },
-  "Add an API key to try it here.": {
+  "Add an API key first, then say something here and watch it land.": {
     "ja": "まず API キーを追加すると、ここで話して試せます。",
     "ko": "먼저 API 키를 추가하면 여기서 말하며 시험해 볼 수 있습니다.",
     "es": "Añade primero una clave de API; después di algo aquí y mira cómo aparece.",
@@ -10781,7 +10889,7 @@
     "fr": "Essayer sur ce PC",
     "de": "Auf diesem PC testen"
   },
-  "Tries on-device recognition once; settings stay as they are": {
+  "Tries it with the recognition on this Mac; no setting changes": {
     "ja": "この Mac の音声認識で試します。設定は変わりません",
     "ko": "이 Mac의 인식으로 시험합니다. 설정은 바뀌지 않습니다",
     "es": "Prueba con el reconocimiento de este Mac; no cambia ningún ajuste",
@@ -10880,16 +10988,16 @@
     "fr": "{0} n’a pas encore de clé API",
     "de": "{0} hat noch keinen API-Schlüssel"
   },
-  "Personal info": {
-    "ja": "個人情報",
-    "ko": "개인 정보",
-    "es": "Datos personales",
-    "pt": "Dados pessoais",
-    "ru": "Личные данные",
-    "fr": "Informations personnelles",
-    "de": "Persönliche Angaben"
+  "About me": {
+    "ja": "自分について",
+    "ko": "내 소개",
+    "es": "Sobre mí",
+    "pt": "Sobre mim",
+    "ru": "Обо мне",
+    "fr": "À propos de moi",
+    "de": "Über mich"
   },
-  "Used by custom modes and Ask, not by clean-up.": {
+  "Your modes and Ask use this. Clean-up doesn't.": {
     "ja": "自分のモードと「質問する」で使われます。整形では使われません。",
     "ko": "내 모드와 “질문하기”가 사용합니다. 다듬기는 사용하지 않습니다.",
     "es": "Lo usan tus modos y Preguntar. La limpieza, no.",
@@ -10898,16 +11006,16 @@
     "fr": "Vos modes et Demander s’en servent. Le nettoyage, non.",
     "de": "Deine Modi und Fragen nutzen das. Die Bereinigung nicht."
   },
-  "Add a name": {
-    "ja": "名前を入力",
-    "ko": "이름 입력",
-    "es": "Añadir un nombre",
-    "pt": "Adicionar um nome",
-    "ru": "Добавить имя",
-    "fr": "Ajouter un nom",
-    "de": "Namen eintragen"
+  "Add your name": {
+    "ja": "名前を追加",
+    "ko": "이름 추가",
+    "es": "Añade tu nombre",
+    "pt": "Adicione seu nome",
+    "ru": "Добавьте своё имя",
+    "fr": "Ajoutez votre nom",
+    "de": "Namen hinzufügen"
   },
-  "A sign-off needs a name. Used by custom modes and Ask, not by clean-up.": {
+  "A sign-off needs your name. Your modes and Ask use it, clean-up doesn't.": {
     "ja": "結びの言葉には名前が必要です。自分のモードと「質問する」で使われ、整形では使われません。",
     "ko": "맺음말에는 이름이 필요합니다. 내 모드와 “질문하기”가 사용하고, 다듬기는 사용하지 않습니다.",
     "es": "Una despedida necesita tu nombre. Lo usan tus modos y Preguntar; la limpieza, no.",
@@ -10942,6 +11050,15 @@
     "ru": "Подпись",
     "fr": "Signature",
     "de": "Gruß"
+  },
+  "How you sign off": {
+    "ja": "結びの言葉と署名",
+    "ko": "맺음말과 서명",
+    "es": "Tu despedida",
+    "pt": "Sua despedida",
+    "ru": "Ваша подпись",
+    "fr": "Votre formule de fin",
+    "de": "Deine Grußformel"
   },
   "What you do": {
     "ja": "仕事",
@@ -11015,16 +11132,25 @@
     "fr": "Les modèles vocaux acceptent une centaine d’indications. Mettez une étoile aux mots les plus importants (« Toujours l’écrire correctement ») pour les placer en premier, jusqu’à {0}.",
     "de": "Sprachmodelle nehmen etwa hundert Hinweise an. Gib den wichtigsten Wörtern einen Stern („Immer richtig schreiben“), um sie nach vorn zu stellen, bis zu {0}."
   },
-  "Result": {
-    "ja": "結果",
-    "ko": "결과",
-    "es": "Resultado",
-    "pt": "Resultado",
-    "ru": "Результат",
-    "fr": "Résultat",
-    "de": "Ergebnis"
+  "What you say": {
+    "ja": "話すこと",
+    "ko": "말하는 내용",
+    "es": "Lo que dices",
+    "pt": "O que você diz",
+    "ru": "Что вы говорите",
+    "fr": "Ce que vous dites",
+    "de": "Was du sagst"
   },
-  "Selection and what was said": {
+  "What you get": {
+    "ja": "できる文章",
+    "ko": "결과",
+    "es": "Lo que obtienes",
+    "pt": "O que você recebe",
+    "ru": "Что получается",
+    "fr": "Ce que vous obtenez",
+    "de": "Was du bekommst"
+  },
+  "What you select and say": {
     "ja": "選択した文字と話すこと",
     "ko": "선택한 텍스트와 말하는 내용",
     "es": "Lo que seleccionas y dices",
@@ -11321,7 +11447,7 @@
     "fr": "euh est-ce que vous pourriez, hum, m’envoyer les diapos avant midi",
     "de": "ähm kannst du mir, äh, die Folien vor dem Mittagessen schicken"
   },
-  "New custom mode": {
+  "Teach a mode": {
     "ja": "モードを教える",
     "ko": "모드 가르치기",
     "es": "Enseñar un modo",
@@ -11330,7 +11456,7 @@
     "fr": "Apprendre un mode à l’app",
     "de": "Einen Modus beibringen"
   },
-  "Say how to rewrite, such as “reply as an email”, and give it a key.": {
+  "Say how to rewrite your words, such as “reply as an email”, and give it a key of its own.": {
     "ja": "「メールの返信にして」のように書き換え方を伝えて、専用のキーを付けます。",
     "ko": "“메일 답장으로 써 줘”처럼 어떻게 고쳐 쓸지 알려 주고 전용 키를 정하세요.",
     "es": "Di cómo reescribir tus palabras, por ejemplo «responde como un correo», y dale una tecla propia.",
@@ -11348,7 +11474,7 @@
     "fr": "Ne plus afficher",
     "de": "Nicht mehr anzeigen"
   },
-  "Added words and words learned from corrections are listed here.": {
+  "The words you add, and those learned from your corrections, are listed here.": {
     "ja": "追加した語句と、修正から学習した語句がここに並びます。",
     "ko": "추가한 단어와 수정 내용에서 학습한 단어가 여기에 표시됩니다.",
     "es": "Aquí aparecen las palabras que añades y las que aprende de tus correcciones.",
@@ -11366,7 +11492,7 @@
     "fr": "Le texte sélectionné ou celui du presse-papiers va au fournisseur de nettoyage (et à son fournisseur de secours, s’il y en a un) avec l’instruction, comme référence. Il est lu quand vous commencez à dicter, ou quand vous passez à ce mode en parlant ; une reprise n’en envoie pas.",
     "de": "Der ausgewählte Text oder der Text in der Zwischenablage geht mit der Anweisung als Referenz an deinen Bereinigungsanbieter (und an seinen Ersatz, wenn einer eingerichtet ist). Er wird gelesen, wenn du zu diktieren beginnst oder beim Sprechen zu diesem Modus wechselst; beim Wiederholen wird keiner gesendet."
   },
-  "Start speaking, then press {0}: what was said already counts, and the whole dictation is finished in this mode. With 0 for the number it's plain dictation again. The switch is for all custom modes; off, the numbers stay with the app in front.": {
+  "Start speaking, then press {0}: what you said already counts, and the whole dictation is finished in this mode. With 0 for the number it's plain dictation again. The switch is for all your modes; off, the numbers stay with the app in front.": {
     "ja": "話し始めてから {0} を押すと、それまでに話した分も含めて、全体がこのモードで仕上がります。数字を 0 にすると普通の音声入力に戻ります。このスイッチはすべてのモードに共通で、オフにすると数字キーは手前のアプリに渡されます。",
     "ko": "말하기 시작한 뒤 {0}을(를) 누르면 이미 말한 부분까지 전체가 이 모드로 마무리됩니다. 숫자 대신 0을 누르면 일반 받아쓰기로 돌아갑니다. 이 스위치는 모든 모드에 함께 적용되며, 끄면 숫자 키는 앞에 있는 앱으로 갑니다.",
     "es": "Empieza a hablar y pulsa {0}: lo que ya has dicho también cuenta, y todo el dictado se termina en este modo. Con 0 en lugar del número vuelve el dictado normal. El interruptor vale para todos tus modos; si está desactivado, los números son de la app que tienes delante.",
@@ -11465,7 +11591,7 @@
     "fr": "Tant qu’un site figure ici, l’app demande au navigateur au premier plan l’adresse de sa page au début d’un enregistrement, puis avant d’envoyer le texte à votre place, et ne garde que le nom du site (mail.google.com) pour cette seule dictée, même dans une fenêtre privée. Il n’est jamais journalisé, conservé dans l’Historique ni envoyé ; un navigateur qui ne donne pas l’adresse utilise ses propres réglages.",
     "de": "Solange hier eine Website steht, fragt die App den Browser im Vordergrund beim Start einer Aufnahme und noch einmal vor dem automatischen Senden des Textes nach der Adresse seiner Seite und behält nur den Namen der Website (mail.google.com) für dieses eine Diktat, auch in einem privaten Fenster. Er wird nie protokolliert, im Verlauf gespeichert oder gesendet; gibt ein Browser die Adresse nicht her, gelten seine eigenen Einstellungen."
   },
-  "On this website only. They're added after the clean-up preferences under Personal in Words, and go with a custom mode when one runs here (its instruction wins). e.g. “Use a more formal tone”, “Sign off as Sam”.": {
+  "On this website only. They're added after your clean-up preferences under You in Words, and go with your mode when one runs here (its instruction wins). e.g. “Use a more formal tone”, “Sign off as Sam”.": {
     "ja": "このウェブサイトでだけ使われます。「単語」の「あなた」にある整形の好みのあとに加わり、ここでモードを使うときはモードにも渡されます（モードの指示が優先）。例：「よりていねいな口調にする」「署名は Sam にする」。",
     "ko": "이 웹사이트에서만 적용됩니다. ‘단어’의 ‘나’에 있는 다듬기 선호 설정 뒤에 덧붙여지며, 여기서 모드를 쓸 때는 모드에도 전달됩니다(모드의 지시가 우선). 예: “더 격식 있는 어조로”, “서명은 Sam으로”.",
     "es": "Solo en este sitio web. Se añaden tras tus preferencias de limpieza de Palabras › Tú y van con tu modo cuando se usa aquí (su instrucción manda). p. ej., «Usa un tono más formal», «Firma como Sam».",
@@ -11483,14 +11609,14 @@
     "fr": "Ce que fait la touche de dictée sur ce site. Avec l’un de vos modes, ce que vous dites est réécrit comme le demande son instruction ; si le mode est supprimé ou désactivé, le texte est nettoyé comme d’habitude.",
     "de": "Was die Diktiertaste auf dieser Website tut. Mit einem deiner Modi wird das Gesagte so umgeschrieben, wie seine Anweisung es verlangt; ist der Modus gelöscht oder aus, wird wie gewohnt bereinigt."
   },
-  "Personal": {
-    "ja": "個人",
-    "ko": "개인",
-    "es": "Personal",
-    "pt": "Pessoal",
-    "ru": "Личное",
-    "fr": "Personnel",
-    "de": "Persönlich"
+  "You": {
+    "ja": "あなた",
+    "ko": "나",
+    "es": "Tú",
+    "pt": "Você",
+    "ru": "Вы",
+    "fr": "Vous",
+    "de": "Du"
   },
   "How do I politely turn down a meeting?": {
     "ja": "会議を丁寧に断るにはどう言えばいい？",
@@ -11546,14 +11672,14 @@
     "fr": "Répond au-dessus de la capsule",
     "de": "Antwortet über der Kapsel"
   },
-  "Recent questions": {
+  "Asked lately": {
     "ja": "最近の質問",
     "ko": "최근 질문",
     "es": "Preguntas recientes",
     "pt": "Perguntas recentes",
     "ru": "Недавние вопросы",
     "fr": "Questions récentes",
-    "de": "Letzte Fragen"
+    "de": "Zuletzt gefragt"
   },
   "Change a few words": {
     "ja": "少し書き換えてみる",
@@ -11582,7 +11708,7 @@
     "fr": "Rempli",
     "de": "Ausgefüllt"
   },
-  "Set a key, or an app that uses it.": {
+  "Give it a key, or an app that uses it.": {
     "ja": "キーを設定するか、使うアプリを選んでください。",
     "ko": "키를 지정하거나 이 모드를 쓸 앱을 선택하세요.",
     "es": "Dale una tecla o una app que lo use.",
@@ -11663,7 +11789,7 @@
     "fr": "Dites comment le changer",
     "de": "Sag, was sich ändern soll"
   },
-  "The result shows here.": {
+  "Try it, and the result shows here.": {
     "ja": "試すと、ここに結果が表示されます。",
     "ko": "시험해 보면 결과가 여기에 표시됩니다.",
     "es": "Pruébalo y el resultado aparece aquí.",
@@ -11672,7 +11798,7 @@
     "fr": "Essayez, et le résultat s’affiche ici.",
     "de": "Probier es aus, das Ergebnis erscheint hier."
   },
-  "Use last dictation": {
+  "Use your last dictation": {
     "ja": "前回の音声入力を使う",
     "ko": "마지막 받아쓰기 사용",
     "es": "Usar tu último dictado",
@@ -11681,14 +11807,14 @@
     "fr": "Utiliser votre dernière dictée",
     "de": "Letztes Diktat verwenden"
   },
-  "Example questions": {
+  "What to ask": {
     "ja": "質問の例",
-    "ko": "질문 예시",
-    "es": "Preguntas de ejemplo",
-    "pt": "Perguntas de exemplo",
-    "ru": "Примеры вопросов",
-    "fr": "Exemples de questions",
-    "de": "Beispielfragen"
+    "ko": "물어볼 만한 것",
+    "es": "Qué preguntar",
+    "pt": "O que perguntar",
+    "ru": "Что спросить",
+    "fr": "Quoi demander",
+    "de": "Was du fragen kannst"
   },
   "What you ask": {
     "ja": "質問",
@@ -11716,50 +11842,5 @@
     "ru": "Ничего не отправляется, пока вы не нажмёте кнопку. Результат не вставляется и не попадает в историю, а копируется только по кнопке «Копировать»; его стоимость входит в расходы за месяц.",
     "fr": "Rien n’est envoyé avant que vous appuyiez sur le bouton. Le résultat n’est ni inséré ni gardé dans l’historique, et il n’est copié que si vous cliquez sur Copier ; son coût compte dans les dépenses du mois.",
     "de": "Erst wenn du auf den Knopf drückst, wird etwas gesendet. Das Ergebnis wird weder eingefügt noch im Verlauf gespeichert und nur kopiert, wenn du auf „Kopieren“ klickst; die Kosten zählen zu den Ausgaben des Monats."
-  },
-  "Needs a key": {
-    "ja": "キーが必要",
-    "ko": "키 필요",
-    "es": "Necesita una clave",
-    "pt": "Precisa de uma chave",
-    "ru": "Нужен ключ",
-    "fr": "Clé requise",
-    "de": "Schlüssel nötig"
-  },
-  "Custom modes ({0})": {
-    "ja": "カスタムモード（{0}）",
-    "ko": "사용자 모드 ({0})",
-    "es": "Modos propios ({0})",
-    "pt": "Modos próprios ({0})",
-    "ru": "Свои режимы ({0})",
-    "fr": "Modes perso ({0})",
-    "de": "Eigene Modi ({0})"
-  },
-  "Microphone, Accessibility": {
-    "ja": "マイク、アクセシビリティ",
-    "ko": "마이크, 손쉬운 사용",
-    "es": "Micrófono, Accesibilidad",
-    "pt": "Microfone, Acessibilidade",
-    "ru": "Микрофон, Универсальный доступ",
-    "fr": "Micro, Accessibilité",
-    "de": "Mikrofon, Bedienungshilfen"
-  },
-  "Microphone, Keyboard & paste": {
-    "ja": "マイク、キーボードとペースト",
-    "ko": "마이크, 키보드 및 붙여넣기",
-    "es": "Micrófono, Teclado y pegado",
-    "pt": "Microfone, Teclado e colagem",
-    "ru": "Микрофон, Клавиатура и вставка",
-    "fr": "Micro, Clavier et collage",
-    "de": "Mikrofon, Tastatur & Einfügen"
-  },
-  "Examples ({0})": {
-    "ja": "例（{0}）",
-    "ko": "예시 ({0})",
-    "es": "Ejemplos ({0})",
-    "pt": "Exemplos ({0})",
-    "ru": "Примеры ({0})",
-    "fr": "Exemples ({0})",
-    "de": "Beispiele ({0})"
   }
 }

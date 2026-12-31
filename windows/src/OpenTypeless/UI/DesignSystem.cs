@@ -209,8 +209,7 @@ public static class HudColors
 public static class KeyCapColors
 {
     public static readonly (uint Light, uint Dark) Face = (0xFFFFFF, 0x3A3A3E); // token: keycap.face
-    // 4.4b: the outline alone is the key's edge now (no lip), so a step stronger.
-    public static readonly (uint Light, double LightOpacity, uint Dark, double DarkOpacity) Border = (0x000000, 0.22, 0xFFFFFF, 0.18); // token: keycap.border
+    public static readonly (uint Light, double LightOpacity, uint Dark, double DarkOpacity) Border = (0x000000, 0.12, 0xFFFFFF, 0.10); // token: keycap.border
     public static readonly (uint Light, double LightOpacity, uint Dark, double DarkOpacity) Lip = (0x000000, 0.18, 0x000000, 0.45); // token: keycap.lip
 
     public static SolidColorBrush Brush((uint Light, double LightOpacity, uint Dark, double DarkOpacity) token, ElementTheme theme) =>
@@ -3290,8 +3289,8 @@ public sealed class ChipPanel : Panel
 }
 
 /// <summary>
-/// Keyboard key caps, e.g. [Right Ctrl] or [Alt] [Space]: a flat face with a 1 px outline (4.4b: no lip under it), large
-/// ones 44 wide unless the name needs more, the same as on macOS. High contrast keeps the system's colours. Three keys or more ("Ctrl" "Alt" "3") stand closer
+/// Keyboard key caps, e.g. [Right Ctrl] or [Alt] [Space]: solid keys, a face with a hairline round it and a lip under
+/// it, the same as on macOS. High contrast keeps the system's colours. Three keys or more ("Ctrl" "Alt" "3") stand closer
 /// round their words, so the name beside them keeps its line (WO-223: "Förmliche E-Mail-Antwort" in the panel).
 /// </summary>
 public sealed class KeyCaps : UserControl
@@ -3333,18 +3332,27 @@ public sealed class KeyCaps : UserControl
             {
                 MinWidth = _large ? 44 : isTight ? 20 : 24,
                 MinHeight = _large ? 38 : 24,
-                Padding = new Thickness(_large ? 6 : isTight ? 4 : 7, 0, _large ? 6 : isTight ? 4 : 7, 0),
+                Padding = new Thickness(_large ? 14 : isTight ? 4 : 7, 0, _large ? 14 : isTight ? 4 : 7, 0),
                 CornerRadius = new CornerRadius(Radius.Keycap),
                 Background = highContrast ? Palette.Theme("ControlFillColorDefaultBrush") : Brand.Brush(KeyCapColors.Face, theme),
                 BorderBrush = highContrast ? Palette.Theme("ControlStrongStrokeColorDefaultBrush") : KeyCapColors.Brush(KeyCapColors.Border, theme),
                 BorderThickness = new Thickness(1),
-                // In Dark the hairline lies on the face, as on macOS; Light keeps WinUI's default.
+                // In Dark the hairline lies on the face, as on macOS (#4E4E52 there). Inside the border (WinUI's default)
+                // its white at 10 % fell on the lip's black at 45 % and came out as the module's own grey: no edge at
+                // all. Light keeps the default, where the lip under the hairline is what gives the key its edge.
                 BackgroundSizing = theme == ElementTheme.Dark && !highContrast
                     ? Microsoft.UI.Xaml.Controls.BackgroundSizing.OuterBorderEdge
                     : Microsoft.UI.Xaml.Controls.BackgroundSizing.InnerBorderEdge,
                 Child = label,
             };
-            row.Children.Add(face);
+            // The lip: the key's own shape 1.5 px lower, showing under the face's bottom edge.
+            row.Children.Add(new Border
+            {
+                CornerRadius = new CornerRadius(Radius.Keycap),
+                Padding = new Thickness(0, 0, 0, 1.5),
+                Background = highContrast ? null : KeyCapColors.Brush(KeyCapColors.Lip, theme),
+                Child = face,
+            });
         }
         Content = row;
     }

@@ -883,7 +883,7 @@ private struct SidebarFoot: View {
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
-        .help("OpenTypeless \(updater.currentVersionText)\n" + UiLines.openSourceLicence)
+        .help("OpenTypeless \(updater.currentVersionText) · " + UiLines.openSourceLicence)
         .accessibilityLabel(text)
         .accessibilityValue("OpenTypeless \(updater.currentVersionText)")
         .accessibilityHint(status.kind == .needsSetup ? L("需要处理", "Needs attention") : SettingsPage.home.title)
@@ -1607,9 +1607,9 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
             .lazy.filter { $0.page == page }.compactMap(\.anchor).first
     }
 
-    /// The page's name, a tab's after its place's: "Settings — AI providers".
+    /// The page's name, a tab's after its place's: "Settings · AI providers".
     private static func windowTitle(_ page: SettingsPage) -> String {
-        page.title == page.place.title ? page.title : page.place.title + " — " + page.title
+        page.title == page.place.title ? page.title : page.place.title + " · " + page.title
     }
 
     private func updateTitle() {

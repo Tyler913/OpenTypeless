@@ -1,5 +1,5 @@
 {
-  "comment": "WO-52: a dictation on one line for a list (Home's and the panel's Recent, History's entries; WO-143: no \" · \" after a comma, colon or semicolon), and a caption of items that wraps only between them (4.4: joined by \", \" or a CJK comma; \" · \" still read). Read by macos/Tests/TypelessCoreTests/ListLineTests.swift and windows/tests/TypelessCore.Tests/ListLineTests.cs.",
+  "comment": "WO-52: a dictation on one line for a list (Home's and the panel's Recent, History's entries; WO-143: no \" · \" after a comma, colon or semicolon), and a caption of items that wraps only between them. Read by macos/Tests/TypelessCoreTests/ListLineTests.swift and windows/tests/TypelessCore.Tests/ListLineTests.cs.",
   "lines": [
     { "text": "A few things for the release:\n- Update the changelog\n- Tag the build", "line": "A few things for the release: Update the changelog · Tag the build" },
     { "text": "Hi Dana,\n\nThanks for the draft. I'll send my comments by Friday.\n\nCould we move our call to Monday?\n\nBest,\nSam", "line": "Hi Dana, Thanks for the draft. I'll send my comments by Friday. · Could we move our call to Monday? · Best, Sam" },
@@ -20,10 +20,7 @@
     { "text": "Transcription 0,19\u00a0$US · Nettoyage 0,14\u00a0$US", "caption": "Transcription 0,19\u00a0$US\u00a0· Nettoyage 0,14\u00a0$US" },
     { "text": "Nettoyage du texte 0,14 $US", "caption": "Nettoyage\u00a0du\u00a0texte 0,14\u00a0$US" },
     { "text": "Speech <$0.01 · Clean-up $0", "caption": "Speech <$0.01\u00a0· Clean-\u2060up $0" },
-    { "text": "No amount here", "caption": "No\u00a0amount\u00a0here" },
-    { "text": "Speech $0.19, Clean-up $0.10", "caption": "Speech $0.19, Clean-\u2060up $0.10" },
-    { "text": "转写 $0.19，整理 $0.10", "caption": "转写 $0.19，整理 $0.10" },
-    { "text": "Standard, English, Custom clean-up rules", "caption": "Standard, English, Custom\u00a0clean-\u2060up\u00a0rules" }
+    { "text": "No amount here", "caption": "No\u00a0amount\u00a0here" }
   ],
   "_hints": "WO-182: the panel's hint on two lines: a break only after the \"·\" (its other spaces become U+00A0), unless an item is too long for a line or there aren't two.",
   "hints": [
@@ -33,16 +30,12 @@
     { "text": "Нажмите правый Ctrl + Shift, чтобы закончить · Esc — отмена", "hint": "Нажмите правый Ctrl + Shift, чтобы закончить · Esc — отмена" },
     { "text": "Tap Right Ctrl + Right Shift + Space to finish · Esc to cancel", "hint": "Tap Right Ctrl + Right Shift + Space to finish · Esc to cancel" },
     { "text": "One · two · three", "hint": "One · two · three" },
-    { "text": "Only one item", "hint": "Only one item" },
-    { "text": "Tap for hands-free, Esc to cancel", "hint": "Tap\u00a0for\u00a0hands-\u2060free, Esc\u00a0to\u00a0cancel" },
-    { "text": "轻点进入免手持，Esc 取消", "hint": "轻点进入免手持，Esc\u00a0取消" },
-    { "text": "Release to finish, Esc to cancel", "hint": "Release\u00a0to\u00a0finish, Esc\u00a0to\u00a0cancel" }
+    { "text": "Only one item", "hint": "Only one item" }
   ],
   "_breaks": "WO-67: the pieces a caption may break into. The caption is split at its ordinary spaces (U+0020), the only places a line may break; each piece is shown with its no-break spaces (U+00A0, U+202F) as spaces and its word joiners (U+2060) left out. An amount is never split, and neither is a label.",
   "breaks": [
     { "text": "Transcription 0,19\u00a0$US · Nettoyage 0,14\u00a0$US", "pieces": ["Transcription", "0,19 $US ·", "Nettoyage", "0,14 $US"] },
     { "text": "Speech $0.19 · Clean-up $0.10", "pieces": ["Speech", "$0.19 ·", "Clean-up", "$0.10"] },
-    { "text": "Speech $0.19, Clean-up $0.10", "pieces": ["Speech", "$0.19,", "Clean-up", "$0.10"] },
     { "text": "Rede 0,19 $ · Bereinigung 0,10 $", "pieces": ["Rede", "0,19 $ ·", "Bereinigung", "0,10 $"] },
     { "text": "Nettoyage du texte 0,14 $US", "pieces": ["Nettoyage du texte", "0,14 $US"] },
     { "text": "转写 $0.19 · 整理 $0.10", "pieces": ["转写", "$0.19 ·", "整理", "$0.10"] }

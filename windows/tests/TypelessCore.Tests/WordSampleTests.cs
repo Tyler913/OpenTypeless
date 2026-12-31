@@ -4,7 +4,7 @@ using System.Text.Json.Nodes;
 namespace TypelessCore.Tests;
 
 /// <summary>Words' stage (WO-218); the same cases on macOS.</summary>
-public class WordSampleTests : EnglishUi
+public class WordSampleTests
 {
     /// <summary>testdata/word-sample-cases.json, shared with the macOS tests.</summary>
     private static JsonNode Cases([CallerFilePath] string source = "") =>
@@ -29,7 +29,6 @@ public class WordSampleTests : EnglishUi
             {
                 Assert.True((string)said! == sample.Said, $"{name}: {sample.Said}");
                 Assert.True((string)item["got"]! == Written(sample.Got), $"{name}: {Written(sample.Got)}");
-                if (item["line"] is { } line) Assert.True((string)line! == sample.Line, $"{name}: {sample.Line}");
             }
             else
             {

@@ -373,11 +373,11 @@ struct AskCardView: View {
                 // the question, never cut (WO-96). The first question is its tooltip and its VoiceOver name.
                 if let first = model.followUpTo {
                     let number = model.followUpNumber
-                    Text(L("追问，第 \(number) 个问题", "Following up, question \(number)"))
+                    Text(L("追问 · 第 \(number) 个问题", "Following up · question \(number)"))
                         .textStyle(.caption)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
-                        .fitProbe(L("追问，第 \(number) 个问题", "Following up, question \(number)"), .caption)
+                        .fitProbe(L("追问 · 第 \(number) 个问题", "Following up · question \(number)"), .caption)
                         .help(L("追问：\(first)", "Following up: \(first)"))
                         .accessibilityLabel(L("追问：\(first)", "Following up: \(first)"))
                 }

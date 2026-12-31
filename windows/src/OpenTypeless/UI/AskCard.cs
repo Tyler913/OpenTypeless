@@ -492,7 +492,7 @@ public sealed class AskCardWindow : Window
     /// and Narrator name; hidden for a question of its own.</summary>
     private void SetFollowUp(string? first, int number)
     {
-        _followUp.Text = first is null ? "" : L($"追问，第 {number} 个问题", $"Following up, question {number}");
+        _followUp.Text = first is null ? "" : L($"追问 · 第 {number} 个问题", $"Following up · question {number}");
         _followUp.Visibility = first is null ? Visibility.Collapsed : Visibility.Visible;
         var full = first is null ? null : L($"追问：{first}", $"Following up: {first}");
         ToolTipService.SetToolTip(_followUp, full);

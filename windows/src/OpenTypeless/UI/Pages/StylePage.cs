@@ -663,7 +663,7 @@ public sealed class StylePage : PageBase
             if (learned.HeardAs.Count > 0)
                 parts.Add(L("听成了 ", "heard as ") + string.Join(L("、", ", "), learned.HeardAs.Select(heard => $"“{heard}”")));
         }
-        return parts.Count == 0 ? null : string.Join(ListLine.ItemSeparator, parts);
+        return parts.Count == 0 ? null : string.Join(" · ", parts);
     }
 
     /// <summary>"Dec 10", with the year when it isn't this one's.</summary>

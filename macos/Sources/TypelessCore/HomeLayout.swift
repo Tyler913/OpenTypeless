@@ -37,8 +37,8 @@ public enum HomeLayout {
     /// The least weeks shown, what the card beside Recent has room for, and the most.
     public static let weeks = 16
     public static let mostWeeks = 53
-    /// The largest a day's square gets: a wider card shows more weeks instead (4.4: small days, was 16).
-    public static let mostSquare: Double = 10
+    /// The largest a day's square gets: a wider card shows more weeks instead.
+    public static let mostSquare: Double = 16
     /// Between two squares, as in `RowFit`.
     public static var squareGap: Double { RowFit.activityGap }
 

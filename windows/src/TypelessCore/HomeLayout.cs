@@ -29,8 +29,8 @@ public static class HomeLayout
     /// <summary>The least weeks shown, what the card beside Recent has room for, and the most.</summary>
     public const int Weeks = 16;
     public const int MostWeeks = 53;
-    /// <summary>The largest a day's square gets: a wider card shows more weeks instead (4.4: small days, was 16).</summary>
-    public const double MostSquare = 10;
+    /// <summary>The largest a day's square gets: a wider card shows more weeks instead.</summary>
+    public const double MostSquare = 16;
     /// <summary>Between two squares, as in <see cref="RowFit"/>.</summary>
     public const double SquareGap = RowFit.ActivityGap;
 

@@ -88,8 +88,7 @@ internal sealed class AboutMeCard
         // The work before the sign-off, whose field is the tallest.
         foreach (var field in new[] { AboutMeField.Name, AboutMeField.Work, AboutMeField.SignOff }) AddRow(form, field);
         var caption = Ui.Text(AboutMeText.Caption, TextRole.Detail, Sheet.SecondaryBrush, wrap: true);
-        // 4.4: no "Personal info" over the fields: the section over the card says Personal.
-        Part = new CardPart(AboutMeText.Heading, new StackPanel { Spacing = Space.S, Children = { form, caption } }, headless: true);
+        Part = new CardPart(AboutMeText.Heading, new StackPanel { Spacing = Space.S, Children = { form, caption } });
         Part.Loaded += (_, _) =>
         {
             _settings.PropertyChanged -= OnSettingsChanged;

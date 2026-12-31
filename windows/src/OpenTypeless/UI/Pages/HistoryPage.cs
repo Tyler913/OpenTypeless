@@ -411,7 +411,7 @@ public sealed class HistoryPage : PageBase
         // The size is all of History's: under a chip or a search it says so ("3 edits · 111 KB in all", WO-104).
         var shown = Shown;
         var size = shown.IsFiltered ? L($"共 {_size}", $"{_size} in all") : _size;
-        _storage.Text = count > 0 ? CountLine(shown) + ListLine.ItemSeparator + size : _size;
+        _storage.Text = count > 0 ? $"{CountLine(shown)} · {size}" : _size;
         FitFooter();
     }
 
@@ -456,7 +456,7 @@ public sealed class HistoryPage : PageBase
         var dictations = count - questions;
         if (questions == 0) return CountLine(dictations);
         if (dictations == 0) return QuestionCountLine(questions);
-        return CountLine(dictations) + ListLine.ItemSeparator + QuestionCountLine(questions);
+        return CountLine(dictations) + " · " + QuestionCountLine(questions);
     }
 
     /// <summary>Transcribe File…: the head's action, and the empty page's.</summary>
@@ -1410,8 +1410,8 @@ public sealed class HistoryPage : PageBase
     /// <summary>"Earlier versions · 2 · last 10:52" (WO-174): how many, and when the newest was replaced, when that's known.</summary>
     private static string VersionsTitle(List<EarlierVersion> versions) =>
         versions[0].At is { } at && Formatting.ShortStamp(at) is var last
-            ? L($"较早的版本（{versions.Count}，最近 {last}）", $"Earlier versions ({versions.Count}, last {last})")
-            : L($"较早的版本（{versions.Count}）", $"Earlier versions ({versions.Count})");
+            ? L($"较早的版本 · {versions.Count} · 最近 {last}", $"Earlier versions · {versions.Count} · last {last}")
+            : L($"较早的版本 · {versions.Count}", $"Earlier versions · {versions.Count}");
 
     /// <summary>
     /// The earlier versions (WO-142), each in a light box: what made it and when, its text (folded at
@@ -1425,7 +1425,7 @@ public sealed class HistoryPage : PageBase
         {
             var version = versions[i];
             var index = i;
-            var heading = Ui.Text(version.At is { } at ? version.Label + ListLine.ItemSeparator + Formatting.ShortStamp(at) : version.Label,
+            var heading = Ui.Text(version.At is { } at ? version.Label + " · " + Formatting.ShortStamp(at) : version.Label,
                                   TextRole.Headline, Sheet.SecondaryBrush, wrap: true);
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(heading, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level4);
             // One walk of the text that stops early (WO-164): a file's version can be 60,000 characters, and there are 3.
@@ -2231,8 +2231,8 @@ public sealed class HistoryPage : PageBase
             (0, _) => L($"新增 {a} 字", $"Added {a} words"),
             (1, 0) => L("删去 1 字", "Removed 1 word"),
             (_, 0) => L($"删去 {r} 字", $"Removed {r} words"),
-            (1, _) => L($"删去 1 字，新增 {a} 字", $"Removed 1 word, added {a}"),
-            _ => L($"删去 {r} 字，新增 {a} 字", $"Removed {r} words, added {a}"),
+            (1, _) => L($"删去 1 字 · 新增 {a} 字", $"Removed 1 word · added {a}"),
+            _ => L($"删去 {r} 字 · 新增 {a} 字", $"Removed {r} words · added {a}"),
         };
     }
 
@@ -2261,7 +2261,8 @@ public sealed class HistoryPage : PageBase
             Orientation = Orientation.Horizontal, Spacing = Space.XS,
             Children =
             {
-                Ui.Text(record.Date.ToLocalTime().ToString("t", Formatting.DateCulture) + L("，", ","), TextRole.Detail, Sheet.SecondaryBrush),
+                Ui.Text(record.Date.ToLocalTime().ToString("t", Formatting.DateCulture), TextRole.Detail, Sheet.SecondaryBrush),
+                Ui.Text("·", TextRole.Detail, Sheet.SecondaryBrush),
                 Ui.Text(Formatting.DurationLabel(record.Duration), TextRole.Detail, Sheet.SecondaryBrush),
             },
         };
@@ -3457,7 +3458,7 @@ internal static class HistoryDetails
             if (timing.PolishFirstToken is { } first) value += L($"（首字 {Seconds(first)}）", $" (first token {Seconds(first)})");
             if (timing.PolishPartsEarly is { } early && timing.PolishParts is { } parts)
             {
-                value += L($"，{early}/{parts} 段提前开始整理", $", {early} of {parts} parts started early");
+                value += L($" · {early}/{parts} 段提前开始整理", $" · {early} of {parts} parts started early");
             }
             rows.Add(new Row(L("整理", "Clean-up"), value));
         }

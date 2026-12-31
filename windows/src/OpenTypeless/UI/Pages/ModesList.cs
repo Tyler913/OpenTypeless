@@ -331,7 +331,7 @@ internal sealed class ModesList : UserControl
         var off = entry.Key == NewKey && entry.IsOff;
         row.Item.IsEnabled = !off;
         row.Item.Opacity = off ? 0.55 : 1;
-        string[] tip = [entry.End.Length > 0 && entry.End != row.End.Text ? entry.Name + ListLine.ItemSeparator + entry.End : entry.Name, .. new[] { entry.Line, entry.Tip }.OfType<string>()];
+        string[] tip = [entry.End.Length > 0 && entry.End != row.End.Text ? $"{entry.Name} · {entry.End}" : entry.Name, .. new[] { entry.Line, entry.Tip }.OfType<string>()];
         ToolTipService.SetToolTip(row.Item, tip.Length > 1 ? string.Join("\n", tip) : null);
         AutomationProperties.SetName(row.Item, entry.End.Length > 0 ? $"{entry.Name}, {entry.End}" : entry.Name);
         AutomationProperties.SetHelpText(row.Item, entry.Line ?? "");

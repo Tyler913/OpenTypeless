@@ -28,14 +28,11 @@ struct FoldRow<Trailing: View>: View {
     let title: String
     let summary: String
     var help: String? = nil
-    /// 4.4: whether the summary stands under the title while closed (a warning); otherwise it is the row's tooltip and
-    /// the row keeps to one line.
-    var showsSummary = true
     @Binding var isOpen: Bool
     @ViewBuilder var trailing: Trailing
 
     var body: some View {
-        CardRow(icon: icon, title: title, subtitle: isOpen || !showsSummary ? nil : summary, help: help) {
+        CardRow(icon: icon, title: title, subtitle: isOpen ? nil : summary, help: help) {
             HStack(spacing: Space.m) {
                 trailing
                 Button {
@@ -54,7 +51,6 @@ struct FoldRow<Trailing: View>: View {
                 .accessibilityValue(isOpen ? L("已展开", "Expanded") : L("已收起", "Collapsed"))
             }
         }
-        .help(isOpen || showsSummary ? "" : summary)
     }
 }
 
@@ -298,7 +294,7 @@ struct HostRow: View {
     /// "DeepInfra · turbo" for the tag "deepinfra/turbo".
     private func label(_ tag: String) -> String {
         guard let host = hosts.first(where: { $0.tag == tag }) else { return tag }
-        let variant = tag.split(separator: "/", maxSplits: 1).dropFirst().first.map { " (\($0))" } ?? ""
+        let variant = tag.split(separator: "/", maxSplits: 1).dropFirst().first.map { " · \($0)" } ?? ""
         return host.name + variant
     }
 
@@ -307,7 +303,7 @@ struct HostRow: View {
         var parts: [String] = []
         if let price = host.inputPrice { parts.append(L("输入 \(UsageFormat.rate(price * 1_000_000)) / 百万", "\(UsageFormat.rate(price * 1_000_000)) / 1M in")) }
         if let uptime = host.uptime, uptime < 99.5 { parts.append(L("可用率 \(Int(uptime))%", "\(Int(uptime))% up")) }
-        return label(host.tag) + (parts.isEmpty ? "" : " — " + parts.joined(separator: ListLine.itemSeparator))
+        return label(host.tag) + (parts.isEmpty ? "" : " — " + parts.joined(separator: " · "))
     }
 }
 

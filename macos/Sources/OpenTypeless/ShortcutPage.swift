@@ -447,7 +447,7 @@ struct ShortcutPage: View {
     private var howItWorks: some View {
         let title = L("用法", "How it works")
         let landing = navigation.landing.flatMap { $0.anchor.section == title ? $0 : nil }
-        let ways = L("按住说话", "Hold to talk") + ListLine.itemSeparator + L("轻点免手持", "Tap for hands-free")
+        let ways = L("按住说话", "Hold to talk") + " · " + L("轻点免手持", "Tap for hands-free")
         return ChipFlow(spacing: Space.m, lineSpacing: Space.xs) {
             HStack(spacing: Space.s) {
                 KeyCaps(caps: settings.hotkey.keyCaps).fixedSize().accessibilityHidden(true)
@@ -1106,7 +1106,7 @@ struct ShortcutPage: View {
     private func modelRow(_ title: String = L("模型", "Model"), isAsked: Bool = true) -> some View {
         let provider = settings.polishProvider
         let model = ModelsPage.shortName(settings.polishModel, provider)
-        let line = isAsked ? model + L("（", " (") + provider.displayName + L("）", ")") : L("关闭整理时不使用", "Not used while clean-up is off")
+        let line = isAsked ? "\(model) · \(provider.displayName)" : L("关闭整理时不使用", "Not used while clean-up is off")
         return CardRow(title: title, subtitle: line, detailBelow: true) {
             Button(SettingsPage.ai.title + " ›") {
                 self.navigation.land(on: SettingsAnchor(page: .ai, section: ModelsPage.cleanUpTitle, row: ModelsPage.modelTitle))
@@ -1152,7 +1152,7 @@ struct ShortcutPage: View {
     /// Who is asking, as much of it as half a card has room for, and the way to where it's set.
     private var aboutMeLink: some View {
         let about = settings.aboutMe
-        let who = [about.name, about.work].filter { !$0.isEmpty }.joined(separator: ListLine.itemSeparator)
+        let who = [about.name, about.work].filter { !$0.isEmpty }.joined(separator: " · ")
         let value = !who.isEmpty ? who : about.signs ? L("已填写", "Filled in") : L("填写名字", "Add a name")
         return Button { self.navigation.land(on: AboutMeText.anchor) } label: {
             Text(value + " ›")

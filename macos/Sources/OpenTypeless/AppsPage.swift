@@ -207,8 +207,8 @@ private struct AddRowLabel: View {
             Image(systemName: "plus")
                 .font(.icon(IconSize.regular, weight: .medium))
                 .foregroundStyle(hovering ? Sheet.primary : Sheet.secondary)
-                // The glyph alone in the icons' column (4.4b: was on a tile).
                 .frame(width: AppRowMetrics.iconSide, height: AppRowMetrics.iconSide)
+                .background(ControlSurface(radius: Radius.tile))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 0) {
                 Text(title)
@@ -376,19 +376,22 @@ private struct AppProfileRow: View {
                     }
                 }
                 .accessibilityHidden(true)
-                Text(profile.name)
-                    .textStyle(.body)
-                    .foregroundStyle(Sheet.primary)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                    .layoutPriority(1)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(profile.name)
+                        .textStyle(.body)
+                        .foregroundStyle(Sheet.primary)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                    // Up to two lines (round 13c SF-10: "Bereinigung: Normal · English · Eigene Vorlieben für…" was cut).
+                    Text(AppProfileFold.summary(profile, modes: modes))
+                        .textStyle(.detail)
+                        .foregroundStyle(Sheet.secondary)
+                        .lineLimit(2)
+                        .truncationMode(.tail)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .fitProbe(AppProfileFold.summary(profile, modes: modes), .detail)
+                }
                 Spacer(minLength: Space.l)
-                // 4.4: what's set, on the right in one line (was a second line under the name); whole in VoiceOver's hint.
-                Text(AppProfileFold.summary(profile, modes: modes))
-                    .textStyle(.detail)
-                    .foregroundStyle(Sheet.secondary)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
                 Image(systemName: "chevron.right")
                     .font(.icon(IconSize.small, weight: .semibold))
                     .foregroundStyle(Sheet.secondary)
@@ -456,10 +459,12 @@ private enum AppIcons {
         let text = AppMonogram.letter(name)
         let image = NSImage(size: NSSize(width: 16, height: 16), flipped: false) { rect in
             let letter = text as NSString
-            // The letter alone, as the card's rows show it (4.4b: no tile).
+            // Radius 7 on 28 pt, scaled to 16.
+            NSColor.labelColor.withAlphaComponent(0.08).setFill()
+            NSBezierPath(roundedRect: rect, xRadius: 4, yRadius: 4).fill()
             let attributes: [NSAttributedString.Key: Any] = [
                 .font: NSFont.systemFont(ofSize: NSFont.smallSystemFontSize, weight: .semibold),
-                .foregroundColor: NSColor.secondaryLabelColor,
+                .foregroundColor: NSColor.labelColor,
             ]
             let size = letter.size(withAttributes: attributes)
             letter.draw(at: NSPoint(x: rect.midX - size.width / 2, y: rect.midY - size.height / 2), withAttributes: attributes)
@@ -523,10 +528,14 @@ struct AppMonogram: View {
     let name: String
 
     var body: some View {
-        Text(Self.letter(name))
-            .textStyle(.headline)
-            .foregroundStyle(Sheet.secondary)
+        RoundedRectangle(cornerRadius: Radius.tile, style: .continuous)
+            .fill(Brand.tile)
             .frame(width: RowMetrics.iconSide, height: RowMetrics.iconSide)
+            .overlay {
+                Text(Self.letter(name))
+                    .textStyle(.headline)
+                    .foregroundStyle(.primary)
+            }
             .accessibilityHidden(true)
     }
 
@@ -664,14 +673,9 @@ private struct AppProfileFold: View {
     /// "Clean-up and layout ›" (WO-173): the strength and the layout in words while it's closed. A click anywhere on it
     /// opens the two rows.
     private var cleanUpLine: some View {
-        let line = Self.cleanUpLine(current, settings: settings)
-        let summary = Self.lineSummary(line, site: isSite)
-        // 4.4: the strength and the layout on the right, one line; under a mode that runs, the fallback stays a line under.
-        return FoldRow(title: L("整理与排版", "Clean-up and layout"), summary: summary, showsSummary: line.mode != nil,
-                       isOpen: $lineOpen) {
-            if !lineOpen && line.mode == nil {
-                Text(summary).textStyle(.detail).foregroundStyle(Sheet.secondary).lineLimit(1)
-            }
+        FoldRow(title: L("整理与排版", "Clean-up and layout"),
+                summary: Self.lineSummary(Self.cleanUpLine(current, settings: settings), site: isSite), isOpen: $lineOpen) {
+            EmptyView()
         }
         .contentShape(Rectangle())
         .onTapGesture { withAnimation(Motion.reduced ? nil : Motion.quick) { lineOpen.toggle() } }
@@ -689,7 +693,7 @@ private struct AppProfileFold: View {
         if line.namesLayout {
             parts.append(line.layout.map(layoutName) ?? (site ? layoutName(.natural) : L("跟随应用", "as the app does")))
         }
-        let said = parts.joined(separator: ListLine.itemSeparator)
+        let said = parts.joined(separator: " · ")
         guard let mode = line.mode else { return said }
         return L("“\(mode.name)”无法运行时：\(said)", "If “\(mode.name)” can't run: \(said)")
     }
@@ -876,7 +880,7 @@ private struct AppProfileFold: View {
             case .preferences: return L("自定义偏好", "Own preferences")
             }
         }
-        return parts.isEmpty ? L("全部使用默认设置", "Uses the defaults") : parts.joined(separator: ListLine.itemSeparator)
+        return parts.isEmpty ? L("全部使用默认设置", "Uses the defaults") : parts.joined(separator: " · ")
     }
 
     /// The strength this app gets when its profile leaves it on Default: the one recommended for it while the recommended

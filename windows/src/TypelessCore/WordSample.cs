@@ -34,22 +34,6 @@ public sealed record WordSample(string Said, IReadOnlyList<WordSample.Run> Got)
         return said.Count == 0 ? Example : new WordSample(string.Join(Separator, said), got);
     }
 
-    /// <summary>
-    /// The sample as one plain line (4.4, under Words' title): each heard form and its word, "story book → Storybook,
-    /// type list → Typeless"; the app's example as its two words. macOS: <c>WordSample.line</c>.
-    /// </summary>
-    public string Line
-    {
-        get
-        {
-            if (Said == Example.Said) return L("克劳德 → Claude，get hub → GitHub", "cloud → Claude, get hub → GitHub");
-            var heard = Said.Split(Separator);
-            var words = Got.Where(run => run.IsWord).Select(run => run.Text).ToList();
-            if (heard.Length != words.Count || Got.Count != 2 * words.Count - 1) return Said + " → " + string.Concat(Got.Select(run => run.Text));
-            return string.Join(ListLine.ItemSeparator, heard.Zip(words, (h, w) => h + " → " + w));
-        }
-    }
-
     /// <summary>The app's own example, whose words are in the vocabulary a new user starts with.</summary>
     public static WordSample Example => new(L("让克劳德在 get hub 上开一个 PR", "ask cloud to open the pull request on get hub"),
         Marked(L("让 Claude 在 GitHub 上开一个 PR。", "Ask Claude to open the pull request on GitHub."), ["Claude", "GitHub"]));

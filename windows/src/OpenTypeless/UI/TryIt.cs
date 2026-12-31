@@ -119,8 +119,7 @@ internal sealed class TryIt : UserControl
                      "Nothing is sent until you press the button. The result isn't inserted or kept in History, and it's copied only when you press Copy; its cost counts in the month's spend.");
         ToolTipService.SetToolTip(_button, help);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(_button, help);
-        // 4.4: no panel of its own on a mode's page; what's said over what's written, close, as a block of the page.
-        _stage = new Stage(said, new Grid { Children = { _room, Stage.Bounded(_got) } }, framed: false, button: _button, actions: actions);
+        _stage = new Stage(said, new Grid { Children = { _room, Stage.Bounded(_got) } }, button: _button, actions: actions);
         if (builtIn == HomeMode.EditSelection) _stage.SaidTitle = Stage.SelectedLabel;
         if (builtIn == HomeMode.Ask)
         {
@@ -509,7 +508,7 @@ internal sealed class TryIt : UserControl
         if (answer.IsPartial) parts.Add(L("部分未整理", "Partly without clean-up"));
         if (context == ModeContext.Selection) parts.Add(L("试用时没有选中的文字", "Tried without the selected text"));
         if (context == ModeContext.Clipboard) parts.Add(L("试用时没有剪贴板内容", "Tried without the clipboard"));
-        return string.Join(ListLine.ItemSeparator, parts);
+        return string.Join(" · ", parts);
     }
 
     private async Task Start()

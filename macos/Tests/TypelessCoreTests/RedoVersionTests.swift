@@ -170,11 +170,11 @@ import Testing
         inLanguage(.en) {
             #expect(RedoVersions.label(modeName: " Email reply ", translation: german, asSaid: false, strength: .standard) == "Email reply")
             #expect(RedoVersions.label(modeName: nil, translation: german, asSaid: false, strength: .standard)
-                    == "Translated: " + german.localizedName())
+                    == "Translated · " + german.localizedName())
             #expect(RedoVersions.label(modeName: nil, translation: nil, asSaid: true, strength: .standard) == "As said")
             #expect(RedoVersions.label(modeName: "  ", translation: nil, asSaid: false, strength: .off) == "As said")
-            #expect(RedoVersions.label(modeName: nil, translation: nil, asSaid: false, strength: .standard) == "Clean-up: Standard")
-            #expect(RedoVersions.label(modeName: nil, translation: nil, asSaid: false, strength: .polished) == "Clean-up: Polished")
+            #expect(RedoVersions.label(modeName: nil, translation: nil, asSaid: false, strength: .standard) == "Clean-up · Standard")
+            #expect(RedoVersions.label(modeName: nil, translation: nil, asSaid: false, strength: .polished) == "Clean-up · Polished")
         }
     }
 

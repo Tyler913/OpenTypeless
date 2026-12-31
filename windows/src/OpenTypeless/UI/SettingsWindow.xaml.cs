@@ -547,7 +547,7 @@ public sealed partial class SettingsWindow : Window
             Nav.MenuItems.Add(item);
         }
         // Its shortcut in the empty box, as macOS shows ⌘K at its end (WO-217).
-        _search.PlaceholderText = L("搜索", "Search") + " (Ctrl+K)";
+        _search.PlaceholderText = L("搜索", "Search") + " · Ctrl+K";
         AutomationProperties.SetName(_search, L("查找设置", "Find a setting"));
         ClearSearch();
         UpdateNavigationIcons();
@@ -675,7 +675,7 @@ public sealed partial class SettingsWindow : Window
         AutomationProperties.SetName(_status, text);
         AutomationProperties.SetLiveSetting(_status, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
         AutomationProperties.SetHelpText(_status, $"OpenTypeless {_version.Text}");
-        ToolTipService.SetToolTip(_status, $"OpenTypeless {_version.Text}\n{UiLines.OpenSourceLicence}");
+        ToolTipService.SetToolTip(_status, $"OpenTypeless {_version.Text} · {UiLines.OpenSourceLicence}");
         FitVersion();
     }
 

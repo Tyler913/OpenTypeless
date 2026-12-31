@@ -117,7 +117,7 @@ struct MenuPopoverView: View {
         .padding(.vertical, Space.xs)
     }
 
-    /// "Hold Fn and speak", the key in semibold in the sentence.
+    /// "Hold Fn and speak", the key a small outlined label in the sentence.
     private var holdTitle: some View {
         HStack(spacing: Space.s) {
             Text(L("按住", "Hold"))
@@ -144,7 +144,7 @@ struct MenuPopoverView: View {
     private var todayLine: some View {
         let wpm = Double(min(300, max(10, settings.typingWordsPerMinute)))
         let summary = UsageFormat.today(usage.ledger.today(CalendarDay(Date())), wordsPerMinute: wpm)
-        let text = summary.map { L("今天：", "Today: ") + $0 } ?? L("今天还没有听写", "No dictations yet today")
+        let text = summary.map { L("今天", "Today") + " · " + $0 } ?? L("今天还没有听写", "No dictations yet today")
         return Text(text)
             .textStyle(.caption, numeric: true)
             .foregroundStyle(Sheet.secondary)
@@ -153,7 +153,7 @@ struct MenuPopoverView: View {
 
     /// The four actions as rows, in Home's order (`HomeMode.panel`, WO-106: one list for both): Ask, which asks or lands on
     /// its key, and Edit selection, Translate and Live preview, which switch on and off with a click (4.4: was a grid of
-    /// tiles). A row starts at the panel's margin, as Clean-up; at its end its keys, or On or Off, and a check while it's on.
+    /// tiles). A row that's on has a check before its name, as a menu's item does; at its end its keys, or On or Off.
     private var modes: some View {
         VStack(spacing: 1) {
             ForEach(HomeMode.panel, id: \.self) { mode in
@@ -483,8 +483,8 @@ enum PanelMetrics {
     static let header: CGFloat = 32
     static let appTile: CGFloat = 22
     static let bandButton: CGFloat = 32
-    /// The check column at a mode row's end (4.4b), the names at the panel's own margin as Clean-up's.
-    static let checkColumn: CGFloat = IconSize.small
+    /// The check column before a mode's name (4.4).
+    static let checkColumn: CGFloat = RowMetrics.iconSide
     static let recentRows = 3
 }
 
@@ -594,17 +594,17 @@ private struct PanelLiveLine: View {
          processing(cleaningUp: true)]
     }
 
-    static var rest: String { L("轻点进入免手持，Esc 取消", "Tap for hands-free, Esc to cancel") }
+    static var rest: String { L("轻点进入免手持 · Esc 取消", "Tap for hands-free · Esc to cancel") }
 
-    /// "Release to finish, Esc to cancel"; hands-free "Tap Fn to finish, Esc to cancel".
+    /// "Release to finish · Esc to cancel"; hands-free "Tap Fn to finish · Esc to cancel".
     static func recording(handsFree: Bool, key: String) -> String {
         let finish = handsFree ? L("轻点 \(key) 结束", "Tap \(key) to finish") : L("松开结束", "Release to finish")
-        return finish + ListLine.itemSeparator + L("Esc 取消", "Esc to cancel")
+        return finish + " · " + L("Esc 取消", "Esc to cancel")
     }
 
     /// "Transcribing… · Esc to cancel", then "Cleaning up… · Esc to cancel".
     static func processing(cleaningUp: Bool) -> String {
-        (cleaningUp ? L("正在整理…", "Cleaning up…") : L("正在转写…", "Transcribing…")) + ListLine.itemSeparator + L("Esc 取消", "Esc to cancel")
+        (cleaningUp ? L("正在整理…", "Cleaning up…") : L("正在转写…", "Transcribing…")) + " · " + L("Esc 取消", "Esc to cancel")
     }
 }
 
@@ -912,12 +912,12 @@ private struct YourModesList: View {
         .buttonStyle(HoverButtonStyle())
         .accessibilityLabel(mode.name)
         .accessibilityValue(isMarked ? runsHere + ", " + keyText : keyText)
-        .help(isMarked ? mode.name + ListLine.itemSeparator + runsHere : mode.name)
+        .help(isMarked ? mode.name + " · " + runsHere : mode.name)
     }
 }
 
 /// A row of the panel's modes (4.4, in place of round 9's tiles): the name, and at its end one secondary word, the state
-/// or the keys. A switch that's on has a check at its end in the accent; a click switches it,
+/// or the keys. A switch that's on has a check before its name in the accent, as a menu's item does; a click switches it,
 /// or for an action (Ask) runs it.
 private struct PanelSwitchRow: View {
     let title: String
@@ -932,6 +932,12 @@ private struct PanelSwitchRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: Space.s) {
+                Image(systemName: "checkmark")
+                    .font(.icon(IconSize.small, weight: .semibold))
+                    .foregroundStyle(Sheet.accent)
+                    .frame(width: PanelMetrics.checkColumn)
+                    .opacity(isOn ? 1 : 0)
+                    .accessibilityHidden(true)
                 Text(title)
                     .textStyle(.body)
                     .foregroundStyle(.primary)
@@ -946,13 +952,6 @@ private struct PanelSwitchRow: View {
                     .lineLimit(1)
                     .truncationMode(.middle)
                     .fitProbe(value, .caption)
-                // The check at the row's end (4.4b: it stood before the name, an empty column on every row that's off).
-                Image(systemName: "checkmark")
-                    .font(.icon(IconSize.small, weight: .semibold))
-                    .foregroundStyle(Sheet.accent)
-                    .frame(width: PanelMetrics.checkColumn)
-                    .opacity(isOn ? 1 : 0)
-                    .accessibilityHidden(true)
             }
             .padding(.horizontal, Space.s)
             .padding(.vertical, Space.xs)
@@ -1024,7 +1023,7 @@ private struct RecentRow: View {
         let shown = text.count > 300 ? String(text.prefix(300)) + "…" : text
         var meta = [record.date.appFormatted(date: .abbreviated, time: .shortened), record.duration.durationLabel]
         if let profile = record.profileName { meta.append(profile) }
-        return shown + "\n" + meta.joined(separator: ListLine.itemSeparator)
+        return shown + "\n" + meta.joined(separator: " · ")
     }
 
     var body: some View {

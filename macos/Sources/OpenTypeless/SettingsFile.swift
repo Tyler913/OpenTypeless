@@ -292,7 +292,7 @@ struct SyncFolderRow: View {
         let place = Self.displayPath(folder)
         guard let line = Self.statusLine(UISnapshots.syncSample?.status ?? sync.status, now: now) else { return place }
         // "… · 1 older version kept" (WO-86), which Review… opens.
-        return place + ListLine.itemSeparator + line + (keptShown ? ListLine.itemSeparator + Self.keptLine(kept.count) : "")
+        return place + " · " + line + (keptShown ? " · " + Self.keptLine(kept.count) : "")
     }
 
     /// The line's tooltip: the same with the folder's full path (WO-89).

@@ -263,28 +263,21 @@ public sealed class ModelsPage : PageBase
                     ? L("离线时用本机识别", "On-device when offline")
                     : L("离线识别需下载语音模型", "Offline needs the speech model"));
             }
-            var noPrice = HasNoPrice(_settings.SttProvider, _settings.SttModel);
-            if (noPrice) parts.Add(NoPrice);
-            var line = string.Join(TypelessCore.ListLine.ItemSeparator, parts);
-            // 4.4: under the title only when it warns (the offline model to download, a missing price); else the tooltip.
-            var warns = noPrice || (_settings.OnDeviceWhenOffline && SpeechModel.Shared.Store.State is not ModelState.Ready);
-            _sttMore.Summary = warns ? TypelessCore.ListLine.WrappingBetweenItems(line) : null;
-            _sttMore.Tip = warns ? null : line;
+            if (HasNoPrice(_settings.SttProvider, _settings.SttModel)) parts.Add(NoPrice);
+            _sttMore.Summary = TypelessCore.ListLine.WrappingBetweenItems(string.Join(" · ", parts));
         }
         if (_polishMore != null)
         {
-            // 4.4: "In $0.25, out $1.50 per 1M tokens (Automatic host)", as macOS says it.
-            var host = _settings.PolishProvider != ProviderId.OpenRouter ? null
-                : _settings.OpenRouterHost(_settings.PolishModel.Trim()) is { } named
-                    ? L($"托管方：{named}", $"Host: {named}")
-                    : L("自动选择托管方", "Automatic host");
-            var price = PriceEditor.Line(_settings.PolishProvider, _settings.PolishModel, speech: false)
-                ?? (HasNoPrice(_settings.PolishProvider, _settings.PolishModel) ? NoPrice : null);
-            var summary = price is null ? host : host is null ? price : price + L("（", " (") + host + L("）", ")");
-            // 4.4: under the title only when the price is missing; else the tooltip.
-            var warns = price is null || price == NoPrice;
-            _polishMore.Summary = summary is null || !warns ? null : TypelessCore.ListLine.WrappingBetweenItems(summary);
-            _polishMore.Tip = warns ? null : summary;
+            var parts = new List<string>();
+            if (_settings.PolishProvider == ProviderId.OpenRouter)
+            {
+                parts.Add(_settings.OpenRouterHost(_settings.PolishModel.Trim()) is { } host
+                    ? L($"托管方：{host}", $"Host: {host}")
+                    : L("自动选择托管方", "Automatic host"));
+            }
+            if (PriceEditor.Line(_settings.PolishProvider, _settings.PolishModel, speech: false) is { } price) parts.Add(price);
+            else if (HasNoPrice(_settings.PolishProvider, _settings.PolishModel)) parts.Add(NoPrice);
+            _polishMore.Summary = parts.Count == 0 ? null : TypelessCore.ListLine.WrappingBetweenItems(string.Join(" · ", parts));
         }
     }
 
@@ -663,12 +656,9 @@ public sealed class ModelsPage : PageBase
         var month = UsageStore.Shared.Ledger.Month(UsageStore.Today);
         figure.Text = UsageFormat.Spend(month.Cost);
         row.Subtitle = month.Cost > 0 ? TypelessCore.ListLine.WrappingBetweenItems(HomePage.SplitText(month)) : null;
-        // 4.4: a line under Prices only when something isn't counted; where they come from is the tooltip.
         prices.Subtitle = month.Unpriced > 0
             ? L($"有 {month.Unpriced} 次请求的模型没有价格，没有计入花费。", $"{month.Unpriced} requests used a model with no price, so they aren't in the spend.")
-            : null;
-        ToolTipService.SetToolTip(prices, month.Unpriced > 0 ? null
-            : L("OpenRouter 的价格实时更新，其他服务商的自己填", "OpenRouter's are live; enter other providers' yourself"));
+            : L("OpenRouter 的价格实时更新，其他服务商的自己填", "OpenRouter's are live; enter other providers' yourself");
         // This month against the limit, a thin bar under its row (round 9 §4.9), in the sheet's calm green.
         if (_settings.ActiveSpendLimit is not { } limit || limit <= 0)
         {
@@ -761,7 +751,7 @@ public sealed class ModelsPage : PageBase
         switch (state)
         {
             case ModelState.Ready:
-                row.Subtitle = store.Model.DisplayName + L("（", " (") + size + L("）", ")");
+                row.Subtitle = $"{store.Model.DisplayName} · {size}";
                 var remove = new Button { Content = L("移除", "Remove") };
                 remove.Click += async (_, _) =>
                 {
@@ -775,7 +765,7 @@ public sealed class ModelsPage : PageBase
                 row.Trailing = DownloadButton(L("重试", "Retry"));
                 break;
             default:
-                row.Subtitle = store.Model.DisplayName + L("（", " (") + size + L("）", ")");
+                row.Subtitle = $"{store.Model.DisplayName} · {size}";
                 row.Trailing = DownloadButton(L("下载", "Download"));
                 break;
         }
@@ -1088,7 +1078,7 @@ internal sealed class ModelChip : UserControl
         // A provider picked in the picker: open it again on that provider's models, once the page is drawn.
         if (_reopen) DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, Reopen);
         // The whole ID, which the step's row shortens.
-        ToolTipService.SetToolTip(_button, _model.Length == 0 ? provider.DisplayName() : provider.DisplayName() + L("：", ": ") + _model);
+        ToolTipService.SetToolTip(_button, _model.Length == 0 ? provider.DisplayName() : $"{provider.DisplayName()} · {_model}");
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_button, L($"模型：{provider.DisplayName()}，{_model}", $"Model: {provider.DisplayName()}, {_model}"));
         if (_value != null)
         {
@@ -1261,8 +1251,8 @@ internal sealed class PriceEditor : UserControl
             : provider == ProviderId.OpenRouter ? PriceStore.Shared.Catalog.Price(model) : AppSettings.Shared.CustomPrice(provider, model);
         if (provider == ProviderId.OpenRouter && price != null) price = price with { InputPerMillion = price.InputPerMillion ?? 0, OutputPerMillion = price.OutputPerMillion ?? 0 };
         return price is { InputPerMillion: { } input, OutputPerMillion: { } output }
-            ? L($"输入 {UsageFormat.Rate(input)}，输出 {UsageFormat.Rate(output)}，每百万 token",
-                $"In {UsageFormat.Rate(input)}, out {UsageFormat.Rate(output)} per 1M tokens")
+            ? L($"输入 {UsageFormat.Rate(input)} · 输出 {UsageFormat.Rate(output)} / 百万 token",
+                $"In {UsageFormat.Rate(input)} · Out {UsageFormat.Rate(output)} / 1M tokens")
             : null;
     }
 
@@ -1515,7 +1505,7 @@ internal sealed class HostPicker
     {
         if (_hosts.FirstOrDefault(h => h.Tag == tag) is not { } host) return tag;
         var slash = tag.IndexOf('/');
-        return slash < 0 ? host.Name : host.Name + " (" + tag[(slash + 1)..] + ")";
+        return slash < 0 ? host.Name : host.Name + " · " + tag[(slash + 1)..];
     }
 
     /// <summary>"DeepInfra · turbo — $0.15 / 1M in · 98% up"</summary>
@@ -1525,7 +1515,7 @@ internal sealed class HostPicker
         if (host.InputPrice is { } price)
             parts.Add(L($"输入 {UsageFormat.Rate(price * 1_000_000)} / 百万", $"{UsageFormat.Rate(price * 1_000_000)} / 1M in"));
         if (host.Uptime is { } uptime && uptime < 99.5) parts.Add(L($"可用率 {(int)uptime}%", $"{(int)uptime}% up"));
-        return Label(host.Tag) + (parts.Count == 0 ? "" : " — " + string.Join(TypelessCore.ListLine.ItemSeparator, parts));
+        return Label(host.Tag) + (parts.Count == 0 ? "" : " — " + string.Join(" · ", parts));
     }
 
     private void SetVisible(bool visible)
@@ -1645,12 +1635,6 @@ internal sealed class FoldGroup : UserControl
             _summary = value;
             if (!_open) _header.Subtitle = value;
         }
-    }
-
-    /// <summary>4.4: the header's tooltip, the summary that isn't shown under its title (only a warning is).</summary>
-    public string? Tip
-    {
-        set => ToolTipService.SetToolTip(_header, string.IsNullOrEmpty(value) ? null : value);
     }
 
     /// <summary>Adds a row at the end of the group, a hairline above it that follows the row's visibility.</summary>

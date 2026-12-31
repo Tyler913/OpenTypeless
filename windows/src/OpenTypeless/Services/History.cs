@@ -377,7 +377,7 @@ public sealed class DictationTiming
                 parts.Add(L("整理 ", "Clean-up ") + Secs(polish)
                           + (detail.Count == 0 ? "" : L("（", " (") + string.Join(L("，", ", "), detail) + L("）", ")")));
             }
-            return parts.Count == 0 ? null : string.Join(ListLine.ItemSeparator, parts);
+            return parts.Count == 0 ? null : string.Join(" · ", parts);
         }
     }
 }

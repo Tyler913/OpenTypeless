@@ -667,7 +667,7 @@ public sealed class HudWindow : Window
             AllowFocusOnInteraction = false,
             Children = { row },
         };
-        AutomationProperties.SetName(button, check.Note + ListLine.ItemSeparator + show.Text);
+        AutomationProperties.SetName(button, check.Note + " · " + show.Text);
         AutomationProperties.SetHelpText(button, SettingsPage.History.Title());
         button.PointerPressed += (_, _) => button.Opacity = 0.7;
         button.PointerReleased += (_, _) => button.Opacity = 1;

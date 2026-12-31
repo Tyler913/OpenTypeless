@@ -7,13 +7,13 @@
       "versions": [],
       "earlier": {
         "text": "Tell Sam the meeting moved.",
-        "label": "Clean-up: Standard"
+        "label": "Clean-up · Standard"
       },
       "current": "Hi Sam,",
       "expected": [
         {
           "text": "Tell Sam the meeting moved.",
-          "label": "Clean-up: Standard"
+          "label": "Clean-up · Standard"
         }
       ]
     },
@@ -27,13 +27,13 @@
       ],
       "earlier": {
         "text": "Tell Sam the meeting moved.",
-        "label": "Clean-up: Standard"
+        "label": "Clean-up · Standard"
       },
       "current": "Hi Sam,",
       "expected": [
         {
           "text": "Tell Sam the meeting moved.",
-          "label": "Clean-up: Standard"
+          "label": "Clean-up · Standard"
         },
         {
           "text": "tell sam the meeting moved",
@@ -50,7 +50,7 @@
         },
         {
           "text": "B",
-          "label": "Translated: German"
+          "label": "Translated · German"
         },
         {
           "text": "A",
@@ -59,13 +59,13 @@
       ],
       "earlier": {
         "text": "D",
-        "label": "Clean-up: Light"
+        "label": "Clean-up · Light"
       },
       "current": "E",
       "expected": [
         {
           "text": "D",
-          "label": "Clean-up: Light"
+          "label": "Clean-up · Light"
         },
         {
           "text": "C",
@@ -73,7 +73,7 @@
         },
         {
           "text": "B",
-          "label": "Translated: German"
+          "label": "Translated · German"
         }
       ]
     },
@@ -86,18 +86,18 @@
         },
         {
           "text": "A",
-          "label": "Clean-up: Standard"
+          "label": "Clean-up · Standard"
         }
       ],
       "earlier": {
         "text": "A",
-        "label": "Clean-up: Polished"
+        "label": "Clean-up · Polished"
       },
       "current": "C",
       "expected": [
         {
           "text": "A",
-          "label": "Clean-up: Polished"
+          "label": "Clean-up · Polished"
         },
         {
           "text": "B",
@@ -114,18 +114,18 @@
         },
         {
           "text": "A",
-          "label": "Clean-up: Standard"
+          "label": "Clean-up · Standard"
         }
       ],
       "earlier": {
         "text": "C",
-        "label": "Translated: French"
+        "label": "Translated · French"
       },
       "current": "A",
       "expected": [
         {
           "text": "C",
-          "label": "Translated: French"
+          "label": "Translated · French"
         },
         {
           "text": "B",
@@ -163,7 +163,7 @@
       ],
       "earlier": {
         "text": " \n",
-        "label": "Clean-up: Standard"
+        "label": "Clean-up · Standard"
       },
       "current": "B",
       "expected": [
@@ -183,13 +183,13 @@
       ],
       "earlier": {
         "text": "café",
-        "label": "Clean-up: Standard"
+        "label": "Clean-up · Standard"
       },
       "current": "X",
       "expected": [
         {
           "text": "café",
-          "label": "Clean-up: Standard"
+          "label": "Clean-up · Standard"
         },
         {
           "text": "café",
@@ -322,7 +322,7 @@
       "versions": [
         {
           "text": "Tell Sam the meeting moved.",
-          "label": "Clean-up: Standard"
+          "label": "Clean-up · Standard"
         },
         {
           "text": "tell sam the meeting moved",
@@ -336,7 +336,7 @@
       },
       "chosen": {
         "text": "Tell Sam the meeting moved.",
-        "label": "Clean-up: Standard"
+        "label": "Clean-up · Standard"
       },
       "expected": [
         {
@@ -364,7 +364,7 @@
       "index": 0,
       "current": {
         "text": "Tell Sam the meeting moved.",
-        "label": "Clean-up: Standard"
+        "label": "Clean-up · Standard"
       },
       "chosen": {
         "text": "Hi Sam, the meeting moved.",
@@ -373,7 +373,7 @@
       "expected": [
         {
           "text": "Tell Sam the meeting moved.",
-          "label": "Clean-up: Standard"
+          "label": "Clean-up · Standard"
         },
         {
           "text": "tell sam the meeting moved",
@@ -390,7 +390,7 @@
         },
         {
           "text": "B",
-          "label": "Translated: German"
+          "label": "Translated · German"
         },
         {
           "text": "A",
@@ -400,7 +400,7 @@
       "index": 2,
       "current": {
         "text": "D",
-        "label": "Clean-up: Light"
+        "label": "Clean-up · Light"
       },
       "chosen": {
         "text": "A",
@@ -409,7 +409,7 @@
       "expected": [
         {
           "text": "D",
-          "label": "Clean-up: Light"
+          "label": "Clean-up · Light"
         },
         {
           "text": "C",
@@ -417,7 +417,7 @@
         },
         {
           "text": "B",
-          "label": "Translated: German"
+          "label": "Translated · German"
         }
       ]
     },
@@ -556,7 +556,7 @@
         },
         {
           "text": "B",
-          "label": "Clean-up: Standard"
+          "label": "Clean-up · Standard"
         },
         {
           "text": "A",
@@ -576,7 +576,7 @@
         },
         {
           "text": "B",
-          "label": "Clean-up: Standard"
+          "label": "Clean-up · Standard"
         }
       ]
     },

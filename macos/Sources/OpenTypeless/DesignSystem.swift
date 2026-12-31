@@ -238,8 +238,7 @@ enum HUDColors {
 /// A solid keyboard key: a face, a hairline round it and a lip under it.
 enum KeyCapColors {
     static let face = Color.dynamic(light: 0xFFFFFF, dark: 0x3A3A3E) // token: keycap.face
-    // 4.4b: the outline alone is the key's edge now (no lip), so a step stronger.
-    static let border = Color.dynamic(light: 0x000000, dark: 0xFFFFFF, lightOpacity: 0.22, darkOpacity: 0.18) // token: keycap.border
+    static let border = Color.dynamic(light: 0x000000, dark: 0xFFFFFF, lightOpacity: 0.12, darkOpacity: 0.10) // token: keycap.border
     static let lip = Color.dynamic(light: 0x000000, dark: 0x000000, lightOpacity: 0.18, darkOpacity: 0.45) // token: keycap.lip
 }
 
@@ -1603,8 +1602,8 @@ struct ChipFlow: Layout {
     }
 }
 
-/// A keyboard key cap: a flat face with a 1 px outline (4.4b: no lip under it, the raised look read as a rendered
-/// key). Large ones are 44 wide, wider only for a longer name.
+/// A keyboard key cap: a solid key with a hairline round it and a lip under it. Not glass: glass needs something behind
+/// it to refract, and on a flat page it reads as a smudge.
 struct KeyCap: View {
     let text: String
     var large = false
@@ -1617,10 +1616,11 @@ struct KeyCap: View {
             // A key's name on one line at its own width, whatever the row offers ("F / n" in a squeezed chord).
             .lineLimit(1)
             .fixedSize()
-            .padding(.horizontal, large ? 6 : 7)
+            .padding(.horizontal, large ? 14 : 7)
             .frame(minWidth: large ? 44 : 22, minHeight: large ? 38 : 22)
             .background {
                 ZStack {
+                    key.fill(KeyCapColors.lip).offset(y: 1.5)
                     key.fill(KeyCapColors.face)
                     key.strokeBorder(KeyCapColors.border, lineWidth: 1)
                 }

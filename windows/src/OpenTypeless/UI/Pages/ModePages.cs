@@ -176,7 +176,7 @@ internal abstract class BuiltInPage : UserControl
     protected void ShowModel(bool isAsked = true)
     {
         var provider = Settings.PolishProvider;
-        _model.Subtitle = isAsked ? ModelsPage.ShortName(Settings.PolishModel, provider) + L("（", " (") + provider.DisplayName() + L("）", ")")
+        _model.Subtitle = isAsked ? $"{ModelsPage.ShortName(Settings.PolishModel, provider)} · {provider.DisplayName()}"
             : L("关闭整理时不使用", "Not used while clean-up is off");
     }
 
@@ -348,7 +348,7 @@ internal sealed class AskPage : BuiltInPage
             : L("设一个按键，按住它说出问题，答案显示在胶囊上方。", "Set a key, hold it and ask a question; the answer shows above the capsule.");
         ShowModel();
         var about = Settings.AboutMe;
-        var who = string.Join(ListLine.ItemSeparator, new[] { about.Name, about.Work }.Where(text => text.Length > 0));
+        var who = string.Join(" · ", new[] { about.Name, about.Work }.Where(text => text.Length > 0));
         var link = Sheet.Link("", () => Window.Land(AboutMeText.Anchor));
         // As much of it as there's room for in half a card.
         var value = TrimAudit.Expected((TextBlock)link.Content);

@@ -402,7 +402,7 @@ private struct ModeAppsRow: View {
         let candidates = ModeApps.candidates(for: mode.id, in: settings.appProfiles, modes: settings.customModes)
         return Menu {
             ForEach(candidates) { app in
-                Button(app.now.map { L("\(app.name)（现在是「\($0)」）", "\(app.name) (now \($0))") } ?? app.name) { self.add(app.id) }
+                Button(app.now.map { L("\(app.name) · 现在是「\($0)」", "\(app.name) · now \($0)") } ?? app.name) { self.add(app.id) }
             }
             if !candidates.isEmpty { Divider() }
             Button(L("其他应用…", "Another app…")) { self.chooseAnother() }

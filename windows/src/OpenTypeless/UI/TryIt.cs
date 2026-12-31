@@ -51,19 +51,6 @@ internal sealed class TryIt : UserControl
     private ProviderId? _keyOf;
     /// <summary>"Use your last dictation", where the hint stands while there's nothing in the field.</summary>
     private Button? _last;
-    /// <summary>"Change a few words", where the hint stands while the button stands alone (<see cref="Compact"/>).</summary>
-    private Button? _open;
-    /// <summary>It was pressed: the field shows before anything was tried.</summary>
-    private bool _opened;
-    /// <summary>
-    /// 4.6: <see cref="Compact"/>, links on the line under the pane's description in place of the stage (the button alone in a
-    /// row of its own floated). Pulled up into the description's bottom margin.
-    /// </summary>
-    private readonly StackPanel _compactLine = new() { Orientation = Orientation.Horizontal, Spacing = Space.L, Margin = new Thickness(0, -Space.L, 0, 0) };
-    private readonly Button _compactTry;
-    private Button? _compactOpen;
-    private Button? _compactKey;
-    private ProviderId? _compactKeyOf;
 
     /// <summary>The trial under way.</summary>
     private CancellationTokenSource? _running;
@@ -94,9 +81,6 @@ internal sealed class TryIt : UserControl
         IsTabStop = false;
 
         _said = Stage.Field("", Title);
-        // 4.5: the fill 4 under the label, not over it; the marks on the field's text.
-        _said.Margin = new Thickness(-Space.S, 0, -Space.S, 0);
-        _marks.Margin = new Thickness(0, Space.S, 0, Space.S);
         _said.TextChanged += (_, _) => OnTextChanged(_said);
         _marks.IsHitTestVisible = false;
         // Cut where the field starts to scroll, so the stage keeps its height as the field is typed in.
@@ -110,7 +94,6 @@ internal sealed class TryIt : UserControl
         {
             _selected = Stage.Field("", L("选中的文字", "Selected text"));
             _selected.MinHeight = 20 + 2 * Space.S;
-            _selected.Margin = new Thickness(-Space.S, 0, -Space.S, 0);
             _selected.TextChanged += (_, _) => OnTextChanged(_selected);
             // Over the soft selection, as it looks in the app in front.
             var fill = new Border { CornerRadius = new CornerRadius(Space.XS), Margin = new Thickness(-Space.XS, 0, -Space.XS, 0), IsHitTestVisible = false };
@@ -136,23 +119,14 @@ internal sealed class TryIt : UserControl
                      "Nothing is sent until you press the button. The result isn't inserted or kept in History, and it's copied only when you press Copy; its cost counts in the month's spend.");
         ToolTipService.SetToolTip(_button, help);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(_button, help);
-        _compactTry = Sheet.Link(L("试一下", "Try it"), () => _ = Start());
-        ToolTipService.SetToolTip(_compactTry, help);
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(_compactTry, help);
-        // 4.4: no panel of its own on a mode's page; what's said over what's written, close, as a block of the page. 4.5: the
-        // button under what's written, and in from the column's sides as the sections' rows are.
-        _stage = new Stage(said, new Grid { Children = { _room, Stage.Bounded(_got) } }, framed: false, button: _button, actions: actions,
-                           footLast: true)
-        {
-            Margin = new Thickness(Sheet.PanelInset, 0, Sheet.PanelInset, 0),
-        };
+        _stage = new Stage(said, new Grid { Children = { _room, Stage.Bounded(_got) } }, button: _button, actions: actions);
         if (builtIn == HomeMode.EditSelection) _stage.SaidTitle = Stage.SelectedLabel;
         if (builtIn == HomeMode.Ask)
         {
-            _stage.SaidTitle = L("问题", "What you ask");
+            _stage.SaidTitle = L("你问的", "What you ask");
             _stage.GotTitle = L("回答", "Answer");
         }
-        if (Content is null) Content = _stage;
+        Content = _stage;
         if (UISnapshots.Active && Sample is { } made)
         {
             _said.Text = made.Text;
@@ -180,7 +154,7 @@ internal sealed class TryIt : UserControl
         };
     }
 
-    public static string Title => L("试用", "Try it out");
+    public static string Title => L("在这里试试", "Try it here");
 
     private bool _closed;
 
@@ -247,7 +221,7 @@ internal sealed class TryIt : UserControl
         _room.Visibility = _room.Children.Count > 0 && !_isResult ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private static string NothingYet => L("试用后，结果显示在这里。", "The result shows here.");
+    private static string NothingYet => L("试一下，结果会显示在这里。", "Try it, and the result shows here.");
 
     /// <summary>
     /// Puts <paramref name="question"/> in the field alone, to try (Ask's examples, the last dictation), and the keyboard in it: no
@@ -441,13 +415,6 @@ internal sealed class TryIt : UserControl
 
     private void OnSettingsChanged(object? sender, PropertyChangedEventArgs e) => DispatcherQueue.TryEnqueue(Update);
 
-    /// <summary>
-    /// 4.5: before anything is tried the page shows the button alone, no sample sentence (the demo is the onboarding's and
-    /// History's); what's said and what's written appear with a trial, a text put in, or "Change a few words".
-    /// </summary>
-    private bool Compact => !_opened && !_isResult && !_filled && _running is null && _stage.State != StageState.Error
-                            && _sample is { } sample && Said == sample.Said;
-
     /// <summary>What stands where the hint does: why it can't run, a text to start from, or nothing but the hint.</summary>
     private Button? InsteadOfHint()
     {
@@ -457,20 +424,12 @@ internal sealed class TryIt : UserControl
             if (_keyLink is null || _keyOf != provider)
             {
                 _keyOf = provider;
-                _keyLink = KeyLink(provider);
+                var name = provider.DisplayName();
+                _keyLink = Sheet.Link(L($"{name} 还没有配置 API Key", $"{name} has no API key yet") + " ›",
+                                      () => _window.Land(new SettingsAnchor(SettingsPage.AI, provider.DisplayName())));
+                _keyLink.HorizontalAlignment = HorizontalAlignment.Left;
             }
             return _keyLink;
-        }
-        if (Compact)
-        {
-            _open ??= Sheet.Link(L("改几个字再试", "Change a few words"), () =>
-            {
-                _opened = true;
-                Update();
-                _said.Focus(FocusState.Programmatic);
-            });
-            _open.HorizontalAlignment = HorizontalAlignment.Left;
-            return _open;
         }
         // Said to be written down, so not to Ask; Edit selection takes it as the text selected.
         var edits = _selected is not null;
@@ -478,7 +437,7 @@ internal sealed class TryIt : UserControl
             || (edits ? LastInsertion : LastDictation) is null) return null;
         if (_last is null)
         {
-            _last = Sheet.Link(L("用上一次听写", "Use last dictation"), () =>
+            _last = Sheet.Link(L("用上一次听写", "Use your last dictation"), () =>
             {
                 if (_selected is { } box) box.Text = LastInsertion ?? "";
                 else if (LastDictation is { } text) Fill(text);
@@ -488,60 +447,11 @@ internal sealed class TryIt : UserControl
         return _last;
     }
 
-    /// <summary>"Groq has no API key yet ›", which opens the provider's card.</summary>
-    private Button KeyLink(ProviderId provider)
-    {
-        var name = provider.DisplayName();
-        var link = Sheet.Link(L($"{name} 还没有配置 API Key", $"{name} has no API key yet") + " ›",
-                              () => _window.Land(new SettingsAnchor(SettingsPage.AI, provider.DisplayName())));
-        link.HorizontalAlignment = HorizontalAlignment.Left;
-        return link;
-    }
-
-    /// <summary>The compact line's links: Try it and "Change a few words", or the way to a missing key alone.</summary>
-    private void UpdateCompactLine()
-    {
-        _compactTry.IsEnabled = CanRun;
-        Button after;
-        if (LacksKey)
-        {
-            var provider = _settings.PolishProvider;
-            if (_compactKey is null || _compactKeyOf != provider)
-            {
-                _compactKeyOf = provider;
-                _compactKey = KeyLink(provider);
-            }
-            after = _compactKey;
-        }
-        else
-        {
-            after = _compactOpen ??= Sheet.Link(L("改几个字再试", "Change a few words"), () =>
-            {
-                _opened = true;
-                Update();
-                // The field is back in the tree after the layout pass.
-                DispatcherQueue.TryEnqueue(() => _said.Focus(FocusState.Programmatic));
-            });
-        }
-        // 4.7: with no key only the key's link (a disabled Try it beside it read as a second, paler link).
-        var withTry = !LacksKey;
-        var count = withTry ? 2 : 1;
-        if (_compactLine.Children.Count == count && ReferenceEquals(_compactLine.Children[count - 1], after)) return;
-        _compactLine.Children.Clear();
-        if (withTry) _compactLine.Children.Add(_compactTry);
-        _compactLine.Children.Add(after);
-    }
-
     /// <summary>The button, the hint, and whether what you get is out of date.</summary>
     private void Update()
     {
-        var compact = Compact;
-        if (compact) UpdateCompactLine();
-        FrameworkElement view = compact ? _compactLine : _stage;
-        if (!ReferenceEquals(Content, view)) Content = view;
         _button.Content = _running != null ? L("停止", "Stop") : L("试一下", "Try it");
         _button.IsEnabled = _running != null || CanRun;
-        _stage.OnlyFoot = Compact;
         _stage.InsteadOfHint = InsteadOfHint();
         _stage.Hint = ShortcutPage.Counter(TextMetrics.CharacterCount(_said.Text), TrySample.Limit, 1_800) ?? L("改几个字再试", "Change a few words");
         if (_running != null)
@@ -555,11 +465,11 @@ internal sealed class TryIt : UserControl
             : !UISnapshots.Active && (Said != shown.Said || (_selected is { } box && Lines(box) != shown.Selected));
         _got.Foreground = stale || _answer.Length == 0 ? Sheet.SecondaryBrush : Sheet.PrimaryBrush;
         if (!_isResult) return;
-        _stage.Line = stale ? L("已修改，再试一次", "Changed. Try again") : shown.Line;
+        _stage.Line = stale ? L("改过了，再试一次", "Changed since — try again") : shown.Line;
         if (_use is null) return;
         var refusal = ModeExamples.Refusal(Example, Mode?.Examples);
         _use.IsEnabled = refusal is null;
-        var why = refusal?.Message() ?? L("把原话和结果加为示例，可再修改", "Adds the original and this result as an example to edit");
+        var why = refusal?.Message() ?? L("把这段原话和结果加为示例，你可以再修改", "Adds what was said and this result as an example, for you to correct");
         ToolTipService.SetToolTip(_useHolder, why);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(_use, why);
     }
@@ -598,7 +508,7 @@ internal sealed class TryIt : UserControl
         if (answer.IsPartial) parts.Add(L("部分未整理", "Partly without clean-up"));
         if (context == ModeContext.Selection) parts.Add(L("试用时没有选中的文字", "Tried without the selected text"));
         if (context == ModeContext.Clipboard) parts.Add(L("试用时没有剪贴板内容", "Tried without the clipboard"));
-        return string.Join(ListLine.ItemSeparator, parts);
+        return string.Join(" · ", parts);
     }
 
     private async Task Start()

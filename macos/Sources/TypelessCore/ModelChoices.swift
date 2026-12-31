@@ -70,17 +70,17 @@ public enum ModelChoices {
         return shared.contains(name) ? id : name
     }
 
-    /// "$0.25 / $1.50": a row's price, in and out per million tokens; nil when either isn't known.
+    /// "$0.25 · $1.50": a row's price, in and out per million tokens; nil when either isn't known.
     public static func price(_ price: ModelPrice?) -> String? {
         guard let input = price?.inputPerMillion, let output = price?.outputPerMillion else { return nil }
-        return "\(UsageFormat.rate(input)) / \(UsageFormat.rate(output))"
+        return "\(UsageFormat.rate(input)) · \(UsageFormat.rate(output))"
     }
 
-    /// The same said in full, as under AI providers' clean-up model: "In $0.25, out $1.50 per 1M tokens".
+    /// The same said in full, as under AI providers' clean-up model: "In $0.25 · Out $1.50 / 1M tokens".
     public static func priceLine(_ price: ModelPrice?) -> String? {
         guard let input = price?.inputPerMillion, let output = price?.outputPerMillion else { return nil }
         let inText = UsageFormat.rate(input)
         let outText = UsageFormat.rate(output)
-        return L("输入 \(inText)，输出 \(outText)，每百万 token", "In \(inText), out \(outText) per 1M tokens")
+        return L("输入 \(inText) · 输出 \(outText) / 百万 token", "In \(inText) · Out \(outText) / 1M tokens")
     }
 }

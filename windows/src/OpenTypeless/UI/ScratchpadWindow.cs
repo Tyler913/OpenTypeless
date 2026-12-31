@@ -774,7 +774,7 @@ public sealed class ScratchpadWindow : Window
     private void UpdateHeader(ScratchpadNote note)
     {
         var edited = L($"编辑于 {Formatting.ShortStamp(note.Modified)}", $"Edited {Formatting.ShortStamp(note.Modified)}");
-        _edited.Text = note.Length is { } length ? edited + ListLine.ItemSeparator + length : edited;
+        _edited.Text = note.Length is { } length ? edited + " · " + length : edited;
         ToolTipService.SetToolTip(_edited, L($"创建于 {Formatting.ShortStamp(note.Created)}", $"Created {Formatting.ShortStamp(note.Created)}"));
         _copy.IsEnabled = !note.IsBlank;
     }

@@ -547,7 +547,7 @@ public sealed partial class SettingsWindow : Window
             Nav.MenuItems.Add(item);
         }
         // Its shortcut in the empty box, as macOS shows ⌘K at its end (WO-217).
-        _search.PlaceholderText = L("搜索", "Search") + " (Ctrl+K)";
+        _search.PlaceholderText = L("搜索", "Search") + " · Ctrl+K";
         AutomationProperties.SetName(_search, L("查找设置", "Find a setting"));
         ClearSearch();
         UpdateNavigationIcons();
@@ -571,8 +571,8 @@ public sealed partial class SettingsWindow : Window
 
     /// <summary>
     /// The sidebar's foot (WO-217, where the status chip and the About line were): a dot, the state and the version on one
-    /// line. An ink dot and "Ready (Right Alt)" at rest, amber and "Recording", crimson and "Processing", the ink dot and
-    /// "Needs setup" (4.3) while something stands in the way of a dictation, which a click leads to then; otherwise it opens Home.
+    /// line. An ink dot and "Ready · Right Alt" at rest, amber and "Recording", crimson and "Processing", the warning dot and
+    /// "Needs setup" while something stands in the way of a dictation, which a click leads to then; otherwise it opens Home.
     /// The app's mark is in the title bar; the project's links are on General, in About &amp; diagnostics.
     /// </summary>
     private readonly Button _status;
@@ -663,7 +663,6 @@ public sealed partial class SettingsWindow : Window
         {
             SessionPhase.Recording => (L("录音中", "Recording"), Brand.VoiceFillBrush, "recording"),
             SessionPhase.Processing => (L("处理中", "Processing"), Brand.CaretBrush, "processing"),
-            // 4.7: the one warning dot on screen (the sidebar's and the tab's are gone).
             _ when SetupIssues.Current(_settings).Count > 0 => (MetaChip.NeedsSetupText, Brand.WarningBrush, "setup"),
             _ => (MetaChip.ReadyText(_settings.Hotkey.DisplayName), Brand.InkBrush, "ready"),
         };
@@ -675,14 +674,13 @@ public sealed partial class SettingsWindow : Window
         AutomationProperties.SetName(_status, text);
         AutomationProperties.SetLiveSetting(_status, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
         AutomationProperties.SetHelpText(_status, $"OpenTypeless {_version.Text}");
-        ToolTipService.SetToolTip(_status, $"OpenTypeless {_version.Text}\n{UiLines.OpenSourceLicence}");
+        ToolTipService.SetToolTip(_status, $"OpenTypeless {_version.Text} · {UiLines.OpenSourceLicence}");
         FitVersion();
     }
 
     /// <summary>
-    /// The places and tabs with the page that fixes what still stands in the way of a dictation (a missing key, or with
-    /// on-device recognition its model; microphone permission): the list Home and the tray panel show. 4.7: said to Narrator
-    /// only; the foot's warning dot is the one on screen (three dots at once read as generated).
+    /// A warning dot at the end of each place, and on each of its tabs, with the page that fixes what still stands in the way of a dictation (a missing key, or
+    /// with on-device recognition its model; microphone permission): the list Home and the tray panel show.
     /// </summary>
     private void UpdateSetupBadges()
     {
@@ -694,7 +692,28 @@ public sealed partial class SettingsWindow : Window
         {
             if (item.Tag is not SettingsPlace place) continue;
             var needed = _attention.Any(page => page.Place() == place);
-            AutomationProperties.SetItemStatus(item, needed ? name : "");
+            if (needed && item.InfoBadge == null)
+            {
+                // An InfoBadge with neither a value nor an icon is a dot. The attention style places it as Fluent's, and
+                // its own size makes it 8 × 8 as the foot's dot and macOS' sidebar dot (WO-67: Fluent's 4 px dot
+                // was barely visible).
+                var badge = new InfoBadge { Background = Brand.WarningBrush };
+                if (Palette.Resource<Style?>("AttentionDotInfoBadgeStyle", null) is { } style) badge.Style = style;
+                badge.Width = StatusDot;
+                badge.Height = StatusDot;
+                badge.MinWidth = StatusDot;
+                badge.MinHeight = StatusDot;
+                badge.CornerRadius = new CornerRadius(StatusDot / 2);
+                badge.VerticalAlignment = VerticalAlignment.Center;
+                AutomationProperties.SetName(badge, name);
+                item.InfoBadge = badge;
+                AutomationProperties.SetItemStatus(item, name);
+            }
+            else if (!needed && item.InfoBadge != null)
+            {
+                item.InfoBadge = null;
+                AutomationProperties.SetItemStatus(item, "");
+            }
         }
     }
 

@@ -15,15 +15,15 @@ namespace OpenTypeless.UI;
 
 /// <summary>
 /// Settings for particular apps (see <see cref="AppProfile"/>), on the quiet sheet (round 11 §4): one column. "App
-/// profiles" has one Add menu on its title line (an app or a website, WO-209; round 10: were rows), then each as a row between hairlines: the app's
+/// profiles" starts with the rows that add an app and a website (WO-209), then each as a row between hairlines: the app's
 /// own icon (it identifies the app) or a website's globe, its name and what it changes on one line. Clicking a row folds its settings open under it, set in as a fold's
 /// rows are, one app at a time. There are none until the user adds one. Below them, the recommended settings for common
 /// apps (see <see cref="RecommendedApps"/>) and the apps they cover. As macOS' AppsPage.
 /// </summary>
 public sealed class AppsPage : PageBase
 {
-    /// <summary>An app's icon in its row (round 10: 16, as Explorer's details list shows one; was 24).</summary>
-    internal const double IconSide = 16;
+    /// <summary>An app's icon in its row, and the add row's "+" in the same place, so the names line up under it.</summary>
+    internal const double IconSide = 24;
 
     private readonly AppSettings _settings = AppSettings.Shared;
     private readonly SettingsWindow _window;
@@ -38,10 +38,7 @@ public sealed class AppsPage : PageBase
     private static string? s_reopen;
     /// <summary>The profiles as drawn, top to bottom, for the focus after a removal or an Undo (WO-83).</summary>
     private readonly List<string> _drawn = [];
-    /// <summary>The Add menu on the section's title line, where the focus goes when no row is left.</summary>
-    private Button? _addMenu;
-    /// <summary>Add website's field is open at the list's top.</summary>
-    private bool _addingWebsite = UISnapshots.WebsiteTyped != null;
+    private Control? _addRow;
     /// <summary>The open app's settings, while one is open.</summary>
     private AppProfileFold? _fold;
     /// <summary>Where the focus goes once the list is drawn again: the row at this index, or the profile with this ID.</summary>
@@ -51,9 +48,9 @@ public sealed class AppsPage : PageBase
     private const string UndoList = "apps";
 
     public AppsPage(SettingsWindow window) : base(SettingsPage.Apps, help:
-        L("为应用添加配置后，在其中听写时使用这里的设置，比如在 Slack 里插入后直接发送，在邮件里用更正式的语气。其他应用使用默认设置。",
-          "Add an app to give it its own settings: send messages right away in Slack, say, or a more formal tone in an email app. Other apps use the defaults.")
-        + "\n\n" + L("开始录音时位于最前面的应用决定使用哪个配置，录音中途切换应用不影响。设为「默认」的项目使用默认设置。",
+        L("给一个应用添加配置后，在它里面听写时就用这里的设置，比如在 Slack 里说完直接发送，在邮件里用更正式的语气。其他应用照常使用你平时的设置。",
+          "Add an app to give it its own settings: send messages right away in Slack, say, or a more formal tone in your email app. Everywhere else your usual settings apply.")
+        + "\n\n" + L("开始录音时在最前面的应用决定用哪个配置，松开按键前换到别的应用也不变。配置里设为「默认」的项目跟随你平时的设置。",
                       "The app in front when you start recording decides which profile is used, even if you switch apps before you finish. Whatever a profile leaves on Default follows your usual settings."))
     {
         _window = window;
@@ -73,11 +70,9 @@ public sealed class AppsPage : PageBase
         Body.Children.Clear();
         var columns = new SheetColumns();
         var section = new CardSection { Title = ProfilesTitle };
-        // Round 10: adding is one menu at the end of the title line, as Words' Import and Export, not rows in the list.
-        _addMenu = AddMenu();
-        section.Accessory = _addMenu;
-        if (_addingWebsite) section.Body.Add(WebsiteField());
-        else if (_settings.AppProfiles.Count == 0) section.Body.Add(NoProfiles());
+        _addRow = AddRow();
+        section.Body.Add(_addRow);
+        section.Body.Add(WebsiteRow());
         _drawn.Clear();
         _fold = null;
         // WO-51: the apps in a list that scrolls inside the panel past a few rows, with room for one open and a search
@@ -113,12 +108,12 @@ public sealed class AppsPage : PageBase
         columns.Left.Add(section);
         columns.Right.Add(RecommendedSection());
         UseColumns(columns);
-        // After a removal, the row that took its place (or the one before, or Add); after an Undo, the row back (WO-83).
+        // After a removal, the row that took its place (or the one before, or Add app); after an Undo, the row back (WO-83).
         if (_refocus is { } request)
         {
             _refocus = null;
             var id = request.Id ?? (_drawn.Count == 0 ? null : _drawn[Math.Clamp(request.Index, 0, _drawn.Count - 1)]);
-            var target = id == null ? _addMenu : id == _expanded ? openRow : list.Make(id) as Control;
+            var target = id == null ? _addRow : id == _expanded ? openRow : list.Make(id) as Control;
             UndoFoot.FocusWhenReady(target, request.How);
         }
     }
@@ -228,43 +223,10 @@ public sealed class AppsPage : PageBase
     /// The icon, the two lines and the chevron of a row: the icon <see cref="IconSide"/> wide, 12 to the text, the name
     /// in the row title's role and the line under it in the detail role and the secondary colour.
     /// </summary>
-    /// <param name="beside">4.4: the line on the right of the title, one line (an app's row), not under it.</param>
-    private static Grid RowContent(UIElement icon, TextBlock title, TextBlock line, FontIcon? chevron, bool beside = false)
+    private static Grid RowContent(UIElement icon, TextBlock title, TextBlock line, FontIcon? chevron)
     {
         title.MaxLines = 1;
         title.TextTrimming = TextTrimming.CharacterEllipsis;
-        if (beside)
-        {
-            title.VerticalAlignment = VerticalAlignment.Center;
-            line.MaxLines = 1;
-            line.TextWrapping = TextWrapping.NoWrap;
-            line.TextTrimming = TextTrimming.CharacterEllipsis;
-            line.TextAlignment = TextAlignment.Right;
-            line.HorizontalAlignment = HorizontalAlignment.Right;
-            line.VerticalAlignment = VerticalAlignment.Center;
-            var row = new Grid
-            {
-                ColumnSpacing = Space.M,
-                ColumnDefinitions =
-                {
-                    new ColumnDefinition { Width = GridLength.Auto },
-                    new ColumnDefinition { Width = GridLength.Auto },
-                    new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
-                    new ColumnDefinition { Width = GridLength.Auto },
-                },
-            };
-            row.Children.Add(icon);
-            Grid.SetColumn(title, 1);
-            row.Children.Add(title);
-            Grid.SetColumn(line, 2);
-            row.Children.Add(line);
-            if (chevron != null)
-            {
-                Grid.SetColumn(chevron, 3);
-                row.Children.Add(chevron);
-            }
-            return row;
-        }
         // The line under the name takes up to two lines, as on macOS (round 13c SF-10: German and French "Eigene
         // Einstellungen für eine App, etwa sofort senden in Sl…" and a profile's summary were cut at the column's width).
         line.TextWrapping = TextWrapping.Wrap;
@@ -293,7 +255,7 @@ public sealed class AppsPage : PageBase
     }
 
     /// <summary>
-    /// An app's row: its real icon at 16 (its letter until the icon is found, or when there's
+    /// An app's row: its real icon at 24 (its monogram on a hue from its name until the icon is found, or when there's
     /// none), its name, and what its profile changes on up to two lines in the secondary colour; a chevron that turns down while
     /// its settings are open under it. Clicking it opens or closes them, as on macOS.
     /// </summary>
@@ -303,11 +265,11 @@ public sealed class AppsPage : PageBase
         // A website's globe (WO-209): its own icon would have to be fetched.
         FrameworkElement fallback = profile.Site != null
             ? ProviderMark.GlyphTile(Glyphs.Globe, IconSide)
-            : ProviderMark.GlyphTile(Glyphs.AllApps, IconSide); // 4.8: a generic app mark, not a 9 px letter
+            : Monogram.Make(Monogram.Letters(profile.Name), Monogram.Hue(profile.Name), IconSide);
         var icon = new Grid { Width = IconSide, Height = IconSide, VerticalAlignment = VerticalAlignment.Center, Children = { fallback } };
         if (profile.Site == null) _ = AppProfileFold.ShowIcon(icon, fallback, profile.App, IconSide);
         summary = Ui.Text(AppProfileFold.Summary(profile, _settings.CustomModes), TextRole.Detail, Sheet.SecondaryBrush);
-        var button = RowButton(RowContent(icon, Ui.Text(profile.Name, TextRole.RowTitle, Sheet.PrimaryBrush), summary, Chevron(open), beside: true));
+        var button = RowButton(RowContent(icon, Ui.Text(profile.Name, TextRole.RowTitle, Sheet.PrimaryBrush), summary, Chevron(open)));
         // The app's name and what it matches (its executable, a website's host) in the tooltip, as the fold's last row shows it quietly.
         ToolTipService.SetToolTip(button, $"{profile.Name} ({profile.Site ?? profile.App})");
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, profile.Name);
@@ -339,7 +301,7 @@ public sealed class AppsPage : PageBase
         {
             // The rows under it say what each kind gets, so the switch needs no line of its own (WO-34).
             Glyph = Glyphs.Options, Title = L("常用应用的推荐设置", "Recommended settings for common apps"),
-            Help = L("下面这些常用应用使用推荐的整理强度。只改整理强度，不自动按回车，不改说话语言；文字整理关闭时不起作用。应用自己的配置里设了整理强度时，以配置为准。",
+            Help = L("下面这些常用应用自动用推荐的整理强度。只改整理强度，不会自动按回车，也不改说话语言；文字整理关闭时不起作用。给某个应用添加配置并设了整理强度，就按你的配置来。",
                      "These common apps get the recommended clean-up strength. Only the strength changes, never Enter or the spoken language, and nothing while clean-up is off. An app's own profile with a strength set wins."),
             Trailing = toggle,
         });
@@ -375,57 +337,62 @@ public sealed class AppsPage : PageBase
     }
 
     /// <summary>
-    /// "+ Add ⌄" at the end of the section's title line: Add app (the running apps that have no profile yet, and a file
-    /// picker for any other program) and Add website (a field at the list's top). As macOS' addMenu.
+    /// The first row of "App profiles": a "+" where the apps' icons stand, "Add app" and what it's for. It opens a menu (the
+    /// running apps that have no profile yet, and a file picker for any other program) but has no chevron: on this list
+    /// ⌄ and › mean an app's settings open and closed (round-11a judge), so the "+" is its only cue.
     /// </summary>
-    private Button AddMenu()
+    private Button AddRow()
     {
-        var label = L("添加", "Add");
-        var button = StylePage.TitleLink(Ui.Text(label, TextRole.Detail, Sheet.SecondaryBrush), before: Glyphs.Add, menu: true);
-        ToolTipService.SetToolTip(button, L("添加应用或网站", "Add an app or a website"));
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, L("添加应用或网站", "Add an app or a website"));
-        var app = new MenuFlyoutItem { Text = L("添加应用…", "Add app…") };
-        ToolTipService.SetToolTip(app, L("为单个应用单独设置，比如在 Slack 里插入后直接发送", "Give an app its own settings, like sending right away in Slack"));
-        app.Click += (_, _) => _ = AppChooser.Show(button, _window.Hwnd, () => _settings.AppProfiles, Add);
-        var site = new MenuFlyoutItem { Text = L("添加网站…", "Add website…") };
-        ToolTipService.SetToolTip(site, L("为单个网站单独设置，比如在 Gmail 里用更正式的语气", "Give a website its own settings, like a formal tone in Gmail"));
-        site.Click += (_, _) =>
-        {
-            _addingWebsite = true;
-            Render();
-        };
-        button.Flyout = new MenuFlyout { Placement = FlyoutPlacementMode.BottomEdgeAlignedRight, Items = { app, site } };
+        var button = AddRowButton(L("添加应用", "Add app"), L("让某个应用用自己的设置，比如在 Slack 里说完直接发送", "Give an app its own settings, like sending right away in Slack"));
+        button.Click += (_, _) => _ = AppChooser.Show(button, _window.Hwnd, () => _settings.AppProfiles, Add);
         return button;
     }
 
-    /// <summary>The list with nothing in it yet: a quiet line.</summary>
-    private static Grid NoProfiles()
+    /// <summary>What the two adding rows show: a "+" where the apps' icons stand, the title and what it's for.</summary>
+    private static Button AddRowButton(string label, string line)
     {
-        var text = Ui.Text(L("还没有应用配置", "No app profiles yet"), TextRole.Detail, Sheet.SecondaryBrush, wrap: true);
-        text.VerticalAlignment = VerticalAlignment.Center;
-        return new Grid
+        var plus = new Border
         {
-            MinHeight = Sheet.RowMinHeight, Padding = new Thickness(0, Sheet.RowVerticalPadding, 0, Sheet.RowVerticalPadding), // spacing-exempt: the sheet's 5
-            Children = { text },
+            Width = IconSide,
+            Height = IconSide,
+            VerticalAlignment = VerticalAlignment.Center,
+            CornerRadius = new CornerRadius(Radius.Tile),
+            Background = Sheet.ControlFillBrush,
         };
+        var glyph = Ui.Icon(Glyphs.Add, IconSize.Regular, Sheet.SecondaryBrush);
+        glyph.HorizontalAlignment = HorizontalAlignment.Center;
+        glyph.VerticalAlignment = VerticalAlignment.Center;
+        plus.Child = glyph;
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(plus, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+        var button = RowButton(RowContent(plus, Ui.Text(label, TextRole.RowTitle, Sheet.PrimaryBrush),
+            Ui.Text(line, TextRole.Detail, Sheet.SecondaryBrush), null));
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, label);
+        return button;
     }
 
-    /// <summary>What is read, when, and what becomes of it: the website field's tooltip (round 10: was a "?").</summary>
-    private static string WebsiteHelp => L("只要这里有网站，开始录音时，以及替你发送之前，会向最前面的浏览器要当前网页的地址，只取网站名（如 mail.google.com）用于这一次听写，无痕窗口也一样。它不写进日志和历史记录，也不会发送；浏览器不给地址时，就用浏览器自己的设置。",
-        "While you have a website here, the app asks the browser in front for its page's address as a recording starts, and again before it sends the text for you, and keeps only the site's name (mail.google.com) for that one dictation, in a private window too. It's never logged, kept in History or sent; a browser that doesn't give it uses its own settings.");
-
     /// <summary>
-    /// Add website's field (WO-209), at the list's top while it's open: "mail.google.com" or a pasted address; what is wrong
-    /// with one is said under it, and nothing is added. Enter adds, Esc or Cancel closes. As macOS' WebsiteField.
+    /// The second row (WO-209): "Add website", with a "?" at its end that says what the app asks a browser for and what it
+    /// keeps. A click folds one field open under it, which takes "mail.google.com" or a pasted address; what is wrong with
+    /// one is said under the field, and nothing is added. Enter adds, Esc closes. As macOS' AddWebsiteRow.
     /// </summary>
-    private StackPanel WebsiteField()
+    private StackPanel WebsiteRow()
     {
+        var label = L("添加网站", "Add website");
+        var button = AddRowButton(label, L("让某个网站用自己的设置，比如在 Gmail 里用更正式的语气", "Give a website its own settings, like a formal tone in Gmail"));
+        // The text stops short of the "?", which stands in the chevrons' column.
+        button.Padding = new Thickness(Space.S, Sheet.RowVerticalPadding, Space.S + IconSize.Medium + Space.M, Sheet.RowVerticalPadding); // spacing-exempt: the sheet's 5
+        var help = new HelpTip(
+            L("只要这里有网站，开始录音时，以及替你发送之前，会向最前面的浏览器要当前网页的地址，只取网站名（如 mail.google.com）用于这一次听写，无痕窗口也一样。它不写进日志和历史记录，也不会发送；浏览器不给地址时，就用浏览器自己的设置。",
+              "While you have a website here, the app asks the browser in front for its page's address as a recording starts, and again before it sends the text for you, and keeps only the site's name (mail.google.com) for that one dictation, in a private window too. It's never logged, kept in History or sent; a browser that doesn't give it uses its own settings."),
+            label)
+        {
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+
         // One field's few letters: no pop-up of old entries, no spelling marks under an address.
         var box = StylePage.SheetBox(new TextBox { PlaceholderText = "mail.google.com", IsSpellCheckEnabled = false, IsTextPredictionEnabled = false, Text = UISnapshots.WebsiteTyped ?? "" });
-        ToolTipService.SetToolTip(box, WebsiteHelp);
         var add = Sheet.Prominent(L("添加", "Add"));
-        var cancel = new Button { Content = L("取消", "Cancel") };
-        Sheet.Shape(cancel);
         var error = Ui.Text("", TextRole.Caption, Palette.Brush(Tint.Orange), wrap: true);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(box, L("网址", "Website address"));
         var line = new Grid
@@ -435,16 +402,14 @@ public sealed class AppsPage : PageBase
             {
                 new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
                 new ColumnDefinition { Width = GridLength.Auto },
-                new ColumnDefinition { Width = GridLength.Auto },
             },
-            Children = { box, add, cancel },
+            Children = { box, add },
         };
         Grid.SetColumn(add, 1);
-        Grid.SetColumn(cancel, 2);
         var field = new StackPanel
         {
             Spacing = Space.XS,
-            Margin = new Thickness(0, Space.S, 0, Space.S),
+            Margin = new Thickness(IconSide + Space.M, Space.XS, 0, Space.S),
             Children = { line, error },
         };
 
@@ -454,13 +419,14 @@ public sealed class AppsPage : PageBase
             error.Visibility = problem is null ? Visibility.Collapsed : Visibility.Visible;
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(box, error.Text);
         }
-        void Close()
+        void Open(bool open)
         {
-            // What was typed is forgotten with the field.
-            _addingWebsite = false;
-            _refocus = null;
-            Render();
-            UndoFoot.FocusWhenReady(_addMenu, FocusState.Programmatic);
+            field.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(button, open ? L("已展开", "Expanded") : L("已收起", "Collapsed"));
+            if (open) return;
+            // What was typed is forgotten.
+            box.Text = "";
+            Say(null);
         }
         void Submit()
         {
@@ -483,13 +449,13 @@ public sealed class AppsPage : PageBase
             if (UISnapshots.WebsiteTyped == null) Say(null);
         };
         add.Click += (_, _) => Submit();
-        cancel.Click += (_, _) => Close();
         field.KeyDown += (_, e) =>
         {
             if (e.Key == Windows.System.VirtualKey.Escape)
             {
                 e.Handled = true;
-                Close();
+                Open(false);
+                button.Focus(FocusState.Programmatic);
             }
             else if (e.Key == Windows.System.VirtualKey.Enter && ReferenceEquals(e.OriginalSource, box))
             {
@@ -497,11 +463,16 @@ public sealed class AppsPage : PageBase
                 Submit();
             }
         };
-        if (!UISnapshots.Active) box.Loaded += (_, _) => box.Focus(FocusState.Programmatic);
-        Say(null);
+        button.Click += (_, _) =>
+        {
+            var open = field.Visibility == Visibility.Collapsed;
+            Open(open);
+            if (open) box.Focus(FocusState.Programmatic);
+        };
+        Open(UISnapshots.WebsiteTyped != null);
         // apps-website-error-<lang>.png: what the field says about a word no website is called.
         if (UISnapshots.WebsiteTyped is { } typed) Say(WebSite.Parse(typed).Problem);
-        return field;
+        return new StackPanel { Children = { new Grid { Children = { button, help } }, field } };
     }
 
     /// <summary>What the field says about a text that names no website.</summary>
@@ -516,7 +487,6 @@ public sealed class AppsPage : PageBase
     private void AddWebsite(string host)
     {
         _undo.Edited();
-        _addingWebsite = false;
         var profile = _settings.AddWebsite(host);
         _expanded = profile.Id;
         _refocus = (0, profile.Id, FocusState.Programmatic);
@@ -635,8 +605,6 @@ internal sealed class AppProfileFold : UserControl
     private readonly StackPanel _preferences;
     /// <summary>"Clean-up and layout ›" (WO-173): the strength and the layout, in words while it's closed.</summary>
     private readonly FoldGroup _line;
-    /// <summary>4.4: the strength and the layout on the line's right while it's closed.</summary>
-    private readonly TextBlock _lineValue = Ui.Text("", TextRole.Detail, Sheet.SecondaryBrush);
 
     private readonly Action<AppProfile> _changed;
 
@@ -675,7 +643,7 @@ internal sealed class AppProfileFold : UserControl
             AcceptsReturn = true,
             TextWrapping = TextWrapping.Wrap,
             Text = profile.Instructions,
-            // 4.7: no "e.g." inside it (one too many across the app); the "?" has the examples.
+            PlaceholderText = L("例如：「语气正式一些」", "e.g. “Use a more formal tone”"),
             Padding = new Thickness(Space.S, Space.XS, Space.S, Space.XS),
             MinHeight = PreferencesHeight(1),
             MaxHeight = PreferencesHeight(4),
@@ -693,12 +661,17 @@ internal sealed class AppProfileFold : UserControl
         };
         var title = Ui.Text(heading, TextRole.RowTitle, Sheet.PrimaryBrush);
         title.VerticalAlignment = VerticalAlignment.Center;
-        title.HorizontalAlignment = HorizontalAlignment.Left;
-        // Round 10: the help, with its examples, is the title's tooltip (was a "?").
-        var preferencesHelp = PreferencesHelp(profile);
-        ToolTipService.SetToolTip(title, preferencesHelp);
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(title, preferencesHelp);
-        _preferences = new StackPanel { Spacing = Space.S, Padding = new Thickness(0, Space.S, 0, Space.S), Children = { title, _instructions } };
+        var titleLine = new StackPanel
+        {
+            Orientation = Orientation.Horizontal, Spacing = Space.XS,
+            Children =
+            {
+                title,
+                new HelpTip(PreferencesHelp(profile), heading)
+                { VerticalAlignment = VerticalAlignment.Center },
+            },
+        };
+        _preferences = new StackPanel { Spacing = Space.S, Padding = new Thickness(0, Space.S, 0, Space.S), Children = { titleLine, _instructions } };
 
         // The last row: what the profile matches (selectable) and Remove, quiet. The executable small and
         // in the secondary colour, as macOS (WO-192: in tertiary it was about 3.3:1).
@@ -708,8 +681,7 @@ internal sealed class AppProfileFold : UserControl
         executable.VerticalAlignment = VerticalAlignment.Center;
         var remove = new Button
         {
-            // 4.3: secondary, not red; Remove has Undo (WO-68).
-            Content = Ui.Text(L("移除", "Remove"), TextRole.Detail, Sheet.SecondaryBrush),
+            Content = Ui.Text(L("移除", "Remove"), TextRole.Detail, Palette.Theme("SystemFillColorCriticalBrush")),
             Padding = new Thickness(Space.XS, 0, Space.XS, 0),
             // Its text at the card's edge, as macOS' and Sheet.Link's.
             Margin = new Thickness(0, 0, -Space.XS, 0),
@@ -740,11 +712,7 @@ internal sealed class AppProfileFold : UserControl
         // WO-173: the strength and the layout under one line, open from the start when the app has one of its own (never
         // hidden). A click anywhere on the line opens and closes it, as the chevron does.
         var lineHeader = new CardRow { Title = L("整理与排版", "Clean-up and layout") };
-        _lineValue.MaxLines = 1;
-        _lineValue.TextTrimming = TextTrimming.CharacterEllipsis;
-        _lineValue.VerticalAlignment = VerticalAlignment.Center;
-        _line = new FoldGroup(lineHeader, control: new ContentControl { Content = _lineValue, IsTabStop = false, VerticalAlignment = VerticalAlignment.Center });
-        _line.OpenChanged = _ => ShowLineValue();
+        _line = new FoldGroup(lineHeader);
         _line.UseSheetLook();
         _line.Add(_strengthRow);
         _line.Add(_layoutRow);
@@ -794,7 +762,7 @@ internal sealed class AppProfileFold : UserControl
     private static string LineSummary(AppProfileSummary.CleanUpLine line, bool site)
     {
         var said = line.Strength.DisplayName();
-        if (line.NamesLayout) said += ListLine.ItemSeparator + (line.Layout is { } layout ? LayoutName(layout)
+        if (line.NamesLayout) said += " · " + (line.Layout is { } layout ? LayoutName(layout)
                                                    : site ? LayoutName(TextLayout.Natural) : L("跟随应用", "as the app does"));
         return line.Mode is { } mode ? L($"“{mode.Name}”无法运行时：{said}", $"If “{mode.Name}” can't run: {said}") : said;
     }
@@ -851,19 +819,8 @@ internal sealed class AppProfileFold : UserControl
         var caption = running is { } mode ? CantRunCaption(mode) : null;
         _strengthRow.Subtitle = caption;
         _layoutRow.Subtitle = caption;
-        // 4.4: the strength and the layout on the right; under a mode that runs, the fallback is a line under the title.
-        var said = LineSummary(CleanUpLine(), _profile.Site != null);
-        _lineUnder = running != null;
-        _line.Summary = _lineUnder ? said : null;
-        _line.Tip = _lineUnder ? null : said;
-        _lineValue.Text = said;
-        ShowLineValue();
+        _line.Summary = LineSummary(CleanUpLine(), _profile.Site != null);
     }
-
-    private bool _lineUnder;
-
-    private void ShowLineValue() =>
-        _lineValue.Visibility = !_lineUnder && !_line.IsOpen ? Visibility.Visible : Visibility.Collapsed;
 
     /// <summary>The preferences' title (WO-141: they go with the clean-up and with your modes).</summary>
     private static string PreferencesTitle(AppProfile profile) => profile.Site != null
@@ -871,10 +828,10 @@ internal sealed class AppProfileFold : UserControl
         : L("这个应用的偏好", "Preferences for this app");
 
     private static string PreferencesHelp(AppProfile profile) => profile.Site != null
-        ? L("仅对这个网站生效：整理时加在「词汇 › 个人」的整理偏好之后；在这里运行自定义模式时也一并交给模式（以模式的指令为准）。例如：「语气正式一些」「落款写 Sam」。",
-            "On this website only. They're added after the clean-up preferences under Personal in Words, and go with a custom mode when one runs here (its instruction wins). e.g. “Use a more formal tone”, “Sign off as Sam”.")
-        : L("仅对这个应用生效：整理时加在「词汇 › 个人」的整理偏好之后；在这里运行自定义模式时也一并交给模式（以模式的指令为准）。例如：「语气正式一些」「落款写 Sam」。",
-            "In this app only. They're added after the clean-up preferences under Personal in Words, and go with a custom mode when one runs here (its instruction wins). e.g. “Use a more formal tone”, “Sign off as Sam”.");
+        ? L("只在这个网站上生效：整理时加在「词汇 › 你」里的整理偏好之后，在这里用你的模式时也交给模式（模式的说明优先）。例如：「语气正式一些」「落款写 Sam」。",
+            "On this website only. They're added after your clean-up preferences under You in Words, and go with your mode when one runs here (its instruction wins). e.g. “Use a more formal tone”, “Sign off as Sam”.")
+        : L("只在这个应用里生效：整理时加在「词汇 › 你」里的整理偏好之后，在这里用你的模式时也交给模式（模式的说明优先）。例如：「语气正式一些」「落款写 Sam」。",
+            "In this app only. They're added after your clean-up preferences under You in Words, and go with your mode when one runs here (its instruction wins). e.g. “Use a more formal tone”, “Sign off as Sam”.");
 
     /// <summary>The caption of the strength and the layout under a mode that runs (WO-141): they're for when it can't.</summary>
     internal static string CantRunCaption(CustomMode mode) => L($"“{mode.Name}”无法运行时", $"If “{mode.Name}” can't run");
@@ -938,9 +895,9 @@ internal sealed class AppProfileFold : UserControl
     };
 
     private static string ModeHelp(AppProfile profile) => profile.Site != null
-        ? L("在这个网站上听写键使用的模式。选择自定义模式时，原话按其指令改写；模式删除或关闭后照常整理。",
+        ? L("在这个网站上按听写键时用哪个模式。选你的模式后，说的话按它的说明改写；模式删除或关闭后，照常整理。",
             "What the dictation key does on this website. With one of your modes, what you say is rewritten as its instruction asks; if the mode is deleted or off, it's cleaned up as usual.")
-        : L("在这个应用里听写键使用的模式。选择自定义模式时，原话按其指令改写；模式删除或关闭后照常整理。",
+        : L("在这个应用里按听写键时用哪个模式。选你的模式后，说的话按它的说明改写；模式删除或关闭后，照常整理。",
             "What the dictation key does in this app. With one of your modes, what you say is rewritten as its instruction asks; if the mode is deleted or off, it's cleaned up as usual.");
 
     /// <summary>On, off, or the global setting (named with its current value).</summary>
@@ -1063,7 +1020,7 @@ internal sealed class AppProfileFold : UserControl
             AppProfileSummary.Part.CleanUpPreferences => L("自定义整理偏好", "Own clean-up preferences"),
             _ => L("自定义偏好", "Own preferences"),
         }).ToList();
-        return parts.Count == 0 ? L("全部使用默认设置", "Uses the defaults") : string.Join(ListLine.ItemSeparator, parts);
+        return parts.Count == 0 ? L("全部跟随你平时的设置", "Uses your usual settings") : string.Join(" · ", parts);
     }
 
     /// <summary>
@@ -1169,8 +1126,8 @@ internal static class AppIcons
         {
             if (await Task.Run(() => FindPath(executable)) is not { } path) return null;
             var file = await Windows.Storage.StorageFile.GetFileFromPathAsync(path);
-            // 32, shown at 16 in a row (round 10), sharp at 200 %.
-            using var thumbnail = await file.GetThumbnailAsync(Windows.Storage.FileProperties.ThumbnailMode.SingleItem, 32);
+            // 48, shown at 40 in the apps' grid (round 9 §4.7).
+            using var thumbnail = await file.GetThumbnailAsync(Windows.Storage.FileProperties.ThumbnailMode.SingleItem, 48);
             if (thumbnail == null) return null;
             var bitmap = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage();
             await bitmap.SetSourceAsync(thumbnail);

@@ -21,7 +21,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .history: return L("历史记录", "History")
         case .modes: return L("模式", "Modes")
         case .words: return L("词汇", "Words")
-        case .you: return L("个人", "Personal")
+        case .you: return L("你", "You")
         case .apps: return L("应用", "Apps")
         case .general: return L("通用", "General")
         case .recording: return L("录音与文字", "Recording & text")
@@ -430,7 +430,7 @@ struct SettingsDetailView: View {
 
 /// The head of a place with tabs (WO-217: Settings, Words): the place's name where every page's title stands, and its tabs at
 /// the end of the line, the chosen one raised as `SheetSegmented` raises its choice. A tab that fixes what still stands in
-/// the way of a dictation says so to VoiceOver (4.7: no dot; the sidebar foot's is the one). It stays over the page as the page scrolls. Windows' `PlaceHead`.
+/// the way of a dictation has the sidebar's warning dot. It stays over the page as the page scrolls. Windows' `PlaceHead`.
 struct PlaceHead: View {
     let page: SettingsPage
     @ObservedObject var settings: AppSettings
@@ -472,14 +472,13 @@ struct PlaceHead: View {
 
     private var tabs: some View {
         let attention = Set(SetupIssue.current(settings: settings, permissions: permissions).map(\.page))
-        return HStack(spacing: 0) {
+        return HStack(spacing: 2) {
             ForEach(page.place.pages) { tab in
                 self.tab(tab, needsAttention: attention.contains(tab))
             }
         }
-        .background(ControlSurface(fill: Sheet.segmentTrack))
-        .clipShape(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).strokeBorder(Sheet.panelBorder, lineWidth: 1))
+        .padding(2)
+        .background(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).fill(Sheet.controlFill))
         .fixedSize()
         .accessibilityElement(children: .contain)
         .accessibilityLabel(page.place.title)
@@ -488,14 +487,27 @@ struct PlaceHead: View {
     private func tab(_ tab: SettingsPage, needsAttention: Bool) -> some View {
         let chosen = tab == page
         return Button { self.select(tab) } label: {
-            Text(tab.title)
-                .textStyle(.body)
-                .lineLimit(1)
-                .fitProbe(tab.title, .body)
-                .padding(.horizontal, Space.m)
-                .frame(height: Sheet.controlHeight)
-                .modifier(ChosenSegment(chosen: chosen))
-                .contentShape(Rectangle())
+            HStack(spacing: Space.xs) {
+                Text(tab.title)
+                    .textStyle(.body)
+                    .foregroundStyle(chosen ? Sheet.primary : Sheet.secondary)
+                    .lineLimit(1)
+                    .fitProbe(tab.title, .body)
+                if needsAttention {
+                    Circle()
+                        .fill(Brand.warning)
+                        .frame(width: SidebarMetrics.dot, height: SidebarMetrics.dot)
+                }
+            }
+            .padding(.horizontal, Space.m)
+            .frame(height: Sheet.controlHeight - 4)
+            .background {
+                if chosen {
+                    let shape = RoundedRectangle(cornerRadius: Sheet.controlRadius - 2, style: .continuous)
+                    shape.fill(Surface.card).overlay(shape.strokeBorder(Theme.cardBorder, lineWidth: 1))
+                }
+            }
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(tab.title)
@@ -575,27 +587,28 @@ struct SettingsSidebar: View {
 
     /// A place's row (WO-217): its outline symbol and its name, quiet, with no tile (amber and crimson say what's said and
     /// what's written, so nothing else in the window is a colour of its own); the chosen one in ink on the soft fill. A place
-    /// with a page that fixes a setup issue says so to VoiceOver (4.7: no dot; the foot's is the one on screen).
+    /// with a page that fixes a setup issue has the warning dot at its end.
     private func row(_ place: SettingsPlace, current: SettingsPlace, needsAttention: Bool) -> some View {
         let isCurrent = place == current
         return HStack(spacing: Space.s) {
             Image(systemName: place.symbol)
                 .font(.icon(IconSize.medium))
-                // The chosen row's ink (`SelectedRowInk`), as the text.
-                .foregroundStyle(isCurrent ? AnyShapeStyle(HierarchicalShapeStyle.primary) : AnyShapeStyle(Sheet.secondary))
+                .foregroundStyle(isCurrent ? Brand.ink : Sheet.secondary)
                 .frame(width: IconSize.large, height: IconSize.large)
                 .accessibilityHidden(true)
             // WO-113: probed, so a name cut at the minimum is in trimmed.txt and clipped.txt.
             Text(place.title).lineLimit(1).fitProbe(place.title, nil)
             Spacer(minLength: 0)
+            if needsAttention {
+                Circle()
+                    .fill(Brand.warning)
+                    .frame(width: SidebarMetrics.dot, height: SidebarMetrics.dot)
+                    .accessibilityLabel(L("需要处理", "Needs attention"))
+            }
         }
-        .accessibilityElement(children: .combine)
-        .accessibilityValue(needsAttention ? L("需要处理", "Needs attention") : "")
         .padding(.vertical, Space.xs)
         // The snapshots' sidebar.txt (WO-103): where the last place's row ends.
         .background { if UISnapshots.active && place == SettingsPlace.allCases.last { SidebarProbe(part: .lastRow) } }
-        // 4.6: the soft selection in ink, as the system's sidebar draws it while the list doesn't have the focus (4.5's accent
-        // fill was one blue block too many).
         .modifier(SelectedRowInk(isSelected: isCurrent))
         .modifier(ClickOnShownPage(isShown: isCurrent) { navigation.clickedShownPage() })
         .listItemTint(.monochrome)
@@ -813,9 +826,9 @@ final class SidebarStatus: ObservableObject {
     }
 }
 
-/// The sidebar's foot (WO-217, where the status chip, the About line and the app's name were): the app's tile, "Ready (Fn)"
-/// and the version on one line. While recording an amber dot stands in the tile's place, while processing a crimson one;
-/// while something stands in the way of a dictation a warning dot (4.7: the window's only one) and "Needs setup"; a click leads there then, and to Home
+/// The sidebar's foot (WO-217, where the status chip, the About line and the app's name were): the app's tile, "Ready · Fn"
+/// and the version on one line. While recording an amber dot stands in the tile's place, while processing a crimson one, and
+/// while something stands in the way of a dictation the warning dot with "Needs setup"; a click leads there then, and to Home
 /// otherwise. The links to the project are on General, in About & diagnostics.
 private struct SidebarFoot: View {
     @ObservedObject var status: SidebarStatus
@@ -838,7 +851,6 @@ private struct SidebarFoot: View {
         case .ready: return nil
         case .recording: return Brand.voiceFill
         case .processing: return Brand.caret
-        // 4.7: the one warning dot on screen (the sidebar row's and the tab's are gone).
         case .needsSetup: return Brand.warning
         }
     }
@@ -874,7 +886,7 @@ private struct SidebarFoot: View {
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
-        .help("OpenTypeless \(updater.currentVersionText)\n" + UiLines.openSourceLicence)
+        .help("OpenTypeless \(updater.currentVersionText) · " + UiLines.openSourceLicence)
         .accessibilityLabel(text)
         .accessibilityValue("OpenTypeless \(updater.currentVersionText)")
         .accessibilityHint(status.kind == .needsSetup ? L("需要处理", "Needs attention") : SettingsPage.home.title)
@@ -934,35 +946,29 @@ final class SidebarToolbar: NSObject, NSToolbarDelegate {
 }
 
 /// The selected sidebar row's fill, drawn by the app: a rounded rectangle with the inset and height of the system's own
-/// selection (10 pt in from the row's edges, the row's full height), whatever has the keyboard focus. 4.5: a place's row
-/// (`accent`) in the user's accent while the window is key, as System Settings' sidebar, the soft selection
-/// (`Brand.selection`, token `selection.soft`) while it isn't; a search result keeps the soft one.
+/// selection (10 pt in from the row's edges, the row's full height), whatever has the keyboard focus: the soft selection,
+/// `Brand.selection` (token `selection.soft`).
 private struct SidebarSelection: View {
     let isSelected: Bool
-    var accent = false
-    @Environment(\.controlActiveState) private var activeState
 
     /// The system selection's own inset from the row's edges, which the search field lines up with too.
     static let inset: CGFloat = 10
 
     var body: some View {
-        let fill: Color = !isSelected ? .clear : SelectionAccent.shows(accent, activeState) ? Sheet.accent : Brand.selection
         RoundedRectangle(cornerRadius: 8, style: .continuous)
-            .fill(fill)
+            .fill(isSelected ? Brand.selection : Color.clear)
             .padding(.horizontal, Self.inset) // spacing-exempt: the system selection's own inset
     }
 }
 
-/// The selected row's name and symbol: white on the accent (4.5, a place's row in a key window), else in ink, dark in
-/// Light mode and light in Dark mode on the soft fill. Other rows keep the sidebar's own colours.
+/// The selected row's name and symbol in ink, dark in Light mode and light in Dark mode on the soft fill, never the
+/// white the system gives a row on its accent-coloured selection. Other rows keep the sidebar's own colours.
 private struct SelectedRowInk: ViewModifier {
     let isSelected: Bool
-    var accent = false
-    @Environment(\.controlActiveState) private var activeState
 
     @ViewBuilder func body(content: Content) -> some View {
         if isSelected {
-            content.foregroundStyle(SelectionAccent.shows(accent, activeState) ? Sheet.onAccent : Brand.ink)
+            content.foregroundStyle(Brand.ink)
         } else {
             content
         }
@@ -1238,8 +1244,7 @@ struct PageScaffold<Accessory: View, Content: View>: View {
                 .textStyle(.title)
                 .lineLimit(1)
                 .accessibilityAddTraits(.isHeader)
-                // 4.5: the page's explanation as the title's tooltip, not a "?" beside every title.
-                .help(help ?? "")
+            if let help { HelpTip(text: help, topic: page.title) }
             Spacer(minLength: Space.m)
             accessory
         }
@@ -1257,11 +1262,10 @@ struct PageScaffold<Accessory: View, Content: View>: View {
                 if showsTitle { header }
                 content
             }
-            // `Sheet.padding` in from the sides, as the sheets (4.3: 24, was 32) and Windows.
-            .padding(.horizontal, Sheet.padding)
+            .padding(.horizontal, Space.xxl)
             .padding(.top, Space.xl)
             .padding(.bottom, Space.xxl)
-            .frame(maxWidth: maxWidth.map { $0 + 2 * Sheet.padding } ?? .infinity, alignment: .leading)
+            .frame(maxWidth: maxWidth.map { $0 + 2 * Space.xxl } ?? .infinity, alignment: .leading)
             .frame(maxWidth: .infinity)
 
             if scrolls {
@@ -1344,8 +1348,7 @@ struct PageScaffold<Accessory: View, Content: View>: View {
                 .accessibilityAddTraits(.isHeader)
                 // The page's one-line description, as Windows' Narrator reads it with the title (round 9's masthead line).
                 .accessibilityHint(PageHue.subtitle(page))
-                // 4.5: the page's explanation as the title's tooltip, not a "?" beside every title.
-                .help(help ?? "")
+            if let help { HelpTip(text: help, topic: page.title) }
             Spacer(minLength: Space.m)
             accessory
         }
@@ -1606,9 +1609,9 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
             .lazy.filter { $0.page == page }.compactMap(\.anchor).first
     }
 
-    /// The page's name, a tab's after its place's: "Settings — AI providers".
+    /// The page's name, a tab's after its place's: "Settings · AI providers".
     private static func windowTitle(_ page: SettingsPage) -> String {
-        page.title == page.place.title ? page.title : page.place.title + " — " + page.title
+        page.title == page.place.title ? page.title : page.place.title + " · " + page.title
     }
 
     private func updateTitle() {

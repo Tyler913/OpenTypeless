@@ -223,7 +223,7 @@ struct DictationRecord: Codable, Identifiable, Equatable {
                 parts.append(L("整理 ", "Clean-up ") + secs(polish)
                              + (detail.isEmpty ? "" : L("（", " (") + detail.joined(separator: L("，", ", ")) + L("）", ")")))
             }
-            return parts.isEmpty ? nil : parts.joined(separator: ListLine.itemSeparator)
+            return parts.isEmpty ? nil : parts.joined(separator: " · ")
         }
     }
 

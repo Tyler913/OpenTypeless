@@ -22,8 +22,9 @@ internal enum StageState
 }
 
 /// <summary>
-/// The app's one picture of what it does (4.0, WO-218a), the first thing on a page: what you say on the left, quiet, what
-/// you get on the right in full ink, each under a plain small label (4.3: no amber bars or crimson caret). The foot has the button and
+/// The app's one picture of what it does (4.0, WO-218a), the first thing on a page: what you say on the left and warm, what
+/// you get on the right and clear. The voice's amber bars stand over what's said and the crimson caret over what's written, the
+/// app's own marks in what they mean everywhere, and nothing else on the page is amber or crimson. The foot has the button and
 /// the hint under what's said, the result's line and its actions under what's written. In a card narrower than
 /// <see cref="StageLayout.SideBySideFrom"/> what's said stands over what's written, each with its own foot. It's a card of its
 /// own: don't put it among a <see cref="CardSection"/>'s rows, but over them (<see cref="CardSection.Lead"/>) or by itself. As
@@ -36,7 +37,7 @@ internal enum StageState
 /// </code>
 /// Try it, whose said side is a field:
 /// <code>
-/// _field = Stage.Field(sample.Said, L("试用", "Try it out"));
+/// _field = Stage.Field(sample.Said, L("在这里试试", "Try it here"));
 /// _got = Stage.Text(sample.Got);
 /// _stage = new Stage(_field, Stage.Bounded(_got), button: Stage.InkButton(L("试一下", "Try it"), Run), actions: [use, copy])
 /// {
@@ -72,27 +73,19 @@ internal class Stage : UserControl
     private FrameworkElement? _instead;
     private readonly FootPanel _gotFoot;
     private StageState _state = StageState.Sample;
-    /// <summary>The headings, the words and what came before (<see cref="OnlyFoot"/> hides them).</summary>
-    private readonly Grid _saidHeading;
-    private readonly Grid _gotHeading;
-    private readonly FrameworkElement? _saidPart;
-    private readonly StackPanel _written;
-    private bool _hasEarlier;
-    private bool _onlyFoot;
 
-    public static string SaidLabel => L("原话", "As said");
-    public static string GotLabel => L("整理后", "Result");
+    public static string SaidLabel => L("你说的", "What you say");
+    public static string GotLabel => L("你得到的", "What you get");
     /// <summary>Edit selection's said side, which starts with the text selected.</summary>
-    public static string SelectedLabel => L("选中文字与原话", "Selection and what was said");
+    public static string SelectedLabel => L("选中的文字和你说的", "What you select and say");
 
     /// <summary>
     /// A stage of <paramref name="said"/> and <paramref name="got"/>. <paramref name="framed"/> false inside a card that isn't
     /// the stage's own (the onboarding's example): no card, no wash and no padding, the two sides one over the other and close.
     /// <paramref name="said"/> null: what's written alone, the whole width of the card (a dictation that went in as it was said).
     /// </summary>
-    /// <paramref name="footLast"/>: the button and its hint under what's written, not under what's said (4.5, a mode's page).
     public Stage(FrameworkElement? said, FrameworkElement got, bool framed = true, Button? button = null,
-                 IReadOnlyList<FrameworkElement>? actions = null, bool footLast = false)
+                 IReadOnlyList<FrameworkElement>? actions = null)
     {
         IsTabStop = false;
         _got = got;
@@ -101,7 +94,7 @@ internal class Stage : UserControl
         _problem.IsTextSelectionEnabled = _note.IsTextSelectionEnabled = true;
         _problemRow = Noted(_problem);
         _noteRow = Noted(_note);
-        var written = _written = new StackPanel { Spacing = Space.M, Children = { got, _noteRow, _problemRow } };
+        var written = new StackPanel { Spacing = Space.M, Children = { got, _noteRow, _problemRow } };
         FrameworkElement? done = null;
         if (actions is { Count: > 0 })
         {
@@ -111,26 +104,15 @@ internal class Stage : UserControl
         }
         _gotFoot = new FootPanel(_line, done, Space.L, spreads: true);
         var heading = framed ? 20 : Space.L;
-        _saidHeading = Heading(_saidLabel, heading);
-        _gotHeading = Heading(_gotLabel, heading);
-        _saidPart = said;
-        var saidFoot = new FootPanel(button, _hintHolder, Space.M, spreads: false);
-        FrameworkElement saidFootSlot = saidFoot;
-        FrameworkElement gotFootSlot = _gotFoot;
-        if (footLast)
-        {
-            saidFootSlot = new Border { Visibility = Visibility.Collapsed };
-            gotFootSlot = new StackPanel { Spacing = Space.M, Children = { _gotFoot, saidFoot } };
-        }
         var sides = new StageSides(framed,
-            _saidHeading,
+            Heading(_saidLabel, heading, framed, Bar(3, 7, Brand.VoiceFillBrush), Bar(3, 14, Brand.VoiceFillBrush), Bar(3, 10, Brand.VoiceFillBrush)),
             _earlierSaid,
             said ?? new Border { Visibility = Visibility.Collapsed },
-            saidFootSlot,
-            _gotHeading,
+            new FootPanel(button, _hintHolder, Space.M, spreads: false),
+            Heading(_gotLabel, heading, false, Bar(2, 16, Brand.CaretBrush)),
             _earlierGot,
             written,
-            gotFootSlot);
+            _gotFoot);
         if (said is null) sides.SaidIsShown = false;
         if (framed)
         {
@@ -169,22 +151,7 @@ internal class Stage : UserControl
         {
             _earlierSaid.Text = value?.Said ?? "";
             _earlierGot.Text = value?.Got ?? "";
-            _hasEarlier = value is not null;
-            Apply();
-        }
-    }
-
-    /// <summary>
-    /// 4.5: the button and its hint alone, the sides' headings and words hidden (a mode's page before anything is tried). Needs
-    /// <c>footLast</c>.
-    /// </summary>
-    public bool OnlyFoot
-    {
-        set
-        {
-            if (_onlyFoot == value) return;
-            _onlyFoot = value;
-            Apply();
+            _earlierSaid.Visibility = _earlierGot.Visibility = Shown(value is not null);
         }
     }
 
@@ -256,14 +223,6 @@ internal class Stage : UserControl
     {
         var running = _state == StageState.Running;
         var line = _line.Text.Length > 0;
-        var full = !_onlyFoot;
-        // What's said alone has no side (SaidIsShown false, said null): its parts stay hidden.
-        var saidShown = full && _saidPart is not null;
-        _saidHeading.Visibility = Shown(saidShown);
-        if (_saidPart is not null) _saidPart.Visibility = Shown(full);
-        _earlierSaid.Visibility = Shown(saidShown && _hasEarlier);
-        _gotHeading.Visibility = _written.Visibility = Shown(full);
-        _earlierGot.Visibility = Shown(full && _hasEarlier);
         _got.Visibility = Shown(_state != StageState.Error);
         _got.Opacity = running ? 0.5 : 1;
         _problemRow.Visibility = Shown(_state == StageState.Error);
@@ -276,19 +235,45 @@ internal class Stage : UserControl
         _ring.IsActive = running;
         _ring.Visibility = Shown(running);
         _line.Visibility = Shown(line);
-        _gotFoot.Visibility = Shown(full && (_state == StageState.Result || (running && line)));
+        _gotFoot.Visibility = Shown(_state == StageState.Result || (running && line));
         _gotFoot.Opacity = running ? 0.5 : 1;
         _gotFoot.IsHitTestVisible = !running;
     }
 
     private static Visibility Shown(bool shown) => shown ? Visibility.Visible : Visibility.Collapsed;
 
-    /// <summary>A side's name, a plain small label.</summary>
-    private static Grid Heading(TextBlock label, double height)
+    /// <summary>A side's mark and name; what's said has a hairline after it (<paramref name="ruled"/>) that runs on to the caret.</summary>
+    private static Grid Heading(TextBlock label, double height, bool ruled, params Rectangle[] bars)
     {
+        var mark = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
+        foreach (var bar in bars) mark.Children.Add(bar);
         label.VerticalAlignment = VerticalAlignment.Center;
-        return new Grid { MinHeight = height, Children = { label } };
+        Grid.SetColumn(label, 1);
+        var heading = new Grid
+        {
+            MinHeight = height, ColumnSpacing = Space.S,
+            ColumnDefinitions =
+            {
+                new ColumnDefinition { Width = GridLength.Auto }, new ColumnDefinition { Width = GridLength.Auto },
+                new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
+            },
+            Children = { mark, label },
+        };
+        if (!ruled) return heading;
+        var rule = new Rectangle
+        {
+            Height = 1, Fill = Sheet.HairlineBrush, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(Space.XS, 0, 0, 0),
+        };
+        Grid.SetColumn(rule, 2);
+        heading.Children.Add(rule);
+        return heading;
     }
+
+    /// <summary>One stroke of the logo: a voice's bar, or the caret.</summary>
+    private static Rectangle Bar(double width, double height, Brush fill) => new()
+    {
+        Width = width, Height = height, RadiusX = width / 2, RadiusY = width / 2, Fill = fill, VerticalAlignment = VerticalAlignment.Center,
+    };
 
     /// <summary>Something to look at: the warning's triangle and the words in full ink.</summary>
     private static Grid Noted(TextBlock text)
@@ -404,7 +389,7 @@ internal class Stage : UserControl
         var button = new Button
         {
             Content = text,
-            // The system's accent button (4.3: no ink re-key in App.xaml).
+            // The app's accent is ink (App.xaml).
             Style = (Style)Application.Current.Resources["AccentButtonStyle"],
             CornerRadius = new CornerRadius(Sheet.ControlRadius),
             MinHeight = Sheet.ControlHeight,
@@ -473,7 +458,8 @@ internal sealed class StageSides : Panel
 
     private double Beside(StageLayout.Sides split)
     {
-        double Width(int index) => index < Rows ? split.Said : split.Got;
+        // The rule after "What you say" runs on to just before the caret.
+        double Width(int index) => index == 0 ? split.Said + StageLayout.Gap - Space.S : index < Rows ? split.Said : split.Got;
         var heights = new double[2 * Rows];
         for (var i = 0; i < heights.Length; i++) heights[i] = Tall(i, Width(i));
         // A row's two parts start on one line, and the next row under the taller of them.

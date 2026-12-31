@@ -14,19 +14,19 @@ namespace OpenTypeless.UI;
 /// </summary>
 internal static class AboutMeText
 {
-    public static string Heading => L("个人信息", "Personal info");
+    public static string Heading => L("关于我", "About me");
 
     /// <summary>Where it's used, under the card and as the link's tooltip once there's a name.</summary>
-    public static string Caption => L("自定义模式和「提问」会用到，整理不会。", "Used by custom modes and Ask, not by clean-up.");
+    public static string Caption => L("你的模式和「提问」会用到这些，整理不会。", "Your modes and Ask use this. Clean-up doesn't.");
 
     public static string Title(AboutMeField field) => field switch
     {
-        AboutMeField.Name => L("名字", "Your name"),
-        AboutMeField.SignOff => L("落款", "Sign-off"),
-        _ => L("工作", "What you do"),
+        AboutMeField.Name => L("你的名字", "Your name"),
+        AboutMeField.SignOff => L("你的落款", "How you sign off"),
+        _ => L("你的工作", "What you do"),
     };
 
-    /// <summary>An example of the field, as its tooltip (4.6.1: was the empty field's prompt; Words keeps one "e.g." a screen).</summary>
+    /// <summary>An example in the empty field; the name needs none.</summary>
     public static string Example(AboutMeField field) => field switch
     {
         AboutMeField.SignOff => L("例如：祝好，小林", "For example: Best, Sam"),
@@ -44,12 +44,12 @@ internal static class AboutMeText
         void Say()
         {
             var signs = settings.AboutMe.Signs;
-            var title = signs ? Heading : L("填写名字", "Add a name");
+            var title = signs ? Heading : L("填写你的名字", "Add your name");
             ((TextBlock)link.Content).Text = title + " ›";
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(link, title);
             ToolTipService.SetToolTip(link, signs ? Caption
-                : L("落款需要名字。自定义模式和「提问」会用到，整理不会。",
-                    "A sign-off needs a name. Used by custom modes and Ask, not by clean-up."));
+                : L("落款需要你的名字。你的模式和「提问」会用到，整理不会。",
+                    "A sign-off needs your name. Your modes and Ask use it, clean-up doesn't."));
         }
         Say();
         // Back from the card, where the name may have been typed.
@@ -88,8 +88,7 @@ internal sealed class AboutMeCard
         // The work before the sign-off, whose field is the tallest.
         foreach (var field in new[] { AboutMeField.Name, AboutMeField.Work, AboutMeField.SignOff }) AddRow(form, field);
         var caption = Ui.Text(AboutMeText.Caption, TextRole.Detail, Sheet.SecondaryBrush, wrap: true);
-        // 4.4: no "Personal info" over the fields: the section over the card says Personal.
-        Part = new CardPart(AboutMeText.Heading, new StackPanel { Spacing = Space.S, Children = { form, caption } }, headless: true);
+        Part = new CardPart(AboutMeText.Heading, new StackPanel { Spacing = Space.S, Children = { form, caption } });
         Part.Loaded += (_, _) =>
         {
             _settings.PropertyChanged -= OnSettingsChanged;
@@ -130,8 +129,8 @@ internal sealed class AboutMeCard
             AcceptsReturn = signOff,
             TextWrapping = signOff ? TextWrapping.Wrap : TextWrapping.NoWrap,
             Text = Kept(field),
+            PlaceholderText = AboutMeText.Example(field),
         };
-        if (AboutMeText.Example(field) is { Length: > 0 } example) ToolTipService.SetToolTip(box, example);
         _boxes[field] = box;
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(box, title);
         LandingRow.Set(box, title);

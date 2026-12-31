@@ -97,7 +97,7 @@ internal sealed class ModeEditor : UserControl
         _name = new TextBox
         {
             Text = draft?.Name ?? mode.Name,
-            FontSize = Ui.SizeOf(TextRole.PageTitle),
+            FontSize = Ui.SizeOf(TextRole.Title2),
             FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
             Foreground = Sheet.PrimaryBrush,
             BorderThickness = new Thickness(0),
@@ -112,7 +112,7 @@ internal sealed class ModeEditor : UserControl
         Stage.Bare(_name, Sheet.Primary);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_name, L("名称", "Name"));
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(_name, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
-        ToolTipService.SetToolTip(_name, L("点按改名", "Click to rename"));
+        ToolTipService.SetToolTip(_name, L("点一下改名", "Click to rename"));
         _nameCount.VerticalAlignment = VerticalAlignment.Center;
         _instruction = new TextBox
         {
@@ -259,7 +259,7 @@ internal sealed class ModeEditor : UserControl
             : _settings.ModeDigits && ModeDigits.DigitFor(Id, _settings.CustomModes) is { } digit
                 ? L($"按住 {hold} 说话时按 {digit}，这一段就按这个模式写。", $"Hold {hold} and speak, press {digit}, and the text is written this way.")
             : own is not null ? L($"按住 {own} 说话，松开后按这个模式写好并插入。", $"Hold {own} and speak; let go, and the text goes in, written this way.")
-            : L("设置一个按键，或选择使用它的应用。", "Set a key, or an app that uses it.");
+            : L("给它一个按键，或者选一个用它的应用。", "Give it a key, or an app that uses it.");
     }
 
     /// <summary>
@@ -273,8 +273,7 @@ internal sealed class ModeEditor : UserControl
         _digitKeys.Visibility = place is null ? Visibility.Collapsed : Visibility.Visible;
         if (place is not { } digit) return;
         var caps = _settings.Hotkey.DigitCaps(digit);
-        // 4.5: the keys as text in one field, no key caps.
-        if (!_digitCaps.SequenceEqual(caps)) _digitKeys.Child = ShortcutPage.KeysField(_digitCaps = caps);
+        if (!_digitCaps.SequenceEqual(caps)) _digitKeys.Child = new Chord(_digitCaps = caps);
         _digitCard.Help = DigitHelp(string.Join(" + ", caps));
         if (_digits.IsOn != _settings.ModeDigits) _digits.IsOn = _settings.ModeDigits;
         _digitKeys.Opacity = _settings.ModeDigits ? 1 : 0.5;
@@ -282,8 +281,8 @@ internal sealed class ModeEditor : UserControl
 
     /// <summary>The "While you speak" row's help (WO-207): what the digit does, and whose switch it is. As macOS' <c>CustomModeText.digitHelp</c>.</summary>
     private static string DigitHelp(string keys) =>
-        L($"开始说话后按 {keys}：已经说的部分也算在内，整段听写按这个模式完成。按 0 回到普通听写。这个开关对所有自定义模式生效；关闭后，数字键交给最前面的应用。",
-          $"Start speaking, then press {keys}: what was said already counts, and the whole dictation is finished in this mode. With 0 for the number it's plain dictation again. The switch is for all custom modes; off, the numbers stay with the app in front.");
+        L($"开始说话后按 {keys}：已经说的话也算，整段听写都按这个模式完成。把数字换成 0，就回到普通听写。这个开关对你的所有模式生效；关掉后，数字键仍归前面的应用。",
+          $"Start speaking, then press {keys}: what you said already counts, and the whole dictation is finished in this mode. With 0 for the number it's plain dictation again. The switch is for all your modes; off, the numbers stay with the app in front.");
 
     /// <summary>
     /// The sync folder brought another computer's edit (WO-199): a box that shows what was kept shows it, and one that's
@@ -400,9 +399,7 @@ internal sealed class ModeEditor : UserControl
         return new Border
         {
             Background = Sheet.ControlFillBrush,
-            BorderBrush = Sheet.PanelBorderBrush,
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(Radius.Tile),
+            CornerRadius = new CornerRadius(Sheet.ControlHeight / 2),
             Height = Sheet.ControlHeight,
             Padding = new Thickness(Space.M, 0, Space.S, 0),
             Child = content,
@@ -436,7 +433,7 @@ internal sealed class ModeEditor : UserControl
             menu.Items.Clear();
             foreach (var app in ModeApps.Candidates(Id, _settings.AppProfiles, _settings.CustomModes))
             {
-                var item = new MenuFlyoutItem { Text = app.Now is { } now ? L($"{app.Name}（现在是「{now}」）", $"{app.Name} (now {now})") : app.Name };
+                var item = new MenuFlyoutItem { Text = app.Now is { } now ? L($"{app.Name} · 现在是「{now}」", $"{app.Name} · now {now}") : app.Name };
                 item.Click += (_, _) => Apply(ModeApps.Adding(Id, app.Id, _settings.AppProfiles));
                 menu.Items.Add(item);
             }

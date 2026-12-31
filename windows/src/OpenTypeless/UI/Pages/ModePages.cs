@@ -18,7 +18,7 @@ namespace OpenTypeless.UI;
 internal static class ModePage
 {
     /// <summary>The name of the last card.</summary>
-    public static string Runs => L("运行方式", "How it runs");
+    public static string Runs => L("怎么运行", "How it runs");
 
     /// <summary>The height of the pane's first line, whose name stands on the list's title's.</summary>
     public const double HeadHeight = 36;
@@ -61,12 +61,10 @@ internal static class ModePage
     /// <summary>A built-in mode's name, or Keys, with its "?".</summary>
     public static Grid Name(string title, string? help)
     {
-        var name = Ui.Text(title, TextRole.PageTitle, Sheet.PrimaryBrush);
+        var name = Ui.Text(title, TextRole.Title2, Sheet.PrimaryBrush);
         name.VerticalAlignment = VerticalAlignment.Center;
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(name, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
-        // 4.5: the explanation as the name's tooltip, not a "?".
-        if (help is not null) ToolTipService.SetToolTip(name, help);
-        return TextRow.Before(name, null, Space.S);
+        return TextRow.Before(name, help is null ? null : new HelpTip(help, title) { VerticalAlignment = VerticalAlignment.Center }, Space.S);
     }
 
     /// <summary>The mode's switch beside its name; its track ends where the cards do.</summary>
@@ -178,7 +176,7 @@ internal abstract class BuiltInPage : UserControl
     protected void ShowModel(bool isAsked = true)
     {
         var provider = Settings.PolishProvider;
-        _model.Subtitle = isAsked ? ModelsPage.ShortName(Settings.PolishModel, provider) + L("（", " (") + provider.DisplayName() + L("）", ")")
+        _model.Subtitle = isAsked ? $"{ModelsPage.ShortName(Settings.PolishModel, provider)} · {provider.DisplayName()}"
             : L("关闭整理时不使用", "Not used while clean-up is off");
     }
 
@@ -273,11 +271,9 @@ internal sealed class DictatePage : BuiltInPage
         Trial.KeepRoomFor(PolishStrengths.All.Select(StrengthText.Result));
         var strength = new CardSection { Title = UiLines.StrengthTitle, Help = StrengthText.Help };
         strength.Body.Add(new LandingBlock(_strength, UiLines.StrengthTitle));
-        // Round 10: one control and its line need no panel.
-        strength.DropPanel();
         Runs.Add(KeyRow(ShortcutPage.DictationKeyHelp));
         Runs.Add(ModelRow);
-        var style = Sheet.Link(L("偏好与风格", "Preferences and style") + " ›", () => Window.Navigate(SettingsPage.You));
+        var style = Sheet.Link(L("你的偏好和风格", "Your preferences and style") + " ›", () => Window.Navigate(SettingsPage.You));
         style.HorizontalAlignment = HorizontalAlignment.Left;
         Runs.Add(new Grid { MinHeight = Sheet.RowMinHeight, Children = { style } }, wide: true);
         Build(null, null, strength);
@@ -352,11 +348,11 @@ internal sealed class AskPage : BuiltInPage
             : L("设一个按键，按住它说出问题，答案显示在胶囊上方。", "Set a key, hold it and ask a question; the answer shows above the capsule.");
         ShowModel();
         var about = Settings.AboutMe;
-        var who = string.Join(ListLine.ItemSeparator, new[] { about.Name, about.Work }.Where(text => text.Length > 0));
+        var who = string.Join(" · ", new[] { about.Name, about.Work }.Where(text => text.Length > 0));
         var link = Sheet.Link("", () => Window.Land(AboutMeText.Anchor));
         // As much of it as there's room for in half a card.
         var value = TrimAudit.Expected((TextBlock)link.Content);
-        value.Text = (who.Length > 0 ? who : about.Signs ? L("已填写", "Filled in") : L("填写名字", "Add a name")) + " ›";
+        value.Text = (who.Length > 0 ? who : about.Signs ? L("已填写", "Filled in") : L("填写你的名字", "Add your name")) + " ›";
         value.MaxLines = 1;
         value.MaxWidth = 160;
         value.TextTrimming = TextTrimming.CharacterEllipsis;
@@ -374,7 +370,7 @@ internal sealed class AskPage : BuiltInPage
                 isKept: Settings.HistoryRetention != HistoryRetention.None);
         if (_shown is { } shown && shown.SequenceEqual(entries)) return;
         _shown = entries;
-        _asked.Title = entries.Count > 0 ? L("最近的提问", "Recent questions") : L("示例问题", "Example questions");
+        _asked.Title = entries.Count > 0 ? L("最近问过", "Asked lately") : L("可以这样问", "What to ask");
         foreach (var row in _askedRows) _asked.Body.Remove(row);
         _askedRows.Clear();
         for (var i = 0; i < entries.Count; i++) _askedRows.Add(Question(entries[i], Stamp(entries[i], i)));
@@ -482,10 +478,10 @@ internal sealed class EditPage : BuiltInPage
     {
         if (_on.IsOn != Settings.CommandModeEnabled) _on.IsOn = Settings.CommandModeEnabled;
         Show(_chord, Settings.CommandChord);
-        _chordRow.Subtitle = Settings.CommandChordClashes ? L("和「翻译」的切换键相同，请换一个", "Translate uses this key. Pick another") : null;
+        _chordRow.Subtitle = Settings.CommandChordClashes ? L("和「翻译」的切换键相同，请换一个", "Translate uses this key too — pick another") : null;
         var hold = Settings.Hotkey.DisplayName;
         var key = Settings.CommandChord.Label();
-        Use.Text = L($"选中文字，按住 {hold} 再按 {key}，说出怎么改。", $"Select text, hold {hold}, press {key}, and say how to change it.");
+        Use.Text = L($"选中文字，按住 {hold} 再按一下 {key}，说出怎么改。", $"Select text, hold {hold}, press {key}, and say how to change it.");
         ShowModel();
     }
 }
@@ -530,7 +526,7 @@ internal sealed class TranslatePage : BuiltInPage
         _languages.Update();
         var hold = Settings.Hotkey.DisplayName;
         var key = Settings.TranslationChord.Label();
-        Use.Text = L($"按住 {hold} 再按 {key}，然后说话，插入的是译文。", $"Hold {hold}, press {key}, and speak; the translation goes in.");
+        Use.Text = L($"按住 {hold} 再按一下 {key}，然后说话；插入的是翻译。", $"Hold {hold}, press {key}, and speak; the translation goes in.");
         ShowSample();
         ShowModel();
     }

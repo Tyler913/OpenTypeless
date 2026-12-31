@@ -16,8 +16,6 @@ struct AppsPage: View {
     @State private var expanded: String?
     /// Undo for the removed profiles (WO-68, WO-78), in the foot of the list. It outlives the page (`UndoFootModel`).
     @ObservedObject private var undo = UndoFootModel.apps
-    /// The website field is open at the list's top (the header's + menu, Add website…).
-    @State private var addingWebsite = false
 
     /// A landing on this page (a search's result): one on a row that is folded away opens it (`openForLanding`).
     @Environment(\.settingsLanding) private var landing
@@ -30,30 +28,21 @@ struct AppsPage: View {
         // The snapshots show the first sample profile opened, but for `apps-closed-<lang>.png`: the page as it opens.
         _expanded = State(initialValue: UISnapshots.active ? settings.appProfiles.first?.id : nil)
         if UISnapshots.appsClosed { _expanded = State(initialValue: nil) }
-        // `apps-website-error-<lang>.png`: the website field open with what was typed.
-        _addingWebsite = State(initialValue: UISnapshots.websiteTyped != nil)
     }
 
     var body: some View {
         PageScaffold(page: .apps,
-                     help: L("为应用添加配置后，在其中听写时使用这里的设置，比如在 Slack 里插入后直接发送，在邮件里用更正式的语气。其他应用使用默认设置。",
-                             "Add an app to give it its own settings: send messages right away in Slack, say, or a more formal tone in an email app. Other apps use the defaults.")
-                         + "\n\n" + L("开始录音时位于最前面的应用决定使用哪个配置，录音中途切换应用不影响。设为「默认」的项目使用默认设置。",
+                     help: L("给一个应用添加配置后，在它里面听写时就用这里的设置，比如在 Slack 里说完直接发送，在邮件里用更正式的语气。其他应用照常使用你平时的设置。",
+                             "Add an app to give it its own settings: send messages right away in Slack, say, or a more formal tone in your email app. Everywhere else your usual settings apply.")
+                         + "\n\n" + L("开始录音时在最前面的应用决定用哪个配置，松开按键前换到别的应用也不变。配置里设为「默认」的项目跟随你平时的设置。",
                                        "The app in front when you start recording decides which profile is used, even if you switch apps before you finish. Whatever a profile leaves on Default follows your usual settings."),
                      wide: true) {
             // 3.0: two columns on a wide window, your apps on the left, the recommended settings on the right.
             SheetColumns {
-                // Round 10: adding is one + menu on the title's line (as Words' Import and Export), not rows in the list.
-                CardSection(title: Self.profilesTitle, accessory: AnyView(addMenu)) {
-                    if addingWebsite {
-                        WebsiteField(isOpen: $addingWebsite) { addWebsite(host: $0) }
-                    } else if settings.appProfiles.isEmpty {
-                        Text(L("还没有应用配置", "No app profiles yet"))
-                            .textStyle(.detail)
-                            .foregroundStyle(Sheet.secondary)
-                            .padding(.vertical, RowMetrics.sheetVerticalPadding)
-                            .frame(maxWidth: .infinity, minHeight: RowMetrics.sheetMinHeight, alignment: .leading)
-                    }
+                CardSection(title: Self.profilesTitle) {
+                    AddAppRow { AppChooser.show(taken: settings.appProfiles) { add(bundleID: $0, name: $1) } }
+                    CardDivider()
+                    AddWebsiteRow { addWebsite(host: $0) }
                     // WO-51: the apps in a list that scrolls inside the panel past a few rows, with room for one open and
                     // a search field over it once there are enough, so forty apps don't run the column down the page.
                     BoundedList(items: settings.appProfiles, searchPrompt: L("搜索应用", "Search apps"),
@@ -79,31 +68,6 @@ struct AppsPage: View {
         .undoFootKeys(undo)
         .onAppear { openForLanding() }
         .onChange(of: landing?.serial) { openForLanding() }
-    }
-
-    /// Add app (the running apps, or the Applications folder) and Add website (a field at the list's top).
-    private var addMenu: some View {
-        Menu {
-            Button(L("添加应用…", "Add app…")) {
-                // The chooser is a menu of its own: it opens once this one has closed.
-                DispatchQueue.main.async {
-                    AppChooser.show(taken: settings.appProfiles) { add(bundleID: $0, name: $1) }
-                }
-            }
-            .help(L("为单个应用单独设置，比如在 Slack 里插入后直接发送", "Give an app its own settings, like sending right away in Slack"))
-            Button(L("添加网站…", "Add website…")) {
-                withAnimation(Motion.reduced ? nil : Motion.quick) { addingWebsite = true }
-            }
-            .help(L("为单个网站单独设置，比如在 Gmail 里用更正式的语气", "Give a website its own settings, like a formal tone in Gmail"))
-        } label: {
-            Text(L("添加", "Add"))
-        }
-        .menuStyle(.button)
-        .buttonStyle(SheetLinkButtonStyle(glyph: "chevron.down", leading: "plus"))
-        .menuIndicator(.hidden)
-        .fixedSize()
-        .help(L("添加应用或网站", "Add an app or a website"))
-        .accessibilityLabel(L("添加应用或网站", "Add an app or a website"))
     }
 
     /// WO-173: a landing on a row of "Clean-up and layout" (search: "layout", "strength") opens an app to show it in: the
@@ -191,8 +155,8 @@ enum AppChooser {
 }
 
 private enum AppRowMetrics {
-    /// An app's icon in its row (round 10: 16, as Finder's list shows one; was 24).
-    static let iconSide: CGFloat = 16
+    /// An app's icon in its row, and the add row's "+" in the same place, so the names line up under it.
+    static let iconSide: CGFloat = 24
 }
 
 /// A row of the list that is a button (round 11): no fill until the pointer is over it, then the control's hover fill
@@ -213,30 +177,105 @@ private struct RowHover: ViewModifier {
     }
 }
 
-/// Add website's field (WO-209), at the list's top while it's open: "mail.google.com" or a pasted address; what is wrong
-/// with one is said under it, and nothing is added. Return adds, Esc closes. What the app asks a browser for and what it
-/// keeps is the field's tooltip (round 10: was a "?").
-private struct WebsiteField: View {
-    @Binding var isOpen: Bool
+/// The first row of "App profiles": a "+" where the apps' icons stand, "Add app" and what it's for. It opens a menu (the
+/// running apps, and the Applications folder) but has no chevron: on this list ⌄ and › mean an app's settings open and
+/// closed (round-11a judge), so the "+" is its only cue.
+private struct AddAppRow: View {
+    let add: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: add) {
+            AddRowLabel(title: L("添加应用", "Add app"),
+                        line: L("让某个应用用自己的设置，比如在 Slack 里说完直接发送", "Give an app its own settings, like sending right away in Slack"),
+                        hovering: hovering)
+                .modifier(RowHover(hovering: hovering))
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .accessibilityLabel(L("添加应用", "Add app"))
+    }
+}
+
+/// What the two adding rows show: a "+" where the apps' icons stand, the title and what it's for.
+private struct AddRowLabel: View {
+    let title: String
+    let line: String
+    let hovering: Bool
+
+    var body: some View {
+        HStack(spacing: Space.m) {
+            Image(systemName: "plus")
+                .font(.icon(IconSize.regular, weight: .medium))
+                .foregroundStyle(hovering ? Sheet.primary : Sheet.secondary)
+                .frame(width: AppRowMetrics.iconSide, height: AppRowMetrics.iconSide)
+                .background(RoundedRectangle(cornerRadius: Radius.tile, style: .continuous).fill(Sheet.controlFill))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(title)
+                    .textStyle(.body)
+                    .foregroundStyle(Sheet.primary)
+                Text(line)
+                    .textStyle(.detail)
+                    .foregroundStyle(Sheet.secondary)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .fitProbe(line, .detail)
+            }
+            Spacer(minLength: Space.l)
+        }
+        .padding(.vertical, RowMetrics.sheetVerticalPadding)
+        .frame(maxWidth: .infinity, minHeight: RowMetrics.sheetMinHeight, alignment: .leading)
+    }
+}
+
+/// The second row (WO-209): "Add website", with a "?" at its end that says what the app asks a browser for and what it
+/// keeps. A click folds one field open under it, which takes "mail.google.com" or a pasted address; what is wrong with one
+/// is said under the field, and nothing is added. Return adds, Esc closes.
+private struct AddWebsiteRow: View {
     /// Told the host, as `WebSite.parse` gives it.
     let add: (String) -> Void
+    @State private var isOpen: Bool
     @State private var address: String
     @State private var problem: WebSite.Problem?
+    @State private var hovering = false
     @FocusState private var focused: Bool
 
-    init(isOpen: Binding<Bool>, add: @escaping (String) -> Void) {
-        _isOpen = isOpen
+    init(add: @escaping (String) -> Void) {
         self.add = add
         // `apps-website-error-<lang>.png`: the field with something no website is called, and what it says about it.
         let typed = UISnapshots.websiteTyped
+        _isOpen = State(initialValue: typed != nil)
         _address = State(initialValue: typed ?? "")
         _problem = State(initialValue: typed.flatMap(Self.problem(in:)))
     }
 
     var body: some View {
-        field
-            .padding(.vertical, Space.s)
-            .transition(.opacity)
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 0) {
+                Button(action: toggle) {
+                    AddRowLabel(title: Self.title,
+                                line: L("让某个网站用自己的设置，比如在 Gmail 里用更正式的语气", "Give a website its own settings, like a formal tone in Gmail"),
+                                hovering: hovering)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Self.title)
+                .accessibilityValue(isOpen ? L("已展开", "Expanded") : L("已收起", "Collapsed"))
+                // In the box the rows' chevrons have, so it stands in their column.
+                HelpTip(text: Self.helpText, topic: Self.title)
+                    .frame(width: IconSize.medium, height: IconSize.medium)
+            }
+            .modifier(RowHover(hovering: hovering))
+            .onHover { hovering = $0 }
+            if isOpen {
+                field
+                    .padding(.leading, AppRowMetrics.iconSide + Space.m)
+                    .padding(.top, Space.xs)
+                    .padding(.bottom, Space.s)
+                    .transition(.opacity)
+            }
+        }
     }
 
     private var field: some View {
@@ -245,7 +284,6 @@ private struct WebsiteField: View {
                 TextField("", text: $address)
                     .fieldPrompt("mail.google.com", isEmpty: address.isEmpty)
                     .sheetField()
-                    .help(Self.helpText)
                     .focused($focused)
                     .onSubmit(submit)
                     .accessibilityLabel(L("网址", "Website address"))
@@ -253,8 +291,6 @@ private struct WebsiteField: View {
                 Button(L("添加", "Add"), action: submit)
                     .buttonStyle(SheetButtonStyle(prominent: true))
                     .disabled(isBlank)
-                Button(L("取消", "Cancel"), action: close)
-                    .buttonStyle(SheetButtonStyle())
             }
             if let problem {
                 Text(Self.message(problem))
@@ -271,8 +307,10 @@ private struct WebsiteField: View {
         }
     }
 
+    private static var title: String { L("添加网站", "Add website") }
+
     /// What is read, when, and what becomes of it, in two sentences.
-    static var helpText: String {
+    private static var helpText: String {
         L("只要这里有网站，开始录音时，以及替你发送之前，会向最前面的浏览器要当前网页的地址，只取网站名（如 mail.google.com）用于这一次听写，无痕窗口也一样。它不写进日志和历史记录，也不会发送；浏览器不给地址时，就用浏览器自己的设置。",
           "While you have a website here, the app asks the browser in front for its page's address as a recording starts, and again before it sends the text for you, and keeps only the site's name (mail.google.com) for that one dictation, in a private window too. It's never logged, kept in History or sent; a browser that doesn't give it uses its own settings.")
     }
@@ -308,6 +346,10 @@ private struct WebsiteField: View {
         }
     }
 
+    private func toggle() {
+        if isOpen { close() } else { withAnimation(Motion.reduced ? nil : Motion.quick) { isOpen = true } }
+    }
+
     /// Closes the field and forgets what was typed.
     private func close() {
         withAnimation(Motion.reduced ? nil : Motion.quick) { isOpen = false }
@@ -316,7 +358,7 @@ private struct WebsiteField: View {
     }
 }
 
-/// An app's row: its real icon at 16 (its letter on a hue from its name until the icon is found, or when there's none;
+/// An app's row: its real icon at 24 (its monogram on a hue from its name until the icon is found, or when there's none;
 /// a website's globe, WO-209, whose own icon would have to be fetched), its name, and what its profile changes on up to two lines in the secondary colour; a chevron at the end that turns down while
 /// its settings are open under it. Clicking it opens or closes them.
 private struct AppProfileRow: View {
@@ -337,24 +379,27 @@ private struct AppProfileRow: View {
                     } else if let icon {
                         Image(nsImage: icon).resizable().frame(width: AppRowMetrics.iconSide, height: AppRowMetrics.iconSide)
                     } else {
-                        // 4.8: a generic app mark until (or unless) the real icon is found; a 9 pt letter read as a glitch.
-                        GlyphMark(symbol: "app", size: AppRowMetrics.iconSide)
+                        Monogram(letters: Monogram.letters(profile.name), hue: Monogram.hue(for: profile.name),
+                                 size: AppRowMetrics.iconSide)
                     }
                 }
                 .accessibilityHidden(true)
-                Text(profile.name)
-                    .textStyle(.body)
-                    .foregroundStyle(Sheet.primary)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                    .layoutPriority(1)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(profile.name)
+                        .textStyle(.body)
+                        .foregroundStyle(Sheet.primary)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                    // Up to two lines (round 13c SF-10: "Bereinigung: Normal · English · Eigene Vorlieben für…" was cut).
+                    Text(AppProfileFold.summary(profile, modes: modes))
+                        .textStyle(.detail)
+                        .foregroundStyle(Sheet.secondary)
+                        .lineLimit(2)
+                        .truncationMode(.tail)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .fitProbe(AppProfileFold.summary(profile, modes: modes), .detail)
+                }
                 Spacer(minLength: Space.l)
-                // 4.4: what's set, on the right in one line (was a second line under the name); whole in VoiceOver's hint.
-                Text(AppProfileFold.summary(profile, modes: modes))
-                    .textStyle(.detail)
-                    .foregroundStyle(Sheet.secondary)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
                 Image(systemName: "chevron.right")
                     .font(.icon(IconSize.small, weight: .semibold))
                     .foregroundStyle(Sheet.secondary)
@@ -422,10 +467,12 @@ private enum AppIcons {
         let text = AppMonogram.letter(name)
         let image = NSImage(size: NSSize(width: 16, height: 16), flipped: false) { rect in
             let letter = text as NSString
-            // The letter alone, as the card's rows show it (4.4b: no tile).
+            // Radius 7 on 28 pt, scaled to 16.
+            NSColor.labelColor.withAlphaComponent(0.08).setFill()
+            NSBezierPath(roundedRect: rect, xRadius: 4, yRadius: 4).fill()
             let attributes: [NSAttributedString.Key: Any] = [
                 .font: NSFont.systemFont(ofSize: NSFont.smallSystemFontSize, weight: .semibold),
-                .foregroundColor: NSColor.secondaryLabelColor,
+                .foregroundColor: NSColor.labelColor,
             ]
             let size = letter.size(withAttributes: attributes)
             letter.draw(at: NSPoint(x: rect.midX - size.width / 2, y: rect.midY - size.height / 2), withAttributes: attributes)
@@ -489,10 +536,14 @@ struct AppMonogram: View {
     let name: String
 
     var body: some View {
-        Text(Self.letter(name))
-            .textStyle(.headline)
-            .foregroundStyle(Sheet.secondary)
+        RoundedRectangle(cornerRadius: Radius.tile, style: .continuous)
+            .fill(Brand.tile)
             .frame(width: RowMetrics.iconSide, height: RowMetrics.iconSide)
+            .overlay {
+                Text(Self.letter(name))
+                    .textStyle(.headline)
+                    .foregroundStyle(.primary)
+            }
             .accessibilityHidden(true)
     }
 
@@ -630,14 +681,9 @@ private struct AppProfileFold: View {
     /// "Clean-up and layout ›" (WO-173): the strength and the layout in words while it's closed. A click anywhere on it
     /// opens the two rows.
     private var cleanUpLine: some View {
-        let line = Self.cleanUpLine(current, settings: settings)
-        let summary = Self.lineSummary(line, site: isSite)
-        // 4.4: the strength and the layout on the right, one line; under a mode that runs, the fallback stays a line under.
-        return FoldRow(title: L("整理与排版", "Clean-up and layout"), summary: summary, showsSummary: line.mode != nil,
-                       isOpen: $lineOpen) {
-            if !lineOpen && line.mode == nil {
-                Text(summary).textStyle(.detail).foregroundStyle(Sheet.secondary).lineLimit(1)
-            }
+        FoldRow(title: L("整理与排版", "Clean-up and layout"),
+                summary: Self.lineSummary(Self.cleanUpLine(current, settings: settings), site: isSite), isOpen: $lineOpen) {
+            EmptyView()
         }
         .contentShape(Rectangle())
         .onTapGesture { withAnimation(Motion.reduced ? nil : Motion.quick) { lineOpen.toggle() } }
@@ -655,7 +701,7 @@ private struct AppProfileFold: View {
         if line.namesLayout {
             parts.append(line.layout.map(layoutName) ?? (site ? layoutName(.natural) : L("跟随应用", "as the app does")))
         }
-        let said = parts.joined(separator: ListLine.itemSeparator)
+        let said = parts.joined(separator: " · ")
         guard let mode = line.mode else { return said }
         return L("“\(mode.name)”无法运行时：\(said)", "If “\(mode.name)” can't run: \(said)")
     }
@@ -690,19 +736,18 @@ private struct AppProfileFold: View {
         .opacity(cleansUp ? 1 : 0.5)
     }
 
-    /// The app's own preferences: the title, its help as its tooltip, and a field of a few lines under it. They go with the clean-up
+    /// The app's own preferences: the title with its "?", and a field of a few lines under it. They go with the clean-up
     /// and, since WO-141, with the mode that runs here, so the title names neither.
     private var preferences: some View {
         VStack(alignment: .leading, spacing: Space.s) {
-            // Round 10: the help, with its examples, is the title's tooltip (was a "?").
-            Text(preferencesTitle)
-                .textStyle(.body)
-                .foregroundStyle(Sheet.primary)
-                .help(preferencesHelp)
-                .accessibilityHint(preferencesHelp)
+            HStack(spacing: Space.xs) {
+                Text(preferencesTitle)
+                    .textStyle(.body)
+                    .foregroundStyle(Sheet.primary)
+                HelpTip(text: preferencesHelp, topic: preferencesTitle)
+            }
             // Style's field (`NoteEditor`), so both pages set the text at one inset and show no scroller until it overflows.
-            // 4.7: no "e.g." inside it (one too many across the app); the title's tooltip has the examples.
-            NoteEditor(text: binding(\.instructions), placeholder: "",
+            NoteEditor(text: binding(\.instructions), placeholder: L("例如：「语气正式一些」", "e.g. “Use a more formal tone”"),
                        height: AppFoldMetrics.preferencesHeight, fitLines: AppFoldMetrics.preferencesLines)
                 .accessibilityLabel(preferencesTitle)
         }
@@ -725,8 +770,7 @@ private struct AppProfileFold: View {
                 Text(L("移除", "Remove")).textStyle(.detail)
             }
             .buttonStyle(.plain)
-            // 4.3: secondary, not red; Remove has Undo (WO-68).
-            .foregroundStyle(Sheet.secondary)
+            .foregroundStyle(.red)
             .frame(minHeight: Sheet.controlHeight)
             .contentShape(Rectangle())
         }
@@ -781,10 +825,10 @@ private struct AppProfileFold: View {
 
     private var modeHelp: String {
         guard !isSite else {
-            return L("在这个网站上听写键使用的模式。选择自定义模式时，原话按其指令改写；模式删除或关闭后照常整理。",
+            return L("在这个网站上按听写键时用哪个模式。选你的模式后，说的话按它的说明改写；模式删除或关闭后，照常整理。",
                      "What the dictation key does on this website. With one of your modes, what you say is rewritten as its instruction asks; if the mode is deleted or off, it's cleaned up as usual.")
         }
-        return L("在这个应用里听写键使用的模式。选择自定义模式时，原话按其指令改写；模式删除或关闭后照常整理。",
+        return L("在这个应用里按听写键时用哪个模式。选你的模式后，说的话按它的说明改写；模式删除或关闭后，照常整理。",
                  "What the dictation key does in this app. With one of your modes, what you say is rewritten as its instruction asks; if the mode is deleted or off, it's cleaned up as usual.")
     }
 
@@ -808,11 +852,11 @@ private struct AppProfileFold: View {
 
     private var preferencesHelp: String {
         guard !isSite else {
-            return L("仅对这个网站生效：整理时加在「词汇 › 个人」的整理偏好之后；在这里运行自定义模式时也一并交给模式（以模式的指令为准）。例如：「语气正式一些」「落款写 Sam」。",
-                     "On this website only. They're added after the clean-up preferences under Personal in Words, and go with a custom mode when one runs here (its instruction wins). e.g. “Use a more formal tone”, “Sign off as Sam”.")
+            return L("只在这个网站上生效：整理时加在「词汇 › 你」里的整理偏好之后，在这里用你的模式时也交给模式（模式的说明优先）。例如：「语气正式一些」「落款写 Sam」。",
+                     "On this website only. They're added after your clean-up preferences under You in Words, and go with your mode when one runs here (its instruction wins). e.g. “Use a more formal tone”, “Sign off as Sam”.")
         }
-        return L("仅对这个应用生效：整理时加在「词汇 › 个人」的整理偏好之后；在这里运行自定义模式时也一并交给模式（以模式的指令为准）。例如：「语气正式一些」「落款写 Sam」。",
-                 "In this app only. They're added after the clean-up preferences under Personal in Words, and go with a custom mode when one runs here (its instruction wins). e.g. “Use a more formal tone”, “Sign off as Sam”.")
+        return L("只在这个应用里生效：整理时加在「词汇 › 你」里的整理偏好之后，在这里用你的模式时也交给模式（模式的说明优先）。例如：「语气正式一些」「落款写 Sam」。",
+                 "In this app only. They're added after your clean-up preferences under You in Words, and go with your mode when one runs here (its instruction wins). e.g. “Use a more formal tone”, “Sign off as Sam”.")
     }
 
     /// The caption of the strength and the layout under a mode that runs (WO-141): they're for when it can't. nil without.
@@ -843,7 +887,7 @@ private struct AppProfileFold: View {
             case .preferences: return L("自定义偏好", "Own preferences")
             }
         }
-        return parts.isEmpty ? L("全部使用默认设置", "Uses the defaults") : parts.joined(separator: ListLine.itemSeparator)
+        return parts.isEmpty ? L("全部跟随你平时的设置", "Uses your usual settings") : parts.joined(separator: " · ")
     }
 
     /// The strength this app gets when its profile leaves it on Default: the one recommended for it while the recommended
@@ -940,7 +984,7 @@ private struct RecommendedAppsSection: View {
         CardSection(title: L("推荐设置", "Recommended settings")) {
             // The rows under it say what each kind gets, so the switch needs no line of its own (WO-34).
             CardRow(icon: "slider.horizontal.3", title: L("常用应用的推荐设置", "Recommended settings for common apps"),
-                    help: L("下面这些常用应用使用推荐的整理强度。只改整理强度，不自动回车，不改说话语言；文字整理关闭时不起作用。应用自己的配置里设了整理强度时，以配置为准。",
+                    help: L("下面这些常用应用自动用推荐的整理强度。只改整理强度，不会自动回车，也不改说话语言；文字整理关闭时不起作用。给某个应用添加配置并设了整理强度，就按你的配置来。",
                             "These common apps get the recommended clean-up strength. Only the strength changes, never Return or the spoken language, and nothing while clean-up is off. An app's own profile with a strength set wins."),
                     isOn: $settings.recommendedAppSettings)
             ForEach(AppCategory.allCases) { kind in

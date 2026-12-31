@@ -98,7 +98,7 @@
       "name": "A French title found with a keyboard's straight apostrophe",
       "query": "style d'ecriture",
       "language": "fr",
-      "first": "words/you/Writing style/Learn writing style",
+      "first": "words/you/Writing style/Learn my writing style",
       "count": 2
     },
     {
@@ -349,7 +349,7 @@
       "name": "Learn my style lands on Style, where it's set (WO-169)",
       "query": "learn my style",
       "language": "en",
-      "first": "words/you/Writing style/Learn writing style",
+      "first": "words/you/Writing style/Learn my writing style",
       "count": 1
     },
     {
@@ -441,14 +441,14 @@
       "name": "Try it is on Dictate's page (WO-194)",
       "query": "try it",
       "language": "en",
-      "first": "modes/Dictate/Try it out",
+      "first": "modes/Dictate/Try it here",
       "count": 1
     },
     {
       "name": "Try it in Chinese",
       "query": "试",
       "language": "zh",
-      "first": "modes/Dictate/Try it out",
+      "first": "modes/Dictate/Try it here",
       "count": 2
     },
     {
@@ -536,10 +536,10 @@
       "count": 2
     },
     {
-      "name": "“about” finds General's About and diagnostics, then Personal info by its old name (WO-186)",
+      "name": "“about” finds Style's About me (WO-186), then General's About and diagnostics",
       "query": "about",
       "language": "en",
-      "first": "settings/general/About & diagnostics",
+      "first": "words/you/About me",
       "count": 2
     },
     {
@@ -574,7 +574,7 @@
       "name": "Your modes lands on the Modes card's own modes",
       "query": "your modes",
       "language": "en",
-      "first": "modes/Modes/Custom modes",
+      "first": "modes/Modes/Your modes",
       "count": 1
     },
     {
@@ -625,7 +625,7 @@
       "name": "A name is in About me (WO-186)",
       "query": "your name",
       "language": "en",
-      "first": "words/you/Personal info/Your name",
+      "first": "words/you/About me/Your name",
       "count": 1
     },
     {
@@ -639,56 +639,56 @@
       "name": "A signature is how you sign off",
       "query": "signature",
       "language": "en",
-      "first": "words/you/Personal info/Sign-off",
+      "first": "words/you/About me/How you sign off",
       "count": 1
     },
     {
       "name": "sign off",
       "query": "sign off",
       "language": "en",
-      "first": "words/you/Personal info/Sign-off",
+      "first": "words/you/About me/How you sign off",
       "count": 1
     },
     {
       "name": "The sign-off in German",
       "query": "Grußformel",
       "language": "de",
-      "first": "words/you/Personal info/Sign-off",
+      "first": "words/you/About me/How you sign off",
       "count": 1
     },
     {
       "name": "A signature in German",
       "query": "Signatur",
       "language": "de",
-      "first": "words/you/Personal info/Sign-off",
+      "first": "words/you/About me/How you sign off",
       "count": 1
     },
     {
       "name": "The sign-off in French",
       "query": "formule de fin",
       "language": "fr",
-      "first": "words/you/Personal info/Sign-off",
+      "first": "words/you/About me/How you sign off",
       "count": 1
     },
     {
       "name": "The name in Chinese",
       "query": "你的名字",
       "language": "zh",
-      "first": "words/you/Personal info/Your name",
+      "first": "words/you/About me/Your name",
       "count": 1
     },
     {
       "name": "The sign-off in Chinese",
       "query": "落款",
       "language": "zh",
-      "first": "words/you/Personal info/Sign-off",
+      "first": "words/you/About me/How you sign off",
       "count": 1
     },
     {
       "name": "The sign-off in Spanish",
       "query": "despedida",
       "language": "es",
-      "first": "words/you/Personal info/Sign-off",
+      "first": "words/you/About me/How you sign off",
       "count": 1
     },
     {
@@ -716,15 +716,15 @@
       "name": "WO-217: the old Style page by its name",
       "query": "style",
       "language": "en",
-      "first": "words/you/Writing style/Learn writing style",
-      "path": "Words › Personal"
+      "first": "words/you/Writing style/Learn my writing style",
+      "path": "Words › You"
     },
     {
       "name": "WO-217: and in Chinese",
       "query": "风格",
       "language": "zh",
-      "first": "words/you/Writing style/Learn writing style",
-      "path": "词汇 › 个人"
+      "first": "words/you/Writing style/Learn my writing style",
+      "path": "词汇 › 你"
     },
     {
       "name": "WO-217: a tab's row says the place and the tab",

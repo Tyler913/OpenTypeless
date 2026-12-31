@@ -28,14 +28,11 @@ struct FoldRow<Trailing: View>: View {
     let title: String
     let summary: String
     var help: String? = nil
-    /// 4.4: whether the summary stands under the title while closed (a warning); otherwise it is the row's tooltip and
-    /// the row keeps to one line.
-    var showsSummary = true
     @Binding var isOpen: Bool
     @ViewBuilder var trailing: Trailing
 
     var body: some View {
-        CardRow(icon: icon, title: title, subtitle: isOpen || !showsSummary ? nil : summary, help: help) {
+        CardRow(icon: icon, title: title, subtitle: isOpen ? nil : summary, help: help) {
             HStack(spacing: Space.m) {
                 trailing
                 Button {
@@ -54,7 +51,6 @@ struct FoldRow<Trailing: View>: View {
                 .accessibilityValue(isOpen ? L("已展开", "Expanded") : L("已收起", "Collapsed"))
             }
         }
-        .help(isOpen || showsSummary ? "" : summary)
     }
 }
 
@@ -160,14 +156,17 @@ enum LogoImages {
     }
 }
 
-/// The room every mark stands in, `size` square (4.4: no tile under it; a grey tile behind each logo read as generated).
+/// The neutral tile every mark stands on: the sheet's page colour with the panel's edge, its corners a quarter of its side.
 struct MarkTile<Content: View>: View {
     let size: CGFloat
     @ViewBuilder var content: Content
 
     var body: some View {
+        let shape = RoundedRectangle(cornerRadius: (size / 4).rounded(), style: .continuous)
         content
             .frame(width: size, height: size)
+            .background(shape.fill(Sheet.page))
+            .overlay(shape.strokeBorder(Sheet.panelBorder, lineWidth: 1))
             .accessibilityHidden(true)
     }
 }
@@ -298,7 +297,7 @@ struct HostRow: View {
     /// "DeepInfra · turbo" for the tag "deepinfra/turbo".
     private func label(_ tag: String) -> String {
         guard let host = hosts.first(where: { $0.tag == tag }) else { return tag }
-        let variant = tag.split(separator: "/", maxSplits: 1).dropFirst().first.map { " (\($0))" } ?? ""
+        let variant = tag.split(separator: "/", maxSplits: 1).dropFirst().first.map { " · \($0)" } ?? ""
         return host.name + variant
     }
 
@@ -307,7 +306,7 @@ struct HostRow: View {
         var parts: [String] = []
         if let price = host.inputPrice { parts.append(L("输入 \(UsageFormat.rate(price * 1_000_000)) / 百万", "\(UsageFormat.rate(price * 1_000_000)) / 1M in")) }
         if let uptime = host.uptime, uptime < 99.5 { parts.append(L("可用率 \(Int(uptime))%", "\(Int(uptime))% up")) }
-        return label(host.tag) + (parts.isEmpty ? "" : " — " + parts.joined(separator: ListLine.itemSeparator))
+        return label(host.tag) + (parts.isEmpty ? "" : " — " + parts.joined(separator: " · "))
     }
 }
 
@@ -434,17 +433,22 @@ struct SheetSegmented<Value: Hashable>: View {
     @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
-        HStack(spacing: 0) {
+        HStack(spacing: 2) {
             ForEach(options, id: \.self) { option in
                 let chosen = option == selection
                 Button { selection = option } label: {
                     Text(face(option))
                         .textStyle(.body)
+                        .foregroundStyle(chosen ? Sheet.primary : Sheet.secondary)
                         .lineLimit(1)
                         .padding(.horizontal, Space.m)
-                        .frame(height: Sheet.controlHeight)
-                        // 4.3: a flat bordered group, the chosen segment a plain fill (no pill inside the pill); 4.5: in the accent.
-                        .modifier(ChosenSegment(chosen: chosen))
+                        .frame(height: Sheet.controlHeight - 4)
+                        .background {
+                            if chosen {
+                                let shape = RoundedRectangle(cornerRadius: Sheet.controlRadius - 2, style: .continuous)
+                                shape.fill(Surface.card).overlay(shape.strokeBorder(Theme.cardBorder, lineWidth: 1))
+                            }
+                        }
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -452,9 +456,8 @@ struct SheetSegmented<Value: Hashable>: View {
                 .accessibilityAddTraits(chosen ? .isSelected : [])
             }
         }
-        .background(ControlSurface(fill: Sheet.segmentTrack))
-        .clipShape(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).strokeBorder(Sheet.panelBorder, lineWidth: 1))
+        .padding(2)
+        .background(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).fill(Sheet.controlFill))
         .opacity(isEnabled ? 1 : 0.5)
         .animation(Motion.choice, value: selection)
         .fixedSize()

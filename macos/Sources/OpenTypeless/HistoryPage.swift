@@ -56,11 +56,12 @@ struct HistoryPage: View {
         let kind = shown.kind
         let records = shown.records
         // The sheets' frame (round 11a): `Sheet.columnMax` wide at most, centred, so History's title stands where every
-        // settings page's does (`SheetPlacement`) at every width. The scaffold pads `Sheet.padding`. In a window wider
-        // than `HistoryWidth.wideWindow` (WO-99) History drops that column, as Mail does: the list gets its `wide` width (`ListDetailLayout.history`) and the detail the rest.
+        // settings page's does (`SheetPlacement`) at every width. The scaffold pads `Space.xxl`; the column below adds
+        // the rest of `Sheet.padding`. In a window wider than `HistoryWidth.wideWindow` (WO-99) History drops that
+        // column, as Mail does: the list gets its `wide` width (`ListDetailLayout.history`) and the detail the rest.
         GeometryReader { proxy in
         let wide = HistoryWidth.isWide(page: proxy.size.width)
-        PageScaffold(page: .history, scrolls: false, maxWidth: wide ? nil : Sheet.columnMax,
+        PageScaffold(page: .history, scrolls: false, maxWidth: wide ? nil : Sheet.columnMax + 2 * (Sheet.padding - Space.xxl),
                      showsTitle: false) {
             VStack(alignment: .leading, spacing: 0) {
                 head(records)
@@ -90,7 +91,8 @@ struct HistoryPage: View {
                     .frame(maxHeight: .infinity)
                 }
             }
-            // The sheet's measures (round 11 §1): the title 8 under the toolbar; the sides are the scaffold's.
+            // The sheet's measures (round 11 §1): 40 in from the sides, the title 8 under the toolbar.
+            .padding(.horizontal, Sheet.padding - Space.xxl)
             .padding(.top, Sheet.titleTop - Space.xl)
             .frame(maxHeight: .infinity, alignment: .top)
             .foregroundStyle(Sheet.primary, Sheet.secondary)
@@ -104,7 +106,7 @@ struct HistoryPage: View {
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
                     .strokeBorder(Brand.ink, style: StrokeStyle(lineWidth: 2, dash: [6, 4]))
                     .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Brand.ink.opacity(0.06)))
-                    .overlay(Label(L("松开以转写音频或视频文件", "Drop audio or video files to transcribe them"), systemImage: "waveform")
+                    .overlay(Label(L("松开即可转写音频或视频文件", "Drop audio or video files to transcribe them"), systemImage: "waveform")
                         .textStyle(.headline).foregroundStyle(Brand.ink))
                     .padding(12)
                     .allowsHitTesting(false)
@@ -242,9 +244,7 @@ struct HistoryPage: View {
                 .foregroundStyle(Sheet.primary)
                 .lineLimit(1)
                 .accessibilityAddTraits(.isHeader)
-                // 4.5: the explanation as the title's tooltip; no "?" on the title row.
-                .help(Self.help)
-                .accessibilityHint(Self.help)
+            HelpTip(text: Self.help, topic: SettingsPage.history.title)
             Spacer(minLength: Space.m)
             // While History is empty the empty state's own Transcribe File… is the page's one action (round 11a).
             if !history.records.isEmpty {
@@ -273,7 +273,7 @@ struct HistoryPage: View {
         switch (dictations, questions) {
         case (_, 0): return countLine(dictations)
         case (0, _): return questionCountLine(questions)
-        default: return countLine(dictations) + ListLine.itemSeparator + questionCountLine(questions)
+        default: return countLine(dictations) + " · " + questionCountLine(questions)
         }
     }
 
@@ -366,9 +366,10 @@ struct HistoryPage: View {
     private func footerRow(short: Bool, count: String, inAll: Bool) -> some View {
         HStack(spacing: Space.xs) {
             HStack(spacing: Space.xs) {
-                Text(sizeText == nil ? count : count + L("，", ","))
+                Text(count)
                     .textStyle(.detail, numeric: true)
                 if let sizeText {
+                    Text(verbatim: "·").textStyle(.detail)
                     Text(inAll ? L("共 \(sizeText)", "\(sizeText) in all") : sizeText)
                         .textStyle(.detail, numeric: true)
                         .help(L("录音和转写占用的空间。每分钟录音约 1.9 MB；转写失败的录音会一直保留，方便重试。",
@@ -457,7 +458,7 @@ struct HistoryPage: View {
         .padding(.horizontal, Space.m)
         // The sheet's field (round 11 §2): its fill and corners, a little taller than a row's control for a field you type in.
         .frame(height: Sheet.controlHeight + Space.xs)
-        .background(ControlSurface())
+        .background(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).fill(Sheet.controlFill))
         // On the title's edge, as the hairlines under it (round 11a).
         .padding(.bottom, Space.s)
     }
@@ -802,8 +803,9 @@ private struct HistoryRow: View {
                 }
                 // Then, quietly: the time and the length, and a status when it isn't simply done.
                 HStack(spacing: Space.xs) {
-                    Text(record.date.appFormatted(time: .shortened) + L("，", ","))
+                    Text(record.date.appFormatted(time: .shortened))
                         .textStyle(.detail, numeric: true)
+                    Text(verbatim: "·").textStyle(.detail)
                     Text(record.duration.durationLabel)
                         .textStyle(.detail, numeric: true)
                         .monospacedDigit()
@@ -903,10 +905,10 @@ private struct HistoryFilterChip: View {
                 .foregroundStyle(selected ? Sheet.page : Sheet.primary)
                 .padding(.horizontal, Space.s + Space.xs)
                 .frame(minHeight: Self.height)
-                .background(ControlSurface(fill: selected ? Sheet.primary : Sheet.controlFill, radius: Radius.tile))
-                .contentShape(RoundedRectangle(cornerRadius: Radius.tile, style: .continuous))
+                .background(Capsule().fill(selected ? Sheet.primary : Sheet.controlFill))
+                .contentShape(Capsule())
         }
-        .buttonStyle(HoverButtonStyle(cornerRadius: Radius.tile))
+        .buttonStyle(HoverButtonStyle(cornerRadius: Self.height / 2))
         .help(name)
         .accessibilityLabel(name)
         .accessibilityAddTraits(selected ? .isSelected : [])
@@ -976,7 +978,7 @@ struct QuestionBadge: View {
             .textStyle(.detail)
             .foregroundStyle(Sheet.secondary)
             .padding(.horizontal, Space.xs)
-            .overlay(RoundedRectangle(cornerRadius: Radius.tile, style: .continuous).strokeBorder(Sheet.secondary.opacity(0.5), lineWidth: 1))
+            .overlay(Capsule().strokeBorder(Sheet.secondary.opacity(0.5), lineWidth: 1))
             .padding(.leading, Space.xs)
             .lineLimit(1)
             .fixedSize()
@@ -1046,7 +1048,7 @@ private struct HistoryDetail: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            // The date (17 pt semibold), the play control and any status at its end; the facts under it as one line.
+            // The date in title2, the play control and any status at its end; the facts under it as chips.
             VStack(alignment: .leading, spacing: Space.s) {
                 HStack(alignment: .center, spacing: Space.s) {
                     // The day and the time apart, so a narrow column shortens the day and never loses the time: first
@@ -1060,8 +1062,7 @@ private struct HistoryDetail: View {
                         dateLine(day: HistoryDetailDate.dayWithoutYear(record.date) ?? record.date.appFormatted(date: .abbreviated),
                                  separated: true, cut: true)
                     }
-                    // 4.6: 17 pt semibold, a document's heading (was title2's 20).
-                    .font(TextStyle.stat.font().weight(.semibold)) // a weight variant of stat, never another size
+                    .textStyle(.title2)
                     .accessibilityElement(children: .combine)
                     .accessibilityAddTraits(.isHeader)
                     Spacer(minLength: Space.s)
@@ -1078,27 +1079,29 @@ private struct HistoryDetail: View {
                         PlaybackControl(record: record, player: RecordingPlayer.shared, controller: controller)
                     }
                 }
-                // The facts as one plain line (4.6: no symbols before them): "12 s, 14 words, $0.0006"; a follow-up's link
-                // to its first question after it.
-                let plain = chips.filter { $0.opens == nil }.map { $0.text }.joined(separator: ListLine.itemSeparator)
-                VStack(alignment: .leading, spacing: Space.xs) {
-                    if !plain.isEmpty {
-                        Text(plain)
-                            .textStyle(.detail, numeric: true)
-                            .foregroundStyle(Sheet.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
+                // The facts as a quiet line (round 11): each a small symbol and its words in the secondary colour.
+                ChipFlow(spacing: Space.m, lineSpacing: Space.xs) {
                     ForEach(Array(chips.enumerated()), id: \.offset) { _, chip in
+                        let chipView = HStack(spacing: Space.xs) {
+                            Image(systemName: chip.symbol)
+                                .font(.icon(IconSize.small))
+                                .accessibilityHidden(true)
+                            // Underlined when it's a link (WO-97).
+                            Text(chip.text).textStyle(.detail, numeric: true).lineLimit(1).underline(chip.opens != nil)
+                        }
                         if let target = chip.opens {
                             // A follow-up's "Follow-up to: …" (WO-97): a link to the conversation's first question.
-                            Button { select(target) } label: {
-                                Text(chip.text).textStyle(.detail, numeric: true).lineLimit(1).underline()
-                            }
-                            .buttonStyle(.plain)
-                            .foregroundStyle(Sheet.secondary)
-                            .pointerStyle(.link)
-                            .help(L("显示第一个问题", "Show the first question"))
-                            .accessibilityHint(L("显示第一个问题", "Show the first question"))
+                            Button { select(target) } label: { chipView }
+                                .buttonStyle(.plain)
+                                .foregroundStyle(Sheet.secondary)
+                                .pointerStyle(.link)
+                                .help(L("显示第一个问题", "Show the first question"))
+                                .accessibilityElement(children: .combine)
+                                .accessibilityHint(L("显示第一个问题", "Show the first question"))
+                        } else {
+                            chipView
+                                .foregroundStyle(Sheet.secondary)
+                                .accessibilityElement(children: .combine)
                         }
                     }
                 }
@@ -1182,10 +1185,7 @@ private struct HistoryDetail: View {
                             if !turns.isEmpty { conversation(turns) }
                             // What clean-up changed, right under the text (WO-174); it stays as it was left.
                             if CleanupComparisons.applies(to: record) {
-                                // 4.6: Changes / Raw on the title's row, not a layer of its own under it.
                                 disclosure(RedoMenu.changesTitle(record), isExpanded: $showChanges) {
-                                    if showChanges { cleanupSegments }
-                                } content: {
                                     if showChanges { cleanupChanges(proxy) }
                                 }
                             } else if record.polishedText != nil, !record.rawText.isEmpty, !hasTwoSides {
@@ -1235,8 +1235,7 @@ private struct HistoryDetail: View {
                         Color.clear.frame(height: docked ? 0 : Self.barBand)
                     }
                 }
-                // The actions float over the text's bottom edge (round 9), at the column's right (4.7: was centred, a web
-                // pattern), 16 above the card's: Copy, Re-transcribe
+                // The actions float over the text's bottom edge (round 9), centred, 16 above the card's: Copy, Re-transcribe
                 // (or Cancel), More (⋯: clean up again, translate, the recording), then Delete after a divider. Copy and
                 // Re-transcribe keep their labels when they fit (round 9b: they do at the default size), else all are icons.
                 .overlay(alignment: .bottom) {
@@ -1305,8 +1304,7 @@ private struct HistoryDetail: View {
         let folded = !showWholeSaid && RedoVersions.folds(raw)
         // Folded, only the start is laid out; the line limit still ends it with "…".
         let shown = folded ? String(raw.prefix((RedoVersions.foldedLines + 1) * RedoVersions.charactersPerLine)) : raw
-        // 4.5: unframed, plain text on the page; the diff under it keeps the one box.
-        return Stage(framed: false, saidLabel: L("听到", "Heard"), gotLabel: L("写成", "Written")) {
+        return Stage(saidLabel: L("听到", "Heard"), gotLabel: L("写成", "Written")) {
             Text(shown)
                 .textStyle(.reading)
                 .foregroundStyle(Sheet.secondary)
@@ -1339,14 +1337,12 @@ private struct HistoryDetail: View {
             Divider().frame(height: Space.l)
             self.deleteButton
         }
-        // 4.7: at the text column's trailing edge, as a window's action buttons stand (centred read as a web page's bar).
-        .frame(maxWidth: .infinity, alignment: .trailing)
         // As tall whatever it says (WO-197): docked, it takes its height from the text's, whose place in the changes it
         // shows, so it mustn't grow or shrink with that.
         .frame(height: FloatingActionBarMetrics.item + 2 * Space.xs)
         .padding(.horizontal, Space.l)
         .padding(.bottom, Space.l)
-        // Under the text's column (WO-99), not the whole pane.
+        // Centred under the text's column (WO-99), not the whole pane.
         .frame(maxWidth: Self.column)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -1513,21 +1509,26 @@ private struct HistoryDetail: View {
     }
 
     /// At the row's end in every tier. The dictation goes at once, recording too, with "Deleted dictation · Undo" over
-    /// the bar for a few seconds instead of a confirmation (WO-69). 4.7: grey as the bar's other glyphs (a red trash beside
-    /// them read as generated; red is for a confirmation's button). Dimmed with the bar's other actions when it's off.
+    /// the bar for a few seconds instead of a confirmation (WO-69). The glyph is painted red itself (WO-52): through the
+    /// button's role it came out near-white in the window's pictures, invisible on the bar in Light mode. Dimmed with
+    /// the bar's other actions when it's off.
     private var deleteButton: some View {
         Button {
             delete()
         } label: {
             Image(systemName: "trash")
                 .symbolRenderingMode(.monochrome)
-                .foregroundStyle(Sheet.secondary)
+                .foregroundStyle(Self.deleteRed)
         }
             .disabled(files.isActive(record.id) || controller.isWorking(on: record.id))
             .help(L("删除", "Delete"))
             .accessibilityLabel(L("删除", "Delete"))
             .fixedSize()
     }
+
+    /// Delete's red: darker than the system red in Light mode (6:1 on the bar's white, the system red is 3.6:1), the
+    /// system red in Dark mode.
+    private static let deleteRed = Color.dynamic(light: 0xC4161C, dark: 0xFF453A)
 
     private func revealRecording() {
         NSWorkspace.shared.activateFileViewerSelecting([record.audioURL])
@@ -1596,26 +1597,14 @@ private struct HistoryDetail: View {
     /// `content`, folded away under `title`.
     private func disclosure<Content: View>(_ title: String, isExpanded: Binding<Bool>,
                                            @ViewBuilder content: () -> Content) -> some View {
-        disclosure(title, isExpanded: isExpanded, accessory: { EmptyView() }, content: content)
-    }
-
-    /// A disclosure with `accessory` at the end of its title's row.
-    private func disclosure<Accessory: View, Content: View>(_ title: String, isExpanded: Binding<Bool>,
-                                                            @ViewBuilder accessory: () -> Accessory,
-                                                            @ViewBuilder content: () -> Content) -> some View {
-        // Built here, not in DisclosureGroup's escaping closures, which can't capture the non-escaping builders.
+        // Built here, not in DisclosureGroup's escaping closure, which can't capture the non-escaping `content`.
         let inner = content()
-        let end = accessory()
         return DisclosureGroup(isExpanded: isExpanded) {
             inner.padding(.top, Space.s)
         } label: {
-            HStack(spacing: Space.s) {
-                Text(title)
-                    .textStyle(.body)
-                    .foregroundStyle(Sheet.secondary)
-                Spacer(minLength: Space.s)
-                end
-            }
+            Text(title)
+                .textStyle(.body)
+                .foregroundStyle(Sheet.secondary)
         }
     }
 
@@ -1650,9 +1639,9 @@ private struct HistoryDetail: View {
     /// "Earlier versions · 2 · last 10:52" (WO-174): how many, and when the newest was replaced, when that's known.
     private static func versionsTitle(_ versions: [EarlierVersion]) -> String {
         guard let last = versions.first?.at?.shortStamp else {
-            return L("较早的版本（\(versions.count)）", "Earlier versions (\(versions.count))")
+            return L("较早的版本 · \(versions.count)", "Earlier versions · \(versions.count)")
         }
-        return L("较早的版本（\(versions.count)，最近 \(last)）", "Earlier versions (\(versions.count), last \(last))")
+        return L("较早的版本 · \(versions.count) · 最近 \(last)", "Earlier versions · \(versions.count) · last \(last)")
     }
 
     /// The earlier versions (WO-142), each in a light box: what made it and when, its text (folded at
@@ -1685,7 +1674,7 @@ private struct HistoryDetail: View {
         let scrolls = unfolded && display.scrolls
         return VStack(alignment: .leading, spacing: Space.xs) {
             // The label and the time it was replaced, as one line that wraps whole if it must.
-            Text(version.at.map { version.label + ListLine.itemSeparator + $0.shortStamp } ?? version.label)
+            Text(version.at.map { version.label + " · " + $0.shortStamp } ?? version.label)
                 .textStyle(.headline)
                 .foregroundStyle(Sheet.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -1721,7 +1710,7 @@ private struct HistoryDetail: View {
         }
         .padding(Space.m)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(ControlSurface())
+        .background(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).fill(Sheet.controlFill))
     }
 
     /// A version's text: selectable, folded at `RedoVersions.foldedLines` when `folded`.
@@ -1744,36 +1733,26 @@ private struct HistoryDetail: View {
             .textSelection(.enabled)
             .padding(Space.m)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(ControlSurface())
-    }
-
-    /// The comparison when it's ready to show; nil while it's worked out.
-    private var cleanupOutcome: CleanupComparisons.Outcome? {
-        let compared = comparisons.outcome(for: record)
-        return comparisonReady || compared?.isLong == false ? compared : nil
-    }
-
-    /// Changes / Raw transcript, on the disclosure's title row (4.6).
-    private var cleanupSegments: some View {
-        let tooLong = cleanupOutcome?.isTooLong ?? false
-        return SheetSegmented(RedoMenu.changesTitle(record),
-                              selection: Binding(get: { tooLong ? .raw : cleanupView }, set: { cleanupView = $0 }),
-                              options: [CleanupView.changes, .raw]) {
-            $0 == .changes ? L("改动", "Changes") : L("原始转写", "Raw transcript")
-        }
-        // Nothing to compare when it's too long: the raw transcript is all there is.
-        .disabled(tooLong)
-        .fixedSize()
+            .background(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).fill(Sheet.controlFill))
     }
 
     /// What clean-up changed, or the raw transcript: removed words struck through in grey, added or changed ones underlined
-    /// on a light amber tint, everything else as it went in (4.6: no "Removed 4 words" under it). A long dictation
+    /// on a light amber tint, everything else as it went in, and how many words changed under it. A long dictation
     /// (`CleanupDiff.BlockList.isLong`) shows only its changed paragraphs (`LongCleanupChanges`, WO-85); a shorter one
     /// shows whole, as before. `proxy` scrolls the detail to a change.
     @ViewBuilder private func cleanupChanges(_ proxy: ScrollViewProxy) -> some View {
-        let outcome = cleanupOutcome
+        let compared = comparisons.outcome(for: record)
+        let outcome = comparisonReady || compared?.isLong == false ? compared : nil
         let tooLong = outcome?.isTooLong ?? false
         VStack(alignment: .leading, spacing: Space.s) {
+            // Neutral segments (round 11a): the system's segmented control took the sheet's green as its fill.
+            SheetSegmented(RedoMenu.changesTitle(record),
+                           selection: Binding(get: { tooLong ? .raw : cleanupView }, set: { cleanupView = $0 }),
+                           options: [CleanupView.changes, .raw]) {
+                $0 == .changes ? L("改动", "Changes") : L("原始转写", "Raw transcript")
+            }
+            // Nothing to compare when it's too long: the raw transcript is all there is.
+            .disabled(tooLong)
             if tooLong {
                 Text(L("内容太长，无法比较。请查看原始转写。", "Too long to compare. See the raw transcript."))
                     .textStyle(.detail)
@@ -1796,11 +1775,16 @@ private struct HistoryDetail: View {
                         .textSelection(.enabled)
                         .padding(Space.m)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(ControlSurface())
+                        .background(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).fill(Sheet.controlFill))
                         // The strike-through and tint are visual only: VoiceOver reads the text and then what changed.
                         .accessibilityLabel(CleanupComparisons.spoken(segments))
                 }
-                // 4.6: no "Removed 4 words" under it: the strikes say it.
+                if let caption = CleanupComparisons.caption(segments) {
+                    Text(caption)
+                        .textStyle(.detail)
+                        .foregroundStyle(Sheet.secondary)
+                        .monospacedDigit()
+                }
             } else {
                 ProgressView().controlSize(.small).frame(maxWidth: .infinity, minHeight: 40)
             }
@@ -1918,7 +1902,7 @@ private struct LongCleanupChanges: View, Equatable {
             }
             .padding(Space.m)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(ControlSurface())
+            .background(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).fill(Sheet.controlFill))
         }
         .background(ChangeKeysWindow(keys: keys))
         .onAppear {
@@ -2569,8 +2553,8 @@ private struct ComparisonRequest: Equatable {
         case (0, _): return L("新增 \(a) 字", "Added \(a) words")
         case (1, 0): return L("删去 1 字", "Removed 1 word")
         case (_, 0): return L("删去 \(r) 字", "Removed \(r) words")
-        case (1, _): return L("删去 1 字，新增 \(a) 字", "Removed 1 word, added \(a)")
-        default: return L("删去 \(r) 字，新增 \(a) 字", "Removed \(r) words, added \(a)")
+        case (1, _): return L("删去 1 字 · 新增 \(a) 字", "Removed 1 word · added \(a)")
+        default: return L("删去 \(r) 字 · 新增 \(a) 字", "Removed \(r) words · added \(a)")
         }
     }
 }
@@ -2592,15 +2576,15 @@ private struct PlaybackControl: View {
                     .monospacedDigit()
                     .foregroundStyle(Sheet.secondary)
             }
-            // 4.8: a borderless icon button (was a grey 32 pt circle), its target still `side` square.
+            // A 32 pt circle (round 9).
             Button { player.toggle(record) } label: {
                 Image(systemName: playing ? "pause.fill" : "play.fill")
                     .font(.icon(IconSize.regular))
-                    .foregroundStyle(Sheet.secondary)
                     .frame(width: Self.side, height: Self.side)
-                    .contentShape(Rectangle())
+                    .background(Circle().fill(Brand.tile))
+                    .contentShape(Circle())
             }
-            .buttonStyle(.borderless)
+            .buttonStyle(.plain)
             // The microphone would hear it.
             .disabled(controller.state != .idle)
             .help(playing ? L("暂停", "Pause") : L("播放录音", "Play recording"))
@@ -2932,7 +2916,7 @@ enum HistoryDetails {
                 value += L("（首字 \(seconds(first))）", " (first token \(seconds(first)))")
             }
             if let early = timing.polishPartsEarly, let parts = timing.polishParts {
-                value += L("，\(early)/\(parts) 段提前开始整理", ", \(early) of \(parts) parts started early")
+                value += L(" · \(early)/\(parts) 段提前开始整理", " · \(early) of \(parts) parts started early")
             }
             rows.append(Row(name: L("整理", "Clean-up"), value: value))
         }

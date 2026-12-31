@@ -73,18 +73,17 @@ public class RowFitTests
         }
     }
 
-    /// <summary>4.4: small days, 24 weeks in the card beside Recent, as many as fit where the card has the page's width; never past it.</summary>
+    /// <summary>4.0: sixteen weeks in the card beside Recent, as many as fit where the card has the page's width; never past it.</summary>
     [Fact]
     public void ActivityCard()
     {
-        Assert.Equal(24, RowFit.ActivityCard(298).Weeks);
+        Assert.Equal(16, RowFit.ActivityCard(298).Weeks);
         for (var width = 200; width <= 860; width += 3)
         {
             var (weeks, cell) = RowFit.ActivityCard(width);
-            Assert.InRange(cell, RowFit.ActivityCardCell, RowFit.ActivityCardMaxCell);
+            Assert.InRange(cell, 10, 16);
             var total = RowFit.ActivityLabelWidth + weeks * cell + (weeks - 1) * RowFit.ActivityGap;
-            if (weeks < 53) Assert.True(Math.Abs(total - width) < 0.01, $"{width}: {total}");
-            else Assert.True(total <= width + 0.01, $"{width}: {total}");
+            Assert.True(Math.Abs(total - width) < 0.01, $"{width}: {total}");
         }
     }
 
@@ -97,7 +96,7 @@ public class RowFitTests
         Assert.Equal(11, RowFit.ActivityMinCell);
         Assert.Equal(16, RowFit.ActivityMaxCell);
         Assert.Equal(18, RowFit.ActivityTallCell);
-        Assert.Equal(2, RowFit.ActivityGap);
+        Assert.Equal(3, RowFit.ActivityGap);
         foreach (var item in cases)
         {
             var name = (string)item!["name"]!;

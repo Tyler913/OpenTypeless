@@ -448,29 +448,20 @@ public sealed class PopoverWindow : Window
 
     private FrameworkElement BuildContent()
     {
-        // Round 9 (§4.10), as on macOS: the hold card with Settings at its end (4.6: no header), what needs fixing, the last three dictations (WO-193: the
+        // Round 9 (§4.10), as on macOS: the header, the hold card, what needs fixing, the last three dictations (WO-193: the
         // part used most, so it's right under the status), the modes and Clean-up, this month's spend, and the band of
         // commands along the bottom.
         // At the top, not stretched: its height is then the content's own, whatever the window's is (WO-175).
         var stack = new StackPanel
         {
-            Spacing = Space.S, Padding = new Thickness(Space.L, Space.L, Space.L, Space.M), Width = WidthDips,
+            Spacing = Space.M, Padding = new Thickness(Space.L, Space.L, Space.L, Space.M), Width = WidthDips,
             VerticalAlignment = VerticalAlignment.Top,
         };
-        // 4.4: one list, a hairline between its groups (was a stack of grey sub-panels).
-        stack.Children.Add(Top());
+        stack.Children.Add(Header());
+        stack.Children.Add(StatusModule());
         if (Warnings() is { } warnings) stack.Children.Add(warnings);
-        stack.Children.Add(Hairline());
-        if (Recent() is { } recent)
-        {
-            stack.Children.Add(recent);
-            stack.Children.Add(Hairline());
-        }
+        if (Recent() is { } recent) stack.Children.Add(recent);
         stack.Children.Add(Modes());
-        stack.Children.Add(Hairline());
-        stack.Children.Add(YourModes());
-        stack.Children.Add(Hairline());
-        stack.Children.Add(CleanUpRow());
         if (SpendModule() is { } spend) stack.Children.Add(spend);
         // The scroll viewer takes the initial focus, so no row opens with a keyboard focus ring.
         var scroll = new ScrollViewer { Content = stack, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, IsTabStop = true };
@@ -482,7 +473,7 @@ public sealed class PopoverWindow : Window
             BorderBrush = Palette.Theme("DividerStrokeColorDefaultBrush"),
             BorderThickness = new Thickness(0, 1, 0, 0),
             Padding = new Thickness(Space.S),
-            Child = Band(BandWordsFit()),
+            Child = Band(),
         };
         var grid = new Grid { Width = WidthDips };
         grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
@@ -499,37 +490,47 @@ public sealed class PopoverWindow : Window
     }
 
     /// <summary>The panel's sizes (round 9 §4.10), as macOS' <c>PanelMetrics</c>.</summary>
+    private const double HeaderHeight = 32;
+    private const double HeaderTile = 22;
     private const double BandButtonSide = 32;
-    /// <summary>A worded command's height (4.7), a menu item's; as macOS' <c>PanelMetrics.wordButton</c>.</summary>
-    private const double BandWordHeight = 24;
+    private const double ModeTileHeight = 52;
+    /// <summary>The room a tile's text has beside its glyph: half of what's between the panel's sides, less the tile's own.</summary>
+    private const double ModeTileTextWidth = (WidthDips - 2 * Space.L - Space.S) / 2 - 2 * (Space.M + 1) - IconSize.Medium - Space.S;
     private const int RecentRows = 3;
 
     /// <summary>
-    /// The hold card first, Settings at its end (round 9: the gear moved up from the band; 4.6: the app's tile and name over it
-    /// went, a generated panel's header), its glyph a size up from the band's so it doesn't look smaller than them (round 9b
-    /// judge). As macOS' <c>top</c>.
+    /// The app's tile and name, and Settings at the end (round 9: the gear moved here from the band), its glyph a size up
+    /// from the band's so it doesn't look smaller than them (round 9b judge). The state is the hold card's, just under it:
+    /// a header pill said "Recording" a second time (round 9b judge).
     /// </summary>
-    private FrameworkElement Top()
+    private FrameworkElement Header()
     {
-        var grid = new Grid { ColumnSpacing = Space.S };
+        var grid = new Grid { ColumnSpacing = Space.S, MinHeight = HeaderHeight };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.Children.Add(StatusModule());
+        var tile = new AppTile { TileSize = HeaderTile, VerticalAlignment = VerticalAlignment.Center };
+        grid.Children.Add(tile);
+        var name = Ui.Text("OpenTypeless", TextRole.Headline);
+        name.VerticalAlignment = VerticalAlignment.Center;
+        Grid.SetColumn(name, 1);
+        grid.Children.Add(name);
         var settings = BandCommand(Glyphs.Settings, L("设置", "Settings"), iconSize: IconSize.Large);
-        settings.VerticalAlignment = VerticalAlignment.Top;
+        settings.VerticalAlignment = VerticalAlignment.Center;
         settings.Click += (_, _) =>
         {
             Dismiss();
             _openSettings(null);
         };
-        Grid.SetColumn(settings, 1);
+        Grid.SetColumn(settings, 2);
         grid.Children.Add(settings);
         return grid;
     }
 
     /// <summary>
-    /// What the app is doing: how to dictate (or "Recording 0:07", "Processing"), the live line (<see cref="LiveLine"/>) and
-    /// today's figures, as plain lines (4.4: no grey module, no mark in a circle).
+    /// What the app is doing, on a tile like Quick Settings': the app's mark in a neutral circle, coloured by the state
+    /// (ink at rest, amber bars while recording, a crimson caret and ring while processing), how to dictate, the live line
+    /// (<see cref="LiveLine"/>) and today's figures.
     ///
     /// WO-182: it's as tall in every state, so nothing under it moves under the pointer when a recording starts: every line
     /// it can show is laid out in it, unseen, and what's true now stands in the middle of that. As macOS' holdCard.
@@ -556,8 +557,13 @@ public sealed class PopoverWindow : Window
         column.VerticalAlignment = VerticalAlignment.Center;
         text.Children.Add(column);
 
-        text.Margin = new Thickness(Space.S, Space.XS, Space.S, Space.XS);
-        return text;
+        var grid = new Grid { ColumnSpacing = Space.M, Padding = new Thickness(Space.M) };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.Children.Add(StatusMark(State, still: SnapshotState != null));
+        Grid.SetColumn(text, 1);
+        grid.Children.Add(text);
+        return Module(grid);
     }
 
     /// <summary>The hold card's three lines, one under the other.</summary>
@@ -591,11 +597,17 @@ public sealed class PopoverWindow : Window
         }
     }
 
-    /// <summary>"Hold Right Alt and speak", the key in its weight in the sentence, one plain space beside it.</summary>
+    /// <summary>"Hold Right Alt and speak". Space.S each side of the keycap, so it reads as a key in the sentence.</summary>
     private StackPanel HoldTitle() => new()
     {
         Orientation = Orientation.Horizontal,
-        Children = { InlineKeys.Sentence(_settings.Hotkey.KeyCaps, TextRole.Headline) },
+        Spacing = Space.S,
+        Children =
+        {
+            Centered(Ui.Text(L("按住", "Hold"), TextRole.Headline)),
+            new KeyCaps { Caps = _settings.Hotkey.KeyCaps, VerticalAlignment = VerticalAlignment.Center },
+            Centered(Ui.Text(L("说话", "and speak"), TextRole.Headline)),
+        },
     };
 
     /// <summary>
@@ -631,7 +643,7 @@ public sealed class PopoverWindow : Window
     {
         var totals = UsageStore.Shared.Ledger.Today(UsageStore.Today);
         var line = UsageFormat.Today(totals, _settings.TypingWordsPerMinute) is { } summary
-            ? L("今天：", "Today: ") + summary : L("今天还没有听写", "No dictations yet today");
+            ? L("今天", "Today") + " · " + summary : L("今天还没有听写", "No dictations yet today");
         var text = Ui.Text(line, TextRole.Caption, Ui.Secondary);
         text.TextTrimming = TextTrimming.CharacterEllipsis;
         text.MaxLines = 1;
@@ -676,52 +688,76 @@ public sealed class PopoverWindow : Window
         if (_clock != null && Clock() is var time && _clock.Text != time) _clock.Text = time;
     }
 
-    private static string RestLine => L("轻点进入免手持，Esc 取消", "Tap for hands-free, Esc to cancel");
+    private static string RestLine => L("轻点一下进入免手持 · Esc 取消", "Tap once for hands-free · Esc to cancel");
 
     /// <summary>"Release to finish · Esc to cancel"; hands-free "Tap Right Alt to finish · Esc to cancel".</summary>
     private static string RecordingLine(bool handsFree, string key) =>
-        (handsFree ? L($"轻点 {key} 结束", $"Tap {key} to finish") : L("松开结束", "Release to finish")) + ListLine.ItemSeparator + L("Esc 取消", "Esc to cancel");
+        (handsFree ? L($"轻点 {key} 结束", $"Tap {key} to finish") : L("松开结束", "Release to finish")) + " · " + L("Esc 取消", "Esc to cancel");
 
     /// <summary>"Transcribing… · Esc to cancel", then "Cleaning up… · Esc to cancel".</summary>
     private static string ProcessingLine(bool cleaningUp) =>
-        (cleaningUp ? L("正在整理…", "Cleaning up…") : L("正在转写…", "Transcribing…")) + ListLine.ItemSeparator + L("Esc 取消", "Esc to cancel");
+        (cleaningUp ? L("正在整理…", "Cleaning up…") : L("正在转写…", "Transcribing…")) + " · " + L("Esc 取消", "Esc to cancel");
 
     /// <summary>
-    /// The four actions as rows, in Home's order (<see cref="HomePage.PanelModes"/>, WO-106: one list for both): Ask, which
-    /// asks or lands on its key, and Edit selection, Translate and Live preview, which switch on and off with a click (4.4:
-    /// was a grid of tiles). A row that's on has a check in a leading column, as a menu's item does; at its end its keys, or
-    /// On or Off. As on macOS.
+    /// The four actions two by two, in Home's order (<see cref="HomePage.PanelModes"/>, WO-106: one list for both): Ask,
+    /// which asks or lands on its key, and Edit selection, Translate and Live preview, which switch on and off with a
+    /// click. A tile that's on stands on its page's hue with its glyph filled; the glyph is in that hue, the only colour
+    /// on it. Then your own modes, and the setting people change most, Clean-up's strength, as a row of segments across the
+    /// panel (WO-182: it was a tile with a menu, which looked like the actions beside it). As on macOS.
     /// </summary>
     private FrameworkElement Modes()
     {
-        var rows = new StackPanel { Spacing = 1 };
-        foreach (var mode in HomePage.PanelModes) rows.Children.Add(mode == HomeMode.Ask ? AskTile() : SwitchTile(mode));
-        return rows;
-    }
+        var grid = new Grid { ColumnSpacing = Space.S, RowSpacing = Space.S };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
-    /// <summary>
-    /// The speaker's own modes across the panel. With none made, a quiet line, "New mode ›" (WO-182); with some made but
-    /// none on, one row (WO-125), "Custom modes (3)". Both open Modes › Modes. WO-154: with some on, a small list of them
-    /// (YourModesList), at most PanelModeList.Most. As macOS' yourModes.
-    /// </summary>
-    private FrameworkElement YourModes()
-    {
-        var modeCount = _settings.CustomModes.Count;
-        var count = LocalNumbers.Current.Count(modeCount);
-        var yoursTitle = L($"自定义模式（{count}）", $"Custom modes ({count})");
-        var listed = PanelModeList.Rows(_settings.CustomModes, _settings.CustomModeSlots);
-        if (modeCount == 0) return NewModeLine();
-        if (listed.Count == 0)
+        var tiles = HomePage.PanelModes.Select(mode => mode == HomeMode.Ask ? AskTile() : SwitchTile(mode)).ToList();
+        for (var i = 0; i < tiles.Count; i++)
         {
-            var countRow = ModeRow(yoursTitle, L("在「模式」里设置", "Set in Modes"), false, toggles: false, checks: false);
-            countRow.Click += (_, _) =>
+            if (grid.RowDefinitions.Count < 1 + i / 2) grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            Grid.SetColumn(tiles[i], i % 2);
+            Grid.SetRow(tiles[i], i / 2);
+            grid.Children.Add(tiles[i]);
+        }
+
+        void AddRow(FrameworkElement row)
+        {
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            Grid.SetColumnSpan(row, 2);
+            Grid.SetRow(row, grid.RowDefinitions.Count - 1);
+            grid.Children.Add(row);
+        }
+
+        // The speaker's own modes across the panel. With none made, a quiet line, "New mode ›" (WO-182: a tile saying "Your
+        // modes · 0" took as much room as a mode); with some made but none on, one tile (WO-125), "Your modes · 3". Both
+        // open Modes › Modes. WO-154: with some on, a small list of them (YourModesList), at most PanelModeList.Most. As macOS'
+        // yourModes.
+        var modeCount = _settings.CustomModes.Count;
+        var yoursTitle = L("你的模式", "Your modes") + " · " + LocalNumbers.Current.Count(modeCount);
+        var listed = PanelModeList.Rows(_settings.CustomModes, _settings.CustomModeSlots);
+        FrameworkElement yours;
+        if (modeCount == 0)
+        {
+            yours = NewModeLine();
+        }
+        else if (listed.Count == 0)
+        {
+            var countTile = ModeTile(yoursTitle, L("在「模式」里设置", "Set in Modes"),
+                                     Glyphs.Compose, SettingsPage.Modes, false, toggles: false);
+            countTile.Click += (_, _) =>
             {
                 Dismiss();
                 OpenLanded(YourModesAnchor);
             };
-            return countRow;
+            yours = countTile;
         }
-        return YourModesList(yoursTitle, listed);
+        else
+        {
+            yours = YourModesList(yoursTitle, listed);
+        }
+        AddRow(yours);
+        AddRow(CleanUpRow());
+        return grid;
     }
 
     /// <summary>
@@ -733,7 +769,8 @@ public sealed class PopoverWindow : Window
     private Button AskTile()
     {
         var askKeys = _settings.Shortcut(ShortcutAction.Ask);
-        var ask = ModeRow(HomeMode.Ask.Title(), askKeys?.DisplayName ?? HomeModes.SetAKey, false, toggles: false);
+        var ask = ModeTile(HomeMode.Ask.Title(), askKeys?.DisplayName ?? HomeModes.SetAKey, HomeMode.Ask.Glyph(),
+                           HomeMode.Ask.Page(), false, toggles: false);
         ask.IsEnabled = askKeys is null || State == SessionPhase.Idle;
         ask.Click += (_, _) =>
         {
@@ -747,11 +784,8 @@ public sealed class PopoverWindow : Window
     /// <summary>A mode that a click switches on or off.</summary>
     private Button SwitchTile(HomeMode mode)
     {
-        var on = HomePage.ModeOn(mode, _settings);
-        var caption = PanelCaption(mode);
-        // Its keys where it has them, else On or Off.
-        var value = mode is HomeMode.Translate or HomeMode.EditSelection ? caption : on ? L("开", "On") : L("关", "Off");
-        var tile = ModeRow(mode.Title(), value, on, help: caption);
+        var tile = ModeTile(mode.Title(), PanelCaption(mode), mode.Glyph(), mode.Page(), HomePage.ModeOn(mode, _settings),
+                            whole: PanelCaption(mode, whole: true));
         tile.Click += (_, _) =>
         {
             HomePage.SetMode(mode, !HomePage.ModeOn(mode, _settings), _settings);
@@ -767,10 +801,21 @@ public sealed class PopoverWindow : Window
     /// </summary>
     private FrameworkElement CleanUpRow()
     {
+        var theme = Brand.ThemeOf(_root);
+        // 4.1: the panel's glyphs in ink, not a colour per page (a rainbow of tinted icons looked generated).
+        var hue = Brand.HighContrast ? PageHue.Brush(SettingsPage.You) : new SolidColorBrush(Brand.Rgb(theme == ElementTheme.Dark ? Brand.Ink.Dark : Brand.Ink.Light));
+        var icon = Ui.Icon(Glyphs.Compose, IconSize.Medium, hue);
+        icon.VerticalAlignment = VerticalAlignment.Center;
         var title = L("整理", "Clean-up");
-        var name = Centered(Ui.Text(title, TextRole.Body));
-        name.HorizontalAlignment = HorizontalAlignment.Left;
-        var row = new PanelSegmentRow { Side = Space.S, Spacing = 0 };
+        var name = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = Space.S,
+            VerticalAlignment = VerticalAlignment.Center,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            Children = { icon, Centered(Ui.Text(title, TextRole.Body)) },
+        };
+        var row = new PanelSegmentRow { Side = Space.S, Spacing = 2 };
         var chosen = _settings.PolishStrength;
         foreach (var option in PolishStrengths.All)
         {
@@ -781,14 +826,14 @@ public sealed class PopoverWindow : Window
                 Content = Ui.Text(option.DisplayName(), TextRole.Detail),
                 MinWidth = 0,
                 MinHeight = 0,
-                Height = Sheet.ControlHeight - 2,
+                Height = Sheet.ControlHeight - 4,
                 Padding = new Thickness(0),
                 HorizontalAlignment = HorizontalAlignment.Stretch,
-                CornerRadius = new CornerRadius(0),
-                // 4.6: the chosen strength a neutral raised fill, as the settings' segments.
-                Background = on ? Sheet.ChosenBrush : new SolidColorBrush(Microsoft.UI.Colors.Transparent),
-                BorderThickness = new Thickness(0),
-                Foreground = on ? Sheet.OnChosenBrush : Ui.Secondary,
+                CornerRadius = new CornerRadius(Radius.Control),
+                Background = on ? Palette.Theme("CardBackgroundFillColorDefaultBrush") : new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+                BorderBrush = on ? Palette.Theme("CardStrokeColorDefaultBrush") : new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+                BorderThickness = new Thickness(1),
+                Foreground = on ? Ui.Primary : Ui.Secondary,
             };
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(segment, title + ", " + option.DisplayName());
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetItemStatus(segment, on ? L("已选择", "Selected") : "");
@@ -801,27 +846,26 @@ public sealed class PopoverWindow : Window
             };
             row.Children.Add(segment);
         }
-        // The settings pages' own flat bordered group (SegmentedChoice).
+        // On the settings pages' own track (SegmentedChoice).
         var track = new Border
         {
+            Padding = new Thickness(2),
             CornerRadius = new CornerRadius(Sheet.ControlRadius),
-            BorderBrush = Sheet.PanelBorderBrush,
-            BorderThickness = new Thickness(1),
-            Background = Sheet.SegmentTrackBrush,
+            Background = Sheet.ControlFillBrush,
             Child = row,
         };
-        return new BesideOrUnderPanel
+        return Module(new BesideOrUnderPanel
         {
-            Gap = Space.S, Margin = new Thickness(Space.S, Space.XS, Space.S, Space.XS), Children = { name, track },
-        };
+            Gap = Space.S, Margin = new Thickness(Space.M, Space.S, Space.M, Space.S), Children = { name, track },
+        });
     }
 
-    /// <summary>"New mode" (4.8: no chevron) on its own quiet line, in the secondary colour with no fill until the pointer is over it.</summary>
+    /// <summary>"New mode ›" on its own quiet line, in the secondary colour with no fill until the pointer is over it.</summary>
     private Button NewModeLine()
     {
         var title = L("新建模式", "New mode");
-        var line = ListRowButton(Ui.Text(title, TextRole.Caption, Ui.Secondary));
-        line.Padding = new Thickness(Space.S, Space.XS, Space.S, Space.XS); // the rows' own inset
+        var line = ListRowButton(Ui.Text(title + "\u00A0›", TextRole.Caption, Ui.Secondary));
+        line.Padding = new Thickness(Space.M, Space.XS, Space.M, Space.XS); // the tiles' own inset
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(line, title);
         ToolTipService.SetToolTip(line, L("在「模式」里设置", "Set in Modes"));
         line.Click += (_, _) =>
@@ -834,7 +878,7 @@ public sealed class PopoverWindow : Window
 
     /// <summary>
     /// What the dictation key runs in the app that was in front as the panel opened (WO-154), when its profile's mode runs;
-    /// null otherwise. The title's line names the app (<see cref="FrontLegend"/>), and the mode's row has the check (WO-160).
+    /// null otherwise. The title's line names the app (<see cref="FrontLegend"/>), and the mode's row has the dot (WO-160).
     /// </summary>
     private AppProfile.FrontModeLine? FrontMode()
     {
@@ -843,33 +887,43 @@ public sealed class PopoverWindow : Window
     }
 
     /// <summary>Modes › Modes › Your modes, where the tile lands (WO-125).</summary>
-    private static SettingsAnchor YourModesAnchor => new(SettingsPage.Modes, HomeModes.SectionTitle, L("自定义模式", "Custom modes"));
+    private static SettingsAnchor YourModesAnchor => new(SettingsPage.Modes, HomeModes.SectionTitle, L("你的模式", "Your modes"));
 
     /// <summary>
-    /// The Your modes section with modes on (WO-154): "Your modes (3)" as plain words (a click opens Modes › Modes), at its
-    /// end "Runs in Outlook" when the app in front runs a mode (<see cref="FrontLegend"/>; "In Outlook: Email reply" under it
-    /// when that mode has no row here), then one row a mode, in the speaker's order: its name on up to two lines, and its keys
-    /// (or "Not set"), a click opening the mode's page in Modes. At most <see cref="PanelModeList.Most"/> rows; with more
-    /// modes, "All modes ›" under them landing on Modes › Modes, as the title does (WO-193). 4.7: no pencil before the title,
-    /// no bullet before "Runs in", and the row of the mode the app in front runs has a check in a leading column (4.8), as a
-    /// menu marks its item. As macOS' YourModesList.
+    /// The Your modes tile with modes on (WO-154), on the panel's module fill: "Your modes · 3" with the sparkle in Keys &amp;
+    /// modes' hue (a click opens Modes › Modes, as the tile with none does), at its end "● Runs in Outlook" when the
+    /// app in front runs a mode (<see cref="FrontLegend"/>; "In Outlook: Email reply" under it when that mode has no row
+    /// here), then one row a mode, in the speaker's order: its name
+    /// on up to two lines, and its keys (or "Not set"), a click opening the mode's page in Keys &amp;
+    /// modes. As tall as its rows, of which there are at most <see cref="PanelModeList.Most"/>; with more modes, "All
+    /// modes ›" under them landing on Modes › Modes, as the title does (WO-193). The row of the mode the app in
+    /// front runs has the legend's small dot in Modes' hue in the glyph's column, so it adds no height (WO-160). As macOS'
+    /// YourModesList.
     /// </summary>
     private FrameworkElement YourModesList(string title, List<CustomMode> listed)
     {
-        var stack = new StackPanel { Spacing = Space.XS };
+        var theme = Brand.ThemeOf(_root);
+        // 4.1: ink, not the page's hue (a colour per mode looked generated).
+        var hueColor = Brand.HighContrast ? (Windows.UI.Color?)null : Brand.Rgb(theme == ElementTheme.Dark ? Brand.Ink.Dark : Brand.Ink.Light);
+        var hue = hueColor is { } shade ? new SolidColorBrush(shade) : PageHue.Brush(SettingsPage.Modes);
+        var stack = new StackPanel { Spacing = Space.XS, Padding = new Thickness(Space.XS) };
 
+        var icon = Ui.Icon(Glyphs.Compose, IconSize.Medium, hue);
+        icon.VerticalAlignment = VerticalAlignment.Center;
         var heading = Ui.Text(title, TextRole.Body);
         heading.TextTrimming = TextTrimming.CharacterEllipsis;
         heading.VerticalAlignment = VerticalAlignment.Center;
-        var headingRow = ListRowGrid(checks: false);
+        var headingRow = ListRowGrid();
+        headingRow.Children.Add(icon);
+        Grid.SetColumn(heading, 1);
         headingRow.Children.Add(heading);
         var frontMode = FrontMode();
         var (shownRows, moreRows) = PanelModeList.Shown(listed.Count);
         var isFrontShown = frontMode is { } inFront && listed.Take(shownRows).Any(mode => mode.Id == inFront.Mode.Id);
         if (isFrontShown)
         {
-            var legend = FrontLegend(frontMode!.AppName);
-            Grid.SetColumn(legend, 1);
+            var legend = FrontLegend(frontMode!.AppName, hue);
+            Grid.SetColumn(legend, 2);
             headingRow.Children.Add(legend);
         }
         var header = ListRowButton(headingRow);
@@ -888,7 +942,7 @@ public sealed class PopoverWindow : Window
             var frontText = Ui.Text(front, TextRole.Caption, Ui.Secondary, wrap: true);
             frontText.MaxLines = 2;
             frontText.TextTrimming = TextTrimming.CharacterEllipsis;
-            frontText.Margin = new Thickness(Space.S, 0, Space.S, 0);
+            frontText.Margin = new Thickness(Space.S + IconSize.Medium + Space.S, 0, Space.S, 0);
             stack.Children.Add(frontText);
         }
 
@@ -902,14 +956,16 @@ public sealed class PopoverWindow : Window
             name.MaxLines = 2;
             name.TextTrimming = TextTrimming.CharacterEllipsis;
             name.VerticalAlignment = VerticalAlignment.Center;
-            // Plain text, as a menu shows a shortcut (4.3: no boxed caps).
             FrameworkElement trailing = keys is not null
-                ? Ui.Text(string.Join("+", keys), TextRole.Caption, Ui.Secondary)
+                ? new KeyCaps { Caps = keys, VerticalAlignment = VerticalAlignment.Center }
                 : Ui.Text(L("未设置", "Not set"), TextRole.Caption, Ui.Secondary);
             trailing.VerticalAlignment = VerticalAlignment.Center;
-            // 4.8: the check in a leading column for the mode the app in front runs, as a menu's; the keys stay at the end.
-            var rowGrid = ListRowGrid(checks: true);
-            rowGrid.Children.Add(MenuCheck(isMarked));
+            var rowGrid = ListRowGrid();
+            if (isMarked)
+            {
+                // The glyph's column: the dot for the mode the app in front runs.
+                rowGrid.Children.Add(Dot(hue));
+            }
             Grid.SetColumn(name, 1);
             rowGrid.Children.Add(name);
             Grid.SetColumn(trailing, 2);
@@ -920,7 +976,7 @@ public sealed class PopoverWindow : Window
             var markedApp = frontMode?.AppName ?? "";
             var runsHere = L($"在「{markedApp}」里运行", $"Runs in {markedApp}");
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetItemStatus(row, isMarked ? runsHere + ", " + keyText : keyText);
-            ToolTipService.SetToolTip(row, isMarked ? mode.Name + ListLine.ItemSeparator + runsHere : mode.Name);
+            ToolTipService.SetToolTip(row, isMarked ? mode.Name + " · " + runsHere : mode.Name);
             var anchor = new SettingsAnchor(SettingsPage.Modes, HomeModes.SectionTitle, mode.Name, Opens: true);
             row.Click += (_, _) =>
             {
@@ -931,12 +987,12 @@ public sealed class PopoverWindow : Window
         }
         if (moreRows > 0)
         {
-            // "All modes", at the names' edge (4.8: no chevron).
+            // "All modes ›", at the rows' text edge.
             var moreLabel = L("全部模式", "All modes");
-            var moreText = Ui.Text(moreLabel, TextRole.Caption, Ui.Secondary);
+            var moreText = Ui.Text(moreLabel + "\u00A0›", TextRole.Caption, Ui.Secondary);
             moreText.TextTrimming = TextTrimming.CharacterEllipsis;
             moreText.VerticalAlignment = VerticalAlignment.Center;
-            var moreGrid = ListRowGrid(checks: true);
+            var moreGrid = ListRowGrid();
             Grid.SetColumn(moreText, 1);
             Grid.SetColumnSpan(moreText, 2);
             moreGrid.Children.Add(moreText);
@@ -951,51 +1007,44 @@ public sealed class PopoverWindow : Window
             rows.Children.Add(moreRow);
         }
         stack.Children.Add(rows);
-        return stack;
+        return Module(stack);
     }
 
+    /// <summary>The side of the dot on the row of the mode the app in front runs (WO-160), as macOS'.</summary>
+    private const double MarkDot = 6;
     /// <summary>The most room the legend's text has beside the title; the marked row's tooltip has a longer app's name whole.</summary>
     private const double LegendMax = 144;
 
+    private static Microsoft.UI.Xaml.Shapes.Ellipse Dot(Brush hue) => new()
+    {
+        Width = MarkDot,
+        Height = MarkDot,
+        Fill = hue,
+        HorizontalAlignment = HorizontalAlignment.Center,
+        VerticalAlignment = VerticalAlignment.Center,
+    };
+
     /// <summary>
-    /// "Runs in Outlook" at the end of the title's line, plain secondary text: what the check on a row below says (WO-204;
-    /// 4.7: no bullet).
+    /// "● Runs in Outlook" at the end of the title's line: what the dot on a row below says (WO-204; it was a line of its own,
+    /// "In Outlook: Email reply", which said the row's name again).
     /// </summary>
-    private static TextBlock FrontLegend(string app)
+    private static StackPanel FrontLegend(string app, Brush hue)
     {
         var text = Ui.Text(L($"在「{app}」里运行", $"Runs in {app}"), TextRole.Caption, Ui.Secondary);
         text.MaxWidth = LegendMax;
         text.TextTrimming = TextTrimming.CharacterEllipsis;
         text.VerticalAlignment = VerticalAlignment.Center;
-        text.HorizontalAlignment = HorizontalAlignment.Right;
-        return text;
+        return new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.XS, Children = { Dot(hue), text } };
     }
 
-    /// <summary>The leading check column's width (4.8), a menu's; as macOS' <c>PanelMetrics.checkColumn</c>.</summary>
-    private const double CheckColumn = 16;
-
-    /// <summary>
-    /// A row of the panel's lists: with <paramref name="checks"/>, the leading check column (column 0), the text (1) and the
-    /// keys or value (2); without, the text (0) and its end (1). As <see cref="ModeRow"/>.
-    /// </summary>
-    private static Grid ListRowGrid(bool checks)
+    /// <summary>A row of the Your modes list: the glyph's column (16 wide, empty under the title), the text, the keys.</summary>
+    private static Grid ListRowGrid()
     {
         var grid = new Grid { ColumnSpacing = Space.S };
-        if (checks) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(CheckColumn) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(IconSize.Medium) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         return grid;
-    }
-
-    /// <summary>A menu's leading check: the check where <paramref name="isOn"/>, else empty room so the names line up.</summary>
-    private static FrameworkElement MenuCheck(bool isOn)
-    {
-        var check = Ui.Icon(Glyphs.CheckMark, IconSize.Small, Brand.InkBrush);
-        check.VerticalAlignment = VerticalAlignment.Center;
-        check.HorizontalAlignment = HorizontalAlignment.Left;
-        check.Opacity = isOn ? 1 : 0;
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(check, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
-        return check;
     }
 
     /// <summary>A row of the Your modes list as a button with no fill until the pointer is over it, as Recent's rows.</summary>
@@ -1010,9 +1059,10 @@ public sealed class PopoverWindow : Window
     };
 
     /// <summary>
-    /// A switch's caption: Translate's keys and language, Edit selection's chord, a mode's fixed line. As macOS.
+    /// A switch's caption: Translate's keys and language, Edit selection's chord, a mode's fixed line; <paramref name="whole"/>:
+    /// all of it, for the tooltip. As macOS.
     /// </summary>
-    private string PanelCaption(HomeMode mode)
+    private string PanelCaption(HomeMode mode, bool whole = false)
     {
         if (mode == HomeMode.Translate)
         {
@@ -1025,53 +1075,206 @@ public sealed class PopoverWindow : Window
             var chord = _settings.TranslationChord.KeyCap();
             var translationKeys = _settings.Hotkey.DisplayName + " + " + chord;
             if (TypelessCore.TranslationTarget.From(languageId) is not { } target) return translationKeys;
-            return TypelessCore.TranslationTarget.ChordCaption(translationKeys, target.LocalizedName());
+            if (whole) return TypelessCore.TranslationTarget.ChordCaption(translationKeys, target.LocalizedName());
+            var like = Ui.Text("", TextRole.Caption);
+            return target.PanelCaption(translationKeys, chord, Localization.Resolved, text => TextFit.Width(like, text) <= ModeTileTextWidth);
         }
         if (mode == HomeMode.EditSelection) return _settings.Hotkey.DisplayName + " + " + _settings.CommandChord.KeyCap();
         return mode.FixedCaption() ?? "";
     }
 
     /// <summary>
-    /// A row of the panel's modes (4.4, in place of round 9's tiles): the name, and at its end one secondary word, the state
-    /// or the keys. A switch that's on has a check in the leading column in ink. Narrator reads the title,
-    /// then On or Off (or, for an action, its keys).
+    /// A mode tile: its 16 px glyph in its page's hue (filled while on; the lifted hue in Dark, <see cref="Hue.Glyph"/>),
+    /// the title in Body on up to two lines (round 9b judge: "Auswahl bear…" in German), the state or chord in Caption on
+    /// one; at least 52 tall, the row growing with a title of two lines. On, it stands on its page's hue at 13 % with a
+    /// filled check in that hue in its top corner (round 9b judge: the soft selection alone barely told it from the others); off,
+    /// on the panel's module fill. No ring: a 2 px ink ring read as the keyboard focus (round 13b SF-12, WO-64), except
+    /// in high contrast, where the theme's strong stroke says it. Narrator reads the title, then On or Off (or Clean-up's
+    /// strength) and the caption.
     /// </summary>
-    private static Button ModeRow(string title, string value, bool isOn, bool toggles = true, string? help = null, bool checks = false)
+    private Button ModeTile(string title, string caption, string glyph, SettingsPage page, bool isOn, bool toggles = true, string? whole = null)
     {
-        // 4.8b: switch rows have no check column (their value says On or Off), so the panel keeps one left edge. As on macOS.
-        var grid = ListRowGrid(checks);
-        var first = 0;
-        if (checks)
-        {
-            grid.Children.Add(MenuCheck(isOn));
-            first = 1;
-        }
+        var theme = Brand.ThemeOf(_root);
+        // 4.1: ink, not the page's hue (a colour per mode looked generated).
+        var hueColor = Brand.HighContrast ? (Windows.UI.Color?)null : Brand.Rgb(theme == ElementTheme.Dark ? Brand.Ink.Dark : Brand.Ink.Light);
+        var hue = hueColor is { } shade ? new SolidColorBrush(shade) : PageHue.Brush(page);
+        var icon = Ui.Icon(glyph, IconSize.Medium, hue, filled: isOn);
+        icon.VerticalAlignment = VerticalAlignment.Center;
         var name = Ui.Text(title, TextRole.Body, wrap: true);
         name.MaxLines = 2;
         name.TextTrimming = TextTrimming.CharacterEllipsis;
-        name.VerticalAlignment = VerticalAlignment.Center;
-        Grid.SetColumn(name, first);
-        grid.Children.Add(name);
-        var state = Ui.Text(value, TextRole.Caption, Ui.Secondary);
+        // The caption may take a second line too (round 13c SF-10: "Während du spr…" was cut), the row growing with it.
+        var state = Ui.Text(caption, TextRole.Caption, Ui.Secondary, wrap: true);
+        state.MaxLines = 2;
         state.TextTrimming = TextTrimming.CharacterEllipsis;
-        state.VerticalAlignment = VerticalAlignment.Center;
-        Grid.SetColumn(state, first + 1);
-        grid.Children.Add(state);
-        var button = ListRowButton(grid);
-        button.MinHeight = 28;
+        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { name, state } };
+        var content = new Grid { ColumnSpacing = Space.S };
+        content.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        content.Children.Add(icon);
+        Grid.SetColumn(text, 1);
+        content.Children.Add(text);
+        if (isOn)
+        {
+            // The check sits in the tile's corner, over the padding, so it takes no width from the title (the same as
+            // macOS, round 13c MF-1, where beside the title it broke German "Bereinigung" as "Bereinigun / g").
+            var check = Ui.Icon(Glyphs.Completed, IconSize.Small, hue, filled: true);
+            check.HorizontalAlignment = HorizontalAlignment.Right;
+            check.VerticalAlignment = VerticalAlignment.Top;
+            check.Margin = new Thickness(0, -(Space.S - Space.XS), -(Space.M - Space.XS), 0);
+            check.IsHitTestVisible = false;
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(check, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+            Grid.SetColumnSpan(check, 2);
+            content.Children.Add(check);
+        }
+        Brush HueFill(double alpha) => hueColor is { } tint
+            ? new SolidColorBrush(Windows.UI.Color.FromArgb((byte)Math.Round(alpha * 255), tint.R, tint.G, tint.B))
+            : Brand.Brush(Brand.Ink, theme, alpha);
+        var onFill = Brand.HighContrast ? Palette.Theme("ControlFillColorSecondaryBrush") : HueFill(0.13);
+        var ring = Brand.HighContrast ? Palette.Theme("ControlStrongStrokeColorDefaultBrush") : Palette.Theme("CardStrokeColorDefaultBrush");
+        // High contrast's 2 px ring takes a pixel more of the edge, so the padding gives one back and the text doesn't move.
+        var edge = isOn && Brand.HighContrast ? 2 : 1;
+        var button = new Button
+        {
+            Content = content,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            // Stretched, so the check's corner is the tile's even when the row grows; the glyph and text center themselves.
+            VerticalContentAlignment = VerticalAlignment.Stretch,
+            MinHeight = ModeTileHeight,
+            Padding = new Thickness(Space.M + 1 - edge, Space.S + 1 - edge, Space.M + 1 - edge, Space.S + 1 - edge),
+            CornerRadius = new CornerRadius(Radius.Overlay),
+            BorderThickness = new Thickness(edge),
+            BorderBrush = isOn ? ring : Palette.Theme("CardStrokeColorDefaultBrush"),
+            Background = isOn ? onFill : Palette.Theme("ControlFillColorSecondaryBrush"),
+        };
+        if (isOn)
+        {
+            // The tint (and high contrast's ring) hold under the pointer and while pressed, where the button's own
+            // states would put back the plain stroke and fill.
+            var onHover = Brand.HighContrast ? Palette.Theme("ControlFillColorTertiaryBrush") : HueFill(0.18);
+            button.Resources["ButtonBackgroundPointerOver"] = onHover;
+            button.Resources["ButtonBackgroundPressed"] = onFill;
+            button.Resources["ButtonBorderBrushPointerOver"] = ring;
+            button.Resources["ButtonBorderBrushPressed"] = ring;
+        }
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, title);
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetItemStatus(button, toggles ? (isOn ? L("开", "On") : L("关", "Off")) : value);
-        if (!string.IsNullOrEmpty(help)) Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(button, help);
-        ToolTipService.SetToolTip(button, string.IsNullOrEmpty(help) ? value : help);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetItemStatus(button, toggles ? (isOn ? L("开", "On") : L("关", "Off")) : caption);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(button, whole ?? caption);
+        // The whole caption, should its second line still cut it, or the tile say only what fits one (WO-204).
+        if (caption.Length > 0) ToolTipService.SetToolTip(button, whole ?? caption);
         return button;
     }
 
-    /// <summary>A 1 px hairline between two groups of the panel (4.4).</summary>
-    private static Microsoft.UI.Xaml.Shapes.Rectangle Hairline()
+    /// <summary>A block of the panel: the control fill, like the macOS panel's modules, in the overlay radius.</summary>
+    private static Border Module(UIElement child) => new()
     {
-        var line = new Microsoft.UI.Xaml.Shapes.Rectangle { Height = 1, Fill = Palette.Theme("DividerStrokeColorDefaultBrush"), IsHitTestVisible = false };
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(line, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
-        return line;
+        Background = Palette.Theme("ControlFillColorSecondaryBrush"),
+        BorderBrush = Palette.Theme("CardStrokeColorDefaultBrush"),
+        BorderThickness = new Thickness(1),
+        CornerRadius = new CornerRadius(Radius.Overlay),
+        Child = child,
+    };
+
+    /// <summary>
+    /// The status module's mark: the brand's voice bars and caret in a neutral 34 px circle. At rest all ink; while
+    /// recording the bars are amber and breathe; while processing the caret is crimson and a 2 px crimson arc turns
+    /// round the circle once every 1.2 s. With animations off nothing moves: the bars stay still and the arc stands at
+    /// 30 %.
+    /// </summary>
+    private static FrameworkElement StatusMark(SessionPhase state, bool still)
+    {
+        const double size = 34;
+        var mark = new VoiceBars
+        {
+            TileSize = 22,
+            BarBrush = state == SessionPhase.Recording ? Brand.VoiceFillBrush : Brand.InkBrush,
+            CaretBrush = state == SessionPhase.Processing ? Brand.CaretBrush : Brand.InkBrush,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        var circle = new Grid { Width = size, Height = size, VerticalAlignment = VerticalAlignment.Center };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(circle, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+        // A circle that shows on the module's own fill (round 9b judge: the control fill was 247 on a 246 card in Light,
+        // so the bars floated): the alt fill with the card's hairline, as macOS' circle.
+        circle.Children.Add(new Border
+        {
+            CornerRadius = new CornerRadius(size / 2),
+            Background = Palette.Resource<Brush?>("ControlAltFillColorTertiaryBrush", null) ?? Palette.Theme("ControlFillColorTertiaryBrush"),
+            BorderBrush = Palette.Theme("CardStrokeColorDefaultBrush"),
+            BorderThickness = new Thickness(1),
+        });
+        circle.Children.Add(mark);
+        if (state == SessionPhase.Recording)
+        {
+            if (!still) mark.Loaded += (_, _) => Pulse(mark);
+        }
+        else if (state == SessionPhase.Processing)
+        {
+            var ring = Arc(size, Brand.CaretBrush);
+            circle.Children.Add(ring);
+            if (!still) ring.Loaded += (_, _) => Spin(ring, size);
+        }
+        return circle;
+    }
+
+    /// <summary>An arc over 30 % of a circle of <paramref name="size"/>, 2 px wide, from the top clockwise.</summary>
+    private static Microsoft.UI.Xaml.Shapes.Path Arc(double size, Brush brush)
+    {
+        var centre = size / 2;
+        var radius = centre - 1;
+        var sweep = 0.3 * 2 * Math.PI;
+        var figure = new PathFigure { StartPoint = new Windows.Foundation.Point(centre, centre - radius), IsClosed = false, IsFilled = false };
+        figure.Segments.Add(new ArcSegment
+        {
+            Point = new Windows.Foundation.Point(centre + radius * Math.Sin(sweep), centre - radius * Math.Cos(sweep)),
+            Size = new Windows.Foundation.Size(radius, radius),
+            SweepDirection = SweepDirection.Clockwise,
+            IsLargeArc = false,
+        });
+        var geometry = new PathGeometry();
+        geometry.Figures.Add(figure);
+        return new Microsoft.UI.Xaml.Shapes.Path
+        {
+            Data = geometry,
+            Width = size,
+            Height = size,
+            Stroke = brush,
+            StrokeThickness = 2,
+            StrokeStartLineCap = PenLineCap.Round,
+            StrokeEndLineCap = PenLineCap.Round,
+        };
+    }
+
+    /// <summary>Turns the arc round once every 1.2 s, for as long as it's shown; not with animations off.</summary>
+    private static void Spin(FrameworkElement ring, double size)
+    {
+        if (Motion.Reduced) return;
+        var visual = ElementCompositionPreview.GetElementVisual(ring);
+        var compositor = visual.Compositor;
+        visual.CenterPoint = new Vector3((float)(size / 2), (float)(size / 2), 0);
+        var turn = compositor.CreateScalarKeyFrameAnimation();
+        turn.InsertKeyFrame(0f, 0f);
+        turn.InsertKeyFrame(1f, 360f, compositor.CreateLinearEasingFunction());
+        turn.Duration = TimeSpan.FromSeconds(1.2);
+        turn.IterationBehavior = AnimationIterationBehavior.Forever;
+        visual.StartAnimation("RotationAngleInDegrees", turn);
+    }
+
+    /// <summary>The recording bars breathe (full, 55 %, full), at the standard pace; not with animations off.</summary>
+    private static void Pulse(FrameworkElement mark)
+    {
+        if (Motion.Reduced) return;
+        var visual = ElementCompositionPreview.GetElementVisual(mark);
+        var breathe = visual.Compositor.CreateScalarKeyFrameAnimation();
+        breathe.InsertKeyFrame(0f, 1f);
+        breathe.InsertKeyFrame(0.5f, 0.55f);
+        breathe.InsertKeyFrame(1f, 1f);
+        // Out and back, each way a few standard steps, about as fast as the macOS spring.
+        breathe.Duration = Motion.Standard * 4;
+        breathe.IterationBehavior = AnimationIterationBehavior.Forever;
+        visual.StartAnimation("Opacity", breathe);
     }
 
     /// <summary>
@@ -1091,10 +1294,10 @@ public sealed class PopoverWindow : Window
         figures.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         figures.Children.Add(title);
         figures.Children.Add(amount);
-        var panel = new StackPanel { Spacing = Space.S, Padding = new Thickness(Space.S, Space.XS, Space.S, Space.XS) };
+        var panel = new StackPanel { Spacing = Space.S, Padding = new Thickness(Space.M, Space.S, Space.M, Space.S) };
         panel.Children.Add(figures);
         panel.Children.Add(HomePage.LimitBar(month.Spent, month.Limit, new Thickness(0)));
-        return panel;
+        return Module(panel);
     }
 
     private static TextBlock Centered(TextBlock text)
@@ -1128,7 +1331,6 @@ public sealed class PopoverWindow : Window
                 if (SetupIssues.Anchor(_settings, page) is { } anchor) OpenLanded(anchor);
                 else _openSettings(page);
             };
-            // The missing key in a few words (SetupIssues, 4.8: Home says the same), on one line beside Fix.
             stack.Children.Add(WarningNotice.Make(Glyphs.Warning, text, fix));
         }
         if (failed != null)
@@ -1337,46 +1539,26 @@ public sealed class PopoverWindow : Window
         var shown = text.Length > 300 ? text[..300] + "…" : text;
         var meta = new List<string> { record.Date.ToLocalTime().ToString("g", Formatting.DateCulture), Formatting.DurationLabel(record.Duration) };
         if (record.ProfileName is { } profile) meta.Add(profile);
-        return shown + "\n" + string.Join(ListLine.ItemSeparator, meta);
-    }
-
-    /// <summary>The band's short words (4.7): History, Scratchpad, Paste, Undo, then Quit.</summary>
-    private static string[] BandWords => [L("历史", "History"), L("草稿本", "Scratchpad"), L("粘贴", "Paste"), L("撤销", "Undo"), L("退出", "Quit")];
-
-    /// <summary>Whether the band's words fit the panel's width in this language; the glyphs stand in where they don't. As macOS' ViewThatFits.</summary>
-    private static bool BandWordsFit()
-    {
-        double total = 0;
-        foreach (var word in BandWords)
-        {
-            var probe = Ui.Text(word, TextRole.Caption);
-            probe.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
-            total += Math.Ceiling(probe.DesiredSize.Width) + 2 * Space.S;
-        }
-        // Room between the two groups (4.8: no gaps between the buttons, nor a divider).
-        total += Space.S;
-        return total <= WidthDips - 2 * Space.S;
+        return shown + "\n" + string.Join(" · ", meta);
     }
 
     /// <summary>
-    /// The commands along the bottom (round 9, the same on both platforms): History, Scratchpad, Paste last dictation and
-    /// Undo last insertion together at the start, Quit alone at the end (Settings moved to the header). 4.7:
-    /// short words, as a menu's footer has them (five bare glyphs with a power button read as generated), or the glyphs where
-    /// <paramref name="words"/> is false. Each is named in full by its tooltip, with its shortcut when it has one, and for
-    /// Narrator; the tray icon's menu still lists them by name.
+    /// The commands, as a band of icon buttons (round 9, the same on both platforms): History, Scratchpad, Paste last
+    /// dictation and Undo last insertion together at the start, Quit alone at the end past a divider (Settings moved to the
+    /// header). Each is named by its tooltip, with its shortcut when it has one, and for Narrator; the tray icon's menu
+    /// still lists them by name.
     /// </summary>
-    private FrameworkElement Band(bool words)
+    private FrameworkElement Band()
     {
-        var labels = BandWords;
-        // 4.8: no gap between buttons, so the words stand 16 px apart (each pads 8 a side), secondary, as a menu's footer.
-        var grid = new Grid { ColumnSpacing = 0 };
+        var grid = new Grid { ColumnSpacing = Space.XS };
         // Ask is a tile of the modes now (WO-98), above the switches.
         const int leading = 4;
         for (var i = 0; i < leading; i++) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-        var history = BandCommand(Glyphs.History, L("历史", "History"), label: words ? labels[0] : null);
+        var history = BandCommand(Glyphs.History, L("历史", "History"));
         history.Click += (_, _) =>
         {
             Dismiss();
@@ -1384,8 +1566,7 @@ public sealed class PopoverWindow : Window
         };
 
         // The Scratchpad, to dictate a note.
-        var scratchpad = BandCommand(Glyphs.Page, L("草稿本", "Scratchpad"), _settings.Shortcut(ShortcutAction.OpenScratchpad)?.DisplayName,
-                                     label: words ? labels[1] : null);
+        var scratchpad = BandCommand(Glyphs.Page, L("草稿本", "Scratchpad"), _settings.Shortcut(ShortcutAction.OpenScratchpad)?.DisplayName);
         scratchpad.Click += (_, _) =>
         {
             Dismiss();
@@ -1395,7 +1576,7 @@ public sealed class PopoverWindow : Window
         // Puts the newest dictation at the cursor of the window that had focus before the panel opened.
         var action = ShortcutAction.PasteLastDictation;
         var pasteLast = BandCommand(Glyphs.Paste, action.Title(), _settings.Shortcut(action)?.DisplayName,
-                                    enabled: State == SessionPhase.Idle && _history.Records.Count > 0, label: words ? labels[2] : null);
+                                    enabled: State == SessionPhase.Idle && _history.Records.Count > 0);
         pasteLast.Click += (_, _) =>
         {
             Dismiss();
@@ -1407,15 +1588,14 @@ public sealed class PopoverWindow : Window
         // The Undo arrow, as macOS' arrow.uturn.backward: a ✕ beside Quit read as "close the panel" (WO-20), and the Enter
         // arrow (↵) read as "press Enter" (round 9b judge). The bundled font has no undo arrow yet, so it's drawn here.
         var undoLast = BandCommand("", undoAction.Title(), _settings.Shortcut(undoAction)?.DisplayName,
-                                   enabled: State == SessionPhase.Idle && _controller.LastInsertion != null,
-                                   content: words ? null : UndoArrow(), label: words ? labels[3] : null);
+                                   enabled: State == SessionPhase.Idle && _controller.LastInsertion != null, content: UndoArrow());
         undoLast.Click += (_, _) =>
         {
             Dismiss();
             _controller.UndoLastInsertion(null);
         };
 
-        var quit = BandCommand(Glyphs.Power, L("退出 OpenTypeless", "Quit OpenTypeless"), label: words ? labels[4] : null);
+        var quit = BandCommand(Glyphs.Power, L("退出 OpenTypeless", "Quit OpenTypeless"));
         quit.Click += (_, _) => _quit();
 
         Button[] start = [history, scratchpad, pasteLast, undoLast];
@@ -1424,32 +1604,30 @@ public sealed class PopoverWindow : Window
             Grid.SetColumn(start[i], i);
             grid.Children.Add(start[i]);
         }
-        // Quit alone at the end, as on macOS (4.8: no divider before it).
-        Grid.SetColumn(quit, leading + 1);
+        // Quit stands apart: a hairline divider before it.
+        var divider = new Border
+        {
+            Width = 1,
+            Height = Space.L,
+            Background = Palette.Theme("DividerStrokeColorDefaultBrush"),
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(Space.XS, 0, Space.XS, 0),
+        };
+        Grid.SetColumn(divider, leading + 1);
+        grid.Children.Add(divider);
+        Grid.SetColumn(quit, leading + 2);
         grid.Children.Add(quit);
         return grid;
     }
 
     /// <summary>
     /// A command of the band (or the header's Settings, at <paramref name="iconSize"/>): <see cref="Command"/> in a 32 × 32
-    /// target, showing <paramref name="content"/> in place of the glyph when it's given; with <paramref name="label"/>, that
-    /// short word in a menu item's height instead (4.7), the tooltip keeping <paramref name="title"/>.
+    /// target, showing <paramref name="content"/> in place of the glyph when it's given.
     /// </summary>
     private static Button BandCommand(string glyph, string title, string? shortcut = null, bool enabled = true,
-                                      double iconSize = IconSize.Medium, FrameworkElement? content = null, string? label = null)
+                                      double iconSize = IconSize.Medium, FrameworkElement? content = null)
     {
         var button = Command(glyph, title, shortcut, enabled, iconSize);
-        if (label != null)
-        {
-            var word = Ui.Text(label, TextRole.Caption, Ui.Secondary);
-            word.MaxLines = 1;
-            button.Content = word;
-            button.MinWidth = 0;
-            button.Height = BandWordHeight;
-            button.Padding = new Thickness(Space.S, 0, Space.S, 0);
-            button.VerticalContentAlignment = VerticalAlignment.Center;
-            return button;
-        }
         if (content != null) button.Content = content;
         button.Width = BandButtonSide;
         button.Height = BandButtonSide;

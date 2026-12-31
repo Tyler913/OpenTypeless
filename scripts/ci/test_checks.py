@@ -287,8 +287,7 @@ class SnapshotChecks(unittest.TestCase):
         # Round 27, batch C: the panel with six modes (`popover-en-modes.png`, WO-193).
         batch_c.add("popover-en-modes.png")
         self.assertIn("popover-en-modes.png", expected_files("en"))
-        # 4.3: 84, Modes no longer scrolled to its end (`bottom-en-modes.png`): it fits one screen.
-        self.assertEqual(len(expected_files("en") - batch_c), 84)
+        self.assertEqual(len(expected_files("en") - batch_c), 85)
         switched_on = {"shortcut-ask-set-en.png", "history-question-en.png", "general-sync-on-en.png", "popover-en-ask.png",
                        "general-sync-kept-en.png", "words-snippets-en.png", "modes-own-en.png",
                        "modes-mode-model-picker-en.png", "modes-custom-modes-full-en.png",
@@ -297,8 +296,8 @@ class SnapshotChecks(unittest.TestCase):
         resized = {name for name in expected_files("en")
                    if name.startswith(("default-", "narrow-", "wide-", "bottom-", "crowded-", "providers-removed-"))}
         # 38 with `narrow-en-modes-custom-modes.png` (WO-125); 39 with `narrow-en-modes-mode-editor.png` (WO-170); 38 without
-        # `bottom-en-words.png` (3.22.0); 37 without `bottom-en-modes.png` (4.3).
-        self.assertEqual(len(resized), 37)
+        # `bottom-en-words.png` (3.22.0).
+        self.assertEqual(len(resized), 38)
         # WO-26: the search and the landing are taken live too, from the real window; round 9 (WO-42): Home and History
         # at the minimum and wide too, resizing the real window; Models' warning off screen only.
         self.assertTrue(LIVE_RESIZED <= resized)
@@ -595,7 +594,7 @@ class SnapshotChecks(unittest.TestCase):
             self.assertEqual(bottoms, sorted(f"bottom-{language}-{page}.png" for page in BOTTOM_PAGES)
                              if language in BOTTOM_LANGUAGES else [], language)
             self.assertFalse([n for n in inventory(language, live=True) if n.startswith("bottom-")], language)
-        self.assertEqual(set(BOTTOM_PAGES), {"settings-recording", "apps", "settings-ai"})
+        self.assertEqual(set(BOTTOM_PAGES), {"modes", "settings-recording", "apps", "settings-ai"})
         # A pair that differs (the picture's lower half is other content) passes, on both platforms.
         for platform in ("macos", "windows"):
             self.assertEqual(check(self.directory, "en", platform=platform), [])
@@ -1308,7 +1307,7 @@ class CutGateChecks(unittest.TestCase):
                  ("settings-de-style.png", "settings-de-words-you.png"),
                  ("settings-de-keys.png", "settings-de-modes.png"),
                  ("narrow-de-keys.png", "narrow-de-modes.png"),
-                 ("warning-de-ai.png", "warning-de-settings-ai.png"), ("bottom-de-recording.png", "bottom-de-settings-recording.png")]
+                 ("warning-de-ai.png", "warning-de-settings-ai.png"), ("bottom-de-keys.png", "bottom-de-modes.png")]
         self.write(self.before, trimmed=[(old, "Lang") for old, _ in moved], breaks=[(old, "Wort", "Wort") for old, _ in moved])
         self.write(self.now, trimmed=[(new, "Lang") for _, new in moved], breaks=[(new, "Wort", "Wort") for _, new in moved])
         self.assertEqual(check_snapshots.new_cut_errors(self.now, self.before, allowed=[]), [])
@@ -1697,30 +1696,22 @@ class InkChecks(unittest.TestCase):
 
     def test_the_onboardings_titles_start_at_one_height(self):
         # WO-183: the tile over step 1's name put its title 110 lower than step 2's.
-        # 4.5: each step its own height (the provider step 580, the rest 440), the titles at one height from the top.
-        def line(step, text, left, top, right, height=None):
-            height = height or (580 if step == 2 else 440)
-            return f"onboarding-en-{step}.png\t{text}\t{left}\t{top}\t{right}\t{top + 34}\t640\t{height}\n"
+        def line(step, text, left, top, right):
+            return f"onboarding-en-{step}.png\t{text}\t{left}\t{top}\t{right}\t{top + 34}\t640\t580\n"
 
         with tempfile.TemporaryDirectory() as directory:
             folder = Path(directory)
             self.assertEqual(check_snapshots.onboarding_title_errors(folder, "en"), [])
-            # 4.3: left-aligned, from the steps' side (44 of 640), step 1's after its tile.
-            steps = [line(1, "OpenTypeless", 80, 62, 220), line(1, "Hold a key and speak.", 44, 100, 540),
-                     line(2, "Connect a provider", 44, 62, 240), line(3, "Try it out", 44, 63.5, 140)]
+            steps = [line(1, "OpenTypeless", 240, 62, 440), line(1, "Hold a key and speak.", 100, 100, 540),
+                     line(2, "Connect a provider", 200, 62, 440), line(3, "Try it out", 240, 63.5, 400)]
             rects = folder / "textrects.txt"
-            rects.write_text("".join(steps + [line(4, "You're all set", 44, 62, 200),
-                                              line(4, "a note at the side", 0, 10, 80),
-                                              line(4, "something in the middle", 300, 20, 400)]), encoding="utf-8")
+            rects.write_text("".join(steps + [line(4, "You're all set", 230, 62, 410),
+                                              line(4, "a note at the side", 0, 10, 80)]), encoding="utf-8")
             self.assertEqual(check_snapshots.onboarding_title_errors(folder, "en"), [])
-            rects.write_text("".join(steps + [line(4, "You're all set", 44, 74, 200)]), encoding="utf-8")
+            rects.write_text("".join(steps + [line(4, "You're all set", 230, 74, 410)]), encoding="utf-8")
             errors = check_snapshots.onboarding_title_errors(folder, "en")
             self.assertEqual(len(errors), 1, errors)
-            self.assertTrue(errors[0].startswith("onboarding-en-4.png: its title starts 74 pt"), errors)
-            # Windows' rectangles in pixels at 150 %: the same points.
-            scaled = [line(2, "Connect a provider", 66, 93, 360, 870), line(3, "Try it out", 66, 93, 210, 660)]
-            rects.write_text("".join(scaled).replace("\t640\t", "\t960\t"), encoding="utf-8")
-            self.assertEqual(check_snapshots.onboarding_title_errors(folder, "en"), [])
+            self.assertTrue(errors[0].startswith("onboarding-en-4.png: its title starts at"), errors)
 
     def test_a_number_box_has_its_number_and_unit_on_one_line_and_no_row_an_empty_one(self):
         # WO-184: Windows drew the number 3 px over its unit, and left an empty line under "Other audio".

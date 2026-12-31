@@ -70,12 +70,12 @@ public static class ModelChoices
 
     /// <summary>"$0.25 · $1.50": a row's price, in and out per million tokens; null when either isn't known.</summary>
     public static string? Price(ModelPrice? price) =>
-        price is { InputPerMillion: { } input, OutputPerMillion: { } output } ? $"{UsageFormat.Rate(input)} / {UsageFormat.Rate(output)}" : null;
+        price is { InputPerMillion: { } input, OutputPerMillion: { } output } ? $"{UsageFormat.Rate(input)} · {UsageFormat.Rate(output)}" : null;
 
     /// <summary>The same said in full, as under AI providers' clean-up model: "In $0.25 · Out $1.50 / 1M tokens".</summary>
     public static string? PriceLine(ModelPrice? price) =>
         price is { InputPerMillion: { } input, OutputPerMillion: { } output }
-            ? L($"输入 {UsageFormat.Rate(input)}，输出 {UsageFormat.Rate(output)}，每百万 token",
-                $"In {UsageFormat.Rate(input)}, out {UsageFormat.Rate(output)} per 1M tokens")
+            ? L($"输入 {UsageFormat.Rate(input)} · 输出 {UsageFormat.Rate(output)} / 百万 token",
+                $"In {UsageFormat.Rate(input)} · Out {UsageFormat.Rate(output)} / 1M tokens")
             : null;
 }

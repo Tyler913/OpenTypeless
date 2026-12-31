@@ -104,7 +104,7 @@ struct ModeEditor<Key: View, KeyProblem: View>: View {
             return L("按住 \(own) 说话，松开后按这个模式写好并插入。",
                      "Hold \(own) and speak; let go, and the text goes in, written this way.")
         }
-        return L("设置一个按键，或选择使用它的应用。", "Set a key, or an app that uses it.")
+        return L("给它一个按键，或者选一个用它的应用。", "Give it a key, or an app that uses it.")
     }
 
     /// The name where a built-in mode's stands, a field as soon as it's pointed at; why it isn't kept under it.
@@ -113,7 +113,7 @@ struct ModeEditor<Key: View, KeyProblem: View>: View {
             HStack(alignment: .center, spacing: Space.s) {
                 TextField("", text: $name)
                     .textFieldStyle(.plain)
-                    .textStyle(.pageTitle)
+                    .textStyle(.title2)
                     .foregroundStyle(Sheet.primary)
                     .focused($nameFocused)
                     .onSubmit { self.nameFocused = false }
@@ -130,7 +130,7 @@ struct ModeEditor<Key: View, KeyProblem: View>: View {
                     // Its text on the pane's edge, the fill round it past it.
                     .padding(.leading, -Space.s)
                     .onHover { self.hoversName = $0 }
-                    .help(L("点按改名", "Click to rename"))
+                    .help(L("点一下改名", "Click to rename"))
                     .modifier(ModeNameLanding(title: mode.name, landing: navigation.landing))
                 if let counter = CustomModeText.counter(name.count, limit: CustomModes.nameLimit, from: 20) {
                     Text(counter).textStyle(.detail, numeric: true).foregroundStyle(Sheet.secondary).fixedSize()
@@ -158,7 +158,7 @@ struct ModeEditor<Key: View, KeyProblem: View>: View {
     private func instructionCard(problem: CustomModes.Problem?) -> some View {
         ModePaneCard(title: L("指令", "Instruction")) {
             HStack(spacing: Space.l) {
-                Button(ModeExamplesText.link(mode.examples?.count ?? 0)) { self.showsExamples.toggle() }
+                Button(ModeExamplesText.link(mode.examples?.count ?? 0) + " ›") { self.showsExamples.toggle() }
                     .help(ModeExamplesText.help)
                     .accessibilityValue(showsExamples ? L("已展开", "Expanded") : L("已收起", "Collapsed"))
                 // Who is speaking, which the instruction can call for (WO-186).
@@ -226,8 +226,7 @@ struct ModeEditor<Key: View, KeyProblem: View>: View {
             RunsRow {
                 CardRow(title: L("说话时", "While you speak"), help: CustomModeText.digitHelp(caps.joined(separator: " + "))) {
                     HStack(spacing: Space.m) {
-                        // 4.5: the keys as text in one field ("Fn 1"), no key caps.
-                        ShortcutFace(caps: caps).opacity(settings.modeDigits ? 1 : 0.5)
+                        Chord(keys: caps).opacity(settings.modeDigits ? 1 : 0.5)
                         RowSwitch(title: L("说话时", "While you speak"), isOn: $settings.modeDigits)
                     }
                     .fixedSize()
@@ -385,7 +384,7 @@ private struct ModeAppsRow: View {
                         ModeAppChip(name: app.name) { self.remove(app.id) }
                     }
                     if shown.more > 0 {
-                        Button(L("还有 \(shown.more) 个", "and \(shown.more) more"), action: openApps)
+                        Button(L("还有 \(shown.more) 个", "and \(shown.more) more") + " ›", action: openApps)
                             .buttonStyle(SheetLinkButtonStyle(style: .body))
                     }
                 }
@@ -403,7 +402,7 @@ private struct ModeAppsRow: View {
         let candidates = ModeApps.candidates(for: mode.id, in: settings.appProfiles, modes: settings.customModes)
         return Menu {
             ForEach(candidates) { app in
-                Button(app.now.map { L("\(app.name)（现在是「\($0)」）", "\(app.name) (now \($0))") } ?? app.name) { self.add(app.id) }
+                Button(app.now.map { L("\(app.name) · 现在是「\($0)」", "\(app.name) · now \($0)") } ?? app.name) { self.add(app.id) }
             }
             if !candidates.isEmpty { Divider() }
             Button(L("其他应用…", "Another app…")) { self.chooseAnother() }
@@ -471,7 +470,7 @@ private struct ModeAppChip: View {
         .padding(.leading, Space.m)
         .padding(.trailing, Space.s)
         .frame(height: StyleChipMetrics.height)
-        .background(ControlSurface(radius: Radius.tile))
+        .background(Capsule().fill(Sheet.controlFill))
     }
 }
 

@@ -209,8 +209,7 @@ public static class HudColors
 public static class KeyCapColors
 {
     public static readonly (uint Light, uint Dark) Face = (0xFFFFFF, 0x3A3A3E); // token: keycap.face
-    // 4.4b: the outline alone is the key's edge now (no lip), so a step stronger.
-    public static readonly (uint Light, double LightOpacity, uint Dark, double DarkOpacity) Border = (0x000000, 0.22, 0xFFFFFF, 0.18); // token: keycap.border
+    public static readonly (uint Light, double LightOpacity, uint Dark, double DarkOpacity) Border = (0x000000, 0.12, 0xFFFFFF, 0.10); // token: keycap.border
     public static readonly (uint Light, double LightOpacity, uint Dark, double DarkOpacity) Lip = (0x000000, 0.18, 0x000000, 0.45); // token: keycap.lip
 
     public static SolidColorBrush Brush((uint Light, double LightOpacity, uint Dark, double DarkOpacity) token, ElementTheme theme) =>
@@ -228,31 +227,31 @@ public static class KeyCapColors
 public static class Sheet
 {
     /// <summary>The page behind the sections.</summary>
-    public static readonly (uint Light, uint Dark) Page = (0xF6F6F5, 0x19191A); // token: sheet.page
+    public static readonly (uint Light, uint Dark) Page = (0xF4F4F2, 0x151515); // token: sheet.page
     /// <summary>A section's panel (3.0): the rounded group its rows stand in, a step off the page, with a 1 px edge.</summary>
-    /// <remarks>4.3: the page itself, held by <see cref="PanelBorder"/> alone.</remarks>
-    public static readonly (uint Light, uint Dark) Panel = (0xF6F6F5, 0x19191A); // token: sheet.panel
-    public static readonly (uint Light, uint Dark) PanelBorder = (0xE2E2DF, 0x303030); // token: sheet.panelBorder
+    public static readonly (uint Light, uint Dark) Panel = (0xFFFFFF, 0x1F1F1F); // token: sheet.panel
+    public static readonly (uint Light, uint Dark) PanelBorder = (0xE4E4E1, 0x2A2A2A); // token: sheet.panelBorder
     /// <summary>The 1 px line on top of every row (and under a section's label, the first row's line).</summary>
-    public static readonly (uint Light, uint Dark) Hairline = (0xE5E5E2, 0x2B2B2B); // token: sheet.hairline
+    public static readonly (uint Light, uint Dark) Hairline = (0xEDEDEA, 0x2B2B2B); // token: sheet.hairline
     /// <summary>A row's title, a control's value.</summary>
     public static readonly (uint Light, uint Dark) Primary = (0x1C1C1C, 0xEDEDED); // token: sheet.primary
     /// <summary>A section's label, a row's description, a status value ("✓ Allowed"), a link-like action: at least 4.5:1 on every
     /// ground it stands on (WO-192, test_design_tokens.py). Elsewhere <see cref="Ui.Secondary"/>, about 6:1.</summary>
     public static readonly (uint Light, uint Dark) Secondary = (0x626262, 0xA9A9A9); // token: sheet.secondary
-    /// <summary>The fill of a pop-up, a button and a field (4.3): a step off the panel, inside a 1 px PanelBorder line.</summary>
-    public static readonly (uint Light, uint Dark) ControlFill = (0xF8F8F7, 0x2A2A2A); // token: sheet.controlFill
-    public static readonly (uint Light, uint Dark) ControlFillHover = (0xEEEEEC, 0x2E2E2E); // token: sheet.controlFillHover
+    /// <summary>The fill of a pop-up, a button and a field (no border).</summary>
+    public static readonly (uint Light, uint Dark) ControlFill = (0xF0F0EE, 0x2C2C2C); // token: sheet.controlFill
+    public static readonly (uint Light, uint Dark) ControlFillHover = (0xE6E6E3, 0x363636); // token: sheet.controlFillHover
+    /// <summary>An "on" switch's track and the selection: a calm green.</summary>
+    public static readonly (uint Light, uint Dark) Accent = (0x3E9B6E, 0x5FB38A); // token: sheet.accent
+    /// <summary>An "on" switch's knob, and text on an <see cref="Accent"/> fill.</summary>
+    public static readonly (uint Light, uint Dark) OnAccent = (0xFFFFFF, 0xF2F2F2); // token: sheet.onAccent
     /// <summary>An "off" switch: a neutral track and knob.</summary>
     public static readonly (uint Light, uint Dark) SwitchOff = (0xDCDCD9, 0x3A3A3A); // token: sheet.switchOff
     public static readonly (uint Light, uint Dark) SwitchOffKnob = (0xFFFFFF, 0x9A9A9A); // token: sheet.switchOffKnob
-    /// <summary>A segmented control (4.6): a neutral track, the chosen segment a raised neutral fill (was the accent).</summary>
-    public static readonly (uint Light, uint Dark) SegmentTrack = (0xE9E9E7, 0x2A2A2A); // token: sheet.segmentTrack
-    public static readonly (uint Light, uint Dark) SegmentThumb = (0xFFFFFF, 0x4A4A4A); // token: sheet.segmentThumb
 
     /// <summary>The page's column: centred, at most this wide, <see cref="Padding"/> in from the content area's sides.</summary>
     public const double ColumnMax = 960; // metric: sheet.columnMax
-    public const double Padding = 24; // metric: sheet.padding
+    public const double Padding = 32; // metric: sheet.padding
     /// <summary>
     /// Two columns from this content width up (<see cref="SheetColumns"/>), <see cref="Gutter"/> apart; one column of at
     /// most <see cref="SingleColumnMax"/> below it.
@@ -266,16 +265,16 @@ public static class Sheet
     /// </summary>
     /// <summary>The most a two-column page's taller column may be over its shorter one at the size the window opens at (WO-101, check_snapshots.py).</summary>
     public const double ColumnRatioMax = 2.5;
-    /// <summary>The title: 12 under the title bar, 12 above the first section (4.6: was 24). Sections are 24 apart in a column (<see cref="Space.XL"/>).</summary>
+    /// <summary>The title: 8 under the title bar, 28 above the first section. Sections are 24 apart in a column (<see cref="Space.XL"/>).</summary>
     public const double TitleTop = 12; // metric: sheet.titleTop
-    public const double TitleBottom = 12; // metric: sheet.titleBottom
+    public const double TitleBottom = 24; // metric: sheet.titleBottom
     /// <summary>Between a section's label and its first row's hairline.</summary>
     public const double LabelGap = 8; // metric: sheet.labelGap
     /// <summary>How far a folded group's rows are set in.</summary>
     public const double FoldIndent = 16; // metric: sheet.foldIndent
     /// <summary>A pop-up's, a button's and a field's height and corners.</summary>
     public const double ControlHeight = 28; // metric: sheet.controlHeight
-    public const double ControlRadius = 5; // metric: sheet.controlRadius
+    public const double ControlRadius = 7; // metric: sheet.controlRadius
     /// <summary>Between two controls at a row's end.</summary>
     public const double ControlGap = 10; // metric: sheet.controlGap
     /// <summary>The switch: 28 × 16, a 12 px knob 2 in from the track's edge (App.xaml's SheetToggleSwitchStyle draws it so).</summary>
@@ -283,11 +282,11 @@ public static class Sheet
     public const double SwitchHeight = 20; // metric: sheet.switchHeight
     public const double SwitchKnob = 16; // metric: sheet.switchKnob
     /// <summary>A section's panel (3.0): its corners, and how far its rows are set in from its edges (their hairlines too).</summary>
-    public const double PanelRadius = 6; // metric: sheet.panelRadius
-    public const double PanelInset = 14; // metric: sheet.panelInset
+    public const double PanelRadius = 12; // metric: sheet.panelRadius
+    public const double PanelInset = 20; // metric: sheet.panelInset
     /// <summary>A row on a sheet: no inset and no icon, at least 36 tall, 5 above and below its content.</summary>
-    public const double RowMinHeight = 36; // metric: row.sheetMinHeight
-    public const double RowVerticalPadding = 6; // metric: row.sheetVerticalPadding
+    public const double RowMinHeight = 44; // metric: row.sheetMinHeight
+    public const double RowVerticalPadding = 8; // metric: row.sheetVerticalPadding
 
     /// <summary>The theme brushes (App.xaml); in high contrast, where App.xaml has none, the system's own.</summary>
     public static Brush PageBrush => Brand.Theme("SheetPageBrush", "SolidBackgroundFillColorBaseBrush");
@@ -298,19 +297,10 @@ public static class Sheet
     /// <summary>A section's panel and its edge (3.0); in high contrast the system's card brushes.</summary>
     public static Brush PanelBrush => Brand.Theme("SheetPanelBrush", "CardBackgroundFillColorDefaultBrush");
     public static Brush PanelBorderBrush => Brand.Theme("SheetPanelBorderBrush", "CardStrokeColorDefaultBrush");
-    /// <summary>
-    /// The app's segmented controls (<c>SegmentedChoice</c>, the place's tabs, the panel's strengths): 4.6, a neutral track and
-    /// the chosen segment a raised neutral fill in ink (4.5's accent fill was one blue block too many). High contrast keeps
-    /// the system's highlight. A text link in the accent's text colour. macOS: <c>ChosenSegment</c>, <c>Sheet.link</c>.
-    /// </summary>
-    public static Brush SegmentTrackBrush => Brand.Theme("SheetSegmentTrackBrush", "ControlFillColorDefaultBrush");
-    public static Brush ChosenBrush => Brand.HighContrast ? Palette.Theme("AccentFillColorDefaultBrush") : Brand.Theme("SheetSegmentThumbBrush");
-    public static Brush OnChosenBrush => Brand.HighContrast ? Palette.Theme("TextOnAccentFillColorPrimaryBrush") : PrimaryBrush;
-    public static Brush LinkBrush => Palette.Theme("AccentTextFillColorPrimaryBrush");
 
     /// <summary>
     /// The system controls' own brushes re-keyed to the sheet's (WinUI's lightweight styling), for a sheet page's
-    /// resources: buttons and pop-ups filled with <see cref="ControlFill"/> inside a <see cref="PanelBorder"/> hairline, fields the same, the text in
+    /// resources: buttons and pop-ups filled with <see cref="ControlFill"/> and no border, fields the same, the text in
     /// <see cref="Primary"/> and their placeholders in <see cref="Secondary"/>, and a message bar (InfoBar) flat, a hairline box with no fill. Controls with a style of
     /// their own (the accent button) keep it. Null in high contrast, which keeps the system's colours.
     /// </summary>
@@ -332,12 +322,11 @@ public static class Sheet
             Set(Of(ControlFillHover), "ButtonBackgroundPointerOver", "ButtonBackgroundPressed", "ComboBoxBackgroundPointerOver",
                 "ComboBoxBackgroundPressed", "TextControlBackgroundPointerOver", "ToggleButtonBackgroundPointerOver",
                 "ToggleButtonBackgroundPressed");
-            // 4.3: controls keep a 1 px hairline round their fill (as macOS' ControlSurface), not a bare filled pill.
-            Set(Of(PanelBorder), "ButtonBorderBrush", "ButtonBorderBrushPointerOver", "ButtonBorderBrushPressed", "ButtonBorderBrushDisabled",
+            Set(clear, "ButtonBorderBrush", "ButtonBorderBrushPointerOver", "ButtonBorderBrushPressed", "ButtonBorderBrushDisabled",
                 "ComboBoxBorderBrush", "ComboBoxBorderBrushPointerOver", "ComboBoxBorderBrushPressed", "ComboBoxBorderBrushFocused",
                 "TextControlBorderBrush", "TextControlBorderBrushPointerOver", "ToggleButtonBorderBrush",
-                "ToggleButtonBorderBrushPointerOver", "ToggleButtonBorderBrushPressed");
-            Set(clear, "InfoBarErrorSeverityBackgroundBrush", "InfoBarWarningSeverityBackgroundBrush",
+                "ToggleButtonBorderBrushPointerOver", "ToggleButtonBorderBrushPressed",
+                "InfoBarErrorSeverityBackgroundBrush", "InfoBarWarningSeverityBackgroundBrush",
                 "InfoBarSuccessSeverityBackgroundBrush", "InfoBarInformationalSeverityBackgroundBrush");
             Set(Of(Primary), "ButtonForeground", "ButtonForegroundPointerOver", "ButtonForegroundPressed", "ComboBoxForeground",
                 "ComboBoxForegroundPointerOver", "ComboBoxForegroundPressed", "ComboBoxForegroundFocused", "ToggleButtonForeground",
@@ -363,7 +352,7 @@ public static class Sheet
         return resources;
     }
 
-    /// <summary>App.xaml's switch for a sheet (36 × 20, ink when on); null in high contrast, which keeps the system's.</summary>
+    /// <summary>App.xaml's switch for a sheet (28 × 16, the calm green when on); null in high contrast, which keeps the system's.</summary>
     public static Style? SwitchStyle => Brand.HighContrast ? null : Palette.Resource<Style?>("SheetToggleSwitchStyle", null);
 
     /// <summary>
@@ -392,35 +381,54 @@ public static class Sheet
     }
 
     /// <summary>
-    /// A sheet's prominent button (WO-180, a snippet's Save): the system's accent button (4.3: was re-filled with ink), the
-    /// height and corners of the buttons beside it. As macOS' <c>SheetButtonStyle(prominent: true)</c>.
+    /// A sheet's prominent button (WO-180, a snippet's Save): <see cref="Accent"/> with <see cref="OnAccent"/> text, the
+    /// height and corners of the buttons beside it, dimmed while it can't be pressed. As macOS'
+    /// <c>SheetButtonStyle(prominent: true)</c>. In high contrast, the system's accent button.
     /// </summary>
-    public static Button Prominent(string text) => new()
+    public static Button Prominent(string text)
     {
-        Content = text,
-        Style = (Style)Application.Current.Resources["AccentButtonStyle"],
-        CornerRadius = new CornerRadius(ControlRadius),
-        MinHeight = ControlHeight,
-        Height = ControlHeight,
-        FontSize = Ui.SizeOf(TextRole.RowTitle),
-        Padding = new Thickness(Space.M, 0, Space.M, 0),
-        VerticalAlignment = VerticalAlignment.Center,
-    };
+        var button = new Button
+        {
+            Content = text,
+            Style = (Style)Application.Current.Resources["AccentButtonStyle"],
+            CornerRadius = new CornerRadius(ControlRadius),
+            MinHeight = ControlHeight,
+            Height = ControlHeight,
+            FontSize = Ui.SizeOf(TextRole.RowTitle),
+            Padding = new Thickness(Space.M, 0, Space.M, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        if (Brand.HighContrast) return button;
+        foreach (var (name, theme) in new[] { ("Light", ElementTheme.Light), ("Dark", ElementTheme.Dark) })
+        {
+            SolidColorBrush Of((uint Light, uint Dark) token, double opacity = 1) => new(Brand.Of(token, theme)) { Opacity = opacity };
+            var clear = new SolidColorBrush(Colors.Transparent);
+            button.Resources.ThemeDictionaries[name] = new ResourceDictionary
+            {
+                ["AccentButtonBackground"] = Of(Accent),
+                ["AccentButtonBackgroundPointerOver"] = Of(Accent, 0.9),
+                ["AccentButtonBackgroundPressed"] = Of(Accent, 0.8),
+                ["AccentButtonBackgroundDisabled"] = Of(Accent, 0.4),
+                ["AccentButtonForeground"] = Of(OnAccent),
+                ["AccentButtonForegroundPointerOver"] = Of(OnAccent),
+                ["AccentButtonForegroundPressed"] = Of(OnAccent),
+                ["AccentButtonForegroundDisabled"] = Of(OnAccent),
+                ["AccentButtonBorderBrush"] = clear,
+                ["AccentButtonBorderBrushPointerOver"] = clear,
+                ["AccentButtonBorderBrushPressed"] = clear,
+                ["AccentButtonBorderBrushDisabled"] = clear,
+            };
+        }
+        return button;
+    }
 
     /// <summary>
-    /// A link-like action at a row's end (§2: "Show log", "Project page"): plain text in the accent's text colour. Its text
-    /// sits on its own edges (round 11a: it ended 4 px inside the column's edge), the hit area 4 px past them. 4.8: never a
-    /// "›" after it (it read as a web link), even where a caller's text ends in one, now or when it's set later.
+    /// A link-like action at a row's end (§2: "Show log", "Project page"): text only, in the secondary colour. Its text
+    /// sits on its own edges (round 11a: it ended 4 px inside the column's edge), the hit area 4 px past them.
     /// </summary>
     public static Button Link(string text, Action click)
     {
-        // 4.5: in the accent's text colour (was the quiet secondary), as the system's links.
-        var label = Ui.Text(WithoutChevron(text), TextRole.Detail, LinkBrush);
-        label.RegisterPropertyChangedCallback(TextBlock.TextProperty, (_, _) =>
-        {
-            var plain = WithoutChevron(label.Text);
-            if (plain != label.Text) label.Text = plain;
-        });
+        var label = Ui.Text(text, TextRole.Detail, SecondaryBrush);
         var button = new Button
         {
             Content = label,
@@ -442,10 +450,6 @@ public static class Sheet
         button.Loaded += (_, _) => Dim();
         return button;
     }
-
-    /// <summary>The text without a trailing "›" (and the space before it): links carry none (4.8).</summary>
-    public static string WithoutChevron(string text) =>
-        text.EndsWith('›') ? text[..^1].TrimEnd(' ', '\u00A0') : text;
 
     /// <summary>A status value at a row's end (§2: "✓ Allowed"): a small check and the secondary text, no pill.</summary>
     public static StackPanel Status(string text, bool check = true)
@@ -477,8 +481,6 @@ public static class Sheet
         return new Border
         {
             Background = ControlFillBrush,
-            BorderBrush = PanelBorderBrush,
-            BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(ControlRadius),
             Padding = new Thickness(0, 0, Space.M, 0),
             VerticalAlignment = VerticalAlignment.Center,
@@ -567,8 +569,6 @@ public static class Sheet
         return new Border
         {
             Background = ControlFillBrush,
-            BorderBrush = PanelBorderBrush,
-            BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(ControlRadius),
             Height = ControlHeight,
             MinWidth = width,
@@ -627,9 +627,9 @@ public enum TextRole
     Title,
     /// <summary>20 px semibold: secondary figures, the History detail heading.</summary>
     Title2,
-    /// <summary>24 px regular Display: the one hero figure of Home's stage band (4.4: was 32 semibold).</summary>
+    /// <summary>56 px semibold Display: the one hero figure of Home's stage band (round 9).</summary>
     Hero,
-    /// <summary>17 px regular Display: a figure under its label (Home's 2 × 2 figures; 4.5: was 20 beside its row).</summary>
+    /// <summary>28 px semibold Display: a stat tile's number (<see cref="StatTile"/>).</summary>
     Stat,
     /// <summary>16 px semibold: a card's title (<see cref="Card.Feature"/>), a provider's or an app's name.</summary>
     Title3,
@@ -837,9 +837,9 @@ public static class Radius
     public const double Overlay = 8; // metric: radius.overlay
     public const double Keycap = 5; // metric: radius.keycap
     /// <summary>A card's corners: a section's grouped card (<see cref="CardSection"/>), and every <see cref="Card.Make"/>.</summary>
-    public const double Group = 6; // metric: radius.card
+    public const double Group = 12; // metric: radius.card
     /// <summary>A small neutral tile's corners (a chip's); since round 9 a row's glyph has no tile.</summary>
-    public const double Tile = 4; // metric: radius.tile
+    public const double Tile = 7; // metric: radius.tile
     /// <summary>A <see cref="KeyCapLarge"/>, the 72 × 64 keys of the Shortcut page's picker and the onboarding.</summary>
     public const double KeycapLarge = 10; // metric: radius.keycapLarge
 }
@@ -1031,16 +1031,16 @@ public static class Ui
     /// <summary>The role's size: also a control's own text on a sheet (its buttons and pop-ups take the row title's).</summary>
     public static double SizeOf(TextRole role) => role switch // token-exempt: definition
         {
-            TextRole.Hero => 24, // metric: text.hero
+            TextRole.Hero => 40, // metric: text.hero
             TextRole.Display => 40, // metric: text.display
-            TextRole.Title => 22, // metric: text.title
-            TextRole.Stat => 17, // metric: text.stat
+            TextRole.Title => 28, // metric: text.title
+            TextRole.Stat => 28, // metric: text.stat
             TextRole.Title2 => 20, // metric: text.title2
             TextRole.Title3 => 16, // metric: text.title3
             TextRole.Headline or TextRole.Body => 14, // metric: text.headline, text.body
             TextRole.Caption => 12, // metric: text.caption
             TextRole.Stage => 17, // metric: text.stage
-            TextRole.PageTitle => 17, // metric: text.pageTitle
+            TextRole.PageTitle => 28, // metric: text.pageTitle
             TextRole.SectionLabel => 13, // metric: text.sectionLabel
             TextRole.RowTitle => 14, // metric: text.rowTitle
             TextRole.Detail => 12, // metric: text.detail
@@ -1067,8 +1067,6 @@ public static class Ui
         if (font.Family is { } family) block.FontFamily = new FontFamily(family);
         // A section's label is medium (round 11). The CJK faces have no medium, so there it keeps their regular.
         if (role == TextRole.SectionLabel && font.Weight == TypelessCore.UiFontWeight.Normal) block.FontWeight = FontWeights.SemiBold;
-        // 4.4: the figures regular, so Home reads as a page, not a dashboard.
-        if (role is TextRole.Hero or TextRole.Stat) block.FontWeight = FontWeights.Normal;
     }
 
     private static TypelessCore.UiFontRole FontRoleOf(TextRole role) => role switch
@@ -1319,7 +1317,7 @@ public sealed class VoiceBars : UserControl
 
 /// <summary>
 /// A grouped container with a hairline border: Windows 11's card fill and stroke, with the app's card corners (WO-32,
-/// <see cref="OpenTypeless.UI.Radius.Group"/>, the same 6 as macOS), so a section's card, Home's and History's match.
+/// <see cref="OpenTypeless.UI.Radius.Group"/>, the same 12 as macOS), so a section's card, Home's and History's match.
 /// </summary>
 public static class Card
 {
@@ -1332,9 +1330,8 @@ public static class Card
     /// <summary>A card. <paramref name="large"/> is kept for the pages that ask for it; every card now has the same corners.</summary>
     public static Border Make(UIElement? child = null, bool large = false) => new()
     {
-        // 4.3: no fill of its own, the page through it, held by the sheet's panel line (high contrast: the system's).
-        Background = Brand.HighContrast ? Palette.Theme("CardBackgroundFillColorDefaultBrush") : new SolidColorBrush(Colors.Transparent),
-        BorderBrush = Brand.HighContrast ? Palette.Theme("CardStrokeColorDefaultBrush") : Sheet.PanelBorderBrush,
+        Background = Palette.Theme("CardBackgroundFillColorDefaultBrush"),
+        BorderBrush = Palette.Theme("CardStrokeColorDefaultBrush"),
         BorderThickness = new Thickness(1),
         CornerRadius = LargeRadius,
         Child = child,
@@ -1628,7 +1625,6 @@ public sealed class CardSection : UserControl
             CornerRadius = new CornerRadius(Sheet.PanelRadius),
             Padding = new Thickness(Sheet.PanelInset, Space.XS, Sheet.PanelInset, Space.XS),
         };
-        _card = card;
         Body = new SectionBody(card);
         // The title over its highlight, which reaches a little past it on every side.
         Heading = new Grid { Children = { _title }, Margin = new Thickness(Sheet.PanelInset, 0, Sheet.PanelInset, 0) };
@@ -1637,21 +1633,6 @@ public sealed class CardSection : UserControl
     }
 
     private readonly StackPanel _stack;
-    private readonly Border _card;
-
-    /// <summary>
-    /// The section without its panel (4.6.1, Words; macOS' <c>bareSections</c>): the label over the rows, both on the
-    /// column's edge, no fill or edge round them. Only a page that asks for it; every other section keeps its panel.
-    /// </summary>
-    internal void DropPanel()
-    {
-        _card.Background = null;
-        _card.BorderBrush = null;
-        _card.BorderThickness = new Thickness(0);
-        _card.Padding = new Thickness(0);
-        Heading.Margin = new Thickness(0);
-        _footer.Margin = new Thickness(0, Space.XS, 0, 0);
-    }
 
     /// <summary>
     /// What stands between the title and the panel as a card of its own (a mode's <see cref="Stage"/>), <see cref="Space.L"/> over
@@ -1700,41 +1681,7 @@ public sealed class CardSection : UserControl
 
     public string Title { get => _title.Label.Text; set => _title.Label.Text = value; }
 
-    /// <summary>
-    /// What the section is, as the title's tooltip, or behind a "?" where <see cref="HelpIcon"/> (4.5: a "?" on every
-    /// section read as generated; it stays only where a term needs explaining). As macOS' <c>SectionTitle</c>.
-    /// </summary>
-    public string? Help
-    {
-        get => _help;
-        set
-        {
-            _help = value;
-            ShowHelp();
-        }
-    }
-
-    /// <summary>The help behind a "?" rather than as the title's tooltip.</summary>
-    public bool HelpIcon
-    {
-        get => _helpIcon;
-        set
-        {
-            _helpIcon = value;
-            ShowHelp();
-        }
-    }
-
-    private string? _help;
-    private bool _helpIcon;
-
-    private void ShowHelp()
-    {
-        var text = string.IsNullOrEmpty(_help) ? null : _help;
-        _title.Help = _helpIcon ? text : null;
-        ToolTipService.SetToolTip(_title.Label, _helpIcon ? null : text);
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(_title.Label, _helpIcon ? "" : text ?? "");
-    }
+    public string? Help { get => _title.Help; set => _title.Help = value; }
 
     public string? Footer
     {
@@ -2610,9 +2557,13 @@ public sealed class CardRow : UserControl
     /// <summary>Where the text starts in a row with a glyph: a section's hairline under it starts here (48).</summary>
     public const double TextInsetWithIcon = Inset + GlyphSide + GlyphGap;
     /// <summary>The row's height at least, with a title alone and with a line under it.</summary>
-    private const double MinRowHeight = 36; // metric: row.minHeight
-    private const double MinRowHeightWithSubtitle = 44; // metric: row.minHeightWithSubtitle
+    private const double MinRowHeight = 48; // metric: row.minHeight
+    private const double MinRowHeightWithSubtitle = 56; // metric: row.minHeightWithSubtitle
 
+    /// <summary>The glyph: 16 px, in the secondary text colour, centred in <see cref="GlyphSide"/>.</summary>
+    private FontIcon? _icon;
+    /// <summary>The glyph's frame: no fill, no corners (round 9), only the room the glyph is centred in. Made only for a row that shows one (4.0): a sheet's rows don't.</summary>
+    private Border? _tile;
     private string _glyph = "";
     private readonly Grid _grid;
     private readonly TitleLine _title = new(Ui.Text("", TextRole.Body));
@@ -2639,6 +2590,8 @@ public sealed class CardRow : UserControl
         {
             if (!_sheet && Sheet.IsOn(this)) SheetLook = true;
         };
+        // As the row goes into the page, before it's measured: by then a section has said whether it's a sheet's.
+        Loading += (_, _) => ShowTile();
         _subtitle.Visibility = Visibility.Collapsed;
         var text = _textStack = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center, Children = { _title, _subtitle } };
         _grid = new Grid
@@ -2675,13 +2628,35 @@ public sealed class CardRow : UserControl
     }
 
     /// <summary>
-    /// The Fluent glyph the row was given. Not drawn since 4.3 (a glyph before every row read as a template): it stays
-    /// for the code that reads it.
+    /// The Fluent glyph the row leads with (no tile since round 9). On a sheet (round 11) it isn't drawn: it stays for
+    /// the code that reads it.
     /// </summary>
     public string Glyph
     {
         get => _glyph;
-        set => _glyph = value;
+        set
+        {
+            _glyph = value;
+            if (_icon != null) Ui.SetGlyph(_icon, value);
+            else if (IsLoaded) ShowTile();
+        }
+    }
+
+    private void ShowTile()
+    {
+        if (_sheet || _glyph.Length == 0 || _tile != null) return;
+        _icon = Ui.Icon(_glyph, IconSize.Medium, Ui.Secondary);
+        _icon.HorizontalAlignment = HorizontalAlignment.Center;
+        _icon.VerticalAlignment = VerticalAlignment.Center;
+        _tile = new Border
+        {
+            Width = GlyphSide,
+            Height = GlyphSide,
+            Margin = new Thickness(0, 0, GlyphGap, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = _icon,
+        };
+        _grid.Children.Insert(0, _tile);
     }
 
     /// <summary>
@@ -2698,6 +2673,7 @@ public sealed class CardRow : UserControl
         {
             if (!value || _sheet) return;
             _sheet = true;
+            if (_tile != null) _tile.Visibility = Visibility.Collapsed;
             _grid.Padding = new Thickness(0, Sheet.RowVerticalPadding, 0, Sheet.RowVerticalPadding); // spacing-exempt: the sheet's row padding (a token)
             _grid.MinHeight = Sheet.RowMinHeight;
             Ui.Style(_title.Label, TextRole.RowTitle);
@@ -2967,7 +2943,7 @@ public sealed class CardRow : UserControl
             var margin = _trailing.Margin;
             var trailing = _trailing.DesiredSize.Width - margin.Left - margin.Right;
             if (trailing > 0) trailing += TrailingGap;
-            var lead = _grid.Padding.Left + _grid.Padding.Right;
+            var lead = _grid.Padding.Left + _grid.Padding.Right + (_tile is { Visibility: Visibility.Visible } ? GlyphSide + GlyphGap : 0);
             var measured = new TypelessCore.RowFit.FamilyRow(availableSize.Width, lead, trailing, TitleNeed(), LineNeed());
             stack = TypelessCore.RowFit.FamilyStacks([measured]);
             // A row of a family (WO-123) stacks as the family does: if any of its rows would, they all do.
@@ -3004,7 +2980,7 @@ public sealed class CardRow : UserControl
             _textStack.HorizontalAlignment = HorizontalAlignment.Stretch;
             return;
         }
-        var lead = _grid.Padding.Left + _grid.Padding.Right;
+        var lead = _grid.Padding.Left + _grid.Padding.Right + (_tile is { Visibility: Visibility.Visible } ? GlyphSide + GlyphGap : 0);
         var scale = XamlRoot?.RasterizationScale ?? 1;
         // A hair of tolerance, so a whole width isn't floored a pixel by a rounding error.
         var width = Math.Max(0, Math.Floor((available - lead - taken) * scale + 1e-3) / scale);
@@ -3363,8 +3339,8 @@ public sealed class ChipPanel : Panel
 }
 
 /// <summary>
-/// Keyboard key caps, e.g. [Right Ctrl] or [Alt] [Space]: a flat face with a 1 px outline (4.4b: no lip under it), large
-/// ones 44 wide unless the name needs more, the same as on macOS. High contrast keeps the system's colours. Three keys or more ("Ctrl" "Alt" "3") stand closer
+/// Keyboard key caps, e.g. [Right Ctrl] or [Alt] [Space]: solid keys, a face with a hairline round it and a lip under
+/// it, the same as on macOS. High contrast keeps the system's colours. Three keys or more ("Ctrl" "Alt" "3") stand closer
 /// round their words, so the name beside them keeps its line (WO-223: "Förmliche E-Mail-Antwort" in the panel).
 /// </summary>
 public sealed class KeyCaps : UserControl
@@ -3406,18 +3382,27 @@ public sealed class KeyCaps : UserControl
             {
                 MinWidth = _large ? 44 : isTight ? 20 : 24,
                 MinHeight = _large ? 38 : 24,
-                Padding = new Thickness(_large ? 6 : isTight ? 4 : 7, 0, _large ? 6 : isTight ? 4 : 7, 0),
+                Padding = new Thickness(_large ? 14 : isTight ? 4 : 7, 0, _large ? 14 : isTight ? 4 : 7, 0),
                 CornerRadius = new CornerRadius(Radius.Keycap),
                 Background = highContrast ? Palette.Theme("ControlFillColorDefaultBrush") : Brand.Brush(KeyCapColors.Face, theme),
                 BorderBrush = highContrast ? Palette.Theme("ControlStrongStrokeColorDefaultBrush") : KeyCapColors.Brush(KeyCapColors.Border, theme),
                 BorderThickness = new Thickness(1),
-                // In Dark the hairline lies on the face, as on macOS; Light keeps WinUI's default.
+                // In Dark the hairline lies on the face, as on macOS (#4E4E52 there). Inside the border (WinUI's default)
+                // its white at 10 % fell on the lip's black at 45 % and came out as the module's own grey: no edge at
+                // all. Light keeps the default, where the lip under the hairline is what gives the key its edge.
                 BackgroundSizing = theme == ElementTheme.Dark && !highContrast
                     ? Microsoft.UI.Xaml.Controls.BackgroundSizing.OuterBorderEdge
                     : Microsoft.UI.Xaml.Controls.BackgroundSizing.InnerBorderEdge,
                 Child = label,
             };
-            row.Children.Add(face);
+            // The lip: the key's own shape 1.5 px lower, showing under the face's bottom edge.
+            row.Children.Add(new Border
+            {
+                CornerRadius = new CornerRadius(Radius.Keycap),
+                Padding = new Thickness(0, 0, 0, 1.5),
+                Background = highContrast ? null : KeyCapColors.Brush(KeyCapColors.Lip, theme),
+                Child = face,
+            });
         }
         Content = row;
     }

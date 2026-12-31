@@ -17,7 +17,7 @@ enum ModePick: Hashable {
 
     /// What's shown beside the list's heading "Your modes", which search and the panel land on: the first of them.
     static func besideYourModes(_ anchor: SettingsAnchor, in settings: AppSettings) -> ModePick? {
-        guard anchor.page == .modes, anchor.section == HomeMode.sectionTitle, anchor.row == L("自定义模式", "Custom modes") else { return nil }
+        guard anchor.page == .modes, anchor.section == HomeMode.sectionTitle, anchor.row == L("你的模式", "Your modes") else { return nil }
         return settings.customModes.first.map { ModePick.own($0.id) }
     }
 
@@ -84,7 +84,7 @@ struct ModeListButtonStyle: ButtonStyle {
 }
 
 /// A row of Modes' list: its icon, its name with its key at the end, and at most one line of what it does. The chosen one is
-/// on the sidebar's soft selection. The whole row is the target. Windows: `ModesList.MakeRow`.
+/// lifted on a card. The whole row is the target. Windows: `ModesList.MakeRow`.
 struct ModeListRow: View {
     let symbol: String
     let title: String
@@ -165,9 +165,7 @@ struct ModeListRow: View {
 
     @ViewBuilder private var fill: some View {
         if isChosen {
-            // The sidebar's soft selection (round 10), no card.
-            RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous)
-                .fill(Brand.selection)
+            CardSurface(radius: Sheet.controlRadius)
         } else {
             RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous)
                 .fill(Sheet.controlFill)
@@ -265,7 +263,7 @@ struct ModePane<Name: View, Controls: View, Content: View>: View {
                         .foregroundStyle(Sheet.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                         .fitProbe(use, .body)
-                        .help(help ?? "")
+                    if let help { HelpTip(text: help, topic: topic) }
                 }
             }
         }
@@ -288,11 +286,11 @@ struct ModePaneTitle: View {
 
     var body: some View {
         Text(title)
-            .textStyle(.pageTitle)
+            .textStyle(.title2)
             .foregroundStyle(Sheet.primary)
             .lineLimit(1)
             .truncationMode(.tail)
-            .fitProbe(title, .pageTitle)
+            .fitProbe(title, .title2)
             .accessibilityAddTraits(.isHeader)
             .modifier(ModeNameLanding(title: title, landing: landing))
     }
@@ -449,8 +447,8 @@ struct AskedLatelyCard: View {
     }
 
     private func asked<Rows: View>(@ViewBuilder rows: () -> Rows) -> some View {
-        ModePaneCard(title: L("最近的提问", "Recent questions")) {
-            Button(SettingsPage.history.title, action: openHistory)
+        ModePaneCard(title: L("最近问过", "Asked lately")) {
+            Button(SettingsPage.history.title + " ›", action: openHistory)
                 .buttonStyle(SheetLinkButtonStyle())
                 .frame(height: Space.l)
         } content: {
@@ -459,7 +457,7 @@ struct AskedLatelyCard: View {
     }
 
     private var examples: some View {
-        ModePaneCard(title: L("示例问题", "Example questions")) {
+        ModePaneCard(title: L("可以这样问", "What to ask")) {
             EmptyView()
         } content: {
             ForEach(Array(AskedLately.examples.enumerated()), id: \.offset) { index, example in

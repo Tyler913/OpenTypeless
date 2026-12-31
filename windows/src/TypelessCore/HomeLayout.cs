@@ -1,14 +1,14 @@
 namespace TypelessCore;
 
 /// <summary>
-/// Home as 4.0 draws it (WO-218): Recent beside Activity, its four figures as plain rows (4.6), and the list of modes at
-/// the page's foot. The same as macOS (<c>HomeLayout</c>), with shared cases in <c>testdata/home-page-cases.json</c>.
+/// Home as 4.0 draws it (WO-218): Recent beside Activity and its four figures, the grid of weeks in that card, and the strip of
+/// modes at the page's foot. The same as macOS (<c>HomeLayout</c>), with shared cases in <c>testdata/home-page-cases.json</c>.
 /// </summary>
 public static class HomeLayout
 {
-    /// <summary>Between the page's sections, across and down (4.6.1: 24, sections without panels).</summary>
-    public const double Gap = 24;
-    /// <summary>Activity's card beside Recent, whatever the page's width: two figures across.</summary>
+    /// <summary>Between the page's cards, across and down.</summary>
+    public const double Gap = 16;
+    /// <summary>Activity's card beside Recent, whatever the page's width: 16 weeks and a line of figures.</summary>
     public const double ActivityWidth = 340;
     /// <summary>The narrowest page with the two beside each other; under it Activity stands under Recent, as wide as the page.</summary>
     public const double SideBySideFrom = 720;
@@ -22,32 +22,46 @@ public static class HomeLayout
         ? new Columns(width - Gap - ActivityWidth, ActivityWidth, true)
         : new Columns(width, width, false);
 
-    // The stage
+    // The grid of weeks
 
-    /// <summary>The days the stage's bars draw, and the time saved over them counts (4.6: "Saved 9 h 7 min in the last 30 days").</summary>
-    public const int TrendDays = 30;
-}
+    /// <summary>The weekday names' column, the gap after it included.</summary>
+    public const double LabelWidth = 28;
+    /// <summary>The least weeks shown, what the card beside Recent has room for, and the most.</summary>
+    public const int Weeks = 16;
+    public const int MostWeeks = 53;
+    /// <summary>The largest a day's square gets: a wider card shows more weeks instead.</summary>
+    public const double MostSquare = 16;
+    /// <summary>Between two squares, as in <see cref="RowFit"/>.</summary>
+    public const double SquareGap = RowFit.ActivityGap;
 
-/// <summary>
-/// "Hold Right Alt and speak" (Home, the tray panel): the sentence round the shortcut's keys, one plain space either side
-/// of them, CJK beside CJK too ("按住 右 Alt 说话": 4.5 dropped that one and the key ran into the word); the key's weight
-/// alone marks it (4.5: a gap of Space.S beside it read as a double space). The same as macOS (<c>HoldLine</c>).
-/// </summary>
-public static class HoldLine
-{
-    public static (string Lead, string Key, string Tail) Parts(string lead, IReadOnlyList<string> keys, string tail)
+    /// <summary>How many weeks a grid <paramref name="width"/> wide shows, and a day's square with which they fill it.</summary>
+    public static (int Weeks, double Square) Activity(double width)
     {
-        var key = string.Join(" ", keys);
-        return (lead + Gap(Last(lead), First(key)), key, Gap(Last(key), First(tail)) + tail);
+        var room = Math.Max(0, width - LabelWidth);
+        var fits = (int)Math.Ceiling((room + SquareGap) / (MostSquare + SquareGap));
+        var weeks = Math.Min(MostWeeks, Math.Max(Weeks, fits));
+        var square = (room - SquareGap * (weeks - 1)) / weeks;
+        return (weeks, Math.Max(4, Math.Min(MostSquare, square)));
     }
 
-    private static System.Text.Rune? First(string text) => text.Length == 0 ? null : text.EnumerateRunes().First();
-    private static System.Text.Rune? Last(string text) => text.Length == 0 ? null : text.EnumerateRunes().Last();
+    // The strip of modes
 
-    private static string Gap(System.Text.Rune? before, System.Text.Rune? after)
+    /// <summary>How many cells a line has, and how wide each is.</summary>
+    public readonly record struct StripFit(int PerRow, double Cell);
+
+    /// <summary>
+    /// The strip for <paramref name="modes"/> modes in a card <paramref name="width"/> wide, where the longest name needs a cell
+    /// of <paramref name="need"/>: all in one line where they fit, else the fewest lines of nearly the same length (seven in
+    /// four and three), so none is out of sight.
+    /// </summary>
+    public static StripFit Strip(double width, int modes, double need)
     {
-        if (before is not { } b || after is not { } a || System.Text.Rune.IsWhiteSpace(b) || System.Text.Rune.IsWhiteSpace(a)) return "";
-        return " ";
+        if (modes <= 1 || width <= 0) return new StripFit(1, Math.Max(0, width));
+        var fits = need > 0 ? (int)Math.Min(modes, Math.Floor(width / need)) : modes;
+        var most = Math.Max(2, fits);
+        var lines = (modes + most - 1) / most;
+        var perRow = (modes + lines - 1) / lines;
+        return new StripFit(perRow, width / perRow);
     }
 }
 

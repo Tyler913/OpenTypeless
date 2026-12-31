@@ -7,7 +7,7 @@ import TypelessCore
 
 /// The name over how a mode runs (`RunsCard`).
 enum ModePageText {
-    static var runs: String { L("运行方式", "How it runs") }
+    static var runs: String { L("怎么运行", "How it runs") }
 }
 
 /// The clean-up strength, on Dictate's pane where a mode of the speaker's own has its instruction: the four side by side, and
@@ -20,11 +20,9 @@ struct DictateStrength: View {
     var body: some View {
         CardSection(title: UiLines.strengthTitle, help: StrengthText.help, landingSection: HomeMode.dictate.title) {
             strength(settings.polishStrength)
-                .padding(.vertical, Space.xs)
+                .padding(.vertical, Space.m)
                 .modifier(LandingTarget(landing: landsHere, scrollID: SettingsLanding.rowScrollID))
         }
-        // Round 10: one control and its line need no panel; the title, the segments and the line stand on the page.
-        .environment(\.bareSections, true)
     }
 
     /// Search's "Clean-up strength", and the ways here from Style and AI providers.

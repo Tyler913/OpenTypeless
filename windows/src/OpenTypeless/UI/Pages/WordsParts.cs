@@ -11,6 +11,33 @@ using TypelessCore;
 
 namespace OpenTypeless.UI;
 
+/// <summary>
+/// The stage of Words (4.0, WO-218): how words of the list are heard and what's written for them (<see cref="WordSample"/>), each
+/// word over a crimson line. As macOS' <c>WordsStage</c>.
+/// </summary>
+internal sealed class WordsStage : UserControl
+{
+    private readonly TextBlock _said = Stage.Said("");
+    private readonly MarkedText _got = new();
+    private string? _shown;
+
+    public WordsStage()
+    {
+        IsTabStop = false;
+        Content = new Stage(_said, _got) { SaidTitle = L("听到", "Heard"), GotTitle = L("写成", "Written") };
+    }
+
+    /// <summary>Shows <paramref name="sample"/>; the one that's there stays as it is.</summary>
+    public void Show(WordSample sample)
+    {
+        var key = sample.Said + "\n" + string.Concat(sample.Got.Select(run => run.Text));
+        if (key == _shown) return;
+        _shown = key;
+        _said.Text = sample.Said;
+        _got.Show(sample.Got);
+    }
+}
+
 /// <summary>What's written on a stage (<see cref="Stage.Text"/>) with its words marked: each over a crimson line.</summary>
 internal sealed class MarkedText : Panel
 {
@@ -134,13 +161,14 @@ internal sealed class FindLine(double least) : Panel
 }
 
 /// <summary>
-/// Two rows, one under the other with a hairline between them, each switch at its row's end (the vocabulary's two ways to
-/// learn a spelling; 4.3: side by side, the first switch stood mid-line, under its words).
+/// Two short rows on one line, each as wide as it needs, the second at the line's end (4.0: the vocabulary's two ways to learn a
+/// spelling); one under the other with a hairline between them where they don't both fit.
 /// </summary>
 internal sealed class PairLine : Panel
 {
     private readonly CardRow _first, _second;
     private readonly Rectangle _line = new() { Height = 1, Fill = Sheet.HairlineBrush, IsHitTestVisible = false };
+    private bool _beside;
 
     public PairLine(CardRow first, CardRow second)
     {
@@ -153,19 +181,36 @@ internal sealed class PairLine : Panel
     protected override Windows.Foundation.Size MeasureOverride(Windows.Foundation.Size availableSize)
     {
         var width = double.IsFinite(availableSize.Width) ? availableSize.Width : Sheet.SingleColumnMax;
-        _first.Measure(new Windows.Foundation.Size(width, double.PositiveInfinity));
-        _second.Measure(new Windows.Foundation.Size(width, double.PositiveInfinity));
+        var free = new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity);
+        _first.Measure(free);
+        _second.Measure(free);
+        // A pixel each for rounding, so a title that fits isn't wrapped.
+        var (first, second) = (Math.Ceiling(_first.DesiredSize.Width) + 1, Math.Ceiling(_second.DesiredSize.Width) + 1);
+        _beside = first + Space.XL + second <= width;
+        _first.Measure(new Windows.Foundation.Size(_beside ? first : width, double.PositiveInfinity));
+        _second.Measure(new Windows.Foundation.Size(_beside ? second : width, double.PositiveInfinity));
         _line.Measure(new Windows.Foundation.Size(width, 1));
-        return new Windows.Foundation.Size(width, _first.DesiredSize.Height + _second.DesiredSize.Height);
+        var (one, two) = (_first.DesiredSize.Height, _second.DesiredSize.Height);
+        return new Windows.Foundation.Size(width, _beside ? Math.Max(one, two) : one + two);
     }
 
     protected override Windows.Foundation.Size ArrangeOverride(Windows.Foundation.Size finalSize)
     {
         var width = finalSize.Width;
-        var under = _first.DesiredSize.Height;
-        _first.Arrange(new Windows.Foundation.Rect(0, 0, width, under));
-        _line.Arrange(new Windows.Foundation.Rect(0, under, width, 1));
-        _second.Arrange(new Windows.Foundation.Rect(0, under, width, _second.DesiredSize.Height));
+        if (_beside)
+        {
+            var second = Math.Ceiling(_second.DesiredSize.Width);
+            _first.Arrange(new Windows.Foundation.Rect(0, 0, Math.Ceiling(_first.DesiredSize.Width), finalSize.Height));
+            _second.Arrange(new Windows.Foundation.Rect(width - second, 0, second, finalSize.Height));
+            _line.Arrange(default);
+        }
+        else
+        {
+            var under = _first.DesiredSize.Height;
+            _first.Arrange(new Windows.Foundation.Rect(0, 0, width, under));
+            _line.Arrange(new Windows.Foundation.Rect(0, under, width, 1));
+            _second.Arrange(new Windows.Foundation.Rect(0, under, width, _second.DesiredSize.Height));
+        }
         return finalSize;
     }
 }
@@ -183,21 +228,13 @@ internal sealed class CardPart : UserControl
     /// <param name="section">The name search and links know it by.</param>
     /// <param name="title">The name it shows, if another.</param>
     /// <param name="trailing">What's at the end of its line: its switch.</param>
-    /// <param name="help">Its explanation, the title's tooltip.</param>
+    /// <param name="help">Its "?".</param>
     /// <param name="content">What's under the line.</param>
-    /// <param name="headless">4.4: no title line (the section over the card says it); a short head stays for landings.</param>
-    public CardPart(string section, UIElement content, string? title = null, FrameworkElement? trailing = null, string? help = null,
-                    bool headless = false)
+    public CardPart(string section, UIElement content, string? title = null, FrameworkElement? trailing = null, string? help = null)
     {
         IsTabStop = false;
         Section = section;
-        _title = new TitleLine(Ui.Text(title ?? section, TextRole.Headline, Sheet.PrimaryBrush)) { VerticalAlignment = VerticalAlignment.Center };
-        // Round 10: the help is the title's tooltip, no "?" (as macOS' YouHeading).
-        if (!string.IsNullOrEmpty(help))
-        {
-            ToolTipService.SetToolTip(_title.Label, help);
-            AutomationProperties.SetHelpText(_title.Label, help);
-        }
+        _title = new TitleLine(Ui.Text(title ?? section, TextRole.Headline, Sheet.PrimaryBrush)) { Help = help, VerticalAlignment = VerticalAlignment.Center };
         AutomationProperties.SetHeadingLevel(_title.Label, AutomationHeadingLevel.Level3);
         _head = new Grid
         {
@@ -213,12 +250,6 @@ internal sealed class CardPart : UserControl
             if (trailing is Control control) Sheet.Shape(control);
             Grid.SetColumn(trailing, 1);
             _head.Children.Add(trailing);
-        }
-        if (headless)
-        {
-            _title.Visibility = Visibility.Collapsed;
-            // Round 10: 8 under the label with the part's own 4, so its first row stands level with the vocabulary's field.
-            _head.MinHeight = Space.XS;
         }
         Content = new StackPanel { Padding = new Thickness(0, Space.XS, 0, Space.M), Children = { _head, content } };
     }

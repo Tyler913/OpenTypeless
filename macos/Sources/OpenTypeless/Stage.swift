@@ -7,10 +7,10 @@ import TypelessCore
 
 /// The words over the stage's two sides.
 enum StageLabel {
-    static var said: String { L("原话", "As said") }
-    static var got: String { L("整理后", "Result") }
+    static var said: String { L("你说的", "What you say") }
+    static var got: String { L("你得到的", "What you get") }
     /// Edit selection's said side, which starts with the text selected.
-    static var selected: String { L("选中文字与原话", "Selection and what was said") }
+    static var selected: String { L("选中的文字和你说的", "What you select and say") }
 }
 
 /// What was asked before what stands on the stage, and its answer (Ask's page): a line of its own over the two sides' words, so
@@ -32,8 +32,9 @@ enum StageState: Equatable {
     case error(String)
 }
 
-/// The app's one picture of what it does, the first thing on a page: what you say on the left, quiet, what you get on the
-/// right in full ink, each under a plain small label (4.3: no amber bars or crimson caret). The foot has the button and the
+/// The app's one picture of what it does, the first thing on a page: what you say on the left and warm, what you get on the
+/// right and clear. The voice's amber bars stand over what's said and the crimson caret over what's written, the app's own
+/// marks in what they mean everywhere, and nothing else on the page is amber or crimson. The foot has the button and the
 /// hint under what's said, the result's line and its actions under what's written. In a card narrower than
 /// `StageLayout.sideBySideFrom` what's said stands over what's written, each with its own foot. It's a card of its own: don't
 /// put it in a `CardSection`'s rows, but over them (`CardSection(lead:)`) or by itself. Windows: `Stage`.
@@ -45,7 +46,7 @@ enum StageState: Equatable {
 /// Try it, whose said side is a field:
 ///
 ///     Stage(state: trial.state, hint: L("改几个字再试", "Change a few words"), line: trial.line, note: trial.fault) {
-///         StageField(text: $trial.text, label: L("试用", "Try it out"))
+///         StageField(text: $trial.text, label: L("在这里试试", "Try it here"))
 ///     } got: {
 ///         StageText(trial.text ?? sample.got, isStale: trial.isStale)
 ///     } button: {
@@ -68,15 +69,13 @@ struct Stage<Said: View, Got: View, Control: View, Actions: View>: View {
     let note: String?
     /// The question and answer before this one. Nil: none.
     let earlier: StageTurn?
-    /// The button and its hint under what's written, not under what's said (4.5, a mode's page: the two sides together).
-    let footLast: Bool
     let said: Said
     let got: Got
     let control: Control
     let actions: Actions
 
     init(state: StageState = .sample, framed: Bool = true, saidLabel: String = StageLabel.said, gotLabel: String = StageLabel.got,
-         hint: String? = nil, line: String? = nil, note: String? = nil, earlier: StageTurn? = nil, footLast: Bool = false,
+         hint: String? = nil, line: String? = nil, note: String? = nil, earlier: StageTurn? = nil,
          @ViewBuilder said: () -> Said, @ViewBuilder got: () -> Got,
          @ViewBuilder button: () -> Control, @ViewBuilder actions: () -> Actions) {
         self.state = state
@@ -87,7 +86,6 @@ struct Stage<Said: View, Got: View, Control: View, Actions: View>: View {
         self.line = line
         self.note = note
         self.earlier = earlier
-        self.footLast = footLast
         self.said = said()
         self.got = got()
         self.control = button()
@@ -112,30 +110,20 @@ struct Stage<Said: View, Got: View, Control: View, Actions: View>: View {
     /// Eight views always, for `StageSides`: the heading, what came before, the words and the foot of each side.
     private var sides: some View {
         StageSides(framed: framed) {
-            StageHeading(label: saidLabel, height: headingHeight)
+            StageHeading(label: saidLabel, height: headingHeight, ruled: framed) { VoiceMark() }
             HStack(spacing: 0) { if let earlier { StageSaid(earlier.said) } else { nothing } }
             VStack(alignment: .leading, spacing: Space.xs) { said }
                 .frame(maxWidth: .infinity, alignment: .topLeading)
                 .accessibilityElement(children: .contain)
                 .accessibilityLabel(saidLabel)
-            HStack(spacing: 0) { if hasSaidFoot && !footLast { saidFoot } else { nothing } }
-            StageHeading(label: gotLabel, height: headingHeight)
+            HStack(spacing: 0) { if hasSaidFoot { saidFoot } else { nothing } }
+            StageHeading(label: gotLabel, height: headingHeight, ruled: false) { CaretMark() }
             HStack(spacing: 0) { if let earlier { StageText(earlier.got) } else { nothing } }
             VStack(alignment: .leading, spacing: Space.m) { written }
                 .frame(maxWidth: .infinity, alignment: .topLeading)
                 .accessibilityElement(children: .contain)
                 .accessibilityLabel(gotLabel)
-            HStack(spacing: 0) {
-                if hasGotFoot || (footLast && hasSaidFoot) {
-                    VStack(alignment: .leading, spacing: Space.m) {
-                        if hasGotFoot { gotFoot }
-                        if footLast && hasSaidFoot { saidFoot }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                } else {
-                    nothing
-                }
-            }
+            HStack(spacing: 0) { if hasGotFoot { gotFoot } else { nothing } }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -247,7 +235,8 @@ private struct StageSides: Layout {
         let split = StageLayout.sides(content: Double(width))
         guard framed, split.sideBySide else { return stacked(subviews, width: width) }
         let said = CGFloat(split.said), got = CGFloat(split.got), gap = CGFloat(StageLayout.gap)
-        let widths: [CGFloat] = [said, said, said, said, got, got, got, got]
+        // The rule after "What you say" runs on to just before the caret.
+        let widths: [CGFloat] = [said + gap - Space.s, said, said, said, got, got, got, got]
         let heights: [CGFloat] = (0..<8).map { height(subviews[$0], widths[$0]) }
         // A row's two views start on one line, and the next row under the taller of them.
         let rows: [CGFloat] = (0..<4).map { max(heights[$0], heights[$0 + 4]) }
@@ -305,20 +294,47 @@ private struct StageSides: Layout {
     }
 }
 
-/// A side's name, a plain small label. Seen only: the side's words have its name for VoiceOver.
-private struct StageHeading: View {
+/// A side's mark and name; what's said has a hairline after it that runs on to the caret. Seen only: the side's words have
+/// its name for VoiceOver.
+private struct StageHeading<Mark: View>: View {
     let label: String
     let height: CGFloat
+    let ruled: Bool
+    @ViewBuilder var mark: Mark
 
     var body: some View {
-        Text(label)
-            .textStyle(.detail)
-            .foregroundStyle(Sheet.secondary)
-            .lineLimit(1)
-            .fixedSize()
-            .fitProbe(label, .detail)
-            .frame(maxWidth: .infinity, minHeight: height, alignment: .leading)
-            .accessibilityHidden(true)
+        HStack(spacing: Space.s) {
+            mark
+            Text(label)
+                .textStyle(.detail)
+                .foregroundStyle(Sheet.secondary)
+                .lineLimit(1)
+                .fixedSize()
+                .fitProbe(label, .detail)
+            if ruled { SheetHairline().padding(.leading, Space.xs) }
+        }
+        .frame(maxWidth: .infinity, minHeight: height, alignment: .leading)
+        .accessibilityHidden(true)
+    }
+}
+
+/// The logo's three bars of a voice, in amber.
+private struct VoiceMark: View {
+    private static let bars: [CGFloat] = [7, 14, 10]
+
+    var body: some View {
+        HStack(spacing: 2) { // spacing-exempt: a glyph, not a layout
+            ForEach(Self.bars, id: \.self) { height in
+                Capsule().fill(Brand.voiceFill).frame(width: 3, height: height)
+            }
+        }
+    }
+}
+
+/// The logo's caret, in crimson.
+private struct CaretMark: View {
+    var body: some View {
+        Capsule().fill(Brand.caret).frame(width: 2, height: 16)
     }
 }
 
@@ -348,7 +364,7 @@ struct StageSaid: View {
 /// What's said, to change in place (Try it): the same text in the same place as `StageSaid`, with a fill and an edge round it
 /// only while it's pointed at or typed in. As tall as its text within `lines`, then it scrolls.
 ///
-///     StageField(text: $trial.text, label: L("试用", "Try it out"))
+///     StageField(text: $trial.text, label: L("在这里试试", "Try it here"))
 struct StageField: View {
     @Binding var text: String
     /// What VoiceOver says for it.
@@ -413,7 +429,7 @@ private struct StageNote: View {
     }
 }
 
-/// The stage's one button, "Try it": the default button, the height and corners of a sheet's buttons. Windows: `Stage.InkButton`.
+/// The stage's one button, "Try it": ink, the height and corners of a sheet's buttons. Windows: `Stage.InkButton`.
 struct StageButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         StageButtonBody(configuration: configuration)
@@ -426,24 +442,17 @@ struct StageButtonStyle: ButtonStyle {
 
         var body: some View {
             let shape = RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous)
-            let pressed = configuration.isPressed
-            // The default button in the user's accent (4.3: was ink); disabled, a plain bordered one, as AppKit's.
+            let strength: Double = configuration.isPressed ? 0.8 : hovering ? 0.9 : 1
             configuration.label
-                .textStyle(.body)
+                .textStyle(.headline)
                 .lineLimit(1)
-                .foregroundStyle(isEnabled ? Sheet.onAccent : Sheet.primary)
+                .foregroundStyle(Brand.onInk)
                 .padding(.horizontal, Space.l)
                 .frame(height: Sheet.controlHeight)
-                .background {
-                    if isEnabled {
-                        shape.fill(Sheet.accent).overlay(shape.fill(Color.black.opacity(pressed ? 0.15 : 0)))
-                    } else {
-                        ControlSurface()
-                    }
-                }
+                .background(shape.fill(Brand.ink.opacity(strength)))
                 .contentShape(shape)
                 .fixedSize()
-                .opacity(isEnabled ? 1 : 0.5)
+                .opacity(isEnabled ? 1 : 0.4)
                 .onHover { self.hovering = $0 }
         }
     }

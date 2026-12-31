@@ -37,12 +37,25 @@ extension NSColor {
 }
 
 /// The brand's colour roles. Colour means state, and the brand owns two states: amber is the voice (recording), crimson
-/// is the caret (text landing). Ink is everything at rest. Switches, default buttons and focus take the user's system
-/// accent (4.3: the app sets none). Errors stay the system red, success the system green.
+/// is the caret (text landing). Ink is everything at rest. The macOS system accent is `systemAccent` (`accent.system`):
+/// ink in Light mode, a mid grey in Dark mode. Errors stay the system red, success the system green.
 enum Brand {
     /// Everything at rest: the app's own selection, fills, focus, step dots and brand-neutral icons. On Windows it is also
     /// the system accent.
     static let ink = Color.dynamic(light: 0x2C2C30, dark: 0xE6E6EA) // token: ink
+    /// The system accent (the asset catalog's `AccentColor`): the colour AppKit draws white on, in the selected sidebar
+    /// row, an "on" switch, a checkbox and a default button. Ink in Light mode; a mid grey in Dark mode, where white on
+    /// ink would be unreadable. macOS only. App code uses `Brand.ink` with `Brand.onInk`, never the accent with white.
+    static let systemAccent = Color.dynamic(light: 0x2C2C30, dark: 0x757579) // token: accent.system
+    /// An "on" switch's track (`InkSwitchStyle`, WO-37): ink in both modes, as a Windows switch draws "on", with an
+    /// `onInk` knob, so "on" stands at least 3:1 off the card and the canvas in Light and Dark alike, and stays ink while
+    /// the window is inactive (AppKit's own switch turned grey then, and in Dark drew "on" about 1.5:1 off "off").
+    /// macOS only: Windows' `ToggleSwitch` already draws this from the accent ramp.
+    static let switchOn = Color.dynamic(light: 0x2C2C30, dark: 0xE6E6EA) // token: switch.on
+    /// An "off" switch's track: the text colour faint, as AppKit's own off track, under a white (Light) or light grey
+    /// (Dark) knob, `switch.offKnob`.
+    static let switchOff = Color.dynamic(light: 0x2C2C30, dark: 0xFFFFFF, lightOpacity: 0.14, darkOpacity: 0.20) // token: switch.off
+    static let switchOffKnob = Color.dynamic(light: 0xFFFFFF, dark: 0xD6D6DA) // token: switch.offKnob
     /// Text and glyphs on an `ink` fill.
     static let onInk = Color.dynamic(light: 0xFFFFFF, dark: 0x141416) // token: onInk
     /// Amber text and icons on the page background (4.7:1 on white).
@@ -139,18 +152,15 @@ enum HueGlyph {
 /// hairline (`Theme.cardBorder`) and, in Light mode only, `shadow`, so a card is raised off the page as on Windows,
 /// where the system's card brushes on Mica already do this.
 enum Surface {
-    static let canvas = Color.dynamic(light: 0xF6F6F7, dark: 0x1C1C1E) // token: surface.canvas
-    // 4.3: the canvas itself; a card is only its hairline.
-    static let card = Color.dynamic(light: 0xF6F6F7, dark: 0x1C1C1E) // token: surface.card
+    static let canvas = Color.dynamic(light: 0xF3F3F5, dark: 0x1C1C1E) // token: surface.canvas
+    static let card = Color.dynamic(light: 0xFFFFFF, dark: 0x2A2A2D) // token: surface.card
     /// The settings sidebar (WO-43): opaque and a step dimmer than the canvas, as Linear's sidebar, in place of the
     /// system's Liquid Glass panel, whose material changed with the window's key state and what lay under it, so the
     /// sidebar flashed dark and grey as the window opened from the menu-bar panel. In Light a single step under the
     /// canvas (round 9b judge: #E9E9EC made a third grey beside the canvas and the white cards).
-    /// 4.5 (judge: "everything is grey"): a clear step under the page, as the system's sidebar stands off its window's
-    /// content; as far as the quiet text on its chip and its soft selection still reads 4.5:1.
-    static let sidebar = Color.dynamic(light: 0xEDEDEF, dark: 0x0F0F11) // token: surface.sidebar
+    static let sidebar = Color.dynamic(light: 0xEEEEF1, dark: 0x151517) // token: surface.sidebar
     /// A card's shadow: black at 5 %, 1 pt down, 3 pt blur; none in Dark mode.
-    static let shadow = Color.dynamic(light: 0x000000, dark: 0x000000, lightOpacity: 0.0, darkOpacity: 0.0) // token: shadow.card
+    static let shadow = Color.dynamic(light: 0x000000, dark: 0x000000, lightOpacity: 0.05, darkOpacity: 0.0) // token: shadow.card
 }
 
 /// The quiet sheet (round 11, docs/evolution/research/design-direction-round11.md §3): the colours of every settings page
@@ -160,18 +170,17 @@ enum Surface {
 /// switch and `SheetButtonStyle`) take these whenever they are on a sheet (`\.settingsCards`, set by `PageScaffold`).
 enum Sheet {
     /// The page behind the sections.
-    static let page = Color.dynamic(light: 0xF6F6F5, dark: 0x19191A) // token: sheet.page
+    static let page = Color.dynamic(light: 0xF4F4F2, dark: 0x151515) // token: sheet.page
     /// A section's panel (3.0): the rounded group its rows stand in, a step off the page. It stands by light (4.0,
     /// `CardSurface`), with no outline; `panelBorder` is for what floats over a page and a mark's tile. Windows keeps it round
     /// its panels too, where the system draws so soft a shadow too faint on some screens.
-    /// 4.3: the page itself, held by `panelBorder` alone.
-    static let panel = Color.dynamic(light: 0xF6F6F5, dark: 0x19191A) // token: sheet.panel
-    static let panelBorder = Color.dynamic(light: 0xE2E2DF, dark: 0x303030) // token: sheet.panelBorder
+    static let panel = Color.dynamic(light: 0xFFFFFF, dark: 0x1F1F1F) // token: sheet.panel
+    static let panelBorder = Color.dynamic(light: 0xE4E4E1, dark: 0x2A2A2A) // token: sheet.panelBorder
     /// The light round a card (4.0): half a point of it outside the card in Light mode, over `shadow.card`; one in Dark, which
     /// has no shadow. macOS only.
-    static let lift = Color.dynamic(light: 0x000000, dark: 0xFFFFFF, lightOpacity: 0.0, darkOpacity: 0.0) // token: card.lift
+    static let lift = Color.dynamic(light: 0x000000, dark: 0xFFFFFF, lightOpacity: 0.05, darkOpacity: 0.04) // token: card.lift
     /// The 1 px line on top of every row (and under a section's label, the first row's line).
-    static let hairline = Color.dynamic(light: 0xE5E5E2, dark: 0x2B2B2B) // token: sheet.hairline
+    static let hairline = Color.dynamic(light: 0xEDEDEA, dark: 0x2B2B2B) // token: sheet.hairline
     /// A row's title, a control's value.
     static let primary = Color.dynamic(light: 0x1C1C1C, dark: 0xEDEDED) // token: sheet.primary
     /// A section's label, a row's description, a status value ("✓ Allowed"), a link-like action: the quiet text of the
@@ -179,25 +188,20 @@ enum Sheet {
     /// (test_design_tokens.py). `.secondary` is this one too on a sheet page and in History, which set it as theirs.
     /// `.tertiary` is for glyphs, separators and placeholders only.
     static let secondary = Color.dynamic(light: 0x626262, dark: 0xA9A9A9) // token: sheet.secondary
-    /// The fill of a pop-up, a button and a field (4.3): a step off the panel, inside a `panelBorder` line (`ControlSurface`).
-    static let controlFill = Color.dynamic(light: 0xF8F8F7, dark: 0x2A2A2A) // token: sheet.controlFill
-    static let controlFillHover = Color.dynamic(light: 0xEEEEEC, dark: 0x2E2E2E) // token: sheet.controlFillHover
-    /// A prominent button, a focus ring, a meter: the user's system accent (4.3; was ink, then a calm green before that).
-    static let accent = Color.accentColor
-    /// Text on an `accent` fill: white, as AppKit draws it on the accent.
-    static let onAccent = Color.white
-    /// A text link (`SheetLinkButtonStyle`, 4.5): AppKit's link colour, which reads 4.5:1 where the accent itself may not.
-    static let link = Color(nsColor: .linkColor)
+    /// The fill of a pop-up, a button and a field (no border).
+    static let controlFill = Color.dynamic(light: 0xF0F0EE, dark: 0x2C2C2C) // token: sheet.controlFill
+    static let controlFillHover = Color.dynamic(light: 0xE6E6E3, dark: 0x363636) // token: sheet.controlFillHover
+    /// An "on" switch's track and the selection: a calm green.
+    static let accent = Color.dynamic(light: 0x3E9B6E, dark: 0x5FB38A) // token: sheet.accent
+    /// An "on" switch's knob, and text on an `accent` fill.
+    static let onAccent = Color.dynamic(light: 0xFFFFFF, dark: 0xF2F2F2) // token: sheet.onAccent
     /// An "off" switch: a neutral track and knob.
     static let switchOff = Color.dynamic(light: 0xDCDCD9, dark: 0x3A3A3A) // token: sheet.switchOff
     static let switchOffKnob = Color.dynamic(light: 0xFFFFFF, dark: 0x9A9A9A) // token: sheet.switchOffKnob
-    /// A segmented control (4.6): a neutral track, the chosen segment a raised neutral fill, as AppKit's (was the accent).
-    static let segmentTrack = Color.dynamic(light: 0xE9E9E7, dark: 0x2A2A2A) // token: sheet.segmentTrack
-    static let segmentThumb = Color.dynamic(light: 0xFFFFFF, dark: 0x4A4A4A) // token: sheet.segmentThumb
 
     /// The page's column: centred, at most this wide, `padding` in from the detail area's sides.
     static let columnMax: CGFloat = 960 // metric: sheet.columnMax
-    static let padding: CGFloat = 24 // metric: sheet.padding
+    static let padding: CGFloat = 32 // metric: sheet.padding
     /// Two columns from this content width up (`SheetColumns`), `gutter` apart; one column of at most `singleColumnMax`
     /// below it, which is also how wide a page of one column gets.
     static let twoColumnsFrom: CGFloat = 820 // metric: sheet.twoColumnsFrom
@@ -208,16 +212,16 @@ enum Sheet {
     /// The most a two-column page's taller column may be of its shorter at the size the window opens at (WO-101,
     /// check_snapshots.py's layout check). As Windows.
     static let columnRatioMax: CGFloat = 2.5
-    /// The title: 12 under the toolbar, 12 above the first section (4.6: was 24). Sections are 24 apart in a column (`Space.xl`).
+    /// The title: 8 under the toolbar, 28 above the first section. Sections are 24 apart in a column (`Space.xl`).
     static let titleTop: CGFloat = 12 // metric: sheet.titleTop
-    static let titleBottom: CGFloat = 12 // metric: sheet.titleBottom
+    static let titleBottom: CGFloat = 24 // metric: sheet.titleBottom
     /// Between a section's label and its first row's hairline.
     static let labelGap: CGFloat = 8 // metric: sheet.labelGap
     /// How far a folded group's rows are set in (`FoldRow`).
     static let foldIndent: CGFloat = 16 // metric: sheet.foldIndent
     /// A pop-up's, a button's and a field's height and corners.
     static let controlHeight: CGFloat = 28 // metric: sheet.controlHeight
-    static let controlRadius: CGFloat = 5 // metric: sheet.controlRadius
+    static let controlRadius: CGFloat = 7 // metric: sheet.controlRadius
     /// Between two controls at a row's end.
     static let controlGap: CGFloat = 10 // metric: sheet.controlGap
     /// The switch: 28 × 16, a 12 pt knob 2 in from the track's edge.
@@ -225,8 +229,8 @@ enum Sheet {
     static let switchHeight: CGFloat = 20 // metric: sheet.switchHeight
     static let switchKnob: CGFloat = 16 // metric: sheet.switchKnob
     /// A section's panel (3.0): its corners, and how far its rows are set in from its edges (their hairlines too).
-    static let panelRadius: CGFloat = 6 // metric: sheet.panelRadius
-    static let panelInset: CGFloat = 14 // metric: sheet.panelInset
+    static let panelRadius: CGFloat = 12 // metric: sheet.panelRadius
+    static let panelInset: CGFloat = 20 // metric: sheet.panelInset
 }
 
 /// The capsule's colours: fixed, the same in Light and Dark mode, since the capsule is always a dark object.
@@ -245,8 +249,7 @@ enum HUDColors {
 /// A solid keyboard key: a face, a hairline round it and a lip under it.
 enum KeyCapColors {
     static let face = Color.dynamic(light: 0xFFFFFF, dark: 0x3A3A3E) // token: keycap.face
-    // 4.4b: the outline alone is the key's edge now (no lip), so a step stronger.
-    static let border = Color.dynamic(light: 0x000000, dark: 0xFFFFFF, lightOpacity: 0.22, darkOpacity: 0.18) // token: keycap.border
+    static let border = Color.dynamic(light: 0x000000, dark: 0xFFFFFF, lightOpacity: 0.12, darkOpacity: 0.10) // token: keycap.border
     static let lip = Color.dynamic(light: 0x000000, dark: 0x000000, lightOpacity: 0.18, darkOpacity: 0.45) // token: keycap.lip
 }
 
@@ -256,13 +259,13 @@ enum KeyCapColors {
 /// Old sizes map as 9–11.5 → caption; 12–12.5 → caption if secondary, else body; 13–14 → body (headline if bold);
 /// 15–16 → body (reading for editors); 17–22 → title2; 24–32 → title; 36–40 → display.
 enum TextStyle {
-    /// 24 pt regular, tabular: the one hero figure of Home's stage band (4.4: was 32 semibold, a dashboard's number).
+    /// 56 pt semibold Rounded, tabular: the one hero figure of Home's stage band (round 9).
     case hero
     /// 40 pt semibold Rounded: one hero figure per screen, the onboarding title.
     case display
-    /// 22 pt semibold: page titles (the masthead), the Home headline, onboarding step titles (4.3: was 28 bold).
+    /// 28 pt bold: page titles (the masthead), the Home headline, onboarding step titles.
     case title
-    /// 17 pt regular, tabular: a figure under its label (Home's 2 × 2 figures; 4.5: was 20 beside its row).
+    /// 28 pt semibold Rounded, tabular: a stat tile's number (`StatTile`).
     case stat
     /// 20 pt semibold: secondary figures, the History detail heading.
     case title2
@@ -278,7 +281,7 @@ enum TextStyle {
     case reading
     /// 17 pt with 8 pt between lines: what you get, on the stage (4.0, `Stage`), the largest running text in the app.
     case stage
-    /// 17 pt semibold, tight: a page's plain title on its sheet (4.6: was 22, 28 before 4.3; Windows 17 px).
+    /// 28 pt semibold, tight: a settings page's plain title on its sheet (3.0; Windows 28 px Semibold).
     case pageTitle
     /// 14 pt: a row's title on a settings page (3.0; Windows' `RowTitle`, 14 px), a step over `body` so a page of
     /// settings reads without leaning in.
@@ -290,17 +293,17 @@ enum TextStyle {
 
     var size: CGFloat {
         switch self {
-        case .hero: return 24 // metric: text.hero
+        case .hero: return 40 // metric: text.hero
         case .display: return 40 // metric: text.display
-        case .title: return 22 // metric: text.title
-        case .stat: return 17 // metric: text.stat
+        case .title: return 28 // metric: text.title
+        case .stat: return 28 // metric: text.stat
         case .title2: return 20 // metric: text.title2
         case .title3: return 15 // metric: text.title3
         case .headline, .body: return 13 // metric: text.headline, text.body
         case .caption: return 11 // metric: text.caption
         case .reading: return 15 // metric: text.reading
         case .stage: return 17 // metric: text.stage
-        case .pageTitle: return 17 // metric: text.pageTitle
+        case .pageTitle: return 28 // metric: text.pageTitle
         case .rowTitle: return 14 // metric: text.rowTitle
         case .sectionLabel: return 13 // metric: text.sectionLabel
         case .detail: return 12 // metric: text.detail
@@ -309,10 +312,9 @@ enum TextStyle {
 
     var weight: Font.Weight {
         switch self {
-        // 4.3: no bold anywhere; a Mac window's title weight.
-        case .display, .title, .title2, .title3, .headline, .pageTitle, .sectionLabel: return .semibold
-        // 4.4: the figures regular, so Home reads as a page, not a dashboard.
-        case .hero, .stat, .body, .caption, .reading, .stage, .detail, .rowTitle: return .regular
+        case .hero, .display, .stat, .title2, .title3, .headline, .pageTitle, .sectionLabel: return .semibold
+        case .title: return .bold
+        case .body, .caption, .reading, .stage, .detail, .rowTitle: return .regular
         }
     }
 
@@ -327,9 +329,9 @@ enum TextStyle {
     }
 
     /// The font of the unit words beside a figure in this style ("h", "min", "小时", "wpm"): half its size, regular, so
-    /// "9 h 24 min" reads as Apple Fitness sets it (`FigureText`). `hero` takes `title3`'s size, `stat` `body`'s.
+    /// "9 h 24 min" reads as Apple Fitness sets it (`FigureText`). `hero` takes `stat`'s size, `stat` `title3`'s.
     var unitFont: Font {
-        let unit: CGFloat = self == .hero ? TextStyle.title3.size : self == .stat ? TextStyle.body.size : TextStyle.body.size
+        let unit: CGFloat = self == .hero ? TextStyle.title2.size : self == .stat ? TextStyle.title3.size : TextStyle.body.size
         return Font.system(size: unit, weight: .regular) // token-exempt: definition
     }
 }
@@ -350,8 +352,9 @@ private struct TextStyleModifier: ViewModifier {
         case .reading: content.font(style.font(numeric: numeric)).lineSpacing(6)
         case .stage: content.font(style.font(numeric: numeric)).lineSpacing(Space.s)
         case .display: content.font(style.font(numeric: numeric)).tracking(-0.5)
+        case .hero: content.font(style.font(numeric: numeric)).tracking(-1)
         // −0.015 em.
-        case .pageTitle: content.font(style.font(numeric: numeric)).tracking(-0.33)
+        case .pageTitle: content.font(style.font(numeric: numeric)).tracking(-0.42)
         default: content.font(style.font(numeric: numeric))
         }
     }
@@ -390,11 +393,11 @@ enum Space {
 enum Radius {
     static let control: CGFloat = 6 // metric: radius.control
     static let keycap: CGFloat = 7 // metric: radius.keycap
-    static let banner: CGFloat = 6 // metric: radius.banner
+    static let banner: CGFloat = 12 // metric: radius.banner
     /// A card's corners (WO-32): every settings card, Home's and History's, the same on Windows (`Radius.Group`).
-    static let card: CGFloat = 6 // metric: radius.card
+    static let card: CGFloat = 12 // metric: radius.card
     /// A small neutral tile's corners (a chip's, the vocabulary's add field); since round 9 a row's icon has no tile.
-    static let tile: CGFloat = 4 // metric: radius.tile
+    static let tile: CGFloat = 7 // metric: radius.tile
     /// The sidebar's 20 pt `HueTile` (macOS only: Windows' navigation colours its glyph, with no tile).
     static let hueTileSmall: CGFloat = 5 // metric: radius.hueTileSmall
     /// A `KeyCapLarge`, the 72 × 64 keys of the Shortcut page's picker and the onboarding.
@@ -455,16 +458,17 @@ enum RowMetrics {
     static let iconSide: CGFloat = 20 // metric: row.glyph
     /// Between a row's glyph and its title.
     static let iconGap: CGFloat = 10 // metric: row.glyphGap
-    /// Where a card row's text starts, and a hairline under it: `inset`, since rows draw no glyph (4.3).
-    static let textInset: CGFloat = inset
+    /// Where a row's text starts when it leads with a `RowIcon`: a hairline under such rows starts here, not under the
+    /// glyph. 44 (14 + 20 + 10).
+    static let textInset: CGFloat = inset + iconSide + iconGap
     /// A row's height at least: with only a title, and with a line under it.
-    static let minHeight: CGFloat = 36 // metric: row.minHeight
-    static let minHeightWithSubtitle: CGFloat = 44 // metric: row.minHeightWithSubtitle
+    static let minHeight: CGFloat = 44 // metric: row.minHeight
+    static let minHeightWithSubtitle: CGFloat = 56 // metric: row.minHeightWithSubtitle
     /// A row's padding above and below its content.
-    static let verticalPadding: CGFloat = 6
-    /// A row on a sheet: no inset and no icon, at least 36 tall, 6 above and below its content (4.3: denser, as System Settings).
-    static let sheetMinHeight: CGFloat = 36 // metric: row.sheetMinHeight
-    static let sheetVerticalPadding: CGFloat = 6 // metric: row.sheetVerticalPadding
+    static let verticalPadding: CGFloat = 8
+    /// A row on a sheet (round 11): no inset and no icon, at least 36 tall, 5 above and below its content.
+    static let sheetMinHeight: CGFloat = 44 // metric: row.sheetMinHeight
+    static let sheetVerticalPadding: CGFloat = 8 // metric: row.sheetVerticalPadding
 }
 
 /// The app's mark: three voice bars running into a text caret, so what you say becomes text at your cursor. The same
@@ -692,19 +696,6 @@ private struct SheetSingleColumnKey: EnvironmentKey {
     static let defaultValue = false
 }
 
-extension EnvironmentValues {
-    /// True on a page whose sections have no panel (4.6.1: Words): a `CardSection` on a sheet is its label over its rows,
-    /// the rows on the label's edge, with no fill or hairline round them. Off everywhere else.
-    var bareSections: Bool {
-        get { self[BareSectionsKey.self] }
-        set { self[BareSectionsKey.self] = newValue }
-    }
-}
-
-private struct BareSectionsKey: EnvironmentKey {
-    static let defaultValue = false
-}
-
 private struct SettingsCardsKey: EnvironmentKey {
     static let defaultValue = false
 }
@@ -724,37 +715,28 @@ extension View {
     }
 }
 
-/// What a card is drawn on (4.3): its fill inside a 1 px `sheet.panelBorder` hairline, flat, with no shadow or lift.
-/// Under Increase Contrast the line is `sheet.secondary`.
+/// What a card is drawn on (4.0): its fill, standing off the page by light alone: `shadow.card` and half a point of
+/// `card.lift` round it in Light mode, one point of it in Dark. No outline, but under Increase Contrast, where it has one.
 ///
 ///     content.background { CardSurface() }                                  // a panel of a settings page
 ///     content.background { CardSurface(fill: Surface.card) }                // a card on Home
 struct CardSurface: View {
     var fill: Color = Sheet.panel
     var radius: CGFloat = Sheet.panelRadius
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
-        shape.fill(fill)
-            .overlay(shape.strokeBorder(contrast == .increased ? Sheet.secondary : Sheet.panelBorder, lineWidth: 1))
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
-    }
-}
-
-/// What a control on a sheet is drawn on (4.3): `sheet.controlFill` inside a 1 px `sheet.panelBorder`, the control's corners.
-///
-///     field.background(ControlSurface())
-struct ControlSurface: View {
-    var fill: Color = Sheet.controlFill
-    var radius: CGFloat = Sheet.controlRadius
-
-    var body: some View {
-        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
-        shape.fill(fill)
-            .overlay(shape.strokeBorder(Sheet.panelBorder, lineWidth: 1))
-            .allowsHitTesting(false)
+        let edge: CGFloat = colorScheme == .dark ? 1 : 0.5
+        ZStack {
+            shape.inset(by: -edge).fill(Sheet.lift)
+            // Black at 5 %, 1 pt down, a 3 pt blur (a radius of 1.5); clear in Dark mode.
+            shape.fill(fill).shadow(color: Surface.shadow, radius: 1.5, x: 0, y: 1)
+            if contrast == .increased { shape.strokeBorder(Sheet.secondary, lineWidth: 1) }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }
 
@@ -844,12 +826,10 @@ struct HelpTip: View {
     }
 }
 
-/// A section's title, with its explanation as the title's tooltip, or behind a "?" where `helpIcon` (4.5: a "?" on every
-/// section read as generated; it stays only where a term needs explaining).
+/// A section's title, with its explanation behind a "?".
 struct SectionTitle: View {
     let title: String
     var help: String? = nil
-    var helpIcon = false
     @Environment(\.settingsCards) private var onSheet
 
     var body: some View {
@@ -867,10 +847,8 @@ struct SectionTitle: View {
                     .textStyle(.headline)
                     .foregroundStyle(.primary)
             }
-            if let help, helpIcon { HelpTip(text: help, topic: title) }
+            if let help { HelpTip(text: help, topic: title) }
         }
-        .help(helpIcon ? "" : help ?? "")
-        .accessibilityHint(helpIcon ? "" : help ?? "")
         .padding(.leading, onSheet ? 0 : RowMetrics.inset)
     }
 }
@@ -880,8 +858,6 @@ struct SectionTitle: View {
 struct CardSection<Content: View>: View {
     let title: String
     var help: String? = nil
-    /// The help behind a "?" rather than as the title's tooltip (`SectionTitle`).
-    var helpIcon = false
     var footer: String? = nil
     /// The section name its rows are landed on under, when it isn't the title (WO-133: "Your modes · 3 of 6", whose
     /// rows the settings index still finds under "Modes"). A landing on the section alone still needs the title.
@@ -895,13 +871,12 @@ struct CardSection<Content: View>: View {
     @ViewBuilder var content: Content
     @Environment(\.settingsCards) private var onSheet
     @Environment(\.settingsLanding) private var landing
-    @Environment(\.bareSections) private var bare
 
     /// A landing on this section with no row in it (or none found in it).
     private var landsHere: Bool { landing?.anchor.section == title && landing?.anchor.row == nil }
 
     private var heading: some View {
-        SectionTitle(title: title, help: help, helpIcon: helpIcon)
+        SectionTitle(title: title, help: help)
             .modifier(LandingTarget(landing: landsHere ? landing : nil, scrollID: SettingsLanding.sectionScrollID))
     }
 
@@ -922,10 +897,10 @@ struct CardSection<Content: View>: View {
                 .padding(.bottom, Sheet.labelGap)
                 lead
                 VStack(alignment: .leading, spacing: 0) { content }
-                    .padding(.horizontal, bare ? 0 : Sheet.panelInset)
-                    .padding(.vertical, bare ? 0 : Space.xs)
+                    .padding(.horizontal, Sheet.panelInset)
+                    .padding(.vertical, Space.xs)
                     .frame(maxWidth: .infinity, maxHeight: fills ? CGFloat.infinity : nil, alignment: .topLeading)
-                    .background { if !bare { CardSurface() } }
+                    .background { CardSurface() }
                 if let footer {
                     Text(footer)
                         .textStyle(.detail)
@@ -961,7 +936,7 @@ struct CardSection<Content: View>: View {
 /// With `detailBelow` (WO-89: the sync row's folder, status and kept versions), the title and the control share the first
 /// line, and the line runs under both, across the whole row, wrapping freely up to `detailBelowLines` lines.
 struct CardRow<Trailing: View>: View {
-    /// An SF Symbol for the row; not drawn (4.3).
+    /// An SF Symbol, drawn on a neutral tile before the title.
     var icon: String? = nil
     let title: String
     var subtitle: String? = nil
@@ -1102,8 +1077,10 @@ struct CardRow<Trailing: View>: View {
     }
 
     private var cardRow: some View {
-        // `icon` isn't drawn since 4.3 (a glyph before every row read as a template); it stays for search and accessibility.
         HStack(spacing: 0) {
+            if let icon {
+                RowIcon(symbol: icon).padding(.trailing, RowMetrics.iconGap)
+            }
             if detailBelow, let subtitle {
                 // Under the title and the control both, across the row (WO-89).
                 VStack(alignment: .leading, spacing: Space.xs) {
@@ -1533,81 +1510,73 @@ struct LandingProbe: NSViewRepresentable {
     }
 }
 
-/// Whether a selection is drawn in the accent: asked for, and the window key (or active), as AppKit draws its own (4.5).
-enum SelectionAccent {
-    static func shows(_ accent: Bool, _ state: ControlActiveState) -> Bool {
-        accent && (state == .key || state == .active)
-    }
-}
-
-/// The face of a segment of the app's own segmented controls (`SheetSegmented`, the place's tabs, the panel's strengths), on
-/// their `segmentTrack`: 4.6, the chosen one the neutral raised fill in ink, as AppKit's segmented control (4.5's accent fill
-/// was one blue block too many). The others in the secondary colour.
-struct ChosenSegment: ViewModifier {
-    let chosen: Bool
-
-    func body(content: Content) -> some View {
-        content
-            .foregroundStyle(chosen ? Sheet.primary : Sheet.secondary)
-            .background { if chosen { Rectangle().fill(Sheet.segmentThumb) } }
-    }
-}
-
 /// The switch at the end of a row: every switch in the app goes through it (`CardRow(isOn:)` and the rows that end in
-/// one), the system switch in the user's accent (4.3; was the app's own ink switch). It carries the row's title as its hidden label, so VoiceOver says what it turns on
+/// one), drawn by `InkSwitchStyle`. It carries the row's title as its hidden label, so VoiceOver says what it turns on
 /// (the title the row shows is a separate text).
 struct RowSwitch: View {
     let title: String
     @Binding var isOn: Bool
-    @Environment(\.settingsCards) private var onSheet
-    @Environment(\.controlSize) private var controlSize
 
     var body: some View {
-        // A sheet's rows take the small switch, as System Settings' do; a mode tile keeps its own (.mini) size.
-        let size: ControlSize = onSheet && (controlSize == .regular || controlSize == .large) ? .small : controlSize
-        if UISnapshots.active && !UISnapshots.live {
-            // 4.5: the off-screen pictures' AppKit switch drew as in a background window (on in pale grey) even with the
-            // window key; they draw the key window's switch instead. The app and the live run keep the system's.
-            Toggle(title, isOn: $isOn).toggleStyle(KeyWindowSwitchStyle(size: size)).labelsHidden()
-        } else {
-            Toggle(title, isOn: $isOn).toggleStyle(.switch).labelsHidden().controlSize(size).tint(Sheet.accent)
-        }
+        Toggle(title, isOn: $isOn).toggleStyle(InkSwitchStyle()).labelsHidden()
     }
 }
 
-/// The system switch as a key window draws it: on in the accent, the round knob inside the track (1pt inset), AppKit's
-/// proportions (38 × 22 track, 20 knob at the small size). Off-screen pictures only (`RowSwitch`).
-struct KeyWindowSwitchStyle: ToggleStyle {
-    let size: ControlSize
+/// The app's switch (WO-37): an ink track with an `onInk` knob when on (`switch.on`), a faint track with a white or
+/// light grey knob when off (`switch.off`, `switch.offKnob`), drawn by the app so that "on" is ink in Light and Dark mode
+/// and while the window is inactive, at least 3:1 off the card, as a Windows switch draws it. AppKit's own switch took
+/// the tint only while its window was key and in Dark mode drew "on" about 1.5:1 off "off". The size follows the
+/// control size (regular in a row, `.mini` on a mode tile). For VoiceOver and the keyboard it is a plain toggle with
+/// the toggle's own label (`accessibilityRepresentation`); Space or a click flips it; it dims when disabled.
+struct InkSwitchStyle: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        InkSwitch(configuration: configuration)
+    }
+}
 
-    private var scale: CGFloat {
-        switch size {
-        case .mini: return 0.75
-        case .small: return 1
-        default: return 1.2
+private struct InkSwitch: View {
+    let configuration: ToggleStyleConfiguration
+    @Environment(\.controlSize) private var controlSize
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.settingsCards) private var onSheet
+
+    /// Track width, track height and the knob's side for the control size. On a sheet (round 11 §2) a row's switch is
+    /// 28 × 16 with a 12 knob.
+    private var metrics: (width: CGFloat, height: CGFloat, knob: CGFloat) {
+        if onSheet, controlSize == .regular || controlSize == .large {
+            return (Sheet.switchWidth, Sheet.switchHeight, Sheet.switchKnob)
+        }
+        switch controlSize {
+        case .mini: return (26, 15, 11)
+        case .small: return (32, 18, 14)
+        default: return (38, 22, 18)
         }
     }
 
-    func makeBody(configuration: Configuration) -> some View {
-        // 4.6: the knob had been taller than the track and stuck out past it in light mode.
-        let track = CGSize(width: 38 * scale, height: 22 * scale)
-        let inset: CGFloat = 1
-        let knob = track.height - 2 * inset
+    var body: some View {
+        let m = metrics
         let on = configuration.isOn
-        return ZStack(alignment: on ? .trailing : .leading) {
-            Capsule().fill(on ? Sheet.accent : Sheet.switchOff)
-            Circle()
-                .fill(Color.white)
-                .shadow(color: Color.black.opacity(0.18), radius: 0.5, y: 0.5)
-                .frame(width: knob, height: knob)
-                .padding(inset)
+        let inset = (m.height - m.knob) / 2
+        Button {
+            withAnimation(Motion.reduced ? nil : Motion.quick) { configuration.isOn.toggle() }
+        } label: {
+            ZStack(alignment: on ? .trailing : .leading) {
+                // On a sheet: a calm green track with a light knob when on, a neutral track and knob when off, flat.
+                Capsule().fill(onSheet ? (on ? Sheet.accent : Sheet.switchOff) : (on ? Brand.switchOn : Brand.switchOff))
+                Circle()
+                    .fill(onSheet ? (on ? Sheet.onAccent : Sheet.switchOffKnob) : (on ? Brand.onInk : Brand.switchOffKnob))
+                    .shadow(color: .black.opacity(on || onSheet ? 0 : 0.18), radius: 1, x: 0, y: 0.5)
+                    .frame(width: m.knob, height: m.knob)
+                    .padding(inset)
+            }
+            .frame(width: m.width, height: m.height)
+            .contentShape(Capsule())
         }
-        .frame(width: track.width, height: track.height)
-        .contentShape(Rectangle())
-        .onTapGesture { configuration.isOn.toggle() }
-        .accessibilityElement()
-        .accessibilityAddTraits(.isButton)
-        .accessibilityValue(on ? L("开", "On") : L("关", "Off"))
+        .buttonStyle(.plain)
+        .opacity(isEnabled ? 1 : 0.4)
+        .accessibilityRepresentation {
+            Toggle(isOn: configuration.$isOn) { configuration.label }
+        }
     }
 }
 
@@ -1692,8 +1661,8 @@ struct ChipFlow: Layout {
     }
 }
 
-/// A keyboard key cap: a flat face with a 1 px outline (4.4b: no lip under it, the raised look read as a rendered
-/// key). Large ones are 44 wide, wider only for a longer name.
+/// A keyboard key cap: a solid key with a hairline round it and a lip under it. Not glass: glass needs something behind
+/// it to refract, and on a flat page it reads as a smudge.
 struct KeyCap: View {
     let text: String
     var large = false
@@ -1706,10 +1675,11 @@ struct KeyCap: View {
             // A key's name on one line at its own width, whatever the row offers ("F / n" in a squeezed chord).
             .lineLimit(1)
             .fixedSize()
-            .padding(.horizontal, large ? 6 : 7)
+            .padding(.horizontal, large ? 14 : 7)
             .frame(minWidth: large ? 44 : 22, minHeight: large ? 38 : 22)
             .background {
                 ZStack {
+                    key.fill(KeyCapColors.lip).offset(y: 1.5)
                     key.fill(KeyCapColors.face)
                     key.strokeBorder(KeyCapColors.border, lineWidth: 1)
                 }
@@ -1800,11 +1770,11 @@ struct HoverButtonStyle: ButtonStyle {
     }
 }
 
-/// A button outside the sheets (the onboarding, the Ask card, the menu-bar panel), drawn as the system's: `prominent`
-/// is the default button, the user's accent with white text (4.3: was an ink fill); else a plain bordered one. Drawn by
-/// the app, not `.borderedProminent`, because the Ask card's panel is never key and AppKit greyed the accent there.
-/// `large` is the onboarding's footer size (at least 120 wide, as on Windows), else a small control's. Disabled, a
-/// default button loses its fill, as AppKit's does.
+/// The app's own button with weight (round 9b judge, "one light-on-dark accent"): an ink fill with `onInk` text, dark in
+/// Light mode and light in Dark mode, as Windows draws its accent button. `.borderedProminent` takes the system accent
+/// instead, whose Dark value (`accent.system`, the mid grey AppKit draws white on) read as a disabled button. With
+/// `prominent: false` the quiet twin: ink text inside a hairline of ink, on no fill. `large` is the onboarding's footer
+/// size (at least 120 wide, as on Windows), else a small control's. Disabled, either fades to 40 %.
 struct InkButtonStyle: ButtonStyle {
     var prominent = true
     var large = true
@@ -1821,26 +1791,29 @@ struct InkButtonStyle: ButtonStyle {
         @State private var hovering = false
 
         var body: some View {
-            let shape = RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous)
+            let shape = RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
             let pressed = configuration.isPressed
-            let filled = prominent && isEnabled
             configuration.label
-                .font((large ? TextStyle.body : TextStyle.caption).font())
-                .foregroundStyle(filled ? Sheet.onAccent : Sheet.primary)
+                .font((large ? TextStyle.body : TextStyle.caption).font().weight(.medium))
+                .foregroundStyle(prominent ? Brand.onInk : Brand.ink)
                 .lineLimit(1)
                 .padding(.horizontal, large ? Space.l + Space.xs : Space.s)
                 .padding(.vertical, large ? Space.s : Space.xs)
                 .frame(minWidth: large ? 120 : nil)
                 .background {
-                    if filled {
-                        shape.fill(Sheet.accent)
-                            .overlay(shape.fill(Color.black.opacity(pressed ? 0.15 : 0)))
+                    if prominent {
+                        shape.fill(Brand.ink.opacity(pressed ? 0.8 : hovering ? 0.9 : 1))
                     } else {
-                        ControlSurface(fill: hovering || pressed ? Sheet.controlFillHover : Sheet.controlFill)
+                        shape.fill(Color.primary.opacity(pressed ? 0.10 : hovering ? 0.06 : 0))
+                    }
+                }
+                .overlay {
+                    if !prominent {
+                        shape.strokeBorder(Brand.ink.opacity(0.35), lineWidth: 1)
                     }
                 }
                 .contentShape(shape)
-                .opacity(isEnabled ? 1 : 0.5)
+                .opacity(isEnabled ? 1 : 0.4)
                 .onHover { hovering = $0 }
         }
     }
@@ -1859,9 +1832,9 @@ struct SheetHairline: View {
     }
 }
 
-/// A button on a sheet (4.3): the control's height and corners, on a `ControlSurface` (fill and 1 px border; a step darker
-/// under the pointer), 13 pt text. `popUp` is a menu's look: the value in a softer colour and the system's up-down chevron.
-/// `prominent` is the default button: the user's accent with white text (4.3: was ink), unfilled while disabled. `PageScaffold` sets
+/// A button on a sheet (round 11 §2): 26 tall, 8 pt corners, filled with `sheet.controlFill` (a step lighter under the
+/// pointer), no border, 13 pt text. `popUp` is a menu's look: the value in a softer colour and a small chevron after it.
+/// `prominent` fills it with the accent, for the one action that must stand out (Restart to update). `PageScaffold` sets
 /// it on every sheet, so a button there that names no style of its own takes it. Disabled, it fades to 40 %.
 struct SheetButtonStyle: ButtonStyle {
     var popUp = false
@@ -1881,12 +1854,11 @@ struct SheetButtonStyle: ButtonStyle {
         var body: some View {
             let shape = RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous)
             let pressed = configuration.isPressed
-            let filled = prominent && isEnabled
             HStack(spacing: Space.s) {
                 configuration.label
                     .lineLimit(1)
                 if popUp {
-                    Image(systemName: "chevron.up.chevron.down")
+                    Image(systemName: "chevron.down")
                         .font(.icon(IconSize.small, weight: .semibold))
                         .imageScale(.small)
                         .foregroundStyle(Sheet.secondary)
@@ -1894,16 +1866,15 @@ struct SheetButtonStyle: ButtonStyle {
                 }
             }
             .textStyle(.body)
-            .foregroundStyle(filled ? Sheet.onAccent : popUp ? Sheet.primary.opacity(0.8) : Sheet.primary)
+            .foregroundStyle(prominent ? Sheet.onAccent : popUp ? Sheet.primary.opacity(0.8) : Sheet.primary)
             .padding(.leading, popUp ? 10 : Space.m)
             .padding(.trailing, popUp ? Space.s : Space.m)
             .frame(height: Sheet.controlHeight)
             .background {
-                if filled {
-                    shape.fill(Sheet.accent)
-                        .overlay(shape.fill(Color.black.opacity(pressed ? 0.15 : 0)))
+                if prominent {
+                    shape.fill(Sheet.accent.opacity(pressed ? 0.8 : hovering ? 0.9 : 1))
                 } else {
-                    ControlSurface(fill: hovering || pressed ? Sheet.controlFillHover : Sheet.controlFill)
+                    shape.fill(hovering || pressed ? Sheet.controlFillHover : Sheet.controlFill)
                         .overlay(shape.fill(Color.primary.opacity(pressed ? 0.06 : 0)))
                 }
             }
@@ -1914,12 +1885,11 @@ struct SheetButtonStyle: ButtonStyle {
     }
 }
 
-/// A link-like action on a sheet ("Show log", "Project page"): plain text in the link colour. Its text sits on its own
-/// edges (round 11a: it ended 4 pt inside the column's edge), the hit area 4 pt past them. 4.8: no "›" after a link (it
-/// read as a web link); a real action is a small bordered button instead.
+/// A link-like action on a sheet ("Show log", "Project page"): text only, secondary, `primary` under the pointer. Its
+/// text sits on its own edges (round 11a: it ended 4 pt inside the column's edge), the hit area 4 pt past them.
 struct SheetLinkButtonStyle: ButtonStyle {
     var style: TextStyle = .detail
-    /// A small symbol after the words: `chevron.down` for a menu. `chevron.right` is dropped (4.8).
+    /// A small symbol after the words: `chevron.right` for a way to another page, `chevron.down` for a menu.
     var glyph: String? = nil
     /// One before them, such as `plus`.
     var leading: String? = nil
@@ -1953,11 +1923,9 @@ struct SheetLinkButtonStyle: ButtonStyle {
                 configuration.label
                     .textStyle(style)
                     .lineLimit(1)
-                if let glyph, glyph != "chevron.right" { Glyph(name: glyph) }
+                if let glyph { Glyph(name: glyph) }
             }
-            // 4.5: the system's link colour (was the quiet secondary), a step darker under the pointer.
-            .foregroundStyle(Sheet.link)
-            .opacity(hovering || configuration.isPressed ? 0.75 : 1)
+            .foregroundStyle(hovering || configuration.isPressed ? Sheet.primary : Sheet.secondary)
             .padding(.horizontal, Space.xs)
             .frame(minHeight: Sheet.controlHeight)
             .contentShape(Rectangle())
@@ -2041,7 +2009,7 @@ struct SheetNumberField: View {
         .padding(.leading, 10)
         .padding(.trailing, Space.xs)
         .frame(height: Sheet.controlHeight)
-        .background(ControlSurface())
+        .background(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).fill(Sheet.controlFill))
         .fixedSize()
         .accessibilityElement(children: .contain)
     }
@@ -2582,7 +2550,7 @@ struct SheetSearchField: View {
         }
         .padding(.horizontal, Space.m)
         .frame(maxWidth: .infinity, minHeight: Sheet.controlHeight, alignment: .leading)
-        .background(ControlSurface())
+        .background(shape.fill(Sheet.controlFill))
         .overlay(shape.strokeBorder(Sheet.accent.opacity(focused ? 0.6 : 0), lineWidth: 1))
         .contentShape(shape)
         .onTapGesture { focused = true }

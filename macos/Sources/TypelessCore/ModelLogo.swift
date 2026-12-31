@@ -48,11 +48,9 @@ public enum ModelLogo {
         "assemblyai": "assemblyai", "huggingface": "huggingface", "openrouter": "openrouter",
     ]
 
-    /// The marks of one colour (4.7: all of them): drawn in the text colour (a template on macOS, a light and a dark file on Windows).
+    /// The marks of one colour: drawn in the text colour (a template on macOS, a light and a dark file on Windows).
     public static let monochrome: Set<String> = [
-        "anthropic", "assemblyai", "bailian", "cohere", "deepseek", "doubao", "elevenlabs", "gemini", "github", "google",
-        "grok", "groq", "huggingface", "kimi", "lmstudio", "meta", "microsoft", "minimax", "mistral", "moonshot",
-        "nvidia", "ollama", "openai", "openrouter", "perplexity", "qwen", "siliconflow", "volcengine", "xai", "zhipu",
+        "elevenlabs", "github", "grok", "groq", "lmstudio", "moonshot", "ollama", "openai", "openrouter", "xai",
     ]
 
     /// The mark for a model, by its name and then its maker; nil when neither names one.

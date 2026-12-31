@@ -68,7 +68,7 @@ struct GeneralPage: View {
     private var insertingSection: some View {
         CardSection(title: L("插入文字", "Inserting text")) {
             CardRow(icon: "doc.on.clipboard", title: L("恢复剪贴板", "Restore clipboard"),
-                    help: L("插入后恢复原来的剪贴板内容", "Restores the clipboard after inserting"),
+                    help: L("插入文字后，把剪贴板恢复成原来的内容", "Put your previous clipboard back after inserting"),
                     isOn: $settings.restoreClipboard)
             CardDivider()
             CardRow(icon: "note.text", title: L("没有地方输入时存进草稿本", "Save to Scratchpad when there's nowhere to type"),
@@ -77,6 +77,7 @@ struct GeneralPage: View {
                     isOn: $settings.saveToScratchpad)
             CardDivider()
             CardRow(icon: "character.cursor.ibeam", title: L("贴合前后文", "Fit to surrounding text"),
+                    subtitle: L("自动调整空格、大小写和标点", "Match spacing, capitals and punctuation"),
                     help: L("插入到已有文字中间时，按光标前后的文字补上缺的空格、把句中的首字母改成小写、去掉会提前结束句子的句号。读不到光标附近的文字时（比如密码框），按原样插入。",
                             "When you dictate into existing text, adds a missing space, lowercases a capital in mid-sentence and drops a full stop that would end the sentence early, going by the text around the cursor. Where that can't be read (a password field, some apps), the text goes in as it is."),
                     isOn: $settings.fitToSurroundingText)
@@ -91,7 +92,7 @@ struct GeneralPage: View {
     private var recordingSection: some View {
         CardSection(title: L("录音时", "While recording")) {
             CardRow(icon: "speaker.wave.2", title: L("提示音", "Sounds"),
-                    help: L("录音开始和结束时播放提示音", "Chime when recording starts and stops"),
+                    help: L("开始和结束录音时播放轻提示音", "Soft chime when recording starts and stops"),
                     isOn: $settings.playSounds)
             CardDivider()
             // What other apps' sound does while you talk (WO-61; it was a mute switch). No Pause here: see OutputMute.
@@ -112,7 +113,7 @@ struct GeneralPage: View {
             // WO-169: a mode's row on Modes before (WO-100); it's how recording looks, so it's set here. Home's tile,
             // the panel's and search land on it.
             CardRow(icon: "text.bubble", title: L("实时预览", "Live preview"),
-                    subtitle: L("测试版", "Beta"),
+                    subtitle: L("测试版：说话时在录音条里显示识别到的文字", "Beta: show words in the capsule as you speak"),
                     help: L("说话时在录音条上方显示识别到的文字，由这台 Mac 本地识别。只是预览：插入的文字仍然来自语音转文字服务商。第一次使用会下载对应语言的语音模型。",
                             "Shows what you're saying above the capsule as you talk, recognised on this Mac. Only a preview: the inserted text still comes from your speech-to-text provider. The first time, macOS downloads a speech model for your language."),
                     isOn: $settings.livePreview)
@@ -129,6 +130,7 @@ struct GeneralPage: View {
             CardDivider()
             // WO-115: a hands-free dictation ends by itself once you stop talking (see `SilenceStop`). Off by default.
             CardRow(icon: "pause.circle", title: L("停顿后结束免手持录音", "End hands-free after a pause"),
+                    subtitle: L("你不再说话时自动结束并插入文字", "Stops and inserts when you stop talking"),
                     help: L("只用于免手持录音（轻按一下快捷键开始的录音），不影响按住说话、提问和编辑选中文字。从你说出第一句话后开始计时；最后一秒录音条显示“即将结束…”，这时再说话就会继续录音。按 Esc 仍会取消整段听写。",
                             "Only for hands-free dictation (started with a tap on the shortcut), never for hold-to-talk, Ask or Edit selection. The pause counts from the first thing you say; in its last second the capsule shows “Finishing…”, and speaking again keeps recording. Esc still cancels the whole dictation.")) {
                 SheetPopUp(title: L("停顿后结束免手持录音", "End hands-free after a pause"),
@@ -140,7 +142,7 @@ struct GeneralPage: View {
             }
             CardDivider()
             CardRow(icon: "timer", title: L("单次最长录音", "Maximum recording"),
-                    help: L("到时自动结束并处理", "Stops and processes automatically at the limit")) {
+                    help: L("到时间会自动结束并处理", "Stops and processes automatically at the limit")) {
                 SheetNumberField(title: L("单次最长录音", "Maximum recording"), value: $settings.maxRecordingMinutes,
                                  range: 1...60, unit: L("分钟", "min"))
             }
@@ -167,7 +169,7 @@ struct GeneralPage: View {
             }
             CardDivider()
             CardRow(icon: "waveform", title: L("测试麦克风", "Test microphone"),
-                    subtitle: tester.isRunning ? L("说几句话，音量条应随声音起伏", "Say something; the level should move with your voice") : nil) {
+                    subtitle: tester.isRunning ? L("说几句话，音量条应该随你的声音起伏", "Say something: the bar should rise and fall with your voice") : nil) {
                 HStack(spacing: Sheet.controlGap) {
                     // Always in the row (round-9 judge), flat at rest, so the row shows what Test does before it's
                     // pressed; it moves only while testing.
@@ -181,6 +183,7 @@ struct GeneralPage: View {
             }
             CardDivider()
             CardRow(icon: "bolt", title: L("预热麦克风", "Keep microphone ready"),
+                    subtitle: L("录音开始得更快", "Starts recording faster"),
                     help: L("按下快捷键立刻开始录音，并带上按键前的一小段，第一个字不会被吞掉（AirPods 这类耳机尤其明显）。麦克风会一直开着，蓝牙耳机会切到通话模式，音乐音质会下降。",
                             "Recording starts the instant you press the key and includes the moment before it, so the first word isn't clipped (noticeable with AirPods). The microphone stays on, and Bluetooth headphones switch to call mode, which lowers music quality."),
                     isOn: $settings.keepMicrophoneWarm)
@@ -202,7 +205,7 @@ struct GeneralPage: View {
             }
             CardDivider()
             CardRow(icon: "power", title: L("登录时自动启动", "Open at login"),
-                    help: L("登录后在菜单栏运行", "Runs in the menu bar after login"),
+                    help: L("开机后在菜单栏待命", "Waits in the menu bar after you log in"),
                     isOn: Binding(
                         get: { launchAtLogin },
                         set: { newValue in
@@ -230,11 +233,12 @@ struct GeneralPage: View {
                         isOn: $settings.showHomeAtLogin)
             }
             CardDivider()
-            CardRow(icon: "gauge.with.dots.needle.67percent", title: L("打字速度", "Typing speed"),
+            CardRow(icon: "gauge.with.dots.needle.67percent", title: L("你的打字速度", "Your typing speed"),
+                    subtitle: L("用来计算节省的时间", "Used to work out time saved"),
                     help: L("用来计算节省的时间（默认每分钟 100 字）", "Used to work out the time saved (100 wpm by default)") + "\n\n"
                         + L("「节省的时间」= 按这个速度打出同样的字所需的时间 − 一次听写的全部用时：先说话，再等文字出来。",
                             "“Time saved” is how long typing the same words at this speed would take, minus the whole time a dictation took: speaking, then waiting for the text.")) {
-                SheetNumberField(title: L("打字速度", "Typing speed"), value: $settings.typingWordsPerMinute,
+                SheetNumberField(title: L("你的打字速度", "Your typing speed"), value: $settings.typingWordsPerMinute,
                                  range: 10...300, step: 5, unit: L("字/分钟", "wpm"))
             }
         }
@@ -304,7 +308,7 @@ private struct UpdatesSection: View {
             CardRow(icon: "info.circle", title: Self.version, subtitle: status) { action }
             CardDivider()
             CardRow(icon: "arrow.triangle.2.circlepath", title: L("自动检查更新", "Check automatically"),
-                    help: L("每天一次，后台下载，手动安装", "Daily. Downloads in the background, installs on request"),
+                    help: L("每天一次，在后台下载，由你决定何时安装", "Once a day. Downloads in the background; installs when you choose"),
                     isOn: $settings.autoCheckUpdates)
             if let update = updater.update {
                 CardDivider()
@@ -340,7 +344,7 @@ private struct UpdatesSection: View {
         case .ready:
             return updater.installPending
                 ? L("这次听写结束后自动重启并更新", "Restarts to update when this dictation finishes")
-                : L("\(version) 已下载，重启后完成更新", "\(version) is downloaded. Restart to finish updating")
+                : L("\(version) 已下载，重启即可完成更新", "\(version) is downloaded. Restart to finish updating")
         case .installing: return L("正在重启…", "Restarting…")
         case let .failed(message): return message
         }
@@ -452,9 +456,9 @@ private struct PermissionsSection: View {
         .onChange(of: landing?.serial) { openForLanding() }
     }
 
-    /// "Microphone, Accessibility", "✓ All allowed" and the chevron.
+    /// "Microphone · Accessibility", "✓ All allowed" and the chevron.
     private var fold: some View {
-        let title = L("麦克风、辅助功能", "Microphone, Accessibility")
+        let title = L("麦克风", "Microphone") + " · " + L("辅助功能", "Accessibility")
         return CardRow(icon: "checkmark.circle", title: title) {
             HStack(spacing: Space.m) {
                 SheetStatus(text: L("全部已允许", "All allowed"))
@@ -478,7 +482,7 @@ private struct PermissionsSection: View {
 
     @ViewBuilder private var rows: some View {
         PermissionRow(title: L("麦克风", "Microphone"),
-                      help: L("用于录音", "For recording"),
+                      help: L("用来录下你的语音", "To record your voice"),
                       granted: permissions.microphoneGranted) {
             Permissions.requestMicrophone { _ in permissions.refresh() }
             if AVAuthorizationDenied.isDenied { Permissions.openMicrophoneSettings() }

@@ -86,7 +86,7 @@ public static class UISnapshots
     /// default size scrolled to its end, as <c>bottom-&lt;lang&gt;-&lt;page&gt;.png</c>, right after its first screen.
     /// </summary>
     private static readonly SettingsPage[] BottomPages =
-        [SettingsPage.Recording, SettingsPage.Apps, SettingsPage.AI]; // 4.3: Modes fits one screen now
+        [SettingsPage.Modes, SettingsPage.Recording, SettingsPage.Apps, SettingsPage.AI];
 
     public static async Task Run(string directory)
     {
@@ -878,7 +878,7 @@ public static class UISnapshots
         var scale = WindowHelpers.Scale(window.Hwnd);
         var (_, openWidth, openHeight) = SettingsSizes.First(size => size.Prefix == "default");
         var (_, narrowWidth, narrowHeight) = SettingsSizes.First(size => size.Prefix == "narrow");
-        var yours = new SettingsAnchor(SettingsPage.Modes, HomeModes.SectionTitle, L("自定义模式", "Custom modes"));
+        var yours = new SettingsAnchor(SettingsPage.Modes, HomeModes.SectionTitle, L("你的模式", "Your modes"));
         var list = new SettingsAnchor(SettingsPage.Modes, HomeModes.SectionTitle);
         async Task Landed(SettingsAnchor anchor, double width, double height, string name)
         {
@@ -2216,11 +2216,11 @@ public static class UISnapshots
     }
 
     /// <summary>
-    /// The backdrop the macOS HUD snapshots are drawn on, so the two platforms' pictures compare: a plain grey desktop,
-    /// left to right (UISnapshots.swift, hudBackdrop).
+    /// The backdrop the macOS HUD snapshots are drawn on, so the two platforms' pictures compare: SwiftUI's orange, pink
+    /// and blue in light mode, left to right (UISnapshots.swift).
     /// </summary>
     private static readonly (double Offset, byte R, byte G, byte B)[] HudBackdrop =
-        [(0, 0x8E, 0x91, 0x96), (1, 0x6B, 0x6E, 0x73)];
+        [(0, 0xFF, 0x95, 0x00), (0.5, 0xFF, 0x2D, 0x55), (1, 0x00, 0x7A, 0xFF)];
 
     /// <summary>The macOS snapshots' HUD canvas in DIPs, and the gap between the capsule and its anchored edge (HUDController.edge).</summary>
     private const double HudCanvasWidth = 420, HudCanvasHeight = 110, HudEdge = 24;

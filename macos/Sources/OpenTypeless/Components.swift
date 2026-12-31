@@ -59,12 +59,12 @@ enum PageHue {
     static func subtitle(_ page: SettingsPage) -> String {
         switch page {
         case .home, .history: return ""
-        case .modes: return L("按住一个键说话。另设按键可提问、翻译或语音编辑。", "Hold a key to talk. Add keys to ask, translate or edit by voice.")
+        case .modes: return L("按住一个键说话；再加几个键，就能提问、翻译或用语音编辑。", "Hold a key to talk. Add keys to ask, translate or edit by voice.")
         case .recording: return L("听写需要的权限、麦克风，以及文字怎么插入", "What dictation needs, the microphone, and how text goes in")
         case .words: return L("要拼对的名字、学到的词和快捷短语", "Names to spell right, words it learned, and snippets")
-        case .you: return L("整理时的写法", "How clean-up writes")
+        case .you: return L("整理时怎么写你的文字", "How clean-up writes your text")
         case .apps: return L("给不同应用设置不同的整理方式和排版", "Different clean-up and layout for the apps you dictate into")
-        case .ai: return L("转写和整理所用的模型与 API Key", "Models for transcription and clean-up, and their API keys")
+        case .ai: return L("用哪些模型把语音变成文字、再整理，用你自己的 API Key", "The models that turn speech into text and clean it up, with your own API keys")
         case .general: return L("应用本身：语言、启动、设置文件和更新", "The app itself: language, startup, settings file and updates")
         }
     }
@@ -257,7 +257,7 @@ enum HomeMode: CaseIterable {
         switch self {
         case .dictate, .ask, .translate, .editSelection: return nil
         case .livePreview: return L("边说边显示", "While you speak")
-        case .learnStyle: return L("从发出的文字中学习", "From sent text")
+        case .learnStyle: return L("从你发出的文字中学习", "From what you send")
         }
     }
 
@@ -367,23 +367,25 @@ struct Chord: View {
 
 // MARK: - Monogram
 
-/// A letter tile for something with no icon of its own (a provider, an app without one): its first letter or two in ink
-/// on the neutral `tile` fill (4.3; the coloured hues read as generated).
+/// A letter tile for something with no icon of its own (a provider, an app without one): its first letter or two on a
+/// hue from the eight monogram hues (`Hue.monograms`), picked by `hue(for:)` from a stable id so a provider keeps its
+/// colour; or, with no hue, the neutral `tile` fill with the letter in secondary ink (the look rows had before round 9).
 struct Monogram: View {
     let letters: String
     var hue: UInt32? = nil
     var size: CGFloat = RowMetrics.iconSide
 
     var body: some View {
+        let shape = RoundedRectangle(cornerRadius: Radius.tile,
+                                     style: .continuous)
         // Two letters at the one-letter scale ran wider than the tile ("Gm" showed as "G…"): smaller, and never cut.
         Text(letters)
             .font(.system(size: size * (letters.count > 1 ? 0.46 : 0.62), weight: .semibold)) // token-exempt: icon (a monogram's letters scale with its tile)
             .lineLimit(1)
             .minimumScaleFactor(0.6)
-            // 4.4b: the letter alone in the secondary colour, no tile (a column of grey tiles read as icons still
-            // loading); `hue` is kept for callers but no longer drawn.
-            .foregroundStyle(Sheet.secondary)
+            .foregroundStyle(hue == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(Color.white))
             .frame(width: size, height: size)
+            .background(shape.fill(hue.map { Color(hex: $0) } ?? Brand.tile))
             .accessibilityHidden(true)
     }
 
@@ -435,12 +437,12 @@ struct MetaChip: View {
         }
         .padding(.horizontal, Space.s)
         .frame(height: MetaChipMetrics.height)
-        .background(RoundedRectangle(cornerRadius: Radius.tile, style: .continuous).fill(Brand.tile))
+        .background(Capsule().fill(Brand.tile))
         .accessibilityElement(children: .combine)
     }
 
-    /// The foot's words (the sidebar's, WO-217) when dictation is ready: "Ready (Fn)".
-    static func readyText(key: String) -> String { L("就绪（\(key)）", "Ready (\(key))") }
+    /// The foot's words (the sidebar's, WO-217) when dictation is ready: "Ready · Fn".
+    static func readyText(key: String) -> String { L("就绪 · \(key)", "Ready · \(key)") }
     /// The foot's words (the sidebar's, WO-217) when something blocks dictation.
     static var needsSetupText: String { L("需要设置", "Needs setup") }
 }
@@ -521,10 +523,9 @@ enum SetupStep: CaseIterable {
     }
 }
 
-/// Home's first-run checklist (round 9): "Get started" with "1 of 4" in secondary text (4.6.1: no progress ring), then a
-/// row of 32 per step: a 16 pt mark as the system draws a checklist's (`checkmark.circle` when done, `circle` otherwise),
-/// the title (on up to two lines), and its small button. The items are the existing `SetupIssue`s plus the try step;
-/// Home builds them.
+/// Home's first-run checklist (round 9): "Get started" with a progress ring and "1 of 4", then a row of 32 per step: a
+/// 16 pt mark (an ink check when done, a warning dot when it blocks dictation, an empty ring otherwise), the title (on
+/// up to two lines), and its small button. The items are the existing `SetupIssue`s plus the try step; Home builds them.
 struct SetupChecklist: View {
     enum StepState { case done, blocking, todo }
 
@@ -546,8 +547,9 @@ struct SetupChecklist: View {
                 Text(L("开始使用", "Get started")).textStyle(.headline).accessibilityAddTraits(.isHeader)
                 Spacer(minLength: Space.s)
                 Text(Self.progressText(done: done, total: items.count))
-                    .textStyle(.caption, numeric: true)
+                    .textStyle(.caption)
                     .foregroundStyle(Sheet.secondary)
+                ProgressRing(fraction: items.isEmpty ? 0 : Double(done) / Double(items.count))
             }
             .padding(.bottom, Space.xs)
             ForEach(items) { item in
@@ -575,24 +577,18 @@ struct SetupChecklist: View {
     static func progressText(done: Int, total: Int) -> String { L("\(done)/\(total)", "\(done) of \(total)") }
 
     @ViewBuilder private func mark(_ state: StepState) -> some View {
-        // 4.6.1: the system's checklist glyphs, no amber dot; what still blocks has its button.
         Group {
             switch state {
             case .done:
-                Image(systemName: "checkmark.circle")
+                Image(systemName: "checkmark.circle.fill")
                     .font(.icon(IconSize.medium))
-                    .foregroundStyle(Sheet.secondary)
+                    .foregroundStyle(Brand.ink)
                     .accessibilityLabel(L("已完成", "Done"))
             case .blocking:
-                Image(systemName: "circle")
-                    .font(.icon(IconSize.medium))
-                    .foregroundStyle(Sheet.secondary)
+                Circle().fill(Brand.warning).frame(width: Space.s, height: Space.s)
                     .accessibilityLabel(L("听写需要它", "Needed for dictation"))
             case .todo:
-                Image(systemName: "circle")
-                    .font(.icon(IconSize.medium))
-                    .foregroundStyle(Sheet.secondary)
-                    .accessibilityHidden(true)
+                Circle().strokeBorder(.tertiary, lineWidth: 1.5)
             }
         }
         .frame(width: IconSize.medium, height: IconSize.medium)
@@ -601,6 +597,24 @@ struct SetupChecklist: View {
 
 enum SetupChecklistMetrics {
     static let rowHeight: CGFloat = 32
+    static let ringSide: CGFloat = 20
+}
+
+/// A small determinate ring: the tile colour all round, ink for the part done.
+struct ProgressRing: View {
+    let fraction: Double
+
+    var body: some View {
+        ZStack {
+            Circle().stroke(Brand.tile, lineWidth: 2.5)
+            Circle()
+                .trim(from: 0, to: max(0, min(1, fraction)))
+                .stroke(Brand.ink, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+        }
+        .frame(width: SetupChecklistMetrics.ringSide, height: SetupChecklistMetrics.ringSide)
+        .accessibilityHidden(true)
+    }
 }
 
 // MARK: - Shared words
@@ -611,9 +625,9 @@ enum UiLines {
     /// Providers.
     static var failing: String { L("连接失败", "Failing") }
     /// General's About card.
-    static var openSourceLicence: String { L("开源，MIT 许可", "Open source, MIT licence") }
+    static var openSourceLicence: String { L("开源 · MIT 许可", "Open source · MIT licence") }
     /// Home's first run, under the hotkey line.
-    static var firstRunLine: String { L("松开后，整理好的文字插入到光标处。", "Release to insert the cleaned-up text at the cursor.") }
+    static var firstRunLine: String { L("松开，整理好的文字就出现在光标处。", "Let go, and clean text appears at your cursor.") }
     /// The onboarding's chips (with "Hold to talk", which exists).
     static var aiCleanUp: String { L("AI 整理", "AI clean-up") }
     /// Where the strength is set, for AI providers' Strength row and Style's.
@@ -623,7 +637,7 @@ enum UiLines {
     static var strengthAnchor: SettingsAnchor {
         SettingsAnchor(page: .modes, section: HomeMode.dictate.title, row: strengthTitle)
     }
-    static var openSourceShort: String { L("开源，MIT", "Open source, MIT") }
+    static var openSourceShort: String { L("开源 · MIT", "Open source · MIT") }
 
     /// The clean-up strength samples: what was said, then Light, Standard and Polished, each a step further.
     static var strengthSampleRaw: String { L("嗯那个我觉得我们，呃，周五发吧", "um so I think we should, uh, ship it Friday") }

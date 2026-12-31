@@ -234,21 +234,21 @@ public sealed class ShortcutPage : PageBase
 
     // MARK: - The list's rows
 
-    /// <summary>A built-in mode as the list has it: its name and its keys, or "Off" (4.5: no caption under the name).</summary>
+    /// <summary>A built-in mode as the list has it: one line of what it's set to or does, and its keys, or "Off".</summary>
     private ModeEntry Entry(HomeMode mode)
     {
         var hold = _settings.Hotkey.DisplayName;
-        var (end, shortEnd) = mode switch
+        var (line, end, shortEnd) = mode switch
         {
-            HomeMode.Dictate => (hold, null),
-            HomeMode.Ask => (_settings.Shortcut(ShortcutAction.Ask)?.DisplayName ?? L("未设置", "Not set"), null),
-            HomeMode.EditSelection => (Chord(_settings.CommandChord), Short(_settings.CommandChord)),
-            _ => (Chord(_settings.TranslationChord), (string?)Short(_settings.TranslationChord)),
+            HomeMode.Dictate => (StrengthLine(), hold, null),
+            HomeMode.Ask => (L("答案显示在胶囊上方", "Answers above the capsule"), _settings.Shortcut(ShortcutAction.Ask)?.DisplayName ?? L("未设置", "Not set"), null),
+            HomeMode.EditSelection => (L("说出怎么改", "Say how to change it"), Chord(_settings.CommandChord), Short(_settings.CommandChord)),
+            _ => ("→ " + TranslationSection.Target, Chord(_settings.TranslationChord), (string?)Short(_settings.TranslationChord)),
         };
         string Chord(TranslationChord chord) => $"{hold} + {chord.KeyCap()}";
         string Short(TranslationChord chord) => "+ " + chord.KeyCap();
         var isOff = mode == HomeMode.EditSelection ? !_settings.CommandModeEnabled : mode == HomeMode.Translate && !_settings.TranslationEnabled;
-        return new ModeEntry(RowKey(mode), mode.Glyph(), mode.Title(), null, isOff ? L("关闭", "Off") : end, isOff ? null : shortEnd, IsOff: isOff);
+        return new ModeEntry(RowKey(mode), mode.Glyph(), mode.Title(), line, isOff ? L("关闭", "Off") : end, isOff ? null : shortEnd, IsOff: isOff);
     }
 
     /// <summary>One of the speaker's own: its icon is its starter's (<see cref="ModeIcons"/>), its keys the digit while a dictation runs, or its own.</summary>
@@ -258,7 +258,15 @@ public sealed class ShortcutPage : PageBase
         if (!mode.IsOn) end = L("关闭", "Off");
         else if (_settings.ModeDigits && ModeDigits.DigitFor(mode.Id, modes) is { } digit) (end, shortEnd) = (string.Join(" + ", _settings.Hotkey.DigitCaps(digit)), $"+ {digit}");
         else if (_settings.SlotOf(mode.Id) is { } slot && ShortcutActions.CustomMode(slot) is { } action) end = _settings.Shortcut(action)?.DisplayName ?? "";
-        return new ModeEntry(mode.Id, ModeIcons.Of(mode).Glyph(), mode.Name, null, end, shortEnd, IsOwn: true, Tip: AppsLine(mode), IsOff: !mode.IsOn);
+        return new ModeEntry(mode.Id, ModeIcons.Of(mode).Glyph(), mode.Name, ModeList.LineOf(mode), end, shortEnd, IsOwn: true, Tip: AppsLine(mode), IsOff: !mode.IsOn);
+    }
+
+    /// <summary>Dictate's line: "Standard clean-up".</summary>
+    private string StrengthLine()
+    {
+        if (_settings.PolishStrength == PolishStrength.Off) return L("不整理", "No clean-up");
+        var strength = _settings.PolishStrength.DisplayName();
+        return L($"整理：{strength}", $"{strength} clean-up");
     }
 
     /// <summary>"In Mail, Outlook": where a mode runs by itself, in its row's tooltip; null while no app has it, or while it's off.</summary>
@@ -573,8 +581,8 @@ public sealed class ShortcutPage : PageBase
         if (_settings.CustomModes.Count == 0)
         {
             // What one is, while there's none to see.
-            var what = Ui.Text(L("自定义模式按指令改写原话，有独立的按键。",
-                                 "A custom mode rewrites what was said by its instruction, on a key of its own."), TextRole.Detail, Sheet.SecondaryBrush, wrap: true);
+            var what = Ui.Text(L("你自己的模式会按你的要求改写你说的话，有自己的按键。",
+                                 "A mode of your own rewrites what you say the way you ask, with a key of its own."), TextRole.Detail, Sheet.SecondaryBrush, wrap: true);
             what.Margin = new Thickness(Space.S, Space.XS, Space.S, Space.S);
             rows.Children.Add(what);
         }
@@ -750,7 +758,7 @@ public sealed class ShortcutPage : PageBase
         if (!ofModes) return name.Length > 0 ? ModesList.KeysKey : null;
         if (_settings.CustomModes.Find(mode => mode.Name == name) is { } own) return own.Id;
         if (name == ModesList.KeysTitle) return ModesList.KeysKey;
-        return name == L("自定义模式", "Custom modes") ? _settings.CustomModes.FirstOrDefault()?.Id : null;
+        return name == L("你的模式", "Your modes") ? _settings.CustomModes.FirstOrDefault()?.Id : null;
     }
 
     /// <summary>
@@ -768,7 +776,7 @@ public sealed class ShortcutPage : PageBase
         }
         if (section == HomeModes.SectionTitle)
         {
-            var isNew = row == L("新建模式", "New mode") || (row == L("自定义模式", "Custom modes") && _settings.CustomModes.Count == 0);
+            var isNew = row == L("新建模式", "New mode") || (row == L("你的模式", "Your modes") && _settings.CustomModes.Count == 0);
             if (row is null || isNew) _panes.DetailAlone = false;
             if (UISnapshots.Active) return true;
             if (!isNew) FocusChoice();
@@ -867,7 +875,8 @@ public sealed class ShortcutPage : PageBase
         var value = shortcut?.DisplayName ?? L("未设置", "Not set");
         var chip = new DropDownButton
         {
-            Content = shortcut != null ? KeysText(shortcut.KeyCaps) : Ui.Text(value, TextRole.RowTitle, Sheet.SecondaryBrush),
+            Content = shortcut != null ? new KeyCaps { Caps = shortcut.KeyCaps, VerticalAlignment = VerticalAlignment.Center }
+                                       : Ui.Text(value, TextRole.RowTitle, Sheet.SecondaryBrush),
             Flyout = flyout,
             BorderThickness = new Thickness(0),
         };
@@ -922,7 +931,7 @@ public sealed class ShortcutPage : PageBase
     /// <summary>With Right Alt, the AltGr caution (round 13a: a full row read as primary text on any layout).</summary>
     private static string? AltGrCaution(Hotkey hotkey) =>
         hotkey.IsModifierOnly && hotkey.KeyCode == Hotkey.VK_RMENU && KeyboardLayouts.AnyHasAltGr()
-            ? L("在德语、法语等键盘布局里，右 Alt 是 AltGr，用来输入 @、€ 等字符。如果要用它打字，请换一个快捷键。",
+            ? L("在德语、法语等键盘布局里，右 Alt 是 AltGr，用来输入 @、€ 等字符。如果你要用它打字，请换一个快捷键。",
                 "On keyboard layouts such as German or French, Right Alt is AltGr and types characters like @ and €. If you use it for typing, pick another shortcut.")
             : null;
 
@@ -992,7 +1001,7 @@ public sealed class ShortcutPage : PageBase
         flyout.Items.Add(record);
         var chip = new DropDownButton
         {
-            Content = KeysText(hotkey.KeyCaps),
+            Content = new KeyCaps { Caps = hotkey.KeyCaps, VerticalAlignment = VerticalAlignment.Center },
             Flyout = flyout,
             BorderThickness = new Thickness(0),
         };
@@ -1052,7 +1061,7 @@ public sealed class ShortcutPage : PageBase
             actions.Body.Add(new CardRow
             {
                 Glyph = Glyphs.Info, Title = L("Ctrl + Alt 快捷键会挡住 AltGr 字符", "Ctrl + Alt shortcuts block AltGr characters"),
-                Help = L("在德语、法语等键盘布局里，Ctrl + Alt 加字母就是 AltGr，用来输入 @、€ 等字符，这个快捷键会挡住它们。如果要输入这些字符，请换一个快捷键。",
+                Help = L("在德语、法语等键盘布局里，Ctrl + Alt 加字母就是 AltGr，用来输入 @、€ 等字符，这个快捷键会挡住它们。如果你要用它们打字，请换一个快捷键。",
                          "On keyboard layouts such as German or French, Ctrl + Alt with a letter is AltGr, which types characters like @ and €, so this shortcut would block them. If you type those, pick another shortcut."),
             });
         }
@@ -1186,14 +1195,14 @@ public sealed class ShortcutPage : PageBase
         // With the pause stop on (WO-115), Tap once says a pause ends it too, with the setting's value (WO-123).
         var tapLine = pause > 0
             ? L($"适合长段口述，说完再按一次或停顿 {SilenceStop.Title(pause)} 结束", $"For long dictation — press again, or pause {SilenceStop.Title(pause)}, when done")
-            : L("用于长段口述，再按一次结束", "For long dictation. Press again to stop");
+            : L("适合长段口述，说完再按一次结束", "For long dictation — press again when done");
         var help = string.Join("\n\n",
             L("按住说话", "Hold to talk") + "\n" + L("按住快捷键说话，松开后自动整理并插入到光标处", "Hold the shortcut while you speak; release to clean up and insert"),
-            L("轻点：免手持", "Tap: hands-free") + "\n" + tapLine,
-            L("Esc 取消", "Esc to cancel") + "\n" + L("录音或处理中均可取消", "Cancels recording or processing"));
+            L("轻点一下：免手持", "Tap once: hands-free") + "\n" + tapLine,
+            L("Esc 取消", "Esc to cancel") + "\n" + L("录音或处理过程中随时取消", "Cancel any time while recording or processing"));
         var title = L("用法", "How it works");
         var line = new ChipPanel { Spacing = Space.M, LineSpacing = Space.XS, VerticalAlignment = VerticalAlignment.Center };
-        line.Children.Add(Legend(hotkey.KeyCaps, L("按住说话", "Hold to talk") + ListLine.ItemSeparator + L("轻点免手持", "Tap for hands-free")));
+        line.Children.Add(Legend(hotkey.KeyCaps, L("按住说话", "Hold to talk") + " · " + L("轻点免手持", "Tap for hands-free")));
         line.Children.Add(Legend(["Esc"], L("取消", "Cancel")));
         line.Children.Add(new HelpTip(help, title));
         return new LandingBlock(line, title)
@@ -1257,7 +1266,7 @@ public sealed class ShortcutPage : PageBase
         send.Body.Add(new CardRow
         {
             Glyph = Glyphs.Enter, Title = L("插入后自动回车", "Press Enter after inserting"),
-            Subtitle = L("用发送键结束时，改为按发送键", "Ending with the send key presses it instead"),
+            Subtitle = L("用发送键结束时，改为按发送键", "When you end with the send key, it's pressed instead"),
             Help = L("文字粘贴进去后自动按一次回车，在聊天框或给 AI 写提示词时直接发送。文字只复制到剪贴板时不会按。",
                      "Presses Enter once the text is pasted, so a chat message or AI prompt is sent right away. Not pressed when the text only goes to the clipboard."),
             Trailing = GeneralPage.Toggle(_settings.PressEnterAfterInsert, on => _settings.PressEnterAfterInsert = on),
@@ -1278,35 +1287,6 @@ public sealed class ShortcutPage : PageBase
     };
 
     /// <summary>
-    /// 4.5: a shortcut's keys as one plain text ("Ctrl + Alt + 1"), as the system's shortcut fields write them, no key caps.
-    /// macOS: <c>ShortcutText</c>.
-    /// </summary>
-    internal static TextBlock KeysText(IReadOnlyList<string> caps)
-    {
-        var text = Ui.Text(string.Join(" + ", caps), TextRole.RowTitle, Sheet.PrimaryBrush);
-        text.VerticalAlignment = VerticalAlignment.Center;
-        return text;
-    }
-
-    /// <summary>The keys as <see cref="KeysText"/> in a field's box, for a shortcut shown and not recorded there. macOS: <c>ShortcutFace</c>.</summary>
-    internal static Border KeysField(IReadOnlyList<string> caps)
-    {
-        var field = new Border
-        {
-            Background = Sheet.ControlFillBrush,
-            BorderBrush = Sheet.PanelBorderBrush,
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(Sheet.ControlRadius),
-            Padding = new Thickness(Space.M, 0, Space.M, 0),
-            Height = Sheet.ControlHeight,
-            VerticalAlignment = VerticalAlignment.Center,
-            Child = KeysText(caps),
-        };
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(field, string.Join(" + ", caps));
-        return field;
-    }
-
-    /// <summary>
     /// An action's shortcut as a chip at its row's end (round 11, as macOS' ShortcutChip): its keys on the control fill, or
     /// a dim "Not set" with only a hairline round it; while recording, "Press the new shortcut…" on an amber edge. 26 tall,
     /// as the sheet's controls. A click records a new one, or stops recording.
@@ -1315,7 +1295,7 @@ public sealed class ShortcutPage : PageBase
     {
         UIElement face;
         if (recording) face = Ui.Text(L("请按下新的快捷键…", "Press the new shortcut…"), TextRole.Detail, Sheet.PrimaryBrush);
-        else if (shortcut != null) face = KeysText(shortcut.KeyCaps);
+        else if (shortcut != null) face = new KeyCaps { Caps = shortcut.KeyCaps };
         else face = Ui.Text(L("未设置", "Not set"), TextRole.RowTitle, Sheet.SecondaryBrush);
         var unset = shortcut == null && !recording;
         var chip = new Button
@@ -1325,7 +1305,7 @@ public sealed class ShortcutPage : PageBase
             MinHeight = Sheet.ControlHeight,
             Height = Sheet.ControlHeight,
             CornerRadius = new CornerRadius(Sheet.ControlRadius),
-            Padding = new Thickness(Space.M, 0, Space.M, 0),
+            Padding = new Thickness(recording || unset ? Space.M : Space.XS, 0, recording || unset ? Space.M : Space.XS, 0),
             HorizontalContentAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
         };

@@ -94,8 +94,7 @@ the right edge must be one colour in each row of pixels. Content pushed past a s
 The panel holds still (WO-182): `popover-<lang>-recording` and `popover-<lang>-processing` must be as tall as
 `popover-<lang>`, within a point, so nothing moves under the pointer when a dictation starts. Not in a live run.
 
-The onboarding's titles (WO-183): on the four steps they start at one height, within 2 points, as `textrects.txt` says
-(4.5: each step has its own height, the window's top edge stays).
+The onboarding's titles (WO-183): on the four steps they start at one height, within 2 points, as `textrects.txt` says.
 
 The settings rows (WO-184): none is taller than its text needs (`rows.txt`, Windows), and in Maximum recording's box the
 number and its unit stand on one baseline, within a point.
@@ -197,7 +196,7 @@ MAC_FIND_HEIGHT = 660
 # The pages long enough to have something below the fold, captured at the default size scrolled to their end
 # (`bottom-*`), right after their `settings-*` picture, in these languages (light and dark, every off-screen scenario of
 # the language; not a live run). German is the longest language for most keys, so its pages are the longest.
-BOTTOM_PAGES = ("settings-recording", "apps", "settings-ai")  # You, General, Words and (4.3, denser rows) Modes fit one screen
+BOTTOM_PAGES = ("modes", "settings-recording", "apps", "settings-ai")  # You, General and Words fit one screen
 BOTTOM_LANGUAGES = ("en", "de")
 # The least mean absolute difference (0-255) between a `bottom-*` picture and its `settings-*` picture, in grey, for
 # the scroll to count: an unscrolled capture of the same page differs by a fraction of this (a caret, a hover).
@@ -1131,13 +1130,10 @@ PANEL_FRAME = 3
 PANEL_WIDTH = 340  # PanelMetrics.width, PopoverWindow.WidthDips: tells the picture's scale
 PANEL_HEIGHT_TOLERANCE = 1  # points (WO-182)
 
-# The onboarding's frame (WO-183): how far apart the four steps' titles may start, in points of the 640-wide window
-# (4.5: each step has its own height, so not in shares of it; the window grows and shrinks from its top edge), and where
-# a title's left edge may be (4.3: titles start at the steps' left side, 44 of 640, or after step 1's tile; nothing
-# hugging the window's edge).
-ONBOARDING_WIDTH = 640
-ONBOARDING_TITLE_TOLERANCE = 2
-ONBOARDING_TITLE_LEFT = (0.04, 0.2)
+# The onboarding's frame (WO-183): how far apart the four steps' titles may start, in shares of the window's height
+# (2 points of 580 on macOS; Windows' window is a little taller), and how far from the middle a title's centre may be.
+ONBOARDING_TITLE_TOLERANCE = 2 / 580
+ONBOARDING_CENTRE = 0.1
 
 # The number box (WO-184): Maximum recording's number and its unit in this picture, where textrects.txt has them (Windows:
 # WinUI's field sets its text from its top, macOS' is a text field of the sheet's own)...
@@ -1379,43 +1375,20 @@ def panel_height_errors(sizes, language, live=False):
 
 
 def onboarding_title_errors(directory, language):
-    """The onboarding's titles start at one height (WO-183): in `textrects.txt`, the topmost text of each of
-    `onboarding-<lang>-2…4` whose left edge is in ONBOARDING_TITLE_LEFT (4.3: the titles are left-aligned; step 1 has
-    the app's tile before it) within ONBOARDING_TITLE_TOLERANCE of the first step's. A step without one isn't compared."""
+    """The onboarding's titles start at one height (WO-183): in `textrects.txt`, the topmost centred text of each of
+    `onboarding-<lang>-1…4` within ONBOARDING_TITLE_TOLERANCE of the first step's (step 1's title has the app's tile beside
+    it, hence not exactly centred). A step without a rectangle isn't compared."""
     rects = read_text_rects(directory)
-    sizes = text_rect_sizes(directory)
-    low, high = ONBOARDING_TITLE_LEFT
     first, errors = None, []
-    # 4.3: step 1 is the welcome, the name beside the app's tile; the steps after it share one title height.
-    for step in range(2, 5):
+    for step in range(1, 5):
         name = f"onboarding-{language}-{step}.png"
-        tops = [top for _, (left, top, _, _) in rects.get(name, []) if low <= left <= high]
-        if not tops or name not in sizes:
+        tops = [top for _, (left, top, right, _) in rects.get(name, []) if abs((left + right) / 2 - 0.5) <= ONBOARDING_CENTRE]
+        if not tops:
             continue
-        width, height = sizes[name]
-        # From the top, in points of a window ONBOARDING_WIDTH wide (Windows' rectangles are in pixels).
-        top = min(tops) * height * ONBOARDING_WIDTH / width
-        first = top if first is None else first
-        if abs(top - first) > ONBOARDING_TITLE_TOLERANCE:
-            errors.append(f"{name}: its title starts {top:.0f} pt from the top, the first step's {first:.0f} pt")
+        first = min(tops) if first is None else first
+        if abs(min(tops) - first) > ONBOARDING_TITLE_TOLERANCE:
+            errors.append(f"{name}: its title starts at {min(tops):.1%} of the height, the first step's at {first:.1%}")
     return errors
-
-
-def text_rect_sizes(directory):
-    """{picture: (width, height)} as `textrects.txt` gives each picture's size, the units its rectangles are in."""
-    path = Path(directory) / TEXT_RECTS_FILE
-    sizes = {}
-    if not path.is_file():
-        return sizes
-    for line in path.read_text(encoding="utf-8-sig", errors="replace").splitlines():
-        columns = line.split("\t")
-        try:
-            width, height = float(columns[6]), float(columns[7])
-        except (ValueError, IndexError):
-            continue
-        if width > 0 and height > 0:
-            sizes.setdefault(columns[0], (width, height))
-    return sizes
 
 
 def ink_bottom(path, band):

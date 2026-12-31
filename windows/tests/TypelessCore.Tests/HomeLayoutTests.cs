@@ -24,19 +24,24 @@ public class HomeLayoutTests
     }
 
     [Fact]
-    public void TheBarsAndTheTimeSavedCountTheSameDays()
+    public void TheGridShowsSixteenWeeksOrMore()
     {
-        Assert.Equal((int)Cases()["trend"]!["days"]!, HomeLayout.TrendDays);
+        foreach (var item in Cases()["activity"]!.AsArray())
+        {
+            var (weeks, square) = HomeLayout.Activity((double)item!["width"]!);
+            Assert.Equal((int)item["weeks"]!, weeks);
+            Assert.InRange(square, (double)item["square"]! - 0.01, (double)item["square"]! + 0.01);
+        }
     }
 
     [Fact]
-    public void TheHoldLineHasOneSpaceBesideTheKey()
+    public void TheStripShowsEveryMode()
     {
-        foreach (var item in Cases()["holdLine"]!.AsArray())
+        foreach (var item in Cases()["strip"]!.AsArray())
         {
-            var keys = item!["keys"]!.AsArray().Select(k => (string)k!).ToList();
-            var (lead, key, tail) = HoldLine.Parts((string)item["lead"]!, keys, (string)item["tail"]!);
-            Assert.Equal(item["parts"]!.AsArray().Select(p => (string)p!).ToArray(), new[] { lead, key, tail });
+            var strip = HomeLayout.Strip((double)item!["width"]!, (int)item["modes"]!, (double)item["need"]!);
+            Assert.Equal((int)item["perRow"]!, strip.PerRow);
+            Assert.InRange(strip.Cell, (double)item["cell"]! - 0.01, (double)item["cell"]! + 0.01);
         }
     }
 

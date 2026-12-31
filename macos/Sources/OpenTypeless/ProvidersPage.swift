@@ -91,9 +91,9 @@ struct ProvidersPage: View {
     static var help: String {
         L("填写 API Key。语音转文字和文字整理可以使用不同的服务商。",
           "Add API keys. Speech to text and clean-up can use different providers.")
-            + "\n\n" + L("「服务商」列出在用和设置过的服务商：展开可以填写 Key 和接口地址、测试或移除。其余的在「添加服务商」里。",
+            + "\n\n" + L("「服务商」列出你在用的和设置过的：点开一个可以填写 Key 和接口地址、测试或移除。其他的都在「添加服务商」里，点「添加」即可加入。",
                           "Providers lists the ones you use or set up: open one to enter its key and address, test it or remove it. The rest are under Add provider, each with Add.")
-            + "\n\n" + L("Key 只保存在本机，仅当前用户可读。",
+            + "\n\n" + L("Key 只保存在这台 Mac 上，存放在只有你的账户能读取的文件里。",
                           "Keys stay on this Mac, in a file only your account can read.")
     }
 
@@ -152,7 +152,7 @@ struct ProvidersPage: View {
     static func moreSummary(_ ids: [ProviderID]) -> String {
         let named = Array(ids.filter { $0.group == .local }.prefix(1)) + ids.filter { $0.group != .local }
         let names = named.prefix(3).map(\.displayName)
-        return (names + (ids.count > names.count ? ["…"] : [])).joined(separator: ListLine.itemSeparator)
+        return (names + (ids.count > names.count ? ["…"] : [])).joined(separator: " · ")
     }
 
     /// The providers listed, then on-device recognition.
@@ -251,9 +251,14 @@ extension ProviderGroup {
         case .both: return L("语音转文字和文字整理", "Speech to text and clean-up")
         case .chat: return L("文字整理", "Clean-up")
         case .speech: return L("语音转文字", "Speech to text")
-        case .local: return L("本机或自建服务", "On this computer or a self-hosted server")
+        case .local: return L("本机或自建服务", "On this computer or your own server")
         }
     }
+}
+
+private enum ProviderRowMetrics {
+    /// A provider's mark in its row (round 11: a row of the sheet, not round 9's 40 pt card header).
+    static let markSide: CGFloat = 28
 }
 
 /// A provider set up (round 11 §4): a sheet's row that opens and closes as a whole, its mark, its name, what it's used
@@ -294,9 +299,13 @@ private struct ProviderRow: View {
         VStack(alignment: .leading, spacing: 0) {
             Button { withAnimation(Motion.reduced ? nil : Motion.quick) { expanded.toggle() } } label: {
                 HStack(spacing: Space.m) {
-                    // 4.6: text-only rows, no column of marks (brand logos beside glyphs read as a web list).
-                    // 4.4: the name alone, one line; what it's used for is the tooltip (the steps at the page's top name it).
-                    Text(id.displayName).textStyle(.body).foregroundStyle(Sheet.primary)
+                    ProviderMark.view(id, size: ProviderRowMetrics.markSide)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(id.displayName).textStyle(.body).foregroundStyle(Sheet.primary)
+                        // Up to two lines (WO-63): "Used for speech to text and clean-up" was cut at 1180.
+                        Text(usage).textStyle(.detail).foregroundStyle(Sheet.secondary)
+                            .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                    }
                     Spacer(minLength: Space.l)
                     status
                     Image(systemName: "chevron.right")
@@ -311,8 +320,6 @@ private struct ProviderRow: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .help(usage)
-            .accessibilityHint(usage)
             .accessibilityValue(expanded ? L("已展开", "Expanded") : L("已收起", "Collapsed"))
             .modifier(LandingTarget(landing: landsHere ? landing : nil, scrollID: SettingsLanding.rowScrollID))
 
@@ -348,8 +355,7 @@ private struct ProviderRow: View {
     @ViewBuilder private var status: some View {
         if !settings.isConfigured(id) {
             if id == .openrouter, settings.apiKey(for: id).isEmpty, !settings.addedProviders.contains(id.rawValue) {
-                // 4.6: plain secondary text, no ☆ badge.
-                SheetStatus(text: L("推荐", "Recommended"), symbol: nil)
+                SheetStatus(text: L("推荐", "Recommended"), symbol: "star")
             } else if id.requiresKey, settings.isInUse(id) {
                 TintedStatus(text: L("去填写", "Add key"), symbol: "exclamationmark.triangle.fill", color: Brand.warning)
             } else if id.requiresKey {
@@ -449,7 +455,7 @@ private struct ProviderRow: View {
             .padding(.horizontal, Space.s)
             .frame(maxWidth: .infinity, alignment: .leading)
             .frame(height: Sheet.controlHeight)
-            .background(ControlSurface())
+            .background(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).fill(Sheet.controlFill))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -573,7 +579,7 @@ private struct ProviderRow: View {
             .help(settings.isInUse(id)
                   ? L("正在使用，先在上面换成别的服务商", "In use: choose another provider above first")
                   : L("移除这个服务商和它的 API Key", "Removes this provider and its API key"))
-            .accessibilityHint(L("10 秒内可以撤销", "Can be undone for 10 seconds"))
+            .accessibilityHint(L("10 秒内可以撤销", "You can undo this for 10 seconds"))
             Button(testing ? L("测试中…", "Testing…") : L("测试连接", "Test")) { test() }
                 .help(L("检查 API Key，并测三次往返延迟取中位数", "Checks the API key and times three round trips (median)"))
                 .disabled(testing || settings.endpoint(for: id) == nil)
@@ -619,7 +625,8 @@ private struct ProviderRow: View {
 }
 
 /// A provider just removed (WO-71), in its row's place for `PendingRemovals.undoWindow` (10 s): the app's one Undo look
-/// (`UndoNote`, WO-78), "Removed “OpenRouter” · Undo" (4.6: the rows have no marks' column). Undo brings the provider back with its key and address (nothing saved had changed); then it goes. Windows
+/// (`UndoNote`, WO-78), "Removed “OpenRouter” · Undo", the arrow in the marks' column so the message starts where the
+/// names do. Undo brings the provider back with its key and address (nothing saved had changed); then it goes. Windows
 /// draws the same.
 private struct RemovedProviderRow: View {
     let id: ProviderID
@@ -629,7 +636,7 @@ private struct RemovedProviderRow: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            UndoNote(message: Self.text(id), undo: undo)
+            UndoNote(message: Self.text(id), iconWidth: ProviderRowMetrics.markSide, iconGap: Space.m, undo: undo)
             Spacer(minLength: Space.l)
         }
         .padding(.vertical, Space.s)
@@ -666,16 +673,15 @@ private struct OnDeviceRow: View {
 
     var body: some View {
         HStack(spacing: Space.m) {
-            // 4.4: a line only while speech to text uses it; what it is otherwise is the tooltip.
+            GlyphMark(symbol: "laptopcomputer", size: ProviderRowMetrics.markSide)
             VStack(alignment: .leading, spacing: 0) {
                 Text(L("设备端", "On-device")).textStyle(.body).foregroundStyle(Sheet.primary)
-                if settings.speechEngine == .onDevice {
-                    Text(L("用于语音转文字", "Used for speech to text"))
-                        .textStyle(.detail).foregroundStyle(Sheet.secondary)
-                        .lineLimit(2).fixedSize(horizontal: false, vertical: true)
-                }
+                Text(settings.speechEngine == .onDevice
+                     ? L("用于语音转文字", "Used for speech to text")
+                     : L("免费、离线；准确率不如云端模型。", "Free and offline; less accurate than cloud models."))
+                    .textStyle(.detail).foregroundStyle(Sheet.secondary)
+                    .lineLimit(2).fixedSize(horizontal: false, vertical: true)
             }
-            .help(L("免费、离线；准确率不如云端模型。", "Free and offline; less accurate than cloud models."))
             Spacer(minLength: Space.l)
             // "Speech to text ›": the chevron says it goes elsewhere (round 13a: a bare word read as a status). As Windows.
             Button {
@@ -683,18 +689,16 @@ private struct OnDeviceRow: View {
                                                    row: ModelsPage.whereTitle))
             } label: {
                 // The chevron in the box the rows' chevrons have, so it stands in their column (WO-193); the box is the gap too.
-                // 4.7: grey like the other rows' values (was the link blue).
                 HStack(spacing: 0) {
-                    Text(L("语音转文字", "Speech to text")).textStyle(.detail)
+                    Text(L("语音转文字", "Speech to text"))
                     Image(systemName: "chevron.right")
                         .font(.icon(IconSize.small, weight: .semibold))
+                        .imageScale(.small)
                         .frame(width: IconSize.medium, height: IconSize.medium)
                         .accessibilityHidden(true)
                 }
-                .foregroundStyle(Sheet.secondary)
-                .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(SheetLinkButtonStyle(style: .body))
             .accessibilityLabel(L("语音转文字", "Speech to text"))
             .help(ModelsPage.whereTitle)
         }
@@ -718,12 +722,13 @@ private struct MoreProvidersRow: View {
     var body: some View {
         Button { withAnimation(Motion.reduced ? nil : Motion.quick) { self.isOpen.toggle() } } label: {
             HStack(spacing: Space.m) {
-                Text(L("添加服务商", "Add provider")).textStyle(.body).foregroundStyle(Sheet.primary)
-                    .lineLimit(1).fixedSize()
+                GlyphMark(symbol: "plus", size: ProviderRowMetrics.markSide)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(L("添加服务商", "Add provider")).textStyle(.body).foregroundStyle(Sheet.primary)
+                    Text(summary).textStyle(.detail).foregroundStyle(Sheet.secondary)
+                        .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                }
                 Spacer(minLength: Space.l)
-                // 4.4: what there is to add on the right, one line, not under the title.
-                Text(summary).textStyle(.detail).foregroundStyle(Sheet.secondary)
-                    .lineLimit(1).truncationMode(.tail)
                 Image(systemName: "chevron.right")
                     .font(.icon(IconSize.small, weight: .semibold))
                     .foregroundStyle(Sheet.secondary)
@@ -752,6 +757,7 @@ private struct AddProviderRow: View {
     var body: some View {
         Button(action: add) {
             HStack(spacing: Space.m) {
+                ProviderMark.view(id, size: ProviderRowMetrics.markSide)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(id.displayName).textStyle(.body).foregroundStyle(Sheet.primary)
                     Text(Self.line(id)).textStyle(.detail).foregroundStyle(Sheet.secondary)

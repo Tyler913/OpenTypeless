@@ -72,12 +72,12 @@ public static class PageHue
     /// </summary>
     public static string Subtitle(SettingsPage page) => page switch
     {
-        SettingsPage.Modes => L("按住一个键说话。另设按键可提问、翻译或语音编辑。", "Hold a key to talk. Add keys to ask, translate or edit by voice."),
+        SettingsPage.Modes => L("按住一个键说话；再加几个键，就能提问、翻译或用语音编辑。", "Hold a key to talk. Add keys to ask, translate or edit by voice."),
         SettingsPage.Recording => L("听写需要的权限、麦克风，以及文字怎么插入", "What dictation needs, the microphone, and how text goes in"),
         SettingsPage.Words => L("要拼对的名字、学到的词和快捷短语", "Names to spell right, words it learned, and snippets"),
-        SettingsPage.You => L("整理时的写法", "How clean-up writes"),
+        SettingsPage.You => L("整理时怎么写你的文字", "How clean-up writes your text"),
         SettingsPage.Apps => L("给不同应用设置不同的整理方式和排版", "Different clean-up and layout for the apps you dictate into"),
-        SettingsPage.AI => L("转写和整理所用的模型与 API Key", "Models for transcription and clean-up, and their API keys"),
+        SettingsPage.AI => L("用哪些模型把语音变成文字、再整理，用你自己的 API Key", "The models that turn speech into text and clean it up, with your own API keys"),
         SettingsPage.General => L("应用本身：语言、启动、设置文件和更新", "The app itself: language, startup, settings file and updates"),
         _ => "",
     };
@@ -141,11 +141,11 @@ public static class FigureRuns
         AutomationProperties.SetName(block, value);
     }
 
-    /// <summary>The unit words' size beside a figure in <paramref name="role"/>: Hero's are Title3's size, Stat's 13.</summary>
+    /// <summary>The unit words' size beside a figure in <paramref name="role"/>: Hero's are Stat's size, Stat's Title3's.</summary>
     public static double UnitSize(TextRole role) => role switch // token-exempt: definition
     {
-        TextRole.Hero => 16,
-        TextRole.Stat => 13,
+        TextRole.Hero => 20,
+        TextRole.Stat => 16,
         TextRole.Title2 => 12, // a figure's row beside Home's activity (4.0)
         _ => 14,
     };
@@ -321,9 +321,10 @@ public sealed class Chord : UserControl
 }
 
 /// <summary>
-/// A letter for something with no icon of its own (an app without one): its first letter or two in the secondary colour,
-/// with no tile (4.4b). Narrator skips it: the name is
-/// beside it.
+/// A letter tile for something with no icon of its own (a provider, an app without one): its first letter or two on a hue
+/// from the eight monogram hues (<see cref="Hue.Monograms"/>), picked by <see cref="Hue(string)"/> from a stable id so a
+/// provider keeps its colour; or, with no hue, the neutral <see cref="Brand.Tile"/> fill with the letter in the secondary
+/// text colour (the look rows had before round 9). Narrator skips it: the name is beside it.
 /// </summary>
 public static class Monogram
 {
@@ -348,9 +349,18 @@ public static class Monogram
             CornerRadius = new CornerRadius(Radius.Tile),
             Child = letter,
         };
-        // 4.4b: the letter alone in the secondary colour, no tile (a column of grey tiles read as icons still loading);
-        // `hue` is kept for callers but no longer drawn. As on macOS.
-        letter.Foreground = Sheet.SecondaryBrush;
+        if (hue is { } rgb && !Brand.HighContrast)
+        {
+            tile.Background = new SolidColorBrush(Brand.Rgb(rgb));
+            letter.Foreground = new SolidColorBrush(Colors.White);
+        }
+        else
+        {
+            letter.Foreground = Ui.Secondary;
+            // The neutral fill follows the theme, as a chip's does.
+            tile.Loaded += (_, _) => tile.Background = Brand.TileBrush(Brand.ThemeOf(tile));
+            tile.ActualThemeChanged += (_, _) => tile.Background = Brand.TileBrush(Brand.ThemeOf(tile));
+        }
         AutomationProperties.SetAccessibilityView(tile, AccessibilityView.Raw);
         return tile;
     }
@@ -408,7 +418,7 @@ public sealed class MetaChip : UserControl
         var chip = new Border
         {
             Height = ChipHeight,
-            CornerRadius = new CornerRadius(Radius.Tile),
+            CornerRadius = new CornerRadius(ChipHeight / 2),
             Padding = new Thickness(Space.S, 0, Space.S, 0),
             VerticalAlignment = VerticalAlignment.Center,
             Child = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.XS, Children = { _icon, _text } },
@@ -431,8 +441,8 @@ public sealed class MetaChip : UserControl
         _icon.Foreground = brush ?? Ui.Secondary;
     }
 
-    /// <summary>The foot's words (the sidebar's, WO-217) when dictation is ready: "Ready (Right Alt)".</summary>
-    public static string ReadyText(string key) => L($"就绪（{key}）", $"Ready ({key})");
+    /// <summary>The foot's words (the sidebar's, WO-217) when dictation is ready: "Ready · Right Alt".</summary>
+    public static string ReadyText(string key) => L($"就绪 · {key}", $"Ready · {key}");
     /// <summary>The foot's words (the sidebar's, WO-217) when something blocks dictation.</summary>
     public static string NeedsSetupText => L("需要设置", "Needs setup");
 }
@@ -512,9 +522,9 @@ public static class SetupSteps
 }
 
 /// <summary>
-/// Home's first-run checklist (round 9): "Get started" with "1 of 4" in the secondary colour (4.6.1: no progress ring),
-/// then a row of 32 per step: a 16 px mark as a checklist's (the checkmark circle when done, an empty circle otherwise),
-/// the title (on up to two lines), and its button. The items are the existing setup issues plus the try step; Home builds them.
+/// Home's first-run checklist (round 9): "Get started" with "1 of 4" and a 20 px progress ring, then a row of 32 per
+/// step: a 16 px mark (an ink check when done, a warning dot when it blocks dictation, an empty ring otherwise), the
+/// title (on up to two lines), and its button. The items are the existing setup issues plus the try step; Home builds them.
 /// </summary>
 public sealed class SetupChecklist : UserControl
 {
@@ -523,6 +533,7 @@ public sealed class SetupChecklist : UserControl
     public sealed record Item(string Id, string Title, StepState State, string? ActionTitle = null, Action? Action = null);
 
     public const double RowHeight = 32;
+    public const double RingSide = 20;
 
     public SetupChecklist(IReadOnlyList<Item> items)
     {
@@ -531,6 +542,34 @@ public sealed class SetupChecklist : UserControl
         AutomationProperties.SetHeadingLevel(title, AutomationHeadingLevel.Level2);
         var count = Ui.Text(ProgressText(done, items.Count), TextRole.Caption, Ui.Secondary);
         count.VerticalAlignment = VerticalAlignment.Center;
+        var ring = new ProgressRing
+        {
+            IsActive = true,
+            IsIndeterminate = false,
+            Minimum = 0,
+            Maximum = Math.Max(1, items.Count),
+            Value = done,
+            Width = RingSide,
+            Height = RingSide,
+            Foreground = Brand.InkBrush,
+        };
+        AutomationProperties.SetAccessibilityView(ring, AccessibilityView.Raw);
+        // Its track (WO-97), as macOS draws it: a second ring, full, in the tile's subtle colour under the value, so
+        // "2 of 4" sits beside a ring half done, not a half-arc that looks clipped.
+        var track = new ProgressRing
+        {
+            IsActive = true,
+            IsIndeterminate = false,
+            Minimum = 0,
+            Maximum = 1,
+            Value = 1,
+            Width = RingSide,
+            Height = RingSide,
+        };
+        track.Loaded += (_, _) => track.Foreground = Brand.TileBrush(Brand.ThemeOf(track));
+        track.ActualThemeChanged += (_, _) => track.Foreground = Brand.TileBrush(Brand.ThemeOf(track));
+        AutomationProperties.SetAccessibilityView(track, AccessibilityView.Raw);
+        var rings = new Grid { Width = RingSide, Height = RingSide, VerticalAlignment = VerticalAlignment.Center, Children = { track, ring } };
         var head = new Grid
         {
             ColumnSpacing = Space.S,
@@ -539,11 +578,14 @@ public sealed class SetupChecklist : UserControl
             {
                 new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
                 new ColumnDefinition { Width = GridLength.Auto },
+                new ColumnDefinition { Width = GridLength.Auto },
             },
         };
         Grid.SetColumn(count, 1);
+        Grid.SetColumn(rings, 2);
         head.Children.Add(title);
         head.Children.Add(count);
+        head.Children.Add(rings);
         var stack = new StackPanel { Children = { head } };
         foreach (var item in items) stack.Children.Add(Row(item));
         Content = stack;
@@ -551,10 +593,6 @@ public sealed class SetupChecklist : UserControl
 
     /// <summary>"1 of 4".</summary>
     public static string ProgressText(int done, int total) => L($"{done}/{total}", $"{done} of {total}");
-
-    /// <summary>The open step's circle, the size of the checkmark circle's ring (Fluent draws it 2 px in from its box).</summary>
-    private static Ellipse EmptyCircle() =>
-        new() { Width = IconSize.Medium - 2, Height = IconSize.Medium - 2, Stroke = Ui.Secondary, StrokeThickness = 1 };
 
     private static Grid Row(Item item)
     {
@@ -593,21 +631,20 @@ public sealed class SetupChecklist : UserControl
 
     private static FrameworkElement Mark(StepState state)
     {
-        // 4.6.1: a checklist's marks, in the secondary colour, no amber dot; what still blocks has its button.
         FrameworkElement mark;
         switch (state)
         {
             case StepState.Done:
-                mark = Ui.Icon(Glyphs.Completed, IconSize.Medium, Ui.Secondary);
+                mark = Ui.Icon(Glyphs.Completed, IconSize.Medium, Brand.InkBrush, filled: true);
                 AutomationProperties.SetName(mark, L("已完成", "Done"));
                 break;
             case StepState.Blocking:
-                mark = EmptyCircle();
+                mark = new Ellipse { Width = Space.S, Height = Space.S, Fill = Brand.WarningBrush };
                 ToolTipService.SetToolTip(mark, L("听写需要它", "Needed for dictation"));
                 AutomationProperties.SetName(mark, L("听写需要它", "Needed for dictation"));
                 break;
             default:
-                mark = EmptyCircle();
+                mark = new Ellipse { Width = IconSize.Medium, Height = IconSize.Medium, Stroke = Ui.Tertiary, StrokeThickness = 1.5 };
                 break;
         }
         return new Grid
@@ -629,9 +666,9 @@ public static class UiLines
     /// <summary>Providers.</summary>
     public static string Failing => L("连接失败", "Failing");
     /// <summary>General's About card.</summary>
-    public static string OpenSourceLicence => L("开源，MIT 许可", "Open source, MIT licence");
+    public static string OpenSourceLicence => L("开源 · MIT 许可", "Open source · MIT licence");
     /// <summary>Home's first run, under the hotkey line.</summary>
-    public static string FirstRunLine => L("松开后，整理好的文字插入到光标处。", "Release to insert the cleaned-up text at the cursor.");
+    public static string FirstRunLine => L("松开，整理好的文字就出现在光标处。", "Let go, and clean text appears at your cursor.");
     /// <summary>The onboarding's chips (with "Hold to talk", which exists).</summary>
     public static string AiCleanUp => L("AI 整理", "AI clean-up");
     /// <summary>Where the strength is set, for the tooltip of AI providers' Strength row and Style's.</summary>
@@ -639,7 +676,7 @@ public static class UiLines
     public static string StrengthTitle => L("整理强度", "Clean-up strength");
     /// <summary>The strength's one home (WO-194): Dictate's page.</summary>
     public static SettingsAnchor StrengthAnchor => new(SettingsPage.Modes, HomeMode.Dictate.Title(), StrengthTitle);
-    public static string OpenSourceShort => L("开源，MIT", "Open source, MIT");
+    public static string OpenSourceShort => L("开源 · MIT", "Open source · MIT");
     /// <summary>The clean-up strength samples: what was said, then Light, Standard and Polished, each a step further.</summary>
     public static string StrengthSampleRaw => L("嗯那个我觉得我们，呃，周五发吧", "um so I think we should, uh, ship it Friday");
     public static string StrengthSampleLight => L("那个我觉得我们周五发吧。", "So I think we should ship it Friday.");

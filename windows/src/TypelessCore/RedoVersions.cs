@@ -267,11 +267,11 @@ public static class RedoVersions
         if (translation != null)
         {
             var language = translation.LocalizedName();
-            return L($"翻译：{language}", $"Translated: {language}");
+            return L($"翻译 · {language}", $"Translated · {language}");
         }
         if (asSaid || strength == PolishStrength.Off) return L("原话", "As said");
         var strengthName = strength.DisplayName();
-        return L($"整理：{strengthName}", $"Clean-up: {strengthName}");
+        return L($"整理 · {strengthName}", $"Clean-up · {strengthName}");
     }
 
     private static bool Same(string a, string b) => string.Equals(a, b, StringComparison.Ordinal);

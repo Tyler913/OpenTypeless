@@ -46,7 +46,7 @@ internal sealed class DictateStrength : UserControl
             if (strength != _settings.PolishStrength) _settings.PolishStrength = strength;
             Changed?.Invoke();
         };
-        Content = new StackPanel { Spacing = Space.S, Padding = new Thickness(0, Space.XS, 0, Space.XS), Children = { _selector, line } };
+        Content = new StackPanel { Spacing = Space.S, Padding = new Thickness(0, Space.M, 0, Space.M), Children = { _selector, line } };
     }
 
     /// <summary>Follows the setting, which the panel changes too.</summary>

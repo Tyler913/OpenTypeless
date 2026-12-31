@@ -12,7 +12,7 @@ namespace OpenTypeless.UI;
 
 /// <summary>
 /// The models, AI providers' stage and its two steps (4.0, WO-218), as macOS draws them. The page's own body is the stage
-/// (<see cref="PipelineStage"/>: the two steps as rows, each with its model and Change) and over it the keys the steps miss
+/// (<see cref="PipelineStage"/>: the way your voice takes, each step's model with Change) and over it the keys the steps miss
 /// (<see cref="MissingKeysBanner"/>, WO-181). The page that holds it lays out the sections: <see cref="Speech"/> beside
 /// <see cref="CleanUp"/>, each with the step's few everyday settings and everything else (hosts, prices, offline recognition)
 /// folded under its More options, and <see cref="Spending"/>.
@@ -180,7 +180,7 @@ public sealed class ModelsPage : PageBase
     }
 
     private string VocabularyHintNote() => VocabularyHints.StyleFor(_settings.SttProvider, _settings.SttModel) != null
-        ? L("词汇表会作为拼写提示发给这个模型", "The vocabulary goes to this model as spelling hints")
+        ? L("你的词汇表会作为拼写提示一起发给这个模型", "Your vocabulary is sent to this model as spelling hints")
         : L("这个模型不接收词汇提示，词汇表只用于文字整理", "This model takes no vocabulary hints; your vocabulary is used in clean-up only");
 
     private void OnSettingsChanged(object? sender, PropertyChangedEventArgs e)
@@ -263,28 +263,21 @@ public sealed class ModelsPage : PageBase
                     ? L("离线时用本机识别", "On-device when offline")
                     : L("离线识别需下载语音模型", "Offline needs the speech model"));
             }
-            var noPrice = HasNoPrice(_settings.SttProvider, _settings.SttModel);
-            if (noPrice) parts.Add(NoPrice);
-            var line = string.Join(TypelessCore.ListLine.ItemSeparator, parts);
-            // 4.4: under the title only when it warns (the offline model to download, a missing price); else the tooltip.
-            var warns = noPrice || (_settings.OnDeviceWhenOffline && SpeechModel.Shared.Store.State is not ModelState.Ready);
-            _sttMore.Summary = warns ? TypelessCore.ListLine.WrappingBetweenItems(line) : null;
-            _sttMore.Tip = warns ? null : line;
+            if (HasNoPrice(_settings.SttProvider, _settings.SttModel)) parts.Add(NoPrice);
+            _sttMore.Summary = TypelessCore.ListLine.WrappingBetweenItems(string.Join(" · ", parts));
         }
         if (_polishMore != null)
         {
-            // 4.4: "In $0.25, out $1.50 per 1M tokens (Automatic host)", as macOS says it.
-            var host = _settings.PolishProvider != ProviderId.OpenRouter ? null
-                : _settings.OpenRouterHost(_settings.PolishModel.Trim()) is { } named
-                    ? L($"托管方：{named}", $"Host: {named}")
-                    : L("自动选择托管方", "Automatic host");
-            var price = PriceEditor.Line(_settings.PolishProvider, _settings.PolishModel, speech: false)
-                ?? (HasNoPrice(_settings.PolishProvider, _settings.PolishModel) ? NoPrice : null);
-            var summary = price is null ? host : host is null ? price : price + L("（", " (") + host + L("）", ")");
-            // 4.4: under the title only when the price is missing; else the tooltip.
-            var warns = price is null || price == NoPrice;
-            _polishMore.Summary = summary is null || !warns ? null : TypelessCore.ListLine.WrappingBetweenItems(summary);
-            _polishMore.Tip = warns ? null : summary;
+            var parts = new List<string>();
+            if (_settings.PolishProvider == ProviderId.OpenRouter)
+            {
+                parts.Add(_settings.OpenRouterHost(_settings.PolishModel.Trim()) is { } host
+                    ? L($"托管方：{host}", $"Host: {host}")
+                    : L("自动选择托管方", "Automatic host"));
+            }
+            if (PriceEditor.Line(_settings.PolishProvider, _settings.PolishModel, speech: false) is { } price) parts.Add(price);
+            else if (HasNoPrice(_settings.PolishProvider, _settings.PolishModel)) parts.Add(NoPrice);
+            _polishMore.Summary = parts.Count == 0 ? null : TypelessCore.ListLine.WrappingBetweenItems(string.Join(" · ", parts));
         }
     }
 
@@ -302,19 +295,21 @@ public sealed class ModelsPage : PageBase
         _chatChip.Show(_settings.PolishProvider, _settings.PolishModel);
         if (_settings.SpeechEngine == SpeechEngine.OnDevice)
         {
-            _sttCard.Show(SpeechTitle, L("本机", "On-device"), "", changes: false);
+            _sttCard.Show(ProviderMark.GlyphTile(Glyphs.Drive, MarkSide), L("本机", "On-device"), SpeechTitle, changes: false);
         }
         else
         {
-            _sttCard.Show(SpeechTitle, ShortName(_settings.SttModel, _settings.SttProvider), _settings.SttProvider.DisplayName(), _settings.SttModel,
-                          missingKey: !_settings.IsConfigured(_settings.SttProvider));
+            _sttCard.Show(ProviderMark.Make(_settings.SttModel, _settings.SttProvider, MarkSide), ShortName(_settings.SttModel, _settings.SttProvider),
+                          $"{SpeechTitle} · {_settings.SttProvider.DisplayName()}", _settings.SttModel);
         }
-        // The model stays in view while clean-up is off (keeping its value), and says so beside its name.
+        // The model stays in view while clean-up is off (keeping its value), and says so under its name.
         var off = !_settings.PolishEnabled;
-        _chatCard.Show(CleanUpTitle, ShortName(_settings.PolishModel, _settings.PolishProvider),
-                       off ? PolishStrength.Off.DisplayName() : _settings.PolishProvider.DisplayName(), _settings.PolishModel,
-                       missingKey: !off && !_settings.IsConfigured(_settings.PolishProvider));
+        _chatCard.Show(ProviderMark.Make(_settings.PolishModel, _settings.PolishProvider, MarkSide), ShortName(_settings.PolishModel, _settings.PolishProvider),
+                       $"{CleanUpTitle} · {(off ? PolishStrength.Off.DisplayName() : _settings.PolishProvider.DisplayName())}", _settings.PolishModel, off);
     }
+
+    /// <summary>A model's mark on the stage, as tall as a provider's in the list.</summary>
+    private const double MarkSide = ProvidersPage.MarkSide;
 
     private void Render()
     {
@@ -612,6 +607,7 @@ public sealed class ModelsPage : PageBase
         section.Body.Add(new CardRow
         {
             Title = LimitTitle,
+            Subtitle = L("到了会提醒，不会停下", "Reminds you, never stops you"),
             Help = L($"本月花费到上限的 {percent}% 时提醒一次，到上限时再提醒一次，在听写后的录音浮窗里。只是提醒，不会停止或取消听写。只计入知道价格的请求：OpenRouter 的请求，以及在本页填了价格的其他服务商的模型。按本地时间的自然月计算，每月 1 日重新开始；调高上限后，提醒也会重新开始。",
                      $"You're reminded in the capsule after a dictation once this month's spend reaches {percent}% of the limit, and again when it reaches the limit. It's only a reminder: no dictation is stopped or cancelled. Only requests with a known price count: OpenRouter's, and other providers' models you've entered a price for on this page. Months follow your local time and start over on the 1st, and so do the reminders when you raise the limit."),
             Trailing = end,
@@ -663,12 +659,9 @@ public sealed class ModelsPage : PageBase
         var month = UsageStore.Shared.Ledger.Month(UsageStore.Today);
         figure.Text = UsageFormat.Spend(month.Cost);
         row.Subtitle = month.Cost > 0 ? TypelessCore.ListLine.WrappingBetweenItems(HomePage.SplitText(month)) : null;
-        // 4.4: a line under Prices only when something isn't counted; where they come from is the tooltip.
         prices.Subtitle = month.Unpriced > 0
             ? L($"有 {month.Unpriced} 次请求的模型没有价格，没有计入花费。", $"{month.Unpriced} requests used a model with no price, so they aren't in the spend.")
-            : null;
-        ToolTipService.SetToolTip(prices, month.Unpriced > 0 ? null
-            : L("OpenRouter 的价格实时更新，其他服务商的自己填", "OpenRouter's are live; enter other providers' yourself"));
+            : L("OpenRouter 的价格实时更新，其他服务商的自己填", "OpenRouter's are live; enter other providers' yourself");
         // This month against the limit, a thin bar under its row (round 9 §4.9), in the sheet's calm green.
         if (_settings.ActiveSpendLimit is not { } limit || limit <= 0)
         {
@@ -677,7 +670,7 @@ public sealed class ModelsPage : PageBase
         }
         bar.Visibility = Visibility.Visible;
         bar.Value = Math.Min(month.Cost / limit, 1);
-        bar.Foreground = month.Cost >= limit ? Brand.WarningBrush : Palette.Theme("AccentFillColorDefaultBrush");
+        bar.Foreground = month.Cost >= limit ? Brand.WarningBrush : Brand.Theme("SheetAccentBrush", "AccentFillColorDefaultBrush");
         var spent = UsageFormat.Money(month.Cost);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(bar, L($"本月已花费 {spent}", $"{spent} spent this month"));
     }
@@ -761,7 +754,7 @@ public sealed class ModelsPage : PageBase
         switch (state)
         {
             case ModelState.Ready:
-                row.Subtitle = store.Model.DisplayName + L("（", " (") + size + L("）", ")");
+                row.Subtitle = $"{store.Model.DisplayName} · {size}";
                 var remove = new Button { Content = L("移除", "Remove") };
                 remove.Click += async (_, _) =>
                 {
@@ -775,7 +768,7 @@ public sealed class ModelsPage : PageBase
                 row.Trailing = DownloadButton(L("重试", "Retry"));
                 break;
             default:
-                row.Subtitle = store.Model.DisplayName + L("（", " (") + size + L("）", ")");
+                row.Subtitle = $"{store.Model.DisplayName} · {size}";
                 row.Trailing = DownloadButton(L("下载", "Download"));
                 break;
         }
@@ -1088,7 +1081,7 @@ internal sealed class ModelChip : UserControl
         // A provider picked in the picker: open it again on that provider's models, once the page is drawn.
         if (_reopen) DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, Reopen);
         // The whole ID, which the step's row shortens.
-        ToolTipService.SetToolTip(_button, _model.Length == 0 ? provider.DisplayName() : provider.DisplayName() + L("：", ": ") + _model);
+        ToolTipService.SetToolTip(_button, _model.Length == 0 ? provider.DisplayName() : $"{provider.DisplayName()} · {_model}");
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_button, L($"模型：{provider.DisplayName()}，{_model}", $"Model: {provider.DisplayName()}, {_model}"));
         if (_value != null)
         {
@@ -1127,8 +1120,8 @@ internal sealed class ModelChip : UserControl
 }
 
 /// <summary>
-/// A choice of a few options as segments, as macOS draws a segmented control (4.3): the options side by side in one
-/// bordered group, the chosen one a plain selection fill. For Engine and Clean up with AI, which a
+/// A choice of a few options as segments, as macOS draws a segmented control (round 9b): the options side by side on
+/// the neutral tile, the chosen one raised on the card's fill and stroke. For Engine and Clean up with AI, which a
 /// drop-down and a SelectorBar drew as a list and as the page's tabs. Each segment is a button; Narrator hears which is
 /// chosen as its status.
 /// </summary>
@@ -1155,7 +1148,7 @@ internal sealed class SegmentedChoice : UserControl
     public SegmentedChoice(IReadOnlyList<string> labels, int selected, string name)
     {
         _selected = selected;
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 0 };
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2 };
         for (var i = 0; i < labels.Count; i++)
         {
             var index = i;
@@ -1164,9 +1157,8 @@ internal sealed class SegmentedChoice : UserControl
                 Content = labels[i],
                 MinWidth = 0,
                 MinHeight = 0,
-                Padding = new Thickness(Space.M, 4, Space.M, 4),
-                CornerRadius = new CornerRadius(0),
-                BorderThickness = new Thickness(0),
+                Padding = new Thickness(Space.M, 2, Space.M, 2),
+                CornerRadius = new CornerRadius(Radius.Control),
             };
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(segment, labels[i]);
             segment.Click += (_, _) =>
@@ -1179,19 +1171,17 @@ internal sealed class SegmentedChoice : UserControl
             _segments.Add(segment);
             row.Children.Add(segment);
         }
-        // 4.3: one flat bordered group on the control fill, the chosen segment a plain fill (no pill inside the pill).
+        // On the sheet's control fill (round 11 §2), the chosen segment raised on the card's fill and stroke.
         var track = new Border
         {
+            Padding = new Thickness(2),
             CornerRadius = new CornerRadius(Sheet.ControlRadius),
-            BorderBrush = Sheet.PanelBorderBrush,
-            BorderThickness = new Thickness(1),
-            Background = Sheet.SegmentTrackBrush,
+            Background = Sheet.ControlFillBrush,
             VerticalAlignment = VerticalAlignment.Center,
             Child = row,
         };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(this, name);
         Content = track;
-        ActualThemeChanged += (_, _) => Apply();
         Apply();
     }
 
@@ -1201,9 +1191,10 @@ internal sealed class SegmentedChoice : UserControl
         {
             var segment = _segments[i];
             var chosen = i == _selected;
-            // 4.6: the chosen one a neutral raised fill.
-            segment.Background = chosen ? Sheet.ChosenBrush : new SolidColorBrush(Microsoft.UI.Colors.Transparent);
-            segment.Foreground = chosen ? Sheet.OnChosenBrush : Ui.Secondary;
+            segment.Background = chosen ? Palette.Theme("CardBackgroundFillColorDefaultBrush") : new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+            segment.BorderBrush = chosen ? Palette.Theme("CardStrokeColorDefaultBrush") : new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+            segment.BorderThickness = new Thickness(1);
+            segment.Foreground = chosen ? Ui.Primary : Ui.Secondary;
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetItemStatus(segment, chosen ? L("已选择", "Selected") : "");
         }
     }
@@ -1262,8 +1253,8 @@ internal sealed class PriceEditor : UserControl
             : provider == ProviderId.OpenRouter ? PriceStore.Shared.Catalog.Price(model) : AppSettings.Shared.CustomPrice(provider, model);
         if (provider == ProviderId.OpenRouter && price != null) price = price with { InputPerMillion = price.InputPerMillion ?? 0, OutputPerMillion = price.OutputPerMillion ?? 0 };
         return price is { InputPerMillion: { } input, OutputPerMillion: { } output }
-            ? L($"输入 {UsageFormat.Rate(input)}，输出 {UsageFormat.Rate(output)}，每百万 token",
-                $"In {UsageFormat.Rate(input)}, out {UsageFormat.Rate(output)} per 1M tokens")
+            ? L($"输入 {UsageFormat.Rate(input)} · 输出 {UsageFormat.Rate(output)} / 百万 token",
+                $"In {UsageFormat.Rate(input)} · Out {UsageFormat.Rate(output)} / 1M tokens")
             : null;
     }
 
@@ -1516,7 +1507,7 @@ internal sealed class HostPicker
     {
         if (_hosts.FirstOrDefault(h => h.Tag == tag) is not { } host) return tag;
         var slash = tag.IndexOf('/');
-        return slash < 0 ? host.Name : host.Name + " (" + tag[(slash + 1)..] + ")";
+        return slash < 0 ? host.Name : host.Name + " · " + tag[(slash + 1)..];
     }
 
     /// <summary>"DeepInfra · turbo — $0.15 / 1M in · 98% up"</summary>
@@ -1526,7 +1517,7 @@ internal sealed class HostPicker
         if (host.InputPrice is { } price)
             parts.Add(L($"输入 {UsageFormat.Rate(price * 1_000_000)} / 百万", $"{UsageFormat.Rate(price * 1_000_000)} / 1M in"));
         if (host.Uptime is { } uptime && uptime < 99.5) parts.Add(L($"可用率 {(int)uptime}%", $"{(int)uptime}% up"));
-        return Label(host.Tag) + (parts.Count == 0 ? "" : " — " + string.Join(TypelessCore.ListLine.ItemSeparator, parts));
+        return Label(host.Tag) + (parts.Count == 0 ? "" : " — " + string.Join(" · ", parts));
     }
 
     private void SetVisible(bool visible)
@@ -1646,12 +1637,6 @@ internal sealed class FoldGroup : UserControl
             _summary = value;
             if (!_open) _header.Subtitle = value;
         }
-    }
-
-    /// <summary>4.4: the header's tooltip, the summary that isn't shown under its title (only a warning is).</summary>
-    public string? Tip
-    {
-        set => ToolTipService.SetToolTip(_header, string.IsNullOrEmpty(value) ? null : value);
     }
 
     /// <summary>Adds a row at the end of the group, a hairline above it that follows the row's visibility.</summary>

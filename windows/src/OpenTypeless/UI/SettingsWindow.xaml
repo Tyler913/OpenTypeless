@@ -10,35 +10,12 @@
     </Window.SystemBackdrop>
 
     <!-- design-spacing: strict (scripts/ci/test_design_tokens.py: padding and spacing on the 4-pt grid) -->
-    <!--
-        4.5 (judge: "everything is grey"): the title bar and the sidebar on the Mica a step darker in Light and lighter in
-        Dark (SidebarTint), the pages on a layer of the sheet's page colour with the system's hairline and corner, as
-        Windows 11 Settings' content layer. High contrast keeps the system's colours.
-    -->
     <Grid>
-        <Grid.Resources>
-            <ResourceDictionary>
-                <ResourceDictionary.ThemeDictionaries>
-                    <ResourceDictionary x:Key="Light">
-                        <SolidColorBrush x:Key="SidebarTint" Color="#0F000000" />
-                    </ResourceDictionary>
-                    <ResourceDictionary x:Key="Dark">
-                        <SolidColorBrush x:Key="SidebarTint" Color="#0DFFFFFF" />
-                    </ResourceDictionary>
-                    <ResourceDictionary x:Key="HighContrast">
-                        <SolidColorBrush x:Key="SidebarTint" Color="Transparent" />
-                    </ResourceDictionary>
-                </ResourceDictionary.ThemeDictionaries>
-            </ResourceDictionary>
-        </Grid.Resources>
         <Grid.RowDefinitions>
             <!-- As tall as the title bar: 32 without content of its own, with the standard caption buttons. -->
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
-
-        <!-- The tint behind the title bar and sidebar: a child, since the Grid's own attributes are read before its Resources. -->
-        <Border Grid.RowSpan="2" Background="{ThemeResource SidebarTint}" />
 
         <!--
             The native title bar (WinAppSDK 1.7+), as Windows 11 Settings': the app's icon and name, said once, here; the
@@ -61,32 +38,14 @@
             OpenPaneLength="208"
             SelectionChanged="OnSelectionChanged">
 
-            <!--
-                4.5: the pages on a layer of their own (was the sidebar's Mica): the sheet's page colour (App.xaml
-                SheetPageBrush's values), the system's card hairline and the NavigationView's own top-left corner.
-            -->
+            <!-- The pages sit on the window's Mica like the sidebar does, as in Windows 11 Settings, not on a panel of their own. -->
             <NavigationView.Resources>
-                <ResourceDictionary>
-                    <ResourceDictionary.ThemeDictionaries>
-                        <ResourceDictionary x:Key="Light">
-                            <SolidColorBrush x:Key="NavigationViewContentBackground" Color="#F6F6F5" />
-                            <!-- CardStrokeColorDefault's value. -->
-                            <SolidColorBrush x:Key="NavigationViewContentGridBorderBrush" Color="#0F000000" />
-                        </ResourceDictionary>
-                        <ResourceDictionary x:Key="Dark">
-                            <SolidColorBrush x:Key="NavigationViewContentBackground" Color="#19191A" />
-                            <SolidColorBrush x:Key="NavigationViewContentGridBorderBrush" Color="#19000000" />
-                        </ResourceDictionary>
-                        <ResourceDictionary x:Key="HighContrast">
-                            <SolidColorBrush x:Key="NavigationViewContentBackground" Color="{ThemeResource SystemColorWindowColor}" />
-                            <SolidColorBrush x:Key="NavigationViewContentGridBorderBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
-                        </ResourceDictionary>
-                    </ResourceDictionary.ThemeDictionaries>
-                    <!--
-                        WO-103: the places' rows 36 tall with the item's 2 above and below, as in Windows 11 Settings.
-                    -->
-                    <x:Double x:Key="NavigationViewItemOnLeftMinHeight">32</x:Double>
-                </ResourceDictionary>
+                <SolidColorBrush x:Key="NavigationViewContentBackground" Color="Transparent" />
+                <SolidColorBrush x:Key="NavigationViewContentGridBorderBrush" Color="Transparent" />
+                <!--
+                    WO-103: the places' rows 36 tall with the item's 2 above and below, as in Windows 11 Settings.
+                -->
+                <x:Double x:Key="NavigationViewItemOnLeftMinHeight">32</x:Double>
             </NavigationView.Resources>
 
             <Grid>

@@ -573,8 +573,7 @@ struct ScratchpadDetail: View {
                             .accessibilityHidden(true)
                         }
                     }
-                    // The system's text background: a page to write on (the cards are the canvas since 4.3).
-                    .background(Color(nsColor: .textBackgroundColor))
+                    .background(Surface.card)
             } else {
                 VStack(spacing: Space.m) {
                     Image(systemName: "note.text").font(.icon(IconSize.hero)).foregroundStyle(.tertiary)
@@ -866,7 +865,7 @@ final class ScratchpadToolbar: NSObject, NSToolbarDelegate, NSToolbarItemValidat
             var subtitle = ""
             if let id = self.model.selection, let note = self.store.notes.note(id), note.deleted == nil {
                 subtitle = L("编辑于 \(note.modified.shortStamp)", "Edited \(note.modified.shortStamp)")
-                if let length = note.length { subtitle += ListLine.itemSeparator + length }
+                if let length = note.length { subtitle += " · " + length }
             }
             if window.subtitle != subtitle { window.subtitle = subtitle }
             if window.title != L("草稿本", "Scratchpad") { window.title = L("草稿本", "Scratchpad") }

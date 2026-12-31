@@ -49,7 +49,7 @@ public sealed class ProvidersPage : PageBase
     /// <summary>What the "?" by AI providers' title says (WO-100): how the providers' keys work, under the steps that use them.</summary>
     internal static string Help => L("填写 API Key。语音转文字和文字整理可以使用不同的服务商。",
                                                                                      "Add API keys. Speech to text and clean-up can use different providers.")
-                                                                                   + "\n\n" + L("「服务商」列出在用和设置过的服务商：展开可以填写 Key 和接口地址、测试或移除。其余的在「添加服务商」里。",
+                                                                                   + "\n\n" + L("「服务商」列出你在用的和设置过的：点开一个可以填写 Key 和接口地址、测试或移除。其他的都在「添加服务商」里。",
                                                                                                 "Providers lists the ones you use or set up: open one to enter its key and address, test it or remove it. The rest are under Add provider.")
                                                                                    + "\n\n" + L("Key 只保存在这台电脑上，存放在 Windows 凭据管理器里。",
                                                                                                 "Keys stay on this PC, in Windows Credential Manager.");
@@ -99,7 +99,7 @@ public sealed class ProvidersPage : PageBase
         var names = ids.Where(id => id.Group() == ProviderGroup.Local).Take(1).Concat(ids.Where(id => id.Group() != ProviderGroup.Local))
             .Take(3).Select(id => id.DisplayName()).ToList();
         if (ids.Count > names.Count) names.Add("…");
-        return string.Join(ListLine.ItemSeparator, names);
+        return string.Join(" · ", names);
     }
 
     /// <summary>A provider list's search field's placeholder (WO-51).</summary>
@@ -193,12 +193,7 @@ public sealed class ProvidersPage : PageBase
         }
         Add(GroupTitle(ProviderGroup.Local), available.Where(p => p.Group() == ProviderGroup.Local).ToList());
         Add(L("在线服务商", "Online"), available.Where(p => p.Group() != ProviderGroup.Local).ToList());
-        // 4.4: what there is to add on the right, in one line, not under the title.
-        var names = Ui.Text(MoreSummary(available), TextRole.Detail, Sheet.SecondaryBrush);
-        names.TextTrimming = TextTrimming.CharacterEllipsis;
-        names.VerticalAlignment = VerticalAlignment.Center;
-        // 4.6: text-only, as the providers' rows.
-        var more = new FoldGroup(new CardRow { Title = MoreTitle }, control: new ContentControl { Content = names, IsTabStop = false, VerticalAlignment = VerticalAlignment.Center });
+        var more = new FoldGroup(new CardRow { Title = MoreTitle }, mark: ProviderMark.GlyphTile(Glyphs.Add, MarkSide)) { Summary = MoreSummary(available) };
         more.Add(list);
         more.IsOpen = _addOpen;
         more.OpenChanged = open => _addOpen = open;
@@ -310,7 +305,8 @@ public sealed class ProvidersPage : PageBase
 
     /// <summary>
     /// A provider just removed (WO-71), in its row's place for <see cref="PendingRemovals.UndoWindow"/> (10 s): the app's
-    /// one Undo look (<see cref="UndoNote"/>, WO-78), "Removed “OpenRouter” · Undo" (4.6: the rows have no marks' column). Undo brings the provider back with its key and address (nothing saved had
+    /// one Undo look (<see cref="UndoNote"/>, WO-78), "Removed “OpenRouter” · Undo", the arrow in the marks' column so the
+    /// message starts where the names do. Undo brings the provider back with its key and address (nothing saved had
     /// changed); then it goes. As macOS' <c>RemovedProviderRow</c>.
     /// </summary>
     private Grid RemovedRow(ProviderId id)
@@ -319,32 +315,35 @@ public sealed class ProvidersPage : PageBase
         {
             _shown.Add(id);
             _settings.UndoRemoval(id);
-        }) { VerticalAlignment = VerticalAlignment.Center };
+        }, iconWidth: MarkSide, iconGap: Space.M) { VerticalAlignment = VerticalAlignment.Center };
         return new Grid { MinHeight = Sheet.RowMinHeight, Padding = new Thickness(0, Space.S, 0, Space.S), Children = { note } };
     }
 
-    /// <summary>
-    /// A name and the line under it, and what goes at the row's end: the shape of every row on this page. 4.6: text only, no
-    /// column of marks (brand logos beside glyphs read as a web list).
-    /// </summary>
-    internal static Grid RowGrid(string name, TextBlock line, params FrameworkElement[] trailing)
+    /// <summary>A row's mark: a provider's monogram (or the on-device glyph) at a sheet row's size (round 11).</summary>
+    internal const double MarkSide = 28;
+
+    /// <summary>A mark, a name and the line under it, and what goes at the row's end: the shape of every row on this page.</summary>
+    internal static Grid RowGrid(FrameworkElement mark, string name, TextBlock line, params FrameworkElement[] trailing)
     {
         var grid = new Grid { ColumnSpacing = Space.M, MinHeight = Sheet.RowMinHeight, Padding = new Thickness(0, Space.S, 0, Space.S) };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        mark.VerticalAlignment = VerticalAlignment.Center;
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(mark, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+        grid.Children.Add(mark);
         var title = Ui.Text(name, TextRole.RowTitle, Sheet.PrimaryBrush);
         // Up to two lines (WO-63): German captions were cut at the default size.
         line.TextWrapping = TextWrapping.Wrap;
         line.MaxLines = 2;
         line.TextTrimming = TextTrimming.CharacterEllipsis;
-        // 4.4: an empty line takes no room, so the row is one line.
-        if (string.IsNullOrEmpty(line.Text)) line.Visibility = Visibility.Collapsed;
         var texts = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { title, line } };
+        Grid.SetColumn(texts, 1);
         grid.Children.Add(texts);
         for (var i = 0; i < trailing.Length; i++)
         {
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             trailing[i].VerticalAlignment = VerticalAlignment.Center;
-            Grid.SetColumn(trailing[i], 1 + i);
+            Grid.SetColumn(trailing[i], 2 + i);
             grid.Children.Add(trailing[i]);
         }
         return grid;
@@ -357,16 +356,16 @@ public sealed class ProvidersPage : PageBase
     private Button OnDeviceRow()
     {
         var name = L("本机", "On-device");
-        // 4.4: a line only while speech to text uses it; what it is otherwise is the tooltip.
-        var about = L("免费、离线，但不如云端模型准确。", "Free and offline; less accurate than cloud models.");
-        var line = Ui.Text(_settings.SpeechEngine == SpeechEngine.OnDevice ? L("用于语音转文字", "Used for speech to text") : "",
+        var line = Ui.Text(_settings.SpeechEngine == SpeechEngine.OnDevice
+                               ? L("用于语音转文字", "Used for speech to text")
+                               : L("免费、离线，但不如云端模型准确。", "Free and offline; less accurate than cloud models."),
                            TextRole.Detail, Sheet.SecondaryBrush);
         var chevron = Ui.Icon(Glyphs.ChevronRight, IconSize.Regular, Sheet.SecondaryBrush);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(chevron, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
         // The whole row leads there, as the others open (4.0).
         var row = new Button
         {
-            Content = RowGrid(name, line, chevron),
+            Content = RowGrid(ProviderMark.GlyphTile(Glyphs.Drive, MarkSide), name, line, chevron),
             HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
             Padding = new Thickness(0),
@@ -376,7 +375,7 @@ public sealed class ProvidersPage : PageBase
         };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(row, name);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(row, ModelsPage.WhereTitle);
-        ToolTipService.SetToolTip(row, about + "\n" + ModelsPage.WhereTitle);
+        ToolTipService.SetToolTip(row, ModelsPage.WhereTitle);
         row.Click += (_, _) => _window.Land(new SettingsAnchor(SettingsPage.AI, L("语音转文字", "Speech to text"), ModelsPage.WhereTitle));
         return row;
     }
@@ -396,7 +395,7 @@ public sealed class ProvidersPage : PageBase
         var action = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.XS, Children = { plus, text } };
         var row = new Button
         {
-            Content = RowGrid(id.DisplayName(), line, action),
+            Content = RowGrid(ProviderMark.Make(id, MarkSide), id.DisplayName(), line, action),
             HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
             Padding = new Thickness(0),
@@ -434,7 +433,7 @@ public sealed class ProvidersPage : PageBase
         ProviderGroup.Both => L("语音转文字和文字整理", "Speech to text and clean-up"),
         ProviderGroup.Chat => L("文字整理", "Clean-up"),
         ProviderGroup.Speech => L("语音转文字", "Speech to text"),
-        _ => L("本机或自建服务", "On this computer or a self-hosted server"),
+        _ => L("本机或自建服务", "On this computer or your own server"),
     };
 }
 
@@ -515,7 +514,7 @@ internal sealed class ProviderRow : UserControl
         // The header: the whole row toggles it, a sheet's row with the provider's mark.
         _chevron.RenderTransformOrigin = new Windows.Foundation.Point(0.5, 0.5);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(_chevron, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
-        _toggle.Content = ProvidersPage.RowGrid(id.DisplayName(), _usage, _status, _chevron);
+        _toggle.Content = ProvidersPage.RowGrid(ProviderMark.Make(id, ProvidersPage.MarkSide), id.DisplayName(), _usage, _status, _chevron);
         _toggle.HorizontalAlignment = HorizontalAlignment.Stretch;
         _toggle.HorizontalContentAlignment = HorizontalAlignment.Stretch;
         _toggle.Padding = new Thickness(0);
@@ -536,7 +535,7 @@ internal sealed class ProviderRow : UserControl
             if (_settings.IsInUse(_id)) return;
             if (_settings.RemoveProvider(_id)) onRemoved();
         });
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(_remove, L("10 秒内可以撤销", "Can be undone for 10 seconds"));
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(_remove, L("10 秒内可以撤销", "You can undo this for 10 seconds"));
         BuildDetails(focusKey);
         Content = new StackPanel { Children = { _toggle, _details } };
         RefreshHeader();
@@ -562,11 +561,8 @@ internal sealed class ProviderRow : UserControl
 
     public void RefreshHeader()
     {
-        // What it's used for, as the tooltip (4.4: the row is one line; the steps at the page's top name the provider);
-        // the key's last four stand in the status (round 11a M1: "✓ Key …a1b2").
-        _usage.Text = "";
-        _usage.Visibility = Visibility.Collapsed;
-        ToolTipService.SetToolTip(_toggle, UsageLine());
+        // What it's used for; the key's last four stand in the status (round 11a M1: "✓ Key …a1b2").
+        _usage.Text = UsageLine();
         if (!_settings.IsConfigured(_id))
         {
             // OpenRouter, the default, until it has a key or the user adds it: it counts as set up while a step uses it,
@@ -1032,13 +1028,17 @@ internal static class ProviderMark
     public static Border Make(string model, ProviderId provider, double size) =>
         ModelLogo.ForModel(model) is { } logo ? LogoTile(logo, size) : Make(provider, size);
 
-    /// <summary>The room every mark stands in, <paramref name="size"/> square (4.4: no tile under it; a grey tile behind each logo read as generated).</summary>
+    /// <summary>The neutral tile every mark stands on: the sheet's page colour with the panel's edge, corners a quarter of its side.</summary>
     private static Border Tile(double size, UIElement child)
     {
         var tile = new Border
         {
             Width = size,
             Height = size,
+            CornerRadius = new CornerRadius(Math.Round(size / 4)),
+            Background = Sheet.PageBrush,
+            BorderBrush = Sheet.PanelBorderBrush,
+            BorderThickness = new Thickness(1),
             Child = child,
         };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(tile, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);

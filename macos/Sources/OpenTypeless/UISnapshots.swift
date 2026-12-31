@@ -16,10 +16,6 @@ final class SnapshotFolds: ObservableObject {
 /// the UI without screen-recording permission.
 @MainActor
 enum UISnapshots {
-    /// What the HUD pictures sit on: a plain grey desktop (the same greys as the Windows snapshots').
-    static let hudBackdrop = LinearGradient(colors: [Color(red: 0x8E / 255.0, green: 0x91 / 255.0, blue: 0x96 / 255.0),
-                                                     Color(red: 0x6B / 255.0, green: 0x6E / 255.0, blue: 0x73 / 255.0)],
-                                            startPoint: .leading, endPoint: .trailing)
     /// Set first thing in `run`, before any view exists: pages show fixed samples instead of asking the system (the Apps
     /// page doesn't look up running apps or icons, which can stall on a CI machine).
     nonisolated(unsafe) static var active = false
@@ -234,14 +230,14 @@ enum UISnapshots {
                     try showAndCapture(window, to: url)
                 } else {
                     let page = view.background(Color(nsColor: .windowBackgroundColor)).environment(\.controlActiveState, .key)
-                    try save(NSHostingView(rootView: page), size: view.stepSize, to: url)
+                    try save(NSHostingView(rootView: page), size: OnboardingView.size, to: url)
                 }
             }
             // WO-183: the try step while the permissions are missing, which stand before the box.
             if language == .en, !live {
-                let step = OnboardingView(controller: controller, step: .tryIt, permissionsMissing: true, finish: {})
-                let view = step.background(Color(nsColor: .windowBackgroundColor)).environment(\.controlActiveState, .key)
-                try save(NSHostingView(rootView: view), size: step.stepSize,
+                let view = OnboardingView(controller: controller, step: .tryIt, permissionsMissing: true, finish: {})
+                    .background(Color(nsColor: .windowBackgroundColor)).environment(\.controlActiveState, .key)
+                try save(NSHostingView(rootView: view), size: OnboardingView.size,
                          to: dir.appendingPathComponent("onboarding-en-3-permission.png"))
             }
             // The Scratchpad with sample notes (never saved), the newest selected.
@@ -304,7 +300,7 @@ enum UISnapshots {
             // A busy backdrop, to judge the glass against real content.
             let hud = HUDView(model: model)
             let view = live ? AnyView(hud) : AnyView(hud.background(
-                UISnapshots.hudBackdrop)
+                LinearGradient(colors: [.orange, .pink, .blue], startPoint: .leading, endPoint: .trailing))
                 .environment(\.controlActiveState, .key))
             try save(NSHostingView(rootView: view), size: NSSize(width: 420, height: height), to: dir.appendingPathComponent("\(name).png"))
         }
@@ -351,7 +347,7 @@ enum UISnapshots {
         ask.stage = .answered
         let card = AskCardView(model: ask).padding(Space.l)
         let cardView = live ? AnyView(card) : AnyView(card.background(
-            UISnapshots.hudBackdrop)
+            LinearGradient(colors: [.orange, .pink, .blue], startPoint: .leading, endPoint: .trailing))
             .environment(\.controlActiveState, .key))
         let cardHost = NSHostingView(rootView: cardView)
         try save(cardHost, size: NSSize(width: AskCardView.width + 2 * Space.l, height: cardHost.fittingSize.height),
@@ -364,7 +360,7 @@ enum UISnapshots {
         long.showsEnd = true
         let longCard = AskCardView(model: long).padding(Space.l)
         let longView = live ? AnyView(longCard) : AnyView(longCard.background(
-            UISnapshots.hudBackdrop)
+            LinearGradient(colors: [.orange, .pink, .blue], startPoint: .leading, endPoint: .trailing))
             .environment(\.controlActiveState, .key))
         let longHost = NSHostingView(rootView: longView)
         try save(longHost, size: NSSize(width: AskCardView.width + 2 * Space.l, height: longHost.fittingSize.height),
@@ -377,7 +373,7 @@ enum UISnapshots {
         followUp.stage = .answered
         let followUpCard = AskCardView(model: followUp).padding(Space.l)
         let followUpView = live ? AnyView(followUpCard) : AnyView(followUpCard.background(
-            UISnapshots.hudBackdrop)
+            LinearGradient(colors: [.orange, .pink, .blue], startPoint: .leading, endPoint: .trailing))
             .environment(\.controlActiveState, .key))
         let followUpHost = NSHostingView(rootView: followUpView)
         try save(followUpHost, size: NSSize(width: AskCardView.width + 2 * Space.l, height: followUpHost.fittingSize.height),
@@ -393,7 +389,7 @@ enum UISnapshots {
         listening.stage = .answered
         let listeningCard = AskCardView(model: listening).padding(Space.l)
         let listeningView = live ? AnyView(listeningCard) : AnyView(listeningCard.background(
-            UISnapshots.hudBackdrop)
+            LinearGradient(colors: [.orange, .pink, .blue], startPoint: .leading, endPoint: .trailing))
             .environment(\.controlActiveState, .key))
         let listeningHost = NSHostingView(rootView: listeningView)
         try save(listeningHost, size: NSSize(width: AskCardView.width + 2 * Space.l, height: listeningHost.fittingSize.height),
@@ -547,12 +543,12 @@ enum UISnapshots {
         LandingProbe.centred = 0
         FitProbe.reset()
         let view = NSHostingView(rootView: settingsView(navigation, controller: controller))
-        let window = SnapshotWindow(contentRect: NSRect(origin: NSPoint(x: -10000, y: -10000), size: size),
-                                    styleMask: [.borderless], backing: .buffered, defer: false)
+        let window = NSWindow(contentRect: NSRect(origin: NSPoint(x: -10000, y: -10000), size: size),
+                              styleMask: [.borderless], backing: .buffered, defer: false)
         window.isOpaque = false
         window.backgroundColor = .clear
         window.contentView = view
-        present(window)
+        window.orderFrontRegardless()
         defer { retire(window) }
         view.frame = NSRect(origin: .zero, size: size)
         // The page scrolls 0.15 s after it appears, the row's probe 0.3 s after the row does.
@@ -609,7 +605,7 @@ enum UISnapshots {
     static var links: Bool { CommandLine.arguments.contains("--links") && !live }
 
     /// The pages long enough to have something below the fold (check_snapshots.py's BOTTOM_PAGES).
-    static let bottomPages: [SettingsPage] = [.recording, .apps, .ai] // 4.3: Modes fits one screen now
+    static let bottomPages: [SettingsPage] = [.modes, .recording, .apps, .ai]
 
     /// The README's live pictures that WO-100 renamed: AI providers (`settings-ai`) is also captured as `opening-<lang>-models.png`
     /// (check_snapshots.py's README_ALIASES), the name scripts/readme_images.py takes models.png from.
@@ -950,7 +946,7 @@ enum UISnapshots {
         let settings = AppSettings.shared
         let restore = settings.customModes.isEmpty ? settings.showSnapshotModes(sampleModes, keys: sampleModeKeys) : nil
         defer { restore?() }
-        let yours = SettingsAnchor(page: .modes, section: HomeMode.sectionTitle, row: L("自定义模式", "Custom modes"))
+        let yours = SettingsAnchor(page: .modes, section: HomeMode.sectionTitle, row: L("你的模式", "Your modes"))
         try captureLanded(on: yours, controller: controller, size: settingsOpening,
                           to: dir.appendingPathComponent("modes-own-\(language.rawValue).png"))
         try captureModes(on: SettingsAnchor(page: .modes, section: HomeMode.sectionTitle), controller: controller, size: settingsMinimum,
@@ -1112,12 +1108,12 @@ enum UISnapshots {
     /// `view` laid out at `size` and captured with its page scrolled `distance` points down.
     private static func saveScrolled(_ view: NSView, size: NSSize, down distance: CGFloat, to url: URL) throws {
         FitProbe.reset()
-        let window = SnapshotWindow(contentRect: NSRect(origin: NSPoint(x: -10000, y: -10000), size: size),
-                                    styleMask: [.borderless], backing: .buffered, defer: false)
+        let window = NSWindow(contentRect: NSRect(origin: NSPoint(x: -10000, y: -10000), size: size),
+                              styleMask: [.borderless], backing: .buffered, defer: false)
         window.isOpaque = false
         window.backgroundColor = .clear
         window.contentView = view
-        present(window)
+        window.orderFrontRegardless()
         defer { retire(window) }
         view.frame = NSRect(origin: .zero, size: size)
         settle(view)
@@ -1613,7 +1609,7 @@ enum UISnapshots {
         let frame = NSRect(x: screen.frame.midX - size.width / 2, y: screen.frame.midY - size.height / 2,
                            width: size.width, height: size.height)
         let busy = ZStack {
-            UISnapshots.hudBackdrop
+            LinearGradient(colors: [.orange, .pink, .blue], startPoint: .leading, endPoint: .trailing)
             VStack(spacing: Space.xs) {
                 ForEach(0..<6) { index in
                     Text("Weekly sync notes: the onboarding flow is done, the billing migration is on track.")
@@ -1718,9 +1714,9 @@ enum UISnapshots {
         let origin = live
             ? NSPoint(x: (NSScreen.main?.frame.midX ?? 800) - size.width / 2, y: (NSScreen.main?.frame.midY ?? 500) - size.height / 2)
             : NSPoint(x: -10000, y: -10000)
-        let window = SnapshotWindow(contentRect: NSRect(origin: origin, size: size),
-                                    styleMask: titled ? [.titled, .closable, .miniaturizable, .fullSizeContentView] : [.borderless],
-                                    backing: .buffered, defer: false)
+        let window = NSWindow(contentRect: NSRect(origin: origin, size: size),
+                              styleMask: titled ? [.titled, .closable, .miniaturizable, .fullSizeContentView] : [.borderless],
+                              backing: .buffered, defer: false)
         if titled {
             window.titlebarAppearsTransparent = true
             window.titleVisibility = .hidden
@@ -1736,7 +1732,7 @@ enum UISnapshots {
             if let url = sizes.compactMap(\.url).first { try showAndCapture(window, to: url) }
             return
         }
-        present(window)
+        window.orderFrontRegardless()
         defer { retire(window) }
         for (size, url) in sizes {
             let layoutPicture = layoutPage != nil && url?.lastPathComponent.hasPrefix("default-") == true
@@ -1768,28 +1764,6 @@ enum UISnapshots {
                 print("\(end.url.lastPathComponent): no scroll view with more to show right of the sidebar")
                 try writeBitmap(of: view, to: end.url)
             }
-        }
-    }
-
-    nonisolated(unsafe) private static var activationTried = false
-    nonisolated(unsafe) private static var keyStateLogged = false
-
-    /// Orders an off-screen picture's window in and makes it key. AppKit's own controls (the switches) draw from the
-    /// window's real key state, not `controlActiveState`: in a background window an on switch goes grey, as it does
-    /// everywhere on macOS, and the pictures showed on switches looking off. Nothing is left focused.
-    private static func present(_ window: NSWindow) {
-        window.orderFrontRegardless()
-        if !NSApp.isActive && !activationTried {
-            activationTried = true
-            requestActivation()
-        }
-        window.makeKey()
-        if NSApp.isActive { pumpEvents(for: 0.5, until: { window.isKeyWindow }) }
-        window.makeFirstResponder(nil)
-        // 4.5: said once, for the record; the pictures' switches no longer depend on it (`KeyWindowSwitchStyle`).
-        if !keyStateLogged {
-            keyStateLogged = true
-            print("off-screen pictures: app active: \(NSApp.isActive), window key: \(window.isKeyWindow)")
         }
     }
 
@@ -1887,10 +1861,4 @@ enum UISnapshots {
         clip.setBoundsOrigin(clip.constrainBoundsRect(target).origin)
         scrollView.reflectScrolledClipView(clip)
     }
-}
-
-/// The off-screen pictures' window: one that can be key even without a title bar (`UISnapshots.present`).
-final class SnapshotWindow: NSWindow {
-    override var canBecomeKey: Bool { true }
-    override var canBecomeMain: Bool { true }
 }

@@ -78,8 +78,6 @@ struct ModeStage: View {
     @ObservedObject private var settings = AppSettings.shared
     /// What's said is being typed in, on Dictate's pane, where it otherwise stands with what clean-up drops struck through.
     @State private var types = false
-    /// "Change a few words" was pressed: the field shows before anything was tried.
-    @State private var opened = false
     @Environment(\.trialHost) private var host
     @Environment(\.settingsLanding) private var landing
 
@@ -90,10 +88,19 @@ struct ModeStage: View {
     }
 
     var body: some View {
-        content
-        // 4.5: in from the column's sides as the sections' rows are, so the field's fill stays inside the column. Compact,
-        // a line of the head's, on its edge.
-        .padding(.horizontal, isCompact ? 0 : Sheet.panelInset)
+        Stage(state: state, saidLabel: saidLabel, gotLabel: subject.isAsk ? L("回答", "Answer") : StageLabel.got,
+              hint: hint, line: line, note: note, earlier: trial.earlier) {
+            said
+        } got: {
+            got
+        } button: {
+            button
+        } actions: {
+            if let shown = trial.shown {
+                if let mode = subject.ownMode { useAsExample(shown, mode) }
+                CopyResult(text: shown.answer.text)
+            }
+        }
         .modifier(LandingTarget(landing: landsHere, scrollID: SettingsLanding.rowScrollID))
         .background { if trial.isRunning { EscapeKey { self.trial.stop() }.accessibilityHidden(true) } }
         .onChange(of: trial.text) { _, text in
@@ -111,56 +118,7 @@ struct ModeStage: View {
         .onDisappear { self.trial.stop() }
     }
 
-    /// 4.5: before anything is tried the page shows the button alone, no sample sentence (the demo is the onboarding's and
-    /// History's); what's said and what's written appear with a trial, a text put in, or "Change a few words".
-    private var isCompact: Bool {
-        !opened && trial.isSample && trial.shown == nil && !trial.isRunning && trial.problem == nil
-    }
-
-    @ViewBuilder private var content: some View {
-        if isCompact {
-            // 4.6: links on the line under the pane's description, not a row of its own with a button (it floated).
-            HStack(spacing: Space.l) {
-                // 4.7: with no key only the key's link (a disabled Try it beside it read as a second, paler link).
-                if lacksKey {
-                    keyLink
-                } else {
-                    Button(L("试一下", "Try it")) { self.start() }
-                        .buttonStyle(SheetLinkButtonStyle())
-                        .fixedSize()
-                        .disabled(!canRun)
-                        .help(Self.help)
-                    Button(L("改几个字再试", "Change a few words")) {
-                        self.opened = true
-                        if self.subject.isDictate { self.types = true }
-                    }
-                    .buttonStyle(SheetLinkButtonStyle())
-                    .fixedSize()
-                }
-                Spacer(minLength: 0)
-            }
-            // Up to the description, the head's own spacing under it (the head ends `Space.l` lower).
-            .padding(.top, -(Space.l - Space.xs))
-        } else {
-            // 4.4: no panel of its own on a mode's page; what's said over what's written, close, as a block of the page. 4.5:
-            // the button under what's written, so the two sides stand together.
-            Stage(state: state, framed: false, saidLabel: saidLabel, gotLabel: subject.isAsk ? L("回答", "Answer") : StageLabel.got,
-                  hint: hint, line: line, note: note, earlier: trial.earlier, footLast: true) {
-                said
-            } got: {
-                got
-            } button: {
-                button
-            } actions: {
-                if let shown = trial.shown {
-                    if let mode = subject.ownMode { useAsExample(shown, mode) }
-                    CopyResult(text: shown.answer.text)
-                }
-            }
-        }
-    }
-
-    static var title: String { L("试用", "Try it out") }
+    static var title: String { L("在这里试试", "Try it here") }
 
     /// Search's "Try it here" (Dictate's).
     private var landsHere: SettingsLanding? {
@@ -173,7 +131,7 @@ struct ModeStage: View {
 
     private var saidLabel: String {
         switch subject {
-        case .ask: return L("问题", "What you ask")
+        case .ask: return L("你问的", "What you ask")
         case .edit: return StageLabel.selected
         case .dictate, .translate, .own: return StageLabel.said
         }
@@ -188,7 +146,6 @@ struct ModeStage: View {
                         .fill(Brand.selection)
                         .padding(.horizontal, -Space.xs)
                 }
-                .padding(.top, Space.s)
                 .padding(.bottom, Space.m)
         }
         if let struck, !types {
@@ -199,16 +156,12 @@ struct ModeStage: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .topLeading)
                     .contentShape(Rectangle())
-                    // Where the field's text stands, so nothing moves as it's clicked into.
-                    .padding(.vertical, Space.s)
             }
             .buttonStyle(.plain)
             .accessibilityLabel(Self.title)
             .accessibilityValue(trial.text)
         } else {
-            // 4.5: the field's fill reaches 8 pt past its text; this keeps it 4 pt under the label, off the label.
             StageField(text: $trial.text, label: Self.title, lines: TrialModel.fieldLines, takesFocus: types)
-                .padding(.vertical, Space.s)
         }
     }
 
@@ -233,7 +186,7 @@ struct ModeStage: View {
         } else if let sample = trial.sample {
             StageText(sample.got, isStale: !trial.isSample)
         } else {
-            Text(L("试用后，结果显示在这里。", "The result shows here."))
+            Text(L("试一下，结果会显示在这里。", "Try it, and the result shows here."))
                 .textStyle(.reading)
                 .foregroundStyle(Sheet.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -318,7 +271,7 @@ struct ModeStage: View {
     private var keyLink: some View {
         let provider = settings.polishProvider.displayName
         return Button { self.openProvider() } label: {
-            Text(L("\(provider) 还没有配置 API Key", "\(provider) has no API key yet"))
+            Text(L("\(provider) 还没有配置 API Key", "\(provider) has no API key yet") + " ›")
                 .lineLimit(2)
                 .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
@@ -329,7 +282,7 @@ struct ModeStage: View {
     /// Under a result: what ran, or that something changed since.
     private var line: String? {
         guard let shown = trial.shown else { return nil }
-        return isStale ? L("已修改，再试一次", "Changed. Try again") : Self.line(shown)
+        return isStale ? L("改过了，再试一次", "Changed since — try again") : Self.line(shown)
     }
 
     /// WO-205: what the capsule would say after a dictation.
@@ -352,7 +305,7 @@ struct ModeStage: View {
                 .accessibilityHint(refusal?.message ?? "")
         }
         .contentShape(Rectangle())
-        .help(refusal?.message ?? L("把原话和结果加为示例，可再修改", "Adds the original and this result as an example to edit"))
+        .help(refusal?.message ?? L("把这段原话和结果加为示例，你可以再修改", "Adds what was said and this result as an example, for you to correct"))
     }
 
     /// "gemini-3.1-flash-lite · 1.2 s · $0.0004": what ran, how long it took and what it cost where that's known, and what a
@@ -372,7 +325,7 @@ struct ModeStage: View {
         case .clipboard: parts.append(L("试用时没有剪贴板内容", "Tried without the clipboard"))
         case .nothing: break
         }
-        return parts.joined(separator: ListLine.itemSeparator)
+        return parts.joined(separator: " · ")
     }
 
     // MARK: Running it
@@ -668,7 +621,7 @@ final class TrialModel: ObservableObject {
     /// The last dictation as it was said, or the page's own sentence while there's none.
     static var lastDictation: String { TrySample.text(candidates, sample: UiLines.trialSampleRaw) }
 
-    static var useLastTitle: String { L("用上一次听写", "Use last dictation") }
+    static var useLastTitle: String { L("用上一次听写", "Use your last dictation") }
 
     /// What went in for it, which is what one would select and change.
     static var lastInsertion: String { TrySample.selection(candidates, sample: ModeSamples.edit.selected ?? "") }

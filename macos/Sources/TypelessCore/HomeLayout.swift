@@ -1,11 +1,11 @@
 import Foundation
 
-/// Home as 4.0 draws it (WO-218): Recent beside Activity, its four figures as plain rows (4.6), and the list of modes at
-/// the page's foot. The same as Windows (`HomeLayout`), with shared cases in `testdata/home-page-cases.json`.
+/// Home as 4.0 draws it (WO-218): Recent beside Activity and its four figures, the grid of weeks in that card, and the strip of
+/// modes at the page's foot. The same as Windows (`HomeLayout`), with shared cases in `testdata/home-page-cases.json`.
 public enum HomeLayout {
-    /// Between the page's sections, across and down (4.6.1: 24, sections without panels).
-    public static let gap: Double = 24
-    /// Activity's card beside Recent, whatever the page's width: two figures across.
+    /// Between the page's cards, across and down.
+    public static let gap: Double = 16
+    /// Activity's card beside Recent, whatever the page's width: 16 weeks and a line of figures.
     public static let activityWidth: Double = 340
     /// The narrowest page with the two beside each other; under it Activity stands under Recent, as wide as the page.
     public static let sideBySideFrom: Double = 720
@@ -30,24 +30,49 @@ public enum HomeLayout {
         return Columns(recent: width - gap - activityWidth, activity: activityWidth, sideBySide: true)
     }
 
-    // The stage
+    // The grid of weeks
 
-    /// The days the stage's bars draw, and the time saved over them counts (4.6: "Saved 9 h 7 min in the last 30 days").
-    public static let trendDays = 30
-}
+    /// The weekday names' column, the gap after it included.
+    public static let labelWidth: Double = 28
+    /// The least weeks shown, what the card beside Recent has room for, and the most.
+    public static let weeks = 16
+    public static let mostWeeks = 53
+    /// The largest a day's square gets: a wider card shows more weeks instead.
+    public static let mostSquare: Double = 16
+    /// Between two squares, as in `RowFit`.
+    public static var squareGap: Double { RowFit.activityGap }
 
-/// "Hold Fn and speak" (Home, the menu-bar panel): the sentence round the shortcut's keys, one plain space either side of
-/// them, CJK beside CJK too ("按住 右 Alt 说话": 4.5 dropped that one and the key ran into the word); the key's weight alone
-/// marks it (4.5: a gap of `Space.s` beside it read as a double space). The same as Windows (`HoldLine`).
-public enum HoldLine {
-    public static func parts(lead: String, keys: [String], tail: String) -> (lead: String, key: String, tail: String) {
-        let key = keys.joined(separator: " ")
-        return (lead + gap(lead.last, key.first), key, gap(key.last, tail.first) + tail)
+    /// How many weeks a grid `width` wide shows, and a day's square with which they fill it.
+    public static func activity(width: Double) -> (weeks: Int, square: Double) {
+        let room = max(0, width - labelWidth)
+        let fits = Int(((room + squareGap) / (mostSquare + squareGap)).rounded(.up))
+        let weeks = min(mostWeeks, max(Self.weeks, fits))
+        let square = (room - squareGap * Double(weeks - 1)) / Double(weeks)
+        return (weeks, max(4, min(mostSquare, square)))
     }
 
-    private static func gap(_ before: Character?, _ after: Character?) -> String {
-        guard let before, let after, !before.isWhitespace, !after.isWhitespace else { return "" }
-        return " "
+    // The strip of modes
+
+    public struct Strip: Equatable, Sendable {
+        /// How many cells a line has, and how wide each is.
+        public let perRow: Int
+        public let cell: Double
+
+        public init(perRow: Int, cell: Double) {
+            self.perRow = perRow
+            self.cell = cell
+        }
+    }
+
+    /// The strip for `modes` modes in a card `width` wide, where the longest name needs a cell of `need`: all in one line where
+    /// they fit, else the fewest lines of nearly the same length (seven in four and three), so none is out of sight.
+    public static func strip(width: Double, modes: Int, need: Double) -> Strip {
+        guard modes > 1, width > 0 else { return Strip(perRow: 1, cell: max(0, width)) }
+        let fits = need > 0 ? Int(min(Double(modes), (width / need).rounded(.down))) : modes
+        let most = max(2, fits)
+        let lines = (modes + most - 1) / most
+        let perRow = (modes + lines - 1) / lines
+        return Strip(perRow: perRow, cell: width / Double(perRow))
     }
 }
 

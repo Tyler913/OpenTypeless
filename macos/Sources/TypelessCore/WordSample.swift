@@ -39,16 +39,6 @@ public struct WordSample: Equatable, Sendable {
         return said.isEmpty ? example : WordSample(said: said.joined(separator: separator), got: got)
     }
 
-    /// The sample as one plain line (4.4, under Words' title): each heard form and its word, "story book → Storybook,
-    /// type list → Typeless"; the app's example as its two words. Windows: `WordSample.Line`.
-    public var line: String {
-        if said == Self.example.said { return L("克劳德 → Claude，get hub → GitHub", "cloud → Claude, get hub → GitHub") }
-        let heard = said.components(separatedBy: Self.separator)
-        let words = got.filter(\.isWord).map(\.text)
-        guard heard.count == words.count, got.count == 2 * words.count - 1 else { return said + " → " + got.map(\.text).joined() }
-        return zip(heard, words).map { "\($0) → \($1)" }.joined(separator: ListLine.itemSeparator)
-    }
-
     /// The app's own example, whose words are in the vocabulary a new user starts with.
     public static var example: WordSample {
         WordSample(said: L("让克劳德在 get hub 上开一个 PR", "ask cloud to open the pull request on get hub"),

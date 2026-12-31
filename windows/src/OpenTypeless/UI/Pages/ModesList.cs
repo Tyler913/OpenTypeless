@@ -103,14 +103,8 @@ internal sealed class ModesList : UserControl
             Margin = new Thickness(-Space.XS, 0, -Space.XS, 0),
         };
         AutomationProperties.SetName(_list, SettingsPage.Modes.Title());
-        // The chosen row on the sidebar's soft selection (round 10), not a card; per theme, so it follows a switch.
-        foreach (var theme in new[] { ElementTheme.Light, ElementTheme.Dark })
-        {
-            var themed = new ResourceDictionary();
-            foreach (var key in new[] { "ListViewItemBackgroundSelected", "ListViewItemBackgroundSelectedPointerOver", "ListViewItemBackgroundSelectedPressed" })
-                themed[key] = Brand.SelectionBrush(theme);
-            _list.Resources.ThemeDictionaries[theme.ToString()] = themed;
-        }
+        foreach (var key in new[] { "ListViewItemBackgroundSelected", "ListViewItemBackgroundSelectedPointerOver", "ListViewItemBackgroundSelectedPressed" })
+            _list.Resources[key] = Sheet.PanelBrush;
         _list.SelectionChanged += OnSelectionChanged;
         _list.PreviewKeyDown += OnKey;
         _list.PreviewKeyUp += (_, _) => _byArrow = false;
@@ -228,7 +222,7 @@ internal sealed class ModesList : UserControl
     /// <summary>"Your modes · 3 / 6", no choice and no stop for the keyboard.</summary>
     private ListViewItem Heading()
     {
-        var name = Ui.Text(L("自定义模式", "Custom modes"), TextRole.SectionLabel, Sheet.SecondaryBrush);
+        var name = Ui.Text(L("你的模式", "Your modes"), TextRole.SectionLabel, Sheet.SecondaryBrush);
         // A new one each time: the last is still the old heading's child, though its Parent is null once that's out of the list.
         _count = Ui.Text(_count.Text, TextRole.Detail, Sheet.SecondaryBrush);
         name.VerticalAlignment = _count.VerticalAlignment = VerticalAlignment.Bottom;
@@ -337,7 +331,7 @@ internal sealed class ModesList : UserControl
         var off = entry.Key == NewKey && entry.IsOff;
         row.Item.IsEnabled = !off;
         row.Item.Opacity = off ? 0.55 : 1;
-        string[] tip = [entry.End.Length > 0 && entry.End != row.End.Text ? entry.Name + ListLine.ItemSeparator + entry.End : entry.Name, .. new[] { entry.Line, entry.Tip }.OfType<string>()];
+        string[] tip = [entry.End.Length > 0 && entry.End != row.End.Text ? $"{entry.Name} · {entry.End}" : entry.Name, .. new[] { entry.Line, entry.Tip }.OfType<string>()];
         ToolTipService.SetToolTip(row.Item, tip.Length > 1 ? string.Join("\n", tip) : null);
         AutomationProperties.SetName(row.Item, entry.End.Length > 0 ? $"{entry.Name}, {entry.End}" : entry.Name);
         AutomationProperties.SetHelpText(row.Item, entry.Line ?? "");

@@ -15,7 +15,6 @@ import Testing
         let learned: [Word]
         let said: String?
         let got: String?
-        let line: String?
     }
 
     struct Marked: Decodable {
@@ -46,7 +45,6 @@ import Testing
             if let said = item.said, let got = item.got {
                 #expect(sample.said == said, "\(item.name)")
                 #expect(Self.written(sample.got) == got, "\(item.name)")
-                if let line = item.line { #expect(sample.line == line, "\(item.name)") }
             } else {
                 #expect(sample == WordSample.example, "\(item.name)")
                 #expect(sample.got.filter(\.isWord).map(\.text) == ["Claude", "GitHub"], "\(item.name)")

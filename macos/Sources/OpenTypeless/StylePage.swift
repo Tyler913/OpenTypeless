@@ -8,8 +8,8 @@ import UniformTypeIdentifiers
 
 // MARK: - Style
 
-/// The place Words (4.0, WO-218): the vocabulary and the snippets on the left and You on the right (`SheetPairs`); 4.6: the
-/// sample line under the title is the add field's prompt. Where there's no room for two halves, Words and You are its tabs, a page each
+/// The place Words (4.0, WO-218): on the stage what its words put right, under it the vocabulary and the snippets on the left
+/// and You on the right (`SheetPairs`). Where there's no room for two halves, Words and You are its tabs, a page each
 /// (WO-217), and this draws the one chosen. As Windows' `StylePage`.
 struct StylePage: View {
     enum Part { case words, style }
@@ -58,17 +58,16 @@ struct StylePage: View {
         GeometryReader { outer in
             let wide = Self.isWide(outer.size.width)
             PageScaffold(page: part == .words ? .words : .you) {
+                if wide || part == .words { WordStage(sample: WordSample.of(rows.rows)) }
                 // Words keeps its place as You comes beside it or goes: what's being typed there (a snippet, a word) stays.
                 SheetPairs(second: Self.youWidth) {
                     if wide || part == .words { words(most: Self.listMost(outer.size.height)) }
                     if wide {
-                        CardSection(title: L("个人", "Personal"), fills: true) { YouCard(settings: settings) }
+                        CardSection(title: L("你", "You"), fills: true) { YouCard(settings: settings) }
                     } else if part == .style {
                         SheetPanel { YouCard(settings: settings) }
                     }
                 }
-                // 4.6.1: no panels on Words; each section is its label over its rows, 24 apart.
-                .environment(\.bareSections, true)
             }
         }
         .undoFootKeys(undo)
@@ -105,7 +104,6 @@ struct StylePage: View {
                         help: L("用逗号或换行分隔，比如人名、产品名、项目名。支持的语音模型会把它们当作拼写提示，整理时也会按这里的写法纠正识别错误。写成「TypeList → Typeless」，以后识别出左边的词就一律换成右边的写法。",
                                 "Comma- or line-separated: names, products, projects. Speech-to-text models that take them get these as spelling hints, and clean-up uses these spellings to fix recognition errors. Write “TypeList → Typeless” to always replace what was heard with your spelling.") + "\n\n"
                             + StarredWordsText.help,
-                        // Round 10: no "?"; the help is the label's tooltip.
                         accessory: AnyView(transferLinks)) {
                 VocabularyList(settings: settings, undo: undo, made: made, maxHeight: most)
                 CardDivider()
@@ -115,14 +113,22 @@ struct StylePage: View {
         }
     }
 
-    /// The two ways spelling is picked up besides the list (WO-179): a row each, the switch at the row's end (4.3: side by
-    /// side, the first switch stood mid-line).
+    /// The two ways spelling is picked up besides the list (WO-179), on one line under it, or a row each where they don't fit.
     private var spellingRows: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            CardRow(title: L("从修改中学习", "Learn from corrections"), help: Self.learnHelp, isOn: $settings.learnFromEdits)
-            CardDivider()
-            CardRow(title: L("参考光标附近的文字拼写名字", "Use text around the cursor to spell names"), help: Self.contextHelp,
-                    isOn: $settings.useCursorContext)
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: Space.l) {
+                SpellingSwitch(title: L("从我的修改中学习", "Learn from my corrections"), help: Self.learnHelp, isOn: $settings.learnFromEdits)
+                Spacer(minLength: 0)
+                SpellingSwitch(title: L("参考光标附近的文字拼写名字", "Use text around the cursor to spell names"),
+                               shown: L("参考光标附近的文字", "Use text around the cursor"), help: Self.contextHelp,
+                               isOn: $settings.useCursorContext)
+            }
+            VStack(alignment: .leading, spacing: 0) {
+                CardRow(title: L("从我的修改中学习", "Learn from my corrections"), help: Self.learnHelp, isOn: $settings.learnFromEdits)
+                CardDivider()
+                CardRow(title: L("参考光标附近的文字拼写名字", "Use text around the cursor to spell names"), help: Self.contextHelp,
+                        isOn: $settings.useCursorContext)
+            }
         }
     }
 
@@ -259,8 +265,8 @@ struct StylePage: View {
             }
             if snippets.known > 0 { parts.append(L("已经有的快捷短语：\(snippets.known)", "Already in your snippets: \(snippets.known)")) }
             if snippets.conflicting > 0 {
-                parts.append(L("已有相同触发词的快捷短语，保留现有的，未导入：\(snippets.conflicting)",
-                               "Left out, an existing snippet has the same trigger (it's kept): \(snippets.conflicting)"))
+                parts.append(L("触发词和你已有的快捷短语相同，保留你的，没有导入：\(snippets.conflicting)",
+                               "Left out, a snippet of yours has the same trigger (yours is kept): \(snippets.conflicting)"))
             }
             if snippets.tooLong > 0 {
                 let trigger = SnippetExpander.maxTriggerLength, text = SnippetExpander.maxExpansionLength
@@ -314,8 +320,8 @@ struct StylePage: View {
             parts.append(L("词汇表最多 \(limit) 个词，另有 \(plan.overLimit) 个没有导入。", "The vocabulary holds up to \(limit) terms, so \(plan.overLimit) more are left out."))
         }
         if plan.sameHeard > 0 {
-            parts.append(L("同一个听到的说法已有纠正，保留现有的，未导入：\(plan.sameHeard)",
-                           "Left out, the same heard form is already corrected (the existing one is kept): \(plan.sameHeard)"))
+            parts.append(L("同一个听到的说法已经有纠正，保留你的，没有导入：\(plan.sameHeard)",
+                           "Left out, the same heard form is already corrected (yours is kept): \(plan.sameHeard)"))
         }
         if plan.known == 1 {
             parts.append(L("另有 1 个已经在词汇表里。", "1 more is already in your vocabulary."))
@@ -334,7 +340,7 @@ extension View {
             .textStyle(.body)
             .padding(.horizontal, Space.s)
             .frame(height: Sheet.controlHeight)
-            .background(ControlSurface())
+            .background(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).fill(Sheet.controlFill))
     }
 }
 
@@ -345,7 +351,7 @@ extension View {
 /// belongs to. As `paper` (round 9 §4.6, the clean-up preferences), it has no field of its own: the card is the sheet,
 /// the text in the reading size, with no fill, edge or ring; the caret shows the focus, as on a page of Notes. On a quiet
 /// sheet (round 11), which has no card to be the paper, every one is a field on the sheet's control fill, with the
-/// control's corners and its 1 px `panelBorder` at rest; the ink ring and halo while it has the focus.
+/// control's corners and no edge at rest; the ink ring and halo while it has the focus.
 struct NoteEditor: View {
     @Binding var text: String
     let placeholder: String
@@ -383,9 +389,7 @@ struct NoteEditor: View {
         let paper = self.paper && !onSheet
         let stageFill = Brand.ink.opacity(hovering || focused ? 0.05 : 0)
         let fill = onStage ? stageFill : onSheet ? Sheet.controlFill : paper ? Color.clear : Color(nsColor: .textBackgroundColor)
-        // On a sheet the control's own hairline, as `ControlSurface` (the one-line fields beside it have it).
-        // On the stage none at rest, even on a sheet (4.6: a mode's instruction was framed twice, inside its panel's hairline).
-        let rest = onStage || paper ? Color.clear : onSheet ? Sheet.panelBorder : Color.primary.opacity(0.10)
+        let rest = onSheet || onStage || paper ? Color.clear : Color.primary.opacity(0.10)
         let style: TextStyle = paper || onStage ? .reading : .body
         let inset: CGFloat = paper ? 0 : Space.s
         editor
@@ -431,33 +435,40 @@ struct NoteEditor: View {
     }
 }
 
-/// Examples of clean-up preferences under the field, in one Add an Example menu (4.3: was a row of chips): picking one adds
-/// its line to the text (on a line of its own after what's there). One already in the text isn't offered. The same as
-/// Windows' `InstructionExamples`.
+/// Examples of clean-up preferences under the field, as chips: clicking one adds its line to the text (on a line of its
+/// own after what's there). One already in the text isn't offered. The same as Windows' `InstructionExamples`.
 struct InstructionExamples: View {
     @Binding var text: String
 
     /// The examples, in the app's language: the clean-up model reads them as they're written.
     static var examples: [String] {
         [L("不要使用列表", "Never use bullet lists"),
-         L("保留口语语气", "Keep a casual tone"),
+         L("保留我的口语语气", "Keep my casual tone"),
          L("英文术语保持小写", "Keep technical terms lowercase")]
     }
 
     var body: some View {
         let offered = Self.examples.filter { !text.contains($0) }
         if !offered.isEmpty {
-            Menu {
+            ChipFlow {
                 ForEach(offered, id: \.self) { example in
-                    Button(example) { add(example) }
+                    Button { add(example) } label: {
+                        HStack(spacing: Space.xs) {
+                            Image(systemName: "plus")
+                                .font(.icon(IconSize.small, weight: .semibold))
+                                .foregroundStyle(.secondary)
+                            Text(example).textStyle(.body).lineLimit(1)
+                        }
+                        .padding(.horizontal, Space.m)
+                        .frame(height: StyleChipMetrics.height)
+                        // The sheet's control fill (round 11), as its buttons and fields.
+                        .background(Capsule().fill(Sheet.controlFill))
+                        .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(L("添加「\(example)」", "Add “\(example)”"))
                 }
-            } label: {
-                Text(L("添加示例", "Add an example"))
             }
-            .menuStyle(.button)
-            .buttonStyle(SheetLinkButtonStyle(glyph: "chevron.down"))
-            .menuIndicator(.hidden)
-            .fixedSize()
         }
     }
 
@@ -655,7 +666,7 @@ private struct VocabularyList: View {
     /// many the vocabulary doesn't hold, so nothing uses them.
     private func lineUnder(_ rows: [WordList.Row], shown: [WordList.Row], notInUse: Int) -> String? {
         if rows.isEmpty, WordList.query(entry).isEmpty {
-            return L("添加的词和从修改中学到的词都列在这里。", "Added words and words learned from corrections are listed here.")
+            return L("你添加的词，以及从你的修改里学到的词，都会列在这里。", "The words you add, and those learned from your corrections, are listed here.")
         }
         if shown.isEmpty { return Self.nothing(in: rows, query: entry) }
         return notInUse == 0 ? nil : L("\(notInUse) 个没有在用", "\(notInUse) not in use")
@@ -670,13 +681,15 @@ private struct VocabularyList: View {
         return L("没有匹配的词。按回车添加“\(typed)”", "No match. Return adds “\(typed)”")
     }
 
-    /// The field across the row, as the page's other fields (round 10: was a grey bar with a +): the control fill inside
-    /// its 1 px edge, no icon, an accent ring while it has the focus.
+    /// The field across the row, on the sheet's control fill: a + and the text, an accent ring while it has the focus.
     private var addField: some View {
         let shape = RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous)
-        // 4.6: the example that stood alone under the title is here, where a replacement is typed.
-        let prompt = L("添加或查找词，比如 get hub → GitHub", "Add or find a word, e.g. get hub → GitHub")
+        let prompt = L("添加或查找词…", "Add or find a word…")
         return HStack(spacing: Space.s) {
+            Image(systemName: "plus")
+                .font(.icon(IconSize.small, weight: .semibold))
+                .foregroundStyle(Sheet.secondary)
+                .accessibilityHidden(true)
             TextField("", text: $entry)
                 .fieldPrompt(prompt, isEmpty: entry.isEmpty, isLabel: true)
                 .textFieldStyle(.plain)
@@ -690,9 +703,9 @@ private struct VocabularyList: View {
                     if entry.contains(where: Self.isSeparator) { addTyped() }
                 }
         }
-        .padding(.horizontal, Space.s)
+        .padding(.horizontal, Space.m)
         .frame(maxWidth: .infinity, minHeight: Sheet.controlHeight, alignment: .leading)
-        .background(ControlSurface())
+        .background(shape.fill(Sheet.controlFill))
         .overlay(shape.strokeBorder(Sheet.accent.opacity(fieldFocused ? 0.6 : 0), lineWidth: 1))
         .contentShape(shape)
         .onTapGesture { fieldFocused = true }
@@ -820,7 +833,7 @@ enum StarredWordsText {
     static func name(_ word: String) -> String { L("总要写对“\(word)”", "Always get “\(word)” right") }
 
     /// The star's tooltip.
-    static var starred: String { L("总要写对：已开启，点按关闭", "Always get this right: on. Click to turn it off") }
+    static var starred: String { L("总要写对这个词：已开启。点一下关闭", "Always get this right: on. Click to turn it off") }
 
     /// Under the menu's item, when every star is taken.
     static var full: String {
@@ -1034,7 +1047,7 @@ private struct WordRow: View, Equatable {
             }
         }
         if parts.isEmpty { return row.isStarred ? L("总要写对", "always right") : nil }
-        return parts.joined(separator: ListLine.itemSeparator)
+        return parts.joined(separator: " · ")
     }
 
     /// "Dec 10", with the year when it isn't this one's.
@@ -1065,7 +1078,7 @@ private struct SnippetSection: View {
 
     var body: some View {
         CardSection(title: L("快捷短语", "Snippets"),
-                    help: L("说出触发词时，插入写好的内容，一字不改，句子中间也可以。触发词会作为词汇提示交给语音识别和整理，以便原样保留。最好选平时不会说的说法，避免误替换。",
+                    help: L("说出触发词，插入时会换成你写好的内容，一字不改，句子中间说也行。触发词会作为词汇提示交给语音识别和整理，让它原样保留。最好选一个平时不会说的说法，免得误替换。",
                             "Say a trigger and the text you wrote goes in instead, word for word, even mid-sentence. Triggers go to speech-to-text and clean-up as vocabulary, so they come through intact. Pick a phrase you wouldn't otherwise say, so it isn't replaced by accident."),
                     accessory: AnyView(addLink), fills: true) {
             rows
@@ -1083,15 +1096,10 @@ private struct SnippetSection: View {
 
     @ViewBuilder private var rows: some View {
         if settings.snippets.isEmpty, !addingNew {
-            // One line (4.6.1): the example is its tooltip, so the page keeps one "e.g." (the add field's).
-            // Round 10: quiet, in the detail size, so it doesn't read as a snippet.
-            Text(L("还没有快捷短语", "No snippets yet"))
-                .textStyle(.detail)
-                .foregroundStyle(Sheet.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.vertical, RowMetrics.sheetVerticalPadding)
-                .frame(maxWidth: .infinity, minHeight: WordRow.height, alignment: .leading)
-                .help(L("例如：说「我的邮箱」，插入 name@example.com", "For example, say “my email” to insert name@example.com"))
+            CardRow(title: L("还没有快捷短语", "No snippets yet"),
+                    subtitle: L("例如：说「我的邮箱」，插入 name@example.com", "For example, say “my email” to insert name@example.com")) {
+                EmptyView()
+            }
         }
         // WO-51: the snippets in a list that scrolls inside the panel past a few rows, with room for one open editor and
         // a search field over it once there are enough.
@@ -1143,7 +1151,7 @@ private struct SnippetRow: View {
                 .truncationMode(.middle)
                 .padding(.horizontal, Space.m)
                 .frame(height: Space.xl)
-                .background(ControlSurface(radius: Radius.tile))
+                .background(Capsule().fill(Sheet.controlFill))
                 .layoutPriority(1)
             Text(Self.previewText(snippet.expansion))
                 .textStyle(.body)
@@ -1316,7 +1324,7 @@ private struct SnippetEditor: View {
         .rowPadding(.vertical, Space.m) // as Windows (WO-27)
     }
 
-    private static var triggerTitle: String { L("触发词", "Trigger") }
+    private static var triggerTitle: String { L("当我说", "When I say") }
 
     /// A field's name over it (WO-180).
     private func fieldLabel(_ title: String) -> some View {
@@ -1424,18 +1432,77 @@ private struct SnippetVariablesList: View {
 
 // MARK: - The page's own parts (4.0)
 
-/// A panel with no label over it: a section's look (`CardSection`), for a page whose tab says what it is. With
-/// `bareSections` (Words, 4.6.1) only its rows.
-struct SheetPanel<Content: View>: View {
-    @ViewBuilder var content: Content
-    @Environment(\.bareSections) private var bare
+/// Words' stage: how words of the list are heard, and what's written for them, each underlined (`WordSample`).
+private struct WordStage: View {
+    let sample: WordSample
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) { content }
-            .padding(.horizontal, bare ? 0 : Sheet.panelInset)
-            .padding(.vertical, bare ? 0 : Space.xs)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background { if !bare { CardSurface() } }
+        Stage(saidLabel: L("听到", "Heard"), gotLabel: L("写成", "Written")) {
+            StageSaid(sample.said)
+        } got: {
+            Text(written)
+                .textStyle(.stage)
+                .foregroundStyle(Sheet.primary)
+                .textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var written: AttributedString {
+        var styled = AttributedString()
+        for run in sample.got {
+            var piece = AttributedString(run.text)
+            if run.isWord {
+                piece[AttributeScopes.SwiftUIAttributes.UnderlineStyleAttribute.self] =
+                    Text.LineStyle(pattern: .solid, color: Brand.caret.opacity(0.55))
+            }
+            styled.append(piece)
+        }
+        return styled
     }
 }
 
+/// A panel with no label over it: a section's look (`CardSection`), for a page whose tab says what it is.
+struct SheetPanel<Content: View>: View {
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) { content }
+            .padding(.horizontal, Sheet.panelInset)
+            .padding(.vertical, Space.xs)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background { CardSurface() }
+    }
+}
+
+/// A switch right after its words, two of them on a line under the vocabulary. `title` is what search and VoiceOver call it,
+/// `shown` a shorter name for the line.
+private struct SpellingSwitch: View {
+    let title: String
+    var shown: String? = nil
+    let help: String
+    @Binding var isOn: Bool
+    @Environment(\.settingsLanding) private var landing
+    @Environment(\.landingSection) private var section
+    @State private var hovering = false
+
+    private var landsHere: Bool { landing?.anchor.row == title && landing?.anchor.section == section }
+
+    var body: some View {
+        let words = shown ?? title
+        HStack(spacing: Space.s) {
+            Text(words)
+                .textStyle(.rowTitle)
+                .foregroundStyle(Sheet.primary)
+                .lineLimit(1)
+                .fixedSize()
+                .fitProbe(words, .rowTitle)
+            HelpTip(text: help, topic: title, revealed: hovering)
+            RowSwitch(title: title, isOn: $isOn)
+        }
+        .frame(minHeight: RowMetrics.sheetMinHeight)
+        .contentShape(Rectangle())
+        .onHover { self.hovering = $0 }
+        .modifier(LandingTarget(landing: landsHere ? landing : nil, scrollID: SettingsLanding.rowScrollID))
+    }
+}

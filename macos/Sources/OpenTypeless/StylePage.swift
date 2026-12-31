@@ -8,8 +8,8 @@ import UniformTypeIdentifiers
 
 // MARK: - Style
 
-/// The place Words (4.0, WO-218): the vocabulary and the snippets on the left and You on the right (`SheetPairs`); 4.6: the
-/// sample line under the title is the add field's prompt. Where there's no room for two halves, Words and You are its tabs, a page each
+/// The place Words (4.0, WO-218): on the stage what its words put right, under it the vocabulary and the snippets on the left
+/// and You on the right (`SheetPairs`). Where there's no room for two halves, Words and You are its tabs, a page each
 /// (WO-217), and this draws the one chosen. As Windows' `StylePage`.
 struct StylePage: View {
     enum Part { case words, style }
@@ -58,6 +58,7 @@ struct StylePage: View {
         GeometryReader { outer in
             let wide = Self.isWide(outer.size.width)
             PageScaffold(page: part == .words ? .words : .you) {
+                if wide || part == .words { WordStage(sample: WordSample.of(rows.rows)) }
                 // Words keeps its place as You comes beside it or goes: what's being typed there (a snippet, a word) stays.
                 SheetPairs(second: Self.youWidth) {
                     if wide || part == .words { words(most: Self.listMost(outer.size.height)) }
@@ -67,8 +68,6 @@ struct StylePage: View {
                         SheetPanel { YouCard(settings: settings) }
                     }
                 }
-                // 4.6.1: no panels on Words; each section is its label over its rows, 24 apart.
-                .environment(\.bareSections, true)
             }
         }
         .undoFootKeys(undo)
@@ -385,8 +384,7 @@ struct NoteEditor: View {
         let stageFill = Brand.ink.opacity(hovering || focused ? 0.05 : 0)
         let fill = onStage ? stageFill : onSheet ? Sheet.controlFill : paper ? Color.clear : Color(nsColor: .textBackgroundColor)
         // On a sheet the control's own hairline, as `ControlSurface` (the one-line fields beside it have it).
-        // On the stage none at rest, even on a sheet (4.6: a mode's instruction was framed twice, inside its panel's hairline).
-        let rest = onStage || paper ? Color.clear : onSheet ? Sheet.panelBorder : Color.primary.opacity(0.10)
+        let rest = onSheet ? Sheet.panelBorder : onStage || paper ? Color.clear : Color.primary.opacity(0.10)
         let style: TextStyle = paper || onStage ? .reading : .body
         let inset: CGFloat = paper ? 0 : Space.s
         editor
@@ -674,8 +672,7 @@ private struct VocabularyList: View {
     /// The field across the row, on the sheet's control fill: a + and the text, an accent ring while it has the focus.
     private var addField: some View {
         let shape = RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous)
-        // 4.6: the example that stood alone under the title is here, where a replacement is typed.
-        let prompt = L("添加或查找词，比如 get hub → GitHub", "Add or find a word, e.g. get hub → GitHub")
+        let prompt = L("添加或查找词…", "Add or find a word…")
         return HStack(spacing: Space.s) {
             Image(systemName: "plus")
                 .font(.icon(IconSize.small, weight: .semibold))
@@ -1087,11 +1084,10 @@ private struct SnippetSection: View {
 
     @ViewBuilder private var rows: some View {
         if settings.snippets.isEmpty, !addingNew {
-            // One line (4.6.1): the example is its tooltip, so the page keeps one "e.g." (the add field's).
-            CardRow(title: L("还没有快捷短语", "No snippets yet")) {
+            CardRow(title: L("还没有快捷短语", "No snippets yet"),
+                    subtitle: L("例如：说「我的邮箱」，插入 name@example.com", "For example, say “my email” to insert name@example.com")) {
                 EmptyView()
             }
-            .help(L("例如：说「我的邮箱」，插入 name@example.com", "For example, say “my email” to insert name@example.com"))
         }
         // WO-51: the snippets in a list that scrolls inside the panel past a few rows, with room for one open editor and
         // a search field over it once there are enough.
@@ -1424,18 +1420,32 @@ private struct SnippetVariablesList: View {
 
 // MARK: - The page's own parts (4.0)
 
-/// A panel with no label over it: a section's look (`CardSection`), for a page whose tab says what it is. With
-/// `bareSections` (Words, 4.6.1) only its rows.
+/// Words' example under the title (4.4: one plain secondary line, not a stage panel): how words of the list are heard and
+/// what's written for them, "get hub → GitHub" (`WordSample.line`). Windows: `WordsStage`.
+private struct WordStage: View {
+    let sample: WordSample
+
+    var body: some View {
+        Text(sample.line)
+            .textStyle(.body)
+            .foregroundStyle(Sheet.secondary)
+            .lineLimit(1)
+            .truncationMode(.tail)
+            .textSelection(.enabled)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// A panel with no label over it: a section's look (`CardSection`), for a page whose tab says what it is.
 struct SheetPanel<Content: View>: View {
     @ViewBuilder var content: Content
-    @Environment(\.bareSections) private var bare
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) { content }
-            .padding(.horizontal, bare ? 0 : Sheet.panelInset)
-            .padding(.vertical, bare ? 0 : Space.xs)
+            .padding(.horizontal, Sheet.panelInset)
+            .padding(.vertical, Space.xs)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background { if !bare { CardSurface() } }
+            .background { CardSurface() }
     }
 }
 

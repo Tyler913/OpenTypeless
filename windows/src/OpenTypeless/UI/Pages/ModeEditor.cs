@@ -97,7 +97,7 @@ internal sealed class ModeEditor : UserControl
         _name = new TextBox
         {
             Text = draft?.Name ?? mode.Name,
-            FontSize = Ui.SizeOf(TextRole.PageTitle),
+            FontSize = Ui.SizeOf(TextRole.Title2),
             FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
             Foreground = Sheet.PrimaryBrush,
             BorderThickness = new Thickness(0),

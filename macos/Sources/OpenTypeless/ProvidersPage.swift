@@ -256,6 +256,11 @@ extension ProviderGroup {
     }
 }
 
+private enum ProviderRowMetrics {
+    /// A provider's mark in its row (round 11: a row of the sheet, not round 9's 40 pt card header).
+    static let markSide: CGFloat = 28
+}
+
 /// A provider set up (round 11 §4): a sheet's row that opens and closes as a whole, its mark, its name, what it's used
 /// for under it, where it stands at its end and the fold's chevron; open, its key, its address and
 /// a row of actions (where to get a key, the test's result, Remove, Test) set in under it as a fold's rows are.
@@ -294,7 +299,7 @@ private struct ProviderRow: View {
         VStack(alignment: .leading, spacing: 0) {
             Button { withAnimation(Motion.reduced ? nil : Motion.quick) { expanded.toggle() } } label: {
                 HStack(spacing: Space.m) {
-                    // 4.6: text-only rows, no column of marks (brand logos beside glyphs read as a web list).
+                    ProviderMark.view(id, size: ProviderRowMetrics.markSide)
                     // 4.4: the name alone, one line; what it's used for is the tooltip (the steps at the page's top name it).
                     Text(id.displayName).textStyle(.body).foregroundStyle(Sheet.primary)
                     Spacer(minLength: Space.l)
@@ -348,8 +353,7 @@ private struct ProviderRow: View {
     @ViewBuilder private var status: some View {
         if !settings.isConfigured(id) {
             if id == .openrouter, settings.apiKey(for: id).isEmpty, !settings.addedProviders.contains(id.rawValue) {
-                // 4.6: plain secondary text, no ☆ badge.
-                SheetStatus(text: L("推荐", "Recommended"), symbol: nil)
+                SheetStatus(text: L("推荐", "Recommended"), symbol: "star")
             } else if id.requiresKey, settings.isInUse(id) {
                 TintedStatus(text: L("去填写", "Add key"), symbol: "exclamationmark.triangle.fill", color: Brand.warning)
             } else if id.requiresKey {
@@ -619,7 +623,8 @@ private struct ProviderRow: View {
 }
 
 /// A provider just removed (WO-71), in its row's place for `PendingRemovals.undoWindow` (10 s): the app's one Undo look
-/// (`UndoNote`, WO-78), "Removed “OpenRouter” · Undo" (4.6: the rows have no marks' column). Undo brings the provider back with its key and address (nothing saved had changed); then it goes. Windows
+/// (`UndoNote`, WO-78), "Removed “OpenRouter” · Undo", the arrow in the marks' column so the message starts where the
+/// names do. Undo brings the provider back with its key and address (nothing saved had changed); then it goes. Windows
 /// draws the same.
 private struct RemovedProviderRow: View {
     let id: ProviderID
@@ -629,7 +634,7 @@ private struct RemovedProviderRow: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            UndoNote(message: Self.text(id), undo: undo)
+            UndoNote(message: Self.text(id), iconWidth: ProviderRowMetrics.markSide, iconGap: Space.m, undo: undo)
             Spacer(minLength: Space.l)
         }
         .padding(.vertical, Space.s)
@@ -666,6 +671,7 @@ private struct OnDeviceRow: View {
 
     var body: some View {
         HStack(spacing: Space.m) {
+            GlyphMark(symbol: "laptopcomputer", size: ProviderRowMetrics.markSide)
             // 4.4: a line only while speech to text uses it; what it is otherwise is the tooltip.
             VStack(alignment: .leading, spacing: 0) {
                 Text(L("设备端", "On-device")).textStyle(.body).foregroundStyle(Sheet.primary)
@@ -683,18 +689,16 @@ private struct OnDeviceRow: View {
                                                    row: ModelsPage.whereTitle))
             } label: {
                 // The chevron in the box the rows' chevrons have, so it stands in their column (WO-193); the box is the gap too.
-                // 4.7: grey like the other rows' values (was the link blue).
                 HStack(spacing: 0) {
-                    Text(L("语音转文字", "Speech to text")).textStyle(.detail)
+                    Text(L("语音转文字", "Speech to text"))
                     Image(systemName: "chevron.right")
                         .font(.icon(IconSize.small, weight: .semibold))
+                        .imageScale(.small)
                         .frame(width: IconSize.medium, height: IconSize.medium)
                         .accessibilityHidden(true)
                 }
-                .foregroundStyle(Sheet.secondary)
-                .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(SheetLinkButtonStyle(style: .body))
             .accessibilityLabel(L("语音转文字", "Speech to text"))
             .help(ModelsPage.whereTitle)
         }
@@ -718,6 +722,8 @@ private struct MoreProvidersRow: View {
     var body: some View {
         Button { withAnimation(Motion.reduced ? nil : Motion.quick) { self.isOpen.toggle() } } label: {
             HStack(spacing: Space.m) {
+                // 4.5: a "+" in the marks' column, drawn as the providers' glyph marks (On-device's laptop).
+                GlyphMark(symbol: "plus", size: ProviderRowMetrics.markSide).accessibilityHidden(true)
                 Text(L("添加服务商", "Add provider")).textStyle(.body).foregroundStyle(Sheet.primary)
                     .lineLimit(1).fixedSize()
                 Spacer(minLength: Space.l)
@@ -752,6 +758,7 @@ private struct AddProviderRow: View {
     var body: some View {
         Button(action: add) {
             HStack(spacing: Space.m) {
+                ProviderMark.view(id, size: ProviderRowMetrics.markSide)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(id.displayName).textStyle(.body).foregroundStyle(Sheet.primary)
                     Text(Self.line(id)).textStyle(.detail).foregroundStyle(Sheet.secondary)

@@ -191,9 +191,6 @@ enum Sheet {
     /// An "off" switch: a neutral track and knob.
     static let switchOff = Color.dynamic(light: 0xDCDCD9, dark: 0x3A3A3A) // token: sheet.switchOff
     static let switchOffKnob = Color.dynamic(light: 0xFFFFFF, dark: 0x9A9A9A) // token: sheet.switchOffKnob
-    /// A segmented control (4.6): a neutral track, the chosen segment a raised neutral fill, as AppKit's (was the accent).
-    static let segmentTrack = Color.dynamic(light: 0xE9E9E7, dark: 0x2A2A2A) // token: sheet.segmentTrack
-    static let segmentThumb = Color.dynamic(light: 0xFFFFFF, dark: 0x4A4A4A) // token: sheet.segmentThumb
 
     /// The page's column: centred, at most this wide, `padding` in from the detail area's sides.
     static let columnMax: CGFloat = 960 // metric: sheet.columnMax
@@ -208,9 +205,9 @@ enum Sheet {
     /// The most a two-column page's taller column may be of its shorter at the size the window opens at (WO-101,
     /// check_snapshots.py's layout check). As Windows.
     static let columnRatioMax: CGFloat = 2.5
-    /// The title: 12 under the toolbar, 12 above the first section (4.6: was 24). Sections are 24 apart in a column (`Space.xl`).
+    /// The title: 8 under the toolbar, 28 above the first section. Sections are 24 apart in a column (`Space.xl`).
     static let titleTop: CGFloat = 12 // metric: sheet.titleTop
-    static let titleBottom: CGFloat = 12 // metric: sheet.titleBottom
+    static let titleBottom: CGFloat = 24 // metric: sheet.titleBottom
     /// Between a section's label and its first row's hairline.
     static let labelGap: CGFloat = 8 // metric: sheet.labelGap
     /// How far a folded group's rows are set in (`FoldRow`).
@@ -278,7 +275,7 @@ enum TextStyle {
     case reading
     /// 17 pt with 8 pt between lines: what you get, on the stage (4.0, `Stage`), the largest running text in the app.
     case stage
-    /// 17 pt semibold, tight: a page's plain title on its sheet (4.6: was 22, 28 before 4.3; Windows 17 px).
+    /// 22 pt semibold, tight: a page's plain title on its sheet (4.3: was 28, a web dashboard's size; Windows 22 px).
     case pageTitle
     /// 14 pt: a row's title on a settings page (3.0; Windows' `RowTitle`, 14 px), a step over `body` so a page of
     /// settings reads without leaning in.
@@ -300,7 +297,7 @@ enum TextStyle {
         case .caption: return 11 // metric: text.caption
         case .reading: return 15 // metric: text.reading
         case .stage: return 17 // metric: text.stage
-        case .pageTitle: return 17 // metric: text.pageTitle
+        case .pageTitle: return 22 // metric: text.pageTitle
         case .rowTitle: return 14 // metric: text.rowTitle
         case .sectionLabel: return 13 // metric: text.sectionLabel
         case .detail: return 12 // metric: text.detail
@@ -692,19 +689,6 @@ private struct SheetSingleColumnKey: EnvironmentKey {
     static let defaultValue = false
 }
 
-extension EnvironmentValues {
-    /// True on a page whose sections have no panel (4.6.1: Words): a `CardSection` on a sheet is its label over its rows,
-    /// the rows on the label's edge, with no fill or hairline round them. Off everywhere else.
-    var bareSections: Bool {
-        get { self[BareSectionsKey.self] }
-        set { self[BareSectionsKey.self] = newValue }
-    }
-}
-
-private struct BareSectionsKey: EnvironmentKey {
-    static let defaultValue = false
-}
-
 private struct SettingsCardsKey: EnvironmentKey {
     static let defaultValue = false
 }
@@ -895,7 +879,6 @@ struct CardSection<Content: View>: View {
     @ViewBuilder var content: Content
     @Environment(\.settingsCards) private var onSheet
     @Environment(\.settingsLanding) private var landing
-    @Environment(\.bareSections) private var bare
 
     /// A landing on this section with no row in it (or none found in it).
     private var landsHere: Bool { landing?.anchor.section == title && landing?.anchor.row == nil }
@@ -922,10 +905,10 @@ struct CardSection<Content: View>: View {
                 .padding(.bottom, Sheet.labelGap)
                 lead
                 VStack(alignment: .leading, spacing: 0) { content }
-                    .padding(.horizontal, bare ? 0 : Sheet.panelInset)
-                    .padding(.vertical, bare ? 0 : Space.xs)
+                    .padding(.horizontal, Sheet.panelInset)
+                    .padding(.vertical, Space.xs)
                     .frame(maxWidth: .infinity, maxHeight: fills ? CGFloat.infinity : nil, alignment: .topLeading)
-                    .background { if !bare { CardSurface() } }
+                    .background { CardSurface() }
                 if let footer {
                     Text(footer)
                         .textStyle(.detail)
@@ -1540,16 +1523,18 @@ enum SelectionAccent {
     }
 }
 
-/// The face of a segment of the app's own segmented controls (`SheetSegmented`, the place's tabs, the panel's strengths), on
-/// their `segmentTrack`: 4.6, the chosen one the neutral raised fill in ink, as AppKit's segmented control (4.5's accent fill
-/// was one blue block too many). The others in the secondary colour.
+/// The face of a segment of the app's own segmented controls (`SheetSegmented`, the place's tabs, the panel's strengths):
+/// 4.5: the chosen one filled with the user's accent, its words white, while the window is key, as AppKit's selected
+/// segment; the soft fill in ink while it isn't. The others in the secondary colour.
 struct ChosenSegment: ViewModifier {
     let chosen: Bool
+    @Environment(\.controlActiveState) private var activeState
 
     func body(content: Content) -> some View {
+        let accent = chosen && SelectionAccent.shows(true, activeState)
         content
-            .foregroundStyle(chosen ? Sheet.primary : Sheet.secondary)
-            .background { if chosen { Rectangle().fill(Sheet.segmentThumb) } }
+            .foregroundStyle(chosen ? (accent ? Sheet.onAccent : Sheet.primary) : Sheet.secondary)
+            .background { if chosen { Rectangle().fill(accent ? Sheet.accent : Brand.selection) } }
     }
 }
 
@@ -1575,8 +1560,8 @@ struct RowSwitch: View {
     }
 }
 
-/// The system switch as a key window draws it: on in the accent, the round knob inside the track (1pt inset), AppKit's
-/// proportions (38 × 22 track, 20 knob at the small size). Off-screen pictures only (`RowSwitch`).
+/// The system switch as a key window draws it (macOS 26's small switch, measured: a 44 × 18 track, a 26 × 20 knob): on in
+/// the accent. Off-screen pictures only (`RowSwitch`).
 struct KeyWindowSwitchStyle: ToggleStyle {
     let size: ControlSize
 
@@ -1589,20 +1574,17 @@ struct KeyWindowSwitchStyle: ToggleStyle {
     }
 
     func makeBody(configuration: Configuration) -> some View {
-        // 4.6: the knob had been taller than the track and stuck out past it in light mode.
-        let track = CGSize(width: 38 * scale, height: 22 * scale)
-        let inset: CGFloat = 1
-        let knob = track.height - 2 * inset
+        let track = CGSize(width: 44 * scale, height: 18 * scale)
+        let knob = CGSize(width: 26 * scale, height: 20 * scale)
         let on = configuration.isOn
         return ZStack(alignment: on ? .trailing : .leading) {
-            Capsule().fill(on ? Sheet.accent : Sheet.switchOff)
-            Circle()
+            Capsule().fill(on ? Sheet.accent : Sheet.switchOff).frame(width: track.width, height: track.height)
+            Capsule()
                 .fill(Color.white)
-                .shadow(color: Color.black.opacity(0.18), radius: 0.5, y: 0.5)
-                .frame(width: knob, height: knob)
-                .padding(inset)
+                .shadow(color: Color.black.opacity(0.18), radius: 1, y: 0.5)
+                .frame(width: knob.width, height: knob.height)
         }
-        .frame(width: track.width, height: track.height)
+        .frame(width: track.width, height: knob.height)
         .contentShape(Rectangle())
         .onTapGesture { configuration.isOn.toggle() }
         .accessibilityElement()

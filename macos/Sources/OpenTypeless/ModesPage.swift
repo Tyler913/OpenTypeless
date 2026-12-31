@@ -286,11 +286,11 @@ struct ModePaneTitle: View {
 
     var body: some View {
         Text(title)
-            .textStyle(.pageTitle)
+            .textStyle(.title2)
             .foregroundStyle(Sheet.primary)
             .lineLimit(1)
             .truncationMode(.tail)
-            .fitProbe(title, .pageTitle)
+            .fitProbe(title, .title2)
             .accessibilityAddTraits(.isHeader)
             .modifier(ModeNameLanding(title: title, landing: landing))
     }

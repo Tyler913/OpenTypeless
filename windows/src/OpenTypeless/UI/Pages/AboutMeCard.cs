@@ -26,7 +26,7 @@ internal static class AboutMeText
         _ => L("工作", "What you do"),
     };
 
-    /// <summary>An example of the field, as its tooltip (4.6.1: was the empty field's prompt; Words keeps one "e.g." a screen).</summary>
+    /// <summary>An example in the empty field; the name needs none.</summary>
     public static string Example(AboutMeField field) => field switch
     {
         AboutMeField.SignOff => L("例如：祝好，小林", "For example: Best, Sam"),
@@ -130,8 +130,8 @@ internal sealed class AboutMeCard
             AcceptsReturn = signOff,
             TextWrapping = signOff ? TextWrapping.Wrap : TextWrapping.NoWrap,
             Text = Kept(field),
+            PlaceholderText = AboutMeText.Example(field),
         };
-        if (AboutMeText.Example(field) is { Length: > 0 } example) ToolTipService.SetToolTip(box, example);
         _boxes[field] = box;
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(box, title);
         LandingRow.Set(box, title);

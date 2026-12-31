@@ -3,6 +3,7 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Shapes;
 
 namespace OpenTypeless.UI;
 
@@ -12,7 +13,7 @@ namespace OpenTypeless.UI;
 /// <summary>
 /// The head of a place with tabs (WO-217: Settings, Words): the place's name where every page's title stands, and its tabs at
 /// the end of the line, the chosen one filled as <see cref="SegmentedChoice"/> fills its choice. A tab that fixes what still
-/// stands in the way of a dictation says so to Narrator (4.7: no dot; the foot's status is the one). It stays over the page as the page scrolls and as a tab is
+/// stands in the way of a dictation has the sidebar's warning dot. It stays over the page as the page scrolls and as a tab is
 /// chosen, so the tabs keep the keyboard focus and only the chosen tab's page is built. As macOS' <c>PlaceHead</c>.
 /// </summary>
 internal sealed class PlaceHead : UserControl
@@ -20,10 +21,10 @@ internal sealed class PlaceHead : UserControl
     /// <summary>The gap under the head's line; the rest of the gap to the first section is the page's own (<see cref="BelowHead"/>), which scrolls.</summary>
     private const double Bottom = Space.S;
     internal const double BelowHead = Sheet.TitleBottom - Bottom;
+    private const double Dot = 8;
 
-    private readonly Dictionary<SettingsPage, (Button Tab, TextBlock Text)> _tabs = [];
+    private readonly Dictionary<SettingsPage, (Button Tab, TextBlock Text, Ellipse Dot)> _tabs = [];
     private SettingsPage _chosen;
-    private IReadOnlySet<SettingsPage> _attention = new HashSet<SettingsPage>();
 
     public SettingsPlace Place { get; }
 
@@ -44,9 +45,13 @@ internal sealed class PlaceHead : UserControl
         {
             var text = Ui.Text(page.Title(), TextRole.Body);
             text.MaxLines = 1;
+            var dot = new Ellipse
+            {
+                Width = Dot, Height = Dot, Fill = Brand.WarningBrush, VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed,
+            };
             var tab = new Button
             {
-                Content = text,
+                Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.XS, Children = { text, dot } },
                 MinWidth = 0,
                 MinHeight = 0,
                 Height = Sheet.ControlHeight - 2,
@@ -61,7 +66,7 @@ internal sealed class PlaceHead : UserControl
             {
                 if (page != _chosen) select(page);
             };
-            _tabs[page] = (tab, text);
+            _tabs[page] = (tab, text, dot);
             row.Children.Add(tab);
         }
         // 4.3: one flat bordered group, the chosen tab a plain selection fill.
@@ -70,7 +75,7 @@ internal sealed class PlaceHead : UserControl
             CornerRadius = new CornerRadius(Sheet.ControlRadius),
             BorderBrush = Sheet.PanelBorderBrush,
             BorderThickness = new Thickness(1),
-            Background = Sheet.SegmentTrackBrush,
+            Background = Sheet.ControlFillBrush,
             VerticalAlignment = VerticalAlignment.Center,
             Child = row,
         };
@@ -100,20 +105,23 @@ internal sealed class PlaceHead : UserControl
     public void Show(SettingsPage chosen, IReadOnlySet<SettingsPage> attention)
     {
         _chosen = chosen;
-        _attention = attention;
+        foreach (var (page, (_, _, dot)) in _tabs)
+        {
+            dot.Visibility = attention.Contains(page) ? Visibility.Visible : Visibility.Collapsed;
+        }
         Apply();
     }
 
     private void Apply()
     {
-        foreach (var (page, (tab, text)) in _tabs)
+        foreach (var (page, (tab, text, dot)) in _tabs)
         {
             var chosen = page == _chosen;
-            // 4.6: the chosen tab a neutral raised fill, as a segmented control's chosen segment.
+            // 4.5: the chosen tab in the accent, as a segmented control's chosen segment.
             tab.Background = chosen ? Sheet.ChosenBrush : new SolidColorBrush(Microsoft.UI.Colors.Transparent);
             text.Foreground = chosen ? Sheet.OnChosenBrush : Sheet.SecondaryBrush;
             string[] status = [.. chosen ? new[] { L("已选择", "Selected") } : [],
-                               .. _attention.Contains(page) ? new[] { L("需要处理", "Needs attention") } : []];
+                               .. dot.Visibility == Visibility.Visible ? new[] { L("需要处理", "Needs attention") } : []];
             AutomationProperties.SetItemStatus(tab, string.Join(", ", status));
         }
     }

@@ -197,8 +197,9 @@ public sealed class ProvidersPage : PageBase
         var names = Ui.Text(MoreSummary(available), TextRole.Detail, Sheet.SecondaryBrush);
         names.TextTrimming = TextTrimming.CharacterEllipsis;
         names.VerticalAlignment = VerticalAlignment.Center;
-        // 4.6: text-only, as the providers' rows.
-        var more = new FoldGroup(new CardRow { Title = MoreTitle }, control: new ContentControl { Content = names, IsTabStop = false, VerticalAlignment = VerticalAlignment.Center });
+        var more = new FoldGroup(new CardRow { Title = MoreTitle }, control: new ContentControl { Content = names, IsTabStop = false, VerticalAlignment = VerticalAlignment.Center },
+                                 // 4.5: a "+" in the marks' column, as the providers' glyph marks.
+                                 mark: ProviderMark.GlyphTile(Glyphs.Add, MarkSide));
         more.Add(list);
         more.IsOpen = _addOpen;
         more.OpenChanged = open => _addOpen = open;
@@ -310,7 +311,8 @@ public sealed class ProvidersPage : PageBase
 
     /// <summary>
     /// A provider just removed (WO-71), in its row's place for <see cref="PendingRemovals.UndoWindow"/> (10 s): the app's
-    /// one Undo look (<see cref="UndoNote"/>, WO-78), "Removed “OpenRouter” · Undo" (4.6: the rows have no marks' column). Undo brings the provider back with its key and address (nothing saved had
+    /// one Undo look (<see cref="UndoNote"/>, WO-78), "Removed “OpenRouter” · Undo", the arrow in the marks' column so the
+    /// message starts where the names do. Undo brings the provider back with its key and address (nothing saved had
     /// changed); then it goes. As macOS' <c>RemovedProviderRow</c>.
     /// </summary>
     private Grid RemovedRow(ProviderId id)
@@ -319,18 +321,22 @@ public sealed class ProvidersPage : PageBase
         {
             _shown.Add(id);
             _settings.UndoRemoval(id);
-        }) { VerticalAlignment = VerticalAlignment.Center };
+        }, iconWidth: MarkSide, iconGap: Space.M) { VerticalAlignment = VerticalAlignment.Center };
         return new Grid { MinHeight = Sheet.RowMinHeight, Padding = new Thickness(0, Space.S, 0, Space.S), Children = { note } };
     }
 
-    /// <summary>
-    /// A name and the line under it, and what goes at the row's end: the shape of every row on this page. 4.6: text only, no
-    /// column of marks (brand logos beside glyphs read as a web list).
-    /// </summary>
-    internal static Grid RowGrid(string name, TextBlock line, params FrameworkElement[] trailing)
+    /// <summary>A row's mark: a provider's monogram (or the on-device glyph) at a sheet row's size (round 11).</summary>
+    internal const double MarkSide = 28;
+
+    /// <summary>A mark, a name and the line under it, and what goes at the row's end: the shape of every row on this page.</summary>
+    internal static Grid RowGrid(FrameworkElement mark, string name, TextBlock line, params FrameworkElement[] trailing)
     {
         var grid = new Grid { ColumnSpacing = Space.M, MinHeight = Sheet.RowMinHeight, Padding = new Thickness(0, Space.S, 0, Space.S) };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        mark.VerticalAlignment = VerticalAlignment.Center;
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(mark, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+        grid.Children.Add(mark);
         var title = Ui.Text(name, TextRole.RowTitle, Sheet.PrimaryBrush);
         // Up to two lines (WO-63): German captions were cut at the default size.
         line.TextWrapping = TextWrapping.Wrap;
@@ -339,12 +345,13 @@ public sealed class ProvidersPage : PageBase
         // 4.4: an empty line takes no room, so the row is one line.
         if (string.IsNullOrEmpty(line.Text)) line.Visibility = Visibility.Collapsed;
         var texts = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { title, line } };
+        Grid.SetColumn(texts, 1);
         grid.Children.Add(texts);
         for (var i = 0; i < trailing.Length; i++)
         {
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             trailing[i].VerticalAlignment = VerticalAlignment.Center;
-            Grid.SetColumn(trailing[i], 1 + i);
+            Grid.SetColumn(trailing[i], 2 + i);
             grid.Children.Add(trailing[i]);
         }
         return grid;
@@ -366,7 +373,7 @@ public sealed class ProvidersPage : PageBase
         // The whole row leads there, as the others open (4.0).
         var row = new Button
         {
-            Content = RowGrid(name, line, chevron),
+            Content = RowGrid(ProviderMark.GlyphTile(Glyphs.Drive, MarkSide), name, line, chevron),
             HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
             Padding = new Thickness(0),
@@ -396,7 +403,7 @@ public sealed class ProvidersPage : PageBase
         var action = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.XS, Children = { plus, text } };
         var row = new Button
         {
-            Content = RowGrid(id.DisplayName(), line, action),
+            Content = RowGrid(ProviderMark.Make(id, MarkSide), id.DisplayName(), line, action),
             HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
             Padding = new Thickness(0),
@@ -515,7 +522,7 @@ internal sealed class ProviderRow : UserControl
         // The header: the whole row toggles it, a sheet's row with the provider's mark.
         _chevron.RenderTransformOrigin = new Windows.Foundation.Point(0.5, 0.5);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(_chevron, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
-        _toggle.Content = ProvidersPage.RowGrid(id.DisplayName(), _usage, _status, _chevron);
+        _toggle.Content = ProvidersPage.RowGrid(ProviderMark.Make(id, ProvidersPage.MarkSide), id.DisplayName(), _usage, _status, _chevron);
         _toggle.HorizontalAlignment = HorizontalAlignment.Stretch;
         _toggle.HorizontalContentAlignment = HorizontalAlignment.Stretch;
         _toggle.Padding = new Thickness(0);

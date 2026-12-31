@@ -246,9 +246,6 @@ public static class Sheet
     /// <summary>An "off" switch: a neutral track and knob.</summary>
     public static readonly (uint Light, uint Dark) SwitchOff = (0xDCDCD9, 0x3A3A3A); // token: sheet.switchOff
     public static readonly (uint Light, uint Dark) SwitchOffKnob = (0xFFFFFF, 0x9A9A9A); // token: sheet.switchOffKnob
-    /// <summary>A segmented control (4.6): a neutral track, the chosen segment a raised neutral fill (was the accent).</summary>
-    public static readonly (uint Light, uint Dark) SegmentTrack = (0xE9E9E7, 0x2A2A2A); // token: sheet.segmentTrack
-    public static readonly (uint Light, uint Dark) SegmentThumb = (0xFFFFFF, 0x4A4A4A); // token: sheet.segmentThumb
 
     /// <summary>The page's column: centred, at most this wide, <see cref="Padding"/> in from the content area's sides.</summary>
     public const double ColumnMax = 960; // metric: sheet.columnMax
@@ -266,9 +263,9 @@ public static class Sheet
     /// </summary>
     /// <summary>The most a two-column page's taller column may be over its shorter one at the size the window opens at (WO-101, check_snapshots.py).</summary>
     public const double ColumnRatioMax = 2.5;
-    /// <summary>The title: 12 under the title bar, 12 above the first section (4.6: was 24). Sections are 24 apart in a column (<see cref="Space.XL"/>).</summary>
+    /// <summary>The title: 8 under the title bar, 28 above the first section. Sections are 24 apart in a column (<see cref="Space.XL"/>).</summary>
     public const double TitleTop = 12; // metric: sheet.titleTop
-    public const double TitleBottom = 12; // metric: sheet.titleBottom
+    public const double TitleBottom = 24; // metric: sheet.titleBottom
     /// <summary>Between a section's label and its first row's hairline.</summary>
     public const double LabelGap = 8; // metric: sheet.labelGap
     /// <summary>How far a folded group's rows are set in.</summary>
@@ -299,13 +296,12 @@ public static class Sheet
     public static Brush PanelBrush => Brand.Theme("SheetPanelBrush", "CardBackgroundFillColorDefaultBrush");
     public static Brush PanelBorderBrush => Brand.Theme("SheetPanelBorderBrush", "CardStrokeColorDefaultBrush");
     /// <summary>
-    /// The app's segmented controls (<c>SegmentedChoice</c>, the place's tabs, the panel's strengths): 4.6, a neutral track and
-    /// the chosen segment a raised neutral fill in ink (4.5's accent fill was one blue block too many). High contrast keeps
-    /// the system's highlight. A text link in the accent's text colour. macOS: <c>ChosenSegment</c>, <c>Sheet.link</c>.
+    /// 4.5: the chosen segment of the app's segmented controls (<c>SegmentedChoice</c>, the place's tabs, the panel's strengths)
+    /// filled with the user's accent, its words on it in the system's text-on-accent; a text link in the accent's text colour.
+    /// The system's own brushes, so high contrast keeps its colours. macOS: <c>ChosenSegment</c>, <c>Sheet.link</c>.
     /// </summary>
-    public static Brush SegmentTrackBrush => Brand.Theme("SheetSegmentTrackBrush", "ControlFillColorDefaultBrush");
-    public static Brush ChosenBrush => Brand.HighContrast ? Palette.Theme("AccentFillColorDefaultBrush") : Brand.Theme("SheetSegmentThumbBrush");
-    public static Brush OnChosenBrush => Brand.HighContrast ? Palette.Theme("TextOnAccentFillColorPrimaryBrush") : PrimaryBrush;
+    public static Brush ChosenBrush => Palette.Theme("AccentFillColorDefaultBrush");
+    public static Brush OnChosenBrush => Palette.Theme("TextOnAccentFillColorPrimaryBrush");
     public static Brush LinkBrush => Palette.Theme("AccentTextFillColorPrimaryBrush");
 
     /// <summary>
@@ -1030,7 +1026,7 @@ public static class Ui
             TextRole.Headline or TextRole.Body => 14, // metric: text.headline, text.body
             TextRole.Caption => 12, // metric: text.caption
             TextRole.Stage => 17, // metric: text.stage
-            TextRole.PageTitle => 17, // metric: text.pageTitle
+            TextRole.PageTitle => 22, // metric: text.pageTitle
             TextRole.SectionLabel => 13, // metric: text.sectionLabel
             TextRole.RowTitle => 14, // metric: text.rowTitle
             TextRole.Detail => 12, // metric: text.detail
@@ -1618,7 +1614,6 @@ public sealed class CardSection : UserControl
             CornerRadius = new CornerRadius(Sheet.PanelRadius),
             Padding = new Thickness(Sheet.PanelInset, Space.XS, Sheet.PanelInset, Space.XS),
         };
-        _card = card;
         Body = new SectionBody(card);
         // The title over its highlight, which reaches a little past it on every side.
         Heading = new Grid { Children = { _title }, Margin = new Thickness(Sheet.PanelInset, 0, Sheet.PanelInset, 0) };
@@ -1627,21 +1622,6 @@ public sealed class CardSection : UserControl
     }
 
     private readonly StackPanel _stack;
-    private readonly Border _card;
-
-    /// <summary>
-    /// The section without its panel (4.6.1, Words; macOS' <c>bareSections</c>): the label over the rows, both on the
-    /// column's edge, no fill or edge round them. Only a page that asks for it; every other section keeps its panel.
-    /// </summary>
-    internal void DropPanel()
-    {
-        _card.Background = null;
-        _card.BorderBrush = null;
-        _card.BorderThickness = new Thickness(0);
-        _card.Padding = new Thickness(0);
-        Heading.Margin = new Thickness(0);
-        _footer.Margin = new Thickness(0, Space.XS, 0, 0);
-    }
 
     /// <summary>
     /// What stands between the title and the panel as a card of its own (a mode's <see cref="Stage"/>), <see cref="Space.L"/> over

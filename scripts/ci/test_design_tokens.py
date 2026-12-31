@@ -102,9 +102,7 @@ REQUIRED_TOKENS = {
 # Round 11 (design-direction-round11.md §3): the quiet sheet's colours on the settings pages, the same names and values on
 # both (macOS' `Sheet`, Windows' `Sheet` and App.xaml's `Sheet…Brush` brushes).
 SHEET_TOKENS = {"sheet.page", "sheet.hairline", "sheet.primary", "sheet.secondary", "sheet.controlFill",
-                "sheet.controlFillHover", "sheet.switchOff", "sheet.switchOffKnob",
-                # 4.6: the segmented controls' neutral track and chosen segment (was the accent).
-                "sheet.segmentTrack", "sheet.segmentThumb"}
+                "sheet.controlFillHover", "sheet.switchOff", "sheet.switchOffKnob"}
 REQUIRED_TOKENS |= SHEET_TOKENS
 REQUIRED_PLATFORM_TOKENS = {
     "macOS": {"surface.canvas", "surface.card", "surface.sidebar", "shadow.card",
@@ -126,8 +124,6 @@ XAML_BRAND_BRUSHES = {
     "SheetControlFillHoverBrush": "sheet.controlFillHover", "SheetSwitchOffBrush": "sheet.switchOff", "SheetSwitchOffKnobBrush": "sheet.switchOffKnob",
     # 3.0: a section's panel.
     "SheetPanelBrush": "sheet.panel", "SheetPanelBorderBrush": "sheet.panelBorder",
-    # 4.6: the segmented controls.
-    "SheetSegmentTrackBrush": "sheet.segmentTrack", "SheetSegmentThumbBrush": "sheet.segmentThumb",
 }
 
 # Numbers that differ by design (DESIGN.md §UI): name -> (macOS, Windows). Anything not here must be equal.
@@ -663,8 +659,6 @@ def quiet_grounds(tokens):
     return {
         "a sheet page": solid("sheet.page"), "a panel": solid("sheet.panel"), "a control": solid("sheet.controlFill"),
         "a control under the pointer": solid("sheet.controlFillHover"), "the canvas": solid("surface.canvas"),
-        # 4.6: the segments that aren't chosen, on their track.
-        "a segmented control's track": solid("sheet.segmentTrack"),
         "a card": solid("surface.card"), "the sidebar": solid("surface.sidebar"),
         # The status chip, and the selected search result's path.
         "the sidebar's chip": over("tile", "surface.sidebar"), "the sidebar's selection": over("selection.soft", "surface.sidebar"),

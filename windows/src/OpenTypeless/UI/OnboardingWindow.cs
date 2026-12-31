@@ -549,13 +549,20 @@ public sealed class OnboardingWindow : Window
         }
         panel.Children.Add(Card.Make(keyCard));
 
-        // Models: 4.6, a plain note under the key's box, a line each (was a third framed box with the makers' logos). As macOS.
+        // Models
         var (stt, chat) = Onboarding.Models(_provider);
-        // 4.7: at the content's left edge and the key box's width, as macOS.
-        var models = new StackPanel { Spacing = Space.XS, HorizontalAlignment = HorizontalAlignment.Stretch };
-        models.Children.Add(ModelLine(L("语音转文字", "Speech to text"), stt));
-        models.Children.Add(ModelLine(L("文字整理", "Clean-up"), chat));
+        var models = new StackPanel { Spacing = 8 };
+        models.Children.Add(Card.Make(new StackPanel
+        {
+            Children =
+            {
+                ModelRow(Glyphs.Speech, L("语音转文字", "Speech to text"), stt, _provider),
+                new CardDivider { Inset = CardRow.Inset },
+                ModelRow(Glyphs.Paragraph, L("文字整理", "Clean-up"), chat, _provider),
+            },
+        }));
         var note = Ui.Text(L("之后可以随时在「设置 → AI 服务商」里更换。", "You can change them any time in Settings → AI providers."), TextRole.Caption, foreground: Ui.Secondary, wrap: true);
+        note.Margin = new Thickness(4, 0, 4, 0);
         models.Children.Add(note);
         panel.Children.Add(models);
         return panel;
@@ -629,18 +636,6 @@ public sealed class OnboardingWindow : Window
     }
 
     /// <summary>A step and its model; with <paramref name="provider"/>, behind the mark of who makes it (3.0: its logo, <see cref="ProviderMark"/>).</summary>
-    /// <summary>"Speech to text  microsoft/mai-transcribe-2": a step, then its model, in a line of the provider step's note.</summary>
-    private static Grid ModelLine(string title, string model)
-    {
-        var name = Ui.Text(title, TextRole.Caption, foreground: Sheet.PrimaryBrush);
-        var text = Ui.Text(model, TextRole.Caption, foreground: Ui.Secondary);
-        text.IsTextSelectionEnabled = true;
-        text.TextTrimming = TextTrimming.CharacterEllipsis;
-        var line = TextRow.After(name, text, Space.S);
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(line, $"{title} {model}");
-        return line;
-    }
-
     private static CardRow ModelRow(string glyph, string title, string model, ProviderId? provider = null)
     {
         var text = Ui.Text(model, TextRole.Caption, foreground: Ui.Secondary);
@@ -766,12 +761,11 @@ public sealed class OnboardingWindow : Window
 
     /// <summary>
     /// In the box's place while there's no key: what's missing and the ways on (WO-183), the same as macOS'. The try on
-    /// this PC is offered only once its model is there, and never in the snapshots, whose picture would depend on it. 4.6:
-    /// plain text and a standard button (was the last tinted callout, with a key glyph).
+    /// this PC is offered only once its model is there, and never in the snapshots, whose picture would depend on it.
     /// </summary>
-    private StackPanel KeyNotice()
+    private Border KeyNotice()
     {
-        var add = new Button { Content = L("填写 API Key", "Add a key") };
+        var add = Sheet.Prominent(L("填写 API Key", "Add a key"));
         add.Click += (_, _) => Go(OnboardingStep.Provider);
         var ways = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S, Children = { add } };
         if (!UISnapshots.Active && SpeechModel.Shared.IsReady)
@@ -781,8 +775,7 @@ public sealed class OnboardingWindow : Window
             here.Click += (_, _) => TryOnDevice();
             ways.Children.Add(here);
         }
-        var message = Ui.Text(L("还没有填写 API Key，听写暂时用不了。", "There's no API key yet, so dictation can't work."), TextRole.Body, wrap: true);
-        return new StackPanel { Spacing = Space.M, Children = { message, ways } };
+        return WarningNotice.Make(Glyphs.Key, L("还没有填写 API Key，听写暂时用不了。", "There's no API key yet, so dictation can't work."), ways, below: true);
     }
 
     /// <summary>

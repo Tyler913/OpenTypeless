@@ -1381,9 +1381,7 @@ public sealed class HistoryPage : PageBase
     /// rather than a bordered expander, which weighed more than the text it hid.
     /// </summary>
     /// <param name="opened">Told each time it opens or closes, and at first if it starts open: fills a content that's only made while it's open.</param>
-    /// <param name="accessory">At the end of the title's row while it's open (4.6: Changes / Raw transcript).</param>
-    internal static StackPanel Disclosure(string title, FrameworkElement content, bool expanded = false, Action<bool>? opened = null,
-                                          FrameworkElement? accessory = null)
+    internal static StackPanel Disclosure(string title, FrameworkElement content, bool expanded = false, Action<bool>? opened = null)
     {
         var chevron = Ui.Icon(Glyphs.ChevronRight, IconSize.Small, Sheet.SecondaryBrush);
         var turn = new Microsoft.UI.Xaml.Media.RotateTransform();
@@ -1405,20 +1403,11 @@ public sealed class HistoryPage : PageBase
         {
             opened?.Invoke(open);
             content.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
-            if (accessory != null) accessory.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
             turn.Angle = open ? 90 : 0;
         }
         Show(expanded);
         toggle.Click += (_, _) => Show(content.Visibility != Visibility.Visible);
-        if (accessory == null) return new StackPanel { Children = { toggle, content } };
-        toggle.VerticalAlignment = VerticalAlignment.Center;
-        accessory.HorizontalAlignment = HorizontalAlignment.Right;
-        accessory.VerticalAlignment = VerticalAlignment.Center;
-        Grid.SetColumn(accessory, 1);
-        var header = new Grid { ColumnSpacing = Space.S, Children = { toggle, accessory } };
-        header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        return new StackPanel { Children = { header, content } };
+        return new StackPanel { Children = { toggle, content } };
     }
 
     /// <summary>"Earlier versions · 2 · last 10:52" (WO-174): how many, and when the newest was replaced, when that's known.</summary>
@@ -1620,8 +1609,6 @@ public sealed class HistoryPage : PageBase
     /// through several compares the last one alone.
     /// </summary>
     private static readonly TimeSpan ComparePause = TimeSpan.FromMilliseconds(120);
-    /// <summary>The Changes segment of the clean-up's selector; Raw transcript is the next.</summary>
-    private const int ChangesIndex = 0;
 
     /// <summary>
     /// "What clean-up changed" folded away under its title (WO-174): open or closed as it was left for the last dictation, on
@@ -1632,29 +1619,32 @@ public sealed class HistoryPage : PageBase
     {
         var title = RedoMenu.ChangesTitle(record);
         var holder = new Border();
-        // 4.6: Changes / Raw transcript on the title's row, not a layer of its own under it. With the raw transcript on the
-        // stage already (rawShown) there's nothing to choose.
-        var selector = new SegmentedChoice([L("改动", "Changes"), L("原始转写", "Raw transcript")], ChangesIndex, title);
         // The snapshots show it open and save nothing.
         var starts = UISnapshots.Active || AppSettings.Shared.HistoryChangesOpen || _opened == record.Id;
         var first = true;
         return Disclosure(title, holder, starts, open =>
         {
-            holder.Child = open ? CleanupChangesView(record, navigation, selector) : null;
+            holder.Child = open ? CleanupChangesView(record, navigation, rawShown) : null;
             if (!first) _opened = null;
             if (!first && !UISnapshots.Active) AppSettings.Shared.HistoryChangesOpen = open;
             first = false;
-        }, rawShown ? null : selector);
+        });
     }
 
     /// <summary>
-    /// What clean-up changed, or the raw transcript, as <paramref name="selector"/> on the title's row chooses: removed words
-    /// struck through in grey, added or changed ones on a light caret tint, everything else as it went in (4.6: no "Removed
-    /// 4 words" under it; the strikes say it).
+    /// What clean-up changed, or the raw transcript, under a two-way selector: removed words struck through in grey,
+    /// added or changed ones on a light caret tint, everything else as it went in, and how many words changed under it. With the
+    /// raw transcript on the stage already (<paramref name="rawShown"/>) the changes alone.
     /// </summary>
-    private StackPanel CleanupChangesView(DictationRecord record, ChangeNavigation navigation, SegmentedChoice selector)
+    private StackPanel CleanupChangesView(DictationRecord record, ChangeNavigation navigation, bool rawShown)
     {
-        const int rawIndex = 1;
+        // The settings pages' segments, as macOS has here (WO-191): the underlined tabs were the only ones in the app.
+        const int changesIndex = 0, rawIndex = 1;
+        var selector = new SegmentedChoice([L("改动", "Changes"), L("原始转写", "Raw transcript")], changesIndex, RedoMenu.ChangesTitle(record))
+        {
+            HorizontalAlignment = HorizontalAlignment.Left,
+            Visibility = rawShown ? Visibility.Collapsed : Visibility.Visible,
+        };
         var shown = new Border();
         // The comparison, once it's worked out and the dictation's text has had its turn to be drawn.
         Task<Compared?>? ready = null;
@@ -1707,7 +1697,7 @@ public sealed class HistoryPage : PageBase
         if (UISnapshots.Active) ready = Comparison(record);
         else if (KnownComparison(record) is { IsCompletedSuccessfully: true } known && known.Result is { Blocks.IsLong: false }) ready = known;
         Render();
-        var view = new StackPanel { Spacing = Space.S, Children = { shown } };
+        var view = new StackPanel { Spacing = Space.S, Children = { selector, shown } };
         view.Loaded += (_, _) =>
         {
             if (ready == null) _ = RenderWhenCompared();
@@ -1738,12 +1728,14 @@ public sealed class HistoryPage : PageBase
     }
 
     /// <summary>
-    /// The segments in the reading style, selectable (4.6: no "Removed 4 words" under them). A removed run that
+    /// The segments in the reading style, selectable, with "Removed 4 words · added 1" under them. A removed run that
     /// would touch the next one ("~~let's~~Let's") is followed by a plain space, on screen only (<see cref="GapAfter"/>).
     /// </summary>
     private static FrameworkElement ChangesView(List<CleanupDiff.Segment> segments)
     {
-        return new StackPanel { Spacing = Space.S, Children = { Box(ChangesText(segments)) } };
+        var view = new StackPanel { Spacing = Space.S, Children = { Box(ChangesText(segments)) } };
+        if (CleanupCaption(segments) is { } caption) view.Children.Add(Ui.Text(caption, TextRole.Detail, Sheet.SecondaryBrush, wrap: true));
+        return view;
     }
 
     /// <summary>
@@ -1984,6 +1976,7 @@ public sealed class HistoryPage : PageBase
         ShowUpTo(CleanupDiff.ShownCount(items, changedShown));
 
         var view = new StackPanel { Spacing = Space.S, Children = { summary, Box(column) } };
+        if (CleanupCaption(segments) is { } caption) view.Children.Add(Ui.Text(caption, TextRole.Detail, Sheet.SecondaryBrush, wrap: true));
         Action<int> registered = Step;
         view.Loaded += (_, _) =>
         {
@@ -2528,7 +2521,7 @@ public sealed class HistoryPage : PageBase
         // Recognised on this PC while the network was down: Re-transcribe asks the provider again.
         if (record.OnDeviceChunks is { Count: > 0 }) chips.Add((L("本机识别（离线）", "On-device (offline)"), Glyphs.Cloud));
 
-        // The date, any status and the play control at its end; the facts under it as one plain line. As macOS's
+        // The date in Title2, any status and the play control at its end; the facts under it as chips. As macOS's
         // abbreviated date ("Dec 14, 2026", no weekday), then the time, apart: a narrow card shortens the day and never
         // loses the time (round 9b judge: the long date cut the time off at every size).
         var culture = Formatting.DateCulture;
@@ -2538,13 +2531,10 @@ public sealed class HistoryPage : PageBase
         // Where the whole date doesn't fit, a date of this year drops its year before it's ever cut ("Dec 19 · 10:50 AM",
         // round 11a, as macOS).
         var shortDay = local.Year == DateTime.Now.Year ? local.ToString(DayMonthPattern(culture.DateTimeFormat), culture) : null;
-        // 4.6: 17 px semibold, a document's heading (was Title2's 20): Stat's size in a heading's weight.
-        var day = Ui.Text(fullDay, TextRole.Stat);
-        day.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
+        var day = Ui.Text(fullDay, TextRole.Title2);
         day.MaxLines = 1;
         day.TextTrimming = TextTrimming.CharacterEllipsis;
-        var clock = Ui.Text(time, TextRole.Stat);
-        clock.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
+        var clock = Ui.Text(time, TextRole.Title2);
         clock.MaxLines = 1;
         clock.Margin = new Thickness(Space.XS, 0, 0, 0);
         var date = new StackPanel
@@ -2588,25 +2578,32 @@ public sealed class HistoryPage : PageBase
             });
         }
         if (record.IsPlayable) trailing.Children.Add(PlaybackControl(record));
-        // The facts as one plain line (4.6: no glyphs before them): "12 s, 14 words, $0.0006"; a follow-up's link to its
-        // first question after it.
-        var facts = new StackPanel { Spacing = Space.XS };
-        var plain = string.Join(ListLine.ItemSeparator, chips.Where(chip => !(followUpTarget is not null && ReferenceEquals(chip.Text, followUpChip))).Select(chip => chip.Text));
-        if (plain.Length > 0) facts.Children.Add(Ui.Text(plain, TextRole.Detail, Sheet.SecondaryBrush, wrap: true));
-        if (followUpTarget is { } target && followUpChip is { } followUp)
+        // The facts as a quiet line (round 11): each a small glyph and its words in the secondary colour.
+        var facts = new ChipPanel { Spacing = Space.M, LineSpacing = Space.XS };
+        foreach (var (text, glyph) in chips)
         {
-            // A link to the conversation's first question (WO-97): underlined, a hand over it, selected on a click.
-            var fact = Ui.Text(followUp, TextRole.Detail, Sheet.SecondaryBrush);
-            fact.TextDecorations = Windows.UI.Text.TextDecorations.Underline;
-            var link = new HyperlinkButton
+            var icon = Ui.Icon(glyph, IconSize.Small, Sheet.SecondaryBrush);
+            icon.VerticalAlignment = VerticalAlignment.Center;
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(icon, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+            var fact = Ui.Text(text, TextRole.Detail, Sheet.SecondaryBrush);
+            fact.VerticalAlignment = VerticalAlignment.Center;
+            var chip = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.XS, Children = { icon, fact } };
+            if (followUpTarget is { } target && ReferenceEquals(text, followUpChip))
             {
-                Content = fact, Padding = new Thickness(0), MinWidth = 0, MinHeight = 0, Foreground = Sheet.SecondaryBrush,
-            };
-            ToolTipService.SetToolTip(link, L("显示第一个问题", "Show the first question"));
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(link, followUp);
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(link, L("显示第一个问题", "Show the first question"));
-            link.Click += (_, _) => SelectRecord(target);
-            facts.Children.Add(link);
+                // A link to the conversation's first question (WO-97): underlined, a hand over it, selected on a click.
+                fact.TextDecorations = Windows.UI.Text.TextDecorations.Underline;
+                var link = new HyperlinkButton
+                {
+                    Content = chip, Padding = new Thickness(0), MinWidth = 0, MinHeight = 0, Foreground = Sheet.SecondaryBrush,
+                };
+                ToolTipService.SetToolTip(link, L("显示第一个问题", "Show the first question"));
+                Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(link, text);
+                Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(link, L("显示第一个问题", "Show the first question"));
+                link.Click += (_, _) => SelectRecord(target);
+                facts.Children.Add(link);
+                continue;
+            }
+            facts.Children.Add(chip);
         }
         var header = new Grid
         {
@@ -2697,8 +2694,7 @@ public sealed class HistoryPage : PageBase
             if (details.Count > 0) body.Children.Add(DetailsList(details));
         }
 
-        // The actions float over the text's bottom edge (round 9), at the text column's right (4.7: was centred, a web
-        // pattern), 16 above the card's: Copy, Re-transcribe (or
+        // The actions float over the text's bottom edge (round 9), centred, 16 above the card's: Copy, Re-transcribe (or
         // Cancel), More (⋯: clean up again, translate, the recording), then Delete after a divider, as quiet buttons in
         // the bar's acrylic (round 9b judge: bordered buttons in a bordered bar, stretched across the pane). Copy and
         // Re-transcribe keep their labels when they fit (they do at the default size), otherwise every action is an icon
@@ -2860,8 +2856,7 @@ public sealed class HistoryPage : PageBase
         buttons.Children.Add(leading);
         var delete = new Button
         {
-            // 4.7: grey as the bar's other glyphs (a red trash beside them read as generated; red is for a confirmation's button).
-            Content = Ui.Icon(Glyphs.Delete, IconSize.Medium, Sheet.SecondaryBrush),
+            Content = Ui.Icon(Glyphs.Delete, IconSize.Medium, Palette.Brush(Tint.Red)),
             // Nor while it's the dictation being recorded or processed (WO-79).
             IsEnabled = !active && !_controller.IsWorkingOn(record.Id),
         };
@@ -2880,10 +2875,10 @@ public sealed class HistoryPage : PageBase
         };
         buttons.Children.Add(separator);
         buttons.Children.Add(delete);
-        // The bar: FloatingActionBar's acrylic, corners and shadow, at the text column's right and sized to its buttons.
+        // The bar: FloatingActionBar's acrylic, corners and shadow, centred over the text and sized to its buttons.
         var floating = FloatingActionBar.Make(Array.Empty<ICommandBarElement>());
         floating.Child = buttons;
-        floating.HorizontalAlignment = HorizontalAlignment.Right;
+        floating.HorizontalAlignment = HorizontalAlignment.Center;
         floating.Margin = new Thickness(Space.L, 0, Space.L, Space.L);
 
         var layout = new Grid();

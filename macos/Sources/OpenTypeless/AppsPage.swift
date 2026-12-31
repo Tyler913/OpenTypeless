@@ -735,8 +735,7 @@ private struct AppProfileFold: View {
                 HelpTip(text: preferencesHelp, topic: preferencesTitle)
             }
             // Style's field (`NoteEditor`), so both pages set the text at one inset and show no scroller until it overflows.
-            // 4.7: no "e.g." inside it (one too many across the app); the "?" has the examples.
-            NoteEditor(text: binding(\.instructions), placeholder: "",
+            NoteEditor(text: binding(\.instructions), placeholder: L("例如：「语气正式一些」", "e.g. “Use a more formal tone”"),
                        height: AppFoldMetrics.preferencesHeight, fitLines: AppFoldMetrics.preferencesLines)
                 .accessibilityLabel(preferencesTitle)
         }

@@ -30,7 +30,7 @@ enum AboutMeText {
         }
     }
 
-    /// An example of the field, as its tooltip (4.6.1: was the empty field's prompt; Words keeps one "e.g." a screen).
+    /// An example in the empty field; the name needs none.
     static func example(_ field: AboutMe.Field) -> String {
         switch field {
         case .name: return ""
@@ -184,12 +184,12 @@ private struct AboutMeField: View {
 
     @ViewBuilder private var box: some View {
         if field == .signOff {
-            NoteEditor(text: $text, placeholder: "", height: 0, fadesEdges: true, fitLines: Metrics.signOffLines)
-                .help(AboutMeText.example(field))
+            NoteEditor(text: $text, placeholder: AboutMeText.example(field), height: 0, fadesEdges: true,
+                       fitLines: Metrics.signOffLines)
         } else {
             TextField("", text: $text)
+                .fieldPrompt(AboutMeText.example(field), isEmpty: text.isEmpty)
                 .sheetField(lead: Metrics.lead)
-                .help(AboutMeText.example(field))
         }
     }
 }

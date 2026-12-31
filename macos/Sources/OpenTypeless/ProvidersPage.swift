@@ -722,8 +722,8 @@ private struct MoreProvidersRow: View {
     var body: some View {
         Button { withAnimation(Motion.reduced ? nil : Motion.quick) { self.isOpen.toggle() } } label: {
             HStack(spacing: Space.m) {
-                // 4.5: a "+" in the marks' column, drawn as the providers' glyph marks (On-device's laptop).
-                GlyphMark(symbol: "plus", size: ProviderRowMetrics.markSide).accessibilityHidden(true)
+                // 4.4: no "+" tile; the mark's column stays, so the text lines up with the providers'.
+                Color.clear.frame(width: ProviderRowMetrics.markSide, height: ProviderRowMetrics.markSide).accessibilityHidden(true)
                 Text(L("添加服务商", "Add provider")).textStyle(.body).foregroundStyle(Sheet.primary)
                     .lineLimit(1).fixedSize()
                 Spacer(minLength: Space.l)

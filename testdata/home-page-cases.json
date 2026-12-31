@@ -1,19 +1,18 @@
 {
-  "about": "4.0 (WO-218): Home's layout (HomeLayout on both platforms). columns: Recent beside Activity on a page so wide, or over it. figures: the four figures' grid, columns and the gap between them (4.5: no grid of weeks). holdLine: \"Hold Fn and speak\" in three parts, one space beside the key, none between two CJK characters. strip: the modes at the page's foot, `need` the cell the longest name needs. spend: what each period counts, the last day being `today`.",
+  "about": "4.0 (WO-218): Home's layout (HomeLayout on both platforms). columns: Recent beside Activity on a page so wide, or over it. activity: how many weeks the grid shows and a day's square (at most 10 since 4.4), to 0.01. strip: the modes at the page's foot, `need` the cell the longest name needs. spend: what each period counts, the last day being `today`.",
   "columns": [
     {"width": 908, "recent": 552, "activity": 340, "sideBySide": true},
     {"width": 720, "recent": 364, "activity": 340, "sideBySide": true},
     {"width": 719, "recent": 719, "activity": 719, "sideBySide": false},
     {"width": 1200, "recent": 844, "activity": 340, "sideBySide": true}
   ],
-  "figures": {"columns": 2, "gap": 16},
-  "holdLine": [
-    {"lead": "Hold", "keys": ["Fn"], "tail": "and speak", "parts": ["Hold ", "Fn", " and speak"]},
-    {"lead": "按住", "keys": ["Fn"], "tail": "说话", "parts": ["按住 ", "Fn", " 说话"]},
-    {"lead": "按住", "keys": ["右 Alt"], "tail": "说话", "parts": ["按住", "右 Alt", " 说话"]},
-    {"lead": "Hold", "keys": ["⌃", "⌥", "1"], "tail": "and speak", "parts": ["Hold ", "⌃ ⌥ 1", " and speak"]},
-    {"lead": "押して", "keys": ["右 Alt"], "tail": "話す", "parts": ["押して", "右 Alt", " 話す"]},
-    {"lead": "", "keys": ["Fn"], "tail": "", "parts": ["", "Fn", ""]}
+  "activity": [
+    {"width": 300, "weeks": 23, "square": 9.91},
+    {"width": 0, "weeks": 16, "square": 4},
+    {"width": 314, "weeks": 24, "square": 10},
+    {"width": 547, "weeks": 44, "square": 9.84},
+    {"width": 647, "weeks": 52, "square": 9.94},
+    {"width": 1160, "weeks": 53, "square": 10}
   ],
   "strip": [
     {"width": 908, "modes": 6, "need": 140, "perRow": 6, "cell": 151.33},

@@ -242,9 +242,7 @@ struct HistoryPage: View {
                 .foregroundStyle(Sheet.primary)
                 .lineLimit(1)
                 .accessibilityAddTraits(.isHeader)
-                // 4.5: the explanation as the title's tooltip; no "?" on the title row.
-                .help(Self.help)
-                .accessibilityHint(Self.help)
+            HelpTip(text: Self.help, topic: SettingsPage.history.title)
             Spacer(minLength: Space.m)
             // While History is empty the empty state's own Transcribe File… is the page's one action (round 11a).
             if !history.records.isEmpty {
@@ -1302,8 +1300,7 @@ private struct HistoryDetail: View {
         let folded = !showWholeSaid && RedoVersions.folds(raw)
         // Folded, only the start is laid out; the line limit still ends it with "…".
         let shown = folded ? String(raw.prefix((RedoVersions.foldedLines + 1) * RedoVersions.charactersPerLine)) : raw
-        // 4.5: unframed, plain text on the page; the diff under it keeps the one box.
-        return Stage(framed: false, saidLabel: L("听到", "Heard"), gotLabel: L("写成", "Written")) {
+        return Stage(saidLabel: L("听到", "Heard"), gotLabel: L("写成", "Written")) {
             Text(shown)
                 .textStyle(.reading)
                 .foregroundStyle(Sheet.secondary)

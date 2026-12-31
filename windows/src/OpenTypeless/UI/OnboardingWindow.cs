@@ -151,9 +151,8 @@ public sealed class OnboardingWindow : Window
             presenter.IsMaximizable = false;
             presenter.IsMinimizable = false;
         }
-        // 640 wide and the step's height (StepHeight), shorter on a screen whose work area can't hold it (every step
-        // scrolls; the footer stays).
-        WindowHelpers.SizeToWorkArea(this, Hwnd, 640, StepHeight(), 640, MinimumHeight);
+        // 640 × 620, shorter on a screen whose work area can't hold it (every step scrolls; the footer stays).
+        WindowHelpers.SizeToWorkArea(this, Hwnd, 640, 620, 640, MinimumHeight);
 
         var titleBar = new Grid { Height = 40, Background = new SolidColorBrush(Colors.Transparent) };
         var root = new Grid
@@ -221,36 +220,7 @@ public sealed class OnboardingWindow : Window
         _controller.TriesOnDevice = _triesOnDevice = false;
         _step = step;
         if (step == OnboardingStep.TryIt) _tryStarted = DateTimeOffset.Now;
-        FitStep();
         Render(animated: true);
-    }
-
-    /// <summary>
-    /// The step's height in DIPs (4.5: every step was 620, the lower half of most of them empty): 480, the provider step
-    /// 620, the try step 88 taller while it lists the microphone. As macOS' <c>OnboardingView.size(for:)</c>, 40 more for
-    /// the title bar.
-    /// </summary>
-    private double StepHeight() => _step switch
-    {
-        OnboardingStep.Provider => 620,
-        OnboardingStep.TryIt => _permissionMissing || !Permissions.MicrophoneGranted ? 568 : 480,
-        _ => 480,
-    };
-
-    /// <summary>
-    /// The window to the step's height, its top edge where it was so the titles stay put; never taller than the work area,
-    /// and moved up where it would reach past its foot.
-    /// </summary>
-    private void FitStep()
-    {
-        var area = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary).WorkArea;
-        var scale = WindowHelpers.Scale(Hwnd);
-        var height = (int)Math.Round(Math.Max(MinimumHeight * scale, Math.Min(StepHeight() * scale, area.Height)));
-        if (height == AppWindow.Size.Height) return;
-        AppWindow.Resize(new SizeInt32(AppWindow.Size.Width, height));
-        var position = AppWindow.Position;
-        var top = Math.Max(area.Y, Math.Min(position.Y, area.Y + area.Height - height));
-        if (top != position.Y) AppWindow.Move(new PointInt32(position.X, top));
     }
 
     private void Render(bool animated)
@@ -705,8 +675,8 @@ public sealed class OnboardingWindow : Window
         }
         if (needsKey)
         {
-            // 4.5: no example under it; the welcome step has the one.
             panel.Children.Add(KeyNotice());
+            panel.Children.Add(Example());
             return panel;
         }
 
@@ -776,6 +746,21 @@ public sealed class OnboardingWindow : Window
             ways.Children.Add(here);
         }
         return WarningNotice.Make(Glyphs.Key, L("还没有填写 API Key，听写暂时用不了。", "There's no API key yet, so dictation can't work."), ways, below: true);
+    }
+
+    /// <summary>
+    /// Under the way to a key, what this page will do once there is one (WO-210): the clean-up's sample as a mode's page
+    /// shows one, under a heading that says it's an example. As macOS'.
+    /// </summary>
+    private static Border Example()
+    {
+        var heading = Ui.Text(L("示例", "Example"), TextRole.SectionLabel, Sheet.SecondaryBrush);
+        heading.Margin = new Thickness(0, Space.M, 0, 0);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(heading, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
+        var sample = new FixedModeSample(UiLines.StrengthSampleRaw, UiLines.StrengthSampleStandard);
+        var card = Card.Make(new StackPanel { Children = { heading, sample } });
+        card.Padding = new Thickness(Space.L, 0, Space.L, 0);
+        return card;
     }
 
     /// <summary>
@@ -857,9 +842,9 @@ public sealed class OnboardingWindow : Window
 
     /// <summary>
     /// The last step: the title and where the app waits, then the three gestures of the dictation key as a plain list, the
-    /// key at the left and what it does beside it (WO-183). Under them one plain sentence that hands over to the other
-    /// modes (WO-108, WO-138; 4.5: was a strip of icons and '·'), with a link to Modes' Modes and one to Modes › Your
-    /// modes. As macOS'.
+    /// key at the left and what it does beside it (WO-183). Under them, one line that hands over to the other modes
+    /// (WO-108): Ask, Translate and Edit selection, then Your modes (WO-138), a link to Modes › Your modes, and a link to
+    /// Modes' Modes. As macOS'.
     /// </summary>
     private FrameworkElement DoneStep()
     {
@@ -868,74 +853,134 @@ public sealed class OnboardingWindow : Window
             L($"OpenTypeless 在系统托盘运行。在任何应用里按住 {_settings.Hotkey.DisplayName} 听写。",
               $"OpenTypeless runs in the system tray. Hold {_settings.Hotkey.DisplayName} in any app to dictate.")));
         var caps = _settings.Hotkey.KeyCaps;
-        // One grid, so the keys' column is as wide as the widest key (at least GestureKeySide) and every text starts there.
-        var gestures = new Grid
+        panel.Children.Add(new StackPanel
         {
-            ColumnSpacing = Space.M,
-            RowSpacing = Space.M,
-            ColumnDefinitions =
+            Spacing = Space.M,
+            Children =
             {
-                new ColumnDefinition { Width = GridLength.Auto, MinWidth = GestureKeySide },
-                new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
+                GestureRow(new HeldKey(caps), L("按住说话", "Hold to talk"),
+                           L("按住快捷键说话，松开后自动整理并插入到光标处", "Hold the shortcut while you speak; release to clean up and insert")),
+                GestureRow(new HeldKey(caps), L("轻点：免手持", "Tap: hands-free"),
+                           L("用于长段口述，再按一次结束", "For long dictation. Press again to stop")),
+                GestureRow(new HeldKey(["Esc"]), L("Esc 取消", "Esc to cancel"),
+                           L("录音或处理中均可取消", "Cancels recording or processing")),
             },
-        };
-        GestureRow(gestures, new HeldKey(caps), L("按住说话", "Hold to talk"),
-                   L("按住快捷键说话，松开后自动整理并插入到光标处", "Hold the shortcut while you speak; release to clean up and insert"));
-        GestureRow(gestures, new HeldKey(caps), L("轻点：免手持", "Tap: hands-free"),
-                   L("用于长段口述，再按一次结束", "For long dictation. Press again to stop"));
-        GestureRow(gestures, new HeldKey(["Esc"]), L("Esc 取消", "Esc to cancel"),
-                   L("录音或处理中均可取消", "Cancels recording or processing"));
-        panel.Children.Add(gestures);
+        });
         panel.Children.Add(MoreModes());
         return panel;
     }
 
     /// <summary>
-    /// "Ask, Translate and Edit selection each have their own key: set them up in Modes, or make your own." as one
-    /// sentence that wraps where it must, its two links in the system's link colour (WO-119: the app's accent is ink).
-    /// Each closes the guide, as Start dictating does, and lands Settings after the window that closing opens.
+    /// "More: Ask · Translate · Edit selection · Your modes — set them up in Modes ›" (WO-112, WO-138): one line
+    /// where it fits; where a language makes it longer than the step's text width, it wraps, centred, between whole pieces
+    /// ("More: Ask", "· Translate", "· Edit selection", "· Your modes —", the link), so it's never wider than the step
+    /// (French clipped at both ends).
+    /// The link is a link: the accent colour, underlined under the pointer, as macOS' <c>.link</c> button. It wraps inside
+    /// itself only if it alone is wider than the step, and its "›" stays with its last word.
     /// </summary>
-    private TextBlock MoreModes()
+    private FrameworkElement MoreModes()
     {
-        var sentence = L("提问、翻译和编辑选中文字各有自己的按键，可以在[「模式」](guide://modes)里设置，也可以[创建自己的模式](guide://your-modes)。",
-                         "Ask, Translate and Edit selection each have their own key: set them up in [Modes](guide://modes), or [make your own](guide://your-modes).");
-        var block = Ui.Text("", TextRole.Body, foreground: Ui.Secondary, wrap: true);
-        block.Inlines.Clear();
-        var theme = (Content as FrameworkElement)?.ActualTheme ?? ElementTheme.Light;
-        var at = 0;
-        foreach (System.Text.RegularExpressions.Match match in System.Text.RegularExpressions.Regex.Matches(sentence, @"\[([^\]]+)\]\(guide://([\w-]+)\)"))
+        var line = new CenteredFlow { Spacing = Space.S, LineSpacing = Space.XS, Centred = false, HorizontalAlignment = HorizontalAlignment.Stretch };
+        HomeMode[] modes = [HomeMode.Ask, HomeMode.Translate, HomeMode.EditSelection];
+        for (var i = 0; i < modes.Length; i++)
         {
-            if (match.Index > at) block.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = sentence[at..match.Index] });
-            var target = match.Groups[2].Value;
-            var link = new Microsoft.UI.Xaml.Documents.Hyperlink();
-            link.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = match.Groups[1].Value });
-            if (LinkBrush(theme) is { } brush) link.Foreground = brush;
-            link.Click += (_, _) =>
+            var piece = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S, VerticalAlignment = VerticalAlignment.Center };
+            var lead = Ui.Text(i == 0 ? L("更多：", "More:") : "·", TextRole.Caption, foreground: Ui.Secondary);
+            lead.VerticalAlignment = VerticalAlignment.Center;
+            piece.Children.Add(lead);
+            var glyph = Ui.Icon(modes[i].Glyph(), IconSize.Small, Sheet.SecondaryBrush);
+            glyph.VerticalAlignment = VerticalAlignment.Center;
+            var name = Ui.Text(modes[i].Title(), TextRole.Caption);
+            name.VerticalAlignment = VerticalAlignment.Center;
+            piece.Children.Add(new StackPanel
             {
-                var queue = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
-                Close();
-                queue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
-                {
-                    if (target == "your-modes") _controller.RequestSettingsLanding("keys", HomeModes.SectionTitle, L("自定义模式", "Custom modes"));
-                    else _controller.RequestSettingsLanding("keys", HomeModes.SectionTitle);
-                });
-            };
-            block.Inlines.Add(link);
-            at = match.Index + match.Length;
+                Orientation = Orientation.Horizontal, Spacing = Space.XS,
+                Children = { glyph, name },
+            });
+            line.Children.Add(piece);
         }
-        if (at < sentence.Length) block.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = sentence[at..] });
-        return block;
+        line.Children.Add(YourModes());
+        // A no-break space before "›", so it never starts a line on its own.
+        var label = Ui.Text(L("在「模式」中设置 ›", "Set them up in Modes ›").Replace(" ›", "\u00A0›"), TextRole.Caption, wrap: true);
+        var link = new HyperlinkButton
+        {
+            Padding = new Thickness(0),
+            MinHeight = 0,
+            Content = label,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        // WO-119: the app's accent is ink, so the template's own accent text ramp drew the link in the body's ink (RGB
+        // 35,35,38, the same as "Ask" beside it). The link takes the system's link colour instead; the label inherits it.
+        LinkColours(link);
+        link.PointerEntered += (_, _) => label.TextDecorations = global::Windows.UI.Text.TextDecorations.Underline;
+        link.PointerExited += (_, _) => label.TextDecorations = global::Windows.UI.Text.TextDecorations.None;
+        link.PointerCaptureLost += (_, _) => label.TextDecorations = global::Windows.UI.Text.TextDecorations.None;
+        link.Click += (_, _) =>
+        {
+            // The guide closes, as Start dictating closes it, and Settings opens on Modes' Modes: after the window
+            // that closing opens (Home, or the page with a setup issue), so it's the one shown.
+            var queue = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
+            Close();
+            queue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low,
+                             () => _controller.RequestSettingsLanding("keys", HomeModes.SectionTitle));
+        };
+        line.Children.Add(link);
+        return line;
     }
 
     /// <summary>
-    /// The system's link colour, as macOS' links (WO-119): WinUI's AccentTextFillColorPrimaryBrush at rest, worked out from
-    /// the system's own accent as WinUI's default dictionaries do (Dark2 in light, Light3 in dark), because the app's
-    /// dictionaries set that ramp to ink. An accent with no colour in it (a grey one) would still read as body text, so it
-    /// falls back to Windows' default blue. Null in high contrast, which keeps the system's colours.
+    /// "· ✦ Your modes —" (WO-138): your own modes, by the sparkle of their rows, a link (the system's link colour, as the
+    /// line's last link) that closes the guide and lands on Modes › Your modes, as the panel's tile lands.
     /// </summary>
-    private static SolidColorBrush? LinkBrush(ElementTheme theme)
+    private StackPanel YourModes()
     {
-        if (Brand.HighContrast) return null;
+        var piece = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S, VerticalAlignment = VerticalAlignment.Center };
+        var lead = Ui.Text("·", TextRole.Caption, foreground: Ui.Secondary);
+        lead.VerticalAlignment = VerticalAlignment.Center;
+        piece.Children.Add(lead);
+        var title = L("自定义模式", "Custom modes");
+        var glyph = Ui.Icon(Glyphs.Compose, IconSize.Small, Sheet.SecondaryBrush);
+        glyph.VerticalAlignment = VerticalAlignment.Center;
+        var name = Ui.Text(title, TextRole.Caption);
+        name.VerticalAlignment = VerticalAlignment.Center;
+        var link = new HyperlinkButton
+        {
+            Padding = new Thickness(0),
+            MinHeight = 0,
+            VerticalAlignment = VerticalAlignment.Center,
+            Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.XS, Children = { glyph, name } },
+        };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(link, title);
+        LinkColours(link);
+        link.PointerEntered += (_, _) => name.TextDecorations = global::Windows.UI.Text.TextDecorations.Underline;
+        link.PointerExited += (_, _) => name.TextDecorations = global::Windows.UI.Text.TextDecorations.None;
+        link.PointerCaptureLost += (_, _) => name.TextDecorations = global::Windows.UI.Text.TextDecorations.None;
+        link.Click += (_, _) =>
+        {
+            // As the line's last link: the guide closes, then Settings lands, after the window that closing opens.
+            var queue = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
+            Close();
+            queue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low,
+                             () => _controller.RequestSettingsLanding("keys", HomeModes.SectionTitle, L("自定义模式", "Custom modes")));
+        };
+        piece.Children.Add(link);
+        var dash = Ui.Text("—", TextRole.Caption, foreground: Ui.Secondary);
+        dash.VerticalAlignment = VerticalAlignment.Center;
+        piece.Children.Add(dash);
+        return piece;
+    }
+
+    /// <summary>
+    /// Gives <paramref name="link"/> the system's link colour, as macOS' <c>.link</c> (WO-119): WinUI's
+    /// AccentTextFillColorPrimaryBrush ramp (rest, pointer over, pressed), worked out from the system's own accent, as
+    /// WinUI's default dictionaries do (Dark2, Dark3, Dark1 in light; Light3, Light3, Light2 in dark), because the app's
+    /// dictionaries set that ramp to ink. An accent with no colour in it (a grey one) would still read as body text, so
+    /// it falls back to Windows' default blue. Set per theme, so it follows a theme change; high contrast keeps the
+    /// template's system colours.
+    /// </summary>
+    private static void LinkColours(HyperlinkButton link)
+    {
+        if (Brand.HighContrast) return;
         global::Windows.UI.Color[] ramp;
         try
         {
@@ -955,7 +1000,21 @@ public sealed class OnboardingWindow : Window
         }
         if (ramp.Length != 5 || !ramp.All(HasColour)) ramp = DefaultLinkRamp;
         // [0] Dark1, [1] Dark2, [2] Dark3, [3] Light2, [4] Light3.
-        return new SolidColorBrush(theme == ElementTheme.Dark ? ramp[4] : ramp[1]);
+        (string Theme, global::Windows.UI.Color Normal, global::Windows.UI.Color Over, global::Windows.UI.Color Pressed)[] themes =
+        [
+            ("Light", ramp[1], ramp[2], ramp[0]),
+            ("Dark", ramp[4], ramp[4], ramp[3]),
+        ];
+        foreach (var theme in themes)
+        {
+            var brushes = new ResourceDictionary
+            {
+                ["HyperlinkButtonForeground"] = new SolidColorBrush(theme.Normal),
+                ["HyperlinkButtonForegroundPointerOver"] = new SolidColorBrush(theme.Over),
+                ["HyperlinkButtonForegroundPressed"] = new SolidColorBrush(theme.Pressed),
+            };
+            link.Resources.ThemeDictionaries[theme.Theme] = brushes;
+        }
     }
 
     /// <summary>Windows' default accent ramp (#0078D4): Dark1, Dark2, Dark3, Light2, Light3.</summary>
@@ -972,14 +1031,14 @@ public sealed class OnboardingWindow : Window
     private static bool HasColour(global::Windows.UI.Color colour) =>
         Math.Max(colour.R, Math.Max(colour.G, colour.B)) - Math.Min(colour.R, Math.Min(colour.G, colour.B)) >= 24;
 
-    /// <summary>The keys' least column (4.5: was 128, which left a gutter after one key); a wider shortcut widens it.</summary>
-    private const double GestureKeySide = 56;
+    /// <summary>The keys' column in a gesture's row, wide enough for a two-key shortcut, so every row's text starts at one place.</summary>
+    private const double GestureKeySide = 128;
 
     /// <summary>
-    /// One gesture of the dictation key (WO-183), a row of <paramref name="grid"/>: the key, and its name with a line under
-    /// it beside the key. The same as macOS' <c>GestureRow</c>.
+    /// One gesture of the dictation key (WO-183): the key, and its name with a line under it beside the key. The same as
+    /// macOS' <c>GestureRow</c>.
     /// </summary>
-    private static void GestureRow(Grid grid, HeldKey key, string title, string detail)
+    private static Grid GestureRow(HeldKey key, string title, string detail)
     {
         key.HorizontalAlignment = HorizontalAlignment.Left;
         key.VerticalAlignment = VerticalAlignment.Center;
@@ -994,13 +1053,18 @@ public sealed class OnboardingWindow : Window
                 Ui.Text(detail, TextRole.Body, foreground: Ui.Secondary, wrap: true),
             },
         };
-        var row = grid.RowDefinitions.Count;
-        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        Grid.SetRow(key, row);
-        Grid.SetRow(words, row);
+        var row = new Grid
+        {
+            ColumnSpacing = Space.M,
+            ColumnDefinitions =
+            {
+                new ColumnDefinition { Width = new GridLength(GestureKeySide) },
+                new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
+            },
+            Children = { key, words },
+        };
         Grid.SetColumn(words, 1);
-        grid.Children.Add(key);
-        grid.Children.Add(words);
+        return row;
     }
 }
 
@@ -1057,5 +1121,68 @@ internal sealed class BeforeAfter : UserControl
     private static StackPanel Side(string label, TextBlock text)
     {
         return new StackPanel { Spacing = Space.XS, Children = { Ui.Text(label, TextRole.Detail, Ui.Secondary), text } };
+    }
+}
+
+/// <summary>
+/// Pieces laid out in rows, each row centred, a new row starting where the next piece doesn't fit (the onboarding's last
+/// line, WO-112). A piece wider than the whole width is measured at that width, so a wrapping one wraps inside itself.
+/// As macOS' <c>CenteredFlow</c> in Onboarding.swift.
+/// </summary>
+internal sealed class CenteredFlow : Panel
+{
+    public double Spacing { get; set; } = Space.S;
+    public double LineSpacing { get; set; } = Space.XS;
+    /// <summary>False: each row from the left edge.</summary>
+    public bool Centred { get; set; } = true;
+
+    protected override Windows.Foundation.Size MeasureOverride(Windows.Foundation.Size availableSize)
+    {
+        foreach (var child in Children) child.Measure(new Windows.Foundation.Size(availableSize.Width, double.PositiveInfinity));
+        return Flow(availableSize.Width, place: false);
+    }
+
+    protected override Windows.Foundation.Size ArrangeOverride(Windows.Foundation.Size finalSize)
+    {
+        Flow(finalSize.Width, place: true);
+        return finalSize;
+    }
+
+    /// <summary>The size of the rows in <paramref name="width"/>, placing each child when <paramref name="place"/>.</summary>
+    private Windows.Foundation.Size Flow(double width, bool place)
+    {
+        var rows = new List<List<UIElement>>();
+        double x = 0;
+        foreach (var child in Children)
+        {
+            if (child.Visibility == Visibility.Collapsed) continue;
+            var childWidth = Math.Min(child.DesiredSize.Width, width);
+            if (rows.Count == 0 || (x > 0 && x + childWidth > width))
+            {
+                rows.Add(new List<UIElement>());
+                x = 0;
+            }
+            rows[rows.Count - 1].Add(child);
+            x += childWidth + Spacing;
+        }
+        var rowWidths = rows.Select(row => row.Sum(child => Math.Min(child.DesiredSize.Width, width)) + Spacing * Math.Max(row.Count - 1, 0)).ToList();
+        var widest = rowWidths.Count == 0 ? 0 : rowWidths.Max();
+        var total = double.IsInfinity(width) ? widest : width;
+        double y = 0;
+        for (var r = 0; r < rows.Count; r++)
+        {
+            var height = rows[r].Max(child => child.DesiredSize.Height);
+            var left = Centred ? Math.Max(0, (total - rowWidths[r]) / 2) : 0;
+            foreach (var child in rows[r])
+            {
+                var size = child.DesiredSize;
+                var childWidth = Math.Min(size.Width, width);
+                if (place) child.Arrange(new Windows.Foundation.Rect(left, y + (height - size.Height) / 2, childWidth, size.Height));
+                left += childWidth + Spacing;
+            }
+            y += height + LineSpacing;
+        }
+        var tall = rows.Count == 0 ? 0 : y - LineSpacing;
+        return new Windows.Foundation.Size(total, tall);
     }
 }

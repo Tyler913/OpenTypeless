@@ -68,15 +68,13 @@ struct Stage<Said: View, Got: View, Control: View, Actions: View>: View {
     let note: String?
     /// The question and answer before this one. Nil: none.
     let earlier: StageTurn?
-    /// The button and its hint under what's written, not under what's said (4.5, a mode's page: the two sides together).
-    let footLast: Bool
     let said: Said
     let got: Got
     let control: Control
     let actions: Actions
 
     init(state: StageState = .sample, framed: Bool = true, saidLabel: String = StageLabel.said, gotLabel: String = StageLabel.got,
-         hint: String? = nil, line: String? = nil, note: String? = nil, earlier: StageTurn? = nil, footLast: Bool = false,
+         hint: String? = nil, line: String? = nil, note: String? = nil, earlier: StageTurn? = nil,
          @ViewBuilder said: () -> Said, @ViewBuilder got: () -> Got,
          @ViewBuilder button: () -> Control, @ViewBuilder actions: () -> Actions) {
         self.state = state
@@ -87,7 +85,6 @@ struct Stage<Said: View, Got: View, Control: View, Actions: View>: View {
         self.line = line
         self.note = note
         self.earlier = earlier
-        self.footLast = footLast
         self.said = said()
         self.got = got()
         self.control = button()
@@ -118,24 +115,14 @@ struct Stage<Said: View, Got: View, Control: View, Actions: View>: View {
                 .frame(maxWidth: .infinity, alignment: .topLeading)
                 .accessibilityElement(children: .contain)
                 .accessibilityLabel(saidLabel)
-            HStack(spacing: 0) { if hasSaidFoot && !footLast { saidFoot } else { nothing } }
+            HStack(spacing: 0) { if hasSaidFoot { saidFoot } else { nothing } }
             StageHeading(label: gotLabel, height: headingHeight)
             HStack(spacing: 0) { if let earlier { StageText(earlier.got) } else { nothing } }
             VStack(alignment: .leading, spacing: Space.m) { written }
                 .frame(maxWidth: .infinity, alignment: .topLeading)
                 .accessibilityElement(children: .contain)
                 .accessibilityLabel(gotLabel)
-            HStack(spacing: 0) {
-                if hasGotFoot || (footLast && hasSaidFoot) {
-                    VStack(alignment: .leading, spacing: Space.m) {
-                        if hasGotFoot { gotFoot }
-                        if footLast && hasSaidFoot { saidFoot }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                } else {
-                    nothing
-                }
-            }
+            HStack(spacing: 0) { if hasGotFoot { gotFoot } else { nothing } }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

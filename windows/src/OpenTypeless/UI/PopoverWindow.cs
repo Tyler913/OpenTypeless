@@ -598,11 +598,17 @@ public sealed class PopoverWindow : Window
         }
     }
 
-    /// <summary>"Hold Right Alt and speak", the key in its weight in the sentence, one plain space beside it.</summary>
+    /// <summary>"Hold Right Alt and speak", the key a small outlined label in the sentence.</summary>
     private StackPanel HoldTitle() => new()
     {
         Orientation = Orientation.Horizontal,
-        Children = { InlineKeys.Sentence(_settings.Hotkey.KeyCaps, TextRole.Headline) },
+        Spacing = Space.S,
+        Children =
+        {
+            Centered(Ui.Text(L("按住", "Hold"), TextRole.Headline)),
+            InlineKeys.Make(_settings.Hotkey.KeyCaps, TextRole.Headline),
+            Centered(Ui.Text(L("说话", "and speak"), TextRole.Headline)),
+        },
     };
 
     /// <summary>
@@ -792,10 +798,9 @@ public sealed class PopoverWindow : Window
                 Padding = new Thickness(0),
                 HorizontalAlignment = HorizontalAlignment.Stretch,
                 CornerRadius = new CornerRadius(0),
-                // 4.5: the chosen strength in the accent, as the settings' segments.
-                Background = on ? Sheet.ChosenBrush : new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+                Background = on ? Brand.SelectionBrush(Brand.ThemeOf(row)) : new SolidColorBrush(Microsoft.UI.Colors.Transparent),
                 BorderThickness = new Thickness(0),
-                Foreground = on ? Sheet.OnChosenBrush : Ui.Secondary,
+                Foreground = on ? Ui.Primary : Ui.Secondary,
             };
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(segment, title + ", " + option.DisplayName());
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetItemStatus(segment, on ? L("已选择", "Selected") : "");
@@ -1144,10 +1149,7 @@ public sealed class PopoverWindow : Window
                 if (SetupIssues.Anchor(_settings, page) is { } anchor) OpenLanded(anchor);
                 else _openSettings(page);
             };
-            // 4.5: the missing key in a few words, so it stands on one line beside Fix in the panel's width; Home keeps the sentence.
-            var shown = page == SettingsPage.AI && _settings.SpeechEngine != SpeechEngine.OnDevice
-                ? L($"未配置 {_settings.SttProvider.DisplayName()} Key", $"No {_settings.SttProvider.DisplayName()} key") : text;
-            stack.Children.Add(WarningNotice.Make(Glyphs.Warning, shown, fix));
+            stack.Children.Add(WarningNotice.Make(Glyphs.Warning, text, fix));
         }
         if (failed != null)
         {

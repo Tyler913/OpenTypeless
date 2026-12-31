@@ -10,7 +10,7 @@
    AccentColor, no NSAccentColorName). The platform-only tokens are macOS' own (REQUIRED_PLATFORM_TOKENS): the cards on
    their canvas (`surface.*`, `shadow.card`, round 9). The page and monogram hues keep 25° from amber and crimson (greys aside) and
    carry white at 4.5:1; their lifted twins for glyphs in Dark (`hue.<page>.dark`, round 9b) keep each hue within 5°
-   and stand 4.5:1 on the dark cards and 3:1 on an "on" mode tile. macOS' sidebar stands off the page (4.5).
+   and stand 4.5:1 on the dark cards and 3:1 on an "on" mode tile. macOS' Light sidebar is one step under the canvas.
 2. Lint. In a .swift file under macos/Sources/OpenTypeless or a .cs file under windows/src/OpenTypeless that says
    `design-tokens: strict`, a line without `token-exempt` may not set a raw font size: Swift `.system(size:`, C#
    `FontSize = <number>` or `Ui.Text(…, <number>…)`. Text takes a text style (TextStyle / TextRole), icons an IconSize.
@@ -830,20 +830,15 @@ class RepositoryTokens(unittest.TestCase):
                     problems.append(f"{relative(path)}:{number}: the system's secondary; use Sheet.secondary (WO-192)")
         self.assertFalse(problems, "\n".join(problems))
 
-    def test_macos_sidebar_stands_off_the_page(self):
-        # WO-43's opaque sidebar. 4.5 (an aesthetic rule; was "one step under the canvas", round 9b): the 4.4 judge found
-        # sidebar, page and panels one grey, so the sidebar now stands clearly off the canvas and the sheet's page, as the
-        # system's sidebar does: darker, at least 1.08:1, and no more than 1.25:1 (still a quiet panel, not a slab). Text on
-        # it (its chip, its soft selection) is checked with the quiet grounds, which bound how dark it gets in Light.
-        sidebar = self.swift["surface.sidebar"][0]
-        for ground in ("surface.canvas", "sheet.page"):
-            page = self.swift[ground][0]
-            for mode in (0, 1):
-                self.assertLess(luminance(sidebar[mode]), luminance(page[mode]),
-                                f"the sidebar #{sidebar[mode]:06X} should be darker than {ground} #{page[mode]:06X}")
-                ratio = contrast(sidebar[mode], page[mode])
-                self.assertGreaterEqual(ratio, 1.08, f"the sidebar #{sidebar[mode]:06X} should stand off {ground} #{page[mode]:06X}")
-                self.assertLessEqual(ratio, 1.25, f"the sidebar #{sidebar[mode]:06X} is too far off {ground} #{page[mode]:06X}")
+    def test_macos_sidebar_is_one_step_under_the_canvas(self):
+        # WO-43's opaque sidebar; the round 9b judge: in Light a single step under the canvas, so the sidebar, the canvas
+        # and the white cards read as two greys, not three. Dark stays the deliberate darker panel.
+        canvas, sidebar = self.swift["surface.canvas"][0], self.swift["surface.sidebar"][0]
+        for mode in (0, 1):
+            self.assertLess(luminance(sidebar[mode]), luminance(canvas[mode]),
+                            f"the sidebar #{sidebar[mode]:06X} should be darker than the canvas #{canvas[mode]:06X}")
+        self.assertLessEqual(contrast(sidebar[0], canvas[0]), 1.06,
+                             f"Light: the sidebar #{sidebar[0]:06X} should be a single step under the canvas #{canvas[0]:06X}")
 
     def test_cards_and_panels_are_the_page(self):
         # 4.3 (an aesthetic rule; round 9 had a raised white card): a card or a panel is the ground it stands on, within

@@ -226,8 +226,7 @@ struct ModeEditor<Key: View, KeyProblem: View>: View {
             RunsRow {
                 CardRow(title: L("说话时", "While you speak"), help: CustomModeText.digitHelp(caps.joined(separator: " + "))) {
                     HStack(spacing: Space.m) {
-                        // 4.5: the keys as text in one field ("Fn 1"), no key caps.
-                        ShortcutFace(caps: caps).opacity(settings.modeDigits ? 1 : 0.5)
+                        Chord(keys: caps).opacity(settings.modeDigits ? 1 : 0.5)
                         RowSwitch(title: L("说话时", "While you speak"), isOn: $settings.modeDigits)
                     }
                     .fixedSize()

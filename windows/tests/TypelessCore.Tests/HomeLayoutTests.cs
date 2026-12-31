@@ -24,21 +24,13 @@ public class HomeLayoutTests
     }
 
     [Fact]
-    public void TheFiguresStandTwoByTwo()
+    public void TheGridShowsSixteenWeeksOrMore()
     {
-        var figures = Cases()["figures"]!;
-        Assert.Equal((int)figures["columns"]!, HomeLayout.FigureColumns);
-        Assert.Equal((double)figures["gap"]!, HomeLayout.FigureGap);
-    }
-
-    [Fact]
-    public void TheHoldLineHasOneSpaceBesideTheKey()
-    {
-        foreach (var item in Cases()["holdLine"]!.AsArray())
+        foreach (var item in Cases()["activity"]!.AsArray())
         {
-            var keys = item!["keys"]!.AsArray().Select(k => (string)k!).ToList();
-            var (lead, key, tail) = HoldLine.Parts((string)item["lead"]!, keys, (string)item["tail"]!);
-            Assert.Equal(item["parts"]!.AsArray().Select(p => (string)p!).ToArray(), new[] { lead, key, tail });
+            var (weeks, square) = HomeLayout.Activity((double)item!["width"]!);
+            Assert.Equal((int)item["weeks"]!, weeks);
+            Assert.InRange(square, (double)item["square"]! - 0.01, (double)item["square"]! + 0.01);
         }
     }
 

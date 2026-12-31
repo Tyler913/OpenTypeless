@@ -51,10 +51,6 @@ internal sealed class TryIt : UserControl
     private ProviderId? _keyOf;
     /// <summary>"Use your last dictation", where the hint stands while there's nothing in the field.</summary>
     private Button? _last;
-    /// <summary>"Change a few words", where the hint stands while the button stands alone (<see cref="Compact"/>).</summary>
-    private Button? _open;
-    /// <summary>It was pressed: the field shows before anything was tried.</summary>
-    private bool _opened;
 
     /// <summary>The trial under way.</summary>
     private CancellationTokenSource? _running;
@@ -85,9 +81,6 @@ internal sealed class TryIt : UserControl
         IsTabStop = false;
 
         _said = Stage.Field("", Title);
-        // 4.5: the fill 4 under the label, not over it; the marks on the field's text.
-        _said.Margin = new Thickness(-Space.S, 0, -Space.S, 0);
-        _marks.Margin = new Thickness(0, Space.S, 0, Space.S);
         _said.TextChanged += (_, _) => OnTextChanged(_said);
         _marks.IsHitTestVisible = false;
         // Cut where the field starts to scroll, so the stage keeps its height as the field is typed in.
@@ -101,7 +94,6 @@ internal sealed class TryIt : UserControl
         {
             _selected = Stage.Field("", L("选中的文字", "Selected text"));
             _selected.MinHeight = 20 + 2 * Space.S;
-            _selected.Margin = new Thickness(-Space.S, 0, -Space.S, 0);
             _selected.TextChanged += (_, _) => OnTextChanged(_selected);
             // Over the soft selection, as it looks in the app in front.
             var fill = new Border { CornerRadius = new CornerRadius(Space.XS), Margin = new Thickness(-Space.XS, 0, -Space.XS, 0), IsHitTestVisible = false };
@@ -127,13 +119,8 @@ internal sealed class TryIt : UserControl
                      "Nothing is sent until you press the button. The result isn't inserted or kept in History, and it's copied only when you press Copy; its cost counts in the month's spend.");
         ToolTipService.SetToolTip(_button, help);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(_button, help);
-        // 4.4: no panel of its own on a mode's page; what's said over what's written, close, as a block of the page. 4.5: the
-        // button under what's written, and in from the column's sides as the sections' rows are.
-        _stage = new Stage(said, new Grid { Children = { _room, Stage.Bounded(_got) } }, framed: false, button: _button, actions: actions,
-                           footLast: true)
-        {
-            Margin = new Thickness(Sheet.PanelInset, 0, Sheet.PanelInset, 0),
-        };
+        // 4.4: no panel of its own on a mode's page; what's said over what's written, close, as a block of the page.
+        _stage = new Stage(said, new Grid { Children = { _room, Stage.Bounded(_got) } }, framed: false, button: _button, actions: actions);
         if (builtIn == HomeMode.EditSelection) _stage.SaidTitle = Stage.SelectedLabel;
         if (builtIn == HomeMode.Ask)
         {
@@ -429,13 +416,6 @@ internal sealed class TryIt : UserControl
 
     private void OnSettingsChanged(object? sender, PropertyChangedEventArgs e) => DispatcherQueue.TryEnqueue(Update);
 
-    /// <summary>
-    /// 4.5: before anything is tried the page shows the button alone, no sample sentence (the demo is the onboarding's and
-    /// History's); what's said and what's written appear with a trial, a text put in, or "Change a few words".
-    /// </summary>
-    private bool Compact => !_opened && !_isResult && !_filled && _running is null && _stage.State != StageState.Error
-                            && _sample is { } sample && Said == sample.Said;
-
     /// <summary>What stands where the hint does: why it can't run, a text to start from, or nothing but the hint.</summary>
     private Button? InsteadOfHint()
     {
@@ -451,17 +431,6 @@ internal sealed class TryIt : UserControl
                 _keyLink.HorizontalAlignment = HorizontalAlignment.Left;
             }
             return _keyLink;
-        }
-        if (Compact)
-        {
-            _open ??= Sheet.Link(L("改几个字再试", "Change a few words"), () =>
-            {
-                _opened = true;
-                Update();
-                _said.Focus(FocusState.Programmatic);
-            });
-            _open.HorizontalAlignment = HorizontalAlignment.Left;
-            return _open;
         }
         // Said to be written down, so not to Ask; Edit selection takes it as the text selected.
         var edits = _selected is not null;
@@ -484,7 +453,6 @@ internal sealed class TryIt : UserControl
     {
         _button.Content = _running != null ? L("停止", "Stop") : L("试一下", "Try it");
         _button.IsEnabled = _running != null || CanRun;
-        _stage.OnlyFoot = Compact;
         _stage.InsteadOfHint = InsteadOfHint();
         _stage.Hint = ShortcutPage.Counter(TextMetrics.CharacterCount(_said.Text), TrySample.Limit, 1_800) ?? L("改几个字再试", "Change a few words");
         if (_running != null)

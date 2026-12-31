@@ -72,13 +72,6 @@ internal class Stage : UserControl
     private FrameworkElement? _instead;
     private readonly FootPanel _gotFoot;
     private StageState _state = StageState.Sample;
-    /// <summary>The headings, the words and what came before (<see cref="OnlyFoot"/> hides them).</summary>
-    private readonly Grid _saidHeading;
-    private readonly Grid _gotHeading;
-    private readonly FrameworkElement? _saidPart;
-    private readonly StackPanel _written;
-    private bool _hasEarlier;
-    private bool _onlyFoot;
 
     public static string SaidLabel => L("原话", "As said");
     public static string GotLabel => L("整理后", "Result");
@@ -90,9 +83,8 @@ internal class Stage : UserControl
     /// the stage's own (the onboarding's example): no card, no wash and no padding, the two sides one over the other and close.
     /// <paramref name="said"/> null: what's written alone, the whole width of the card (a dictation that went in as it was said).
     /// </summary>
-    /// <paramref name="footLast"/>: the button and its hint under what's written, not under what's said (4.5, a mode's page).
     public Stage(FrameworkElement? said, FrameworkElement got, bool framed = true, Button? button = null,
-                 IReadOnlyList<FrameworkElement>? actions = null, bool footLast = false)
+                 IReadOnlyList<FrameworkElement>? actions = null)
     {
         IsTabStop = false;
         _got = got;
@@ -101,7 +93,7 @@ internal class Stage : UserControl
         _problem.IsTextSelectionEnabled = _note.IsTextSelectionEnabled = true;
         _problemRow = Noted(_problem);
         _noteRow = Noted(_note);
-        var written = _written = new StackPanel { Spacing = Space.M, Children = { got, _noteRow, _problemRow } };
+        var written = new StackPanel { Spacing = Space.M, Children = { got, _noteRow, _problemRow } };
         FrameworkElement? done = null;
         if (actions is { Count: > 0 })
         {
@@ -111,26 +103,15 @@ internal class Stage : UserControl
         }
         _gotFoot = new FootPanel(_line, done, Space.L, spreads: true);
         var heading = framed ? 20 : Space.L;
-        _saidHeading = Heading(_saidLabel, heading);
-        _gotHeading = Heading(_gotLabel, heading);
-        _saidPart = said;
-        var saidFoot = new FootPanel(button, _hintHolder, Space.M, spreads: false);
-        FrameworkElement saidFootSlot = saidFoot;
-        FrameworkElement gotFootSlot = _gotFoot;
-        if (footLast)
-        {
-            saidFootSlot = new Border { Visibility = Visibility.Collapsed };
-            gotFootSlot = new StackPanel { Spacing = Space.M, Children = { _gotFoot, saidFoot } };
-        }
         var sides = new StageSides(framed,
-            _saidHeading,
+            Heading(_saidLabel, heading),
             _earlierSaid,
             said ?? new Border { Visibility = Visibility.Collapsed },
-            saidFootSlot,
-            _gotHeading,
+            new FootPanel(button, _hintHolder, Space.M, spreads: false),
+            Heading(_gotLabel, heading),
             _earlierGot,
             written,
-            gotFootSlot);
+            _gotFoot);
         if (said is null) sides.SaidIsShown = false;
         if (framed)
         {
@@ -169,22 +150,7 @@ internal class Stage : UserControl
         {
             _earlierSaid.Text = value?.Said ?? "";
             _earlierGot.Text = value?.Got ?? "";
-            _hasEarlier = value is not null;
-            Apply();
-        }
-    }
-
-    /// <summary>
-    /// 4.5: the button and its hint alone, the sides' headings and words hidden (a mode's page before anything is tried). Needs
-    /// <c>footLast</c>.
-    /// </summary>
-    public bool OnlyFoot
-    {
-        set
-        {
-            if (_onlyFoot == value) return;
-            _onlyFoot = value;
-            Apply();
+            _earlierSaid.Visibility = _earlierGot.Visibility = Shown(value is not null);
         }
     }
 
@@ -256,14 +222,6 @@ internal class Stage : UserControl
     {
         var running = _state == StageState.Running;
         var line = _line.Text.Length > 0;
-        var full = !_onlyFoot;
-        // What's said alone has no side (SaidIsShown false, said null): its parts stay hidden.
-        var saidShown = full && _saidPart is not null;
-        _saidHeading.Visibility = Shown(saidShown);
-        if (_saidPart is not null) _saidPart.Visibility = Shown(full);
-        _earlierSaid.Visibility = Shown(saidShown && _hasEarlier);
-        _gotHeading.Visibility = _written.Visibility = Shown(full);
-        _earlierGot.Visibility = Shown(full && _hasEarlier);
         _got.Visibility = Shown(_state != StageState.Error);
         _got.Opacity = running ? 0.5 : 1;
         _problemRow.Visibility = Shown(_state == StageState.Error);
@@ -276,7 +234,7 @@ internal class Stage : UserControl
         _ring.IsActive = running;
         _ring.Visibility = Shown(running);
         _line.Visibility = Shown(line);
-        _gotFoot.Visibility = Shown(full && (_state == StageState.Result || (running && line)));
+        _gotFoot.Visibility = Shown(_state == StageState.Result || (running && line));
         _gotFoot.Opacity = running ? 0.5 : 1;
         _gotFoot.IsHitTestVisible = !running;
     }

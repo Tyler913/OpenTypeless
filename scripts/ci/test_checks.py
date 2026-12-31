@@ -1697,10 +1697,8 @@ class InkChecks(unittest.TestCase):
 
     def test_the_onboardings_titles_start_at_one_height(self):
         # WO-183: the tile over step 1's name put its title 110 lower than step 2's.
-        # 4.5: each step its own height (the provider step 580, the rest 440), the titles at one height from the top.
-        def line(step, text, left, top, right, height=None):
-            height = height or (580 if step == 2 else 440)
-            return f"onboarding-en-{step}.png\t{text}\t{left}\t{top}\t{right}\t{top + 34}\t640\t{height}\n"
+        def line(step, text, left, top, right):
+            return f"onboarding-en-{step}.png\t{text}\t{left}\t{top}\t{right}\t{top + 34}\t640\t580\n"
 
         with tempfile.TemporaryDirectory() as directory:
             folder = Path(directory)
@@ -1716,11 +1714,7 @@ class InkChecks(unittest.TestCase):
             rects.write_text("".join(steps + [line(4, "You're all set", 44, 74, 200)]), encoding="utf-8")
             errors = check_snapshots.onboarding_title_errors(folder, "en")
             self.assertEqual(len(errors), 1, errors)
-            self.assertTrue(errors[0].startswith("onboarding-en-4.png: its title starts 74 pt"), errors)
-            # Windows' rectangles in pixels at 150 %: the same points.
-            scaled = [line(2, "Connect a provider", 66, 93, 360, 870), line(3, "Try it out", 66, 93, 210, 660)]
-            rects.write_text("".join(scaled).replace("\t640\t", "\t960\t"), encoding="utf-8")
-            self.assertEqual(check_snapshots.onboarding_title_errors(folder, "en"), [])
+            self.assertTrue(errors[0].startswith("onboarding-en-4.png: its title starts at"), errors)
 
     def test_a_number_box_has_its_number_and_unit_on_one_line_and_no_row_an_empty_one(self):
         # WO-184: Windows drew the number 3 px over its unit, and left an empty line under "Other audio".

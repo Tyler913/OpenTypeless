@@ -146,9 +146,7 @@ enum Surface {
     /// system's Liquid Glass panel, whose material changed with the window's key state and what lay under it, so the
     /// sidebar flashed dark and grey as the window opened from the menu-bar panel. In Light a single step under the
     /// canvas (round 9b judge: #E9E9EC made a third grey beside the canvas and the white cards).
-    /// 4.5 (judge: "everything is grey"): a clear step under the page, as the system's sidebar stands off its window's
-    /// content; as far as the quiet text on its chip and its soft selection still reads 4.5:1.
-    static let sidebar = Color.dynamic(light: 0xEDEDEF, dark: 0x0F0F11) // token: surface.sidebar
+    static let sidebar = Color.dynamic(light: 0xF0F0F2, dark: 0x151517) // token: surface.sidebar
     /// A card's shadow: black at 5 %, 1 pt down, 3 pt blur; none in Dark mode.
     static let shadow = Color.dynamic(light: 0x000000, dark: 0x000000, lightOpacity: 0.0, darkOpacity: 0.0) // token: shadow.card
 }
@@ -186,8 +184,6 @@ enum Sheet {
     static let accent = Color.accentColor
     /// Text on an `accent` fill: white, as AppKit draws it on the accent.
     static let onAccent = Color.white
-    /// A text link (`SheetLinkButtonStyle`, 4.5): AppKit's link colour, which reads 4.5:1 where the accent itself may not.
-    static let link = Color(nsColor: .linkColor)
     /// An "off" switch: a neutral track and knob.
     static let switchOff = Color.dynamic(light: 0xDCDCD9, dark: 0x3A3A3A) // token: sheet.switchOff
     static let switchOffKnob = Color.dynamic(light: 0xFFFFFF, dark: 0x9A9A9A) // token: sheet.switchOffKnob
@@ -259,7 +255,7 @@ enum TextStyle {
     case display
     /// 22 pt semibold: page titles (the masthead), the Home headline, onboarding step titles (4.3: was 28 bold).
     case title
-    /// 17 pt regular, tabular: a figure under its label (Home's 2 × 2 figures; 4.5: was 20 beside its row).
+    /// 20 pt regular, tabular: a figure beside its row (Home's activity rows; 4.4: was title2, semibold).
     case stat
     /// 20 pt semibold: secondary figures, the History detail heading.
     case title2
@@ -290,7 +286,7 @@ enum TextStyle {
         case .hero: return 24 // metric: text.hero
         case .display: return 40 // metric: text.display
         case .title: return 22 // metric: text.title
-        case .stat: return 17 // metric: text.stat
+        case .stat: return 20 // metric: text.stat
         case .title2: return 20 // metric: text.title2
         case .title3: return 15 // metric: text.title3
         case .headline, .body: return 13 // metric: text.headline, text.body
@@ -828,12 +824,10 @@ struct HelpTip: View {
     }
 }
 
-/// A section's title, with its explanation as the title's tooltip, or behind a "?" where `helpIcon` (4.5: a "?" on every
-/// section read as generated; it stays only where a term needs explaining).
+/// A section's title, with its explanation behind a "?".
 struct SectionTitle: View {
     let title: String
     var help: String? = nil
-    var helpIcon = false
     @Environment(\.settingsCards) private var onSheet
 
     var body: some View {
@@ -851,10 +845,8 @@ struct SectionTitle: View {
                     .textStyle(.headline)
                     .foregroundStyle(.primary)
             }
-            if let help, helpIcon { HelpTip(text: help, topic: title) }
+            if let help { HelpTip(text: help, topic: title) }
         }
-        .help(helpIcon ? "" : help ?? "")
-        .accessibilityHint(helpIcon ? "" : help ?? "")
         .padding(.leading, onSheet ? 0 : RowMetrics.inset)
     }
 }
@@ -864,8 +856,6 @@ struct SectionTitle: View {
 struct CardSection<Content: View>: View {
     let title: String
     var help: String? = nil
-    /// The help behind a "?" rather than as the title's tooltip (`SectionTitle`).
-    var helpIcon = false
     var footer: String? = nil
     /// The section name its rows are landed on under, when it isn't the title (WO-133: "Your modes · 3 of 6", whose
     /// rows the settings index still finds under "Modes"). A landing on the section alone still needs the title.
@@ -884,7 +874,7 @@ struct CardSection<Content: View>: View {
     private var landsHere: Bool { landing?.anchor.section == title && landing?.anchor.row == nil }
 
     private var heading: some View {
-        SectionTitle(title: title, help: help, helpIcon: helpIcon)
+        SectionTitle(title: title, help: help)
             .modifier(LandingTarget(landing: landsHere ? landing : nil, scrollID: SettingsLanding.sectionScrollID))
     }
 
@@ -1516,28 +1506,6 @@ struct LandingProbe: NSViewRepresentable {
     }
 }
 
-/// Whether a selection is drawn in the accent: asked for, and the window key (or active), as AppKit draws its own (4.5).
-enum SelectionAccent {
-    static func shows(_ accent: Bool, _ state: ControlActiveState) -> Bool {
-        accent && (state == .key || state == .active)
-    }
-}
-
-/// The face of a segment of the app's own segmented controls (`SheetSegmented`, the place's tabs, the panel's strengths):
-/// 4.5: the chosen one filled with the user's accent, its words white, while the window is key, as AppKit's selected
-/// segment; the soft fill in ink while it isn't. The others in the secondary colour.
-struct ChosenSegment: ViewModifier {
-    let chosen: Bool
-    @Environment(\.controlActiveState) private var activeState
-
-    func body(content: Content) -> some View {
-        let accent = chosen && SelectionAccent.shows(true, activeState)
-        content
-            .foregroundStyle(chosen ? (accent ? Sheet.onAccent : Sheet.primary) : Sheet.secondary)
-            .background { if chosen { Rectangle().fill(accent ? Sheet.accent : Brand.selection) } }
-    }
-}
-
 /// The switch at the end of a row: every switch in the app goes through it (`CardRow(isOn:)` and the rows that end in
 /// one), the system switch in the user's accent (4.3; was the app's own ink switch). It carries the row's title as its hidden label, so VoiceOver says what it turns on
 /// (the title the row shows is a separate text).
@@ -1550,46 +1518,7 @@ struct RowSwitch: View {
     var body: some View {
         // A sheet's rows take the small switch, as System Settings' do; a mode tile keeps its own (.mini) size.
         let size: ControlSize = onSheet && (controlSize == .regular || controlSize == .large) ? .small : controlSize
-        if UISnapshots.active && !UISnapshots.live {
-            // 4.5: the off-screen pictures' AppKit switch drew as in a background window (on in pale grey) even with the
-            // window key; they draw the key window's switch instead. The app and the live run keep the system's.
-            Toggle(title, isOn: $isOn).toggleStyle(KeyWindowSwitchStyle(size: size)).labelsHidden()
-        } else {
-            Toggle(title, isOn: $isOn).toggleStyle(.switch).labelsHidden().controlSize(size).tint(Sheet.accent)
-        }
-    }
-}
-
-/// The system switch as a key window draws it (macOS 26's small switch, measured: a 44 × 18 track, a 26 × 20 knob): on in
-/// the accent. Off-screen pictures only (`RowSwitch`).
-struct KeyWindowSwitchStyle: ToggleStyle {
-    let size: ControlSize
-
-    private var scale: CGFloat {
-        switch size {
-        case .mini: return 0.75
-        case .small: return 1
-        default: return 1.2
-        }
-    }
-
-    func makeBody(configuration: Configuration) -> some View {
-        let track = CGSize(width: 44 * scale, height: 18 * scale)
-        let knob = CGSize(width: 26 * scale, height: 20 * scale)
-        let on = configuration.isOn
-        return ZStack(alignment: on ? .trailing : .leading) {
-            Capsule().fill(on ? Sheet.accent : Sheet.switchOff).frame(width: track.width, height: track.height)
-            Capsule()
-                .fill(Color.white)
-                .shadow(color: Color.black.opacity(0.18), radius: 1, y: 0.5)
-                .frame(width: knob.width, height: knob.height)
-        }
-        .frame(width: track.width, height: knob.height)
-        .contentShape(Rectangle())
-        .onTapGesture { configuration.isOn.toggle() }
-        .accessibilityElement()
-        .accessibilityAddTraits(.isButton)
-        .accessibilityValue(on ? L("开", "On") : L("关", "Off"))
+        Toggle(title, isOn: $isOn).toggleStyle(.switch).labelsHidden().controlSize(size)
     }
 }
 
@@ -1936,9 +1865,7 @@ struct SheetLinkButtonStyle: ButtonStyle {
                     .lineLimit(1)
                 if let glyph { Glyph(name: glyph) }
             }
-            // 4.5: the system's link colour (was the quiet secondary), a step darker under the pointer.
-            .foregroundStyle(Sheet.link)
-            .opacity(hovering || configuration.isPressed ? 0.75 : 1)
+            .foregroundStyle(hovering || configuration.isPressed ? Sheet.primary : Sheet.secondary)
             .padding(.horizontal, Space.xs)
             .frame(minHeight: Sheet.controlHeight)
             .contentShape(Rectangle())

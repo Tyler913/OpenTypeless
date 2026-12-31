@@ -234,14 +234,14 @@ enum UISnapshots {
                     try showAndCapture(window, to: url)
                 } else {
                     let page = view.background(Color(nsColor: .windowBackgroundColor)).environment(\.controlActiveState, .key)
-                    try save(NSHostingView(rootView: page), size: view.stepSize, to: url)
+                    try save(NSHostingView(rootView: page), size: OnboardingView.size, to: url)
                 }
             }
             // WO-183: the try step while the permissions are missing, which stand before the box.
             if language == .en, !live {
-                let step = OnboardingView(controller: controller, step: .tryIt, permissionsMissing: true, finish: {})
-                let view = step.background(Color(nsColor: .windowBackgroundColor)).environment(\.controlActiveState, .key)
-                try save(NSHostingView(rootView: view), size: step.stepSize,
+                let view = OnboardingView(controller: controller, step: .tryIt, permissionsMissing: true, finish: {})
+                    .background(Color(nsColor: .windowBackgroundColor)).environment(\.controlActiveState, .key)
+                try save(NSHostingView(rootView: view), size: OnboardingView.size,
                          to: dir.appendingPathComponent("onboarding-en-3-permission.png"))
             }
             // The Scratchpad with sample notes (never saved), the newest selected.
@@ -1772,7 +1772,6 @@ enum UISnapshots {
     }
 
     nonisolated(unsafe) private static var activationTried = false
-    nonisolated(unsafe) private static var keyStateLogged = false
 
     /// Orders an off-screen picture's window in and makes it key. AppKit's own controls (the switches) draw from the
     /// window's real key state, not `controlActiveState`: in a background window an on switch goes grey, as it does
@@ -1786,11 +1785,6 @@ enum UISnapshots {
         window.makeKey()
         if NSApp.isActive { pumpEvents(for: 0.5, until: { window.isKeyWindow }) }
         window.makeFirstResponder(nil)
-        // 4.5: said once, for the record; the pictures' switches no longer depend on it (`KeyWindowSwitchStyle`).
-        if !keyStateLogged {
-            keyStateLogged = true
-            print("off-screen pictures: app active: \(NSApp.isActive), window key: \(window.isKeyWindow)")
-        }
     }
 
     /// Lays `view` out, lets the run loop turn, and lays it out again: a view that recounts from its measured width

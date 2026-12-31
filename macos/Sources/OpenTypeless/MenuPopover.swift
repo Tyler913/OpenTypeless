@@ -117,10 +117,14 @@ struct MenuPopoverView: View {
         .padding(.vertical, Space.xs)
     }
 
-    /// "Hold Fn and speak", the key in semibold in the sentence, one plain space beside it.
+    /// "Hold Fn and speak", the key in semibold in the sentence.
     private var holdTitle: some View {
-        InlineKeys.sentence(settings.hotkey.keyCaps)
-            .textStyle(.headline)
+        HStack(spacing: Space.s) {
+            Text(L("按住", "Hold"))
+            InlineKeys(caps: settings.hotkey.keyCaps)
+            Text(L("说话", "and speak"))
+        }
+        .textStyle(.headline)
     }
 
     /// The hold card's title: how to dictate, "Recording 0:07", or "Processing", each as tall as the row with the keycap.
@@ -327,13 +331,6 @@ struct MenuPopoverView: View {
 
     private var hasRecent: Bool { history.records.contains { !$0.outputText.isEmpty } }
 
-    /// 4.5: the missing key in a few words, so it stands on one line beside Fix in the panel's width; Home keeps the sentence.
-    private static func short(_ item: SetupIssue, _ settings: AppSettings) -> String {
-        guard item.kind == .apiKey else { return item.text }
-        let name = settings.sttProvider.displayName
-        return L("未配置 \(name) Key", "No \(name) key")
-    }
-
     @ViewBuilder private var warnings: some View {
         let items = setupIssues
         if !items.isEmpty || failedRecord != nil || updater.update != nil {
@@ -341,7 +338,7 @@ struct MenuPopoverView: View {
                 ForEach(items, id: \.text) { item in
                     // The triangle in the system's own yellow (multicolor, see `Banner`) on the banner's neutral fill
                     // (4.3: no amber wash), with Fix as an ink button so it doesn't read as disabled.
-                    Banner(symbol: "exclamationmark.triangle.fill", color: Brand.warning, text: Self.short(item, settings)) {
+                    Banner(symbol: "exclamationmark.triangle.fill", color: Brand.warning, text: item.text) {
                         // Lands on the setting that fixes it, as Home's Fix does (WO-104).
                         Button(L("设置", "Fix")) {
                             if let anchor = item.anchor { openLanded(anchor) } else { openSettings(item.page) }
@@ -659,11 +656,12 @@ private struct PanelCleanUpRow: View {
         return Button { strength = option } label: {
             Text(option.displayName)
                 .textStyle(.detail)
+                .foregroundStyle(chosen ? Sheet.primary : Sheet.secondary)
                 .lineLimit(1)
                 .fitProbe(option.displayName, .detail)
                 .frame(maxWidth: .infinity)
                 .frame(height: Sheet.controlHeight)
-                .modifier(ChosenSegment(chosen: chosen))
+                .background { if chosen { Rectangle().fill(Brand.selection) } }
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

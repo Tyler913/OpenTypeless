@@ -251,23 +251,31 @@ private struct HotkeyLine: View {
 
     var body: some View {
         let hint = L("轻点进入免手持，Esc 取消", "Tap for hands-free, Esc to cancel")
-        InlineKeys.sentence(settings.hotkey.keyCaps)
-            .textStyle(style)
-            .lineLimit(1)
-            .minimumScaleFactor(0.7)
-            .help(hint)
-            .accessibilityAddTraits(.isHeader)
-            .accessibilityHint(hint)
+        HStack(spacing: Space.s) {
+            Text(L("按住", "Hold"))
+            InlineKeys(caps: settings.hotkey.keyCaps)
+            Text(L("说话", "and speak"))
+        }
+        .textStyle(style)
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+        .help(hint)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+        .accessibilityHint(hint)
     }
 }
 
-/// "Hold Fn and speak" as one run of text: a plain space either side of the keys (`HoldLine`), the words regular and the
-/// keys semibold, so weight alone marks them (4.5: three views `Space.s` apart read as double spaces). Windows:
-/// `HomePage.InlineKeys`.
-enum InlineKeys {
-    static func sentence(_ caps: [String]) -> Text {
-        let parts = HoldLine.parts(lead: L("按住", "Hold"), keys: caps, tail: L("说话", "and speak"))
-        return Text("\(Text(verbatim: parts.lead).fontWeight(.regular))\(Text(verbatim: parts.key).fontWeight(.semibold))\(Text(verbatim: parts.tail).fontWeight(.regular))")
+/// The shortcut's keys inside a sentence ("Hold Fn and speak"): the keys' names in the line's own font, semibold, with no
+/// box (4.4b: was a thin outline). Windows: `HomePage.InlineKeys`.
+struct InlineKeys: View {
+    let caps: [String]
+
+    var body: some View {
+        Text(caps.joined(separator: " "))
+            .fontWeight(.semibold)
+            .lineLimit(1)
+            .fixedSize()
     }
 }
 
@@ -729,7 +737,7 @@ private struct HomeCard<Content: View>: View {
 }
 
 /// The last 30 days as bars, one a day ending today, scaled to the busiest of them, as Screen Time draws a week: a day
-/// with words in a middle grey (`DayShade.shade(2)`), today darker (`shade(4)`; amber is for recording only), a day
+/// with words in the heatmap's middle grey (`shade(2)`), today darker (`shade(4)`; amber is for recording only), a day
 /// without a 2 pt stub so the baseline reads. No average line (4.3), no numbers on the chart; "Last 30 days" under it.
 /// The numbers are written here rather than as design tokens (WO-16): 40 pt tall in a column of 320 to 560 pt, 3 pt
 /// gaps, bars at most 16 pt wide with a 1.5 pt radius.
@@ -759,7 +767,7 @@ private struct TrendChart: View {
                 .foregroundStyle(Sheet.secondary)
                 .lineLimit(1)
         }
-        // One element for VoiceOver: its summary.
+        // One element for VoiceOver, as the heatmap speaks its summary.
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(summary)
     }
@@ -792,7 +800,7 @@ private struct TrendChart: View {
 
     private static func fill(_ words: Int, today: Bool) -> Color {
         if words <= 0 { return Color(nsColor: .quaternarySystemFill) }
-        return DayShade.shade(today ? 4 : 2)
+        return ActivityHeatmap.shade(today ? 4 : 2)
     }
 }
 
@@ -821,16 +829,187 @@ struct LimitBar: View {
     }
 }
 
-/// The shades of the 30-day bars, in ink (4.1: a grey ramp, not amber; amber stays for the voice itself). 4.5: the grid of
-/// weeks that also used them is gone, the bars say the trend.
-enum DayShade {
+/// The activity of the last weeks: one column per week, one square per day, shaded in amber (the voice colour) by how much
+/// was dictated, today's square ringed in ink. The width it's given chooses the weeks, 16 or more, and the squares fill it
+/// (`HomeLayout.activity`).
+struct ActivityHeatmap: View {
+    let ledger: UsageLedger
+    let today: CalendarDay
+    /// The square under the pointer, whose day is shown in a bubble right away (tooltips take a second and are
+    /// easy to miss on squares this small).
+    @State private var hovered: Spot?
+    /// The width the grid has, weekday labels included; until it's measured, what the card beside Recent gives it.
+    @State private var width = CGFloat(HomeLayout.activityWidth) - 2 * Sheet.panelInset
+    /// Whether the pointer is over the grid, which shows its "?".
+    @State private var pointerInside = false
+
+    private struct Spot: Equatable {
+        let week: Int
+        let day: Int
+    }
+
+    private let gap = CGFloat(HomeLayout.squareGap)
+    /// 4.4: near-square days (was a quarter of the square, which read as a generated chart).
+    static let squareRadius: CGFloat = 1
+    /// The weekday labels' column, the gap after it included.
+    private let labelWidth = CGFloat(HomeLayout.labelWidth)
+    private let monthRow: CGFloat = 20
+
+    var body: some View {
+        let fit = HomeLayout.activity(width: Double(width))
+        let cell = CGFloat(fit.square)
+        let firstWeekday = Calendar.current.firstWeekday - 1
+        let columns = ledger.heatmap(today: today, weeks: fit.weeks, firstWeekday: firstWeekday)
+        let labels = DayLabels(AppLanguage.resolved)
+        let summary = Self.summary(ActivitySummary(columns))
+        // minWidth 0: the grid never widens its frame, so the width measured below is the card's, not the grid's. Clipped,
+        // so the one frame before the recount stays in the card.
+        grid(columns, cell: cell, firstWeekday: firstWeekday, labels: labels)
+            .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+            .frame(height: monthRow + 7 * cell + 6 * gap, alignment: .top)
+            .clipped()
+            .overlay(alignment: .topLeading) {
+                if let hovered, columns.indices.contains(hovered.week) {
+                    bubble(for: columns[hovered.week][hovered.day], at: hovered, cell: cell, labels: labels)
+                }
+            }
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { self.width = $0 }
+            // One element for VoiceOver, the summary, instead of an unlabelled square per day.
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(summary)
+            // The same for the keyboard, since the grid itself can't take focus, and what the shades mean: a "?" in the
+            // grid's empty top-leading corner, over the weekday labels, shown while the pointer is over the grid.
+            .overlay(alignment: .topLeading) {
+                HelpTip(text: summary + "\n" + L("颜色越深，听写越多。", "Darker means more dictation."),
+                        topic: L("使用记录", "Activity"), revealed: pointerInside)
+                    .frame(height: monthRow - gap)
+            }
+            .onHover { self.pointerInside = $0 }
+    }
+
+    /// "Activity, last 22 weeks: 141 dictations on 63 days; most on Tuesday": what the grid shows, for VoiceOver and
+    /// the "?" (`ActivitySummary`).
+    static func summary(_ summary: ActivitySummary) -> String {
+        let weeks = UsageFormat.count(summary.weeks)
+        let total = UsageFormat.count(summary.dictations)
+        let days = UsageFormat.count(summary.days)
+        var text: String
+        if summary.dictations == 0 {
+            text = L("使用记录，最近 \(weeks) 周：还没有听写", "Activity, last \(weeks) weeks: no dictations yet")
+        } else if summary.dictations == 1 {
+            text = L("使用记录，最近 \(weeks) 周：1 天，1 次听写", "Activity, last \(weeks) weeks: 1 dictation on 1 day")
+        } else if summary.days == 1 {
+            text = L("使用记录，最近 \(weeks) 周：1 天，\(total) 次听写", "Activity, last \(weeks) weeks: \(total) dictations on 1 day")
+        } else {
+            text = L("使用记录，最近 \(weeks) 周：\(days) 天，\(total) 次听写",
+                     "Activity, last \(weeks) weeks: \(total) dictations on \(days) days")
+        }
+        if let weekday = summary.busiestWeekday {
+            let formatter = DateFormatter()
+            formatter.calendar = Calendar(identifier: .gregorian)
+            formatter.locale = AppLanguage.resolved.locale
+            let name = formatter.standaloneWeekdaySymbols[weekday]
+            text += L("；\(name)最多", "; most on \(name)")
+        }
+        return text
+    }
+
+    private func grid(_ columns: [[HeatmapCell]], cell: CGFloat, firstWeekday: Int, labels: DayLabels) -> some View {
+        return HStack(alignment: .top, spacing: gap) {
+            VStack(alignment: .leading, spacing: gap) {
+                Color.clear.frame(height: monthRow - gap)
+                ForEach(0..<7) { row in
+                    Text(row % 2 == 1 ? labels.weekday((firstWeekday + row) % 7) : "")
+                        .textStyle(.caption)
+                        .foregroundStyle(Sheet.secondary)
+                        .lineLimit(1)
+                        .fixedSize()
+                        .frame(height: cell)
+                }
+            }
+            .frame(width: labelWidth - gap, alignment: .leading)
+            ForEach(columns.indices, id: \.self) { week in
+                VStack(alignment: .leading, spacing: gap) {
+                    // 4.4: no month names over the weeks (the hovered day's bubble has the date); the row is the "?"'s.
+                    Color.clear.frame(width: cell, height: monthRow - gap)
+                    ForEach(0..<7) { day in
+                        let item = columns[week][day]
+                        RoundedRectangle(cornerRadius: Self.squareRadius)
+                            .fill(item.isFuture ? Color.clear : Self.shade(item.level))
+                            // Today: a 1.5 pt ring of ink inside the square, whatever its shade.
+                            .overlay {
+                                if item.date == today {
+                                    RoundedRectangle(cornerRadius: Self.squareRadius).strokeBorder(Sheet.primary, lineWidth: 1.5)
+                                }
+                            }
+                            .frame(width: cell, height: cell)
+                            .onHover { inside in
+                                let spot = Spot(week: week, day: day)
+                                if inside, !item.isFuture { hovered = spot } else if hovered == spot { hovered = nil }
+                            }
+                    }
+                }
+            }
+        }
+    }
+
+    /// The hovered day's date, dictations and words, above the square (below it in the top rows).
+    private func bubble(for item: HeatmapCell, at spot: Spot, cell: CGFloat, labels: DayLabels) -> some View {
+        let x = labelWidth + CGFloat(spot.week) * (cell + gap) + cell / 2
+        let y = monthRow + CGFloat(spot.day) * (cell + gap) + cell / 2
+        let shape = RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
+        return Text(Self.tooltip(item, labels: labels))
+            .font(TextStyle.caption.font().weight(.medium)) // a weight variant of caption, never another size
+            .padding(.horizontal, Space.s)
+            .padding(.vertical, Space.xs)
+            .background(shape.fill(.regularMaterial))
+            .overlay(shape.strokeBorder(Color.primary.opacity(0.1)))
+            .shadow(color: .black.opacity(0.15), radius: 4, y: 1)
+            .fixedSize()
+            .position(x: min(max(x, 95), max(95, width - 95)), y: spot.day < 3 ? y + 22 : y - 22)
+            .allowsHitTesting(false)
+    }
+
+    /// Empty days a faint neutral, busier days the amber ramp (`heat1`…`heat3`, opaque so they stay amber in Dark mode)
+    /// up to the voice colour itself. The legend draws the same five.
     static func shade(_ level: Int) -> Color {
         switch level {
         case 0: return Color.primary.opacity(0.07)
+        // 4.1: a grey ramp in ink, not amber; a wall of orange squares was one of the app's loudest generated tells.
+        // Amber stays for the voice itself (recording).
         case 1: return Brand.ink.opacity(0.14)
         case 2: return Brand.ink.opacity(0.28)
         case 3: return Brand.ink.opacity(0.48)
         default: return Brand.ink.opacity(0.72)
         }
+    }
+
+    static func tooltip(_ item: HeatmapCell, labels: DayLabels) -> String {
+        let date = labels.date(item.date)
+        guard item.dictations > 0 else { return L("\(date)：没有听写", "\(date): no dictation") }
+        let words = UsageFormat.count(item.words)
+        return item.dictations == 1
+            ? L("\(date)：1 次听写，\(words) 字", "\(date): 1 dictation, \(words) words")
+            : L("\(date)：\(item.dictations) 次听写，\(words) 字", "\(date): \(item.dictations) dictations, \(words) words")
+    }
+}
+
+/// Heatmap labels in the UI language: "Sep" / "9月", "Mon" / "周一", "Sep 28" / "9月28日".
+struct DayLabels {
+    private let formatter = DateFormatter()
+
+    init(_ language: AppLanguage) {
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.locale = language.locale
+        formatter.setLocalizedDateFormatFromTemplate("MMMd")
+    }
+
+    func month(_ month: Int) -> String { formatter.shortStandaloneMonthSymbols[month - 1] }
+
+    func weekday(_ weekday: Int) -> String { formatter.shortStandaloneWeekdaySymbols[weekday] }
+
+    func date(_ day: CalendarDay) -> String {
+        let noon = DateComponents(year: day.year, month: day.month, day: day.day, hour: 12)
+        return formatter.calendar.date(from: noon).map(formatter.string) ?? day.description
     }
 }

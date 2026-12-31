@@ -64,9 +64,7 @@ internal static class ModePage
         var name = Ui.Text(title, TextRole.Title2, Sheet.PrimaryBrush);
         name.VerticalAlignment = VerticalAlignment.Center;
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(name, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
-        // 4.5: the explanation as the name's tooltip, not a "?".
-        if (help is not null) ToolTipService.SetToolTip(name, help);
-        return TextRow.Before(name, null, Space.S);
+        return TextRow.Before(name, help is null ? null : new HelpTip(help, title) { VerticalAlignment = VerticalAlignment.Center }, Space.S);
     }
 
     /// <summary>The mode's switch beside its name; its track ends where the cards do.</summary>

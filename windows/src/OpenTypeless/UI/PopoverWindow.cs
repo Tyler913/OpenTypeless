@@ -70,6 +70,10 @@ public sealed class PopoverWindow : Window
     private readonly DispatcherQueueTimer _refresh;
     /// <summary>What the content was last built from (see <see cref="RenderKey"/>); a refresh with the same key is skipped.</summary>
     private string? _renderKey;
+    /// <summary>The mode being pressed on or off, while the content is built again for it.</summary>
+    private HomeMode? _turned;
+    /// <summary>What starts once the content being built is in the window.</summary>
+    private Action? _onceShown;
     /// <summary>Real rebuilds since launch, for the debug log.</summary>
     private int _renders;
     /// <summary>The head's live line while recording or processing, which <see cref="_tick"/> keeps current (round 9).</summary>
@@ -299,6 +303,8 @@ public sealed class PopoverWindow : Window
         // In a window that has been open before, the new content is laid out now, templates and all, so that it's placed once,
         // for its real height; before the first opening there's only a measure (ContentHeight), which Open corrects.
         if (_root.IsLoaded) _root.UpdateLayout();
+        _onceShown?.Invoke();
+        _onceShown = null;
         Place();
     }
 
@@ -497,6 +503,8 @@ public sealed class PopoverWindow : Window
     private const double ListRowHeight = 32;
     /// <summary>The box a mode's glyph stands in, and the disc it stands on when the mode is on.</summary>
     private const double GlyphBox = 24;
+    /// <summary>How large the disc starts, of its size, as a mode is switched on. As macOS.</summary>
+    private const float DiscFrom = 0.6f;
     /// <summary>The room a mode's texts have beside its glyph.</summary>
     private const double ModeTextRoom = WidthDips - 2 * Space.L - GlyphBox - Space.S;
     /// <summary>The side of the dot beside the mode that the app in front runs (WO-160), as macOS'.</summary>
@@ -766,11 +774,13 @@ public sealed class PopoverWindow : Window
         }
         var beside = target is null ? null : Ui.Text(target, TextRole.Caption, Sheet.SecondaryBrush);
         var row = ModeRow(mode.Glyph(), mode.Title(), end, state + " · " + keys, on,
-                          beside, beside is null ? 0 : TextWidth(beside.Text, TextRole.Caption));
+                          beside, beside is null ? 0 : TextWidth(beside.Text, TextRole.Caption), turned: mode == _turned);
         row.Click += (_, _) =>
         {
             HomePage.SetMode(mode, !HomePage.ModeOn(mode, _settings), _settings);
+            _turned = mode;
             Render(force: false);
+            _turned = null;
         };
         return row;
     }
@@ -838,8 +848,9 @@ public sealed class PopoverWindow : Window
     /// tooltip has all of it, and Narrator reads the name, then <paramref name="detail"/>.
     /// </summary>
     /// <param name="detail">The state and the whole key; <paramref name="end"/> when null.</param>
+    /// <param name="turned">It was just pressed on or off: the glyph's disc comes or goes (<see cref="Turned"/>).</param>
     private Button ModeRow(string glyph, string name, string end, string? detail = null, bool on = false,
-                           FrameworkElement? beside = null, double besideWidth = 0)
+                           FrameworkElement? beside = null, double besideWidth = 0, bool turned = false)
     {
         var title = Centered(Ui.Text(name, TextRole.Body, Sheet.PrimaryBrush));
         title.TextTrimming = TextTrimming.CharacterEllipsis;
@@ -862,7 +873,7 @@ public sealed class PopoverWindow : Window
                 new ColumnDefinition { Width = GridLength.Auto },
                 new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
             },
-            Children = { ModeGlyph(glyph, on), title, last },
+            Children = { turned ? Turned(glyph, on) : ModeGlyph(glyph, on), title, last },
         };
         Grid.SetColumn(title, 1);
         Grid.SetColumn(last, 3);
@@ -903,6 +914,39 @@ public sealed class PopoverWindow : Window
         };
         if (on) box.Background = contrast ? Palette.Theme("SystemColorHighlightColorBrush") : Brand.Brush(Brand.Ink, theme);
         return box;
+    }
+
+    /// <summary>
+    /// The glyph of a mode just pressed on or off, over what it was: the disc grows from <see cref="DiscFrom"/> as it comes in, and
+    /// goes the same way sooner. The word at the line's end has changed at once. As it is with animations off.
+    /// </summary>
+    private FrameworkElement Turned(string glyph, bool on)
+    {
+        if (Motion.Reduced || SnapshotState != null || UISnapshots.Active) return ModeGlyph(glyph, on);
+        var (bare, disc) = (ModeGlyph(glyph, false), ModeGlyph(glyph, true));
+        // Started once the two are in the window: the content is built before it's put there.
+        _onceShown = () =>
+        {
+            var visual = ElementCompositionPreview.GetElementVisual(disc);
+            var compositor = visual.Compositor;
+            var time = on ? Motion.Standard : Motion.Quick;
+            var curve = Motion.Decelerate(compositor);
+            visual.CenterPoint = new Vector3((float)GlyphBox / 2, (float)GlyphBox / 2, 0);
+            visual.StartAnimation("Scale.X", Turn(DiscFrom, 1));
+            visual.StartAnimation("Scale.Y", Turn(DiscFrom, 1));
+            visual.StartAnimation("Opacity", Turn(0, 1));
+            ElementCompositionPreview.GetElementVisual(bare).StartAnimation("Opacity", Turn(1, 0));
+
+            Microsoft.UI.Composition.ScalarKeyFrameAnimation Turn(float off, float whenOn)
+            {
+                var turn = compositor.CreateScalarKeyFrameAnimation();
+                turn.InsertKeyFrame(0f, on ? off : whenOn);
+                turn.InsertKeyFrame(1f, on ? whenOn : off, curve);
+                turn.Duration = time;
+                return turn;
+            }
+        };
+        return new Grid { Children = { bare, disc } };
     }
 
     /// <summary>How wide <paramref name="text"/> is on one line in <paramref name="role"/>, and a hair for rounding.</summary>

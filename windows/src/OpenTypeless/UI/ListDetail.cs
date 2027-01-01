@@ -13,7 +13,8 @@ namespace OpenTypeless.UI;
 /// (<see cref="ListDetailLayout"/>), one at a time: the list, or the detail alone with "‹ History" at its top-left. Then Esc,
 /// Alt+Left or the mouse's Back show the list again. History's and Modes' frame (4.0, WO-218a; History's before). As macOS'
 /// <c>ListDetail</c>. The list has its own keys (<see cref="ListView"/>); Enter on a row is the page's to pass on
-/// (<see cref="ShowDetail"/>), as a click is.
+/// (<see cref="ShowDetail"/>), as a click is. As a <c>plane</c> (History) the detail is a sheet of paper, the panel's white
+/// from the top of the page to the window's right and bottom edge, and the list keeps the page's margin by itself.
 /// </summary>
 /// <example>
 /// <code>
@@ -35,6 +36,7 @@ internal sealed class ListDetail : Grid
 
     private readonly ListDetailLayout.ListWidths _widths;
     private readonly FrameworkElement _list;
+    private readonly bool _plane;
     /// <summary>The detail, with no card round it (round 11): a hairline down its left edge parts it from the list.</summary>
     private readonly Border _detail = new() { BorderBrush = Sheet.HairlineBrush, BorderThickness = new Thickness(1, 0, 0, 0) };
     /// <summary>"‹ History" at the detail's top-left while it's shown alone (WO-114).</summary>
@@ -43,14 +45,16 @@ internal sealed class ListDetail : Grid
 
     /// <param name="title">The page's name, on the way back to the list.</param>
     /// <param name="widths"><see cref="ListDetailLayout.History"/> or <see cref="ListDetailLayout.Modes"/>.</param>
-    public ListDetail(FrameworkElement list, FrameworkElement detail, string title, ListDetailLayout.ListWidths widths)
+    /// <param name="plane">The detail stands on a white plane that runs to the window's edges; the page gives no margins then.</param>
+    public ListDetail(FrameworkElement list, FrameworkElement detail, string title, ListDetailLayout.ListWidths widths, bool plane = false)
     {
         _list = list;
+        _plane = plane;
         _widths = widths;
         Panes = new ListDetailLayout.Panes(widths.Widest, false, false);
         ColumnSpacing = ListDetailLayout.Gap;
         _back.Content = Ui.Text("‹\u00A0" + title, TextRole.Body, Sheet.SecondaryBrush);
-        _back.Margin = new Thickness(Space.L, Space.S, Space.L, 0);
+        _back.Margin = plane ? new Thickness(Sheet.Padding, Space.M, Sheet.Padding, 0) : new Thickness(Space.L, Space.S, Space.L, 0);
         _back.HorizontalAlignment = HorizontalAlignment.Left;
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_back, title);
         _back.Click += (_, _) => ShowList();
@@ -62,19 +66,24 @@ internal sealed class ListDetail : Grid
         };
         ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(widths.Widest) });
         ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        if (plane)
+        {
+            _detail.Background = Sheet.PanelBrush;
+            // The page's right margin, which the plane covers and a list alone keeps.
+            ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(Sheet.Padding) });
+            SetColumnSpan(_detail, 2);
+        }
         Children.Add(list);
         SetColumn(_detail, 1);
         Children.Add(_detail);
         // The list follows the panes' width (only the columns change, not the panes, so this doesn't loop, and only where the
         // layout is another, WO-197).
-        SizeChanged += (_, e) => Apply(e.NewSize.Width);
+        // A plane's page has no margins of its own: what's laid out is the width between them, as on any page.
+        SizeChanged += (_, e) => Apply(Math.Max(0, e.NewSize.Width - (plane ? 2 * Sheet.Padding : 0)));
     }
 
     /// <summary>The panes as the width last laid them out.</summary>
     public ListDetailLayout.Panes Panes { get; private set; }
-
-    /// <summary>Told as the panes become compact, or are no longer (History's bar then docks under its text).</summary>
-    public Action<bool>? CompactChanged { get; set; }
 
     /// <summary>Whether there's something to show in the detail: with nothing chosen the list stays.</summary>
     public Func<bool> HasChoice { get; set; } = () => true;
@@ -153,10 +162,8 @@ internal sealed class ListDetail : Grid
     private void Apply(double width)
     {
         var panes = ListDetailLayout.For(width, XamlRoot is { } root && root.Size.Width > WideWindow, _widths);
-        var compactChanged = panes.Compact != Panes.Compact;
         Panes = panes;
         Show();
-        if (compactChanged) CompactChanged?.Invoke(panes.Compact);
     }
 
     /// <summary>Shows the panes as <see cref="Panes"/> and <see cref="DetailAlone"/> say.</summary>
@@ -180,6 +187,15 @@ internal sealed class ListDetail : Grid
         if (!second.Width.Equals(detailColumn)) second.Width = detailColumn;
         var spacing = alone ? 0 : ListDetailLayout.Gap;
         if (ColumnSpacing != spacing) ColumnSpacing = spacing;
+        if (_plane)
+        {
+            // The list on the page's margin; alone, the plane fills the page.
+            var padding = new Thickness(detailOnly ? 0 : Sheet.Padding, 0, 0, 0);
+            if (Padding != padding) Padding = padding;
+            // With the gap before it, the last column is the page's margin.
+            var margin = new GridLength(Sheet.Padding - spacing);
+            if (!ColumnDefinitions[2].Width.Equals(margin)) ColumnDefinitions[2].Width = margin;
+        }
         _list.Visibility = detailOnly ? Visibility.Collapsed : Visibility.Visible;
         _detail.Visibility = listOnly ? Visibility.Collapsed : Visibility.Visible;
         _back.Visibility = detailOnly ? Visibility.Visible : Visibility.Collapsed;

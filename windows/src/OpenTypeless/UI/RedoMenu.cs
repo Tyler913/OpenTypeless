@@ -42,15 +42,6 @@ public static class RedoMenu
                           modesOn: modesOn, hasTimes: record.ChunkTimes is { Count: > 0 }, hasAudio: record.HasAudio);
 
     /// <summary>
-    /// The title of the comparison of what went in with the transcript: "What “Email reply” changed" for a custom mode's
-    /// record (WO-136, the name it was made with), "What clean-up changed" for any other. As macOS'.
-    /// </summary>
-    public static string ChangesTitle(DictationRecord record) =>
-        record.IsCustom && record.CustomModeName?.Trim() is { Length: > 0 } name
-            ? L($"“{name}”改了什么", $"What “{name}” changed")
-            : L("整理改了什么", "What clean-up changed");
-
-    /// <summary>
     /// The submenus: clean up again, translate into, and, while one of the speaker's modes is on, "As a mode" with each of
     /// them by name (WO-136; disabled for a record with no transcript).
     /// </summary>

@@ -1223,7 +1223,7 @@ public static class UISnapshots
     /// <summary>
     /// WO-146 (with <c>--history-long</c>, en-light-used): <c>history-redone-&lt;lang&gt;.png</c>, History wide on a made-up
     /// dictation redone twice, a clean-up again and then Email reply over it, with "Earlier versions · 2" open (WO-142)
-    /// under what the mode changed (WO-174): each with its label, its time, Copy and Use this version. Nothing is run or saved. As macOS.
+    /// under what was said: each with its label, its time, Copy and Use this version. Nothing is run or saved. As macOS.
     /// </summary>
     private static async Task CaptureHistoryRedone(SettingsWindow window, string directory, AppLanguage language, List<string> log)
     {
@@ -1628,8 +1628,8 @@ public static class UISnapshots
     /// <summary>
     /// <c>--history-long</c> (WO-64; run_snapshots.py passes it in en-light-used, whose data has a dictation of about
     /// 3,000 characters that clean-up rewrote): History wide on the longest dictation that clean-up changed, as
-    /// <c>history-long-&lt;lang&gt;.png</c>, then its detail (the scroller with the most below) at its end, where "What
-    /// clean-up changed" is open (as every snapshot opens it) and compared at once, as
+    /// <c>history-long-&lt;lang&gt;.png</c>, then its detail (the scroller with the most below) at its end, past
+    /// what was said, which is open (as in every snapshot) and compared at once, as
     /// <c>history-long-end-&lt;lang&gt;.png</c>, and after Next (WO-85) as <c>history-long-next-&lt;lang&gt;.png</c>. As
     /// macOS.
     /// </summary>
@@ -1666,7 +1666,7 @@ public static class UISnapshots
                 log.Add($"{end}: no scroller with more to show");
             }
             await Capture(root, Path.Combine(directory, end));
-            // WO-85: "What clean-up changed" after Next, scrolled to the change it lights. Away and back, so History is
+            // WO-85: "You said" after Next, scrolled to the change it lights. Away and back, so History is
             // built again and its comparison goes to the change as it's loaded.
             HistoryNext = true;
             window.Navigate(SettingsPage.Home);
@@ -1693,7 +1693,7 @@ public static class UISnapshots
     public static bool HistoryNext { get; private set; }
 
     /// <summary>
-    /// A long comparison scrolls its summary line to the top of the detail (<c>narrow-de-history-long.png</c>, WO-93). Set
+    /// A long comparison scrolls "You said" to the top of the detail (<c>narrow-de-history-long.png</c>, WO-93). Set
     /// and read on the UI thread only.
     /// </summary>
     public static bool HistorySummary { get; private set; }
@@ -1706,8 +1706,8 @@ public static class UISnapshots
 
     /// <summary>
     /// <c>narrow-de-history-long.png</c> (WO-93, with <c>--history-long</c>, en-light-used): History at the window's
-    /// minimum on the long dictation, in German, its comparison's summary line scrolled to the top: the longest summary
-    /// wraps under itself, and the floating bar holds "‹ 1 of 5 ›". The language is put back after; the next capture
+    /// minimum on the long dictation, in German, "You said" scrolled to the top: its line holds "‹ 1 of 5 ›", and the
+    /// longest summary wraps under itself. The language is put back after; the next capture
     /// sizes the window again. As macOS.
     /// </summary>
     private static async Task CaptureHistoryLongNarrow(SettingsWindow window, string directory, List<string> log)
@@ -1755,7 +1755,7 @@ public static class UISnapshots
 
     /// <summary>
     /// <c>history-deleted-&lt;lang&gt;.png</c> (WO-69, with <c>--history-long</c>, en-light-used): History wide with the
-    /// Undo note a delete shows over the detail's bar. As macOS.
+    /// Undo note a delete shows at the detail's foot. As macOS.
     /// </summary>
     private static async Task CaptureHistoryDeleted(SettingsWindow window, string directory, AppLanguage language, List<string> log)
     {

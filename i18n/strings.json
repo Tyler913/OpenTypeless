@@ -2042,6 +2042,60 @@
     "fr": "Transcription brute",
     "de": "Rohtranskript"
   },
+  "You said": {
+    "ja": "話した内容",
+    "ko": "말한 내용",
+    "es": "Lo que dijiste",
+    "pt": "O que você disse",
+    "ru": "Вы сказали",
+    "fr": "Vous avez dit",
+    "de": "Du hast gesagt"
+  },
+  "You asked": {
+    "ja": "質問",
+    "ko": "질문한 내용",
+    "es": "Lo que preguntaste",
+    "pt": "O que você perguntou",
+    "ru": "Вы спросили",
+    "fr": "Vous avez demandé",
+    "de": "Du hast gefragt"
+  },
+  "Result": {
+    "ja": "結果",
+    "ko": "결과",
+    "es": "Resultado",
+    "pt": "Resultado",
+    "ru": "Результат",
+    "fr": "Résultat",
+    "de": "Ergebnis"
+  },
+  "Show raw": {
+    "ja": "原文を表示",
+    "ko": "원문 보기",
+    "es": "Ver original",
+    "pt": "Ver original",
+    "ru": "Исходный текст",
+    "fr": "Voir le texte brut",
+    "de": "Rohtext zeigen"
+  },
+  "Show changes": {
+    "ja": "変更を表示",
+    "ko": "변경 사항 보기",
+    "es": "Ver cambios",
+    "pt": "Ver alterações",
+    "ru": "Показать правки",
+    "fr": "Voir les changements",
+    "de": "Änderungen zeigen"
+  },
+  "Too long to mark what changed.": {
+    "ja": "長すぎるため、変更箇所は表示できません。",
+    "ko": "너무 길어서 변경 사항을 표시할 수 없습니다.",
+    "es": "Es demasiado largo para marcar los cambios.",
+    "pt": "É longo demais para marcar as alterações.",
+    "ru": "Текст слишком длинный, правки не отмечены.",
+    "fr": "Trop long pour marquer les changements.",
+    "de": "Zu lang, um die Änderungen zu markieren."
+  },
   "Re-transcribe": {
     "ja": "もう一度文字起こし",
     "ko": "다시 변환",

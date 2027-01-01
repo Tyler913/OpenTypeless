@@ -168,14 +168,14 @@ public class WriteQueuePoolTests
     [Fact]
     public void FlushWritesEvenWhenThePoolIsBusy()
     {
-        var folder = Path.Combine(Path.GetTempPath(), "writequeue-" + Guid.NewGuid().ToString("N"));
         ThreadPool.GetMinThreads(out var minWorkers, out var minPorts);
         // More blocked items than the pool has threads and adds in the time the test takes (it adds about one or two a
         // second once it's starved).
         var blocked = ThreadPool.ThreadCount + Environment.ProcessorCount + 64;
         using var release = new ManualResetEventSlim(false);
         using var finished = new CountdownEvent(blocked);
-        var writers = new System.Collections.Concurrent.ConcurrentBag<int>();
+        // Kept in memory: the two seconds are the app's own, and a runner whose disk is slow to flush three files can use them up.
+        var written = new System.Collections.Concurrent.ConcurrentQueue<(string Name, string Text)>();
         try
         {
             ThreadPool.SetMinThreads(1, minPorts);
@@ -187,25 +187,19 @@ public class WriteQueuePoolTests
                     finished.Signal();
                 }, null);
             }
-            var queue = new WriteQueue((path, bytes) =>
-            {
-                writers.Add(Environment.CurrentManagedThreadId);
-                WriteQueue.WriteAtomically(path, bytes);
-            });
+            var queue = new WriteQueue((path, bytes) => written.Enqueue((Path.GetFileName(path), System.Text.Encoding.UTF8.GetString(bytes))));
             var names = new[] { "usage.json", "a.json", "b.json" };
-            foreach (var name in names) queue.Enqueue(Path.Combine(folder, name), System.Text.Encoding.UTF8.GetBytes(name));
+            foreach (var name in names) queue.Enqueue(Path.Combine(Path.GetTempPath(), name), System.Text.Encoding.UTF8.GetBytes(name));
             Assert.True(queue.Flush(WriteQueue.DefaultWait));
             Assert.Equal(0, queue.PendingCount);
-            foreach (var name in names) Assert.Equal(name, File.ReadAllText(Path.Combine(folder, name)));
-            // Each written once.
-            Assert.Equal(names.Length, writers.Count);
+            // Each written once, in order, with its own bytes.
+            Assert.Equal(names.Select(name => (name, name)), written);
         }
         finally
         {
             release.Set();
             finished.Wait(TimeSpan.FromSeconds(30));
             ThreadPool.SetMinThreads(minWorkers, minPorts);
-            if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true);
         }
     }
 }

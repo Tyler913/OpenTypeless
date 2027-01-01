@@ -28,12 +28,17 @@ public sealed class GeneralPage : PageBase
     private CardSection _preferences = null!;
     private readonly List<UIElement> _showHomeRow = [];
     private CardSection _updates = null!;
+    /// <summary>The version's row, and its bar while an update downloads (null otherwise): each percent moves these two, not the card.</summary>
+    private CardRow? _updateRow;
+    private ProgressBar? _downloadBar;
     /// <summary>About &amp; diagnostics (WO-105; diagnostics were under Updates).</summary>
     private CardSection _diagnostics = null!;
     private LinksSection _links = null!;
 
     /// <summary>The Links section's fold as last built, for the UI snapshots' <c>links-*</c> pictures (WO-104, WO-105).</summary>
     internal FoldGroup? LinksFold => _links?.Fold;
+    /// <summary>The bar of an update being downloaded, for the UI snapshots' check that it's the same one throughout.</summary>
+    internal ProgressBar? DownloadBar => _downloadBar;
     private readonly Updater _updater = Updater.Shared;
     private readonly DispatcherQueueTimer _timer;
     private string? _launchError;
@@ -682,15 +687,25 @@ public sealed class GeneralPage : PageBase
     /// </summary>
     private void RefreshUpdates()
     {
+        // Only the download got further: the line and the bar follow. A new bar grows out from nothing to its value, so one
+        // made for every percent flickered and ran back and forth (4.9.2).
+        if (_updater.Phase == Updater.UpdatePhase.Downloading && _updateRow is { } shown && _downloadBar is { } moving)
+        {
+            shown.Subtitle = UpdateStatus();
+            moving.Value = _updater.Progress * 100;
+            return;
+        }
+        _downloadBar = null;
         _updates.Body.Clear();
         _updates.Footer = _updater.Phase == Updater.UpdatePhase.Available ? _updater.ManualReason : null;
         // The version there is and how it stands ("Up to date, checked 14:32", "Version 2.16 is available"), with the one
         // action that fits (Check now, Download…, Restart to update). The switch is a row of its own (WO-184: a button and
         // a switch in one row, and the version in another card). As macOS.
-        _updates.Body.Add(new CardRow
+        _updateRow = new CardRow
         {
             Glyph = Glyphs.Info, Title = $"OpenTypeless {_updater.CurrentVersion}", Subtitle = UpdateStatus(), Trailing = UpdateAction(),
-        });
+        };
+        _updates.Body.Add(_updateRow);
         _updates.Body.Add(new CardRow
         {
             Glyph = Glyphs.Sync, Title = L("自动检查更新", "Check automatically"),
@@ -799,7 +814,8 @@ public sealed class GeneralPage : PageBase
             case Updater.UpdatePhase.Checking or Updater.UpdatePhase.Installing:
                 return new ProgressRing { IsActive = true, Width = IconSize.Medium, Height = IconSize.Medium };
             case Updater.UpdatePhase.Downloading:
-                return new ProgressBar { Value = _updater.Progress * 100, Maximum = 100, Width = Space.XXXL + Space.XXL, VerticalAlignment = VerticalAlignment.Center };
+                _downloadBar = new ProgressBar { Maximum = 100, Value = _updater.Progress * 100, Width = Space.XXXL + Space.XXL, VerticalAlignment = VerticalAlignment.Center };
+                return _downloadBar;
             case Updater.UpdatePhase.Ready:
                 var restart = new Button
                 {

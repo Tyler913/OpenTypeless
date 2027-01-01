@@ -392,6 +392,13 @@ public sealed class Updater
         Changed?.Invoke();
     }
 
+    /// <summary>A phase and a download's progress for the UI snapshots to draw, with no download running.</summary>
+    internal void ShowSample(UpdatePhase phase, double progress = 0)
+    {
+        Progress = progress;
+        Set(phase);
+    }
+
     private void Fail(string message)
     {
         Error = message;

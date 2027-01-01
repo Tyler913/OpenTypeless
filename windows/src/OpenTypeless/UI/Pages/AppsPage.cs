@@ -15,15 +15,18 @@ namespace OpenTypeless.UI;
 
 /// <summary>
 /// Settings for particular apps (see <see cref="AppProfile"/>), on the quiet sheet (round 11 §4): one column. "App
-/// profiles" starts with the rows that add an app and a website (WO-209), then each as a row between hairlines: the app's
-/// own icon (it identifies the app) or a website's globe, its name and what it changes on one line. Clicking a row folds its settings open under it, set in as a fold's
-/// rows are, one app at a time. There are none until the user adds one. Below them, the recommended settings for common
-/// apps (see <see cref="RecommendedApps"/>) and the apps they cover. As macOS' AppsPage.
+/// profiles" has each as a row between hairlines: the app's own icon (it identifies the app) or a website's globe, its
+/// name and what it changes on one line. Clicking a row folds its settings open under it, from the name's edge on, one app
+/// at a time. What adds an app and a website (WO-209) stands at the end of the section's title line; until there's a
+/// profile, which there is none of to start with, the two are the card's rows and say what they're for. Below them, the
+/// recommended settings for common apps (see <see cref="RecommendedApps"/>) and the apps they cover. As macOS' AppsPage.
 /// </summary>
 public sealed class AppsPage : PageBase
 {
     /// <summary>An app's icon in its row, and the add row's "+" in the same place, so the names line up under it.</summary>
     internal const double IconSide = 24;
+    /// <summary>Where the names start, from the row's edge, and under them the open app's settings.</summary>
+    internal const double NameEdge = IconSide + Space.M;
 
     private readonly AppSettings _settings = AppSettings.Shared;
     private readonly SettingsWindow _window;
@@ -70,9 +73,17 @@ public sealed class AppsPage : PageBase
         Body.Children.Clear();
         var columns = new SheetColumns();
         var section = new CardSection { Title = ProfilesTitle };
-        _addRow = AddRow();
-        section.Body.Add(_addRow);
-        section.Body.Add(WebsiteRow());
+        if (_settings.AppProfiles.Count == 0)
+        {
+            _addRow = AddRow();
+            section.Body.Add(_addRow);
+            section.Body.Add(WebsiteRow());
+        }
+        else
+        {
+            // Done once or twice, not each time: at the title's end, so that what the card starts with is an app.
+            section.Body.Add(AddLinks(section));
+        }
         _drawn.Clear();
         _fold = null;
         // WO-51: the apps in a list that scrolls inside the panel past a few rows, with room for one open and a search
@@ -91,7 +102,7 @@ public sealed class AppsPage : PageBase
             }
             var row = openRow = ProfileRow(profile, true, out var summary);
             // The row and its settings are one item of the list: the hairline over the row is the list's, the ones in
-            // the fold start at its indent.
+            // the fold start under the name.
             var fold = new AppProfileFold(profile, changed =>
             {
                 // A changed setting is an edit, after which a removal can't be undone (WO-68).
@@ -337,16 +348,19 @@ public sealed class AppsPage : PageBase
     }
 
     /// <summary>
-    /// The first row of "App profiles": a "+" where the apps' icons stand, "Add app" and what it's for. It opens a menu (the
-    /// running apps that have no profile yet, and a file picker for any other program) but has no chevron: on this list
-    /// ⌄ and › mean an app's settings open and closed (round-11a judge), so the "+" is its only cue.
+    /// The first row of "App profiles" while there are none: a "+" where the apps' icons will stand, "Add app" and what it's
+    /// for. It opens a menu (the running apps, and a file picker for any other program), which the "+" alone says.
     /// </summary>
     private Button AddRow()
     {
-        var button = AddRowButton(L("添加应用", "Add app"), L("让某个应用用自己的设置，比如在 Slack 里说完直接发送", "Give an app its own settings, like sending right away in Slack"));
+        var button = AddRowButton(L("添加应用", "Add app"), AppLine);
         button.Click += (_, _) => _ = AppChooser.Show(button, _window.Hwnd, () => _settings.AppProfiles, Add);
         return button;
     }
+
+    /// <summary>What each is for: under its row's title, or its link's tooltip.</summary>
+    private static string AppLine => L("让某个应用用自己的设置，比如在 Slack 里说完直接发送", "Give an app its own settings, like sending right away in Slack");
+    private static string WebsiteLine => L("让某个网站用自己的设置，比如在 Gmail 里用更正式的语气", "Give a website its own settings, like a formal tone in Gmail");
 
     /// <summary>What the two adding rows show: a "+" where the apps' icons stand, the title and what it's for.</summary>
     private static Button AddRowButton(string label, string line)
@@ -372,24 +386,75 @@ public sealed class AppsPage : PageBase
 
     /// <summary>
     /// The second row (WO-209): "Add website", with a "?" at its end that says what the app asks a browser for and what it
-    /// keeps. A click folds one field open under it, which takes "mail.google.com" or a pasted address; what is wrong with
-    /// one is said under the field, and nothing is added. Enter adds, Esc closes. As macOS' AddWebsiteRow.
+    /// keeps. A click folds the field open under it (<see cref="WebsiteField"/>). As macOS' AddWebsiteRow.
     /// </summary>
     private StackPanel WebsiteRow()
     {
-        var label = L("添加网站", "Add website");
-        var button = AddRowButton(label, L("让某个网站用自己的设置，比如在 Gmail 里用更正式的语气", "Give a website its own settings, like a formal tone in Gmail"));
+        var label = WebsiteTitle;
+        var button = AddRowButton(label, WebsiteLine);
         // The text stops short of the "?", which stands in the chevrons' column.
         button.Padding = new Thickness(Space.S, Sheet.RowVerticalPadding, Space.S + IconSize.Medium + Space.M, Sheet.RowVerticalPadding); // spacing-exempt: the sheet's 5
-        var help = new HelpTip(
-            L("只要这里有网站，开始录音时，以及替你发送之前，会向最前面的浏览器要当前网页的地址，只取网站名（如 mail.google.com）用于这一次听写，无痕窗口也一样。它不写进日志和历史记录，也不会发送；浏览器不给地址时，就用浏览器自己的设置。",
-              "While you have a website here, the app asks the browser in front for its page's address as a recording starts, and again before it sends the text for you, and keeps only the site's name (mail.google.com) for that one dictation, in a private window too. It's never logged, kept in History or sent; a browser that doesn't give it uses its own settings."),
-            label)
+        var help = WebsiteHelp();
+        help.HorizontalAlignment = HorizontalAlignment.Right;
+        var field = WebsiteField(button);
+        field.Margin = new Thickness(NameEdge, Space.XS, 0, Space.S);
+        return new StackPanel { Children = { new Grid { Children = { button, help } }, field } };
+    }
+
+    private static string WebsiteTitle => L("添加网站", "Add website");
+
+    private static string WebsiteHelpText =>
+        L("只要这里有网站，开始录音时，以及替你发送之前，会向最前面的浏览器要当前网页的地址，只取网站名（如 mail.google.com）用于这一次听写，无痕窗口也一样。它不写进日志和历史记录，也不会发送；浏览器不给地址时，就用浏览器自己的设置。",
+          "While you have a website here, the app asks the browser in front for its page's address as a recording starts, and again before it sends the text for you, and keeps only the site's name (mail.google.com) for that one dictation, in a private window too. It's never logged, kept in History or sent; a browser that doesn't give it uses its own settings.");
+
+    private static HelpTip WebsiteHelp() => new(WebsiteHelpText, WebsiteTitle) { VerticalAlignment = VerticalAlignment.Center };
+
+    /// <summary>
+    /// Once there's a profile: "+ Add app" and "+ Add website" as quiet links at the end of <paramref name="section"/>'s title
+    /// line, both under it where they don't fit beside it. Returns the card's first row, which shows only while Add website's
+    /// field is open: a globe where the apps' icons stand, the field, and the "?" in the chevrons' column.
+    /// </summary>
+    private StackPanel AddLinks(CardSection section)
+    {
+        var app = StylePage.TitleLink(Ui.Text(L("添加应用", "Add app"), TextRole.Detail, Sheet.SecondaryBrush), before: Glyphs.Add);
+        app.Click += (_, _) => _ = AppChooser.Show(app, _window.Hwnd, () => _settings.AppProfiles, Add);
+        ToolTipService.SetToolTip(app, AppLine);
+        var site = StylePage.TitleLink(Ui.Text(WebsiteTitle, TextRole.Detail, Sheet.SecondaryBrush), before: Glyphs.Add);
+        ToolTipService.SetToolTip(site, WebsiteLine);
+        _addRow = app;
+        var links = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.L, Children = { app, site } };
+        section.Accessory = links;
+        // As wide as the two are, in either place, which the title's line is compared with.
+        links.HorizontalAlignment = HorizontalAlignment.Left;
+
+        var title = Ui.Text(ProfilesTitle, TextRole.SectionLabel);
+        title.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
+        var heading = (Grid)section.Heading;
+        heading.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        heading.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        var beside = links.Margin;
+        heading.SizeChanged += (_, e) =>
         {
-            HorizontalAlignment = HorizontalAlignment.Right,
-            VerticalAlignment = VerticalAlignment.Center,
+            var under = title.DesiredSize.Width + Space.L + links.DesiredSize.Width > e.NewSize.Width;
+            if (Grid.GetRow(links) == (under ? 1 : 0)) return;
+            Grid.SetRow(links, under ? 1 : 0);
+            Grid.SetColumn(links, under ? 0 : 1);
+            Grid.SetColumnSpan(links, under ? 2 : 1);
+            links.Margin = under ? new Thickness(0, 0, 0, -Space.XS) : beside;
         };
 
+        var field = WebsiteField(site, asRow: true);
+        field.Padding = new Thickness(0, Sheet.RowVerticalPadding, 0, Sheet.RowVerticalPadding);
+        return field;
+    }
+
+    /// <summary>
+    /// The field that takes "mail.google.com" or a pasted address, with Add at its end; what is wrong with one is said under
+    /// it, and nothing is added. Enter adds, Esc closes it, and <paramref name="button"/> opens and closes it.
+    /// </summary>
+    /// <param name="asRow">It's a row of the card by itself: a globe where the apps' icons stand, and the "?" at its end.</param>
+    private StackPanel WebsiteField(Button button, bool asRow = false)
+    {
         // One field's few letters: no pop-up of old entries, no spelling marks under an address.
         var box = StylePage.SheetBox(new TextBox { PlaceholderText = "mail.google.com", IsSpellCheckEnabled = false, IsTextPredictionEnabled = false, Text = UISnapshots.WebsiteTyped ?? "" });
         var add = Sheet.Prominent(L("添加", "Add"));
@@ -400,16 +465,34 @@ public sealed class AppsPage : PageBase
             ColumnSpacing = Space.S,
             ColumnDefinitions =
             {
+                new ColumnDefinition { Width = GridLength.Auto },
                 new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
+                new ColumnDefinition { Width = GridLength.Auto },
                 new ColumnDefinition { Width = GridLength.Auto },
             },
             Children = { box, add },
         };
-        Grid.SetColumn(add, 1);
+        Grid.SetColumn(box, 1);
+        Grid.SetColumn(add, 2);
+        if (asRow)
+        {
+            var globe = ProviderMark.GlyphTile(Glyphs.Globe, IconSide);
+            globe.VerticalAlignment = VerticalAlignment.Center;
+            globe.Margin = new Thickness(0, 0, NameEdge - IconSide - Space.S, 0);
+            var help = WebsiteHelp();
+            Grid.SetColumn(help, 3);
+            line.Children.Add(globe);
+            line.Children.Add(help);
+            error.Margin = new Thickness(NameEdge, 0, 0, 0);
+        }
+        else
+        {
+            line.ColumnSpacing = 0;
+            add.Margin = new Thickness(Space.S, 0, 0, 0);
+        }
         var field = new StackPanel
         {
             Spacing = Space.XS,
-            Margin = new Thickness(IconSide + Space.M, Space.XS, 0, Space.S),
             Children = { line, error },
         };
 
@@ -472,7 +555,7 @@ public sealed class AppsPage : PageBase
         Open(UISnapshots.WebsiteTyped != null);
         // apps-website-error-<lang>.png: what the field says about a word no website is called.
         if (UISnapshots.WebsiteTyped is { } typed) Say(WebSite.Parse(typed).Problem);
-        return new StackPanel { Children = { new Grid { Children = { button, help } }, field } };
+        return field;
     }
 
     /// <summary>What the field says about a text that names no website.</summary>
@@ -581,8 +664,8 @@ internal static class AppChooser
 }
 
 /// <summary>
-/// One app's settings, folded open under its row (round 11 §4): set in <see cref="Sheet.FoldIndent"/> with a hairline on
-/// top of each row, as a fold's rows are. First what people change (WO-173): the mode the dictation key runs (WO-135), the
+/// One app's settings, folded open under its row (round 11 §4): from the app's name on (<see cref="AppsPage.NameEdge"/>),
+/// so one edge runs through the names and the settings, with a hairline on top of each row. First what people change (WO-173): the mode the dictation key runs (WO-135), the
 /// spoken language and Enter as pop-ups that name what Default gives, and the app's own preferences in a field under
 /// their title (for the clean-up and the mode, WO-141). Then the strength and the layout (only used while the text is
 /// cleaned up) under one line, "Clean-up and layout ›", which says both while it's closed; under a mode that runs they're
@@ -728,8 +811,8 @@ internal sealed class AppProfileFold : UserControl
             _line.IsOpen = !_line.IsOpen;
         };
 
-        // A hairline on top of every row, from the fold's indent (the first under the app's row).
-        var rows = new StackPanel { Padding = new Thickness(Sheet.FoldIndent, 0, 0, 0) };
+        // A hairline on top of every row, from the names' edge (the first under the app's row).
+        var rows = new StackPanel { Padding = new Thickness(AppsPage.NameEdge, 0, 0, 0) };
         foreach (var element in new UIElement[] { mode, language, enter, _preferences, _line, footer })
         {
             rows.Children.Add(new CardDivider { Inset = 0 });

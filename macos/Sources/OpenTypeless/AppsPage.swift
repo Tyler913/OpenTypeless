@@ -5,17 +5,24 @@ import SwiftUI
 import TypelessCore
 import UniformTypeIdentifiers
 
-/// Settings for particular apps (see AppProfile), on the quiet sheet (round 11 §4): one column. "App profiles" starts
-/// with the rows that add an app and a website (WO-209), then each as a row between hairlines: the app's own icon (it
-/// identifies the app) or a website's globe, its name and what it changes in one line. Clicking a row folds its settings open under it, set in as a fold's rows are, one app
-/// at a time. There are none until the user adds one. Below them, the recommended settings for common apps (see
-/// `RecommendedApps`) and the apps they cover.
+/// Settings for particular apps (see AppProfile), on the quiet sheet (round 11 §4): one column. "App profiles" has each
+/// as a row between hairlines: the app's own icon (it identifies the app) or a website's globe, its name and what it
+/// changes in one line. Clicking a row folds its settings open under it, from the name's edge on, one app at a time. What
+/// adds an app and a website (WO-209) stands at the end of the section's title line; until there's a profile, which there
+/// is none of to start with, the two are the card's rows and say what they're for. Below them, the recommended settings for
+/// common apps (see `RecommendedApps`) and the apps they cover.
 struct AppsPage: View {
     @ObservedObject var settings: AppSettings
     /// The app whose settings are open under its row, if any: one at a time.
     @State private var expanded: String?
     /// Undo for the removed profiles (WO-68, WO-78), in the foot of the list. It outlives the page (`UndoFootModel`).
     @ObservedObject private var undo = UndoFootModel.apps
+
+    /// Whether Add website's field is open as the card's first row. Until there's a profile, its own row knows.
+    @State private var addingWebsite: Bool
+    /// How wide the section is, and how wide its title and the two links are side by side: under it where they don't fit.
+    @State private var sectionWidth: CGFloat = 0
+    @State private var headWidth: CGFloat = 0
 
     /// A landing on this page (a search's result): one on a row that is folded away opens it (`openForLanding`).
     @Environment(\.settingsLanding) private var landing
@@ -28,6 +35,7 @@ struct AppsPage: View {
         // The snapshots show the first sample profile opened, but for `apps-closed-<lang>.png`: the page as it opens.
         _expanded = State(initialValue: UISnapshots.active ? settings.appProfiles.first?.id : nil)
         if UISnapshots.appsClosed { _expanded = State(initialValue: nil) }
+        _addingWebsite = State(initialValue: UISnapshots.websiteTyped != nil)
     }
 
     var body: some View {
@@ -39,28 +47,7 @@ struct AppsPage: View {
                      wide: true) {
             // 3.0: two columns on a wide window, your apps on the left, the recommended settings on the right.
             SheetColumns {
-                CardSection(title: Self.profilesTitle) {
-                    AddAppRow { AppChooser.show(taken: settings.appProfiles) { add(bundleID: $0, name: $1) } }
-                    CardDivider()
-                    AddWebsiteRow { addWebsite(host: $0) }
-                    // WO-51: the apps in a list that scrolls inside the panel past a few rows, with room for one open and
-                    // a search field over it once there are enough, so forty apps don't run the column down the page.
-                    BoundedList(items: settings.appProfiles, searchPrompt: L("搜索应用", "Search apps"),
-                                searchKey: { "\($0.name) \($0.app)" }, maxHeight: BoundedListMetrics.tallMaxHeight,
-                                divided: true, reveal: expanded) { profile in
-                        VStack(alignment: .leading, spacing: 0) {
-                            AppProfileRow(profile: profile, modes: settings.customModes, open: expanded == profile.id) {
-                                toggle(profile.id)
-                            }
-                            if expanded == profile.id {
-                                AppProfileFold(settings: settings, profile: profile, undo: undo,
-                                               close: { toggle(profile.id) }, remove: { remove(profile) })
-                                    .transition(.opacity)
-                            }
-                        }
-                    }
-                    UndoFoot(model: undo, list: Self.undoList)
-                }
+                profiles
             } right: {
                 RecommendedAppsSection(settings: settings)
             }
@@ -68,6 +55,89 @@ struct AppsPage: View {
         .undoFootKeys(undo)
         .onAppear { openForLanding() }
         .onChange(of: landing?.serial) { openForLanding() }
+    }
+
+    private var hasProfiles: Bool { !settings.appProfiles.isEmpty }
+    /// The links under the title, both, where they don't fit beside it (Russian in the narrowest of two columns).
+    private var linksGoUnder: Bool { sectionWidth > 0 && headWidth > sectionWidth }
+
+    private var profiles: some View {
+        CardSection(title: Self.profilesTitle,
+                    lead: hasProfiles && linksGoUnder ? AnyView(addLinks.padding(.bottom, Space.s)) : nil,
+                    accessory: hasProfiles && !linksGoUnder ? AnyView(addLinks) : nil) {
+            if hasProfiles {
+                if addingWebsite {
+                    AddWebsiteField(asRow: true, add: { addWebsite(host: $0) }, close: closeWebsite)
+                        .transition(.opacity)
+                    CardDivider()
+                }
+            } else {
+                AddAppRow(add: chooseApp)
+                CardDivider()
+                AddWebsiteRow { addWebsite(host: $0) }
+            }
+            profileList
+            UndoFoot(model: undo, list: Self.undoList)
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { self.sectionWidth = $0 }
+        .background(alignment: .topLeading) { headMeasure }
+    }
+
+    /// The title and the links beside each other, out of sight, to know how much room that takes.
+    private var headMeasure: some View {
+        HStack(spacing: Space.l) {
+            Text(Self.profilesTitle).textStyle(.sectionLabel)
+            addLinks
+        }
+        .fixedSize()
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { self.headWidth = $0 }
+        .hidden()
+        .accessibilityHidden(true)
+    }
+
+    /// Once there's a profile: done once or twice, not each time, so they stand at the title's end, and what the card starts
+    /// with is an app.
+    private var addLinks: some View {
+        HStack(spacing: Space.l) {
+            Button(action: chooseApp) { Text(AddText.app) }
+                .buttonStyle(SheetLinkButtonStyle(leading: "plus"))
+                .help(AddText.appLine)
+            Button(action: toggleWebsite) { Text(AddText.website) }
+                .buttonStyle(SheetLinkButtonStyle(leading: "plus"))
+                .help(AddText.websiteLine)
+                .accessibilityValue(addingWebsite ? L("已展开", "Expanded") : L("已收起", "Collapsed"))
+        }
+    }
+
+    /// WO-51: the apps in a list that scrolls inside the panel past a few rows, with room for one open and a search field
+    /// over it once there are enough, so forty apps don't run the column down the page.
+    private var profileList: some View {
+        BoundedList(items: settings.appProfiles, searchPrompt: L("搜索应用", "Search apps"),
+                    searchKey: { "\($0.name) \($0.app)" }, maxHeight: BoundedListMetrics.tallMaxHeight,
+                    reveal: expanded) { profile in
+            VStack(alignment: .leading, spacing: 0) {
+                AppProfileRow(profile: profile, modes: settings.customModes, open: expanded == profile.id) {
+                    toggle(profile.id)
+                }
+                if expanded == profile.id {
+                    AppProfileFold(settings: settings, profile: profile, undo: undo,
+                                   close: { toggle(profile.id) }, remove: { remove(profile) })
+                        .transition(.opacity)
+                }
+            }
+        }
+    }
+
+    private func chooseApp() {
+        AppChooser.show(taken: settings.appProfiles) { add(bundleID: $0, name: $1) }
+    }
+
+    private func toggleWebsite() {
+        withAnimation(Motion.reduced ? nil : Motion.quick) { addingWebsite.toggle() }
+    }
+
+    private func closeWebsite() {
+        withAnimation(Motion.reduced ? nil : Motion.quick) { addingWebsite = false }
     }
 
     /// WO-173: a landing on a row of "Clean-up and layout" (search: "layout", "strength") opens an app to show it in: the
@@ -157,6 +227,8 @@ enum AppChooser {
 private enum AppRowMetrics {
     /// An app's icon in its row, and the add row's "+" in the same place, so the names line up under it.
     static let iconSide: CGFloat = 24
+    /// Where the names start, from the row's edge, and under them the open app's settings.
+    static let nameEdge: CGFloat = iconSide + Space.m
 }
 
 /// A row of the list that is a button (round 11): no fill until the pointer is over it, then the control's hover fill
@@ -177,23 +249,28 @@ private struct RowHover: ViewModifier {
     }
 }
 
-/// The first row of "App profiles": a "+" where the apps' icons stand, "Add app" and what it's for. It opens a menu (the
-/// running apps, and the Applications folder) but has no chevron: on this list ⌄ and › mean an app's settings open and
-/// closed (round-11a judge), so the "+" is its only cue.
+/// What the two that add are called, and what each is for: under its row's title, or its link's tooltip.
+private enum AddText {
+    static var app: String { L("添加应用", "Add app") }
+    static var website: String { L("添加网站", "Add website") }
+    static var appLine: String { L("让某个应用用自己的设置，比如在 Slack 里说完直接发送", "Give an app its own settings, like sending right away in Slack") }
+    static var websiteLine: String { L("让某个网站用自己的设置，比如在 Gmail 里用更正式的语气", "Give a website its own settings, like a formal tone in Gmail") }
+}
+
+/// The first row of "App profiles" while there are none: a "+" where the apps' icons will stand, "Add app" and what it's
+/// for. It opens a menu (the running apps, and the Applications folder), which the "+" alone says.
 private struct AddAppRow: View {
     let add: () -> Void
     @State private var hovering = false
 
     var body: some View {
         Button(action: add) {
-            AddRowLabel(title: L("添加应用", "Add app"),
-                        line: L("让某个应用用自己的设置，比如在 Slack 里说完直接发送", "Give an app its own settings, like sending right away in Slack"),
-                        hovering: hovering)
+            AddRowLabel(title: AddText.app, line: AddText.appLine, hovering: hovering)
                 .modifier(RowHover(hovering: hovering))
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
-        .accessibilityLabel(L("添加应用", "Add app"))
+        .accessibilityLabel(AddText.app)
     }
 }
 
@@ -230,75 +307,89 @@ private struct AddRowLabel: View {
 }
 
 /// The second row (WO-209): "Add website", with a "?" at its end that says what the app asks a browser for and what it
-/// keeps. A click folds one field open under it, which takes "mail.google.com" or a pasted address; what is wrong with one
-/// is said under the field, and nothing is added. Return adds, Esc closes.
+/// keeps. A click folds the field open under it (`AddWebsiteField`).
 private struct AddWebsiteRow: View {
     /// Told the host, as `WebSite.parse` gives it.
     let add: (String) -> Void
-    @State private var isOpen: Bool
-    @State private var address: String
-    @State private var problem: WebSite.Problem?
+    @State private var isOpen = UISnapshots.websiteTyped != nil
     @State private var hovering = false
-    @FocusState private var focused: Bool
-
-    init(add: @escaping (String) -> Void) {
-        self.add = add
-        // `apps-website-error-<lang>.png`: the field with something no website is called, and what it says about it.
-        let typed = UISnapshots.websiteTyped
-        _isOpen = State(initialValue: typed != nil)
-        _address = State(initialValue: typed ?? "")
-        _problem = State(initialValue: typed.flatMap(Self.problem(in:)))
-    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 0) {
-                Button(action: toggle) {
-                    AddRowLabel(title: Self.title,
-                                line: L("让某个网站用自己的设置，比如在 Gmail 里用更正式的语气", "Give a website its own settings, like a formal tone in Gmail"),
-                                hovering: hovering)
+                Button { setOpen(!isOpen) } label: {
+                    AddRowLabel(title: AddText.website, line: AddText.websiteLine, hovering: hovering)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(Self.title)
+                .accessibilityLabel(AddText.website)
                 .accessibilityValue(isOpen ? L("已展开", "Expanded") : L("已收起", "Collapsed"))
                 // In the box the rows' chevrons have, so it stands in their column.
-                HelpTip(text: Self.helpText, topic: Self.title)
+                HelpTip(text: AddWebsiteField.helpText, topic: AddText.website)
                     .frame(width: IconSize.medium, height: IconSize.medium)
             }
             .modifier(RowHover(hovering: hovering))
             .onHover { hovering = $0 }
             if isOpen {
-                field
-                    .padding(.leading, AppRowMetrics.iconSide + Space.m)
-                    .padding(.top, Space.xs)
-                    .padding(.bottom, Space.s)
+                AddWebsiteField(asRow: false, add: add, close: { setOpen(false) })
                     .transition(.opacity)
             }
         }
     }
 
-    private var field: some View {
+    private func setOpen(_ open: Bool) {
+        withAnimation(Motion.reduced ? nil : Motion.quick) { isOpen = open }
+    }
+}
+
+/// The field that takes "mail.google.com" or a pasted address, with Add at its end; what is wrong with one is said under it,
+/// and nothing is added. Return adds, Esc closes it, and what was typed is forgotten with it. Under its row it's set in to
+/// the row's text; as a row of the card by itself it has a globe where the apps' icons stand, and the "?" at its end.
+private struct AddWebsiteField: View {
+    let asRow: Bool
+    /// Told the host, as `WebSite.parse` gives it.
+    let add: (String) -> Void
+    let close: () -> Void
+    @State private var address: String
+    @State private var problem: WebSite.Problem?
+    @FocusState private var focused: Bool
+
+    init(asRow: Bool, add: @escaping (String) -> Void, close: @escaping () -> Void) {
+        self.asRow = asRow
+        self.add = add
+        self.close = close
+        // `apps-website-error-<lang>.png`: the field with something no website is called, and what it says about it.
+        let typed = UISnapshots.websiteTyped
+        _address = State(initialValue: typed ?? "")
+        _problem = State(initialValue: typed.flatMap(Self.problem(in:)))
+    }
+
+    var body: some View {
         VStack(alignment: .leading, spacing: Space.xs) {
-            HStack(spacing: Space.s) {
-                TextField("", text: $address)
-                    .fieldPrompt("mail.google.com", isEmpty: address.isEmpty)
-                    .sheetField()
-                    .focused($focused)
-                    .onSubmit(submit)
-                    .accessibilityLabel(L("网址", "Website address"))
-                    .accessibilityHint(problem.map(Self.message) ?? (address.isEmpty ? "mail.google.com" : ""))
-                Button(L("添加", "Add"), action: submit)
-                    .buttonStyle(SheetButtonStyle(prominent: true))
-                    .disabled(isBlank)
+            HStack(spacing: 0) {
+                if asRow {
+                    GlyphMark(symbol: "globe", size: AppRowMetrics.iconSide)
+                        .padding(.trailing, Space.m)
+                        .accessibilityHidden(true)
+                }
+                line
+                if asRow {
+                    HelpTip(text: Self.helpText, topic: AddText.website)
+                        .frame(width: IconSize.medium, height: IconSize.medium)
+                        .padding(.leading, Space.s)
+                }
             }
             if let problem {
                 Text(Self.message(problem))
                     .textStyle(.caption)
                     .foregroundStyle(Brand.voice)
                     .fixedSize(horizontal: false, vertical: true)
+                    .padding(.leading, asRow ? AppRowMetrics.nameEdge : 0)
             }
         }
+        .padding(.leading, asRow ? 0 : AppRowMetrics.nameEdge)
+        .padding(.top, asRow ? Space.s : Space.xs)
+        .padding(.bottom, Space.s)
         .onChange(of: address) { problem = nil }
         .onExitCommand(perform: close)
         .onAppear {
@@ -307,10 +398,23 @@ private struct AddWebsiteRow: View {
         }
     }
 
-    private static var title: String { L("添加网站", "Add website") }
+    private var line: some View {
+        HStack(spacing: Space.s) {
+            TextField("", text: $address)
+                .fieldPrompt("mail.google.com", isEmpty: address.isEmpty)
+                .sheetField()
+                .focused($focused)
+                .onSubmit(submit)
+                .accessibilityLabel(L("网址", "Website address"))
+                .accessibilityHint(problem.map(Self.message) ?? (address.isEmpty ? "mail.google.com" : ""))
+            Button(L("添加", "Add"), action: submit)
+                .buttonStyle(SheetButtonStyle(prominent: true))
+                .disabled(isBlank)
+        }
+    }
 
     /// What is read, when, and what becomes of it, in two sentences.
-    private static var helpText: String {
+    static var helpText: String {
         L("只要这里有网站，开始录音时，以及替你发送之前，会向最前面的浏览器要当前网页的地址，只取网站名（如 mail.google.com）用于这一次听写，无痕窗口也一样。它不写进日志和历史记录，也不会发送；浏览器不给地址时，就用浏览器自己的设置。",
           "While you have a website here, the app asks the browser in front for its page's address as a recording starts, and again before it sends the text for you, and keeps only the site's name (mail.google.com) for that one dictation, in a private window too. It's never logged, kept in History or sent; a browser that doesn't give it uses its own settings.")
     }
@@ -344,17 +448,6 @@ private struct AddWebsiteRow: View {
             problem = found
             SettingsSearch.announce(Self.message(found))
         }
-    }
-
-    private func toggle() {
-        if isOpen { close() } else { withAnimation(Motion.reduced ? nil : Motion.quick) { isOpen = true } }
-    }
-
-    /// Closes the field and forgets what was typed.
-    private func close() {
-        withAnimation(Motion.reduced ? nil : Motion.quick) { isOpen = false }
-        address = ""
-        problem = nil
     }
 }
 
@@ -558,8 +651,8 @@ struct AppMonogram: View {
 }
 
 
-/// One app's settings, folded open under its row (round 11 §4): set in 16 (`FoldIndent.rows`) with a hairline on top of
-/// each row, as a fold's rows are. First what people change (WO-173): the mode, the spoken language and Return as pop-ups
+/// One app's settings, folded open under its row (round 11 §4): from the app's name on (`AppRowMetrics.nameEdge`),
+/// so one edge runs through the names and the settings, with a hairline on top of each row. First what people change (WO-173): the mode, the spoken language and Return as pop-ups
 /// that name what Default gives, and the app's own preferences in a field under their title (for the clean-up and the
 /// mode, WO-141). Then the strength and the layout (only used while the text is cleaned up) under one line, "Clean-up and
 /// layout ›", which says both while it's closed; under a mode that runs they're for when it can't, and say so. Last, what
@@ -656,7 +749,7 @@ private struct AppProfileFold: View {
             CardDivider()
             footer
         }
-        .padding(.leading, FoldIndent.rows)
+        .padding(.leading, AppRowMetrics.nameEdge)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(profile.name)
         .onExitCommand(perform: close)

@@ -102,6 +102,7 @@ public sealed partial class SettingsWindow : Window
         });
         _announce.Interval = AnnounceDelay;
         _announce.IsRepeating = false;
+        _results = new SettingsSearchResults(_search);
         BuildNavigation();
         // The status and the version at the sidebar's foot (round 9, WO-217): it follows the session's state as it changes.
         Nav.PaneFooter = _status;
@@ -122,7 +123,6 @@ public sealed partial class SettingsWindow : Window
         _search.TextChanged += OnSearchTextChanged;
         _search.QuerySubmitted += OnSearchSubmitted;
         Sheet.ShapeField(_search);
-        _results = new SettingsSearchResults(_search);
         Nav.AutoSuggestBox = _search;
         PaintLayer();
         Layer.ActualThemeChanged += (_, _) => PaintLayer();

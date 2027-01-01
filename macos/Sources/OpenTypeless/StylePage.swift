@@ -63,7 +63,7 @@ struct StylePage: View {
                 SheetPairs(second: Self.youWidth) {
                     if wide || part == .words { words(most: Self.listMost(outer.size.height)) }
                     if wide {
-                        CardSection(title: L("你", "You"), fills: true) { YouCard(settings: settings) }
+                        CardSection(title: L("你", "You")) { YouCard(settings: settings) }
                     } else if part == .style {
                         SheetPanel { YouCard(settings: settings) }
                     }
@@ -85,10 +85,10 @@ struct StylePage: View {
         }
     }
 
-    /// The most the vocabulary's list shows on a page `height` tall before it scrolls: at the size the window opens at seven
-    /// rows and a half, with the snippets under it still in sight; a taller window shows more.
+    /// The most the vocabulary's list shows on a page `height` tall before it scrolls: seven rows and a half at least, and
+    /// with the snippets under it still in sight; a taller window shows more.
     private static func listMost(_ height: CGFloat) -> CGFloat {
-        min(BoundedListMetrics.tallMaxHeight, max(7.5 * WordRow.height, height - 431))
+        min(BoundedListMetrics.tallMaxHeight, max(7.5 * WordRow.height, height - 447))
     }
 
     private var rows: MadeRows.Made {
@@ -100,21 +100,30 @@ struct StylePage: View {
     /// The vocabulary, and the snippets under it.
     private func words(most: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: Space.xl) {
-            CardSection(title: L("词汇表", "Vocabulary"),
-                        help: L("用逗号或换行分隔，比如人名、产品名、项目名。支持的语音模型会把它们当作拼写提示，整理时也会按这里的写法纠正识别错误。写成「TypeList → Typeless」，以后识别出左边的词就一律换成右边的写法。",
-                                "Comma- or line-separated: names, products, projects. Speech-to-text models that take them get these as spelling hints, and clean-up uses these spellings to fix recognition errors. Write “TypeList → Typeless” to always replace what was heard with your spelling.") + "\n\n"
-                            + StarredWordsText.help,
-                        accessory: AnyView(transferLinks)) {
-                VocabularyList(settings: settings, undo: undo, made: made, maxHeight: most)
-                CardDivider()
-                spellingRows
+            VStack(alignment: .leading, spacing: Space.m) {
+                vocabulary(most: most)
+                // On a card of their own close under the words: after the last one they read as two more. Search lands on them
+                // by the vocabulary's name.
+                SheetPanel { spellingRows }
+                    .environment(\.landingSection, Self.vocabularyTitle)
             }
             SnippetSection(settings: settings, undo: undo)
         }
     }
 
-    /// The two ways spelling is picked up besides the list (WO-179), a row each, their switches at the card's
-    /// edge (4.10: on one line the first one's stood in the middle of the card).
+    private static var vocabularyTitle: String { L("词汇表", "Vocabulary") }
+
+    private func vocabulary(most: CGFloat) -> some View {
+        CardSection(title: Self.vocabularyTitle,
+                    help: L("用逗号或换行分隔，比如人名、产品名、项目名。支持的语音模型会把它们当作拼写提示，整理时也会按这里的写法纠正识别错误。写成「TypeList → Typeless」，以后识别出左边的词就一律换成右边的写法。",
+                            "Comma- or line-separated: names, products, projects. Speech-to-text models that take them get these as spelling hints, and clean-up uses these spellings to fix recognition errors. Write “TypeList → Typeless” to always replace what was heard with your spelling.") + "\n\n"
+                        + StarredWordsText.help,
+                    accessory: AnyView(transferLinks)) {
+            VocabularyList(settings: settings, undo: undo, made: made, maxHeight: most)
+        }
+    }
+
+    /// The two ways spelling is picked up besides the list (WO-179), a row each, their switches at the card's edge.
     private var spellingRows: some View {
         VStack(alignment: .leading, spacing: 0) {
             CardRow(title: L("从我的修改中学习", "Learn from my corrections"), help: Self.learnHelp, isOn: $settings.learnFromEdits)
@@ -606,8 +615,26 @@ private struct VocabularyList: View {
             }
         }
         .padding(.vertical, Space.s)
-        BoundedList(items: shown, maxHeight: maxHeight, divided: true, held: rows.count, rowHeight: WordRow.height) { row in
-            WordRow(row: row, hasStarRoom: made.stars < WordList.starLimit,
+        // No line between the field and the words, nor between two of them (`ListRowGround`).
+        VStack(alignment: .leading, spacing: 0) {
+            words(shown, of: rows.count, hasStarRoom: made.stars < WordList.starLimit)
+            if let line = lineUnder(rows, shown: shown, notInUse: made.notInUse) {
+                Text(line)
+                    .textStyle(.detail)
+                    .foregroundStyle(Sheet.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.vertical, RowMetrics.sheetVerticalPadding)
+                    .frame(maxWidth: .infinity, minHeight: WordRow.height, alignment: .leading)
+            }
+        }
+        // With the card's own, 8 under the last word.
+        .padding(.bottom, Space.xs)
+        UndoFoot(model: undo, list: UndoLists.vocabulary)
+    }
+
+    private func words(_ shown: [WordList.Row], of count: Int, hasStarRoom: Bool) -> some View {
+        BoundedList(items: shown, maxHeight: maxHeight, held: count, rowHeight: WordRow.height) { row in
+            WordRow(row: row, hasStarRoom: hasStarRoom,
                     focus: WordRow.focus(of: row.id, in: self.focusedStar), focusedStar: self.$focusedStar,
                     proposal: { self.proposal(for: row) }, onStar: { self.star(row, $0) },
                     onRemove: { self.remove(row) }, onAddBack: { self.add([row.term]) },
@@ -617,16 +644,6 @@ private struct VocabularyList: View {
                     })
                 .equatable()
         }
-        if let line = lineUnder(rows, shown: shown, notInUse: made.notInUse) {
-            CardDivider()
-            Text(line)
-                .textStyle(.detail)
-                .foregroundStyle(Sheet.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.vertical, RowMetrics.sheetVerticalPadding)
-                .frame(maxWidth: .infinity, minHeight: WordRow.height, alignment: .leading)
-        }
-        UndoFoot(model: undo, list: UndoLists.vocabulary)
     }
 
     /// The page's rows as the words are now.
@@ -840,11 +857,33 @@ enum StarredWordsText {
     }
 }
 
+/// What a row of Words' two lists is drawn on: no line between two of them, which ruled the page like a form, but a fill
+/// under the one that's pointed at or has the keyboard, 8 past its ends. The panel's own colour covers the hairline the list
+/// (`BoundedList`) draws over each row. As Windows' `ListRowGround`.
+private struct ListRowGround: ViewModifier {
+    let pointedAt: Bool
+
+    func body(content: Content) -> some View {
+        content.background {
+            ZStack {
+                Sheet.panel
+                RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous)
+                    .fill(Sheet.controlFillHover)
+                    .opacity(pointedAt ? 1 : 0)
+            }
+            .padding(.top, -1)
+            .padding(.horizontal, -Space.s)
+            .allowsHitTesting(false)
+        }
+    }
+}
+
 /// A word on a line of its own (4.0; it was a row of two lines): its star, the word, and at the end what's known of it, what it
 /// replaces (WO-60) and when and from what it was learned. While the pointer is over the row, or the keyboard on it, the
 /// end has what can be done instead: always replace a misheard form, Add back for a learned word the vocabulary lost, and
 /// ✕; the row's menu and VoiceOver's actions have them too. The star of a word to always get right (WO-196, WO-200) is
-/// filled, and an outline otherwise. As Windows' `StylePage.TermRow`.
+/// filled; any other's is an outline that shows only then, so what's read down the list is words. It stands under the add
+/// field's +, and the words under what that says. As Windows' `WordRow`.
 private struct WordRow: View, Equatable {
     /// What of a row has the keyboard.
     enum Focus { case star, remove }
@@ -864,8 +903,8 @@ private struct WordRow: View, Equatable {
     /// `proposal`'s answer, asked for once the pointer comes.
     @State private var offered: Correction?
 
-    /// Every row's height, the hairline over it included.
-    static let height: CGFloat = 37
+    /// Every row's height.
+    static let height: CGFloat = 32
 
     /// What the focus's ID is while the row's ✕ has it.
     static func removeFocus(_ id: String) -> String { id + "\u{0}remove" }
@@ -898,7 +937,7 @@ private struct WordRow: View, Equatable {
     private var isPointedAt: Bool { hovering || focus != nil || UISnapshots.focusedStar == row.id }
 
     var body: some View {
-        HStack(spacing: Space.m) {
+        HStack(spacing: Space.s) {
             if row.isMissing {
                 // No star: the models aren't told the word. Its column stays.
                 Color.clear.frame(width: IconSize.medium, height: IconSize.medium).accessibilityHidden(true)
@@ -911,6 +950,9 @@ private struct WordRow: View, Equatable {
             if let line, row.isMissing || !isPointedAt { note(line) }
             if row.isMissing || isPointedAt { actions }
         }
+        .padding(.leading, Space.s)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .modifier(ListRowGround(pointedAt: isPointedAt))
         .contentShape(Rectangle())
         .onHover { inside in
             if inside { self.offer() }
@@ -953,7 +995,9 @@ private struct WordRow: View, Equatable {
         Button { onStar(!row.isStarred) } label: {
             Image(systemName: row.isStarred ? "star.fill" : "star")
                 .font(.icon(IconSize.regular))
-                .foregroundStyle(row.isStarred ? Sheet.primary : Sheet.secondary.opacity(isPointedAt ? 1 : 0.55))
+                .foregroundStyle(row.isStarred ? Sheet.primary : Sheet.secondary)
+                // Out of sight it's there all the same, for Tab and VoiceOver.
+                .opacity(row.isStarred || isPointedAt ? 1 : 0)
                 .frame(width: IconSize.medium, height: IconSize.medium)
                 .contentShape(Rectangle())
         }
@@ -1071,7 +1115,7 @@ private struct SnippetSection: View {
         CardSection(title: L("快捷短语", "Snippets"),
                     help: L("说出触发词，插入时会换成你写好的内容，一字不改，句子中间说也行。触发词会作为词汇提示交给语音识别和整理，让它原样保留。最好选一个平时不会说的说法，免得误替换。",
                             "Say a trigger and the text you wrote goes in instead, word for word, even mid-sentence. Triggers go to speech-to-text and clean-up as vocabulary, so they come through intact. Pick a phrase you wouldn't otherwise say, so it isn't replaced by accident."),
-                    accessory: AnyView(addLink), fills: true) {
+                    accessory: AnyView(addLink)) {
             rows
         }
     }
@@ -1098,8 +1142,9 @@ private struct SnippetSection: View {
                     searchKey: { "\($0.trigger) \($0.expansion)" }, maxHeight: BoundedListMetrics.tallMaxHeight,
                     reveal: editing?.id) { snippet in
             if editing?.id == snippet.id {
-                // An editor is a panel of its own, not a row, under the same hairline.
+                // An editor is a panel of its own, not a row, but it has no line either: its fields and its room set it off.
                 SnippetEditor(settings: settings, snippet: snippet, undo: undo) { editing = nil }
+                    .modifier(ListRowGround(pointedAt: false))
             } else {
                 // A snippet's row leads with its trigger as a chip.
                 SnippetRow(snippet: snippet, onEdit: { editing = snippet }, onDelete: {
@@ -1111,6 +1156,8 @@ private struct SnippetSection: View {
                 })
             }
         }
+        // With the card's own, 8 over the first and under the last.
+        .padding(.vertical, settings.snippets.isEmpty ? 0 : Space.xs)
         UndoFoot(model: undo, list: UndoLists.snippets)
         if let editing, addingNew {
             if !settings.snippets.isEmpty { CardDivider() }
@@ -1131,7 +1178,9 @@ private struct SnippetRow: View {
 
     private enum Focus { case edit, delete }
 
-    private static let height: CGFloat = 40
+    private static let height: CGFloat = 36
+
+    private var isPointedAt: Bool { hovering || focused != nil }
 
     var body: some View {
         HStack(spacing: Space.m) {
@@ -1159,9 +1208,10 @@ private struct SnippetRow: View {
                 RemoveButton(label: L("删除", "Delete"), action: onDelete)
                     .focused($focused, equals: .delete)
             }
-            .opacity(hovering || focused != nil ? 1 : 0)
+            .opacity(isPointedAt ? 1 : 0)
         }
         .frame(minHeight: Self.height)
+        .modifier(ListRowGround(pointedAt: isPointedAt))
         .contentShape(Rectangle())
         .onTapGesture(perform: onEdit)
         .onHover { self.hovering = $0 }

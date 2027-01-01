@@ -61,7 +61,8 @@ struct YouCard: View {
     }
 }
 
-/// A part's heading in the card, with a control at its end.
+/// A part's heading in the card, with a control at its end: a settings row's line, in the same weight. The card's label is the
+/// one strong line over all three.
 private struct YouHeading<Control: View>: View {
     let title: String
     var help: String? = nil
@@ -70,8 +71,6 @@ private struct YouHeading<Control: View>: View {
     var row: String? = nil
     @ViewBuilder var control: Control
     @Environment(\.settingsLanding) private var landing
-
-    private static var height: CGFloat { 40 }
 
     private var landsHere: Bool {
         guard let anchor = landing?.anchor, anchor.section == section else { return false }
@@ -83,7 +82,6 @@ private struct YouHeading<Control: View>: View {
         HStack(spacing: Space.s) {
             Text(title)
                 .textStyle(.rowTitle)
-                .fontWeight(.semibold)
                 .foregroundStyle(Sheet.primary)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
@@ -91,7 +89,7 @@ private struct YouHeading<Control: View>: View {
             Spacer(minLength: 0)
             control
         }
-        .frame(minHeight: Self.height)
+        .frame(minHeight: RowMetrics.sheetMinHeight)
         .modifier(LandingTarget(landing: landsHere ? landing : nil, scrollID: scrollID))
     }
 }
@@ -144,13 +142,14 @@ private struct AboutMeField: View {
         let counter = CustomModeText.counter(text.count, limit: field.limit, from: field.limit * 3 / 4)
         GridRow {
             Text(label)
-                .textStyle(.rowTitle)
-                .foregroundStyle(Sheet.primary)
+                // Quieter than the part's own title over them.
+                .textStyle(.detail)
+                .foregroundStyle(Sheet.secondary)
                 .lineLimit(1)
                 .fixedSize()
-                .fitProbe(label, .rowTitle)
+                .fitProbe(label, .detail)
                 // Level with the text in the field: in a grid's cell a frame as tall as the field left it at the top.
-                .padding(.top, 5) // spacing-exempt: half of what a field is taller than its text
+                .padding(.top, 6) // spacing-exempt: half of what a field is taller than its text
                 .accessibilityHidden(true)
             VStack(alignment: .trailing, spacing: Space.xs) {
                 box.accessibilityLabel(title)
@@ -215,7 +214,7 @@ private struct StylePart: View {
                         .foregroundStyle(Sheet.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                Color.clear.frame(height: Space.s).accessibilityHidden(true)
+                Color.clear.frame(height: Space.m).accessibilityHidden(true)
             }
         }
         .onChange(of: settings.learnStyle) { _, on in

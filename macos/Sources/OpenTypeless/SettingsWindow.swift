@@ -104,19 +104,17 @@ enum SettingsPlace: String, CaseIterable, Identifiable {
         inLanguage(language) { self.title }
     }
 
+    /// Every one has a filled form (`.fill`), which the chosen place wears in the sidebar.
     var symbol: String {
         switch self {
         case .home: return "house"
-        case .history: return "clock.arrow.circlepath"
-        case .modes: return "square.3.layers.3d"
+        case .history: return "clock"
+        case .modes: return "square.stack.3d.up"
         case .words: return "character.book.closed"
         case .apps: return "square.grid.2x2"
-        case .settings: return "slider.horizontal.3"
+        case .settings: return "gearshape"
         }
     }
-
-    /// Whether `symbol` has a filled form.
-    var hasFill: Bool { self != .history && self != .settings }
 }
 
 /// Where a search result, a Fix or the launch lands on a page: a section, and a row in it, by the titles the page shows
@@ -590,11 +588,10 @@ struct SettingsSidebar: View {
     private func row(_ place: SettingsPlace, current: SettingsPlace, needsAttention: Bool) -> some View {
         let isCurrent = place == current
         return HStack(spacing: Space.s) {
-            // The chosen place's is solid black, as on Windows; the two with no filled form (the clock's arrow, the sliders)
-            // are drawn heavy instead.
+            // The chosen place's is solid black, as on Windows.
             Image(systemName: place.symbol)
                 .symbolVariant(isCurrent ? .fill : .none)
-                .font(.icon(IconSize.medium, weight: isCurrent && !place.hasFill ? .bold : .regular))
+                .font(.icon(IconSize.medium))
                 .foregroundStyle(isCurrent ? Brand.ink : Sheet.secondary)
                 .frame(width: IconSize.large, height: IconSize.large)
                 .accessibilityHidden(true)
